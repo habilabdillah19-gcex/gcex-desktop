@@ -6097,3 +6097,13 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 - **Berkas legal** di folder `legal` instalasi kini khusus Pit Studio (syarat penggunaan, penafian merek, pemberitahuan pihak ketiga).
 - Tombol **Demo** mendapat bab P (pembaruan di atas, data fiktif).
 - Diuji otomatis pada data latihan fiktif: jumlah di dalam + di luar poligon = seluruh desain; jumlah baris kategori = baris induknya. Belum diterjemahkan ke EN / ES / SU untuk teks baru.
+
+## 326. Pit Studio 0.1.9 — jalan ke dalam, jalan bersudut, staging pada pit final yang terbuka ke lereng
+
+- **Desain Dari dasar: jalan ke dalam.** Bentuk luar pit tetap simetris; jalan mengambil tempat ke dalam, sehingga bench di bawah jalan dan lantai menyempit selebar jalan di sepanjang lintasannya. Hasil menuliskan luas lantai rancangan dan luas lantai jadi. Bila di suatu bentuk jalan ke dalam gagal dibuat, program kembali ke jalan ke luar dan menuliskannya.
+- **Jalan bersudut** bila pit bersudut (sudut *tajam*): tikungan jalan dan tepi lantai mengikuti sudut pit, juga pada desain dari atas ke bawah; bila versi bersudut tidak rapi di suatu bentuk, program memakai versi membulat dan menuliskannya.
+- **Staging:** bench atas pit final yang sebagian terbuka ke lereng tidak lagi menghentikan staging lebih awal. Pada pit final seperti itu, *ikut string pit final per sektor* dimatikan otomatis (ditulis di hasil); isi celah tipis dan pemakaian jalan pit final tetap berjalan pada jarak tangkap bawaan 12 m.
+- **Impor pit dari ekspor "Tutup string":** garis tutup di topografi dikenali sebagai bukan bentuk galian.
+- **Demo:** pit acuan kini urat utama berkelok dengan satu urat cabang (data fiktif). Bab C memakai batas staging dan RL bawah 330; bab F menggeser crest RL 300.
+- **Diketahui belum rapi:** setelah *push back* dan *potong overcut* pada pit dengan jalan ke dalam (bab demo F, G, H), tolok ukur kerapian belum nol. Desain baru, staging, hauling, lantai bertingkat dan Pit Schedule (bab B–E, I–P) diuji 0 / 0 / 0 / 0 pada data latihan fiktif.
+

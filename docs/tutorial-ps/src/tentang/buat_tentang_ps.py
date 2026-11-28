@@ -23,7 +23,7 @@ addMapping("DV", 0, 0, "DV"); addMapping("DV", 1, 0, "DVB"); addMapping("DV", 0,
 
 NV, GD, AC, PN, LN, MU = (colors.HexColor(c) for c in ("#1C2733", "#B5893E", "#2B5F9E", "#F7F5F0", "#D3CDC1", "#6b7280"))
 GR, KU, MR = colors.HexColor("#2f9e44"), colors.HexColor("#e8a33d"), colors.HexColor("#c92a2a")
-VER, TGL = "0.1.8", "28 November 2026"
+VER, TGL = "0.1.9", "29 November 2026"
 
 S = {}
 S["b"] = ParagraphStyle("b", fontName="DV", fontSize=9.6, leading=14, textColor=NV, spaceAfter=5)
@@ -235,7 +235,7 @@ E += [PageBreak(), P("4 · Apa kelebihannya?", "h1"),
            ["<b>Kerapian desain diukur</b>", "Empat indikator kerapian string dihitung otomatis; uji regresi demo menargetkan 0 / 0 / 0 / 0"],
            ["<b>Mudah dipasang</b>", "Satu installer ±152 MB per aplikasi, per pengguna (tanpa hak administrator), Windows 64-bit"],
            ["<b>Bahasa lokal</b>", "Antarmuka asli Bahasa Indonesia; terjemahan English, Español, Basa Sunda"],
-           ["<b>Cepat berkembang</b>", "Sembilan versi desktop (0.1.0 → 0.1.8) terbit 22–28 November 2026; tiap push dibangun ulang otomatis oleh CI"]],
+           ["<b>Cepat berkembang</b>", "Sepuluh versi desktop (0.1.0 → 0.1.9) terbit 22–29 November 2026; tiap push dibangun ulang otomatis oleh CI"]],
           [52 * mm, W - 52 * mm]),
       Spacer(1, 6), *fig("c2_presisi.png", w=W * 0.92, cap="Gambar 5 — Verifikasi hitungan bijih pada desain uji (data fiktif). Cara raster lama kurang ±30 %; TIN presisi sama persis dengan acuan Python."),
       *fig("c1_kode.png", w=W * 0.92, cap="Gambar 6 — Komposisi kode sumber Pit Studio per kelompok fungsi (total ±1,6 MB di 89 modul, termasuk pembaruan 26–27 November).")]
@@ -426,7 +426,8 @@ E += [PageBreak(), P("10 · Saat presentasi: lakukan dan hindari", "h1"),
            ["0.1.5", "22 Nov 2026", "Perbaikan kecil tombol Demo"],
            ["0.1.6", "24 Nov 2026", "Antarmuka cascade & Properti gaya Ore Works, palet, lapisan jadwal, jadwal otomatis, posisi sayatan di 3D; tanpa garis aksen"],
            ["0.1.7", "25 Nov 2026", "Grade × Tonnage multi-unsur (unsur lain dipilih pengguna)"],
-           ["0.1.8", "28 Nov 2026", "Batas laporan block model (poligon / string 3D / blok mining, dalam / luar), kategori ore, kolom laporan baru (Total ore, waste BCM), sayat di RL, menu klik kanan, sayatan 2D sinkron dengan pit final impor, Bantuan → Pintasan, hauling road v3, tiga jalan per area, filter per unsur, berkas legal Pit Studio, demo bab P"]],
+           ["0.1.8", "28 Nov 2026", "Batas laporan block model (poligon / string 3D / blok mining, dalam / luar), kategori ore, kolom laporan baru (Total ore, waste BCM), sayat di RL, menu klik kanan, sayatan 2D sinkron dengan pit final impor, Bantuan → Pintasan, hauling road v3, tiga jalan per area, filter per unsur, berkas legal Pit Studio, demo bab P"],
+           ["0.1.9", "29 Nov 2026", "Desain Dari dasar dengan jalan ke dalam (bentuk luar pit simetris), jalan bersudut, staging pada pit final yang terbuka ke lereng; pit acuan demo baru. Push back / potong overcut pada bentuk baru belum rapi."]],
           [20 * mm, 26 * mm, W - 46 * mm]),
       P("Prototipe HTML Pit Studio dikembangkan sejak setidaknya pertengahan November 2026 sebelum dikemas sebagai desktop.", "s"),
       P("Lampiran B — Istilah", "h2"),

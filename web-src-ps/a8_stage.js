@@ -26,8 +26,13 @@ function limAt(z,kind){if(FIN.rg&&(z>FIN.zmax+0.01||!FIN.lv.some(l=>Math.abs(l.z
   /* RL di antara dua level string pit final: penampang raster dijepit di antara toe level bawah dan crest level atas pit final.
      Tanpa ini, pada muka final yang curam derau raster membuat garis RL antara menyilang string level di atas / di bawahnya. */
   FIN.rs=FIN.rs||new Map();const k=Math.round(z*100)+kind;if(FIN.rs.has(k))return FIN.rs.get(k);let bl=null,bu=null;for(const l of FIN.lv){if(l.z<z-0.02)bl=l;else if(l.z>z+0.02&&!bu)bu=l;}
-  let L=Lr;try{if(bu&&bu.C&&bu.C.length){const q=cInter(L,bu.C);if(q.length)L=q;}if(bl&&bl.P&&bl.P.length)L=cUnion(L,bl.P);}catch(e){L=Lr;}FIN.rs.set(k,L);return L;}let b=null;for(const l of FIN.lv){if(l.z<=z+0.01)b=l;else break;}if(!b)return [];if(z>FIN.zmax+0.01&&FIN.footP.length)return FIN.footP;return kind==='C'&&Math.abs(b.z-z)<0.02?b.C:b.P;}
-function finClamp(){if(!FIN||!FIN.lv.length)return null;const d=Math.max(0,+$('sfsnap').value||0);FIN.hits=new Set();
+  let L=Lr;try{if(bu&&bu.C&&bu.C.length){const q=cInter(L,bu.C);if(q.length)L=q;}if(bl&&bl.P&&bl.P.length)L=cUnion(L,bl.P);}catch(e){L=Lr;}FIN.rs.set(k,L);return L;}let b=null;for(const l of FIN.lv){if(l.z<=z+0.01)b=l;else break;}if(!b)return [];if(z>FIN.zmax+0.01&&FIN.footP.length)return FIN.footP;const out=kind==='C'&&Math.abs(b.z-z)<0.02?b.C:b.P;
+ /* Bench atas pit final yang sebagian terbuka ke lereng hanya punya potongan string (cincinnya tidak utuh): batas pada RL itu lalu jauh lebih kecil
+    daripada level di bawahnya, padahal pit selalu melebar ke atas — staging terhenti di sana. Batas level seperti itu = potongan string + penampang
+    raster pit final + batas level di bawahnya. Flag uji: __NOLIMUP. */
+ if(window.__NOLIMUP||!FIN.rg)return out;try{FIN.cum=FIN.cum||new Map();const A=Q=>Q.reduce((t,r)=>t+Math.max(0,cArea(r)),0),cum=(i,kd)=>{const key=i+kd;if(FIN.cum.has(key))return FIN.cum.get(key);const l=FIN.lv[i];let P=kd==='C'?(l.C&&l.C.length?l.C:l.P):l.P;if(i>0){const lo=cum(i-1,'P');if(lo.length&&(window.__LIMUP9?A(P)<0.9*A(lo):A(cDiff(lo,P))>25)){/* ada bagian level bawah yang tidak tercakup level ini (> 25 m²) = cincin level ini tidak utuh di situ *//* level di bawah dilebarkan satu proyeksi muka bench (pit melebar ke atas); berm diabaikan = sedikit lebih sempit dari final, aman */let lo2=lo;try{const pa=prmAt(l.z-0.01),g=cOff(lo,pa.a||0);if(g.length)lo2=g;}catch(_){}(FIN.patched=FIN.patched||new Set()).add(Math.round(l.z*100));let U=P.length?cUnion(P,lo2):lo2;if(window.__LIMRAS)try{const Lr=rasSec(kd==='C'?l.z-0.05:l.z+0.05);if(Lr&&Lr.length)U=cUnion(U,Lr);}catch(_){}P=U;}}FIN.cum.set(key,P);return P;};
+  const i=FIN.lv.indexOf(b);return i>0?cum(i,kind==='C'&&Math.abs(b.z-z)<0.02?'C':'P'):out;}catch(e){return out;}}
+function finClamp(){if(!FIN||!FIN.lv.length)return null;const d=window.__NOFILL?0:Math.max(0,+$('sfsnap').value||0);FIN.hits=new Set();
  return (P,z,kind)=>{const L=limAt(z,kind);if(!L.length)return [];const A=cInter(P,L);if(!A.length)return [];let out=A;
   if(d>0){const gap=cDiff(L,A);if(gap.length){const open=cOff(cOff(gap,-d/2),d/2+0.05),thin=open.length?cDiff(gap,open):gap;const Ag=cOff(A,0.3),th=thin.filter(r=>cInter([r],Ag).length);if(th.length){out=cUnion(A,th);FIN.hits.add(Math.round(z*10)/10);}}}
   let a0=0,a1=0;for(const r of P)a0+=cArea(r);for(const r of A)a1+=cArea(r);if(a0-a1>2)FIN.hits.add(Math.round(z*10)/10);return out;};}
@@ -45,7 +50,7 @@ function finRoadBand(z0,z1){if(!FIN||!FIN.rg)return [];FIN.rb=FIN.rb||new Map();
   if(ok&&i0<0)i0=i;else if(!ok&&i0>=0){const x0=Gd.x0+(i0-0.5)*c,x1=Gd.x0+(i-0.5)*c,y0=Gd.y0+(j-0.5)*c;R.push(toC([[x0,y0],[x1,y0],[x1,y0+c],[x0,y0+c]]));i0=-1;}}}
  let U=R.length?cBool(R,[],ClipperLib.ClipType.ctUnion):[];const W=RAMP().W;if(U.length){U=cOff(cOff(U,-Math.min(2,W/4)),Math.min(2,W/4)+c);U=U.filter(r=>cArea(r)>Math.max(40,W*W*0.5));}
  FIN.rb.set(k,U);return U;}
-function finRoadAdopt(P,z0,z1,up,prevC){if(!FIN||!FIN.rg)return null;const snap=Math.max(0,+$('sfsnap').value||0);if(!(snap>0)||!P.length)return null;
+function finRoadAdopt(P,z0,z1,up,prevC){if(!FIN||!FIN.rg||window.__NOADOPT)return null;const snap=Math.max(0,+$('sfsnap').value||0);if(!(snap>0)||!P.length)return null;
  const Bd=finRoadBand(z0,z1);if(!Bd.length)return null;const W=RAMP().W,near=cOff(P,snap+W);let C=[];
  for(const r of Bd){if(prevC&&prevC.length&&cInter([r],cOff(prevC,W)).length){/* lanjutan tetap dibatasi area staging */const q2=cInter([r],near).filter(x=>cArea(x)>W*W*0.25);C=C.concat(q2);continue;}const q=cInter([r],near).filter(x=>cArea(x)>W*W*0.25);if(!q.length)continue;/* hanya bila badan jalan memang dekat (bukan sekadar tersentuh pita) */const cont=prevC&&prevC.length&&cInter([r],cOff(prevC,W)).length;/* lanjutan jalan final yang sudah dipakai di bench sebelumnya tetap diikuti */if(cont){C.push(r);continue;}if(!cInter([r],cOff(P,snap)).length)continue;C=C.concat(q);}
  if(!C.length)return null;C=cBool(C,[],ClipperLib.ClipType.ctUnion);

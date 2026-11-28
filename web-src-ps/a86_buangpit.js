@@ -11,3 +11,6 @@ function ebBuang(){if(!ED)return;try{modeOff();}catch(_){}const _c=window.confir
 /* jalur hapus lama (✕ Lapisan / tautan "Hapus pit impor"): bersihkan simpan-otomatis sesudahnya */
 document.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('#edel')){const had=!!ED;setTimeout(()=>{if(had&&!ED)ebClean();},0);}},true);
 try{window.__PS3.eb={buang:ebBuang};}catch(_){}
+
+/* kait uji (dipakai skrip regresi untuk membandingkan string desain dengan string di Edit pit) */
+try{window.__PS3.dbg={res:()=>RES,stg:()=>STG,fin:()=>FIN,ed:()=>ED};}catch(_){}
