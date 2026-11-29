@@ -6123,3 +6123,8 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 - **Panel poligon** tetap rapi setelah berganti mode hitung; **legenda** 3D tidak lagi tertimpa kompas.
 - **Hapus hasil hitung**: di tab Register poligon ada tombol *Hapus hasil hitung flitch ini* dan *Semua flitch*. Poligon tetap ada;
   hasil poligon yang terkunci dipertahankan.
+
+## 329. Pit Studio 0.1.11 — panel disembunyikan saat digit Batas laporan
+
+- Saat menggambar poligon *Batas laporan* di 3D, jendela panel kini disembunyikan (bukan dipudarkan) agar tidak tampak seperti bayangan di atas peta; ia muncul lagi setelah Selesai / Batal / Esc.
+- Tutorial PDF (`docs/tutorial-ps/`) dan video demo diperbarui dengan hasil push back dan potong overcut 0.1.10.
