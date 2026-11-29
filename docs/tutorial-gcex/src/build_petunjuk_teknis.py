@@ -681,6 +681,10 @@ B.append('<p><code>camKeep(layout)</code> (gcex_base.html &amp; gcex_dh_base.htm
 B.append('<h3>8.37 Sel as-mined di luar sebaran BM GC; hapus hasil (BM 0.24.117 / DH 0.24.119)</h3>')
 B.append('<p><code>amRun</code> (am2.js): setelah sel dari blok GC, pass kedua mengisi sel yang belum ada di bbox poligon pada grid <code>amGrid()</code> dengan <code>p:-1</code> (tanpa blok GC); <code>cl.go</code> = NaN, pada mode UPD sel <code>p&lt;0</code> tidak diestimasi (<code>est=0</code>) sehingga <code>cl.g</code> NaN = kelas &minus;1 abu-abu. Atap/lantai mengikuti mode (nominal / DTM / pick-up, Surpac = titik tengah). '
          'Konsumen <code>c.p</code> aman terhadap &minus;1 (typed array di luar indeks = undefined); <code>amAuditCsv</code> menulis baris khusus. <code>amClearRes(all,diam)</code> menghapus hasil flitch aktif / semua dan mempertahankan sel poligon terkunci. Uji: <code>uji_am_luar_gc</code>, <code>uji_am_hapus_hasil</code>.</p>')
+B.append('<h3>8.38 Estimasi penuh di luar BM GC; poligon SV dari As-Mined (BM 0.24.118&ndash;0.24.120)</h3>')
+B.append('<p><code>amRun</code>: hash <code>Hf</code> memuat semua komposit; sel <code>p&lt;0</code> pada mode UPD memakai <code>Hf</code> dan jalur estimasi penuh (kadar asli), sel lain tetap residu. '
+         '<code>SV.dariAM(semua)</code>: poligon <code>amBndAll()</code> aktif &rarr; <code>addPoly(..,\'am\')</code> dengan titik dikurangi <code>offX/offY</code>. '
+         '<code>SV.dariTitikAtap(semua)</code>: <code>amD().ptsR</code> per file; flitch dari <code>AMN.nama</code> atau <code>round((B0&minus;medZ)/fh)</code>; <code>outline()</code> (alpha shape, <code>par.aEdge</code>). Uji: <code>uji_am_luar_gc</code> X4, <code>uji_sv_dari_am</code>.</p>')
 B.append('<h2>9. Dua jalur estimasi: vein dan berlapis</h2>')
 B.append(fig(F3, 'Vein dan endapan berlapis dikerjakan mesin yang berbeda, dengan wadah domain dan ruang '
                  'hitung yang berbeda pula.'))

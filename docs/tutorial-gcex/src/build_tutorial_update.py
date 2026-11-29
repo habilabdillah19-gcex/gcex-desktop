@@ -1378,6 +1378,10 @@ B.append('<h3>16zh. As-Mined di luar BM GC, hapus hasil hitung (Block Model 0.24
 B.append('<p>Poligon As-Mined yang berada di luar sebaran block model GC kini tetap menghasilkan sub-blok pada grid yang sama persis dengan BM GC; tanpa data kadar, kotaknya <b>abu-abu</b>. '
          'Tonase dihitung dari luas &times; tebal flitch dengan densitas bawaan. Pada metode <i>Update model GC</i> sel di luar BM tetap abu-abu; pada <i>Estimasi ulang penuh</i> sel diberi kadar bila ada sampel. '
          'Di Register poligon tersedia tombol <i>Hapus hasil hitung flitch ini</i> / <i>Semua flitch</i>; poligon terkunci tidak ikut terhapus. Panel poligon dan legenda 3D juga dirapikan.</p>')
+B.append('<h3>16zi. Estimasi di luar BM GC dan poligon Solid Vein dari As-Mined (Block Model 0.24.118&ndash;0.24.120)</h3>')
+B.append('<p>Pada metode <i>Update model GC</i>, sub-blok As-Mined di luar sebaran BM GC yang punya sampel kini diestimasi penuh; tanpa sampel tetap abu-abu. '
+         'Di Solid Vein, bagian <i>Poligon per flitch</i> punya dua tombol baru: <b>Salin poligon As-Mined</b> (menyalin poligon batas As-Mined aktif) dan <b>Dari titik atap As-Mined</b> (garis luar dari titik pick-up atap As-Mined, per flitch). '
+         'Keduanya salinan sekali jalan sehingga Solid Vein tetap berdiri sendiri; periksa bentuknya di plan, lalu bangun solid.</p>')
 import json as _json
 _json.dump(dict({k: (v.item() if hasattr(v, 'item') else v) for k, v in NOTE.items()}, PITCH=float(PITCH), DIP=float(DIP), DIPAZ=float(DIPAZ),
                STRIKE=float(STRIKE), FA_OFF=float(FA_OFF), WT_RL=float(WT_RL), F=F),

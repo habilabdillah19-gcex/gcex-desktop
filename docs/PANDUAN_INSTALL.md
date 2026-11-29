@@ -6138,3 +6138,12 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 
 - Penghalus lokal setelah *push back* kini juga menghaluskan titik yang dipakai bersama string jalan; string pasangan ikut dipindah ke posisi baru agar sambungan tetap rapat (bab demo F–H: bergelombang 4 → 0).
 - **Diketahui belum rapi:** silang RL 275 di bab G/H setelah Play-Doh; tidak dipatuhi 2 di bab F (dua ruas 1,5–1,8 m RL 340 yang tidak menjadi sisi segitiga permukaan).
+
+## 332. Block Model 0.24.118 – 0.24.120 — estimasi di luar BM GC, poligon Solid Vein dari As-Mined
+
+- **As-Mined, metode Update model GC**: sub-blok poligon yang berada di luar sebaran block model GC dan punya sampel di sekitarnya
+  kini diestimasi penuh (tidak ada kadar GC untuk dikoreksi). Tanpa sampel tetap abu-abu. Grid sama persis dengan BM GC.
+- **Solid Vein › Poligon per flitch**: tombol **Salin poligon As-Mined** (flitch aktif / semua flitch) menyalin poligon batas As-Mined
+  yang aktif; tombol **Dari titik atap As-Mined** membentuk garis luar dari titik pick-up atap As-Mined (flitch dari nama file atau
+  dari Z; sisi terpanjang mengikuti pengaturan Garis luar otomatis). Keduanya salinan sekali jalan: poligon bisa diedit, dicentang atau
+  dihapus seperti poligon digit; salin ulang tidak menggandakan. Periksa garis luar di plan sebelum solid dibangun.

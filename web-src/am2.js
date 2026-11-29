@@ -88,7 +88,8 @@ function amRun(silent){var m=BX.m;if(!m)return;var U=amU(),R=amR(),B=lyBench(),f
         if(RP0&&!isFinite(rt)){AMR.a+=af*ca;AMR.p[pi]=(AMR.p[pi]||0)+af*ca;rt=B[0];}
         if(rt<=fb+1e-9){AMJ.a+=af*ca;AMJ.p[pi]=(AMJ.p[pi]||0)+af*ca;continue;}
         for(var iz=z0;iz<=z1;iz++){var zb=O[2]+iz*dz,zf=(Math.min(zb+dz,rt)-Math.max(zb,fb))/dz;if(zf<=1e-9)continue;var k=ix+'|'+iy+'|'+iz+'|'+pi;if(!cells.has(k))cells.set(k,{ix:ix,iy:iy,iz:iz,p:i,pg:pi,pid:o.id,f:af*Math.min(1,zf)});}}}});
-  /* Sel DI LUAR sebaran BM GC (pemilik, 29 Nov 2026): grid sama persis dengan BM GC (O, dx, dy, dz); tanpa blok GC (p=-1) -> tanpa kadar = abu-abu.
+  /* Sel DI LUAR sebaran BM GC (pemilik, 29 Nov 2026): grid sama persis dengan BM GC (O, dx, dy, dz); tanpa blok GC (p=-1). Tanpa sampel = abu-abu;
+     ada sampel -> estimasi PENUH (kriging kadar asli, parameter sama) walau metode = Update model GC (tidak ada kadar dasar untuk residu).
      Hanya sel yang belum dibuat oleh blok GC di atas; hasil di dalam sebaran BM GC tidak berubah. */
   P.forEach(function(o,pi){var Rr=o.r,b=o.b,FP0=FM&&FL[pi].ok?FL[pi]:null,RP0=RM&&RF[pi].ok?RF[pi]:null,iz0p=FP0?Math.floor((FP0.zmin-O[2])/dz+1e-9):iz0,iz1p=RP0?Math.ceil((RP0.zmax-O[2])/dz-1e-9)-1:iz1;
     var a0=Math.floor((b[0]-O[0])/dx),a1=Math.ceil((b[1]-O[0])/dx),c0=Math.floor((b[2]-O[1])/dy),c1=Math.ceil((b[3]-O[1])/dy);
@@ -108,15 +109,15 @@ function amRun(silent){var m=BX.m;if(!m)return;var U=amU(),R=amR(),B=lyBench(),f
                ganda:(RM&&RF?RF.reduce(function(n,F){return n+((F.cnt&&F.cnt.ganda)||0);},0):0)};
   var UPD=U.mode!=='full',nNoM=0,haveS=AM.comps.length>0;if(!haveS&&!UPD){AM.msg='<span class=warn>Estimasi ulang penuh butuh data sampel. Import collar &amp; assay dulu (tab <b>Sampel</b>), atau pakai metode Update model GC.</span>';amPanel();return;}
   if(UPD&&haveS){AM.comps.forEach(function(q){q.m=amModelAt(q.x,q.y,q.z,Ga);q.r=isFinite(q.m)?q.g-q.m:NaN;if(!isFinite(q.r))nNoM++;});}
-  var Rs=Math.max(0.1,+U.R||15),Hs={},cs=Rs,key=function(a,b,c){return a+'|'+b+'|'+c;};AM.comps.forEach(function(q,j){if(UPD&&!isFinite(q.r))return;var k=key(Math.floor(q.x/cs),Math.floor(q.y/cs),Math.floor(q.z/cs));(Hs[k]=Hs[k]||[]).push(j);});
+  var Rs=Math.max(0.1,+U.R||15),Hs={},cs=Rs,key=function(a,b,c){return a+'|'+b+'|'+c;};var Hf={};AM.comps.forEach(function(q,j){var k=key(Math.floor(q.x/cs),Math.floor(q.y/cs),Math.floor(q.z/cs));(Hf[k]=Hf[k]||[]).push(j);if(UPD&&!isFinite(q.r))return;(Hs[k]=Hs[k]||[]).push(j);});
   var nd=Math.max(1,Math.min(4,+U.nd||2)),DP=[];for(var a=0;a<nd;a++)for(var b2=0;b2<nd;b2++)for(var c=0;c<nd;c++)DP.push([((a+0.5)/nd-0.5)*dx,((b2+0.5)/nd-0.5)*dy,((c+0.5)/nd-0.5)*dz]);
   var cbb=0;DP.forEach(function(p){DP.forEach(function(q){cbb+=amCov(Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]),U);});});cbb/=DP.length*DP.length;
   var minS=Math.max(1,+U.minS||1),maxS=Math.max(minS,+U.maxS||12),s={vol:0,t:0,gO:0,gA:0,ne:0,nf:0,ns:0,tu:0,mode:UPD?'upd':'full',E:elQInit(U.attr)},PS=P.map(function(){return{n:0,ne:0,v:0,t:0,tu:0,gA:0,gO:0,ag:0,agT:0,sx:0,sxT:0,E:elQInit(U.attr)};});
   C.forEach(function(cl){var cx=O[0]+(cl.ix+0.5)*dx,cy=O[1]+(cl.iy+0.5)*dy,cz=O[2]+(cl.iz+0.5)*dz;cl.x=cx;cl.y=cy;cl.z=cz;var gx=Math.floor(cx/cs),gy=Math.floor(cy/cs),gz=Math.floor(cz/cs),N=[];
-    for(var a=-1;a<=1;a++)for(var b=-1;b<=1;b++)for(var c=-1;c<=1;c++){var L=Hs[key(gx+a,gy+b,gz+c)];if(L)L.forEach(function(j){var q=AM.comps[j],d=Math.hypot(q.x-cx,q.y-cy,q.z-cz);if(d<=Rs)N.push([d,j]);});}
+    for(var a=-1;a<=1;a++)for(var b=-1;b<=1;b++)for(var c=-1;c<=1;c++){var L=(UPD&&cl.p<0?Hf:Hs)[key(gx+a,gy+b,gz+c)];if(L)L.forEach(function(j){var q=AM.comps[j],d=Math.hypot(q.x-cx,q.y-cy,q.z-cz);if(d<=Rs)N.push([d,j]);});}
     N.sort(function(p,q){return p[0]-q[0];});N=N.slice(0,maxS);cl.go=Ga&&cl.p>=0?Ga[cl.p]:NaN;
-    if(N.length<minS||(UPD&&cl.p<0)){cl.est=0;cl.g=cl.go;cl.ns=N.length;cl.kv=NaN;cl.dmin=N.length?N[0][0]:NaN;cl.res=0;}
-    else if(UPD){var n=N.length,Mx=[],rhs=[];for(var i=0;i<n;i++){var qi=AM.comps[N[i][1]],row=[];for(var j=0;j<n;j++){var qj=AM.comps[N[j][1]];row.push(amCov(Math.hypot(qi.x-qj.x,qi.y-qj.y,qi.z-qj.z),U));}Mx.push(row);
+    if(N.length<minS){cl.est=0;cl.g=cl.go;cl.ns=N.length;cl.kv=NaN;cl.dmin=N.length?N[0][0]:NaN;cl.res=0;}
+    else if(UPD&&cl.p>=0){var n=N.length,Mx=[],rhs=[];for(var i=0;i<n;i++){var qi=AM.comps[N[i][1]],row=[];for(var j=0;j<n;j++){var qj=AM.comps[N[j][1]];row.push(amCov(Math.hypot(qi.x-qj.x,qi.y-qj.y,qi.z-qj.z),U));}Mx.push(row);
         var cb=0;DP.forEach(function(p){cb+=amCov(Math.hypot(qi.x-(cx+p[0]),qi.y-(cy+p[1]),qi.z-(cz+p[2])),U);});rhs.push(cb/DP.length);}
       var w=amSolve(Mx,rhs),rs=0,kv=cbb;if(w){for(i=0;i<n;i++){rs+=w[i]*AM.comps[N[i][1]].r;kv-=w[i]*rhs[i];}}else kv=NaN;var base=isFinite(cl.go)?cl.go:0;cl.res=rs;cl.g=Math.max(0,base+rs);cl.kv=kv;cl.est=1;cl.ns=n;cl.dmin=N[0][0];}
     else{var n=N.length,Mx=[],rhs=[];for(var i=0;i<n;i++){var qi=AM.comps[N[i][1]],row=[];for(var j=0;j<n;j++){var qj=AM.comps[N[j][1]];row.push(amCov(Math.hypot(qi.x-qj.x,qi.y-qj.y,qi.z-qj.z),U));}row.push(1);Mx.push(row);

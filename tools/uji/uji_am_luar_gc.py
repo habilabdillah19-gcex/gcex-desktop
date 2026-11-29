@@ -38,6 +38,11 @@ with sync_playwright() as pw:
       amBndAdd(R(x1+30,cy-10,20,20),'LUAR',{top:238.75,bot:236.25,date:'2026-11-01'});amBndAll()[0].shift='DS';amRun(true);await w(600);o.a=ck();o.areaA=400*2.5;
       Object.keys(AM.res).forEach(function(k){delete AM.res[k];});amBndDel(amBndAll()[0].id);
       amBndAdd(R(x1-10,cy-10,20,20),'TEPI',{top:238.75,bot:236.25,date:'2026-11-01'});amBndAll()[0].shift='DS';amRun(true);await w(600);o.b=ck();o.areaB=400*2.5;
+      Object.keys(AM.res).forEach(function(k){delete AM.res[k];});amBndDel(amBndAll()[0].id);
+      amBndAdd(R(x1+30,cy-10,20,20),'DATA',{top:238.75,bot:236.25,date:'2026-11-01'});amBndAll()[0].shift='DS';
+      AM.comps=[];for(var a=0;a<5;a++)for(var b=0;b<5;b++)for(var c=0;c<2;c++)AM.comps.push({x:x1+30+a*5,y:cy-10+b*5,z:237+c,g:2.0,id:'S'+a+b+c});
+      amU().mode='upd';amU().R=60;amU().minS=1;amRun(true);await w(600);var q=[];Object.keys(AM.res).forEach(function(k){(AM.res[k].cells||[]).forEach(function(c){q.push(c);});});
+      o.c={n:q.length,est:q.filter(function(c){return c.est;}).length,gmin:Math.min.apply(null,q.map(function(c){return c.g;})),gmax:Math.max.apply(null,q.map(function(c){return c.g;}))};
       return o;})()""")
     print(json.dumps(a))
     cek(a["a"]["n"] > 0, "X1 poligon di luar BM GC: sub-blok tetap terbentuk (%d)" % a["a"]["n"])
@@ -45,6 +50,8 @@ with sync_playwright() as pw:
     cek(abs(a["a"]["vol"] - a["areaA"]) < 1, "X2 volume poligon luar = luas x tebal (%.1f vs %.1f)" % (a["a"]["vol"], a["areaA"]))
     cek(abs(a["b"]["vol"] - a["areaB"]) < 1, "X2b poligon di tepi BM GC: volume penuh (%.1f vs %.1f)" % (a["b"]["vol"], a["areaB"]))
     cek(a["a"]["bad"] == 0 and a["b"]["bad"] == 0, "X3 semua sel tepat pada indeks grid BM GC")
+    cek(a["c"]["n"] > 0 and a["c"]["est"] == a["c"]["n"], "X4 Update model GC + sampel di luar BM GC: semua sel diestimasi penuh (%d/%d)" % (a["c"]["est"], a["c"]["n"]))
+    cek(abs(a["c"]["gmin"] - 2.0) < 1e-6 and abs(a["c"]["gmax"] - 2.0) < 1e-6, "X4b kadar hasil = kadar sampel konstan 2,0 (%s..%s)" % (a["c"]["gmin"], a["c"]["gmax"]))
     cek(not err, "tanpa galat halaman %s" % err[:2])
     ctx.close()
 srv.terminate()

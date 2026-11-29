@@ -4016,7 +4016,8 @@ function amRun(silent){var m=BX.m;if(!m)return;var U=amU(),R=amR(),B=lyBench(),f
         if(RP0&&!isFinite(rt)){AMR.a+=af*ca;AMR.p[pi]=(AMR.p[pi]||0)+af*ca;rt=B[0];}
         if(rt<=fb+1e-9){AMJ.a+=af*ca;AMJ.p[pi]=(AMJ.p[pi]||0)+af*ca;continue;}
         for(var iz=z0;iz<=z1;iz++){var zb=O[2]+iz*dz,zf=(Math.min(zb+dz,rt)-Math.max(zb,fb))/dz;if(zf<=1e-9)continue;var k=ix+'|'+iy+'|'+iz+'|'+pi;if(!cells.has(k))cells.set(k,{ix:ix,iy:iy,iz:iz,p:i,pg:pi,pid:o.id,f:af*Math.min(1,zf)});}}}});
-  /* Sel DI LUAR sebaran BM GC (pemilik, 29 Nov 2026): grid sama persis dengan BM GC (O, dx, dy, dz); tanpa blok GC (p=-1) -> tanpa kadar = abu-abu.
+  /* Sel DI LUAR sebaran BM GC (pemilik, 29 Nov 2026): grid sama persis dengan BM GC (O, dx, dy, dz); tanpa blok GC (p=-1). Tanpa sampel = abu-abu;
+     ada sampel -> estimasi PENUH (kriging kadar asli, parameter sama) walau metode = Update model GC (tidak ada kadar dasar untuk residu).
      Hanya sel yang belum dibuat oleh blok GC di atas; hasil di dalam sebaran BM GC tidak berubah. */
   P.forEach(function(o,pi){var Rr=o.r,b=o.b,FP0=FM&&FL[pi].ok?FL[pi]:null,RP0=RM&&RF[pi].ok?RF[pi]:null,iz0p=FP0?Math.floor((FP0.zmin-O[2])/dz+1e-9):iz0,iz1p=RP0?Math.ceil((RP0.zmax-O[2])/dz-1e-9)-1:iz1;
     var a0=Math.floor((b[0]-O[0])/dx),a1=Math.ceil((b[1]-O[0])/dx),c0=Math.floor((b[2]-O[1])/dy),c1=Math.ceil((b[3]-O[1])/dy);
@@ -4036,15 +4037,15 @@ function amRun(silent){var m=BX.m;if(!m)return;var U=amU(),R=amR(),B=lyBench(),f
                ganda:(RM&&RF?RF.reduce(function(n,F){return n+((F.cnt&&F.cnt.ganda)||0);},0):0)};
   var UPD=U.mode!=='full',nNoM=0,haveS=AM.comps.length>0;if(!haveS&&!UPD){AM.msg='<span class=warn>Estimasi ulang penuh butuh data sampel. Import collar &amp; assay dulu (tab <b>Sampel</b>), atau pakai metode Update model GC.</span>';amPanel();return;}
   if(UPD&&haveS){AM.comps.forEach(function(q){q.m=amModelAt(q.x,q.y,q.z,Ga);q.r=isFinite(q.m)?q.g-q.m:NaN;if(!isFinite(q.r))nNoM++;});}
-  var Rs=Math.max(0.1,+U.R||15),Hs={},cs=Rs,key=function(a,b,c){return a+'|'+b+'|'+c;};AM.comps.forEach(function(q,j){if(UPD&&!isFinite(q.r))return;var k=key(Math.floor(q.x/cs),Math.floor(q.y/cs),Math.floor(q.z/cs));(Hs[k]=Hs[k]||[]).push(j);});
+  var Rs=Math.max(0.1,+U.R||15),Hs={},cs=Rs,key=function(a,b,c){return a+'|'+b+'|'+c;};var Hf={};AM.comps.forEach(function(q,j){var k=key(Math.floor(q.x/cs),Math.floor(q.y/cs),Math.floor(q.z/cs));(Hf[k]=Hf[k]||[]).push(j);if(UPD&&!isFinite(q.r))return;(Hs[k]=Hs[k]||[]).push(j);});
   var nd=Math.max(1,Math.min(4,+U.nd||2)),DP=[];for(var a=0;a<nd;a++)for(var b2=0;b2<nd;b2++)for(var c=0;c<nd;c++)DP.push([((a+0.5)/nd-0.5)*dx,((b2+0.5)/nd-0.5)*dy,((c+0.5)/nd-0.5)*dz]);
   var cbb=0;DP.forEach(function(p){DP.forEach(function(q){cbb+=amCov(Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]),U);});});cbb/=DP.length*DP.length;
   var minS=Math.max(1,+U.minS||1),maxS=Math.max(minS,+U.maxS||12),s={vol:0,t:0,gO:0,gA:0,ne:0,nf:0,ns:0,tu:0,mode:UPD?'upd':'full',E:elQInit(U.attr)},PS=P.map(function(){return{n:0,ne:0,v:0,t:0,tu:0,gA:0,gO:0,ag:0,agT:0,sx:0,sxT:0,E:elQInit(U.attr)};});
   C.forEach(function(cl){var cx=O[0]+(cl.ix+0.5)*dx,cy=O[1]+(cl.iy+0.5)*dy,cz=O[2]+(cl.iz+0.5)*dz;cl.x=cx;cl.y=cy;cl.z=cz;var gx=Math.floor(cx/cs),gy=Math.floor(cy/cs),gz=Math.floor(cz/cs),N=[];
-    for(var a=-1;a<=1;a++)for(var b=-1;b<=1;b++)for(var c=-1;c<=1;c++){var L=Hs[key(gx+a,gy+b,gz+c)];if(L)L.forEach(function(j){var q=AM.comps[j],d=Math.hypot(q.x-cx,q.y-cy,q.z-cz);if(d<=Rs)N.push([d,j]);});}
+    for(var a=-1;a<=1;a++)for(var b=-1;b<=1;b++)for(var c=-1;c<=1;c++){var L=(UPD&&cl.p<0?Hf:Hs)[key(gx+a,gy+b,gz+c)];if(L)L.forEach(function(j){var q=AM.comps[j],d=Math.hypot(q.x-cx,q.y-cy,q.z-cz);if(d<=Rs)N.push([d,j]);});}
     N.sort(function(p,q){return p[0]-q[0];});N=N.slice(0,maxS);cl.go=Ga&&cl.p>=0?Ga[cl.p]:NaN;
-    if(N.length<minS||(UPD&&cl.p<0)){cl.est=0;cl.g=cl.go;cl.ns=N.length;cl.kv=NaN;cl.dmin=N.length?N[0][0]:NaN;cl.res=0;}
-    else if(UPD){var n=N.length,Mx=[],rhs=[];for(var i=0;i<n;i++){var qi=AM.comps[N[i][1]],row=[];for(var j=0;j<n;j++){var qj=AM.comps[N[j][1]];row.push(amCov(Math.hypot(qi.x-qj.x,qi.y-qj.y,qi.z-qj.z),U));}Mx.push(row);
+    if(N.length<minS){cl.est=0;cl.g=cl.go;cl.ns=N.length;cl.kv=NaN;cl.dmin=N.length?N[0][0]:NaN;cl.res=0;}
+    else if(UPD&&cl.p>=0){var n=N.length,Mx=[],rhs=[];for(var i=0;i<n;i++){var qi=AM.comps[N[i][1]],row=[];for(var j=0;j<n;j++){var qj=AM.comps[N[j][1]];row.push(amCov(Math.hypot(qi.x-qj.x,qi.y-qj.y,qi.z-qj.z),U));}Mx.push(row);
         var cb=0;DP.forEach(function(p){cb+=amCov(Math.hypot(qi.x-(cx+p[0]),qi.y-(cy+p[1]),qi.z-(cz+p[2])),U);});rhs.push(cb/DP.length);}
       var w=amSolve(Mx,rhs),rs=0,kv=cbb;if(w){for(i=0;i<n;i++){rs+=w[i]*AM.comps[N[i][1]].r;kv-=w[i]*rhs[i];}}else kv=NaN;var base=isFinite(cl.go)?cl.go:0;cl.res=rs;cl.g=Math.max(0,base+rs);cl.kv=kv;cl.est=1;cl.ns=n;cl.dmin=N[0][0];}
     else{var n=N.length,Mx=[],rhs=[];for(var i=0;i<n;i++){var qi=AM.comps[N[i][1]],row=[];for(var j=0;j<n;j++){var qj=AM.comps[N[j][1]];row.push(amCov(Math.hypot(qi.x-qj.x,qi.y-qj.y,qi.z-qj.z),U));}row.push(1);Mx.push(row);
@@ -10941,6 +10942,27 @@ async function Module(moduleArg={}){var moduleRtn;var Module=moduleArg;var ENVIR
           prev = nx; nx = O.splice(pick, 1)[0]; } if (lp && lp.length >= 3) loops.push(lp.map(function (ix) { return P[ix]; })); } }
     return loops.filter(function (lp) { return -sArea(lp) > 1; }); /* sArea() di modul ini NEGATIF untuk loop berlawanan jarum jam = loop luar; lubang & serpihan < 1 m2 dibuang */ }
   SV.outline = outline;
+  /* Garis luar dari TITIK ATAP As-Mined (pemilik 29 Nov 2026): titik pick-up atap di As-Mined (amD().ptsR) dikelompokkan per file, flitch dari
+     RL pada nama file (AMN.nama) atau, bila tak ada, dari RL atas terdekat terhadap median Z titik (atap ~ RL atas flitch); garis luar = alpha shape
+     yang sama dengan 'Garis luar otomatis' (sisi terpanjang = par.aEdge). Salinan sekali jalan; sumber 'am'; duplikat dilewati. */
+  SV.dariTitikAtap = function (semua) { var p = per(); if (!p) { alert('Tambah periode dulu.'); return; } if (!window.amD) { alert('As-Mined tidak tersedia.'); return; }
+    var R = amD().ptsR || [], B = null; try { B = lyBench(); } catch (e) {} if (!R.length) { SV.msg = 'Belum ada titik atap di As-Mined (impor titik atap / file OB dulu).'; panel(); return; }
+    var G = {}; R.forEach(function (q) { if (!isFinite(q.z)) return; var k = q.f || q.c || '-'; (G[k] = G[k] || []).push(q); });
+    var pr = P(p), n = 0, dup = 0, lewat = 0;
+    Object.keys(G).forEach(function (k) { var Q = G[k], N = (window.AMN && AMN.nama) ? AMN.nama(k) : {}, top, bot;
+      if (N && isFinite(N.top) && isFinite(N.bot)) { top = +N.top; bot = +N.bot; }
+      else { if (!B || !(B[0] > B[1])) return; var z = Q.map(function (q) { return q.z; }).sort(function (x, y) { return x - y; })[Q.length >> 1], fh = B[0] - B[1], j = Math.round((B[0] - z) / fh); top = +(B[0] - j * fh).toFixed(4); bot = +(B[1] - j * fh).toFixed(4); }
+      if (!semua && !(B && Math.abs(top - B[0]) < 1e-6 && Math.abs(bot - B[1]) < 1e-6)) { lewat++; return; }
+      var nm = k.replace(/\.[^.]+$/, ''); outline(Q.map(function (q) { return { x: q.x - offX, y: q.y - offY }; }), +pr.aEdge || 12).forEach(function (lp, i) { if (addPoly(p, lp, top, bot, 'am', (nm.length > 22 ? nm.slice(0, 20) + '…' : nm) + ' #' + (i + 1))) n++; else dup++; }); });
+    if (n) { dirty(); tree(); updatePlot(); }
+    SV.msg = n ? n + ' poligon garis luar dari titik atap As-Mined ditambahkan ke periode ' + E(p.name) + (dup ? ' (' + dup + ' sudah ada)' : '') + '. Periksa di plan; sisi terpanjang ' + pr.aEdge + ' m.' : 'Tidak ada poligon baru' + (lewat && !semua ? ' di flitch aktif RL ' + (B ? f2(B[0]) + '–' + f2(B[1]) : '?') + ' (ada file atap di flitch lain: pakai <b>Semua flitch</b>)' : '') + '.'; panel(); };
+  /* Salin poligon As-Mined (pemilik 29 Nov 2026) -> poligon batas Solid Vein periode aktif. SALINAN sekali jalan (bukan tautan): sesudahnya tetap
+     berdiri sendiri. Koordinat As-Mined = dunia; poligon SV = dunia - offX/offY. Sumber 'am'. Duplikat (bentuk & flitch sama) dilewati. */
+  SV.dariAM = function (semua) { var p = per(); if (!p) { alert('Tambah periode dulu.'); return; } if (!window.amBndAll) { alert('As-Mined tidak tersedia.'); return; }
+    var B = null; try { B = lyBench(); } catch (e) {} var A = amBndAll().filter(function (x) { return x.on !== false && x.pts && x.pts.length >= 3 && (semua || (B && Math.abs(x.top - B[0]) < 1e-6 && Math.abs(x.bot - B[1]) < 1e-6)); }), n = 0, dup = 0;
+    if (!A.length) { SV.msg = semua ? 'Belum ada poligon As-Mined aktif.' : 'Tidak ada poligon As-Mined aktif di flitch aktif RL ' + (B ? f2(B[0]) + '–' + f2(B[1]) : '?') + '. Coba <b>Semua flitch</b>.'; panel(); return; }
+    A.forEach(function (x) { var o = addPoly(p, x.pts.map(function (q) { return [q[0] - offX, q[1] - offY]; }), x.top, x.bot, 'am', x.name || ''); if (o) n++; else dup++; });
+    if (n) { dirty(); tree(); updatePlot(); } SV.msg = n + ' poligon As-Mined disalin ke periode ' + E(p.name) + (dup ? ' (' + dup + ' sudah ada, dilewati)' : '') + '. Atap tetap dari pick-up Solid Vein.'; panel(); };
   SV.auto = function () { var p = per(); if (!p) { alert('Tambah periode dulu.'); return; } var pr = P(p), F = files().filter(function (f) { return isFinite(f.top) && !(D().filt.off || {})[f.c]; }), n = 0, tanpa = files().length - F.length, off = D().filt.off || {};
     if (!F.length) { alert('Tidak ada file titik atap yang RL flitch-nya diketahui. Isi RL atas & bawah di tabel file.'); return; }
     var ada = p.polys.filter(function (x) { return x.src === 'auto'; }).length; if (ada && !confirm('Ganti ' + ada + ' poligon garis-luar otomatis yang sudah ada? (Poligon hasil digit / as-mined tidak disentuh.)')) return; p.polys = p.polys.filter(function (x) { return x.src !== 'auto'; });
@@ -11103,6 +11125,8 @@ async function Module(moduleArg={}){var moduleRtn;var Module=moduleArg;var ENVIR
       '<button class="' + (fl ? '' : 'btn-pri') + '" style="width:100%;margin-top:4px" onclick="SV.flApply()">' + (fl ? '&#10003; Flitch kerja RL ' + f2(B[0]) + '&ndash;' + f2(B[1]) + ' di Sayatan 2D' : 'Buka plan flitch kerja (2D)') + '</button>' +
       '<div class=hint>Flitch kerja Solid Vein <b>milik menu ini sendiri</b> &mdash; tidak mengubah dan tidak bergantung pada flitch Dig Block / As-Mined. Mencentang file titik langsung memindah flitch kerja ke flitch file itu dan membuka plan-nya. Satu poligon per pulau per flitch; snap ke titik atap otomatis.</div>' +
       '<div><button class=btn-pri style="width:100%" onclick="SV.dig()" ' + (DG.svm ? 'disabled' : '') + ' title="Digit poligon tertutup di plan flitch kerja Solid Vein (snap ke titik atap). Klik titik pertama lagi / Enter untuk menutup.">' + (DG.svm ? '&#9679; Mendigit&hellip;' : 'Digit poligon') + '</button></div>' +
+      '<div class=g2 style="margin-top:4px"><button class=btn-pri onclick="SV.dariTitikAtap(false)" ' + (window.amD && (amD().ptsR || []).length ? '' : 'disabled') + ' title="Garis luar (alpha shape) dari titik pick-up ATAP di As-Mined, untuk flitch aktif, menjadi poligon batas Solid Vein periode ini.">Dari titik atap As-Mined (flitch aktif)</button><button onclick="SV.dariTitikAtap(true)" ' + (window.amD && (amD().ptsR || []).length ? '' : 'disabled') + ' title="Sama, untuk semua flitch yang punya titik atap.">Semua flitch</button></div>' +
+      '<div class=g2 style="margin-top:4px"><button onclick="SV.dariAM(false)" ' + (window.amBndAll && amBndAll().length ? '' : 'disabled') + ' title="Salin poligon As-Mined aktif di flitch aktif menjadi poligon batas Solid Vein periode ini (salinan; tidak tertaut).">Salin poligon As-Mined (flitch aktif)</button><button onclick="SV.dariAM(true)" ' + (window.amBndAll && amBndAll().length ? '' : 'disabled') + ' title="Salin semua poligon As-Mined aktif dari semua flitch.">Semua flitch</button></div>' +
       '<div class=g2 style="margin-top:4px"><button onclick="SV.auto()" ' + (pts().length ? '' : 'disabled') + ' title="Usulan poligon untuk SEMUA file ber-flitch: garis luar gugus titik pick-up (alpha shape). Periksa hasilnya di plan; hapus & digit ulang yang tidak cocok.">Garis luar otomatis (semua file)</button><div><label>Sisi terpanjang (m)</label><input type=number step=any min=1 value="' + pr.aEdge + '" onchange="SV.setPar(\'aEdge\',+this.value)" title="Dua titik dianggap satu tubuh bila bisa dihubungkan segitiga dengan sisi <= ini. Kecil = mengikuti lekuk & memisah pulau; besar = lebih membulat & menyatukan."></div></div>' +
       (DG.svm ? '<div class=hint><label class=sw><input type=checkbox ' + (pr.snap === false ? '' : 'checked') + ' onchange="SV.setPar(\'snap\',this.checked)">Snap ke titik atap</label> &middot; <button onclick="dgUndo()">Undo titik</button> <button onclick="dgCancel()">Batal</button></div>' : '') +
       (SV.ed ? '<div class=hint style="border-left:3px solid var(--ac);padding-left:6px"><b>&#9998; Mengedit titik poligon.</b> Seret titik bulat untuk menggeser (menempel ke titik atap), seret kotak kecil di tengah sisi untuk menyisip titik, klik ganda / klik kanan titik untuk menghapusnya. <button class=btn-pri onclick="SV.edDone()">Selesai</button> <button onclick="SV.edDone(true)">Batal</button></div>' : '') +
@@ -15425,7 +15449,7 @@ body.dark #imp .sb{background:var(--pr)!important;color:#11151d!important}
 
 </style>
 <script id="gxBrandJs">
-window.GCEX_APP='bm';window.GCEX_VER='0.24.117';
+window.GCEX_APP='bm';window.GCEX_VER='0.24.120';
 /* ================= GC-Ex 0.19: identitas visual bersama + nama project site =================
    GCEX_APP ('bm' | 'dh') ditulis oleh skrip build di depan file ini.
    - logo dua baris (GC-Ex / BLOCK MODEL | DRILL HOLE ULTIMATE), lebar kedua baris disamakan
