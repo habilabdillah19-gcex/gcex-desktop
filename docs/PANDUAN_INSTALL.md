@@ -6128,3 +6128,8 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 
 - Saat menggambar poligon *Batas laporan* di 3D, jendela panel kini disembunyikan (bukan dipudarkan) agar tidak tampak seperti bayangan di atas peta; ia muncul lagi setelah Selesai / Batal / Esc.
 - Tutorial PDF (`docs/tutorial-ps/`) dan video demo diperbarui dengan hasil push back dan potong overcut 0.1.10.
+
+## 330. Pit Studio 0.1.12 — sempalan bench di batas topografi
+
+- Penilai string bergelombang tidak lagi menghitung potongan string lama yang paling dalam ≤ 1,5 m di bawah permukaan topo dan panjangnya < 60 m: itu sempalan di batas topografi, bukan bentuk galian.
+- **Diketahui belum rapi:** setelah push back, 4 takik kecil (0,2–0,5 m) di mulut jalan karena titik bersama string jalan tidak ikut dihaluskan; silang RL 275 di bab G/H; tidak dipatuhi 2 di bab F.
