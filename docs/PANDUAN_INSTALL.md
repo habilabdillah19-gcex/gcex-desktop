@@ -6133,3 +6133,8 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 
 - Penilai string bergelombang tidak lagi menghitung potongan string lama yang paling dalam ≤ 1,5 m di bawah permukaan topo dan panjangnya < 60 m: itu sempalan di batas topografi, bukan bentuk galian.
 - **Diketahui belum rapi:** setelah push back, 4 takik kecil (0,2–0,5 m) di mulut jalan karena titik bersama string jalan tidak ikut dihaluskan; silang RL 275 di bab G/H; tidak dipatuhi 2 di bab F.
+
+## 331. Pit Studio 0.1.13 — takik di mulut jalan setelah push back
+
+- Penghalus lokal setelah *push back* kini juga menghaluskan titik yang dipakai bersama string jalan; string pasangan ikut dipindah ke posisi baru agar sambungan tetap rapat (bab demo F–H: bergelombang 4 → 0).
+- **Diketahui belum rapi:** silang RL 275 di bab G/H setelah Play-Doh; tidak dipatuhi 2 di bab F (dua ruas 1,5–1,8 m RL 340 yang tidak menjadi sisi segitiga permukaan).
