@@ -6113,3 +6113,13 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 - **Potong overcut:** string tapak dirangkai dari kepala maupun ekor, sehingga string yang sebelumnya terputus kini dipatuhi (bab demo G: tidak dipatuhi 16 → 0).
 - Bentuk pit demo, tutorial dan Tentang tidak berubah.
 - **Diketahui belum rapi:** G/H silang 1 di RL 275, F tidak dipatuhi 2, bergelombang 4 di mulut jalan.
+
+## 328. Block Model 0.24.117 / Drillhole 0.24.119 — As-Mined di luar BM GC, panel rapi, hapus hasil hitung
+
+- **As-Mined di luar sebaran block model GC**: poligon yang berada di luar (atau sebagian di luar) BM GC kini tetap menghasilkan
+  sub-blok. Grid-nya sama persis dengan BM GC (origin dan ukuran sub-blok), tanpa kadar sehingga tampil **abu-abu**. Volume dan
+  tonase dihitung dari luas × tebal flitch dengan densitas bawaan. Hasil di dalam sebaran BM GC tidak berubah. Pada metode
+  *Update model GC* sel di luar BM tetap abu-abu karena tidak ada kadar dasar; pada *Estimasi ulang penuh* sel diberi kadar bila ada sampel.
+- **Panel poligon** tetap rapi setelah berganti mode hitung; **legenda** 3D tidak lagi tertimpa kompas.
+- **Hapus hasil hitung**: di tab Register poligon ada tombol *Hapus hasil hitung flitch ini* dan *Semua flitch*. Poligon tetap ada;
+  hasil poligon yang terkunci dipertahankan.

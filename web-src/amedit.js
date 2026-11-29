@@ -22,4 +22,4 @@ function amColSet(id,v){amPSet(id,'col',v);}
   }catch(e){console.error(e);}return r;};})();
 (function(){var st=document.createElement('style');st.textContent=
   '#amBody .amedx{display:inline-flex;gap:2px;align-items:center;flex:0 0 auto}#amBody .amedx input[type=color]{width:24px!important;height:20px!important;padding:0!important;border:1px solid var(--bd);border-radius:3px;cursor:pointer}'+
-  '#amBody .amedx button.ed{height:20px;width:22px;padding:0;color:var(--pr);font-size:12px;min-height:20px}#amBody .amrow.ampl{align-items:center}';document.head.appendChild(st);})();
+  '#amBody .amedx button.ed{height:20px;width:22px;padding:0;color:var(--pr);font-size:12px;min-height:20px}#amBody .amrow.ampl{align-items:center;grid-template-columns:16px minmax(0,1fr) auto 20px}';document.head.appendChild(st);})();

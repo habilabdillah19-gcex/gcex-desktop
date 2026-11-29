@@ -38,8 +38,10 @@
         return lebarTeks(x, t) > ruang + 1 || x.scrollHeight > x.clientHeight + 2; });
   }
   function baris(g, ch) { var R = []; ch.forEach(function (c) { var t = Math.round(c.getBoundingClientRect().top), r = R.filter(function (x) { return Math.abs(x.t - t) < 4; })[0]; if (!r) R.push(r = { t: t, c: [] }); r.c.push(c); }); return R; }
+  /* 0.24.117: grid dengan lebar kolom sengaja berbeda (mis. daftar poligon: kotak centang 16px | nama | tombol x 20px) adalah tata letak yang disengaja; jangan diubah. */
+  function samaLebar(g) { var t = getComputedStyle(g).gridTemplateColumns.split(' ').map(parseFloat).filter(function (x) { return x > 0; }); if (t.length < 2) return true; return Math.max.apply(null, t) <= Math.min.apply(null, t) * 1.5 + 1; }
   function ratakanGrid(g) {
-    var cols = kolom(g); if (cols < 2 || cols > 4) return; var ch = anak(g); if (!ch.length) return;
+    var cols = kolom(g); if (cols < 2 || cols > 4 || !samaLebar(g)) return; var ch = anak(g); if (!ch.length) return;
     /* 0. kolom terlalu sempit (grid 3-4 kolom di panel sempit) -> jumlah kolom menyesuaikan lebar */
     if (cols > 2 && g.clientWidth / cols < 92) { simpan(g, 'gridTemplateColumns'); g.style.gridTemplateColumns = 'repeat(auto-fit,minmax(92px,1fr))'; cols = kolom(g); }
     /* 1. sel yang tidak muat -> satu baris penuh */

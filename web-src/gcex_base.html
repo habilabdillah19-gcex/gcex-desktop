@@ -1048,7 +1048,7 @@ function updatePlot(){var T0=performance.now(),draft=DRAFT;
   var fg=dark?'#dbe3ec':'#1c2733',bg=dark?'#16202c':'#ffffff',sb=dark?'#111a24':'#f6f8fa',gr=dark?'#2a3746':'#d5dbe3';
   var ax=function(t){return{title:{text:t},color:fg,gridcolor:gr,zerolinecolor:gr,backgroundcolor:sb,showbackground:true};};
   var ttl=(window.BX&&BX.m?BX.m.name:'Block model')+(clip?(axN?' | Slice '+axN+' '+pos+' m +/- '+(thick/2):' | Sayatan Strike '+normAz(g.az)+' Dip '+g.dip+' off '+pos+' m +/- '+(thick/2)):'');
-  $('ttl').textContent=(ZONE?ZONE+' \u00b7 ':'')+ttl;var layout={font:{color:fg,family:'Segoe UI,Roboto,Arial,sans-serif'},paper_bgcolor:bg,uirevision:'keep',legend:{font:{color:fg},title:{text:el},x:0.99,xanchor:'right',y:0.98,bgcolor:dark?'rgba(22,32,44,.85)':'rgba(255,255,255,.85)',bordercolor:gr,borderwidth:1},
+  $('ttl').textContent=(ZONE?ZONE+' \u00b7 ':'')+ttl;var layout={font:{color:fg,family:'Segoe UI,Roboto,Arial,sans-serif'},paper_bgcolor:bg,uirevision:'keep',legend:{font:{color:fg},title:{text:el},x:0.99,xanchor:'right',yref:'container',yanchor:'top',y:legY(),bgcolor:dark?'rgba(22,32,44,.85)':'rgba(255,255,255,.85)',bordercolor:gr,borderwidth:1},
     scene:{xaxis:Object.assign(ax('Easting (+'+offX+')'),AXF.x),yaxis:Object.assign(ax('Northing (+'+offY+')'),AXF.y),zaxis:Object.assign(ax('Elevation'),AXF.z),aspectmode:'manual',aspectratio:{x:xr/base,y:yr/base,z:(zr/base)*zex}},
     margin:{l:0,r:0,b:0,t:6}};camKeep(layout);
   if(window.TP&&TP.pasca)TP.pasca(traces,layout);/* 0.24.73: buka atap + legenda (topopit_bm.js) */
@@ -1095,7 +1095,7 @@ function sec2dRender(traces,o){var g=o.g,F=p2fn(g),out=(window.bxTraces2D?bxTrac
   var lab=g.m==='H'?['Easting (m)','Northing (m)']:g.m==='X'?['Northing (m)','Elevasi (m)']:g.m==='Y'?['Easting (m)','Elevasi (m)']:['Jarak sepanjang strike '+normAz(g.az)+'\u00b0 (m)','Elevasi (m)'];
   var ax=function(t){return{title:{text:t},color:o.fg,gridcolor:o.gr,zerolinecolor:o.gr,showline:true,linecolor:o.gr,mirror:true,ticks:'outside'};};
   var L={font:{color:o.fg,family:'Segoe UI,Roboto,Arial,sans-serif'},paper_bgcolor:o.bg,plot_bgcolor:o.bg,margin:{l:70,r:20,t:10,b:55},xaxis:ax(lab[0]),yaxis:ax(lab[1]),
-    legend:{font:{color:o.fg},title:{text:o.el},x:0.99,xanchor:'right',y:0.98,bgcolor:o.dark?'rgba(22,32,44,.85)':'rgba(255,255,255,.85)',bordercolor:o.gr,borderwidth:1},
+    legend:{font:{color:o.fg},title:{text:o.el},x:0.99,xanchor:'right',yref:'container',yanchor:'top',y:legY(),bgcolor:o.dark?'rgba(22,32,44,.85)':'rgba(255,255,255,.85)',bordercolor:o.gr,borderwidth:1},
     uirevision:'2d|'+g.m+'|'+normAz(g.az)+'|'+g.dip+'|'+o.zex,hovermode:'closest',dragmode:'pan'};
   L.yaxis.scaleanchor='x';L.yaxis.scaleratio=(g.m==='H')?1:o.zex;
   Plotly.react('plotDiv',out,L,{responsive:true,displaylogo:false,scrollZoom:true,doubleClick:(window.DG&&DG.on)?false:'reset+autosize'});}
@@ -1938,6 +1938,8 @@ function cpDraw(rt,us){var K=32,P=function(v){return [K*(v[0]*rt[0]+v[1]*rt[1]+v
   var L=function(id,v){var p=P(v);S(id,'x',p[0].toFixed(1));S(id,'y',(p[1]+3.5).toFixed(1));};L('cpLU',[0,1.3,0]);L('cpLT',[1.3,0,0]);L('cpLS',[0,-1.3,0]);L('cpLB',[-1.3,0,0]);
   var z=P([0,0,1.05]),zl=Math.sqrt(z[0]*z[0]+z[1]*z[1]);if(zl>7){var ux=z[0]/zl,uy=z[1]/zl;S('cpZ','d','M0,0L'+f([z[0]-ux*5,z[1]-uy*5]));S('cpZh','points',[z,[z[0]-ux*7-uy*3.5,z[1]-uy*7+ux*3.5],[z[0]-ux*7+uy*3.5,z[1]-uy*7-ux*3.5]].map(f).join(' '));S('cpLZ','x',(z[0]+ux*7).toFixed(1));S('cpLZ','y',(z[1]+uy*7+3).toFixed(1));}
   else{S('cpZ','d','M-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0');S('cpZh','points','0,0 0,0 0,0');S('cpLZ','x','7');S('cpLZ','y','-6');}}
+/* 0.24.117: legenda Plotly mulai di bawah kompas (kompas + label 'Plan' menutup pojok kanan atas), bukan di bawah-menimpa. */
+function legY(){var h=($('plotDiv')&&$('plotDiv').clientHeight)||600;return Math.max(0.45,1-150/h);}
 function cpUpdate(c){var box=$('cpBox');if(!box)return;var t=$('cpTxt'),L=$('cpSecL'),R=$('cpSecR');
   if(VIEW2D){var g=secGeom();if(g.m==='H'){cpDraw([1,0,0],[0,1,0]);t.textContent='Plan';L.style.display=R.style.display='none';box.style.display='block';return;}
     box.style.display='none';var a1=normAz(g.az+180),a2=normAz(g.az);L.textContent='\u25c0 '+cpDir(a1)+' '+Math.round(a1)+'\u00b0';R.textContent=cpDir(a2)+' '+Math.round(a2)+'\u00b0 \u25b6';L.style.display=R.style.display='block';return;}

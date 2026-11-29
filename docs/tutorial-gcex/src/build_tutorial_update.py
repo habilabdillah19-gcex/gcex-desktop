@@ -1374,6 +1374,10 @@ B.append('<h3>16zg. Rotasi 3D stabil dan penanda lantai nominal (Block Model 0.2
 B.append('<p>Memutar tampilan 3D bolak-balik tidak lagi membuat arah utara berbalik ke bawah: putaran kini dikunci mengelilingi sumbu Z dan tombol <i>Orbital rotation</i> dihilangkan (Zoom dan Pan tetap ada). '
          'Bila kamera terasa aneh, klik kompas atau tombol Top / Front / Side / Iso. '
          'Di Report As-Mined, poligon yang titik pick-up lantainya kurang dari 3 (lantai memakai RL bawah flitch) ditandai &#9888; dan kata <b>LANTAI NOMINAL</b> pada kolom Status serta Keterangan register; tonase tetap dihitung, tetapi periksa sebelum dilaporkan.</p>')
+B.append('<h3>16zh. As-Mined di luar BM GC, hapus hasil hitung (Block Model 0.24.117 / Drillhole 0.24.119)</h3>')
+B.append('<p>Poligon As-Mined yang berada di luar sebaran block model GC kini tetap menghasilkan sub-blok pada grid yang sama persis dengan BM GC; tanpa data kadar, kotaknya <b>abu-abu</b>. '
+         'Tonase dihitung dari luas &times; tebal flitch dengan densitas bawaan. Pada metode <i>Update model GC</i> sel di luar BM tetap abu-abu; pada <i>Estimasi ulang penuh</i> sel diberi kadar bila ada sampel. '
+         'Di Register poligon tersedia tombol <i>Hapus hasil hitung flitch ini</i> / <i>Semua flitch</i>; poligon terkunci tidak ikut terhapus. Panel poligon dan legenda 3D juga dirapikan.</p>')
 import json as _json
 _json.dump(dict({k: (v.item() if hasattr(v, 'item') else v) for k, v in NOTE.items()}, PITCH=float(PITCH), DIP=float(DIP), DIPAZ=float(DIPAZ),
                STRIKE=float(STRIKE), FA_OFF=float(FA_OFF), WT_RL=float(WT_RL), F=F),

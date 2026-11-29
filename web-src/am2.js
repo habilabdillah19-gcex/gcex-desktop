@@ -33,7 +33,14 @@ function amBndAll(){return(amD().bnd||[]);}
 function amPolys(){return amBndCur().filter(function(x){return x.on;}).map(function(x){return{id:x.id,r:x.pts,b:lyBB(x.pts),area:lyArea(x.pts),name:x.name};});}
 function amBndDel(id){var D=amD();D.bnd=D.bnd.filter(function(x){return x.id!==id;});amAuto();amPanel();updatePlot();amDirty();}
 function amBndOn(id,on){amD().bnd.forEach(function(x){if(x.id===id)x.on=on;});amAuto();amPanel();updatePlot();amDirty();}
-var AMT=null;function amAuto(){if(!amR().auto)return;clearTimeout(AMT);AMT=setTimeout(function(){try{if(amBndCur().some(function(x){return x.on;}))amRun(true);}catch(e){console.error(e);}},60);}
+/* 0.24.117 (pemilik 29 Nov 2026: "bagaimana menghapus subblok yang sudah pernah terhitung?"): hasil hitung (AM.res) tidak pernah dibuang bila poligonnya dihapus / dinonaktifkan,
+   jadi sub-blok lama tetap tampil di Penampang 2D & 3D. amClearRes membuang hasil flitch aktif (all=true: semua flitch); sel milik poligon TERKUNCI (sudah dilaporkan) dipertahankan. */
+function amClearRes(all,diam){var B=lyBench(),keys=all?Object.keys(AM.res):[lyFmt(B[0])+'_'+lyFmt(B[1])],lk={},n=0,k0=0;
+  amD().bnd.forEach(function(x){if(window.AMK&&AMK.isLk&&AMK.isLk(x))lk[x.id]=1;});
+  keys.forEach(function(k){var r=AM.res[k];if(!r)return;var keep=(r.cells||[]).filter(function(c){return lk[c.pid];});n+=(r.cells||[]).length-keep.length;k0+=keep.length;if(keep.length)r.cells=keep;else delete AM.res[k];});
+  if(!diam)AM.msg=n?'Hasil hitung '+(all?'semua flitch':'flitch ini')+' dihapus ('+n+' sub-blok). Poligon tetap ada; tekan <b>Hitung</b> untuk menghitung ulang.'+(k0?' '+k0+' sub-blok poligon terkunci dipertahankan.':''):'Tidak ada hasil hitung yang bisa dihapus'+(k0?' (poligon terkunci dipertahankan)':'')+'.';
+  if(n||!diam){amPanel();updatePlot();}}
+var AMT=null;function amAuto(){if(!amR().auto)return;clearTimeout(AMT);AMT=setTimeout(function(){try{if(amBndCur().some(function(x){return x.on;}))amRun(true);else amClearRes(false,true);}catch(e){console.error(e);}},60);}
 /* ---------- klasifikasi, kode, tujuan ---------- */
 function amCls(v){var R=amR(),best=null;(R.cls||[]).forEach(function(q){var lo=parseFloat(q.lo),hi=parseFloat(q.hi);if(isFinite(lo)&&v>=lo&&(!isFinite(hi)||v<hi)){if(!best||lo>parseFloat(best.lo))best=q;}});return best;}
 function amClsByM(mm){var R=amR(),k=String(mm||'').toUpperCase();var q=(R.cls||[]).filter(function(c){return String(c.m).toUpperCase()===k;})[0];return q||(k===String(R.ws.m).toUpperCase()?R.ws:null);}
@@ -81,6 +88,16 @@ function amRun(silent){var m=BX.m;if(!m)return;var U=amU(),R=amR(),B=lyBench(),f
         if(RP0&&!isFinite(rt)){AMR.a+=af*ca;AMR.p[pi]=(AMR.p[pi]||0)+af*ca;rt=B[0];}
         if(rt<=fb+1e-9){AMJ.a+=af*ca;AMJ.p[pi]=(AMJ.p[pi]||0)+af*ca;continue;}
         for(var iz=z0;iz<=z1;iz++){var zb=O[2]+iz*dz,zf=(Math.min(zb+dz,rt)-Math.max(zb,fb))/dz;if(zf<=1e-9)continue;var k=ix+'|'+iy+'|'+iz+'|'+pi;if(!cells.has(k))cells.set(k,{ix:ix,iy:iy,iz:iz,p:i,pg:pi,pid:o.id,f:af*Math.min(1,zf)});}}}});
+  /* Sel DI LUAR sebaran BM GC (pemilik, 29 Nov 2026): grid sama persis dengan BM GC (O, dx, dy, dz); tanpa blok GC (p=-1) -> tanpa kadar = abu-abu.
+     Hanya sel yang belum dibuat oleh blok GC di atas; hasil di dalam sebaran BM GC tidak berubah. */
+  P.forEach(function(o,pi){var Rr=o.r,b=o.b,FP0=FM&&FL[pi].ok?FL[pi]:null,RP0=RM&&RF[pi].ok?RF[pi]:null,iz0p=FP0?Math.floor((FP0.zmin-O[2])/dz+1e-9):iz0,iz1p=RP0?Math.ceil((RP0.zmax-O[2])/dz-1e-9)-1:iz1;
+    var a0=Math.floor((b[0]-O[0])/dx),a1=Math.ceil((b[1]-O[0])/dx),c0=Math.floor((b[2]-O[1])/dy),c1=Math.ceil((b[3]-O[1])/dy);
+    for(var ix=a0;ix<a1;ix++)for(var iy=c0;iy<c1;iy++){var x0=O[0]+ix*dx,y0=O[1]+iy*dy,xc=x0+dx/2,yc=y0+dy/2,af=1;
+      if(CM==='surpac'){if(!lyInS(Rr,xc,yc))continue;}else{af=lyClip(Rr,[x0,x0+dx,y0,y0+dy])/ca;if(af<=1e-9)continue;if(af>1)af=1;}
+      var fb=FP0?FP0.f(xc,yc):B[1],rt=RP0?RP0.f(xc,yc):B[0],ada=false;
+      if(CM==='surpac'){if(!isFinite(rt))rt=B[0];for(var iz=iz0p;iz<=iz1p;iz++){var zc=O[2]+(iz+0.5)*dz;if(!(zc>fb+1e-9&&zc<=rt+1e-9))continue;var k=ix+'|'+iy+'|'+iz+'|'+pi;if(!cells.has(k))cells.set(k,{ix:ix,iy:iy,iz:iz,p:-1,pg:pi,pid:o.id,f:1});}continue;}
+      if(RP0&&!isFinite(rt))rt=B[0];if(rt<=fb+1e-9)continue;
+      for(var iz=iz0p;iz<=iz1p;iz++){var zb=O[2]+iz*dz,zf=(Math.min(zb+dz,rt)-Math.max(zb,fb))/dz;if(zf<=1e-9)continue;var k=ix+'|'+iy+'|'+iz+'|'+pi;if(!cells.has(k))cells.set(k,{ix:ix,iy:iy,iz:iz,p:-1,pg:pi,pid:o.id,f:af*Math.min(1,zf)});}}});
   var C=Array.from(cells.values());
   /* AMJ = luas (m2) yang atapnya berada di bawah / sama dengan lantai: tebal nol.
      Terjadi pada underdig nyata atau titik dari hari yang salah. Dilaporkan, bukan
@@ -97,8 +114,8 @@ function amRun(silent){var m=BX.m;if(!m)return;var U=amU(),R=amR(),B=lyBench(),f
   var minS=Math.max(1,+U.minS||1),maxS=Math.max(minS,+U.maxS||12),s={vol:0,t:0,gO:0,gA:0,ne:0,nf:0,ns:0,tu:0,mode:UPD?'upd':'full',E:elQInit(U.attr)},PS=P.map(function(){return{n:0,ne:0,v:0,t:0,tu:0,gA:0,gO:0,ag:0,agT:0,sx:0,sxT:0,E:elQInit(U.attr)};});
   C.forEach(function(cl){var cx=O[0]+(cl.ix+0.5)*dx,cy=O[1]+(cl.iy+0.5)*dy,cz=O[2]+(cl.iz+0.5)*dz;cl.x=cx;cl.y=cy;cl.z=cz;var gx=Math.floor(cx/cs),gy=Math.floor(cy/cs),gz=Math.floor(cz/cs),N=[];
     for(var a=-1;a<=1;a++)for(var b=-1;b<=1;b++)for(var c=-1;c<=1;c++){var L=Hs[key(gx+a,gy+b,gz+c)];if(L)L.forEach(function(j){var q=AM.comps[j],d=Math.hypot(q.x-cx,q.y-cy,q.z-cz);if(d<=Rs)N.push([d,j]);});}
-    N.sort(function(p,q){return p[0]-q[0];});N=N.slice(0,maxS);cl.go=Ga?Ga[cl.p]:NaN;
-    if(N.length<minS){cl.est=0;cl.g=cl.go;cl.ns=N.length;cl.kv=NaN;cl.dmin=N.length?N[0][0]:NaN;cl.res=0;}
+    N.sort(function(p,q){return p[0]-q[0];});N=N.slice(0,maxS);cl.go=Ga&&cl.p>=0?Ga[cl.p]:NaN;
+    if(N.length<minS||(UPD&&cl.p<0)){cl.est=0;cl.g=cl.go;cl.ns=N.length;cl.kv=NaN;cl.dmin=N.length?N[0][0]:NaN;cl.res=0;}
     else if(UPD){var n=N.length,Mx=[],rhs=[];for(var i=0;i<n;i++){var qi=AM.comps[N[i][1]],row=[];for(var j=0;j<n;j++){var qj=AM.comps[N[j][1]];row.push(amCov(Math.hypot(qi.x-qj.x,qi.y-qj.y,qi.z-qj.z),U));}Mx.push(row);
         var cb=0;DP.forEach(function(p){cb+=amCov(Math.hypot(qi.x-(cx+p[0]),qi.y-(cy+p[1]),qi.z-(cz+p[2])),U);});rhs.push(cb/DP.length);}
       var w=amSolve(Mx,rhs),rs=0,kv=cbb;if(w){for(i=0;i<n;i++){rs+=w[i]*AM.comps[N[i][1]].r;kv-=w[i]*rhs[i];}}else kv=NaN;var base=isFinite(cl.go)?cl.go:0;cl.res=rs;cl.g=Math.max(0,base+rs);cl.kv=kv;cl.est=1;cl.ns=n;cl.dmin=N[0][0];}
@@ -184,7 +201,7 @@ function amPanel(){var el=$('amBody');if(!el)return;var m=BX.m;if(!m){el.innerHT
   /* 5. register */
   var any=BC.some(function(x){return x.on;});
   h+='<div class=amh>Register poligon</div><div class=g2><button class=btn-pri onclick="amRun()"'+(any?'':' disabled')+'>&#9881; Hitung flitch RL '+lyFmt(B[0])+'&ndash;'+lyFmt(B[1])+'</button><label class=sw style="align-self:center"><input type=checkbox '+(R.auto?'checked':'')+' onchange="amRSet(\'auto\',this.checked)">Hitung otomatis</label></div>'+
-    '<label class=sw style="margin-top:4px"><input type=checkbox '+(AM.show?'checked':'')+' onchange="AM.show=this.checked;updatePlot()">Tampilkan poligon, label &amp; sub-blok di Penampang 2D</label>'+(AM.msg?'<div class=hint style="margin-top:4px">'+AM.msg+'</div>':'');
+    '<div class=g2 style="margin-top:4px"><button onclick="if(confirm(\'Hapus hasil hitung (sub-blok) flitch ini? Poligon tidak ikut terhapus.\'))amClearRes(false)"'+(AM.res[lyFmt(B[0])+'_'+lyFmt(B[1])]?'':' disabled')+' title="Buang sub-blok hasil hitung flitch aktif dari Penampang 2D / 3D; poligon tetap">&#128465; Hapus hasil hitung flitch ini</button><button onclick="if(confirm(\'Hapus hasil hitung SEMUA flitch? Poligon tidak ikut terhapus.\'))amClearRes(true)"'+(Object.keys(AM.res).length?'':' disabled')+'>Semua flitch</button></div>'+'<label class=sw style="margin-top:4px"><input type=checkbox '+(AM.show?'checked':'')+' onchange="AM.show=this.checked;updatePlot()">Tampilkan poligon, label &amp; sub-blok di Penampang 2D</label>'+(AM.msg?'<div class=hint style="margin-top:4px">'+AM.msg+'</div>':'');
   if(ALL.length){var ttot=0,mtot=0,flt={};ALL.forEach(function(I){var k=lyFmt(I.x.top)+'_'+lyFmt(I.x.bot);(flt[k]=flt[k]||{top:I.x.top,bot:I.x.bot,L:[]}).L.push(I);});
     Object.keys(flt).sort(function(a,b){return flt[b].top-flt[a].top;}).forEach(function(k){var F=flt[k],act=Math.abs(F.top-B[0])<1e-6&&Math.abs(F.bot-B[1])<1e-6,ft=0,fm=0;
       h+='<div class="amflt'+(act?' on':'')+'"><b>Flitch RL '+lyFmt(F.top)+'&ndash;'+lyFmt(F.bot)+'</b>'+(act?' <small>(aktif)</small>':' <a href="#" onclick="lySet(\'fh\','+(F.top-F.bot)+');lyU().bot=\'\';lySet(\'top\','+F.top+');amApply();return false">buka</a>')+'</div><div class=amreg>';
@@ -307,7 +324,7 @@ function amAuditCsv(){var m=BX.m;if(!m)return;var U=amU(),R=amR(),I=amAllInfo().
   var sep=R.sep==='en'?',':';',dec=R.sep==='en'?'.':',',f=function(v,d){if(v===''||v==null)return '';if(typeof v!=='number'){v=String(v);return v.indexOf(sep)>=0?'"'+v+'"':v;}return isFinite(v)?(d==null?String(v):v.toFixed(d)).replace('.',dec):'';};
   var A={};Object.keys(AM.res).forEach(function(k){AM.res[k].cells.forEach(function(c){var q=by[c.pid];if(!q)return;var key=c.pid+'|'+c.p,o=A[key]||(A[key]={q:q,p:c.p,n:0,v:0,t:0,gA:0,gO:0,ne:0,fr:0});var v=cv*(c.f||1);o.n++;o.v+=v;o.t+=c.t||0;o.fr+=(c.f||1);if(isFinite(c.g))o.gA+=c.g*(c.t||0);if(isFinite(c.go))o.gO+=c.go*(c.t||0);if(c.est)o.ne++;});});
   var out=[['Kode Poligon','X blok','Y blok','Z blok','DX','DY','DZ',(BX.ui.sgCol||'SG')+' asli','SG dipakai','Sub-blok','Fraksi sub-blok','Volume (m3)','Ton',U.attr+' model',U.attr+' as-mined','Sub-blok data baru','Titik tengah blok di dalam (Surpac)','Catatan'].join(sep)];
-  Object.keys(A).sort().forEach(function(k){var o=A[k],i=o.p,raw=sgA?sgA[i]:NaN,cin=lyInS(o.q.x.pts,m.x[i],m.y[i])&&m.z[i]>o.q.x.bot+1e-9&&m.z[i]<=o.q.x.top+1e-9;
+  Object.keys(A).sort().forEach(function(k){var o=A[k],i=o.p;if(i<0){out.push([o.q.code,'','','','','','','','',o.n,f(o.fr,4),f(o.v,4),f(o.t,4),'','',0,'','Di luar sebaran BM GC (tanpa kadar)'].join(sep));return;}var raw=sgA?sgA[i]:NaN,cin=lyInS(o.q.x.pts,m.x[i],m.y[i])&&m.z[i]>o.q.x.bot+1e-9&&m.z[i]<=o.q.x.top+1e-9;
     out.push([o.q.code,f(m.x[i],3),f(m.y[i],3),f(m.z[i],3),f(m.sx[i],3),f(m.sy[i],3),f(m.sz[i],3),f(raw,4),f(bxSGv(raw),4),o.n,f(o.fr,4),f(o.v,4),f(o.t,4),f(o.t?o.gO/o.t:NaN,4),f(o.t?o.gA/o.t:NaN,4),o.ne,cin?'Ya':'Tidak',(sgA&&!(isFinite(raw)&&raw>0))?'SG<=0':''].join(sep));});
   out.push('');out.push(['RINGKASAN','Flitch','BCM','Ton','Densitas','Densitas override',U.attr+' model',U.attr+' as-mined','Metal (g)','Metode tonase','Aturan SG','Perlu hitung ulang'].join(sep));
   I.forEach(function(q){out.push([q.code,lyFmt(q.x.top)+'-'+lyFmt(q.x.bot),f(q.bcm,2),f(q.ton,2),f(q.ton/q.bcm,4),q.x.dens||'',f(q.gO,4),f(q.gA,4),f(q.gA*q.ton,2),amCMTxt(q.cm),amSGTxt(),q.stale?'YA':''].join(sep));});
