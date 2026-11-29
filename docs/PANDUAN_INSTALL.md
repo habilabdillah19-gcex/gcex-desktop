@@ -6107,3 +6107,9 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 - **Demo:** pit acuan kini urat utama berkelok dengan satu urat cabang (data fiktif). Bab C memakai batas staging dan RL bawah 330; bab F menggeser crest RL 300.
 - **Diketahui belum rapi:** setelah *push back* dan *potong overcut* pada pit dengan jalan ke dalam (bab demo F, G, H), tolok ukur kerapian belum nol. Desain baru, staging, hauling, lantai bertingkat dan Pit Schedule (bab B–E, I–P) diuji 0 / 0 / 0 / 0 pada data latihan fiktif.
 
+## 327. Pit Studio 0.1.10 — push back dan potong overcut lebih rapi
+
+- **Push back:** pergeseran dihaluskan dengan radius yang tumbuh menurut jarak ke cincin acuan, sehingga garis tidak lagi saling silang pada pit jalan ke dalam (bab demo F: silang 8 → 0).
+- **Potong overcut:** string tapak dirangkai dari kepala maupun ekor, sehingga string yang sebelumnya terputus kini dipatuhi (bab demo G: tidak dipatuhi 16 → 0).
+- Bentuk pit demo, tutorial dan Tentang tidak berubah.
+- **Diketahui belum rapi:** G/H silang 1 di RL 275, F tidak dipatuhi 2, bergelombang 4 di mulut jalan.

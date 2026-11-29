@@ -11,6 +11,7 @@ async def main():
     async def shot(name):
       c=await pg.evaluate("(()=>{const c=__PS3.conn();if(!c)return null;const k={};for(const q of (c.XZ||[]))k[q[2]]=(k[q[2]]||0)+1;let R=null;try{R=__PS3_curR()}catch(_){};const ty={};if(R)for(const s of R.S)ty[s.t]=(ty[s.t]||0)+1;return [c.dang,c.crossDz,c.noReason,c.wavy,k,c.xT,c.NRK,ty]})()");print('  shot',name,json.dumps(c)[:420],flush=True);return True
     await pg.expose_function('__DMSHOT',shot)
+    if os.environ.get('INIT'):await pg.add_init_script(os.environ['INIT'])
     await pg.goto('file:///mnt/user-data/outputs/Pit_Studio.html');await pg.wait_for_timeout(1000)
     await pg.evaluate(os.environ.get('JS','0'))
     await pg.evaluate(f"__PS3.demo.spd({SPD})")
@@ -18,10 +19,10 @@ async def main():
       await pg.evaluate(f"__PS3.demo.play({ch},{ch+1})")
       c=await pg.evaluate("(()=>{const c=__PS3.conn();return c&&[c.dang,c.crossDz,c.noReason,c.wavy,(c.XZ||[]).slice(0,4).map(q=>[q[0],q[1],q[3]]),c.wavyx,__PS3.strict().wl];})()")
       print('CH',ch,json.dumps(c)[:400],flush=True)
-      if os.environ.get('PJS'):print('PJS',json.dumps(await pg.evaluate(os.environ['PJS']))[:3000],flush=True)
+      if os.environ.get('PJS'):open('/tmp/hx/pjs.json','w').write(json.dumps(await pg.evaluate(os.environ['PJS'])))
       if os.environ.get('DUMP'):
-        d=await pg.evaluate("(()=>{const R=__PS3_curR();return {S:R.S.map(s=>({t:s.t,z:s.z,p:s.pts.map(q=>[+q[0].toFixed(2),+q[1].toFixed(2),+q[2].toFixed(1)])}))};})()")
-        open('/tmp/hx/spts.json','w').write(json.dumps(d))
+        d=await pg.evaluate("(()=>{const R=__PS3_curR();if(!R)return null;return {S:R.S.map(s=>({t:s.t,z:s.z,p:s.pts.map(q=>[+q[0].toFixed(2),+q[1].toFixed(2),+q[2].toFixed(1)])}))};})()")
+        if d:open('/tmp/hx/spts.json','w').write(json.dumps(d))
     last=None
     for i in range(3000):
       await pg.wait_for_timeout(1000);st=await pg.evaluate("__PS3.demo.st()")

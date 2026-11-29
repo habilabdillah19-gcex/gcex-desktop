@@ -16,3 +16,10 @@ dan berkas `/mnt/user-data/outputs/Pit_Studio.html`; salin ke sana (atau sesuaik
 
 `trect.py` dan `iw.py` memerlukan `topo_latihan.str` = topografi latihan fiktif demo (Demo → Topografi, lalu ekspor string topografi).
 Semua data uji fiktif; jangan menaruh data proyek nyata di folder ini.
+
+## Catatan uji (29 Nov 2026)
+- `demo_diag.py` / `demo_at.py`: env `INIT` (demo_diag) / `INITJS` (demo_at) dijalankan SEBELUM halaman dimuat (`add_init_script`) untuk flag yang dibaca saat skrip dimuat, mis. `window.__DORE`; `JS` baru jalan sesudah halaman dimuat. `PJS` menulis ke `/tmp/hx/pjs.json` (siapkan folder `/tmp/hx`); `DUMP` ke `/tmp/hx/spts.json`.
+- Kasus uji TERPISAH poligon bijih (bukan demo bawaan): `INIT="window.__DORE=1"` (opsional `window.__DO1=[[u,v],…]` untuk bentuk lain). Keadaan: bab B belum 0/0/0/0 (lihat `CATATAN_PIT_STUDIO_TEMUAN_POLIGON_BIJIH_29NOV_SIANG.md` di proyek).
+- `topo_latihan.str` untuk `trect.py`: dekode `DEMO_GZ.topo` (base64 gzip) dari `web-src-ps/a24_data.js`.
+- Mesin 2 core: maksimal 2 Chromium paralel.
+
