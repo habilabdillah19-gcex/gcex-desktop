@@ -345,7 +345,9 @@
                   nIn: J.items.length, nAff: J.items.length, nEst: J.nEst, nFail: J.fail, nAddC: 0, nRev: 0,
                   cnt: J.cnt, ms: ms, waste: true, nIdw: J.nIdw, byDom: J.byDom,
                   v: J.nEst ? { comp: cm / J.C.length, mean: sum / nv, gc: null, vol: 0, ton: 0, metal: 0, metalGc: 0 } : null });
-    S.ver = Date.now();
+    /* meSaved (S.ver + MD.ver++) seperti run Model Estimation: tanpa MD.ver++ SA.saveWork tidak menulis ME.store,
+       sehingga hasil waste (est_type 3) hilang saat proyek dibuka ulang */
+    if (typeof meSaved === 'function' && ME.store === S) meSaved(); else S.ver = Date.now();
     WS.job = null; ME.undo = null;
     WS.last = { nb: J.items.length, nEst: J.nEst, fail: J.fail, nIdw: J.nIdw, byDom: J.byDom,
                 mean: nv ? sum / nv : null, min: nv ? mn : null, max: nv ? mx : null,

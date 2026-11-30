@@ -18,7 +18,7 @@
    Competent Person sesuai KCMI / JORC, yang juga menimbang spasi bor, kemenerusan geologi,
    kualitas QAQC dan kelayakan penambangan. */
 (function () {
-  var ATTR = 'klasifikasi';
+  var ATTR = 'klasifikasi', ATTR_K = 'klasifikasi_kode';
   /* kelas 4 = blok waste (est_type 3, domain_est WASTE): material di luar seluruh solid, bukan sumber daya,
      jadi tidak pernah diberi kelas keyakinan dan tidak ikut kurva grade-tonase per kelas */
   var KLS = ['Measured', 'Indicated', 'Inferred', 'Belum terklasifikasi', 'Waste (di luar solid)'];
@@ -33,7 +33,7 @@
   function clsO() {
     var o = (window.RP && RP.o) || null;
     if (!o) return Object.assign({}, DEF);
-    if (!o.kls) o.kls = Object.assign({}, DEF);
+    if (!o.kls) o.kls = Object.assign({}, DEF, (window.BX && BX.m && BX.m.clsO) || {});   /* ambang tersimpan di block model */
     for (var k in DEF) if (o.kls[k] === undefined) o.kls[k] = DEF[k];
     return o.kls;
   }
@@ -71,16 +71,27 @@
   }
 
   /* bangun atribut kategori 'klasifikasi' pada block model aktif */
-  window.clsBuild = function (quiet) {
+  window.clsBuild = function (quiet, oo) {
     var m = window.BX && BX.m;
     if (!m) { if (!quiet) alert('Belum ada block model.'); return null; }
     var q = src(m);
     if (!q) { if (!quiet) alert('Block model ini belum punya atribut hasil Model Estimation (est_pass). Jalankan Model Estimation dulu.'); return null; }
-    var o = clsO(); q.use = o.use;
+    var o = oo ? Object.assign({}, DEF, oo) : clsO(); q.use = o.use;
     var n = m.n, C = new Uint16Array(n), cnt = [0, 0, 0, 0, 0];
     for (var i = 0; i < n; i++) { var k = klsOf(q, o, i); C[i] = k; cnt[k]++; }
     m.cat[ATTR] = { codes: C, dict: KLS.slice(), cnt: cnt.slice() };
-    if (window.BX) { BX.sc = {}; }
+    m.clsO = Object.assign({}, o);                 /* ambang ikut tersimpan bersama block model */
+    /* atribut angka pendamping: 1 Measured, 2 Indicated, 3 Inferred, 0 belum terklasifikasi, -99 waste */
+    var K = new Float32Array(n);
+    for (i = 0; i < n; i++) K[i] = C[i] < 3 ? C[i] + 1 : (C[i] === 4 ? -99 : 0);
+    m.num[ATTR_K] = K;
+    if (m.mdl) {
+      m.mdl.add = (m.mdl.add || []).filter(function (a) { return a.name !== ATTR && a.name !== ATTR_K; })
+        .concat([{ name: ATTR_K, type: 2, dec: 0, def: 0 }, { name: ATTR, type: 3, def: '-' }]);
+    }
+    /* BX.ver naik + SA.dirty(): tanpa ini SA.saveWork tidak menulis block model, klasifikasi hilang saat proyek dibuka ulang */
+    if (window.BX) { BX.sc = {}; BX.ver++; }
+    if (window.SA && SA.dirty) SA.dirty();
     return cnt;
   };
 
@@ -192,6 +203,22 @@
     if (typeof window.meRun === 'function') {
       var _m = window.meRun;
       window.meRun = function () { var r = _m.apply(this, arguments); setTimeout(function () { try { if (BX.m && BX.m.cat[ATTR]) window.clsBuild(true); } catch (e) { } }, 400); return r; };
+    }
+    /* meApply membangun ulang m.num / m.cat dari basis + hasil estimasi (mis. saat proyek dibuka ulang), sehingga
+       klasifikasi hilang. Bangun lagi dengan ambang yang tersimpan di block model, dan pulihkan ambang ke panel. */
+    if (typeof window.meApply === 'function') {
+      var _a = window.meApply;
+      window.meApply = function () {
+        var r = _a.apply(this, arguments);
+        try {
+          var m = BX.m;
+          if (r && m && m.clsO && !m.cat[ATTR]) {
+            if (window.RP && RP.o && !RP.o.kls) RP.o.kls = Object.assign({}, m.clsO);
+            window.clsBuild(true, m.clsO);
+          }
+        } catch (e) { }
+        return r;
+      };
     }
     return true;
   }

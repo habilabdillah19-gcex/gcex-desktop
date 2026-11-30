@@ -6244,3 +6244,11 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 - **Layout peta** bergaya peta tambang: garis tepi lembar, grid dengan tanda silang dan angka koordinat di keempat tepi, blok judul berisi orientasi & skala, legenda (termasuk legenda Rainbow), parameter desain, catatan, nama perusahaan / proyek, Dibuat / Diperiksa / Disetujui, tanggal, skala, dan nomor gambar. Isian baru: Diperiksa, Disetujui, Perusahaan / proyek, No. gambar.
 - **Demo:** bab Q mendapat langkah kelas sendiri; bab S memperagakan ortofoto (fiktif) di atas pit final.
 - Ortofoto tidak digambar di sayatan (penampang tegak), sama seperti di Ore Works.
+
+## 343. Drillhole 0.24.120 — klasifikasi dan estimasi waste ikut tersimpan di proyek
+
+- **Klasifikasi tersimpan:** setelah *Reporting BM → Hitung klasifikasi*, atribut `klasifikasi` ikut tersimpan ke proyek (.dh3d / penyimpanan otomatis) dan tetap ada saat proyek dibuka ulang. Sebelumnya atribut ini hilang dan harus dihitung lagi.
+- **Atribut baru `klasifikasi_kode`** (angka): 1 = Measured, 2 = Indicated, 3 = Inferred, 0 = belum terklasifikasi, −99 = waste. Bisa dipakai untuk filter, pewarnaan, dan ikut export .mdl bersama `klasifikasi`.
+- **Ambang klasifikasi** (pass, komposit, SoR, lubang, spasi) disimpan bersama block model; saat proyek dibuka, klasifikasi dibangun ulang dengan ambang yang sama dan panel Reporting menampilkannya.
+- **Estimasi waste tersimpan:** hasil *Estimasi waste* (blok latar, est_type 3) kini ikut tersimpan ke proyek; sebelumnya hilang saat proyek dibuka ulang.
+
