@@ -217,7 +217,8 @@ def main():
           (D / "tutorial-ow" / "Ore_Works_Petunjuk_Teknis.pdf", "Panduan_Teknis/Ore_Works_Petunjuk_Teknis.pdf"),
           (D / "tutorial-ow" / "Ore_Works_Tutorial_Vein_Bercabang.pdf", "Tutorial/Ore_Works_Tutorial_Vein_Bercabang.pdf"),
           (D / "tutorial-ow" / "Ore_Works_Tutorial_Studio_Pemetaan.pdf", "Tutorial/Ore_Works_Tutorial_Studio_Pemetaan.pdf"),
-          (D / "tutorial-ow" / "Tentang_Ore_Works.pdf", "Tentang/Tentang_Ore_Works.pdf")] if has_ow else [])
+          (D / "tutorial-ow" / "Tentang_Ore_Works.pdf", "Tentang/Tentang_Ore_Works.pdf"),
+          (D / "tutorial-ow" / "Tentang_Ore_Works.docx", "Tentang/Tentang_Ore_Works.docx")] if has_ow else [])
       + ([(D / "tutorial-ps" / "Pit_Studio_Tutorial_Penggunaan.pdf", "Tutorial/Pit_Studio_Tutorial_Penggunaan.pdf"),
           (D / "tutorial-ps" / "Tentang_Pit_Studio_for_Desktop.pdf", "Tentang/Tentang_Pit_Studio_for_Desktop.pdf")] if has_ps else [])
       + ([(D / "geo-pocket" / "Geo_Pocket.html", "Geo_Pocket/Geo_Pocket.html"),
@@ -254,7 +255,9 @@ def main():
         (ROOT / "legal", "Legal"),
         (ROOT / "legal-gcex", "Legal_GC-Ex_BlockModel_Drillhole"),
         (ROOT / "tools" / "lisensi", "Alat_Admin_Lisensi"),
-    ] + ([(D / "tutorial-ps" / "Tentang_Pit_Studio_for_Desktop.pdf", "Tentang_Pit_Studio_for_Desktop.pdf")] if has_ps else []))
+    ] + ([(D / "tutorial-ps" / "Tentang_Pit_Studio_for_Desktop.pdf", "Tentang_Pit_Studio_for_Desktop.pdf")] if has_ps else [])
+      + ([(D / "tutorial-ow" / "Tentang_Ore_Works.pdf", "Tentang_Ore_Works.pdf"),
+          (D / "tutorial-ow" / "Tentang_Ore_Works.docx", "Tentang_Ore_Works.docx")] if has_ow else []))
     tentang.unlink()
 
     # ---- 4 penampil 3D Qt (percobaan tahap 2; hanya bila CI berhasil membangunnya)
