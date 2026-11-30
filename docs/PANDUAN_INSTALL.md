@@ -6197,3 +6197,12 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 - Pada tampilan English / Español / Basa Sunda, menu (mis. **Drill data**) kini kembali memuat semua bagian panelnya — **Import tables**, Hole display, Filter, dst. Sebelumnya hanya *Dataset list* yang muncul sehingga impor data bor tidak bisa dicapai dari menu.
 - Impor data bor: **Data bor → Impor tabel** (English: **Drill data → Import tables**).
 - **Topografi dari file kontur** kembali terbentuk utuh: di 0.35.0, file kontur yang memuat kontur terbuka dan beberapa lingkaran tertutup hanya menghasilkan permukaan di dalam lingkaran tertutupnya. Impor ulang topografi yang terdampak.
+
+## 336. Pit Studio 0.1.15 — Rainbow Contour
+
+- **Desain → Rainbow Contour**: pilih permukaan A dan B (topografi yang dimuat atau desain pit), interval kelas (bawaan 5 m), lalu *Hitung & tampilkan*. Hasilnya peta warna pelangi selisih elevasi **A − B** (biru = terendah, merah = tertinggi).
+- Positif = A di atas B, negatif = A di bawah B; tombol **Tukar** membalik urutan. Selisih di bawah nilai *abaikan* (bawaan 0,1 m) tidak diwarnai.
+- Tabel luas (ha) dan volume (m³) per kelas, plus total positif dan negatif.
+- Hasil menjadi lapisan **Rainbow Contour** di panel Lapisan (centang / hapus), bisa diekspor **PNG**, dan ikut tergambar beserta legendanya di **Layout peta** (cetak / PDF).
+- Desain hanya dihitung di tempat ia tidak lebih tinggi dari topografi tertinggi yang dimuat (dinding desain yang menjulang di atas tanah bukan permukaan galian).
+- **Belum:** drape ke permukaan 3D (kini bidang datar di atas permukaan), terjemahan EN / ES / SU.
