@@ -24,7 +24,7 @@ function rbCalc(){const L=rbSurf(),A=L.find(s=>s.id===RB.a),B=L.find(s=>s.id===R
  const cn=document.createElement('canvas');cn.width=nx;cn.height=ny;const cx=cn.getContext('2d'),im=cx.createImageData(nx,ny),by=new Map(C.map(c=>[c.k,c.rgb]));
  for(let q=0;q<nx*ny;q++){const d=D[q];if(d!==d)continue;const c=by.get(Math.floor(d/step));im.data[q*4]=c[0];im.data[q*4+1]=c[1];im.data[q*4+2]=c[2];im.data[q*4+3]=255;}cx.putImageData(im,0,0);
  let vp=0,vn=0,ap=0,an=0;for(let q=0;q<nx*ny;q++){const d=D[q];if(d!==d)continue;if(d>0){vp+=d*a2;ap+=a2;}else{vn+=d*a2;an+=a2;}}
- RB.res={A:A.nm,B:B.nm,x0,y0:y1-ny*cell,x1:x0+nx*cell,y1,cell,nx,ny,step,tol,lo,hi,zt,C,cn,vp,vn,ap,an,bb:[i0,j0,i1,j1],fa:A.z,fb:B.z};return RB.res;}
+ RB.res={A:A.nm,B:B.nm,x0,y0:y1-ny*cell,x1:x0+nx*cell,y1,cell,nx,ny,step,tol,lo,hi,zt,C,cn,vp,vn,ap,an,bb:[i0,j0,i1,j1],fa:A.z,fb:B.z,k0,k1};return RB.res;}
 function rbClear(){RB.res=null;rbMesh();}
 function rbMesh(){const r=RB.res;if(RB.g){W.remove(RB.g);try{RB.g.material.map.dispose();RB.g.material.dispose();RB.g.geometry.dispose();}catch(_){}RB.g=null;}if(!r)return;const g=new THREE.BufferGeometry(),t=new THREE.CanvasTexture(r.cn);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.LinearFilter;
  if(RB.drape){/* jala di kotak data, tiap simpul di permukaan yang lebih tinggi dari A dan B (+0,4 m) supaya tidak tertutup keduanya */const a0=r.bb[0],b0=r.bb[1],sw=r.bb[2]+1-a0,sh=r.bb[3]+1-b0,st=Math.max(1,Math.ceil(Math.sqrt(sw*sh/60000))),nx=Math.ceil(sw/st),ny=Math.ceil(sh/st),P=[],U=[],I=[];
@@ -41,12 +41,19 @@ function rbLegendHtml(){const r=RB.res;if(!r)return '';let h='<div class="hint" 
  '<table style="width:100%;border-collapse:collapse;font-size:11.5px"><tr style="color:#667085;text-align:right"><td></td><td style="text-align:left">Rentang (m)</td><td>Luas (ha)</td><td>Volume (m³)</td></tr>';
  for(const c of r.C)h+='<tr style="text-align:right;border-top:1px solid #eef1f5"><td style="width:18px"><i style="display:inline-block;width:14px;height:11px;border:1px solid #0002;background:rgb('+c.rgb.join(',')+')"></i></td><td style="text-align:left">'+rbRange(c)+'</td><td>'+rbNum(c.area/1e4,2)+'</td><td>'+rbNum(c.vol,0)+'</td></tr>';
  return h+'<tr style="text-align:right;border-top:2px solid #cfd6e0;font-weight:600"><td></td><td style="text-align:left">Positif (A di atas B)</td><td>'+rbNum(r.ap/1e4,2)+'</td><td>'+rbNum(r.vp,0)+'</td></tr><tr style="text-align:right;font-weight:600"><td></td><td style="text-align:left">Negatif (A di bawah B)</td><td>'+rbNum(r.an/1e4,2)+'</td><td>'+rbNum(r.vn,0)+'</td></tr></table>';}
-/* legenda pada kanvas 2D (PNG & Layout peta): kotak putih di (x,y), skala huruf f */
-function rbLegendCv(x,X,Y,f){const r=RB.res,rh=17*f,w=250*f,h=(r.C.length+3.4)*rh;x.save();x.globalAlpha=1;x.fillStyle='#fff';x.strokeStyle='#1b2a4e';x.lineWidth=1*f;x.fillRect(X,Y,w,h);x.strokeRect(X,Y,w,h);x.fillStyle='#14203a';x.textBaseline='middle';
- x.font='bold '+(12*f)+'px Arial';x.fillText('Rainbow Contour (A − B, m)',X+8*f,Y+rh*0.8);x.font=(9.5*f)+'px Arial';const cut=(t,n)=>t.length>n?t.slice(0,n-1)+'…':t;x.fillText('A: '+cut(r.A,40),X+8*f,Y+rh*1.75);x.fillText('B: '+cut(r.B,40),X+8*f,Y+rh*2.55);
- x.font=(10.5*f)+'px Arial';r.C.forEach((c,i)=>{const yy=Y+rh*(3.2+i);x.fillStyle='rgb('+c.rgb.join(',')+')';x.fillRect(X+8*f,yy,22*f,rh*0.72);x.strokeStyle='#0003';x.strokeRect(X+8*f,yy,22*f,rh*0.72);x.fillStyle='#14203a';x.fillText(rbRange(c),X+38*f,yy+rh*0.38);});x.restore();return [w,h];}
+/* legenda pada kanvas 2D (PNG & Layout peta): kartu ringkas dengan bilah warna bertingkat dan beberapa angka batas saja,
+   tingginya tetap berapa pun jumlah kelas (dulu satu baris per kelas: 48 baris untuk interval 1 m). f = skala huruf */
+const RBLG=[158,236];
+function rbLegendCv(x,X,Y,f){const r=RB.res,w=RBLG[0]*f,h=RBLG[1]*f,n=r.k1-r.k0+1,bx=X+14*f,by=Y+50*f,bw=16*f,bh=128*f,ch=bh/n,cut=(t,m)=>t.length>m?t.slice(0,m-1)+'…':t;
+ x.save();x.globalAlpha=0.94;x.fillStyle='#fff';x.beginPath();if(x.roundRect)x.roundRect(X,Y,w,h,5*f);else x.rect(X,Y,w,h);x.fill();x.globalAlpha=1;x.strokeStyle='#c5ccd6';x.lineWidth=0.8*f;x.stroke();
+ x.textBaseline='alphabetic';x.fillStyle='#14203a';x.font='600 '+(11.5*f)+'px "Segoe UI",Arial';x.fillText('Rainbow Contour',X+14*f,Y+21*f);x.fillStyle='#6b7480';x.font=(8.6*f)+'px "Segoe UI",Arial';x.fillText('selisih elevasi A − B (m)',X+14*f,Y+35*f);
+ for(let q=0;q<n;q++){const k=r.k1-q;x.fillStyle='rgb('+rbCol(n>1?(k-r.k0)/(n-1):0.5).join(',')+')';x.fillRect(bx,by+q*ch,bw,ch+0.6);}x.strokeStyle='#8a94a3';x.lineWidth=0.6*f;x.strokeRect(bx,by,bw,bh);
+ /* angka di batas kelas: paling banyak ±7, selalu termasuk ujung atas & bawah (dan nol bila ada) */const sp=Math.max(1,Math.ceil(n/6)),T=new Set([0,n]);for(let q=0;q<=n;q+=sp)if(n-q>=sp*0.6||q===n)T.add(q);if(r.k0<0&&r.k1>=0)T.add(r.k1+1);
+ x.fillStyle='#14203a';x.font=(9*f)+'px "Segoe UI",Arial';x.textBaseline='middle';const dg=r.step<1?2:0;for(const q of T){const v=(r.k1+1-q)*r.step,yy=by+q*ch;x.beginPath();x.moveTo(bx+bw,yy);x.lineTo(bx+bw+4*f,yy);x.strokeStyle='#8a94a3';x.stroke();x.fillText((v>0?'+':'')+rbNum(v,dg),bx+bw+8*f,yy);}
+ x.textBaseline='alphabetic';x.fillStyle='#6b7480';x.font=(8*f)+'px "Segoe UI",Arial';x.fillText('A  '+cut(r.A.replace(/^(Topografi|Desain) · /,''),30),X+14*f,by+bh+20*f);x.fillText('B  '+cut(r.B.replace(/^(Topografi|Desain) · /,''),30),X+14*f,by+bh+32*f);
+ x.fillStyle='#9aa3af';x.font=(7.4*f)+'px "Segoe UI",Arial';x.fillText('+ A di atas B   − A di bawah B',X+14*f,by+bh+46*f);x.restore();return [w,h];}
 function rbPng(){const r=RB.res;if(!r)return;/* dipotong ke kotak data + tepi 8 % */const mg=Math.ceil(Math.max(r.bb[2]-r.bb[0],r.bb[3]-r.bb[1])*0.08)+2,a0=Math.max(0,r.bb[0]-mg),b0=Math.max(0,r.bb[1]-mg),a1=Math.min(r.nx,r.bb[2]+1+mg),b1=Math.min(r.ny,r.bb[3]+1+mg),sw=a1-a0,sh=b1-b0;
- const k=Math.max(1,Math.ceil(1400/sw)),m=44,lf=1.5,lw=250*lf+30,cn=document.createElement('canvas');cn.width=sw*k+2*m+lw;cn.height=Math.max(sh*k,(r.C.length+3.4)*17*lf)+2*m+34;const x=cn.getContext('2d');
+ const k=Math.max(1,Math.ceil(1400/sw)),m=44,lf=1.7,lw=RBLG[0]*lf+30,cn=document.createElement('canvas');cn.width=sw*k+2*m+lw;cn.height=Math.max(sh*k,RBLG[1]*lf)+2*m+34;const x=cn.getContext('2d');
  x.fillStyle='#fff';x.fillRect(0,0,cn.width,cn.height);x.fillStyle='#14203a';x.font='bold 22px Arial';x.fillText('Rainbow Contour — '+r.A+' − '+r.B,m,32);
  x.imageSmoothingEnabled=false;x.drawImage(r.cn,a0,b0,sw,sh,m,m+10,sw*k,sh*k);x.strokeStyle='#1b2a4e';x.strokeRect(m,m+10,sw*k,sh*k);
  x.font='14px Arial';x.fillText('E '+rbNum(r.x0+a0*r.cell,0)+' – '+rbNum(r.x0+a1*r.cell,0)+' · N '+rbNum(r.y1-b1*r.cell,0)+' – '+rbNum(r.y1-b0*r.cell,0)+' · sel '+r.cell+' m · positif = A di atas B · volume +'+rbNum(r.vp,0)+' / '+rbNum(r.vn,0)+' m³',m,m+10+sh*k+24);
@@ -79,7 +86,7 @@ function rbOpen(){const w=rbWin(),L=rbSurf(),opt=L.map(s=>'<option value="'+esc(
 /* Layout peta: raster + legenda di dalam bingkai peta */
 {const _d=lyDraw;lyDraw=function(){const r0=_d.apply(this,arguments);try{const r=RB.res;if(r&&RB.on&&LY.v){const cn=$('lycv'),P=PAP[$('lyp').value],x=cn.getContext('2d'),fr=lyFrame(P),S=+$('lyk').value>0?+$('lyk').value:LY.v.S,k=1000*(P[0]/P[2])/S,X=E=>fr.x+fr.w/2+(E-LY.v.cx)*k,Y=N=>fr.y+fr.h/2-(N-LY.v.cy)*k,f=P[0]/1754;
  x.save();x.beginPath();x.rect(fr.x,fr.y,fr.w,fr.h);x.clip();x.globalAlpha=Math.min(0.75,RB.op);x.imageSmoothingEnabled=false;x.drawImage(r.cn,X(r.x0),Y(r.y1),(r.x1-r.x0)*k,(r.y1-r.y0)*k);x.restore();
- const h=(r.C.length+3.4)*17*f;rbLegendCv(x,fr.x+10*f,fr.y+fr.h-h-10*f,f);}}catch(e){console.warn('rainbow layout',e);}return r0;};}
+ rbLegendCv(x,fr.x+10*f,fr.y+fr.h-RBLG[1]*f-10*f,f);}}catch(e){console.warn('rainbow layout',e);}return r0;};}
 /* project baru / reset: hasil lama dibuang */
 {const _p=pjReset;pjReset=function(){try{rbClear();const e=$('rbres');if(e)e.innerHTML='';rbBtn();}catch(_){}return _p.apply(this,arguments);};}
 try{window.__PS3.rb={open:rbOpen,run:(a,b,o)=>{Object.assign(RB,o||{});RB.a=a;RB.b=b;rbCalc();rbMesh();legend();const r=RB.res;return {lo:r.lo,hi:r.hi,nx:r.nx,ny:r.ny,cell:r.cell,vp:r.vp,vn:r.vn,ap:r.ap,an:r.an,C:r.C.map(c=>[c.lo,c.hi,c.area,c.vol,c.rgb])};},surf:()=>rbSurf().map(s=>[s.id,s.nm]),png:rbPng,clear:rbClear};}catch(_){}

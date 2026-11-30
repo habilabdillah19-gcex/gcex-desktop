@@ -6217,3 +6217,8 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 ## 338. Pit Studio 0.1.17 — jendela Rainbow Contour bisa digeser
 
 - Jendela Rainbow Contour kini berperilaku seperti jendela lain: tertambat di panel kanan; tombol **⇱** di kepalanya melepas jadi jendela mengambang yang bisa diseret, **✕** menutup.
+
+## 339. Pit Studio 0.1.18 — jendela tidak terpotong panel; legenda Rainbow ringkas
+
+- **Jendela mengambang selalu di dalam area 3D:** bila panel Properti dibuka / dilebarkan atau jendela browser diperkecil, jendela (mis. Layout peta) ikut menyempit dan bergeser sehingga tombol di kepalanya tidak lagi tertutup panel kanan.
+- **Legenda Rainbow Contour** di PNG dan Layout peta: kartu ringkas dengan bilah warna dan beberapa angka batas; ukurannya tetap berapa pun jumlah kelas.
