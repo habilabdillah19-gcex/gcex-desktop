@@ -22,6 +22,12 @@
     ada yang hilang, hanya versi antara yang dilewati. Berlaku untuk semua sesi (dulu, 10 Nov 2026, hanya untuk revisi atas
     push sesi sendiri). Bila tidak ada build yang berjalan / menunggu, push biasa tanpa `[lompat]`.
     HTML (atau berkas hasil) **tetap dikirim** ke pemilik pada setiap perubahan.
+  - **Kapan boleh push (pemilik, 30 Nov 2026 — ATURAN):** push hanya atas permintaan pemilik, dan baru dijalankan setelah
+    salah satu terpenuhi: (a) pemilik mengonfirmasi, atau (b) sesi sudah memeriksa sendiri bahwa tidak ada sesi / proyek lain
+    yang sedang di-push atau dibangun: `git fetch` lalu `gh run list --limit 5`, dan cocokkan commit build yang berjalan /
+    menunggu dengan baris `Claude-Session` di `git log`. Bila build yang berjalan milik sesi lain (mis. Block Model, Ore Works,
+    DB-Ex), JANGAN push dan jangan pakai `[lompat]`: laporkan ke pemilik dan tunggu konfirmasinya. `[lompat]` hanya untuk
+    melompati build milik sesi sendiri, atau milik sesi lain bila pemilik sudah mengonfirmasi.
   - Sebelum push: `git fetch` + `git pull --rebase` (beberapa sesi push paralel); bila versi sudah dipakai sesi lain, naikkan lagi.
   - **Hanya naikkan versi aplikasi yang berkasnya benar-benar berubah** (Block Model tidak ikut naik karena perubahan Drill Hole saja).
     Periksa dengan `python tools/rilis/kemas_rilis.py --cek` sebelum push; CI menolak commit yang melanggar.
