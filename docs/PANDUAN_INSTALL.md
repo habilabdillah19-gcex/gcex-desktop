@@ -6222,3 +6222,10 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 
 - **Jendela mengambang selalu di dalam area 3D:** bila panel Properti dibuka / dilebarkan atau jendela browser diperkecil, jendela (mis. Layout peta) ikut menyempit dan bergeser sehingga tombol di kepalanya tidak lagi tertutup panel kanan.
 - **Legenda Rainbow Contour** di PNG dan Layout peta: kartu ringkas dengan bilah warna dan beberapa angka batas; ukurannya tetap berapa pun jumlah kelas.
+
+## 340. Pit Studio 0.1.19 — warna garis bisa diganti
+
+- **Panel Lapisan:** klik kotak warna di kiri nama lapisan. *String desain / Pit impor* → warna crest, toe, tepi jalan, lantai, pit lama; *Batas pit final*; *Bentuk awal*; *Topografi* → warna garis topografi itu di sayatan.
+- **Sayatan:** klik kotak warna di samping centang tiap permukaan (di atas gambar sayatan) untuk mengganti warna garisnya.
+- **Bawaan** mengembalikan warna asal. Pilihan diingat di komputer ini dan ikut tersimpan di file project (.pit.json).
+- Belum: warna permukaan topografi 3D per topografi (tetap lewat Tampilan → Warna topografi), nama lapisan dalam bahasa selain Indonesia.
