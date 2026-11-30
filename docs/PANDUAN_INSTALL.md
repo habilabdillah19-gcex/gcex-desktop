@@ -6252,3 +6252,11 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 - **Ambang klasifikasi** (pass, komposit, SoR, lubang, spasi) disimpan bersama block model; saat proyek dibuka, klasifikasi dibangun ulang dengan ambang yang sama dan panel Reporting menampilkannya.
 - **Estimasi waste tersimpan:** hasil *Estimasi waste* (blok latar, est_type 3) kini ikut tersimpan ke proyek; sebelumnya hilang saat proyek dibuka ulang.
 
+## 344. Ore Works 0.36.0 — Komposit sampel, Tabel intercept, potong topografi, snap komposit
+
+- **Analisis → Komposit sampel**: buat komposit ore / waste per lubang (cut-off, panjang ore minimum, batas waste, dsb.), simpan sebagai set bernama di project, tampilkan di 3D / penampang / Studio, ekspor CSV.
+- **Studio Implisit → Flag → Tabel intercept**: tabel per interval flag (panjang semu, tebal sebenarnya, kadar dua unsur, GT, waste internal, % assay hilang, % di dalam solid) + ekspor CSV. Tebal sebenarnya memakai orientasi solid; bangun solid dulu bila Orientasi = Otomatis.
+- Solid implisit (vein dan selubung) kini **selalu dipotong topografi as-built** bila topografi aktif, juga pada Ujung atas = Pinch-out. Bila topografi dinyalakan / dimatikan setelah solid dibangun, panel Bangun menampilkan *topografi berubah sejak solid dibangun, klik Bangun*. **Bangun ulang** solid implisit lama yang memakai Pinch-out.
+- **Studio Eksplisit**: sumber snap *Kontak bor* punya opsi **komposit sampel** (muncul bila ada set komposit aktif).
+- **Layout peta**: skala dan mata angin berada di panel keterangan bersama judul, inset lokasi, legenda dan tanda tangan.
+- Perbaikan: dropdown *lebar* log geologi kini berfungsi; kolom angka Implisit menerima koma (1,5); layar tidak lagi membeku saat mencentang *Dasar oksida / Puncak sulfida (SxS)* dengan Studio terbuka pada data tanpa kolom SxS; teks fitur baru tersedia dalam English / Español / Basa Sunda.
