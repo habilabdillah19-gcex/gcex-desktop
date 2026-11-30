@@ -6206,3 +6206,10 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 - Hasil menjadi lapisan **Rainbow Contour** di panel Lapisan (centang / hapus), bisa diekspor **PNG**, dan ikut tergambar beserta legendanya di **Layout peta** (cetak / PDF).
 - Desain hanya dihitung di tempat ia tidak lebih tinggi dari topografi tertinggi yang dimuat (dinding desain yang menjulang di atas tanah bukan permukaan galian).
 - **Belum:** drape ke permukaan 3D (kini bidang datar di atas permukaan), terjemahan EN / ES / SU.
+
+## 337. Pit Studio 0.1.16 — Rainbow Contour: drape, demo, tutorial
+
+- **Drape ke permukaan 3D:** centang di jendela Rainbow Contour; raster mengikuti relief permukaan yang lebih tinggi dari A dan B, tidak lagi bidang datar.
+- **Demo bab Q:** Bantuan → Demo → bab Q memperagakan topografi sebelum − sesudah, tombol Tukar, topografi aktual − pit final (sisa galian / overcut), drape, dan Layout peta.
+- **Tutorial PDF** mendapat bab Q (5 langkah bergambar).
+- **Belum:** terjemahan EN / ES / SU untuk Rainbow Contour.

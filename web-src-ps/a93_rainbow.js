@@ -3,9 +3,9 @@
    Contoh: topografi sebelum vs sesudah (perubahan galian), topografi update vs desain pit (sisa galian / overcut).
    Nilai positif = A di atas B, negatif = A di bawah B; tombol Tukar membalik tandanya.
    Hasil menjadi lapisan sendiri (panel Lapisan), bisa diekspor PNG, dan ikut tergambar di Layout peta (→ PDF).
-   Tahap 1: bidang datar di atas permukaan (bukan drape). Dihitung hanya di tempat kedua permukaan punya data;
+   Tampil sebagai bidang datar di atas permukaan, atau (centang Drape) mengikuti relief permukaan yang lebih tinggi dari A dan B. Dihitung hanya di tempat kedua permukaan punya data;
    bagian desain yang berada di atas topografi tertinggi yang dimuat tidak dihitung. */
-const RB={a:'',b:'',step:5,tol:0.1,cell:0,op:0.85,on:true,res:null,g:null};
+const RB={a:'',b:'',step:5,tol:0.1,cell:0,op:0.85,on:true,drape:false,res:null,g:null};
 function rbSurf(){const o=[];TP.forEach(s=>o.push({id:'tp:'+s.nm,nm:'Topografi · '+s.nm.replace(/^[0-9a-f]{8}-/,''),G:s.G,z:(x,y)=>gridZ(s.G,x,y)}));
  /* bagian TIN desain yang menjulang di atas tanah (dinding pit yang terbuka ke lereng) bukan permukaan galian:
     desain hanya dipakai di tempat ia tidak lebih tinggi dari topografi TERTINGGI yang dimuat (mis. topografi awal). */
@@ -24,12 +24,18 @@ function rbCalc(){const L=rbSurf(),A=L.find(s=>s.id===RB.a),B=L.find(s=>s.id===R
  const cn=document.createElement('canvas');cn.width=nx;cn.height=ny;const cx=cn.getContext('2d'),im=cx.createImageData(nx,ny),by=new Map(C.map(c=>[c.k,c.rgb]));
  for(let q=0;q<nx*ny;q++){const d=D[q];if(d!==d)continue;const c=by.get(Math.floor(d/step));im.data[q*4]=c[0];im.data[q*4+1]=c[1];im.data[q*4+2]=c[2];im.data[q*4+3]=255;}cx.putImageData(im,0,0);
  let vp=0,vn=0,ap=0,an=0;for(let q=0;q<nx*ny;q++){const d=D[q];if(d!==d)continue;if(d>0){vp+=d*a2;ap+=a2;}else{vn+=d*a2;an+=a2;}}
- RB.res={A:A.nm,B:B.nm,x0,y0:y1-ny*cell,x1:x0+nx*cell,y1,cell,nx,ny,step,tol,lo,hi,zt,C,cn,vp,vn,ap,an,bb:[i0,j0,i1,j1]};return RB.res;}
-function rbClear(){if(RB.g){W.remove(RB.g);try{RB.g.material.map.dispose();RB.g.material.dispose();RB.g.geometry.dispose();}catch(_){}RB.g=null;}RB.res=null;}
-function rbMesh(){const r=RB.res;if(RB.g){W.remove(RB.g);RB.g=null;}if(!r)return;const z=r.zt+1,P=[[r.x0,r.y0],[r.x1,r.y0],[r.x1,r.y1],[r.x0,r.y1]].map(p=>V(p[0],p[1],z)),g=new THREE.BufferGeometry();
- g.setAttribute('position',new THREE.Float32BufferAttribute(P.flatMap(v=>[v.x,v.y,v.z]),3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1,0,1],2));g.setIndex([0,1,2,0,2,3]);
- const t=new THREE.CanvasTexture(r.cn);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.LinearFilter;
- RB.g=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:RB.op,depthTest:false,depthWrite:false,side:THREE.DoubleSide}));RB.g.renderOrder=6;RB.g.visible=RB.on;W.add(RB.g);}
+ RB.res={A:A.nm,B:B.nm,x0,y0:y1-ny*cell,x1:x0+nx*cell,y1,cell,nx,ny,step,tol,lo,hi,zt,C,cn,vp,vn,ap,an,bb:[i0,j0,i1,j1],fa:A.z,fb:B.z};return RB.res;}
+function rbClear(){RB.res=null;rbMesh();}
+function rbMesh(){const r=RB.res;if(RB.g){W.remove(RB.g);try{RB.g.material.map.dispose();RB.g.material.dispose();RB.g.geometry.dispose();}catch(_){}RB.g=null;}if(!r)return;const g=new THREE.BufferGeometry(),t=new THREE.CanvasTexture(r.cn);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.LinearFilter;
+ if(RB.drape){/* jala di kotak data, tiap simpul di permukaan yang lebih tinggi dari A dan B (+0,4 m) supaya tidak tertutup keduanya */const a0=r.bb[0],b0=r.bb[1],sw=r.bb[2]+1-a0,sh=r.bb[3]+1-b0,st=Math.max(1,Math.ceil(Math.sqrt(sw*sh/60000))),nx=Math.ceil(sw/st),ny=Math.ceil(sh/st),P=[],U=[],I=[];
+  for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){const ci=Math.min(a0+i*st,a0+sw),cj=Math.min(b0+j*st,b0+sh),x=r.x0+ci*r.cell,y=r.y1-cj*r.cell,za=r.fa(x,y),zb=r.fb(x,y);let z=za===za&&zb===zb?Math.max(za,zb):za===za?za:zb===zb?zb:NaN;if(!(z===z)){z=topoZ(x,y);if(!(z===z))z=r.zt;}const v=V(x,y,z+0.4);P.push(v.x,v.y,v.z);U.push(ci/r.nx,1-cj/r.ny);}
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+1,c=a+nx+2,d=a+nx+1;I.push(a,d,c,a,c,b);}
+  g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);
+  RB.g=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:RB.op,alphaTest:0.05,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));}
+ else{const z=r.zt+1,P=[[r.x0,r.y0],[r.x1,r.y0],[r.x1,r.y1],[r.x0,r.y1]].map(p=>V(p[0],p[1],z));
+  g.setAttribute('position',new THREE.Float32BufferAttribute(P.flatMap(v=>[v.x,v.y,v.z]),3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1,0,1],2));g.setIndex([0,1,2,0,2,3]);
+  RB.g=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:RB.op,depthTest:false,depthWrite:false,side:THREE.DoubleSide}));}
+ RB.g.renderOrder=6;RB.g.visible=RB.on;W.add(RB.g);}
 function rbRange(c){const f=v=>(v>0?'+':'')+rbNum(v,c.hi-c.lo<1?2:0);return f(c.lo)+' … '+f(c.hi)+' m';}
 function rbLegendHtml(){const r=RB.res;if(!r)return '';let h='<div class="hint" style="margin:6px 0 4px"><b>A − B</b>: '+esc(r.A)+' − '+esc(r.B)+'<br>positif = A di atas B · negatif = A di bawah B · sel '+rbNum(r.cell,r.cell<1?2:0)+' m · selisih '+rbNum(r.lo,2)+' … '+rbNum(r.hi,2)+' m</div>'+
  '<table style="width:100%;border-collapse:collapse;font-size:11.5px"><tr style="color:#667085;text-align:right"><td></td><td style="text-align:left">Rentang (m)</td><td>Luas (ha)</td><td>Volume (m³)</td></tr>';
@@ -52,18 +58,19 @@ function rbWin(){let w=$('rbw');if(w)return w;w=document.createElement('div');w.
  '<div class="fl"><label>Permukaan B</label><select id="rbb" style="flex:1;min-width:0"></select><button class="sm" id="rbsw" title="Tukar A dan B (tanda positif / negatif terbalik)">&#8645; Tukar</button></div>'+
  '<div class="fl"><label>Interval kelas</label><input type="number" id="rbst" step="any" min="0.01" style="width:70px"><span>m</span><label style="margin-left:10px" title="Selisih yang lebih kecil dari nilai ini tidak diwarnai (dianggap tidak berubah)">abaikan &lt;</label><input type="number" id="rbtl" step="any" min="0" style="width:60px"><span>m</span></div>'+
  '<div class="fl"><label>Ukuran sel</label><input type="number" id="rbcl" step="any" min="0" placeholder="otomatis" style="width:80px"><span>m</span><label style="margin-left:10px">Transparansi</label><input type="range" id="rbop" min="0.2" max="1" step="0.05" style="flex:1;min-width:60px"></div>'+
+ '<div class="fl" title="Raster mengikuti relief permukaan (yang lebih tinggi dari A dan B), bukan bidang datar"><label><input type="checkbox" id="rbdr"> Drape ke permukaan 3D (ikut relief)</label></div>'+
  '<div class="fl"><button class="pri" id="rbgo">&#9654; Hitung &amp; tampilkan</button><button class="sm" id="rbpng" disabled>&#8681; PNG</button><button class="sm" id="rbly" disabled title="Raster dan legendanya ikut tergambar di Layout peta (cetak / PDF)">Layout peta</button><button class="sm" id="rbdel" disabled>Hapus</button></div>'+
  '<div id="rbres"></div></div>';
  const iw=$('iw');(iw&&iw.parentNode?iw.parentNode:document.body).insertBefore(w,iw||null);
  w.querySelector('.x').onclick=()=>winShow(w,false);
  const run=()=>{RB.a=$('rba').value;RB.b=$('rbb').value;RB.step=+$('rbst').value||5;RB.tol=+$('rbtl').value||0;RB.cell=+$('rbcl').value||0;const e=$('rbres');try{rbCalc();rbMesh();RB.on=true;if(RB.g)RB.g.visible=true;e.innerHTML=rbLegendHtml();}catch(err){rbClear();e.innerHTML='<div class="warn">&#9888; '+esc(err.message)+'</div>';}rbBtn();legend();};
  $('rbgo').onclick=run;$('rbsw').onclick=()=>{const a=$('rba').value;$('rba').value=$('rbb').value;$('rbb').value=a;if(RB.res)run();};
- $('rbop').oninput=e=>{RB.op=+e.target.value;if(RB.g)RB.g.material.opacity=RB.op;};$('rbpng').onclick=rbPng;$('rbdel').onclick=()=>{rbClear();$('rbres').innerHTML='';rbBtn();legend();};
+ $('rbop').oninput=e=>{RB.op=+e.target.value;if(RB.g)RB.g.material.opacity=RB.op;};$('rbdr').onchange=e=>{RB.drape=e.target.checked;rbMesh();};$('rbpng').onclick=rbPng;$('rbdel').onclick=()=>{rbClear();$('rbres').innerHTML='';rbBtn();legend();};
  $('rbly').onclick=()=>{try{$('lytg').click();}catch(_){}};return w;}
 function rbBtn(){for(const id of ['rbpng','rbly','rbdel']){const e=$(id);if(e)e.disabled=!RB.res;}}
 function rbOpen(){const w=rbWin(),L=rbSurf(),opt=L.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.nm)+'</option>').join('');
  const pick=(id,cur,def)=>{const e=$(id);e.innerHTML=opt;e.value=L.some(s=>s.id===cur)?cur:(def?def.id:'');};
- pick('rba',RB.a,L[0]);pick('rbb',RB.b,L.find(s=>s!==L[0]&&/^ds:/.test(s.id))||L[1]);$('rbst').value=RB.step;$('rbtl').value=RB.tol;$('rbcl').value=RB.cell||'';$('rbop').value=RB.op;
+ pick('rba',RB.a,L[0]);pick('rbb',RB.b,L.find(s=>s!==L[0]&&/^ds:/.test(s.id))||L[1]);$('rbst').value=RB.step;$('rbtl').value=RB.tol;$('rbcl').value=RB.cell||'';$('rbop').value=RB.op;$('rbdr').checked=RB.drape;
  if(L.length<2)$('rbres').innerHTML='<div class="warn">Perlu dua permukaan: impor dua topografi, atau satu topografi dan satu desain pit.</div>';rbBtn();winShow(w,true);}
 /* panel Lapisan */
 {const _l=window.layRender;window.layRender=function(){const r=_l.apply(this,arguments);try{const el=$('layb');if(el&&RB.res){const d=document.createElement('div');d.className='lrow';const nm='Rainbow Contour · A − B';
@@ -76,3 +83,24 @@ function rbOpen(){const w=rbWin(),L=rbSurf(),opt=L.map(s=>'<option value="'+esc(
 /* project baru / reset: hasil lama dibuang */
 {const _p=pjReset;pjReset=function(){try{rbClear();const e=$('rbres');if(e)e.innerHTML='';rbBtn();}catch(_){}return _p.apply(this,arguments);};}
 try{window.__PS3.rb={open:rbOpen,run:(a,b,o)=>{Object.assign(RB,o||{});RB.a=a;RB.b=b;rbCalc();rbMesh();legend();const r=RB.res;return {lo:r.lo,hi:r.hi,nx:r.nx,ny:r.ny,cell:r.cell,vp:r.vp,vn:r.vn,ap:r.ap,an:r.an,C:r.C.map(c=>[c.lo,c.hi,c.area,c.vol,c.rgb])};},surf:()=>rbSurf().map(s=>[s.id,s.nm]),png:rbPng,clear:rbClear};}catch(_){}
+/* ---------- Demo bab Q ---------- */
+try{DMCH.push({id:'Q',nm:'Rainbow Contour: peta warna selisih dua permukaan',run:async()=>{
+ if(!dmPfOk()){await dmCap('Rainbow Contour','Menyiapkan pit final','Memakai topografi & pit final fiktif dari bab B — dibangun cepat lebih dulu.');const sp=DMO.spd,cp0=dmCap,sh=dmShot;DMO.spd=60;dmCap=async()=>{};dmShot=async()=>{};try{await dmPitFinal();}finally{DMO.spd=sp;dmCap=cp0;dmShot=sh;}}
+ if(!TP.some(t=>/topo_aktual/.test(t.nm)))await dmLoad('tpf','topo_aktual_latihan.str',await dmGun('aktual'));await dW(600);
+ const id=re=>{const q=rbSurf().find(s=>re.test(s.nm));return q?q.id:'';},T0=id(/topo_latihan/),T1=id(/topo_aktual/),DS=id(/Pit final/),S='Q · Rainbow Contour';
+ const set=async(e,v)=>{e=$(e);await dmClick(e,{noFire:true});e.value=v;e.dispatchEvent(new Event('change'));await dW(500);},hit=async()=>{await dmClick('#rbgo');await dW(900);},pos=()=>{const w=$('rbw');w.style.left='12px';w.style.right='auto';w.style.top='78px';};
+ const PL=[DX0+790,DY0+500,300,560,0];
+ dmWin();await dmCam(PL,1300);await dmCap(S,'Menu Desain → Rainbow Contour','Peta warna selisih elevasi dua permukaan (A − B), dikelompokkan per rentang seperti di Surpac: biru = terendah, merah = tertinggi.');
+ {const mb=[...document.querySelectorAll('.shmt')].find(b=>b.textContent==='Desain');if(mb){await dmClick(mb,{noFire:true});mb.click();await dW(700);const it=document.querySelector('.shmp [data-a=rbw]');if(it)await dmClick(it,{noFire:true});try{mb.click();}catch(_){}}}rbOpen();dmWin('rbw');pos();await dW(500);
+ await dmCap(S,'1 · Topografi sebelum − sesudah','A = topografi awal, B = topografi aktual (sesudah digali). Interval kelas 5 m; selisih di bawah 0,1 m tidak diwarnai.');
+ await set('rba',T0);await set('rbb',T1);await dmType('#rbst',5);await hit();pos();await dmPoint('#rbres');await dW(1800);await dmShotL('V01_sebelum_sesudah',S,'Topografi sebelum − sesudah','Pilih Permukaan A (topografi awal) dan B (topografi aktual), isi interval kelas, klik Hitung & tampilkan. Warna menunjukkan kedalaman galian; tabel memberi luas dan volume tiap rentang.');
+ await dmCap(S,'2 · Tukar A dan B','Tombol Tukar membalik urutan: nilai positif menjadi negatif (A di bawah B). Warna ikut terbalik karena biru selalu nilai terendah.');
+ await dmClick('#rbsw');await dW(1500);pos();await dmShotL('V02_tukar',S,'Tukar A dan B','Positif = A di atas B, negatif = A di bawah B. Tukar membalik tanda tanpa mengisi ulang.');
+ await dmCap(S,'3 · Topografi aktual − desain pit','A = topografi aktual, B = pit final, interval 10 m: positif = material yang masih harus digali; negatif = galian yang sudah melewati desain (overcut).');
+ await set('rba',T1);await set('rbb',DS);await dmType('#rbst',10);await hit();pos();await dmCam([DCX,DCY-40,300,760,0],1400);await dW(1500);await dmShotL('V03_topo_vs_desain',S,'Topografi aktual − desain pit','Sisa galian sampai desain pit final tampil per rentang 10 m beserta volumenya. Bagian desain yang menjulang di atas tanah tidak dihitung.');
+ await dmCap(S,'4 · Drape ke permukaan 3D','Centang Drape: raster mengikuti relief permukaan, tidak lagi bidang datar. Transparansi diatur dengan penggeser.');
+ await dmClick('#rbdr');await dW(600);await dmCam([DCX,DCY-40,300,700,0.85],1600);await dW(1800);await dmShotL('V04_drape',S,'Drape ke permukaan 3D','Raster ditempelkan pada permukaan yang lebih tinggi dari A dan B sehingga terbaca dari sudut miring.');
+ await dmCap(S,'5 · Lapisan, PNG dan Layout peta','Hasil menjadi lapisan "Rainbow Contour" di panel Lapisan (centang / hapus). Tombol PNG mengekspor gambar berlegenda; di Layout peta rasternya ikut tercetak ke PDF.');
+ await dmPoint('#rbpng');await dW(700);await dmClick('#rbly');await dW(2200);await dmShotL('V05_layout',S,'Lapisan, PNG dan Layout peta','Raster dan legendanya ikut tergambar di Layout peta; cetak ke PDF dari sana.');try{$('lytg').click();}catch(_){}await dW(500);
+ if($('rbdr').checked)$('rbdr').click();dmWin();await dmCam([DCX,DCY-40,300,760,0.5],1300);
+ await dmCap('Selesai','Rainbow Contour','Selisih dua permukaan apa pun — topografi dengan topografi, atau topografi dengan desain — menjadi peta warna per rentang, lengkap dengan luas dan volume.');await dW(2500);}});}catch(e){console.warn('demo Q',e);}
