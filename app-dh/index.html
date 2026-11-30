@@ -2832,7 +2832,7 @@ function bxLab(c){return c.lo===null?'< '+c.hi:c.hi===null?'≥ '+c.lo:c.lo+' �
 function bxClassOf(i){var U=BX.ui,a=U.attr,m=BX.m;if(m.cat[a]){var C=m.cat[a],c=C.codes[i];return c===65535?-1:c;}
   var v=m.num[a][i];if(!isFinite(v))return -1;var L=bxCls(a);for(var k=0;k<L.length;k++){var c2=L[k];if((c2.lo===null||v>=c2.lo)&&(c2.hi===null||v<c2.hi))return k;}return -1;}
 function bxClassInfo(k){var a=BX.ui.attr,m=BX.m;if(m.cat[a]){var d=m.cat[a].dict[k];return{lab:d,col:bxCatCol(a,d,k)};}var c=bxCls(a)[k];return{lab:bxLab(c),col:c.col};}
-function bxPass(i){var U=BX.ui,m=BX.m;if(U.fAttr&&m.num[U.fAttr]&&U.fVal!==''&&U.fOp!=='none'){var v=m.num[U.fAttr][i],t=+U.fVal;if(!isFinite(v))return false;if(U.fOp==='ge'&&!(v>=t))return false;if(U.fOp==='lt'&&!(v<t))return false;}
+function bxPass(i){var U=BX.ui,m=BX.m;if(U.fAttr&&m.num[U.fAttr]&&U.fVal!==''&&U.fOp!=='none'){var v=m.num[U.fAttr][i],t=+U.fVal;if(!isFinite(v))return false;if(U.fOp==='ge'&&!(v>=t))return false;if(U.fOp==='lt'&&!(v<t))return false;if(U.fOp==='le'&&!(v<=t))return false;if(U.fOp==='gt'&&!(v>t))return false;if(U.fOp==='eq'&&!(Math.abs(v-t)<=1e-9))return false;}
   var a=U.attr;if(m.cat[a]){var c=m.cat[a].codes[i];if(c===65535||!bxCatOn(a,m.cat[a].dict[c]))return false;}return true;}
 function bxSlabHit(i,K){var m=BX.m,c={x:m.x[i]-offX,y:m.y[i]-offY,z:m.z[i]};for(var k=0;k<K.length;k++){var q=K[k],d=sd(q.n,q.c,c),r=(m.sx[i]*Math.abs(q.n[0])+m.sy[i]*Math.abs(q.n[1])+m.sz[i]*Math.abs(q.n[2]))/2;if((q.lo===q.hi?d+r<=q.lo+1e-9:d+r<q.lo)||d-r>q.hi)return false;}return true;}
 function bxSel(o){var U=BX.ui,key=JSON.stringify([BX.ver,U.attr,U.fAttr,U.fOp,U.fVal,U.catOn[U.attr]||0,U.cls[U.attr]||0,o.clip?o.K.map(function(k){return[k.n,k.c,k.lo,k.hi];}):0]);
@@ -2905,7 +2905,7 @@ function bxPanel(){var b=$('bxBody');if(!b)return;var m=BX.m;if(!m){b.innerHTML=
       '<input type=number step=any value="'+(c.lo===null?'':c.lo)+'" '+(k===0?'disabled placeholder=min':'onchange=bxClsSet('+k+',&#39;lo&#39;,this.value)')+'><span>–</span><input type=number step=any value="'+(c.hi===null?'':c.hi)+'" '+(k===L.length-1?'disabled placeholder=max':'onchange=bxClsSet('+k+',&#39;hi&#39;,this.value)')+'>'+
       (L.length>1?'<button class=x onclick=bxClsDel('+k+') title=Hapus&nbsp;kelas>&times;</button>':'')+'</div>';}).join('')+'</div><div class=g3 style=margin-bottom:8px><button onclick=bxClsAdd()>+ Kelas</button><button onclick=bxClsQ()>Kuantil</button><button onclick=bxClsCut()>Pakai cut-off</button></div>';}
   h+='<div class=lab>Tampilkan bila (cut-off)</div><div class=bxf><select id=bxFA onchange=bxSet(&#39;fAttr&#39;,this.value)><option value="">(semua blok)</option>'+nums.map(function(a){return '<option'+(a===U.fAttr?' selected':'')+'>'+bxE(a)+'</option>';}).join('')+'</select>'+
-    '<select onchange=bxSet(&#39;fOp&#39;,this.value)><option value=ge'+(U.fOp==='ge'?' selected':'')+'>≥</option><option value=lt'+(U.fOp==='lt'?' selected':'')+'>&lt;</option></select><input type=number step=any value="'+bxE(U.fVal)+'" onchange=bxSet(&#39;fVal&#39;,this.value) placeholder=nilai></div>';
+    '<select onchange=bxSet(&#39;fOp&#39;,this.value)><option value=ge'+(U.fOp==='ge'?' selected':'')+'>≥</option><option value=gt'+(U.fOp==='gt'?' selected':'')+'>&gt;</option><option value=eq'+(U.fOp==='eq'?' selected':'')+'>=</option><option value=le'+(U.fOp==='le'?' selected':'')+'>≤</option><option value=lt'+(U.fOp==='lt'?' selected':'')+'>&lt;</option></select><input type=number step=any value="'+bxE(U.fVal)+'" onchange=bxSet(&#39;fVal&#39;,this.value) placeholder=nilai></div>';
   h+='<div class="g2" style="margin:8px 0"><div><label>Opasitas kubus</label><input type=number min=0.1 max=1 step=0.05 value='+U.op+' onchange=bxSet(&#39;op&#39;,+this.value)></div><div class=hint style="align-self:end">Blok &amp; sub-blok tampil sebagai kubus sesuai ukuran aslinya.</div></div>';
   h+='<div class=g2 style=margin-bottom:6px><div><label>SG tetap</label><input type=number step=any value='+U.sg+' onchange=bxSet(&#39;sg&#39;,+this.value)></div><div><label>Kolom SG (opsional)</label><select onchange=bxSet(&#39;sgCol&#39;,this.value)><option value="">(tidak)</option>'+nums.map(function(a){return '<option'+(a===U.sgCol?' selected':'')+'>'+bxE(a)+'</option>';}).join('')+'</select></div></div>';
   h+='<div id=bxStat></div>';
@@ -3939,11 +3939,13 @@ function meNew(){return{v:1,ver:Date.now(),el:'',gc:'',sg:2.6,runs:[],sig:{},par
 
 /* ---------- multi-unsur: unsur tambahan diestimasi dengan bobot kriging unsur utama (variogram, elipsoid & tetangga sama) ---------- */
 function meExObj(){if(!ME.opt.ex)ME.opt.ex=Object.assign({},(ME.store&&ME.store.ex)||{});return ME.opt.ex;}
-function meExList(pel){var o=meExObj();return Object.keys(o).filter(function(e){return e!==pel&&elements.indexOf(e)>=0;}).sort().map(function(e){return{e:e,tc:+o[e]||0};});}
+/* 0.24.121: top-cut unsur tambahan per domain (est.exTc) menimpa top-cut global run bila diisi */
+function meExList(pel,P){var o=meExObj(),dt=P&&P.exTc||{};return Object.keys(o).filter(function(e){return e!==pel&&elements.indexOf(e)>=0;}).sort().map(function(e){return{e:e,tc:(dt[e]!=null&&dt[e]!==''?+dt[e]:+o[e])||0};});}
+function meExTcDom(id,e,v){var d=gmDom(id);if(!d||!d.est)return;var t=d.est.exTc||(d.est.exTc={});if(v===''||v==null)delete t[e];else t[e]=+v||0;if(!Object.keys(t).length)delete d.est.exTc;gmDirty(true);mePanel();}
 function meExKey(pel){return JSON.stringify(meExList(pel));}
 function meExTog(e,on){var o=meExObj();if(on)o[e]=o[e]||0;else delete o[e];mePanel();}
 function meExTc(e,v){var o=meExObj();o[e]=+v||0;}
-function meExAttach(C,P){var X=meExList(P.el);C.forEach(function(c){c.ex=null;c.xs='';});if(!X.length||!C.length)return;var cache={};
+function meExAttach(C,P){var X=meExList(P.el,P);C.forEach(function(c){c.ex=null;c.xs='';});if(!X.length||!C.length)return;var cache={};
   X.forEach(function(q){var ei=elements.indexOf(q.e);C.forEach(function(c){var A=cache[c.id+'|'+ei]||(cache[c.id+'|'+ei]=(groupedAssays[c.id]||[]).filter(function(a){return a[4][ei]!==null&&a[4][ei]!==undefined&&isFinite(a[4][ei])&&a[2]>a[1];}));
     var sl=0,sv=0;A.forEach(function(a){var o=Math.min(c.t,a[2])-Math.max(c.f,a[1]);if(o>0){sl+=o;sv+=o*a[4][ei];}});var v=sl>=0.5*(c.t-c.f)-1e-9?sv/sl:NaN;
     c.ex=c.ex||{};c.ex[q.e]=isFinite(v)?(q.tc>0?Math.min(v,q.tc):v):NaN;c.xs+=q.e+(isFinite(v)?v.toFixed(4):'x')+';';});});}
@@ -4059,8 +4061,12 @@ function meRun(){if(ME.job){ME.job.cancel=true;return;}var m=window.BX&&BX.m;if(
   ME.undo=JSON.stringify(ME.store);if(!ME.store||ME.store.el!==el){ME.store=meNew();ME.store.el=el;}ME.store.gc=ME.store.gc||meGcAttr();
   var t0=performance.now(),items=[],claimed=new Set(),D=[],today=meToday(),runId=(ME.store.runs.length?ME.store.runs[ME.store.runs.length-1].id:0)+1,B=ME.store.B,rowOf=new Map();
   for(var r=0;r<B.x.length;r++)rowOf.set(meKey(B.x[r],B.y[r],B.z[r]),r);
+  /* 0.24.121: prioritas tumpang-tindih = urutan daftar domain (atas menang), tidak bergantung urutan run:
+     blok yang sudah dimiliki domain lain yang lebih atas tidak diambil alih oleh run domain yang lebih bawah */
+  var prio={};(window.gmTops?gmTops():GM.doms).forEach(function(x,q){prio[x.id]=q;});
+  var milikAtas=function(d,k){var r0=rowOf.get(k);if(r0===undefined)return false;var od=B.dom[r0];return od!==d.id&&prio[od]!==undefined&&prio[od]<prio[d.id];};
   L.forEach(function(d){var P=meParOf(d),R=meGrpR(d);if(!R||!R.mesh){D.push({d:d,err:'solid belum terbangun'});return;}var mo=meModel(P);if(P.sr&&P.sr.length===3&&P.sr.every(function(v){return +v>0;}))mo.R=P.sr.map(Number);var C=meComps(d,P);if(C.length<3){D.push({d:d,err:'komposit kurang ('+C.length+')'});return;}
-    var ms=R.mesh,W=R.W||wfInside(ms),bb=meBBox(ms),inIdx=meInSolid(ms,W,bb).filter(function(i){var k=meKey(m.x[i],m.y[i],m.z[i]);if(claimed.has(k))return false;claimed.add(k);return true;});
+    var ms=R.mesh,W=R.W||wfInside(ms),bb=meBBox(ms),inIdx=meInSolid(ms,W,bb).filter(function(i){var k=meKey(m.x[i],m.y[i],m.z[i]);if(claimed.has(k)||milikAtas(d,k))return false;claimed.add(k);return true;});
     var S=meSigs(C),CH=meChanged(d,S),ph=imHash(JSON.stringify(P)+meExKey(P.el)),parChg=!!(ME.store.par[d.id]&&ME.store.par[d.id]!==ph),force=ME.opt.force||CH.first||parChg||/* 0.24.65: parameter domain berubah = estimasi ulang domain itu */(meExKey(P.el)!==(ME.store.exKey||'[]'));
     /* lingkup koreksi = blok yang lingkungan kriging-nya (sampel terpilih pass pertama yang berhasil) memuat komposit hole baru / berubah,
        atau yang dulu bisa memakai komposit lama hole berubah / hilang (posisi lama dalam jarak sampel terjauh) */
@@ -4072,7 +4078,7 @@ function meRun(){if(ME.job){ME.job.cancel=true;return;}var m=window.BX&&BX.m;if(
       var go=force||!own||(CH.ch.length>0&&near(x,y,z));if(go){aff++;items.push({di:D.length,i:i,x:m.x[i],y:m.y[i],z:m.z[i],sx:m.sx[i],sy:m.sy[i],sz:m.sz[i],type:own&&B.type[row]===2?2:(i>=(m._meBase?m._meBase.n:m.n)?2:1)});}});
     var rev=[];for(var q=0;q<B.x.length;q++)if(B.dom[q]===d.id&&!inSet.has(meKey(B.x[q],B.y[q],B.z[q])))rev.push(q);
     var adds=[];if(ME.opt.add){adds=meAddCands(ms,W,bb,inIdx);adds.forEach(function(a){var k=meKey(a[0],a[1],a[2]);if(claimed.has(k))return;claimed.add(k);items.push({di:D.length,i:-1,x:a[0],y:a[1],z:a[2],sx:a[3],sy:a[4],sz:a[5],type:2});});}
-    var LIM=meLimOf(P);if(LIM)C.forEach(function(c){var u=String(c.id).toUpperCase();c.lim=!LIM.P||LIM.P.some(function(q){return u.indexOf(q)===0;});});D.push({d:d,P:P,mo:mo,va:P.va==='vein'?meVAprep(d):null,C:C,lim:LIM,z:C.map(function(c){return c.vc;}),I:okIndex(C,Math.max(5,mo.R[0]*P.P[0].mult/2)),S:S,ch:CH,ph:ph,parChg:parChg,exL:meExList(P.el),zx:(function(){var o={};meExList(P.el).forEach(function(q){o[q.e]=C.map(function(c){return c.ex?c.ex[q.e]:NaN;});});return o;})(),force:force,nIn:inIdx.length,nAff:aff,nAddC:adds.length,addOut:adds.nOut||0,rev:rev,inIdx:inIdx,cnt:P.P.map(function(){return 0;}),fail:0,nEst:0});});
+    var LIM=meLimOf(P);if(LIM)C.forEach(function(c){var u=String(c.id).toUpperCase();c.lim=!LIM.P||LIM.P.some(function(q){return u.indexOf(q)===0;});});D.push({d:d,P:P,mo:mo,va:P.va==='vein'?meVAprep(d):null,C:C,lim:LIM,z:C.map(function(c){return c.vc;}),I:okIndex(C,Math.max(5,mo.R[0]*P.P[0].mult/2)),S:S,ch:CH,ph:ph,parChg:parChg,exL:meExList(P.el,P),zx:(function(){var o={};meExList(P.el,P).forEach(function(q){o[q.e]=C.map(function(c){return c.ex?c.ex[q.e]:NaN;});});return o;})(),force:force,nIn:inIdx.length,nAff:aff,nAddC:adds.length,addOut:adds.nOut||0,rev:rev,inIdx:inIdx,cnt:P.P.map(function(){return 0;}),fail:0,nEst:0});});
   var ok=D.filter(function(x){return !x.err;});if(!ok.length){ME.msg='<span class=warn>'+D.map(function(x){return gmE(x.d.name)+': '+x.err;}).join(' &middot; ')+'</span>';mePanel();return;}
   ME.job={items:items,D:D,i:0,t0:t0,cancel:false,res:new Array(items.length),dc:{},today:today,runId:runId};ME.msg='';mePanel();setTimeout(meStep,10);}
 /* 0.24.65 (uji data nyata Zona 3): ID² pembanding dari sampel terpilih kriging yang sama (jarak anisotropik elipsoid model) */
@@ -4179,6 +4185,8 @@ function meParHtml(d){var P=meParOf(d),id=d.id,inp=function(path,v,w){return '<i
     ((SR||meLimOf(P))?'<div class=hint>Aktif: '+(SR?'elipsoid '+SR.join(' / ')+' m':'')+(SR&&meLimOf(P)?' &middot; ':'')+(meLimOf(P)?'pengaruh maks '+meLimOf(P).d+' m'+(meLimOf(P).P?' untuk '+gmE(meLimOf(P).P.join(', ')):' (semua lubang)'):'')+'. Domain ini diestimasi ulang otomatis pada run berikutnya.</div>':'')+'</div>';
   h+='<div class="g2 f"><div><label>Orientasi elipsoid</label><select onchange="meSetVa(\''+id+'\',this.value)"><option value=fix'+(P.va!=='vein'?' selected':'')+'>Tetap (satu arah)</option><option value=vein'+(P.va==='vein'?' selected':'')+'>Dinamis: ikuti HW / FW vein</option></select></div>'+'<div class=hint style="align-self:end;margin:0">'+(P.va==='vein'?'Sumbu variogram &amp; pencarian diputar per blok searah bidang vein setempat (strike / dip lokal dari solid RBF).':'Satu elipsoid untuk seluruh domain.')+'</div></div>';
   h+='<div class="g3 f"><div><label>Unsur</label><input type=text value="'+gmE(P.el)+'" disabled></div><div><label>Top-cut</label>'+inp('tc',P.tc||0,70)+'</div><div><label>Komposit (m)</label>'+inp('L',P.L||0,70)+'</div></div>';
+  var XT=Object.keys(meExObj()).filter(function(e){return e!==P.el&&elements.indexOf(e)>=0;}).sort();
+  if(XT.length)h+='<div class=g3>'+XT.map(function(e){var dv=P.exTc&&P.exTc[e]!=null?P.exTc[e]:'';return '<div><label>Top-cut '+gmE(e)+' domain ini</label><input type=number step=any value="'+dv+'" placeholder="global: '+(+meExObj()[e]||0)+'" style="width:80px" onchange="meExTcDom(\''+id+'\',\''+gmE(e)+'\',this.value)"></div>';}).join('')+'</div><div class=hint>Kosong = top-cut global unsur tambahan di atas. Isi untuk memakai top-cut sendiri di domain ini (0 = tanpa top-cut).</div>';
   h+='<div class=hint>Diskretisasi '+(P.nd||[3,3,2]).join('&times;')+' &middot; top-cut 0 = tanpa &middot; komposit 0 = sampel asli.</div><button style="width:100%" onclick="meFromGs(\''+id+'\')">&#8681; Ganti dari Geostatistik (hasil terakhir)</button>';return h;}
 
 function meExHtml(ready){var pel=ready.length?meParOf(ready[0]).el:(ME.store&&ME.store.el)||'',o=meExObj(),b=window.BX&&BX.m?(BX.m._meBase||BX.m):null,h='<div class=f><label>Unsur yang diestimasi (centang unsur tambahan)</label><div class=rpatt>';
@@ -5276,7 +5284,7 @@ function vlCalc(o){var m=BX.m;{
 
 /* unsur yang bisa divalidasi: unsur utama (atribut estimasi terpilih) + unsur lain yang punya atribut <unsur>_est */
 function vlElsAvail(o){var m=BX.m,b=m._meBase||m,L=[];elements.forEach(function(e){var l=e.toLowerCase(),est=e===o.el?o.est:(m.num[l+'_est']?l+'_est':'');if(!est)return;
-  L.push({e:e,est:est,cmp:e===o.el?o.cmp:meGcFor(e,b),tc:e===o.el?o.tc:((ME.store&&ME.store.ex&&+ME.store.ex[e])||0)});});return L;}
+  L.push({e:e,est:est,cmp:e===o.el?o.cmp:meGcFor(e,b),tc:e===o.el?o.tc:(function(){var dd=gmDom(o.dom),dt=dd&&dd.est&&dd.est.exTc;return dt&&dt[e]!=null&&dt[e]!==''?+dt[e]||0:((ME.store&&ME.store.ex&&+ME.store.ex[e])||0);})()});});return L;}
 function vlRun(){var m=BX.m,o=vlO();if(!m||!o)return;var msg=$('vlMsg'),A=vlElsAvail(o).filter(function(x){return !o.els||o.els[x.e]!==false;}),errs=[];
   if(!A.length){if(msg)msg.innerHTML='<span class=warn>Tidak ada unsur tercentang yang punya atribut estimasi.</span>';return;}
   VL.rs={};A.forEach(function(x){try{VL.rs[x.e]=vlCalc(Object.assign({},o,{el:x.e,est:x.est,cmp:x.cmp,tc:x.tc}));}catch(e){console.error(e);errs.push(x.e+': '+e.message);}});
@@ -10909,6 +10917,9 @@ function slValHtml(){var h='<h4>Validasi lapisan</h4>',S=SL.S;if(!S){return h+'<
       F[i] = nIn / (N * N * N); nPart++;
     }
     m.num['sb_frac'] = F;
+    /* 0.24.121: SB.go sudah memanggil meApply sebelum SB.frac, jadi basis Model Estimation (_meBase) belum memuat
+       sb_frac; meApply berikutnya menyusun ulang m.num dari basis itu dan sb_frac hilang. Simpan juga di basis. */
+    if (m._meBase && m._meBase.n <= m.n) m._meBase.num['sb_frac'] = F.slice(0, m._meBase.n);
     if (m.mdl) m.mdl.add = (m.mdl.add || []).filter(function (a2) { return a2.name !== 'sb_frac'; }).concat([{ name: 'sb_frac', type: 2, dec: 3, def: 0 }]);
     BX.sc = {}; BX.ver++;
     if (typeof bxPanel === 'function') bxPanel();
@@ -14564,7 +14575,9 @@ function ogFanDraw() {
   if (typeof window.meParHtml === 'function') {
     var _ph = window.meParHtml;
     window.meParHtml = meParHtml = function (id) {
-      var h = _ph.apply(this, arguments), d = typeof gmDom === 'function' ? gmDom(id) : null; if (!d || !d.est) return h;
+      /* 0.24.121: panel memanggil meParHtml(objek domain), bukan id; dulu gmDom(objek) = null sehingga kotak ini tidak pernah tampil */
+      var d = id && typeof id === 'object' ? id : (typeof gmDom === 'function' ? gmDom(id) : null);
+      var h = _ph.apply(this, arguments); if (!d || !d.est) return h; id = d.id;
       var hard = !!d.est.hard;
       var box = '<div class=box style="margin:6px 0"><b>Batas sampel</b>' +
         '<select style="width:100%;margin-top:3px" onchange="SUMBER.set(\'' + id + '\',this.value)">' +
@@ -21112,7 +21125,7 @@ body.dark #imp .sb{background:var(--pr)!important;color:#11151d!important}
 
 </style>
 <script id="gxBrandJs">
-window.GCEX_APP='dh';window.GCEX_VER='0.24.120';
+window.GCEX_APP='dh';window.GCEX_VER='0.24.121';
 /* ================= GC-Ex 0.19: identitas visual bersama + nama project site =================
    GCEX_APP ('bm' | 'dh') ditulis oleh skrip build di depan file ini.
    - logo dua baris (GC-Ex / BLOCK MODEL | DRILL HOLE ULTIMATE), lebar kedua baris disamakan

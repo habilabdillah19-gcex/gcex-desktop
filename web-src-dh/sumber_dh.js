@@ -39,7 +39,9 @@
   if (typeof window.meParHtml === 'function') {
     var _ph = window.meParHtml;
     window.meParHtml = meParHtml = function (id) {
-      var h = _ph.apply(this, arguments), d = typeof gmDom === 'function' ? gmDom(id) : null; if (!d || !d.est) return h;
+      /* 0.24.121: panel memanggil meParHtml(objek domain), bukan id; dulu gmDom(objek) = null sehingga kotak ini tidak pernah tampil */
+      var d = id && typeof id === 'object' ? id : (typeof gmDom === 'function' ? gmDom(id) : null);
+      var h = _ph.apply(this, arguments); if (!d || !d.est) return h; id = d.id;
       var hard = !!d.est.hard;
       var box = '<div class=box style="margin:6px 0"><b>Batas sampel</b>' +
         '<select style="width:100%;margin-top:3px" onchange="SUMBER.set(\'' + id + '\',this.value)">' +

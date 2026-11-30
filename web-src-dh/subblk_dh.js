@@ -300,6 +300,9 @@
       F[i] = nIn / (N * N * N); nPart++;
     }
     m.num['sb_frac'] = F;
+    /* 0.24.121: SB.go sudah memanggil meApply sebelum SB.frac, jadi basis Model Estimation (_meBase) belum memuat
+       sb_frac; meApply berikutnya menyusun ulang m.num dari basis itu dan sb_frac hilang. Simpan juga di basis. */
+    if (m._meBase && m._meBase.n <= m.n) m._meBase.num['sb_frac'] = F.slice(0, m._meBase.n);
     if (m.mdl) m.mdl.add = (m.mdl.add || []).filter(function (a2) { return a2.name !== 'sb_frac'; }).concat([{ name: 'sb_frac', type: 2, dec: 3, def: 0 }]);
     BX.sc = {}; BX.ver++;
     if (typeof bxPanel === 'function') bxPanel();

@@ -6260,3 +6260,12 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 - **Studio Eksplisit**: sumber snap *Kontak bor* punya opsi **komposit sampel** (muncul bila ada set komposit aktif).
 - **Layout peta**: skala dan mata angin berada di panel keterangan bersama judul, inset lokasi, legenda dan tanda tangan.
 - Perbaikan: dropdown *lebar* log geologi kini berfungsi; kolom angka Implisit menerima koma (1,5); layar tidak lagi membeku saat mencentang *Dasar oksida / Puncak sulfida (SxS)* dengan Studio terbuka pada data tanpa kolom SxS; teks fitur baru tersedia dalam English / Español / Basa Sunda.
+
+## 345. Drillhole 0.24.121 — batas sampel tampil, top-cut Ag per domain, prioritas domain, filter =, sb_frac tetap
+
+- **Batas sampel (hard / soft boundary)** kini tampil di parameter tiap domain (Model Estimation). Bawaan tetap *Soft boundary* (semua sampel database, seperti Surpac BM FILL); untuk vein bertepi tajam pilih *Hard boundary*.
+- **Top-cut unsur tambahan per domain:** di parameter domain ada isian *Top-cut Ag domain ini* (untuk setiap unsur tambahan yang dicentang). Kosong = memakai top-cut global run; 0 = tanpa top-cut. Validasi BM memakai nilai yang sama. Estimasi beberapa domain dengan top-cut Ag berbeda kini cukup satu run.
+- **Prioritas tumpang-tindih domain = urutan daftar domain:** bila solid dua domain bertumpang-tindih (mis. selubung dan vein), blok milik domain yang lebih atas di daftar tidak diambil alih oleh run domain yang lebih bawah, apa pun urutan run-nya. Letakkan domain vein di atas selubung / latar.
+- **Filter tampilan block model:** operator ≥, >, =, ≤, < (contoh: `est_type = 1` untuk menampilkan blok yang diestimasi saja).
+- **sb_frac** (proporsi volume blok perbatasan) tidak lagi hilang setelah Model Estimation dijalankan sesudah sub-blocking.
+
