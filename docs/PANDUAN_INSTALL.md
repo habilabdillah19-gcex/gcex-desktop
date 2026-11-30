@@ -6191,3 +6191,9 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 - **Layout peta lebih besar**: tombol **⛶ Besar** menampilkan lembar memenuhi layar; bingkai peta di lembar juga diperluas (kop dan kolom legenda lebih ramping).
 - **Slicing konsisten**: semua label (nama fitur, kadar, ID pick-up, strike/dip, bidang struktur, Hole ID, teks GIS) ikut terpotong slicing / batas RL.
 - **Tentang Ore Works** kini tersedia sebagai PDF dan Word (`Tentang/Tentang_Ore_Works.pdf` / `.docx`), termasuk bagian *Tombol Demo*.
+
+## 335. Ore Works 0.35.1 — menu lengkap di bahasa selain Indonesia
+
+- Pada tampilan English / Español / Basa Sunda, menu (mis. **Drill data**) kini kembali memuat semua bagian panelnya — **Import tables**, Hole display, Filter, dst. Sebelumnya hanya *Dataset list* yang muncul sehingga impor data bor tidak bisa dicapai dari menu.
+- Impor data bor: **Data bor → Impor tabel** (English: **Drill data → Import tables**).
+- **Topografi dari file kontur** kembali terbentuk utuh: di 0.35.0, file kontur yang memuat kontur terbuka dan beberapa lingkaran tertutup hanya menghasilkan permukaan di dalam lingkaran tertutupnya. Impor ulang topografi yang terdampak.

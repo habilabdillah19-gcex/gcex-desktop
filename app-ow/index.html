@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ore Works</title>
-<script>window.GCEX_VER='0.35.0';</script>
+<script>window.GCEX_VER='0.35.1';</script>
 <script>/* Ore Works Desktop: prompt() / alert() / confirm() lewat jendela milik aplikasi (Electron tidak menyediakan prompt()).
    Di browser biasa tidak berubah. Sama dengan web-src/mdlbig.js GC-Ex. */
 (function(){var D=window.gcexDesktop;if(!D)return;
@@ -4711,8 +4711,8 @@ function gdWire(C,RT){const g=id=>document.getElementById(id),on=(id,k,num)=>{co
 (function(){const bar=document.getElementById('mbar'),side=document.getElementById('side'),cv=document.getElementById('cv');if(!bar||!side||!cv)return;
  const GRP={'Pemetaan lapangan':[{g:'Tampilan pemetaan',it:['Lapisan & label','Ukuran & perbesar','Bentuk vein 3D','Warna kadar channel & grab']}]};
  const od=t=>()=>{if(window.rpOpenTab)rpOpenTab(t);else if(window.rpanSet)rpanSet(true);};const EXTRA={'Data bor':[['☷ Daftar dataset (panel Data)',od('bor')]],'Topografi & desain pit':[['☷ Daftar permukaan (panel Data)',od('sf')]],'Struktur':[['☷ Daftar titik struktur (panel Data)',od('stp')],['☷ Daftar bidang struktur (panel Data)',od('str')]],'Pemetaan lapangan':[['☷ Daftar pemetaan (panel Data)',od('fm')]]};
- const txt=e=>e.textContent.replace(/[▸▾]/g,'').replace(/\s+/g,' ').trim(),esc2=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
- const secOf=n=>{const h=[...side.querySelectorAll(':scope > h2')].find(x=>x.firstChild.textContent.trim()===n);return h?{h,b:h.nextElementSibling}:null;};
+ const txt=e=>(window.owAsli?owAsli(e):e.textContent).replace(/[▸▾]/g,'').replace(/\s+/g,' ').trim(),esc2=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const secOf=n=>{/* judul bagian bisa sudah diterjemahkan (EN / ES / SU): cocokkan juga dengan terjemahannya — sebelumnya menu kehilangan semua sub-bagian di bahasa selain Indonesia */const nt=String(window.owTr?owTr(n):n).trim(),h=[...side.querySelectorAll(':scope > h2')].find(x=>{const t=x.firstChild.textContent.trim();return t===n||t===nt;});return h?{h,b:h.nextElementSibling}:null;};
  const subsOf=n=>{const S=secOf(n);if(!S)return [];return [...document.querySelectorAll('.subh')].filter(x=>{let p=x;while(p&&p!==document.body){if(p===S.b)return true;if(p.dataset&&p.dataset.sec===n)return true;p=p.parentNode;}return false;}).map(x=>({t:txt(x).replace(/^\s*\d+\s*[·.)]\s*/,''),h:x}));};/* nomor langkah panel (1 · …) tidak ditampilkan di menu */
  /* ---- dok kiri ---- */
  const dock=document.createElement('div');dock.id='sdock';side.insertBefore(dock,side.firstChild);
@@ -9987,15 +9987,15 @@ const KAMUS={"Ore Works":["Ore Works","Ore Works","Ore Works","Ore Works"],"Proj
 const LANG=[['id','Bahasa Indonesia','ID'],['en','English (US)','EN'],['gb','English (UK)','UK'],['es','Español','ES'],['su','Basa Sunda','SU']],IX={en:0,gb:1,es:2,su:3};
 let L='id';try{L=localStorage.getItem('ow.lang')||'id';}catch(e){}if(!LANG.some(x=>x[0]===L))L='id';
 const RX=/\d+(?:[.,]\d+)*/g,ATR=['title','placeholder','aria-label'],SKIP='script,style,textarea,#vgbt,#vght,#tav tbody,.notr,[contenteditable="true"]';
-function tr(s){if(L==='id'||s==null)return null;const t=String(s).replace(/\s+/g,' ').trim();if(!t||!/[A-Za-z]/.test(t))return null;const nums=t.match(RX)||[],k=t.replace(RX,'#'),e=KAMUS[k];if(!e){const q=trPola(t);if(q==null)return null;const a0=String(s).match(/^\s*/)[0],b0=String(s).match(/\s*$/)[0];return a0+q+b0;}
- let i=0;const o=e[IX[L]].replace(/#/g,()=>i<nums.length?nums[i++]:'#');const a=String(s).match(/^\s*/)[0],b=String(s).match(/\s*$/)[0];return a+o+b;}
+function tr(s){if(L==='id'||s==null)return null;const t=String(s).replace(/\s+/g,' ').trim();if(!t||!/[A-Za-z]/.test(t))return null;const nums=t.match(RX)||[],k=t.replace(RX,'#');let e=KAMUS[k],tn=false;if(!e&&KAMUS['# · '+k]){e=KAMUS['# · '+k];tn=true;}/* judul langkah tanpa nomor (menu) */if(!e){const q=trPola(t);if(q==null)return null;const a0=String(s).match(/^\s*/)[0],b0=String(s).match(/\s*$/)[0];return a0+q+b0;}
+ let i=0;const o=(tn?e[IX[L]].replace(/^#\s*·\s*/,''):e[IX[L]]).replace(/#/g,()=>i<nums.length?nums[i++]:'#');const a=String(s).match(/^\s*/)[0],b=String(s).match(/\s*$/)[0];return a+o+b;}
 /* pola dengan nama dinamis (domain / lapisan): [regex, [us, gb, es, su]] */
 const POLA=[[/^● Flag: (.+)$/,['● Flag: $1','● Flag: $1','● Marcar: $1','● Flag: $1']],[/^● Digit (HW|FW) · (.+)$/,['● Digitize $1 · $2','● Digitise $1 · $2','● Digitalizar $1 · $2','● Digit $1 · $2']],
  [/^Usulan halo \(selubung (.+)\)$/,['Halo proposal (envelope $1)','Halo proposal (envelope $1)','Propuesta de halo (envolvente $1)','Usulan halo (salubung $1)']],
  [/^\+ Bangun (.+)$/,['+ Build $1','+ Build $1','+ Construir $1','+ Wangun $1']],[/^Hapus domain "(.+)" beserta flag, string dan solidnya\?$/,['Delete domain "$1" with its flags, strings and solid?','Delete domain "$1" with its flags, strings and solid?','¿Borrar el dominio "$1" con sus marcas, strings y sólido?','Hapus domain "$1" babarengan jeung flag, string sarta solid-na?']]];
 function trPola(t){for(const [r,v] of POLA)if(r.test(t))return t.replace(r,v[IX[L]]);return null;}
 window.owTr=s=>{const o=tr(s);return o==null?s:o;};window.owLang=()=>L;
-const TN=new WeakMap(),AT=new WeakMap();
+const TN=new WeakMap(),AT=new WeakMap();/* teks asli (Indonesia) sebuah elemen, untuk kode yang mencocokkan label */window.owAsli=el=>{let t='';const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){const r=TN.get(n);t+=r&&n.nodeValue===r.out?r.src:n.nodeValue;}return t;};
 const lewat=el=>{try{return !!(el&&el.closest&&el.closest(SKIP));}catch(e){return false;}};
 function teks(n){const v=n.nodeValue,r=TN.get(n);if(r&&v===r.out)return;if(lewat(n.parentElement))return;const o=tr(v);if(o==null||o===v){TN.delete(n);return;}TN.set(n,{src:v,out:o});n.nodeValue=o;}
 function atr(el,a){const v=el.getAttribute(a);if(v==null)return;let m=AT.get(el);const r=m&&m[a];if(r&&v===r.out)return;const o=tr(v);if(o==null||o===v){if(m)delete m[a];return;}if(!m)AT.set(el,m={});m[a]={src:v,out:o};el.setAttribute(a,o);}
@@ -10957,6 +10957,8 @@ function konturTIN(X,Y,Z,T,o){o=o||{};const n=X.length;let z0=1e18,z1=-1e18;for(
    for(let r=r0;r<=r1;r++){const yy=y0+(r+0.5)*c,xs=[];for(let i=1;i<l.length;i++){const p=l[i-1],q=l[i];if((p[1]>yy)!==(q[1]>yy))xs.push(p[0]+(yy-p[1])/(q[1]-p[1])*(q[0]-p[0]));}xs.sort((u,v)=>u-v);
     for(let k=0;k+1<xs.length;k+=2){const i0=Math.max(0,Math.ceil((xs[k]-x0)/c-0.5)),i1=Math.min(nx-1,Math.floor((xs[k+1]-x0)/c-0.5));for(let i=i0;i<=i1;i++)M[r*nx+i]=1;}}}
   const isi=(x,y)=>{const i=Math.floor((x-x0)/c),r=Math.floor((y-y0)/c);for(let dr=-1;dr<=1;dr++)for(let di=-1;di<=1;di++){const ii=i+di,rr=r+dr;if(ii>=0&&rr>=0&&ii<nx&&rr<ny&&M[rr*nx+ii])return true;}return false;};
+  /* saringan hanya sah bila poligon tertutup memang menutup seluruh data (file ekspor Kontur poligon). File kontur biasa = kontur terbuka + beberapa lingkaran tertutup (puncak, lantai bench): gabungan lingkarannya hanya sebagian kecil area → jangan disaring (0.35.0: permukaan hanya terbentuk di dalam lingkaran) */
+  let nv=0,ni=0;const lk=Math.max(1,Math.floor(X.length/20000));for(let i=0;i<X.length;i+=lk){nv++;if(isi(X[i],Y[i]))ni++;}if(ni<0.98*nv)return null;
   const K=[];for(let t=0;t<T.length;t+=3){const a=T[t],b=T[t+1],d=T[t+2];if(isi((X[a]+X[b]+X[d])/3,(Y[a]+Y[b]+Y[d])/3))K.push(a,b,d);}s._msk=true;return K;};
  /* file kontur tertutup: potongan batas tiap poligon (XY sama di banyak RL) tidak digambar agar tidak jadi 'pagar'; batas area digambar sekali pada RL TIN */
  function pagar(s){if(!s.g||!s.lines||!s.tin)return;const cnt=new Map(),K=q=>Math.round(q[0]*100)+'_'+Math.round(q[1]*100);for(const l of s.L)for(const q of l){const k=K(q),z=Math.round(q[2]*100);let S=cnt.get(k);if(!S)cnt.set(k,S=new Set());S.add(z);}
