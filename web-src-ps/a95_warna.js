@@ -38,3 +38,18 @@ function uwStrItems(ks){return ks.map(k=>['str:'+k,UWSTR[k],UW0[k]]);}
 {const _s=sayDraw;sayDraw=function(){const r=_s.apply(this,arguments);try{const lg=$('saylg');if(lg)for(const c of lg.querySelectorAll('input[data-sy]')){const id=c.dataset.sy,i=c.nextElementSibling;if(id==='__x'||!i||i.tagName!=='I'||i._uw)continue;i._uw=1;i.style.cursor='pointer';i.title='Klik untuk mengganti warna garis';
   i.onclick=e=>{e.stopPropagation();e.preventDefault();uwPick(i,[['say:'+id,'Garis di sayatan',uwSayDef(id)]],'Warna garis sayatan');};}}catch(e){console.warn('warna sayatan',e);}return r;};}
 try{window.__PS3.warna={set:uwSet,get:uwGet,load:uwLoad,col:()=>Object.assign({},COL),say:()=>saySurf().map(s=>[s.id,s.col])};}catch(_){}
+/* ---------- Demo bab R ---------- */
+try{DMCH.push({id:'R',nm:'Warna garis: panel Lapisan & sayatan',run:async()=>{
+ if(!dmPfOk()){await dmCap('Warna garis','Menyiapkan pit final','Memakai topografi & pit final fiktif dari bab B — dibangun cepat lebih dulu.');const sp=DMO.spd,cp0=dmCap,sh=dmShot;DMO.spd=60;dmCap=async()=>{};dmShot=async()=>{};try{await dmPitFinal();}finally{DMO.spd=sp;dmCap=cp0;dmShot=sh;}}
+ const keep=uwGet(),S='R · Warna garis',pick=async(i,v)=>{const e=document.querySelectorAll('#uwpop input[type=color]')[i];if(!e)return;await dmPoint(e);dmRip();e.value=v;e.dispatchEvent(new Event('change'));await dW(900);},shut=()=>{const p=$('uwpop');if(p)p.remove();};
+ try{uwLoad({});uwRedraw();dmWin();try{$('sayw').style.display='none';}catch(_){}await dmCam([...DP(0,-60),290,560,0.35],1300);
+ await dmCap(S,'1 · Klik kotak warna di panel Lapisan','Kotak warna di kiri nama lapisan adalah tombol. Pada "String desain": crest, toe, tepi jalan, lantai dan pit lama bisa diganti satu per satu.');
+ {const d=[...document.querySelectorAll('#layb .lrow')].find(q=>q.querySelector('.t')&&/^String/.test(q.querySelector('.t').textContent));if(d){d.scrollIntoView({block:'center'});await dmClick(d.querySelector('i'));}}await dW(500);
+ await pick(0,'#00a650');await pick(1,'#ff00c8');await dmShotL('W01_warna_string',S,'Warna string pit di 3D','Klik kotak warna "String desain" (atau "Pit impor") di panel Lapisan, lalu pilih warna tiap jenis string. Tampilan 3D dan legenda langsung mengikuti.');shut();
+ await dmCap(S,'2 · Warna garis di sayatan','Di jendela Sayatan, kotak warna di samping centang tiap permukaan juga tombol: klik untuk mengganti warna garis topografi atau desain.');
+ try{window.__PS3.say.set(DP(-20,-200),DP(-20,80));}catch(_){}await dW(2600);{const c=document.querySelector('#saylg input[data-sy]');if(c&&c.nextElementSibling){await dmClick(c.nextElementSibling);await dW(400);await pick(0,'#ff7f00');}}
+ await dmShotL('W02_warna_sayatan',S,'Warna garis di sayatan','Klik kotak warna di legenda sayatan (di atas gambar) untuk mengganti warna garis permukaan itu. Kotak warna lapisan Topografi di panel Lapisan mengatur warna yang sama.');
+ await dmCap(S,'3 · Bawaan & simpan','Tombol "Bawaan" mengembalikan warna asal. Pilihan warna diingat di komputer ini dan ikut tersimpan di file project.');{const b=document.querySelector('#uwpop [data-a=def]');if(b){await dmClick(b);await dW(900);}}shut();
+ try{$('sayw').style.display='none';sayLine3D();}catch(_){}
+ await dmCap('Selesai','Warna garis','Warna string di 3D dan garis di sayatan diganti dari kotak warna lapisannya; semua bab demo selain contoh desain (E, I) memakai pit final bab B.');await dW(2500);}
+ finally{shut();uwLoad(keep);uwRedraw();try{$('sayw').style.display='none';}catch(_){}}}});}catch(e){console.warn('demo R',e);}

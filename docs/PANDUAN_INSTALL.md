@@ -6229,3 +6229,10 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 - **Sayatan:** klik kotak warna di samping centang tiap permukaan (di atas gambar sayatan) untuk mengganti warna garisnya.
 - **Bawaan** mengembalikan warna asal. Pilihan diingat di komputer ini dan ikut tersimpan di file project (.pit.json).
 - Belum: warna permukaan topografi 3D per topografi (tetap lewat Tampilan → Warna topografi), nama lapisan dalam bahasa selain Indonesia.
+
+## 341. Pit Studio 0.1.20 — demo mengikuti pembaruan dan pit final
+
+- **Bab demo R — Warna garis:** mengganti warna string pit dari panel Lapisan dan warna garis di sayatan, di atas pit final.
+- **Bab E (lantai bertingkat)** ditandai *contoh desain lain* (pit terpisah di lereng), seperti bab I; tidak dipakai bab lain.
+- **Bab H (Layout peta)** bila dijalankan sendiri kini memetakan pit final.
+- Semua bab fitur (C, D, F–H, J–R) berpatokan pada pit final bab B; bab A = persiapan, bab B = membuat pit final.
