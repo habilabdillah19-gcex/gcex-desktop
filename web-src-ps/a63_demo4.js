@@ -30,28 +30,28 @@ dmGbHook('I','I · 3 Jalan',DGB_I,['I · 2 Geoteknik','Geoteknik per bench','Ben
 {const B=DMCH.find(c=>c.id==='B');if(B){const run0=B.run;B.run=async()=>{const c0=dmCap;dmCap=async(a,b,c)=>c0(a,b,a==='B · Hasil'&&b==='Pit final terbentuk'?'Ringkasan: bench, volume, kedalaman, lantai, jalan — dinding tiap domain mengikuti sudut & berm-nya sendiri; bench oksida lebih landai, catch berm lebih lebar, bench dasar tanpa berm.':c);try{await run0();}finally{dmCap=c0;}};}}
 /* ---------- Bab N: fitur tampilan & edit baru ---------- */
 DMCH.push({id:'N',nm:'Fitur baru: warna topografi & hillshade, Block model 3D, Putus & Sambung instan',run:async()=>{
- const ok=()=>{try{return !!RES&&TP.some(t=>/topo_latihan_dua_lantai/.test(t.nm))&&!!GT.file;}catch(_){return false;}};
- if(!ok()){await dmCap('Fitur baru','Menyiapkan pit latihan','Memakai topografi & pit dua lantai fiktif dari bab I + block model fiktif — dijalankan cepat lebih dulu.');const sp=DMO.spd,cp0=dmCap,sh=dmShot;DMO.spd=60;dmCap=async()=>{};dmShot=async()=>{};try{await window.__PS3.demo.prepK();}finally{DMO.spd=sp;dmCap=cp0;dmShot=sh;}}
+ const ok=()=>{try{return !!RES&&dmPfOk()&&!!GT.file;}catch(_){return false;}};
+ if(!ok()){await dmCap('Fitur baru','Menyiapkan pit latihan','Memakai topografi & pit final fiktif dari bab B + block model fiktif — dijalankan cepat lebih dulu.');const sp=DMO.spd,cp0=dmCap,sh=dmShot;DMO.spd=60;dmCap=async()=>{};dmShot=async()=>{};try{await window.__PS3.demo.prepK();}finally{DMO.spd=sp;dmCap=cp0;dmShot=sh;}}
  try{schOpen(false);gtBig(false);gtOpen(false);$('mbw').style.display='none';}catch(_){}dmWin();
  const menu=async(nm,sel)=>{const mb=[...document.querySelectorAll('.shmt')].find(b=>b.textContent===nm);if(!mb)return;await dmClick(mb,{noFire:true});mb.click();await dW(600);const it=document.querySelector(sel);if(it){await dmClick(it,{noFire:true});it.click();}await dW(500);};
  const cv=(x,y)=>{try{R.domElement.dispatchEvent(new PointerEvent('pointermove',{clientX:x,clientY:y,bubbles:true}));}catch(_){}};
  /* 1 warna topografi */
- await dmCam([600950,9200950,260,1250,0.55],1300);
+ await dmCam([...DP(0,-50),260+HXZ,780,0.55],1300);
  await dmCap('N · Tampilan','Warna & hillshade topografi','Tampilan → Kamera & tampilan 3D → Warna topografi: skema elevasi, hillshade (arah & tinggi matahari, kekuatan), garis kontur. Pilihan diingat.');
  await menu('Tampilan','[data-w=vw2]');dmWin('vw2');winShow($('vw2'),true);const tw=$('tpcw');if(tw){tw.open=true;await dmClick(tw.querySelector('summary'),{noFire:true});}await dW(500);
  const sel=async(id,v,ev)=>{const e=$(id);if(!e)return;await dmClick(e,{noFire:true});e.value=v;e.dispatchEvent(new Event(ev||'change'));await dW(1300);};
  await sel('tpcsk','spektrum');await sel('tpcsk','tanah');await sel('tpcaz','135','input');await sel('tpcaz','315','input');await sel('tpcsk','alami');await dmShot('N01_warna_topo',['#tpcw']);
  await dmCap('N · Tampilan','Label RL adaptif','Label RL, lantai dan simpang tanpa latar: ukurannya menyesuaikan zoom, label yang bertumpuk disembunyikan otomatis.');dmWin();
- await dmCam([600950,9200950,230,520,0.8],1500);await dW(900);await dmCam([600950,9200950,240,1500,0.6],1500);await dW(900);await dmCam([600800,9200800,230,700,0.75],1400);
+ await dmCam([...DP(0,-50),230+HXZ,320,0.8],1500);await dW(900);await dmCam([...DP(0,-50),240+HXZ,930,0.6],1500);await dW(900);await dmCam([...DP(0,-60),230+HXZ,700,0.75],1400);
  /* 2 block model 3D */
  await dmCap('N · Block model 3D','Tampilan → Block model 3D','Blok .mdl di dalam desain terpilih (Pit final, Staging, Pit hasil edit, Pit sedang diedit) — aturan sama dengan Laporan Grade × Tonnage desain: pusat blok di antara topografi dan desain.');
  await menu('Tampilan','[data-a=bm3d]');for(let i=0;i<60&&(B3.busy||!B3.sel);i++)await dRaw(200);dmWin('b3w');winShow($('b3w'),true);await dW(1600);await dmShot('N02_bm3d_kelas',['#b3b']);
  await dmCap('N · Block model 3D','Warna kelas · klik untuk sembunyikan','Klik kelas di legenda untuk menyembunyikan / menampilkan — di sini waste disembunyikan sehingga tinggal LG & HG.');
  {const w=document.querySelector('#b3b .lg[data-k="'+GT.rules.length+'"]');if(w){await dmClick(w,{noFire:true});B3.hide[GT.rules.length]=true;b3Save();await b3Run();}}await dW(1800);
  {const w=document.querySelector('#b3b .lg[data-k="'+GT.rules.length+'"]');if(w){await dmClick(w,{noFire:true});B3.hide[GT.rules.length]=false;b3Save();await b3Run();}}await dW(600);
- await dmCap('N · Block model 3D','Gradasi atribut & filter RL','Warna gradasi kadar (skema & batas bisa diatur). Filter RL s/d 230 = sayat horizontal; kursor di atas blok = isi blok.');
+ await dmCap('N · Block model 3D','Gradasi atribut & filter RL','Warna gradasi kadar (skema & batas bisa diatur). Filter RL s/d 290 = sayat horizontal; kursor di atas blok = isi blok.');
  {const r=document.querySelector('#b3b [name=b3m][value=grad]');if(r){await dmClick(r,{noFire:true});B3.mode='grad';b3Save();b3Draw();b3Ui();}}await dW(1500);
- {const d=document.querySelector('#b3b details:nth-of-type(2)');if(d)d.open=true;b3Ui();}{const e=$('b3zhi');if(e){await dmClick(e,{noFire:true});B3.zhi='230';b3Save();await b3Run();}}await dW(1200);
+ {const d=document.querySelector('#b3b details:nth-of-type(2)');if(d)d.open=true;b3Ui();}{const e=$('b3zhi');if(e){await dmClick(e,{noFire:true});B3.zhi='290';b3Save();await b3Run();}}await dW(1200);
  if(B3.mesh&&B3.sel&&B3.sel.length){const m=GT.m,b=B3.sel[B3.sel.length>>1],q=dmScr(m.x[b],m.y[b],m.z[b]+m.sz[b]/2);await dmMove(q[0],q[1],900);for(let k=0;k<4;k++){cv(q[0]+k,q[1]);await dW(120);}await dW(2200);}
  await dmShot('N03_bm3d_gradasi',['#b3b']);B3.zhi='';B3.mode='kelas';b3Save();b3Off();dmWin();
  /* 3 putus & sambung instan */
@@ -69,7 +69,7 @@ DMCH.push({id:'N',nm:'Fitur baru: warna topografi & hillshade, Block model 3D, P
    {const q=dmScr(e0[0],e0[1],e0[2]);await dmMove(q[0],q[1],800);dmRip();SMB.a={i:si,j:0};smbMark();await dW(1000);}
    {const q=dmScr(e1[0],e1[1],e1[2]);await dmMove(q[0],q[1],800);dmRip();const a=SMB.a;SMB.a=null;smbMark();try{smbJoin(a,{i:si,j:mwS()[si].pts.length-1});}catch(e){console.warn(e);}await dW(1500);}smbSet(false);}
   await dmShot('N04_putus_sambung');}
- try{hovClr();}catch(_){}try{document.querySelector('#mode [data-m=new]').click();}catch(_){}await dW(600);dmWin();await dmCam([600950,9200950,260,1250,0.55],1300);
+ try{hovClr();}catch(_){}try{document.querySelector('#mode [data-m=new]').click();}catch(_){}await dW(600);dmWin();await dmCam([...DP(0,-50),260+HXZ,780,0.55],1300);
  await dmCap('Selesai','Ringkasnya','Geoteknik per bench / RL, cara gali Klik blok terkendali, warna & hillshade topografi, label adaptif, Block model 3D, Putus & Sambung instan.');}});
 try{const w=$('dmoList');if(w){w.innerHTML=DMCH.map((c,i)=>'<div class="fl"><button class="sm" data-dmo="'+i+'">&#9654; '+c.id+'</button><span>&nbsp;'+esc(c.nm)+'</span></div>').join('');w.querySelectorAll('[data-dmo]').forEach(b=>b.onclick=()=>dmoPlay(+b.dataset.dmo,+b.dataset.dmo+1));}}catch(e){}
 try{window.__PS3.dgb={B:DGB_B,I:DGB_I};}catch(_){}

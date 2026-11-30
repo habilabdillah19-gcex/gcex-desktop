@@ -23,3 +23,9 @@ Semua data uji fiktif; jangan menaruh data proyek nyata di folder ini.
 - `topo_latihan.str` untuk `trect.py`: dekode `DEMO_GZ.topo` (base64 gzip) dari `web-src-ps/a24_data.js`.
 - Mesin 2 core: maksimal 2 Chromium paralel.
 
+
+## Catatan 30 Nov 2026 — demo berpatokan pada satu pit final
+- Pit final demo = SATU mangkok (`DV1` saja; `DV2`/`DO2` tidak dipakai). Bijih `dmMdlUrat` digeser ke bawah pit (v0 −84 / −52).
+- Bab J–P memakai `dmPitFinal()` (a32_demo3.js): reset project, topo_latihan, `dmFinalDesign()`, tanda `RES.__pf`. Koordinat lama pit segi enam dipetakan dengan `HXD(x,y)` = `DP(x−600680, y−9200800−60)`, RL kamera `+HXZ` (72).
+- Sisa bab I yang harus dibersihkan sebelum membangun pit final: `LNK.on` (jalan penghubung) dan `rsolo`/`__NOJOIN`; tanpa itu halaman macet (loop) saat I → J.
+- Rekam video: `runrec30.sh` (dua antrean: AE, I, K, M, O dan FGH, J, L, N, P), gambar tutorial ke `dimg6`, lalu `mk_tut3.py`. Hapus `dmlog_*.json` lama sebelum mengambil gambar.

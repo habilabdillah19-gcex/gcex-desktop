@@ -1,17 +1,20 @@
 /* a32: Demo bab J — Pit Schedule: jalur gali per fleet (bench-by-bench), sump pojok utara, hauling DT (simulasi 19 Nov 2026).
    Memakai topografi & pit dua lantai FIKTIF dari bab I (dijalankan cepat bila belum ada). */
+/* 30 Nov 2026 (pemilik): bab J–P berpatokan pada pit final bab B, bukan pit segi enam bab I (bab I hanya contoh desain). Koordinat lama di sekitar lantai A pit segi enam dipetakan kaku ke sumbu lokal pit final; RL kamera digeser HXZ. */
+const HXD=(x,y)=>DP(x-600680,y-9200800-60),HXZ=72,dmPfOk=()=>{try{return !!RES&&!!RES.__pf&&TP.some(t=>/topo_latihan\.str/.test(t.nm));}catch(_){return false;}};
+async function dmPitFinal(){try{pjReset();$('pjn').textContent='Pit final latihan';}catch(_){}/* sisa bab I: jalan penghubung dua lantai & 'jalan tiap area berdiri sendiri' */try{LNK.on=false;LNK.a=null;LNK.b=null;LNK.rc=null;const e=$('lnkon');if(e)e.checked=false;}catch(_){}dmSet('rsolo',false);window.__NOJOIN=0;dmTopoReset();await dmTopo();await dmFinalDesign();if(RES)RES.__pf=1;}
 DMCH.push({id:'J',nm:'Pit Schedule — jadwal per fleet, grade × tonnage, desain face position',run:async()=>{
- const ok=()=>{try{return !!RES&&TP.some(t=>/topo_latihan_dua_lantai/.test(t.nm));}catch(_){return false;}};
- if(!ok()){await dmCap('J · Pit Schedule','Menyiapkan pit bab I','Bab J memakai topografi & pit dua lantai dari bab I — dijalankan cepat lebih dulu.');const I=DMCH.find(c=>c.id==='I'),sp=DMO.spd,cp=dmCap,sh=dmShot;DMO.spd=60;dmCap=async()=>{};dmShot=async()=>{};try{await I.run();}finally{DMO.spd=sp;dmCap=cp;dmShot=sh;}}
+ const ok=()=>{try{return !!RES&&dmPfOk();}catch(_){return false;}};
+ if(!ok()){await dmCap('J · Pit Schedule','Menyiapkan pit final','Bab J memakai topografi & pit final dari bab B — dibangun cepat lebih dulu.');const sp=DMO.spd,cp=dmCap,sh=dmShot;DMO.spd=60;dmCap=async()=>{};dmShot=async()=>{};try{await dmPitFinal();}finally{DMO.spd=sp;dmCap=cp;dmShot=sh;}}
  const tz=p=>{const z=topoZ(p[0],p[1]);return [p[0],p[1],isFinite(z)?z:250];};
- const BND=[[600560,9200720],[600800,9200720],[600800,9200880],[600560,9200880]].map(tz),L1=[[600565,9200868],[600795,9200868]].map(tz),SU=[[600585,9200842],[600640,9200842]].map(tz),HR=[[600800,9200885],[600820,9201000],[600900,9201150],[600950,9201250]].map(tz);
+ const BND=[HXD(600560,9200720),HXD(600800,9200720),HXD(600800,9200880),HXD(600560,9200880)].map(tz),L1=[HXD(600565,9200868),HXD(600795,9200868)].map(tz),SU=[HXD(600585,9200842),HXD(600640,9200842)].map(tz),HR=[HXD(600800,9200885),HXD(600820,9201000),HXD(600900,9201150),HXD(600950,9201250)].map(tz);
  const lay=(re,on)=>{for(const l of document.querySelectorAll('#lay input[type=checkbox]'))if(re.test(l.parentElement.innerText)&&l.checked!==on)l.click();};
  dmWin();try{$('sayw').style.display='none';}catch(_){}schReset();lay(/Permukaan pit|Label RL|Garis potong/,false);
  await dmCap('J · Pit Schedule','Menu Pit Schedule','Simulasi penjadwalan gali seperti Minex: area dibagi blok tambang, jalur gali per fleet, kapasitas alat (unit, jam, PA, UA), lapis demi lapis.');
- await dmCam([600680,9200800,240,520,0.8],1400);await dmClick('#mbsch');{const w=$('schw');w.style.left='12px';w.style.top='78px';}await dW(400);
+ await dmCam([...HXD(600680,9200800),240+HXZ,520,0.8],1400);await dmClick('#mbsch');{const w=$('schw');w.style.left='12px';w.style.top='78px';}await dW(400);
  await dmCap('J · 1 Blok tambang','Bench 10 × strip 20 × blok 40 m','Cukup isi ukuran blok tambang. Kotak hitung di dalamnya (5 × 5 m, lapis 2,5 m) dibuat otomatis oleh sistem dan pas ke batas fase.');await dmPoint('#mbbh');dmSet('mbbh',10);await dW(400);await dmPoint('#mbsw');dmSet('mbsw',20);await dW(400);await dmPoint('#mbbl');dmSet('mbbl',40);await dW(400);
  await dmCap('J · 2 Batas fase','Poligon batas fase','Poligon hanya membatasi — kotak hitung di luar batas tidak pernah digali. Penggalian dilakukan lewat tarik jalur gali.');
- await dmCam([600680,9200800,240,420,0],1200);await dmClick('#schap',{noFire:true});await dmDraw(BND,true,250);schPh().bnd=BND.map(q=>q.slice());dmDrawClear();schTasks();schDrawStatic();await dW(500);
+ await dmCam([...HXD(600680,9200800),240+HXZ,420,0],1200);await dmClick('#schap',{noFire:true});await dmDraw(BND,true,250);schPh().bnd=BND.map(q=>q.slice());dmDrawClear();schTasks();schDrawStatic();await dW(500);
  await dmCap('J · 3 Fleet A1','Jalur gali pertama (strip utara)','Tarik garis A→B; tiap lintasan menggali 1 flitch pada kotak hitung yang dilewati, lebar 4 blok (20 m).');
  await dmClick('#schal',{noFire:true});await dmDraw(L1,false,250);dmDrawClear();
  schAdd('line',L1,{nm:'Strip',alat:'ex200',pm2:'bkt',bkt:11,cyc:29,nu:2,fl:1,rep:8,nb:4,ord:'lapis',fm:'des',fd:'res',grp:'A1'});await dW(400);
@@ -19,31 +22,31 @@ DMCH.push({id:'J',nm:'Pit Schedule — jadwal per fleet, grade × tonnage, desai
  await dmPoint('#sched [data-k=alat]');dmRip();await dW(500);await dmType('#sched [data-k=nu]',2);await dmPoint('#sched [data-k=pa]');await dW(300);await dmPoint('#sched [data-k=ua]');await dW(500);
  await dmCap('J · 3 Fleet A1','Hauling: DT 90 t + jalur angkut','Pilih alat angkut, lalu gambar jalur angkut ke dump. Kebutuhan DT dihitung ulang tiap jam dari jarak & posisi gali.');
  {const e=document.querySelector('#sched [data-k=hk]');await dmPoint(e);dmRip();e.value='r90';e.dispatchEvent(new Event('change'));await dW(500);}
- await dmCam([600800,9201000,250,620,0.5],1200);await dmClick('#sched [data-a=hr]',{noFire:true});await dmDraw(HR,false,250);dmDrawClear();for(const t of SCH.tasks)if(t.type==='line'&&t.grp==='A1')t.hr=HR.map(q=>q.slice());schTasks();schDrawStatic();await dW(400);
+ await dmCam([...HXD(600800,9201000),250+HXZ,620,0.5],1200);await dmClick('#sched [data-a=hr]',{noFire:true});await dmDraw(HR,false,250);dmDrawClear();for(const t of SCH.tasks)if(t.type==='line'&&t.grp==='A1')t.hr=HR.map(q=>q.slice());schTasks();schDrawStatic();await dW(400);
  await dmCap('J · 4 Salin sejajar','8 strip berdampingan','Lebar jalur diatur di "jalur baru: lebar … blok". Buka daftar Jalur gali, pilih jalur, Salin sejajar × 7 ke kanan: strip bergeser selebar jalur, arah bolak-balik — seperti face yang maju.');
- await dmCam([600680,9200800,240,420,0],1200);SCH.jOpen=true;schEdit();await dW(300);
+ await dmCam([...HXD(600680,9200800),240+HXZ,420,0],1200);SCH.jOpen=true;schEdit();await dW(300);
  await dmClick('#schjl [data-l]');await dmType('#schpn',7);{const e=$('schps');e.value='1';}await dmClick('#sched [data-a=par]');await dW(600);
  await dmCap('J · 4 Salin sejajar','Urutan fleet: per lapis','Satu baris = satu fleet. Urutan "per lapis": semua jalur satu lintasan, lalu ulang — area turun merata flitch demi flitch (8 lintasan = 20 m).');SCH.jOpen=false;schEdit();await dmPoint('#sched [data-k=ord]');await dW(900);
  await dmCap('J · 5 Fleet A2','Sump di pojok utara','+ Fleet → Fleet A2 (Excavator kelas 120 t); tanda ◉ = fleet tujuan jalur baru. Jalur pendek di pojok utara, lebar 3 blok × 10 lintasan, mulai shift 5. Jejak semua fleet tampil di 3D.');
  await dmClick('#schfl');await dmClick('#schal',{noFire:true});await dmDraw(SU,false,250);dmDrawClear();
  schAdd('line',SU,{nm:'Sump utara',alat:'ex120',pm2:'bkt',bkt:6.7,cyc:27,nu:1,fl:1,rep:10,nb:3,start:5,grp:'A2',hl:true,hk:'r90',hp:91,hv:60,vl:22,ve:38,hr:HR.map(q=>q.slice())});await dW(600);
- await dmCap('J · 6 Pratinjau','Peta intensitas jalur','Sebelum dijalankan: blok diwarnai menurut jumlah flitch rencana — merah = paling sering dilewati (calon sump).');await dmCam([600680,9200800,240,380,0.75],1400);await dW(1200);
+ await dmCap('J · 6 Pratinjau','Peta intensitas jalur','Sebelum dijalankan: blok diwarnai menurut jumlah flitch rencana — merah = paling sering dilewati (calon sump).');await dmCam([...HXD(600680,9200800),240+HXZ,380,0.75],1400);await dW(1200);
  await dmCap('J · 7 Jalankan','Simulasi per jam','Tiap jam: alat menggali blok sesuai kapasitas; kedalaman dihitung saat alat tiba di blok; lereng antar-blok 60° dijaga (blok tetangga ikut digali).');
  await dmClick('#schrun');await dW(800);
  await dmCap('J · 8 Hasil','Putar per shift','Slider & Putar: topografi tetap tampil, permukaan galian turun bench demi bench dengan kontur teras (garis tegas + label RL tiap bench). Desain acuan disembunyikan; excavator & DT ikut bergerak.');
- {const e=$('schun');e.value='s';e.dispatchEvent(new Event('change'));$('schspd').value='8';}schSet(-1);await dmCam([600680,9200800,232,340,0.8],1200);await dmClick('#schpl');
- for(let i=0;i<14&&SCH.play;i++)await dRaw(500);await dmCam([600640,9200830,232,260,0.9],1600);for(let i=0;i<20&&SCH.play;i++)await dRaw(500);schStop();schSet(SCH.bd.length-1);
+ {const e=$('schun');e.value='s';e.dispatchEvent(new Event('change'));$('schspd').value='8';}schSet(-1);await dmCam([...HXD(600680,9200800),232+HXZ,340,0.8],1200);await dmClick('#schpl');
+ for(let i=0;i<14&&SCH.play;i++)await dRaw(500);await dmCam([...HXD(600640,9200830),232+HXZ,260,0.9],1600);for(let i=0;i<20&&SCH.play;i++)await dRaw(500);schStop();schSet(SCH.bd.length-1);
  await dmCap('J · 8 Hasil','Periode per bench','Periode bisa per jam, shift, hari, minggu, bulan, flitch, atau bench — tabel volume & CSV ikut periode itu.');{const e=$('schun');await dmPoint(e);e.value='b';e.dispatchEvent(new Event('change'));}await dW(500);
  {const d=$('schtb').closest('details');if(d){d.open=true;}}await dmPoint('#schtb');await dW(1600);{const d=$('schtb').closest('details');if(d)d.open=false;}
- await dmCap('J · 9 Hauling','DT di jalur angkut','DT muat di excavator → angkut → dump (bak terangkat) → kembali. Kebutuhan DT tiap fleet tampil di ringkasan.');await dmCam([600760,9200990,245,520,0.7],1600);await dW(3500);
+ await dmCap('J · 9 Hauling','DT di jalur angkut','DT muat di excavator → angkut → dump (bak terangkat) → kembali. Kebutuhan DT tiap fleet tampil di ringkasan.');await dmCam([...HXD(600760,9200990),245+HXZ,520,0.7],1600);await dW(3500);
  if(window.__DMJK)return;
  await dmCap('J · 10 Sayatan','Penampang lewat sump','Sayatan N–S: topografi (hijau), pit final (biru), permukaan jadwal (jingga) — sump di pojok utara tertahan lantai desain.');
- await dmCam([600640,9200800,232,330,0.85],1200);try{window.__PS3.say.set([600610,9200715],[600610,9200885]);}catch(_){}await dW(3500);try{$('sayw').style.display='none';sayLine3D();}catch(_){}
+ await dmCam([...HXD(600640,9200800),232+HXZ,330,0.85],1200);try{window.__PS3.say.set(HXD(600610,9200715),HXD(600610,9200885));}catch(_){}await dW(3500);try{$('sayw').style.display='none';sayLine3D();}catch(_){}
  await dmCap('J · 11 Grade × Tonnage','Block model .mdl','Muat block model Surpac (.mdl): hanya blok di area jadwal yang dibaca. Cara Surpac — blok dihitung saat permukaan gali melewati titik pusatnya. Data demo fiktif.');
- gtMount();{const d=$('gtbox');d.open=true;const b=$('schbd');b.scrollTop=b.scrollHeight;}await dmPoint('#gtld');dmRip();await gtLoad(dmMdlFiktif());for(let i=0;i<120&&(GT.busy||!GT.res);i++)await dRaw(250);{const b=$('schbd');b.scrollTop=b.scrollHeight;}await dW(1200);
+ gtMount();{const d=$('gtbox');d.open=true;const b=$('schbd');b.scrollTop=b.scrollHeight;}await dmPoint('#gtld');dmRip();await gtLoad(dmMdlUrat());for(let i=0;i<120&&(GT.busy||!GT.res);i++)await dRaw(250);{const b=$('schbd');b.scrollTop=b.scrollHeight;}await dW(1200);
  await dmCap('J · 11 Grade × Tonnage','Laporan per periode','Per bench (atau jam / shift / hari …): ton @ g/t tiap kelas kadar, waste, SR, logam — kelas & tujuan memakai preset GC-Ex Block Model. Bisa dirinci per fleet, ekspor CSV.');await dmPoint('#gttb');await dW(1800);
  {const e=$('gtfl');await dmPoint(e);e.checked=true;e.dispatchEvent(new Event('change'));}for(let i=0;i<40&&GT.busy;i++)await dRaw(250);await dW(1600);{const e=$('gtfl');e.checked=false;e.dispatchEvent(new Event('change'));}
- await dmCap('J · 11 Grade × Tonnage','Warna kelas material','Permukaan galian diwarnai menurut kelas blok yang tergali: merah = HG, hijau = LG, cokelat = waste.');{const e=$('schcm');e.value='kls';e.dispatchEvent(new Event('change'));}schSet(SCH.bd.length-1);await dmCam([600680,9200800,232,330,0.85],1400);await dW(2600);{const e=$('schcm');e.value='rl';e.dispatchEvent(new Event('change'));}$('gtbox').open=false;
+ await dmCap('J · 11 Grade × Tonnage','Warna kelas material','Permukaan galian diwarnai menurut kelas blok yang tergali: merah = HG, hijau = LG, cokelat = waste.');{const e=$('schcm');e.value='kls';e.dispatchEvent(new Event('change'));}schSet(SCH.bd.length-1);await dmCam([...HXD(600680,9200800),232+HXZ,330,0.85],1400);await dW(2600);{const e=$('schcm');e.value='rl';e.dispatchEvent(new Event('change'));}$('gtbox').open=false;
  await dmCap('J · 12 Desain','Desain dari face position','Dari permukaan akhir fase, sistem mencoba beberapa simulasi (batas digeser, lantai, pola jalan) dan merekomendasikan desain yang volumenya paling dekat dengan jadwal.');
  {const b=$('schbd');b.scrollTop=b.scrollHeight;}await dmClick('#schfd');for(let i=0;i<480&&SCHFD.busy;i++)await dRaw(250);{const b=$('schbd');b.scrollTop=b.scrollHeight;}await dmPoint('#schfdr');await dW(3000);
  await dmCap('J · 13 Fase','Kunci & lanjut fase','Setelah satu fase selesai, permukaan akhirnya menjadi topografi awal fase berikut — nomor shift & tanggal bersambung.');await dmPoint('#schph [data-a=nx]');await dW(1500);
@@ -52,9 +55,9 @@ DMCH.push({id:'J',nm:'Pit Schedule — jadwal per fleet, grade × tonnage, desai
 /* Bab K — TUTORIAL khusus Pit Schedule → Grade × Tonnage.
    Kasus 1: satu area diturunkan per selang elevasi (G × T × SR tiap penurunan). Kasus 2: jalur gali per fleet (bab J 1–9) + laporan rinci. */
 DMCH.push({id:'K',nm:'Tutorial: Pit Schedule → Grade × Tonnage × SR (turun per bench, per fleet, cut-off)',run:async()=>{
- const ok=()=>{try{return !!RES&&TP.some(t=>/topo_latihan_dua_lantai/.test(t.nm));}catch(_){return false;}};
- if(!ok()){await dmCap('Tutorial','Menyiapkan pit latihan','Memakai topografi & pit dua lantai fiktif dari bab I — dijalankan cepat lebih dulu.');const I=DMCH.find(c=>c.id==='I'),sp=DMO.spd,cp0=dmCap,sh=dmShot;DMO.spd=60;dmCap=async()=>{};dmShot=async()=>{};try{await I.run();}finally{DMO.spd=sp;dmCap=cp0;dmShot=sh;}}
- const tz=p=>{const z=topoZ(p[0],p[1]);return [p[0],p[1],isFinite(z)?z:250];},BND=[[600560,9200720],[600800,9200720],[600800,9200880],[600560,9200880]].map(tz);
+ const ok=()=>{try{return !!RES&&dmPfOk();}catch(_){return false;}};
+ if(!ok()){await dmCap('Tutorial','Menyiapkan pit latihan','Memakai topografi & pit final fiktif dari bab B — dijalankan cepat lebih dulu.');const sp=DMO.spd,cp0=dmCap,sh=dmShot;DMO.spd=60;dmCap=async()=>{};dmShot=async()=>{};try{await dmPitFinal();}finally{DMO.spd=sp;dmCap=cp0;dmShot=sh;}}
+ const tz=p=>{const z=topoZ(p[0],p[1]);return [p[0],p[1],isFinite(z)?z:250];},BND=[HXD(600560,9200720),HXD(600800,9200720),HXD(600800,9200880),HXD(600560,9200880)].map(tz);
  const lay=(re,on)=>{for(const l of document.querySelectorAll('#lay input[type=checkbox]'))if(re.test(l.parentElement.innerText)&&l.checked!==on)l.click();};
  const wt=async n=>{for(let i=0;i<(n||160)&&(GT.busy||!GT.res);i++)await dRaw(250);},sb=()=>{const b=$('schbd');b.scrollTop=b.scrollHeight;},bigPos=()=>{const w=$('gtrw');w.style.left='590px';w.style.top='74px';w.style.width='838px';gtBigDraw();};
  const sum=()=>{const A=gtAgg({out:GT.res.out,B:gtBand(),np:GT.res.F.sim.np,TS:GT.res.F.sim.TS,fl:false}),K=A.K;let o=0,m=0;for(let k=0;k<K;k++){o+=A.tot.t[k];m+=A.tot.gt[k];}return {o,g:o>0?m/o:0,w:A.tot.t[K]};};
@@ -65,17 +68,17 @@ DMCH.push({id:'K',nm:'Tutorial: Pit Schedule → Grade × Tonnage × SR (turun p
  /* ---------- Kasus 1 ---------- */
  dmWin();try{$('sayw').style.display='none';}catch(_){}try{gtBig(false);gtOpen(false);}catch(_){}schReset();lay(/Permukaan pit|Label RL|Garis potong/,false);
  await dmCap(S1,'Kasusnya','Mine plan diminta menjadwalkan satu area: setiap penurunan elevasi menghasilkan berapa ton, kadar dan stripping ratio? Buka menu Pit Schedule.');
- await dmCam([600680,9200800,240,520,0.8],1400);await dmClick('#mbsch');{const w=$('schw');w.style.left='12px';w.style.top='78px';}await dW(900);
+ await dmCam([...HXD(600680,9200800),240+HXZ,520,0.8],1400);await dmClick('#mbsch');{const w=$('schw');w.style.left='12px';w.style.top='78px';}await dW(900);
  await dmCap(S1+' 1','Batas fase = area yang dijadwalkan','Gambar poligon area di 3D; di luar poligon tidak pernah digali. Blok tambang (bench × strip × blok) langsung dibuat otomatis.');
- await dmCam([600680,9200800,240,420,0],1200);await dmClick('#schap',{noFire:true});await dmDraw(BND,true,250);schPh().bnd=BND.map(q=>q.slice());dmDrawClear();schTasks();schDrawStatic();await dW(700);
+ await dmCam([...HXD(600680,9200800),240+HXZ,420,0],1200);await dmClick('#schap',{noFire:true});await dmDraw(BND,true,250);schPh().bnd=BND.map(q=>q.slice());dmDrawClear();schTasks();schDrawStatic();await dW(700);
  await dmCap(S1+' 2','Muat block model (.mdl)','Menu Impor → Block model. File Surpac dibaca seperti di GC-Ex; hanya blok di bawah topografi dan di area kerja yang dimuat. Kelas: LG 0,4–1 g/t, HG ≥ 1 g/t, sisanya waste. Data demo fiktif.');
- gtMount();gtOpen(true);{const w=$('bmw');w.style.left='590px';w.style.right='auto';w.style.top='78px';}await dW(500);await dmPoint('#gtld');dmRip();await gtLoad(dmMdlFiktif());await dW(1000);await dmPoint('#gttp');await dW(1000);$('gtkd').open=true;await dW(300);await dmPoint('#gtrl');await dW(2200);gtOpen(false);
+ gtMount();gtOpen(true);{const w=$('bmw');w.style.left='590px';w.style.right='auto';w.style.top='78px';}await dW(500);await dmPoint('#gtld');dmRip();await gtLoad(dmMdlUrat());await dW(1000);await dmPoint('#gttp');await dW(1000);$('gtkd').open=true;await dW(300);await dmPoint('#gtrl');await dW(2200);gtOpen(false);
  await dmCap(S1+' 3','Turun per bench 10 m','Tinggi bench di Blok tambang = selang penurunan. Tekan Turun per bench: seluruh area digali lapis demi lapis sampai lantai desain (lereng antar-blok dijaga), lalu dilaporkan per 10 m.');
- await dmCam([600680,9200800,236,360,0.85],1200);await dmType('#mbbh',10);dmSet('mbbh',10);await dmPoint('#schego');dmRip();await schElev();await wt();bigPos();await dW(1200);
+ await dmCam([...HXD(600680,9200800),236+HXZ,360,0.85],1200);await dmType('#mbbh',10);dmSet('mbbh',10);await dmPoint('#schego');dmRip();await schElev();await wt();bigPos();await dW(1200);
  await dmCap(S1+' 4','Tiap penurunan: ton, kadar, SR','Satu baris = satu penurunan elevasi: ton @ g/t tiap kelas, waste, SR, logam. Kolom kanan = kumulatif (Σ ore, Σ kadar, Σ SR) dan kapan selang itu selesai menurut kapasitas alat.');
  await dmPoint('#gtrc');await dW(2600);await dmPoint('#gtrg');await dW(3000);await dmPoint('#gtrt');await dW(4500);
  await dmCap(S1+' 5','Lihat tiap elevasi di 3D','Klik batang / baris: permukaan area pada akhir penurunan itu. Warna = kelas material yang tergali (merah HG, hijau LG, cokelat waste) — seperti tampilan blok berwarna di Minex.');
- gtBigMin(true);{const w=$('gtrw');w.style.left='832px';w.style.top='74px';}await dmCam([600770,9200800,236,300,0.85],1300);await bars(2300);gtBigMin(false);bigPos();
+ gtBigMin(true);{const w=$('gtrw');w.style.left='832px';w.style.top='74px';}await dmCam([...HXD(600770,9200800),236+HXZ,300,0.85],1300);await bars(2300);gtBigMin(false);bigPos();
  await dmCap(S1+' 6','Ubah bench: 5 m','Ganti tinggi bench lalu tekan lagi. Dengan 5 m terlihat lebih rinci di elevasi mana ore mulai muncul dan SR turun.');
  await dmType('#mbbh',5);dmSet('mbbh',5);await dmPoint('#schego');dmRip();GT.res=null;await schElev();await wt();bigPos();await dW(900);await dmPoint('#gtrg');await dW(2600);await dmPoint('#gtrt');await dW(3600);
  await dmCap(S1+' 7','Waktu mengikuti alat','Kolom "selesai" dihitung dari alat area ini (unit, jam, PA, UA). Ubah alat atau jumlah unit di kartu area → jadwal & laporan dihitung ulang. Tombol CSV mengekspor tabelnya.');
@@ -94,7 +97,7 @@ DMCH.push({id:'K',nm:'Tutorial: Pit Schedule → Grade × Tonnage × SR (turun p
  await dmCap(S2+' · Laporan','Rincian per fleet','Centang "per fleet": tiap periode dipecah menurut fleet yang menggali blok itu — fleet mana membawa ore, mana mengupas waste.');
  {const e=$('gtrf');await dmPoint(e);dmRip();e.checked=true;e.dispatchEvent(new Event('change'));}await dW(600);await dmPoint('#gtrt');await dW(4200);{const e=$('gtrf');e.checked=false;e.dispatchEvent(new Event('change'));}
  await dmCap(S2+' · Jejak','Jejak jalur: tampil atau mati','Tiap jalur punya ikon mata di daftar Jalur gali; ada juga "tampil semua / sembunyikan semua / hanya terakhir" dan pilihan jejak semua fleet, fleet aktif, atau mati.');
- gtBig(false);{const e=$('schcm');e.value='rl';e.dispatchEvent(new Event('change'));}schSet(SCH.bd.length-1);await dmCam([600680,9200800,236,330,0.5],1200);
+ gtBig(false);{const e=$('schcm');e.value='rl';e.dispatchEvent(new Event('change'));}schSet(SCH.bd.length-1);await dmCam([...HXD(600680,9200800),236+HXZ,330,0.5],1200);
  SCH.sel='g:A1';SCH.jOpen=true;schTasks();schEdit();{const b=$('schbd');const j=$('schjl');if(j)b.scrollTop=Math.max(0,j.offsetTop-80);}await dW(900);
  for(const m of ['0','2','1']){const b=document.querySelector('#schjl [data-lva="'+m+'"]');if(b){await dmPoint(b);dmRip();b.click();{const bb=$('schbd'),j=$('schjl');if(j)bb.scrollTop=Math.max(0,j.offsetTop-80);}await dW(1900);}}
  {const b=document.querySelector('#schjl [data-lv]');if(b){await dmPoint(b);dmRip();b.click();await dW(1700);const b2=document.querySelector('#schjl [data-lv]');if(b2)b2.click();}}
@@ -125,7 +128,7 @@ function dmMdlBuat(o){const bs=o.bs,O=[Math.floor(o.x0/bs[0])*bs[0],Math.floor(o
 function dmMdlFiktif(){return dmMdlBuat({name:'demo_fiktif_pit_schedule',bs:[5,5,2.5],x0:600540,x1:600820,y0:9200700,y1:9200900,z0:195,z1:255,au:(x,y,z,rnd)=>{let g=0.05+0.04*rnd();for(const [y0,dip,w,pk] of [[9200790,0.35,9,3.2],[9200840,0.25,6,1.6]]){const d=Math.abs(y-(y0+(250-z)*dip));if(d<w*2)g+=pk*Math.exp(-((d/w)**2))*(0.7+0.6*rnd())*(0.8+0.4*Math.sin((x-600500)/60));}return g;}});}
 /* bab A–H: urat rekaan sepanjang garis urat demo (sumbu lokal u), miring ke arah +v */
 function dmMdlUrat(){let x0=1e18,x1=-1e18,y0=1e18,y1=-1e18;for(const [u,v] of [[-460,-230],[460,-230],[460,230],[-460,230]]){const p=DP(u,v);x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);}
- return dmMdlBuat({name:'demo_fiktif_urat',bs:[10,10,5],x0,x1,y0,y1,z0:225,z1:350,au:(x,y,z,rnd)=>{const du=(x-DCX)*DUX+(y-DCY)*DUY,dv=(x-DCX)*DPX+(y-DCY)*DPY;let g=0.04+0.05*rnd();if(Math.abs(du)<380){for(const [v0,dip,w,pk] of [[0,0.3,14,3.0],[55,0.2,9,1.4]]){const d=Math.abs(dv-(v0+(320-z)*dip));if(d<w*2)g+=pk*Math.exp(-((d/w)**2))*(0.7+0.6*rnd())*(0.75+0.35*Math.cos(du/120));}}return g;}});}
+ return dmMdlBuat({name:'demo_fiktif_urat',bs:[10,10,5],x0,x1,y0,y1,z0:225,z1:350,au:(x,y,z,rnd)=>{const du=(x-DCX)*DUX+(y-DCY)*DUY,dv=(x-DCX)*DPX+(y-DCY)*DPY;let g=0.04+0.05*rnd();if(Math.abs(du)<235){/* bijih di bawah pit final (satu mangkok, sumbu urat v ≈ −60 di lantai RL 240) */for(const [v0,dip,w,pk] of [[-84,0.3,14,3.0],[-52,0.2,9,1.4]]){const d=Math.abs(dv-(v0+(320-z)*dip));if(d<w*2)g+=pk*Math.exp(-((d/w)**2))*(0.7+0.6*rnd())*(0.75+0.35*Math.cos(du/120));}}return g;}});}
 async function dmBmSiap(){gtWin();if(!GT.file||!GT.H||GT.H.name!=='demo_fiktif_urat'){await gtLoad(dmMdlUrat());}}
 async function dmBmLap(id,cap1,cap2){try{if(!schDes().some(x=>x.id===id))return;await dmBmSiap();try{if(typeof AG!=='undefined'&&AG.on){for(let k=0;k<60&&!(AG.res[id]&&!AG.dirty[id]);k++)await dRaw(250);await dmCap(cap1,'Grade × Tonnage dihitung otomatis','Begitu desain jadi atau diedit, ton ore, kadar, waste dan SR langsung dihitung dari block model dan tampil di pojok kiri atas 3D — tanpa menekan tombol apa pun. Klik barisnya untuk rincian per bench.');await dmPoint('#agbar [data-ag="'+id+'"]');dmRip();await dW(1600);}}catch(e){if(e===DMO_STOP||e===DMO_SKIP)throw e;}await dmBmSiap();await dmCap(cap1,'Grade × Tonnage desain',cap2);gtOpen(true);{const w=$('bmw');w.style.left='12px';w.style.right='auto';w.style.top='78px';}$('gdds').value=id;await dW(400);await dmClick('#gdgo',{noFire:true});GT.dres=null;await gtDesign();await dmPoint('#gdtb');await dW(2600);{const b=$('bmwb');if(b)b.scrollTop=b.scrollHeight;}await dmShotL(id==='res'?'M02_laporan_pit_final':'M03_laporan_staging',cap1,'Grade × Tonnage desain',cap2);gtOpen(false);}catch(e){console.warn('demo GT',e);try{gtOpen(false);}catch(_){}}}
 /* bab A: impor block model di awal; bab B & C: laporan grade × tonnage desain */
@@ -140,21 +143,21 @@ try{const w=$('dmoList');if(w){w.innerHTML=DMCH.map((c,i)=>'<div class="fl"><but
 
 /* Bab L — Blok tambang (bench × strip × blok): arah strip dari garis 3D, cadangan per blok, jadwal dengan klik blok */
 DMCH.push({id:'L',nm:'Blok tambang: bench × strip × blok, cadangan per blok, jadwal klik blok',run:async()=>{
- const ok=()=>{try{return !!RES&&TP.some(t=>/topo_latihan_dua_lantai/.test(t.nm));}catch(_){return false;}};
- if(!ok()){await dmCap('Blok tambang','Menyiapkan pit latihan','Memakai topografi & pit dua lantai fiktif dari bab I — dijalankan cepat lebih dulu.');const I=DMCH.find(c=>c.id==='I'),sp=DMO.spd,cp0=dmCap,sh=dmShot;DMO.spd=60;dmCap=async()=>{};dmShot=async()=>{};try{await I.run();}finally{DMO.spd=sp;dmCap=cp0;dmShot=sh;}}
- const tz=p=>{const z=topoZ(p[0],p[1]);return [p[0],p[1],isFinite(z)?z:250];},BND=[[600560,9200720],[600800,9200720],[600800,9200880],[600560,9200880]].map(tz),DIR=[[600590,9200765],[600770,9200831]].map(tz);
+ const ok=()=>{try{return !!RES&&dmPfOk();}catch(_){return false;}};
+ if(!ok()){await dmCap('Blok tambang','Menyiapkan pit latihan','Memakai topografi & pit final fiktif dari bab B — dijalankan cepat lebih dulu.');const sp=DMO.spd,cp0=dmCap,sh=dmShot;DMO.spd=60;dmCap=async()=>{};dmShot=async()=>{};try{await dmPitFinal();}finally{DMO.spd=sp;dmCap=cp0;dmShot=sh;}}
+ const tz=p=>{const z=topoZ(p[0],p[1]);return [p[0],p[1],isFinite(z)?z:250];},BND=[HXD(600560,9200720),HXD(600800,9200720),HXD(600800,9200880),HXD(600560,9200880)].map(tz),DIR=[HXD(600590,9200765),HXD(600770,9200831)].map(tz);
  const lay=(re,on)=>{for(const l of document.querySelectorAll('#lay input[type=checkbox]'))if(re.test(l.parentElement.innerText)&&l.checked!==on)l.click();},S='Blok tambang',az0=$('schaz').value;
  const cap0=dmCap;dmCap=async(x,y,z)=>{await cap0(x,y,z);};
  const clickB=async(s,b)=>{const R=MB.R,col=R.L.filter(o=>o.s===s&&o.b===b).sort((a,q)=>q.k-a.k);if(!col.length)return;const o=col[0],w=schCorner(SCH.grid,(o.i0+o.i1+1)/2,(o.j0+o.j1+1)/2),q=dmScr(w[0],w[1],o.zt);await dmMove(q[0],q[1],650);dmRip();mbClick(w[0],w[1]);await dW(700);};
  try{dmWin();try{$('sayw').style.display='none';gtBig(false);gtOpen(false);schOpen(false);}catch(_){}schReset();lay(/Permukaan pit|Label RL|Garis potong|String desain/,false);
  await dmCap(S,'Seperti Minex: bench × strip × blok','Area dibagi menjadi blok tambang bernama. Yang diatur hanya ukuran blok tambang dan arah strip; kotak hitung di dalamnya dibuat sistem.');
- await dmCam([600680,9200800,240,420,0],1200);await dmClick('#mbsch');{const w=$('schw');w.style.left='12px';w.style.top='78px';}await dW(500);
+ await dmCam([...HXD(600680,9200800),240+HXZ,420,0],1200);await dmClick('#mbsch');{const w=$('schw');w.style.left='12px';w.style.top='78px';}await dW(500);
  await dmCap(S+' 1','Batas fase & block model','Gambar Batas fase, lalu muat block model (.mdl) dari menu Impor. Data demo fiktif.');
- await dmClick('#schap',{noFire:true});await dmDraw(BND,true,250);schPh().bnd=BND.map(q=>q.slice());dmDrawClear();schTasks();schDrawStatic();gtMount();await gtLoad(dmMdlFiktif());await dW(600);
+ await dmClick('#schap',{noFire:true});await dmDraw(BND,true,250);schPh().bnd=BND.map(q=>q.slice());dmDrawClear();schTasks();schDrawStatic();gtMount();await gtLoad(dmMdlUrat());await dW(600);
  await dmCap(S+' 2','Arah strip = garis yang ditarik','Klik "Arah strip" lalu tarik garis A→B di 3D: strip dibuat sejajar garis itu. Bisa ditarik ulang kapan saja.');
  await dmClick('#mbdir',{noFire:true});await dmDraw(DIR,false,250);dmDrawClear();schAdd('dir',DIR);await dW(900);
- await dmCap(S+' 3','Ukuran blok & tabel Cadangan','Isi bench × strip × blok (10 × 20 × 40 m). Blok dibuat otomatis; tombol Cadangan membuka tabelnya. Tiap blok diberi nama, mis. B250-S4-02 = bench RL 250, strip 4, blok 2.');
- await dmPoint('#mbbh');await dW(700);await dmPoint('#mbsw');await dW(700);await dmPoint('#mbbl');await dW(700);await dmPoint('#mbtb');dmRip();await mbCalc();{const w=$('mbw');w.style.left='640px';w.style.top='74px';w.style.width='780px';}await dmCam([600660,9200800,240,330,0.8],1300);
+ await dmCap(S+' 3','Ukuran blok & tabel Cadangan','Isi bench × strip × blok (10 × 20 × 40 m). Blok dibuat otomatis; tombol Cadangan membuka tabelnya. Tiap blok diberi nama, mis. B320-S4-02 = bench RL 320, strip 4, blok 2.');
+ await dmPoint('#mbbh');await dW(700);await dmPoint('#mbsw');await dW(700);await dmPoint('#mbbl');await dW(700);await dmPoint('#mbtb');dmRip();await mbCalc();{const w=$('mbw');w.style.left='640px';w.style.top='74px';w.style.width='780px';}await dmCam([...HXD(600660,9200800),240+HXZ,330,0.8],1300);
  await dmCap(S+' 4','Basis data cadangan per blok','Tiap blok tambang: volume, ton @ g/t per kelas, waste, SR, logam — dihitung sekali dari block model dengan aturan Surpac. Klik judul kolom untuk mengurutkan; CSV untuk ekspor.');
  await dmPoint('#mbws');await dW(2200);await dmPoint('#mbwt');await dW(3200);{const t=document.querySelector('#mbwt th[data-s=g]');if(t){await dmPoint(t);dmRip();t.click();await dW(2600);}}
  await dmCap(S+' 5','Blok berwarna di 3D','Warna menurut kadar ore: terlihat strip mana yang kaya. Label = strip-blok · kadar.');$('mbw').style.display='none';MB.sort='nm';mbTable();await dW(2200);
@@ -176,25 +179,25 @@ DMCH.push({id:'L',nm:'Blok tambang: bench × strip × blok, cadangan per blok, j
 try{const w=$('dmoList');if(w){w.innerHTML=DMCH.map((c,i)=>'<div class="fl"><button class="sm" data-dmo="'+i+'">&#9654; '+c.id+'</button><span>&nbsp;'+esc(c.nm)+'</span></div>').join('');w.querySelectorAll('[data-dmo]').forEach(b=>b.onclick=()=>dmoPlay(+b.dataset.dmo,+b.dataset.dmo+1));}}catch(e){}
 /* Bab M — Scheduling berdiri sendiri dengan panel 4 langkah (data → blok tambang → alat & cara gali → hasil) */
 DMCH.push({id:'M',nm:'Pit Schedule 4 langkah: data sendiri, batas dari desain, simpan / impor blok, klik blok berulang, laporan',run:async()=>{
- const ok=()=>{try{return !!RES&&TP.some(t=>/topo_latihan_dua_lantai/.test(t.nm));}catch(_){return false;}};
- if(!ok()){await dmCap('Pit Schedule','Menyiapkan pit latihan','Memakai topografi & pit dua lantai fiktif dari bab I — dijalankan cepat lebih dulu.');const I=DMCH.find(c=>c.id==='I'),sp=DMO.spd,cp0=dmCap,sh=dmShot;DMO.spd=60;dmCap=async()=>{};dmShot=async()=>{};try{await I.run();}finally{DMO.spd=sp;dmCap=cp0;dmShot=sh;}}
- const tz=p=>{const z=topoZ(p[0],p[1]);return [p[0],p[1],isFinite(z)?z:250];},BND=[[600560,9200720],[600800,9200720],[600800,9200880],[600560,9200880]].map(tz),DIR=[[600590,9200765],[600770,9200831]].map(tz),LN=[[600585,9200735],[600775,9200735]].map(tz);
+ const ok=()=>{try{return !!RES&&dmPfOk();}catch(_){return false;}};
+ if(!ok()){await dmCap('Pit Schedule','Menyiapkan pit latihan','Memakai topografi & pit final fiktif dari bab B — dijalankan cepat lebih dulu.');const sp=DMO.spd,cp0=dmCap,sh=dmShot;DMO.spd=60;dmCap=async()=>{};dmShot=async()=>{};try{await dmPitFinal();}finally{DMO.spd=sp;dmCap=cp0;dmShot=sh;}}
+ const tz=p=>{const z=topoZ(p[0],p[1]);return [p[0],p[1],isFinite(z)?z:250];},BND=[HXD(600560,9200720),HXD(600800,9200720),HXD(600800,9200880),HXD(600560,9200880)].map(tz),DIR=[HXD(600590,9200765),HXD(600770,9200831)].map(tz),LN=[HXD(600585,9200735),HXD(600775,9200735)].map(tz);
  const lay=(re,on)=>{for(const l of document.querySelectorAll('#lay input[type=checkbox]'))if(re.test(l.parentElement.innerText)&&l.checked!==on)l.click();},az0=$('schaz').value;
  const cap0=dmCap;dmCap=async(x,y,z)=>{await cap0(x,y,z);};
  const clickB=async(s,b,ms)=>{const R=MB.R,col=R.L.filter(o=>o.s===s&&o.b===b).sort((a,q)=>q.k-a.k);if(!col.length)return;const o=col[0],w=schCorner(SCH.grid,(o.i0+o.i1+1)/2,(o.j0+o.j1+1)/2),q=dmScr(w[0],w[1],o.zt);await dmMove(q[0],q[1],600);dmRip();mbClick(w[0],w[1]);await dW(ms||700);};
  const step=async i=>{await dmClick('#uxs'+i+' .uxh',{noFire:true});UX.sel=i;uxSync(true);await dW(500);},wtR=async()=>{for(let i=0;i<60&&!MB.R;i++)await dRaw(200);};
  UX.keep=true;try{dmWin();try{$('sayw').style.display='none';gtBig(false);gtOpen(false);schOpen(false);$('mbw').style.display='none';}catch(_){}schReset();SCH.refId=null;lay(/Permukaan pit|Label RL|Garis potong|String desain|Bentuk awal/,false);
  await dmCap('Pit Schedule','Berdiri sendiri, 4 langkah','Pit Schedule tidak bergantung pada mode Pit final / Staging. Datanya sendiri: topografi, desain acuan, block model. Panelnya 4 langkah bernomor — judul tiap langkah memberi tahu apa yang harus dilakukan.');
- await dmCam([600950,9200950,250,1150,0.55],1300);await dmClick('#mbsch');{const w=$('schw');w.style.left='12px';w.style.top='78px';}uxSync(true);await dW(900);
+ await dmCam([...DP(0,-50),250+HXZ,710,0.55],1300);await dmClick('#mbsch');{const w=$('schw');w.style.left='12px';w.style.top='78px';}uxSync(true);await dW(900);
  await dmCap('Langkah 1 · Data','Desain acuan & block model','Desain acuan dipilih dari daftar, atau diimpor (.str / .dxf) langsung di panel — menjadi lantai galian jadwal. Block model (.mdl) juga dimuat di sini. Data demo fiktif.');
  await dmPoint('#uxtp');await dW(900);await dmPoint('#uxdes');await dW(1100);await dmPoint('#uxdfb');await dW(1100);SCH.refId='res';uxSync(true);
- await dmClick('#uxbmb',{noFire:true});gtMount();await gtLoad(dmMdlFiktif());uxSync(true);await dW(1300);
+ await dmClick('#uxbmb',{noFire:true});gtMount();await gtLoad(dmMdlUrat());uxSync(true);await dW(1300);
  await dmCap('Langkah 1 · Area','Pakai batas desain — satu klik','Batas area bisa diambil langsung dari tapak galian desain acuan: blok tambang seluruh pit langsung dibuat dan diwarnai kadar (cokelat = tanpa ore).');
- await dmClick('#uxbd');await wtR();await dW(600);for(let i=0;i<40&&MB._rc;i++)await dRaw(150);await dmCam([600950,9200950,250,900,0.7],1300);await dW(2600);
+ await dmClick('#uxbd');await wtR();await dW(600);for(let i=0;i<40&&MB._rc;i++)await dRaw(150);await dmCam([...DP(0,-50),250+HXZ,560,0.7],1300);await dW(2600);
  await dmCap('Langkah 1 · Area','Atau gambar sendiri area kerja','Untuk menjadwalkan sebagian saja: Batas fase, klik titik-titik di 3D, Enter. Selama menggambar, tampilan terkunci dari putaran (roda = zoom, seret kanan = geser) — petunjuknya di atas 3D.');
- await dmCam([600680,9200800,240,420,0],1300);await dmClick('#schap',{noFire:true});schDigStart('bnd');await dW(500);await dmDraw(BND,true,300);await dW(700);schDigEnd(false);schPh().bnd=BND.map(q=>q.slice());MB.R=null;dmDrawClear();schTasks();schDrawStatic();await wtR();await dW(900);
+ await dmCam([...HXD(600680,9200800),240+HXZ,420,0],1300);await dmClick('#schap',{noFire:true});schDigStart('bnd');await dW(500);await dmDraw(BND,true,300);await dW(700);schDigEnd(false);schPh().bnd=BND.map(q=>q.slice());MB.R=null;dmDrawClear();schTasks();schDrawStatic();await wtR();await dW(900);
  await dmCap('Langkah 2 · Blok tambang','Ukuran & arah strip','Langkah 2 sudah terisi sendiri (✓). Buka bila ingin mengubah bench × strip × blok, atau menarik Arah strip di 3D — blok dihitung ulang otomatis.');
- await step(2);await dmPoint('#mbbh');await dW(600);await dmPoint('#mbbl');await dW(600);await dmClick('#mbdir',{noFire:true});schDigStart('dir');await dW(400);await dmDraw(DIR,false,300);await dW(600);schDigEnd(false);dmDrawClear();schAdd('dir',DIR);await dW(300);MB.R=null;mbAutoCalc();await wtR();await dmCam([600660,9200800,240,330,0.8],1300);await dW(900);
+ await step(2);await dmPoint('#mbbh');await dW(600);await dmPoint('#mbbl');await dW(600);await dmClick('#mbdir',{noFire:true});schDigStart('dir');await dW(400);await dmDraw(DIR,false,300);await dW(600);schDigEnd(false);dmDrawClear();schAdd('dir',DIR);await dW(300);MB.R=null;mbAutoCalc();await wtR();await dmCam([...HXD(600660,9200800),240+HXZ,330,0.8],1300);await dW(900);
  await dmCap('Langkah 2 · Blok tambang','Simpan & impor blok','Simpan blok (.str) menyimpan batas, ukuran bench × strip × blok dan arah strip. Di proyek / laptop lain: Impor blok / batas — nama blok persis sama. Poligon batas dari Surpac juga bisa diimpor.');
  await dmPoint('#mbsv');await dW(1500);await dmPoint('#mbim');await dW(1500);{const e=$('mbcol');await dmPoint(e);dmRip();e.value='kadarb';e.dispatchEvent(new Event('change'));await dW(1500);e.value='sr';e.dispatchEvent(new Event('change'));await dW(1500);e.value='kadar';e.dispatchEvent(new Event('change'));await dW(700);}
  await dmCap('Langkah 3 · Urutan gali','Tiga cara gali','Klik blok (bawaan, manual), Otomatis (aturan + target opsional), atau Tarik jalur alat (garis gerak alat, simulasi sel rinci). Pilih di tombol atas langkah 3 — pilihan diingat.');
@@ -202,7 +205,7 @@ DMCH.push({id:'M',nm:'Pit Schedule 4 langkah: data sendiri, batas dari desain, s
  {const b=document.querySelector('#cara [data-cv=klik]');await dmClick(b,{noFire:true});caraSet('klik',true);}for(let i=0;i<20&&!PL.on;i++)await dRaw(150);UX.sel=3;uxSync(true);await dW(700);
  const clickP=async(s,b,ms)=>{const R=MB.R,col=R.L.filter(o=>o.s===s&&o.b===b).sort((a,q)=>q.k-a.k);if(!col.length)return;const qd=new Set(PL.q),o=col.find(x=>!qd.has(x.key))||col[col.length-1],w=schCorner(SCH.grid,(o.i0+o.i1+1)/2,(o.j0+o.j1+1)/2),q=dmScr(w[0],w[1],o.zt);await dmMove(q[0],q[1],600);dmRip();plQClick(o,false);await dW(ms||800);};
  await dmCap('Langkah 3 · Klik blok','Klik blok sesuai urutan gali','Blok tambang tampil padat mengikuti topografi. Blok yang dipilih berwarna jingga dengan nomor urut; belum dijadwalkan sebelum ▶ Jalankan.');
- await dmCam([600660,9200800,250,360,0.75],1300);for(const [s,b] of [[5,3],[5,2],[4,3],[6,4]])await clickP(s,b,900);await dW(800);
+ await dmCam([...HXD(600660,9200800),250+HXZ,360,0.75],1300);for(const [s,b] of [[5,3],[5,2],[4,3],[6,4]])await clickP(s,b,900);await dW(800);
  await dmCap('Langkah 3 · Terkendali','Blok yang sama tidak bisa dipilih dua kali','Klik lagi kolom yang sudah dipilih ditolak sampai ▶ Jalankan ditekan — tidak ada blok yang turun tanpa terkendali (misalnya lupa sudah dipilih berkali-kali).');
  await clickP(5,3,2600);
  await dmCap('Langkah 3 · Jalankan','▶ Jalankan','Periode tersusun sendiri dari kapasitas fleet (Pengaturan unit); lama jadwal mengalir dari volume, tampilan per shift / hari / minggu / bulan.');
@@ -215,9 +218,9 @@ DMCH.push({id:'M',nm:'Pit Schedule 4 langkah: data sendiri, batas dari desain, s
  await dmCap('Selesai','Ringkasnya','1 Data & area → 2 Blok tambang (otomatis) → 3 Urutan gali (Klik blok terkendali / Otomatis / Tarik jalur alat) → ▶ Jalankan → 4 Hasil & laporan.');await dW(2600);try{plStop();caraSet('klik');}catch(_){}lay(/Permukaan pit|Label RL|Garis potong|String desain|Bentuk awal/,true);
  }finally{dmCap=cap0;UX.keep=false;try{$('schaz').value=az0;uxSync(true);}catch(_){}}}});
 try{const w=$('dmoList');if(w){w.innerHTML=DMCH.map((c,i)=>'<div class="fl"><button class="sm" data-dmo="'+i+'">&#9654; '+c.id+'</button><span>&nbsp;'+esc(c.nm)+'</span></div>').join('');w.querySelectorAll('[data-dmo]').forEach(b=>b.onclick=()=>dmoPlay(+b.dataset.dmo,+b.dataset.dmo+1));}}catch(e){}
-/* kait uji: siapkan pit bab I + batas fase + block model fiktif (tanpa animasi) */
-try{window.__PS3.demo.prepK=async()=>{const I=DMCH.find(c=>c.id==='I'),sp=DMO.spd,cp0=dmCap,sh=dmShot;DMO.spd=60;dmCap=async()=>{};dmShot=async()=>{};try{await I.run();}finally{DMO.spd=sp;dmCap=cp0;dmShot=sh;}
- const tz=p=>{const z=topoZ(p[0],p[1]);return [p[0],p[1],isFinite(z)?z:250];};schReset();schOpen(true);schPh().bnd=[[600560,9200720],[600800,9200720],[600800,9200880],[600560,9200880]].map(tz);schTasks();schDrawStatic();gtMount();await gtLoad(dmMdlFiktif());return true;};window.__PS3.demo.cam=async f=>{const sp=DMO.spd;DMO.spd=60;try{await dmCam(f,60);}finally{DMO.spd=sp;}};}catch(_){}
+/* kait uji: siapkan pit final bab B + batas fase + block model fiktif (tanpa animasi) */
+try{window.__PS3.demo.prepK=async()=>{const sp=DMO.spd,cp0=dmCap,sh=dmShot;DMO.spd=60;dmCap=async()=>{};dmShot=async()=>{};try{await dmPitFinal();}finally{DMO.spd=sp;dmCap=cp0;dmShot=sh;}
+ const tz=p=>{const z=topoZ(p[0],p[1]);return [p[0],p[1],isFinite(z)?z:250];};schReset();schOpen(true);schPh().bnd=[HXD(600560,9200720),HXD(600800,9200720),HXD(600800,9200880),HXD(600560,9200880)].map(tz);schTasks();schDrawStatic();gtMount();await gtLoad(dmMdlUrat());return true;};window.__PS3.demo.cam=async f=>{const sp=DMO.spd;DMO.spd=60;try{await dmCam(f,60);}finally{DMO.spd=sp;}};}catch(_){}
 
 /* PDF tutorial: langkah bab J / K / L dipotret otomatis saat keterangan berikutnya muncul — hanya bila perekam memasang __DMSHOT */
 async function dmShotL(nm,sec,ti,tx){if(!window.__DMSHOT)return;(window.__DMLOG=window.__DMLOG||[]).push({nm,sec,ti,tx});await dmShot(nm);}

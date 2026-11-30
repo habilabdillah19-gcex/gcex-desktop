@@ -12,10 +12,10 @@ function hxTopoText(){const X0=HX.X0,Y0=HX.Y0,b=HX.base,A=505.5-b-0.003*1850,Z=(
  L.push('0, 0.000, 0.000, 0.000, END');return L.join('\n')+'\n';}
 const hxHex=(cx,cy)=>{const o=[];for(let k=0;k<6;k++){const a=Math.PI/6+k*Math.PI/3;o.push([cx+HX.R*Math.cos(a),cy+HX.R*Math.sin(a)]);}return o;};
 const hxRs=(cx,cy,deg,s)=>{const a=deg*Math.PI/180,ap=HX.R*Math.cos(Math.PI/6),p=[cx+ap*Math.cos(a),cy+ap*Math.sin(a)],t=[-Math.sin(a)*s,Math.cos(a)*s];return [p,[p[0]+10*t[0],p[1]+10*t[1]]];};
-DMCH.push({id:'I',nm:'Pit dua lantai segi enam + 3 mulut jalan',run:async()=>{
+DMCH.push({id:'I',nm:'Contoh desain lain: pit dua lantai segi enam + 3 mulut jalan',run:async()=>{
  const CX=(HX.XA+HX.XB)/2,CY=HX.Y,ap=HX.R*Math.cos(Math.PI/6),LA=[HX.XA+ap,CY],LB=[HX.XB-ap,CY],hA=hxHex(HX.XA,CY),hB=hxHex(HX.XB,CY),sq=[[CX-5,CY-5],[CX+5,CY-5],[CX+5,CY+5],[CX-5,CY+5]];
  for(const l of document.querySelectorAll('#lay input[type=checkbox]'))if(!l.checked)l.click();const rA=hxRs(HX.XA,CY,30,1),rB=hxRs(HX.XB,CY,210,1),rC=[[CX,CY-5],[CX+10,CY-5]];
- await dmCap('I · Pit dua lantai','Project baru + topografi latihan','Dua lantai segi enam berjarak 300 m di RL200, jalan penghubung di tengah, tiga mulut jalan. Topografi fiktif.');dmWin();
+ await dmCap('I · Pit dua lantai','Project baru + topografi latihan','Contoh desain saja (project terpisah, tidak dipakai bab lain — semua bab lain berpatokan pada pit final bab B): dua lantai segi enam berjarak 300 m di RL200, jalan penghubung di tengah, tiga mulut jalan. Topografi fiktif.');dmWin();
  if(MODE==='edit'){try{$('tabs').querySelector('[data-t="design"]').click();}catch(_){}await dW(300);}try{pjReset();$('pjn').textContent='Pit dua lantai';}catch(_){}try{window.__PS3.ter.on(false);}catch(_){}dmTopoReset();await dmLoad('tpf','topo_latihan_dua_lantai.str',hxTopoText());/* semua lapisan tampil (bab sebelumnya bisa menyembunyikan sebagian) */for(const l of document.querySelectorAll('#lay input[type=checkbox]'))if(!l.checked)l.click();
  hxLayAll();await dmCam([600950,9200950,260,1300,0.35],1600);await dmShot('J01_topo');
  for(const[k,v]of Object.entries({pH:10,pA:70,pB:5,pN:1,pF:15,pFA:300,rW:12,rG:12,pss:8,psm:3,pZmin:'',pZmax:''}))dmSet(k,v);dmSet('vrnd',false);dmSet('rsolo',true);window.__NOJOIN=1;

@@ -6147,3 +6147,10 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
   yang aktif; tombol **Dari titik atap As-Mined** membentuk garis luar dari titik pick-up atap As-Mined (flitch dari nama file atau
   dari Z; sisi terpanjang mengikuti pengaturan Garis luar otomatis). Keduanya salinan sekali jalan: poligon bisa diedit, dicentang atau
   dihapus seperti poligon digit; salin ulang tidak menggandakan. Periksa garis luar di plan sebelum solid dibangun.
+
+## 333. Pit Studio 0.1.14 — demo berpatokan pada satu pit final
+
+- **Pit final demo satu mangkok:** urat cabang dibuang karena block model hanya punya bijih di satu sisi; bijih block model fiktif kini tepat di bawah pit (24 bench, ±8,89 juta m³, 7,18 jt t ore @ 1,54 g/t, SR 0,85 BCM/t).
+- **Bab J–P** (Pit Schedule, Grade × Tonnage, blok tambang, fitur baru, antarmuka, laporan block model) memakai pit final bab B. Bab I (pit dua lantai segi enam) hanya contoh desain dan tidak dipakai bab lain.
+- Tutorial PDF, PDF Tentang (7 gambar) dan video demo dibuat ulang.
+- **Diketahui belum rapi:** bab F–H (edit pit hasil impor: push back, Play-Doh) masih menghasilkan garis silang pada bentuk pit baru; satu gambar Tentang (menu klik kanan) masih memakai pit contoh segi enam.

@@ -3,8 +3,8 @@
    kategori ore (Oxide / Sulfide dari atribut block model) · sayat horizontal di RL saat mendigit dasar pit.
    Gaya sama dengan bab O: angka diketik, kursor berjalan ke tiap tombol, kamera selalu bertransisi. Data seluruhnya fiktif. */
 DMCH.push({id:'P',nm:'Laporan block model: batas poligon / string 3D / blok mining, kategori ore, sayat di RL',run:async()=>{
- const ok=()=>{try{return !!RES&&TP.some(t=>/topo_latihan_dua_lantai/.test(t.nm))&&!!GT.file;}catch(_){return false;}};
- if(!ok()){await dmCap('Laporan block model','Menyiapkan pit latihan','Memakai topografi & pit dua lantai fiktif dari bab I + block model fiktif — dijalankan cepat lebih dulu.');const sp=DMO.spd,cp0=dmCap,sh=dmShot;DMO.spd=60;dmCap=async()=>{};dmShot=async()=>{};try{await window.__PS3.demo.prepK();}finally{DMO.spd=sp;dmCap=cp0;dmShot=sh;}}
+ const ok=()=>{try{return !!RES&&dmPfOk()&&!!GT.file;}catch(_){return false;}};
+ if(!ok()){await dmCap('Laporan block model','Menyiapkan pit latihan','Memakai topografi & pit final fiktif dari bab B + block model fiktif — dijalankan cepat lebih dulu.');const sp=DMO.spd,cp0=dmCap,sh=dmShot;DMO.spd=60;dmCap=async()=>{};dmShot=async()=>{};try{await window.__PS3.demo.prepK();}finally{DMO.spd=sp;dmCap=cp0;dmShot=sh;}}
  let GK=0;const guard=async f=>{GK++;if(window.__PONLY&&!window.__PONLY.includes(GK))return;try{await f();}catch(e){if(e===DMO_STOP||e===DMO_SKIP)throw e;console.warn('demo P',e);}};
  const see=async e=>{try{if(typeof e==='string')e=document.querySelector(e);if(e){e.scrollIntoView({block:'center'});await dW(350);}}catch(x){if(x===DMO_STOP||x===DMO_SKIP)throw x;}};
  /* tunggu laporan selesai dihitung (waktu nyata, tidak ikut kecepatan demo) */
@@ -20,7 +20,7 @@ DMCH.push({id:'P',nm:'Laporan block model: batas poligon / string 3D / blok mini
  if(MODE==='edit'){try{$('tabs').querySelector('[data-t="design"]').click();}catch(_){}await dW(500);}
 
  /* ---- 1. laporan desain + batas poligon digit ---- */
- await guard(async()=>{off();gtOpen(true);dmWin('bmw');win();await camL([600950,9200950,235,1750,0.6],1400);await dW(600);
+ await guard(async()=>{off();gtOpen(true);dmWin('bmw');win();await camL([...DP(0,-50),235+HXZ,1080,0.6],1400);await dW(600);
   await dmCap('P · Laporan block model','Laporan desain','Jendela Block model → Laporan desain: ton & kadar per kelas, waste, SR per bench — untuk SELURUH desain yang dipilih.');
   await see('#gdgo');await dmClick('#gdgo');await rep();await see('#gdtb');await dW(1400);await dmShot('P01_laporan_desain',['#bmw']);
   await dmCap('P · Batas poligon','Digit poligon','Seperti constraint di Surpac: laporan dibatasi poligon yang didigit saat itu. Blok dihitung bila pusatnya di dalam poligon. Jendela jadi tembus-klik selama mendigit.');
@@ -32,7 +32,7 @@ DMCH.push({id:'P',nm:'Laporan block model: batas poligon / string 3D / blok mini
   await dmClick('#gpdel');await rep();await dW(600);});
 
  /* ---- 2. pilih string yang tampil di 3D ---- */
- await guard(async()=>{off();gtOpen(true);dmWin('bmw');win();await camL([600950,9200950,232,1650,0.66],1300);
+ await guard(async()=>{off();gtOpen(true);dmWin('bmw');win();await camL([...DP(0,-50),232+HXZ,1020,0.66],1300);
   await dmCap('P · Batas dari string','Pilih string di 3D','String yang sudah tampil — crest / toe, garis potong topo, blok tambang, pit impor — bisa langsung ditunjuk sebagai batas. Kursor menyorot kuning; Ctrl+klik menambah / melepas.');
   await see('#gppk');await dmClick('#gppk');await dW(500);let done=false;
   const S=(RES&&RES.S||[]).filter(s=>s.pts&&s.pts.length>12).sort((a,b)=>gpArea(b.pts)-gpArea(a.pts));
@@ -41,7 +41,7 @@ DMCH.push({id:'P',nm:'Laporan block model: batas poligon / string 3D / blok mini
   await rep();await see('#gpst');await dW(1600);await dmShot('P06_laporan_dalam_string',['#bmw']);await dmClick('#gppk');await dW(400);await dmClick('#gpdel');await rep();});
 
  /* ---- 3. blok mining dari berkas .str ---- */
- await guard(async()=>{off();gtOpen(true);dmWin('bmw');win();await camL([600950,9200960,235,1800,0.6],1300);
+ await guard(async()=>{off();gtOpen(true);dmWin('bmw');win();await camL([...DP(0,-50),235+HXZ,1120,0.6],1300);
   await dmCap('P · Blok mining','Impor poligon blok (.str / .dxf)','Berkas berisi banyak poligon (blok / strip mining) tampil di 3D berlabel nomor string. Klik DI DALAM blok yang mau dihitung sisa cadangannya; Ctrl+klik menambah blok.');
   const L=['blok_mining_fiktif, 26-Nov-26, , data latihan fiktif','0, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000'],B=[];for(let i=0;i<4;i++){const sw=Math.round(BB.w/4),x0=Math.round(BB.x0)+i*sw,ya=Math.round(BB.y0-20),yb=Math.round(BB.y1+20),r=[[x0,ya],[x0+sw,ya],[x0+sw,yb],[x0,yb]];B.push(r);for(const p of r.concat([r[0]]))L.push((i+1)+', '+p[1].toFixed(3)+', '+p[0].toFixed(3)+', 100.000, ');L.push('0, 0.000, 0.000, 0.000,');}L.push('0, 0.000, 0.000, 0.000, END');
   await see('#gpimb');await dmPoint('#gpimb',700);dmRip();await gpImport(new File([L.join('\n')+'\n'],'blok_mining_fiktif.str'));await rep();await dW(1500);await dmShot('P07_blok_mining_tampil');
@@ -62,15 +62,15 @@ DMCH.push({id:'P',nm:'Laporan block model: batas poligon / string 3D / blok mini
   try{GT.cats=[{nm:'Oxide',lo:'',hi:0.8},{nm:'Sulfide',lo:0.8,hi:''}];const c=$('gtsfo');if(c&&c.checked){c.checked=false;c.dispatchEvent(new Event('change'));}if(kd)kd.open=false;}catch(_){}await rep();});
 
  /* ---- 5. sayat horizontal di RL saat mendigit dasar pit ---- */
- await guard(async()=>{off();winBack();gtOpen(false);dmWin();await dmCam([600950,9200950,235,1050,0.62],1300);
+ await guard(async()=>{off();winBack();gtOpen(false);dmWin();await dmCam([...DP(0,-50),235+HXZ,650,0.62],1300);
   await dmCap('P · Dasar pit','Sayat di RL saat mendigit','Seperti di Surpac: saat mendigit poligon dasar, centang "Sayat di RL" — semua yang di atas elevasi dasar dipotong, block model terlihat sebagai irisan mendatar, titik digit jatuh tepat di RL itu.');
   let b3=false;try{b3Show(true);await b3Run();b3=true;const w=$('b3w');if(w)w.style.display='none';}catch(e){console.warn('demo P b3',e);}await dRaw(1200);
-  const rl=$('srl'),v0=rl.value,base0=BASE?BASE.z:null;rl.value='220';digStart('poly');await dW(900);await dmShot('P11_digit_tanpa_sayat');
-  await dmClick('#dgsl');await dW(1500);await dmCam([BB.x0+BB.w*.3,BB.y0+BB.h*.3,220,620,0.95],1600);await dW(900);await dmShot('P12_sayat_RL_220');
-  for(const q of [[BB.x0+BB.w*.14,BB.y0+BB.h*.12],[BB.x0+BB.w*.30,BB.y0+BB.h*.26],[BB.x0+BB.w*.24,BB.y0+BB.h*.36],[BB.x0+BB.w*.08,BB.y0+BB.h*.22]]){const px=gpPx(q[0],q[1],220);if(px){await dmMove(px[0],px[1],650);dmRip();DG.pts.push([q[0],q[1],220]);digDraw();await dW(420);}}
-  await dW(900);await dmShot('P13_digit_di_bidang_RL');rl.value='210';try{dslApply();}catch(_){}await dW(1600);await dmShot('P14_sayat_RL_210');
+  const rl=$('srl'),v0=rl.value,base0=BASE?BASE.z:null;rl.value='280';digStart('poly');await dW(900);await dmShot('P11_digit_tanpa_sayat');
+  await dmClick('#dgsl');await dW(1500);await dmCam([BB.x0+BB.w*.3,BB.y0+BB.h*.3,280,620,0.95],1600);await dW(900);await dmShot('P12_sayat_RL_220');
+  for(const q of [[BB.x0+BB.w*.14,BB.y0+BB.h*.12],[BB.x0+BB.w*.30,BB.y0+BB.h*.26],[BB.x0+BB.w*.24,BB.y0+BB.h*.36],[BB.x0+BB.w*.08,BB.y0+BB.h*.22]]){const px=gpPx(q[0],q[1],280);if(px){await dmMove(px[0],px[1],650);dmRip();DG.pts.push([q[0],q[1],280]);digDraw();await dW(420);}}
+  await dW(900);await dmShot('P13_digit_di_bidang_RL');rl.value='270';try{dslApply();}catch(_){}await dW(1600);await dmShot('P14_sayat_RL_210');
   digStop();DSL.on=false;rl.value=v0;if(BASE&&base0!==null)BASE.z=base0;try{if(b3){const c=$('b3on');if(c&&c.checked)c.click();b3Show(false);}}catch(_){}await dW(600);});
 
- off();winBack();try{gtOpen(false);}catch(_){}dmWin();await dmCam([600950,9200950,240,1300,0.55],1400);
+ off();winBack();try{gtOpen(false);}catch(_){}dmWin();await dmCam([...DP(0,-50),240+HXZ,810,0.55],1400);
  await dmCap('P · Selesai','Pembaruan 26 November','Laporan block model dibatasi poligon digit / string 3D / blok mining (.str) · di dalam / di luar · kategori ore · sayat di RL saat mendigit dasar pit.');await dW(2500);
 }});
