@@ -5,7 +5,8 @@
    - Ditempel pada permukaan topografi: memakai segitiga mesh topografi yang sama (relief persis sama) dan dikalikan hillshade
      topografi (arah / tinggi matahari & kekuatan dari Tampilan → Warna topografi), jadi lereng dan teras tetap terbaca.
    - Tiap ortofoto: tampil / sembunyi, transparansi, shading hidup / mati, hapus. Juga muncul di panel Lapisan.
-   - Tidak ikut tersimpan di file project (ukuran gambar); impor ulang setelah membuka project. */
+   - Seperti di Ore Works: ikut tergambar di Layout peta (ortoPeta) dan ikut tersimpan di file project (orSave / orRestore;
+     gambar disimpan sebagai JPEG ≤ 4096 px, jadi file project membesar). Garis kontur topografi tetap tampil di atas foto. */
 const ORT=[];
 function orWorld(t){const v=String(t).split(/[\s,;]+/).filter(x=>x!=='').map(Number);if(v.length<6||v.slice(0,6).some(x=>!isFinite(x)))throw new Error('world file tidak sah (butuh 6 angka)');return v.slice(0,6);}
 function orLoadImg(src){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error('gambar tidak bisa dibaca browser (pakai JPG / PNG / WebP)'));im.src=src;});}
@@ -36,8 +37,14 @@ function orMesh(o,s){if(!s||!s.mesh||!s.g)return 0;const g0=s.mesh.geometry,P=g0
   let m=1;if(o.shade){let nx=N.getX(i),ny=N.getY(i)/vx,nz=N.getZ(i);const L=Math.hypot(nx,ny,nz)||1;if(ny<0){nx=-nx;ny=-ny;nz=-nz;}const d=Math.max(0,(nx*sx+ny*sy+nz*sz)/L);m=Math.min(1,(1-k+k*(0.3+0.75*d))*1.12);}col[i*3]=col[i*3+1]=col[i*3+2]=m;}
  const src=g0.index?g0.index.array:null,nt=(src?src.length:n)/3,I=[];for(let t=0;t<nt;t++){const a=src?src[t*3]:t*3,b=src?src[t*3+1]:t*3+1,c=src?src[t*3+2]:t*3+2;if(ins[a]&&ins[b]&&ins[c])I.push(a,b,c);}if(!I.length)return 0;
  const g=new THREE.BufferGeometry();g.setAttribute('position',P);g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setIndex(I);
- const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:o.tex,vertexColors:true,transparent:true,opacity:o.op,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));m.renderOrder=1;m.visible=o.on;s.g.add(m);o.m.push(m);return I.length/3;}
+ const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:o.tex,vertexColors:true,transparent:true,opacity:o.op,side:THREE.DoubleSide,/* offset sama dengan mesh topografi → garis kontur tetap tampil di atas foto */polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));m.renderOrder=1;m.visible=o.on;s.g.add(m);o.m.push(m);return I.length/3;}
 function orSync(){for(const o of ORT){orDrop(o);o.tri=0;for(const s of TP)try{o.tri+=orMesh(o,s);}catch(e){console.warn('ortofoto',e);}}}
+/* disalin dari Ore Works */
+function orSrc(im){const lim=4096,k=Math.min(1,lim/Math.max(im.width,im.height)),cn=document.createElement('canvas');cn.width=Math.round(im.width*k);cn.height=Math.round(im.height*k);cn.getContext('2d').drawImage(im,0,0,cn.width,cn.height);return cn.toDataURL('image/jpeg',0.85);}
+/* peta (Layout): ortofoto sebagai latar — disalin dari Ore Works */
+function ortoPeta(x,X,Y){for(const o of ORT){if(!o.on||!o.img)continue;const [A,D2,B,E2,C2,F]=o.aff,sx=X(1)-X(0),sy=Y(1)-Y(0);x.save();x.globalAlpha=o.op;x.transform(sx*A,sy*D2,sx*B,sy*E2,X(C2-A/2-B/2),Y(F-D2/2-E2/2));x.drawImage(o.img,0,0,o.w,o.h);x.restore();}}
+function orSave(){return ORT.map(o=>{if(!o.src)try{o.src=orSrc(o.img);}catch(_){}return {nm:o.nm,src:o.src,w:o.w,h:o.h,aff:o.aff,op:o.op,on:o.on,shade:o.shade,full:o.full};}).filter(q=>q.src);}
+async function orRestore(list){while(ORT.length)orDel(ORT[0]);for(const q of list||[]){try{const im=await orLoadImg(q.src);orAdd(Object.assign({},q,{img:im,m:[]}));}catch(e){}}orList();try{legend();}catch(_){}}
 function orAdd(o){o=Object.assign({on:true,op:1,shade:true,m:[]},o);o.tex=o.img instanceof HTMLCanvasElement?new THREE.CanvasTexture(o.img):new THREE.Texture(o.img);o.tex.needsUpdate=true;o.tex.minFilter=THREE.LinearFilter;o.tex.generateMipmaps=false;ORT.push(o);orSync();return o;}
 function orDel(o){orDrop(o);try{o.tex.dispose();}catch(_){}const i=ORT.indexOf(o);if(i>=0)ORT.splice(i,1);}
 async function orFiles(fs){const msg=[],ext=f=>(f.name.split('.').pop()||'').toLowerCase(),base=f=>f.name.replace(/\.[^.]+$/,'').toLowerCase();
@@ -68,10 +75,10 @@ function orOpen(){const w=orWin();orList();winShow(w,true);}
  d.innerHTML='<input type="checkbox"'+(o.on?' checked':'')+'><i style="background:linear-gradient(135deg,#5b7a3a,#b79a6a 60%,#8aa0ad)"></i><span class="t" title="'+esc(o.nm)+'">Ortofoto · '+esc(o.nm)+'</span><button class="x" title="Hapus">&#10005;</button>';
  d.querySelector('input').onchange=e=>{o.on=e.target.checked;for(const m of o.m)m.visible=o.on;orList();};d.querySelector('button').onclick=()=>{orDel(o);orList();legend();};el.appendChild(d);}}catch(_){}return r;};}
 {const _p=pjReset;pjReset=function(){try{while(ORT.length)orDel(ORT[0]);orList();}catch(_){}return _p.apply(this,arguments);};}
-try{window.__PS3.orto={open:orOpen,files:orFiles,list:()=>ORT.map(o=>({nm:o.nm,w:o.w,h:o.h,tri:o.tri,on:o.on,aff:o.aff}))};}catch(_){}
+try{window.__PS3.orto={open:orOpen,files:orFiles,save:()=>orSave().map(q=>[q.nm,q.src.length]),list:()=>ORT.map(o=>({nm:o.nm,w:o.w,h:o.h,tri:o.tri,on:o.on,aff:o.aff}))};}catch(_){}
 /* ---------- Demo bab S ---------- */
 /* ortofoto fiktif untuk demo: dibuat dari topografi latihan (warna lahan + tekstur + jalan), bukan foto nyata */
-function orDemoImg(){const w=900,h=700,px=1.4,c0=DP(0,-60),E0=c0[0]-w*px/2,N1=c0[1]+h*px/2,cn=document.createElement('canvas');cn.width=w;cn.height=h;const cx=cn.getContext('2d'),im=cx.createImageData(w,h);let sd=7;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;},nz=new Float32Array(w*h);for(let i=0;i<w*h;i++)nz[i]=rnd();
+function orDemoImg(){/* */const w=900,h=700,px=1.4,c0=DP(0,-60),E0=c0[0]-w*px/2,N1=c0[1]+h*px/2,cn=document.createElement('canvas');cn.width=w;cn.height=h;const cx=cn.getContext('2d'),im=cx.createImageData(w,h);let sd=7;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;},nz=new Float32Array(w*h);for(let i=0;i<w*h;i++)nz[i]=rnd();
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const z=topoZ(E0+(i+0.5)*px,N1-(j+0.5)*px),t=isFinite(z)?Math.max(0,Math.min(1,(z-250)/130)):0.5,n=(nz[j*w+i]+nz[(j>>2<<2)*w+(i>>2<<2)]*2+nz[(j>>4<<4)*w+(i>>4<<4)]*3)/6,q=(j*w+i)*4;im.data[q]=70+t*95+n*42;im.data[q+1]=104+t*40+n*42;im.data[q+2]=52+t*45+n*30;im.data[q+3]=255;}
  cx.putImageData(im,0,0);cx.strokeStyle='rgba(214,196,160,.95)';cx.lineWidth=5;cx.beginPath();cx.moveTo(0,h*0.16);cx.bezierCurveTo(w*0.3,h*0.05,w*0.55,h*0.3,w,h*0.22);cx.stroke();cx.lineWidth=3.5;cx.beginPath();cx.moveTo(w*0.12,h);cx.bezierCurveTo(w*0.2,h*0.7,w*0.1,h*0.4,w*0.3,h*0.12);cx.stroke();
  return {nm:'ortofoto_fiktif.png',img:cn,w,h,aff:[px,0,0,-px,E0+px/2,N1-px/2],full:w+'×'+h+' px · fiktif'};}
@@ -85,5 +92,5 @@ try{DMCH.push({id:'S',nm:'Ortofoto: foto udara di atas topografi, tetap dengan s
  await dmCap(S,'Shading dan relief tetap ada','Foto mengikuti relief topografi dan dikalikan hillshade (arah matahari dari Tampilan → Warna topografi), jadi lereng tetap terbaca dari sudut miring.');
  await dmCam([...DP(60,-40),300,560,1.0],1700);await dW(1800);await dmShotL('X02_relief',S,'Shading dan relief','Dari sudut miring foto mengikuti bentuk lahan. Centang "shading" mematikan / menghidupkan hillshade; penggeser mengatur transparansi.');
  await dmCap(S,'Shading mati / hidup','Tanpa shading foto tampak datar; dengan shading lereng dan punggungan kembali jelas.');{const c=document.querySelector('#orl [data-k=shade]');if(c){await dmClick(c);await dW(1700);const c2=document.querySelector('#orl [data-k=shade]');if(c2){await dmClick(c2);await dW(1500);}}}
- await dmCap('Selesai','Ortofoto','Ortofoto menjadi lapisan sendiri (tampil / sembunyi / hapus) dan tidak ikut tersimpan di file project — impor ulang setelah membuka project.');await dW(2500);}
+ await dmCap('Selesai','Ortofoto','Ortofoto menjadi lapisan sendiri (tampil / sembunyi / hapus), ikut tergambar di Layout peta, dan ikut tersimpan di file project.');await dW(2500);}
  finally{try{if(o)orDel(o);orList();legend();}catch(_){}dmWin();}}});}catch(e){console.warn('demo S',e);}
