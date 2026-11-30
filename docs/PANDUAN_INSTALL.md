@@ -6236,3 +6236,11 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 - **Bab E (lantai bertingkat)** ditandai *contoh desain lain* (pit terpisah di lereng), seperti bab I; tidak dipakai bab lain.
 - **Bab H (Layout peta)** bila dijalankan sendiri kini memetakan pit final.
 - Semua bab fitur (C, D, F–H, J–R) berpatokan pada pit final bab B; bab A = persiapan, bab B = membuat pit final.
+
+## 342. Pit Studio 0.1.21 — Rainbow kelas sendiri, ortofoto, Layout peta gaya peta tambang
+
+- **Rainbow Contour → Kelas sendiri (diskret):** pilih *Kelas sendiri*, ketik batas kelas dipisah koma (mis. `10, 25, 50, 75`). Tiap kelas satu warna; klik kotak warna di tabel untuk menggantinya.
+- **File → Ortofoto:** impor gambar JPG / PNG bersama world file-nya (.jgw / .pgw / .wld), atau GeoTIFF (.tif, dengan tag georeferensi atau .tfw). Foto ditempel pada permukaan topografi, mengikuti relief dan dikalikan hillshade; tiap ortofoto punya centang tampil, shading, transparansi, hapus. Tidak ikut tersimpan di file project.
+- **Layout peta** bergaya peta tambang: garis tepi lembar, grid dengan tanda silang dan angka koordinat di keempat tepi, blok judul berisi orientasi & skala, legenda (termasuk legenda Rainbow), parameter desain, catatan, nama perusahaan / proyek, Dibuat / Diperiksa / Disetujui, tanggal, skala, dan nomor gambar. Isian baru: Diperiksa, Disetujui, Perusahaan / proyek, No. gambar.
+- **Demo:** bab Q mendapat langkah kelas sendiri; bab S memperagakan ortofoto (fiktif) di atas pit final.
+- **Belum:** ortofoto di Layout peta dan di sayatan.
