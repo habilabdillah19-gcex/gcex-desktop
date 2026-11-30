@@ -584,7 +584,7 @@ input,select{border-color:#b8c4d6!important}input:focus,select:focus{outline:1px
  </div>
 </div>
 
-<script>window.GCEX_VER='0.1.16';</script>
+<script>window.GCEX_VER='0.1.17';</script>
 <script>/**
  * @license
  * Copyright 2010-2021 Three.js Authors
@@ -17289,7 +17289,7 @@ function rbWin(){let w=$('rbw');if(w)return w;w=document.createElement('div');w.
  '<div class="fl"><button class="pri" id="rbgo">&#9654; Hitung &amp; tampilkan</button><button class="sm" id="rbpng" disabled>&#8681; PNG</button><button class="sm" id="rbly" disabled title="Raster dan legendanya ikut tergambar di Layout peta (cetak / PDF)">Layout peta</button><button class="sm" id="rbdel" disabled>Hapus</button></div>'+
  '<div id="rbres"></div></div>';
  const iw=$('iw');(iw&&iw.parentNode?iw.parentNode:document.body).insertBefore(w,iw||null);
- w.querySelector('.x').onclick=()=>winShow(w,false);
+ w.querySelector('.x').onclick=()=>winShow(w,false);/* jendela dibuat belakangan: pasang geser / lepas-tambat seperti jendela lain */try{flDrag(w);}catch(_){}try{dockInit();}catch(_){}
  const run=()=>{RB.a=$('rba').value;RB.b=$('rbb').value;RB.step=+$('rbst').value||5;RB.tol=+$('rbtl').value||0;RB.cell=+$('rbcl').value||0;const e=$('rbres');try{rbCalc();rbMesh();RB.on=true;if(RB.g)RB.g.visible=true;e.innerHTML=rbLegendHtml();}catch(err){rbClear();e.innerHTML='<div class="warn">&#9888; '+esc(err.message)+'</div>';}rbBtn();legend();};
  $('rbgo').onclick=run;$('rbsw').onclick=()=>{const a=$('rba').value;$('rba').value=$('rbb').value;$('rbb').value=a;if(RB.res)run();};
  $('rbop').oninput=e=>{RB.op=+e.target.value;if(RB.g)RB.g.material.opacity=RB.op;};$('rbdr').onchange=e=>{RB.drape=e.target.checked;rbMesh();};$('rbpng').onclick=rbPng;$('rbdel').onclick=()=>{rbClear();$('rbres').innerHTML='';rbBtn();legend();};

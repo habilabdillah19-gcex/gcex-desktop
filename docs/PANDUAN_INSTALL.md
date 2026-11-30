@@ -6213,3 +6213,7 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 - **Demo bab Q:** Bantuan → Demo → bab Q memperagakan topografi sebelum − sesudah, tombol Tukar, topografi aktual − pit final (sisa galian / overcut), drape, dan Layout peta.
 - **Tutorial PDF** mendapat bab Q (5 langkah bergambar).
 - **Belum:** terjemahan EN / ES / SU untuk Rainbow Contour.
+
+## 338. Pit Studio 0.1.17 — jendela Rainbow Contour bisa digeser
+
+- Jendela Rainbow Contour kini berperilaku seperti jendela lain: tertambat di panel kanan; tombol **⇱** di kepalanya melepas jadi jendela mengambang yang bisa diseret, **✕** menutup.
