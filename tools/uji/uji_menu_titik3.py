@@ -44,6 +44,9 @@ def jalan(html, nama):
         pg.goto(P); pg.wait_for_timeout(1500); pg.wait_for_function("window.DLAT && DLAT.siap", timeout=90000)
         pg.evaluate("document.getElementById('dlatBtn').click()"); pg.wait_for_timeout(3000)
         pg.wait_for_function("!DLAT.busy", timeout=900000); pg.wait_for_timeout(2500)
+        # 0.24.122: jalur Lanjutan terkonfirmasi = fokus estimasi (Struktur Geologi tidak tampil); uji ini memeriksa menu Struktur,
+        # jadi jalur dibuat "perlu konfirmasi" seperti proyek lama
+        pg.evaluate("window.JLR&&JLR.terapkan&&(JLR.tebak=true,JLR.terapkan())")
         pg.evaluate("PT.render(true)"); pg.locator("#ptree .ptr[data-id='proj']").click(button="right"); pg.wait_for_timeout(300)
         H["klikKanan"] = pg.evaluate("!!document.getElementById('ptMenu')"); pg.keyboard.press("Escape"); pg.mouse.move(900, 500)
         pg.evaluate("PT.select('proj')"); pg.wait_for_timeout(300)

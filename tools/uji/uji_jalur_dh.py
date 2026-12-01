@@ -7,7 +7,7 @@
    bxDlg / mdImport(geo) / uiTab('Wf') ditolak (data tidak masuk), tombol kerangka AOI tetap ada, jalur tersimpan
    di pekerjaan proyek; "Jadikan jalur Lanjutan" membuka pintu wireframe dan tercatat di jejak.
 3. Jalur Lanjutan (wireframe + block model): BM CSV masuk dari halaman pembuka & ditandai "acuan"; wireframe masuk;
-   serap -> domain "diserap"; kunci eksak -> "acuan eksak" dan domain eksak tidak ikut Autorun Wireframe;
+   serap DITOLAK (0.24.122: Lanjutan = fokus estimasi); kunci eksak tetap; domain eksak tidak ikut Autorun Wireframe;
    acuan yang objeknya ada tidak bisa dimatikan; Kembali ke nol ditolak.
 4. Proyek lama tanpa jalur: ditebak dari isinya (lanjut bila ada wireframe / BM acuan), tanda perlu konfirmasi.
 5. Demo data latihan: jalur Lanjutan (wireframe + block model) tanpa memblokir alur Demo.
@@ -97,8 +97,8 @@ with sync_playwright() as pw:
     b = {"awal": pg.evaluate(TREE)}
     b["aksi"] = pg.evaluate("""(async function(){var F=%s,W=function(ms){return new Promise(function(r){setTimeout(r,ms);});},o={};
       await mdImport({files:[await F('QV_Lensa2_Leapfrog.obj')],value:''},'geo');o.wf=MD.models.length;
-      WFX.o={mi:0,sp:0,nama:'QV_Lensa2'};var r0=wfSerap();if(r0&&r0.then)await r0;for(var k=0;k<60&&!GM.doms.length;k++)await W(500);await W(1500);
-      var d0=GM.doms[0];gmAddDom('QV_Eksak');var d1=GM.doms[GM.doms.length-1];wfxPakai(d1.id,MD.models[0].name);await W(500);
+      WFX.o={mi:0,sp:0,nama:'QV_Lensa2'};var r0=wfSerap();if(r0&&r0.then)await r0;await W(3000);o.serapDitolak=!GM.doms.length;
+      gmAddDom('QV_Eksak');var d1=GM.doms[GM.doms.length-1];wfxPakai(d1.id,MD.models[0].name);await W(500);
       o.arWf=arWfDoms().map(function(d){return d.name;});o.doms=GM.doms.map(function(d){return d.name+(d.wfx?'*':'');});
       JLR.setAcuan('wf',false);o.wfTetap=JLR.acuan.wf;JLR.keNol();o.nolDitolak=JLR.mode==='lanjut';JLR.dlgTutup();
       o.meFromGs=!!(window.meFromGs&&meFromGs._jlr);o.bmV=BXV.length;return o;})()""" % FILE)
@@ -108,7 +108,8 @@ with sync_playwright() as pw:
     if not any("acuan" == v.split(" · ")[-1] for v in w["badges"].values()): salah.append("versi block model acuan tidak ditandai: %s" % w["badges"])
     x = b["aksi"]; bd = b["akhir"]["badges"]
     if x["wf"] != 1 or "QV_Eksak" in x["arWf"] or not x["wfTetap"] or not x["nolDitolak"] or not x["meFromGs"]: salah.append("aksi lanjutan: %s" % x)
-    if "acuan eksak" not in bd.get("QV_Eksak", "") or "diserap" not in bd.get("QV_Lensa2", ""): salah.append("tanda domain: %s" % bd)
+    # 0.24.122: jalur Lanjutan = fokus estimasi; Serap (rekonstruksi RBF) ditolak, node Geomodeller tidak tampil (uji_fokus_lanjut_dh.py)
+    if not x.get("serapDitolak") or "QV_Eksak*" not in x["doms"]: salah.append("serap harus ditolak, domain eksak tetap: %s" % x)
     if err: salah.append("galat halaman (lanjut): %s" % err[:3])
 
     # ---------- 4: proyek lama tanpa jalur (SA.go tanpa pilihan, lalu applyWork tanpa w.jalur) ----------

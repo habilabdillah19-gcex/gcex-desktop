@@ -6269,3 +6269,14 @@ Untuk menjawab pertanyaan "di mana penampang ini berada?". **Semua penanda mati 
 - **Filter tampilan block model:** operator ≥, >, =, ≤, < (contoh: `est_type = 1` untuk menampilkan blok yang diestimasi saja).
 - **sb_frac** (proporsi volume blok perbatasan) tidak lagi hilang setelah Model Estimation dijalankan sesudah sub-blocking.
 
+## 346. Drillhole 0.24.122 — jalur Lanjutan berfokus pada estimasi
+
+Pemodelan solid (eksplisit dan implisit) dikerjakan di **Ore Works**; GC-Ex Drillhole di jalur **Lanjutan** kini hanya menerima solid itu dan mengestimasi.
+
+- **Yang tidak lagi tampil di jalur Lanjutan:** Geomodeller Vein System, Geomodeller Stratified-Laterite, Struktur Geologi, Peta (Mapping), *Serap wireframe*, dan Autorun Wireframe. Data lama di menu-menu itu tetap tersimpan di proyek, hanya menunya yang tidak tampil.
+- **Membuat domain:** import solid di node **Import Wireframe Geologi**, lalu tombol ⋯ berkasnya › **Jadikan domain (batas eksak)**. Interval bor di dalam wireframe di-flag otomatis; domain langsung muncul di node Model Estimation (ganti nama / hapus domain dari tombol ⋯ di sana).
+- **Memperbarui solid (mis. setelah bor baru dimodelkan ulang di Ore Works):** tombol ⋯ berkas wireframe › **Ganti wireframe ini dengan berkas terbaru…**, atau cukup import berkas bernama sama dan jawab *OK* saat ditanya. Domain dan riwayat run dipertahankan, sehingga **Jalankan** berikutnya hanya menghitung blok yang terpengaruh (blok yang baru masuk solid, blok yang keluar kembali ke nilai block model acuan).
+- **Bor baru (upsert):** sebelum estimasi, flag interval domain eksak disegarkan otomatis, jadi lubang baru di dalam wireframe ikut dihitung juga pada *Hard boundary*.
+- **Tidak berubah:** jalur **Mulai dari nol** (semua alat pemodelan tetap ada), proyek lama yang jalurnya masih bertanda *perlu konfirmasi* (alat pemodelan baru hilang setelah jalur dikonfirmasi), dan Demo tur.
+- Acuan wireframe selalu menyala di jalur Lanjutan.
+

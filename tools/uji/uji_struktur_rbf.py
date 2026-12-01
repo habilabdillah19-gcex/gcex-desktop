@@ -40,6 +40,9 @@ def jalan(html):
         pg.goto(P); pg.wait_for_timeout(1500); pg.wait_for_function("window.DLAT && DLAT.siap", timeout=90000)
         pg.evaluate("document.getElementById('dlatBtn').click()"); pg.wait_for_timeout(3000)
         pg.wait_for_function("!DLAT.busy", timeout=900000); pg.wait_for_timeout(2500)
+        # 0.24.122: jalur Lanjutan terkonfirmasi = fokus estimasi (alat pemodelan tidak tampil); uji ini memeriksa alat pemodelan,
+        # jadi jalur dibuat "perlu konfirmasi" seperti proyek lama (uji_fokus_lanjut_dh.py memeriksa penyaringannya)
+        pg.evaluate("window.JLR&&JLR.terapkan&&(JLR.tebak=true,JLR.terapkan())")
         r = pg.evaluate(JS); ctx.close()
     srv.terminate(); return r
 

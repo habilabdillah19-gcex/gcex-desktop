@@ -12735,8 +12735,8 @@ function ogFanDraw() {
     d.wfx = nama; WFX.c = {};
     alert('Domain "' + d.name + '" sekarang memakai wireframe "' + nama + '" sebagai batas EKSAK' +
           (V ? ' (volume ' + N(V) + ' m³)' : '') + '.\n\n' +
-          'Bentuknya milik software asalnya (Leapfrog / Surpac): tidak bisa diedit di GC-Ex dan TIDAK berubah saat ada bor baru. ' +
-          'Untuk domain yang bisa diedit dan ikut diperbarui, pakai "Serap wireframe".');
+          'Bentuknya milik software asalnya (Ore Works / Leapfrog / Surpac): tidak bisa diedit di GC-Ex dan TIDAK berubah saat ada bor baru. ' +
+          (window.JLR && JLR.fokus && JLR.fokus() ? 'Untuk memperbaruinya, import solid terbaru lalu pilih "Ganti wireframe".' : 'Untuk domain yang bisa diedit dan ikut diperbarui, pakai "Serap wireframe".'));
     try { gmDirty(); } catch (e) {}
     try { if (window.PT && PT.render) PT.render(true); } catch (e) {}
   };
@@ -16823,6 +16823,7 @@ Object.assign(OGS_PG, { peta: ogsPgPeta }); Object.assign(OGS_DR, { peta: ogsDrP
     if (JLR.mode === 'lanjut') {
       if (A.wf && !JLR.acuan.wf) { JLR.acuan.wf = true; catat('Acuan wireframe dinyalakan otomatis (ada wireframe di proyek)'); ubah = true; }
       if (A.bm && !JLR.acuan.bm) { JLR.acuan.bm = true; catat('Acuan block model dinyalakan otomatis (ada block model acuan di proyek)'); ubah = true; }
+      if (!JLR.tebak && !JLR.acuan.wf) { JLR.acuan.wf = true; catat('Acuan wireframe dinyalakan: di jalur Lanjutan solid domain diterima sebagai wireframe (Ore Works / Leapfrog / Surpac)'); ubah = true; }
     }
     if (ubah || !diam) JLR.terapkan();
     return ubah;
@@ -16852,6 +16853,7 @@ Object.assign(OGS_PG, { peta: ogsPgPeta }); Object.assign(OGS_DR, { peta: ogsDrP
   css.textContent =
     'body.jlr-nowf #rbWf,body.jlr-nowf #pWf{display:none!important}' +
     'body.jlr-nobm #pBM button[onclick="bxDlg()"],body.jlr-nobm button[onclick="bmAdd()"],body.jlr-nobm button[onclick^="bmAdd("]{display:none!important}' +
+    'body.jlr-fokus #rbGM,body.jlr-fokus #rbMap,body.jlr-fokus #pGM,body.jlr-fokus #pMap,body.jlr-fokus #pSL,body.jlr-fokus #pFLT,body.jlr-fokus #pWf .g2.f,body.jlr-fokus #wfTools{display:none!important}' +
     'body.pt-card #side>#jlrPita:not(#ptPH):not(#ptCard):not(#ptNav){display:flex!important}' +
     '#jlrPita{display:flex;align-items:center;gap:6px;margin:-4px 0 8px;padding:3px 8px;border-radius:6px;font-size:11px;line-height:1.3;cursor:pointer}' +
     '#jlrPita.nol{background:color-mix(in srgb,#2e9e6b 14%,transparent);color:#1f6f4b}' +
@@ -16865,7 +16867,7 @@ Object.assign(OGS_PG, { peta: ogsPgPeta }); Object.assign(OGS_DR, { peta: ogsDrP
     var b = document.body; if (!b) return;
     var lj = JLR.mode === 'lanjut';
     b.classList.toggle('jlr-nol', JLR.mode === 'nol'); b.classList.toggle('jlr-lanjut', lj);
-    b.classList.toggle('jlr-nowf', !JLR.boleh('wf')); b.classList.toggle('jlr-nobm', !JLR.boleh('bm')); b.classList.toggle('jlr-nopar', !JLR.boleh('par'));
+    b.classList.toggle('jlr-nowf', !JLR.boleh('wf')); b.classList.toggle('jlr-nobm', !JLR.boleh('bm')); b.classList.toggle('jlr-nopar', !JLR.boleh('par')); b.classList.toggle('jlr-fokus', JLR.fokus());
     pita(); teks();
     try { if (window.PT && PT.render) PT.render(true); } catch (e) {}
     try { if (JLR.boleh('wf') === false && window.PT && /^wf(\.|$)/.test(String(PT.sel || ''))) PT.select('gm'); } catch (e) {}
@@ -16923,12 +16925,12 @@ Object.assign(OGS_PG, { peta: ogsPgPeta }); Object.assign(OGS_DR, { peta: ogsDrP
       '<button class=ib onclick="JLR.konfirmasi()">Benar, pakai jalur ini</button></div>';
     if (lj) {
       h += '<div class=cmh>Acuan yang dipakai</div><div class=jac>' + JLR.ACUAN.map(function (k) {
-        var kunci = (k === 'wf' && A.wf) || (k === 'bm' && A.bm);
+        var kunci = (k === 'wf' && (A.wf || JLR.fokus())) || (k === 'bm' && A.bm);
         var ket = k === 'wf' ? (A.wf ? ringWf(A) + ' di proyek' : 'belum ada wireframe') :
           k === 'bm' ? (A.bm ? A.bmL.map(function (v) { return E(v.name || (v.src && v.src.name)); }).join(', ') : 'belum ada block model acuan') :
           'parameter dari log Surpac / catatan pendahulu; diisi di Model Estimation';
         return '<label><input type=checkbox ' + (JLR.acuan[k] ? 'checked ' : '') + (kunci ? 'disabled ' : '') + 'onchange="JLR.setAcuan(\'' + k + '\',this.checked)"><span><b>' + E(JLR.NAMA[k]) + '</b><br><span class=hint>' + ket +
-          (kunci ? ' &middot; tidak bisa dimatikan selama objeknya masih ada di proyek' : '') + '</span></span></label>';
+          (kunci ? (k === 'wf' && !A.wf ? ' &middot; selalu menyala di jalur Lanjutan: solid domain diterima sebagai wireframe' : ' &middot; tidak bisa dimatikan selama objeknya masih ada di proyek') : '') + '</span></span></label>';
       }).join('') + '</div>';
       var bisaNol = !A.wf && !A.bm;
       h += '<div class=cmh>Pindah jalur</div><button class=ib ' + (bisaNol ? '' : 'disabled ') + 'onclick="JLR.keNol()">Kembali ke Mulai dari nol</button>' +
@@ -16949,7 +16951,7 @@ Object.assign(OGS_PG, { peta: ogsPgPeta }); Object.assign(OGS_DR, { peta: ogsDrP
   JLR.konfirmasi = function () { JLR.tebak = false; catat('Jalur dikonfirmasi pemakai: ' + JLR.label(JLR.mode) + ringkasAcuan()); JLR.terapkan(); JLR.dlg(); };
   JLR.setAcuan = function (k, v) {
     var A = JLR.ada();
-    if (!v && ((k === 'wf' && A.wf) || (k === 'bm' && A.bm))) { JLR.dlg(); return; }
+    if (!v && ((k === 'wf' && (A.wf || JLR.fokus())) || (k === 'bm' && A.bm))) { JLR.dlg(); return; }
     JLR.acuan[k] = !!v; catat((v ? 'Acuan dinyalakan: ' : 'Acuan dimatikan: ') + JLR.NAMA[k]);
     if (!JLR.ACUAN.some(function (q) { return JLR.acuan[q]; })) catat('Jalur Lanjutan tanpa acuan: semua tahap dibuat baru di GC-Ex');
     JLR.terapkan(); JLR.dlg();
@@ -17025,17 +17027,149 @@ Object.assign(OGS_PG, { peta: ogsPgPeta }); Object.assign(OGS_DR, { peta: ogsDrP
   /* ---------- otomasi: Autorun Wireframe tidak menyentuh domain eksak (batasnya milik acuan) ---------- */
   (function () {
     var f = window.arWfDoms; if (typeof f !== 'function' || f._jlr) return;
-    var g = function () { return (f.apply(this, arguments) || []).filter(function (d) { return !d.wfx; }); };
+    var g = function () { return JLR.fokus() ? [] : (f.apply(this, arguments) || []).filter(function (d) { return !d.wfx; }); };
     g._jlr = 1; window.arWfDoms = g;
+  })();
+
+  /* ================= FOKUS ESTIMASI di jalur Lanjutan (0.24.122, Studio Estimasi tahap A) =================
+     Keputusan pemilik 1 Des 2026: pemodelan = Ore Works; di jalur Lanjutan Drillhole hanya mengestimasi.
+     Yang tidak tampil: Geomodeller Vein (pembangun solid RBF, flag, string), Geomodeller Stratified-Laterite,
+     Struktur Geologi, Peta (Mapping), Serap wireframe, Autorun Wireframe. Solid domain = wireframe impor (batas
+     eksak): "Jadikan domain", dan "Ganti wireframe" untuk memperbaruinya tanpa kehilangan riwayat run.
+     Tidak berlaku selagi jalur masih tebakan (perlu konfirmasi) dan selagi Demo tur berjalan. Jalur nol tidak berubah. */
+  JLR.fokus = function () { return JLR.mode === 'lanjut' && !JLR.tebak && !ok(function () { return !!DM.on; }, false); };
+  function tolakFokus() {
+    var t = 'Di jalur <b>Lanjutan</b>, solid domain tidak dibangun di GC-Ex Drillhole. Buat / perbarui di <b>Ore Works</b> (atau Leapfrog / Surpac), ' +
+      'lalu import di node <b>Import Wireframe Geologi</b> dan pilih <i>Jadikan domain</i> atau <i>Ganti wireframe</i>.';
+    try { if (window.FP && FP.toast) FP.toast(t, true, 9000); else alert(t.replace(/<[^>]+>/g, '')); } catch (e) {}
+  }
+  (function () {
+    var u = window.uiTab; if (typeof u !== 'function' || u._jlrF) return;
+    var g = function (n) { if (/^(GM|Map|SL|FLT)$/.test(n) && JLR.fokus()) { tolakFokus(); return; } return u.apply(this, arguments); };
+    Object.keys(u).forEach(function (k) { g[k] = u[k]; }); g._jlrF = 1; window.uiTab = g; try { uiTab = g; } catch (e) {}
+  })();
+  ['wfSerap', 'wfxDlg'].forEach(function (nm) {
+    var f = window[nm]; if (typeof f !== 'function' || f._jlrF) return;
+    window[nm] = function () { if (JLR.fokus()) { tolakFokus(); return; } return f.apply(this, arguments); }; window[nm]._jlrF = 1;
+  });
+  /* Demo tur memperagakan alat pemodelan: tampil selama tur, tersaring lagi sesudahnya */
+  if (typeof dmStart === 'function' && !dmStart._jlrF) {
+    var _dmS = dmStart, _dmP = dmStop;
+    dmStart = window.dmStart = function () { var r = _dmS.apply(this, arguments); try { JLR.terapkan(); } catch (e) {} return r; }; dmStart._jlrF = 1;
+    dmStop = window.dmStop = function () { var r = _dmP.apply(this, arguments); try { JLR.terapkan(); } catch (e) {} return r; };
+  }
+  var geoM = function () { return ok(function () { return MD.models; }, []); };
+  var domWf = function (nm) { return ok(function () { return GM.doms.filter(function (d) { return d.wfx === nm; }); }, []); };
+  /* flag interval bor domain eksak = interval di dalam wireframenya (dipakai hard boundary & statistik domain).
+     Hanya untuk domain yang dibuat / diganti lewat jalur ini (d.wfxAuto); flag domain lama tidak disentuh. */
+  JLR.wfFlag = function (d) {
+    var mi = -1; geoM().forEach(function (m, i) { if (m.name === d.wfx) mi = i; });
+    if (mi < 0 || !fn('gmWfFlag')) return;
+    var sebelum = JSON.stringify(GM.flags), act = GM.act, nu = GM.und.length;
+    Object.keys(GM.flags).forEach(function (h) { GM.flags[h] = GM.flags[h].filter(function (f) { return f[2] !== d.id; }); if (!GM.flags[h].length) delete GM.flags[h]; });
+    window.WF = window.WF || {}; var sv = { mi: WF.mi, dom: WF.dom, sp: WF.sp, keep: WF.keep, msg: WF.msg };
+    WF.mi = mi; WF.dom = d.id; WF.sp = 0; WF.keep = true;
+    try { gmWfFlag(); } finally { WF.mi = sv.mi; WF.dom = sv.dom; WF.sp = sv.sp; WF.keep = sv.keep; WF.msg = sv.msg; GM.act = act; GM.und.length = Math.min(GM.und.length, nu); }
+    return JSON.stringify(GM.flags) !== sebelum;
+  };
+  JLR.wfDomain = function (i) {
+    var m = geoM()[i]; if (!m || !fn('gmAddDom') || !fn('wfxPakai')) return;
+    if (domWf(m.name).length) return;
+    var nm = String(m.name).replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 30) || 'Domain';
+    var d = gmAddDom(nm); wfxPakai(d.id, m.name);
+    if (d.wfx !== m.name) { GM.doms.splice(GM.doms.indexOf(d), 1); try { gmDirty(true); } catch (e) {} return; }   /* dibatalkan (wireframe bocor) */
+    d.wfxAuto = 1; catat('Domain ' + d.name + ' dibuat dari wireframe "' + m.name + '" (batas eksak)');
+    try { gmDirty(true); } catch (e) {}
+    try { PT.open['me'] = 1; PT.render(true); } catch (e) {}
+    return d;
+  };
+  function ikutWf(nmLama, nmBaru) {
+    var D = domWf(nmLama); try { WFX.c = {}; } catch (e) {}
+    D.forEach(function (d) { d.wfx = nmBaru; d.wfxAuto = 1; try { JLR.wfFlag(d); } catch (e) { console.warn('flag wireframe', e); } });
+    return D;
+  }
+  JLR.wfGanti = async function (i, inp) {
+    var M = geoM(), lama = M[i]; if (!lama) return;
+    var n0 = M.length, nmL = lama.name;
+    JLR._ganti = 1; try { await mdImport(inp, 'geo'); } finally { JLR._ganti = 0; }
+    if (M.length <= n0) return;
+    var baru = M[n0]; baru.col = lama.col; baru.op = lama.op; baru.vis = lama.vis;
+    M.splice(n0, 1); M[i] = baru;
+    var D = ikutWf(nmL, baru.name);
+    catat('Wireframe "' + nmL + '" diganti dengan "' + baru.name + '"' + (D.length ? ' — domain ' + D.map(function (d) { return d.name; }).join(', ') + ' mengikuti (riwayat run dipertahankan)' : ''));
+    try { mdBump(); } catch (e) {} try { gmDirty(true); } catch (e) {} try { PT.render(true); } catch (e) {}
+  };
+  /* impor ulang wireframe BERNAMA SAMA = pembaruan solid: yang lama digantikan, domain & riwayat run tetap */
+  (function () {
+    var f = window.mdImport; if (typeof f !== 'function' || f._jlrF) return;
+    var g = async function (inp, jenis) {
+      var n0 = geoM().length, r = await f.apply(this, arguments);
+      try {
+        if (jenis === 'surf' || JLR._ganti || !JLR.fokus()) return r;
+        var M = geoM(), ganti = [];
+        for (var k = M.length - 1; k >= n0; k--) {
+          var b = M[k]; if (b.jenis === 'surf') continue;
+          var j = -1; for (var q = 0; q < n0; q++) if (M[q].jenis !== 'surf' && M[q].name === b.name) j = q;
+          if (j < 0) continue;
+          if (!confirm('Wireframe "' + b.name + '" sudah ada di proyek.\n\nGantikan yang lama dengan berkas ini? Domain yang terkunci padanya mengikuti bentuk baru; riwayat run dipertahankan, jadi estimasi berikutnya hanya menghitung blok yang terpengaruh.\n\n(Batal = simpan keduanya.)')) continue;
+          b.col = M[j].col; b.op = M[j].op; b.vis = M[j].vis; M.splice(k, 1); M[j] = b; ganti.push(b.name);
+        }
+        ganti.forEach(function (nm) {
+          var D = ikutWf(nm, nm);
+          catat('Wireframe "' + nm + '" diganti (impor ulang bernama sama)' + (D.length ? ' — domain ' + D.map(function (d) { return d.name; }).join(', ') + ' mengikuti (riwayat run dipertahankan)' : ''));
+        });
+        if (ganti.length) { try { mdBump(); } catch (e) {} try { gmDirty(true); } catch (e) {} try { PT.render(true); } catch (e) {} }
+      } catch (e) { console.error(e); }
+      return r;
+    };
+    g._jlr = f._jlr; g._jlrF = 1; window.mdImport = g; try { mdImport = g; } catch (e) {}
+  })();
+  /* sebelum estimasi: flag domain eksak disegarkan, supaya lubang hasil upsert di dalam wireframe ikut terhitung */
+  (function () {
+    var f = window.meRun; if (typeof f !== 'function' || f._jlrF) return;
+    var g = function () {
+      try { if (JLR.fokus() && !ok(function () { return !!ME.job; }, false)) { var ub = false; GM.doms.forEach(function (d) { if (d.wfx && d.wfxAuto && JLR.wfFlag(d)) ub = true; }); if (ub) gmDirty(true); } } catch (e) { console.warn('segarkan flag', e); }
+      return f.apply(this, arguments);
+    };
+    g._jlrF = 1; window.meRun = g; try { meRun = g; } catch (e) {}
   })();
 
   /* ---------- Project Tree ---------- */
   function saringMenu(L, buang) { return (L || []).filter(function (it) { return !(it && it.t && buang.test(it.t)); }); }
   JLR.tree = function (L) {
     if (!JLR.mode) return L;
-    var lj = JLR.mode === 'lanjut', out = [];
+    var lj = JLR.mode === 'lanjut', out = [], fk = JLR.fokus();
     L.forEach(function (n) {
       if (!n) return;
+      if (fk && /^(gm|sl|st|mp)$/.test(n.id)) return;
+      if (fk && n.id === 'wf') {
+        n.hint = 'Solid domain dari Ore Works / Leapfrog (.msh / .obj), Surpac (.dtm + .str) atau DXF. Tombol \u22ef berkasnya: jadikan domain estimasi, atau ganti dengan solid terbaru.';
+        if (typeof n.menu === 'function') { var mw = n.menu; n.menu = function () { return saringMenu(mw.apply(this, arguments), /[Ss]erap|penyerapan/).filter(function (it, q, A) { return !(it && it.sep && (q === 0 || (A[q - 1] && A[q - 1].sep))); }); }; }
+        (n.kids || []).forEach(function (k) {
+          var mm = /^wf\.(\d+)\./.exec(k.id);
+          if (!mm) { if (/^wf\.hilang\./.test(k.id)) { k.menu = null; k.hint = 'Wireframe "' + String(k.b || '').replace(/^eksak: | \(hilang\)$/g, '') + '" tidak ada di proyek: import ulang berkas bernama sama supaya domain ini punya batas lagi'; } return; }
+          var i = +mm[1], m = geoM()[i], m0 = k.menu; if (!m) return;
+          k.hint = 'Tombol \u22ef: jadikan domain estimasi (batas eksak), ganti dengan solid terbaru, atau hapus.';
+          k.menu = function () {
+            var D = domWf(m.name), sisa = (typeof m0 === 'function' ? m0.apply(this, arguments) : []).filter(function (it) {
+              return it && !/Serap|Iris|Lepaskan|Belum ada domain/.test(it.t || '') && !/^(Jadikan domain|Mode A)/.test(it.h || '');
+            });
+            while (sisa.length && sisa[0].sep) sisa.shift();
+            return [{ h: 'Domain estimasi' },
+              D.length ? { t: 'Sudah menjadi domain: ' + D.map(function (d) { return d.name; }).join(', '), dis: 1 } : { t: 'Jadikan domain (batas eksak)', fn: function () { JLR.wfDomain(i); } },
+              { t: 'Ganti wireframe ini dengan berkas terbaru\u2026', fn: function () { PT.pick('.msh,.obj,.dxf,.dtm,.str', true, function (inp) { JLR.wfGanti(i, inp); }); } },
+              { sep: 1 }].concat(sisa);
+          };
+        });
+      }
+      if (fk && n.id === 'me') (n.kids || []).forEach(function (k) {
+        var md = /^me\.d\.(.+)$/.exec(k.id); if (!md) return; var id = md[1], m1 = k.menu;
+        k.menu = function () {
+          return (typeof m1 === 'function' ? m1.apply(this, arguments) : []).concat([{ sep: 1 },
+            { t: 'Ganti nama domain\u2026', fn: function () { var d = gmDom(id); if (!d) return; var r = PT.u.ask('Nama domain:', d.name); if (r != null && String(r).trim()) gmRename(id, String(r).trim()); } },
+            { t: 'Hapus domain\u2026', danger: 1, fn: function () { gmDelDom(id); } }]);
+        };
+      });
       if (n.id === 'wf' && !JLR.boleh('wf') && !(JLR.tebak && JLR.ada().wf)) return;
       if (n.id === 'bm' && !JLR.boleh('bm') && typeof n.menu === 'function') {
         var m0 = n.menu; n.menu = function () { return saringMenu(m0.apply(this, arguments), /^Import block model dari file/); };
@@ -21125,7 +21259,7 @@ body.dark #imp .sb{background:var(--pr)!important;color:#11151d!important}
 
 </style>
 <script id="gxBrandJs">
-window.GCEX_APP='dh';window.GCEX_VER='0.24.121';
+window.GCEX_APP='dh';window.GCEX_VER='0.24.122';
 /* ================= GC-Ex 0.19: identitas visual bersama + nama project site =================
    GCEX_APP ('bm' | 'dh') ditulis oleh skrip build di depan file ini.
    - logo dua baris (GC-Ex / BLOCK MODEL | DRILL HOLE ULTIMATE), lebar kedua baris disamakan
