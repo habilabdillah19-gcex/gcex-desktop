@@ -9,6 +9,8 @@
 3. Pintu ganda sinkron: domain aktif dari node Domain Estimasi terlihat di Model Estimation dan sebaliknya; ganti
    nama dari node Domain Estimasi terlihat di Model Estimation & Geostatistik; hapus menghilangkan di semua node.
 4. Jalur ditebak (belum dikonfirmasi): urutan lama, tanpa node Domain Estimasi.
+5. "Jalankan semua domain (dicentang)" dan kotak centang domain tidak ada di jalur Lanjutan (pohon & panel Model
+   Estimation); hanya "Jalankan domain aktif". Di jalur ditebak tetap ada.
 Pemakaian: python tools/uji/uji_urut_lanjut_dh.py
 """
 import json, os, random, subprocess, sys, tempfile, time, urllib.request
@@ -39,6 +41,7 @@ T2 = r"""(function(){PT.render(true);
   var dom=f('dom'),og=f('og');
   return{top:PT.nodes.map(function(n){return n.id;}),step:PT.nodes.map(function(n){return n.id+':'+(n.step||'');}),
     dom:!!dom,domMenu:mt(dom),domK:K('dom',/^dom\./),domKMenu:mt(dom&&dom.kids&&dom.kids[0]),meK:K('me',/^me\.d\./),gsK:K('gs',/^gs\.d\./),
+    meMenu:mt(f('me')),meDMenu:mt((f('me').kids||[]).filter(function(k){return /^me\.d\./.test(k.id);})[0]),meDChk:(f('me').kids||[]).filter(function(k){return /^me\.d\./.test(k.id)&&k.chk!==undefined;}).length,
     act:GM.act,ogStep:og?(og.step||''):null,ids:GM.doms.map(function(d){return d.id;})};})()"""
 FILE = r"""async function(p,nm){var r=await fetch(p);var b=await r.blob();return new File([b],nm);}"""
 GO = "(function(id){var r=null;(function w(L){(L||[]).forEach(function(n){if(n.id===id)r=n;w(n.kids);});})(PT.nodes);r.go();})"
@@ -54,6 +57,7 @@ with sync_playwright() as pw:
     pg.click('#jlrCard [data-jlr="lanjut"]'); pg.wait_for_timeout(300); pg.evaluate("JLR.acuanPend('bm',true)")
     pg.set_input_files('#imp input[onchange*="SA.bmPick"]', str(DATA / "SIM_BM_GC.csv")); pg.wait_for_timeout(1500)
     pg.click('#btnGo'); pg.wait_for_function("document.getElementById('imp').classList.contains('off')", timeout=300000); pg.wait_for_timeout(5000)
+    pg.wait_for_function("window.JLR&&JLR.acuan&&JLR.acuan.wf===true", timeout=120000); pg.wait_for_timeout(500)   # sinkron jalur berjalan lewat timer; tunggu selesai (mesin sibuk)
 
     # ---------- 1 ----------
     a = pg.evaluate(T2); print("1", a["step"])
@@ -88,9 +92,18 @@ with sync_playwright() as pw:
     cek(len(e["domK"]) == 1 and len(e["meK"]) == 1 and len(e["gsK"]) == 1, "3 hapus domain hilang di semua node: %s" % [len(e["domK"]), len(e["meK"]), len(e["gsK"])])
     cek(sum("Jadikan domain" in x for x in e["domMenu"]) == 1, "3 wireframe domain yang dihapus ditawarkan lagi")
 
+    # ---------- 5 ----------
+    cek(not any("Jalankan semua" in x for x in e["meMenu"] + e["meDMenu"]) and any("Jalankan" in x for x in e["meMenu"]), "5 pohon: tanpa Jalankan semua, Jalankan domain aktif tetap: %s" % (e["meMenu"] + e["meDMenu"]))
+    cek(e["meDChk"] == 0, "5 pohon: domain di Model Estimation tanpa kotak centang")
+    pg.evaluate("PT.select('me.3')"); pg.wait_for_timeout(1200)
+    q = pg.evaluate("(function(){var v=function(e){return !!(e&&e.offsetParent!==null);};return {semua:v(document.getElementById('meBtn')),aktif:v(document.getElementById('meBtnAct')),cb:[].filter.call(document.querySelectorAll('#meBody input[title=\"Ikut run\"]'),v).length,siap:JLR.siap(GM.act),dis:document.getElementById('meBtnAct').disabled};})()")
+    cek(not q["semua"] and q["aktif"] and q["cb"] == 0, "5 panel Model Estimation: hanya Jalankan domain aktif, tanpa kotak centang: %s" % q)
+    cek(q["dis"] == (not q["siap"]), "5 tombol Jalankan domain aktif mengikuti kesiapan domain (JLR.siap): %s" % q)
+
     # ---------- 4 ----------
     pg.evaluate("JLR.tebak=true;JLR.terapkan()"); pg.wait_for_timeout(500); g = pg.evaluate(T2)
     cek(not g["dom"] and "gm" in g["top"], "4 jalur ditebak: urutan lama, tanpa node Domain Estimasi")
+    cek(any("Jalankan semua" in x for x in g["meMenu"]) and g["meDChk"] == 1, "4 jalur ditebak: Jalankan semua dan kotak centang tetap ada: %s %s" % (g["meMenu"], g["meDChk"]))
     cek(not ERR, "tanpa galat halaman: %s" % ERR[:3])
     ctx.close()
 srv.terminate()

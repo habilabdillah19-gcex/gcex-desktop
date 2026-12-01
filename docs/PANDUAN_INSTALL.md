@@ -6289,3 +6289,14 @@ Di jalur **Lanjutan**, Project Tree kini berurutan seperti pekerjaan estimasi di
 - **Memilih domain aktif:** klik domain di node Domain Estimasi, Model Estimation, atau Geostatistik; ketiganya selalu menunjukkan domain aktif yang sama.
 - **Tombol ⋯ domain:** ganti nama, ganti wireframe dengan berkas terbaru, hapus. Perubahan langsung terlihat di semua node.
 - **Tidak berubah:** jalur **Mulai dari nol** dan proyek yang jalurnya masih bertanda *perlu konfirmasi*.
+
+## 348. Drillhole 0.24.124 — tampilan Studio Estimasi
+
+Di jalur **Lanjutan**, tombol **Studio Estimasi** di bilah alat membuka tampilan lebar khusus estimasi.
+
+- **Kiri:** delapan tahap berurutan: Data, Domain, Komposit & top-cut, Variogram, Parameter, Jalankan, Validasi, Laporan. Klik tahap membuka panel yang sama dengan Project Tree.
+- **Atas:** satu chip per domain bertanda *siap* atau *belum siap*; klik chip = domain aktif. Di kanannya: **Ganti wireframe…**, **Jalankan domain aktif**, dan **Tampilan panel** (kembali ke Project Tree).
+- **Kanan:** panel properti yang lebih lebar. Saat tahap Komposit atau Variogram dibuka, panel Geostatistik menggantikannya.
+- **Jalankan domain aktif** hanya hidup bila domain aktif sudah punya block model dan parameter estimasi.
+- **Tidak ada lagi "Jalankan semua domain (dicentang)"** dan kotak centang domain di jalur Lanjutan; domain dijalankan satu per satu.
+- **Tidak berubah:** jalur **Mulai dari nol** dan proyek yang jalurnya masih bertanda *perlu konfirmasi*.

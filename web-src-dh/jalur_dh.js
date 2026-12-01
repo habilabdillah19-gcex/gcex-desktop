@@ -114,6 +114,7 @@
     b.classList.toggle('jlr-nol', JLR.mode === 'nol'); b.classList.toggle('jlr-lanjut', lj);
     b.classList.toggle('jlr-nowf', !JLR.boleh('wf')); b.classList.toggle('jlr-nobm', !JLR.boleh('bm')); b.classList.toggle('jlr-nopar', !JLR.boleh('par')); b.classList.toggle('jlr-fokus', JLR.fokus());
     pita(); teks();
+    try { if (!JLR.fokus() && b.classList.contains('studio')) JLR.studio(false); } catch (e) {}
     try { if (window.PT && PT.render) PT.render(true); } catch (e) {}
     try { if (JLR.boleh('wf') === false && window.PT && /^wf(\.|$)/.test(String(PT.sel || ''))) PT.select('gm'); } catch (e) {}
   };
@@ -381,6 +382,110 @@
 
   /* ---------- Project Tree ---------- */
   function saringMenu(L, buang) { return (L || []).filter(function (it) { return !(it && it.t && buang.test(it.t)); }); }
+  /* ---------- kesiapan domain: SATU ukuran untuk panel Model Estimation, bilah Studio dan chip domain.
+     Kotak centang "ikut run" (ME.sel) tidak dihitung: di Lanjutan tidak ada lagi. ---------- */
+  JLR.siap = function (id) {
+    var d = id && ok(function () { return gmDom(gmTopId(id)); }, null);
+    return !!(d && ok(function () { return BX.m && meParOf(d) && imPar(d).on; }, false));
+  };
+  if (typeof mePanel === 'function' && !mePanel._jlrF) {
+    var _meP = mePanel;
+    mePanel = window.mePanel = function () {
+      var r = _meP.apply(this, arguments);
+      try { if (JLR.fokus()) { var a = document.getElementById('meBtnAct'), b = document.getElementById('meBtn'); if (a && b) { b.style.display = 'none'; a.disabled = !JLR.siap(GM.act); } } } catch (e) {}
+      return r;
+    }; mePanel._jlrF = 1;
+  }
+  /* ================= STUDIO ESTIMASI (tahap C): tampilan lebar di jalur Lanjutan =================
+     Hanya tata letak dan pintu tambahan. Semua tombol memanggil fungsi inti yang sama dengan Project Tree / panel:
+     gxDomAct (domain aktif), PT.select / gsToggle + gsTab (tahap), meRunAct (jalankan), JLR.wfGanti (ganti wireframe).
+     Keadaan dibaca ulang dari sumbernya (GM.act, GS.open, PT.sel, ME.job) sehingga perubahan dari pintu lain ikut tampil. */
+  var TAHAP = [['data', 'Data', 'db'], ['dom', 'Domain', 'wf'], ['kom', 'Komposit & top-cut', 'gs:S'], ['var', 'Variogram', 'gs:V'],
+    ['par', 'Parameter', 'me.2'], ['run', 'Jalankan', 'me.3'], ['val', 'Validasi', 'val'], ['lap', 'Laporan', 'rep']];
+  var escS = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var stCss = document.createElement('style');
+  stCss.textContent = '#stBar,#stNav{display:none}body:not(.jlr-fokus) #stBtn{display:none!important}body.jlr-fokus #meBody input[title="Ikut run"]{display:none}' +
+    'body.studio #stBar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--bd);background:var(--sf)}' +
+    '#stBar button{min-height:30px;padding:0 10px;border:1px solid var(--bd);border-radius:6px;background:var(--sf);color:inherit;font:inherit;font-size:12px;cursor:pointer}' +
+    '#stBar button[data-dom]{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:36px;line-height:1.15}' +
+    '#stBar button[data-dom] small{font-size:10.5px;color:var(--mu)}#stBar button[data-dom].on{border:2px solid var(--pr);font-weight:700;background:var(--sf2)}' +
+    '#stBar button:disabled{opacity:.5;cursor:not-allowed}#stBar .sp{flex:1}#stBar #stRun{background:var(--pr);color:#fff;border-color:var(--pr);font-weight:700}' +
+    'body.studio #stNav{display:flex;flex-direction:column;gap:2px;flex:0 0 190px;order:0;padding:8px;background:var(--sf);border-right:1px solid var(--bd);overflow-y:auto}' +
+    '#stNav button{display:flex;gap:8px;align-items:center;text-align:left;min-height:38px;border:0;border-radius:6px;padding:0 8px;background:transparent;color:inherit;font:inherit;font-size:12.5px;cursor:pointer}' +
+    '#stNav button i{flex:none;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--mu);font-style:normal;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}' +
+    '#stNav button.on{background:var(--sf2);font-weight:700}#stNav button.on i{border-color:var(--pr);color:var(--pr)}' +
+    'body.studio #ptCol{display:contents}body.studio #ptWrap,body.studio #ptSplit,body.studio #sideGrip{display:none!important}' +
+    'body.studio #stage{order:1}body.studio #ptCol>#side{order:2;flex:0 0 480px!important;width:480px!important;max-width:42vw;height:auto!important;border-left:1px solid var(--bd)}' +
+    'body.studio #gsPanel{order:3;width:min(760px,50vw)}body.studio.st-gs #ptCol>#side{display:none!important}';
+  document.head.appendChild(stCss);
+  function stTahapKini() {
+    if (ok(function () { return GS.open; }, false)) return GS.tab === 'S' ? 'kom' : 'var';
+    var x = String(ok(function () { return PT.sel; }, '') || '');
+    return /^me\.3$/.test(x) ? 'run' : /^me(\.|$)/.test(x) ? 'par' : /^val/.test(x) ? 'val' : /^rep/.test(x) ? 'lap' : /^(wf|dom)(\.|$)/.test(x) ? 'dom' : /^(db|sp|proj)(\.|$)/.test(x) ? 'data' : '';
+  }
+  function stBangun() {
+    var E = function (i) { return document.getElementById(i); }, app = E('app'), body = E('body'); if (!app || !body) return false;
+    if (!E('stBtn')) {
+      var tl = document.querySelector('#bmTb .tools') || document.querySelector('#top .tools'); if (!tl) return false;
+      var bt = document.createElement('button'); bt.id = 'stBtn'; bt.className = 'tb'; bt.type = 'button'; bt.textContent = 'Studio Estimasi';
+      bt.title = 'Tampilan lebar untuk estimasi: tahap di kiri, view di tengah, panel di kanan'; bt.onclick = function () { JLR.studio(!document.body.classList.contains('studio')); };
+      tl.appendChild(bt);
+    }
+    if (!E('stBar')) {
+      var br = document.createElement('div'); br.id = 'stBar'; app.insertBefore(br, body);
+      br.addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b || b.disabled) return;
+        if (b.dataset.dom) gxDomAct(b.dataset.dom);
+        else if (b.id === 'stRun') meRunAct();
+        else if (b.id === 'stExit') JLR.studio(false);
+        else if (b.id === 'stGanti') { var d = gmDom(gmTopId(GM.act)), i = d && d.wfx ? wfIdx(d.wfx) : -1; if (i >= 0) PT.pick('.msh,.obj,.dxf,.dtm,.str', true, function (inp) { JLR.wfGanti(i, inp); }); }
+        JLR.studioSync();
+      });
+      var nv = document.createElement('nav'); nv.id = 'stNav'; nv.setAttribute('aria-label', 'Tahap estimasi');
+      nv.innerHTML = TAHAP.map(function (t, i) { return '<button type="button" data-st="' + t[0] + '"><i>' + (i + 1) + '</i>' + escS(t[1]) + '</button>'; }).join('');
+      nv.addEventListener('click', function (e) { var b = e.target.closest('button[data-st]'); if (b) JLR.tahap(b.dataset.st); });
+      body.insertBefore(nv, body.firstChild);
+    }
+    return true;
+  }
+  JLR.tahap = function (k) {
+    var t = TAHAP.filter(function (x) { return x[0] === k; })[0]; if (!t) return;
+    var g = /^gs:(.)$/.exec(t[2]);
+    if (g) { if (!GS.open) gsToggle(); gsTab(g[1]); }
+    else { if (GS.open) gsToggle(); PT.select(t[2]); }
+    JLR.studioSync();
+  };
+  JLR.studioSync = function () {
+    var b = document.body; if (!b.classList.contains('studio')) return;
+    var gs = !!ok(function () { return GS.open; }, false), ubahGs = b.classList.contains('st-gs') !== gs; b.classList.toggle('st-gs', gs);
+    var tops = ok(function () { return gmTops(); }, []), act = ok(function () { return gmTopId(GM.act); }, null), job = !!ok(function () { return ME.job; }, false), th = stTahapKini();
+    var dA = act && gmDom(act), sig = JSON.stringify([tops.map(function (d) { return [d.id, d.name, JLR.siap(d.id)]; }), act, job, th, !!(dA && dA.wfx && wfIdx(dA.wfx) >= 0)]);
+    if (sig !== JLR._stSig) {
+      JLR._stSig = sig;
+      document.getElementById('stBar').innerHTML = tops.map(function (d) {
+        var s = JLR.siap(d.id);
+        return '<button type="button" data-dom="' + escS(d.id) + '"' + (d.id === act ? ' class="on" aria-pressed="true"' : '') + ' title="' + (s ? 'Siap dijalankan' : 'Belum siap: perlu block model dan parameter estimasi') + '">' + escS(d.name) + '<small>' + (s ? 'siap' : 'belum siap') + '</small></button>';
+      }).join('') + '<span class="sp"></span>' +
+        '<button type="button" id="stGanti"' + (dA && dA.wfx && wfIdx(dA.wfx) >= 0 ? '' : ' disabled') + ' title="Ganti wireframe domain aktif dengan berkas terbaru; riwayat run dipertahankan">Ganti wireframe…</button>' +
+        '<button type="button" id="stRun"' + (job || JLR.siap(act) ? '' : ' disabled') + ' title="' + (JLR.siap(act) ? 'Hanya domain aktif' : 'Domain aktif belum siap (perlu block model dan parameter estimasi)') + '">' + (job ? 'Batalkan' : 'Jalankan domain aktif') + '</button>' +
+        '<button type="button" id="stExit" title="Kembali ke Project Tree dan panel">Tampilan panel</button>';
+      [].forEach.call(document.querySelectorAll('#stNav button[data-st]'), function (x) { x.classList.toggle('on', x.dataset.st === th); });
+    }
+    if (ubahGs) try { uiResize(); } catch (e) {}
+  };
+  JLR.studio = function (on) {
+    var b = document.body; if (on && (!JLR.fokus() || !stBangun())) return;
+    b.classList.toggle('studio', !!on); if (!on) b.classList.remove('st-gs');
+    clearInterval(JLR._stT); JLR._stSig = null;
+    if (on) { JLR.studioSync(); JLR._stT = setInterval(JLR.studioSync, 400); }
+    try { uiResize(); } catch (e) {}
+  };
+  /* pintu utama domain aktif: segarkan bilah Studio seketika (penyegaran berkala 0,4 dtk menangani pintu lain) */
+  if (typeof gxDomAct === 'function' && !gxDomAct._jlrS) {
+    var _gxA = gxDomAct;
+    window.gxDomAct = function () { var r = _gxA.apply(this, arguments); try { JLR.studioSync(); } catch (e) {} return r; }; window.gxDomAct._jlrS = 1;
+  }
+  (function tungguTombol(n) { if (!stBangun() && n < 60) setTimeout(function () { tungguTombol(n + 1); }, 500); })(0);
   var wfIdx = function (nm) { var r = -1; geoM().forEach(function (m, i) { if (m.name === nm) r = i; }); return r; };
   /* menu domain: SATU daftar untuk node Domain Estimasi dan node domain di Model Estimation */
   function menuDom(id) {
@@ -415,10 +520,15 @@
           };
         });
       }
-      if (fk && n.id === 'me') (n.kids || []).forEach(function (k) {
-        var md = /^me\.d\.(.+)$/.exec(k.id); if (!md) return; var id = md[1], m1 = k.menu;
-        k.menu = function () { return (typeof m1 === 'function' ? m1.apply(this, arguments) : []).concat([{ sep: 1 }], menuDom(id)); };
-      });
+      if (fk && n.id === 'me') {
+        /* pemilik 1 Des 2026: tidak ada "Jalankan semua domain" / kotak centang domain di Lanjutan; domain dijalankan satu per satu */
+        var mM = n.menu; if (typeof mM === 'function') n.menu = function () { return saringMenu(mM.apply(this, arguments), /Jalankan semua/); };
+        (n.kids || []).forEach(function (k) {
+          var md = /^me\.d\.(.+)$/.exec(k.id); if (!md) return; var id = md[1], m1 = k.menu;
+          delete k.chk; delete k.onChk; k.hint = 'Klik = domain aktif (parameter & jalankan)';
+          k.menu = function () { return saringMenu(typeof m1 === 'function' ? m1.apply(this, arguments) : [], /Jalankan semua/).concat([{ sep: 1 }], menuDom(id)); };
+        });
+      }
       if (n.id === 'wf' && !JLR.boleh('wf') && !(JLR.tebak && JLR.ada().wf)) return;
       if (n.id === 'bm' && !JLR.boleh('bm') && typeof n.menu === 'function') {
         var m0 = n.menu; n.menu = function () { return saringMenu(m0.apply(this, arguments), /^Import block model dari file/); };
