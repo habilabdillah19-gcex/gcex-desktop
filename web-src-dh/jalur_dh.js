@@ -325,7 +325,7 @@
     if (d.wfx !== m.name) { GM.doms.splice(GM.doms.indexOf(d), 1); try { gmDirty(true); } catch (e) {} return; }   /* dibatalkan (wireframe bocor) */
     d.wfxAuto = 1; catat('Domain ' + d.name + ' dibuat dari wireframe "' + m.name + '" (batas eksak)');
     try { gmDirty(true); } catch (e) {}
-    try { PT.open['me'] = 1; PT.render(true); } catch (e) {}
+    try { PT.open['me'] = 1; PT.open['dom'] = 1; PT.render(true); } catch (e) {}
     return d;
   };
   function ikutWf(nmLama, nmBaru) {
@@ -381,6 +381,14 @@
 
   /* ---------- Project Tree ---------- */
   function saringMenu(L, buang) { return (L || []).filter(function (it) { return !(it && it.t && buang.test(it.t)); }); }
+  var wfIdx = function (nm) { var r = -1; geoM().forEach(function (m, i) { if (m.name === nm) r = i; }); return r; };
+  /* menu domain: SATU daftar untuk node Domain Estimasi dan node domain di Model Estimation */
+  function menuDom(id) {
+    var d = gmDom(id), i = d && d.wfx ? wfIdx(d.wfx) : -1;
+    return [{ t: 'Ganti nama domain\u2026', fn: function () { var d = gmDom(id); if (!d) return; var r = PT.u.ask('Nama domain:', d.name); if (r != null && String(r).trim()) gmRename(id, String(r).trim()); } }]
+      .concat(i >= 0 ? [{ t: 'Ganti wireframe domain ini dengan berkas terbaru\u2026', fn: function () { PT.pick('.msh,.obj,.dxf,.dtm,.str', true, function (inp) { JLR.wfGanti(i, inp); }); } }] : [])
+      .concat([{ t: 'Hapus domain\u2026', danger: 1, fn: function () { gmDelDom(id); } }]);
+  }
   JLR.tree = function (L) {
     if (!JLR.mode) return L;
     var lj = JLR.mode === 'lanjut', out = [], fk = JLR.fokus();
@@ -409,11 +417,7 @@
       }
       if (fk && n.id === 'me') (n.kids || []).forEach(function (k) {
         var md = /^me\.d\.(.+)$/.exec(k.id); if (!md) return; var id = md[1], m1 = k.menu;
-        k.menu = function () {
-          return (typeof m1 === 'function' ? m1.apply(this, arguments) : []).concat([{ sep: 1 },
-            { t: 'Ganti nama domain\u2026', fn: function () { var d = gmDom(id); if (!d) return; var r = PT.u.ask('Nama domain:', d.name); if (r != null && String(r).trim()) gmRename(id, String(r).trim()); } },
-            { t: 'Hapus domain\u2026', danger: 1, fn: function () { gmDelDom(id); } }]);
-        };
+        k.menu = function () { return (typeof m1 === 'function' ? m1.apply(this, arguments) : []).concat([{ sep: 1 }], menuDom(id)); };
       });
       if (n.id === 'wf' && !JLR.boleh('wf') && !(JLR.tebak && JLR.ada().wf)) return;
       if (n.id === 'bm' && !JLR.boleh('bm') && typeof n.menu === 'function') {
@@ -458,6 +462,30 @@
       }
       out.push(n);
     });
+    if (fk) {
+      /* Tahap B (Studio Estimasi): wadah domain + urutan pohon mengikuti alur estimasi. Semua pintu domain
+         (node ini, Model Estimation, Geostatistik) memanggil fungsi inti yang sama: gxDomAct / gmRename / gmDelDom / JLR.wfGanti. */
+      var M = geoM(), tops = ok(function () { return gmTops(); }, []), act = ok(function () { return gmTopId(GM.act); }, null);
+      out.push({ id: 'dom', t: 'Domain Estimasi', ic: 'folder', fold: 1, b: tops.length ? tops.length + ' domain' : '', dim: !tops.length && !M.length,
+        hint: 'Domain = wireframe impor (batas eksak). Klik domain = domain aktif. Tombol \u22ef: jadikan wireframe sebagai domain.',
+        menu: function () {
+          var L = []; M.forEach(function (m, i) { if (!domWf(m.name).length) L.push({ t: 'Jadikan domain: ' + m.name, fn: function () { JLR.wfDomain(i); } }); });
+          return L.length ? L : [{ t: M.length ? 'Semua wireframe sudah menjadi domain' : 'Import wireframe dulu (node Import Wireframe Geologi)', dis: 1 }];
+        },
+        kids: tops.map(function (d) {
+          return { id: 'dom.' + d.id, t: d.name, ic: 'dom', mark: d.id === act ? 'aktif' : '', b: d.wfx ? d.wfx + (wfIdx(d.wfx) < 0 ? ' (hilang)' : '') : 'tanpa wireframe',
+            hint: 'Klik = domain aktif untuk Geostatistik dan Model Estimation', go: function () { gxDomAct(d.id); }, menu: function () { return menuDom(d.id); } };
+        }) });
+      var URUT = ['proj', 'sp', 'db', 'wf', 'dom', 'og', 'gs', 'bm', 'me', 'val', 'rep', 'out', 'set'], no = 0;
+      out.forEach(function (n, i) { n._o = i; });
+      var rk = function (n) { var k = URUT.indexOf(n.id); if (k >= 0) return k; for (var j = n._o - 1; j >= 0; j--) { var q = URUT.indexOf(out[j].id); if (q >= 0) return q + 0.5; } return -0.5; };
+      var R = out.map(function (n) { return [rk(n), n._o, n]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+      out = R.map(function (r) { var n = r[2]; delete n._o; return n; });
+      out.forEach(function (n) {
+        if (n.id === 'og') { delete n.step; n.mark = 'opsional'; n.hint = 'Opsional: ore shoot / grade shell sebagai sumber orientasi variogram.'; }
+        else if (URUT.indexOf(n.id) >= 0 && n.id !== 'set') n.step = String(++no);
+      });
+    }
     return out;
   };
   (function pasang(n) {

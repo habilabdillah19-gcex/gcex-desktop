@@ -6280,3 +6280,12 @@ Pemodelan solid (eksplisit dan implisit) dikerjakan di **Ore Works**; GC-Ex Dril
 - **Tidak berubah:** jalur **Mulai dari nol** (semua alat pemodelan tetap ada), proyek lama yang jalurnya masih bertanda *perlu konfirmasi* (alat pemodelan baru hilang setelah jalur dikonfirmasi), dan Demo tur.
 - Acuan wireframe selalu menyala di jalur Lanjutan.
 
+## 347. Drillhole 0.24.123 — Project Tree jalur Lanjutan mengikuti alur estimasi
+
+Di jalur **Lanjutan**, Project Tree kini berurutan seperti pekerjaan estimasi dikerjakan, dan domain punya wadahnya sendiri.
+
+- **Urutan node:** 1 Proyek, 2 Data Spasial, 3 Database Bor, 4 Import Wireframe Geologi, 5 **Domain Estimasi**, Ore Geometry (opsional), 6 Geostatistik, 7 Block Model, 8 Model Estimation, 9 Validasi BM, 10 Reporting BM, 11 Layout & Ekspor.
+- **Node Domain Estimasi:** tombol ⋯ pada node › **Jadikan domain: <nama wireframe>** untuk wireframe yang belum menjadi domain. Tiap domain tampil di bawahnya beserta nama wireframenya.
+- **Memilih domain aktif:** klik domain di node Domain Estimasi, Model Estimation, atau Geostatistik; ketiganya selalu menunjukkan domain aktif yang sama.
+- **Tombol ⋯ domain:** ganti nama, ganti wireframe dengan berkas terbaru, hapus. Perubahan langsung terlihat di semua node.
+- **Tidak berubah:** jalur **Mulai dari nol** dan proyek yang jalurnya masih bertanda *perlu konfirmasi*.
