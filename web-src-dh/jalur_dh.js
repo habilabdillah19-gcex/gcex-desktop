@@ -407,9 +407,9 @@
   stCss.textContent = '#stBar,#stNav{display:none}body:not(.jlr-fokus) #stBtn{display:none!important}body.jlr-fokus #meBody input[title="Ikut run"]{display:none}' +
     'body.studio #stBar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--bd);background:var(--sf)}' +
     '#stBar button{min-height:30px;padding:0 10px;border:1px solid var(--bd);border-radius:6px;background:var(--sf);color:inherit;font:inherit;font-size:12px;cursor:pointer}' +
-    '#stBar button[data-dom]{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:36px;line-height:1.15}' +
-    '#stBar button[data-dom] small{font-size:10.5px;color:var(--mu)}#stBar button[data-dom].on{border:2px solid var(--pr);font-weight:700;background:var(--sf2)}' +
-    '#stBar button:disabled{opacity:.5;cursor:not-allowed}#stBar .sp{flex:1}#stBar #stRun{background:var(--pr);color:#fff;border-color:var(--pr);font-weight:700}' +
+    '#stBar button.stChip{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:36px;line-height:1.15}' +
+    '#stBar button.stChip small{font-size:10.5px;color:var(--mu)}#stBar button.stChip.on{border:2px solid var(--pr);font-weight:700;background:var(--sf2)}' +
+    '#stBar button:disabled{opacity:.5;cursor:not-allowed}#stBar .sp{flex:1}#stTbl{flex:0 0 100%;max-height:170px;overflow:auto}#stTbl table{border-collapse:collapse;width:100%;font-size:12px}#stTbl th{text-align:left;padding:3px 8px;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu);font-weight:600;white-space:nowrap}#stTbl td{padding:0;border-top:1px solid var(--bd);white-space:nowrap}#stTbl tr.on td{background:var(--sf2)}#stTbl td button{width:100%;min-height:26px;border:0;border-radius:0;background:transparent;text-align:left;padding:0 8px}#stTbl td button.w{color:#b26a00}#stTbl td button.nm{font-weight:700}#jlrSalin label{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:12.5px}#jlrSalin select{width:100%;min-height:30px}#stBar #stRun{background:var(--pr);color:#fff;border-color:var(--pr);font-weight:700}' +
     'body.studio #stNav{display:flex;flex-direction:column;gap:2px;flex:0 0 190px;order:0;padding:8px;background:var(--sf);border-right:1px solid var(--bd);overflow-y:auto}' +
     '#stNav button{display:flex;gap:8px;align-items:center;text-align:left;min-height:38px;border:0;border-radius:6px;padding:0 8px;background:transparent;color:inherit;font:inherit;font-size:12.5px;cursor:pointer}' +
     '#stNav button i{flex:none;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--mu);font-style:normal;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}' +
@@ -418,6 +418,65 @@
     'body.studio #stage{order:1}body.studio #ptCol>#side{order:2;flex:0 0 480px!important;width:480px!important;max-width:42vw;height:auto!important;border-left:1px solid var(--bd)}' +
     'body.studio #gsPanel{order:3;width:min(760px,50vw)}body.studio.st-gs #ptCol>#side{display:none!important}';
   document.head.appendChild(stCss);
+  /* ---------- tahap D1: tabel status per domain (isi dibaca dari d.est / ME.store; klik sel = domain aktif + tahap) ---------- */
+  var ST_KOL = [['Siap', ''], ['Domain', ''], ['Wireframe', 'dom'], ['Komposit', 'kom'], ['Top-cut', 'kom'], ['Variogram', 'var'], ['Parameter', 'par'], ['Run terakhir', 'run']];
+  function stBaris(d) {
+    var P = ok(function () { return meParOf(d); }, null), bm = !!ok(function () { return BX.m; }, false), last = null;
+    ok(function () { ME.store.runs.forEach(function (q) { if (q.domId === d.id) last = q; }); });
+    var R = P ? Math.max.apply(null, P.m.A.map(Number)) : 0;
+    return { id: d.id, c: [
+      JLR.siap(d.id) ? 'siap' : 'belum: ' + [bm ? '' : 'block model', P ? '' : 'parameter'].filter(Boolean).join(', '),
+      d.name,
+      d.wfx ? d.wfx + (wfIdx(d.wfx) < 0 ? ' (hilang)' : '') : 'belum',
+      P ? (+P.L ? (+P.L) + ' m' : 'sampel asli') : 'belum',
+      P ? (+P.tc ? (+P.tc) + ' ' + P.el : 'tanpa') : 'belum',
+      P ? 'nugget ' + (+P.m.c0).toFixed(2) + ' · ' + P.m.cs.length + ' struktur · ' + R.toFixed(0) + ' m' : 'belum',
+      P ? P.el + ' · ' + P.P.length + ' pass · ' + (P.hard ? 'hard' : 'soft') + (/disalin dari/.test(P.src || '') ? ' · ' + String(P.src).replace(/^.*(disalin dari [^)]*).*$/, '$1') : '') : 'belum',
+      last ? '#' + last.id + ' · ' + (last.nEst || 0) + ' blok' : 'belum'] };
+  }
+  /* ---------- tahap D2: salin parameter dari domain lain. SATU fungsi inti; pintu: bilah Studio dan menu domain.
+     Bagian: vario (nugget, sill, range, transformasi), ori (arah elipsoid), cari (pass, diskretisasi, elipsoid pencarian,
+     batas pengaruh), tc (top-cut), hard (hard / soft boundary). Domain tujuan yang belum berparameter menerima semuanya. ---------- */
+  var cp = function (x) { return x == null ? x : JSON.parse(JSON.stringify(x)); };
+  JLR.salinPar = function (ke, dari, O) {
+    var T = gmDom(ke), S = gmDom(dari), sp = S && meParOf(S); if (!T || !sp || T === S) return false;
+    O = O || {};
+    var isi = [];
+    if (!meParOf(T)) { T.est = cp(sp); isi = ['semua (domain belum berparameter)']; }
+    else {
+      var e = T.est, set = function (k) { if (sp[k] === undefined) delete e[k]; else e[k] = cp(sp[k]); };
+      if (O.vario) { ['c0', 'cs', 'A', 'B', 'Cn'].forEach(function (k) { e.m[k] = cp(sp.m[k]); }); set('tr'); isi.push('variogram'); }
+      if (O.ori) { ['vM', 'vS', 'vN'].forEach(function (k) { e.m[k] = cp(sp.m[k]); }); isi.push('orientasi'); }
+      if (O.cari) { ['P', 'nd', 'sr', 'lim'].forEach(set); isi.push('pencarian'); }
+      if (O.tc) { ['tc', 'exTc'].forEach(set); isi.push('top-cut'); }
+      if (O.hard) { set('hard'); isi.push('hard/soft'); }
+      if (!isi.length) return false;
+    }
+    T.est.src = String(sp.src || '').replace(/ \(disalin dari [^)]*\)/g, '') + ' (disalin dari ' + S.name + ')';
+    T.est.date = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    catat('Parameter domain ' + T.name + ' disalin dari ' + S.name + ': ' + isi.join(', '));
+    try { gmDirty(true); } catch (er) {} try { mePanel(); } catch (er) {} try { PT.render(true); } catch (er) {} try { JLR.studioSync(); } catch (er) {}
+    return true;
+  };
+  JLR.salinDlg = function (ke) {
+    var T = gmDom(ke); if (!T) return;
+    var S = ok(function () { return gmTops(); }, []).filter(function (d) { return d.id !== T.id && meParOf(d); });
+    if (!S.length) { alert('Belum ada domain lain yang berparameter.'); return; }
+    var d = $('jlrSalin'); if (!d) { d = document.createElement('div'); d.id = 'jlrSalin'; d.className = 'bxdlg jlrDlg'; document.body.appendChild(d); }
+    var ck = function (v, t, on, ti) { return '<label title="' + E(ti || '') + '"><input type=checkbox value="' + v + '"' + (on ? ' checked' : '') + '>' + t + '</label>'; };
+    d.innerHTML = '<div class=impBox style=width:min(420px,100%)><div class=impHead><div class=impBrand><div><b>Salin parameter ke ' + E(T.name) + '</b></div></div>' +
+      '<button class="ib ghost" data-a=tutup>Tutup</button></div><div class=impBody><label style="display:block">Sumber<select>' + S.map(function (x) { return '<option value="' + E(x.id) + '">' + E(x.name) + '</option>'; }).join('') + '</select></label>' +
+      ck('vario', 'Variogram (nugget, sill, range)', 1) + ck('cari', 'Pencarian dan jumlah sampel', 1) + ck('tc', 'Top-cut', 1) + ck('hard', 'Hard / soft boundary', 1) +
+      ck('ori', 'Orientasi variogram', 0, 'Arah vein antar domain biasanya berbeda') +
+      (meParOf(T) ? '' : '<div class=hint>' + E(T.name) + ' belum berparameter: seluruh parameter sumber disalin, termasuk orientasi.</div>') +
+      '<div style="display:flex;gap:8px;margin-top:10px"><button class=ib data-a=tutup style="flex:1">Batal</button><button class="ib pri" data-a=salin style="flex:1">Salin</button></div></div></div>';
+    d.style.display = 'flex';
+    d.onclick = function (ev) {
+      var b = ev.target.closest('[data-a]'); if (!b) return;
+      if (b.dataset.a === 'salin') { var O = {}; [].forEach.call(d.querySelectorAll('input[type=checkbox]'), function (c) { if (c.checked) O[c.value] = 1; }); JLR.salinPar(T.id, d.querySelector('select').value, O); }
+      d.style.display = 'none';
+    };
+  };
   function stTahapKini() {
     if (ok(function () { return GS.open; }, false)) return GS.tab === 'S' ? 'kom' : 'var';
     var x = String(ok(function () { return PT.sel; }, '') || '');
@@ -435,7 +494,9 @@
       var br = document.createElement('div'); br.id = 'stBar'; app.insertBefore(br, body);
       br.addEventListener('click', function (e) {
         var b = e.target.closest('button'); if (!b || b.disabled) return;
-        if (b.dataset.dom) gxDomAct(b.dataset.dom);
+        if (b.dataset.dom) { gxDomAct(b.dataset.dom); if (b.dataset.st) JLR.tahap(b.dataset.st); }
+        else if (b.id === 'stTblBtn') JLR._stTblOff = !JLR._stTblOff;
+        else if (b.id === 'stSalin') JLR.salinDlg(gmTopId(GM.act));
         else if (b.id === 'stRun') meRunAct();
         else if (b.id === 'stExit') JLR.studio(false);
         else if (b.id === 'stGanti') { var d = gmDom(gmTopId(GM.act)), i = d && d.wfx ? wfIdx(d.wfx) : -1; if (i >= 0) PT.pick('.msh,.obj,.dxf,.dtm,.str', true, function (inp) { JLR.wfGanti(i, inp); }); }
@@ -459,16 +520,24 @@
     var b = document.body; if (!b.classList.contains('studio')) return;
     var gs = !!ok(function () { return GS.open; }, false), ubahGs = b.classList.contains('st-gs') !== gs; b.classList.toggle('st-gs', gs);
     var tops = ok(function () { return gmTops(); }, []), act = ok(function () { return gmTopId(GM.act); }, null), job = !!ok(function () { return ME.job; }, false), th = stTahapKini();
-    var dA = act && gmDom(act), sig = JSON.stringify([tops.map(function (d) { return [d.id, d.name, JLR.siap(d.id)]; }), act, job, th, !!(dA && dA.wfx && wfIdx(dA.wfx) >= 0)]);
+    var dA = act && gmDom(act), B = tops.map(stBaris), sig = JSON.stringify([B, act, job, th, !!(dA && dA.wfx && wfIdx(dA.wfx) >= 0), !!JLR._stTblOff]);
     if (sig !== JLR._stSig) {
       JLR._stSig = sig;
       document.getElementById('stBar').innerHTML = tops.map(function (d) {
         var s = JLR.siap(d.id);
-        return '<button type="button" data-dom="' + escS(d.id) + '"' + (d.id === act ? ' class="on" aria-pressed="true"' : '') + ' title="' + (s ? 'Siap dijalankan' : 'Belum siap: perlu block model dan parameter estimasi') + '">' + escS(d.name) + '<small>' + (s ? 'siap' : 'belum siap') + '</small></button>';
+        return '<button type="button" data-dom="' + escS(d.id) + '" class="stChip' + (d.id === act ? ' on" aria-pressed="true"' : '"') + ' title=""' + (s ? 'Siap dijalankan' : 'Belum siap: perlu block model dan parameter estimasi') + '">' + escS(d.name) + '<small>' + (s ? 'siap' : 'belum siap') + '</small></button>';
       }).join('') + '<span class="sp"></span>' +
+        '<button type="button" id="stTblBtn" aria-expanded="' + (JLR._stTblOff ? 'false' : 'true') + '" title="Tampilkan / lipat tabel status per domain">Status ' + (JLR._stTblOff ? '\u25b8' : '\u25be') + '</button>' +
+        '<button type="button" id="stSalin"' + (dA && tops.some(function (d) { return d.id !== act && meParOf(d); }) ? '' : ' disabled') + ' title="Salin parameter estimasi dari domain lain ke domain aktif">Salin parameter\u2026</button>' +
         '<button type="button" id="stGanti"' + (dA && dA.wfx && wfIdx(dA.wfx) >= 0 ? '' : ' disabled') + ' title="Ganti wireframe domain aktif dengan berkas terbaru; riwayat run dipertahankan">Ganti wireframe…</button>' +
         '<button type="button" id="stRun"' + (job || JLR.siap(act) ? '' : ' disabled') + ' title="' + (JLR.siap(act) ? 'Hanya domain aktif' : 'Domain aktif belum siap (perlu block model dan parameter estimasi)') + '">' + (job ? 'Batalkan' : 'Jalankan domain aktif') + '</button>' +
-        '<button type="button" id="stExit" title="Kembali ke Project Tree dan panel">Tampilan panel</button>';
+        '<button type="button" id="stExit" title="Kembali ke Project Tree dan panel">Tampilan panel</button>' +
+        (JLR._stTblOff ? '' : '<div id="stTbl"><table><thead><tr>' + ST_KOL.map(function (k) { return '<th>' + k[0] + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          B.map(function (r) {
+            return '<tr' + (r.id === act ? ' class="on"' : '') + '>' + ST_KOL.map(function (k, q) {
+              return '<td><button type="button" data-dom="' + escS(r.id) + '"' + (k[1] ? ' data-st="' + k[1] + '"' : '') + ' class="' + (q === 1 ? 'nm' : '') + (/^belum/.test(r.c[q]) ? ' w' : '') + '">' + escS(r.c[q]) + '</button></td>';
+            }).join('') + '</tr>';
+          }).join('') + '</tbody></table></div>');
       [].forEach.call(document.querySelectorAll('#stNav button[data-st]'), function (x) { x.classList.toggle('on', x.dataset.st === th); });
     }
     if (ubahGs) try { uiResize(); } catch (e) {}
@@ -492,7 +561,7 @@
     var d = gmDom(id), i = d && d.wfx ? wfIdx(d.wfx) : -1;
     return [{ t: 'Ganti nama domain\u2026', fn: function () { var d = gmDom(id); if (!d) return; var r = PT.u.ask('Nama domain:', d.name); if (r != null && String(r).trim()) gmRename(id, String(r).trim()); } }]
       .concat(i >= 0 ? [{ t: 'Ganti wireframe domain ini dengan berkas terbaru\u2026', fn: function () { PT.pick('.msh,.obj,.dxf,.dtm,.str', true, function (inp) { JLR.wfGanti(i, inp); }); } }] : [])
-      .concat([{ t: 'Hapus domain\u2026', danger: 1, fn: function () { gmDelDom(id); } }]);
+      .concat([{ t: 'Salin parameter dari domain lain\u2026', fn: function () { JLR.salinDlg(id); } }, { t: 'Hapus domain\u2026', danger: 1, fn: function () { gmDelDom(id); } }]);
   }
   JLR.tree = function (L) {
     if (!JLR.mode) return L;

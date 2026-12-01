@@ -37,7 +37,7 @@ ST = r"""(function(){var g=function(i){return document.getElementById(i);},v=fun
   var me=PT.find('me');
   return{studio:document.body.classList.contains('studio'),btn:v(g('stBtn')),nav:v(g('stNav')),navN:document.querySelectorAll('#stNav button[data-st]').length,navOn:(document.querySelector('#stNav button.on')||{dataset:{}}).dataset.st||'',
     tree:v(g('ptWrap')),treeW:w(g('ptWrap')),side:v(g('side')),sideW:w(g('side')),plotW:w(g('plotDiv')),bar:v(g('stBar')),
-    chips:[].map.call(document.querySelectorAll('#stBar button[data-dom]'),function(b){return [b.dataset.dom,b.classList.contains('on')];}),
+    chips:[].map.call(document.querySelectorAll('#stBar button.stChip'),function(b){return [b.dataset.dom,b.classList.contains('on')];}),
     meAktif:(me&&me.kids||[]).filter(function(k){return k.mark==='aktif';}).map(function(k){return k.id.slice(5);}),
     act:GM.act,sel:PT.sel,gs:!!GS.open,gsTab:GS.tab,gsVis:v(g('gsPanel')),pME:v(g('pME')),pVal:v(g('pVal')),
     run:g('stRun')?[g('stRun').disabled,JLR.siap(GM.act)]:null,ganti:g('stGanti')?g('stGanti').disabled:null,ids:GM.doms.map(function(d){return d.id;})};})()"""
@@ -66,11 +66,10 @@ with sync_playwright() as pw:
     cek(b["side"] and b["sideW"] >= 440 and b["sideW"] > w0 + 100, "1 Studio: panel properti melebar (%s -> %s px)" % (w0, b["sideW"]))
     cek(b["plotW"] >= 400, "1 Studio: view 3D tetap tampil (%s px)" % b["plotW"])
     cek(b["bar"] and len(b["chips"]) == 2, "1 Studio: bilah domain berisi 2 domain")
-    pg.screenshot(path="/tmp/ujiB/studio.png")
 
     # ---------- 2 ----------
     i0, i1 = b["ids"][0], b["ids"][1]
-    pg.click('#stBar button[data-dom="%s"]' % i0); W(); c = pg.evaluate(ST)
+    pg.click('#stBar button.stChip[data-dom="%s"]' % i0); W(); c = pg.evaluate(ST)
     cek(c["act"] == i0 and c["chips"] == [[i0, True], [i1, False]] and c["meAktif"] == [i0], "2 klik chip = domain aktif, terlihat di Project Tree: %s" % c["chips"])
     pg.evaluate("gxDomAct('%s')" % i1); c = pg.evaluate(ST)
     cek(c["chips"] == [[i0, False], [i1, True]], "2 domain aktif dari pintu lain terlihat di chip: %s" % c["chips"])
@@ -96,7 +95,7 @@ with sync_playwright() as pw:
     cek(d["ganti"] is False, "4 Ganti wireframe hidup (domain aktif punya wireframe)")
 
     pg.evaluate("""(function(){var d=GM.doms[0];d.est={el:'Au',L:1,tc:0,nd:[1,1,1],hard:true,m:{vM:[1,0,0],vS:[0,0,-1],vN:[0,1,0],c0:0.1,cs:[0.9],A:[40],B:[30],Cn:[10]},P:[{mult:1,min:2,max:12,mph:0}],tr:'',src:'uji',n:0};ME.sel[d.id]=false;gmDirty(true);})()""")
-    pg.click('#stBar button[data-dom="%s"]' % i0); W(900)
+    pg.click('#stBar button.stChip[data-dom="%s"]' % i0); W(900)
     q = pg.evaluate("(function(){var c=document.querySelector('#stBar button.on');return {run:document.getElementById('stRun').disabled,teks:c.textContent,siap:JLR.siap(GM.act)};})()")
     cek(q["siap"] and not q["run"] and "belum" not in q["teks"], "4 domain berparameter: chip 'siap' dan Jalankan domain aktif hidup (kotak centang lama diabaikan): %s" % q)
     pg.click("#stRun"); pg.wait_for_timeout(1500); pg.wait_for_function("!ME.job", timeout=900000, polling=500); W(1200)

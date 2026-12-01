@@ -6300,3 +6300,10 @@ Di jalur **Lanjutan**, tombol **Studio Estimasi** di bilah alat membuka tampilan
 - **Jalankan domain aktif** hanya hidup bila domain aktif sudah punya block model dan parameter estimasi.
 - **Tidak ada lagi "Jalankan semua domain (dicentang)"** dan kotak centang domain di jalur Lanjutan; domain dijalankan satu per satu.
 - **Tidak berubah:** jalur **Mulai dari nol** dan proyek yang jalurnya masih bertanda *perlu konfirmasi*.
+
+## 349. Drillhole 0.24.125 — tabel status domain dan Salin parameter di Studio Estimasi
+
+- **Tabel status:** di bilah Studio, satu baris per domain: Siap, Wireframe, Komposit, Top-cut, Variogram, Parameter, Run terakhir. Tulisan *belum* berarti tahap itu belum dikerjakan. Klik nama domain = domain aktif; klik sel = langsung ke tahapnya. Tombol **Status** melipat tabel.
+- **Salin parameter…:** tombol di bilah Studio, atau tombol ⋯ domain di Project Tree. Pilih domain sumber, centang bagian yang disalin, lalu **Salin**. Orientasi variogram tidak dicentang dari awal karena arah vein tiap domain biasanya berbeda.
+- Domain yang belum punya parameter menerima seluruh parameter sumber, termasuk orientasi; periksa orientasinya sesudah itu.
+- Sesudah disalin, parameter domain bertanda "disalin dari <sumber>". Domain itu diestimasi ulang pada run berikutnya.
