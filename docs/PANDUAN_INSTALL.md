@@ -6321,3 +6321,26 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 5. Baca tabel: *Selisih mean* (makin dekat 0% makin baik), *Kemiringan regresi* (makin dekat 1 makin baik), *Terestimasi* (makin tinggi makin baik), dan tabel **Grade × tonase** per cut-off.
 6. Baris **Opini** menyebut skenario yang disarankan beserta alasannya. Opini hanya dari angka validasi silang; keputusan tetap pada geolog.
 7. Klik **Pakai** pada skenario pilihan, lalu **Jalankan domain aktif**.
+## 352. Pit Studio 0.1.22 — Catchment area (daerah tangkapan air)
+
+- **Desain → Catchment area:** pilih permukaan (*Topografi* atau *Topografi + desain pit* = keadaan setelah digali), lalu **Hitung catchment**. Arah aliran dihitung dengan metode D8 pada grid (ukuran sel otomatis atau diisi sendiri).
+- **Isi cekungan s/d (m):** cekungan yang lebih dangkal dari angka ini dianggap terisi dan dilewati air; yang lebih dalam (mis. pit) menjadi catchment tersendiri dengan muara di titik terendahnya.
+- **Ambang alur (sel):** jumlah sel hulu minimum agar digambar sebagai alur air; kosong = otomatis.
+- **Pilih titik keluaran di 3D:** klik lokasi sump / gorong-gorong / kolam pengendap; titik ditempel ke alur terdekat dan catchment-nya dihitung tersendiri. Esc mengakhiri pemilihan.
+- **Tabel hasil:** luas (ha), RL terendah, dan volume limpasan = luas × hujan (mm) × koefisien limpasan.
+- Hasil menjadi lapisan *Catchment area & alur air* (tampil / sembunyi / hapus) dan ikut tergambar di **Layout peta** dengan legenda luas. Hasil **ikut tersimpan di file project** (.pit.json) sebagai poligon — termasuk nama yang Anda ganti dan editan batas — dan tampil lagi saat project dibuka.
+- **Jadikan poligon:** batas catchment diubah menjadi poligon; tepi bergerigi sel dihaluskan dan batas dua catchment yang bersebelahan memakai titik yang sama (tanpa celah / tumpang-tindih). Luas dan limpasan di tabel lalu dihitung dari poligon.
+- **Edit poligon:** seret titik kuning untuk menggeser batas (catchment tetangga ikut), klik dua kali pada garis = tambah titik, **Shift+klik titik atau tombol Delete saat kursor di atas titik = hapus titik**, Esc selesai. Titik pertemuan tiga poligon tidak bisa dihapus (akan merusak batas bersama); titik itu masih bisa digeser. Tidak ada urung (undo): *Jadikan poligon* lagi mengembalikan batas hasil hitungan.
+- **Label nama & luas poligon:** centang untuk menampilkan nama dan luas tiap poligon di 3D dan di Layout peta. Nama diganti dengan mengklik nama itu di tabel hasil. Label yang bertumpuk disembunyikan otomatis.
+- **Luas:** luas poligon mendatar (proyeksi), bukan luas permukaan miring — sesuai perhitungan hujan yang jatuh tegak lurus.
+- **DXF / STR:** DXF berisi polyline 3D tertutup, satu layer per catchment (`CATCH_…`), alur air di layer `ALUR_AIR`, titik keluaran di `TITIK_KELUARAN`. STR: satu nomor string per catchment, alur air = string 900.
+- **Demo:** bab T memperagakan catchment di atas pit final bab B.
+
+### Jadwal otomatis: kuncian dan arah loading (0.1.22)
+
+- **Kuncian (pilih satu)** di *Target per periode*: sasaran yang WAJIB dipenuhi di ≥ N % periode; bila meleset lebih dari jatah, jadwal berhenti dan memberi tahu. Sasaran lain tetap diarahkan tetapi tidak menghentikan jadwal.
+  - **SR maks** — seperti sebelumnya.
+  - **Grade** — kadar rata-rata ore tiap periode di dalam rentang kadar min–maks (toleransi 2 %).
+  - **Oksida / sulfida** — porsi ton ore sulfida tiap periode di sekitar sasaran (%) ± toleransi. Blok tambang digolongkan sulfida bila rata-rata kolom sulfur block model (dipilih, atau otomatis: S / SXS / SCIS / STOT …) ≥ batas. Periode saat jenis ore yang dibutuhkan belum terbuka (mis. sulfida masih tertutup oksida) **dimaklumi**, tidak dihitung meleset; penggalian diarahkan untuk membukanya.
+- **Pola loading dari arah** di *Aturan penggalian*: Utara … Barat laut, atau bebas. Front gali mulai dari sisi itu lalu maju menjauhinya; urutan fisik (blok atas dulu, beda bench) dan kuncian tetap berlaku.
+- Kuncian Grade dan oksida / sulfida membutuhkan periode yang memuat beberapa blok (mingguan / bulanan); pada periode per shift satu periode hanya berisi 1–2 blok sehingga pencampuran tidak mungkin.
