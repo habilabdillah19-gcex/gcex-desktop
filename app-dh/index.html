@@ -1332,7 +1332,7 @@ function sec2dRender(traces,o){var g=o.g,F=p2fn(g),out=(window.bxTraces2D?bxTrac
   var lab=g.m==='H'?['Easting (m)','Northing (m)']:g.m==='X'?['Northing (m)','Elevasi (m)']:g.m==='Y'?['Easting (m)','Elevasi (m)']:['Jarak sepanjang strike '+normAz(g.az)+'\u00b0 (m)','Elevasi (m)'];
   var ax=function(t){return{title:{text:t},color:o.fg,gridcolor:o.gr,zerolinecolor:o.gr,showline:true,linecolor:o.gr,mirror:true,ticks:'outside'};};
   var L={font:{color:o.fg,family:'Segoe UI,Roboto,Arial,sans-serif'},paper_bgcolor:o.bg,plot_bgcolor:o.bg,margin:{l:68,r:10,t:6,b:46},xaxis:ax(lab[0]),yaxis:ax(lab[1]),
-    legend:{font:{color:o.fg},title:{text:o.el},x:0.99,xanchor:'right',yref:'container',yanchor:'top',y:legY(),bgcolor:o.dark?'rgba(22,32,44,.85)':'rgba(255,255,255,.85)',bordercolor:o.gr,borderwidth:1},
+    legend:{font:{color:o.fg},title:{text:o.el},x:0.99,xanchor:'right',yanchor:'top',y:legY(),bgcolor:o.dark?'rgba(22,32,44,.85)':'rgba(255,255,255,.85)',bordercolor:o.gr,borderwidth:1},
     uirevision:'2d|'+g.m+'|'+normAz(g.az)+'|'+g.dip+'|'+o.zex,hovermode:'closest',dragmode:'pan'};
   L.yaxis.scaleanchor='x';L.yaxis.scaleratio=(g.m==='H')?1:o.zex;try{if(g.m==='H'&&window.ORT&&$('ovOrtho')&&$('ovOrtho').checked){var _oi=orthoImg2D();if(_oi)L.images=[_oi];}}catch(_e){console.warn(_e);}
   Plotly.react('plotDiv',out,L,{responsive:true,displaylogo:false,scrollZoom:true,doubleClick:(window.DG&&DG.on)?false:'reset+autosize'});}
@@ -21466,7 +21466,7 @@ body.dark #imp .sb{background:var(--pr)!important;color:#11151d!important}
 
 </style>
 <script id="gxBrandJs">
-window.GCEX_APP='dh';window.GCEX_VER='0.24.125';
+window.GCEX_APP='dh';window.GCEX_VER='0.24.126';
 /* ================= GC-Ex 0.19: identitas visual bersama + nama project site =================
    GCEX_APP ('bm' | 'dh') ditulis oleh skrip build di depan file ini.
    - logo dua baris (GC-Ex / BLOCK MODEL | DRILL HOLE ULTIMATE), lebar kedua baris disamakan

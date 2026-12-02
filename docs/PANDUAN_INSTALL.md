@@ -6307,3 +6307,7 @@ Di jalur **Lanjutan**, tombol **Studio Estimasi** di bilah alat membuka tampilan
 - **Salin parameter…:** tombol di bilah Studio, atau tombol ⋯ domain di Project Tree. Pilih domain sumber, centang bagian yang disalin, lalu **Salin**. Orientasi variogram tidak dicentang dari awal karena arah vein tiap domain biasanya berbeda.
 - Domain yang belum punya parameter menerima seluruh parameter sumber, termasuk orientasi; periksa orientasinya sesudah itu.
 - Sesudah disalin, parameter domain bertanda "disalin dari <sumber>". Domain itu diestimasi ulang pada run berikutnya.
+
+## 350. Block Model 0.24.121 + Drillhole 0.24.126 — Sayatan 2D tidak terpotong
+
+Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Sayatan / Penampang 2D hanya mengisi bagian bawah layar, dengan ruang kosong di atasnya setinggi legenda. Penyebabnya posisi legenda, bukan data. Sekarang gambar 2D kembali mengisi seluruh tinggi layar dan legenda berada di dalam gambar, di bawah kompas. Tidak ada pengaturan yang perlu diubah.
