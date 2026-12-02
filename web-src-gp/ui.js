@@ -324,8 +324,8 @@ function showTab(t){S.tab=t;setTimeout(renderMapBar,0);$$('.tab').forEach(b=>b.c
 $$('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
 
 /* ---------- Konversi ---------- */
-const SOFTS=['Semua','Leapfrog','Surpac','MapInfo','Global Mapper','Google Earth'];
-const SOFTHINT={'Semua':'Pilih tujuan software untuk melihat format yang disarankan, atau langsung pilih format.','Leapfrog':'Mesh: MSH atau OBJ. Garis dan titik: DXF atau CSV.','Surpac':'Permukaan/solid: DTM + STR (dibuka bersama). String: STR. Umum: DXF.','MapInfo':'Impor MIF/MID lalu simpan sebagai TAB. SHP dan DXF juga terbuka. MapInfo 2D: Z jadi kolom atribut.','Global Mapper':'SHP (membawa Z dan atribut), DXF, KML, GeoJSON, GeoTIFF DEM, CSV.','Google Earth':'KML atau KMZ (lintang/bujur WGS84; perlu sistem koordinat proyek).'};
+const SOFTS=['Semua','Leapfrog','Surpac','Micromine','MapInfo','Global Mapper','Google Earth'];
+const SOFTHINT={'Semua':'Pilih tujuan software untuk melihat format yang disarankan, atau langsung pilih format.','Leapfrog':'Mesh: MSH atau OBJ. Garis dan titik: DXF atau CSV.','Surpac':'Permukaan/solid: DTM + STR (dibuka bersama). String: STR. Umum: DXF.','Micromine':'Wireframe/permukaan: DXF (3DFACE), Surpac DTM + STR, atau PLY (Files › Import › Wireframe). String: DXF atau Surpac STR (Files › Import › Strings). Titik: CSV.','MapInfo':'Impor MIF/MID lalu simpan sebagai TAB. SHP dan DXF juga terbuka. MapInfo 2D: Z jadi kolom atribut.','Global Mapper':'SHP (membawa Z dan atribut), DXF, KML, GeoJSON, GeoTIFF DEM, CSV.','Google Earth':'KML atau KMZ (lintang/bujur WGS84; perlu sistem koordinat proyek).'};
 const srcFor=(f)=>S.geoms.filter(g=>FMT[f].ras?!!(g.ras&&g.ras.cv):FMT[f].dem?!!g.dem:isVec(g));
 const convGeoms=()=>srcFor(C.fmt).filter(g=>!C.off.has(g.id));
 function planInfo(){const gs=convGeoms(),f=C.fmt,out=[];let nt=0,np=0,npt=0,big=false;

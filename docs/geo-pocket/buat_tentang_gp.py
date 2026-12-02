@@ -85,7 +85,7 @@ def halaman():
 <div class="k"><b>Simpan proyek (.gpk)</b><br>Lapisan, folder, digitasi, pemetaan, gaya, sistem koordinat, tampilan, dan pengaturan layout disimpan dalam satu file .gpk (Ctrl+S) lalu dibuka lagi kapan saja, juga dengan menyeretnya ke jendela.</div>
 <div class="k"><b>Demo terpandu</b><br>Bantuan → Demo (atau tombol ▶ Demo) menjalankan 8 langkah dengan data fiktif: folder, DEM dan kontur, warna kadar, digitasi dan luas, georeferensi, tabel luas, layout, konversi.</div>
 <div class="k"><b>Layout peta</b><br>A4 sampai A1, skala otomatis atau pilihan, grid koordinat berlabel, arah utara, batang skala, legenda, blok judul. Unduh PDF atau PNG.</div>
-<div class="k"><b>Konversi format</b><br>Pilih software tujuan (Leapfrog, Surpac, MapInfo, Global Mapper, Google Earth) dan format yang disarankan muncul. Banyak file dikemas ZIP.</div>
+<div class="k"><b>Konversi format</b><br>Pilih software tujuan (Leapfrog, Surpac, Micromine, MapInfo, Global Mapper, Google Earth) dan format yang disarankan muncul. Banyak file dikemas ZIP.</div>
 <div class="k"><b>Sistem koordinat</b><br>UTM WGS84 zona 1–60 U/S (bawaan 50S). Data lintang/bujur diproyeksikan otomatis; status bar menampilkan E/N dan lintang/bujur.</div>
 </div>
 {im('pemetaan.png', 'Mode Pemetaan: vein, kontak tidak pasti dan sesar dugaan (putus-putus), poligon alterasi, grab, simbol strike/dip, dan observasi; daftar fitur per kategori di panel Properti. Data demo fiktif.')}
@@ -105,7 +105,7 @@ def halaman():
 <li>Konversi UTM ↔ lintang/bujur selisih di bawah 0,001 mm terhadap pyproj. Luas poligon digitasi sama dengan luas yang dihitung GDAL dari hasil ekspor.</li>
 <li>Mode Pemetaan: SHP, MIF/MID, dan DXF hasil ekspor set dibaca GDAL dan ezdxf dengan semua atribut (strike, dip, dip direction, Sample_ID, jenis). Proyek .gpk yang disimpan lalu dibuka ulang memberi lapisan, folder, atribut, DEM, dan sistem koordinat yang identik.</li>
 <li>Uji otomatis di repo: <code>node web-src-gp/uji/uji_inti.js</code>, <code>uji_geo.js</code>, <code>uji_tab.js</code>, <code>uji_georef.js</code>; uji antarmuka di Chrome tanpa galat JavaScript.</li></ul>
-<div class="w"><b>Belum diuji:</b> membuka hasil ekspor langsung di Leapfrog, Surpac, MapInfo, Global Mapper, dan Google Earth, serta data lapangan asli (ortofoto dan pick-up nyata). Semua uji memakai data latihan fiktif.</div>
+<div class="w"><b>Belum diuji:</b> membuka hasil ekspor langsung di Leapfrog, Surpac, Micromine, MapInfo, Global Mapper, dan Google Earth, serta data lapangan asli (ortofoto dan pick-up nyata). Semua uji memakai data latihan fiktif.</div>
 <h2>Batas yang perlu diketahui</h2>
 <ul><li>ECW dan MrSID tidak dibuka (format tertutup); konversi dulu ke GeoTIFF.</li><li>MapInfo TAB dibaca (titik, garis, poligon, multipoint, atribut), tetapi belum ditulis; untuk mengirim ke MapInfo pakai MIF/MID atau SHP. Objek teks, busur, dan elips dilewati. TAB yang menaut ke Excel (Type XLS) hanya dimuat geometrinya.</li>
 <li>Proyek .gpk menyimpan GeoTIFF besar sebagai pratinjau (≤ 4.096 piksel); untuk detail penuh buka lagi file aslinya. Browser tidak menyimpan otomatis: tekan Ctrl+S sebelum menutup (browser mengingatkan bila ada perubahan).</li>
@@ -118,8 +118,9 @@ def halaman():
 <tr><td>27 Nov 2026</td><td>MapInfo TAB native dibaca langsung: geometri dari .MAP/.ID, atribut dari .DAT (Float, Integer, tanggal biner sesuai definisi .TAB), proyeksi UTM dari header. Kolom koordinat <code>UTM_mE</code> / <code>UTM_mN</code> dikenali. Zoom semua mengabaikan titik nyasar di (0, 0).</td></tr>
 <tr><td>27 Nov 2026</td><td>Georeferensi gambar ala Ore Works: titik kontrol di gambar, koordinat diketik atau diambil dari peta, hasil sebagai lapisan citra, GeoTIFF (RGB/RGBA, Deflate), atau world file.</td></tr>
 <tr><td>27 Nov 2026</td><td>Demo terpandu 8 langkah di menu Bantuan.</td></tr>
-<tr><td>27 Nov 2026</td><td><b>Simpan / buka proyek (.gpk)</b> dan <b>Mode Pemetaan</b> (F8): 7 kategori pemetaan lapangan, alat strike/dip, snap pick-up, sumber RL, daftar fitur per kategori, ekspor satu set. MIF/MID kini membawa semua kolom atribut.</td></tr></table>
-<p class="note" style="margin-top:14pt">© Copyright Habil Abdillah 2026. Leapfrog, Surpac, MapInfo, Global Mapper, dan Google Earth adalah merek pemiliknya masing-masing; Geo Pocket tidak berafiliasi dengan mereka. Tangkapan layar memakai data latihan fiktif.</p>
+<tr><td>27 Nov 2026</td><td><b>Simpan / buka proyek (.gpk)</b> dan <b>Mode Pemetaan</b> (F8): 7 kategori pemetaan lapangan, alat strike/dip, snap pick-up, sumber RL, daftar fitur per kategori, ekspor satu set. MIF/MID kini membawa semua kolom atribut.</td></tr>
+<tr><td>2 Des 2026</td><td>DTM besar (ratusan ribu segitiga) tidak lagi membuat peta macet. <b>Micromine</b> ditambahkan sebagai tujuan konversi (DXF, Surpac DTM + STR, PLY, STR, CSV).</td></tr></table>
+<p class="note" style="margin-top:14pt">© Copyright Habil Abdillah 2026. Leapfrog, Surpac, Micromine, MapInfo, Global Mapper, dan Google Earth adalah merek pemiliknya masing-masing; Geo Pocket tidak berafiliasi dengan mereka. Tangkapan layar memakai data latihan fiktif.</p>
 </body></html>"""
 
 async def main():

@@ -40,7 +40,7 @@ const DSTEP=[
  {t:'Layout peta siap cetak',d:'Peta kerja disusun menjadi halaman A4 dengan skala, grid koordinat, arah utara, legenda, dan blok judul. Unduh sebagai PDF atau PNG. Di aplikasi: tombol Layout di atas peta.',
   run(){showTab('2d');M2.fit();LY.paper='A4';LY.land=true;LY.scale=0;LY.title='PETA ZONA TARGET (DEMO)';LY.sub='Data fiktif Geo Pocket';LY.no='DEMO-01';setTimeout(dlgLayout,150);},
   done(){const m=document.querySelector('.modal');if(m)m.remove();}},
- {t:'Konversi ke software lain',d:'Pilih tujuan (Leapfrog, Surpac, MapInfo, Global Mapper, Google Earth) dan format yang disarankan muncul. Di sini batas blok siap ditulis sebagai string Surpac. Demo selesai: data demo boleh dicoba-coba, atau dikosongkan.',
+ {t:'Konversi ke software lain',d:'Pilih tujuan (Leapfrog, Surpac, Micromine, MapInfo, Global Mapper, Google Earth) dan format yang disarankan muncul. Di sini batas blok siap ditulis sebagai string Surpac. Demo selesai: data demo boleh dicoba-coba, atau dikosongkan.',
   run(){C.soft='Surpac';C.fmt='str';C.off=new Set(S.geoms.filter(g=>g!==DM.g.des&&g!==DM.g.dig).map(g=>g.id));showTab('conv');}}
 ];
 function dmShow(){const st=DSTEP[DM.i],el=DM.el,last=DM.i===DSTEP.length-1;el.querySelector('.dmn').textContent='Demo · langkah '+(DM.i+1)+' dari '+DSTEP.length;el.querySelector('.dmt').textContent=st.t;el.querySelector('.dmd').textContent=st.d;

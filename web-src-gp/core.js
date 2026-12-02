@@ -4,18 +4,18 @@ const GC=(function(){
 const FORMATS=[
  {id:'msh',label:'Leapfrog MSH (.msh)',ext:'msh',soft:'Leapfrog',r:1,w:1,note:'Mesh ARANZ biner (segitiga + vertex)'},
  {id:'obj',label:'Wavefront OBJ (.obj)',ext:'obj',soft:'Leapfrog · Global Mapper',r:1,w:1,note:'Mesh, garis, titik; grup per lapisan'},
- {id:'dxf',label:'AutoCAD DXF (.dxf)',ext:'dxf',soft:'Surpac · Leapfrog · MapInfo · Global Mapper',r:1,w:1,note:'3DFACE, POLYLINE, POINT; lapisan dipertahankan'},
+ {id:'dxf',label:'AutoCAD DXF (.dxf)',ext:'dxf',soft:'Surpac · Micromine · Leapfrog · MapInfo · Global Mapper',r:1,w:1,note:'3DFACE, POLYLINE, POINT; lapisan dipertahankan'},
  {id:'stl',label:'STL ASCII (.stl)',ext:'stl',soft:'Umum',r:1,w:1,note:'Mesh saja, presisi penuh'},
  {id:'stlb',label:'STL biner (.stl)',ext:'stl',soft:'Umum',r:0,w:1,note:'Mesh saja, float32 (presisi turun pada koordinat UTM)'},
- {id:'ply',label:'PLY ASCII (.ply)',ext:'ply',soft:'Leapfrog · umum',r:1,w:1,note:'Mesh saja'},
- {id:'dtm',label:'Surpac DTM + STR (.dtm + .str)',ext:'dtm',soft:'Surpac',r:1,w:1,note:'Solid/permukaan triangulasi, pasangan DTM teks + STR'},
- {id:'str',label:'Surpac STR (.str)',ext:'str',soft:'Surpac',r:1,w:1,note:'String teks (Y, X, Z)'},
+ {id:'ply',label:'PLY ASCII (.ply)',ext:'ply',soft:'Leapfrog · Micromine · umum',r:1,w:1,note:'Mesh saja'},
+ {id:'dtm',label:'Surpac DTM + STR (.dtm + .str)',ext:'dtm',soft:'Surpac · Micromine',r:1,w:1,note:'Solid/permukaan triangulasi, pasangan DTM teks + STR'},
+ {id:'str',label:'Surpac STR (.str)',ext:'str',soft:'Surpac · Micromine',r:1,w:1,note:'String teks (Y, X, Z)'},
  {id:'shp',label:'Shapefile (.shp + .dbf + .shx)',ext:'shp',soft:'MapInfo · Global Mapper · GIS',r:1,w:1,note:'PointZ / PolyLineZ / PolygonZ + atribut'},
  {id:'mif',label:'MapInfo MIF/MID',ext:'mif',soft:'MapInfo · Global Mapper',r:1,w:1,note:'Teks 2D; Z disimpan sebagai kolom atribut'},
  {id:'tab',label:'MapInfo TAB (.tab + .dat + .map + .id)',ext:'tab',soft:'MapInfo',r:1,w:0,note:'Titik, garis, poligon, multipoint + atribut; proyeksi UTM dikenali. Teks, busur, elips dilewati'},
  {id:'csv',label:'CSV / XYZ (.csv)',ext:'csv',soft:'Semua',r:1,w:1,note:'Tabel titik X,Y,Z + atribut'}
 ];
-const SOFT={'Leapfrog':['msh','obj','dxf','csv'],'Surpac':['dtm','str','dxf','csv'],'MapInfo':['mif','shp','dxf'],'Global Mapper':['shp','dxf','obj','csv']};
+const SOFT={'Leapfrog':['msh','obj','dxf','csv'],'Surpac':['dtm','str','dxf','csv'],'MapInfo':['mif','shp','dxf'],'Global Mapper':['shp','dxf','obj','csv'],'Micromine':['dxf','dtm','str','ply','csv']};
 const PALETTE=['#17806B','#B5893E','#2B5F9E','#B8692E','#7B4FA0','#C2413B','#4A6B8A','#6B8E23','#D2691E','#008B8B'];
 const ACI=[3,5,2,6,4,1,30,150,200,40];
 let UID=1;
