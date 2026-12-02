@@ -431,7 +431,7 @@
       P ? (+P.L ? (+P.L) + ' m' : 'sampel asli') : 'belum',
       P ? (+P.tc ? (+P.tc) + ' ' + P.el : 'tanpa') : 'belum',
       P ? 'nugget ' + (+P.m.c0).toFixed(2) + ' · ' + P.m.cs.length + ' struktur · ' + R.toFixed(0) + ' m' : 'belum',
-      P ? P.el + ' · ' + P.P.length + ' pass · ' + (P.hard ? 'hard' : 'soft') + (/disalin dari/.test(P.src || '') ? ' · ' + String(P.src).replace(/^.*(disalin dari [^)]*).*$/, '$1') : '') : 'belum',
+      P ? P.el + ' · ' + P.P.length + ' pass · ' + (P.hard ? 'hard' : 'soft') + (/disalin dari/.test(P.src || '') ? ' · ' + String(P.src).replace(/^.*(disalin dari [^)]*).*$/, '$1') : '') + (d.skA ? ' · ' + d.skA : '') : 'belum',
       last ? '#' + last.id + ' · ' + (last.nEst || 0) + ' blok' : 'belum'] };
   }
   /* ---------- tahap D2: salin parameter dari domain lain. SATU fungsi inti; pintu: bilah Studio dan menu domain.
@@ -497,6 +497,7 @@
         if (b.dataset.dom) { gxDomAct(b.dataset.dom); if (b.dataset.st) JLR.tahap(b.dataset.st); }
         else if (b.id === 'stTblBtn') JLR._stTblOff = !JLR._stTblOff;
         else if (b.id === 'stSalin') JLR.salinDlg(gmTopId(GM.act));
+        else if (b.id === 'stSk') SK.dlg(gmTopId(GM.act));
         else if (b.id === 'stRun') meRunAct();
         else if (b.id === 'stExit') JLR.studio(false);
         else if (b.id === 'stGanti') { var d = gmDom(gmTopId(GM.act)), i = d && d.wfx ? wfIdx(d.wfx) : -1; if (i >= 0) PT.pick('.msh,.obj,.dxf,.dtm,.str', true, function (inp) { JLR.wfGanti(i, inp); }); }
@@ -529,6 +530,7 @@
       }).join('') + '<span class="sp"></span>' +
         '<button type="button" id="stTblBtn" aria-expanded="' + (JLR._stTblOff ? 'false' : 'true') + '" title="Tampilkan / lipat tabel status per domain">Status ' + (JLR._stTblOff ? '\u25b8' : '\u25be') + '</button>' +
         '<button type="button" id="stSalin"' + (dA && tops.some(function (d) { return d.id !== act && meParOf(d); }) ? '' : ' disabled') + ' title="Salin parameter estimasi dari domain lain ke domain aktif">Salin parameter\u2026</button>' +
+        '<button type="button" id="stSk"' + (dA && meParOf(dA) ? '' : ' disabled') + ' title="Simpan, uji dan bandingkan skenario parameter domain aktif; block model tidak berubah">Skenario\u2026</button>' +
         '<button type="button" id="stGanti"' + (dA && dA.wfx && wfIdx(dA.wfx) >= 0 ? '' : ' disabled') + ' title="Ganti wireframe domain aktif dengan berkas terbaru; riwayat run dipertahankan">Ganti wireframe…</button>' +
         '<button type="button" id="stRun"' + (job || JLR.siap(act) ? '' : ' disabled') + ' title="' + (JLR.siap(act) ? 'Hanya domain aktif' : 'Domain aktif belum siap (perlu block model dan parameter estimasi)') + '">' + (job ? 'Batalkan' : 'Jalankan domain aktif') + '</button>' +
         '<button type="button" id="stExit" title="Kembali ke Project Tree dan panel">Tampilan panel</button>' +
@@ -561,7 +563,7 @@
     var d = gmDom(id), i = d && d.wfx ? wfIdx(d.wfx) : -1;
     return [{ t: 'Ganti nama domain\u2026', fn: function () { var d = gmDom(id); if (!d) return; var r = PT.u.ask('Nama domain:', d.name); if (r != null && String(r).trim()) gmRename(id, String(r).trim()); } }]
       .concat(i >= 0 ? [{ t: 'Ganti wireframe domain ini dengan berkas terbaru\u2026', fn: function () { PT.pick('.msh,.obj,.dxf,.dtm,.str', true, function (inp) { JLR.wfGanti(i, inp); }); } }] : [])
-      .concat([{ t: 'Salin parameter dari domain lain\u2026', fn: function () { JLR.salinDlg(id); } }, { t: 'Hapus domain\u2026', danger: 1, fn: function () { gmDelDom(id); } }]);
+      .concat([{ t: 'Salin parameter dari domain lain\u2026', fn: function () { JLR.salinDlg(id); } }, { t: 'Skenario parameter\u2026', fn: function () { SK.dlg(id); } }, { t: 'Hapus domain\u2026', danger: 1, fn: function () { gmDelDom(id); } }]);
   }
   JLR.tree = function (L) {
     if (!JLR.mode) return L;
@@ -696,4 +698,155 @@
     };
     dmSteps._jlr = 1;
   }
+})();
+
+/* ================= SKENARIO PARAMETER PER DOMAIN (Studio Estimasi tahap D3) =================
+   Skenario = salinan bernama dari parameter domain (d.est), disimpan di d.sk[] (ikut gmPack). d.est tetap satu-satunya
+   parameter yang dipakai mesin estimasi; "Pakai" menyalin isi skenario ke d.est. Uji skenario TIDAK menyentuh block
+   model / ME.store:
+     - validasi silang: tiap komposit domain dibuang bergantian lalu diestimasi (kriging titik) dari tetangganya, dengan
+       pass, jumlah sampel, batas pengaruh dan sumber sampel (hard / soft) yang sama dengan run;
+     - grade x tonase: blok induk block model di dalam solid diestimasi ke larik sementara (kriging blok, diskretisasi
+       skenario). Tidak memperhitungkan prioritas tumpang-tindih antar domain dan blok tambahan (sub-blok) seperti run.
+   Opini = peringkat dari tiga angka validasi silang saja; bukan pengganti pertimbangan geologi. */
+(function () {
+  'use strict';
+  if (window.SK) return;
+  var SK = window.SK = { sibuk: '' };
+  var $ = function (i) { return document.getElementById(i); };
+  var E = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+  var cp = function (x) { return JSON.parse(JSON.stringify(x)); };
+  var kini = function () { return new Date().toISOString().slice(0, 16).replace('T', ' '); };
+  var dom = function (id) { return gmDom(gmTopId(id)); };
+  var cari = function (d, n) { return (d.sk || []).filter(function (x) { return x.n === n; })[0]; };
+  function segar() {
+    try { gmDirty(true); } catch (e) {} try { mePanel(); } catch (e) {} try { PT.render(true); } catch (e) {} try { JLR.studioSync(); } catch (e) {}
+    var d = $('jlrSk'); if (d && d.style.display !== 'none' && SK._id) SK.dlg(SK._id);
+  }
+  SK.simpan = function (id, nama, timpa) {
+    var d = dom(id); nama = String(nama || '').trim(); if (!d || !meParOf(d) || !nama) return false;
+    d.sk = d.sk || []; var s = cari(d, nama); if (s && !timpa) return false;
+    if (s) { s.est = cp(d.est); s.t = kini(); delete s.cv; delete s.gt; } else d.sk.push({ n: nama, est: cp(d.est), t: kini() });
+    d.skA = nama; segar(); return true;
+  };
+  SK.pakai = function (id, nama) {
+    var d = dom(id), s = d && cari(d, nama); if (!s) return false;
+    d.est = cp(s.est); d.est.src = String(s.est.src || '').replace(/ \(Skenario: [^)]*\)/g, '') + ' (Skenario: ' + nama + ')'; d.est.date = kini(); d.skA = nama;
+    segar(); return true;
+  };
+  SK.hapus = function (id, nama) {
+    var d = dom(id); if (!d || !cari(d, nama)) return false;
+    d.sk = d.sk.filter(function (x) { return x.n !== nama; }); if (d.skA === nama) delete d.skA; if (!d.sk.length) delete d.skCo;
+    segar(); return true;
+  };
+  /* susunan data estimasi satu skenario, sama dengan meRun. T = komposit domain (sasaran validasi silang),
+     C = sampel yang dipakai mengestimasi (soft boundary: semua sampel, seperti run) */
+  function siapkan(d, P) {
+    var mo = meModel(P); if (P.sr && P.sr.length === 3 && P.sr.every(function (v) { return +v > 0; })) mo.R = P.sr.map(Number);
+    var T = meComps(d, P), C = T, S = window.SUMBER;
+    if (S && !P.hard) { var on = S.on; S.on = true; try { C = meComps(d, P); } finally { S.on = on; } }
+    var LIM = meLimOf(P); if (LIM) C.forEach(function (c) { var u = String(c.id).toUpperCase(); c.lim = !LIM.P || LIM.P.some(function (q) { return u.indexOf(q) === 0; }); });
+    return { T: T, C: C, mo: mo, P: P, lim: LIM, z: C.map(function (c) { return c.vc; }), I: okIndex(C, Math.max(5, mo.R[0] * P.P[0].mult / 2)) };
+  }
+  function estDi(X, x, y, z, D, cbb, buang) {
+    var P = X.P;
+    for (var p = 0; p < P.P.length; p++) {
+      var pp = P.P[p], sel = okSearch(X.mo, X.I, X.C, x, y, z, +pp.mult, +pp.max + (buang >= 0 ? 1 : 0), +pp.mph || 0);
+      if (buang >= 0) sel = sel.filter(function (i) { return i !== buang; }).slice(0, +pp.max);
+      if (X.lim) sel = meLimSel(X, sel, x, y, z);
+      if (sel.length < +pp.min) continue;
+      var r = okKrige(X.mo, X.C, X.z, sel, x, y, z, D, cbb); if (r) return r.est;
+    }
+    return null;
+  }
+  function potong(n, langkah, selesai) {   /* kerjakan n butir tanpa membekukan layar */
+    var i = 0; (function jalan() { var t = performance.now(); while (i < n && performance.now() - t < 40) langkah(i++); if (i < n) setTimeout(jalan, 0); else selesai(); })();
+  }
+  var bulat = function (v) { if (!(v > 0)) return 0; var p = Math.pow(10, 1 - Math.floor(Math.log10(v))); return Math.round(v * p) / p; };
+  SK.uji = function (id, nama) {
+    return new Promise(function (ok) {
+      var d = dom(id), s = d && cari(d, nama); if (!s || SK.sibuk) { ok(null); return; }
+      var X, R, m = BX.m;
+      try { X = siapkan(d, s.est); R = meGrpR(d); } catch (e) { ok(null); return; }
+      if (X.T.length < 3 || !R || !R.mesh || !m) { ok(null); return; }
+      SK.sibuk = nama; segar();
+      var T = X.T, lg = Math.max(1, Math.ceil(T.length / 3000)), tg = []; for (var q = 0; q < T.length; q += lg) tg.push(T[q]);
+      var pos = {}; X.C.forEach(function (c, i) { pos[c.id + '|' + c.f + '|' + c.t] = i; });
+      var D1 = [[0, 0, 0]], n = 0, sa = 0, se = 0, see = 0, sae = 0;
+      potong(tg.length, function (k) {
+        var c = tg[k], bu = pos[c.id + '|' + c.f + '|' + c.t], e = estDi(X, c.x, c.y, c.z, D1, 1, bu === undefined ? -1 : bu);
+        if (e === null || !isFinite(e)) return; n++; sa += c.vc; se += e; see += e * e; sae += c.vc * e;
+      }, function () {
+        var mA = n ? sa / n : 0, mE = n ? se / n : 0, vE = n ? see / n - mE * mE : 0;
+        s.cv = { n: tg.length, nEst: n, pct: +(100 * n / tg.length).toFixed(1), mAct: mA, mEst: mE, dMean: mA ? (mE - mA) / mA * 100 : 0, slope: vE > 1e-12 ? (sae / n - mA * mE) / vE : 0 };
+        if (!d.skCo) { var V = T.map(function (c) { return c.vc; }).sort(function (a, b) { return a - b; }), co = [0]; [0.25, 0.5, 0.75, 0.9].forEach(function (f) { var v = bulat(V[Math.min(V.length - 1, Math.floor(f * V.length))]); if (v > co[co.length - 1]) co.push(v); }); d.skCo = co; }
+        var ms = R.mesh, I = meInSolid(ms, R.W || wfInside(ms), meBBox(ms)), sg = (ME.store && +ME.store.sg) || 2.6, dc = {}, G = d.skCo.map(function (c) { return { co: c, nb: 0, vol: 0, t: 0, m: 0 }; });
+        potong(I.length, function (k) {
+          var i = I[k], key = m.sx[i] + '_' + m.sy[i] + '_' + m.sz[i], c = dc[key];
+          if (!c) { var D = okDisc([m.sx[i], m.sy[i], m.sz[i]], s.est.nd || [3, 3, 2]); c = dc[key] = { D: D, cbb: okCbb(X.mo, D) }; }
+          var e = estDi(X, m.x[i] - offX, m.y[i] - offY, m.z[i], c.D, c.cbb, -1); if (e === null || !isFinite(e)) return;
+          var v = m.sx[i] * m.sy[i] * m.sz[i]; G.forEach(function (g) { if (e >= g.co) { g.nb++; g.vol += v; g.t += v * sg; g.m += v * sg * e; } });
+        }, function () {
+          s.gt = G.map(function (g) { return { co: g.co, nb: g.nb, vol: g.vol, t: g.t, g: g.t ? g.m / g.t : 0 }; }); s.nIn = I.length; s.tUji = kini();
+          SK.sibuk = ''; segar(); ok(s);
+        });
+      });
+    });
+  };
+  SK.ujiSemua = function (id) { var d = dom(id), L = (d && d.sk || []).map(function (x) { return x.n; }); return L.reduce(function (p, n) { return p.then(function () { return SK.uji(id, n); }); }, Promise.resolve()); };
+  SK.opini = function (id) {
+    var d = dom(id), L = (d && d.sk || []).filter(function (x) { return x.cv && x.cv.nEst > 0; }); if (L.length < 2) return null;
+    var K = [function (x) { return Math.abs(x.cv.dMean); }, function (x) { return Math.abs(x.cv.slope - 1); }, function (x) { return -x.cv.pct; }], sk = L.map(function () { return 0; });
+    K.forEach(function (f) { var v = L.map(f); L.forEach(function (x, i) { sk[i] += v.filter(function (w) { return w < v[i] - 1e-9; }).length; }); });
+    var b = 0; sk.forEach(function (v, i) { if (v < sk[b]) b = i; });
+    var B = L[b], u = L.filter(function (x, i) { return i !== b; }).sort(function (p, q) { return sk[L.indexOf(p)] - sk[L.indexOf(q)]; })[0], f = function (v, n) { return (+v).toFixed(n); };
+    var dekat = Math.abs(Math.abs(B.cv.dMean) - Math.abs(u.cv.dMean)) < 1 && Math.abs(B.cv.slope - u.cv.slope) < 0.05 && Math.abs(B.cv.pct - u.cv.pct) < 2;
+    return { nama: B.n, alasan: B.n + ' lebih baik dipakai: selisih mean ' + f(B.cv.dMean, 1) + '%, kemiringan regresi ' + f(B.cv.slope, 2) + ', ' + f(B.cv.pct, 0) + '% komposit terestimasi (pembanding terdekat ' + u.n + ': ' + f(u.cv.dMean, 1) + '%, ' + f(u.cv.slope, 2) + ', ' + f(u.cv.pct, 0) + '%).' +
+      (dekat ? ' Selisih antar skenario kecil; putuskan dengan pertimbangan geologi.' : '') + ' Opini ini hanya dari angka validasi silang.' };
+  };
+  var st = document.createElement('style');
+  st.textContent = '#jlrSk table{border-collapse:collapse;width:100%;font-size:12px;margin:6px 0}#jlrSk th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu);padding:3px 6px;white-space:nowrap}' +
+    '#jlrSk td{padding:4px 6px;border-top:1px solid var(--bd);white-space:nowrap}#jlrSk tr.on td{background:var(--sf2);font-weight:700}#jlrSk td button{min-height:24px!important;height:24px;padding:0 8px!important;font-size:11.5px;margin-right:3px}#jlrSk .impBody{overflow-x:auto}' +
+    '#jlrSk .skop{margin:8px 0;padding:8px 10px;border:1px solid var(--bd);border-left:4px solid var(--pr);border-radius:6px;font-size:12.5px}#jlrSk .skpop{margin:8px 0;padding:10px;border:1px solid var(--pr);border-radius:6px}' +
+    '#jlrSk .skpop label{display:flex;gap:8px;align-items:center;margin:5px 0;font-size:12.5px}#jlrSk .skpop input[type=text],#jlrSk .skpop select{flex:1;min-height:28px}#jlrSk .ski{display:inline-flex;width:18px;height:18px;border:1px solid var(--bd);border-radius:50%;align-items:center;justify-content:center;font-size:11px;font-style:italic;color:var(--mu);cursor:help}';
+  document.head.appendChild(st);
+  SK.dlg = function (id, pop) {
+    var d = dom(id); if (!d) return; SK._id = d.id;
+    var g = $('jlrSk'); if (!g) { g = document.createElement('div'); g.id = 'jlrSk'; g.className = 'bxdlg jlrDlg'; document.body.appendChild(g); }
+    var L = d.sk || [], op = SK.opini(d.id), f = function (v, n) { return v == null || !isFinite(v) ? '-' : (+v).toFixed(n); }, par = !!meParOf(d);
+    var h = '<div class=impBox style=width:min(980px,100%)><div class=impHead><div class=impBrand><div><b>Skenario parameter · ' + E(d.name) + '</b></div></div><button class="ib ghost" data-a=tutup>Tutup</button></div><div class=impBody>' +
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="ib pri" data-a=simpan' + (par ? '' : ' disabled') + '>Simpan parameter saat ini ke skenario…</button><button class=ib data-a=ujisemua' + (L.length && !SK.sibuk ? '' : ' disabled') + '>Uji semua</button>' +
+      '<span class=ski title="Uji = validasi silang (tiap komposit domain dibuang bergantian lalu diestimasi dari tetangganya) dan grade x tonase blok di dalam solid. Block model dan riwayat run tidak berubah. Pakai = parameter domain diganti isi skenario; block model baru berubah saat Jalankan domain aktif.">i</span>' +
+      (SK.sibuk ? '<span class=warn>Menguji ' + E(SK.sibuk) + '…</span>' : '') + '</div>';
+    if (pop) {
+      var nx = 'Skenario ' + String.fromCharCode(65 + Math.min(25, L.length)); while (cari(d, nx)) nx += "'";
+      h += '<div class=skpop><label><input type=radio name=skm value=baru checked>Jadikan skenario baru<input type=text value="' + E(nx) + '"></label>' +
+        '<label><input type=radio name=skm value=timpa' + (L.length ? '' : ' disabled') + '>Timpa skenario yang ada<select' + (L.length ? '' : ' disabled') + '>' + L.map(function (x) { return '<option value="' + E(x.n) + '"' + (x.n === d.skA ? ' selected' : '') + '>' + E(x.n) + '</option>'; }).join('') + '</select></label>' +
+        '<div class=hint>Menimpa mengganti parameter dan menghapus hasil uji skenario itu.</div><div style="display:flex;gap:8px"><button class=ib data-a=batal style="flex:1">Batal</button><button class="ib pri" data-a=ok style="flex:1">Simpan</button></div></div>';
+    }
+    h += '<table><thead><tr><th>Skenario</th><th>Parameter</th><th>Selisih mean</th><th>Kemiringan regresi</th><th>Terestimasi</th><th></th></tr></thead><tbody class=sk>' +
+      (L.length ? L.map(function (x) {
+        var P = x.est, c = x.cv;
+        return '<tr' + (x.n === d.skA ? ' class=on' : '') + '><td>' + E(x.n) + (x.n === d.skA ? ' · terpakai' : '') + (op && op.nama === x.n ? ' · disarankan' : '') + '</td><td>' + E(P.el + ' · nugget ' + (+P.m.c0).toFixed(2) + ' · ' + P.P.length + ' pass · ' + (P.hard ? 'hard' : 'soft') + (+P.tc ? ' · top-cut ' + (+P.tc) : '')) + '</td>' +
+          '<td>' + (c ? f(c.dMean, 1) + '%' : 'belum diuji') + '</td><td>' + (c ? f(c.slope, 2) : '-') + '</td><td>' + (c ? f(c.pct, 0) + '% dari ' + c.n : '-') + '</td>' +
+          '<td><button class=ib data-a=pakai data-n="' + E(x.n) + '">Pakai</button><button class=ib data-a=uji data-n="' + E(x.n) + '"' + (SK.sibuk ? ' disabled' : '') + '>Uji</button><button class=ib data-a=hapus data-n="' + E(x.n) + '">Hapus</button></td></tr>';
+      }).join('') : '<tr><td colspan=6>Belum ada skenario.</td></tr>') + '</tbody></table>';
+    var G = L.filter(function (x) { return x.gt; });
+    if (G.length) h += '<table><thead><tr><th>Grade × tonase</th>' + d.skCo.map(function (c) { return '<th>≥ ' + c + '</th>'; }).join('') + '</tr></thead><tbody class=gt>' + G.map(function (x) {
+      return '<tr><td>' + E(x.n) + '</td>' + x.gt.map(function (r) { return '<td>' + (r.t >= 1e5 ? (r.t / 1000).toFixed(0) + ' kt' : r.t.toFixed(0) + ' t') + ' · ' + r.g.toFixed(2) + '</td>'; }).join('') + '</tr>';
+    }).join('') + '</tbody></table>';
+    h += '<div class=skop>' + (op ? E(op.alasan) : 'Opini: uji minimal dua skenario.') + '</div></div></div>';
+    g.innerHTML = h; g.style.display = 'flex';
+    g.onclick = function (ev) {
+      var b = ev.target.closest('[data-a]'); if (!b || b.disabled) return; var a = b.dataset.a, n = b.dataset.n;
+      if (a === 'tutup') g.style.display = 'none';
+      else if (a === 'simpan') SK.dlg(d.id, true);
+      else if (a === 'batal') SK.dlg(d.id);
+      else if (a === 'ok') { var p = g.querySelector('.skpop'), tm = p.querySelector('input[value=timpa]').checked, nm = tm ? p.querySelector('select').value : p.querySelector('input[type=text]').value; if (!SK.simpan(d.id, nm, tm)) { alert(String(nm).trim() ? 'Nama skenario sudah dipakai. Pilih "Timpa" atau beri nama lain.' : 'Isi nama skenario.'); return; } SK.dlg(d.id); }
+      else if (a === 'pakai') SK.pakai(d.id, n);
+      else if (a === 'uji') SK.uji(d.id, n);
+      else if (a === 'ujisemua') SK.ujiSemua(d.id);
+      else if (a === 'hapus') { if (confirm('Hapus ' + n + '?')) SK.hapus(d.id, n); }
+    };
+  };
 })();

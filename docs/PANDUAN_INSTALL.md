@@ -6311,3 +6311,13 @@ Di jalur **Lanjutan**, tombol **Studio Estimasi** di bilah alat membuka tampilan
 ## 350. Block Model 0.24.121 + Drillhole 0.24.126 — Sayatan 2D tidak terpotong
 
 Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Sayatan / Penampang 2D hanya mengisi bagian bawah layar, dengan ruang kosong di atasnya setinggi legenda. Penyebabnya posisi legenda, bukan data. Sekarang gambar 2D kembali mengisi seluruh tinggi layar dan legenda berada di dalam gambar, di bawah kompas. Tidak ada pengaturan yang perlu diubah.
+
+## 351. Drillhole 0.24.127 — skenario parameter di Studio Estimasi
+
+1. Di Studio, pilih domain, lalu klik **Skenario…**.
+2. **Simpan parameter saat ini ke skenario…**: pilih *Jadikan skenario baru* atau *Timpa skenario yang ada*.
+3. Ubah parameter domain (misalnya hard menjadi soft, atau jumlah pass), lalu simpan lagi sebagai skenario lain.
+4. Klik **Uji** per skenario atau **Uji semua**. Block model tidak berubah.
+5. Baca tabel: *Selisih mean* (makin dekat 0% makin baik), *Kemiringan regresi* (makin dekat 1 makin baik), *Terestimasi* (makin tinggi makin baik), dan tabel **Grade × tonase** per cut-off.
+6. Baris **Opini** menyebut skenario yang disarankan beserta alasannya. Opini hanya dari angka validasi silang; keputusan tetap pada geolog.
+7. Klik **Pakai** pada skenario pilihan, lalu **Jalankan domain aktif**.
