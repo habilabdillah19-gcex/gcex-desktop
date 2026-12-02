@@ -1373,6 +1373,21 @@ function colorBy(g){const s=sty(g);if(s.colorBy<0||!g.PA.length)return null;cons
  const sv=Array.from(v).filter(x=>x===x).sort((p,q)=>p-q);if(sv.length>20){const lo=sv[Math.floor(sv.length*0.02)],hi=sv[Math.floor(sv.length*0.98)];if(hi>lo){mn=lo;mx=hi;}}
  return (g._cb={key:key,v:v,min:mn,max:mx});}
 
+/* isi mesh besar: satu path kanvas berisi ratusan ribu segitiga membuat fill() Chrome praktis macet
+   (20 rb segitiga 1,8 s, 50 rb 10,7 s, 835 rb tidak selesai). Segitiga diraster sendiri ke masker sebesar layar lalu digambar sekali. */
+function meshFill(c,tf,g,X,Y,css){const T=c.getTransform(),sc0=Math.hypot(T.a,T.b)||1,sc=Math.min(sc0,Math.sqrt(16e6/(tf.W*tf.H))),w=Math.max(1,Math.round(tf.W*sc)),h=Math.max(1,Math.round(tf.H*sc));
+ const M=new Uint8Array(w*h),V=g.V,F=g.F;
+ for(let t=0;t<F.length;t+=3){const a=3*F[t],b=3*F[t+1],d=3*F[t+2],x0=X(V[a])*sc,y0=Y(V[a+1])*sc,x1=X(V[b])*sc,y1=Y(V[b+1])*sc,x2=X(V[d])*sc,y2=Y(V[d+1])*sc;
+  let i0=Math.floor(Math.min(x0,x1,x2)),i1=Math.ceil(Math.max(x0,x1,x2)),j0=Math.floor(Math.min(y0,y1,y2)),j1=Math.ceil(Math.max(y0,y1,y2));
+  if(i1<0||j1<0||i0>=w||j0>=h||!(i1-i0<1e7))continue;
+  if(i1-i0<=2&&j1-j0<=2){for(let j=Math.max(0,j0);j<Math.min(h,j1);j++)for(let i=Math.max(0,i0);i<Math.min(w,i1);i++)M[j*w+i]=1;continue;}
+  if(i0<0)i0=0;if(j0<0)j0=0;if(i1>w)i1=w;if(j1>h)j1=h;const ar=(x1-x0)*(y2-y0)-(x2-x0)*(y1-y0);if(!ar)continue;const sg=ar>0?1:-1;
+  for(let j=j0;j<j1;j++){const py=j+0.5;for(let i=i0;i<i1;i++){const qx=i+0.5;
+   if(sg*((x1-x0)*(py-y0)-(y1-y0)*(qx-x0))<0||sg*((x2-x1)*(py-y1)-(y2-y1)*(qx-x1))<0||sg*((x0-x2)*(py-y2)-(y0-y2)*(qx-x2))<0)continue;M[j*w+i]=1;}}
+  for(const [vx,vy] of [[x0,y0],[x1,y1],[x2,y2]]){const vi=Math.floor(vx),vj=Math.floor(vy);if(vi>=0&&vj>=0&&vi<w&&vj<h)M[vj*w+vi]=1;}}
+ const k=document.createElement('canvas');k.width=w;k.height=h;const kx=k.getContext('2d');kx.fillStyle=css;kx.fillRect(0,0,1,1);const p=kx.getImageData(0,0,1,1).data,id=kx.createImageData(w,h),o=id.data;
+ for(let i=0;i<M.length;i++)if(M[i]){const q=4*i;o[q]=p[0];o[q+1]=p[1];o[q+2]=p[2];o[q+3]=p[3];}
+ kx.putImageData(id,0,0);c.imageSmoothingEnabled=sc<sc0;c.drawImage(k,0,0,tf.W,tf.H);}
 /* simbol pemetaan: strike/dip (T), grab (kotak), observasi (segitiga) */
 function sym(c,g,s,k,x,y,r,px,op){const a=g.PA[k]||[],cols=g.meta.cols||[];
  if(s.sym==='sd'){const st=parseFloat(a[cols.indexOf('STRIKE')]),dp=a[cols.indexOf('DIP')];if(st!==st){c.beginPath();c.arc(x,y,r,0,6.2832);c.fill();return;}
@@ -1389,8 +1404,9 @@ function drawLayers(c,tf,o){
    c.drawImage(im,X(e[0]),Y(e[3]),(e[2]-e[0])*tf.s,(e[3]-e[1])*tf.s);
    const d=g.ras&&g.ras.detail;if(d)c.drawImage(d.cv,X(d.ext[0]),Y(d.ext[3]),(d.ext[2]-d.ext[0])*tf.s,(d.ext[3]-d.ext[1])*tf.s);c.globalAlpha=1;continue;}
   const V=g.V,col=g.color;c.lineJoin='round';c.lineCap='round';
-  if(g.F.length){const nt=g.F.length/3;c.beginPath();for(let t=0;t<g.F.length;t+=3){const a=g.F[t],b=g.F[t+1],d=g.F[t+2];c.moveTo(X(V[3*a]),Y(V[3*a+1]));c.lineTo(X(V[3*b]),Y(V[3*b+1]));c.lineTo(X(V[3*d]),Y(V[3*d+1]));c.closePath();}
-   c.fillStyle=hex(col,0.30*op);c.fill();if(nt<=60000&&!o.fast){c.strokeStyle=hex(col,0.55*op);c.lineWidth=0.5*px;c.stroke();}}
+  if(g.F.length){const nt=g.F.length/3;
+   if(nt>5000)meshFill(c,tf,g,X,Y,hex(col,0.30*op));else{c.beginPath();for(let t=0;t<g.F.length;t+=3){const a=g.F[t],b=g.F[t+1],d=g.F[t+2];c.moveTo(X(V[3*a]),Y(V[3*a+1]));c.lineTo(X(V[3*b]),Y(V[3*b+1]));c.lineTo(X(V[3*d]),Y(V[3*d+1]));c.closePath();}
+   c.fillStyle=hex(col,0.30*op);c.fill();}if(nt<=60000&&!o.fast){c.strokeStyle=hex(col,0.55*op);c.lineWidth=0.5*px;c.stroke();}}
   if(g.P.length){c.lineWidth=s.lw*px;c.strokeStyle=hex(col,op);
    if(s.fill>0){c.beginPath();let any=false;for(const p of g.P){if(!p.closed||p.idx.length<3)continue;any=true;c.moveTo(X(V[3*p.idx[0]]),Y(V[3*p.idx[0]+1]));for(let k=1;k<p.idx.length;k++)c.lineTo(X(V[3*p.idx[k]]),Y(V[3*p.idx[k]+1]));c.closePath();}if(any){c.fillStyle=hex(col,s.fill*op);c.fill('evenodd');}}
    const dash=(p)=>s.dashBy>=0&&p.attr&&/dugaan|tidak pasti/i.test(p.attr[s.dashBy]||'');
