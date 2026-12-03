@@ -13,6 +13,7 @@ dan berkas `/mnt/user-data/outputs/Pit_Studio.html`; salin ke sana (atau sesuaik
 | `plotj.py`, `tab.py` | gambar denah string dari JSON; tabel string |
 | `demo_run3.py`, `mk_tut3.py` | ambil gambar tiap shot demo (`OUT`) lalu susun PDF tutorial |
 | `rec2.py`, `runrec28.sh`, `conv_video.sh` | rekam video demo per bab lalu gabung (ffmpeg) |
+| (lain) | skrip uji fitur 30 Nov – 3 Des 2026: lihat `SERAH_TERIMA_PIT_STUDIO.md` |
 
 `trect.py` dan `iw.py` memerlukan `topo_latihan.str` = topografi latihan fiktif demo (Demo → Topografi, lalu ekspor string topografi).
 Semua data uji fiktif; jangan menaruh data proyek nyata di folder ini.

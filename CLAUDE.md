@@ -59,6 +59,7 @@
 - Skrip uji dan langkah CI-nya tidak menaikkan versi aplikasi mana pun.
 
 ## Lain-lain
+- **Pit Studio:** catatan serah terima (keadaan, modul, skrip uji, pekerjaan tertunda) di `tools/uji-ps/SERAH_TERIMA_PIT_STUDIO.md`.
 - Aplikasi offline: tanpa auto-update / pemeriksaan pembaruan online (`publish: null`); pembaruan didistribusikan admin dari Release.
 - Kunci privat lisensi TIDAK PERNAH masuk repo / Release.
 - Berkas `electron/` terkemas di SEMUA installer: mengubahnya berarti kelima aplikasi naik versi (Pit Studio 0.1.0, 22 Nov 2026).

@@ -1,0 +1,51 @@
+# Serah terima Pit Studio — 4 Des 2026
+
+Pemilik pindah ke akun Claude lain (bukan migrasi akun). **Project claude.ai "GC-EX" (catatan `claude/*.md`) dan memori Claude
+TIDAK ikut**; yang tersisa untuk sesi baru hanya repo ini. Baca `CLAUDE.md` (aturan rilis & push) lalu catatan ini.
+
+## Keadaan terakhir
+- Pit Studio **0.1.22** (`builder-ps.json`), commit `6d1923b`, installer di Release tag `v0.46.11` (CI sukses 3 Des 2026).
+- Sumber `web-src-ps/*.js` + `body.html` → `app-ps/index.html` lewat `python web-src-ps/bangun_ps.py` (daftar & urutan berkas ada di sana;
+  CI menolak bila sumber dan hasil selisih: `--cek`). Bangun + cek sintaks: `bash tools/uji-ps/rb.sh`.
+- Semua variabel aplikasi ada di dalam closure; uji otomatis memakai kait `window.__PS3.*`
+  (`demo`, `rb`, `warna`, `orto`, `fit`, `ct`, `ap`, `say`, …) dan `__PS3_curR()`.
+- Bahasa antarmuka: pemilik geolog (bukan programmer), balasan dalam Bahasa Indonesia, singkat; kirim HTML hasil setiap perubahan.
+
+## Fitur yang ditambahkan 30 Nov – 3 Des 2026
+| Modul | Isi |
+|---|---|
+| `a93_rainbow.js` | Desain → Rainbow Contour: selisih dua permukaan, kelas interval / kustom (diskret), drape, PNG/PDF, lapisan, Layout. Desain hanya dipakai di bawah topografi tertinggi (+0,05 m). Demo bab Q. |
+| `a94_winfit.js` | Jendela mengambang selalu dijepit di dalam kanvas 3D (tidak terpotong panel kanan). Audit: `fit.py` (33 jendela). |
+| `a95_warna.js` | Warna garis per lapisan (klik kotak warna di panel Lapisan / legenda sayatan), simpan di localStorage `psWarna` + project `pj.warna`. Demo bab R. |
+| `a96_orto.js` | File → Ortofoto (GeoTIFF/JPG/PNG + world file; pembaca dari Ore Works), di atas topo dengan hillshade, kontur tetap tampil, ikut Layout & project (`pj.orto`). Demo bab S. |
+| `a7_out.js` | Layout peta gaya peta tambang (grid, title block, Diperiksa/Disetujui/Perusahaan/No. gambar), legenda Rainbow/Ortofoto/Catchment. |
+| `a97_catchment.js` | Desain → Catchment area: D8 di topo atau topo + desain (min), priority-flood, cekungan dangkal (≤ "isi cekungan s/d") terisi, alur air (ambang sel), catchment per muara/cekungan/titik keluaran pilihan (klik 3D), luas & limpasan (hujan mm × koef.). Demo bab T. |
+| `a98_ctpoly.js` | Catchment → poligon dengan BATAS BERSAMA (arc + L/R), Douglas-Peucker; edit titik (seret, klik-dua-kali tambah, Shift+klik / Delete hapus; simpul 3 arc tidak bisa dihapus); label nama (ganti di tabel) + luas dengan anti-tumpang-tindih `LBLS`; DXF (polyline 3D per layer `CATCH_…`, `ALUR_AIR`, `TITIK_KELUARAN`) & STR; simpan di project `pj.catch` (poligon, bukan raster). Luas = luas proyeksi mendatar. |
+| `a68_autosched.js` | Jadwal otomatis: **Kuncian** pilih satu `tg.lock` = `sr` / `grade` (kadar min–maks) / `oks` (porsi ore sulfida = sasaran ± toleransi; sulfida bila rata-rata kolom sulfur blok tambang ≥ batas, kolom otomatis S/SXS/SCIS/STOT atau dipilih). Periode saat jenis yang dibutuhkan belum terbuka = "dimaklumi". **Pola loading dari arah** `sq.dir` (azimut, 8 arah). Model demo: kolom `sxs` rekaan (oksida di atas RL ±285). |
+
+## Demo
+Bab A–T (indeks 0–19). Semua demo fitur memakai SATU pit final dari bab B (`dmPitFinal()` / `dmPfOk()` di `a32_demo3.js`);
+bab E dan I hanya contoh desain. Lihat `BACA_SAYA.md` untuk regresi (`demo_diag.py`), gambar tutorial (`demo_run3.py` → `mk_tut3.py`)
+dan video (`rec2.py`, `runrec30.sh`).
+
+## Skrip uji baru (salin ke `/tmp/tut`, halaman di `/mnt/user-data/outputs/Pit_Studio.html`)
+| Skrip | Guna |
+|---|---|
+| `ctt.py` | catchment di pit final demo (luas, cekungan, alur, Layout) |
+| `ctz2.py`, `cpz.py`, `cpz2.py`, `del.py` | catchment / poligon / label / simpan-buka project / hapus titik pada topografi milik pengguna: `TOPO=/jalur/topo.str` (data nyata TIDAK masuk repo) |
+| `ap.py` | jadwal otomatis: kuncian SR/Grade/oks dan arah, per minggu & bulan, plus kontrol UI |
+| `fit.py` | audit 33 jendela tidak keluar kanvas |
+| `rbt.py`, `rbt2.py`, `rbd.py`, `rbk.py` | Rainbow Contour |
+| `wr.py`, `wl.py` | warna garis |
+| `ot.py`, `ot2.py` | ortofoto |
+| `ly.py`, `kk.py`, `drg.py`, `clip.py`, `t_ij.py`, `sheet.py`, `mktopo.py` | Layout, klik-kanan, geser jendela, potongan, transisi bab I→J, lembar kontak, topo uji |
+
+## Belum selesai / keputusan yang ditunggu
+- Tutorial PDF (`docs/tutorial-ps/…Penggunaan.pdf`, ±61 MB, peringatan GitHub > 50 MB) dan video belum memuat bab T dan kuncian / arah jadwal otomatis. Tawaran mengecilkan PDF belum dijawab.
+- Bab E: tetap sebagai contoh desain atau dihapus — belum dijawab.
+- Teks fitur Rainbow / ortofoto / warna / catchment / kuncian baru Bahasa Indonesia (EN/ES/SU belum). Klik kotak warna lapisan hanya dikenali di UI Bahasa Indonesia.
+- Ortofoto belum di inset "Peta kunci" sayatan.
+- Catchment: tanpa urung (undo); "Hitung catchment" / "Jadikan poligon" ulang membuang editan poligon.
+- Jadwal otomatis: kuncian Grade / oks perlu periode mingguan atau bulanan (per shift 1–2 blok); penggolongan sulfida per blok tambang, bukan per sel block model.
+- Metrik demo bab F–H tidak nol pada pit satu mangkok — pemilik: "Cukup" (tidak dikejar).
+- Build CI terjadwal 2 Des 2026 gagal (penyebab tidak ditelusuri); build terjadwal 3 Des 2026 dan build 0.1.22 sukses.
