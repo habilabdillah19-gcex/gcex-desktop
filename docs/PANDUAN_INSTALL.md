@@ -6344,3 +6344,23 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
   - **Oksida / sulfida** — porsi ton ore sulfida tiap periode di sekitar sasaran (%) ± toleransi. Blok tambang digolongkan sulfida bila rata-rata kolom sulfur block model (dipilih, atau otomatis: S / SXS / SCIS / STOT …) ≥ batas. Periode saat jenis ore yang dibutuhkan belum terbuka (mis. sulfida masih tertutup oksida) **dimaklumi**, tidak dihitung meleset; penggalian diarahkan untuk membukanya.
 - **Pola loading dari arah** di *Aturan penggalian*: Utara … Barat laut, atau bebas. Front gali mulai dari sisi itu lalu maju menjauhinya; urutan fisik (blok atas dulu, beda bench) dan kuncian tetap berlaku.
 - Kuncian Grade dan oksida / sulfida membutuhkan periode yang memuat beberapa blok (mingguan / bulanan); pada periode per shift satu periode hanya berisi 1–2 blok sehingga pencampuran tidak mungkin.
+## 353. Ore Works 0.36.1 — perbaikan membuka project berisi interval assay kosong
+
+- Galat berulang *Cannot read properties of undefined (reading 'Auppm')* di panel Pesan, dan kampanye kedua tidak tampil, setelah membuka project (.owproj) yang memuat interval tanpa nilai assay sambil **Filter kadar** memakai kolom assay. Kini project yang sudah tersimpan dengan versi lama terbuka normal tanpa perlu impor ulang.
+- Project yang disimpan dengan 0.36.1 menyimpan interval kosong apa adanya.
+
+## 354. Ore Works 0.36.2 — Drape collar ke topografi
+
+- **Data bor → tombol ⤓ pada baris dataset** (atau klik kanan dataset di panel Project → *Drape collar ke topografi…*): collar yang RL-nya berbeda dari topografi lebih dari ambang (bawaan 1 m) digeser ke permukaan topografi yang dicentang. Pilih *semua*, *hanya yang terbang*, atau *hanya yang tertanam*; lihat daftar ΔRL per lubang dan ekspor ke CSV.
+- Seluruh jejak lubang ikut turun / naik; From/To dan nilai assay tidak berubah. Collar di luar topografi dan channel dilewati.
+- **Kembalikan RL asli** membatalkan geseran kapan saja, juga setelah project disimpan dan dibuka lagi.
+
+## 355. Ore Works 0.36.3 — label 3D tidak tembus topografi
+
+- Label 3D (Hole_ID, nilai kadar, anotasi) yang tertutup topografi dari sudut kamera kini disembunyikan, baik yang di bawah tanah maupun di balik bukit. Label di permukaan tetap tampil.
+- Matikan lewat opsi **Sembunyikan label di balik topografi** di pengaturan label lubang. Saat kamera berada di bawah topografi atau Potong RL aktif, semua label tampil seperti biasa.
+
+## 356. Ore Works 0.36.4 — jejak bor di Layout peta
+
+- Jejak bor di Layout peta kini lebih tebal, bertepi putih (tetap terlihat di atas ortofoto), dan diwarnai per interval menurut **Unsur aktif** seperti di 3D; legenda menampilkan kelas kadarnya.
+- Atur di baris lapisan Layout: **Jejak** (warna kadar / abu-abu) dan **tebal** (tipis / sedang / tebal).
