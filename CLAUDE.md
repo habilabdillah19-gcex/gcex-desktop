@@ -44,6 +44,20 @@
 - Lokasi: tutorial & data simulasi GC-Ex di `docs/tutorial-gcex/`, DB-Ex di `docs/tutorial-core/`, Pit Studio di `docs/tutorial-ps/`, panduan di `docs/`,
   lisensi & syarat di `legal/`, alat lisensi admin di `tools/lisensi/`.
 
+## Uji regresi di CI (pemilik, 5 Des 2026 — ATURAN, berlaku untuk SEMUA aplikasi)
+- Setiap aplikasi punya **satu skrip uji regresi** `tools/uji/uji_regresi_<aplikasi>.py` (Playwright/Chromium headless,
+  data **sintetis** dibuat oleh skrip itu sendiri di folder sementara — tidak ada data nyata, tidak ada berkas data baru di repo).
+  Skrip mencetak LULUS / GAGAL per kasus dan keluar dengan kode ≠ 0 bila ada yang gagal.
+- CI (`build-windows.yml`) menjalankan skrip itu **sebelum installer aplikasinya dibangun**. GAGAL = build berhenti,
+  installer tidak terbit. Jangan melemahkan / melewati kasus yang gagal untuk meloloskan build: perbaiki aplikasinya.
+- **Setiap perbaikan bug** menambah kasus yang mereproduksi bug itu; buktikan kasusnya **GAGAL pada versi lama** dan
+  **LULUS pada versi baru** (laporkan keduanya). **Setiap fitur baru** menambah kasus untuk fitur itu.
+- Uji yang ada: backend Python (`backend/ci_test.py`), DB-Ex Qt (pytest-qt), penampil Qt (`uji-qt.yml`),
+  Ore Works (`tools/uji/uji_regresi_ow.py`, contoh pola). Belum punya: Block Model, Drillhole, DB-Ex (HTML), Pit Studio —
+  sesi yang berikutnya mengubah aplikasi tersebut membuat skrip regresinya (kasus dasar: terbuka tanpa galat, impor data
+  sintetis, simpan → buka project identik) **sebelum / bersama** perubahannya.
+- Skrip uji dan langkah CI-nya tidak menaikkan versi aplikasi mana pun.
+
 ## Lain-lain
 - Aplikasi offline: tanpa auto-update / pemeriksaan pembaruan online (`publish: null`); pembaruan didistribusikan admin dari Release.
 - Kunci privat lisensi TIDAK PERNAH masuk repo / Release.

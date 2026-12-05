@@ -262,6 +262,17 @@ jobs:
           }
 
       # ---------- Ore Works (satu berkas HTML three.js, tanpa backend Python) ----------
+      # Uji regresi (pemilik 5 Des 2026): data sintetis, Chromium headless; GAGAL = build berhenti, installer tidak terbit.
+      - name: Uji regresi Ore Works (tools/uji/uji_regresi_ow.py)
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        run: |
+          pip install playwright==1.63.0
+          python -m playwright install chromium
+          python tools/uji/uji_regresi_ow.py
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji regresi Ore Works gagal - lihat baris GAGAL di atas"; exit 1 }
       - name: Bangun installer Ore Works
         shell: pwsh
         # unduhan electron-builder (winCodeSign / NSIS dari GitHub) kadang 504 sesaat: coba sampai 3 kali
