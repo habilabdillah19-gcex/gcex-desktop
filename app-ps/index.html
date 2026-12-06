@@ -584,7 +584,7 @@ input,select{border-color:#b8c4d6!important}input:focus,select:focus{outline:1px
  </div>
 </div>
 
-<script>window.GCEX_VER='0.1.22';</script>
+<script>window.GCEX_VER='0.1.23';</script>
 <script>/**
  * @license
  * Copyright 2010-2021 Three.js Authors
@@ -9303,6 +9303,27 @@ SOFTWARE.
 </script>
 <script>
 (function(){
+/* ================= Pit Studio · log galat (pemilik 6 Des 2026) =================
+   Modul PERTAMA supaya galat saat modul lain dimuat pun tertangkap. Galat tak tertangani (error / unhandledrejection) dan
+   console.error disimpan di localStorage 'psGalat' (200 terakhir) dan diteruskan ke console.error dengan awalan
+   '[Pit Studio galat]' — di aplikasi desktop baris itu ditulis Electron ke berkas %APPDATA%\…\logs\gcex-<tanggal>.log.
+   Nomor baris index.html diterjemahkan ke berkas sumber web-src-ps/*.js memakai window.PS_SRCMAP (ditulis bangun_ps.py
+   di AKHIR HTML supaya tidak menggeser nomor baris). Jendela: Bantuan → Log galat (a99_galat.js). */
+const GLG={key:'psGalat',max:200,L:[],dalam:false};
+try{GLG.L=JSON.parse(localStorage.getItem(GLG.key)||'[]');if(!Array.isArray(GLG.L))GLG.L=[];}catch(_){GLG.L=[];}
+/* 'file:///…/index.html:17637:72' → 'a97_catchment.js:123:72' */
+function glMap(t){const M=window.PS_SRCMAP;if(!Array.isArray(M)||!M.length)return String(t||'');
+ return String(t||'').replace(/[^\s()@]*\.html?:(\d+):(\d+)/g,(m,l,c)=>{l=+l;let k=-1;for(let i=0;i<M.length&&M[i][0]<=l;i++)k=i;return k<0?m:M[k][1]+':'+(l-M[k][0]+1)+':'+c;});}
+function glTxt(e){return e.t+'  v'+e.v+'  '+e.k+': '+e.m+(e.s?'\n    '+glMap(e.s).split('\n').map(x=>x.trim()).filter(x=>x&&x!==('Error: '+e.m)).slice(0,12).join('\n    '):'');}
+function glAdd(k,m,s){if(GLG.dalam)return;GLG.dalam=true;try{const e={t:new Date().toISOString(),v:window.GCEX_VER||'',k,m:String(m==null?'':m).slice(0,600),s:String(s||'').slice(0,4000)};
+  GLG.L.push(e);if(GLG.L.length>GLG.max)GLG.L.splice(0,GLG.L.length-GLG.max);try{localStorage.setItem(GLG.key,JSON.stringify(GLG.L));}catch(_){}
+  /* teks berterjemah ditulis sesudah PS_SRCMAP termuat (galat saat memuat modul terjadi sebelum peta di akhir HTML) */
+  setTimeout(()=>{GLG.dalam=true;try{GLG.ce('[Pit Studio galat] '+glTxt(e));}catch(_){}finally{GLG.dalam=false;}try{if(typeof glTanda==='function'&&k!=='konsol')glTanda();}catch(_){}},0);}finally{GLG.dalam=false;}}
+GLG.ce=console.error.bind(console);
+console.error=function(...a){try{if(!GLG.dalam){const er=a.find(x=>x instanceof Error);glAdd('konsol',a.map(x=>x instanceof Error?x.message:typeof x==='string'?x:(()=>{try{return JSON.stringify(x);}catch(_){return String(x);}})()).join(' '),er&&er.stack||'');}}catch(_){}return GLG.ce(...a);};
+addEventListener('error',ev=>{if(!ev||!ev.message&&!ev.error)return;const er=ev.error;glAdd('galat',er&&er.message||ev.message,(er&&er.stack)||((ev.filename||'')+':'+(ev.lineno||0)+':'+(ev.colno||0)));});
+addEventListener('unhandledrejection',ev=>{const r=ev&&ev.reason;glAdd('janji',r&&r.message||String(r),r&&r.stack||'');});
+
 'use strict';
 let STG=null,FIN=null,RES=null,ED=null,CURM=null,BASE=null,RPK=null,RSTART=null,DG=null;
 /* ================= Pit Studio · inti ================= */
@@ -9347,7 +9368,9 @@ function topoBin(buf){const u=new Uint8Array(buf);let nl=0,h=0;for(;h<u.length&&
  const L=[];let cur=[],p=best.s;for(;;){const r=rec(p,best.le);if(!r)break;p+=r.n;if(r.sn===0){if(cur.length)L.push(cur);cur=[];}else cur.push([r.v[1],r.v[0],r.v[2]]);}
  if(cur.length)L.push(cur);return L;}
 function strRead(buf,nm){return topoBin(buf)||topoParse(new TextDecoder('utf-8').decode(buf),nm);}
-async function readFileL(f){const L=strRead(await f.arrayBuffer(),f.name).map(l=>l.filter(p=>p.every(isFinite))).filter(l=>l.length);if(!L.length)throw new Error('tidak ada string berkoordinat');return L;}
+/* titik wajar: angka berhingga, |E|,|N| ≤ 100 juta m, |RL| ≤ 1 juta m (koordinat 1e300 dulu lolos → geometri NaN / galat Clipper) */
+function ptWajar(p){return p.every(isFinite)&&Math.abs(p[0])<=1e8&&Math.abs(p[1])<=1e8&&Math.abs(p[2]||0)<=1e6;}
+async function readFileL(f){let bad=0;const L=strRead(await f.arrayBuffer(),f.name).map(l=>l.filter(p=>{const ok=ptWajar(p);if(!ok&&p.every(isFinite))bad++;return ok;})).filter(l=>l.length);if(!L.length)throw new Error(bad?bad+' titik berkoordinat tidak wajar (di luar ±100 juta m) dan tidak ada titik lain — periksa urutan kolom / satuan':'tidak ada string berkoordinat');if(bad)setTimeout(()=>alert(f.name+': '+bad+' titik berkoordinat tidak wajar (di luar ±100 juta m) dilewati — periksa urutan kolom / satuan.'),0);return L;}
 
 /* ---------- TIN & grid ---------- */
 function tinFrom(L,maxE,brk){const key=new Map(),X=[],Y=[],Z=[],CE=[];for(const l of L){let pi=-1;for(const q of l){const k=Math.round(q[0]*100)+'_'+Math.round(q[1]*100);let i=key.get(k);if(i===undefined){i=X.length;key.set(k,i);X.push(q[0]);Y.push(q[1]);Z.push(q[2]);}if(pi>=0&&pi!==i)CE.push(pi,i);pi=i;}}
@@ -10269,7 +10292,7 @@ function pdfOf(cv,P){const wPt=P[2]/25.4*72,hPt=P[3]/25.4*72,b64=cv.toDataURL('i
 const PIDS=['pH','pA','pB','pN','pF','pO','rW','rG','vw','srl','pZmax','pZmin','pFA'];
 $('pjs').onclick=()=>{const pj={app:'pit-studio',v:1,name:$('pjn').textContent,O,topo:TP.map(s=>({nm:s.nm,on:s.on,L:s.L.map(l=>l.map(p=>p.map(v=>+v.toFixed(3))))})),base:(()=>{const q=MODE==='new'?{BASE}:MST.new;const B0=q&&q.BASE;return B0&&{kind:B0.kind,src:B0.src,z:B0.z,mode:B0.mode,rs:B0.rs,rv:B0.rv,rx:B0.rx,noRamp:B0.noRamp,zTop:B0.zTop,zBot:B0.zBot,extra:(B0.extra||[]).map(a=>({kind:a.kind,src:a.src,rs:a.rs,rv:a.rv,rx:a.rx,noRamp:a.noRamp,z:a.z,zTop:a.zTop,zBot:a.zBot,vein:a.vein,w:a.w}))};})(),
  prm:Object.fromEntries(PIDS.map(id=>[id,$(id).value])),rOn:$('rOn').checked,dir:rdir(),rstart:RSTART,ovr:OVR,sect:window.SECT||[],psm:$('psm').value,psb:$('psb').value,pss:$('pss').value,ptf:$('ptf').value,rL:$('rL').value,rR:$('rR').value,cor:CORNER,edit:ED&&{nm:ED.nm,L:(ED.out||ED.base).S.map(s=>s.pts)}/* hasil yang belum diterima ikut tersimpan */,fin:FIN&&{nm:FIN.nm,L:FIN.S.map(s=>s.pts)},snap:$('sfsnap').value,mode:MODE,stg:(()=>{if(MODE!=='edit')modeSave(MODE);const q=MST.stage;return q&&q.BASE?{base:{kind:q.BASE.kind,src:q.BASE.src,z:q.BASE.z,mode:q.BASE.mode,rs:q.BASE.rs,rv:q.BASE.rv,noRamp:q.BASE.noRamp,extra:(q.BASE.extra||[]).map(a=>({kind:a.kind,src:a.src,rs:a.rs,rv:a.rv,noRamp:a.noRamp,z:a.z,zTop:a.zTop,zBot:a.zBot,vein:a.vein,w:a.w}))},rstart:q.RSTART,srl:q.srl,zmax:q.zmax}:null;})(),fbase:(()=>{const q=MST.new;return q&&q.BASE?{kind:q.BASE.kind,src:q.BASE.src,z:q.BASE.z,mode:q.BASE.mode,rstart:q.RSTART,srl:q.srl,zmax:q.zmax}:null;})()};try{pj.warna=uwGet();}catch(_){}try{const q=orSave();if(q.length)pj.orto=q;}catch(_){}try{const q=ctSave();if(q)pj.catch=q;}catch(_){}dl(JSON.stringify(pj),pjName()+'.pit.json','application/json');};
-$('pjo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const pj=JSON.parse(await f.text());if(pj.app!=='pit-studio')throw new Error('bukan file project Pit Studio');pjReset();try{if(pj.warna)uwLoad(pj.warna);}catch(_){}try{if(pj.orto)orRestore(pj.orto);}catch(_){}O=pj.O;OSET=true;$('pjn').textContent=pj.name||'Pit';
+$('pjo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let pj;try{pj=pjParse(await f.text());}catch(err){alert('Gagal membuka '+f.name+': '+err.message+'\n\nProject yang sedang terbuka tidak diubah.');return false;}try{await bkSebelumBuka(f.name);}catch(_){}try{pjReset();try{if(pj.warna)uwLoad(pj.warna);}catch(_){}try{if(pj.orto)orRestore(pj.orto);}catch(_){}O=pj.O;OSET=true;$('pjn').textContent=pj.name||'Pit';
   for(const t of pj.topo||[]){const s={nm:t.nm,L:t.L,on:t.on!==false,tin:tinFrom(t.L,0)};s.G=gridOf(s.tin);TP.push(s);tpBuild(s);}tpList();
   for(const id of PIDS)if(pj.prm&&pj.prm[id]!=null)$(id).value=pj.prm[id];$('rOn').checked=pj.rOn!==false;$('rdir').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.v===+(pj.dir||1)));
   $('smode').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===(pj.base?pj.base.mode:'bot')));$('rllb').textContent=smode()==='bot'?'RL dasar':'RL crest atas';
@@ -10278,7 +10301,7 @@ $('pjo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)re
   if(pj.snap)$('sfsnap').value=pj.snap;if(pj.fin)finFromL(pj.fin.L,pj.fin.nm);
   if(pj.stg){MST.stage={BASE:Object.assign({},pj.stg.base),RSTART:pj.stg.rstart||null,srl:pj.stg.srl||'',zmax:pj.stg.zmax||'',sm:pj.stg.base.mode,res:'',st5:''};}
   pitRedraw();view('sw');if(BASE)$('go').click();try{if(pj.catch)setTimeout(()=>{try{ctRestore(pj.catch);}catch(_){}},450);}catch(_){}
-  if(pj.mode==='stage'||pj.mode==='edit')setTimeout(()=>{$('mode').querySelector('[data-m="'+pj.mode+'"]').click();if(pj.mode==='stage'&&BASE&&FIN)setTimeout(()=>$('go').click(),50);},300);}catch(err){alert('Gagal membuka: '+err.message);}};
+  if(pj.mode==='stage'||pj.mode==='edit')setTimeout(()=>{$('mode').querySelector('[data-m="'+pj.mode+'"]').click();if(pj.mode==='stage'&&BASE&&FIN)setTimeout(()=>$('go').click(),50);},300);}catch(err){alert('Project '+f.name+' hanya terbuka sebagian: '+err.message+'\n\nKeadaan sebelum membuka tersimpan di File → Cadangan otomatis.');}};
 function pjReset(){if(MODE!=='new'){digStop();MODE='new';$('mode').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.m==='new'));$('m-new').hidden=false;$('m-stg').hidden=true;$('m-edit').hidden=true;$('go').innerHTML='&#9654; Buat pit';}for(const k in MST)delete MST[k];FIN=null;STG=null;clr(G.fin);$('sfinfo').innerHTML='';$('s0st').textContent='';for(const s of TP){G.topo.remove(s.g);clr(s.g);}TP.length=0;tpList();BASE=null;RES=null;ED=null;RSTART=null;OVR=[];ovrDraw();OSET=false;for(const k of ['pit','str','ref','edit','tmp','lab'])clr(G[k]);baseApply();$('res').innerHTML='';$('einfo').innerHTML='';$('eseli').innerHTML='';$('eres').innerHTML='';$('etyrow').hidden=true;stepSt('s5','',false);legend();}
 $('pjnew').onclick=()=>{if(confirm('Mulai project baru? Data yang belum disimpan hilang.')){pjReset();$('pjn').textContent='Pit baru';openStep('s2');}};
 addEventListener('beforeunload',e=>{if(TP.length||ED){e.preventDefault();e.returnValue='';}});
@@ -13477,7 +13500,7 @@ function schUnpack(d){if(!d||!d.phs)return;schReset();for(const [k,v] of Object.
  SCH.phs=d.phs.map(f=>({nm:f.nm,off:f.off||0,lock:false,bnd:f.bnd,base:f.base?TP.filter(s=>f.base.includes(s.nm)):null,out:f.out?TP.find(s=>s.nm===f.out)||null:null,tasks:f.tasks||[],sim:null,grid:null}));SCH.ph=Math.min(SCH.phs.length-1,d.ph||0);SCH.tasks=SCH.phs[SCH.ph].tasks;
  schTasks();schDrawStatic();schPhBar();schMsg('Pit Schedule dari project dimuat ('+SCH.phs.length+' fase). Hasil simulasi tidak disimpan — tekan Jalankan untuk menghitung ulang.');}
 {const b=$('pjs');if(b&&b.onclick){const _s=b.onclick;b.onclick=function(){const _dl=dl;dl=(data,nm,type)=>{try{if(typeof data==='string'&&/\.pit\.json$/i.test(nm||'')&&(SCH.tasks.length||SCH.phs.length>1||schPh().bnd)){const pj=JSON.parse(data);pj.sched=schPack();data=JSON.stringify(pj);}}catch(e){console.warn('sched save',e);}return _dl(data,nm,type);};try{return _s.apply(this,arguments);}finally{dl=_dl;}};}}
-{const i=$('pjo');if(i&&i.onchange){const _o=i.onchange;i.onchange=async function(e){const f=e.target.files&&e.target.files[0];let txt=null;try{if(f)txt=await f.text();}catch(_){}const r=await _o.apply(this,arguments);try{if(txt){const pj=JSON.parse(txt);if(pj.sched)setTimeout(()=>schUnpack(pj.sched),600);else schReset();}}catch(err){console.warn('sched load',err);}return r;};}}
+{const i=$('pjo');if(i&&i.onchange){const _o=i.onchange;i.onchange=async function(e){const f=e.target.files&&e.target.files[0];let txt=null;try{if(f)txt=await f.text();}catch(_){}const r=await _o.apply(this,arguments);if(r===false)return r;/* project ditolak: jadwal yang terbuka tidak disentuh */try{if(txt){const pj=JSON.parse(txt);if(pj.sched)setTimeout(()=>schUnpack(pj.sched),600);else schReset();}}catch(err){console.warn('sched load',err);}return r;};}}
 /* reset penuh (dipakai demo) */
 function schReset(){schStop();schDigEnd(false);if(SCH.mesh){SCH.g.remove(SCH.mesh);clr(SCH.mesh);SCH.mesh=null;}for(const m of SCH.mk){SCH.g.remove(m);clr(m);}SCH.mk=[];if(SCH.tkG)SCH.tkG.visible=false;schShow(false);
  SCH.tasks=[];SCH.sim=null;SCH.grid=null;SCHFD.res=[];try{$('schfdr').innerHTML='';if(SCH.fdG)while(SCH.fdG.children.length){const c=SCH.fdG.children[0];SCH.fdG.remove(c);clr(c);}}catch(_){}SCH.cur=null;SCH.curp=-2;SCH.p=-1;SCH.pi=-1;SCH.bd=null;SCH.sel=null;SCH.selL=null;SCH.curG='A1';SCH.newG=null;SCH.phs=[{nm:'Fase 1',tasks:SCH.tasks,sim:null,grid:null,off:0,lock:false,base:null,out:null}];SCH.ph=0;
@@ -14424,7 +14447,7 @@ function mbSaveStr(){const ph=schPh();if(!ph.bnd||ph.bnd.length<3)throw new Erro
  L.push('0, 0.000, 0.000, 0.000, END');dl(L.join('\r\n')+'\r\n',nm+'.str');schMsg('Blok tambang disimpan: batas area ('+ph.bnd.length+' titik), '+esc(par.replace('PITSTUDIO_BLOK ',''))+(nb?', '+nb+' kolom blok (string 10)':'')+'. Impor berkas ini di proyek lain lewat <b>Impor blok / batas</b>.');}
 function mbParse(txt){const m=/bench=([\d.]+)\s+strip=([\d.]+)\s+blok=([\d.]+)\s+az=(-?[\d.]+)(?:\s+kotak=([\d.]+))?(?:\s+lapis=([\d.]+))?/.exec(txt||'');return m?{bh:+m[1],sw:+m[2],bl:+m[3],az:+m[4],c:m[5]?+m[5]:null,h:m[6]?+m[6]:null}:null;}
 async function mbImportFile(f){const ph=schPh();if(ph.lock)throw new Error(ph.nm+' sudah dikunci.');if(!TP.some(q=>q.G))throw new Error('Impor topografi dulu.');const buf=await f.arrayBuffer();let txt='';try{txt=new TextDecoder('utf-8').decode(buf.slice(0,Math.min(buf.byteLength,400000)));}catch(_){}
- const par=mbParse(txt),L=strRead(buf,f.name).map(l=>l.filter(p=>p.every(isFinite))).filter(l=>l.length>=2);if(!L.length)throw new Error('tidak ada string berkoordinat di '+f.name);
+ const par=mbParse(txt),L=strRead(buf,f.name).map(l=>l.filter(ptWajar)).filter(l=>l.length>=2);if(!L.length)throw new Error('tidak ada string berkoordinat di '+f.name);
  const closed=l=>l.length>=4&&Math.hypot(l[0][0]-l[l.length-1][0],l[0][1]-l[l.length-1][1])<0.05,area=l=>{let a=0;for(let i=0;i<l.length;i++){const p=l[i],q=l[(i+1)%l.length];a+=p[0]*q[1]-q[0]*p[1];}return Math.abs(a)/2;};
  let B=par?L[0]:null;if(!B||B.length<3){const C=L.filter(l=>l.length>=3).sort((a,b)=>(closed(b)?1:0)-(closed(a)?1:0)||area(b)-area(a));B=C[0];}if(!B||B.length<3)throw new Error('Tidak ada poligon batas (minimal 3 titik) di '+f.name);
  B=B.slice();if(closed(B))B.pop();if(SCH.dig)schDigEnd(false);ph.bnd=B.map(p=>{const z=topoZ(p[0],p[1]);return [p[0],p[1],z===z?z:(p[2]||0)];});
@@ -14701,8 +14724,8 @@ body.shx #sbar{white-space:nowrap;overflow:hidden;gap:14px!important}body.shx #s
 body.shx #lgw{border-radius:2px!important}body.shx #dkL,body.shx #dkR{z-index:38}`;document.head.appendChild(css);
  /* ---------- menu tarik: tombol lama dipindah ke dalam menu ---------- */
  const q=s=>mb.querySelector(s),first=q('.mbb'),bar=document.createElement('span');bar.id='shbar';bar.style.cssText='display:none;align-items:center';
- const DEF=[['File',['[data-w=fw]','[data-w=iw]','@orto','-','[data-w=xw]','#lytg']],['Tampilan',['[data-w=vw2]','@bm3d','#mbsay','#mbfs','-','@tree','@prop','@reset','-','@klasik']],['Desain',['#mbds','#mbhr','[data-w=gw]','[data-w=aw]','-','#mbtt','-','@rbw','@ctw']],['Edit',['#mbea','#mbmw','#mbpd','@edhint']],['Jadwal',['#mbsch','@unit','-','@bm','@cad']],['Laporan',['[data-w=hw]','-','@gt','@gd']],['Bantuan',['#mbdemo','[data-w=bw]','#mblang']]];
- const ACT={ctw:['💧 Catchment area (daerah tangkapan air)…',()=>ctOpen()],orto:['🛰 Ortofoto (gambar + world file / GeoTIFF)…',()=>orOpen()],rbw:['🌈 Rainbow Contour (selisih dua permukaan)…',()=>rbOpen()],plan:['📅 Rencana tambang (target · urutan · laporan)…',()=>plOpen()],unit:['⚙ Pengaturan unit (alat gali)…',()=>ulOpen()],tree:['Project Tree',()=>shTree(!SH.tree)],prop:['Panel Properti',()=>shProp(!SH.prop)],reset:['Kembalikan tata letak',()=>shReset()],klasik:['Tampilan klasik (tanpa kerangka)',()=>shSet(false)],
+ const DEF=[['File',['[data-w=fw]','[data-w=iw]','@orto','-','[data-w=xw]','#lytg','-','@bkw']],['Tampilan',['[data-w=vw2]','@bm3d','#mbsay','#mbfs','-','@tree','@prop','@reset','-','@klasik']],['Desain',['#mbds','#mbhr','[data-w=gw]','[data-w=aw]','-','#mbtt','-','@rbw','@ctw']],['Edit',['#mbea','#mbmw','#mbpd','@edhint']],['Jadwal',['#mbsch','@unit','-','@bm','@cad']],['Laporan',['[data-w=hw]','-','@gt','@gd']],['Bantuan',['#mbdemo','[data-w=bw]','#mblang','-','@glw']]];
+ const ACT={bkw:['🗂 Cadangan otomatis (3 versi terakhir)…',()=>bkOpen()],glw:['⚠ Log galat…',()=>glOpen()],ctw:['💧 Catchment area (daerah tangkapan air)…',()=>ctOpen()],orto:['🛰 Ortofoto (gambar + world file / GeoTIFF)…',()=>orOpen()],rbw:['🌈 Rainbow Contour (selisih dua permukaan)…',()=>rbOpen()],plan:['📅 Rencana tambang (target · urutan · laporan)…',()=>plOpen()],unit:['⚙ Pengaturan unit (alat gali)…',()=>ulOpen()],tree:['Project Tree',()=>shTree(!SH.tree)],prop:['Panel Properti',()=>shProp(!SH.prop)],reset:['Kembalikan tata letak',()=>shReset()],klasik:['Tampilan klasik (tanpa kerangka)',()=>shSet(false)],
   bm:['Block model (.mdl)…',()=>gtOpen(true)],bm3d:['▦ Block model 3D (warna · filter)…',()=>b3Show(true)],cad:['Cadangan per blok tambang',()=>{mbCalc().catch(e=>schMsg(esc(e.message),1));}],gt:['Laporan Grade × Tonnage — jadwal',()=>gtBig(true)],gd:['Laporan Grade × Tonnage — desain',()=>gtOpen(true)],edhint:['(alat edit aktif di tab ✎ Edit pit)',()=>{try{$('tabs').querySelector('[data-t="edit"]').click();}catch(_){}}]};
  SH.home=[];SH.menus=[];
  for(const [nm,items] of DEF){const m=document.createElement('span');m.className='shm';m.innerHTML='<button class="shmt">'+nm+'</button><div class="shmp"></div>';const p=m.lastChild;
@@ -17875,6 +17898,80 @@ function ctRestore(d){if(!d||!d.V)return;Object.assign(CTM,d.o||{});
 {const _b=ctBtn;ctBtn=function(){const r=_b.apply(this,arguments);const l=$('cplr');if(l){l.style.display=CTM.pg?'':'none';const c=$('cplb');if(c)c.checked=!!CTM.lab;}return r;};}
 try{Object.assign(window.__PS3.ct,{save:ctSave,restore:ctRestore,rename:cpRename,del:vi=>{const ok=cpDel(vi);if(ok)cpApply();return ok;},lab:v=>{CTM.lab=v;cpLines();},labpos:l=>cpLabPos(l)});}catch(_){}
 
+/* ================= Pit Studio · jendela Log galat (Bantuan → Log galat) — pemilik 6 Des 2026 ================= */
+function glWin(){let w=$('glw');if(w)return w;w=document.createElement('div');w.id='glw';w.className='flw win';w.style.width='560px';
+ w.innerHTML='<div class="flh"><b><span class="cr">Bantuan &#8250; </span>Log galat</b><span class="sp"></span><button class="x">&#10005;</button></div><div class="flb">'+
+ '<div class="hint">Galat yang terjadi saat Pit Studio dipakai, terbaru di atas. Nomor baris sudah diterjemahkan ke berkas sumber (mis. <code>a97_catchment.js:123</code>). Kirim berkas log ini saat melaporkan masalah.</div>'+
+ '<div class="fl"><button class="sm" id="glun" title="Simpan semua catatan galat ke berkas teks">&#128190; Unduh berkas log</button><button class="sm" id="glsl">Salin</button><button class="sm" id="glfd" title="Buka folder log aplikasi desktop (berkas gcex-&lt;tanggal&gt;.log)">Buka folder log</button><span style="flex:1"></span><button class="sm" id="glks">Kosongkan</button></div>'+
+ '<pre id="glls" style="max-height:340px;overflow:auto;font-size:11px;white-space:pre-wrap;margin:6px 0 0;background:#f8f9fa;border:1px solid #dee2e6;border-radius:4px;padding:6px"></pre></div>';
+ const iw=$('iw');(iw&&iw.parentNode?iw.parentNode:document.body).insertBefore(w,iw||null);w.querySelector('.x').onclick=()=>winShow(w,false);try{flDrag(w);}catch(_){}try{dockInit();}catch(_){}
+ $('glun').onclick=()=>dl(glTeks(),'PitStudio_galat_'+today()+'.log','text/plain');
+ $('glsl').onclick=()=>{try{navigator.clipboard.writeText(glTeks());}catch(_){}};
+ $('glfd').style.display=window.gcexDesktop&&gcexDesktop.openLogs?'':'none';$('glfd').onclick=()=>{try{gcexDesktop.openLogs();}catch(_){}};
+ $('glks').onclick=()=>{GLG.L.length=0;try{localStorage.removeItem(GLG.key);}catch(_){}glIsi();glTanda();};return w;}
+function glTeks(){return 'Pit Studio '+(window.GCEX_VER||'')+' — log galat, diunduh '+new Date().toISOString()+'\n'+navigator.userAgent+'\n\n'+(GLG.L.length?GLG.L.slice().reverse().map(glTxt).join('\n\n'):'(tidak ada galat tercatat)')+'\n';}
+function glIsi(){const e=$('glls');if(e)e.textContent=GLG.L.length?GLG.L.slice().reverse().map(glTxt).join('\n\n'):'Tidak ada galat tercatat.';}
+function glOpen(){const w=glWin();glIsi();GLG.lihat=new Date().toISOString();glTanda();winShow(w,true);}
+/* penanda kecil di pojok kiri bawah saat ada galat baru (bukan console.error biasa) */
+function glTanda(){let t=$('glpil');const n=GLG.L.filter(e=>e.k!=='konsol'&&(!GLG.lihat||e.t>GLG.lihat)).length;
+ if(!n){if(t)t.remove();return;}if(!t){t=document.createElement('div');t.id='glpil';t.style.cssText='position:fixed;left:10px;bottom:34px;z-index:60;background:#c92a2a;color:#fff;font:12px/1.3 sans-serif;padding:5px 10px;border-radius:12px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25)';t.title='Buka Bantuan → Log galat';t.onclick=()=>{GLG.lihat=new Date().toISOString();glOpen();};document.body.appendChild(t);}
+ t.textContent='⚠ '+n+' galat — lihat log';}
+GLG.lihat=new Date().toISOString();/* galat dari sesi sebelumnya tidak memunculkan penanda */
+try{window.__PS3.galat={list:()=>GLG.L.map(e=>({k:e.k,m:e.m,txt:glTxt(e)})),teks:glTeks,open:glOpen,map:glMap,kosong:()=>{GLG.L.length=0;try{localStorage.removeItem(GLG.key);}catch(_){}}};}catch(_){}
+
+/* ================= Pit Studio · cadangan otomatis project + pemeriksaan project rusak (pemilik 6 Des 2026) =================
+   - 3 cadangan terakhir di IndexedDB 'pitstudio_cadangan' / 'cadangan' (BUKAN 'pitstudio': itu milik riwayat edit a14) (tidak dibatasi 5 MB seperti localStorage).
+   - Dibuat saat: Simpan project · sebelum membuka project lain · otomatis tiap 3 menit bila project berubah (tidak saat demo).
+   - Isi cadangan = isi berkas .pit.json yang sama dengan Simpan (semua pembungkus Simpan ikut, mis. jadwal a31):
+     tombol Simpan dijalankan dengan dl() dibelokkan, jadi tidak ada logika simpan ganda.
+   - Pulihkan = membuka teks cadangan lewat jalur Buka project biasa (pemeriksaan + jadwal ikut).
+   - pjParse / pjCek: project diperiksa SEBELUM project yang terbuka dikosongkan; rusak → pesan jelas, project lama utuh. */
+const BK={n:3,iv:180000,last:'',snap:false,db:null};
+function pjParse(txt){let pj;try{pj=JSON.parse(txt);}catch(e){throw new Error('berkas rusak atau terpotong — isinya bukan JSON yang utuh ('+e.message+').');}
+ const E=pjCek(pj);if(E.length)throw new Error((E[0].startsWith('bukan ')?'':'project rusak: ')+E.slice(0,5).join('; ')+(E.length>5?'; … ('+E.length+' masalah)':'')+'.');return pj;}
+function pjCek(pj){const E=[],fin=v=>typeof v==='number'&&isFinite(v);
+ if(!pj||typeof pj!=='object'||Array.isArray(pj))return ['isi berkas bukan project'];
+ if(pj.app!=='pit-studio')return ['bukan file project Pit Studio'+(pj.app?' (berkas aplikasi "'+String(pj.app).slice(0,30)+'")':'')];
+ if(!(Array.isArray(pj.O)&&pj.O.length>=3&&pj.O.slice(0,3).every(fin)))E.push('titik acuan koordinat (O) hilang / tidak sah');
+ const cekL=(L,nm)=>{if(!Array.isArray(L)){E.push(nm+': daftar string tidak sah');return;}let bad=0;for(const l of L){if(!Array.isArray(l)){bad++;continue;}for(const p of l)if(!Array.isArray(p)||p.length<3||!p.slice(0,3).every(fin)||Math.abs(p[0])>1e8||Math.abs(p[1])>1e8||Math.abs(p[2])>1e6)bad++;}if(bad)E.push(nm+': '+bad+' titik tidak sah');};
+ if(pj.topo!=null){if(!Array.isArray(pj.topo))E.push('topografi: bukan daftar');else pj.topo.forEach((t,i)=>{if(!t||typeof t!=='object')E.push('topografi #'+(i+1)+' rusak');else cekL(t.L,'topografi "'+String(t.nm||'#'+(i+1)).slice(0,40)+'"');});}
+ if(pj.fin!=null)(pj.fin&&typeof pj.fin==='object')?cekL(pj.fin.L,'pit final'):E.push('pit final rusak');
+ if(pj.edit!=null)(pj.edit&&typeof pj.edit==='object')?cekL(pj.edit.L,'pit yang diedit'):E.push('pit yang diedit rusak');
+ if(pj.prm!=null&&(typeof pj.prm!=='object'||Array.isArray(pj.prm)))E.push('parameter desain rusak');
+ if(pj.catch!=null&&!(pj.catch&&Array.isArray(pj.catch.V)&&Array.isArray(pj.catch.A)&&Array.isArray(pj.catch.C)))E.push('catchment rusak');
+ if(pj.orto!=null&&!Array.isArray(pj.orto))E.push('ortofoto rusak');
+ return E;}
+function bkDb(){return BK.db||(BK.db=new Promise((ok,no)=>{try{const r=indexedDB.open('pitstudio_cadangan',1);r.onupgradeneeded=()=>{r.result.createObjectStore('cadangan',{keyPath:'id',autoIncrement:true});};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}}));}
+function bkTx(mode,fn){return bkDb().then(db=>new Promise((ok,no)=>{const tx=db.transaction('cadangan',mode),st=tx.objectStore('cadangan');let out;const q=fn(st);if(q)q.onsuccess=()=>{out=q.result;};tx.oncomplete=()=>ok(out);tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error);}));}
+async function bkAll(){const L=await bkTx('readonly',st=>st.getAll());return (L||[]).sort((a,b)=>b.t-a.t);}
+async function bkPut(txt,why){if(!txt||typeof txt!=='string')return false;if(!BK.last){try{const L=await bkAll();BK.last=L[0]?L[0].txt:'';}catch(_){}}if(txt===BK.last)return false;BK.last=txt;
+ let nm='project';try{nm=JSON.parse(txt).name||nm;}catch(_){}
+ await bkTx('readwrite',st=>st.add({t:Date.now(),why,nm,n:txt.length,txt}));
+ const L=await bkAll();if(L.length>BK.n)await bkTx('readwrite',st=>{L.slice(BK.n).forEach(e=>st.delete(e.id));return null;});
+ try{if($('bkw')&&$('bkw').style.display!=='none')bkIsi();}catch(_){}return true;}
+function bkKosong(){return !TP.length&&!FIN&&!BASE&&!ED;}
+/* isi .pit.json persis seperti tombol Simpan, tanpa mengunduh */
+function bkSnap(){let out=null;const _dl=dl;BK.snap=true;dl=function(data,nm){if(typeof data==='string'&&/\.pit\.json$/i.test(nm||'')){out=data;return;}return _dl.apply(this,arguments);};try{$('pjs').onclick();}finally{dl=_dl;BK.snap=false;}return out;}
+async function bkAuto(why){try{if(bkKosong()||(typeof DMO!=='undefined'&&DMO.on))return false;return await bkPut(bkSnap(),why||'otomatis');}catch(e){console.warn('[Pit Studio] cadangan otomatis gagal:',e);return false;}}
+async function bkSebelumBuka(nm){return bkAuto('sebelum membuka '+String(nm||'').slice(0,60));}
+setInterval(()=>{bkAuto('otomatis');},BK.iv);
+/* Simpan project → ikut dicadangkan (isi akhir, termasuk jadwal yang disisipkan a31) */
+{const b=$('pjs');if(b&&b.onclick){const _s=b.onclick;b.onclick=function(){if(BK.snap)return _s.apply(this,arguments);const _dl=dl;dl=function(data,nm){if(typeof data==='string'&&/\.pit\.json$/i.test(nm||''))bkPut(data,'simpan').catch(e=>console.warn('[Pit Studio] cadangan simpan gagal:',e));return _dl.apply(this,arguments);};try{return _s.apply(this,arguments);}finally{dl=_dl;}};}}
+function bkPulih(e){const i=$('pjo'),dt=new DataTransfer();dt.items.add(new File([e.txt],String(e.nm||'cadangan').replace(/[^\w\-]+/g,'_')+'.pit.json',{type:'application/json'}));i.files=dt.files;return i.onchange({target:i});}
+function bkWin(){let w=$('bkw');if(w)return w;w=document.createElement('div');w.id='bkw';w.className='flw win';w.style.width='460px';
+ w.innerHTML='<div class="flh"><b><span class="cr">File &#8250; </span>Cadangan otomatis</b><span class="sp"></span><button class="x">&#10005;</button></div><div class="flb">'+
+ '<div class="hint">'+BK.n+' cadangan terakhir project, dibuat saat Simpan, sebelum membuka project lain, dan otomatis tiap '+Math.round(BK.iv/60000)+' menit bila project berubah. Tersimpan di komputer ini (bukan di berkas project).</div>'+
+ '<div id="bkls"></div><div class="fl"><span style="flex:1"></span><button class="sm" id="bknow" title="Buat cadangan keadaan sekarang">Cadangkan sekarang</button></div></div>';
+ const iw=$('iw');(iw&&iw.parentNode?iw.parentNode:document.body).insertBefore(w,iw||null);w.querySelector('.x').onclick=()=>winShow(w,false);try{flDrag(w);}catch(_){}try{dockInit();}catch(_){}
+ $('bknow').onclick=async()=>{const ok=await bkAuto('manual');if(!ok)$('bkls').insertAdjacentHTML('afterbegin','<div class="hint">'+(bkKosong()?'Project masih kosong.':'Tidak ada perubahan sejak cadangan terakhir.')+'</div>');};return w;}
+async function bkIsi(){const el=$('bkls');if(!el)return;let L=[];try{L=await bkAll();}catch(e){el.innerHTML='<div class="warn">Cadangan tidak bisa dibaca: '+esc(e.message||String(e))+'</div>';return;}
+ if(!L.length){el.innerHTML='<div class="hint">Belum ada cadangan.</div>';return;}
+ el.innerHTML='<table class="tb" style="width:100%"><tr><th>Waktu</th><th>Project</th><th>Sebab</th><th>Ukuran</th><th></th></tr>'+L.map((e,i)=>'<tr><td>'+esc(new Date(e.t).toLocaleString('id-ID'))+'</td><td>'+esc(e.nm)+'</td><td>'+esc(e.why)+'</td><td>'+(e.n/1024).toFixed(0)+' KB</td><td style="white-space:nowrap"><button class="sm" data-bp="'+i+'">Pulihkan</button><button class="sm" data-bu="'+i+'" title="Unduh sebagai .pit.json">&#8681;</button></td></tr>').join('')+'</table>';
+ el.querySelectorAll('[data-bp]').forEach(b=>b.onclick=()=>{const e=L[+b.dataset.bp];if(!bkKosong()&&!confirm('Pulihkan cadangan '+new Date(e.t).toLocaleString('id-ID')+'?\nKeadaan sekarang dicadangkan dulu.'))return;bkPulih(e);});
+ el.querySelectorAll('[data-bu]').forEach(b=>b.onclick=()=>{const e=L[+b.dataset.bu];dl(e.txt,String(e.nm||'cadangan').replace(/[^\w\-]+/g,'_')+'_cadangan_'+new Date(e.t).toISOString().slice(0,16).replace(/[-:T]/g,'')+'.pit.json','application/json');});}
+function bkOpen(){const w=bkWin();bkIsi();winShow(w,true);}
+try{window.__PS3.bk={now:w=>bkAuto(w||'uji'),all:()=>bkAll().then(L=>L.map(e=>({t:e.t,why:e.why,nm:e.nm,n:e.n,topo:(()=>{try{return JSON.parse(e.txt).topo.length;}catch(_){return -1;}})()}))),pulih:i=>bkAll().then(L=>bkPulih(L[i])),open:bkOpen,cek:pjCek};}catch(_){}
+
 /* a29: PILIHAN BAHASA — Indonesia (asli), English, Español, Basa Sunda.
    Kamus frasa antarmuka (menu, tombol, judul jendela, label, petunjuk, title/placeholder) diterapkan langsung ke DOM
    dan ke elemen yang muncul belakangan (MutationObserver). Teks yang tidak ada di kamus tetap berbahasa Indonesia
@@ -18081,4 +18178,5 @@ I18NRX.push(
 try{var _v=window.GCEX_VER,_sb=document.querySelector('.cpy');if(_v&&_sb&&_sb.textContent.indexOf(_v)<0)_sb.textContent=_sb.textContent.replace('Pit Studio ·','Pit Studio '+_v+' ·');}catch(e){}
 
 })();
-</script></body></html>
+</script>
+<script>window.PS_SRCMAP=[[588,"three.min.js"],[595,"OrbitControls.js"],[1641,"delaunator.min.js"],[1643,"clipper.js"],[9273,"geotiff.js"],[9306,"a0_galat.js"],[9327,"a1_core.js"],[9448,"a2_ui.js"],[9502,"a3_digit.js"],[9606,"a4_param.js"],[9639,"a5_gen.js"],[9878,"a6_edit.js"],[10188,"a7_out.js"],[10311,"a8_stage.js"],[10395,"a9_ramp.js"],[10829,"a10_ui2.js"],[10924,"a11_auto.js"],[11135,"a12_plan.js"],[11337,"a13_guide.js"],[11405,"a14_manual.js"],[11766,"a15_xroad.js"],[12001,"a16_smooth.js"],[12094,"a17_openedit.js"],[12177,"a18_rampout.js"],[12267,"a19_rampjoin.js"],[12293,"a20_tools.js"],[12387,"a21_fix.js"],[12456,"a22_toptrim.js"],[12500,"a23_terrace.js"],[12550,"a24_data.js"],[12553,"a24_demo.js"],[12750,"a26_link.js"],[12820,"a27_strict.js"],[12899,"a28_demo2.js"],[12947,"a30_sayatan.js"],[13043,"a31_sched.js"],[13520,"a32_demo3.js"],[13771,"a34_review.js"],[13812,"a35_mdl (web-src/gcex_base.html + mdlattr.js)"],[13952,"a36_gt.js"],[14192,"a38_gtrep.js"],[14246,"a39_elev.js"],[14266,"a40_blok.js"],[14460,"a41_ux.js"],[14548,"a42_tinz (web-src/tinz.js)"],[14625,"a43_presisi.js"],[14652,"a44_dock.js"],[14684,"a45_shell.js"],[14802,"a46_autogt.js"],[14836,"a47_dmhuman.js"],[14859,"a48_say2.js"],[14959,"a49_ukur.js"],[14988,"a51_xclose.js"],[15049,"a52_fix23.js"],[15089,"a53_unit.js"],[15131,"a54_plan.js"],[15329,"a55_plangab.js"],[15388,"a56_putus.js"],[15484,"a57_mulus.js"],[15495,"a58_kendali.js"],[15519,"a59_topowarna.js"],[15576,"a60_bm3d.js"],[15697,"a61_menu.js"],[15735,"a62_geobench.js"],[15806,"a63_demo4.js"],[15882,"a64_ux24.js"],[15947,"a65_editkb.js"],[15991,"a66_stgsnap.js"],[16019,"a67_kalender.js"],[16042,"a68_autosched.js"],[16179,"a69_reset.js"],[16219,"a70_fleet.js"],[16230,"a71_owlook.js"],[16335,"a72_grid.js"],[16400,"a73_palet.js"],[16455,"a75_legenda.js"],[16513,"a76_ukuran.js"],[16549,"a77_rapi.js"],[16585,"a78_lapis.js"],[16617,"a79_rapi2.js"],[16640,"a80_adaptif.js"],[16679,"a81_sayx.js"],[16743,"a82_demo25.js"],[16832,"a83_rapi_aksen.js"],[16854,"a84_unsur.js"],[16910,"a85_jalan_berikut.js"],[16928,"a86_buangpit.js"],[16945,"a87_gtpoli.js"],[17055,"a88_sayatrl.js"],[17079,"a89_demo26.js"],[17156,"a90_klikkanan.js"],[17228,"a91_pintasan.js"],[17248,"a92_tutupkontur.js"],[17345,"a93_rainbow.js"],[17471,"a94_winfit.js"],[17489,"a95_warna.js"],[17545,"a96_orto.js"],[17642,"a97_catchment.js"],[17772,"a98_ctpoly.js"],[17901,"a99_galat.js"],[17922,"a99_cadangan.js"],[17975,"a29_i18n.js"],[18003,"a33_i18n_sched.js"],[18065,"a50_i18n3.js"],[18159,"a74_i18n4.js"],[18165,"a37_desktop.js"]];</script></body></html>

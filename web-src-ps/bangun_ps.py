@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 P = ROOT / "web-src-ps"
-URUT = ["a1_core.js", "a2_ui.js", "a3_digit.js", "a4_param.js", "a5_gen.js", "a6_edit.js", "a7_out.js", "a8_stage.js", "a9_ramp.js",
+URUT = ["a0_galat.js", "a1_core.js", "a2_ui.js", "a3_digit.js", "a4_param.js", "a5_gen.js", "a6_edit.js", "a7_out.js", "a8_stage.js", "a9_ramp.js",
         "a10_ui2.js", "a11_auto.js", "a12_plan.js", "a13_guide.js", "a14_manual.js", "a15_xroad.js", "a16_smooth.js", "a17_openedit.js",
         "a18_rampout.js", "a19_rampjoin.js", "a20_tools.js", "a21_fix.js", "a22_toptrim.js", "a23_terrace.js", "a24_data.js",
         "a24_demo.js", "a26_link.js", "a27_strict.js", "a28_demo2.js", "a30_sayatan.js", "a31_sched.js", "a32_demo3.js", "a34_review.js",
@@ -24,7 +24,7 @@ URUT = ["a1_core.js", "a2_ui.js", "a3_digit.js", "a4_param.js", "a5_gen.js", "a6
         "a61_menu.js", "a62_geobench.js", "a63_demo4.js", "a64_ux24.js", "a65_editkb.js", "a66_stgsnap.js", "a67_kalender.js",
         "a68_autosched.js", "a69_reset.js", "a70_fleet.js", "a71_owlook.js", "a72_grid.js", "a73_palet.js", "a75_legenda.js",
         "a76_ukuran.js", "a77_rapi.js", "a78_lapis.js", "a79_rapi2.js", "a80_adaptif.js", "a81_sayx.js", "a82_demo25.js",
-        "a83_rapi_aksen.js", "a84_unsur.js", "a85_jalan_berikut.js", "a86_buangpit.js", "a87_gtpoli.js", "a88_sayatrl.js", "a89_demo26.js", "a90_klikkanan.js", "a91_pintasan.js", "a92_tutupkontur.js", "a93_rainbow.js", "a94_winfit.js", "a95_warna.js", "a96_orto.js", "a97_catchment.js", "a98_ctpoly.js", "a29_i18n.js", "a33_i18n_sched.js", "a50_i18n3.js", "a74_i18n4.js", "a37_desktop.js"]
+        "a83_rapi_aksen.js", "a84_unsur.js", "a85_jalan_berikut.js", "a86_buangpit.js", "a87_gtpoli.js", "a88_sayatrl.js", "a89_demo26.js", "a90_klikkanan.js", "a91_pintasan.js", "a92_tutupkontur.js", "a93_rainbow.js", "a94_winfit.js", "a95_warna.js", "a96_orto.js", "a97_catchment.js", "a98_ctpoly.js", "a99_galat.js", "a99_cadangan.js", "a29_i18n.js", "a33_i18n_sched.js", "a50_i18n3.js", "a74_i18n4.js", "a37_desktop.js"]
 PUSTAKA = [P / "lib" / "three.min.js", P / "lib" / "OrbitControls.js", ROOT / "web-src" / "delaunator.min.js", P / "lib" / "clipper.js", ROOT / "web-src" / "geotiff.js"]
 IKON = ("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 38 30%27%3E%3Crect x=%270.75%27 y=%270.75%27 "
         "width=%2736.5%27 height=%2728.5%27 rx=%274%27 fill=%27%23fff%27 stroke=%27%23c9d3e1%27 stroke-width=%271.5%27/%3E%3Cpath d=%27M3 8 H35 "
@@ -53,13 +53,22 @@ def tinz() -> str:
 
 def bangun() -> str:
     ver = json.loads(baca(ROOT / "builder-ps.json"))["extraMetadata"]["version"]
-    app = "\n".join(mdl() if f == "@mdl" else tinz() if f == "@tinz" else baca(P / f) for f in URUT)
+    isi = [(("a35_mdl (web-src/gcex_base.html + mdlattr.js)" if f == "@mdl" else "a42_tinz (web-src/tinz.js)" if f == "@tinz" else f),
+            mdl() if f == "@mdl" else tinz() if f == "@tinz" else baca(P / f)) for f in URUT]
     aman = lambda s: s.replace("</script", "<\\/script")
-    return ('<!DOCTYPE html>\n<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            '<title>Pit Studio</title><link rel="icon" href="' + IKON + '">\n<style>' + baca(P / "app.css") + "</style></head><body>\n"
-            + baca(P / "body.html") + "\n<script>window.GCEX_VER='" + ver + "';</script>\n"
-            + "".join("<script>" + aman(baca(l)) + "</script>\n" for l in PUSTAKA)
-            + "<script>\n(function(){\n" + aman(app) + "\n})();\n</script></body></html>")
+    kepala = ('<!DOCTYPE html>\n<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+              '<title>Pit Studio</title><link rel="icon" href="' + IKON + '">\n<style>' + baca(P / "app.css") + "</style></head><body>\n"
+              + baca(P / "body.html") + "\n<script>window.GCEX_VER='" + ver + "';</script>\n")
+    # peta baris HTML -> berkas sumber (log galat a0_galat.js); ditaruh di AKHIR supaya tidak menggeser nomor baris
+    peta, h = [], kepala
+    for l in PUSTAKA:
+        peta.append([h.count("\n") + 1, l.name]); h += "<script>" + aman(baca(l)) + "</script>\n"
+    h += "<script>\n(function(){\n"
+    baris = h.count("\n") + 1
+    for nm, kode in isi:
+        peta.append([baris, nm]); baris += kode.count("\n") + 1
+    return (h + aman("\n".join(k for _, k in isi)) + "\n})();\n</script>\n<script>window.PS_SRCMAP=" + json.dumps(peta, separators=(",", ":"))
+            + ";</script></body></html>")
 
 
 if __name__ == "__main__":

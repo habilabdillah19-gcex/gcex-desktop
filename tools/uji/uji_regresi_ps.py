@@ -14,6 +14,12 @@ Kasus:
   7. Jadwal otomatis (demo bab O): dasar menjadwalkan semua blok; kuncian Grade tidak memperburuk;
      kuncian oksida / sulfida berjalan; pola loading dari Utara vs Selatan membalik urutan.
   8. Jendela mengambang tidak keluar dari area 3D (1280x700 dan 1650x910).
+  9. Berkas masukan aneh (kosong / biner / NaN / koordinat 1e300 / DXF terpotong) di 6 form impor: ditolak dengan pesan
+     jelas, tanpa galat, halaman tetap hidup, topografi tidak bertambah                    (bug 0.1.22: 1e300 → geometri NaN).
+ 10. Project rusak (JSON terpotong, bukan Pit Studio, struktur salah, titik tidak sah): ditolak SEBELUM project yang
+     terbuka dikosongkan                                                                    (bug 0.1.22: project lama hilang).
+ 11. Log galat: galat tak tertangani tercatat, nomor baris diterjemahkan ke berkas sumber web-src-ps/*.js (fitur 0.1.23).
+ 12. Cadangan otomatis: 3 versi terakhir, tanpa duplikat, Pulihkan, ikut saat Simpan        (fitur 0.1.23).
 Pakai : python tools/uji/uji_regresi_ps.py [--html path/ke/index.html] [--cepat]   (--cepat = lewati kasus 7)
 Keluar: 0 bila semua LULUS, 1 bila ada yang GAGAL. Tambahkan kasus setiap perbaikan bug / fitur baru Pit Studio.
 """
@@ -65,17 +71,50 @@ def tulis_png(nama, w=150, h=100):
     return [str(p), str(TMP / f'{nama}.pgw')]
 
 
+def tulis_aneh():
+    """Berkas masukan rusak untuk kasus 9 dan 10."""
+    rnd = __import__('random').Random(3); A = {}
+    def w(n, b):
+        (TMP / n).write_bytes(b); A[n] = str(TMP / n)
+    w('kosong.str', b''); w('biner.str', bytes(rnd.randrange(256) for _ in range(40000))); w('biner.dxf', bytes(rnd.randrange(256) for _ in range(40000)))
+    w('teks.str', b'halo\nbukan string surpac\n1,2\n')
+    w('nan.str', b'x,01-Dec-26,,\n0, 0.000, 0.000, 0.000,\n1, abc, def, ghi,\n1, 9100000, 500000, NaN,\n0, 0, 0, 0,\n0, 0, 0, 0, END\n')
+    w('raksasa.str', b'x,01-Dec-26,,\n0, 0.000, 0.000, 0.000,\n1, 1e300, 1e300, 1e300,\n1, -1e300, 5e299, 0,\n1, 9100010, 500010, 300\n1, 9100020, 500030, 301\n1, 9100000, 500040, 302\n1, 1e300, 1e300, 1e300,\n0, 0, 0, 0,\n0, 0, 0, 0, END\n')
+    w('potong.dxf', b'0\nSECTION\n2\nENTITIES\n0\nPOLYLINE\n8\nA\n66\n1\n0\nVERTEX\n8\nA\n10\n500000\n20\n')
+    w('kosong.json', b''); w('rusak.json', b'{"app":"pit-studio","v":1,"topo":[{"nm":"t","L":[[[1,2,3],[4,5')
+    w('bukan_pit.json', b'{"app":"ore-works","v":1}')
+    w('struktur.json', b'{"app":"pit-studio","v":1,"O":[500000,9100000,300],"topo":"bukan larik"}')
+    w('struktur2.json', b'{"app":"pit-studio","v":1,"O":[500000,9100000,300],"topo":[{"nm":"t","L":[[[1,2,"x"],[null,5,6]]]}]}')
+    return A
+
+
 # ---------- pembantu ----------
 async def buka(ctx):
     pg = await ctx.new_page(); er = []
     pg.on('pageerror', lambda e: er.append(str(e)[:300]))
     pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
-    await pg.goto(HTML.as_uri()); await pg.wait_for_timeout(1200)
+    # HTML ±7 MB + WebGL swiftshader: runner Windows 2-core bisa > 30 dtk (CI 6 Des 2026: Page.goto timeout) -> 120 dtk
+    await pg.goto(HTML.as_uri(), timeout=120000); await pg.wait_for_timeout(1200)
     return pg, er
 
 
+async def tunggu(pg, js, maks=60):
+    """Tunggu sampai kondisi JS benar (runner CI lambat); hasil: True bila tercapai."""
+    t = time.time()
+    while time.time() - t < maks:
+        try:
+            if await pg.evaluate(js):
+                return True
+        except Exception:
+            pass
+        await pg.wait_for_timeout(400)
+    return False
+
+
 async def impor_topo(pg, path):
-    await pg.set_input_files('#tpf', path); await pg.wait_for_timeout(5000)
+    n0 = await pg.evaluate('()=>__PS3.rb.surf().length')
+    await pg.set_input_files('#tpf', path)
+    await tunggu(pg, '()=>__PS3.rb.surf().length>%d' % n0); await pg.wait_for_timeout(500)
 
 
 async def simpan(pg, nama):
@@ -149,9 +188,11 @@ async def k2_sampai_k6(ctx, TA, TB, ORT):
     async def t6():
         await pg.evaluate("()=>__PS3.warna.set('crest','#123456')")
         j1, p1 = await simpan(pg, 'uji1.pit.json')
+        await pg.close()  # satu jendela seperti pemakaian nyata; dua halaman WebGL bersamaan membuat runner CI kehabisan waktu memuat
         pg2, er2 = await buka(ctx)
         try:
-            await pg2.set_input_files('#pjo', p1); await pg2.wait_for_timeout(9000)
+            await pg2.set_input_files('#pjo', p1)
+            await tunggu(pg2, "()=>!!document.querySelector('#ctres .ctnm')&&__PS3.orto.list().length===1"); await pg2.wait_for_timeout(1500)
             j2, _ = await simpan(pg2, 'uji2.pit.json')
             beda = sorted(k for k in set(j1) | set(j2) if json.dumps(j1.get(k), sort_keys=True) != json.dumps(j2.get(k), sort_keys=True))
             nama = await pg2.evaluate("()=>document.querySelector('#ctres .ctnm')?.textContent")
@@ -164,7 +205,8 @@ async def k2_sampai_k6(ctx, TA, TB, ORT):
 
     for k, fn in (('2', t2), ('3', t3), ('4', t4), ('5', t5), ('6', t6)):
         await tahap(k, fn)
-    await pg.close()
+    if not pg.is_closed():
+        await pg.close()
     return H
 
 
@@ -202,7 +244,7 @@ async def k8_jendela(ctx, TA):
     pg, er = await buka(ctx)
     await impor_topo(pg, TA)
     S = await pg.evaluate('()=>window.__PS3.ct?__PS3.ct.surf():[]')
-    await pg.evaluate('(s)=>{for(const f of [()=>{__PS3.ct.open();__PS3.ct.run(s,{fill:2,pts:[]});},()=>__PS3.rb.open(),()=>__PS3.orto.open()])try{f();}catch(_){}}', S[0][0] if S else 'tp')
+    await pg.evaluate('(s)=>{for(const f of [()=>{__PS3.ct.open();__PS3.ct.run(s,{fill:2,pts:[]});},()=>__PS3.rb.open(),()=>__PS3.orto.open(),()=>__PS3.galat.open(),()=>__PS3.bk.open()])try{f();}catch(_){}}', S[0][0] if S else 'tp')
     await pg.evaluate("()=>document.getElementById('lytg')&&document.getElementById('lytg').click()"); await pg.wait_for_timeout(800)
     ids = await pg.evaluate("()=>[...document.querySelectorAll('#cv > .flw')].map(w=>w.id)"); bad = []
     for vw, vh in [(1280, 700), (1650, 910)]:
@@ -216,9 +258,100 @@ async def k8_jendela(ctx, TA):
     return len(ids) >= 4 and not bad and not er, {'jendela': len(ids), 'di_luar': bad[:5], 'galat': er[:3]}
 
 
+TEKNIS = ('is not iterable', 'Invalid typed array', 'RangeTest', 'undefined', 'Cannot read', 'NaN')
+
+
+async def k9_berkas_aneh(ctx, A):
+    pg, er = await buka(ctx); al = []; nan = []
+    pg.on('dialog', lambda d: al.append(d.message))
+    pg.on('console', lambda m: m.type == 'error' and 'NaN' in m.text and nan.append(m.text[:120]))
+    hasil = {}
+    for iid in ('tpf', 'plf', 'epf', 'sff', 'secf', 'epff'):
+        for nm in ('kosong.str', 'biner.str', 'teks.str', 'nan.str', 'raksasa.str', 'biner.dxf', 'potong.dxf'):
+            n0, a0 = await pg.evaluate("()=>__PS3.rb.surf().length"), len(al)
+            await pg.set_input_files('#' + iid, A[nm]); await pg.wait_for_timeout(700)
+            try:
+                hidup = await asyncio.wait_for(pg.evaluate('1+1'), 8) == 2
+            except Exception:
+                hidup = False
+            pesan = al[a0] if len(al) > a0 else ''
+            n1 = await pg.evaluate("()=>__PS3.rb.surf().length") if hidup else -1
+            # raksasa.str: 4 titik 1e300 dilewati dengan pesan, 3 titik wajar boleh diimpor; berkas lain: ditolak, topografi tetap
+            tambah_ok = n1 == n0 or (nm == 'raksasa.str' and 'tidak wajar' in pesan)
+            if not (hidup and pesan and not any(t in pesan for t in TEKNIS) and tambah_ok):
+                hasil[iid + ' ' + nm] = {'hidup': hidup, 'pesan': pesan[:140], 'topo': [n0, n1]}
+    ok = not hasil and not er and not nan
+    await pg.close()
+    return ok, {'gagal': dict(list(hasil.items())[:8]), 'jumlah_gagal': len(hasil), 'geometri_NaN': nan[:2], 'galat': er[:3]}
+
+
+async def k10_project_rusak(ctx, A, TA):
+    pg, er = await buka(ctx); al = []
+    pg.on('dialog', lambda d: al.append(d.message))
+    await impor_topo(pg, TA)
+    hasil = {}
+    for nm in ('kosong.json', 'rusak.json', 'bukan_pit.json', 'struktur.json', 'struktur2.json', 'biner.str'):
+        a0 = len(al)
+        await pg.set_input_files('#pjo', A[nm]); await pg.wait_for_timeout(1500)
+        pesan = al[a0] if len(al) > a0 else ''
+        n = await pg.evaluate("()=>__PS3.rb.surf().length")
+        if not (pesan and 'tidak diubah' in pesan and n == 1 and not any(t in pesan for t in TEKNIS[:5])):
+            hasil[nm] = {'pesan': pesan[:200], 'topografi_tersisa': n}
+    await pg.close()
+    return not hasil and not er, {'gagal': hasil, 'galat': er[:3]}
+
+
+async def k11_log_galat(ctx):
+    pg, er = await buka(ctx); kon = []
+    pg.on('console', lambda m: m.type == 'error' and '[Pit Studio galat]' in m.text and kon.append(m.text))
+    if not await pg.evaluate('()=>!!(window.__PS3&&__PS3.galat)'):
+        await pg.close(); return False, {'alasan': 'log galat tidak ada'}
+    await pg.evaluate("()=>{__PS3.galat.kosong();setTimeout(()=>__PS3.ct.run('tidak-ada',{}),0);}"); await pg.wait_for_timeout(800)
+    L = [e for e in await pg.evaluate('()=>__PS3.galat.list()') if e['k'] == 'galat']
+    txt = L[-1]['txt'] if L else ''
+    import re
+    m = re.search(r'a97_catchment\.js:(\d+):\d+', txt)
+    baris_ok = False
+    if m:
+        src = (REPO / 'web-src-ps' / 'a97_catchment.js').read_text(encoding='utf-8').split('\n')
+        baris_ok = 'Pilih permukaan' in src[int(m.group(1)) - 1]
+    unduh = await pg.evaluate('()=>__PS3.galat.teks()')
+    ok = bool(L) and baris_ok and 'Pilih permukaan' in unduh and any('a97_catchment.js:' in k for k in kon) and 'index.html:' not in txt
+    await pg.close()
+    return ok, {'catatan': txt[:400], 'baris_sumber_benar': baris_ok, 'ke_konsol_electron': len(kon), 'galat_halaman': er[:2]}
+
+
+async def k12_cadangan(br, TA, TB):
+    ctx = await br.new_context(accept_downloads=True, viewport={'width': 1400, 'height': 860})  # IndexedDB bersih
+    pg, er = await buka(ctx)
+    if not await pg.evaluate('()=>!!(window.__PS3&&__PS3.bk)'):
+        await ctx.close(); return False, {'alasan': 'cadangan otomatis tidak ada'}
+    r = []
+    await impor_topo(pg, TA); r.append(await pg.evaluate("()=>__PS3.bk.now('uji1')"))
+    r.append(await pg.evaluate("()=>__PS3.bk.now('uji-sama')"))          # tanpa perubahan -> tidak menambah
+    await impor_topo(pg, TB); r.append(await pg.evaluate("()=>__PS3.bk.now('uji2')"))
+    await pg.evaluate("()=>__PS3.warna.set('crest','#225588')"); r.append(await pg.evaluate("()=>__PS3.bk.now('uji3')"))
+    await impor_topo(pg, TA); r.append(await pg.evaluate("()=>__PS3.bk.now('uji4')"))
+    L = await pg.evaluate('()=>__PS3.bk.all()')
+    tiga = [e['why'] for e in L] == ['uji4', 'uji3', 'uji2'] and [e['topo'] for e in L] == [3, 2, 2]
+    await pg.evaluate("()=>__PS3.warna.set('crest','#334455')")  # ubah dulu: keadaan sebelum memulihkan harus ikut dicadangkan
+    await pg.evaluate('()=>__PS3.bk.pulih(2)'); await tunggu(pg, '()=>__PS3.rb.surf().length===2'); await pg.wait_for_timeout(1500)
+    n = await pg.evaluate("()=>__PS3.rb.surf().length")
+    L2 = await pg.evaluate('()=>__PS3.bk.all()')
+    sebelum = L2[0]['why'].startswith('sebelum membuka') and L2[0]['topo'] == 3
+    async with pg.expect_download() as di:
+        await pg.evaluate("()=>{__PS3.warna.set('crest','#AA3300');document.getElementById('pjs').click();}")
+    await di.value; await pg.wait_for_timeout(800)
+    L3 = await pg.evaluate('()=>__PS3.bk.all()')
+    ok = r == [True, False, True, True, True] and tiga and n == 2 and sebelum and L3[0]['why'] == 'simpan' and len(L3) == 3 and not er
+    await ctx.close()
+    return ok, {'tambah': r, 'urutan': [(e['why'], e['topo']) for e in L], 'pulih_topo': n, 'sesudah_pulih': [(e['why'], e['topo']) for e in L2],
+                'sesudah_simpan': [(e['why'], e['topo']) for e in L3], 'galat': er[:3]}
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
-    TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji')
+    TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
     hasil = {}; t0 = time.time()
     nama = {'2': '2 impor dua topografi sintetis', '3': '3 Rainbow Contour: volume galian silinder', '4': '4 catchment dua cekungan + poligon + DXF + hapus titik',
             '5': '5 ortofoto PNG + world file', '6': '6 simpan -> buka project identik (catchment, warna, ortofoto)'}
@@ -229,6 +362,10 @@ async def main():
         if not CEPAT:
             jalur.append(('7 jadwal otomatis: kuncian + arah loading', lambda: k7_jadwal(ctx)))
         jalur.append(('8 jendela tidak keluar area 3D', lambda: k8_jendela(ctx, TA)))
+        jalur += [('9 berkas masukan aneh ditolak dengan pesan jelas', lambda: k9_berkas_aneh(ctx, AN)),
+                  ('10 project rusak ditolak, project terbuka utuh', lambda: k10_project_rusak(ctx, AN, TA)),
+                  ('11 log galat: baris diterjemahkan ke berkas sumber', lambda: k11_log_galat(ctx)),
+                  ('12 cadangan otomatis 3 versi + Pulihkan', lambda: k12_cadangan(br, TA, TB))]
         for nm, fn in jalur:
             try:
                 r = await fn()

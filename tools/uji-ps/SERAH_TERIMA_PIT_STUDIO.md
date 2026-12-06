@@ -28,8 +28,17 @@ Bab A–T (indeks 0–19). Semua demo fitur memakai SATU pit final dari bab B (`
 bab E dan I hanya contoh desain. Lihat `BACA_SAYA.md` untuk regresi (`demo_diag.py`), gambar tutorial (`demo_run3.py` → `mk_tut3.py`)
 dan video (`rec2.py`, `runrec30.sh`).
 
+## 0.1.23 (6 Des 2026): log galat, cadangan otomatis, berkas rusak
+- `a0_galat.js` (modul PERTAMA): tangkap error / unhandledrejection / console.error → localStorage `psGalat` + console.error berawalan
+  `[Pit Studio galat]` (Electron menulisnya ke berkas log). Nomor baris dipetakan lewat `window.PS_SRCMAP` yang ditulis `bangun_ps.py`
+  di akhir HTML. Jendela: `a99_galat.js` (Bantuan → Log galat). Kait: `__PS3.galat`.
+- `a99_cadangan.js`: IndexedDB `pitstudio_cadangan` (BUKAN `pitstudio` milik riwayat edit a14), 3 versi; isi diambil dengan menjalankan
+  tombol Simpan sambil membelokkan `dl()` (pembungkus jadwal a31 ikut). `pjParse`/`pjCek` dipanggil a7 SEBELUM `pjReset`;
+  handler buka mengembalikan `false` bila ditolak dan a31 lalu tidak menyentuh jadwal. Kait: `__PS3.bk`.
+- `ptWajar()` (a1_core) dipakai `readFileL` dan impor blok tambang a40.
+
 ## Uji regresi CI (aturan 5 Des 2026)
-`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 8 kasus: aplikasi
+`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 12 kasus (9–12 sejak 0.1.23: berkas masukan aneh, project rusak, log galat, cadangan otomatis): aplikasi
 kosong + cap versi, impor 2 topografi sintetis, Rainbow (volume galian silinder), catchment 2 cekungan + poligon + DXF + hapus titik,
 ortofoto + world file, simpan → buka project identik, jadwal otomatis (kuncian Grade / oks, arah Utara vs Selatan; memakai demo bab O),
 jendela di dalam area 3D. Setiap perbaikan bug / fitur baru Pit Studio WAJIB menambah kasus di skrip itu.

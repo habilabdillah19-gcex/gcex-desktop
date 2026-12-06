@@ -42,7 +42,9 @@ function topoBin(buf){const u=new Uint8Array(buf);let nl=0,h=0;for(;h<u.length&&
  const L=[];let cur=[],p=best.s;for(;;){const r=rec(p,best.le);if(!r)break;p+=r.n;if(r.sn===0){if(cur.length)L.push(cur);cur=[];}else cur.push([r.v[1],r.v[0],r.v[2]]);}
  if(cur.length)L.push(cur);return L;}
 function strRead(buf,nm){return topoBin(buf)||topoParse(new TextDecoder('utf-8').decode(buf),nm);}
-async function readFileL(f){const L=strRead(await f.arrayBuffer(),f.name).map(l=>l.filter(p=>p.every(isFinite))).filter(l=>l.length);if(!L.length)throw new Error('tidak ada string berkoordinat');return L;}
+/* titik wajar: angka berhingga, |E|,|N| ≤ 100 juta m, |RL| ≤ 1 juta m (koordinat 1e300 dulu lolos → geometri NaN / galat Clipper) */
+function ptWajar(p){return p.every(isFinite)&&Math.abs(p[0])<=1e8&&Math.abs(p[1])<=1e8&&Math.abs(p[2]||0)<=1e6;}
+async function readFileL(f){let bad=0;const L=strRead(await f.arrayBuffer(),f.name).map(l=>l.filter(p=>{const ok=ptWajar(p);if(!ok&&p.every(isFinite))bad++;return ok;})).filter(l=>l.length);if(!L.length)throw new Error(bad?bad+' titik berkoordinat tidak wajar (di luar ±100 juta m) dan tidak ada titik lain — periksa urutan kolom / satuan':'tidak ada string berkoordinat');if(bad)setTimeout(()=>alert(f.name+': '+bad+' titik berkoordinat tidak wajar (di luar ±100 juta m) dilewati — periksa urutan kolom / satuan.'),0);return L;}
 
 /* ---------- TIN & grid ---------- */
 function tinFrom(L,maxE,brk){const key=new Map(),X=[],Y=[],Z=[],CE=[];for(const l of L){let pi=-1;for(const q of l){const k=Math.round(q[0]*100)+'_'+Math.round(q[1]*100);let i=key.get(k);if(i===undefined){i=X.length;key.set(k,i);X.push(q[0]);Y.push(q[1]);Z.push(q[2]);}if(pi>=0&&pi!==i)CE.push(pi,i);pi=i;}}

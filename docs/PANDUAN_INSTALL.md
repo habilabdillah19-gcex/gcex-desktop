@@ -6364,3 +6364,16 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 
 - Jejak bor di Layout peta kini lebih tebal, bertepi putih (tetap terlihat di atas ortofoto), dan diwarnai per interval menurut **Unsur aktif** seperti di 3D; legenda menampilkan kelas kadarnya.
 - Atur di baris lapisan Layout: **Jejak** (warna kadar / abu-abu) dan **tebal** (tipis / sedang / tebal).
+
+## 357. Pit Studio 0.1.23 — log galat, cadangan otomatis, berkas rusak ditolak
+
+- **Bantuan → Log galat:** daftar galat terbaru (200 terakhir, tersimpan di komputer ini) lengkap dengan lokasi di kode sumber,
+  mis. `a97_catchment.js:19`. Tombol **Unduh berkas log** menyimpan berkas `PitStudio_galat_<tanggal>.log` untuk dilampirkan saat
+  melaporkan masalah; di aplikasi desktop setiap galat juga tertulis ke `%APPDATA%\…\logs\gcex-<tanggal>.log` (**Buka folder log**).
+  Galat baru memunculkan penanda merah kecil di pojok kiri bawah.
+- **File → Cadangan otomatis:** 3 cadangan terakhir project, dibuat saat **Simpan**, **sebelum membuka project lain / memulihkan**,
+  dan **otomatis tiap 3 menit** bila project berubah (tidak selama demo). Isinya sama dengan berkas .pit.json (termasuk jadwal).
+  **Pulihkan** membuka cadangan lewat jalur Buka project biasa; **⇩** mengunduhnya. Cadangan disimpan di komputer ini, bukan di berkas project.
+- **Project rusak ditolak lebih dulu:** berkas terpotong, bukan project Pit Studio, atau berisi titik / struktur tidak sah ditolak dengan pesan
+  yang menyebut masalahnya, dan project yang sedang terbuka **tidak diubah**.
+- **Koordinat tidak wajar** (di luar ±100 juta m, mis. salah urutan kolom) dilewati saat impor string / topografi dengan pesan jumlah titiknya.
