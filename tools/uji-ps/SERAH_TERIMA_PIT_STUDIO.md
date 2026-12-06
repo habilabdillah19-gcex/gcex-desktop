@@ -28,7 +28,15 @@ Bab A–T (indeks 0–19). Semua demo fitur memakai SATU pit final dari bab B (`
 bab E dan I hanya contoh desain. Lihat `BACA_SAYA.md` untuk regresi (`demo_diag.py`), gambar tutorial (`demo_run3.py` → `mk_tut3.py`)
 dan video (`rec2.py`, `runrec30.sh`).
 
-## Skrip uji baru (salin ke `/tmp/tut`, halaman di `/mnt/user-data/outputs/Pit_Studio.html`)
+## Uji regresi CI (aturan 5 Des 2026)
+`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 8 kasus: aplikasi
+kosong + cap versi, impor 2 topografi sintetis, Rainbow (volume galian silinder), catchment 2 cekungan + poligon + DXF + hapus titik,
+ortofoto + world file, simpan → buka project identik, jadwal otomatis (kuncian Grade / oks, arah Utara vs Selatan; memakai demo bab O),
+jendela di dalam area 3D. Setiap perbaikan bug / fitur baru Pit Studio WAJIB menambah kasus di skrip itu.
+Bukti daya tangkap: pada commit 0.1.21 pertama (`b24b483`, sebelum ortofoto ikut tersimpan) kasus 6 GAGAL karena ortofoto hilang
+setelah project dibuka ulang — bug yang memang dilaporkan pemilik saat itu.
+
+## Skrip uji lama (salin ke `/tmp/tut`, halaman di `/mnt/user-data/outputs/Pit_Studio.html`)
 | Skrip | Guna |
 |---|---|
 | `ctt.py` | catchment di pit final demo (luas, cekungan, alur, Layout) |

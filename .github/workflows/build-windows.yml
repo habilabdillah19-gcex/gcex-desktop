@@ -308,6 +308,17 @@ jobs:
           if (-not $ins) { throw "installer Ore-Works-Setup-*.exe tidak ada" } else { Write-Host ("installer " + $ins.Name + " " + [math]::Round($ins.Length/1MB,1) + " MB") }
 
       # ---------- Pit Studio (desain pit & Pit Schedule; three.js + backend Python yang sama dengan GC-Ex untuk block model .mdl besar) ----------
+      # Uji regresi (pemilik 5 Des 2026): data sintetis + model fiktif demo, Chromium headless; GAGAL = build berhenti, installer tidak terbit.
+      - name: Uji regresi Pit Studio (tools/uji/uji_regresi_ps.py)
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        run: |
+          pip install playwright==1.63.0
+          python -m playwright install chromium
+          python tools/uji/uji_regresi_ps.py
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji regresi Pit Studio gagal - lihat baris GAGAL di atas"; exit 1 }
       - name: Bangun installer Pit Studio
         shell: pwsh
         # unduhan electron-builder (winCodeSign / NSIS dari GitHub) kadang 504 sesaat: coba sampai 3 kali
