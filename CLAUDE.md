@@ -54,9 +54,10 @@
   **LULUS pada versi baru** (laporkan keduanya). **Setiap fitur baru** menambah kasus untuk fitur itu.
 - Uji yang ada: backend Python (`backend/ci_test.py`), DB-Ex Qt (pytest-qt), penampil Qt (`uji-qt.yml`),
   Ore Works (`tools/uji/uji_regresi_ow.py`, contoh pola), Pit Studio (`tools/uji/uji_regresi_ps.py`, 12 kasus; `--cepat` melewati
-  jadwal otomatis ±2,5 menit), Block Model (`tools/uji/uji_regresi_bm.py`, 5 kasus: cap versi, data latihan, impor CSV
-  sintetis, bearing 120, grid kubus 3D; viewer `#vsrc` baru aktif sesudah impor; simpan → buka project BELUM).
-  Belum punya: Drillhole, DB-Ex (HTML) —
+  jadwal otomatis ±2,5 menit), Block Model (`tools/uji/uji_regresi_bm.py`, 6 kasus: cap versi, data latihan, impor CSV
+  sintetis, bearing 120, grid kubus 3D, simpan → buka project identik; viewer `#vsrc` baru aktif sesudah impor),
+  Drillhole (`tools/uji/uji_regresi_dh.py`, 4 kasus: cap versi, impor collar/survey/assay sintetis, desurvey tegak & miring,
+  simpan → buka project identik). Belum punya: DB-Ex (HTML) —
   sesi yang berikutnya mengubah aplikasi tersebut membuat skrip regresinya (kasus dasar: terbuka tanpa galat, impor data
   sintetis, simpan → buka project identik) **sebelum / bersama** perubahannya.
 - Skrip uji dan langkah CI-nya tidak menaikkan versi aplikasi mana pun.

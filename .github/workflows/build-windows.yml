@@ -213,6 +213,17 @@ jobs:
           foreach ($f in @("resources/data-latihan/SIM_BM_GC_kadar.csv","resources/data-latihan/SIM_pit_fase1.dxf","resources/data-latihan/SIM_pit_fase2.dxf","resources/data-latihan/SIM_topo_akhir_juni.dxf","resources/data-latihan/SIM_topo_akhir_juli.dxf")) {
             if (-not (Test-Path "$d/$f")) { throw "data latihan tidak ikut terkemas: $f" } else { Write-Host ("OK " + $f + " " + (Get-Item "$d/$f").Length) }
           }
+      # Uji regresi (pemilik 5 Des 2026): data bor sintetis, Chromium headless; GAGAL = build berhenti, installer tidak terbit.
+      - name: Uji regresi GC-Ex Drillhole (tools/uji/uji_regresi_dh.py)
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        run: |
+          pip install playwright==1.63.0
+          python -m playwright install chromium
+          python tools/uji/uji_regresi_dh.py
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji regresi Drillhole gagal - lihat baris GAGAL di atas"; exit 1 }
       - name: Bangun installer GC-Ex Drillhole
         shell: pwsh
         # unduhan electron-builder (winCodeSign / NSIS dari GitHub) kadang 504 sesaat: coba sampai 3 kali

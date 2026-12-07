@@ -8,7 +8,8 @@ Kasus:
   2. Impor model CSV sintetis (bearing 90 = tanpa rotasi): jumlah blok & volume total benar.
   3. Impor ulang dengan bearing 120: jumlah blok sama, pusat blok diputar benar, m.rot.b = 120.
   4. Titik-titik sudut kubus 3D jatuh di grid lokal (5 m), tanpa galat.
-Kasus dasar lain (simpan -> buka identik) belum ada: tambahkan bila API simpan/buka project sudah distabilkan.
+  5. Simpan project (.dh3d) -> buka di konteks browser BARU (IndexedDB kosong): block model identik
+     (jumlah, pusat, ukuran blok, rotasi, kolom kadar) dan jumlah collar data latihan sama.
 Pakai : python tools/uji/uji_regresi_bm.py [--html path/ke/index.html]   (keluar 0 bila semua LULUS, 1 bila ada GAGAL)
 Tambahkan kasus setiap perbaikan bug / fitur baru Block Model.
 """
@@ -63,12 +64,21 @@ IMPOR = r"""async (a)=>{var csv=a[0],b=a[1],mode=a[2];var f=new File([csv],'regr
   set('bxsx','-1');set('bxsy','-1');set('bxsz','-1');set('bxrb',String(b));set('bxrm',mode);await bxDlgGo();
   var m=BX.m;return {n:m.n,rot:m.rot||null,x:Array.from(m.x),y:Array.from(m.y),sx:Array.from(m.sx),sy:Array.from(m.sy),sz:Array.from(m.sz)};}"""
 
+SIDIK_BX = """()=>{var m=BX.m,o={};Object.keys(m).sort().forEach(function(k){
+  o[k]=JSON.stringify(m[k],function(_,v){if(ArrayBuffer.isView(v))v=Array.from(v);return typeof v==='number'?Math.round(v*1e3)/1e3:v;});});
+  o.__collar=collars.length;return o;}"""
+
 with sync_playwright() as pw:
     br = pw.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
     srv, P = server(HTML)
-    pg = br.new_page(viewport={'width': 1500, 'height': 860})
-    pg.on('dialog', lambda d: d.accept())
-    err = []; pg.on('pageerror', lambda e: err.append(str(e)))
+    def halaman():
+        """Konteks baru (IndexedDB kosong); pemilih berkas sistem dimatikan -> simpan project jadi unduhan biasa."""
+        c = br.new_context(viewport={'width': 1500, 'height': 860}, accept_downloads=True)
+        c.add_init_script('window.showDirectoryPicker=undefined;window.showSaveFilePicker=undefined;')
+        p_ = c.new_page(); e_ = []
+        p_.on('dialog', lambda d: d.accept()); p_.on('pageerror', lambda e: e_.append(str(e)[:300]))
+        return c, p_, e_
+    ctx, pg, err = halaman()
     try:
         pg.goto(P); pg.wait_for_function("window.DLAT && DLAT.siap", timeout=60000); pg.wait_for_timeout(1500)
         # 1. halaman kosong terbuka tanpa galat + cap versi = package.json
@@ -103,6 +113,23 @@ with sync_playwright() as pw:
             return dx * ex[0] + dy * ex[1], dx * ey[0] + dy * ey[1]
         eg = max((abs(c / S - round(c / S)) * S for p in V for c in lok(p)), default=1.0)
         cek('4 %d titik sudut kubus 3D di grid lokal 5 m (galat maks %.2e m)' % (len(V), eg), len(V) > 0 and eg < 1e-4)
+
+        # 5. simpan project (.dh3d) -> buka di konteks browser baru: block model identik
+        A = pg.evaluate(SIDIK_BX)
+        with pg.expect_download(timeout=180000) as dl:
+            pg.evaluate('SA.downloadProj()')
+        f = Path(tempfile.mkdtemp(prefix='uji_bm_prj_')) / 'proyek_uji.dh3d'; dl.value.save_as(str(f))
+        ctx2, pg2, err2 = halaman()
+        pg2.goto(P); pg2.wait_for_function('window.SA && SA.openProjFile && window.Plotly', timeout=120000); pg2.wait_for_timeout(800)
+        pg2.evaluate("(function(){var i=document.createElement('input');i.type='file';i.id='ujiBuka';i.style.display='none';"
+                     "i.onchange=function(){SA.openProjFile(i.files[0]);};document.body.appendChild(i);})()")
+        pg2.set_input_files('#ujiBuka', str(f))
+        pg2.wait_for_function('window.BX && BX.m && BX.m.n > 0', timeout=600000); pg2.wait_for_timeout(2500)
+        B = pg2.evaluate(SIDIK_BX)
+        beda = [k for k in A if A[k] != B[k]]
+        cek('5 simpan (%.1f MB) -> buka di konteks baru: block model identik (%d blok, rot.b=%s)' % (f.stat().st_size / 1e6, json.loads(B['n']), (json.loads(B['rot']) or {}).get('b')),
+            not beda and not err2, 'berbeda: %s; galat: %s' % (beda, err2[:2]) if beda or err2 else '')
+        ctx2.close()
     except Exception as ex_:
         cek('galat tak terduga: %s' % str(ex_)[:200], False)
     finally:
