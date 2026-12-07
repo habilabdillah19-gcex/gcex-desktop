@@ -162,6 +162,17 @@ jobs:
           Get-ChildItem legal | Format-Table Name, Length
       - name: Cek teks syarat penggunaan (halaman lisensi installer)
         run: python -c "b=open('legal/SYARAT_PENGGUNAAN.txt','rb').read(); assert b and all(x < 128 for x in b), 'SYARAT_PENGGUNAAN.txt harus ASCII'; print('OK', len(b))"
+      # Uji regresi (pemilik 5 Des 2026): CSV sintetis + data latihan fiktif bawaan, Chromium headless; GAGAL = build berhenti, installer tidak terbit.
+      - name: Uji regresi GC-Ex Block Model (tools/uji/uji_regresi_bm.py)
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        run: |
+          pip install playwright==1.63.0
+          python -m playwright install chromium
+          python tools/uji/uji_regresi_bm.py
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji regresi Block Model gagal - lihat baris GAGAL di atas"; exit 1 }
       - name: Bangun installer GC-Ex Block Model
         shell: pwsh
         # unduhan electron-builder (winCodeSign / NSIS dari GitHub) kadang 504 sesaat: coba sampai 3 kali
