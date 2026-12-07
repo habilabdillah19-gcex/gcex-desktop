@@ -109,21 +109,40 @@ function ctLegPeta(x,X0,y,f,w){const r=CTM.res;if(!r||!CTM.on)return y;const T=(
 try{window.__PS3.ct={open:ctOpen,surf:()=>ctSurf().map(s=>[s.id,s.nm]),run:(src,o)=>{Object.assign(CTM,o||{});CTM.src=src;ctCalc();ctMesh();legend();const r=CTM.res;return {nx:r.nx,ny:r.ny,cell:r.cell,thr:r.thr,ndep:r.ndep,nshal:r.nshal,area:r.area,un:r.un,lines:r.lines.length,C:r.C.map(c=>({k:c.k,nm:c.nm,area:c.area,zlo:c.zlo,vol:c.vol,xy:c.xy}))};},clear:ctClear,pts:p=>{CTM.pts=p||[];}};}catch(_){}
 /* legenda Layout peta: disambung setelah legenda Rainbow */
 {const _le=lyLegExtra;lyLegExtra=function(x,X,Y,f,w){let y=Y;try{y=_le.apply(this,arguments);}catch(_){}try{y=ctLegPeta(x,X,y,f,w);}catch(_){}return y;};}
-/* demo bab T: catchment area di atas pit final bab B */
+/* demo bab T: catchment area di atas pit final bab B — langkah riil untuk video per fitur (8 Des 2026) */
+async function dmSeret(sx,sy,stepFn,n){/* tekan di (sx,sy), geser n langkah; stepFn(k01) memindahkan objek & mengembalikan [x,y] layar baru */
+ await dmMove(sx,sy);await dW(200);const c=$('dmoCur');c.classList.add('dn');dmRip();await dW(160);
+ for(let i=1;i<=n;i++){const q=stepFn(i/n);if(q)dmoCurAt(q[0],q[1]);await dW(45);}c.classList.remove('dn');await dW(250);}
 try{DMCH.push({id:'T',nm:'Catchment area: ke mana air hujan mengalir dan berapa luas yang masuk ke pit',run:async()=>{
  if(!dmPfOk()){await dmCap('Catchment area','Menyiapkan pit final','Memakai topografi & pit final fiktif dari bab B — dibangun cepat lebih dulu.');const sp=DMO.spd,cp0=dmCap,sh=dmShot;DMO.spd=60;dmCap=async()=>{};dmShot=async()=>{};try{await dmPitFinal();}finally{DMO.spd=sp;dmCap=cp0;dmShot=sh;}}
  const S='T · Catchment area';const p0=CTM.pts;try{CTM.pts=[];dmWin();await dmCam([...DP(0,-40),300,1500,0.3],1300);
  await dmCap(S,'Desain → Catchment area','Menghitung arah aliran air hujan di permukaan (metode D8), alur airnya, dan daerah tangkapan (catchment) tiap muara.');
- {const mb=[...document.querySelectorAll('.shmt')].find(b=>b.textContent==='Desain');if(mb){await dmClick(mb,{noFire:true});mb.click();await dW(700);try{mb.click();}catch(_){}}}ctOpen();dmWin('ctw');await dW(500);
+ await dmMenuAtas('Desain',/Catchment area/);await dW(500);
  await dmCap(S,'Permukaan: topografi + pit final','Pilih permukaan yang dihitung. "Topografi + Pit final" = keadaan setelah pit selesai digali, sehingga pit menjadi cekungan yang menampung air.');
- {const ss=ctSurf().find(q=>q.id!=='tp');if(ss){$('ctsrc').value=ss.id;await dmPoint('#ctsrc');await dW(900);}}
+ {const ss=ctSurf().find(q=>q.id!=='tp');if(ss)await dmIsi('ctsrc',ss.id,{paksa:true});}
+ await dmCap(S,'Isi cekungan, hujan, koefisien','Cekungan lebih dangkal dari 2 m dianggap terisi; hujan 100 mm dengan koefisien limpasan 0,8.');
+ await dmIsi('ctfl','2',{paksa:true});await dmIsi('ctrn','100',{paksa:true});await dmIsi('ctc','0.8',{paksa:true});
  await dmClick('#ctgo');await dW(1800);
  await dmShotL('Y01_catchment',S,'Catchment area pit final','Tiap warna = satu daerah tangkapan. Garis biru = alur air (makin tebal makin besar alirannya). Tabel memberi luas (ha), RL terendah, dan volume limpasan untuk hujan yang diisi.');
+ await dmCap(S,'Overview hasil','Tiap warna satu catchment; garis biru = alur air.');await dmOrbit(60,5200,0.15);
  await dmCap(S,'Pit sebagai cekungan','Baris "Cekungan" adalah pit: luasnya = area yang airnya berkumpul di lantai pit, dan volume limpasannya = air yang harus dipompa dari sump untuk hujan tersebut.');
- await dmCam([...DP(0,-20),300,820,0.75],1700);await dW(1600);await dmShotL('Y02_pit',S,'Air yang masuk ke pit','Catchment pit dilihat miring: alur air turun mengikuti lereng dan jalan menuju lantai pit. Cekungan dangkal (di bawah batas "Isi cekungan s/d") dianggap terisi dan dilewati air.');
- await dmCap(S,'Titik keluaran pilihan','Tombol "Pilih titik keluaran di 3D": klik lokasi sump, gorong-gorong, atau kolam pengendap; catchment ke titik itu dihitung tersendiri.');
- await dmPoint('#ctpk');await dW(900);{const L=(CTM.res.lines||[]).slice().sort((a,b)=>b.a-a.a)[0];if(L){const q=L.p[L.p.length>>1];CTM.pts=[[q[0],q[1]]];ctRun();}}
- await dmCam([...DP(0,-40),300,1500,0.3],1500);await dW(1500);await dmShotL('Y03_titik',S,'Catchment ke titik pilihan','Titik keluaran ditempel ke alur terdekat; luas dan limpasan ke titik itu muncul sebagai baris "Titik keluaran" di tabel. Tombol "Layout peta" membawa hasilnya ke peta siap cetak.');
- await dmCap(S,'Jadikan poligon','Batas catchment dijadikan poligon dengan batas bersama. Poligon bisa diedit (seret titik) dan diekspor ke DXF / STR.');if($('cpmk')){await dmClick('#cpmk');await dW(1500);await dmClick('#cped');await dW(1600);await dmShotL('Y04_poligon',S,'Poligon catchment: edit dan ekspor','"Jadikan poligon" lalu "Edit poligon": seret titik kuning untuk membetulkan batas (catchment tetangga ikut bergeser), luas dihitung ulang. Tombol DXF / STR mengekspor poligon dan alur air.');await dmClick('#cped');await dW(700);}
+ await dmCam([...DP(0,-20),300,820,0.75],1700);await dmOrbit(-45,4200,0.1);await dmShotL('Y02_pit',S,'Air yang masuk ke pit','Catchment pit dilihat miring: alur air turun mengikuti lereng dan jalan menuju lantai pit. Cekungan dangkal (di bawah batas "Isi cekungan s/d") dianggap terisi dan dilewati air.');
+ await dmCap(S,'Titik keluaran pilihan','Tombol "Pilih titik keluaran di 3D", lalu klik lokasi sump / gorong-gorong di peta; catchment ke titik itu dihitung tersendiri.');
+ await dmCam([...DP(0,-40),300,1500,0.3],1500);await dmClick('#ctpk');
+ {const L=(CTM.res.lines||[]).slice().sort((a,b)=>b.a-a.a)[0];if(L){const q=L.p[L.p.length>>1],sp=dmScr(q[0],q[1],q[2]);await dmMove(sp[0],sp[1]);await dW(300);dmRip();await dW(200);CTM.pts=[[q[0],q[1]]];ctRun();ctPick(false);}}
+ await dW(1500);await dmShotL('Y03_titik',S,'Catchment ke titik pilihan','Titik keluaran ditempel ke alur terdekat; luas dan limpasan ke titik itu muncul sebagai baris "Titik keluaran" di tabel. Tombol "Layout peta" membawa hasilnya ke peta siap cetak.');
+ if($('cpmk')){
+  await dmCap(S,'Jadikan poligon','Batas catchment menjadi poligon dengan batas bersama; nama dan luas tiap poligon tampil sebagai label.');await dmClick('#cpmk');await dW(1500);await dmOrbit(40,4000,0.12);
+  await dmCap(S,'Edit poligon: seret titik','Titik kuning diseret; catchment tetangga ikut bergeser dan luas dihitung ulang.');await dmClick('#cped');await dW(600);
+  {const g=CTM.pg,a=g&&g.A.find(x=>x.L>=0&&x.R>=0&&x.v.length>2&&cpScr(g.V[x.v[x.v.length>>1]],cpZ(g.V[x.v[x.v.length>>1]])));
+   if(a){const vi=a.v[a.v.length>>1],p0=g.V[vi].slice(),s0=cpScr(p0,cpZ(p0));await dmSeret(s0[0],s0[1],k=>{g.V[vi]=[p0[0]+28*k,p0[1]+18*k];cpLines();return cpScr(g.V[vi],cpZ(g.V[vi]));},22);cpApply();await dW(900);}}
+  await dmShotL('Y04_poligon',S,'Poligon catchment: edit dan ekspor','"Jadikan poligon" lalu "Edit poligon": seret titik kuning untuk membetulkan batas (catchment tetangga ikut bergeser), luas dihitung ulang. Tombol DXF / STR mengekspor poligon dan alur air.');
+  await dmClick('#cped');await dW(500);
+  await dmCap(S,'Ganti nama poligon','Klik nama di tabel hasil, ketik nama baru, Enter: label, legenda, dan layer DXF ikut berubah.');
+  {const td=document.querySelector('#ctres .ctnm');if(td){await dmClick(td,{after:350});const inp=td.querySelector('input');if(inp){await dmIsi(inp,'Sump pit utama',{paksa:true});inp.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));await dW(900);}}}
+  await dmCap(S,'Ekspor DXF / STR','Poligon tertutup per layer catchment, alur air, dan titik keluaran.');await dmClick('#cpdx',{noFire:true});await dW(500);
+ }
+ await dmCap(S,'Layout peta','Catchment, label, dan legenda luas ikut di peta siap cetak.');await dmClick('#ctly',{after:2600});try{lyShow(false);}catch(_){}
+ await dmCam([...DP(0,-30),300,1250,0.45],1500);await dmOrbit(90,6500,0.15);
  await dmCap('Selesai','Catchment area','Hasilnya menjadi lapisan sendiri (tampil / sembunyi), ikut tergambar di Layout peta lengkap dengan legenda luasnya.');await dW(2500);}
  finally{try{CTM.pts=p0;ctClear();}catch(_){}dmWin();}}});}catch(e){console.warn('demo T',e);}

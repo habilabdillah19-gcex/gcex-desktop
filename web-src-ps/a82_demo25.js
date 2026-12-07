@@ -69,7 +69,7 @@ DMCH.push({id:'O',nm:'Antarmuka baru: cascade, Properti ala Ore Works, palet, la
  /* ---- 7. jadwal otomatis ---- */
  await guard(async()=>{await dmCap('O · Pit Schedule','Jadwal otomatis: target rentang & SR wajib','Otomatis: blok atas habis dulu, kupas dulu supaya stok ore terbuka terjaga, SR diratakan. Isi SR maks dan persen periode yang wajib memenuhinya — bila tak mungkin lagi, jadwal berhenti dan memberi tahu.');
   await dmCam([...DP(0,-50),235+HXZ,780,0.55],1300);caraSet('auto');await dW(900);document.querySelectorAll('#plwb details').forEach(d=>d.open=true);await dW(400);
-  const f=k=>document.querySelector('#plwb [data-ak="'+k+'"]');await see(f('tg.srmax'));if(f('tg.srmax')){await dmType(f('tg.srmax'),'1.2');await dW(400);}if(f('tg.srpct')){await dmType(f('tg.srpct'),'90');await dW(400);}await dmShot('O14_target_otomatis',['#plwb']);
+  const f=k=>document.querySelector('#plwb [data-ak="'+k+'"]');await see(f('tg.srmax'));if(f('tg.srmax')){await dmType(f('tg.srmax'),'1.2');await dW(400);}if(f('tg.srpct')){await dmType(f('tg.srpct'),'90');await dW(400);}{const e=document.querySelector('#plwb [data-as="sq.dir"]');if(e){await see(e);await dmIsi(e,'45');await dW(400);document.querySelectorAll('#plwb details').forEach(d=>d.open=true);}}await dmShot('O14_target_otomatis',['#plwb']);
   const rb=document.querySelector('#plwb [data-pa=run]');if(rb){await see(rb);await dmClick(rb);await dW(2200);}const sm=$('apsum');if(sm){try{sm.scrollIntoView({block:'center'});}catch(_){}await dW(600);await dmShot('O15_hasil_otomatis',['#apsum']);}await dW(2500);
   try{plStop();}catch(_){}const tl=$('pltl');if(tl)tl.style.display='none';});
 

@@ -20,6 +20,8 @@ Kasus:
      terbuka dikosongkan                                                                    (bug 0.1.22: project lama hilang).
  11. Log galat: galat tak tertangani tercatat, nomor baris diterjemahkan ke berkas sumber web-src-ps/*.js (fitur 0.1.23).
  12. Cadangan otomatis: 3 versi terakhir, tanpa duplikat, Pulihkan, ikut saat Simpan        (fitur 0.1.23).
+ 13. Demo bab V (mode video, caption ringkas): berjalan sampai selesai, isian diketik huruf per huruf, dan TIDAK
+     mengubah cadangan / log galat / warna milik pengguna                                     (fitur 0.1.25).
 Pakai : python tools/uji/uji_regresi_ps.py [--html path/ke/index.html] [--cepat]   (--cepat = lewati kasus 7)
 Keluar: 0 bila semua LULUS, 1 bila ada yang GAGAL. Tambahkan kasus setiap perbaikan bug / fitur baru Pit Studio.
 """
@@ -354,6 +356,47 @@ async def k12_cadangan(br, TA, TB):
                 'sesudah_simpan': [(e['why'], e['topo']) for e in L3], 'jumlah_terbanyak_selama_simpan': maks, 'galat': er[:3]}
 
 
+async def k13_demo_video(br):
+    ctx = await br.new_context(accept_downloads=True, viewport={'width': 1440, 'height': 880})
+    pg, er = await buka(ctx)
+    if not await pg.evaluate('()=>!!(window.__PS3&&__PS3.demo&&__PS3.demo.ringkas&&__PS3.bk)'):
+        await ctx.close(); return False, {'alasan': 'mode video demo tidak ada'}
+    # data milik pengguna sebelum demo: satu cadangan, satu catatan galat, warna crest
+    await pg.evaluate("()=>{__PS3.galat.kosong();console.error('catatan pengguna');__PS3.warna.set('crest','#AB1234');}")
+    TA = tulis_str('topo_v', z_dua_cekungan); await impor_topo(pg, TA); await pg.evaluate("()=>__PS3.bk.now('punya pengguna')")
+    b0 = await pg.evaluate('()=>__PS3.bk.all()'); g0 = len(await pg.evaluate('()=>__PS3.galat.list()'))
+    ketik = []
+    await pg.expose_function('__catatKetik', lambda v: ketik.append(v))
+    await pg.evaluate("()=>{document.addEventListener('input',e=>{try{if(e.target&&e.target.id==='pjo')return;window.__catatKetik(String(e.target.value||''));}catch(_){}},true);}")
+    await pg.evaluate("()=>{document.getElementById('mbdemo').click();__PS3.demo.ringkas(true);__PS3.demo.spd(30);void __PS3.demo.play(21,22);}")
+    caps = []
+    t = time.time()
+    while time.time() - t < 300:
+        await pg.wait_for_timeout(300); st = await pg.evaluate('()=>__PS3.demo.st()')
+        if not caps or caps[-1] != st['ti']: caps.append(st['ti'])
+        if not st['on']: break
+    b1 = await pg.evaluate('()=>__PS3.bk.all()'); g1 = await pg.evaluate('()=>__PS3.galat.list()')
+    warna = await pg.evaluate("()=>(__PS3.warna.get()||{}).crest")
+    galat_lain = [e for e in er if 'contoh galat untuk demo' not in e]
+    ringkas = await pg.evaluate("()=>document.getElementById('dmoBar').classList.contains('rk')")
+    ok = ('Cadangan & log galat' in caps and len(caps) >= 7 and ringkas and [x['why'] for x in b1] == [x['why'] for x in b0]
+          and len(g1) == g0 and warna == '#AB1234' and not galat_lain)
+    await ctx.close()
+    return ok, {'caption': caps[-4:], 'jumlah_caption': len(caps), 'ringkas': ringkas, 'cadangan_sebelum_sesudah': [[x['why'] for x in b0], [x['why'] for x in b1]],
+                'log_galat_sebelum_sesudah': [g0, len(g1)], 'warna_crest': warna, 'contoh_ketikan': ketik[-6:], 'galat': galat_lain[:3]}
+
+
+async def k14_tombol_demo(ctx):
+    # bug 0.1.25: daftar tombol Demo dibuat sebelum bab N–V terdaftar -> hanya A–N, tanpa Perkenalan menu
+    pg, er = await buka(ctx)
+    await pg.evaluate("()=>{const b=document.getElementById('mbdemo');if(b)b.click();}"); await pg.wait_for_timeout(500)
+    tb = await pg.evaluate("()=>[...document.querySelectorAll('#dmoList [data-dmo]')].map(b=>b.textContent.replace(/[^A-Za-z]/g,''))")
+    harap = [chr(c) for c in range(ord('A'), ord('V') + 1)]
+    ok = all(h in tb for h in harap) and 'Menu' in tb and not er
+    await pg.close()
+    return ok, {'tombol': tb, 'galat': er[:2]}
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
     TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
@@ -370,7 +413,9 @@ async def main():
         jalur += [('9 berkas masukan aneh ditolak dengan pesan jelas', lambda: k9_berkas_aneh(ctx, AN)),
                   ('10 project rusak ditolak, project terbuka utuh', lambda: k10_project_rusak(ctx, AN, TA)),
                   ('11 log galat: baris diterjemahkan ke berkas sumber', lambda: k11_log_galat(ctx)),
-                  ('12 cadangan otomatis 3 versi + Pulihkan', lambda: k12_cadangan(br, TA, TB))]
+                  ('12 cadangan otomatis 3 versi + Pulihkan', lambda: k12_cadangan(br, TA, TB)),
+                  ('13 demo video bab V tidak mengubah data pengguna', lambda: k13_demo_video(br)),
+                  ('14 tombol Demo memuat semua bab A–V + Perkenalan menu', lambda: k14_tombol_demo(ctx))]
         for nm, fn in jalur:
             try:
                 r = await fn()

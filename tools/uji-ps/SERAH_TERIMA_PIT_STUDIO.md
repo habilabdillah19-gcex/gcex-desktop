@@ -37,8 +37,22 @@ dan video (`rec2.py`, `runrec30.sh`).
   handler buka mengembalikan `false` bila ditolak dan a31 lalu tidak menyentuh jadwal. Kait: `__PS3.bk`.
 - `ptWajar()` (a1_core) dipakai `readFileL` dan impor blok tambang a40.
 
+## 0.1.25 (8 Des 2026): video demo per fitur
+- `a47b_dmvideo.js`: `dmIsi` (isian riil: ketik per huruf, daftar pilihan tiruan, centang), `dmMenuAtas`, `dmOrbit`/`dmSorot`,
+  caption ringkas (`__PS3.demo.ringkas(true)`), tabel `DMORB` = langkah hasil yang diikuti kamera mengitari (mode video saja),
+  `dmPerkenalan` (awal bab A, mode video saja). Bab baru U (`a99a_demo_jadwal.js`, SENGAJA modul sesudah a97 supaya indeks bab lama
+  tetap: O = 14 dipakai uji kasus 7) dan V (akhir `a99_cadangan.js`, basis data cadangan `pitstudio_cadangan_demo`).
+- Perekam: `tools/uji-ps/rec_fitur.py` (FROM = indeks bab, NAMA, PISAH="A · Perkenalan" untuk memisahkan video perkenalan).
+  Indeks: A0 B1 C2 D3 E4 F5 G6 H7 I8 J9 K10 L11 M12 N13 O14 P15 Q16 R17 S18 T19 U20 V21.
+- Mine plan di demo jadwal: jalur bebas (Tarik jalur alat) menggali flitch RELATIF terhadap muka tiap sel → lantai ikut topografi;
+  `rlmin`/`fm` berlaku per fleet. Karena itu J memakai Klik blok (`mbSchedAdd`, `mbz` = lantai bench → rata per bench).
+  `dmAkses()` (a47b) = blok terdekat `HXD(600800,9200885)` (ujung jalan angkut), arah strip menjauhi akses, strip sebelah;
+  dipakai L dan M (drop cut 1/2/3 bench + pelebaran bench atas). O dan U memilih arah loading 45° (Timur laut).
+- `#dmoList` dibangun ulang oleh `dmListe()` lewat `setTimeout(…,0)` sesudah semua modul (dulu hanya A–N); tombol Menu =
+  `dmoPerkenalan()` (entri DMCH sementara). Uji kasus 14.
+
 ## Uji regresi CI (aturan 5 Des 2026)
-`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 12 kasus (9–12 sejak 0.1.23: berkas masukan aneh, project rusak, log galat, cadangan otomatis): aplikasi
+`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 14 kasus (13–14 sejak 0.1.25: tombol Demo semua bab; demo video bab V tidak mengubah data pengguna; 9–12 sejak 0.1.23: berkas masukan aneh, project rusak, log galat, cadangan otomatis): aplikasi
 kosong + cap versi, impor 2 topografi sintetis, Rainbow (volume galian silinder), catchment 2 cekungan + poligon + DXF + hapus titik,
 ortofoto + world file, simpan → buka project identik, jadwal otomatis (kuncian Grade / oks, arah Utara vs Selatan; memakai demo bab O),
 jendela di dalam area 3D. Setiap perbaikan bug / fitur baru Pit Studio WAJIB menambah kasus di skrip itu.

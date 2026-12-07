@@ -20,7 +20,7 @@ function pjCek(pj){const E=[],fin=v=>typeof v==='number'&&isFinite(v);
  if(pj.catch!=null&&!(pj.catch&&Array.isArray(pj.catch.V)&&Array.isArray(pj.catch.A)&&Array.isArray(pj.catch.C)))E.push('catchment rusak');
  if(pj.orto!=null&&!Array.isArray(pj.orto))E.push('ortofoto rusak');
  return E;}
-function bkDb(){return BK.db||(BK.db=new Promise((ok,no)=>{try{const r=indexedDB.open('pitstudio_cadangan',1);r.onupgradeneeded=()=>{r.result.createObjectStore('cadangan',{keyPath:'id',autoIncrement:true});};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}}));}
+function bkDb(){return BK.db||(BK.db=new Promise((ok,no)=>{try{const r=indexedDB.open(BK.nama||'pitstudio_cadangan',1);r.onupgradeneeded=()=>{r.result.createObjectStore('cadangan',{keyPath:'id',autoIncrement:true});};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}}));}
 function bkTx(mode,fn){return bkDb().then(db=>new Promise((ok,no)=>{const tx=db.transaction('cadangan',mode),st=tx.objectStore('cadangan');let out;const q=fn(st);if(q)q.onsuccess=()=>{out=q.result;};tx.oncomplete=()=>ok(out);tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error);}));}
 async function bkAll(){const L=await bkTx('readonly',st=>st.getAll());return (L||[]).sort((a,b)=>b.t-a.t);}
 async function bkPut(txt,why){if(!txt||typeof txt!=='string')return false;if(!BK.last){try{const L=await bkAll();BK.last=L[0]?L[0].txt:'';}catch(_){}}if(txt===BK.last)return false;BK.last=txt;
@@ -31,7 +31,7 @@ async function bkPut(txt,why){if(!txt||typeof txt!=='string')return false;if(!BK
 function bkKosong(){return !TP.length&&!FIN&&!BASE&&!ED;}
 /* isi .pit.json persis seperti tombol Simpan, tanpa mengunduh */
 function bkSnap(){let out=null;const _dl=dl;BK.snap=true;dl=function(data,nm){if(typeof data==='string'&&/\.pit\.json$/i.test(nm||'')){out=data;return;}return _dl.apply(this,arguments);};try{$('pjs').onclick();}finally{dl=_dl;BK.snap=false;}return out;}
-async function bkAuto(why){try{if(bkKosong()||(typeof DMO!=='undefined'&&DMO.on))return false;return await bkPut(bkSnap(),why||'otomatis');}catch(e){console.warn('[Pit Studio] cadangan otomatis gagal:',e);return false;}}
+async function bkAuto(why){try{if(bkKosong()||(typeof DMO!=='undefined'&&DMO.on&&!BK.demo))return false;return await bkPut(bkSnap(),why||'otomatis');}catch(e){console.warn('[Pit Studio] cadangan otomatis gagal:',e);return false;}}
 async function bkSebelumBuka(nm){return bkAuto('sebelum membuka '+String(nm||'').slice(0,60));}
 setInterval(()=>{bkAuto('otomatis');},BK.iv);
 /* Simpan project → ikut dicadangkan (isi akhir, termasuk jadwal yang disisipkan a31) */
@@ -50,3 +50,30 @@ async function bkIsi(){const el=$('bkls');if(!el)return;let L=[];try{L=await bkA
  el.querySelectorAll('[data-bu]').forEach(b=>b.onclick=()=>{const e=L[+b.dataset.bu];dl(e.txt,String(e.nm||'cadangan').replace(/[^\w\-]+/g,'_')+'_cadangan_'+new Date(e.t).toISOString().slice(0,16).replace(/[-:T]/g,'')+'.pit.json','application/json');});}
 function bkOpen(){const w=bkWin();bkIsi();winShow(w,true);}
 try{window.__PS3.bk={now:w=>bkAuto(w||'uji'),all:()=>bkAll().then(L=>L.map(e=>({t:e.t,why:e.why,nm:e.nm,n:e.n,topo:(()=>{try{return JSON.parse(e.txt).topo.length;}catch(_){return -1;}})()}))),pulih:i=>bkAll().then(L=>bkPulih(L[i])),open:bkOpen,cek:pjCek};}catch(_){}
+
+/* ================= demo bab V: cadangan otomatis, project rusak, log galat (0.1.23) =================
+   Cadangan demo memakai basis data TERPISAH ('pitstudio_cadangan_demo') supaya cadangan pengguna tidak tergeser;
+   catatan galat demo dihapus lagi di akhir. */
+function dmToast(m){const d=document.createElement('div');d.className='dmoToast';d.style.cssText='position:fixed;left:50%;top:90px;transform:translateX(-50%);z-index:2147483560;background:#fff;border:1px solid #adb5bd;border-left:5px solid #e03131;border-radius:6px;box-shadow:0 8px 26px rgba(0,0,0,.28);padding:12px 16px;max-width:620px;font:13px/1.45 system-ui,sans-serif;white-space:pre-wrap;color:#212529';d.textContent=m;document.body.appendChild(d);return d;}
+try{DMCH.push({id:'V',nm:'Cadangan otomatis, project rusak ditolak, dan log galat',run:async()=>{
+ if(!dmPfOk()){await dmCap('Cadangan & log galat','Menyiapkan pit final','Memakai pit final fiktif dari bab B — dibangun cepat lebih dulu.');const sp=DMO.spd,cp0=dmCap,sh=dmShot;DMO.spd=60;dmCap=async()=>{};dmShot=async()=>{};try{await dmPitFinal();}finally{DMO.spd=sp;dmCap=cp0;dmShot=sh;}}
+ const S='V · Cadangan & log galat',cr0=UW.crest,nm0=BK.nama,db0=BK.db,last0=BK.last,gl0=GLG.L.length,al0=window.alert;
+ try{BK.nama='pitstudio_cadangan_demo';BK.db=null;BK.last='';BK.demo=true;try{const L=await bkAll();await bkTx('readwrite',st=>{L.forEach(e=>st.delete(e.id));return null;});}catch(_){}
+  dmWin();await dmCam([...DP(0,-40),300,1300,0.5],1200);
+  await dmCap(S,'File → Cadangan otomatis','3 versi terakhir project: saat Simpan, sebelum membuka project lain, dan otomatis tiap 3 menit bila berubah.');
+  await dmMenuAtas('File',/Cadangan otomatis/);await dW(600);
+  await dmCap(S,'Cadangkan sekarang','Cadangan pertama: pit final apa adanya.');await dmClick('#bknow',{after:1200});
+  await dmCap(S,'Project berubah','Warna crest diganti — keadaan baru dicadangkan lagi.');try{uwSet('crest','#2f9e44');uwRedraw();}catch(_){}await dW(900);await dmClick('#bknow',{after:1400});
+  await dmShotL('V01_cadangan',S,'Daftar cadangan otomatis','Waktu, nama project, sebab (simpan / otomatis / sebelum membuka), ukuran. Pulihkan membuka cadangan lewat jalur Buka project biasa; ⇩ mengunduhnya sebagai .pit.json.');
+  await dmCap(S,'Pulihkan cadangan lama','Keadaan sekarang ikut dicadangkan dulu, lalu cadangan lama dibuka.');{const b=document.querySelector('#bkls [data-bp="1"]');if(b){await dmClick(b,{noFire:true});const L=await bkAll();if(L[1])await bkPulih(L[1]);await dW(2500);try{bkIsi();}catch(_){}await dW(1500);}}
+  await dmCap(S,'Project rusak ditolak','Berkas terpotong atau berisi titik tidak sah ditolak SEBELUM project yang terbuka dikosongkan.');
+  window.alert=m=>{const t=dmToast(m);setTimeout(()=>t.remove(),5200);};
+  await dmClick('#mbar .mbb[data-w=fw]',{after:500});await dmPoint('#pjo^');await dW(400);await dmLoad('pjo','project_rusak.pit.json','{"app":"pit-studio","v":1,"O":[500000,9100000,300],"topo":[{"nm":"t","L":[[[1,2,"x"],[null,5,6]]]}]}');await dW(5600);
+  await dmCap(S,'Log galat','Galat yang terjadi dicatat dengan baris kode sumbernya; penanda merah muncul di pojok kiri bawah.');dmWin();
+  setTimeout(()=>{throw new Error('contoh galat untuk demo (tidak berbahaya)');},0);await dW(1200);
+  {const p=$('glpil');if(p){dmHi(['#glpil']);await dW(900);dmHiClear();await dmClick(p,{after:900});}else glOpen();}
+  await dmShotL('V02_log_galat',S,'Bantuan → Log galat','Nomor baris sudah diterjemahkan ke berkas sumber (mis. a99_cadangan.js:…). Unduh berkas log untuk dilampirkan saat melaporkan masalah; di aplikasi desktop galat juga tertulis ke folder log.');
+  await dmPoint('#glun');dmRip();await dW(1200);
+  await dmCap('Selesai','Cadangan & log galat','Cadangan tersimpan di komputer ini (bukan di berkas project). Log galat: Bantuan → Log galat.');await dW(2200);
+ }finally{window.alert=al0;document.querySelectorAll('.dmoToast').forEach(e=>e.remove());try{const L=await bkAll();await bkTx('readwrite',st=>{L.forEach(e=>st.delete(e.id));return null;});}catch(_){}
+  BK.nama=nm0;BK.db=db0;BK.last=last0;BK.demo=false;GLG.L.length=Math.min(GLG.L.length,gl0);try{localStorage.setItem(GLG.key,JSON.stringify(GLG.L));}catch(_){}try{glTanda();}catch(_){}try{uwSet('crest',cr0||null);}catch(_){}try{winShow($('bkw'),false);winShow($('glw'),false);}catch(_){}dmWin();}}});}catch(e){console.warn('demo V',e);}

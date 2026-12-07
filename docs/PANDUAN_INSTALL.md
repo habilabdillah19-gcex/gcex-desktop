@@ -6381,3 +6381,11 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 ## 358. Pit Studio 0.1.24 — perbaikan cadangan otomatis
 
 - Cadangan baru ditambahkan dan cadangan lama dipangkas ke 3 versi sekaligus (satu transaksi). Sebelumnya daftar *File → Cadangan otomatis* sempat berisi 4 cadangan sesaat setelah Simpan.
+
+## 359. Pit Studio 0.1.25 — demo untuk video per fitur
+
+- Demo (Bantuan → Demo) mendapat dua bab baru: **U · Jadwal otomatis** (kuncian Grade dan oksida / sulfida, pola loading dari Utara dibanding dari Selatan) dan **V · Cadangan & log galat** (cadangan otomatis, Pulihkan, project rusak ditolak, Bantuan → Log galat).
+- Bab V memakai tempat cadangan demo tersendiri: cadangan, log galat, dan warna garis milik Anda tidak berubah.
+- Video demo per fitur direkam dengan mode video: caption satu baris, isian diketik huruf per huruf, menu dibuka dengan kursor, dan kamera mengitari hasil.
+- Demo penjadwalan (bab J, L, M, O, U) kini mengikuti cara kerja mine planner: penggalian dibuka dari ujung jalan angkut (timur laut) dengan drop cut bertangga, lantai tiap bench rata, dan bench teratas dilebarkan dulu sebelum turun ke bench berikutnya. Bab J memakai **Klik blok** (bukan jalur bebas yang mengikuti topografi).
+- Jendela Demo kini menampilkan tombol untuk semua bab A–V dan **Perkenalan menu** (sebelumnya hanya A–N).

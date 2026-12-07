@@ -81,6 +81,7 @@ async function dmFinalStr(){/* tangkap teks ekspor "String pit Surpac (.str)" ta
 /* ================= BAB ================= */
 const DMCH=[
 {id:'A',nm:'Persiapan & Trim Topo',run:async()=>{
+ if(DMO.ringkas){await dmTopo();await dmPerkenalan();dmTopoReset();}
  await dmCap('A · Persiapan','Pit Studio','Aplikasi offline satu file: menu atas, bilah alat, peta 3D, dan panel Lapisan.');dmWin();await dmShot('A01_awal',['#mbar','#ptb','#lay']);
  await dmCap('A · Persiapan','Impor topografi','Menu Impor → Impor topografi (.str / .dxf). Data latihan ini fiktif.');await dmClick('#mbar .mbb[data-w=iw]');dmWin('iw');await dmPoint('#tpf^');await dmShot('A02_impor',['#mbar .mbb[data-w=iw]','#tpf^']);
  await dmTopo();dmWin();await dmCam([DCX,DCY,300,1100,0.7],1600);await dmCap('A · Persiapan','Topografi termuat','Chip hijau "Topo" dan lapisan Topografi menandakan permukaan aktif.');await dmShot('A03_topo',['#chT','#lay']);
@@ -168,11 +169,17 @@ const DMCH=[
  const pts=[DP(150,-150),DP(200,-110),DP(240,-60)];await dmCam([DCX,DCY,290,560,0],1200);await dmDraw(pts,false);dmDrawClear();window.__PS3.manual.brush('push',8,30,pts);await dW(900);await dmCam([DCX+120,DCY-60,290,420,0.85],1300);await dmShot('H02_playdoh_hasil');
  await dmCap('G · Potong overcut','Desain yang sudah overcut','Impor topo aktual, Edit Manual → Potong overcut: bagian desain di atas topo aktual dipotong, zona & volume overcut dilaporkan.');if(!TP.some(t=>/topo_aktual/.test(t.nm)))await dmLoad('tpf','topo_aktual_latihan.str',await dmGun('aktual'));await dW(1200);
  mwShow('over','Potong overcut (topo aktual)');dmWin('mw');await dmType('#mwoct',0.3);await dmClick('#mwgo',{noFire:true});ocRun();await dW(900);dmWin('mw');await dmCam([DX0+862,DY0+506,290,300,0.6],1500);await dmShot('G05_overcut',['#mwoct','#mwocb^','#mwinf']);
- await dmCap('G · Trim string','Trim dengan poligon','Seperti Minescape: gambar poligon, hapus string di dalam (atau di luar) poligon.');const box=[DP(200,90),DP(480,90),DP(480,400),DP(200,400)];await dmCam([DCX,DCY,290,560,0],1300);mwShow('trim','Trim dengan poligon');dmWin('mw');$('mwtrm').value='dalam';await dmClick('#mwtrd',{noFire:true});await dmDraw(box,true);dmDrawClear();TRM.pts=box;await dmClick('#mwgo',{noFire:true});trRun();await dW(900);dmWin('mw');await dmCam([DCX,DCY,290,560,0],900);await dmShot('G04_trim',['#mwtrm','#mwinf']);
+ await dmCap('G · Trim string','Trim dengan poligon','Seperti Minescape: gambar poligon, hapus string di dalam (atau di luar) poligon.');const box=[DP(200,90),DP(480,90),DP(480,400),DP(200,400)];await dmCam([DCX,DCY,290,560,0],1300);mwShow('trim','Trim dengan poligon');dmWin('mw');await dmIsi('mwtrm','dalam');await dmClick('#mwtrd',{noFire:true});await dmDraw(box,true);dmDrawClear();TRM.pts=box;await dmClick('#mwgo',{noFire:true});trRun();await dW(900);dmWin('mw');await dmCam([DCX,DCY,290,560,0],900);await dmShot('G04_trim',['#mwtrm','#mwinf']);
   /* Trim memang menghapus string (ujung jalan jadi menggantung) → demo mengurungkannya supaya pit kembali utuh (pemilik, 28 Nov 2026) */await dmCap('G · Batalkan','Urungkan Trim (Ctrl+Z)','Trim menghapus string, jadi pit tidak lagi utuh. Setiap langkah Edit Manual bisa dibatalkan: Ctrl+Z, atau tombol Batalkan di riwayat.');await dmClick('#ehun',{noFire:true});ehGo(EH.i-1);await dW(900);await dmShot('G06_urungkan_trim',['#ehun']);dmWin();}},
 {id:'H',nm:'Layout peta & penutup',run:async()=>{
  /* dijalankan sendiri (tanpa bab sebelumnya): petakan pit final bab B, bukan layar kosong */if(!curR()){await dmTopo();await dmFinalDesign();}
- await dmCap('H · Layout peta','Layout peta','Halaman peta siap cetak: judul, skala, grid koordinat, legenda, ekspor PNG / PDF.');dmWin();await dmClick('#lytg',{after:1200});await dmShot('I01_layout_peta',['#lytg']);try{$('lytg').click();}catch(_){}await dW(500);
+ await dmCap('H · Layout peta','Layout peta','Halaman peta siap cetak: judul, skala, grid koordinat, legenda, ekspor PNG / PDF.');dmWin();await dmClick('#lytg',{after:1200});await dmShot('I01_layout_peta',['#lytg']);
+ if(DMO.ringkas){/* video: isi kepala peta seperti pengguna (data fiktif) */const H='H · Layout peta';
+  await dmCap(H,'Kertas & skala','A3 lanskap, skala 1 : 2.500, kontur topografi tiap 10 m.');await dmIsi('lyp','A3L');await dmIsi('lyk','2500',{paksa:true});await dmIsi('lyki','10',{paksa:true});await dW(800);
+  await dmCap(H,'Judul & title block','Judul, subjudul, pembuat, pemeriksa, penyetuju, proyek, dan nomor gambar.');
+  for(const[k,v]of [['lyt','Pit Final Latihan'],['lys','Desain akhir - data fiktif'],['lya','Geologi'],['lyc','Mine Plan'],['lyd','KTT'],['lyo','Proyek Latihan'],['lyn','PS-001']])await dmIsi(k,v,{paksa:true});
+  await dW(900);await dmCap(H,'Pas ke halaman & ekspor','Tombol pas menyesuaikan skala; PNG / PDF menyimpan peta siap cetak.');await dmClick('#lyfit',{after:1200});await dmClick('#lypng',{noFire:true});await dmClick('#lypdf',{noFire:true});await dW(1500);}
+ try{$('lytg').click();}catch(_){}await dW(500);
  await dmCap('Selesai','Demo selesai','Semua desain di demo ini memenuhi empat tolok ukur kerapian. Tekan Stop untuk mengembalikan pengaturan.');await dW(2500);}}];
 /* ---------- kendali ---------- */
 function dmInSnap(){const v={};document.querySelectorAll('input[id],select[id]').forEach(e=>{if(/^dmo|^tt|^mw/.test(e.id))return;v[e.id]=e.type==='checkbox'?e.checked:e.value;});return v;}
