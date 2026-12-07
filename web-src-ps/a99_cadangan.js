@@ -25,8 +25,8 @@ function bkTx(mode,fn){return bkDb().then(db=>new Promise((ok,no)=>{const tx=db.
 async function bkAll(){const L=await bkTx('readonly',st=>st.getAll());return (L||[]).sort((a,b)=>b.t-a.t);}
 async function bkPut(txt,why){if(!txt||typeof txt!=='string')return false;if(!BK.last){try{const L=await bkAll();BK.last=L[0]?L[0].txt:'';}catch(_){}}if(txt===BK.last)return false;BK.last=txt;
  let nm='project';try{nm=JSON.parse(txt).name||nm;}catch(_){}
- await bkTx('readwrite',st=>st.add({t:Date.now(),why,nm,n:txt.length,txt}));
- const L=await bkAll();if(L.length>BK.n)await bkTx('readwrite',st=>{L.slice(BK.n).forEach(e=>st.delete(e.id));return null;});
+ /* tambah + pangkas ke BK.n dalam SATU transaksi: dulu dua transaksi, daftar sempat berisi 4 (CI 7 Des 2026, uji 12) */
+ await bkTx('readwrite',st=>{st.add({t:Date.now(),why,nm,n:txt.length,txt});const q=st.getAll();q.onsuccess=()=>{q.result.sort((a,b)=>b.t-a.t||b.id-a.id).slice(BK.n).forEach(e=>st.delete(e.id));};return null;});
  try{if($('bkw')&&$('bkw').style.display!=='none')bkIsi();}catch(_){}return true;}
 function bkKosong(){return !TP.length&&!FIN&&!BASE&&!ED;}
 /* isi .pit.json persis seperti tombol Simpan, tanpa mengunduh */

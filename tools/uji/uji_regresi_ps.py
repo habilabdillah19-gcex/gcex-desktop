@@ -339,14 +339,19 @@ async def k12_cadangan(br, TA, TB):
     n = await pg.evaluate("()=>__PS3.rb.surf().length")
     L2 = await pg.evaluate('()=>__PS3.bk.all()')
     sebelum = L2[0]['why'].startswith('sebelum membuka') and L2[0]['topo'] == 3
+    # daftar dibaca terus selama Simpan: jumlah cadangan TIDAK BOLEH sempat > 3 (CI 7 Des 2026, run 47821264523: terbaca 4,
+    # karena tambah dan pangkas dulu dua transaksi terpisah)
+    await pg.evaluate("()=>{window.__bkMax=0;window.__bkPantau=true;(async function f(){while(window.__bkPantau){const L=await __PS3.bk.all();if(L.length>__bkMax)__bkMax=L.length;}})();}")
     async with pg.expect_download() as di:
         await pg.evaluate("()=>{__PS3.warna.set('crest','#AA3300');document.getElementById('pjs').click();}")
-    await di.value; await pg.wait_for_timeout(800)
+    await di.value
+    await tunggu(pg, "()=>__PS3.bk.all().then(L=>L[0]&&L[0].why==='simpan')", 30); await pg.wait_for_timeout(1500)
+    maks = await pg.evaluate('()=>{window.__bkPantau=false;return window.__bkMax;}')
     L3 = await pg.evaluate('()=>__PS3.bk.all()')
-    ok = r == [True, False, True, True, True] and tiga and n == 2 and sebelum and L3[0]['why'] == 'simpan' and len(L3) == 3 and not er
+    ok = r == [True, False, True, True, True] and tiga and n == 2 and sebelum and L3[0]['why'] == 'simpan' and len(L3) == 3 and maks <= 3 and not er
     await ctx.close()
     return ok, {'tambah': r, 'urutan': [(e['why'], e['topo']) for e in L], 'pulih_topo': n, 'sesudah_pulih': [(e['why'], e['topo']) for e in L2],
-                'sesudah_simpan': [(e['why'], e['topo']) for e in L3], 'galat': er[:3]}
+                'sesudah_simpan': [(e['why'], e['topo']) for e in L3], 'jumlah_terbanyak_selama_simpan': maks, 'galat': er[:3]}
 
 
 async def main():

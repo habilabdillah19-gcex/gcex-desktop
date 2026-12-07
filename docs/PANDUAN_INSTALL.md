@@ -6377,3 +6377,7 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - **Project rusak ditolak lebih dulu:** berkas terpotong, bukan project Pit Studio, atau berisi titik / struktur tidak sah ditolak dengan pesan
   yang menyebut masalahnya, dan project yang sedang terbuka **tidak diubah**.
 - **Koordinat tidak wajar** (di luar ±100 juta m, mis. salah urutan kolom) dilewati saat impor string / topografi dengan pesan jumlah titiknya.
+
+## 358. Pit Studio 0.1.24 — perbaikan cadangan otomatis
+
+- Cadangan baru ditambahkan dan cadangan lama dipangkas ke 3 versi sekaligus (satu transaksi). Sebelumnya daftar *File → Cadangan otomatis* sempat berisi 4 cadangan sesaat setelah Simpan.
