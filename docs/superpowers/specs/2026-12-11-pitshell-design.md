@@ -1,6 +1,10 @@
 # Desain: paket `pitshell` (optimasi pit shell / pushback)
 
-Tanggal: 11 Des 2026 · Status: menunggu persetujuan pemilik
+Tanggal: 11 Des 2026 · Status: menunggu persetujuan pemilik (keputusan pemilik 11 Des 2026 sudah dimasukkan)
+
+Nama perangkat lunak: **Pit Shell Optimization**. Prototipe HTML (offline, satu berkas) ada di
+`prototipe-pso/Pit_Shell_Optimization.html` beserta skrip ujinya; paket Python di bawah adalah tahap lanjutnya.
+Semua parameter harus bisa diatur pengguna; Z4 hanya dipakai sebagai uji regresi.
 
 ## Maksud
 Skrip kajian pushback Z4 (opt3.py, shstats.py, exp.py) ditulis untuk satu sesi analisis: path absolut,
@@ -19,12 +23,20 @@ mereproduksi hasil Z4.
 - Verifikasi bawaan: indeks segitiga < jumlah titik, selisih volume < 1 %, lantai lolos opening cakram,
   SR < batas.
 
+## Data masukan proyek (keputusan pemilik)
+Sama seperti kajian Z4, dan bisa ditambah nanti bila menunjang sintesis / interpretasi:
+- Data bor **EXP** dan **GC** (collar, survey, assay CSV).
+- Wireframe **GC** dan **EXP** (Surpac STR + DTM, ASCII maupun biner).
+- Surface **topografi** dan surface **pit final** (STR + DTM).
+- Wilayah pushback sebagai **poligon STR**.
+Block model dibangun dari data itu (subcell di dalam wireframe, IDW per solid, top cut persentil) seperti bm.py;
+nilai blok dari beberapa domain digabung (nilai terbesar, atau GC diutamakan).
+
 ## Bukan sasaran
-- Membangun block model dari wireframe / assay (bm.py, bm2.py, evein.py, evdom.py). Paket mulai dari
-  block model reguler yang sudah berisi fraksi ore dan kadar.
-- Pembaca STR/DTM biner Surpac (hanya ASCII).
-- Integrasi ke aplikasi (backend FastAPI, Pit Studio), installer, Release, langkah CI. Bisa menyusul;
+- Domain vein konseptual dari intercept (evein.py, evdom.py): menyusul bila diminta.
+- Integrasi ke aplikasi (backend FastAPI, Pit Studio), installer, Release. Bisa menyusul;
   backend nanti cukup mengimpor paket ini.
+- Langkah CI untuk uji sintetis (keputusan pemilik: belum dipasang).
 - Mempercepat algoritma. Kecocokan dengan hasil Z4 didahulukan.
 
 ## Anti-sasaran (gagal walau "jalan")
@@ -69,8 +81,7 @@ Wilayah pushback: masker 2D kolom (`.npy` bool `NX×NY`) **atau** poligon STR AS
 6. **Pilih**: shell dengan nilai (USD) terbesar di antara yang `ore > 0` dan `SR < batas`, walaupun
    nilainya negatif (Vein Timur Z4: −0,02 jt USD). Laporan menandai shell bernilai negatif.
 7. **Statistik**: ton total, ore (domain yang dipakai per blok), kadar, koz, SR, nilai, porsi domain 2.
-   SR = (total − ore)/ore dalam **t/t** (default skill) atau **bcm/t** = (total − ore)/SG/ore
-   (dipakai kajian Z4).
+   SR bawaan **bcm/t** = BCM waste per ton ore (keputusan pemilik); t/t tersedia sebagai pilihan.
 
 ## Ekspor permukaan (setia pada exp.py)
 `z = min(pit, zc[k_terdalam] − B/2)`; titik di pusat kolom, buang NaN; Delaunay XY; buang segitiga
@@ -103,12 +114,15 @@ tools/pitshell/
   tests/   test_<modul>.py (sintetis), z4_adapter.py, test_regresi_z4.py
 ```
 
+## Keputusan pemilik (11 Des 2026)
+1. Satuan SR = BCM per ton (bcm/t), menjadi bawaan.
+2. Wilayah diberikan sebagai poligon STR. Kode sektor Z4 hanya untuk uji; optimasi akan dipakai di sektor lain.
+3. Uji sintetis tidak dipasang di CI.
+4. Masukan data seperti Z4: bor EXP & GC, wireframe GC & EXP, surface topo, surface pit final; bisa ditambah.
+
 ## Keputusan saya (bisa dikoreksi pemilik)
-- Default satuan SR = t/t sesuai skill; uji Z4 memakai bcm/t secara eksplisit.
-- Wilayah dari poligon STR ASCII ikut dibuat (skill menyebut poligon); dari kode sektor tidak (khusus Z4,
-  hanya di adaptor uji).
-- Uji sintetis belum dipasang di CI (menyentuh workflow; lihat CLAUDE.md soal tag Release). Bisa menyusul
-  atas permintaan.
+- Blok yang kerucut lerengnya keluar dari batas model tidak boleh digali (buffer grid bawaan 100 m).
+- Estimasi memakai batas keras per solid; sampel untuk tiap wireframe bisa dipilih (GC, EXP, atau keduanya).
 - Commit di cabang kerja `claude/gracious-mayer-jibvyr`; push hanya atas permintaan pemilik.
 
 ## Diserahkan ke pembuat

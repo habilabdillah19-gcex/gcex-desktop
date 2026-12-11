@@ -31,13 +31,17 @@ def optimum_scipy(d,air):
     v=np.round(val[keep]).astype(np.int64)  # dibulatkan USD
     rows=[np.full((v>0).sum(),S),np.nonzero(v<0)[0]]; cols=[np.nonzero(v>0)[0],np.full((v<0).sum(),T)]; caps=[v[v>0],-v[v<0]]
     K,J,I=np.nonzero(keep)
+    tepi=np.zeros(n,bool)  # aturan prototipe: blok yang kerucut lerengnya keluar batas model tidak boleh digali
+    for di,dj,mm in d['busur']:
+        a,b,kk=I+di,J+dj,K+mm; tepi|=(kk<nz)&((a<0)|(b<0)|(a>=nx)|(b>=ny))
+    rows.append(np.nonzero(tepi)[0]); cols.append(np.full(tepi.sum(),T)); caps.append(np.full(tepi.sum(),2**30))
     for di,dj,mm in d['busur']:
         a,b,kk=I+di,J+dj,K+mm; ok=(a>=0)&(b>=0)&(a<nx)&(b<ny)&(kk<nz)
         src=node[K[ok],J[ok],I[ok]]; dst=node[kk[ok],b[ok],a[ok]]; mk=dst>=0
         rows.append(src[mk]); cols.append(dst[mk]); caps.append(np.full(mk.sum(),2**30))
     G=csr_matrix((np.concatenate(caps).astype(np.int32),(np.concatenate(rows),np.concatenate(cols))),shape=(n+2,n+2))
     f=maximum_flow(G,S,T,method='dinic').flow_value
-    return v[v>0].sum()-f
+    return v[v>0].sum()-f  # tak layak bila >= 2**30
 gagal=0
 def hasil(nama,ok,ket=''):
     global gagal; print(('LULUS ' if ok else 'GAGAL ')+nama,ket); gagal+=0 if ok else 1
