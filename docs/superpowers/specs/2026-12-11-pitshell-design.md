@@ -33,7 +33,6 @@ Block model dibangun dari data itu (subcell di dalam wireframe, IDW per solid, t
 nilai blok dari beberapa domain digabung (nilai terbesar, atau GC diutamakan).
 
 ## Bukan sasaran
-- Domain vein konseptual dari intercept (evein.py, evdom.py): menyusul bila diminta.
 - Integrasi ke aplikasi (backend FastAPI, Pit Studio), installer, Release. Bisa menyusul;
   backend nanti cukup mengimpor paket ini.
 - Langkah CI untuk uji sintetis (keputusan pemilik: belum dipasang).
@@ -119,6 +118,22 @@ tools/pitshell/
 2. Wilayah diberikan sebagai poligon STR. Kode sektor Z4 hanya untuk uji; optimasi akan dipakai di sektor lain.
 3. Uji sintetis tidak dipasang di CI.
 4. Masukan data seperti Z4: bor EXP & GC, wireframe GC & EXP, surface topo, surface pit final; bisa ditambah.
+
+## Tambahan prototipe (permintaan pemilik, 11 Des 2026)
+- **Komposit sampel**: panjang tetap per lubang, kadar tertimbang panjang tersampel; interval tanpa assay tidak dihitung nol;
+  komposit dengan panjang tersampel < ambang (% panjang komposit) dibuang.
+- **Domain vein konseptual** (umum dari evein.py / evdom.py): intercept = rangkaian interval bersambung ≥ cut-off (tanpa komposit),
+  di luar semua wireframe (opsional) dan dalam jarak koridor dari polyline STR garis tengah; tebal sebenarnya = panjang × |arah lubang · normal
+  horizontal jurus|, dijepit [min, maks]; trace = offset tertimbang (panjang × kadar) per interval sepanjang garis, dihaluskan rata-rata
+  bergerak 3; IDW 2D di bidang vein (s, z) untuk kadar (top cut) dan tebal; fraksi blok = max(tebal, MMW)/B, kadar = g·tebal/max(tebal, MMW).
+  Menjadi domain ketiga, digabung dengan aturan gabung domain yang sama.
+- **Ekspor outline**: kontur 0,5 (marching squares, sel bersinggungan diagonal dipisah) dari kolom tergali → string 1 `crest`
+  (Z = permukaan sebelum ditambang, interpolasi bilinear); kolom lantai (dasar shell = RL lantai, atau RL terendah bila bukan pushback)
+  → string 2 `lantai RL x` (Z = RL). Poligon tertutup, CRLF.
+- **Proyek `.owproj`**: SQLite (sql.js yang sama dengan Ore Works, tertanam), tabel `info` / `bagian` / `biner`, `aplikasi = Pit Shell Optimization`
+  (proyek Ore Works ditolak, dan sebaliknya). Berkas masukan disimpan utuh sebagai biner; collar/survey/assay juga sebagai tabel
+  `bor_<set>_<jenis>`; model dan hasil disimpan sehingga proyek terbuka kembali identik tanpa menghitung ulang.
+- Uji: `uji_vein_komposit.py` (11), `uji_owproj.py` (12), kasus outline di `uji_pushback_ekspor.py`.
 
 ## Keputusan saya (bisa dikoreksi pemilik)
 - Blok yang kerucut lerengnya keluar dari batas model tidak boleh digali (buffer grid bawaan 100 m).

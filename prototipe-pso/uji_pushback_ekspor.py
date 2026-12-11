@@ -44,7 +44,34 @@ with sync_playwright() as p:
       return [vol,nb*M.dx*M.dy*M.dz]})()""")
     print('volume permukaan',round(v[0]),'volume blok',round(v[1]))
     hasil('selisih volume < 5%',abs(v[0]-v[1])/v[1]<0.05,f'{100*(v[0]-v[1])/v[1]:.2f}%')
-    pass
+    # ekspor outline crest & lantai
+    with pg.expect_download() as d3:
+        pg.click('#eOutline')
+    o=open(d3.value.path(),'rb').read(); OL=o.decode().split('\r\n')
+    hasil('outline: CRLF, header & END',b'\n' not in o.replace(b'\r\n',b'') and OL[1].startswith('0, 0.000') and OL[-2].endswith('END'))
+    poli={1:[],2:[]}; cur=[]
+    for l in OL[2:]:
+        if not l: continue
+        a=l.split(',')
+        if a[0].strip()=='0':
+            if cur: poli[cur[0][0]].append(cur); cur=[]
+        else: cur.append((int(a[0]),float(a[2]),float(a[1]),float(a[3]),a[4]))
+    tutup=all(P[0][1:4]==P[-1][1:4] for k in poli for P in poli[k])
+    hasil('outline: poligon crest & lantai tertutup',poli[1] and poli[2] and tutup,f'{len(poli[1])} crest, {len(poli[2])} lantai')
+    from matplotlib.path import Path as MP
+    def di(P,x,y): return sum(MP([(p[1],p[2]) for p in Q]).contains_point((x,y)) for Q in P)%2==1
+    g=pg.evaluate("""(()=>{const M=__pso.model,s=__pso.hasil.shell[0],C=M.nx*M.ny,dasar=M.pit||M.topo,a=[];
+      for(let c=0;c<C;c++){let bot=Infinity;for(let k=0;k<M.nz;k++) if(s.mask[c+C*k]){bot=M.z0+k*M.dz;break;} a.push(bot<dasar[c]-1e-9?1:0);} return a})()""")
+    G=np.array(g).reshape(ny,nx); salah=0
+    for j in range(ny):
+        for i in range(nx):
+            x=r['x0']+(i+.5)*r['dx']; y=r['y0']+(j+.5)*r['dy']
+            salah+=di(poli[1],x,y)!=bool(G[j,i])
+    hasil('outline crest memisahkan kolom tergali dari tidak tergali',salah==0,f'{int(G.sum())} kolom tergali, {salah} salah')
+    sl=sum(di(poli[2],r['x0']+(i+.5)*r['dx'],r['y0']+(j+.5)*r['dy'])!=bool(F[j,i]) for j in range(ny) for i in range(nx))
+    hasil('outline lantai memisahkan sel lantai, Z = RL lantai',sl==0 and all(abs(p[3]-r['rl'])<1e-6 for P in poli[2] for p in P),f'{int(F.sum())} sel, {sl} salah')
+    k=pg.evaluate("(()=>{const M={nx:3,ny:3,dx:10,dy:10,x0:0,y0:0};return konturBiner(M,[1,0,0,0,1,0,0,0,0]).length})()")
+    hasil('kontur: sel bersinggungan diagonal = dua poligon',k==2,k)
     hasil('tanpa galat',not e,e)
     b.close()
 sys.exit(1 if gagal else 0)
