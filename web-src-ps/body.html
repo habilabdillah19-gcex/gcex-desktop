@@ -162,6 +162,31 @@
     <div id="epres" class="info"></div>
     <div id="eptab"></div>
    </div></div>
+   <div class="step open"><div class="sh"><span class="no">7</span><b>Optimasi pit shell (pendalaman + pushback)</b><span class="st" id="e7st"></span></div><div class="sb">
+    <div class="hint">Cari perluasan pit yang paling menguntungkan dari <b>pit eksisting</b>: gambar <b>poligon area</b> yang boleh diperluas, isi ekonomi &amp; geometri, lalu <b>Hitung shell</b> (block model dari menu Impor &rarr; Block model, topografi aktif). Blok di dalam pit eksisting dianggap sudah tergali (nilai 0). Shell = batas ekonomi, <b>bukan desain</b>; <b>Jadikan desain</b> meneruskannya ke Push Back + Perdalam sehingga menjadi string bench, berm &amp; jalan.</div>
+    <div class="grid2"><button id="pshpg">&#11040; Gambar poligon area</button><button id="pshpc">&#10005; Hapus poligon</button></div>
+    <div id="pshpi" class="hint"></div>
+    <details open><summary>Ekonomi</summary>
+     <div class="fl"><span>Harga</span><input id="pshhg" type="number" step="any" value="3000"><span class="u">USD/oz</span></div>
+     <div class="fl"><span>Recovery</span><input id="pshrc" type="number" step="any" value="80"><span class="u">%</span></div>
+     <div class="fl"><span>Cut-off</span><input id="pshco" type="number" step="any" value="0.5"><span class="u">g/t</span></div>
+     <div class="fl"><span>Biaya proses</span><input id="pshpr" type="number" step="any" value="25"><span class="u">USD/t ore</span></div>
+     <div class="fl"><span>Biaya tambang</span><input id="pshmn" type="number" step="any" value="3"><span class="u">USD/t</span></div>
+     <div class="fl" title="Dipakai bila atribut SG di block model kosong / tidak dipilih, dan untuk ruang tanpa blok"><span>SG pengganti</span><input id="pshsg" type="number" step="any" value="2.7"><span class="u">t/m&sup3;</span></div>
+    </details>
+    <details open><summary>Geometri</summary>
+     <div class="fl"><span>Sudut lereng keseluruhan</span><input id="pshang" type="number" step="any" value="45"><span class="u">&deg;</span></div>
+     <div class="fl"><span>Lebar lantai minimum</span><input id="pshw" type="number" step="any" value="25"><span class="u">m</span></div>
+     <div class="fl"><span>SR maksimum</span><input id="pshsr" type="number" step="any" value="4"><span class="u">BCM/t</span></div>
+     <div class="fl"><span>Ukuran blok hitung</span><input id="pshb" type="number" step="any" value="5"><span class="u">m</span></div>
+     <div class="fl"><span>Tinggi blok hitung</span><input id="pshh" type="number" step="any" value="5"><span class="u">m</span></div>
+     <div class="fl" title="Batas bawah pencarian: RL lantai pit eksisting dikurangi nilai ini"><span>Kedalaman maks di bawah lantai</span><input id="pshd" type="number" step="any" value="60"><span class="u">m</span></div>
+    </details>
+    <button id="pshgo" class="pri">&#9881; Hitung shell</button>
+    <div id="pshres" class="info"></div>
+    <button id="pshds" class="pri" disabled>&#8690; Jadikan desain (pushback + pendalaman)</button>
+    <div id="pshdr" class="info"></div>
+   </div></div>
   </div>
  </div>
  <div id="split" title="Seret untuk mengubah lebar panel · klik ganda untuk menyembunyikan"><span></span></div>

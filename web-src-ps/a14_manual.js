@@ -189,7 +189,7 @@ function edCascade(){const M=$('m-edit');if(!M)return;const host=$('mw').parentN
 function edOpen(k){if(MODE!=='edit')try{$('mode').querySelector('[data-m="edit"]').click();}catch(_){}const x=EDW[k];if(!x)return;EDW.forEach((y,j)=>{if(j!==k&&y.w.style.display==='block'&&!y.pin)winShow(y.w,false);});winShow(x.w,true);}
 function eaMenu(){const nm=t=>{const d=document.createElement('div');d.innerHTML=t;return d.textContent;};return [
  {t:'Impor pit (.str / .dxf)…',ic:'&#8679;',fn:()=>{$('epf').click();}},
- '-'].concat(EDW.map((x,k)=>({t:(k+1)+'. '+nm(x.title),ic:['&#128194;','&#9998;','&#8615;','&#9660;','&#8596;','&#128197;'][k]||'',kb:x.stEl?x.stEl.textContent:'',fn:()=>edOpen(k)})));}
+ '-'].concat(EDW.map((x,k)=>({t:(k+1)+'. '+nm(x.title),ic:['&#128194;','&#9998;','&#8615;','&#9660;','&#8596;','&#128197;','&#9733;'][k]||'',kb:x.stEl?x.stEl.textContent:'',fn:()=>edOpen(k)})));}
 function edSum(){const el=$('edsum');if(!el)return;if(!ED){el.innerHTML='<span class="hint">Belum ada pit. Buka <b>&#9881; Edit Otomatis &#9662; → Impor pit</b> atau <b>1. Sumber</b> untuk memakai hasil Desain baru.</span>';return;}
  const v=ED.base&&ED.base.vol?ED.base.vol.tot:null;el.innerHTML='<b>'+esc(ED.nm||'pit')+'</b> · '+ED.base.S.length+' string'+(v?' · volume '+nf(v)+' m³':'')+(ED.out?'<br><span class="warn">Ada hasil yang belum diterima — buka langkahnya di menu &#9881; Edit Otomatis.</span>':'')+'<div class="hint" style="margin-top:3px">Langkah edit ada di menu <b>&#9881; Edit Otomatis &#9662;</b>, alat string di <b>&#9998; Edit Manual &#9662;</b>, kuas di <b>&#128396; Play-Doh &#9662;</b>.</div>';}
 {const _u=ehUI;ehUI=function(){_u();try{edSum();}catch(_){}};}

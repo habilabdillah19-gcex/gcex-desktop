@@ -391,10 +391,54 @@ async def k14_tombol_demo(ctx):
     pg, er = await buka(ctx)
     await pg.evaluate("()=>{const b=document.getElementById('mbdemo');if(b)b.click();}"); await pg.wait_for_timeout(500)
     tb = await pg.evaluate("()=>[...document.querySelectorAll('#dmoList [data-dmo]')].map(b=>b.textContent.replace(/[^A-Za-z]/g,''))")
-    harap = [chr(c) for c in range(ord('A'), ord('V') + 1)]
+    harap = [chr(c) for c in range(ord('A'), ord('W') + 1)]
     ok = all(h in tb for h in harap) and 'Menu' in tb and not er
     await pg.close()
     return ok, {'tombol': tb, 'galat': er[:2]}
+
+
+def tulis_pit_kotak(nama):
+    """Pit bertangga sintetis di tengah area: lantai RL 260 (setengah lebar 40 m), 8 bench 5 m, muka 70 derajat, berm 4 m."""
+    L = [f'{nama},01-Dec-26,pit sintetis,', '0, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000']; hw, z = 40.0, 260.0
+    def ring(h, zz):
+        for a, b in [(-h, -h), (h, -h), (h, h), (-h, h), (-h, -h)]:
+            L.append(f'1, {NC + b:.3f}, {EC + a:.3f}, {zz:.3f},')
+        L.append('0, 0.000, 0.000, 0.000,')
+    ring(hw, z)
+    for k in range(8):
+        hc = hw + 5 / math.tan(math.radians(70)); ring(hc, z + 5); hw = hc + 4; z += 5
+        if k < 7:
+            ring(hw, z)
+    L.append('0, 0.000, 0.000, 0.000, END'); p = TMP / f'{nama}.str'; p.write_text('\r\n'.join(L) + '\r\n', encoding='ascii'); return str(p)
+
+
+BLOK_SHELL = """(()=>{const x=[],y=[],z=[],vol=[],gr=[];for(let e=%f;e<%f;e+=5)for(let n=%f;n<%f;n+=5)for(let zz=180;zz<305;zz+=5){const xc=e+2.5,yc=n+2.5,zc=zz+2.5;x.push(xc);y.push(yc);z.push(zc);vol.push(125);
+ const ore=(xc>%f&&xc<%f&&Math.abs(yc-%f)<45&&zc<290)||(Math.hypot(xc-%f,yc-%f)<22&&zc<255&&zc>215);gr.push(ore?3:0.1);}
+ return {n:x.length,x:Float64Array.from(x),y:Float64Array.from(y),z:Float64Array.from(z),vol:Float64Array.from(vol),sg:null,gr:Float64Array.from(gr)};})()""" % (
+    EC - 150, EC + 150, NC - 150, NC + 150, EC + 62, EC + 90, NC, EC, NC)
+
+
+async def k15_pit_shell(ctx):
+    pg, er = await buka(ctx)
+    if not await pg.evaluate('()=>!!(window.__PS3&&__PS3.shell)'):
+        await pg.close(); return False, {'alasan': 'modul optimasi pit shell tidak ada'}
+    await impor_topo(pg, tulis_str('topo_shell', lambda e, n: 300 + 0.01 * (n - NC)))
+    await pg.set_input_files('#epf', tulis_pit_kotak('pit_shell')); await tunggu(pg, '()=>__PS3.shell.floor()===260', 30)
+    await pg.evaluate("b=>__PS3.shell.blocks(eval(b))", BLOK_SHELL)
+    await pg.evaluate("r=>__PS3.shell.poly(r)", [[[EC - 120, NC - 120], [EC + 120, NC - 120], [EC + 120, NC + 120], [EC - 120, NC + 120]]])
+    # 1. rugi: biaya tambang sangat tinggi -> tidak ada shell, ada rekomendasi, desain tidak dibuat
+    await pg.evaluate("()=>__PS3.shell.set({pshmn:400})")
+    rugi = await pg.evaluate('()=>__PS3.shell.run()'); t_rugi = await pg.inner_text('#pshres')
+    rugi_ok = rugi['best'] == -1 and all(s['n'] == 0 for s in rugi['shells']) and 'Tidak ada perluasan yang untung' in t_rugi
+    # 2. untung: shell terbaik = nilai terbesar dengan SR <= batas; lalu shell -> desain (perdalam + push back)
+    await pg.evaluate("()=>__PS3.shell.set({pshmn:3})")
+    s = await pg.evaluate('()=>__PS3.shell.run()'); b = s['shells'][s['best']] if s['best'] >= 0 else None
+    terbaik = b is not None and all(b['val'] >= x['val'] - 1e-6 for x in s['shells'] if x['n'] and x['sr'] <= 4)
+    d = await pg.evaluate('()=>__PS3.shell.design()')
+    ok = (rugi_ok and terbaik and b['g'] > 2.9 and d['deep'] and d['deep']['zt'] < 260 and d['zmin'] < 260 and d['push'] and d['push']['d'] >= 2
+          and d['eval']['ore'] > 0.5 * b['ore'] and not er)
+    await pg.close()
+    return ok, {'rugi': rugi_ok, 'shell_terbaik': b and {k: b[k] for k in ('rf', 'n', 'ore', 'g', 'sr', 'val')}, 'desain': d, 'galat': er[:2]}
 
 
 async def main():
@@ -415,7 +459,8 @@ async def main():
                   ('11 log galat: baris diterjemahkan ke berkas sumber', lambda: k11_log_galat(ctx)),
                   ('12 cadangan otomatis 3 versi + Pulihkan', lambda: k12_cadangan(br, TA, TB)),
                   ('13 demo video bab V tidak mengubah data pengguna', lambda: k13_demo_video(br)),
-                  ('14 tombol Demo memuat semua bab A–V + Perkenalan menu', lambda: k14_tombol_demo(ctx))]
+                  ('14 tombol Demo memuat semua bab A–W + Perkenalan menu', lambda: k14_tombol_demo(ctx)),
+                  ('15 optimasi pit shell: rugi = tanpa shell + saran; untung = shell -> desain', lambda: k15_pit_shell(ctx))]
         for nm, fn in jalur:
             try:
                 r = await fn()

@@ -6396,3 +6396,13 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - **Penyebab:** header .mdl yang disusun sendiri oleh GC-Ex memakai jumlah tingkat octree seadanya (hanya cukup untuk extent model), bisa kurang dari 10. Surpac mensyaratkan minimal 10 tingkat octree di header, berapa pun kecilnya model.
 - **Perbaikan:** header .mdl baru kini selalu memakai minimal 10 tingkat octree. File yang sebelumnya diexport dengan GC-Ex versi lama dan terbaca salah di Surpac perlu **diexport ulang** dari GC-Ex 0.24.128 ke atas (block model GC di dalam project tidak perlu diulang, cukup Export block model GC lagi).
 - File .mdl lama (hasil versi sebelumnya, atau dari Surpac langsung) tetap terbaca normal di GC-Ex seperti biasa — perbaikan ini hanya mengubah cara GC-Ex **menulis** file .mdl baru.
+
+## 361. Pit Studio 0.1.26 — Optimasi pit shell (pendalaman + pushback)
+
+- Menu **Edit Otomatis → 7. Optimasi pit shell**: gambar poligon area yang boleh diperluas, isi harga, recovery, cut-off, biaya proses & tambang, SG pengganti, sudut lereng keseluruhan, lebar lantai minimum, SR maksimum, ukuran / tinggi blok hitung, dan kedalaman maksimum di bawah lantai, lalu **Hitung shell**. Butuh pit eksisting (langkah 1), topografi aktif, dan block model (Impor → Block model, atribut kadar & SG dipilih di sana).
+- Tabel shell menampilkan 70–110% harga: total, ore, kadar, Au, SR (BCM/t) dan nilai. Baris tebal = nilai terbesar dengan SR di bawah batas. Shell digambar bertangga (ungu) di 3D. Blok di dalam pit eksisting dianggap sudah tergali (nilai 0) — sisa cadangan di dalam pit tidak dihitung ulang.
+- Bila perluasan di poligon itu rugi, shell **tidak dibentuk**; Pit Studio menyebut penyebabnya dan menyarankan parameter (harga / recovery, cut-off, SR maksimum, lebar lantai, kedalaman atau poligon).
+- Shell = batas ekonomi, bukan desain. **Jadikan desain** meneruskannya ke Perdalam (lantai shell) lalu Push Back (dinding shell yang tersisa; jarak dipilih otomatis menurut nilai desain) sehingga keluar string bench, berm, lantai, dan jalan. Ringkasan membandingkan desain dengan shell (ore, SR, nilai); laporan block model pit hasil edit ikut diperbarui.
+- Aplikasi instalasi menghitung di backend GC-Ex (cepat untuk block model besar); HTML biasa menghitung di dalam aplikasi dengan aturan yang sama.
+- Installer GC-Ex Block Model 0.24.122, Drillhole 0.24.129, dan DB-Ex 0.46.12 ikut diperbarui karena backend bersama kini memuat pustaka scipy (tanpa perubahan fitur di aplikasi itu).
+- Demo bab **W · Optimasi pit shell** = tutorial 12 langkah: buka menu, atribut block model, poligon area, parameter ekonomi & geometri, membaca tabel shell, membandingkan shell, contoh area rugi, Jadikan desain, hasil & laporan block model.

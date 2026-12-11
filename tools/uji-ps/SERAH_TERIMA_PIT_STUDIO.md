@@ -51,8 +51,19 @@ dan video (`rec2.py`, `runrec30.sh`).
 - `#dmoList` dibangun ulang oleh `dmListe()` lewat `setTimeout(…,0)` sesudah semua modul (dulu hanya A–N); tombol Menu =
   `dmoPerkenalan()` (entri DMCH sementara). Uji kasus 14.
 
+## 0.1.26 (12 Des 2026): Optimasi pit shell (Edit Otomatis → 7)
+- `a99b_shellcore.js` (PSC, tanpa DOM, diuji di Node): `agg` blok → voxel, `prec` (cakram sudut lereng), `closure` (Dinic iteratif, typed array),
+  `quant` (bobot bulat, q = pangkat dua), `floorFilter` (opening(tergali ∪ terbuka) per level dari atas), `stats`, `run`.
+  Cermin Python: `backend/gcex_backend/pitshell.py` (+ endpoint `/pitshell/run`, scipy `maximum_flow` dinic). Paritas JS ↔ Python
+  diuji di `backend/tests/test_pitshell.py` (butuh node; dilewati bila tidak ada). Himpunan tergali = closure maksimum terkecil (unik).
+- `a99c_pitshell.js`: UI langkah 7 (HTML di `body.html`), grid voxel dari poligon + topografi + `surfZf(ED.base)`; desktop → backend,
+  browser → `MDLSA.readMDL` tanpa filter topo lalu `PSC.agg`. Shell → desain: Perdalam dulu (sump = jejak shell bila < 80% lantai),
+  terima, lalu Push Back sel shell yang belum tergali (zona = sel itu ∩ poligon; jarak dari persentil 50/70/85/95, dipilih menurut `pshEval`).
+  Hook uji: `__PS3.shell` (poly, blocks, set, run, sum, pick, design, floor). Demo bab W (`a99d_demo_shell.js`, indeks 22).
+- Belum: poligon area & hasil shell belum disimpan di project; ekspor shell ke STR/DTM belum ada (desain hasil sudah bisa diekspor).
+
 ## Uji regresi CI (aturan 5 Des 2026)
-`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 14 kasus (13–14 sejak 0.1.25: tombol Demo semua bab; demo video bab V tidak mengubah data pengguna; 9–12 sejak 0.1.23: berkas masukan aneh, project rusak, log galat, cadangan otomatis): aplikasi
+`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 15 kasus (15 sejak 0.1.26: optimasi pit shell rugi / untung → desain; 13–14 sejak 0.1.25: tombol Demo semua bab; demo video bab V tidak mengubah data pengguna; 9–12 sejak 0.1.23: berkas masukan aneh, project rusak, log galat, cadangan otomatis): aplikasi
 kosong + cap versi, impor 2 topografi sintetis, Rainbow (volume galian silinder), catchment 2 cekungan + poligon + DXF + hapus titik,
 ortofoto + world file, simpan → buka project identik, jadwal otomatis (kuncian Grade / oks, arah Utara vs Selatan; memakai demo bab O),
 jendela di dalam area 3D. Setiap perbaikan bug / fitur baru Pit Studio WAJIB menambah kasus di skrip itu.
