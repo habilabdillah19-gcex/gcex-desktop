@@ -27,6 +27,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     pg = b.new_page(viewport={'width': 1600, 'height': 950}, accept_downloads=True)
     err = []; pg.on('pageerror', lambda e: err.append(str(e)))
     pg.goto(HTML); pg.wait_for_timeout(300)
+    # nama proyek: klik akar project tree -> isian Nama proyek di panel Properti
+    pg.click('#tree .simpul[data-s="proyek"]'); pg.fill('#p_namaProyek', 'Tambang Uji A/1')
+    hasil('nama proyek tampil di bilah judul dan tree', pg.inner_text('#namaPrj') == 'Tambang Uji A/1'
+          and 'Tambang Uji A/1' in pg.inner_text('#tree .simpul[data-s="proyek"]'), pg.inner_text('#namaPrj'))
     pg.evaluate("()=>{const n=__pso.nilai;n.rf='0.7, 0.9, 1.0';n.harga=2600;__pso.bangunFormulir();__pso.wilayah={x1:10100,x2:10500,y1:20100,y2:20400};}")
     asal = pg.evaluate("()=>{const n=__pso.nilai,o={modeTopo:n.modeTopo,modePit:n.modePit};n.sumber='proyek';__pso.bangunFormulir();return o;}")
     pg.set_input_files('#p_collarGC', str(col)); pg.wait_for_timeout(200)
@@ -36,7 +40,14 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     a = pg.evaluate(SIDIK); par_a = pg.evaluate('JSON.stringify(__pso.nilai)')
     with pg.expect_download() as d:
         pg.click('#bSimpanPrj')
+    hasil('nama berkas mengikuti nama proyek', d.value.suggested_filename == 'Tambang_Uji_A_1.owproj', d.value.suggested_filename)
     prj = tmp / 'uji.owproj'; shutil.copy(d.value.path(), prj)
+    # Simpan sebagai: minta nama baru
+    pg.once('dialog', lambda dl: dl.accept('Pit Timur 2027'))
+    with pg.expect_download() as d2:
+        pg.click('#menubar .mn:nth-child(1)>button'); pg.click('li[data-aksi=simpanSebagai]')
+    hasil('Simpan sebagai: nama baru dipakai', d2.value.suggested_filename == 'Pit_Timur_2027.owproj'
+          and pg.inner_text('#namaPrj') == 'Pit Timur 2027', d2.value.suggested_filename)
     hasil('berkas .owproj tersimpan', prj.stat().st_size > 1000, f'{prj.stat().st_size / 1024:.0f} KB')
 
     con = sqlite3.connect(prj)
@@ -55,6 +66,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     p2.goto(HTML); p2.wait_for_timeout(300)
     p2.set_input_files('#fPrj', str(prj)); p2.wait_for_function("()=>__pso.hasil", timeout=60000)
     c = p2.evaluate(SIDIK); par_c = p2.evaluate('JSON.stringify(__pso.nilai)')
+    hasil('nama proyek dipulihkan saat dibuka', p2.inner_text('#namaPrj') == 'Tambang Uji A/1', p2.inner_text('#namaPrj'))
+    par_a = json.dumps({**json.loads(par_a), 'namaProyek': 'Tambang Uji A/1'})
     hasil('parameter identik setelah dibuka', json.loads(par_a) == json.loads(par_c))
     hasil('hasil shell (statistik, mask, tabel) identik', a == c, f"{a['n']} shell")
     con = sqlite3.connect(prj); z, v = con.execute("SELECT z,v FROM bagian WHERE k='wilayah'").fetchone(); con.close()

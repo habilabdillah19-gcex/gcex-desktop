@@ -234,6 +234,8 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
         <li data-aksi="baru"><svg class="ik"><use href="#i-baru"/></svg>Proyek baru<kbd>Ctrl+N</kbd></li>
         <li data-aksi="buka"><svg class="ik"><use href="#i-buka"/></svg>Buka proyek…<kbd>Ctrl+O</kbd></li>
         <li data-aksi="simpan"><svg class="ik"><use href="#i-simpan"/></svg>Simpan proyek (.owproj)<kbd>Ctrl+S</kbd></li>
+        <li data-aksi="simpanSebagai">Simpan proyek sebagai…<kbd>Ctrl+Shift+S</kbd></li>
+        <li data-grup="Proyek">Properti proyek…</li>
         <li class="sep"></li>
         <li data-aksi="muatParam"><svg class="ik"><use href="#i-unggah"/></svg>Muat parameter (JSON)…</li>
         <li data-aksi="simpanParam"><svg class="ik"><use href="#i-unduh"/></svg>Simpan parameter (JSON)</li>
@@ -692,6 +694,10 @@ else if (typeof exports === 'object'){
    Skema parameter. Semua parameter dapat diubah pengguna.
    ============================================================ */
 const SKEMA=[
+ {grup:'Proyek',item:[
+  {id:'namaProyek',label:'Nama proyek',tipe:'teks-isian',def:'Proyek baru'},
+  {id:'bantuProyek',tipe:'teks',isi:'Nama dipakai sebagai judul dan nama berkas .owproj saat disimpan (Berkas ▸ Simpan proyek / Simpan proyek sebagai).'},
+ ]},
  {grup:'Block model',buka:true,item:[
   {id:'sumber',label:'Sumber data',tipe:'pilih',def:'sintetis',opsi:[['proyek','Data proyek (bor + wireframe)'],['sintetis','Model sintetis (fiktif)'],['csv','Impor CSV block model']]},
   {id:'modeGrid',label:'Grid block model',tipe:'pilih',def:'otomatis',opsi:[['otomatis','Otomatis dari wireframe'],['manual','Manual']],tampil:p=>p.sumber==='proyek'},
@@ -864,7 +870,7 @@ function bangunFormulir(){
         el.oninput=()=>{const v=parseFloat(el.value); if(Number.isFinite(v)) nilai[it.id]=v; if(GRUP_MODEL.includes(g.grup)) modelKotor();};
       }else if(it.tipe==='teks-isian'){
         el=document.createElement('input'); el.type='text'; el.value=nilai[it.id];
-        el.oninput=()=>{nilai[it.id]=el.value; if(GRUP_MODEL.includes(g.grup)) modelKotor();};
+        el.oninput=()=>{nilai[it.id]=el.value; if(it.id==='namaProyek') perbaruiNama(); if(GRUP_MODEL.includes(g.grup)) modelKotor();};
       }else if(it.tipe==='berkas'||it.tipe==='berkas-multi'){
         el=document.createElement('input'); el.type='file'; el.accept=it.terima||'.csv,.txt'; el.multiple=it.tipe==='berkas-multi';
         el.onchange=async()=>{const fs=[...el.files]; if(!fs.length) return;
@@ -1890,10 +1896,12 @@ async function bacaProyek(u8){
     return inf;
   }finally{db.close();}
 }
-$('#bSimpanPrj').onclick=async()=>{try{const u=await tulisProyek();unduh('PSO_proyek.owproj',u,'application/vnd.sqlite3');log(`Proyek disimpan ke PSO_proyek.owproj (${fmt(u.length/1024)} KB).`);}catch(err){setStatus('Proyek tidak bisa disimpan: '+err.message,'galat');log('Galat: '+err.message);}};
+function namaBerkasProyek(){return ((nilai.namaProyek||'').trim().replace(/[^A-Za-z0-9._-]+/g,'_').replace(/^[_.]+|[_.]+$/g,'')||'PSO_proyek')+'.owproj';}
+function perbaruiNama(){const n=(nilai.namaProyek||'').trim()||'Proyek baru';$('#namaPrj').textContent=n;document.title=`${n} — Pit Shell Optimization (prototipe)`;bangunTree();}
+$('#bSimpanPrj').onclick=async()=>{try{const u=await tulisProyek(),nb=namaBerkasProyek();unduh(nb,u,'application/vnd.sqlite3');log(`Proyek disimpan ke ${nb} (${fmt(u.length/1024)} KB).`);setStatus(`Proyek disimpan: ${nb}.`);}catch(err){setStatus('Proyek tidak bisa disimpan: '+err.message,'galat');log('Galat: '+err.message);}};
 $('#bBukaPrj').onclick=()=>$('#fPrj').click();
 $('#fPrj').onchange=async e=>{const f=e.target.files[0];if(!f)return;
-  try{await bacaProyek(new Uint8Array(await f.arrayBuffer()));$('#namaPrj').textContent=f.name.replace(/\.owproj$/i,'');bangunTree();if(HASIL&&HASIL.shell.length) pilihTabKanan('data');setStatus(`Proyek ${f.name} dibuka.`);log(`Proyek dibuka dari ${f.name}${MODEL?'':' (tanpa model; jalankan optimasi untuk membangun model)'}.`);}
+  try{await bacaProyek(new Uint8Array(await f.arrayBuffer()));if(!(nilai.namaProyek||'').trim()) nilai.namaProyek=f.name.replace(/\.owproj$/i,''); bangunFormulir(); perbaruiNama();if(HASIL&&HASIL.shell.length) pilihTabKanan('data');setStatus(`Proyek ${f.name} dibuka.`);log(`Proyek dibuka dari ${f.name}${MODEL?'':' (tanpa model; jalankan optimasi untuk membangun model)'}.`);}
   catch(err){setStatus('Proyek tidak bisa dibuka: '+err.message,'galat');log('Galat: '+err.message);} e.target.value='';};
 $('#bMuat').onclick=()=>$('#fParam').click();
 $('#fParam').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());Object.keys(o).forEach(k=>{if(k==='wilayah')wilayah=o.wilayah;else if(k in nilai)nilai[k]=o[k];});
@@ -1902,7 +1910,7 @@ $('#fParam').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const
 /* ============================================================
    Antarmuka: menu cascade, project tree, panel Properti-Data, tema
    ============================================================ */
-const IKON_GRUP={'Block model':'i-grid','Data bor & wireframe':'i-bor','Estimasi kadar':'i-param','Vein konseptual':'i-garis',
+const IKON_GRUP={'Proyek':'i-folder','Block model':'i-grid','Data bor & wireframe':'i-bor','Estimasi kadar':'i-param','Vein konseptual':'i-garis',
   'Permukaan':'i-permukaan','Ekonomi':'i-param','Lereng':'i-penampang','Mode optimasi':'i-shell'};
 const ik=n=>`<svg class="ik"><use href="#${n}"/></svg>`;
 function pilihGrup(g,fokus,simpul){
@@ -1933,10 +1941,10 @@ function bangunTree(){
   const S=HASIL?HASIL.shell:[];
   const daun=(id,label,ikon,extra='')=>`<li class="daun" role="treeitem"><div class="simpul${simpulPilih===id?' pilih':''}" data-s="${id}"><span class="panah"></span>${ik(ikon)}<span>${label}</span>${extra}</div></li>`;
   const cabang=(id,label,ikon,anak,extra='')=>`<li class="${treeBuka.has(id)?'buka':''}" role="treeitem" data-c="${id}"><div class="simpul${simpulPilih===id?' pilih':''}" data-s="${id}"><span class="panah"></span>${ik(ikon)}<span>${label}</span>${extra}</div><ul role="group">${anak}</ul></li>`;
-  const html=cabang('proyek',$('#namaPrj').textContent,'i-folder',
+  const html=cabang('proyek',(nilai.namaProyek||'').trim()||'Proyek baru','i-folder',
     cabang('data','Data','i-folder',DATA.map(d=>daun('data:'+d.id,d.label,d.ikon,`<span class="titik${d.ok?' ada':''}" title="${d.ok?'termuat':'belum dimuat'}"></span>${d.lencana?`<span class="lencana">${d.lencana}</span>`:''}`)).join(''),
       `<span class="lencana">${{proyek:'proyek',sintetis:'sintetis',csv:'CSV'}[sumber]||''}</span>`)+
-    cabang('param','Parameter','i-folder',SKEMA.map(g=>daun('grup:'+g.grup,g.grup,IKON_GRUP[g.grup]||'i-param')).join(''))+
+    cabang('param','Parameter','i-folder',SKEMA.filter(g=>g.grup!=='Proyek').map(g=>daun('grup:'+g.grup,g.grup,IKON_GRUP[g.grup]||'i-param')).join(''))+
     cabang('hasil','Hasil','i-folder',
       daun('hasil:model','Block model','i-grid',`<span class="lencana">${MODEL?`${MODEL.nx}×${MODEL.ny}×${MODEL.nz}`:'–'}</span>`)+
       cabang('shell','Shell','i-hasil',S.map((s,x)=>daun('shell:'+x,s.label,'i-shell',`<span class="lencana">${fmt(s.st.ore/1e3,0)} kt</span>`)).join(''),`<span class="lencana">${S.length}</span>`)+
@@ -1946,7 +1954,7 @@ function bangunTree(){
 }
 $('#tree').addEventListener('click',e=>{
   const s=e.target.closest('.simpul'); if(!s) return; const id=s.dataset.s, li=s.parentElement;
-  if(li.dataset.c&&(e.target.closest('.panah')||!id.includes(':'))){li.classList.contains('buka')?treeBuka.delete(li.dataset.c):treeBuka.add(li.dataset.c);}
+  if(li.dataset.c&&(e.target.closest('.panah')||(!id.includes(':')&&id!=='proyek'))){li.classList.contains('buka')?treeBuka.delete(li.dataset.c):treeBuka.add(li.dataset.c);}
   simpulPilih=id;
   const [jenis,arg]=id.split(/:(.*)/s);
   if(jenis==='grup') return pilihGrup(arg);
@@ -1954,6 +1962,7 @@ $('#tree').addEventListener('click',e=>{
   if(jenis==='shell'){shellPilih=+arg;isiTabel();gambarSemua();pilihTabKanan('data');return;}
   if(jenis==='hasil'){pilihTabKanan('data'); if(arg==='kandidat') $('#blokKandidat').scrollIntoView({block:'start'}); bangunTree(); return;}
   if(id==='param') return pilihGrup('*');
+  if(id==='proyek') return pilihGrup('Proyek','namaProyek','proyek');
   bangunTree();
 });
 $('#tree').addEventListener('dblclick',e=>{const s=e.target.closest('.simpul'); if(s&&s.dataset.s.startsWith('shell:')) aturVp('peta');});
@@ -2005,10 +2014,12 @@ MENU.querySelectorAll('.mn>button').forEach(b=>{
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menubar')) tutupMenu();});
 const AKSI={
   baru:()=>{if(confirm('Mulai proyek baru? Parameter, berkas, dan hasil yang belum disimpan akan hilang.')) location.reload();},
-  buka:()=>$('#bBukaPrj').click(), simpan:()=>$('#bSimpanPrj').click(), muatParam:()=>$('#bMuat').click(), simpanParam:()=>$('#bSimpan').click(),
+  buka:()=>$('#bBukaPrj').click(), simpan:()=>$('#bSimpanPrj').click(),
+  simpanSebagai:()=>{const n=prompt('Simpan proyek sebagai — nama proyek:',(nilai.namaProyek||'').trim()||'Proyek baru'); if(n==null||!n.trim()) return;
+    nilai.namaProyek=n.trim(); bangunFormulir(); perbaruiNama(); $('#bSimpanPrj').click();}, muatParam:()=>$('#bMuat').click(), simpanParam:()=>$('#bSimpan').click(),
   jalan:()=>{if(!$('#bJalan').disabled) $('#bJalan').click();}, wilayah:()=>$('#bWilayah').click(), hapusWilayah:()=>$('#bHapusWilayah').click(),
   eStr:()=>$('#eStr').click(), eOutline:()=>$('#eOutline').click(), eBlok:()=>$('#eBlok').click(), eRingkas:()=>$('#eRingkas').click(),
-  pintasan:()=>dialog('Pintasan papan ketik',`<table>${[['Ctrl+N','Proyek baru'],['Ctrl+O','Buka proyek'],['Ctrl+S','Simpan proyek'],['F5','Jalankan optimasi'],
+  pintasan:()=>dialog('Pintasan papan ketik',`<table>${[['Ctrl+N','Proyek baru'],['Ctrl+O','Buka proyek'],['Ctrl+S','Simpan proyek'],['Ctrl+Shift+S','Simpan proyek sebagai'],['F5','Jalankan optimasi'],
     ['Ctrl+1 … Ctrl+5','Ganti viewport'],['Esc','Tutup menu / batalkan gambar wilayah']].map(([a,b])=>`<tr><td><b>${a}</b></td><td style="text-align:left">${b}</td></tr>`).join('')}</table>`),
   tentang:()=>dialog('Tentang Pit Shell Optimization',`<p><b>Pit Shell Optimization</b> — prototipe.</p><p>Optimasi pit shell dan pushback berbasis block model (max-closure min-cut, aturan lebar lantai dan SR), ekspor permukaan ke STR/DTM Surpac. Bekerja offline.</p><p class="peringatan" style="margin:8px 0 0">Shell adalah hasil optimasi, bukan desain pit: belum ada bench, berm, jalan angkut, atau sudut geoteknik rinci.</p>`),
 };
@@ -2031,6 +2042,7 @@ MENU.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){tutupMenu(); if($('#bWilayah').getAttribute('aria-pressed')==='true') $('#bWilayah').setAttribute('aria-pressed','false');}
   if(e.key==='F5'){e.preventDefault();AKSI.jalan();}
+  if(e.ctrlKey&&e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='s'){e.preventDefault();AKSI.simpanSebagai();return;}
   if(e.ctrlKey&&!e.shiftKey&&!e.altKey){const k=e.key.toLowerCase();
     if(k==='o'){e.preventDefault();AKSI.buka();} else if(k==='s'){e.preventDefault();AKSI.simpan();} else if(k==='n'){e.preventDefault();AKSI.baru();}
     else if('12345'.includes(k)&&k){e.preventDefault();aturVp(['bagi','peta','penampang','grafik','log'][+k-1]);}}
