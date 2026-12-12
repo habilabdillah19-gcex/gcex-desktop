@@ -22,7 +22,7 @@ SIDIK = """(()=>{const h=__pso.hasil,M=__pso.model,sd=a=>{let x=0;for(let i=0;i<
 with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     tmp = Path(tmp)
     col = tmp / 'collar_GC.csv'
-    col.write_text('HOLEID,EAST,NORTH,RL,DEPTH\nUJI001,10100.5,20100,250,40\nUJI002,10110,20100,251.2,35\nUJI003,10120,20110,,30\n')
+    col.write_bytes(b'HOLEID,EAST,NORTH,RL,DEPTH\nUJI001,10100.5,20100,250,40\nUJI002,10110,20100,251.2,35\nUJI003,10120,20110,,30\n')  # byte apa adanya (Windows: write_text mengubah \n -> \r\n)
     b = pw.chromium.launch(**KROM)
     pg = b.new_page(viewport={'width': 1600, 'height': 950}, accept_downloads=True)
     err = []; pg.on('pageerror', lambda e: err.append(str(e)))
@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     con = sqlite3.connect(prj); z, v = con.execute("SELECT z,v FROM bagian WHERE k='wilayah'").fetchone(); con.close()
     hasil('wilayah ikut tersimpan', z == 0 and json.loads(bytes(v)) == {'x1': 10100, 'x2': 10500, 'y1': 20100, 'y2': 20400}, bytes(v))
     hb = p2.evaluate("(async()=>{const f=__pso.berkas.collarGC.files[0];return [f.name,await f.text()]})()")
-    hasil('berkas collar dipulihkan', hb == ['collar_GC.csv', col.read_text()])
+    hasil('berkas collar dipulihkan', hb == ['collar_GC.csv', col.read_bytes().decode()])
     # jalankan ulang di halaman yang dibuka: model tidak dibangun ulang, hasil sama
     p2.click('#bJalan'); p2.wait_for_function("()=>!document.querySelector('#bJalan').disabled&&__pso.hasil", timeout=600000)
     c2 = p2.evaluate(SIDIK)

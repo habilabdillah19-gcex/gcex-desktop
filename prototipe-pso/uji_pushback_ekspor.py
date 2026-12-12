@@ -58,8 +58,12 @@ with sync_playwright() as p:
         else: cur.append((int(a[0]),float(a[2]),float(a[1]),float(a[3]),a[4]))
     tutup=all(P[0][1:4]==P[-1][1:4] for k in poli for P in poli[k])
     hasil('outline: poligon crest & lantai tertutup',poli[1] and poli[2] and tutup,f'{len(poli[1])} crest, {len(poli[2])} lantai')
-    from matplotlib.path import Path as MP
-    def di(P,x,y): return sum(MP([(p[1],p[2]) for p in Q]).contains_point((x,y)) for Q in P)%2==1
+    def di1(Q,x,y):  # titik di dalam poligon (aturan genap-ganjil, tanpa matplotlib)
+        dalam=False
+        for (_,x1,y1,_z1,_d1),(_,x2,y2,_z2,_d2) in zip(Q,Q[1:]+Q[:1]):
+            if (y1>y)!=(y2>y) and x<x1+(y-y1)*(x2-x1)/(y2-y1): dalam=not dalam
+        return dalam
+    def di(P,x,y): return sum(di1(Q,x,y) for Q in P)%2==1
     g=pg.evaluate("""(()=>{const M=__pso.model,s=__pso.hasil.shell[0],C=M.nx*M.ny,dasar=M.pit||M.topo,a=[];
       for(let c=0;c<C;c++){let bot=Infinity;for(let k=0;k<M.nz;k++) if(s.mask[c+C*k]){bot=M.z0+k*M.dz;break;} a.push(bot<dasar[c]-1e-9?1:0);} return a})()""")
     G=np.array(g).reshape(ny,nx); salah=0
