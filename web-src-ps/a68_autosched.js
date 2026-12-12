@@ -57,14 +57,18 @@ if(lock==='oks'){let nS=0,nO=0;for(const o of B){if(!((o.ore||0)>0))continue;if(
   if(!fleetOf.has(key))fleetOf.set(key,fi);(part.get(key)||part.set(key,[]).get(key)).push({p:P0.p,f,fi});
   if(r<=1e-6){done.set(key,P0.p);rem.delete(key);const ck=o.s+'|'+o.b;top.set(ck,top.get(ck)+1);}return f;};
  const isOreB=o=>(o.ore||0)>0&&(!(tg.gmin>0)||!(o.g<tg.gmin*0.5));
+ /* kuncian kadar (12 Des 2026, blending): fraksi blok ore terbesar yang masih menjaga kadar periode <= maks. Ore berkadar tinggi
+    diambil sebagian dan sisanya dicampur di periode berikut; tanpa ini jadwal mengambil ore berkadar tinggi utuh, kadar periode
+    meleset, lalu jadwal berhenti lebih awal (uji kasus 7 gagal pada tanggal mulai tertentu). */
+ const gHi=lock==='grade'&&tg.gmax>0?tg.gmax:Infinity,fMaxG=(q,P0)=>{if(!isFinite(gHi)||!((q.ore||0)>0))return 1;const ex=(q.met||0)-gHi*q.ore;if(ex<=0)return 1;return Math.max(0,(gHi*P0.ore-P0.met)/ex);};
  let miss=0,stop=null,idle=0;
  for(const P0 of P){if(done.size>=B.length&&!rem.size)break;const lim=tg.bcm>0?Math.min(P0.cap,tg.bcm):P0.cap;let forced=false;
   /* kebutuhan ore per periode untuk hitung stok terbuka */const oreNeed=tg.ore>0?tg.ore:(totO/estN);
   /* SR sasaran: diratakan = SR sisa cadangan, dibatasi SR maks */let rO=0,rW=0;for(const o of B){if(done.has(o.key))continue;const f=rem.has(o.key)?rem.get(o.key).r:1;rO+=(o.ore||0)*f;rW+=(o.wv!=null?o.wv:o.vol)*f;}
   const srRem=rO>0?rW/rO:Infinity,srT=tg.srmax>0?(tg.lvl?Math.min(tg.srmax,srRem):tg.srmax):(tg.lvl&&isFinite(srRem)?srRem:Infinity);
   for(let guard=0;guard<20000&&lim-P0.vol>1e-3;guard++){
-   /* blok sebagian dilanjutkan oleh fleet yang sama */let o=null,fi=-1;const oreFull0=tg.oremax>0&&P0.ore>=tg.oremax*0.999;for(const [key,v] of rem){if(P0.fc[v.fi]-P0.fu[v.fi]>1e-3){const q=M.get(key);if(oreFull0&&(q.ore||0)>0)continue;o=q;fi=v.fi;break;}}
-   if(!o){const E=[];for(const [ck,a] of COL){const i=top.get(ck);if(i>=a.length)continue;const q=a[i];if(!rem.has(q.key)&&!PL.lock.has(q.key)&&avail(q))E.push(q);}if(!E.length)break;
+   /* blok sebagian dilanjutkan oleh fleet yang sama */let o=null,fi=-1,fbG=null,forceG=false;const oreFull0=tg.oremax>0&&P0.ore>=tg.oremax*0.999;for(const [key,v] of rem){if(P0.fc[v.fi]-P0.fu[v.fi]>1e-3){const q=M.get(key);if(oreFull0&&(q.ore||0)>0)continue;if(fMaxG(q,P0)<0.02){if(!fbG)fbG=q;continue;}o=q;fi=v.fi;break;}}
+   if(!o){const E=[];for(const [ck,a] of COL){const i=top.get(ck);if(i>=a.length)continue;const q=a[i];if(!rem.has(q.key)&&!PL.lock.has(q.key)&&avail(q))E.push(q);}if(!E.length&&fbG){E.push(fbG);forceG=true;}if(!E.length)break;
     const EO=E.filter(isOreB),EW=E.filter(q=>!isOreB(q)),sr=P0.ore>0?P0.wv/P0.ore:Infinity,g=P0.ore>0?P0.met/P0.ore:null;
     let expo=0;for(const q of EO)expo+=q.ore;const needStrip=sq.expo>0&&expo<sq.expo*oreNeed&&EW.length>0;
     const oreFull=tg.oremax>0&&P0.ore>=tg.oremax*0.999;
@@ -72,7 +76,8 @@ if(lock==='oks'){let nS=0,nO=0;for(const o of B){if(!((o.ore||0)>0))continue;if(
     const wantSu=lock==='oks'&&(P0.ore>0?P0.su/P0.ore<sT:sT>=0.5),lackX=lock==='oks'&&EO.length>0&&!EO.some(q=>isSu(q)===wantSu);if(lock==='oks')P0.lack=lackX||!EO.length;/* keadaan pada pengambilan terakhir periode ini */
     /* keputusan: ore atau waste? */let wantOre;if(oreFull||!EO.length)wantOre=false;else if(!EW.length)wantOre=true;else if(needStrip&&sr<=srT)wantOre=false;else if(sr>srT)wantOre=true;else wantOre=!isFinite(srT);
     /* kuncian oks: jenis yang dibutuhkan belum terbuka dan porsi sudah di luar toleransi → setelah separuh kebutuhan ore periode terpenuhi, tahan ore jenis lain dan kupas waste menuju jenis yang dibutuhkan */if(lackX&&EW.length&&!oreFull&&P0.ore>=0.5*oreNeed&&Math.abs(P0.su/P0.ore-sT)>sTol)wantOre=false;
-    let C=wantOre?EO:EW;if(!C.length)C=wantOre?EW:(oreFull?[]:EO);if(!C.length)break;if(wantOre&&!EO.length)forced=true;
+    const EOg=isFinite(gHi)?EO.filter(q=>fMaxG(q,P0)>=0.02):EO;if(isFinite(gHi)&&wantOre&&!EOg.length&&EW.length)wantOre=false;
+    let C=wantOre?EOg:EW;if(!C.length)C=wantOre?EW:(oreFull?[]:EO);/* tak ada lagi ore yang bisa dicampur: tetap digali (periode dihitung meleset), bukan ditinggal */if(isFinite(gHi)&&!C.length&&!oreFull&&EO.length){C=EO;forceG=true;}if(!C.length)break;if(wantOre&&!EO.length)forced=true;
     /* nilai tiap calon (titik muat dinamis) */let best=null,bs=-1e18,bf=-1;for(const q of C){const f2=fleetFor(q,P0,isOreB(q));if(f2<0)continue;let sc=0;
      if(isOreB(q)){const bsr=(q.wv!=null?q.wv:q.vol)/Math.max(1,q.ore);sc-=Math.min(bsr,30)*(sr>srT?1.2:0.4);
       if(g!=null&&tg.gmin>0&&g<tg.gmin)sc+=(q.g-tg.gmin)*4;else if(g!=null&&tg.gmax>0&&g>tg.gmax)sc-=(q.g-tg.gmax)*4;else if(tg.gmin>0&&q.g<tg.gmin)sc-=(tg.gmin-q.g)*3;else if(tg.gmax>0&&q.g>tg.gmax)sc-=(q.g-tg.gmax)*2;
@@ -86,6 +91,7 @@ if(lock==='oks'){let nS=0,nO=0;for(const o of B){if(!((o.ore||0)>0))continue;if(
     if(!best)break;o=best;fi=bf;}
    const r0=rem.has(o.key)?rem.get(o.key).r:1;let room=Math.min(lim-P0.vol,P0.fc[fi]-P0.fu[fi]);
    /* jangan lewati ore maks: ambil sebagian */if(tg.oremax>0&&(o.ore||0)>0){const or=tg.oremax-P0.ore;if(or<=1e-6)break;room=Math.min(room,or/Math.max(1e-9,o.ore)*o.vol);}
+   if(isFinite(gHi)&&!forceG&&(o.ore||0)>0){const fm=fMaxG(o,P0);if(fm<1)room=Math.min(room,Math.max(fm,0.02)*o.vol);}
    const f=Math.min(r0,room/Math.max(1e-9,o.vol));if(take(o,P0,f,fi)<=1e-6)break;}
   /* blok terkunci ke periode ini */for(const [key,pp] of PL.lock)if(pp===P0.p&&!done.has(key)&&M.has(key)){const o=M.get(key);P0.viol++;take(o,P0,1,0);}
   if(!P0.blocks.length){if(++idle>3)break;continue;}idle=0;

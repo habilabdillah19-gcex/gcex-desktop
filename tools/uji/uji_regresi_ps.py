@@ -441,6 +441,27 @@ async def k15_pit_shell(ctx):
     return ok, {'rugi': rugi_ok, 'shell_terbaik': b and {k: b[k] for k in ('rf', 'n', 'ore', 'g', 'sr', 'val')}, 'desain': d, 'galat': er[:2]}
 
 
+async def k16_kunci_grade_tanggal(ctx):
+    # bug 0.1.25: kuncian Grade mengambil ore berkadar tinggi utuh -> kadar periode meleset, jadwal berhenti dini; pada tanggal mulai
+    # tertentu periode dalam rentang lebih SEDIKIT daripada tanpa kunci. Diperiksa di 4 tanggal mulai yang dulu gagal.
+    pg, er = await buka(ctx)
+    await pg.evaluate('()=>{__PS3.demo.spd(8);void __PS3.demo.play(14,15);}')
+    if not await tunggu(pg, "()=>!!document.getElementById('apsum')&&!!(window.__PS3.ap&&__PS3.ap.res())", 600):
+        await pg.close(); return False, {'alasan': 'panel jadwal otomatis demo bab O tidak siap'}
+    await pg.evaluate('()=>{try{__PS3.demo.spd(0);}catch(_){}}'); await pg.wait_for_timeout(1500)
+    lo, hi = 1.2, 1.8
+    dalam = lambda g: sum(1 for x in g if x is not None and lo * 0.98 <= x <= hi * 1.02)
+    hasil, ok = {}, True
+    for t in ('2026-12-02', '2026-12-13', '2026-12-16', '2027-02-10'):
+        d = await pg.evaluate(AP, {'cal': {'start': t}})
+        g = await pg.evaluate(AP, {'cal': {'start': t}, 'tg': {'lock': 'grade', 'gmin': lo, 'gmax': hi}})
+        hasil[t] = [dalam(d['g']), dalam(g['g']), g['left']]
+        ok = ok and not d['err'] and not g['err'] and dalam(g['g']) >= dalam(d['g']) and g['left'] == 0
+    ok = ok and not er
+    await pg.close()
+    return ok, {'dalam_rentang_dasar_kunci_sisa': hasil, 'galat': er[:2]}
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
     TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
@@ -460,7 +481,8 @@ async def main():
                   ('12 cadangan otomatis 3 versi + Pulihkan', lambda: k12_cadangan(br, TA, TB)),
                   ('13 demo video bab V tidak mengubah data pengguna', lambda: k13_demo_video(br)),
                   ('14 tombol Demo memuat semua bab A–W + Perkenalan menu', lambda: k14_tombol_demo(ctx)),
-                  ('15 optimasi pit shell: rugi = tanpa shell + saran; untung = shell -> desain', lambda: k15_pit_shell(ctx))]
+                  ('15 optimasi pit shell: rugi = tanpa shell + saran; untung = shell -> desain', lambda: k15_pit_shell(ctx)),
+                  ('16 kuncian Grade tidak lebih buruk dari tanpa kunci di 4 tanggal mulai', lambda: k16_kunci_grade_tanggal(ctx))]
         for nm, fn in jalur:
             try:
                 r = await fn()
