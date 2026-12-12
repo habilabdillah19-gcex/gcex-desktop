@@ -8,6 +8,8 @@ Kasus:
   3. Desurvey: lubang tegak berakhir 30 m tepat di bawah collar; lubang miring (dip -60, azimuth 90)
      berakhir 15 m ke timur dan 25,98 m di bawah collar.
   4. Simpan project (.dh3d) -> buka di profil browser BARU (IndexedDB kosong): collar, assay, dan jejak lubang identik.
+  5. Export .mdl block model GC (kerangka AOI dari nol) -> header punya >= 10 tingkat octree, baca ulang identik
+     (bug 11-12-2026: header < 10 tingkat -> Surpac hanya membaca 1 blok dari 706.954; lihat Handoff_GCEx_MDL_Writer.md).
 Pakai : python tools/uji/uji_regresi_dh.py [--html path/ke/index.html]   (keluar 0 bila semua LULUS, 1 bila ada GAGAL)
 Tambahkan kasus setiap perbaikan bug / fitur baru Drillhole.
 """
@@ -119,6 +121,20 @@ with sync_playwright() as pw:
         beda = [k for k in ('c', 'a', 'p') if A[k] != B[k]]
         cek('4 simpan (%d kB) -> buka di profil baru: collar, assay, jejak lubang identik' % (f.stat().st_size // 1024),
             not beda and not err2, 'berbeda: %s; galat: %s' % (beda, err2[:2]) if beda or err2 else '')
+
+        # 5. export .mdl kerangka AOI -> header >= 10 tingkat octree, baca ulang identik
+        pg.evaluate("""(function(){uiTab('BM');var x=collars.map(function(c){return c[1];}),y=collars.map(function(c){return c[2];});
+          AOI.dlg();Object.assign(AOI.cfg,{x0:Math.min.apply(null,x)-10,x1:Math.max.apply(null,x)+10,y0:Math.min.apply(null,y)-10,y1:Math.max.apply(null,y)+10,
+          zb:250,zt:300,bx:5,by:5,bz:5,snap:false,topo:0,pit:0,poly:'',mode:'penuh',name:'AOI_uji_mdl'});AOI.body();AOI.go();})()""")
+        pg.wait_for_function('window.BX&&BX.m&&BX.m.aoi&&!AOI.busy', timeout=60000); pg.wait_for_timeout(500)
+        hasil5 = pg.evaluate("""(async function(){var m=BX.m;var S=NY.mdlSynth(m);if(S.err)return {err:S.err};var R=bxMdlBytes(S.mm,'uji_mdl.mdl'),f=new File(R.parts,'uji_mdl.mdl');var M=await SA.readMDL(f,function(){});
+          var k=function(x,y,z){return Math.round(x*4)+'|'+Math.round(y*4)+'|'+Math.round(z*4);},mp={};for(var i=0;i<m.n;i++)mp[k(m.x[i],m.y[i],m.z[i])]=i;
+          var hit=0;for(var j=0;j<M.n;j++)if(mp[k(M.x[j],M.y[j],M.z[j])]!==undefined)hit++;
+          return {n:m.n,nR:M.n,hit:hit,L:S.L,bad:R.bad};})()""")
+        ok5 = (not hasil5.get('err') and hasil5.get('L', 0) >= 10 and hasil5.get('n') == hasil5.get('nR') ==
+               hasil5.get('hit') and not hasil5.get('bad'))
+        cek('5 export .mdl AOI: %s tingkat (harus >=10), %s/%s blok cocok' % (hasil5.get('L'), hasil5.get('hit'), hasil5.get('n')),
+            ok5, hasil5)
     except Exception as ex_:
         cek('galat tak terduga: %s' % str(ex_)[:300], False)
     finally:

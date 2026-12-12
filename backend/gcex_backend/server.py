@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.background import BackgroundTask
 from pydantic import BaseModel
 
-from . import __version__, access_io, core_dh, core_forms, core_io, core_transkrip, core_qaqc, core_marks, core_oc3d, core_ocanalisis, core_oclokasi, core_outcrop, core_segs, excel_io, geostat, krige, laporan, mdl_io, subblok, xlsx_patch
+from . import __version__, access_io, core_dh, core_forms, core_io, core_transkrip, core_qaqc, core_marks, core_oc3d, core_ocanalisis, core_oclokasi, core_outcrop, core_segs, excel_io, geostat, krige, laporan, mdl_io, pitshell, subblok, xlsx_patch
 
 log = logging.getLogger("gcex")
 app = FastAPI(title="GC-Ex Backend", version=__version__)
@@ -311,3 +311,40 @@ def mdl_cache_root(body: MdlCacheRoot):
 @app.post("/mdl/cache/clear")
 def mdl_cache_clear() -> dict:
     return {"ok": True, "removed": mdl_io.clear_cache()}
+
+
+# ---- Pit Studio: optimasi pit shell (Edit Otomatis -> 7); aturan sama dengan mesin JS a99b_shellcore.js ----
+class PitShell(MdlPath):
+    grid: dict  # x0, y0, zb, nx, ny, nz, B, H
+    st: str  # base64 uint8 (nz*ny*nx): 0 terbuka, 1 calon, 2 dilarang
+    topo: str  # base64 float64 (ny*nx): RL topografi per kolom
+    attr: str
+    sg_col: Optional[str] = None
+    econ: dict  # cut, rec, price, proc, mine, sgc
+    W: float
+    rf: list[float]
+    ang: float
+
+
+@app.post("/pitshell/run")
+def pitshell_run(body: PitShell) -> dict:
+    import base64
+    import numpy as np
+    g = dict(body.grid)
+    for k in ("nx", "ny", "nz"):
+        g[k] = int(g[k])
+    g["st"] = np.frombuffer(base64.b64decode(body.st), np.uint8).copy()
+    g["topo"] = np.frombuffer(base64.b64decode(body.topo), "<f8").copy()
+    if g["st"].size != g["nx"] * g["ny"] * g["nz"] or g["topo"].size != g["nx"] * g["ny"]:
+        raise ValueError("Ukuran grid voxel tidak cocok dengan larik status / topografi.")
+    R = pitshell.from_mdl(body.path, g, body.attr, body.sg_col, body.econ, body.W, body.rf, body.ang)
+    b64 = lambda a: base64.b64encode(np.ascontiguousarray(a).tobytes()).decode("ascii")
+    V = R.pop("V")
+    cand = np.flatnonzero(g["st"] == 1)
+    shells = []
+    for s in R["shells"]:
+        M = s.pop("M")
+        shells.append({**s, "M": b64(np.flatnonzero(M.ravel()).astype("<i4"))})
+    vox = {k: b64(V[k].ravel()[cand].astype("<f4")) for k in ("ton", "ore", "met", "wv")}
+    return {"ok": True, "shells": shells, "nodes": R["nodes"], "arcs": R["arcs"], "blocks": R["blocks"],
+            "cand": b64(cand.astype("<i4")), "vox": vox}

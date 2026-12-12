@@ -36,6 +36,7 @@
     var lvl = function (O2) { var L2 = 0; for (var q = 0; q < 3; q++) L2 = Math.max(L2, Math.ceil(Math.log2(Math.max(1, (hi[q] - O2[q]) / mn[q]) - 1e-9))); return L2; };
     var L = lvl(O); if (L > 19) { O = lo.slice(); L = lvl(O); }   /* kode octree .mdl: maks 19 tingkat (3 + 6 + 10 digit) */
     if (L > 19) return { err: 'Extent terlalu besar untuk octree .mdl (' + L + ' tingkat, maks 19).' };
+    if (L < 10) L = 10;   /* Surpac mensyaratkan minimal 10 tingkat octree walau extent lebih kecil, kalau tidak hanya 1 blok terbaca (uji 12-12-2026, lihat Handoff_GCEx_MDL_Writer.md) */
     var RT = [mn[0] * Math.pow(2, L), mn[1] * Math.pow(2, L), mn[2] * Math.pow(2, L)], bad = 0;
     for (i = 0; i < n; i++) {
       var lx = Math.log2(RT[0] / m.sx[i]), ly = Math.log2(RT[1] / m.sy[i]), lz = Math.log2(RT[2] / m.sz[i]);
