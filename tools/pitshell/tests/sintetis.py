@@ -31,3 +31,21 @@ def tulis_bor(folder, set_, lubang, kadar_fn, z_fn=lambda x, y: 250.0):
     for nm, rows in [('collar', col), ('survey', sv), ('assay', asy)]:
         out[nm] = folder / f'{nm}_{set_}.csv'; out[nm].write_text('\n'.join(rows))
     return out
+
+
+# lempeng miring fiktif: jurus utara, dip 60 ke timur
+S_ = np.array([0, 1, 0.]); D_ = np.array([.5, 0, -np.sqrt(3) / 2]); N_ = np.array([np.sqrt(3) / 2, 0, .5])
+
+
+def lempeng(c, es, ed, en):
+    """Kotak miring berpusat c, setengah-lebar es (jurus), ed (kemiringan), en (normal) → (P, T)."""
+    c = np.asarray(c, float)
+    P = [c + a * es * S_ + b * ed * D_ + g * en * N_ for g in (-1, 1) for b in (-1, 1) for a in (-1, 1)]
+    T = [(0, 2, 1), (1, 2, 3), (4, 5, 6), (5, 7, 6), (0, 1, 4), (1, 5, 4), (2, 6, 3), (3, 6, 7),
+         (0, 4, 2), (2, 4, 6), (1, 3, 5), (3, 7, 5)]
+    return np.array(P), np.array(T)
+
+
+def di_lempeng(p, c, es, ed, en):
+    q = np.asarray(p, float) - np.asarray(c, float)
+    return (abs(q @ S_) <= es) & (abs(q @ D_) <= ed) & (abs(q @ N_) <= en)
