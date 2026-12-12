@@ -20,6 +20,17 @@ def _polyline_terpanjang(path):
     return max(seg, key=lambda s: np.hypot(*np.diff(s[:, :2], axis=0).T).sum())[:, :2]
 
 
+def gabung_domain(fG, gG, fE, gE, mode):
+    """Domain 1 dari GC dan EXP. prioritas: GC dipakai, sisa blok (1 − fG) diisi EXP, kadar tertimbang fraksi;
+    logam: domain dengan frac·kadar terbesar."""
+    if mode == 'logam':
+        pakai = (fG * gG >= fE * gE) & (fG > 0)
+        return np.where(pakai, fG, fE), np.where(pakai, gG, gE)
+    fe = np.minimum(fE, 1.0 - fG)
+    f = fG + fe
+    return f, np.where(f > 0, (fG * gG + fe * gE) / np.where(f > 0, f, 1.0), 0.0)
+
+
 def bangun_model(cfg):
     """cfg: blok, buffer, kolom_kadar, konvensi, bor {GC/EXP: (collar, assay, survey|None)}, wf {GC/EXP: [(str, dtm)]},
     topo (str, dtm), pit (str, dtm)|None, sampel {GC/EXP: semua|gc|exp}, gabung prioritas|logam, komposit (m|None),
@@ -61,8 +72,7 @@ def bangun_model(cfg):
             hasil[s] = (f, gr); lap['domain'][s] = l
     nol = np.zeros(g.shape)
     fG, gG = hasil.get('GC', (nol, nol)); fE, gE = hasil.get('EXP', (nol, nol))
-    pakai_gc = (fG > 0) if gabung == 'prioritas' else (fG * gG >= fE * gE) & (fG > 0)
-    frac = np.where(pakai_gc, fG, fE); grade = np.where(pakai_gc, gG, gE)
+    frac, grade = gabung_domain(fG, gG, fE, gE, gabung)
     frac2 = grade2 = None
     if vp is not None:
         if not cfg.get('koridor'):

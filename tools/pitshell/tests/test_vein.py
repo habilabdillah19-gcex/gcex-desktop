@@ -48,3 +48,17 @@ def test_intercept_kurang_dari_minimum():
     frac, grade, info = domain_vein(G, ic, KORIDOR, ParamVein(min_sampel=2), [])
     assert frac.sum() == 0 and grade.sum() == 0
     assert info['intercept'] == 1 and info['blok'] == 0 and 'kosong' in info['pesan']
+
+
+def test_cutoff_nol_bin_tanpa_bobot():
+    # intercept berkadar 0 lolos cutoff 0 → bin tanpa bobot L·g tidak boleh memberi NaN
+    ic = np.array([[10300., 20100., 200., 0., 4., .5, 0.], [10300., 20105., 190., 0., 4., .5, 0.],
+                   [10300., 20250., 200., 5., 4., .5, 0.], [10300., 20255., 190., 5., 4., .5, 0.]])
+    frac, grade, info = domain_vein(G, ic, KORIDOR, ParamVein(cutoff=0.0), [])
+    assert np.isfinite(frac).all() and np.isfinite(grade).all() and info['blok'] > 0
+
+
+def test_bin_nol_ditolak():
+    import pytest
+    with pytest.raises(ValueError, match='bin'):
+        domain_vein(G, np.zeros((3, 7)), KORIDOR, ParamVein(bin=0), [])

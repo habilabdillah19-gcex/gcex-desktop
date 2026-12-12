@@ -188,7 +188,12 @@ def _ringkas(st, sat):
 def main(argv=None):
     a = _argumen().parse_args(argv)
     if a.perintah == 'bangun':
-        return _bangun(a)
+        try:
+            return _bangun(a)
+        except ValueError as e:
+            import sys
+            print(f'Galat: {e}', file=sys.stderr)
+            return 2
     D = Path(a.keluar); D.mkdir(parents=True, exist_ok=True)
     tanggal = a.tanggal or tanggal_surpac()
     m = muat_model(a.model)

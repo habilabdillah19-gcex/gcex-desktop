@@ -76,6 +76,11 @@ class Bor:
     tanpa_collar: int = 0
 
 
+def _sel(r, i):
+    """Isi sel; '' bila baris lebih pendek dari judul kolom atau kolom tidak ada."""
+    return r[i] if 0 <= i < len(r) else ''
+
+
 def muat_bor(collar, assay, survey=None, kolom_kadar='Au', konvensi='negBawah'):
     CK, CB = baca_tabel(collar); AK, AB = baca_tabel(assay)
     ci, cx, cy, cz = (_kolom(CK, 'id', 'HOLEID', 'Collar'), _kolom(CK, 'x', 'X/EAST', 'Collar'),
@@ -92,29 +97,31 @@ def muat_bor(collar, assay, survey=None, kolom_kadar='Au', konvensi='negBawah'):
         si, sa, saz, sd = (_kolom(SK, 'id', 'HOLEID', 'Survey'), _kolom(SK, 'at', 'DEPTH/AT', 'Survey'),
                            _kolom(SK, 'az', 'AZIMUTH', 'Survey'), _kolom(SK, 'dip', 'DIP', 'Survey'))
         for r in SB:
-            md, az, dp = _angka(r[sa]), _angka(r[saz]), _angka(r[sd])
+            md, az, dp = _angka(_sel(r, sa)), _angka(_sel(r, saz)), _angka(_sel(r, sd))
             if np.isfinite(md + az + dp):
-                sur.setdefault(r[si], []).append((md, arah_vektor(az, dp, konvensi)))
+                sur.setdefault(_sel(r, si), []).append((md, arah_vektor(az, dp, konvensi)))
     b = Bor()
     for r in CB:
-        x, y, z = _angka(r[cx]), _angka(r[cy]), _angka(r[cz])
+        x, y, z = _angka(_sel(r, cx)), _angka(_sel(r, cy)), _angka(_sel(r, cz))
         if not np.isfinite(x + y + z):
             continue
-        st = sorted(sur.get(r[ci], []), key=lambda s: s[0])
+        hid = _sel(r, ci)
+        st = sorted(sur.get(hid, []), key=lambda s: s[0])
         if not st:
-            az = _angka(r[caz]) if caz >= 0 and caz < len(r) else 0.0
-            dp = _angka(r[cdp]) if cdp >= 0 and cdp < len(r) else float('nan')
+            az = _angka(_sel(r, caz)) if caz >= 0 else 0.0
+            dp = _angka(_sel(r, cdp))
             st = [(0.0, arah_vektor(az, dp, konvensi) if np.isfinite(az + dp) else np.array([0, 0, -1.0]))]
         if st[0][0] > 0:
             st = [(0.0, st[0][1])] + st
-        b.lubang[r[ci]] = desurvey(st, x, y, z); b.collar[r[ci]] = (x, y, z)
+        b.lubang[hid] = desurvey(st, x, y, z); b.collar[hid] = (x, y, z)
     for r in AB:
-        if r[ai] not in b.lubang:
+        hid = _sel(r, ai)
+        if hid not in b.lubang:
             b.tanpa_collar += 1; continue
-        a, e, g = _angka(r[af]), _angka(r[at]), _angka(r[ag]) if ag < len(r) else float('nan')
+        a, e, g = _angka(_sel(r, af)), _angka(_sel(r, at)), _angka(_sel(r, ag))
         if not np.isfinite(a + e) or e <= a or not np.isfinite(g):
             continue
-        b.interval.setdefault(r[ai], []).append((a, e, max(g, 0.0)))
+        b.interval.setdefault(hid, []).append((a, e, max(g, 0.0)))
     return b
 
 

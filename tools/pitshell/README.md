@@ -32,7 +32,7 @@ Bor: CSV/TSV, judul kolom dikenali otomatis (HOLEID/BHID, EAST/X, NORTH/Y, RL/Z,
 Assay tanpa collar dilewati dan dihitung di laporan; lubang tanpa survey memakai azimuth/dip collar, selain itu tegak.
 Domain 1 = wireframe GC + EXP (subcell `--nsub 2` di dalam solid, IDW per solid berbatas keras `--pangkat 2 --k 16
 --radius 25 --min-sampel 2`, top cut persentil `--cap-persen 99.5`; `--sampel-gc/--sampel-exp semua|gc|exp`), digabung
-`--gabung prioritas` (GC bila ada, selain itu EXP) atau `logam` (frac·kadar terbesar). Domain 2 = vein konseptual dari
+`--gabung prioritas` (GC utuh, sisa blok 1 − frac GC diisi EXP, kadar tertimbang fraksi) atau `logam` (frac·kadar terbesar). Domain 2 = vein konseptual dari
 intercept bor di koridor polyline `--koridor` (opsi `--vein-koridor 12 --vein-cutoff 0.5 --vein-mmw 2.5 --vein-top 20
 --vein-tebal-min 0.2 --vein-tebal-maks 6 --vein-bin 20 --vein-radius 30 --vein-k 12 --vein-min-sampel 2 --vein-pangkat 2
 --vein-jarak-min 2`, `--vein-dalam-wf` untuk ikut memakai intercept di dalam wireframe). Topo wajib; pit opsional (tanpa = topo),

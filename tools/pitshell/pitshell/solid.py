@@ -19,6 +19,8 @@ def baca_solid(str_path, dtm_path):
     seg = baca_str(str_path)
     V = np.vstack(seg) if seg else np.zeros((0, 3))
     T = baca_dtm(dtm_path)
+    if not len(V) or not len(T):
+        raise ValueError(f'{Path(str_path).name} / {Path(dtm_path).name}: wireframe tidak berisi titik atau segitiga.')
     if len(T) and T.max() >= len(V):
         raise ValueError(f'{Path(dtm_path).name}: DTM merujuk titik ke-{T.max() + 1} tetapi '
                          f'{Path(str_path).name} hanya berisi {len(V)} titik: file string tidak cocok.')

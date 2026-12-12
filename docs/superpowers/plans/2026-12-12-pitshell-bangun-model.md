@@ -92,7 +92,7 @@
 
 **Interfaces:**
 - Consumes: semua di atas, `Model`, `simpan_model`.
-- Produces: `bangun_model(cfg: dict) -> tuple[Model, dict laporan]`. Domain 1 = gabungan wireframe GC dan EXP: `gabung='prioritas'` (bawaan; GC di blok dengan frac GC > 0, selain itu EXP) atau `'logam'` (domain dengan frac·grade lebih besar); domain 2 = vein (bila aktif). `topo` dari DTM (wajib); `pit` dari DTM (opsional; tanpa pit = topo); pit dijepit ≤ topo.
+- Produces: `bangun_model(cfg: dict) -> tuple[Model, dict laporan]`. Domain 1 = gabungan wireframe GC dan EXP: `gabung='prioritas'` (bawaan; GC utuh, sisa blok 1 − frac GC diisi EXP — diubah setelah tinjauan akhir: aturan lama membuang ore EXP di blok tepi GC) atau `'logam'` (domain dengan frac·grade lebih besar); domain 2 = vein (bila aktif). `topo` dari DTM (wajib); `pit` dari DTM (opsional; tanpa pit = topo); pit dijepit ≤ topo.
 - CLI: `python -m pitshell bangun --keluar D --blok 10 --buffer 100 --kolom-kadar Au --konvensi-dip negBawah --collar-gc … --survey-gc … --assay-gc … (sama untuk -exp) --wf-gc a.str a.dtm [b.str b.dtm …] --wf-exp … --topo t.str t.dtm --pit p.str p.dtm --sampel-gc semua|gc|exp --sampel-exp … --gabung prioritas|logam --komposit 2 --sisa-komposit 50 --nsub --pangkat --k --radius --min-sampel --cap-persen --koridor k.str [opsi vein …]` → `D/model.npz`, `D/laporan_model.json`.
 
 - [ ] **Step 1: Uji gagal** — `test_bangun_ujung_ke_ujung` (data fiktif lempeng GC/EXP + bor seperti `uji_data_proyek.py`: model terbentuk, volume GC < 3 %, raster topo = analitik, lalu `pushback` CLI pada model itu kode 0), `test_gabung_prioritas_vs_logam`, `test_bangun_dengan_vein` (frac2 terisi), `test_cli_bangun_berkas`.

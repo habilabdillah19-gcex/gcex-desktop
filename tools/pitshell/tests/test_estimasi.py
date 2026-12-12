@@ -85,3 +85,18 @@ def test_solid_tanpa_sampel():
     jauh = np.array([[0, 0, 0, 5.0]])
     frac, grade, lap = estimasi_domain(g, [s], jauh, ParamIDW())
     assert frac.sum() == 0 and lap[0]['sampel'] == 0 and lap[0]['tidak_terestimasi'] == 1.0
+
+
+def test_k_kurang_dari_min_sampel():
+    # prototipe menghitung min sampel pada semua sampel dalam radius sebelum dipotong ke k
+    s, g = grid_lempeng()
+    frac, grade, lap = estimasi_domain(g, [s], sampel_seragam(), ParamIDW(k=1, min_sampel=2))
+    assert lap[0]['tidak_terestimasi'] < 0.05 and np.allclose(grade[frac > 0], 2.0)
+
+
+def test_str_kosong_ditolak(tmp_path):
+    from pitshell.solid import baca_solid
+    (tmp_path / 'k.str').write_text('k,12-Dec-26,,\r\n0, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000\r\n0, 0.000, 0.000, 0.000, END\r\n')
+    (tmp_path / 'k.dtm').write_text('k.str,\r\n0, 0.000, 0.000, 0.000, END\r\nOBJECT, 1,\r\nTRISOLATION, 1,\r\nEND\r\n')
+    with pytest.raises(ValueError, match='tidak berisi titik'):
+        baca_solid(tmp_path / 'k.str', tmp_path / 'k.dtm')

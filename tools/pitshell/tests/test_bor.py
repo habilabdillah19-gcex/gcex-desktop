@@ -70,3 +70,11 @@ def test_intercept_bor_arah(tmp_path):
     f = tulis_bor(tmp_path, 'E', [(0, 0, 90, -60, 10)], lambda p: 5.0 if 3 <= p[0] < 4 else 0.0)
     ic = intercept_bor(muat_bor(f['collar'], f['assay'], f['survey']), 0.5)
     assert ic.shape[1] == 7 and len(ic) == 1 and np.allclose(ic[0, 5:], [0.5, 0], atol=1e-9)   # komponen horizontal vektor satuan 3D (prototipe)
+
+
+def test_baris_pendek_dilewati(tmp_path):
+    (tmp_path / 'c.csv').write_text('HOLEID,X,Y,Z\nA,0,0,100\nB,5\n')
+    (tmp_path / 's.csv').write_text('HOLEID,DEPTH,AZIMUTH,DIP\nA,0,90\nA,10,0,-90\n')
+    (tmp_path / 'a.csv').write_text('HOLEID,FROM,TO,Au\nA,0,1,2\nA,2\nA,3,4\n')
+    b = muat_bor(tmp_path / 'c.csv', tmp_path / 'a.csv', tmp_path / 's.csv')
+    assert list(b.lubang) == ['A'] and b.interval['A'] == [(0.0, 1.0, 2.0)]

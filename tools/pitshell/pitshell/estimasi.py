@@ -139,11 +139,12 @@ def estimasi_domain(g, solids, sampel, p):
         nest = 0
         if len(idx) and len(pil):
             P = np.column_stack([g.x0 + (idx[:, 0] + .5) * s, g.y0 + (idx[:, 1] + .5) * s, g.z0 + (idx[:, 2] + .5) * s])
-            kk = min(K, len(pil))
-            d, j = cKDTree(pil[:, :3]).query(P, k=kk, distance_upper_bound=p.radius)
-            d = d.reshape(len(P), kk); j = j.reshape(len(P), kk)
+            kq = min(max(K, minS), len(pil))   # min sampel dihitung sebelum dipotong ke k (seperti prototipe)
+            d, j = cKDTree(pil[:, :3]).query(P, k=kq, distance_upper_bound=p.radius)
+            d = d.reshape(len(P), kq); j = j.reshape(len(P), kq)
             ada = np.isfinite(d) & (d < p.radius)
             ok = ada.sum(1) >= minS
+            d, j, ada = d[:, :K], j[:, :K], ada[:, :K]
             gv = np.minimum(pil[np.minimum(j, len(pil) - 1), 3], cap)
             wt = np.where(ada, 1.0 / np.maximum(d, 1.0) ** p.pangkat, 0.0)
             g_est = (wt * gv).sum(1) / np.where(ok, wt.sum(1), 1.0)

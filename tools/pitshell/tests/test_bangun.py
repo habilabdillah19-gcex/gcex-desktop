@@ -75,16 +75,19 @@ def test_gabung_prioritas_vs_logam(proyek):
     mp, _ = bangun_model({**cfg, 'gabung': 'prioritas'})
     ml, lap = bangun_model({**cfg, 'gabung': 'logam'})
     assert lap['gabung'] == 'logam'
-    # logam memilih domain berlogam terbesar → tidak pernah kurang logam dari prioritas di blok mana pun
-    assert (ml.frac * ml.grade >= mp.frac * mp.grade - 1e-9).all()
-    # prioritas: blok dengan frac GC > 0 memakai estimasi GC
     from pitshell.bor import muat_bor, sampel
     from pitshell.estimasi import Grid, estimasi_domain
     from pitshell.solid import baca_solid
     smp = np.vstack([sampel(muat_bor(*b)) for b in cfg['bor'].values()])
-    fG, gG, _ = estimasi_domain(Grid(**lap['grid']), [baca_solid(*cfg['wf']['GC'][0])], smp, cfg['idw'])
-    ada = fG > 0
-    assert ada.any() and np.allclose(mp.frac[ada], fG[ada]) and np.allclose(mp.grade[ada], gG[ada])
+    g = Grid(**lap['grid'])
+    fG, gG, _ = estimasi_domain(g, [baca_solid(*cfg['wf']['GC'][0])], smp, cfg['idw'])
+    fE, gE, _ = estimasi_domain(g, [baca_solid(*cfg['wf']['EXP'][0])], smp, cfg['idw'])
+    # logam: domain berlogam terbesar di tiap blok
+    assert np.allclose(ml.frac * ml.grade, np.where((fG * gG >= fE * gE) & (fG > 0), fG * gG, fE * gE))
+    # prioritas: GC utuh, sisa blok diisi EXP, frac ≤ 1
+    fe = np.minimum(fE, 1 - fG)
+    assert np.allclose(mp.frac, fG + fe) and np.allclose(mp.frac * mp.grade, fG * gG + fe * gE)
+    assert mp.frac.max() <= 1 + 1e-9 and ((fG > 0) & (fG < 1) & (fE > 0)).any()
     with pytest.raises(ValueError, match='gabung'):
         bangun_model({**cfg, 'gabung': 'acak'})
 
@@ -118,3 +121,21 @@ def test_cli_bangun_berkas(proyek, tmp_path):
     assert np.allclose(m.frac, ref.frac) and np.allclose(m.grade, ref.grade) and np.allclose(m.topo, ref.topo)
     lap = json.loads((D / 'laporan_model.json').read_text(encoding='utf-8'))
     assert lap['grid']['B'] == 5 and lap['bor']['GC']['lubang'] == 56 and 'GC' in lap['domain']
+
+
+def test_prioritas_domain_bersarang():
+    # blok tepi GC di dalam EXP: fG 0,125, fE 1 → GC dipakai, sisa blok diisi EXP
+    from pitshell.bangun import gabung_domain
+    f, g = gabung_domain(np.array([.125, 0, .3, .8]), np.array([4., 0, 4, 4]),
+                         np.array([1., .5, .4, .5]), np.array([1., 1, 1, 1]), 'prioritas')
+    assert np.allclose(f, [1, .5, .7, 1])
+    assert np.allclose(g, [(.125 * 4 + .875) / 1, 1, (.3 * 4 + .4) / .7, (.8 * 4 + .2) / 1])
+    f2, g2 = gabung_domain(np.array([.125]), np.array([4.]), np.array([1.]), np.array([1.]), 'logam')
+    assert np.allclose(f2, 1) and np.allclose(g2, 1)
+
+
+def test_cli_bangun_tanpa_bor_pesan_rapi(proyek, tmp_path, capsys):
+    d, cfg = proyek
+    kode = main(['bangun', '--keluar', str(tmp_path / 'o'), '--topo', str(d / 'topo.str'), str(d / 'topo.dtm'),
+                 '--wf-gc', str(d / 'wf_gc.str'), str(d / 'wf_gc.dtm')])
+    assert kode == 2 and 'collar dan assay' in capsys.readouterr().err

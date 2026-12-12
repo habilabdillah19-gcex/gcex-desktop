@@ -56,6 +56,8 @@ class _Polyline:
 
 def domain_vein(g, intercept, garis, p, solids=()):
     """frac, grade (nx,ny,nz) dan info. intercept: (n,7) x, y, z, kadar, panjang, ux, uy."""
+    if not p.bin > 0:
+        raise ValueError(f'Vein konseptual: interval trace (bin) harus > 0, bukan {p.bin}.')
     S = np.asarray(intercept, float).reshape(-1, 7)
     frac = np.zeros(g.shape); grade = np.zeros(g.shape); B = g.B
     dalam = np.zeros(len(S), bool)
@@ -85,10 +87,13 @@ def domain_vein(g, intercept, garis, p, solids=()):
     # trace: offset tertimbang L·kadar per interval s, dihaluskan rata-rata bergerak 3
     kb = np.floor(s_ / p.bin) * p.bin + p.bin / 2
     bs = np.unique(kb)
-    off0 = np.array([np.sum((L_ * g_ * off_)[kb == b]) / np.sum((L_ * g_)[kb == b]) for b in bs])
+    w_ = L_ * g_
+    off0 = np.array([np.sum((w_ * off_)[kb == b]) / np.sum(w_[kb == b]) if np.sum(w_[kb == b]) > 0
+                     else off_[kb == b].mean() for b in bs])                # bin tanpa bobot L·g: rata-rata biasa
     off = np.array([off0[max(0, i - 1):i + 2].mean() for i in range(len(off0))])
     pohon = cKDTree(np.column_stack([s_, z_]))
-    K = min(max(1, int(round(p.k))), len(A))
+    K = max(1, int(round(p.k)))
+    kq = min(max(K, minS), len(A))          # min sampel dihitung sebelum dipotong ke k (seperti prototipe)
     zc = g.zc; kk = np.arange(g.nz)
     s = max(0.0, bs[0] - p.bin / 2); s1 = min(pl.L, bs[-1] + p.bin / 2)
     while s <= s1 + 1e-9:
@@ -96,10 +101,11 @@ def domain_vein(g, intercept, garis, p, solids=()):
         x += o * nx_; y += o * ny_
         i = int(np.floor((x - g.x0) / B)); j = int(np.floor((y - g.y0) / B))
         if 0 <= i < g.nx and 0 <= j < g.ny:
-            d, n = pohon.query(np.column_stack([np.full(g.nz, s), zc]), k=K, distance_upper_bound=p.radius)
-            d = d.reshape(g.nz, K); n = n.reshape(g.nz, K)
+            d, n = pohon.query(np.column_stack([np.full(g.nz, s), zc]), k=kq, distance_upper_bound=p.radius)
+            d = d.reshape(g.nz, kq); n = n.reshape(g.nz, kq)
             ada = np.isfinite(d) & (d < p.radius)
             ok = ada.sum(1) >= minS
+            d, n, ada = d[:, :K], n[:, :K], ada[:, :K]
             n = np.minimum(n, len(A) - 1)
             w = np.where(ada, 1.0 / np.maximum(d, p.jarak_min) ** p.pangkat, 0.0)
             sw = np.where(ok, w.sum(1), 1.0)
