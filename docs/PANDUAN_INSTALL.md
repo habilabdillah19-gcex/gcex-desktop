@@ -6389,3 +6389,10 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - Video demo per fitur direkam dengan mode video: caption satu baris, isian diketik huruf per huruf, menu dibuka dengan kursor, dan kamera mengitari hasil.
 - Demo penjadwalan (bab J, L, M, O, U) kini mengikuti cara kerja mine planner: penggalian dibuka dari ujung jalan angkut (timur laut) dengan drop cut bertangga, lantai tiap bench rata, dan bench teratas dilebarkan dulu sebelum turun ke bench berikutnya. Bab J memakai **Klik blok** (bukan jalur bebas yang mengikuti topografi).
 - Jendela Demo kini menampilkan tombol untuk semua bab A–V dan **Perkenalan menu** (sebelumnya hanya A–N).
+
+## 360. Drillhole 0.24.128 — perbaikan: export .mdl block model GC hanya terbaca 1 blok di Surpac
+
+- **Gejala:** block model GC yang di-export ke .mdl Surpac (menu Block Model → Export block model GC) lewat kerangka AOI dari nol / CSV beraturan (belum pernah dibuka dari file .mdl asli) terbaca di Surpac sebagai **1 blok saja** (*Block model summary* → Total No. Blocks = 1), walau isinya sebenarnya lengkap.
+- **Penyebab:** header .mdl yang disusun sendiri oleh GC-Ex memakai jumlah tingkat octree seadanya (hanya cukup untuk extent model), bisa kurang dari 10. Surpac mensyaratkan minimal 10 tingkat octree di header, berapa pun kecilnya model.
+- **Perbaikan:** header .mdl baru kini selalu memakai minimal 10 tingkat octree. File yang sebelumnya diexport dengan GC-Ex versi lama dan terbaca salah di Surpac perlu **diexport ulang** dari GC-Ex 0.24.128 ke atas (block model GC di dalam project tidak perlu diulang, cukup Export block model GC lagi).
+- File .mdl lama (hasil versi sebelumnya, atau dari Surpac langsung) tetap terbaca normal di GC-Ex seperti biasa — perbaikan ini hanya mengubah cara GC-Ex **menulis** file .mdl baru.

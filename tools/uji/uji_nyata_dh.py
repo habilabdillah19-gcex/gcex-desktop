@@ -130,6 +130,7 @@ if not (m1["id2"] and m1["nPair"] > 50 and m1["cor"] > 0.8 and m1["panel"]): sal
 if not (m2["nEst"] < m1["nEst"]): salah.append("#10 radius / jarak pengaruh tidak mengurangi blok: %s %s" % (m1, m2))
 md = H["mdl"]
 if "err" in md or md["nR"] != md["n"] or md["eq"] != md["hit"] or md["hit"] != md["n"]: salah.append("#1 export .mdl AOI: %s" % md)
+if md.get("L", 0) < 10: salah.append("#1b header .mdl AOI < 10 tingkat octree -> Surpac hanya membaca 1 blok (lihat Handoff_GCEx_MDL_Writer.md): %s" % md)
 if H["st"]["n"] != 10: salah.append("#18 status alur: %s" % H["st"])
 if H["err"]: salah.append("pageerror: %s" % H["err"][:3])
 print("\nGAGAL:\n  " + "\n  ".join(salah) if salah else "\nLULUS")
