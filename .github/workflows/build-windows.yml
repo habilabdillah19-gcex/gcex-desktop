@@ -97,7 +97,7 @@ jobs:
       - name: Uji backend
         run: python backend/ci_test.py
       - name: Bangun backend (PyInstaller)
-        run: pyinstaller --noconfirm --onedir --name gcex-backend --distpath dist-backend --workpath build-py --collect-submodules uvicorn backend/run_backend.py
+        run: pyinstaller --noconfirm --onedir --name gcex-backend --distpath dist-backend --workpath build-py --collect-submodules uvicorn --paths tools/pitshell backend/run_backend.py
       - name: Cek backend hasil build
         shell: pwsh
         run: |

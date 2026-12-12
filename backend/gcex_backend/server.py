@@ -313,17 +313,19 @@ def mdl_cache_clear() -> dict:
     return {"ok": True, "removed": mdl_io.clear_cache()}
 
 
-# ---- Pit Studio: optimasi pit shell (Edit Otomatis -> 7); aturan sama dengan mesin JS a99b_shellcore.js ----
+# ---- Pit Studio: optimasi pit shell (Edit Otomatis -> 7); pencarian lantai pushback paket tools/pitshell (logika kajian Z4) ----
 class PitShell(MdlPath):
-    grid: dict  # x0, y0, zb, nx, ny, nz, B, H
-    st: str  # base64 uint8 (nz*ny*nx): 0 terbuka, 1 calon, 2 dilarang
-    topo: str  # base64 float64 (ny*nx): RL topografi per kolom
+    grid: dict  # x0, y0, zb, nx, ny, nz, B (voxel kubus)
+    topo: str  # base64 float64 (ny*nx): RL topografi per kolom (-1e30 = tanpa topografi)
+    pit: str  # base64 float64 (ny*nx): RL pit eksisting per kolom (<= topografi)
+    wil: str  # base64 uint8 (ny*nx): kolom di dalam poligon area
     attr: str
     sg_col: Optional[str] = None
     econ: dict  # cut, rec, price, proc, mine, sgc
     W: float
-    rf: list[float]
+    sr: float
     ang: float
+    level: int = 1
 
 
 @app.post("/pitshell/run")
@@ -333,18 +335,15 @@ def pitshell_run(body: PitShell) -> dict:
     g = dict(body.grid)
     for k in ("nx", "ny", "nz"):
         g[k] = int(g[k])
-    g["st"] = np.frombuffer(base64.b64decode(body.st), np.uint8).copy()
-    g["topo"] = np.frombuffer(base64.b64decode(body.topo), "<f8").copy()
-    if g["st"].size != g["nx"] * g["ny"] * g["nz"] or g["topo"].size != g["nx"] * g["ny"]:
-        raise ValueError("Ukuran grid voxel tidak cocok dengan larik status / topografi.")
-    R = pitshell.from_mdl(body.path, g, body.attr, body.sg_col, body.econ, body.W, body.rf, body.ang)
+    g["H"] = g["B"]
+    d = lambda s, t: np.frombuffer(base64.b64decode(s), t).copy()
+    g["topo"], g["pit"], g["wil"] = d(body.topo, "<f8"), d(body.pit, "<f8"), d(body.wil, np.uint8)
+    if any(g[k].size != g["nx"] * g["ny"] for k in ("topo", "pit", "wil")):
+        raise ValueError("Ukuran grid voxel tidak cocok dengan larik topografi / pit / poligon.")
+    R = pitshell.from_mdl(body.path, g, body.attr, body.sg_col, body.econ, body.W, body.sr, body.ang, body.level)
     b64 = lambda a: base64.b64encode(np.ascontiguousarray(a).tobytes()).decode("ascii")
     V = R.pop("V")
-    cand = np.flatnonzero(g["st"] == 1)
-    shells = []
-    for s in R["shells"]:
-        M = s.pop("M")
-        shells.append({**s, "M": b64(np.flatnonzero(M.ravel()).astype("<i4"))})
+    cand = np.flatnonzero(R.pop("st") == 1)
+    kand = [{**k, "cells": b64(k["cells"].astype("<i4"))} for k in R.pop("kand")]
     vox = {k: b64(V[k].ravel()[cand].astype("<f4")) for k in ("ton", "ore", "met", "wv")}
-    return {"ok": True, "shells": shells, "nodes": R["nodes"], "arcs": R["arcs"], "blocks": R["blocks"],
-            "cand": b64(cand.astype("<i4")), "vox": vox}
+    return {"ok": True, **R, "kand": kand, "cand": b64(cand.astype("<i4")), "vox": vox}

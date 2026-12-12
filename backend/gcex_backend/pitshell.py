@@ -1,177 +1,77 @@
 """Optimasi pit shell (Pit Studio, Edit Otomatis -> 7) — mesin backend.
 
-Aturan identik dengan mesin JS ``web-src-ps/a99b_shellcore.js`` (diuji paritasnya di tests/test_pitshell.py):
-voxel B x B x H, status 0 = terbuka (udara / pit eksisting), 1 = calon, 2 = dilarang; precedence lereng keseluruhan;
-max-closure lewat min-cut (scipy maximum_flow, bobot dibulatkan ke bilangan bulat dengan q = pangkat dua);
-filter lebar lantai = opening(tergali U terbuka, cakram) per level dari atas. Shell = batas ekonomi, bukan desain.
-Larik voxel berbentuk (nz, ny, nx); indeks datar c = (k*ny + j)*nx + i seperti di JS.
+Agregasi blok .mdl -> voxel kubus B (titik tengah blok), lalu optimasi memakai paket ``tools/pitshell`` (logika kajian
+pushback Z4 / opt3): pola lereng multi-level, Pemecah min-cut dengan paksa / larang / larang tepi, pencarian lantai pushback
+(``cari_lantai``). Mesin JS ``web-src-ps/a99b_shellcore.js`` adalah port-nya (paritas diuji di tests/test_pitshell.py).
+Larik voxel Pit Studio berbentuk (nz, ny, nx), indeks datar c = (k*ny + j)*nx + i; Model pitshell [i, j, k].
+Shell = batas ekonomi, bukan desain.
 """
 from __future__ import annotations
 
-import math
+import sys
+from pathlib import Path
 from typing import Optional
 
 import numpy as np
-from scipy.sparse import csr_matrix  # di tingkat modul: PyInstaller ikut mengemas scipy
-from scipy.sparse.csgraph import breadth_first_order, maximum_flow
+
+try:  # build PyInstaller: --paths tools/pitshell
+    from pitshell.blockmodel import Model
+    from pitshell.floor_search import ParamLantai, cakram_lantai, cari_lantai
+    from pitshell.mincut import siapkan
+    from pitshell.precedence import pola_lereng
+    from pitshell.value import Ekonomi
+except ImportError:  # dari kode sumber
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "pitshell"))
+    from pitshell.blockmodel import Model
+    from pitshell.floor_search import ParamLantai, cakram_lantai, cari_lantai
+    from pitshell.mincut import siapkan
+    from pitshell.precedence import pola_lereng
+    from pitshell.value import Ekonomi
 
 
-def prec(B: float, H: float, ang: float) -> list[tuple[int, int, int]]:
-    t = math.tan(max(10.0, min(80.0, ang)) * math.pi / 180)
-    rr = H / (B * t)
-    L: list[tuple[int, int, int]] = []
-
-    def disk(dk: int, r: float):
-        R = math.floor(r + 1e-9)
-        for di in range(-R, R + 1):
-            for dj in range(-R, R + 1):
-                if di * di + dj * dj <= r * r + 1e-6:
-                    L.append((dk, di, dj))
-
-    if rr >= 1:
-        disk(1, rr)
-    else:
-        m = math.ceil(1 / rr - 1e-9)
-        L.append((1, 0, 0))
-        disk(m, m * rr)
-    return L
+def model_dari_voxel(V: dict, g: dict, sgc: float) -> Model:
+    """Voxel Pit Studio -> Model pitshell. frac = ore / (B^3 * SG), grade = logam / ore (konvensi kajian: tonase blok
+    = B^3 * SG konstan). Kolom tanpa topografi = NaN (udara)."""
+    B = float(g["B"]); nx, ny, nz = g["nx"], g["ny"], g["nz"]
+    T = lambda a: np.ascontiguousarray(np.asarray(a).reshape(nz, ny, nx).transpose(2, 1, 0))
+    ore, met = T(V["ore"]), T(V["met"])
+    tc = B ** 3 * sgc
+    with np.errstate(invalid="ignore", divide="ignore"):
+        frac = ore / tc
+        grade = np.where(ore > 0, met / np.where(ore > 0, ore, 1), 0.0)
+    C = lambda a: np.ascontiguousarray(np.asarray(a, float).reshape(ny, nx).T)
+    topo = C(g["topo"]); topo[topo < -1e29] = np.nan
+    pit = C(g["pit"]); pit[~np.isfinite(pit)] = np.nan
+    xc = g["x0"] + (np.arange(nx) + 0.5) * B; yc = g["y0"] + (np.arange(ny) + 0.5) * B; zc = g["zb"] + (np.arange(nz) + 0.5) * B
+    return Model(xc=xc, yc=yc, zc=zc, B=B, frac=frac, grade=grade, topo=topo, pit=pit)
 
 
-def floor_disk(W: float, B: float) -> list[tuple[int, int]]:
-    n = max(1, round(W / B))
-    if n <= 1:
-        return [(0, 0)]
-    h = (n - 1) // 2
-    r2 = h * h + 1 if n >= 4 else h * h * 2
-    return [(i, j) for i in range(-h, h + 1) for j in range(-h, h + 1) if i * i + j * j <= r2]
-
-
-def _shift(a: np.ndarray, di: int, dj: int, fill) -> np.ndarray:
-    """out[j, i] = a[j + dj, i + di]; di sumbu x (i), dj sumbu y (j); di luar grid = fill."""
-    ny, nx = a.shape
-    out = np.full_like(a, fill)
-    ys, ye = max(0, -dj), min(ny, ny - dj)
-    xs, xe = max(0, -di), min(nx, nx - di)
-    if ys < ye and xs < xe:
-        out[ys:ye, xs:xe] = a[ys + dj:ye + dj, xs + di:xe + di]
-    return out
-
-
-def prep(st: np.ndarray, P) -> dict:
-    nz, ny, nx = st.shape
-    s = st.copy()
-    for k in range(nz - 1, -1, -1):
-        bad = np.zeros((ny, nx), bool)
-        for dk, di, dj in P:
-            kk = k + dk
-            if kk >= nz:
-                continue
-            bad |= _shift(s[kk] == 2, di, dj, True)
-        s[k][(s[k] == 1) & bad] = 2
-    flat = s.ravel()
-    cells = np.flatnonzero(flat == 1)
-    node = np.full(flat.size, -1, np.int64)
-    node[cells] = np.arange(len(cells))
-    node3 = node.reshape(nz, ny, nx)
-    av, au = [], []
-    for dk, di, dj in P:
-        if dk >= nz:
-            continue
-        src = node3[:nz - dk]
-        dst = np.stack([_shift(node3[k + dk], di, dj, -1) for k in range(nz - dk)])
-        ok = (src >= 0) & (dst >= 0)
-        av.append(src[ok]); au.append(dst[ok])
-    av = np.concatenate(av) if av else np.zeros(0, np.int64)
-    au = np.concatenate(au) if au else np.zeros(0, np.int64)
-    return {"s": s, "cells": cells, "av": av, "au": au}
-
-
-def quant(val: np.ndarray, cells: np.ndarray) -> float:
-    sa = float(np.abs(val.ravel()[cells]).sum())
-    q = 1.0
-    while sa / q > 1e9:
-        q *= 2
-    return q
-
-
-def closure(w: np.ndarray, av: np.ndarray, au: np.ndarray) -> np.ndarray:
-    """Max-closure (bobot bilangan bulat); kembali bool per simpul = terjangkau dari source di graf residual."""
-    n = len(w)
-    S, T = n, n + 1
-    INF = np.int32(2 ** 31 - 1)
-    pos = np.flatnonzero(w > 0)
-    neg = np.flatnonzero(w < 0)
-    r = np.concatenate([av, np.full(len(pos), S), neg]).astype(np.int32)
-    c = np.concatenate([au, pos, np.full(len(neg), T)]).astype(np.int32)
-    cap = np.concatenate([np.full(len(av), INF, np.int32), w[pos].astype(np.int32), (-w[neg]).astype(np.int32)])
-    A = csr_matrix((cap, (r, c)), shape=(n + 2, n + 2))
-    res = maximum_flow(A, S, T, method="dinic")
-    F = res.flow.tocsr()
-    R = (A - F).tocsr()  # aliran scipy antisimetris: A - F = kapasitas residual maju + balik
-    R.data = (R.data > 0).astype(np.int8)
-    R.eliminate_zeros()
-    order = breadth_first_order(R, S, directed=True, return_predecessors=False)
-    out = np.zeros(n + 2, bool)
-    out[order] = True
-    return out[:n]
-
-
-def solve(shape, G: dict, val: np.ndarray) -> np.ndarray:
-    q = quant(val, G["cells"])
-    w = np.floor(val.ravel()[G["cells"]] / q + 0.5).astype(np.int64)
-    x = closure(w, G["av"], G["au"])
-    M = np.zeros(int(np.prod(shape)), np.uint8)
-    M[G["cells"][x]] = 1
-    return M.reshape(shape)
-
-
-def floor_filter(st: np.ndarray, M: np.ndarray, P, D) -> np.ndarray:
-    nz, ny, nx = st.shape
-    R = M.copy()
-    for k in range(nz - 1, -1, -1):
-        ok = R[k] == 1
-        for dk, di, dj in P:
-            kk = k + dk
-            if kk >= nz:
-                continue
-            good = (st[kk] == 0) | (R[kk] == 1)
-            ok &= _shift(good, di, dj, False)
-        R[k] = ok
-        a = ok | (st[k] == 0)
-        e = np.ones((ny, nx), bool)
-        for di, dj in D:
-            e &= _shift(a, di, dj, False)
-        d = np.zeros((ny, nx), bool)
-        for di, dj in D:
-            d |= _shift(e, -di, -dj, False)
-        R[k] = R[k] & d
-    return R
-
-
-def stats(V: dict, M: np.ndarray) -> dict:
-    m = M.ravel() == 1
-    ton = float(V["ton"].ravel()[m].sum()); ore = float(V["ore"].ravel()[m].sum()); met = float(V["met"].ravel()[m].sum())
-    wv = float(V["wv"].ravel()[m].sum()); val = float((V["rev"].ravel()[m] - V["cost"].ravel()[m]).sum())
-    return {"n": int(m.sum()), "ton": ton, "ore": ore, "g": met / ore if ore > 0 else 0.0, "met": met, "wv": wv,
-            "sr": wv / ore if ore > 0 else None, "val": val}
-
-
-def run(V: dict, W: float, rf: list[float], ang: float) -> dict:
-    st = V["st"]
-    P = prec(V["B"], V["H"], ang)
-    D = floor_disk(W, V["B"])
-    G = prep(st, P)
+def run(V: dict, g: dict, econ: dict, W: float, sr: float, ang: float, level: int, top: int = 10) -> dict:
+    m = model_dari_voxel(V, g, econ["sgc"])
+    nx, ny, nz = g["nx"], g["ny"], g["nz"]
+    e = Ekonomi(harga=econ["price"], recovery=econ["rec"], cutoff=econ["cut"], proses=econ["proc"], tambang=econ["mine"], sg=econ["sgc"])
+    pola = pola_lereng(ang, m.B, level)
+    skala = 10.0
+    while True:  # kapasitas int32: perbesar skala bila nilai blok terlalu besar
+        try:
+            air, inpit, terbuka, nb, pm = siapkan(m, e, pola, True, skala)
+            break
+        except ValueError:
+            skala *= 10
+            if skala > 1e9:
+                raise
+    wil = np.ascontiguousarray(np.asarray(g["wil"]).reshape(ny, nx).T.astype(bool))
+    param = ParamLantai(cakram=cakram_lantai(W, m.B), sr_maks=sr, satuan_sr="bcmt", simpan_mask=True)
+    best, kand = cari_lantai(m, e, nb, pm, wil, param)
+    flat = lambda M: np.flatnonzero(M.transpose(2, 1, 0).ravel())
     out = []
-    for f in rf:
-        val = f * V["rev"] - V["cost"]
-        M0 = solve(st.shape, G, val)
-        M = floor_filter(st, M0, P, D)
-        s = stats(V, M)
-        s["rf"] = f
-        s["raw"] = int(M0.sum())
-        s["M"] = M
-        out.append(s)
-    return {"shells": out, "nodes": int(len(G["cells"])), "arcs": int(len(G["av"]))}
+    for kd in kand[:top]:
+        s = kd.st
+        out.append({"rl": kd.rl, "komp": kd.komp, "sel": kd.sel, "ton": s["tot"], "ore": s["ore"], "g": s["kadar"],
+                    "wv": s["limbah"] / e.sg, "sr": s["sr"], "val": s["nilai"], "cells": flat(kd.mask)})
+    bi = next((k for k, kd in enumerate(kand[:top]) if best is not None and kd is best), -1)
+    st = (~terbuka & ~air).transpose(2, 1, 0).ravel().astype(np.uint8)
+    return {"kand": out, "best": bi, "nKand": len(kand), "nodes": int(pm.n), "skala": skala, "st": st}
 
 
 def aggregate(g: dict, x, y, z, vol, sg, grade, cut: float, rec: float, price: float, proc: float, mine: float,
@@ -196,18 +96,19 @@ def aggregate(g: dict, x, y, z, vol, sg, grade, cut: float, rec: float, price: f
     met = np.bincount(c, np.where(isore, t * np.where(isore, grade, 0.0), 0.0), N)
     wv = np.bincount(c, np.where(isore, 0.0, vol), N); bv = np.bincount(c, vol, N)
     emp = np.maximum(0.0, B * B * H - bv)
-    st = g["st"].ravel()
-    emp[st == 0] = 0.0  # voxel terbuka: tidak dihitung
+    zc = g["zb"] + (np.arange(nz) + 0.5) * H
+    st = (zc[:, None] <= np.minimum(g["topo"], g["pit"])[None, :]).ravel()  # di bawah topografi & pit eksisting
+    emp[~st] = 0.0  # voxel terbuka / udara: tidak dihitung
     ton = ton + emp * sgc; wv = wv + emp
     rv = rec * price / 31.1035
     V = {k_: a.reshape(nz, ny, nx) for k_, a in (("ton", ton), ("ore", ore), ("met", met), ("wv", wv))}
     V["rev"] = V["met"] * rv
     V["cost"] = V["ore"] * proc + V["ton"] * mine
-    V.update({"st": g["st"].reshape(nz, ny, nx), "B": B, "H": H})
+    V.update({"B": B, "H": H})
     return V
 
 
-def from_mdl(path: str, g: dict, attr: str, sg_col: Optional[str], econ: dict, W: float, rf: list[float], ang: float) -> dict:
+def from_mdl(path: str, g: dict, attr: str, sg_col: Optional[str], econ: dict, W: float, sr: float, ang: float, level: int) -> dict:
     from . import mdl_io
     c, m = mdl_io.open_cache(path)
     names = {a["name"]: k for k, a in enumerate(c.ST)}
@@ -226,7 +127,7 @@ def from_mdl(path: str, g: dict, attr: str, sg_col: Optional[str], econ: dict, W
     gr = col(attr); gr = np.where(gr > -1e20, gr, np.nan)
     sg = col(sg_col) if sg_col else np.full(len(idx), np.nan)
     V = aggregate(g, x, y, z, vol, sg, gr, econ["cut"], econ["rec"], econ["price"], econ["proc"], econ["mine"], econ["sgc"])
-    R = run(V, W, rf, ang)
+    R = run(V, g, econ, W, sr, ang, level)
     R["blocks"] = int(len(idx))
     R["V"] = V
     return R

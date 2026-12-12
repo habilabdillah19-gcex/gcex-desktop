@@ -1,16 +1,17 @@
 /* ================= Edit Otomatis → 7. Optimasi pit shell (pendalaman + pushback) — pemilik 12 Des 2026 =================
- Data: pit eksisting (ED), topografi aktif, block model (GT: berkas, atribut kadar, atribut SG). Poligon area = batas perluasan.
- Desktop (backend GC-Ex aktif): blok dibaca & dihitung di backend (/pitshell/run, scipy). Browser: mesin JS PSC (a99b) — aturan identik.
- Shell → desain: dinding yang mundur → Push Back (jarak = persentil 85 jarak lateral shell dari pit eksisting, zona = sel shell baru),
- lantai yang turun → Perdalam (RL lantai shell dibulatkan ke tinggi bench; poligon sump = jejak shell bila tidak menutup lantai). */
+ Data: pit eksisting (ED), topografi aktif, block model (GT: berkas, atribut kadar, atribut SG). Poligon area = wilayah lantai pushback.
+ Optimasi = paket tools/pitshell (logika kajian pushback Z4 / opt3): pola lereng multi-level, larang tepi, pencarian lantai per level &
+ per komponen (lebar lantai = opening cakram), kandidat terbaik = nilai terbesar dengan SR < batas. Desktop: backend (/pitshell/run,
+ paket Python yang sama); browser: port JS PSC (a99b) — hasil identik (diuji). Lereng shell boleh keluar poligon (kerucut lantai).
+ Shell → desain: lantai yang turun → Perdalam; dinding yang mundur → Push Back (jarak dipilih menurut nilai desain). */
 const PSH={poly:null,res:null,sel:-1,blk:null,last:null};
-function pshP(){const v=id=>parseFloat($(id).value);const p={price:v('pshhg'),rec:v('pshrc')/100,cut:v('pshco'),proc:v('pshpr'),mine:v('pshmn'),sgc:v('pshsg'),ang:v('pshang'),W:v('pshw'),sr:v('pshsr'),B:v('pshb'),H:v('pshh'),D:v('pshd')};
- for(const [k,lo] of [['price',0.01],['rec',0.01],['sgc',0.1],['ang',10],['B',1],['H',1],['W',0],['D',0]])if(!(p[k]>=lo))throw new Error('Isian tidak sah: '+k+'.');if(!(p.ang<=80))throw new Error('Sudut lereng 10–80°.');
+function pshP(){const v=id=>parseFloat($(id).value);const p={price:v('pshhg'),rec:v('pshrc')/100,cut:v('pshco'),proc:v('pshpr'),mine:v('pshmn'),sgc:v('pshsg'),ang:v('pshang'),W:v('pshw'),sr:v('pshsr'),B:v('pshb'),D:v('pshd'),level:Math.round(v('pshlv'))};p.H=p.B;
+ for(const [k,lo] of [['price',0.01],['rec',0.01],['sgc',0.1],['ang',10],['B',1],['W',0],['D',0],['level',1]])if(!(p[k]>=lo))throw new Error('Isian tidak sah: '+k+'.');if(!(p.ang<=80))throw new Error('Sudut lereng 10–80°.');if(p.level>6)throw new Error('Level pola lereng 1–6.');
  for(const k of ['cut','proc','mine','sr'])if(!isFinite(p[k])||p[k]<0)throw new Error('Isian tidak sah: '+k+'.');return p;}
 function pshFloorZ(){const f=edFloor();if(f)return f.z;let z=1e9;for(const q of ED.base.S)if(q.flat)z=Math.min(z,q.z);return z<1e8?z:NaN;}
-function pshDraw(){if(!G.psh){G.psh=new THREE.Group();W.add(G.psh);}clr(G.psh);if(!ED)return;const z0=pshFloorZ();
+function pshDraw(){if(!G.psh){G.psh=new THREE.Group();W.add(G.psh);}clr(G.psh);const z0=ED?pshFloorZ():(PSH.res?PSH.res.g.zf:NaN);
  if(PSH.poly)for(const r of PSH.poly)G.psh.add(Object.assign(lineObj(frC(r,(isFinite(z0)?z0:0)+0.4),'#7048e8',true,{depthTest:false}),{renderOrder:9}));
- const R=PSH.res,s=R&&PSH.sel>=0?R.shells[PSH.sel]:null;if(!s)return;const g=R.g,{nx,ny,nz,B,H}=g,A=nx*ny,M=new Uint8Array(A*nz);for(const c of s.cells)M[c]=1;const P=[];
+ const R=PSH.res,s=R&&PSH.sel>=0?R.kand[PSH.sel]:null;if(!s||!s.cells)return;const g=R.g,{nx,ny,nz,B,H}=g,A=nx*ny,M=new Uint8Array(A*nz);for(const c of s.cells)M[c]=1;const P=[];
  /* tepi sel tergali per level (garis bertangga di RL dasar voxel) */
  for(let k=0;k<nz;k++){const z=g.zb+k*H+0.2,o=k*A;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){if(!M[o+j*nx+i])continue;const x=g.x0+i*B,y=g.y0+j*B;
   if(i===0||!M[o+j*nx+i-1])P.push([x,y,z],[x,y+B,z]);if(i===nx-1||!M[o+j*nx+i+1])P.push([x+B,y,z],[x+B,y+B,z]);if(j===0||!M[o+(j-1)*nx+i])P.push([x,y,z],[x+B,y,z]);if(j===ny-1||!M[o+(j+1)*nx+i])P.push([x,y+B,z],[x+B,y+B,z]);}}
@@ -21,48 +22,52 @@ $('pshpg').onclick=()=>{if(!ED){alert('Impor pit atau pakai hasil Desain baru du
  digStart('poly',ring=>{const P=cClean(ClipperLib.Clipper.SimplifyPolygons([toC(ring)],ClipperLib.PolyFillType.pftNonZero));PSH.poly=PSH.poly&&PSH.poly.length?cUnion(PSH.poly,P):P;pshPolyInfo();pshDraw();});
  if(DG&&isFinite(zf))DG.zp=zf;$('pshpi').innerHTML='<b>Gambar poligon area</b> yang boleh diperluas (pushback / pendalaman) — klik titik, Enter = selesai.';};
 $('pshpc').onclick=()=>{PSH.poly=null;PSH.res=null;PSH.sel=-1;$('pshres').innerHTML='';$('pshdr').innerHTML='';$('pshds').disabled=true;$('e7st').textContent='';pshPolyInfo();pshDraw();};
-/* grid voxel: status per voxel dari topografi, permukaan pit eksisting & poligon */
+/* grid voxel kubus B: kotak poligon + penyangga lereng (kerucut lantai boleh keluar poligon); per kolom topografi, pit eksisting, poligon */
 function pshGrid(p){const rings=PSH.poly.map(ringOf);let x0=1e18,x1=-1e18,y0=1e18,y1=-1e18;for(const r of rings)for(const q of r){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}
- const B=p.B,H=p.H;x0=Math.floor(x0/B)*B;y0=Math.floor(y0/B)*B;const nx=Math.ceil((x1-x0)/B),ny=Math.ceil((y1-y0)/B);if(nx*ny>2.5e6)throw new Error('Poligon terlalu luas untuk ukuran blok '+B+' m ('+nf(nx*ny)+' kolom) — perbesar ukuran blok hitung.');
- const zf=pshFloorZ();if(!isFinite(zf))throw new Error('Lantai pit eksisting tidak ditemukan.');const sp=surfZf(ED.base),topo=new Float64Array(nx*ny),pit=new Float64Array(nx*ny),inA=new Uint8Array(nx*ny);let ztop=-1e18;
- for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const c=j*nx+i,x=x0+(i+0.5)*B,y=y0+(j+0.5)*B,t=topoZ(x,y);topo[c]=isFinite(t)?t:NaN;pit[c]=isFinite(t)?Math.min(t,sp(x,y)):NaN;inA[c]=rings.some(r=>inPoly([x,y],r))?1:0;if(isFinite(t)&&inA[c])ztop=Math.max(ztop,t);}
- if(!(ztop>-1e17))throw new Error('Poligon area tidak menutup topografi.');const zb=zf-Math.ceil(p.D/H)*H,nz=Math.ceil((ztop-zb)/H)+1,A=nx*ny;if(A*nz>4e7)throw new Error('Grid voxel terlalu besar ('+nf(A*nz)+') — perbesar ukuran / tinggi blok atau kurangi kedalaman.');
- const st=new Uint8Array(A*nz);for(let k=0;k<nz;k++){const zc=zb+(k+0.5)*H;for(let c=0;c<A;c++){const t=topo[c];st[k*A+c]=!(t===t)?2:zc>t||zc>pit[c]?0:inA[c]?1:2;}}
- for(let c=0;c<A;c++)if(!(topo[c]===topo[c]))topo[c]=-1e30;/* kolom tanpa topografi: semua blok di luar */
- return {x0,y0,zb,nx,ny,nz,B,H,st,topo,zf};}
+ const B=p.B,zf=pshFloorZ();if(!isFinite(zf))throw new Error('Lantai pit eksisting tidak ditemukan.');
+ let ztop=-1e18;for(const r of rings)for(const q of r){const t=topoZ(q[0],q[1]);if(isFinite(t))ztop=Math.max(ztop,t);}{const t=topoZ((x0+x1)/2,(y0+y1)/2);if(isFinite(t))ztop=Math.max(ztop,t);}
+ if(!(ztop>-1e17))throw new Error('Poligon area tidak menutup topografi.');const zb=zf-Math.ceil(p.D/B)*B,buf=Math.ceil((ztop-zb)/Math.tan(p.ang*Math.PI/180)/B+1)*B;
+ x0=Math.floor((x0-buf)/B)*B;y0=Math.floor((y0-buf)/B)*B;x1+=buf;y1+=buf;const nx=Math.ceil((x1-x0)/B),ny=Math.ceil((y1-y0)/B);if(nx*ny>2.5e6)throw new Error('Area terlalu luas untuk ukuran blok '+B+' m ('+nf(nx*ny)+' kolom) — perbesar ukuran blok hitung.');
+ const sp=surfZf(ED.base),A=nx*ny,topo=new Float64Array(A),pit=new Float64Array(A),wil=new Uint8Array(A);
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const c=j*nx+i,x=x0+(i+0.5)*B,y=y0+(j+0.5)*B,t=topoZ(x,y);topo[c]=isFinite(t)?t:-1e30;pit[c]=isFinite(t)?Math.min(t,sp(x,y)):NaN;wil[c]=rings.some(r=>inPoly([x,y],r))?1:0;if(isFinite(t))ztop=Math.max(ztop,t);}
+ const nz=Math.ceil((ztop-zb)/B)+1;if(A*nz>4e7)throw new Error('Grid voxel terlalu besar ('+nf(A*nz)+') — perbesar ukuran blok atau kurangi kedalaman.');
+ return {x0,y0,zb,nx,ny,nz,B,H:B,topo,pit,wil,zf};}
 const b64e=u8=>{let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s);};
 const b64d=(s,T)=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new T(u.buffer);};
-async function pshCompute(p,g,rf,st){const D=window.gcexDesktop,f=GT.file;
- if(!PSH.blk&&D&&D.api&&f&&D.pathOf&&D.pathOf(f)){/* backend: cache .mdl + scipy */const path=D.pathOf(f);
+async function pshCompute(p,g,st){const D=window.gcexDesktop,f=GT.file,ec={cut:p.cut,rec:p.rec,price:p.price,proc:p.proc,mine:p.mine,sgc:p.sgc},N=g.nx*g.ny*g.nz;
+ if(!PSH.blk&&D&&D.api&&f&&D.pathOf&&D.pathOf(f)){/* backend: cache .mdl + paket pitshell */const path=D.pathOf(f);
   for(;;){const s=await D.api('/mdl/open',{path});if(s.state==='ready')break;if(s.state==='error')throw new Error(s.error||'backend gagal membaca .mdl');st('backend: membangun cache .mdl '+Math.round(s.pct||0)+'%');await new Promise(r=>setTimeout(r,600));}
-  st('backend: menghitung shell…');const r=await D.api('/pitshell/run',{path,grid:{x0:g.x0,y0:g.y0,zb:g.zb,nx:g.nx,ny:g.ny,nz:g.nz,B:g.B,H:g.H},st:b64e(g.st),topo:b64e(new Uint8Array(g.topo.buffer)),attr:GT.attr,sg_col:GT.sg||null,
-   econ:{cut:p.cut,rec:p.rec,price:p.price,proc:p.proc,mine:p.mine,sgc:p.sgc},W:p.W,rf,ang:p.ang});
-  const N=g.nx*g.ny*g.nz,cand=b64d(r.cand,Int32Array),vox={};for(const k of ['ton','ore','met','wv']){const a=b64d(r.vox[k],Float32Array),F=new Float64Array(N);for(let q=0;q<cand.length;q++)F[cand[q]]=a[q];vox[k]=F;}
-  return {via:'backend GC-Ex (scipy) · '+nf(r.blocks)+' blok',shells:r.shells.map(s=>Object.assign({},s,{cells:b64d(s.M,Int32Array),sr:s.sr==null?Infinity:s.sr})),vox,nodes:r.nodes};}
+  st('backend: mencari lantai pushback…');const r=await D.api('/pitshell/run',{path,grid:{x0:g.x0,y0:g.y0,zb:g.zb,nx:g.nx,ny:g.ny,nz:g.nz,B:g.B},topo:b64e(new Uint8Array(g.topo.buffer)),pit:b64e(new Uint8Array(g.pit.buffer)),wil:b64e(g.wil),
+   attr:GT.attr,sg_col:GT.sg||null,econ:ec,W:p.W,sr:p.sr,ang:p.ang,level:p.level});
+  const cand=b64d(r.cand,Int32Array),vox={},stt=new Uint8Array(N);for(const q of cand)stt[q]=1;for(const k of ['ton','ore','met','wv']){const a=b64d(r.vox[k],Float32Array),F=new Float64Array(N);for(let q=0;q<cand.length;q++)F[cand[q]]=a[q];vox[k]=F;}
+  return {via:'backend GC-Ex (paket pitshell) · '+nf(r.blocks)+' blok',kand:r.kand.map(k=>Object.assign({},k,{cells:b64d(k.cells,Int32Array)})),best:r.best,nKand:r.nKand,vox,st:stt,nodes:r.nodes};}
  /* browser: baca blok di kotak area (tanpa filter topografi: kolom topografi diterapkan saat agregasi, sama dengan backend) */
- let b=PSH.blk;if(!b){if(!f)throw new Error('Muat block model dulu (Impor → Block model).');const x1=g.x0+g.nx*g.B,y1=g.y0+g.ny*g.B,z1=g.zb+g.nz*g.H,c=Math.max(1,Math.min(g.B,2.5)),nx=Math.ceil((x1-g.x0)/c),ny=Math.ceil((y1-g.y0)/c);
+ let b=PSH.blk;if(!b){if(!f)throw new Error('Muat block model dulu (Impor → Block model).');const x1=g.x0+g.nx*g.B,y1=g.y0+g.ny*g.B,z1=g.zb+g.nz*g.B,c=Math.max(1,Math.min(g.B,2.5)),nx=Math.ceil((x1-g.x0)/c),ny=Math.ceil((y1-g.y0)/c);
   const PG={x0:g.x0,y0:g.y0,c,nx,ny,z:new Float32Array(nx*ny).fill(g.zb-1)};const m=await MDLSA.readMDL(f,(pc,n)=>st('membaca block model '+pc+'% · '+(n||0).toLocaleString('id-ID')+' blok'),{head:GT.H,pit:PG,topo:null,zMin:g.zb,zMax:z1,maxN:gtMaxN()});
   const vol=new Float64Array(m.n);for(let q=0;q<m.n;q++)vol[q]=m.sx[q]*m.sy[q]*m.sz[q];const gr=m.num[GT.attr];if(!gr)throw new Error('Atribut kadar "'+GT.attr+'" tidak ada di block model.');b={n:m.n,x:m.x,y:m.y,z:m.z,vol,sg:GT.sg?m.num[GT.sg]:null,gr};}
- st('menghitung shell (min-cut)…');await new Promise(r=>setTimeout(r,20));
- const V=PSC.agg(g,b,{cut:p.cut,rec:p.rec,price:p.price,proc:p.proc,mine:p.mine,sgc:p.sgc});V.prec=PSC.prec(g.B,g.H,p.ang);const R=PSC.run(V,{W:p.W,rf});
- return {via:'mesin di aplikasi · '+nf(b.n)+' blok',shells:R.shells.map(s=>{const cells=[];for(let c=0;c<s.M.length;c++)if(s.M[c])cells.push(c);delete s.M;s.cells=Int32Array.from(cells);return s;}),vox:{ton:V.ton,ore:V.ore,met:V.met,wv:V.wv},nodes:R.nodes};}
+ st('mencari lantai pushback (min-cut per kandidat)…');await new Promise(r=>setTimeout(r,20));
+ const V=PSC.agg(g,b,ec),R=PSC.run(V,g,ec,{W:p.W,sr:p.sr,ang:p.ang,level:p.level});
+ return {via:'mesin di aplikasi · '+nf(b.n)+' blok',kand:R.kand,best:R.best,nKand:R.nKand,vox:{ton:V.ton,ore:V.ore,met:V.met,wv:V.wv},st:V.st,nodes:R.nodes};}
+/* nilai shell pada tonase blok sebenarnya (SG per blok) — dasar yang sama dengan pshEval (desain) */
+function pshNilaiA(R,cells){const v=R.vox,rv=R.p.rec*R.p.price/31.1035;let ton=0,ore=0,met=0,wv=0;for(const q of cells){ton+=v.ton[q];ore+=v.ore[q];met+=v.met[q];wv+=v.wv[q];}return {ton,ore,g:ore>0?met/ore:0,sr:ore>0?wv/ore:Infinity,val:met*rv-ore*R.p.proc-ton*R.p.mine};}
 async function pshRun(){if(!ED)throw new Error('Impor pit atau pakai hasil Desain baru dulu (langkah 1).');if(!PSH.poly||!PSH.poly.length)throw new Error('Gambar poligon area dulu.');if(!TP.some(s=>s.on))throw new Error('Impor / aktifkan topografi dulu.');
  if(!PSH.blk&&!GT.file)throw new Error('Muat block model dulu (Impor → Block model) dan pilih atribut kadar.');const p=pshP(),out=$('pshres'),st=t=>{out.innerHTML='<span class="hint">'+esc(t)+'</span>';};
- st('menyiapkan grid…');await new Promise(r=>setTimeout(r,20));const g=pshGrid(p),rf=[0.7,0.8,0.9,1,1.1],t0=performance.now();const R=await pshCompute(p,g,rf,st);
- R.g=g;R.p=p;R.ms=Math.round(performance.now()-t0);let best=-1;R.shells.forEach((s,k)=>{if(s.n>0&&s.sr<=p.sr&&(best<0||s.val>R.shells[best].val))best=k;});R.best=best;PSH.res=R;PSH.sel=best>=0?best:-1;pshTable();pshDraw();$('pshdr').innerHTML='';
- $('e7st').textContent=best>=0?'✓ shell '+Math.round(R.shells[best].rf*100)+'%':'tidak ada shell';return pshSum();}
-function pshSum(){const R=PSH.res;if(!R)return null;return {best:R.best,via:R.via,nodes:R.nodes,shells:R.shells.map(s=>({rf:s.rf,n:s.n,raw:s.raw,ton:s.ton,ore:s.ore,g:s.g,wv:s.wv,sr:s.sr,val:s.val}))};}
+ st('menyiapkan grid…');await new Promise(r=>setTimeout(r,20));const g=pshGrid(p),t0=performance.now();const R=await pshCompute(p,g,st);
+ g.st=R.st;R.g=g;R.p=p;R.ms=Math.round(performance.now()-t0);for(const k of R.kand)k.A=pshNilaiA(R,k.cells);PSH.res=R;PSH.sel=R.best;pshTable();pshDraw();$('pshdr').innerHTML='';
+ $('e7st').textContent=R.best>=0?'✓ lantai RL '+f1(R.kand[R.best].rl):'tidak ada shell';return pshSum();}
+function pshSum(){const R=PSH.res;if(!R)return null;return {best:R.best,via:R.via,nodes:R.nodes,nKand:R.nKand,kand:R.kand.map(k=>({rl:k.rl,komp:k.komp,sel:k.sel,n:k.cells?k.cells.length:k.n,ton:k.ton,ore:k.ore,g:k.g,wv:k.wv,sr:k.sr,val:k.val}))};}
 function pshTable(){const R=PSH.res,p=R.p,out=$('pshres');const fx=(v,d)=>v.toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
- let h='<table class="tb"><tr><th></th><th>Harga</th><th>Total kt</th><th>Ore kt</th><th>Kadar g/t</th><th>Au koz</th><th>SR BCM/t</th><th>Nilai jt USD</th></tr>';
- R.shells.forEach((s,k)=>{const ok=s.n>0&&s.sr<=p.sr;h+='<tr'+(k===R.best?' style="font-weight:600"':'')+'><td><input type="radio" name="pshsel" value="'+k+'"'+(k===PSH.sel?' checked':'')+(s.n?'':' disabled')+'></td><td>'+nf(p.price*s.rf)+' ('+Math.round(s.rf*100)+'%)</td><td>'+fx(s.ton/1e3,0)+'</td><td>'+fx(s.ore/1e3,0)+'</td><td>'+fx(s.g,2)+'</td><td>'+fx(s.ore*s.g/31.1035/1e3,1)+'</td><td'+(s.n&&!ok?' class="warn"':'')+'>'+(isFinite(s.sr)?fx(s.sr,2):'–')+'</td><td>'+fx(s.val/1e6,1)+'</td></tr>';});
- h+='</table><span class="hint">Hanya perluasan di luar pit eksisting (blok di dalamnya bernilai 0). Nilai dihitung pada harga '+nf(p.price)+' USD/oz. '+esc(R.via)+' · '+nf(R.nodes)+' blok calon · '+(R.ms/1000).toFixed(1)+' dtk. <b>Shell = batas ekonomi, bukan desain.</b></span>';
+ let h='<table class="tb"><tr><th></th><th>Lantai RL</th><th>Total kt</th><th>Ore kt</th><th>Kadar g/t</th><th>Au koz</th><th>SR BCM/t</th><th>Nilai jt USD</th></tr>';
+ R.kand.forEach((s,k)=>{const ok=s.sr<p.sr&&s.ore>0;h+='<tr'+(k===R.best?' style="font-weight:600"':'')+'><td><input type="radio" name="pshsel" value="'+k+'"'+(k===PSH.sel?' checked':'')+(s.cells?'':' disabled')+'></td><td>'+f1(s.rl)+(s.komp>1?' ('+s.komp+')':'')+'</td><td>'+fx(s.ton/1e3,0)+'</td><td>'+fx(s.ore/1e3,0)+'</td><td>'+fx(s.g,2)+'</td><td>'+fx(s.ore*s.g/31.1035/1e3,1)+'</td><td'+(!ok?' class="warn"':'')+'>'+(isFinite(s.sr)?fx(s.sr,2):'–')+'</td><td>'+fx(s.val/1e6,1)+'</td></tr>';});
+ h+='</table><span class="hint">'+nf(R.nKand)+' kandidat lantai (ditampilkan '+R.kand.length+' bernilai terbesar). Hanya perluasan di luar pit eksisting (blok di dalamnya bernilai 0); lereng shell boleh keluar poligon. Tonase = blok '+nf(p.B)+' m × SG '+p.sgc+' (konvensi kajian). '+esc(R.via)+(R.ms!=null?' · '+(R.ms/1000).toFixed(1)+' dtk':'')+'. <b>Shell = batas ekonomi, bukan desain.</b></span>';
  const rk=pshRek();if(rk)h+='<br><span class="warn">⚠ '+rk+'</span>';out.innerHTML=h;
- out.querySelectorAll('[name=pshsel]').forEach(r=>r.onchange=()=>{PSH.sel=+r.value;pshDraw();$('pshds').disabled=false;});$('pshds').disabled=PSH.sel<0;}
+ out.querySelectorAll('[name=pshsel]').forEach(r=>r.onchange=()=>{PSH.sel=+r.value;pshDraw();pshBtn();});pshBtn();}
+function pshBtn(){const R=PSH.res,s=R&&PSH.sel>=0?R.kand[PSH.sel]:null;$('pshds').disabled=!(s&&s.cells&&R.vox);$('pshex').disabled=!(s&&s.cells);}
 /* rekomendasi bila target tidak tercapai (pemilik: wajib memberi tahu + saran) */
-function pshRek(){const R=PSH.res,p=R.p,S=R.shells,base=S.find(s=>s.rf===1)||S[0];if(R.best>=0)return '';
- const pos=S.filter(s=>s.n>0);if(!pos.length){const raw=S.some(s=>s.raw>0);return raw?'Bijih ada, tetapi lantainya lebih sempit dari '+nf(p.W)+' m — coba lebar lantai minimum '+nf(Math.max(p.B,p.W-10))+' m, atau perluas poligon agar lantai muat.':
-  'Tidak ada perluasan yang untung di poligon ini pada 70–110% harga '+nf(p.price)+' USD/oz (semua blok rugi setelah biaya tambang '+nf(p.mine)+' & proses '+nf(p.proc)+' USD/t). Coba: harga / recovery lebih tinggi, cut-off lebih rendah, kedalaman maksimum lebih besar, atau poligon di area bijih lain. Tidak ada shell yang dibentuk.';}
- const m=Math.min(...pos.map(s=>s.sr));return 'Semua shell melebihi SR maksimum '+nf(p.sr)+' BCM/t (terkecil '+m.toFixed(2)+'). Naikkan SR maksimum ke ≥ '+(Math.ceil(m*10)/10).toFixed(1)+' BCM/t, atau turunkan biaya / naikkan harga. Shell tetap bisa dipilih untuk dilihat.';}
+function pshRek(){const R=PSH.res,p=R.p,K=R.kand;if(R.best>=0)return '';
+ if(!K.length)return 'Tidak ada perluasan yang untung di poligon ini: tidak ada lantai selebar '+nf(p.W)+' m dengan blok bernilai positif (biaya tambang '+nf(p.mine)+' & proses '+nf(p.proc)+' USD/t, harga '+nf(p.price)+' USD/oz). Coba: harga / recovery lebih tinggi, cut-off lebih rendah, lebar lantai lebih kecil, kedalaman maksimum lebih besar, atau poligon di area bijih lain. Tidak ada shell yang dibentuk.';
+ if(K.every(k=>!(k.ore>0)||k.val<=0))return 'Tidak ada perluasan yang untung di poligon ini: semua kandidat lantai bernilai negatif pada harga '+nf(p.price)+' USD/oz. Coba harga / recovery lebih tinggi atau biaya lebih rendah. Tidak ada shell yang dibentuk.';
+ const m=Math.min(...K.filter(k=>k.ore>0).map(k=>k.sr));return 'Semua kandidat lantai melebihi SR maksimum '+nf(p.sr)+' BCM/t (terkecil '+m.toFixed(2)+'). Naikkan SR maksimum ke > '+(Math.ceil(m*10)/10).toFixed(1)+' BCM/t, atau turunkan biaya / naikkan harga. Kandidat tetap bisa dipilih untuk dilihat.';}
 $('pshgo').onclick=async()=>{const b=$('pshgo');b.disabled=true;try{await pshRun();}catch(e){console.error(e);$('pshres').innerHTML='<span class="bad">'+esc(e.message)+'</span>';}finally{b.disabled=false;}};
 
 /* ---------- shell → desain: Push Back (dinding) lalu Perdalam (lantai) ---------- */
@@ -71,7 +76,7 @@ function pshEval(R,surf){/* tonase di antara permukaan pit eksisting dan permuka
  const zs=new Float64Array(A);for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)zs[j*nx+i]=surf(g.x0+(i+0.5)*B,g.y0+(j+0.5)*B);
  for(let k=0;k<nz;k++){const zc=g.zb+(k+0.5)*H;for(let c=0;c<A;c++){const q=k*A+c;if(g.st[q]!==1)continue;if(!(zc>zs[c]))continue;ton+=v.ton[q];ore+=v.ore[q];met+=v.met[q];wv+=v.wv[q];}}
  return {ton,ore,g:ore>0?met/ore:0,sr:ore>0?wv/ore:Infinity,val:met*rv-ore*R.p.proc-ton*R.p.mine};}
-function pshDesign(){const R=PSH.res;if(!R||PSH.sel<0)throw new Error('Hitung shell dan pilih satu shell dulu.');if(!ED)throw new Error('Pit eksisting tidak ada.');const s=R.shells[PSH.sel],g=R.g,{nx,ny,nz,B,H}=g,A=nx*ny;
+function pshDesign(){const R=PSH.res;if(!R||PSH.sel<0)throw new Error('Hitung shell dan pilih satu shell dulu.');if(!R.vox)throw new Error('Shell dibuka dari project: tekan Hitung shell lagi untuk Jadikan desain.');if(!ED)throw new Error('Pit eksisting tidak ada.');const s=R.kand[PSH.sel],g=R.g,{nx,ny,nz,B,H}=g,A=nx*ny;
  const M=new Uint8Array(A*nz);for(const c of s.cells)M[c]=1;const fz=pshFloorZ(),dz0=ED.dzone,zu0=ED.zoneUsed,msg=[];
  let res={push:null,deep:null};try{
  /* 1. pendalaman dulu: lantai shell di bawah lantai eksisting → Perdalam ke RL bench terdekat (engine Perdalam melebarkan lantai sendiri
@@ -95,11 +100,50 @@ function pshDesign(){const R=PSH.res;if(!R||PSH.sel<0)throw new Error('Hitung sh
    res.push={d:bd,n:lat.length,coba:cand};msg.push('<b>Push Back</b> '+nf(bd)+' m di zona dinding shell yang belum tergali ('+nf(lat.length)+' blok; dicoba '+tr.join(', ')+' USD).');}}
  }finally{ED.dzone=dz0;ED.zoneUsed=zu0;try{edzDraw();}catch(_){}}
  if(!res.push&&!res.deep)throw new Error('Shell terpilih tidak mengubah pit (tidak ada blok di luar pit eksisting).');
- const out=ED.out||ED.base,E=pshEval(R,surfZf(out)),sv=s.val||1;res.eval=E;
+ const out=ED.out||ED.base,E=pshEval(R,surfZf(out)),SA=s.A,sv=SA.val||1;res.eval=E;
  const fx=(v,d)=>v.toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
- let h=msg.join('<br>')+'<div class="kpi"><div><b>'+fx(E.ore/1e3,0)+'</b><span>ore kt desain ('+(s.ore>0?Math.round(E.ore/s.ore*100):0)+'% shell)</span></div><div><b>'+(isFinite(E.sr)?fx(E.sr,2):'–')+'</b><span>SR BCM/t (shell '+(isFinite(s.sr)?fx(s.sr,2):'–')+')</span></div><div><b>'+fx(E.val/1e6,1)+'</b><span>jt USD ('+Math.round(E.val/sv*100)+'% shell)</span></div></div>';
- if(E.val<0.7*s.val)h+='<span class="warn">⚠ Nilai desain &lt; 70% nilai shell: bench, berm & jalan memakan banyak waste. Coba sudut lereng optimasi yang sama dengan geoteknik desain, atau lebar lantai minimum lebih besar agar shell lebih realistis.</span><br>';
+ let h=msg.join('<br>')+'<div class="kpi"><div><b>'+fx(E.ore/1e3,0)+'</b><span>ore kt desain ('+(SA.ore>0?Math.round(E.ore/SA.ore*100):0)+'% shell)</span></div><div><b>'+(isFinite(E.sr)?fx(E.sr,2):'–')+'</b><span>SR BCM/t (shell '+(isFinite(SA.sr)?fx(SA.sr,2):'–')+')</span></div><div><b>'+fx(E.val/1e6,1)+'</b><span>jt USD ('+Math.round(E.val/sv*100)+'% shell)</span></div></div>';
+ if(E.val>1.02*SA.val)h+='<span class="hint">Nilai desain &gt; shell: dinding desain (geoteknik aktif) lebih curam dari sudut lereng optimasi '+nf(R.p.ang)+'° sehingga waste lebih sedikit. Samakan sudut optimasi dengan sudut keseluruhan desain untuk perbandingan yang setara.</span><br>';if(E.val<0.7*SA.val)h+='<span class="warn">⚠ Nilai desain &lt; 70% nilai shell: bench, berm & jalan memakan banyak waste. Coba sudut lereng optimasi yang sama dengan geoteknik desain, atau lebar lantai minimum lebih besar agar shell lebih realistis.</span><br>';
  h+='<span class="hint">Hasil ada di langkah 4/5 (string bench, berm, jalan). Laporan lengkap: Laporan → Grade × Tonnage pada desain hasil edit.</span>';$('pshdr').innerHTML=h;$('e7st').textContent='✓ desain';return res;}
+/* ---------- tahap 2: permukaan shell → STR/DTM Surpac + outline crest / lantai + cek volume (logika surface_export pitshell) ---------- */
+function pshPermukaan(R,s){const g=R.g,{nx,ny,nz,B}=g,A=nx*ny,Z=new Float64Array(A),tg=new Uint8Array(A),kmin=new Int32Array(A).fill(1e9);
+ for(const c of s.cells){const k=Math.floor(c/A),c2=c-k*A;tg[c2]=1;if(k<kmin[c2])kmin[c2]=k;}
+ for(let c2=0;c2<A;c2++){const p=isFinite(g.pit[c2])?g.pit[c2]:(g.topo[c2]>-1e29?g.topo[c2]:NaN);Z[c2]=tg[c2]?Math.min(p,g.zb+kmin[c2]*B):p;}return {Z,tg};}
+/* kontur 0,5 (marching squares, sel bersinggungan diagonal dipisah) dari masker kolom; titik di tengah antar-pusat kolom */
+function pshKontur(M,g){const {nx,ny,B}=g,X=i=>g.x0+(i+0.5)*B,Y=j=>g.y0+(j+0.5)*B,v=(i,j)=>i>=0&&j>=0&&i<nx&&j<ny&&M[j*nx+i]?1:0,seg=[];
+ for(let j=-1;j<ny;j++)for(let i=-1;i<nx;i++){const a=v(i,j),b=v(i+1,j),c=v(i+1,j+1),d=v(i,j+1),code=a|b<<1|c<<2|d<<3;if(code===0||code===15)continue;
+  const S=[X(i+0.5),Y(j)],E=[X(i+1),Y(j+0.5)],N=[X(i+0.5),Y(j+1)],Wt=[X(i),Y(j+0.5)],T={1:[[Wt,S]],2:[[S,E]],3:[[Wt,E]],4:[[E,N]],5:[[Wt,S],[E,N]],6:[[S,N]],7:[[Wt,N]],8:[[N,Wt]],9:[[N,S]],10:[[S,E],[N,Wt]],11:[[N,E]],12:[[E,Wt]],13:[[E,S]],14:[[S,Wt]]}[code];for(const t of T)seg.push(t);}
+ const key=p=>p[0].toFixed(3)+','+p[1].toFixed(3),nxt=new Map();seg.forEach((t,k)=>{const a=key(t[0]);if(!nxt.has(a))nxt.set(a,[]);nxt.get(a).push(k);});const used=new Uint8Array(seg.length),out=[];
+ for(let k=0;k<seg.length;k++){if(used[k])continue;used[k]=1;const L=[seg[k][0],seg[k][1]];for(let g2=0;g2<seg.length;g2++){const c=nxt.get(key(L[L.length-1]))||[],n=c.find(x=>!used[x]);if(n==null)break;used[n]=1;L.push(seg[n][1]);}if(L.length>=3)out.push(L);}
+ return out;}
+function pshEkspor(){const R=PSH.res,s=R&&PSH.sel>=0?R.kand[PSH.sel]:null;if(!s||!s.cells)throw new Error('Hitung shell dan pilih satu kandidat dulu.');const g=R.g,{nx,ny,B}=g,{Z,tg}=pshPermukaan(R,s);
+ /* titik di pusat kolom (urut j lalu i), segitiga Delaunay, buang sisi > 1,44 B (sliver tepi hull) */const P=[],id=new Int32Array(nx*ny).fill(-1);
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const c=j*nx+i;if(isFinite(Z[c])){id[c]=P.length;P.push([g.x0+(i+0.5)*B,g.y0+(j+0.5)*B,Z[c]]);}}
+ const DL=Delaunator.from(P,p=>p[0],p=>p[1]),T=[],mx=1.44*B;for(let t=0;t<DL.triangles.length;t+=3){const a=DL.triangles[t],b=DL.triangles[t+1],c=DL.triangles[t+2],e=(u,w)=>Math.hypot(P[u][0]-P[w][0],P[u][1]-P[w][1]);if(Math.max(e(a,b),e(b,c),e(c,a))<mx)T.push([a,b,c]);}
+ for(const t of T)if(t.some(x=>x<0||x>=P.length))throw new Error('Indeks segitiga tidak sah.');
+ /* cek volume: (pit − permukaan) × B² vs blok tergali × B³ */let vs=0;for(let c=0;c<nx*ny;c++)if(tg[c]){const p=isFinite(g.pit[c])?g.pit[c]:g.topo[c];vs+=(p-Z[c])*B*B;}const vb=s.cells.length*B*B*B,dv=Math.abs(vs-vb)/Math.max(vb,1e-9);
+ const dt=new Date(),tgl=String(dt.getDate()).padStart(2,'0')+'-'+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][dt.getMonth()]+'-'+String(dt.getFullYear()).slice(2);
+ const nm=pjName()+'_shell_RL'+Math.round(s.rl),f3=v=>(+v).toFixed(3),hd=(n,k)=>[n+','+tgl+',,'+k,'0, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000'];
+ const S=hd(nm,'hasil optimasi pit shell - bukan desain pit');for(const p of P)S.push('1, '+f3(p[1])+', '+f3(p[0])+', '+f3(p[2])+',');S.push('0, 0.000, 0.000, 0.000,','0, 0.000, 0.000, 0.000, END');
+ const D=[nm+'.str,','0, 0.000, 0.000, 0.000, END','OBJECT, 1, ','TRISOLATION, 1, '];T.forEach((t,k)=>D.push((k+1)+', '+(t[0]+1)+', '+(t[1]+1)+', '+(t[2]+1)+', 0, 0, 0,'));D.push('END');
+ /* outline: crest (string 1, Z dari permukaan) & lantai (string 2, Z = RL lantai) */const zm=(()=>{let a=0,n=0;for(const z of Z)if(isFinite(z)){a+=z;n++;}return n?a/n:0;})(),Zi=(x,y)=>{const fi=(x-g.x0)/B-0.5,fj=(y-g.y0)/B-0.5,i=Math.max(0,Math.min(nx-2,Math.floor(fi))),j=Math.max(0,Math.min(ny-2,Math.floor(fj))),u=fi-i,w=fj-j,z=(a,b)=>{const v=Z[b*nx+a];return isFinite(v)?v:zm;};return z(i,j)*(1-u)*(1-w)+z(i+1,j)*u*(1-w)+z(i,j+1)*(1-u)*w+z(i+1,j+1)*u*w;};
+ const O=hd(nm+'_outline','crest = string 1, lantai = string 2');let nc=0,nf2=0;for(const L of pshKontur(tg,g)){for(const p of L)O.push('1, '+f3(p[1])+', '+f3(p[0])+', '+f3(Zi(p[0],p[1]))+', crest pushback,');O.push('0, 0.000, 0.000, 0.000,');nc++;}
+ const FM=new Uint8Array(nx*ny);for(let c=0;c<nx*ny;c++)FM[c]=tg[c]&&Math.abs(Z[c]-s.rl)<0.1?1:0;for(const L of pshKontur(FM,g)){for(const p of L)O.push('2, '+f3(p[1])+', '+f3(p[0])+', '+f3(s.rl)+', lantai RL '+s.rl.toFixed(1)+',');O.push('0, 0.000, 0.000, 0.000,');nf2++;}O.push('0, 0.000, 0.000, 0.000, END');
+ const out={nm,str:S.join('\r\n')+'\r\n',dtm:D.join('\r\n')+'\r\n',outline:O.join('\r\n')+'\r\n',nPt:P.length,nTri:T.length,dv,crest:nc,lantai:nf2};PSH.last=out;return out;}
+function pshEksporUI(unduh){try{const o=pshEkspor();if(unduh){dl(o.str,o.nm+'.str','text/plain');setTimeout(()=>dl(o.dtm,o.nm+'.dtm','text/plain'),300);setTimeout(()=>dl(o.outline,o.nm+'_outline.str','text/plain'),600);}
+ $('pshxr').innerHTML='<span class="'+(o.dv<0.01?'ok':'warn')+'">'+(o.dv<0.01?'✓':'⚠')+' '+esc(o.nm)+': '+nf(o.nPt)+' titik · '+nf(o.nTri)+' segitiga · outline '+o.crest+' crest + '+o.lantai+' lantai · selisih volume '+(o.dv*100).toFixed(2)+'%'+(o.dv<0.01?' (&lt; 1%)':' (≥ 1%: periksa permukaan pit / topografi)')+'</span>';}catch(e){console.error(e);$('pshxr').innerHTML='<span class="bad">'+esc(e.message)+'</span>';}}
+$('pshex').onclick=()=>pshEksporUI(true);
+/* ---------- simpan / buka di project (pj.pshell) ---------- */
+const PSH_ID=['pshhg','pshrc','pshco','pshpr','pshmn','pshsg','pshang','pshlv','pshw','pshsr','pshb','pshd'];
+function pshSave(){if(!PSH.poly||!PSH.poly.length)return null;const R=PSH.res,o={poly:PSH.poly.map(ringOf),par:Object.fromEntries(PSH_ID.map(k=>[k,$(k).value]))};
+ if(R){const g=R.g,s=PSH.sel>=0?R.kand[PSH.sel]:null;o.res={g:{x0:g.x0,y0:g.y0,zb:g.zb,nx:g.nx,ny:g.ny,nz:g.nz,B:g.B,zf:g.zf,pit:b64e(new Uint8Array(Float32Array.from(g.pit).buffer)),topo:b64e(new Uint8Array(Float32Array.from(g.topo).buffer))},
+  kand:R.kand.map(k=>({rl:k.rl,komp:k.komp,sel:k.sel,ton:k.ton,ore:k.ore,g:k.g,wv:k.wv,sr:k.sr,val:k.val,n:k.cells?k.cells.length:k.n})),best:R.best,nKand:R.nKand,via:R.via,sel:PSH.sel,cells:s&&s.cells?b64e(new Uint8Array(Int32Array.from(s.cells).buffer)):null};}
+ return o;}
+function pshRestore(o){if(!o||!o.poly)return;for(const k in o.par||{}){const e=$(k);if(e)e.value=o.par[k];}PSH.poly=cBool(o.poly.map(r=>toC(r)),[],ClipperLib.ClipType.ctUnion);PSH.res=null;PSH.sel=-1;
+ if(o.res){const q=o.res,g=Object.assign({},q.g,{H:q.g.B,pit:Float64Array.from(b64d(q.g.pit,Float32Array)),topo:Float64Array.from(b64d(q.g.topo,Float32Array))});let p;try{p=pshP();}catch(_){p={};}
+  const kand=q.kand.map((k,i)=>Object.assign({},k,i===q.sel&&q.cells?{cells:b64d(q.cells,Int32Array)}:{}));PSH.res={g,p,kand,best:q.best,nKand:q.nKand,via:(q.via||'')+' · dibuka dari project (Hitung shell lagi untuk memilih kandidat lain / Jadikan desain)',vox:null,ms:null};PSH.sel=q.sel;}
+ pshPolyInfo();if(PSH.res){pshTable();$('e7st').textContent=PSH.sel>=0?'✓ lantai RL '+f1(PSH.res.kand[PSH.sel].rl):'';}pshDraw();}
 $('pshds').onclick=()=>{try{pshDesign();}catch(e){console.error(e);$('pshdr').innerHTML='<span class="bad">'+esc(e.message)+'</span>';}};
 try{window.__PS3.shell={poly:rings=>{PSH.poly=cBool(rings.map(r=>toC(r)),[],ClipperLib.ClipType.ctUnion);pshPolyInfo();pshDraw();},blocks:b=>{PSH.blk=b;},set:o=>{for(const k in o){const e=$(k);if(e)e.value=o[k];}},
- run:()=>pshRun(),sum:()=>pshSum(),pick:k=>{PSH.sel=k;pshDraw();},design:()=>{const r=pshDesign();return {push:r.push,deep:r.deep,eval:r.eval,zmin:ED.out?ED.out.zmin:null};},floor:()=>pshFloorZ()};}catch(_){}
+ run:()=>pshRun(),sum:()=>pshSum(),pick:k=>{PSH.sel=k;pshDraw();pshBtn();},design:()=>{const r=pshDesign();return {push:r.push,deep:r.deep,eval:r.eval,zmin:ED.out?ED.out.zmin:null};},floor:()=>pshFloorZ(),
+ ekspor:()=>{const o=pshEkspor();return {nm:o.nm,nPt:o.nPt,nTri:o.nTri,dv:o.dv,crest:o.crest,lantai:o.lantai,str:o.str,dtm:o.dtm,outline:o.outline};},save:()=>pshSave(),restore:o=>pshRestore(o)};}catch(_){}

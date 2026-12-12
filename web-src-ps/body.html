@@ -178,12 +178,14 @@
      <div class="fl"><span>Sudut lereng keseluruhan</span><input id="pshang" type="number" step="any" value="45"><span class="u">&deg;</span></div>
      <div class="fl"><span>Lebar lantai minimum</span><input id="pshw" type="number" step="any" value="25"><span class="u">m</span></div>
      <div class="fl"><span>SR maksimum</span><input id="pshsr" type="number" step="any" value="4"><span class="u">BCM/t</span></div>
-     <div class="fl"><span>Ukuran blok hitung</span><input id="pshb" type="number" step="any" value="5"><span class="u">m</span></div>
-     <div class="fl"><span>Tinggi blok hitung</span><input id="pshh" type="number" step="any" value="5"><span class="u">m</span></div>
+     <div class="fl"><span>Ukuran blok hitung (kubus)</span><input id="pshb" type="number" step="any" value="5"><span class="u">m</span></div>
+     <div class="fl" title="1 = pola silang (sama dengan kajian Z4 pada 45°); 2–6 = kerucut lereng lebih halus, perhitungan lebih lama"><span>Level pola lereng</span><input id="pshlv" type="number" step="1" min="1" max="6" value="1"><span class="u">1–6</span></div>
      <div class="fl" title="Batas bawah pencarian: RL lantai pit eksisting dikurangi nilai ini"><span>Kedalaman maks di bawah lantai</span><input id="pshd" type="number" step="any" value="60"><span class="u">m</span></div>
     </details>
     <button id="pshgo" class="pri">&#9881; Hitung shell</button>
     <div id="pshres" class="info"></div>
+    <button id="pshex" disabled>&#8681; Ekspor shell STR/DTM + outline</button>
+    <div id="pshxr" class="info"></div>
     <button id="pshds" class="pri" disabled>&#8690; Jadikan desain (pushback + pendalaman)</button>
     <div id="pshdr" class="info"></div>
    </div></div>

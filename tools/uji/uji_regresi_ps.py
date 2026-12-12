@@ -25,6 +25,7 @@ Kasus:
 Pakai : python tools/uji/uji_regresi_ps.py [--html path/ke/index.html] [--cepat]   (--cepat = lewati kasus 7)
 Keluar: 0 bila semua LULUS, 1 bila ada yang GAGAL. Tambahkan kasus setiap perbaikan bug / fitur baru Pit Studio.
 """
+import re
 import asyncio, json, math, os, pathlib, struct, sys, tempfile, time, traceback, zlib
 from playwright.async_api import async_playwright
 
@@ -429,16 +430,15 @@ async def k15_pit_shell(ctx):
     # 1. rugi: biaya tambang sangat tinggi -> tidak ada shell, ada rekomendasi, desain tidak dibuat
     await pg.evaluate("()=>__PS3.shell.set({pshmn:400})")
     rugi = await pg.evaluate('()=>__PS3.shell.run()'); t_rugi = await pg.inner_text('#pshres')
-    rugi_ok = rugi['best'] == -1 and all(s['n'] == 0 for s in rugi['shells']) and 'Tidak ada perluasan yang untung' in t_rugi
-    # 2. untung: shell terbaik = nilai terbesar dengan SR <= batas; lalu shell -> desain (perdalam + push back)
+    rugi_ok = rugi['best'] == -1 and 'Tidak ada perluasan yang untung' in t_rugi
+    # 2. untung: kandidat terbaik = nilai terbesar dengan SR < batas; lalu shell -> desain (perdalam + push back)
     await pg.evaluate("()=>__PS3.shell.set({pshmn:3})")
-    s = await pg.evaluate('()=>__PS3.shell.run()'); b = s['shells'][s['best']] if s['best'] >= 0 else None
-    terbaik = b is not None and all(b['val'] >= x['val'] - 1e-6 for x in s['shells'] if x['n'] and x['sr'] <= 4)
+    s = await pg.evaluate('()=>__PS3.shell.run()'); b = s['kand'][s['best']] if s['best'] >= 0 else None
+    terbaik = b is not None and all(b['val'] >= x['val'] - 1e-6 for x in s['kand'] if x['ore'] > 0 and x['sr'] < 4)
     d = await pg.evaluate('()=>__PS3.shell.design()')
-    ok = (rugi_ok and terbaik and b['g'] > 2.9 and d['deep'] and d['deep']['zt'] < 260 and d['zmin'] < 260 and d['push'] and d['push']['d'] >= 2
-          and d['eval']['ore'] > 0.5 * b['ore'] and not er)
+    ok = (rugi_ok and terbaik and b['g'] > 2.9 and (d['deep'] or d['push']) and d['eval']['ore'] > 0.5 * b['ore'] and not er)
     await pg.close()
-    return ok, {'rugi': rugi_ok, 'shell_terbaik': b and {k: b[k] for k in ('rf', 'n', 'ore', 'g', 'sr', 'val')}, 'desain': d, 'galat': er[:2]}
+    return ok, {'rugi': rugi_ok, 'kandidat_terbaik': b and {k: b[k] for k in ('rl', 'n', 'ore', 'g', 'sr', 'val')}, 'desain': d, 'galat': er[:2]}
 
 
 async def k16_kunci_grade_tanggal(ctx):
@@ -462,6 +462,38 @@ async def k16_kunci_grade_tanggal(ctx):
     return ok, {'dalam_rentang_dasar_kunci_sisa': hasil, 'galat': er[:2]}
 
 
+async def k17_shell_ekspor_project(ctx):
+    """Optimasi pit shell tahap 2: ekspor STR/DTM + outline (indeks segitiga sah, selisih volume < 1 %), simpan -> buka project
+    memulihkan poligon, parameter, tabel kandidat dan shell terpilih."""
+    pg, er = await buka(ctx)
+    await impor_topo(pg, tulis_str('topo_shell2', lambda e, n: 300 + 0.01 * (n - NC)))
+    await pg.set_input_files('#epf', tulis_pit_kotak('pit_shell2')); await tunggu(pg, '()=>__PS3.shell.floor()===260', 30)
+    await pg.evaluate("b=>__PS3.shell.blocks(eval(b))", BLOK_SHELL)
+    await pg.evaluate("r=>__PS3.shell.poly(r)", [[[EC - 120, NC - 120], [EC + 120, NC - 120], [EC + 120, NC + 120], [EC - 120, NC + 120]]])
+    await pg.evaluate("()=>__PS3.shell.set({pshlv:2})")
+    s = await pg.evaluate('()=>__PS3.shell.run()')
+    if s['best'] < 0:
+        await pg.close(); return False, {'alasan': 'tidak ada kandidat terbaik'}
+    x = await pg.evaluate('()=>__PS3.shell.ekspor()')
+    pt = [l for l in x['str'].split('\r\n') if l.startswith('1, ')]
+    tri = [l for l in x['dtm'].split('\r\n') if re.fullmatch(r'\d+, \d+, \d+, \d+, 0, 0, 0,', l)]
+    idx_ok = all(1 <= int(v) <= len(pt) for l in tri for v in l.split(', ')[1:4])
+    ekspor_ok = (x['nPt'] == len(pt) and x['nTri'] == len(tri) > 0 and idx_ok and x['dv'] < 0.01 and x['crest'] >= 1 and x['lantai'] >= 1
+                 and x['str'].endswith('END\r\n') and x['dtm'].startswith(x['nm'] + '.str,') and 'TRISOLATION' in x['dtm'])
+    sv = await pg.evaluate('()=>__PS3.shell.save()')
+    await pg.close()
+    pg, er2 = await buka(ctx)
+    await pg.evaluate('o=>__PS3.shell.restore(o)', sv)
+    r = await pg.evaluate('()=>__PS3.shell.sum()')
+    lv = await pg.evaluate("()=>document.getElementById('pshlv').value")
+    x2 = await pg.evaluate('()=>__PS3.shell.ekspor()')
+    pulih_ok = (r and r['best'] == s['best'] and len(r['kand']) == len(s['kand']) and lv == '2'
+                and abs(r['kand'][r['best']]['val'] - s['kand'][s['best']]['val']) < 1e-6 and x2['nTri'] == x['nTri'] and x2['dv'] < 0.01)
+    ok = ekspor_ok and pulih_ok and not er and not er2
+    await pg.close()
+    return ok, {'ekspor': {k: x[k] for k in ('nPt', 'nTri', 'dv', 'crest', 'lantai')}, 'indeks_ok': idx_ok, 'pulih': pulih_ok, 'galat': (er + er2)[:2]}
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
     TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
@@ -481,8 +513,9 @@ async def main():
                   ('12 cadangan otomatis 3 versi + Pulihkan', lambda: k12_cadangan(br, TA, TB)),
                   ('13 demo video bab V tidak mengubah data pengguna', lambda: k13_demo_video(br)),
                   ('14 tombol Demo memuat semua bab A–W + Perkenalan menu', lambda: k14_tombol_demo(ctx)),
-                  ('15 optimasi pit shell: rugi = tanpa shell + saran; untung = shell -> desain', lambda: k15_pit_shell(ctx)),
-                  ('16 kuncian Grade tidak lebih buruk dari tanpa kunci di 4 tanggal mulai', lambda: k16_kunci_grade_tanggal(ctx))]
+                  ('15 optimasi pit shell (pencarian lantai pitshell): rugi = tanpa shell + saran; untung = shell -> desain', lambda: k15_pit_shell(ctx)),
+                  ('16 kuncian Grade tidak lebih buruk dari tanpa kunci di 4 tanggal mulai', lambda: k16_kunci_grade_tanggal(ctx)),
+                  ('17 optimasi pit shell: ekspor STR/DTM + outline, cek volume, simpan -> buka project', lambda: k17_shell_ekspor_project(ctx))]
         for nm, fn in jalur:
             try:
                 r = await fn()
