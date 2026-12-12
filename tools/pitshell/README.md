@@ -1,0 +1,39 @@
+# pitshell — Pit Shell Optimization (paket Python)
+
+> **Hasil optimasi, bukan desain pit** (tanpa bench, berm, jalan, sudut geoteknik). Shell adalah batas ekonomi dari block model.
+
+Paket offline (numpy, scipy, matplotlib) yang memindahkan logika kajian pushback Z4 (opt3.py, exp.py, shstats.py)
+menjadi modul teruji. Desain: `docs/superpowers/specs/2026-12-11-pitshell-design.md`.
+
+## Pasang & uji
+```
+pip install -r requirements.txt
+python -m pytest -q                                   # uji sintetis (detik)
+PITSHELL_Z4_DATA=/path/z4pit python -m pytest -m z4   # regresi Z4 (data di luar repo; menit)
+```
+
+## Format masukan `model.npz`
+Grid reguler, indeks `[i, j, k]` = X, Y, Z naik. Kunci: `xc, yc, zc` (pusat blok), `B` (ukuran blok, kubus),
+`frac, grade` (domain utama: fraksi ore 0–1, kadar g/t), opsional `frac2, grade2` (domain kedua, mis. vein konseptual;
+nilai blok = domain bernilai terbesar), `topo, pit` (permukaan per kolom; NaN = di luar data; `pit` = pit eksisting / acuan).
+Blok di atas topo = udara; blok di antara topo dan pit = sudah tergali (dipaksa, nilai 0).
+
+## Pakai
+```
+python -m pitshell ultimate  --model model.npz --keluar hasil/ult
+python -m pitshell bersarang --model model.npz --rf 0.5,0.7,0.9,1.0 --keluar hasil/rf
+python -m pitshell pushback  --model model.npz --wilayah wilayah.str --keluar hasil/pb --sr-maks 10 --lebar-lantai 25
+python -m pitshell gabung    --model model.npz --shell hasil/pb/shell.npy hasil/pb2/shell.npy --keluar hasil/gab
+```
+Opsi bersama: `--harga 3000 --recovery 0.8 --cutoff 0.5 --proses 25 --tambang 3 --sg 2.7 --skala 10`,
+`--pola silang|lereng --sudut 45 --level 6`, `--tanpa-larang-tepi`, `--satuan-sr bcmt|tt` (bawaan bcm/t), `--nama`, `--tanggal dd-Mmm-yy`.
+Wilayah pushback: poligon `.str` (string terluas dipakai) atau masker `.npy` bool NX×NY.
+
+Keluaran per skenario: `shell*.npy`, `statistik.json` (parameter, statistik, kandidat lantai, verifikasi),
+`*_shell.str/.dtm`, `*_outline.str` (crest = string 1, lantai = string 2), `pratinjau.png`, `BACA_SAYA.txt`.
+Verifikasi bawaan: indeks segitiga valid, selisih volume < 1 %, lantai lolos opening cakram, SR < batas; gagal → kode keluar 1.
+Tanpa lantai yang memenuhi SR: kode keluar 0, `statistik.json` berisi kandidat dan pesan, tanpa berkas shell.
+
+## Modul
+`io_surpac` (STR/DTM), `blockmodel` (model, masker, wilayah), `value` (nilai blok, statistik), `precedence` (pola & busur),
+`mincut` (max-closure dinic, shell bersarang), `floor_search` (lantai pushback, aturan opt3), `surface_export` (permukaan, outline), `cli`.
