@@ -4,162 +4,449 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pit Shell Optimization (prototipe)</title>
+<script>try{document.documentElement.dataset.tema=localStorage.getItem('pso.tema')||'terang';}catch(e){document.documentElement.dataset.tema='terang';}</script>
 <style>
+/* ===== Token tema: aksen biru, dua tema (terang / gelap) ===== */
 :root{
-  --kertas:#EDF0EE; --panel:#FAFBFA; --tinta:#1D2730; --redup:#5B6870; --garis:#C9D1CF;
-  --aksi:#0E6B73; --aksi-tua:#0A5258; --layar:#1B2328; --shell:#F2C230; --galat:#A3261B;
-  --huruf:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --huruf:"Segoe UI",Tahoma,"Helvetica Neue",Arial,sans-serif;
+  --mono:Consolas,"Lucida Console","Courier New",monospace;
+  --aksen:#1F6FD1; --aksen-tua:#1758A8; --aksen-muda:#DCE8F8; --pilih:#CCE0FA; --pilih-teks:#0B2F5E;
+  --latar:#E4E8ED; --panel:#F5F7FA; --panel2:#EBEFF4; --kotak:#FFFFFF; --garis:#C3CCD6; --garis2:#D9E0E7;
+  --teks:#1B2430; --redup:#5A6675; --galat:#B42318; --galat-muda:#FDECEA; --oke:#1E7B4A; --amber:#C98A00;
+  --menu:#F7F9FB; --menu-hover:#1F6FD1; --menu-hover-teks:#FFFFFF; --bayang:0 4px 14px rgba(20,30,45,.18);
+  /* kanvas */
+  --kv-latar:#F3F5F8; --kv-kosong:#E2E7ED; --kv-teks:#2B3644; --kv-teks2:#5E6B7A; --kv-topo:#3D4A59; --kv-pit:#7A8796;
+  --kv-garisP:rgba(31,111,209,.75); --kv-gc:#1B2430; --kv-exp:#1F6FD1; --kv-wilayah:#1F6FD1; --kv-limbah:#C9D1DA;
+  --kv-tergali:#EEF1F4; --kv-sampel:#8C98A6; --kv-topoA:120,132,146; --kv-topoB:236,240,244;
+  --g-ore:#1F6FD1; --g-waste:#C3CCD6; --g-teks:#5A6675; --g-pilih:#1B2430; --g-nilai:#8A6000;
+}
+:root[data-tema=gelap]{
+  --aksen:#3B8EEA; --aksen-tua:#2F76C7; --aksen-muda:#22364F; --pilih:#2A4B73; --pilih-teks:#E6F0FC;
+  --latar:#161B21; --panel:#1F252D; --panel2:#262D36; --kotak:#151A20; --garis:#37414D; --garis2:#2C343E;
+  --teks:#DCE3EA; --redup:#93A0AE; --galat:#F2786B; --galat-muda:#3A2220; --oke:#5CC48A; --amber:#E0A420;
+  --menu:#232A33; --menu-hover:#3B8EEA; --menu-hover-teks:#FFFFFF; --bayang:0 6px 18px rgba(0,0,0,.5);
+  --kv-latar:#12171D; --kv-kosong:#202831; --kv-teks:#C8D2DC; --kv-teks2:#8C99A7; --kv-topo:#D3DCE4; --kv-pit:#8FA0B0;
+  --kv-garisP:rgba(120,180,250,.7); --kv-gc:#E6ECF2; --kv-exp:#6FB2FF; --kv-wilayah:#6FB2FF; --kv-limbah:#36404B;
+  --kv-tergali:#1A2027; --kv-sampel:#8C98A6; --kv-topoA:52,62,74; --kv-topoB:170,182,196;
+  --g-ore:#3B8EEA; --g-waste:#46515E; --g-teks:#93A0AE; --g-pilih:#E6ECF2; --g-nilai:#E0A420;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{font-family:var(--huruf);font-size:13px;line-height:1.45;color:var(--tinta);background:var(--kertas);
-  display:grid;grid-template-rows:auto 1fr;font-variant-numeric:tabular-nums}
-header{display:flex;align-items:center;gap:16px;padding:10px 16px;border-bottom:1px solid var(--garis);background:var(--panel)}
-header h1{font-size:17px;font-weight:600;margin:0;letter-spacing:-.01em}
-header .catatan{color:var(--redup);font-size:12px}
-header .kanan{margin-left:auto;display:flex;gap:8px}
-button{font:inherit;border:1px solid var(--garis);background:#fff;color:var(--tinta);border-radius:4px;padding:6px 12px;cursor:pointer}
-button:hover{border-color:var(--redup)}
-button.utama{background:var(--aksi);border-color:var(--aksi);color:#fff;font-weight:600}
-button.utama:hover{background:var(--aksi-tua)}
-button:disabled{opacity:.5;cursor:default}
-:focus-visible{outline:2px solid var(--aksi);outline-offset:2px}
-main{display:grid;grid-template-columns:330px 1fr 380px;min-height:0}
-#rel{overflow:auto;border-right:1px solid var(--garis);background:var(--panel);padding:4px 0 24px}
-#rel details{border-bottom:1px solid var(--garis)}
-#rel summary{padding:10px 16px;font-weight:600;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
-#rel summary::after{content:"+";color:var(--redup)}
-#rel details[open] summary::after{content:"\2212"}
-.isi{padding:0 16px 12px;display:grid;gap:8px}
-.baris{display:grid;grid-template-columns:1fr 120px;align-items:center;gap:8px}
-.baris label{color:var(--tinta)}
-.baris .masuk{display:flex;align-items:center;gap:4px}
-.baris input,.baris select{width:100%;font:inherit;padding:4px 6px;border:1px solid var(--garis);border-radius:3px;background:#fff;color:var(--tinta)}
-.baris input[type=checkbox]{width:auto}
-.baris .satuan{color:var(--redup);font-size:11px;white-space:nowrap}
-.baris.lebar{grid-template-columns:1fr}
-.baris.lebar input{width:100%}
-.bantu{color:var(--redup);font-size:12px;margin:-2px 0 0}
-input:invalid{border-color:var(--galat)}
-#tengah{display:grid;grid-template-rows:1fr 1fr;min-height:0;background:var(--layar);gap:1px}
-.vp{position:relative;min-height:0;display:grid;grid-template-rows:auto 1fr}
-.vp .alat{display:flex;gap:10px;align-items:center;padding:6px 10px;color:#C8D2D6;background:#222C32;font-size:12px;flex-wrap:wrap}
-.vp .alat b{color:#fff;font-weight:600}
-.vp .alat select,.vp .alat input{font:inherit;font-size:12px;background:#2C373E;color:#E6ECEE;border:1px solid #3D4A52;border-radius:3px;padding:2px 4px}
-.vp .alat button{background:#2C373E;color:#E6ECEE;border-color:#3D4A52;padding:2px 8px;font-size:12px}
-.vp .alat button[aria-pressed=true]{background:var(--shell);color:#1B2328;border-color:var(--shell)}
+body{font-family:var(--huruf);font-size:12px;line-height:1.4;color:var(--teks);background:var(--latar);
+  display:grid;grid-template-rows:auto auto 1fr auto;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--aksen);outline-offset:1px}
+svg.ik{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* ===== Bilah judul + menu cascade ===== */
+#bilahAtas{display:flex;align-items:center;background:var(--menu);border-bottom:1px solid var(--garis);height:28px;padding:0 6px;gap:4px;position:relative;z-index:30}
+#bilahAtas .logo{display:flex;align-items:center;gap:6px;font-weight:600;padding:0 8px 0 2px;color:var(--aksen)}
+#bilahAtas .logo span{color:var(--teks)}
+#bilahAtas .namaPrj{margin-left:auto;color:var(--redup);padding-right:6px}
+.mn{position:relative}
+.mn>button{border:0;background:none;padding:4px 9px;border-radius:3px;cursor:default}
+.mn>button:hover,.mn.buka>button{background:var(--menu-hover);color:var(--menu-hover-teks)}
+.mn-isi{display:none;position:absolute;left:0;top:100%;min-width:230px;margin:0;padding:4px 0;list-style:none;background:var(--menu);
+  border:1px solid var(--garis);box-shadow:var(--bayang);border-radius:3px}
+.mn.buka>.mn-isi{display:block}
+.mn-isi li{position:relative;display:flex;align-items:center;gap:8px;padding:5px 26px 5px 28px;white-space:nowrap;cursor:default}
+.mn-isi li[data-cek=true]::before{content:"";position:absolute;left:10px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:currentColor}
+.mn-isi li kbd{margin-left:auto;padding-left:24px;font:inherit;color:var(--redup)}
+.mn-isi li:hover:not(.sep):not([aria-disabled=true]),.mn-isi li.aktif{background:var(--menu-hover);color:var(--menu-hover-teks)}
+.mn-isi li:hover kbd,.mn-isi li.aktif kbd{color:inherit}
+.mn-isi li[aria-disabled=true]{color:var(--redup);opacity:.6}
+.mn-isi li.sep{padding:0;margin:4px 8px;height:1px;background:var(--garis2)}
+.mn-isi li.sub::after{content:"";position:absolute;right:10px;top:50%;margin-top:-4px;border:4px solid transparent;border-left:5px solid currentColor;border-right:0}
+.mn-isi li.sub>.mn-isi{display:none;left:100%;top:-5px}
+.mn-isi li.sub:hover>.mn-isi,.mn-isi li.sub.aktif>.mn-isi{display:block}
+.mn-isi .mn-isi li{color:var(--teks)}
+.mn-isi .mn-isi li:hover:not(.sep){color:var(--menu-hover-teks)}
+/* ===== Bilah alat ===== */
+#bilahAlat{display:flex;align-items:center;gap:2px;padding:3px 6px;background:var(--panel);border-bottom:1px solid var(--garis)}
+#bilahAlat button{display:flex;align-items:center;gap:5px;border:1px solid transparent;background:none;border-radius:3px;padding:3px 6px;cursor:pointer;color:var(--teks)}
+#bilahAlat button:hover:not(:disabled){background:var(--aksen-muda);border-color:var(--garis)}
+#bilahAlat button[aria-pressed=true]{background:var(--pilih);border-color:var(--aksen);color:var(--pilih-teks)}
+#bilahAlat button.utama{background:var(--aksen);color:#fff;border-color:var(--aksen-tua);font-weight:600;padding:3px 10px}
+#bilahAlat button.utama:hover:not(:disabled){background:var(--aksen-tua)}
+#bilahAlat button:disabled{opacity:.45;cursor:default}
+#bilahAlat .pisah{width:1px;height:20px;background:var(--garis);margin:0 5px}
+#bilahAlat .kanan{margin-left:auto;display:flex;gap:2px}
+/* ===== Area kerja: tree | viewport | properti-data ===== */
+main{display:grid;grid-template-columns:var(--lebarKiri,250px) 4px 1fr 4px var(--lebarKanan,360px);min-height:0}
+main.tanpaKiri{grid-template-columns:0 0 1fr 4px var(--lebarKanan,360px)}
+main.tanpaKanan{grid-template-columns:var(--lebarKiri,250px) 4px 1fr 0 0}
+main.tanpaKiri.tanpaKanan{grid-template-columns:0 0 1fr 0 0}
+main.tanpaKiri #pTree,main.tanpaKanan #pProp{display:none}
+.geser{background:var(--latar);cursor:col-resize}
+.geser:hover{background:var(--aksen)}
+.panel{display:grid;grid-template-rows:auto 1fr;min-height:0;background:var(--panel);border:1px solid var(--garis);border-top:0}
+.panel>.kepala{display:flex;align-items:center;gap:6px;height:26px;padding:0 8px;background:var(--panel2);border-bottom:1px solid var(--garis);
+  font-weight:600;color:var(--redup);text-transform:uppercase;letter-spacing:.04em;font-size:11px}
+.panel>.kepala .tab{border:0;background:none;padding:0 8px;height:26px;cursor:pointer;color:var(--redup);font-weight:600;text-transform:uppercase;letter-spacing:.04em;font-size:11px;border-bottom:2px solid transparent}
+.panel>.kepala .tab[aria-selected=true]{color:var(--aksen);border-bottom-color:var(--aksen)}
+/* ===== Project tree ===== */
+#tree{overflow:auto;padding:4px 0;user-select:none}
+#tree ul{list-style:none;margin:0;padding:0}
+#tree li>ul{padding-left:14px}
+#tree .simpul{display:flex;align-items:center;gap:5px;padding:2px 6px 2px 4px;cursor:pointer;white-space:nowrap;border:1px solid transparent}
+#tree .simpul:hover{background:var(--aksen-muda)}
+#tree .simpul.pilih{background:var(--pilih);color:var(--pilih-teks);border-color:var(--aksen)}
+#tree .panah{width:12px;height:12px;display:inline-grid;place-items:center;color:var(--redup);flex:none}
+#tree .panah::before{content:"";border:4px solid transparent;border-left:5px solid currentColor;border-right:0;transition:transform .1s}
+#tree li.buka>.simpul .panah::before{transform:rotate(90deg)}
+#tree li.daun>.simpul .panah::before{content:none}
+#tree li:not(.buka)>ul{display:none}
+#tree .ik{width:15px;height:15px;color:var(--redup)}
+#tree .simpul.pilih .ik{color:var(--aksen)}
+#tree .ik.folder{color:var(--amber)}
+#tree .lencana{margin-left:auto;padding-left:8px;font-family:var(--mono);font-size:11px;color:var(--redup)}
+#tree .titik{width:7px;height:7px;border-radius:50%;background:var(--garis);flex:none;margin-left:auto}
+#tree .titik.ada{background:var(--oke)}
+#tree .titik+.lencana{margin-left:4px}
+/* ===== Viewport tengah ===== */
+#tengah{display:grid;grid-template-rows:auto 1fr;min-height:0;background:var(--panel);border-bottom:1px solid var(--garis)}
+#tabVp{display:flex;align-items:flex-end;gap:1px;background:var(--panel2);border-bottom:1px solid var(--garis);padding:3px 4px 0}
+#tabVp button{border:1px solid var(--garis);border-bottom:0;background:var(--latar);padding:4px 12px;border-radius:3px 3px 0 0;cursor:pointer;color:var(--redup);display:flex;gap:6px;align-items:center}
+#tabVp button[aria-selected=true]{background:var(--panel);color:var(--teks);border-top:2px solid var(--aksen);margin-bottom:-1px;padding-bottom:5px}
+#vpIsi{position:relative;min-height:0;display:grid}
+#vpIsi[data-tampil=bagi]{grid-template-rows:1fr 1fr;gap:3px;background:var(--garis)}
+#vpIsi>.vp,#vpIsi>.pane{display:none}
+#vpIsi[data-tampil=bagi]>#vpPeta,#vpIsi[data-tampil=bagi]>#vpPenampang,#vpIsi[data-tampil=peta]>#vpPeta,
+#vpIsi[data-tampil=penampang]>#vpPenampang,#vpIsi[data-tampil=grafik]>#paneGrafik,#vpIsi[data-tampil=log]>#paneLog{display:grid}
+.vp{position:relative;min-height:0;grid-template-rows:auto 1fr;background:var(--kv-latar)}
+.vp .alat{display:flex;gap:10px;align-items:center;padding:3px 8px;background:var(--panel);border-bottom:1px solid var(--garis2);flex-wrap:wrap;min-height:28px}
+.vp .alat b{font-weight:600;color:var(--aksen);text-transform:uppercase;font-size:11px;letter-spacing:.04em}
+.vp .alat label{display:flex;gap:5px;align-items:center;color:var(--redup)}
+.vp .alat select,.vp .alat input[type=number]{background:var(--kotak);border:1px solid var(--garis);border-radius:2px;padding:1px 4px;color:var(--teks)}
+.vp .alat input[type=range]{accent-color:var(--aksen);width:160px}
+.vp .alat .info{font-family:var(--mono);color:var(--redup);margin-left:auto}
 .vp canvas{width:100%;height:100%;display:block;min-height:0}
-.legenda{position:absolute;right:10px;bottom:10px;color:#C8D2D6;font-size:11px;background:rgba(27,35,40,.85);padding:6px 8px;border-radius:3px;pointer-events:none}
-#hasil{overflow:auto;border-left:1px solid var(--garis);background:var(--panel);padding:12px 16px 24px;display:grid;gap:14px;align-content:start}
-#hasil h2{font-size:14px;margin:0 0 6px;font-weight:600}
-#hasil>*{min-width:0}
-.kunci{display:flex;gap:12px;font-size:11px;color:var(--redup);margin-top:4px}
+.legenda{position:absolute;right:8px;bottom:8px;color:var(--kv-teks);font-size:11px;background:color-mix(in srgb,var(--panel) 88%,transparent);
+  border:1px solid var(--garis);padding:4px 7px;border-radius:2px;pointer-events:none;max-width:60%}
+.pane{min-height:0;grid-template-rows:auto 1fr;background:var(--panel)}
+.pane .alat{display:flex;gap:10px;align-items:center;padding:3px 8px;border-bottom:1px solid var(--garis2);min-height:28px}
+.pane .alat b{font-weight:600;color:var(--aksen);text-transform:uppercase;font-size:11px;letter-spacing:.04em}
+#grafik{width:100%;height:100%;display:block;background:var(--kv-latar)}
+.kunci{display:flex;gap:14px;font-size:11px;color:var(--redup);margin-left:auto}
 .kunci i{display:inline-block;width:10px;height:10px;margin-right:4px;vertical-align:-1px}
-.status{padding:8px 10px;border-radius:4px;background:#E2E8E6;color:var(--tinta)}
-.status.jalan{background:#DDEBEC}
-.status.galat{background:#F4E1DE;color:var(--galat)}
-.bar{height:4px;background:#D3DAD8;border-radius:2px;overflow:hidden;margin-top:6px}
-.bar i{display:block;height:100%;width:0;background:var(--aksi);transition:width .2s}
-table{border-collapse:collapse;width:100%;font-size:12px}
-th,td{padding:4px 6px;text-align:right;border-bottom:1px solid #E1E6E4;white-space:nowrap}
-th{font-weight:600;color:var(--redup);background:var(--panel);position:sticky;top:0}
+#log{margin:0;padding:6px 10px;font-family:var(--mono);font-size:11.5px;color:var(--teks);white-space:pre-wrap;overflow:auto;background:var(--kotak);min-height:0}
+/* ===== Properti & Data ===== */
+#pProp .badan{overflow:auto;min-height:0}
+#tabProp,#tabData{min-height:0}
+#tabProp[hidden],#tabData[hidden]{display:none}
+.judulProp{display:flex;align-items:center;gap:6px;padding:6px 10px;font-weight:600;border-bottom:1px solid var(--garis2);background:var(--panel)}
+.judulProp .ik{color:var(--aksen)}
+#rel{padding:0 0 16px}
+.pgrup{display:none}
+.pgrup.tampil{display:block}
+.pgrup>h3{margin:0;padding:5px 10px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--redup);background:var(--panel2);border-bottom:1px solid var(--garis2);border-top:1px solid var(--garis2)}
+#rel.satu .pgrup>h3{display:none}
+.isi{display:grid}
+.baris{display:grid;grid-template-columns:46% 1fr;align-items:center;min-height:25px;border-bottom:1px solid var(--garis2)}
+.baris>label{padding:3px 8px 3px 10px;color:var(--teks);border-right:1px solid var(--garis2);align-self:stretch;display:flex;align-items:center}
+.baris .masuk{display:flex;align-items:center;gap:4px;padding:2px 6px}
+.baris input,.baris select{width:100%;padding:2px 5px;border:1px solid var(--garis);border-radius:2px;background:var(--kotak);color:var(--teks);min-height:21px}
+.baris input[type=number],.baris input[type=text]{font-family:var(--mono)}
+.baris input[type=checkbox]{width:auto}
+.baris input[type=file]{border:1px dashed var(--garis);padding:2px;font-size:11px}
+.baris input[type=file]::file-selector-button{font:inherit;border:1px solid var(--garis);background:var(--panel2);color:var(--teks);border-radius:2px;padding:1px 8px;margin-right:6px;cursor:pointer}
+.baris .satuan{color:var(--redup);font-size:11px;white-space:nowrap;font-family:var(--mono)}
+.baris.lebar{grid-template-columns:1fr}
+.baris.lebar>label{border-right:0;padding-bottom:0}
+.baris.lebar .masuk{flex-wrap:wrap;padding:2px 10px 5px}
+.bantu{color:var(--redup);font-size:11px;margin:0;padding:4px 10px}
+.baris .masuk .bantu{padding:0;flex-basis:100%}
+input:invalid{border-color:var(--galat)!important;background:var(--galat-muda)!important}
+.blokData{border-bottom:1px solid var(--garis2)}
+.blokData>h4{margin:0;padding:5px 10px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--redup);background:var(--panel2);border-bottom:1px solid var(--garis2)}
+.blokData .isiData{padding:6px 10px}
+dl.ringkas{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0}
+dl.ringkas dt{color:var(--redup)}
+dl.ringkas dd{margin:0;font-family:var(--mono);text-align:right}
+table{border-collapse:collapse;width:100%;font-size:11.5px}
+th,td{padding:3px 6px;text-align:right;border-bottom:1px solid var(--garis2);white-space:nowrap}
+td{font-family:var(--mono)}
+th{font-weight:600;color:var(--redup);background:var(--panel2);position:sticky;top:0;border-bottom:1px solid var(--garis)}
 th:first-child,td:first-child{text-align:left}
 tbody tr{cursor:pointer}
-tbody tr:hover{background:#EEF3F2}
-tbody tr.pilih{background:#FFF6D6}
+tbody tr:hover{background:var(--aksen-muda)}
+tbody tr.pilih{background:var(--pilih);color:var(--pilih-teks)}
 tr.negatif td{color:var(--galat)}
-.gulir{max-height:260px;overflow:auto;border:1px solid #E1E6E4;border-radius:3px}
-#grafik{width:100%;height:170px;display:block;background:#fff;border:1px solid #E1E6E4;border-radius:3px}
-.tombol{display:flex;flex-wrap:wrap;gap:6px}
-#log{font-size:11px;color:var(--redup);white-space:pre-wrap;max-height:160px;overflow:auto;background:#F0F3F2;padding:6px 8px;border-radius:3px;margin:0}
-.peringatan{font-size:12px;color:var(--redup);border-left:3px solid var(--shell);padding:4px 8px;background:#FBF7E6}
-@media (max-width:1150px){
-  main{grid-template-columns:1fr;grid-auto-rows:auto}
-  #rel{max-height:none;border-right:0}
-  #tengah{height:900px}
-  #hasil{border-left:0}
-}
+.gulir{max-height:300px;overflow:auto;border:1px solid var(--garis);background:var(--kotak)}
+.tombol{display:grid;gap:4px}
+.tombol button{text-align:left;border:1px solid var(--garis);background:var(--kotak);border-radius:2px;padding:4px 8px;cursor:pointer;display:flex;gap:6px;align-items:center}
+.tombol button:hover:not(:disabled){border-color:var(--aksen);background:var(--aksen-muda)}
+.tombol button:disabled{opacity:.45;cursor:default}
+.peringatan{font-size:11px;color:var(--redup);border-left:3px solid var(--amber);padding:5px 8px;background:color-mix(in srgb,var(--amber) 10%,var(--panel));margin:8px 10px}
+/* ===== Bilah status ===== */
+#bilahStatus{display:flex;align-items:center;gap:0;height:24px;background:var(--aksen);color:#fff;font-size:11.5px}
+:root[data-tema=gelap] #bilahStatus{background:#1B3556}
+#bilahStatus>*{padding:0 10px;height:100%;display:flex;align-items:center;border-right:1px solid rgba(255,255,255,.18)}
+#status{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;line-height:24px}
+#status.galat{background:var(--galat);color:#fff}
+.bar{width:150px;height:8px;background:rgba(255,255,255,.25);border-radius:1px;overflow:hidden;padding:0!important;align-self:center;margin:0 10px}
+.bar i{display:block;height:100%;width:0;background:#fff;transition:width .2s}
+#status:not(.jalan)+.bar{visibility:hidden}
+#bilahStatus .mono{font-family:var(--mono)}
+/* ===== Dialog ===== */
+dialog{border:1px solid var(--garis);background:var(--panel);color:var(--teks);box-shadow:var(--bayang);padding:0;min-width:380px;border-radius:3px}
+dialog::backdrop{background:rgba(10,15,25,.35)}
+dialog h2{margin:0;padding:8px 12px;font-size:13px;background:var(--panel2);border-bottom:1px solid var(--garis)}
+dialog .isiD{padding:12px}
+dialog table td{font-family:var(--huruf)}
+dialog .aksiD{display:flex;justify-content:flex-end;padding:8px 12px;border-top:1px solid var(--garis2)}
+dialog button{border:1px solid var(--garis);background:var(--kotak);border-radius:2px;padding:4px 14px;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
 </style>
 </head>
 <body>
-<header>
-  <h1>Pit Shell Optimization</h1>
-  <span class="catatan">Prototipe. Shell adalah hasil optimasi, bukan desain pit: belum ada bench, berm, jalan angkut, atau sudut geoteknik rinci.</span>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.5 4.5v8a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1H8L6.5 3h-4a1 1 0 0 0-1 1.5z"/></symbol>
+  <symbol id="i-buka" viewBox="0 0 16 16"><path d="M1.5 12.5V4a1 1 0 0 1 1-1h3.5L7.5 4.5h5a1 1 0 0 1 1 1V7"/><path d="M1.5 12.5 3.5 7.5h11l-2 5z"/></symbol>
+  <symbol id="i-simpan" viewBox="0 0 16 16"><path d="M2.5 2.5h9l2 2v9h-11z"/><path d="M5 2.5v3.5h5V2.5M5 13.5v-4h6v4"/></symbol>
+  <symbol id="i-baru" viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3M8 7.5v5M5.5 10h5"/></symbol>
+  <symbol id="i-unggah" viewBox="0 0 16 16"><path d="M8 10.5V2.5M5 5.5l3-3 3 3M2.5 10.5v3h11v-3"/></symbol>
+  <symbol id="i-unduh" viewBox="0 0 16 16"><path d="M8 2.5v8M5 7.5l3 3 3-3M2.5 10.5v3h11v-3"/></symbol>
+  <symbol id="i-jalan" viewBox="0 0 16 16"><path d="M4.5 2.5v11l9-5.5z" fill="currentColor"/></symbol>
+  <symbol id="i-wilayah" viewBox="0 0 16 16"><path d="M2.5 2.5h11v11h-11z" stroke-dasharray="2 2"/><path d="M6 6h4v4H6z"/></symbol>
+  <symbol id="i-hapus" viewBox="0 0 16 16"><path d="M2.5 2.5h11v11h-11z" stroke-dasharray="2 2"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5"/></symbol>
+  <symbol id="i-tema" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11a5.5 5.5 0 0 0 0-11z" fill="currentColor"/></symbol>
+  <symbol id="i-berkas" viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3"/></symbol>
+  <symbol id="i-bor" viewBox="0 0 16 16"><path d="M8 1.5v13"/><path d="M5.5 1.5h5"/><circle cx="8" cy="6" r="1.2" fill="currentColor"/><circle cx="8" cy="10.5" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-solid" viewBox="0 0 16 16"><path d="M8 1.5l6 3.5v6L8 14.5 2 11V5z"/><path d="M2 5l6 3.5L14 5M8 8.5v6"/></symbol>
+  <symbol id="i-permukaan" viewBox="0 0 16 16"><path d="M1.5 11l3-4 3 2.5 3-5 4 6.5"/><path d="M1.5 14h13"/></symbol>
+  <symbol id="i-garis" viewBox="0 0 16 16"><path d="M2 13l4-6 4 3 4-8"/></symbol>
+  <symbol id="i-param" viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/><circle cx="6" cy="4" r="1.5" fill="var(--panel)"/><circle cx="10.5" cy="8" r="1.5" fill="var(--panel)"/><circle cx="5" cy="12" r="1.5" fill="var(--panel)"/></symbol>
+  <symbol id="i-hasil" viewBox="0 0 16 16"><path d="M8 2l6 3-6 3-6-3z"/><path d="M2 8l6 3 6-3M2 11l6 3 6-3"/></symbol>
+  <symbol id="i-shell" viewBox="0 0 16 16"><path d="M1.5 4.5l3 7h7l3-7"/><path d="M4 8h8"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 16 16"><path d="M2.5 2.5h11v11h-11zM2.5 6.2h11M2.5 9.8h11M6.2 2.5v11M9.8 2.5v11"/></symbol>
+  <symbol id="i-peta" viewBox="0 0 16 16"><path d="M1.5 3.5l4-1.5 5 2 4-1.5v10l-4 1.5-5-2-4 1.5z"/><path d="M5.5 2v10M10.5 4v10"/></symbol>
+  <symbol id="i-penampang" viewBox="0 0 16 16"><path d="M1.5 6l3-2 3 1.5 3-2 4 1.5"/><path d="M1.5 14h13M1.5 6v8M14.5 5v9"/><path d="M5 9h6v3H5z"/></symbol>
+  <symbol id="i-bagi" viewBox="0 0 16 16"><path d="M2.5 2.5h11v11h-11zM2.5 8h11"/></symbol>
+  <symbol id="i-grafik" viewBox="0 0 16 16"><path d="M2.5 13.5h11M4 13V8M7 13V5M10 13V9M13 13V3"/></symbol>
+  <symbol id="i-log" viewBox="0 0 16 16"><path d="M3.5 2.5h9v11h-9zM5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></symbol>
+</svg>
+
+<div id="bilahAtas">
+  <div class="logo"><svg class="ik"><use href="#i-shell"/></svg><span>Pit Shell Optimization</span></div>
+  <nav id="menubar" aria-label="Menu utama">
+    <div class="mn" style="display:inline-block"><button type="button" aria-haspopup="true">Berkas</button>
+      <ul class="mn-isi" role="menu">
+        <li data-aksi="baru"><svg class="ik"><use href="#i-baru"/></svg>Proyek baru<kbd>Ctrl+N</kbd></li>
+        <li data-aksi="buka"><svg class="ik"><use href="#i-buka"/></svg>Buka proyek…<kbd>Ctrl+O</kbd></li>
+        <li data-aksi="simpan"><svg class="ik"><use href="#i-simpan"/></svg>Simpan proyek (.owproj)<kbd>Ctrl+S</kbd></li>
+        <li class="sep"></li>
+        <li data-aksi="muatParam"><svg class="ik"><use href="#i-unggah"/></svg>Muat parameter (JSON)…</li>
+        <li data-aksi="simpanParam"><svg class="ik"><use href="#i-unduh"/></svg>Simpan parameter (JSON)</li>
+        <li class="sep"></li>
+        <li class="sub" data-butuh="hasil">Ekspor shell terpilih
+          <ul class="mn-isi">
+            <li data-aksi="eStr">Permukaan shell (STR + DTM Surpac)</li>
+            <li data-aksi="eOutline">Outline crest &amp; lantai (STR)</li>
+            <li class="sep"></li>
+            <li data-aksi="eBlok">Blok tergali (CSV)</li>
+            <li data-aksi="eRingkas">Ringkasan shell (CSV)</li>
+          </ul></li>
+      </ul></div>
+    <div class="mn" style="display:inline-block"><button type="button" aria-haspopup="true">Data</button>
+      <ul class="mn-isi" role="menu">
+        <li class="sub">Sumber data
+          <ul class="mn-isi">
+            <li data-nilai="sumber=proyek">Data proyek (bor + wireframe)</li>
+            <li data-nilai="sumber=sintetis">Model sintetis (fiktif)</li>
+            <li data-nilai="sumber=csv">Impor CSV block model</li>
+          </ul></li>
+        <li class="sep"></li>
+        <li class="sub">Bor GC
+          <ul class="mn-isi">
+            <li data-impor="collarGC">Collar (CSV)…</li><li data-impor="surveyGC">Survey (CSV)…</li><li data-impor="assayGC">Assay (CSV)…</li>
+          </ul></li>
+        <li class="sub">Bor EXP
+          <ul class="mn-isi">
+            <li data-impor="collarEXP">Collar (CSV)…</li><li data-impor="surveyEXP">Survey (CSV)…</li><li data-impor="assayEXP">Assay (CSV)…</li>
+          </ul></li>
+        <li class="sub">Wireframe
+          <ul class="mn-isi">
+            <li data-impor="wfGC">Wireframe GC (.str + .dtm)…</li><li data-impor="wfEXP">Wireframe EXP (.str + .dtm)…</li>
+          </ul></li>
+        <li class="sub">Permukaan
+          <ul class="mn-isi">
+            <li data-impor="dtmTopo">Topografi (.str + .dtm)…</li><li data-impor="dtmPit">Pit final / eksisting (.str + .dtm)…</li>
+          </ul></li>
+        <li data-impor="strKoridor">Koridor vein (polyline STR)…</li>
+        <li data-impor="strWilayah">Poligon wilayah (STR)…</li>
+        <li data-impor="csvBM">Block model CSV…</li>
+      </ul></div>
+    <div class="mn" style="display:inline-block"><button type="button" aria-haspopup="true">Model</button>
+      <ul class="mn-isi" role="menu">
+        <li data-grup="Block model"><svg class="ik"><use href="#i-grid"/></svg>Block model…</li>
+        <li data-grup="Data bor &amp; wireframe"><svg class="ik"><use href="#i-bor"/></svg>Data bor &amp; wireframe…</li>
+        <li data-grup="Estimasi kadar">Estimasi kadar…</li>
+        <li data-grup="Vein konseptual">Vein konseptual…</li>
+        <li data-grup="Permukaan"><svg class="ik"><use href="#i-permukaan"/></svg>Permukaan…</li>
+        <li class="sep"></li>
+        <li data-grup="*"><svg class="ik"><use href="#i-param"/></svg>Semua parameter</li>
+      </ul></div>
+    <div class="mn" style="display:inline-block"><button type="button" aria-haspopup="true">Optimasi</button>
+      <ul class="mn-isi" role="menu">
+        <li data-aksi="jalan"><svg class="ik"><use href="#i-jalan"/></svg>Jalankan optimasi<kbd>F5</kbd></li>
+        <li class="sep"></li>
+        <li class="sub">Jenis optimasi
+          <ul class="mn-isi">
+            <li data-nilai="mode=ultimate">Ultimate pit (satu harga)</li>
+            <li data-nilai="mode=bersarang">Shell bersarang (revenue factor)</li>
+            <li data-nilai="mode=pushback">Pushback dengan lantai minimum</li>
+          </ul></li>
+        <li data-grup="Mode optimasi">Parameter optimasi…</li>
+        <li data-grup="Ekonomi">Ekonomi…</li>
+        <li data-grup="Lereng">Lereng…</li>
+        <li class="sep"></li>
+        <li class="sub">Wilayah
+          <ul class="mn-isi">
+            <li data-aksi="wilayah"><svg class="ik"><use href="#i-wilayah"/></svg>Gambar persegi di peta</li>
+            <li data-impor="strWilayah">Impor poligon STR…</li>
+            <li data-aksi="hapusWilayah"><svg class="ik"><use href="#i-hapus"/></svg>Hapus wilayah</li>
+          </ul></li>
+      </ul></div>
+    <div class="mn" style="display:inline-block"><button type="button" aria-haspopup="true">Tampilan</button>
+      <ul class="mn-isi" role="menu">
+        <li class="sub">Viewport
+          <ul class="mn-isi">
+            <li data-vp="bagi">Peta + penampang<kbd>Ctrl+1</kbd></li>
+            <li data-vp="peta">Peta denah<kbd>Ctrl+2</kbd></li>
+            <li data-vp="penampang">Penampang<kbd>Ctrl+3</kbd></li>
+            <li data-vp="grafik">Grafik shell<kbd>Ctrl+4</kbd></li>
+            <li data-vp="log">Catatan proses<kbd>Ctrl+5</kbd></li>
+          </ul></li>
+        <li class="sub">Lapisan peta
+          <ul class="mn-isi">
+            <li data-lapisan="topo">Topografi</li><li data-lapisan="kadar">Kadar tertinggi per kolom</li><li data-lapisan="shell">Dasar shell terpilih</li>
+          </ul></li>
+        <li class="sep"></li>
+        <li class="sub">Tema
+          <ul class="mn-isi">
+            <li data-tema="terang">Terang</li><li data-tema="gelap">Gelap</li>
+          </ul></li>
+        <li class="sep"></li>
+        <li data-panel="kiri">Project tree</li>
+        <li data-panel="kanan">Panel properti &amp; data</li>
+      </ul></div>
+    <div class="mn" style="display:inline-block"><button type="button" aria-haspopup="true">Bantuan</button>
+      <ul class="mn-isi" role="menu">
+        <li data-aksi="pintasan">Pintasan papan ketik</li>
+        <li data-aksi="tentang">Tentang Pit Shell Optimization</li>
+      </ul></div>
+  </nav>
+  <span class="namaPrj" id="namaPrj">Proyek baru</span>
+</div>
+
+<div id="bilahAlat" role="toolbar" aria-label="Bilah alat">
+  <button id="bBaru" type="button" title="Proyek baru (Ctrl+N)"><svg class="ik"><use href="#i-baru"/></svg></button>
+  <button id="bBukaPrj" type="button" title="Buka proyek .owproj (Ctrl+O)"><svg class="ik"><use href="#i-buka"/></svg></button>
+  <button id="bSimpanPrj" type="button" title="Simpan proyek .owproj (Ctrl+S)"><svg class="ik"><use href="#i-simpan"/></svg></button>
+  <span class="pisah"></span>
+  <button id="bMuat" type="button" title="Muat parameter (JSON)"><svg class="ik"><use href="#i-unggah"/></svg>Parameter</button>
+  <button id="bSimpan" type="button" title="Simpan parameter (JSON)"><svg class="ik"><use href="#i-unduh"/></svg>Parameter</button>
+  <span class="pisah"></span>
+  <button id="bJalan" type="button" class="utama" title="Jalankan optimasi (F5)"><svg class="ik"><use href="#i-jalan"/></svg>Jalankan optimasi</button>
+  <span class="pisah"></span>
+  <button id="bWilayah" type="button" aria-pressed="false" title="Gambar persegi wilayah: seret di peta"><svg class="ik"><use href="#i-wilayah"/></svg>Wilayah</button>
+  <button id="bHapusWilayah" type="button" title="Hapus wilayah"><svg class="ik"><use href="#i-hapus"/></svg></button>
   <div class="kanan">
-    <button id="bBukaPrj" type="button">Buka proyek</button>
-    <button id="bSimpanPrj" type="button">Simpan proyek (.owproj)</button>
-    <button id="bMuat" type="button">Muat parameter</button>
-    <button id="bSimpan" type="button">Simpan parameter</button>
-    <button id="bJalan" type="button" class="utama">Jalankan optimasi</button>
+    <button id="bTema" type="button" title="Ganti tema terang / gelap"><svg class="ik"><use href="#i-tema"/></svg></button>
   </div>
   <input id="fParam" type="file" accept=".json" hidden>
   <input id="fPrj" type="file" accept=".owproj" hidden>
-</header>
-<main>
-  <aside id="rel" aria-label="Parameter"></aside>
-  <section id="tengah">
-    <div class="vp">
-      <div class="alat">
-        <b>Peta</b>
-        <label>Lapisan <select id="lapisan">
-          <option value="topo">Topografi</option>
-          <option value="kadar">Kadar tertinggi per kolom</option>
-          <option value="shell" selected>Dasar shell terpilih</option>
-        </select></label>
-        <button id="bWilayah" type="button" aria-pressed="false" title="Seret di peta untuk menggambar persegi wilayah">Gambar wilayah</button>
-        <button id="bHapusWilayah" type="button">Hapus wilayah</button>
-        <span id="infoPeta"></span>
-      </div>
-      <canvas id="cPeta" aria-label="Peta rencana"></canvas>
-      <div class="legenda" id="legPeta"></div>
+</div>
+
+<main id="kerja">
+  <section class="panel" id="pTree" aria-label="Project tree">
+    <div class="kepala">Project tree</div>
+    <div id="tree" role="tree"></div>
+  </section>
+  <div class="geser" data-sisi="kiri" title="Seret untuk mengubah lebar"></div>
+  <section id="tengah" aria-label="Viewport">
+    <div id="tabVp" role="tablist">
+      <button type="button" role="tab" data-vp="bagi" aria-selected="true"><svg class="ik"><use href="#i-bagi"/></svg>Peta + penampang</button>
+      <button type="button" role="tab" data-vp="peta" aria-selected="false"><svg class="ik"><use href="#i-peta"/></svg>Peta denah</button>
+      <button type="button" role="tab" data-vp="penampang" aria-selected="false"><svg class="ik"><use href="#i-penampang"/></svg>Penampang</button>
+      <button type="button" role="tab" data-vp="grafik" aria-selected="false"><svg class="ik"><use href="#i-grafik"/></svg>Grafik shell</button>
+      <button type="button" role="tab" data-vp="log" aria-selected="false"><svg class="ik"><use href="#i-log"/></svg>Catatan proses</button>
     </div>
-    <div class="vp">
-      <div class="alat">
-        <b>Penampang</b>
-        <label>Arah <select id="arah"><option value="ew">Barat–Timur</option><option value="ns">Selatan–Utara</option></select></label>
-        <input id="posisi" type="range" min="0" max="10" value="5" aria-label="Posisi penampang">
-        <span id="infoPenampang"></span>
-        <label>Eksagerasi vertikal <input id="vex" type="number" min="0.2" max="10" step="0.1" value="1" style="width:56px"></label>
+    <div id="vpIsi" data-tampil="bagi">
+      <div class="vp" id="vpPeta">
+        <div class="alat">
+          <b>Peta denah</b>
+          <label>Lapisan <select id="lapisan">
+            <option value="topo">Topografi</option>
+            <option value="kadar">Kadar tertinggi per kolom</option>
+            <option value="shell" selected>Dasar shell terpilih</option>
+          </select></label>
+          <span class="info" id="infoPeta"></span>
+        </div>
+        <canvas id="cPeta" aria-label="Peta denah"></canvas>
+        <div class="legenda" id="legPeta"></div>
       </div>
-      <canvas id="cPenampang" aria-label="Penampang"></canvas>
-      <div class="legenda" id="legPenampang"></div>
+      <div class="vp" id="vpPenampang">
+        <div class="alat">
+          <b>Penampang</b>
+          <label>Arah <select id="arah"><option value="ew">Barat–Timur</option><option value="ns">Selatan–Utara</option></select></label>
+          <input id="posisi" type="range" min="0" max="10" value="5" aria-label="Posisi penampang">
+          <label>Eksagerasi V <input id="vex" type="number" min="0.2" max="10" step="0.1" value="1" style="width:56px"></label>
+          <span class="info" id="infoPenampang"></span>
+        </div>
+        <canvas id="cPenampang" aria-label="Penampang"></canvas>
+        <div class="legenda" id="legPenampang"></div>
+      </div>
+      <div class="pane" id="paneGrafik">
+        <div class="alat"><b>Tonase dan nilai per shell</b>
+          <div class="kunci"><span><i style="background:var(--g-ore)"></i>Ore</span><span><i style="background:var(--g-waste)"></i>Waste</span><span><i style="background:#C78A00;height:3px;vertical-align:3px"></i>Nilai pada harga dasar</span></div></div>
+        <canvas id="grafik" aria-label="Grafik tonase dan nilai per shell"></canvas>
+      </div>
+      <div class="pane" id="paneLog">
+        <div class="alat"><b>Catatan proses</b></div>
+        <pre id="log"></pre>
+      </div>
     </div>
   </section>
-  <aside id="hasil" aria-label="Hasil">
-    <div>
-      <div id="status" class="status">Atur parameter di kiri, lalu jalankan optimasi.</div>
-      <div class="bar"><i id="barIsi"></i></div>
+  <div class="geser" data-sisi="kanan" title="Seret untuk mengubah lebar"></div>
+  <section class="panel" id="pProp" aria-label="Properti dan data">
+    <div class="kepala" role="tablist">
+      <button type="button" class="tab" role="tab" data-tab="prop" aria-selected="true">Properti</button>
+      <button type="button" class="tab" role="tab" data-tab="data" aria-selected="false">Data</button>
     </div>
-    <div>
-      <h2>Shell</h2>
-      <div class="gulir"><table id="tShell"><thead></thead><tbody></tbody></table></div>
-      <p class="bantu">Klik baris untuk menampilkan shell itu di peta dan untuk ekspor.</p>
-    </div>
-    <div>
-      <h2>Tonase per shell</h2>
-      <canvas id="grafik" aria-label="Grafik tonase dan nilai per shell"></canvas>
-      <div class="kunci"><span><i style="background:#0E6B73"></i>Ore</span><span><i style="background:#B9C3C1"></i>Waste</span><span><i style="background:#C78A00;height:3px;vertical-align:3px"></i>Nilai pada harga dasar</span></div>
-    </div>
-    <div id="blokKandidat" hidden>
-      <h2>Kandidat lantai pushback</h2>
-      <div class="gulir"><table id="tKand"><thead></thead><tbody></tbody></table></div>
-    </div>
-    <div>
-      <h2>Ekspor</h2>
-      <div class="tombol">
-        <button id="eStr" type="button" disabled>Permukaan shell (STR + DTM Surpac)</button>
-        <button id="eOutline" type="button" disabled>Outline crest &amp; lantai (STR)</button>
-        <button id="eBlok" type="button" disabled>Blok tergali (CSV)</button>
-        <button id="eRingkas" type="button" disabled>Ringkasan shell (CSV)</button>
+    <div class="badan">
+      <div id="tabProp">
+        <div class="judulProp"><svg class="ik"><use href="#i-param"/></svg><span id="judulProp">Block model</span></div>
+        <div id="rel" class="satu" aria-label="Parameter"></div>
+      </div>
+      <div id="tabData" hidden>
+        <div class="blokData"><h4>Block model</h4><div class="isiData"><dl class="ringkas" id="ringkasModel"></dl></div></div>
+        <div class="blokData"><h4>Berkas data</h4><div class="isiData"><dl class="ringkas" id="ringkasBerkas"></dl></div></div>
+        <div class="blokData" id="blokShell"><h4>Shell</h4><div class="isiData">
+          <div class="gulir"><table id="tShell"><thead></thead><tbody></tbody></table></div>
+          <p class="bantu" style="padding:4px 0 0">Klik baris untuk menampilkan shell di peta dan untuk ekspor.</p></div></div>
+        <div class="blokData" id="blokKandidat" hidden><h4>Kandidat lantai pushback</h4><div class="isiData">
+          <div class="gulir"><table id="tKand"><thead></thead><tbody></tbody></table></div></div></div>
+        <div class="blokData"><h4>Ekspor shell terpilih</h4><div class="isiData tombol">
+          <button id="eStr" type="button" disabled><svg class="ik"><use href="#i-permukaan"/></svg>Permukaan shell (STR + DTM Surpac)</button>
+          <button id="eOutline" type="button" disabled><svg class="ik"><use href="#i-garis"/></svg>Outline crest &amp; lantai (STR)</button>
+          <button id="eBlok" type="button" disabled><svg class="ik"><use href="#i-grid"/></svg>Blok tergali (CSV)</button>
+          <button id="eRingkas" type="button" disabled><svg class="ik"><use href="#i-berkas"/></svg>Ringkasan shell (CSV)</button>
+        </div></div>
+        <p class="peringatan">Shell adalah hasil optimasi, bukan desain pit: belum ada bench, berm, jalan angkut, atau sudut geoteknik rinci.</p>
       </div>
     </div>
-    <div>
-      <h2>Catatan proses</h2>
-      <pre id="log"></pre>
-    </div>
-  </aside>
+  </section>
 </main>
+
+<footer id="bilahStatus">
+  <span id="status" class="status">Atur parameter di panel Properti, lalu jalankan optimasi (F5).</span>
+  <span class="bar" aria-label="Kemajuan"><i id="barIsi"></i></span>
+  <span class="mono" id="infoKursor">X – · Y –</span>
+  <span id="infoTema">Tema terang</span>
+</footer>
+
+<dialog id="dlg"><h2 id="dlgJudul"></h2><div class="isiD" id="dlgIsi"></div><div class="aksiD"><button type="button" onclick="this.closest('dialog').close()">Tutup</button></div></dialog>
 
 <script>/*SQ-OW-BEGIN*/ /* sql.js 1.13.0 (MIT, https://github.com/sql-js/sql.js) -- SQLite (WebAssembly) untuk file proyek
    Ore Works .owproj. DIBUAT OTOMATIS oleh tools/vendor/buat_sqljs.py; jangan disunting. Isi pustaka & WASM tidak diubah.
@@ -548,12 +835,13 @@ const nilai={}; const berkas={}; let csvBM=null; // {kolom:[], baris:[[...]]}
 SKEMA.forEach(g=>g.item.forEach(it=>{if('def' in it) nilai[it.id]=it.def;}));
 nilai.peta={x:'',y:'',z:'',kadar:'',dens:'',frac:''};
 
+let grupAktif='Block model';
 function bangunFormulir(){
-  const rel=$('#rel'); const terbuka={}; rel.querySelectorAll('details').forEach(d=>terbuka[d.dataset.grup]=d.open);
+  const rel=$('#rel');
   rel.innerHTML='';
   SKEMA.forEach(g=>{
-    const d=document.createElement('details'); d.dataset.grup=g.grup; d.open=g.grup in terbuka?terbuka[g.grup]:!!g.buka;
-    d.innerHTML=`<summary>${g.grup}</summary>`; const isi=document.createElement('div'); isi.className='isi'; d.appendChild(isi);
+    const d=document.createElement('section'); d.className='pgrup'; d.dataset.grup=g.grup;
+    d.innerHTML=`<h3>${g.grup}</h3>`; const isi=document.createElement('div'); isi.className='isi'; d.appendChild(isi);
     g.item.forEach(it=>{
       if(it.tampil&&!it.tampil(nilai)) return;
       if(it.tipe==='teks'){const p=document.createElement('p');p.className='bantu';p.textContent=it.isi;isi.appendChild(p);return;}
@@ -592,6 +880,7 @@ function bangunFormulir(){
     });
     if(isi.children.length) rel.appendChild(d);
   });
+  terapkanGrup();
 }
 const GRUP_MODEL=['Block model','Data bor & wireframe','Estimasi kadar','Vein konseptual','Permukaan'];
 function formPetaKolom(){
@@ -1294,7 +1583,7 @@ async function jalankanOptimasi(){
     else{HASIL=m.h;HASIL.param=p;$('#barIsi').style.width='100%';$('#bJalan').disabled=false;
       shellPilih=HASIL.shell.length?HASIL.shell.length-1:-1;
       const ringkas=HASIL.shell.length?`${HASIL.shell.length} shell`:'tidak ada shell yang memenuhi syarat';
-      setStatus(`Selesai dalam ${fmt(HASIL.detik,1)} detik: ${ringkas}.`);
+      setStatus(`Selesai dalam ${fmt(HASIL.detik,1)} detik: ${ringkas}.`); if(HASIL.shell.length) pilihTabKanan('data');
       log(`Selesai ${fmt(HASIL.detik,1)} s; ${fmt(HASIL.simpul)} simpul, ${HASIL.jmlBusur} pola busur, cut-off ${fmt(HASIL.cutoff,3)}${HASIL.jmlSolve?`, ${HASIL.jmlSolve} kali min-cut`:''}.`);
       if(p.mode==='pushback'&&!HASIL.shell.length){const srMin=Math.min(...HASIL.kandidat.map(k=>k.st.sr));
         const t=HASIL.kandidat.length?`Tidak ada kandidat lantai dengan SR di bawah ${p.srMaks}. SR terendah yang ditemukan ${fmt(srMin,1)}; naikkan SR maksimum atau ubah wilayah dan lebar lantai.`:'Tidak ada calon lantai yang memenuhi lebar minimum. Perkecil lebar lantai atau perluas wilayah.';
@@ -1320,34 +1609,36 @@ function isiTabel(){
   const b=t.tBodies[0]; b.innerHTML='';
   ['eStr','eOutline','eBlok','eRingkas'].forEach(id=>$('#'+id).disabled=!(HASIL&&HASIL.shell.length));
   $('#blokKandidat').hidden=!(HASIL&&HASIL.kandidat&&HASIL.kandidat.length);
+  bangunTree(); if(!$('#tabData').hidden) isiRingkasan();
   if(!HASIL){gambarGrafik();return;}
   const pg=SAT_HARGA[HASIL.param.satHarga];
   HASIL.shell.forEach((s,x)=>{const tr=document.createElement('tr'); if(x===shellPilih) tr.className='pilih'; if(s.st.nilaiDasar<0) tr.classList.add('negatif');
     tr.innerHTML=`<td>${s.label}</td><td>${fmt(s.st.tot/1e3)}</td><td>${fmt(s.st.ore/1e3,1)}</td><td>${fmt(s.st.kadar,2)}</td><td>${fmt(s.st.logamGram/pg)}</td><td>${fmt(s.st.sr,1)}</td><td>${fmt(s.st.nilaiDasar/1e6,2)}</td>`;
-    tr.title=s.st.nilaiDasar<0?'Nilai negatif pada harga dasar':''; tr.onclick=()=>{shellPilih=x;isiTabel();gambarSemua();}; b.appendChild(tr);});
+    tr.title=s.st.nilaiDasar<0?'Nilai negatif pada harga dasar':''; tr.onclick=()=>{shellPilih=x;simpulPilih='shell:'+x;isiTabel();gambarSemua();}; b.appendChild(tr);});
   if(HASIL.kandidat&&HASIL.kandidat.length){
     const tk=$('#tKand'); tk.tHead.innerHTML=`<tr><th>RL lantai</th><th>Sel</th><th>Total kt</th><th>Ore kt</th><th>SR ${srS}</th><th>Nilai juta USD</th></tr>`;
     tk.tBodies[0].innerHTML=HASIL.kandidat.slice(0,60).map(k=>`<tr class="${k.st.nilaiDasar<0?'negatif':''}"><td>${fmt(k.rl,1)}${k.takLayak?' (tak layak)':''}</td><td>${k.sel}</td><td>${fmt(k.st.tot/1e3)}</td><td>${fmt(k.st.ore/1e3,1)}</td><td>${fmt(k.st.sr,1)}</td><td>${fmt(k.st.nilaiDasar/1e6,2)}</td></tr>`).join('');
   }
   gambarGrafik();
 }
+const K=n=>getComputedStyle(document.documentElement).getPropertyValue('--'+n).trim();
 function siapKanvas(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;cv.width=Math.max(1,Math.round(r.width*d));cv.height=Math.max(1,Math.round(r.height*d));const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);return [g,r.width,r.height];}
 function gambarGrafik(){
   const [g,W,H]=siapKanvas($('#grafik')); g.clearRect(0,0,W,H);
-  g.font='11px '+getComputedStyle(document.body).fontFamily; g.fillStyle='#5B6870';
+  g.font='11px '+getComputedStyle(document.body).fontFamily; g.fillStyle=K('g-teks');
   if(!HASIL||!HASIL.shell.length){g.fillText('Belum ada hasil.',10,20);return;}
   const S=HASIL.shell, m={l:44,r:44,t:12,b:22}, w=W-m.l-m.r, h=H-m.t-m.b;
   const maksT=Math.max(...S.map(s=>s.st.tot))||1, vs=S.map(s=>s.st.nilaiDasar), vmin=Math.min(0,...vs), vmax=Math.max(0,...vs)||1;
   const bw=w/S.length;
   S.forEach((s,x)=>{const X=m.l+x*bw+bw*.15, BW=bw*.7, ht=h*s.st.tot/maksT, ho=h*s.st.ore/maksT;
-    g.fillStyle='#B9C3C1'; g.fillRect(X,m.t+h-ht,BW,ht); g.fillStyle='#0E6B73'; g.fillRect(X,m.t+h-ho,BW,ho);
-    if(x===shellPilih){g.strokeStyle='#1D2730';g.lineWidth=1.5;g.strokeRect(X,m.t+h-ht,BW,ht);}
-    g.fillStyle='#5B6870'; g.textAlign='center'; g.fillText(String(s.rf!==1||HASIL.param.mode==='bersarang'?s.rf:''),X+BW/2,H-6);});
+    g.fillStyle=K('g-waste'); g.fillRect(X,m.t+h-ht,BW,ht); g.fillStyle=K('g-ore'); g.fillRect(X,m.t+h-ho,BW,ho);
+    if(x===shellPilih){g.strokeStyle=K('g-pilih');g.lineWidth=1.5;g.strokeRect(X,m.t+h-ht,BW,ht);}
+    g.fillStyle=K('g-teks'); g.textAlign='center'; g.fillText(String(s.rf!==1||HASIL.param.mode==='bersarang'?s.rf:''),X+BW/2,H-6);});
   const yv=v=>m.t+h-(v-vmin)/(vmax-vmin)*h;
   g.strokeStyle='#C78A00';g.lineWidth=2;g.beginPath();S.forEach((s,x)=>{const X=m.l+x*bw+bw/2;x?g.lineTo(X,yv(vs[x])):g.moveTo(X,yv(vs[x]));});g.stroke();
   S.forEach((s,x)=>{g.fillStyle='#C78A00';g.beginPath();g.arc(m.l+x*bw+bw/2,yv(vs[x]),3,0,7);g.fill();});
-  g.textAlign='left';g.fillStyle='#5B6870';g.fillText(`${fmt(maksT/1e3)} kt`,2,m.t+8);g.fillText('0',2,m.t+h);
-  g.textAlign='right';g.fillStyle='#8A6000';g.fillText(`${fmt(vmax/1e6,1)} jt`,W-2,m.t+8);g.fillText(`${fmt(vmin/1e6,1)} jt`,W-2,m.t+h);
+  g.textAlign='left';g.fillStyle=K('g-teks');g.fillText(`${fmt(maksT/1e3)} kt`,2,m.t+8);g.fillText('0',2,m.t+h);
+  g.textAlign='right';g.fillStyle=K('g-nilai');g.fillText(`${fmt(vmax/1e6,1)} jt`,W-2,m.t+8);g.fillText(`${fmt(vmin/1e6,1)} jt`,W-2,m.t+h);
 }
 
 /* ============================================================
@@ -1357,14 +1648,15 @@ function rampKadar(t){ // biru tua → hijau → kuning pucat
   const st=[[0,[44,74,122]],[0.35,[33,145,140]],[0.7,[122,196,92]],[1,[246,232,140]]];
   t=Math.max(0,Math.min(1,t)); for(let i=1;i<st.length;i++) if(t<=st[i][0]){const [a,ca]=st[i-1],[b,cb]=st[i],u=(t-a)/(b-a);return `rgb(${ca.map((v,x)=>Math.round(v+(cb[x]-v)*u)).join(',')})`;}
   return 'rgb(246,232,140)';}
+function rampTopo(t){const a=K('kv-topoA').split(',').map(Number),b=K('kv-topoB').split(',').map(Number);return `rgb(${a.map((v,x)=>Math.round(v+(b[x]-v)*t)).join(',')})`;}
 function rampShell(t,n){ // kuning survei → jingga
   const a=[242,194,48],b=[232,112,40]; const u=n>1?t/(n-1):0; return `rgb(${a.map((v,x)=>Math.round(v+(b[x]-v)*u)).join(',')})`;}
 let geomPeta=null;
 function gambarSemua(){gambarPeta();gambarPenampang();}
 function gambarPeta(){
-  const cv=$('#cPeta'); const [g,W,H]=siapKanvas(cv); g.fillStyle='#1B2328'; g.fillRect(0,0,W,H);
+  const cv=$('#cPeta'); const [g,W,H]=siapKanvas(cv); g.fillStyle=K('kv-latar'); g.fillRect(0,0,W,H);
   const leg=$('#legPeta');
-  if(!MODEL){g.fillStyle='#8FA0A8';g.font='13px '+getComputedStyle(document.body).fontFamily;g.fillText('Model belum dibentuk. Tekan Jalankan optimasi, atau ubah parameter lalu jalankan.',16,28);leg.textContent='';return;}
+  if(!MODEL){g.fillStyle=K('kv-teks2');g.font='13px '+getComputedStyle(document.body).fontFamily;g.fillText('Model belum dibentuk. Tekan Jalankan optimasi, atau ubah parameter lalu jalankan.',16,28);leg.textContent='';return;}
   const M=MODEL, C=M.nx*M.ny; const cs=Math.min((W-20)/(M.nx*M.dx),(H-20)/(M.ny*M.dy)); const ox=(W-M.nx*M.dx*cs)/2, oy=(H-M.ny*M.dy*cs)/2;
   geomPeta={cs,ox,oy}; const cw=M.dx*cs, ch=M.dy*cs;
   const lap=$('#lapisan').value; const sh=HASIL&&shellPilih>=0?HASIL.shell[shellPilih]:null;
@@ -1374,23 +1666,23 @@ function gambarPeta(){
   else if(sh){for(let c=0;c<C;c++){for(let k=0;k<M.nz;k++) if(sh.mask[c+C*k]){arr[c]=M.z0+k*M.dz;break;}}judul=`Dasar ${sh.label} (RL)`;}
   for(const v of arr) if(Number.isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v);}
   for(let j=0;j<M.ny;j++)for(let i=0;i<M.nx;i++){const c=i+M.nx*j, v=arr[c]; const X=ox+i*cw, Y=oy+(M.ny-1-j)*ch;
-    if(Number.isFinite(v)){const t=hi>lo?(v-lo)/(hi-lo):.5; g.fillStyle=lap==='kadar'?rampKadar(t):(lap==='topo'?`rgb(${Math.round(60+120*t)},${Math.round(72+110*t)},${Math.round(78+90*t)})`:rampKadar(1-t));}
-    else g.fillStyle=lap==='shell'?'#26313800':'#2A353C';
+    if(Number.isFinite(v)){const t=hi>lo?(v-lo)/(hi-lo):.5; g.fillStyle=lap==='kadar'?rampKadar(t):(lap==='topo'?rampTopo(t):rampKadar(1-t));}
+    else g.fillStyle=lap==='shell'?'rgba(0,0,0,0)':K('kv-kosong');
     if(Number.isFinite(v)||lap!=='shell') g.fillRect(X,Y,cw+.5,ch+.5);}
   // garis pit eksisting (kolom terbuka) bila ada
-  if(M.pit){g.strokeStyle='#9DB0B8';g.lineWidth=1;g.setLineDash([3,3]);garisBatas(g,c=>M.pit[c]<M.topo[c]-1e-6,M,ox,oy,cw,ch);g.setLineDash([]);}
+  if(M.pit){g.strokeStyle=K('kv-pit');g.lineWidth=1;g.setLineDash([3,3]);garisBatas(g,c=>M.pit[c]<M.topo[c]-1e-6,M,ox,oy,cw,ch);g.setLineDash([]);}
   if(M.koridor){g.save();g.strokeStyle='#E879F9';g.lineWidth=1.5;g.setLineDash([2,3]);g.beginPath();M.koridor.forEach(([x,y],i)=>{const [X,Y]=dunia2layar(x,y);i?g.lineTo(X,Y):g.moveTo(X,Y);});g.stroke();g.restore();}
-  if(M.lubang){for(const h of M.lubang){const [X,Y]=dunia2layar(h.x,h.y);g.fillStyle=h.set==='GC'?'#E6ECEE':'#7FD3D9';g.fillRect(X-1.5,Y-1.5,3,3);}}
+  if(M.lubang){for(const h of M.lubang){const [X,Y]=dunia2layar(h.x,h.y);g.fillStyle=h.set==='GC'?K('kv-gc'):K('kv-exp');g.fillRect(X-1.5,Y-1.5,3,3);}}
   if(sh){g.strokeStyle='#F2C230';g.lineWidth=2;garisBatas(g,c=>{for(let k=0;k<M.nz;k++) if(sh.mask[c+C*k]) return true; return false;},M,ox,oy,cw,ch);}
-  if(wilayah){g.strokeStyle='#7FD3D9';g.lineWidth=1.5;g.setLineDash([6,4]);
+  if(wilayah){g.strokeStyle=K('kv-wilayah');g.lineWidth=1.5;g.setLineDash([6,4]);
     if(wilayah.P){g.beginPath();wilayah.P.forEach(([x,y],i)=>{const [X,Y]=dunia2layar(x,y);i?g.lineTo(X,Y):g.moveTo(X,Y);});g.closePath();g.stroke();}
     else{const a=dunia2layar(wilayah.x1,wilayah.y2),b=dunia2layar(wilayah.x2,wilayah.y1);g.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);}
     g.setLineDash([]);}
   // garis penampang
-  const pos=+$('#posisi').value; g.strokeStyle='rgba(255,255,255,.55)'; g.lineWidth=1; g.beginPath();
+  const pos=+$('#posisi').value; g.strokeStyle=K('kv-garisP'); g.lineWidth=1; g.beginPath();
   if($('#arah').value==='ew'){const Y=oy+(M.ny-1-pos+.5)*ch;g.moveTo(ox,Y);g.lineTo(ox+M.nx*cw,Y);}else{const X=ox+(pos+.5)*cw;g.moveTo(X,oy);g.lineTo(X,oy+M.ny*ch);} g.stroke();
   // panah utara
-  g.fillStyle='#C8D2D6';g.font='11px '+getComputedStyle(document.body).fontFamily;g.fillText('U ↑',W-30,16);
+  g.fillStyle=K('kv-teks');g.font='11px '+getComputedStyle(document.body).fontFamily;g.fillText('U ↑',W-30,16);
   leg.textContent=Number.isFinite(lo)?`${judul}: ${fmt(lo,lap==='kadar'?2:0)} – ${fmt(hi,lap==='kadar'?2:0)}`:(lap==='shell'?'Pilih atau buat shell untuk melihat dasarnya.':'');
   $('#infoPeta').textContent=`${M.nx}×${M.ny}×${M.nz} blok, ${M.dx}×${M.dy}×${M.dz} m`;
 }
@@ -1403,7 +1695,7 @@ function dunia2layar(x,y){const M=MODEL,{cs,ox,oy}=geomPeta;return [ox+(x-M.x0)*
 function layar2dunia(X,Y){const M=MODEL,{cs,ox,oy}=geomPeta;return [M.x0+(X-ox)/cs, M.y0+M.ny*M.dy-(Y-oy)/cs];}
 
 function gambarPenampang(){
-  const cv=$('#cPenampang'); const [g,W,H]=siapKanvas(cv); g.fillStyle='#1B2328'; g.fillRect(0,0,W,H);
+  const cv=$('#cPenampang'); const [g,W,H]=siapKanvas(cv); g.fillStyle=K('kv-latar'); g.fillRect(0,0,W,H);
   const leg=$('#legPenampang'); if(!MODEL){leg.textContent='';return;}
   const M=MODEL, C=M.nx*M.ny, ew=$('#arah').value==='ew', pos=Math.min(+$('#posisi').value,(ew?M.ny:M.nx)-1);
   const nH=ew?M.nx:M.ny, dH=ew?M.dx:M.dy, vex=Math.max(.2,+$('#vex').value||1);
@@ -1413,13 +1705,13 @@ function gambarPenampang(){
   let gmaks=0; for(let q=0;q<M.grade.length;q++) if(M.grade[q]>gmaks) gmaks=M.grade[q];
   for(let k=0;k<M.nz;k++)for(let h=0;h<nH;h++){const c=col(h),q=c+C*k,z=M.z0+(k+.5)*M.dz; if(!(z<=M.topo[c])) continue;
     const X=ox+h*bw,Y=oy+(M.nz-1-k)*bh, gv=M.grade[q];
-    g.fillStyle=gv>=co&&gv>0?rampKadar(gmaks>co?(gv-co)/(gmaks-co):1):'#3A464D';
-    if(M.pit&&z>M.pit[c]) g.fillStyle='#232D33';
+    g.fillStyle=gv>=co&&gv>0?rampKadar(gmaks>co?(gv-co)/(gmaks-co):1):K('kv-limbah');
+    if(M.pit&&z>M.pit[c]) g.fillStyle=K('kv-tergali');
     g.fillRect(X,Y,bw+.4,bh+.4);}
   // permukaan
   const garisP=(f,warna,putus)=>{g.strokeStyle=warna;g.lineWidth=1.5;g.setLineDash(putus?[4,3]:[]);g.beginPath();
     for(let h=0;h<nH;h++){const z=f(col(h));const Y=oy+(M.z0+M.nz*M.dz-z)/M.dz*bh; h?g.lineTo(ox+(h+.5)*bw,Y):g.moveTo(ox+(h+.5)*bw,Y);} g.stroke();g.setLineDash([]);};
-  garisP(c=>M.topo[c],'#D7DEE1',false); if(M.pit) garisP(c=>M.pit[c],'#9DB0B8',true);
+  garisP(c=>M.topo[c],K('kv-topo'),false); if(M.pit) garisP(c=>M.pit[c],K('kv-pit'),true);
   // shell bersarang
   if(HASIL){const n=HASIL.shell.length; HASIL.shell.forEach((sh,x)=>{g.strokeStyle=rampShell(x,n);g.lineWidth=x===shellPilih?2.6:1.2;g.beginPath();
     for(let k=0;k<M.nz;k++)for(let h=0;h<nH;h++){const q=col(h)+C*k; if(!sh.mask[q]) continue; const X=ox+h*bw,Y=oy+(M.nz-1-k)*bh;
@@ -1430,10 +1722,10 @@ function gambarPenampang(){
   g.save(); g.beginPath(); g.rect(ox,oy,nH*bw,M.nz*bh); g.clip();
   if(M.sampel){const S=M.sampel,ztop=M.z0+M.nz*M.dz,koordP=ew?M.y0+(pos+.5)*M.dy:M.x0+(pos+.5)*M.dx,tol=(ew?M.dy:M.dx)/2,h0=ew?M.x0:M.y0;
     for(let q=0;q<S.length;q+=4){const u=ew?S[q+1]:S[q]; if(Math.abs(u-koordP)>tol) continue; const hh=ew?S[q]:S[q+1],gv=S[q+3];
-      const X=ox+(hh-h0)/dH*bw,Y=oy+(ztop-S[q+2])/M.dz*bh; g.fillStyle=gv>=co&&gv>0?rampKadar(gmaks>co?(gv-co)/(gmaks-co):1):'#9AA6AC'; g.beginPath();g.arc(X,Y,gv>=co?2.4:1.4,0,7);g.fill();}}
+      const X=ox+(hh-h0)/dH*bw,Y=oy+(ztop-S[q+2])/M.dz*bh; g.fillStyle=gv>=co&&gv>0?rampKadar(gmaks>co?(gv-co)/(gmaks-co):1):K('kv-sampel'); g.beginPath();g.arc(X,Y,gv>=co?2.4:1.4,0,7);g.fill();}}
   g.restore();
   // sumbu RL
-  g.fillStyle='#8FA0A8';g.font='11px '+getComputedStyle(document.body).fontFamily;g.textAlign='right';
+  g.fillStyle=K('kv-teks2');g.font='11px '+getComputedStyle(document.body).fontFamily;g.textAlign='right';
   const langkah=Math.max(1,Math.ceil(24/bh)); for(let k=0;k<=M.nz;k+=langkah){const Y=oy+(M.nz-k)*bh;g.fillText(fmt(M.z0+k*M.dz),ox-4,Y+4);}
   g.textAlign='left';
   const koord=ew?M.y0+(pos+.5)*M.dy:M.x0+(pos+.5)*M.dx;
@@ -1601,18 +1893,168 @@ async function bacaProyek(u8){
 $('#bSimpanPrj').onclick=async()=>{try{const u=await tulisProyek();unduh('PSO_proyek.owproj',u,'application/vnd.sqlite3');log(`Proyek disimpan ke PSO_proyek.owproj (${fmt(u.length/1024)} KB).`);}catch(err){setStatus('Proyek tidak bisa disimpan: '+err.message,'galat');log('Galat: '+err.message);}};
 $('#bBukaPrj').onclick=()=>$('#fPrj').click();
 $('#fPrj').onchange=async e=>{const f=e.target.files[0];if(!f)return;
-  try{await bacaProyek(new Uint8Array(await f.arrayBuffer()));setStatus(`Proyek ${f.name} dibuka.`);log(`Proyek dibuka dari ${f.name}${MODEL?'':' (tanpa model; jalankan optimasi untuk membangun model)'}.`);}
+  try{await bacaProyek(new Uint8Array(await f.arrayBuffer()));$('#namaPrj').textContent=f.name.replace(/\.owproj$/i,'');bangunTree();if(HASIL&&HASIL.shell.length) pilihTabKanan('data');setStatus(`Proyek ${f.name} dibuka.`);log(`Proyek dibuka dari ${f.name}${MODEL?'':' (tanpa model; jalankan optimasi untuk membangun model)'}.`);}
   catch(err){setStatus('Proyek tidak bisa dibuka: '+err.message,'galat');log('Galat: '+err.message);} e.target.value='';};
 $('#bMuat').onclick=()=>$('#fParam').click();
 $('#fParam').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());Object.keys(o).forEach(k=>{if(k==='wilayah')wilayah=o.wilayah;else if(k in nilai)nilai[k]=o[k];});
   bangunFormulir();modelKotor();log(`Parameter dimuat dari ${f.name}. Berkas CSV perlu dipilih ulang bila dipakai.`);}catch(err){setStatus('Berkas parameter tidak bisa dibaca: '+err.message,'galat');} e.target.value='';};
+
+/* ============================================================
+   Antarmuka: menu cascade, project tree, panel Properti-Data, tema
+   ============================================================ */
+const IKON_GRUP={'Block model':'i-grid','Data bor & wireframe':'i-bor','Estimasi kadar':'i-param','Vein konseptual':'i-garis',
+  'Permukaan':'i-permukaan','Ekonomi':'i-param','Lereng':'i-penampang','Mode optimasi':'i-shell'};
+const ik=n=>`<svg class="ik"><use href="#${n}"/></svg>`;
+function pilihGrup(g,fokus,simpul){
+  grupAktif=g; simpulPilih=simpul||(g==='*'?'param':'grup:'+g);
+  pilihTabKanan('prop'); terapkanGrup();
+  if(fokus){const el=$('#rel').querySelector(`#p_${fokus}`); if(el){el.scrollIntoView({block:'center'});el.focus({preventScroll:true});}}
+}
+function pilihTabKanan(t){
+  document.querySelectorAll('#pProp .tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===t)));
+  $('#tabProp').hidden=t!=='prop'; $('#tabData').hidden=t!=='data'; if(t==='data') isiRingkasan();
+}
+let simpulPilih='grup:Block model';
+const treeBuka=new Set(['proyek','data','param','hasil','shell']);
+function bangunTree(){
+  const ada=k=>!!berkas[k], bor=s=>['collar','survey','assay'].filter(j=>ada(j+s)).length;
+  const sumber=nilai.sumber;
+  const DATA=[
+    {id:'bGC',label:'Bor GC',ikon:'i-bor',ok:bor('GC')>=2,lencana:`${bor('GC')}/3`,grup:'Data bor & wireframe',fokus:'collarGC'},
+    {id:'bEXP',label:'Bor EXP',ikon:'i-bor',ok:bor('EXP')>=2,lencana:`${bor('EXP')}/3`,grup:'Data bor & wireframe',fokus:'collarEXP'},
+    {id:'wGC',label:'Wireframe GC',ikon:'i-solid',ok:ada('wfGC'),grup:'Data bor & wireframe',fokus:'wfGC'},
+    {id:'wEXP',label:'Wireframe EXP',ikon:'i-solid',ok:ada('wfEXP'),grup:'Data bor & wireframe',fokus:'wfEXP'},
+    {id:'topo',label:'Topografi',ikon:'i-permukaan',ok:ada('dtmTopo')||ada('csvTopo'),grup:'Permukaan'},
+    {id:'pit',label:'Pit final',ikon:'i-permukaan',ok:ada('dtmPit')||ada('csvPit'),grup:'Permukaan'},
+    {id:'kor',label:'Koridor vein',ikon:'i-garis',ok:ada('strKoridor'),grup:'Vein konseptual',fokus:'strKoridor'},
+    {id:'wil',label:'Wilayah',ikon:'i-wilayah',ok:!!wilayah,grup:'Mode optimasi',fokus:'strWilayah'},
+  ];
+  if(sumber==='csv') DATA.unshift({id:'csv',label:'Block model CSV',ikon:'i-grid',ok:ada('csvBM'),grup:'Block model',fokus:'csvBM'});
+  const S=HASIL?HASIL.shell:[];
+  const daun=(id,label,ikon,extra='')=>`<li class="daun" role="treeitem"><div class="simpul${simpulPilih===id?' pilih':''}" data-s="${id}"><span class="panah"></span>${ik(ikon)}<span>${label}</span>${extra}</div></li>`;
+  const cabang=(id,label,ikon,anak,extra='')=>`<li class="${treeBuka.has(id)?'buka':''}" role="treeitem" data-c="${id}"><div class="simpul${simpulPilih===id?' pilih':''}" data-s="${id}"><span class="panah"></span>${ik(ikon)}<span>${label}</span>${extra}</div><ul role="group">${anak}</ul></li>`;
+  const html=cabang('proyek',$('#namaPrj').textContent,'i-folder',
+    cabang('data','Data','i-folder',DATA.map(d=>daun('data:'+d.id,d.label,d.ikon,`<span class="titik${d.ok?' ada':''}" title="${d.ok?'termuat':'belum dimuat'}"></span>${d.lencana?`<span class="lencana">${d.lencana}</span>`:''}`)).join(''),
+      `<span class="lencana">${{proyek:'proyek',sintetis:'sintetis',csv:'CSV'}[sumber]||''}</span>`)+
+    cabang('param','Parameter','i-folder',SKEMA.map(g=>daun('grup:'+g.grup,g.grup,IKON_GRUP[g.grup]||'i-param')).join(''))+
+    cabang('hasil','Hasil','i-folder',
+      daun('hasil:model','Block model','i-grid',`<span class="lencana">${MODEL?`${MODEL.nx}×${MODEL.ny}×${MODEL.nz}`:'–'}</span>`)+
+      cabang('shell','Shell','i-hasil',S.map((s,x)=>daun('shell:'+x,s.label,'i-shell',`<span class="lencana">${fmt(s.st.ore/1e3,0)} kt</span>`)).join(''),`<span class="lencana">${S.length}</span>`)+
+      (HASIL&&HASIL.kandidat&&HASIL.kandidat.length?daun('hasil:kandidat','Kandidat lantai','i-penampang',`<span class="lencana">${HASIL.kandidat.length}</span>`):'')));
+  const T=$('#tree'); T.innerHTML=`<ul>${html}</ul>`;
+  T._data=DATA;
+}
+$('#tree').addEventListener('click',e=>{
+  const s=e.target.closest('.simpul'); if(!s) return; const id=s.dataset.s, li=s.parentElement;
+  if(li.dataset.c&&(e.target.closest('.panah')||!id.includes(':'))){li.classList.contains('buka')?treeBuka.delete(li.dataset.c):treeBuka.add(li.dataset.c);}
+  simpulPilih=id;
+  const [jenis,arg]=id.split(/:(.*)/s);
+  if(jenis==='grup') return pilihGrup(arg);
+  if(jenis==='data'){const d=$('#tree')._data.find(x=>x.id===arg); return pilihGrup(d.grup,d.fokus,id);}
+  if(jenis==='shell'){shellPilih=+arg;isiTabel();gambarSemua();pilihTabKanan('data');return;}
+  if(jenis==='hasil'){pilihTabKanan('data'); if(arg==='kandidat') $('#blokKandidat').scrollIntoView({block:'start'}); bangunTree(); return;}
+  if(id==='param') return pilihGrup('*');
+  bangunTree();
+});
+$('#tree').addEventListener('dblclick',e=>{const s=e.target.closest('.simpul'); if(s&&s.dataset.s.startsWith('shell:')) aturVp('peta');});
+function isiRingkasan(){
+  const M=MODEL, dl=(a)=>a.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
+  $('#ringkasModel').innerHTML=M?dl([['Grid',`${M.nx} × ${M.ny} × ${M.nz}`],['Ukuran blok',`${M.dx} × ${M.dy} × ${M.dz} m`],
+    ['Origin X / Y',`${fmt(M.x0,1)} / ${fmt(M.y0,1)}`],['Origin Z',fmt(M.z0,1)],['Jumlah blok',fmt(M.nx*M.ny*M.nz)],['Status',modelValid?'terkini':'perlu dibangun ulang']]):
+    '<dt>Status</dt><dd>belum dibangun</dd>';
+  const B=Object.keys(berkas);
+  $('#ringkasBerkas').innerHTML=B.length?dl(B.map(k=>[k,berkas[k].nama.length>34?berkas[k].nama.slice(0,32)+'…':berkas[k].nama])):'<dt>Berkas</dt><dd>belum ada</dd>';
+}
+function aturVp(v){
+  $('#vpIsi').dataset.tampil=v;
+  document.querySelectorAll('#tabVp button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.vp===v)));
+  requestAnimationFrame(()=>{gambarSemua();gambarGrafik();});
+}
+document.querySelectorAll('#tabVp button').forEach(b=>b.onclick=()=>aturVp(b.dataset.vp));
+document.querySelectorAll('#pProp .tab').forEach(b=>b.onclick=()=>pilihTabKanan(b.dataset.tab));
+// ---- tema
+function aturTema(t){
+  document.documentElement.dataset.tema=t; try{localStorage.setItem('pso.tema',t);}catch(e){}
+  $('#infoTema').textContent='Tema '+t; tandaiMenu(); requestAnimationFrame(()=>{gambarSemua();gambarGrafik();});
+}
+$('#bTema').onclick=()=>aturTema(document.documentElement.dataset.tema==='gelap'?'terang':'gelap');
+// ---- panel kiri/kanan dapat disembunyikan dan diubah lebarnya
+function togglePanel(s){$('#kerja').classList.toggle(s==='kiri'?'tanpaKiri':'tanpaKanan');tandaiMenu();requestAnimationFrame(()=>{gambarSemua();gambarGrafik();});}
+document.querySelectorAll('.geser').forEach(g=>g.addEventListener('pointerdown',e=>{
+  const sisi=g.dataset.sisi, x0=e.clientX, w0=sisi==='kiri'?$('#pTree').offsetWidth:$('#pProp').offsetWidth; g.setPointerCapture(e.pointerId);
+  const gerak=ev=>{const w=Math.max(170,Math.min(620,w0+(sisi==='kiri'?ev.clientX-x0:x0-ev.clientX)));$('#kerja').style.setProperty(sisi==='kiri'?'--lebarKiri':'--lebarKanan',w+'px');};
+  const lepas=()=>{g.removeEventListener('pointermove',gerak);g.removeEventListener('pointerup',lepas);gambarSemua();gambarGrafik();};
+  g.addEventListener('pointermove',gerak); g.addEventListener('pointerup',lepas);}));
+// ---- menu cascade
+const MENU=$('#menubar');
+function tutupMenu(){MENU.querySelectorAll('.mn.buka').forEach(m=>m.classList.remove('buka'));}
+function tandaiMenu(){
+  MENU.querySelectorAll('[data-nilai]').forEach(li=>{const [k,v]=li.dataset.nilai.split('=');li.dataset.cek=String(nilai[k]===v);});
+  MENU.querySelectorAll('[data-tema]').forEach(li=>li.dataset.cek=String((document.documentElement.dataset.tema||'terang')===li.dataset.tema));
+  MENU.querySelectorAll('[data-vp]').forEach(li=>li.dataset.cek=String($('#vpIsi').dataset.tampil===li.dataset.vp));
+  MENU.querySelectorAll('[data-lapisan]').forEach(li=>li.dataset.cek=String($('#lapisan').value===li.dataset.lapisan));
+  MENU.querySelector('[data-panel=kiri]').dataset.cek=String(!$('#kerja').classList.contains('tanpaKiri'));
+  MENU.querySelector('[data-panel=kanan]').dataset.cek=String(!$('#kerja').classList.contains('tanpaKanan'));
+  const adaHasil=!!(HASIL&&HASIL.shell.length&&shellPilih>=0);
+  MENU.querySelectorAll('[data-butuh=hasil] li[data-aksi]').forEach(li=>li.setAttribute('aria-disabled',String(!adaHasil)));
+}
+MENU.querySelectorAll('.mn>button').forEach(b=>{
+  b.addEventListener('click',()=>{const m=b.parentElement,buka=m.classList.contains('buka');tutupMenu();if(!buka){m.classList.add('buka');tandaiMenu();}});
+  b.addEventListener('mouseenter',()=>{if(MENU.querySelector('.mn.buka')&&!b.parentElement.classList.contains('buka')){tutupMenu();b.parentElement.classList.add('buka');tandaiMenu();}});
+});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menubar')) tutupMenu();});
+const AKSI={
+  baru:()=>{if(confirm('Mulai proyek baru? Parameter, berkas, dan hasil yang belum disimpan akan hilang.')) location.reload();},
+  buka:()=>$('#bBukaPrj').click(), simpan:()=>$('#bSimpanPrj').click(), muatParam:()=>$('#bMuat').click(), simpanParam:()=>$('#bSimpan').click(),
+  jalan:()=>{if(!$('#bJalan').disabled) $('#bJalan').click();}, wilayah:()=>$('#bWilayah').click(), hapusWilayah:()=>$('#bHapusWilayah').click(),
+  eStr:()=>$('#eStr').click(), eOutline:()=>$('#eOutline').click(), eBlok:()=>$('#eBlok').click(), eRingkas:()=>$('#eRingkas').click(),
+  pintasan:()=>dialog('Pintasan papan ketik',`<table>${[['Ctrl+N','Proyek baru'],['Ctrl+O','Buka proyek'],['Ctrl+S','Simpan proyek'],['F5','Jalankan optimasi'],
+    ['Ctrl+1 … Ctrl+5','Ganti viewport'],['Esc','Tutup menu / batalkan gambar wilayah']].map(([a,b])=>`<tr><td><b>${a}</b></td><td style="text-align:left">${b}</td></tr>`).join('')}</table>`),
+  tentang:()=>dialog('Tentang Pit Shell Optimization',`<p><b>Pit Shell Optimization</b> — prototipe.</p><p>Optimasi pit shell dan pushback berbasis block model (max-closure min-cut, aturan lebar lantai dan SR), ekspor permukaan ke STR/DTM Surpac. Bekerja offline.</p><p class="peringatan" style="margin:8px 0 0">Shell adalah hasil optimasi, bukan desain pit: belum ada bench, berm, jalan angkut, atau sudut geoteknik rinci.</p>`),
+};
+function dialog(j,h){$('#dlgJudul').textContent=j;$('#dlgIsi').innerHTML=h;$('#dlg').showModal();}
+MENU.addEventListener('click',e=>{
+  const li=e.target.closest('.mn-isi li'); if(!li||li.classList.contains('sep')||li.classList.contains('sub')||li.getAttribute('aria-disabled')==='true') return;
+  tutupMenu(); const d=li.dataset;
+  if(d.aksi) AKSI[d.aksi]();
+  else if(d.grup) pilihGrup(d.grup);
+  else if(d.vp) aturVp(d.vp);
+  else if(d.tema) aturTema(d.tema);
+  else if(d.panel) togglePanel(d.panel);
+  else if(d.lapisan){$('#lapisan').value=d.lapisan;gambarPeta();}
+  else if(d.nilai){const [k,v]=d.nilai.split('=');nilai[k]=v;bangunFormulir();modelKotor();pilihGrup(k==='mode'?'Mode optimasi':'Block model');log(`${k==='mode'?'Jenis optimasi':'Sumber data'}: ${li.textContent.trim()}.`);}
+  else if(d.impor){const el=$('#p_'+d.impor);
+    if(!el){const g=SKEMA.find(g=>g.item.some(it=>it.id===d.impor)); setStatus(`Berkas ini tidak dipakai pada pilihan sekarang. Periksa parameter ${g?g.grup:''} (mis. sumber data atau mode).`,'galat'); if(g) pilihGrup(g.grup); return;}
+    el.click();}
+});
+// ---- pintasan
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){tutupMenu(); if($('#bWilayah').getAttribute('aria-pressed')==='true') $('#bWilayah').setAttribute('aria-pressed','false');}
+  if(e.key==='F5'){e.preventDefault();AKSI.jalan();}
+  if(e.ctrlKey&&!e.shiftKey&&!e.altKey){const k=e.key.toLowerCase();
+    if(k==='o'){e.preventDefault();AKSI.buka();} else if(k==='s'){e.preventDefault();AKSI.simpan();} else if(k==='n'){e.preventDefault();AKSI.baru();}
+    else if('12345'.includes(k)&&k){e.preventDefault();aturVp(['bagi','peta','penampang','grafik','log'][+k-1]);}}
+});
+$('#bBaru').onclick=AKSI.baru;
+// ---- koordinat kursor di peta
+$('#cPeta').addEventListener('pointermove',e=>{if(!MODEL||!geomPeta) return; const r=e.target.getBoundingClientRect(); const [x,y]=layar2dunia(e.clientX-r.left,e.clientY-r.top);
+  $('#infoKursor').textContent=`X ${fmt(x,1)} · Y ${fmt(y,1)}`;});
+$('#cPeta').addEventListener('pointerleave',()=>{$('#infoKursor').textContent='X – · Y –';});
+function terapkanGrup(){
+  const rel=$('#rel'), g=grupAktif; rel.classList.toggle('satu',g!=='*');
+  rel.querySelectorAll('.pgrup').forEach(s=>s.classList.toggle('tampil',g==='*'||s.dataset.grup===g));
+  $('#judulProp').textContent=g==='*'?'Semua parameter':g;
+  if(!rel.querySelector('.pgrup.tampil')) $('#judulProp').textContent+=' (tidak dipakai pada pilihan ini)';
+  bangunTree(); tandaiMenu();
+}
+
 window.addEventListener('resize',()=>{gambarSemua();gambarGrafik();});
 
-bangunFormulir();
+bangunFormulir(); aturTema(document.documentElement.dataset.tema||'terang'); pilihGrup('Block model');
 siapkanModel().then(()=>{gambarSemua();isiTabel();}).catch(err=>setStatus(err.message,'galat'));
 gambarSemua(); isiTabel();
 // kait uji otomatis (Playwright)
-window.__pso={nilai,teksOutline,tulisProyek,bacaProyek,get berkas(){return berkas;},get model(){return MODEL;},get hasil(){return HASIL;},jalankan:jalankanOptimasi,bangunFormulir,modelKotor,set wilayah(w){wilayah=w;}};
+window.__pso={nilai,teksOutline,tulisProyek,bacaProyek,get berkas(){return berkas;},get model(){return MODEL;},get hasil(){return HASIL;},jalankan:jalankanOptimasi,bangunFormulir,modelKotor,pilihGrup,aturTema,aturVp,set wilayah(w){wilayah=w;}};
 </script>
 </body>
 </html>
