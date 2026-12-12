@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pit Shell Optimization (prototipe)</title>
+<title>Pit Shell Optimization</title>
 <script>try{document.documentElement.dataset.tema=localStorage.getItem('pso.tema')||'terang';}catch(e){document.documentElement.dataset.tema='terang';}</script>
 <style>
 /* ===== Token tema: aksen biru, dua tema (terang / gelap) ===== */
@@ -187,6 +187,7 @@ tr.negatif td{color:var(--galat)}
 .bar i{display:block;height:100%;width:0;background:#fff;transition:width .2s}
 #status:not(.jalan)+.bar{visibility:hidden}
 #bilahStatus .mono{font-family:var(--mono)}
+#bilahStatus .cpy{white-space:nowrap;opacity:.9;border-right:0}
 /* ===== Dialog ===== */
 dialog{border:1px solid var(--garis);background:var(--panel);color:var(--teks);box-shadow:var(--bayang);padding:0;min-width:380px;border-radius:3px}
 dialog::backdrop{background:rgba(10,15,25,.35)}
@@ -446,6 +447,7 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
   <span class="bar" aria-label="Kemajuan"><i id="barIsi"></i></span>
   <span class="mono" id="infoKursor">X – · Y –</span>
   <span id="infoTema">Tema terang</span>
+  <span class="cpy">Copyright © Habil Abdillah 2026</span>
 </footer>
 
 <dialog id="dlg"><h2 id="dlgJudul"></h2><div class="isiD" id="dlgIsi"></div><div class="aksiD"><button type="button" onclick="this.closest('dialog').close()">Tutup</button></div></dialog>
@@ -1897,7 +1899,7 @@ async function bacaProyek(u8){
   }finally{db.close();}
 }
 function namaBerkasProyek(){return ((nilai.namaProyek||'').trim().replace(/[^A-Za-z0-9._-]+/g,'_').replace(/^[_.]+|[_.]+$/g,'')||'PSO_proyek')+'.owproj';}
-function perbaruiNama(){const n=(nilai.namaProyek||'').trim()||'Proyek baru';$('#namaPrj').textContent=n;document.title=`${n} — Pit Shell Optimization (prototipe)`;bangunTree();}
+function perbaruiNama(){const n=(nilai.namaProyek||'').trim()||'Proyek baru';$('#namaPrj').textContent=n;document.title=`${n} — Pit Shell Optimization${window.GCEX_VER?' '+window.GCEX_VER:' (prototipe)'}`;bangunTree();}
 $('#bSimpanPrj').onclick=async()=>{try{const u=await tulisProyek(),nb=namaBerkasProyek();unduh(nb,u,'application/vnd.sqlite3');log(`Proyek disimpan ke ${nb} (${fmt(u.length/1024)} KB).`);setStatus(`Proyek disimpan: ${nb}.`);}catch(err){setStatus('Proyek tidak bisa disimpan: '+err.message,'galat');log('Galat: '+err.message);}};
 $('#bBukaPrj').onclick=()=>$('#fPrj').click();
 $('#fPrj').onchange=async e=>{const f=e.target.files[0];if(!f)return;
@@ -2021,7 +2023,7 @@ const AKSI={
   eStr:()=>$('#eStr').click(), eOutline:()=>$('#eOutline').click(), eBlok:()=>$('#eBlok').click(), eRingkas:()=>$('#eRingkas').click(),
   pintasan:()=>dialog('Pintasan papan ketik',`<table>${[['Ctrl+N','Proyek baru'],['Ctrl+O','Buka proyek'],['Ctrl+S','Simpan proyek'],['Ctrl+Shift+S','Simpan proyek sebagai'],['F5','Jalankan optimasi'],
     ['Ctrl+1 … Ctrl+5','Ganti viewport'],['Esc','Tutup menu / batalkan gambar wilayah']].map(([a,b])=>`<tr><td><b>${a}</b></td><td style="text-align:left">${b}</td></tr>`).join('')}</table>`),
-  tentang:()=>dialog('Tentang Pit Shell Optimization',`<p><b>Pit Shell Optimization</b> — prototipe.</p><p>Optimasi pit shell dan pushback berbasis block model (max-closure min-cut, aturan lebar lantai dan SR), ekspor permukaan ke STR/DTM Surpac. Bekerja offline.</p><p class="peringatan" style="margin:8px 0 0">Shell adalah hasil optimasi, bukan desain pit: belum ada bench, berm, jalan angkut, atau sudut geoteknik rinci.</p>`),
+  tentang:()=>dialog('Tentang Pit Shell Optimization',`<p><b>Pit Shell Optimization</b> ${window.GCEX_VER?'versi '+window.GCEX_VER+' (keluarga GC-Ex)':'— prototipe'}.</p><p>Copyright © 2026 Habil Abdillah. Hak cipta dilindungi undang-undang.</p><p>Optimasi pit shell dan pushback berbasis block model (max-closure min-cut, aturan lebar lantai dan SR), ekspor permukaan ke STR/DTM Surpac. Bekerja offline.</p><p class="peringatan" style="margin:8px 0 0">Shell adalah hasil optimasi, bukan desain pit: belum ada bench, berm, jalan angkut, atau sudut geoteknik rinci.</p>`),
 };
 function dialog(j,h){$('#dlgJudul').textContent=j;$('#dlgIsi').innerHTML=h;$('#dlg').showModal();}
 MENU.addEventListener('click',e=>{
@@ -2062,7 +2064,7 @@ function terapkanGrup(){
 
 window.addEventListener('resize',()=>{gambarSemua();gambarGrafik();});
 
-bangunFormulir(); aturTema(document.documentElement.dataset.tema||'terang'); pilihGrup('Block model');
+bangunFormulir(); perbaruiNama(); aturTema(document.documentElement.dataset.tema||'terang'); pilihGrup('Block model');
 siapkanModel().then(()=>{gambarSemua();isiTabel();}).catch(err=>setStatus(err.message,'galat'));
 gambarSemua(); isiTabel();
 // kait uji otomatis (Playwright)

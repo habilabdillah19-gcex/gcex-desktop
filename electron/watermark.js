@@ -14,7 +14,9 @@ const POS = {
   dh: { bottom: '6px', right: '10px', reserve: 'footer#status', existing: 'footer#status' },
   core: { bottom: '6px', right: '10px', reserve: '#sbar', existing: '#sbar' },
   // Pit Studio: tulisan hak cipta ada di bilah status (.cpy)
-  ps: { bottom: '4px', right: '10px', reserve: '', existing: '.cpy' }
+  ps: { bottom: '4px', right: '10px', reserve: '', existing: '.cpy' },
+  // Pit Shell Optimization: tulisan hak cipta ada di ujung kanan bilah status (#bilahStatus .cpy)
+  pso: { bottom: '4px', right: '10px', reserve: '', existing: '#bilahStatus .cpy' }
 };
 const RESERVE_PX = 220;
 

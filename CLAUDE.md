@@ -12,7 +12,9 @@
     kali tanpa satu pun perubahan pada aplikasinya — lihat README 0.24.23.) Versi per aplikasi: Block Model = `package.json`; Drillhole = `builder-dh.json` `extraMetadata.version`;
     DB-Ex = `builder-core.json` `extraMetadata.version` (bila kosong ikut package.json); Ore Works = `builder-ow.json`
     `extraMetadata.version` (cap di `app-ow/index.html` disamakan dengan `python web-src-ow/cap_versi_ow.py`). Pit Studio = `builder-ps.json`
-    `extraMetadata.version` (`app-ps/index.html` dibangun ulang dengan `python web-src-ps/bangun_ps.py`; CI menolak bila sumber dan hasil selisih). **Tag** Release memakai versi
+    `extraMetadata.version` (`app-ps/index.html` dibangun ulang dengan `python web-src-ps/bangun_ps.py`; CI menolak bila sumber dan hasil selisih).
+    Pit Shell Optimization = `builder-pso.json` `extraMetadata.version` (`app-pso/index.html` = `prototipe-pso/Pit_Shell_Optimization.html`
+    + cap versi, dibangun dengan `python web-src-pso/bangun_pso.py`; CI menolak bila selisih). **Tag** Release memakai versi
     tertinggi, tetapi isinya memuat installer KETIGA aplikasi pada versinya masing-masing (CI membangun ketiganya tiap run;
     versi tiap aplikasi disebut di catatan rilis). Tambahkan baris versi di `README.md` + bagian di `docs/PANDUAN_INSTALL.md`.
   - **Jangan memakai `[skip ci]`** di pesan commit (commit itu tidak akan masuk Release).
@@ -38,7 +40,7 @@
   membuat tag / Release di commit itu (HTTP 403 "Resource not accessible by integration"; DB-Ex 0.46.1, 10 Nov 2026 —
   dua run gagal di langkah *Kemas & terbitkan*). Memperbarui Release yang tag-nya sudah ada tetap jalan. Jadi bila
   versi naik bersamaan dengan perubahan workflow, susulkan satu commit lain (mis. dokumen) yang tidak menyentuh workflow.
-- Isi Release: 5 installer terpisah (GC-Ex Block Model, GC-Ex Drillhole, DB-Ex, Ore Works, Pit Studio — tidak dibundel, masing-masing pada versinya sendiri) + `DB-Ex-Qt-Setup` (DB-Ex versi Qt, versi = builder-core.json; satu-satunya yang memuat Singkapan / Borang / QAQC), `_1_Dokumen.zip`,
+- Isi Release: 6 installer terpisah (GC-Ex Block Model, GC-Ex Drillhole, DB-Ex, Ore Works, Pit Studio, Pit Shell Optimization — tidak dibundel, masing-masing pada versinya sendiri) + `DB-Ex-Qt-Setup` (DB-Ex versi Qt, versi = builder-core.json; satu-satunya yang memuat Singkapan / Borang / QAQC), `_1_Dokumen.zip`,
   `_2_Data-Latihan.zip`, `_3_Lisensi-dan-Tentang.zip`, `_CATATAN_RILIS.md` (commit sejak rilis sebelumnya), `SHA256SUMS.txt`,
   plus kode sumber otomatis dari tag. File baru yang perlu ikut rilis didaftarkan di `tools/rilis/kemas_rilis.py`.
 - Lokasi: tutorial & data simulasi GC-Ex di `docs/tutorial-gcex/`, DB-Ex di `docs/tutorial-core/`, Pit Studio di `docs/tutorial-ps/`, panduan di `docs/`,
@@ -53,7 +55,8 @@
 - **Setiap perbaikan bug** menambah kasus yang mereproduksi bug itu; buktikan kasusnya **GAGAL pada versi lama** dan
   **LULUS pada versi baru** (laporkan keduanya). **Setiap fitur baru** menambah kasus untuk fitur itu.
 - Uji yang ada: backend Python (`backend/ci_test.py`), DB-Ex Qt (pytest-qt), penampil Qt (`uji-qt.yml`),
-  Ore Works (`tools/uji/uji_regresi_ow.py`, contoh pola), Pit Studio (`tools/uji/uji_regresi_ps.py`, 16 kasus; `--cepat` melewati
+  Ore Works (`tools/uji/uji_regresi_ow.py`, contoh pola), Pit Shell Optimization (`tools/uji/uji_regresi_pso.py`: cap versi, halaman
+  aplikasi, lalu menjalankan skrip uji `prototipe-pso/uji_*.py` pada `app-pso/index.html`; kasus baru ditambahkan di skrip itu; `--cepat`), Pit Studio (`tools/uji/uji_regresi_ps.py`, 16 kasus; `--cepat` melewati
   jadwal otomatis ±2,5 menit), Block Model (`tools/uji/uji_regresi_bm.py`, 6 kasus: cap versi, data latihan, impor CSV
   sintetis, bearing 120, grid kubus 3D, simpan → buka project identik; viewer `#vsrc` baru aktif sesudah impor),
   Drillhole (`tools/uji/uji_regresi_dh.py`, 4 kasus: cap versi, impor collar/survey/assay sintetis, desurvey tegak & miring,
@@ -66,5 +69,5 @@
 - **Pit Studio:** catatan serah terima (keadaan, modul, skrip uji, pekerjaan tertunda) di `tools/uji-ps/SERAH_TERIMA_PIT_STUDIO.md`.
 - Aplikasi offline: tanpa auto-update / pemeriksaan pembaruan online (`publish: null`); pembaruan didistribusikan admin dari Release.
 - Kunci privat lisensi TIDAK PERNAH masuk repo / Release.
-- Berkas `electron/` terkemas di SEMUA installer: mengubahnya berarti kelima aplikasi naik versi (Pit Studio 0.1.0, 22 Nov 2026).
+- Berkas `electron/` terkemas di SEMUA installer: mengubahnya berarti semua aplikasi naik versi (Pit Studio 0.1.0, 22 Nov 2026; Pit Shell Optimization 0.1.0, 12 Des 2026).
 - Data contoh harus fiktif (tanpa nama perusahaan, Hole ID, koordinat proyek nyata).

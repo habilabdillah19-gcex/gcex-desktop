@@ -34,6 +34,7 @@ APLIKASI = [
     ("DB-Ex", "app-core/index.html", ("builder-core.json", ("extraMetadata", "version"))),
     ("Ore Works", "app-ow/index.html", ("builder-ow.json", ("extraMetadata", "version"))),
     ("Pit Studio", "app-ps/index.html", ("builder-ps.json", ("extraMetadata", "version"))),
+    ("Pit Shell Optimization", "app-pso/index.html", ("builder-pso.json", ("extraMetadata", "version"))),
 ]
 
 POLA = re.compile(r"GCEX_VER\s*=\s*'([^']*)'")

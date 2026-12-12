@@ -28,7 +28,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 APPS = [("GC-Ex-Setup", "GC-Ex Block Model"), ("GC-Ex-Drillhole-Setup", "GC-Ex Drillhole"), ("DB-Ex-Setup", "DB-Ex"),
-        ("Ore-Works-Setup", "Ore Works"), ("Pit-Studio-Setup", "Pit Studio")]
+        ("Ore-Works-Setup", "Ore Works"), ("Pit-Studio-Setup", "Pit Studio"),
+        ("Pit-Shell-Optimization-Setup", "Pit Shell Optimization")]
 KUNCI_PRIVAT = ("KUNCI_PRIVAT", "private", ".pem", ".key")
 
 
@@ -77,6 +78,7 @@ VERSI_APP = {
     "DB-Ex": ("builder-core.json", ("extraMetadata", "version")),
     "Ore Works": ("builder-ow.json", ("extraMetadata", "version")),
     "Pit Studio": ("builder-ps.json", ("extraMetadata", "version")),
+    "Pit Shell Optimization": ("builder-pso.json", ("extraMetadata", "version")),
 }
 MILIK = {
     "GC-Ex Block Model": ["app/", "web-src/", "electron/", "backend/", "build/", "legal/", "legal-gcex/", "package-lock.json",
@@ -90,6 +92,9 @@ MILIK = {
     # Ore Works: satu berkas HTML (three.js), tanpa backend Python
     "Ore Works": ["app-ow/", "web-src-ow/", "electron/", "legal/", "legal-ow/", "build/ow-icon", "docs/tutorial-ow/"],
     # Pit Studio: satu berkas HTML (three.js) + backend Python GC-Ex untuk block model .mdl besar; pembaca .mdl dirakit dari web-src/
+    # Pit Shell Optimization: satu berkas HTML (sql.js) dari prototipe-pso/, tanpa backend Python; paket Python tools/pitshell/ = mesin acuan
+    "Pit Shell Optimization": ["app-pso/", "web-src-pso/", "prototipe-pso/", "tools/pitshell/", "tools/uji/uji_regresi_pso.py", "electron/", "legal/",
+                               "legal-pso/", "build/pso-icon", "docs/superpowers/specs/2026-12-11-pitshell-design.md"],
     "Pit Studio": ["app-ps/", "web-src-ps/", "web-src/gcex_base.html", "web-src/mdlattr.js", "web-src/delaunator.min.js", "web-src/tinz.js", "electron/", "backend/", "legal/", "legal-ps/", "build/ps-icon", "docs/tutorial-ps/", "builder-ps.json"],
 }
 # berkas Block Model di docs/tutorial-gcex/ tidak dihitung milik Drillhole
@@ -199,6 +204,7 @@ def main():
     has_gcex = any(n.startswith("GC-Ex") for n, _, _ in inst)
     has_ow = any(n.startswith("Ore-Works") for n, _, _ in inst)
     has_ps = any(n.startswith("Pit-Studio") for n, _, _ in inst)
+    has_pso = any(n.startswith("Pit-Shell-Optimization") for n, _, _ in inst)
 
     D = ROOT / "docs"
     # ---- 1 dokumen
@@ -221,6 +227,7 @@ def main():
           (D / "tutorial-ow" / "Tentang_Ore_Works.docx", "Tentang/Tentang_Ore_Works.docx")] if has_ow else [])
       + ([(D / "tutorial-ps" / "Pit_Studio_Tutorial_Penggunaan.pdf", "Tutorial/Pit_Studio_Tutorial_Penggunaan.pdf"),
           (D / "tutorial-ps" / "Tentang_Pit_Studio_for_Desktop.pdf", "Tentang/Tentang_Pit_Studio_for_Desktop.pdf")] if has_ps else [])
+      + ([(D / "superpowers" / "specs" / "2026-12-11-pitshell-design.md", "Panduan_Teknis/Pit_Shell_Optimization_Desain.md")] if has_pso else [])
       + ([(D / "geo-pocket" / "Geo_Pocket.html", "Geo_Pocket/Geo_Pocket.html"),
           (D / "geo-pocket" / "Tentang_Geo_Pocket.pdf", "Tentang/Tentang_Geo_Pocket.pdf")] if (D / "geo-pocket" / "Geo_Pocket.html").exists() else []))
     # ---- 2 data latihan
@@ -242,7 +249,7 @@ def main():
     pk = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
     tentang.write_text(
         f"GC-Ex (Grade Control Excellence) {ver}\r\n"
-        f"Aplikasi: GC-Ex Block Model, GC-Ex Drillhole, DB-Ex, Ore Works, Pit Studio (dipasang terpisah)\r\n"
+        f"Aplikasi: GC-Ex Block Model, GC-Ex Drillhole, DB-Ex, Ore Works, Pit Studio, Pit Shell Optimization (dipasang terpisah)\r\n"
         f"Commit sumber: {sha}\r\nBuild GitHub Actions run: {run}\r\nTanggal build: {now}\r\n"
         f"Electron {pk.get('devDependencies', {}).get('electron', '?')}\r\n"
         f"Offline: aplikasi tidak memeriksa / memasang pembaruan lewat internet. Versi baru diminta ke admin.\r\n"
@@ -256,6 +263,7 @@ def main():
         (ROOT / "legal-gcex", "Legal_GC-Ex_BlockModel_Drillhole"),
         (ROOT / "tools" / "lisensi", "Alat_Admin_Lisensi"),
     ] + ([(D / "tutorial-ps" / "Tentang_Pit_Studio_for_Desktop.pdf", "Tentang_Pit_Studio_for_Desktop.pdf")] if has_ps else [])
+      + ([(ROOT / "legal-pso", "Legal_Pit_Shell_Optimization")] if has_pso else [])
       + ([(D / "tutorial-ow" / "Tentang_Ore_Works.pdf", "Tentang_Ore_Works.pdf"),
           (D / "tutorial-ow" / "Tentang_Ore_Works.docx", "Tentang_Ore_Works.docx")] if has_ow else []))
     tentang.unlink()

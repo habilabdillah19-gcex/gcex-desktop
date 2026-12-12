@@ -1,0 +1,74 @@
+Pit Shell Optimization for Desktop (keluarga GC-Ex)
+PEMBERITAHUAN LISENSI PIHAK KETIGA / THIRD-PARTY SOFTWARE NOTICES
+======================================================================
+
+Copyright (c) 2026 Habil Abdillah. Hak cipta atas kode Pit Shell Optimization
+dilindungi.
+
+Pit Shell Optimization memakai komponen perangkat lunak open-source di bawah
+ini. Setiap komponen tetap milik pemegang hak ciptanya dan didistribusikan
+sesuai lisensinya masing-masing; file ini dan file pendampingnya di folder yang
+sama memenuhi syarat pemberitahuan hak cipta lisensi-lisensi tersebut.
+
+Pit Shell Optimization uses the open-source software components listed below.
+Each component remains the property of its copyright holders and is
+distributed under its own license, reproduced or referenced here.
+
+File di folder ini / files in this folder
+-----------------------------------------
+  LISENSI_PIHAK_KETIGA.txt   file ini: daftar komponen
+  SYARAT_PENGGUNAAN.txt      syarat penggunaan, lisensi pemakaian & penafian
+  PENAFIAN_MEREK.txt         penafian merek dagang / trademark disclaimer
+  LISENSI_SQLJS_MIT.txt      MIT License - sql.js (SQLite dikompilasi ke
+                             WebAssembly; SQLite sendiri domain publik)
+  LISENSI_ELECTRON.txt       lisensi Electron (disalin dari paket Electron
+                             saat build)
+  LISENSI_CHROMIUM.html      lisensi Chromium, Node.js dan komponen lain yang
+                             dibawa Electron (disalin saat build)
+
+Salinan LICENSE.electron.txt dan LICENSES.chromium.html juga ada di folder
+instalasi aplikasi (disertakan otomatis oleh electron-builder).
+
+Pit Shell Optimization TIDAK membundel file font (memakai font sistem Windows:
+Segoe UI dan Consolas), TIDAK memakai backend Python, dan TIDAK memakai
+three.js, Clipper, Delaunator maupun manifold-3d.
+Pit Shell Optimization bundles no font files (system fonts are used), has no
+Python backend, and does not use three.js, Clipper, Delaunator or manifold-3d.
+
+
+1. KOMPONEN / COMPONENTS
+------------------------
+
+  Komponen     Versi     Lisensi                    Dipakai untuk
+  ----------   -------   ------------------------   -----------------------------
+  sql.js       1.13.0    MIT                        membaca / menulis proyek
+                                                    .owproj (SQLite) di halaman
+  SQLite       (dalam    domain publik              (dibawa sql.js)
+               sql.js)
+  Electron     lihat     MIT                        jendela aplikasi desktop
+               LISENSI_ELECTRON.txt
+  Chromium,    (dibawa   BSD-3-Clause, MIT dan      mesin tampilan & runtime
+  Node.js      Electron) lainnya (lihat
+                         LISENSI_CHROMIUM.html)
+
+sql.js ditanam tanpa perubahan isi di halaman aplikasi.
+sql.js is embedded unmodified in the application page.
+
+
+2. METODE YANG DIRUJUK (BUKAN KODE PIHAK KETIGA)
+------------------------------------------------
+
+Optimasi max-closure dengan potongan minimum (min-cut / max-flow, Lerchs-
+Grossmann setara; Picard 1976), aturan lebar lantai, pushback berbasis faktor
+pendapatan, komposit downhole, estimasi kadar dan ekspor permukaan
+diimplementasikan sendiri di Pit Shell Optimization dari literatur terbuka;
+tidak ada kode dari perangkat lunak komersial yang disalin. Format file pihak
+lain (.str, .dtm Surpac) dibaca / ditulis semata-mata untuk kecocokan
+pertukaran data.
+
+The max-closure optimisation (min-cut / max-flow, equivalent to Lerchs-
+Grossmann; Picard 1976), floor-width rule, revenue-factor pushbacks, downhole
+compositing, grade estimation and surface export are implemented independently
+from open literature; no code from commercial software was copied. Third-party
+file formats (Surpac .str, .dtm) are read / written solely for data-exchange
+compatibility.

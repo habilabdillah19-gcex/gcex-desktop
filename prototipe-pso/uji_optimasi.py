@@ -7,7 +7,7 @@ import sys, json, numpy as np
 from playwright.sync_api import sync_playwright
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import maximum_flow
-HTML=Path(__file__).with_name('Pit_Shell_Optimization.html').as_uri()
+HTML= Path(os.environ.get('PSO_HTML') or Path(__file__).with_name('Pit_Shell_Optimization.html')).resolve().as_uri()  # PSO_HTML: uji app-pso/index.html
 def tunggu(pg,t=300000):
     pg.wait_for_function("()=>!document.querySelector('#bJalan').disabled",timeout=t)
 def ambil(pg,i):

@@ -1,0 +1,67 @@
+Pit Shell Optimization for Desktop (keluarga GC-Ex)
+PENAFIAN MEREK DAGANG / TRADEMARK DISCLAIMER
+======================================================================
+
+Bahasa Indonesia
+----------------
+Nama produk, merek dan logo pihak lain yang disebut di aplikasi Pit Shell
+Optimization, di dokumentasinya, atau di format file yang didukungnya adalah
+merek dagang atau merek dagang terdaftar milik pemiliknya masing-masing, antara
+lain:
+
+  - GEOVIA, Surpac dan Whittle - Dassault Systemes atau anak perusahaannya.
+  - Microsoft, Windows dan Excel - Microsoft Corporation.
+  - Electron - OpenJS Foundation.
+  - SQLite - Hipp, Wyrick & Company, Inc.
+
+Pit Shell Optimization adalah perangkat lunak independen dan TIDAK berafiliasi
+dengan, TIDAK disponsori, dan TIDAK didukung atau disahkan oleh pemilik
+merek-merek tersebut. Nama-nama itu dipakai semata-mata untuk menjelaskan
+kecocokan format file (misalnya "membaca file string Surpac .str" atau "ekspor
+permukaan .str / .dtm Surpac"), bukan untuk menyatakan hubungan apa pun.
+Kecocokan dengan perangkat lunak pihak lain diupayakan tetapi tidak dijamin.
+
+"Pit Shell Optimization", "GC-Ex" dan "Grade Control Excellence" adalah nama
+produk milik Habil Abdillah.
+
+Hasil perhitungan
+-----------------
+Pit Shell Optimization adalah alat bantu. Shell, pushback, volume, tonase, kadar,
+stripping ratio dan permukaan ekspornya harus diperiksa dan menjadi tanggung
+jawab pengguna / tenaga teknis yang berwenang sebelum dipakai untuk keputusan
+teknis, keselamatan, pelaporan sumber daya / cadangan (mis. KCMI, JORC) atau
+keperluan komersial. Shell bukan desain pit, dan perangkat lunak ini tidak
+melakukan analisis kestabilan lereng. Perangkat lunak disediakan "apa adanya"
+tanpa jaminan apa pun.
+
+
+English
+-------
+Product names, brands and logos of third parties mentioned in the Pit Shell
+Optimization application, its documentation or the file formats it supports are
+trademarks or registered trademarks of their respective owners, including:
+
+  - GEOVIA, Surpac and Whittle - Dassault Systemes or its subsidiaries.
+  - Microsoft, Windows and Excel - Microsoft Corporation.
+  - Electron - OpenJS Foundation.
+  - SQLite - Hipp, Wyrick & Company, Inc.
+
+Pit Shell Optimization is independent software and is NOT affiliated with,
+sponsored by, or endorsed by any of these trademark owners. These names are used
+solely to describe file-format compatibility (for example "reads Surpac .str
+string files" or "exports Surpac .str / .dtm surfaces"), not to imply any
+relationship. Compatibility with third-party software is pursued but not
+guaranteed.
+
+"Pit Shell Optimization", "GC-Ex" and "Grade Control Excellence" are product
+names of Habil Abdillah.
+
+Results
+-------
+Pit Shell Optimization is a support tool. Shells, pushbacks, volumes, tonnages,
+grades, stripping ratios and exported surfaces must be reviewed by, and remain
+the responsibility of, the user / qualified technical staff before being used
+for technical or safety decisions, resource / reserve reporting (e.g. KCMI,
+JORC) or commercial purposes. A shell is not a pit design, and the software
+performs no slope stability analysis. The software is provided "as is", without
+warranty of any kind.

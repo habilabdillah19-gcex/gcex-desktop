@@ -1,0 +1,85 @@
+{
+  "appId": "com.gcex.pitshell",
+  "productName": "Pit Shell Optimization",
+  "copyright": "Copyright © 2026 Habil Abdillah",
+  "extraMetadata": {
+    "version": "0.1.0",
+    "name": "pitshell",
+    "productName": "Pit Shell Optimization",
+    "description": "Pit Shell Optimization - optimasi pit shell & pushback dari block model (offline), keluarga GC-Ex",
+    "gcex": {
+      "page": "app-pso/index.html",
+      "title": "Pit Shell Optimization",
+      "icon": "build/pso-icon.ico",
+      "theme": "pso"
+    }
+  },
+  "directories": {
+    "output": "dist",
+    "buildResources": "build"
+  },
+  "files": [
+    "electron/**/*",
+    "app-pso/**/*",
+    "package.json",
+    "build/pso-icon.ico"
+  ],
+  "extraResources": [
+    {
+      "from": "legal",
+      "to": "legal",
+      "filter": [
+        "*.txt",
+        "*.html",
+        "!SYARAT_PENGGUNAAN.txt",
+        "!PENAFIAN_MEREK.txt",
+        "!LISENSI_PIHAK_KETIGA.txt",
+        "!LISENSI_FONT_OFL.txt",
+        "!LISENSI_MANIFOLD_APACHE2.txt",
+        "!LISENSI_PLOTLY_BUNDEL.txt",
+        "!LISENSI_QT_*.txt",
+        "!LISENSI_PYTHON.txt"
+      ]
+    },
+    {
+      "from": "legal-pso",
+      "to": "legal",
+      "filter": [
+        "*.txt"
+      ]
+    }
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "icon": "build/pso-icon.ico",
+    "artifactName": "Pit-Shell-Optimization-Setup-${version}.${ext}",
+    "legalTrademarks": "Pit Shell Optimization adalah nama produk milik Habil Abdillah (keluarga GC-Ex)"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Pit Shell Optimization",
+    "uninstallDisplayName": "Pit Shell Optimization ${version}",
+    "license": "legal-pso/SYARAT_PENGGUNAAN.txt"
+  },
+  "electronFuses": {
+    "runAsNode": false,
+    "enableCookieEncryption": true,
+    "enableNodeOptionsEnvironmentVariable": false,
+    "enableNodeCliInspectArguments": false,
+    "enableEmbeddedAsarIntegrityValidation": true,
+    "onlyLoadAppFromAsar": true
+  },
+  "asar": true,
+  "publish": null
+}

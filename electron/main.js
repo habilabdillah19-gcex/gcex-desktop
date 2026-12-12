@@ -32,9 +32,16 @@ if (process.env.GCEX_APP === 'ps' && !app.isPackaged) {
   app.setName('Pit Studio');
   app.setPath('userData', path.join(app.getPath('appData'), 'Pit Studio'));
 }
+if (process.env.GCEX_APP === 'pso' && !app.isPackaged) {
+  Object.assign(G, { page: 'app-pso/index.html', title: 'Pit Shell Optimization', icon: 'build/pso-icon.ico', theme: 'pso' });
+  app.setName('Pit Shell Optimization');
+  app.setPath('userData', path.join(app.getPath('appData'), 'Pit Shell Optimization'));
+}
 const APP_NAME = G.title;
-// aplikasi dengan bar menu sendiri di dalam halaman & dialog Tentang sendiri (Ore Works, Pit Studio)
-const PAGE_MENU = G.theme === 'ow' || G.theme === 'ps';
+// aplikasi dengan bar menu sendiri di dalam halaman & dialog Tentang sendiri (Ore Works, Pit Studio, Pit Shell Optimization)
+const PAGE_MENU = G.theme === 'ow' || G.theme === 'ps' || G.theme === 'pso';
+// nama pendek aplikasi untuk label menu (Muat ulang / Lisensi / Tentang)
+const MENU_NAME = { ow: 'Ore Works', ps: 'Pit Studio', pso: 'Pit Shell Optimization' }[G.theme] || 'GC-Ex';
 // 0.18.0: GC-Ex Core Interpretation -> Core-Ex; 0.31.0: Core-Ex -> DB-Ex. Pengaturan, cache & log lama dipindahkan sekali ke folder baru
 if (G.theme === 'core') {
   for (const nm of ['Core-Ex', 'GC-Ex Core Interpretation']) {
@@ -316,7 +323,7 @@ ipcMain.handle('gcex:ollamaStart', (e, host) => {
 function createWindow() {
   mainWin = new BrowserWindow({
     width: 1600, height: 950, minWidth: 1100, minHeight: 700, show: false,
-    title: APP_NAME, backgroundColor: G.theme === 'dh' ? '#f0c047' : G.theme === 'core' ? '#ecebe6' : G.theme === 'ow' ? '#1c2733' : G.theme === 'ps' ? '#f4f6f9' : '#1f3a5f', icon: path.join(__dirname, '..', G.icon),
+    title: APP_NAME, backgroundColor: G.theme === 'dh' ? '#f0c047' : G.theme === 'core' ? '#ecebe6' : G.theme === 'ow' ? '#1c2733' : G.theme === 'ps' ? '#f4f6f9' : G.theme === 'pso' ? '#eef2f7' : '#1f3a5f', icon: path.join(__dirname, '..', G.icon),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, devTools: DEVTOOLS,
       // simpan otomatis & sinyal kunci proyek tetap berjalan normal walau jendela diminimalkan
       backgroundThrottling: false }
@@ -501,6 +508,22 @@ async function tentangOW() {
   if (r.response === 3) dialog.showMessageBox(mainWin, { type: 'info', title: 'Pintasan keyboard', message: 'Pintasan keyboard Ore Works', detail: OW_KEYS });
 }
 
+// ---------- Pit Shell Optimization: Tentang (theme 'pso') ----------
+async function tentangPSO() {
+  const c = LIC_ON ? LIC.check(G.theme) : null, I = c && c.info;
+  const r = await dialog.showMessageBox(mainWin, { type: 'info', title: 'Tentang Pit Shell Optimization', buttons: ['OK', 'Lisensi open source & merek', 'Syarat penggunaan'], defaultId: 0, noLink: true,
+    message: 'Pit Shell Optimization - optimasi pit shell & pushback dari block model (keluarga GC-Ex)',
+    detail: 'Versi ' + app.getVersion() + '\nCopyright © 2026 Habil Abdillah. Hak cipta dilindungi undang-undang.' +
+      (I && c.ok ? '\n\nDilisensikan kepada: ' + I.n + (I.o ? ' (' + I.o + ')' : '') + '\nBerlaku sampai: ' + (I.e || 'tanpa batas waktu') : '') +
+      '\n\nFitur: block model dari CSV atau dari data proyek (bor, komposit, wireframe, topografi), optimasi max-closure (min-cut) dengan aturan lebar lantai & SR, ' +
+      'pushback berbasis faktor pendapatan, ekspor permukaan & outline ke STR / DTM Surpac, proyek .owproj (SQLite). Berjalan offline.' +
+      '\nShell adalah hasil optimasi, bukan desain pit.' +
+      '\n\nMemakai komponen open source: sql.js / SQLite (MIT / domain publik), Electron / Chromium (MIT, BSD).' +
+      '\nSurpac, GEOVIA, Whittle, Microsoft Excel dan nama produk lain adalah merek dagang milik pemiliknya; Pit Shell Optimization tidak berafiliasi dengan mereka.' });
+  if (r.response === 1) openLegal();
+  if (r.response === 2) openLegal('SYARAT_PENGGUNAAN.txt');
+}
+
 // ---------- Pit Studio: Tentang (theme 'ps') ----------
 async function tentangPS() {
   const c = LIC_ON ? LIC.check(G.theme) : null, I = c && c.info;
@@ -519,7 +542,7 @@ async function tentangPS() {
 function buildMenu() {
   const tpl = [
     { label: 'File', submenu: [
-      { label: G.theme === 'ow' ? 'Muat ulang Ore Works' : G.theme === 'ps' ? 'Muat ulang Pit Studio' : 'Muat ulang GC-Ex', accelerator: 'F5', click: () => reloadSafe() },
+      { label: 'Muat ulang ' + MENU_NAME, accelerator: G.theme === 'pso' ? 'CmdOrCtrl+R' : 'F5', click: () => reloadSafe() },
       { type: 'separator' },
       { label: 'Keluar', role: 'quit' }
     ] },
@@ -541,7 +564,7 @@ function buildMenu() {
       { label: 'Panduan AI lokal (Ollama)', visible: G.theme === 'core', click: () => { const f = path.join(legalDir(), '..', 'docs', 'PANDUAN_CORE.html'); shell.openPath(fs.existsSync(f) ? f : legalDir()); } },
       { label: 'Cara pakai Ore Works', visible: G.theme === 'ow', click: () => owJs("(()=>{const b=[...document.querySelectorAll('#mbar .mbb')].find(x=>/Bantuan/.test(x.textContent));if(b)b.click();})()") },
       { label: 'Pintasan keyboard Ore Works', visible: G.theme === 'ow', click: () => dialog.showMessageBox(mainWin, { type: 'info', title: 'Pintasan keyboard', message: 'Pintasan keyboard Ore Works', detail: OW_KEYS }) },
-      { label: 'Hapus cache block model besar', visible: G.theme !== 'core' && G.theme !== 'ow', click: async () => {
+      { label: 'Hapus cache block model besar', visible: G.theme !== 'core' && G.theme !== 'ow' && G.theme !== 'pso', click: async () => {
           // 0.24.82: folder cache bisa dipindah (Import block model > file besar) -> tampilkan folder & ukuran yang sebenarnya
           let info = { root: path.join(app.getPath('userData'), 'cache', 'mdl'), used: null };
           try { info = await (await fetch(backend.url + '/mdl/cache')).json(); } catch (e) { /* backend belum siap: pakai folder bawaan */ }
@@ -555,10 +578,11 @@ function buildMenu() {
       { type: 'separator' },
       { label: 'Syarat penggunaan & penafian', click: () => openLegal('SYARAT_PENGGUNAAN.txt') },
       { label: 'Lisensi pihak ketiga (open source) & merek dagang', click: () => openLegal() },
-      { label: G.theme === 'ow' ? 'Lisensi Ore Works…' : G.theme === 'ps' ? 'Lisensi Pit Studio…' : 'Lisensi GC-Ex…', visible: LIC_ON, click: () => showLicense('info') },
-      { label: G.theme === 'ow' ? 'Tentang Ore Works' : G.theme === 'ps' ? 'Tentang Pit Studio' : 'Tentang GC-Ex', click: async () => {
+      { label: 'Lisensi ' + MENU_NAME + '…', visible: LIC_ON, click: () => showLicense('info') },
+      { label: 'Tentang ' + MENU_NAME, click: async () => {
           if (G.theme === 'ow') return tentangOW();
           if (G.theme === 'ps') return tentangPS();
+          if (G.theme === 'pso') return tentangPSO();
           const c = LIC_ON ? LIC.check(G.theme) : null, I = c && c.info;
           const r = await dialog.showMessageBox(mainWin, { type: 'info', title: 'Tentang GC-Ex', buttons: ['OK', 'Lisensi open source & merek', 'Syarat penggunaan'], defaultId: 0, noLink: true, message: APP_NAME + (G.theme === 'core' ? ' - Database Excellence (keluarga GC-Ex)' : ' - Grade Control Excellence'),
             detail: 'Versi ' + app.getVersion() + '\nCopyright © 2026 Habil Abdillah. Hak cipta dilindungi undang-undang.' +

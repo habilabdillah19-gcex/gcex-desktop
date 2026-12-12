@@ -11,7 +11,7 @@ def hasil(n,ok,k=''):
 with sync_playwright() as p:
     b=p.chromium.launch(**KROM); pg=b.new_page(viewport={'width':1600,'height':950},accept_downloads=True)
     e=[]; pg.on('pageerror',lambda x:e.append(str(x)))
-    pg.goto(Path(__file__).with_name('Pit_Shell_Optimization.html').as_uri()); pg.wait_for_timeout(300)
+    pg.goto(Path(os.environ.get('PSO_HTML') or Path(__file__).with_name('Pit_Shell_Optimization.html')).resolve().as_uri()); pg.wait_for_timeout(300)
     pg.evaluate("()=>{const n=__pso.nilai;n.mode='pushback';n.modePit='sintetis';n.srMaks=12;__pso.bangunFormulir();__pso.modelKotor();__pso.wilayah={x1:10150,x2:10600,y1:20100,y2:20450};}")
     pg.click('#bJalan'); pg.wait_for_function("()=>!document.querySelector('#bJalan').disabled",timeout=600000)
     print(pg.inner_text('#status'))
