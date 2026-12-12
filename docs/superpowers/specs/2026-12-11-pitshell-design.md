@@ -1,6 +1,6 @@
 # Desain: paket `pitshell` (optimasi pit shell / pushback)
 
-Tanggal: 11 Des 2026 · Status: menunggu persetujuan pemilik (keputusan pemilik 11 Des 2026 sudah dimasukkan)
+Tanggal: 11 Des 2026 · Status: diimplementasikan 12 Des 2026 di `tools/pitshell/` (rencana `docs/superpowers/plans/2026-12-12-pitshell.md`); regresi Z4 keempat skenario identik per blok
 
 Nama perangkat lunak: **Pit Shell Optimization**. Prototipe HTML (offline, satu berkas) ada di
 `prototipe-pso/Pit_Shell_Optimization.html` beserta skrip ujinya; paket Python di bawah adalah tahap lanjutnya.
