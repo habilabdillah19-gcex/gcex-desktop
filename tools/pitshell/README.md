@@ -10,6 +10,7 @@ menjadi modul teruji. Desain: `docs/superpowers/specs/2026-12-11-pitshell-design
 pip install -r requirements.txt
 python -m pytest -q                                   # uji sintetis (detik)
 PITSHELL_Z4_DATA=/path/z4pit python -m pytest -m z4   # regresi Z4 (data di luar repo; menit)
+# folder Z4: data_antara/, regresi/ (dari ZIP skrip asli) + wilayah_z4.json (kode sektor & kotak wilayah per skenario)
 ```
 
 ## Format masukan `model.npz`

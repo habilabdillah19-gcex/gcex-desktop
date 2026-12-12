@@ -70,3 +70,10 @@ def test_bersarang_monoton():
     for s1, s2 in zip(sh, sh[1:]):
         assert not (s1['mask'] & ~s2['mask']).any()
     assert sh[-1]['mask'].any() and 'nilai' in sh[-1]['st']
+
+
+def test_terlarang_transitif():
+    val = np.full((6, 6, 3), -1.0)
+    lt = np.zeros(val.shape, bool); lt[0, 2, 2] = True
+    p = _pemecah(val, larang_tetap=lt)
+    assert p.terlarang[0, 2, 2] and p.terlarang[1, 2, 1] and p.terlarang[2, 2, 0] and not p.terlarang[3, 2, 0]

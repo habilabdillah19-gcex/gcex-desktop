@@ -67,3 +67,11 @@ def test_outline_lantai_z_rl():
 def test_gabung_ambil_minimum():
     pit = np.full((2, 2), 100.0); a = np.array([[90, np.nan], [100, 100.0]]); b = np.array([[95, 80], [np.nan, 100.0]])
     assert np.array_equal(gabung_permukaan([a, b], pit), np.array([[90, 80], [100, 100.0]]))
+
+
+def test_outline_z_finit_di_samping_topo_nan():
+    # temuan I2: kolom topo NaN di sebelah shell tidak boleh membuat Z crest inf/NaN
+    m, add = _shell(); m.topo[:, :3] = np.nan; m.pit[:, :3] = np.nan; add[:, :3, :] = False
+    Z, t = permukaan_shell(add, m)
+    for no, p, ket in outline(m, t, Z):
+        assert np.isfinite(p).all()

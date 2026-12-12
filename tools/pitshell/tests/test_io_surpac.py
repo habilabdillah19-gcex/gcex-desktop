@@ -39,3 +39,12 @@ def test_baca_str_biner(tmp_path):
 
 def test_tanggal():
     assert tanggal_surpac(datetime.date(2026, 12, 11)) == '11-Dec-26'
+
+
+def test_str_ascii_dengan_karakter_non_ascii(tmp_path):
+    # temuan I4
+    s = 'wil,12-Dec-26,,lokasi Sélatan\r\n0, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000\r\n1,20.000,10.000,0.000,\r\n1,20.000,30.000,0.000,\r\n1,40.000,30.000,0.000,\r\n0, 0.000, 0.000, 0.000,\r\n0, 0.000, 0.000, 0.000, END\r\n'
+    for enc in ('latin1', 'utf-8'):
+        (tmp_path / 'w.str').write_bytes(s.encode(enc))
+        seg = baca_str(tmp_path / 'w.str')
+        assert len(seg) == 1 and np.allclose(seg[0][:, :2], [[10, 20], [30, 20], [30, 40]])

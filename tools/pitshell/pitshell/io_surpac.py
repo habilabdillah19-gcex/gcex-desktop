@@ -54,11 +54,16 @@ def _baca_str_biner(b):
 
 def baca_str(path):
     b = Path(path).read_bytes()
-    try:
-        teks = b.decode('ascii')
-    except UnicodeDecodeError:
-        return _baca_str_biner(b)
-    return _baca_str_ascii(teks)
+    # biner: berisi penanda rekaman b'Aa/' dan byte yang tidak lazim di teks (NUL / kontrol / >0x7F)
+    if b'Aa/' in b:
+        try:
+            b.decode('ascii')
+            biner = b'\0' in b
+        except UnicodeDecodeError:
+            biner = True
+        if biner:
+            return _baca_str_biner(b)
+    return _baca_str_ascii(b.decode('latin1'))
 
 
 def baca_dtm(path):

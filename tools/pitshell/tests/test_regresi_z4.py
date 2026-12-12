@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np, pytest
 
 DATA = Path(os.environ.get('PITSHELL_Z4_DATA', '/__tidak_ada__'))
-pytestmark = [pytest.mark.z4, pytest.mark.skipif(not (DATA / 'data_antara').is_dir(), reason='PITSHELL_Z4_DATA tidak diset / tidak ada')]
+pytestmark = [pytest.mark.z4, pytest.mark.skipif(not (DATA / 'data_antara').is_dir() or not (DATA / 'wilayah_z4.json').is_file(), reason='PITSHELL_Z4_DATA tidak diset / tidak ada')]
 ACUAN = {'ST': (285, 119), 'SSE': (205, 1357), 'BD': (225, 632), 'TG': (195, 1924)}
 
 

@@ -17,7 +17,24 @@ class Pemecah:
         self.n = int(keep.sum())
         self.ids = np.arange(self.n)
         self.larang_tetap = larang_tetap
+        self.layak = True
+        self.terlarang = self._terlarang()
         self.ganti_nilai(val)
+
+    def _terlarang(self):
+        """Blok yang penutup precedence-nya (transitif) memuat blok larang_tetap: tidak bisa digali / dijadikan lantai."""
+        t = np.zeros(self.keep.shape, bool)
+        if self.larang_tetap is None:
+            return t
+        bad = self.larang_tetap[self.keep].copy()
+        while True:
+            baru = bad.copy()
+            np.logical_or.at(baru, self.a, bad[self.b])
+            if (baru == bad).all():
+                break
+            bad = baru
+        t[self.keep] = bad
+        return t
 
     def ganti_nilai(self, val):
         self.v = np.round(val[self.keep] / self.skala).astype(np.int64)
@@ -43,13 +60,20 @@ class Pemecah:
         cp = np.minimum(np.concatenate(caps), INF).astype(np.int32)
         G = csr_matrix((cp, (r, c)), shape=(n + 2, n + 2))
         res = maximum_flow(G, S, T, method='dinic')
+        # paksa yang bertabrakan dengan larang (mis. kerucut lantai menyentuh blok tepi) membuat min-cut tak hingga:
+        # himpunan hasil BFS tidak lagi tertutup. Tandai tak layak agar pemanggil membuang solusinya.
+        fv = int(res.flow_value)
+        self.layak = 0 <= fv < INF
         Rr = (G - res.flow).tocsr()
         Rr.data = np.where(Rr.data > 0, Rr.data, 0)
         Rr.eliminate_zeros()
         order = breadth_first_order(Rr, S, directed=True, return_predecessors=False)
         inc = np.zeros(n + 2, bool); inc[order] = True
         pit = np.zeros(shape, bool); pit[self.keep] = inc[:n]
-        return pit & ~self.inpit & ~self.air
+        hasil = pit & ~self.inpit & ~self.air
+        if (paksa & self.keep & ~self.inpit & ~hasil).any():
+            self.layak = False
+        return hasil
 
 
 def siapkan(m, e, pola, larang_tepi, skala=10.0):

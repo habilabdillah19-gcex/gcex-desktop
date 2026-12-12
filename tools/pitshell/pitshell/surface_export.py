@@ -36,7 +36,8 @@ def _kontur(m, mask):
 
 def outline(m, tergali, Z, rl_lantai=None):
     """[(1, titik, 'crest pushback'), ..., (2, titik, 'lantai RL x'), ...]; titik (K, 3) X, Y, Z."""
-    Zi = np.where(np.isfinite(Z), Z, np.nanmean(Z))
+    ok = np.isfinite(Z)
+    Zi = np.where(ok, Z, Z[ok].mean() if ok.any() else 0.0)
     fz = RegularGridInterpolator((m.xc, m.yc), Zi, bounds_error=False, fill_value=None)
     out = [(1, np.c_[p, fz(p)], 'crest pushback') for p in _kontur(m, tergali)]
     if tergali.any():

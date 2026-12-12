@@ -55,3 +55,22 @@ def test_lantai_di_dalam_wilayah():
     terbaik, _ = _jalan(_model(), wil)
     _, F = _lantai(terbaik.mask)
     assert not (F & ~wil).any()
+
+
+def test_lantai_dekat_tepi_larang_tepi_tetap_closure():
+    # temuan C1: lantai di dekat tepi grid + larang_tepi=True tidak boleh menghasilkan shell yang melanggar precedence
+    from pitshell.precedence import busur
+    ore = [(i, j, 3, 1.0, 4.0) for i in range(0, 13) for j in range(6, 15)]
+    m = model_kotak(nx=24, ny=24, nz=8, topo=100.0, ore=ore)
+    e = Ekonomi()
+    air, inpit, _, nb, pm = siapkan(m, e, POLA_SILANG, larang_tepi=True)
+    terbaik, _ = cari_lantai(m, e, nb, pm, np.ones((24, 24), bool), ParamLantai(cakram=cakram_lantai(25, 5)))
+    assert terbaik is not None
+    keep = ~air
+    a, b, tepi = busur(keep, keep & ~inpit, POLA_SILANG, True)
+    idx = np.flatnonzero(keep.ravel())
+    mk = terbaik.mask.ravel()[idx]
+    assert not (mk[a] & ~mk[b]).any()                 # closure
+    assert not (terbaik.mask & tepi).any()            # tidak menggali blok tepi
+    k, F = _lantai(terbaik.mask)
+    assert terbaik.rl == m.zc[k] - 2.5

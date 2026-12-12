@@ -54,3 +54,17 @@ def test_statistik_dan_sr():
     assert st['sr'] == pytest.approx(6 * TON / 2.7 / TON)               # bcm/t bawaan
     assert statistik(add, m, e, nb, 'tt')['sr'] == pytest.approx(6.0)
     assert st['nilai'] == pytest.approx(nb.val[add].sum()) and st['porsi_dom2'] == 0
+
+
+def test_statistik_grade_nan_frac_nol_kadar_finit():
+    # temuan I3
+    m = model_kotak(ore=[(5, 5, 3, 1.0, 2.0)]); m.grade[5, 5, 4] = np.nan
+    nb = _nb(m); add = np.zeros(m.shape, bool); add[5, 5, 3:] = True
+    st = statistik(add, m, Ekonomi(), nb)
+    assert np.isfinite(st['kadar']) and st['kadar'] == pytest.approx(2.0)
+
+
+def test_frac_nan_bukan_ore():
+    m = model_kotak(ore=[(5, 5, 3, 1.0, 2.0)]); m.frac[5, 5, 3] = np.nan
+    nb = _nb(m)
+    assert nb.val[5, 5, 3] == pytest.approx(-TON * 3)

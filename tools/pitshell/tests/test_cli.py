@@ -61,3 +61,26 @@ def test_cli_ultimate_dan_gabung(tmp_path):
 def test_cli_wilayah_npy(tmp_path):
     _siap(tmp_path); w = np.zeros((24, 24), bool); w[4:20, 4:20] = True; np.save(tmp_path / 'w.npy', w)
     assert main(['pushback', '--model', str(tmp_path / 'm.npz'), '--wilayah', str(tmp_path / 'w.npy'), '--keluar', str(tmp_path / 'h')]) == 0
+
+
+def test_cli_lantai_menyambung_pit_eksisting_lolos_verifikasi(tmp_path):
+    # temuan I1: lantai boleh lebih sempit dari cakram bila bersambung dengan lantai pit eksisting
+    ore = [(i, j, k, 1.0, 4.0) for i in range(8, 11) for j in range(4, 20) for k in (1, 2)]
+    pit = np.full((24, 24), 100.0); pit[2:8, 2:22] = 65.0
+    m = model_kotak(nx=24, ny=24, nz=8, topo=100.0, pit=pit, ore=ore, x0=0, y0=0)
+    simpan_model(m, tmp_path / 'm.npz')
+    D = tmp_path / 'h'
+    kode = main(['pushback', '--model', str(tmp_path / 'm.npz'), '--keluar', str(D)])
+    st = json.loads((D / 'statistik.json').read_text())
+    assert st['terbaik'] is not None
+    assert kode == 0 and st['verifikasi']['lantai_lolos_opening']
+
+
+def test_json_tanpa_nan(tmp_path):
+    # temuan I3: statistik.json harus JSON sah walau ada grade NaN
+    m = _siap(tmp_path); m.grade[:, :, 6:] = np.nan; simpan_model(m, tmp_path / 'm.npz')
+    D = tmp_path / 'h'
+    assert main(['ultimate', '--model', str(tmp_path / 'm.npz'), '--keluar', str(D)]) == 0
+    teks = (D / 'statistik.json').read_text()
+    assert 'NaN' not in teks and 'Infinity' not in teks
+    assert json.loads(teks)['terbaik']['kadar'] == json.loads(teks)['terbaik']['kadar']

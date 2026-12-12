@@ -31,7 +31,8 @@ def _v(frac, grade, e, rev, syarat_frac):
         ok = grade >= e.cutoff
         if syarat_frac:
             ok &= frac > 0
-        return np.where(ok, frac * (grade * rev - e.proses), 0.0)
+        ok &= np.isfinite(frac)
+        return np.where(ok, np.nan_to_num(frac) * (np.nan_to_num(grade) * rev - e.proses), 0.0)
 
 
 def nilai_blok(m, e, inpit):
@@ -46,12 +47,13 @@ def nilai_blok(m, e, inpit):
 def statistik(add, m, e, nb, satuan_sr='bcmt'):
     ton = m.B ** 3 * e.sg
     with np.errstate(invalid='ignore'):
-        ore1 = ton * m.frac * (m.grade >= e.cutoff)
-        ore2 = ton * m.frac2 * (m.grade2 >= e.cutoff) if m.frac2 is not None else np.zeros_like(ore1)
-        g2 = m.grade2 if m.grade2 is not None else np.zeros_like(ore1)
+        g1 = np.nan_to_num(m.grade)
+        ore1 = ton * np.nan_to_num(m.frac) * (g1 >= e.cutoff)
+        g2 = np.nan_to_num(m.grade2) if m.grade2 is not None else np.zeros_like(ore1)
+        ore2 = ton * np.nan_to_num(m.frac2) * (g2 >= e.cutoff) if m.frac2 is not None else np.zeros_like(ore1)
     ore_b = np.where(nb.pakai1, ore1, ore2)
     ore = float((ore_b * add).sum())
-    gm = float((np.where(nb.pakai1, ore1 * m.grade, ore2 * g2) * add).sum())
+    gm = float((np.where(nb.pakai1, ore1 * g1, ore2 * g2) * add).sum())
     tot = float(add.sum() * ton)
     limbah = tot - ore
     sr = limbah / e.sg / max(ore, 1) if satuan_sr == 'bcmt' else limbah / max(ore, 1)

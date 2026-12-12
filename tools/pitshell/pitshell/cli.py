@@ -72,7 +72,9 @@ def _f(x):
     if isinstance(x, (list, tuple)):
         return [_f(v) for v in x]
     if isinstance(x, (np.floating, np.integer)):
-        return x.item()
+        x = x.item()
+    if isinstance(x, float) and not np.isfinite(x):
+        return None
     return x
 
 
@@ -167,14 +169,16 @@ def main(argv=None):
                 hasil['pesan'] = (f'tidak ada lantai dengan SR < batas ({a.sr_maks}); '
                                   f'{len(kand)} kandidat diperiksa' + (f", SR terendah {min(k.st['sr'] for k in kand):.2f}" if kand else ''))
                 print(hasil['pesan'])
-                (D / 'statistik.json').write_text(json.dumps(_f(hasil), indent=2, ensure_ascii=False), encoding='utf-8')
+                (D / 'statistik.json').write_text(json.dumps(_f(hasil), indent=2, ensure_ascii=False, allow_nan=False), encoding='utf-8')
                 _baca_saya(D, a, hasil['pesan'])
                 return 0
             add, st, rl = terbaik.mask, terbaik.st, terbaik.rl
             judul = f'Pushback lantai RL {rl:.1f} USD {e.harga:g}'
             hasil['terbaik'] = {'rl': rl, 'komp': terbaik.komp, 'sel': terbaik.sel, **st}
-            F = add[:, :, int(np.nonzero(add)[2].min())]
-            ver['lantai_lolos_opening'] = bool((binary_opening(F, structure=prm.cakram) == F).all())
+            k0 = int(np.nonzero(add)[2].min()); F = add[:, :, k0]
+            # lantai boleh menyambung lantai pit eksisting (aturan cari_lantai: opening(cand | terbuka) & cand)
+            terbuka0 = m.zc[k0] > np.where(np.isnan(m.pit), m.topo, m.pit)
+            ver['lantai_lolos_opening'] = bool(((binary_opening(F | terbuka0, structure=prm.cakram) & F) == F).all())
             ver['sr_di_bawah_batas'] = bool(st['sr'] < a.sr_maks)
         np.save(D / 'shell.npy', add)
         v, Z = _ekspor(D, a.nama, m, add, tanggal, judul, rl)
@@ -184,7 +188,7 @@ def main(argv=None):
         _baca_saya(D, a, f'{judul}\n{_ringkas(st, a.satuan_sr)}' + (f'\nNilai negatif pada harga ini.' if st['nilai'] < 0 else ''))
 
     hasil['verifikasi'] = ver
-    (D / 'statistik.json').write_text(json.dumps(_f(hasil), indent=2, ensure_ascii=False), encoding='utf-8')
+    (D / 'statistik.json').write_text(json.dumps(_f(hasil), indent=2, ensure_ascii=False, allow_nan=False), encoding='utf-8')
     gagal = [k for k, x in ver.items() if not x]
     if gagal:
         print('VERIFIKASI GAGAL: ' + ', '.join(gagal))

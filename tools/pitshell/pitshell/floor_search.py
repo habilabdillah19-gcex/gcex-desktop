@@ -53,6 +53,7 @@ def cari_lantai(m, e, nb, pemecah, wilayah, param):
         if oreL.sum() < param.min_ore:
             continue
         cand = binary_dilation(oreL, structure=SE) & wilayah & ~air[:, :, k] & ~terbuka[:, :, k]
+        cand &= ~pemecah.terlarang[:, :, k]     # sel yang kerucutnya mencapai blok larang tetap (tepi) bukan calon lantai
         cand = binary_opening(cand | terbuka[:, :, k], structure=SE) & cand
         lab2, n2 = label(cand)
         for cc in range(1, n2 + 1):
@@ -67,8 +68,12 @@ def cari_lantai(m, e, nb, pemecah, wilayah, param):
             larang = (~(REG | inpit) & ~kerucut) | (ZZ < L)
             lvl = np.zeros(m.shape, bool); lvl[:, :, k] = ~lantai
             larang |= lvl & ~inpit
+            layak = True
             for _ in range(param.maks_iter):
                 add = pemecah.selesaikan(paksa, larang)
+                if not pemecah.layak:
+                    layak = False
+                    break
                 lab, nl = label(add)
                 buruk = np.zeros(m.shape, bool)
                 for c in range(1, nl + 1):
@@ -82,6 +87,8 @@ def cari_lantai(m, e, nb, pemecah, wilayah, param):
                 if not buruk.any():
                     break
                 larang |= buruk & ~paksa & ~kerucut
+            if not layak:      # lantai ini tidak bisa digali tanpa melanggar larangan tetap (blok tepi)
+                continue
             st = statistik(add, m, e, nb, param.satuan_sr)
             kd = Kandidat(rl=float(L), komp=cc, sel=int(lantai.sum()), st=st)
             kandidat.append(kd)
