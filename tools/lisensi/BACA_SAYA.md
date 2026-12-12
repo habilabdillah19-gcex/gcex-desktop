@@ -10,7 +10,7 @@ Sejak 0.17.0, GC-Ex Block Model, Drillhole dan DB-Ex yang terpasang hanya bisa d
 
 ## Untuk penerbit (pemilik GC-Ex)
 - Alat: `tools/lisensi/GCEx_Pembuat_Lisensi.html` (buka di Edge / Chrome terbaru, offline).
-- Muat **kunci privat** `GCEx_KUNCI_PRIVAT_LISENSI.json` → isi ID Komputer, nama pemegang, organisasi, aplikasi (Block Model / Drillhole / Core / Semua), berlaku sampai (atau tanpa batas) → **Buat kunci lisensi** → salin / simpan `.gcexlic`.
+- Muat **kunci privat** `GCEx_KUNCI_PRIVAT_LISENSI.json` → isi ID Komputer, nama pemegang, organisasi, aplikasi (Block Model / Drillhole / DB-Ex / Ore Works / Pit Studio / Pit Shell Optimization / Semua), berlaku sampai (atau tanpa batas) → **Buat kunci lisensi** → salin / simpan `.gcexlic`.
 - Kunci privat **tidak** ada di repositori. Simpan di flashdisk + cadangan offline. Bila hilang, lisensi baru tidak bisa dibuat untuk versi ini (perlu rilis baru dengan pasangan kunci baru). Bila bocor, siapa pun bisa membuat lisensi.
 - Daftar lisensi yang dibuat tersimpan di browser alat; unduh CSV sebagai arsip.
 
