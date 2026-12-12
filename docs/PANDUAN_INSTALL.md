@@ -6407,3 +6407,13 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - Installer GC-Ex Block Model 0.24.122, Drillhole 0.24.129, dan DB-Ex 0.46.12 ikut diperbarui karena backend bersama kini memuat pustaka scipy (tanpa perubahan fitur di aplikasi itu).
 - Demo bab **W · Optimasi pit shell** = tutorial 12 langkah: buka menu, atribut block model, poligon area, parameter ekonomi & geometri, membaca tabel shell, membandingkan shell, contoh area rugi, Jadikan desain, hasil & laporan block model.
 - **Perbaikan Jadwal otomatis → Kuncian Grade:** ore berkadar tinggi kini diambil sebagian dan dicampur dengan ore berkadar lebih rendah di periode berikutnya, sehingga kadar rata-rata tiap periode tetap di bawah kadar maksimum. Blok yang sudah tidak mungkin dicampur tetap dijadwalkan (periode itu dihitung meleset dan diberitahukan), tidak ditinggal. Sebelumnya kuncian Grade bisa lebih buruk daripada tanpa kunci dan berhenti lebih awal, tergantung tanggal mulai.
+
+## 362. Pit Studio 0.1.27 — Optimasi pit shell setara Pit Shell Optimization + ekspor & simpan
+
+- **Edit Otomatis → 7. Optimasi pit shell** kini memakai mesin yang sama dengan aplikasi Pit Shell Optimization (logika kajian pushback Z4): tiap RL dan tiap bagian lantai yang cukup lebar dicoba sebagai lantai pushback, lalu dipilih yang nilainya terbesar dengan SR di bawah batas. Tabel menampilkan 10 **kandidat lantai** (RL lantai, total, ore, kadar, Au, SR, nilai); klik baris untuk melihat shell kandidat lain.
+- Isian baru **Level pola lereng** (1–6): 1 = pola silang seperti kajian Z4 pada 45°, angka lebih besar = kerucut lereng lebih halus (lebih lama). Blok hitung berbentuk kubus (isian tinggi blok dihapus). Lereng shell boleh keluar dari poligon area; poligon membatasi letak lantai.
+- **Ekspor shell STR/DTM + outline**: permukaan shell (STR + DTM Surpac) dan outline crest (string 1) / lantai (string 2), dengan cek selisih volume (< 1 %). Shell tetap batas ekonomi, bukan desain.
+- Poligon area, parameter, tabel kandidat dan shell terpilih ikut tersimpan di project. Setelah project dibuka, tekan **Hitung shell** lagi untuk memilih kandidat lain atau **Jadikan desain**.
+- Aplikasi instalasi menghitung di backend dengan paket Python Pit Shell Optimization; HTML biasa menghitung di dalam aplikasi dengan hasil yang sama.
+- Installer GC-Ex Block Model 0.24.123, Drillhole 0.24.130, dan DB-Ex 0.46.13 ikut diperbarui karena backend bersama berubah (tanpa perubahan fitur di aplikasi itu).
+
