@@ -18466,7 +18466,7 @@ try{window.__PS3.shell={poly:rings=>{PSH.poly=cBool(rings.map(r=>toC(r)),[],Clip
    Memakai Pit final demo + block model fiktif urat (bab J/K). Modul sesudah a99c: indeks bab lama tetap (W = 22). */
 try{DMCH.push({id:'W',nm:'Optimasi pit shell: poligon area, parameter, tabel shell, area rugi, shell → desain (pendalaman + pushback)',run:async()=>{
  await dmTopo();if(!DMO.fin){await dmFinalDesign();await dmFinalStr();}for(const[k,v]of Object.entries(DGEO))dmSet(k,v);
- const S='W · Optimasi pit shell',VW=[DCX,DCY,290,620,0.85],PL=[DCX,DCY,290,620,0],tunggu=async()=>{for(let i=0;i<900&&$('pshgo').disabled;i++)await dW(100);await dW(400);dmWin('edw7');};
+ const lihat=id=>{try{const e=$(id);if(e)e.scrollIntoView({block:'center',behavior:'smooth'});}catch(_){}},S='W · Optimasi pit shell',VW=[DCX,DCY,290,620,0.85],PL=[DCX,DCY,290,620,0],tunggu=async()=>{for(let i=0;i<900&&$('pshgo').disabled;i++)await dW(100);await dW(400);dmWin('edw7');};
  /* 1. pengantar */
  await dmCap(S+' 1','Cari perluasan pit paling untung','Dari pit eksisting: pendalaman, pushback, atau keduanya — dihitung dari block model.');await dmCam(VW,1500);
  /* 2. pit eksisting */
@@ -18489,18 +18489,18 @@ try{DMCH.push({id:'W',nm:'Optimasi pit shell: poligon area, parameter, tabel she
  for(const [id,v] of [['pshang','45'],['pshw','25'],['pshsr','4'],['pshlv','1'],['pshb','10'],['pshd','40']])await dmIsi(id,v);
  /* 8. hitung */
  await dmCap(S+' 8','Hitung shell','Pencarian lantai pushback (logika kajian Z4): tiap RL & tiap komponen lantai dicoba dengan min-cut.');await dmClick('#pshgo');await tunggu();
- await dmCap(S+' 8','Membaca tabel kandidat lantai','Baris tebal = nilai terbesar dengan SR di bawah batas; garis ungu = shell bertangga di 3D.');await dmPoint('#pshres');await dmCam(VW,1400);await dmOrbit(60,2600);
+ await dmCap(S+' 8','Membaca tabel kandidat lantai','Baris tebal = nilai terbesar dengan SR di bawah batas; garis ungu = shell bertangga di 3D.');lihat('pshres');await dW(500);await dmPoint('#pshres');await dmCam(VW,1400);await dmOrbit(60,2600);
  /* 9. bandingkan shell */
  const R0=window.__PS3.shell.sum();
  if(R0&&R0.best>=0){const kecil=R0.kand.findIndex((s,k)=>k!==R0.best);if(kecil>=0){await dmCap(S+' 9','Bandingkan kandidat lantai lain','Klik baris lain: lantai di RL berbeda memberi bentuk, tonase dan SR berbeda.');dmWin('edw7');
-   await dmClick('#pshres [name=pshsel][value="'+kecil+'"]');await dmCam(VW,1200);await dW(1400);dmWin('edw7');await dmClick('#pshres [name=pshsel][value="'+R0.best+'"]');await dW(900);}}
+   lihat('pshres');await dW(400);await dmClick('#pshres [name=pshsel][value="'+kecil+'"]');await dmCam(VW,1200);await dW(1400);dmWin('edw7');await dmClick('#pshres [name=pshsel][value="'+R0.best+'"]');await dW(900);}}
  /* 10. area rugi */
- await dmCap(S+' 10','Bila area rugi','Biaya tambang dinaikkan ekstrem: shell tidak dibentuk, Pit Studio menyebut penyebab & saran.');dmWin('edw7');await dmIsi('pshmn','400');await dmClick('#pshgo');await tunggu();await dmPoint('#pshres .warn');await dW(2600);
+ await dmCap(S+' 10','Bila area rugi','Biaya tambang dinaikkan ekstrem: shell tidak dibentuk, Pit Studio menyebut penyebab & saran.');dmWin('edw7');await dmIsi('pshmn','400');await dmClick('#pshgo');await tunggu();lihat('pshres');await dW(500);await dmPoint('#pshres .warn');await dW(2600);
  await dmCap(S+' 10','Kembali ke biaya normal','Biaya tambang 3 USD/t, hitung ulang.');await dmIsi('pshmn','3');await dmClick('#pshgo');await tunggu();
  /* 11. jadikan desain */
- if(!$('pshds').disabled){await dmCap(S+' 11','Jadikan desain','Lantai shell → Perdalam, dinding shell → Push Back; bench, berm & jalan memakai geoteknik aktif.');await dmClick('#pshds');await dW(1200);dmWin('edw7');await dmPoint('#pshdr');
+ if(!$('pshds').disabled){await dmCap(S+' 11','Jadikan desain','Lantai shell → Perdalam, dinding shell → Push Back; bench, berm & jalan memakai geoteknik aktif.');lihat('pshds');await dW(400);await dmClick('#pshds');await dW(1200);dmWin('edw7');lihat('pshdr');await dW(500);await dmPoint('#pshdr');
   await dmCap(S+' 11','Desain vs shell','Ore, SR dan nilai desain dibandingkan dengan shell optimumnya.');await dW(1800);
-  await dmCap(S+' 11','Ekspor shell STR/DTM','Permukaan shell + outline crest & lantai untuk Surpac, dengan cek volume (< 1%).');await dmPoint('#pshex');dmRip();pshEksporUI(false);await dW(600);await dmPoint('#pshxr');await dW(1800);
+  await dmCap(S+' 11','Ekspor shell STR/DTM','Permukaan shell + outline crest & lantai untuk Surpac, dengan cek volume (< 1%).');lihat('pshex');await dW(400);await dmPoint('#pshex');dmRip();pshEksporUI(false);await dW(600);lihat('pshxr');await dmPoint('#pshxr');await dW(1800);
   /* 12. hasil */
   await dmCap(S+' 12','Hasil desain','String bench, berm, lantai & jalan siap diedit, diterima, dan diekspor STR/DTM.');dmWin();await dmCam(VW,1400);await dmOrbit(140,5200,0.08);
   await dmCap(S+' 12','Laporan block model','Grade × Tonnage pit hasil edit diperbarui otomatis: ore tambahan & SR baru.');try{await dmPoint('#agbar');}catch(_){}await dW(2200);}
