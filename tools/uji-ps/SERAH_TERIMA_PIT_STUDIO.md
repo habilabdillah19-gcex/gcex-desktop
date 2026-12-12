@@ -51,6 +51,15 @@ dan video (`rec2.py`, `runrec30.sh`).
 - `#dmoList` dibangun ulang oleh `dmListe()` lewat `setTimeout(…,0)` sesudah semua modul (dulu hanya A–N); tombol Menu =
   `dmoPerkenalan()` (entri DMCH sementara). Uji kasus 14.
 
+## 0.1.27 (12 Des 2026): Optimasi pit shell = mesin Pit Shell Optimization
+- Backend `gcex_backend/pitshell.py`: agregasi blok → voxel kubus, `model_dari_voxel` (frac = ore/(B³·SG), grade = logam/ore), lalu
+  paket `tools/pitshell` (`pola_lereng`, `siapkan` = Pemecah + larang tepi, `cari_lantai` dengan `ParamLantai.simpan_mask=True`).
+  Dikemas lewat PyInstaller `--paths tools/pitshell` (workflow). `blockmodel.py` mengimpor matplotlib di dalam `wilayah_poligon`.
+- `a99b_shellcore.js` = port JS baris demi baris (pembulatan half-even, label ala scipy urutan C, morfologi tepi 0); paritas penuh
+  (kandidat, komponen, sel, masker, nilai) di `backend/tests/test_pitshell.py`. `a99c`: grid = kotak poligon + penyangga lereng,
+  tabel kandidat lantai, `pshEkspor` (permukaan, Delaunay buang sisi > 1,44 B, kontur 0,5, cek volume), `pshSave/pshRestore`
+  (`pj.pshell`, dipanggil dari a7_out). Hook uji tambahan: `__PS3.shell.ekspor/save/restore`. Kasus uji 17.
+
 ## 0.1.26 (12 Des 2026): Optimasi pit shell (Edit Otomatis → 7)
 - `a99b_shellcore.js` (PSC, tanpa DOM, diuji di Node): `agg` blok → voxel, `prec` (cakram sudut lereng), `closure` (Dinic iteratif, typed array),
   `quant` (bobot bulat, q = pangkat dua), `floorFilter` (opening(tergali ∪ terbuka) per level dari atas), `stats`, `run`.
@@ -67,7 +76,7 @@ dan video (`rec2.py`, `runrec30.sh`).
 - Belum: poligon area & hasil shell belum disimpan di project; ekspor shell ke STR/DTM belum ada (desain hasil sudah bisa diekspor).
 
 ## Uji regresi CI (aturan 5 Des 2026)
-`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 16 kasus (15–16 sejak 0.1.26: optimasi pit shell rugi / untung → desain; kuncian Grade di 4 tanggal mulai; 13–14 sejak 0.1.25: tombol Demo semua bab; demo video bab V tidak mengubah data pengguna; 9–12 sejak 0.1.23: berkas masukan aneh, project rusak, log galat, cadangan otomatis): aplikasi
+`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 17 kasus (17 sejak 0.1.27: ekspor shell + simpan/buka; 15–16 sejak 0.1.26: optimasi pit shell rugi / untung → desain; kuncian Grade di 4 tanggal mulai; 13–14 sejak 0.1.25: tombol Demo semua bab; demo video bab V tidak mengubah data pengguna; 9–12 sejak 0.1.23: berkas masukan aneh, project rusak, log galat, cadangan otomatis): aplikasi
 kosong + cap versi, impor 2 topografi sintetis, Rainbow (volume galian silinder), catchment 2 cekungan + poligon + DXF + hapus titik,
 ortofoto + world file, simpan → buka project identik, jadwal otomatis (kuncian Grade / oks, arah Utara vs Selatan; memakai demo bab O),
 jendela di dalam area 3D. Setiap perbaikan bug / fitur baru Pit Studio WAJIB menambah kasus di skrip itu.

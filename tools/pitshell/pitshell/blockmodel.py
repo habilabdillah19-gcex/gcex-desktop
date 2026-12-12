@@ -2,7 +2,6 @@
 from dataclasses import dataclass
 
 import numpy as np
-from matplotlib.path import Path as _Jalur
 
 
 @dataclass
@@ -55,6 +54,7 @@ def masker(m):
 
 def wilayah_poligon(m, P):
     """Masker 2D kolom yang pusatnya di dalam poligon P (K, 2)."""
+    from matplotlib.path import Path as _Jalur   # impor di sini: backend GC-Ex memakai modul ini tanpa matplotlib
     GX, GY = np.meshgrid(m.xc, m.yc, indexing='ij')
     w = _Jalur(np.asarray(P, float)[:, :2]).contains_points(np.c_[GX.ravel(), GY.ravel()]).reshape(GX.shape)
     if not w.any():

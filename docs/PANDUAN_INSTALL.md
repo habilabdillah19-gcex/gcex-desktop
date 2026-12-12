@@ -6408,10 +6408,20 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - Demo bab **W · Optimasi pit shell** = tutorial 12 langkah: buka menu, atribut block model, poligon area, parameter ekonomi & geometri, membaca tabel shell, membandingkan shell, contoh area rugi, Jadikan desain, hasil & laporan block model.
 - **Perbaikan Jadwal otomatis → Kuncian Grade:** ore berkadar tinggi kini diambil sebagian dan dicampur dengan ore berkadar lebih rendah di periode berikutnya, sehingga kadar rata-rata tiap periode tetap di bawah kadar maksimum. Blok yang sudah tidak mungkin dicampur tetap dijadwalkan (periode itu dihitung meleset dan diberitahukan), tidak ditinggal. Sebelumnya kuncian Grade bisa lebih buruk daripada tanpa kunci dan berhenti lebih awal, tergantung tanggal mulai.
 
-## 362. Pit Shell Optimization 0.1.0 — aplikasi baru (installer terpisah)
+## 362. Pit Studio 0.1.27 — Optimasi pit shell setara Pit Shell Optimization + ekspor & simpan
+
+- **Edit Otomatis → 7. Optimasi pit shell** kini memakai mesin yang sama dengan aplikasi Pit Shell Optimization (logika kajian pushback Z4): tiap RL dan tiap bagian lantai yang cukup lebar dicoba sebagai lantai pushback, lalu dipilih yang nilainya terbesar dengan SR di bawah batas. Tabel menampilkan 10 **kandidat lantai** (RL lantai, total, ore, kadar, Au, SR, nilai); klik baris untuk melihat shell kandidat lain.
+- Isian baru **Level pola lereng** (1–6): 1 = pola silang seperti kajian Z4 pada 45°, angka lebih besar = kerucut lereng lebih halus (lebih lama). Blok hitung berbentuk kubus (isian tinggi blok dihapus). Lereng shell boleh keluar dari poligon area; poligon membatasi letak lantai.
+- **Ekspor shell STR/DTM + outline**: permukaan shell (STR + DTM Surpac) dan outline crest (string 1) / lantai (string 2), dengan cek selisih volume (< 1 %). Shell tetap batas ekonomi, bukan desain.
+- Poligon area, parameter, tabel kandidat dan shell terpilih ikut tersimpan di project. Setelah project dibuka, tekan **Hitung shell** lagi untuk memilih kandidat lain atau **Jadikan desain**.
+- Aplikasi instalasi menghitung di backend dengan paket Python Pit Shell Optimization; HTML biasa menghitung di dalam aplikasi dengan hasil yang sama.
+- Installer GC-Ex Block Model 0.24.123, Drillhole 0.24.130, dan DB-Ex 0.46.13 ikut diperbarui karena backend bersama berubah (tanpa perubahan fitur di aplikasi itu).
+
+## 363. Pit Shell Optimization 0.1.0 — aplikasi baru (installer terpisah)
 
 - Installer **`Pit-Shell-Optimization-Setup-0.1.0.exe`** di Release, dipasang berdampingan dengan aplikasi GC-Ex lain (data di `%APPDATA%\Pit Shell Optimization`). Aktivasi memakai kunci lisensi seperti aplikasi lain; admin mencentang **Pit Shell Optimization** di alat pembuat lisensi (kunci "Semua aplikasi" juga berlaku).
 - Isi: block model dari CSV atau dari data proyek (bor GC / EXP, komposit, wireframe, topografi, pit final), optimasi pit shell (max-closure / min-cut) dengan sudut lereng global atau per sektor, lebar lantai minimum dan SR maksimum, shell bersarang / ultimate / pushback, ekspor permukaan dan outline crest / lantai ke STR / DTM Surpac, simpan & buka proyek `.owproj`.
 - Tampilan: menu cascade, project tree, tab viewport (Peta, Penampang, Grafik, Log), panel Properti–Data, tema terang / gelap (menu Tampilan). F5 = jalankan optimasi; **Ctrl+R** = muat ulang aplikasi; Alt memunculkan menu jendela (Lisensi, Tentang, folder log).
 - Shell adalah hasil optimasi, **bukan desain pit** (belum ada bench, berm, jalan). Aplikasi bekerja offline dan tidak memakai backend Python.
-- Installer GC-Ex Block Model 0.24.123, Drillhole 0.24.130, DB-Ex 0.46.13, Ore Works 0.36.5 dan Pit Studio 0.1.27 ikut diperbarui karena berkas jendela bersama (`electron/`) berubah; tidak ada perubahan fitur di aplikasi itu.
+- Installer GC-Ex Block Model 0.24.124, Drillhole 0.24.131, DB-Ex 0.46.14, Ore Works 0.36.5 dan Pit Studio 0.1.28 ikut diperbarui karena berkas jendela bersama (`electron/`) berubah; tidak ada perubahan fitur di aplikasi itu.
+

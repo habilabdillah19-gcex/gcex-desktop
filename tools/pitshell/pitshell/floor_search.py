@@ -27,6 +27,7 @@ class ParamLantai:
     satuan_sr: str = 'bcmt'
     min_ore: int = 2
     maks_iter: int = 10
+    simpan_mask: bool = False   # True: tiap kandidat menyimpan maskernya (Pit Studio: kandidat lain bisa dipilih)
 
 
 @dataclass
@@ -90,10 +91,10 @@ def cari_lantai(m, e, nb, pemecah, wilayah, param):
             if not layak:      # lantai ini tidak bisa digali tanpa melanggar larangan tetap (blok tepi)
                 continue
             st = statistik(add, m, e, nb, param.satuan_sr)
-            kd = Kandidat(rl=float(L), komp=cc, sel=int(lantai.sum()), st=st)
+            kd = Kandidat(rl=float(L), komp=cc, sel=int(lantai.sum()), st=st, mask=add.copy() if param.simpan_mask else None)
             kandidat.append(kd)
             if st['sr'] < param.sr_maks and st['ore'] > 0 and (terbaik is None or st['nilai'] > terbaik.st['nilai']):
-                if terbaik is not None:
+                if terbaik is not None and not param.simpan_mask:
                     terbaik.mask = None
                 terbaik = kd
                 terbaik.mask = add.copy()
