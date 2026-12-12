@@ -19,6 +19,27 @@ Grid reguler, indeks `[i, j, k]` = X, Y, Z naik. Kunci: `xc, yc, zc` (pusat blok
 nilai blok = domain bernilai terbesar), `topo, pit` (permukaan per kolom; NaN = di luar data; `pit` = pit eksisting / acuan).
 Blok di atas topo = udara; blok di antara topo dan pit = sudah tergali (dipaksa, nilai 0).
 
+## Bangun `model.npz` dari data proyek
+```
+python -m pitshell bangun --keluar model/ --blok 10 --buffer 100 \
+  --collar-gc collar_gc.csv --survey-gc survey_gc.csv --assay-gc assay_gc.csv \
+  --collar-exp collar_exp.csv --survey-exp survey_exp.csv --assay-exp assay_exp.csv \
+  --wf-gc gc1.str gc1.dtm gc2.str gc2.dtm --wf-exp exp.str exp.dtm \
+  --topo topo.str topo.dtm --pit pit.str pit.dtm [--koridor koridor.str]
+```
+Bor: CSV/TSV, judul kolom dikenali otomatis (HOLEID/BHID, EAST/X, NORTH/Y, RL/Z, FROM/TO, DEPTH/AT, AZIMUTH, DIP);
+`--kolom-kadar Au`, `--konvensi-dip negBawah|posBawah`, `--komposit 2 --sisa-komposit 50` (kosong = tanpa komposit).
+Assay tanpa collar dilewati dan dihitung di laporan; lubang tanpa survey memakai azimuth/dip collar, selain itu tegak.
+Domain 1 = wireframe GC + EXP (subcell `--nsub 2` di dalam solid, IDW per solid berbatas keras `--pangkat 2 --k 16
+--radius 25 --min-sampel 2`, top cut persentil `--cap-persen 99.5`; `--sampel-gc/--sampel-exp semua|gc|exp`), digabung
+`--gabung prioritas` (GC bila ada, selain itu EXP) atau `logam` (frac·kadar terbesar). Domain 2 = vein konseptual dari
+intercept bor di koridor polyline `--koridor` (opsi `--vein-koridor 12 --vein-cutoff 0.5 --vein-mmw 2.5 --vein-top 20
+--vein-tebal-min 0.2 --vein-tebal-maks 6 --vein-bin 20 --vein-radius 30 --vein-k 12 --vein-min-sampel 2 --vein-pangkat 2
+--vein-jarak-min 2`, `--vein-dalam-wf` untuk ikut memakai intercept di dalam wireframe). Topo wajib; pit opsional (tanpa = topo),
+dijepit ≤ topo. Grid otomatis: kotak wireframe (atau sampel) ± buffer; > 2·10⁷ blok ditolak.
+Keluaran: `model.npz` dan `laporan_model.json` (grid, jumlah bor/sampel, per solid: volume, sampel, rata-rata, top cut,
+porsi tidak terestimasi; ringkasan vein).
+
 ## Pakai
 ```
 python -m pitshell ultimate  --model model.npz --keluar hasil/ult
@@ -37,4 +58,6 @@ Tanpa lantai yang memenuhi SR: kode keluar 0, `statistik.json` berisi kandidat d
 
 ## Modul
 `io_surpac` (STR/DTM), `blockmodel` (model, masker, wilayah), `value` (nilai blok, statistik), `precedence` (pola & busur),
-`mincut` (max-closure dinic, shell bersarang), `floor_search` (lantai pushback, aturan opt3), `surface_export` (permukaan, outline), `cli`.
+`mincut` (max-closure dinic, shell bersarang), `floor_search` (lantai pushback, aturan opt3), `surface_export` (permukaan, outline),
+`bor` (tabel, desurvey minimum curvature, komposit, intercept), `solid` (wireframe, titik-dalam), `estimasi` (grid, raster
+permukaan, subcell + IDW), `vein` (domain vein konseptual), `bangun` (model dari data proyek), `cli`.

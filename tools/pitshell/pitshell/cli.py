@@ -1,4 +1,4 @@
-"""CLI: python -m pitshell {ultimate|bersarang|pushback|gabung} ..."""
+"""CLI: python -m pitshell {bangun|ultimate|bersarang|pushback|gabung} ..."""
 import argparse
 import json
 from dataclasses import asdict
@@ -48,7 +48,78 @@ def _argumen():
     q.add_argument('--maks-iter', type=int, default=10)
     g = sub.add_parser('gabung', parents=[umum], help='DTM gabungan (minimum) dari beberapa shell .npy')
     g.add_argument('--shell', nargs='+', required=True)
+    _argumen_bangun(sub)
     return p
+
+
+def _argumen_bangun(sub):
+    from .estimasi import ParamIDW
+    from .vein import ParamVein
+    b = sub.add_parser('bangun', help='bangun model.npz dari bor, wireframe, topo, pit final, vein konseptual')
+    b.add_argument('--keluar', required=True, help='folder keluaran (model.npz, laporan_model.json)')
+    b.add_argument('--blok', type=float, default=10.0, help='ukuran blok kubus (m)')
+    b.add_argument('--buffer', type=float, default=100.0, help='buffer grid XY dari wireframe (m)')
+    b.add_argument('--kolom-kadar', default='Au')
+    b.add_argument('--konvensi-dip', choices=['negBawah', 'posBawah'], default='negBawah')
+    for s in ('gc', 'exp'):
+        for k in ('collar', 'survey', 'assay'):
+            b.add_argument(f'--{k}-{s}', default=None)
+        b.add_argument(f'--wf-{s}', nargs='+', default=[], metavar='STR DTM', help='pasangan .str .dtm (boleh banyak)')
+        b.add_argument(f'--sampel-{s}', choices=['semua', 'gc', 'exp'], default='semua', help='bor yang dipakai')
+    b.add_argument('--topo', nargs=2, required=True, metavar=('STR', 'DTM'))
+    b.add_argument('--pit', nargs=2, default=None, metavar=('STR', 'DTM'), help='pit final (opsional; tanpa = topo)')
+    b.add_argument('--gabung', choices=['prioritas', 'logam'], default='prioritas')
+    b.add_argument('--komposit', type=float, default=None, help='panjang komposit (m); kosong = tanpa komposit')
+    b.add_argument('--sisa-komposit', type=float, default=50.0, help='sisa minimum komposit (%%)')
+    d = ParamIDW()
+    for k, t in [('nsub', int), ('pangkat', float), ('k', int), ('radius', float), ('min_sampel', int), ('cap_persen', float)]:
+        b.add_argument('--' + k.replace('_', '-'), type=t, default=getattr(d, k))
+    b.add_argument('--koridor', default=None, help='polyline STR garis tengah koridor vein; diisi = vein aktif')
+    v = ParamVein()
+    for k in ('koridor', 'cutoff', 'mmw', 'top', 'tebal_min', 'tebal_maks', 'bin', 'radius', 'k', 'min_sampel',
+              'pangkat', 'jarak_min'):
+        b.add_argument('--vein-' + k.replace('_', '-'), type=type(getattr(v, k)), default=getattr(v, k))
+    b.add_argument('--vein-dalam-wf', action='store_true', help='pakai juga intercept di dalam wireframe')
+
+
+def _bangun(a):
+    from .bangun import bangun_model
+    from .blockmodel import simpan_model
+    from .estimasi import ParamIDW
+    from .vein import ParamVein
+    D = Path(a.keluar); D.mkdir(parents=True, exist_ok=True)
+    cfg = {'blok': a.blok, 'buffer': a.buffer, 'kolom_kadar': a.kolom_kadar, 'konvensi': a.konvensi_dip,
+           'bor': {}, 'wf': {}, 'topo': a.topo, 'pit': a.pit, 'gabung': a.gabung, 'komposit': a.komposit,
+           'sisa_komposit': a.sisa_komposit, 'sampel': {'GC': a.sampel_gc, 'EXP': a.sampel_exp},
+           'idw': ParamIDW(a.nsub, a.pangkat, a.k, a.radius, a.min_sampel, a.cap_persen), 'koridor': a.koridor}
+    for s in ('gc', 'exp'):
+        c, sv, asy = getattr(a, f'collar_{s}'), getattr(a, f'survey_{s}'), getattr(a, f'assay_{s}')
+        if bool(c) != bool(asy):
+            raise SystemExit(f'--collar-{s} dan --assay-{s} harus diberikan bersama.')
+        if c:
+            cfg['bor'][s.upper()] = (c, asy, sv)
+        w = getattr(a, f'wf_{s}')
+        if len(w) % 2:
+            raise SystemExit(f'--wf-{s}: berikan pasangan .str .dtm.')
+        cfg['wf'][s.upper()] = list(zip(w[::2], w[1::2]))
+    if a.koridor:
+        cfg['vein'] = ParamVein(**{k: getattr(a, 'vein_' + k) for k in (
+            'koridor', 'cutoff', 'mmw', 'top', 'tebal_min', 'tebal_maks', 'bin', 'radius', 'k', 'min_sampel',
+            'pangkat', 'jarak_min')}, luar_wf=not a.vein_dalam_wf)
+    m, lap = bangun_model(cfg)
+    simpan_model(m, D / 'model.npz')
+    lap['versi'] = __version__
+    (D / 'laporan_model.json').write_text(json.dumps(_f(lap), indent=1, ensure_ascii=False, allow_nan=False),
+                                          encoding='utf-8')
+    g = lap['grid']
+    print(f"Grid {g['nx']}×{g['ny']}×{g['nz']} blok {g['B']} m → {D / 'model.npz'}")
+    for s, L in lap['domain'].items():
+        for l in L:
+            print(f"{s} {l['nama']}: {l['volume']:.0f} m³, {l['sampel']} sampel, rata-rata {l['rata']:.2f}, "
+                  f"top cut {l['cap']:.2f}, tidak terestimasi {100 * l['tidak_terestimasi']:.0f}%")
+    if 'vein' in lap:
+        print(lap['vein']['pesan'])
+    return 0
 
 
 def _wilayah(arg, m):
@@ -116,6 +187,8 @@ def _ringkas(st, sat):
 
 def main(argv=None):
     a = _argumen().parse_args(argv)
+    if a.perintah == 'bangun':
+        return _bangun(a)
     D = Path(a.keluar); D.mkdir(parents=True, exist_ok=True)
     tanggal = a.tanggal or tanggal_surpac()
     m = muat_model(a.model)
