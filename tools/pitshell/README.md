@@ -36,7 +36,7 @@ Domain 1 = wireframe GC + EXP (subcell `--nsub 2` di dalam solid, IDW per solid 
 intercept bor di koridor polyline `--koridor` (opsi `--vein-koridor 12 --vein-cutoff 0.5 --vein-mmw 2.5 --vein-top 20
 --vein-tebal-min 0.2 --vein-tebal-maks 6 --vein-bin 20 --vein-radius 30 --vein-k 12 --vein-min-sampel 2 --vein-pangkat 2
 --vein-jarak-min 2`, `--vein-dalam-wf` untuk ikut memakai intercept di dalam wireframe). Topo wajib; pit opsional (tanpa = topo),
-dijepit ≤ topo. Grid otomatis: kotak wireframe (atau sampel) ± buffer; > 2·10⁷ blok ditolak.
+dijepit ≤ topo. Grid otomatis: kotak wireframe (atau sampel) ± buffer, puncak = max(z wireframe, topo di kotak); > 2·10⁷ blok ditolak.
 Keluaran: `model.npz` dan `laporan_model.json` (grid, jumlah bor/sampel, per solid: volume, sampel, rata-rata, top cut,
 porsi tidak terestimasi; ringkasan vein).
 
@@ -55,6 +55,8 @@ Keluaran per skenario: `shell*.npy`, `statistik.json` (parameter, statistik, kan
 `*_shell.str/.dtm`, `*_outline.str` (crest = string 1, lantai = string 2), `pratinjau.png`, `BACA_SAYA.txt`.
 Verifikasi bawaan: indeks segitiga valid, selisih volume < 1 %, lantai lolos opening cakram, SR < batas; gagal → kode keluar 1.
 Tanpa lantai yang memenuhi SR: kode keluar 0, `statistik.json` berisi kandidat dan pesan, tanpa berkas shell.
+Masukan salah (berkas tidak ada, `--rf` kosong, bentuk shell `gabung` ≠ model, nilai blok terlalu besar untuk
+min-cut int32 → perbesar `--skala`): pesan `Galat: …` di stderr, kode keluar 2.
 
 ## Modul
 `io_surpac` (STR/DTM), `blockmodel` (model, masker, wilayah), `value` (nilai blok, statistik), `precedence` (pola & busur),

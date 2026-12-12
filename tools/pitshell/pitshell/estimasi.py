@@ -7,6 +7,7 @@ from scipy.spatial import cKDTree
 from pitshell.solid import IndeksYZ
 
 BLOK_MAKS = 2e7
+POTONG = 200_000          # subcell per potongan query IDW (batas memori)
 
 
 @dataclass
@@ -51,8 +52,13 @@ def grid_otomatis(solids, sampel, topo_solids, B, buffer):
         if m.any():
             zt = max(zt, t.V[m, 2].max())
     x0 = np.floor((lo[0] - b) / B) * B; y0 = np.floor((lo[1] - b) / B) * B; z0 = np.floor((lo[2] - B) / B) * B
-    g = Grid(float(x0), float(y0), float(z0), float(B), int(np.ceil((hi[0] + b - x0) / B)),
-             int(np.ceil((hi[1] + b - y0) / B)), int(np.ceil((zt - z0) / B)) + 1)
+    nx, ny = int(np.ceil((hi[0] + b - x0) / B)), int(np.ceil((hi[1] + b - y0) / B))
+    if topo_solids and nx * ny <= BLOK_MAKS:
+        # verteks topo kasar bisa jatuh di luar kotak: pakai juga permukaan di pusat kolom
+        zr = raster_permukaan(Grid(float(x0), float(y0), float(z0), float(B), nx, ny, 1), topo_solids)
+        if np.isfinite(zr).any():
+            zt = max(zt, float(np.nanmax(zr)))
+    g = Grid(float(x0), float(y0), float(z0), float(B), nx, ny, int(np.ceil((zt - z0) / B)) + 1)
     N = g.nx * g.ny * g.nz
     if N > BLOK_MAKS:
         raise ValueError(f'Grid {g.nx}×{g.ny}×{g.nz} ({N:,} blok) terlalu besar (batas {BLOK_MAKS:,.0f}). '
@@ -138,20 +144,23 @@ def estimasi_domain(g, solids, sampel, p):
         rata = float(au.mean()) if len(au) else 0.0
         nest = 0
         if len(idx) and len(pil):
-            P = np.column_stack([g.x0 + (idx[:, 0] + .5) * s, g.y0 + (idx[:, 1] + .5) * s, g.z0 + (idx[:, 2] + .5) * s])
+            pohon = cKDTree(pil[:, :3])
             kq = min(max(K, minS), len(pil))   # min sampel dihitung sebelum dipotong ke k (seperti prototipe)
-            d, j = cKDTree(pil[:, :3]).query(P, k=kq, distance_upper_bound=p.radius)
-            d = d.reshape(len(P), kq); j = j.reshape(len(P), kq)
-            ada = np.isfinite(d) & (d < p.radius)
-            ok = ada.sum(1) >= minS
-            d, j, ada = d[:, :K], j[:, :K], ada[:, :K]
-            gv = np.minimum(pil[np.minimum(j, len(pil) - 1), 3], cap)
-            wt = np.where(ada, 1.0 / np.maximum(d, 1.0) ** p.pangkat, 0.0)
-            g_est = (wt * gv).sum(1) / np.where(ok, wt.sum(1), 1.0)
-            q = idx[ok] // ns
-            np.add.at(frac, (q[:, 0], q[:, 1], q[:, 2]), w)
-            np.add.at(gs, (q[:, 0], q[:, 1], q[:, 2]), w * g_est[ok])
-            nest = int(ok.sum())
+            for o in range(0, len(idx), max(1, int(POTONG))):
+                ix = idx[o:o + max(1, int(POTONG))]
+                P = np.column_stack([g.x0 + (ix[:, 0] + .5) * s, g.y0 + (ix[:, 1] + .5) * s, g.z0 + (ix[:, 2] + .5) * s])
+                d, j = pohon.query(P, k=kq, distance_upper_bound=p.radius)
+                d = d.reshape(len(P), kq); j = j.reshape(len(P), kq)
+                ada = np.isfinite(d) & (d < p.radius)
+                ok = ada.sum(1) >= minS
+                d, j, ada = d[:, :K], j[:, :K], ada[:, :K]
+                gv = np.minimum(pil[np.minimum(j, len(pil) - 1), 3], cap)
+                wt = np.where(ada, 1.0 / np.maximum(d, 1.0) ** p.pangkat, 0.0)
+                g_est = (wt * gv).sum(1) / np.where(ok, wt.sum(1), 1.0)
+                q = ix[ok] // ns
+                np.add.at(frac, (q[:, 0], q[:, 1], q[:, 2]), w)
+                np.add.at(gs, (q[:, 0], q[:, 1], q[:, 2]), w * g_est[ok])
+                nest += int(ok.sum())
         n = len(idx)
         lap.append({'nama': sol.nama, 'subcell': n, 'volume': n * s ** 3, 'sampel': int(len(pil)), 'rata': rata,
                     'cap': cap, 'tidak_terestimasi': (1 - nest / n) if n else 0.0})

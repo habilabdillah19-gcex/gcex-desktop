@@ -187,13 +187,15 @@ def _ringkas(st, sat):
 
 def main(argv=None):
     a = _argumen().parse_args(argv)
-    if a.perintah == 'bangun':
-        try:
-            return _bangun(a)
-        except ValueError as e:
-            import sys
-            print(f'Galat: {e}', file=sys.stderr)
-            return 2
+    try:
+        return _bangun(a) if a.perintah == 'bangun' else _optimasi(a)
+    except (ValueError, OSError) as e:      # masukan salah / berkas tidak ada: pesan rapi, kode 2
+        import sys
+        print(f'Galat: {e}', file=sys.stderr)
+        return 2
+
+
+def _optimasi(a):
     D = Path(a.keluar); D.mkdir(parents=True, exist_ok=True)
     tanggal = a.tanggal or tanggal_surpac()
     m = muat_model(a.model)
@@ -206,7 +208,11 @@ def main(argv=None):
     ver = {}
 
     if a.perintah == 'gabung':
-        Zs = [permukaan_shell(np.load(f), m)[0] for f in a.shell]
+        sh = [np.load(f) for f in a.shell]
+        for f, s in zip(a.shell, sh):
+            if s.shape != m.shape:
+                raise ValueError(f'{f}: bentuk shell {s.shape} tidak sama dengan block model {m.shape}.')
+        Zs = [permukaan_shell(s, m)[0] for s in sh]
         Zg = gabung_permukaan(Zs, np.where(np.isnan(m.pit), m.topo, m.pit))
         P, T = triangulasi(m, Zg)
         tulis_str_dtm(D / f'{a.nama}_gabungan', P, T, f'Gabungan {len(Zs)} shell; {PERINGATAN}', tanggal)
@@ -216,6 +222,8 @@ def main(argv=None):
 
     elif a.perintah == 'bersarang':
         rf = [float(x) for x in a.rf.replace(';', ',').split(',') if x.strip()]
+        if not rf:
+            raise ValueError('--rf kosong: berikan minimal satu revenue factor, mis. 0.8,1.0.')
         sh = shell_bersarang(m, e, rf, pola, larang_tepi, a.skala, a.satuan_sr)
         hasil['shell'] = []
         for s in sh:

@@ -139,3 +139,34 @@ def test_cli_bangun_tanpa_bor_pesan_rapi(proyek, tmp_path, capsys):
     kode = main(['bangun', '--keluar', str(tmp_path / 'o'), '--topo', str(d / 'topo.str'), str(d / 'topo.dtm'),
                  '--wf-gc', str(d / 'wf_gc.str'), str(d / 'wf_gc.dtm')])
     assert kode == 2 and 'collar dan assay' in capsys.readouterr().err
+
+
+def test_cli_bangun_opsi_lanjut(proyek, tmp_path, monkeypatch):
+    # setiap opsi --gabung/--sampel-*/--komposit/--vein-* sampai ke cfg bangun_model
+    import pitshell.bangun as bg
+    d, cfg = proyek
+    g, e = cfg['bor']['GC'], cfg['bor']['EXP']
+    tangkap = {}
+    asli = bg.bangun_model
+    monkeypatch.setattr(bg, 'bangun_model', lambda c: (tangkap.update(c), asli(c))[1])
+    kor = tmp_path / 'k.str'
+    tulis_outline(kor, [(1, np.array([[10290, 20150, 0], [10290, 20350, 0.]]), '')], 'k', '12-Dec-26')
+    D = tmp_path / 'o'
+    arg = ['bangun', '--keluar', str(D), '--blok', '5', '--buffer', '20', '--kolom-kadar', 'Au', '--konvensi-dip', 'negBawah',
+           '--collar-gc', str(g[0]), '--assay-gc', str(g[1]), '--survey-gc', str(g[2]),
+           '--collar-exp', str(e[0]), '--assay-exp', str(e[1]), '--survey-exp', str(e[2]),
+           '--wf-gc', str(d / 'wf_gc.str'), str(d / 'wf_gc.dtm'), '--wf-exp', str(d / 'wf_exp.str'), str(d / 'wf_exp.dtm'),
+           '--topo', str(d / 'topo.str'), str(d / 'topo.dtm'), '--gabung', 'logam', '--sampel-gc', 'gc', '--sampel-exp', 'exp',
+           '--komposit', '2', '--sisa-komposit', '60', '--nsub', '3', '--pangkat', '1.5', '--k', '9', '--radius', '31',
+           '--min-sampel', '3', '--cap-persen', '98', '--koridor', str(kor),
+           '--vein-koridor', '41', '--vein-cutoff', '0.6', '--vein-mmw', '2.6', '--vein-top', '19', '--vein-tebal-min', '0.3',
+           '--vein-tebal-maks', '5', '--vein-bin', '21', '--vein-radius', '32', '--vein-k', '11', '--vein-min-sampel', '1',
+           '--vein-pangkat', '2.5', '--vein-jarak-min', '1.5', '--vein-dalam-wf']
+    assert main(arg) == 0
+    c = tangkap
+    assert (c['gabung'], c['sampel'], c['komposit'], c['sisa_komposit']) == ('logam', {'GC': 'gc', 'EXP': 'exp'}, 2, 60)
+    assert c['pit'] is None and c['blok'] == 5 and c['buffer'] == 20
+    assert c['idw'] == ParamIDW(nsub=3, pangkat=1.5, k=9, radius=31, min_sampel=3, cap_persen=98)
+    assert c['vein'] == ParamVein(koridor=41, cutoff=0.6, luar_wf=False, mmw=2.6, top=19, tebal_min=0.3, tebal_maks=5,
+                                  bin=21, radius=32, k=11, min_sampel=1, pangkat=2.5, jarak_min=1.5)
+    assert (D / 'model.npz').exists() and 'vein' in json.loads((D / 'laporan_model.json').read_text(encoding='utf-8'))

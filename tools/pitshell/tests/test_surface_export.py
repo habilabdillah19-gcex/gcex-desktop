@@ -75,3 +75,12 @@ def test_outline_z_finit_di_samping_topo_nan():
     Z, t = permukaan_shell(add, m)
     for no, p, ket in outline(m, t, Z):
         assert np.isfinite(p).all()
+
+
+def test_triangulasi_kurang_dari_tiga_titik():
+    m = model_kotak(nx=4, ny=4, nz=3)
+    Z = np.full((4, 4), np.nan); Z[1, 1] = 80.0; Z[2, 1] = 80.0
+    P, T = triangulasi(m, Z)
+    assert len(P) == 2 and T.shape == (0, 3)
+    P0, T0 = triangulasi(m, np.full((4, 4), np.nan))
+    assert len(P0) == 0 and T0.shape == (0, 3)

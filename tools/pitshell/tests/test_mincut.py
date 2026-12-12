@@ -77,3 +77,14 @@ def test_terlarang_transitif():
     lt = np.zeros(val.shape, bool); lt[0, 2, 2] = True
     p = _pemecah(val, larang_tetap=lt)
     assert p.terlarang[0, 2, 2] and p.terlarang[1, 2, 1] and p.terlarang[2, 2, 0] and not p.terlarang[3, 2, 0]
+
+
+def test_nilai_terlalu_besar_ditolak():
+    import pytest
+    m = model_kotak(nx=6, ny=6, nz=3, ore=[(2, 2, 0, 1.0, 5.0)])
+    air, inpit, _ = masker(m)
+    keep = ~air & ~inpit
+    a, b, _ = busur(keep, keep, POLA_SILANG, False)
+    val = np.full(m.shape, -1e9); val[2, 2, 0] = 1e11
+    with pytest.raises(ValueError, match='skala'):
+        Pemecah(keep, inpit, air, val, a, b, skala=10.0)

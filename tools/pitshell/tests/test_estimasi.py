@@ -100,3 +100,24 @@ def test_str_kosong_ditolak(tmp_path):
     (tmp_path / 'k.dtm').write_text('k.str,\r\n0, 0.000, 0.000, 0.000, END\r\nOBJECT, 1,\r\nTRISOLATION, 1,\r\nEND\r\n')
     with pytest.raises(ValueError, match='tidak berisi titik'):
         baca_solid(tmp_path / 'k.str', tmp_path / 'k.dtm')
+
+
+def test_estimasi_bertahap_sama(monkeypatch):
+    # subcell diproses per potongan agar memori terbatas; hasil harus identik
+    import pitshell.estimasi as est
+    s, g = grid_lempeng()
+    smp = sampel_seragam(nilai=lambda p: 1 + (p[:, 0] - C[0]) / 50)
+    f1, g1, l1 = estimasi_domain(g, [s], smp, ParamIDW())
+    monkeypatch.setattr(est, 'POTONG', 257)
+    f2, g2, l2 = estimasi_domain(g, [s], smp, ParamIDW())
+    assert np.array_equal(f1, f2) and np.allclose(g1, g2) and l1 == l2
+
+
+def test_puncak_grid_dari_raster_topo():
+    # topo kasar (verteks 1 km) yang tidak punya verteks di dalam kotak tetap menentukan puncak grid
+    s = Solid('l', *lempeng(C, ES, ED, EN))
+    topo = bidang(lambda x, y: 230 + 0.1 * (x - 9000), x0=9000, x1=11000, y0=19000, y1=21000, d=1000.)
+    g = grid_otomatis([s], np.zeros((0, 4)), [topo], B=5.0, buffer=20.0)
+    zt = np.nanmax(raster_permukaan(g, [topo]))
+    assert zt > s.V[:, 2].max() + 50
+    assert g.z0 + g.nz * g.B >= zt

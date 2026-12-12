@@ -84,3 +84,15 @@ def test_json_tanpa_nan(tmp_path):
     teks = (D / 'statistik.json').read_text()
     assert 'NaN' not in teks and 'Infinity' not in teks
     assert json.loads(teks)['terbaik']['kadar'] == json.loads(teks)['terbaik']['kadar']
+
+
+def test_cli_galat_masukan_rapi(tmp_path, capsys):
+    m = _siap(tmp_path)
+    M = str(tmp_path / 'm.npz')
+    assert main(['bersarang', '--model', M, '--keluar', str(tmp_path / 'b'), '--rf', ' , ']) == 2
+    assert 'rf' in capsys.readouterr().err.lower()
+    assert main(['ultimate', '--model', str(tmp_path / 'tidak_ada.npz'), '--keluar', str(tmp_path / 'u')]) == 2
+    assert 'Galat' in capsys.readouterr().err
+    np.save(tmp_path / 'salah.npy', np.zeros((3, 3, 3), bool))
+    assert main(['gabung', '--model', M, '--shell', str(tmp_path / 'salah.npy'), '--keluar', str(tmp_path / 'g')]) == 2
+    assert 'bentuk' in capsys.readouterr().err

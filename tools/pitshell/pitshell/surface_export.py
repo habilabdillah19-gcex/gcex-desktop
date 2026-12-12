@@ -22,6 +22,8 @@ def triangulasi(m, Z, maks_sisi=None):
     GX, GY = np.meshgrid(m.xc, m.yc, indexing='ij')
     ok = np.isfinite(Z)
     P = np.c_[GX[ok], GY[ok], Z[ok]]
+    if len(P) < 3 or np.linalg.matrix_rank(P[:, :2] - P[0, :2]) < 2:
+        return P, np.zeros((0, 3), np.int64)          # kurang dari 3 titik / segaris: tidak ada segitiga
     T = Delaunay(P[:, :2]).simplices
     e = np.max([np.hypot(*(P[T[:, i], :2] - P[T[:, (i + 1) % 3], :2]).T) for i in range(3)], 0)
     return P, T[e < maks_sisi].astype(np.int64)

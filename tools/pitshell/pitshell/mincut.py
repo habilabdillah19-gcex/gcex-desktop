@@ -37,7 +37,13 @@ class Pemecah:
         return t
 
     def ganti_nilai(self, val):
-        self.v = np.round(val[self.keep] / self.skala).astype(np.int64)
+        v = np.round(val[self.keep] / self.skala)
+        # kapasitas maximum_flow int32: total nilai positif atau negatif harus jauh di bawah INF agar tidak
+        # terbaca sebagai tak hingga (dan arus total tidak meluap)
+        if min(v[v > 0].sum(), -v[v < 0].sum()) >= INF or np.abs(v).max(initial=0) >= INF:
+            raise ValueError(f'Nilai blok terlalu besar untuk min-cut int32 (skala {self.skala:g}); '
+                             'perbesar --skala, mis. ×10.')
+        self.v = v.astype(np.int64)
 
     def selesaikan(self, paksa=None, larang=None):
         shape = self.keep.shape
