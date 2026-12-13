@@ -54,6 +54,7 @@ button,input,select{font:inherit;color:inherit}
 :root[data-tema=gelap] :focus-visible{outline-color:#9CC3F0}
 body.presentasi #bilahAlat,body.presentasi #pTree,body.presentasi #pProp,body.presentasi .geser,body.presentasi #tabVp{display:none!important}
 body.presentasi main{grid-template-columns:1fr!important}
+body.presentasi #tengah{grid-column:1}
 body.presentasi{grid-template-rows:auto 0 1fr auto}
 svg.ik{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
 /* ===== Bilah judul + menu cascade ===== */
@@ -96,13 +97,17 @@ main{display:grid;grid-template-columns:var(--lebarKiri,250px) 4px 1fr 4px var(-
 main.tanpaKiri{grid-template-columns:0 0 1fr 4px var(--lebarKanan,360px)}
 main.tanpaKanan{grid-template-columns:var(--lebarKiri,250px) 4px 1fr 0 0}
 main.tanpaKiri.tanpaKanan{grid-template-columns:0 0 1fr 0 0}
-main.tanpaKiri #pTree,main.tanpaKanan #pProp{display:none}
+main.tanpaKiri #pTree,main.tanpaKanan #pProp,main.tanpaKiri .geser[data-sisi=kiri],main.tanpaKanan .geser[data-sisi=kanan]{display:none}
+/* posisi kolom eksplisit: panel yang disembunyikan tidak menggeser viewport ke kolom lain */
+#pTree{grid-column:1}main>.geser[data-sisi=kiri]{grid-column:2}#tengah{grid-column:3}main>.geser[data-sisi=kanan]{grid-column:4}#pProp{grid-column:5}
 .geser{background:var(--latar);cursor:col-resize}
 .geser:hover{background:var(--aksen)}
 .panel{display:grid;grid-template-rows:auto 1fr;min-height:0;background:var(--panel);border:1px solid var(--garis);border-top:0}
 .panel>.kepala{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;background:var(--panel2);border-bottom:1px solid var(--garis);
   font-weight:600;color:var(--teks);font-size:12px}
 .panel>.kepala .tab{border:1px solid transparent;border-bottom:0;background:none;padding:0 10px;height:23px;margin-top:1px;cursor:pointer;color:var(--redup);font-weight:400;font-size:12px}
+.panel>.kepala .tutupPanel{margin-left:auto;border:1px solid transparent;background:none;color:var(--redup);cursor:pointer;font:inherit;font-size:14px;line-height:1;padding:0 6px;height:20px;border-radius:2px}
+.panel>.kepala .tutupPanel:hover{background:var(--aksen-muda);border-color:var(--garis);color:var(--teks)}
 .panel>.kepala .tab[aria-selected=true]{color:var(--teks);background:var(--panel);border-color:var(--garis);margin-bottom:-1px;height:24px;font-weight:600}
 /* ===== Project tree ===== */
 #tree{overflow:auto;padding:4px 0;user-select:none}
@@ -265,6 +270,8 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
   <symbol id="i-jalan" viewBox="0 0 16 16"><path d="M4.5 2.5v11l9-5.5z" fill="currentColor"/></symbol>
   <symbol id="i-wilayah" viewBox="0 0 16 16"><path d="M2.5 2.5h11v11h-11z" stroke-dasharray="2 2"/><path d="M6 6h4v4H6z"/></symbol>
   <symbol id="i-hapus" viewBox="0 0 16 16"><path d="M2.5 2.5h11v11h-11z" stroke-dasharray="2 2"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5"/></symbol>
+  <symbol id="i-panelKiri" viewBox="0 0 16 16"><path d="M2 3h12v10H2z"/><path d="M6 3v10" /><path d="M3.3 5.5h1.4M3.3 7.5h1.4M3.3 9.5h1.4"/></symbol>
+  <symbol id="i-panelKanan" viewBox="0 0 16 16"><path d="M2 3h12v10H2z"/><path d="M10 3v10"/><path d="M11.3 5.5h1.4M11.3 7.5h1.4M11.3 9.5h1.4"/></symbol>
   <symbol id="i-layar" viewBox="0 0 16 16"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></symbol>
   <symbol id="i-tema" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11a5.5 5.5 0 0 0 0-11z" fill="currentColor"/></symbol>
   <symbol id="i-berkas" viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3"/></symbol>
@@ -399,8 +406,8 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
             <li data-bahasa="id" data-i18n="tidak">Bahasa Indonesia</li><li data-bahasa="en" data-i18n="tidak">English</li>
           </ul></li>
         <li class="sep"></li>
-        <li data-panel="kiri">Project tree</li>
-        <li data-panel="kanan">Panel properti &amp; data</li>
+        <li data-panel="kiri">Project tree<kbd>Ctrl+B</kbd></li>
+        <li data-panel="kanan">Panel properti &amp; data<kbd>Ctrl+Shift+B</kbd></li>
         <li class="sep"></li>
         <li data-aksi="layarPenuh">Layar penuh<kbd>F11</kbd></li>
         <li data-aksi="presentasi">Mode presentasi<kbd>Ctrl+Shift+F</kbd></li>
@@ -418,6 +425,8 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
 </div>
 
 <div id="bilahAlat" role="toolbar" aria-label="Bilah alat">
+  <button id="bPanelKiri" type="button" aria-pressed="true" aria-controls="pTree" title="Tampilkan / sembunyikan project tree (Ctrl+B)"><svg class="ik"><use href="#i-panelKiri"/></svg></button>
+  <span class="pisah"></span>
   <button id="bBaru" type="button" title="Proyek baru (Ctrl+N)"><svg class="ik"><use href="#i-baru"/></svg></button>
   <button id="bBukaPrj" type="button" title="Buka proyek .owproj (Ctrl+O)"><svg class="ik"><use href="#i-buka"/></svg></button>
   <button id="bSimpanPrj" type="button" title="Simpan proyek .owproj (Ctrl+S)"><svg class="ik"><use href="#i-simpan"/></svg></button>
@@ -436,6 +445,7 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
     <button id="bBahasa" type="button" class="teks" data-i18n="tidak" title="English" aria-label="English">EN</button>
     <button id="bTema" type="button" title="Ganti tema terang / gelap"><svg class="ik"><use href="#i-tema"/></svg></button>
     <button id="bLayarPenuh" type="button" aria-pressed="false" title="Layar penuh (F11)"><svg class="ik"><use href="#i-layar"/></svg></button>
+    <button id="bPanelKanan" type="button" aria-pressed="true" aria-controls="pProp" title="Tampilkan / sembunyikan panel properti &amp; data (Ctrl+Shift+B)"><svg class="ik"><use href="#i-panelKanan"/></svg></button>
   </div>
   <input id="fParam" type="file" accept=".json" hidden>
   <input id="fPrj" type="file" accept=".owproj" hidden>
@@ -444,7 +454,7 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
 
 <main id="kerja">
   <section class="panel" id="pTree" aria-label="Project tree">
-    <div class="kepala">Project tree</div>
+    <div class="kepala">Project tree<button type="button" class="tutupPanel" data-sisi="kiri" title="Sembunyikan project tree (Ctrl+B)" aria-label="Sembunyikan project tree">«</button></div>
     <div id="tree" role="tree"></div>
   </section>
   <div class="geser" data-sisi="kiri" title="Seret untuk mengubah lebar"></div>
@@ -520,6 +530,7 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
     <div class="kepala" role="tablist">
       <button type="button" class="tab" role="tab" data-tab="prop" aria-selected="true">Properti</button>
       <button type="button" class="tab" role="tab" data-tab="data" aria-selected="false">Data</button>
+      <button type="button" class="tutupPanel" data-sisi="kanan" title="Sembunyikan panel properti &amp; data (Ctrl+Shift+B)" aria-label="Sembunyikan panel properti &amp; data">»</button>
     </div>
     <div class="badan">
       <div id="tabProp">
@@ -830,7 +841,7 @@ const KAMUS={
  'Pintasan papan ketik':'Keyboard shortcuts','Tentang Pit Shell Optimization':'About Pit Shell Optimization','Viewport':'Viewport','Panel':'Panels',
  'Peta + penampang':'Map + section','Peta denah':'Plan map','Penampang':'Section','Grafik shell':'Shell chart','Catatan proses':'Process log',
  'Project tree':'Project tree','Properti':'Properties','Properti dan data':'Properties and data','Panel properti & data':'Properties & data panel','Seret untuk mengubah lebar':'Drag to resize',
- 'Bahasa':'Language','Layar penuh':'Full screen','Mode presentasi':'Presentation mode','Latar grafik':'Graphics background','Hitam':'Black','Putih':'White','Ikuti tema':'Follow theme','Jadwal & NPV':'Schedule & NPV','Jadwal & NPV…':'Schedule & NPV…','Kapasitas tambang (total)':'Mining capacity (total)','Kapasitas proses':'Processing capacity','Tingkat diskonto':'Discount rate','Biaya modal awal':'Initial capital cost','t/tahun':'t/year','t ore/tahun':'t ore/year','%/tahun':'%/year','NPV dihitung dari hasil optimasi tanpa menjalankan ulang. Kasus terbaik: shell bersarang ditambang berurutan; kasus terburuk: shell ditambang bench demi bench dari atas. Kapasitas proses 0 = tanpa batas.':'NPV is computed from the optimization result without re-running it. Best case: nested shells mined in sequence; worst case: the shell mined bench by bench from the top. Processing capacity 0 = unlimited.','NPV terbaik':'NPV best','NPV terburuk':'NPV worst','Umur thn':'Life yrs','Kasus terbaik: shell bersarang ditambang berurutan':'Best case: nested shells mined in sequence','Kasus terburuk: bench demi bench dari atas':'Worst case: bench by bench from the top','Sensitivitas NPV':'NPV sensitivity','Kasus':'Case','Terbaik (pushback bersarang)':'Best (nested pushbacks)','Terburuk (bench demi bench)':'Worst (bench by bench)','Grafik sensitivitas NPV':'NPV sensitivity chart','Sensitivitas NPV (juta USD)':'NPV sensitivity (million USD)','Variabel':'Variable','Dasar':'Base','Klasifikasi ore tetap; diurutkan dari pengaruh terbesar. Grafik lengkap: tab Sensitivitas NPV.':'Ore classification fixed; sorted by largest impact. Full chart: NPV sensitivity tab.','Harga logam / recovery':'Metal price / recovery','Biaya proses':'Processing cost','Biaya tambang':'Mining cost','Kapasitas tambang & proses':'Mining & processing capacity','Ctrl+1 … Ctrl+7':'Ctrl+1 … Ctrl+7','Tampilan 3D':'3D view','Pit eksisting':'Existing pit','Sampel bor':'Drill samples','Blok ore':'Ore blocks','Di dalam shell':'Inside shell','Semua blok ore':'All ore blocks','Sembunyikan':'Hide','Pandangan awal':'Home view','Pandangan awal (klik ganda di gambar)':'Home view (double-click the view)','Seret: putar · Seret kanan / Shift: geser · Roda: zoom · Klik ganda: pandangan awal':'Drag: rotate · Right-drag / Shift: pan · Wheel: zoom · Double-click: home view','Ctrl+1 … Ctrl+6':'Ctrl+1 … Ctrl+6','bersarang':'nested','ultimate':'ultimate','proyek':'project','sintetis':'synthetic','Pilih berkas CSV berkolom koordinat pusat blok dan kadar.':'Choose a CSV file with block-centre coordinates and grade columns.','Mode presentasi: panel disembunyikan. Ctrl+Shift+F atau Esc untuk kembali.':'Presentation mode: panels hidden. Ctrl+Shift+F or Esc to return.','Laju':'Speed','Ganti viewport':'Switch viewport','Tutup menu / batalkan gambar wilayah':'Close menu / cancel area drawing',
+ 'Bahasa':'Language','Layar penuh':'Full screen','Mode presentasi':'Presentation mode','Latar grafik':'Graphics background','Hitam':'Black','Putih':'White','Ikuti tema':'Follow theme','Tampilkan / sembunyikan project tree (Ctrl+B)':'Show / hide the project tree (Ctrl+B)','Tampilkan / sembunyikan panel properti & data (Ctrl+Shift+B)':'Show / hide the properties & data panel (Ctrl+Shift+B)','Sembunyikan project tree (Ctrl+B)':'Hide the project tree (Ctrl+B)','Sembunyikan project tree':'Hide the project tree','Sembunyikan panel properti & data (Ctrl+Shift+B)':'Hide the properties & data panel (Ctrl+Shift+B)','Sembunyikan panel properti & data':'Hide the properties & data panel','Tutup / buka project tree / panel properti':'Close / open the project tree / properties panel','Ctrl+B / Ctrl+Shift+B':'Ctrl+B / Ctrl+Shift+B','Jadwal & NPV':'Schedule & NPV','Jadwal & NPV…':'Schedule & NPV…','Kapasitas tambang (total)':'Mining capacity (total)','Kapasitas proses':'Processing capacity','Tingkat diskonto':'Discount rate','Biaya modal awal':'Initial capital cost','t/tahun':'t/year','t ore/tahun':'t ore/year','%/tahun':'%/year','NPV dihitung dari hasil optimasi tanpa menjalankan ulang. Kasus terbaik: shell bersarang ditambang berurutan; kasus terburuk: shell ditambang bench demi bench dari atas. Kapasitas proses 0 = tanpa batas.':'NPV is computed from the optimization result without re-running it. Best case: nested shells mined in sequence; worst case: the shell mined bench by bench from the top. Processing capacity 0 = unlimited.','NPV terbaik':'NPV best','NPV terburuk':'NPV worst','Umur thn':'Life yrs','Kasus terbaik: shell bersarang ditambang berurutan':'Best case: nested shells mined in sequence','Kasus terburuk: bench demi bench dari atas':'Worst case: bench by bench from the top','Sensitivitas NPV':'NPV sensitivity','Kasus':'Case','Terbaik (pushback bersarang)':'Best (nested pushbacks)','Terburuk (bench demi bench)':'Worst (bench by bench)','Grafik sensitivitas NPV':'NPV sensitivity chart','Sensitivitas NPV (juta USD)':'NPV sensitivity (million USD)','Variabel':'Variable','Dasar':'Base','Klasifikasi ore tetap; diurutkan dari pengaruh terbesar. Grafik lengkap: tab Sensitivitas NPV.':'Ore classification fixed; sorted by largest impact. Full chart: NPV sensitivity tab.','Harga logam / recovery':'Metal price / recovery','Biaya proses':'Processing cost','Biaya tambang':'Mining cost','Kapasitas tambang & proses':'Mining & processing capacity','Ctrl+1 … Ctrl+7':'Ctrl+1 … Ctrl+7','Tampilan 3D':'3D view','Pit eksisting':'Existing pit','Sampel bor':'Drill samples','Blok ore':'Ore blocks','Di dalam shell':'Inside shell','Semua blok ore':'All ore blocks','Sembunyikan':'Hide','Pandangan awal':'Home view','Pandangan awal (klik ganda di gambar)':'Home view (double-click the view)','Seret: putar · Seret kanan / Shift: geser · Roda: zoom · Klik ganda: pandangan awal':'Drag: rotate · Right-drag / Shift: pan · Wheel: zoom · Double-click: home view','Ctrl+1 … Ctrl+6':'Ctrl+1 … Ctrl+6','bersarang':'nested','ultimate':'ultimate','proyek':'project','sintetis':'synthetic','Pilih berkas CSV berkolom koordinat pusat blok dan kadar.':'Choose a CSV file with block-centre coordinates and grade columns.','Mode presentasi: panel disembunyikan. Ctrl+Shift+F atau Esc untuk kembali.':'Presentation mode: panels hidden. Ctrl+Shift+F or Esc to return.','Laju':'Speed','Ganti viewport':'Switch viewport','Tutup menu / batalkan gambar wilayah':'Close menu / cancel area drawing',
  'Keluar dari layar penuh':'Exit full screen','Layar penuh (F11)':'Full screen (F11)','Kecepatan demo':'Demo speed',
  // tree & ringkasan
  'Proyek':'Project','Hasil':'Results','Shell':'Shell','Kandidat lantai':'Floor candidates','Bor GC':'GC drillholes','Bor EXP':'EXP drillholes','Wireframe GC':'GC wireframe','Wireframe EXP':'EXP wireframe',
@@ -2362,7 +2373,17 @@ function presentasi(on){
 }
 $('#bTema').onclick=()=>aturTema(document.documentElement.dataset.tema==='gelap'?'terang':'gelap');
 // ---- panel kiri/kanan dapat disembunyikan dan diubah lebarnya
-function togglePanel(s){$('#kerja').classList.toggle(s==='kiri'?'tanpaKiri':'tanpaKanan');tandaiMenu();requestAnimationFrame(()=>{gambarSemua();gambarGrafik();});}
+// panel kiri (project tree) / kanan (properti & data) dapat ditutup untuk memperluas viewport; status diingat
+function panelTampil(s){return !$('#kerja').classList.contains(s==='kiri'?'tanpaKiri':'tanpaKanan');}
+function aturPanel(s,tampil,simpan=true){
+  $('#kerja').classList.toggle(s==='kiri'?'tanpaKiri':'tanpaKanan',!tampil);
+  $(s==='kiri'?'#bPanelKiri':'#bPanelKanan').setAttribute('aria-pressed',String(tampil));
+  if(simpan) try{localStorage.setItem('pso.panel',JSON.stringify({kiri:panelTampil('kiri'),kanan:panelTampil('kanan')}));}catch(e){}
+  tandaiMenu(); requestAnimationFrame(()=>{gambarSemua();gambarGrafik();if(typeof gambarSens==='function')gambarSens();});
+}
+function togglePanel(s){aturPanel(s,!panelTampil(s));}
+$('#bPanelKiri').onclick=()=>togglePanel('kiri'); $('#bPanelKanan').onclick=()=>togglePanel('kanan');
+document.querySelectorAll('.tutupPanel').forEach(b=>b.onclick=()=>aturPanel(b.dataset.sisi,false));
 document.querySelectorAll('.geser').forEach(g=>g.addEventListener('pointerdown',e=>{
   const sisi=g.dataset.sisi, x0=e.clientX, w0=sisi==='kiri'?$('#pTree').offsetWidth:$('#pProp').offsetWidth; g.setPointerCapture(e.pointerId);
   const gerak=ev=>{const w=Math.max(170,Math.min(620,w0+(sisi==='kiri'?ev.clientX-x0:x0-ev.clientX)));$('#kerja').style.setProperty(sisi==='kiri'?'--lebarKiri':'--lebarKanan',w+'px');};
@@ -2385,6 +2406,8 @@ function tandaiMenu(){
   const adaHasil=!!(HASIL&&HASIL.shell.length&&shellPilih>=0);
   MENU.querySelectorAll('[data-butuh=hasil] li[data-aksi]').forEach(li=>li.setAttribute('aria-disabled',String(!adaHasil)));
 }
+// status panel tersimpan dipulihkan setelah menu siap
+try{const p=JSON.parse(localStorage.getItem('pso.panel')||'{}'); if(p.kiri===false) aturPanel('kiri',false,false); if(p.kanan===false) aturPanel('kanan',false,false);}catch(e){}
 MENU.querySelectorAll('.mn>button').forEach(b=>{
   b.addEventListener('click',()=>{const m=b.parentElement,buka=m.classList.contains('buka');tutupMenu();if(!buka){m.classList.add('buka');tandaiMenu();}});
   b.addEventListener('mouseenter',()=>{if(MENU.querySelector('.mn.buka')&&!b.parentElement.classList.contains('buka')){tutupMenu();b.parentElement.classList.add('buka');tandaiMenu();}});
@@ -2399,7 +2422,7 @@ const AKSI={
   eStr:()=>$('#eStr').click(), eOutline:()=>$('#eOutline').click(), eBlok:()=>$('#eBlok').click(), eRingkas:()=>$('#eRingkas').click(),
   layarPenuh, presentasi:()=>presentasi(),
   pintasan:()=>dialog('Pintasan papan ketik',`<table>${[['Ctrl+N','Proyek baru'],['Ctrl+O','Buka proyek'],['Ctrl+S','Simpan proyek'],['Ctrl+Shift+S','Simpan proyek sebagai'],['F5','Jalankan optimasi'],
-    ['Ctrl+1 … Ctrl+7','Ganti viewport'],['F11','Layar penuh'],['Ctrl+Shift+F','Mode presentasi'],['+ / −','Kecepatan demo'],['Esc','Tutup menu / batalkan gambar wilayah']].map(([a,b])=>`<tr><td><b>${a}</b></td><td style="text-align:left">${b}</td></tr>`).join('')}</table>`),
+    ['Ctrl+1 … Ctrl+7','Ganti viewport'],['Ctrl+B / Ctrl+Shift+B','Tutup / buka project tree / panel properti'],['F11','Layar penuh'],['Ctrl+Shift+F','Mode presentasi'],['+ / −','Kecepatan demo'],['Esc','Tutup menu / batalkan gambar wilayah']].map(([a,b])=>`<tr><td><b>${a}</b></td><td style="text-align:left">${b}</td></tr>`).join('')}</table>`),
   tentang:()=>dialog('Tentang Pit Shell Optimization',`<p><b>Pit Shell Optimization</b> ${window.GCEX_VER?'versi '+window.GCEX_VER+' (keluarga GC-Ex)':'— prototipe'}.</p><p>Copyright © 2026 Habil Abdillah. Hak cipta dilindungi undang-undang.</p><p>Optimasi pit shell dan pushback berbasis block model (max-closure min-cut, aturan lebar lantai dan SR), ekspor permukaan ke STR/DTM Surpac. Bekerja offline.</p><p class="peringatan" style="margin:8px 0 0">Shell adalah hasil optimasi, bukan desain pit: belum ada bench, berm, jalan angkut, atau sudut geoteknik rinci.</p>`),
 };
 function dialog(j,h){$('#dlgJudul').textContent=j;$('#dlgIsi').innerHTML=h;$('#dlg').showModal();}
@@ -2430,6 +2453,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&document.body.classList.contains('presentasi')&&!$('#demoKartu')) presentasi(false);
   if(e.ctrlKey&&e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='f'){e.preventDefault();presentasi();return;}
   if(e.ctrlKey&&e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='s'){e.preventDefault();AKSI.simpanSebagai();return;}
+  if(e.ctrlKey&&!e.altKey&&e.key.toLowerCase()==='b'){e.preventDefault();togglePanel(e.shiftKey?'kanan':'kiri');return;}
   if(e.ctrlKey&&!e.shiftKey&&!e.altKey){const k=e.key.toLowerCase();
     if(k==='o'){e.preventDefault();AKSI.buka();} else if(k==='s'){e.preventDefault();AKSI.simpan();} else if(k==='n'){e.preventDefault();AKSI.baru();}
     else if('1234567'.includes(k)&&k){e.preventDefault();aturVp(['bagi','peta','penampang','grafik','log','3d','sens'][+k-1]);}}
@@ -2912,7 +2936,7 @@ const DEMO_LANGKAH=[
     if(!berkas.csvBM&&!MODEL&&nilai.sumber!=='sintetis') throw new Error('proyek demo tidak memuat block model (CSV atau model tersimpan).');
     HASIL=null; shellPilih=-1; isiTabel(); bangunFormulir(); perbaruiNama();
     Object.assign(KAM.peta,{z:1,cx:null,cy:null}); Object.assign(KAM.pen,{z:1,u:.5,v:.5}); gambarSemua();
-    $('#dkTeks').innerHTML=dwi(`Demo menjalankan alur lengkap dengan proyek <b>${esc(nilai.namaProyek)}</b> (berkas <code>${esc(DEMO.berkas.nama)}</code>): data, parameter, optimasi, lalu membaca hasil. Esc atau <b>Berhenti</b> menghentikan demo kapan saja.`,`The demo runs the full workflow with project <b>${esc(nilai.namaProyek)}</b> (file <code>${esc(DEMO.berkas.nama)}</code>): data, parameters, optimization, then reading the results. Esc or <b>Stop</b> ends the demo at any time.`);
+    $('#dkTeks').innerHTML=dwi(`Demo menjalankan alur lengkap dengan proyek <b>${esc(nilai.namaProyek)}</b> (berkas <code>${esc(DEMO.berkas.nama)}</code>): data, parameter, optimasi, lalu membaca hasil. Esc atau <b>Berhenti</b> menghentikan demo kapan saja; <b>Laju</b> atau tombol + / − mengatur kecepatan.`,`The demo runs the full workflow with project <b>${esc(nilai.namaProyek)}</b> (file <code>${esc(DEMO.berkas.nama)}</code>): data, parameters, optimization, then reading the results. Esc or <b>Stop</b> ends the demo at any time; <b>Speed</b> or the + / − keys set the pace.`);
     await demoGerak('#bDemo'); await demoTunggu(3500);}},
   {get j(){return dwi('Proyek','Project');},get t(){return dwi('Nama proyek tampil di bilah judul dan project tree, dan menjadi nama berkas <code>.owproj</code> saat disimpan. Proyek menyimpan parameter, berkas masukan asli, wilayah dan hasil.','The project name appears in the title bar and the project tree, and becomes the <code>.owproj</code> file name when saved. A project stores parameters, the original input files, the area and the results.');},
    s:'#tree',a:async()=>{await demoKlik('#tree .simpul[data-s="proyek"]',false);pilihGrup('Proyek','namaProyek','proyek');await demoTunggu(400);await demoIsi('namaProyek',nilai.namaProyek);await demoTunggu(1500);}},
@@ -2968,8 +2992,16 @@ const DEMO_LANGKAH=[
      DEMO.hasil.putar3d=Math.abs(k.yaw-a.yaw); await demoTunggu(1500); await demoKlik('#tabVp button[data-vp="bagi"]');}},
   {get j(){return dwi('Ekspor ke Surpac','Export to Surpac');},get t(){return dwi('Permukaan shell (STR + DTM), outline crest & lantai (STR), blok tergali dan ringkasan (CSV) diekspor dari tab Data atau menu Berkas → Ekspor. (Demo tidak mengunduh berkas.)','The shell surface (STR + DTM), crest & floor outline (STR), mined blocks and summary (CSV) are exported from the Data tab or File → Export. (The demo downloads no files.)');},
    s:()=>{const e=$('#eStr');return e&&(e.closest('.blokData')||e);},a:async()=>{await demoGerak('#eStr');await demoGerak('#eOutline');await demoTunggu(3500);}},
-  {get j(){return dwi('Tema','Theme');},get t(){return dwi('Tampilan terang / gelap dapat diganti kapan saja (tombol di kanan bilah alat atau menu Tampilan → Tema).','Light / dark appearance can be switched at any time (button at the right of the toolbar or View → Theme).');},
-   s:'#bTema',a:async()=>{await demoKlik('#bTema');await demoTunggu(2200);await demoKlik('#bTema');await demoTunggu(800);if((document.documentElement.dataset.tema||'terang')!==DEMO.temaAwal) aturTema(DEMO.temaAwal);}},
+  {get j(){return dwi('Tampilan','Display');},get t(){return dwi('Tombol di ujung kiri dan kanan bilah alat (atau Ctrl+B / Ctrl+Shift+B) menutup project tree dan panel properti agar viewport lebih luas. <b>Ctrl+Shift+F</b> = mode presentasi, <b>F11</b> = layar penuh. Bahasa (<b>EN / ID</b>), latar grafik dan tema dapat diganti kapan saja; semuanya diingat.','The buttons at the left and right ends of the toolbar (or Ctrl+B / Ctrl+Shift+B) close the project tree and the properties panel to enlarge the viewport. <b>Ctrl+Shift+F</b> = presentation mode, <b>F11</b> = full screen. Language (<b>EN / ID</b>), graphics background and theme can be changed at any time; all are remembered.');},
+   s:'#bilahAlat',a:async()=>{const h=DEMO.hasil.tampilan={}; const bhs=BAHASA, latar=document.documentElement.dataset.latar||'hitam';
+     await demoKlik('#tabVp button[data-vp="bagi"]');
+     await demoKlik('#bPanelKiri'); h.kiri=!panelTampil('kiri'); await demoTunggu(900);
+     await demoKlik('#bPanelKanan'); h.kanan=!panelTampil('kanan'); await demoTunggu(1800);
+     await demoKlik('#bPanelKiri'); await demoTunggu(500); await demoKlik('#bPanelKanan'); await demoTunggu(900);
+     await demoKlik('#bBahasa'); h.bahasa=BAHASA!==bhs; await demoTunggu(2200); await demoKlik('#bBahasa'); await demoTunggu(700);
+     aturLatar('putih'); h.latar=document.documentElement.dataset.latar==='putih'; await demoTunggu(1800); aturLatar(latar); await demoTunggu(500);
+     await demoKlik('#bTema'); await demoTunggu(1800); await demoKlik('#bTema'); await demoTunggu(600);
+     if((document.documentElement.dataset.tema||'terang')!==DEMO.temaAwal) aturTema(DEMO.temaAwal); if(BAHASA!==bhs) aturBahasa(bhs);}},
   {get j(){return dwi('Selesai','Finished');},get t(){return dwi('Hasil demo tetap di layar untuk dijelajahi atau disimpan (Ctrl+S). Berkas demo diingat di komputer ini; ganti lewat Bantuan → Ganti berkas demo. Shell adalah hasil optimasi, <b>bukan desain pit</b>.','The demo result stays on screen to explore or save (Ctrl+S). The demo file is remembered on this computer; change it via Help → Change demo file. A shell is an optimization result, <b>not a pit design</b>.');},
    s:'#bSimpanPrj',a:async()=>{await demoKlik('#tabVp button[data-vp="bagi"]');
      await Promise.all([demoKameraPeta({z:1,cx:null,cy:null},1600),demoKameraPen({z:1,u:.5,v:.5},1600)]); gambarSemua(); await demoGerak('#bSimpanPrj');}},
@@ -2993,6 +3025,7 @@ async function jalankanDemo(b){
   const adaKerja=!!HASIL||Object.keys(berkas).some(k=>berkas[k]);
   if(adaKerja&&!confirm(dwi('Demo membuka proyek demo dan mengganti proyek yang sedang terbuka (perubahan yang belum disimpan hilang). Lanjutkan?','The demo opens the demo project and replaces the open project (unsaved changes are lost). Continue?'))) return;
   try{$('#dlg').open&&$('#dlg').close();}catch(e){}
+  if(typeof presentasi==='function'&&document.body.classList.contains('presentasi')) presentasi(false); aturPanel('kiri',true,false); aturPanel('kanan',true,false);
   Object.assign(DEMO,{posManual:false,jalan:true,henti:false,jeda:false,lewati:false,temaAwal:document.documentElement.dataset.tema||'terang',hasil:{},riwayat:[],berkas:b});
   demoEl(); window.addEventListener('resize',demoSorotUlang); KURSOR.x=innerWidth/2; KURSOR.y=innerHeight/2; $('#demoKursor').style.transform=`translate(${KURSOR.x}px,${KURSOR.y}px)`; $('#dkHenti').textContent=dwi('Berhenti','Stop'); $('#dkJeda').disabled=false; $('#dkLewati').disabled=false;
   log(`Demo terpandu dimulai (proyek demo ${b.nama}).`);

@@ -91,6 +91,11 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     hasil('langkah NPV & sensitivitas menampilkan NPV', st['hasil'].get('npv') is True, st['hasil'].get('npv'))
     hasil('langkah Tampilan 3D memutar kamera 3D dengan halus', st['hasil'].get('putar3d', 0) > 2.5, st['hasil'].get('putar3d'))
     hasil('tema kembali seperti semula', pg.evaluate('document.documentElement.dataset.tema') == 'terang')
+    tp = st['hasil'].get('tampilan') or {}
+    hasil('langkah Tampilan: panel ditutup lewat tombol, bahasa & latar diperagakan', tp == {'kiri': True, 'kanan': True, 'bahasa': True, 'latar': True}, tp)
+    hasil('sesudah langkah Tampilan: panel terbuka, bahasa & latar seperti semula', pg.is_visible('#pTree') and pg.is_visible('#pProp')
+          and pg.evaluate('document.documentElement.lang') == 'id' and (pg.evaluate('document.documentElement.dataset.latar') or 'hitam') == 'hitam'
+          and pg.evaluate("localStorage.getItem('pso.panel')") in (None, '{"kiri":true,"kanan":true}'))
     t, k, v = CEK.get('penampang', (1, None, None))
     hasil('kartu demo tidak menutupi penampang yang sedang dibahas', k is not None and t == 0, f'kartu {k}, penampang {v}')
     a, c = CEK.get('seret', (None, None))

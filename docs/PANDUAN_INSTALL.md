@@ -6477,3 +6477,8 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - **Ringkasan shell (CSV)** mendapat kolom NPV dan umur tambang.
 - Hasil dari proyek versi lama perlu dijalankan ulang sekali agar NPV terhitung.
 
+## 370. Pit Shell Optimization 0.1.7 — panel dapat ditutup, Demo diperbarui
+
+- Untuk memperluas viewport, tutup **project tree** dengan tombol paling kiri di bilah alat, tombol « di kepala panel, atau **Ctrl+B**; tutup panel **properti & data** dengan tombol paling kanan, tombol » di kepala panel, atau **Ctrl+Shift+B**. Tekan lagi untuk membuka. Status panel diingat saat aplikasi dibuka kembali.
+- Menu **Tampilan → Project tree / Panel properti & data** kini benar-benar melebarkan viewport (sebelumnya viewport malah menyempit).
+- **Demo terpandu** memperagakan fitur tampilan terbaru: menutup / membuka panel, bahasa EN ↔ ID, latar grafik dan tema; mode presentasi (Ctrl+Shift+F) dan layar penuh (F11) disebut di kartunya. Kecepatan demo diatur dengan **Laju** di kartu atau tombol + / −.

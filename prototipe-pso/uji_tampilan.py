@@ -1,5 +1,5 @@
 """Uji tampilan Pit Shell Optimization: bahasa Indonesia / English, latar grafik, layar penuh, mode presentasi,
-kecepatan Demo. Data sintetis / proyek demo FIKTIF dibuat oleh uji ini sendiri.
+kecepatan Demo, panel yang dapat ditutup. Data sintetis / proyek demo FIKTIF dibuat oleh uji ini sendiri.
 Jalankan: python uji_tampilan.py   (butuh: pip install playwright)"""
 import os, re, sys, tempfile
 from pathlib import Path
@@ -128,6 +128,37 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     hasil('kartu demo berbahasa Inggris', tombol == ['Pause', 'Next ›', 'Stop'] and pg.inner_text('#dkJudul').strip() in ('Welcome', 'Project'), str(tombol))
     pg.keyboard.press('Escape'); pg.wait_for_function('!__pso.demo.status().jalan', timeout=30000)
     pg.evaluate("localStorage.removeItem('pso.demoLaju');__pso.aturBahasa('id')")
+    # ---- 5a. bug lama (≤0.1.6): menyembunyikan panel lewat menu menggeser viewport ke kolom grid yang salah (menyempit)
+    pg.reload(); pg.wait_for_timeout(400)
+    v0 = pg.evaluate("document.querySelector('#vpIsi').getBoundingClientRect().width")
+    pg.evaluate("document.querySelector('#menubar [data-panel=kiri]').click()"); pg.wait_for_timeout(150)
+    v1 = pg.evaluate("document.querySelector('#vpIsi').getBoundingClientRect().width")
+    pg.evaluate("document.querySelector('#menubar [data-panel=kiri]').click()"); pg.wait_for_timeout(150)
+    hasil('menu Tampilan → Project tree: viewport melebar, tidak menyempit', v1 > v0 + 150, f'{v0:.0f}→{v1:.0f}')
+    pg.evaluate("localStorage.removeItem('pso.panel')")
+    # ---- 5. panel project tree / properti dapat ditutup (hamburger) untuk memperluas viewport
+    pg.reload(); pg.wait_for_timeout(400)
+    lebar = lambda: pg.evaluate("document.querySelector('#vpIsi').getBoundingClientRect().width")
+    w0 = lebar(); ada = pg.evaluate("!!document.querySelector('#bPanelKiri')&&!!document.querySelector('#bPanelKanan')")
+    if ada:
+        pg.click('#bPanelKiri'); pg.wait_for_timeout(150); w1 = lebar()
+        kiri = (pg.is_hidden('#pTree'), pg.get_attribute('#bPanelKiri', 'aria-pressed'))
+        pg.click('#bPanelKanan'); pg.wait_for_timeout(150); w2 = lebar()
+        kanan = (pg.is_hidden('#pProp'), pg.get_attribute('#bPanelKanan', 'aria-pressed'))
+    hasil('tombol panel: tutup project tree & properti, viewport melebar',
+          ada and kiri == (True, 'false') and kanan == (True, 'false') and w0 + 150 < w1 < w2, f'{w0:.0f}→{w1 if ada else 0:.0f}→{w2 if ada else 0:.0f}')
+    pg.reload(); pg.wait_for_timeout(400)
+    hasil('status panel diingat setelah dibuka ulang', ada and pg.is_hidden('#pTree') and pg.is_hidden('#pProp') and abs(lebar() - w2) < 2)
+    pg.mouse.click(700, 15); pg.keyboard.press('Control+b'); pg.keyboard.press('Control+Shift+B'); pg.wait_for_timeout(150)
+    hasil('Ctrl+B / Ctrl+Shift+B membuka kembali kedua panel', pg.is_visible('#pTree') and pg.is_visible('#pProp') and abs(lebar() - w0) < 2
+          and pg.get_attribute('#bPanelKiri', 'aria-pressed') == 'true' if ada else False)
+    if ada:
+        pg.click('#pTree .tutupPanel'); pg.click('#pProp .tutupPanel'); pg.wait_for_timeout(150)
+    menu = pg.evaluate("[...document.querySelectorAll('#menubar [data-panel]')].map(l=>l.dataset.cek)")
+    hasil('tombol tutup di kepala panel; menu Tampilan ikut', ada and pg.is_hidden('#pTree') and pg.is_hidden('#pProp') and menu == ['false', 'false'], str(menu))
+    pg.evaluate("__pso.aturBahasa('en')")
+    hasil('judul tombol panel berbahasa Inggris', ada and 'Show / hide the project tree' in (pg.get_attribute('#bPanelKiri', 'title') or ''))
+    pg.evaluate("__pso.aturBahasa('id')"); pg.click('#bPanelKiri') if ada else None; pg.click('#bPanelKanan') if ada else None
     hasil('tanpa galat halaman', not err, '; '.join(err[:3]))
     b.close()
 
