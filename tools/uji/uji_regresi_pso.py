@@ -11,6 +11,7 @@ Kasus:
        uji_vein_komposit.py    komposit downhole & domain vein konseptual
        uji_pushback_ekspor.py  pushback + ekspor STR / DTM / outline
        uji_owproj.py           nama proyek, simpan -> buka .owproj identik
+       uji_demo.py             Demo terpandu: 18 langkah urut tanpa galat, shell bersarang + pushback, Esc menghentikan (0.1.1)
 
 Pakai : python tools/uji/uji_regresi_pso.py [--html path/ke/index.html] [--cepat]
         --cepat hanya menjalankan A, B dan uji_owproj.py.
@@ -24,7 +25,7 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 HTML = pathlib.Path(sys.argv[sys.argv.index('--html') + 1] if '--html' in sys.argv else REPO / 'app-pso' / 'index.html').resolve()
 CEPAT = '--cepat' in sys.argv
 KROM = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
-SKRIP = ['uji_optimasi.py', 'uji_data_proyek.py', 'uji_vein_komposit.py', 'uji_pushback_ekspor.py', 'uji_owproj.py']
+SKRIP = ['uji_optimasi.py', 'uji_data_proyek.py', 'uji_vein_komposit.py', 'uji_pushback_ekspor.py', 'uji_owproj.py', 'uji_demo.py']
 if CEPAT:
     SKRIP = ['uji_owproj.py']
 

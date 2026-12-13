@@ -6425,3 +6425,10 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - Shell adalah hasil optimasi, **bukan desain pit** (belum ada bench, berm, jalan). Aplikasi bekerja offline dan tidak memakai backend Python.
 - Installer GC-Ex Block Model 0.24.124, Drillhole 0.24.131, DB-Ex 0.46.14, Ore Works 0.36.5 dan Pit Studio 0.1.28 ikut diperbarui karena berkas jendela bersama (`electron/`) berubah; tidak ada perubahan fitur di aplikasi itu.
 
+## 364. Pit Shell Optimization 0.1.1 — Demo terpandu
+
+- Tombol **Demo** di bilah alat (atau menu **Bantuan → Demo terpandu**) menjalankan simulasi lengkap dengan model sintetis fiktif: 18 langkah dengan kartu penjelasan dan sorotan oranye pada bagian yang sedang dibahas.
+- Alurnya: nama proyek → block model → ekonomi → lereng → shell bersarang (7 shell) → tabel, peta, penampang, grafik → wilayah perluasan → pushback dengan lantai minimum 30 m dan SR < 12 → tabel kandidat lantai → ekspor ke Surpac → tema. Optimasi dihitung sungguhan oleh mesin yang sama (±1,5 menit seluruhnya).
+- Tombol di kartu: **Jeda / Teruskan**, **Lanjut ›** (lewati jeda), **Berhenti** (atau Esc). Selama demo, klik di layar ditahan agar alurnya tidak terganggu; hasil demo tetap di layar setelah selesai.
+- Demo mengganti parameter ke nilai bawaan; bila ada hasil yang belum disimpan, aplikasi meminta konfirmasi dulu. Berkas yang sudah diimpor tidak dihapus. Demo tidak mengunduh berkas ekspor.
+
