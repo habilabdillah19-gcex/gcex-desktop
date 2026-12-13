@@ -6445,8 +6445,10 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - Poligon digitasi dipakai sama seperti poligon impor STR: pada pushback, lantai baru wajib di dalam poligon (dinding lereng di atasnya boleh melewati batas). Poligon ikut tersimpan di `.owproj`.
 - **Optimasi → Wilayah → Ekspor poligon wilayah (STR)…** menyimpan poligon (digitasi, impor, atau persegi) ke `PSO_wilayah.str` untuk Surpac; berkas itu juga bisa diimpor kembali.
 
-## 366. Pit Shell Optimization 0.1.3 — kartu Demo tidak lagi menghalangi
+## 366. Pit Shell Optimization 0.1.3 — Demo seperti dikerjakan manusia, kamera halus
 
-- Kartu penjelasan Demo kini berpindah sendiri ke posisi yang tidak menutupi bagian yang sedang dibahas (misalnya ke atas panel kanan saat penampang dibahas).
-- Kartu dapat **diseret** lewat judulnya (tanda ⠿ seret); posisi pilihan Anda dipakai sampai demo berikutnya.
-- Saat demo selesai atau berhenti, kartu diringkas dan menepi ke pojok kanan bawah sehingga peta, penampang dan tabel bebas dijelajahi. **Tutup** menghapusnya.
+- Selama demo, **kursor** bergerak halus ke tombol dan isian, mengklik, dan **mengetik setiap nilai huruf demi huruf** (nama proyek, harga, biaya, cut-off, sudut lereng, lebar lantai, SR, dan seterusnya).
+- **Kamera** zoom in / zoom out secara halus: ke wilayah di peta, ke shell di peta, ke shell di penampang, lalu kembali ke seluruh model di akhir demo.
+- Tidak ada lagi bingkai / highlighter oranye.
+- Kartu penjelas berukuran **50 %** dari sebelumnya, berpindah sendiri agar tidak menutupi bagian yang dibahas, dan bisa **diseret** lewat judulnya. Saat demo selesai, kartu menepi ke pojok kanan bawah; **Tutup** menghapusnya.
+- Di peta (di luar demo juga): **putar roda tetikus** untuk zoom di sekitar kursor, **klik ganda** untuk kembali ke seluruh model.

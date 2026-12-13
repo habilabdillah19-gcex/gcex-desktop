@@ -11,7 +11,7 @@ Kasus:
        uji_vein_komposit.py    komposit downhole & domain vein konseptual
        uji_pushback_ekspor.py  pushback + ekspor STR / DTM / outline
        uji_owproj.py           nama proyek, simpan -> buka .owproj identik
-       uji_demo.py             Demo terpandu dengan proyek demo .owproj (fiktif dibuat skrip): pilih sekali & diingat, 16 langkah, pushback, Esc, berkas tak sah (0.1.2); kartu tidak menutupi sasaran, bisa diseret, menepi saat selesai (0.1.3)
+       uji_demo.py             Demo terpandu dengan proyek demo .owproj (fiktif dibuat skrip): pilih sekali & diingat, 16 langkah, pushback, Esc, berkas tak sah (0.1.2); kursor + ketik huruf demi huruf, kamera zoom halus, tanpa sorotan, kartu 50 % tidak menutupi / diseret / menepi, roda tetikus (0.1.3)
        uji_wilayah_digitasi.py digitasi poligon wilayah di peta: klik / Backspace / klik ganda / Enter / Esc, lantai pushback di dalam poligon, ekspor & impor STR, simpan .owproj (0.1.2)
 
 Pakai : python tools/uji/uji_regresi_pso.py [--html path/ke/index.html] [--cepat]
