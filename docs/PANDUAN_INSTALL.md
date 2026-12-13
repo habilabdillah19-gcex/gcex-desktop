@@ -6461,3 +6461,10 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - **Mode presentasi:** **Ctrl+Shift+F** (atau Tampilan → Mode presentasi) menyembunyikan panel dan bilah alat sehingga peta / penampang memenuhi layar; **Esc** untuk kembali.
 - **Laju Demo:** pilih 0,5× sampai 3× di kartu Demo (kotak **Laju**), atau tekan **+ / −** selama Demo berjalan. Laju diingat untuk Demo berikutnya.
 
+## 368. Pit Shell Optimization 0.1.5 — Tampilan 3D
+
+- Buka tab **Tampilan 3D** (atau **Ctrl+6**) setelah optimasi berjalan. Terlihat topografi, pit eksisting, permukaan shell yang dipilih di tabel, dan blok ore berwarna kadar.
+- **Seret** untuk memutar, **seret kanan** atau **Shift + seret** untuk menggeser, **roda tetikus** untuk zoom, **klik ganda** atau tombol **Pandangan awal** untuk kembali.
+- Kotak centang di atas gambar menyalakan / mematikan Topografi, Pit eksisting, Shell dan Sampel bor. **Blok ore**: Di dalam shell, Semua blok ore, atau Sembunyikan. **Eksagerasi V** memperbesar skala tegak.
+- Viewport 3D membutuhkan WebGL 2 (tersedia di Windows 10/11 dengan driver grafis standar). Bila tidak tersedia, muncul pesan dan bagian lain aplikasi tetap berjalan.
+

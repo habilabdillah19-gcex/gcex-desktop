@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<script>window.GCEX_VER='0.1.4';</script>
+<script>window.GCEX_VER='0.1.5';</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pit Shell Optimization</title>
@@ -133,7 +133,7 @@ main.tanpaKiri #pTree,main.tanpaKanan #pProp{display:none}
 #vpIsi[data-tampil=bagi]{grid-template-rows:1fr 1fr;gap:3px;background:var(--garis)}
 #vpIsi>.vp,#vpIsi>.pane{display:none}
 #vpIsi[data-tampil=bagi]>#vpPeta,#vpIsi[data-tampil=bagi]>#vpPenampang,#vpIsi[data-tampil=peta]>#vpPeta,
-#vpIsi[data-tampil=penampang]>#vpPenampang,#vpIsi[data-tampil=grafik]>#paneGrafik,#vpIsi[data-tampil=log]>#paneLog{display:grid}
+#vpIsi[data-tampil=penampang]>#vpPenampang,#vpIsi[data-tampil="3d"]>#vp3d,#vpIsi[data-tampil=grafik]>#paneGrafik,#vpIsi[data-tampil=log]>#paneLog{display:grid}
 .vp{position:relative;min-height:0;grid-template-rows:auto 1fr;background:var(--kv-latar)}
 .vp .alat{display:flex;gap:10px;align-items:center;padding:3px 8px;background:var(--panel);border-bottom:1px solid var(--garis2);flex-wrap:wrap;min-height:28px}
 .vp .alat b{font-weight:600;color:var(--teks);font-size:12px}
@@ -150,6 +150,12 @@ main.tanpaKiri #pTree,main.tanpaKanan #pProp{display:none}
 #grafik{width:100%;height:100%;display:block;background:var(--kv-latar)}
 .kunci{display:flex;gap:14px;font-size:11px;color:var(--redup);margin-left:auto}
 .kunci i{display:inline-block;width:10px;height:10px;margin-right:4px;vertical-align:-1px}
+#vp3d .layar{position:relative;min-height:0;overflow:hidden}
+#vp3d .layar canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#c3d{cursor:grab;touch-action:none}#c3d:active{cursor:grabbing}
+#c3dLabel{pointer-events:none}
+#pesan3d{position:absolute;left:16px;top:12px;color:var(--kv-teks2);font-size:13px}
+.vp .alat label.cek{gap:3px}
 #log{margin:0;padding:6px 10px;font-family:var(--mono);font-size:11.5px;color:var(--teks);white-space:pre-wrap;overflow:auto;background:var(--kotak);min-height:0}
 /* ===== Properti & Data ===== */
 #pProp .badan{overflow:auto;min-height:0}
@@ -371,6 +377,7 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
             <li data-vp="penampang">Penampang<kbd>Ctrl+3</kbd></li>
             <li data-vp="grafik">Grafik shell<kbd>Ctrl+4</kbd></li>
             <li data-vp="log">Catatan proses<kbd>Ctrl+5</kbd></li>
+            <li data-vp="3d">Tampilan 3D<kbd>Ctrl+6</kbd></li>
           </ul></li>
         <li class="sub">Lapisan peta
           <ul class="mn-isi">
@@ -446,6 +453,7 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
       <button type="button" role="tab" data-vp="penampang" aria-selected="false"><svg class="ik"><use href="#i-penampang"/></svg>Penampang</button>
       <button type="button" role="tab" data-vp="grafik" aria-selected="false"><svg class="ik"><use href="#i-grafik"/></svg>Grafik shell</button>
       <button type="button" role="tab" data-vp="log" aria-selected="false"><svg class="ik"><use href="#i-log"/></svg>Catatan proses</button>
+      <button type="button" role="tab" data-vp="3d" aria-selected="false"><svg class="ik"><use href="#i-solid"/></svg>Tampilan 3D</button>
     </div>
     <div id="vpIsi" data-tampil="bagi">
       <div class="vp" id="vpPeta">
@@ -476,6 +484,21 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
         <div class="alat"><b>Tonase dan nilai per shell</b>
           <div class="kunci"><span><i style="background:var(--g-ore)"></i>Ore</span><span><i style="background:var(--g-waste)"></i>Waste</span><span><i style="background:#C78A00;height:3px;vertical-align:3px"></i>Nilai pada harga dasar</span></div></div>
         <canvas id="grafik" aria-label="Grafik tonase dan nilai per shell"></canvas>
+      </div>
+      <div class="vp" id="vp3d">
+        <div class="alat">
+          <b>Tampilan 3D</b>
+          <label class="cek"><input type="checkbox" id="l3d_topo" checked>Topografi</label>
+          <label class="cek"><input type="checkbox" id="l3d_pit" checked>Pit eksisting</label>
+          <label class="cek"><input type="checkbox" id="l3d_shell" checked>Shell</label>
+          <label class="cek"><input type="checkbox" id="l3d_sampel" checked>Sampel bor</label>
+          <label>Blok ore <select id="blok3d"><option value="shell" selected>Di dalam shell</option><option value="semua">Semua blok ore</option><option value="tidak">Sembunyikan</option></select></label>
+          <label>Eksagerasi V <input id="vex3d" type="number" min="0.2" max="10" step="0.1" value="1" style="width:56px"></label>
+          <button type="button" id="b3dAwal" title="Pandangan awal (klik ganda di gambar)">Pandangan awal</button>
+          <span class="info" id="info3d"></span>
+        </div>
+        <div class="layar"><canvas id="c3d" aria-label="Tampilan 3D"></canvas><canvas id="c3dLabel" aria-hidden="true"></canvas><div id="pesan3d" hidden></div>
+          <div class="legenda">Seret: putar · Seret kanan / Shift: geser · Roda: zoom · Klik ganda: pandangan awal</div></div>
       </div>
       <div class="pane" id="paneLog">
         <div class="alat"><b>Catatan proses</b></div>
@@ -794,7 +817,7 @@ const KAMUS={
  'Pintasan papan ketik':'Keyboard shortcuts','Tentang Pit Shell Optimization':'About Pit Shell Optimization','Viewport':'Viewport','Panel':'Panels',
  'Peta + penampang':'Map + section','Peta denah':'Plan map','Penampang':'Section','Grafik shell':'Shell chart','Catatan proses':'Process log',
  'Project tree':'Project tree','Properti':'Properties','Properti dan data':'Properties and data','Panel properti & data':'Properties & data panel','Seret untuk mengubah lebar':'Drag to resize',
- 'Bahasa':'Language','Layar penuh':'Full screen','Mode presentasi':'Presentation mode','Latar grafik':'Graphics background','Hitam':'Black','Putih':'White','Ikuti tema':'Follow theme','bersarang':'nested','ultimate':'ultimate','proyek':'project','sintetis':'synthetic','Pilih berkas CSV berkolom koordinat pusat blok dan kadar.':'Choose a CSV file with block-centre coordinates and grade columns.','Mode presentasi: panel disembunyikan. Ctrl+Shift+F atau Esc untuk kembali.':'Presentation mode: panels hidden. Ctrl+Shift+F or Esc to return.','Laju':'Speed','Ganti viewport':'Switch viewport','Tutup menu / batalkan gambar wilayah':'Close menu / cancel area drawing',
+ 'Bahasa':'Language','Layar penuh':'Full screen','Mode presentasi':'Presentation mode','Latar grafik':'Graphics background','Hitam':'Black','Putih':'White','Ikuti tema':'Follow theme','Tampilan 3D':'3D view','Pit eksisting':'Existing pit','Sampel bor':'Drill samples','Blok ore':'Ore blocks','Di dalam shell':'Inside shell','Semua blok ore':'All ore blocks','Sembunyikan':'Hide','Pandangan awal':'Home view','Pandangan awal (klik ganda di gambar)':'Home view (double-click the view)','Seret: putar · Seret kanan / Shift: geser · Roda: zoom · Klik ganda: pandangan awal':'Drag: rotate · Right-drag / Shift: pan · Wheel: zoom · Double-click: home view','Ctrl+1 … Ctrl+6':'Ctrl+1 … Ctrl+6','bersarang':'nested','ultimate':'ultimate','proyek':'project','sintetis':'synthetic','Pilih berkas CSV berkolom koordinat pusat blok dan kadar.':'Choose a CSV file with block-centre coordinates and grade columns.','Mode presentasi: panel disembunyikan. Ctrl+Shift+F atau Esc untuk kembali.':'Presentation mode: panels hidden. Ctrl+Shift+F or Esc to return.','Laju':'Speed','Ganti viewport':'Switch viewport','Tutup menu / batalkan gambar wilayah':'Close menu / cancel area drawing',
  'Keluar dari layar penuh':'Exit full screen','Layar penuh (F11)':'Full screen (F11)','Kecepatan demo':'Demo speed',
  // tree & ringkasan
  'Proyek':'Project','Hasil':'Results','Shell':'Shell','Kandidat lantai':'Floor candidates','Bor GC':'GC drillholes','Bor EXP':'EXP drillholes','Wireframe GC':'GC wireframe','Wireframe EXP':'EXP wireframe',
@@ -1933,7 +1956,7 @@ function rampShell(t,n){ // kuning survei → jingga
 let geomPeta=null, geomPen=null;
 /* Kamera tampilan: zoom & pusat peta (koordinat dunia) dan penampang (fraksi lebar u / tinggi v). z = 1 = seluruh model. */
 const KAM={peta:{z:1,cx:null,cy:null},pen:{z:1,u:.5,v:.5}};
-function gambarSemua(){gambarPeta();gambarPenampang();}
+function gambarSemua(){gambarPeta();gambarPenampang();if(typeof gambar3D==='function') gambar3D();}
 function gambarPeta(){
   const cv=$('#cPeta'); const [g,W,H]=siapKanvas(cv); g.fillStyle=K('kv-latar'); g.fillRect(0,0,W,H);
   const leg=$('#legPeta');
@@ -2350,7 +2373,7 @@ const AKSI={
   eStr:()=>$('#eStr').click(), eOutline:()=>$('#eOutline').click(), eBlok:()=>$('#eBlok').click(), eRingkas:()=>$('#eRingkas').click(),
   layarPenuh, presentasi:()=>presentasi(),
   pintasan:()=>dialog('Pintasan papan ketik',`<table>${[['Ctrl+N','Proyek baru'],['Ctrl+O','Buka proyek'],['Ctrl+S','Simpan proyek'],['Ctrl+Shift+S','Simpan proyek sebagai'],['F5','Jalankan optimasi'],
-    ['Ctrl+1 … Ctrl+5','Ganti viewport'],['F11','Layar penuh'],['Ctrl+Shift+F','Mode presentasi'],['+ / −','Kecepatan demo'],['Esc','Tutup menu / batalkan gambar wilayah']].map(([a,b])=>`<tr><td><b>${a}</b></td><td style="text-align:left">${b}</td></tr>`).join('')}</table>`),
+    ['Ctrl+1 … Ctrl+6','Ganti viewport'],['F11','Layar penuh'],['Ctrl+Shift+F','Mode presentasi'],['+ / −','Kecepatan demo'],['Esc','Tutup menu / batalkan gambar wilayah']].map(([a,b])=>`<tr><td><b>${a}</b></td><td style="text-align:left">${b}</td></tr>`).join('')}</table>`),
   tentang:()=>dialog('Tentang Pit Shell Optimization',`<p><b>Pit Shell Optimization</b> ${window.GCEX_VER?'versi '+window.GCEX_VER+' (keluarga GC-Ex)':'— prototipe'}.</p><p>Copyright © 2026 Habil Abdillah. Hak cipta dilindungi undang-undang.</p><p>Optimasi pit shell dan pushback berbasis block model (max-closure min-cut, aturan lebar lantai dan SR), ekspor permukaan ke STR/DTM Surpac. Bekerja offline.</p><p class="peringatan" style="margin:8px 0 0">Shell adalah hasil optimasi, bukan desain pit: belum ada bench, berm, jalan angkut, atau sudut geoteknik rinci.</p>`),
 };
 function dialog(j,h){$('#dlgJudul').textContent=j;$('#dlgIsi').innerHTML=h;$('#dlg').showModal();}
@@ -2383,7 +2406,7 @@ document.addEventListener('keydown',e=>{
   if(e.ctrlKey&&e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='s'){e.preventDefault();AKSI.simpanSebagai();return;}
   if(e.ctrlKey&&!e.shiftKey&&!e.altKey){const k=e.key.toLowerCase();
     if(k==='o'){e.preventDefault();AKSI.buka();} else if(k==='s'){e.preventDefault();AKSI.simpan();} else if(k==='n'){e.preventDefault();AKSI.baru();}
-    else if('12345'.includes(k)&&k){e.preventDefault();aturVp(['bagi','peta','penampang','grafik','log'][+k-1]);}}
+    else if('123456'.includes(k)&&k){e.preventDefault();aturVp(['bagi','peta','penampang','grafik','log','3d'][+k-1]);}}
 });
 $('#bBaru').onclick=AKSI.baru;
 // ---- koordinat kursor di peta
@@ -2406,6 +2429,178 @@ siapkanModel().then(()=>{gambarSemua();isiTabel();}).catch(err=>setStatus(err.me
 gambarSemua(); isiTabel();
 // kait uji otomatis (Playwright)
 window.__pso={get bahasa(){return BAHASA;},aturBahasa,terjemah,aturLatar,presentasi,layarPenuh,nilai,teksOutline,tulisProyek,bacaProyek,get berkas(){return berkas;},kamera:KAM,get geomPeta(){return geomPeta;},get wilayah(){return wilayah;},get model(){return MODEL;},get hasil(){return HASIL;},jalankan:jalankanOptimasi,bangunFormulir,modelKotor,pilihGrup,aturTema,aturVp,set wilayah(w){wilayah=w;},layar2dunia:(X,Y)=>layar2dunia(X,Y),dunia2layar:(x,y)=>dunia2layar(x,y)};
+</script>
+<script>
+"use strict";
+/* ============================================================
+   Viewport 3D: WebGL 2 tanpa pustaka luar (offline). Topografi, pit eksisting, permukaan shell terpilih,
+   blok ore (kubus instanced), sampel bor, wilayah, kotak batas. Orbit (seret kiri), geser (seret kanan / Shift),
+   zoom (roda), klik ganda = pandangan awal. Digambar sesuai kebutuhan (tidak berputar terus).
+   ============================================================ */
+const V3={gl:null,P:null,PI:null,kunci:'',buf:{},kam:{yaw:-0.65,pitch:0.6,jarak:1.75,tx:0,ty:0,tz:0},stat:{},skala:null,galat:''};
+const V3_AWAL={yaw:-0.65,pitch:0.6,jarak:1.75,tx:0,ty:0,tz:0};
+function v3Shader(gl,vs,fs){
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o;};
+  const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+  const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const n=gl.getActiveUniform(p,i).name;u[n]=gl.getUniformLocation(p,n);}
+  return {p,u};
+}
+const V3_FS=`#version 300 es
+precision mediump float; in vec3 vC; in float vL; uniform float uA; out vec4 o; void main(){o=vec4(vC*vL,uA);}`;
+function v3Siap(){
+  if(V3.gl||V3.galat) return !!V3.gl;
+  const cv=$('#c3d'); const gl=cv.getContext('webgl2',{antialias:true,preserveDrawingBuffer:true,alpha:false});
+  if(!gl){V3.galat=dwi('WebGL 2 tidak tersedia di komputer ini; viewport 3D tidak dapat ditampilkan.','WebGL 2 is not available on this computer; the 3D viewport cannot be shown.');return false;}
+  V3.gl=gl;
+  // permukaan / garis / titik: posisi, normal (0 = tanpa pencahayaan), warna
+  V3.P=v3Shader(gl,`#version 300 es
+in vec3 aP; in vec3 aN; in vec3 aC; uniform mat4 uM; uniform vec3 uS; uniform float uT; out vec3 vC; out float vL;
+void main(){gl_Position=uM*vec4(aP,1.0); gl_PointSize=uT; vC=aC; float n=length(aN);
+ vL=n<0.5?1.0:0.38+0.62*abs(dot(normalize(aN),uS));}`,V3_FS);
+  // kubus blok (instanced): posisi kubus satuan + normal, offset & warna per blok
+  V3.PI=v3Shader(gl,`#version 300 es
+in vec3 aP; in vec3 aN; in vec3 aO; in vec3 aC; uniform mat4 uM; uniform vec3 uS; uniform vec3 uB; out vec3 vC; out float vL;
+void main(){gl_Position=uM*vec4(aO+aP*uB,1.0); vC=aC; vL=0.42+0.58*abs(dot(aN,uS));}`,V3_FS);
+  // kubus satuan (36 titik, normal per sisi)
+  const f=[[[1,0,0],[[.5,-.5,-.5],[.5,.5,-.5],[.5,.5,.5],[.5,-.5,.5]]],[[-1,0,0],[[-.5,-.5,.5],[-.5,.5,.5],[-.5,.5,-.5],[-.5,-.5,-.5]]],
+    [[0,1,0],[[-.5,.5,-.5],[-.5,.5,.5],[.5,.5,.5],[.5,.5,-.5]]],[[0,-1,0],[[-.5,-.5,.5],[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5]]],
+    [[0,0,1],[[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]]],[[0,0,-1],[[.5,-.5,-.5],[-.5,-.5,-.5],[-.5,.5,-.5],[.5,.5,-.5]]]];
+  const k=[];for(const [n,v] of f)for(const i of [0,1,2,0,2,3]) k.push(...v[i],...n);
+  V3.kubus=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,V3.kubus);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(k),gl.STATIC_DRAW);
+  return true;
+}
+// ---- matriks 4×4 (kolom-mayor)
+function m4kali(a,b){const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s;}return o;}
+function m4persp(f,as,n,j){const t=1/Math.tan(f/2),o=new Float32Array(16);o[0]=t/as;o[5]=t;o[10]=(j+n)/(n-j);o[11]=-1;o[14]=2*j*n/(n-j);return o;}
+function m4lihat(e,c){const z=v3norm([e[0]-c[0],e[1]-c[1],e[2]-c[2]]),x=v3norm(v3silang([0,1,0],z)),y=v3silang(z,x);
+  return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]),-(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]),-(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]),1]);}
+function v3norm(a){const l=Math.hypot(...a)||1;return a.map(v=>v/l);}
+function v3silang(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+function v3Mata(){const k=V3.kam;return [k.tx+k.jarak*Math.cos(k.pitch)*Math.sin(k.yaw),k.ty+k.jarak*Math.sin(k.pitch),k.tz+k.jarak*Math.cos(k.pitch)*Math.cos(k.yaw)];}
+function v3Rgb(s){s=String(s).trim();if(s.startsWith('#')){const h=s.length===4?s.slice(1).split('').map(c=>c+c).join(''):s.slice(1,7);return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255);}
+  const m=s.match(/[\d.]+/g)||[0,0,0];return m.slice(0,3).map(v=>+v/255);}
+function v3Lapisan(n){const e=$('#l3d_'+n);return !e||e.checked;}
+// ---- bangun buffer bila model / hasil / pilihan berubah
+function v3Bangun(){
+  const gl=V3.gl,M=MODEL,C=M.nx*M.ny,vex=Math.max(.2,+$('#vex3d').value||1);
+  const sh=HASIL&&shellPilih>=0?HASIL.shell[shellPilih]:null, modeBlok=$('#blok3d').value;
+  const kunci=[M.nx,M.ny,M.nz,M.x0,M.y0,M.z0,M.dx,M.topo.length,HASIL?HASIL.shell.length:0,shellPilih,vex,modeBlok,HASIL?HASIL.cutoff:'',
+    wilayah?JSON.stringify(wilayah):'',v3Lapisan('shell'),BAHASA,document.documentElement.dataset.latar,document.documentElement.dataset.tema].join('|');
+  if(kunci===V3.kunci&&V3.buf.ok) return;
+  for(const b of Object.values(V3.buf)) if(b&&b.buf) gl.deleteBuffer(b.buf);
+  V3.buf={}; V3.kunci=kunci;
+  const W=M.nx*M.dx,Hh=M.ny*M.dy; let zlo=Infinity,zhi=-Infinity; for(const z of M.topo) if(Number.isFinite(z)){zlo=Math.min(zlo,z);zhi=Math.max(zhi,z);}
+  zlo=Math.min(zlo,M.z0); const s=1/Math.max(W,Hh), cx=M.x0+W/2, cy=M.y0+Hh/2, cz=(M.z0+Math.max(zhi,M.z0+M.nz*M.dz))/2;
+  V3.skala={s,cx,cy,cz,vex,zlo:M.z0,zhi:Math.max(zhi,M.z0+M.nz*M.dz)};
+  const P=(x,y,z)=>[(x-cx)*s,(z-cz)*s*vex,-(y-cy)*s];
+  const kirim=(nama,data,mode,n,ekstra)=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);V3.buf[nama]={buf:b,mode,n,...ekstra};};
+  // permukaan grid kolom: z per kolom (NaN = tidak ada), segitiga hanya bila ikut(c) pada salah satu sudut
+  const permukaan=(z,warna,ikut)=>{const out=[];const pos=(i,j)=>{const c=i+M.nx*j;return P(M.x0+(i+.5)*M.dx,M.y0+(j+.5)*M.dy,z[c]);};
+    const nor=(i,j)=>{const a=z[Math.max(0,i-1)+M.nx*j],b=z[Math.min(M.nx-1,i+1)+M.nx*j],c=z[i+M.nx*Math.max(0,j-1)],d=z[i+M.nx*Math.min(M.ny-1,j+1)];
+      const gx=((b-a)/(2*M.dx))*vex||0, gy=((d-c)/(2*M.dy))*vex||0; return v3norm([-gx,1,gy]);};
+    let n=0;
+    for(let j=0;j<M.ny-1;j++)for(let i=0;i<M.nx-1;i++){const q=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]];
+      if(q.some(([a,b])=>!Number.isFinite(z[a+M.nx*b]))) continue; if(ikut&&!q.some(([a,b])=>ikut(a+M.nx*b))) continue;
+      for(const t of [0,1,2,0,2,3]){const [a,b]=q[t];out.push(...pos(a,b),...nor(a,b),...warna(a+M.nx*b));} n+=2;}
+    return [out,n];};
+  const tA=[70,92,72],tB=[205,200,172];
+  // topografi dilubangi di kolom yang tergali shell (bila shell ditampilkan), agar shell terlihat dari atas
+  const zs=sh&&v3Lapisan('shell')?permukaanShell(sh):null, dasarK=c=>M.pit?M.pit[c]:M.topo[c];
+  const [dt,nt]=permukaan(M.topo,c=>{const u=zhi>zlo?(M.topo[c]-zlo)/(zhi-zlo):.5;return tA.map((v,x)=>(v+(tB[x]-v)*u)/255);},zs?c=>!(zs[c]<dasarK(c)-1e-6):null);
+  kirim('topo',dt,gl.TRIANGLES,nt*3,{tri:nt});
+  if(M.pit){const kp=v3Rgb(K('kv-pit'));const [d,n]=permukaan(M.pit,()=>kp,c=>M.pit[c]<M.topo[c]-1e-6);kirim('pit',d,gl.TRIANGLES,n*3,{tri:n});}
+  if(sh){const z=permukaanShell(sh),dasar=c=>M.pit?M.pit[c]:M.topo[c],ks=v3Rgb(K('kv-shell'));
+    const [d,n]=permukaan(z,()=>ks,c=>z[c]<dasar(c)-1e-6); kirim('shell',d,gl.TRIANGLES,n*3,{tri:n});}
+  // blok ore: grade ≥ cut-off di bawah topografi (di dalam shell terpilih, atau semua)
+  const co=HASIL?HASIL.cutoff:(nilai.modeCutoff==='manual'?nilai.cutoff:0.5); let gmaks=0; for(let q=0;q<M.grade.length;q++) if(M.grade[q]>gmaks) gmaks=M.grade[q];
+  const bl=[]; let nb=0;
+  if(modeBlok!=='tidak'&&!(modeBlok==='shell'&&!sh)){
+    for(let k=0;k<M.nz;k++){const z=M.z0+(k+.5)*M.dz; for(let c=0;c<C;c++){const q=c+C*k, gv=M.grade[q];
+      if(!(gv>=co&&gv>0)||!(z<=M.topo[c])) continue; if(M.pit&&z>M.pit[c]) continue; if(modeBlok==='shell'&&!sh.mask[q]) continue;
+      const i=c%M.nx,j=(c/M.nx)|0; bl.push(...P(M.x0+(i+.5)*M.dx,M.y0+(j+.5)*M.dy,z),...v3Rgb(rampKadar(gmaks>co?(gv-co)/(gmaks-co):1))); nb++;}}}
+  kirim('blok',bl,null,nb,{});
+  // garis: kotak batas + wilayah
+  const gr=[],kg=v3Rgb(K('kv-teks2')),x1=M.x0,x2=M.x0+W,y1=M.y0,y2=M.y0+Hh,z1=M.z0,z2=V3.skala.zhi;
+  const sisi=[[x1,y1,z1,x2,y1,z1],[x2,y1,z1,x2,y2,z1],[x2,y2,z1,x1,y2,z1],[x1,y2,z1,x1,y1,z1],[x1,y1,z2,x2,y1,z2],[x2,y1,z2,x2,y2,z2],[x2,y2,z2,x1,y2,z2],[x1,y2,z2,x1,y1,z2],
+    [x1,y1,z1,x1,y1,z2],[x2,y1,z1,x2,y1,z2],[x2,y2,z1,x2,y2,z2],[x1,y2,z1,x1,y2,z2]];
+  for(const e of sisi) gr.push(...P(e[0],e[1],e[2]),0,0,0,...kg,...P(e[3],e[4],e[5]),0,0,0,...kg);
+  if(wilayah){const kw=v3Rgb(K('kv-wilayah')),L=wilayah.P||[[wilayah.x1,wilayah.y1],[wilayah.x2,wilayah.y1],[wilayah.x2,wilayah.y2],[wilayah.x1,wilayah.y2]];
+    const zt=(x,y)=>{const i=Math.max(0,Math.min(M.nx-1,Math.floor((x-M.x0)/M.dx))),j=Math.max(0,Math.min(M.ny-1,Math.floor((y-M.y0)/M.dy)));const z=M.topo[i+M.nx*j];return (Number.isFinite(z)?z:z2)+M.dz*.3;};
+    for(let a=0;a<L.length;a++){const b=(a+1)%L.length,[xa,ya]=L[a],[xb,yb]=L[b],n=Math.max(1,Math.ceil(Math.hypot(xb-xa,yb-ya)/(M.dx/2)));
+      for(let t=0;t<n;t++){const p=(u)=>[xa+(xb-xa)*u,ya+(yb-ya)*u]; const [u1,v1]=p(t/n),[u2,v2]=p((t+1)/n);
+        gr.push(...P(u1,v1,zt(u1,v1)),0,0,0,...kw,...P(u2,v2,zt(u2,v2)),0,0,0,...kw);}}}
+  kirim('garis',gr,gl.LINES,gr.length/9,{});
+  if(M.sampel){const S=M.sampel,d=[],ks=v3Rgb(K('kv-sampel'));let n=0;
+    for(let q=0;q<S.length;q+=4){const gv=S[q+3];d.push(...P(S[q],S[q+1],S[q+2]),0,0,0,...(gv>=co&&gv>0?v3Rgb(rampKadar(gmaks>co?(gv-co)/(gmaks-co):1)):ks));n++;}
+    kirim('sampel',d,gl.POINTS,n,{});}
+  V3.buf.ok=true;
+  V3.stat={topoTri:nt,pitTri:V3.buf.pit?V3.buf.pit.tri:0,shellTri:V3.buf.shell?V3.buf.shell.tri:0,blok:nb,sampel:V3.buf.sampel?V3.buf.sampel.n:0,garis:gr.length/18,vex,cutoff:co};
+  $('#info3d').textContent=`${fmt(nb)} ${dwi('blok ore','ore blocks')}${sh?' · '+terjemah(sh.label):''}`;
+}
+function v3Pasang(prog,b,stride,attr){const gl=V3.gl;gl.bindBuffer(gl.ARRAY_BUFFER,b);
+  for(const [nama,uk,off,div] of attr){const l=gl.getAttribLocation(prog,nama);if(l<0)continue;gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,uk,gl.FLOAT,false,stride*4,off*4);gl.vertexAttribDivisor(l,div||0);}}
+function gambar3D(){
+  const vp=$('#vp3d'); if(!vp||!vp.offsetParent) return;           // hanya bila terlihat
+  const pesan=$('#pesan3d');
+  if(!MODEL){pesan.textContent=dwi('Model belum dibentuk. Tekan Jalankan optimasi.','The model has not been built. Press Run optimization.');pesan.hidden=false;}
+  if(!v3Siap()){pesan.textContent=V3.galat;pesan.hidden=false;return;}
+  const gl=V3.gl,cv=$('#c3d'),r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1,Wc=Math.max(1,Math.round(r.width*d)),Hc=Math.max(1,Math.round(r.height*d));
+  if(cv.width!==Wc||cv.height!==Hc){cv.width=Wc;cv.height=Hc;}
+  gl.viewport(0,0,Wc,Hc); const bg=v3Rgb(K('kv-latar')); gl.clearColor(bg[0],bg[1],bg[2],1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  const lab=$('#c3dLabel'),[g2,W2,H2]=siapKanvas(lab); g2.clearRect(0,0,W2,H2);
+  if(!MODEL){V3.stat={};return;}
+  pesan.hidden=true; v3Bangun();
+  const k=V3.kam,mata=v3Mata(),MVP=m4kali(m4persp(0.75,Wc/Hc,Math.max(0.005,k.jarak*0.02),k.jarak*20),m4lihat(mata,[k.tx,k.ty,k.tz]));
+  const sinar=v3norm([0.35,1,0.55]);
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
+  const P=V3.P; gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uM,false,MVP); gl.uniform3fv(P.u.uS,sinar); gl.uniform1f(P.u.uA,1); gl.uniform1f(P.u.uT,3*d);
+  const gambar=(nama,alpha)=>{const b=V3.buf[nama];if(!b||!b.n)return;gl.uniform1f(P.u.uA,alpha);v3Pasang(P.p,b.buf,9,[['aP',3,0],['aN',3,3],['aC',3,6]]);gl.drawArrays(b.mode,0,b.n);};
+  const shellTampil=v3Lapisan('shell')&&V3.buf.shell;
+  const B=V3.buf.blok, adaBlok=!!(B&&B.n);
+  if(shellTampil&&!adaBlok) gambar('shell',1);
+  gambar('garis',1);
+  if(v3Lapisan('sampel')) gambar('sampel',1);
+  if(adaBlok){const I=V3.PI,s=V3.skala.s;gl.useProgram(I.p);gl.uniformMatrix4fv(I.u.uM,false,MVP);gl.uniform3fv(I.u.uS,sinar);gl.uniform1f(I.u.uA,1);
+    gl.uniform3f(I.u.uB,MODEL.dx*s*.96,MODEL.dz*s*V3.skala.vex*.96,MODEL.dy*s*.96);
+    v3Pasang(I.p,V3.kubus,6,[['aP',3,0],['aN',3,3]]); v3Pasang(I.p,B.buf,6,[['aO',3,0,1],['aC',3,3,1]]);
+    gl.drawArraysInstanced(gl.TRIANGLES,0,36,B.n);
+    for(const n of ['aO','aC']){const l=gl.getAttribLocation(I.p,n);if(l>=0)gl.vertexAttribDivisor(l,0);}
+    gl.useProgram(P.p);}
+  // permukaan tembus pandang terakhir
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  if(shellTampil&&adaBlok) gambar('shell',.62);      // blok ore di dalam shell tetap terlihat
+  if(v3Lapisan('pit')) gambar('pit',.45);
+  if(v3Lapisan('topo')) gambar('topo',.55);
+  gl.depthMask(true); gl.disable(gl.BLEND);
+  // label: arah utara & RL atas / bawah
+  const proyeksi=p=>{const v=[p[0],p[1],p[2],1],o=[0,0,0,0];for(let j=0;j<4;j++)for(let i=0;i<4;i++)o[j]+=MVP[i*4+j]*v[i];return o[3]>0?[(o[0]/o[3]*.5+.5)*W2,(1-(o[1]/o[3]*.5+.5))*H2]:null;};
+  const S=V3.skala,Pw=(x,y,z)=>[(x-S.cx)*S.s,(z-S.cz)*S.s*S.vex,-(y-S.cy)*S.s];
+  g2.font='11px '+getComputedStyle(document.body).fontFamily; g2.fillStyle=K('kv-teks'); g2.strokeStyle=K('kv-teks');
+  const a=proyeksi([0,0,0]),u=proyeksi([0,0,-0.2]);
+  if(a&&u){const dx=u[0]-a[0],dy=u[1]-a[1],l=Math.hypot(dx,dy)||1,ox=W2-34,oy=34;g2.lineWidth=1.5;g2.beginPath();g2.moveTo(ox-dx/l*14,oy-dy/l*14);g2.lineTo(ox+dx/l*14,oy+dy/l*14);g2.stroke();
+    g2.textAlign='center';g2.fillText(dwi('U','N'),ox+dx/l*24,oy+dy/l*24+4);}
+  g2.textAlign='left'; g2.fillStyle=K('kv-teks2');
+  const x0=MODEL.x0,y0=MODEL.y0;
+  for(const z of [S.zlo,S.zhi]){const p=proyeksi(Pw(x0,y0,z));if(p&&p[0]>0&&p[0]<W2&&p[1]>0&&p[1]<H2)g2.fillText('RL '+fmt(z),p[0]+4,p[1]);}
+  V3.stat.yaw=k.yaw; V3.stat.jarak=k.jarak; V3.stat.pitch=k.pitch;
+}
+// ---- kendali tetikus
+(()=>{const cv=$('#c3d'); let seret=null;
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+  cv.addEventListener('pointerdown',e=>{seret={x:e.clientX,y:e.clientY,geser:e.button===2||e.button===1||e.shiftKey};cv.setPointerCapture(e.pointerId);});
+  cv.addEventListener('pointermove',e=>{if(!seret)return;const dx=e.clientX-seret.x,dy=e.clientY-seret.y;seret.x=e.clientX;seret.y=e.clientY;const k=V3.kam;
+    if(seret.geser){const f=k.jarak*0.0016,s=Math.sin(k.yaw),c=Math.cos(k.yaw);k.tx-=(c*dx)*f;k.tz-=(-s*dx)*f;k.ty+=dy*f;}
+    else{k.yaw-=dx*0.008;k.pitch=Math.max(0.03,Math.min(1.55,k.pitch+dy*0.008));}
+    gambar3D();});
+  const lepas=()=>{seret=null;}; cv.addEventListener('pointerup',lepas); cv.addEventListener('pointercancel',lepas);
+  cv.addEventListener('wheel',e=>{e.preventDefault();V3.kam.jarak=Math.max(0.15,Math.min(8,V3.kam.jarak*Math.exp(e.deltaY*0.0012)));gambar3D();},{passive:false});
+  cv.addEventListener('dblclick',()=>{Object.assign(V3.kam,V3_AWAL);gambar3D();});
+  $('#b3dAwal').onclick=()=>{Object.assign(V3.kam,V3_AWAL);gambar3D();};
+  for(const id of ['vex3d','blok3d']) $('#'+id).addEventListener('change',gambar3D);
+  document.querySelectorAll('#vp3d .alat input[type=checkbox]').forEach(c=>c.addEventListener('change',gambar3D));
+})();
+window.__pso.v3={get status(){return {webgl:!!V3.gl,galat:V3.galat,...V3.stat};},kamera:V3.kam,gambar:gambar3D,awal:()=>{Object.assign(V3.kam,V3_AWAL);gambar3D();}};
 </script>
 <script>
 // ===== Demo terpandu: simulasi lengkap dengan proyek demo .owproj yang dipilih pengguna (tidak ikut installer) =====
@@ -2641,6 +2836,10 @@ const DEMO_LANGKAH=[
   {get j(){return dwi('Penampang','Section');},get t(){return dwi('Penampang memotong model melalui tengah shell: profil shell, pit eksisting dan blok ore.','The section cuts the model through the middle of the shell: shell profile, existing pit and ore blocks.');},
    s:'#vpPenampang',a:async()=>{await demoKlik('#tabVp button[data-vp="penampang"]');demoPosisiShell();await demoTunggu(600);
      await demoKameraPen(demoKamPenShell(),1800); DEMO.hasil.zoomPen=KAM.pen.z; await demoTunggu(4000);}},
+  {get j(){return dwi('Tampilan 3D','3D view');},get t(){return dwi('Tampilan 3D memperlihatkan shell, blok ore di dalamnya, topografi dan pit eksisting. Seret untuk memutar, roda untuk zoom, klik ganda untuk pandangan awal.','The 3D view shows the shell, the ore blocks inside it, the topography and the existing pit. Drag to rotate, wheel to zoom, double-click for the home view.');},
+   s:'#vp3d',a:async()=>{await demoKlik('#tabVp button[data-vp="3d"]');await demoTunggu(500);const k=V3.kam,a={...k};
+     await demoAnimasi(5000,e=>{k.yaw=a.yaw+e*Math.PI*0.9;k.pitch=a.pitch+Math.sin(e*Math.PI)*0.25;k.jarak=a.jarak*(1-0.25*Math.sin(e*Math.PI));gambar3D();});
+     DEMO.hasil.putar3d=Math.abs(k.yaw-a.yaw); await demoTunggu(1500); await demoKlik('#tabVp button[data-vp="bagi"]');}},
   {get j(){return dwi('Ekspor ke Surpac','Export to Surpac');},get t(){return dwi('Permukaan shell (STR + DTM), outline crest & lantai (STR), blok tergali dan ringkasan (CSV) diekspor dari tab Data atau menu Berkas → Ekspor. (Demo tidak mengunduh berkas.)','The shell surface (STR + DTM), crest & floor outline (STR), mined blocks and summary (CSV) are exported from the Data tab or File → Export. (The demo downloads no files.)');},
    s:()=>{const e=$('#eStr');return e&&(e.closest('.blokData')||e);},a:async()=>{await demoGerak('#eStr');await demoGerak('#eOutline');await demoTunggu(3500);}},
   {get j(){return dwi('Tema','Theme');},get t(){return dwi('Tampilan terang / gelap dapat diganti kapan saja (tombol di kanan bilah alat atau menu Tampilan → Tema).','Light / dark appearance can be switched at any time (button at the right of the toolbar or View → Theme).');},

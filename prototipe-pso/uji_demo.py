@@ -88,6 +88,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     hasil('pushback: kandidat & shell SR < 12', h['k'] > 0 and h['n'] > 0 and h['sr'] < 12, h)
     hasil('nama proyek dari berkas demo', h['nama'] == 'Proyek Demo Fiktif' and pg.inner_text('#namaPrj') == 'Proyek Demo Fiktif')
     hasil('block model dibangun pada langkah Block model', st['hasil'].get('model') == [60, 50, 28], st['hasil'])
+    hasil('langkah Tampilan 3D memutar kamera 3D dengan halus', st['hasil'].get('putar3d', 0) > 2.5, st['hasil'].get('putar3d'))
     hasil('tema kembali seperti semula', pg.evaluate('document.documentElement.dataset.tema') == 'terang')
     t, k, v = CEK.get('penampang', (1, None, None))
     hasil('kartu demo tidak menutupi penampang yang sedang dibahas', k is not None and t == 0, f'kartu {k}, penampang {v}')
