@@ -6444,3 +6444,9 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - Tombol **Poligon** di bilah alat (atau menu **Optimasi → Wilayah → Digitasi poligon di peta**), lalu di peta: **klik** = tambah titik, **klik ganda** atau **Enter** = tutup poligon (minimal 3 titik), **Backspace** = hapus titik terakhir, **Esc** = batal.
 - Poligon digitasi dipakai sama seperti poligon impor STR: pada pushback, lantai baru wajib di dalam poligon (dinding lereng di atasnya boleh melewati batas). Poligon ikut tersimpan di `.owproj`.
 - **Optimasi → Wilayah → Ekspor poligon wilayah (STR)…** menyimpan poligon (digitasi, impor, atau persegi) ke `PSO_wilayah.str` untuk Surpac; berkas itu juga bisa diimpor kembali.
+
+## 366. Pit Shell Optimization 0.1.3 — kartu Demo tidak lagi menghalangi
+
+- Kartu penjelasan Demo kini berpindah sendiri ke posisi yang tidak menutupi bagian yang sedang dibahas (misalnya ke atas panel kanan saat penampang dibahas).
+- Kartu dapat **diseret** lewat judulnya (tanda ⠿ seret); posisi pilihan Anda dipakai sampai demo berikutnya.
+- Saat demo selesai atau berhenti, kartu diringkas dan menepi ke pojok kanan bawah sehingga peta, penampang dan tabel bebas dijelajahi. **Tutup** menghapusnya.

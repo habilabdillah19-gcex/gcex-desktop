@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<script>window.GCEX_VER='0.1.2';</script>
+<script>window.GCEX_VER='0.1.3';</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pit Shell Optimization</title>
@@ -192,8 +192,12 @@ tr.negatif td{color:var(--galat)}
 /* ===== Demo terpandu ===== */
 #demoTirai{position:fixed;inset:0;z-index:900;background:transparent;cursor:not-allowed}
 #demoSorot{position:fixed;z-index:901;pointer-events:none;border:2px solid #FFB020;border-radius:6px;box-shadow:0 0 0 4px rgba(255,176,32,.28),0 0 18px rgba(255,176,32,.55);transition:all .35s ease}
-#demoKartu{position:fixed;z-index:902;left:50%;bottom:38px;transform:translateX(-50%);width:min(560px,calc(100vw - 32px));background:var(--kotak);color:var(--teks);border:1px solid var(--garis);border-top:3px solid var(--aksen);border-radius:8px;box-shadow:0 10px 30px rgba(10,20,40,.28);padding:12px 14px 10px;font-size:13px}
-#demoKartu .dk-atas{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+#demoKartu{position:fixed;z-index:902;left:50%;bottom:38px;transform:translateX(-50%);transition:left .3s ease,top .3s ease;width:min(560px,calc(100vw - 32px));background:var(--kotak);color:var(--teks);border:1px solid var(--garis);border-top:3px solid var(--aksen);border-radius:8px;box-shadow:0 10px 30px rgba(10,20,40,.28);padding:12px 14px 10px;font-size:13px}
+#demoKartu .dk-atas{display:flex;align-items:center;gap:8px;margin-bottom:4px;cursor:move;user-select:none}
+#demoKartu.diseret{transition:none}
+#demoKartu.ringkas{width:min(380px,calc(100vw - 32px))}
+#demoKartu.sempit{width:min(340px,calc(100vw - 32px))}
+#demoKartu .dk-geser{font-size:11px;opacity:.5}
 #demoKartu .dk-langkah{font-family:var(--mono);font-size:11px;color:var(--aksen);font-weight:600}
 #demoKartu h3{margin:0;font-size:14px;flex:1}
 #demoKartu .dk-prog{font-family:var(--mono);font-size:11px;color:var(--teks2,var(--teks));opacity:.8;margin:-4px 0 6px;min-height:0}
@@ -2131,12 +2135,36 @@ const DEMO={skala:1,jalan:false,henti:false,jeda:false,lewati:false,langkah:0,n:
 function demoEl(){
   if($('#demoKartu')) return;
   document.body.insertAdjacentHTML('beforeend',`<div id="demoTirai" title="Demo sedang berjalan"></div><div id="demoSorot" hidden></div>
-  <div id="demoKartu" role="dialog" aria-live="polite" aria-label="Demo terpandu"><div class="dk-atas"><span class="dk-langkah" id="dkLangkah"></span><h3 id="dkJudul"></h3></div>
+  <div id="demoKartu" role="dialog" aria-live="polite" aria-label="Demo terpandu"><div class="dk-atas"><span class="dk-langkah" id="dkLangkah"></span><h3 id="dkJudul"></h3><span class="dk-geser" title="Seret untuk memindahkan kartu">⠿ seret</span></div>
   <div class="dk-bar"><i id="dkBar"></i></div><p id="dkTeks"></p><p id="dkProg" class="dk-prog"></p>
   <div class="dk-tombol"><button type="button" id="dkJeda">Jeda</button><button type="button" id="dkLewati">Lanjut ›</button><button type="button" id="dkHenti" class="utama">Berhenti</button></div></div>`);
   $('#dkJeda').onclick=()=>{DEMO.jeda=!DEMO.jeda;$('#dkJeda').textContent=DEMO.jeda?'Teruskan':'Jeda';};
   $('#dkLewati').onclick=()=>{DEMO.lewati=true;};
   $('#dkHenti').onclick=()=>{if(DEMO.jalan) DEMO.henti=true; else demoTutup();};
+  const k=$('#demoKartu'), a=k.querySelector('.dk-atas');
+  a.addEventListener('pointerdown',e=>{if(e.button!==0) return; const r=k.getBoundingClientRect(), dx=e.clientX-r.left, dy=e.clientY-r.top;
+    k.classList.add('diseret'); a.setPointerCapture(e.pointerId);
+    const gerak=ev=>{demoTaruhKartu(ev.clientX-dx,ev.clientY-dy); DEMO.posManual=true;};
+    const lepas=()=>{k.classList.remove('diseret'); a.removeEventListener('pointermove',gerak); a.removeEventListener('pointerup',lepas);};
+    a.addEventListener('pointermove',gerak); a.addEventListener('pointerup',lepas);});
+}
+function demoTaruhKartu(x,y){const k=$('#demoKartu'); if(!k) return; const w=k.offsetWidth,h=k.offsetHeight;
+  k.style.transform='none'; k.style.bottom='auto'; k.style.left=Math.max(4,Math.min(innerWidth-w-4,x))+'px'; k.style.top=Math.max(4,Math.min(innerHeight-h-4,y))+'px';}
+/* Kartu tidak boleh menutupi bagian yang sedang dibahas: pilih posisi (bawah tengah, pojok, atas) yang paling sedikit tumpang-tindih
+   dengan sasaran sorotan. Bila pengguna sudah menyeret kartu, posisinya dihormati. */
+function demoAturKartu(b){
+  const k=$('#demoKartu'); if(!k||!DEMO.jalan) return;
+  if(DEMO.posManual){const r=k.getBoundingClientRect(); if(r.bottom>innerHeight-4||r.right>innerWidth-4) demoTaruhKartu(r.left,r.top); return;}  // tetap di layar bila isi bertambah tinggi
+  // lebar normal dulu; bila semua posisi menutupi sasaran (mis. viewport penuh), coba kartu sempit di atas panel samping
+  let pilih=null,min=Infinity;
+  for(const sempit of [false,true]){
+    k.classList.toggle('sempit',sempit);
+    const w=k.offsetWidth,h=k.offsetHeight,W=innerWidth,H=innerHeight,m=16,bawah=H-h-34,atas=72;
+    for(const [x,y] of [[(W-w)/2,bawah],[W-w-m,bawah],[m,bawah],[W-w-m,atas],[(W-w)/2,atas],[m,atas]]){
+      const o=b?Math.max(0,Math.min(x+w,b.right)-Math.max(x,b.left))*Math.max(0,Math.min(y+h,b.bottom)-Math.max(y,b.top)):0;
+      if(o<min-1){min=o;pilih=[x,y,sempit];} if(o===0) break;}
+    if(min===0) break;}
+  k.classList.toggle('sempit',pilih[2]); demoTaruhKartu(pilih[0],pilih[1]);
 }
 function demoTutup(){['demoTirai','demoSorot','demoKartu'].forEach(i=>{const e=document.getElementById(i);if(e)e.remove();});window.removeEventListener('resize',demoSorotUlang);}
 let demoSasaran=null;
@@ -2145,7 +2173,8 @@ function demoSorotUlang(){
   const r=$('#demoSorot'); if(!r) return;
   const el=typeof demoSasaran==='string'?document.querySelector(demoSasaran):typeof demoSasaran==='function'?demoSasaran():demoSasaran;
   const b=el&&el.getBoundingClientRect();
-  if(!b||b.width<2||b.height<2){r.hidden=true;return;}
+  if(!b||b.width<2||b.height<2){r.hidden=true;demoAturKartu(null);return;}
+  demoAturKartu(b);
   r.hidden=false; const m=4, W=innerWidth, H=innerHeight, x1=Math.max(2,b.left-m), y1=Math.max(2,b.top-m), x2=Math.min(W-2,b.right+m), y2=Math.min(H-2,b.bottom+m);
   Object.assign(r.style,{left:x1+'px',top:y1+'px',width:Math.max(0,x2-x1)+'px',height:Math.max(0,y2-y1)+'px'});
 }
@@ -2273,7 +2302,7 @@ async function jalankanDemo(b){
   const adaKerja=!!HASIL||Object.keys(berkas).some(k=>berkas[k]);
   if(adaKerja&&!confirm('Demo membuka proyek demo dan mengganti proyek yang sedang terbuka (perubahan yang belum disimpan hilang). Lanjutkan?')) return;
   try{$('#dlg').open&&$('#dlg').close();}catch(e){}
-  Object.assign(DEMO,{jalan:true,henti:false,jeda:false,lewati:false,temaAwal:document.documentElement.dataset.tema||'terang',hasil:{},riwayat:[],berkas:b});
+  Object.assign(DEMO,{posManual:false,jalan:true,henti:false,jeda:false,lewati:false,temaAwal:document.documentElement.dataset.tema||'terang',hasil:{},riwayat:[],berkas:b});
   demoEl(); window.addEventListener('resize',demoSorotUlang); $('#dkHenti').textContent='Berhenti'; $('#dkJeda').disabled=false; $('#dkLewati').disabled=false;
   log(`Demo terpandu dimulai (proyek demo ${b.nama}).`);
   const n=DEMO_LANGKAH.length;
@@ -2291,6 +2320,8 @@ async function jalankanDemo(b){
   }
   DEMO.jalan=false; $('#dkJeda').disabled=true; $('#dkLewati').disabled=true; $('#dkHenti').textContent='Tutup';
   const t=$('#demoTirai'); if(t) t.remove();
+  // selesai: kartu diringkas dan menepi ke pojok kanan bawah agar hasil di layar bebas dijelajahi
+  const k=$('#demoKartu'); if(k&&!DEMO.posManual){const so=$('#demoSorot'); if(so) so.hidden=true; k.classList.remove('sempit'); k.classList.add('ringkas'); demoTaruhKartu(innerWidth,innerHeight);}
 }
 $('#fDemo').onchange=async e=>{const f=e.target.files[0]; e.target.value=''; if(!f) return;
   const b={nama:f.name,u8:new Uint8Array(await f.arrayBuffer())};
