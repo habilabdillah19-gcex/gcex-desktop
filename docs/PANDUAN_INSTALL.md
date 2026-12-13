@@ -6468,3 +6468,12 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - Kotak centang di atas gambar menyalakan / mematikan Topografi, Pit eksisting, Shell dan Sampel bor. **Blok ore**: Di dalam shell, Semua blok ore, atau Sembunyikan. **Eksagerasi V** memperbesar skala tegak.
 - Viewport 3D membutuhkan WebGL 2 (tersedia di Windows 10/11 dengan driver grafis standar). Bila tidak tersedia, muncul pesan dan bagian lain aplikasi tetap berjalan.
 
+## 369. Pit Shell Optimization 0.1.6 — Jadwal & NPV, sensitivitas
+
+- Isi grup **Jadwal & NPV** (menu Model, atau project tree → Parameter): kapasitas tambang (t/tahun), kapasitas proses (t ore/tahun; 0 = tanpa batas), tingkat diskonto (%/tahun), biaya modal awal. Perubahan langsung dihitung ulang tanpa menjalankan optimasi lagi.
+- Tab **Data → Shell** kini memuat **NPV terbaik**, **NPV terburuk** (juta USD) dan **umur tambang** (tahun). *Terbaik*: shell bersarang ditambang berurutan sebagai pushback; *terburuk*: shell ditambang bench demi bench dari atas. Pilih shell yang NPV-nya tinggi dan selisih terbaik–terburuknya wajar.
+- Tab **Grafik shell** menampilkan tonase (batang), nilai tak terdiskonto (jingga), NPV terbaik (hijau) dan terburuk (merah) per shell.
+- Tab **Sensitivitas NPV** (Ctrl+7) memperlihatkan NPV shell terpilih bila harga / recovery, biaya proses, biaya tambang, diskonto atau kapasitas berubah −30 % s.d. +30 %. Klasifikasi ore dianggap tetap; untuk melihat perubahan bentuk shell akibat harga, gunakan shell bersarang (revenue factor).
+- **Ringkasan shell (CSV)** mendapat kolom NPV dan umur tambang.
+- Hasil dari proyek versi lama perlu dijalankan ulang sekali agar NPV terhitung.
+

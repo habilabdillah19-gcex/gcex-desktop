@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<script>window.GCEX_VER='0.1.5';</script>
+<script>window.GCEX_VER='0.1.6';</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pit Shell Optimization</title>
@@ -133,7 +133,7 @@ main.tanpaKiri #pTree,main.tanpaKanan #pProp{display:none}
 #vpIsi[data-tampil=bagi]{grid-template-rows:1fr 1fr;gap:3px;background:var(--garis)}
 #vpIsi>.vp,#vpIsi>.pane{display:none}
 #vpIsi[data-tampil=bagi]>#vpPeta,#vpIsi[data-tampil=bagi]>#vpPenampang,#vpIsi[data-tampil=peta]>#vpPeta,
-#vpIsi[data-tampil=penampang]>#vpPenampang,#vpIsi[data-tampil="3d"]>#vp3d,#vpIsi[data-tampil=grafik]>#paneGrafik,#vpIsi[data-tampil=log]>#paneLog{display:grid}
+#vpIsi[data-tampil=penampang]>#vpPenampang,#vpIsi[data-tampil="3d"]>#vp3d,#vpIsi[data-tampil=sens]>#paneSens,#vpIsi[data-tampil=grafik]>#paneGrafik,#vpIsi[data-tampil=log]>#paneLog{display:grid}
 .vp{position:relative;min-height:0;grid-template-rows:auto 1fr;background:var(--kv-latar)}
 .vp .alat{display:flex;gap:10px;align-items:center;padding:3px 8px;background:var(--panel);border-bottom:1px solid var(--garis2);flex-wrap:wrap;min-height:28px}
 .vp .alat b{font-weight:600;color:var(--teks);font-size:12px}
@@ -144,10 +144,11 @@ main.tanpaKiri #pTree,main.tanpaKanan #pProp{display:none}
 .vp canvas{width:100%;height:100%;display:block;min-height:0}
 .legenda{position:absolute;right:8px;bottom:8px;color:var(--kv-teks);font-size:11px;background:color-mix(in srgb,var(--kv-latar) 82%,transparent);
   border:1px solid color-mix(in srgb,var(--kv-teks) 30%,transparent);padding:4px 7px;border-radius:2px;pointer-events:none;max-width:60%}
-.pane{min-height:0;grid-template-rows:auto 1fr;background:var(--panel)}
+.pane{min-height:0;grid-template-rows:auto minmax(0,1fr);background:var(--panel)}
+#tSens td:first-child{font-family:var(--huruf)}
 .pane .alat{display:flex;gap:10px;align-items:center;padding:3px 8px;border-bottom:1px solid var(--garis2);min-height:28px}
 .pane .alat b{font-weight:600;color:var(--teks);font-size:12px}
-#grafik{width:100%;height:100%;display:block;background:var(--kv-latar)}
+#grafik,#cSens{width:100%;height:100%;min-height:0;display:block;background:var(--kv-latar)}
 .kunci{display:flex;gap:14px;font-size:11px;color:var(--redup);margin-left:auto}
 .kunci i{display:inline-block;width:10px;height:10px;margin-right:4px;vertical-align:-1px}
 #vp3d .layar{position:relative;min-height:0;overflow:hidden}
@@ -358,6 +359,7 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
         <li data-grup="Mode optimasi">Parameter optimasi…</li>
         <li data-grup="Ekonomi">Ekonomi…</li>
         <li data-grup="Lereng">Lereng…</li>
+        <li data-grup="Jadwal &amp; NPV">Jadwal &amp; NPV…</li>
         <li class="sep"></li>
         <li class="sub">Wilayah
           <ul class="mn-isi">
@@ -378,6 +380,7 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
             <li data-vp="grafik">Grafik shell<kbd>Ctrl+4</kbd></li>
             <li data-vp="log">Catatan proses<kbd>Ctrl+5</kbd></li>
             <li data-vp="3d">Tampilan 3D<kbd>Ctrl+6</kbd></li>
+            <li data-vp="sens">Sensitivitas NPV<kbd>Ctrl+7</kbd></li>
           </ul></li>
         <li class="sub">Lapisan peta
           <ul class="mn-isi">
@@ -454,6 +457,7 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
       <button type="button" role="tab" data-vp="grafik" aria-selected="false"><svg class="ik"><use href="#i-grafik"/></svg>Grafik shell</button>
       <button type="button" role="tab" data-vp="log" aria-selected="false"><svg class="ik"><use href="#i-log"/></svg>Catatan proses</button>
       <button type="button" role="tab" data-vp="3d" aria-selected="false"><svg class="ik"><use href="#i-solid"/></svg>Tampilan 3D</button>
+      <button type="button" role="tab" data-vp="sens" aria-selected="false"><svg class="ik"><use href="#i-grafik"/></svg>Sensitivitas NPV</button>
     </div>
     <div id="vpIsi" data-tampil="bagi">
       <div class="vp" id="vpPeta">
@@ -482,7 +486,7 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
       </div>
       <div class="pane" id="paneGrafik">
         <div class="alat"><b>Tonase dan nilai per shell</b>
-          <div class="kunci"><span><i style="background:var(--g-ore)"></i>Ore</span><span><i style="background:var(--g-waste)"></i>Waste</span><span><i style="background:#C78A00;height:3px;vertical-align:3px"></i>Nilai pada harga dasar</span></div></div>
+          <div class="kunci"><span><i style="background:var(--g-ore)"></i>Ore</span><span><i style="background:var(--g-waste)"></i>Waste</span><span><i style="background:#C78A00;height:3px;vertical-align:3px"></i>Nilai pada harga dasar</span><span><i style="background:#3FB37F;height:3px;vertical-align:3px"></i>NPV terbaik</span><span><i style="background:#E0604F;height:3px;vertical-align:3px"></i>NPV terburuk</span></div></div>
         <canvas id="grafik" aria-label="Grafik tonase dan nilai per shell"></canvas>
       </div>
       <div class="vp" id="vp3d">
@@ -499,6 +503,12 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
         </div>
         <div class="layar"><canvas id="c3d" aria-label="Tampilan 3D"></canvas><canvas id="c3dLabel" aria-hidden="true"></canvas><div id="pesan3d" hidden></div>
           <div class="legenda">Seret: putar · Seret kanan / Shift: geser · Roda: zoom · Klik ganda: pandangan awal</div></div>
+      </div>
+      <div class="pane" id="paneSens">
+        <div class="alat"><b>Sensitivitas NPV</b>
+          <label>Kasus <select id="kasusSens"><option value="terbaik" selected>Terbaik (pushback bersarang)</option><option value="terburuk">Terburuk (bench demi bench)</option></select></label>
+          <span class="info" id="infoSens" style="margin-left:auto;color:var(--redup)"></span></div>
+        <canvas id="cSens" aria-label="Grafik sensitivitas NPV"></canvas>
       </div>
       <div class="pane" id="paneLog">
         <div class="alat"><b>Catatan proses</b></div>
@@ -525,6 +535,10 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
           <p class="bantu" style="padding:4px 0 0">Klik baris untuk menampilkan shell di peta dan untuk ekspor.</p></div></div>
         <div class="blokData" id="blokKandidat" hidden><h4>Kandidat lantai pushback</h4><div class="isiData">
           <div class="gulir"><table id="tKand"><thead></thead><tbody></tbody></table></div></div></div>
+        <div class="blokData" id="blokSens" hidden><h4>Sensitivitas NPV (juta USD)</h4><div class="isiData">
+          <p class="bantu" style="padding:0 0 4px" id="judulSens"></p>
+          <div class="gulir"><table id="tSens"><thead></thead><tbody></tbody></table></div>
+          <p class="bantu" style="padding:4px 0 0">Klasifikasi ore tetap; diurutkan dari pengaruh terbesar. Grafik lengkap: tab Sensitivitas NPV.</p></div></div>
         <div class="blokData"><h4>Ekspor shell terpilih</h4><div class="isiData tombol">
           <button id="eStr" type="button" disabled><svg class="ik"><use href="#i-permukaan"/></svg>Permukaan shell (STR + DTM Surpac)</button>
           <button id="eOutline" type="button" disabled><svg class="ik"><use href="#i-garis"/></svg>Outline crest &amp; lantai (STR)</button>
@@ -817,7 +831,7 @@ const KAMUS={
  'Pintasan papan ketik':'Keyboard shortcuts','Tentang Pit Shell Optimization':'About Pit Shell Optimization','Viewport':'Viewport','Panel':'Panels',
  'Peta + penampang':'Map + section','Peta denah':'Plan map','Penampang':'Section','Grafik shell':'Shell chart','Catatan proses':'Process log',
  'Project tree':'Project tree','Properti':'Properties','Properti dan data':'Properties and data','Panel properti & data':'Properties & data panel','Seret untuk mengubah lebar':'Drag to resize',
- 'Bahasa':'Language','Layar penuh':'Full screen','Mode presentasi':'Presentation mode','Latar grafik':'Graphics background','Hitam':'Black','Putih':'White','Ikuti tema':'Follow theme','Tampilan 3D':'3D view','Pit eksisting':'Existing pit','Sampel bor':'Drill samples','Blok ore':'Ore blocks','Di dalam shell':'Inside shell','Semua blok ore':'All ore blocks','Sembunyikan':'Hide','Pandangan awal':'Home view','Pandangan awal (klik ganda di gambar)':'Home view (double-click the view)','Seret: putar · Seret kanan / Shift: geser · Roda: zoom · Klik ganda: pandangan awal':'Drag: rotate · Right-drag / Shift: pan · Wheel: zoom · Double-click: home view','Ctrl+1 … Ctrl+6':'Ctrl+1 … Ctrl+6','bersarang':'nested','ultimate':'ultimate','proyek':'project','sintetis':'synthetic','Pilih berkas CSV berkolom koordinat pusat blok dan kadar.':'Choose a CSV file with block-centre coordinates and grade columns.','Mode presentasi: panel disembunyikan. Ctrl+Shift+F atau Esc untuk kembali.':'Presentation mode: panels hidden. Ctrl+Shift+F or Esc to return.','Laju':'Speed','Ganti viewport':'Switch viewport','Tutup menu / batalkan gambar wilayah':'Close menu / cancel area drawing',
+ 'Bahasa':'Language','Layar penuh':'Full screen','Mode presentasi':'Presentation mode','Latar grafik':'Graphics background','Hitam':'Black','Putih':'White','Ikuti tema':'Follow theme','Jadwal & NPV':'Schedule & NPV','Jadwal & NPV…':'Schedule & NPV…','Kapasitas tambang (total)':'Mining capacity (total)','Kapasitas proses':'Processing capacity','Tingkat diskonto':'Discount rate','Biaya modal awal':'Initial capital cost','t/tahun':'t/year','t ore/tahun':'t ore/year','%/tahun':'%/year','NPV dihitung dari hasil optimasi tanpa menjalankan ulang. Kasus terbaik: shell bersarang ditambang berurutan; kasus terburuk: shell ditambang bench demi bench dari atas. Kapasitas proses 0 = tanpa batas.':'NPV is computed from the optimization result without re-running it. Best case: nested shells mined in sequence; worst case: the shell mined bench by bench from the top. Processing capacity 0 = unlimited.','NPV terbaik':'NPV best','NPV terburuk':'NPV worst','Umur thn':'Life yrs','Kasus terbaik: shell bersarang ditambang berurutan':'Best case: nested shells mined in sequence','Kasus terburuk: bench demi bench dari atas':'Worst case: bench by bench from the top','Sensitivitas NPV':'NPV sensitivity','Kasus':'Case','Terbaik (pushback bersarang)':'Best (nested pushbacks)','Terburuk (bench demi bench)':'Worst (bench by bench)','Grafik sensitivitas NPV':'NPV sensitivity chart','Sensitivitas NPV (juta USD)':'NPV sensitivity (million USD)','Variabel':'Variable','Dasar':'Base','Klasifikasi ore tetap; diurutkan dari pengaruh terbesar. Grafik lengkap: tab Sensitivitas NPV.':'Ore classification fixed; sorted by largest impact. Full chart: NPV sensitivity tab.','Harga logam / recovery':'Metal price / recovery','Biaya proses':'Processing cost','Biaya tambang':'Mining cost','Kapasitas tambang & proses':'Mining & processing capacity','Ctrl+1 … Ctrl+7':'Ctrl+1 … Ctrl+7','Tampilan 3D':'3D view','Pit eksisting':'Existing pit','Sampel bor':'Drill samples','Blok ore':'Ore blocks','Di dalam shell':'Inside shell','Semua blok ore':'All ore blocks','Sembunyikan':'Hide','Pandangan awal':'Home view','Pandangan awal (klik ganda di gambar)':'Home view (double-click the view)','Seret: putar · Seret kanan / Shift: geser · Roda: zoom · Klik ganda: pandangan awal':'Drag: rotate · Right-drag / Shift: pan · Wheel: zoom · Double-click: home view','Ctrl+1 … Ctrl+6':'Ctrl+1 … Ctrl+6','bersarang':'nested','ultimate':'ultimate','proyek':'project','sintetis':'synthetic','Pilih berkas CSV berkolom koordinat pusat blok dan kadar.':'Choose a CSV file with block-centre coordinates and grade columns.','Mode presentasi: panel disembunyikan. Ctrl+Shift+F atau Esc untuk kembali.':'Presentation mode: panels hidden. Ctrl+Shift+F or Esc to return.','Laju':'Speed','Ganti viewport':'Switch viewport','Tutup menu / batalkan gambar wilayah':'Close menu / cancel area drawing',
  'Keluar dari layar penuh':'Exit full screen','Layar penuh (F11)':'Full screen (F11)','Kecepatan demo':'Demo speed',
  // tree & ringkasan
  'Proyek':'Project','Hasil':'Results','Shell':'Shell','Kandidat lantai':'Floor candidates','Bor GC':'GC drillholes','Bor EXP':'EXP drillholes','Wireframe GC':'GC wireframe','Wireframe EXP':'EXP wireframe',
@@ -1096,6 +1110,13 @@ const SKEMA=[
   {id:'densitas',label:'Densitas (bila tak ada di data)',tipe:'angka',def:2.6,min:0.5,satuan:'t/m³'},
   {id:'dilusi',label:'Dilusi',tipe:'angka',def:5,min:0,maks:100,satuan:'%'},
   {id:'recTambang',label:'Recovery tambang',tipe:'angka',def:95,min:1,maks:100,satuan:'%'},
+ ]},
+ {grup:'Jadwal & NPV',item:[
+  {id:'kapTambang',label:'Kapasitas tambang (total)',tipe:'angka',def:3000000,min:1,satuan:'t/tahun'},
+  {id:'kapProses',label:'Kapasitas proses',tipe:'angka',def:600000,min:0,satuan:'t ore/tahun'},
+  {id:'diskon',label:'Tingkat diskonto',tipe:'angka',def:8,min:0,maks:100,satuan:'%/tahun'},
+  {id:'modal',label:'Biaya modal awal',tipe:'angka',def:0,min:0,satuan:'USD'},
+  {id:'bantuNPV',tipe:'teks',isi:'NPV dihitung dari hasil optimasi tanpa menjalankan ulang. Kasus terbaik: shell bersarang ditambang berurutan; kasus terburuk: shell ditambang bench demi bench dari atas. Kapasitas proses 0 = tanpa batas.'},
  ]},
  {grup:'Lereng',item:[
   {id:'modeLereng',label:'Sudut lereng',tipe:'pilih',def:'global',opsi:[['global','Satu sudut'],['sektor','Per sektor azimut']]},
@@ -1724,7 +1745,7 @@ function jalankan(G,p,wil){
   function nilaiBlok(rf){
     const rev=p.harga*rf/perGram*rec*(1-roy); // USD per gram terkandung
     const co=p.modeCutoff==='manual'?p.cutoff:(rev>0?p.biayaProses/(rev*gf):Infinity);
-    const val=new Float64Array(N), ore=new Float64Array(N), logam=new Float64Array(N);
+    const val=new Float64Array(N), ore=new Float64Array(N), logam=new Float64Array(N), rv=new Float64Array(N), pc=new Float64Array(N);
     for(let q=0;q<N;q++){ if(air[q]) continue; const k=(q/C)|0; const T=ton[q];
       const tambahan=p.biayaKedalaman*Math.max(0,(p.rlAcuan-zc(k))/dz);
       let v=-T*(p.biayaTambangWaste+tambahan);
@@ -1733,12 +1754,16 @@ function jalankan(G,p,wil){
         const oreT=T*Math.min(1,f)*mr, plant=Math.min(T,oreT*(1+dil)), gd=g*oreT/plant;
         const vp=plant*(gd*gf*rev-p.biayaProses);
         if(gd>=co&&vp>0){const vd=vp-plant*(p.biayaTambangOre+tambahan)-(T-plant)*(p.biayaTambangWaste+tambahan);
-          if(prioritas||vd>v){v=vd;ore[q]=plant;logam[q]=plant*gd*gf;}}
+          if(prioritas||vd>v){v=vd;ore[q]=plant;logam[q]=plant*gd*gf;rv[q]=plant*gd*gf*rev;pc[q]=plant*p.biayaProses;}}
         if(prioritas) break; }
-      val[q]=inPit[q]?0:v; if(inPit[q]){ore[q]=0;logam[q]=0;} }
-    return {val,ore,logam,co};
+      val[q]=inPit[q]?0:v; if(inPit[q]){ore[q]=0;logam[q]=0;rv[q]=0;pc[q]=0;} }
+    return {val,ore,logam,rv,pc,co};
   }
   const dens=q=>G.dens?G.dens[q]:p.densitas;
+  // per bench (indeks k, harga dasar): tonase, ore, pendapatan, biaya proses, biaya tambang -> jadwal & NPV di utas utama
+  function perBangku(mask){const b={tot:new Float64Array(nz),ore:new Float64Array(nz),rv:new Float64Array(nz),pc:new Float64Array(nz),tb:new Float64Array(nz)};
+    for(let q=0;q<N;q++) if(mask[q]){const k=(q/C)|0; b.tot[k]+=ton[q]; b.ore[k]+=Ed.ore[q]; b.rv[k]+=Ed.rv[q]; b.pc[k]+=Ed.pc[q]; b.tb[k]+=Ed.rv[q]-Ed.pc[q]-Ed.val[q];}
+    return b;}
   function statistik(mask,E,Edasar){
     let tot=0,ore=0,lg=0,vw=0,v=0,vd=0;
     for(let q=0;q<N;q++) if(mask[q]){tot+=ton[q];ore+=E.ore[q];lg+=E.logam[q];vw+=(ton[q]-E.ore[q])/dens(q);v+=E.val[q];vd+=Edasar.val[q];}
@@ -1803,7 +1828,7 @@ function jalankan(G,p,wil){
       const Ev=rf===1?Ed:nilaiBlok(rf);
       const r=selesaikan(Ev.val,sebelum,larangWilayah);
       const st=statistik(r.mask,Ev,Ed);
-      keluaran.shell.push({label:`RF ${rf}`,rf,harga:p.harga*rf,mask:r.mask,st,cutoff:Ev.co});
+      keluaran.shell.push({label:`RF ${rf}`,rf,harga:p.harga*rf,mask:r.mask,st,cutoff:Ev.co,bangku:perBangku(r.mask)});
       sebelum=r.mask;});
     keluaran.val=Ed.val;
     return keluaran;
@@ -1862,7 +1887,7 @@ function jalankan(G,p,wil){
     }
   }
   keluaran.kandidat.sort((a,b)=>b.st.nilai-a.st.nilai);
-  if(terbaik) keluaran.shell.push({label:`Lantai RL ${terbaik.rl.toFixed(1)}`,rf:1,harga:p.harga,mask:terbaik.mask,st:terbaik.st,cutoff:Ed.co,rl:terbaik.rl});
+  if(terbaik) keluaran.shell.push({label:`Lantai RL ${terbaik.rl.toFixed(1)}`,rf:1,harga:p.harga,mask:terbaik.mask,st:terbaik.st,cutoff:Ed.co,rl:terbaik.rl,bangku:perBangku(terbaik.mask)});
   keluaran.val=Ed.val; keluaran.jmlSolve=jmlSolve;
   return keluaran;
 }
@@ -1907,7 +1932,7 @@ function maskWilayah(M){const m=new Uint8Array(M.nx*M.ny);
    ============================================================ */
 function isiTabel(){
   const t=$('#tShell'), satL=NAMA_LOGAM[nilai.satHarga], srS=nilai.srSatuan==='bcmt'?'bcm/t':'t/t';
-  t.tHead.innerHTML=`<tr><th>Shell</th><th>Total kt</th><th>Ore kt</th><th>Kadar</th><th>Logam ${satL}</th><th>SR ${srS}</th><th>Nilai juta USD</th></tr>`;
+  t.tHead.innerHTML=`<tr><th>Shell</th><th>Total kt</th><th>Ore kt</th><th>Kadar</th><th>Logam ${satL}</th><th>SR ${srS}</th><th>Nilai juta USD</th><th title="Kasus terbaik: shell bersarang ditambang berurutan">NPV terbaik</th><th title="Kasus terburuk: bench demi bench dari atas">NPV terburuk</th><th>Umur thn</th></tr>`;
   const b=t.tBodies[0]; b.innerHTML='';
   ['eStr','eOutline','eBlok','eRingkas'].forEach(id=>$('#'+id).disabled=!(HASIL&&HASIL.shell.length));
   $('#blokKandidat').hidden=!(HASIL&&HASIL.kandidat&&HASIL.kandidat.length);
@@ -1921,7 +1946,7 @@ function isiTabel(){
     const tk=$('#tKand'); tk.tHead.innerHTML=`<tr><th>RL lantai</th><th>Sel</th><th>Total kt</th><th>Ore kt</th><th>SR ${srS}</th><th>Nilai juta USD</th></tr>`;
     tk.tBodies[0].innerHTML=HASIL.kandidat.slice(0,60).map(k=>`<tr class="${k.st.nilaiDasar<0?'negatif':''}"><td>${fmt(k.rl,1)}${k.takLayak?' (tak layak)':''}</td><td>${k.sel}</td><td>${fmt(k.st.tot/1e3)}</td><td>${fmt(k.st.ore/1e3,1)}</td><td>${fmt(k.st.sr,1)}</td><td>${fmt(k.st.nilaiDasar/1e6,2)}</td></tr>`).join('');
   }
-  gambarGrafik();
+  if(typeof perbaruiNPV==='function') perbaruiNPV(); else gambarGrafik();
 }
 const K=n=>getComputedStyle(document.documentElement).getPropertyValue('--'+n).trim();
 function siapKanvas(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;cv.width=Math.max(1,Math.round(r.width*d));cv.height=Math.max(1,Math.round(r.height*d));const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);return [g,r.width,r.height];}
@@ -1930,7 +1955,7 @@ function gambarGrafik(){
   g.font='11px '+getComputedStyle(document.body).fontFamily; g.fillStyle=K('g-teks');
   if(!HASIL||!HASIL.shell.length){g.fillText(dwi('Belum ada hasil.','No results yet.'),10,20);return;}
   const S=HASIL.shell, m={l:44,r:44,t:12,b:22}, w=W-m.l-m.r, h=H-m.t-m.b;
-  const maksT=Math.max(...S.map(s=>s.st.tot))||1, vs=S.map(s=>s.st.nilaiDasar), vmin=Math.min(0,...vs), vmax=Math.max(0,...vs)||1;
+  const maksT=Math.max(...S.map(s=>s.st.tot))||1, vs=S.map(s=>s.st.nilaiDasar), NP=typeof NPV!=='undefined'&&NPV?NPV:null, semuaV=vs.concat(NP?NP.flatMap(n=>[n.terbaik,n.terburuk]):[]), vmin=Math.min(0,...semuaV), vmax=Math.max(0,...semuaV)||1;
   const bw=w/S.length;
   S.forEach((s,x)=>{const X=m.l+x*bw+bw*.15, BW=bw*.7, ht=h*s.st.tot/maksT, ho=h*s.st.ore/maksT;
     g.fillStyle=K('g-waste'); g.fillRect(X,m.t+h-ht,BW,ht); g.fillStyle=K('g-ore'); g.fillRect(X,m.t+h-ho,BW,ho);
@@ -1939,6 +1964,8 @@ function gambarGrafik(){
   const yv=v=>m.t+h-(v-vmin)/(vmax-vmin)*h;
   g.strokeStyle='#C78A00';g.lineWidth=2;g.beginPath();S.forEach((s,x)=>{const X=m.l+x*bw+bw/2;x?g.lineTo(X,yv(vs[x])):g.moveTo(X,yv(vs[x]));});g.stroke();
   S.forEach((s,x)=>{g.fillStyle='#C78A00';g.beginPath();g.arc(m.l+x*bw+bw/2,yv(vs[x]),3,0,7);g.fill();});
+  if(NP) for(const [kk,c] of [['terbaik','#3FB37F'],['terburuk','#E0604F']]){g.strokeStyle=c;g.fillStyle=c;g.lineWidth=2;g.beginPath();
+    NP.forEach((n,x)=>{const X=m.l+x*bw+bw/2;x?g.lineTo(X,yv(n[kk])):g.moveTo(X,yv(n[kk]));});g.stroke();NP.forEach((n,x)=>{g.beginPath();g.arc(m.l+x*bw+bw/2,yv(n[kk]),3,0,7);g.fill();});}
   g.textAlign='left';g.fillStyle=K('g-teks');g.fillText(`${fmt(maksT/1e3)} kt`,2,m.t+8);g.fillText('0',2,m.t+h);
   g.textAlign='right';g.fillStyle=K('g-nilai');g.fillText(`${fmt(vmax/1e6,1)} ${dwi('jt','M')}`,W-2,m.t+8);g.fillText(`${fmt(vmin/1e6,1)} ${dwi('jt','M')}`,W-2,m.t+h);
 }
@@ -2106,8 +2133,8 @@ function eksporBlok(){const M=MODEL,C=M.nx*M.ny; let s='x,y,z,i,j,k,kadar,shell\
   for(let q=0;q<M.grade.length;q++){let first=-1; for(let x=0;x<HASIL.shell.length;x++) if(HASIL.shell[x].mask[q]){first=x;break;} if(first<0) continue;
     const k=(q/C)|0,c=q%C,i=c%M.nx,j=(c/M.nx)|0; s+=`${(M.x0+(i+.5)*M.dx).toFixed(2)},${(M.y0+(j+.5)*M.dy).toFixed(2)},${(M.z0+(k+.5)*M.dz).toFixed(2)},${i},${j},${k},${M.grade[q].toFixed(3)},${HASIL.shell[first].label}\n`;}
   unduh('PSO_blok_tergali.csv',s,'text/csv');}
-function eksporRingkas(){const pg=SAT_HARGA[HASIL.param.satHarga];let s='shell,harga,total_t,ore_t,kadar,logam,limbah_t,limbah_bcm,sr,nilai_usd,nilai_harga_dasar_usd\n';
-  HASIL.shell.forEach(x=>{const t=x.st;s+=`${x.label},${x.harga},${t.tot.toFixed(0)},${t.ore.toFixed(0)},${t.kadar.toFixed(3)},${(t.logamGram/pg).toFixed(1)},${t.limbah.toFixed(0)},${t.limbahBcm.toFixed(0)},${t.sr.toFixed(2)},${t.nilai.toFixed(0)},${t.nilaiDasar.toFixed(0)}\n`;});
+function eksporRingkas(){const pg=SAT_HARGA[HASIL.param.satHarga];let s='shell,harga,total_t,ore_t,kadar,logam,limbah_t,limbah_bcm,sr,nilai_usd,nilai_harga_dasar_usd,npv_terbaik_usd,npv_terburuk_usd,umur_tahun\n'; const NP=hitungNPV();
+  HASIL.shell.forEach((x,i)=>{const t=x.st,n=NP&&NP[i];s+=`${x.label},${x.harga},${t.tot.toFixed(0)},${t.ore.toFixed(0)},${t.kadar.toFixed(3)},${(t.logamGram/pg).toFixed(1)},${t.limbah.toFixed(0)},${t.limbahBcm.toFixed(0)},${t.sr.toFixed(2)},${t.nilai.toFixed(0)},${t.nilaiDasar.toFixed(0)},${n?n.terbaik.toFixed(0):''},${n?n.terburuk.toFixed(0):''},${n?n.tahun.toFixed(2):''}\n`;});
   unduh('PSO_ringkasan_shell.csv',s,'text/csv');}
 
 /* ============================================================
@@ -2211,7 +2238,7 @@ async function bacaProyek(u8){
     const st={},TD=new TextDecoder(); const rg=db.exec('SELECT k,z,v FROM bagian')[0];
     if(rg) for(const [k,z,v] of rg.values) st[k]=dec(JSON.parse(TD.decode(z?await kembang(v):v)));
     // terapkan
-    for(const k in nilai) delete nilai[k]; Object.assign(nilai,st.parameter||{}); wilayah=st.wilayah||null;
+    for(const k in nilai) delete nilai[k]; Object.assign(nilai,st.parameter||{}); SKEMA.forEach(g=>g.item.forEach(it=>{if('def' in it&&!(it.id in nilai)) nilai[it.id]=it.def;})); wilayah=st.wilayah||null;   // proyek lama: parameter baru diisi bawaan
     for(const k in berkas) delete berkas[k]; csvBM=null;
     for(const k in st.berkas||{}){const e=st.berkas[k],fs=e.files.map(f=>new File([B[f.id].u],f.nama));
       berkas[k]={nama:e.nama,files:fs,teks:fs.length===1&&!/\.(dtm)$/i.test(fs[0].name)?await fs[0].text():null};
@@ -2239,7 +2266,7 @@ $('#fParam').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const
    Antarmuka: menu cascade, project tree, panel Properti-Data, tema
    ============================================================ */
 const IKON_GRUP={'Proyek':'i-folder','Block model':'i-grid','Data bor & wireframe':'i-bor','Estimasi kadar':'i-param','Vein konseptual':'i-garis',
-  'Permukaan':'i-permukaan','Ekonomi':'i-param','Lereng':'i-penampang','Mode optimasi':'i-shell'};
+  'Permukaan':'i-permukaan','Ekonomi':'i-param','Lereng':'i-penampang','Mode optimasi':'i-shell','Jadwal & NPV':'i-grafik'};
 const ik=n=>`<svg class="ik"><use href="#${n}"/></svg>`;
 function pilihGrup(g,fokus,simpul){
   grupAktif=g; simpulPilih=simpul||(g==='*'?'param':'grup:'+g);
@@ -2305,7 +2332,7 @@ function isiRingkasan(){
 function aturVp(v){
   $('#vpIsi').dataset.tampil=v;
   document.querySelectorAll('#tabVp button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.vp===v)));
-  requestAnimationFrame(()=>{gambarSemua();gambarGrafik();});
+  requestAnimationFrame(()=>{gambarSemua();gambarGrafik();if(typeof gambarSens==='function')gambarSens();});
 }
 document.querySelectorAll('#tabVp button').forEach(b=>b.onclick=()=>aturVp(b.dataset.vp));
 document.querySelectorAll('#pProp .tab').forEach(b=>b.onclick=()=>pilihTabKanan(b.dataset.tab));
@@ -2373,7 +2400,7 @@ const AKSI={
   eStr:()=>$('#eStr').click(), eOutline:()=>$('#eOutline').click(), eBlok:()=>$('#eBlok').click(), eRingkas:()=>$('#eRingkas').click(),
   layarPenuh, presentasi:()=>presentasi(),
   pintasan:()=>dialog('Pintasan papan ketik',`<table>${[['Ctrl+N','Proyek baru'],['Ctrl+O','Buka proyek'],['Ctrl+S','Simpan proyek'],['Ctrl+Shift+S','Simpan proyek sebagai'],['F5','Jalankan optimasi'],
-    ['Ctrl+1 … Ctrl+6','Ganti viewport'],['F11','Layar penuh'],['Ctrl+Shift+F','Mode presentasi'],['+ / −','Kecepatan demo'],['Esc','Tutup menu / batalkan gambar wilayah']].map(([a,b])=>`<tr><td><b>${a}</b></td><td style="text-align:left">${b}</td></tr>`).join('')}</table>`),
+    ['Ctrl+1 … Ctrl+7','Ganti viewport'],['F11','Layar penuh'],['Ctrl+Shift+F','Mode presentasi'],['+ / −','Kecepatan demo'],['Esc','Tutup menu / batalkan gambar wilayah']].map(([a,b])=>`<tr><td><b>${a}</b></td><td style="text-align:left">${b}</td></tr>`).join('')}</table>`),
   tentang:()=>dialog('Tentang Pit Shell Optimization',`<p><b>Pit Shell Optimization</b> ${window.GCEX_VER?'versi '+window.GCEX_VER+' (keluarga GC-Ex)':'— prototipe'}.</p><p>Copyright © 2026 Habil Abdillah. Hak cipta dilindungi undang-undang.</p><p>Optimasi pit shell dan pushback berbasis block model (max-closure min-cut, aturan lebar lantai dan SR), ekspor permukaan ke STR/DTM Surpac. Bekerja offline.</p><p class="peringatan" style="margin:8px 0 0">Shell adalah hasil optimasi, bukan desain pit: belum ada bench, berm, jalan angkut, atau sudut geoteknik rinci.</p>`),
 };
 function dialog(j,h){$('#dlgJudul').textContent=j;$('#dlgIsi').innerHTML=h;$('#dlg').showModal();}
@@ -2406,7 +2433,7 @@ document.addEventListener('keydown',e=>{
   if(e.ctrlKey&&e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='s'){e.preventDefault();AKSI.simpanSebagai();return;}
   if(e.ctrlKey&&!e.shiftKey&&!e.altKey){const k=e.key.toLowerCase();
     if(k==='o'){e.preventDefault();AKSI.buka();} else if(k==='s'){e.preventDefault();AKSI.simpan();} else if(k==='n'){e.preventDefault();AKSI.baru();}
-    else if('123456'.includes(k)&&k){e.preventDefault();aturVp(['bagi','peta','penampang','grafik','log','3d'][+k-1]);}}
+    else if('1234567'.includes(k)&&k){e.preventDefault();aturVp(['bagi','peta','penampang','grafik','log','3d','sens'][+k-1]);}}
 });
 $('#bBaru').onclick=AKSI.baru;
 // ---- koordinat kursor di peta
@@ -2601,6 +2628,103 @@ function gambar3D(){
   document.querySelectorAll('#vp3d .alat input[type=checkbox]').forEach(c=>c.addEventListener('change',gambar3D));
 })();
 window.__pso.v3={get status(){return {webgl:!!V3.gl,galat:V3.galat,...V3.stat};},kamera:V3.kam,gambar:gambar3D,awal:()=>{Object.assign(V3.kam,V3_AWAL);gambar3D();}};
+</script>
+<script>
+"use strict";
+/* ============================================================
+   Jadwal & NPV (gaya grafik pit-by-pit) dan sensitivitas. Dihitung di utas utama dari ringkasan per bench tiap shell
+   (pendapatan, biaya proses, biaya tambang pada harga dasar) yang dikirim mesin; parameter jadwal / diskonto bisa diubah
+   tanpa menjalankan ulang optimasi.
+   Kasus terbaik: shell bersarang ditambang berurutan (shell 1, lalu inkremen ke shell 2, …), tiap inkremen bench demi bench.
+   Kasus terburuk: shell itu sendiri ditambang bench demi bench dari atas (tanpa pushback antara).
+   Arus kas tiap bench tersebar merata sepanjang waktu tambangnya; waktu = maks(tonase / kapasitas tambang, ore / kapasitas proses).
+   Sensitivitas: klasifikasi ore tetap (blok tidak berpindah ore / waste), pendapatan dan biaya diskalakan.
+   ============================================================ */
+const NPV_ID=['kapTambang','kapProses','diskon','modal'];
+function npvFaktor(t0,t1,r){return r>0?(Math.pow(1+r,-t0)-Math.pow(1+r,-t1))/((t1-t0)*Math.log(1+r)):1;}
+// L: daftar bench {tot,ore,v} berurutan
+function npvAlir(L,q){
+  const r=q.diskon/100,R=q.kapTambang,P=q.kapProses; let t=0,npv=-(q.modal||0),total=-(q.modal||0); const tahunan=[];
+  for(const x of L){ if(!(x.tot>0)) continue; const d=Math.max(R>0?x.tot/R:0,P>0?x.ore/P:0); if(!(d>0)) continue;
+    const t1=t+d; npv+=x.v*npvFaktor(t,t1,r); total+=x.v;
+    let a=t; while(a<t1-1e-12){const y=Math.floor(a+1e-12),b=Math.min(t1,y+1); tahunan[y]=(tahunan[y]||0)+x.v*(b-a)/d; a=b;}
+    t=t1;}
+  for(let i=0;i<tahunan.length;i++) tahunan[i]=tahunan[i]||0;
+  return {npv,tahun:t,total,tahunan};
+}
+function npvBench(b,sebelum,f,nz){const L=[];
+  for(let k=nz-1;k>=0;k--){const g=n=>b[n][k]-(sebelum?sebelum[n][k]:0);
+    L.push({tot:g('tot'),ore:g('ore'),v:g('rv')*f.h-g('pc')*f.cp-g('tb')*f.ct});}
+  return L;}
+function npvParam(ubah){const n=(k,d)=>Number.isFinite(+nilai[k])?+nilai[k]:d; const q={kapTambang:n('kapTambang',3e6),kapProses:n('kapProses',6e5),diskon:n('diskon',8),modal:n('modal',0)};return Object.assign(q,ubah||{});}
+// NPV tiap shell, kasus terbaik & terburuk
+function hitungNPV(f={h:1,cp:1,ct:1},ubah){
+  if(!HASIL||!HASIL.shell.length||!HASIL.shell.every(s=>s.bangku)) return null;
+  const q=npvParam(ubah), S=HASIL.shell, nz=S[0].bangku.tot.length, bersarang=HASIL.param&&HASIL.param.mode==='bersarang';
+  return S.map((s,i)=>{
+    const buruk=npvAlir(npvBench(s.bangku,null,f,nz),q);
+    let baik=buruk;
+    if(bersarang&&i>0){const L=[];for(let j=0;j<=i;j++) L.push(...npvBench(S[j].bangku,j?S[j-1].bangku:null,f,nz)); baik=npvAlir(L,q);}
+    return {terbaik:baik.npv,terburuk:buruk.npv,tahun:buruk.tahun,tahunan:baik.tahunan,total:buruk.total};});
+}
+const SENS_VAR=[
+  {id:'harga',label:'Harga logam / recovery',f:d=>({f:{h:1+d,cp:1,ct:1}})},
+  {id:'proses',label:'Biaya proses',f:d=>({f:{h:1,cp:1+d,ct:1}})},
+  {id:'tambang',label:'Biaya tambang',f:d=>({f:{h:1,cp:1,ct:1+d}})},
+  {id:'diskon',label:'Tingkat diskonto',f:d=>({u:{diskon:+nilai.diskon*(1+d)}})},
+  {id:'kapasitas',label:'Kapasitas tambang & proses',f:d=>({u:{kapTambang:+nilai.kapTambang*(1+d),kapProses:+nilai.kapProses*(1+d)}})},
+];
+const SENS_D=[-0.3,-0.2,-0.1,0,0.1,0.2,0.3];
+function hitungSensitivitas(){
+  const i=shellPilih>=0?shellPilih:(HASIL&&HASIL.shell.length?HASIL.shell.length-1:-1); if(i<0) return null;
+  const kasus=$('#kasusSens')?$('#kasusSens').value:'terbaik';
+  const base=hitungNPV(); if(!base) return null;
+  return {shell:i,kasus,dasar:base[i][kasus],garis:SENS_VAR.map(v=>({id:v.id,label:v.label,nilai:SENS_D.map(d=>{const {f,u}=v.f(d);return hitungNPV(f||{h:1,cp:1,ct:1},u)[i][kasus];})}))};
+}
+let NPV=null, SENS=null;
+function perbaruiNPV(){
+  NPV=hitungNPV(); SENS=NPV?hitungSensitivitas():null;
+  if(HASIL) HASIL.npv=NPV;
+  isiNPVTabel(); gambarGrafik(); gambarSens();
+}
+function isiNPVTabel(){
+  const t=$('#tShell'); if(!t||!HASIL) return;
+  t.tBodies[0].querySelectorAll('tr').forEach((tr,x)=>{tr.querySelectorAll('td.npv').forEach(td=>td.remove());
+    const n=NPV&&NPV[x]; for(const v of [n?fmt(n.terbaik/1e6,2):'–',n?fmt(n.terburuk/1e6,2):'–',n?fmt(n.tahun,1):'–']){const td=document.createElement('td');td.className='npv';td.textContent=v;tr.appendChild(td);}});
+  const blk=$('#blokSens'); if(!blk) return; blk.hidden=!SENS;
+  if(SENS){const j0=SENS_D.indexOf(-0.2),j1=SENS_D.indexOf(0.2);
+    const baris=SENS.garis.map(g=>({g,ay:Math.abs(g.nilai[j1]-g.nilai[j0])})).sort((a,b)=>b.ay-a.ay);
+    $('#tSens').tHead.innerHTML=`<tr><th>Variabel</th><th>−20 %</th><th>Dasar</th><th>+20 %</th></tr>`;
+    $('#tSens').tBodies[0].innerHTML=baris.map(({g})=>`<tr><td>${g.label}</td><td>${fmt(g.nilai[j0]/1e6,2)}</td><td>${fmt(SENS.dasar/1e6,2)}</td><td>${fmt(g.nilai[j1]/1e6,2)}</td></tr>`).join('');
+    $('#judulSens').textContent=`${terjemah(HASIL.shell[SENS.shell].label)} · ${SENS.kasus==='terbaik'?dwi('kasus terbaik','best case'):dwi('kasus terburuk','worst case')}`;}
+}
+const WARNA_SENS={harga:'#E3B505',proses:'#4F8FE0',tambang:'#E0604F',diskon:'#9C6ADE',kapasitas:'#3FB37F'};
+function gambarSens(){
+  const cv=$('#cSens'); if(!cv||!cv.offsetParent) return;
+  const [g,W,H]=siapKanvas(cv); g.fillStyle=K('kv-latar'); g.fillRect(0,0,W,H); g.font='11px '+getComputedStyle(document.body).fontFamily;
+  if(!SENS){g.fillStyle=K('kv-teks2');g.fillText(HASIL&&HASIL.shell.length?dwi('Jalankan ulang optimasi untuk menghitung NPV (hasil lama belum memuat data per bench).','Run the optimization again to compute NPV (older results do not contain per-bench data).'):dwi('Belum ada hasil.','No results yet.'),16,24);return;}
+  const m={l:64,r:200,t:24,b:34},w=W-m.l-m.r,h=H-m.t-m.b; const semua=SENS.garis.flatMap(x=>x.nilai); let lo=Math.min(0,...semua),hi=Math.max(0,...semua); if(hi===lo) hi=lo+1;
+  const X=d=>m.l+(d-SENS_D[0])/(SENS_D[SENS_D.length-1]-SENS_D[0])*w, Y=v=>m.t+h-(v-lo)/(hi-lo)*h;
+  g.strokeStyle=K('kv-teks2'); g.globalAlpha=.35; g.lineWidth=1;
+  for(const d of SENS_D){g.beginPath();g.moveTo(X(d),m.t);g.lineTo(X(d),m.t+h);g.stroke();}
+  const lang=Math.pow(10,Math.floor(Math.log10((hi-lo)/4))); const st=[1,2,5,10].map(x=>x*lang).find(x=>(hi-lo)/x<=6)||lang*10;
+  g.textAlign='right'; g.fillStyle=K('kv-teks2');
+  for(let v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st){g.globalAlpha=v===0?.8:.35;g.beginPath();g.moveTo(m.l,Y(v));g.lineTo(m.l+w,Y(v));g.stroke();g.globalAlpha=1;g.fillText(fmt(v/1e6,v%1e6?1:0),m.l-6,Y(v)+4);}
+  g.globalAlpha=1; g.textAlign='center';
+  for(const d of SENS_D) g.fillText((d>0?'+':d<0?'−':'')+Math.abs(Math.round(d*100))+' %',X(d),m.t+h+16);
+  g.fillText(dwi('Perubahan variabel','Change in variable'),m.l+w/2,H-4);
+  g.save();g.translate(14,m.t+h/2);g.rotate(-Math.PI/2);g.fillText(dwi('NPV, juta USD','NPV, million USD'),0,0);g.restore();
+  g.textAlign='left';
+  SENS.garis.forEach((x,i)=>{const c=WARNA_SENS[x.id]; g.strokeStyle=c; g.fillStyle=c; g.lineWidth=2; g.beginPath();
+    x.nilai.forEach((v,j)=>{j?g.lineTo(X(SENS_D[j]),Y(v)):g.moveTo(X(SENS_D[j]),Y(v));}); g.stroke();
+    x.nilai.forEach((v,j)=>{g.beginPath();g.arc(X(SENS_D[j]),Y(v),2.5,0,7);g.fill();});
+    const yl=m.t+8+i*18; g.fillRect(m.l+w+16,yl-6,14,3); g.fillStyle=K('kv-teks'); g.fillText(terjemah(x.label),m.l+w+36,yl);});
+  g.fillStyle=K('kv-teks'); g.fillText(`${terjemah(HASIL.shell[SENS.shell].label)} · NPV ${dwi('dasar','base')} ${fmt(SENS.dasar/1e6,2)} ${dwi('juta USD','million USD')}`,m.l,14);
+  $('#infoSens').textContent=dwi('Klasifikasi ore tetap; pendapatan / biaya diskalakan','Ore classification fixed; revenue / costs scaled');
+}
+$('#kasusSens').addEventListener('change',()=>{SENS=hitungSensitivitas();isiNPVTabel();gambarSens();});
+$('#rel').addEventListener('input',e=>{const id=(e.target.id||'').replace(/^p_/,''); if(NPV_ID.includes(id)) requestAnimationFrame(perbaruiNPV);});
+window.__pso.npv={alir:npvAlir,hitung:hitungNPV,sens:hitungSensitivitas,get data(){return NPV;},get sensitivitas(){return SENS;},perbarui:perbaruiNPV};
 </script>
 <script>
 // ===== Demo terpandu: simulasi lengkap dengan proyek demo .owproj yang dipilih pengguna (tidak ikut installer) =====
@@ -2829,6 +2953,9 @@ const DEMO_LANGKAH=[
    s:'#tShell',a:async()=>{await demoKlik('#pProp .tab[data-tab="data"]');await demoGerak('#tShell tbody tr');await demoTunggu(4000);}},
   {get j(){return dwi('Kandidat lantai','Floor candidates');},get t(){return dwi('Pada pushback, tabel kandidat mencantumkan RL lantai, luas, tonase, SR dan nilai tiap kandidat; kandidat terbaik menjadi shell pushback.','For a pushback, the candidate table lists the floor RL, area, tonnage, SR and value of each candidate; the best candidate becomes the pushback shell.');},
    s:'#blokKandidat',lewat:()=>!(HASIL&&HASIL.kandidat&&HASIL.kandidat.length),a:async()=>{const b=$('#blokKandidat');if(b&&!b.hidden){b.scrollIntoView({block:'center',behavior:'smooth'});await demoTunggu(500);await demoGerak(b.querySelector('tbody tr')||b);}await demoTunggu(4500);}},
+  {get j(){return dwi('NPV & sensitivitas','NPV & sensitivity');},get t(){return dwi('Grafik shell menambahkan NPV kasus terbaik (hijau, shell bersarang ditambang berurutan) dan terburuk (merah, bench demi bench). Tab <b>Sensitivitas NPV</b> menunjukkan pengaruh harga, biaya, diskonto dan kapasitas. Kapasitas dan diskonto diubah di <b>Jadwal &amp; NPV</b> tanpa menjalankan ulang optimasi.','The shell chart adds the best-case NPV (green, nested shells mined in sequence) and the worst-case NPV (red, bench by bench). The <b>NPV sensitivity</b> tab shows the effect of price, costs, discount rate and capacity. Capacity and discount rate are changed under <b>Schedule &amp; NPV</b> without re-running the optimization.');},
+   s:'#paneGrafik',a:async()=>{await demoKlik('#tabVp button[data-vp="grafik"]');await demoTunggu(3500);await demoKlik('#tabVp button[data-vp="sens"]');
+     DEMO.hasil.npv=!!(typeof NPV!=='undefined'&&NPV&&NPV.length); await demoTunggu(4000);}},
   {get j(){return dwi('Peta denah','Plan map');},get t(){return dwi('Peta menampilkan shell di atas topografi dan pit eksisting. Putar roda tetikus untuk zoom, klik ganda untuk kembali ke seluruh model.','The map shows the shell over the topography and the existing pit. Turn the mouse wheel to zoom, double-click to return to the whole model.');},
    s:'#vpPeta',a:async()=>{await demoKlik('#tabVp button[data-vp="peta"]');const l=$('#lapisan');if(l&&[...l.options].some(o=>o.value==='shell')){l.value='shell';gambarPeta();}
      const k=demoKotakShell(); if(k){await demoTunggu(400); await demoKameraPeta(demoKamPetaKotak(...k,.75),1800); DEMO.hasil.zoomShell=KAM.peta.z;}

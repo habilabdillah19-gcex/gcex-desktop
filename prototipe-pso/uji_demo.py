@@ -29,14 +29,14 @@ CEK = {}
 def tunggu_demo(pg, periksa=False):
     while True:
         st = pg.evaluate(STATUS)
-        if periksa and st['langkah'] == 13 and 'penampang' not in CEK:   # langkah Penampang: jeda, ukur, seret, teruskan
+        if periksa and st['langkah'] == 14 and 'penampang' not in CEK:   # langkah Penampang: jeda, ukur, seret, teruskan
             pg.evaluate("document.querySelector('#dkJeda').click()"); pg.wait_for_timeout(700)   # klik langsung: kartu bisa sedang bergeser (transisi)
             k = pg.evaluate(KOTAK + "('#demoKartu')"); v = pg.evaluate(KOTAK + "('#vpPenampang')")
             CEK['penampang'] = (tumpang(k, v), k, v)
             hb = pg.locator('#demoKartu .dk-atas').bounding_box(); x0, y0 = hb['x'] + 40, hb['y'] + hb['height'] / 2
             pg.mouse.move(x0, y0); pg.mouse.down(); pg.mouse.move(x0 - 300, y0 - 120, steps=6); pg.mouse.up(); pg.wait_for_timeout(100)
             CEK['seret'] = (k, pg.evaluate(KOTAK + "('#demoKartu')"))
-            pg.evaluate("document.querySelector('#dkJeda').click()"); pg.wait_for_function('__pso.demo.status().langkah>=14', timeout=60000); pg.wait_for_timeout(150)
+            pg.evaluate("document.querySelector('#dkJeda').click()"); pg.wait_for_function('__pso.demo.status().langkah>=15', timeout=60000); pg.wait_for_timeout(150)
             CEK['sesudah'] = pg.evaluate(KOTAK + "('#demoKartu')")
             continue
         if SHOT and st['langkah'] in (1, 3, 7, 9, 12, 13) and not os.path.exists(f'{SHOT}/demo_{st["langkah"]:02d}.png'):
@@ -88,6 +88,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     hasil('pushback: kandidat & shell SR < 12', h['k'] > 0 and h['n'] > 0 and h['sr'] < 12, h)
     hasil('nama proyek dari berkas demo', h['nama'] == 'Proyek Demo Fiktif' and pg.inner_text('#namaPrj') == 'Proyek Demo Fiktif')
     hasil('block model dibangun pada langkah Block model', st['hasil'].get('model') == [60, 50, 28], st['hasil'])
+    hasil('langkah NPV & sensitivitas menampilkan NPV', st['hasil'].get('npv') is True, st['hasil'].get('npv'))
     hasil('langkah Tampilan 3D memutar kamera 3D dengan halus', st['hasil'].get('putar3d', 0) > 2.5, st['hasil'].get('putar3d'))
     hasil('tema kembali seperti semula', pg.evaluate('document.documentElement.dataset.tema') == 'terang')
     t, k, v = CEK.get('penampang', (1, None, None))
