@@ -6452,3 +6452,12 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - Tidak ada lagi bingkai / highlighter oranye.
 - Kartu penjelas berukuran **50 %** dari sebelumnya, berpindah sendiri agar tidak menutupi bagian yang dibahas, dan bisa **diseret** lewat judulnya. Saat demo selesai, kartu menepi ke pojok kanan bawah; **Tutup** menghapusnya.
 - Di peta (di luar demo juga): **putar roda tetikus** untuk zoom di sekitar kursor, **klik ganda** untuk kembali ke seluruh model.
+
+## 367. Pit Shell Optimization 0.1.4 — tampilan baru, bahasa Inggris, layar penuh, laju Demo
+
+- **Tampilan** bergaya aplikasi tambang desktop: krom abu-abu netral, judul panel huruf biasa, tombol dan bilah status netral. Jendela grafik (peta, penampang, grafik shell) berlatar **hitam** dengan garis terang; ganti lewat **Tampilan → Latar grafik** (Hitam / Putih / Ikuti tema). Pilihan diingat.
+- **Bahasa Inggris:** klik tombol **EN** di kanan bilah alat (atau **Tampilan → Bahasa → English**). Klik **ID** untuk kembali ke Bahasa Indonesia. Pilihan diingat saat aplikasi dibuka lagi.
+- **Layar penuh:** tekan **F11** atau tombol layar penuh di kanan bilah alat; tekan lagi untuk keluar.
+- **Mode presentasi:** **Ctrl+Shift+F** (atau Tampilan → Mode presentasi) menyembunyikan panel dan bilah alat sehingga peta / penampang memenuhi layar; **Esc** untuk kembali.
+- **Laju Demo:** pilih 0,5× sampai 3× di kartu Demo (kotak **Laju**), atau tekan **+ / −** selama Demo berjalan. Laju diingat untuk Demo berikutnya.
+
