@@ -6432,3 +6432,15 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - Tombol di kartu: **Jeda / Teruskan**, **Lanjut ›** (lewati jeda), **Berhenti** (atau Esc). Selama demo, klik di layar ditahan agar alurnya tidak terganggu; hasil demo tetap di layar setelah selesai.
 - Demo mengganti parameter ke nilai bawaan; bila ada hasil yang belum disimpan, aplikasi meminta konfirmasi dulu. Berkas yang sudah diimpor tidak dihapus. Demo tidak mengunduh berkas ekspor.
 
+## 365. Pit Shell Optimization 0.1.2 — Demo dengan proyek demo + digitasi poligon wilayah
+
+**Demo terpandu dengan proyek demo**
+- Demo kini memakai sebuah **proyek demo** `.owproj` (misalnya data internal yang dibagikan admin). Berkas ini **tidak** ikut installer.
+- Klik **Demo** pertama kali: dialog meminta berkasnya → **Pilih berkas demo…**. Aplikasi menyimpan salinannya di komputer itu saja dan memakainya lagi setiap Demo dibuka. Ganti lewat **Bantuan → Ganti berkas demo…**.
+- Demo membuka proyek itu lalu berjalan 16 langkah: proyek, block model (dibangun, ukuran grid ditampilkan), permukaan, ekonomi, lereng, wilayah, mode optimasi, jalankan (kemajuan tampil di kartu; model besar butuh beberapa menit), tabel hasil, kandidat lantai (pushback), peta, penampang lewat tengah shell, ekspor, tema.
+- Membuat proyek demo: siapkan proyek seperti biasa (data, parameter, wilayah, mode), lalu **Simpan proyek**. Hasil optimasi tidak perlu ikut; demo menghitung ulang.
+
+**Digitasi poligon wilayah**
+- Tombol **Poligon** di bilah alat (atau menu **Optimasi → Wilayah → Digitasi poligon di peta**), lalu di peta: **klik** = tambah titik, **klik ganda** atau **Enter** = tutup poligon (minimal 3 titik), **Backspace** = hapus titik terakhir, **Esc** = batal.
+- Poligon digitasi dipakai sama seperti poligon impor STR: pada pushback, lantai baru wajib di dalam poligon (dinding lereng di atasnya boleh melewati batas). Poligon ikut tersimpan di `.owproj`.
+- **Optimasi → Wilayah → Ekspor poligon wilayah (STR)…** menyimpan poligon (digitasi, impor, atau persegi) ke `PSO_wilayah.str` untuk Surpac; berkas itu juga bisa diimpor kembali.

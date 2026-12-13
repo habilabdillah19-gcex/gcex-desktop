@@ -56,7 +56,7 @@
   **LULUS pada versi baru** (laporkan keduanya). **Setiap fitur baru** menambah kasus untuk fitur itu.
 - Uji yang ada: backend Python (`backend/ci_test.py`), DB-Ex Qt (pytest-qt), penampil Qt (`uji-qt.yml`),
   Ore Works (`tools/uji/uji_regresi_ow.py`, contoh pola), Pit Shell Optimization (`tools/uji/uji_regresi_pso.py`: cap versi, halaman
-  aplikasi, lalu menjalankan skrip uji `prototipe-pso/uji_*.py` (termasuk `uji_demo.py` Demo terpandu) pada `app-pso/index.html`; kasus baru ditambahkan di skrip itu; `--cepat`), Pit Studio (`tools/uji/uji_regresi_ps.py`, 17 kasus; `--cepat` melewati
+  aplikasi, lalu menjalankan skrip uji `prototipe-pso/uji_*.py` (termasuk `uji_demo.py` Demo terpandu dan `uji_wilayah_digitasi.py`) pada `app-pso/index.html`; kasus baru ditambahkan di skrip itu; `--cepat`), Pit Studio (`tools/uji/uji_regresi_ps.py`, 17 kasus; `--cepat` melewati
   jadwal otomatis ±2,5 menit), Block Model (`tools/uji/uji_regresi_bm.py`, 6 kasus: cap versi, data latihan, impor CSV
   sintetis, bearing 120, grid kubus 3D, simpan → buka project identik; viewer `#vsrc` baru aktif sesudah impor),
   Drillhole (`tools/uji/uji_regresi_dh.py`, 4 kasus: cap versi, impor collar/survey/assay sintetis, desurvey tegak & miring,

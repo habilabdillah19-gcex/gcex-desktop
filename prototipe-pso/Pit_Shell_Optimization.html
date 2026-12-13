@@ -195,6 +195,7 @@ tr.negatif td{color:var(--galat)}
 #demoKartu .dk-atas{display:flex;align-items:center;gap:8px;margin-bottom:4px}
 #demoKartu .dk-langkah{font-family:var(--mono);font-size:11px;color:var(--aksen);font-weight:600}
 #demoKartu h3{margin:0;font-size:14px;flex:1}
+#demoKartu .dk-prog{font-family:var(--mono);font-size:11px;color:var(--teks2,var(--teks));opacity:.8;margin:-4px 0 6px;min-height:0}
 #demoKartu p{margin:4px 0 8px;line-height:1.45}
 #demoKartu .dk-bar{height:3px;background:var(--garis2);border-radius:2px;overflow:hidden;margin-bottom:8px}
 #demoKartu .dk-bar i{display:block;height:100%;width:0;background:var(--aksen);transition:width .3s}
@@ -321,8 +322,10 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
         <li class="sub">Wilayah
           <ul class="mn-isi">
             <li data-aksi="wilayah"><svg class="ik"><use href="#i-wilayah"/></svg>Gambar persegi di peta</li>
+            <li data-aksi="poligon"><svg class="ik"><use href="#i-garis"/></svg>Digitasi poligon di peta</li>
             <li data-impor="strWilayah">Impor poligon STR…</li>
             <li data-aksi="hapusWilayah"><svg class="ik"><use href="#i-hapus"/></svg>Hapus wilayah</li>
+            <li data-aksi="eWilayah">Ekspor poligon wilayah (STR)…</li>
           </ul></li>
       </ul></div>
     <div class="mn" style="display:inline-block"><button type="button" aria-haspopup="true">Tampilan</button>
@@ -351,6 +354,7 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
     <div class="mn" style="display:inline-block"><button type="button" aria-haspopup="true">Bantuan</button>
       <ul class="mn-isi" role="menu">
         <li data-aksi="demo"><svg class="ik"><use href="#i-jalan"/></svg>Demo terpandu</li>
+        <li data-aksi="demoGanti">Ganti berkas demo…</li>
         <li class="sep"></li>
         <li data-aksi="pintasan">Pintasan papan ketik</li>
         <li data-aksi="tentang">Tentang Pit Shell Optimization</li>
@@ -370,14 +374,16 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
   <button id="bJalan" type="button" class="utama" title="Jalankan optimasi (F5)"><svg class="ik"><use href="#i-jalan"/></svg>Jalankan optimasi</button>
   <span class="pisah"></span>
   <button id="bWilayah" type="button" aria-pressed="false" title="Gambar persegi wilayah: seret di peta"><svg class="ik"><use href="#i-wilayah"/></svg>Wilayah</button>
+  <button id="bPoligon" type="button" aria-pressed="false" title="Digitasi poligon wilayah: klik titik di peta; klik ganda atau Enter menutup, Backspace hapus titik terakhir, Esc batal"><svg class="ik"><use href="#i-garis"/></svg>Poligon</button>
   <button id="bHapusWilayah" type="button" title="Hapus wilayah"><svg class="ik"><use href="#i-hapus"/></svg></button>
   <span class="pisah"></span>
-  <button id="bDemo" type="button" title="Demo terpandu: simulasi lengkap dengan model sintetis fiktif"><svg class="ik"><use href="#i-jalan"/></svg>Demo</button>
+  <button id="bDemo" type="button" title="Demo terpandu: simulasi lengkap dengan proyek demo (.owproj)"><svg class="ik"><use href="#i-jalan"/></svg>Demo</button>
   <div class="kanan">
     <button id="bTema" type="button" title="Ganti tema terang / gelap"><svg class="ik"><use href="#i-tema"/></svg></button>
   </div>
   <input id="fParam" type="file" accept=".json" hidden>
   <input id="fPrj" type="file" accept=".owproj" hidden>
+  <input id="fDemo" type="file" accept=".owproj" hidden>
 </div>
 
 <main id="kerja">
@@ -839,7 +845,7 @@ const SKEMA=[
   {id:'minOreLantai',label:'Minimum sel ore di lantai',tipe:'angka',def:2,min:1,langkah:1,tampil:p=>p.mode==='pushback'},
   {id:'maksIter',label:'Maks iterasi perbaikan lantai',tipe:'angka',def:10,min:1,maks:50,langkah:1,tampil:p=>p.mode==='pushback'},
   {id:'strWilayah',label:'Wilayah dari poligon STR (opsional)',tipe:'berkas',terima:'.str'},
-  {id:'bantuWilayah',tipe:'teks',isi:'Wilayah: impor poligon STR (string terbesar dipakai) atau gambar persegi di peta. Tanpa wilayah, seluruh model boleh digali.'},
+  {id:'bantuWilayah',tipe:'teks',isi:'Wilayah: impor poligon STR (string terbesar dipakai), digitasi poligon di peta (tombol Poligon), atau gambar persegi di peta. Tanpa wilayah, seluruh model boleh digali.'},
  ]},
 ];
 
@@ -1705,6 +1711,10 @@ function gambarPeta(){
     if(wilayah.P){g.beginPath();wilayah.P.forEach(([x,y],i)=>{const [X,Y]=dunia2layar(x,y);i?g.lineTo(X,Y):g.moveTo(X,Y);});g.closePath();g.stroke();}
     else{const a=dunia2layar(wilayah.x1,wilayah.y2),b=dunia2layar(wilayah.x2,wilayah.y1);g.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);}
     g.setLineDash([]);}
+  if(digit&&digit.P.length){g.save();g.strokeStyle=K('kv-wilayah');g.fillStyle=K('kv-wilayah');g.lineWidth=1.5;g.beginPath();
+    digit.P.forEach(([x,y],i)=>{const [X,Y]=dunia2layar(x,y);i?g.lineTo(X,Y):g.moveTo(X,Y);});
+    if(digit.kursor){g.lineTo(...digit.kursor);} g.stroke();
+    for(const [x,y] of digit.P){const [X,Y]=dunia2layar(x,y);g.fillRect(X-3,Y-3,6,6);} g.restore();}
   // garis penampang
   const pos=+$('#posisi').value; g.strokeStyle=K('kv-garisP'); g.lineWidth=1; g.beginPath();
   if($('#arah').value==='ew'){const Y=oy+(M.ny-1-pos+.5)*ch;g.moveTo(ox,Y);g.lineTo(ox+M.nx*cw,Y);}else{const X=ox+(pos+.5)*cw;g.moveTo(X,oy);g.lineTo(X,oy+M.ny*ch);} g.stroke();
@@ -1829,16 +1839,36 @@ function eksporRingkas(){const pg=SAT_HARGA[HASIL.param.satHarga];let s='shell,h
 /* ============================================================
    Interaksi
    ============================================================ */
-let seret=null;
+let seret=null, digit=null;
+/* Digitasi poligon wilayah: klik = titik, klik ganda / Enter = tutup (min. 3 titik), Backspace = hapus titik terakhir, Esc = batal */
+function digitMulai(){if(seret) return; $('#bWilayah').setAttribute('aria-pressed','false'); digit={P:[],L:[],kursor:null}; $('#bPoligon').setAttribute('aria-pressed','true'); if(!['peta','bagi'].includes($('#vpIsi').dataset.tampil)) aturVp('peta');
+  setStatus('Digitasi poligon: klik titik di peta; klik ganda atau Enter menutup, Backspace hapus titik terakhir, Esc batal.');}
+function digitBatal(pesan){digit=null; $('#bPoligon').setAttribute('aria-pressed','false'); gambarPeta(); if(pesan) setStatus(pesan);}
+function digitTutup(){if(!digit) return; const P=digit.P;
+  if(P.length<3){setStatus(`Poligon butuh minimal 3 titik (baru ${P.length}). Tambah titik atau Esc untuk batal.`,'galat');return;}
+  const luasP=Math.abs(P.reduce((a,[x,y],i)=>{const [u,v]=P[(i+1)%P.length];return a+x*v-u*y;},0)/2);
+  if(luasP<=0){setStatus('Poligon tidak punya luas (titik segaris).','galat');return;}
+  wilayah={P:P.map(([x,y])=>[+x.toFixed(3),+y.toFixed(3)]),nama:'digitasi'}; digit=null; $('#bPoligon').setAttribute('aria-pressed','false'); gambarPeta(); bangunTree();
+  log(`Wilayah dari digitasi: poligon ${P.length} titik, luas ${fmt(luasP)} m².`); setStatus(`Wilayah poligon digitasi: ${P.length} titik, ${fmt(luasP)} m².`);}
+function eksporWilayah(){if(!wilayah){setStatus('Belum ada wilayah untuk diekspor.','galat');return;}
+  const P=wilayah.P||[[wilayah.x1,wilayah.y1],[wilayah.x2,wilayah.y1],[wilayah.x2,wilayah.y2],[wilayah.x1,wilayah.y2]],NL='\r\n',z=MODEL?MODEL.z0+MODEL.nz*MODEL.dz:0;
+  let t=`PSO_wilayah,${tanggalSurpac()},,Poligon wilayah Pit Shell Optimization${NL}0, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000${NL}`;
+  for(const [x,y] of [...P,P[0]]) t+=`1, ${y.toFixed(3)}, ${x.toFixed(3)}, ${z.toFixed(3)}, wilayah${NL}`;
+  t+=`0, 0.000, 0.000, 0.000,${NL}0, 0.000, 0.000, 0.000, END${NL}`; unduh('PSO_wilayah.str',t,'text/plain'); log(`Poligon wilayah diekspor ke PSO_wilayah.str (${P.length} titik).`);}
 $('#cPeta').addEventListener('pointerdown',e=>{if(!MODEL||!geomPeta) return; const r=e.target.getBoundingClientRect(),X=e.clientX-r.left,Y=e.clientY-r.top;
+  if(digit){if(e.button!==0) return; const L=digit.L[digit.L.length-1]; if(L&&Math.hypot(L[0]-X,L[1]-Y)<4) return;
+    digit.P.push(layar2dunia(X,Y)); digit.L.push([X,Y]); gambarPeta(); return;}
   if($('#bWilayah').getAttribute('aria-pressed')==='true'){seret={X,Y};e.target.setPointerCapture(e.pointerId);return;}
   const [x,y]=layar2dunia(X,Y); const M=MODEL; const i=Math.floor((x-M.x0)/M.dx), j=Math.floor((y-M.y0)/M.dy); if(i<0||j<0||i>=M.nx||j>=M.ny) return;
   $('#posisi').value=String($('#arah').value==='ew'?j:i); gambarSemua();});
-$('#cPeta').addEventListener('pointermove',e=>{if(!seret) return; const r=e.target.getBoundingClientRect(),X=e.clientX-r.left,Y=e.clientY-r.top;
+$('#cPeta').addEventListener('dblclick',e=>{if(digit){e.preventDefault();digitTutup();}});
+$('#cPeta').addEventListener('pointermove',e=>{if(digit){const r=e.target.getBoundingClientRect();digit.kursor=[e.clientX-r.left,e.clientY-r.top];if(digit.P.length) gambarPeta();return;}
+  if(!seret) return; const r=e.target.getBoundingClientRect(),X=e.clientX-r.left,Y=e.clientY-r.top;
   const [x1,y1]=layar2dunia(seret.X,seret.Y),[x2,y2]=layar2dunia(X,Y); wilayah={x1:Math.min(x1,x2),x2:Math.max(x1,x2),y1:Math.min(y1,y2),y2:Math.max(y1,y2)}; gambarPeta();});
 $('#cPeta').addEventListener('pointerup',()=>{if(seret){seret=null;$('#bWilayah').setAttribute('aria-pressed','false');
   if(wilayah) log(`Wilayah: X ${fmt(wilayah.x1)}–${fmt(wilayah.x2)}, Y ${fmt(wilayah.y1)}–${fmt(wilayah.y2)}.`);}});
-$('#bWilayah').onclick=async()=>{if(!MODEL){try{await siapkanModel();gambarSemua();}catch(err){setStatus(err.message,'galat');return;}} const b=$('#bWilayah');b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true');};
+$('#bPoligon').onclick=async()=>{if(digit){digitBatal('Digitasi poligon dibatalkan.');return;} if(!MODEL){try{await siapkanModel();gambarSemua();}catch(err){setStatus(err.message,'galat');return;}} digitMulai();};
+$('#bWilayah').onclick=async()=>{if(digit) digitBatal(); if(!MODEL){try{await siapkanModel();gambarSemua();}catch(err){setStatus(err.message,'galat');return;}} const b=$('#bWilayah');b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true');};
 $('#bHapusWilayah').onclick=()=>{wilayah=null;gambarPeta();log('Wilayah dihapus: seluruh model boleh digali.');};
 $('#lapisan').onchange=gambarPeta;
 $('#arah').onchange=()=>{if(MODEL){$('#posisi').max=String(($('#arah').value==='ew'?MODEL.ny:MODEL.nx)-1);$('#posisi').value=String(Math.floor(+$('#posisi').max/2));}gambarSemua();};
@@ -2038,7 +2068,7 @@ const AKSI={
   buka:()=>$('#bBukaPrj').click(), simpan:()=>$('#bSimpanPrj').click(),
   simpanSebagai:()=>{const n=prompt('Simpan proyek sebagai — nama proyek:',(nilai.namaProyek||'').trim()||'Proyek baru'); if(n==null||!n.trim()) return;
     nilai.namaProyek=n.trim(); bangunFormulir(); perbaruiNama(); $('#bSimpanPrj').click();}, muatParam:()=>$('#bMuat').click(), simpanParam:()=>$('#bSimpan').click(),
-  jalan:()=>{if(!$('#bJalan').disabled) $('#bJalan').click();}, wilayah:()=>$('#bWilayah').click(), hapusWilayah:()=>$('#bHapusWilayah').click(),
+  jalan:()=>{if(!$('#bJalan').disabled) $('#bJalan').click();}, wilayah:()=>$('#bWilayah').click(), poligon:()=>$('#bPoligon').click(), hapusWilayah:()=>$('#bHapusWilayah').click(), eWilayah:eksporWilayah,
   eStr:()=>$('#eStr').click(), eOutline:()=>$('#eOutline').click(), eBlok:()=>$('#eBlok').click(), eRingkas:()=>$('#eRingkas').click(),
   pintasan:()=>dialog('Pintasan papan ketik',`<table>${[['Ctrl+N','Proyek baru'],['Ctrl+O','Buka proyek'],['Ctrl+S','Simpan proyek'],['Ctrl+Shift+S','Simpan proyek sebagai'],['F5','Jalankan optimasi'],
     ['Ctrl+1 … Ctrl+5','Ganti viewport'],['Esc','Tutup menu / batalkan gambar wilayah']].map(([a,b])=>`<tr><td><b>${a}</b></td><td style="text-align:left">${b}</td></tr>`).join('')}</table>`),
@@ -2061,7 +2091,10 @@ MENU.addEventListener('click',e=>{
 });
 // ---- pintasan
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){tutupMenu(); if($('#bWilayah').getAttribute('aria-pressed')==='true') $('#bWilayah').setAttribute('aria-pressed','false');}
+  if(e.key==='Escape'){tutupMenu(); if($('#bWilayah').getAttribute('aria-pressed')==='true') $('#bWilayah').setAttribute('aria-pressed','false'); if(digit) digitBatal('Digitasi poligon dibatalkan.');}
+  if(digit&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')){
+    if(e.key==='Enter'){e.preventDefault();digitTutup();return;}
+    if(e.key==='Backspace'){e.preventDefault();digit.P.pop();digit.L.pop();gambarPeta();return;}}
   if(e.key==='F5'){e.preventDefault();AKSI.jalan();}
   if(e.ctrlKey&&e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='s'){e.preventDefault();AKSI.simpanSebagai();return;}
   if(e.ctrlKey&&!e.shiftKey&&!e.altKey){const k=e.key.toLowerCase();
@@ -2087,10 +2120,10 @@ bangunFormulir(); perbaruiNama(); aturTema(document.documentElement.dataset.tema
 siapkanModel().then(()=>{gambarSemua();isiTabel();}).catch(err=>setStatus(err.message,'galat'));
 gambarSemua(); isiTabel();
 // kait uji otomatis (Playwright)
-window.__pso={nilai,teksOutline,tulisProyek,bacaProyek,get berkas(){return berkas;},get model(){return MODEL;},get hasil(){return HASIL;},jalankan:jalankanOptimasi,bangunFormulir,modelKotor,pilihGrup,aturTema,aturVp,set wilayah(w){wilayah=w;}};
+window.__pso={nilai,teksOutline,tulisProyek,bacaProyek,get berkas(){return berkas;},get wilayah(){return wilayah;},get model(){return MODEL;},get hasil(){return HASIL;},jalankan:jalankanOptimasi,bangunFormulir,modelKotor,pilihGrup,aturTema,aturVp,set wilayah(w){wilayah=w;},layar2dunia:(X,Y)=>layar2dunia(X,Y),dunia2layar:(x,y)=>dunia2layar(x,y)};
 </script>
 <script>
-// ===== Demo terpandu: simulasi lengkap dengan model sintetis fiktif (tanpa berkas pengguna) =====
+// ===== Demo terpandu: simulasi lengkap dengan proyek demo .owproj yang dipilih pengguna (tidak ikut installer) =====
 // Langkah memakai fungsi aplikasi yang sama dengan tombol / menu, menunggu mesin optimasi selesai,
 // dan memeriksa hasilnya sebelum lanjut. Esc atau "Berhenti" menghentikan demo kapan saja.
 const DEMO={skala:1,jalan:false,henti:false,jeda:false,lewati:false,langkah:0,n:0,temaAwal:'terang',hasil:{}};
@@ -2098,7 +2131,7 @@ function demoEl(){
   if($('#demoKartu')) return;
   document.body.insertAdjacentHTML('beforeend',`<div id="demoTirai" title="Demo sedang berjalan"></div><div id="demoSorot" hidden></div>
   <div id="demoKartu" role="dialog" aria-live="polite" aria-label="Demo terpandu"><div class="dk-atas"><span class="dk-langkah" id="dkLangkah"></span><h3 id="dkJudul"></h3></div>
-  <div class="dk-bar"><i id="dkBar"></i></div><p id="dkTeks"></p>
+  <div class="dk-bar"><i id="dkBar"></i></div><p id="dkTeks"></p><p id="dkProg" class="dk-prog"></p>
   <div class="dk-tombol"><button type="button" id="dkJeda">Jeda</button><button type="button" id="dkLewati">Lanjut ›</button><button type="button" id="dkHenti" class="utama">Berhenti</button></div></div>`);
   $('#dkJeda').onclick=()=>{DEMO.jeda=!DEMO.jeda;$('#dkJeda').textContent=DEMO.jeda?'Teruskan':'Jeda';};
   $('#dkLewati').onclick=()=>{DEMO.lewati=true;};
@@ -2135,6 +2168,7 @@ async function demoOptimasi(batasMs){
     if(DEMO.henti) throw new DemoBerhenti();
     if(performance.now()-t0>batasMs) throw new Error('Optimasi melebihi batas waktu demo.');
     await new Promise(r=>setTimeout(r,200)); demoSorotUlang();
+    const pg=$('#dkProg'); if(pg) pg.textContent=$('#status').textContent;
   }
   if($('#status').classList.contains('galat')||!HASIL||HASIL===sebelum) throw new Error('Optimasi tidak menghasilkan shell: '+$('#status').textContent);
   return HASIL;
@@ -2145,79 +2179,124 @@ async function demoKetik(sel,teks){
   for(const c of teks){el.value+=c; el.dispatchEvent(new Event('input',{bubbles:true})); await demoTunggu(55);}
 }
 function demoTampil(i,n,judul,teks){
+  const pg=$('#dkProg'); if(pg) pg.textContent='';
   $('#dkLangkah').textContent=`${i}/${n}`; $('#dkJudul').textContent=judul; $('#dkTeks').innerHTML=teks; $('#dkBar').style.width=(100*i/n)+'%';
 }
 function demoReset(){
-  // parameter kembali ke nilai bawaan, sumber = model sintetis fiktif; berkas pengguna tidak disentuh
-  for(const g of SKEMA) for(const it of g.item) if('def' in it) nilai[it.id]=it.def;
-  nilai.sumber='sintetis'; nilai.mode='bersarang'; nilai.modePit='tidak';
-  wilayah=null; bangunFormulir(); modelKotor(); perbaruiNama(); aturVp('bagi'); pilihGrup('Block model');
+  // tampilan kembali ke awal; parameter, berkas dan model datang dari proyek demo yang dibuka
+  wilayah=null; aturVp('bagi'); pilihTabKanan('prop');
 }
+/* Proyek demo = berkas .owproj milik pengguna (mis. data internal). TIDAK disertakan di installer / repo:
+   dipilih sekali, lalu salinannya disimpan di IndexedDB aplikasi pada komputer ini saja. */
+function demoIdb(){return new Promise((ok,no)=>{const r=indexedDB.open('pso-demo',1);r.onupgradeneeded=()=>r.result.createObjectStore('berkas');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
+async function demoSimpanBerkas(v){const db=await demoIdb();try{await new Promise((ok,no)=>{const t=db.transaction('berkas','readwrite');t.objectStore('berkas').put(v,'demo');t.oncomplete=ok;t.onerror=()=>no(t.error);});}finally{db.close();}}
+async function demoAmbilBerkas(){try{const db=await demoIdb();try{return await new Promise((ok,no)=>{const r=db.transaction('berkas').objectStore('berkas').get('demo');r.onsuccess=()=>ok(r.result||null);r.onerror=()=>no(r.error);});}finally{db.close();}}catch(e){return null;}}
+async function demoHapusBerkas(){try{const db=await demoIdb();try{await new Promise(ok=>{const t=db.transaction('berkas','readwrite');t.objectStore('berkas').delete('demo');t.oncomplete=ok;t.onerror=ok;});}finally{db.close();}}catch(e){}}
 const fmtD=(x,d=0)=>Number(x).toLocaleString('id-ID',{maximumFractionDigits:d,minimumFractionDigits:d});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const nmB=k=>berkas[k]?`<code>${esc(berkas[k].nama)}</code>`:'<i>tidak ada</i>';
+function demoPosisiShell(){
+  // penampang lewat titik tengah shell terpilih
+  const h=HASIL&&HASIL.shell[shellPilih>=0?shellPilih:0]; if(!h||!MODEL) return;
+  const M=MODEL,C=M.nx*M.ny,ew=$('#arah').value==='ew'; let s=0,n=0;
+  for(let q=0;q<h.mask.length;q++) if(h.mask[q]){const r=q%C; s+=ew?Math.floor(r/M.nx):r%M.nx; n++;}
+  if(n){$('#posisi').value=String(Math.round(s/n)); gambarSemua();}
+}
 const DEMO_LANGKAH=[
-  {j:'Selamat datang',t:'Demo ini menjalankan alur lengkap Pit Shell Optimization dengan <b>model sintetis fiktif</b>: mengatur parameter, menghitung shell bersarang, membaca hasil, lalu pushback dengan lantai minimum. Berkas Anda tidak disentuh.',
-   s:'#kerja',a:async()=>{demoReset();await demoTunggu(4500);}},
-  {j:'Nama proyek',t:'Nama proyek tampil di bilah judul, project tree, dan menjadi nama berkas <code>.owproj</code> saat disimpan.',
-   s:'#p_namaProyek',a:async()=>{pilihGrup('Proyek','namaProyek','proyek');demoSorot('#p_namaProyek');await demoTunggu(700);await demoKetik('#p_namaProyek','Demo Tambang Fiktif');demoSorot('#namaPrj');await demoTunggu(2200);}},
-  {j:'Block model',t:'Sumber data: <b>Model sintetis (fiktif)</b>. Di pekerjaan nyata pilih <i>Data proyek</i> (bor, komposit, wireframe, topografi) atau <i>Impor CSV block model</i>.',
-   s:'.pgrup[data-grup="Block model"]',a:async()=>{pilihGrup('Block model','sumber');await demoTunggu(4500);}},
-  {j:'Ekonomi',t:'Harga logam, recovery, biaya tambang & proses, dan densitas menentukan nilai tiap blok: blok bernilai positif menarik shell, blok negatif (waste) menahannya.',
-   s:'.pgrup[data-grup="Ekonomi"]',a:async()=>{pilihGrup('Ekonomi','harga');await demoTunggu(5000);}},
-  {j:'Lereng',t:'Sudut lereng keseluruhan membentuk pola precedence: untuk menggali satu blok, blok di atasnya dalam kerucut lereng harus ikut tergali.',
-   s:'.pgrup[data-grup="Lereng"]',a:async()=>{pilihGrup('Lereng');await demoTunggu(4500);}},
-  {j:'Mode optimasi',t:'<b>Shell bersarang</b>: optimasi diulang pada beberapa revenue factor (50–110% harga). Hasilnya shell yang saling bersarang, dari kecil ke besar.',
-   s:'.pgrup[data-grup="Mode optimasi"]',a:async()=>{nilai.mode='bersarang';bangunFormulir();pilihGrup('Mode optimasi','mode');await demoTunggu(4500);}},
-  {j:'Jalankan optimasi',t:'Mesin max-closure (potongan minimum / min-cut) menghitung shell optimal untuk setiap revenue factor. Tunggu sebentar…',
-   s:'#bJalan',a:async()=>{await demoTunggu(1500);demoSorot('#bilahStatus');const h=await demoOptimasi(600000);DEMO.hasil.n=h.shell.length;
-     $('#dkTeks').innerHTML=`Selesai: <b>${h.shell.length} shell</b> terbentuk.`;await demoTunggu(1800);}},
-  {j:'Tabel shell',t:'Tab <b>Data</b> merangkum tiap shell: tonase total & ore, kadar, logam, stripping ratio, dan nilai. Klik baris untuk memilih shell yang digambar.',
-   s:'#tShell',a:async()=>{pilihTabKanan('data');await demoTunggu(5500);}},
-  {j:'Peta denah',t:'Peta menampilkan dasar shell terpilih di atas topografi. Ganti lapisan (topografi, kadar, dasar shell) di pojok peta.',
-   s:'#vpPeta',a:async()=>{aturVp('peta');const l=$('#lapisan');if(l&&[...l.options].some(o=>o.value==='shell')){l.value='shell';gambarPeta();}await demoTunggu(4500);}},
-  {j:'Penampang',t:'Penampang memotong model dan memperlihatkan profil shell bersarang terhadap blok ore.',
-   s:'#vpPenampang',a:async()=>{aturVp('penampang');await demoTunggu(4500);}},
-  {j:'Grafik shell',t:'Grafik membandingkan tonase dan nilai antar shell: titik tempat tambahan nilai mulai mendatar membantu memilih shell akhir.',
-   s:'#paneGrafik',a:async()=>{aturVp('grafik');await demoTunggu(4500);}},
-  {j:'Wilayah perluasan',t:'Untuk pushback, perluasan dibatasi ke sebuah wilayah persegi (di pekerjaan nyata: tombol <b>Wilayah</b> lalu seret di peta, atau impor poligon STR).',
-   s:'#vpPeta',a:async()=>{aturVp('peta');wilayah={x1:10150,x2:10600,y1:20100,y2:20450};gambarSemua();bangunTree();log('Demo: wilayah perluasan 450 × 350 m.');await demoTunggu(4500);}},
-  {j:'Pushback dengan lantai minimum',t:'Mode <b>Pushback</b>: pit eksisting (di sini kerucut sintetis) dianggap sudah tergali; dicari lantai baru selebar minimal 30 m dengan stripping ratio di bawah 12.',
-   s:'.pgrup[data-grup="Mode optimasi"]',a:async()=>{aturVp('bagi');Object.assign(nilai,{mode:'pushback',modePit:'sintetis',lebarLantai:30,srMaks:12});bangunFormulir();modelKotor();pilihTabKanan('prop');pilihGrup('Mode optimasi','mode');await demoTunggu(5000);}},
-  {j:'Jalankan pushback',t:'Setiap RL dan setiap bagian lantai yang cukup lebar dicoba sebagai lantai pushback, lalu dipilih yang nilainya terbaik. Ini sedikit lebih lama…',
-   s:'#bJalan',a:async()=>{await demoTunggu(1200);demoSorot('#bilahStatus');const h=await demoOptimasi(900000);
-     $('#dkTeks').innerHTML=h.shell.length?`Selesai: <b>${h.kandidat?h.kandidat.length:0} kandidat lantai</b>, ${h.shell.length} shell pushback (SR ${fmtD(h.shell[0].st.sr,2)}).`:'Selesai: tidak ada lantai yang memenuhi batas SR pada wilayah ini.';await demoTunggu(2500);}},
-  {j:'Kandidat lantai',t:'Tabel kandidat mencantumkan RL lantai, luas, tonase, SR dan nilai tiap kandidat; shell pushback terbaik digambar di peta dan penampang.',
-   s:'#blokKandidat',a:async()=>{pilihTabKanan('data');const b=$('#blokKandidat');if(b&&!b.hidden)b.scrollIntoView({block:'center'});else demoSorot('#tShell');await demoTunggu(5500);}},
+  {j:'Selamat datang',s:'#kerja',a:async()=>{
+    demoReset(); await bacaProyek(DEMO.berkas.u8);
+    if(!(nilai.namaProyek||'').trim()) nilai.namaProyek=DEMO.berkas.nama.replace(/\.owproj$/i,'');
+    if(!berkas.csvBM&&!MODEL&&nilai.sumber!=='sintetis') throw new Error('proyek demo tidak memuat block model (CSV atau model tersimpan).');
+    HASIL=null; shellPilih=-1; isiTabel(); bangunFormulir(); perbaruiNama(); gambarSemua();
+    $('#dkTeks').innerHTML=`Demo menjalankan alur lengkap dengan proyek <b>${esc(nilai.namaProyek)}</b> (berkas <code>${esc(DEMO.berkas.nama)}</code>): data, parameter, optimasi, lalu membaca hasil. Esc atau <b>Berhenti</b> menghentikan demo kapan saja.`;
+    await demoTunggu(5000);}},
+  {j:'Proyek',t:'Nama proyek tampil di bilah judul dan project tree, dan menjadi nama berkas <code>.owproj</code> saat disimpan. Proyek menyimpan parameter, berkas masukan asli, wilayah dan hasil.',
+   s:'#tree',a:async()=>{pilihGrup('Proyek','namaProyek','proyek');await demoTunggu(4000);}},
+  {j:'Block model',s:'.pgrup[data-grup="Block model"]',a:async()=>{pilihGrup('Block model','sumber');
+    $('#dkTeks').innerHTML=`Sumber: ${nilai.sumber==='csv'?'block model CSV '+nmB('csvBM'):nilai.sumber==='proyek'?'data bor + wireframe':'model sintetis'}. Model dibangun… `;
+    demoSorot('#bilahStatus'); await siapkanModel(); gambarSemua(); demoSorot('.pgrup[data-grup="Block model"]');
+    const M=MODEL; let isi=0; const D=M.dom&&M.dom.length?M.dom:[{frac:M.frac}]; for(let q=0;q<M.nx*M.ny*M.nz;q++) if(D.some(d=>d.frac&&d.frac[q]>0)) isi++;
+    DEMO.hasil.model=[M.nx,M.ny,M.nz];
+    $('#dkTeks').innerHTML+=`<b>${M.nx} × ${M.ny} × ${M.nz}</b> blok ${fmtD(M.dx,1)} × ${fmtD(M.dy,1)} × ${fmtD(M.dz,1)} m, ${fmtD(isi)} blok berisi ore.`;
+    await demoTunggu(5500);}},
+  {j:'Permukaan',s:'.pgrup[data-grup="Permukaan"]',a:async()=>{pilihGrup('Permukaan');
+    $('#dkTeks').innerHTML=`Topografi: ${nilai.modeTopo==='csv'?nmB('csvTopo'):nilai.modeTopo==='dtm'?nmB('dtmTopo'):esc(nilai.modeTopo)}. Pit eksisting / pit final acuan: ${nilai.modePit==='csv'?nmB('csvPit'):nilai.modePit==='dtm'?nmB('dtmPit'):esc(nilai.modePit)}. Blok di atas topografi tidak dihitung; blok di dalam pit eksisting dianggap sudah tergali (bernilai nol).`;
+    aturVp('peta'); await demoTunggu(5500); aturVp('bagi');}},
+  {j:'Ekonomi',s:'.pgrup[data-grup="Ekonomi"]',a:async()=>{pilihGrup('Ekonomi','harga');const n=nilai,sk=n.satKadar==='gt'?'g/t':n.satKadar;
+    $('#dkTeks').innerHTML=`Harga <b>${fmtD(n.harga)} USD/${NAMA_LOGAM[n.satHarga]}</b>, recovery ${fmtD(n.recovery,1)} %, biaya proses ${fmtD(n.biayaProses,2)} USD/t ore, tambang ${fmtD(n.biayaTambangOre,2)} / ${fmtD(n.biayaTambangWaste,2)} USD/t, cut-off ${n.modeCutoff==='manual'?fmtD(n.cutoff,2)+' '+sk:'otomatis'}. Blok bernilai positif menarik shell, blok waste menahannya.`;
+    await demoTunggu(6000);}},
+  {j:'Lereng',s:'.pgrup[data-grup="Lereng"]',a:async()=>{pilihGrup('Lereng');
+    $('#dkTeks').innerHTML=`Sudut lereng ${nilai.modeLereng==='global'?'<b>'+fmtD(nilai.sudut)+'°</b>':'per sektor ('+esc(nilai.sektor)+')'} membentuk pola precedence (kedalaman pola ${nilai.levelPola} level): untuk menggali satu blok, blok di atasnya dalam kerucut lereng ikut tergali.`;
+    await demoTunggu(5000);}},
+  {j:'Wilayah',s:'#vpPeta',a:async()=>{aturVp('peta');gambarSemua();
+    $('#dkTeks').innerHTML=wilayah?`Perluasan dibatasi ke wilayah ${wilayah.P?'poligon <b>'+esc(wilayah.nama||'STR')+'</b>':'persegi'} (garis putus-putus di peta). Wilayah dibuat dengan tombol <b>Poligon</b> (digitasi titik di peta), <b>Wilayah</b> (seret persegi), atau impor poligon STR.`:'Proyek ini tidak membatasi wilayah: seluruh model boleh digali.';
+    await demoTunggu(5500);}},
+  {j:'Mode optimasi',s:'.pgrup[data-grup="Mode optimasi"]',a:async()=>{aturVp('bagi');pilihGrup('Mode optimasi','mode');const n=nilai;
+    $('#dkTeks').innerHTML=n.mode==='pushback'?`<b>Pushback dengan lantai minimum</b>: pit eksisting dianggap sudah tergali; setiap RL dicoba sebagai lantai baru selebar minimal <b>${fmtD(n.lebarLantai)} m</b> dengan stripping ratio di bawah <b>${fmtD(n.srMaks,1)} ${n.srSatuan==='bcmt'?'bcm/t':'t/t'}</b>.`
+      :n.mode==='bersarang'?`<b>Shell bersarang</b>: optimasi diulang pada revenue factor ${esc(n.rf)}; hasilnya shell yang saling bersarang.`:'<b>Ultimate pit</b>: satu shell optimal pada harga yang diisi.';
+    await demoTunggu(6000);}},
+  {j:'Jalankan optimasi',t:'Mesin max-closure (potongan minimum / min-cut) menghitung shell optimal. Model besar butuh beberapa menit; kemajuan tampil di bawah dan di bilah status.',
+   s:'#bJalan',a:async()=>{await demoTunggu(1500);demoSorot('#bilahStatus');const t0=performance.now();const h=await demoOptimasi(3600000);
+     DEMO.hasil.n=h.shell.length; DEMO.hasil.kandidat=h.kandidat?h.kandidat.length:0; const s=h.shell[h.shell.length-1];
+     $('#dkTeks').innerHTML=s?`Selesai dalam ${fmtD((performance.now()-t0)/1000)} detik: <b>${esc(s.label)}</b>, total ${fmtD(s.st.tot/1e3)} kt, ore ${fmtD(s.st.ore/1e3,1)} kt @ ${fmtD(s.st.kadar,2)}, SR ${fmtD(s.st.sr,2)}, nilai ${fmtD(s.st.nilai/1e6,2)} juta USD.`:'Selesai: tidak ada shell yang memenuhi syarat.';
+     await demoTunggu(4500);}},
+  {j:'Tabel hasil',t:'Tab <b>Data</b> merangkum tiap shell: tonase total & ore, kadar, logam, stripping ratio, dan nilai.',
+   s:'#tShell',a:async()=>{pilihTabKanan('data');await demoTunggu(5000);}},
+  {j:'Kandidat lantai',t:'Pada pushback, tabel kandidat mencantumkan RL lantai, luas, tonase, SR dan nilai tiap kandidat; kandidat terbaik menjadi shell pushback.',
+   s:'#blokKandidat',lewat:()=>!(HASIL&&HASIL.kandidat&&HASIL.kandidat.length),a:async()=>{pilihTabKanan('data');const b=$('#blokKandidat');if(b&&!b.hidden)b.scrollIntoView({block:'center'});await demoTunggu(5500);}},
+  {j:'Peta denah',t:'Peta menampilkan shell di atas topografi dan pit eksisting. Ganti lapisan (topografi, kadar, dasar shell) di pojok peta.',
+   s:'#vpPeta',a:async()=>{aturVp('peta');const l=$('#lapisan');if(l&&[...l.options].some(o=>o.value==='shell')){l.value='shell';gambarPeta();}await demoTunggu(5000);}},
+  {j:'Penampang',t:'Penampang memotong model melalui tengah shell: profil shell, pit eksisting dan blok ore. Geser posisi atau ganti arah di bilah penampang.',
+   s:'#vpPenampang',a:async()=>{aturVp('penampang');demoPosisiShell();await demoTunggu(5500);}},
   {j:'Ekspor ke Surpac',t:'Permukaan shell (STR + DTM), outline crest & lantai (STR), blok tergali dan ringkasan (CSV) diekspor dari tab Data atau menu Berkas → Ekspor. (Demo tidak mengunduh berkas.)',
-   s:()=>{const e=$('#eStr');return e&&(e.closest('.blokData')||e);},a:async()=>{const e=$('#eStr');if(e)e.scrollIntoView({block:'center'});await demoTunggu(5500);}},
+   s:()=>{const e=$('#eStr');return e&&(e.closest('.blokData')||e);},a:async()=>{aturVp('bagi');pilihTabKanan('data');const e=$('#eStr');if(e)e.scrollIntoView({block:'center'});await demoTunggu(5000);}},
   {j:'Tema',t:'Tampilan terang / gelap dapat diganti kapan saja (tombol di kanan bilah alat atau menu Tampilan → Tema).',
    s:'#bTema',a:async()=>{aturTema(DEMO.temaAwal==='gelap'?'terang':'gelap');await demoTunggu(2600);aturTema(DEMO.temaAwal);await demoTunggu(1200);}},
-  {j:'Selesai',t:'Hasil demo tetap di layar untuk dijelajahi. Simpan sebagai proyek <code>.owproj</code> (Ctrl+S) bila ingin. Untuk data sendiri: Block model → Sumber data → Data proyek atau Impor CSV. Shell adalah hasil optimasi, <b>bukan desain pit</b>.',
+  {j:'Selesai',t:'Hasil demo tetap di layar untuk dijelajahi atau disimpan (Ctrl+S). Berkas demo diingat di komputer ini; ganti lewat Bantuan → Ganti berkas demo. Shell adalah hasil optimasi, <b>bukan desain pit</b>.',
    s:'#bSimpanPrj',a:async()=>{}},
 ];
+function demoMinta(){
+  dialog('Demo terpandu',`<p>Demo menjalankan simulasi lengkap dengan sebuah <b>proyek demo</b> (<code>.owproj</code>), misalnya data internal yang dibagikan admin. Berkas ini tidak disertakan di installer.</p>
+    <p>Pilih berkasnya sekali; aplikasi menyimpan salinannya di komputer ini dan memakainya lagi setiap kali Demo dibuka.</p>
+    <p><button type="button" id="dlgPilihDemo" class="utama">Pilih berkas demo…</button></p>`);
+  $('#dlgPilihDemo').onclick=()=>{$('#dlg').close();$('#fDemo').click();};
+}
 async function mulaiDemo(){
   if(DEMO.jalan) return;
   if($('#bJalan').disabled){setStatus('Tunggu optimasi yang sedang berjalan selesai sebelum memulai demo.','galat');return;}
+  tutupMenu();
+  const b=await demoAmbilBerkas(); if(!b){demoMinta();return;}
+  await jalankanDemo(b);
+}
+async function jalankanDemo(b){
   const adaKerja=!!HASIL||Object.keys(berkas).some(k=>berkas[k]);
-  if(adaKerja&&!confirm('Demo akan mengganti parameter dan hasil yang belum disimpan (berkas impor tidak dihapus). Lanjutkan?')) return;
-  tutupMenu(); try{$('#dlg').open&&$('#dlg').close();}catch(e){}
-  Object.assign(DEMO,{jalan:true,henti:false,jeda:false,lewati:false,temaAwal:document.documentElement.dataset.tema||'terang',hasil:{},riwayat:[]});
+  if(adaKerja&&!confirm('Demo membuka proyek demo dan mengganti proyek yang sedang terbuka (perubahan yang belum disimpan hilang). Lanjutkan?')) return;
+  try{$('#dlg').open&&$('#dlg').close();}catch(e){}
+  Object.assign(DEMO,{jalan:true,henti:false,jeda:false,lewati:false,temaAwal:document.documentElement.dataset.tema||'terang',hasil:{},riwayat:[],berkas:b});
   demoEl(); window.addEventListener('resize',demoSorotUlang); $('#dkHenti').textContent='Berhenti'; $('#dkJeda').disabled=false; $('#dkLewati').disabled=false;
-  log('Demo terpandu dimulai (model sintetis fiktif).');
+  log(`Demo terpandu dimulai (proyek demo ${b.nama}).`);
   const n=DEMO_LANGKAH.length;
   try{
     for(let i=0;i<n;i++){
       const L=DEMO_LANGKAH[i]; DEMO.langkah=i+1; DEMO.lewati=false; DEMO.riwayat.push(i+1);
-      demoTampil(i+1,n,L.j,L.t); demoSorot(L.s); await L.a(); demoSorot(L.s);
+      if(L.lewat&&L.lewat()) continue;
+      demoTampil(i+1,n,L.j,L.t||''); demoSorot(L.s); await L.a(); demoSorot(L.s);
     }
     log('Demo terpandu selesai.'); setStatus('Demo selesai. Hasil demo tetap di layar.');
   }catch(err){
     if(err instanceof DemoBerhenti){log('Demo dihentikan pengguna.');setStatus('Demo dihentikan.');aturTema(DEMO.temaAwal);demoTutup();DEMO.jalan=false;return;}
-    log('Galat demo: '+err.message); demoTampil(DEMO.langkah,n,'Demo berhenti',`Langkah ini gagal: ${err.message}`); setStatus('Demo berhenti: '+err.message,'galat');
+    const m=DEMO.langkah===1?`Berkas demo ${b.nama} tidak bisa dipakai: ${err.message}. Pilih berkas lain lewat Bantuan → Ganti berkas demo.`:`Langkah ini gagal: ${err.message}`;
+    log('Galat demo: '+err.message); demoTampil(DEMO.langkah,n,'Demo berhenti',esc(m)); setStatus('Demo berhenti: '+err.message,'galat');
   }
   DEMO.jalan=false; $('#dkJeda').disabled=true; $('#dkLewati').disabled=true; $('#dkHenti').textContent='Tutup';
   const t=$('#demoTirai'); if(t) t.remove();
 }
+$('#fDemo').onchange=async e=>{const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  const b={nama:f.name,u8:new Uint8Array(await f.arrayBuffer())};
+  try{await demoSimpanBerkas(b); log(`Berkas demo diingat: ${f.name} (${fmtD(f.size/1024)} KB).`);}catch(err){log('Berkas demo tidak bisa diingat: '+err.message);}
+  if(!DEMO.jalan) await jalankanDemo(b);};
 AKSI.demo=mulaiDemo;
+AKSI.demoGanti=()=>{if(DEMO.jalan) return; tutupMenu(); $('#fDemo').click();};
 $('#bDemo').onclick=mulaiDemo;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#demoKartu')){e.stopPropagation(); if(DEMO.jalan) DEMO.henti=true; else demoTutup();}},true);
 window.__pso.demo={mulai:mulaiDemo,status:()=>({jalan:DEMO.jalan,langkah:DEMO.langkah,n:DEMO_LANGKAH.length,hasil:DEMO.hasil,riwayat:DEMO.riwayat||[]}),henti:()=>{DEMO.henti=true;},lewati:()=>{DEMO.lewati=true;},set skala(v){DEMO.skala=v;}};
