@@ -7,13 +7,13 @@
    - Warna: kelas G×T (ikut aturan laporan) atau gradasi atribut apa pun (skema + batas bawah / atas), transparansi, celah blok.
    - Kursor di atas blok = isi blok. Ikut diperbarui otomatis saat desain berubah (G×T otomatis).
    Menu: Tampilan → Block model 3D; Project Tree → Data → Block model. */
-const B3={ka:'',flt:[],hideK:{},on:false,ds:'',attr:'',mode:'kelas',ramp:'spektrum',lo:'',hi:'',inDes:true,hide:{},zlo:'',zhi:'',fmin:'',fmax:'',op:1,gap:0.06,g:null,mesh:null,idx:null,busy:false,stat:null};
+const B3={ka:'',flt:[],hideK:{},on:false,ds:'',attr:'',mode:'kelas',ramp:'viridis',lo:'',hi:'',inDes:true,hide:{},zlo:'',zhi:'',fmin:'',fmax:'',op:1,gap:0.06,g:null,mesh:null,idx:null,busy:false,stat:null};
 try{const s=JSON.parse(localStorage.getItem('psBm3d')||'{}');for(const k of ['attr','mode','ramp','lo','hi','inDes','hide','op','gap','ka','flt','hideK'])if(k in s)B3[k]=s[k];if(!Array.isArray(B3.flt))B3.flt=[];if(!B3.hideK||typeof B3.hideK!=='object')B3.hideK={};}catch(_){}
 function b3Ka(){const m=GT.m;return B3.ka&&m&&m.num&&m.num[B3.ka]?B3.ka:GT.attr;}
 function b3Hide(ka){if(!ka||ka===GT.attr)return B3.hide;return B3.hideK[ka]||(B3.hideK[ka]={});}
 function b3Save(){try{const o={};for(const k of ['attr','mode','ramp','lo','hi','inDes','hide','op','gap','ka','flt','hideK'])o[k]=B3[k];localStorage.setItem('psBm3d',JSON.stringify(o));}catch(_){}}
-const B3R={spektrum:['#2b5fb4','#33a86f','#eed64d','#db5438'],panas:['#fff5c0','#f9a13a','#d7301f','#67000d'],hijau:['#f2f7e6','#9ccf6c','#3c8f3a','#0b4d1e'],abu:['#f0f0f0','#b0b0b0','#6e6e6e','#2e2e2e']};
-function b3Ramp(t){const R=B3R[B3.ramp]||B3R.spektrum,u=Math.max(0,Math.min(1,t))*(R.length-1),a=Math.min(Math.floor(u),R.length-2),f=u-a;const c1=new THREE.Color(R[a]),c2=new THREE.Color(R[a+1]);return c1.lerp(c2,f);}
+const B3R={viridis:['#440154','#472d7b','#3b528b','#2c728e','#21918c','#28ae80','#5ec962','#addc30','#fde725'],cividis:['#00204d','#233e6c','#575d6d','#7c7b78','#a69d75','#d3c164','#ffea46'],spektrum:['#2b5fb4','#33a86f','#eed64d','#db5438'],panas:['#fff5c0','#f9a13a','#d7301f','#67000d'],hijau:['#f2f7e6','#9ccf6c','#3c8f3a','#0b4d1e'],abu:['#f0f0f0','#b0b0b0','#6e6e6e','#2e2e2e']};
+function b3Ramp(t){const R=B3R[B3.ramp]||B3R.viridis,u=Math.max(0,Math.min(1,t))*(R.length-1),a=Math.min(Math.floor(u),R.length-2),f=u-a;const c1=new THREE.Color(R[a]),c2=new THREE.Color(R[a+1]);return c1.lerp(c2,f);}
 function b3Clear(){if(B3.g){B3.g.parent&&B3.g.parent.remove(B3.g);try{B3.g.traverse(o=>{o.geometry&&o.geometry.dispose();o.material&&o.material.dispose&&o.material.dispose();});}catch(_){}B3.g=null;B3.mesh=null;B3.idx=null;}}
 function b3Msg(h,c){const e=$('b3st');if(e)e.innerHTML=h?'<span style="color:'+(c?'#c92a2a':'#495057')+'">'+h+'</span>':'';}
 /* pilih blok sesuai desain + filter */
@@ -43,7 +43,7 @@ async function b3Run(){if(B3.busy)return;if(!GT.file){b3Msg('Muat block model .m
 function b3Draw(){b3Clear();if(!B3.on||!B3.sel||!B3.sel.length){return;}const m=GT.m,S=B3.sel,n=S.length,A=m.num[B3.attr],Gr=m.num[GT.attr]||A;
  let lo=+B3.lo,hi=+B3.hi;if(B3.lo===''||!(lo===lo))lo=B3.stat.vmin;if(B3.hi===''||!(hi===hi))hi=B3.stat.vmax;if(!(hi>lo))hi=lo+1;
  const geo=new THREE.BoxGeometry(1,1,1),mat=new THREE.MeshLambertMaterial({transparent:B3.op<1,opacity:B3.op,depthWrite:B3.op>=1});
- const M=new THREE.InstancedMesh(geo,mat,n),o=new THREE.Object3D(),col=new THREE.Color(),Wc=new THREE.Color('#a59a8b'),KA=b3Ka(),KAv=m.num[KA]||Gr,RC_=ufRules(KA).map(r=>new THREE.Color(r.c)),gp=1-Math.max(0,Math.min(0.4,B3.gap));
+ const M=new THREE.InstancedMesh(geo,mat,n),o=new THREE.Object3D(),col=new THREE.Color(),Wc=new THREE.Color('#9aa0a6'),KA=b3Ka(),KAv=m.num[KA]||Gr,RC_=ufRules(KA).map(r=>new THREE.Color(r.c)),gp=1-Math.max(0,Math.min(0.4,B3.gap));
  for(let i=0;i<n;i++){const b=S[i];o.position.copy(V(m.x[b],m.y[b],m.z[b]));o.scale.set(m.sx[b]*gp,m.sz[b]*gp,m.sy[b]*gp);o.updateMatrix();M.setMatrixAt(i,o.matrix);
   if(B3.mode==='kelas'){const c=KA===GT.attr?gtCls(Gr[b]):ufCls(KA,KAv[b]);col.copy(c<0?Wc:RC_[c]);}else{const v=A[b];if(v===v)col.copy(b3Ramp((v-lo)/(hi-lo)));else col.set('#cccccc');}M.setColorAt(i,col);}
  M.instanceMatrix.needsUpdate=true;if(M.instanceColor)M.instanceColor.needsUpdate=true;M.renderOrder=3;
@@ -65,7 +65,7 @@ function b3Ui(){const b=$('b3b');if(!b)return;const D=schDes(),m=GT.m,names=m&&m
   R.forEach((r,i)=>{h+='<div class="lg'+(HK[i]?' off':'')+'" data-k="'+i+'" style="cursor:pointer"><i style="background:'+r.c+'"></i><b>'+esc(r.m)+'</b> '+esc(KA)+' '+r.lo+(r.hi!==''&&r.hi!=null?'–'+r.hi:'+')+(st&&st.c.length===KR+1?' · '+st.c[i].toLocaleString('id-ID')+' blok · '+gtShort(st.t[i])+' t':'')+'</div>';});
   h+='<div class="lg'+(HK[KR]?' off':'')+'" data-k="'+KR+'" style="cursor:pointer"><i style="background:#a59a8b"></i><b>'+(KA===GT.attr?'Waste':'Di bawah kelas')+'</b>'+(st&&st.c.length===KR+1?' · '+st.c[KR].toLocaleString('id-ID')+' blok · '+gtShort(st.t[KR])+' t':'')+'</div>';}
  else{h+='<div class="r">Atribut <select id="b3at">'+names.map(n=>opt(n,n,B3.attr)).join('')+'</select> Skema <select id="b3rp">'+Object.keys(B3R).map(k=>opt(k,k,B3.ramp)).join('')+'</select></div>';
-  h+='<div style="height:9px;border-radius:4px;background:linear-gradient(90deg,'+(B3R[B3.ramp]||B3R.spektrum).join(',')+')"></div><div class="r" style="justify-content:space-between">bawah <input id="b3lo" type="number" step="any" value="'+esc(B3.lo)+'" placeholder="'+(B3.lohi?(+B3.lohi[0]).toFixed(2):'auto')+'"> atas <input id="b3hi" type="number" step="any" value="'+esc(B3.hi)+'" placeholder="'+(B3.lohi?(+B3.lohi[1]).toFixed(2):'auto')+'"></div>';}
+  h+='<div style="height:9px;border-radius:4px;background:linear-gradient(90deg,'+(B3R[B3.ramp]||B3R.viridis).join(',')+')"></div><div class="r" style="justify-content:space-between">bawah <input id="b3lo" type="number" step="any" value="'+esc(B3.lo)+'" placeholder="'+(B3.lohi?(+B3.lohi[0]).toFixed(2):'auto')+'"> atas <input id="b3hi" type="number" step="any" value="'+esc(B3.hi)+'" placeholder="'+(B3.lohi?(+B3.lohi[1]).toFixed(2):'auto')+'"></div>';}
  h+='<div class="r">Transparansi <input id="b3op" type="range" min="0.2" max="1" step="0.05" value="'+B3.op+'" style="width:90px"> Celah <input id="b3gp" type="range" min="0" max="0.3" step="0.02" value="'+B3.gap+'" style="width:70px"></div></details>';
  h+='<details'+((B3.flt.length||B3.zlo!==''||B3.zhi!=='')?' open':'')+'><summary>Filter</summary><div id="b3flt"></div>'+
   '<div class="r">RL dari <input id="b3zlo" type="number" step="any" value="'+esc(B3.zlo)+'" placeholder="'+(st&&st.n?f1(st.zmin):'')+'"> s/d <input id="b3zhi" type="number" step="any" value="'+esc(B3.zhi)+'" placeholder="'+(st&&st.n?f1(st.zmax):'')+'"></div>'+
@@ -110,7 +110,7 @@ try{window.__PS3.b3={S:B3,run:()=>b3Run(),show:v=>b3Show(v!==false),n:()=>B3.sel
    atribut (skema + batas), ditambah ringkasan filter unsur / RL yang aktif. */
 function b3LegHtml(){if(!B3.on||!B3.mesh||!B3.sel||!B3.sel.length)return '';const sw=(c,t)=>'<div class="lr"><i style="height:11px;border:1px solid #0002;background:'+c+'"></i>'+t+'</div>';let h='<div class="lr" style="margin-top:5px;font-weight:600">Block model 3D · '+B3.sel.length.toLocaleString('id-ID')+' blok</div>';
  if(B3.mode==='kelas'){const KA=b3Ka(),R=ufRules(KA),HK=b3Hide(KA);R.forEach((r,i)=>{if(!HK[i])h+=sw(r.c,esc(r.m)+' · '+esc(KA)+' '+r.lo+(r.hi===''||r.hi==null?'+':'–'+r.hi));});if(!HK[R.length])h+=sw('#a59a8b',KA===GT.attr?'Waste':esc(KA)+' di bawah kelas');}
- else{const L=B3.lohi||[0,1],R=B3R[B3.ramp]||B3R.spektrum;h+='<div class="lr" style="display:block">'+esc(B3.attr)+' <span style="display:inline-block;width:90px;height:9px;vertical-align:middle;border-radius:2px;background:linear-gradient(90deg,'+R.join(',')+')"></span> '+gtExFmt(+L[0])+' – '+gtExFmt(+L[1])+'</div>';}
+ else{const L=B3.lohi||[0,1],R=B3R[B3.ramp]||B3R.viridis;h+='<div class="lr" style="display:block">'+esc(B3.attr)+' <span style="display:inline-block;width:90px;height:9px;vertical-align:middle;border-radius:2px;background:linear-gradient(90deg,'+R.join(',')+')"></span> '+gtExFmt(+L[0])+' – '+gtExFmt(+L[1])+'</div>';}
  const F=(B3.flt||[]).filter(f=>f&&f.a).map(f=>{if(f.md==='kls'){const R=ufRules(f.a),on=R.map((r,k)=>f.h&&f.h[k]?null:r.m).filter(Boolean);if(!(f.h&&f.h.w))on.push(ufBawah(f.a));return on.length===R.length+1?null:esc(f.a)+': '+on.map(esc).join(', ');}
   const lo=f.lo===''||f.lo==null?null:f.lo,hi=f.hi===''||f.hi==null?null:f.hi;if(lo==null&&hi==null)return null;return esc(f.a)+' '+(lo!=null&&hi!=null?lo+'–'+hi:lo!=null?'≥ '+lo:'≤ '+hi);}).filter(Boolean);
  if(B3.zlo!==''||B3.zhi!=='')F.push('RL '+(B3.zlo===''?'…':B3.zlo)+'–'+(B3.zhi===''?'…':B3.zhi));

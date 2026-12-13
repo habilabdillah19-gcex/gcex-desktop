@@ -398,6 +398,67 @@ async def k14_tombol_demo(ctx):
     return ok, {'tombol': tb, 'galat': er[:2]}
 
 
+async def k18_tampilan_akses(ctx):
+    # 0.1.28: tema Industri (default) + aksesibilitas: tree keyboard, label pembaca layar, skala UI 90-150 %, kurangi gerakan, logo putih
+    pg, er = await buka(ctx)
+    await pg.wait_for_timeout(1700)
+    d = await pg.evaluate("""async()=>{const t=document.getElementById('shtree'),R=()=>[...t.querySelectorAll('.shn')];
+      const o={palet:document.body.dataset.palet,font:document.fonts.check('12px "IBM Plex Sans"'),role:t.getAttribute('role'),
+        item:R().every(n=>n.getAttribute('role')==='treeitem'),tab0:R().filter(n=>n.tabIndex===0).length,
+        ikon:R().filter(n=>n.querySelector('.ic')&&getComputedStyle(n.querySelector('.ic')).display!=='none').length,
+        logoRect:document.querySelectorAll('#mbar .brand svg rect').length};
+      const tanpaLabel=[...document.querySelectorAll('button')].filter(b=>b.offsetParent&&!/\\p{L}{2,}/u.test(b.textContent)&&!b.getAttribute('aria-label')&&b.title).length;o.tanpaLabel=tanpaLabel;
+      const g=R().find(n=>n.dataset.g);g.focus();const ev=k=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true}));
+      ev('ArrowDown');o.turun=document.activeElement!==g&&document.activeElement.classList.contains('shn');
+      ev('ArrowLeft');o.induk=document.activeElement===g;ev('ArrowLeft');await new Promise(r=>setTimeout(r,50));
+      const g2=R().find(n=>n.dataset.g===g.dataset.g);o.lipat=g2.getAttribute('aria-expanded')==='false';
+      g2.focus();ev('ArrowRight');await new Promise(r=>setTimeout(r,50));o.buka=R().find(n=>n.dataset.g===g.dataset.g).getAttribute('aria-expanded')==='true';
+      __PS3.fz.set(150);o.fz150=getComputedStyle(document.body).getPropertyValue('--ps-fz').trim();const lh=document.querySelector('#shL #lay .flh');o.zoomLapisan=lh?Math.round(lh.currentCSSZoom*100)/100:null;__PS3.fz.set(100);
+      __PS3.akses.setRM(true);const c0=performance.now();await __PS3.akses.gerak(400,300);o.rmMs=Math.round(performance.now()-c0);o.rmCls=document.body.classList.contains('psRM');__PS3.akses.setRM(null);
+      return o;}""")
+    ok = (d['palet'] == 'industri' and d['font'] and d['role'] == 'tree' and d['item'] and d['tab0'] == 1 and d['ikon'] == 0
+          and d['logoRect'] == 0 and d['tanpaLabel'] == 0 and d['turun'] and d['induk'] and d['lipat'] and d['buka']
+          and d['fz150'] == '1.5' and d['zoomLapisan'] == 1.5 and d['rmCls'] and d['rmMs'] < 300 and not er)
+    await pg.close()
+    return ok, {'hasil': d, 'galat': er[:2]}
+
+
+async def k19_kartu_demo_kamus(ctx):
+    # 0.1.28: kartu demo ringkas, hanya di area 3D (tidak menutup panel / status bar), pindah bila tertutup; kamus EN/ES/SU teks baru
+    pg, er = await buka(ctx)
+    await pg.wait_for_timeout(1500)
+    d = await pg.evaluate("""async()=>{const b=document.getElementById('dmoBar'),cv=document.getElementById('cv').getBoundingClientRect(),sb=document.getElementById('sbar').getBoundingClientRect();
+      document.getElementById('dmoTi').textContent='Judul';document.getElementById('dmoTx').textContent='Teks keterangan langkah demo';b.style.display='block';
+      const dalam=()=>{const r=b.getBoundingClientRect();return r.left>=cv.left-1&&r.right<=cv.right+1&&r.top>=cv.top-1&&r.bottom<=Math.min(cv.bottom,sb.top)+1;};
+      __PS3.dmKartu.atur(true);await new Promise(r=>setTimeout(r,450));const p1=__PS3.dmKartu.posisi(),r1=b.getBoundingClientRect(),d1=dalam();
+      const h=document.createElement('div');h.style.cssText='position:fixed;background:#000;left:'+(r1.left-5)+'px;top:'+(r1.top-5)+'px;width:'+(r1.width+10)+'px;height:'+(r1.height+10)+'px';document.body.appendChild(h);
+      __PS3.dmKartu.atur(false);await new Promise(r=>setTimeout(r,450));const p2=__PS3.dmKartu.posisi(),r2=b.getBoundingClientRect(),d2=dalam();h.remove();
+      const tumpang=!(r2.right<=r1.left-5||r2.left>=r1.right+5||r2.bottom<=r1.top-5||r2.top>=r1.bottom+5);
+      const fs=parseFloat(getComputedStyle(document.getElementById('dmoTx')).fontSize);b.style.display='none';
+      const T=(t,l)=>__PS3.i18t(t,l);
+      return {p1,p2,d1,d2,tumpang,lebar:Math.round(r1.width),fs,
+        en:[T('Kurangi gerakan','en'),T('⚙ Hitung shell','en'),T('Sudut lereng keseluruhan','en'),T('Terbesar · 150%','en')],
+        es:T('Kurangi gerakan','es'),su:T('Kurangi gerakan','su')};}""")
+    ok = (d['d1'] and d['d2'] and d['p2'] != d['p1'] and not d['tumpang'] and d['lebar'] <= 320 and 10 <= d['fs'] <= 12
+          and d['en'] == ['Reduce motion', '⚙ Compute shell', 'Overall slope angle', 'Largest · 150%'] and d['es'] and d['su'] and not er)
+    await pg.close()
+    return ok, {'hasil': d, 'galat': er[:2]}
+
+
+async def k20_skala_warna_kadar(ctx):
+    # 0.1.28: kadar blok memakai viridis (gradien & 5 kelas), skema Block model 3D viridis/cividis (bawaan viridis), waste abu
+    pg, er = await buka(ctx)
+    await pg.wait_for_timeout(1200)
+    d = await pg.evaluate("""async()=>{const W=__PS3.warnaKadar,hx=a=>'#'+a.map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('');
+      const t=document.createElement('table');t.innerHTML='<tr><th>Nama</th><th>Ore kt</th></tr><tr><td>Fase 1</td><td>1.234</td></tr><tr><td>Fase 2</td><td>56,7</td></tr>';document.getElementById('side').appendChild(t);
+      await new Promise(r=>setTimeout(r,1600));const c=t.rows[1].cells,h=t.rows[0].cells,tb=[getComputedStyle(c[0]).textAlign,getComputedStyle(c[1]).textAlign,getComputedStyle(h[1]).textAlign,/Plex Mono/.test(getComputedStyle(c[1]).fontFamily)];t.remove();
+      return {tb,r0:hx(W.ramp(0)),r1:hx(W.ramp(1)),q:W.MBQ(),w:W.MBW(),b3:Object.keys(W.B3R()).slice(0,2),b3v:W.B3R().viridis[0],def:W.b3ramp()};}""")
+    ok = (d['r0'] == '#440154' and d['r1'] == '#fde725' and d['q'][0] == '#440154' and d['q'][4] == '#fde725' and d['w'] == '#9aa0a6'
+          and d['b3'] == ['viridis', 'cividis'] and d['b3v'] == '#440154' and d['def'] == 'viridis' and d['tb'] == ['start', 'right', 'right', True] and not er)
+    await pg.close()
+    return ok, {'hasil': d, 'galat': er[:2]}
+
+
 def tulis_pit_kotak(nama):
     """Pit bertangga sintetis di tengah area: lantai RL 260 (setengah lebar 40 m), 8 bench 5 m, muka 70 derajat, berm 4 m."""
     L = [f'{nama},01-Dec-26,pit sintetis,', '0, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000']; hw, z = 40.0, 260.0
@@ -434,11 +495,12 @@ async def k15_pit_shell(ctx):
     # 2. untung: kandidat terbaik = nilai terbesar dengan SR < batas; lalu shell -> desain (perdalam + push back)
     await pg.evaluate("()=>__PS3.shell.set({pshmn:3})")
     s = await pg.evaluate('()=>__PS3.shell.run()'); b = s['kand'][s['best']] if s['best'] >= 0 else None
+    garis_shell = await pg.evaluate('()=>__PS3.warnaKadar && __PS3.warnaKadar.shell()')
     terbaik = b is not None and all(b['val'] >= x['val'] - 1e-6 for x in s['kand'] if x['ore'] > 0 and x['sr'] < 4)
     d = await pg.evaluate('()=>__PS3.shell.design()')
-    ok = (rugi_ok and terbaik and b['g'] > 2.9 and (d['deep'] or d['push']) and d['eval']['ore'] > 0.5 * b['ore'] and not er)
+    ok = (rugi_ok and terbaik and garis_shell == ['#111111', 1] and b['g'] > 2.9 and (d['deep'] or d['push']) and d['eval']['ore'] > 0.5 * b['ore'] and not er)
     await pg.close()
-    return ok, {'rugi': rugi_ok, 'kandidat_terbaik': b and {k: b[k] for k in ('rl', 'n', 'ore', 'g', 'sr', 'val')}, 'desain': d, 'galat': er[:2]}
+    return ok, {'rugi': rugi_ok, 'kandidat_terbaik': b and {k: b[k] for k in ('rl', 'n', 'ore', 'g', 'sr', 'val')}, 'desain': d, 'garis_shell': garis_shell, 'galat': er[:2]}
 
 
 async def k16_kunci_grade_tanggal(ctx):
@@ -515,7 +577,10 @@ async def main():
                   ('14 tombol Demo memuat semua bab A–W + Perkenalan menu', lambda: k14_tombol_demo(ctx)),
                   ('15 optimasi pit shell (pencarian lantai pitshell): rugi = tanpa shell + saran; untung = shell -> desain', lambda: k15_pit_shell(ctx)),
                   ('16 kuncian Grade tidak lebih buruk dari tanpa kunci di 4 tanggal mulai', lambda: k16_kunci_grade_tanggal(ctx)),
-                  ('17 optimasi pit shell: ekspor STR/DTM + outline, cek volume, simpan -> buka project', lambda: k17_shell_ekspor_project(ctx))]
+                  ('17 optimasi pit shell: ekspor STR/DTM + outline, cek volume, simpan -> buka project', lambda: k17_shell_ekspor_project(ctx)),
+                  ('18 tampilan Industri + aksesibilitas: tree keyboard, label, skala 150 %, kurangi gerakan, logo putih', lambda: k18_tampilan_akses(ctx)),
+                  ('19 kartu demo ringkas di area 3D kosong + kamus EN/ES/SU teks baru', lambda: k19_kartu_demo_kamus(ctx)),
+                  ('20 skala warna kadar viridis/cividis, waste abu, angka tabel rata kanan mono', lambda: k20_skala_warna_kadar(ctx))]
         for nm, fn in jalur:
             try:
                 r = await fn()

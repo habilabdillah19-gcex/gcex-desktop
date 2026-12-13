@@ -88,12 +88,13 @@ async function mbCalc(quiet){const ph=schPh();mbAuto();if(!ph.bnd||ph.bnd.length
  mbUi();mbDraw();mbTable(!quiet);let ot=0,om=0,wt=0;for(const o of L){ot+=o.ore;om+=o.met;wt+=o.wv;}
  MB.err='';MB.sig=mbSig();if(!quiet)schMsg(L.length+' blok tambang ('+MB.R.benches.length+' bench × strip '+schF(ns*by)+' m × blok '+schF(nk*bx)+' m), lantai: '+esc(F.nm)+'. '+(bm?'Cadangan: '+schF(ot)+' t ore @ '+(ot>0?(om/ot).toFixed(2):'–')+' g/t, waste '+schF(wt)+' BCM, SR '+(ot>0?(wt/ot).toFixed(2):'–')+' BCM/t'+'.':'Baru volume — muat block model .mdl (menu Impor) lalu Hitung lagi untuk kadar & SR.'));return MB.R;}
 /* ---------- tampilan 3D ---------- */
-function mbRamp(t){t=Math.max(0,Math.min(1,t));const S=[[0.17,0.33,0.75],[0.20,0.70,0.85],[0.35,0.78,0.35],[0.98,0.85,0.20],[0.90,0.20,0.15]],x=t*(S.length-1),i=Math.min(S.length-2,Math.floor(x)),f=x-i;return [0,1,2].map(q=>S[i][q]+(S[i+1][q]-S[i][q])*f);}
+function mbRamp(t){t=Math.max(0,Math.min(1,t));const S=/* viridis (13 Des 2026: aman buta warna & terbaca saat dicetak) */[[0.267,0.004,0.329],[0.278,0.176,0.482],[0.231,0.322,0.545],[0.173,0.447,0.557],[0.129,0.569,0.549],[0.157,0.682,0.502],[0.369,0.788,0.384],[0.678,0.863,0.188],[0.992,0.906,0.145]],x=t*(S.length-1),i=Math.min(S.length-2,Math.floor(x)),f=x-i;return [0,1,2].map(q=>S[i][q]+(S[i+1][q]-S[i][q])*f);}
 function mbSched(){const m=new Map();SCH.tasks.forEach(t=>{if(t.mbk&&t.on)m.set(t.mbk,t);});return m;}
-const MBSR=[[0.5,'#2f9e44'],[1,'#94d82d'],[2,'#fcc419'],[4,'#f76707'],[Infinity,'#c92a2a']]/* BCM/t */,MBQ=['#74c0fc','#63e6be','#ffd43b','#f03e3e','#862e9c'],MBW='#a1887f';
+const MBSR=[[0.5,'#2f9e44'],[1,'#94d82d'],[2,'#fcc419'],[4,'#f76707'],[Infinity,'#c92a2a']]/* BCM/t */,MBQ=/* viridis 5 kelas */['#440154','#3b528b','#21918c','#5ec962','#fde725'],MBW='#9aa0a6'/* waste abu */;
 function mbUe(){const n=(MB.R&&MB.R.xn)||[];return n.includes(MB.ue)?MB.ue:(n.includes(GT.attr)?GT.attr:(n[0]||GT.attr));}
 function mbUnsurUi(R){const fd=$('mbfd'),ur=$('mbuer');if(!fd||!ur)return;const ok=!!(R&&R.bm&&R.xn&&R.xn.length);fd.style.display=ok?'':'none';const EC=mbEffCol();ur.style.display=ok&&(EC==='ukls'||EC==='ugrad')?'':'none';if(!ok)return;
  const sig=R.xn.join('|');if(MB._usig!==sig){MB._usig=sig;const ue=mbUe();$('mbue').innerHTML=R.xn.map(n=>'<option'+(n===ue?' selected':'')+'>'+esc(n)+'</option>').join('');ufFltUi($('mbflt'),MB.flt,()=>mbDraw());}$('mbfn').textContent=ufAktif(MB.flt)?'('+MB.flt.length+' aktif)':'';}
+try{window.__PS3=window.__PS3||{};window.__PS3.warnaKadar={ramp:t=>mbRamp(t),MBQ:()=>MBQ,MBW:()=>MBW,B3R:()=>B3R,b3ramp:()=>B3.ramp,shell:()=>{let c=null;try{G.psh.traverse(o=>{if(o.isLineSegments)c=['#'+o.material.color.getHexString(),o.material.opacity];});}catch(_){}return c;}};}catch(_){}
 function mbHex(h){const c=new THREE.Color(h);return [c.r,c.g,c.b];}
 function mbColor(o,X){const W=mbHex(MBW),MBc=mbEffCol();
  if(MBc==='kls'){if(o.dom<0)return W;return mbHex(MB.R.rules[o.dom].c);}
@@ -122,10 +123,10 @@ function mbDraw(){schGrp();if(!MB.g){MB.g=new THREE.Group();SCH.g.add(MB.g);}con
   const ln=lineObj(C,hi?'#ffd43b':t?t.col:'#3d2608',true,{depthTest:false,transparent:true,opacity:hi||t?1:0.55});ln.renderOrder=7;g.add(ln);
   if(t){const d1=lineObj([C[0],C[2]],t.col,false,{depthTest:false}),d2=lineObj([C[1],C[3]],t.col,false,{depthTest:false,transparent:true,opacity:.5});d1.renderOrder=7;d2.renderOrder=7;g.add(d1,d2);}
   if((few||t||hi)&&(hi||domc.get(o.s+'|'+o.b)===e)){try{const mx=(C[0][0]+C[2][0])/2,my=(C[0][1]+C[2][1])/2,tx=(t?scOrd.get(o.key)+' · ':'')+'S'+o.s+'-'+String(o.b).padStart(2,'0')+(EC==='sr'&&o.ore>0?' · SR '+o.sr.toFixed(1):(EC==='ukls'||EC==='ugrad')?' · '+gtExFmt(o.xa?o.xa[ua]:NaN):o.ore>0&&EC!=='fleet'?' · '+o.g.toFixed(2):'');const sp=sprite(tx,t?t.col:'#2b1a05',hi?0.019:0.014,V(mx,my,z+1.2));sp.renderOrder=9;if(sp.material)sp.material.depthTest=false;g.add(sp);}catch(_){}}}
- if(lg){const bar='<span style="display:inline-block;width:90px;height:8px;vertical-align:middle;background:linear-gradient(90deg,#2b54bf,#33b3d9,#59c759,#fad933,#e63326)"></span>',sw=(c,t)=>'<span style="white-space:nowrap;margin-right:7px"><i style="display:inline-block;width:10px;height:10px;background:'+c+';margin-right:3px;vertical-align:-1px"></i>'+t+'</span>',f2=v=>v.toFixed(2).replace('.',',');
+ if(lg){const bar='<span style="display:inline-block;width:90px;height:8px;vertical-align:middle;background:linear-gradient(90deg,#440154,#472d7b,#3b528b,#2c728e,#21918c,#28ae80,#5ec962,#addc30,#fde725)"></span>',sw=(c,t)=>'<span style="white-space:nowrap;margin-right:7px"><i style="display:inline-block;width:10px;height:10px;background:'+c+';margin-right:3px;vertical-align:-1px"></i>'+t+'</span>',f2=v=>v.toFixed(2).replace('.',',');
   lg.innerHTML=EC==='kadar'?GT.rules.map(r=>sw(r.c,esc(r.m)+' '+r.lo+(r.hi===''?'+':'–'+r.hi)+' g/t')).join('')+sw(MBW,'tanpa ore'):
    EC==='kadarb'?[0,1,2,3,4].map(k=>sw(MBQ[k],f2(gm*k/5)+'–'+f2(gm*(k+1)/5))).join('')+'g/t '+sw(MBW,'tanpa ore'):
-   EC==='kadarg'?'0 '+bar+' '+gm.toFixed(2)+' g/t · cokelat = tanpa ore':
+   EC==='kadarg'?'0 '+bar+' '+gm.toFixed(2)+' g/t · abu = tanpa ore':
    EC==='ore'?[0,1,2,3].map(k=>sw(MBQ[k],gtShort(om*k/4)+'–'+gtShort(om*(k+1)/4))).join('')+'t ore '+sw(MBW,'tanpa ore'):
    EC==='sr'?'SR '+MBSR.map((q,k)=>sw(q[1],(k?'':'< ')+(k?(MBSR[k-1][0]+(q[0]===Infinity?'+':'–'+q[0])):q[0]))).join('')+sw('#5c4033','tanpa ore'):
    EC==='ukls'?esc(ua)+': '+ufRules(ua).map(r=>sw(r.c,ufLab(r))).join('')+sw(MBW,ufBawah(ua))+' · rata-rata tertimbang tonase blok':

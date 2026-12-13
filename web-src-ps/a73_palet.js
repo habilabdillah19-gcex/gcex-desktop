@@ -15,6 +15,7 @@
  const HANGAT=['#D9D6CC','#EDEBE5','#F8F6F1'];
  const PAL=[
   {k:'dasar',nm:'Dasar (palet pertama Pit Studio)',c:{chrome:'#14234A',chrome2:'#22346A',chromeTx:'#E9EEF5',bar:'#EEF1F5',dock:'#FFFFFF',line:'#D3D9E2',accent:'#1D5FD1',accent2:'#1D5FD1',btn:'#1D5FD1',sel:'#E8F0FD',sub:'#5D6878'},bg:['#DFE6F0','#EEF2F7','#FFFFFF']},
+  {k:'industri',nm:'Industri (grafit netral + satu aksen oker)',c:{chrome:'#22272E',chrome2:'#343B44',chromeTx:'#E6E8EB',bar:'#E8EAEC',dock:'#F3F4F5',line:'#C9CDD2',accent:'#9A620C',accent2:'#5A6068',sel:'#F1E4C8',sub:'#565C64'},bg:['#D5D8DC','#E6E8EA','#F6F7F8']},
   {k:'malakit',nm:'Malakit',c:{chrome:'#14322F',chromeTx:'#E4EFEC',bar:'#F3F1EC',dock:'#FAF8F4',line:'#D5D0C6',accent:'#1E8C6E',accent2:'#B8692E',sel:'#D7EDE5',sub:'#5C6660'},vp:'#EEF1EE'},
   {k:'oksida',nm:'Oksida',c:{chrome:'#262321',chromeTx:'#F1ECE6',bar:'#F4F1ED',dock:'#FBF9F6',line:'#D8D1C8',accent:'#C4571E',accent2:'#3F7D74',sel:'#F5E1D3',sub:'#665E57'},vp:'#F1EFEC'},
   {k:'kuarsa',nm:'Kuarsa-Emas',c:{chrome:'#1F2328',chromeTx:'#ECEDEF',bar:'#F2F2F0',dock:'#FAFAF8',line:'#D3D3CF',accent:'#A88412',accent2:'#4A6B8A',sel:'#F1E7C4',sub:'#5D6168'},vp:'#EFF0F0'},
@@ -34,7 +35,7 @@
    cache[k]=r;return r;};}
  const ASLI=new WeakMap();
  const bertema=s=>{if(s.id==='psPalBg')return false;if(ASLI.has(s))return true;const t=s.textContent||'';if(/#[0-9a-fA-F]{6}/.test(t)){ASLI.set(s,t);return true;}return false;};
- let PK='bawaan',tunda=false;try{PK=localStorage.getItem('psPalet')||'bawaan';}catch(_){}
+ let PK='industri',tunda=false;try{PK=localStorage.getItem('psPalet')||'industri';}catch(_){}
  function bgP(P){if(P.bg)return P.bg;const c=P.c,vp=P.vp||c.dock;return [mix(vp,c.line,0.55),mix(vp,c.line,0.2),mix(vp,'#FFFFFF',0.45)];}
  function latar(P){let s=document.getElementById('psPalBg');if(P.bawaan){if(s)s.remove();return;}const B=bgP(P);if(!s){s=document.createElement('style');s.id='psPalBg';}
   s.textContent='body.shx #cv{background:linear-gradient('+B[0]+','+B[1]+' 55%,'+B[2]+')!important}';document.body.appendChild(s);}
@@ -45,7 +46,7 @@
  const mo=new MutationObserver(ms=>{if(tunda||PK==='bawaan')return;for(const m of ms)for(const n of m.addedNodes)if(n.tagName==='STYLE'&&n.id!=='psPalBg'&&bertema(n)){terapkan(PK);return;}});
  const menu=()=>[{hd:'Palet warna antarmuka'}].concat(PAL.map((p,i)=>{const c=target(p);return {t:(i+1)+'. '+p.nm,ic:'',on:()=>p.k===PK,fn:()=>terapkan(p.k),tip:'Bingkai '+c.chrome+' · aksen '+c.accent+' · panel '+c.dock};}),['-',{hd:'Warna data (topo, blok, kadar) tidak berubah'}]);
  function tombolMenu(){if(document.getElementById('mbpal'))return;const ms=[...document.querySelectorAll('.shm')].find(m=>/^Tampilan|^View|^Vista/.test(m.querySelector('.shmt').textContent.trim()));if(!ms)return;const p=ms.querySelector('.shmp');
-  const b=document.createElement('button');b.id='mbpal';b.className='mbb';b.textContent='◐ Palet warna';b.title='Ganti palet warna antarmuka (10 pilihan) — warna data tidak berubah';b.onclick=()=>cmOpen(b,menu());
+  const b=document.createElement('button');b.id='mbpal';b.className='mbb';b.textContent='◐ Palet warna';b.title='Ganti palet warna antarmuka (11 pilihan) — warna data tidak berubah';b.onclick=()=>cmOpen(b,menu());
   const ref=[...p.children].find(e=>/Tata letak|Layout|Diseño/.test(e.textContent)&&e.classList.contains('shcap'));if(ref)p.insertBefore(b,ref);else p.appendChild(b);
   try{if(typeof CASC_ID!=='undefined'&&!CASC_ID.includes('mbpal'))CASC_ID.push('mbpal');}catch(_){}}
  window.__PS3=window.__PS3||{};window.__PS3.pal={list:()=>PAL.map(p=>({k:p.k,nm:p.nm,c:target(p)})),set:terapkan,get:()=>PK,kontras};

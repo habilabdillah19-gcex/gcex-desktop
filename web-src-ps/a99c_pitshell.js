@@ -16,7 +16,7 @@ function pshDraw(){if(!G.psh){G.psh=new THREE.Group();W.add(G.psh);}clr(G.psh);c
  for(let k=0;k<nz;k++){const z=g.zb+k*H+0.2,o=k*A;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){if(!M[o+j*nx+i])continue;const x=g.x0+i*B,y=g.y0+j*B;
   if(i===0||!M[o+j*nx+i-1])P.push([x,y,z],[x,y+B,z]);if(i===nx-1||!M[o+j*nx+i+1])P.push([x+B,y,z],[x+B,y+B,z]);if(j===0||!M[o+(j-1)*nx+i])P.push([x,y,z],[x+B,y,z]);if(j===ny-1||!M[o+(j+1)*nx+i])P.push([x,y+B,z],[x+B,y+B,z]);}}
  if(!P.length)return;const pos=new Float32Array(P.length*3);P.forEach((p,i)=>{const v=V(p[0],p[1],p[2]);pos[i*3]=v.x;pos[i*3+1]=v.y;pos[i*3+2]=v.z;});
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));G.psh.add(Object.assign(new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:'#ae3ec9',depthTest:false,transparent:true,opacity:0.85})),{renderOrder:8}));}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));G.psh.add(Object.assign(new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:'#111111',depthTest:false})/* 14 Des 2026: hitam tegas (dulu ungu transparan, bentrok dengan viridis) */),{renderOrder:8}));}
 function pshPolyInfo(){let A=0;if(PSH.poly)for(const r of PSH.poly)A+=Math.abs(cArea(r));$('pshpi').innerHTML=PSH.poly?'Poligon area: '+PSH.poly.length+' bagian · '+nf(A)+' m²':'';}
 $('pshpg').onclick=()=>{if(!ED){alert('Impor pit atau pakai hasil Desain baru dulu.');return;}const zf=pshFloorZ();
  digStart('poly',ring=>{const P=cClean(ClipperLib.Clipper.SimplifyPolygons([toC(ring)],ClipperLib.PolyFillType.pftNonZero));PSH.poly=PSH.poly&&PSH.poly.length?cUnion(PSH.poly,P):P;pshPolyInfo();pshDraw();});

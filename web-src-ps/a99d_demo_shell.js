@@ -25,7 +25,7 @@ try{DMCH.push({id:'W',nm:'Optimasi pit shell: poligon area, parameter, tabel she
  for(const [id,v] of [['pshang','45'],['pshw','25'],['pshsr','4'],['pshlv','1'],['pshb','10'],['pshd','40']])await dmIsi(id,v);
  /* 8. hitung */
  await dmCap(S+' 8','Hitung shell','Pencarian lantai pushback (logika kajian Z4): tiap RL & tiap komponen lantai dicoba dengan min-cut.');await dmClick('#pshgo');await tunggu();
- await dmCap(S+' 8','Membaca tabel kandidat lantai','Baris tebal = nilai terbesar dengan SR di bawah batas; garis ungu = shell bertangga di 3D.');lihat('pshres');await dW(500);await dmPoint('#pshres');await dmCam(VW,1400);await dmOrbit(60,2600);
+ await dmCap(S+' 8','Membaca tabel kandidat lantai','Baris tebal = nilai terbesar dengan SR di bawah batas; garis hitam = shell bertangga di 3D.');lihat('pshres');await dW(500);await dmPoint('#pshres');await dmCam(VW,1400);await dmOrbit(60,2600);
  /* 9. bandingkan shell */
  const R0=window.__PS3.shell.sum();
  if(R0&&R0.best>=0){const kecil=R0.kand.findIndex((s,k)=>k!==R0.best);if(kecil>=0){await dmCap(S+' 9','Bandingkan kandidat lantai lain','Klik baris lain: lantai di RL berbeda memberi bentuk, tonase dan SR berbeda.');dmWin('edw7');

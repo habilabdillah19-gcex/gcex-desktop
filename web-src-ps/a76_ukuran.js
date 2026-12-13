@@ -3,7 +3,7 @@
       → tiap bar bagian (Umum, tiap objek di tab Data) bisa dilipat (klik bar; ▾/▸; diingat); kepala halaman di Properti
         (Pit Schedule, Desain baru › …, jendela edit) diklik = isi halaman dilipat.
    2) "Ukuran tulisan juga bisa diatur oleh user agar tercipta ruang yang lebih luas"
-      → Tampilan → Ukuran tulisan ▸ (85 / 92 / 100 / 110 / 120 %): menu, bilah alat, Project Tree, Properti, status bar ikut
+      → Tampilan → Ukuran tulisan ▸ (90 / 100 / 110 / 125 / 135 / 150 %, sejak 0.1.28): menu, bilah alat, Project Tree, Properti, status bar ikut
         mengecil/membesar (panel ikut menyempit → ruang 3D lebih luas). Diingat per komputer (psFz). */
 (function(){const st=document.createElement('style');st.textContent=`
 #pgw .pgs,#pgd .pgs{cursor:pointer;user-select:none}#pgw .pgs::before,#pgd .pgs>span::before{content:"▾";display:inline-block;width:12px;color:#6c757d;font-size:10px}
@@ -26,7 +26,7 @@ document.addEventListener('click',e=>{const s=e.target.closest&&e.target.closest
 {const _a=pgDraw;pgDraw=function(){const r=_a.apply(this,arguments);try{pgcApply($('pgb'));const h=$('pgh');if(h){h.onclick=null;h.style.cursor='default';h.title='';}const w=$('pgw');if(w)w.classList.remove('cl');}catch(_){}return r;};}
 {const _b=pgdDraw;pgdDraw=function(){const r=_b.apply(this,arguments);try{pgcApply($('pgd'));}catch(_){}return r;};}
 /* ---------- 2. ukuran tulisan ---------- */
-const FZ={v:100,opt:[[85,'Kecil'],[92,'Agak kecil'],[100,'Normal'],[110,'Besar'],[120,'Sangat besar']]};try{FZ.v=+localStorage.getItem('psFz')||100;}catch(_){}
+const FZ={v:100,opt:[[90,'Kecil'],[100,'Normal'],[110,'Besar'],[125,'Lebih besar'],[135,'Sangat besar'],[150,'Terbesar']]};try{FZ.v=+localStorage.getItem('psFz')||100;}catch(_){}
 function fzSet(v){FZ.v=FZ.opt.some(o=>o[0]===v)?v:100;try{localStorage.setItem('psFz',String(FZ.v));}catch(_){}const b=document.body;if(FZ.v===100){delete b.dataset.fz;b.style.removeProperty('--ps-fz');}else{b.dataset.fz=FZ.v;b.style.setProperty('--ps-fz',String(FZ.v/100));}
  try{shLayout();}catch(_){}setTimeout(()=>{try{shLayout();tbFit();lgPlace();}catch(_){}},60);}
 function fzMenu(){return [{hd:'Ukuran tulisan antarmuka'}].concat(FZ.opt.map(o=>({t:o[1]+' · '+o[0]+'%',on:()=>FZ.v===o[0],fn:()=>fzSet(o[0])})),['-',{hd:'Lebih kecil = ruang 3D lebih luas'}]);}

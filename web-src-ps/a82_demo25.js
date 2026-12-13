@@ -35,10 +35,11 @@ DMCH.push({id:'O',nm:'Antarmuka baru: cascade, Properti ala Ore Works, palet, la
   const tb=document.querySelector('#side>.shph>.tabx');if(tb){await dmClick(tb);await dW(1800);await dmShot('O04_tab_data',['#pgd']);const t0=document.querySelector('#side>.shph>.tab0');await dmClick(t0);await dW(600);}});
 
  /* ---- 3. palet & ukuran tulisan ---- */
- await guard(async()=>{await dmCap('O · Tampilan','Palet warna & ukuran tulisan','Tampilan → Palet warna ▸ (10 palet seperti Ore Works; warna data tidak berubah) dan Ukuran tulisan ▸ (85–120 %; lebih kecil = ruang 3D lebih luas).');
+ await guard(async()=>{await dmCap('O · Tampilan','Palet warna & ukuran tulisan','Tampilan → Palet warna ▸ (10 palet seperti Ore Works; warna data tidak berubah) dan Ukuran tulisan ▸ (90–150 %; lebih kecil = ruang 3D lebih luas).');
+  const pal0=(()=>{try{return window.__PS3.pal.get();}catch(_){return 'industri';}})();
   for(const nm of ['Malakit','Oksida','Hitam-putih']){await openMenu('Tampilan');await fly('mbpal',nm);closeAll();await dW(1500);}
-  await dmShot('O05_palet');await openMenu('Tampilan');await fly('mbpal','aksen Pit Studio');closeAll();try{window.__PS3.pal.set('bawaan');}catch(_){}await dW(800);
-  await openMenu('Tampilan');await fly('mbfz','85%');closeAll();await dW(1800);await dmShot('O06_ukuran_tulisan');await openMenu('Tampilan');await fly('mbfz','100%');closeAll();try{fzSet(100);}catch(_){}await dW(700);});
+  await dmShot('O05_palet');await openMenu('Tampilan');await fly('mbpal',pal0==='industri'?'Industri':'aksen Pit Studio');closeAll();try{window.__PS3.pal.set(pal0);}catch(_){}await dW(800);
+  await openMenu('Tampilan');await fly('mbfz','90%');closeAll();await dW(1800);await dmShot('O06_ukuran_tulisan');await openMenu('Tampilan');await fly('mbfz','100%');closeAll();try{fzSet(100);}catch(_){}await dW(700);});
 
  /* ---- 4. Legenda ---- */
  await guard(async()=>{await dmCap('O · Tampilan','Legenda di pojok 3D','Seperti Ore Works: seret kepalanya untuk memindah, – memperkecil jadi strip, ✕ menutup; tombol Legenda di bilah alat menampilkannya lagi.');

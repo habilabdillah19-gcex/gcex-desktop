@@ -51,6 +51,21 @@ dan video (`rec2.py`, `runrec30.sh`).
 - `#dmoList` dibangun ulang oleh `dmListe()` lewat `setTimeout(…,0)` sesudah semua modul (dulu hanya A–N); tombol Menu =
   `dmoPerkenalan()` (entri DMCH sementara). Uji kasus 14.
 
+## 0.1.29 (14 Des 2026): tampilan "Industri", aksesibilitas, kartu demo ringkas, viridis
+- Palet **Industri** (grafit netral + satu aksen oker `#9A620C`) = bawaan baru (`a73_palet.js`); palet lama tetap di Tampilan → Palet warna.
+  Gaya khusus palet ini di `a99e_industri.js` (aktif hanya bila `body[data-palet=industri]`).
+- Font **IBM Plex Sans + Mono** (OFL) ditanam base64 di `web-src-ps/lib/plex.css` (lisensi `lib/OFL-IBM-Plex.txt`), disisipkan `bangun_ps.py`.
+- Tree tanpa ikon per baris, lencana teks redup (angka = mono), chip Topo/Geotek & titik status bar dihapus; sel tabel berisi angka
+  otomatis `.n` (rata kanan, mono), header kolom angka ikut rata kanan.
+- `a99f_akses.js`: tree keyboard (role tree/treeitem), aria-label otomatis untuk tombol simbol & isian, Kurangi gerakan (`psRM`),
+  perbaikan zoom ganda panel Lapisan. Skala UI kini 90/100/110/125/135/150 % (`a76_ukuran.js`). Kontras: axe-core 0 pelanggaran WCAG AA.
+- `a99h_dmkartu.js`: kartu demo 300 px, hanya di area 3D (#cv, di atas status bar), pindah ke tempat kosong; warna ditulis rgb()
+  karena pemeta palet a73 menggeser semua hex di `<style>`.
+- `a99g_i18n5.js` (dimuat sesudah a74): kamus EN/ES/SU Optimasi pit shell, demo W, palet, ukuran, Kurangi gerakan.
+- Kadar: `mbRamp`, `MBQ` → viridis, waste `MBW` abu; Block model 3D skema viridis/cividis (bawaan viridis); garis shell hitam pekat.
+- Demo bab O kini mengembalikan palet semula (dulu selalu ke 'bawaan').
+- Logo kiri atas: pit putih tanpa kotak latar.
+
 ## 0.1.27 (12 Des 2026): Optimasi pit shell = mesin Pit Shell Optimization
 - Backend `gcex_backend/pitshell.py`: agregasi blok → voxel kubus, `model_dari_voxel` (frac = ore/(B³·SG), grade = logam/ore), lalu
   paket `tools/pitshell` (`pola_lereng`, `siapkan` = Pemecah + larang tepi, `cari_lantai` dengan `ParamLantai.simpan_mask=True`).
@@ -76,7 +91,7 @@ dan video (`rec2.py`, `runrec30.sh`).
 - Belum: poligon area & hasil shell belum disimpan di project; ekspor shell ke STR/DTM belum ada (desain hasil sudah bisa diekspor).
 
 ## Uji regresi CI (aturan 5 Des 2026)
-`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 17 kasus (17 sejak 0.1.27: ekspor shell + simpan/buka; 15–16 sejak 0.1.26: optimasi pit shell rugi / untung → desain; kuncian Grade di 4 tanggal mulai; 13–14 sejak 0.1.25: tombol Demo semua bab; demo video bab V tidak mengubah data pengguna; 9–12 sejak 0.1.23: berkas masukan aneh, project rusak, log galat, cadangan otomatis): aplikasi
+`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 20 kasus (18–20 sejak 0.1.29: tampilan Industri + aksesibilitas, kartu demo + kamus, skala warna kadar; 17 sejak 0.1.27: ekspor shell + simpan/buka; 15–16 sejak 0.1.26: optimasi pit shell rugi / untung → desain; kuncian Grade di 4 tanggal mulai; 13–14 sejak 0.1.25: tombol Demo semua bab; demo video bab V tidak mengubah data pengguna; 9–12 sejak 0.1.23: berkas masukan aneh, project rusak, log galat, cadangan otomatis): aplikasi
 kosong + cap versi, impor 2 topografi sintetis, Rainbow (volume galian silinder), catchment 2 cekungan + poligon + DXF + hapus titik,
 ortofoto + world file, simpan → buka project identik, jadwal otomatis (kuncian Grade / oks, arah Utara vs Selatan; memakai demo bab O),
 jendela di dalam area 3D. Setiap perbaikan bug / fitur baru Pit Studio WAJIB menambah kasus di skrip itu.
