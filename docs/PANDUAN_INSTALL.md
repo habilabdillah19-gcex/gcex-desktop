@@ -6516,3 +6516,9 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - Block model yang blok-bloknya sudah seukuran sub-blok minimum memberi hasil yang sama persis dengan versi sebelumnya.
 - **Saran:** cocokkan satu bulan (mis. Oktober) dengan laporan Surpac sebelum memakai angka baru untuk rekonsiliasi.
 - Pembaca string Surpac baru untuk desain bulanan: nomor string dan kolom deskripsi ikut terbaca (dipakai modul Mine Design Accuracy berikutnya).
+
+## 375. Pit Shell Optimization 0.1.8 — block model .mdl, Lengkapi grid
+
+- **Impor `.mdl` Surpac**: Berkas → Impor → *Block model (CSV / .mdl)…* (atau parameter *Sumber data = Impor block model*, lalu pilih berkas `.mdl`). Hanya `.mdl` Version 4.0 yang didukung (sama dengan GC-Ex). Semua atribut numerik menjadi kolom; pilih kolom kadar (dan densitas) di bagian pemetaan kolom. Model bersub-blok diseragamkan otomatis (dicatat di Catatan proses). Maksimum 2 juta blok: potong dulu (RL / pit / topografi) di GC-Ex bila lebih besar.
+- **Lengkapi grid di luar data** (sumber CSV / .mdl): model biasanya hanya memuat selubung bijih sehingga shell terpotong di tepi model. Pilih *Ya*, atur perluasan horizontal (m), ke bawah dan ke atas (jumlah blok); wilayah yang digambar ikut dicakup. Blok baru **tidak diestimasi**: kadarnya 0 (limbah).
+- **Ekspor block model**: Berkas → Ekspor shell terpilih → *Block model + shell (.mdl Surpac)*. Atribut: `kadar`, `dens`, `shell` (nomor shell terkecil yang memuat blok, 0 = di luar), `pilih` (1 = di dalam shell terpilih). Hanya blok di bawah topografi.
