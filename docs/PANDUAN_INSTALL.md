@@ -6488,3 +6488,10 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - **Impor `.mdl` Surpac**: Berkas → Impor → *Block model (CSV / .mdl)…* (atau parameter *Sumber data = Impor block model*, lalu pilih berkas `.mdl`). Hanya `.mdl` Version 4.0 yang didukung (sama dengan GC-Ex). Semua atribut numerik menjadi kolom; pilih kolom kadar (dan densitas) di bagian pemetaan kolom. Model bersub-blok diseragamkan otomatis (dicatat di Catatan proses). Maksimum 2 juta blok: potong dulu (RL / pit / topografi) di GC-Ex bila lebih besar.
 - **Lengkapi grid di luar data** (sumber CSV / .mdl): model biasanya hanya memuat selubung bijih sehingga shell terpotong di tepi model. Pilih *Ya*, atur perluasan horizontal (m), ke bawah dan ke atas (jumlah blok); wilayah yang digambar ikut dicakup. Blok baru **tidak diestimasi**: kadarnya 0 (limbah).
 - **Ekspor block model**: Berkas → Ekspor shell terpilih → *Block model + shell (.mdl Surpac)*. Atribut: `kadar`, `dens`, `shell` (nomor shell terkecil yang memuat blok, 0 = di luar), `pilih` (1 = di dalam shell terpilih). Hanya blok di bawah topografi.
+
+## 372. Pit Shell Optimization 0.1.9 — Block model konseptual dari bor
+
+- Untuk area yang belum punya block model atau wireframe: sumber **Data proyek** → grup **Block model konseptual** → *Dipakai*. Isi collar dan assay bor (GC dan/atau EXP), topografi, lalu jalankan optimasi. Wireframe dan block model lain **tidak diperlukan** dan tidak digabungkan dengannya.
+- Kadar subcell diestimasi IDW dari sampel; subcell berkadar ≥ **cut-off selubung bijih** dan memiliki sedikitnya **minimum sampel** dalam **jarak pengaruh maksimum** menjadi selubung bijih, sisanya limbah. Perbesar jarak pengaruh untuk selubung yang lebih lebar, naikkan cut-off untuk selubung yang lebih ketat. Grid otomatis mengikuti sebaran sampel ditambah buffer.
+- Ini model **konseptual**: kuat-lemahnya bergantung pada jarak antar bor. Gunakan untuk skenario awal / ide pit, bukan pengganti estimasi sumberdaya.
+- Vein konseptual dan Block model konseptual dapat dipakai bersamaan; keduanya berdiri sendiri dan, bila hanya satu dipakai, tidak butuh wireframe.

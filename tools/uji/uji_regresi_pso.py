@@ -17,6 +17,7 @@ Kasus:
        uji_3d.py               viewport 3D WebGL 2: lapisan, jumlah blok ore, orbit / geser / zoom / pandangan awal, eksagerasi, pilihan shell, pit & wilayah, latar, bahasa Inggris (0.1.5)
        uji_npv.py              Jadwal & NPV: rumus arus kas, NPV terbaik / terburuk = hitungan Python independen, isian tanpa optimasi ulang, sensitivitas, CSV, .owproj, pushback, bahasa Inggris (0.1.6)
        uji_mdl.py              Impor .mdl Surpac (pembaca GC-Ex), sub-blok, Lengkapi grid, ekspor .mdl (dibaca ulang pembaca Python backend GC-Ex), .owproj (0.1.8)
+       uji_kbm.py              Block model konseptual dari bor (tanpa wireframe / block model): kadar & selubung tiap blok = IDW Python independen, shell, .owproj, bahasa Inggris (0.1.9)
 
 Pakai : python tools/uji/uji_regresi_pso.py [--html path/ke/index.html] [--cepat]
         --cepat hanya menjalankan A, B dan uji_owproj.py.
@@ -30,7 +31,7 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 HTML = pathlib.Path(sys.argv[sys.argv.index('--html') + 1] if '--html' in sys.argv else REPO / 'app-pso' / 'index.html').resolve()
 CEPAT = '--cepat' in sys.argv
 KROM = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
-SKRIP = ['uji_optimasi.py', 'uji_data_proyek.py', 'uji_vein_komposit.py', 'uji_pushback_ekspor.py', 'uji_owproj.py', 'uji_demo.py', 'uji_wilayah_digitasi.py', 'uji_tampilan.py', 'uji_3d.py', 'uji_npv.py', 'uji_mdl.py']
+SKRIP = ['uji_optimasi.py', 'uji_data_proyek.py', 'uji_vein_komposit.py', 'uji_pushback_ekspor.py', 'uji_owproj.py', 'uji_demo.py', 'uji_wilayah_digitasi.py', 'uji_tampilan.py', 'uji_3d.py', 'uji_npv.py', 'uji_mdl.py', 'uji_kbm.py']
 if CEPAT:
     SKRIP = ['uji_owproj.py']
 
