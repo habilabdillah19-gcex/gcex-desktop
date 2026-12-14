@@ -6482,3 +6482,9 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - Untuk memperluas viewport, tutup **project tree** dengan tombol paling kiri di bilah alat, tombol « di kepala panel, atau **Ctrl+B**; tutup panel **properti & data** dengan tombol paling kanan, tombol » di kepala panel, atau **Ctrl+Shift+B**. Tekan lagi untuk membuka. Status panel diingat saat aplikasi dibuka kembali.
 - Menu **Tampilan → Project tree / Panel properti & data** kini benar-benar melebarkan viewport (sebelumnya viewport malah menyempit).
 - **Demo terpandu** memperagakan fitur tampilan terbaru: menutup / membuka panel, bahasa EN ↔ ID, latar grafik dan tema; mode presentasi (Ctrl+Shift+F) dan layar penuh (F11) disebut di kartunya. Kecepatan demo diatur dengan **Laju** di kartu atau tombol + / −.
+
+## 371. Pit Shell Optimization 0.1.8 — block model .mdl, Lengkapi grid
+
+- **Impor `.mdl` Surpac**: Berkas → Impor → *Block model (CSV / .mdl)…* (atau parameter *Sumber data = Impor block model*, lalu pilih berkas `.mdl`). Hanya `.mdl` Version 4.0 yang didukung (sama dengan GC-Ex). Semua atribut numerik menjadi kolom; pilih kolom kadar (dan densitas) di bagian pemetaan kolom. Model bersub-blok diseragamkan otomatis (dicatat di Catatan proses). Maksimum 2 juta blok: potong dulu (RL / pit / topografi) di GC-Ex bila lebih besar.
+- **Lengkapi grid di luar data** (sumber CSV / .mdl): model biasanya hanya memuat selubung bijih sehingga shell terpotong di tepi model. Pilih *Ya*, atur perluasan horizontal (m), ke bawah dan ke atas (jumlah blok); wilayah yang digambar ikut dicakup. Blok baru **tidak diestimasi**: kadarnya 0 (limbah).
+- **Ekspor block model**: Berkas → Ekspor shell terpilih → *Block model + shell (.mdl Surpac)*. Atribut: `kadar`, `dens`, `shell` (nomor shell terkecil yang memuat blok, 0 = di luar), `pilih` (1 = di dalam shell terpilih). Hanya blok di bawah topografi.

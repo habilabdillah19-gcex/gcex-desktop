@@ -5,6 +5,7 @@
 
 Sumber tunggal = prototipe-pso/Pit_Shell_Optimization.html. Satu-satunya perubahan: cap versi
 window.GCEX_VER = builder-pso.json extraMetadata.version, disisipkan tepat sesudah <head>.
+Blok pembaca .mdl (<!--MDL-AWAL-->…<!--MDL-AKHIR-->) harus sama dengan hasil web-src-pso/sisip_mdl.py (dirakit dari sumber GC-Ex).
 """
 import json
 import sys
@@ -22,6 +23,10 @@ def bangun() -> str:
         raise SystemExit("sumber tidak boleh memuat cap GCEX_VER")
     if s.count("<head>") != 1:
         raise SystemExit("tag <head> tidak ditemukan tepat satu kali di sumber")
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import sisip_mdl
+    if sisip_mdl.terapkan(s) != s:
+        raise SystemExit("blok pembaca .mdl di sumber tidak sama dengan hasil rakitan GC-Ex. Jalankan: python web-src-pso/sisip_mdl.py")
     return s.replace("<head>", "<head>\n<script>window.GCEX_VER='%s';</script>" % ver, 1)
 
 
