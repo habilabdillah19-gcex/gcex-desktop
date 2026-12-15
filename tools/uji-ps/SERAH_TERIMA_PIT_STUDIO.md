@@ -51,6 +51,20 @@ dan video (`rec2.py`, `runrec30.sh`).
 - `#dmoList` dibangun ulang oleh `dmListe()` lewat `setTimeout(…,0)` sesudah semua modul (dulu hanya A–N); tombol Menu =
   `dmoPerkenalan()` (entri DMCH sementara). Uji kasus 14.
 
+## 0.1.39 (15 Des 2026): blok induk octree + pembaca .str rinci (umpan balik Mine Design Accuracy)
+- `a36_gt.js`: `gtSubMin` (ukuran sub-blok minimum di jendela baca), `gtSubN`, `gtSubBesar`, `gtEachSub` — blok lebih besar dari minimum
+  dipecah; tiap sub-blok dinilai dari pusatnya (topografi / desain / poligon / kotak jadwal / bench). Dipakai `gtDesign`, `gtPhase`,
+  `gtTopo` (a108) dan cadangan blok tambang (a40). Mode proporsional TIDAK diubah (masih `pxFrac` n × n kolom).
+  JANGAN memberi nama `gtBig`: sudah dipakai a38 (jendela laporan besar).
+- `gtEnsure`: kotak AOI diperlebar min(64 m, ½ blok akar) — pembaca .mdl menyaring menurut pusat blok terhadap kotak AOI.
+- `a109_str_rinci.js`: `strReadRinci(buf,nm)` → `[{sn,p,d}]` (nomor string + deskripsi, teks & biner record panjang berubah-ubah).
+  `strRead` / `topoParse` / `topoBin` lama tidak diubah.
+- **Ditunda ke sesi modul MDA (keputusan pemilik 15 Des 2026):** pembaca .str baru di backend Python. `backend/gcex_backend/core_topo.py`
+  `parse_str` (biner) mengira record selalu 29 byte → salah pada berkas berdeskripsi. Fungsi baru (mis. `parse_str_rinci`) meniru
+  `strRinciBin`: cari awal record & urutan byte, record = int32 sn, 3 × float64 (Y, X, Z), teks deskripsi diakhiri 0. Backend ikut terkemas di
+  installer Block Model, Drillhole, DB-Ex dan Pit Studio: menambahnya menaikkan versi keempatnya. Data uji: `tulis_str_rinci()` di
+  `tools/uji/uji_regresi_ps.py`.
+
 ## 0.1.38 (15 Des 2026): gabungan 0.1.30–0.1.37, tampilan Solid + animasi alat, laporan BM di bawah topografi
 - 0.1.30–0.1.37 dikembangkan di luar repo (HTML tunggal); modul dipecah kembali ke `web-src-ps/` lewat `PS_SRCMAP`, urutan di `bangun_ps.py`.
   Modul baru: `a100_shell2` (shell bersarang/RF, lereng geotek, biaya per kedalaman, desain lantai/pushback, permukaan shell `#pshvw`),
@@ -102,7 +116,7 @@ dan video (`rec2.py`, `runrec30.sh`).
 - Belum: poligon area & hasil shell belum disimpan di project; ekspor shell ke STR/DTM belum ada (desain hasil sudah bisa diekspor).
 
 ## Uji regresi CI (aturan 5 Des 2026)
-`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 22 kasus (21–22 sejak 0.1.38: klik blok tampilan Solid tidak terhalang topografi, laporan BM di bawah topografi + poligon; kasus 7 arah memakai strategi Titik muat dinamis, kasus 15 memeriksa garis hitam dan desain ulang/pushback; 18–20 sejak 0.1.29: tampilan Industri + aksesibilitas, kartu demo + kamus, skala warna kadar; 17 sejak 0.1.27: ekspor shell + simpan/buka; 15–16 sejak 0.1.26: optimasi pit shell rugi / untung → desain; kuncian Grade di 4 tanggal mulai; 13–14 sejak 0.1.25: tombol Demo semua bab; demo video bab V tidak mengubah data pengguna; 9–12 sejak 0.1.23: berkas masukan aneh, project rusak, log galat, cadangan otomatis): aplikasi
+`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 24 kasus (23–24 sejak 0.1.39: blok induk octree dipecah ke sub-blok minimum, pembaca .str rinci; 21–22 sejak 0.1.38: klik blok tampilan Solid tidak terhalang topografi, laporan BM di bawah topografi + poligon; kasus 7 arah memakai strategi Titik muat dinamis, kasus 15 memeriksa garis hitam dan desain ulang/pushback; 18–20 sejak 0.1.29: tampilan Industri + aksesibilitas, kartu demo + kamus, skala warna kadar; 17 sejak 0.1.27: ekspor shell + simpan/buka; 15–16 sejak 0.1.26: optimasi pit shell rugi / untung → desain; kuncian Grade di 4 tanggal mulai; 13–14 sejak 0.1.25: tombol Demo semua bab; demo video bab V tidak mengubah data pengguna; 9–12 sejak 0.1.23: berkas masukan aneh, project rusak, log galat, cadangan otomatis): aplikasi
 kosong + cap versi, impor 2 topografi sintetis, Rainbow (volume galian silinder), catchment 2 cekungan + poligon + DXF + hapus titik,
 ortofoto + world file, simpan → buka project identik, jadwal otomatis (kuncian Grade / oks, arah Utara vs Selatan; memakai demo bab O),
 jendela di dalam area 3D. Setiap perbaikan bug / fitur baru Pit Studio WAJIB menambah kasus di skrip itu.

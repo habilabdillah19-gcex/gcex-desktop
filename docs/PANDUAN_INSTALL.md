@@ -6509,3 +6509,10 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - **Jadwal otomatis** memakai strategi **Kejar ore** sebagai bawaan (strategi lama: *Titik muat dinamis*; baru: Pusat / Tepi). Kuncian **Grade** tidak lagi berhenti di awal jadwal karena periode pengupasan, dan kadar periode akhir tidak lagi melonjak.
 - **Optimasi pit shell**: shell bersarang (Revenue Factor), lereng dari data geoteknik, biaya tambang per kedalaman, desain dari lantai shell atau sebagai pushback.
 - Project lama tetap terbuka seperti biasa.
+
+## 374. Pit Studio 0.1.39 — laporan block model tepat untuk blok induk besar
+
+- **Perbaikan penting:** block model Surpac bergaya octree menyimpan blok induk besar (mis. 48 × 48 × 24 m) di area yang seragam. Dulu blok seperti itu dinilai dari titik pusatnya saja, sehingga laporan desain bulanan bisa jauh meleset (contoh: 41.668 bcm terbaca dari ±96.850 bcm). Kini blok induk dipecah ke ukuran sub-blok terkecil di model, dan tiap sub-blok dinilai dari pusatnya — sama dengan Surpac. Berlaku untuk laporan desain, laporan di bawah topografi, batas poligon, Grade × Tonnage jadwal dan cadangan blok tambang.
+- Block model yang blok-bloknya sudah seukuran sub-blok minimum memberi hasil yang sama persis dengan versi sebelumnya.
+- **Saran:** cocokkan satu bulan (mis. Oktober) dengan laporan Surpac sebelum memakai angka baru untuk rekonsiliasi.
+- Pembaca string Surpac baru untuk desain bulanan: nomor string dan kolom deskripsi ikut terbaca (dipakai modul Mine Design Accuracy berikutnya).

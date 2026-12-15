@@ -22,14 +22,18 @@ async function gtTopo(){if(!GT.file)throw new Error('Muat block model .mdl dulu.
   const zt=fT?fT:(x,y)=>gridZ(TG,x,y),NEG=()=>-Infinity;let nExt=0;
   /* lolos: pusat di poligon (INSIDE / OUTSIDE), lalu pusat ≤ topografi (pusat blok: utuh) atau proporsi volume di bawah topografi (n × n kolom, rpsfrac.js) */
   const L=[];let bmin=1e18;
-  for(let b=0;b<m.n;b++){const x=m.x[b],y=m.y[b],cz=m.z[b],hz=m.sz[b]/2;if(x<x0-1e-6||x>x1+1e-6||y<y0-1e-6||y>y1+1e-6)continue;if(PG&&!inPG(x,y))continue;let f=1;
+  for(let b=0;b<m.n;b++){const x=m.x[b],y=m.y[b],cz=m.z[b],hz=m.sz[b]/2,ex=m.sx[b]/2,ey=m.sy[b]/2;if(x+ex<x0-1e-6||x-ex>x1+1e-6||y+ey<y0-1e-6||y-ey>y1+1e-6)continue;/* 0.1.39: tumpang-tindih menurut LUAS blok (blok induk) */
+   if(!prop&&gtSubBesar(m,b)){/* 0.1.39: blok induk octree → sub-blok minimum (a36 gtEachSub); bench dari pusat sub-blok */const W=new Map();let lx=NaN,ly=NaN,ok=false,z=NaN,inP=false,inD=false;
+    gtEachSub(m,b,(sx,sy,sz,w)=>{if(sx!==lx||sy!==ly){lx=sx;ly=sy;ok=!PG||inPG(sx,sy);if(ok){inP=true;z=zt(sx,sy);if(z===z)inD=true;else ok=false;}}if(!ok||sz>z)return;const kb=Math.floor(sz/Hb);W.set(kb,(W.get(kb)||0)+w);});
+    if(inP&&!inD)nExt++;for(const [kb,fw] of W){const zc=(kb+0.5)*Hb;L.push(b,fw,zc);if(zc<bmin)bmin=zc;}continue;}
+   if(PG&&!inPG(x,y))continue;let f=1;
    if(!prop){const z=zt(x,y);if(!(z===z)){nExt++;continue;}if(cz>z)continue;}
    else if(fT){f=pxFrac(fT,NEG,x,y,cz,m.sx[b],m.sy[b],m.sz[b]);if(!(f>0))continue;}
    else{const z=zt(x,y);if(!(z===z)){nExt++;continue;}const top=Math.min(z,cz+hz),bot=cz-hz;if(!(top>bot))continue;f=Math.min(1,(top-bot)/(2*hz));}
-   L.push(b,f);if(cz<bmin)bmin=cz;}
+   L.push(b,f,cz);if(cz<bmin)bmin=cz;}
   if(!L.length)throw new Error('Tidak ada blok model di bawah topografi'+(PG?(OUT?' di luar poligon batas.':' di dalam poligon batas.'):'.'));
   const kT=Math.ceil(zhi/Hb),NB=kT-Math.floor(bmin/Hb)+1,out=[],VO=[],XV=[];let nIn=0;
-  for(let q=0;q<L.length;q+=2){const b=L[q],f=L[q+1],cz=m.z[b];let sg=SGa?SGa[b]:GT.sgc;if(!(sg>=0))sg=GT.sgc;const g=Gr[b],bi=Math.max(0,Math.min(NB-1,kT-1-Math.floor(cz/Hb)));
+  for(let q=0;q<L.length;q+=3){const b=L[q],f=L[q+1],cz=L[q+2];let sg=SGa?SGa[b]:GT.sgc;if(!(sg>=0))sg=GT.sgc;const g=Gr[b],bi=Math.max(0,Math.min(NB-1,kT-1-Math.floor(cz/Hb)));
    out.push(bi,0,gtCls(g),m.sx[b]*m.sy[b]*m.sz[b]*sg*f,g,gtCat(SX?SX[b]:NaN),0);VO.push(m.sx[b]*m.sy[b]*m.sz[b]*f);gtExPush(XV,EX,b);nIn++;}
   GTV.set(out,VO);GTX.set(out,{nm:EX.nm,v:XV});GTC.set(out,gtCatNames());
   const B=[];for(let i=0;i<NB;i++){const top=(kT-i)*Hb;B.push({a:i,b:i,lab:'Bench RL '+schF(top,1)+' → '+schF(top-Hb,1)});}
@@ -61,5 +65,8 @@ try{window.__PS3=window.__PS3||{};window.__PS3.bmTopo={
   try{await gtDesign();}catch(e){return {err:e.message};}const R=GT.dres;let t=0,v=0;for(let i=0;i<R.out.length;i+=7)t+=R.out[i+3];for(const x of R.vol)v+=x;return {nIn:R.nIn,ton:t,vol:v,topo:!!R.topo,unc:R.unc||0,sum:$('gdsum').textContent};},
  /* hitung ulang terpisah: pusat blok ≤ TIN topografi, di luar segitiga = tidak dilaporkan; poligon (dalam) dari pusat blok */
  cek:poly=>{const m=GT.m,tp=TP.find(q=>q.on&&q.G)||TP.find(q=>q.G),f=pxTopoFn(tp);if(!m||!f)return null;let n=0,v=0,ext=0;for(let b=0;b<m.n;b++){if(poly&&!inPoly([m.x[b],m.y[b]],poly))continue;const z=f(m.x[b],m.y[b]);if(!(z===z)){ext++;continue;}if(m.z[b]>z)continue;n++;v+=m.sx[b]*m.sy[b]*m.sz[b];}return {n,vol:v,ext};},
+ /* permukaan di titik (x,y): [topografi, desain] seperti dipakai laporan (TIN presisi, atau raster bila mati); null = di luar cakupan */
+ zz:P=>{const tp=TP.find(q=>q.on&&q.G)||TP.find(q=>q.G);if(!tp)return null;const fT=pxTopoFn(tp)||((x,y)=>gridZ(tp.G,x,y)),D=schDes(),d=D.find(x=>x.id===($('gdds')||{}).value)||D[0],fD=d?(pxDesFn(d)||((x,y)=>gridZ(d.G,x,y))):null;
+  return P.map(([x,y])=>{const a=fT(x,y),b=fD?fD(x,y):NaN;return [a===a?a:null,b===b?b:null];});},
  topo:()=>{const tp=TP.find(q=>q.on&&q.G)||TP.find(q=>q.G);if(!tp)return null;const G=tp.G;return {x0:G.x0,y0:G.y0,x1:G.x0+(G.nx-1)*G.cell,y1:G.y0+(G.ny-1)*G.cell};},
  file:()=>!!GT.file,open:()=>{try{gtOpen(true);}catch(_){}return !!$('gdmd');}};}catch(_){}

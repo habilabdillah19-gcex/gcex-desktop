@@ -30,6 +30,9 @@ Kasus:
      (tutupan tembus pandang saat memilih)                                                    (fitur 0.1.38).
  22. Laporan block model tanpa desain (di bawah topografi) + batas poligon: sama dengan hitung ulang terpisah (pusat blok,
      di luar DTM tidak dilaporkan), dalam + luar poligon = total, cara desain tetap jalan     (fitur 0.1.38).
+ 23. Blok induk octree 48 x 48 x 24 m dipecah ke sub-blok minimum: laporan di bawah topografi, desain, poligon = hitung ulang
+     per sub-blok (bug 0.1.38: pusat blok induk diuji langsung, desain -33 %)                 (perbaikan 0.1.39).
+ 24. Pembaca .str rinci: nomor string + deskripsi, teks & biner; pembaca lama tetap           (fitur 0.1.39).
 Pakai : python tools/uji/uji_regresi_ps.py [--html path/ke/index.html] [--cepat]   (--cepat = lewati kasus 7)
 Keluar: 0 bila semua LULUS, 1 bila ada yang GAGAL. Tambahkan kasus setiap perbaikan bug / fitur baru Pit Studio.
 """
@@ -628,6 +631,144 @@ async def k22_laporan_bm_topo(ctx):
                 'proporsional_vol': pr.get('vol'), 'desain_nIn': de.get('nIn'), 'galat': er[:3]}
 
 
+def tulis_mdl_induk(nama):
+    """Block model Surpac .mdl (Version 4.0) sintetis bergaya octree: blok INDUK 48 x 48 x 24 m (level 2) memenuhi kotak
+    192 x 192 x 96 m di tengah area, kecuali satu blok induk terdalam yang dipecah habis menjadi sub-blok minimum 6 x 6 x 3 m
+    (level 5). Atribut au (induk 2,0; sub-blok 0,5) dan sg 2,5. Hasil: (path, daftar blok (pusat, ukuran), ukuran minimum)."""
+    L5, mn = 5, (6.0, 6.0, 3.0)
+    RT = tuple(v * 2 ** L5 for v in mn)
+    O = (EC - RT[0] / 2, NC - RT[1] / 2, 212.0)
+    i32, f64 = (lambda v: struct.pack('>i', v)), (lambda v: struct.pack('>d', v))
+    H = [b'### Block Model ###\nVersion 4.0\n', b'\0', nama.encode() + b'.mdl', b'\0', b'\0', bytes(12)]
+    for v in O + RT + RT:
+        H.append(f64(v))
+    H += [i32(0), i32(2)]
+    for n, d in (('au', 0.0), ('sg', 2.6)):
+        H += [n.encode(), b'\0', i32(0), i32(2), i32(2), f64(d), b'\0']
+    H.append(i32(0)); out = bytearray(b''.join(H)); B = []
+
+    def rec(lv, ix, iy, iz, au):
+        dg = ixb = 0
+        for l in range(1, lv + 1):
+            b = lv - l; d = (((ix >> b) & 1) << 2) | (((iy >> b) & 1) << 1) | ((iz >> b) & 1)
+            if l <= 3:
+                dg |= d << (3 * (l - 1))
+            else:
+                ixb |= d << (3 * (l - 4))
+        out.extend(struct.pack('>II', (ixb << 14) | (dg << 5) | lv, 0) + f64(au) + f64(2.5))
+        s = [RT[a] * 2.0 ** -lv for a in range(3)]
+        B.append(((O[0] + (ix + .5) * s[0], O[1] + (iy + .5) * s[1], O[2] + (iz + .5) * s[2]), s))
+    for ix in range(4):
+        for iy in range(4):
+            for iz in range(4):
+                if (ix, iy, iz) == (0, 0, 0):
+                    for jx in range(8):
+                        for jy in range(8):
+                            for jz in range(8):
+                                rec(5, jx, jy, jz, 0.5)
+                else:
+                    rec(2, ix, iy, iz, 2.0)
+    out += b'\xff' * 8 + bytes(16)
+    p = TMP / f'{nama}.mdl'; p.write_bytes(bytes(out)); return str(p), B, mn
+
+
+async def k23_blok_induk(ctx):
+    """Bug 0.1.38 (umpan balik Mine Design Accuracy): laporan block model menguji PUSAT blok induk octree (48 x 48 x 24 m) langsung,
+    sehingga blok induk yang terpotong permukaan dihitung utuh atau hilang utuh (contoh nyata: 41.668 bcm terbaca dari +-96.850 bcm).
+    Sekarang blok induk dipecah ke sub-blok minimum dan tiap sub-blok dinilai dari pusatnya (cara Surpac). Diperiksa terhadap hitung ulang
+    per sub-blok minimum di Python (permukaan dari aplikasi): mode di bawah topografi, mode desain (pit bertangga), batas poligon."""
+    pg, er = await buka(ctx)
+    await impor_topo(pg, tulis_str('topo_induk', lambda e, n: 290 + 0.04 * (e - E0 - 200)))
+    await pg.set_input_files('#epf', tulis_pit_kotak('pit_induk')); await tunggu(pg, '()=>__PS3.shell.floor()===260', 30)
+    mdl, B, mn = tulis_mdl_induk('bm_induk')
+    await pg.evaluate('()=>__PS3.bmTopo.open()'); await pg.set_input_files('#gtf', mdl)
+    if not await tunggu(pg, '()=>__PS3.bmTopo.file()', 30):
+        await pg.close(); return False, {'alasan': 'block model .mdl sintetis tidak termuat', 'galat': er[:3]}
+    kunci = lambda c, s, i, j: (round(c[0] - s[0] / 2 + (i + .5) * mn[0], 3), round(c[1] - s[1] / 2 + (j + .5) * mn[1], 3))
+    kol = sorted({kunci(c, s, i, j) for c, s in B for i in range(round(s[0] / mn[0])) for j in range(round(s[1] / mn[1]))})
+    Z = dict(zip(kol, await pg.evaluate('(p)=>__PS3.bmTopo.zz(p)', [list(k) for k in kol])))
+    poly = [[EC - 50, NC - 70], [EC + 60, NC - 70], [EC + 60, NC + 40], [EC - 50, NC + 40]]
+
+    def dalam(x, y):
+        c = False
+        for a in range(4):
+            (x1, y1), (x2, y2) = poly[a], poly[(a + 1) % 4]
+            if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+                c = not c
+        return c
+
+    def harap(mode, pol=False):
+        v = 0.0
+        for c, s in B:
+            nx, ny, nz = (round(s[a] / mn[a]) for a in range(3))
+            for i in range(nx):
+                for j in range(ny):
+                    k = kunci(c, s, i, j); zt, zd = Z[k]
+                    if zt is None or (pol and not dalam(*k)) or (mode == 'des' and zd is None):
+                        continue
+                    for q in range(nz):
+                        z = c[2] - s[2] / 2 + (q + .5) * mn[2]
+                        if z <= zt and (mode == 'topo' or z >= zd):
+                            v += mn[0] * mn[1] * mn[2]
+        return v
+    a = await pg.evaluate("()=>__PS3.bmTopo.run({md:'topo'})")
+    d = await pg.evaluate("()=>__PS3.bmTopo.run({md:'des'})")
+    p = await pg.evaluate("(p)=>__PS3.bmTopo.run({md:'topo',poly:p})", poly)
+    lama = await pg.evaluate('()=>__PS3.bmTopo.cek(null)')
+    hT, hD, hP = harap('topo'), harap('des'), harap('topo', True)
+    dekat = lambda x, y: x is not None and abs(x - y) <= 1e-6 * max(1.0, abs(y))
+    vd = d.get('vol') - d.get('unc', 0) if d.get('vol') is not None else None
+    ok = (not a.get('err') and not d.get('err') and not p.get('err') and dekat(a.get('vol'), hT) and dekat(vd, hD)
+          and dekat(p.get('vol'), hP) and hD > 0 and not er)
+    await pg.close()
+    return ok, {'di_bawah_topo_app_harap': [a.get('vol'), hT], 'desain_app_harap': [vd, hD], 'poligon_app_harap': [p.get('vol'), hP],
+                'cara_lama_pusat_induk': lama and lama.get('vol'), 'galat': er[:3] or [a.get('err'), d.get('err'), p.get('err')]}
+
+
+def tulis_str_rinci():
+    """Desain bulanan sintetis: string 1 (crest, deskripsi 2 kolom), dua string 8 (batas desain, satu berdeskripsi, satu tanpa),
+    lalu string 3 yang langsung menyusul string 8 tanpa record pemisah. Versi teks dan biner (record panjang berubah-ubah)."""
+    S = [(1, [(EC + i * 10, NC, 300 - i) for i in range(3)], ['crest', 'B300']),
+         (8, [(EC - 40, NC - 40, 260), (EC + 40, NC - 40, 260), (EC + 40, NC + 40, 260), (EC - 40, NC + 40, 260), (EC - 40, NC - 40, 260)], ['batas', 'SEP26', '']),
+         (8, [(EC - 20, NC - 20, 255), (EC + 20, NC - 20, 255), (EC + 20, NC + 20, 255), (EC - 20, NC - 20, 255)], []),
+         (3, [(EC, NC + 60, 270), (EC + 5, NC + 65, 271)], ['toe'])]
+    hd = 'desain_bulanan,15-Dec-26,uji pembaca rinci,'
+    T = [hd, '0, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000']
+    bb = bytearray((hd + '\n0, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000\n').encode('ascii'))
+    for k, (sn, P, D) in enumerate(S):
+        for x, y, z in P:
+            T.append(', '.join([str(sn), f'{y:.3f}', f'{x:.3f}', f'{z:.3f}'] + D))
+            bb += struct.pack('>i3d', sn, y, x, z) + ','.join(D).encode('ascii') + b'\0'
+        if k != 2:  # string 3 menyusul string 8 tanpa pemisah
+            T.append('0, 0.000, 0.000, 0.000,')
+            bb += struct.pack('>i3d', 0, 0, 0, 0) + b'\0'
+    T.append('0, 0.000, 0.000, 0.000, END')
+    bb += struct.pack('>i3d', 0, 0, 0, 0) + b'END\0'
+    harap = [{'sn': sn, 'n': len(P), 'd': [x for x in D if x]} for sn, P, D in S]
+    return '\r\n'.join(T).encode('ascii') + b'\r\n', bytes(bb), harap
+
+
+async def k24_str_rinci(ctx):
+    """Fitur 0.1.39 (umpan balik Mine Design Accuracy): pembaca .str BARU menyimpan nomor string (string 8 = batas desain) dan deskripsi
+    D1..Dn, untuk teks maupun biner berdeskripsi; segmen baru saat nomor string berganti. Pembaca lama tetap ada dan tetap
+    membaca koordinat yang sama (tidak diubah)."""
+    pg, er = await buka(ctx)
+    teks, biner, harap = tulis_str_rinci()
+    hasil = {}
+    for nm, b in (('desain.str', teks), ('desain_biner.str', biner)):
+        hasil[nm] = await pg.evaluate('([b,nm])=>__PS3.strRinci(b,nm)', [list(b), nm])
+    def cocok(r):
+        B = r['baru']
+        return (len(B) == len(harap) and all(s['sn'] == h['sn'] and len(s['p']) == h['n'] and all(d == h['d'] for d in s['d'])
+                                             for s, h in zip(B, harap))
+                and abs(B[1]['p'][0][0] - (EC - 40)) < 1e-6 and abs(B[1]['p'][0][1] - (NC - 40)) < 1e-6 and B[1]['p'][0][2] == 260)
+    lama_sama = all(sum(len(l) for l in r['lama']) == sum(h['n'] for h in harap) for r in hasil.values())
+    ok = all(cocok(r) for r in hasil.values()) and lama_sama and not er
+    await pg.close()
+    return ok, {nm: [(s['sn'], len(s['p']), s['d'][0] if s['d'] else None) for s in r['baru']] for nm, r in hasil.items()} | {
+        'lama_titik': [sum(len(l) for l in r['lama']) for r in hasil.values()], 'galat': er[:3]}
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
     TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
@@ -654,7 +795,9 @@ async def main():
                   ('19 kartu demo ringkas di area 3D kosong + kamus EN/ES/SU teks baru', lambda: k19_kartu_demo_kamus(ctx)),
                   ('20 skala warna kadar viridis/cividis, waste abu, angka tabel rata kanan mono', lambda: k20_skala_warna_kadar(ctx)),
                   ('21 tampilan Solid: klik blok tidak terhalang tutupan topografi', lambda: k21_solid_klik(ctx)),
-                  ('22 laporan block model di bawah topografi + batas poligon (aturan Surpac)', lambda: k22_laporan_bm_topo(ctx))]
+                  ('22 laporan block model di bawah topografi + batas poligon (aturan Surpac)', lambda: k22_laporan_bm_topo(ctx)),
+                  ('23 blok induk octree dipecah ke sub-blok minimum (di bawah topografi, desain, poligon)', lambda: k23_blok_induk(ctx)),
+                  ('24 pembaca .str rinci: nomor string + deskripsi (teks & biner)', lambda: k24_str_rinci(ctx))]
         for nm, fn in jalur:
             try:
                 r = await fn()
