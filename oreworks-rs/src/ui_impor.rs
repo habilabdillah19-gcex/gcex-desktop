@@ -154,7 +154,7 @@ pub(crate) fn berkas_permukaan(p: &std::path::Path) -> bool {
 }
 
 /// Waktu sekarang ISO-8601 UTC seperti `new Date().toISOString()`.
-fn waktu_iso() -> String {
+pub(crate) fn waktu_iso() -> String {
     let d = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
     let (s, ms) = (d.as_secs() as i64, d.subsec_millis());
     let (hari, det) = (s.div_euclid(86_400), s.rem_euclid(86_400));

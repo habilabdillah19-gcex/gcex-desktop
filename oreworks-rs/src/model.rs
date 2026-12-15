@@ -111,6 +111,48 @@ pub struct Dataset {
     pub n_assay: usize,
     /// dataset hasil impor yang belum disimpan: objek dataset HTML yang akan ditambahkan ke bagian `dataset`
     pub baru: Option<std::sync::Arc<serde_json::Value>>,
+    /// interval geologi per Hole_ID (`geo`) dan kolomnya (`gcols`)
+    pub geo: std::sync::Arc<IntervalPerLubang>,
+    pub gcols: Vec<String>,
+    /// interval assay per Hole_ID (`ael`) dan kolom unsurnya (`acols`)
+    pub ael: std::sync::Arc<IntervalPerLubang>,
+    pub acols: Vec<String>,
+}
+
+/// Satu interval tabel bor (`{f, t, v}`).
+#[derive(Debug, Clone)]
+pub struct Iv {
+    pub f: f64,
+    pub t: f64,
+    pub v: serde_json::Map<String, serde_json::Value>,
+}
+
+/// Hole_ID → interval, urutan Hole_ID seperti di berkas.
+pub type IntervalPerLubang = Vec<(String, Vec<Iv>)>;
+
+fn interval_dari(v: &V) -> IntervalPerLubang {
+    let V::Obj(m) = v else { return Vec::new() };
+    m.iter()
+        .map(|(id, l)| {
+            let iv = l
+                .items()
+                .iter()
+                .map(|q| Iv {
+                    f: q.get("f").as_f64().unwrap_or(f64::NAN),
+                    t: q.get("t").as_f64().unwrap_or(f64::NAN),
+                    v: match q.get("v").ke_json() {
+                        serde_json::Value::Object(o) => o,
+                        _ => serde_json::Map::new(),
+                    },
+                })
+                .collect();
+            (id.clone(), iv)
+        })
+        .collect()
+}
+
+fn teks_list(v: &V) -> Vec<String> {
+    v.items().iter().filter_map(|x| x.as_str().map(String::from)).collect()
 }
 
 /// Dataset dari objek dataset HTML (`holes[].p` = desimeter relatif origin).
@@ -143,6 +185,10 @@ pub fn dataset_dari(d: &V, origin: [f64; 3]) -> Dataset {
         append: d.get("mode").as_str() == Some("append"),
         n_assay,
         baru: None,
+        geo: std::sync::Arc::new(interval_dari(d.get("geo"))),
+        gcols: teks_list(d.get("gcols")),
+        ael: std::sync::Arc::new(interval_dari(d.get("ael"))),
+        acols: teks_list(d.get("acols")),
     }
 }
 

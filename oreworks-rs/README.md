@@ -1,4 +1,4 @@
-# Ore Works (Rust + egui + wgpu) — Tahap 5c-1
+# Ore Works (Rust + egui + wgpu) — Tahap 5c-2
 
 Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
 Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
@@ -9,7 +9,8 @@ Tahap 4b = **Project baru** & **impor permukaan** (STR / DXF).
 Tahap 4c = **impor data bor** (collar / survey / assay / geologi CSV + desurvey).
 Tahap 4d = **kampanye saat impor data bor** (kolom Campaign, aturan awalan Hole ID, pilihan kampanye).
 Tahap 4e = **channel / trench ke Pemetaan** saat impor data bor.
-Tahap 5c-1 = **filter lubang bor & kampanye**: panel Filter, jadikan kampanye, kelola kampanye, warna kepala collar.
+Tahap 5c-2 = **ekspor data bor terfilter** (Collar / Survey / Assay / Geologi CSV) dan ekspor kampanye sebagai dataset;
+5c-1 = filter lubang bor & kampanye.
 Tahap 5b = **wireframe**: impor .msh / .dtm + .str / .obj / .dxf, panel wireframe (warna, opasitas, domain, ganti, hapus).
 Tahap 5a = **permukaan & ortofoto**: topografi berkas besar, kontur, gabung topografi periode, impor ortofoto / GeoTIFF.
 Peta sisa migrasi per modul: `MIGRASI.md`.
@@ -215,8 +216,24 @@ kampanye mati, kampanye turunan bench / ore, isian huruf) sama dengan `holePass`
 dan bagian `kampanye` bolak-balik utuh. HTML membuka project hasil Rust (kampanye turunan, dibekukan, warna collar
 ore, filter) tanpa galat dengan jumlah lubang yang sama.
 
-Belum di 5c-1: pindahkan lubang ke kampanye, ekspor kampanye sebagai dataset, warna collar menurut kolom collar,
+Belum di 5c-1: pindahkan lubang ke kampanye, warna collar menurut kolom collar,
 filter kadar unsur selain Au (lihat `MIGRASI.md`).
+
+## Tahap 5c-2 — ekspor data bor terfilter
+
+- Tabel assay & geologi tiap dataset kini dimuat (`ael` / `acols`, `geo` / `gcols`).
+- **Filter lubang → ⇩ Ekspor data bor terfilter (CSV)** (`f2exp`): pilih folder; ditulis `Collar_terfilter_<tgl>.csv`,
+  `Survey_…`, `Assay_…`, `Geologi_…` (UTF-8 BOM, CRLF, kutip CSV seperti `fmQ`) dari lubang yang lolos filter dan
+  interval yang lolos filter kadar Au / di bawah topografi (dinilai di titik tengah interval). Survey ditulis per
+  belokan lintasan (segmen searah dilewati), dip / azimuth 2 desimal; Collar E/N/RL 3 desimal; dataset pemetaan
+  (channel) tidak ikut, seperti HTML.
+- **Kampanye pemboran → ⇩** (ekspor kampanye sebagai dataset): hanya anggota kampanye itu (filter Hole_ID / bench / RL
+  diabaikan), nama berkas memakai nama kampanye (`Collar_GC_<tgl>.csv`). Seperti HTML 0.40.2, filter kadar / topografi
+  tetap berlaku pada interval.
+
+Uji paritas `tests/ekspor.rs`: project sintetis (5 lubang, assay + geologi dengan nilai berkutip) × 9 kasus (semua, Hole_ID,
+kadar, kadar min, RL, intercept ore, kosong, 2 ekspor kampanye) — isi keempat CSV sama persis dengan keluaran `f2exp`
+HTML 0.40.2. Uji GUI: berkas yang ditulis aplikasi (filter Hole_ID & ⇩ kampanye GC) sama byte-per-byte dengan HTML.
 
 ## Belum (tahap berikutnya)
 
@@ -254,9 +271,10 @@ Di Windows langsung: pasang Rust (rustup, tanpa admin), lalu `cargo build --rele
 - `src/scene.rs` — pembentuk mesh (permukaan, garis, tabung lubang, collar)
 - `src/kamera.rs`, `src/render3d.rs` — kamera orbit & renderer wgpu
 - `src/main.rs` — status aplikasi & pembangun latar
-- `src/tema.rs`, `src/ui_atas.rs`, `src/ui_pohon.rs`, `src/ui_kanan.rs`, `src/ui_viewport.rs`, `src/ui_penampang.rs`, `src/ui_tabel.rs`, `src/ui_simpan.rs`, `src/ui_impor.rs`, `src/ui_bor.rs`, `src/ui_gabung.rs`, `src/ui_orto.rs`, `src/ui_wireframe.rs`, `src/ui_filter.rs` — antarmuka (gaya HTML)
+- `src/tema.rs`, `src/ui_atas.rs`, `src/ui_pohon.rs`, `src/ui_kanan.rs`, `src/ui_viewport.rs`, `src/ui_penampang.rs`, `src/ui_tabel.rs`, `src/ui_simpan.rs`, `src/ui_impor.rs`, `src/ui_bor.rs`, `src/ui_gabung.rs`, `src/ui_orto.rs`, `src/ui_wireframe.rs`, `src/ui_filter.rs` — antarmuka; `src/ekspor.rs` — ekspor CSV data bor (gaya HTML)
 - `tests/bor.rs` — impor data bor terhadap angka `dsBuild` HTML (CSV sintetis tertanam)
 - `tests/saring.rs` — tahap 5c-1 (filter lubang & kampanye) terhadap angka HTML
+- `tests/ekspor.rs` — tahap 5c-2 (ekspor data bor terfilter) terhadap keluaran CSV HTML
 - `tests/wireframe.rs` — tahap 5b (pembaca wireframe) terhadap angka HTML
 - `tests/permukaan.rs`, `tests/orto.rs` — tahap 5a terhadap angka HTML (berkas sintetis dibuat oleh uji; acuan di `tests/acuan_*.in`)
 - `aset/simbol.ttf` — font cadangan simbol (subset DejaVu Sans, lisensi `aset/LISENSI-DejaVu.txt`)

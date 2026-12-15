@@ -170,7 +170,7 @@ impl App {
         let Some(p) = self.proj.clone() else { return };
         let mut buka = true;
         let mut e = self.flt.edit.clone();
-        let (mut ketik, mut langsung, mut reset, mut turunan) = (false, false, false, false);
+        let (mut ketik, mut langsung, mut reset, mut turunan, mut ekspor) = (false, false, false, false, false);
         let bench = saring::bench_tersedia(self.semua_lubang().into_iter());
         let (n, total, ng, ne) = self.hitung_filter();
         egui::Window::new("Filter lubang bor").open(&mut buka).resizable(false).default_width(360.0).show(ctx, |ui| {
@@ -233,7 +233,10 @@ impl App {
                 });
                 ui.end_row();
             });
-            turunan = ui.button("✚ Jadikan kampanye baru").on_hover_text("Simpan hasil filter sebagai kampanye turunan (tautan ke kampanye induk + aturan filter)").clicked();
+            ui.horizontal(|ui| {
+                turunan = ui.button("✚ Jadikan kampanye baru").on_hover_text("Simpan hasil filter sebagai kampanye turunan (tautan ke kampanye induk + aturan filter)").clicked();
+                ekspor = ui.button("⇩ Ekspor data bor terfilter (CSV)").on_hover_text("Collar, Survey, Assay, Geologi dari lubang & interval yang lolos semua filter").clicked();
+            });
             egui::Grid::new("flg3").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
                 ui.label("Filter kadar");
                 egui::ComboBox::from_id_salt("gfe").width(200.0).selected_text(if e.kadar { "Au (g/t)" } else { "(tanpa filter)" }).show_ui(ui, |ui| {
@@ -281,8 +284,73 @@ impl App {
         if turunan {
             self.mulai_turunan();
         }
+        if ekspor {
+            self.ekspor_bor(None);
+        }
         if !buka {
             self.flt.buka = false;
+        }
+    }
+
+    /// `f2exp` / kampanye ⇩ (`KP.hanya`): tulis Collar / Survey / Assay / Geologi CSV ke folder pilihan.
+    fn ekspor_bor(&mut self, hanya: Option<usize>) {
+        self.fl = self.flt.edit.clone();
+        self.flt.sejak = None;
+        let Some(p) = self.proj.clone() else { return };
+        let kp = &p.lap.kampanye;
+        let info = |t: &str| {
+            if std::env::var_os("OW_UJI_EKSPOR").is_some() {
+                eprintln!("ekspor: {t}");
+                return;
+            }
+            rfd::MessageDialog::new().set_level(rfd::MessageLevel::Info).set_title("Ekspor data bor").set_description(t).show();
+        };
+        let c = hanya.and_then(|i| kp.list.get(i));
+        if let Some(c) = c {
+            if !self.semua_lubang().iter().any(|h| kp.anggota(c, h, 0)) {
+                info("Kampanye ini kosong.");
+                return;
+            }
+        }
+        let fl = self.fl.clone();
+        let dr = if fl.topo { self.drape_sekarang() } else { Default::default() };
+        let o = p.origin;
+        let tz = |e: f64, n: f64| dr.z_topo_min(e + o[0], n + o[1]) - o[2];
+        let topo = (!dr.topo.is_empty()).then_some(&tz as &dyn Fn(f64, f64) -> f64);
+        let lolos = |h: &Lubang| match c {
+            Some(c) => kp.anggota(c, h, 0),
+            None => fl.lolos(h, kp, &self.kp_on),
+        };
+        // HTML: pembungkus `ivPass` untuk KP.hanya tidak mengenai closure f2exp → filter kadar / topo tetap berlaku
+        let ivl = |h: &Lubang, f: f64, t: f64| oreworks::ekspor::iv_lolos(&fl, topo, h, f, t);
+        let nama = |h: &Lubang| kp.dasar(h).map(|k| k.nm.clone()).unwrap_or_default();
+        let r = oreworks::ekspor::ekspor_terfilter(&p, &|i| self.on_(crate::Kunci::Dataset(i)), &lolos, &ivl, &nama);
+        if r.n_lubang == 0 {
+            info("Tidak ada lubang yang lolos filter.");
+            return;
+        }
+        let dir = match std::env::var_os("OW_UJI_EKSPOR") {
+            Some(d) => Some(std::path::PathBuf::from(d)),
+            None => rfd::FileDialog::new().set_title("Folder tujuan ekspor CSV").pick_folder(),
+        };
+        let Some(dir) = dir else { return };
+        static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+        let slug = match c {
+            Some(c) => RE.get_or_init(|| regex::Regex::new(r"[^A-Za-z0-9_\-]+").unwrap()).replace_all(&c.nm, "_").into_owned(),
+            None => "terfilter".into(),
+        };
+        let tg = &crate::ui_impor::waktu_iso()[..10];
+        let mut galat = Vec::new();
+        for (n, isi) in &r.berkas {
+            let f = dir.join(format!("{n}_{slug}_{tg}.csv"));
+            if let Err(e) = std::fs::write(&f, format!("\u{feff}{isi}")) {
+                galat.push(format!("{}: {e}", f.display()));
+            }
+        }
+        if galat.is_empty() {
+            info(&format!("Ekspor {} lubang · assay {} · geologi {} interval yang lolos filter.\n{} berkas di {}", r.n_lubang, r.n_assay, r.n_geo, r.berkas.len(), dir.display()));
+        } else {
+            info(&format!("Gagal menulis:\n{}", galat.join("\n")));
         }
     }
 
@@ -367,6 +435,9 @@ impl App {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if c.id != "gc" && c.id != "eks" && ui.small_button("✕").on_hover_text("Hapus kampanye (lubangnya tidak dihapus)").clicked() {
                                 aksi = Some((i, "hapus"));
+                            }
+                            if ui.small_button("⇩").on_hover_text("Ekspor kampanye sebagai dataset (Collar / Survey / Assay / Geologi CSV)").clicked() {
+                                aksi = Some((i, "eks"));
                             }
                             if !c.par.is_empty() && ui.small_button("❄").on_hover_text("Bekukan: isi menjadi daftar Hole_ID tetap, lepas dari filter & induk").clicked() {
                                 aksi = Some((i, "beku"));
@@ -473,6 +544,10 @@ impl App {
                 k.urai_cw();
             }
             self.kp_berubah(String::new());
+        }
+        if let Some((i, "eks")) = aksi {
+            self.ekspor_bor(Some(i));
+            aksi = None;
         }
         if let Some((i, a)) = aksi {
             let c = &kp.list[i];

@@ -20,6 +20,7 @@ pub mod tin;
 pub mod warna;
 pub mod wireframe;
 pub mod saring;
+pub mod ekspor;
 
 /// Buat device wgpu tanpa jendela (untuk ow-render dan uji).
 pub fn gpu_tanpa_jendela() -> anyhow::Result<(eframe::wgpu::Device, eframe::wgpu::Queue, String)> {

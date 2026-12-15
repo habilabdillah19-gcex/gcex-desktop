@@ -16,6 +16,7 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
       gabung topografi periode, impor ortofoto (world file, batas manual, GeoTIFF), panel ortofoto (sunting / hapus)
 - [x] 5c-1: filter lubang bor (Hole_ID, bench, RL, intercept ore, kadar, di bawah topografi, cakupan kampanye),
       jadikan kampanye, kelola kampanye (tambah / ubah / bekukan / hapus / gabung / aturan awalan), warna collar
+- [x] 5c-2: ekspor data bor terfilter & ekspor kampanye (CSV, paritas `f2exp`)
 - [x] 5b: impor wireframe .msh / .dtm + .str / .obj / .dxf, panel wireframe (warna, opasitas, domain, analisis,
       ganti berkas, hapus)
 
@@ -37,9 +38,11 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [x] Panel Filter (Hole_ID, bench, RL collar, intercept, kadar, di bawah topografi) + jadikan kampanye
 - [x] Kelola kampanye (+ kampanye, aturan awalan, gabung), warna kepala collar
 - [ ] Pindahkan lubang ke kampanye (`kpPindahDlg`), ubah jenis kampanye berisi lubang, aturan awalan untuk data lama,
-      ekspor kampanye sebagai dataset, warna collar menurut kolom collar, filter kadar unsur selain Au
+      warna collar menurut kolom collar, filter kadar unsur selain Au
+- [x] 5c-2: ekspor data bor terfilter (Collar / Survey / Assay / Geologi CSV) + ekspor kampanye sebagai dataset (⇩)
+- [ ] Filter geologi (kolom + kode), hanya di dalam desain pit, poligon filter
 - [ ] Tampilan lubang (bentuk, jari-jari, label, ukuran), komposit sampel
-- [ ] Editor tabel bor & validasi (`vg*`, pemetaan kolom), ekspor data bor terfilter
+- [ ] Editor tabel bor & validasi (`vg*`, pemetaan kolom)
 - [ ] Buka / simpan `.gcv.json`
 
 ### 5d. Plan bor

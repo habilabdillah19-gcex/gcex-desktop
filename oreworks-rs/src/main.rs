@@ -622,21 +622,34 @@ pub fn fmt_angka(v: f64, d: usize) -> String {
     o
 }
 
+/// Topografi / pit menyala sebagai `Drape`.
+fn drape_dari(p: &Project, cache: &Cache, idx: &[usize]) -> anyhow::Result<Drape> {
+    let mut d = Drape::default();
+    for &i in idx {
+        let m = cache.medan(p, i)?;
+        if p.permukaan[i].jenis == JenisPermukaan::Topo {
+            d.topo.push(m)
+        } else {
+            d.pit.push(m)
+        }
+    }
+    Ok(d)
+}
+
+impl App {
+    /// `Drape` permukaan menyala saat ini (dipakai di thread UI, mis. ekspor terfilter).
+    pub(crate) fn drape_sekarang(&self) -> Drape {
+        match (&self.proj, &self.cache) {
+            (Some(p), Some(c)) => drape_dari(p, c, &self.konteks().drape).unwrap_or_default(),
+            _ => Drape::default(),
+        }
+    }
+}
+
 /// Bangun mesh CPU satu objek (thread latar).
 fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<Hasil> {
     let o = p.origin;
-    let drape = || -> anyhow::Result<Drape> {
-        let mut d = Drape::default();
-        for &i in &kx.drape {
-            let m = cache.medan(p, i)?;
-            if p.permukaan[i].jenis == JenisPermukaan::Topo {
-                d.topo.push(m)
-            } else {
-                d.pit.push(m)
-            }
-        }
-        Ok(d)
-    };
+    let drape = || drape_dari(p, cache, &kx.drape);
     let dari = |h: sl::HasilLap| Hasil { mesh: h.mesh, garis: None, label: h.label, info: h.info, gambar: h.gambar };
     Ok(match k {
         Kunci::Permukaan(i) => {
@@ -775,7 +788,7 @@ impl eframe::App for App {
 
         if self.tentang {
             egui::Window::new("Tentang Ore Works (Rust)").collapsible(false).resizable(false).open(&mut self.tentang).show(&ctx, |ui| {
-                ui.label(format!("Versi {VERSI} — tahap 5c-1 migrasi dari Ore Works HTML."));
+                ui.label(format!("Versi {VERSI} — tahap 5c-2 migrasi dari Ore Works HTML."));
                 ui.label("Rust + egui (eframe) + wgpu. Membaca berkas .owproj versi HTML apa adanya.");
                 if let Some(rs) = frame.wgpu_render_state() {
                     let i = rs.adapter.get_info();
