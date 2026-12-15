@@ -1,6 +1,6 @@
 [package]
 name = "oreworks"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 
 [dependencies]
@@ -16,7 +16,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg"]
 pollster = "1.0.3"
 rfd = "0.18.0"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
-serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip", "preserve_order"] }
 
 [profile.release]
 strip = true

@@ -25,6 +25,12 @@ pub enum Tambal {
     On { bagian: &'static str, jalur: &'static [&'static str], i: usize, nilai: bool },
     /// ganti daftar penampang tersimpan (kunci tak dikenal pada item bernama sama dipertahankan)
     Penampang(Vec<Sayatan>),
+    /// ganti seluruh isi bagian (mis. `origin`, `nama`, `judul`)
+    Ganti { bagian: &'static str, nilai: J },
+    /// tambahkan item ke larik bagian (mis. permukaan hasil impor)
+    Tambah { bagian: &'static str, nilai: J },
+    /// baris tabel `info` (mis. `nama`, `origin`)
+    Info { k: &'static str, v: String },
 }
 
 impl Tambal {
@@ -32,6 +38,8 @@ impl Tambal {
         match self {
             Tambal::On { bagian, .. } => bagian,
             Tambal::Penampang(_) => "penampang",
+            Tambal::Ganti { bagian, .. } | Tambal::Tambah { bagian, .. } => bagian,
+            Tambal::Info { .. } => "",
         }
     }
 }
@@ -106,6 +114,104 @@ fn terapkan(j: &mut J, t: &Tambal) -> bool {
             *j = json_penampang(j, d);
             true
         }
+        Tambal::Ganti { nilai, .. } => {
+            *j = nilai.clone();
+            true
+        }
+        Tambal::Tambah { nilai, .. } => match j.as_array_mut() {
+            Some(a) => {
+                a.push(nilai.clone());
+                true
+            }
+            None => false,
+        },
+        Tambal::Info { .. } => false,
+    }
+}
+
+/// `+x.toFixed(3)` JavaScript (seri dibulatkan menjauhi nol, bukan ke genap).
+pub fn tetap3(x: f64) -> f64 {
+    if !x.is_finite() {
+        return x;
+    }
+    // seri hanya bila x·2000 tepat bilangan bulat ganjil (residu FMA = 0, bukan hasil pembulatan perkalian)
+    let d = x * 2000.0;
+    if d.fract() == 0.0 && (d as i64) % 2 != 0 && x.mul_add(2000.0, -d) == 0.0 {
+        return x.signum() * ((x.abs() * 1000.0 + 0.5).floor() / 1000.0);
+    }
+    format!("{x:.3}").parse().unwrap_or(x)
+}
+
+/// Objek permukaan seperti `prjState()` HTML (`permukaan:SF.map(...)`).
+pub fn json_permukaan(nm: &str, kind_pit: bool, on: bool, garis: &[Vec<[f64; 3]>]) -> J {
+    json!({
+        "nm": nm,
+        "kind": if kind_pit { "pit" } else { "topo" },
+        "on": on,
+        "col": if kind_pit { "#8fb0d9" } else { "#b5c98e" },
+        "op": if kind_pit { 0.85 } else { 0.7 },
+        "cm": "one",
+        "maxE": 0,
+        "L": garis.iter().map(|l| J::Array(l.iter().map(|q| J::Array(q.iter().map(|&v| n(tetap3(v))).collect())).collect())).collect::<Vec<_>>(),
+    })
+}
+
+/// Templat project kosong: bagian yang ditulis Ore Works HTML 0.40.2 untuk "Project baru"
+/// (tanpa nama / judul / dibuat / origin, yang diisi di `buat_owproj`).
+const TEMPLAT: &str = include_str!("templat_kosong.json");
+
+/// Buat berkas `.owproj` kosong seperti versi HTML (urutan bagian & isi bawaan sama).
+pub fn buat_owproj(tujuan: &Path, nama: &str, origin: [f64; 3], dibuat: &str, aplikasi: &str) -> Result<()> {
+    let tmp = sementara(tujuan);
+    let _ = std::fs::remove_file(&tmp);
+    let hasil = (|| -> Result<()> {
+        let mut db = Connection::open(&tmp)?;
+        db.execute_batch(
+            "PRAGMA page_size=8192;
+             CREATE TABLE info(k TEXT PRIMARY KEY, v TEXT);
+             CREATE TABLE bagian(k TEXT PRIMARY KEY, z INTEGER, v BLOB);
+             CREATE TABLE biner(id INTEGER PRIMARY KEY, y TEXT, n INTEGER, z INTEGER, v BLOB);",
+        )?;
+        let tx = db.transaction()?;
+        let o = J::Array(origin.iter().map(|&x| n(x)).collect());
+        for (k, v) in [
+            ("format", "owproj".to_string()),
+            ("format_versi", "1".into()),
+            ("aplikasi", aplikasi.into()),
+            ("nama", nama.into()),
+            ("dibuat", dibuat.into()),
+            ("origin", o.to_string()),
+            ("catatan", "Bagian proyek: tabel bagian (JSON deflate-raw) + biner (larik angka deflate-raw). Tabel bor asli: ds<N>_<jenis>.".into()),
+            ("tabel_bor", "[]".into()),
+        ] {
+            tx.execute("INSERT INTO info VALUES(?1, ?2)", params![k, v])?;
+        }
+        let t: Map<String, J> = serde_json::from_str(TEMPLAT)?;
+        let mut bag: Vec<(String, J)> = vec![];
+        for (k, v) in t {
+            bag.push((k.clone(), v));
+            if k == "v" {
+                bag.push(("nama".into(), json!(nama)));
+                bag.push(("judul".into(), json!(format!("{nama} · Ore Works"))));
+                bag.push(("origin".into(), o.clone()));
+                bag.push(("dibuat".into(), json!(dibuat)));
+            }
+        }
+        for (k, v) in bag {
+            let u = serde_json::to_vec(&v)?;
+            let (z, u) = if u.len() >= 2048 { (1, kempis(&u)?) } else { (0, u) };
+            tx.execute("INSERT INTO bagian VALUES(?1, ?2, ?3)", params![k, z, u])?;
+        }
+        tx.commit()?;
+        db.close().map_err(|(_, e)| e)?;
+        Ok(())
+    })();
+    match hasil {
+        Ok(()) => Ok(std::fs::rename(&tmp, tujuan).with_context(|| format!("tidak bisa menulis {}", tujuan.display()))?),
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(e)
+        }
     }
 }
 
@@ -137,13 +243,18 @@ pub fn simpan_owproj(asal: &Path, tujuan: &Path, tambal: &[Tambal]) -> Result<us
         let mut jadi = 0;
         let mut per: BTreeMap<&str, Vec<&Tambal>> = BTreeMap::new();
         for t in tambal {
+            if let Tambal::Info { k, v } = t {
+                tx.execute("INSERT INTO info(k, v) VALUES(?1, ?2) ON CONFLICT(k) DO UPDATE SET v=excluded.v", params![k, v])?;
+                jadi += 1;
+                continue;
+            }
             per.entry(t.bagian()).or_default().push(t);
         }
         for (k, ts) in per {
             let row: Option<(i64, Vec<u8>)> = tx.query_row("SELECT z, v FROM bagian WHERE k=?1", [k], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
-            let (z, mut j) = match row {
+            let (_z, mut j) = match row {
                 Some((z, v)) => (z, serde_json::from_slice::<J>(&kembang(z, v)?).with_context(|| format!("JSON bagian '{k}' rusak"))?),
-                None => (1, J::Array(vec![])),
+                None => (-1, J::Array(vec![])),
             };
             let mut ubah = 0;
             for t in ts {
@@ -155,6 +266,8 @@ pub fn simpan_owproj(asal: &Path, tujuan: &Path, tambal: &[Tambal]) -> Result<us
                 continue;
             }
             let teks = serde_json::to_vec(&j)?;
+            // aturan `tulis()` HTML: bagian ≥ 2048 bita dimampatkan (deflate-raw), selain itu teks
+            let z = (teks.len() >= 2048) as i64;
             let v = if z == 1 { kempis(&teks)? } else { teks };
             tx.execute("INSERT INTO bagian(k, z, v) VALUES(?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET z=excluded.z, v=excluded.v", params![k, z, v])?;
             jadi += ubah;
@@ -253,5 +366,44 @@ mod uji {
         assert_eq!(baca(&b, "permukaan")[1]["on"], J::Bool(false));
         assert!(std::fs::read_dir(&d).unwrap().count() == 2, "berkas sementara tidak tertinggal");
         std::fs::remove_dir_all(&d).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod uji_baru {
+    use super::*;
+
+    #[test]
+    fn project_baru_lalu_tambah_permukaan() {
+        let d = std::env::temp_dir().join(format!("ow_baru_{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("baru.owproj");
+        buat_owproj(&f, "Project baru", [0.0; 3], "2026-12-15T00:00:00.000Z", "Ore Works (uji)").unwrap();
+        let m = crate::format::baca_owproj(&f).unwrap();
+        assert_eq!(m.info["origin"], "[0,0,0]");
+        let kunci: Vec<_> = m.bagian.keys().cloned().collect();
+        for k in ["app", "produk", "v", "nama", "judul", "origin", "dibuat", "permukaan", "dataset", "ui", "kampanye", "komposit"] {
+            assert!(kunci.iter().any(|x| x == k), "bagian {k}");
+        }
+        let g = vec![vec![[551000.0625, 9001000.12345, 250.0], [551001.0, 9001001.0, 251.5]]];
+        let t = [
+            Tambal::Tambah { bagian: "permukaan", nilai: json_permukaan("topo.str", false, true, &g) },
+            Tambal::Ganti { bagian: "origin", nilai: json!([551001, 9001001, 251]) },
+            Tambal::Info { k: "origin", v: "[551001,9001001,251]".into() },
+        ];
+        assert_eq!(simpan_owproj(&f, &f, &t).unwrap(), 3);
+        let p = crate::model::Project::buka(&f).unwrap();
+        assert_eq!(p.origin, [551001.0, 9001001.0, 251.0]);
+        assert_eq!(p.permukaan.len(), 1);
+        assert_eq!(p.permukaan[0].garis[0][0], [551000.063, 9001000.123, 250.0], "toFixed(3): seri menjauhi nol");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn tetap3_seperti_tofixed() {
+        assert_eq!(tetap3(0.0625), 0.063);
+        assert_eq!(tetap3(-0.0625), -0.063);
+        assert_eq!(tetap3(1.0005), 1.0); // 1.0005 tidak tepat di biner (sedikit di bawah)
+        assert_eq!(tetap3(123.4564), 123.456);
     }
 }

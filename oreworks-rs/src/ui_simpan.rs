@@ -3,12 +3,14 @@
 //!
 //! Yang ikut tersimpan: centang tampil objek (permukaan, wireframe, dataset, ortofoto,
 //! struktur, pemetaan, titik pick-up, tabel GIS), kampanye aktif, dan daftar penampang.
-//! Isi lain berkas tidak diubah (lihat `oreworks::simpan`).
+//! Isi lain berkas tidak diubah (lihat `oreworks::simpan`). Permukaan hasil impor ditambahkan ke
+//! bagian `permukaan`; project baru dibuat dulu dari templat HTML (`buat_owproj`), lalu ditambal.
 
 use crate::{App, Kunci};
 use eframe::egui;
 use oreworks::penampang::Sayatan;
-use oreworks::simpan::{simpan_owproj, Tambal};
+use oreworks::model::JenisPermukaan;
+use oreworks::simpan::{buat_owproj, json_permukaan, simpan_owproj, Tambal};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -18,12 +20,16 @@ pub struct Tersimpan {
     pub on: HashMap<Kunci, bool>,
     pub kp_on: Vec<bool>,
     pub pn: Vec<Sayatan>,
+    /// jumlah permukaan di berkas; indeks >= ini = hasil impor yang belum disimpan
+    pub n_permukaan: usize,
+    pub origin: [f64; 3],
 }
 
 /// Aksi yang menunggu jawaban "simpan perubahan?".
 #[derive(Clone)]
 pub enum Tunda {
     DialogBuka,
+    ProjectBaru,
     Buka(PathBuf),
     MuatUlang,
     Keluar,
@@ -31,14 +37,31 @@ pub enum Tunda {
 
 impl App {
     pub(crate) fn catat_tersimpan(&mut self) {
-        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone() };
+        let (n_permukaan, origin) = self.proj.as_ref().map(|p| (p.permukaan.len(), p.origin)).unwrap_or_default();
+        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, origin };
     }
 
     /// Perubahan dibanding berkas, sebagai tambalan bagian `.owproj`.
     pub(crate) fn tambalan(&self) -> Vec<Tambal> {
         let Some(p) = &self.proj else { return Vec::new() };
         let mut t = Vec::new();
-        let mut k: Vec<_> = self.on.iter().filter(|(k, v)| self.tersimpan.on.get(k) != Some(v)).map(|(k, v)| (*k, *v)).collect();
+        let n0 = self.tersimpan.n_permukaan;
+        if p.origin != self.tersimpan.origin {
+            let o = serde_json::json!(p.origin.map(|x| x as i64));
+            t.push(Tambal::Ganti { bagian: "origin", nilai: o.clone() });
+            t.push(Tambal::Info { k: "origin", v: o.to_string() });
+        }
+        for (i, s) in p.permukaan.iter().enumerate().skip(n0) {
+            let on = self.on.get(&Kunci::Permukaan(i)).copied().unwrap_or(true);
+            t.push(Tambal::Tambah { bagian: "permukaan", nilai: json_permukaan(&s.nm, s.jenis == JenisPermukaan::Pit, on, &s.garis) });
+        }
+        let mut k: Vec<_> = self
+            .on
+            .iter()
+            .filter(|(k, _)| !matches!(k, Kunci::Permukaan(i) if *i >= n0))
+            .filter(|(k, v)| self.tersimpan.on.get(k) != Some(v))
+            .map(|(k, v)| (*k, *v))
+            .collect();
         k.sort_by_key(|(k, _)| format!("{k:?}"));
         for (k, nilai) in k {
             let (bagian, jalur, i): (&'static str, &'static [&'static str], usize) = match k {
@@ -64,13 +87,47 @@ impl App {
         t
     }
 
+    /// Jumlah perubahan (murah: dipanggil tiap frame; JSON permukaan baru dibangun hanya saat menyimpan).
+    pub(crate) fn jumlah_perubahan(&self) -> usize {
+        let Some(p) = &self.proj else { return 0 };
+        let n0 = self.tersimpan.n_permukaan;
+        let on = self.on.iter().filter(|(k, _)| !matches!(k, Kunci::Permukaan(i) if *i >= n0)).filter(|(k, v)| self.tersimpan.on.get(k) != Some(v)).count();
+        let kp = self.kp_on.iter().enumerate().filter(|(i, v)| self.tersimpan.kp_on.get(*i) != Some(v)).count();
+        on + kp
+            + (self.pn.simpanan != self.tersimpan.pn) as usize
+            + p.permukaan.len().saturating_sub(n0)
+            + (p.origin != self.tersimpan.origin) as usize
+            + (self.path.is_none() && p.permukaan.len() + p.dataset.len() > 0) as usize
+    }
+
     pub(crate) fn belum_disimpan(&self) -> bool {
-        self.proj.is_some() && !self.tambalan().is_empty()
+        self.jumlah_perubahan() > 0
     }
 
     /// Simpan ke `tujuan` (None = berkas yang sedang dibuka). `true` bila berhasil.
     pub(crate) fn simpan(&mut self, tujuan: Option<PathBuf>) -> bool {
-        let Some(asal) = self.path.clone() else { return false };
+        if self.proj.is_none() {
+            return false;
+        }
+        let asal = match (self.path.clone(), tujuan.clone()) {
+            (Some(a), _) => a,
+            (None, None) => return self.dialog_simpan_sebagai(),
+            (None, Some(t)) => {
+                // project baru: tulis berkas kosong seperti HTML, lalu tambal isinya
+                let nama = t.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "Project baru".into());
+                let dibuat = self.proj.as_ref().map(|p| p.dibuat.clone()).unwrap_or_default();
+                if let Err(e) = buat_owproj(&t, &nama, [0.0; 3], &dibuat, &format!("Ore Works (Rust) {}", env!("CARGO_PKG_VERSION"))) {
+                    self.pesan = format!("Gagal membuat project: {e:#}");
+                    rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("Gagal menyimpan project").set_description(format!("{e:#}")).show();
+                    return false;
+                }
+                if let Some(p) = self.proj.as_mut() {
+                    std::sync::Arc::make_mut(p).nama = nama;
+                }
+                self.tersimpan.origin = [0.0; 3];
+                t.clone()
+            }
+        };
         let tujuan = tujuan.unwrap_or_else(|| asal.clone());
         let t = self.tambalan();
         match simpan_owproj(&asal, &tujuan, &t) {
@@ -93,13 +150,21 @@ impl App {
     }
 
     pub(crate) fn dialog_simpan_sebagai(&mut self) -> bool {
-        let Some(asal) = self.path.clone() else { return false };
-        let nama = asal.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "project.owproj".into());
+        if self.proj.is_none() {
+            return false;
+        }
+        let asal = self.path.clone();
+        let nama = match &asal {
+            Some(a) => a.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "project.owproj".into()),
+            None => format!("{}.owproj", self.proj.as_ref().map(|p| p.nama.clone()).unwrap_or_default()),
+        };
         let mut d = rfd::FileDialog::new().set_title("Simpan project sebagai").add_filter("Project Ore Works", &["owproj"]).set_file_name(nama);
-        if let Some(dir) = asal.parent() {
+        if let Some(dir) = asal.as_ref().and_then(|a| a.parent()) {
             d = d.set_directory(dir);
         }
-        match d.save_file() {
+        // OW_UJI_SIMPAN_KE: jalur tujuan tanpa dialog (hanya untuk uji GUI otomatis)
+        let uji = std::env::var_os("OW_UJI_SIMPAN_KE").map(std::path::PathBuf::from);
+        match uji.or_else(|| d.save_file()) {
             Some(mut p) => {
                 if p.extension().is_none() {
                     p.set_extension("owproj");
@@ -132,6 +197,7 @@ impl App {
                     self.buka(p, ctx);
                 }
             }
+            Tunda::ProjectBaru => self.project_baru(),
             Tunda::Keluar => {
                 self.boleh_tutup = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -153,14 +219,14 @@ impl App {
             self.tanya = Some(Tunda::Keluar);
         }
         let Some(a) = self.tanya.clone() else { return };
-        let n = self.tambalan().len();
+        let n = self.jumlah_perubahan();
         let mut jawab = None;
         egui::Modal::new(egui::Id::unique("tanya_simpan")).show(ctx, |ui| {
             ui.set_width(380.0);
             ui.heading("Simpan perubahan?");
             ui.add_space(4.0);
             ui.label(format!(
-                "Project \"{}\" punya {n} perubahan yang belum disimpan (tampilan objek, kampanye, penampang).",
+                "Project \"{}\" punya {n} perubahan yang belum disimpan (objek baru, tampilan objek, kampanye, penampang).",
                 self.proj.as_ref().map(|p| p.nama.as_str()).unwrap_or("")
             ));
             ui.add_space(10.0);

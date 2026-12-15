@@ -37,6 +37,10 @@ impl App {
         };
         ui.menu_button("Berkas", |ui| {
             gelap(ui);
+            if ui.button("Project baru   Ctrl+N").clicked() {
+                ui.close();
+                self.minta(crate::ui_simpan::Tunda::ProjectBaru, ui.ctx());
+            }
             if ui.button("Buka project…   Ctrl+O").clicked() {
                 ui.close();
                 self.dialog_buka(ui.ctx());
@@ -108,11 +112,25 @@ impl App {
                 self.set_lapis("pdh", pdh);
             }
             ui.separator();
-            ui.add_enabled(false, egui::Button::new("Impor collar / survey / assay…")).on_disabled_hover_text("Impor: tahap 4");
+            ui.add_enabled(false, egui::Button::new("Impor collar / survey / assay…")).on_disabled_hover_text("Impor data bor: tahap berikutnya");
+        });
+        ui.menu_button("Permukaan", |ui| {
+            gelap(ui);
+            if ui.button("Impor topografi (STR / DXF)…").clicked() {
+                ui.close();
+                self.dialog_impor_permukaan(false, ui.ctx());
+            }
+            if ui.button("Impor desain pit (STR / DXF)…").clicked() {
+                ui.close();
+                self.dialog_impor_permukaan(true, ui.ctx());
+            }
+            ui.separator();
+            for t in ["Impor DTM / GeoTIFF…", "Gabungkan permukaan…"] {
+                ui.add_enabled(false, egui::Button::new(t)).on_disabled_hover_text("Belum dimigrasikan: tahap berikutnya");
+            }
         });
         for (nm, isi) in [
             ("Plan bor", &["Plan bor baru…"][..]),
-            ("Permukaan", &["Impor DXF / STR / DTM…", "Gabungkan permukaan…"][..]),
             ("Wireframe", &["Impor wireframe…"][..]),
             ("Struktur", &["Bidang struktur baru…"][..]),
             ("Pemetaan", &["Pick-up baru…", "Impor titik pick-up…"][..]),

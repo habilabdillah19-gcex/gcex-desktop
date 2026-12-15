@@ -4,6 +4,7 @@
 
 mod tema;
 mod ui_atas;
+mod ui_impor;
 mod ui_kanan;
 mod ui_penampang;
 mod ui_pohon;
@@ -79,6 +80,7 @@ struct Hasil {
 enum Pesan {
     Project { angkatan: u64, path: PathBuf, hasil: anyhow::Result<Project>, lama: Duration },
     Mesh { angkatan: u64, kunci: Kunci, sig: u64, hasil: anyhow::Result<Hasil>, lama: Duration },
+    Impor { angkatan: u64, pit: bool, hasil: Vec<(String, anyhow::Result<oreworks::impor::Impor>)> },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -111,6 +113,13 @@ struct Cache {
 impl Cache {
     fn baru(n: usize) -> Cache {
         Cache { tin: (0..n).map(|_| OnceLock::new()).collect(), medan: (0..n).map(|_| OnceLock::new()).collect() }
+    }
+    /// Salinan dengan tempat untuk permukaan baru (TIN yang sudah dibangun dipakai ulang).
+    fn perluas(&self, n: usize) -> Cache {
+        let mut c = Cache { tin: self.tin.clone(), medan: self.medan.clone() };
+        c.tin.resize_with(n, OnceLock::new);
+        c.medan.resize_with(n, OnceLock::new);
+        c
     }
     fn tin(&self, p: &Project, i: usize) -> anyhow::Result<Arc<Tin>> {
         self.tin[i].get_or_init(|| tin(&p.permukaan[i], p.origin).map(Arc::new).map_err(|e| format!("{e:#}"))).clone().map_err(|e| anyhow::anyhow!(e))
@@ -231,7 +240,12 @@ impl App {
             boleh_tutup: false,
         };
         if let Some(p) = awal {
-            a.buka(p, &cc.egui_ctx);
+            if ui_impor::berkas_permukaan(&p) {
+                a.project_baru();
+                a.impor_permukaan(vec![p], false, &cc.egui_ctx);
+            } else {
+                a.buka(p, &cc.egui_ctx);
+            }
         }
         a
     }
@@ -384,6 +398,11 @@ impl App {
                             self.status = "Gagal".into();
                             self.pesan = format!("Gagal membuka project: {e:#}");
                         }
+                    }
+                }
+                Pesan::Impor { angkatan, pit, hasil } => {
+                    if angkatan == self.angkatan {
+                        self.terima_impor(pit, hasil);
                     }
                 }
                 Pesan::Mesh { angkatan, kunci, sig, hasil, lama } => {
@@ -585,7 +604,18 @@ impl eframe::App for App {
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::O)) {
             self.dialog_buka(&ctx);
         }
-        if let Some(p) = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).find(|p| !p.as_os_str().is_empty())) {
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::N)) {
+            self.minta(ui_simpan::Tunda::ProjectBaru, &ctx);
+        }
+        let jatuh: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
+        let (permukaan, lain): (Vec<PathBuf>, Vec<PathBuf>) = jatuh.into_iter().partition(|p| ui_impor::berkas_permukaan(p));
+        if !permukaan.is_empty() {
+            // berkas string dijatuhkan = impor topografi (seperti zona jatuh di versi HTML)
+            if self.proj.is_none() {
+                self.project_baru();
+            }
+            self.impor_permukaan(permukaan, false, &ctx);
+        } else if let Some(p) = lain.into_iter().next() {
             self.minta(ui_simpan::Tunda::Buka(p), &ctx);
         }
         self.kendali_simpan(&ctx);
@@ -623,7 +653,7 @@ impl eframe::App for App {
 
         if self.tentang {
             egui::Window::new("Tentang Ore Works (Rust)").collapsible(false).resizable(false).open(&mut self.tentang).show(&ctx, |ui| {
-                ui.label(format!("Versi {VERSI} — tahap 4 migrasi dari Ore Works HTML."));
+                ui.label(format!("Versi {VERSI} — tahap 4b migrasi dari Ore Works HTML."));
                 ui.label("Rust + egui (eframe) + wgpu. Membaca berkas .owproj versi HTML apa adanya.");
                 if let Some(rs) = frame.wgpu_render_state() {
                     let i = rs.adapter.get_info();

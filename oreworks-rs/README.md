@@ -1,10 +1,11 @@
-# Ore Works (Rust + egui + wgpu) — Tahap 4a
+# Ore Works (Rust + egui + wgpu) — Tahap 4b
 
 Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
 Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
 UI/UX mengikuti versi HTML + ortofoto, kampanye, struktur, pemetaan, arsip GIS.
 Tahap 3 = Penampang, Peta level, Belah 3D | Penampang, Tabel atribut.
 Tahap 4a = **Simpan project** `.owproj` tanpa merusak isi yang belum dimigrasikan.
+Tahap 4b = **Project baru** & **impor permukaan** (STR / DXF).
 
 ## Menjalankan (Windows)
 
@@ -93,9 +94,27 @@ filter, ...) tidak disentuh. Angka dibaca & ditulis ulang persis (serde_json `fl
 Diuji pada project nyata: semua bagian lain identik, ukuran berkas sama, versi HTML 0.40.2
 membuka hasilnya tanpa galat dan membaca perubahan centang & penampang.
 
+## Tahap 4b — Project baru & impor permukaan
+
+**Berkas → Project baru** (Ctrl+N) membuat project kosong di memori dengan isi awal yang sama
+seperti project kosong versi HTML 0.40.2 (`src/templat_kosong.json`). Berkasnya dibuat saat
+pertama disimpan (Ctrl+S membuka *Simpan sebagai*).
+
+**Permukaan → Impor topografi / Impor desain pit** (pilih banyak berkas `.str`, `.dxf`, `.txt`),
+atau jatuhkan berkas ke jendela (= topografi), atau `oreworks.exe berkas.str`. Pembaca
+(`src/impor.rs`) diport baris per baris dari `strRead` HTML: STR teks Surpac, STR biner
+(BE/LE), DXF (LWPOLYLINE, POLYLINE, LINE, POINT, TEXT). Diuji sama persis dengan versi HTML
+pada 9 berkas sintetis. Aturannya juga sama: project kosong mendapat titik acuan lokal dari
+rata-rata titik berkas pertama (dibulatkan), peringatan bila berkas > 5 km dari data,
+warna / opasitas bawaan topo `#b5c98e` 0,7 dan pit `#8fb0d9` 0,85, koordinat disimpan 3 desimal
+(`toFixed(3)`), bagian ≥ 2048 bita dimampatkan. Versi HTML 0.40.2 membuka project buatan
+Rust tanpa galat.
+
+Belum: berkas ≥ 20 MB (penjarangan `topoStream` HTML), DTM, GeoTIFF, gabung permukaan.
+
 ## Belum (tahap berikutnya)
 
-4b. Impor (CSV bor, DXF, STR, DTM, GeoTIFF) & Project baru.
+4c. Impor data bor (collar / survey / assay CSV + desurvey), DTM, GeoTIFF.
 5. Studio/analisis, ekspor, demo, i18n (KAMUS), pengaturan.
 
 ## Build dari sumber
@@ -110,7 +129,8 @@ Di Windows langsung: pasang Rust (rustup, tanpa admin), lalu `cargo build --rele
 ## Struktur kode
 
 - `src/format.rs` — dekoder `.owproj`
-- `src/simpan.rs` — simpan `.owproj` dengan tambalan bagian (salin → tambal → VACUUM → ganti nama)
+- `src/simpan.rs` — simpan `.owproj` dengan tambalan bagian (salin → tambal → VACUUM → ganti nama), project baru
+- `src/impor.rs` — pembaca permukaan STR / DXF (port `strRead`)
 - `src/model.rs` — model project (permukaan, wireframe, dataset)
 - `src/lapangan.rs` — ortofoto, struktur, pemetaan, titik pick-up, GIS, kampanye, `ui`
 - `src/medan.rs` — kueri Z permukaan (drape)
@@ -121,5 +141,5 @@ Di Windows langsung: pasang Rust (rustup, tanpa admin), lalu `cargo build --rele
 - `src/scene.rs` — pembentuk mesh (permukaan, garis, tabung lubang, collar)
 - `src/kamera.rs`, `src/render3d.rs` — kamera orbit & renderer wgpu
 - `src/main.rs` — status aplikasi & pembangun latar
-- `src/tema.rs`, `src/ui_atas.rs`, `src/ui_pohon.rs`, `src/ui_kanan.rs`, `src/ui_viewport.rs`, `src/ui_penampang.rs`, `src/ui_tabel.rs`, `src/ui_simpan.rs` — antarmuka (gaya HTML)
+- `src/tema.rs`, `src/ui_atas.rs`, `src/ui_pohon.rs`, `src/ui_kanan.rs`, `src/ui_viewport.rs`, `src/ui_penampang.rs`, `src/ui_tabel.rs`, `src/ui_simpan.rs`, `src/ui_impor.rs` — antarmuka (gaya HTML)
 - `tests/kesetaraan.rs` — uji kesetaraan terhadap angka versi HTML (data di luar repo, lihat kepala berkas)
