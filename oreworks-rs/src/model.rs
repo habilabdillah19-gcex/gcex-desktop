@@ -44,11 +44,15 @@ pub struct Permukaan {
     pub warna_elev: bool,
     pub max_e: f64,
     pub max_em: Option<String>,
-    pub kt_auto: Option<i64>,
+    /// `kt` HTML: kontur poligon `{on, d, maxE, halus, auto}` (objek utuh, untuk disimpan kembali)
+    pub kt: Option<serde_json::Value>,
     /// segitiga tersimpan (permukaan gabungan)
     pub tri: Option<Vec<u32>>,
     /// polyline sumber (E, N, RL)
     pub garis: Vec<Vec<[f64; 3]>>,
+    /// permukaan baru yang belum disimpan dengan objek HTML-nya sendiri (mis. topo gabungan);
+    /// `None` untuk hasil impor biasa (objeknya dibuat saat disimpan)
+    pub baru: Option<std::sync::Arc<serde_json::Value>>,
 }
 
 #[derive(Debug, Clone)]
@@ -94,6 +98,8 @@ pub struct Dataset {
     /// dataset pemetaan (channel) — di versi HTML tidak digambar sebagai lubang bor 3D
     pub pemetaan: bool,
     pub lubang: Vec<Lubang>,
+    /// mode impor "append": Hole_ID yang sudah ada di dataset lain tidak ditimpa (`activeHoles`)
+    pub append: bool,
     pub n_assay: usize,
     /// dataset hasil impor yang belum disimpan: objek dataset HTML yang akan ditambahkan ke bagian `dataset`
     pub baru: Option<std::sync::Arc<serde_json::Value>>,
@@ -126,6 +132,7 @@ pub fn dataset_dari(d: &V, origin: [f64; 3]) -> Dataset {
         on: d.get("on").as_bool().unwrap_or(true),
         pemetaan: !d.get("fm").is_null() && d.get("fm").as_bool() != Some(false),
         lubang,
+        append: d.get("mode").as_str() == Some("append"),
         n_assay,
         baru: None,
     }
@@ -184,7 +191,7 @@ impl Project {
             }
         };
 
-        let permukaan = g("permukaan")
+        let permukaan: Vec<Permukaan> = g("permukaan")
             .items()
             .iter()
             .map(|s| {
@@ -199,10 +206,19 @@ impl Project {
                     warna_elev: s.get("cm").as_str() == Some("elev"),
                     max_e: s.get("maxE").as_f64().unwrap_or(0.0),
                     max_em: s.get("maxEm").as_str().map(str::to_string),
-                    kt_auto: s.get("kt").get("auto").as_f64().map(|x| x as i64),
+                    kt: match s.get("kt") {
+                        V::Obj(_) => Some(crate::kontur::kt_urut(s.get("kt").ke_json())),
+                        _ => None,
+                    },
                     tri: s.get("tri").angka().filter(|t| !t.is_empty()).map(|t| t.iter().map(|&x| x as u32).collect()),
                     garis,
+                    baru: None,
                 }
+            })
+            .map(|mut s| {
+                // aturan bawaan `sfBuild` HTML (kontur otomatis / sisi segitiga maks) untuk permukaan lama
+                crate::kontur::terapkan_bawaan(&mut s, origin);
+                s
             })
             .collect();
 

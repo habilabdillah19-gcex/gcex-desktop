@@ -1,4 +1,4 @@
-# Ore Works (Rust + egui + wgpu) — Tahap 4e
+# Ore Works (Rust + egui + wgpu) — Tahap 5a
 
 Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
 Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
@@ -9,6 +9,8 @@ Tahap 4b = **Project baru** & **impor permukaan** (STR / DXF).
 Tahap 4c = **impor data bor** (collar / survey / assay / geologi CSV + desurvey).
 Tahap 4d = **kampanye saat impor data bor** (kolom Campaign, aturan awalan Hole ID, pilihan kampanye).
 Tahap 4e = **channel / trench ke Pemetaan** saat impor data bor.
+Tahap 5a = **permukaan & ortofoto**: topografi berkas besar, kontur, gabung topografi periode, impor ortofoto / GeoTIFF.
+Peta sisa migrasi per modul: `MIGRASI.md`.
 
 ## Menjalankan (Windows)
 
@@ -146,10 +148,35 @@ Project baru di memori kini memakai templat HTML (daftar unsur bawaan Au_ppm, Ag
 
 Belum: pemetaan kolom manual & validasi tabel (`vg*`), tabel mentah `ds<N>_*`.
 
+## Tahap 5a — permukaan & ortofoto
+
+- **Topografi berkas besar** (`topoStream`): berkas ≥ 20 MB dibaca bertahap (STR teks / biner per 8 MB, DXF),
+  titik di luar area data bor + penyangga dilewati, lalu dijarangkan sepanjang string bila melebihi batas.
+  Menu **Permukaan → File besar** (Otomatis / Selalu potong ke area data bor / Seluruh isi file, penyangga, maks).
+- **Aturan bawaan & kontur** (`sfBuild` / `konturTIN`): pick-up → batas sisi otomatis (tepi) + tampil kontur halus,
+  berkas kontur → batas sisi otomatis; kontur indeks tiap 5 interval. Delaunay kini port langsung
+  **Delaunator v5** + robust-predicates (crate lama memberi urutan segitiga berbeda dari HTML).
+- **Gabung topografi (periode)** (`sfGabung`): pilih topografi + tanggal survei, penyangga di tepi data baru;
+  titik periode lama yang tertimpa dibuang, ortofoto pindah ke topo gabungan, sumber disembunyikan.
+- **Impor ortofoto** (`#orf` / `orTiff`): JPG / PNG / WebP / GIF / BMP + world file (pasangan menurut nama),
+  tanpa world file → batas koordinat manual (`orxok`, isian awal dari batas permukaan); GeoTIFF (tag ModelTiepoint /
+  ModelPixelScale / ModelTransformation atau `.tfw`, EPSG / peringatan koordinat geografis, overview, strip / tile,
+  RGB(A) / abu-abu 8–16 bit / berpalet), turun-resolusi ≤ 4.096 px bilinear seperti geotiff.js; GeoTIFF > 40 juta
+  piksel dibaca per potongan (memori kecil). Sumber disimpan sebagai JPEG 0,85 (`orSrc`).
+- **Panel ortofoto**: drape ke topografi / desain pit / datar di RL, opasitas, relief, kualitas (Seimbang / Tajam),
+  hapus. Disimpan sebagai tambalan `orto` (tambah / setel / hapus).
+
+Uji paritas (data sintetis dibuat oleh uji; angka acuan dari HTML 0.40.2): `tests/permukaan.rs` (urutan Delaunay,
+`topoStream` 3 kasus, kontur bawaan 3 periode, gabung 3 penyangga) dan `tests/orto.rs` (7 GeoTIFF — piksel identik
+dengan `orTiff`, world file, batas manual, `orSrc`, simpan → buka). HTML membuka project hasil Rust (topo gabungan,
+3 ortofoto) tanpa galat.
+
+Belum di 5a: kualitas **Tajam** (tile dibaca langsung dari GeoTIFF asli saat kamera mendekat) — pilihan disimpan,
+tampilan memakai tekstur dasar. Lihat `MIGRASI.md`.
+
 ## Belum (tahap berikutnya)
 
-4f. DTM, GeoTIFF, berkas permukaan besar.
-5. Studio/analisis, ekspor, demo, i18n (KAMUS), pengaturan.
+Lihat `MIGRASI.md` (5b wireframe … 5j umum).
 
 ## Build dari sumber
 
@@ -164,7 +191,11 @@ Di Windows langsung: pasang Rust (rustup, tanpa admin), lalu `cargo build --rele
 
 - `src/format.rs` — dekoder `.owproj`
 - `src/simpan.rs` — simpan `.owproj` dengan tambalan bagian (salin → tambal → VACUUM → ganti nama), project baru
-- `src/impor.rs` — pembaca permukaan STR / DXF (port `strRead`)
+- `src/impor.rs` — pembaca permukaan STR / DXF (port `strRead`), pembaca bertahap berkas besar (`topoStream`)
+- `src/delaunay.rs` — port Delaunator v5 + robust-predicates (urutan segitiga sama dengan HTML)
+- `src/kontur.rs` — kontur TIN & aturan bawaan permukaan (port `konturTIN` / `sfBuild`)
+- `src/gabung.rs` — gabung topografi periode (port `sfGabung`)
+- `src/orto.rs` — impor ortofoto: world file, batas manual, GeoTIFF (port `orWorld` / `orTiff` / `orSrc`)
 - `src/bor.rs` — impor dataset bor CSV (port `csvRead` / `desurvey` / `dsBuild`)
 - `src/kanal.rs` — channel / trench ke Pemetaan (port `dsChToFm` / `fmChDs`)
 - `src/model.rs` — model project (permukaan, wireframe, dataset)
@@ -177,6 +208,8 @@ Di Windows langsung: pasang Rust (rustup, tanpa admin), lalu `cargo build --rele
 - `src/scene.rs` — pembentuk mesh (permukaan, garis, tabung lubang, collar)
 - `src/kamera.rs`, `src/render3d.rs` — kamera orbit & renderer wgpu
 - `src/main.rs` — status aplikasi & pembangun latar
-- `src/tema.rs`, `src/ui_atas.rs`, `src/ui_pohon.rs`, `src/ui_kanan.rs`, `src/ui_viewport.rs`, `src/ui_penampang.rs`, `src/ui_tabel.rs`, `src/ui_simpan.rs`, `src/ui_impor.rs`, `src/ui_bor.rs` — antarmuka (gaya HTML)
+- `src/tema.rs`, `src/ui_atas.rs`, `src/ui_pohon.rs`, `src/ui_kanan.rs`, `src/ui_viewport.rs`, `src/ui_penampang.rs`, `src/ui_tabel.rs`, `src/ui_simpan.rs`, `src/ui_impor.rs`, `src/ui_bor.rs`, `src/ui_gabung.rs`, `src/ui_orto.rs` — antarmuka (gaya HTML)
 - `tests/bor.rs` — impor data bor terhadap angka `dsBuild` HTML (CSV sintetis tertanam)
+- `tests/permukaan.rs`, `tests/orto.rs` — tahap 5a terhadap angka HTML (berkas sintetis dibuat oleh uji; acuan di `tests/acuan_*.in`)
+- `aset/simbol.ttf` — font cadangan simbol (subset DejaVu Sans, lisensi `aset/LISENSI-DejaVu.txt`)
 - `tests/kesetaraan.rs` — uji kesetaraan terhadap angka versi HTML (data di luar repo, lihat kepala berkas)

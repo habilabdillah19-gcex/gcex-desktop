@@ -36,6 +36,7 @@ pub fn pasang(ctx: &egui::Context) {
     v.widgets.hovered.bg_stroke = Stroke::new(1.0, AKSEN);
     v.window_corner_radius = egui::CornerRadius::same(4);
     ctx.set_visuals(v);
+    pasang_font(ctx);
     ctx.global_style_mut(|s| {
         use egui::{FontFamily::Proportional, FontId, TextStyle};
         s.text_styles.insert(TextStyle::Body, FontId::new(13.0, Proportional));
@@ -285,4 +286,15 @@ pub fn teks_halo(p: &egui::Painter, pos: Pos2, align: egui::Align2, s: &str, fon
     }
     p.galley(r.min, g, warna);
     r
+}
+
+/// Font cadangan simbol (subset DejaVu Sans, lisensi bebas — `aset/LISENSI-DejaVu.txt`): font bawaan egui
+/// tidak memuat panah (→), ≈, ≤, ≥, ✓, ▲ … yang dipakai teks HTML.
+fn pasang_font(ctx: &egui::Context) {
+    let mut f = egui::FontDefinitions::default();
+    f.font_data.insert("simbol".into(), std::sync::Arc::new(egui::FontData::from_static(include_bytes!("../aset/simbol.ttf"))));
+    for fam in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+        f.families.entry(fam).or_default().push("simbol".into());
+    }
+    ctx.set_fonts(f);
 }

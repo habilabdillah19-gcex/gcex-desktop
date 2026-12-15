@@ -7,7 +7,7 @@ use oreworks::fmt_ribu;
 use oreworks::lapangan::{fmk, stat_lubang, teks_nilai, Kelas};
 use oreworks::model::Project;
 
-pub fn seksi(ui: &mut egui::Ui, judul: &str) {
+pub(crate) fn seksi(ui: &mut egui::Ui, judul: &str) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 24.0), egui::Sense::hover());
     ui.painter().rect_filled(r, 0.0, tema::SEKSI);
     for dx in [0.0, 0.5] {
@@ -15,7 +15,7 @@ pub fn seksi(ui: &mut egui::Ui, judul: &str) {
     }
 }
 
-pub fn kv(ui: &mut egui::Ui, k: &str, v: &str) {
+pub(crate) fn kv(ui: &mut egui::Ui, k: &str, v: &str) {
     let w = ui.available_width();
     let kol = (w * 0.42).max(110.0);
     let font = egui::FontId::proportional(12.5);
@@ -125,7 +125,7 @@ impl App {
                 kv(ui, "Dataset bor", &format!("{} ({} lubang)", p.dataset.len(), fmt_ribu(n_lubang)));
                 kv(ui, "Interval assay", &fmt_ribu(n_assay));
                 kv(ui, "Permukaan", &p.permukaan.len().to_string());
-                kv(ui, "Ortofoto / georef", &format!("{} / 0", l.orto.len()));
+                kv(ui, "Ortofoto / georef", &format!("{} / 0", l.orto.iter().filter(|o| !o.dihapus).count()));
                 kv(ui, "Wireframe", &p.wireframe.len().to_string());
                 kv(ui, "Solid Studio", "0");
                 kv(ui, "Bidang / titik struktur", &format!("{} / {}", l.struktur.len(), l.n_titik_struktur));
@@ -217,11 +217,10 @@ impl App {
                         kv(ui, "Tampil", &tampil);
                         kv(ui, "Ukuran", &format!("{} × {} px", fmt_ribu(o.w as usize), fmt_ribu(o.h as usize)));
                         kv(ui, "Resolusi", &format!("{} m/px", fmt_angka(o.aff[0].abs(), 3)));
-                        kv(ui, "Ditempel ke", if o.target == "flat" { "datar" } else { &o.target });
-                        kv(ui, "Opasitas", &format!("{:.2}", o.op));
-                        kv(ui, "Bayangan relief", &ya(o.shade));
                         seksi(ui, "Geometri");
                         kv(ui, "Status", &bangun);
+                        let sf: Vec<(String, oreworks::model::JenisPermukaan)> = p.permukaan.iter().map(|s| (s.nm.clone(), s.jenis)).collect();
+                        self.properti_orto(ui, o, i, &sf);
                     }
                     Kunci::Struktur(i) => {
                         let s = &l.struktur[i];

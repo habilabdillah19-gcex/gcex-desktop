@@ -5,6 +5,8 @@
 mod tema;
 mod ui_atas;
 mod ui_bor;
+mod ui_gabung;
+mod ui_orto;
 mod ui_impor;
 mod ui_kanan;
 mod ui_penampang;
@@ -83,6 +85,7 @@ enum Pesan {
     Mesh { angkatan: u64, kunci: Kunci, sig: u64, hasil: anyhow::Result<Hasil>, lama: Duration },
     ImporBor { angkatan: u64, hasil: ui_bor::HasilBor },
     Impor { angkatan: u64, pit: bool, hasil: Vec<(String, anyhow::Result<oreworks::impor::Impor>)> },
+    ImporOrto { angkatan: u64, hasil: ui_orto::HasilOrto },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -185,11 +188,20 @@ pub struct App {
     tersimpan: ui_simpan::Tersimpan,
     /// channel / trench hasil impor yang belum disimpan (fitur, `FM.els`)
     fm_tunda: Vec<(Vec<serde_json::Value>, Vec<String>)>,
+    /// pilihan "File besar" impor topografi
+    atur_besar: oreworks::impor::AturBesar,
     /// berkas yang dibuka ulang sesudah disimpan (channel mengubah urutan dataset)
     buka_ulang: Option<PathBuf>,
     tanya: Option<ui_simpan::Tunda>,
     boleh_tutup: bool,
     bor: ui_bor::DialogBor,
+    gabung: ui_gabung::DialogGabung,
+    /// gambar ortofoto tanpa world file (batas manual)
+    batas: ui_orto::DialogBatas,
+    /// nilai slider / RL ortofoto yang sedang digeser (indeks, kunci, nilai) — diterapkan saat dilepas
+    orto_tmp: Option<(usize, &'static str, f64)>,
+    /// suntingan panel ortofoto yang menunggu diterapkan
+    orto_ubah: Option<(usize, oreworks::lapangan::Ortofoto)>,
 }
 
 const LAPIS: [(&str, bool); 8] = [("bor", true), ("gc", true), ("pdh", true), ("orto", true), ("str2", true), ("stp", true), ("fm", true), ("fmp", true)];
@@ -244,10 +256,15 @@ impl App {
             kursor: None,
             tersimpan: Default::default(),
             fm_tunda: Vec::new(),
+            atur_besar: Default::default(),
             buka_ulang: None,
             tanya: None,
             boleh_tutup: false,
             bor: Default::default(),
+            gabung: Default::default(),
+            batas: Default::default(),
+            orto_tmp: None,
+            orto_ubah: None,
         };
         if let Some(p) = awal {
             if ui_impor::berkas_permukaan(&p) {
@@ -331,7 +348,7 @@ impl App {
         self.on_(k)
             && match k {
                 Kunci::Dataset(_) => self.lp("bor"),
-                Kunci::Orto(_) => self.lp("orto"),
+                Kunci::Orto(i) => self.lp("orto") && !self.proj.as_ref().is_some_and(|p| p.lap.orto.get(i).is_none_or(|o| o.dihapus)),
                 Kunci::Struktur(_) => self.lp("str2"),
                 Kunci::Fitur(_) => self.lp("fm"),
                 Kunci::Titik(_) => self.lp("fmp"),
@@ -348,7 +365,7 @@ impl App {
     }
 
     /// tanda tangan masukan bangunan: bila berubah, objek dibangun ulang
-    fn sig(k: Kunci, kx: &Konteks) -> u64 {
+    fn sig(k: Kunci, kx: &Konteks, p: &Project) -> u64 {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         match k {
             Kunci::Dataset(_) => {
@@ -356,6 +373,15 @@ impl App {
                 (kx.gc, kx.pdh, kx.gaya.r_lubang.to_bits(), kx.gaya.r_collar.to_bits()).hash(&mut h);
             }
             Kunci::Fitur(_) | Kunci::Gis(_) => kx.drape.hash(&mut h),
+            // ortofoto: sasaran drape, RL, opasitas, relief (disunting di panel / dipindah saat topografi digabung)
+            Kunci::Orto(i) => {
+                if let Some(o) = p.lap.orto.get(i) {
+                    (&o.target, o.rl.to_bits(), o.op.to_bits(), o.shade, o.src.len()).hash(&mut h);
+                    if let Some(j) = p.permukaan.iter().position(|s| s.nm == o.target) {
+                        j.hash(&mut h);
+                    }
+                }
+            }
             _ => {}
         }
         h.finish() | 1
@@ -367,7 +393,7 @@ impl App {
         let kx = self.konteks();
         let kunci: Vec<Kunci> = self.on.keys().copied().filter(|k| self.tampil(*k)).collect();
         for k in kunci {
-            let sig = Self::sig(k, &kx);
+            let sig = Self::sig(k, &kx, &p);
             let it = self.item.entry(k).or_insert_with(Item::baru);
             let perlu = match it.status {
                 Status::Belum => true,
@@ -413,6 +439,11 @@ impl App {
                 Pesan::ImporBor { angkatan, hasil } => {
                     if angkatan == self.angkatan {
                         self.terima_bor(hasil);
+                    }
+                }
+                Pesan::ImporOrto { angkatan, hasil } => {
+                    if angkatan == self.angkatan {
+                        self.terima_orto(hasil);
                     }
                 }
                 Pesan::Impor { angkatan, pit, hasil } => {
@@ -564,9 +595,20 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
         Kunci::Permukaan(i) => {
             let s = &p.permukaan[i];
             let t = cache.tin(p, i)?;
+            let kt = oreworks::kontur::kontur_permukaan(s, &t);
             Hasil {
-                info: format!("{} segitiga · RL {:.0}–{:.0}{}", fmt_ribu(t.t.len() / 3), t.z0, t.z1, if t.dimask { " · disaring poligon kontur" } else { "" }),
-                garis: Some(scene::mesh_garis_permukaan(s, o)),
+                info: format!(
+                    "{} segitiga · RL {:.0}–{:.0}{}{}",
+                    fmt_ribu(t.t.len() / 3),
+                    t.z0,
+                    t.z1,
+                    if t.dimask { " · disaring poligon kontur" } else { "" },
+                    kt.as_ref().map(|r| format!(" · kontur {} m ({} poligon)", oreworks::bor::js_angka(r.d), r.k.len())).unwrap_or_default()
+                ),
+                garis: Some(match &kt {
+                    Some(r) => scene::mesh_kontur_permukaan(s, &t, r, o),
+                    None => scene::mesh_garis_permukaan(s, o),
+                }),
                 mesh: vec![scene::mesh_permukaan(s, &t, o)],
                 ..Default::default()
             }
@@ -638,6 +680,8 @@ impl eframe::App for App {
             self.buka(p, &ctx);
         }
         self.jendela_bor(&ctx);
+        self.jendela_gabung(&ctx);
+        self.jendela_batas_orto(&ctx);
         let judul = format!(
             "{}Ore Works — {}",
             if self.belum_disimpan() { "* " } else { "" },
@@ -666,13 +710,14 @@ impl eframe::App for App {
                 .default_size(292.0)
                 .size_range(240.0..=560.0)
                 .show(ui, |ui| self.properti(ui));
+            self.terapkan_orto();
         }
         egui::CentralPanel::no_frame().show(ui, |ui| self.viewport(ui, frame));
         self.panel_legenda(&ctx);
 
         if self.tentang {
             egui::Window::new("Tentang Ore Works (Rust)").collapsible(false).resizable(false).open(&mut self.tentang).show(&ctx, |ui| {
-                ui.label(format!("Versi {VERSI} — tahap 4e migrasi dari Ore Works HTML."));
+                ui.label(format!("Versi {VERSI} — tahap 5a migrasi dari Ore Works HTML."));
                 ui.label("Rust + egui (eframe) + wgpu. Membaca berkas .owproj versi HTML apa adanya.");
                 if let Some(rs) = frame.wgpu_render_state() {
                     let i = rs.adapter.get_info();

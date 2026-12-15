@@ -40,8 +40,47 @@ impl App {
     pub(crate) fn impor_permukaan(&mut self, fs: Vec<PathBuf>, pit: bool, ctx: &egui::Context) {
         let (tx, ctx, angkatan) = (self.tx.clone(), ctx.clone(), self.angkatan);
         self.pesan = format!("Membaca {} berkas…", fs.len());
+        let atur = self.atur_besar;
+        // `sfBorBox`: batas lubang bor aktif (dataset yang tampil; Append tidak menimpa Hole_ID sama)
+        let kotak = self.proj.as_ref().and_then(|p| {
+            let mut m: std::collections::HashMap<&str, &oreworks::model::Lubang> = Default::default();
+            for (i, d) in p.dataset.iter().enumerate() {
+                if !self.on.get(&Kunci::Dataset(i)).copied().unwrap_or(d.on) {
+                    continue;
+                }
+                let append = d.append;
+                for h in &d.lubang {
+                    if append && m.contains_key(h.id.as_str()) {
+                        continue;
+                    }
+                    m.insert(&h.id, h);
+                }
+            }
+            let mut b = [f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY];
+            for q in m.values().flat_map(|h| h.p.iter()) {
+                let (x, y) = (q[0] + p.origin[0], q[1] + p.origin[1]);
+                b = [b[0].min(x), b[1].max(x), b[2].min(y), b[3].max(y)];
+            }
+            b[0].is_finite().then_some(b)
+        });
+        let jenis = if pit { JenisPermukaan::Pit } else { JenisPermukaan::Topo }.nama();
+        // titik acuan seperti `OSETF`: project kosong memakai berkas pertama yang terbaca
+        let origin0 = self.proj.as_ref().filter(|p| !(p.permukaan.is_empty() && p.dataset.is_empty() && p.origin == [0.0; 3])).map(|p| p.origin);
         std::thread::spawn(move || {
-            let hasil = fs.iter().map(|f| (f.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default(), baca_permukaan(f))).collect();
+            let mut origin = origin0;
+            let aliran = oreworks::impor::perlu_aliran(&fs, &atur);
+            let hasil = fs
+                .iter()
+                .map(|f| {
+                    let nm = f.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+                    let mut h = if aliran { oreworks::impor::baca_permukaan_besar(f, &atur, kotak, jenis) } else { baca_permukaan(f) };
+                    if let Ok(im) = h.as_mut() {
+                        let o = *origin.get_or_insert(oreworks::impor::origin_dari(im.pusat));
+                        im.bawaan(pit, o);
+                    }
+                    (nm, h)
+                })
+                .collect();
             let _ = tx.send(Pesan::Impor { angkatan, pit, hasil });
             ctx.request_repaint();
         });
@@ -67,6 +106,9 @@ impl App {
                     }
                     titik += im.n;
                     satu = format!("{} ({}): {} titik", im.nm, jenis.nama(), oreworks::fmt_ribu(im.n));
+                    if !im.ket.is_empty() {
+                        catatan.push(im.ket.clone());
+                    }
                     p.permukaan.push(Permukaan {
                         nm: im.nm,
                         jenis,
@@ -74,11 +116,12 @@ impl App {
                         warna: jenis.warna(),
                         opasitas: if pit { 0.85 } else { 0.7 },
                         warna_elev: false,
-                        max_e: 0.0,
-                        max_em: None,
-                        kt_auto: None,
+                        max_e: im.max_e,
+                        max_em: im.max_em,
+                        kt: im.kt,
                         tri: None,
                         garis: im.garis,
+                        baru: None,
                     });
                 }
                 Err(e) => catatan.push(format!("{nm}: {e:#}")),

@@ -1,0 +1,71 @@
+# Peta migrasi Ore Works HTML → Rust
+
+Acuan: `app-ow/index.html` (Ore Works 0.40.2). Setiap modul diport dengan uji paritas terhadap
+fungsi HTML-nya (CSV / berkas sintetis, angka sama ≤ 1e-9) dan berkas hasil Rust harus terbuka
+di HTML tanpa galat. Centang = sudah ada di versi Rust.
+
+## Sudah
+
+- [x] Buka `.owproj` (semua bagian, biner, deflate), viewer 3D wgpu, Project tree, Properti
+- [x] Ortofoto (tampil), kampanye (filter), struktur, pemetaan, titik pick-up, Arsip GIS (tampil)
+- [x] Penampang, Peta level, Belah 3D | Penampang, Tabel atribut
+- [x] Simpan / Simpan sebagai (tambal bagian), Project baru
+- [x] Impor permukaan STR (teks / biner) / DXF
+- [x] Impor data bor CSV + desurvey, kampanye saat impor, channel / trench ke Pemetaan
+- [x] 5a: topografi berkas besar (`topoStream`), aturan bawaan + kontur (`sfBuild` / `konturTIN`), Delaunator v5,
+      gabung topografi periode, impor ortofoto (world file, batas manual, GeoTIFF), panel ortofoto (sunting / hapus)
+
+## Berikutnya (urutan kerja)
+
+### 5a. Permukaan & ortofoto
+- [x] Impor topografi bertahap berkas besar (`topoStream`: potong ke area bor, penjarangan)
+- [x] Gabung topografi (periode)
+- [x] Impor ortofoto JPG / PNG + world file, batas manual, GeoTIFF
+- [ ] Kualitas ortofoto **Tajam** (tile 1.024 px dari GeoTIFF asli saat kamera mendekat, maks 48 tile)
+- [ ] Hover RL string, tampil garis string / sisi segitiga DTM (opsi panel Topografi)
+
+### 5b. Wireframe
+- [ ] Impor .msh (Leapfrog), .dtm + .str (Surpac), .obj, DXF 3DFACE, nama domain
+- [ ] Daftar wireframe, hapus / perbarui
+
+### 5c. Data bor lanjutan
+- [ ] Panel Filter (Hole_ID, bench, RL collar, intercept, kadar, di bawah topografi) + jadikan kampanye
+- [ ] Kelola kampanye (+ kampanye, aturan awalan, gabung), warna kepala collar
+- [ ] Tampilan lubang (bentuk, jari-jari, label, ukuran), komposit sampel
+- [ ] Editor tabel bor & validasi (`vg*`, pemetaan kolom), ekspor data bor terfilter
+- [ ] Buka / simpan `.gcv.json`
+
+### 5d. Plan bor
+- [ ] Impor CSV plan, plan baru, editor plan, parameter titik, elevasi dari topografi
+- [ ] Buat titik di 3D (titik / garis / grid), nomori ulang, jarak min. ke lubang lama
+- [ ] Ekspor CSV, usulan dari potensi terbuka
+
+### 5e. Struktur
+- [ ] Tambah titik struktur, impor / ekspor CSV titik struktur
+- [ ] Gambar bidang di 3D, impor .str / .dxf / .msh / .dtm, ekspor .str / .dxf / CSV
+- [ ] Usulan dari log bor, jejak dari pemetaan
+
+### 5f. Pemetaan lapangan
+- [ ] Impor pick-up (.csv / .txt / .str) + pemeriksaan otomatis
+- [ ] Impor DXF pemetaan (garis per layer, grab Au, strike-dip)
+- [ ] Digitasi 3D, formulir atribut, edit verteks, drape
+- [ ] Ekspor: channel → CSV bor / dataset, grab CSV, fitur CSV, .str
+- [ ] Arsip GIS: SHP / DBF / ZIP / MapInfo .TAB impor & ekspor
+- [ ] Georeferensi gambar (peta / penampang geofisika) — masuk Arsip GIS
+
+### 5g. Analisis
+- [ ] Dashboard geokimia, domain, profil vertikal, long section
+- [ ] Envelope adaptif (RBF), pertemuan vein, zona belum teruji GC
+- [ ] Potensi terbuka & target usulan bor, interpretasi struktur, Ore Geometry Lite
+- [ ] Batas oksidasi per lubang
+
+### 5h. Studio Pemodelan
+- [ ] Digitasi string penampang (V / D / I / X / T / B / C / M), snap, Intip 3D, mode level
+- [ ] Solid, union, ekspor .str / .dxf / .obj
+
+### 5i. Layout peta
+- [ ] Layout PNG / PDF (kertas, skala, kontur, inset, grid, kop peta)
+
+### 5j. Umum
+- [ ] Tema (Terang / Gelap / Kontras tinggi), aksen, bahasa (KAMUS), demo terpandu
+- [ ] Undo / redo, menu klik kanan objek, hover lubang / permukaan, slicing, sayatan bebas

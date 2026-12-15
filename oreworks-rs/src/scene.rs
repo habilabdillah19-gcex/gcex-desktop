@@ -109,6 +109,39 @@ pub fn mesh_garis_permukaan(s: &Permukaan, origin: [f64; 3]) -> MeshCpu {
     m
 }
 
+/// Kontur poligon permukaan (`terap(s)` HTML): garis kontur (indeks tiap 5 interval lebih gelap),
+/// potongan batas area pada RL level tidak digambar; batas area TIN digambar sekali pada RL TIN.
+pub fn mesh_kontur_permukaan(s: &Permukaan, t: &Tin, r: &crate::kontur::HasilKontur, origin: [f64; 3]) -> MeshCpu {
+    let mut m = MeshCpu::baru(Topologi::Garis, false);
+    let c0 = rgb(s.jenis.warna_garis());
+    let c1 = c0.map(|v| v + (1.0 - v) * 0.35);
+    let seg = |m: &mut MeshCpu, a: [f64; 3], b: [f64; 3], c: [f32; 3]| {
+        let n = m.v.len() as u32;
+        for q in [a, b] {
+            m.v.push(Vertex { pos: [(q[0] - origin[0]) as f32, (q[1] - origin[1]) as f32, (q[2] - origin[2]) as f32 + 0.05], col: [c[0], c[1], c[2], 0.85] });
+        }
+        m.i.extend([n, n + 1]);
+    };
+    for k in &r.k {
+        let q = k.z / (r.d * 5.0);
+        let c = if (q - (q + 0.5).floor()).abs() < 1e-6 { c0 } else { c1 };
+        let n = k.pts.len();
+        for i in 0..n {
+            let j = (i + 1) % n;
+            if k.b[i] || k.b[j] {
+                continue;
+            }
+            seg(&mut m, k.pts[i], k.pts[j], c);
+        }
+    }
+    for &[p, q] in &r.b {
+        let (p, q) = (p as usize, q as usize);
+        seg(&mut m, [t.x[p], t.y[p], t.z[p]], [t.x[q], t.y[q], t.z[q]], c0);
+    }
+    m.hitung_batas();
+    m
+}
+
 pub fn mesh_wireframe(w: &Wireframe, origin: [f64; 3]) -> MeshCpu {
     let mut m = MeshCpu::baru(Topologi::Segitiga, w.opasitas < 0.999);
     let c = rgb(w.warna);

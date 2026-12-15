@@ -43,6 +43,19 @@ impl V {
             J::Object(o) => V::Obj(o.iter().map(|(k, v)| (k.clone(), V::dari_json(v))).collect()),
         }
     }
+    /// Ke JSON polos (urutan kunci objek menurut abjad; `Angka` menjadi larik, NaN = null).
+    pub fn ke_json(&self) -> J {
+        let n = |x: f64| serde_json::Number::from_f64(x).map(J::Number).unwrap_or(J::Null);
+        match self {
+            V::Null => J::Null,
+            V::Bool(b) => J::Bool(*b),
+            V::Num(x) => n(*x),
+            V::Str(s) => J::String(s.clone()),
+            V::Arr(a) => J::Array(a.iter().map(V::ke_json).collect()),
+            V::Obj(o) => J::Object(o.iter().map(|(k, v)| (k.clone(), v.ke_json())).collect()),
+            V::Angka(a) => J::Array(a.iter().map(|&x| n(x)).collect()),
+        }
+    }
     pub fn get(&self, k: &str) -> &V {
         static NULL: V = V::Null;
         match self {

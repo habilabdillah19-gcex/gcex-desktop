@@ -259,11 +259,11 @@ impl App {
                 self.set_lapis("orto", v);
             }
             if b {
-                if l.orto.is_empty() {
+                if l.orto.iter().all(|o| o.dihapus) {
                     self.baris(ui, "orto-kosong", 1, false, None, Ikon::Titik, "kosong", "", None, true);
                 }
                 for (i, o) in l.orto.iter().enumerate() {
-                    if cocok(&o.nm) {
+                    if !o.dihapus && cocok(&o.nm) {
                         self.daun(ui, Kunci::Orto(i), 1, Ikon::Gambar, &o.nm, "");
                     }
                 }

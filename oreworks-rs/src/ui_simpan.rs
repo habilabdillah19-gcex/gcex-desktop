@@ -9,7 +9,6 @@
 use crate::{App, Kunci};
 use eframe::egui;
 use oreworks::penampang::Sayatan;
-use oreworks::model::JenisPermukaan;
 use oreworks::simpan::{buat_owproj, json_permukaan, simpan_owproj, Tambal};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -20,6 +19,7 @@ fn baru(k: &Kunci, t: &Tersimpan) -> bool {
         Kunci::Permukaan(i) => *i >= t.n_permukaan,
         Kunci::Dataset(i) => *i >= t.n_dataset,
         Kunci::Fitur(i) => *i >= t.n_fitur,
+        Kunci::Orto(i) => *i >= t.orto.len(),
         _ => false,
     }
 }
@@ -36,7 +36,26 @@ pub struct Tersimpan {
     pub n_dataset: usize,
     /// jumlah fitur pemetaan di berkas; indeks >= ini = channel hasil impor yang belum disimpan
     pub n_fitur: usize,
+    /// properti ortofoto yang bisa diubah (indeks >= panjangnya = impor yang belum disimpan)
+    pub orto: Vec<SnapOrto>,
     pub origin: [f64; 3],
+}
+
+/// Properti ortofoto yang disunting di panel (`tg`, `rl`, `op`, `shade`, `mode`) + tanda hapus.
+#[derive(Clone, PartialEq)]
+pub struct SnapOrto {
+    pub tg: String,
+    pub rl: u64,
+    pub op: f32,
+    pub shade: bool,
+    pub mode: Option<String>,
+    pub dihapus: bool,
+}
+
+impl SnapOrto {
+    pub fn dari(o: &oreworks::lapangan::Ortofoto) -> Self {
+        SnapOrto { tg: o.target.clone(), rl: o.rl.to_bits(), op: o.op, shade: o.shade, mode: o.mode.clone(), dihapus: o.dihapus }
+    }
 }
 
 /// Aksi yang menunggu jawaban "simpan perubahan?".
@@ -53,7 +72,8 @@ impl App {
     pub(crate) fn catat_tersimpan(&mut self) {
         let (n_permukaan, n_dataset, n_fitur, origin) =
             self.proj.as_ref().map(|p| (p.permukaan.len(), p.dataset.len(), p.lap.pemetaan.fitur.len(), p.origin)).unwrap_or_default();
-        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, origin };
+        let orto = self.proj.as_ref().map(|p| p.lap.orto.iter().map(SnapOrto::dari).collect()).unwrap_or_default();
+        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, origin };
         self.fm_tunda.clear();
     }
 
@@ -69,7 +89,7 @@ impl App {
         }
         for (i, s) in p.permukaan.iter().enumerate().skip(n0) {
             let on = self.on.get(&Kunci::Permukaan(i)).copied().unwrap_or(true);
-            t.push(Tambal::Tambah { bagian: "permukaan", nilai: json_permukaan(&s.nm, s.jenis == JenisPermukaan::Pit, on, &s.garis) });
+            t.push(Tambal::Tambah { bagian: "permukaan", nilai: json_permukaan(s, on) });
         }
         let nd = self.tersimpan.n_dataset;
         for (i, d) in p.dataset.iter().enumerate().skip(nd) {
@@ -120,6 +140,42 @@ impl App {
                 t.push(Tambal::On { bagian: "kampanye", jalur: &["list"], i, nilai: *v });
             }
         }
+        // ortofoto: properti yang disunting (Setel), impor baru (Tambah); hapus dikirim paling akhir
+        let no = self.tersimpan.orto.len();
+        let mut hapus = Vec::new();
+        for (i, o) in p.lap.orto.iter().enumerate() {
+            if i >= no {
+                if !o.dihapus {
+                    let mut j = oreworks::orto::json_orto(o);
+                    j["on"] = serde_json::json!(self.on.get(&Kunci::Orto(i)).copied().unwrap_or(true));
+                    t.push(Tambal::Tambah { bagian: "orto", nilai: j });
+                }
+                continue;
+            }
+            if o.dihapus {
+                hapus.push(o.asal);
+                continue;
+            }
+            let (l, a) = (&self.tersimpan.orto[i], SnapOrto::dari(o));
+            let mut setel = |kunci: &'static str, nilai: serde_json::Value| t.push(Tambal::Setel { bagian: "orto", jalur: &[], i: o.asal, kunci, nilai });
+            if a.tg != l.tg {
+                setel("tg", serde_json::json!(o.target));
+            }
+            if a.rl != l.rl && o.rl.is_finite() {
+                setel("rl", serde_json::json!(o.rl));
+            }
+            if a.op != l.op {
+                setel("op", serde_json::json!(oreworks::orto::tetap(o.op)));
+            }
+            if a.shade != l.shade {
+                setel("shade", serde_json::json!(o.shade));
+            }
+            if a.mode != l.mode {
+                setel("mode", serde_json::json!(o.mode));
+            }
+        }
+        hapus.sort_unstable_by(|a, b| b.cmp(a));
+        let hapus: Vec<Tambal> = hapus.into_iter().map(|i| Tambal::Hapus { bagian: "orto", jalur: &[], i }).collect();
         // channel / trench hasil impor → pemetaan.F (+ dataset "Channel sampling (pemetaan)")
         for (fitur, els) in &self.fm_tunda {
             t.push(Tambal::Kanal { fitur: fitur.clone(), els: els.clone() });
@@ -127,6 +183,7 @@ impl App {
         if self.pn.simpanan != self.tersimpan.pn {
             t.push(Tambal::Penampang(self.pn.simpanan.clone()));
         }
+        t.extend(hapus);
         t
     }
 
@@ -144,6 +201,10 @@ impl App {
             + p.dataset.len().saturating_sub(nd)
             + (p.origin != self.tersimpan.origin) as usize
             + self.fm_tunda.len()
+            + p.lap.orto.iter().enumerate().filter(|(i, o)| match self.tersimpan.orto.get(*i) {
+                Some(l) => *l != SnapOrto::dari(o),
+                None => !o.dihapus,
+            }).count()
             + (self.path.is_none() && p.permukaan.len() + p.dataset.len() > 0) as usize
     }
 
@@ -177,7 +238,8 @@ impl App {
         };
         let tujuan = tujuan.unwrap_or_else(|| asal.clone());
         let t = self.tambalan();
-        let ada_kanal = t.iter().any(|x| matches!(x, Tambal::Kanal { .. }));
+        // channel mengubah urutan dataset; ortofoto baru / dihapus mengubah indeks `orto` berkas: buka ulang
+        let ada_kanal = t.iter().any(|x| matches!(x, Tambal::Kanal { .. } | Tambal::Hapus { .. } | Tambal::Tambah { bagian: "orto", .. }));
         match simpan_owproj(&asal, &tujuan, &t) {
             Ok(n) => {
                 if ada_kanal {

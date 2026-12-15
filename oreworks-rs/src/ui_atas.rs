@@ -119,6 +119,7 @@ impl App {
         });
         ui.menu_button("Permukaan", |ui| {
             gelap(ui);
+            ui.set_max_width(340.0);
             if ui.button("Impor topografi (STR / DXF)…").clicked() {
                 ui.close();
                 self.dialog_impor_permukaan(false, ui.ctx());
@@ -127,9 +128,40 @@ impl App {
                 ui.close();
                 self.dialog_impor_permukaan(true, ui.ctx());
             }
+            // pilihan "File besar" (panel Topografi HTML)
+            let a = &mut self.atur_besar;
+            ui.horizontal(|ui| {
+                ui.label("File besar");
+                egui::ComboBox::from_id_salt("sfcrop")
+                    .selected_text(match a.mode { "bor" => "Selalu potong ke area data bor", "all" => "Seluruh isi file", _ => "Otomatis: ≥ 20 MB dipotong ke area data bor" })
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut a.mode, "auto", "Otomatis: ≥ 20 MB dipotong ke area data bor");
+                        ui.selectable_value(&mut a.mode, "bor", "Selalu potong ke area data bor");
+                        ui.selectable_value(&mut a.mode, "all", "Seluruh isi file");
+                    })
+                    .response
+                    .on_hover_text("Area yang diambil dari file topografi");
+            });
+            ui.horizontal(|ui| {
+                ui.label("Penyangga");
+                ui.add(egui::DragValue::new(&mut a.penyangga).range(0.0..=f64::MAX).suffix(" m"));
+                ui.label("Maks.");
+                ui.add(egui::DragValue::new(&mut a.maks).range(20_000.0..=790_000.0).speed(1000.0).suffix(" titik"));
+            });
+            ui.add(egui::Label::new(egui::RichText::new("File besar (ratusan MB) dibaca bertahap: titik di luar area data bor + penyangga dilewati; bila masih melebihi batas, titik sepanjang string dijarangkan otomatis.").small().color(tema::REDUP)).wrap());
             ui.separator();
-            for t in ["Impor DTM / GeoTIFF…", "Gabungkan permukaan…"] {
-                ui.add_enabled(false, egui::Button::new(t)).on_disabled_hover_text("Belum dimigrasikan: tahap berikutnya");
+            if ui
+                .add_enabled(self.proj.is_some(), egui::Button::new("Gabung topografi (periode)…"))
+                .on_hover_text("Gabungkan topografi beberapa periode: area yang di-update memakai data terbaru, area lain tetap dari periode lama")
+                .clicked()
+            {
+                ui.close();
+                self.buka_gabung();
+            }
+            ui.separator();
+            if ui.button("Impor ortofoto (GeoTIFF / .jpg / .png + world file)…").on_hover_text("Pilih gambar dan world file-nya (.jgw / .pgw / .tfw) sekaligus. Tanpa world file, isi batas koordinat. Ortofoto otomatis di-drape ke topografi; bisa dipindah ke desain pit atau bidang datar di RL tertentu.").clicked() {
+                ui.close();
+                self.dialog_impor_orto(ui.ctx());
             }
         });
         for (nm, isi) in [

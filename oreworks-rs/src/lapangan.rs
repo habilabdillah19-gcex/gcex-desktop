@@ -73,6 +73,13 @@ pub struct Ortofoto {
     pub src: String,
     /// indeks di larik `orto` berkas (item tanpa world file dilewati saat dibaca)
     pub asal: usize,
+    /// kualitas GeoTIFF: "seimbang" / "tajam" (`mode`)
+    pub mode: Option<String>,
+    /// ukuran GeoTIFF asli (`gtW`, `gtH`)
+    pub gt: Option<(u32, u32)>,
+    pub alpha: bool,
+    /// dihapus di sesi ini (belum disimpan): tidak tampil, dibuang dari berkas saat disimpan
+    pub dihapus: bool,
 }
 
 impl Ortofoto {
@@ -93,6 +100,13 @@ impl Ortofoto {
             shade: o.get("shade").as_bool().unwrap_or(true),
             src: o.get("src").as_str().unwrap_or("").into(),
             asal,
+            mode: o.get("mode").as_str().map(String::from),
+            gt: match (o.get("gtW").as_f64(), o.get("gtH").as_f64()) {
+                (Some(w), Some(h)) => Some((w as u32, h as u32)),
+                _ => None,
+            },
+            alpha: o.get("alpha").as_bool().unwrap_or(false),
+            dihapus: false,
         })
     }
     /// (E, N) -> (kolom, baris) piksel (`orInv`)
