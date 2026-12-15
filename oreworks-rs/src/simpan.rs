@@ -169,8 +169,24 @@ pub fn simpan_owproj(asal: &Path, tujuan: &Path, tambal: &[Tambal]) -> Result<us
     })();
     match hasil {
         Ok(n) => {
-            std::fs::rename(&tmp, tujuan).with_context(|| format!("tidak bisa menulis {}", tujuan.display()))?;
-            Ok(n)
+            // Windows: tujuan bisa terkunci sesaat (antivirus, pengindeks); coba lagi sebentar
+            let mut coba = 0;
+            loop {
+                match std::fs::rename(&tmp, tujuan) {
+                    Ok(()) => break Ok(n),
+                    Err(_) if coba < 10 => {
+                        coba += 1;
+                        std::thread::sleep(std::time::Duration::from_millis(150));
+                    }
+                    Err(e) => {
+                        let _ = std::fs::remove_file(&tmp);
+                        break Err(anyhow::Error::new(e).context(format!(
+                            "tidak bisa menulis {} (berkas sedang dibuka program lain?)",
+                            tujuan.display()
+                        )));
+                    }
+                }
+            }
         }
         Err(e) => {
             let _ = std::fs::remove_file(&tmp);
@@ -225,9 +241,12 @@ mod uji {
         assert_eq!(p[0]["L"]["$p"], "Float64Array", "rujukan biner tetap");
         assert_eq!(baca(&b, "gis")["t"][0]["on"], J::Bool(true));
         assert_eq!(baca(&b, "penampang"), json!([{"nm":"A","m":"v","azd":45,"E":100,"N":200.5,"off":0,"len":300,"rl":0,"t":5}]));
-        let db = Connection::open(&b).unwrap();
-        let u: Vec<u8> = db.query_row("SELECT v FROM biner WHERE id=1", [], |r| r.get(0)).unwrap();
-        assert_eq!(u, vec![7u8; 24]);
+        {
+            // ditutup sebelum simpan di tempat: Windows tidak bisa mengganti berkas yang sedang dibuka
+            let db = Connection::open(&b).unwrap();
+            let u: Vec<u8> = db.query_row("SELECT v FROM biner WHERE id=1", [], |r| r.get(0)).unwrap();
+            assert_eq!(u, vec![7u8; 24]);
+        }
         // berkas asal tidak berubah; simpan di tempat (asal == tujuan) juga jalan
         assert_eq!(baca(&a, "permukaan")[0]["on"], J::Bool(false));
         simpan_owproj(&b, &b, &[Tambal::On { bagian: "permukaan", jalur: &[], i: 1, nilai: false }]).unwrap();
