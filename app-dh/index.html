@@ -5142,30 +5142,55 @@ function rpRun(){var m=BX.m,o=rpO();if(!m||!o)return;RP.note='';var t0=performan
     /* cara GC-Ex: proporsi volume blok terhadap permukaan (bawaan mati = cara Surpac, titik pusat blok) */
     var SF=(o.sfrac===true&&(tz||pz||SX.length)&&window.RPSF)?RPSF.make({tz:tz,pz:pz,sx:SX,ox:offX,oy:offY,n:+o.sfN||4}):null,nSf=0;
     var z0=parseFloat(o.z0),z1=parseFloat(o.z1),PL=o.poly?rpPoly(o.poly):null,FA=o.fA&&m.num[o.fA]?m.num[o.fA]:null,fv=parseFloat(o.fV),SGA=o.sgMode==='a'&&m.num[o.sgAttr]?m.num[o.sgAttr]:null,sg0=+o.sg||2.6;
-    /* proporsi volume blok di dalam solid (0..1): blok perbatasan ikut seadanya, tidak dibulatkan */
-    var FRQ=o.frac&&m.num[o.frac]?m.num[o.frac]:null,FRC=function(i){if(!FRQ)return 1;var v=FRQ[i];return isFinite(v)&&v>=0?Math.min(1,v):0;},nOutFr=0;
     var sgK=rpSGkos(o,m,sg0);
     var grp=o.grp,bh=Math.max(0.5,+o.bh||5),GC=grp==='cat'&&m.cat[o.catAttr]?m.cat[o.catAttr]:null,dE=m.cat[meAN().dom];
-    var n=m.n,mask=new Uint8Array(n),T=[],I=[],FR=[],Kg=[],nb=0,nOut={dom:0,surf:0,ext:0,z:0,poly:0,f:0,nan:0},pOut=!!o.polyOut;
-    for(var i=0;i<n;i++){var x=m.x[i]-offX,y=m.y[i]-offY,z=m.z[i];
-      if(z0===z0&&z<z0||z1===z1&&z>z1){nOut.z++;continue;}
-      if(PL&&PL.f(m.x[i],m.y[i])===pOut){nOut.poly++;continue;}
-      if(FA){var fa=FA[i];if(!isFinite(fa)||(o.fOp==='ge'?fa<fv:o.fOp==='le'?fa>fv:o.fOp==='eq'?Math.abs(fa-fv)>1e-9:false)){nOut.f++;continue;}}
-      var fs=1;if(SF){var sfr=SF(x,y,z,m.sx[i],m.sy[i],m.sz[i]);if(!(sfr.f>0)){if(sfr.ext)nOut.ext++;else nOut.surf++;continue;}fs=sfr.f;}else{
+    /* proporsi volume blok di dalam solid (0..1): blok perbatasan ikut seadanya, tidak dibulatkan */
+    var FRQ=o.frac&&m.num[o.frac]?m.num[o.frac]:null,FRC=function(i){if(!FRQ)return 1;var v=FRQ[i];return isFinite(v)&&v>=0?Math.min(1,v):0;},nOutFr=0;
+    var n=m.n,mask=new Uint8Array(n),T=[],I=[],FR=[],Kg=[],NB=[],nb=0,nOut={dom:0,surf:0,ext:0,z:0,poly:0,f:0,nan:0},pOut=!!o.polyOut;
+    /* uji satu titik (pusat blok, atau pusat sub-blok blok induk): alasan terbuang (string) atau proporsi permukaan fs > 0.
+       x,y lokal; xw,yw dunia (poligon, batas DTM tambahan); sx,sy,sz ukuran sel yang diuji (proporsi permukaan). */
+    var why=function(i,x,y,z,xw,yw,sx,sy,sz){
+      if(z0===z0&&z<z0||z1===z1&&z>z1)return 'z';
+      if(PL&&PL.f(xw,yw)===pOut)return 'poly';
+      if(FA){var fa=FA[i];if(!isFinite(fa)||(o.fOp==='ge'?fa<fv:o.fOp==='le'?fa>fv:o.fOp==='eq'?Math.abs(fa-fv)>1e-9:false))return 'f';}
+      var fs=1;if(SF){var sfr=SF(x,y,z,sx,sy,sz);if(!(sfr.f>0))return sfr.ext?'ext':'surf';fs=sfr.f;}else{
       var ck=Math.round(x*2)+'|'+Math.round(y*2);
-      if(tz){var c=cache[ck];if(!c){c=cache[ck]=[tz(x,y),pz?pz(x,y):null];}if(c[0]===null){if(tzT){nOut.ext++;continue;}}else if(z>c[0]){nOut.surf++;continue;}if(pz){if(c[1]===null){if(pzT)nOut.ext++;else nOut.surf++;continue;}if(z<c[1]){nOut.surf++;continue;}}}
-      if(SX.length){var bad=0;for(var s2=0;s2<SX.length;s2++){var S2=SX[s2],r2=S2.c[ck];if(r2===undefined)r2=S2.c[ck]=S2.fn(m.x[i],m.y[i]);if(r2===null){bad=1;break;}if(S2.side==='above'?z<=r2[0]:z>=r2[1]){bad=2;break;}}if(bad){if(bad===1)nOut.ext++;else nOut.surf++;continue;}}
+      if(tz){var c=cache[ck];if(!c){c=cache[ck]=[tz(x,y),pz?pz(x,y):null];}if(c[0]===null){if(tzT)return 'ext';}else if(z>c[0])return 'surf';if(pz){if(c[1]===null)return pzT?'ext':'surf';if(z<c[1])return 'surf';}}
+      if(SX.length){for(var s2=0;s2<SX.length;s2++){var S2=SX[s2],r2=S2.c[ck];if(r2===undefined)r2=S2.c[ck]=S2.fn(xw,yw);if(r2===null)return 'ext';if(S2.side==='above'?z<=r2[0]:z>=r2[1])return 'surf';}}
       }
-      if(D.f&&!D.f(i,x,y,z)){nOut.dom++;continue;}
-      var g=G[i];if(!isFinite(g)||g<=-90){nOut.nan++;continue;}
-      var sg=SGA?(isFinite(SGA[i])&&SGA[i]>0?SGA[i]:sgK):sg0;var fr=FRC(i);if(FRQ&&!(fr>0)){nOutFr++;continue;}if(fs<1){fr*=fs;nSf++;}mask[i]=1;T.push(m.sx[i]*m.sy[i]*m.sz[i]*sg*fr);I.push(i);FR.push(fr);
-      Kg.push(grp==='bench'?Math.floor(z/bh):grp==='dom'?(dE&&dE.codes[i]!==65535?dE.dict[dE.codes[i]]:'(di luar domain estimasi)'):grp==='cat'?(GC&&GC.codes[i]!==65535?GC.dict[GC.codes[i]]:'(kosong)'):'Total');nb++;}
+      if(D.f&&!D.f(i,x,y,z))return 'dom';
+      var g=G[i];if(!isFinite(g)||g<=-90)return 'nan';
+      return fs;};
+    /* atribut per blok (SG, proporsi) -- sama untuk semua sub-blok: alasan terbuang (string) atau [sg, fr] */
+    var post=function(i){var sg=SGA?(isFinite(SGA[i])&&SGA[i]>0?SGA[i]:sgK):sg0,fr=FRC(i);if(FRQ&&!(fr>0))return 'fr';return [sg,fr];};
+    var key=function(i,z){return grp==='bench'?Math.floor(z/bh):grp==='dom'?(dE&&dE.codes[i]!==65535?dE.dict[dE.codes[i]]:'(di luar domain estimasi)'):grp==='cat'?(GC&&GC.codes[i]!==65535?GC.dict[GC.codes[i]]:'(kosong)'):'Total';};
+    var out=function(k){if(k==='fr')nOutFr++;else nOut[k]++;};
+    /* 0.24.132: blok INDUK octree dipecah ke sub-blok minimum (web-src/rpsub.js, seperti Surpac). Hanya perlu bila ada batas
+       yang bergantung posisi (RL, poligon, permukaan, DTM, domain) atau grup per bench; tanpa itu semua sub-blok bernasib sama. */
+    var SUBm=(z0===z0||z1===z1||PL||tz||pz||SX.length||D.f||grp==='bench')&&window.rpSubMin?rpSubMin(m):null,nPar=0;
+    for(var i=0;i<n;i++){var N=SUBm?rpSubN(SUBm,m.sx[i],m.sy[i],m.sz[i]):null;
+      if(!N||N[0]*N[1]*N[2]===1){var x=m.x[i]-offX,y=m.y[i]-offY,z=m.z[i],r=why(i,x,y,z,m.x[i],m.y[i],m.sx[i],m.sy[i],m.sz[i]);
+        if(typeof r==='string'){out(r);continue;}var P=post(i);if(typeof P==='string'){out(P);continue;}
+        var sg=P[0],fr=P[1];if(r<1){fr*=r;nSf++;}mask[i]=1;T.push(m.sx[i]*m.sy[i]*m.sz[i]*sg*fr);I.push(i);FR.push(fr);NB.push(1);Kg.push(key(i,z));nb++;continue;}
+      /* blok induk: tiap sub-blok dinilai dari pusatnya; bench dari pusat sub-blok; SG / kadar / kategori milik blok induk.
+         Bila tidak ada sub-blok yang lolos, blok dicatat dengan alasan sub-blok PERTAMA. Jumlah blok dihitung sekali per blok. */
+      nPar++;var nx=N[0],ny=N[1],nz=N[2],bx=m.sx[i],by=m.sy[i],bz=m.sz[i],dx=bx/nx,dy=by/ny,dz=bz/nz,
+        X0=m.x[i]-bx/2+dx/2,Y0=m.y[i]-by/2+dy/2,Z0=m.z[i]-bz/2+dz/2,first=null,P2=null,acc={},ks=[],sf=false;
+      for(var a=0;a<nx;a++){var xw=nx>1?X0+a*dx:m.x[i],xl=xw-offX;
+        for(var b=0;b<ny;b++){var yw=ny>1?Y0+b*dy:m.y[i],yl=yw-offY;
+          for(var c3=0;c3<nz;c3++){var zc=nz>1?Z0+c3*dz:m.z[i],r3=why(i,xl,yl,zc,xw,yw,dx,dy,dz);
+            if(typeof r3==='string'){if(first===null)first=r3;continue;}
+            if(P2===null)P2=post(i);if(typeof P2==='string'){if(first===null)first=P2;continue;}
+            if(r3<1)sf=true;var k3=key(i,zc);if(acc[k3]===undefined){acc[k3]=0;ks.push(k3);}acc[k3]+=r3;}}}
+      if(!ks.length){out(first);continue;}
+      var Nc=nx*ny*nz,sg3=P2[0],fr3=P2[1];if(sf)nSf++;mask[i]=1;nb++;
+      for(var q3=0;q3<ks.length;q3++){var f3=fr3*acc[ks[q3]]/Nc;T.push(bx*by*bz*sg3*f3);I.push(i);FR.push(f3);NB.push(q3?0:1);Kg.push(ks[q3]);}}
     /* agregasi: per cut-off x grup */
-    var agg=function(filt){var R={};for(var j=0;j<I.length;j++){var i2=I[j];if(!filt(i2))continue;var k=Kg[j],r=R[k]||(R[k]={n:0,v:0,t:0,s:{}});var t=T[j];r.n++;r.t+=t;r.v+=m.sx[i2]*m.sy[i2]*m.sz[i2]*FR[j];
+    var agg=function(filt){var R={};for(var j=0;j<I.length;j++){var i2=I[j];if(!filt(i2))continue;var k=Kg[j],r=R[k]||(R[k]={n:0,v:0,t:0,s:{}});var t=T[j];r.n+=NB[j];r.t+=t;r.v+=m.sx[i2]*m.sy[i2]*m.sz[i2]*FR[j];
         atts.forEach(function(a){var v=m.num[a][i2];if(isFinite(v)&&v>-90){var q=r.s[a]||(r.s[a]={tw:0,w:0});q.tw+=t*v;q.w+=t;}});}return R;};
     var rows=cuts.map(function(c){return{c:c,G:agg(function(i2){return G[i2]>=c;})};});
     BX.rpMask=mask;BX.rpSrc='rep';BX.rpVer=(BX.rpVer||0)+1;
-    RP.res={rows:rows,cuts:cuts,atts:atts,unit:Object.assign({},o.unit),nb:nb,nOut:nOut,lab:D.lab,frac:o.frac||'',nOutFr:nOutFr,sfrac:!!SF,sfN:+o.sfN||4,nSf:nSf,ms:Math.round(performance.now()-t0),grp:grp,bh:bh,surf:o.surf,surfN:(o.surf!=='none'?((ta?ta.name:'')+(tzT?' [DTM]':'')+(o.surf==='pit'?' / pit '+(pa?pa.name:'')+(pzT?' [DTM]':''):'')):''),sxD:SX.map(function(q){return (q.side==='above'?'di atas ':'di bawah ')+q.n;}),poly:PL&&((pOut?'di luar ':'di dalam ')+PL.name),z0:o.z0,z1:o.z1,f:FA?o.fA+' '+{ge:'≥',le:'≤',eq:'='}[o.fOp]+' '+o.fV:'',gr:o.gr,sg:SGA?'atribut '+o.sgAttr:'SG '+sg0,date:new Date().toLocaleString('id-ID'),bm:m.name};
+    RP.res={rows:rows,cuts:cuts,atts:atts,unit:Object.assign({},o.unit),nb:nb,nOut:nOut,lab:D.lab,frac:o.frac||'',nOutFr:nOutFr,sfrac:!!SF,sfN:+o.sfN||4,nSf:nSf,nPar:nPar,subM:SUBm,ms:Math.round(performance.now()-t0),grp:grp,bh:bh,surf:o.surf,surfN:(o.surf!=='none'?((ta?ta.name:'')+(tzT?' [DTM]':'')+(o.surf==='pit'?' / pit '+(pa?pa.name:'')+(pzT?' [DTM]':''):'')):''),sxD:SX.map(function(q){return (q.side==='above'?'di atas ':'di bawah ')+q.n;}),poly:PL&&((pOut?'di luar ':'di dalam ')+PL.name),z0:o.z0,z1:o.z1,f:FA?o.fA+' '+{ge:'≥',le:'≤',eq:'='}[o.fOp]+' '+o.fV:'',gr:o.gr,sg:SGA?'atribut '+o.sgAttr:'SG '+sg0,date:new Date().toLocaleString('id-ID'),bm:m.name};
     RP.sec='2';if(o.show){BX.rpOnly=true;BX.sc={};updatePlot();}rpPanel();}
   catch(e){console.error(e);if(msg)msg.innerHTML='<span class=warn>'+rpE(e.message)+'</span>';else alert(e.message);}}
 function rpMetal(a,t,g,u){if(u==='%')return t*g/100;return t*g;}
@@ -5192,13 +5217,13 @@ function rpCsv(){var R=RP.res;if(!R)return;var at=R.atts,L=['# Reporting block m
   R.rows.forEach(function(r){var ks=Object.keys(r.G);ks.forEach(function(k){var g=r.G[k];L.push([r.c,'"'+(R.grp==='bench'?'RL '+(k*R.bh)+'-'+((+k+1)*R.bh):k)+'"',g.n,g.v.toFixed(1),g.t.toFixed(1)].concat(at.map(function(a){var q=g.s[a];return q&&q.w?(q.tw/q.w).toFixed(4):'';}),at.map(function(a){var q=g.s[a];return q&&q.w?rpMetal(a,g.t,q.tw/q.w,R.unit[a]).toFixed(2):'';})).join(','));});
     var T=rpTot(r.G);L.push([r.c,'TOTAL',T.n,T.v.toFixed(1),T.t.toFixed(1)].concat(at.map(function(a){var q=T.s[a];return q&&q.w?(q.tw/q.w).toFixed(4):'';}),at.map(function(a){var q=T.s[a];return q&&q.w?rpMetal(a,T.t,q.tw/q.w,R.unit[a]).toFixed(2):'';})).join(','));});
   dgDl(L.join('\r\n')+'\r\n','Reporting_BM_'+String(R.bm).replace(/[^A-Za-z0-9_-]+/g,'_')+'_'+gxDate()+'.csv','text/csv');}
-function rpDesc(){var R=RP.res;if(!R)return '';return [R.lab,R.surf==='topo'?'di bawah topografi '+(R.surfN||'aktif')+' (sisa)':R.surf==='pit'?'di dalam desain pit & di bawah topografi ('+(R.surfN||'')+')':'',(R.sxD||[]).join(', '),(R.z0!==''||R.z1!=='')?'Z '+(R.z0||'…')+' – '+(R.z1||'…'):'',R.poly?'poligon '+R.poly:'',R.f,R.sg,R.sfrac?'cara GC-Ex: proporsi volume terhadap permukaan, kolom '+R.sfN+'×'+R.sfN+' ('+rpN(R.nSf)+' blok sebagian)':''].filter(Boolean).join(' · ');}
+function rpDesc(){var R=RP.res;if(!R)return '';return [R.lab,R.surf==='topo'?'di bawah topografi '+(R.surfN||'aktif')+' (sisa)':R.surf==='pit'?'di dalam desain pit & di bawah topografi ('+(R.surfN||'')+')':'',(R.sxD||[]).join(', '),(R.z0!==''||R.z1!=='')?'Z '+(R.z0||'…')+' – '+(R.z1||'…'):'',R.poly?'poligon '+R.poly:'',R.f,R.sg,R.sfrac?'cara GC-Ex: proporsi volume terhadap permukaan, kolom '+R.sfN+'×'+R.sfN+' ('+rpN(R.nSf)+' blok sebagian)':'',R.nPar?rpN(R.nPar)+' blok induk dipecah ke sub-blok minimum '+[R.subM.x,R.subM.y,R.subM.z].map(function(v){return rpN(v,2).replace(/,00$/,'');}).join('×')+' m':''].filter(Boolean).join(' · ');}
 function rpSet(k,v){var o=rpO();o[k]=v;if(k==='dom'){o.cat={};}rpPanel();}
 function rpAtt(a,on){var o=rpO();var i=o.atts.indexOf(a);if(on&&i<0){o.atts.push(a);o.unit[a]=o.unit[a]||rpUnitDef(a);}if(!on&&i>=0)o.atts.splice(i,1);rpPanel();}
 function rpShow(on){if(on&&BX.rpSrc!=='rep'){var o0=rpO();if(o0){o0.show=true;rpRun();}return;}BX.rpOnly=!!on;var o=rpO();if(o)o.show=!!on;BX.sc={};if(on){var b=$('bxShow');if(b)b.checked=true;}updatePlot();rpPanel();}
 function rpPanel(){var b=$('rpBody');if(!b)return;var m=window.BX&&BX.m;if(!m){b.innerHTML='<div class="box gmstate">Belum ada block model. Import lewat menu <b>Block Model</b> (atau jendela import). Hasil <b>Model Estimation</b> ('+rpE(meAN().fin)+', '+rpE(meAN().est)+') otomatis tersedia sebagai atribut.</div>';return;}
   var o=rpO(),nums=Object.keys(m.num),sel=function(id,opts,val,on){return '<select '+(id?'id='+id+' ':'')+'onchange="'+on+'">'+opts.map(function(p){return '<option value="'+rpE(p[0])+'"'+(String(p[0])===String(val)?' selected':'')+'>'+rpE(p[1])+'</option>';}).join('')+'</select>';};
-  var h='<div class=hint style="margin:-4px 0 8px">Hitung <b>tonase × kadar</b> block model <b>'+rpE(m.name)+'</b> ('+rpN(m.n)+' blok) dengan batasan tertentu. Blok dihitung utuh berdasarkan titik pusatnya.</div>';
+  var h='<div class=hint style="margin:-4px 0 8px">Hitung <b>tonase × kadar</b> block model <b>'+rpE(m.name)+'</b> ('+rpN(m.n)+' blok) dengan batasan tertentu. Blok dinilai dari titik pusatnya; blok induk octree dipecah dulu ke ukuran sub-blok minimum (seperti Surpac).</div>';
   h+='<div class=rptabs><button class="'+(RP.sec==='1'?'on':'')+'" onclick="RP.sec=\'1\';rpPanel()">Atribut</button><button class="'+(RP.sec==='c'?'on':'')+'" onclick="RP.sec=\'c\';rpPanel()">Constraint</button><button class="'+(RP.sec==='2'?'on':'')+'" onclick="RP.sec=\'2\';rpPanel()">Hasil</button></div>';
   if(RP.sec==='1'){
     h+='<h4>Atribut yang dilaporkan</h4><div class=hint style="margin-top:-2px">Centang atribut kadar yang ingin dilaporkan; pilih satuannya. Logam: g/t &amp; ppm &rarr; gram; % &rarr; ton logam.</div><div class=rpatt>'+nums.map(function(a){var on=o.atts.indexOf(a)>=0;return '<div class="rpa'+(on?' on':'')+'"><label><input type=checkbox '+(on?'checked':'')+' onchange="rpAtt(\''+rpE(a)+'\',this.checked)"> '+rpE(a)+'</label>'+(on?sel('',[['g/t','g/t'],['ppm','ppm'],['%','%']],o.unit[a]||'g/t',"RP.o.unit['"+rpE(a)+"']=this.value"):'')+'</div>';}).join('')+'</div>';
@@ -8400,7 +8425,7 @@ function bsRender(R){var d=$('bsDlg');if(!d)return;var S=bsPar(),m=BX.m,A=bsAttr
     '<div class=bsp><label>Tinggi bench (m)<input type=number step=any value="'+S.bench+'" onchange="BX.bs.bench=+this.value"></label><label>RL acuan (batas bench)<input type=number step=any value="'+S.ref+'" onchange="BX.bs.ref=+this.value"></label>'+
     '<label>Cut-off<select onchange="BX.bs.cutA=this.value">'+A.map(function(a){return '<option'+(a===S.cutA?' selected':'')+'>'+bxE(a)+'</option>';}).join('')+'</select></label><label>&ge;<input type=number step=any placeholder="kosong = semua blok" value="'+bxE(S.cut)+'" onchange="BX.bs.cut=this.value"></label>'+
     '<label class=sw style="flex-direction:row;align-items:center"><input type=checkbox '+(S.hide0!==false?'checked':'')+' onchange="BX.bs.hide0=this.checked;bsRender(BX.bsR)">Sembunyikan bench 0 ton</label>'+bsConHtml(S)+'<button class=btn-pri onclick="bsRun()">Hitung</button>'+(R&&R.busy&&R.stop?'<button onclick="BX.bsStop=1">Batal</button>':'')+(R&&R.rows?'<button onclick="bsCsv()">&#8681; CSV</button>':'')+'</div>'+
-    '<div class=hint>Elemen: <b>'+A.map(bxE).join(', ')+'</b> (daftar Elemen laporan; atribut kalkulasi IIF tidak ikut). SG: '+(U.sgCol?'kolom '+bxE(U.sgCol)+(', &le;0 / kosong = '+bxSGeff()+(bxSGkos()==='rep'?' (SG pengganti, cara GC-Ex)':' (seperti Surpac)')):'tetap '+U.sg)+'. Blok masuk bench menurut titik tengahnya (di atas RL bawah, tidak di atas RL atas), sama dengan metode Seperti Surpac.</div>';
+    '<div class=hint>Elemen: <b>'+A.map(bxE).join(', ')+'</b> (daftar Elemen laporan; atribut kalkulasi IIF tidak ikut). SG: '+(U.sgCol?'kolom '+bxE(U.sgCol)+(', &le;0 / kosong = '+bxSGeff()+(bxSGkos()==='rep'?' (SG pengganti, cara GC-Ex)':' (seperti Surpac)')):'tetap '+U.sg)+'. Blok masuk bench menurut titik tengahnya (di atas RL bawah, tidak di atas RL atas), sama dengan metode Seperti Surpac; blok induk octree dipecah dulu ke ukuran sub-blok minimum.</div>';
   if(R&&R.err)h+='<div class=warn>&#9888; '+bxE(R.err)+'</div>'+(R.cache&&SA.mdlCacheHtml?SA.mdlCacheHtml():'');
   if(R&&R.busy)h+='<div class=hint>&#8987; '+(R.msg?bxE(R.msg):'Menghitung&hellip;')+'</div>';
   if(R&&R.rows&&R.con)h+='<div class=hint><b>'+bxE(R.con)+'</b></div>';
@@ -8432,15 +8457,26 @@ async function bsStream(S,A,con){var m=BX.m,U=BX.ui,f=bsFile(),bench=+S.bench,re
   var fp=con.pit?bsZf('pit'):null,ft=con.topo?bsZf('topo'):null;if(con.pit&&!fp)throw new Error('Desain pit belum ada.');if(con.topo&&!ft)throw new Error('Topografi belum ada.');
   var RT=H.root,VL=[],l;for(l=0;l<32;l++)VL.push(RT[0]*RT[1]*RT[2]*Math.pow(2,-3*l));
   var G={},key=[],ox=(typeof offX!=='undefined'&&isFinite(offX))?offX:0,oy=(typeof offY!=='undefined'&&isFinite(offY))?offY:0,j,nPit=0,nTopo=0;
+  /* 0.24.125: blok induk octree dipecah ke sub-blok minimum (rpsub.js; ukuran minimum = blok terkecil model yang dimuat):
+     tiap sub-blok diuji pit / topografi dari pusatnya dan masuk bench menurut pusatnya, bagian volume = 1 / jumlah sub-blok.
+     Blok yang semua sub-bloknya terbuang dicatat sekali (alasan sub-blok pertama); jumlah blok dihitung sekali. */
+  var SUB=window.rpSubMin?rpSubMin(m):null;
+  var add=function(k,vol,t,VAL,first){var o=G[k];if(!o){o=G[k]={n:0,vol:0,ton:0,s:new Float64Array(na),w:new Float64Array(na)};key.push(k);}
+    if(first)o.n++;o.vol+=vol;o.ton+=t;for(var q=0;q<na;q++){var v=VAL[kA[q]][0];if(isFinite(v)&&v>-1e20){o.s[q]+=v*t;o.w[q]+=t;}}};
   var scan=function(cx,cy,cz,Lv,VAL){
     if(kC>=0){var cv=VAL[kC][0];if(!(isFinite(cv)&&cv>=cut))return;}
-    if(fp){var zp=fp(cx-ox,cy-oy);if(zp==null||!(cz>=zp)){nPit++;return;}}
-    if(ft){var zt=ft(cx-ox,cy-oy);if(zt==null||!(cz<=zt)){nTopo++;return;}}
-    var k=Math.ceil((cz-ref)/bench-1e-9)-1,o=G[k];
-    if(!o){o=G[k]={n:0,vol:0,ton:0,s:new Float64Array(na),w:new Float64Array(na)};key.push(k);}
-    var vol=VL[Lv],t=vol*bxSGv(kS>=0?VAL[kS][0]:undefined);
-    o.n++;o.vol+=vol;o.ton+=t;
-    for(var q=0;q<na;q++){var v=VAL[kA[q]][0];if(isFinite(v)&&v>-1e20){o.s[q]+=v*t;o.w[q]+=t;}}};
+    var f=Math.pow(2,-Lv),bx=RT[0]*f,by=RT[1]*f,bz=RT[2]*f,N=SUB?rpSubN(SUB,bx,by,bz):[1,1,1],vol=VL[Lv],t=vol*bxSGv(kS>=0?VAL[kS][0]:undefined);
+    if(N[0]*N[1]*N[2]===1){
+      if(fp){var zp=fp(cx-ox,cy-oy);if(zp==null||!(cz>=zp)){nPit++;return;}}
+      if(ft){var zt=ft(cx-ox,cy-oy);if(zt==null||!(cz<=zt)){nTopo++;return;}}
+      add(Math.ceil((cz-ref)/bench-1e-9)-1,vol,t,VAL,true);return;}
+    var nx=N[0],ny=N[1],nz=N[2],Nc=nx*ny*nz,dx=bx/nx,dy=by/ny,dz=bz/nz,X0=cx-bx/2+dx/2,Y0=cy-by/2+dy/2,Z0=cz-bz/2+dz/2,first=0,ada=false;
+    for(var a=0;a<nx;a++){var xs=nx>1?X0+a*dx:cx;for(var b=0;b<ny;b++){var ys=ny>1?Y0+b*dy:cy,zp2=fp?fp(xs-ox,ys-oy):null,zt2=ft?ft(xs-ox,ys-oy):null;
+      for(var c=0;c<nz;c++){var zs=nz>1?Z0+c*dz:cz;
+        if(fp&&(zp2==null||!(zs>=zp2))){if(!first)first=1;continue;}
+        if(ft&&(zt2==null||!(zs<=zt2))){if(!first)first=2;continue;}
+        add(Math.ceil((zs-ref)/bench-1e-9)-1,vol/Nc,t/Nc,VAL,!ada);ada=true;}}}
+    if(!ada){if(first===1)nPit++;else nTopo++;}};
   BX.bsStop=0;var keep=A.concat(cA?[cA]:[]).concat(U.sgCol?[U.sgCol]:[]),last=0;
   var r=await SA.readMDLraw(f,function(pc,nk,nr){if(Date.now()-last<400)return;last=Date.now();var s=(Date.now()-t0)/1000;bsRender({busy:1,stop:1,msg:'Membaca seluruh file: '+pc+'% \u00b7 '+nr.toLocaleString()+' blok \u00b7 '+s.toFixed(0)+' dtk'});},{head:H,keep:keep,scan:scan,cancel:function(){return !!BX.bsStop;}});
   key.sort(function(a,b){return b-a;});
@@ -8459,7 +8495,8 @@ async function bsRun(){var S=bsPar(),U=BX.ui,A=bsAttrs(),m=BX.m;bsRender({busy:1
   try{var cut=String(S.cut).trim()===''?null:parseFloat(S.cut);var j=await gcexDesktop.api('/mdl/benches',{path:m.mdl.path,bench:+S.bench,ref:+S.ref,attrs:A,sg_col:U.sgCol||null,sg:+U.sg||2.6,sg_zero:bxSGeff()>0?'rep':'zero',sg_rep:bxSGeff()>0?bxSGeff():null,cut_attr:cut==null?null:S.cutA,cut:cut});
     j.attrs=A;j.par={bench:S.bench,ref:S.ref,cut:cut,cutA:S.cutA};j.ver=BX.ver;bsRender(j);}catch(e){bsRender({err:String(e&&e.message||e)});}}
 /* Mirror persis backend `bench_summary` (backend/gcex_backend/mdl_io.py):
-   - bench blok ditentukan titik TENGAHNYA: k = ceil((z-ref)/bench - 1e-9) - 1, jadi (bawah, atas],
+   - bench blok ditentukan titik TENGAHNYA: k = ceil((z-ref)/bench - 1e-9) - 1, jadi (bawah, atas]; blok induk octree
+     dibagi dulu ke irisan setinggi sub-blok minimum (0.24.125, rpsub.js) dan tiap irisan masuk bench menurut pusatnya,
      sama dengan metode "Seperti Surpac" di GC-Ex;
    - volume = sx*sy*sz per blok (di backend root/2^lv, yang nilainya sama);
    - SG memakai aturan GC-Ex yang sama (bxSGv), jadi kolom SG & penggantinya tidak bercabang dua;
@@ -8471,14 +8508,18 @@ function bsLocal(S,A){var m=BX.m,U=BX.ui,bench=+S.bench,ref=+S.ref;
   var miss=A.concat(cA?[cA]:[]).concat(U.sgCol?[U.sgCol]:[]).filter(function(a){return a&&!m.num[a];});
   if(miss.length)throw new Error('Atribut bukan angka / tidak ada di model: '+miss.join(', '));
   var SGa=U.sgCol?m.num[U.sgCol]:null,CA=cA?m.num[cA]:null,V=A.map(function(a){return m.num[a];}),na=A.length;
-  var G={},key=[],i,j;
+  var G={},key=[],i,j,SUB=window.rpSubMin?rpSubMin(m):null;
+  /* 0.24.125: blok induk octree dibagi ke irisan setinggi sub-blok minimum (rpsub.js); tiap irisan masuk bench menurut
+     pusatnya dengan bagian volume 1/nz. Jumlah blok dihitung sekali, di bench irisan terbawah. Blok minimum = 1 irisan. */
   for(i=0;i<m.n;i++){
     if(CA){var cv=CA[i];if(!(isFinite(cv)&&cv>=cut))continue;}
-    var k=Math.ceil((m.z[i]-ref)/bench-1e-9)-1,o=G[k];
-    if(!o){o=G[k]={n:0,vol:0,ton:0,s:new Float64Array(na),w:new Float64Array(na)};key.push(k);}
-    var vol=m.sx[i]*m.sy[i]*m.sz[i],t=vol*bxSGv(SGa?SGa[i]:undefined);
-    o.n++;o.vol+=vol;o.ton+=t;
-    for(j=0;j<na;j++){var v=V[j][i];if(isFinite(v)&&v>-1e20){o.s[j]+=v*t;o.w[j]+=t;}}}
+    var nz=SUB?rpSubN(SUB,m.sx[i],m.sy[i],m.sz[i])[2]:1,dz=m.sz[i]/nz,z0=m.z[i]-m.sz[i]/2+dz/2;
+    var vol0=m.sx[i]*m.sy[i]*m.sz[i],t0=vol0*bxSGv(SGa?SGa[i]:undefined);
+    for(var c=0;c<nz;c++){var zc=nz>1?z0+c*dz:m.z[i],k=Math.ceil((zc-ref)/bench-1e-9)-1,o=G[k];
+      if(!o){o=G[k]={n:0,vol:0,ton:0,s:new Float64Array(na),w:new Float64Array(na)};key.push(k);}
+      var vol=nz>1?vol0/nz:vol0,t=nz>1?t0/nz:t0;
+      if(c===0)o.n++;o.vol+=vol;o.ton+=t;
+      for(j=0;j<na;j++){var v=V[j][i];if(isFinite(v)&&v>-1e20){o.s[j]+=v*t;o.w[j]+=t;}}}}
   key.sort(function(a,b){return b-a;});
   var T={n:0,vol:0,ton:0,s:new Float64Array(na),w:new Float64Array(na)};
   var rows=key.map(function(k){var o=G[k],g={};
@@ -18019,6 +18060,19 @@ Object.assign(OGS_PG, { peta: ogsPgPeta }); Object.assign(OGS_DR, { peta: ogsDrP
   };
 })();
 
+/* ================= Blok INDUK octree dipecah ke sub-blok minimum (Reporting BM & ringkasan per RL) =================
+   Umpan balik Mine Design Accuracy (15 Des 2026; acuan Pit Studio 0.1.39 gtSubMin / gtSubN): block model Surpac octree
+   menyimpan blok induk besar (mis. 48 x 48 x 24 m) di area seragam. Menguji PUSAT blok induk langsung terhadap RL, poligon,
+   permukaan, DTM, atau bench membuat blok yang terpotong dihitung utuh atau hilang utuh (Plan September 41.668 vs
+   +-96.850 bcm). Seperti Surpac, blok dipecah ke ukuran sub-blok MINIMUM (terkecil per sumbu di model yang dimuat) dan tiap
+   sub-blok dinilai dari pusatnya; bagian volume = jumlah sub-blok yang lolos / jumlah sub-blok. Blok yang sudah berukuran
+   minimum tetap satu titik (pusatnya) -> hasil identik dengan cara lama. Padanan Python: backend/gcex_backend/laporan.py
+   (_sub_n) dan mdl_io.bench_summary. */
+function rpSubMin(m){var a=Infinity,b=Infinity,c=Infinity;for(var q=0;q<m.n;q++){var u=m.sx[q],v=m.sy[q],w=m.sz[q];if(u>0&&u<a)a=u;if(v>0&&v<b)b=v;if(w>0&&w<c)c=w;}return{x:a,y:b,z:c};}
+/* jumlah sub-blok per sumbu [nx, ny, nz]; maksimum 65.536 sub-blok per blok (dibagi dua per sumbu bila lebih) */
+function rpSubN(S,sx,sy,sz){var f=function(s,mn){var k=Math.round(s/mn);return isFinite(k)&&k>1?k:1;},nx=f(sx,S.x),ny=f(sy,S.y),nz=f(sz,S.z);
+  while(nx*ny*nz>65536){nx=Math.ceil(nx/2);ny=Math.ceil(ny/2);nz=Math.ceil(nz/2);}return [nx,ny,nz];}
+
 /* ================= REPORTING BM: BANDINGKAN METODE TONASE (Surpac vs presisi GC-Ex) =================
    Modul bersama GC-Ex Block Model dan GC-Ex Drill Hole (dipasang sesudah modul Reporting BM).
 
@@ -21620,7 +21674,7 @@ body.dark #imp .sb{background:var(--pr)!important;color:#11151d!important}
 
 </style>
 <script id="gxBrandJs">
-window.GCEX_APP='dh';window.GCEX_VER='0.24.131';
+window.GCEX_APP='dh';window.GCEX_VER='0.24.132';
 /* ================= GC-Ex 0.19: identitas visual bersama + nama project site =================
    GCEX_APP ('bm' | 'dh') ditulis oleh skrip build di depan file ini.
    - logo dua baris (GC-Ex / BLOCK MODEL | DRILL HOLE ULTIMATE), lebar kedua baris disamakan
