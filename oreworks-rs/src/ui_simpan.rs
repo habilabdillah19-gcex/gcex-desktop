@@ -14,6 +14,11 @@ use oreworks::simpan::{buat_owproj, json_permukaan, simpan_owproj, Tambal};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+/// Objek hasil impor yang belum disimpan: centangnya ikut di objek barunya, bukan tambalan `on`.
+fn baru(k: &Kunci, n_permukaan: usize, n_dataset: usize) -> bool {
+    matches!(k, Kunci::Permukaan(i) if *i >= n_permukaan) || matches!(k, Kunci::Dataset(i) if *i >= n_dataset)
+}
+
 /// Keadaan seperti di berkas terakhir dibuka / disimpan.
 #[derive(Default)]
 pub struct Tersimpan {
@@ -22,6 +27,8 @@ pub struct Tersimpan {
     pub pn: Vec<Sayatan>,
     /// jumlah permukaan di berkas; indeks >= ini = hasil impor yang belum disimpan
     pub n_permukaan: usize,
+    /// jumlah dataset bor di berkas; indeks >= ini = hasil impor yang belum disimpan
+    pub n_dataset: usize,
     pub origin: [f64; 3],
 }
 
@@ -37,8 +44,8 @@ pub enum Tunda {
 
 impl App {
     pub(crate) fn catat_tersimpan(&mut self) {
-        let (n_permukaan, origin) = self.proj.as_ref().map(|p| (p.permukaan.len(), p.origin)).unwrap_or_default();
-        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, origin };
+        let (n_permukaan, n_dataset, origin) = self.proj.as_ref().map(|p| (p.permukaan.len(), p.dataset.len(), p.origin)).unwrap_or_default();
+        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, origin };
     }
 
     /// Perubahan dibanding berkas, sebagai tambalan bagian `.owproj`.
@@ -55,10 +62,18 @@ impl App {
             let on = self.on.get(&Kunci::Permukaan(i)).copied().unwrap_or(true);
             t.push(Tambal::Tambah { bagian: "permukaan", nilai: json_permukaan(&s.nm, s.jenis == JenisPermukaan::Pit, on, &s.garis) });
         }
+        let nd = self.tersimpan.n_dataset;
+        for (i, d) in p.dataset.iter().enumerate().skip(nd) {
+            if let Some(b) = &d.baru {
+                let mut j = (**b).clone();
+                j["on"] = serde_json::json!(self.on.get(&Kunci::Dataset(i)).copied().unwrap_or(true));
+                t.push(Tambal::Tambah { bagian: "dataset", nilai: j });
+            }
+        }
         let mut k: Vec<_> = self
             .on
             .iter()
-            .filter(|(k, _)| !matches!(k, Kunci::Permukaan(i) if *i >= n0))
+            .filter(|(k, _)| !baru(k, n0, nd))
             .filter(|(k, v)| self.tersimpan.on.get(k) != Some(v))
             .map(|(k, v)| (*k, *v))
             .collect();
@@ -91,11 +106,13 @@ impl App {
     pub(crate) fn jumlah_perubahan(&self) -> usize {
         let Some(p) = &self.proj else { return 0 };
         let n0 = self.tersimpan.n_permukaan;
-        let on = self.on.iter().filter(|(k, _)| !matches!(k, Kunci::Permukaan(i) if *i >= n0)).filter(|(k, v)| self.tersimpan.on.get(k) != Some(v)).count();
+        let nd = self.tersimpan.n_dataset;
+        let on = self.on.iter().filter(|(k, _)| !baru(k, n0, nd)).filter(|(k, v)| self.tersimpan.on.get(k) != Some(v)).count();
         let kp = self.kp_on.iter().enumerate().filter(|(i, v)| self.tersimpan.kp_on.get(*i) != Some(v)).count();
         on + kp
             + (self.pn.simpanan != self.tersimpan.pn) as usize
             + p.permukaan.len().saturating_sub(n0)
+            + p.dataset.len().saturating_sub(nd)
             + (p.origin != self.tersimpan.origin) as usize
             + (self.path.is_none() && p.permukaan.len() + p.dataset.len() > 0) as usize
     }

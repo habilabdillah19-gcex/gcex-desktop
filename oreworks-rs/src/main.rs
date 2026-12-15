@@ -4,6 +4,7 @@
 
 mod tema;
 mod ui_atas;
+mod ui_bor;
 mod ui_impor;
 mod ui_kanan;
 mod ui_penampang;
@@ -80,6 +81,7 @@ struct Hasil {
 enum Pesan {
     Project { angkatan: u64, path: PathBuf, hasil: anyhow::Result<Project>, lama: Duration },
     Mesh { angkatan: u64, kunci: Kunci, sig: u64, hasil: anyhow::Result<Hasil>, lama: Duration },
+    ImporBor { angkatan: u64, hasil: ui_bor::HasilBor },
     Impor { angkatan: u64, pit: bool, hasil: Vec<(String, anyhow::Result<oreworks::impor::Impor>)> },
 }
 
@@ -183,6 +185,7 @@ pub struct App {
     tersimpan: ui_simpan::Tersimpan,
     tanya: Option<ui_simpan::Tunda>,
     boleh_tutup: bool,
+    bor: ui_bor::DialogBor,
 }
 
 const LAPIS: [(&str, bool); 8] = [("bor", true), ("gc", true), ("pdh", true), ("orto", true), ("str2", true), ("stp", true), ("fm", true), ("fmp", true)];
@@ -238,6 +241,7 @@ impl App {
             tersimpan: Default::default(),
             tanya: None,
             boleh_tutup: false,
+            bor: Default::default(),
         };
         if let Some(p) = awal {
             if ui_impor::berkas_permukaan(&p) {
@@ -398,6 +402,11 @@ impl App {
                             self.status = "Gagal".into();
                             self.pesan = format!("Gagal membuka project: {e:#}");
                         }
+                    }
+                }
+                Pesan::ImporBor { angkatan, hasil } => {
+                    if angkatan == self.angkatan {
+                        self.terima_bor(hasil);
                     }
                 }
                 Pesan::Impor { angkatan, pit, hasil } => {
@@ -619,6 +628,7 @@ impl eframe::App for App {
             self.minta(ui_simpan::Tunda::Buka(p), &ctx);
         }
         self.kendali_simpan(&ctx);
+        self.jendela_bor(&ctx);
         let judul = format!(
             "{}Ore Works — {}",
             if self.belum_disimpan() { "* " } else { "" },
@@ -653,7 +663,7 @@ impl eframe::App for App {
 
         if self.tentang {
             egui::Window::new("Tentang Ore Works (Rust)").collapsible(false).resizable(false).open(&mut self.tentang).show(&ctx, |ui| {
-                ui.label(format!("Versi {VERSI} — tahap 4b migrasi dari Ore Works HTML."));
+                ui.label(format!("Versi {VERSI} — tahap 4c migrasi dari Ore Works HTML."));
                 ui.label("Rust + egui (eframe) + wgpu. Membaca berkas .owproj versi HTML apa adanya.");
                 if let Some(rs) = frame.wgpu_render_state() {
                     let i = rs.adapter.get_info();

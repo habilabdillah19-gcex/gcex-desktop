@@ -1,4 +1,4 @@
-# Ore Works (Rust + egui + wgpu) — Tahap 4b
+# Ore Works (Rust + egui + wgpu) — Tahap 4c
 
 Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
 Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
@@ -6,6 +6,7 @@ UI/UX mengikuti versi HTML + ortofoto, kampanye, struktur, pemetaan, arsip GIS.
 Tahap 3 = Penampang, Peta level, Belah 3D | Penampang, Tabel atribut.
 Tahap 4a = **Simpan project** `.owproj` tanpa merusak isi yang belum dimigrasikan.
 Tahap 4b = **Project baru** & **impor permukaan** (STR / DXF).
+Tahap 4c = **impor data bor** (collar / survey / assay / geologi CSV + desurvey).
 
 ## Menjalankan (Windows)
 
@@ -112,9 +113,26 @@ Rust tanpa galat.
 
 Belum: berkas ≥ 20 MB (penjarangan `topoStream` HTML), DTM, GeoTIFF, gabung permukaan.
 
+## Tahap 4c — Impor data bor
+
+**Data bor → Impor collar / survey / assay…** membuka panel seperti versi HTML: empat slot
+CSV (Collar, Survey, Assay, Geologi), pilihan kolom Au, Nama, Mode (Upsert / Append) dan
+Jenis lubang (Otomatis / GC / Eksplorasi). Inti pemrosesan (`src/bor.rs`) diport baris per
+baris dari `csvRead`, `dsKind`, `desurvey`, `dlNum` dan `dsBuild`: pemisah `,` `;` tab, desimal
+koma, nama kolom yang dikenali (`RX`), batas deteksi (`<x`, `≤x`, negatif, `>x`, ≤ −90 = kosong),
+kolom elemen lain, desurvey per selang survey, titik acuan project kosong dari rata-rata collar,
+penentuan GC / Eksplorasi / channel, urutan kunci objek JavaScript. Pada 7 kasus CSV sintetis
+hasilnya sama dengan `dsBuild` HTML 0.40.2 (selisih ≤ 1e-9); angka acuannya ada di
+`tests/bor.rs`. Dataset disimpan ke bagian `dataset` dengan kunci seperti `prjState` HTML, dan
+HTML 0.40.2 membukanya tanpa galat.
+
+Belum: channel / trench ke Pemetaan (`dsChToFm`: lubang channel dilewati dengan pemberitahuan),
+kampanye dari kolom Campaign / aturan awalan (`kpImpor`: lubang masuk kampanye bawaan), pemetaan
+kolom manual & validasi tabel (`vg*`), tabel mentah `ds<N>_*`.
+
 ## Belum (tahap berikutnya)
 
-4c. Impor data bor (collar / survey / assay CSV + desurvey), DTM, GeoTIFF.
+4d. Channel ke Pemetaan, kampanye dari collar, DTM, GeoTIFF, berkas permukaan besar.
 5. Studio/analisis, ekspor, demo, i18n (KAMUS), pengaturan.
 
 ## Build dari sumber
@@ -131,6 +149,7 @@ Di Windows langsung: pasang Rust (rustup, tanpa admin), lalu `cargo build --rele
 - `src/format.rs` — dekoder `.owproj`
 - `src/simpan.rs` — simpan `.owproj` dengan tambalan bagian (salin → tambal → VACUUM → ganti nama), project baru
 - `src/impor.rs` — pembaca permukaan STR / DXF (port `strRead`)
+- `src/bor.rs` — impor dataset bor CSV (port `csvRead` / `desurvey` / `dsBuild`)
 - `src/model.rs` — model project (permukaan, wireframe, dataset)
 - `src/lapangan.rs` — ortofoto, struktur, pemetaan, titik pick-up, GIS, kampanye, `ui`
 - `src/medan.rs` — kueri Z permukaan (drape)
@@ -141,5 +160,6 @@ Di Windows langsung: pasang Rust (rustup, tanpa admin), lalu `cargo build --rele
 - `src/scene.rs` — pembentuk mesh (permukaan, garis, tabung lubang, collar)
 - `src/kamera.rs`, `src/render3d.rs` — kamera orbit & renderer wgpu
 - `src/main.rs` — status aplikasi & pembangun latar
-- `src/tema.rs`, `src/ui_atas.rs`, `src/ui_pohon.rs`, `src/ui_kanan.rs`, `src/ui_viewport.rs`, `src/ui_penampang.rs`, `src/ui_tabel.rs`, `src/ui_simpan.rs`, `src/ui_impor.rs` — antarmuka (gaya HTML)
+- `src/tema.rs`, `src/ui_atas.rs`, `src/ui_pohon.rs`, `src/ui_kanan.rs`, `src/ui_viewport.rs`, `src/ui_penampang.rs`, `src/ui_tabel.rs`, `src/ui_simpan.rs`, `src/ui_impor.rs`, `src/ui_bor.rs` — antarmuka (gaya HTML)
+- `tests/bor.rs` — impor data bor terhadap angka `dsBuild` HTML (CSV sintetis tertanam)
 - `tests/kesetaraan.rs` — uji kesetaraan terhadap angka versi HTML (data di luar repo, lihat kepala berkas)

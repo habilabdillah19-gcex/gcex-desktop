@@ -112,7 +112,10 @@ impl App {
                 self.set_lapis("pdh", pdh);
             }
             ui.separator();
-            ui.add_enabled(false, egui::Button::new("Impor collar / survey / assay…")).on_disabled_hover_text("Impor data bor: tahap berikutnya");
+            if ui.button("Impor collar / survey / assay…").clicked() {
+                ui.close();
+                self.buka_impor_bor();
+            }
         });
         ui.menu_button("Permukaan", |ui| {
             gelap(ui);

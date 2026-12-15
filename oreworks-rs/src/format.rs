@@ -32,6 +32,17 @@ pub enum V {
 }
 
 impl V {
+    /// Dari JSON polos (tanpa rujukan biner), mis. dataset hasil impor yang belum disimpan.
+    pub fn dari_json(j: &J) -> V {
+        match j {
+            J::Null => V::Null,
+            J::Bool(b) => V::Bool(*b),
+            J::Number(n) => V::Num(n.as_f64().unwrap_or(f64::NAN)),
+            J::String(s) => V::Str(s.clone()),
+            J::Array(a) => V::Arr(a.iter().map(V::dari_json).collect()),
+            J::Object(o) => V::Obj(o.iter().map(|(k, v)| (k.clone(), V::dari_json(v))).collect()),
+        }
+    }
     pub fn get(&self, k: &str) -> &V {
         static NULL: V = V::Null;
         match self {

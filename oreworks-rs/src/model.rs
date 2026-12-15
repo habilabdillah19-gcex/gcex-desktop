@@ -95,6 +95,40 @@ pub struct Dataset {
     pub pemetaan: bool,
     pub lubang: Vec<Lubang>,
     pub n_assay: usize,
+    /// dataset hasil impor yang belum disimpan: objek dataset HTML yang akan ditambahkan ke bagian `dataset`
+    pub baru: Option<std::sync::Arc<serde_json::Value>>,
+}
+
+/// Dataset dari objek dataset HTML (`holes[].p` = desimeter relatif origin).
+pub fn dataset_dari(d: &V, origin: [f64; 3]) -> Dataset {
+    let lubang = d
+        .get("holes")
+        .items()
+        .iter()
+        .map(|h| {
+            let p = h.get("p").angka().unwrap_or_default();
+            Lubang {
+                id: h.get("id").as_str().unwrap_or("?").to_string(),
+                src: h.get("src").as_str().unwrap_or("").to_string(),
+                p: p.chunks_exact(3).map(|c| [c[0] / 10.0, c[1] / 10.0, c[2] / 10.0]).collect(),
+                au: h.get("au").angka().unwrap_or_default(),
+                kp: h.get("kp").as_str().filter(|s| !s.is_empty()).map(str::to_string),
+                collar_rl: p.get(2).map(|z| z / 10.0 + origin[2]).unwrap_or(f64::NAN),
+            }
+        })
+        .collect();
+    let n_assay = match d.get("ael") {
+        V::Obj(m) => m.values().map(panjang).sum(),
+        _ => 0,
+    };
+    Dataset {
+        nm: d.get("nm").as_str().unwrap_or("dataset").to_string(),
+        on: d.get("on").as_bool().unwrap_or(true),
+        pemetaan: !d.get("fm").is_null() && d.get("fm").as_bool() != Some(false),
+        lubang,
+        n_assay,
+        baru: None,
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -187,40 +221,7 @@ impl Project {
             })
             .collect::<Result<_>>()?;
 
-        let dataset = g("dataset")
-            .items()
-            .iter()
-            .map(|d| {
-                let lubang = d
-                    .get("holes")
-                    .items()
-                    .iter()
-                    .map(|h| {
-                        let p = h.get("p").angka().unwrap_or_default();
-                        Lubang {
-                            id: h.get("id").as_str().unwrap_or("?").to_string(),
-                            src: h.get("src").as_str().unwrap_or("").to_string(),
-                            // tersimpan dalam desimeter relatif origin
-                            p: p.chunks_exact(3).map(|c| [c[0] / 10.0, c[1] / 10.0, c[2] / 10.0]).collect(),
-                            au: h.get("au").angka().unwrap_or_default(),
-                            kp: h.get("kp").as_str().filter(|s| !s.is_empty()).map(str::to_string),
-                            collar_rl: p.get(2).map(|z| z / 10.0 + origin[2]).unwrap_or(f64::NAN),
-                        }
-                    })
-                    .collect();
-                let n_assay = match d.get("ael") {
-                    V::Obj(m) => m.values().map(panjang).sum(),
-                    _ => 0,
-                };
-                Dataset {
-                    nm: d.get("nm").as_str().unwrap_or("dataset").to_string(),
-                    on: d.get("on").as_bool().unwrap_or(true),
-                    pemetaan: !d.get("fm").is_null() && d.get("fm").as_bool() != Some(false),
-                    lubang,
-                    n_assay,
-                }
-            })
-            .collect();
+        let dataset = g("dataset").items().iter().map(|d| dataset_dari(d, origin)).collect();
 
         let lap = Lapangan::dari(|k| g(k).clone(), origin[2]);
 
