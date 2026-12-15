@@ -223,6 +223,8 @@ pub struct SaringSegmen<'a> {
     pub di_atas: Option<&'a dyn Fn([f64; 3]) -> f64>,
     /// (lo, hi, abu-abu): di luar rentang disembunyikan atau diwarnai abu-abu
     pub kadar: Option<(f64, f64, bool)>,
+    /// filter posisi (`passPos` di titik tengah segmen, mode gabungan `gfPrep`): (uji(lubang, segmen), abu-abu)
+    pub pos: Option<(&'a dyn Fn(&crate::model::Lubang, usize) -> bool, bool)>,
 }
 
 pub fn mesh_dataset(d: &Dataset, g: GayaBor, kp: &SetKampanye, kp_on: &[bool], saring: &dyn Fn(&crate::model::Lubang) -> bool, sg: &SaringSegmen) -> (MeshCpu, usize) {
@@ -253,13 +255,14 @@ pub fn mesh_dataset(d: &Dataset, g: GayaBor, kp: &SetKampanye, kp_on: &[bool], s
             }
             let au = h.au.get(k).copied().unwrap_or(f64::NAN);
             let mut c = warna_segmen(au, &h.src);
-            if let Some((lo, hi, abu)) = sg.kadar {
-                if !(au >= lo && au <= hi) {
-                    if !abu {
-                        continue;
-                    }
-                    c = [0.86, 0.86, 0.86];
+            let lolos_kadar = sg.kadar.is_none_or(|(lo, hi, _)| au >= lo && au <= hi);
+            let lolos = lolos_kadar && sg.pos.is_none_or(|(f, _)| f(h, k));
+            if !lolos {
+                let abu = sg.pos.map(|x| x.1).or(sg.kadar.map(|x| x.2)).unwrap_or(false);
+                if !abu {
+                    continue;
                 }
+                c = [0.86, 0.86, 0.86];
             }
             let f = |p: [f64; 3]| [p[0] as f32, p[1] as f32, p[2] as f32];
             tabung(&mut m, f(a), f(b), g.r_lubang, g.sisi, [c[0], c[1], c[2], 1.0]);

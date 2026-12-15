@@ -901,6 +901,8 @@ pub struct Lapangan {
     pub penampang: Vec<crate::penampang::Sayatan>,
     /// isian panel Filter tersimpan (`st.filter`: flid, flbe, flr0, flr1, fltp)
     pub filter: crate::saring::FilterBor,
+    /// filter geologi / pit / poligon (`st.filter2`)
+    pub filter2: crate::poligon::FilterPos,
 }
 
 fn sayatan_dari(v: &V) -> Option<crate::penampang::Sayatan> {
@@ -970,6 +972,7 @@ impl Lapangan {
                     ..Default::default()
                 }
             },
+            filter2: crate::poligon::FilterPos::dari(&get("filter2").ke_json()),
             ui: {
                 let u = get("ui");
                 let peta_b = |v: &V| match v {

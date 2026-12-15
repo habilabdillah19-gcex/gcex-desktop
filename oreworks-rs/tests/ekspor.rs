@@ -3,6 +3,7 @@
 use oreworks::bor::{ds_build, rapikan, Berkas, FmKonteks, KpKonteks};
 use oreworks::ekspor::{ekspor_terfilter, iv_lolos};
 use oreworks::model::Project;
+use oreworks::poligon::{FilterPos, Poligon};
 use oreworks::saring::FilterBor;
 use oreworks::simpan::{buat_owproj, simpan_owproj, Tambal};
 use std::collections::HashMap;
@@ -28,7 +29,7 @@ fn b(name: &str, txt: &str, kind: &str) -> Berkas {
     Berkas { name: name.into(), txt: txt.into(), kind: kind.into(), au: None }
 }
 
-fn kasus() -> Vec<(&'static str, FilterBor, Option<&'static str>)> {
+fn kasus() -> Vec<(&'static str, FilterBor, Option<&'static str>, FilterPos)> {
     let f = |id: &str, bench: &str, rl0: &str, rl1: &str, kadar: Option<(&str, &str)>| FilterBor {
         id: id.into(),
         bench: bench.into(),
@@ -39,16 +40,30 @@ fn kasus() -> Vec<(&'static str, FilterBor, Option<&'static str>)> {
         g1: kadar.map(|k| k.1.to_string()).unwrap_or_default(),
         ..Default::default()
     };
+    let t = FilterPos::default;
+    let geo = |codes: &[&str]| FilterPos { gc: "Lith".into(), codes: Some(codes.iter().map(|c| c.to_string()).collect()), ..Default::default() };
+    let pg = |id: u64, on: bool, pts: &[[f64; 2]]| Poligon { id, nm: format!("A{id}"), on, col: "#ff6d00".into(), pts: pts.to_vec(), z: Some(0.0) };
+    // segitiga di sekitar GC_01 / GC_02, kotak di sekitar EX_01 bagian dangkal
+    let p_gc = pg(1, true, &[[400000.0, 8000000.0], [400045.0, 8000000.0], [400020.0, 8000040.0]]);
+    let p_ex = pg(2, true, &[[400095.0, 8000095.0], [400112.0, 8000095.0], [400112.0, 8000112.0], [400095.0, 8000112.0]]);
     vec![
-        ("semua", FilterBor::default(), None),
-        ("id", f("EX ; gc_01", "", "", "", None), None),
-        ("kadar", f("", "", "", "", Some(("0.5", "5"))), None),
-        ("kadar_min", f("", "", "", "", Some(("2", ""))), None),
-        ("rl", f("", "", "200", "225", None), None),
-        ("ore_ada", FilterBor { ore: "ada".into(), ..Default::default() }, None),
-        ("kosong", f("TIDAKADA", "", "", "", None), None),
-        ("kp_eks", f("GC", "", "", "", Some(("1", "2"))), Some("eks")),
-        ("kp_gc", FilterBor::default(), Some("gc")),
+        ("semua", FilterBor::default(), None, t()),
+        ("id", f("EX ; gc_01", "", "", "", None), None, t()),
+        ("kadar", f("", "", "", "", Some(("0.5", "5"))), None, t()),
+        ("kadar_min", f("", "", "", "", Some(("2", ""))), None, t()),
+        ("rl", f("", "", "200", "225", None), None, t()),
+        ("ore_ada", FilterBor { ore: "ada".into(), ..Default::default() }, None, t()),
+        ("kosong", f("TIDAKADA", "", "", "", None), None, t()),
+        ("kp_eks", f("GC", "", "", "", Some(("1", "2"))), Some("eks"), t()),
+        ("kp_gc", FilterBor::default(), Some("gc"), t()),
+        ("geo_sap_and", FilterBor::default(), None, geo(&["SAP", "AND"])),
+        ("geo_tanpa_data", FilterBor::default(), None, geo(&["", "TUF"])),
+        ("geo_kadar", f("", "", "", "", Some(("0.5", ""))), None, geo(&["SAP", "AND;TUF", "Q\"\"V"])),
+        ("poli_gc", FilterBor::default(), None, FilterPos { poly: vec![p_gc.clone()], ..Default::default() }),
+        ("poli_dua", FilterBor::default(), None, FilterPos { poly: vec![p_gc.clone(), p_ex.clone()], ..Default::default() }),
+        ("poli_mati", FilterBor::default(), None, FilterPos { poly: vec![pg(1, false, &p_gc.pts), p_ex.clone()], ..Default::default() }),
+        ("poli_pon_mati", FilterBor::default(), None, FilterPos { pon: false, poly: vec![p_ex.clone()], ..Default::default() }),
+        ("poli_geo_kp", FilterBor::default(), Some("eks"), FilterPos { gc: "Lith".into(), codes: Some(vec!["AND".into()]), poly: vec![p_ex.clone()], ..Default::default() }),
     ]
 }
 
@@ -72,7 +87,7 @@ fn project(dir: &std::path::Path) -> std::path::PathBuf {
     berkas
 }
 
-fn jalankan(p: &Project, fl: &FilterBor, hanya: Option<&str>) -> Vec<(String, String)> {
+fn jalankan(p: &Project, fl: &FilterBor, hanya: Option<&str>, f2: &FilterPos) -> Vec<(String, String)> {
     let kp = &p.lap.kampanye;
     let on: Vec<bool> = kp.list.iter().map(|c| c.on).collect();
     let c = hanya.and_then(|id| kp.get(id));
@@ -81,7 +96,10 @@ fn jalankan(p: &Project, fl: &FilterBor, hanya: Option<&str>) -> Vec<(String, St
         None => fl.lolos(h, kp, &on),
     };
     // HTML: `ivPass` terbungkus KP.hanya tidak mengenai closure f2exp → filter kadar / topo tetap berlaku pada ekspor kampanye
-    let ivl = |h: &oreworks::model::Lubang, f: f64, t: f64| iv_lolos(fl, None, h, f, t);
+    let ga: HashMap<&str, &Vec<oreworks::model::Iv>> = oreworks::ekspor::interval_aktif(p, &|i| p.dataset[i].on, |d| &d.geo).into_iter().collect();
+    let uji = oreworks::poligon::penguji(f2, &ga, None, None, p.origin);
+    let pos = f2.aktif(false).then_some(&uji as &dyn Fn(&oreworks::model::Lubang, [f64; 3], f64) -> bool);
+    let ivl = |h: &oreworks::model::Lubang, f: f64, t: f64| iv_lolos(fl, None, pos, h, f, t);
     let nama = |h: &oreworks::model::Lubang| kp.dasar(h).map(|k| k.nm.clone()).unwrap_or_default();
     let r = ekspor_terfilter(p, &|i| p.dataset[i].on, &lolos, &ivl, &nama);
     r.berkas.into_iter().map(|(n, s)| (n.to_string(), s)).collect()
@@ -97,14 +115,14 @@ fn ekspor_sama_dengan_html() {
         std::fs::copy(&berkas, std::path::Path::new(&d).join("ekspor.owproj")).unwrap();
         let k: Vec<_> = kasus()
             .iter()
-            .map(|(n, f, h)| serde_json::json!({"n": n, "flid": f.id, "flbe": f.bench, "flr0": f.rl0, "flr1": f.rl1, "flore": f.ore, "gf": f.kadar, "g0": f.g0, "g1": f.g1, "hanya": h}))
+            .map(|(n, f, h, f2)| serde_json::json!({"n": n, "flid": f.id, "flbe": f.bench, "flr0": f.rl0, "flr1": f.rl1, "flore": f.ore, "gf": f.kadar, "g0": f.g0, "g1": f.g1, "hanya": h, "f2": f2.json()}))
             .collect();
         std::fs::write(std::path::Path::new(&d).join("ekspor.json"), serde_json::to_string(&k).unwrap()).unwrap();
     }
     let acuan: HashMap<&str, Vec<(&str, &str)>> = ACUAN.iter().map(|(n, v)| (*n, v.to_vec())).collect();
     let mut gagal = vec![];
-    for (n, fl, h) in kasus() {
-        let rs = jalankan(&p, &fl, h);
+    for (n, fl, h, f2) in kasus() {
+        let rs = jalankan(&p, &fl, h, &f2);
         let html = &acuan[n];
         let sama = rs.len() == html.len() && rs.iter().zip(html).all(|(a, b)| a.0 == b.0 && a.1 == b.1);
         if !sama {

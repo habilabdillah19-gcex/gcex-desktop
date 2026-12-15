@@ -17,6 +17,7 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [x] 5c-1: filter lubang bor (Hole_ID, bench, RL, intercept ore, kadar, di bawah topografi, cakupan kampanye),
       jadikan kampanye, kelola kampanye (tambah / ubah / bekukan / hapus / gabung / aturan awalan), warna collar
 - [x] 5c-2: ekspor data bor terfilter & ekspor kampanye (CSV, paritas `f2exp`)
+- [x] 5c-3: filter geologi, di dalam desain pit, area poligon (`F2`)
 - [x] 5b: impor wireframe .msh / .dtm + .str / .obj / .dxf, panel wireframe (warna, opasitas, domain, analisis,
       ganti berkas, hapus)
 
@@ -40,7 +41,8 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [ ] Pindahkan lubang ke kampanye (`kpPindahDlg`), ubah jenis kampanye berisi lubang, aturan awalan untuk data lama,
       warna collar menurut kolom collar, filter kadar unsur selain Au
 - [x] 5c-2: ekspor data bor terfilter (Collar / Survey / Assay / Geologi CSV) + ekspor kampanye sebagai dataset (⇩)
-- [ ] Filter geologi (kolom + kode), hanya di dalam desain pit, poligon filter
+- [x] 5c-3: filter geologi (kolom + kode), hanya di dalam desain pit, poligon filter (gambar di 3D, impor DXF / CSV / STR,
+      ekspor DXF + CSV), disimpan di `filter2`
 - [ ] Tampilan lubang (bentuk, jari-jari, label, ukuran), komposit sampel
 - [ ] Editor tabel bor & validasi (`vg*`, pemetaan kolom)
 - [ ] Buka / simpan `.gcv.json`

@@ -145,6 +145,17 @@ impl Drape {
         }
         z
     }
+    /// `surfZ('pit')`: desain pit TERENDAH yang menutupi titik
+    pub fn z_pit_min(&self, e: f64, n: f64) -> f64 {
+        let mut z = f64::NAN;
+        for m in &self.pit {
+            let q = m.z(e, n);
+            if !q.is_nan() && !(z <= q) {
+                z = q;
+            }
+        }
+        z
+    }
     /// topografi tertinggi
     pub fn z_topo(&self, e: f64, n: f64) -> f64 {
         Self::maks(&self.topo, e, n)

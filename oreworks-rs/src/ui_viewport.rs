@@ -134,7 +134,9 @@ impl App {
                 self.kotor = true;
             }
         }
-        if resp.double_clicked() {
+        if self.flt.gambar.is_some() {
+            self.gambar_poligon_input(ui, &resp, rect);
+        } else if resp.double_clicked() {
             self.pas();
         }
 
@@ -150,6 +152,7 @@ impl App {
         if self.belah || (self.pn.di_3d && self.pn.siap) {
             self.bidang_di_3d(&p, rect, jangkau);
         }
+        self.poligon_di_3d(&p, rect, jangkau);
         self.gizmo(&p, rect);
         self.skala_bar(&p, rect);
         let sibuk = self.sibuk();
@@ -250,6 +253,91 @@ impl App {
                 tema::teks_halo(p, pos + egui::vec2(4.0, -2.0), egui::Align2::LEFT_BOTTOM, &lb.teks, font, c32(lb.warna));
                 n += 1;
             }
+        }
+    }
+
+    /// klik = titik poligon (bidang datar setinggi pusat pandangan); klik ganda / Enter = selesai, Esc = batal,
+    /// Backspace = hapus titik terakhir (`F2.draw`)
+    fn gambar_poligon_input(&mut self, ui: &egui::Ui, resp: &egui::Response, rect: Rect) {
+        let Some(o) = self.proj.as_ref().map(|p| p.origin) else { return };
+        if resp.clicked() || resp.double_clicked() {
+            if let Some(pos) = resp.interact_pointer_pos() {
+                let jangkau = self.batas_tampil().map(|(a, b)| (b - a).length()).unwrap_or(1000.0);
+                let inv = self.kam.view_proj(rect.width() / rect.height(), jangkau).inverse();
+                let x = (pos.x - rect.left()) / rect.width() * 2.0 - 1.0;
+                let y = 1.0 - (pos.y - rect.top()) / rect.height() * 2.0;
+                let a = inv * glam::Vec4::new(x, y, 0.0, 1.0);
+                let b = inv * glam::Vec4::new(x, y, 1.0, 1.0);
+                let (a, b) = (a.truncate() / a.w, b.truncate() / b.w);
+                let zt = self.kam.target.z;
+                if (b.z - a.z).abs() > 1e-9 {
+                    let t = (zt - a.z) / (b.z - a.z);
+                    if t > 0.0 {
+                        let q = a + (b - a) * t;
+                        let g = self.flt.gambar.as_mut().unwrap();
+                        g.push([q.x as f64 + o[0], q.y as f64 + o[1], zt as f64 + o[2]]);
+                    }
+                }
+            }
+        }
+        if resp.double_clicked() {
+            // titik kembar dari klik ganda
+            if let Some(g) = self.flt.gambar.as_mut() {
+                g.pop();
+                if g.len() > 1 {
+                    let (a, b) = (g[g.len() - 1], g[g.len() - 2]);
+                    if (a[0] - b[0]).hypot(a[1] - b[1]) < 0.5 {
+                        g.pop();
+                    }
+                }
+            }
+            self.selesai_gambar();
+        }
+        if ui.ctx().memory(|m| m.focused().is_none()) {
+            let (enter, esc, bs) = ui.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape), i.key_pressed(egui::Key::Backspace)));
+            if enter {
+                self.selesai_gambar();
+            } else if esc {
+                self.flt.gambar = None;
+            } else if bs {
+                if let Some(g) = self.flt.gambar.as_mut() {
+                    g.pop();
+                }
+            }
+        }
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+    }
+
+    /// Garis poligon filter (di atas segalanya, seperti `depthTest:false` HTML) + poligon yang sedang digambar.
+    fn poligon_di_3d(&self, p: &egui::Painter, rect: Rect, jangkau: f32) {
+        let Some(o) = self.proj.as_ref().map(|p| p.origin) else { return };
+        if self.f2.poly.iter().all(|q| !q.on) && self.flt.gambar.is_none() {
+            return;
+        }
+        let vp = self.kam.view_proj(rect.width() / rect.height(), jangkau);
+        let ke = |e: f64, n: f64, z: f64| -> Option<egui::Pos2> {
+            let c = vp * glam::Vec4::new((e - o[0]) as f32, (n - o[1]) as f32, (z - o[2]) as f32, 1.0);
+            (c.w > 0.0).then(|| egui::pos2(rect.left() + (c.x / c.w * 0.5 + 0.5) * rect.width(), rect.top() + (0.5 - c.y / c.w * 0.5) * rect.height()))
+        };
+        for q in self.f2.poly.iter().filter(|q| q.on) {
+            let z = q.z.unwrap_or(o[2]);
+            let mut t: Vec<egui::Pos2> = q.pts.iter().filter_map(|a| ke(a[0], a[1], z)).collect();
+            if t.len() == q.pts.len() && t.len() >= 2 {
+                t.push(t[0]);
+                let c = oreworks::lapangan::hex_rgb(&q.col).unwrap_or([255, 109, 0]);
+                p.add(egui::Shape::line(t, egui::Stroke::new(2.0, c32(c))));
+            }
+        }
+        if let Some(g) = &self.flt.gambar {
+            let t: Vec<egui::Pos2> = g.iter().filter_map(|a| ke(a[0], a[1], a[2])).collect();
+            let c = Color32::from_rgb(0xff, 0x6d, 0x00);
+            for q in &t {
+                p.circle_filled(*q, 3.0, c);
+            }
+            if t.len() >= 2 {
+                p.add(egui::Shape::line(t, egui::Stroke::new(2.0, c)));
+            }
+            tema::teks_halo(p, rect.center_bottom() - egui::vec2(0.0, 40.0), egui::Align2::CENTER_BOTTOM, &format!("Gambar poligon: {} titik · klik ganda / Enter = selesai · Esc = batal · Backspace = hapus titik terakhir", g.len()), egui::FontId::proportional(12.5), tema::TEKS);
         }
     }
 

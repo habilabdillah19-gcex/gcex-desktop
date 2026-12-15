@@ -148,6 +148,9 @@ struct Konteks {
     maks_tex: u32,
     /// filter lubang bor (panel Filter)
     fl: oreworks::saring::FilterBor,
+    /// filter geologi / pit / poligon (`F2`) dan dataset menyala (untuk `geoActive`)
+    f2: oreworks::poligon::FilterPos,
+    ds_on: Vec<bool>,
 }
 
 pub struct App {
@@ -217,6 +220,7 @@ pub struct App {
     wf_ganti: Option<usize>,
     /// filter lubang bor yang berlaku
     fl: oreworks::saring::FilterBor,
+    f2: oreworks::poligon::FilterPos,
     /// jendela Filter / Kampanye
     flt: ui_filter::StateFilter,
 }
@@ -287,6 +291,7 @@ impl App {
             wf_ubah: None,
             wf_ganti: None,
             fl: Default::default(),
+            f2: Default::default(),
             flt: Default::default(),
         };
         if let Some(p) = awal {
@@ -343,6 +348,7 @@ impl App {
         self.kam.ve = l.ui.angka("vx", 1.0).clamp(1.0, 3.0) as f32;
         self.kp_on = l.kampanye.list.iter().map(|c| c.on).collect();
         self.fl = l.filter.clone();
+        self.f2 = l.filter2.clone();
         self.flt = ui_filter::StateFilter { edit: l.filter.clone(), buka: self.flt.buka, buka_kp: self.flt.buka_kp, ..Default::default() };
         self.kp_jumlah = l
             .kampanye
@@ -387,7 +393,7 @@ impl App {
             Some(p) => (0..p.permukaan.len()).filter(|&i| self.on_(Kunci::Permukaan(i))).collect(),
             None => Vec::new(),
         };
-        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone() }
+        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone(), f2: self.f2.clone(), ds_on: self.proj.as_ref().map(|p| (0..p.dataset.len()).map(|i| self.on_(Kunci::Dataset(i))).collect()).unwrap_or_default() }
     }
 
     /// tanda tangan masukan bangunan: bila berubah, objek dibangun ulang
@@ -404,8 +410,12 @@ impl App {
                     (&c.id, c.col, c.par.len(), c.ids.as_ref().map(|s| s.len())).hash(&mut h);
                 }
                 kp.cw_json.to_string().hash(&mut h);
-                if kx.fl.topo {
+                if kx.fl.topo || kx.f2.pit {
                     kx.drape.hash(&mut h);
+                }
+                if kx.f2.aktif(true) {
+                    kx.f2.json().to_string().hash(&mut h);
+                    kx.ds_on.hash(&mut h);
                 }
             }
             Kunci::Fitur(_) | Kunci::Gis(_) => kx.drape.hash(&mut h),
@@ -685,12 +695,29 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
             let (gc, pdh) = (kx.gc, kx.pdh);
             let kp = &p.lap.kampanye;
             let saring = |h: &oreworks::model::Lubang| (if h.src == "EKS" { pdh } else { gc }) && kx.fl.lolos(h, kp, &kx.kp_on);
-            let dr = if kx.fl.topo { drape()? } else { Drape::default() };
+            let dr = if kx.fl.topo || kx.f2.pit { drape()? } else { Drape::default() };
             let atas = |q: [f64; 3]| q[2] + o[2] - dr.z_topo_min(q[0] + o[0], q[1] + o[1]);
             let sg = scene::SaringSegmen {
                 di_atas: (!dr.topo.is_empty()).then_some(&atas as &dyn Fn([f64; 3]) -> f64),
                 kadar: kx.fl.rentang_kadar().map(|(a, b)| (a, b, kx.fl.abu)),
+                pos: None,
             };
+            // filter posisi (geologi / pit / poligon) di titik tengah tiap segmen
+            let ga: std::collections::HashMap<&str, &Vec<oreworks::model::Iv>> = if kx.f2.gc.is_empty() {
+                Default::default()
+            } else {
+                oreworks::ekspor::interval_aktif(p, &|j| kx.ds_on.get(j).copied().unwrap_or(false), |d| &d.geo).into_iter().collect()
+            };
+            let pit_z = |e: f64, n: f64| dr.z_pit_min(e, n);
+            let topo_z = |e: f64, n: f64| dr.z_topo_min(e, n);
+            let ada_pit = !dr.pit.is_empty();
+            let uji = oreworks::poligon::penguji(&kx.f2, &ga, ada_pit.then_some(&pit_z as &dyn Fn(f64, f64) -> f64), (!dr.topo.is_empty()).then_some(&topo_z as &dyn Fn(f64, f64) -> f64), o);
+            let seg = |h: &oreworks::model::Lubang, i: usize| {
+                let (a, b) = (h.p[i], h.p[i + 1]);
+                let dm = oreworks::ekspor::cum_p(&h.p[..=i]).last().copied().unwrap_or(0.0) + ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2) + (b[2] - a[2]).powi(2)).sqrt() / 2.0;
+                uji(h, [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, (a[2] + b[2]) / 2.0], dm)
+            };
+            let sg = scene::SaringSegmen { pos: kx.f2.aktif(ada_pit).then_some((&seg as &dyn Fn(&oreworks::model::Lubang, usize) -> bool, kx.fl.abu)), ..sg };
             let (m, n) = scene::mesh_dataset(d, kx.gaya, kp, &kx.kp_on, &saring, &sg);
             Hasil { info: format!("{} dari {} lubang tampil", fmt_ribu(n), fmt_ribu(d.lubang.len())), mesh: vec![m], ..Default::default() }
         }
@@ -752,6 +779,7 @@ impl eframe::App for App {
         self.filter_tick(&ctx);
         self.jendela_filter(&ctx);
         self.jendela_kampanye(&ctx);
+        self.dialog_nama_poligon(&ctx);
         let judul = format!(
             "{}Ore Works — {}",
             if self.belum_disimpan() { "* " } else { "" },
@@ -788,7 +816,7 @@ impl eframe::App for App {
 
         if self.tentang {
             egui::Window::new("Tentang Ore Works (Rust)").collapsible(false).resizable(false).open(&mut self.tentang).show(&ctx, |ui| {
-                ui.label(format!("Versi {VERSI} — tahap 5c-2 migrasi dari Ore Works HTML."));
+                ui.label(format!("Versi {VERSI} — tahap 5c-3 migrasi dari Ore Works HTML."));
                 ui.label("Rust + egui (eframe) + wgpu. Membaca berkas .owproj versi HTML apa adanya.");
                 if let Some(rs) = frame.wgpu_render_state() {
                     let i = rs.adapter.get_info();

@@ -1,4 +1,4 @@
-# Ore Works (Rust + egui + wgpu) — Tahap 5c-2
+# Ore Works (Rust + egui + wgpu) — Tahap 5c-3
 
 Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
 Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
@@ -9,7 +9,7 @@ Tahap 4b = **Project baru** & **impor permukaan** (STR / DXF).
 Tahap 4c = **impor data bor** (collar / survey / assay / geologi CSV + desurvey).
 Tahap 4d = **kampanye saat impor data bor** (kolom Campaign, aturan awalan Hole ID, pilihan kampanye).
 Tahap 4e = **channel / trench ke Pemetaan** saat impor data bor.
-Tahap 5c-2 = **ekspor data bor terfilter** (Collar / Survey / Assay / Geologi CSV) dan ekspor kampanye sebagai dataset;
+Tahap 5c-3 = **filter geologi, desain pit & area poligon**; 5c-2 = **ekspor data bor terfilter** (Collar / Survey / Assay / Geologi CSV) dan ekspor kampanye sebagai dataset;
 5c-1 = filter lubang bor & kampanye.
 Tahap 5b = **wireframe**: impor .msh / .dtm + .str / .obj / .dxf, panel wireframe (warna, opasitas, domain, ganti, hapus).
 Tahap 5a = **permukaan & ortofoto**: topografi berkas besar, kontur, gabung topografi periode, impor ortofoto / GeoTIFF.
@@ -235,6 +235,26 @@ Uji paritas `tests/ekspor.rs`: project sintetis (5 lubang, assay + geologi denga
 kadar, kadar min, RL, intercept ore, kosong, 2 ekspor kampanye) — isi keempat CSV sama persis dengan keluaran `f2exp`
 HTML 0.40.2. Uji GUI: berkas yang ditulis aplikasi (filter Hole_ID & ⇩ kampanye GC) sama byte-per-byte dengan HTML.
 
+## Tahap 5c-3 — filter geologi, desain pit, area poligon
+
+- Panel Filter lubang bertambah (`#f2` HTML): **Filter geologi** (kolom geologi dataset menyala, daftar kode dengan
+  warna & total panjang, semua / kosongkan, "(tanpa data)"), **Hanya di dalam desain pit** (bagian lubang di antara
+  desain pit dan topografi; nonaktif bila tidak ada desain pit menyala), dan **Area poligon**: ✎ Gambar poligon
+  (klik di 3D, klik ganda / Enter = selesai, Esc = batal, Backspace = hapus titik terakhir, lalu nama), Impor…
+  (DXF POLYLINE / LWPOLYLINE, CSV Easting–Northing + nama poligon, Surpac STR), Ekspor… (`Poligon_area.dxf` +
+  `Poligon_area.csv`), "Pakai poligon sebagai filter", daftar poligon (centang, warna, n titik · luas, ✕).
+- Uji posisi = `passPos` di titik tengah tiap segmen lubang (3D: di luar disembunyikan / abu-abu) dan di titik tengah
+  interval (ekspor CSV).
+- Disimpan di bagian `filter2` (`f2Save`), dibuka lagi oleh Rust maupun HTML.
+- Catatan: titik poligon gambar diambil pada bidang datar setinggi pusat pandangan (HTML: permukaan yang terkena
+  klik bila ada) — di tampilan Plan hasilnya sama.
+
+Uji paritas: `tests/ekspor.rs` bertambah 8 kasus (kode geologi, tanpa data, geologi + kadar, poligon, poligon mati,
+poligon tidak dipakai, poligon + geologi + ekspor kampanye) — 17 kasus sama persis dengan `f2exp` HTML;
+`tests/poligon.rs`: pembaca DXF / CSV / STR (7 poligon, nama & warna) dan ekspor DXF + CSV sama dengan HTML.
+Uji GUI: kolom Lith, kode dikurangi, impor poligon, gambar poligon → simpan; HTML membuka project dengan `F2` identik
+tanpa galat; Rust membuka ulang dengan filter pulih.
+
 ## Belum (tahap berikutnya)
 
 Lihat `MIGRASI.md` (5c-2 data bor lanjutan … 5j umum).
@@ -271,10 +291,11 @@ Di Windows langsung: pasang Rust (rustup, tanpa admin), lalu `cargo build --rele
 - `src/scene.rs` — pembentuk mesh (permukaan, garis, tabung lubang, collar)
 - `src/kamera.rs`, `src/render3d.rs` — kamera orbit & renderer wgpu
 - `src/main.rs` — status aplikasi & pembangun latar
-- `src/tema.rs`, `src/ui_atas.rs`, `src/ui_pohon.rs`, `src/ui_kanan.rs`, `src/ui_viewport.rs`, `src/ui_penampang.rs`, `src/ui_tabel.rs`, `src/ui_simpan.rs`, `src/ui_impor.rs`, `src/ui_bor.rs`, `src/ui_gabung.rs`, `src/ui_orto.rs`, `src/ui_wireframe.rs`, `src/ui_filter.rs` — antarmuka; `src/ekspor.rs` — ekspor CSV data bor (gaya HTML)
+- `src/tema.rs`, `src/ui_atas.rs`, `src/ui_pohon.rs`, `src/ui_kanan.rs`, `src/ui_viewport.rs`, `src/ui_penampang.rs`, `src/ui_tabel.rs`, `src/ui_simpan.rs`, `src/ui_impor.rs`, `src/ui_bor.rs`, `src/ui_gabung.rs`, `src/ui_orto.rs`, `src/ui_wireframe.rs`, `src/ui_filter.rs` — antarmuka; `src/ekspor.rs` — ekspor CSV data bor; `src/poligon.rs` — filter posisi & poligon (gaya HTML)
 - `tests/bor.rs` — impor data bor terhadap angka `dsBuild` HTML (CSV sintetis tertanam)
 - `tests/saring.rs` — tahap 5c-1 (filter lubang & kampanye) terhadap angka HTML
-- `tests/ekspor.rs` — tahap 5c-2 (ekspor data bor terfilter) terhadap keluaran CSV HTML
+- `tests/ekspor.rs` — tahap 5c-2 / 5c-3 (ekspor data bor terfilter, filter geologi / poligon) terhadap keluaran CSV HTML
+- `tests/poligon.rs` — tahap 5c-3 (pembaca & ekspor poligon) terhadap HTML
 - `tests/wireframe.rs` — tahap 5b (pembaca wireframe) terhadap angka HTML
 - `tests/permukaan.rs`, `tests/orto.rs` — tahap 5a terhadap angka HTML (berkas sintetis dibuat oleh uji; acuan di `tests/acuan_*.in`)
 - `aset/simbol.ttf` — font cadangan simbol (subset DejaVu Sans, lisensi `aset/LISENSI-DejaVu.txt`)

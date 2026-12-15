@@ -34,6 +34,10 @@ pub struct StateFilter {
     pub hitung: Option<(u64, usize, usize, usize, usize)>,
     /// kampanye disunting (tambah / ubah / hapus / beku / gabung / aturan / warna collar) → disimpan utuh
     pub kp_ubah: bool,
+    /// poligon yang sedang digambar di 3D (titik absolut E, N, RL) — `F2.draw`
+    pub gambar: Option<Vec<[f64; 3]>>,
+    /// poligon selesai digambar, menunggu nama
+    pub nama_poli: Option<(String, Vec<[f64; 2]>)>,
 }
 
 /// `activeHoles`: lubang semua dataset bor yang menyala (bukan pemetaan); Hole_ID sama → dataset terakhir
@@ -173,6 +177,8 @@ impl App {
         let (mut ketik, mut langsung, mut reset, mut turunan, mut ekspor) = (false, false, false, false, false);
         let bench = saring::bench_tersedia(self.semua_lubang().into_iter());
         let (n, total, ng, ne) = self.hitung_filter();
+        let ada_pit = p.permukaan.iter().enumerate().any(|(i, s)| s.jenis == oreworks::model::JenisPermukaan::Pit && self.on.get(&Kunci::Permukaan(i)).copied().unwrap_or(false));
+        let f2_aktif = self.f2.aktif(ada_pit);
         egui::Window::new("Filter lubang bor").open(&mut buka).resizable(false).default_width(360.0).show(ctx, |ui| {
             ui.label(RichText::new("Berlaku untuk lubang GC, lubang eksplorasi dan sampel kadar. Beberapa nilai dipisah titik koma.").small().color(crate::tema::REDUP));
             egui::Grid::new("flg").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
@@ -252,6 +258,8 @@ impl App {
                         ketik |= ui.add(egui::TextEdit::singleline(&mut e.g1).hint_text("maks").desired_width(80.0)).changed();
                     });
                     ui.end_row();
+                }
+                if e.kadar || f2_aktif {
                     ui.label("Di luar rentang");
                     egui::ComboBox::from_id_salt("gfm").width(200.0).selected_text(if e.abu { "abu-abu" } else { "disembunyikan" }).show_ui(ui, |ui| {
                         langsung |= ui.selectable_value(&mut e.abu, false, "disembunyikan").changed();
@@ -261,6 +269,7 @@ impl App {
                 }
             });
             langsung |= ui.checkbox(&mut e.topo, "Hanya bagian di bawah topografi").changed();
+            self.bagian_f2(ui, &p, ada_pit, e.abu);
             reset = ui.button("Reset filter").clicked();
             ui.add_space(4.0);
             let fmt = crate::fmt_ribu;
@@ -322,7 +331,14 @@ impl App {
             None => fl.lolos(h, kp, &self.kp_on),
         };
         // HTML: pembungkus `ivPass` untuk KP.hanya tidak mengenai closure f2exp → filter kadar / topo tetap berlaku
-        let ivl = |h: &Lubang, f: f64, t: f64| oreworks::ekspor::iv_lolos(&fl, topo, h, f, t);
+        let ga: std::collections::HashMap<&str, &Vec<oreworks::model::Iv>> = oreworks::ekspor::interval_aktif(&p, &|i| self.on_(crate::Kunci::Dataset(i)), |d| &d.geo).into_iter().collect();
+        let dr2 = if self.f2.pit { self.drape_sekarang() } else { Default::default() };
+        let pit_z = |e: f64, n: f64| dr2.z_pit_min(e, n);
+        let topo_z = |e: f64, n: f64| dr2.z_topo_min(e, n);
+        let ada_pit = !dr2.pit.is_empty();
+        let uji = oreworks::poligon::penguji(&self.f2, &ga, ada_pit.then_some(&pit_z as &dyn Fn(f64, f64) -> f64), (!dr2.topo.is_empty()).then_some(&topo_z as &dyn Fn(f64, f64) -> f64), o);
+        let pos = self.f2.aktif(ada_pit).then_some(&uji as &dyn Fn(&Lubang, [f64; 3], f64) -> bool);
+        let ivl = |h: &Lubang, f: f64, t: f64| oreworks::ekspor::iv_lolos(&fl, topo, pos, h, f, t);
         let nama = |h: &Lubang| kp.dasar(h).map(|k| k.nm.clone()).unwrap_or_default();
         let r = oreworks::ekspor::ekspor_terfilter(&p, &|i| self.on_(crate::Kunci::Dataset(i)), &lolos, &ivl, &nama);
         if r.n_lubang == 0 {
@@ -351,6 +367,236 @@ impl App {
             info(&format!("Ekspor {} lubang · assay {} · geologi {} interval yang lolos filter.\n{} berkas di {}", r.n_lubang, r.n_assay, r.n_geo, r.berkas.len(), dir.display()));
         } else {
             info(&format!("Gagal menulis:\n{}", galat.join("\n")));
+        }
+    }
+
+    /// Filter geologi, desain pit, area poligon (`#f2`).
+    fn bagian_f2(&mut self, ui: &mut egui::Ui, p: &Project, ada_pit: bool, abu: bool) {
+        let on = |i: usize| self.on.get(&Kunci::Dataset(i)).copied().unwrap_or(false);
+        let mut f = self.f2.clone();
+        ui.add_space(4.0);
+        ui.label(RichText::new("Filter geologi").strong());
+        let mut gcols: Vec<&String> = Vec::new();
+        for (i, d) in p.dataset.iter().enumerate() {
+            if on(i) {
+                for c in &d.gcols {
+                    if !gcols.contains(&c) {
+                        gcols.push(c);
+                    }
+                }
+            }
+        }
+        if !f.gc.is_empty() && !gcols.iter().any(|c| **c == f.gc) {
+            f.gc.clear();
+            f.codes = None;
+        }
+        ui.horizontal(|ui| {
+            ui.label("Kolom");
+            egui::ComboBox::from_id_salt("f2c").width(200.0).selected_text(if f.gc.is_empty() { "(tanpa filter)" } else { f.gc.as_str() }).show_ui(ui, |ui| {
+                if ui.selectable_label(f.gc.is_empty(), "(tanpa filter)").clicked() {
+                    f.gc.clear();
+                    f.codes = None;
+                }
+                for c in &gcols {
+                    if ui.selectable_label(f.gc == **c, c.as_str()).clicked() && f.gc != **c {
+                        f.gc = c.to_string();
+                        f.codes = None;
+                    }
+                }
+            });
+        });
+        if !f.gc.is_empty() {
+            let ga = oreworks::ekspor::interval_aktif(p, &on, |d| &d.geo);
+            let l2 = oreworks::poligon::kode_kolom(ga.iter().map(|x| x.1), &f.gc);
+            let semua = || l2.iter().map(|x| x.0.clone()).chain(std::iter::once(String::new())).collect::<Vec<_>>();
+            if f.codes.is_none() {
+                f.codes = Some(semua());
+            }
+            let codes = f.codes.as_mut().unwrap();
+            ui.horizontal(|ui| {
+                if ui.link("semua").clicked() {
+                    *codes = semua();
+                }
+                ui.label("·");
+                if ui.link("kosongkan").clicked() {
+                    codes.clear();
+                }
+                ui.label(RichText::new(format!("· {} dari {} kode", codes.iter().filter(|c| !c.is_empty()).count(), l2.len())).small());
+            });
+            ui.horizontal_wrapped(|ui| {
+                let kotak = |ui: &mut egui::Ui, v: &str, col: [u8; 3], teks: String, codes: &mut Vec<String>| {
+                    let mut c = codes.iter().any(|x| x == v);
+                    ui.horizontal(|ui| {
+                        if ui.checkbox(&mut c, "").changed() {
+                            if c {
+                                codes.push(v.to_string());
+                            } else {
+                                codes.retain(|x| x != v);
+                            }
+                        }
+                        let (r, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
+                        ui.painter().rect_filled(r, 0.0, Color32::from_rgb(col[0], col[1], col[2]));
+                        ui.label(RichText::new(teks).small());
+                    });
+                };
+                for (i, (v, m)) in l2.iter().enumerate() {
+                    let col = oreworks::poligon::GPAL.get(i).copied().unwrap_or([140, 140, 140]);
+                    kotak(ui, v, col, format!("{v} {} m", (*m).round()), codes);
+                }
+                kotak(ui, "", [0xe0, 0xe0, 0xe0], "(tanpa data)".into(), codes);
+            });
+        }
+        ui.add_enabled_ui(ada_pit, |ui| {
+            ui.checkbox(&mut f.pit, "Hanya di dalam desain pit")
+                .on_hover_text("Bagian lubang di antara permukaan desain pit dan topografi")
+                .on_disabled_hover_text("Impor / nyalakan desain pit dulu (Topografi & desain pit)");
+        });
+        ui.add_space(4.0);
+        ui.label(RichText::new("Area poligon (lokasi bor interest)").strong());
+        ui.horizontal(|ui| {
+            let t = if self.flt.gambar.is_some() { "■ Selesai (Enter)" } else { "✎ Gambar poligon" };
+            let b = egui::Button::new(t).fill(if self.flt.gambar.is_some() { Color32::from_rgb(0xd8, 0x1b, 0x60) } else { ui.visuals().widgets.inactive.weak_bg_fill });
+            if ui.add(b).on_hover_text("Klik titik-titik di tampilan 3D (paling mudah di tampilan Plan); klik ganda / Enter = selesai, Esc = batal, Backspace = hapus titik terakhir").clicked() {
+                if self.flt.gambar.is_some() {
+                    self.selesai_gambar();
+                } else {
+                    self.flt.gambar = Some(Vec::new());
+                }
+            }
+            if ui.button("Impor…").on_hover_text("DXF (POLYLINE / LWPOLYLINE), CSV Easting–Northing, atau Surpac STR").clicked() {
+                self.impor_poligon(&mut f);
+            }
+            if ui.button("Ekspor…").on_hover_text("Ekspor poligon (DXF + CSV)").clicked() {
+                self.ekspor_poligon(&f);
+            }
+        });
+        ui.checkbox(&mut f.pon, "Pakai poligon sebagai filter (bagian lubang di dalam poligon yang dicentang)");
+        let mut hapus = None;
+        for (i, q) in f.poly.iter_mut().enumerate() {
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut q.on, "");
+                let mut c = oreworks::lapangan::hex_rgb(&q.col).unwrap_or([255, 109, 0]);
+                if ui.color_edit_button_srgb(&mut c).changed() {
+                    q.col = format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]);
+                }
+                ui.label(&q.nm);
+                ui.label(RichText::new(format!("{} titik · {} m²", q.pts.len(), crate::fmt_ribu(oreworks::poligon::luas(&q.pts).abs().round() as usize))).small().color(crate::tema::REDUP));
+                if ui.small_button("✕").on_hover_text("Hapus poligon").clicked() {
+                    hapus = Some(i);
+                }
+            });
+        }
+        if let Some(i) = hapus {
+            f.poly.remove(i);
+        }
+        if f.aktif(ada_pit) {
+            let n = f.poly_on().count();
+            let mut b: Vec<String> = Vec::new();
+            if let (false, Some(c)) = (f.gc.is_empty(), &f.codes) {
+                b.push(format!("{} ({} kode)", f.gc, c.len()));
+            }
+            if f.pit {
+                b.push("di dalam pit".into());
+            }
+            if n > 0 {
+                b.push(format!("{n} poligon"));
+            }
+            ui.label(RichText::new(format!("Filter aktif: {}{}", b.join(" · "), if abu { " · di luar = abu-abu" } else { " · di luar = disembunyikan" })).small().color(crate::tema::REDUP));
+        }
+        if f != self.f2 {
+            self.f2 = f;
+        }
+    }
+
+    fn impor_poligon(&mut self, f: &mut oreworks::poligon::FilterPos) {
+        let berkas: Vec<std::path::PathBuf> = match std::env::var_os("OW_UJI_POLI") {
+            Some(d) => std::env::split_paths(&d).collect(),
+            None => rfd::FileDialog::new().add_filter("Poligon", &["dxf", "csv", "txt", "str"]).pick_files().unwrap_or_default(),
+        };
+        if berkas.is_empty() {
+            return;
+        }
+        let dr = self.drape_sekarang();
+        let cad = self.proj.as_ref().map(|p| p.origin[2] + self.kam.target.z as f64).unwrap_or(0.0);
+        let pz = |pts: &[[f64; 2]]| oreworks::poligon::poly_z(pts, &|e, n| dr.z_topo_min(e, n), cad);
+        let mut n = 0;
+        for b in &berkas {
+            let Ok(raw) = std::fs::read(b) else { continue };
+            let t = String::from_utf8_lossy(&raw);
+            let nm = b.file_name().and_then(|x| x.to_str()).unwrap_or("poligon");
+            for (k, pts) in oreworks::poligon::baca_berkas(nm, &t) {
+                n += f.tambah(k, pts, &pz) as usize;
+            }
+        }
+        self.status = if n > 0 { format!("{n} poligon diimpor.") } else { "Tidak ada poligon tertutup yang terbaca (DXF POLYLINE / LWPOLYLINE, CSV Easting–Northing, atau Surpac STR).".into() };
+    }
+
+    fn ekspor_poligon(&mut self, f: &oreworks::poligon::FilterPos) {
+        let Some((dxf, csv)) = oreworks::poligon::ekspor(&f.poly) else {
+            self.status = "Belum ada poligon.".into();
+            return;
+        };
+        let dir = match std::env::var_os("OW_UJI_EKSPOR") {
+            Some(d) => Some(std::path::PathBuf::from(d)),
+            None => rfd::FileDialog::new().set_title("Folder tujuan ekspor poligon").pick_folder(),
+        };
+        let Some(dir) = dir else { return };
+        let r1 = std::fs::write(dir.join("Poligon_area.dxf"), dxf);
+        let r2 = std::fs::write(dir.join("Poligon_area.csv"), format!("\u{feff}{csv}"));
+        self.status = match (r1, r2) {
+            (Ok(()), Ok(())) => format!("Poligon_area.dxf + Poligon_area.csv ditulis ke {}", dir.display()),
+            (Err(e), _) | (_, Err(e)) => format!("Gagal menulis poligon: {e}"),
+        };
+    }
+
+    /// `finishDraw`: ≥ 3 titik → minta nama
+    pub(crate) fn selesai_gambar(&mut self) {
+        let Some(p) = self.flt.gambar.take() else { return };
+        if p.len() < 3 {
+            self.status = "Poligon butuh minimal 3 titik.".into();
+            return;
+        }
+        let pts = p.iter().map(|q| [(q[0] * 1000.0).round() / 1000.0, (q[1] * 1000.0).round() / 1000.0]).collect();
+        self.flt.nama_poli = Some((format!("Area {}", self.f2.pid()), pts));
+    }
+
+    /// Dialog nama poligon (pengganti `prompt`).
+    pub(crate) fn dialog_nama_poligon(&mut self, ctx: &egui::Context) {
+        let Some((mut nm, pts)) = self.flt.nama_poli.take() else { return };
+        let mut selesai = None;
+        egui::Modal::new(egui::Id::unique("f2nama")).show(ctx, |ui| {
+            ui.label(RichText::new("Nama poligon").strong());
+            let r = ui.add(egui::TextEdit::singleline(&mut nm).desired_width(240.0));
+            if ui.memory(|m| m.focused().is_none()) {
+                r.request_focus();
+            }
+            if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                selesai = Some(true);
+            }
+            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                selesai = Some(false);
+            }
+            ui.horizontal(|ui| {
+                if ui.add(egui::Button::new(RichText::new("Simpan").color(Color32::WHITE)).fill(Color32::from_rgb(0x17, 0x80, 0x6b))).clicked() {
+                    selesai = Some(true);
+                }
+                if ui.button("Batal").clicked() {
+                    selesai = Some(false);
+                }
+            });
+        });
+        match selesai {
+            Some(true) => {
+                let dr = self.drape_sekarang();
+                let cad = self.proj.as_ref().map(|p| p.origin[2] + self.kam.target.z as f64).unwrap_or(0.0);
+                let nama = if nm.trim().is_empty() { format!("Area {}", self.f2.pid()) } else { nm.trim().to_string() };
+                let mut f = self.f2.clone();
+                let z = oreworks::poligon::poly_z(&pts, &|e, n| dr.z_topo_min(e, n), cad);
+                f.poly.push(oreworks::poligon::Poligon { id: f.pid(), nm: nama, on: true, col: oreworks::poligon::PAL_POLI[0].into(), pts, z: Some(z) });
+                self.f2 = f;
+            }
+            Some(false) => {}
+            None => self.flt.nama_poli = Some((nm, pts)),
         }
     }
 
