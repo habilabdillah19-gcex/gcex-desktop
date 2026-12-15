@@ -1,0 +1,272 @@
+//! Bilah judul gelap + menu, toolbar, dan bilah status — mengikuti tata letak Ore Works HTML.
+
+use crate::tema::{self, Ikon};
+use crate::{bulat_skala, fmt_angka, App, TabKanan, VERSI};
+use eframe::egui::{self, Color32, RichText};
+use oreworks::fmt_ribu;
+
+impl App {
+    pub(crate) fn bilah_judul(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_centered(|ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            let (r, _) = ui.allocate_exact_size(egui::vec2(26.0, 22.0), egui::Sense::hover());
+            tema::logo(ui.painter(), egui::pos2(r.left() + 2.0, r.center().y));
+            ui.label(RichText::new("Ore Works").strong().size(14.5).color(Color32::WHITE));
+            ui.add_space(8.0);
+            let nama = self.proj.as_ref().map(|p| p.nama.clone()).unwrap_or_else(|| "Project baru".into());
+            egui::Frame::new().fill(Color32::from_rgb(0x2a, 0x3a, 0x40)).corner_radius(4).inner_margin(egui::Margin::symmetric(8, 2)).show(ui, |ui| {
+                ui.label(RichText::new(nama).strong().color(Color32::WHITE));
+                ui.add_space(10.0);
+                ui.label(RichText::new("ubah").color(Color32::from_rgb(0x6f, 0xd3, 0xb2))).on_hover_text("Ubah nama project: tahap berikutnya (penyimpanan)");
+            });
+            ui.add_space(6.0);
+            tema::pemisah_v(ui, Color32::from_rgb(0x55, 0x60, 0x6c));
+            let v = ui.visuals_mut();
+            v.override_text_color = Some(Color32::WHITE);
+            v.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+            v.widgets.inactive.bg_stroke = egui::Stroke::NONE;
+            v.widgets.hovered.weak_bg_fill = Color32::from_rgb(0x2e, 0x3a, 0x47);
+            v.widgets.open.weak_bg_fill = Color32::from_rgb(0x2e, 0x3a, 0x47);
+            self.menu(ui);
+        });
+    }
+
+    fn menu(&mut self, ui: &mut egui::Ui) {
+        let gelap = |ui: &mut egui::Ui| {
+            ui.visuals_mut().override_text_color = Some(tema::TEKS);
+        };
+        ui.menu_button("Berkas", |ui| {
+            gelap(ui);
+            if ui.button("Buka project…   Ctrl+O").clicked() {
+                ui.close();
+                self.dialog_buka(ui.ctx());
+            }
+            if let Some(p) = self.path.clone() {
+                if ui.button("Muat ulang project").clicked() {
+                    ui.close();
+                    self.buka(p, ui.ctx());
+                }
+            }
+            ui.add_enabled(false, egui::Button::new("Simpan project   Ctrl+S")).on_disabled_hover_text("Penyimpanan .owproj: tahap 4");
+            ui.separator();
+            if ui.add_enabled(self.proj.is_some(), egui::Button::new("Simpan gambar 3D (PNG)…")).clicked() {
+                ui.close();
+                self.minta_png = true;
+            }
+            ui.separator();
+            if ui.button("Keluar").clicked() {
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        });
+        ui.menu_button("Edit", |ui| {
+            gelap(ui);
+            for t in ["Urungkan", "Ulangi", "Hapus objek terpilih"] {
+                ui.add_enabled(false, egui::Button::new(t)).on_disabled_hover_text("Pengeditan: tahap berikutnya");
+            }
+        });
+        ui.menu_button("Tampilan", |ui| {
+            gelap(ui);
+            for (nm, k) in [("Plan", "plan"), ("Dari WSW", "wsw"), ("Dari ENE", "ene"), ("Sepanjang NNW", "nnw"), ("Oblik SSE", "sse")] {
+                if ui.button(nm).clicked() {
+                    ui.close();
+                    self.pandang(k);
+                }
+            }
+            if ui.button("Pas ke data (dobel klik viewport)").clicked() {
+                ui.close();
+                self.pas();
+            }
+            ui.separator();
+            let mut ubah = false;
+            ubah |= ui.checkbox(&mut self.label, "Label").changed();
+            ubah |= ui.checkbox(&mut self.legenda, "Legenda").changed();
+            ubah |= ui.checkbox(&mut self.panel_kiri, "Panel Project").changed();
+            ubah |= ui.checkbox(&mut self.panel_kanan, "Panel Properti").changed();
+            ubah |= ui.checkbox(&mut self.garis_sumber, "Garis sumber permukaan").changed();
+            if ubah {
+                self.kotor = true;
+            }
+        });
+        ui.menu_button("Data bor", |ui| {
+            gelap(ui);
+            let mut gc = self.lp("gc");
+            if ui.checkbox(&mut gc, "Lubang GC").changed() {
+                self.set_lapis("gc", gc);
+            }
+            let mut pdh = self.lp("pdh");
+            if ui.checkbox(&mut pdh, "Lubang eksplorasi").changed() {
+                self.set_lapis("pdh", pdh);
+            }
+            ui.separator();
+            ui.add_enabled(false, egui::Button::new("Impor collar / survey / assay…")).on_disabled_hover_text("Impor: tahap 4");
+        });
+        for (nm, isi) in [
+            ("Plan bor", &["Plan bor baru…"][..]),
+            ("Permukaan", &["Impor DXF / STR / DTM…", "Gabungkan permukaan…"][..]),
+            ("Wireframe", &["Impor wireframe…"][..]),
+            ("Struktur", &["Bidang struktur baru…"][..]),
+            ("Pemetaan", &["Pick-up baru…", "Impor titik pick-up…"][..]),
+            ("Analisis", &["Statistik", "Penampang", "Studio pemodelan"][..]),
+        ] {
+            ui.menu_button(nm, |ui| {
+                gelap(ui);
+                for t in isi {
+                    ui.add_enabled(false, egui::Button::new(*t)).on_disabled_hover_text("Belum dimigrasikan: tahap berikutnya");
+                }
+            });
+        }
+        ui.menu_button("Bantuan", |ui| {
+            gelap(ui);
+            if ui.button("Tentang Ore Works (Rust)").clicked() {
+                ui.close();
+                self.tentang = true;
+            }
+        });
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            egui::Frame::new()
+                .fill(Color32::from_rgb(0x1f, 0x4e, 0x9a))
+                .corner_radius(4)
+                .inner_margin(egui::Margin::symmetric(8, 2))
+                .show(ui, |ui| {
+                    ui.label(RichText::new("ID · Bahasa Indonesia").color(Color32::WHITE).size(12.0));
+                })
+                .response
+                .on_hover_text("Bahasa lain: tahap berikutnya");
+        });
+    }
+
+    pub(crate) fn toolbar(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_centered(|ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            let ada = self.proj.is_some();
+            if tema::tombol_ikon(ui, Ikon::Buka, "Buka project (Ctrl+O)", true, false).clicked() {
+                self.dialog_buka(ui.ctx());
+            }
+            tema::tombol_ikon(ui, Ikon::Simpan, "Simpan project: tahap 4", false, false);
+            tema::pemisah_v(ui, tema::GARIS);
+            if tema::tombol_ikon(ui, Ikon::Rumah, "Pas ke data", ada, false).clicked() {
+                self.pas();
+            }
+            if tema::tombol_ikon(ui, Ikon::ZoomMasuk, "Perbesar", ada, false).clicked() {
+                self.kam.zoom(300.0);
+                self.kotor = true;
+            }
+            if tema::tombol_ikon(ui, Ikon::ZoomKeluar, "Perkecil", ada, false).clicked() {
+                self.kam.zoom(-300.0);
+                self.kotor = true;
+            }
+            tema::pemisah_v(ui, tema::GARIS);
+            for (ik, t, k, tip) in [
+                (Ikon::Plan, "Plan", "plan", "Pandangan plan (dari atas)"),
+                (Ikon::Garis3, "WSW", "wsw", "Dari WSW"),
+                (Ikon::Garis3, "ENE", "ene", "Dari ENE"),
+                (Ikon::Garis3, "NNW", "nnw", "Sepanjang NNW"),
+                (Ikon::Kubus, "Oblik", "sse", "Oblik SSE"),
+            ] {
+                if tema::tombol_teks(ui, ik, t, tip, ada, false).clicked() {
+                    self.pandang(k);
+                }
+            }
+            tema::pemisah_v(ui, tema::GARIS);
+            ui.label(RichText::new("VE").color(tema::REDUP).size(12.0));
+            let mut ve = self.kam.ve;
+            egui::ComboBox::from_id_salt("ve").width(46.0).selected_text(format!("{ve}×")).show_ui(ui, |ui| {
+                for v in [1.0f32, 1.5, 2.0, 2.5, 3.0] {
+                    ui.selectable_value(&mut ve, v, format!("{v}×"));
+                }
+            });
+            if ve != self.kam.ve {
+                self.kam.ve = ve;
+                self.kotor = true;
+            }
+            ui.label(RichText::new("Unsur").color(tema::REDUP).size(12.0));
+            egui::ComboBox::from_id_salt("unsur").width(130.0).selected_text("Au (kadar bawaan)").show_ui(ui, |ui| {
+                let _ = ui.selectable_label(true, "Au (kadar bawaan)");
+                ui.add_enabled(false, egui::Label::new("Unsur lain: tahap berikutnya"));
+            });
+            tema::pemisah_v(ui, tema::GARIS);
+            if tema::tombol_teks(ui, Ikon::Label, "Label", "Label 3D", ada, self.label).clicked() {
+                self.label = !self.label;
+            }
+            if tema::tombol_teks(ui, Ikon::Legenda, "Legenda", "Legenda", ada, self.legenda).clicked() {
+                self.legenda = !self.legenda;
+            }
+            let data_aktif = self.panel_kanan && self.tab == TabKanan::Data;
+            if tema::tombol_teks(ui, Ikon::Data, "Data", "Tabel data objek terpilih (panel kanan, tab DATA)", ada, data_aktif).clicked() {
+                if data_aktif {
+                    self.tab = TabKanan::Properti;
+                } else {
+                    self.panel_kanan = true;
+                    self.tab = TabKanan::Data;
+                }
+            }
+            if tema::tombol_teks(ui, Ikon::Tabel, "Project", "Panel Project", true, self.panel_kiri).clicked() {
+                self.panel_kiri = !self.panel_kiri;
+            }
+            tema::pemisah_v(ui, tema::GARIS);
+            tema::tombol_teks(ui, Ikon::Slicing, "Slicing", "Slicing: tahap berikutnya", false, false);
+            tema::tombol_teks(ui, Ikon::Grafik, "Analisis", "Analisis: tahap berikutnya", false, false);
+            tema::tombol_teks(ui, Ikon::Peta, "Layout peta", "Layout peta: tahap berikutnya", false, false);
+            tema::pemisah_v(ui, tema::GARIS);
+            if tema::tombol_ikon(ui, Ikon::Kamera, "Simpan gambar 3D (PNG)", ada, false).clicked() {
+                self.minta_png = true;
+            }
+            let penuh = !self.panel_kiri && !self.panel_kanan;
+            if tema::tombol_ikon(ui, Ikon::Layar, "Viewport penuh (sembunyikan panel)", true, penuh).clicked() {
+                self.panel_kiri = penuh;
+                self.panel_kanan = penuh;
+            }
+        });
+    }
+
+    pub(crate) fn bilah_status(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_centered(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            let garis = Color32::from_rgb(0x3a, 0x46, 0x52);
+            let seg = |ui: &mut egui::Ui, t: &str| {
+                ui.add_space(10.0);
+                ui.label(RichText::new(t).size(12.0).color(tema::TEKS_GELAP));
+                ui.add_space(10.0);
+                tema::pemisah_v(ui, garis);
+            };
+            let n = self.sibuk();
+            ui.add_space(6.0);
+            let (r, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
+            let warna = if n > 0 {
+                Color32::from_rgb(0xf0, 0xb4, 0x29)
+            } else if self.status == "Gagal" {
+                Color32::from_rgb(0xe5, 0x48, 0x48)
+            } else {
+                Color32::from_rgb(0x34, 0xc7, 0x8a)
+            };
+            ui.painter().circle_filled(r.center(), 4.0, warna);
+            ui.add_space(4.0);
+            let st = if n > 0 { format!("Memuat ({n})") } else { self.status.clone() };
+            ui.label(RichText::new(st).size(12.0).color(tema::TEKS_GELAP));
+            ui.add_space(10.0);
+            tema::pemisah_v(ui, garis);
+            let k = match self.kursor {
+                Some(k) => format!("E {} · N {} · RL {}", fmt_angka(k[0], 1), fmt_angka(k[1], 1), fmt_angka(k[2], 1)),
+                None => "E — · N — · RL —".into(),
+            };
+            seg(ui, &k);
+            seg(ui, &format!("Pandang {:03.0}° · plunge {:.0}°", self.kam.azimut, self.kam.plunge));
+            if self.rect_vp.is_positive() {
+                let m_px = self.kam.m_per_px(self.rect_vp.height());
+                seg(ui, &format!("Skala layar ≈ 1:{}", fmt_ribu(bulat_skala(m_px / (0.0254 / 96.0)) as usize)));
+            }
+            seg(ui, &format!("VE {}×", self.kam.ve));
+            seg(ui, &self.pesan.clone());
+            if let Some(p) = &self.proj {
+                let tampil: usize = self.item.iter().filter(|(k, _)| self.tampil(**k)).map(|(_, i)| i.segitiga).sum();
+                seg(ui, &format!("{} fitur pemetaan · {} titik struktur", p.lap.pemetaan.fitur.len(), p.lap.n_titik_struktur));
+                seg(ui, &format!("{} segitiga · render {:.1} ms", fmt_ribu(tampil), self.lama_render.as_secs_f64() * 1000.0));
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add_space(10.0);
+                let nama = self.proj.as_ref().map(|p| format!("{} · ", p.nama)).unwrap_or_default();
+                ui.label(RichText::new(format!("{nama}Ore Works (Rust) {VERSI}")).size(12.0).color(tema::TEKS_GELAP));
+            });
+        });
+    }
+}

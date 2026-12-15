@@ -1,0 +1,350 @@
+//! Penampang (slicing) 2D — port `scPar/scProj/scDist/scCollect/scCut` versi HTML.
+//! Mode vertikal: sumbu-x = jarak sepanjang garis azimut dari pusat, sumbu-y = RL.
+//! Mode horizontal (Peta level): sumbu-x = E, sumbu-y = N, slab di sekitar RL.
+
+use crate::model::Project;
+use crate::tin::Tin;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Mode {
+    Vertikal,
+    Level,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sayatan {
+    pub nm: String,
+    pub m: Mode,
+    /// pusat (absolut)
+    pub e: f64,
+    pub n: f64,
+    /// azimut garis penampang (°)
+    pub azd: f64,
+    /// geser tegak lurus (m)
+    pub off: f64,
+    /// panjang garis (0 = tanpa batas)
+    pub len: f64,
+    pub rl: f64,
+    /// tebal slab ± (m)
+    pub t: f64,
+    /// langkah maju/mundur (m)
+    pub st: f64,
+}
+
+impl Default for Sayatan {
+    fn default() -> Self {
+        Sayatan { nm: String::new(), m: Mode::Vertikal, e: 0.0, n: 0.0, azd: 90.0, off: 0.0, len: 0.0, rl: 0.0, t: 5.0, st: 10.0 }
+    }
+}
+
+const DIR16: [&str; 16] = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+
+/// nama arah 16 mata angin (`dirN`)
+pub fn arah_nama(a: f64) -> &'static str {
+    DIR16[((a.rem_euclid(360.0) / 22.5).round() as usize) % 16]
+}
+
+impl Sayatan {
+    pub fn u(&self) -> [f64; 2] {
+        let a = self.azd.to_radians();
+        [a.sin(), a.cos()]
+    }
+    pub fn nr(&self) -> [f64; 2] {
+        let a = self.azd.to_radians();
+        [a.cos(), -a.sin()]
+    }
+    /// `scProj`
+    pub fn proj(&self, e: f64, n: f64, z: f64) -> [f64; 2] {
+        match self.m {
+            Mode::Vertikal => {
+                let u = self.u();
+                [(e - self.e) * u[0] + (n - self.n) * u[1], z]
+            }
+            Mode::Level => [e, n],
+        }
+    }
+    /// `scDist`: jarak bertanda dari bidang sayatan
+    pub fn dist(&self, e: f64, n: f64, z: f64) -> f64 {
+        match self.m {
+            Mode::Vertikal => {
+                let r = self.nr();
+                (e - self.e) * r[0] + (n - self.n) * r[1] - self.off
+            }
+            Mode::Level => z - self.rl,
+        }
+    }
+    /// kebalikan `proj` (mode vertikal: titik pada bidang sayatan)
+    pub fn ke_dunia(&self, x: f64, y: f64) -> [f64; 3] {
+        match self.m {
+            Mode::Vertikal => {
+                let (u, r) = (self.u(), self.nr());
+                [self.e + u[0] * x + r[0] * self.off, self.n + u[1] * x + r[1] * self.off, y]
+            }
+            Mode::Level => [x, y, self.rl],
+        }
+    }
+    fn lh(&self) -> f64 {
+        if self.m == Mode::Vertikal && self.len > 0.0 {
+            self.len / 2.0
+        } else {
+            f64::INFINITY
+        }
+    }
+    /// maju (+1) / mundur (-1) satu langkah
+    pub fn langkah(&mut self, arah: f64) {
+        match self.m {
+            Mode::Vertikal => self.off += arah * self.st,
+            Mode::Level => self.rl += arah * self.st,
+        }
+    }
+    /// judul untuk kanvas / berkas
+    pub fn judul(&self) -> String {
+        match self.m {
+            Mode::Vertikal => format!("Penampang az {}° · geser {}{} m · ±{} m", fmt(self.azd), if self.off >= 0.0 { "+" } else { "" }, fmt(self.off), fmt(self.t)),
+            Mode::Level => format!("Level RL {} · ±{} m", fmt(self.rl), fmt(self.t)),
+        }
+    }
+    /// ujung garis sayatan untuk tampilan 3D/peta (mode vertikal); panjang 0 → `cadangan`
+    pub fn ujung(&self, cadangan: f64) -> ([f64; 2], [f64; 2]) {
+        let h = if self.len > 0.0 { self.len / 2.0 } else { cadangan / 2.0 };
+        let (u, r) = (self.u(), self.nr());
+        let c = [self.e + r[0] * self.off, self.n + r[1] * self.off];
+        ([c[0] - u[0] * h, c[1] - u[1] * h], [c[0] + u[0] * h, c[1] + u[1] * h])
+    }
+}
+
+fn fmt(v: f64) -> String {
+    let s = format!("{:.1}", v);
+    s.trim_end_matches('0').trim_end_matches('.').replace('.', ",")
+}
+
+#[derive(Clone, Debug)]
+pub struct GayaPotong {
+    pub c: [u8; 3],
+    pub w: f32,
+    /// garis putus-putus (panjang garis, celah)
+    pub dash: Option<[f32; 2]>,
+    pub nm: String,
+}
+
+#[derive(Default)]
+pub struct Kumpulan {
+    /// segmen bor: (a, b, au, src)
+    pub segs: Vec<([f64; 2], [f64; 2], f64, bool)>,
+    /// potongan: (a, b, indeks gaya)
+    pub cuts: Vec<([f64; 2], [f64; 2], usize)>,
+    pub gaya: Vec<GayaPotong>,
+    /// label lubang: posisi teratas yang masuk slab
+    pub labs: Vec<(String, [f64; 2])>,
+}
+
+impl Kumpulan {
+    /// kotak batas isi (`scDraw`: lubang + envelope; bila kosong, semua potongan)
+    pub fn batas(&self) -> Option<[f64; 4]> {
+        let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+        let ex = |b: &mut [f64; 4], p: [f64; 2]| {
+            b[0] = b[0].min(p[0]);
+            b[1] = b[1].min(p[1]);
+            b[2] = b[2].max(p[0]);
+            b[3] = b[3].max(p[1]);
+        };
+        for s in &self.segs {
+            ex(&mut b, s.0);
+            ex(&mut b, s.1);
+        }
+        if b[0] > b[2] {
+            for c in &self.cuts {
+                ex(&mut b, c.0);
+                ex(&mut b, c.1);
+            }
+        }
+        (b[0] <= b[2]).then_some(b)
+    }
+}
+
+/// batasi segmen [0,1] ke slab |d| ≤ t
+fn klip_slab(da: f64, db: f64, t: f64) -> Option<(f64, f64)> {
+    if da == db {
+        return (da.abs() <= t).then_some((0.0, 1.0));
+    }
+    let (mut ta, mut tb) = ((-t - da) / (db - da), (t - da) / (db - da));
+    if ta > tb {
+        std::mem::swap(&mut ta, &mut tb);
+    }
+    let (t0, t1) = (ta.max(0.0), tb.min(1.0));
+    (t0 < t1).then_some((t0, t1))
+}
+
+/// `scCut`: potong mesh segitiga (verteks absolut E,N,RL datar) dengan bidang sayatan
+pub fn potong(q: &Sayatan, v: &[f64], t: &[u32], gaya: usize, out: &mut Vec<([f64; 2], [f64; 2], usize)>) {
+    let n = v.len() / 3;
+    let d: Vec<f64> = (0..n).map(|i| q.dist(v[i * 3], v[i * 3 + 1], v[i * 3 + 2])).collect();
+    let lh = q.lh();
+    let pt = |a: usize, b: usize| {
+        let s = d[a] / (d[a] - d[b]);
+        let l = |k: usize| v[a * 3 + k] + (v[b * 3 + k] - v[a * 3 + k]) * s;
+        q.proj(l(0), l(1), l(2))
+    };
+    for k in t.chunks_exact(3) {
+        let (a, b, c) = (k[0] as usize, k[1] as usize, k[2] as usize);
+        if a >= n || b >= n || c >= n {
+            continue;
+        }
+        let (sa, sb, sc) = (d[a] > 0.0, d[b] > 0.0, d[c] > 0.0);
+        if sa == sb && sb == sc {
+            continue;
+        }
+        let mut r: [[f64; 2]; 3] = [[0.0; 2]; 3];
+        let mut m = 0;
+        for (x, y, s1, s2) in [(a, b, sa, sb), (b, c, sb, sc), (c, a, sc, sa)] {
+            if s1 != s2 {
+                r[m] = pt(x, y);
+                m += 1;
+            }
+        }
+        if m == 2 && !((r[0][0] < -lh && r[1][0] < -lh) || (r[0][0] > lh && r[1][0] > lh)) {
+            out.push((r[0], r[1], gaya));
+        }
+    }
+}
+
+/// `potong` untuk TIN permukaan (x, y, z terpisah)
+pub fn potong_tin(q: &Sayatan, tin: &Tin, gaya: usize, out: &mut Vec<([f64; 2], [f64; 2], usize)>) {
+    let mut v = Vec::with_capacity(tin.x.len() * 3);
+    for i in 0..tin.x.len() {
+        v.extend_from_slice(&[tin.x[i], tin.y[i], tin.z[i]]);
+    }
+    potong(q, &v, &tin.t, gaya, out);
+}
+
+/// Apa yang tampil (mengikuti centang di Project Tree).
+pub struct Tampil<'a> {
+    /// lubang bor yang tampil (sudah termasuk kampanye & jenis GC/eksplorasi)
+    pub lubang: &'a dyn Fn(usize, usize) -> bool,
+    pub permukaan: Vec<(usize, std::sync::Arc<Tin>)>,
+    pub wireframe: Vec<usize>,
+    pub struktur: Vec<usize>,
+}
+
+/// `scCollect`
+pub fn kumpul(p: &Project, q: &Sayatan, tp: &Tampil) -> Kumpulan {
+    let mut k = Kumpulan::default();
+    let lh = q.lh();
+    let o = p.origin;
+    let luar = |a: [f64; 2], b: [f64; 2]| (a[0] < -lh && b[0] < -lh) || (a[0] > lh && b[0] > lh);
+    for (di, d) in p.dataset.iter().enumerate() {
+        if d.pemetaan {
+            continue;
+        }
+        for (hi, h) in d.lubang.iter().enumerate() {
+            if !(tp.lubang)(di, hi) {
+                continue;
+            }
+            let mut atas: Option<[f64; 2]> = None;
+            for (s, w) in h.p.windows(2).enumerate() {
+                let a = [w[0][0] + o[0], w[0][1] + o[1], w[0][2] + o[2]];
+                let b = [w[1][0] + o[0], w[1][1] + o[1], w[1][2] + o[2]];
+                let Some((t0, t1)) = klip_slab(q.dist(a[0], a[1], a[2]), q.dist(b[0], b[1], b[2]), q.t) else { continue };
+                let pp = |t: f64| q.proj(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
+                let (mut p0, mut p1) = (pp(t0), pp(t1));
+                if luar(p0, p1) {
+                    continue;
+                }
+                if lh.is_finite() && p0[0] != p1[0] {
+                    let cl = |p: [f64; 2], o2: [f64; 2]| {
+                        let x = p[0].clamp(-lh, lh);
+                        [x, p[1] + (o2[1] - p[1]) * (x - p[0]) / (o2[0] - p[0])]
+                    };
+                    let (a0, a1) = (p0, p1);
+                    p0 = cl(a0, a1);
+                    p1 = cl(a1, a0);
+                }
+                let au = h.au.get(s).copied().unwrap_or(f64::NAN);
+                k.segs.push((p0, p1, au, h.src == "GC"));
+                let top = if q.m == Mode::Vertikal { if p0[1] > p1[1] { p0 } else { p1 } } else { p0 };
+                match &mut atas {
+                    None => atas = Some(top),
+                    Some(l) if q.m == Mode::Vertikal && top[1] > l[1] => *l = top,
+                    _ => {}
+                }
+            }
+            if let Some(a) = atas {
+                k.labs.push((h.id.clone(), a));
+            }
+        }
+    }
+    for (i, tin) in &tp.permukaan {
+        let s = &p.permukaan[*i];
+        k.gaya.push(GayaPotong { c: s.jenis.warna_garis(), w: 2.0, dash: None, nm: s.nm.clone() });
+        potong_tin(q, tin, k.gaya.len() - 1, &mut k.cuts);
+    }
+    for &i in &tp.wireframe {
+        let w = &p.wireframe[i];
+        k.gaya.push(GayaPotong { c: w.warna, w: 1.8, dash: None, nm: w.nm.clone() });
+        potong(q, &w.v, &w.t, k.gaya.len() - 1, &mut k.cuts);
+    }
+    for &i in &tp.struktur {
+        let s = &p.lap.struktur[i];
+        let dash = if s.usulan { [4.0, 4.0] } else { [8.0, 3.0] };
+        k.gaya.push(GayaPotong { c: s.col, w: 1.8, dash: Some(dash), nm: format!("{}{}", if s.usulan { "? " } else { "" }, s.nm) });
+        let g = k.gaya.len() - 1;
+        match &s.mesh {
+            Some((v, t)) => potong(q, v, t, g, &mut k.cuts),
+            None => {
+                let v: Vec<f64> = s.quad().iter().flatten().copied().collect();
+                potong(q, &v, &[0, 1, 2, 0, 2, 3], g, &mut k.cuts);
+            }
+        }
+    }
+    // buang gaya yang tidak menghasilkan potongan (legenda kanvas hanya yang terpotong)
+    k
+}
+
+/// `scNice`: jarak grid yang enak dibaca untuk rentang r
+pub fn grid_nice(r: f64) -> f64 {
+    let p = 10f64.powf((r / 6.0).log10().floor());
+    let m = r / 6.0 / p;
+    p * if m < 1.5 {
+        1.0
+    } else if m < 3.5 {
+        2.0
+    } else if m < 7.5 {
+        5.0
+    } else {
+        10.0
+    }
+}
+
+#[cfg(test)]
+mod uji {
+    use super::*;
+
+    #[test]
+    fn proj_dist_vertikal() {
+        let q = Sayatan { e: 100.0, n: 200.0, azd: 90.0, ..Default::default() };
+        // azimut 90: garis menuju timur, normal ke selatan
+        let p = q.proj(110.0, 200.0, 50.0);
+        assert!((p[0] - 10.0).abs() < 1e-9 && p[1] == 50.0);
+        assert!((q.dist(100.0, 190.0, 0.0) - 10.0).abs() < 1e-9);
+        let w = q.ke_dunia(10.0, 50.0);
+        assert!((w[0] - 110.0).abs() < 1e-9 && (w[1] - 200.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn potong_segitiga() {
+        let q = Sayatan { m: Mode::Level, rl: 5.0, ..Default::default() };
+        let v = [0.0, 0.0, 0.0, 10.0, 0.0, 10.0, 0.0, 10.0, 10.0];
+        let mut out = Vec::new();
+        potong(&q, &v, &[0, 1, 2], 0, &mut out);
+        assert_eq!(out.len(), 1);
+        let (a, b, _) = out[0];
+        assert!((a[0] - 5.0).abs() < 1e-9 && (b[1] - 5.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn nama_arah() {
+        assert_eq!(arah_nama(270.0), "W");
+        assert_eq!(arah_nama(60.6), "ENE");
+        assert_eq!(grid_nice(600.0), 100.0);
+    }
+}

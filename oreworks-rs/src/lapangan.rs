@@ -1,0 +1,874 @@
+//! Data tahap 2: ortofoto, struktur, pemetaan (fitur + titik pick-up), arsip GIS, kampanye.
+//! Aturan warna/keanggotaan di-port dari versi HTML (fmCol, kelas GIS, KP.anggota).
+
+use crate::format::V;
+use crate::model::Lubang;
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+pub fn hex_rgb(s: &str) -> Option<[u8; 3]> {
+    let s = s.trim().strip_prefix('#')?;
+    if s.len() < 6 {
+        return None;
+    }
+    let p = |i| u8::from_str_radix(&s[i..i + 2], 16).ok();
+    Some([p(0)?, p(2)?, p(4)?])
+}
+
+fn hx(s: &str) -> [u8; 3] {
+    hex_rgb(s).unwrap_or([128, 128, 128])
+}
+
+/// Angka dari nilai JSON/teks (koma desimal diterima), seperti `num()` / `fmN()`.
+pub fn angka(v: &V) -> f64 {
+    match v {
+        V::Num(x) => *x,
+        V::Str(s) => s.trim().replace(',', ".").parse().unwrap_or(f64::NAN),
+        _ => f64::NAN,
+    }
+}
+
+pub fn teks_nilai(v: &V) -> String {
+    teks(v)
+}
+
+fn teks(v: &V) -> String {
+    match v {
+        V::Str(s) => s.clone(),
+        V::Num(x) => {
+            if x.fract() == 0.0 && x.abs() < 1e15 {
+                format!("{}", *x as i64)
+            } else {
+                format!("{x}")
+            }
+        }
+        V::Bool(b) => b.to_string(),
+        _ => String::new(),
+    }
+}
+
+fn titik3(v: &V) -> Option<[f64; 3]> {
+    let a = v.angka()?;
+    (a.len() >= 3 && a[..3].iter().all(|x| x.is_finite())).then(|| [a[0], a[1], a[2]])
+}
+
+fn titik_list(v: &V) -> Vec<[f64; 3]> {
+    v.items().iter().filter_map(titik3).collect()
+}
+
+// ------------------------------------------------------------------ ortofoto
+#[derive(Debug, Clone)]
+pub struct Ortofoto {
+    pub nm: String,
+    pub on: bool,
+    /// nama permukaan tempat drape, atau "flat"
+    pub target: String,
+    pub rl: f64,
+    /// world file: [A, D, B, E, C, F]
+    pub aff: [f64; 6],
+    pub w: u32,
+    pub h: u32,
+    pub op: f32,
+    pub shade: bool,
+    /// data URL (jpeg/png base64)
+    pub src: String,
+}
+
+impl Ortofoto {
+    pub fn dari(o: &V) -> Option<Ortofoto> {
+        let aff = o.get("aff").angka()?;
+        if aff.len() < 6 {
+            return None;
+        }
+        Some(Ortofoto {
+            nm: o.get("nm").as_str().unwrap_or("ortofoto").into(),
+            on: o.get("on").as_bool().unwrap_or(true),
+            target: o.get("tg").as_str().unwrap_or("flat").into(),
+            rl: angka(o.get("rl")),
+            aff: [aff[0], aff[1], aff[2], aff[3], aff[4], aff[5]],
+            w: o.get("w").as_f64().unwrap_or(0.0) as u32,
+            h: o.get("h").as_f64().unwrap_or(0.0) as u32,
+            op: o.get("op").as_f64().unwrap_or(1.0) as f32,
+            shade: o.get("shade").as_bool().unwrap_or(true),
+            src: o.get("src").as_str().unwrap_or("").into(),
+        })
+    }
+    /// (E, N) -> (kolom, baris) piksel (`orInv`)
+    pub fn inv(&self, x: f64, y: f64) -> (f64, f64) {
+        let [a, d, b, e, c, f] = self.aff;
+        let det = a * e - b * d;
+        let (dx, dy) = (x - c, y - f);
+        ((e * dx - b * dy) / det, (-d * dx + a * dy) / det)
+    }
+    pub fn uv(&self, x: f64, y: f64) -> [f64; 2] {
+        let (c, r) = self.inv(x, y);
+        [(c + 0.5) / self.w as f64, (r + 0.5) / self.h as f64]
+    }
+    /// empat sudut (E, N) (`orCorners`)
+    pub fn sudut(&self) -> [[f64; 2]; 4] {
+        let [a, d, b, e, c, f] = self.aff;
+        let (w, h) = (self.w as f64, self.h as f64);
+        let pt = |cc: f64, r: f64| [a * cc + b * r + c, d * cc + e * r + f];
+        [pt(-0.5, -0.5), pt(w - 0.5, -0.5), pt(w - 0.5, h - 0.5), pt(-0.5, h - 0.5)]
+    }
+}
+
+// ------------------------------------------------------------------ struktur
+#[derive(Debug, Clone)]
+pub struct Struktur {
+    pub nm: String,
+    pub on: bool,
+    pub col: [u8; 3],
+    pub usulan: bool,
+    pub warn: bool,
+    pub e: f64,
+    pub n: f64,
+    pub z: f64,
+    pub strike: f64,
+    pub dip: f64,
+    pub l: f64,
+    pub h: f64,
+    pub mesh: Option<(Vec<f64>, Vec<u32>)>,
+}
+
+impl Struktur {
+    fn dari(s: &V) -> Struktur {
+        let mesh = match (s.get("mesh").get("v").angka(), s.get("mesh").get("t").angka()) {
+            (Some(v), Some(t)) if !v.is_empty() => Some((v, t.iter().map(|&x| x as u32).collect())),
+            _ => None,
+        };
+        Struktur {
+            nm: s.get("nm").as_str().unwrap_or("struktur").into(),
+            on: s.get("on").as_bool().unwrap_or(true),
+            col: hx(s.get("col").as_str().unwrap_or("#ad1457")),
+            usulan: s.get("st").as_str() == Some("usulan"),
+            warn: s.get("warn").as_bool().unwrap_or(false),
+            e: angka(s.get("E")),
+            n: angka(s.get("N")),
+            z: angka(s.get("Z")),
+            strike: angka(s.get("strike")),
+            dip: angka(s.get("dip")),
+            l: angka(s.get("L")),
+            h: angka(s.get("H")),
+            mesh,
+        }
+    }
+    /// arah strike (u), dip (d) (`stDirs`)
+    pub fn arah(&self) -> ([f64; 3], [f64; 3]) {
+        let r = std::f64::consts::PI / 180.0;
+        let (a, dd, dp) = (self.strike * r, (self.strike + 90.0) * r, self.dip * r);
+        ([a.sin(), a.cos(), 0.0], [dp.cos() * dd.sin(), dp.cos() * dd.cos(), -dp.sin()])
+    }
+    /// empat sudut bidang (`stQuad`)
+    pub fn quad(&self) -> [[f64; 3]; 4] {
+        let (u, d) = self.arah();
+        let (a, b) = (self.l / 2.0, self.h / 2.0);
+        [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]].map(|[i, j]| {
+            [self.e + u[0] * i * a + d[0] * j * b, self.n + u[1] * i * a + d[1] * j * b, self.z + u[2] * i * a + d[2] * j * b]
+        })
+    }
+}
+
+// ------------------------------------------------------------------ pemetaan
+/// Jenis fitur pemetaan (FMK): nama, geometri, warna bawaan.
+pub fn fmk(k: &str) -> (&'static str, &'static str, &'static str) {
+    match k {
+        "vein" => ("Vein pick-up", "line", "#c92a2a"),
+        "ch" => ("Channel sampling", "line", "#1971c2"),
+        "kon" => ("Kontak geologi", "line", "#212529"),
+        "sl" => ("Jejak struktur", "line", "#5f3dc4"),
+        "pol" => ("Poligon litologi / alterasi", "poly", "#2b8a3e"),
+        "grab" => ("Grab sample", "pt", "#e8590c"),
+        "obs" => ("Stasiun observasi / foto", "pt", "#495057"),
+        _ => ("Fitur", "line", "#495057"),
+    }
+}
+
+pub const FMPAL: [&str; 14] = [
+    "#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4", "#f032e6", "#9A6324", "#469990", "#800000", "#808000", "#000075", "#bfef45", "#fabed4",
+];
+/// palet kelas kadar 5 kelas (PTC) dan batas bawaan (ptCls)
+pub const PTC: [&str; 5] = ["#5c6bc0", "#ffd54f", "#ff9800", "#e53935", "#c2185b"];
+pub const KELAS_KADAR: [f64; 4] = [0.4, 0.5, 1.0, 3.0];
+
+pub fn warna_kadar(v: f64) -> Option<[u8; 3]> {
+    if !v.is_finite() {
+        return None;
+    }
+    let i = KELAS_KADAR.iter().filter(|&&c| v >= c).count();
+    Some(hx(PTC[i]))
+}
+
+#[derive(Debug, Clone)]
+pub struct Interval {
+    pub f: f64,
+    pub t: f64,
+    pub sid: String,
+    pub v: BTreeMap<String, f64>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Fitur {
+    pub id: i64,
+    pub k: String,
+    pub nm: String,
+    pub on: bool,
+    pub col: Option<[u8; 3]>,
+    pub pts: Vec<[f64; 3]>,
+    pub hol: Vec<Vec<[f64; 3]>>,
+    pub a: BTreeMap<String, V>,
+    pub iv: Vec<Interval>,
+}
+
+impl Fitur {
+    pub fn attr_s(&self, k: &str) -> String {
+        self.a.get(k).map(teks).unwrap_or_default()
+    }
+    pub fn attr_n(&self, k: &str) -> f64 {
+        self.a.get(k).map(angka).unwrap_or(f64::NAN)
+    }
+    pub fn geom(&self) -> &'static str {
+        fmk(&self.k).1
+    }
+    fn grup(&self) -> String {
+        if self.k == "pol" {
+            let t = self.attr_s("tipe");
+            let k = self.attr_s("kode");
+            format!("{}{}", if t.is_empty() { String::new() } else { format!("{t}: ") }, if k.is_empty() { "(tanpa kode)".into() } else { k })
+        } else {
+            let g = self.attr_s("grup");
+            if g.is_empty() { "(tanpa layer)".into() } else { g }
+        }
+    }
+    pub fn kode(&self) -> String {
+        let k = self.attr_s("kode");
+        if k.is_empty() { self.attr_s("tipe") } else { k }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct BerkasTitik {
+    pub nm: String,
+    pub on: bool,
+    pub garis: bool,
+    /// "z", "code", "id" atau "none"
+    pub lab: String,
+    /// (id, E N Z, kode)
+    pub p: Vec<(String, [f64; 3], String)>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Pemetaan {
+    pub fitur: Vec<Fitur>,
+    pub titik: Vec<BerkasTitik>,
+    pub unsur: Vec<String>,
+    /// warna / opasitas per kode poligon
+    pub pc: HashMap<String, (Option<[u8; 3]>, f64)>,
+}
+
+impl Pemetaan {
+    pub fn dari(p: &V) -> Pemetaan {
+        let fitur = p
+            .get("F")
+            .items()
+            .iter()
+            .map(|f| Fitur {
+                id: f.get("id").as_f64().unwrap_or(1.0) as i64,
+                k: f.get("k").as_str().unwrap_or("kon").into(),
+                nm: f.get("nm").as_str().unwrap_or("").into(),
+                on: f.get("on").as_bool().unwrap_or(true),
+                col: f.get("col").as_str().and_then(hex_rgb),
+                pts: titik_list(f.get("pts")),
+                hol: f.get("hol").items().iter().map(titik_list).collect(),
+                a: match f.get("a") {
+                    V::Obj(m) => m.clone(),
+                    _ => BTreeMap::new(),
+                },
+                iv: f
+                    .get("iv")
+                    .items()
+                    .iter()
+                    .map(|v| Interval {
+                        f: angka(v.get("f")),
+                        t: angka(v.get("t")),
+                        sid: teks(v.get("sid")),
+                        v: match v.get("v") {
+                            V::Obj(m) => m.iter().map(|(k, x)| (k.clone(), angka(x))).collect(),
+                            _ => BTreeMap::new(),
+                        },
+                    })
+                    .collect(),
+            })
+            .collect();
+        let titik = p
+            .get("pf")
+            .items()
+            .iter()
+            .map(|f| BerkasTitik {
+                nm: f.get("nm").as_str().unwrap_or("titik").into(),
+                on: f.get("on").as_bool().unwrap_or(true),
+                garis: f.get("line").as_bool().unwrap_or(false),
+                lab: f.get("lab").as_str().unwrap_or("none").into(),
+                p: f
+                    .get("P")
+                    .items()
+                    .iter()
+                    .filter_map(|r| {
+                        let a = r.items();
+                        if a.len() < 4 {
+                            return None;
+                        }
+                        let q = [angka(&a[1]), angka(&a[2]), angka(&a[3])];
+                        q.iter().all(|x| x.is_finite()).then(|| (teks(&a[0]), q, a.get(4).map(teks).unwrap_or_default()))
+                    })
+                    .collect(),
+            })
+            .collect();
+        let pc = match p.get("pc") {
+            V::Obj(m) => m.iter().map(|(k, v)| (k.clone(), (v.get("c").as_str().and_then(hex_rgb), angka(v.get("o"))))).collect(),
+            _ => HashMap::new(),
+        };
+        Pemetaan { fitur, titik, unsur: p.get("els").items().iter().map(teks).collect(), pc }
+    }
+
+    /// kunci unsur kadar untuk 3D (`fmAuKey`)
+    pub fn kunci_au(&self) -> Option<&str> {
+        self.unsur.iter().map(String::as_str).find(|e| {
+            let l = e.to_lowercase();
+            l.starts_with("au") && l[2..].chars().next().is_none_or(|c| c == '_' || c == ' ' || c == '(' || c.is_whitespace())
+        })
+    }
+
+    /// warna fitur (`fmCol`)
+    pub fn warna(&self, f: &Fitur) -> [u8; 3] {
+        let bawaan = hx(fmk(&f.k).2);
+        match f.k.as_str() {
+            "vein" | "kon" | "sl" => f.col.unwrap_or_else(|| {
+                let mut g: Vec<String> = Vec::new();
+                for q in self.fitur.iter().filter(|q| q.k == f.k) {
+                    let n = q.grup();
+                    if !g.contains(&n) {
+                        g.push(n);
+                    }
+                }
+                let i = g.iter().position(|x| *x == f.grup()).unwrap_or(0);
+                if i == 0 { bawaan } else { hx(FMPAL[(i * 3 + f.k.len()) % FMPAL.len()]) }
+            }),
+            "pol" => f.col.unwrap_or_else(|| {
+                let c = f.kode();
+                if let Some((Some(w), _)) = self.pc.get(&c) {
+                    return *w;
+                }
+                if c.is_empty() {
+                    return bawaan;
+                }
+                let mut kode: Vec<String> = Vec::new();
+                for q in self.fitur.iter().filter(|q| q.k == "pol") {
+                    let k = q.kode();
+                    if !k.is_empty() && !kode.contains(&k) {
+                        kode.push(k);
+                    }
+                }
+                let i = kode.iter().position(|x| *x == c).map(|i| i as i64).unwrap_or(-1);
+                hx(FMPAL[((i + 3) as usize) % FMPAL.len()])
+            }),
+            "grab" => {
+                let v = self.kunci_au().map(|k| f.attr_v(k)).unwrap_or(f64::NAN);
+                warna_kadar(v).unwrap_or(f.col.unwrap_or(bawaan))
+            }
+            _ => f.col.unwrap_or(bawaan),
+        }
+    }
+
+    /// opasitas isian poligon (`fmPolyOp`, bawaan 0,35)
+    pub fn opasitas_poligon(&self, f: &Fitur) -> f32 {
+        match self.pc.get(&f.kode()) {
+            Some((_, o)) if o.is_finite() => (o * 0.35 / 0.35).clamp(0.0, 1.0) as f32,
+            _ => 0.35,
+        }
+    }
+
+    /// semua kode titik pick-up (urutan kemunculan) — untuk warna per kode
+    pub fn kode_titik(&self) -> Vec<String> {
+        let mut c: Vec<String> = Vec::new();
+        for f in &self.titik {
+            for p in &f.p {
+                if !c.contains(&p.2) {
+                    c.push(p.2.clone());
+                }
+            }
+        }
+        c
+    }
+}
+
+impl Fitur {
+    /// nilai kadar grab sample (a.v[unsur])
+    pub fn attr_v(&self, k: &str) -> f64 {
+        self.a.get("v").map(|v| angka(v.get(k))).unwrap_or(f64::NAN)
+    }
+}
+
+// ------------------------------------------------------------------ GIS
+#[derive(Debug, Clone)]
+pub struct Geom {
+    /// "pt", "ln", "pg", "tx"
+    pub t: String,
+    pub c: Vec<Vec<[f64; 2]>>,
+}
+
+#[derive(Debug, Clone)]
+pub enum Kelas {
+    Angka(Vec<(f64, f64, [u8; 3])>),
+    Kategori(HashMap<String, [u8; 3]>, Vec<String>),
+}
+
+#[derive(Debug, Clone)]
+pub struct TabelGis {
+    pub nm: String,
+    pub on: bool,
+    pub col: [u8; 3],
+    pub ck: String,
+    pub lk: String,
+    pub sz: f32,
+    pub isi: bool,
+    pub kolom: Vec<String>,
+    pub baris: Vec<Vec<V>>,
+    pub geom: Vec<Option<Geom>>,
+    /// kolom elevasi (bila ada) dan RL cadangan
+    pub kz: Option<usize>,
+    pub z0: f64,
+    pub kelas: Option<Kelas>,
+}
+
+const GIS_PAL: [&str; 12] = ["#1e88e5", "#e53935", "#43a047", "#fb8c00", "#8e24aa", "#00acc1", "#fdd835", "#6d4c41", "#d81b60", "#7cb342", "#3949ab", "#546e7a"];
+const GIS_KL: [&str; 5] = ["#5c6bc0", "#ffd54f", "#ff9800", "#e53935", "#c2185b"];
+
+fn presisi2(v: f64) -> f64 {
+    if v == 0.0 || !v.is_finite() {
+        return v;
+    }
+    let e = v.abs().log10().floor() as i32 - 1;
+    let k = 10f64.powi(e);
+    (v / k).round() * k
+}
+
+impl TabelGis {
+    fn dari(t: &V, origin_z: f64) -> TabelGis {
+        let kolom: Vec<String> = t.get("kolom").items().iter().map(|k| k.get("nm").as_str().unwrap_or("").to_string()).collect();
+        let baris: Vec<Vec<V>> = t.get("bb").items().iter().map(|r| r.items().to_vec()).collect();
+        let geom = t
+            .get("geom")
+            .items()
+            .iter()
+            .map(|g| {
+                let tt = g.get("t").as_str()?;
+                let c = g
+                    .get("c")
+                    .items()
+                    .iter()
+                    .map(|r| r.items().iter().filter_map(|q| q.angka().filter(|a| a.len() >= 2).map(|a| [a[0], a[1]])).collect())
+                    .collect();
+                Some(Geom { t: tt.into(), c })
+            })
+            .collect();
+        let kz = kolom.iter().position(|c| matches!(c.to_lowercase().as_str(), "elev" | "elevation" | "rl" | "z" | "elev_m" | "height"));
+        let mut zs: Vec<f64> = kz.map(|k| baris.iter().map(|r| r.get(k).map(angka).unwrap_or(f64::NAN)).filter(|z| z.is_finite() && *z > 0.0).collect()).unwrap_or_default();
+        zs.sort_by(f64::total_cmp);
+        let mut tb = TabelGis {
+            nm: t.get("nm").as_str().unwrap_or("GIS").into(),
+            on: t.get("on").as_bool().unwrap_or(true),
+            col: hx(t.get("col").as_str().unwrap_or("#1e88e5")),
+            ck: t.get("ck").as_str().unwrap_or("").into(),
+            lk: t.get("lk").as_str().unwrap_or("").into(),
+            sz: t.get("sz").as_f64().unwrap_or(6.0) as f32,
+            isi: t.get("isi").as_bool().unwrap_or(true),
+            kolom,
+            baris,
+            geom,
+            kz,
+            z0: if zs.is_empty() { origin_z } else { zs[zs.len() / 2] },
+            kelas: None,
+        };
+        tb.kelas = tb.hitung_kelas();
+        tb
+    }
+
+    pub fn nilai(&self, i: usize, kol: &str) -> Option<&V> {
+        let k = self.kolom.iter().position(|c| c == kol)?;
+        self.baris.get(i)?.get(k)
+    }
+
+    /// kelas warna (`kelas()` tanpa WOR)
+    fn hitung_kelas(&self) -> Option<Kelas> {
+        if self.ck.is_empty() {
+            return None;
+        }
+        let k = self.kolom.iter().position(|c| *c == self.ck)?;
+        let vals: Vec<&V> = self.baris.iter().map(|r| r.get(k).unwrap_or(&V::Null)).collect();
+        let nn: Vec<f64> = vals.iter().map(|v| angka(v)).filter(|x| x.is_finite()).collect();
+        let tak_kosong = vals.iter().filter(|v| !teks(v).trim().is_empty()).count();
+        if nn.len() as f64 >= (3.0f64).max(tak_kosong as f64 * 0.8) {
+            let mut s: Vec<f64> = nn.iter().copied().filter(|v| *v > 0.0).collect();
+            s.sort_by(f64::total_cmp);
+            let q = |p: f64| if s.is_empty() { 0.0 } else { s[((p * (s.len() - 1) as f64).floor() as usize).min(s.len() - 1)] };
+            let mut br: Vec<f64> = [0.5, 0.75, 0.9, 0.975].iter().map(|&p| presisi2(q(p))).collect();
+            for i in 1..4 {
+                if br[i] <= br[i - 1] {
+                    br[i] = presisi2(br[i - 1] * 1.5);
+                }
+            }
+            let c = GIS_KL.map(hx);
+            Some(Kelas::Angka(vec![
+                (-1e300, br[0], c[0]),
+                (br[0], br[1], c[1]),
+                (br[1], br[2], c[2]),
+                (br[2], br[3], c[3]),
+                (br[3], 1e300, c[4]),
+            ]))
+        } else {
+            let mut cnt: Vec<(String, usize)> = Vec::new();
+            for v in &vals {
+                let s = teks(v).trim().to_string();
+                match cnt.iter_mut().find(|(k, _)| *k == s) {
+                    Some(e) => e.1 += 1,
+                    None => cnt.push((s, 1)),
+                }
+            }
+            cnt.sort_by(|a, b| b.1.cmp(&a.1));
+            let ks: Vec<String> = cnt.into_iter().map(|e| e.0).collect();
+            let m = ks.iter().enumerate().map(|(i, k)| (k.clone(), if i < GIS_PAL.len() { hx(GIS_PAL[i]) } else { hx("#9e9e9e") })).collect();
+            Some(Kelas::Kategori(m, ks))
+        }
+    }
+
+    /// warna baris (`warnaRow`)
+    pub fn warna(&self, i: usize) -> [u8; 3] {
+        let Some(kl) = &self.kelas else { return self.col };
+        let v = self.nilai(i, &self.ck).unwrap_or(&V::Null);
+        match kl {
+            Kelas::Angka(k) => {
+                let x = angka(v);
+                if !x.is_finite() {
+                    return hx("#bdbdbd");
+                }
+                k.iter().find(|q| x >= q.0 && x < q.1).map(|q| q.2).unwrap_or(k[k.len() - 1].2)
+            }
+            Kelas::Kategori(m, _) => *m.get(teks(v).trim()).unwrap_or(&hx("#9e9e9e")),
+        }
+    }
+
+    pub fn z_kolom(&self, i: usize) -> Option<f64> {
+        let z = angka(self.baris.get(i)?.get(self.kz?)?);
+        (z.is_finite() && z > 0.0).then_some(z)
+    }
+
+    pub fn jumlah_objek(&self) -> usize {
+        self.geom.iter().filter(|g| g.is_some()).count()
+    }
+}
+
+// ------------------------------------------------------------------ kampanye
+#[derive(Debug, Clone, Default)]
+pub struct FilterKp {
+    pub id: String,
+    pub rl0: Option<f64>,
+    pub rl1: Option<f64>,
+    pub ore: Option<bool>,
+    pub cut: Option<f64>,
+    pub len: Option<f64>,
+    /// filter bench belum didukung (dianggap lolos)
+    pub bench: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct Kampanye {
+    pub id: String,
+    pub nm: String,
+    pub jenis: String,
+    pub col: [u8; 3],
+    pub on: bool,
+    pub par: Vec<String>,
+    pub f: Option<FilterKp>,
+    pub ids: Option<HashSet<String>>,
+}
+
+impl Kampanye {
+    pub fn turunan(&self) -> bool {
+        !self.par.is_empty() || self.ids.is_some()
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct SetKampanye {
+    pub list: Vec<Kampanye>,
+    /// mode warna collar: "kp", "ore", "kadar", "kol"
+    pub cw_m: String,
+    pub cw_cut: f64,
+    pub cw_len: f64,
+    pub cw_st_avg: bool,
+    pub cw_kls: Vec<f64>,
+}
+
+fn opsi_angka(v: &V) -> Option<f64> {
+    let x = angka(v);
+    x.is_finite().then_some(x)
+}
+
+impl SetKampanye {
+    pub fn dari(k: &V) -> SetKampanye {
+        let bawaan = || {
+            vec![
+                Kampanye { id: "gc".into(), nm: "GC".into(), jenis: "GC".into(), col: hx("#1565c0"), on: true, par: vec![], f: None, ids: None },
+                Kampanye { id: "eks".into(), nm: "Eksplorasi".into(), jenis: "EKS".into(), col: hx("#222222"), on: true, par: vec![], f: None, ids: None },
+            ]
+        };
+        let list: Vec<Kampanye> = k
+            .get("list")
+            .items()
+            .iter()
+            .map(|c| Kampanye {
+                id: teks(c.get("id")),
+                nm: teks(c.get("nm")),
+                jenis: c.get("jenis").as_str().unwrap_or("GC").into(),
+                col: hx(c.get("col").as_str().unwrap_or("#1565c0")),
+                on: c.get("on").as_bool().unwrap_or(true),
+                par: c.get("par").items().iter().map(teks).collect(),
+                f: (!c.get("f").is_null()).then(|| {
+                    let f = c.get("f");
+                    FilterKp {
+                        id: teks(f.get("id")),
+                        rl0: opsi_angka(f.get("rl0")),
+                        rl1: opsi_angka(f.get("rl1")),
+                        ore: f.get("ore").as_str().filter(|s| !s.is_empty()).map(|s| s == "ada"),
+                        cut: opsi_angka(f.get("cut")),
+                        len: opsi_angka(f.get("len")),
+                        bench: teks(f.get("bench")),
+                    }
+                }),
+                ids: (!c.get("ids").is_null()).then(|| c.get("ids").items().iter().map(teks).collect()),
+            })
+            .collect();
+        let cw = k.get("cw");
+        let kls = {
+            let mut b: Vec<f64> = teks(cw.get("kls")).split([';', ' ']).map(|s| s.replace(',', ".").parse::<f64>().unwrap_or(f64::NAN)).filter(|x| x.is_finite()).collect();
+            b.sort_by(f64::total_cmp);
+            b.truncate(6);
+            b
+        };
+        SetKampanye {
+            list: if list.is_empty() { bawaan() } else { list },
+            cw_m: cw.get("m").as_str().unwrap_or("kp").into(),
+            cw_cut: opsi_angka(cw.get("cut")).unwrap_or(0.5),
+            cw_len: opsi_angka(cw.get("len")).filter(|x| *x > 0.0).unwrap_or(0.0),
+            cw_st_avg: cw.get("st").as_str() == Some("avg"),
+            cw_kls: kls,
+        }
+    }
+
+    fn get(&self, id: &str) -> Option<&Kampanye> {
+        self.list.iter().find(|c| c.id == id)
+    }
+
+    /// kampanye dasar lubang (`dasar`)
+    pub fn dasar(&self, h: &Lubang) -> Option<&Kampanye> {
+        if let Some(c) = h.kp.as_deref().and_then(|k| self.get(k)) {
+            if !c.turunan() {
+                return Some(c);
+            }
+        }
+        self.get(if h.src == "EKS" { "eks" } else { "gc" })
+    }
+
+    fn lolos(&self, f: &FilterKp, h: &Lubang) -> bool {
+        let id = h.id.to_uppercase();
+        let t: Vec<String> = f.id.to_uppercase().split([';', ',']).map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
+        if !t.is_empty() && !t.iter().any(|x| id.contains(x.as_str())) {
+            return false;
+        }
+        let z = h.collar_rl;
+        if f.rl0.is_some_and(|r| z < r) || f.rl1.is_some_and(|r| z > r) {
+            return false;
+        }
+        if let Some(ada) = f.ore {
+            if ada != stat_lubang(h, f.cut.unwrap_or(self.cw_cut), f.len.unwrap_or(self.cw_len)).ore {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// apakah lubang anggota kampanye c (`anggota`)
+    pub fn anggota(&self, c: &Kampanye, h: &Lubang, d: usize) -> bool {
+        if let Some(ids) = &c.ids {
+            return ids.contains(&h.id);
+        }
+        if !c.par.is_empty() {
+            return d < 6 && c.par.iter().any(|q| self.get(q).is_some_and(|p| self.anggota(p, h, d + 1))) && c.f.as_ref().is_none_or(|f| self.lolos(f, h));
+        }
+        self.dasar(h).is_some_and(|b| b.id == c.id)
+    }
+
+    /// lubang tampil bila ada kampanye menyala yang memuatnya (`tampil`)
+    pub fn tampil(&self, h: &Lubang, on: &[bool]) -> bool {
+        self.list.iter().enumerate().any(|(i, c)| on.get(i).copied().unwrap_or(c.on) && self.anggota(c, h, 0))
+    }
+
+    /// warna kepala collar (`kpWarna`)
+    pub fn warna_collar(&self, h: &Lubang, on: &[bool]) -> [u8; 3] {
+        match self.cw_m.as_str() {
+            "ore" => hx(if stat_lubang(h, self.cw_cut, self.cw_len).ore { "#2e7d32" } else { "#9e9e9e" }),
+            "kadar" => {
+                let s = stat_lubang(h, self.cw_cut, self.cw_len);
+                let v = if self.cw_st_avg { s.avg } else { s.max };
+                if !v.is_finite() {
+                    return hx("#e0e0e0");
+                }
+                let b = if self.cw_kls.is_empty() { vec![self.cw_cut] } else { self.cw_kls.clone() };
+                let i = b.iter().filter(|&&x| v >= x).count();
+                const RAMP: [&str; 7] = ["#9e9e9e", "#42a5f5", "#66bb6a", "#fdd835", "#fb8c00", "#e53935", "#ad1457"];
+                let nb = b.len();
+                hx(if i == 0 {
+                    RAMP[0]
+                } else if nb == 1 {
+                    RAMP[5]
+                } else {
+                    RAMP[1 + ((i - 1) as f64 * 5.0 / (nb - 1) as f64).round() as usize]
+                })
+            }
+            _ => {
+                for (i, c) in self.list.iter().enumerate().rev() {
+                    if on.get(i).copied().unwrap_or(c.on) && c.turunan() && self.anggota(c, h, 0) {
+                        return c.col;
+                    }
+                }
+                self.dasar(h).map(|c| c.col).unwrap_or(hx("#1565c0"))
+            }
+        }
+    }
+
+    pub fn judul_warna(&self) -> String {
+        match self.cw_m.as_str() {
+            "ore" => format!("Collar: intercept ore (Au ≥ {}{})", self.cw_cut, if self.cw_len > 0.0 { format!(", ≥ {} m", self.cw_len) } else { String::new() }),
+            "kadar" => format!("Collar: Au {} per lubang", if self.cw_st_avg { "rata-rata" } else { "maksimum" }),
+            _ => "Collar: kampanye".into(),
+        }
+    }
+}
+
+pub struct StatLubang {
+    pub max: f64,
+    pub avg: f64,
+    pub ore: bool,
+}
+
+/// statistik per lubang untuk Au (`stat`): maks, rata-rata tertimbang, intercept ≥ cut sepanjang ≥ len
+pub fn stat_lubang(h: &Lubang, cut: f64, len: f64) -> StatLubang {
+    let (mut mx, mut sw, mut sl, mut run, mut best) = (f64::NEG_INFINITY, 0.0, 0.0, 0.0, 0.0f64);
+    for (i, w) in h.p.windows(2).enumerate() {
+        let v = h.au.get(i).copied().unwrap_or(f64::NAN);
+        let l = ((w[1][0] - w[0][0]).powi(2) + (w[1][1] - w[0][1]).powi(2) + (w[1][2] - w[0][2]).powi(2)).sqrt();
+        if !v.is_finite() {
+            run = 0.0;
+            continue;
+        }
+        mx = mx.max(v);
+        sw += v * l;
+        sl += l;
+        if v >= cut {
+            run += l;
+            best = best.max(run);
+        } else {
+            run = 0.0;
+        }
+    }
+    StatLubang { max: if mx.is_finite() { mx } else { f64::NAN }, avg: if sl > 0.0 { sw / sl } else { f64::NAN }, ore: best > 0.0 && best >= len }
+}
+
+// ------------------------------------------------------------------ gabungan
+#[derive(Debug, Clone)]
+pub struct Lapangan {
+    pub orto: Vec<Ortofoto>,
+    pub struktur: Vec<Struktur>,
+    pub n_titik_struktur: usize,
+    pub pemetaan: Pemetaan,
+    pub gis: Vec<TabelGis>,
+    pub kampanye: SetKampanye,
+    pub ui: UiProj,
+    /// penampang tersimpan (st.penampang)
+    pub penampang: Vec<crate::penampang::Sayatan>,
+}
+
+fn sayatan_dari(v: &V) -> Option<crate::penampang::Sayatan> {
+    use crate::penampang::{Mode, Sayatan};
+    let nm = v.get("nm").as_str()?.to_string();
+    let a = |k: &str, d: f64| {
+        let x = angka(v.get(k));
+        if x.is_finite() { x } else { d }
+    };
+    Some(Sayatan {
+        nm,
+        m: if v.get("m").as_str() == Some("h") { Mode::Level } else { Mode::Vertikal },
+        e: a("E", 0.0),
+        n: a("N", 0.0),
+        azd: a("azd", 0.0),
+        off: a("off", 0.0),
+        len: a("len", 0.0).max(0.0),
+        rl: a("rl", 0.0),
+        t: a("t", 5.0).max(0.05),
+        st: 10.0,
+    })
+}
+
+/// Status antarmuka tersimpan (st.ui): lapisan (l), nilai isian (v), centang (c).
+#[derive(Debug, Clone, Default)]
+pub struct UiProj {
+    pub lapis: HashMap<String, bool>,
+    pub v: HashMap<String, String>,
+    pub c: HashMap<String, bool>,
+}
+
+impl UiProj {
+    pub fn lapis(&self, k: &str, bawaan: bool) -> bool {
+        self.lapis.get(k).copied().unwrap_or(bawaan)
+    }
+    pub fn centang(&self, k: &str, bawaan: bool) -> bool {
+        self.c.get(k).copied().unwrap_or(bawaan)
+    }
+    pub fn angka(&self, k: &str, bawaan: f64) -> f64 {
+        self.v.get(k).and_then(|s| s.trim().replace(',', ".").parse::<f64>().ok()).filter(|x| x.is_finite()).unwrap_or(bawaan)
+    }
+}
+
+impl Lapangan {
+    pub fn dari(get: impl Fn(&str) -> V, origin_z: f64) -> Lapangan {
+        let n_ts = match get("titikStruktur") {
+            V::Arr(a) => a.len(),
+            V::Obj(m) => m.get("list").map(|l| l.items().len()).unwrap_or(0),
+            _ => 0,
+        };
+        Lapangan {
+            orto: get("orto").items().iter().filter_map(Ortofoto::dari).collect(),
+            struktur: get("struktur").get("list").items().iter().map(Struktur::dari).collect(),
+            n_titik_struktur: n_ts,
+            pemetaan: Pemetaan::dari(&get("pemetaan")),
+            gis: get("gis").get("t").items().iter().map(|t| TabelGis::dari(t, origin_z)).collect(),
+            kampanye: SetKampanye::dari(&get("kampanye")),
+            penampang: get("penampang").items().iter().filter_map(sayatan_dari).collect(),
+            ui: {
+                let u = get("ui");
+                let peta_b = |v: &V| match v {
+                    V::Obj(m) => m.iter().filter_map(|(k, x)| x.as_bool().map(|b| (k.clone(), b))).collect(),
+                    _ => HashMap::new(),
+                };
+                UiProj {
+                    lapis: peta_b(u.get("l")),
+                    c: peta_b(u.get("c")),
+                    v: match u.get("v") {
+                        V::Obj(m) => m.iter().map(|(k, x)| (k.clone(), teks(x))).collect(),
+                        _ => HashMap::new(),
+                    },
+                }
+            },
+        }
+    }
+}

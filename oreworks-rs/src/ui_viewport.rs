@@ -1,0 +1,426 @@
+//! Viewport 3D: tab di atas viewport, langit gradien, render wgpu, label, kompas, skala, legenda.
+
+use crate::tema;
+use crate::ui_kanan::swatch;
+use crate::{bulat_skala, fmt_angka, App, Kunci, TabVp};
+use eframe::egui::{self, Color32, Pos2, Rect, RichText, Stroke};
+use eframe::egui_wgpu::wgpu;
+use oreworks::lapangan::fmk;
+use oreworks::warna::{col_r, AU_HI, AU_LO};
+
+fn c32(c: [u8; 3]) -> Color32 {
+    Color32::from_rgb(c[0], c[1], c[2])
+}
+
+fn cf(c: [f32; 3]) -> Color32 {
+    Color32::from_rgb((c[0] * 255.0) as u8, (c[1] * 255.0) as u8, (c[2] * 255.0) as u8)
+}
+
+impl App {
+    fn bar_tab(&mut self, ui: &mut egui::Ui, r: Rect) {
+        let p = ui.painter_at(r);
+        p.rect_filled(r, 0.0, tema::TOOLBAR);
+        p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::GARIS));
+        let mut x = r.left();
+        let tab = [(Some(TabVp::Tiga), "3D", ""), (Some(TabVp::Penampang), "Penampang", "Penampang vertikal 2D"), (Some(TabVp::Level), "Peta level", "Irisan horizontal pada RL"), (None, "Studio", "Studio Pemodelan: tahap berikutnya"), (Some(TabVp::Tabel), "Tabel atribut", "Tabel penuh: cari, urut, ekspor CSV")];
+        for (i, (t, nm, tip)) in tab.iter().enumerate() {
+            let w = 20.0 + nm.len() as f32 * 7.0;
+            let rt = Rect::from_min_size(egui::pos2(x, r.top()), egui::vec2(w, r.height()));
+            let aktif = *t == Some(self.tab_vp);
+            let f = egui::FontId::proportional(12.5);
+            if aktif {
+                p.rect_filled(rt, 0.0, Color32::WHITE);
+                p.line_segment([rt.left_top(), rt.right_top()], Stroke::new(2.0, tema::AKSEN));
+                p.text(rt.center() + egui::vec2(0.5, 0.0), egui::Align2::CENTER_CENTER, nm, f.clone(), tema::TEKS);
+            }
+            let warna = if aktif { tema::TEKS } else if t.is_some() { Color32::from_rgb(0x3a, 0x44, 0x50) } else { Color32::from_rgb(0xa0, 0xa6, 0xad) };
+            p.text(rt.center(), egui::Align2::CENTER_CENTER, nm, f, warna);
+            let mut resp = ui.interact(rt, ui.scope_id().with(("tabvp", i)), egui::Sense::click());
+            if !tip.is_empty() {
+                resp = resp.on_hover_text(*tip);
+            }
+            if let (true, Some(t)) = (resp.clicked(), t) {
+                self.tab_vp = *t;
+                match t {
+                    TabVp::Penampang => self.pn.q.m = oreworks::penampang::Mode::Vertikal,
+                    TabVp::Level => self.pn.q.m = oreworks::penampang::Mode::Level,
+                    _ => {}
+                }
+                self.kotor = true;
+            }
+            p.line_segment([rt.right_top(), rt.right_bottom()], Stroke::new(1.0, tema::GARIS));
+            x += w;
+        }
+        // tombol Belah 3D | Penampang
+        let rb = Rect::from_min_max(egui::pos2(r.right() - 160.0, r.top() + 3.0), egui::pos2(r.right() - 8.0, r.bottom() - 3.0));
+        let resp = ui.interact(rb, ui.scope_id().with("belah"), egui::Sense::click()).on_hover_text("Bagi tampilan: 3D di kiri, penampang 2D di kanan");
+        if self.belah {
+            p.rect(rb, 3.0, tema::AKSEN_MUDA, Stroke::new(1.0, tema::AKSEN), egui::StrokeKind::Inside);
+        } else if resp.hovered() {
+            p.rect_filled(rb, 3.0, Color32::WHITE);
+        }
+        p.text(rb.center(), egui::Align2::CENTER_CENTER, "Belah 3D | Penampang", egui::FontId::proportional(12.0), if self.belah { tema::AKSEN } else { tema::TEKS });
+        if resp.clicked() {
+            self.belah = !self.belah;
+            if self.belah {
+                self.tab_vp = TabVp::Tiga;
+            }
+            self.kotor = true;
+        }
+    }
+
+    pub(crate) fn viewport(&mut self, ui: &mut egui::Ui, frame: &eframe::Frame) {
+        let semua = ui.max_rect();
+        let (r_tab, rect) = semua.split_top_bottom_at_y(semua.top() + 28.0);
+        self.bar_tab(ui, r_tab);
+        self.kursor = None;
+        match self.tab_vp {
+            TabVp::Tiga if self.belah && self.proj.is_some() => {
+                let (a, b) = rect.split_left_right_at_x(rect.center().x);
+                self.tampilan_3d(ui, frame, a);
+                self.kanvas_penampang(ui, b.with_min_x(b.left() + 1.0));
+                ui.painter().line_segment([b.left_top(), b.left_bottom()], Stroke::new(1.0, tema::GARIS));
+            }
+            TabVp::Tiga => self.tampilan_3d(ui, frame, rect),
+            TabVp::Penampang | TabVp::Level => {
+                self.rect_vp = Rect::NOTHING;
+                self.kanvas_penampang(ui, rect);
+            }
+            TabVp::Tabel => {
+                self.rect_vp = Rect::NOTHING;
+                self.tab_tabel(ui, rect);
+            }
+        }
+    }
+
+    fn tampilan_3d(&mut self, ui: &mut egui::Ui, frame: &eframe::Frame, rect: Rect) {
+        self.rect_vp = rect;
+        let resp = ui.interact(rect, ui.scope_id().with("vp3d"), egui::Sense::click_and_drag());
+        let p = ui.painter_at(rect);
+
+        // langit gradien (di bawah render 3D yang latarnya transparan)
+        let mut m = egui::Mesh::default();
+        for (pos, c) in [(rect.left_top(), tema::LANGIT_ATAS), (rect.right_top(), tema::LANGIT_ATAS), (rect.right_bottom(), tema::LANGIT_BAWAH), (rect.left_bottom(), tema::LANGIT_BAWAH)] {
+            m.colored_vertex(pos, c);
+        }
+        m.add_triangle(0, 1, 2);
+        m.add_triangle(0, 2, 3);
+        p.add(m);
+
+        if self.proj.is_none() {
+            let t = if self.membuka { "Membuka project…" } else { "Buka berkas .owproj (Ctrl+O) atau seret ke jendela ini" };
+            p.text(rect.center(), egui::Align2::CENTER_CENTER, t, egui::FontId::proportional(15.0), tema::REDUP);
+            return;
+        }
+
+        // input kamera
+        let (mod_shift, scroll, zoom) = ui.input(|i| (i.modifiers.shift, i.smooth_scroll_delta.y, i.zoom_delta()));
+        if resp.dragged_by(egui::PointerButton::Primary) && !mod_shift {
+            let d = resp.drag_delta();
+            self.kam.orbit(d.x, d.y);
+            self.kotor = true;
+        } else if resp.dragged_by(egui::PointerButton::Secondary) || resp.dragged_by(egui::PointerButton::Middle) || (resp.dragged_by(egui::PointerButton::Primary) && mod_shift) {
+            let d = resp.drag_delta();
+            self.kam.geser(d.x, d.y, rect.height());
+            self.kotor = true;
+        }
+        if resp.hovered() {
+            if scroll != 0.0 {
+                self.kam.zoom(scroll * 1.5);
+                self.kotor = true;
+            }
+            if zoom != 1.0 {
+                self.kam.jarak = (self.kam.jarak / zoom).clamp(0.5, 1e6);
+                self.kotor = true;
+            }
+        }
+        if resp.double_clicked() {
+            self.pas();
+        }
+
+        let jangkau = self.batas_tampil().map(|(a, b)| (b - a).length()).unwrap_or(1000.0);
+        let ppp = ui.ctx().pixels_per_point();
+        let Some(rs) = frame.wgpu_render_state() else { return };
+        let Some(mut r) = self.r.take() else { return };
+        self.render_ke(&mut r, rs, &p, rect, ppp, jangkau);
+        self.r = Some(r);
+        if self.label {
+            self.gambar_label(&p, rect, jangkau);
+        }
+        if self.belah || (self.pn.di_3d && self.pn.siap) {
+            self.bidang_di_3d(&p, rect, jangkau);
+        }
+        self.gizmo(&p, rect);
+        self.skala_bar(&p, rect);
+        let sibuk = self.sibuk();
+        if sibuk > 0 {
+            p.text(rect.left_top() + egui::vec2(12.0, 10.0), egui::Align2::LEFT_TOP, format!("Membangun {sibuk} objek…"), egui::FontId::proportional(12.5), tema::REDUP);
+        }
+    }
+
+    fn render_ke(&mut self, r: &mut oreworks::render3d::Renderer, rs: &eframe::egui_wgpu::RenderState, p: &egui::Painter, rect: Rect, ppp: f32, jangkau: f32) {
+        r.ppp = ppp;
+        let (w, h) = ((rect.width() * ppp).round().max(1.0) as u32, (rect.height() * ppp).round().max(1.0) as u32);
+        if r.atur_ukuran(&rs.device, w, h) || self.tex.is_none() {
+            if let Some(view) = r.hasil_view.as_ref() {
+                let mut er = rs.renderer.write();
+                match self.tex {
+                    Some(id) => er.update_egui_texture_from_wgpu_texture(&rs.device, view, wgpu::FilterMode::Linear, id),
+                    None => self.tex = Some(er.register_native_texture(&rs.device, view, wgpu::FilterMode::Linear)),
+                }
+            }
+            self.kotor = true;
+        }
+        if self.kotor || self.minta_png {
+            let t0 = std::time::Instant::now();
+            let mut daftar = Vec::new();
+            for (k, it) in &self.item {
+                if !self.tampil(*k) {
+                    continue;
+                }
+                daftar.extend(it.mesh.iter());
+                if self.garis_sumber {
+                    if let Some(g) = &it.garis {
+                        daftar.push(g);
+                    }
+                }
+            }
+            if self.minta_png {
+                self.minta_png = false;
+                r.latar = [0.871, 0.886, 0.902, 1.0];
+                r.gambar(&rs.device, &rs.queue, &self.kam, jangkau, &daftar);
+                let data = r.baca(&rs.device, &rs.queue);
+                r.latar = [0.0; 4];
+                if let Some((bw, bh, px)) = data {
+                    let nama = format!("{}.png", self.proj.as_ref().map(|p| p.nama.as_str()).unwrap_or("oreworks"));
+                    if let Some(f) = rfd::FileDialog::new().set_file_name(nama).add_filter("PNG", &["png"]).save_file() {
+                        self.pesan = match image::save_buffer(&f, &px, bw, bh, image::ColorType::Rgba8) {
+                            Ok(()) => format!("Gambar disimpan: {}", f.display()),
+                            Err(e) => format!("Gagal menyimpan gambar: {e}"),
+                        };
+                    }
+                }
+            }
+            r.gambar(&rs.device, &rs.queue, &self.kam, jangkau, &daftar);
+            self.lama_render = t0.elapsed();
+            self.kotor = false;
+        }
+        if let Some(id) = self.tex {
+            p.image(id, rect, Rect::from_min_max(Pos2::ZERO, egui::pos2(1.0, 1.0)), Color32::WHITE);
+        }
+    }
+
+    fn gambar_label(&self, p: &egui::Painter, rect: Rect, jangkau: f32) {
+        let vp = self.kam.view_proj(rect.width() / rect.height(), jangkau);
+        let mut terpakai: Vec<Rect> = Vec::new();
+        let mut n = 0;
+        // struktur dulu (prioritas), lalu sisanya
+        let mut kunci: Vec<&Kunci> = self.item.keys().filter(|k| self.tampil(**k)).collect();
+        kunci.sort_by_key(|k| match k {
+            Kunci::Struktur(_) => 0,
+            Kunci::Fitur(_) => 1,
+            Kunci::Titik(_) => 2,
+            _ => 3,
+        });
+        for k in kunci {
+            let it = &self.item[k];
+            let hindari = matches!(k, Kunci::Gis(_) | Kunci::Titik(_) | Kunci::Fitur(_));
+            for lb in &it.label {
+                if n >= 4000 {
+                    return;
+                }
+                let c = vp * glam::Vec4::new(lb.pos[0], lb.pos[1], lb.pos[2], 1.0);
+                if c.w <= 0.0 {
+                    continue;
+                }
+                let (x, y, z) = (c.x / c.w, c.y / c.w, c.z / c.w);
+                if !(-1.0..=1.0).contains(&x) || !(-1.0..=1.0).contains(&y) || !(0.0..=1.0).contains(&z) {
+                    continue;
+                }
+                let pos = egui::pos2(rect.left() + (x * 0.5 + 0.5) * rect.width(), rect.top() + (0.5 - y * 0.5) * rect.height());
+                let font = egui::FontId::proportional(11.5);
+                if hindari {
+                    let g = p.layout_no_wrap(lb.teks.clone(), font.clone(), Color32::BLACK);
+                    let rr = egui::Align2::LEFT_BOTTOM.anchor_size(pos + egui::vec2(4.0, -2.0), g.size()).expand(1.0);
+                    if terpakai.iter().any(|t| t.intersects(rr)) {
+                        continue;
+                    }
+                    terpakai.push(rr);
+                }
+                tema::teks_halo(p, pos + egui::vec2(4.0, -2.0), egui::Align2::LEFT_BOTTOM, &lb.teks, font, c32(lb.warna));
+                n += 1;
+            }
+        }
+    }
+
+    fn gizmo(&self, p: &egui::Painter, rect: Rect) {
+        let c = rect.left_bottom() + egui::vec2(60.0, -60.0);
+        let rad = 46.0;
+        p.circle(c, rad, Color32::from_rgba_unmultiplied(214, 228, 244, 225), Stroke::new(1.0, Color32::from_rgb(150, 165, 185)));
+        let (ka, at) = (self.kam.kanan(), self.kam.atas());
+        let ke_layar = |v: glam::Vec3| egui::vec2(v.dot(ka), -v.dot(at));
+        // lingkaran horizontal
+        let ring: Vec<Pos2> = (0..=48)
+            .map(|i| {
+                let a = i as f32 / 48.0 * std::f32::consts::TAU;
+                c + ke_layar(glam::Vec3::new(a.cos(), a.sin(), 0.0)) * (rad - 12.0)
+            })
+            .collect();
+        p.add(egui::Shape::line(ring, Stroke::new(1.0, Color32::from_rgb(120, 135, 155))));
+        let sumbu = [
+            (glam::Vec3::Y, "U", Color32::from_rgb(200, 40, 40)),
+            (-glam::Vec3::Y, "S", tema::TEKS),
+            (glam::Vec3::X, "T", tema::TEKS),
+            (-glam::Vec3::X, "B", tema::TEKS),
+            (glam::Vec3::Z, "Z", Color32::from_rgb(230, 120, 20)),
+        ];
+        for (v, nm, w) in sumbu {
+            let d = ke_layar(v) * (rad - 12.0);
+            let tebal = if nm == "U" || nm == "Z" { 2.0 } else { 1.0 };
+            p.line_segment([c, c + d], Stroke::new(tebal, w));
+            p.text(c + d * 1.22, egui::Align2::CENTER_CENTER, nm, egui::FontId::proportional(11.5), w);
+        }
+        p.circle_filled(c, 2.5, tema::TEKS);
+    }
+
+    fn skala_bar(&self, p: &egui::Painter, rect: Rect) {
+        let m_px = self.kam.m_per_px(rect.height());
+        let n = bulat_skala(m_px / (0.0254 / 96.0));
+        let maks = 115.0 * m_px;
+        let mut l = 10f32.powf(maks.log10().floor());
+        for k in [5.0, 2.0, 1.0] {
+            if l * k <= maks {
+                l *= k;
+                break;
+            }
+        }
+        let wpx = l / m_px;
+        let x0 = rect.left() + 130.0;
+        let y0 = rect.bottom() - 30.0;
+        p.text(egui::pos2(x0, y0 - 16.0), egui::Align2::LEFT_BOTTOM, format!("Skala ≈ 1 : {}", fmt_angka(n as f64, 0)), egui::FontId::proportional(11.5), tema::TEKS);
+        for i in 0..4 {
+            let r = Rect::from_min_size(egui::pos2(x0 + wpx * i as f32 / 4.0, y0 - 5.0), egui::vec2(wpx / 4.0, 5.0));
+            p.rect_filled(r, 0.0, if i % 2 == 0 { tema::TEKS } else { Color32::WHITE });
+        }
+        p.rect_stroke(Rect::from_min_size(egui::pos2(x0, y0 - 5.0), egui::vec2(wpx, 5.0)), 0.0, Stroke::new(1.0, tema::TEKS), egui::StrokeKind::Middle);
+        p.text(egui::pos2(x0, y0 + 2.0), egui::Align2::CENTER_TOP, "0", egui::FontId::proportional(11.0), tema::TEKS);
+        let lt = if l >= 1.0 { fmt_angka(l as f64, 0) } else { fmt_angka(l as f64, 2) };
+        p.text(egui::pos2(x0 + wpx, y0 + 2.0), egui::Align2::CENTER_TOP, format!("{lt} m"), egui::FontId::proportional(11.0), tema::TEKS);
+        p.text(egui::pos2(x0 + wpx + 26.0, y0 + 2.0), egui::Align2::LEFT_TOP, "di pusat pandangan (perspektif)", egui::FontId::proportional(10.5), tema::REDUP);
+    }
+
+    pub(crate) fn panel_legenda(&mut self, ctx: &egui::Context) {
+        let Some(pr) = self.proj.clone() else { return };
+        if !self.legenda || !self.rect_vp.is_positive() {
+            return;
+        }
+        let layar = ctx.content_rect();
+        let off = egui::vec2(self.rect_vp.right() - layar.right() - 12.0, self.rect_vp.bottom() - layar.bottom() - 12.0);
+        let mut tutup = false;
+        egui::Area::new(egui::Id::unique("legenda")).anchor(egui::Align2::RIGHT_BOTTOM, off).order(egui::Order::Foreground).show(ctx, |ui| {
+            egui::Frame::new().fill(Color32::WHITE).stroke(Stroke::new(1.0, tema::GARIS)).corner_radius(3.0).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
+                ui.set_width(228.0);
+                ui.spacing_mut().item_spacing.y = 3.0;
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Legenda").strong().size(12.5));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add(egui::Label::new(RichText::new("×").size(14.0)).sense(egui::Sense::click())).on_hover_text("Tutup legenda").clicked() {
+                            tutup = true;
+                        }
+                    });
+                });
+                let sub = |ui: &mut egui::Ui, t: &str| {
+                    ui.add_space(3.0);
+                    ui.label(RichText::new(t).size(11.5).color(tema::REDUP));
+                };
+                let lap = &pr.lap;
+                let bor = self.lp("bor") && pr.dataset.iter().enumerate().any(|(i, d)| !d.pemetaan && self.on_(Kunci::Dataset(i)));
+                if bor {
+                    sub(ui, "Lubang bor · Au (g/t)");
+                    let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 12.0), egui::Sense::hover());
+                    let mut m = egui::Mesh::default();
+                    let n = 32;
+                    for i in 0..=n {
+                        let t = i as f64 / n as f64;
+                        let v = AU_LO * (AU_HI / AU_LO).powf(t);
+                        let c = cf(col_r(v, AU_LO, AU_HI));
+                        let x = r.left() + r.width() * t as f32;
+                        m.colored_vertex(egui::pos2(x, r.top()), c);
+                        m.colored_vertex(egui::pos2(x, r.bottom()), c);
+                        if i > 0 {
+                            let b = (i * 2) as u32;
+                            m.add_triangle(b - 2, b - 1, b);
+                            m.add_triangle(b - 1, b + 1, b);
+                        }
+                    }
+                    ui.painter().add(m);
+                    let (rt, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 12.0), egui::Sense::hover());
+                    for (v, t) in [(AU_LO, "≤0,1"), (0.548, "0,548"), (1.28, "1,28"), (AU_HI, "≥3")] {
+                        let f = ((v / AU_LO).ln() / (AU_HI / AU_LO).ln()) as f32;
+                        let al = if f <= 0.0 { egui::Align2::LEFT_TOP } else if f >= 1.0 { egui::Align2::RIGHT_TOP } else { egui::Align2::CENTER_TOP };
+                        ui.painter().text(egui::pos2(rt.left() + rt.width() * f, rt.top()), al, t, egui::FontId::proportional(10.5), tema::TEKS);
+                    }
+                    swatch(ui, Color32::from_rgb(158, 158, 158), "GC < 0,1 / tanpa assay");
+                    let kp = &lap.kampanye;
+                    sub(ui, &kp.judul_warna());
+                    if kp.cw_m == "ore" {
+                        swatch(ui, Color32::from_rgb(0x2e, 0x7d, 0x32), "ada intercept ore");
+                        swatch(ui, Color32::from_rgb(0x9e, 0x9e, 0x9e), "tanpa ore");
+                    } else {
+                        for (i, c) in kp.list.iter().enumerate() {
+                            if self.kp_on.get(i).copied().unwrap_or(false) {
+                                swatch(ui, c32(c.col), &c.nm);
+                            }
+                        }
+                    }
+                }
+                let wf: Vec<usize> = (0..pr.wireframe.len()).filter(|i| self.tampil(Kunci::Wireframe(*i))).collect();
+                if !wf.is_empty() {
+                    sub(ui, "Wireframe geologi");
+                    for i in wf.iter().take(12) {
+                        swatch(ui, c32(pr.wireframe[*i].warna), &pr.wireframe[*i].nm);
+                    }
+                }
+                let mut lain: Vec<(Color32, String)> = Vec::new();
+                for (i, s) in pr.permukaan.iter().enumerate() {
+                    if self.tampil(Kunci::Permukaan(i)) {
+                        lain.push((c32(s.warna), s.nm.clone()));
+                    }
+                }
+                for (i, o) in lap.orto.iter().enumerate() {
+                    if self.tampil(Kunci::Orto(i)) {
+                        lain.push((Color32::from_rgb(120, 140, 110), format!("Ortofoto · {}", o.nm)));
+                    }
+                }
+                let n_str = (0..lap.struktur.len()).filter(|i| self.tampil(Kunci::Struktur(*i))).count();
+                if n_str > 0 {
+                    lain.push((Color32::from_rgb(200, 60, 60), format!("Bidang struktur ({n_str})")));
+                }
+                let mut jenis: Vec<&str> = Vec::new();
+                for (i, f) in lap.pemetaan.fitur.iter().enumerate() {
+                    if self.tampil(Kunci::Fitur(i)) && !jenis.contains(&f.k.as_str()) {
+                        jenis.push(f.k.as_str());
+                    }
+                }
+                for k in jenis {
+                    let (nm, _, c) = fmk(k);
+                    lain.push((c32(oreworks::lapangan::hex_rgb(c).unwrap_or([128, 128, 128])), format!("Pemetaan · {nm}")));
+                }
+                for (i, t) in lap.gis.iter().enumerate() {
+                    if self.tampil(Kunci::Gis(i)) {
+                        lain.push((c32(t.col), format!("GIS · {}", t.nm)));
+                    }
+                }
+                if !lain.is_empty() {
+                    sub(ui, "Lapisan lain");
+                    for (c, t) in lain.iter().take(14) {
+                        swatch(ui, *c, t);
+                    }
+                }
+            });
+        });
+        if tutup {
+            self.legenda = false;
+        }
+    }
+}

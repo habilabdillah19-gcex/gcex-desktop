@@ -1,0 +1,111 @@
+# Ore Works (Rust + egui + wgpu) — Tahap 3
+
+Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
+Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
+UI/UX mengikuti versi HTML + ortofoto, kampanye, struktur, pemetaan, arsip GIS.
+Tahap 3 = Penampang, Peta level, Belah 3D | Penampang, Tabel atribut.
+
+## Menjalankan (Windows)
+
+`oreworks.exe` (artefak CI *Ore Works Rust*, atau `cargo build --release`) — satu berkas, tanpa instalasi, tanpa admin. Hanya memakai
+DLL bawaan Windows (DirectX 12 / Vulkan lewat wgpu).
+
+- Buka project: menu **Berkas → Buka** (Ctrl+O), seret berkas `.owproj` ke
+  jendela, atau `oreworks.exe "D:\data\Project_Z1.owproj"`.
+- Kamera: seret kiri = orbit; seret kanan/tengah atau Shift+seret = geser;
+  roda = zoom; klik ganda = pas ke data. Menu **Tampilan** untuk Plan/Oblik/arah.
+- `ow-render.exe proyek.owproj keluaran.png [--semua] [--plan]` — render tanpa
+  jendela (untuk uji/laporan).
+
+## Yang sudah dimigrasikan (tahap 1)
+
+| Bagian | Status |
+|---|---|
+| Pembaca `.owproj` (SQLite, deflate, `$p/$b/$s/$ta/$t`, kolam biner) | ✅ |
+| Permukaan: TIN (Delaunay + dedup + batas sisi maxE + kupas tepi + mask topo) | ✅ identik dengan HTML |
+| Wireframe (DXF/STR yang sudah tersimpan) | ✅ |
+| Data bor: collar, jejak lubang, warna Au (skala log, palet sama) | ✅ |
+| Project Tree, Properti, cari objek, centang tampil | ✅ |
+| Viewer 3D wgpu (MSAA 4×, transparansi, garis sumber) | ✅ |
+| Objek tersembunyi dibangun hanya saat ditampilkan (di thread latar) | ✅ |
+
+Uji kesetaraan dengan project nyata Z1 (`tests/kesetaraan.rs`; project dan angka harapannya di luar repo:
+`OW_PROJ=... OW_HARAP=harap.json cargo test --release`):
+jumlah segitiga 4 permukaan 6.556 / 7.307 / 476.768 / 475.072 dan wireframe
+107.267 — sama persis dengan versi HTML. Buka project 0,9–1,2 dtk (HTML 0.40.1.2:
+6,3 dtk sebelum perbaikan, ~1,3 dtk sesudah).
+
+## Tahap 2
+
+Tata letak meniru HTML: bilah judul gelap (logo, chip project, menu), toolbar
+(Plan/WSW/ENE/NNW/Oblik, VE, Label, Legenda, Data, Project, PNG, layar penuh),
+pohon PROJECT dengan centang tiga-status & ikon, tab di atas viewport, panel
+PROPERTI | DATA, legenda melayang, kompas, skala, bilah status.
+
+| Bagian | Status |
+|---|---|
+| Ortofoto: tekstur + world file, ditempel ke permukaan target (atau datar), mipmap | ✅ |
+| Kampanye: anggota/turunan/daftar Hole ID, warna collar (kampanye/ore/kadar) | ✅ |
+| Bidang struktur (strike/dip/L/H, usulan lebih transparan) + label | ✅ |
+| Pemetaan: urat/channel/kontak/lereng/poligon/titik, interval kadar channel, drape ke topo | ✅ |
+| Titik pick-up (label ID/RL/kode, garis penghubung) | ✅ |
+| Arsip GIS: kelas kuantil/kategori, garis, isi poligon (earcut), titik, label | ✅ |
+| Status tampil & gaya dari `ui` tersimpan (lapisan, radius lubang/collar, VE) | ✅ |
+| Simpan gambar PNG viewport | ✅ |
+
+Pendekatan yang berbeda dari HTML (hasil visual hampir sama):
+- isi poligon pemetaan yang di-drape memakai segitiga topo yang titik beratnya
+  di dalam poligon (HTML memotong segitiga persis);
+- elevasi GIS memakai TIN topo tepat (HTML memakai grid);
+- filter jenjang (bench) kampanye belum dipakai; simbol strike/dip titik
+  struktur dan simbol urat belum digambar; koordinat kursor di 3D belum ada (di kanvas 2D sudah).
+
+## Tahap 3
+
+| Bagian | Status |
+|---|---|
+| Tab **Penampang** (vertikal): port `scCollect/scCut/scDraw` — lubang bor (warna Au), potongan permukaan, wireframe, bidang struktur, label ID, grid RL, arah W/E, skala, legenda potongan | ✅ |
+| Tab **Peta level** (irisan horizontal pada RL ± tebal) | ✅ |
+| Parameter: azimut, pusat E/N, geser, panjang, RL, tebal ±, langkah, Mundur/Maju (PgUp/PgDn), Pusat dari tampilan | ✅ |
+| Penampang tersimpan di project (`penampang`) dapat dipilih; Simpan ke daftar sesi | ✅ |
+| Penampang ↔ Peta level saling terhubung: garis penampang di peta, garis RL di penampang; klik-kanan / Ctrl+klik memindahkan pusat / RL | ✅ |
+| **Belah 3D \| Penampang** + bidang sayatan digambar di 3D | ✅ |
+| Koordinat E/N/RL kursor di bilah status (kanvas 2D) | ✅ |
+| Tab **Tabel atribut**: collar, interval assay, GIS, fitur pemetaan, interval channel, titik pick-up; cari, urut kolom (klik kepala), ekspor CSV, gulir virtual | ✅ |
+
+Belum dari slicing HTML: sampel di atas cut-off (titik), titik struktur & plan bor
+di penampang, envelope, inset lokasi, ekspor PNG kanvas 2D, seri penampang,
+"Tarik garis sayatan" di 3D, potong-3D (hanya slab).
+
+## Belum (tahap berikutnya)
+
+4. Studio, impor (CSV bor, DXF, STR, DTM, GeoTIFF) & **simpan** `.owproj`.
+5. Studio/analisis, ekspor, demo, i18n (KAMUS), pengaturan.
+
+Sampai impor & simpan selesai, aplikasi ini **hanya membaca**; pengeditan tetap di
+versi HTML. Berkas `.owproj` tidak pernah diubah.
+
+## Build dari sumber
+
+```bash
+cargo build --release                                   # Linux
+cargo build --release --target x86_64-pc-windows-gnu    # Windows (silang, perlu mingw-w64)
+```
+
+Di Windows langsung: pasang Rust (rustup, tanpa admin), lalu `cargo build --release`.
+
+## Struktur kode
+
+- `src/format.rs` — dekoder `.owproj`
+- `src/model.rs` — model project (permukaan, wireframe, dataset)
+- `src/lapangan.rs` — ortofoto, struktur, pemetaan, titik pick-up, GIS, kampanye, `ui`
+- `src/medan.rs` — kueri Z permukaan (drape)
+- `src/penampang.rs` — inti penampang / level (proyeksi, jarak slab, potong mesh)
+- `src/scene_lapangan.rs` — mesh ortofoto/struktur/pemetaan/GIS + label
+- `src/tin.rs` — port `sfTin`
+- `src/warna.rs` — skala warna Au & elevasi
+- `src/scene.rs` — pembentuk mesh (permukaan, garis, tabung lubang, collar)
+- `src/kamera.rs`, `src/render3d.rs` — kamera orbit & renderer wgpu
+- `src/main.rs` — status aplikasi & pembangun latar
+- `src/tema.rs`, `src/ui_atas.rs`, `src/ui_pohon.rs`, `src/ui_kanan.rs`, `src/ui_viewport.rs`, `src/ui_penampang.rs`, `src/ui_tabel.rs` — antarmuka (gaya HTML)
+- `tests/kesetaraan.rs` — uji kesetaraan terhadap angka versi HTML (data di luar repo, lihat kepala berkas)

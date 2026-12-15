@@ -1,0 +1,53 @@
+name: Ore Works Rust (prototipe, Windows 64-bit)
+
+# Migrasi Ore Works ke Rust + egui + wgpu (folder oreworks-rs/). Belum ikut Release resmi:
+# workflow ini hanya menguji dan membangun oreworks.exe + ow-render.exe sebagai ARTEFAK run
+# (Actions -> run ini -> Artifacts). Terpisah dari build-windows.yml supaya tidak memperlambat
+# build installer, dan hanya jalan bila oreworks-rs/ berubah.
+on:
+  push:
+    branches: [main]
+    paths: ["oreworks-rs/**", ".github/workflows/oreworks-rs.yml"]
+  pull_request:
+    paths: ["oreworks-rs/**", ".github/workflows/oreworks-rs.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: oreworks-rs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: oreworks-rs
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            oreworks-rs/target
+          key: owrs-${{ runner.os }}-${{ hashFiles('oreworks-rs/Cargo.lock') }}
+          restore-keys: owrs-${{ runner.os }}-
+      - name: Uji
+        run: cargo test --release --locked
+      - name: Bangun
+        run: cargo build --release --locked --bins
+      - name: Kemas
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item target/release/oreworks.exe, target/release/ow-render.exe, README.md out/
+          "OREWORKS_RS_VER=$v" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Get-ChildItem out | ForEach-Object { Write-Host ("{0} {1:N0} byte" -f $_.Name, $_.Length) }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oreworks-rs-${{ env.OREWORKS_RS_VER }}-windows-x64
+          path: oreworks-rs/out/*
+          retention-days: 30

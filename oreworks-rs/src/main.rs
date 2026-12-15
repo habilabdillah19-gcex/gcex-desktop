@@ -1,0 +1,638 @@
+//! Ore Works (Rust + egui + wgpu) — tahap 2: tata letak & UI/UX mengikuti Ore Works HTML,
+//! ortofoto, struktur, pemetaan, titik pick-up, arsip GIS, kampanye.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod tema;
+mod ui_atas;
+mod ui_kanan;
+mod ui_penampang;
+mod ui_pohon;
+mod ui_tabel;
+mod ui_viewport;
+
+use eframe::{egui, egui_wgpu};
+use egui::{Rect, Stroke};
+use oreworks::fmt_ribu;
+use oreworks::kamera::Kamera;
+use oreworks::medan::{Drape, Medan};
+use oreworks::model::{JenisPermukaan, Project};
+use oreworks::render3d::{GpuMesh, Renderer};
+use oreworks::scene::{self, GayaBor, MeshCpu};
+use oreworks::scene_lapangan::{self as sl, Gambar, Label};
+use oreworks::tin::{tin, Tin};
+use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
+use std::path::PathBuf;
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant};
+
+pub const VERSI: &str = env!("CARGO_PKG_VERSION");
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Kunci {
+    Permukaan(usize),
+    Wireframe(usize),
+    Dataset(usize),
+    Orto(usize),
+    Struktur(usize),
+    Fitur(usize),
+    Titik(usize),
+    Gis(usize),
+}
+
+pub enum Status {
+    Belum,
+    Proses,
+    Siap,
+    Gagal(String),
+}
+
+pub struct Item {
+    status: Status,
+    mesh: Vec<GpuMesh>,
+    garis: Option<GpuMesh>,
+    label: Vec<Label>,
+    info: String,
+    segitiga: usize,
+    batas: Option<(glam::Vec3, glam::Vec3)>,
+    lama: Duration,
+    sig: u64,
+}
+
+impl Item {
+    fn baru() -> Self {
+        Item { status: Status::Belum, mesh: Vec::new(), garis: None, label: Vec::new(), info: String::new(), segitiga: 0, batas: None, lama: Duration::ZERO, sig: 0 }
+    }
+}
+
+#[derive(Default)]
+struct Hasil {
+    mesh: Vec<MeshCpu>,
+    garis: Option<MeshCpu>,
+    label: Vec<Label>,
+    info: String,
+    gambar: Option<Gambar>,
+}
+
+enum Pesan {
+    Project { angkatan: u64, path: PathBuf, hasil: anyhow::Result<Project>, lama: Duration },
+    Mesh { angkatan: u64, kunci: Kunci, sig: u64, hasil: anyhow::Result<Hasil>, lama: Duration },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Pilihan {
+    Project,
+    Objek(Kunci),
+    Kampanye(usize),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TabVp {
+    Tiga,
+    Penampang,
+    Level,
+    Tabel,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TabKanan {
+    Properti,
+    Data,
+}
+
+/// TIN & medan per permukaan, dihitung sekali (dibagi antar thread).
+struct Cache {
+    tin: Vec<OnceLock<Result<Arc<Tin>, String>>>,
+    medan: Vec<OnceLock<Arc<Medan>>>,
+}
+
+impl Cache {
+    fn baru(n: usize) -> Cache {
+        Cache { tin: (0..n).map(|_| OnceLock::new()).collect(), medan: (0..n).map(|_| OnceLock::new()).collect() }
+    }
+    fn tin(&self, p: &Project, i: usize) -> anyhow::Result<Arc<Tin>> {
+        self.tin[i].get_or_init(|| tin(&p.permukaan[i], p.origin).map(Arc::new).map_err(|e| format!("{e:#}"))).clone().map_err(|e| anyhow::anyhow!(e))
+    }
+    fn medan(&self, p: &Project, i: usize) -> anyhow::Result<Arc<Medan>> {
+        let t = self.tin(p, i)?;
+        Ok(self.medan[i].get_or_init(|| Arc::new(Medan::baru(t))).clone())
+    }
+}
+
+#[derive(Clone)]
+struct Konteks {
+    gaya: GayaBor,
+    kp_on: Vec<bool>,
+    gc: bool,
+    pdh: bool,
+    drape: Vec<usize>,
+    maks_tex: u32,
+}
+
+pub struct App {
+    proj: Option<Arc<Project>>,
+    cache: Option<Arc<Cache>>,
+    path: Option<PathBuf>,
+    angkatan: u64,
+    on: HashMap<Kunci, bool>,
+    lapis: HashMap<&'static str, bool>,
+    kp_on: Vec<bool>,
+    kp_jumlah: Vec<usize>,
+    item: HashMap<Kunci, Item>,
+    tx: Sender<Pesan>,
+    rx: Receiver<Pesan>,
+    kam: Kamera,
+    r: Option<Renderer>,
+    tex: Option<egui::TextureId>,
+    kotor: bool,
+    pilih: Pilihan,
+    tab: TabKanan,
+    status: String,
+    pesan: String,
+    membuka: bool,
+    gaya: GayaBor,
+    garis_sumber: bool,
+    perlu_pas: bool,
+    cari: String,
+    lama_render: Duration,
+    tentang: bool,
+    label: bool,
+    legenda: bool,
+    panel_kiri: bool,
+    panel_kanan: bool,
+    buka: HashMap<String, bool>,
+    rect_vp: Rect,
+    minta_png: bool,
+    tab_vp: TabVp,
+    belah: bool,
+    pn: ui_penampang::StatePenampang,
+    tb: ui_tabel::StateTabel,
+    /// koordinat di bawah kursor (E, N, RL) bila diketahui
+    kursor: Option<[f64; 3]>,
+}
+
+const LAPIS: [(&str, bool); 8] = [("bor", true), ("gc", true), ("pdh", true), ("orto", true), ("str2", true), ("stp", true), ("fm", true), ("fmp", true)];
+
+impl App {
+    fn new(cc: &eframe::CreationContext<'_>, awal: Option<PathBuf>) -> Self {
+        tema::pasang(&cc.egui_ctx);
+        let (tx, rx) = channel();
+        let r = cc.wgpu_render_state.as_ref().map(|rs| {
+            let mut r = Renderer::new(&rs.device);
+            r.latar = [0.0, 0.0, 0.0, 0.0];
+            r
+        });
+        let mut a = App {
+            proj: None,
+            cache: None,
+            path: None,
+            angkatan: 0,
+            on: HashMap::new(),
+            lapis: LAPIS.iter().copied().collect(),
+            kp_on: Vec::new(),
+            kp_jumlah: Vec::new(),
+            item: HashMap::new(),
+            tx,
+            rx,
+            kam: Kamera::default(),
+            r,
+            tex: None,
+            kotor: true,
+            pilih: Pilihan::Project,
+            tab: TabKanan::Properti,
+            status: "Siap".into(),
+            pesan: "Belum ada pesan".into(),
+            membuka: false,
+            gaya: GayaBor::default(),
+            garis_sumber: false,
+            perlu_pas: false,
+            cari: String::new(),
+            lama_render: Duration::ZERO,
+            tentang: false,
+            label: true,
+            legenda: true,
+            panel_kiri: true,
+            panel_kanan: true,
+            buka: HashMap::new(),
+            rect_vp: Rect::NOTHING,
+            minta_png: false,
+            tab_vp: TabVp::Tiga,
+            belah: false,
+            pn: ui_penampang::StatePenampang::baru(Vec::new()),
+            tb: ui_tabel::StateTabel::default(),
+            kursor: None,
+        };
+        if let Some(p) = awal {
+            a.buka(p, &cc.egui_ctx);
+        }
+        a
+    }
+
+    fn buka(&mut self, path: PathBuf, ctx: &egui::Context) {
+        self.angkatan += 1;
+        let (angkatan, tx, ctx) = (self.angkatan, self.tx.clone(), ctx.clone());
+        self.membuka = true;
+        self.status = "Membuka…".into();
+        self.pesan = format!("Membuka {}", path.file_name().map(|s| s.to_string_lossy()).unwrap_or_default());
+        std::thread::spawn(move || {
+            let t0 = Instant::now();
+            let hasil = Project::buka(&path);
+            let _ = tx.send(Pesan::Project { angkatan, path, hasil, lama: t0.elapsed() });
+            ctx.request_repaint();
+        });
+    }
+
+    fn dialog_buka(&mut self, ctx: &egui::Context) {
+        if let Some(p) = rfd::FileDialog::new().set_title("Buka project Ore Works").add_filter("Project Ore Works", &["owproj"]).pick_file() {
+            self.buka(p, ctx);
+        }
+    }
+
+    fn pasang_project(&mut self, p: Project) {
+        self.on.clear();
+        self.item.clear();
+        let l = &p.lap;
+        let pasang = |on: &mut HashMap<Kunci, bool>, f: fn(usize) -> Kunci, v: Vec<bool>| {
+            for (i, b) in v.into_iter().enumerate() {
+                on.insert(f(i), b);
+            }
+        };
+        pasang(&mut self.on, Kunci::Permukaan, p.permukaan.iter().map(|s| s.on).collect());
+        pasang(&mut self.on, Kunci::Wireframe, p.wireframe.iter().map(|s| s.on).collect());
+        pasang(&mut self.on, Kunci::Dataset, p.dataset.iter().map(|s| s.on).collect());
+        pasang(&mut self.on, Kunci::Orto, l.orto.iter().map(|s| s.on).collect());
+        pasang(&mut self.on, Kunci::Struktur, l.struktur.iter().map(|s| s.on).collect());
+        pasang(&mut self.on, Kunci::Fitur, l.pemetaan.fitur.iter().map(|s| s.on).collect());
+        pasang(&mut self.on, Kunci::Titik, l.pemetaan.titik.iter().map(|s| s.on).collect());
+        pasang(&mut self.on, Kunci::Gis, l.gis.iter().map(|s| s.on).collect());
+        for (k, b) in LAPIS {
+            self.lapis.insert(k, l.ui.lapis(k, b));
+        }
+        self.label = l.ui.lapis("lab", true);
+        self.gaya = GayaBor { r_lubang: l.ui.angka("hrad", 0.5).max(0.05) as f32, r_collar: l.ui.angka("crad", 1.5).max(0.1) as f32, ..GayaBor::default() };
+        self.kam.ve = l.ui.angka("vx", 1.0).clamp(1.0, 3.0) as f32;
+        self.kp_on = l.kampanye.list.iter().map(|c| c.on).collect();
+        self.kp_jumlah = l
+            .kampanye
+            .list
+            .iter()
+            .map(|c| p.dataset.iter().filter(|d| !d.pemetaan).flat_map(|d| d.lubang.iter()).filter(|h| l.kampanye.anggota(c, h, 0)).count())
+            .collect();
+        self.cache = Some(Arc::new(Cache::baru(p.permukaan.len())));
+        self.pn = ui_penampang::StatePenampang::baru(l.penampang.clone());
+        self.tb = ui_tabel::StateTabel::default();
+        self.proj = Some(Arc::new(p));
+        self.pilih = Pilihan::Project;
+        self.perlu_pas = true;
+        self.kotor = true;
+    }
+
+    fn lp(&self, k: &str) -> bool {
+        *self.lapis.get(k).unwrap_or(&true)
+    }
+
+    fn on_(&self, k: Kunci) -> bool {
+        *self.on.get(&k).unwrap_or(&false)
+    }
+
+    /// apakah objek tampil (centang objek × lapisan induknya)
+    fn tampil(&self, k: Kunci) -> bool {
+        self.on_(k)
+            && match k {
+                Kunci::Dataset(_) => self.lp("bor"),
+                Kunci::Orto(_) => self.lp("orto"),
+                Kunci::Struktur(_) => self.lp("str2"),
+                Kunci::Fitur(_) => self.lp("fm"),
+                Kunci::Titik(_) => self.lp("fmp"),
+                _ => true,
+            }
+    }
+
+    fn konteks(&self) -> Konteks {
+        let drape = match &self.proj {
+            Some(p) => (0..p.permukaan.len()).filter(|&i| self.on_(Kunci::Permukaan(i))).collect(),
+            None => Vec::new(),
+        };
+        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192) }
+    }
+
+    /// tanda tangan masukan bangunan: bila berubah, objek dibangun ulang
+    fn sig(k: Kunci, kx: &Konteks) -> u64 {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        match k {
+            Kunci::Dataset(_) => {
+                kx.kp_on.hash(&mut h);
+                (kx.gc, kx.pdh, kx.gaya.r_lubang.to_bits(), kx.gaya.r_collar.to_bits()).hash(&mut h);
+            }
+            Kunci::Fitur(_) | Kunci::Gis(_) => kx.drape.hash(&mut h),
+            _ => {}
+        }
+        h.finish() | 1
+    }
+
+    /// Bangun objek yang tampil tetapi belum (atau perlu ulang) dibangun — di thread latar.
+    fn jadwalkan(&mut self, ctx: &egui::Context) {
+        let (Some(p), Some(cache)) = (self.proj.clone(), self.cache.clone()) else { return };
+        let kx = self.konteks();
+        let kunci: Vec<Kunci> = self.on.keys().copied().filter(|k| self.tampil(*k)).collect();
+        for k in kunci {
+            let sig = Self::sig(k, &kx);
+            let it = self.item.entry(k).or_insert_with(Item::baru);
+            let perlu = match it.status {
+                Status::Belum => true,
+                Status::Proses => false,
+                _ => it.sig != sig,
+            };
+            if !perlu {
+                continue;
+            }
+            it.status = Status::Proses;
+            it.sig = sig;
+            let (angkatan, tx, ctx, p, cache, kx) = (self.angkatan, self.tx.clone(), ctx.clone(), p.clone(), cache.clone(), kx.clone());
+            std::thread::spawn(move || {
+                let t0 = Instant::now();
+                let hasil = bangun(&p, &cache, k, &kx);
+                let _ = tx.send(Pesan::Mesh { angkatan, kunci: k, sig, hasil, lama: t0.elapsed() });
+                ctx.request_repaint();
+            });
+        }
+    }
+
+    fn terima(&mut self, frame: &eframe::Frame) {
+        while let Ok(m) = self.rx.try_recv() {
+            match m {
+                Pesan::Project { angkatan, path, hasil, lama } => {
+                    if angkatan != self.angkatan {
+                        continue;
+                    }
+                    self.membuka = false;
+                    match hasil {
+                        Ok(p) => {
+                            self.status = "Siap".into();
+                            self.pesan = format!("Project dibuka ({:.2} s)", lama.as_secs_f32());
+                            self.path = Some(path);
+                            self.pasang_project(p);
+                        }
+                        Err(e) => {
+                            self.status = "Gagal".into();
+                            self.pesan = format!("Gagal membuka project: {e:#}");
+                        }
+                    }
+                }
+                Pesan::Mesh { angkatan, kunci, sig, hasil, lama } => {
+                    if angkatan != self.angkatan {
+                        continue;
+                    }
+                    let (Some(rs), Some(r)) = (frame.wgpu_render_state(), self.r.as_ref()) else { continue };
+                    let it = self.item.entry(kunci).or_insert_with(Item::baru);
+                    if it.sig != sig {
+                        continue; // ada bangunan yang lebih baru
+                    }
+                    it.lama = lama;
+                    match hasil {
+                        Ok(h) => {
+                            let bind = h.gambar.as_ref().map(|g| r.unggah_tekstur(&rs.device, &rs.queue, g));
+                            it.segitiga = h.mesh.iter().map(|m| m.segitiga()).sum();
+                            it.batas = h.mesh.iter().filter(|m| !m.kosong()).fold(None, |b, m| {
+                                let (a, c) = (glam::Vec3::from(m.min), glam::Vec3::from(m.max));
+                                Some(match b {
+                                    None => (a, c),
+                                    Some((x, y)) => (x.min(a), y.max(c)),
+                                })
+                            });
+                            it.mesh = h.mesh.iter().filter(|m| !m.kosong()).map(|m| r.unggah(&rs.device, m, bind.as_ref())).collect();
+                            it.garis = h.garis.filter(|g| !g.kosong()).map(|g| r.unggah(&rs.device, &g, None));
+                            it.label = h.label;
+                            it.info = h.info;
+                            it.status = Status::Siap;
+                        }
+                        Err(e) => {
+                            it.mesh.clear();
+                            it.label.clear();
+                            it.status = Status::Gagal(format!("{e:#}"));
+                        }
+                    }
+                    self.kotor = true;
+                }
+            }
+        }
+    }
+
+    fn batas_tampil(&self) -> Option<(glam::Vec3, glam::Vec3)> {
+        let mut b: Option<(glam::Vec3, glam::Vec3)> = None;
+        for (k, it) in &self.item {
+            if matches!(k, Kunci::Gis(_)) || !self.tampil(*k) {
+                continue;
+            }
+            if let Some((a, c)) = it.batas {
+                b = Some(match b {
+                    None => (a, c),
+                    Some((x, y)) => (x.min(a), y.max(c)),
+                });
+            }
+        }
+        b
+    }
+
+    fn pas(&mut self) {
+        if let Some((a, b)) = self.batas_tampil() {
+            self.kam.pas(a, b);
+            self.kotor = true;
+        }
+    }
+
+    fn set_on(&mut self, k: Kunci, v: bool) {
+        self.on.insert(k, v);
+        // menyalakan objek juga menyalakan lapisan induknya (seperti versi HTML)
+        if v {
+            let l = match k {
+                Kunci::Dataset(_) => Some("bor"),
+                Kunci::Orto(_) => Some("orto"),
+                Kunci::Struktur(_) => Some("str2"),
+                Kunci::Fitur(_) => Some("fm"),
+                Kunci::Titik(_) => Some("fmp"),
+                _ => None,
+            };
+            if let Some(l) = l {
+                self.lapis.insert(l, true);
+            }
+        }
+        self.kotor = true;
+    }
+
+    fn set_lapis(&mut self, k: &'static str, v: bool) {
+        self.lapis.insert(k, v);
+        self.kotor = true;
+    }
+
+    fn sibuk(&self) -> usize {
+        self.item.values().filter(|i| matches!(i.status, Status::Proses)).count() + self.membuka as usize
+    }
+
+    fn pandang(&mut self, k: &str) {
+        self.kam.preset(k);
+        self.kotor = true;
+    }
+}
+
+pub fn bulat_skala(n: f32) -> f32 {
+    if n < 100.0 {
+        return n.round().max(1.0);
+    }
+    let k = 10f32.powi(n.log10().floor() as i32 - 1);
+    (n / k).round() * k
+}
+
+/// angka gaya Indonesia: ribuan "." desimal ","
+pub fn fmt_angka(v: f64, d: usize) -> String {
+    if !v.is_finite() {
+        return "—".into();
+    }
+    let s = format!("{:.*}", d, v.abs());
+    let (bulat, pecahan) = match s.split_once('.') {
+        Some((a, b)) => (a.to_string(), Some(b.to_string())),
+        None => (s.clone(), None),
+    };
+    let b: usize = bulat.parse().unwrap_or(0);
+    let mut o = if v < 0.0 && v.abs() >= 0.5 * 10f64.powi(-(d as i32)) { "-".to_string() } else { String::new() };
+    o += &fmt_ribu(b);
+    if let Some(p) = pecahan {
+        o.push(',');
+        o += &p;
+    }
+    o
+}
+
+/// Bangun mesh CPU satu objek (thread latar).
+fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<Hasil> {
+    let o = p.origin;
+    let drape = || -> anyhow::Result<Drape> {
+        let mut d = Drape::default();
+        for &i in &kx.drape {
+            let m = cache.medan(p, i)?;
+            if p.permukaan[i].jenis == JenisPermukaan::Topo {
+                d.topo.push(m)
+            } else {
+                d.pit.push(m)
+            }
+        }
+        Ok(d)
+    };
+    let dari = |h: sl::HasilLap| Hasil { mesh: h.mesh, garis: None, label: h.label, info: h.info, gambar: h.gambar };
+    Ok(match k {
+        Kunci::Permukaan(i) => {
+            let s = &p.permukaan[i];
+            let t = cache.tin(p, i)?;
+            Hasil {
+                info: format!("{} segitiga · RL {:.0}–{:.0}{}", fmt_ribu(t.t.len() / 3), t.z0, t.z1, if t.dimask { " · disaring poligon kontur" } else { "" }),
+                garis: Some(scene::mesh_garis_permukaan(s, o)),
+                mesh: vec![scene::mesh_permukaan(s, &t, o)],
+                ..Default::default()
+            }
+        }
+        Kunci::Wireframe(i) => {
+            let m = scene::mesh_wireframe(&p.wireframe[i], o);
+            Hasil { info: format!("{} segitiga", fmt_ribu(m.segitiga())), mesh: vec![m], ..Default::default() }
+        }
+        Kunci::Dataset(i) => {
+            let d = &p.dataset[i];
+            if d.pemetaan {
+                return Ok(Hasil { info: "data pemetaan (channel) — tampil lewat Pemetaan".into(), ..Default::default() });
+            }
+            let (gc, pdh) = (kx.gc, kx.pdh);
+            let saring = move |h: &oreworks::model::Lubang| if h.src == "EKS" { pdh } else { gc };
+            let (m, n) = scene::mesh_dataset(d, kx.gaya, &p.lap.kampanye, &kx.kp_on, &saring);
+            Hasil { info: format!("{} dari {} lubang tampil", fmt_ribu(n), fmt_ribu(d.lubang.len())), mesh: vec![m], ..Default::default() }
+        }
+        Kunci::Orto(i) => {
+            let or = &p.lap.orto[i];
+            let tg = p.permukaan.iter().position(|s| s.nm == or.target);
+            let tin_tg = match tg {
+                Some(j) => Some(cache.tin(p, j)?),
+                None => None,
+            };
+            let g = sl::dekode_orto(or, kx.maks_tex)?;
+            let target = match (tg, tin_tg.as_deref()) {
+                (Some(j), Some(t)) => Some((p.permukaan[j].nm.as_str(), t)),
+                _ => None,
+            };
+            let (m, info) = sl::mesh_orto(or, target, o)?;
+            Hasil { mesh: vec![m], info: format!("{info} · tekstur {}×{}", g.mips[0].0, g.mips[0].1), gambar: Some(g), ..Default::default() }
+        }
+        Kunci::Struktur(i) => dari(sl::mesh_struktur(&p.lap.struktur[i], o)),
+        Kunci::Fitur(i) => dari(sl::mesh_fitur(&p.lap.pemetaan, &p.lap.pemetaan.fitur[i], &drape()?, o)),
+        Kunci::Titik(i) => dari(sl::mesh_titik(&p.lap.pemetaan.titik[i], &p.lap.pemetaan.kode_titik(), o)),
+        Kunci::Gis(i) => dari(sl::mesh_gis(&p.lap.gis[i], &drape()?, o)),
+    })
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.terima(frame);
+        self.jadwalkan(&ctx);
+        if self.perlu_pas && self.batas_tampil().is_some() && self.sibuk() == 0 {
+            self.perlu_pas = false;
+            self.pas();
+        }
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::O)) {
+            self.dialog_buka(&ctx);
+        }
+        if let Some(p) = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).find(|p| !p.as_os_str().is_empty())) {
+            self.buka(p, &ctx);
+        }
+        let judul = format!("Ore Works — {}", self.proj.as_ref().map(|p| p.nama.as_str()).unwrap_or("Project baru"));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(judul));
+
+        egui::Panel::top("judul").frame(egui::Frame::new().fill(tema::GELAP).inner_margin(egui::Margin::symmetric(8, 3))).exact_size(32.0).show(ui, |ui| self.bilah_judul(ui));
+        egui::Panel::top("toolbar")
+            .frame(egui::Frame::new().fill(tema::TOOLBAR).inner_margin(egui::Margin::symmetric(6, 3)).stroke(Stroke::new(1.0, tema::GARIS)))
+            .exact_size(32.0)
+            .show(ui, |ui| self.toolbar(ui));
+        egui::Panel::bottom("status").frame(egui::Frame::new().fill(tema::GELAP)).exact_size(24.0).show(ui, |ui| self.bilah_status(ui));
+        if self.panel_kiri {
+            egui::Panel::left("pohon")
+                .frame(egui::Frame::new().fill(tema::PANEL).stroke(Stroke::new(1.0, tema::GARIS)))
+                .resizable(true)
+                .default_size(262.0)
+                .size_range(200.0..=480.0)
+                .show(ui, |ui| self.pohon(ui));
+        }
+        if self.panel_kanan {
+            egui::Panel::right("properti")
+                .frame(egui::Frame::new().fill(tema::PANEL).stroke(Stroke::new(1.0, tema::GARIS)))
+                .resizable(true)
+                .default_size(292.0)
+                .size_range(240.0..=560.0)
+                .show(ui, |ui| self.properti(ui));
+        }
+        egui::CentralPanel::no_frame().show(ui, |ui| self.viewport(ui, frame));
+        self.panel_legenda(&ctx);
+
+        if self.tentang {
+            egui::Window::new("Tentang Ore Works (Rust)").collapsible(false).resizable(false).open(&mut self.tentang).show(&ctx, |ui| {
+                ui.label(format!("Versi {VERSI} — tahap 3 migrasi dari Ore Works HTML."));
+                ui.label("Rust + egui (eframe) + wgpu. Membaca berkas .owproj versi HTML apa adanya.");
+                if let Some(rs) = frame.wgpu_render_state() {
+                    let i = rs.adapter.get_info();
+                    ui.label(format!("GPU: {} ({:?})", i.name, i.backend));
+                }
+            });
+        }
+        if self.sibuk() > 0 {
+            ctx.request_repaint_after(Duration::from_millis(100));
+        }
+    }
+}
+
+fn main() -> eframe::Result {
+    let awal = std::env::args().nth(1).map(PathBuf::from);
+    let opsi = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default().with_inner_size([1600.0, 920.0]).with_min_inner_size([1000.0, 600.0]).with_drag_and_drop(true).with_title("Ore Works"),
+        renderer: eframe::Renderer::Wgpu,
+        wgpu_options: egui_wgpu::WgpuConfiguration::default(),
+        ..Default::default()
+    };
+    eframe::run_native("Ore Works (Rust)", opsi, Box::new(move |cc| Ok(Box::new(App::new(cc, awal)))))
+}

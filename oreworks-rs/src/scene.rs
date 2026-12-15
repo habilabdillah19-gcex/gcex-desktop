@@ -1,0 +1,206 @@
+//! Mesh di CPU (siap diunggah ke GPU), dibangun dari model data.
+//! Koordinat: x = E, y = N, z = RL, relatif terhadap origin project (meter, f32).
+
+use crate::lapangan::SetKampanye;
+use crate::model::{Dataset, Permukaan, Wireframe};
+use crate::tin::Tin;
+use crate::warna::{warna_elev, warna_segmen};
+use bytemuck::{Pod, Zeroable};
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+pub struct Vertex {
+    pub pos: [f32; 3],
+    pub col: [f32; 4],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Topologi {
+    Segitiga,
+    Garis,
+    /// titik layar (billboard) dengan ukuran tetap dalam piksel
+    Titik,
+}
+
+#[derive(Clone, Debug)]
+pub struct MeshCpu {
+    pub v: Vec<Vertex>,
+    pub i: Vec<u32>,
+    pub topo: Topologi,
+    pub transparan: bool,
+    pub min: [f32; 3],
+    pub max: [f32; 3],
+    /// koordinat tekstur per verteks (kosong = tanpa tekstur)
+    pub uv: Vec<[f32; 2]>,
+    /// geser kedalaman ke depan (polygonOffset): untuk ortofoto / isian di atas permukaan
+    pub bias: bool,
+    /// tanpa pencahayaan (MeshBasicMaterial)
+    pub datar: bool,
+    /// ukuran titik (px) dan gaya (0 = bulat polos, 1 = bulat bercincin gelap)
+    pub ukuran_titik: f32,
+    pub gaya_titik: f32,
+}
+
+impl MeshCpu {
+    pub fn baru(topo: Topologi, transparan: bool) -> Self {
+        MeshCpu { v: Vec::new(), i: Vec::new(), topo, transparan, min: [f32::MAX; 3], max: [f32::MIN; 3], uv: Vec::new(), bias: false, datar: false, ukuran_titik: 6.0, gaya_titik: 0.0 }
+    }
+    pub fn hitung_batas(&mut self) {
+        for v in &self.v {
+            for k in 0..3 {
+                self.min[k] = self.min[k].min(v.pos[k]);
+                self.max[k] = self.max[k].max(v.pos[k]);
+            }
+        }
+    }
+    pub fn segitiga(&self) -> usize {
+        match self.topo {
+            Topologi::Segitiga => self.i.len() / 3,
+            _ => 0,
+        }
+    }
+    pub fn kosong(&self) -> bool {
+        match self.topo {
+            Topologi::Titik => self.v.is_empty(),
+            _ => self.i.is_empty(),
+        }
+    }
+}
+
+pub fn rgb(c: [u8; 3]) -> [f32; 3] {
+    c.map(|x| x as f32 / 255.0)
+}
+
+/// Permukaan: segitiga TIN + (terpisah) garis sumber.
+pub fn mesh_permukaan(s: &Permukaan, t: &Tin, origin: [f64; 3]) -> MeshCpu {
+    let mut m = MeshCpu::baru(Topologi::Segitiga, s.opasitas < 0.999);
+    let zr = (t.z1 - t.z0).max(1.0);
+    let w = rgb(s.warna);
+    m.v = (0..t.x.len())
+        .map(|i| {
+            let c = if s.warna_elev { warna_elev((t.z[i] - t.z0) / zr) } else { w };
+            Vertex {
+                pos: [(t.x[i] - origin[0]) as f32, (t.y[i] - origin[1]) as f32, (t.z[i] - origin[2]) as f32],
+                col: [c[0], c[1], c[2], s.opasitas],
+            }
+        })
+        .collect();
+    m.i = t.t.clone();
+    m.hitung_batas();
+    m
+}
+
+pub fn mesh_garis_permukaan(s: &Permukaan, origin: [f64; 3]) -> MeshCpu {
+    let mut m = MeshCpu::baru(Topologi::Garis, false);
+    let c = rgb(s.jenis.warna_garis());
+    for l in &s.garis {
+        let b = m.v.len() as u32;
+        for q in l {
+            m.v.push(Vertex {
+                pos: [(q[0] - origin[0]) as f32, (q[1] - origin[1]) as f32, (q[2] - origin[2]) as f32 + 0.05],
+                col: [c[0], c[1], c[2], 1.0],
+            });
+        }
+        for k in 1..l.len() as u32 {
+            m.i.extend([b + k - 1, b + k]);
+        }
+    }
+    m.hitung_batas();
+    m
+}
+
+pub fn mesh_wireframe(w: &Wireframe, origin: [f64; 3]) -> MeshCpu {
+    let mut m = MeshCpu::baru(Topologi::Segitiga, w.opasitas < 0.999);
+    let c = rgb(w.warna);
+    m.v = w
+        .v
+        .chunks_exact(3)
+        .map(|p| Vertex {
+            pos: [(p[0] - origin[0]) as f32, (p[1] - origin[1]) as f32, (p[2] - origin[2]) as f32],
+            col: [c[0], c[1], c[2], w.opasitas],
+        })
+        .collect();
+    let n = m.v.len() as u32;
+    // buang segitiga yang merujuk verteks di luar larik (berkas rusak)
+    m.i = w.t.chunks_exact(3).filter(|t| t.iter().all(|&x| x < n)).flatten().copied().collect();
+    m.hitung_batas();
+    m
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct GayaBor {
+    /// jari-jari tabung lintasan (m)
+    pub r_lubang: f32,
+    /// jari-jari bola collar (m)
+    pub r_collar: f32,
+    pub sisi: u32,
+}
+
+impl Default for GayaBor {
+    fn default() -> Self {
+        GayaBor { r_lubang: 0.5, r_collar: 1.5, sisi: 6 }
+    }
+}
+
+pub fn tabung(m: &mut MeshCpu, a: [f32; 3], b: [f32; 3], r: f32, sisi: u32, col: [f32; 4]) {
+    let d = glam::Vec3::from(b) - glam::Vec3::from(a);
+    if d.length_squared() < 1e-8 {
+        return;
+    }
+    let d = d.normalize();
+    let ref_ = if d.z.abs() < 0.9 { glam::Vec3::Z } else { glam::Vec3::X };
+    let u = d.cross(ref_).normalize();
+    let v = d.cross(u);
+    let b0 = m.v.len() as u32;
+    for k in 0..sisi {
+        let t = k as f32 / sisi as f32 * std::f32::consts::TAU;
+        let o = (u * t.cos() + v * t.sin()) * r;
+        m.v.push(Vertex { pos: (glam::Vec3::from(a) + o).into(), col });
+        m.v.push(Vertex { pos: (glam::Vec3::from(b) + o).into(), col });
+    }
+    for k in 0..sisi {
+        let (p, q) = (b0 + 2 * k, b0 + 2 * ((k + 1) % sisi));
+        m.i.extend([p, q, p + 1, q, q + 1, p + 1]);
+    }
+}
+
+pub fn bola(m: &mut MeshCpu, c: [f32; 3], r: f32, col: [f32; 4]) {
+    // oktahedron dibagi sekali (32 segitiga): cukup halus untuk penanda collar
+    let ax = [[1., 0., 0.], [-1., 0., 0.], [0., 1., 0.], [0., -1., 0.], [0., 0., 1.], [0., 0., -1.]].map(glam::Vec3::from);
+    let faces = [(0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5)];
+    let pc = glam::Vec3::from(c);
+    for (a, b, d) in faces {
+        let (a, b, d) = (ax[a], ax[b], ax[d]);
+        let (ab, bd, da) = ((a + b).normalize(), (b + d).normalize(), (d + a).normalize());
+        for [p, q, s] in [[a, ab, da], [ab, b, bd], [da, bd, d], [ab, bd, da]] {
+            let b0 = m.v.len() as u32;
+            for x in [p, q, s] {
+                m.v.push(Vertex { pos: (pc + x * r).into(), col });
+            }
+            m.i.extend([b0, b0 + 1, b0 + 2]);
+        }
+    }
+}
+
+/// Lubang bor satu dataset: tabung per segmen diwarnai Au + bola collar.
+/// Hanya lubang milik kampanye yang menyala; warna collar menurut mode KP.cw.
+pub fn mesh_dataset(d: &Dataset, g: GayaBor, kp: &SetKampanye, kp_on: &[bool], saring: &dyn Fn(&crate::model::Lubang) -> bool) -> (MeshCpu, usize) {
+    let mut m = MeshCpu::baru(Topologi::Segitiga, false);
+    let mut n = 0;
+    for h in &d.lubang {
+        if h.p.len() < 2 || !saring(h) || !kp.tampil(h, kp_on) {
+            continue;
+        }
+        n += 1;
+        for (k, w) in h.p.windows(2).enumerate() {
+            let c = warna_segmen(h.au.get(k).copied().unwrap_or(f64::NAN), &h.src);
+            let f = |p: [f64; 3]| [p[0] as f32, p[1] as f32, p[2] as f32];
+            tabung(&mut m, f(w[0]), f(w[1]), g.r_lubang, g.sisi, [c[0], c[1], c[2], 1.0]);
+        }
+        let c = rgb(kp.warna_collar(h, kp_on));
+        let p = h.p[0];
+        bola(&mut m, [p[0] as f32, p[1] as f32, p[2] as f32], g.r_collar, [c[0], c[1], c[2], 1.0]);
+    }
+    m.hitung_batas();
+    (m, n)
+}
