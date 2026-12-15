@@ -6501,3 +6501,11 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - **Buka project lebih cepat:** wireframe, kontur, permukaan dan ortofoto yang tersembunyi baru dibangun saat dinyalakan.
 - **Perbaikan:** aplikasi tidak lagi membeku ("Not Responding") saat membuka project / demo / project baru bila ukuran tulisan bukan 100 % dan legenda 3D berada di pojok kiri-atas.
 
+## 373. Pit Studio 0.1.38 — tampilan Solid blok strip, animasi alat, laporan block model di bawah topografi
+
+- **Jadwal → tampilan Solid**: blok strip ditampilkan sebagai balok padat berwarna periode; alat muat (loader) dan angkut (hauler) bergerak mengikuti urutan tambang.
+- Saat **model penambangan = blok yang dipilih**, topografi dan lantai pit menjadi tembus pandang dan tidak menghalangi klik: blok yang tertutup topografi tetap bisa dipilih.
+- **Laporan block model** kini bisa dibuat tanpa desain pit: semua blok **di bawah topografi**, atau di bawah topografi **di dalam / di luar batas poligon** pit. Aturannya sama dengan Surpac / GC-Ex Block Model: pusat blok di bawah topografi dihitung, blok di luar cakupan topografi tidak dilaporkan, SG 0 tetap 0.
+- **Jadwal otomatis** memakai strategi **Kejar ore** sebagai bawaan (strategi lama: *Titik muat dinamis*; baru: Pusat / Tepi). Kuncian **Grade** tidak lagi berhenti di awal jadwal karena periode pengupasan, dan kadar periode akhir tidak lagi melonjak.
+- **Optimasi pit shell**: shell bersarang (Revenue Factor), lereng dari data geoteknik, biaya tambang per kedalaman, desain dari lantai shell atau sebagai pushback.
+- Project lama tetap terbuka seperti biasa.

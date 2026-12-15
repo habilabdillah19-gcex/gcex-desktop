@@ -34,7 +34,7 @@ try{DMCH.push({id:'W',nm:'Optimasi pit shell: poligon area, parameter, tabel she
  await dmCap(S+' 10','Bila area rugi','Biaya tambang dinaikkan ekstrem: shell tidak dibentuk, Pit Studio menyebut penyebab & saran.');dmWin('edw7');await dmIsi('pshmn','400');await dmClick('#pshgo');await tunggu();lihat('pshres');await dW(500);await dmPoint('#pshres .warn');await dW(2600);
  await dmCap(S+' 10','Kembali ke biaya normal','Biaya tambang 3 USD/t, hitung ulang.');await dmIsi('pshmn','3');await dmClick('#pshgo');await tunggu();
  /* 11. jadikan desain */
- if(!$('pshds').disabled){await dmCap(S+' 11','Jadikan desain','Lantai shell → Perdalam, dinding shell → Push Back; bench, berm & jalan memakai geoteknik aktif.');lihat('pshds');await dW(400);await dmClick('#pshds');await dW(1200);dmWin('edw7');lihat('pshdr');await dW(500);await dmPoint('#pshdr');
+ if(!$('pshds').disabled){await dmCap(S+' 11','Jadikan desain','Lantai shell menjadi dasar pit final; bench, berm & jalan dibangun ke atas sampai topografi.');lihat('pshds');await dW(400);await dmClick('#pshds');await dW(1200);dmWin('edw7');lihat('pshdr');await dW(500);await dmPoint('#pshdr');
   await dmCap(S+' 11','Desain vs shell','Ore, SR dan nilai desain dibandingkan dengan shell optimumnya.');await dW(1800);
   await dmCap(S+' 11','Ekspor shell STR/DTM','Permukaan shell + outline crest & lantai untuk Surpac, dengan cek volume (< 1%).');lihat('pshex');await dW(400);await dmPoint('#pshex');dmRip();pshEksporUI(false);await dW(600);lihat('pshxr');await dmPoint('#pshxr');await dW(1800);
   /* 12. hasil */

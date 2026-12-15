@@ -12,7 +12,7 @@ Kasus:
   5. Ortofoto PNG + world file: posisi & ukuran benar.
   6. Simpan -> buka project identik (topo, catchment + nama yang diganti, warna garis, ortofoto).
   7. Jadwal otomatis (demo bab O): dasar menjadwalkan semua blok; kuncian Grade tidak memperburuk;
-     kuncian oksida / sulfida berjalan; pola loading dari Utara vs Selatan membalik urutan.
+     kuncian oksida / sulfida berjalan; pola loading dari Utara vs Selatan membalik urutan (strategi Titik muat dinamis).
   8. Jendela mengambang tidak keluar dari area 3D (1280x700 dan 1650x910).
   9. Berkas masukan aneh (kosong / biner / NaN / koordinat 1e300 / DXF terpotong) di 6 form impor: ditolak dengan pesan
      jelas, tanpa galat, halaman tetap hidup, topografi tidak bertambah                    (bug 0.1.22: 1e300 → geometri NaN).
@@ -22,6 +22,14 @@ Kasus:
  12. Cadangan otomatis: 3 versi terakhir, tanpa duplikat, Pulihkan, ikut saat Simpan        (fitur 0.1.23).
  13. Demo bab V (mode video, caption ringkas): berjalan sampai selesai, isian diketik huruf per huruf, dan TIDAK
      mengubah cadangan / log galat / warna milik pengguna                                     (fitur 0.1.25).
+ 14-20. Tombol Demo, optimasi pit shell (permukaan / garis hitam, desain dari lantai shell & pushback), kuncian Grade di 4
+     tanggal mulai, ekspor shell, tampilan Industri, kartu demo, skala warna kadar.
+     (bug 0.1.30–0.1.37: kuncian Grade + strategi Kejar ore berhenti di periode ke-2 — periode kupas berisi serpihan ore
+     kadar rendah dihitung meleset dan sasaran tengah rentang menumpuk ore kaya di akhir; diperbaiki 0.1.38.)
+ 21. Tampilan Solid blok strip: tutupan topografi / lantai pit tidak ikut mesh pilih, Klik blok di 3D mengenai blok
+     (tutupan tembus pandang saat memilih)                                                    (fitur 0.1.38).
+ 22. Laporan block model tanpa desain (di bawah topografi) + batas poligon: sama dengan hitung ulang terpisah (pusat blok,
+     di luar DTM tidak dilaporkan), dalam + luar poligon = total, cara desain tetap jalan     (fitur 0.1.38).
 Pakai : python tools/uji/uji_regresi_ps.py [--html path/ke/index.html] [--cepat]   (--cepat = lewati kasus 7)
 Keluar: 0 bila semua LULUS, 1 bila ada yang GAGAL. Tambahkan kasus setiap perbaikan bug / fitur baru Pit Studio.
 """
@@ -234,7 +242,9 @@ async def k7_jadwal(ctx):
     gr = await pg.evaluate(AP, {'tg': {'lock': 'grade', 'gmin': lo, 'gmax': hi}})
     dalam = lambda g: sum(1 for x in g if x is not None and lo * 0.98 <= x <= hi * 1.02)
     ox = await pg.evaluate(AP, {'tg': {'lock': 'oks', 'sulf': 30, 'sulftol': 10}})
-    u = await pg.evaluate(AP, {'sq': {'dir': '0'}}); s = await pg.evaluate(AP, {'sq': {'dir': '180'}})
+    # pola loading dari arah = aturan strategi Titik muat dinamis ('lama'); sejak 0.1.30 strategi bawaan Kejar ore mengurutkan menurut jarak
+    # ke zona ore (arah hanya pemecah seri), jadi pembalikan urutan diuji pada strategi 'lama'. Kuncian di atas memakai strategi bawaan.
+    u = await pg.evaluate(AP, {'sq': {'dir': '0', 'str': 'lama'}}); s = await pg.evaluate(AP, {'sq': {'dir': '180', 'str': 'lama'}})
     balik = max(abs(u['corS'] - s['corS']), abs(u['corB'] - s['corB'])) > 0.5
     ok = (not d['err'] and d['left'] == 0 and not gr['err'] and dalam(gr['g']) >= dalam(d['g']) and not ox['err'] and 'sulfida' in ox['sum']
           and not u['err'] and not s['err'] and balik and 'Utara' in u['sum'] and not er)
@@ -495,12 +505,18 @@ async def k15_pit_shell(ctx):
     # 2. untung: kandidat terbaik = nilai terbesar dengan SR < batas; lalu shell -> desain (perdalam + push back)
     await pg.evaluate("()=>__PS3.shell.set({pshmn:3})")
     s = await pg.evaluate('()=>__PS3.shell.run()'); b = s['kand'][s['best']] if s['best'] >= 0 else None
+    # 0.1.30: permukaan pit shell (warna = nilai) menggantikan garis tangga hitam; garis hitam kembali bila permukaan dimatikan
+    await pg.evaluate("()=>{const e=document.getElementById('pshvw');e.checked=false;e.onchange&&e.onchange();}"); await pg.wait_for_timeout(300)
     garis_shell = await pg.evaluate('()=>__PS3.warnaKadar && __PS3.warnaKadar.shell()')
     terbaik = b is not None and all(b['val'] >= x['val'] - 1e-6 for x in s['kand'] if x['ore'] > 0 and x['sr'] < 4)
+    # 0.1.30: cara bawaan = pit final dibangun dari lantai shell ('bawah'); cara lama pushback + pendalaman tetap tersedia ('push')
     d = await pg.evaluate('()=>__PS3.shell.design()')
-    ok = (rugi_ok and terbaik and garis_shell == ['#111111', 1] and b['g'] > 2.9 and (d['deep'] or d['push']) and d['eval']['ore'] > 0.5 * b['ore'] and not er)
+    await pg.evaluate("()=>{const e=document.getElementById('pshdm');e.value='push';e.dispatchEvent(new Event('change'));}")
+    d2 = await pg.evaluate('()=>__PS3.shell.design()')
+    ok = (rugi_ok and terbaik and garis_shell == ['#111111', 1] and b['g'] > 2.9 and d.get('ulang') and d['eval']['ore'] > 0.5 * b['ore']
+          and (d2.get('deep') or d2.get('push')) and d2['eval']['ore'] > 0.5 * b['ore'] and not er)
     await pg.close()
-    return ok, {'rugi': rugi_ok, 'kandidat_terbaik': b and {k: b[k] for k in ('rl', 'n', 'ore', 'g', 'sr', 'val')}, 'desain': d, 'garis_shell': garis_shell, 'galat': er[:2]}
+    return ok, {'rugi': rugi_ok, 'kandidat_terbaik': b and {k: b[k] for k in ('rl', 'n', 'ore', 'g', 'sr', 'val')}, 'desain_lantai': d, 'desain_pushback': d2, 'garis_shell': garis_shell, 'galat': er[:2]}
 
 
 async def k16_kunci_grade_tanggal(ctx):
@@ -556,6 +572,62 @@ async def k17_shell_ekspor_project(ctx):
     return ok, {'ekspor': {k: x[k] for k in ('nPt', 'nTri', 'dv', 'crest', 'lantai')}, 'indeks_ok': idx_ok, 'pulih': pulih_ok, 'galat': (er + er2)[:2]}
 
 
+async def siap_jadwal(ctx):
+    pg, er = await buka(ctx)
+    await pg.evaluate('()=>{__PS3.demo.spd(8);void __PS3.demo.play(14,15);}')
+    if not await tunggu(pg, "()=>!!document.getElementById('apsum')&&!!(window.__PS3.ap&&__PS3.ap.res())", 600):
+        return pg, er, False
+    await pg.evaluate('()=>{try{__PS3.demo.spd(0);}catch(_){}}'); await pg.wait_for_timeout(1500)
+    return pg, er, True
+
+
+async def k21_solid_klik(ctx):
+    """Fitur 0.1.38: tampilan Solid blok strip mining. Tutupan topografi di luar strip & lantai pit TIDAK boleh ikut mesh yang dipilih
+    (dulu klik pada tutupan = tidak ada blok, blok di belakangnya tidak bisa dipilih); saat Klik blok aktif tutupan tembus pandang."""
+    pg, er, ok0 = await siap_jadwal(ctx)
+    if not ok0 or not await pg.evaluate('()=>!!(window.__PS3&&__PS3.solid)'):
+        await pg.close(); return False, {'alasan': 'jadwal demo / modul solid tidak siap', 'galat': er[:3]}
+    vw = await pg.evaluate("()=>__PS3.solid.vw('solid')"); await pg.wait_for_timeout(600)
+    await pg.evaluate('()=>__PS3.solid.pick(true)'); await pg.wait_for_timeout(600)
+    s = await pg.evaluate('()=>__PS3.solid.stat()')
+    pt = await pg.evaluate('()=>__PS3.solid.titik()'); q0 = s['q'] if s else 0
+    if pt:
+        await pg.mouse.move(pt[0], pt[1]); await pg.mouse.down(); await pg.mouse.up(); await pg.wait_for_timeout(600)
+    s2 = await pg.evaluate('()=>__PS3.solid.stat()')
+    await pg.evaluate('()=>__PS3.solid.pick(false)'); await pg.wait_for_timeout(400)
+    s3 = await pg.evaluate('()=>__PS3.solid.stat()')
+    ok = (vw == 'solid' and s and s['bad'] == 0 and s['ok'] == s['tri'] and s['fill'] and s['fillOp'] < 0.5 and s['fillDW'] is False and s['hit'] > 50
+          and pt is not None and s2['q'] == q0 + 1 and s3['fillOp'] == 1 and not er)
+    await pg.close()
+    return ok, {'vw': vw, 'pilih': s, 'klik_antrean': [q0, s2 and s2['q']], 'lepas': s3 and {k: s3[k] for k in ('fillOp', 'fillDW')}, 'galat': er[:3]}
+
+
+async def k22_laporan_bm_topo(ctx):
+    """Fitur 0.1.38: laporan block model TANPA desain (di bawah topografi) + batas poligon, aturan Surpac / GC-Ex Block Model:
+    pusat blok <= TIN topografi, blok di luar cakupan DTM tidak dilaporkan, poligon dinilai dari pusat blok (dalam + luar = total)."""
+    pg, er, ok0 = await siap_jadwal(ctx)
+    if not ok0 or not await pg.evaluate('()=>!!(window.__PS3&&__PS3.bmTopo&&__PS3.bmTopo.file())'):
+        await pg.close(); return False, {'alasan': 'block model demo / modul laporan topo tidak siap', 'galat': er[:3]}
+    await pg.evaluate('()=>__PS3.bmTopo.open()')
+    a = await pg.evaluate("()=>__PS3.bmTopo.run({md:'topo'})")
+    c = await pg.evaluate('()=>__PS3.bmTopo.cek(null)')
+    T = await pg.evaluate('()=>__PS3.bmTopo.topo()')
+    cx, cy, h = (T['x0'] + T['x1']) / 2, (T['y0'] + T['y1']) / 2, min(T['x1'] - T['x0'], T['y1'] - T['y0']) / 6
+    poly = [[cx - h, cy - h], [cx + h, cy - h], [cx + h, cy + h], [cx - h, cy + h]]
+    di = await pg.evaluate("(p)=>__PS3.bmTopo.run({md:'topo',poly:p})", poly)
+    lu = await pg.evaluate("(p)=>__PS3.bmTopo.run({md:'topo',poly:p,out:true})", poly)
+    cd = await pg.evaluate('(p)=>__PS3.bmTopo.cek(p)', poly)
+    pr = await pg.evaluate("()=>__PS3.bmTopo.run({md:'topo',rule:'prop'})")
+    de = await pg.evaluate("()=>__PS3.bmTopo.run({md:'des'})")
+    dekat = lambda x, y: abs(x - y) <= 1e-6 * max(1.0, abs(x), abs(y))
+    ok = (not a.get('err') and a['topo'] and c and a['nIn'] == c['n'] and dekat(a['vol'], c['vol']) and c['ext'] > 0 and 'di luar cakupan DTM' in a['sum']
+          and not di.get('err') and not lu.get('err') and di['nIn'] == cd['n'] and di['nIn'] + lu['nIn'] == a['nIn'] and dekat(di['ton'] + lu['ton'], a['ton'])
+          and not pr.get('err') and abs(pr['vol'] - a['vol']) / a['vol'] < 0.02 and not de.get('err') and not de['topo'] and 0 < de['nIn'] < a['nIn'] and not er)
+    await pg.close()
+    return ok, {'topo': {k: a.get(k) for k in ('nIn', 'vol', 'ton', 'err')}, 'cek': c, 'poligon_dalam_luar': [di.get('nIn'), lu.get('nIn'), cd and cd['n']],
+                'proporsional_vol': pr.get('vol'), 'desain_nIn': de.get('nIn'), 'galat': er[:3]}
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
     TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
@@ -580,7 +652,9 @@ async def main():
                   ('17 optimasi pit shell: ekspor STR/DTM + outline, cek volume, simpan -> buka project', lambda: k17_shell_ekspor_project(ctx)),
                   ('18 tampilan Industri + aksesibilitas: tree keyboard, label, skala 150 %, kurangi gerakan, logo putih', lambda: k18_tampilan_akses(ctx)),
                   ('19 kartu demo ringkas di area 3D kosong + kamus EN/ES/SU teks baru', lambda: k19_kartu_demo_kamus(ctx)),
-                  ('20 skala warna kadar viridis/cividis, waste abu, angka tabel rata kanan mono', lambda: k20_skala_warna_kadar(ctx))]
+                  ('20 skala warna kadar viridis/cividis, waste abu, angka tabel rata kanan mono', lambda: k20_skala_warna_kadar(ctx)),
+                  ('21 tampilan Solid: klik blok tidak terhalang tutupan topografi', lambda: k21_solid_klik(ctx)),
+                  ('22 laporan block model di bawah topografi + batas poligon (aturan Surpac)', lambda: k22_laporan_bm_topo(ctx))]
         for nm, fn in jalur:
             try:
                 r = await fn()

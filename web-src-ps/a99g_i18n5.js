@@ -8,7 +8,7 @@
 "poligon area":["area polygon","polígono de área","poligon wewengkon"],
 "yang boleh diperluas, isi ekonomi & geometri, lalu":["that may be expanded, fill in economics & geometry, then","que se puede ampliar, complete economía y geometría y luego","anu meunang dilegaan, eusian ékonomi & géométri, tuluy"],
 "Hitung shell":["Compute shell","Calcular shell","Itung shell"],
-"(block model dari menu Impor → Block model, topografi aktif). Blok di dalam pit eksisting dianggap sudah tergali (nilai 0). Shell = batas ekonomi,":["(block model from Import → Block model, active topography). Blocks inside the existing pit count as already mined (value 0). Shell = economic limit,","(modelo de bloques desde Importar → Block model, topografía activa). Los bloques dentro del pit existente se consideran ya excavados (valor 0). Shell = límite económico,","(block model tina menu Impor → Block model, topografi aktif). Blok di jero pit nu aya dianggap geus kagali (nilai 0). Shell = wates ékonomi,"],
+"(block model dari menu Impor → Block model, topografi aktif). Mode Pushback: blok di dalam pit eksisting dianggap sudah tergali (nilai 0). Mode Kaji ulang: sisa pit final di bawah topografi as-built dinilai ulang, jadi pit bisa mengecil. Shell = batas ekonomi,":["(block model from Import → Block model, active topography). Pushback mode: blocks inside the existing pit count as already mined (value 0). Review mode: the remaining final pit below the as-built topography is re-valued, so the pit can shrink. Shell = economic limit,","(modelo de bloques desde Importar → Block model, topografía activa). Modo pushback: los bloques dentro del pit existente se consideran ya excavados (valor 0). Modo revisión: el resto del pit final bajo la topografía as-built se revalúa, así que el pit puede reducirse. Shell = límite económico,","(block model tina menu Impor → Block model, topografi aktif). Mode pushback: blok di jero pit nu aya dianggap geus kagali (nilai 0). Mode kaji ulang: sésa pit final di handapeun topografi as-built dinilai deui, jadi pit bisa ngaleutikan. Shell = wates ékonomi,"],
 "bukan desain":["not a design","no un diseño","lain desain"],
 "Jadikan desain":["Make design","Convertir en diseño","Jadikeun desain"],
 "meneruskannya ke Push Back + Perdalam sehingga menjadi string bench, berm & jalan.":["passes it to Push Back + Deepen so it becomes bench, berm & road strings.","lo pasa a Push Back + Profundizar para obtener strings de banco, berma y rampa.","neruskeun ka Push Back + Perdalam nepi ka jadi string bench, berm & jalan."],
@@ -90,6 +90,18 @@
 "Terbesar · 150%":["Largest · 150%","Máximo · 150%","Pangbadagna · 150%"],
 "Kurangi gerakan":["Reduce motion","Reducir movimiento","Kurangan gerakan"],
 "Matikan animasi dan gerak kursor demo (berguna untuk mata yang mudah lelah / pusing)":["Turn off animations and demo cursor motion (helps eyes that tire easily / dizziness)","Desactiva animaciones y el movimiento del cursor de la demo (útil si la vista se cansa o hay mareo)","Pareuman animasi jeung gerak kursor démo (mangpaat pikeun panon nu gampang capé / lieur)"],
+"Pushback + pendalaman: pit final dianggap sudah tergali, shell hanya bisa membesar. Kaji ulang: hanya blok di atas topografi as-built yang tergali; sisa pit final dinilai ulang dengan block model terbaru, jadi shell bisa mengecil (shrinkage) maupun membesar":["Pushback + deepening: the final pit counts as mined, the shell can only grow. Review: only blocks above the as-built topography are mined; the remaining final pit is re-valued with the latest block model, so the shell can shrink (shrinkage) or grow","Pushback + profundización: el pit final cuenta como excavado, el shell solo puede crecer. Revisión: solo los bloques sobre la topografía as-built están excavados; el resto del pit final se revalúa con el modelo de bloques más reciente, así que el shell puede reducirse o crecer","Pushback + pendalaman: pit final dianggap geus kagali, shell ngan bisa ngagedéan. Kaji ulang: ngan blok di luhur topografi as-built nu kagali; sésa pit final dinilai deui ku block model panganyarna, jadi shell bisa ngaleutikan atawa ngagedéan"],
+"⇲ Jadikan desain baru (dari lantai shell)":["⇲ Make new design (from shell floor)","⇲ Crear diseño nuevo (desde el piso del shell)","⇲ Jadikeun desain anyar (tina lanté shell)"],
+"Mode":["Mode","Modo","Mode"],
+"Pushback + pendalaman":["Pushback + deepening","Pushback + profundización","Pushback + pendalaman"],
+"Kaji ulang pit final (bisa mengecil)":["Review final pit (can shrink)","Revisar pit final (puede reducirse)","Kaji ulang pit final (bisa ngaleutikan)"],
+"Pit final vs shell (sisa di bawah topografi as-built)":["Final pit vs shell (remaining below as-built topography)","Pit final vs shell (resto bajo la topografía as-built)","Pit final vs shell (sésa di handapeun topografi as-built)"],
+"Bagian":["Part","Parte","Bagian"],
+"Sisa pit final":["Remaining final pit","Resto del pit final","Sésa pit final"],
+"Shell terpilih":["Selected shell","Shell seleccionado","Shell kapilih"],
+"Tanpa shell":["No shell","Sin shell","Tanpa shell"],
+"Dipangkas (final − shell)":["Cut back (final − shell)","Recortado (final − shell)","Dipangkas (final − shell)"],
+"Ditambah (shell − final)":["Added (shell − final)","Añadido (shell − final)","Ditambahan (shell − final)"],
 "Project Tree":["Project Tree","Árbol del proyecto","Project Tree"]
 };
 for(let i=1;i<=20;i++)N['W · Optimasi pit shell '+i]=['W · Pit shell optimisation '+i,'W · Optimización de pit shell '+i,'W · Optimasi pit shell '+i];

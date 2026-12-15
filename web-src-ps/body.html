@@ -163,7 +163,8 @@
     <div id="eptab"></div>
    </div></div>
    <div class="step open"><div class="sh"><span class="no">7</span><b>Optimasi pit shell (pendalaman + pushback)</b><span class="st" id="e7st"></span></div><div class="sb">
-    <div class="hint">Cari perluasan pit yang paling menguntungkan dari <b>pit eksisting</b>: gambar <b>poligon area</b> yang boleh diperluas, isi ekonomi &amp; geometri, lalu <b>Hitung shell</b> (block model dari menu Impor &rarr; Block model, topografi aktif). Blok di dalam pit eksisting dianggap sudah tergali (nilai 0). Shell = batas ekonomi, <b>bukan desain</b>; <b>Jadikan desain</b> meneruskannya ke Push Back + Perdalam sehingga menjadi string bench, berm &amp; jalan.</div>
+    <div class="hint">Cari perluasan pit yang paling menguntungkan dari <b>pit eksisting</b>: gambar <b>poligon area</b> yang boleh diperluas, isi ekonomi &amp; geometri, lalu <b>Hitung shell</b> (block model dari menu Impor &rarr; Block model, topografi aktif). Mode Pushback: blok di dalam pit eksisting dianggap sudah tergali (nilai 0). Mode Kaji ulang: sisa pit final di bawah topografi as-built dinilai ulang, jadi pit bisa mengecil. Shell = batas ekonomi, <b>bukan desain</b>; <b>Jadikan desain</b> membangun pit final dari lantai shell: bench demi bench, berm &amp; jalan sampai topografi (pilihan lain: Push Back + Perdalam pit eksisting).</div>
+    <div class="fl" title="Pushback + pendalaman: pit final dianggap sudah tergali, shell hanya bisa membesar. Kaji ulang: hanya blok di atas topografi as-built yang tergali; sisa pit final dinilai ulang dengan block model terbaru, jadi shell bisa mengecil (shrinkage) maupun membesar"><span>Mode</span><select id="pshmd"><option value="push">Pushback + pendalaman</option><option value="ulang">Kaji ulang pit final (bisa mengecil)</option></select></div>
     <div class="grid2"><button id="pshpg">&#11040; Gambar poligon area</button><button id="pshpc">&#10005; Hapus poligon</button></div>
     <div id="pshpi" class="hint"></div>
     <details open><summary>Ekonomi</summary>
@@ -172,21 +173,35 @@
      <div class="fl"><span>Cut-off</span><input id="pshco" type="number" step="any" value="0.5"><span class="u">g/t</span></div>
      <div class="fl"><span>Biaya proses</span><input id="pshpr" type="number" step="any" value="25"><span class="u">USD/t ore</span></div>
      <div class="fl"><span>Biaya tambang</span><input id="pshmn" type="number" step="any" value="3"><span class="u">USD/t</span></div>
+     <div class="fl" title="Tambahan biaya tambang khusus ton ore (mis. grade control, penanganan terpisah), di atas biaya tambang umum"><span>Tambahan biaya tambang ore</span><input id="pshmo" type="number" step="any" value="0"><span class="u">USD/t ore</span></div>
+     <div class="fl" title="Biaya tambang naik untuk setiap 10 m di bawah RL acuan (angkut lebih dalam / lebih jauh)"><span>Kenaikan biaya per kedalaman</span><input id="pshmz" type="number" step="any" value="0"><span class="u">USD/t per 10 m</span></div>
+     <div class="fl" title="RL awal kenaikan biaya per kedalaman. Kosong = RL topografi tertinggi di area hitung"><span>RL acuan biaya</span><input id="pshmr" type="number" step="any" placeholder="otomatis"><span class="u">m</span></div>
      <div class="fl" title="Dipakai bila atribut SG di block model kosong / tidak dipilih, dan untuk ruang tanpa blok"><span>SG pengganti</span><input id="pshsg" type="number" step="any" value="2.7"><span class="u">t/m&sup3;</span></div>
     </details>
     <details open><summary>Geometri</summary>
+     <div class="fl" title="Isian manual: satu sudut untuk semua RL. Geoteknik desain: sudut antar-jalan per RL dari tinggi bench, sudut muka, berm dan aturan per RL (langkah Geoteknik)"><span>Sumber sudut lereng</span><select id="pshas"><option value="manual">Isian manual</option><option value="geo">Geoteknik desain (per RL)</option></select></div>
      <div class="fl"><span>Sudut lereng keseluruhan</span><input id="pshang" type="number" step="any" value="45"><span class="u">&deg;</span></div>
+     <div id="pshai" class="hint"></div>
      <div class="fl"><span>Lebar lantai minimum</span><input id="pshw" type="number" step="any" value="25"><span class="u">m</span></div>
      <div class="fl"><span>SR maksimum</span><input id="pshsr" type="number" step="any" value="4"><span class="u">BCM/t</span></div>
      <div class="fl"><span>Ukuran blok hitung (kubus)</span><input id="pshb" type="number" step="any" value="5"><span class="u">m</span></div>
      <div class="fl" title="1 = pola silang (sama dengan kajian Z4 pada 45°); 2–6 = kerucut lereng lebih halus, perhitungan lebih lama"><span>Level pola lereng</span><input id="pshlv" type="number" step="1" min="1" max="6" value="1"><span class="u">1–6</span></div>
      <div class="fl" title="Batas bawah pencarian: RL lantai pit eksisting dikurangi nilai ini"><span>Kedalaman maks di bawah lantai</span><input id="pshd" type="number" step="any" value="60"><span class="u">m</span></div>
     </details>
+    <details open><summary>Shell bersarang (revenue factor)</summary>
+     <div class="fl" title="Ulangi pencarian lantai pada harga × RF untuk setiap RF: deret shell bersarang (pit-by-pit) untuk memilih pit final dan pushback"><label style="flex:1"><input type="checkbox" id="pshrf"> Hitung deret shell bersarang</label></div>
+     <div class="fl"><span>RF dari</span><input id="pshrf0" type="number" step="any" value="0.5"><span class="u">× harga</span></div>
+     <div class="fl"><span>RF sampai</span><input id="pshrf1" type="number" step="any" value="1.2"><span class="u">× harga</span></div>
+     <div class="fl"><span>Langkah RF</span><input id="pshrfs" type="number" step="any" value="0.1"><span class="u">maks. 15 shell</span></div>
+    </details>
     <button id="pshgo" class="pri">&#9881; Hitung shell</button>
+    <button id="pshbt" style="display:none" title="Hentikan hitungan yang sedang berjalan">&#10005; Batal</button>
     <div id="pshres" class="info"></div>
+    <div class="fl"><label style="flex:1"><input type="checkbox" id="pshvw" checked> Permukaan pit shell di 3D (warna = nilai)</label></div>
     <button id="pshex" disabled>&#8681; Ekspor shell STR/DTM + outline</button>
     <div id="pshxr" class="info"></div>
-    <button id="pshds" class="pri" disabled>&#8690; Jadikan desain (pushback + pendalaman)</button>
+    <div class="fl" title="Pit final dari lantai shell: lantai shell menjadi dasar, lalu bench, berm dan jalan dibangun ke atas sampai topografi (geoteknik &amp; jalan tab Desain baru). Pushback + pendalaman: pit eksisting diedit (Perdalam lantai, Push Back dinding)"><span>Cara jadikan desain</span><select id="pshdm"><option value="bawah">Pit final dari lantai shell (bench demi bench + jalan)</option><option value="push">Pushback + pendalaman pit eksisting</option></select></div>
+    <button id="pshds" class="pri" disabled>&#8690; Jadikan desain pit final (dari lantai shell)</button>
     <div id="pshdr" class="info"></div>
    </div></div>
   </div>

@@ -1,0 +1,22 @@
+/* a103c: terjemahan EN / ES / SU untuk strategi berpusat & aturan akses (14 Des 2026). Bahasa Sunda perlu ditinjau penutur asli. */
+{const N={
+"Titik muat dinamis":["Dynamic loading point","Punto de carguío dinámico","Titik muat dinamis"],
+"Dari titik pusat → melebar":["From a centre point → widen","Desde un punto central → ampliar","Ti titik puseur → ngalegaan"],
+"Dari tepi ke tengah":["From the edge to the centre","Del borde al centro","Ti tepi ka tengah"],
+"Titik pusat":["Centre point","Punto central","Titik puseur"],
+"Klik di 3D":["Click in 3D","Clic en 3D","Klik dina 3D"],
+"klik di 3D…":["click in 3D…","clic en 3D…","klik dina 3D…"],
+"otomatis":["automatic","automático","otomatis"],
+"otomatis: pusat massa ore":["automatic: ore centre of mass","automático: centro de masa del mineral","otomatis: puseur massa ore"],
+"Pola melebar":["Widening pattern","Patrón de ampliación","Pola ngalegaan"],
+"Radial (lingkaran)":["Radial (circles)","Radial (círculos)","Radial (bunderan)"],
+"Persegi (searah strip × blok)":["Rectangular (along strip × block)","Rectangular (según franja × bloque)","Pasagi (saarah strip × blok)"],
+"Ikut bentuk pit final":["Follow the final pit shape","Seguir la forma del pit final","Nuturkeun wangun pit final"],
+"Klik satu titik di 3D sebagai pusat galian":["Click one point in 3D as the digging centre","Haga clic en un punto 3D como centro de excavación","Klik hiji titik dina 3D salaku puseur galian"],
+"Pakai pusat massa ore (tertimbang ton)":["Use the ore centre of mass (tonnage-weighted)","Usar el centro de masa del mineral (ponderado por toneladas)","Anggo puseur massa ore (ditimbang ton)"],
+"Cincin biru (oranye untuk tepi → tengah) di 3D = urutan melebar. \"Pola loading dari arah\" diabaikan pada strategi ini.":["Blue rings (orange for edge → centre) in 3D = widening order. \"Loading direction\" is ignored for this strategy.","Anillos azules (naranja para borde → centro) en 3D = orden de ampliación. La \"dirección de carguío\" se ignora en esta estrategia.","Cingcin biru (oranyeu pikeun tepi → tengah) dina 3D = urutan ngalegaan. \"Pola loading ti arah\" teu dipaké dina stratégi ieu."],
+"Dari titik pusat: galian dibuka di titik pusat lalu melebar cincin demi cincin sampai batas area — bentuk cincin mengikuti pola melebar. Ore dan waste tetap diambil bergantian dalam potongan kecil menuju SR maks.":["From a centre point: digging opens at the centre and widens ring by ring to the area limit — the ring shape follows the widening pattern. Ore and waste still alternate in small cuts towards the max SR.","Desde un punto central: la excavación se abre en el centro y se amplía anillo a anillo hasta el límite — la forma sigue el patrón elegido. Mineral y estéril se alternan en cortes pequeños hacia el SR máx.","Ti titik puseur: galian dibuka di puseur lajeng ngalegaan cingcin demi cingcin nepi ka wates — wangun cingcin nuturkeun pola. Ore jeung waste silih genti dina potongan leutik nuju SR maks."],
+"Dari tepi ke tengah: cincin terluar digali dulu lalu menyempit ke titik pusat — bentuk cincin mengikuti pola melebar. Cocok bila waste penutup di tepi harus dikupas lebih awal.":["From the edge to the centre: the outer ring is dug first, then it narrows towards the centre point — the ring shape follows the widening pattern. Suits cases where overburden at the edge must be stripped early.","Del borde al centro: primero el anillo exterior y luego se estrecha hacia el centro — la forma sigue el patrón elegido. Útil si el estéril del borde debe descapotarse antes.","Ti tepi ka tengah: cingcin pangluarna digali heula lajeng ngaheureutan ka puseur — wangun cingcin nuturkeun pola. Cocog upami waste di tepi kedah dikupas langkung awal."]
+};
+for(const k in N)if(!I18N[k])I18N[k]=N[k];}
+{const N={"Dicentang: setelah blok yang Anda klik habis, kapasitas sisa diisi blok terdekat dari blok terakhir yang digali. Tidak dicentang: hanya blok yang diklik yang digali.":["Checked: once your clicked blocks are mined, the spare capacity is filled with the blocks nearest the last block mined. Unchecked: only clicked blocks are mined.","Marcado: cuando se agotan los bloques seleccionados, la capacidad restante se llena con los bloques más cercanos al último excavado. Sin marcar: solo se excavan los bloques seleccionados.","Dicentang: saatos blok nu diklik béak, kapasitas sésana dieusian blok pangdeukeutna ti blok terakhir nu digali. Teu dicentang: ngan blok nu diklik nu digali."]};for(const k in N)if(!I18N[k])I18N[k]=N[k];}

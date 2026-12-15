@@ -35,7 +35,7 @@ async function b3Run(){if(B3.busy)return;if(!GT.file){b3Msg('Muat block model .m
    if(B3.inDes){const zd=fD?fD(x,y):gridZ(G,x,y);if(!(zd===zd)||cz<zd)continue;}
    if(cz<zl||cz>zh)continue;const v=A[b];if(v===v&&(v<fl||v>fh))continue;if(!(v===v)&&(B3.fmin!==''||B3.fmax!==''))continue;
    const c=KAu?gtCls(Gr[b]):ufCls(KA,KAv[b]),ck=c<0?K:c;if(HK[ck])continue;if(FL.length&&!ufPass(FL,a=>m.num[a][b]))continue;
-   let sg=SGa?SGa[b]:GT.sgc;if(!(sg>0))sg=GT.sgc;const t=m.sx[b]*m.sy[b]*m.sz[b]*sg;st.t[ck]+=t;st.c[ck]++;st.n++;
+   let sg=SGa?SGa[b]:GT.sgc;if(!(sg>=0))sg=GT.sgc;const t=m.sx[b]*m.sy[b]*m.sz[b]*sg;st.t[ck]+=t;st.c[ck]++;st.n++;
    if(v===v){if(v<st.vmin)st.vmin=v;if(v>st.vmax)st.vmax=v;}if(cz<st.zmin)st.zmin=cz;if(cz>st.zmax)st.zmax=cz;sel.push(b);}
   B3.stat=st;B3.sel=sel;B3.d=d;b3Draw();b3Ui();
   b3Msg(st.n?'<b>'+st.n.toLocaleString('id-ID')+'</b> blok · '+esc(d.nm)+(B3.inDes?' (di dalam desain, pusat blok)':' (semua di bawah topografi)'):'Tidak ada blok yang lolos filter.',!st.n);}

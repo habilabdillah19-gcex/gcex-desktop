@@ -5,7 +5,7 @@
   - polaLereng (precedence.pola_lereng), busur + larang tepi (precedence.busur), Pemecah (mincut.Pemecah: paksa / larang /
     terlarang transitif, nilai dibulatkan half-even / skala), cariLantai (floor_search.cari_lantai), statistik (value.statistik)
  Larik model [i][j][k] C-order: q = (i*NY + j)*NZ + k. Shell = batas ekonomi, BUKAN desain (tanpa bench/berm/jalan). */
-const PSC=(()=>{
+function PSCF(){/* a100: pabrik — dimuat juga ke Web Worker (pshJalan) */
  const INF=2**30;
  /* ---------- agregasi blok → voxel (cermin aggregate() backend). g: {x0,y0,zb,nx,ny,nz,B,topo,pit}; b: {n,x,y,z,vol,sg,gr};
     e: {cut,rec,price,proc,mine,sgc}. Larik Pit Studio (nz,ny,nx): c = (k*ny+j)*nx+i. */
@@ -53,14 +53,16 @@ const PSC=(()=>{
   const zc=new Float64Array(NZ);for(let k=0;k<NZ;k++)zc[k]=g.zb+(k+0.5)*B;return {NX,NY,NZ,B,frac,grade,topo,pit,zc};}
  function masker(m){const {NX,NY,NZ,zc}=m,N=NX*NY*NZ,air=new Uint8Array(N),inpit=new Uint8Array(N),terbuka=new Uint8Array(N);
   for(let q2=0;q2<NX*NY;q2++){const t=m.topo[q2],p=isNaN(m.pit[q2])?t:m.pit[q2];for(let k=0;k<NZ;k++){const q=q2*NZ+k,z=zc[k];const a=z>t||isNaN(t);air[q]=a?1:0;terbuka[q]=z>p?1:0;inpit[q]=!a&&z>p?1:0;}}return {air,inpit,terbuka};}
- function nilai(m,e,inpit){const rev=e.recovery*e.harga/31.1035,N=m.frac.length,val=new Float64Array(N),pakai1=new Uint8Array(N),B3=m.B**3*e.sg;
-  for(let q=0;q<N;q++){const f=m.frac[q],g=m.grade[q];const ok=g>=e.cutoff&&isFinite(f);const v1=ok?(isNaN(f)?0:f)*((isNaN(g)?0:g)*rev-e.proses):0;pakai1[q]=v1>=0?1:0;val[q]=inpit[q]?0:B3*(Math.max(v1,0)-e.tambang);}
+ function nilai(m,e,inpit){const rev=e.recovery*e.harga/31.1035,N=m.frac.length,val=new Float64Array(N),pakai1=new Uint8Array(N),B3=m.B**3*e.sg,NZ=m.NZ,dO=e.dOre||0,tk=e.tambangK||null;/* a100: dOre = tambahan biaya tambang per t ore; tambangK = biaya tambang per level k */
+  for(let q=0;q<N;q++){const f=m.frac[q],g=m.grade[q];const ok=g>=e.cutoff&&isFinite(f);const v1=ok?(isNaN(f)?0:f)*((isNaN(g)?0:g)*rev-e.proses-dO):0;pakai1[q]=v1>=0?1:0;val[q]=inpit[q]?0:B3*(Math.max(v1,0)-(tk?tk[q%NZ]:e.tambang));}
   return {val,pakai1};}
  function statistik(add,m,e,nb){const ton=m.B**3*e.sg;let ore=0,gm=0,n=0,nil=0;for(let q=0;q<add.length;q++){if(!add[q])continue;n++;nil+=nb.val[q];if(!nb.pakai1[q])continue;const g1=isNaN(m.grade[q])?0:m.grade[q],f=isNaN(m.frac[q])?0:m.frac[q];if(g1>=e.cutoff){const o=ton*f;ore+=o;gm+=o*g1;}}
   const tot=n*ton,limbah=tot-ore;return {tot,ore,kadar:gm/Math.max(ore,1),logam_g:gm,limbah,sr:limbah/e.sg/Math.max(ore,1),nilai:nil,n};}
  /* ---------- Pemecah (mincut.Pemecah) ---------- */
  function busur(m,keep,sumber,pola,larangTepi){const {NX,NY,NZ}=m,N=NX*NY*NZ,node=new Int32Array(N).fill(-1);let n=0;for(let q=0;q<N;q++)if(keep[q])node[q]=n++;
   const tepi=new Uint8Array(N),A=[],Bb=[];
+  if(!Array.isArray(pola)){/* a100: pola per level k {P:[pola…], k:indeks pola per level} */for(let k=0;k<NZ;k++)for(const [dx,dy,dz] of pola.P[pola.k[k]])for(let i=0;i<NX;i++)for(let j=0;j<NY;j++){const q=(i*NY+j)*NZ+k;if(!(keep[q]&&sumber[q]))continue;const i2=i+dx,j2=j+dy,k2=k+dz;const dxy=i2>=0&&i2<NX&&j2>=0&&j2<NY;
+   if(k2>=NZ)continue;if(!dxy){if(larangTepi)tepi[q]=1;continue;}const b=node[(i2*NY+j2)*NZ+k2];if(b>=0){A.push(node[q]);Bb.push(b);}}}else
   for(const [dx,dy,dz] of pola)for(let i=0;i<NX;i++)for(let j=0;j<NY;j++)for(let k=0;k<NZ;k++){const q=(i*NY+j)*NZ+k;if(!(keep[q]&&sumber[q]))continue;const i2=i+dx,j2=j+dy,k2=k+dz;const dxy=i2>=0&&i2<NX&&j2>=0&&j2<NY;
    if(k2>=NZ)continue;if(!dxy){if(larangTepi)tepi[q]=1;continue;}const b=node[(i2*NY+j2)*NZ+k2];if(b>=0){A.push(node[q]);Bb.push(b);}}
   return {a:Int32Array.from(A),b:Int32Array.from(Bb),tepi,node,n};}
@@ -81,7 +83,7 @@ const PSC=(()=>{
  /* ---------- pencarian lantai (floor_search.cari_lantai) ---------- */
  function cariLantai(m,e,nb,pm,mk,wil,par){const {NX,NY,NZ,zc,B}=m,A2=NX*NY,N=A2*NZ,SE=par.cakram,{air,inpit,terbuka}=mk,lay=(M,k)=>{const o=new Uint8Array(A2);for(let q2=0;q2<A2;q2++)o[q2]=M[q2*NZ+k];return o;};
   let terbaik=null;const kand=[];
-  for(let k=0;k<NZ;k++){const L=zc[k]-B/2,ter=lay(terbuka,k),ai=lay(air,k),tl=lay(pm.terlarang,k),oreL=new Uint8Array(A2);let no=0;
+  for(let k=0;k<NZ;k++){if(par.prog)par.prog(k/NZ);const L=zc[k]-B/2,ter=lay(terbuka,k),ai=lay(air,k),tl=lay(pm.terlarang,k),oreL=new Uint8Array(A2);let no=0;
    for(let q2=0;q2<A2;q2++){oreL[q2]=nb.val[q2*NZ+k]>0&&wil[q2]&&!ter[q2]&&!ai[q2]?1:0;no+=oreL[q2];}if(no<par.minOre)continue;
    const cand=dil(oreL,NX,NY,SE);for(let q2=0;q2<A2;q2++)cand[q2]=cand[q2]&&wil[q2]&&!ai[q2]&&!ter[q2]&&!tl[q2]?1:0;
    const u=new Uint8Array(A2);for(let q2=0;q2<A2;q2++)u[q2]=cand[q2]||ter[q2];const op=opn(u,NX,NY,SE);for(let q2=0;q2<A2;q2++)cand[q2]=op[q2]&&cand[q2]?1:0;
@@ -103,12 +105,22 @@ const PSC=(()=>{
     if(st.sr<par.srMaks&&st.ore>0&&(terbaik===null||st.nilai>terbaik.st.nilai)){if(terbaik&&!par.simpanMask)terbaik.mask=null;terbaik=kd;terbaik.mask=add;}}}
   kand.sort((p,q)=>q.st.nilai-p.st.nilai);return {terbaik,kand};}
  /* ---------- jalankan (cermin run() backend) ---------- */
- function run(V,g,ec,o){const e={harga:ec.price,recovery:ec.rec,cutoff:ec.cut,proses:ec.proc,tambang:ec.mine,sg:ec.sgc},m=model(V,g,ec),mk=masker(m),nb=nilai(m,e,mk.inpit),pola=polaLereng(o.ang,m.B,o.level||1);
-  let skala=10,pm;for(;;){try{pm=pemecah(m,mk,nb,pola,true,skala);break;}catch(x){if(!(x instanceof RangeError)||skala>1e9)throw x;skala*=10;}}
+ function run(V,g,ec,o){const e={harga:ec.price,recovery:ec.rec,cutoff:ec.cut,proses:ec.proc,tambang:ec.mine,sg:ec.sgc,dOre:ec.dOre||0,tambangK:ec.mineK||null},m=model(V,g,ec),mk=masker(m),nb=nilai(m,e,mk.inpit);
+  /* a100: o.angK = sudut per level k (geoteknik per RL) → satu pola per kelompok sudut (0,1°) */let pola;if(o.angK){const key=[],P=[],kk=new Int32Array(m.NZ);for(let k=0;k<m.NZ;k++){const a=Math.round(o.angK[k]*10)/10;let x=key.indexOf(a);if(x<0){x=key.length;key.push(a);P.push(polaLereng(a,m.B,o.level||1));}kk[k]=x;}pola={P,k:kk};}else pola=polaLereng(o.ang,m.B,o.level||1);
+  const pem=nb2=>{let sk=10;for(;;){try{return {pm:pemecah(m,mk,nb2,pola,true,sk),sk};}catch(x){if(!(x instanceof RangeError)||sk>1e9)throw x;sk*=10;}}};
+  const rfs=(o.rf||[]).slice().sort((a,b)=>a-b),nP=1+rfs.filter(r=>Math.abs(r-1)>1e-9).length,prog=o.prog||null;let pas=0;const pr=t=>prog?f=>prog((pas+f)/nP,t):null;
+  const P0=pem(nb),pm=P0.pm,skala=P0.sk;
   const {NX,NY,NZ}=m,wil=new Uint8Array(NX*NY);for(let i=0;i<NX;i++)for(let j=0;j<NY;j++)wil[i*NY+j]=g.wil[j*NX+i];
-  const R=cariLantai(m,e,nb,pm,mk,wil,{cakram:cakramLantai(o.W,m.B),srMaks:o.sr,minOre:2,maksIter:10,simpanMask:true});
+  const R=cariLantai(m,e,nb,pm,mk,wil,{cakram:cakramLantai(o.W,m.B),srMaks:o.sr,minOre:2,maksIter:10,simpanMask:true,prog:pr('harga dasar')});pas++;
   const flat=M=>{const c=[];for(let k=0;k<NZ;k++)for(let j=0;j<NY;j++)for(let i=0;i<NX;i++)if(M[(i*NY+j)*NZ+k])c.push((k*NY+j)*NX+i);return Int32Array.from(c);};
   const top=(o.top||10),T=R.kand.slice(0,top),out=T.map(kd=>({rl:kd.rl,komp:kd.komp,sel:kd.sel,ton:kd.st.tot,ore:kd.st.ore,g:kd.st.kadar,wv:kd.st.limbah/e.sg,sr:kd.st.sr,val:kd.st.nilai,cells:flat(kd.mask)}));
-  return {kand:out,best:R.terbaik?T.indexOf(R.terbaik):-1,nKand:R.kand.length,nodes:pm.n,skala};}
- return {agg,polaLereng,cakramLantai,label,maxflow,rHE,model,masker,nilai,statistik,pemecah,cariLantai,run};})();
+  /* a100: shell bersarang — lantai terbaik (SR < batas) pada harga × RF, digabung kumulatif (RF naik) → selalu bersarang; statistik pada harga dasar */
+  const shell=[];let uni=null;
+  for(const rf of rfs){let ter;if(Math.abs(rf-1)<1e-9)ter=R.terbaik;else{const e2=Object.assign({},e,{harga:e.harga*rf}),nb2=nilai(m,e2,mk.inpit);ter=cariLantai(m,e2,nb2,pem(nb2).pm,mk,wil,{cakram:cakramLantai(o.W,m.B),srMaks:o.sr,minOre:2,maksIter:10,simpanMask:false,prog:pr('RF '+rf.toFixed(2))}).terbaik;pas++;}
+   if(!ter||!ter.mask){shell.push({rf,kosong:true});continue;}if(!uni)uni=ter.mask.slice();else for(let q=0;q<uni.length;q++)if(ter.mask[q])uni[q]=1;
+   const st=statistik(uni,m,e,nb);let kb=NZ;for(let q=0;q<uni.length;q++)if(uni[q]&&q%NZ<kb)kb=q%NZ;
+   shell.push({rf,rl:m.zc[kb]-m.B/2,komp:0,sel:ter.sel,ton:st.tot,ore:st.ore,g:st.kadar,wv:st.limbah/e.sg,sr:st.sr,val:st.nilai,cells:flat(uni)});}
+  if(prog)prog(1,'selesai');
+  return {kand:out,best:R.terbaik?T.indexOf(R.terbaik):-1,nKand:R.kand.length,nodes:pm.n,skala,shell};}
+ return {agg,polaLereng,cakramLantai,label,maxflow,rHE,model,masker,nilai,statistik,pemecah,cariLantai,run};}const PSC=PSCF();
 if(typeof module!=='undefined')module.exports=PSC;

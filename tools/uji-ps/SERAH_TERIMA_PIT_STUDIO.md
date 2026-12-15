@@ -51,6 +51,17 @@ dan video (`rec2.py`, `runrec30.sh`).
 - `#dmoList` dibangun ulang oleh `dmListe()` lewat `setTimeout(…,0)` sesudah semua modul (dulu hanya A–N); tombol Menu =
   `dmoPerkenalan()` (entri DMCH sementara). Uji kasus 14.
 
+## 0.1.38 (15 Des 2026): gabungan 0.1.30–0.1.37, tampilan Solid + animasi alat, laporan BM di bawah topografi
+- 0.1.30–0.1.37 dikembangkan di luar repo (HTML tunggal); modul dipecah kembali ke `web-src-ps/` lewat `PS_SRCMAP`, urutan di `bangun_ps.py`.
+  Modul baru: `a100_shell2` (shell bersarang/RF, lereng geotek, biaya per kedalaman, desain lantai/pushback, permukaan shell `#pshvw`),
+  `a101_kejar_ore` (strategi bawaan `sq.str='ore'`), `a102_popup_permukaan`, `a103_pusat` (`pusat`/`tepi`), `a104_lereng_kerucut`,
+  `a105_rapi_halus`, `a106_audit`, kamus `a100b…a106b_i18n*`, `a107_solid_alat` (Solid + animasi + klik blok), `a108_bm_topo` (laporan di bawah topografi + poligon).
+- a107/a108 disisipkan tepat sebelum `a37_desktop.js` (12 baris pertama a37 hanya dialog Electron; urutan setara HTML v25).
+- SG: `if(!(sg>=0))sg=GT.sgc` (SG 0 tetap 0, seperti GC-Ex BM).
+- a68 kuncian Grade: periode tanpa ore umpan (`P0.oreL`, hanya serpihan `!isOreB`) tidak dihitung meleset; sasaran kadar = rata-rata sisa
+  cadangan, dijepit [min+15 %, maks−5 %] rentang (dulu tengah rentang → ore kaya menumpuk di akhir). **Port ke `jadwal.rs` versi native belum.**
+- Kait uji: `__PS3.solid` (`vw`, `pick`, `stat`, `titik`, `klik`, `keys`), `__PS3.bmTopo` (`run`, `cek`, `topo`, `file`, `open`).
+
 ## 0.1.29 (14 Des 2026): tampilan "Industri", aksesibilitas, kartu demo ringkas, viridis
 - Palet **Industri** (grafit netral + satu aksen oker `#9A620C`) = bawaan baru (`a73_palet.js`); palet lama tetap di Tampilan → Palet warna.
   Gaya khusus palet ini di `a99e_industri.js` (aktif hanya bila `body[data-palet=industri]`).
@@ -91,7 +102,7 @@ dan video (`rec2.py`, `runrec30.sh`).
 - Belum: poligon area & hasil shell belum disimpan di project; ekspor shell ke STR/DTM belum ada (desain hasil sudah bisa diekspor).
 
 ## Uji regresi CI (aturan 5 Des 2026)
-`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 20 kasus (18–20 sejak 0.1.29: tampilan Industri + aksesibilitas, kartu demo + kamus, skala warna kadar; 17 sejak 0.1.27: ekspor shell + simpan/buka; 15–16 sejak 0.1.26: optimasi pit shell rugi / untung → desain; kuncian Grade di 4 tanggal mulai; 13–14 sejak 0.1.25: tombol Demo semua bab; demo video bab V tidak mengubah data pengguna; 9–12 sejak 0.1.23: berkas masukan aneh, project rusak, log galat, cadangan otomatis): aplikasi
+`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 22 kasus (21–22 sejak 0.1.38: klik blok tampilan Solid tidak terhalang topografi, laporan BM di bawah topografi + poligon; kasus 7 arah memakai strategi Titik muat dinamis, kasus 15 memeriksa garis hitam dan desain ulang/pushback; 18–20 sejak 0.1.29: tampilan Industri + aksesibilitas, kartu demo + kamus, skala warna kadar; 17 sejak 0.1.27: ekspor shell + simpan/buka; 15–16 sejak 0.1.26: optimasi pit shell rugi / untung → desain; kuncian Grade di 4 tanggal mulai; 13–14 sejak 0.1.25: tombol Demo semua bab; demo video bab V tidak mengubah data pengguna; 9–12 sejak 0.1.23: berkas masukan aneh, project rusak, log galat, cadangan otomatis): aplikasi
 kosong + cap versi, impor 2 topografi sintetis, Rainbow (volume galian silinder), catchment 2 cekungan + poligon + DXF + hapus titik,
 ortofoto + world file, simpan → buka project identik, jadwal otomatis (kuncian Grade / oks, arah Utara vs Selatan; memakai demo bab O),
 jendela di dalam area 3D. Setiap perbaikan bug / fitur baru Pit Studio WAJIB menambah kasus di skrip itu.

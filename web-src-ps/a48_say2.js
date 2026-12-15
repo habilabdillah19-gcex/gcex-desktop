@@ -62,7 +62,7 @@ sayDraw=function(){const w=$('sayw');if(w.style.display!=='flex')return;const D=
  if(B&&B.length){const n=tp?tp.P.length-1:0,zAt=(P,d)=>{if(!P||!n)return NaN;const f=d/D.L.L*n,i=Math.max(0,Math.min(n-1,Math.floor(f))),a=P[i][1],b=P[i+1][1];return isFinite(a)&&isFinite(b)?a+(b-a)*(f-i):(isFinite(a)?a:b);};
   let oa=0,og=0,wa=0,ot=0;const SGa=GT.sg&&GT.m.num?GT.m.num[GT.sg]:null;const hv=SY2.hov&&SAY.view?sayInv(SY2.hov[0],SY2.hov[1]):null,pxm=pw/(V.s1-V.s0),pzm=ph/(V.z1-V.z0);g.lineWidth=0.6;
   for(const q of B){const dm=(q[0]+q[1])/2,zc=(q[2]+q[3])/2,zt=zAt(tp&&tp.P,dm);if(isFinite(zt)&&zc>zt)continue;const zd=ds?zAt(ds.P,dm):NaN,ins=isFinite(zd)&&isFinite(zt)&&zd<zt-0.05&&zc>=zd;
-   if(ins){const a=(q[1]-q[0])*(q[3]-q[2]);if(gtCls(q[4])>=0){let sg=SGa?SGa[q[5]]:GT.sgc;if(!(sg>0))sg=GT.sgc||2.6;oa+=a;og+=a*q[4];ot+=a*sg;}else wa+=a;}
+   if(ins){const a=(q[1]-q[0])*(q[3]-q[2]);if(gtCls(q[4])>=0){let sg=SGa?SGa[q[5]]:GT.sgc;if(!(sg>=0))sg=GT.sgc||2.6;oa+=a;og+=a*q[4];ot+=a*sg;}else wa+=a;}
    if(q[1]<V.s0||q[0]>V.s1||q[3]<V.z0||q[2]>V.z1)continue;const x=X(q[0]),y=Y(q[3]),bw=(q[1]-q[0])*pxm,bh=(q[3]-q[2])*pzm;g.globalAlpha=ins?0.92:(ds?0.28:0.8);g.fillStyle=sy2Col(q[4]);g.fillRect(x,y,bw,bh);
    if(bw>5&&bh>5){g.globalAlpha=ins?0.55:0.25;g.strokeStyle='#fff';g.strokeRect(x+.3,y+.3,bw-.6,bh-.6);}
    if(SY2.lab&&bw>30&&bh>13&&q[4]===q[4]&&(ins||!ds)){g.globalAlpha=1;g.fillStyle=gtCls(q[4])<0?'#5c6370':'#1b1b1b';g.font='10px '+FT;g.textAlign='center';g.fillText(q[4].toFixed(2),x+bw/2,y+bh/2+3.5);g.textAlign='left';}
