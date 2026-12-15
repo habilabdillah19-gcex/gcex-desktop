@@ -12,7 +12,7 @@ use std::sync::Arc;
 impl App {
     /// Project kosong di memori (berkas dibuat saat pertama kali disimpan).
     pub(crate) fn project_baru(&mut self) {
-        let mut p = Project::dari_mentah(Mentah { info: Default::default(), bagian: Default::default() }).expect("project kosong");
+        let mut p = Project::dari_mentah(Mentah { info: Default::default(), bagian: oreworks::simpan::templat_bagian() }).expect("project kosong");
         p.nama = "Project baru".into();
         p.dibuat = waktu_iso();
         self.angkatan += 1;

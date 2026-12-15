@@ -15,8 +15,13 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 /// Objek hasil impor yang belum disimpan: centangnya ikut di objek barunya, bukan tambalan `on`.
-fn baru(k: &Kunci, n_permukaan: usize, n_dataset: usize) -> bool {
-    matches!(k, Kunci::Permukaan(i) if *i >= n_permukaan) || matches!(k, Kunci::Dataset(i) if *i >= n_dataset)
+fn baru(k: &Kunci, t: &Tersimpan) -> bool {
+    match k {
+        Kunci::Permukaan(i) => *i >= t.n_permukaan,
+        Kunci::Dataset(i) => *i >= t.n_dataset,
+        Kunci::Fitur(i) => *i >= t.n_fitur,
+        _ => false,
+    }
 }
 
 /// Keadaan seperti di berkas terakhir dibuka / disimpan.
@@ -29,6 +34,8 @@ pub struct Tersimpan {
     pub n_permukaan: usize,
     /// jumlah dataset bor di berkas; indeks >= ini = hasil impor yang belum disimpan
     pub n_dataset: usize,
+    /// jumlah fitur pemetaan di berkas; indeks >= ini = channel hasil impor yang belum disimpan
+    pub n_fitur: usize,
     pub origin: [f64; 3],
 }
 
@@ -44,8 +51,10 @@ pub enum Tunda {
 
 impl App {
     pub(crate) fn catat_tersimpan(&mut self) {
-        let (n_permukaan, n_dataset, origin) = self.proj.as_ref().map(|p| (p.permukaan.len(), p.dataset.len(), p.origin)).unwrap_or_default();
-        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, origin };
+        let (n_permukaan, n_dataset, n_fitur, origin) =
+            self.proj.as_ref().map(|p| (p.permukaan.len(), p.dataset.len(), p.lap.pemetaan.fitur.len(), p.origin)).unwrap_or_default();
+        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, origin };
+        self.fm_tunda.clear();
     }
 
     /// Perubahan dibanding berkas, sebagai tambalan bagian `.owproj`.
@@ -73,7 +82,7 @@ impl App {
         let mut k: Vec<_> = self
             .on
             .iter()
-            .filter(|(k, _)| !baru(k, n0, nd))
+            .filter(|(k, _)| !baru(k, &self.tersimpan))
             .filter(|(k, v)| self.tersimpan.on.get(k) != Some(v))
             .map(|(k, v)| (*k, *v))
             .collect();
@@ -111,6 +120,10 @@ impl App {
                 t.push(Tambal::On { bagian: "kampanye", jalur: &["list"], i, nilai: *v });
             }
         }
+        // channel / trench hasil impor → pemetaan.F (+ dataset "Channel sampling (pemetaan)")
+        for (fitur, els) in &self.fm_tunda {
+            t.push(Tambal::Kanal { fitur: fitur.clone(), els: els.clone() });
+        }
         if self.pn.simpanan != self.tersimpan.pn {
             t.push(Tambal::Penampang(self.pn.simpanan.clone()));
         }
@@ -122,7 +135,7 @@ impl App {
         let Some(p) = &self.proj else { return 0 };
         let n0 = self.tersimpan.n_permukaan;
         let nd = self.tersimpan.n_dataset;
-        let on = self.on.iter().filter(|(k, _)| !baru(k, n0, nd)).filter(|(k, v)| self.tersimpan.on.get(k) != Some(v)).count();
+        let on = self.on.iter().filter(|(k, _)| !baru(k, &self.tersimpan)).filter(|(k, v)| self.tersimpan.on.get(k) != Some(v)).count();
         // kampanye baru tidak ada di tersimpan.kp_on → terhitung satu per kampanye
         let kp = self.kp_on.iter().enumerate().filter(|(i, v)| self.tersimpan.kp_on.get(*i) != Some(v)).count();
         on + kp
@@ -130,6 +143,7 @@ impl App {
             + p.permukaan.len().saturating_sub(n0)
             + p.dataset.len().saturating_sub(nd)
             + (p.origin != self.tersimpan.origin) as usize
+            + self.fm_tunda.len()
             + (self.path.is_none() && p.permukaan.len() + p.dataset.len() > 0) as usize
     }
 
@@ -163,8 +177,13 @@ impl App {
         };
         let tujuan = tujuan.unwrap_or_else(|| asal.clone());
         let t = self.tambalan();
+        let ada_kanal = t.iter().any(|x| matches!(x, Tambal::Kanal { .. }));
         match simpan_owproj(&asal, &tujuan, &t) {
             Ok(n) => {
+                if ada_kanal {
+                    // urutan dataset di berkas (channel sebelum dataset baru) berbeda dari memori: buka ulang
+                    self.buka_ulang = Some(tujuan.clone());
+                }
                 self.pesan = format!(
                     "Tersimpan: {} · {}",
                     tujuan.file_name().map(|s| s.to_string_lossy()).unwrap_or_default(),
@@ -218,9 +237,14 @@ impl App {
     }
 
     fn jalankan(&mut self, a: Tunda, ctx: &egui::Context) {
+        // aksi yang mengganti project membatalkan buka-ulang berkas yang baru disimpan
+        if !matches!(a, Tunda::DialogBuka | Tunda::Keluar) {
+            self.buka_ulang = None;
+        }
         match a {
             Tunda::DialogBuka => {
                 if let Some(p) = rfd::FileDialog::new().set_title("Buka project Ore Works").add_filter("Project Ore Works", &["owproj"]).pick_file() {
+                    self.buka_ulang = None;
                     self.buka(p, ctx);
                 }
             }

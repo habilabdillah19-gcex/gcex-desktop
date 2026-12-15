@@ -2,6 +2,7 @@
 pub mod format;
 pub mod bor;
 pub mod impor;
+pub mod kanal;
 pub mod kamera;
 pub mod model;
 pub mod lapangan;

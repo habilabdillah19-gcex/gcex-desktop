@@ -183,6 +183,10 @@ pub struct App {
     /// koordinat di bawah kursor (E, N, RL) bila diketahui
     kursor: Option<[f64; 3]>,
     tersimpan: ui_simpan::Tersimpan,
+    /// channel / trench hasil impor yang belum disimpan (fitur, `FM.els`)
+    fm_tunda: Vec<(Vec<serde_json::Value>, Vec<String>)>,
+    /// berkas yang dibuka ulang sesudah disimpan (channel mengubah urutan dataset)
+    buka_ulang: Option<PathBuf>,
     tanya: Option<ui_simpan::Tunda>,
     boleh_tutup: bool,
     bor: ui_bor::DialogBor,
@@ -239,6 +243,8 @@ impl App {
             tb: ui_tabel::StateTabel::default(),
             kursor: None,
             tersimpan: Default::default(),
+            fm_tunda: Vec::new(),
+            buka_ulang: None,
             tanya: None,
             boleh_tutup: false,
             bor: Default::default(),
@@ -628,6 +634,9 @@ impl eframe::App for App {
             self.minta(ui_simpan::Tunda::Buka(p), &ctx);
         }
         self.kendali_simpan(&ctx);
+        if let Some(p) = self.buka_ulang.take() {
+            self.buka(p, &ctx);
+        }
         self.jendela_bor(&ctx);
         let judul = format!(
             "{}Ore Works — {}",
@@ -663,7 +672,7 @@ impl eframe::App for App {
 
         if self.tentang {
             egui::Window::new("Tentang Ore Works (Rust)").collapsible(false).resizable(false).open(&mut self.tentang).show(&ctx, |ui| {
-                ui.label(format!("Versi {VERSI} — tahap 4d migrasi dari Ore Works HTML."));
+                ui.label(format!("Versi {VERSI} — tahap 4e migrasi dari Ore Works HTML."));
                 ui.label("Rust + egui (eframe) + wgpu. Membaca berkas .owproj versi HTML apa adanya.");
                 if let Some(rs) = frame.wgpu_render_state() {
                     let i = rs.adapter.get_info();

@@ -33,6 +33,9 @@ pub enum Tambal {
     Info { k: &'static str, v: String },
     /// kampanye baru hasil impor data bor: ditambahkan ke `kampanye.list`, `kampanye.n` diganti
     KampanyeBaru { list: Vec<J>, n: u64 },
+    /// channel hasil impor data bor → `pemetaan.F` (lihat `kanal::gabung_kanal`); sesudahnya dataset
+    /// "Channel sampling (pemetaan)" dibangun ulang dari semua channel (`kanal::fm_ch_ds`)
+    Kanal { fitur: Vec<J>, els: Vec<String> },
 }
 
 impl Tambal {
@@ -43,6 +46,7 @@ impl Tambal {
             Tambal::Ganti { bagian, .. } | Tambal::Tambah { bagian, .. } => bagian,
             Tambal::Info { .. } => "",
             Tambal::KampanyeBaru { .. } => "kampanye",
+            Tambal::Kanal { .. } => "pemetaan",
         }
     }
 }
@@ -129,6 +133,10 @@ fn terapkan(j: &mut J, t: &Tambal) -> bool {
             None => false,
         },
         Tambal::Info { .. } => false,
+        Tambal::Kanal { fitur, els } => {
+            crate::kanal::gabung_kanal(j, fitur, els);
+            true
+        }
         Tambal::KampanyeBaru { list, n } => {
             // bagian tak ada / rusak → isi bawaan HTML (BAWAAN, CW0)
             if !j.is_object() {
@@ -179,6 +187,12 @@ pub fn json_permukaan(nm: &str, kind_pit: bool, on: bool, garis: &[Vec<[f64; 3]>
 /// Templat project kosong: bagian yang ditulis Ore Works HTML 0.40.2 untuk "Project baru"
 /// (tanpa nama / judul / dibuat / origin, yang diisi di `buat_owproj`).
 const TEMPLAT: &str = include_str!("templat_kosong.json");
+
+/// Bagian project kosong seperti HTML (untuk "Project baru" di memori, sebelum disimpan).
+pub fn templat_bagian() -> std::collections::BTreeMap<String, crate::format::V> {
+    let t: J = serde_json::from_str(TEMPLAT).expect("templat_kosong.json");
+    t.as_object().into_iter().flatten().map(|(k, v)| (k.clone(), crate::format::V::dari_json(v))).collect()
+}
 
 /// Buat berkas `.owproj` kosong seperti versi HTML (urutan bagian & isi bawaan sama).
 pub fn buat_owproj(tujuan: &Path, nama: &str, origin: [f64; 3], dibuat: &str, aplikasi: &str) -> Result<()> {
@@ -291,6 +305,28 @@ pub fn simpan_owproj(asal: &Path, tujuan: &Path, tambal: &[Tambal]) -> Result<us
             let v = if z == 1 { kempis(&teks)? } else { teks };
             tx.execute("INSERT INTO bagian(k, z, v) VALUES(?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET z=excluded.z, v=excluded.v", params![k, z, v])?;
             jadi += ubah;
+        }
+        if tambal.iter().any(|t| matches!(t, Tambal::Kanal { .. })) {
+            // fmChDs: dataset turunan channel dibangun ulang dari pemetaan yang sudah ditambal
+            let baca = |k: &str| -> Result<Option<J>> {
+                let row: Option<(i64, Vec<u8>)> = tx.query_row("SELECT z, v FROM bagian WHERE k=?1", [k], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+                row.map(|(z, v)| -> Result<J> { Ok(serde_json::from_slice(&kembang(z, v)?)?) }).transpose()
+            };
+            let pm = baca("pemetaan")?.unwrap_or(J::Null);
+            let o = baca("origin")?.and_then(|o| o.as_array().map(|a| [0, 1, 2].map(|i| a.get(i).and_then(|x| x.as_f64()).unwrap_or(0.0)))).unwrap_or([0.0; 3]);
+            let mut ds: Vec<J> = baca("dataset")?.and_then(|d| d.as_array().cloned()).unwrap_or_default();
+            let n_baru = tambal.iter().filter(|t| matches!(t, Tambal::Tambah { bagian: "dataset", .. })).count();
+            let n_lama = ds.len().saturating_sub(n_baru);
+            let fm_lama = ds[..n_lama].iter().filter(|d| d.get("fm").is_some_and(|f| f.as_bool() != Some(false) && !f.is_null())).count();
+            ds.retain(|d| !d.get("fm").is_some_and(|f| f.as_bool() != Some(false) && !f.is_null()));
+            if let Some(f) = crate::kanal::fm_ch_ds(&pm, o) {
+                // HTML: dataset channel masuk sebelum dataset yang sedang diimpor
+                ds.insert(n_lama - fm_lama, f);
+            }
+            let teks = serde_json::to_vec(&J::Array(ds))?;
+            let z = (teks.len() >= 2048) as i64;
+            let v = if z == 1 { kempis(&teks)? } else { teks };
+            tx.execute("INSERT INTO bagian(k, z, v) VALUES(?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET z=excluded.z, v=excluded.v", params!["dataset", z, v])?;
         }
         tx.commit()?;
         if jadi > 0 {

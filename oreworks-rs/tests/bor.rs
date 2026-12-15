@@ -1,7 +1,7 @@
 //! Impor data bor: angka acuan dari `dsBuild` Ore Works HTML 0.40.2 pada CSV sintetis (fiktif).
-use oreworks::bor::{ds_build, kp_impor, rapikan, Berkas, KpKonteks};
+use oreworks::bor::{ds_build, kp_impor, rapikan, Berkas, FmKonteks, KpKonteks, Rapi, Titik};
 use serde_json::Value as J;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 const COLLAR: &str = r#"﻿Hole_ID,East,North,RL,Depth,Dip,Azimuth,Hole_Purpose,Campaign,Geologist,Note
 "GC_001",500010.5,9100020.25,120.4,30,-90,0,Grade Control,GC 2026,AB,
@@ -103,13 +103,15 @@ fn empat_tabel_sama_dengan_html() {
     assert_eq!(d["info"], "7 lubang ber-assay · geologi 3 lubang");
     assert_eq!(d["warn"], serde_json::json!(["collar.csv: 1 baris tanpa koordinat dilewati", "1 Hole_ID tanpa collar dan tidak ada di data lama → dilewati: ORPHAN (periksa penulisan Hole_ID antar tabel)", "1 lubang tanpa survey → dianggap vertikal"]));
     assert_eq!(d["used"], serde_json::json!(["collar.csv → collar", "survey.csv → survey", "assay.tsv → assay (Au: Au_ppm; 3 kolom elemen)", "geo.csv → geologi (3 lubang, kolom: Lith, Domain, Ox)", "5 nilai di bawah batas deteksi (\"<x\" atau negatif) dibaca sebagai nilai DL: Au_ppm 0.02, Cu_pct 0.05"]));
-    // langkah sesudahnya: channel TR01 dilewati, kn/tk dibuang, kunci seperti prjState HTML
-    let r = rapikan(d, &mut kp_bawaan(None, vec![]));
+    // langkah sesudahnya: channel TR01 pindah ke Pemetaan, kn/tk dibuang, kunci seperti prjState HTML
+    let r = rapikan(d, &mut kp_bawaan(None, vec![]), &fm_kosong(o));
     assert_eq!(r.n_lubang, 6);
     let kunci: Vec<&str> = r.simpan.as_object().unwrap().keys().map(|k| k.as_str()).collect();
     assert_eq!(kunci, ["nm", "mode", "on", "dlx", "holes", "hi", "info", "geo", "gcols", "ael", "acols"]);
     assert!(r.simpan["holes"].as_array().unwrap().iter().all(|h| h.get("kn").is_none() && h.get("tk").is_none() && h["src"] != "CH"));
     assert!(r.simpan["ael"].get("TR01").is_none());
+    let ch = r.kanal.expect("TR01 masuk ke Pemetaan");
+    assert_eq!((ch.n_baru, ch.n_ubah, ch.n_iv), (1, 0, 2));
 }
 
 #[test]
@@ -142,7 +144,7 @@ fn simpan_lalu_buka_dataset_baru() {
     use oreworks::simpan::{buat_owproj, simpan_owproj, Tambal};
     let f = [b("collar.csv", COLLAR, "collar"), b("survey.csv", SURVEY, "survey"), b("assay.tsv", ASSAY, "assay"), b("geo.csv", GEO, "geo")];
     let (d, o) = ds_build(&f, "uji", "upsert", "auto", None, &HashMap::new());
-    let r = rapikan(d, &mut kp_bawaan(None, vec![]));
+    let r = rapikan(d, &mut kp_bawaan(None, vec![]), &fm_kosong(o));
     let dir = std::env::temp_dir().join(format!("owrs_bor_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let berkas = dir.join("bor.owproj");
@@ -224,4 +226,156 @@ fn kampanye_aturan_awalan_dan_pilihan() {
         &[],
         1,
     );
+}
+
+const CH_COLLAR: &str = r#"Hole_ID,East,North,RL,Depth,Dip,Azimuth,Hole_Purpose
+TR01,500200,9100200,140,12,-2,95,Channel
+TR02,500300,9100250,150,8,-3,180,Trench
+TR03,500320,9100260,151,6,-1,10,CH
+DH9,500310,9100240,160,40,-90,0,GC
+"#;
+const CH_SURVEY: &str = r#"Hole_ID,Depth,Dip,Azimuth
+TR01,0,-2,95
+TR01,6,-2,95
+TR01,12,-6,100
+TR02,0,-3,180
+TR02,4,-3,180.2
+TR02,8,-3,180
+"#;
+const CH_ASSAY: &str = r#"Hole_ID,From,To,Au_g/t,Cu %,SampleNo
+TR01,0,3,1.234,0.05,C1
+TR01,3,7,0.4,0.07,C2
+TR01,7,12,<0.01,0.02,C3
+DH9,0,2,0.8,0.1,D1
+"#;
+const CH_GEO: &str = r#"Hole_ID,From,To,Lithology,Alteration,Description
+TR01,0,5,QV,SIL,  urat kuarsa 
+TR01,5,12,AND,ARG,
+TR02,0,3,SAP,,soil
+TR02,3,8,AND,PRO,
+"#;
+/// `FM.F`, `FM.els`, `FM.id`, dataset "Channel sampling (pemetaan)" dan lubang yang tersisa dari
+/// `dsChToFm` + `fmChDs` Ore Works HTML 0.40.2 sesudah impor (COLLAR..GEO) lalu (CH_*).
+const ACUAN_KANAL: &str = r#"{"F": [{"id": 1, "k": "ch", "nm": "TR01", "pts": [[500200, 9100200, 140], [500211.947, 9100198.955, 139.581]], "on": true, "a": {"grup": "uji", "ket": "impor CSV Data bor"}, "iv": [{"f": 0, "t": 3, "sid": "C1", "v": {"Au_g/t": 1.234, "Cu_pct": 0.05}, "lith": "QV", "alt": "SIL", "desc": "urat kuarsa"}, {"f": 3, "t": 7, "sid": "C2", "v": {"Au_g/t": 0.4, "Cu_pct": 0.07}, "lith": "QV", "alt": "SIL", "desc": "urat kuarsa"}, {"f": 7, "t": 12, "sid": "C3", "v": {"Au_g/t": 0.01, "Cu_pct": 0.02}, "lith": "AND", "alt": "ARG", "desc": ""}], "ivm": 3, "geo": [{"f": 0, "t": 5, "v": {"Lith": "QV", "Alt": "SIL", "Deskripsi": "urat kuarsa"}}, {"f": 5, "t": 12, "v": {"Lith": "AND", "Alt": "ARG", "Deskripsi": ""}}]}, {"id": 2, "k": "ch", "nm": "TR02", "pts": [[500300, 9100250, 150], [500299.986, 9100242.011, 149.581]], "on": true, "a": {"grup": "uji", "ket": "impor CSV Data bor"}, "iv": [{"f": 0, "t": 3, "sid": "", "v": {}, "lith": "SAP", "alt": "", "desc": "soil"}, {"f": 3, "t": 8, "sid": "", "v": {}, "lith": "AND", "alt": "PRO", "desc": ""}], "ivm": 3, "geo": [{"f": 0, "t": 3, "v": {"Lith": "SAP", "Alt": "", "Deskripsi": "soil"}}, {"f": 3, "t": 8, "v": {"Lith": "AND", "Alt": "PRO", "Deskripsi": ""}}]}, {"id": 3, "k": "ch", "nm": "TR03", "pts": [[500320, 9100260, 151], [500321.042, 9100265.908, 150.895]], "on": true, "a": {"grup": "uji", "ket": "impor CSV Data bor"}, "iv": [{"f": 0, "t": 6, "sid": "", "v": {}, "lith": "", "alt": "", "desc": ""}], "ivm": 6, "geo": []}], "els": ["Au_ppm", "Ag_ppm", "Cu_ppm", "Pb_ppm", "Zn_ppm", "Cu_pct", "Au_g/t"], "id": 4, "ds": {"nm": "Channel sampling (pemetaan)", "mode": "upsert", "on": true, "fm": true, "holes": [{"id": "TR01", "src": "CH", "p": [890, 830, 90, 919.8676664504455, 827.387485448271, 88.95249416231906, 959.6912217180943, 823.904132694006, 87.55581971207789, 1009.4699999998556, 819.5500000007451, 85.80999999999989, 1009.4699999998556, 819.5500000007451, 85.80999999999989], "au": [0, 0, 0, 0]}, {"id": "TR02", "src": "CH", "p": [1890, 1330, 190, 1889.9474999500671, 1300.0412214547396, 188.42874850241174, 1889.8599999997532, 1250.109999999404, 185.8099999999999, 1889.8599999997532, 1250.109999999404, 185.8099999999999], "au": [0, 0, 0]}, {"id": "TR03", "src": "CH", "p": [2090, 1430, 200, 2100.4198186681606, 1489.0789718739688, 198.95001827240947, 2100.4200000001583, 1489.0799999982119, 198.9500000000001], "au": [0, 0]}], "hi": {}, "info": "3 channel dari pemetaan lapangan", "geo": {"TR01": [{"f": 0, "t": 5, "v": {"Lith": "QV", "Alt": "SIL", "Deskripsi": "urat kuarsa"}}, {"f": 5, "t": 12, "v": {"Lith": "AND", "Alt": "ARG", "Deskripsi": ""}}], "TR02": [{"f": 0, "t": 3, "v": {"Lith": "SAP", "Alt": "", "Deskripsi": "soil"}}, {"f": 3, "t": 8, "v": {"Lith": "AND", "Alt": "PRO", "Deskripsi": ""}}]}, "gcols": ["Lith", "Alt", "Deskripsi"], "ael": {"TR01": [{"f": 0, "t": 3, "v": {"Cu_pct": 0.05, "Au_g/t": 1.234}}, {"f": 3, "t": 7, "v": {"Cu_pct": 0.07, "Au_g/t": 0.4}}, {"f": 7, "t": 12, "v": {"Cu_pct": 0.02, "Au_g/t": 0.01}}], "TR02": [{"f": 0, "t": 3, "v": {}}, {"f": 3, "t": 8, "v": {}}], "TR03": [{"f": 0, "t": 6, "v": {}}]}, "acols": ["Au_ppm", "Ag_ppm", "Cu_ppm", "Pb_ppm", "Zn_ppm", "Cu_pct", "Au_g/t"]}, "holes": ["DH9"]}"#;
+
+fn fm_kosong(o: Titik) -> FmKonteks {
+    FmKonteks { els: ["Au_ppm", "Ag_ppm", "Cu_ppm", "Pb_ppm", "Zn_ppm"].map(String::from).to_vec(), ada: HashSet::new(), o }
+}
+
+/// sama seperti JSON HTML: urutan kunci, isi, angka sampai 1e-9
+fn sama_j(a: &J, b: &J, jalur: &str) {
+    match (a, b) {
+        (J::Object(x), J::Object(y)) => {
+            assert_eq!(x.keys().collect::<Vec<_>>(), y.keys().collect::<Vec<_>>(), "{jalur}");
+            for (k, v) in x {
+                sama_j(v, &y[k], &format!("{jalur}.{k}"));
+            }
+        }
+        (J::Array(x), J::Array(y)) => {
+            assert_eq!(x.len(), y.len(), "{jalur}");
+            for (i, (p, q)) in x.iter().zip(y).enumerate() {
+                sama_j(p, q, &format!("{jalur}[{i}]"));
+            }
+        }
+        (J::Number(x), J::Number(y)) => {
+            let (x, y) = (x.as_f64().unwrap(), y.as_f64().unwrap());
+            assert!((x - y).abs() <= 1e-9 * x.abs().max(1.0), "{jalur}: {x} vs {y}");
+        }
+        _ => assert_eq!(a, b, "{jalur}"),
+    }
+}
+
+/// impor berurutan seperti HTML (project baru), pemetaan sebagai JSON bagian `pemetaan`
+fn impor_kanal(set: &[[(&str, &str); 4]]) -> (J, Titik, Rapi) {
+    let mut pm = J::Null;
+    let (mut o, mut akhir) = (None, None);
+    for f in set {
+        let files: Vec<Berkas> = f.iter().zip(["collar", "survey", "assay", "geo"]).map(|((n, t), k)| b(n, t, k)).collect();
+        let (d, o2) = ds_build(&files, "uji", "upsert", "auto", o, &HashMap::new());
+        o = Some(o2);
+        let els = pm["els"].as_array().map(|e| e.iter().map(|x| x.as_str().unwrap().to_string()).collect()).unwrap_or_else(|| fm_kosong(o2).els);
+        let ada = pm["F"].as_array().into_iter().flatten().filter(|f| f["k"] == "ch").map(|f| f["nm"].as_str().unwrap().to_string()).collect();
+        let r = rapikan(d, &mut kp_bawaan(None, vec![]), &FmKonteks { els, ada, o: o2 });
+        let ch = r.kanal.as_ref().unwrap();
+        oreworks::kanal::gabung_kanal(&mut pm, &ch.fitur, &ch.els);
+        akhir = Some(r);
+    }
+    (pm, o.unwrap(), akhir.unwrap())
+}
+
+const SET1: [(&str, &str); 4] = [("collar.csv", COLLAR), ("survey.csv", SURVEY), ("assay.tsv", ASSAY), ("geo.csv", GEO)];
+const SET2: [(&str, &str); 4] = [("ch_collar.csv", CH_COLLAR), ("ch_survey.csv", CH_SURVEY), ("ch_assay.csv", CH_ASSAY), ("ch_geo.csv", CH_GEO)];
+
+#[test]
+fn channel_ke_pemetaan_sama_dengan_html() {
+    let (pm, o, r) = impor_kanal(&[SET1, SET2]);
+    let h: J = serde_json::from_str(ACUAN_KANAL).unwrap();
+    sama_j(&pm["F"], &h["F"], "F");
+    sama_j(&pm["els"], &h["els"], "els");
+    sama_j(&pm["id"], &h["id"], "id");
+    sama_j(&oreworks::kanal::fm_ch_ds(&pm, o).unwrap(), &h["ds"], "ds");
+    let holes: Vec<J> = r.simpan["holes"].as_array().unwrap().iter().map(|x| x["id"].clone()).collect();
+    sama_j(&J::Array(holes), &h["holes"], "holes");
+    assert!(r.pesan.iter().any(|m| m.starts_with("3 channel / trench masuk ke Pemetaan sebagai Channel sampling (2 baru, 1 diperbarui, 6 interval)")));
+}
+
+#[test]
+fn simpan_channel_lalu_buka() {
+    use oreworks::model::Project;
+    use oreworks::simpan::{buat_owproj, simpan_owproj, Tambal};
+    let dir = std::env::temp_dir().join(format!("owrs_kanal_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let berkas = dir.join("kanal.owproj");
+    buat_owproj(&berkas, "kanal", [0.0; 3], "2026-12-15T00:00:00.000Z", "Ore Works (uji)").unwrap();
+    // dua kali impor, dua kali simpan: channel TR01 diperbarui, bukan digandakan
+    let mut o0 = None;
+    for set in [SET1, SET2] {
+        let files: Vec<Berkas> = set.iter().zip(["collar", "survey", "assay", "geo"]).map(|((n, t), k)| b(n, t, k)).collect();
+        let p0 = Project::buka(&berkas).unwrap();
+        let (d, o) = ds_build(&files, "uji", "upsert", "auto", o0, &HashMap::new());
+        let fm = FmKonteks {
+            els: p0.lap.pemetaan.unsur.clone(),
+            ada: p0.lap.pemetaan.fitur.iter().filter(|f| f.k == "ch").map(|f| f.nm.clone()).collect(),
+            o,
+        };
+        let r = rapikan(d, &mut kp_bawaan(None, vec![]), &fm);
+        let ch = r.kanal.unwrap();
+        let oj = serde_json::json!(o.map(|x| x as i64));
+        let mut t = vec![Tambal::Tambah { bagian: "dataset", nilai: r.simpan }, Tambal::Kanal { fitur: ch.fitur, els: ch.els }];
+        if o0.is_none() {
+            t.insert(0, Tambal::Ganti { bagian: "origin", nilai: oj.clone() });
+            t.insert(1, Tambal::Info { k: "origin", v: oj.to_string() });
+        }
+        simpan_owproj(&berkas, &berkas, &t).unwrap();
+        o0 = Some(o);
+    }
+    let p = Project::buka(&berkas).unwrap();
+    let nm: Vec<(&str, &str, i64, usize)> = p.lap.pemetaan.fitur.iter().map(|f| (f.k.as_str(), f.nm.as_str(), f.id, f.iv.len())).collect();
+    assert_eq!(nm, [("ch", "TR01", 1, 3), ("ch", "TR02", 2, 2), ("ch", "TR03", 3, 1)]);
+    // dataset channel tepat satu, sebelum dataset bor yang ditambahkan pada simpan terakhir
+    let ds: Vec<(&str, bool, usize)> = p.dataset.iter().map(|d| (d.nm.as_str(), d.pemetaan, d.lubang.len())).collect();
+    assert_eq!(ds, [("uji", false, 6), ("Channel sampling (pemetaan)", true, 3), ("uji", false, 1)]);
+    let h: J = serde_json::from_str(ACUAN_KANAL).unwrap();
+    let tr01 = p.dataset[1].lubang.iter().find(|l| l.id == "TR01").unwrap();
+    let hp: Vec<f64> = h["ds"]["holes"][0]["p"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap() / 10.0).collect();
+    let rp: Vec<f64> = tr01.p.iter().flatten().copied().collect();
+    assert_eq!(rp.len(), hp.len());
+    assert!(rp.iter().zip(&hp).all(|(a, b)| (a - b).abs() < 1e-9));
+    assert_eq!(p.lap.pemetaan.unsur, h["els"].as_array().unwrap().iter().map(|x| x.as_str().unwrap()).collect::<Vec<_>>());
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// Project baru di memori memakai templat HTML: channel yang diimpor sebelum disimpan
+/// menambah unsur ke `FM.els` bawaan (Au_ppm, Ag_ppm, …), bukan ke daftar kosong.
+#[test]
+fn project_baru_membawa_unsur_bawaan() {
+    use oreworks::format::Mentah;
+    use oreworks::model::Project;
+    let p = Project::dari_mentah(Mentah { info: Default::default(), bagian: oreworks::simpan::templat_bagian() }).unwrap();
+    assert_eq!(p.lap.pemetaan.unsur, ["Au_ppm", "Ag_ppm", "Cu_ppm", "Pb_ppm", "Zn_ppm"]);
+    let files: Vec<Berkas> = SET2.iter().zip(["collar", "survey", "assay", "geo"]).map(|((n, t), k)| b(n, t, k)).collect();
+    let (d, o) = ds_build(&files, "uji", "upsert", "auto", None, &HashMap::new());
+    let fm = FmKonteks { els: p.lap.pemetaan.unsur.clone(), ada: HashSet::new(), o };
+    let ch = rapikan(d, &mut kp_bawaan(None, vec![]), &fm).kanal.unwrap();
+    assert_eq!(ch.els, ["Au_ppm", "Ag_ppm", "Cu_ppm", "Pb_ppm", "Zn_ppm", "Au_g/t", "Cu_pct"]);
 }

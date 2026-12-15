@@ -1,4 +1,4 @@
-# Ore Works (Rust + egui + wgpu) — Tahap 4d
+# Ore Works (Rust + egui + wgpu) — Tahap 4e
 
 Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
 Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
@@ -8,6 +8,7 @@ Tahap 4a = **Simpan project** `.owproj` tanpa merusak isi yang belum dimigrasika
 Tahap 4b = **Project baru** & **impor permukaan** (STR / DXF).
 Tahap 4c = **impor data bor** (collar / survey / assay / geologi CSV + desurvey).
 Tahap 4d = **kampanye saat impor data bor** (kolom Campaign, aturan awalan Hole ID, pilihan kampanye).
+Tahap 4e = **channel / trench ke Pemetaan** saat impor data bor.
 
 ## Menjalankan (Windows)
 
@@ -132,12 +133,22 @@ kampanye baru `k<n>`, warna dari palet HTML) → aturan awalan Hole ID project �
 lubang → kampanye dasar GC / Eksplorasi; lubang yang tidak dikenali disebutkan. Kampanye baru
 disimpan ke `kampanye.list` / `kampanye.n`. Tiga kasus sama dengan HTML (`tests/bor.rs`).
 
-Belum: channel / trench ke Pemetaan (`dsChToFm`: lubang channel dilewati dengan pemberitahuan),
-pemetaan kolom manual & validasi tabel (`vg*`), tabel mentah `ds<N>_*`.
+Channel / trench (tahap 4e, `src/kanal.rs`) seperti `dsChToFm` + `fmChDs`: lubang hampir datar
+atau ber-Hole_Purpose channel / trench masuk ke **Pemetaan** sebagai fitur Channel sampling
+(lintasan disederhanakan, interval dari assay + Sample ID + geologi yang paling bertumpuk; tanpa
+assay → interval geologi, atau satu interval sepanjang lintasan), channel dengan nama sama
+diperbarui, unsur kolom assay ditambahkan ke daftar unsur pemetaan, dan dataset
+**Channel sampling (pemetaan)** dibangun ulang dari semua channel ber-interval. Saat disimpan
+fitur masuk ke bagian `pemetaan` dan dataset channel diletakkan sebelum dataset bor baru (seperti
+HTML), lalu project dibuka ulang dari berkas. Tiga kasus (channel baru, diperbarui, geologi saja,
+tanpa assay / geologi) sama dengan HTML 0.40.2; HTML membuka berkas hasil Rust tanpa galat.
+Project baru di memori kini memakai templat HTML (daftar unsur bawaan Au_ppm, Ag_ppm, …).
+
+Belum: pemetaan kolom manual & validasi tabel (`vg*`), tabel mentah `ds<N>_*`.
 
 ## Belum (tahap berikutnya)
 
-4e. Channel / trench ke Pemetaan, DTM, GeoTIFF, berkas permukaan besar.
+4f. DTM, GeoTIFF, berkas permukaan besar.
 5. Studio/analisis, ekspor, demo, i18n (KAMUS), pengaturan.
 
 ## Build dari sumber
@@ -155,6 +166,7 @@ Di Windows langsung: pasang Rust (rustup, tanpa admin), lalu `cargo build --rele
 - `src/simpan.rs` — simpan `.owproj` dengan tambalan bagian (salin → tambal → VACUUM → ganti nama), project baru
 - `src/impor.rs` — pembaca permukaan STR / DXF (port `strRead`)
 - `src/bor.rs` — impor dataset bor CSV (port `csvRead` / `desurvey` / `dsBuild`)
+- `src/kanal.rs` — channel / trench ke Pemetaan (port `dsChToFm` / `fmChDs`)
 - `src/model.rs` — model project (permukaan, wireframe, dataset)
 - `src/lapangan.rs` — ortofoto, struktur, pemetaan, titik pick-up, GIS, kampanye, `ui`
 - `src/medan.rs` — kueri Z permukaan (drape)

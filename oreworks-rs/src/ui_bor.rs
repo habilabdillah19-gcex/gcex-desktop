@@ -3,7 +3,8 @@
 
 use crate::{tema, App, Kunci, Pesan, Pilihan};
 use eframe::egui;
-use oreworks::bor::{cek_slot, csv_read, ds_build, nama_bawaan, rapikan, Berkas, KpKonteks, Lama, Titik};
+use oreworks::bor::{cek_slot, csv_read, ds_build, nama_bawaan, rapikan, Berkas, FmKonteks, KpKonteks, Lama, Titik};
+use oreworks::lapangan::Pemetaan;
 use oreworks::lapangan::{hx, Kampanye};
 use oreworks::format::V;
 use oreworks::model::dataset_dari;
@@ -167,7 +168,7 @@ impl App {
                 .on_hover_text("Otomatis: kolom Campaign di collar → aturan awalan Hole ID → jenis lubang");
                 ui.end_row();
             });
-            ui.label(egui::RichText::new("Channel / trench (masuk ke Pemetaan) belum ada di versi Rust.").small().color(tema::REDUP));
+            ui.label(egui::RichText::new("Channel / trench (lubang hampir datar atau Hole_Purpose = CH) masuk ke Pemetaan sebagai Channel sampling.").small().color(tema::REDUP));
             ui.horizontal(|ui| {
                 let ada = self.bor.slot.iter().any(|s| s.is_some());
                 if ui.add_enabled(ada && !self.bor.proses, egui::Button::new("Proses dataset")).clicked() {
@@ -256,19 +257,25 @@ impl App {
 
     pub(crate) fn terima_bor(&mut self, h: HasilBor) {
         self.bor.proses = false;
-        let Some(k) = self.proj.as_ref().map(|p| &p.lap.kampanye) else { return };
+        let Some(p0) = self.proj.as_deref() else { return };
+        let k = &p0.lap.kampanye;
         let mut kx = KpKonteks {
             list: k.list.iter().map(|c| (c.id.clone(), c.nm.clone(), c.jenis.clone(), c.turunan())).collect(),
             atur: k.atur.clone(),
             n: k.n,
             pil: self.bor.kp.clone(),
         };
-        let r = rapikan(h.d, &mut kx);
+        let fm = FmKonteks {
+            els: p0.lap.pemetaan.unsur.clone(),
+            ada: p0.lap.pemetaan.fitur.iter().filter(|f| f.k == "ch").map(|f| f.nm.clone()).collect(),
+            o: if h.kosong { h.o } else { p0.origin },
+        };
+        let r = rapikan(h.d, &mut kx, &fm);
         // pesan sama dengan HTML; "→" tidak ada di fon bawaan egui
         let teks = |t: &String| t.replace(" → ", ": ");
         let mut out: Vec<(bool, String)> = r.pesan.iter().map(|t| (true, teks(t))).collect();
         out.extend(r.peringatan.iter().map(|t| (false, teks(t))));
-        if r.n_lubang == 0 && r.n_geo == 0 {
+        if r.n_lubang == 0 && r.n_geo == 0 && r.kanal.is_none() {
             out.push((false, "Tidak ada lubang atau geologi yang bisa ditampilkan.".into()));
             self.bor.hasil = out;
             return;
@@ -278,17 +285,65 @@ impl App {
         if h.kosong {
             p.origin = h.o;
         }
-        let mut ds = dataset_dari(&V::dari_json(&r.simpan), p.origin);
-        let nm = ds.nm.clone();
-        ds.baru = Some(Arc::new(r.simpan));
-        p.dataset.push(ds);
+        let mut pilih = None;
+        if let Some(ch) = r.kanal {
+            // fitur channel di memori (berkas: Tambal::Kanal saat disimpan, lalu project dibuka ulang)
+            let pm = &mut p.lap.pemetaan;
+            let mut id = pm.fitur.iter().map(|f| f.id).max().unwrap_or(0) + 1;
+            let baru = Pemetaan::dari(&V::dari_json(&serde_json::json!({ "F": ch.fitur }))).fitur;
+            for mut f in baru {
+                if let Some(i) = pm.fitur.iter().position(|x| x.k == "ch" && x.nm == f.nm) {
+                    f.id = pm.fitur[i].id;
+                    f.on = pm.fitur[i].on;
+                    f.col = pm.fitur[i].col;
+                    pm.fitur[i] = f;
+                } else {
+                    f.id = id;
+                    id += 1;
+                    pm.fitur.push(f);
+                    self.on.insert(Kunci::Fitur(pm.fitur.len() - 1), true);
+                }
+            }
+            pm.unsur = ch.els.clone();
+            // dataset "Channel sampling (pemetaan)": lubang channel yang sama diganti, lainnya ditambahkan
+            let mini = serde_json::json!({ "F": ch.fitur, "els": ch.els });
+            if let Some(j) = oreworks::kanal::fm_ch_ds(&mini, p.origin) {
+                let dn = dataset_dari(&V::dari_json(&j), p.origin);
+                match p.dataset.iter().position(|d| d.pemetaan) {
+                    Some(i) => {
+                        let d = &mut p.dataset[i];
+                        for l in dn.lubang {
+                            match d.lubang.iter().position(|x| x.id == l.id) {
+                                Some(k) => d.lubang[k] = l,
+                                None => d.lubang.push(l),
+                            }
+                        }
+                        d.n_assay = d.n_assay.max(dn.n_assay);
+                    }
+                    None => {
+                        p.dataset.push(dn);
+                        self.on.insert(Kunci::Dataset(p.dataset.len() - 1), true);
+                    }
+                }
+            }
+            self.fm_tunda.push((ch.fitur, ch.els));
+        }
+        if r.n_lubang > 0 || r.n_geo > 0 {
+            let mut ds = dataset_dari(&V::dari_json(&r.simpan), p.origin);
+            let nm = ds.nm.clone();
+            ds.baru = Some(Arc::new(r.simpan));
+            p.dataset.push(ds);
+            let i = p.dataset.len() - 1;
+            self.on.insert(Kunci::Dataset(i), true);
+            pilih = Some(i);
+            out.insert(0, (true, format!("Dataset \"{nm}\": {} lubang", oreworks::fmt_ribu(r.n_lubang))));
+        }
         for c in &r.kp_baru {
             let t = |k: &str| c[k].as_str().unwrap_or("").to_string();
             p.lap.kampanye.list.push(Kampanye { id: t("id"), nm: t("nm"), jenis: t("jenis"), col: hx(&t("col")), on: true, par: vec![], f: None, ids: None });
             self.kp_on.push(true);
         }
         p.lap.kampanye.n = kx.n;
-        let i = p.dataset.len() - 1;
         let l = &p.lap;
         self.kp_jumlah = l
             .kampanye
@@ -296,12 +351,12 @@ impl App {
             .iter()
             .map(|c| p.dataset.iter().filter(|d| !d.pemetaan).flat_map(|d| d.lubang.iter()).filter(|h| l.kampanye.anggota(c, h, 0)).count())
             .collect();
-        self.on.insert(Kunci::Dataset(i), true);
-        self.pilih = Pilihan::Objek(Kunci::Dataset(i));
+        if let Some(i) = pilih {
+            self.pilih = Pilihan::Objek(Kunci::Dataset(i));
+        }
         self.perlu_pas = true;
         self.kotor = true;
-        out.insert(0, (true, format!("Dataset \"{nm}\": {} lubang", oreworks::fmt_ribu(r.n_lubang))));
-        self.pesan = out[0].1.clone();
+        self.pesan = out.first().map(|x| x.1.clone()).unwrap_or_default();
         self.bor.hasil = out;
         self.bor.slot = Default::default();
         self.bor.nama.clear();
