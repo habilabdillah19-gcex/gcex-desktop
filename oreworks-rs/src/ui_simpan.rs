@@ -91,7 +91,22 @@ impl App {
             };
             t.push(Tambal::On { bagian, jalur, i, nilai });
         }
-        for (i, v) in self.kp_on.iter().enumerate() {
+        // kampanye baru hasil impor (indeks >= jumlah di berkas): objeknya ditambahkan, centangnya ikut
+        let nk = self.tersimpan.kp_on.len();
+        let kl = &p.lap.kampanye.list;
+        if kl.len() > nk {
+            let list = kl
+                .iter()
+                .enumerate()
+                .skip(nk)
+                .map(|(i, c)| {
+                    let col = format!("#{:02x}{:02x}{:02x}", c.col[0], c.col[1], c.col[2]);
+                    serde_json::json!({"id": c.id, "nm": c.nm, "jenis": c.jenis, "col": col, "on": self.kp_on.get(i).copied().unwrap_or(true)})
+                })
+                .collect();
+            t.push(Tambal::KampanyeBaru { list, n: p.lap.kampanye.n });
+        }
+        for (i, v) in self.kp_on.iter().enumerate().take(nk) {
             if self.tersimpan.kp_on.get(i) != Some(v) {
                 t.push(Tambal::On { bagian: "kampanye", jalur: &["list"], i, nilai: *v });
             }
@@ -108,6 +123,7 @@ impl App {
         let n0 = self.tersimpan.n_permukaan;
         let nd = self.tersimpan.n_dataset;
         let on = self.on.iter().filter(|(k, _)| !baru(k, n0, nd)).filter(|(k, v)| self.tersimpan.on.get(k) != Some(v)).count();
+        // kampanye baru tidak ada di tersimpan.kp_on → terhitung satu per kampanye
         let kp = self.kp_on.iter().enumerate().filter(|(i, v)| self.tersimpan.kp_on.get(*i) != Some(v)).count();
         on + kp
             + (self.pn.simpanan != self.tersimpan.pn) as usize

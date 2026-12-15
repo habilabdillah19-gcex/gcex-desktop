@@ -1,4 +1,4 @@
-# Ore Works (Rust + egui + wgpu) — Tahap 4c
+# Ore Works (Rust + egui + wgpu) — Tahap 4d
 
 Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
 Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
@@ -7,6 +7,7 @@ Tahap 3 = Penampang, Peta level, Belah 3D | Penampang, Tabel atribut.
 Tahap 4a = **Simpan project** `.owproj` tanpa merusak isi yang belum dimigrasikan.
 Tahap 4b = **Project baru** & **impor permukaan** (STR / DXF).
 Tahap 4c = **impor data bor** (collar / survey / assay / geologi CSV + desurvey).
+Tahap 4d = **kampanye saat impor data bor** (kolom Campaign, aturan awalan Hole ID, pilihan kampanye).
 
 ## Menjalankan (Windows)
 
@@ -117,7 +118,7 @@ Belum: berkas ≥ 20 MB (penjarangan `topoStream` HTML), DTM, GeoTIFF, gabung pe
 
 **Data bor → Impor collar / survey / assay…** membuka panel seperti versi HTML: empat slot
 CSV (Collar, Survey, Assay, Geologi), pilihan kolom Au, Nama, Mode (Upsert / Append) dan
-Jenis lubang (Otomatis / GC / Eksplorasi). Inti pemrosesan (`src/bor.rs`) diport baris per
+Jenis lubang (Otomatis / GC / Eksplorasi), Kampanye (Otomatis / kampanye dasar). Inti pemrosesan (`src/bor.rs`) diport baris per
 baris dari `csvRead`, `dsKind`, `desurvey`, `dlNum` dan `dsBuild`: pemisah `,` `;` tab, desimal
 koma, nama kolom yang dikenali (`RX`), batas deteksi (`<x`, `≤x`, negatif, `>x`, ≤ −90 = kosong),
 kolom elemen lain, desurvey per selang survey, titik acuan project kosong dari rata-rata collar,
@@ -126,13 +127,17 @@ hasilnya sama dengan `dsBuild` HTML 0.40.2 (selisih ≤ 1e-9); angka acuannya ad
 `tests/bor.rs`. Dataset disimpan ke bagian `dataset` dengan kunci seperti `prjState` HTML, dan
 HTML 0.40.2 membukanya tanpa galat.
 
+Kampanye (tahap 4d) seperti `kpImpor`: kampanye pilihan → kolom Campaign di collar (membuat
+kampanye baru `k<n>`, warna dari palet HTML) → aturan awalan Hole ID project → kampanye lama
+lubang → kampanye dasar GC / Eksplorasi; lubang yang tidak dikenali disebutkan. Kampanye baru
+disimpan ke `kampanye.list` / `kampanye.n`. Tiga kasus sama dengan HTML (`tests/bor.rs`).
+
 Belum: channel / trench ke Pemetaan (`dsChToFm`: lubang channel dilewati dengan pemberitahuan),
-kampanye dari kolom Campaign / aturan awalan (`kpImpor`: lubang masuk kampanye bawaan), pemetaan
-kolom manual & validasi tabel (`vg*`), tabel mentah `ds<N>_*`.
+pemetaan kolom manual & validasi tabel (`vg*`), tabel mentah `ds<N>_*`.
 
 ## Belum (tahap berikutnya)
 
-4d. Channel ke Pemetaan, kampanye dari collar, DTM, GeoTIFF, berkas permukaan besar.
+4e. Channel / trench ke Pemetaan, DTM, GeoTIFF, berkas permukaan besar.
 5. Studio/analisis, ekspor, demo, i18n (KAMUS), pengaturan.
 
 ## Build dari sumber

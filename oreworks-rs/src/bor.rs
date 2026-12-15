@@ -904,6 +904,8 @@ pub fn ds_build(files: &[Berkas], nm: &str, mode: &str, kind: &str, origin: Opti
 /// Hasil `rapikan`: objek dataset seperti yang disimpan HTML (`prjState`) + pesan untuk pengguna.
 pub struct Rapi {
     pub simpan: J,
+    /// kampanye baru (objek `KP.list` HTML) dari kolom Campaign
+    pub kp_baru: Vec<J>,
     pub pesan: Vec<String>,
     pub peringatan: Vec<String>,
     pub n_lubang: usize,
@@ -914,7 +916,7 @@ pub struct Rapi {
 /// Channel / trench (src CH) belum bisa dipindah ke Pemetaan (`dsChToFm`) → dilewati dengan
 /// pemberitahuan (aturan collar-tanpa-survey ikut seperti HTML). Kolom Campaign belum membuat
 /// kampanye (`kpImpor`): `kn` / `tk` dibuang seperti HTML, lubang masuk kampanye bawaan.
-pub fn rapikan(mut d: J) -> Rapi {
+pub fn rapikan(mut d: J, kp: &mut KpKonteks) -> Rapi {
     let ambil = |d: &mut J, k: &str| d.as_object_mut().and_then(|o| o.remove(k)).unwrap_or(J::Null);
     let strs = |v: J| -> Vec<String> { v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default() };
     let pesan = strs(ambil(&mut d, "used"));
@@ -930,6 +932,8 @@ pub fn rapikan(mut d: J) -> Rapi {
         }
     };
     let id_of = |h: &J| h.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    // kpImpor dijalankan HTML sebelum dsChToFm
+    let (pesan_kp, kp_baru) = kp_impor(&mut holes, kp);
     let ch: Vec<String> = holes.iter().filter(|h| h.get("src").and_then(|v| v.as_str()) == Some("CH")).map(id_of).collect();
     if !ch.is_empty() {
         for id in &ch {
@@ -957,16 +961,6 @@ pub fn rapikan(mut d: J) -> Rapi {
             ));
         }
     }
-    let mut kn = 0;
-    for h in holes.iter_mut() {
-        if let Some(o) = h.as_object_mut() {
-            kn += o.remove("kn").is_some() as usize;
-            o.remove("tk");
-        }
-    }
-    if kn > 0 {
-        peringatan.push(format!("Kolom kampanye di collar ({kn} lubang) belum dipakai versi Rust: lubang masuk kampanye bawaan"));
-    }
     let n_lubang = holes.len();
     let n_geo = d.get("geo").and_then(|g| g.as_object()).map_or(0, |g| g.len());
     let mut o = Map::new();
@@ -977,7 +971,94 @@ pub fn rapikan(mut d: J) -> Rapi {
     for k in ["hi", "info", "geo", "gcols", "ael", "acols"] {
         o.insert(k.into(), ambil(&mut d, k));
     }
-    Rapi { simpan: J::Object(o), pesan, peringatan, n_lubang, n_geo }
+    let mut pesan = pesan;
+    if n_lubang > 0 {
+        pesan.push(pesan_kp);
+    }
+    Rapi { simpan: J::Object(o), kp_baru, pesan, peringatan, n_lubang, n_geo }
+}
+
+/// Kampanye project yang dipakai `kpImpor`.
+pub struct KpKonteks {
+    /// (id, nm, jenis, turunan) seluruh `KP.list`, urut
+    pub list: Vec<(String, String, String, bool)>,
+    /// aturan awalan Hole ID (`KP.atur`): (aw, id kampanye)
+    pub atur: Vec<(String, String)>,
+    pub n: u64,
+    /// kampanye pilihan di panel impor (None = Otomatis)
+    pub pil: Option<String>,
+}
+
+const PAL: [&str; 12] = ["#1e88e5", "#e53935", "#43a047", "#fb8c00", "#8e24aa", "#00acc1", "#6d4c41", "#d81b60", "#7cb342", "#3949ab", "#f4511e", "#546e7a"];
+
+/// `kpImpor`: kampanye pilihan → kolom Campaign (membuat kampanye baru) → aturan awalan →
+/// kampanye lama lubang; selain itu kampanye dasar GC / Eksplorasi. `kn` / `tk` dibuang.
+/// Mengembalikan pesan (tanpa HTML) dan objek kampanye baru.
+pub fn kp_impor(holes: &mut [J], kp: &mut KpKonteks) -> (String, Vec<J>) {
+    let mut baru_list: Vec<J> = Vec::new();
+    let mut cnt: JsObj<usize> = JsObj::new();
+    let mut tak: Vec<String> = Vec::new();
+    let get = |kp: &KpKonteks, id: &str| kp.list.iter().position(|c| c.0 == id);
+    let p0 = kp.pil.as_deref().filter(|p| *p != "auto").and_then(|p| get(kp, p));
+    for h in holes.iter_mut() {
+        let o = h.as_object_mut().unwrap();
+        let s = |o: &Map<String, J>, k: &str| o.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let (id, src, kn, hkp) = (s(o, "id"), s(o, "src"), s(o, "kn"), s(o, "kp"));
+        let mut c = p0;
+        if c.is_none() && !kn.is_empty() {
+            // baru(nm, jenis)
+            let nm = js_trim(&kn).to_string();
+            if !nm.is_empty() {
+                let ada = kp.list.iter().position(|q| !q.3 && q.1.to_lowercase() == nm.to_lowercase());
+                c = Some(ada.unwrap_or_else(|| {
+                    let jenis = if src == "EKS" { "EKS" } else { "GC" };
+                    let nid = format!("k{}", kp.n);
+                    kp.n += 1;
+                    let col = PAL[(kp.list.len() - 1) % PAL.len()];
+                    baru_list.push(json!({"id": nid, "nm": nm, "jenis": jenis, "col": col, "on": true}));
+                    kp.list.push((nid, nm.clone(), jenis.into(), false));
+                    kp.list.len() - 1
+                }));
+            }
+        }
+        if c.is_none() {
+            let up = id.to_uppercase();
+            c = kp.atur.iter().find(|(aw, k)| !aw.is_empty() && up.starts_with(&aw.to_uppercase()) && get(kp, k).is_some()).and_then(|(_, k)| get(kp, k));
+        }
+        if c.is_none() && !hkp.is_empty() {
+            c = get(kp, &hkp).filter(|&i| !kp.list[i].3);
+        }
+        let nm_c = match c {
+            Some(i) => {
+                let (cid, cnm, cjenis, _) = &kp.list[i];
+                o.insert("kp".into(), json!(cid));
+                if src != "CH" {
+                    o.insert("src".into(), json!(if cjenis == "EKS" { "EKS" } else { "GC" }));
+                }
+                cnm.clone()
+            }
+            None => {
+                if o.get("tk").is_some_and(|v| v.as_bool() == Some(true)) {
+                    tak.push(id.clone());
+                }
+                // dasar(h)
+                let d = (!hkp.is_empty()).then(|| get(kp, &hkp)).flatten().filter(|&i| !kp.list[i].3).or_else(|| get(kp, if src == "EKS" { "eks" } else { "gc" }));
+                d.map(|i| kp.list[i].1.clone()).unwrap_or_else(|| if src == "EKS" { "Eksplorasi".into() } else { "GC".into() })
+            }
+        };
+        o.remove("kn");
+        o.remove("tk");
+        *cnt.atau_baru(&nm_c, || 0) += 1;
+    }
+    let mut m = format!("Kampanye: {}", cnt.iter().map(|(k, v)| format!("{k} {}", crate::fmt_ribu(*v))).collect::<Vec<_>>().join(" · "));
+    if !tak.is_empty() {
+        m += &format!(
+            " · {} lubang tidak dikenali kampanyenya (mis. {}) → masuk GC.",
+            crate::fmt_ribu(tak.len()),
+            tak.iter().take(3).cloned().collect::<Vec<_>>().join(", ")
+        );
+    }
+    (m, baru_list)
 }
 
 /// `Math.max` dua argumen (NaN menular).

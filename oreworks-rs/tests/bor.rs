@@ -1,5 +1,5 @@
 //! Impor data bor: angka acuan dari `dsBuild` Ore Works HTML 0.40.2 pada CSV sintetis (fiktif).
-use oreworks::bor::{ds_build, rapikan, Berkas};
+use oreworks::bor::{ds_build, kp_impor, rapikan, Berkas, KpKonteks};
 use serde_json::Value as J;
 use std::collections::HashMap;
 
@@ -104,7 +104,7 @@ fn empat_tabel_sama_dengan_html() {
     assert_eq!(d["warn"], serde_json::json!(["collar.csv: 1 baris tanpa koordinat dilewati", "1 Hole_ID tanpa collar dan tidak ada di data lama → dilewati: ORPHAN (periksa penulisan Hole_ID antar tabel)", "1 lubang tanpa survey → dianggap vertikal"]));
     assert_eq!(d["used"], serde_json::json!(["collar.csv → collar", "survey.csv → survey", "assay.tsv → assay (Au: Au_ppm; 3 kolom elemen)", "geo.csv → geologi (3 lubang, kolom: Lith, Domain, Ox)", "5 nilai di bawah batas deteksi (\"<x\" atau negatif) dibaca sebagai nilai DL: Au_ppm 0.02, Cu_pct 0.05"]));
     // langkah sesudahnya: channel TR01 dilewati, kn/tk dibuang, kunci seperti prjState HTML
-    let r = rapikan(d);
+    let r = rapikan(d, &mut kp_bawaan(None, vec![]));
     assert_eq!(r.n_lubang, 6);
     let kunci: Vec<&str> = r.simpan.as_object().unwrap().keys().map(|k| k.as_str()).collect();
     assert_eq!(kunci, ["nm", "mode", "on", "dlx", "holes", "hi", "info", "geo", "gcols", "ael", "acols"]);
@@ -142,7 +142,7 @@ fn simpan_lalu_buka_dataset_baru() {
     use oreworks::simpan::{buat_owproj, simpan_owproj, Tambal};
     let f = [b("collar.csv", COLLAR, "collar"), b("survey.csv", SURVEY, "survey"), b("assay.tsv", ASSAY, "assay"), b("geo.csv", GEO, "geo")];
     let (d, o) = ds_build(&f, "uji", "upsert", "auto", None, &HashMap::new());
-    let r = rapikan(d);
+    let r = rapikan(d, &mut kp_bawaan(None, vec![]));
     let dir = std::env::temp_dir().join(format!("owrs_bor_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let berkas = dir.join("bor.owproj");
@@ -164,4 +164,64 @@ fn simpan_lalu_buka_dataset_baru() {
     assert_eq!([pdh.p[0][0] + o[0], pdh.p[0][1] + o[1], pdh.collar_rl], [500100.0, 9100100.0, 130.0]);
     assert_eq!(ds.n_assay, 11);
     std::fs::remove_dir_all(&dir).ok();
+}
+
+fn kp_bawaan(pil: Option<&str>, atur: Vec<(String, String)>) -> KpKonteks {
+    KpKonteks {
+        list: vec![("gc".into(), "GC".into(), "GC".into(), false), ("eks".into(), "Eksplorasi".into(), "EKS".into(), false)],
+        atur,
+        n: 1,
+        pil: pil.map(str::to_string),
+    }
+}
+
+/// (pesan, [(id, src, kp)], kampanye baru [(id, nm, col)], n) dari `kpImpor` HTML 0.40.2
+fn cek_kp(files: &[Berkas], kp: &mut KpKonteks, pesan: &str, harap: &[(&str, &str, Option<&str>)], baru: &[(&str, &str, &str)], n: u64) {
+    let (d, _) = ds_build(files, "uji", "upsert", "auto", None, &HashMap::new());
+    let mut holes = d["holes"].as_array().unwrap().clone();
+    let (m, b) = kp_impor(&mut holes, kp);
+    assert_eq!(m, pesan);
+    let dapat: Vec<(String, String, Option<String>)> =
+        holes.iter().map(|h| (h["id"].as_str().unwrap().into(), h["src"].as_str().unwrap().into(), h.get("kp").and_then(|v| v.as_str()).map(str::to_string))).collect();
+    let harap: Vec<(String, String, Option<String>)> = harap.iter().map(|(a, b, c)| (a.to_string(), b.to_string(), c.map(str::to_string))).collect();
+    assert_eq!(dapat, harap);
+    assert!(holes.iter().all(|h| h.get("kn").is_none() && h.get("tk").is_none()));
+    let bb: Vec<(String, String, String)> = b.iter().map(|c| (c["id"].as_str().unwrap().into(), c["nm"].as_str().unwrap().into(), c["col"].as_str().unwrap().into())).collect();
+    assert_eq!(bb, baru.iter().map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string())).collect::<Vec<_>>());
+    assert_eq!(kp.n, n);
+}
+
+#[test]
+fn kampanye_dari_kolom_campaign() {
+    let f = [b("collar.csv", COLLAR, "collar"), b("survey.csv", SURVEY, "survey"), b("assay.tsv", ASSAY, "assay")];
+    cek_kp(
+        &f,
+        &mut kp_bawaan(None, vec![]),
+        "Kampanye: Fase 2 1 · GC 3 · GC 2026 1 · Eksplorasi 2 · 2 lubang tidak dikenali kampanyenya (mis. 123, XYZ) → masuk GC.",
+        &[("45", "GC", Some("k1")), ("123", "GC", None), ("GC_001", "GC", Some("k2")), ("PDH001", "EKS", None), ("TR01", "CH", None), ("XYZ", "GC", None), ("RES-7", "EKS", None)],
+        &[("k1", "Fase 2", "#e53935"), ("k2", "GC 2026", "#43a047")],
+        3,
+    );
+}
+
+#[test]
+fn kampanye_aturan_awalan_dan_pilihan() {
+    let f = [b("collar.csv", COLLAR, "collar"), b("survey.csv", SURVEY, "survey")];
+    cek_kp(
+        &f,
+        &mut kp_bawaan(None, vec![("res".into(), "eks".into()), ("X".into(), "gc".into())]),
+        "Kampanye: Fase 2 1 · GC 3 · GC 2026 1 · Eksplorasi 2 · 1 lubang tidak dikenali kampanyenya (mis. 123) → masuk GC.",
+        &[("45", "GC", Some("k1")), ("123", "GC", None), ("GC_001", "GC", Some("k2")), ("PDH001", "EKS", None), ("TR01", "CH", None), ("XYZ", "GC", Some("gc")), ("RES-7", "EKS", Some("eks"))],
+        &[("k1", "Fase 2", "#e53935"), ("k2", "GC 2026", "#43a047")],
+        3,
+    );
+    let f = [b("collar.csv", COLLAR, "collar")];
+    cek_kp(
+        &f,
+        &mut kp_bawaan(Some("eks"), vec![]),
+        "Kampanye: Eksplorasi 7",
+        &[("45", "EKS", Some("eks")), ("123", "EKS", Some("eks")), ("GC_001", "EKS", Some("eks")), ("PDH001", "EKS", Some("eks")), ("TR01", "CH", Some("eks")), ("XYZ", "EKS", Some("eks")), ("RES-7", "EKS", Some("eks"))],
+        &[],
+        1,
+    );
 }

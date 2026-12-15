@@ -31,6 +31,8 @@ pub enum Tambal {
     Tambah { bagian: &'static str, nilai: J },
     /// baris tabel `info` (mis. `nama`, `origin`)
     Info { k: &'static str, v: String },
+    /// kampanye baru hasil impor data bor: ditambahkan ke `kampanye.list`, `kampanye.n` diganti
+    KampanyeBaru { list: Vec<J>, n: u64 },
 }
 
 impl Tambal {
@@ -40,6 +42,7 @@ impl Tambal {
             Tambal::Penampang(_) => "penampang",
             Tambal::Ganti { bagian, .. } | Tambal::Tambah { bagian, .. } => bagian,
             Tambal::Info { .. } => "",
+            Tambal::KampanyeBaru { .. } => "kampanye",
         }
     }
 }
@@ -126,6 +129,23 @@ fn terapkan(j: &mut J, t: &Tambal) -> bool {
             None => false,
         },
         Tambal::Info { .. } => false,
+        Tambal::KampanyeBaru { list, n } => {
+            // bagian tak ada / rusak → isi bawaan HTML (BAWAAN, CW0)
+            if !j.is_object() {
+                *j = serde_json::json!({"list": [], "atur": [], "cw": {"m": "kp", "cut": "", "len": 1, "st": "max", "kls": "", "kol": ""}, "n": 1});
+            }
+            let o = j.as_object_mut().unwrap();
+            let kosong = o.get("list").and_then(J::as_array).is_none_or(|a| a.is_empty());
+            if kosong {
+                o.insert(
+                    "list".into(),
+                    serde_json::json!([{"id": "gc", "nm": "GC", "jenis": "GC", "col": "#1565c0", "on": true}, {"id": "eks", "nm": "Eksplorasi", "jenis": "EKS", "col": "#222222", "on": true}]),
+                );
+            }
+            o.get_mut("list").and_then(J::as_array_mut).unwrap().extend(list.iter().cloned());
+            o.insert("n".into(), serde_json::json!(n));
+            true
+        }
     }
 }
 

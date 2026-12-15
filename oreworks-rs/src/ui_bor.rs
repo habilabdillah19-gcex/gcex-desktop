@@ -3,7 +3,8 @@
 
 use crate::{tema, App, Kunci, Pesan, Pilihan};
 use eframe::egui;
-use oreworks::bor::{cek_slot, csv_read, ds_build, nama_bawaan, rapikan, Berkas, Lama, Titik};
+use oreworks::bor::{cek_slot, csv_read, ds_build, nama_bawaan, rapikan, Berkas, KpKonteks, Lama, Titik};
+use oreworks::lapangan::{hx, Kampanye};
 use oreworks::format::V;
 use oreworks::model::dataset_dari;
 use std::collections::HashMap;
@@ -34,6 +35,8 @@ pub struct DialogBor {
     nama: String,
     mode: usize,
     jenis: usize,
+    /// kampanye pilihan (None = Otomatis: kolom Campaign → awalan Hole ID → jenis lubang)
+    kp: Option<String>,
     proses: bool,
     hasil: Vec<(bool, String)>,
 }
@@ -150,10 +153,21 @@ impl App {
                     }
                 });
                 ui.end_row();
+                ui.label("Kampanye");
+                let daftar: Vec<(String, String)> =
+                    self.proj.as_ref().map(|p| p.lap.kampanye.list.iter().filter(|c| !c.turunan()).map(|c| (c.id.clone(), c.nm.clone())).collect()).unwrap_or_default();
+                let nm = self.bor.kp.as_ref().and_then(|k| daftar.iter().find(|d| &d.0 == k)).map(|d| d.1.clone()).unwrap_or_else(|| "Otomatis".into());
+                egui::ComboBox::from_id_salt("bor_kp").width(300.0).selected_text(nm).show_ui(ui, |ui| {
+                    ui.selectable_value(&mut self.bor.kp, None, "Otomatis");
+                    for (id, nm) in &daftar {
+                        ui.selectable_value(&mut self.bor.kp, Some(id.clone()), nm);
+                    }
+                })
+                .response
+                .on_hover_text("Otomatis: kolom Campaign di collar → aturan awalan Hole ID → jenis lubang");
+                ui.end_row();
             });
-            ui.label(
-                egui::RichText::new("Channel / trench (masuk ke Pemetaan) dan kampanye dari kolom Campaign belum ada di versi Rust.").small().color(tema::REDUP),
-            );
+            ui.label(egui::RichText::new("Channel / trench (masuk ke Pemetaan) belum ada di versi Rust.").small().color(tema::REDUP));
             ui.horizontal(|ui| {
                 let ada = self.bor.slot.iter().any(|s| s.is_some());
                 if ui.add_enabled(ada && !self.bor.proses, egui::Button::new("Proses dataset")).clicked() {
@@ -242,7 +256,14 @@ impl App {
 
     pub(crate) fn terima_bor(&mut self, h: HasilBor) {
         self.bor.proses = false;
-        let r = rapikan(h.d);
+        let Some(k) = self.proj.as_ref().map(|p| &p.lap.kampanye) else { return };
+        let mut kx = KpKonteks {
+            list: k.list.iter().map(|c| (c.id.clone(), c.nm.clone(), c.jenis.clone(), c.turunan())).collect(),
+            atur: k.atur.clone(),
+            n: k.n,
+            pil: self.bor.kp.clone(),
+        };
+        let r = rapikan(h.d, &mut kx);
         // pesan sama dengan HTML; "→" tidak ada di fon bawaan egui
         let teks = |t: &String| t.replace(" → ", ": ");
         let mut out: Vec<(bool, String)> = r.pesan.iter().map(|t| (true, teks(t))).collect();
@@ -261,6 +282,12 @@ impl App {
         let nm = ds.nm.clone();
         ds.baru = Some(Arc::new(r.simpan));
         p.dataset.push(ds);
+        for c in &r.kp_baru {
+            let t = |k: &str| c[k].as_str().unwrap_or("").to_string();
+            p.lap.kampanye.list.push(Kampanye { id: t("id"), nm: t("nm"), jenis: t("jenis"), col: hx(&t("col")), on: true, par: vec![], f: None, ids: None });
+            self.kp_on.push(true);
+        }
+        p.lap.kampanye.n = kx.n;
         let i = p.dataset.len() - 1;
         let l = &p.lap;
         self.kp_jumlah = l

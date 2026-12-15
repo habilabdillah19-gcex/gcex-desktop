@@ -14,7 +14,7 @@ pub fn hex_rgb(s: &str) -> Option<[u8; 3]> {
     Some([p(0)?, p(2)?, p(4)?])
 }
 
-fn hx(s: &str) -> [u8; 3] {
+pub fn hx(s: &str) -> [u8; 3] {
     hex_rgb(s).unwrap_or([128, 128, 128])
 }
 
@@ -604,6 +604,10 @@ impl Kampanye {
 #[derive(Debug, Clone)]
 pub struct SetKampanye {
     pub list: Vec<Kampanye>,
+    /// aturan awalan Hole ID saat impor (`KP.atur` = [{aw, kp}])
+    pub atur: Vec<(String, String)>,
+    /// penomoran id kampanye baru (`KP.n`, id = "k" + n)
+    pub n: u64,
     /// mode warna collar: "kp", "ore", "kadar", "kol"
     pub cw_m: String,
     pub cw_cut: f64,
@@ -660,6 +664,8 @@ impl SetKampanye {
         };
         SetKampanye {
             list: if list.is_empty() { bawaan() } else { list },
+            atur: k.get("atur").items().iter().map(|a| (teks(a.get("aw")), teks(a.get("kp")))).collect(),
+            n: k.get("n").as_f64().filter(|x| *x != 0.0 && x.is_finite()).map(|x| x as u64).unwrap_or(1),
             cw_m: cw.get("m").as_str().unwrap_or("kp").into(),
             cw_cut: opsi_angka(cw.get("cut")).unwrap_or(0.5),
             cw_len: opsi_angka(cw.get("len")).filter(|x| *x > 0.0).unwrap_or(0.0),
