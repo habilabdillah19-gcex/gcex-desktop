@@ -1,4 +1,4 @@
-# Ore Works (Rust + egui + wgpu) — Tahap 5a
+# Ore Works (Rust + egui + wgpu) — Tahap 5b
 
 Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
 Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
@@ -9,6 +9,7 @@ Tahap 4b = **Project baru** & **impor permukaan** (STR / DXF).
 Tahap 4c = **impor data bor** (collar / survey / assay / geologi CSV + desurvey).
 Tahap 4d = **kampanye saat impor data bor** (kolom Campaign, aturan awalan Hole ID, pilihan kampanye).
 Tahap 4e = **channel / trench ke Pemetaan** saat impor data bor.
+Tahap 5b = **wireframe**: impor .msh / .dtm + .str / .obj / .dxf, panel wireframe (warna, opasitas, domain, ganti, hapus).
 Tahap 5a = **permukaan & ortofoto**: topografi berkas besar, kontur, gabung topografi periode, impor ortofoto / GeoTIFF.
 Peta sisa migrasi per modul: `MIGRASI.md`.
 
@@ -174,9 +175,27 @@ dengan `orTiff`, world file, batas manual, `orSrc`, simpan → buka). HTML membu
 Belum di 5a: kualitas **Tajam** (tile dibaca langsung dari GeoTIFF asli saat kamera mendekat) — pilihan disimpan,
 tampilan memakai tekstur dasar. Lihat `MIGRASI.md`.
 
+## Tahap 5b — wireframe
+
+- **Impor wireframe** (menu **Wireframe**, port `#wif`): Leapfrog `.msh` (ARANZ, little / big endian),
+  Surpac `.dtm` teks / biner + `.str` pasangannya (pasangan menurut nama di header DTM, penomoran titik P / PS),
+  `.obj` (indeks negatif, faset > 3 dipecah kipas), `.dxf` (3DFACE + polyface mesh). Beberapa berkas sekaligus;
+  pesan per berkas seperti HTML (jumlah segitiga, RL, peringatan bila berjarak > 5 km, `.str` saja).
+  Warna dari palet `WPAL`, opasitas 0,55; project kosong memakai verteks pertama sebagai titik acuan (`OSETF`).
+- **Panel wireframe** (`wiList`): warna, opasitas, domain analisis (bawaan = nama berkas), centang "dipakai di
+  analisis", ↻ ganti berkas (warna / opasitas / domain tetap), ✕ hapus. Disimpan sebagai tambalan `wireframe`
+  (tambah / setel `col` `op` `dom` `useDom` `nm` `v` `t` / hapus).
+
+Uji paritas `tests/wireframe.rs`: 9 berkas sintetis (msh LE / BE, dtm terpisah / polos / biner, obj, dxf, dua galat)
+— jumlah verteks / segitiga, Σ koordinat, sidik indeks, dan pesan galat sama dengan `readMsh` / `readDtm` /
+`readObj` / `readDxfMesh` HTML 0.40.2; simpan → buka (tambah, setel, hapus). HTML membuka project hasil Rust
+(4 wireframe, opasitas / domain disunting, berkas diganti) tanpa galat.
+
+Belum di 5b: centang global sisi segitiga wireframe (`wie`).
+
 ## Belum (tahap berikutnya)
 
-Lihat `MIGRASI.md` (5b wireframe … 5j umum).
+Lihat `MIGRASI.md` (5c data bor lanjutan … 5j umum).
 
 ## Build dari sumber
 
@@ -195,6 +214,7 @@ Di Windows langsung: pasang Rust (rustup, tanpa admin), lalu `cargo build --rele
 - `src/delaunay.rs` — port Delaunator v5 + robust-predicates (urutan segitiga sama dengan HTML)
 - `src/kontur.rs` — kontur TIN & aturan bawaan permukaan (port `konturTIN` / `sfBuild`)
 - `src/gabung.rs` — gabung topografi periode (port `sfGabung`)
+- `src/wireframe.rs` — pembaca wireframe .msh / .dtm / .obj / .dxf (port `readMsh` / `readDtm` / `readObj` / `readDxfMesh`)
 - `src/orto.rs` — impor ortofoto: world file, batas manual, GeoTIFF (port `orWorld` / `orTiff` / `orSrc`)
 - `src/bor.rs` — impor dataset bor CSV (port `csvRead` / `desurvey` / `dsBuild`)
 - `src/kanal.rs` — channel / trench ke Pemetaan (port `dsChToFm` / `fmChDs`)
@@ -208,8 +228,9 @@ Di Windows langsung: pasang Rust (rustup, tanpa admin), lalu `cargo build --rele
 - `src/scene.rs` — pembentuk mesh (permukaan, garis, tabung lubang, collar)
 - `src/kamera.rs`, `src/render3d.rs` — kamera orbit & renderer wgpu
 - `src/main.rs` — status aplikasi & pembangun latar
-- `src/tema.rs`, `src/ui_atas.rs`, `src/ui_pohon.rs`, `src/ui_kanan.rs`, `src/ui_viewport.rs`, `src/ui_penampang.rs`, `src/ui_tabel.rs`, `src/ui_simpan.rs`, `src/ui_impor.rs`, `src/ui_bor.rs`, `src/ui_gabung.rs`, `src/ui_orto.rs` — antarmuka (gaya HTML)
+- `src/tema.rs`, `src/ui_atas.rs`, `src/ui_pohon.rs`, `src/ui_kanan.rs`, `src/ui_viewport.rs`, `src/ui_penampang.rs`, `src/ui_tabel.rs`, `src/ui_simpan.rs`, `src/ui_impor.rs`, `src/ui_bor.rs`, `src/ui_gabung.rs`, `src/ui_orto.rs`, `src/ui_wireframe.rs` — antarmuka (gaya HTML)
 - `tests/bor.rs` — impor data bor terhadap angka `dsBuild` HTML (CSV sintetis tertanam)
+- `tests/wireframe.rs` — tahap 5b (pembaca wireframe) terhadap angka HTML
 - `tests/permukaan.rs`, `tests/orto.rs` — tahap 5a terhadap angka HTML (berkas sintetis dibuat oleh uji; acuan di `tests/acuan_*.in`)
 - `aset/simbol.ttf` — font cadangan simbol (subset DejaVu Sans, lisensi `aset/LISENSI-DejaVu.txt`)
 - `tests/kesetaraan.rs` — uji kesetaraan terhadap angka versi HTML (data di luar repo, lihat kepala berkas)

@@ -64,6 +64,14 @@ pub struct Wireframe {
     /// verteks (E, N, RL) datar
     pub v: Vec<f64>,
     pub t: Vec<u32>,
+    /// nama domain analisis (`dom`), kosong = nama berkas
+    pub dom: Option<String>,
+    /// dipakai di analisis (`useDom`)
+    pub use_dom: Option<bool>,
+    /// dihapus di sesi ini (dibuang dari berkas saat disimpan)
+    pub dihapus: bool,
+    /// berapa kali geometrinya diganti berkas baru di sesi ini (⟳ `wiReplace`)
+    pub ganti: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -233,6 +241,10 @@ impl Project {
                     opasitas: w.get("op").as_f64().unwrap_or(0.55) as f32,
                     v: w.get("v").angka().ok_or_else(|| anyhow!("wireframe tanpa verteks"))?,
                     t: w.get("t").angka().ok_or_else(|| anyhow!("wireframe tanpa segitiga"))?.iter().map(|&x| x as u32).collect(),
+                    dom: w.get("dom").as_str().map(String::from),
+                    use_dom: w.get("useDom").as_bool(),
+                    dihapus: false,
+                    ganti: 0,
                 })
             })
             .collect::<Result<_>>()?;

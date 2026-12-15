@@ -7,6 +7,7 @@ mod ui_atas;
 mod ui_bor;
 mod ui_gabung;
 mod ui_orto;
+mod ui_wireframe;
 mod ui_impor;
 mod ui_kanan;
 mod ui_penampang;
@@ -86,6 +87,7 @@ enum Pesan {
     ImporBor { angkatan: u64, hasil: ui_bor::HasilBor },
     Impor { angkatan: u64, pit: bool, hasil: Vec<(String, anyhow::Result<oreworks::impor::Impor>)> },
     ImporOrto { angkatan: u64, hasil: ui_orto::HasilOrto },
+    ImporWf { angkatan: u64, hasil: ui_wireframe::HasilWf },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -202,6 +204,14 @@ pub struct App {
     orto_tmp: Option<(usize, &'static str, f64)>,
     /// suntingan panel ortofoto yang menunggu diterapkan
     orto_ubah: Option<(usize, oreworks::lapangan::Ortofoto)>,
+    /// opasitas wireframe yang sedang digeser (indeks, nilai)
+    wf_tmp: Option<(usize, f64)>,
+    /// teks domain wireframe yang sedang diketik
+    wf_dom: Option<(usize, String)>,
+    /// suntingan panel wireframe yang menunggu diterapkan
+    wf_ubah: Option<(usize, ui_wireframe::UbahWf)>,
+    /// ⟳ ganti berkas wireframe ke-i (dialog dibuka sesudah panel digambar)
+    wf_ganti: Option<usize>,
 }
 
 const LAPIS: [(&str, bool); 8] = [("bor", true), ("gc", true), ("pdh", true), ("orto", true), ("str2", true), ("stp", true), ("fm", true), ("fmp", true)];
@@ -265,6 +275,10 @@ impl App {
             batas: Default::default(),
             orto_tmp: None,
             orto_ubah: None,
+            wf_tmp: None,
+            wf_dom: None,
+            wf_ubah: None,
+            wf_ganti: None,
         };
         if let Some(p) = awal {
             if ui_impor::berkas_permukaan(&p) {
@@ -349,6 +363,7 @@ impl App {
             && match k {
                 Kunci::Dataset(_) => self.lp("bor"),
                 Kunci::Orto(i) => self.lp("orto") && !self.proj.as_ref().is_some_and(|p| p.lap.orto.get(i).is_none_or(|o| o.dihapus)),
+                Kunci::Wireframe(i) => !self.proj.as_ref().is_some_and(|p| p.wireframe.get(i).is_none_or(|w| w.dihapus)),
                 Kunci::Struktur(_) => self.lp("str2"),
                 Kunci::Fitur(_) => self.lp("fm"),
                 Kunci::Titik(_) => self.lp("fmp"),
@@ -380,6 +395,12 @@ impl App {
                     if let Some(j) = p.permukaan.iter().position(|s| s.nm == o.target) {
                         j.hash(&mut h);
                     }
+                }
+            }
+            // wireframe: warna, opasitas, geometri (⟳ ganti berkas)
+            Kunci::Wireframe(i) => {
+                if let Some(w) = p.wireframe.get(i) {
+                    (w.warna, w.opasitas.to_bits(), w.ganti, w.v.len(), w.t.len()).hash(&mut h);
                 }
             }
             _ => {}
@@ -444,6 +465,11 @@ impl App {
                 Pesan::ImporOrto { angkatan, hasil } => {
                     if angkatan == self.angkatan {
                         self.terima_orto(hasil);
+                    }
+                }
+                Pesan::ImporWf { angkatan, hasil } => {
+                    if angkatan == self.angkatan {
+                        self.terima_wf(hasil);
                     }
                 }
                 Pesan::Impor { angkatan, pit, hasil } => {
@@ -711,13 +737,14 @@ impl eframe::App for App {
                 .size_range(240.0..=560.0)
                 .show(ui, |ui| self.properti(ui));
             self.terapkan_orto();
+            self.terapkan_wf(&ctx);
         }
         egui::CentralPanel::no_frame().show(ui, |ui| self.viewport(ui, frame));
         self.panel_legenda(&ctx);
 
         if self.tentang {
             egui::Window::new("Tentang Ore Works (Rust)").collapsible(false).resizable(false).open(&mut self.tentang).show(&ctx, |ui| {
-                ui.label(format!("Versi {VERSI} — tahap 5a migrasi dari Ore Works HTML."));
+                ui.label(format!("Versi {VERSI} — tahap 5b migrasi dari Ore Works HTML."));
                 ui.label("Rust + egui (eframe) + wgpu. Membaca berkas .owproj versi HTML apa adanya.");
                 if let Some(rs) = frame.wgpu_render_state() {
                     let i = rs.adapter.get_info();

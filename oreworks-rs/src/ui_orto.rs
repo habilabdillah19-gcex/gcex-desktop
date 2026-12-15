@@ -287,9 +287,9 @@ impl App {
             baris(ui, "RL bidang datar", &mut |ui| {
                 let mut v = self.orto_tmp.filter(|x| x.0 == i && x.1 == "rl").map(|x| x.2).unwrap_or(b.rl);
                 let r = ui.add(egui::DragValue::new(&mut v).speed(0.5).max_decimals(2));
-                if r.dragged() {
+                if r.is_pointer_button_down_on() {
                     self.orto_tmp = Some((i, "rl", v)); // diterapkan saat dilepas
-                } else if r.drag_stopped() || r.changed() {
+                } else if self.orto_tmp.is_some_and(|x| x.0 == i && x.1 == "rl") || r.changed() {
                     b.rl = v;
                     self.orto_tmp = None;
                 }
@@ -298,9 +298,9 @@ impl App {
         baris(ui, "Opasitas", &mut |ui| {
             let mut v = self.orto_tmp.filter(|x| x.0 == i && x.1 == "op").map(|x| x.2).unwrap_or(orto::tetap(b.op));
             let r = ui.add(egui::Slider::new(&mut v, 0.1..=1.0).step_by(0.05));
-            if r.dragged() {
+            if r.is_pointer_button_down_on() {
                 self.orto_tmp = Some((i, "op", v));
-            } else if r.drag_stopped() || r.changed() {
+            } else if self.orto_tmp.is_some_and(|x| x.0 == i && x.1 == "op") || r.changed() {
                 b.op = v as f32;
                 self.orto_tmp = None;
             }

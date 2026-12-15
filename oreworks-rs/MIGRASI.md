@@ -14,6 +14,8 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [x] Impor data bor CSV + desurvey, kampanye saat impor, channel / trench ke Pemetaan
 - [x] 5a: topografi berkas besar (`topoStream`), aturan bawaan + kontur (`sfBuild` / `konturTIN`), Delaunator v5,
       gabung topografi periode, impor ortofoto (world file, batas manual, GeoTIFF), panel ortofoto (sunting / hapus)
+- [x] 5b: impor wireframe .msh / .dtm + .str / .obj / .dxf, panel wireframe (warna, opasitas, domain, analisis,
+      ganti berkas, hapus)
 
 ## Berikutnya (urutan kerja)
 
@@ -25,8 +27,9 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [ ] Hover RL string, tampil garis string / sisi segitiga DTM (opsi panel Topografi)
 
 ### 5b. Wireframe
-- [ ] Impor .msh (Leapfrog), .dtm + .str (Surpac), .obj, DXF 3DFACE, nama domain
-- [ ] Daftar wireframe, hapus / perbarui
+- [x] Impor .msh (Leapfrog), .dtm + .str (Surpac), .obj, DXF 3DFACE, nama domain
+- [x] Daftar wireframe, hapus / perbarui
+- [ ] Tampil sisi segitiga semua wireframe (centang `wie`)
 
 ### 5c. Data bor lanjutan
 - [ ] Panel Filter (Hole_ID, bench, RL collar, intercept, kadar, di bawah topografi) + jadikan kampanye

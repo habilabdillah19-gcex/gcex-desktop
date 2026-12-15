@@ -1,0 +1,12 @@
+// dihasilkan oleh app-ow/index.html 0.40.2 (readMsh / readDtm / readObj / readDxfMesh; skrip scratchpad acuan_wf.js)
+const ACUAN_WF: [(&str, usize, usize, f64, u64, &str); 9] = [
+    ("a_le.msh", 16, 18, 153601516.67199996, 104859196, ""),
+    ("b_be.msh", 16, 18, 153601516.67199996, 104859196, ""),
+    ("c_pisah.dtm", 16, 18, 153601516.67200002, 104859196, ""),
+    ("d_polos.dtm", 16, 18, 153601516.67200002, 104859196, ""),
+    ("e_bin.dtm", 16, 18, 153601516.67200002, 104859196, ""),
+    ("f.obj", 16, 17, 153601516.67199996, 364126996, ""),
+    ("g.dxf", 16, 18, 153601516.672, 471790598, ""),
+    ("h_tanpa.dtm", 0, 0, 0.0, 0, "h_tanpa.dtm: titik DTM ini tersimpan di file string \"hilang.str\" — file yang dipilih (lain.str) bukan pasangannya. Pilih file \"hilang.str\" bersama file .dtm ini (nama file jangan diubah)."),
+    ("i_bukan.msh", 0, 0, 0.0, 0, "i_bukan.msh: bukan mesh Leapfrog (ARANZ)"),
+];

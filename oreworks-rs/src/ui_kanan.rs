@@ -126,7 +126,7 @@ impl App {
                 kv(ui, "Interval assay", &fmt_ribu(n_assay));
                 kv(ui, "Permukaan", &p.permukaan.len().to_string());
                 kv(ui, "Ortofoto / georef", &format!("{} / 0", l.orto.iter().filter(|o| !o.dihapus).count()));
-                kv(ui, "Wireframe", &p.wireframe.len().to_string());
+                kv(ui, "Wireframe", &p.wireframe.iter().filter(|w| !w.dihapus).count().to_string());
                 kv(ui, "Solid Studio", "0");
                 kv(ui, "Bidang / titik struktur", &format!("{} / {}", l.struktur.len(), l.n_titik_struktur));
                 kv(ui, "Fitur pemetaan", &l.pemetaan.fitur.len().to_string());
@@ -178,9 +178,14 @@ impl App {
                         kv(ui, "Tampil", &tampil);
                         kv(ui, "Verteks", &fmt_ribu(w.v.len() / 3));
                         kv(ui, "Segitiga", &fmt_ribu(w.t.len() / 3));
-                        kv(ui, "Opasitas", &format!("{:.2}", w.opasitas));
+                        let (z0, z1) = w.v.chunks_exact(3).fold((f64::INFINITY, f64::NEG_INFINITY), |a, q| (a.0.min(q[2]), a.1.max(q[2])));
+                        if z0.is_finite() {
+                            kv(ui, "Rentang RL", &format!("{} – {}", fmt_angka(z0, 1), fmt_angka(z1, 1)));
+                        }
+                        kv(ui, "Domain", &w.dom.clone().unwrap_or_else(|| std::path::Path::new(&w.nm).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()));
                         seksi(ui, "Geometri");
                         kv(ui, "Status", &bangun);
+                        self.properti_wf(ui, w, i);
                     }
                     Kunci::Dataset(i) => {
                         let d = &p.dataset[i];

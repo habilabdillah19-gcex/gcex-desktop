@@ -269,8 +269,9 @@ impl App {
                 }
             }
             // ---------------- Wireframe
-            let kk: Vec<Kunci> = (0..p.wireframe.len()).map(Kunci::Wireframe).collect();
-            let isi_wf = |i: usize| (p.wireframe[i].nm.clone(), "impor".to_string(), Ikon::Wireframe);
+            let iw: Vec<usize> = (0..p.wireframe.len()).filter(|&i| !p.wireframe[i].dihapus).collect();
+            let kk: Vec<Kunci> = iw.iter().map(|&i| Kunci::Wireframe(i)).collect();
+            let isi_wf = |j: usize| (p.wireframe[iw[j]].nm.clone(), "impor".to_string(), Ikon::Wireframe);
             if self.grup_daftar(ui, "wf", "Wireframe", Ikon::Wireframe, &kk, &isi_wf, &cocok) {
                 self.baris(ui, "solid", 1, false, None, Ikon::Solid, "Solid Studio", "", None, false);
                 self.baris(ui, "solid-k", 1, false, None, Ikon::Titik, "kosong — Studio Pemodelan (F9)", "", None, true);

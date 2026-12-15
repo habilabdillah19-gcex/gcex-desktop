@@ -20,6 +20,7 @@ fn baru(k: &Kunci, t: &Tersimpan) -> bool {
         Kunci::Dataset(i) => *i >= t.n_dataset,
         Kunci::Fitur(i) => *i >= t.n_fitur,
         Kunci::Orto(i) => *i >= t.orto.len(),
+        Kunci::Wireframe(i) => *i >= t.wf.len(),
         _ => false,
     }
 }
@@ -38,6 +39,8 @@ pub struct Tersimpan {
     pub n_fitur: usize,
     /// properti ortofoto yang bisa diubah (indeks >= panjangnya = impor yang belum disimpan)
     pub orto: Vec<SnapOrto>,
+    /// properti wireframe yang bisa diubah (indeks >= panjangnya = impor yang belum disimpan)
+    pub wf: Vec<SnapWf>,
     pub origin: [f64; 3],
 }
 
@@ -58,6 +61,20 @@ impl SnapOrto {
     }
 }
 
+/// Properti wireframe yang disunting di panel + nama / ganti berkas + tanda hapus.
+#[derive(Clone, PartialEq)]
+pub struct SnapWf {
+    pub nm: String,
+    pub ubah: crate::ui_wireframe::UbahWf,
+    pub ganti: u32,
+}
+
+impl SnapWf {
+    pub fn dari(w: &oreworks::model::Wireframe) -> Self {
+        SnapWf { nm: w.nm.clone(), ubah: crate::ui_wireframe::UbahWf::dari(w), ganti: w.ganti }
+    }
+}
+
 /// Aksi yang menunggu jawaban "simpan perubahan?".
 #[derive(Clone)]
 pub enum Tunda {
@@ -73,7 +90,8 @@ impl App {
         let (n_permukaan, n_dataset, n_fitur, origin) =
             self.proj.as_ref().map(|p| (p.permukaan.len(), p.dataset.len(), p.lap.pemetaan.fitur.len(), p.origin)).unwrap_or_default();
         let orto = self.proj.as_ref().map(|p| p.lap.orto.iter().map(SnapOrto::dari).collect()).unwrap_or_default();
-        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, origin };
+        let wf = self.proj.as_ref().map(|p| p.wireframe.iter().map(SnapWf::dari).collect()).unwrap_or_default();
+        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, origin };
         self.fm_tunda.clear();
     }
 
@@ -175,7 +193,51 @@ impl App {
             }
         }
         hapus.sort_unstable_by(|a, b| b.cmp(a));
-        let hapus: Vec<Tambal> = hapus.into_iter().map(|i| Tambal::Hapus { bagian: "orto", jalur: &[], i }).collect();
+        let mut hapus: Vec<Tambal> = hapus.into_iter().map(|i| Tambal::Hapus { bagian: "orto", jalur: &[], i }).collect();
+        // wireframe: impor baru (Tambah), suntingan panel / ganti berkas (Setel), hapus (paling akhir)
+        let nw = self.tersimpan.wf.len();
+        let mut hapus_wf = Vec::new();
+        for (i, w) in p.wireframe.iter().enumerate() {
+            if i >= nw {
+                if !w.dihapus {
+                    let mut j = oreworks::wireframe::json_wireframe(w);
+                    j["on"] = serde_json::json!(self.on.get(&Kunci::Wireframe(i)).copied().unwrap_or(true));
+                    t.push(Tambal::Tambah { bagian: "wireframe", nilai: j });
+                }
+                continue;
+            }
+            if w.dihapus {
+                hapus_wf.push(i);
+                continue;
+            }
+            let (l, a) = (&self.tersimpan.wf[i], SnapWf::dari(w));
+            if a == *l {
+                continue;
+            }
+            let j = oreworks::wireframe::json_wireframe(w);
+            let mut setel = |kunci: &'static str, nilai: serde_json::Value| t.push(Tambal::Setel { bagian: "wireframe", jalur: &[], i, kunci, nilai });
+            if a.ubah.warna != l.ubah.warna {
+                setel("col", j["col"].clone());
+            }
+            if a.ubah.op != l.ubah.op {
+                setel("op", j["op"].clone());
+            }
+            if a.ubah.dom != l.ubah.dom {
+                setel("dom", serde_json::json!(w.dom));
+            }
+            if a.ubah.use_dom != l.ubah.use_dom {
+                setel("useDom", serde_json::json!(w.use_dom));
+            }
+            if a.nm != l.nm {
+                setel("nm", j["nm"].clone());
+            }
+            if a.ganti != l.ganti {
+                setel("v", j["v"].clone());
+                setel("t", j["t"].clone());
+            }
+        }
+        hapus_wf.sort_unstable_by(|a, b| b.cmp(a));
+        hapus.extend(hapus_wf.into_iter().map(|i| Tambal::Hapus { bagian: "wireframe", jalur: &[], i }));
         // channel / trench hasil impor → pemetaan.F (+ dataset "Channel sampling (pemetaan)")
         for (fitur, els) in &self.fm_tunda {
             t.push(Tambal::Kanal { fitur: fitur.clone(), els: els.clone() });
@@ -205,7 +267,11 @@ impl App {
                 Some(l) => *l != SnapOrto::dari(o),
                 None => !o.dihapus,
             }).count()
-            + (self.path.is_none() && p.permukaan.len() + p.dataset.len() > 0) as usize
+            + p.wireframe.iter().enumerate().filter(|(i, w)| match self.tersimpan.wf.get(*i) {
+                Some(l) => *l != SnapWf::dari(w),
+                None => !w.dihapus,
+            }).count()
+            + (self.path.is_none() && p.permukaan.len() + p.dataset.len() + p.wireframe.len() > 0) as usize
     }
 
     pub(crate) fn belum_disimpan(&self) -> bool {

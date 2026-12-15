@@ -164,9 +164,19 @@ impl App {
                 self.dialog_impor_orto(ui.ctx());
             }
         });
+        ui.menu_button("Wireframe", |ui| {
+            gelap(ui);
+            if ui
+                .button("Impor wireframe (.msh / .dtm + .str / .obj / .dxf)…")
+                .on_hover_text("Leapfrog .msh, Surpac .dtm (pilih bersama file .str pasangannya), .obj, atau .dxf (3DFACE / polyface mesh). Beberapa file sekaligus boleh.")
+                .clicked()
+            {
+                ui.close();
+                self.dialog_impor_wf(ui.ctx(), None);
+            }
+        });
         for (nm, isi) in [
             ("Plan bor", &["Plan bor baru…"][..]),
-            ("Wireframe", &["Impor wireframe…"][..]),
             ("Struktur", &["Bidang struktur baru…"][..]),
             ("Pemetaan", &["Pick-up baru…", "Impor titik pick-up…"][..]),
             ("Analisis", &["Statistik", "Penampang", "Studio pemodelan"][..]),
