@@ -6,6 +6,7 @@ pub mod lapangan;
 pub mod medan;
 pub mod penampang;
 pub mod scene_lapangan;
+pub mod simpan;
 pub mod render3d;
 pub mod scene;
 pub mod tin;

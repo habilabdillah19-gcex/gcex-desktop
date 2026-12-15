@@ -41,13 +41,23 @@ impl App {
                 ui.close();
                 self.dialog_buka(ui.ctx());
             }
-            if let Some(p) = self.path.clone() {
-                if ui.button("Muat ulang project").clicked() {
-                    ui.close();
-                    self.buka(p, ui.ctx());
-                }
+            if self.path.is_some() && ui.button("Muat ulang project").clicked() {
+                ui.close();
+                self.minta(crate::ui_simpan::Tunda::MuatUlang, ui.ctx());
             }
-            ui.add_enabled(false, egui::Button::new("Simpan project   Ctrl+S")).on_disabled_hover_text("Penyimpanan .owproj: tahap 4");
+            let ada = self.proj.is_some();
+            if ui
+                .add_enabled(ada, egui::Button::new("Simpan project   Ctrl+S"))
+                .on_hover_text("Simpan tampilan objek, kampanye & penampang ke berkas .owproj; isi lain berkas tetap utuh")
+                .clicked()
+            {
+                ui.close();
+                self.simpan(None);
+            }
+            if ui.add_enabled(ada, egui::Button::new("Simpan sebagai…   Ctrl+Shift+S")).clicked() {
+                ui.close();
+                self.dialog_simpan_sebagai();
+            }
             ui.separator();
             if ui.add_enabled(self.proj.is_some(), egui::Button::new("Simpan gambar 3D (PNG)…")).clicked() {
                 ui.close();
@@ -142,7 +152,9 @@ impl App {
             if tema::tombol_ikon(ui, Ikon::Buka, "Buka project (Ctrl+O)", true, false).clicked() {
                 self.dialog_buka(ui.ctx());
             }
-            tema::tombol_ikon(ui, Ikon::Simpan, "Simpan project: tahap 4", false, false);
+            if tema::tombol_ikon(ui, Ikon::Simpan, "Simpan project (Ctrl+S)", ada, self.belum_disimpan()).clicked() {
+                self.simpan(None);
+            }
             tema::pemisah_v(ui, tema::GARIS);
             if tema::tombol_ikon(ui, Ikon::Rumah, "Pas ke data", ada, false).clicked() {
                 self.pas();

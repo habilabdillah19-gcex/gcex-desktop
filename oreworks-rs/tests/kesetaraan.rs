@@ -76,3 +76,41 @@ fn sama_dengan_html() {
     cek("gis", pr.lap.gis.len());
     cek("fitur_pemetaan", pr.lap.pemetaan.fitur.len());
 }
+
+/// Simpan (tambal) lalu buka lagi: hanya yang ditambal berubah, sisanya identik.
+/// Hasil ditulis ke OW_SIMPAN_KE bila diset (untuk diperiksa versi HTML), selain itu ke folder sementara.
+#[test]
+fn simpan_lalu_buka() {
+    use oreworks::penampang::{Mode, Sayatan};
+    use oreworks::simpan::{simpan_owproj, Tambal};
+    let Ok(p) = std::env::var("OW_PROJ") else {
+        eprintln!("OW_PROJ tidak diset, uji dilewati");
+        return;
+    };
+    let a = Project::buka(p.as_ref()).expect("buka asal");
+    let ke = std::env::var("OW_SIMPAN_KE").map(std::path::PathBuf::from).unwrap_or_else(|_| std::env::temp_dir().join("ow_uji_simpan.owproj"));
+    let s = Sayatan { nm: "UJI".into(), m: Mode::Vertikal, e: a.origin[0], n: a.origin[1], azd: 30.0, off: 0.0, len: 250.0, rl: a.origin[2], t: 5.0, st: 10.0 };
+    let t = [
+        Tambal::On { bagian: "permukaan", jalur: &[], i: 0, nilai: !a.permukaan[0].on },
+        Tambal::On { bagian: "dataset", jalur: &[], i: 0, nilai: !a.dataset[0].on },
+        Tambal::Penampang(vec![s.clone()]),
+    ];
+    let t0 = Instant::now();
+    assert_eq!(simpan_owproj(p.as_ref(), &ke, &t).expect("simpan"), 3);
+    eprintln!("simpan: {:?}", t0.elapsed());
+    let b = Project::buka(&ke).expect("buka hasil");
+    assert_eq!(b.permukaan[0].on, !a.permukaan[0].on);
+    assert_eq!(b.dataset[0].on, !a.dataset[0].on);
+    assert_eq!(b.lap.penampang, vec![s]);
+    // sisanya identik
+    assert_eq!(b.origin, a.origin);
+    for (x, y) in a.permukaan.iter().zip(&b.permukaan).skip(1) {
+        assert_eq!((&x.nm, x.on, x.garis.len()), (&y.nm, y.on, y.garis.len()));
+    }
+    assert_eq!(a.wireframe.iter().map(|w| (w.v.clone(), w.t.clone(), w.on)).collect::<Vec<_>>(), b.wireframe.iter().map(|w| (w.v.clone(), w.t.clone(), w.on)).collect::<Vec<_>>());
+    for (x, y) in a.dataset.iter().zip(&b.dataset) {
+        assert_eq!(x.lubang.len(), y.lubang.len());
+        assert!(x.lubang.iter().zip(&y.lubang).all(|(h, k)| h.id == k.id && h.p == k.p && h.au.len() == k.au.len()));
+    }
+    assert_eq!((a.lap.orto.len(), a.lap.gis.len(), a.lap.pemetaan.fitur.len()), (b.lap.orto.len(), b.lap.gis.len(), b.lap.pemetaan.fitur.len()));
+}

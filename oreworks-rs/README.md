@@ -1,9 +1,10 @@
-# Ore Works (Rust + egui + wgpu) — Tahap 3
+# Ore Works (Rust + egui + wgpu) — Tahap 4a
 
 Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
 Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
 UI/UX mengikuti versi HTML + ortofoto, kampanye, struktur, pemetaan, arsip GIS.
 Tahap 3 = Penampang, Peta level, Belah 3D | Penampang, Tabel atribut.
+Tahap 4a = **Simpan project** `.owproj` tanpa merusak isi yang belum dimigrasikan.
 
 ## Menjalankan (Windows)
 
@@ -67,7 +68,7 @@ Pendekatan yang berbeda dari HTML (hasil visual hampir sama):
 | Tab **Penampang** (vertikal): port `scCollect/scCut/scDraw` — lubang bor (warna Au), potongan permukaan, wireframe, bidang struktur, label ID, grid RL, arah W/E, skala, legenda potongan | ✅ |
 | Tab **Peta level** (irisan horizontal pada RL ± tebal) | ✅ |
 | Parameter: azimut, pusat E/N, geser, panjang, RL, tebal ±, langkah, Mundur/Maju (PgUp/PgDn), Pusat dari tampilan | ✅ |
-| Penampang tersimpan di project (`penampang`) dapat dipilih; Simpan ke daftar sesi | ✅ |
+| Penampang tersimpan di project (`penampang`) dapat dipilih; Simpan ke daftar project | ✅ |
 | Penampang ↔ Peta level saling terhubung: garis penampang di peta, garis RL di penampang; klik-kanan / Ctrl+klik memindahkan pusat / RL | ✅ |
 | **Belah 3D \| Penampang** + bidang sayatan digambar di 3D | ✅ |
 | Koordinat E/N/RL kursor di bilah status (kanvas 2D) | ✅ |
@@ -77,13 +78,25 @@ Belum dari slicing HTML: sampel di atas cut-off (titik), titik struktur & plan b
 di penampang, envelope, inset lokasi, ekspor PNG kanvas 2D, seri penampang,
 "Tarik garis sayatan" di 3D, potong-3D (hanya slab).
 
+## Tahap 4a — Simpan project
+
+**Berkas → Simpan project** (Ctrl+S, juga tombol disket di toolbar) dan **Simpan sebagai…**
+(Ctrl+Shift+S). Yang tersimpan: centang tampil setiap objek (permukaan, wireframe, dataset,
+ortofoto, bidang struktur, fitur pemetaan, titik pick-up, tabel GIS), kampanye aktif, dan
+daftar penampang. Judul jendela bertanda `*` selama ada perubahan; membuka project lain,
+memuat ulang, atau menutup jendela menanyakan **Simpan / Jangan simpan / Batal**.
+
+Cara menyimpan (`src/simpan.rs`): berkas asal disalin ke berkas sementara di samping tujuan,
+hanya JSON bagian yang berubah yang ditambal (rujukan biner tetap), `VACUUM`, lalu diganti
+nama ke tujuan. Tabel bor asli, biner, dan bagian yang belum dimigrasikan (pemodelan, komposit,
+filter, ...) tidak disentuh. Angka dibaca & ditulis ulang persis (serde_json `float_roundtrip`).
+Diuji pada project nyata: semua bagian lain identik, ukuran berkas sama, versi HTML 0.40.2
+membuka hasilnya tanpa galat dan membaca perubahan centang & penampang.
+
 ## Belum (tahap berikutnya)
 
-4. Studio, impor (CSV bor, DXF, STR, DTM, GeoTIFF) & **simpan** `.owproj`.
+4b. Impor (CSV bor, DXF, STR, DTM, GeoTIFF) & Project baru.
 5. Studio/analisis, ekspor, demo, i18n (KAMUS), pengaturan.
-
-Sampai impor & simpan selesai, aplikasi ini **hanya membaca**; pengeditan tetap di
-versi HTML. Berkas `.owproj` tidak pernah diubah.
 
 ## Build dari sumber
 
@@ -97,6 +110,7 @@ Di Windows langsung: pasang Rust (rustup, tanpa admin), lalu `cargo build --rele
 ## Struktur kode
 
 - `src/format.rs` — dekoder `.owproj`
+- `src/simpan.rs` — simpan `.owproj` dengan tambalan bagian (salin → tambal → VACUUM → ganti nama)
 - `src/model.rs` — model project (permukaan, wireframe, dataset)
 - `src/lapangan.rs` — ortofoto, struktur, pemetaan, titik pick-up, GIS, kampanye, `ui`
 - `src/medan.rs` — kueri Z permukaan (drape)
@@ -107,5 +121,5 @@ Di Windows langsung: pasang Rust (rustup, tanpa admin), lalu `cargo build --rele
 - `src/scene.rs` — pembentuk mesh (permukaan, garis, tabung lubang, collar)
 - `src/kamera.rs`, `src/render3d.rs` — kamera orbit & renderer wgpu
 - `src/main.rs` — status aplikasi & pembangun latar
-- `src/tema.rs`, `src/ui_atas.rs`, `src/ui_pohon.rs`, `src/ui_kanan.rs`, `src/ui_viewport.rs`, `src/ui_penampang.rs`, `src/ui_tabel.rs` — antarmuka (gaya HTML)
+- `src/tema.rs`, `src/ui_atas.rs`, `src/ui_pohon.rs`, `src/ui_kanan.rs`, `src/ui_viewport.rs`, `src/ui_penampang.rs`, `src/ui_tabel.rs`, `src/ui_simpan.rs` — antarmuka (gaya HTML)
 - `tests/kesetaraan.rs` — uji kesetaraan terhadap angka versi HTML (data di luar repo, lihat kepala berkas)

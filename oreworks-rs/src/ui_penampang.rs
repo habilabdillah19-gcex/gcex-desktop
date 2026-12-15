@@ -201,7 +201,7 @@ impl App {
                 self.pn.q.st = st;
                 self.pn.v = None;
             }
-            if ui.small_button("Simpan").on_hover_text("Simpan penampang aktif ke daftar sesi ini (berkas .owproj tidak diubah)").clicked() {
+            if ui.small_button("Simpan").on_hover_text("Simpan penampang aktif ke daftar project (ikut tersimpan ke .owproj saat Berkas → Simpan project)").clicked() {
                 let mut s = self.pn.q.clone();
                 match self.pn.simpanan.iter().position(|x| !s.nm.is_empty() && x.nm == s.nm) {
                     Some(i) => self.pn.simpanan[i] = s.clone(),

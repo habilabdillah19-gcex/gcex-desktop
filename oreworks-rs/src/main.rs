@@ -7,6 +7,7 @@ mod ui_atas;
 mod ui_kanan;
 mod ui_penampang;
 mod ui_pohon;
+mod ui_simpan;
 mod ui_tabel;
 mod ui_viewport;
 
@@ -170,6 +171,9 @@ pub struct App {
     tb: ui_tabel::StateTabel,
     /// koordinat di bawah kursor (E, N, RL) bila diketahui
     kursor: Option<[f64; 3]>,
+    tersimpan: ui_simpan::Tersimpan,
+    tanya: Option<ui_simpan::Tunda>,
+    boleh_tutup: bool,
 }
 
 const LAPIS: [(&str, bool); 8] = [("bor", true), ("gc", true), ("pdh", true), ("orto", true), ("str2", true), ("stp", true), ("fm", true), ("fmp", true)];
@@ -222,6 +226,9 @@ impl App {
             pn: ui_penampang::StatePenampang::baru(Vec::new()),
             tb: ui_tabel::StateTabel::default(),
             kursor: None,
+            tersimpan: Default::default(),
+            tanya: None,
+            boleh_tutup: false,
         };
         if let Some(p) = awal {
             a.buka(p, &cc.egui_ctx);
@@ -244,9 +251,7 @@ impl App {
     }
 
     fn dialog_buka(&mut self, ctx: &egui::Context) {
-        if let Some(p) = rfd::FileDialog::new().set_title("Buka project Ore Works").add_filter("Project Ore Works", &["owproj"]).pick_file() {
-            self.buka(p, ctx);
-        }
+        self.minta(ui_simpan::Tunda::DialogBuka, ctx);
     }
 
     fn pasang_project(&mut self, p: Project) {
@@ -286,6 +291,7 @@ impl App {
         self.pilih = Pilihan::Project;
         self.perlu_pas = true;
         self.kotor = true;
+        self.catat_tersimpan();
     }
 
     fn lp(&self, k: &str) -> bool {
@@ -580,9 +586,14 @@ impl eframe::App for App {
             self.dialog_buka(&ctx);
         }
         if let Some(p) = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).find(|p| !p.as_os_str().is_empty())) {
-            self.buka(p, &ctx);
+            self.minta(ui_simpan::Tunda::Buka(p), &ctx);
         }
-        let judul = format!("Ore Works — {}", self.proj.as_ref().map(|p| p.nama.as_str()).unwrap_or("Project baru"));
+        self.kendali_simpan(&ctx);
+        let judul = format!(
+            "{}Ore Works — {}",
+            if self.belum_disimpan() { "* " } else { "" },
+            self.proj.as_ref().map(|p| p.nama.as_str()).unwrap_or("Project baru")
+        );
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(judul));
 
         egui::Panel::top("judul").frame(egui::Frame::new().fill(tema::GELAP).inner_margin(egui::Margin::symmetric(8, 3))).exact_size(32.0).show(ui, |ui| self.bilah_judul(ui));
@@ -612,7 +623,7 @@ impl eframe::App for App {
 
         if self.tentang {
             egui::Window::new("Tentang Ore Works (Rust)").collapsible(false).resizable(false).open(&mut self.tentang).show(&ctx, |ui| {
-                ui.label(format!("Versi {VERSI} — tahap 3 migrasi dari Ore Works HTML."));
+                ui.label(format!("Versi {VERSI} — tahap 4 migrasi dari Ore Works HTML."));
                 ui.label("Rust + egui (eframe) + wgpu. Membaca berkas .owproj versi HTML apa adanya.");
                 if let Some(rs) = frame.wgpu_render_state() {
                     let i = rs.adapter.get_info();

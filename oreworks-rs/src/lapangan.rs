@@ -71,10 +71,12 @@ pub struct Ortofoto {
     pub shade: bool,
     /// data URL (jpeg/png base64)
     pub src: String,
+    /// indeks di larik `orto` berkas (item tanpa world file dilewati saat dibaca)
+    pub asal: usize,
 }
 
 impl Ortofoto {
-    pub fn dari(o: &V) -> Option<Ortofoto> {
+    pub fn dari(asal: usize, o: &V) -> Option<Ortofoto> {
         let aff = o.get("aff").angka()?;
         if aff.len() < 6 {
             return None;
@@ -90,6 +92,7 @@ impl Ortofoto {
             op: o.get("op").as_f64().unwrap_or(1.0) as f32,
             shade: o.get("shade").as_bool().unwrap_or(true),
             src: o.get("src").as_str().unwrap_or("").into(),
+            asal,
         })
     }
     /// (E, N) -> (kolom, baris) piksel (`orInv`)
@@ -847,7 +850,7 @@ impl Lapangan {
             _ => 0,
         };
         Lapangan {
-            orto: get("orto").items().iter().filter_map(Ortofoto::dari).collect(),
+            orto: get("orto").items().iter().enumerate().filter_map(|(i, o)| Ortofoto::dari(i, o)).collect(),
             struktur: get("struktur").get("list").items().iter().map(Struktur::dari).collect(),
             n_titik_struktur: n_ts,
             pemetaan: Pemetaan::dari(&get("pemetaan")),
