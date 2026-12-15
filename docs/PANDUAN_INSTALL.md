@@ -6491,3 +6491,13 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - Kartu demo lebih kecil dan berpindah sendiri ke area 3D yang kosong.
 - Warna kadar blok dan Block model 3D memakai **viridis** (aman buta warna, terbaca saat dicetak; cividis bisa dipilih); waste abu; garis shell hitam.
 - Pengaturan lama (palet, skema warna, ukuran tulisan) yang sudah Anda pilih tetap dipakai.
+
+## 372. Ore Works 0.40.2 — tema, ukuran tulisan, bahasa Inggris, buka project lebih cepat, perbaikan macet
+
+- **Batas oksidasi** (Analisis → Batas oksidasi per lubang): pilih sumber **SxS** atau **Total Sulphur**, kolomnya, dan ambang oksida / sulfida; tersimpan di project.
+- **Label 3D** hanya ditutup topografi yang opasitasnya 100 %; topografi tembus pandang tidak menyembunyikan label.
+- **Tampilan:** tema & warna aksen, **ukuran tulisan** 90–150 %, layar maksimal, mode presentasi; menu bisa dipakai dengan keyboard.
+- **Bahasa Inggris** (Bantuan → Bahasa). **Demo** kini beranimasi (kursor bergerak, memilih berkas).
+- **Buka project lebih cepat:** wireframe, kontur, permukaan dan ortofoto yang tersembunyi baru dibangun saat dinyalakan.
+- **Perbaikan:** aplikasi tidak lagi membeku ("Not Responding") saat membuka project / demo / project baru bila ukuran tulisan bukan 100 % dan legenda 3D berada di pojok kiri-atas.
+

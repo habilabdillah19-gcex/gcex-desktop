@@ -8,6 +8,8 @@ Kasus (data sintetis dibuat di folder sementara; tidak ada data nyata):
   4. Drape collar ke topografi: RL = topo, jejak ikut, assay tetap, Kembalikan persis   (fitur 0.36.2).
   5. Label 3D di balik / di bawah topografi tersembunyi, di permukaan tampil             (fitur 0.36.3).
   6. Layout peta: jejak bor tebal + warna kadar, opsi tersedia, ukuran kertas tetap      (fitur 0.36.4).
+     Kasus 5 juga: topografi opasitas < 100 % tidak menutup label                         (fitur 0.36.6).
+  7. Ukuran font 90 % + legenda 3D di pojok kiri-atas: halaman tidak membeku             (bug 0.38-0.40.1.3 "Not Responding").
 
 Pakai : python tools/uji/uji_regresi_ow.py [--html path/ke/index.html]
 Perlu : playwright + chromium (python -m playwright install chromium).
@@ -174,7 +176,7 @@ async def k4_drape(ctx, DR):
 async def k5_label(ctx, BK):
     pg, er = await buka(ctx)
     await pg.evaluate('''()=>{const L=[];for(let n=1950;n<=2450;n+=5){const l=[];for(let e=950;e<=1450;e+=5)l.push([e,n,100+40*Math.exp(-((e-1200)**2+(n-2200)**2)/(2*80*80))]);L.push(l);}
-      sfAdd({nm:'Bukit',kind:'topo',L});if(window.sfList)sfList();}''')
+      const s=sfAdd({nm:'Bukit',kind:'topo',L});s.op=1;if(window.sfList)sfList();}''')  # 0.36.6: hanya opasitas 100 % yang menutup label
     await impor(pg, BK, 'Bukit')
     if not await pg.evaluate("()=>!!document.getElementById('hlocc')&&typeof owOcclRun==='function'"):
         await pg.close(); return False, {'alasan': 'fitur label-topografi tidak ada'}
@@ -191,8 +193,12 @@ async def k5_label(ctx, BK):
     b = await pg.evaluate(st); ok_b = all(b.values())
     await pg.evaluate("()=>{const c=document.getElementById('hlocc');c.checked=true;c.dispatchEvent(new Event('change'));kam(1000,2000,80,1200,2200,100);}")
     c = await pg.evaluate(st); ok_c = all(c.values())
+    # 0.36.6: topografi tembus pandang (opasitas < 100 %) tidak menutup label
+    await pg.evaluate("()=>{kam(1200,1850,130,1200,2400,110);SF.find(q=>q.nm==='Bukit').op=0.7;}")
+    d = await pg.evaluate(st); ok_d = all(d.values())
     g = await galat(pg, er); await pg.close()
-    return ok_a and ok_b and ok_c and not g, {'kamera_selatan(True=tampil)': a, 'opsi_mati_semua_tampil': ok_b, 'kamera_bawah_topo_semua_tampil': ok_c, 'galat': g[:3]}
+    return ok_a and ok_b and ok_c and ok_d and not g, {'kamera_selatan(True=tampil)': a, 'opsi_mati_semua_tampil': ok_b, 'kamera_bawah_topo_semua_tampil': ok_c,
+                                                        'opasitas_70_semua_tampil': ok_d, 'galat': g[:3]}
 
 
 async def k6_layout(ctx, GC):
@@ -213,6 +219,24 @@ async def k6_layout(ctx, GC):
     return ok, {'abu_tipis': tipis, 'abu_tebal': tebal, 'kadar': kadar, 'galat': g[:3]}
 
 
+async def k7_zoom_legenda(br, GC):
+    """Bug 0.38-0.40.1.3: ukuran font != 100 % + legenda 3D di pojok kiri-atas -> observer zoom dan observer legenda
+    saling membalas tanpa henti -> halaman membeku ("Not Responding") begitu legenda muncul (buka project / demo / impor)."""
+    ctx = await br.new_context(viewport={'width': 1366, 'height': 768})
+    await ctx.add_init_script("try{localStorage.setItem('owFsz','0.9');localStorage.setItem('ow.lgpoj','la');}catch(e){}")
+    pg, er = await buka(ctx)
+    try:
+        await asyncio.wait_for(impor(pg, GC, 'GC'), 60)
+        # halaman harus tetap menjawab: hitungan frame terus bertambah
+        info = await asyncio.wait_for(pg.evaluate('''()=>new Promise(r=>{let n=0;const f=()=>{if(++n<10)requestAnimationFrame(f);else{const w=document.getElementById('lgw');
+          r({frame:n,legenda:!!w&&w.style.display!=='none',left:w&&w.style.left,top:w&&w.style.top});}};requestAnimationFrame(f);})'''), 30)
+    except asyncio.TimeoutError:
+        await ctx.close(); return False, {'alasan': 'halaman membeku (tidak menjawab dalam batas waktu)'}
+    g = await galat(pg, er); await ctx.close()
+    ok = info['frame'] >= 10 and info['legenda'] and info['left'] == '10px' and info['top'] == '10px' and not g
+    return ok, {**info, 'galat': g[:3]}
+
+
 async def main():
     print(f'Uji regresi Ore Works: {HTML}')
     GC, EK = data_kampanye(); DR = data_drape(); BK = data_bukit()
@@ -224,7 +248,8 @@ async def main():
                  ('2+3', lambda: k2_k3_kampanye(ctx, GC, EK)),
                  ('4 drape collar ke topografi', lambda: k4_drape(ctx, DR)),
                  ('5 label 3D di balik topografi', lambda: k5_label(ctx, BK)),
-                 ('6 Layout: jejak bor tebal + warna kadar', lambda: k6_layout(ctx, GC))]
+                 ('6 Layout: jejak bor tebal + warna kadar', lambda: k6_layout(ctx, GC)),
+                 ('7 font 90 % + legenda kiri-atas tidak membeku', lambda: k7_zoom_legenda(br, GC))]
         for nm, fn in jalur:
             try:
                 r = await fn()
