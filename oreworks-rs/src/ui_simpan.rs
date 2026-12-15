@@ -41,6 +41,8 @@ pub struct Tersimpan {
     pub orto: Vec<SnapOrto>,
     /// properti wireframe yang bisa diubah (indeks >= panjangnya = impor yang belum disimpan)
     pub wf: Vec<SnapWf>,
+    /// isian filter tersimpan (`filter`)
+    pub fl: oreworks::saring::FilterBor,
     pub origin: [f64; 3],
 }
 
@@ -75,6 +77,11 @@ impl SnapWf {
     }
 }
 
+/// Bagian filter yang ikut tersimpan di project (HTML: flid, flbe, flr0, flr1, fltp; `flkp` / `flore` / kadar tidak).
+fn simpanan_filter(f: &oreworks::saring::FilterBor) -> oreworks::saring::FilterBor {
+    oreworks::saring::FilterBor { id: f.id.clone(), bench: f.bench.clone(), rl0: f.rl0.clone(), rl1: f.rl1.clone(), topo: f.topo, ..Default::default() }
+}
+
 /// Aksi yang menunggu jawaban "simpan perubahan?".
 #[derive(Clone)]
 pub enum Tunda {
@@ -91,7 +98,8 @@ impl App {
             self.proj.as_ref().map(|p| (p.permukaan.len(), p.dataset.len(), p.lap.pemetaan.fitur.len(), p.origin)).unwrap_or_default();
         let orto = self.proj.as_ref().map(|p| p.lap.orto.iter().map(SnapOrto::dari).collect()).unwrap_or_default();
         let wf = self.proj.as_ref().map(|p| p.wireframe.iter().map(SnapWf::dari).collect()).unwrap_or_default();
-        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, origin };
+        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), origin };
+        self.flt.kp_ubah = false;
         self.fm_tunda.clear();
     }
 
@@ -138,10 +146,12 @@ impl App {
             };
             t.push(Tambal::On { bagian, jalur, i, nilai });
         }
-        // kampanye baru hasil impor (indeks >= jumlah di berkas): objeknya ditambahkan, centangnya ikut
+        // kampanye disunting (kelola kampanye / warna collar / jadikan kampanye): bagian ditulis utuh
         let nk = self.tersimpan.kp_on.len();
         let kl = &p.lap.kampanye.list;
-        if kl.len() > nk {
+        if self.flt.kp_ubah {
+            t.push(Tambal::Ganti { bagian: "kampanye", nilai: p.lap.kampanye.json(&self.kp_on) });
+        } else if kl.len() > nk {
             let list = kl
                 .iter()
                 .enumerate()
@@ -153,7 +163,7 @@ impl App {
                 .collect();
             t.push(Tambal::KampanyeBaru { list, n: p.lap.kampanye.n });
         }
-        for (i, v) in self.kp_on.iter().enumerate().take(nk) {
+        for (i, v) in self.kp_on.iter().enumerate().take(if self.flt.kp_ubah { 0 } else { nk }) {
             if self.tersimpan.kp_on.get(i) != Some(v) {
                 t.push(Tambal::On { bagian: "kampanye", jalur: &["list"], i, nilai: *v });
             }
@@ -242,6 +252,9 @@ impl App {
         for (fitur, els) in &self.fm_tunda {
             t.push(Tambal::Kanal { fitur: fitur.clone(), els: els.clone() });
         }
+        if simpanan_filter(&self.fl) != self.tersimpan.fl {
+            t.push(Tambal::Ganti { bagian: "filter", nilai: self.fl.json() });
+        }
         if self.pn.simpanan != self.tersimpan.pn {
             t.push(Tambal::Penampang(self.pn.simpanan.clone()));
         }
@@ -259,6 +272,8 @@ impl App {
         let kp = self.kp_on.iter().enumerate().filter(|(i, v)| self.tersimpan.kp_on.get(*i) != Some(v)).count();
         on + kp
             + (self.pn.simpanan != self.tersimpan.pn) as usize
+            + self.flt.kp_ubah as usize
+            + (simpanan_filter(&self.fl) != self.tersimpan.fl) as usize
             + p.permukaan.len().saturating_sub(n0)
             + p.dataset.len().saturating_sub(nd)
             + (p.origin != self.tersimpan.origin) as usize

@@ -340,7 +340,7 @@ impl App {
         }
         for c in &r.kp_baru {
             let t = |k: &str| c[k].as_str().unwrap_or("").to_string();
-            p.lap.kampanye.list.push(Kampanye { id: t("id"), nm: t("nm"), jenis: t("jenis"), col: hx(&t("col")), on: true, par: vec![], f: None, ids: None });
+            p.lap.kampanye.list.push(Kampanye::dasar_baru(t("id"), t("nm"), t("jenis"), hx(&t("col"))));
             self.kp_on.push(true);
         }
         p.lap.kampanye.n = kx.n;

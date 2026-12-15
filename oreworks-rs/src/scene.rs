@@ -217,19 +217,58 @@ pub fn bola(m: &mut MeshCpu, c: [f32; 3], r: f32, col: [f32; 4]) {
 
 /// Lubang bor satu dataset: tabung per segmen diwarnai Au + bola collar.
 /// Hanya lubang milik kampanye yang menyala; warna collar menurut mode KP.cw.
-pub fn mesh_dataset(d: &Dataset, g: GayaBor, kp: &SetKampanye, kp_on: &[bool], saring: &dyn Fn(&crate::model::Lubang) -> bool) -> (MeshCpu, usize) {
+/// Filter per segmen (`holesBuild`): potong di topografi (`FL.topo`) dan rentang kadar (`gfPrep`).
+pub struct SaringSegmen<'a> {
+    /// tinggi segmen di atas topografi (`above`; koordinat relatif origin), NaN = di luar topografi
+    pub di_atas: Option<&'a dyn Fn([f64; 3]) -> f64>,
+    /// (lo, hi, abu-abu): di luar rentang disembunyikan atau diwarnai abu-abu
+    pub kadar: Option<(f64, f64, bool)>,
+}
+
+pub fn mesh_dataset(d: &Dataset, g: GayaBor, kp: &SetKampanye, kp_on: &[bool], saring: &dyn Fn(&crate::model::Lubang) -> bool, sg: &SaringSegmen) -> (MeshCpu, usize) {
     let mut m = MeshCpu::baru(Topologi::Segitiga, false);
     let mut n = 0;
     for h in &d.lubang {
         if h.p.len() < 2 || !saring(h) || !kp.tampil(h, kp_on) {
             continue;
         }
-        n += 1;
+        let mut ada = false;
         for (k, w) in h.p.windows(2).enumerate() {
-            let c = warna_segmen(h.au.get(k).copied().unwrap_or(f64::NAN), &h.src);
+            let (mut a, mut b) = (w[0], w[1]);
+            if let Some(atas) = sg.di_atas {
+                let (fa, fb) = (atas(a), atas(b));
+                let (ua, ub) = (fa > 0.0, fb > 0.0);
+                if ua && ub {
+                    continue;
+                }
+                if ua != ub && !fa.is_nan() && !fb.is_nan() {
+                    let t = fa / (fa - fb);
+                    let c = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+                    if ua {
+                        a = c;
+                    } else {
+                        b = c;
+                    }
+                }
+            }
+            let au = h.au.get(k).copied().unwrap_or(f64::NAN);
+            let mut c = warna_segmen(au, &h.src);
+            if let Some((lo, hi, abu)) = sg.kadar {
+                if !(au >= lo && au <= hi) {
+                    if !abu {
+                        continue;
+                    }
+                    c = [0.86, 0.86, 0.86];
+                }
+            }
             let f = |p: [f64; 3]| [p[0] as f32, p[1] as f32, p[2] as f32];
-            tabung(&mut m, f(w[0]), f(w[1]), g.r_lubang, g.sisi, [c[0], c[1], c[2], 1.0]);
+            tabung(&mut m, f(a), f(b), g.r_lubang, g.sisi, [c[0], c[1], c[2], 1.0]);
+            ada = true;
         }
+        if !ada {
+            continue;
+        }
+        n += 1;
         let c = rgb(kp.warna_collar(h, kp_on));
         let p = h.p[0];
         bola(&mut m, [p[0] as f32, p[1] as f32, p[2] as f32], g.r_collar, [c[0], c[1], c[2], 1.0]);

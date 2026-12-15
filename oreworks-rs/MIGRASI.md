@@ -14,6 +14,8 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [x] Impor data bor CSV + desurvey, kampanye saat impor, channel / trench ke Pemetaan
 - [x] 5a: topografi berkas besar (`topoStream`), aturan bawaan + kontur (`sfBuild` / `konturTIN`), Delaunator v5,
       gabung topografi periode, impor ortofoto (world file, batas manual, GeoTIFF), panel ortofoto (sunting / hapus)
+- [x] 5c-1: filter lubang bor (Hole_ID, bench, RL, intercept ore, kadar, di bawah topografi, cakupan kampanye),
+      jadikan kampanye, kelola kampanye (tambah / ubah / bekukan / hapus / gabung / aturan awalan), warna collar
 - [x] 5b: impor wireframe .msh / .dtm + .str / .obj / .dxf, panel wireframe (warna, opasitas, domain, analisis,
       ganti berkas, hapus)
 
@@ -32,8 +34,10 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [ ] Tampil sisi segitiga semua wireframe (centang `wie`)
 
 ### 5c. Data bor lanjutan
-- [ ] Panel Filter (Hole_ID, bench, RL collar, intercept, kadar, di bawah topografi) + jadikan kampanye
-- [ ] Kelola kampanye (+ kampanye, aturan awalan, gabung), warna kepala collar
+- [x] Panel Filter (Hole_ID, bench, RL collar, intercept, kadar, di bawah topografi) + jadikan kampanye
+- [x] Kelola kampanye (+ kampanye, aturan awalan, gabung), warna kepala collar
+- [ ] Pindahkan lubang ke kampanye (`kpPindahDlg`), ubah jenis kampanye berisi lubang, aturan awalan untuk data lama,
+      ekspor kampanye sebagai dataset, warna collar menurut kolom collar, filter kadar unsur selain Au
 - [ ] Tampilan lubang (bentuk, jari-jari, label, ukuran), komposit sampel
 - [ ] Editor tabel bor & validasi (`vg*`, pemetaan kolom), ekspor data bor terfilter
 - [ ] Buka / simpan `.gcv.json`

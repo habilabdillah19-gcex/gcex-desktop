@@ -8,6 +8,7 @@ mod ui_bor;
 mod ui_gabung;
 mod ui_orto;
 mod ui_wireframe;
+mod ui_filter;
 mod ui_impor;
 mod ui_kanan;
 mod ui_penampang;
@@ -145,6 +146,8 @@ struct Konteks {
     pdh: bool,
     drape: Vec<usize>,
     maks_tex: u32,
+    /// filter lubang bor (panel Filter)
+    fl: oreworks::saring::FilterBor,
 }
 
 pub struct App {
@@ -212,6 +215,10 @@ pub struct App {
     wf_ubah: Option<(usize, ui_wireframe::UbahWf)>,
     /// ⟳ ganti berkas wireframe ke-i (dialog dibuka sesudah panel digambar)
     wf_ganti: Option<usize>,
+    /// filter lubang bor yang berlaku
+    fl: oreworks::saring::FilterBor,
+    /// jendela Filter / Kampanye
+    flt: ui_filter::StateFilter,
 }
 
 const LAPIS: [(&str, bool); 8] = [("bor", true), ("gc", true), ("pdh", true), ("orto", true), ("str2", true), ("stp", true), ("fm", true), ("fmp", true)];
@@ -279,6 +286,8 @@ impl App {
             wf_dom: None,
             wf_ubah: None,
             wf_ganti: None,
+            fl: Default::default(),
+            flt: Default::default(),
         };
         if let Some(p) = awal {
             if ui_impor::berkas_permukaan(&p) {
@@ -333,6 +342,8 @@ impl App {
         self.gaya = GayaBor { r_lubang: l.ui.angka("hrad", 0.5).max(0.05) as f32, r_collar: l.ui.angka("crad", 1.5).max(0.1) as f32, ..GayaBor::default() };
         self.kam.ve = l.ui.angka("vx", 1.0).clamp(1.0, 3.0) as f32;
         self.kp_on = l.kampanye.list.iter().map(|c| c.on).collect();
+        self.fl = l.filter.clone();
+        self.flt = ui_filter::StateFilter { edit: l.filter.clone(), buka: self.flt.buka, buka_kp: self.flt.buka_kp, ..Default::default() };
         self.kp_jumlah = l
             .kampanye
             .list
@@ -376,7 +387,7 @@ impl App {
             Some(p) => (0..p.permukaan.len()).filter(|&i| self.on_(Kunci::Permukaan(i))).collect(),
             None => Vec::new(),
         };
-        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192) }
+        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone() }
     }
 
     /// tanda tangan masukan bangunan: bila berubah, objek dibangun ulang
@@ -386,6 +397,16 @@ impl App {
             Kunci::Dataset(_) => {
                 kx.kp_on.hash(&mut h);
                 (kx.gc, kx.pdh, kx.gaya.r_lubang.to_bits(), kx.gaya.r_collar.to_bits()).hash(&mut h);
+                kx.fl.hash(&mut h);
+                // kampanye (tambah / hapus / gabung / beku) dan warna collar mengubah keanggotaan & warna
+                let kp = &p.lap.kampanye;
+                for c in &kp.list {
+                    (&c.id, c.col, c.par.len(), c.ids.as_ref().map(|s| s.len())).hash(&mut h);
+                }
+                kp.cw_json.to_string().hash(&mut h);
+                if kx.fl.topo {
+                    kx.drape.hash(&mut h);
+                }
             }
             Kunci::Fitur(_) | Kunci::Gis(_) => kx.drape.hash(&mut h),
             // ortofoto: sasaran drape, RL, opasitas, relief (disunting di panel / dipindah saat topografi digabung)
@@ -649,8 +670,15 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
                 return Ok(Hasil { info: "data pemetaan (channel) — tampil lewat Pemetaan".into(), ..Default::default() });
             }
             let (gc, pdh) = (kx.gc, kx.pdh);
-            let saring = move |h: &oreworks::model::Lubang| if h.src == "EKS" { pdh } else { gc };
-            let (m, n) = scene::mesh_dataset(d, kx.gaya, &p.lap.kampanye, &kx.kp_on, &saring);
+            let kp = &p.lap.kampanye;
+            let saring = |h: &oreworks::model::Lubang| (if h.src == "EKS" { pdh } else { gc }) && kx.fl.lolos(h, kp, &kx.kp_on);
+            let dr = if kx.fl.topo { drape()? } else { Drape::default() };
+            let atas = |q: [f64; 3]| q[2] + o[2] - dr.z_topo_min(q[0] + o[0], q[1] + o[1]);
+            let sg = scene::SaringSegmen {
+                di_atas: (!dr.topo.is_empty()).then_some(&atas as &dyn Fn([f64; 3]) -> f64),
+                kadar: kx.fl.rentang_kadar().map(|(a, b)| (a, b, kx.fl.abu)),
+            };
+            let (m, n) = scene::mesh_dataset(d, kx.gaya, kp, &kx.kp_on, &saring, &sg);
             Hasil { info: format!("{} dari {} lubang tampil", fmt_ribu(n), fmt_ribu(d.lubang.len())), mesh: vec![m], ..Default::default() }
         }
         Kunci::Orto(i) => {
@@ -708,6 +736,9 @@ impl eframe::App for App {
         self.jendela_bor(&ctx);
         self.jendela_gabung(&ctx);
         self.jendela_batas_orto(&ctx);
+        self.filter_tick(&ctx);
+        self.jendela_filter(&ctx);
+        self.jendela_kampanye(&ctx);
         let judul = format!(
             "{}Ore Works — {}",
             if self.belum_disimpan() { "* " } else { "" },
@@ -744,7 +775,7 @@ impl eframe::App for App {
 
         if self.tentang {
             egui::Window::new("Tentang Ore Works (Rust)").collapsible(false).resizable(false).open(&mut self.tentang).show(&ctx, |ui| {
-                ui.label(format!("Versi {VERSI} — tahap 5b migrasi dari Ore Works HTML."));
+                ui.label(format!("Versi {VERSI} — tahap 5c-1 migrasi dari Ore Works HTML."));
                 ui.label("Rust + egui (eframe) + wgpu. Membaca berkas .owproj versi HTML apa adanya.");
                 if let Some(rs) = frame.wgpu_render_state() {
                     let i = rs.adapter.get_info();

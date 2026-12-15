@@ -593,7 +593,7 @@ pub struct FilterKp {
     pub ore: Option<bool>,
     pub cut: Option<f64>,
     pub len: Option<f64>,
-    /// filter bench belum didukung (dianggap lolos)
+    /// bench (`rngs`, mis. "295; 300-310")
     pub bench: String,
 }
 
@@ -607,9 +607,37 @@ pub struct Kampanye {
     pub par: Vec<String>,
     pub f: Option<FilterKp>,
     pub ids: Option<HashSet<String>>,
+    /// objek JSON asli di berkas (kunci lain: `mrg`, `f` mentah, urutan `ids`) — dipertahankan saat disimpan
+    pub mentah: Option<serde_json::Value>,
 }
 
 impl Kampanye {
+    /// kampanye dasar baru (`baru`)
+    pub fn dasar_baru(id: String, nm: String, jenis: String, col: [u8; 3]) -> Kampanye {
+        Kampanye { id, nm, jenis, col, on: true, par: vec![], f: None, ids: None, mentah: None }
+    }
+
+    /// objek `kampanye.list[i]` HTML
+    pub fn json(&self, on: bool) -> serde_json::Value {
+        let mut o = match &self.mentah {
+            Some(serde_json::Value::Object(m)) => m.clone(),
+            _ => serde_json::Map::new(),
+        };
+        o.insert("id".into(), self.id.clone().into());
+        o.insert("nm".into(), self.nm.clone().into());
+        o.insert("jenis".into(), self.jenis.clone().into());
+        o.insert("col".into(), format!("#{:02x}{:02x}{:02x}", self.col[0], self.col[1], self.col[2]).into());
+        o.insert("on".into(), on.into());
+        if self.par.is_empty() {
+            for k in ["par", "f", "mrg"] {
+                o.remove(k);
+            }
+        }
+        if self.ids.is_none() {
+            o.remove("ids");
+        }
+        serde_json::Value::Object(o)
+    }
     pub fn turunan(&self) -> bool {
         !self.par.is_empty() || self.ids.is_some()
     }
@@ -628,6 +656,13 @@ pub struct SetKampanye {
     pub cw_len: f64,
     pub cw_st_avg: bool,
     pub cw_kls: Vec<f64>,
+    /// objek `cw` asli (string seperti diketik di HTML: cut, len, kls, kol, ...)
+    pub cw_json: serde_json::Value,
+}
+
+/// `CW0()` HTML
+pub fn cw_bawaan() -> serde_json::Value {
+    serde_json::json!({"m": "kp", "cut": "", "len": 1, "st": "max", "kls": "", "kol": ""})
 }
 
 fn opsi_angka(v: &V) -> Option<f64> {
@@ -639,8 +674,8 @@ impl SetKampanye {
     pub fn dari(k: &V) -> SetKampanye {
         let bawaan = || {
             vec![
-                Kampanye { id: "gc".into(), nm: "GC".into(), jenis: "GC".into(), col: hx("#1565c0"), on: true, par: vec![], f: None, ids: None },
-                Kampanye { id: "eks".into(), nm: "Eksplorasi".into(), jenis: "EKS".into(), col: hx("#222222"), on: true, par: vec![], f: None, ids: None },
+                Kampanye::dasar_baru("gc".into(), "GC".into(), "GC".into(), hx("#1565c0")),
+                Kampanye::dasar_baru("eks".into(), "Eksplorasi".into(), "EKS".into(), hx("#222222")),
             ]
         };
         let list: Vec<Kampanye> = k
@@ -667,28 +702,66 @@ impl SetKampanye {
                     }
                 }),
                 ids: (!c.get("ids").is_null()).then(|| c.get("ids").items().iter().map(teks).collect()),
+                mentah: Some(c.ke_json()),
             })
             .collect();
-        let cw = k.get("cw");
-        let kls = {
-            let mut b: Vec<f64> = teks(cw.get("kls")).split([';', ' ']).map(|s| s.replace(',', ".").parse::<f64>().unwrap_or(f64::NAN)).filter(|x| x.is_finite()).collect();
-            b.sort_by(f64::total_cmp);
-            b.truncate(6);
-            b
-        };
-        SetKampanye {
-            list: if list.is_empty() { bawaan() } else { list },
+        let mut cw_json = cw_bawaan();
+        if let (Some(o), serde_json::Value::Object(m)) = (cw_json.as_object_mut(), k.get("cw").ke_json()) {
+            o.extend(m);
+        }
+        let mut list = if list.is_empty() { bawaan() } else { list };
+        // `prjOpen`: kampanye bawaan yang hilang disisipkan di depan
+        for b in bawaan().into_iter().rev() {
+            if !list.iter().any(|c| c.id == b.id) {
+                list.insert(0, b);
+            }
+        }
+        let mut s = SetKampanye {
+            list,
             atur: k.get("atur").items().iter().map(|a| (teks(a.get("aw")), teks(a.get("kp")))).collect(),
             n: k.get("n").as_f64().filter(|x| *x != 0.0 && x.is_finite()).map(|x| x as u64).unwrap_or(1),
-            cw_m: cw.get("m").as_str().unwrap_or("kp").into(),
-            cw_cut: opsi_angka(cw.get("cut")).unwrap_or(0.5),
-            cw_len: opsi_angka(cw.get("len")).filter(|x| *x > 0.0).unwrap_or(0.0),
-            cw_st_avg: cw.get("st").as_str() == Some("avg"),
-            cw_kls: kls,
-        }
+            cw_m: String::new(),
+            cw_cut: 0.5,
+            cw_len: 0.0,
+            cw_st_avg: false,
+            cw_kls: Vec::new(),
+            cw_json,
+        };
+        s.urai_cw();
+        s
     }
 
-    fn get(&self, id: &str) -> Option<&Kampanye> {
+    /// Baca ulang parameter warna collar dari `cw_json` (dipanggil sesudah `cw_json` disunting).
+    pub fn urai_cw(&mut self) {
+        let cw = &self.cw_json;
+        let t = |k: &str| match cw.get(k) {
+            Some(serde_json::Value::String(s)) => s.clone(),
+            Some(serde_json::Value::Number(n)) => n.to_string(),
+            _ => String::new(),
+        };
+        let a = |k: &str| t(k).trim().replace(',', ".").parse::<f64>().ok().filter(|x| x.is_finite());
+        let mut kls: Vec<f64> = t("kls").split([';', ' ']).filter_map(|s| s.replace(',', ".").parse::<f64>().ok()).filter(|x| x.is_finite()).collect();
+        kls.sort_by(f64::total_cmp);
+        kls.truncate(6);
+        self.cw_m = cw.get("m").and_then(|v| v.as_str()).unwrap_or("kp").into();
+        // potong(): cut kosong → cut unsur aktif (Au 0,5)
+        self.cw_cut = a("cut").unwrap_or(0.5);
+        self.cw_len = a("len").filter(|x| *x > 0.0).unwrap_or(0.0);
+        self.cw_st_avg = t("st") == "avg";
+        self.cw_kls = kls;
+    }
+
+    /// objek bagian `kampanye` HTML (`{list, atur, cw, n}`)
+    pub fn json(&self, on: &[bool]) -> serde_json::Value {
+        serde_json::json!({
+            "list": self.list.iter().enumerate().map(|(i, c)| c.json(on.get(i).copied().unwrap_or(c.on))).collect::<Vec<_>>(),
+            "atur": self.atur.iter().map(|(aw, kp)| serde_json::json!({"aw": aw, "kp": kp})).collect::<Vec<_>>(),
+            "cw": self.cw_json,
+            "n": self.n,
+        })
+    }
+
+    pub fn get(&self, id: &str) -> Option<&Kampanye> {
         self.list.iter().find(|c| c.id == id)
     }
 
@@ -707,6 +780,13 @@ impl SetKampanye {
         let t: Vec<String> = f.id.to_uppercase().split([';', ',']).map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
         if !t.is_empty() && !t.iter().any(|x| id.contains(x.as_str())) {
             return false;
+        }
+        if !f.bench.trim().is_empty() {
+            let r = crate::saring::rngs(&f.bench);
+            let b = crate::saring::h_bench(h);
+            if !r.is_empty() && !r.iter().any(|q| b >= q.0.min(q.1) && b <= q.0.max(q.1)) {
+                return false;
+            }
         }
         let z = h.collar_rl;
         if f.rl0.is_some_and(|r| z < r) || f.rl1.is_some_and(|r| z > r) {
@@ -819,6 +899,8 @@ pub struct Lapangan {
     pub ui: UiProj,
     /// penampang tersimpan (st.penampang)
     pub penampang: Vec<crate::penampang::Sayatan>,
+    /// isian panel Filter tersimpan (`st.filter`: flid, flbe, flr0, flr1, fltp)
+    pub filter: crate::saring::FilterBor,
 }
 
 fn sayatan_dari(v: &V) -> Option<crate::penampang::Sayatan> {
@@ -877,6 +959,17 @@ impl Lapangan {
             gis: get("gis").get("t").items().iter().map(|t| TabelGis::dari(t, origin_z)).collect(),
             kampanye: SetKampanye::dari(&get("kampanye")),
             penampang: get("penampang").items().iter().filter_map(sayatan_dari).collect(),
+            filter: {
+                let f = get("filter");
+                crate::saring::FilterBor {
+                    id: teks(f.get("flid")),
+                    bench: teks(f.get("flbe")),
+                    rl0: teks(f.get("flr0")),
+                    rl1: teks(f.get("flr1")),
+                    topo: f.get("fltp").as_bool().unwrap_or(false),
+                    ..Default::default()
+                }
+            },
             ui: {
                 let u = get("ui");
                 let peta_b = |v: &V| match v {

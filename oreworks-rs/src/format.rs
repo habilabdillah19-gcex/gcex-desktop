@@ -45,7 +45,14 @@ impl V {
     }
     /// Ke JSON polos (urutan kunci objek menurut abjad; `Angka` menjadi larik, NaN = null).
     pub fn ke_json(&self) -> J {
-        let n = |x: f64| serde_json::Number::from_f64(x).map(J::Number).unwrap_or(J::Null);
+        // seperti JSON.stringify: bilangan bulat tanpa ".0"
+        let n = |x: f64| {
+            if x.fract() == 0.0 && x.abs() < 9.0e15 {
+                J::Number((x as i64).into())
+            } else {
+                serde_json::Number::from_f64(x).map(J::Number).unwrap_or(J::Null)
+            }
+        };
         match self {
             V::Null => J::Null,
             V::Bool(b) => J::Bool(*b),

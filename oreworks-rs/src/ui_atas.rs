@@ -116,6 +116,15 @@ impl App {
                 ui.close();
                 self.buka_impor_bor();
             }
+            ui.separator();
+            if ui.add_enabled(self.proj.is_some(), egui::Button::new("Filter lubang…")).on_hover_text("Hole_ID, bench, RL collar, intercept ore, kadar, di bawah topografi; jadikan kampanye").clicked() {
+                ui.close();
+                self.flt.buka = true;
+            }
+            if ui.add_enabled(self.proj.is_some(), egui::Button::new("Kampanye pemboran…")).on_hover_text("Tambah / ubah / gabung kampanye, aturan awalan Hole ID, warna kepala collar").clicked() {
+                ui.close();
+                self.flt.buka_kp = true;
+            }
         });
         ui.menu_button("Permukaan", |ui| {
             gelap(ui);

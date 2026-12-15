@@ -258,7 +258,7 @@ mod uji {
     fn wireframe_dibangun_ulang_saat_properti_berubah() {
         let mut p = Project::dari_mentah(Mentah { info: Default::default(), bagian: oreworks::simpan::templat_bagian() }).unwrap();
         p.wireframe.push(Wireframe { nm: "a.msh".into(), on: true, warna: [1, 2, 3], opasitas: 0.55, v: vec![0.0; 9], t: vec![0, 1, 2], dom: None, use_dom: None, dihapus: false, ganti: 0 });
-        let kx = Konteks { gaya: Default::default(), kp_on: vec![], gc: true, pdh: true, drape: vec![], maks_tex: 4096 };
+        let kx = Konteks { gaya: Default::default(), kp_on: vec![], gc: true, pdh: true, drape: vec![], maks_tex: 4096, fl: Default::default() };
         let k = Kunci::Wireframe(0);
         let s0 = App::sig(k, &kx, &p);
         let ubah = |f: &dyn Fn(&mut Wireframe)| {
