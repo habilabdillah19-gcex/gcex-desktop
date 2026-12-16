@@ -1,6 +1,6 @@
 [package]
 name = "oreworks"
-version = "0.18.0"
+version = "0.19.0"
 edition = "2024"
 
 [dependencies]
@@ -19,6 +19,8 @@ regex = "1"
 rfd = "0.18.0"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde_json = { version = "1.0.157", features = ["float_roundtrip", "preserve_order"] }
+# urutan kunci objek project (urutan Hole_ID di geo / ael / hi) dipertahankan seperti JSON aslinya
+indexmap = "2"
 
 [profile.release]
 strip = true

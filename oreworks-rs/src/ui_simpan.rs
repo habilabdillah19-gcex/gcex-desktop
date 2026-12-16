@@ -344,6 +344,10 @@ impl App {
         let asal = match (self.path.clone(), tujuan.clone()) {
             (Some(a), _) => a,
             (None, None) => return self.dialog_simpan_sebagai(),
+            (None, Some(_)) if self.asal_sementara.is_some() => {
+                // .gcv.json yang dibuka: tambal salinan .owproj hasil konversinya
+                self.asal_sementara.clone().unwrap()
+            }
             (None, Some(t)) => {
                 // project baru: tulis berkas kosong seperti HTML, lalu tambal isinya
                 let nama = t.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "Project baru".into());
@@ -376,6 +380,7 @@ impl App {
                     if n == 0 { "tanpa perubahan".to_string() } else { format!("{n} perubahan") }
                 );
                 self.path = Some(tujuan);
+                self.asal_sementara = None;
                 self.catat_tersimpan();
                 true
             }
@@ -385,6 +390,48 @@ impl App {
                 false
             }
         }
+    }
+
+    /// "Simpan sebagai .gcv.json (format lama)": isi project sekarang (berkas + perubahan belum disimpan)
+    /// sebagai satu objek JSON `prjState`. Berkas yang sedang dibuka tidak diubah.
+    pub(crate) fn simpan_gcv(&mut self) {
+        let Some(p) = self.proj.clone() else { return };
+        let tmp = std::env::temp_dir().join(format!("oreworks_ekspor_gcv_{}.owproj", std::process::id()));
+        let hasil = (|| -> anyhow::Result<serde_json::Value> {
+            let asal = match self.path.clone().or_else(|| self.asal_sementara.clone()) {
+                Some(a) => a,
+                None => {
+                    let b = std::env::temp_dir().join(format!("oreworks_ekspor_gcv_dasar_{}.owproj", std::process::id()));
+                    buat_owproj(&b, &p.nama, self.tersimpan.origin, &p.dibuat, &format!("Ore Works (Rust) {}", env!("CARGO_PKG_VERSION")))?;
+                    b
+                }
+            };
+            simpan_owproj(&asal, &tmp, &self.tambalan())?;
+            let mut st = oreworks::gcv::gcv_dari_owproj(&tmp)?;
+            st["dibuat"] = serde_json::json!(crate::ui_impor::waktu_iso());
+            Ok(st)
+        })();
+        let _ = std::fs::remove_file(&tmp);
+        let st = match hasil {
+            Ok(s) => s,
+            Err(e) => {
+                self.pesan = format!("Gagal menyusun .gcv.json: {e:#}");
+                return;
+            }
+        };
+        let w = crate::ui_impor::waktu_iso();
+        let a = |i: std::ops::Range<usize>| w.get(i).and_then(|x| x.parse::<u32>().ok()).unwrap_or(0);
+        let nama = oreworks::gcv::nama_berkas(&p.nama, (a(0..4) as i32, a(5..7), a(8..10), a(11..13), a(14..16)));
+        let tujuan = match std::env::var_os("OW_UJI_EKSPOR") {
+            Some(d) => Some(PathBuf::from(d).join(&nama)),
+            None => rfd::FileDialog::new().set_title("Simpan sebagai .gcv.json (format lama)").set_file_name(&nama).add_filter("Project lama (.gcv.json)", &["json"]).save_file(),
+        };
+        let Some(t) = tujuan else { return };
+        let teks = serde_json::to_vec(&st).unwrap_or_default();
+        self.pesan = match std::fs::write(&t, &teks) {
+            Ok(()) => format!("Tersimpan: {} ({} MB)", t.file_name().map(|s| s.to_string_lossy()).unwrap_or_default(), oreworks::komposit::angka_id(teks.len() as f64 / 1e6, 1)),
+            Err(e) => format!("Gagal menulis {}: {e}", t.display()),
+        };
     }
 
     pub(crate) fn dialog_simpan_sebagai(&mut self) -> bool {
@@ -429,7 +476,7 @@ impl App {
         }
         match a {
             Tunda::DialogBuka => {
-                if let Some(p) = rfd::FileDialog::new().set_title("Buka project Ore Works").add_filter("Project Ore Works", &["owproj"]).pick_file() {
+                if let Some(p) = rfd::FileDialog::new().set_title("Buka project Ore Works").add_filter("Project Ore Works", &["owproj", "json"]).pick_file() {
                     self.buka_ulang = None;
                     self.buka(p, ctx);
                 }

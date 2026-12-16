@@ -86,7 +86,8 @@ struct Hasil {
 }
 
 enum Pesan {
-    Project { angkatan: u64, path: PathBuf, hasil: anyhow::Result<Project>, lama: Duration },
+    /// `sementara` = `.owproj` hasil konversi `.gcv.json` (berkas asli bukan `.owproj`)
+    Project { angkatan: u64, path: PathBuf, hasil: anyhow::Result<Project>, lama: Duration, sementara: Option<PathBuf> },
     Mesh { angkatan: u64, kunci: Kunci, sig: u64, hasil: anyhow::Result<Hasil>, lama: Duration },
     ImporBor { angkatan: u64, hasil: ui_bor::HasilBor },
     Impor { angkatan: u64, pit: bool, hasil: Vec<(String, anyhow::Result<oreworks::impor::Impor>)> },
@@ -210,6 +211,8 @@ pub struct App {
     bor: ui_bor::DialogBor,
     /// editor "Validasi & edit tabel" (`vgOpen`)
     ted: Option<ui_tabel_bor::Editor>,
+    /// `.owproj` sementara hasil konversi `.gcv.json` yang dibuka (sumber tambalan saat Simpan sebagai)
+    asal_sementara: Option<PathBuf>,
     /// dataset tersimpan yang dibangun ulang dari editor tabel (diganti saat disimpan)
     ds_ganti: std::collections::BTreeSet<usize>,
     gabung: ui_gabung::DialogGabung,
@@ -295,6 +298,7 @@ impl App {
             boleh_tutup: false,
             bor: Default::default(),
             ted: None,
+            asal_sementara: None,
             ds_ganti: Default::default(),
             gabung: Default::default(),
             batas: Default::default(),
@@ -329,8 +333,18 @@ impl App {
         self.pesan = format!("Membuka {}", path.file_name().map(|s| s.to_string_lossy()).unwrap_or_default());
         std::thread::spawn(move || {
             let t0 = Instant::now();
-            let hasil = Project::buka(&path);
-            let _ = tx.send(Pesan::Project { angkatan, path, hasil, lama: t0.elapsed() });
+            // `.gcv.json` (format lama): diubah dulu menjadi .owproj sementara
+            let (hasil, sementara) = if oreworks::gcv::adalah_gcv(&path) {
+                let tmp = std::env::temp_dir().join(format!("oreworks_gcv_{}_{angkatan}.owproj", std::process::id()));
+                let r = std::fs::read_to_string(&path)
+                    .map_err(anyhow::Error::from)
+                    .and_then(|t| oreworks::gcv::owproj_dari_gcv(&t, &tmp, &format!("Ore Works (Rust) {}", env!("CARGO_PKG_VERSION"))))
+                    .and_then(|_| Project::buka(&tmp));
+                (r, Some(tmp))
+            } else {
+                (Project::buka(&path), None)
+            };
+            let _ = tx.send(Pesan::Project { angkatan, path, hasil, lama: t0.elapsed(), sementara });
             ctx.request_repaint();
         });
     }
@@ -340,6 +354,7 @@ impl App {
     }
 
     fn pasang_project(&mut self, p: Project) {
+        self.asal_sementara = None;
         self.on.clear();
         self.item.clear();
         let l = &p.lap;
@@ -504,7 +519,7 @@ impl App {
     fn terima(&mut self, frame: &eframe::Frame) {
         while let Ok(m) = self.rx.try_recv() {
             match m {
-                Pesan::Project { angkatan, path, hasil, lama } => {
+                Pesan::Project { angkatan, path, hasil, lama, sementara } => {
                     if angkatan != self.angkatan {
                         continue;
                     }
@@ -513,8 +528,16 @@ impl App {
                         Ok(p) => {
                             self.status = "Siap".into();
                             self.pesan = format!("Project dibuka ({:.2} s)", lama.as_secs_f32());
-                            self.path = Some(path);
                             self.pasang_project(p);
+                            match sementara {
+                                // .gcv.json: belum ada .owproj; Simpan = Simpan sebagai (isi diambil dari konversi)
+                                Some(t) => {
+                                    self.path = None;
+                                    self.asal_sementara = Some(t);
+                                    self.pesan = format!("Dibuka: {} (format lama .gcv.json) — simpan sebagai .owproj", path.file_name().map(|s| s.to_string_lossy()).unwrap_or_default());
+                                }
+                                None => self.path = Some(path),
+                            }
                         }
                         Err(e) => {
                             self.status = "Gagal".into();
@@ -891,7 +914,7 @@ impl eframe::App for App {
 
         if self.tentang {
             egui::Window::new("Tentang Ore Works (Rust)").collapsible(false).resizable(false).open(&mut self.tentang).show(&ctx, |ui| {
-                ui.label(format!("Versi {VERSI} — tahap 5c-8 migrasi dari Ore Works HTML."));
+                ui.label(format!("Versi {VERSI} — tahap 5c-9 migrasi dari Ore Works HTML."));
                 ui.label("Rust + egui (eframe) + wgpu. Membaca berkas .owproj versi HTML apa adanya.");
                 if let Some(rs) = frame.wgpu_render_state() {
                     let i = rs.adapter.get_info();

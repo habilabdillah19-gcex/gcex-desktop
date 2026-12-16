@@ -1,4 +1,4 @@
-# Ore Works (Rust + egui + wgpu) — Tahap 5c-8
+# Ore Works (Rust + egui + wgpu) — Tahap 5c-9
 
 Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
 Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
@@ -9,7 +9,7 @@ Tahap 4b = **Project baru** & **impor permukaan** (STR / DXF).
 Tahap 4c = **impor data bor** (collar / survey / assay / geologi CSV + desurvey).
 Tahap 4d = **kampanye saat impor data bor** (kolom Campaign, aturan awalan Hole ID, pilihan kampanye).
 Tahap 4e = **channel / trench ke Pemetaan** saat impor data bor.
-Tahap 5c-8 = **editor tabel bor (Validasi & edit tabel)**; 5c-7 = **pemetaan kategori kolom & validasi impor**; 5c-6 = **log geologi, label kadar & komposit di penampang**; 5c-5 = **tampilan lubang** (bentuk, label collar); 5c-4 = **komposit sampel**; 5c-3 = **filter geologi, desain pit & area poligon**; 5c-2 = **ekspor data bor terfilter** (Collar / Survey / Assay / Geologi CSV) dan ekspor kampanye sebagai dataset;
+Tahap 5c-9 = **buka / simpan `.gcv.json` (format lama)**; 5c-8 = **editor tabel bor (Validasi & edit tabel)**; 5c-7 = **pemetaan kategori kolom & validasi impor**; 5c-6 = **log geologi, label kadar & komposit di penampang**; 5c-5 = **tampilan lubang** (bentuk, label collar); 5c-4 = **komposit sampel**; 5c-3 = **filter geologi, desain pit & area poligon**; 5c-2 = **ekspor data bor terfilter** (Collar / Survey / Assay / Geologi CSV) dan ekspor kampanye sebagai dataset;
 5c-1 = filter lubang bor & kampanye.
 Tahap 5b = **wireframe**: impor .msh / .dtm + .str / .obj / .dxf, panel wireframe (warna, opasitas, domain, ganti, hapus).
 Tahap 5a = **permukaan & ortofoto**: topografi berkas besar, kontur, gabung topografi periode, impor ortofoto / GeoTIFF.
@@ -348,6 +348,25 @@ urut angka / teks), sisip baris, bangun ulang dataset dari tabel mentah tersimpa
 (galat & peringatan hilang), Ctrl+Z, + Baris, ekspor, Proses dataset → simpan → editor dataset → edit Au → Bangun
 ulang → Ctrl+S; berkas dibuka di HTML lalu HTML membangun ulang dari `raw` yang sama: holes / hi / info / geo / ael /
 gcat identik.
+
+## Tahap 5c-9 — `.gcv.json` (format project lama)
+
+- **Buka project…** menerima `.gcv.json` (teks JSON `prjState`): isinya diubah menjadi `.owproj` sementara (bagian =
+  kunci state), dirapikan seperti `prjOpen` HTML (dataset `fm` → lubang channel, interval tanpa `v` → `v:{}`), lalu
+  dibuka seperti biasa. Simpan pertama = *Simpan sebagai* `.owproj` (isi berkas lama + perubahan). Paket zona
+  (`bawaan`) belum didukung dan ditolak dengan pesan.
+- **Berkas → Simpan sebagai .gcv.json (format lama)…**: seluruh isi project (berkas + perubahan belum disimpan)
+  sebagai satu JSON dengan urutan kunci `prjState`, nama `Project_<nama>_<yyyymmdd>_<hhmm>.gcv.json`. Berkas yang
+  sedang dibuka tidak berubah.
+- Perbaikan: tabel mentah dataset yang disimpan HTML sebagai tabel SQL (`{$sql:"ds1_assay"}`) kini diurai
+  (sebelumnya editor tabel membuka tabel kosong); urutan kunci objek project (urutan Hole_ID di `geo` / `ael` /
+  `hi`) dipertahankan seperti berkas (`V::Obj` = `IndexMap`).
+
+Uji `tests/gcv.rs`: `.gcv.json` yang disimpan HTML dari project sintetis dibuka → semua bagian sama dengan
+`.owproj` sumbernya; ekspor Rust dari `.owproj` itu sama dengan `.gcv.json` HTML (isi & urutan kunci; regresi urutan
+Hole_ID GAGAL di kode lama); `prjOpen` (channel, `v` kosong, tolak bukan project / paket). `tests/tabel_bor.rs`
+`raw_tabel_sql_dari_html` (regresi `$sql`: 0 baris di kode lama). Uji GUI: buka `.gcv.json` → Ctrl+S → `.owproj`;
+ekspor `.gcv.json` → dibuka HTML tanpa galat, identik dengan ekspor HTML kecuali waktu `dibuat`.
 
 ## Belum (tahap berikutnya)
 

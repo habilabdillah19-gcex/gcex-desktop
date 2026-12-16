@@ -62,6 +62,10 @@ impl App {
                 ui.close();
                 self.dialog_simpan_sebagai();
             }
+            if ui.add_enabled(ada, egui::Button::new("Simpan sebagai .gcv.json (format lama)…")).on_hover_text("Teks JSON, lebih besar; untuk Ore Works versi lama").clicked() {
+                ui.close();
+                self.simpan_gcv();
+            }
             ui.separator();
             if ui.add_enabled(self.proj.is_some(), egui::Button::new("Simpan gambar 3D (PNG)…")).clicked() {
                 ui.close();

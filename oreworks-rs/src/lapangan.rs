@@ -297,7 +297,7 @@ impl Pemetaan {
                 pts: titik_list(f.get("pts")),
                 hol: f.get("hol").items().iter().map(titik_list).collect(),
                 a: match f.get("a") {
-                    V::Obj(m) => m.clone(),
+                    V::Obj(m) => m.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
                     _ => BTreeMap::new(),
                 },
                 iv: f

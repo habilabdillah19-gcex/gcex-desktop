@@ -155,3 +155,29 @@ fn bangun_ulang_dataset_dari_tabel_diedit() {
     assert_eq!(tb::bangun_ulang(&lama, &kosong, p.origin, &HashMap::new()).unwrap_err(), "Tidak ada lubang atau geologi yang bisa dibangun dari tabel ini.");
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// Regresi: `.owproj` yang disimpan HTML menyimpan tabel mentah sebagai tabel SQL (`{$sql:"ds1_assay"}`);
+/// dulu terbaca kosong sehingga editor tabel membuka tabel tanpa baris.
+#[test]
+fn raw_tabel_sql_dari_html() {
+    let f = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/acuan_raw_sql.owproj");
+    let m = oreworks::format::baca_owproj(&f).unwrap();
+    let d = m.bagian.get("dataset").unwrap().items()[0].ke_json();
+    let raw = Mentah::dari_json(&d["raw"]).unwrap();
+    let c = raw.t[0].as_ref().unwrap();
+    assert_eq!(c.tb.sep, ';');
+    assert_eq!(c.tb.rows.len(), 3);
+    assert_eq!(c.tb.rows[0], ["GC_01", "400010,5", "8000020", "220,4", "30", "-90", "0", "Grade Control"]);
+    let a = raw.t[2].as_ref().unwrap();
+    assert_eq!(a.tb.hd0, ["Lubang", "Dari", "Sampai", "Au_ppm", "Lab"]);
+    assert_eq!(a.tb.rows.len(), 7);
+    assert_eq!(a.tb.rows[0], ["GC_01", "0", "2", "5", "ALS"]);
+    assert_eq!(a.tb.rows[1], ["GC_01", "2", "4", "<0.01", "ALS"]);
+    assert_eq!(a.tb.rows[6], ["EX_01", "40", "50", "abc", "INT"]);
+    assert_eq!(raw.t[3].as_ref().unwrap().tb.rows[2], ["EX_01", "0", "40", "AND", ""]);
+    // bangun ulang dari tabel itu = lubang yang tersimpan
+    let p = Project::buka(&f).unwrap();
+    let j = tb::bangun_ulang(&d, &raw, p.origin, &HashMap::new()).unwrap();
+    let norm = |x: &J| oreworks::format::V::dari_json(x).ke_json();
+    assert_eq!(norm(&j["holes"]), norm(&d["holes"]));
+}
