@@ -6516,3 +6516,10 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - Block model yang blok-bloknya sudah seukuran sub-blok minimum memberi hasil yang sama persis dengan versi sebelumnya.
 - **Saran:** cocokkan satu bulan (mis. Oktober) dengan laporan Surpac sebelum memakai angka baru untuk rekonsiliasi.
 - Pembaca string Surpac baru untuk desain bulanan: nomor string dan kolom deskripsi ikut terbaca (dipakai modul Mine Design Accuracy berikutnya).
+
+## 375. Pit Studio NATIVE portabel (prototipe 0.6.0) — tanpa instalasi
+
+- Di halaman Release, unduh **`Pit-Studio-Native-Portabel-<versi>.zip`**, ekstrak ke folder yang boleh ditulisi (mis. `D:\PitStudio\`), lalu klik dua kali **`PitStudio.exe`**. Tidak perlu hak administrator, tidak ada yang dipasang, tidak perlu internet.
+- Bila Windows SmartScreen muncul ("Windows protected your PC"): **More info → Run anyway** (exe belum bertanda tangan penerbit).
+- Ini **prototipe**: Pit Studio resmi tetap `Pit-Studio-Setup-*.exe`. Fitur yang sudah ada di versi native: peta & 3D, impor string / block model, cadangan per blok tambang, Pit Schedule, laporan CSV rencana, laporan block model per bench dan grade × tonase per periode. Angkanya diuji sama persis dengan Pit Studio HTML.
+- Bila aplikasi berhenti mendadak, kirim `PitStudio_galat.txt` (di samping exe) ke admin.

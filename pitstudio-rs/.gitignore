@@ -1,0 +1,3 @@
+target/
+# salinan docs/tutorial-ps/data/PS_*.mdl|str, dibuat oleh data/berkas/buat_fikstur.py (uji membaca langsung dari docs/)
+data/berkas/latihan_*

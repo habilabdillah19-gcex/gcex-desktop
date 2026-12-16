@@ -1,0 +1,727 @@
+//! Mesin bench: `prmAt`/`pB`/`isBerm` (a4 + a62), `offS`/`tidy`/`topoFit`/`inTopo`/`topoMask`/`crestOut`/`startSet`/
+//! `benchStep`/`genUp` (a9) + pemoles a27:36, `rlTrim` & `runNew`/`showResult` (a5).
+use super::klip::{self, CS, Kl, Sudut, c_area, c_clean, hypot};
+use super::string::{self, StrK};
+use super::{Bench, Hasil, Jejak, Konteks, Opsi, Ovr, Poli, Sektor};
+use crate::clipper::{self, ClipType, Paths};
+use crate::tin_pit::{self, Grid};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::f64::consts::PI;
+use std::rc::Rc;
+
+/// parameter geoteknik pada satu RL (`prmAt`): H tinggi, A sudut muka, B berm, N tiap N bench, a = proyeksi muka
+#[derive(Clone, Debug)]
+pub(crate) struct Prm {
+    pub h: f64,
+    pub aa: f64,
+    pub b: f64,
+    pub n: f64,
+    pub a: f64,
+}
+
+/// bench kerja (objek `b` di JS; toe/crest dibagi lewat Rc supaya uji identitas `===` sama)
+#[derive(Clone)]
+pub(crate) struct BenchK {
+    pub zt: f64,
+    pub zc: f64,
+    pub toe: Poli,
+    pub crest: Poli,
+    pub berm: bool,
+    pub a: f64,
+    /// `_toe0` (diisi nestFix)
+    pub toe0: Option<Poli>,
+}
+
+pub(crate) struct Lantai {
+    pub z: f64,
+    pub p: Poli,
+}
+
+struct Langkah {
+    bench: Option<BenchK>,
+    next: Option<(Poli, f64)>,
+    warn: Vec<String>,
+    stop: Option<&'static str>,
+}
+
+/// `Math.max(a, ...)` JS (NaN menular)
+fn jmax(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() { f64::NAN } else { a.max(b) }
+}
+fn jmin(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() { f64::NAN } else { a.min(b) }
+}
+
+pub(crate) fn rc_eq(a: &Poli, b: &Poli) -> bool {
+    Rc::ptr_eq(a, b)
+}
+
+pub(crate) struct Mesin<'a> {
+    pub k: &'a Konteks,
+    pub op: &'a Opsi,
+    pub kl: Kl,
+    grids: Vec<&'a Grid>,
+    tmk: RefCell<Option<Paths>>,
+    ta: RefCell<HashMap<i64, Paths>>,
+}
+
+impl<'a> Mesin<'a> {
+    pub fn new(k: &'a Konteks, op: &'a Opsi) -> Self {
+        Mesin {
+            k,
+            op,
+            kl: Kl { o: k.o, cor: std::cell::Cell::new(k.corner) },
+            grids: k.topo.iter().collect(),
+            tmk: RefCell::new(None),
+            ta: RefCell::new(HashMap::new()),
+        }
+    }
+    pub fn ada_topo(&self) -> bool {
+        !self.grids.is_empty()
+    }
+    /// `topoZ(E,N)` (tanpa permukaan kerja WS, tanpa CAPG — keduanya kosong di Desain baru satu area)
+    pub fn topo_z(&self, e: f64, n: f64) -> f64 {
+        tin_pit::topo_z(&self.grids, e, n)
+    }
+
+    // ------------------------------------------------------------ parameter (a4 + a62)
+
+    /// `PN()`
+    fn pn(&self) -> Prm {
+        let k = self.k;
+        let or = |v: f64, d: f64| if v == 0.0 || v.is_nan() { d } else { v };
+        Prm { h: or(k.num("pH"), 5.0), aa: or(k.num("pA"), 68.0), b: 0f64.max(or(k.num("pB"), 0.0)), n: 1f64.max(klip::js_round(or(k.num("pN"), 1.0))), a: 0.0 }
+    }
+    fn proj(h: f64, aa: f64) -> f64 {
+        h / libm::tan(jmin(aa, 88.9) * PI / 180.0)
+    }
+    fn sect_nm(&self, nm: &str) -> Option<&Sektor> {
+        self.k.sect.iter().find(|s| s.nm == nm)
+    }
+    /// gbB (a62): lebar berm tipe Standar / Catch (GBH bawaan sesi baru: Standar = pB, Catch = maks(2·pB, 8))
+    fn gb_b(&self, o: &Ovr) -> f64 {
+        let b = {
+            let v = self.k.num("pB");
+            if v == 0.0 || v.is_nan() { 4.0 } else { v }
+        };
+        match o.bt.as_str() {
+            "std" => b,
+            "catch" => jmax(b * 2.0, 8.0),
+            "none" => 0.0,
+            _ => f64::NAN,
+        }
+    }
+    /// `prmAt(z)` = a4 prmAt dibungkus a62 (baris per bench: zona, tipe berm, muka)
+    pub fn prm_at(&self, z: f64) -> Prm {
+        let mut p = self.pn();
+        for o in &self.k.ovr {
+            if o.z0.is_finite() && o.z1.is_finite() && z >= o.z0.min(o.z1) - 1e-6 && z < o.z0.max(o.z1) - 1e-6 {
+                if o.a.is_finite() && o.a > 0.0 {
+                    p.aa = o.a;
+                }
+                if o.b.is_finite() && o.b >= 0.0 {
+                    p.b = o.b;
+                }
+                if o.n.is_finite() && o.n >= 1.0 {
+                    p.n = klip::js_round(o.n);
+                }
+            }
+        }
+        p.a = Self::proj(p.h, p.aa);
+        // a62
+        for o in &self.k.ovr {
+            if !o.bench || !(z >= o.z0 - 1e-6 && z < o.z1 - 1e-6) {
+                continue;
+            }
+            if !o.zn.is_empty()
+                && let Some(s) = self.sect_nm(&o.zn)
+            {
+                if !o.a.is_finite() && s.a.is_finite() && s.a > 0.0 {
+                    p.aa = s.a;
+                }
+                if o.bt.is_empty() && s.b.is_finite() && s.b >= 0.0 {
+                    p.b = s.b;
+                }
+                if o.bt.is_empty() && s.n.is_finite() && s.n >= 1.0 {
+                    p.n = klip::js_round(s.n);
+                }
+            }
+            if !o.bt.is_empty() {
+                p.b = if o.bt == "none" {
+                    0.0
+                } else if o.b_.is_finite() && o.b_ >= 0.0 {
+                    o.b_
+                } else {
+                    self.gb_b(o)
+                };
+                p.n = 1.0;
+            }
+            if o.a.is_finite() && o.a > 0.0 {
+                p.aa = o.a;
+            }
+        }
+        p.a = Self::proj(p.h, p.aa);
+        p
+    }
+    fn gb_row_at(&self, z: f64) -> Option<&Ovr> {
+        self.k.ovr.iter().find(|o| o.bench && z >= o.z0 - 1e-6 && z < o.z1 - 1e-6)
+    }
+    fn gb_row_a(&self, o: Option<&Ovr>) -> f64 {
+        let Some(o) = o else { return f64::NAN };
+        if o.a.is_finite() && o.a > 0.0 {
+            return o.a;
+        }
+        if !o.zn.is_empty()
+            && let Some(s) = self.sect_nm(&o.zn)
+            && s.a.is_finite()
+            && s.a > 0.0
+        {
+            return s.a;
+        }
+        f64::NAN
+    }
+    fn gb_row_b(&self, o: Option<&Ovr>) -> f64 {
+        let Some(o) = o else { return f64::NAN };
+        if !o.bt.is_empty() {
+            return if o.bt == "none" {
+                0.0
+            } else if o.b_.is_finite() && o.b_ >= 0.0 {
+                o.b_
+            } else {
+                self.gb_b(o)
+            };
+        }
+        if !o.zn.is_empty()
+            && let Some(s) = self.sect_nm(&o.zn)
+            && s.b.is_finite()
+            && s.b >= 0.0
+        {
+            return s.b;
+        }
+        f64::NAN
+    }
+    /// `secAt(z)`
+    fn sec_at(&self, z: f64) -> Vec<&Sektor> {
+        self.k.sect.iter().filter(|s| !(s.z0.is_finite() && z < s.z0 - 1e-6) && !(s.z1.is_finite() && z >= s.z1 - 1e-6)).collect()
+    }
+    /// `pB(p,z)` = a9 pB dibungkus a62
+    pub fn p_b(&self, p: &Prm, z: f64) -> Prm {
+        if let Some(o) = self.gb_row_at(z - 0.01) {
+            let b = self.gb_row_b(Some(o));
+            if !b.is_nan() {
+                let mut q = p.clone();
+                q.b = b;
+                q.n = 1.0;
+                return q;
+            }
+        }
+        if let Some(up) = self.gb_row_at(z + 0.01)
+            && (!up.bt.is_empty() || !up.zn.is_empty())
+        {
+            let bs = self.prm_at(z - 0.01);
+            let mut q = p.clone();
+            q.b = bs.b;
+            q.n = bs.n;
+            return self.p_b0(&q, z);
+        }
+        self.p_b0(p, z)
+    }
+    fn p_b0(&self, p: &Prm, z: f64) -> Prm {
+        let s = self.sec_at(z);
+        let mut m = p.b;
+        for x in &s {
+            m = jmax(m, if x.b.is_finite() { x.b } else { 0.0 });
+        }
+        let n: Vec<f64> = s.iter().map(|x| x.n).filter(|v| v.is_finite() && *v >= 1.0).collect();
+        let mut q = p.clone();
+        if m > p.b {
+            q.b = m;
+        }
+        if !n.is_empty() {
+            q.n = klip::js_round(n.iter().fold(p.n, |a, &b| jmin(a, b)));
+        }
+        q
+    }
+    /// `isBerm(zc,zref,p)`
+    pub fn is_berm(zc: f64, zref: f64, p: &Prm) -> bool {
+        let k = klip::js_round((zc - zref) / p.h);
+        p.b > 0.0 && k != 0.0 && k % p.n == 0.0
+    }
+
+    // ------------------------------------------------------------ operasi poligon (a9)
+
+    /// `tidy(P)`: tutup takik & buang taji kecil (radius psm, bulat bila > 0,65 m)
+    pub fn tidy(&self, p: &Poli) -> Poli {
+        if p.is_empty() {
+            return p.clone();
+        }
+        let v = self.k.num("psm");
+        let r = jmax(0.3, if v == 0.0 || v.is_nan() { 0.0 } else { v });
+        let k0 = self.kl.cor.get();
+        self.kl.cor.set(if r > 0.65 { Sudut::Round } else { k0 });
+        let kl = &self.kl;
+        let q = kl.c_off(&kl.c_off(p, r), -r);
+        let q = kl.c_off(&kl.c_off(&q, -r), r);
+        self.kl.cor.set(k0);
+        if q.is_empty() { p.clone() } else { Rc::new(q) }
+    }
+    /// `offS(P,sg,z,which,p)` = a9 offS dibungkus a62 (muka / berm per bench)
+    pub fn off_s(&self, p: &Poli, sg: f64, z: f64, which_a: bool, pr: &Prm) -> Poli {
+        let kl = &self.kl;
+        if !which_a {
+            let b = self.gb_row_b(self.gb_row_at(z - 0.01));
+            if !b.is_nan() {
+                let x = if b > 0.0 { Rc::new(kl.c_off(p, sg * b)) } else { Rc::new((**p).clone()) };
+                return self.tidy(&x);
+            }
+        } else {
+            let zz = if sg > 0.0 { z + 0.01 } else { z - 0.01 };
+            let aa = self.gb_row_a(self.gb_row_at(zz));
+            if !aa.is_nan() {
+                let h = self.prm_at(zz).h;
+                let a = Self::proj(h, aa);
+                let x = if a > 0.0 { Rc::new(kl.c_off(p, sg * a)) } else { Rc::new((**p).clone()) };
+                return self.tidy(&x);
+            }
+        }
+        // a9 offS
+        let dflt = if which_a { pr.a } else { pr.b };
+        let mut r: Poli = if dflt > 0.0 { Rc::new(kl.c_off(p, sg * dflt)) } else { Rc::new((**p).clone()) };
+        let s = self.sec_at(z);
+        if s.is_empty() {
+            return r;
+        }
+        for x in s {
+            let v = if which_a && x.a.is_finite() && x.a > 0.0 {
+                Some(pr.h / libm::tan(jmin(x.a, 88.9) * PI / 180.0))
+            } else if !which_a && x.b.is_finite() && x.b >= 0.0 {
+                Some(x.b)
+            } else {
+                None
+            };
+            let Some(v) = v else { continue };
+            let reg = vec![kl.to_c(&x.ring)];
+            let ri: Paths = if v > 0.0 { kl.c_off(p, sg * v) } else { (**p).clone() };
+            r = Rc::new(kl.c_union(&kl.c_diff(&r, &reg), &kl.c_inter(&ri, &reg)));
+        }
+        self.tidy(&r)
+    }
+    /// `topoFit(P,z)`: garis bench dekat kontur topo RL z (≤ ptf) mengikuti topo
+    pub fn topo_fit(&self, p: &Poli, z: f64) -> Poli {
+        let d = {
+            let v = self.k.num("ptf");
+            if v.is_nan() { 0.0 } else { v }
+        };
+        if d <= 0.0 || p.is_empty() || !self.ada_topo() {
+            return p.clone();
+        }
+        let c = 0.5f64.max(1.5f64.min(self.grids[0].cell));
+        let (mut x0, mut x1, mut y0, mut y1) = (1e18f64, -1e18f64, 1e18f64, -1e18f64);
+        for r in p.iter() {
+            for q in r {
+                let (x, y) = (q.x as f64 / CS + self.k.o[0], q.y as f64 / CS + self.k.o[1]);
+                if x < x0 {
+                    x0 = x;
+                }
+                if x > x1 {
+                    x1 = x;
+                }
+                if y < y0 {
+                    y0 = y;
+                }
+                if y > y1 {
+                    y1 = y;
+                }
+            }
+        }
+        x0 -= d + 2.0;
+        x1 += d + 2.0;
+        y0 -= d + 2.0;
+        y1 += d + 2.0;
+        let kl = &self.kl;
+        let mut rs: Paths = Vec::new();
+        let mut y = y0;
+        while y < y1 {
+            let mut xs: Option<f64> = None;
+            let mut x = x0;
+            while x <= x1 + c {
+                let mut ok = false;
+                if x <= x1 {
+                    let tz = self.topo_z(x + c / 2.0, y + c / 2.0);
+                    ok = tz.is_finite() && tz < z - 0.05;
+                }
+                if ok && xs.is_none() {
+                    xs = Some(x);
+                } else if !ok && let Some(a) = xs {
+                    rs.push(kl.to_c(&[[a, y], [x, y], [x, y + c], [a, y + c]]));
+                    xs = None;
+                }
+                x += c;
+            }
+            y += c;
+        }
+        if rs.is_empty() {
+            return p.clone();
+        }
+        let k0 = kl.cor.get();
+        kl.cor.set(Sudut::Round);
+        let a = kl.c_bool(&rs, &Vec::new(), ClipType::Union);
+        let pd = kl.c_off(p, d);
+        let a = kl.c_inter(&a, &pd);
+        if a.is_empty() {
+            kl.cor.set(k0);
+            return p.clone();
+        }
+        let u = kl.c_union(p, &a);
+        let u = kl.c_off(&kl.c_off(&u, d / 2.0), -d / 2.0);
+        let u = kl.c_inter(&u, &pd);
+        let u = kl.c_off(&kl.c_off(&u, -0.5), 0.5);
+        kl.cor.set(k0);
+        let u = c_clean(&clipper::clean_polygons(&u, 0.2 * CS), 2.0);
+        if u.is_empty() { p.clone() } else { Rc::new(kl.c_union(&u, p)) }
+    }
+    /// `topoMask()`: batas sel grid topografi yang punya RL (cache TMK; sudut = sudut saat cache pertama dihitung)
+    fn topo_mask(&self) -> Paths {
+        if let Some(m) = self.tmk.borrow().as_ref() {
+            return m.clone();
+        }
+        let kl = &self.kl;
+        let k0 = kl.cor.get();
+        kl.cor.set(self.k.sudut_cache);
+        let mut u: Paths = Vec::new();
+        for g in &self.grids {
+            let mut r: Paths = Vec::new();
+            for j in 0..g.ny {
+                let mut i0: i64 = -1;
+                for i in 0..=g.nx {
+                    let ok = i < g.nx && !g.z[j * g.nx + i].is_nan();
+                    if ok && i0 < 0 {
+                        i0 = i as i64;
+                    } else if !ok && i0 >= 0 {
+                        let x0 = g.x0 + (i0 as f64 - 0.5) * g.cell;
+                        let x1 = g.x0 + (i as f64 - 0.5) * g.cell;
+                        let y0 = g.y0 + (j as f64 - 0.5) * g.cell;
+                        r.push(kl.to_c(&[[x0, y0], [x1, y0], [x1, y0 + g.cell], [x0, y0 + g.cell]]));
+                        i0 = -1;
+                    }
+                }
+            }
+            let p = if r.is_empty() { Vec::new() } else { kl.c_bool(&r, &Vec::new(), ClipType::Union) };
+            let p = kl.c_off(&p, -g.cell);
+            u = if u.is_empty() { p } else { kl.c_union(&u, &p) };
+        }
+        kl.cor.set(k0);
+        *self.tmk.borrow_mut() = Some(u.clone());
+        u
+    }
+    /// `inTopo(P,z,warn)`
+    fn in_topo(&self, p: &Poli, z: f64, warn: &mut Vec<String>) -> Poli {
+        if !self.ada_topo() {
+            return p.clone();
+        }
+        let m = self.topo_mask();
+        if m.is_empty() {
+            return p.clone();
+        }
+        let q = self.kl.c_inter(p, &m);
+        let (mut a0, mut a1) = (0.0, 0.0);
+        for r in p.iter() {
+            a0 += c_area(r);
+        }
+        for r in &q {
+            a1 += c_area(r);
+        }
+        if a0 - a1 > 5.0 {
+            let w = format!(
+                "Pit mencapai tepi data topografi mulai RL {} — dinding dipotong di batas topo. Perluas topografi agar desain benar.",
+                klip::js_angka(z)
+            );
+            if !warn.iter().any(|x| x.contains("tepi data topografi")) {
+                warn.push(w);
+            }
+        }
+        Rc::new(q)
+    }
+    /// `topoAbove(z)`: daerah yang topo-nya ≥ z − 0,3 (cache BASE._ta)
+    pub fn topo_above(&self, z: f64) -> Paths {
+        let key = klip::js_round(z * 100.0) as i64;
+        if let Some(u) = self.ta.borrow().get(&key) {
+            return u.clone();
+        }
+        let (mut x0, mut x1, mut y0, mut y1) = (1e18f64, -1e18f64, 1e18f64, -1e18f64);
+        for p in &self.k.base.src {
+            x0 = jmin(x0, p[0]);
+            x1 = jmax(x1, p[0]);
+            y0 = jmin(y0, p[1]);
+            y1 = jmax(y1, p[1]);
+        }
+        let m = 20.0;
+        x0 -= m;
+        y0 -= m;
+        x1 += m;
+        y1 += m;
+        let c = 1.5;
+        let nx = ((x1 - x0) / c).ceil() as i64;
+        let ny = ((y1 - y0) / c).ceil() as i64;
+        let kl = &self.kl;
+        let mut r: Paths = Vec::new();
+        for j in 0..ny {
+            let y = y0 + (j as f64 + 0.5) * c;
+            let mut i0: i64 = -1;
+            for i in 0..=nx {
+                let mut ok = false;
+                if i < nx {
+                    let t = self.topo_z(x0 + (i as f64 + 0.5) * c, y);
+                    ok = t.is_finite() && t >= z - 0.3;
+                }
+                if ok && i0 < 0 {
+                    i0 = i;
+                } else if !ok && i0 >= 0 {
+                    let (xa, xb) = (x0 + i0 as f64 * c, x0 + i as f64 * c);
+                    r.push(kl.to_c(&[[xa, y - c / 2.0], [xb, y - c / 2.0], [xb, y + c / 2.0], [xa, y + c / 2.0]]));
+                    i0 = -1;
+                }
+            }
+        }
+        let k0 = kl.cor.get();
+        kl.cor.set(self.k.sudut_cache);
+        let mut u = if r.is_empty() { Vec::new() } else { kl.c_bool(&r, &Vec::new(), ClipType::Union) };
+        if !u.is_empty() {
+            u = kl.c_off(&kl.c_off(&u, 1.0), -1.0);
+            u = c_clean(&kl.simplify(&u), 0.0);
+            u.retain(|r| c_area(r) > 50.0);
+        }
+        kl.cor.set(k0);
+        self.ta.borrow_mut().insert(key, u.clone());
+        u
+    }
+    /// `crestOut(P,zc)`: crest seluruhnya di atas topo (setiap titik genap)
+    fn crest_out(&self, p: &Paths, zc: f64) -> bool {
+        if !self.ada_topo() {
+            return false;
+        }
+        for r in p {
+            let mut k = 0;
+            while k < r.len() {
+                let q = r[k];
+                let tz = self.topo_z(q.x as f64 / CS + self.k.o[0], q.y as f64 / CS + self.k.o[1]);
+                if tz.is_finite() && tz > zc - 0.01 {
+                    return false;
+                }
+                k += 2;
+            }
+        }
+        true
+    }
+
+    // ------------------------------------------------------------ bentuk awal & bench
+
+    /// `baseApply` (a3): BASE.P = areaP (garis urat → cLineBuf selebar vw; poligon → SimplifyPolygons + cClean)
+    pub fn base_p(&self) -> Poli {
+        let b = &self.k.base;
+        let kl = &self.kl;
+        let w = if b.vein && b.w > 0.0 {
+            b.w
+        } else {
+            let v = self.k.num("vw");
+            if v == 0.0 || v.is_nan() { 10.0 } else { v }
+        };
+        Rc::new(if b.kind == "line" { kl.c_line_buf(&b.src, w) } else { c_clean(&kl.simplify(&vec![kl.to_c(&b.src)]), 0.0) })
+    }
+    /// `areaZ(a)` untuk BASE
+    fn area_z(&self) -> f64 {
+        let z = self.k.base.z;
+        let b = self.a_bot();
+        if b.is_finite() && b > z { b } else { z }
+    }
+    fn a_bot(&self) -> f64 {
+        let b = &self.k.base;
+        let v = if b.z_bot.is_finite() { b.z_bot } else { self.k.pfloat("pZmin") };
+        if v.is_finite() { v } else { f64::NAN }
+    }
+    fn a_top(&self) -> f64 {
+        let b = &self.k.base;
+        let v = if b.z_top.is_finite() { b.z_top } else { self.k.pfloat("pZmax") };
+        if v.is_finite() { v } else { f64::NAN }
+    }
+
+    /// `benchStep(st,ramps,o)` naik, tanpa jalan / batas pit final
+    fn bench_step(&self, p0: &Poli, z: f64, zref: f64) -> Langkah {
+        let p = self.prm_at(z + 0.01);
+        let (a, h) = (p.a, p.h);
+        let mut warn = Vec::new();
+        let (z0, z1) = (z, z + h);
+        let _ = a;
+        let main = self.off_s(p0, 1.0, z, true, &p);
+        if main.is_empty() {
+            return Langkah { bench: None, next: None, warn, stop: Some("habis") };
+        }
+        // tanpa jalan: add = [] → crest = main
+        let crest = self.topo_fit(&main, z1);
+        let crest = self.in_topo(&crest, z1, &mut warn);
+        if crest.is_empty() {
+            return Langkah { bench: None, next: None, warn, stop: Some("topo") };
+        }
+        let berm = Self::is_berm(z1, zref, &self.p_b(&p, z1));
+        let bench = BenchK { zt: z0, zc: z1, toe: p0.clone(), crest: crest.clone(), berm, a: p.aa, toe0: None };
+        let nt = if berm { self.off_s(&crest, 1.0, z1, false, &p) } else { crest };
+        Langkah { bench: Some(bench), next: Some((nt, z1)), warn, stop: None }
+    }
+
+    /// `genUp(P0,z0,o)` + pemoles a27 (__NOPOL)
+    fn gen_up(&self, p0: Poli, z0: f64, zmax: f64, kait: &mut dyn FnMut(&Jejak)) -> (Vec<BenchK>, Vec<String>) {
+        let mut b: Vec<BenchK> = Vec::new();
+        let mut warn: Vec<String> = Vec::new();
+        let (mut st_p, mut st_z) = (p0, z0);
+        for i in 0..150 {
+            let r = self.bench_step(&st_p, st_z, z0);
+            kait(&Jejak {
+                up: true,
+                z: st_z,
+                p: &st_p,
+                pend: 0,
+                stop: r.stop,
+                toe: r.bench.as_ref().map(|x| &*x.toe),
+                crest: r.bench.as_ref().map(|x| &*x.crest),
+                berm: r.bench.as_ref().map(|x| x.berm),
+                next: r.next.as_ref().map(|x| &*x.0),
+                warn: &r.warn,
+            });
+            for w in &r.warn {
+                let k = hapus_rl(w);
+                if !warn.iter().any(|x| hapus_rl(x) == k) {
+                    warn.push(w.clone());
+                }
+            }
+            if r.stop.is_some() {
+                break;
+            }
+            let bench = r.bench.unwrap();
+            let zc = bench.zc;
+            let crest = bench.crest.clone();
+            b.push(bench);
+            if zmax.is_finite() && zc >= zmax - 1e-6 {
+                break;
+            }
+            if self.ada_topo() {
+                if self.crest_out(&crest, zc) {
+                    break;
+                }
+            } else if i >= 9 {
+                warn.push("Tanpa topografi dan tanpa batas RL atas: dibuat 10 bench.".into());
+                break;
+            }
+            let (np, nz) = r.next.unwrap();
+            if np.is_empty() {
+                break;
+            }
+            st_p = np;
+            st_z = nz;
+        }
+        // regrade & taji jalan (a9:124-144): tanpa jalan tidak berbuat apa-apa
+        if !self.op.no_pol {
+            self.polish(&mut b);
+        }
+        (b, warn)
+    }
+    /// a27:36 pemoles cincin: tutup-buka morfologi r = 1,5 m (miter) pada toe & crest, cache per objek
+    fn polish(&self, b: &mut [BenchK]) {
+        let r = 1.5;
+        let kl = &self.kl;
+        let k0 = kl.cor.get();
+        kl.cor.set(Sudut::Miter);
+        let mut done: HashMap<*const Paths, Poli> = HashMap::new();
+        let mut pol = |x: &Poli| -> Poli {
+            if x.is_empty() {
+                return x.clone();
+            }
+            if let Some(v) = done.get(&Rc::as_ptr(x)) {
+                return v.clone();
+            }
+            let y = kl.c_off(&kl.c_off(x, r), -r);
+            let y = kl.c_off(&kl.c_off(&y, -r), r);
+            let a0: f64 = x.iter().fold(0.0, |t, q| t + c_area(q));
+            let a1: f64 = y.iter().fold(0.0, |t, q| t + c_area(q));
+            let out = if !y.is_empty() && (a1 - a0).abs() < 0.03 * a0.abs() + 50.0 { Rc::new(y) } else { x.clone() };
+            done.insert(Rc::as_ptr(x), out.clone());
+            out
+        };
+        for q in b.iter_mut() {
+            q.toe = pol(&q.toe);
+            q.crest = pol(&q.crest);
+        }
+        kl.cor.set(k0);
+    }
+
+    /// `runNew()` cabang dari dasar (tanpa jalan) → `rlTrim` → `showResult`
+    pub fn run_new(&self, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
+        let base_p = self.base_p();
+        let top = self.a_top();
+        let zmax = if top.is_finite() { top } else { f64::NAN };
+        // startSet
+        let z = self.area_z();
+        let p = self.topo_fit(&base_p, z);
+        let floors = vec![Lantai { z, p: p.clone() }];
+        let (b, mut warn) = self.gen_up(p, z, zmax, kait);
+        let zmin = z;
+        // jalan ke dalam (rampInward) hanya bila ada jalan
+        let b = self.rl_trim(b, &mut warn);
+        self.show_result(b, &floors, warn, zmin, (*base_p).clone())
+    }
+    /// `rlTrim(B,warn)` satu area: bench di atas RL atas dibuang
+    fn rl_trim(&self, b: Vec<BenchK>, warn: &mut Vec<String>) -> Vec<BenchK> {
+        let t = self.a_top();
+        if !t.is_finite() {
+            return b;
+        }
+        let n0 = b.len();
+        let out: Vec<BenchK> = b.into_iter().filter(|q| q.zc <= t + 1e-6).collect();
+        let _ = n0;
+        let nm = if self.k.base.kind == "line" { "Urat 1" } else { "Area 1" };
+        warn.push(format!("Batas RL atas: {nm} ≤ RL {} — bench di atasnya tidak dibuat, volume dihitung sampai RL atas.", klip::f1(t)));
+        out
+    }
+    /// `showResult` sampai string, tapak & peringatan
+    fn show_result(&self, mut b: Vec<BenchK>, floors: &[Lantai], warn: Vec<String>, zmin: f64, base_p: Paths) -> Result<Hasil, String> {
+        b.sort_by(|x, y| x.zt.partial_cmp(&y.zt).unwrap_or(std::cmp::Ordering::Equal));
+        if b.is_empty() {
+            return Err(warn.first().cloned().unwrap_or_else(|| "tidak ada bench yang terbentuk".into()));
+        }
+        let s0: Vec<StrK> = string::bench_strings(self, &b, floors);
+        let foot = string::foot_of(self, &s0);
+        let zmin = zmin.min(b[0].zt);
+        Ok(Hasil {
+            base_p,
+            bench: b.iter().map(|q| Bench { zt: q.zt, zc: q.zc, berm: q.berm, a: q.a, toe: (*q.toe).clone(), crest: (*q.crest).clone() }).collect(),
+            s: s0.into_iter().map(|s| super::Str { t: s.t.to_string(), z: s.z, pts: s.pts }).collect(),
+            foot,
+            warn,
+            zmin,
+        })
+    }
+}
+
+/// `w.replace(/RL [\d.]+/,'')`
+fn hapus_rl(w: &str) -> String {
+    let b = w.as_bytes();
+    let mut i = 0;
+    while i + 3 < b.len() + 1 {
+        if b[i..].starts_with(b"RL ") {
+            let mut j = i + 3;
+            while j < b.len() && (b[j].is_ascii_digit() || b[j] == b'.') {
+                j += 1;
+            }
+            if j > i + 3 {
+                return format!("{}{}", &w[..i], &w[j..]);
+            }
+        }
+        i += 1;
+    }
+    w.to_string()
+}
+
+#[allow(dead_code)]
+pub(crate) fn hyp(a: f64, b: f64) -> f64 {
+    hypot(a, b)
+}

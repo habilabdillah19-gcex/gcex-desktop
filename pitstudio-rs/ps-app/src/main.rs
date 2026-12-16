@@ -1,0 +1,2233 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
+//! Pit Studio (native) — satu .exe portable, tanpa instalasi.
+//! Tata letak & UI/UX mengikuti Pit Studio HTML v24: bilah menu navy, bilah alat, Project Tree + Lapisan (kiri),
+//! 3D (tengah) dengan kartu info, Properti (kanan), popup Pit Schedule 4 langkah, lini waktu periode, legenda,
+//! bilah status.
+
+mod alat;
+mod cadangan_ui;
+mod i18n;
+mod impor;
+mod lapbm;
+mod pit_ui;
+mod render3d;
+mod tema;
+
+use eframe::egui::{self, Color32, Frame, Margin, RichText, Stroke, Vec2};
+use glam::{Mat4, Vec3, Vec4};
+use i18n::{t, tr};
+use ps_core::jadwal::{Fleet, InputJadwal, Pengaturan, PeriodeKal};
+use ps_core::{Mesh, ModeWarna, Periode, Proyek, Tampilan, bangun_mesh_sembunyi, raycast, rentang_bench};
+use serde_json::json;
+use std::sync::Arc;
+use tema::*;
+
+const VERSI: &str = env!("CARGO_PKG_VERSION");
+const DEMO: &str = include_str!("../../data/demo_k.json");
+const DEMO_JADWAL: &str = include_str!("../../data/jadwal/input.json");
+const DEMO_CFG: &str = include_str!("../../data/jadwal/v_bawaan.json");
+
+/// Tampilkan galat ke pengguna (kotak pesan) dan tulis log di samping .exe.
+fn laporkan_galat(judul: &str, isi: &str) {
+    let log = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("PitStudio_galat.txt"))).unwrap_or_else(|| "PitStudio_galat.txt".into());
+    let teks = format!("Pit Studio {VERSI} — {judul}\n{isi}\n");
+    let _ = std::fs::write(&log, &teks);
+    let _ = rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Error)
+        .set_title(t("Pit Studio — galat"))
+        .set_description(tr!("{}\n\n{}\n\nLog disimpan di:\n{}", judul, isi, log.display()))
+        .show();
+}
+
+fn main() {
+    i18n::muat();
+    std::panic::set_hook(Box::new(|info| {
+        laporkan_galat(t("Aplikasi berhenti tak terduga"), &info.to_string());
+    }));
+    if let Err(e) = jalankan() {
+        laporkan_galat(
+            t("Gagal memulai tampilan grafis"),
+            &tr!("{}\n\nCoba jalankan ulang; bila tetap gagal, kemungkinan driver grafis tidak mendukung DirectX 12/Vulkan/OpenGL.", e),
+        );
+    }
+}
+
+fn jalankan() -> eframe::Result<()> {
+    let opsi = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default().with_title("Pit Studio").with_inner_size([1600.0, 900.0]),
+        depth_buffer: 32,
+        renderer: eframe::Renderer::Wgpu,
+        ..Default::default()
+    };
+    eframe::run_native("Pit Studio", opsi, Box::new(|cc| Ok(Box::new(App::baru(cc)))))
+}
+
+// ---------------------------------------------------------------- jadwal
+
+/// Data & pengaturan jadwal otomatis untuk proyek aktif.
+struct DataJadwal {
+    inp: InputJadwal,
+    fleet: Vec<Fleet>,
+    kal: Vec<PeriodeKal>,
+    cfg: Pengaturan,
+    kal_info: String,
+    ringkas: String,
+    peringatan: bool,
+    ms: f64,
+    /// Hasil jadwal terakhir (urutan gali per fleet untuk animasi alat).
+    hasil: Option<ps_core::jadwal::HasilJadwal>,
+}
+
+impl DataJadwal {
+    fn demo() -> Result<Self, String> {
+        let inp: InputJadwal = serde_json::from_str(DEMO_JADWAL).map_err(|e| e.to_string())?;
+        let v: serde_json::Value = serde_json::from_str(DEMO_CFG).map_err(|e| e.to_string())?;
+        let obj = |k: &str| v[k].as_object().cloned().ok_or(format!("{k} hilang"));
+        let kal: Vec<PeriodeKal> = serde_json::from_value(v["cal"].clone()).map_err(|e| e.to_string())?;
+        let kal_info = tr!("per hari · mulai {} · {} periode tersedia", kal.first().map_or("", |k| k.lab.as_str()), kal.len());
+        Ok(DataJadwal {
+            inp,
+            fleet: serde_json::from_value(v["fleet"].clone()).map_err(|e| e.to_string())?,
+            kal,
+            cfg: Pengaturan { tg: obj("tg")?, sq: obj("sq")? },
+            kal_info,
+            ringkas: String::new(),
+            peringatan: false,
+            ms: 0.0,
+            hasil: None,
+        })
+    }
+}
+
+fn cfg_num(m: &serde_json::Map<String, serde_json::Value>, k: &str) -> f64 {
+    let v = ps_core::jadwal::js_num(m.get(k));
+    if v.is_nan() { 0.0 } else { v }
+}
+/// Tulis nilai ke pengaturan hanya bila berbeda dari nilai tampilannya (nilai asli seperti "" tidak diubah).
+fn cfg_set<T: PartialEq + Into<serde_json::Value>>(m: &mut serde_json::Map<String, serde_json::Value>, k: &str, lama: T, baru: T) {
+    if lama != baru {
+        m.insert(k.into(), baru.into());
+    }
+}
+fn cfg_bool(m: &serde_json::Map<String, serde_json::Value>, k: &str) -> bool {
+    m.get(k).and_then(|v| v.as_bool()).unwrap_or(false)
+}
+fn cfg_str(m: &serde_json::Map<String, serde_json::Value>, k: &str) -> String {
+    match m.get(k) {
+        Some(serde_json::Value::String(s)) => s.clone(),
+        Some(serde_json::Value::Number(n)) => n.to_string(),
+        _ => String::new(),
+    }
+}
+
+const STRATEGI: [(&str, &str); 4] = [("ore", "Kejar ore"), ("lama", "Titik muat dinamis"), ("pusat", "Dari titik pusat"), ("tepi", "Dari tepi ke tengah")];
+const ARAH: [(&str, &str); 9] = [
+    ("", "bebas (titik muat dinamis)"),
+    ("0", "Utara"),
+    ("45", "Timur laut"),
+    ("90", "Timur"),
+    ("135", "Tenggara"),
+    ("180", "Selatan"),
+    ("225", "Barat daya"),
+    ("270", "Barat"),
+    ("315", "Barat laut"),
+];
+
+fn strategi_nama(v: &str) -> &'static str {
+    STRATEGI.iter().find(|s| s.0 == v).map_or(t("Kejar ore"), |s| t(s.1))
+}
+fn strategi_hint(v: &str) -> &'static str {
+    match v {
+        "lama" => t("Titik muat dinamis: blok berikutnya dipilih dari semua blok yang boleh digali sesuai kebutuhan periode, tidak harus menyisir berurutan."),
+        "pusat" => t(
+            "Dari titik pusat: galian dibuka di titik pusat lalu diperdalam sambil melebar seperti kerucut — tiap bench mundur selebar lereng kerja, sehingga terbentuk teras. Ore dan waste tetap diambil bergantian menuju SR maks.",
+        ),
+        "tepi" => t("Dari tepi ke tengah: bench teratas di tepi batas lebih dulu, lalu bertahap ke tengah dan ke bawah mengikuti lereng kerja."),
+        _ => t(
+            "Kejar ore: front ore dibuka di zona ore, waste dikupas cincin demi cincin dari yang terdekat ke ore menuju tepi batas. Ore dan waste diambil bergantian dalam potongan kecil sehingga SR tiap periode mendekati SR maks.",
+        ),
+    }
+}
+
+// ---------------------------------------------------------------- kamera
+
+struct Kamera {
+    yaw: f32,
+    pitch: f32,
+    jarak: f32,
+    target: Vec3,
+}
+
+impl Kamera {
+    fn mata(&self) -> Vec3 {
+        let (sy, cy) = self.yaw.sin_cos();
+        let (sp, cp) = self.pitch.sin_cos();
+        self.target + Vec3::new(cp * cy, cp * sy, sp) * self.jarak
+    }
+    fn vp(&self, aspek: f32) -> Mat4 {
+        let proj = glam::camera::rh::proj::directx::perspective(40f32.to_radians(), aspek, self.jarak * 0.01, self.jarak * 20.0);
+        proj * glam::camera::rh::view::look_at_mat4(self.mata(), self.target, Vec3::Z)
+    }
+}
+
+// ---------------------------------------------------------------- aplikasi
+
+#[derive(PartialEq, Clone, Copy)]
+enum Pilih {
+    Tidak,
+    BlockModel,
+    Jadwal,
+    /// lapisan impor ke-i (topografi / desain / block model)
+    Lapisan(usize),
+    /// Desain → Pit final (Buat pit, volume, ekspor)
+    PitFinal,
+}
+
+struct App {
+    proyek: Proyek,
+    nama_file: String,
+    tampil: Tampilan,
+    mesh: Mesh,
+    verts: Arc<Vec<f32>>,
+    garis: Arc<Vec<f32>>,
+    versi: u64,
+    kotor: bool,
+    kam: Kamera,
+    terpilih: Option<u32>,
+    pesan: String,
+    adapter: String,
+    jadwal: Option<DataJadwal>,
+    ps_buka: bool,
+    langkah: u8,
+    lini: bool,
+    legenda: bool,
+    putar: bool,
+    t_putar: f64,
+    pilih: Pilih,
+    lapis_warna: bool,
+    lapis_garis: bool,
+    ada_hasil: bool,
+    rect_3d: egui::Rect,
+    /// Animasi alat (loader & hauler).
+    alat: bool,
+    alat_spd: f32,
+    alat_rencana: Option<alat::Rencana>,
+    alat_kunci: (u32, u64),
+    alat_t0: f64,
+    alat_selesai: bool,
+    alat_gali: std::collections::HashSet<usize>,
+    din: Arc<Vec<f32>>,
+    gen_jadwal: u64,
+    /// Lapisan impor (tahap 4) dan pembacaan yang sedang berjalan.
+    lapisan: Vec<impor::Lapisan>,
+    muat: Option<impor::Muat>,
+    /// antrean impor (kait uji `PITSTUDIO_IMPOR="topo:a.str;desain:b.str;bm:c.mdl"`)
+    antre: Vec<(impor::Jenis, std::path::PathBuf)>,
+    garis_warna: Arc<Vec<f32>>,
+    /// Hitung cadangan (tahap 5): masukan siap (TIN dibangun sekali per proyek), aturan pilihan, ringkasan hasil.
+    siap: Option<ps_core::cadangan::Siap>,
+    aturan_ui: Option<ps_core::cadangan::Aturan>,
+    cadangan: Option<RingkasCadangan>,
+    /// Laporan block model per bench (tahap 6).
+    lap_bm: lapbm::LapBm,
+    /// Project `.pit.json` yang terbuka (tahap 7): disimpan utuh, termasuk bagian yang belum dipakai versi native.
+    pit: Option<serde_json::Value>,
+    /// Permukaan topografi project `.pit.json` (TIN dari string topografi).
+    permukaan: Option<ps_core::tin::Tin>,
+    /// kait uji `PITSTUDIO_SIMPAN=berkas.pit.json`: simpan project setelah antrean impor selesai
+    simpan_tunda: Option<std::path::PathBuf>,
+    /// cadangan otomatis project (tahap 7)
+    cad: cadangan_ui::Cadangan,
+    /// pit final hasil "Buat pit" (tahap 8c) + opsi ekspor (tahap 11)
+    pf: pit_ui::PitUi,
+}
+
+/// Ringkasan hitung cadangan terakhir.
+struct RingkasCadangan {
+    bm: String,
+    n: usize,
+    kelas: Vec<(String, f64, f64)>,
+    ore: f64,
+    g: f64,
+    waste: f64,
+    sr: f64,
+    presisi: bool,
+    proporsional: bool,
+    ms: u128,
+}
+
+impl App {
+    fn baru(cc: &eframe::CreationContext) -> Self {
+        tema::pasang(&cc.egui_ctx);
+        let rs = cc.wgpu_render_state.as_ref().expect("renderer wgpu");
+        render3d::pasang(rs);
+        let info = rs.adapter.get_info();
+        let mut a = App {
+            proyek: Proyek::dari_json(DEMO).expect(t("data demo valid")),
+            nama_file: "demo_k.json".into(),
+            tampil: Tampilan { warna: ModeWarna::Bench, sampai_periode: 0, bench_min: 0, bench_maks: 0 },
+            mesh: Mesh::default(),
+            verts: Arc::new(Vec::new()),
+            garis: Arc::new(Vec::new()),
+            versi: 0,
+            kotor: true,
+            kam: Kamera { yaw: -0.9, pitch: 0.6, jarak: 900.0, target: Vec3::ZERO },
+            terpilih: None,
+            pesan: t("Siap.").into(),
+            adapter: format!("{} ({:?})", info.name, info.backend),
+            jadwal: DataJadwal::demo().ok(),
+            ps_buka: true,
+            langkah: 3,
+            lini: true,
+            legenda: true,
+            putar: false,
+            t_putar: 0.0,
+            pilih: Pilih::Tidak,
+            lapis_warna: true,
+            lapis_garis: true,
+            ada_hasil: false,
+            rect_3d: egui::Rect::NOTHING,
+            alat: false,
+            alat_spd: 1.0,
+            alat_rencana: None,
+            alat_kunci: (0, 0),
+            alat_t0: 0.0,
+            alat_selesai: false,
+            alat_gali: Default::default(),
+            din: Arc::new(Vec::new()),
+            gen_jadwal: 0,
+            lapisan: Vec::new(),
+            muat: None,
+            antre: std::env::var("PITSTUDIO_IMPOR")
+                .unwrap_or_default()
+                .split(';')
+                .filter_map(|x| {
+                    let (j, p) = x.split_once(':')?;
+                    let j = match j {
+                        "topo" => impor::Jenis::Topo,
+                        "desain" => impor::Jenis::Desain,
+                        "bm" => impor::Jenis::Bm,
+                        _ => return None,
+                    };
+                    Some((j, p.into()))
+                })
+                .rev()
+                .collect(),
+            garis_warna: Arc::new(Vec::new()),
+            siap: None,
+            aturan_ui: None,
+            cadangan: None,
+            lap_bm: Default::default(),
+            pit: None,
+            permukaan: None,
+            simpan_tunda: None,
+            cad: Default::default(),
+            pf: Default::default(),
+        };
+        a.set_proyek_awal();
+        a.jalankan_jadwal(false);
+        // kait uji tanpa dialog: buka project .pit.json saat mulai
+        if let Ok(p) = std::env::var("PITSTUDIO_PIT") {
+            a.buka_pit(Some(p.into()));
+        }
+        a.simpan_tunda = std::env::var("PITSTUDIO_SIMPAN").ok().map(Into::into);
+        // kait uji: PITSTUDIO_BUAT=1 → "Buat pit" langsung setelah project dibuka
+        if std::env::var("PITSTUDIO_BUAT").is_ok_and(|v| v == "1") && a.pit.is_some() {
+            a.buat_pit();
+        }
+        a
+    }
+
+    fn set_proyek_awal(&mut self) {
+        self.siap = None;
+        self.aturan_ui = None;
+        self.cadangan = None;
+        self.lap_bm = Default::default();
+        let (k0, k1) = rentang_bench(&self.proyek);
+        self.tampil.bench_min = k0;
+        self.tampil.bench_maks = k1;
+        self.tampil.sampai_periode = 0;
+        self.terpilih = None;
+        self.atur_kamera(-0.9, 0.6);
+    }
+
+    fn atur_kamera(&mut self, yaw: f32, pitch: f32) {
+        let n = &self.proyek.nodes;
+        let (mut x0, mut x1, mut y0, mut y1) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
+        for c in n.chunks(2) {
+            x0 = x0.min(c[0]);
+            x1 = x1.max(c[0]);
+            y0 = y0.min(c[1]);
+            y1 = y1.max(c[1]);
+        }
+        self.kam = Kamera { yaw, pitch, jarak: ((x1 - x0).max(y1 - y0) * 1.4) as f32, target: Vec3::ZERO };
+        self.kotor = true;
+    }
+
+    fn muat_demo(&mut self) {
+        self.tutup_pit();
+        self.proyek = Proyek::dari_json(DEMO).expect("demo");
+        self.nama_file = "demo_k.json".into();
+        self.jadwal = DataJadwal::demo().ok();
+        self.set_proyek_awal();
+        self.jalankan_jadwal(false);
+    }
+
+    fn buka_file(&mut self) {
+        let Some(path) = rfd::FileDialog::new().add_filter(t("Proyek Pit Studio (JSON)"), &["json"]).pick_file() else {
+            return;
+        };
+        match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| Proyek::dari_json(&t)) {
+            Ok(p) => {
+                self.tutup_pit();
+                self.proyek = p;
+                self.jadwal = None;
+                self.ada_hasil = !self.proyek.periode.is_empty();
+                self.nama_file = path.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+                self.set_proyek_awal();
+                self.pesan = tr!("Dibuka: {}", self.nama_file);
+            }
+            Err(e) => self.pesan = tr!("⚠ Gagal membuka file: {}", e),
+        }
+    }
+
+    /// Lepas project `.pit.json` (lapisan string dari project ikut dilepas; lapisan impor lain tetap).
+    fn tutup_pit(&mut self) {
+        if self.pit.take().is_some() {
+            self.lapisan.retain(|l| l.jenis == impor::Jenis::Bm);
+            self.pilih = Pilih::Tidak;
+        }
+        self.permukaan = None;
+        self.pf.hasil = None;
+        self.pf.jalan = None;
+        self.pf.galat.clear();
+    }
+
+    /// File → Project baru (seperti HTML: semua dikosongkan kecuali block model yang sudah diimpor).
+    fn pit_baru(&mut self) {
+        let ok = rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Warning)
+            .set_title("Pit Studio")
+            .set_description(t("Mulai project baru? Data yang belum disimpan hilang."))
+            .set_buttons(rfd::MessageButtons::OkCancel)
+            .show();
+        if ok != rfd::MessageDialogResult::Ok {
+            return;
+        }
+        self.tutup_pit();
+        self.lapisan.retain(|l| l.jenis == impor::Jenis::Bm);
+        self.pit = Some(ps_core::proyek_pit::susun(None, t("Pit baru"), &[], None));
+        self.proyek = Proyek::kosong(-500.0, -500.0, 500.0, 500.0, 0.0, 0.0);
+        self.jadwal = None;
+        self.ada_hasil = false;
+        self.nama_file = t("Pit baru").into();
+        self.ps_buka = false;
+        self.pilih = Pilih::Tidak;
+        self.set_proyek_awal();
+        self.pesan = t("Project baru. Impor topografi lewat File → Impor topografi.").into();
+    }
+
+    /// File → Buka project (.pit.json), port `pjo.onchange` (a7_out.js): project diperiksa dulu (`pjParse`); bila rusak,
+    /// project yang terbuka tidak diubah.
+    fn buka_pit(&mut self, path: Option<std::path::PathBuf>) {
+        let Some(path) = path.or_else(|| rfd::FileDialog::new().add_filter(t("Project Pit Studio (.pit.json)"), &["json"]).pick_file()) else {
+            return;
+        };
+        let nm = path.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let pj = match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| ps_core::proyek_pit::parse(&t)) {
+            Ok(pj) => pj,
+            Err(e) => {
+                let m = tr!("Gagal membuka {}: {}\n\nProject yang sedang terbuka tidak diubah.", nm, e);
+                self.pesan = tr!("⚠ Gagal membuka {}", nm);
+                let _ = rfd::MessageDialog::new().set_level(rfd::MessageLevel::Warning).set_title("Pit Studio").set_description(m).show();
+                return;
+            }
+        };
+        let isi = ps_core::proyek_pit::isi(&pj);
+        // bkSebelumBuka: keadaan sekarang dicadangkan sebelum project lain dibuka
+        self.cadangkan(&format!("sebelum membuka {nm}"));
+        self.tutup_pit();
+        self.lapisan.retain(|l| l.jenis == impor::Jenis::Bm);
+        for (i, s) in isi.topo.iter().enumerate() {
+            self.lapisan.push(impor::Lapisan::dari_string(impor::Jenis::Topo, s, Some(i)));
+        }
+        // pit final / pit diedit dari project: ditandai asal (sudah ada di berkas, tidak ditulis ulang sebagai `fin`)
+        for s in [&isi.fin, &isi.edit].into_iter().flatten() {
+            self.lapisan.push(impor::Lapisan::dari_string(impor::Jenis::Desain, s, Some(usize::MAX)));
+        }
+        // permukaan topografi = topografi pertama yang tampil (HTML: topoZ memakai topografi aktif)
+        let tp = isi.topo.iter().find(|s| s.tampil).or(isi.topo.first());
+        self.permukaan = tp.and_then(|s| ps_core::tin::dari_string(&s.l));
+        let mut k = [f64::MAX, f64::MIN, f64::MAX, f64::MIN, f64::MAX, f64::MIN];
+        for l in self.lapisan.iter().filter(|l| l.jenis != impor::Jenis::Bm) {
+            if let Some(b) = l.kotak() {
+                for a in 0..3 {
+                    k[2 * a] = k[2 * a].min(b[2 * a]);
+                    k[2 * a + 1] = k[2 * a + 1].max(b[2 * a + 1]);
+                }
+            }
+        }
+        if k[0] > k[1] {
+            k = [isi.o[0] - 500.0, isi.o[0] + 500.0, isi.o[1] - 500.0, isi.o[1] + 500.0, isi.o[2], isi.o[2]];
+        }
+        self.proyek = Proyek::kosong(k[0], k[2], k[1], k[3], k[4], k[5]);
+        self.jadwal = None;
+        self.ada_hasil = false;
+        self.nama_file = isi.nama.clone();
+        self.pit = Some(pj);
+        self.ps_buka = false;
+        self.pilih = Pilih::Tidak;
+        self.set_proyek_awal();
+        let mut tunda: Vec<&str> = Vec::new();
+        let p = self.pit.as_ref().unwrap();
+        for (kunci, nm) in [
+            ("base", t("bentuk awal pit")),
+            ("stg", t("staging")),
+            ("sched", t("Pit Schedule")),
+            ("catch", t("catchment")),
+            ("orto", t("ortofoto")),
+            ("pshell", t("pit shell")),
+        ] {
+            if p.get(kunci).is_some_and(|v| !v.is_null() && v != &serde_json::json!([])) {
+                tunda.push(nm);
+            }
+        }
+        self.pesan = tr!("Dibuka: {} · {} topografi", isi.nama, isi.topo.len());
+        if !tunda.is_empty() {
+            self.pesan += &tr!(" · tersimpan utuh, dihitung setelah modulnya termigrasi: {}", tunda.join(", "));
+        }
+    }
+
+    /// File → Simpan project (.pit.json): project yang dibuka disimpan dengan semua bagiannya; lapisan topografi /
+    /// desain hasil impor ikut tersimpan seperti di HTML.
+    fn simpan_pit(&mut self, path: Option<std::path::PathBuf>) {
+        let pj = self.susun_pit();
+        let nama = pj["name"].as_str().unwrap_or_default().to_string();
+        // pjName: nama project tanpa karakter terlarang
+        let saran: String = nama.chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
+        let Some(path) = path.or_else(|| {
+            rfd::FileDialog::new()
+                .add_filter(t("Project Pit Studio (.pit.json)"), &["json"])
+                .set_file_name(format!("{}.pit.json", if saran.is_empty() { "Pit" } else { &saran }))
+                .save_file()
+        }) else {
+            return;
+        };
+        let teks = ps_core::proyek_pit::teks(&pj);
+        match std::fs::write(&path, &teks) {
+            Ok(()) => {
+                self.pesan = tr!("Disimpan: {}", path.display());
+                // lapisan yang baru disimpan kini bagian dari project
+                let mut k = 0;
+                for l in self.lapisan.iter_mut().filter(|l| l.jenis == impor::Jenis::Topo) {
+                    l.asal = Some(k);
+                    k += 1;
+                }
+                self.pit = Some(pj);
+                // Simpan project -> ikut dicadangkan (isi yang sama dengan berkas)
+                if let Err(e) = self.gudang().taruh(&teks, "simpan", ps_core::cadangan_pit::sekarang_ms()) {
+                    eprintln!("[Pit Studio] cadangan simpan gagal: {e}");
+                }
+            }
+            Err(e) => laporkan_galat(t("Simpan project gagal"), &e.to_string()),
+        }
+    }
+
+    /// Isi `.pit.json` keadaan sekarang (= isi tombol Simpan; dipakai juga cadangan otomatis).
+    fn susun_pit(&self) -> serde_json::Value {
+        let topo: Vec<ps_core::proyek_pit::Simpan> = self
+            .lapisan
+            .iter()
+            .filter(|l| l.jenis == impor::Jenis::Topo)
+            .map(|l| ps_core::proyek_pit::Simpan { nama: &l.nama, tampil: l.tampil, l: &l.garis, asal: l.asal })
+            .collect();
+        let fin = self.lapisan.iter().find(|l| l.jenis == impor::Jenis::Desain && l.asal.is_none()).map(|l| ps_core::proyek_pit::Simpan {
+            nama: &l.nama,
+            tampil: l.tampil,
+            l: &l.garis,
+            asal: None,
+        });
+        // nama project: dari project yang terbuka; tanpa project = "Pit baru" seperti HTML (bukan nama berkas demo)
+        let nama = self.pit.as_ref().and_then(|p| p["name"].as_str()).unwrap_or(t("Pit baru")).to_string();
+        ps_core::proyek_pit::susun(self.pit.as_ref(), &nama, &topo, fin.as_ref())
+    }
+
+    /// Jalankan jadwal otomatis (mesin Rust, identik v24) dan terapkan ke tampilan.
+    fn jalankan_jadwal(&mut self, warnai: bool) {
+        let Some(jd) = self.jadwal.as_mut() else {
+            return;
+        };
+        let t0 = std::time::Instant::now();
+        match ps_core::jadwal::jalankan(&jd.inp, &jd.cfg, &jd.fleet, &jd.kal) {
+            Err(e) => {
+                jd.ringkas = format!("⚠ {e}");
+                jd.peringatan = true;
+                self.pesan = jd.ringkas.clone();
+            }
+            Ok(h) => {
+                jd.ms = t0.elapsed().as_secs_f64() * 1e3;
+                let per: std::collections::HashMap<&str, u32> =
+                    jd.inp.blok.iter().zip(&h.selesai).filter_map(|(o, d)| d.map(|p| (o.key.as_str(), p as u32 + 1))).collect();
+                for o in self.proyek.blok.iter_mut() {
+                    o.periode = per.get(o.key.as_str()).copied().unwrap_or(0);
+                }
+                self.proyek.periode = h
+                    .periode
+                    .iter()
+                    .map(|q| Periode {
+                        lab: q.lab.clone(),
+                        ore: q.ore,
+                        n: q.blok.len() as u32,
+                        g: q.g,
+                        sr: (q.ore > 0.0).then(|| q.wv / q.ore),
+                        meleset: q.miss,
+                        pakai: (q.cap > 0.0).then(|| q.vol / q.cap * 100.0),
+                    })
+                    .collect();
+                let n_sel = h.selesai.iter().filter(|x| x.is_some()).count();
+                jd.peringatan = h.stop.is_some();
+                jd.ringkas = if let Some(s) = &h.stop {
+                    tr!(
+                        "⚠ Jadwal otomatis dihentikan di {}: SR maks meleset di {} periode (jatah {}). Sisa {} blok → SR sisa {}.",
+                        s.lab,
+                        s.miss,
+                        s.allow,
+                        s.left,
+                        angka(s.sr_left, 2)
+                    )
+                } else {
+                    tr!(
+                        "Rencana tambang (otomatis): {} blok selesai, {} belum{}.",
+                        n_sel,
+                        h.sisa.len(),
+                        if h.lock_on { tr!(" · SR maks tercapai di {}% periode", h.ok_pct) } else { String::new() }
+                    )
+                };
+                self.pesan = jd.ringkas.clone();
+                jd.hasil = Some(h);
+                self.gen_jadwal += 1;
+                self.ada_hasil = true;
+                self.tampil.sampai_periode = 0;
+                if warnai {
+                    self.tampil.warna = ModeWarna::Periode;
+                    self.langkah = 4;
+                    self.lini = true;
+                }
+                self.kotor = true;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ impor berkas (tahap 4)
+
+    fn impor_berkas(&mut self, jenis: impor::Jenis) {
+        let d = match jenis {
+            impor::Jenis::Bm => rfd::FileDialog::new().add_filter(t("Block model Surpac (.mdl)"), &["mdl"]),
+            _ => rfd::FileDialog::new().add_filter(t("String Surpac / DXF"), &["str", "dxf"]),
+        };
+        let Some(path) = d.add_filter(t("Semua berkas"), &["*"]).pick_file() else {
+            return;
+        };
+        let m = impor::mulai(jenis, path);
+        self.pesan = tr!("Membaca {} …", m.nama);
+        self.muat = Some(m);
+    }
+
+    /// Periksa pembacaan latar; pasang lapisan bila selesai.
+    fn cek_muat(&mut self, ctx: &egui::Context) {
+        if self.muat.is_none()
+            && self.antre.is_empty()
+            && let Some(p) = self.simpan_tunda.take()
+        {
+            self.simpan_pit(Some(p));
+        }
+        if self.muat.is_none()
+            && let Some((j, p)) = self.antre.pop()
+        {
+            self.muat = Some(impor::mulai(j, p));
+        }
+        let Some(m) = &self.muat else { return };
+        match m.ambil() {
+            None => {
+                self.pesan = if m.jenis == impor::Jenis::Bm { tr!("Membaca {} … {}%", m.nama, m.persen()) } else { tr!("Membaca {} …", m.nama) };
+                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            }
+            Some(Err(e)) => {
+                self.muat = None;
+                self.pesan = tr!("Gagal membaca: {}", e);
+                laporkan_galat(t("Impor berkas gagal"), &e);
+            }
+            Some(Ok(l)) => {
+                self.muat = None;
+                self.pesan = match &l.bm {
+                    Some(b) => tr!("Diimpor: {} · {} blok · {} ms", l.nama, angka(b.n as f64, 0), l.ms),
+                    None => tr!("Diimpor: {} · {} string · {} titik · {} ms", l.nama, l.garis.len(), angka(l.n_titik() as f64, 0), l.ms),
+                };
+                if l.bad > 0 {
+                    self.pesan += &tr!(" · {} titik tidak wajar dilewati", l.bad);
+                }
+                self.lapisan.push(l);
+                let i = self.lapisan.len() - 1;
+                self.pilih = Pilih::Lapisan(i);
+                self.terpilih = None;
+                self.zoom_lapisan(i);
+            }
+        }
+    }
+
+    fn zoom_lapisan(&mut self, i: usize) {
+        let Some(k) = self.lapisan.get(i).and_then(|l| l.kotak()) else {
+            return;
+        };
+        let o = self.proyek.pusat();
+        let c = Vec3::new(((k[0] + k[1]) / 2.0 - o[0]) as f32, ((k[2] + k[3]) / 2.0 - o[1]) as f32, ((k[4] + k[5]) / 2.0 - o[2]) as f32);
+        self.kam.target = c;
+        self.kam.jarak = (((k[1] - k[0]).max(k[3] - k[2]) * 1.4) as f32).clamp(50.0, 50_000.0);
+        self.kotor = true;
+    }
+
+    fn hapus_lapisan(&mut self, i: usize) {
+        if i < self.lapisan.len() {
+            let nm = self.lapisan.remove(i).nama;
+            self.pilih = Pilih::Tidak;
+            self.pesan = tr!("Lapisan dihapus: {}", nm);
+            self.kotor = true;
+        }
+    }
+
+    fn hapus_hasil(&mut self) {
+        for o in self.proyek.blok.iter_mut() {
+            o.periode = 0;
+        }
+        self.proyek.periode.clear();
+        self.ada_hasil = false;
+        self.tampil.sampai_periode = 0;
+        self.putar = false;
+        if self.tampil.warna == ModeWarna::Periode {
+            self.tampil.warna = ModeWarna::Bench;
+        }
+        self.pesan = t("Hasil jadwal dihapus.").into();
+        self.kotor = true;
+    }
+
+    /// Animasi alat sedang menampilkan periode terpilih.
+    fn alat_aktif(&self) -> bool {
+        self.alat && self.ada_hasil && self.tampil.sampai_periode > 0 && self.jadwal.as_ref().is_some_and(|j| j.hasil.is_some())
+    }
+
+    fn bangun(&mut self) {
+        self.mesh = if self.alat_aktif() {
+            // periode berjalan: blok periode ini tampil sampai selesai digali loader
+            let t = Tampilan { sampai_periode: self.tampil.sampai_periode - 1, ..self.tampil };
+            bangun_mesh_sembunyi(&self.proyek, &t, &self.alat_gali)
+        } else {
+            bangun_mesh_sembunyi(&self.proyek, &self.tampil, &Default::default())
+        };
+        let mut mesh = std::mem::take(&mut self.mesh);
+        // pit final: permukaan pit + topografi terpotong pit (cutTopo) menggantikan topografi utuh
+        if !self.mesh_pit(&mut mesh, &self.proyek.pusat())
+            && let Some(tin) = &self.permukaan
+        {
+            ps_core::tambah_permukaan(&mut mesh, tin, &self.proyek.pusat());
+        }
+        self.mesh = mesh;
+        let mut v = Vec::with_capacity(self.mesh.pos.len() * 9);
+        if self.lapis_warna {
+            for (i, p) in self.mesh.pos.iter().enumerate() {
+                let mut c = self.mesh.col[i];
+                if Some(self.mesh.tri_blok[i / 3]) == self.terpilih {
+                    c = [1.0, 0.83, 0.23];
+                }
+                v.extend_from_slice(p);
+                v.extend_from_slice(&self.mesh.nrm[i]);
+                v.extend_from_slice(&c);
+            }
+        }
+        self.verts = Arc::new(v);
+        self.garis = Arc::new(if self.lapis_garis { self.mesh.garis.iter().flatten().copied().collect() } else { Vec::new() });
+        let mut gw = impor::vertex_garis(&self.lapisan, self.proyek.pusat());
+        self.garis_pit(&mut gw, self.proyek.pusat());
+        self.garis_warna = Arc::new(gw);
+        self.versi += 1;
+        self.kotor = false;
+    }
+
+    // ------------------------------------------------------------ bilah menu (navy)
+
+    fn bilah_menu(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_centered(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            let w = &mut ui.visuals_mut().widgets;
+            for st in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
+                st.fg_stroke.color = MENU_TX;
+                st.bg_stroke = Stroke::NONE;
+            }
+            w.inactive.weak_bg_fill = Color32::TRANSPARENT;
+            w.hovered.weak_bg_fill = Color32::from_white_alpha(28);
+            w.active.weak_bg_fill = Color32::from_white_alpha(40);
+            w.open.weak_bg_fill = Color32::from_white_alpha(40);
+            ui.label(tebal("▲ Pit Studio").color(Color32::WHITE).size(13.0));
+            ui.add_space(6.0);
+            ui.label(tebal(self.nama_file.as_str()).color(Color32::WHITE));
+            ui.add_space(8.0);
+            ui.add_enabled(false, egui::Button::new(tebal(t("+ Desain baru")).color(Color32::WHITE)).fill(PRI))
+                .on_disabled_hover_text(t("Desain pit menyusul di versi native — gunakan versi HTML untuk mendesain."));
+            ui.add_enabled(false, egui::Button::new(RichText::new(t("✎ Edit pit")).color(MENU_TX)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, MUT)))
+                .on_disabled_hover_text(t("Menyusul di versi native."));
+            ui.add_space(8.0);
+            let m = |t: &str| RichText::new(format!("{t} ▾")).color(MENU_TX);
+            ui.menu_button(m(t("File")), |ui| {
+                if ui.button(t("Project baru")).clicked() {
+                    ui.close();
+                    self.pit_baru();
+                }
+                if ui.button(t("Buka project (.pit.json)…")).clicked() {
+                    ui.close();
+                    self.buka_pit(None);
+                }
+                if ui.button(t("Simpan project (.pit.json)…")).clicked() {
+                    ui.close();
+                    self.simpan_pit(None);
+                }
+                if ui.button(t("Cadangan otomatis…")).clicked() {
+                    ui.close();
+                    self.cad.buka = true;
+                    self.cad.pesan.clear();
+                }
+                ui.separator();
+                if ui.button(t("Buka proyek (JSON)…")).clicked() {
+                    ui.close();
+                    self.buka_file();
+                }
+                if ui.button(t("Muat data demo")).clicked() {
+                    ui.close();
+                    self.muat_demo();
+                }
+                ui.separator();
+                for (j, nm) in [
+                    (impor::Jenis::Topo, t("Impor topografi (.str / .dxf)…")),
+                    (impor::Jenis::Desain, t("Impor desain / string (.str / .dxf)…")),
+                    (impor::Jenis::Bm, t("Impor block model (.mdl)…")),
+                ] {
+                    if ui.add_enabled(self.muat.is_none(), egui::Button::new(nm)).clicked() {
+                        ui.close();
+                        self.impor_berkas(j);
+                    }
+                }
+                ui.separator();
+                if ui.button(t("Keluar")).clicked() {
+                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            });
+            ui.menu_button(m(t("Tampilan")), |ui| {
+                self.menu_pandangan(ui);
+                ui.separator();
+                ui.checkbox(&mut self.legenda, t("Legenda"));
+                ui.add_enabled(self.ada_hasil, egui::Checkbox::new(&mut self.lini, t("Lini waktu periode")));
+            });
+            ui.menu_button(m(t("Desain")), |ui| {
+                ui.add_enabled(false, egui::Button::new("Pit final…"));
+                ui.add_enabled(false, egui::Button::new("Staging…"));
+                ui.small(t("Menyusul di versi native."));
+            });
+            ui.menu_button(m(t("Edit")), |ui| {
+                ui.add_enabled(false, egui::Button::new(t("Batalkan")));
+                ui.small(t("Menyusul di versi native."));
+            });
+            ui.menu_button(m(t("Jadwal")), |ui| {
+                if ui.button("Pit Schedule…").clicked() {
+                    ui.close();
+                    self.ps_buka = true;
+                }
+                if ui.add_enabled(self.jadwal.is_some(), egui::Button::new(t("▶ Jalankan jadwal otomatis"))).clicked() {
+                    ui.close();
+                    self.jalankan_jadwal(true);
+                }
+                if ui.add_enabled(self.ada_hasil, egui::Button::new(t("Hapus hasil jadwal"))).clicked() {
+                    ui.close();
+                    self.hapus_hasil();
+                }
+            });
+            ui.menu_button(m(t("Laporan")), |ui| {
+                if ui.add_enabled(self.ada_hasil, egui::Button::new(t("Hasil rencana"))).clicked() {
+                    ui.close();
+                    self.ps_buka = true;
+                    self.langkah = 4;
+                }
+                if ui
+                    .add_enabled(!self.lap_bm.blok.is_empty() && self.ada_hasil, egui::Button::new(t("Grade × tonase per periode")))
+                    .on_disabled_hover_text(t("Hitung cadangan dari block model dulu (▶ Hitung cadangan), lalu jadwal otomatis."))
+                    .clicked()
+                {
+                    ui.close();
+                    self.lap_bm.per_periode = true;
+                    self.lap_bm.buka = true;
+                }
+                if ui
+                    .add_enabled(self.lap_bm.hasil.is_some(), egui::Button::new(t("Block model per bench")))
+                    .on_disabled_hover_text(t("Pilih block model di Project Tree → Properti → ▶ Hitung laporan."))
+                    .clicked()
+                {
+                    ui.close();
+                    self.lap_bm.per_periode = false;
+                    self.lap_bm.buka = true;
+                }
+            });
+            ui.menu_button(m(t("Bantuan")), |ui| {
+                ui.label(tebal(format!("Pit Studio native {VERSI}")));
+                ui.small(t("Satu .exe portable · Rust + egui + wgpu"));
+                ui.small(format!("GPU: {}", self.adapter));
+                ui.separator();
+                ui.label(tebal(t("Bahasa")));
+                let b0 = i18n::bahasa();
+                for (i, nm) in i18n::NAMA.iter().enumerate() {
+                    if ui.radio(b0 == i, *nm).clicked() && b0 != i {
+                        i18n::atur(i);
+                        ui.close();
+                    }
+                }
+            });
+            ui.add_space(10.0);
+            ui.label(RichText::new(tr!("▲ Bench: {} m", angka(self.proyek.bh, 0))).color(MENU_TX).small());
+        });
+    }
+
+    fn menu_pandangan(&mut self, ui: &mut egui::Ui) {
+        for (nm, yaw, pitch) in [
+            (t("Isometrik"), -0.9f32, 0.6f32),
+            (t("Atas (plan)"), -std::f32::consts::FRAC_PI_2, 1.55),
+            (t("Dari selatan"), -std::f32::consts::FRAC_PI_2, 0.35),
+            (t("Dari utara"), std::f32::consts::FRAC_PI_2, 0.35),
+            (t("Dari timur"), 0.0, 0.35),
+            (t("Dari barat"), std::f32::consts::PI, 0.35),
+        ] {
+            if ui.button(nm).clicked() {
+                ui.close();
+                self.atur_kamera(yaw, pitch);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ bilah alat
+
+    fn bilah_alat(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_centered(|ui| {
+            ui.spacing_mut().item_spacing.x = 3.0;
+            ui.menu_button(t("☐ Pandangan ▾"), |ui| self.menu_pandangan(ui));
+            ui.separator();
+            let ada_pit = self.pit.is_some();
+            if ui
+                .add_enabled(ada_pit, egui::Button::selectable(self.pilih == Pilih::PitFinal, t("▲ Pit final")))
+                .on_disabled_hover_text(t("Buka project .pit.json dulu (File → Buka project)."))
+                .clicked()
+            {
+                self.pilih = Pilih::PitFinal;
+                self.terpilih = None;
+            }
+            ui.add_enabled(false, egui::Button::selectable(false, t("▦ Staging"))).on_disabled_hover_text(t("Menyusul di versi native."));
+            ui.separator();
+            if ui
+                .add_enabled(ada_pit && self.pf.jalan.is_none(), egui::Button::selectable(false, t("▶ Buat pit")))
+                .on_hover_text(t("Bentuk awal → bench-bench → permukaan pit & volume (mode dari dasar, tanpa jalan)"))
+                .on_disabled_hover_text(t("Buka project .pit.json dulu (File → Buka project)."))
+                .clicked()
+            {
+                self.pilih = Pilih::PitFinal;
+                self.buat_pit();
+            }
+            ui.add_enabled(false, egui::Button::selectable(false, t("☐ Permukaan"))).on_disabled_hover_text(t("Menyusul di versi native."));
+            if ui.add(egui::Button::selectable(self.legenda, t("☰ Legenda"))).clicked() {
+                self.legenda = !self.legenda;
+            }
+            ui.separator();
+            if ui
+                .add_enabled(self.ada_hasil, egui::Button::new(RichText::new(t("⟲ Reset")).color(BURUK)).frame(false))
+                .on_hover_text(t("Hapus hasil jadwal (pengaturan tetap)"))
+                .clicked()
+            {
+                self.hapus_hasil();
+            }
+        });
+    }
+
+    // ------------------------------------------------------------ panel kiri
+
+    fn item_tree(ui: &mut egui::Ui, nama: &str, kanan: &str, aktif: bool, bisa: bool) -> egui::Response {
+        let w = ui.available_width();
+        let b = egui::Button::selectable(aktif, RichText::new(format!("   {nama}")))
+            .right_text(RichText::new(kanan).color(MUT).family(egui::FontFamily::Monospace))
+            .min_size(Vec2::new(w, 22.0));
+        let r = ui.add_enabled(bisa, b);
+        if bisa { r } else { r.on_disabled_hover_text(t("Menyusul di versi native.")) }
+    }
+
+    fn panel_kiri(&mut self, ui: &mut egui::Ui) {
+        let n_jenis = [impor::Jenis::Desain, impor::Jenis::Bm].iter().filter(|j| self.lapisan.iter().any(|l| l.jenis == **j)).count();
+        let tinggi_lapis = 150.0 + 24.0 * n_jenis as f32;
+        ui.horizontal(|ui| {
+            ui.add_space(8.0);
+            ui.label(judul_seksi("Project tree"));
+        });
+        ui.separator();
+        let h_tree = (ui.available_height() - tinggi_lapis).max(120.0);
+        egui::ScrollArea::vertical().id_salt("tree").max_height(h_tree).auto_shrink([false, true]).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            egui::CollapsingHeader::new(judul_seksi(t("Data"))).default_open(true).show_unindented(ui, |ui| {
+                Self::item_tree(ui, &self.nama_file, t("proyek"), false, true);
+                if Self::item_tree(ui, t("Block model 3D"), t("tampilkan"), self.pilih == Pilih::BlockModel, true).clicked() {
+                    self.pilih = Pilih::BlockModel;
+                    self.terpilih = None;
+                    self.kotor = true;
+                }
+                for i in 0..self.lapisan.len() {
+                    let l = &self.lapisan[i];
+                    let jenis = match l.jenis {
+                        impor::Jenis::Topo => t("topografi"),
+                        impor::Jenis::Desain => t("desain"),
+                        impor::Jenis::Bm => ".mdl",
+                    };
+                    if Self::item_tree(ui, &l.nama, jenis, self.pilih == Pilih::Lapisan(i), true).clicked() {
+                        self.pilih = Pilih::Lapisan(i);
+                        self.terpilih = None;
+                    }
+                }
+            });
+            egui::CollapsingHeader::new(judul_seksi(t("Desain"))).default_open(true).show_unindented(ui, |ui| {
+                let kanan = match &self.pf.hasil {
+                    Some(p) => tr!("{} bench", p.hasil.bench.len()),
+                    None if self.pf.jalan.is_some() => t("membuat…").into(),
+                    None => t("belum").into(),
+                };
+                if Self::item_tree(ui, t("Pit final"), &kanan, self.pilih == Pilih::PitFinal, self.pit.is_some()).clicked() {
+                    self.pilih = Pilih::PitFinal;
+                    self.terpilih = None;
+                }
+                Self::item_tree(ui, "Staging", t("belum"), false, false);
+            });
+            egui::CollapsingHeader::new(judul_seksi(t("Jadwal (Pit Schedule)"))).default_open(true).show_unindented(ui, |ui| {
+                let n = tr!("{} blok", self.proyek.blok.len());
+                if Self::item_tree(ui, t("Fase 1"), &n, self.pilih == Pilih::Jadwal, true).clicked() {
+                    self.pilih = Pilih::Jadwal;
+                    self.ps_buka = true;
+                }
+            });
+            egui::CollapsingHeader::new(judul_seksi(t("Keluaran"))).default_open(true).show_unindented(ui, |ui| {
+                Self::item_tree(ui, t("Sayatan"), "", false, false);
+                Self::item_tree(ui, t("Layout peta"), "", false, false);
+                if Self::item_tree(ui, t("Hasil & volume"), "", false, self.ada_hasil).clicked() {
+                    self.ps_buka = true;
+                    self.langkah = 4;
+                }
+                if Self::item_tree(ui, t("Ekspor"), "", false, self.pf.hasil.is_some()).clicked() {
+                    self.pilih = Pilih::PitFinal;
+                    self.terpilih = None;
+                }
+            });
+        });
+        // LAPISAN di bagian bawah, seperti HTML
+        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+            ui.add_space(4.0);
+            let mut ubah = false;
+            ubah |= Self::lapis(ui, &mut self.lapis_garis, Color32::from_rgb(0x22, 0x22, 0x22), t("Blok tambang · garis kerangka"), true);
+            ubah |= Self::lapis(ui, &mut self.lapis_warna, Color32::from_rgb(0x7c, 0xc3, 0x5a), t("Blok tambang · warna"), true);
+            for (j, warna, nm) in [
+                (impor::Jenis::Bm, Color32::from_rgb(0xf0, 0x8c, 0x00), t("Block model · batas")),
+                (impor::Jenis::Desain, Color32::from_rgb(0xe0, 0x31, 0x31), t("Desain / string")),
+                (impor::Jenis::Topo, Color32::from_rgb(0x5f, 0x8a, 0x3a), t("Topografi")),
+            ] {
+                let ada = self.lapisan.iter().any(|l| l.jenis == j);
+                if !ada && j != impor::Jenis::Topo {
+                    continue;
+                }
+                let mut on = ada && self.lapisan.iter().any(|l| l.jenis == j && l.tampil);
+                if Self::lapis(ui, &mut on, warna, nm, ada) {
+                    self.lapisan.iter_mut().filter(|l| l.jenis == j).for_each(|l| l.tampil = on);
+                    ubah = true;
+                }
+            }
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.add_space(8.0);
+                ui.label(judul_seksi(t("Lapisan")));
+            });
+            ui.separator();
+            if ubah {
+                self.kotor = true;
+            }
+        });
+    }
+
+    fn lapis(ui: &mut egui::Ui, on: &mut bool, warna: Color32, nama: &str, bisa: bool) -> bool {
+        ui.horizontal(|ui| {
+            ui.add_space(6.0);
+            let c = ui.add_enabled(bisa, egui::Checkbox::without_text(on));
+            let (r, _) = ui.allocate_exact_size(Vec2::new(16.0, 12.0), egui::Sense::hover());
+            ui.painter().line_segment([r.left_center(), r.right_center()], Stroke::new(3.0, warna));
+            let l = ui.add_enabled(bisa, egui::Label::new(nama));
+            if !bisa {
+                l.on_disabled_hover_text(t("Impor topografi lewat menu File."));
+            }
+            c.changed()
+        })
+        .inner
+    }
+
+    // ------------------------------------------------------------ panel kanan (Properti)
+
+    fn panel_kanan(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.add_space(8.0);
+            ui.label(judul_seksi(t("Properti")));
+        });
+        ui.separator();
+        let pad = Frame::new().inner_margin(Margin::symmetric(10, 4));
+        let tinggi = ui.available_height();
+        egui::ScrollArea::vertical().id_salt("prop").auto_shrink([false, false]).show(ui, |ui| {
+            pad.show(ui, |ui| {
+                if let Some(o) = self.terpilih.and_then(|i| self.proyek.blok.get(i as usize)).cloned() {
+                    ui.label(tebal(tr!("Blok tambang {}", o.key)));
+                    ui.add_space(4.0);
+                    egui::Grid::new("prop").num_columns(2).striped(true).spacing([14.0, 5.0]).show(ui, |ui| {
+                        let mut baris = |k: &str, v: String| {
+                            ui.label(RichText::new(k).color(MUT));
+                            ui.label(v);
+                            ui.end_row();
+                        };
+                        baris(t("Bench (k)"), o.k.to_string());
+                        baris(t("Elevasi"), format!("RL {}–{}", angka(o.k as f64 * self.proyek.bh, 0), angka((o.k + 1) as f64 * self.proyek.bh, 0)));
+                        baris(t("Strip / blok"), format!("{} / {}", o.s, o.b));
+                        baris(t("Volume"), tr!("{} BCM", angka(o.vol, 0)));
+                        baris("Ore", format!("{} t", angka(o.ore, 0)));
+                        baris(t("Kadar"), o.g.map_or("–".into(), |g| format!("{} g/t", angka(g, 2))));
+                        // waste & SR blok (tooltip blok HTML a54): dari masukan jadwal (hasil cadangan block model)
+                        if let Some(wv) = self.jadwal.as_ref().and_then(|jd| jd.inp.blok.iter().find(|b| b.key == o.key)).and_then(|b| b.wv) {
+                            baris("Waste", tr!("{} BCM", angka(wv, 0)));
+                            if o.ore > 0.0 {
+                                baris("SR", format!("{} BCM/t", angka(wv / o.ore, 2)));
+                            }
+                        }
+                        let per = if o.periode == 0 { t("belum terjadwal").into() } else { self.proyek.periode[o.periode as usize - 1].lab.clone() };
+                        baris(t("Periode tambang"), per);
+                    });
+                    ui.add_space(6.0);
+                    if ui.button(t("Lepas pilihan")).clicked() {
+                        self.terpilih = None;
+                        self.kotor = true;
+                    }
+                } else if let Pilih::Lapisan(i) = self.pilih
+                    && i < self.lapisan.len()
+                {
+                    self.properti_lapisan(ui, i);
+                } else if self.pilih == Pilih::PitFinal {
+                    self.properti_pit_final(ui);
+                } else if self.pilih == Pilih::BlockModel {
+                    ui.label(tebal(t("Block model 3D")));
+                    ui.add_space(4.0);
+                    ui.label(t("Warna blok"));
+                    let w0 = self.tampil.warna;
+                    for (m, nm) in [
+                        (ModeWarna::Bench, t("Per bench")),
+                        (ModeWarna::OreWaste, t("Ore / waste")),
+                        (ModeWarna::Kadar, t("Kadar")),
+                        (ModeWarna::Periode, t("Periode tambang")),
+                    ] {
+                        ui.radio_value(&mut self.tampil.warna, m, nm);
+                    }
+                    ui.add_space(4.0);
+                    let (k0, k1) = rentang_bench(&self.proyek);
+                    let b0 = (self.tampil.bench_min, self.tampil.bench_maks);
+                    ui.label(t("Bench ditampilkan"));
+                    ui.add(egui::Slider::new(&mut self.tampil.bench_min, k0..=k1).text("dari"));
+                    ui.add(egui::Slider::new(&mut self.tampil.bench_maks, k0..=k1).text("sampai"));
+                    if self.tampil.bench_min > self.tampil.bench_maks {
+                        self.tampil.bench_maks = self.tampil.bench_min;
+                    }
+                    if w0 != self.tampil.warna || b0 != (self.tampil.bench_min, self.tampil.bench_maks) {
+                        self.kotor = true;
+                    }
+                } else {
+                    ui.add_space((tinggi - 90.0).max(0.0));
+                    ui.label(RichText::new(t("Pilih objek di Project Tree atau perintah di menu — pengaturannya tampil di sini.")).color(MUT).small());
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(t("Klik sebuah blok di 3D untuk melihat propertinya.")).color(MUT).small());
+                }
+            });
+        });
+    }
+
+    fn properti_lapisan(&mut self, ui: &mut egui::Ui, i: usize) {
+        let l = &self.lapisan[i];
+        ui.label(tebal(l.nama.as_str()));
+        ui.add_space(4.0);
+        let baris = |ui: &mut egui::Ui, k: &str, v: String| {
+            ui.label(RichText::new(k).color(MUT));
+            ui.label(v);
+            ui.end_row();
+        };
+        egui::Grid::new("prop_lap").num_columns(2).striped(true).spacing([14.0, 5.0]).show(ui, |ui| {
+            let jenis = match l.jenis {
+                impor::Jenis::Topo => t("Topografi"),
+                impor::Jenis::Desain => t("Desain / string"),
+                impor::Jenis::Bm => t("Block model Surpac (.mdl v4)"),
+            };
+            baris(ui, t("Jenis"), jenis.into());
+            baris(ui, t("Ukuran berkas"), format!("{} KB", angka(l.ukuran as f64 / 1024.0, 0)));
+            baris(ui, t("Waktu baca"), format!("{} ms", l.ms));
+            if let Some(m) = &l.bm {
+                let k = &m.kepala;
+                baris(ui, t("Nama model"), k.nama.clone());
+                baris(ui, t("Blok"), angka(m.n as f64, 0));
+                baris(ui, "Origin", format!("{} / {} / {}", angka(k.origin[0], 1), angka(k.origin[1], 1), angka(k.origin[2], 1)));
+                baris(ui, t("Blok akar"), format!("{}×{}×{} m", k.root[0], k.root[1], k.root[2]));
+                let s = m.sub_min();
+                baris(ui, t("Sub-blok terkecil"), format!("{}×{}×{} m", s[0], s[1], s[2]));
+                baris(ui, t("Ukuran blok"), impor::ukuran_blok(m));
+                baris(ui, t("Level octree maks"), m.level_maks.to_string());
+            } else {
+                baris(ui, t("String"), l.garis.len().to_string());
+                baris(ui, t("Titik"), angka(l.n_titik() as f64, 0));
+                if l.bad > 0 {
+                    baris(ui, t("Titik tidak wajar"), tr!("{} dilewati", l.bad));
+                }
+            }
+            if let Some(k) = l.kotak() {
+                baris(ui, "E", format!("{} – {}", angka(k[0], 1), angka(k[1], 1)));
+                baris(ui, "N", format!("{} – {}", angka(k[2], 1), angka(k[3], 1)));
+                baris(ui, "RL", format!("{} – {}", angka(k[4], 1), angka(k[5], 1)));
+            }
+        });
+        if !l.per_nomor.is_empty() {
+            ui.add_space(6.0);
+            ui.label(tebal(t("Nomor string")));
+            egui::Grid::new("prop_sn").num_columns(4).striped(true).spacing([10.0, 4.0]).show(ui, |ui| {
+                for h in [t("No."), t("String"), t("Titik"), t("Deskripsi")] {
+                    ui.label(RichText::new(h).color(MUT).small());
+                }
+                ui.end_row();
+                for x in &l.per_nomor {
+                    ui.label(if x.sn == 8 { tebal(x.sn.to_string()).color(BURUK) } else { RichText::new(x.sn.to_string()) });
+                    ui.label(x.n_string.to_string());
+                    ui.label(angka(x.n_titik as f64, 0));
+                    ui.add(egui::Label::new(x.desk.as_str()).truncate());
+                    ui.end_row();
+                }
+            });
+            if l.per_nomor.iter().any(|x| x.sn == 8) {
+                ui.small(t("String 8 = batas desain (merah)."));
+            }
+        }
+        if let Some(m) = &l.bm {
+            ui.add_space(6.0);
+            ui.label(tebal(t("Atribut")));
+            egui::Grid::new("prop_atr").num_columns(2).striped(true).spacing([10.0, 4.0]).show(ui, |ui| {
+                for a in &m.kepala.atribut {
+                    let isi = l.atribut.iter().find(|x| x.0 == a.nama).map(|x| x.1.clone()).unwrap_or_default();
+                    let nm = if a.kalkulasi { format!("{} ƒ", a.nama) } else { a.nama.clone() };
+                    ui.label(RichText::new(nm).color(MUT)).on_hover_text(if a.kalkulasi { a.ekspresi.as_str() } else { "" });
+                    ui.add(egui::Label::new(isi).truncate());
+                    ui.end_row();
+                }
+            });
+            for c in &m.catatan {
+                ui.small(RichText::new(c).color(BURUK));
+            }
+            if let Some(w) = &m.peringatan {
+                ui.small(RichText::new(w).color(BURUK));
+            }
+            ui.small(t("Ditampilkan sebagai kotak batas."));
+        }
+        if l.bm.is_some() {
+            self.properti_cadangan(ui, i);
+            self.properti_lapbm(ui, i);
+        }
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            if ui.button(t("Zoom ke data")).clicked() {
+                self.zoom_lapisan(i);
+            }
+            if ui.button(RichText::new(t("Hapus lapisan")).color(BURUK)).clicked() {
+                self.hapus_lapisan(i);
+            }
+        });
+    }
+
+    /// Bagian "Cadangan per blok tambang" di Properti block model.
+    fn properti_cadangan(&mut self, ui: &mut egui::Ui, i: usize) {
+        ui.add_space(8.0);
+        ui.separator();
+        ui.label(tebal(t("Cadangan per blok tambang")));
+        let Some(dh) = self.proyek.hitung.as_ref() else {
+            ui.small(RichText::new(t("Proyek ini belum membawa data hitung cadangan (ekspor ulang dari Pit Studio HTML 0.1.39+).")).color(MUT));
+            return;
+        };
+        let Some(m) = self.lapisan[i].bm.as_ref() else {
+            return;
+        };
+        let num: Vec<String> = m.num.keys().cloned().collect();
+        let a = self.aturan_ui.get_or_insert_with(|| {
+            let d = &dh.aturan;
+            ps_core::cadangan::Aturan {
+                attr: if num.contains(&d.attr) { d.attr.clone() } else { num.first().cloned().unwrap_or_default() },
+                sg: (!d.sg.is_empty() && num.contains(&d.sg)).then(|| d.sg.clone()),
+                sgc: d.sgc,
+                proporsional: d.prop,
+                kelas: d.kelas.iter().map(|k| ps_core::cadangan::Kelas { nama: k.nama.clone(), lo: k.lo, hi: k.hi }).collect(),
+                sg_vol: d.sg_vol,
+            }
+        });
+        egui::Grid::new("atur_cad").num_columns(2).spacing([10.0, 5.0]).show(ui, |ui| {
+            ui.label(RichText::new(t("Atribut kadar")).color(MUT));
+            egui::ComboBox::from_id_salt("cad_attr").selected_text(a.attr.as_str()).show_ui(ui, |ui| {
+                for n in &num {
+                    ui.selectable_value(&mut a.attr, n.clone(), n);
+                }
+            });
+            ui.end_row();
+            ui.label(RichText::new(t("Atribut SG")).color(MUT));
+            let lab = a.sg.clone().unwrap_or_else(|| t("(konstanta)").into());
+            egui::ComboBox::from_id_salt("cad_sg").selected_text(lab).show_ui(ui, |ui| {
+                ui.selectable_value(&mut a.sg, None, t("(konstanta)"));
+                for n in &num {
+                    ui.selectable_value(&mut a.sg, Some(n.clone()), n);
+                }
+            });
+            ui.end_row();
+            ui.label(RichText::new(t("SG konstanta")).color(MUT));
+            ui.add(egui::DragValue::new(&mut a.sgc).speed(0.01).range(0.5..=6.0));
+            ui.end_row();
+            ui.label(RichText::new(t("Kelas kadar")).color(MUT));
+            ui.label(
+                a.kelas.iter().map(|k| format!("{} ≥ {}{}", k.nama, k.lo, k.hi.map_or(String::new(), |h| format!(" < {h}")))).collect::<Vec<_>>().join(" · "),
+            );
+            ui.end_row();
+        });
+        ui.horizontal(|ui| {
+            ui.radio_value(&mut a.proporsional, false, t("Cara pusat (Surpac)"));
+            ui.radio_value(&mut a.proporsional, true, t("Proporsional"));
+        });
+        if ui
+            .button(tebal(t("▶ Hitung cadangan")))
+            .on_hover_text(t("Ore, kadar dan waste tiap blok tambang dari block model ini; jadwal otomatis dijalankan ulang."))
+            .clicked()
+        {
+            self.hitung_cadangan(i);
+        }
+        if let Some(r) = &self.cadangan {
+            ui.add_space(4.0);
+            egui::Grid::new("hasil_cad").num_columns(2).striped(true).spacing([14.0, 4.0]).show(ui, |ui| {
+                let mut baris = |k: String, v: String| {
+                    ui.label(RichText::new(k).color(MUT));
+                    ui.label(v);
+                    ui.end_row();
+                };
+                baris(t("Block model").into(), r.bm.clone());
+                baris(t("Blok tambang").into(), r.n.to_string());
+                for (nm, ton, g) in &r.kelas {
+                    baris(nm.clone(), format!("{} t @ {} g/t", angka(*ton, 0), angka(*g, 2)));
+                }
+                baris(t("Total ore").into(), format!("{} t @ {} g/t", angka(r.ore, 0), angka(r.g, 2)));
+                baris("Waste".into(), format!("{} BCM", angka(r.waste, 0)));
+                baris("SR".into(), if r.sr.is_finite() { format!("{} BCM/t", angka(r.sr, 2)) } else { "–".into() });
+                baris(t("Permukaan").into(), if r.presisi { t("TIN presisi (topografi & desain)").into() } else { t("grid kotak hitung").into() });
+                baris(t("Cara").into(), if r.proporsional { t("Proporsional").into() } else { t("Cara pusat (Surpac)").into() });
+                baris(t("Waktu hitung").into(), format!("{} ms", r.ms));
+            });
+        }
+    }
+
+    fn hitung_cadangan(&mut self, i: usize) {
+        let t0 = std::time::Instant::now();
+        if self.siap.is_none() {
+            match ps_core::cadangan::siapkan(&self.proyek) {
+                Ok(s) => self.siap = Some(s),
+                Err(e) => {
+                    laporkan_galat(t("Hitung cadangan gagal"), &e);
+                    return;
+                }
+            }
+        }
+        let (Some(s), Some(l)) = (self.siap.as_mut(), self.lapisan.get(i)) else {
+            return;
+        };
+        let Some(m) = l.bm.as_ref() else { return };
+        if let Some(a) = &self.aturan_ui {
+            s.aturan = a.clone();
+        }
+        let h = match s.hitung(Some(m)) {
+            Ok(h) => h,
+            Err(e) => {
+                laporkan_galat(t("Hitung cadangan gagal"), &e);
+                return;
+            }
+        };
+        let kelas = &s.aturan.kelas;
+        let nk = kelas.len();
+        let (mut ore, mut met, mut wv) = (0.0, 0.0, 0.0);
+        let mut kt = vec![(0.0, 0.0); nk];
+        for o in &h.blok {
+            ore += o.ore;
+            met += o.met;
+            wv += o.wv;
+            for k in 0..nk {
+                kt[k].0 += o.t[k];
+                kt[k].1 += o.gt[k];
+            }
+        }
+        // perbarui blok tambang (periode lama dipertahankan sampai jadwal dijalankan ulang) dan masukan jadwal
+        let per: std::collections::HashMap<String, u32> = self.proyek.blok.iter().map(|o| (o.key.clone(), o.periode)).collect();
+        self.proyek.blok = h
+            .blok
+            .iter()
+            .map(|o| ps_core::Blok {
+                key: o.key(),
+                k: o.k,
+                s: o.s,
+                b: o.b,
+                vol: o.vol,
+                ore: o.ore,
+                g: Some(o.g),
+                periode: per.get(&o.key()).copied().unwrap_or(0),
+            })
+            .collect();
+        if let Some(jd) = self.jadwal.as_mut() {
+            let sa: std::collections::HashMap<String, Option<f64>> = jd.inp.blok.iter().map(|o| (o.key.clone(), o.s_attr)).collect();
+            jd.inp.blok = h
+                .blok
+                .iter()
+                .map(|o| ps_core::jadwal::BlokJ {
+                    key: o.key(),
+                    k: o.k,
+                    s: o.s,
+                    b: o.b,
+                    vol: o.vol,
+                    ore: o.ore,
+                    met: o.met,
+                    g: Some(o.g),
+                    waste: o.waste,
+                    wv: Some(o.wv),
+                    i0: o.i0,
+                    i1: o.i1,
+                    j0: o.j0,
+                    j1: o.j1,
+                    s_attr: sa.get(&o.key()).copied().flatten(),
+                })
+                .collect();
+        }
+        self.lap_bm.blok = h.blok.clone();
+        self.lap_bm.kelas = kelas.clone();
+        self.lap_bm.bm = l.nama.clone();
+        self.cadangan = Some(RingkasCadangan {
+            bm: l.nama.clone(),
+            n: h.blok.len(),
+            kelas: kelas.iter().zip(&kt).map(|(k, (t, gt))| (k.nama.clone(), *t, if *t > 0.0 { gt / t } else { 0.0 })).collect(),
+            ore,
+            g: if ore > 0.0 { met / ore } else { 0.0 },
+            waste: wv,
+            sr: if ore > 0.0 { wv / ore } else { f64::INFINITY },
+            presisi: h.presisi,
+            proporsional: s.aturan.proporsional,
+            ms: t0.elapsed().as_millis(),
+        });
+        self.terpilih = None;
+        self.kotor = true;
+        self.jalankan_jadwal(false);
+        self.pesan = tr!(
+            "Cadangan dihitung: {} blok tambang · {} t ore @ {} g/t · SR {} BCM/t — jadwal otomatis dijalankan ulang.",
+            h.blok.len(),
+            angka(ore, 0),
+            angka(if ore > 0.0 { met / ore } else { 0.0 }, 2),
+            if ore > 0.0 { angka(wv / ore, 2) } else { "–".into() }
+        );
+    }
+
+    // ------------------------------------------------------------ 3D
+
+    fn panel_3d(&mut self, ui: &mut egui::Ui) {
+        let (rect, resp) = ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
+        self.rect_3d = rect;
+        if resp.dragged_by(egui::PointerButton::Primary) {
+            let d = resp.drag_delta();
+            self.kam.yaw -= d.x * 0.008;
+            self.kam.pitch = (self.kam.pitch + d.y * 0.008).clamp(0.05, 1.55);
+        }
+        if resp.dragged_by(egui::PointerButton::Secondary) || resp.dragged_by(egui::PointerButton::Middle) {
+            let d = resp.drag_delta();
+            let s = self.kam.jarak * 0.0015;
+            let (sy, cy) = self.kam.yaw.sin_cos();
+            let kanan = Vec3::new(-sy, cy, 0.0);
+            let maju = Vec3::new(-cy, -sy, 0.0);
+            self.kam.target += (-kanan * d.x + maju * d.y) * s;
+        }
+        if resp.hovered() {
+            let sc = ui.input(|i| i.smooth_scroll_delta.y);
+            if sc != 0.0 {
+                self.kam.jarak = (self.kam.jarak * (1.0 - sc * 0.0015)).clamp(20.0, 50_000.0);
+            }
+        }
+        let aspek = rect.width() / rect.height().max(1.0);
+        let vp = self.kam.vp(aspek);
+        if resp.clicked()
+            && let Some(m) = resp.interact_pointer_pos()
+        {
+            let nx = (m.x - rect.left()) / rect.width() * 2.0 - 1.0;
+            let ny = 1.0 - (m.y - rect.top()) / rect.height() * 2.0;
+            let inv = vp.inverse();
+            let a = inv * Vec4::new(nx, ny, 0.0, 1.0);
+            let b = inv * Vec4::new(nx, ny, 1.0, 1.0);
+            let (a, b) = (a.truncate() / a.w, b.truncate() / b.w);
+            self.terpilih = raycast(&self.mesh, a, (b - a).normalize()).map(|x| x.0).filter(|&i| i != ps_core::PERMUKAAN);
+            self.kotor = true;
+            // panel Properti sudah digambar di frame ini — minta frame berikutnya agar langsung terisi
+            ui.ctx().request_repaint();
+        }
+        self.langkah_alat(ui.ctx());
+        if self.kotor {
+            self.bangun();
+        }
+        ui.painter().rect_filled(rect, 0.0, LATAR_3D);
+        ui.painter().add(eframe::egui_wgpu::Callback::new_paint_callback(
+            rect,
+            render3d::Gambar {
+                mvp: vp,
+                versi: self.versi,
+                verts: self.verts.clone(),
+                garis: self.garis.clone(),
+                dinamis: self.din.clone(),
+                garis_warna: self.garis_warna.clone(),
+            },
+        ));
+        self.kartu_info(ui, rect);
+    }
+
+    /// Kartu ringkasan di pojok kiri atas 3D (seperti #agbar HTML).
+    fn kartu_info(&self, ui: &mut egui::Ui, rect: egui::Rect) {
+        if self.proyek.blok.is_empty() {
+            return;
+        }
+        let (mut ore, mut met, mut vol) = (0.0, 0.0, 0.0);
+        for o in &self.proyek.blok {
+            ore += o.ore;
+            met += o.ore * o.g.unwrap_or(0.0);
+            vol += o.vol;
+        }
+        let (mut tw, mut to) = (0.0, 0.0);
+        if let Some(jd) = &self.jadwal {
+            for o in &jd.inp.blok {
+                tw += o.wv.unwrap_or(o.vol);
+                to += o.ore;
+            }
+        }
+        let area = egui::Area::new(egui::Id::unique("agbar")).fixed_pos(rect.min + Vec2::new(8.0, 8.0)).order(egui::Order::Foreground);
+        area.show(ui.ctx(), |ui| {
+            Frame::new()
+                .fill(Color32::from_rgba_unmultiplied(255, 255, 255, 242))
+                .stroke(Stroke::new(1.0, GARIS))
+                .corner_radius(3)
+                .inner_margin(Margin::symmetric(8, 5))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 0.0;
+                        ui.label(tebal(t("Block model")).color(PRI));
+                        ui.label(tr!(" · {} blok · ", self.proyek.blok.len()));
+                        ui.label(tebal(tr!("{} t ore", singkat(ore))));
+                        if ore > 0.0 {
+                            ui.label(format!(" @ {} g/t", angka(met / ore, 2)));
+                        }
+                        ui.label(tr!(" · {} BCM", singkat(vol)));
+                        if to > 0.0 {
+                            ui.label(tr!(" · SR {} BCM/t", angka(tw / to, 2)));
+                        }
+                    });
+                    let lab = if self.tampil.sampai_periode == 0 {
+                        t("sebelum menambang").to_string()
+                    } else {
+                        tr!("setelah periode {}", self.proyek.periode[self.tampil.sampai_periode as usize - 1].lab)
+                    };
+                    ui.label(RichText::new(tr!("tampilan: {} · klik blok = properti", lab)).small().color(MUT));
+                });
+        });
+    }
+
+    // ------------------------------------------------------------ legenda
+
+    fn jendela_legenda(&mut self, ctx: &egui::Context) {
+        // legenda bench / kadar / periode hanya bila ada blok tambang
+        if !self.legenda || self.rect_3d == egui::Rect::NOTHING || self.proyek.blok.is_empty() {
+            return;
+        }
+        let pos = self.rect_3d.right_bottom() - Vec2::new(222.0, 140.0);
+        egui::Area::new(egui::Id::unique("legenda")).fixed_pos(pos).order(egui::Order::Foreground).show(ctx, |ui| {
+            Frame::new().fill(Color32::WHITE).stroke(Stroke::new(1.0, GARIS)).corner_radius(3).show(ui, |ui| {
+                ui.set_width(212.0);
+                Frame::new().fill(TOOLBAR).inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(judul_seksi(t("Legenda")));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.add(egui::Button::new("×").frame(false)).clicked() {
+                                self.legenda = false;
+                            }
+                        });
+                    });
+                });
+                Frame::new().inner_margin(Margin::symmetric(8, 6)).show(ui, |ui| {
+                    let kotak = |ui: &mut egui::Ui, c: [f32; 3], t: &str| {
+                        ui.horizontal(|ui| {
+                            let (r, _) = ui.allocate_exact_size(Vec2::new(18.0, 11.0), egui::Sense::hover());
+                            ui.painter().rect_filled(r, 1.0, Color32::from_rgb((c[0] * 255.0) as u8, (c[1] * 255.0) as u8, (c[2] * 255.0) as u8));
+                            ui.label(RichText::new(t).small());
+                        });
+                    };
+                    match self.tampil.warna {
+                        ModeWarna::Periode => {
+                            let n = self.proyek.periode.len();
+                            if n == 0 {
+                                ui.small(t("Belum ada jadwal."));
+                            } else {
+                                kotak(ui, ps_core::palet_periode(0.0), &tr!("periode awal ({})", self.proyek.periode[0].lab));
+                                kotak(ui, ps_core::palet_periode(0.5), "tengah");
+                                kotak(ui, ps_core::palet_periode(1.0), &tr!("periode akhir ({})", self.proyek.periode[n - 1].lab));
+                                kotak(ui, ps_core::hex(0x868e96), t("belum terjadwal"));
+                            }
+                        }
+                        ModeWarna::OreWaste => {
+                            kotak(ui, [0.92, 0.66, 0.12], "ore");
+                            kotak(ui, [0.55, 0.52, 0.48], "waste");
+                        }
+                        ModeWarna::Kadar => {
+                            kotak(ui, ps_core::palet(0.0), t("kadar rendah"));
+                            kotak(ui, ps_core::palet(1.0), t("kadar tinggi"));
+                            kotak(ui, [0.55, 0.52, 0.48], "waste");
+                        }
+                        ModeWarna::Bench => {
+                            let (k0, k1) = rentang_bench(&self.proyek);
+                            kotak(ui, ps_core::palet(1.0), &tr!("bench atas (RL {})", angka(((k1 + 1) as f64) * self.proyek.bh, 0)));
+                            kotak(ui, ps_core::palet(0.5), t("bench tengah"));
+                            kotak(ui, ps_core::palet(0.0), &tr!("bench bawah (RL {})", angka(k0 as f64 * self.proyek.bh, 0)));
+                        }
+                    }
+                });
+            });
+        });
+    }
+
+    // ------------------------------------------------------------ Pit Schedule (popup 4 langkah)
+
+    fn jendela_ps(&mut self, ctx: &egui::Context, layar: egui::Rect) {
+        if !self.ps_buka {
+            return;
+        }
+        let mut buka = true;
+        egui::Window::new("Pit Schedule")
+            .id(egui::Id::unique("ps"))
+            .title_bar(false)
+            .default_pos(egui::pos2(layar.right() - 300.0 - 572.0, layar.top() + 70.0))
+            .default_width(560.0)
+            .resizable(true)
+            .frame(Frame::window(&ctx.global_style()).inner_margin(0).fill(PANEL))
+            .show(ctx, |ui| {
+                // kepala navy
+                Frame::new().fill(NAVY).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        ui.label(tebal(t("◷ Pit Schedule")).color(Color32::WHITE));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.add(egui::Button::new(RichText::new("×").color(Color32::WHITE)).frame(false)).clicked() {
+                                buka = false;
+                            }
+                        });
+                    });
+                });
+                Frame::new().inner_margin(Margin::same(8)).show(ui, |ui| {
+                    self.tab_langkah(ui);
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(t("Ikuti langkah 1 → 4. Judul langkah menunjukkan apa yang perlu dilakukan.")).small().color(MUT));
+                    if let Some(jd) = &self.jadwal
+                        && !jd.ringkas.is_empty()
+                    {
+                        let (bg, bd) =
+                            if jd.peringatan { (Color32::from_rgb(0xFF, 0xF4, 0xE5), Color32::from_rgb(0xd9, 0x77, 0x06)) } else { (Color32::WHITE, BD) };
+                        Frame::new().fill(bg).stroke(Stroke::new(1.0, bd)).corner_radius(3).inner_margin(Margin::symmetric(8, 5)).show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(RichText::new(&jd.ringkas).small());
+                        });
+                    }
+                    ui.add_space(6.0);
+                    egui::ScrollArea::vertical().max_height(470.0).show(ui, |ui| match self.langkah {
+                        1 => self.langkah_data(ui),
+                        2 => self.langkah_blok(ui),
+                        3 => self.langkah_urutan(ui),
+                        _ => self.langkah_hasil(ui),
+                    });
+                });
+            });
+        if !buka {
+            self.ps_buka = false;
+        }
+    }
+
+    fn tab_langkah(&mut self, ui: &mut egui::Ui) {
+        let nb = self.proyek.blok.len();
+        let ore: f64 = self.proyek.blok.iter().map(|o| o.ore).sum();
+        let sub = [
+            tr!("grid {} × {}", self.proyek.nx, self.proyek.ny),
+            tr!("{} blok · {} t ore", nb, singkat(ore)),
+            if self.ada_hasil { tr!("{} blok · {} periode", nb, self.proyek.periode.len()) } else { t("belum dijalankan").into() },
+            if self.ada_hasil { tr!("selesai {}", self.proyek.periode.last().map_or("", |p| p.lab.as_str())) } else { "–".into() },
+        ];
+        let judul = [t("Data & area"), t("Blok tambang"), t("Urutan gali"), t("Hasil & laporan")];
+        let selesai = [true, true, self.ada_hasil, self.ada_hasil];
+        ui.columns(4, |cols| {
+            for i in 0..4 {
+                let ui = &mut cols[i];
+                let aktif = self.langkah as usize == i + 1;
+                let fr = Frame::new()
+                    .fill(if aktif { Color32::WHITE } else { TOOLBAR })
+                    .stroke(Stroke::new(1.0, if aktif { PRI } else { GARIS }))
+                    .corner_radius(3)
+                    .inner_margin(Margin::symmetric(6, 4));
+                let r = fr
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 4.0;
+                            egui::Frame::new().fill(PRI).corner_radius(2).inner_margin(Margin::symmetric(4, 0)).show(ui, |ui| {
+                                ui.label(tebal((i + 1).to_string()).color(Color32::WHITE).size(11.0));
+                            });
+                            ui.label(tebal(judul[i]).size(11.5));
+                            if selesai[i] {
+                                ui.label(RichText::new("✓").color(OK));
+                            }
+                        });
+                        ui.label(RichText::new(&sub[i]).size(10.0).color(MUT));
+                    })
+                    .response
+                    .interact(egui::Sense::click());
+                if r.clicked() {
+                    self.langkah = i as u8 + 1;
+                }
+            }
+        });
+    }
+
+    fn kartu(ui: &mut egui::Ui, isi: impl FnOnce(&mut egui::Ui)) {
+        Frame::new().fill(Color32::WHITE).stroke(Stroke::new(1.0, BD)).corner_radius(3).inner_margin(Margin::same(8)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            isi(ui)
+        });
+        ui.add_space(6.0);
+    }
+
+    fn langkah_data(&mut self, ui: &mut egui::Ui) {
+        let p = &self.proyek;
+        Self::kartu(ui, |ui| {
+            ui.label(tebal(t("Data & area")));
+            ui.label(tr!("Sumber: {}", self.nama_file));
+            ui.label(tr!("Grid kotak hitung: {} × {} · tinggi bench {} m", p.nx, p.ny, angka(p.bh, 0)));
+            ui.label(RichText::new(t("Batas fase dan topografi diambil dari data proyek (impor .str / .dtm menyusul di versi native).")).small().color(MUT));
+        });
+    }
+
+    fn langkah_blok(&mut self, ui: &mut egui::Ui) {
+        let (k0, k1) = rentang_bench(&self.proyek);
+        let (mut ore, mut vol) = (0.0, 0.0);
+        for o in &self.proyek.blok {
+            ore += o.ore;
+            vol += o.vol;
+        }
+        let n_ore = self.proyek.blok.iter().filter(|o| o.ore > 0.0).count();
+        Self::kartu(ui, |ui| {
+            ui.label(tebal(t("Blok tambang")));
+            egui::Grid::new("blk").num_columns(2).spacing([14.0, 4.0]).show(ui, |ui| {
+                for (k, v) in [
+                    (t("Jumlah blok"), tr!("{} ({} blok ore)", self.proyek.blok.len(), n_ore)),
+                    (t("Bench"), tr!("{} bench · RL {}–{}", k1 - k0 + 1, angka(k0 as f64 * self.proyek.bh, 0), angka((k1 + 1) as f64 * self.proyek.bh, 0))),
+                    (t("Volume total"), tr!("{} BCM", angka(vol, 0))),
+                    ("Ore", format!("{} t", angka(ore, 0))),
+                ] {
+                    ui.label(RichText::new(k).color(MUT));
+                    ui.label(v);
+                    ui.end_row();
+                }
+            });
+        });
+        if ui.button(t("Tampilkan pengaturan Block model 3D")).clicked() {
+            self.pilih = Pilih::BlockModel;
+        }
+    }
+
+    fn langkah_urutan(&mut self, ui: &mut egui::Ui) {
+        let Some(jd) = self.jadwal.as_mut() else {
+            Self::kartu(ui, |ui| {
+                ui.label(t("Jadwal otomatis tersedia untuk data demo (format proyek lengkap menyusul)."));
+            });
+            return;
+        };
+        let mut jalan = false;
+        Self::kartu(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(tebal(t("Cara gali")));
+                ui.add(egui::Button::selectable(true, t("Otomatis")));
+                ui.add_enabled(false, egui::Button::selectable(false, t("Klik blok"))).on_disabled_hover_text(t("Menyusul di versi native."));
+            });
+            ui.label(RichText::new(tr!("Periode: {}", jd.kal_info)).small().color(MUT));
+        });
+        let (tg, sq) = (&mut jd.cfg.tg, &mut jd.cfg.sq);
+        Self::kartu(ui, |ui| {
+            ui.label(tebal(t("Target per periode")));
+            ui.label(RichText::new(t("(opsional — kosong = tanpa batas)")).small().color(MUT));
+            let mut srmax = cfg_num(tg, "srmax");
+            let mut pct = cfg_num(tg, "srpct");
+            ui.horizontal(|ui| {
+                ui.label(t("SR maks"));
+                ui.add(egui::DragValue::new(&mut srmax).range(0.0..=50.0).speed(0.1).max_decimals(2));
+                ui.label(RichText::new("BCM/t").small().color(MUT));
+            });
+            ui.horizontal(|ui| {
+                ui.label(t("Kuncian SR maks wajib di"));
+                ui.add(egui::DragValue::new(&mut pct).range(0.0..=100.0).speed(1.0).suffix(" %"));
+                ui.label(t("periode"));
+            });
+            cfg_set(tg, "srmax", cfg_num(tg, "srmax"), srmax);
+            cfg_set(tg, "srpct", cfg_num(tg, "srpct"), pct);
+        });
+        Self::kartu(ui, |ui| {
+            ui.label(tebal(t("Aturan penggalian")));
+            ui.label(RichText::new(t("urutan fisik · pengupasan · fleet")).small().color(MUT));
+            let mut st = cfg_str(sq, "str");
+            let st0 = st.clone();
+            if st.is_empty() {
+                st = "ore".into();
+            }
+            ui.horizontal(|ui| {
+                ui.label(t("Strategi gali"));
+                egui::ComboBox::from_id_salt("str").selected_text(strategi_nama(&st)).show_ui(ui, |ui| {
+                    for (v, nm) in STRATEGI {
+                        ui.selectable_value(&mut st, v.to_string(), t(nm));
+                    }
+                });
+            });
+            if st != st0 && !(st0.is_empty() && st == "ore") {
+                sq.insert("str".into(), json!(st));
+            }
+            let radial = st == "pusat" || st == "tepi";
+            let mut maxd = cfg_num(sq, "maxd").max(1.0) as i64;
+            ui.horizontal(|ui| {
+                ui.label(t("Blok di atas harus habis dulu; beda bench antar blok tetangga maks"));
+                ui.add(egui::DragValue::new(&mut maxd).range(1..=10));
+            });
+            cfg_set(sq, "maxd", cfg_num(sq, "maxd").max(1.0) as i64, maxd);
+            let mut prec = cfg_bool(sq, "prec");
+            ui.checkbox(&mut prec, t("Lereng kerja: kerucut ke segala arah"));
+            cfg_set(sq, "prec", cfg_bool(sq, "prec"), prec);
+            // a105: sudut lereng hanya tampil bila relevan (kerucut aktif atau strategi radial)
+            if prec || radial {
+                let sl0 = if cfg_num(sq, "slope") > 0.0 { cfg_num(sq, "slope") } else { 25.0 };
+                let mut sl = sl0;
+                ui.horizontal(|ui| {
+                    ui.label(t("    lereng kerja maks"));
+                    ui.add(egui::DragValue::new(&mut sl).range(1.0..=88.0).speed(0.5).suffix("°"));
+                });
+                cfg_set(sq, "slope", sl0, sl);
+            }
+            let mut acc = cfg_bool(sq, "acc");
+            ui.checkbox(&mut acc, t("Akses: bench yang dibuka melebar dari bukaan yang ada"));
+            cfg_set(sq, "acc", cfg_bool(sq, "acc"), acc);
+            let mut expo = cfg_num(sq, "expo");
+            ui.horizontal(|ui| {
+                ui.label(t("Stok ore terbuka min"));
+                ui.add(egui::DragValue::new(&mut expo).range(0.0..=20.0).speed(0.1));
+                ui.label(RichText::new(t("periode (0 = mati)")).small().color(MUT));
+            });
+            cfg_set(sq, "expo", cfg_num(sq, "expo"), expo);
+            let mut sep = cfg_num(sq, "sep") as i64;
+            ui.horizontal(|ui| {
+                ui.label(t("Jarak aman antar fleet"));
+                ui.add(egui::DragValue::new(&mut sep).range(0..=20));
+                ui.label("blok");
+            });
+            cfg_set(sq, "sep", cfg_num(sq, "sep") as i64, sep);
+            // pola loading tidak dipakai pada strategi radial (sama dengan HTML)
+            if !radial {
+                let dir0 = cfg_str(sq, "dir");
+                let mut dir = dir0.clone();
+                ui.horizontal(|ui| {
+                    ui.label(t("Pola loading dari arah"));
+                    let nm = ARAH.iter().find(|a| a.0 == dir).map_or(t(ARAH[0].1), |a| t(a.1));
+                    egui::ComboBox::from_id_salt("dir").selected_text(nm).show_ui(ui, |ui| {
+                        for (v, n) in ARAH {
+                            ui.selectable_value(&mut dir, v.to_string(), t(n));
+                        }
+                    });
+                });
+                cfg_set(sq, "dir", dir0, dir);
+            }
+            ui.add_space(4.0);
+            ui.label(RichText::new(strategi_hint(&st)).small().color(MUT));
+        });
+        ui.horizontal(|ui| {
+            if ui.add(egui::Button::new(tebal(t("▶ Jalankan")).color(Color32::WHITE)).fill(PRI).min_size(Vec2::new(110.0, 26.0))).clicked() {
+                jalan = true;
+            }
+            if jd.ms > 0.0 {
+                ui.label(RichText::new(tr!("dihitung dalam {} ms", angka(jd.ms, 0))).small().color(MUT));
+            }
+        });
+        if jalan {
+            self.jalankan_jadwal(true);
+        }
+    }
+
+    /// Laporan CSV hasil rencana (ps_core::laporan) → file pilihan pengguna.
+    fn simpan_csv(&mut self) {
+        let Some(jd) = &self.jadwal else { return };
+        let Some(h) = &jd.hasil else { return };
+        let nama = if self.nama_file.is_empty() { "rencana".to_string() } else { self.nama_file.trim_end_matches(".json").to_string() };
+        let csv = ps_core::laporan::csv_rencana(&nama, h, &jd.inp, &jd.fleet);
+        let Some(path) = rfd::FileDialog::new().add_filter("CSV", &["csv"]).set_file_name(format!("rencana_tambang_{nama}.csv")).save_file() else {
+            return;
+        };
+        // BOM UTF-8 agar Excel membaca huruf non-ASCII (—, ×) dengan benar
+        match std::fs::write(&path, [&[0xEF, 0xBB, 0xBF][..], csv.as_bytes()].concat()) {
+            Ok(()) => self.pesan = tr!("Laporan disimpan: {}", path.display()),
+            Err(e) => self.pesan = tr!("⚠ Gagal menyimpan laporan: {}", e),
+        }
+    }
+
+    fn langkah_hasil(&mut self, ui: &mut egui::Ui) {
+        if !self.ada_hasil {
+            Self::kartu(ui, |ui| {
+                ui.label(t("Belum ada hasil. Atur di langkah 3 lalu ▶ Jalankan."));
+            });
+            return;
+        }
+        let mut ubah = false;
+        Self::kartu(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(tebal(t("Tampilan 3D")));
+                if ui.add(egui::Button::selectable(self.tampil.warna == ModeWarna::Periode, t("Blok"))).clicked() {
+                    self.tampil.warna = ModeWarna::Periode;
+                    ubah = true;
+                }
+                ui.add_enabled(false, egui::Button::selectable(false, t("Permukaan")))
+                    .on_disabled_hover_text(t("Permukaan galian per periode menyusul di versi native."));
+                ui.add_space(8.0);
+                if ui.add(egui::Button::selectable(self.lini, t("lini waktu"))).clicked() {
+                    self.lini = !self.lini;
+                }
+            });
+            ui.label(
+                RichText::new(t("Blok: warna menurut urutan periode (awal biru → akhir merah); geser lini waktu untuk melihat galian tiap periode."))
+                    .small()
+                    .color(MUT),
+            );
+        });
+        let n_mel = self.proyek.periode.iter().filter(|p| p.meleset).count();
+        Self::kartu(ui, |ui| {
+            egui::CollapsingHeader::new(tebal(t("▦ Hasil rencana")).color(PRI)).id_salt("hasil").default_open(false).show(ui, |ui| {
+                egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+                    egui::Grid::new("tabel").num_columns(6).striped(true).spacing([12.0, 3.0]).show(ui, |ui| {
+                        for h in [t("Periode"), t("Ore (t)"), t("Kadar"), "SR", t("Blok"), t("Kap.")] {
+                            ui.label(tebal(h).size(11.0));
+                        }
+                        ui.end_row();
+                        for p in &self.proyek.periode {
+                            let c = if p.meleset { BURUK } else { TX };
+                            ui.label(RichText::new(&p.lab).color(c));
+                            ui.label(angka(p.ore, 0));
+                            ui.label(p.g.map_or("–".into(), |g| angka(g, 2)));
+                            ui.label(RichText::new(p.sr.map_or("–".into(), |s| angka(s, 2))).color(c));
+                            ui.label(p.n.to_string());
+                            ui.label(p.pakai.map_or("–".into(), |u| format!("{}%", angka(u, 0))));
+                            ui.end_row();
+                        }
+                    });
+                });
+            });
+            ui.horizontal(|ui| {
+                let ada = self.jadwal.as_ref().is_some_and(|j| j.hasil.is_some());
+                if ui
+                    .add_enabled(ada, egui::Button::new(t("⇩ CSV")))
+                    .on_hover_text(t("Simpan laporan rencana (.csv): tabel per periode, produktivitas fleet, sisa cadangan"))
+                    .on_disabled_hover_text(t("Jalankan rencana dulu (▶ Jalankan) untuk membuat laporan."))
+                    .clicked()
+                {
+                    self.simpan_csv();
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(RichText::new(tr!("{} periode meleset target", n_mel)).small().color(if n_mel > 0 { BURUK } else { MUT }));
+                });
+            });
+        });
+        if ubah {
+            self.kotor = true;
+        }
+    }
+
+    // ------------------------------------------------------------ lini waktu (bawah 3D)
+
+    fn lini_waktu(&mut self, ui: &mut egui::Ui) {
+        let np = self.proyek.periode.len() as u32;
+        let mut sp = self.tampil.sampai_periode;
+        ui.horizontal(|ui| {
+            if ui.add_enabled(sp > 0, egui::Button::new("◀").min_size(Vec2::new(30.0, 24.0))).clicked() {
+                sp -= 1;
+                self.putar = false;
+            }
+            let ik = if self.putar { "❚❚" } else { "▶" };
+            if ui.add(egui::Button::new(ik).min_size(Vec2::new(30.0, 24.0))).on_hover_text(t("Putar / jeda")).clicked() {
+                self.putar = !self.putar;
+                if self.putar && sp >= np {
+                    sp = 0;
+                }
+            }
+            if ui.add(egui::Button::new("▶|").min_size(Vec2::new(30.0, 24.0))).on_hover_text(t("Ke periode terakhir")).clicked() {
+                sp = np;
+                self.putar = false;
+            }
+            let lab = if sp == 0 { t("Sebelum menambang").to_string() } else { tr!("Setelah {}", self.proyek.periode[sp as usize - 1].lab) };
+            ui.label(tebal(lab));
+            if ui.add(egui::Button::selectable(self.tampil.warna == ModeWarna::Periode, t("Blok"))).clicked() && self.tampil.warna != ModeWarna::Periode {
+                self.tampil.warna = ModeWarna::Periode;
+                self.kotor = true;
+            }
+            ui.add_enabled(false, egui::Button::selectable(false, t("Permukaan"))).on_disabled_hover_text(t("Menyusul di versi native."));
+            ui.separator();
+            if ui
+                .add(egui::Button::selectable(self.alat, t("Animasi alat")))
+                .on_hover_text(t("Loader & hauler bergerak mengikuti urutan gali periode terpilih"))
+                .clicked()
+            {
+                self.alat = !self.alat;
+                self.alat_kunci = (0, 0);
+                self.alat_gali.clear();
+                if self.alat && sp == 0 {
+                    sp = 1;
+                }
+                self.tampil.warna = ModeWarna::Periode;
+                self.kotor = true;
+            }
+            if self.alat && ui.button(format!("{}×", self.alat_spd)).on_hover_text(t("Kecepatan animasi")).clicked() {
+                self.alat_spd = if self.alat_spd >= 4.0 { 1.0 } else { self.alat_spd * 2.0 };
+                self.alat_kunci = (0, 0);
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.add(egui::Button::new("×").frame(false)).clicked() {
+                    self.lini = false;
+                }
+                ui.label(RichText::new(t("garis merah = target tidak tercapai · klik periode = lihat di 3D")).small().color(MUT));
+            });
+        });
+        egui::ScrollArea::horizontal().id_salt("kartu").auto_shrink([false, true]).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                for (i, p) in self.proyek.periode.iter().enumerate() {
+                    let pilih = sp as usize == i + 1;
+                    let (r, resp) = ui.allocate_exact_size(Vec2::new(66.0, 82.0), egui::Sense::click());
+                    let pt = ui.painter();
+                    pt.rect_filled(r, 2.0, if pilih { SOROT } else { Color32::WHITE });
+                    pt.rect_stroke(
+                        r,
+                        2.0,
+                        Stroke::new(
+                            1.0,
+                            if p.meleset {
+                                BURUK
+                            } else if pilih {
+                                PRI
+                            } else {
+                                BD
+                            },
+                        ),
+                        egui::StrokeKind::Inside,
+                    );
+                    pt.rect_filled(egui::Rect::from_min_size(r.min, Vec2::new(r.width(), 3.0)), 0.0, plc(i));
+                    let f = egui::FontId::new(10.5, egui::FontFamily::Proportional);
+                    let fb = egui::FontId::new(10.5, egui::FontFamily::Name(TEBAL.into()));
+                    let baris = [
+                        (p.lab.clone(), fb.clone(), TX),
+                        (format!("{} t ·", singkat(p.ore)), f.clone(), TX),
+                        (p.g.map_or("–".into(), |g| format!("{g:.2}")), f.clone(), TX),
+                        (format!("SR {} ·", p.sr.map_or("–".into(), |s| format!("{s:.2}"))), f.clone(), if p.meleset { BURUK } else { TX }),
+                        (p.pakai.map_or("–".into(), |u| format!("{u:.0}%")), f.clone(), MUT),
+                    ];
+                    for (j, (t, ff, c)) in baris.into_iter().enumerate() {
+                        pt.text(r.min + Vec2::new(5.0, 7.0 + j as f32 * 14.5), egui::Align2::LEFT_TOP, t, ff, c);
+                    }
+                    if resp.clicked() {
+                        sp = (i + 1) as u32;
+                        self.putar = false;
+                    }
+                    if pilih && self.putar {
+                        resp.scroll_to_me(Some(egui::Align::Center));
+                    }
+                    resp.on_hover_text(tr!("{} · {} blok · klik = lihat galian sampai periode ini", p.lab, p.n));
+                }
+            });
+        });
+        if sp != self.tampil.sampai_periode {
+            self.tampil.sampai_periode = sp;
+            // "klik periode = lihat di 3D": tampilkan warna periode seperti HTML
+            self.tampil.warna = ModeWarna::Periode;
+            self.kotor = true;
+        }
+    }
+
+    /// Satu langkah animasi alat: susun rencana periode terpilih, hitung posisi loader & hauler, blok yang sudah digali.
+    fn langkah_alat(&mut self, ctx: &egui::Context) {
+        if !self.alat_aktif() {
+            if !self.din.is_empty() {
+                self.din = Arc::new(Vec::new());
+            }
+            return;
+        }
+        let per = self.tampil.sampai_periode;
+        let jam = ctx.input(|i| i.time);
+        if self.alat_kunci != (per, self.gen_jadwal) {
+            self.alat_kunci = (per, self.gen_jadwal);
+            self.alat_t0 = jam;
+            self.alat_selesai = false;
+            self.alat_gali.clear();
+            self.kotor = true;
+            self.alat_rencana = None;
+            if let Some(jd) = &self.jadwal
+                && let Some(h) = &jd.hasil
+                && let Some(ph) = h.periode.get(per as usize - 1)
+            {
+                let idx: std::collections::HashMap<&str, usize> = self.proyek.blok.iter().enumerate().map(|(i, o)| (o.key.as_str(), i)).collect();
+                let urut: Vec<Vec<usize>> =
+                    ph.pos.iter().map(|u| u.iter().filter_map(|&q| jd.inp.blok.get(q).and_then(|b| idx.get(b.key.as_str()).copied())).collect()).collect();
+                self.alat_rencana = alat::rencana(&self.proyek, per, &urut);
+            }
+        }
+        let Some(rc) = &self.alat_rencana else {
+            self.din = Arc::new(Vec::new());
+            self.alat_selesai = true;
+            return;
+        };
+        let lama = (rc.lama / self.alat_spd) as f64;
+        let mut el = jam - self.alat_t0;
+        if el >= lama {
+            if self.putar {
+                self.alat_selesai = true;
+                el = lama - 1e-3;
+            } else {
+                self.alat_t0 = jam;
+                el = 0.0;
+            }
+        }
+        let u = (el / lama).clamp(0.0, 0.99999) as f32;
+        let ukuran = 12.0;
+        let mut v = Vec::with_capacity(40_000);
+        let gali = rc.gambar(u, jam as f32, self.alat_spd, ukuran, &mut v);
+        self.din = Arc::new(v);
+        if gali != self.alat_gali {
+            self.alat_gali = gali;
+            self.kotor = true;
+        }
+        ctx.request_repaint();
+    }
+
+    fn tick_putar(&mut self, ctx: &egui::Context) {
+        if !self.putar {
+            return;
+        }
+        if self.alat {
+            // periode berikut menunggu loader menyelesaikan periode ini
+            let np = self.proyek.periode.len() as u32;
+            if self.tampil.sampai_periode == 0 {
+                self.tampil.sampai_periode = 1;
+                self.kotor = true;
+            } else if self.alat_selesai {
+                if self.tampil.sampai_periode >= np {
+                    self.putar = false;
+                } else {
+                    self.tampil.sampai_periode += 1;
+                    self.alat_selesai = false;
+                    self.kotor = true;
+                }
+            }
+            ctx.request_repaint();
+            return;
+        }
+        let t = ctx.input(|i| i.time);
+        if t - self.t_putar > 0.08 {
+            self.t_putar = t;
+            let np = self.proyek.periode.len() as u32;
+            if self.tampil.sampai_periode >= np {
+                self.putar = false;
+            } else {
+                self.tampil.sampai_periode += 1;
+                self.kotor = true;
+            }
+        }
+        ctx.request_repaint();
+    }
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        let layar = ui.max_rect();
+        self.tick_putar(&ctx);
+        self.cek_muat(&ctx);
+        self.cek_pit(&ctx);
+        self.cadangan_otomatis(&ctx);
+        egui::Panel::top("mbar").exact_size(30.0).frame(Frame::new().fill(NAVY).inner_margin(Margin::symmetric(8, 0))).show(ui, |ui| self.bilah_menu(ui));
+        egui::Panel::top("ptb")
+            .exact_size(34.0)
+            .frame(Frame::new().fill(TOOLBAR).stroke(Stroke::new(1.0, GARIS)).inner_margin(Margin::symmetric(8, 0)))
+            .show(ui, |ui| self.bilah_alat(ui));
+        egui::Panel::bottom("status").exact_size(22.0).frame(Frame::new().fill(NAVY).inner_margin(Margin::symmetric(10, 0))).show(ui, |ui| {
+            ui.horizontal_centered(|ui| {
+                let (k0, k1) = rentang_bench(&self.proyek);
+                let vol: f64 = self.proyek.blok.iter().map(|o| o.vol).sum();
+                let c = |t: String| RichText::new(t).color(MENU_TX).size(11.0);
+                if self.proyek.blok.is_empty() {
+                    let n = self.lapisan.iter().filter(|l| l.jenis == impor::Jenis::Topo).count();
+                    ui.label(c(tr!("Project · {} topografi · belum ada blok tambang", n)));
+                } else {
+                    ui.label(c(tr!(
+                        "Block model · {} bench · {} m³ · RL {}–{}",
+                        k1 - k0 + 1,
+                        angka(vol, 0),
+                        angka(k0 as f64 * self.proyek.bh, 0),
+                        angka((k1 + 1) as f64 * self.proyek.bh, 0)
+                    )));
+                }
+                ui.separator();
+                ui.add(egui::Label::new(c(self.pesan.clone())).truncate());
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(c(format!("Pit Studio {VERSI} (native) · Created & Copyright © Habil")));
+                });
+            });
+        });
+        egui::Panel::left("kiri")
+            .default_size(244.0)
+            .size_range(180.0..=420.0)
+            .resizable(true)
+            .frame(Frame::new().fill(PANEL).inner_margin(Margin::symmetric(0, 6)))
+            .show(ui, |ui| self.panel_kiri(ui));
+        egui::Panel::right("kanan")
+            .default_size(300.0)
+            .size_range(220.0..=480.0)
+            .resizable(true)
+            .frame(Frame::new().fill(PANEL).inner_margin(Margin::symmetric(0, 6)))
+            .show(ui, |ui| self.panel_kanan(ui));
+        if self.lini && self.ada_hasil && !self.proyek.periode.is_empty() {
+            egui::Panel::bottom("lini")
+                .exact_size(128.0)
+                .frame(
+                    Frame::new()
+                        .fill(Color32::from_rgba_unmultiplied(255, 255, 255, 248))
+                        .stroke(Stroke::new(1.0, Color32::from_rgb(0xD3, 0xCD, 0xC1)))
+                        .inner_margin(Margin::symmetric(8, 6)),
+                )
+                .show(ui, |ui| self.lini_waktu(ui));
+        }
+        egui::CentralPanel::no_frame().show(ui, |ui| self.panel_3d(ui));
+        self.jendela_legenda(&ctx);
+        self.jendela_ps(&ctx, layar);
+        self.jendela_lapbm(&ctx);
+        self.jendela_cadangan(&ctx);
+    }
+}

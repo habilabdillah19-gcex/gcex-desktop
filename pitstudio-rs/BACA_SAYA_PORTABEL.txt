@@ -1,0 +1,32 @@
+Pit Studio NATIVE - PORTABEL (PROTOTIPE, tanpa instalasi)
+=========================================================
+
+Isi folder ini:
+  PitStudio.exe                satu-satunya program; tidak ada yang dipasang ke sistem
+  LISENSI_PIHAK_KETIGA.txt     komponen open source yang ikut terkompilasi + lisensinya
+  Legal\                       syarat penggunaan & penafian merek
+
+Cara pakai
+----------
+1. Ekstrak ZIP ini ke folder mana saja yang boleh Anda tulisi, misalnya D:\PitStudio\
+   (bukan langsung dijalankan dari dalam ZIP).
+2. Klik dua kali PitStudio.exe. Tidak perlu hak administrator, tidak perlu internet.
+   Bila Windows SmartScreen bertanya "Windows protected your PC": klik "More info" -> "Run anyway"
+   (exe ini belum ditandatangani sertifikat penerbit).
+3. Aplikasi terbuka dengan proyek demo (data rekaan). Data Anda diimpor lewat menu Impor (.str, .dxf, .mdl).
+
+Status
+------
+Ini PROTOTIPE versi native (Rust + egui + wgpu) dari Pit Studio. Aplikasi resmi tetap Pit Studio versi installer
+(Pit-Studio-Setup-*.exe) di Release yang sama. Yang sudah ada di versi native: peta & tampilan 3D, impor string /
+block model, cadangan per blok tambang, Pit Schedule (jadwal otomatis), laporan CSV rencana, laporan block model
+per bench & grade x tonase per periode. Hasil hitungannya diuji identik dengan Pit Studio HTML 0.1.39.
+
+Bila aplikasi berhenti mendadak, catatan galat ditulis ke PitStudio_galat.txt di samping exe; kirimkan ke admin.
+
+Persyaratan: Windows 10/11 64-bit dengan driver grafis DirectX 12 / Vulkan (laptop kantor umumnya sudah).
+
+Font
+----
+IBM Plex Sans / Mono (c) IBM Corp., SIL Open Font License 1.1 - https://github.com/IBM/plex
+DejaVu Sans (subset simbol), lisensi bebas Bitstream Vera / DejaVu - https://dejavu-fonts.github.io/License.html

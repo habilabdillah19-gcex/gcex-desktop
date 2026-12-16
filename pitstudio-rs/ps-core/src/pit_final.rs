@@ -1,0 +1,97 @@
+//! "Buat pit" untuk aplikasi native: generator desain (mode dari dasar, tanpa jalan) → permukaan pit → garis potong
+//! topografi → volume per bench, plus keluaran tombol Ekspor (.str / .dxf / .dxf permukaan / .csv). Setiap langkah
+//! adalah port yang diuji paritas terhadap HTML 0.1.39 (`desain_paritas`, `permukaan_paritas`, `ekspor_paritas`).
+//! Perbedaan yang disengaja: volume & garis potong dihitung dari permukaan akhir (HTML menyimpan nilai basi bila
+//! smVerify mengembalikan string — MIGRASI.md bug 4).
+
+use crate::desain::{self, Konteks, Opsi, Str};
+use crate::ekspor_pit::{self, Lingkungan};
+use crate::permukaan_pit::{self, Permukaan, Potong, Volume};
+use crate::tin_pit::{self, Grid, TinPit};
+use serde_json::Value;
+
+pub struct PitFinal {
+    pub o: [f64; 3],
+    pub hasil: desain::Hasil,
+    pub surf: Permukaan,
+    pub day: Vec<Str>,
+    pub vol: Volume,
+    /// mesh pit terpotong topografi (`pitMesh`)
+    pub mesh_pit: Potong,
+    /// topografi aktif terpotong permukaan pit (`cutTopo` → `s.show`)
+    pub mesh_topo: Vec<Potong>,
+    topo_g: Vec<Grid>,
+    /// parameter umum (H, A, B, N) untuk .csv
+    pub prm: [f64; 4],
+    pub nama: String,
+    pub ms: u128,
+}
+
+impl PitFinal {
+    pub fn topo_z(&self, e: f64, n: f64) -> f64 {
+        let g: Vec<&Grid> = self.topo_g.iter().collect();
+        tin_pit::topo_z(&g, e, n)
+    }
+    fn lk<'a>(&'a self, tz: &'a dyn Fn(f64, f64) -> f64, potong: bool, tutup: bool) -> Lingkungan<'a> {
+        Lingkungan { topo_z: if self.topo_g.is_empty() { None } else { Some(tz) }, potong, tutup, kait: true }
+    }
+    /// string ekspor (`xcStrings`) sesuai opsi "Potong string di topografi" / "Tutup string"
+    pub fn string_ekspor(&self, potong: bool, tutup: bool) -> Vec<ekspor_pit::StrX> {
+        let tz = |e: f64, n: f64| self.topo_z(e, n);
+        ekspor_pit::xc_strings(&self.hasil.s, &self.day, &self.lk(&tz, potong, tutup))
+    }
+    pub fn teks_str(&self, tgl: &str, potong: bool, tutup: bool) -> String {
+        ekspor_pit::tulis_str(&ekspor_pit::pj_name(&self.nama, false), tgl, &self.string_ekspor(potong, tutup))
+    }
+    pub fn teks_dxf(&self, potong: bool, tutup: bool) -> String {
+        ekspor_pit::tulis_dxf(&self.string_ekspor(potong, tutup))
+    }
+    pub fn teks_dxf_permukaan(&self) -> String {
+        let t: Vec<&Potong> = self.mesh_topo.iter().collect();
+        ekspor_pit::tulis_dxf_permukaan(&self.mesh_pit, &t)
+    }
+    pub fn teks_csv(&self) -> String {
+        let [h, a, b, n] = self.prm;
+        ekspor_pit::tulis_csv(&self.vol.rows, self.vol.tot, h, a, b, n)
+    }
+    /// awalan nama berkas ekspor (`pjName()`)
+    pub fn awalan(&self) -> String {
+        ekspor_pit::pj_name(&self.nama, false)
+    }
+}
+
+/// Buat pit final dari project `.pit.json` (bentuk awal `base` mode dari dasar, satu area).
+pub fn buat(pj: &Value) -> Result<PitFinal, String> {
+    let t0 = std::time::Instant::now();
+    let k = Konteks::dari_pit(pj)?;
+    let isi = crate::proyek_pit::isi(pj);
+    let o = isi.o;
+    let mut hasil = desain::buat_pit(&k, &Opsi::default())?;
+    if k.ron {
+        hasil.warn.insert(0, "ℹ Jalan tambang belum termigrasi ke versi native (tahap 9): pit dibuat tanpa jalan.".into());
+    }
+    // topografi aktif: TIN (untuk dipotong pit) & grid (topoZ)
+    let mut topo_t: Vec<TinPit> = Vec::new();
+    for t in isi.topo.iter().filter(|t| t.tampil) {
+        topo_t.push(tin_pit::tin_from(&t.l, 0.0, false, o)?);
+    }
+    let topo_g: Vec<Grid> = topo_t.iter().map(|t| tin_pit::grid_of(t, None)).collect();
+    let ada_topo = !topo_g.is_empty();
+    let gref: Vec<&Grid> = topo_g.iter().collect();
+    let tz = |e: f64, n: f64| tin_pit::topo_z(&gref, e, n);
+    let surf = permukaan_pit::surf_of(hasil.s.iter().map(|q| (q.t.as_str(), q.pts.as_slice())), &hasil.foot, 0.0, k.base.mode == "topo", ada_topo, &tz, o)?;
+    let pss = k.num("pss");
+    let hl = |p: &[[f64; 3]]| desain::halus_day(p, pss);
+    let lk = Lingkungan { topo_z: if ada_topo { Some(&tz) } else { None }, potong: true, tutup: true, kait: true };
+    let day = ekspor_pit::day_of(&hasil.foot, &surf.g, o, &lk, Some(&hl));
+    let h = k.num("pH");
+    // rlCap (a5): satu area → RL atas galian `aTop` = zTop area atau isian pZmax; volume dibatasi RL itu
+    let zt = if k.base.z_top.is_finite() { k.base.z_top } else { k.pfloat("pZmax") };
+    let cap = move |_: f64, _: f64| zt;
+    let capr: Option<&dyn Fn(f64, f64) -> f64> = if zt.is_finite() { Some(&cap) } else { None };
+    let vol = if ada_topo { permukaan_pit::vol_of(&hasil.foot, &surf.g, hasil.zmin, h, &tz, capr) } else { Volume::default() };
+    let mesh_pit = permukaan_pit::potong_topo(&surf.tin, ada_topo, &tz);
+    let mesh_topo = topo_t.iter().map(|t| ekspor_pit::potong_topo_oleh_pit(t, &hasil.foot, &surf.g)).collect();
+    let prm = [h, k.num("pA"), k.num("pB"), k.num("pN")];
+    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis() })
+}

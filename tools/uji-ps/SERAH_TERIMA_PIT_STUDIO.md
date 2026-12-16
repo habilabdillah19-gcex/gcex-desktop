@@ -1,5 +1,8 @@
 # Serah terima Pit Studio — 4 Des 2026
 
+> **16 Des 2026 — migrasi ke aplikasi native portabel (Rust):** lihat `pitstudio-rs/SERAH_TERIMA_NATIVE.md`
+> (branch `claude/pitstudio-native-migrasi`, belum di-merge ke `main`).
+
 Pemilik pindah ke akun Claude lain (bukan migrasi akun). **Project claude.ai "GC-EX" (catatan `claude/*.md`) dan memori Claude
 TIDAK ikut**; yang tersisa untuk sesi baru hanya repo ini. Baca `CLAUDE.md` (aturan rilis & push) lalu catatan ini.
 

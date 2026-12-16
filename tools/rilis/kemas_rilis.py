@@ -10,6 +10,8 @@ Isi folder keluaran (semua diunggah ke Release v<versi>):
   GC-Ex-<v>_3_Lisensi-dan-Tentang.zip  TENTANG.txt, Tentang_GCEx_BlockModel.pdf, Tentang_GCEx_Drillhole.pdf, syarat penggunaan, lisensi pihak ketiga, penafian merek,
                                      alat pembuat lisensi untuk admin (TANPA kunci privat)
   GC-Ex-<v>_CATATAN_RILIS.md         isi rilis, daftar perubahan (commit) sejak rilis sebelumnya, SHA-256 tiap file
+  Pit-Studio-Native-Portabel-<v>.zip PROTOTIPE Pit Studio native (Rust) tanpa instalasi, bila CI berhasil membangunnya
+                                     (dist-psrs/, versi = pitstudio-rs/ps-app/Cargo.toml)
   SHA256SUMS.txt                     sidik jari semua file rilis
 Kode sumber (zip / tar.gz) ditambahkan GitHub otomatis dari tag v<versi> (commit yang sama).
 
@@ -278,6 +280,15 @@ def main():
         qtbm_zip = outd / f"GC-Ex-{ver}_4_Penampil-3D-Qt.zip"
         zip_dir(qtbm_zip, [(qtbm_dir, "GC-Ex-BlockModel-3D")])
 
+    # ---- 5 Pit Studio native portabel (PROTOTIPE Rust; hanya bila CI berhasil membangun & mengujinya)
+    # Satu PitStudio.exe tanpa instalasi (pemilik 15 Des 2026: laptop kantor tidak boleh memasang program).
+    # Disiapkan langkah CI "Pit Studio native" di dist-psrs/<nama zip tanpa .zip>/.
+    psrs_zip = None
+    psrs = sorted((ROOT / "dist-psrs").glob("Pit-Studio-Native-Portabel-*"))
+    if psrs and psrs[-1].is_dir() and (psrs[-1] / "PitStudio.exe").exists():
+        psrs_zip = outd / f"{psrs[-1].name}.zip"
+        zip_dir(psrs_zip, [(psrs[-1], psrs[-1].name)])
+
     # ---- catatan rilis
     tags = [t for t in git("tag", "--list", "v*", "--sort=-v:refname").splitlines() if t and t != tag]
     prev = next((t for t in tags if subprocess.run(["git", "merge-base", "--is-ancestor", t, sha], cwd=ROOT).returncode == 0), "")
@@ -313,6 +324,9 @@ def main():
         desc[qtbm_zip.name] = ("Penampil block model 3D Qt (PERCOBAAN, tahap 2) - berdiri sendiri, "
                                "tidak dipasang ke sistem dan tidak mengubah aplikasi GC-Ex. "
                                "Buka foldernya lalu jalankan GC-Ex-BlockModel-3D.exe")
+    if psrs_zip is not None:
+        desc[psrs_zip.name] = ("Pit Studio NATIVE portabel (PROTOTIPE " + psrs_zip.stem.rsplit("-", 1)[-1] + ") - TANPA instalasi: "
+                               "ekstrak lalu jalankan PitStudio.exe. Hasil hitungan diuji identik dengan Pit Studio HTML")
     for h, n, s in sums:
         L.append(f"| `{n}` | {desc.get(n, '')} | {s / 1048576:.1f} MB |")
     L += ["| Source code (zip / tar.gz) | Kode sumber commit ini (otomatis dari GitHub) | |", "",

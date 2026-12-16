@@ -1,0 +1,15 @@
+#!/bin/bash
+# Jalankan aplikasi native di Linux tanpa layar (Xvfb + Vulkan lavapipe), lalu ambil tangkapan layar.
+# Kait uji lewat variabel lingkungan (lihat ps-app/src/main.rs & pit_ui.rs):
+#   PITSTUDIO_PIT=berkas.pit.json   buka project saat mulai
+#   PITSTUDIO_BUAT=1                langsung "Buat pit"
+#   PITSTUDIO_EKSPOR=folder         tulis .str / .dxf / .dxf permukaan / .csv setelah pit jadi
+#   PITSTUDIO_IMPOR="topo:a.str;desain:b.str;bm:c.mdl"   antrean impor;  PITSTUDIO_SIMPAN=hasil.pit.json
+# Pakai:  xvfb-run -a -s "-screen 0 1600x900x24" alat/jalankan_headless.sh <ps-app> <layar.png> [detik]
+# Catatan: jangan set WGPU_BACKEND=gl (gagal membuat surface di Xvfb); biarkan wgpu memilih Vulkan (lavapipe).
+APP=$1; PNG=$2; T=${3:-25}
+"$APP" > "${PNG%.png}.log" 2>&1 &
+P=$!
+sleep "$T"
+import -window root "$PNG"
+kill $P 2>/dev/null

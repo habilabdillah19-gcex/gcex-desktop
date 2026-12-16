@@ -1,0 +1,35 @@
+# Peta migrasi Pit Studio HTML → native (Rust)
+
+Aturan pemilik (15 Des 2026): **tidak ada commit / push** sampai SELURUH modul Pit Studio termigrasi ke aplikasi portabel
+dan siap dipakai di laptop Windows. Pekerjaan disimpan di folder kerja `pitstudio-rs/` (+ perubahan CI/rilis yang belum
+di-commit: `build-windows.yml`, `kemas_rilis.py` bagian 5, `.gitignore`, `README.md` baris 5ky, `PANDUAN_INSTALL.md` §375).
+
+Ukuran sumber HTML (`web-src-ps/a*.js`, tanpa i18n): ±2,1 MB. Metode tiap tahap: port + uji paritas terhadap HTML 0.1.39
+(kunci jawaban diekspor Playwright), lalu UI egui dengan tata letak HTML.
+
+| Tahap | Kelompok | Modul HTML | ±KB | Status |
+|---|---|---|---|---|
+| 1–6 | Tampilan 3D, jadwal, impor, cadangan, laporan BM | a31 a40 a68 a101 a103 a104 a67 a70 a36 a38 a46 a87 a108 a109 a43 (+ mesin cadangan blok mbCalc) | 310 | **selesai** (native 0.6.0) |
+| 7 | Proyek: simpan / buka `.pit.json` (format HTML, bolak-balik identik), project baru, cadangan otomatis, log galat | a7 (bagian project) a99_cadangan a0 a99_galat | 32 | **selesai** (native 0.7.0) |
+| 8 | Desain pit: digitasi, parameter, generator (`base` di .pit.json → pit), edit, terrace, trim | a3 a4 a5 a6 a17 a20 a21 a22 a23 a27 a65 a66 a105 a77 a79 a83 | 251 | **sebagian** (native 0.8.0): Clipper 6.4.2, generator mode dari dasar tanpa jalan (10 skenario bitwise), TIN/permukaan pit/volume, *Buat pit* di app. Belum: digitasi, edit, terrace, trim, mode topo/top, ≥ 2 area |
+| 9 | Ramp & jalan | a9 a15 a16 a18 a19 a26 a56 a57 a85 | 218 | belum |
+| 10 | Staging & plan (auto, manual, guide) + pustaka unit alat (a53) + tombol Reset menurut konteks (a69) | a8 a11 a12 a13 a14 a54 a55 a34 a53 a69 | 271 | belum |
+| 11 | Keluaran: ekspor .str / .dxf, laporan volume | a7 a51 a52 | 43 | **sebagian** (native 0.8.0): .str / .dxf (3 varian opsi), .dxf permukaan, .csv volume — identik dengan HTML, ujung ke ujung dari project. Belum: a52, jalan luar (a15 xrFaces), staging |
+| 12 | Sayatan & ukur | a30 a48 a81 a88 a49 | 55 | belum |
+| 13 | Optimasi pit shell | a99b a99c a100 a45 | 93 | belum |
+| 14 | Peta & tampilan (warna topo, palet, legenda, grid, ortofoto, kontur, rainbow, solid alat, lapisan) | a59 a60 a62 a71 a72 a73 a75 a78 a92 a93 a95 a96 a107 a102 a39 | 198 | sebagian (3D dasar, solid) |
+| 15 | Hidrologi: catchment, poligon CT, buang pit | a97 a98 a86 | 49 | belum |
+| 16 | UI: menu, dock, klik kanan, pintasan, ukuran, adaptif, industri, aksesibilitas | a2 a10 a41 a44 a58 a61 a64 a76 a80 a90 a91 a94 a99e a99f a84 a106 | 120 | sebagian |
+| 17 | Demo & tutorial (bab demo, video, kartu) | a24_demo a28 a32 a63 a82 a89 a99a a99d a47 a47b a99h | 164 | sebagian (demo K) |
+| — | i18n (ID/EN/ES/SU) | a29 a33 a50 a74 a99g a100b…a106b | 251 | ikut tiap tahap |
+
+Setelah tahap 17: uji menyeluruh di Windows (CI), lalu commit + push sekali (zip portabel terbit di Release).
+
+## Bug HTML yang ditemukan saat migrasi (belum diperbaiki di HTML)
+
+| Temuan | Gejala | Lokasi | Status |
+|---|---|---|---|
+| `strSmooth` meruntuhkan cincin bench bila project tanpa topografi | Penghalusan string (pss > 0) + tidak ada topo → tiap string crest/toe tinggal 2 titik; *Buat pit* gagal "titik terlalu sedikit" (tanpa jalan) / volume 0 | `web-src-ps/a16_smooth.js` `strSmooth` | dicatat 15 Des 2026; paritas native memakai pss = 0 untuk skenario tanpa topo |
+| Garis potong topografi (daylight) hilang dari ekspor | Dengan penghalusan bawaan (pss = 3) string `potong_topo` tinggal 1 titik → tidak ditulis ke .str / .dxf (xcStrings butuh ≥ 3 titik) dan di 3D hanya sebuah titik. Varian "Tutup string" mati menulis 1 titik | `a16_smooth.js` pembungkus `dayOf` → `smLine` | dicatat 16 Des 2026 |
+| Akar kedua bug di atas | `smLine` pada cincin tertutup tanpa titik tetap: RDP mulai dari ruas titik 0 → titik m−1 yang panjangnya nol (titik sama), jarak semua titik ke "garis" = 0 → semua titik dibuang | `a16_smooth.js` `smLine` (bagian RDP) | usul perbaikan: untuk cincin, RDP dimulai dari titik terjauh dari titik 0; perlu kasus regresi di `tools/uji/uji_regresi_ps.py` |
+| Volume (.csv, jendela Volume, KPI) basi setelah jaring pengaman penghalusan | `showResult` menghitung `RES.vol` dari permukaan string halus, lalu `smVerify` mengembalikan string ke asal dan membangun ulang `R.tin`/`R.foot` tanpa menghitung ulang volume. Demo K dengan jalan: semua 38 string dikembalikan, .csv menulis 6 994 975 m³ padahal permukaan yang tampil & diekspor = 7 044 158 m³ (−0,7 %) | `a16_smooth.js` `smVerify` (pembungkus `showResult`) | dicatat 16 Des 2026; usul: `R.vol=volOf(R)` (dan `R.kpi.vol`) sesudah `R.tin` diganti. Hal yang sama berlaku untuk `RES.day` (garis potong topografi dihitung dari tapak sebelum smVerify; demo K jalan: titik bergeser ±4 m). Native menghitung volume & garis potong dari permukaan akhir; uji paritas .csv memakai baris `r.vol` HTML apa adanya |

@@ -1,0 +1,355 @@
+//! Generator pit "Desain baru" (mode dasar `bot`, tanpa jalan) — port persis Pit Studio HTML 0.1.39.
+//!
+//! Alur yang diport (lihat `web-src-ps/`): `baseApply` (a3) → `runNew` (a5:149, cabang `BASE.mode==='bot'`) →
+//! `startSet` / `genUp` / `benchStep` (a9) + pembungkus aktif (a27 pemoles `genUp`, a62 geoteknik per bench `prmAt`/`pB`/`offS`)
+//! → `rlTrim` → `showResult` sampai `benchStrings` (a5:43 + nestFix a27, strSmooth a16, dewiggle a21, dwFinal a26,
+//! djFinal/bermFix a27) dan `footOf`. Permukaan & volume (surfOf/pitMesh/volOf) BUKAN bagian modul ini.
+//!
+//! Fungsi matematika JS: `Math.hypot` = [`crate::tin::js_hypot`]; `Math.exp` = [`klip::js_exp`] (dibulatkan benar seperti Chromium
+//! perekam kunci — fdlibm memberi selisih 1 ulp yang merambat ke penghalusan string); tan/acos/atan2/cos/sin = `libm`.
+//!
+//! Semua geometri poligon memakai [`crate::clipper`] (port identik clipper.js) dengan skala `CS = 100` relatif titik acuan `O`.
+//! Variabel global JS `CORNER` menjadi `Mesin::cor` (Cell) yang disimpan / dipulihkan persis di tempat JS mengubahnya.
+//!
+//! Pembungkus yang TIDAK diport (tidak aktif pada desain dari dasar tanpa jalan, satu area):
+//! a11:204 runNew (hanya mode topo), a14:316 runNew/capBuild + rlTrim/rlCap (CAPG hanya bila ≥ 2 area), a23 TER (lantai bertingkat
+//! mati), a26 LNK (jalan penghubung mati), a19 benchStep (≥ 2 jalan), a92 genUp (hanya dengan jalan), a17 roadStubs (tanpa jalan
+//! tidak membuang apa pun), a14:359 / roadAir (peringatan jalan), a15/a30 showResult (tampilan), smVerify a16 (butuh surfOf —
+//! lihat [`Opsi::no_smverify`]).
+use crate::clipper::Paths;
+use crate::tin_pit::{self, Grid};
+use serde_json::Value;
+use std::rc::Rc;
+
+mod bangkit;
+mod halus;
+pub mod klip;
+mod string;
+pub use halus::halus_day;
+
+pub use klip::{CS, Sudut};
+
+/// Satu baris OVR (geoteknik per rentang RL / per bench, a4 + a62). Angka: `null` JSON → 0 (perilaku `isFinite(null)` /
+/// perbandingan JS), kunci tidak ada → NaN.
+#[derive(Clone, Debug)]
+pub struct Ovr {
+    pub z0: f64,
+    pub z1: f64,
+    pub a: f64,
+    pub b: f64,
+    pub n: f64,
+    /// `_B` (berm per bench yang diisi tangan)
+    pub b_: f64,
+    pub bench: bool,
+    pub bt: String,
+    pub zn: String,
+}
+
+/// Zona geoteknik poligon (`SECT`, a9 secAt / offS).
+#[derive(Clone, Debug)]
+pub struct Sektor {
+    pub nm: String,
+    pub ring: Vec<[f64; 2]>,
+    pub z0: f64,
+    pub z1: f64,
+    pub a: f64,
+    pub b: f64,
+    pub n: f64,
+}
+
+/// Bentuk awal (`BASE`) — satu area.
+#[derive(Clone, Debug)]
+pub struct Base {
+    /// `line` (garis urat, dibuffer selebar `vw`) atau `poly`
+    pub kind: String,
+    pub src: Vec<[f64; 2]>,
+    pub z: f64,
+    pub mode: String,
+    pub vein: bool,
+    pub w: f64,
+    pub z_top: f64,
+    pub z_bot: f64,
+}
+
+/// Isian project yang dipakai generator (setara keadaan HTML sesudah `$('pjo').onchange`, a7_out.js:108-112).
+pub struct Konteks {
+    pub o: [f64; 3],
+    /// nilai isian teks (`prm` + psm psb pss ptf rL rR), dibaca seperti `+$(id).value`
+    pub isian: Vec<(String, String)>,
+    pub ron: bool,
+    pub ovr: Vec<Ovr>,
+    pub sect: Vec<Sektor>,
+    pub corner: Sudut,
+    /// sudut (`CORNER`) saat cache `topoMask` (TMK) & `topoAbove` (BASE._ta) pertama dihitung di sesi HTML;
+    /// bawaan = `corner`. Cache itu tidak pernah dikosongkan di HTML, jadi pada sesi yang sama nilainya dari hitungan pertama.
+    pub sudut_cache: Sudut,
+    pub base: Base,
+    /// grid topografi aktif (`TP[i].on`) — `gridOf(tinFrom(L,0))`
+    pub topo: Vec<Grid>,
+}
+
+/// Flag uji HTML (`window.__NO...`). Bawaan: semua perapian aktif.
+#[derive(Clone, Debug, Default)]
+pub struct Opsi {
+    pub no_sms: bool,
+    pub no_dw: bool,
+    pub no_dwf: bool,
+    pub no_dj: bool,
+    pub no_bermfix: bool,
+    pub no_pol: bool,
+    pub no_nest3: bool,
+    pub no_nest2: bool,
+    pub no_despike: bool,
+    pub no_dedup: bool,
+    /// a17 roadStubs (tanpa jalan tidak berpengaruh)
+    pub no_stub: bool,
+    pub no_stub2: bool,
+    /// a21 cutPieces (hanya tampilan / ekspor; tidak berpengaruh di sini)
+    pub no_hook: bool,
+    /// smVerify (a16) tidak diport (butuh permukaan surfOf + __PS3.conn). Selalu dilewati; flag ini hanya dokumentasi.
+    pub no_smverify: bool,
+}
+
+impl Opsi {
+    /// semua perapian mati (flag uji skenario `k_mentah`)
+    pub fn mentah() -> Self {
+        Opsi {
+            no_sms: true,
+            no_dw: true,
+            no_dwf: true,
+            no_dj: true,
+            no_bermfix: true,
+            no_pol: true,
+            no_nest3: true,
+            no_nest2: true,
+            no_despike: true,
+            no_dedup: true,
+            no_stub: true,
+            no_stub2: true,
+            no_hook: true,
+            no_smverify: true,
+        }
+    }
+}
+
+/// Satu bench hasil (`curR().B`).
+#[derive(Clone, Debug)]
+pub struct Bench {
+    pub zt: f64,
+    pub zc: f64,
+    pub berm: bool,
+    pub a: f64,
+    pub toe: Paths,
+    pub crest: Paths,
+}
+
+/// Satu string (`curR().S`): `t` = crest / toe / floor.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Str {
+    pub t: String,
+    pub z: f64,
+    pub pts: Vec<[f64; 3]>,
+}
+
+pub struct Hasil {
+    pub base_p: Paths,
+    pub bench: Vec<Bench>,
+    pub s: Vec<Str>,
+    /// `footOf(S)` = cincin dunia [E,N] (ringOf, berlawanan jarum jam)
+    pub foot: Vec<Vec<[f64; 2]>>,
+    pub warn: Vec<String>,
+    pub zmin: f64,
+}
+
+/// Masukan & keluaran satu panggilan `benchStep` (untuk jejak paritas).
+pub struct Jejak<'a> {
+    pub up: bool,
+    pub z: f64,
+    pub p: &'a Paths,
+    pub pend: usize,
+    pub stop: Option<&'a str>,
+    pub toe: Option<&'a Paths>,
+    pub crest: Option<&'a Paths>,
+    pub berm: Option<bool>,
+    pub next: Option<&'a Paths>,
+    pub warn: &'a [String],
+}
+
+fn js_teks(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Null => "null".into(),
+        Value::Number(n) => {
+            let x = n.as_f64().unwrap_or(f64::NAN);
+            klip::js_angka(x)
+        }
+        Value::Bool(b) => b.to_string(),
+        _ => String::new(),
+    }
+}
+
+/// angka OVR/SECT: null → 0, tidak ada → NaN, teks → `+teks`
+fn ang(v: Option<&Value>) -> f64 {
+    match v {
+        None => f64::NAN,
+        Some(Value::Null) => 0.0,
+        Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
+        Some(Value::String(s)) => klip::js_num(s),
+        Some(Value::Bool(b)) => f64::from(u8::from(*b)),
+        Some(_) => f64::NAN,
+    }
+}
+
+fn truthy(v: Option<&Value>) -> bool {
+    match v {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        Some(Value::Number(n)) => n.as_f64().is_some_and(|x| x != 0.0 && !x.is_nan()),
+        Some(Value::String(s)) => !s.is_empty(),
+        Some(_) => true,
+    }
+}
+
+fn teks_opt(v: Option<&Value>) -> String {
+    match v {
+        Some(Value::String(s)) => s.clone(),
+        _ => String::new(),
+    }
+}
+
+fn titik2(v: &Value) -> Vec<[f64; 2]> {
+    v.as_array().map(|a| a.iter().filter_map(|p| p.as_array().map(|p| [ang(p.first()), ang(p.get(1))])).collect()).unwrap_or_default()
+}
+
+impl Konteks {
+    /// Bangun konteks dari project `.pit.json` (sudah di-parse) seperti HTML membukanya.
+    pub fn dari_pit(pj: &Value) -> Result<Konteks, String> {
+        let isi = crate::proyek_pit::isi(pj);
+        let mut isian: Vec<(String, String)> = isi.prm.clone();
+        for k in ["psm", "psb", "pss", "ptf", "rL", "rR"] {
+            if let Some(v) = pj.get(k).filter(|v| !v.is_null()) {
+                isian.retain(|(a, _)| a != k);
+                isian.push((k.to_string(), js_teks(v)));
+            }
+        }
+        let ron = pj.get("rOn") != Some(&Value::Bool(false));
+        let ovr = pj["ovr"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .map(|o| Ovr {
+                        z0: ang(o.get("z0")),
+                        z1: ang(o.get("z1")),
+                        a: ang(o.get("A")),
+                        b: ang(o.get("B")),
+                        n: ang(o.get("N")),
+                        b_: ang(o.get("_B")),
+                        bench: truthy(o.get("bench")),
+                        bt: teks_opt(o.get("bt")),
+                        zn: teks_opt(o.get("zn")),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let sect = pj["sect"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .map(|s| Sektor {
+                        nm: teks_opt(s.get("nm")),
+                        ring: s.get("ring").map(titik2).unwrap_or_default(),
+                        z0: ang(s.get("z0")),
+                        z1: ang(s.get("z1")),
+                        a: ang(s.get("A")),
+                        b: ang(s.get("B")),
+                        n: ang(s.get("N")),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let corner = match pj.get("cor").and_then(Value::as_str) {
+            Some("round") => Sudut::Round,
+            _ => Sudut::Miter,
+        };
+        // tombol Tajam/Bulat (a4 pcor, diklik saat project dibuka bila `cor` ada): Bulat dengan radius penghalusan
+        // (+psm||0) < 6 → 8; Tajam dengan psm === 8 → 1
+        if truthy(pj.get("cor")) {
+            let psm = isian.iter().find(|(k, _)| k == "psm").map_or(0.0, |(_, v)| klip::js_num(v));
+            let p0 = if psm.is_nan() { 0.0 } else { psm };
+            let ganti = match corner {
+                Sudut::Round if p0 < 6.0 => Some("8"),
+                Sudut::Miter if psm == 8.0 => Some("1"),
+                _ => None,
+            };
+            if let Some(g) = ganti {
+                isian.retain(|(a, _)| a != "psm");
+                isian.push(("psm".into(), g.into()));
+            }
+        }
+        let b = pj.get("base").filter(|v| v.is_object()).ok_or("project tanpa bentuk awal (base)")?;
+        if b.get("extra").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
+            return Err("lebih dari satu area belum didukung generator native".into());
+        }
+        let base = Base {
+            kind: teks_opt(b.get("kind")),
+            src: b.get("src").map(titik2).unwrap_or_default(),
+            z: ang(b.get("z")),
+            mode: b.get("mode").and_then(Value::as_str).unwrap_or("bot").to_string(),
+            vein: truthy(b.get("vein")),
+            w: ang(b.get("w")),
+            z_top: ang(b.get("zTop")),
+            z_bot: ang(b.get("zBot")),
+        };
+        if base.mode != "bot" {
+            return Err(format!("mode bentuk awal '{}' belum didukung (hanya dari dasar)", base.mode));
+        }
+        let mut topo = Vec::new();
+        for t in &isi.topo {
+            let tin = tin_pit::tin_from(&t.l, 0.0, false, isi.o)?;
+            if t.tampil {
+                topo.push(tin_pit::grid_of(&tin, None));
+            }
+        }
+        Ok(Konteks { o: isi.o, isian, ron, ovr, sect, corner, sudut_cache: corner, base, topo })
+    }
+
+    /// `+$(id).value` (isian kosong = 0)
+    pub fn num(&self, id: &str) -> f64 {
+        self.isian.iter().find(|(k, _)| k == id).map_or(0.0, |(_, v)| klip::js_num(v))
+    }
+
+    /// `parseFloat($(id).value)`
+    pub fn pfloat(&self, id: &str) -> f64 {
+        self.isian.iter().find(|(k, _)| k == id).map_or(f64::NAN, |(_, v)| klip::js_parse_float(v))
+    }
+
+    /// ganti nilai isian (mis. `pss` = 0 untuk skenario tanpa topo)
+    pub fn set_isian(&mut self, id: &str, v: &str) {
+        self.isian.retain(|(k, _)| k != id);
+        self.isian.push((id.to_string(), v.to_string()));
+    }
+}
+
+pub(crate) type Poli = Rc<Paths>;
+
+/// Buat pit (Desain baru dari dasar). Lihat [`buat_pit_jejak`] untuk kait jejak `benchStep`.
+pub fn buat_pit(k: &Konteks, op: &Opsi) -> Result<Hasil, String> {
+    buat_pit_jejak(k, op, &mut |_| {})
+}
+
+/// Seperti [`buat_pit`], dengan kait yang dipanggil sesudah setiap `benchStep`.
+pub fn buat_pit_jejak(k: &Konteks, op: &Opsi, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
+    let m = bangkit::Mesin::new(k, op);
+    m.run_new(kait)
+}
+
+/// `Math.cos` — pendekatan dengan fdlibm (`libm`). Catatan: Chromium 158 yang merekam kunci memakai trig berbeda
+/// (sampel acak: cos/sin ±3 %, tan ±4 %, acos ±8 %, atan2 ±17 % selisih 1 ulp dari `libm`); pada data uji selisih ini
+/// hilang oleh pembulatan Clipper (cm) / ambang sudut, jadi paritas tetap bitwise. `Math.exp` dipenuhi persis: [`klip::js_exp`].
+pub fn js_cos(x: f64) -> f64 {
+    libm::cos(x)
+}
+/// `Math.sin` — lihat [`js_cos`]
+pub fn js_sin(x: f64) -> f64 {
+    libm::sin(x)
+}

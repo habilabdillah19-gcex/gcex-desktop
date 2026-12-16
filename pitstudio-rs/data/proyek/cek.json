@@ -1,0 +1,176 @@
+[
+ {
+  "nm": "k",
+  "txt": "",
+  "E": [],
+  "err": null
+ },
+ {
+  "nm": "kosong_teks",
+  "txt": "",
+  "E": null,
+  "err": "berkas rusak atau terpotong — isinya bukan JSON yang utuh (Unexpected end of JSON input)."
+ },
+ {
+  "nm": "bukan_json",
+  "txt": "{\"app\":\"pit-studio\",",
+  "E": null,
+  "err": "berkas rusak atau terpotong — isinya bukan JSON yang utuh (Expected double-quoted property name in JSON at position 20 (line 1 column 21))."
+ },
+ {
+  "nm": "array",
+  "txt": "[1,2]",
+  "E": [
+   "isi berkas bukan project"
+  ],
+  "err": "project rusak: isi berkas bukan project."
+ },
+ {
+  "nm": "null",
+  "txt": "null",
+  "E": [
+   "isi berkas bukan project"
+  ],
+  "err": "project rusak: isi berkas bukan project."
+ },
+ {
+  "nm": "angka",
+  "txt": "42",
+  "E": [
+   "isi berkas bukan project"
+  ],
+  "err": "project rusak: isi berkas bukan project."
+ },
+ {
+  "nm": "app_lain",
+  "txt": "{\"app\":\"ore-works\",\"v\":1}",
+  "E": [
+   "bukan file project Pit Studio (berkas aplikasi \"ore-works\")"
+  ],
+  "err": "bukan file project Pit Studio (berkas aplikasi \"ore-works\")."
+ },
+ {
+  "nm": "app_panjang",
+  "txt": "{\"app\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+  "E": [
+   "bukan file project Pit Studio (berkas aplikasi \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\")"
+  ],
+  "err": "bukan file project Pit Studio (berkas aplikasi \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\")."
+ },
+ {
+  "nm": "tanpa_app",
+  "txt": "{\"v\":1}",
+  "E": [
+   "bukan file project Pit Studio"
+  ],
+  "err": "bukan file project Pit Studio."
+ },
+ {
+  "nm": "O_hilang",
+  "txt": "{\"app\":\"pit-studio\"}",
+  "E": [
+   "titik acuan koordinat (O) hilang / tidak sah"
+  ],
+  "err": "project rusak: titik acuan koordinat (O) hilang / tidak sah."
+ },
+ {
+  "nm": "O_pendek",
+  "txt": "{\"app\":\"pit-studio\",\"O\":[1,2]}",
+  "E": [
+   "titik acuan koordinat (O) hilang / tidak sah"
+  ],
+  "err": "project rusak: titik acuan koordinat (O) hilang / tidak sah."
+ },
+ {
+  "nm": "O_teks",
+  "txt": "{\"app\":\"pit-studio\",\"O\":[1,\"2\",3]}",
+  "E": [
+   "titik acuan koordinat (O) hilang / tidak sah"
+  ],
+  "err": "project rusak: titik acuan koordinat (O) hilang / tidak sah."
+ },
+ {
+  "nm": "topo_bukan",
+  "txt": "{\"app\":\"pit-studio\",\"O\":[1,2,3],\"topo\":{}}",
+  "E": [
+   "topografi: bukan daftar"
+  ],
+  "err": "project rusak: topografi: bukan daftar."
+ },
+ {
+  "nm": "topo_rusak",
+  "txt": "{\"app\":\"pit-studio\",\"O\":[1,2,3],\"topo\":[null,5,{\"nm\":\"a\",\"L\":[[[1,2,\"x\"],[null,5,6],[1,2],[1000000000,0,0],[0,0,2000000]],\"s\",[[1,2,3]]]},{\"L\":{}},{\"nm\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\",\"L\":[[[0,0,0]]]},{\"nm\":\"\",\"L\":[[[1,1,1,\"extra\"]]]}]}",
+  "E": [
+   "topografi #1 rusak",
+   "topografi #2 rusak",
+   "topografi \"a\": 6 titik tidak sah",
+   "topografi \"#4\": daftar string tidak sah"
+  ],
+  "err": "project rusak: topografi #1 rusak; topografi #2 rusak; topografi \"a\": 6 titik tidak sah; topografi \"#4\": daftar string tidak sah."
+ },
+ {
+  "nm": "fin_rusak",
+  "txt": "{\"app\":\"pit-studio\",\"O\":[1,2,3],\"fin\":5,\"edit\":{\"L\":[[[\"a\",0,0]]]}}",
+  "E": [
+   "pit final rusak",
+   "pit yang diedit: 1 titik tidak sah"
+  ],
+  "err": "project rusak: pit final rusak; pit yang diedit: 1 titik tidak sah."
+ },
+ {
+  "nm": "fin_null",
+  "txt": "{\"app\":\"pit-studio\",\"O\":[1,2,3],\"fin\":null,\"edit\":null}",
+  "E": [],
+  "err": null
+ },
+ {
+  "nm": "prm_array",
+  "txt": "{\"app\":\"pit-studio\",\"O\":[1,2,3],\"prm\":[1]}",
+  "E": [
+   "parameter desain rusak"
+  ],
+  "err": "project rusak: parameter desain rusak."
+ },
+ {
+  "nm": "prm_teks",
+  "txt": "{\"app\":\"pit-studio\",\"O\":[1,2,3],\"prm\":\"a\"}",
+  "E": [
+   "parameter desain rusak"
+  ],
+  "err": "project rusak: parameter desain rusak."
+ },
+ {
+  "nm": "catch_rusak",
+  "txt": "{\"app\":\"pit-studio\",\"O\":[1,2,3],\"catch\":{\"V\":[],\"A\":[]}}",
+  "E": [
+   "catchment rusak"
+  ],
+  "err": "project rusak: catchment rusak."
+ },
+ {
+  "nm": "orto_rusak",
+  "txt": "{\"app\":\"pit-studio\",\"O\":[1,2,3],\"orto\":{}}",
+  "E": [
+   "ortofoto rusak"
+  ],
+  "err": "project rusak: ortofoto rusak."
+ },
+ {
+  "nm": "banyak",
+  "txt": "{\"app\":\"pit-studio\",\"O\":null,\"topo\":[1,2,3,4,5,6],\"fin\":\"x\",\"prm\":[],\"catch\":1,\"orto\":2}",
+  "E": [
+   "titik acuan koordinat (O) hilang / tidak sah",
+   "topografi #1 rusak",
+   "topografi #2 rusak",
+   "topografi #3 rusak",
+   "topografi #4 rusak",
+   "topografi #5 rusak",
+   "topografi #6 rusak",
+   "pit final rusak",
+   "parameter desain rusak",
+   "catchment rusak",
+   "ortofoto rusak"
+  ],
+  "err": "project rusak: titik acuan koordinat (O) hilang / tidak sah; topografi #1 rusak; topografi #2 rusak; topografi #3 rusak; topografi #4 rusak; … (11 masalah)."
+ }
+]

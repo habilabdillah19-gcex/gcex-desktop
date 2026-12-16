@@ -1,0 +1,372 @@
+    lereng kerja maks	    max working slope	    talud de trabajo máx	    lamping gawé maks
+ · SR maks tercapai di {}% periode	 · max SR met in {}% of periods	 · SR máx cumplido en {}% de los periodos	 · SR maks kahontal di {}% période
+ · SR {} BCM/t	 · SR {} BCM/t	 · SR {} BCM/t	 · SR {} BCM/t
+ · {} BCM	 · {} BCM	 · {} BCM	 · {} BCM
+ · {} blok · 	 · {} blocks · 	 · {} bloques · 	 · {} blok · 
+(opsional — kosong = tanpa batas)	(optional — empty = no limit)	(opcional — vacío = sin límite)	(pilihan — kosong = teu aya wates)
++ Desain baru	+ New design	+ Nuevo diseño	+ Desain anyar
+Akses: bench yang dibuka melebar dari bukaan yang ada	Access: opened benches widen from existing openings	Acceso: los bancos abiertos se amplían desde las aberturas existentes	Aksés: bench nu dibuka ngalegaan ti bukaan nu aya
+Animasi alat	Equipment animation	Animación de equipos	Animasi alat
+Aplikasi berhenti tak terduga	The application stopped unexpectedly	La aplicación se detuvo inesperadamente	Aplikasi eureun teu disangka-sangka
+Atas (plan)	Top (plan)	Superior (planta)	Luhur (plan)
+Aturan penggalian	Mining rules	Reglas de minado	Aturan ngagali
+Bahasa	Language	Idioma	Basa
+Bantuan	Help	Ayuda	Pitulung
+Barat	West	Oeste	Kulon
+Barat daya	South-west	Suroeste	Kidul kulon
+Barat laut	North-west	Noroeste	Kalér kulon
+Batalkan	Undo	Deshacer	Bolaykeun
+Batas fase dan topografi diambil dari data proyek (impor .str / .dtm menyusul di versi native).	Phase limit and topography come from the project data (.str / .dtm import coming to the native version).	El límite de fase y la topografía provienen de los datos del proyecto (importación .str / .dtm próximamente en la versión nativa).	Wates fase jeung topografi dicandak ti data proyék (impor .str / .dtm nyusul di vérsi native).
+Belum ada data topografi di versi native.	No topography data in the native version yet.	Aún no hay datos de topografía en la versión nativa.	Can aya data topografi di vérsi native.
+Belum ada hasil. Atur di langkah 3 lalu ▶ Jalankan.	No results yet. Set up step 3 then ▶ Run.	Aún no hay resultados. Configure el paso 3 y luego ▶ Ejecutar.	Can aya hasil. Atur di léngkah 3 teras ▶ Jalankeun.
+Belum ada jadwal.	No schedule yet.	Aún no hay programa.	Can aya jadwal.
+Bench	Bench	Banco	Bench
+Bench (k)	Bench (k)	Banco (k)	Bench (k)
+Bench ditampilkan	Benches shown	Bancos mostrados	Bench nu ditémbongkeun
+Block model	Block model	Modelo de bloques	Block model
+Block model 3D	Block model 3D	Modelo de bloques 3D	Block model 3D
+Block model · {} bench · {} m³ · RL {}–{}	Block model · {} benches · {} m³ · RL {}–{}	Modelo de bloques · {} bancos · {} m³ · RL {}–{}	Block model · {} bench · {} m³ · RL {}–{}
+Blok	Blocks	Bloques	Blok
+Blok di atas harus habis dulu; beda bench antar blok tetangga maks	The block above must be mined out first; max bench difference between neighbouring blocks	El bloque superior debe agotarse primero; diferencia máx. de bancos entre bloques vecinos	Blok di luhur kudu béak heula; béda bench antar blok tatangga maks
+Blok tambang	Mining blocks	Bloques de minado	Blok tambang
+Blok tambang {}	Mining block {}	Bloque de minado {}	Blok tambang {}
+Blok tambang · garis kerangka	Mining blocks · frame lines	Bloques de minado · líneas de marco	Blok tambang · garis rangka
+Blok tambang · warna	Mining blocks · colour	Bloques de minado · color	Blok tambang · warna
+Blok: warna menurut urutan periode (awal biru → akhir merah); geser lini waktu untuk melihat galian tiap periode.	Blocks: coloured by period order (early blue → late red); drag the timeline to see each period's excavation.	Bloques: color según el orden de periodo (inicio azul → final rojo); mueva la línea de tiempo para ver la excavación de cada periodo.	Blok: warna numutkeun urutan période (awal biru → ahir beureum); geser garis waktu pikeun ningali galian unggal période.
+Buka proyek (JSON)…	Open project (JSON)…	Abrir proyecto (JSON)…	Buka proyék (JSON)…
+Cara gali	Mining method	Método de minado	Cara ngagali
+Dari barat	From the west	Desde el oeste	Ti kulon
+Dari selatan	From the south	Desde el sur	Ti kidul
+Dari tepi ke tengah	From the edge to the centre	Del borde al centro	Ti tepi ka tengah
+Dari tepi ke tengah: bench teratas di tepi batas lebih dulu, lalu bertahap ke tengah dan ke bawah mengikuti lereng kerja.	From the edge to the centre: the top bench at the limit edge first, then step by step towards the centre and downwards following the working slope.	Del borde al centro: primero el banco superior en el borde del límite, luego gradualmente hacia el centro y hacia abajo siguiendo el talud de trabajo.	Ti tepi ka tengah: bench pangluhurna di tepi wates heula, teras saeutik-saeutik ka tengah jeung ka handap nuturkeun lamping gawé.
+Dari timur	From the east	Desde el este	Ti wétan
+Dari titik pusat	From the centre point	Desde el punto central	Ti titik puseur
+Dari titik pusat: galian dibuka di titik pusat lalu diperdalam sambil melebar seperti kerucut — tiap bench mundur selebar lereng kerja, sehingga terbentuk teras. Ore dan waste tetap diambil bergantian menuju SR maks.	From the centre point: the excavation opens at the centre point and deepens while widening like a cone — each bench steps back by the working slope, forming terraces. Ore and waste still alternate towards the max SR.	Desde el punto central: la excavación se abre en el punto central y se profundiza mientras se amplía como un cono — cada banco retrocede según el talud de trabajo, formando terrazas. Mineral y estéril se siguen alternando hacia el SR máx.	Ti titik puseur: galian dibuka di titik puseur teras dijerokeun bari ngalegaan siga kerucut — unggal bench mundur salébar lamping gawé, sahingga ngawangun téras. Ore jeung waste tetep dicandak silih genti nuju SR maks.
+Dari utara	From the north	Desde el norte	Ti kalér
+Data	Data	Datos	Data
+Data & area	Data & area	Datos y área	Data & wewengkon
+Desain	Design	Diseño	Desain
+Desain pit menyusul di versi native — gunakan versi HTML untuk mendesain.	Pit design is coming to the native version — use the HTML version to design.	El diseño de tajo llegará a la versión nativa — use la versión HTML para diseñar.	Desain pit nyusul di vérsi native — paké vérsi HTML pikeun ngadesain.
+Desain pit menyusul di versi native.	Pit design is coming to the native version.	El diseño de tajo llegará a la versión nativa.	Desain pit nyusul di vérsi native.
+Dibuka: {}	Opened: {}	Abierto: {}	Dibuka: {}
+Edit	Edit	Editar	Édit
+Ekspor	Export	Exportar	Ékspor
+Elevasi	Elevation	Elevación	Élévasi
+Fase 1	Phase 1	Fase 1	Fase 1
+File	File	Archivo	File
+Gagal memulai tampilan grafis	Failed to start the graphics display	No se pudo iniciar la pantalla gráfica	Gagal ngamimitian tampilan grafis
+Grid kotak hitung: {} × {} · tinggi bench {} m	Calculation grid: {} × {} · bench height {} m	Malla de cálculo: {} × {} · altura de banco {} m	Grid kotak itung: {} × {} · luhur bench {} m
+Hapus hasil jadwal	Clear schedule result	Borrar resultado del programa	Hapus hasil jadwal
+Hapus hasil jadwal (pengaturan tetap)	Clear schedule result (settings kept)	Borrar resultado del programa (se conserva la configuración)	Hapus hasil jadwal (setélan tetep)
+Hasil & laporan	Results & report	Resultados e informe	Hasil & laporan
+Hasil & volume	Results & volume	Resultados y volumen	Hasil & volume
+Hasil jadwal dihapus.	Schedule result cleared.	Resultado del programa borrado.	Hasil jadwal dihapus.
+Hasil rencana	Plan result	Resultado del plan	Hasil rencana
+Ikuti langkah 1 → 4. Judul langkah menunjukkan apa yang perlu dilakukan.	Follow steps 1 → 4. Each step title shows what to do.	Siga los pasos 1 → 4. El título de cada paso indica qué hacer.	Tuturkeun léngkah 1 → 4. Judul léngkah nuduhkeun naon nu kudu dipigawé.
+Isometrik	Isometric	Isométrica	Isométrik
+Jadwal	Schedule	Programa	Jadwal
+Jadwal (Pit Schedule)	Schedule (Pit Schedule)	Programa (Pit Schedule)	Jadwal (Pit Schedule)
+Jadwal otomatis tersedia untuk data demo (format proyek lengkap menyusul).	Automatic scheduling is available for the demo data (full project format coming).	El programa automático está disponible para los datos de demostración (formato de proyecto completo próximamente).	Jadwal otomatis sayogi kanggo data démo (format proyék lengkep nyusul).
+Jalankan rencana dulu (▶ Jalankan) untuk membuat laporan.	Run the plan first (▶ Run) to create the report.	Ejecute primero el plan (▶ Ejecutar) para crear el informe.	Jalankeun rencana heula (▶ Jalankeun) pikeun nyieun laporan.
+Jarak aman antar fleet	Safe distance between fleets	Distancia segura entre flotas	Jarak aman antar fleet
+Jumlah blok	Number of blocks	Número de bloques	Jumlah blok
+Kadar	Grade	Ley	Kadar
+Kap.	Cap.	Cap.	Kap.
+Ke periode terakhir	To the last period	Al último periodo	Ka période pamungkas
+Kecepatan animasi	Animation speed	Velocidad de animación	Laju animasi
+Kejar ore	Chase ore	Perseguir mineral	Udag ore
+Kejar ore: front ore dibuka di zona ore, waste dikupas cincin demi cincin dari yang terdekat ke ore menuju tepi batas. Ore dan waste diambil bergantian dalam potongan kecil sehingga SR tiap periode mendekati SR maks.	Chase ore: the ore face opens in the ore zone and waste is stripped ring by ring from nearest the ore out to the limit. Ore and waste alternate in small cuts so each period's SR approaches the max SR.	Perseguir mineral: el frente de mineral se abre en la zona de mineral y el estéril se descapota anillo a anillo desde lo más cercano al mineral hacia el límite. Mineral y estéril se alternan en cortes pequeños para que el SR de cada periodo se acerque al SR máx.	Udag ore: front ore dibuka di zona ore, waste dikupas cingcin saban cingcin ti nu pangdeukeutna ka ore nuju tepi wates. Ore jeung waste dicandak silih genti dina potongan leutik sangkan SR unggal période ngadeukeutan SR maks.
+Keluar	Exit	Salir	Kaluar
+Keluaran	Outputs	Salidas	Kaluaran
+Klik blok	Click blocks	Clic en bloques	Klik blok
+Klik sebuah blok di 3D untuk melihat propertinya.	Click a block in 3D to see its properties.	Haga clic en un bloque en 3D para ver sus propiedades.	Klik hiji blok di 3D pikeun ningali propertina.
+Kuncian SR maks wajib di	Max SR lock required in	Bloqueo de SR máx obligatorio en	Konci SR maks wajib di
+Lapisan	Layers	Capas	Lapisan
+Laporan	Report	Informe	Laporan
+Laporan disimpan: {}	Report saved: {}	Informe guardado: {}	Laporan disimpen: {}
+Layout peta	Map layout	Diseño de plano	Layout peta
+Legenda	Legend	Leyenda	Légénda
+Lepas pilihan	Deselect	Deseleccionar	Leupaskeun pilihan
+Lereng kerja: kerucut ke segala arah	Working slope: cone in all directions	Talud de trabajo: cono en todas las direcciones	Lamping gawé: kerucut ka sagala arah
+Lini waktu periode	Period timeline	Línea de tiempo de periodos	Garis waktu période
+Loader & hauler bergerak mengikuti urutan gali periode terpilih	Loaders & haulers move along the mining sequence of the selected period	Cargadores y camiones se mueven según la secuencia de minado del periodo elegido	Loader & hauler gerak nuturkeun urutan gali période nu dipilih
+Menyusul di versi native.	Coming to the native version.	Próximamente en la versión nativa.	Nyusul di vérsi native.
+Muat data demo	Load demo data	Cargar datos de demostración	Muat data démo
+Ore (t)	Ore (t)	Mineral (t)	Ore (t)
+Ore / waste	Ore / waste	Mineral / estéril	Ore / waste
+Otomatis	Automatic	Automático	Otomatis
+Per bench	Per bench	Por banco	Per bench
+Periode	Period	Periodo	Periode
+Periode tambang	Mining periods	Periodos de minado	Période tambang
+Periode: {}	Periods: {}	Periodos: {}	Période: {}
+Permukaan	Surface	Superficie	Permukaan
+Permukaan galian per periode menyusul di versi native.	Excavation surface per period is coming to the native version.	La superficie de excavación por periodo llegará a la versión nativa.	Permukaan galian per période nyusul di vérsi native.
+Pilih objek di Project Tree atau perintah di menu — pengaturannya tampil di sini.	Select an object in the Project Tree or a menu command — its settings appear here.	Seleccione un objeto en el Project Tree o un comando del menú — su configuración aparece aquí.	Pilih objék di Project Tree atawa paréntah di menu — setélanana témbong di dieu.
+Pit Studio — galat	Pit Studio — error	Pit Studio — error	Pit Studio — kasalahan
+Pit final	Final pit	Tajo final	Pit final
+Pola loading dari arah	Loading pattern from direction	Patrón de carguío desde la dirección	Pola loading ti arah
+Properti	Properties	Propiedades	Properti
+Proyek Pit Studio (JSON)	Pit Studio project (JSON)	Proyecto Pit Studio (JSON)	Proyék Pit Studio (JSON)
+Putar / jeda	Play / pause	Reproducir / pausa	Puter / jeda
+Rencana tambang (otomatis): {} blok selesai, {} belum{}.	Mine plan (automatic): {} blocks done, {} pending{}.	Plan de mina (automático): {} bloques terminados, {} pendientes{}.	Rencana tambang (otomatis): {} blok réngsé, {} can{}.
+SR maks	max SR	SR máx	SR maks
+Satu .exe portable · Rust + egui + wgpu	One portable .exe · Rust + egui + wgpu	Un .exe portátil · Rust + egui + wgpu	Hiji .exe portabel · Rust + egui + wgpu
+Sayatan	Section	Sección	Sayatan
+Sebelum menambang	Before mining	Antes de minar	Saméméh nambang
+Selatan	South	Sur	Kidul
+Setelah {}	After {}	Después de {}	Sanggeus {}
+Siap.	Ready.	Listo.	Siap.
+Simpan laporan rencana (.csv): tabel per periode, produktivitas fleet, sisa cadangan	Save the plan report (.csv): table per period, fleet productivity, remaining reserve	Guardar el informe del plan (.csv): tabla por periodo, productividad de flotas, reserva restante	Simpen laporan rencana (.csv): tabél per période, produktivitas fleet, sésa cadangan
+Stok ore terbuka min	Min exposed ore stock	Stock mín. de mineral expuesto	Stok ore kabuka min
+Strategi gali	Mining strategy	Estrategia de minado	Stratégi gali
+Strip / blok	Strip / block	Franja / bloque	Strip / blok
+Sumber: {}	Source: {}	Fuente: {}	Sumber: {}
+Tampilan	View	Vista	Tampilan
+Tampilan 3D	3D view	Vista 3D	Tampilan 3D
+Tampilkan pengaturan Block model 3D	Show Block model 3D settings	Mostrar configuración del modelo de bloques 3D	Témbongkeun setélan Block model 3D
+Target per periode	Targets per period	Metas por periodo	Target per période
+Tenggara	South-east	Sureste	Kidul wétan
+Timur	East	Este	Wétan
+Timur laut	North-east	Noreste	Kalér wétan
+Titik muat dinamis	Dynamic loading point	Punto de carguío dinámico	Titik muat dinamis
+Titik muat dinamis: blok berikutnya dipilih dari semua blok yang boleh digali sesuai kebutuhan periode, tidak harus menyisir berurutan.	Dynamic loading point: the next block is chosen from all minable blocks according to the period's needs, not necessarily sweeping in order.	Punto de carga dinámico: el siguiente bloque se elige entre todos los minables según la necesidad del periodo, sin barrer en orden.	Titik muat dinamis: blok salajengna dipilih ti sadaya blok nu meunang digali luyu jeung kabutuhan période, teu kudu nyisir ngaruntuy.
+Topografi	Topography	Topografía	Topografi
+Urutan gali	Mining sequence	Secuencia de minado	Urutan ngagali
+Utara	North	Norte	Kalér
+Volume	Volume	Volumen	Volume
+Volume total	Total volume	Volumen total	Volume total
+Warna blok	Block colour	Color de bloque	Warna blok
+bebas (titik muat dinamis)	free (dynamic loading point)	libre (punto de carguío dinámico)	bébas (titik muat dinamis)
+belum	not yet	aún no	can
+belum dijalankan	not run yet	aún no ejecutado	can dijalankeun
+belum terjadwal	not scheduled	sin programar	can dijadwalkeun
+bench atas (RL {})	top bench (RL {})	banco superior (RL {})	bench luhur (RL {})
+bench bawah (RL {})	bottom bench (RL {})	banco inferior (RL {})	bench handap (RL {})
+bench tengah	middle bench	banco medio	bench tengah
+data demo valid	demo data valid	datos de demostración válidos	data démo valid
+dihitung dalam {} ms	computed in {} ms	calculado en {} ms	diitung dina {} ms
+garis merah = target tidak tercapai · klik periode = lihat di 3D	red line = target not met · click a period = view in 3D	línea roja = meta no cumplida · clic en un periodo = ver en 3D	garis beureum = target teu kahontal · klik période = tingali di 3D
+grid {} × {}	grid {} × {}	malla {} × {}	grid {} × {}
+kadar rendah	low grade	ley baja	kadar handap
+kadar tinggi	high grade	ley alta	kadar luhur
+klik periode = lihat di 3D	click a period = view in 3D	clic en un periodo = ver en 3D	klik période = tingali di 3D
+lini waktu	timeline	línea de tiempo	garis waktu
+per hari · mulai {} · {} periode tersedia	per day · starting {} · {} periods available	por día · desde {} · {} periodos disponibles	per poé · mimiti {} · {} période sayogi
+periode (0 = mati)	periods (0 = off)	periodos (0 = apagado)	période (0 = pareum)
+periode akhir ({})	last period ({})	último periodo ({})	période ahir ({})
+periode awal ({})	first period ({})	primer periodo ({})	période awal ({})
+sebelum menambang	before mining	antes de minar	saméméh nambang
+selesai {}	done {}	termina {}	réngsé {}
+setelah periode {}	after period {}	después del periodo {}	sanggeus période {}
+tampilan: {} · klik blok = properti	view: {} · click a block = properties	vista: {} · clic en un bloque = propiedades	tampilan: {} · klik blok = properti
+tampilkan	show	mostrar	témbongkeun
+urutan fisik · pengupasan · fleet	physical sequence · stripping · fleets	secuencia física · desbroce · flotas	urutan fisik · pangupasan · fleet
+{} ({} blok ore)	{} ({} ore blocks)	{} ({} bloques de mineral)	{} ({} blok ore)
+{} BCM	{} BCM	{} BCM	{} BCM
+{} bench · RL {}–{}	{} benches · RL {}–{}	{} bancos · RL {}–{}	{} bench · RL {}–{}
+{} blok	{} blocks	{} bloques	{} blok
+{} blok · {} periode	{} blocks · {} periods	{} bloques · {} periodos	{} blok · {} période
+{} blok · {} t ore	{} blocks · {} t ore	{} bloques · {} t de mineral	{} blok · {} t ore
+{} periode meleset target	{} periods missed target	{} periodos fuera de meta	{} période meleset target
+{} t ore	{} t ore	{} t de mineral	{} t ore
+{} · {} blok · klik = lihat galian sampai periode ini	{} · {} blocks · click = view excavation up to this period	{} · {} bloques · clic = ver excavación hasta este periodo	{} · {} blok · klik = tingali galian dugi ka période ieu
+{}\n\nCoba jalankan ulang; bila tetap gagal, kemungkinan driver grafis tidak mendukung DirectX 12/Vulkan/OpenGL.	{}\n\nTry running again; if it still fails, the graphics driver probably does not support DirectX 12/Vulkan/OpenGL.	{}\n\nIntente ejecutar de nuevo; si sigue fallando, probablemente el controlador gráfico no admite DirectX 12/Vulkan/OpenGL.	{}\n\nCobian jalankeun deui; upami tetep gagal, sigana driver grafis teu ngadukung DirectX 12/Vulkan/OpenGL.
+{}\n\n{}\n\nLog disimpan di:\n{}	{}\n\n{}\n\nLog saved at:\n{}	{}\n\n{}\n\nRegistro guardado en:\n{}	{}\n\n{}\n\nLog disimpen di:\n{}
+⇩ CSV	⇩ CSV	⇩ CSV	⇩ CSV
+▦ Hasil rencana	▦ Plan result	▦ Resultado del plan	▦ Hasil rencana
+▦ Staging	▦ Staging	▦ Staging	▦ Staging
+▲ Bench: {} m	▲ Bench: {} m	▲ Banco: {} m	▲ Bench: {} m
+▲ Pit final	▲ Final pit	▲ Tajo final	▲ Pit final
+▶ Buat pit	▶ Build pit	▶ Construir tajo	▶ Jieun pit
+▶ Jalankan	▶ Run	▶ Ejecutar	▶ Jalankeun
+▶ Jalankan jadwal otomatis	▶ Run automatic schedule	▶ Ejecutar programa automático	▶ Jalankeun jadwal otomatis
+◷ Pit Schedule	◷ Pit Schedule	◷ Pit Schedule	◷ Pit Schedule
+☐ Pandangan ▾	☐ View ▾	☐ Vista ▾	☐ Pandangan ▾
+☐ Permukaan	☐ Surface	☐ Superficie	☐ Permukaan
+☰ Legenda	☰ Legend	☰ Leyenda	☰ Légénda
+⚠ Gagal membuka file: {}	⚠ Failed to open file: {}	⚠ No se pudo abrir el archivo: {}	⚠ Gagal muka file: {}
+⚠ Gagal menyimpan laporan: {}	⚠ Failed to save report: {}	⚠ No se pudo guardar el informe: {}	⚠ Gagal nyimpen laporan: {}
+⚠ Jadwal otomatis dihentikan di {}: SR maks meleset di {} periode (jatah {}). Sisa {} blok → SR sisa {}.	⚠ Automatic schedule stopped at {}: max SR missed in {} periods (allowance {}). {} blocks left → remaining SR {}.	⚠ Programa automático detenido en {}: SR máx incumplido en {} periodos (margen {}). Quedan {} bloques → SR restante {}.	⚠ Jadwal otomatis dieureunkeun di {}: SR maks meleset di {} période (jatah {}). Sésa {} blok → SR sésa {}.
+✎ Edit pit	✎ Edit pit	✎ Editar tajo	✎ Édit pit
+⟲ Reset	⟲ Reset	⟲ Restablecer	⟲ Reset
+jt	M	M	jt
+rb	k	mil	rb
+proyek	project	proyecto	proyék
+periode	period	periodo	période
+Impor topografi (.str / .dxf)…	Import topography (.str / .dxf)…	Importar topografía (.str / .dxf)…	Impor topografi (.str / .dxf)…
+Impor desain / string (.str / .dxf)…	Import design / strings (.str / .dxf)…	Importar diseño / strings (.str / .dxf)…	Impor desain / string (.str / .dxf)…
+Impor block model (.mdl)…	Import block model (.mdl)…	Importar modelo de bloques (.mdl)…	Impor modél blok (.mdl)…
+Block model Surpac (.mdl)	Surpac block model (.mdl)	Modelo de bloques Surpac (.mdl)	Modél blok Surpac (.mdl)
+String Surpac / DXF	Surpac strings / DXF	Strings Surpac / DXF	String Surpac / DXF
+Semua berkas	All files	Todos los archivos	Sadaya berkas
+Membaca {} …	Reading {} …	Leyendo {} …	Maca {} …
+Membaca {} … {}%	Reading {} … {}%	Leyendo {} … {}%	Maca {} … {}%
+Gagal membaca: {}	Read failed: {}	Error de lectura: {}	Gagal maca: {}
+Impor berkas gagal	File import failed	Falló la importación del archivo	Impor berkas gagal
+Diimpor: {} · {} blok · {} ms	Imported: {} · {} blocks · {} ms	Importado: {} · {} bloques · {} ms	Diimpor: {} · {} blok · {} ms
+Diimpor: {} · {} string · {} titik · {} ms	Imported: {} · {} strings · {} points · {} ms	Importado: {} · {} strings · {} puntos · {} ms	Diimpor: {} · {} string · {} titik · {} ms
+ · {} titik tidak wajar dilewati	 · {} out-of-range points skipped	 · {} puntos fuera de rango omitidos	 · {} titik teu wajar dilangkungan
+Lapisan dihapus: {}	Layer removed: {}	Capa eliminada: {}	Lapisan dipupus: {}
+topografi	topography	topografía	topografi
+desain	design	diseño	desain
+Block model · batas	Block model · extent	Modelo de bloques · límite	Modél blok · wates
+Desain / string	Design / strings	Diseño / strings	Desain / string
+Impor topografi lewat menu File.	Import topography from the File menu.	Importe la topografía desde el menú Archivo.	Impor topografi tina menu File.
+Jenis	Type	Tipo	Jinis
+Block model Surpac (.mdl v4)	Surpac block model (.mdl v4)	Modelo de bloques Surpac (.mdl v4)	Modél blok Surpac (.mdl v4)
+Ukuran berkas	File size	Tamaño del archivo	Ukuran berkas
+Waktu baca	Read time	Tiempo de lectura	Waktos maca
+Nama model	Model name	Nombre del modelo	Ngaran modél
+Blok akar	Root block	Bloque raíz	Blok akar
+Sub-blok terkecil	Smallest sub-block	Sub-bloque mínimo	Sub-blok pangleutikna
+Ukuran blok	Block sizes	Tamaños de bloque	Ukuran blok
+Level octree maks	Max octree level	Nivel octree máx	Level octree maks
+String	Strings	Strings	String
+Titik	Points	Puntos	Titik
+Titik tidak wajar	Out-of-range points	Puntos fuera de rango	Titik teu wajar
+{} dilewati	{} skipped	{} omitidos	{} dilangkungan
+Nomor string	String numbers	Números de string	Nomer string
+No.	No.	N.º	No.
+Deskripsi	Description	Descripción	Pedaran
+String 8 = batas desain (merah).	String 8 = design boundary (red).	String 8 = límite de diseño (rojo).	String 8 = wates desain (beureum).
+Atribut	Attributes	Atributos	Atribut
+Zoom ke data	Zoom to data	Zoom a los datos	Zoom ka data
+Hapus lapisan	Remove layer	Eliminar capa	Pupus lapisan
+Ditampilkan sebagai kotak batas.	Shown as an extent box.	Se muestra como caja de límites.	Ditampilkeun salaku kotak wates.
+Cadangan per blok tambang	Reserves per mining block	Reservas por bloque de minado	Cadangan per blok tambang
+Proyek ini belum membawa data hitung cadangan (ekspor ulang dari Pit Studio HTML 0.1.39+).	This project has no reserve calculation data yet (re-export from Pit Studio HTML 0.1.39+).	Este proyecto aún no trae datos de cálculo de reservas (reexporte desde Pit Studio HTML 0.1.39+).	Proyék ieu can mawa data itungan cadangan (ékspor deui tina Pit Studio HTML 0.1.39+).
+Atribut kadar	Grade attribute	Atributo de ley	Atribut kadar
+Atribut SG	SG attribute	Atributo SG	Atribut SG
+(konstanta)	(constant)	(constante)	(konstanta)
+SG konstanta	Constant SG	SG constante	SG konstanta
+Kelas kadar	Grade classes	Clases de ley	Kelas kadar
+Cara pusat (Surpac)	Centroid (Surpac)	Centroide (Surpac)	Cara puseur (Surpac)
+▶ Hitung cadangan	▶ Calculate reserves	▶ Calcular reservas	▶ Itung cadangan
+Ore, kadar dan waste tiap blok tambang dari block model ini; jadwal otomatis dijalankan ulang.	Ore, grade and waste of each mining block from this block model; the auto schedule is re-run.	Mineral, ley y estéril de cada bloque de minado desde este modelo; el programa automático se vuelve a ejecutar.	Ore, kadar jeung waste unggal blok tambang tina modél blok ieu; jadwal otomatis dijalankeun deui.
+Total ore	Total ore	Mineral total	Total ore
+TIN presisi (topografi & desain)	Precise TIN (topography & design)	TIN preciso (topografía y diseño)	TIN presisi (topografi & desain)
+grid kotak hitung	calculation grid	malla de cálculo	grid kotak itungan
+Waktu hitung	Calculation time	Tiempo de cálculo	Waktos itungan
+Hitung cadangan gagal	Reserve calculation failed	Falló el cálculo de reservas	Itungan cadangan gagal
+Cadangan dihitung: {} blok tambang · {} t ore @ {} g/t · SR {} BCM/t — jadwal otomatis dijalankan ulang.	Reserves calculated: {} mining blocks · {} t ore @ {} g/t · SR {} BCM/t — auto schedule re-run.	Reservas calculadas: {} bloques · {} t mineral @ {} g/t · SR {} BCM/t — programa automático reejecutado.	Cadangan diitung: {} blok tambang · {} t ore @ {} g/t · SR {} BCM/t — jadwal otomatis dijalankeun deui.
+Cara	Method	Método	Cara
+Proporsional	Proportional	Proporcional	Proporsional
+Topografi proyek	Project topography	Topografía del proyecto	Topografi proyék
+Laporan block model (per bench)	Block model report (per bench)	Informe del modelo de bloques (por banco)	Laporan block model (per bench)
+Batas bawah	Lower limit	Límite inferior	Wates handap
+Desain: blok di antara topografi dan permukaan desain. Tanpa desain: semua blok di bawah topografi (bisa dibatasi poligon).	Design: blocks between topography and the design surface. No design: all blocks below topography (can be limited by a polygon).	Diseño: bloques entre la topografía y la superficie de diseño. Sin diseño: todos los bloques bajo la topografía (se puede limitar con un polígono).	Desain: blok di antara topografi jeung permukaan desain. Tanpa desain: sadaya blok di handapeun topografi (bisa diwatesan poligon).
+tanpa desain (di bawah topografi)	no design (below topography)	sin diseño (bajo la topografía)	tanpa desain (di handapeun topografi)
+Tinggi bench	Bench height	Altura de banco	Jangkungna bench
+Batas poligon	Boundary polygon	Polígono límite	Poligon wates
+Hanya blok yang pusatnya di dalam (atau di luar) poligon batas — string 8 dari desain yang diimpor.	Only blocks whose centre is inside (or outside) the boundary polygon — string 8 of the imported design.	Solo bloques cuyo centro está dentro (o fuera) del polígono límite — string 8 del diseño importado.	Ngan blok anu puseurna di jero (atawa di luar) poligon wates — string 8 tina desain anu diimpor.
+(tanpa batas)	(no boundary)	(sin límite)	(tanpa wates)
+string 8 · {}	string 8 · {}	string 8 · {}	string 8 · {}
+Batas poligon: impor desain (.str / .dxf) yang memuat string 8 (batas desain).	Boundary polygon: import a design (.str / .dxf) containing string 8 (design boundary).	Polígono límite: importe un diseño (.str / .dxf) que contenga el string 8 (límite de diseño).	Poligon wates: impor desain (.str / .dxf) anu ngandung string 8 (wates desain).
+di dalam	inside	dentro	di jero
+di luar	outside	fuera	di luar
+Atribut, SG, kelas kadar dan cara (pusat / proporsional) mengikuti pengaturan cadangan di atas.	Attribute, SG, grade classes and method (centre / proportional) follow the reserve settings above.	El atributo, la SG, las clases de ley y el método (centro / proporcional) siguen la configuración de reservas de arriba.	Atribut, SG, kelas kadar jeung cara (puseur / proporsional) nuturkeun setélan cadangan di luhur.
+▶ Hitung laporan	▶ Compute report	▶ Calcular informe	▶ Itung laporan
+Ton & kadar per bench dan per kelas kadar dari block model ini.	Tonnes & grade per bench and per grade class from this block model.	Toneladas y ley por banco y por clase de ley de este modelo de bloques.	Ton & kadar per bench jeung per kelas kadar tina block model ieu.
+Tampilkan tabel	Show table	Mostrar tabla	Témbongkeun tabel
+Laporan block model gagal	Block model report failed	Falló el informe del modelo de bloques	Laporan block model gagal
+Atur atribut kadar dulu (bagian Cadangan per blok tambang).	Set the grade attribute first (Reserves per mining block section).	Primero configure el atributo de ley (sección Reservas por bloque minero).	Atur heula atribut kadar (bagian Cadangan per blok tambang).
+Muat topografi dulu (File → Impor topografi), atau buka proyek yang membawa topografi.	Load a topography first (File → Import topography), or open a project that includes topography.	Primero cargue una topografía (Archivo → Importar topografía), o abra un proyecto que incluya topografía.	Muat heula topografi (File → Impor topografi), atawa buka proyék anu mawa topografi.
+Belum ada desain. Impor desain (.str / .dxf) atau pilih "tanpa desain".	No design yet. Import a design (.str / .dxf) or choose "no design".	Aún no hay diseño. Importe un diseño (.str / .dxf) o elija "sin diseño".	Can aya desain. Impor desain (.str / .dxf) atawa pilih "tanpa desain".
+ (di luar poligon batas)	 (outside boundary polygon)	 (fuera del polígono límite)	 (di luar poligon wates)
+ (dalam poligon batas)	 (inside boundary polygon)	 (dentro del polígono límite)	 (di jero poligon wates)
+Block model di bawah topografi	Block model below topography	Modelo de bloques bajo la topografía	Block model di handapeun topografi
+{} blok · bench {} m	{} blocks · bench {} m	{} bloques · banco {} m	{} blok · bench {} m
+proporsional 4 × 4 kolom (cara GC-Ex)	proportional 4 × 4 columns (GC-Ex method)	proporcional 4 × 4 columnas (método GC-Ex)	proporsional 4 × 4 kolom (cara GC-Ex)
+pusat blok, blok induk dipecah ke sub-blok (cara Surpac)	block centre, parent blocks split into sub-blocks (Surpac method)	centro de bloque, bloques padre divididos en subbloques (método Surpac)	puseur blok, blok indung dibagi jadi sub-blok (cara Surpac)
+permukaan TIN presisi (topografi & desain)	precise TIN surfaces (topography & design)	superficies TIN precisas (topografía y diseño)	permukaan TIN presisi (topografi & desain)
+permukaan TIN presisi (topografi)	precise TIN surface (topography)	superficie TIN precisa (topografía)	permukaan TIN presisi (topografi)
+permukaan raster	raster surfaces	superficies ráster	permukaan raster
+termasuk {} BCM ruang galian di luar block model (waste, SG {})	includes {} BCM of excavation outside the block model (waste, SG {})	incluye {} BCM de excavación fuera del modelo de bloques (estéril, SG {})	kaasup {} BCM rohangan galian di luar block model (waste, SG {})
+{} blok di luar cakupan DTM topografi tidak dilaporkan	{} blocks outside the topography DTM coverage are not reported	{} bloques fuera de la cobertura del DTM de topografía no se informan	{} blok di luar cakupan DTM topografi teu dilaporkeun
+tanpa desain	no design	sin diseño	tanpa desain
+kadar	grade	ley	kadar
+konstanta {}	constant {}	constante {}	konstanta {}
+Laporan block model: {} t ore @ {} g/t · waste {} BCM · SR {} BCM/t ({} ms)	Block model report: {} t ore @ {} g/t · waste {} BCM · SR {} BCM/t ({} ms)	Informe del modelo de bloques: {} t de mineral @ {} g/t · estéril {} BCM · SR {} BCM/t ({} ms)	Laporan block model: {} t ore @ {} g/t · waste {} BCM · SR {} BCM/t ({} ms)
+Laporan block model	Block model report	Informe del modelo de bloques	Laporan block model
+Total ore t @ g/t	Total ore t @ g/t	Mineral total t @ g/t	Total ore t @ g/t
+Logam g	Metal g	Metal g	Logam g
+Block model per bench	Block model per bench	Modelo de bloques por banco	Block model per bench
+Pilih block model di Project Tree → Properti → ▶ Hitung laporan.	Select the block model in the Project Tree → Properties → ▶ Compute report.	Seleccione el modelo de bloques en el Árbol del proyecto → Propiedades → ▶ Calcular informe.	Pilih block model di Project Tree → Properti → ▶ Itung laporan.
+Grade × tonase per periode	Grade × tonnage per period	Ley × tonelaje por periodo	Grade × tonase per période
+{} blok tambang dari cadangan block model · periode dari jadwal otomatis	{} mining blocks from block model reserves · periods from the automatic schedule	{} bloques mineros de las reservas del modelo de bloques · periodos del programa automático	{} blok tambang tina cadangan block model · période tina jadwal otomatis
+rencana	plan	plan	rencana
+Pilih block model → Properti → ▶ Hitung laporan.	Select the block model → Properties → ▶ Compute report.	Seleccione el modelo de bloques → Propiedades → ▶ Calcular informe.	Pilih block model → Properti → ▶ Itung laporan.
+Per periode	Per period	Por periodo	Per période
+Hitung cadangan dari block model dulu (▶ Hitung cadangan), lalu jadwal otomatis.	Compute reserves from the block model first (▶ Calculate reserves), then the automatic schedule.	Primero calcule las reservas del modelo de bloques (▶ Calcular reservas), luego el programa automático.	Itung heula cadangan tina block model (▶ Itung cadangan), tuluy jadwal otomatis.
+Tabel dan total (.csv), format sama dengan Pit Studio HTML.	Table and total (.csv), same format as Pit Studio HTML.	Tabla y total (.csv), mismo formato que Pit Studio HTML.	Tabel jeung total (.csv), format sarua jeung Pit Studio HTML.
+Project baru	New project	Proyecto nuevo	Project anyar
+Buka project (.pit.json)…	Open project (.pit.json)…	Abrir proyecto (.pit.json)…	Buka project (.pit.json)…
+Simpan project (.pit.json)…	Save project (.pit.json)…	Guardar proyecto (.pit.json)…	Simpen project (.pit.json)…
+Project Pit Studio (.pit.json)	Pit Studio project (.pit.json)	Proyecto Pit Studio (.pit.json)	Project Pit Studio (.pit.json)
+Mulai project baru? Data yang belum disimpan hilang.	Start a new project? Unsaved data will be lost.	¿Iniciar un proyecto nuevo? Los datos no guardados se perderán.	Mimitian project anyar? Data nu acan disimpen bakal leungit.
+Pit baru	New pit	Pit nuevo	Pit anyar
+Project baru. Impor topografi lewat File → Impor topografi.	New project. Import topography via File → Import topography.	Proyecto nuevo. Importe la topografía con Archivo → Importar topografía.	Project anyar. Impor topografi ngaliwatan File → Impor topografi.
+Gagal membuka {}: {}\n\nProject yang sedang terbuka tidak diubah.	Could not open {}: {}\n\nThe project currently open was not changed.	No se pudo abrir {}: {}\n\nEl proyecto abierto no se modificó.	Gagal muka {}: {}\n\nProject nu keur dibuka teu dirobah.
+⚠ Gagal membuka {}	⚠ Could not open {}	⚠ No se pudo abrir {}	⚠ Gagal muka {}
+bentuk awal pit	initial pit shape	forma inicial del pit	wangun awal pit
+staging	staging	staging	staging
+catchment	catchment	cuenca	catchment
+ortofoto	orthophoto	ortofoto	ortofoto
+pit shell	pit shell	pit shell	pit shell
+Dibuka: {} · {} topografi	Opened: {} · {} topography	Abierto: {} · {} topografía	Dibuka: {} · {} topografi
+ · tersimpan utuh, dihitung setelah modulnya termigrasi: {}	 · kept intact, computed once its module is migrated: {}	 · conservado íntegro, se calculará cuando su módulo esté migrado: {}	 · disimpen utuh, diitung saatos modulna dipindahkeun: {}
+Disimpan: {}	Saved: {}	Guardado: {}	Disimpen: {}
+Simpan project gagal	Saving the project failed	Error al guardar el proyecto	Nyimpen project gagal
+Project · {} topografi · belum ada blok tambang	Project · {} topography · no mining blocks yet	Proyecto · {} topografía · aún sin bloques de minado	Project · {} topografi · can aya blok tambang
+baru saja	just now	hace un momento	kakara
+{} menit lalu	{} min ago	hace {} min	{} menit ka tukang
+{} jam lalu	{} h ago	hace {} h	{} jam ka tukang
+{} hari lalu	{} days ago	hace {} días	{} poé ka tukang
+Cadangan otomatis	Automatic backups	Copias automáticas	Cadangan otomatis
+Cadangan otomatis…	Automatic backups…	Copias automáticas…	Cadangan otomatis…
+File › 	File › 	Archivo › 	File › 
+{} cadangan terakhir project, dibuat saat Simpan, sebelum membuka project lain, dan otomatis tiap {} menit bila project berubah. Tersimpan di folder {} di samping PitStudio.exe (bukan di berkas project).	Last {} project backups, made on Save, before opening another project, and automatically every {} minutes when the project changes. Stored in the {} folder next to PitStudio.exe (not in the project file).	Últimas {} copias del proyecto, creadas al Guardar, antes de abrir otro proyecto y automáticamente cada {} minutos si el proyecto cambia. Guardadas en la carpeta {} junto a PitStudio.exe (no en el archivo del proyecto).	{} cadangan pamungkas project, dijieun waktu Simpen, saméméh muka project séjén, sarta otomatis unggal {} menit lamun project robah. Disimpen dina folder {} gigireun PitStudio.exe (lain dina berkas project).
+Belum ada cadangan.	No backups yet.	Aún no hay copias.	Can aya cadangan.
+Waktu	Time	Hora	Waktu
+Project	Project	Proyecto	Project
+Sebab	Reason	Motivo	Sabab
+Ukuran	Size	Tamaño	Ukuran
+Pulihkan	Restore	Restaurar	Pulihkeun
+Simpan sebagai .pit.json	Save as .pit.json	Guardar como .pit.json	Simpen jadi .pit.json
+Cadangkan sekarang	Back up now	Copiar ahora	Cadangkeun ayeuna
+Buat cadangan keadaan sekarang	Back up the current state	Crear una copia del estado actual	Jieun cadangan kaayaan ayeuna
+Project masih kosong.	The project is still empty.	El proyecto aún está vacío.	Project masih kosong.
+Tidak ada perubahan sejak cadangan terakhir.	No changes since the last backup.	Sin cambios desde la última copia.	Teu aya parobahan ti saprak cadangan pamungkas.
+Cadangan dibuat.	Backup created.	Copia creada.	Cadangan dijieun.
+Simpan cadangan gagal	Saving the backup failed	Error al guardar la copia	Nyimpen cadangan gagal
+Pulihkan cadangan {}?\nKeadaan sekarang dicadangkan dulu.	Restore the backup from {}?\nThe current state is backed up first.	¿Restaurar la copia de {}?\nEl estado actual se copia primero.	Pulihkeun cadangan {}?\nKaayaan ayeuna dicadangkeun heula.
+galat internal saat membuat pit	internal error while creating the pit	error interno al crear el pit	galat internal nalika nyieun pit
+Membuat pit…	Creating pit…	Creando pit…	Nyieun pit…
+Pit dibuat: {} bench · {} m³ galian · {} ms	Pit created: {} benches · {} m³ excavation · {} ms	Pit creado: {} bancos · {} m³ de excavación · {} ms	Pit dijieun: {} bench · {} m³ galian · {} ms
+⚠ Pit tidak terbentuk: {}	⚠ Pit could not be formed: {}	⚠ No se pudo formar el pit: {}	⚠ Pit teu kabentuk: {}
+Project ini belum punya bentuk awal pit (digitasi / impor batas). Digitasi menyusul di versi native (tahap 8e).	This project has no initial pit shape yet (digitise / import a boundary). Digitising is coming to the native version (stage 8e).	Este proyecto aún no tiene forma inicial de pit (digitalizar / importar límite). La digitalización llegará a la versión nativa (etapa 8e).	Project ieu can boga wangun awal pit (digitasi / impor wates). Digitasi nyusul di vérsi native (tahap 8e).
+Buat pit	Create pit	Crear pit	Jieun pit
+Bentuk awal → bench-bench → permukaan pit & volume (mode dari dasar, tanpa jalan)	Initial shape → benches → pit surface & volume (from-floor mode, no ramps)	Forma inicial → bancos → superficie del pit y volumen (modo desde el fondo, sin rampas)	Wangun awal → bench-bench → permukaan pit & volume (mode ti dasar, tanpa jalan)
+Hapus hasil	Delete result	Borrar resultado	Hapus hasil
+Galian	Excavation	Excavación	Galian
+Bukaan pit	Pit opening	Apertura del pit	Bukaan pit
+Kedalaman	Depth	Profundidad	Jerona
+Lantai	Floor	Piso	Lanté
+Crest teratas	Top crest	Cresta superior	Crest pangluhurna
+Volume per bench	Volume per bench	Volumen por banco	Volume per bench
+Bench (RL)	Bench (RL)	Banco (RL)	Bench (RL)
+Volume m³	Volume m³	Volumen m³	Volume m³
+Kumulatif m³	Cumulative m³	Acumulado m³	Kumulatif m³
+Volume = topografi dikurangi permukaan pit (grid {} m), dibagi per interval tinggi bench dari lantai. Tanpa faktor swell.	Volume = topography minus pit surface ({} m grid), split per bench-height interval from the floor. No swell factor.	Volumen = topografía menos superficie del pit (malla {} m), dividido por intervalo de altura de banco desde el piso. Sin factor de esponjamiento.	Volume = topografi dikurangan permukaan pit (grid {} m), dibagi per interval jangkung bench ti lanté. Tanpa faktor swell.
+Potong string di topografi (hanya bagian galian)	Cut strings at topography (excavated part only)	Cortar strings en la topografía (solo la parte excavada)	Potong string di topografi (ngan bagian galian)
+Tutup string (bench ditutup mengikuti kontur topografi)	Close strings (benches closed along the topography contour)	Cerrar strings (bancos cerrados siguiendo el contorno topográfico)	Tutup string (bench ditutup nuturkeun kontur topografi)
+String pit Surpac (.str)	Pit strings Surpac (.str)	Strings del pit Surpac (.str)	String pit Surpac (.str)
+String pit (.dxf, polyline 3D)	Pit strings (.dxf, 3D polyline)	Strings del pit (.dxf, polilínea 3D)	String pit (.dxf, polyline 3D)
+Permukaan akhir (.dxf 3DFACE)	Final surface (.dxf 3DFACE)	Superficie final (.dxf 3DFACE)	Permukaan ahir (.dxf 3DFACE)
+Tabel volume per bench (.csv)	Volume table per bench (.csv)	Tabla de volumen por banco (.csv)	Tabel volume per bench (.csv)
+⚠ Volume perlu topografi.	⚠ Volume needs a topography.	⚠ El volumen necesita topografía.	⚠ Volume butuh topografi.
+Diekspor: {}	Exported: {}	Exportado: {}	Diékspor: {}
+⚠ Gagal mengekspor: {}	⚠ Export failed: {}	⚠ Error al exportar: {}	⚠ Gagal ngékspor: {}
+Buka project .pit.json dulu (File → Buka project).	Open a .pit.json project first (File → Open project).	Abra primero un proyecto .pit.json (Archivo → Abrir proyecto).	Buka heula project .pit.json (File → Buka project).
+{} bench	{} benches	{} bancos	{} bench
+membuat…	creating…	creando…	nyieun…

@@ -1,0 +1,75 @@
+# Serah terima — migrasi Pit Studio HTML → aplikasi native portabel (16 Des 2026)
+
+Pemilik melanjutkan di sesi Claude lain (akun berbeda). Memori / riwayat sesi lama TIDAK ikut: yang tersisa hanya repo ini.
+Baca berurutan: `CLAUDE.md` (aturan repo) → berkas ini → `pitstudio-rs/MIGRASI.md` (peta tahap + bug HTML) → `pitstudio-rs/README.md`.
+
+## Prompt untuk sesi baru (salin ke sesi Claude Code)
+```
+Lanjutkan migrasi Pit Studio HTML → aplikasi native portabel (Rust + egui 0.38 + wgpu) di repo
+habilabdillah19-gcex/gcex-desktop, branch claude/pitstudio-native-migrasi. Baca dulu CLAUDE.md, lalu
+pitstudio-rs/SERAH_TERIMA_NATIVE.md, pitstudio-rs/MIGRASI.md dan pitstudio-rs/README.md.
+Jawab dalam Bahasa Indonesia. Metode: port JS → Rust dengan semantik JS persis, setiap modul diuji paritas
+terhadap kunci jawaban dari HTML 0.1.39 (Playwright), lalu uji mutasi untuk membuktikan ujinya bisa gagal.
+Urutan tahap berikutnya: 9 (jalan) → 10 → 12 → 13 → 14 → 15 → 16 → 17, plus sisa tahap 8 (8e) dan a52.
+Jangan push ke main / jangan menerbitkan Release sampai seluruh modul termigrasi dan siap dipakai di laptop Windows;
+commit ke branch kerja ini boleh untuk menyimpan kemajuan.
+```
+
+## Keadaan
+- Branch `claude/pitstudio-native-migrasi` (di atas `main` 326688e). **Belum di-merge ke `main`**: CI hanya membangun `main`,
+  jadi branch ini tidak memicu build / Release. Aturan pemilik: merge + Release baru setelah SEMUA tahap selesai.
+- Aplikasi native **0.8.0** (`pitstudio-rs/ps-app/Cargo.toml`). Tahap 1–7 selesai; 8 sebagian; 11 selesai (kecuali jalan luar
+  a15 & staging). Rincian per tahap di `MIGRASI.md`.
+- Perubahan di luar `pitstudio-rs/` (bagian dari migrasi, ikut commit ini): `.github/workflows/build-windows.yml` (langkah
+  *Pit Studio native*: uji paritas + zip portabel), `tools/rilis/kemas_rilis.py` bagian 5 (`psrs_zip`), `.gitignore`
+  (`dist-psrs/`), `README.md`, `docs/PANDUAN_INSTALL.md`. Ingat aturan `CLAUDE.md`: commit yang menyentuh workflow tidak
+  bisa menjadi titik tag Release baru → saat merge ke `main` nanti susulkan commit lain.
+- Seluruh uji lulus: `cargo test --release --locked --offline --workspace` (16 berkas uji). `cargo clippy` hanya lint gaya
+  (negasi perbandingan sengaja dipakai untuk semantik NaN JS).
+
+## Membangun & menguji (kontainer Linux)
+```
+cd pitstudio-rs
+export CARGO_TARGET_DIR=/tmp/psrs-target          # target di luar repo
+cargo test  --release --locked --offline -p ps-core
+cargo build --release --locked --offline -p ps-app                               # Linux (uji headless)
+cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gnu # PitStudio.exe portabel
+```
+- Uji app sungguhan tanpa layar: `xvfb-run -a -s "-screen 0 1600x900x24" alat/jalankan_headless.sh <ps-app> layar.png 25`
+  dengan `PITSTUDIO_PIT=…/k.pit.json PITSTUDIO_BUAT=1 PITSTUDIO_EKSPOR=folder` (berkas ekspor lalu dibandingkan dengan
+  `data/ekspor/keluaran_k.json`). Jangan set `WGPU_BACKEND=gl` di Xvfb (surface gagal); Vulkan lavapipe jalan.
+- Wine di kontainer crash (double free) saat menjalankan exe 0.8.0 — masalah lingkungan; **uji di Windows asli belum
+  dilakukan untuk 0.8.0** (FFI tanggal `GetLocalTime` di `ps-app/src/pit_ui.rs`, dialog simpan, render DX12).
+
+## Membuat kunci jawaban baru dari HTML
+1. `python pitstudio-rs/alat/buat_html_uji.py app-ps/index.html /tmp/ps_T.html` (menambah `window.__T(s)` = eval di
+   lingkup skrip aplikasi; untuk 0.1.39 hasilnya identik dengan berkas yang dipakai merekam semua kunci di `data/`).
+2. `NODE_PATH=$(npm root -g) node pitstudio-rs/data/<kelompok>/ekspor_*.js /tmp/ps_T.html <k.pit.json> <keluaran.json[.gz]>`
+   (`k.pit.json` = `gunzip -k pitstudio-rs/data/proyek/k.pit.json.gz`). Buka project: `setInputFiles('#pjo', …)` lalu
+   tunggu 2,5 s; `$('id')` memakai id TANPA `#`.
+3. Penelusur sumber (jalankan dari `web-src-ps/`): `alat/telusur_panggilan.py <fungsi>` (penutupan panggilan + ukuran per
+   berkas) dan `alat/cari_pembungkus.py <fungsi>` (rantai pembungkus / monkey-patch menurut `URUT` di `bangun_ps.py` —
+   fungsi a5 sering dibungkus a11/a14/a16/a21…; port harus mengikuti rantai ini).
+
+## Catatan semantik JS yang terbukti penting
+- `Math.round` = floor lalu +1 bila pecahan ≥ 0,5 (bukan `floor(x+0.5)`); `toFixed` membulatkan seri (tie) menjauhi nol
+  → `ps_core::js::to_fixed` (format! Rust = half-even, salah). `proyek_pit::r3` masih memakai `format!` (kandidat perbaikan).
+- `Math.exp` di Chromium perekam = dibulatkan benar → `desain::klip::js_exp` (double-double). Trig browser berbeda 1 ulp
+  dari `libm` pada 3–17 % sampel; pada data uji tertutup oleh pembulatan cm Clipper, tetapi risiko untuk data lain.
+- Float32Array → `f32`; `Math.hypot` → `tin::js_hypot`; urutan sisipan objek/Map JS → `IndexMap`.
+
+## Pekerjaan berikutnya (urut)
+1. **Tahap 9 — jalan** (a9 ramps, rampInward, a15 jalan luar + `xrFaces`, a16 smVerify (butuh `__PS3.conn`), a18, a19, a26,
+   a56, a57, a85, a92): paritas demo K `rOn=true` (skenario `jalan` di `data/desain/permukaan_k.json` & `data/ekspor/`
+   sudah tersedia sebagai kunci; `pit_final::buat` sekarang mengabaikan `rOn` dan menambah peringatan ℹ).
+2. **Sisa tahap 8 (8e)**: digitasi bentuk awal, edit, terrace, toptrim, mode topo/top, ≥ 2 area (CAPG/capBuild a14,
+   rlCap per area), modul a17 a20 a21 a65 a66 a77 a79 a83 a105; tugas a52: impor .dxf 3DFACE sebagai topografi.
+3. Tahap 10, 12–17 sesuai `MIGRASI.md`; i18n ikut tiap tahap (`ps-app/src/kamus.tsv`, 4 kolom ID/EN/ES/SU).
+4. Setelah semua: uji menyeluruh di Windows, merge ke `main` mengikuti `CLAUDE.md` (fetch, `gh run list`, `[lompat]`,
+   `kemas_rilis.py --cek`), Release memuat `Pit-Studio-Native-Portabel-<versi>.zip`.
+
+## Keputusan yang menunggu pemilik
+Empat bug HTML ditemukan saat migrasi (tabel di `MIGRASI.md`): tiga terkait penghalusan `smLine` (cincin runtuh,
+daylight hilang dari ekspor) dan volume / garis potong basi setelah smVerify. Versi native mereplikasi perilaku HTML
+demi paritas kecuali volume & garis potong (dihitung dari permukaan akhir). Perbaikan di HTML perlu persetujuan
+pemilik + kasus regresi di `tools/uji/uji_regresi_ps.py` (GAGAL di versi lama, LULUS di versi baru).

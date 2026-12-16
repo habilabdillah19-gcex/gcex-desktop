@@ -1,0 +1,291 @@
+//! Desain → Pit final (tahap 8c) dan jendela Ekspor (tahap 11): "Buat pit" dari bentuk awal project (`base`, mode dari
+//! dasar, tanpa jalan) di thread latar memakai `ps_core::pit_final` (paritas HTML 0.1.39), tampil di 3D (permukaan pit,
+//! topografi terpotong, string bench), KPI & volume per bench, lalu ekspor .str / .dxf / .dxf permukaan / .csv.
+
+use super::*;
+use ps_core::pit_final::PitFinal;
+use std::sync::Mutex;
+
+type Kerja = Arc<Mutex<Option<Result<PitFinal, String>>>>;
+
+pub struct PitUi {
+    pub hasil: Option<Arc<PitFinal>>,
+    pub jalan: Option<Kerja>,
+    pub galat: String,
+    /// opsi ekspor `#xcut` / `#xclose` (bawaan menyala)
+    pub potong: bool,
+    pub tutup: bool,
+    /// kait uji `PITSTUDIO_EKSPOR=folder`: setelah pit jadi, keempat berkas ekspor ditulis ke folder itu
+    pub ekspor_tunda: Option<std::path::PathBuf>,
+}
+
+impl Default for PitUi {
+    fn default() -> Self {
+        PitUi {
+            hasil: None,
+            jalan: None,
+            galat: String::new(),
+            potong: true,
+            tutup: true,
+            ekspor_tunda: std::env::var("PITSTUDIO_EKSPOR").ok().map(Into::into),
+        }
+    }
+}
+
+/// tanggal hari ini: `toLocaleDateString('en-GB')` (dd/mm/yyyy) dan `today()` (yyyymmdd), waktu lokal
+fn tanggal() -> (String, String) {
+    let d = chrono_lokal();
+    (format!("{:02}/{:02}/{}", d.2, d.1, d.0), format!("{}{:02}{:02}", d.0, d.1, d.2))
+}
+
+/// (tahun, bulan, hari) menurut jam lokal komputer (seperti `new Date()` di HTML), tanpa crate tambahan.
+#[cfg(windows)]
+fn chrono_lokal() -> (i64, u32, u32) {
+    #[repr(C)]
+    struct SystemTime([u16; 8]);
+    unsafe extern "system" {
+        fn GetLocalTime(st: *mut SystemTime);
+    }
+    let mut st = SystemTime([0; 8]);
+    // SAFETY: GetLocalTime hanya menulis struktur SYSTEMTIME (8 × WORD) yang kita sediakan.
+    unsafe { GetLocalTime(&mut st) };
+    (i64::from(st.0[0]), u32::from(st.0[1]), u32::from(st.0[3]))
+}
+
+#[cfg(unix)]
+fn chrono_lokal() -> (i64, u32, u32) {
+    unsafe extern "C" {
+        fn time(t: *mut i64) -> i64;
+        fn localtime_r(t: *const i64, tm: *mut i32) -> *mut i32;
+    }
+    // struct tm: 9 × int lalu (glibc) long + pointer → 16 × i64 cukup lapang
+    let mut buf = [0i64; 16];
+    // SAFETY: localtime_r menulis struct tm ke penyangga 128 byte yang disejajarkan 8 byte.
+    let ok = unsafe {
+        let now = time(std::ptr::null_mut());
+        !localtime_r(&now, buf.as_mut_ptr().cast()).is_null()
+    };
+    if !ok {
+        return (1970, 1, 1);
+    }
+    let tm: &[i32] = bytemuck::cast_slice(&buf);
+    (i64::from(tm[5]) + 1900, (tm[4] + 1) as u32, tm[3] as u32)
+}
+
+impl App {
+    /// Mulai "Buat pit" di thread latar.
+    pub(super) fn buat_pit(&mut self) {
+        let Some(pj) = self.pit.clone() else { return };
+        if self.pf.jalan.is_some() {
+            return;
+        }
+        let k: Kerja = Arc::new(Mutex::new(None));
+        let k2 = k.clone();
+        std::thread::spawn(move || {
+            let r = std::panic::catch_unwind(|| ps_core::pit_final::buat(&pj)).unwrap_or_else(|_| Err(t("galat internal saat membuat pit").into()));
+            if let Ok(mut g) = k2.lock() {
+                *g = Some(r);
+            }
+        });
+        self.pf.jalan = Some(k);
+        self.pf.galat.clear();
+        self.pesan = t("Membuat pit…").into();
+    }
+
+    /// Ambil hasil "Buat pit" bila sudah selesai.
+    pub(super) fn cek_pit(&mut self, ctx: &egui::Context) {
+        let Some(k) = &self.pf.jalan else { return };
+        let r = k.lock().ok().and_then(|mut g| g.take());
+        let Some(r) = r else {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            return;
+        };
+        self.pf.jalan = None;
+        match r {
+            Ok(p) => {
+                self.pesan = tr!("Pit dibuat: {} bench · {} m³ galian · {} ms", p.hasil.bench.len(), angka(p.vol.tot, 0), p.ms);
+                self.pf.hasil = Some(Arc::new(p));
+                self.pilih = Pilih::PitFinal;
+                self.kotor = true;
+                if let Some(dir) = self.pf.ekspor_tunda.take() {
+                    self.ekspor_semua(&dir);
+                }
+            }
+            Err(e) => {
+                self.pesan = tr!("⚠ Pit tidak terbentuk: {}", e);
+                self.pf.galat = e;
+            }
+        }
+    }
+
+    /// Hapus hasil pit (tombol "Hapus hasil").
+    pub(super) fn hapus_pit(&mut self) {
+        self.pf.hasil = None;
+        self.pf.galat.clear();
+        self.kotor = true;
+    }
+
+    /// Tambahkan pit (permukaan, topografi terpotong) ke mesh; `true` bila topografi sudah digambar dari hasil pit.
+    pub(super) fn mesh_pit(&self, m: &mut Mesh, o: &[f64; 3]) -> bool {
+        let Some(p) = &self.pf.hasil else { return false };
+        let s = &p.surf.tin;
+        ps_core::tambah_segitiga(m, &p.mesh_pit.x, &p.mesh_pit.y, &p.mesh_pit.z, &p.mesh_pit.t, o, &|z| ps_core::warna_pit(z, s.z0, s.z1));
+        let (mut z0, mut z1) = (f64::MAX, f64::MIN);
+        for q in &p.mesh_topo {
+            for &z in &q.z {
+                z0 = z0.min(z);
+                z1 = z1.max(z);
+            }
+        }
+        for q in &p.mesh_topo {
+            ps_core::tambah_segitiga(m, &q.x, &q.y, &q.z, &q.t, o, &|z| ps_core::warna_topo(z, z0, z1));
+        }
+        !p.mesh_topo.is_empty()
+    }
+
+    /// Garis string pit (crest / toe / lantai / garis potong topo) berwarna, format `impor::vertex_garis`.
+    pub(super) fn garis_pit(&self, v: &mut Vec<f32>, o: [f64; 3]) {
+        let Some(p) = &self.pf.hasil else { return };
+        let rgb = |u: u32| ps_core::hex(u);
+        for s in p.hasil.s.iter().chain(&p.day) {
+            let c = match s.t.as_str() {
+                "crest" => rgb(0x1b2a4e),
+                "toe" => rgb(0x2f6fb5),
+                "floor" => rgb(0xc92a2a),
+                "day" => rgb(0xe8590c),
+                _ => rgb(0x555555),
+            };
+            for w in s.pts.windows(2) {
+                for q in w {
+                    v.extend_from_slice(&[(q[0] - o[0]) as f32, (q[1] - o[1]) as f32, (q[2] - o[2]) as f32]);
+                    v.extend_from_slice(&c);
+                }
+            }
+        }
+    }
+
+    /// Panel Properti → Pit final.
+    pub(super) fn properti_pit_final(&mut self, ui: &mut egui::Ui) {
+        ui.label(tebal(t("Pit final")));
+        ui.add_space(4.0);
+        let ada_base = self.pit.as_ref().is_some_and(|p| p.get("base").is_some_and(|b| !b.is_null()));
+        if !ada_base {
+            ui.label(
+                RichText::new(t("Project ini belum punya bentuk awal pit (digitasi / impor batas). Digitasi menyusul di versi native (tahap 8e)."))
+                    .color(MUT)
+                    .small(),
+            );
+            return;
+        }
+        ui.horizontal(|ui| {
+            let sibuk = self.pf.jalan.is_some();
+            if ui
+                .add_enabled(!sibuk, egui::Button::new(t("Buat pit")))
+                .on_hover_text(t("Bentuk awal → bench-bench → permukaan pit & volume (mode dari dasar, tanpa jalan)"))
+                .clicked()
+            {
+                self.buat_pit();
+            }
+            if sibuk {
+                ui.spinner();
+            } else if self.pf.hasil.is_some() && ui.button(t("Hapus hasil")).clicked() {
+                self.hapus_pit();
+            }
+        });
+        if !self.pf.galat.is_empty() {
+            ui.colored_label(Color32::from_rgb(0xc9, 0x2a, 0x2a), tr!("⚠ {}", self.pf.galat));
+        }
+        let Some(p) = self.pf.hasil.clone() else { return };
+        let ztop = p.hasil.bench.last().map_or(f64::NAN, |b| b.zc);
+        ui.add_space(6.0);
+        egui::Grid::new("pf_kpi").num_columns(2).striped(true).spacing([14.0, 5.0]).show(ui, |ui| {
+            let mut baris = |k: &str, v: String| {
+                ui.label(RichText::new(k).color(MUT));
+                ui.label(v);
+                ui.end_row();
+            };
+            baris(t("Bench"), p.hasil.bench.len().to_string());
+            baris(t("Galian"), tr!("{} m³", angka(p.vol.tot, 0)));
+            baris(t("Bukaan pit"), tr!("{} m²", angka(p.vol.area, 0)));
+            baris(t("Kedalaman"), format!("{} m", angka(ztop - p.hasil.zmin, 1)));
+            baris(t("Lantai"), format!("RL {}", angka(p.hasil.zmin, 1)));
+            baris(t("Crest teratas"), format!("RL {}", angka(ztop, 1)));
+        });
+        for w in &p.hasil.warn {
+            let w = w.trim_start_matches(['⚠', ' ']);
+            let (c, w) = if let Some(x) = w.strip_prefix('ℹ') { (MUT, x.trim()) } else { (Color32::from_rgb(0xb3, 0x5c, 0x00), w) };
+            ui.label(RichText::new(w).color(c).small());
+        }
+        ui.add_space(6.0);
+        egui::CollapsingHeader::new(t("Volume per bench")).default_open(false).show(ui, |ui| {
+            egui::Grid::new("pf_vol").num_columns(3).striped(true).spacing([10.0, 3.0]).show(ui, |ui| {
+                ui.label(RichText::new(t("Bench (RL)")).color(MUT));
+                ui.label(RichText::new(t("Volume m³")).color(MUT));
+                ui.label(RichText::new(t("Kumulatif m³")).color(MUT));
+                ui.end_row();
+                let mut c = 0.0;
+                for r in p.vol.rows.iter().rev() {
+                    c += r.v;
+                    ui.label(format!("{} – {}", angka(r.lo, 1), angka(r.hi, 1)));
+                    ui.label(angka(r.v, 0));
+                    ui.label(angka(c, 0));
+                    ui.end_row();
+                }
+            });
+            ui.label(
+                RichText::new(tr!(
+                    "Volume = topografi dikurangi permukaan pit (grid {} m), dibagi per interval tinggi bench dari lantai. Tanpa faktor swell.",
+                    p.vol.cell
+                ))
+                .color(MUT)
+                .small(),
+            );
+        });
+        ui.add_space(8.0);
+        ui.label(tebal(t("Ekspor")));
+        ui.checkbox(&mut self.pf.potong, t("Potong string di topografi (hanya bagian galian)"));
+        ui.checkbox(&mut self.pf.tutup, t("Tutup string (bench ditutup mengikuti kontur topografi)"));
+        for (i, nm) in
+            [t("String pit Surpac (.str)"), t("String pit (.dxf, polyline 3D)"), t("Permukaan akhir (.dxf 3DFACE)"), t("Tabel volume per bench (.csv)")]
+                .into_iter()
+                .enumerate()
+        {
+            if ui.button(nm).clicked() {
+                self.ekspor(i, None);
+            }
+        }
+    }
+
+    /// Tulis satu berkas ekspor (0 = .str, 1 = .dxf, 2 = .dxf permukaan, 3 = .csv); `dir` = tanpa dialog (kait uji).
+    fn ekspor(&mut self, jenis: usize, dir: Option<&std::path::Path>) {
+        let Some(p) = self.pf.hasil.clone() else { return };
+        if jenis == 3 && p.mesh_topo.is_empty() {
+            self.pesan = t("⚠ Volume perlu topografi.").into();
+            return;
+        }
+        let (tgl, hari) = tanggal();
+        let a = p.awalan();
+        let (nm, isi, ext) = match jenis {
+            0 => (format!("{a}_{hari}.str"), p.teks_str(&tgl, self.pf.potong, self.pf.tutup), "str"),
+            1 => (format!("{a}_string_{hari}.dxf"), p.teks_dxf(self.pf.potong, self.pf.tutup), "dxf"),
+            2 => (format!("{a}_permukaan_akhir_{hari}.dxf"), p.teks_dxf_permukaan(), "dxf"),
+            _ => (format!("{a}_volume_{hari}.csv"), p.teks_csv(), "csv"),
+        };
+        let path = match dir {
+            Some(d) => Some(d.join(&nm)),
+            None => rfd::FileDialog::new().add_filter(ext, &[ext]).set_file_name(&nm).save_file(),
+        };
+        let Some(path) = path else { return };
+        match std::fs::write(&path, isi) {
+            Ok(()) => self.pesan = tr!("Diekspor: {}", path.display()),
+            Err(e) => self.pesan = tr!("⚠ Gagal mengekspor: {}", e),
+        }
+    }
+
+    fn ekspor_semua(&mut self, dir: &std::path::Path) {
+        let _ = std::fs::create_dir_all(dir);
+        for i in 0..4 {
+            self.ekspor(i, Some(dir));
+        }
+    }
+}

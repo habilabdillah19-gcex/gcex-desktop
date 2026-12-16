@@ -835,6 +835,51 @@ jobs:
           if ($j.koordinat_adegan_maks -gt 1000) { throw ("koordinat adegan terlalu besar: " + $j.koordinat_adegan_maks) }
           Write-Host ("OK penampil 3D Qt: " + $j.blok + " blok, baca " + $j.ms_baca + " ms, susun " + $j.ms_susun + " ms")
 
+      # ---------- Pit Studio NATIVE (Rust, PROTOTIPE): uji, bangun, siapkan zip portabel untuk Release ----------
+      # Satu PitStudio.exe tanpa instalasi (pitstudio-rs/). Uji paritas `cargo test` (hasil hitungan identik dengan
+      # Pit Studio HTML) WAJIB lulus sebelum exe dikemas. Seperti penampil 3D Qt, kegagalan di sini TIDAK menahan
+      # Release GC-Ex: zip-nya saja yang tidak terbit (ditandai ::warning::).
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            pitstudio-rs/target
+          key: psrs-${{ runner.os }}-${{ hashFiles('pitstudio-rs/Cargo.lock') }}
+          restore-keys: psrs-${{ runner.os }}-
+      - name: Pit Studio native - uji & bangun exe portabel
+        shell: pwsh
+        working-directory: pitstudio-rs
+        run: |
+          trap {
+            Write-Host ("::warning::Pit Studio native gagal, zip portabel tidak terbit: " + $_.Exception.Message)
+            exit 0
+          }
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo test --release --locked
+          if ($LASTEXITCODE -ne 0) { throw "uji paritas cargo test GAGAL" }
+          cargo build -p ps-app --release --locked
+          if ($LASTEXITCODE -ne 0) { throw "cargo build gagal" }
+          $v = (Select-String -Path ps-app/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $d = "../dist-psrs/Pit-Studio-Native-Portabel-$v"
+          New-Item -ItemType Directory -Force "$d/Legal" | Out-Null
+          Copy-Item target/release/ps-app.exe "$d/PitStudio.exe"
+          Copy-Item BACA_SAYA_PORTABEL.txt "$d/BACA_SAYA.txt"
+          Copy-Item ../legal/SYARAT_PENGGUNAAN.txt, ../legal/PENAFIAN_MEREK.txt "$d/Legal" -ErrorAction SilentlyContinue
+          python lisensi_pihak_ketiga.py "$d/LISENSI_PIHAK_KETIGA.txt"
+          if ($LASTEXITCODE -ne 0) { throw "daftar lisensi pihak ketiga gagal dibuat" }
+          # exe harus benar-benar mandiri: hanya DLL bawaan Windows (tanpa VC++ Redistributable)
+          $dump = Get-ChildItem "C:/Program Files/Microsoft Visual Studio" -Recurse -Filter dumpbin.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1
+          if ($dump) {
+            $dll = & $dump.FullName /dependents "$d/PitStudio.exe" | Select-String '\.dll' | ForEach-Object { $_.Line.Trim() }
+            Write-Host ("DLL: " + ($dll -join ', '))
+            $asing = @($dll | Where-Object { $_ -match '(?i)vcruntime|msvcp|ucrtbase\.dll$' })
+            if ($asing) { throw ("exe butuh runtime VC++: " + ($asing -join ', ')) }
+          }
+          "{0} {1:N1} MB" -f "PitStudio.exe", ((Get-Item "$d/PitStudio.exe").Length / 1MB)
+          exit 0
+
       - name: Kemas & terbitkan GitHub Release
         if: github.ref == 'refs/heads/main'
         shell: pwsh
