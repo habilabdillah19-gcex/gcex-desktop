@@ -886,3 +886,187 @@ pub fn pilih_pickup(p: &[J], s: &str) -> Result<Vec<J>, String> {
     }
     Ok(o)
 }
+
+// ---------------------------------------------------------------- ekspor (`fmChCsv`, Grab / Fitur CSV, `fmStr`)
+
+/// `String(v)` JS untuk nilai JSON (null → "")
+pub fn js_str(v: &J) -> String {
+    match v {
+        J::Null => String::new(),
+        J::Number(n) => crate::bor::js_angka(n.as_f64().unwrap_or(0.0)),
+        J::String(s) => s.clone(),
+        J::Bool(b) => b.to_string(),
+        J::Array(a) => a.iter().map(|x| if x.is_null() { String::new() } else { js_str(x) }).collect::<Vec<_>>().join(","),
+        J::Object(_) => "[object Object]".into(),
+    }
+}
+
+/// `v || ''`
+fn atau_kosong(v: &J) -> String {
+    match v {
+        J::Null | J::Bool(false) => String::new(),
+        J::Number(n) if n.as_f64() == Some(0.0) => String::new(),
+        _ => js_str(v),
+    }
+}
+
+/// `fmQ`
+pub fn fm_q(v: &str) -> String {
+    if v.contains(['"', ',', ';', '\n', '\r']) {
+        format!("\"{}\"", v.replace('"', "\"\""))
+    } else {
+        v.to_string()
+    }
+}
+
+fn els_dari(fm: &J) -> Vec<String> {
+    fm["els"].as_array().map(|a| a.iter().map(js_str).collect()).unwrap_or_default()
+}
+
+fn fx(x: f64, n: usize) -> String {
+    crate::komposit::to_fixed_s(x, n)
+}
+
+fn nilai_unsur(v: &J) -> String {
+    match v.as_f64() {
+        Some(x) if x.is_finite() => crate::bor::js_angka(x),
+        _ => String::new(),
+    }
+}
+
+/// `fmChCsv`: [collar, survey, assay, geologi] (tanpa BOM)
+pub fn ch_csv(fm: &J) -> Option<[String; 4]> {
+    let ff = fm["F"].as_array()?;
+    let ch: Vec<&J> = ff.iter().filter(|f| kunci(f) == "ch").collect();
+    if ch.is_empty() {
+        return None;
+    }
+    let e = els_dari(fm);
+    let mut co = vec!["Holeid,X,Y,Z,Maxdepth,Type,Tanggal,Geolog,Lebar_cm,Lokasi".to_string()];
+    let mut sv = vec!["Holeid,Depth,Dip,Azimuth".to_string()];
+    let mut asy = vec![format!("Holeid,From,To,Sample_ID,{}", e.iter().map(|x| fm_q(x)).collect::<Vec<_>>().join(","))];
+    let mut ge = vec!["Holeid,From,To,Lith,Alt,Deskripsi".to_string()];
+    for f in ch {
+        let p = pts(f);
+        let c = fm_cum(&p);
+        let t = *c.last().unwrap_or(&0.0);
+        let p0 = p[0];
+        let a = &f["a"];
+        let nm = js_str(&f["nm"]);
+        co.push([nm.clone(), fx(p0[0], 3), fx(p0[1], 3), fx(p0[2], 3), fx(t, 3), "CH".into(), atau_kosong(&a["tgl"]), atau_kosong(&a["geolog"]), js_str(&a["lebar"]), atau_kosong(&a["lokasi"])].iter().map(|x| fm_q(x)).collect::<Vec<_>>().join(","));
+        for k in 1..p.len() {
+            let (pa, pb) = (p[k - 1], p[k]);
+            let dh = (pb[0] - pa[0]).hypot(pb[1] - pa[1]);
+            if c[k] - c[k - 1] < 1e-6 {
+                continue;
+            }
+            let az = ((pb[0] - pa[0]).atan2(pb[1] - pa[1]) * 180.0 / std::f64::consts::PI + 360.0) % 360.0;
+            let dip = (pa[2] - pb[2]).atan2(dh) * 180.0 / std::f64::consts::PI;
+            sv.push([fm_q(&nm), fx(c[k - 1], 3), fx(dip, 2), fx(az, 2)].join(","));
+        }
+        for v in f["iv"].as_array().map(|x| x.as_slice()).unwrap_or(&[]) {
+            let (vf, vt) = (v["f"].as_f64().unwrap_or(0.0), v["t"].as_f64().unwrap_or(0.0));
+            let mut r = vec![fm_q(&nm), fx(vf, 3), fx(vt, 3), fm_q(&js_str(&v["sid"]))];
+            r.extend(e.iter().map(|x| nilai_unsur(&v["v"][x.as_str()])));
+            asy.push(r.join(","));
+            let (l, al, d) = (atau_kosong(&v["lith"]), atau_kosong(&v["alt"]), atau_kosong(&v["desc"]));
+            if !l.is_empty() || !al.is_empty() || !d.is_empty() {
+                ge.push([nm.clone(), fx(vf, 3), fx(vt, 3), js_str(&v["lith"]), js_str(&v["alt"]), js_str(&v["desc"])].iter().map(|x| fm_q(x)).collect::<Vec<_>>().join(","));
+            }
+        }
+    }
+    let j = |v: Vec<String>| v.join("\r\n") + "\r\n";
+    Some([j(co), j(sv), j(asy), j(ge)])
+}
+
+/// Grab CSV (`fmxgb`)
+pub fn grab_csv(fm: &J) -> Option<String> {
+    let ff = fm["F"].as_array()?;
+    let g: Vec<&J> = ff.iter().filter(|f| kunci(f) == "grab").collect();
+    if g.is_empty() {
+        return None;
+    }
+    let e = els_dari(fm);
+    let mut o = vec![format!("Sample_ID,X,Y,Z,{},Tanggal,Litologi,Alterasi,Deskripsi", e.iter().map(|x| fm_q(x)).collect::<Vec<_>>().join(","))];
+    for f in g {
+        let p = pts(f)[0];
+        let a = &f["a"];
+        let sid = { let s = atau_kosong(&a["sid"]); if s.is_empty() { js_str(&f["nm"]) } else { s } };
+        let mut r: Vec<String> = [sid, fx(p[0], 3), fx(p[1], 3), fx(p[2], 3)].iter().map(|x| fm_q(x)).collect();
+        r.extend(e.iter().map(|x| { let v = &a["v"][x.as_str()]; if v.is_null() { String::new() } else { js_str(v) } }));
+        r.extend([atau_kosong(&a["tgl"]), atau_kosong(&a["lith"]), atau_kosong(&a["alt"]), atau_kosong(&a["ket"])].iter().map(|x| fm_q(x)));
+        o.push(r.join(","));
+    }
+    Some(o.join("\r\n") + "\r\n")
+}
+
+/// Fitur CSV (`fmxft`)
+pub fn fitur_csv(fm: &J) -> Option<String> {
+    let ff = fm["F"].as_array().filter(|a| !a.is_empty())?;
+    let mut keys: Vec<String> = Vec::new();
+    for f in ff {
+        if let Some(o) = f["a"].as_object() {
+            for k in o.keys() {
+                if k != "v" && k != "pre" && !keys.contains(k) {
+                    keys.push(k.clone());
+                }
+            }
+        }
+    }
+    let mut o = vec![format!("Kategori,ID,Urut,X,Y,Z,{}", keys.iter().map(|x| fm_q(x)).collect::<Vec<_>>().join(","))];
+    for f in ff {
+        let nmk = fmk(&kunci(f)).1;
+        for (i, p) in pts(f).iter().enumerate() {
+            let mut r = vec![nmk.to_string(), js_str(&f["nm"]), (i + 1).to_string(), fx(p[0], 3), fx(p[1], 3), fx(p[2], 3)];
+            r.extend(keys.iter().map(|k| if i > 0 { String::new() } else { js_str(&f["a"][k.as_str()]) }));
+            o.push(r.iter().map(|x| fm_q(x)).collect::<Vec<_>>().join(","));
+        }
+    }
+    Some(o.join("\r\n") + "\r\n")
+}
+
+/// `fmStr`: `judul` = nama project, `tanggal` = "16-Dec-26"
+pub fn fm_str(fm: &J, judul: &str, tanggal: &str) -> Option<String> {
+    let ff = fm["F"].as_array().filter(|a| !a.is_empty())?;
+    let c = |s: String| s.replace(',', " ");
+    let mut o = vec![format!("{},{tanggal},,Ore Works pemetaan lapangan", judul.replace(',', " ")), "0, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000".to_string()];
+    for f in ff {
+        let k = kunci(f);
+        let sn = FMK.iter().position(|x| x.0 == k).map(|i| i + 1).unwrap_or(0);
+        let mut p = pts(f);
+        let cu = fm_cum(&p);
+        if fmk(&k).2 == "poly" && !p.is_empty() {
+            p.push(p[0]);
+        }
+        for (i, q) in p.iter().enumerate() {
+            let d2 = match k.as_str() {
+                "ch" => {
+                    let ci = cu.get(i).copied().unwrap_or(0.0);
+                    f["iv"].as_array().and_then(|a| a.iter().find(|v| (v["f"].as_f64().unwrap_or(f64::NAN) - ci).abs() < 1e-3)).map(|v| atau_kosong(&v["sid"])).unwrap_or_default()
+                }
+                "pol" => fm_code(f),
+                "grab" => atau_kosong(&f["a"]["sid"]),
+                _ => atau_kosong(&f["a"]["jenis"]),
+            };
+            o.push(format!("{sn}, {}, {}, {}, {}, {}", fx(q[1], 3), fx(q[0], 3), fx(q[2], 3), c(js_str(&f["nm"])), c(d2)));
+        }
+        o.push("0, 0.000, 0.000, 0.000,".into());
+    }
+    o.push("0, 0.000, 0.000, 0.000, END".into());
+    Some(o.join("\r\n") + "\r\n")
+}
+
+/// objek dataset `fmChDs` di HTML juga membawa `used` / `warn` kosong (setelah `info`)
+pub fn lengkapi_ds(ds: &mut J) {
+    let Some(o) = ds.as_object_mut() else { return };
+    let mut m = serde_json::Map::new();
+    for (k, v) in std::mem::take(o) {
+        let info = k == "info";
+        m.insert(k, v);
+        if info {
+            m.insert("used".into(), J::Array(vec![]));
+            m.insert("warn".into(), J::Array(vec![]));
+        }
+    }
+    *o = m;
+}

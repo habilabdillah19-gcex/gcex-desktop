@@ -162,3 +162,32 @@ fn pilih_dari_pickup() {
     assert_eq!(id(pilih_pickup(&p, "kode:VN").unwrap()), "2,4,6");
     assert_eq!(pilih_pickup(&p, "9").unwrap_err(), "Nomor 9 tidak ditemukan.");
 }
+
+#[test]
+fn ekspor_seperti_html() {
+    let a: serde_json::Value = serde_json::from_str(&std::fs::read_to_string("tests/fm_acuan_ekspor.json").unwrap()).unwrap();
+    let fm = &a["fm"];
+    let s = |k: &str| a[k].as_str().unwrap().to_string();
+    let ch = oreworks::pemetaan::ch_csv(fm).unwrap();
+    assert_eq!(ch[0], s("co"));
+    assert_eq!(ch[1], s("sv"));
+    assert_eq!(ch[2], s("as"));
+    assert_eq!(ch[3], s("ge"));
+    assert_eq!(oreworks::pemetaan::grab_csv(fm).unwrap(), s("grab"));
+    assert_eq!(oreworks::pemetaan::fitur_csv(fm).unwrap(), s("fitur"));
+    assert_eq!(oreworks::pemetaan::fm_str(fm, "Uji, pemetaan", "16-Dec-26").unwrap(), s("str"));
+    let mut ds = oreworks::kanal::fm_ch_ds(fm, [95.0, 190.0, 40.0]).unwrap();
+    oreworks::pemetaan::lengkapi_ds(&mut ds);
+    fn n(v: &serde_json::Value) -> serde_json::Value {
+        match v {
+            serde_json::Value::Number(x) => serde_json::json!(x.as_f64().unwrap()),
+            serde_json::Value::Array(a) => serde_json::Value::Array(a.iter().map(n).collect()),
+            serde_json::Value::Object(o) => serde_json::Value::Object(o.iter().map(|(k, v)| (k.clone(), n(v))).collect()),
+            x => x.clone(),
+        }
+    }
+    assert_eq!(n(&ds), n(&a["ds"]));
+    assert_eq!(serde_json::to_string(&n(&ds)).unwrap(), serde_json::to_string(&n(&a["ds"])).unwrap(), "urutan kunci");
+    let kosong = serde_json::json!({"F": [], "els": []});
+    assert!(oreworks::pemetaan::ch_csv(&kosong).is_none() && oreworks::pemetaan::fm_str(&kosong, "x", "y").is_none());
+}

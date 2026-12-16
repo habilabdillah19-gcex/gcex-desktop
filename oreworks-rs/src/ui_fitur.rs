@@ -20,6 +20,7 @@ pub enum AksiF {
     Zoom(Vec<usize>),
     Hapus(Vec<usize>),
     GantiLayer(Vec<usize>, String),
+    Ekspor(&'static str),
 }
 
 fn hari_ini() -> String {
@@ -621,6 +622,27 @@ impl App {
                     }
                 });
         }
+        ui.add_space(8.0);
+        ui.label(RichText::new("4 · Ekspor").strong());
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Channel → CSV bor (4 file)").on_hover_text("Format seperti data pemboran: Collar, Survey, Assay, Geologi").clicked() {
+                aksi.push(AksiF::Ekspor("ch"));
+            }
+            if ui.button("Channel → Data bor (dataset)").on_hover_text("Tampilkan channel sebagai lubang di 3D dan pakai di Analisis").clicked() {
+                aksi.push(AksiF::Ekspor("ds"));
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Grab CSV").clicked() {
+                aksi.push(AksiF::Ekspor("grab"));
+            }
+            if ui.button("Fitur CSV").clicked() {
+                aksi.push(AksiF::Ekspor("fitur"));
+            }
+            if ui.button("Semua fitur .str").clicked() {
+                aksi.push(AksiF::Ekspor("str"));
+            }
+        });
     }
 
     pub(crate) fn fm_aksi(&mut self, aksi: Vec<AksiF>) {
@@ -720,6 +742,7 @@ impl App {
                         });
                     }
                 }
+                AksiF::Ekspor(k) => self.fm_ekspor(k),
                 AksiF::GantiLayer(l, v) => {
                     self.fm_ubah(|j| {
                         for i in &l {
@@ -1152,6 +1175,116 @@ impl App {
                     self.fm.pesan_at = format!("{} baris terisi{}", r.0, if r.1.is_empty() { String::new() } else { format!(" · unsur: {}", r.1.join(", ")) });
                 }
             }
+        }
+    }
+}
+
+/// "16-Dec-26" dari "2026-12-16"
+fn tgl_str(iso: &str) -> String {
+    const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let m: usize = iso[5..7].parse().unwrap_or(1);
+    format!("{}-{}-{}", &iso[8..10], M[(m.max(1) - 1).min(11)], &iso[2..4])
+}
+
+impl App {
+    fn fm_tulis(&mut self, dir: Option<&std::path::Path>, nama: &str, isi: &str, bom: bool) -> Option<std::path::PathBuf> {
+        let t = match (dir, std::env::var_os("OW_UJI_EKSPOR")) {
+            (Some(d), _) => Some(d.join(nama)),
+            (None, Some(d)) => Some(std::path::PathBuf::from(d).join(nama)),
+            (None, None) => {
+                let ext = nama.rsplit('.').next().unwrap_or("csv");
+                rfd::FileDialog::new().set_file_name(nama).add_filter(ext, &[ext]).save_file()
+            }
+        }?;
+        let mut b = Vec::new();
+        if bom {
+            b.extend_from_slice("\u{feff}".as_bytes());
+        }
+        b.extend_from_slice(isi.as_bytes());
+        match std::fs::write(&t, b) {
+            Ok(_) => Some(t),
+            Err(e) => {
+                self.fm.dig_pesan = format!("Gagal menyimpan {}: {e}", t.display());
+                None
+            }
+        }
+    }
+
+    /// ekspor pemetaan (`fmxch`, `fmxds`, `fmxgb`, `fmxft`, `fmxstr`)
+    pub(crate) fn fm_ekspor(&mut self, k: &str) {
+        let fm_j = self.fm_json();
+        let iso = crate::ui_impor::waktu_iso();
+        let d = iso[..10].replace('-', "");
+        let info = |t: &str| {
+            if std::env::var_os("OW_UJI_EKSPOR").is_none() {
+                rfd::MessageDialog::new().set_title("Pemetaan").set_description(t).show();
+            }
+        };
+        match k {
+            "ch" => {
+                let Some(r) = fm::ch_csv(&fm_j) else { return info("Belum ada channel.") };
+                let dir = match std::env::var_os("OW_UJI_EKSPOR") {
+                    Some(x) => Some(std::path::PathBuf::from(x)),
+                    None => rfd::FileDialog::new().set_title("Folder tujuan 4 file CSV channel").pick_folder(),
+                };
+                let Some(dir) = dir else { return };
+                let mut n = 0;
+                for (nm, isi) in ["Collar", "Survey", "Assay", "Geologi"].iter().zip(r.iter()) {
+                    if self.fm_tulis(Some(&dir), &format!("Channel_{nm}_{d}.csv"), isi, true).is_some() {
+                        n += 1;
+                    }
+                }
+                self.pesan = format!("{n} file CSV channel disimpan di {}", dir.display());
+            }
+            "grab" => {
+                let Some(t) = fm::grab_csv(&fm_j) else { return info("Belum ada grab sample.") };
+                if let Some(p) = self.fm_tulis(None, &format!("Grab_sample_{d}.csv"), &t, true) {
+                    self.pesan = format!("Diekspor: {}", p.display());
+                }
+            }
+            "fitur" => {
+                let Some(t) = fm::fitur_csv(&fm_j) else { return info("Belum ada fitur.") };
+                if let Some(p) = self.fm_tulis(None, &format!("Fitur_pemetaan_{d}.csv"), &t, true) {
+                    self.pesan = format!("Diekspor: {}", p.display());
+                }
+            }
+            "str" => {
+                let judul = self.proj.as_ref().map(|p| p.nama.clone()).filter(|x| !x.is_empty()).unwrap_or_else(|| "pemetaan".into());
+                let Some(t) = fm::fm_str(&fm_j, &judul, &tgl_str(&iso)) else { return info("Belum ada fitur.") };
+                if let Some(p) = self.fm_tulis(None, &format!("Pemetaan_{d}.str"), &t, false) {
+                    self.pesan = format!("Diekspor: {}", p.display());
+                }
+            }
+            "ds" => {
+                let Some(p) = self.proj.as_ref() else { return };
+                let Some(mut j) = oreworks::kanal::fm_ch_ds(&fm_j, p.origin) else { return info("Belum ada channel ber-interval.") };
+                fm::lengkapi_ds(&mut j);
+                let n = j["holes"].as_array().map(|a| a.len()).unwrap_or(0);
+                let nd = self.tersimpan.n_dataset;
+                let p = std::sync::Arc::make_mut(self.proj.as_mut().unwrap());
+                let mut ds = oreworks::model::dataset_dari(&oreworks::format::V::dari_json(&j), p.origin);
+                ds.baru = Some(std::sync::Arc::new(j));
+                let i = match p.dataset.iter().position(|d| d.pemetaan) {
+                    Some(i) => {
+                        ds.on = p.dataset[i].on;
+                        p.dataset[i] = ds;
+                        if i < nd {
+                            self.ds_ganti.insert(i);
+                        }
+                        i
+                    }
+                    None => {
+                        p.dataset.push(ds);
+                        p.dataset.len() - 1
+                    }
+                };
+                self.on.insert(Kunci::Dataset(i), true);
+                self.item.remove(&Kunci::Dataset(i));
+                self.kotor = true;
+                info(&format!("{n} channel masuk ke Data bor sebagai \"Channel sampling (pemetaan)\". Ikut dihitung di Analisis, Peta level, Profil vertikal dan penampang. Kirim ulang setelah mengubah data channel."));
+                self.pesan = format!("{n} channel → dataset \"Channel sampling (pemetaan)\"");
+            }
+            _ => {}
         }
     }
 }
