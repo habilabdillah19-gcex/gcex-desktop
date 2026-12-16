@@ -658,6 +658,10 @@ pub struct SetKampanye {
     pub cw_kls: Vec<f64>,
     /// objek `cw` asli (string seperti diketik di HTML: cut, len, kls, kol, ...)
     pub cw_json: serde_json::Value,
+    /// kolom collar untuk mode warna "kol" (`KP.cw.kol`)
+    pub cw_kol: String,
+    /// nilai unik kolom itu di semua lubang, urut alami (`kolNilai`; diisi aplikasi lewat `kol_nilai`)
+    pub kol_nilai: Vec<String>,
 }
 
 /// `CW0()` HTML
@@ -726,6 +730,8 @@ impl SetKampanye {
             cw_st_avg: false,
             cw_kls: Vec::new(),
             cw_json,
+            cw_kol: String::new(),
+            kol_nilai: Vec::new(),
         };
         s.urai_cw();
         s
@@ -749,6 +755,60 @@ impl SetKampanye {
         self.cw_len = a("len").filter(|x| *x > 0.0).unwrap_or(0.0);
         self.cw_st_avg = t("st") == "avg";
         self.cw_kls = kls;
+        self.cw_kol = t("kol");
+    }
+
+    /// `kolNilai`: nilai unik kolom collar `cw_kol` di lubang `hs`, urut alami.
+    pub fn hitung_kol_nilai<'a>(&self, hs: impl Iterator<Item = &'a Lubang>) -> Vec<String> {
+        let mut v: Vec<String> = Vec::new();
+        let mut ada = HashSet::new();
+        for h in hs {
+            if let Some((_, x)) = h.cx.iter().find(|(k, _)| *k == self.cw_kol) {
+                if !x.is_empty() && ada.insert(x.clone()) {
+                    v.push(x.clone());
+                }
+            }
+        }
+        v.sort_by(|a, b| crate::tabel_bor::banding_alami(a, b));
+        v
+    }
+
+    /// `legItems` untuk mode selain kampanye: (warna, label).
+    pub fn item_legenda(&self) -> Vec<([u8; 3], String)> {
+        let f = |v: f64| {
+            let s = format!("{}", format!("{:.*e}", 2, v).parse::<f64>().unwrap_or(v));
+            s.replace('.', ",")
+        };
+        match self.cw_m.as_str() {
+            "ore" => vec![(hx("#2e7d32"), "ada ore".into()), (hx("#9e9e9e"), "tanpa ore".into())],
+            "kadar" => {
+                let b = if self.cw_kls.is_empty() { vec![self.cw_cut] } else { self.cw_kls.clone() };
+                let mut r: Vec<([u8; 3], String)> = (0..=b.len())
+                    .map(|i| {
+                        let t = if i == 0 {
+                            format!("< {}", f(b[0]))
+                        } else if i == b.len() {
+                            format!("≥ {}", f(b[i - 1]))
+                        } else {
+                            format!("{} – {}", f(b[i - 1]), f(b[i]))
+                        };
+                        (hx(warna_kelas(i, b.len())), t)
+                    })
+                    .collect();
+                r.push((hx("#e0e0e0"), "tanpa data".into()));
+                r
+            }
+            "kol" => {
+                let v = &self.kol_nilai;
+                let mut r: Vec<([u8; 3], String)> = v.iter().take(12).enumerate().map(|(i, x)| (hx(PAL_KP[i % PAL_KP.len()]), x.clone())).collect();
+                if v.len() > 12 {
+                    r.push((hx("#8c8c8c"), format!("lainnya ({})", v.len() - 12)));
+                }
+                r.push((hx("#bdbdbd"), "kosong".into()));
+                r
+            }
+            _ => Vec::new(),
+        }
     }
 
     /// objek bagian `kampanye` HTML (`{list, atur, cw, n}`)
@@ -828,16 +888,12 @@ impl SetKampanye {
                 }
                 let b = if self.cw_kls.is_empty() { vec![self.cw_cut] } else { self.cw_kls.clone() };
                 let i = b.iter().filter(|&&x| v >= x).count();
-                const RAMP: [&str; 7] = ["#9e9e9e", "#42a5f5", "#66bb6a", "#fdd835", "#fb8c00", "#e53935", "#ad1457"];
-                let nb = b.len();
-                hx(if i == 0 {
-                    RAMP[0]
-                } else if nb == 1 {
-                    RAMP[5]
-                } else {
-                    RAMP[1 + ((i - 1) as f64 * 5.0 / (nb - 1) as f64).round() as usize]
-                })
+                hx(warna_kelas(i, b.len()))
             }
+            "kol" => match h.cx.iter().find(|(k, _)| *k == self.cw_kol).map(|(_, v)| v).filter(|v| !v.is_empty()) {
+                None => hx("#bdbdbd"),
+                Some(v) => hx(PAL_KP[self.kol_nilai.iter().position(|x| x == v).unwrap_or(0) % PAL_KP.len()]),
+            },
             _ => {
                 for (i, c) in self.list.iter().enumerate().rev() {
                     if on.get(i).copied().unwrap_or(c.on) && c.turunan() && self.anggota(c, h, 0) {
@@ -853,9 +909,78 @@ impl SetKampanye {
         match self.cw_m.as_str() {
             "ore" => format!("Collar: intercept ore (Au ≥ {}{})", self.cw_cut, if self.cw_len > 0.0 { format!(", ≥ {} m", self.cw_len) } else { String::new() }),
             "kadar" => format!("Collar: Au {} per lubang", if self.cw_st_avg { "rata-rata" } else { "maksimum" }),
+            "kol" => format!("Collar: {}", if self.cw_kol.is_empty() { "(pilih kolom)" } else { &self.cw_kol }),
             _ => "Collar: kampanye".into(),
         }
     }
+}
+
+/// `PAL` kampanye HTML
+pub const PAL_KP: [&str; 12] = ["#1e88e5", "#e53935", "#43a047", "#fb8c00", "#8e24aa", "#00acc1", "#6d4c41", "#d81b60", "#7cb342", "#3949ab", "#f4511e", "#546e7a"];
+
+/// `wKls(i, nb)`: warna kelas kadar collar
+fn warna_kelas(i: usize, nb: usize) -> &'static str {
+    const RAMP: [&str; 7] = ["#9e9e9e", "#42a5f5", "#66bb6a", "#fdd835", "#fb8c00", "#e53935", "#ad1457"];
+    if i == 0 {
+        RAMP[0]
+    } else if nb == 1 {
+        RAMP[5]
+    } else {
+        RAMP[1 + ((i - 1) as f64 * 5.0 / (nb - 1) as f64).round() as usize]
+    }
+}
+
+/// `kolDaftar`: nama kolom collar tambahan di lubang `hs` (urutan pertama muncul).
+pub fn kolom_collar<'a>(hs: impl Iterator<Item = &'a Lubang>) -> Vec<String> {
+    let mut v: Vec<String> = Vec::new();
+    for h in hs {
+        for (k, _) in &h.cx {
+            if !v.contains(k) {
+                v.push(k.clone());
+            }
+        }
+    }
+    v
+}
+
+/// `pindah(H, c)` pada satu lubang: `kp` = (id, jenis) kampanye dasar tujuan; `None` = lepas dari
+/// kampanye (`delete h.kp`, saat kampanye dihapus). Jenis GC / EKS ikut kampanye kecuali channel (CH).
+pub fn pindah_lubang(h: &mut Lubang, kp: Option<(&str, &str)>) {
+    match kp {
+        Some((id, jenis)) => {
+            h.kp = Some(id.into());
+            if h.src != "CH" {
+                h.src = if jenis == "EKS" { "EKS" } else { "GC" }.into();
+            }
+        }
+        None => h.kp = None,
+    }
+}
+
+/// `pindah` pada objek dataset HTML (`holes[]`): mengubah lubang yang Hole_ID-nya ada di `ids`.
+/// Mengembalikan jumlah lubang yang diubah.
+pub fn pindah_json(dsj: &mut serde_json::Value, ids: &HashSet<String>, kp: Option<(&str, &str)>) -> usize {
+    let Some(hs) = dsj.get_mut("holes").and_then(|v| v.as_array_mut()) else { return 0 };
+    let mut n = 0;
+    for h in hs {
+        let Some(o) = h.as_object_mut() else { continue };
+        if !o.get("id").and_then(|v| v.as_str()).is_some_and(|id| ids.contains(id)) {
+            continue;
+        }
+        n += 1;
+        match kp {
+            Some((id, jenis)) => {
+                o.insert("kp".into(), id.into());
+                if o.get("src").and_then(|v| v.as_str()) != Some("CH") {
+                    o.insert("src".into(), (if jenis == "EKS" { "EKS" } else { "GC" }).into());
+                }
+            }
+            None => {
+                o.remove("kp");
+            }
+        }
+    }
+    n
 }
 
 pub struct StatLubang {

@@ -451,9 +451,10 @@ impl App {
                     swatch(ui, Color32::from_rgb(158, 158, 158), "GC < 0,1 / tanpa assay");
                     let kp = &lap.kampanye;
                     sub(ui, &kp.judul_warna());
-                    if kp.cw_m == "ore" {
-                        swatch(ui, Color32::from_rgb(0x2e, 0x7d, 0x32), "ada intercept ore");
-                        swatch(ui, Color32::from_rgb(0x9e, 0x9e, 0x9e), "tanpa ore");
+                    if kp.cw_m != "kp" {
+                        for (c, t) in kp.item_legenda() {
+                            swatch(ui, c32(c), &t);
+                        }
                     } else {
                         for (i, c) in kp.list.iter().enumerate() {
                             if self.kp_on.get(i).copied().unwrap_or(false) {

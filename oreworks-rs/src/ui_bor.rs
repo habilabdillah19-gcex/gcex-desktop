@@ -53,6 +53,8 @@ pub struct DialogBor {
     kp: Option<String>,
     proses: bool,
     hasil: Vec<(bool, String)>,
+    /// lubang impor terakhir yang tidak dikenali kampanyenya (`KP.akhir`): (indeks dataset, Hole_ID)
+    pub(crate) kp_tak: Vec<(usize, String)>,
     pub(crate) kolom: Option<DialogKolom>,
 }
 
@@ -163,6 +165,7 @@ impl App {
         let mut pilih: Option<usize> = None;
         let mut proses = false;
         let mut kolom: Option<usize> = None;
+        let mut pindah_tak = false;
         let mut periksa: Option<Option<usize>> = None;
         let mut lepas = false;
         let mut au_ubah = false;
@@ -308,12 +311,18 @@ impl App {
                 let c = if *ok { tema::TEKS } else { egui::Color32::from_rgb(0xc6, 0x28, 0x28) };
                 ui.label(egui::RichText::new(t).color(c));
             }
+            if !self.bor.kp_tak.is_empty() && ui.button(format!("Pindahkan {} lubang tak dikenali ke…", oreworks::fmt_ribu(self.bor.kp_tak.len()))).clicked() {
+                pindah_tak = true;
+            }
         });
         if !buka {
             self.bor.buka = false;
         }
         if lepas || au_ubah {
             self.cek_slot_bor();
+        }
+        if pindah_tak {
+            self.buka_pindah(self.bor.kp_tak.clone(), String::new());
         }
         if let Some(i) = kolom {
             if let Some(s) = &self.bor.slot[i] {
@@ -448,6 +457,7 @@ impl App {
             }
             self.fm_tunda.push((ch.fitur, ch.els));
         }
+        self.bor.kp_tak.clear();
         if r.n_lubang > 0 || r.n_geo > 0 {
             let mut ds = dataset_dari(&V::dari_json(&r.simpan), p.origin);
             let nm = ds.nm.clone();
@@ -456,6 +466,8 @@ impl App {
             let i = p.dataset.len() - 1;
             self.on.insert(Kunci::Dataset(i), true);
             pilih = Some(i);
+            let ada: std::collections::HashSet<&str> = p.dataset[i].lubang.iter().map(|l| l.id.as_str()).collect();
+            self.bor.kp_tak = r.tak.iter().filter(|t| ada.contains(t.as_str())).map(|t| (i, t.clone())).collect();
             out.insert(0, (true, format!("Dataset \"{nm}\": {} lubang", oreworks::fmt_ribu(r.n_lubang))));
         }
         for c in &r.kp_baru {

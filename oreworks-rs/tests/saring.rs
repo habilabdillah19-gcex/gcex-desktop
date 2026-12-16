@@ -92,6 +92,7 @@ fn ke_lubang(l: &[(String, String, Option<String>, Vec<i64>, Vec<f64>)]) -> Vec<
             au: au.clone(),
             kp: kp.clone(),
             collar_rl: p[2] as f64 / 10.0,
+            cx: Vec::new(),
         })
         .collect()
 }

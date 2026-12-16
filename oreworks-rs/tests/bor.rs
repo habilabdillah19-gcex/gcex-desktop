@@ -181,7 +181,7 @@ fn kp_bawaan(pil: Option<&str>, atur: Vec<(String, String)>) -> KpKonteks {
 fn cek_kp(files: &[Berkas], kp: &mut KpKonteks, pesan: &str, harap: &[(&str, &str, Option<&str>)], baru: &[(&str, &str, &str)], n: u64) {
     let (d, _) = ds_build(files, "uji", "upsert", "auto", None, &HashMap::new());
     let mut holes = d["holes"].as_array().unwrap().clone();
-    let (m, b) = kp_impor(&mut holes, kp);
+    let (m, b, _) = kp_impor(&mut holes, kp);
     assert_eq!(m, pesan);
     let dapat: Vec<(String, String, Option<String>)> =
         holes.iter().map(|h| (h["id"].as_str().unwrap().into(), h["src"].as_str().unwrap().into(), h.get("kp").and_then(|v| v.as_str()).map(str::to_string))).collect();

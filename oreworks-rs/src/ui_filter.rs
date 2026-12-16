@@ -14,7 +14,9 @@ pub enum DialogKp {
     Baru { nm: String, jenis: String },
     Ubah { i: usize, nm: String, jenis: String },
     Gabung { pilih: Vec<bool>, nm: String },
-    Aturan { teks: String },
+    Aturan { teks: String, terapkan: bool },
+    /// `kpPindahDlg`: lubang (indeks dataset, Hole_ID), keterangan, kampanye tujuan ("+" = baru)
+    Pindah { h: Vec<(usize, String)>, ket: String, pil: String, nm: String, jenis: String },
     Turunan { nm: String, par: Vec<String>, n: usize },
     Beku { i: usize },
     Hapus { i: usize },
@@ -79,6 +81,13 @@ impl App {
         let hs: Vec<&Lubang> = p.dataset.iter().filter(|d| !d.pemetaan).flat_map(|d| d.lubang.iter()).collect();
         self.kp_jumlah = kp.list.iter().map(|c| hs.iter().filter(|h| kp.anggota(c, h, 0)).count()).collect();
         self.flt.hitung = None;
+        // nilai unik kolom collar (mode warna "kol"); proyek hanya disalin bila berubah
+        let kv = if kp.cw_m == "kol" { kp.hitung_kol_nilai(self.semua_lubang().into_iter()) } else { Vec::new() };
+        if kv != kp.kol_nilai {
+            if let Some(k) = self.kp_mut() {
+                k.kol_nilai = kv;
+            }
+        }
     }
 
     /// Perubahan kampanye: tandai, hitung ulang, bangun ulang lubang.
@@ -92,6 +101,77 @@ impl App {
     fn kp_mut(&mut self) -> Option<&mut oreworks::lapangan::SetKampanye> {
         let p = self.proj.as_mut()?;
         Some(&mut Arc::make_mut(p).lap.kampanye)
+    }
+
+    /// `semua()` dengan indeks dataset: lubang aktif (bukan pemetaan) dari dataset yang menyala.
+    fn lubang_aktif_ds(&self) -> Vec<(&Lubang, usize)> {
+        let Some(p) = &self.proj else { return Vec::new() };
+        oreworks::ekspor::lubang_aktif(p, &|i| !p.dataset[i].pemetaan && self.on.get(&Kunci::Dataset(i)).copied().unwrap_or(true))
+    }
+
+    /// `anggotaList(c)` sebagai (indeks dataset, Hole_ID)
+    fn anggota_ds(&self, i: usize) -> Vec<(usize, String)> {
+        let Some(p) = &self.proj else { return Vec::new() };
+        let kp = &p.lap.kampanye;
+        let Some(c) = kp.list.get(i) else { return Vec::new() };
+        self.lubang_aktif_ds().into_iter().filter(|(h, _)| kp.anggota(c, h, 0)).map(|(h, d)| (d, h.id.clone())).collect()
+    }
+
+    /// Objek dataset HTML ke-i: hasil impor / bangun ulang yang belum disimpan, atau dari berkas.
+    pub(crate) fn json_dataset(&self, i: usize, cache: &mut Option<Option<oreworks::format::Mentah>>) -> Option<serde_json::Value> {
+        let d = self.proj.as_ref()?.dataset.get(i)?;
+        if let Some(b) = &d.baru {
+            return Some((**b).clone());
+        }
+        let m = cache.get_or_insert_with(|| self.path.as_ref().or(self.asal_sementara.as_ref()).and_then(|p| oreworks::format::baca_owproj(p).ok()));
+        m.as_ref()?.bagian.get("dataset")?.items().get(i).map(oreworks::format::V::ke_json)
+    }
+
+    /// `pindah(H, c)`: ubah `kp` / `src` lubang di model dan di objek dataset (disimpan sebagai
+    /// ganti item dataset). `kp` = None: lepas dari kampanye (`delete h.kp`).
+    pub(crate) fn pindah_ke(&mut self, h: &[(usize, String)], kp: Option<(&str, &str)>) {
+        let mut per: std::collections::BTreeMap<usize, std::collections::HashSet<String>> = Default::default();
+        for (i, id) in h {
+            per.entry(*i).or_default().insert(id.clone());
+        }
+        let mut cache = None;
+        let mut js: Vec<(usize, Option<serde_json::Value>)> = Vec::new();
+        for &i in per.keys() {
+            js.push((i, self.json_dataset(i, &mut cache)));
+        }
+        let nd = self.tersimpan.n_dataset;
+        let Some(arc) = self.proj.as_mut() else { return };
+        let p = Arc::make_mut(arc);
+        for (i, j) in js {
+            let ids = &per[&i];
+            let Some(d) = p.dataset.get_mut(i) else { continue };
+            d.versi += 1;
+            for l in d.lubang.iter_mut().filter(|l| ids.contains(&l.id)) {
+                oreworks::lapangan::pindah_lubang(l, kp);
+            }
+            if let Some(mut j) = j {
+                oreworks::lapangan::pindah_json(&mut j, ids, kp);
+                d.baru = Some(Arc::new(j));
+                if i < nd {
+                    self.ds_ganti.insert(i);
+                }
+            }
+        }
+        self.kotor = true;
+    }
+
+    /// `kpPindahDlg(H, ket)`
+    pub(crate) fn buka_pindah(&mut self, h: Vec<(usize, String)>, ket: String) {
+        if h.is_empty() {
+            return;
+        }
+        let ket = if ket.is_empty() {
+            let c: Vec<&str> = h.iter().take(6).map(|x| x.1.as_str()).collect();
+            format!("Lubang: {}{}", c.join(", "), if h.len() > 6 { " …" } else { "" })
+        } else {
+            ket
+        };
+        self.flt.dlg = Some(DialogKp::Pindah { h, ket, pil: "gc".into(), nm: String::new(), jenis: "GC".into() });
     }
 
     /// `baru(nm, jenis)`: kampanye dasar (nama sama = kampanye yang ada).
@@ -702,7 +782,7 @@ impl App {
                 }
                 if ui.button("Aturan awalan…").on_hover_text("Awalan Hole ID → kampanye, dipakai saat impor").clicked() {
                     let t = kp.atur.iter().map(|(aw, k)| format!("{aw} = {}", kp.get(k).map(|c| c.nm.as_str()).unwrap_or(""))).collect::<Vec<_>>().join("\n");
-                    self.flt.dlg = Some(DialogKp::Aturan { teks: t });
+                    self.flt.dlg = Some(DialogKp::Aturan { teks: t, terapkan: false });
                 }
                 if ui.add_enabled(kp.list.len() >= 2, egui::Button::new("Gabung (merge)…")).on_hover_text("Set gabungan beberapa kampanye (tautan)").clicked() {
                     self.flt.dlg = Some(DialogKp::Gabung { pilih: vec![false; kp.list.len()], nm: String::new() });
@@ -723,10 +803,9 @@ impl App {
             ui.horizontal(|ui| {
                 ui.label("Warnai menurut");
                 egui::ComboBox::from_id_salt("kpcm").width(220.0).selected_text(nm_m(&m)).show_ui(ui, |ui| {
-                    for v in ["kp", "ore", "kadar"] {
+                    for v in ["kp", "ore", "kadar", "kol"] {
                         ui.selectable_value(&mut m, v.to_string(), nm_m(v));
                     }
-                    ui.add_enabled(false, egui::Button::new("Kolom collar")).on_disabled_hover_text("Kolom tambahan file collar belum dimuat di versi portable (tahap 5c-2)");
                 });
             });
             cw["m"] = m.clone().into();
@@ -762,6 +841,27 @@ impl App {
                         isian(&mut cw, ui, "kls", 160.0, "mis. 0,5 ; 1 ; 3");
                     });
                     ui.label(RichText::new("Unsur Au.").small().color(crate::tema::REDUP));
+                }
+                "kol" => {
+                    let daftar = oreworks::lapangan::kolom_collar(self.semua_lubang().into_iter());
+                    let mut kol = cw_s(&cw, "kol");
+                    // `ev('kpkol')`: kolom tersimpan yang tidak ada → kolom pertama
+                    if !daftar.contains(&kol) {
+                        kol = daftar.first().cloned().unwrap_or_default();
+                    }
+                    ui.horizontal(|ui| {
+                        ui.label("Kolom");
+                        if daftar.is_empty() {
+                            ui.label(RichText::new("(tidak ada kolom tambahan di file collar)").color(crate::tema::REDUP));
+                        } else {
+                            egui::ComboBox::from_id_salt("kpkol").width(200.0).selected_text(kol.clone()).show_ui(ui, |ui| {
+                                for k in &daftar {
+                                    ui.selectable_value(&mut kol, k.clone(), k);
+                                }
+                            });
+                        }
+                    });
+                    cw["kol"] = kol.into();
                 }
                 _ => {
                     ui.label(RichText::new("Warna tiap kampanye diatur di daftar di atas.").small().color(crate::tema::REDUP));
@@ -803,10 +903,9 @@ impl App {
                 _ => DialogKp::Hapus { i },
             });
         }
-        self.dialog_kp(ctx);
     }
 
-    fn dialog_kp(&mut self, ctx: &egui::Context) {
+    pub(crate) fn dialog_kp(&mut self, ctx: &egui::Context) {
         let Some(mut d) = self.flt.dlg.take() else { return };
         let Some(p) = self.proj.clone() else { return };
         let kp = &p.lap.kampanye;
@@ -817,6 +916,7 @@ impl App {
             DialogKp::Ubah { .. } => "Kampanye",
             DialogKp::Gabung { .. } => "Gabung kampanye (merge)",
             DialogKp::Aturan { .. } => "Aturan awalan Hole ID",
+            DialogKp::Pindah { .. } => "Pindahkan lubang ke kampanye",
             DialogKp::Turunan { .. } => "Jadikan kampanye baru",
             DialogKp::Beku { .. } => "Bekukan kampanye",
             DialogKp::Hapus { .. } => "Hapus kampanye",
@@ -852,11 +952,7 @@ impl App {
                     });
                     let c = &kp.list[*i];
                     if !c.turunan() {
-                        let ada = self.kp_jumlah.get(*i).copied().unwrap_or(0);
-                        ui.add_enabled_ui(ada == 0, |ui| jenis_ui(ui, jenis));
-                        if ada > 0 {
-                            ui.label(RichText::new("Jenis kampanye berisi lubang belum bisa diubah di versi portable (memindah jenis lubang).").small().color(crate::tema::REDUP));
-                        }
+                        jenis_ui(ui, jenis);
                     }
                 }
                 DialogKp::Gabung { pilih, nm } => {
@@ -870,9 +966,32 @@ impl App {
                         ui.add(egui::TextEdit::singleline(nm).hint_text("mis. Semua RC + DDH"));
                     });
                 }
-                DialogKp::Aturan { teks } => {
+                DialogKp::Aturan { teks, terapkan } => {
                     ui.label(RichText::new("Satu baris per aturan: AWALAN = Nama kampanye. Dipakai saat impor bila file collar tidak punya kolom Campaign. Kampanye yang belum ada dibuat otomatis.").small().color(crate::tema::REDUP));
                     ui.add(egui::TextEdit::multiline(teks).desired_rows(6).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace).hint_text("PDH = Eksplorasi\nGC = GC\nRC26 = RC 2026"));
+                    ui.checkbox(terapkan, "Terapkan juga ke data yang sudah ada");
+                }
+                DialogKp::Pindah { h, ket, pil, nm, jenis } => {
+                    lbl = "Pindahkan";
+                    ui.label(RichText::new(format!("{} lubang · {}", fn_(h.len()), ket)).small().color(crate::tema::REDUP));
+                    let dasar: Vec<&Kampanye> = kp.list.iter().filter(|c| !c.turunan()).collect();
+                    let nm_pil = if pil == "+" { "+ Kampanye baru…".to_string() } else { kp.get(pil).map(|c| c.nm.clone()).unwrap_or_default() };
+                    ui.horizontal(|ui| {
+                        ui.label("Kampanye");
+                        egui::ComboBox::from_id_salt("kppd").width(240.0).selected_text(nm_pil).show_ui(ui, |ui| {
+                            for c in &dasar {
+                                ui.selectable_value(pil, c.id.clone(), &c.nm);
+                            }
+                            ui.selectable_value(pil, "+".to_string(), "+ Kampanye baru…");
+                        });
+                    });
+                    if pil == "+" {
+                        ui.horizontal(|ui| {
+                            ui.label("Nama");
+                            ui.text_edit_singleline(nm);
+                        });
+                        jenis_ui(ui, jenis);
+                    }
                 }
                 DialogKp::Turunan { nm, par, n } => {
                     lbl = "Buat kampanye";
@@ -932,11 +1051,19 @@ impl App {
                     self.flt.dlg = Some(DialogKp::Ubah { i, nm, jenis });
                     return false;
                 }
+                let mut pindah = false;
                 if let Some(k) = self.kp_mut() {
                     k.list[i].nm = nm.trim().into();
-                    if !k.list[i].turunan() {
-                        k.list[i].jenis = jenis;
+                    if !k.list[i].turunan() && k.list[i].jenis != jenis {
+                        k.list[i].jenis = jenis.clone();
+                        pindah = true;
                     }
+                }
+                if pindah {
+                    // jenis lubang anggota ikut berubah (`pindah(anggotaList(c), c)`)
+                    let h = self.anggota_ds(i);
+                    let id = self.proj.as_ref().map(|p| p.lap.kampanye.list[i].id.clone()).unwrap_or_default();
+                    self.pindah_ke(&h, Some((&id, &jenis)));
                 }
                 self.kp_berubah(String::new());
             }
@@ -962,7 +1089,7 @@ impl App {
                 let n = self.kp_jumlah.last().copied().unwrap_or(0);
                 self.flt.pesan = format!("✓ Set gabungan {nm}: {} lubang dari {} kampanye.", crate::fmt_ribu(n), par.len());
             }
-            DialogKp::Aturan { teks } => {
+            DialogKp::Aturan { teks, terapkan } => {
                 let re = regex::Regex::new(r"^\s*([^=]+?)\s*=\s*(.+?)\s*$").unwrap();
                 let mut r = Vec::new();
                 for ln in teks.lines() {
@@ -977,9 +1104,57 @@ impl App {
                 }
                 let n = r.len();
                 if let Some(k) = self.kp_mut() {
-                    k.atur = r;
+                    k.atur = r.clone();
                 }
-                self.kp_berubah(format!("✓ {n} aturan awalan disimpan."));
+                // "Terapkan juga ke data yang sudah ada": lubang yang kampanye dasarnya beda dipindah
+                let mut np = 0;
+                if terapkan {
+                    let Some(p) = self.proj.clone() else { return true };
+                    let kp = &p.lap.kampanye;
+                    let mut per: Vec<(String, Vec<(usize, String)>)> = Vec::new();
+                    for (h, i) in self.lubang_aktif_ds() {
+                        let up = h.id.to_uppercase();
+                        let Some((_, k)) = r.iter().find(|(aw, _)| up.starts_with(&aw.to_uppercase())) else { continue };
+                        if kp.dasar(h).is_some_and(|c| c.id == *k) {
+                            continue;
+                        }
+                        match per.iter_mut().find(|x| x.0 == *k) {
+                            Some(x) => x.1.push((i, h.id.clone())),
+                            None => per.push((k.clone(), vec![(i, h.id.clone())])),
+                        }
+                    }
+                    for (k, h) in &per {
+                        let jenis = kp.get(k).map(|c| c.jenis.clone()).unwrap_or_else(|| "GC".into());
+                        np += h.len();
+                        self.pindah_ke(h, Some((k, &jenis)));
+                    }
+                }
+                self.kp_berubah(format!("✓ {n} aturan awalan disimpan{}.", if np > 0 { format!(" · {} lubang dipindah", crate::fmt_ribu(np)) } else { String::new() }));
+            }
+            DialogKp::Pindah { h, ket, pil, nm, jenis } => {
+                let (id, jn) = if pil == "+" {
+                    match self.kp_baru(&nm, &jenis) {
+                        Some(i) => {
+                            let c = &self.proj.as_ref().unwrap().lap.kampanye.list[i];
+                            (c.id.clone(), c.jenis.clone())
+                        }
+                        None => {
+                            self.flt.dlg = Some(DialogKp::Pindah { h, ket, pil, nm, jenis });
+                            return false;
+                        }
+                    }
+                } else {
+                    match self.proj.as_ref().and_then(|p| p.lap.kampanye.get(&pil)) {
+                        Some(c) => (c.id.clone(), c.jenis.clone()),
+                        None => return true,
+                    }
+                };
+                self.pindah_ke(&h, Some((&id, &jn)));
+                self.bor.kp_tak.clear();
+                let nmk = self.proj.as_ref().and_then(|p| p.lap.kampanye.get(&id)).map(|c| c.nm.clone()).unwrap_or_default();
+                let m = format!("✓ {} lubang dipindah ke kampanye {nmk}.", crate::fmt_ribu(h.len()));
+                self.pesan = m.clone();
+                self.kp_berubah(m);
             }
             DialogKp::Turunan { nm, par, n } => {
                 if nm.trim().is_empty() {
@@ -1021,6 +1196,11 @@ impl App {
                 self.kp_berubah(format!("✓ {nm} dibekukan."));
             }
             DialogKp::Hapus { i } => {
+                let dasar = self.proj.as_ref().is_some_and(|p| !p.lap.kampanye.list[i].turunan());
+                if dasar {
+                    let h = self.anggota_ds(i);
+                    self.pindah_ke(&h, None);
+                }
                 let mut on = self.kp_on.clone();
                 let Some(k) = self.kp_mut() else { return true };
                 let id = k.list.remove(i).id;

@@ -918,6 +918,8 @@ pub struct Rapi {
     pub peringatan: Vec<String>,
     pub n_lubang: usize,
     pub n_geo: usize,
+    /// Hole_ID yang tidak dikenali kampanyenya (`KP.akhir`) → tombol "Pindahkan ke…"
+    pub tak: Vec<String>,
 }
 
 /// Langkah sesudah `dsBuild` di tombol "Proses dataset" HTML: kampanye (`kpImpor`), lalu
@@ -940,7 +942,7 @@ pub fn rapikan(mut d: J, kp: &mut KpKonteks, fm: &FmKonteks) -> Rapi {
     };
     let id_of = |h: &J| h.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
     // kpImpor dijalankan HTML sebelum dsChToFm
-    let (pesan_kp, kp_baru) = kp_impor(&mut holes, kp);
+    let (pesan_kp, kp_baru, tak) = kp_impor(&mut holes, kp);
     let ch: Vec<String> = holes.iter().filter(|h| h.get("src").and_then(|v| v.as_str()) == Some("CH")).map(id_of).collect();
     let mut kanal = None;
     if !ch.is_empty() {
@@ -992,7 +994,7 @@ pub fn rapikan(mut d: J, kp: &mut KpKonteks, fm: &FmKonteks) -> Rapi {
     if n_lubang > 0 {
         pesan.push(pesan_kp);
     }
-    Rapi { simpan: J::Object(o), kp_baru, kanal, pesan, peringatan, n_lubang, n_geo }
+    Rapi { simpan: J::Object(o), kp_baru, kanal, pesan, peringatan, n_lubang, n_geo, tak }
 }
 
 /// Pemetaan project yang dipakai `dsChToFm`.
@@ -1021,7 +1023,7 @@ const PAL: [&str; 12] = ["#1e88e5", "#e53935", "#43a047", "#fb8c00", "#8e24aa", 
 /// `kpImpor`: kampanye pilihan → kolom Campaign (membuat kampanye baru) → aturan awalan →
 /// kampanye lama lubang; selain itu kampanye dasar GC / Eksplorasi. `kn` / `tk` dibuang.
 /// Mengembalikan pesan (tanpa HTML) dan objek kampanye baru.
-pub fn kp_impor(holes: &mut [J], kp: &mut KpKonteks) -> (String, Vec<J>) {
+pub fn kp_impor(holes: &mut [J], kp: &mut KpKonteks) -> (String, Vec<J>, Vec<String>) {
     let mut baru_list: Vec<J> = Vec::new();
     let mut cnt: JsObj<usize> = JsObj::new();
     let mut tak: Vec<String> = Vec::new();
@@ -1085,7 +1087,7 @@ pub fn kp_impor(holes: &mut [J], kp: &mut KpKonteks) -> (String, Vec<J>) {
             tak.iter().take(3).cloned().collect::<Vec<_>>().join(", ")
         );
     }
-    (m, baru_list)
+    (m, baru_list, tak)
 }
 
 /// `Math.max` dua argumen (NaN menular).

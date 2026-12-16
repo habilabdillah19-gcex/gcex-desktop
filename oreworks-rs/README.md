@@ -1,4 +1,4 @@
-# Ore Works (Rust + egui + wgpu) — Tahap 5c-9
+# Ore Works (Rust + egui + wgpu) — Tahap 5c-10
 
 Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
 Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
@@ -9,7 +9,7 @@ Tahap 4b = **Project baru** & **impor permukaan** (STR / DXF).
 Tahap 4c = **impor data bor** (collar / survey / assay / geologi CSV + desurvey).
 Tahap 4d = **kampanye saat impor data bor** (kolom Campaign, aturan awalan Hole ID, pilihan kampanye).
 Tahap 4e = **channel / trench ke Pemetaan** saat impor data bor.
-Tahap 5c-9 = **buka / simpan `.gcv.json` (format lama)**; 5c-8 = **editor tabel bor (Validasi & edit tabel)**; 5c-7 = **pemetaan kategori kolom & validasi impor**; 5c-6 = **log geologi, label kadar & komposit di penampang**; 5c-5 = **tampilan lubang** (bentuk, label collar); 5c-4 = **komposit sampel**; 5c-3 = **filter geologi, desain pit & area poligon**; 5c-2 = **ekspor data bor terfilter** (Collar / Survey / Assay / Geologi CSV) dan ekspor kampanye sebagai dataset;
+Tahap 5c-10 = **pindah lubang antar-kampanye & warna collar menurut kolom**; 5c-9 = **buka / simpan `.gcv.json` (format lama)**; 5c-8 = **editor tabel bor (Validasi & edit tabel)**; 5c-7 = **pemetaan kategori kolom & validasi impor**; 5c-6 = **log geologi, label kadar & komposit di penampang**; 5c-5 = **tampilan lubang** (bentuk, label collar); 5c-4 = **komposit sampel**; 5c-3 = **filter geologi, desain pit & area poligon**; 5c-2 = **ekspor data bor terfilter** (Collar / Survey / Assay / Geologi CSV) dan ekspor kampanye sebagai dataset;
 5c-1 = filter lubang bor & kampanye.
 Tahap 5b = **wireframe**: impor .msh / .dtm + .str / .obj / .dxf, panel wireframe (warna, opasitas, domain, ganti, hapus).
 Tahap 5a = **permukaan & ortofoto**: topografi berkas besar, kontur, gabung topografi periode, impor ortofoto / GeoTIFF.
@@ -367,6 +367,23 @@ Uji `tests/gcv.rs`: `.gcv.json` yang disimpan HTML dari project sintetis dibuka 
 Hole_ID GAGAL di kode lama); `prjOpen` (channel, `v` kosong, tolak bukan project / paket). `tests/tabel_bor.rs`
 `raw_tabel_sql_dari_html` (regresi `$sql`: 0 baris di kode lama). Uji GUI: buka `.gcv.json` → Ctrl+S → `.owproj`;
 ekspor `.gcv.json` → dibuka HTML tanpa galat, identik dengan ekspor HTML kecuali waktu `dibuat`.
+
+## Tahap 5c-10 — sisa kampanye pemboran
+
+- **Pindahkan ke kampanye…** (`kpPindahDlg`): dari properti dataset (semua lubangnya) dan dari panel impor
+  (lubang yang tidak dikenali kampanyenya). Pilih kampanye dasar atau *+ Kampanye baru…* (nama + jenis). Lubang
+  mendapat `kp` kampanye itu dan jenis GC / EKS-nya (channel tetap CH).
+- **Ubah jenis kampanye berisi lubang** (✎): jenis semua lubang anggotanya ikut berubah.
+- **Aturan awalan → Terapkan juga ke data yang sudah ada**: lubang yang awalannya cocok dipindah ke kampanye aturan.
+- **Hapus kampanye dasar**: `kp` lubangnya dilepas (kembali ke GC / Eksplorasi menurut jenisnya), seperti HTML.
+- **Warna kepala collar → Kolom collar**: kolom tambahan file collar (`h.cx`), nilai urut alami, palet & legenda
+  seperti HTML; legenda kelas kadar juga sekarang tampil per kelas.
+- Perubahan lubang disimpan sebagai ganti item dataset; 3D dibangun ulang (penanda versi dataset).
+
+Uji `tests/kampanye.rs` (pindah / lepas `kp` seperti `pindah`, CH tetap; warna & legenda kolom collar; legenda kelas
+kadar). Uji GUI dengan berkas sintetis: pindah dataset ke kampanye baru (EKS) → ubah jenis ke GC → aturan
+`GC_ = GC` diterapkan ke data lama → hapus kampanye; tiap langkah disimpan lalu dibuka HTML: `kp` / `src` lubang,
+jumlah anggota kampanye, `kpWarna` mode kolom dan `kpLegItems` sama, tanpa galat.
 
 ## Belum (tahap berikutnya)
 

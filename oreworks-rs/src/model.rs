@@ -87,6 +87,8 @@ pub struct Lubang {
     pub kp: Option<String>,
     /// RL collar absolut
     pub collar_rl: f64,
+    /// kolom tambahan file collar (`h.cx`), urutan seperti berkas
+    pub cx: Vec<(String, String)>,
 }
 
 impl Lubang {
@@ -121,6 +123,8 @@ pub struct Dataset {
     pub gcat: Vec<(String, String)>,
     /// tabel mentah impor tersimpan (`raw`) → bisa dibuka di editor tabel
     pub ada_raw: bool,
+    /// naik tiap kali kampanye / jenis lubang diubah di aplikasi (pemicu bangun ulang 3D)
+    pub versi: u64,
 }
 
 /// Satu interval tabel bor (`{f, t, v}`).
@@ -174,6 +178,10 @@ pub fn dataset_dari(d: &V, origin: [f64; 3]) -> Dataset {
                 au: h.get("au").angka().unwrap_or_default(),
                 kp: h.get("kp").as_str().filter(|s| !s.is_empty()).map(str::to_string),
                 collar_rl: p.get(2).map(|z| z / 10.0 + origin[2]).unwrap_or(f64::NAN),
+                cx: match h.get("cx") {
+                    V::Obj(m) => m.iter().filter(|(_, v)| !v.is_null()).map(|(k, v)| (k.clone(), crate::lapangan::teks_nilai(v))).collect(),
+                    _ => Vec::new(),
+                },
             }
         })
         .collect();
@@ -198,6 +206,7 @@ pub fn dataset_dari(d: &V, origin: [f64; 3]) -> Dataset {
             _ => Vec::new(),
         },
         ada_raw: !d.get("raw").is_null(),
+        versi: 0,
     }
 }
 

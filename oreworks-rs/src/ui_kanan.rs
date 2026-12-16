@@ -201,6 +201,15 @@ impl App {
                         if d.pemetaan {
                             kv(ui, "Catatan", "dataset pemetaan (channel): tampil lewat Pemetaan");
                         }
+                        if !d.pemetaan && !d.lubang.is_empty() {
+                            ui.horizontal(|ui| {
+                                ui.add_space(10.0);
+                                if ui.button("Pindahkan ke kampanye…").on_hover_text("Semua lubang dataset ini dipindah ke satu kampanye dasar").clicked() {
+                                    let h = d.lubang.iter().map(|l| (i, l.id.clone())).collect();
+                                    self.buka_pindah(h, format!("Semua lubang dataset \"{}\"", d.nm));
+                                }
+                            });
+                        }
                         if d.ada_raw {
                             ui.horizontal(|ui| {
                                 ui.add_space(10.0);

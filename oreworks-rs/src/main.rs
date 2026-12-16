@@ -404,6 +404,8 @@ impl App {
         self.ted = None;
         self.ds_ganti.clear();
         self.proj = Some(Arc::new(p));
+        self.bor.kp_tak.clear();
+        self.hitung_kp();
         self.pilih = Pilihan::Project;
         self.perlu_pas = true;
         self.kotor = true;
@@ -452,8 +454,9 @@ impl App {
                 // kampanye (tambah / hapus / gabung / beku) dan warna collar mengubah keanggotaan & warna
                 let kp = &p.lap.kampanye;
                 for c in &kp.list {
-                    (&c.id, c.col, c.par.len(), c.ids.as_ref().map(|s| s.len())).hash(&mut h);
+                    (&c.id, &c.jenis, c.col, c.par.len(), c.ids.as_ref().map(|s| s.len())).hash(&mut h);
                 }
+                p.dataset.iter().map(|d| d.versi).sum::<u64>().hash(&mut h);
                 kp.cw_json.to_string().hash(&mut h);
                 if kx.fl.topo || kx.f2.pit {
                     kx.drape.hash(&mut h);
@@ -876,6 +879,7 @@ impl eframe::App for App {
         self.filter_tick(&ctx);
         self.jendela_filter(&ctx);
         self.jendela_kampanye(&ctx);
+        self.dialog_kp(&ctx);
         self.dialog_nama_poligon(&ctx);
         self.jendela_komposit(&ctx);
         let judul = format!(
@@ -914,7 +918,7 @@ impl eframe::App for App {
 
         if self.tentang {
             egui::Window::new("Tentang Ore Works (Rust)").collapsible(false).resizable(false).open(&mut self.tentang).show(&ctx, |ui| {
-                ui.label(format!("Versi {VERSI} — tahap 5c-9 migrasi dari Ore Works HTML."));
+                ui.label(format!("Versi {VERSI} — tahap 5c-10 migrasi dari Ore Works HTML."));
                 ui.label("Rust + egui (eframe) + wgpu. Membaca berkas .owproj versi HTML apa adanya.");
                 if let Some(rs) = frame.wgpu_render_state() {
                     let i = rs.adapter.get_info();
