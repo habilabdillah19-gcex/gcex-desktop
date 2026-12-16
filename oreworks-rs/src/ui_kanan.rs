@@ -205,6 +205,34 @@ impl App {
                         ui.add_space(4.0);
                         ui.horizontal(|ui| {
                             ui.add_space(10.0);
+                            ui.checkbox(&mut self.gaya.trj, "Trajektori (garis lubang)");
+                        });
+                        ui.horizontal(|ui| {
+                            ui.add_space(10.0);
+                            ui.checkbox(&mut self.gaya.col, "Collar (titik awal lubang)");
+                        });
+                        ui.horizontal(|ui| {
+                            ui.add_space(10.0);
+                            ui.checkbox(&mut self.gaya.label, "Label collar (Hole ID)");
+                        });
+                        ui.horizontal(|ui| {
+                            ui.add_space(10.0);
+                            ui.label("Bentuk lubang");
+                            egui::ComboBox::from_id_salt("hshp").selected_text(if self.gaya.garis { "Garis" } else { "Silinder" }).show_ui(ui, |ui| {
+                                ui.selectable_value(&mut self.gaya.garis, false, "Silinder");
+                                ui.selectable_value(&mut self.gaya.garis, true, "Garis");
+                            });
+                        });
+                        ui.horizontal(|ui| {
+                            ui.add_space(10.0);
+                            ui.label("Bentuk collar");
+                            egui::ComboBox::from_id_salt("cshp").selected_text(if self.gaya.collar_titik { "Titik" } else { "Bola" }).show_ui(ui, |ui| {
+                                ui.selectable_value(&mut self.gaya.collar_titik, false, "Bola");
+                                ui.selectable_value(&mut self.gaya.collar_titik, true, "Titik");
+                            });
+                        });
+                        ui.horizontal(|ui| {
+                            ui.add_space(10.0);
                             ui.add(egui::Slider::new(&mut self.gaya.r_lubang, 0.05..=5.0).text("radius lintasan (m)"));
                         });
                         ui.horizontal(|ui| {

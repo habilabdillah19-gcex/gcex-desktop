@@ -352,7 +352,16 @@ impl App {
             self.lapis.insert(k, l.ui.lapis(k, b));
         }
         self.label = l.ui.lapis("lab", true);
-        self.gaya = GayaBor { r_lubang: l.ui.angka("hrad", 0.5).max(0.05) as f32, r_collar: l.ui.angka("crad", 1.5).max(0.1) as f32, ..GayaBor::default() };
+        self.gaya = GayaBor {
+            r_lubang: l.ui.angka("hrad", 0.5).max(0.05) as f32,
+            r_collar: l.ui.angka("crad", 1.5).max(0.1) as f32,
+            garis: l.ui.v.get("hshp").is_some_and(|v| v == "line"),
+            collar_titik: l.ui.v.get("cshp").is_some_and(|v| v == "pt"),
+            trj: l.ui.centang("htrj", true),
+            col: l.ui.centang("hcol", true),
+            label: l.ui.centang("hclb", false),
+            ..GayaBor::default()
+        };
         self.kam.ve = l.ui.angka("vx", 1.0).clamp(1.0, 3.0) as f32;
         self.kp_on = l.kampanye.list.iter().map(|c| c.on).collect();
         self.fl = l.filter.clone();
@@ -413,6 +422,7 @@ impl App {
             Kunci::Dataset(_) => {
                 kx.kp_on.hash(&mut h);
                 (kx.gc, kx.pdh, kx.gaya.r_lubang.to_bits(), kx.gaya.r_collar.to_bits()).hash(&mut h);
+                (kx.gaya.garis, kx.gaya.collar_titik, kx.gaya.trj, kx.gaya.col, kx.gaya.label).hash(&mut h);
                 kx.fl.hash(&mut h);
                 // kampanye (tambah / hapus / gabung / beku) dan warna collar mengubah keanggotaan & warna
                 let kp = &p.lap.kampanye;
@@ -732,7 +742,16 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
                 uji(h, [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, (a[2] + b[2]) / 2.0], dm)
             };
             let sg = scene::SaringSegmen { pos: kx.f2.aktif(ada_pit).then_some((&seg as &dyn Fn(&oreworks::model::Lubang, usize) -> bool, kx.fl.abu)), ..sg };
-            let (mut m, n) = scene::mesh_dataset(d, kx.gaya, kp, &kx.kp_on, &saring, &sg);
+            let mb = scene::mesh_dataset(d, kx.gaya, kp, &kx.kp_on, &saring, &sg);
+            let n = mb.n;
+            // label collar (Hole ID), maks 2000 seperti HTML
+            let label: Vec<Label> = if kx.gaya.label && mb.collar.len() <= 2000 {
+                mb.collar.iter().map(|(p, id)| Label { pos: *p, teks: id.clone(), warna: [0x22, 0x22, 0x22] }).collect()
+            } else {
+                Vec::new()
+            };
+            let mut mb = mb;
+            let m = &mut mb.tabung;
             // komposit: interval ore = silinder lebih tebal di atas jejak lubang (`bangun3`)
             if let Some(s) = &kx.km {
                 let rows: std::collections::HashMap<&str, &Vec<oreworks::komposit::Baris>> = s.rows.iter().map(|r| (r.0.as_str(), &r.1)).collect();
@@ -748,13 +767,21 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
                         for w in dd.windows(2) {
                             let (a, c) = (oreworks::komposit::titik(&h.p, &cum, w[0]), oreworks::komposit::titik(&h.p, &cum, w[1]));
                             let f = |q: [f64; 3]| [q[0] as f32, q[1] as f32, q[2] as f32];
-                            scene::tabung(&mut m, f(a), f(c), r, kx.gaya.sisi.max(8), [0xe8 as f32 / 255.0, 0x59 as f32 / 255.0, 0x3c as f32 / 255.0, 1.0]);
+                            scene::tabung(m, f(a), f(c), r, kx.gaya.sisi.max(8), [0xe8 as f32 / 255.0, 0x59 as f32 / 255.0, 0x3c as f32 / 255.0, 1.0]);
                         }
                     }
                 }
                 m.hitung_batas();
             }
-            Hasil { info: format!("{} dari {} lubang tampil", fmt_ribu(n), fmt_ribu(d.lubang.len())), mesh: vec![m], ..Default::default() }
+            let mut info = format!("{} dari {} lubang tampil", fmt_ribu(n), fmt_ribu(d.lubang.len()));
+            if kx.gaya.label {
+                if mb.collar.len() > 2000 {
+                    info += &format!(" · label tidak ditampilkan: {} lubang tampil (maks 2000), persempit dengan Data bor → Filter", fmt_ribu(mb.collar.len()));
+                } else {
+                    info += &format!(" · {} label", fmt_ribu(label.len()));
+                }
+            }
+            Hasil { info, mesh: mb.semua(), label, ..Default::default() }
         }
         Kunci::Orto(i) => {
             let or = &p.lap.orto[i];
@@ -852,7 +879,7 @@ impl eframe::App for App {
 
         if self.tentang {
             egui::Window::new("Tentang Ore Works (Rust)").collapsible(false).resizable(false).open(&mut self.tentang).show(&ctx, |ui| {
-                ui.label(format!("Versi {VERSI} — tahap 5c-4 migrasi dari Ore Works HTML."));
+                ui.label(format!("Versi {VERSI} — tahap 5c-5 migrasi dari Ore Works HTML."));
                 ui.label("Rust + egui (eframe) + wgpu. Membaca berkas .owproj versi HTML apa adanya.");
                 if let Some(rs) = frame.wgpu_render_state() {
                     let i = rs.adapter.get_info();

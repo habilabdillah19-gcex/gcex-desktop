@@ -47,6 +47,8 @@ pub struct Tersimpan {
     pub f2: oreworks::poligon::FilterPos,
     /// komposit tersimpan (`komposit`)
     pub km: oreworks::komposit::Komposit,
+    /// gaya lubang bor tersimpan (`ui.v` hshp/hrad/cshp/crad, `ui.c` htrj/hcol/hclb)
+    pub gaya: oreworks::scene::GayaBor,
     pub origin: [f64; 3],
 }
 
@@ -102,7 +104,7 @@ impl App {
             self.proj.as_ref().map(|p| (p.permukaan.len(), p.dataset.len(), p.lap.pemetaan.fitur.len(), p.origin)).unwrap_or_default();
         let orto = self.proj.as_ref().map(|p| p.lap.orto.iter().map(SnapOrto::dari).collect()).unwrap_or_default();
         let wf = self.proj.as_ref().map(|p| p.wireframe.iter().map(SnapWf::dari).collect()).unwrap_or_default();
-        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), km: self.km.clone(), origin };
+        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), km: self.km.clone(), gaya: self.gaya, origin };
         self.flt.kp_ubah = false;
         self.fm_tunda.clear();
     }
@@ -262,6 +264,24 @@ impl App {
         if self.km != self.tersimpan.km {
             t.push(Tambal::Ganti { bagian: "komposit", nilai: self.km.json() });
         }
+        let (g, g0) = (self.gaya, self.tersimpan.gaya);
+        if g.garis != g0.garis {
+            t.push(Tambal::Ui { grup: "v", k: "hshp", nilai: (if g.garis { "line" } else { "cyl" }).into() });
+        }
+        if g.r_lubang != g0.r_lubang {
+            t.push(Tambal::Ui { grup: "v", k: "hrad", nilai: g.r_lubang.to_string().into() });
+        }
+        if g.collar_titik != g0.collar_titik {
+            t.push(Tambal::Ui { grup: "v", k: "cshp", nilai: (if g.collar_titik { "pt" } else { "sph" }).into() });
+        }
+        if g.r_collar != g0.r_collar {
+            t.push(Tambal::Ui { grup: "v", k: "crad", nilai: g.r_collar.to_string().into() });
+        }
+        for (k, a, b) in [("htrj", g.trj, g0.trj), ("hcol", g.col, g0.col), ("hclb", g.label, g0.label)] {
+            if a != b {
+                t.push(Tambal::Ui { grup: "c", k, nilai: a.into() });
+            }
+        }
         if self.f2 != self.tersimpan.f2 {
             t.push(Tambal::Ganti { bagian: "filter2", nilai: self.f2.json() });
         }
@@ -286,6 +306,7 @@ impl App {
             + (simpanan_filter(&self.fl) != self.tersimpan.fl) as usize
             + (self.f2 != self.tersimpan.f2) as usize
             + (self.km != self.tersimpan.km) as usize
+            + (self.gaya != self.tersimpan.gaya) as usize
             + p.permukaan.len().saturating_sub(n0)
             + p.dataset.len().saturating_sub(nd)
             + (p.origin != self.tersimpan.origin) as usize

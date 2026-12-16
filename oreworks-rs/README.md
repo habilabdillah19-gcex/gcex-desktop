@@ -1,4 +1,4 @@
-# Ore Works (Rust + egui + wgpu) — Tahap 5c-4
+# Ore Works (Rust + egui + wgpu) — Tahap 5c-5
 
 Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
 Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
@@ -9,7 +9,7 @@ Tahap 4b = **Project baru** & **impor permukaan** (STR / DXF).
 Tahap 4c = **impor data bor** (collar / survey / assay / geologi CSV + desurvey).
 Tahap 4d = **kampanye saat impor data bor** (kolom Campaign, aturan awalan Hole ID, pilihan kampanye).
 Tahap 4e = **channel / trench ke Pemetaan** saat impor data bor.
-Tahap 5c-4 = **komposit sampel**; 5c-3 = **filter geologi, desain pit & area poligon**; 5c-2 = **ekspor data bor terfilter** (Collar / Survey / Assay / Geologi CSV) dan ekspor kampanye sebagai dataset;
+Tahap 5c-5 = **tampilan lubang** (bentuk, label collar); 5c-4 = **komposit sampel**; 5c-3 = **filter geologi, desain pit & area poligon**; 5c-2 = **ekspor data bor terfilter** (Collar / Survey / Assay / Geologi CSV) dan ekspor kampanye sebagai dataset;
 5c-1 = filter lubang bor & kampanye.
 Tahap 5b = **wireframe**: impor .msh / .dtm + .str / .obj / .dxf, panel wireframe (warna, opasitas, domain, ganti, hapus).
 Tahap 5a = **permukaan & ortofoto**: topografi berkas besar, kontur, gabung topografi periode, impor ortofoto / GeoTIFF.
@@ -271,6 +271,17 @@ Uji paritas `tests/komposit.rs`: inti `KM.hitung` pada 60 set interval sintetis 
 × 7 kombinasi parameter × dengan / tanpa bobot = 840 kasus identik dengan HTML; 4 set tingkat project (termasuk tebal
 sebenarnya & filter kampanye) — baris, pesan, dan CSV identik; `toFixed` / `parseFloat` seperti JavaScript.
 Uji GUI: simpan set → CSV sama byte-per-byte dengan HTML; HTML membuka project hasil Rust dengan set aktif tanpa galat.
+
+## Tahap 5c-5 — tampilan lubang
+
+- Properti dataset bor → **Gaya lubang bor**: Trajektori (garis lubang), Collar (titik awal lubang), **Label collar
+  (Hole ID)** (maks 2000 label seperti HTML; lebih dari itu diberi catatan "persempit dengan Data bor → Filter"),
+  **Bentuk lubang** Silinder / Garis, **Bentuk collar** Bola / Titik (7 px), jari-jari lintasan & collar.
+- Disimpan di bagian `ui` (`v.hshp` / `hrad` / `cshp` / `crad`, `c.htrj` / `hcol` / `hclb`) — hanya kunci yang
+  berubah, kunci `ui` lain (lapis, VE, dst.) dipertahankan; HTML membaca nilainya saat membuka project.
+
+Uji: `simpan::uji_baru::tambal_ui_gaya_lubang` (bagian `ui` dibuat bila belum ada, kunci lain utuh). Uji GUI: label
+on, Garis, Titik → Simpan sebagai; HTML membuka project dengan `hshp=line`, `cshp=pt`, `hclb` tercentang, tanpa galat.
 
 ## Belum (tahap berikutnya)
 

@@ -40,6 +40,8 @@ pub enum Tambal {
     Setel { bagian: &'static str, jalur: &'static [&'static str], i: usize, kunci: &'static str, nilai: J },
     /// hapus `bagian[jalur...][i]` (kirim berurutan dari indeks terbesar, sesudah tambalan lain)
     Hapus { bagian: &'static str, jalur: &'static [&'static str], i: usize },
+    /// `ui[grup][k] = nilai` (grup `v` = nilai isian, `c` = centang; `uiSave` HTML). Bagian / grup dibuat bila belum ada.
+    Ui { grup: &'static str, k: &'static str, nilai: J },
 }
 
 impl Tambal {
@@ -51,6 +53,7 @@ impl Tambal {
             Tambal::Info { .. } => "",
             Tambal::KampanyeBaru { .. } => "kampanye",
             Tambal::Kanal { .. } => "pemetaan",
+            Tambal::Ui { .. } => "ui",
         }
     }
 }
@@ -169,6 +172,18 @@ fn terapkan(j: &mut J, t: &Tambal) -> bool {
             None => false,
         },
         Tambal::Info { .. } => false,
+        Tambal::Ui { grup, k, nilai } => {
+            if !j.is_object() {
+                *j = serde_json::json!({"v": {}, "c": {}, "l": {}});
+            }
+            let o = j.as_object_mut().unwrap();
+            let g = o.entry(*grup).or_insert_with(|| J::Object(Map::new()));
+            if !g.is_object() {
+                *g = J::Object(Map::new());
+            }
+            g.as_object_mut().unwrap().insert((*k).into(), nilai.clone());
+            true
+        }
         Tambal::Kanal { fitur, els } => {
             crate::kanal::gabung_kanal(j, fitur, els);
             true
@@ -528,6 +543,18 @@ mod uji_baru {
         assert_eq!(p.permukaan.len(), 1);
         assert_eq!(p.permukaan[0].garis[0][0], [551000.063, 9001000.123, 250.0], "toFixed(3): seri menjauhi nol");
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn tambal_ui_gaya_lubang() {
+        let mut j = J::Null;
+        assert!(terapkan(&mut j, &Tambal::Ui { grup: "v", k: "hshp", nilai: "line".into() }));
+        assert!(terapkan(&mut j, &Tambal::Ui { grup: "c", k: "hclb", nilai: true.into() }));
+        assert_eq!(j, json!({"v": {"hshp": "line"}, "c": {"hclb": true}, "l": {}}));
+        // kunci ui lain (mis. lapis, vx) dipertahankan
+        let mut j = json!({"v": {"vx": "2"}, "l": {"gc": false}});
+        assert!(terapkan(&mut j, &Tambal::Ui { grup: "c", k: "htrj", nilai: false.into() }));
+        assert_eq!(j, json!({"v": {"vx": "2"}, "l": {"gc": false}, "c": {"htrj": false}}));
     }
 
     #[test]

@@ -160,18 +160,43 @@ pub fn mesh_wireframe(w: &Wireframe, origin: [f64; 3]) -> MeshCpu {
     m
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GayaBor {
     /// jari-jari tabung lintasan (m)
     pub r_lubang: f32,
     /// jari-jari bola collar (m)
     pub r_collar: f32,
     pub sisi: u32,
+    /// `hshp` = line: lintasan sebagai garis (bukan silinder)
+    pub garis: bool,
+    /// `cshp` = pt: collar sebagai titik layar 7 px (bukan bola)
+    pub collar_titik: bool,
+    /// `htrj` / `hcol`: tampilkan trajektori / collar
+    pub trj: bool,
+    pub col: bool,
+    /// `hclb`: label collar (Hole ID)
+    pub label: bool,
 }
 
 impl Default for GayaBor {
     fn default() -> Self {
-        GayaBor { r_lubang: 0.5, r_collar: 1.5, sisi: 6 }
+        GayaBor { r_lubang: 0.5, r_collar: 1.5, sisi: 6, garis: false, collar_titik: false, trj: true, col: true, label: false }
+    }
+}
+
+/// Hasil bangun dataset bor: silinder / garis lintasan, collar (bola di `tabung`, atau titik), label Hole ID.
+pub struct MeshBor {
+    pub tabung: MeshCpu,
+    pub garis: MeshCpu,
+    pub titik: MeshCpu,
+    /// (posisi collar, Hole_ID) lubang tampil
+    pub collar: Vec<([f32; 3], String)>,
+    pub n: usize,
+}
+
+impl MeshBor {
+    pub fn semua(self) -> Vec<MeshCpu> {
+        [self.tabung, self.garis, self.titik].into_iter().filter(|m| !m.kosong()).collect()
     }
 }
 
@@ -227,8 +252,12 @@ pub struct SaringSegmen<'a> {
     pub pos: Option<(&'a dyn Fn(&crate::model::Lubang, usize) -> bool, bool)>,
 }
 
-pub fn mesh_dataset(d: &Dataset, g: GayaBor, kp: &SetKampanye, kp_on: &[bool], saring: &dyn Fn(&crate::model::Lubang) -> bool, sg: &SaringSegmen) -> (MeshCpu, usize) {
+pub fn mesh_dataset(d: &Dataset, g: GayaBor, kp: &SetKampanye, kp_on: &[bool], saring: &dyn Fn(&crate::model::Lubang) -> bool, sg: &SaringSegmen) -> MeshBor {
     let mut m = MeshCpu::baru(Topologi::Segitiga, false);
+    let mut gl = MeshCpu::baru(Topologi::Garis, false);
+    let mut tt = MeshCpu::baru(Topologi::Titik, false);
+    tt.ukuran_titik = 7.0;
+    let mut collar = Vec::new();
     let mut n = 0;
     for h in &d.lubang {
         if h.p.len() < 2 || !saring(h) || !kp.tampil(h, kp_on) {
@@ -265,8 +294,18 @@ pub fn mesh_dataset(d: &Dataset, g: GayaBor, kp: &SetKampanye, kp_on: &[bool], s
                 c = [0.86, 0.86, 0.86];
             }
             let f = |p: [f64; 3]| [p[0] as f32, p[1] as f32, p[2] as f32];
-            tabung(&mut m, f(a), f(b), g.r_lubang, g.sisi, [c[0], c[1], c[2], 1.0]);
             ada = true;
+            if !g.trj {
+                continue;
+            }
+            if g.garis {
+                let k = gl.v.len() as u32;
+                gl.v.push(Vertex { pos: f(a), col: [c[0], c[1], c[2], 1.0] });
+                gl.v.push(Vertex { pos: f(b), col: [c[0], c[1], c[2], 1.0] });
+                gl.i.extend([k, k + 1]);
+            } else {
+                tabung(&mut m, f(a), f(b), g.r_lubang, g.sisi, [c[0], c[1], c[2], 1.0]);
+            }
         }
         if !ada {
             continue;
@@ -274,8 +313,19 @@ pub fn mesh_dataset(d: &Dataset, g: GayaBor, kp: &SetKampanye, kp_on: &[bool], s
         n += 1;
         let c = rgb(kp.warna_collar(h, kp_on));
         let p = h.p[0];
-        bola(&mut m, [p[0] as f32, p[1] as f32, p[2] as f32], g.r_collar, [c[0], c[1], c[2], 1.0]);
+        let q = [p[0] as f32, p[1] as f32, p[2] as f32];
+        collar.push(([q[0], q[1], q[2] + 0.5], h.id.clone()));
+        if !g.col {
+            continue;
+        }
+        if g.collar_titik {
+            tt.v.push(Vertex { pos: q, col: [c[0], c[1], c[2], 1.0] });
+        } else {
+            bola(&mut m, q, g.r_collar, [c[0], c[1], c[2], 1.0]);
+        }
     }
-    m.hitung_batas();
-    (m, n)
+    for x in [&mut m, &mut gl, &mut tt] {
+        x.hitung_batas();
+    }
+    MeshBor { tabung: m, garis: gl, titik: tt, collar, n }
 }
