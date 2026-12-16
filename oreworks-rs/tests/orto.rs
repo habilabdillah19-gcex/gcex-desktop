@@ -188,7 +188,7 @@ fn berkas() -> Vec<(String, Option<String>)> {
     tulis("c_gray.tif", tiff(&[g], None), Some("0.2\n0.01\n0.02\n-0.2\n499000.1\n9101000.1\n"));
     let rgba = |w, h, sub| Hal { w, h, spp: 4, bits: 8, foto: 2, data: pola(w, h, 4, true), tile: None, sub, peta: None };
     tulis("d_ovr.tif", tiff(&[rgba(4800, 300, false), rgba(4100, 256, true)], Some(&geo(vec![(3072, 32750)]))), None);
-    let d16: Vec<u8> = (0..220 * 110u32).flat_map(|i| (((i * 2654435761u32) >> 16) as u16).to_le_bytes()).collect();
+    let d16: Vec<u8> = (0..220 * 110u32).flat_map(|i| ((i.wrapping_mul(2654435761u32) >> 16) as u16).to_le_bytes()).collect();
     tulis("e_g16.tif", tiff(&[Hal { w: 220, h: 110, spp: 1, bits: 16, foto: 1, data: d16, tile: None, sub: false, peta: None }], Some(&geo(vec![(2048, 4326)]))), None);
     let peta: Vec<u16> = (0..768u32).map(|i| ((i * 977) % 65536) as u16).collect();
     tulis("f_pal.tif", tiff(&[Hal { w: 100, h: 80, spp: 1, bits: 8, foto: 3, data: pola(100, 80, 1, false), tile: None, sub: false, peta: Some(peta) }], Some(&geo(vec![]))), None);
