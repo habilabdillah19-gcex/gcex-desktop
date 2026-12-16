@@ -17,6 +17,7 @@ mod ui_penampang;
 mod ui_pohon;
 mod ui_simpan;
 mod ui_tabel;
+mod ui_tabel_bor;
 mod ui_viewport;
 
 use eframe::{egui, egui_wgpu};
@@ -207,6 +208,10 @@ pub struct App {
     tanya: Option<ui_simpan::Tunda>,
     boleh_tutup: bool,
     bor: ui_bor::DialogBor,
+    /// editor "Validasi & edit tabel" (`vgOpen`)
+    ted: Option<ui_tabel_bor::Editor>,
+    /// dataset tersimpan yang dibangun ulang dari editor tabel (diganti saat disimpan)
+    ds_ganti: std::collections::BTreeSet<usize>,
     gabung: ui_gabung::DialogGabung,
     /// gambar ortofoto tanpa world file (batas manual)
     batas: ui_orto::DialogBatas,
@@ -289,6 +294,8 @@ impl App {
             tanya: None,
             boleh_tutup: false,
             bor: Default::default(),
+            ted: None,
+            ds_ganti: Default::default(),
             gabung: Default::default(),
             batas: Default::default(),
             orto_tmp: None,
@@ -379,6 +386,8 @@ impl App {
         self.cache = Some(Arc::new(Cache::baru(p.permukaan.len())));
         self.pn = ui_penampang::StatePenampang::baru(l.penampang.clone());
         self.tb = ui_tabel::StateTabel::default();
+        self.ted = None;
+        self.ds_ganti.clear();
         self.proj = Some(Arc::new(p));
         self.pilih = Pilihan::Project;
         self.perlu_pas = true;
@@ -837,6 +846,8 @@ impl eframe::App for App {
             self.buka(p, &ctx);
         }
         self.jendela_bor(&ctx);
+        self.jendela_tabel_bor(&ctx);
+        self.dialog_kolom(&ctx);
         self.jendela_gabung(&ctx);
         self.jendela_batas_orto(&ctx);
         self.filter_tick(&ctx);
@@ -880,7 +891,7 @@ impl eframe::App for App {
 
         if self.tentang {
             egui::Window::new("Tentang Ore Works (Rust)").collapsible(false).resizable(false).open(&mut self.tentang).show(&ctx, |ui| {
-                ui.label(format!("Versi {VERSI} — tahap 5c-7 migrasi dari Ore Works HTML."));
+                ui.label(format!("Versi {VERSI} — tahap 5c-8 migrasi dari Ore Works HTML."));
                 ui.label("Rust + egui (eframe) + wgpu. Membaca berkas .owproj versi HTML apa adanya.");
                 if let Some(rs) = frame.wgpu_render_state() {
                     let i = rs.adapter.get_info();

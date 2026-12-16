@@ -1,4 +1,4 @@
-# Ore Works (Rust + egui + wgpu) — Tahap 5c-7
+# Ore Works (Rust + egui + wgpu) — Tahap 5c-8
 
 Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
 Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
@@ -9,7 +9,7 @@ Tahap 4b = **Project baru** & **impor permukaan** (STR / DXF).
 Tahap 4c = **impor data bor** (collar / survey / assay / geologi CSV + desurvey).
 Tahap 4d = **kampanye saat impor data bor** (kolom Campaign, aturan awalan Hole ID, pilihan kampanye).
 Tahap 4e = **channel / trench ke Pemetaan** saat impor data bor.
-Tahap 5c-7 = **pemetaan kategori kolom & validasi impor**; 5c-6 = **log geologi, label kadar & komposit di penampang**; 5c-5 = **tampilan lubang** (bentuk, label collar); 5c-4 = **komposit sampel**; 5c-3 = **filter geologi, desain pit & area poligon**; 5c-2 = **ekspor data bor terfilter** (Collar / Survey / Assay / Geologi CSV) dan ekspor kampanye sebagai dataset;
+Tahap 5c-8 = **editor tabel bor (Validasi & edit tabel)**; 5c-7 = **pemetaan kategori kolom & validasi impor**; 5c-6 = **log geologi, label kadar & komposit di penampang**; 5c-5 = **tampilan lubang** (bentuk, label collar); 5c-4 = **komposit sampel**; 5c-3 = **filter geologi, desain pit & area poligon**; 5c-2 = **ekspor data bor terfilter** (Collar / Survey / Assay / Geologi CSV) dan ekspor kampanye sebagai dataset;
 5c-1 = filter lubang bor & kampanye.
 Tahap 5b = **wireframe**: impor .msh / .dtm + .str / .obj / .dxf, panel wireframe (warna, opasitas, domain, ganti, hapus).
 Tahap 5a = **permukaan & ortofoto**: topografi berkas besar, kontur, gabung topografi periode, impor ortofoto / GeoTIFF.
@@ -320,6 +320,34 @@ Uji `tests/validasi.rs`: 200 set tabel sintetis (header & isi acak, galat sengaj
 terpetakan, `gcat`, seluruh isu / aturan / baris identik dengan HTML; regresi header tidak baku (jalur lama 0 lubang,
 jalur baru 3 lubang). Uji GUI: impor Collar/Assay/Geologi berheader Indonesia → dataset (lubang, kadar, geologi,
 `gcat`, `raw`) identik dengan HTML yang mengimpor berkas sama.
+
+## Tahap 5c-8 — editor tabel bor (Validasi & edit tabel)
+
+- Jendela **Validasi & edit tabel** (`vgOpen`): dibuka dari tautan **Periksa** / tombol *Validasi & edit tabel* di
+  jendela impor (tabel yang belum diproses), atau dari tombol **▦ Validasi & edit tabel** di properti dataset yang
+  menyimpan tabel mentah (`raw`).
+- Grid gaya spreadsheet bervirtualisasi: tab per tabel dengan jumlah galat / peringatan, sel galat merah / peringatan
+  kuning, sel yang diedit biru, nomor baris berwarna menurut tingkat terburuk, kepala kolom = nama + kategori (klik =
+  urut naik / turun / lepas; angka bila semua angka, selain itu urutan alami), kepala & nomor baris lengket.
+- Edit: klik dua kali / ketik / F2 / Enter; Enter / Tab menyimpan lalu pindah, Esc batal; panah, PageUp/Down,
+  Home/End; Delete mengosongkan sel (atau menghapus baris terpilih); Backspace; Ctrl+C / Ctrl+V (tempel tab dari
+  Excel); klik / Shift / Ctrl+klik nomor baris = pilih baris; **+ Baris** (Hole_ID disalin, From = To baris sumber),
+  **Hapus baris** (konfirmasi bila > 1), **↶ Batal** / Ctrl+Z. Validasi ulang setiap perubahan.
+- Cari Hole_ID / nilai, *Hanya baris bermasalah*, panel samping: ringkasan aturan (klik = saring) dan daftar
+  masalah (maks 1.500; klik = ke sel). **Kolom…** membuka *Kategori kolom* untuk tabel yang sedang dibuka.
+- Ekspor: **CSV tabel ini** / **Semua tabel** (`<nama>_valid.csv`, header & pemisah asli, CRLF) dan **Laporan
+  masalah** (`Laporan_validasi_<dataset|impor>.csv`).
+- **Proses dataset** (sumber slot) memproses impor dengan tabel yang sudah diedit; **Bangun ulang dataset** (sumber
+  dataset) membangun lubang dari tabel mentah yang diedit (nama, mode, `fm`, tampil dipertahankan; `raw` & `gcat`
+  diperbarui). Dataset tersimpan yang dibangun ulang ditulis saat disimpan dengan tambalan baru
+  `Tambal::GantiItem` (`dataset[i]` diganti utuh).
+
+Uji `tests/tabel_bor.rs`: ekspor CSV / nama berkas seperti HTML, laporan masalah, susunan tampil (saring, cari,
+urut angka / teks), sisip baris, bangun ulang dataset dari tabel mentah tersimpan → `GantiItem` → buka ulang
+(collar Timur salah ketik `40O030` terbaca 40 → setelah diedit 400030). Uji GUI: impor → Periksa → edit dua sel
+(galat & peringatan hilang), Ctrl+Z, + Baris, ekspor, Proses dataset → simpan → editor dataset → edit Au → Bangun
+ulang → Ctrl+S; berkas dibuka di HTML lalu HTML membangun ulang dari `raw` yang sama: holes / hi / info / geo / ael /
+gcat identik.
 
 ## Belum (tahap berikutnya)
 

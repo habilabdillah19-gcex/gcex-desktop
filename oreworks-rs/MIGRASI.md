@@ -22,6 +22,7 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [x] 5c-5: tampilan lubang (bentuk lubang / collar, trajektori, collar, label Hole ID)
 - [x] 5c-6: log geologi, label kadar & komposit di penampang
 - [x] 5c-7: pemetaan kategori kolom impor & validasi (`vgGuess` / `vgCheck`)
+- [x] 5c-8: editor tabel bor (Validasi & edit tabel, ekspor, proses / bangun ulang dataset)
 - [x] 5b: impor wireframe .msh / .dtm + .str / .obj / .dxf, panel wireframe (warna, opasitas, domain, analisis,
       ganti berkas, hapus)
 
@@ -52,7 +53,7 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [x] 5c-6: Log geologi penampang (kiri / kanan, label, lebar, legenda, hover), label kadar, komposit di penampang
 - [ ] Komposit di Studio (ikut 5h)
 - [x] 5c-7: pemetaan kategori kolom impor (templat), validasi slot impor, `gcat` / `raw` dataset
-- [ ] Editor tabel bor (grid sel bermasalah, sunting, ekspor, terapkan ke dataset)
+- [x] 5c-8: Editor tabel bor (grid sel bermasalah, sunting, ekspor, proses / bangun ulang dataset, `GantiItem`)
 - [ ] Buka / simpan `.gcv.json`
 
 ### 5d. Plan bor

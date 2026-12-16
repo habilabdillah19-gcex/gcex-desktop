@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use oreworks::validasi as vg;
 
-const SLOT: [(&str, &str); 4] = [("collar", "Collar"), ("survey", "Survey"), ("assay", "Assay"), ("geo", "Geologi")];
+pub(crate) const SLOT: [(&str, &str); 4] = [("collar", "Collar"), ("survey", "Survey"), ("assay", "Assay"), ("geo", "Geologi")];
 const MODE: [(&str, &str); 2] = [("upsert", "Upsert: Hole_ID sama diganti"), ("append", "Append: hanya Hole_ID baru")];
 const JENIS: [(&str, &str); 3] = [
     ("auto", "Otomatis (kolom Hole_Purpose / Type; hampir datar = channel; awalan PDH/MDH/DDH = eksplorasi)"),
@@ -22,28 +22,30 @@ const JENIS: [(&str, &str); 3] = [
 ];
 
 pub struct Slot {
-    name: String,
-    n: usize,
-    hd0: Vec<String>,
-    au: Option<usize>,
-    err: String,
+    pub(crate) name: String,
+    pub(crate) n: usize,
+    pub(crate) hd0: Vec<String>,
+    pub(crate) au: Option<usize>,
+    pub(crate) err: String,
     /// tabel terurai & kategori kolom (`vgGuess`), jumlah galat / peringatan validasi
-    tb: Csv,
-    map: Vec<String>,
-    vs: (usize, usize),
+    pub(crate) tb: Csv,
+    pub(crate) map: Vec<String>,
+    pub(crate) vs: (usize, usize),
 }
 
 /// Dialog "Kategori kolom" (`mapOpen`): slot, kategori sementara, menunggu konfirmasi simpan meski ada galat
 pub struct DialogKolom {
-    slot: usize,
-    m: Vec<String>,
-    konfirmasi: bool,
+    pub(crate) slot: usize,
+    pub(crate) m: Vec<String>,
+    pub(crate) konfirmasi: bool,
+    /// tabel mentah dataset di editor tabel (bukan slot impor)
+    pub(crate) ds: bool,
 }
 
 #[derive(Default)]
 pub struct DialogBor {
     pub buka: bool,
-    slot: [Option<Slot>; 4],
+    pub(crate) slot: [Option<Slot>; 4],
     nama: String,
     mode: usize,
     jenis: usize,
@@ -51,7 +53,7 @@ pub struct DialogBor {
     kp: Option<String>,
     proses: bool,
     hasil: Vec<(bool, String)>,
-    kolom: Option<DialogKolom>,
+    pub(crate) kolom: Option<DialogKolom>,
 }
 
 /// Hasil dari utas latar.
@@ -103,12 +105,46 @@ impl App {
         self.cek_slot_bor();
     }
 
-    /// `slotCheck`: validasi semua slot bersama (Hole_ID antar-tabel, kedalaman collar)
-    fn cek_slot_bor(&mut self) {
-        let prev: std::collections::HashSet<String> = match &self.proj {
+    /// `activeHoles()`: lubang dataset yang tampil (kecuali dataset `kecuali`); mode append tidak
+    /// menimpa Hole_ID yang sudah ada
+    pub(crate) fn lubang_lama(&self, kecuali: Option<usize>) -> HashMap<String, Lama> {
+        let mut prev: HashMap<String, Lama> = HashMap::new();
+        let Some(p) = self.proj.as_deref() else { return prev };
+        for (i, d) in p.dataset.iter().enumerate() {
+            if Some(i) == kecuali || !self.on.get(&Kunci::Dataset(i)).copied().unwrap_or(d.on) {
+                continue;
+            }
+            let mode_append = d.baru.as_ref().and_then(|b| b.get("mode").and_then(|m| m.as_str()).map(|m| m == "append")).unwrap_or(false);
+            for h in &d.lubang {
+                if mode_append && prev.contains_key(&h.id) {
+                    continue;
+                }
+                let o = p.origin;
+                prev.insert(
+                    h.id.clone(),
+                    Lama {
+                        pts: h.p.iter().map(|q| [q[0] + o[0], q[1] + o[1], q[2] + o[2]]).collect(),
+                        au: h.au.iter().map(|&x| x.is_finite().then_some(x)).collect(),
+                        src: h.src.clone(),
+                        kp: h.kp.clone(),
+                    },
+                );
+            }
+        }
+        prev
+    }
+
+    /// Hole_ID dataset yang tampil (pembanding validasi "Hole_ID sudah ada")
+    pub(crate) fn id_aktif(&self) -> std::collections::HashSet<String> {
+        match &self.proj {
             Some(p) => p.dataset.iter().enumerate().filter(|(i, d)| self.on.get(&Kunci::Dataset(*i)).copied().unwrap_or(d.on)).flat_map(|(_, d)| d.lubang.iter().map(|h| h.id.clone())).collect(),
             None => Default::default(),
-        };
+        }
+    }
+
+    /// `slotCheck`: validasi semua slot bersama (Hole_ID antar-tabel, kedalaman collar)
+    pub(crate) fn cek_slot_bor(&mut self) {
+        let prev = self.id_aktif();
         let t: HashMap<&str, vg::TabelPeta> = (0..4).filter_map(|i| self.bor.slot[i].as_ref().map(|s| (SLOT[i].0, vg::TabelPeta { tb: &s.tb, map: &s.map }))).collect();
         let r = vg::vg_check(&t, &prev);
         let vs: Vec<Option<(usize, usize)>> = (0..4).map(|i| r.get(SLOT[i].0).map(|o| o.jumlah())).collect();
@@ -127,6 +163,7 @@ impl App {
         let mut pilih: Option<usize> = None;
         let mut proses = false;
         let mut kolom: Option<usize> = None;
+        let mut periksa: Option<Option<usize>> = None;
         let mut lepas = false;
         let mut au_ubah = false;
         egui::Window::new("Impor data bor (CSV)").open(&mut buka).resizable(false).default_width(520.0).show(ctx, |ui| {
@@ -147,6 +184,10 @@ impl App {
                                     ui.spacing_mut().item_spacing.x = 4.0;
                                     if ui.link("Kolom").on_hover_text("Atur kategori tiap kolom").clicked() {
                                         kolom = Some(i);
+                                    }
+                                    ui.label("·");
+                                    if ui.link("Periksa").on_hover_text("Buka tabel, sel bermasalah disorot").clicked() {
+                                        periksa = Some(Some(i));
                                     }
                                     if s.err.is_empty() {
                                         ui.label("·");
@@ -254,6 +295,11 @@ impl App {
                     self.bor.slot = Default::default();
                     self.bor.hasil.clear();
                 }
+                let b = ui.add_enabled(ada, egui::Button::new("Validasi & edit tabel"));
+                let b = if ada { b.on_hover_text("Periksa tabel yang dipilih: sel bermasalah disorot, bisa diedit lalu diekspor") } else { b.on_disabled_hover_text("Pilih file Collar / Survey / Assay / Geologi dulu") };
+                if b.clicked() {
+                    periksa = Some(None);
+                }
                 if self.bor.proses {
                     ui.spinner();
                 }
@@ -271,10 +317,12 @@ impl App {
         }
         if let Some(i) = kolom {
             if let Some(s) = &self.bor.slot[i] {
-                self.bor.kolom = Some(DialogKolom { slot: i, m: s.map.clone(), konfirmasi: false });
+                self.bor.kolom = Some(DialogKolom { slot: i, m: s.map.clone(), konfirmasi: false, ds: false });
             }
         }
-        self.dialog_kolom(ctx);
+        if let Some(k) = periksa {
+            self.buka_tabel_bor(crate::ui_tabel_bor::Sumber::Slot, k);
+        }
         if let Some(i) = pilih {
             if let Some(p) = rfd::FileDialog::new().set_title(format!("Pilih CSV {}", SLOT[i].1)).add_filter("CSV / teks", &["csv", "txt", "tsv"]).pick_file() {
                 self.isi_slot(i, &p);
@@ -285,7 +333,7 @@ impl App {
         }
     }
 
-    fn proses_bor(&mut self, ctx: &egui::Context) {
+    pub(crate) fn proses_bor(&mut self, ctx: &egui::Context) {
         let Some(p) = self.proj.clone() else { return };
         let ks: Vec<usize> = (0..4).filter(|&i| self.bor.slot[i].is_some()).collect();
         let bad: Vec<&str> = ks.iter().filter(|&&i| !self.bor.slot[i].as_ref().unwrap().err.is_empty()).map(|&i| SLOT[i].0).collect();
@@ -307,29 +355,7 @@ impl App {
             "" => nama_bawaan(&files[ks.iter().position(|&i| i == 0).or_else(|| ks.iter().position(|&i| i == 2)).unwrap_or(0)].name, p.dataset.len()),
             s => s.to_string(),
         };
-        // activeHoles(): dataset yang tampil; mode append tidak menimpa Hole_ID yang sudah ada
-        let mut prev: HashMap<String, Lama> = HashMap::new();
-        for (i, d) in p.dataset.iter().enumerate() {
-            if !self.on.get(&Kunci::Dataset(i)).copied().unwrap_or(d.on) {
-                continue;
-            }
-            let mode_append = d.baru.as_ref().and_then(|b| b.get("mode").and_then(|m| m.as_str()).map(|m| m == "append")).unwrap_or(false);
-            for h in &d.lubang {
-                if mode_append && prev.contains_key(&h.id) {
-                    continue;
-                }
-                let o = p.origin;
-                prev.insert(
-                    h.id.clone(),
-                    Lama {
-                        pts: h.p.iter().map(|q| [q[0] + o[0], q[1] + o[1], q[2] + o[2]]).collect(),
-                        au: h.au.iter().map(|&x| x.is_finite().then_some(x)).collect(),
-                        src: h.src.clone(),
-                        kp: h.kp.clone(),
-                    },
-                );
-            }
-        }
+        let prev = self.lubang_lama(None);
         let kosong = p.permukaan.is_empty() && p.dataset.is_empty() && p.origin == [0.0; 3];
         let origin = (!kosong).then_some(p.origin);
         let (mode, jenis) = (MODE[self.bor.mode].0, JENIS[self.bor.jenis].0);
@@ -459,9 +485,15 @@ impl App {
 
 impl App {
     /// Dialog "Kategori kolom" (`mapOpen` HTML)
-    fn dialog_kolom(&mut self, ctx: &egui::Context) {
+    pub(crate) fn dialog_kolom(&mut self, ctx: &egui::Context) {
         let Some(dk) = self.bor.kolom.as_mut() else { return };
-        let Some(s) = self.bor.slot[dk.slot].as_mut() else {
+        // sasaran: slot impor, atau tabel mentah dataset yang terbuka di editor tabel
+        let s = if dk.ds {
+            self.ted.as_mut().and_then(|e| e.raw.t[dk.slot].as_mut()).map(|t| (&t.name, &t.tb, &mut t.map))
+        } else {
+            self.bor.slot[dk.slot].as_mut().map(|t| (&t.name, &t.tb, &mut t.map))
+        };
+        let Some((s_name, s_tb, s_map)) = s else {
             self.bor.kolom = None;
             return;
         };
@@ -469,14 +501,14 @@ impl App {
         let mut tutup = false;
         let mut simpan = false;
         let mut buka = true;
-        egui::Window::new(format!("Kategori kolom — {kn} · {}", s.name)).id(egui::Id::unique("vgmw")).open(&mut buka).collapsible(false).default_width(660.0).show(ctx, |ui| {
+        egui::Window::new(format!("Kategori kolom — {kn} · {}", s_name)).id(egui::Id::unique("vgmw")).order(egui::Order::Foreground).open(&mut buka).collapsible(false).default_width(660.0).show(ctx, |ui| {
             ui.visuals_mut().override_text_color = Some(tema::TEKS);
             let wajib: Vec<&str> = vg::wajib(k).iter().map(|r| vg::nama_peran(r)).collect();
             ui.label(egui::RichText::new(format!("Pilih kategori tiap kolom bila nama header berbeda dari biasanya. Wajib: {}. Pilihan disimpan sebagai templat: kolom bernama sama di file berikutnya otomatis memakai kategori ini.", wajib.join(", "))).small().color(tema::REDUP));
             ui.add_space(4.0);
             let contoh = |c: usize| {
                 let mut a: Vec<&str> = Vec::new();
-                for r in &s.tb.rows {
+                for r in &s_tb.rows {
                     if let Some(v) = r.get(c).map(String::as_str).filter(|v| !v.trim().is_empty()) {
                         if !a.contains(&v) {
                             a.push(v);
@@ -495,7 +527,7 @@ impl App {
                     ui.label(egui::RichText::new("Contoh isi").strong());
                     ui.label(egui::RichText::new("Kategori").strong());
                     ui.end_row();
-                    for (c, h) in s.tb.hd0.iter().enumerate() {
+                    for (c, h) in s_tb.hd0.iter().enumerate() {
                         let req = vg::wajib(k).contains(&dk.m[c].as_str());
                         let nm = if h.is_empty() { "(tanpa nama)" } else { h.as_str() };
                         ui.label(if req { egui::RichText::new(nm).strong() } else { egui::RichText::new(nm) });
@@ -536,7 +568,7 @@ impl App {
                     }
                 }
                 if ui.button("Deteksi otomatis").on_hover_text("Tebak ulang dari nama kolom tanpa templat").clicked() {
-                    dk.m = vg::vg_guess(k, &s.tb, &HashMap::new());
+                    dk.m = vg::vg_guess(k, s_tb, &HashMap::new());
                     dk.konfirmasi = false;
                 }
                 if ui.button("Batal").clicked() {
@@ -544,11 +576,16 @@ impl App {
                 }
             });
         });
+        let ds = dk.ds;
         if simpan {
-            s.map = dk.m.clone();
-            vg::simpan_templat(k, &s.tb.hd0, &s.map);
-            s.err = vg::vg_err(k, &s.map);
-            s.au = s.map.iter().position(|r| r == "au");
+            *s_map = dk.m.clone();
+            vg::simpan_templat(k, &s_tb.hd0, s_map);
+            if !ds {
+                if let Some(s) = self.bor.slot[dk.slot].as_mut() {
+                    s.err = vg::vg_err(k, &s.map);
+                    s.au = s.map.iter().position(|r| r == "au");
+                }
+            }
             self.pesan = format!("Kategori kolom {kn} disimpan.");
             tutup = true;
         }
@@ -556,7 +593,16 @@ impl App {
             self.bor.kolom = None;
         }
         if simpan {
-            self.cek_slot_bor();
+            if ds {
+                if let Some(e) = self.ted.as_mut() {
+                    e.dirty = true;
+                }
+            } else {
+                self.cek_slot_bor();
+            }
+            if let Some(e) = self.ted.as_mut() {
+                e.perlu_cek = true;
+            }
         }
     }
 }

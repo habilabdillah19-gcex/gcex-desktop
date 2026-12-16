@@ -40,6 +40,8 @@ pub enum Tambal {
     Setel { bagian: &'static str, jalur: &'static [&'static str], i: usize, kunci: &'static str, nilai: J },
     /// hapus `bagian[jalur...][i]` (kirim berurutan dari indeks terbesar, sesudah tambalan lain)
     Hapus { bagian: &'static str, jalur: &'static [&'static str], i: usize },
+    /// ganti `bagian[i]` seluruhnya (mis. dataset yang dibangun ulang dari editor tabel)
+    GantiItem { bagian: &'static str, i: usize, nilai: J },
     /// `ui[grup][k] = nilai` (grup `v` = nilai isian, `c` = centang; `uiSave` HTML). Bagian / grup dibuat bila belum ada.
     Ui { grup: &'static str, k: &'static str, nilai: J },
 }
@@ -49,7 +51,7 @@ impl Tambal {
         match self {
             Tambal::On { bagian, .. } | Tambal::Setel { bagian, .. } | Tambal::Hapus { bagian, .. } => bagian,
             Tambal::Penampang(_) => "penampang",
-            Tambal::Ganti { bagian, .. } | Tambal::Tambah { bagian, .. } => bagian,
+            Tambal::Ganti { bagian, .. } | Tambal::Tambah { bagian, .. } | Tambal::GantiItem { bagian, .. } => bagian,
             Tambal::Info { .. } => "",
             Tambal::KampanyeBaru { .. } => "kampanye",
             Tambal::Kanal { .. } => "pemetaan",
@@ -164,6 +166,13 @@ fn terapkan(j: &mut J, t: &Tambal) -> bool {
             *j = nilai.clone();
             true
         }
+        Tambal::GantiItem { i, nilai, .. } => match j.as_array_mut().and_then(|a| a.get_mut(*i)) {
+            Some(x) => {
+                *x = nilai.clone();
+                true
+            }
+            None => false,
+        },
         Tambal::Tambah { nilai, .. } => match j.as_array_mut() {
             Some(a) => {
                 a.push(nilai.clone());

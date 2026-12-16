@@ -119,6 +119,8 @@ pub struct Dataset {
     pub acols: Vec<String>,
     /// kategori kolom geologi (`gcat`: kolom → lith / alt / vein / ...)
     pub gcat: Vec<(String, String)>,
+    /// tabel mentah impor tersimpan (`raw`) → bisa dibuka di editor tabel
+    pub ada_raw: bool,
 }
 
 /// Satu interval tabel bor (`{f, t, v}`).
@@ -195,6 +197,7 @@ pub fn dataset_dari(d: &V, origin: [f64; 3]) -> Dataset {
             V::Obj(m) => m.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.to_string(), s.to_string()))).collect(),
             _ => Vec::new(),
         },
+        ada_raw: !d.get("raw").is_null(),
     }
 }
 

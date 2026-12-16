@@ -107,6 +107,7 @@ impl App {
         self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), km: self.km.clone(), gaya: self.gaya, origin };
         self.flt.kp_ubah = false;
         self.fm_tunda.clear();
+        self.ds_ganti.clear();
     }
 
     /// Perubahan dibanding berkas, sebagai tambalan bagian `.owproj`.
@@ -129,6 +130,14 @@ impl App {
                 let mut j = (**b).clone();
                 j["on"] = serde_json::json!(self.on.get(&Kunci::Dataset(i)).copied().unwrap_or(true));
                 t.push(Tambal::Tambah { bagian: "dataset", nilai: j });
+            }
+        }
+        // dataset tersimpan yang dibangun ulang dari editor tabel
+        for &i in self.ds_ganti.iter().filter(|&&i| i < nd) {
+            if let Some(b) = p.dataset.get(i).and_then(|d| d.baru.as_ref()) {
+                let mut j = (**b).clone();
+                j["on"] = serde_json::json!(self.on.get(&Kunci::Dataset(i)).copied().unwrap_or(p.dataset[i].on));
+                t.push(Tambal::GantiItem { bagian: "dataset", i, nilai: j });
             }
         }
         let mut k: Vec<_> = self
@@ -309,6 +318,7 @@ impl App {
             + (self.gaya != self.tersimpan.gaya) as usize
             + p.permukaan.len().saturating_sub(n0)
             + p.dataset.len().saturating_sub(nd)
+            + self.ds_ganti.iter().filter(|&&i| i < nd).count()
             + (p.origin != self.tersimpan.origin) as usize
             + self.fm_tunda.len()
             + p.lap.orto.iter().enumerate().filter(|(i, o)| match self.tersimpan.orto.get(*i) {

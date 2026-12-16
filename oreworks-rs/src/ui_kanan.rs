@@ -201,6 +201,14 @@ impl App {
                         if d.pemetaan {
                             kv(ui, "Catatan", "dataset pemetaan (channel): tampil lewat Pemetaan");
                         }
+                        if d.ada_raw {
+                            ui.horizontal(|ui| {
+                                ui.add_space(10.0);
+                                if ui.button("▦ Validasi & edit tabel").on_hover_text("Validasi & edit tabel asli dataset ini").clicked() {
+                                    self.buka_tabel_bor(crate::ui_tabel_bor::Sumber::Ds(i), None);
+                                }
+                            });
+                        }
                         seksi(ui, "Gaya lubang bor");
                         ui.add_space(4.0);
                         ui.horizontal(|ui| {
