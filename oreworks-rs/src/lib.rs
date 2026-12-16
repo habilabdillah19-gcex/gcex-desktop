@@ -31,6 +31,7 @@ pub mod plan;
 pub mod struktur;
 pub mod pemetaan;
 pub mod dxf_fm;
+pub mod gis;
 
 /// Buat device wgpu tanpa jendela (untuk ow-render dan uji).
 pub fn gpu_tanpa_jendela() -> anyhow::Result<(eframe::wgpu::Device, eframe::wgpu::Queue, String)> {
