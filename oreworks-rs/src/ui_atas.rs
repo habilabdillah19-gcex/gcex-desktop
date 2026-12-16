@@ -192,8 +192,22 @@ impl App {
                 self.dialog_impor_wf(ui.ctx(), None);
             }
         });
+        ui.menu_button("Plan bor", |ui| {
+            gelap(ui);
+            let ada = self.proj.is_some();
+            if ui.add_enabled(ada, egui::Button::new("Plan bor…")).on_hover_text("Panel Plan bor: impor, parameter titik, alat 3D, daftar plan").clicked() {
+                ui.close();
+                self.pl.buka = true;
+            }
+            for (a, t) in [(crate::ui_plan::Alat::Titik, "Buat titik di 3D"), (crate::ui_plan::Alat::Garis, "Buat titik sepanjang garis"), (crate::ui_plan::Alat::Grid, "Buat grid titik dalam area")] {
+                if ui.add_enabled(ada, egui::Button::new(t)).clicked() {
+                    ui.close();
+                    self.pl.buka = true;
+                    self.pl_alat(Some(a));
+                }
+            }
+        });
         for (nm, isi) in [
-            ("Plan bor", &["Plan bor baru…"][..]),
             ("Struktur", &["Bidang struktur baru…"][..]),
             ("Pemetaan", &["Pick-up baru…", "Impor titik pick-up…"][..]),
             ("Analisis", &["Statistik", "Penampang", "Studio pemodelan"][..]),

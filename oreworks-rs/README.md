@@ -385,6 +385,25 @@ kadar). Uji GUI dengan berkas sintetis: pindah dataset ke kampanye baru (EKS) �
 `GC_ = GC` diterapkan ke data lama → hapus kampanye; tiap langkah disimpan lalu dibuka HTML: `kp` / `src` lubang,
 jumlah anggota kampanye, `kpWarna` mode kolom dan `kpLegItems` sama, tanpa galat.
 
+## Tahap 5d — Plan bor
+
+Menu **Plan bor** (dan jendela *Plan bor*, seperti panel `pl` HTML):
+- **Impor plan bor (.csv)** (`plParse`: Hole_ID / Easting / Northing / RL / Azimuth / Dip / Depth + kolom lain dipertahankan),
+  **Plan baru (hari ini)**, plan aktif, warna, tampil / sembunyi, hapus.
+- **Parameter titik**: Bench, No. berikut, format nama `{BENCH}_{NO}`, Az / Dip / Depth, elevasi collar dari topografi
+  atau RL tetap, kolom lain (Distance, Extension, Lift, Drift, Comment); nilai awal dari lubang yang ada (`plInitDef`).
+- **Buat titik di 3D**: *Titik* (klik = tambah, tarik = pindah, Shift+klik = hapus), *Garis* (tekan–tarik–lepas, titik
+  tiap spasi), *Grid area* (klik sudut, klik ganda / klik titik pertama = selesai, baris searah azimuth, zigzag).
+  Esc = batal / selesai. Paling mudah dari tampilan Plan.
+- **Terapkan ke semua**, **Nomori ulang**, **Hapus semua titik**, jarak min. ke lubang lama (merah di editor).
+- **Editor plan**: sunting sel, hapus / tambah baris, RL dari topografi, geser semua (E / N / RL), ekspor CSV
+  (`plExport`: CRLF, RL dibulatkan bila dicentang, nama `_edit` bila diedit).
+- Disimpan di bagian `plan` project.
+
+Uji `tests/plan.rs` (paritas `plParse`, `plExport`, `plNextId`, nama titik, `plInitDef`, titik garis / grid terhadap
+keluaran HTML). Uji GUI: impor CSV sintetis → tambah titik, geser, hapus, garis, grid → sunting sel, tambah baris,
+geser E → ekspor; project disimpan lalu dibuka HTML: ekspor `plExport` HTML **identik byte** dengan ekspor Rust.
+
 ## Belum (tahap berikutnya)
 
 Lihat `MIGRASI.md` (5c-2 data bor lanjutan … 5j umum).

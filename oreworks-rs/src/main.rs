@@ -14,6 +14,7 @@ mod ui_log;
 mod ui_impor;
 mod ui_kanan;
 mod ui_penampang;
+mod ui_plan;
 mod ui_pohon;
 mod ui_simpan;
 mod ui_tabel;
@@ -235,6 +236,7 @@ pub struct App {
     f2: oreworks::poligon::FilterPos,
     /// jendela Filter / Kampanye
     flt: ui_filter::StateFilter,
+    pl: ui_plan::StatePlan,
     /// komposit sampel (`KM`) dan panelnya
     km: oreworks::komposit::Komposit,
     kmt: ui_komposit::StateKomposit,
@@ -311,6 +313,7 @@ impl App {
             fl: Default::default(),
             f2: Default::default(),
             flt: Default::default(),
+            pl: Default::default(),
             km: Default::default(),
             kmt: Default::default(),
         };
@@ -390,6 +393,11 @@ impl App {
         self.fl = l.filter.clone();
         self.f2 = l.filter2.clone();
         self.km = l.komposit.clone();
+        self.pl.list = l.plan.clone();
+        self.pl.akt = self.pl.list.len().checked_sub(1);
+        self.pl.ed = None;
+        self.pl.alat = None;
+        self.pl.pesan.clear();
         self.kmt = Default::default();
         self.flt = ui_filter::StateFilter { edit: l.filter.clone(), buka: self.flt.buka, buka_kp: self.flt.buka_kp, ..Default::default() };
         self.kp_jumlah = l
@@ -878,6 +886,7 @@ impl eframe::App for App {
         self.jendela_batas_orto(&ctx);
         self.filter_tick(&ctx);
         self.jendela_filter(&ctx);
+        self.jendela_plan(&ctx);
         self.jendela_kampanye(&ctx);
         self.dialog_kp(&ctx);
         self.dialog_nama_poligon(&ctx);
@@ -918,7 +927,7 @@ impl eframe::App for App {
 
         if self.tentang {
             egui::Window::new("Tentang Ore Works (Rust)").collapsible(false).resizable(false).open(&mut self.tentang).show(&ctx, |ui| {
-                ui.label(format!("Versi {VERSI} — tahap 5c-10 migrasi dari Ore Works HTML."));
+                ui.label(format!("Versi {VERSI} — tahap 5d migrasi dari Ore Works HTML."));
                 ui.label("Rust + egui (eframe) + wgpu. Membaca berkas .owproj versi HTML apa adanya.");
                 if let Some(rs) = frame.wgpu_render_state() {
                     let i = rs.adapter.get_info();

@@ -115,11 +115,12 @@ impl App {
 
         // input kamera
         let (mod_shift, scroll, zoom) = ui.input(|i| (i.modifiers.shift, i.smooth_scroll_delta.y, i.zoom_delta()));
-        if resp.dragged_by(egui::PointerButton::Primary) && !mod_shift {
+        let alat = self.pl.alat.is_some();
+        if resp.dragged_by(egui::PointerButton::Primary) && !mod_shift && !alat {
             let d = resp.drag_delta();
             self.kam.orbit(d.x, d.y);
             self.kotor = true;
-        } else if resp.dragged_by(egui::PointerButton::Secondary) || resp.dragged_by(egui::PointerButton::Middle) || (resp.dragged_by(egui::PointerButton::Primary) && mod_shift) {
+        } else if resp.dragged_by(egui::PointerButton::Secondary) || resp.dragged_by(egui::PointerButton::Middle) || (resp.dragged_by(egui::PointerButton::Primary) && mod_shift && !alat) {
             let d = resp.drag_delta();
             self.kam.geser(d.x, d.y, rect.height());
             self.kotor = true;
@@ -136,6 +137,9 @@ impl App {
         }
         if self.flt.gambar.is_some() {
             self.gambar_poligon_input(ui, &resp, rect);
+        } else if alat {
+            let jangkau = self.batas_tampil().map(|(a, b)| (b - a).length()).unwrap_or(1000.0);
+            self.alat_plan_input(ui, &resp, rect, jangkau);
         } else if resp.double_clicked() {
             self.pas();
         }
@@ -153,6 +157,7 @@ impl App {
             self.bidang_di_3d(&p, rect, jangkau);
         }
         self.poligon_di_3d(&p, rect, jangkau);
+        self.plan_di_3d(&p, rect, jangkau);
         self.gizmo(&p, rect);
         self.skala_bar(&p, rect);
         let sibuk = self.sibuk();
@@ -461,6 +466,13 @@ impl App {
                                 swatch(ui, c32(c.col), &c.nm);
                             }
                         }
+                    }
+                }
+                let pl: Vec<&oreworks::plan::Plan> = self.pl.list.iter().filter(|q| q.on).collect();
+                if !pl.is_empty() {
+                    sub(ui, "Plan bor");
+                    for q in pl {
+                        swatch(ui, c32(oreworks::lapangan::hex_rgb(&q.col).unwrap_or([255, 109, 0])), &format!("{} · {} lubang", q.nm, q.rows.len()));
                     }
                 }
                 let wf: Vec<usize> = (0..pr.wireframe.len()).filter(|i| self.tampil(Kunci::Wireframe(*i))).collect();

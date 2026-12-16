@@ -47,6 +47,8 @@ pub struct Tersimpan {
     pub f2: oreworks::poligon::FilterPos,
     /// komposit tersimpan (`komposit`)
     pub km: oreworks::komposit::Komposit,
+    /// plan bor tersimpan (`plan`)
+    pub plan: Vec<oreworks::plan::Plan>,
     /// gaya lubang bor tersimpan (`ui.v` hshp/hrad/cshp/crad, `ui.c` htrj/hcol/hclb)
     pub gaya: oreworks::scene::GayaBor,
     pub origin: [f64; 3],
@@ -104,7 +106,7 @@ impl App {
             self.proj.as_ref().map(|p| (p.permukaan.len(), p.dataset.len(), p.lap.pemetaan.fitur.len(), p.origin)).unwrap_or_default();
         let orto = self.proj.as_ref().map(|p| p.lap.orto.iter().map(SnapOrto::dari).collect()).unwrap_or_default();
         let wf = self.proj.as_ref().map(|p| p.wireframe.iter().map(SnapWf::dari).collect()).unwrap_or_default();
-        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), km: self.km.clone(), gaya: self.gaya, origin };
+        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), km: self.km.clone(), plan: self.pl.list.clone(), gaya: self.gaya, origin };
         self.flt.kp_ubah = false;
         self.fm_tunda.clear();
         self.ds_ganti.clear();
@@ -273,6 +275,9 @@ impl App {
         if self.km != self.tersimpan.km {
             t.push(Tambal::Ganti { bagian: "komposit", nilai: self.km.json() });
         }
+        if self.pl.list != self.tersimpan.plan {
+            t.push(Tambal::Ganti { bagian: "plan", nilai: oreworks::plan::daftar_json(&self.pl.list) });
+        }
         let (g, g0) = (self.gaya, self.tersimpan.gaya);
         if g.garis != g0.garis {
             t.push(Tambal::Ui { grup: "v", k: "hshp", nilai: (if g.garis { "line" } else { "cyl" }).into() });
@@ -315,6 +320,7 @@ impl App {
             + (simpanan_filter(&self.fl) != self.tersimpan.fl) as usize
             + (self.f2 != self.tersimpan.f2) as usize
             + (self.km != self.tersimpan.km) as usize
+            + (self.pl.list != self.tersimpan.plan) as usize
             + (self.gaya != self.tersimpan.gaya) as usize
             + p.permukaan.len().saturating_sub(n0)
             + p.dataset.len().saturating_sub(nd)

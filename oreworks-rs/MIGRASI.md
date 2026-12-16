@@ -60,9 +60,10 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [x] 5c-9: Buka / simpan `.gcv.json` (paket zona `bawaan` belum)
 
 ### 5d. Plan bor
-- [ ] Impor CSV plan, plan baru, editor plan, parameter titik, elevasi dari topografi
-- [ ] Buat titik di 3D (titik / garis / grid), nomori ulang, jarak min. ke lubang lama
-- [ ] Ekspor CSV, usulan dari potensi terbuka
+- [x] Impor CSV plan, plan baru, editor plan, parameter titik, elevasi dari topografi
+- [x] Buat titik di 3D (titik / garis / grid), nomori ulang, jarak min. ke lubang lama
+- [x] Ekspor CSV
+- [ ] Usulan dari potensi terbuka (ikut 5g Analisis)
 
 ### 5e. Struktur
 - [ ] Tambah titik struktur, impor / ekspor CSV titik struktur
