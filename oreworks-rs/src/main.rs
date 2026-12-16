@@ -16,6 +16,7 @@ mod ui_kanan;
 mod ui_penampang;
 mod ui_plan;
 mod ui_struktur;
+mod ui_pemetaan;
 mod ui_pohon;
 mod ui_simpan;
 mod ui_tabel;
@@ -245,6 +246,7 @@ pub struct App {
     flt: ui_filter::StateFilter,
     pl: ui_plan::StatePlan,
     st: ui_struktur::StateStruktur,
+    fm: ui_pemetaan::StateFm,
     /// komposit sampel (`KM`) dan panelnya
     km: oreworks::komposit::Komposit,
     kmt: ui_komposit::StateKomposit,
@@ -323,6 +325,7 @@ impl App {
             flt: Default::default(),
             pl: Default::default(),
             st: Default::default(),
+            fm: Default::default(),
             km: Default::default(),
             kmt: Default::default(),
         };
@@ -912,6 +915,7 @@ impl eframe::App for App {
         self.jendela_filter(&ctx);
         self.jendela_plan(&ctx);
         self.jendela_struktur(&ctx);
+        self.jendela_pemetaan(&ctx);
         self.jendela_kampanye(&ctx);
         self.dialog_kp(&ctx);
         self.dialog_nama_poligon(&ctx);

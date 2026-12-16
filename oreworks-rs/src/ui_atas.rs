@@ -221,8 +221,20 @@ impl App {
                 self.st.f_pesan = "Klik permukaan / wireframe / bidang di 3D.".into();
             }
         });
+        ui.menu_button("Pemetaan", |ui| {
+            gelap(ui);
+            let ada = self.proj.is_some();
+            if ui.add_enabled(ada, egui::Button::new("Pemetaan lapangan…")).on_hover_text("Panel Pemetaan lapangan: pick-up, fitur, impor DXF, ekspor").clicked() {
+                ui.close();
+                self.fm.buka = true;
+            }
+            if ui.add_enabled(ada, egui::Button::new("Impor titik pick-up…")).clicked() {
+                ui.close();
+                self.fm.buka = true;
+                self.fm_impor_pf();
+            }
+        });
         for (nm, isi) in [
-            ("Pemetaan", &["Pick-up baru…", "Impor titik pick-up…"][..]),
             ("Analisis", &["Statistik", "Penampang", "Studio pemodelan"][..]),
         ] {
             ui.menu_button(nm, |ui| {

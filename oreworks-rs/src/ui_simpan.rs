@@ -60,6 +60,8 @@ pub struct Tersimpan {
     pub st_ui: [String; 12],
     /// bagian `struktur` ({list, tolak, codes})
     pub str_j: J,
+    /// bagian `pemetaan` (`fmSave`)
+    pub fm_j: J,
 }
 
 /// Properti ortofoto yang disunting di panel (`tg`, `rl`, `op`, `shade`, `mode`) + tanda hapus.
@@ -114,7 +116,7 @@ impl App {
             self.proj.as_ref().map(|p| (p.permukaan.len(), p.dataset.len(), p.lap.pemetaan.fitur.len(), p.origin)).unwrap_or_default();
         let orto = self.proj.as_ref().map(|p| p.lap.orto.iter().map(SnapOrto::dari).collect()).unwrap_or_default();
         let wf = self.proj.as_ref().map(|p| p.wireframe.iter().map(SnapWf::dari).collect()).unwrap_or_default();
-        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), km: self.km.clone(), plan: self.pl.list.clone(), gaya: self.gaya, origin, lapis: self.lapis.clone(), stp: self.stp_list().to_vec(), st_ui: self.st_ui(), str_j: self.str_json() };
+        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), km: self.km.clone(), plan: self.pl.list.clone(), gaya: self.gaya, origin, lapis: self.lapis.clone(), stp: self.stp_list().to_vec(), st_ui: self.st_ui(), str_j: self.str_json(), fm_j: self.fm_json() };
         self.flt.kp_ubah = false;
         self.fm_tunda.clear();
         self.ds_ganti.clear();
@@ -166,8 +168,8 @@ impl App {
                 Kunci::Orto(i) => ("orto", &[], p.lap.orto[i].asal),
                 // bidang struktur: bagian `struktur` ditulis utuh (di bawah)
                 Kunci::Struktur(_) => continue,
-                Kunci::Fitur(i) => ("pemetaan", &["F"], i),
-                Kunci::Titik(i) => ("pemetaan", &["pf"], i),
+                // pemetaan: bagian ditulis utuh (di bawah)
+                Kunci::Fitur(_) | Kunci::Titik(_) => continue,
                 Kunci::Gis(i) => ("gis", &["t"], i),
                 Kunci::Stp => continue,
             };
@@ -290,6 +292,10 @@ impl App {
         }
         if self.stp_list() != self.tersimpan.stp.as_slice() {
             t.push(Tambal::Ganti { bagian: "titikStruktur", nilai: oreworks::struktur::daftar_json(self.stp_list()) });
+        }
+        let fj = self.fm_json();
+        if fj != self.tersimpan.fm_j && !fj.is_null() {
+            t.push(Tambal::Ganti { bagian: "pemetaan", nilai: fj });
         }
         let sj = self.str_json();
         if sj != self.tersimpan.str_j {

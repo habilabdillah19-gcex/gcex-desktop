@@ -334,6 +334,8 @@ pub struct Pemetaan {
     pub unsur: Vec<String>,
     /// warna / opasitas per kode poligon
     pub pc: HashMap<String, (Option<[u8; 3]>, f64)>,
+    /// bagian `pemetaan` apa adanya (`fmSave`); disunting lalu dibaca ulang
+    pub mentah: serde_json::Value,
 }
 
 impl Pemetaan {
@@ -398,7 +400,7 @@ impl Pemetaan {
             V::Obj(m) => m.iter().map(|(k, v)| (k.clone(), (v.get("c").as_str().and_then(hex_rgb), angka(v.get("o"))))).collect(),
             _ => HashMap::new(),
         };
-        Pemetaan { fitur, titik, unsur: p.get("els").items().iter().map(teks).collect(), pc }
+        Pemetaan { fitur, titik, unsur: p.get("els").items().iter().map(teks).collect(), pc, mentah: p.ke_json() }
     }
 
     /// kunci unsur kadar untuk 3D (`fmAuKey`)
