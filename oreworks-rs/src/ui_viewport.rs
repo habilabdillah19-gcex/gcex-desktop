@@ -115,7 +115,8 @@ impl App {
 
         // input kamera
         let (mod_shift, scroll, zoom) = ui.input(|i| (i.modifiers.shift, i.smooth_scroll_delta.y, i.zoom_delta()));
-        let alat = self.pl.alat.is_some() || self.st.gambar;
+        let fm_alat = self.fm.dig || self.fm.geom.is_some();
+        let alat = self.pl.alat.is_some() || self.st.gambar || fm_alat;
         if resp.dragged_by(egui::PointerButton::Primary) && !mod_shift && !alat {
             let d = resp.drag_delta();
             self.kam.orbit(d.x, d.y);
@@ -141,6 +142,7 @@ impl App {
             let jangkau = self.batas_tampil().map(|(a, b)| (b - a).length()).unwrap_or(1000.0);
             let pt = p.clone();
             self.st_gambar_input(ui, rect, jangkau, &pt);
+        } else if fm_alat {
         } else if alat {
             let jangkau = self.batas_tampil().map(|(a, b)| (b - a).length()).unwrap_or(1000.0);
             self.alat_plan_input(ui, &resp, rect, jangkau);
@@ -168,6 +170,11 @@ impl App {
         }
         self.poligon_di_3d(&p, rect, jangkau);
         self.plan_di_3d(&p, rect, jangkau);
+        if self.fm.dig {
+            self.fm_dig_input(ui, &resp, rect, jangkau, &p);
+        } else if self.fm.geom.is_some() {
+            self.fm_geom_input(ui, rect, jangkau, &p);
+        }
         self.gizmo(&p, rect);
         self.skala_bar(&p, rect);
         let sibuk = self.sibuk();

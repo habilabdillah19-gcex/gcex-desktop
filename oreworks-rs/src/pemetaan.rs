@@ -332,3 +332,557 @@ pub fn pecah(f: &mut J, i: usize, id: i64) -> J {
     o.retain(|_, v| !v.is_null());
     J::Object(o)
 }
+
+// ------------------------------------------------------------------ fitur pemetaan
+/// `FMK`: kunci, nama, geometri (line / poly / pt), warna, awalan nama
+pub const FMK: [(&str, &str, &str, &str, &str); 7] = [
+    ("vein", "Vein pick-up", "line", "#c92a2a", "VN"),
+    ("ch", "Channel sampling", "line", "#1971c2", "CH"),
+    ("kon", "Kontak geologi", "line", "#212529", "KT"),
+    ("sl", "Jejak struktur", "line", "#5f3dc4", "SL"),
+    ("pol", "Poligon litologi / alterasi", "poly", "#2b8a3e", "PG"),
+    ("grab", "Grab sample", "pt", "#e8590c", "GB"),
+    ("obs", "Stasiun observasi / foto", "pt", "#495057", "OB"),
+];
+
+pub fn fmk(k: &str) -> (&'static str, &'static str, &'static str, &'static str, &'static str) {
+    FMK.iter().copied().find(|x| x.0 == k).unwrap_or(FMK[2])
+}
+
+/// jenis isian atribut
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Isian {
+    Teks,
+    Angka,
+    Tanggal,
+    Pilih(&'static [&'static str]),
+}
+
+/// `FMATT`: atribut per jenis fitur (kunci, label, isian)
+pub fn fmatt(k: &str) -> &'static [(&'static str, &'static str, Isian)] {
+    use Isian::*;
+    match k {
+        "vein" => &[
+            ("grup", "Layer / nama vein", Teks),
+            ("jenis", "Jenis", Pilih(&["Vein", "Veinlet", "Stockwork", "Breksi hidrotermal", "Vein zone"])),
+            ("tebal", "Tebal (m)", Angka),
+            ("dip", "Dip", Angka),
+            ("dd", "Dip direction", Angka),
+            ("dalam", "Kedalaman ke bawah (m)", Angka),
+            ("atas", "Tinggi ke atas (m)", Angka),
+            ("mineral", "Mineralogi", Teks),
+            ("tekstur", "Tekstur", Teks),
+            ("ket", "Keterangan", Teks),
+        ],
+        "ch" => &[("grup", "Layer / grup", Teks), ("tgl", "Tanggal", Tanggal), ("geolog", "Geolog / sampler", Teks), ("lebar", "Lebar channel (cm)", Angka), ("lokasi", "Lokasi / bench", Teks), ("ket", "Keterangan", Teks)],
+        "kon" => &[("grup", "Layer", Teks), ("dari", "Unit di satu sisi", Teks), ("ke", "Unit di sisi lain", Teks), ("jenis", "Jenis kontak", Pilih(&["Tajam", "Gradasional", "Sesar", "Intrusif", "Tidak pasti"])), ("ket", "Keterangan", Teks)],
+        "sl" => &[("grup", "Layer", Teks), ("jenis", "Jenis", Pilih(&["Sesar", "Sesar dugaan", "Kekar", "Shear zone", "Breksi sesar", "Lainnya"])), ("dip", "Dip", Angka), ("dd", "Dip direction", Angka), ("ket", "Keterangan", Teks)],
+        "pol" => &[("tipe", "Tipe", Pilih(&["Litologi", "Alterasi", "Mineralisasi", "Oksidasi", "Lainnya"])), ("kode", "Kode / layer (mis. AND, ARG, QV)", Teks), ("ket", "Deskripsi", Teks)],
+        "grab" => &[("grup", "Layer / grup", Teks), ("sid", "Sample_ID", Teks), ("tgl", "Tanggal", Tanggal), ("lith", "Litologi", Teks), ("alt", "Alterasi", Teks), ("ket", "Deskripsi", Teks)],
+        "obs" => &[("grup", "Layer", Teks), ("stasiun", "Stasiun", Teks), ("tgl", "Tanggal", Tanggal), ("foto", "No. foto", Teks), ("ket", "Catatan", Teks)],
+        _ => &[],
+    }
+}
+
+/// isian yang ditawari saran dari isian sebelumnya (`FMTEKS`)
+pub const FMTEKS: [&str; 9] = ["lith", "alt", "mineral", "tekstur", "dari", "ke", "kode", "geolog", "lokasi"];
+
+pub fn pts(f: &J) -> Vec<[f64; 3]> {
+    f.get("pts").and_then(|v| v.as_array()).map(|a| a.iter().map(|p| [0, 1, 2].map(|k| p.get(k).and_then(|x| x.as_f64()).unwrap_or(f64::NAN))).collect()).unwrap_or_default()
+}
+
+pub fn set_pts(f: &mut J, p: &[[f64; 3]]) {
+    f["pts"] = J::Array(p.iter().map(|q| json!([jn(q[0]), jn(q[1]), jn(q[2])])).collect());
+}
+
+pub fn kunci(f: &J) -> String {
+    crate::plan::teks(&f["k"])
+}
+
+/// `fmCum`: panjang kumulatif 3D
+pub fn fm_cum(p: &[[f64; 3]]) -> Vec<f64> {
+    let mut c = vec![0.0];
+    for k in 1..p.len() {
+        let d = ((p[k][0] - p[k - 1][0]).powi(2) + (p[k][1] - p[k - 1][1]).powi(2) + (p[k][2] - p[k - 1][2]).powi(2)).sqrt();
+        c.push(c[k - 1] + d);
+    }
+    c
+}
+
+/// `fmLen`
+pub fn fm_len(f: &J) -> f64 {
+    let p = pts(f);
+    let c = fm_cum(&p);
+    let mut l = *c.last().unwrap_or(&0.0);
+    if fmk(&kunci(f)).2 == "poly" && p.len() > 2 {
+        let (a, b) = (p[0], p[p.len() - 1]);
+        l += (a[0] - b[0]).hypot(a[1] - b[1]);
+    }
+    l
+}
+
+/// `fmArea`: luas datar dikurangi lubang
+pub fn fm_area(f: &J) -> f64 {
+    let ar = |p: &[[f64; 3]]| {
+        let mut a = 0.0;
+        for i in 0..p.len() {
+            let q = p[(i + 1) % p.len()];
+            a += p[i][0] * q[1] - q[0] * p[i][1];
+        }
+        a.abs() / 2.0
+    };
+    let hol: f64 = f.get("hol").and_then(|v| v.as_array()).map(|h| h.iter().map(|r| ar(&pts(&json!({"pts": r})))).sum()).unwrap_or(0.0);
+    (ar(&pts(f)) - hol).max(0.0)
+}
+
+fn iv_lama(old: &[J], i: usize) -> J {
+    let o = old.get(i).cloned().unwrap_or(json!({}));
+    let s = |k: &str| o.get(k).filter(|v| !v.is_null() && v.as_str() != Some("")).cloned().unwrap_or(json!(""));
+    json!({"sid": s("sid"), "v": o.get("v").filter(|v| v.is_object()).cloned().unwrap_or(json!({})), "lith": s("lith"), "alt": s("alt"), "desc": s("desc")})
+}
+
+fn iv_satu(f: f64, t: f64, o: J) -> J {
+    let r3 = |x: f64| jn(crate::komposit::to_fixed(x, 3));
+    let mut m = Map::new();
+    m.insert("f".into(), r3(f));
+    m.insert("t".into(), r3(t));
+    if let J::Object(x) = o {
+        m.extend(x);
+    }
+    J::Object(m)
+}
+
+fn ivs(f: &J) -> Vec<J> {
+    f.get("iv").and_then(|v| v.as_array()).cloned().unwrap_or_default()
+}
+
+/// `fmIvN`: N interval sama panjang
+pub fn iv_n(f: &mut J, n: f64) {
+    let n = crate::struktur::js_round(n).max(1.0) as usize;
+    let c = fm_cum(&pts(f));
+    let t = *c.last().unwrap_or(&0.0);
+    let old = ivs(f);
+    let iv: Vec<J> = (0..n).map(|i| iv_satu(t * i as f64 / n as f64, if i == n - 1 { t } else { t * (i + 1) as f64 / n as f64 }, iv_lama(&old, i))).collect();
+    f["iv"] = J::Array(iv);
+    f["ivm"] = json!(-3);
+    f["ivn"] = json!(n);
+}
+
+/// `fmIvSeg`: satu interval per segmen titik
+pub fn iv_seg(f: &mut J) {
+    f["ivn"] = json!(0);
+    f["ivm"] = json!(0);
+    let c = fm_cum(&pts(f));
+    let old = ivs(f);
+    let mut iv = Vec::new();
+    for k in 1..c.len() {
+        if c[k] - c[k - 1] < 1e-6 {
+            continue;
+        }
+        let o = iv_lama(&old, iv.len());
+        iv.push(iv_satu(c[k - 1], c[k], o));
+    }
+    f["iv"] = J::Array(iv);
+}
+
+/// `fmIvLen`: interval tiap L m
+pub fn iv_len(f: &mut J, l: f64) {
+    f["ivn"] = json!(0);
+    f["ivm"] = jn(l);
+    let c = fm_cum(&pts(f));
+    let t = *c.last().unwrap_or(&0.0);
+    let old = ivs(f);
+    let mut iv = Vec::new();
+    let (mut a, mut i) = (0.0, 0);
+    while a < t - 1e-6 {
+        iv.push(iv_satu(a, t.min(a + l), iv_lama(&old, i)));
+        a += l;
+        i += 1;
+    }
+    f["iv"] = J::Array(iv);
+}
+
+/// `fmGeomDone`: susun ulang interval channel sesudah bentuk berubah
+pub fn geom_done(f: &mut J) {
+    if kunci(f) != "ch" {
+        return;
+    }
+    let ivn = f.get("ivn").and_then(|v| v.as_f64()).unwrap_or(0.0);
+    let ivm = f.get("ivm").and_then(|v| v.as_f64()).unwrap_or(f64::NAN);
+    if ivn > 0.0 {
+        iv_n(f, ivn);
+    } else if ivm > 0.0 {
+        iv_len(f, ivm);
+    } else if ivm == -1.0 {
+        let c = fm_cum(&pts(f));
+        let t = *c.last().unwrap_or(&0.0);
+        let mut iv: Vec<J> = ivs(f).into_iter().filter(|v| v["f"].as_f64().unwrap_or(0.0) < t - 1e-3).collect();
+        if let Some(l) = iv.last_mut() {
+            l["t"] = jn(crate::komposit::to_fixed(t, 3));
+        }
+        f["iv"] = J::Array(iv);
+    } else {
+        iv_seg(f);
+    }
+}
+
+/// `fmCode`
+pub fn fm_code(f: &J) -> String {
+    let a = &f["a"];
+    let k = crate::plan::teks(&a["kode"]);
+    if !k.is_empty() && !a["kode"].is_null() {
+        return k;
+    }
+    let t = crate::plan::teks(&a["tipe"]);
+    if a["tipe"].is_null() { String::new() } else { t }
+}
+
+/// `fmGrp`: nama kelompok (layer) fitur
+pub fn fm_grp(f: &J) -> String {
+    let a = &f["a"];
+    let s = |k: &str| if a[k].is_null() { String::new() } else { crate::plan::teks(&a[k]) };
+    if kunci(f) == "pol" {
+        let t = s("tipe");
+        let k = s("kode");
+        format!("{}{}", if t.is_empty() { String::new() } else { format!("{t}: ") }, if k.is_empty() { "(tanpa kode)".into() } else { k })
+    } else {
+        let g = s("grup");
+        if g.is_empty() { "(tanpa layer)".into() } else { g }
+    }
+}
+
+/// `fmHariIni` (tanggal lokal YYYY-MM-DD) — diberikan pemanggil agar fungsi tetap murni
+/// `fmIkutTerakhir`: atribut dari fitur terakhir sekategori + isian sesi lapangan
+pub fn ikut_terakhir(f: &mut J, semua: &[J], sesi: &J, hari_ini: &str) {
+    let k = kunci(f);
+    let at = fmatt(&k);
+    let last = semua.iter().rev().find(|q| kunci(q) == k && q.get("id") != f.get("id")).cloned();
+    let kosong = |v: Option<&J>| v.is_none_or(|v| v.is_null() || v.as_str() == Some(""));
+    if let Some(l) = last {
+        for (kk, _, _) in at {
+            if ["sid", "ket", "stasiun", "foto", "tgl", "dip", "dd", "tebal"].contains(kk) {
+                continue;
+            }
+            if kosong(f["a"].get(*kk)) && !kosong(l["a"].get(*kk)) {
+                f["a"][*kk] = l["a"][*kk].clone();
+            }
+        }
+    }
+    for kk in ["geolog", "lokasi"] {
+        let s = sesi.get(kk).filter(|v| !kosong(Some(v)));
+        if let Some(v) = s {
+            if at.iter().any(|a| a.0 == kk) {
+                f["a"][kk] = v.clone();
+            }
+        }
+    }
+    if at.iter().any(|a| a.0 == "tgl") && kosong(f["a"].get("tgl")) {
+        let t = sesi.get("tgl").filter(|v| !kosong(Some(v))).cloned().unwrap_or(json!(hari_ini));
+        f["a"]["tgl"] = t;
+    }
+}
+
+/// `fmNew`: fitur baru di `fm` (bagian pemetaan); `grp` = isian Layer. Mengembalikan indeks fitur.
+pub fn fitur_baru(fm: &mut J, k: &str, p: &[[f64; 3]], grp: &str, hari_ini: &str) -> usize {
+    let kk = fmk(k);
+    let semua = fm["F"].as_array().cloned().unwrap_or_default();
+    let n = semua.iter().filter(|f| kunci(f) == k).count() + 1;
+    let id = fm.get("id").and_then(|v| v.as_i64()).unwrap_or(semua.len() as i64 + 1);
+    fm["id"] = json!(id + 1);
+    let mut f = json!({"id": id, "k": k, "nm": format!("{}-{:03}", kk.4, n), "pts": [], "on": true, "a": {}});
+    set_pts(&mut f, p);
+    let gv = grp.trim();
+    if !gv.is_empty() {
+        f["a"][if k == "pol" { "kode" } else { "grup" }] = json!(gv);
+    }
+    if k == "pol" {
+        let kode = fm_code(&f);
+        if let Some(l) = semua.iter().rev().find(|q| kunci(q) == "pol" && fm_code(q) == kode) {
+            f["a"]["tipe"] = l["a"]["tipe"].clone();
+        }
+    }
+    let sesi = fm.get("sesi").cloned().unwrap_or(json!({}));
+    ikut_terakhir(&mut f, &semua, &sesi, hari_ini);
+    if k == "ch" {
+        iv_seg(&mut f);
+    }
+    if k == "grab" {
+        f["a"]["sid"] = f["nm"].clone();
+    }
+    // Studio Pemetaan (pemilik): poligon dengan layer aktif ikut grup
+    let a = fm["F"].as_array_mut().unwrap();
+    a.push(f);
+    a.len() - 1
+}
+
+/// `fmSmooth`: tambah titik & bulatkan tikungan (Chaikin)
+pub fn haluskan(f: &mut J) {
+    let p = pts(f);
+    let cl = fmk(&kunci(f)).2 == "poly";
+    if p.len() < 3 {
+        return;
+    }
+    let n = p.len();
+    let mut o = if cl { vec![] } else { vec![p[0]] };
+    let seg = if cl { n } else { n - 1 };
+    for i in 0..seg {
+        let (a, b) = (p[i], p[(i + 1) % n]);
+        o.push([0, 1, 2].map(|k| 0.75 * a[k] + 0.25 * b[k]));
+        o.push([0, 1, 2].map(|k| 0.25 * a[k] + 0.75 * b[k]));
+    }
+    if !cl {
+        o.push(p[n - 1]);
+    }
+    set_pts(f, &o);
+    geom_done(f);
+}
+
+/// `fmSimplify`: Douglas–Peucker 3D dengan toleransi `tol`
+pub fn luruskan(f: &mut J, tol: f64) {
+    let p = pts(f);
+    if p.len() < 3 {
+        return;
+    }
+    let mut keep = vec![false; p.len()];
+    keep[0] = true;
+    keep[p.len() - 1] = true;
+    let dist = |q: [f64; 3], a: [f64; 3], b: [f64; 3]| {
+        let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let ap = [q[0] - a[0], q[1] - a[1], q[2] - a[2]];
+        let l2 = ab.iter().map(|v| v * v).sum::<f64>();
+        let l2 = if l2 == 0.0 { 1e-12 } else { l2 };
+        let t = ((ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / l2).clamp(0.0, 1.0);
+        (0..3).map(|k| (q[k] - (a[k] + ab[k] * t)).powi(2)).sum::<f64>().sqrt()
+    };
+    let mut st = vec![(0usize, p.len() - 1)];
+    while let Some((i, j)) = st.pop() {
+        let (mut mx, mut mi) = (-1.0, 0);
+        for k in i + 1..j {
+            let d = dist(p[k], p[i], p[j]);
+            if d > mx {
+                mx = d;
+                mi = k;
+            }
+        }
+        if mx > tol {
+            keep[mi] = true;
+            st.push((i, mi));
+            st.push((mi, j));
+        }
+    }
+    let o: Vec<[f64; 3]> = p.iter().enumerate().filter(|(i, _)| keep[*i]).map(|(_, q)| *q).collect();
+    if fmk(&kunci(f)).2 == "poly" && o.len() < 3 {
+        return;
+    }
+    set_pts(f, &o);
+    geom_done(f);
+}
+
+/// balik arah garis
+pub fn balik(f: &mut J) {
+    let mut p = pts(f);
+    p.reverse();
+    set_pts(f, &p);
+    geom_done(f);
+}
+
+/// `fmFollow`: sisip titik tiap `step` m dan tempel ke permukaan (`zf` = RL permukaan atau NaN). (disisipkan, di luar)
+pub fn ikuti_topo(f: &mut J, step: f64, zf: &dyn Fn(f64, f64) -> f64) -> (usize, usize) {
+    let p = pts(f);
+    let n = p.len();
+    let cl = fmk(&kunci(f)).2 == "poly" && n > 2;
+    let mut o: Vec<[f64; 3]> = Vec::new();
+    let mut idx = Vec::new();
+    let mut miss = 0;
+    let mut z = |e: f64, nn: f64, zd: f64| {
+        let q = zf(e, nn);
+        if q.is_finite() {
+            q
+        } else {
+            miss += 1;
+            zd
+        }
+    };
+    for i in 0..n {
+        let a = p[i];
+        idx.push(o.len());
+        o.push([a[0], a[1], z(a[0], a[1], a[2])]);
+        if i == n - 1 && !cl {
+            break;
+        }
+        let b = p[(i + 1) % n];
+        let l = (b[0] - a[0]).hypot(b[1] - a[1]);
+        let k = (l / step).floor() as usize;
+        let ext = if l / step - k as f64 > 0.25 { 1 } else { 0 };
+        for j in 1..k + ext {
+            let t = j as f64 * step / l;
+            if t >= 1.0 {
+                break;
+            }
+            let (e, nn) = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
+            o.push([e, nn, z(e, nn, a[2] + (b[2] - a[2]) * t)]);
+        }
+    }
+    if kunci(f) == "ch" && !ivs(f).is_empty() {
+        let (c0, c1) = (fm_cum(&p), fm_cum(&o));
+        let map = |d: f64| {
+            let mut k = 0;
+            while k + 2 < c0.len() && c0[k + 1] < d {
+                k += 1;
+            }
+            let dn = c0[k + 1] - c0[k];
+            let u = (d - c0[k]) / if dn == 0.0 { 1.0 } else { dn };
+            c1[idx[k]] + (c1[idx[k + 1]] - c1[idx[k]]) * u.clamp(0.0, 1.0)
+        };
+        let iv: Vec<J> = ivs(f)
+            .into_iter()
+            .map(|mut v| {
+                let (a, b) = (v["f"].as_f64().unwrap_or(0.0), v["t"].as_f64().unwrap_or(0.0));
+                v["f"] = jn(crate::komposit::to_fixed(map(a), 3));
+                v["t"] = jn(crate::komposit::to_fixed(map(b), 3));
+                v
+            })
+            .collect();
+        f["iv"] = J::Array(iv);
+        f["ivm"] = json!(-1);
+    }
+    set_pts(f, &o);
+    (o.len() - n, miss)
+}
+
+/// `dlNum` (dengan `fmNum`)
+pub fn dl_num(v: &str) -> f64 {
+    let mut s = v.trim().to_string();
+    if s.is_empty() {
+        return f64::NAN;
+    }
+    if s.starts_with('<') || s.starts_with('≤') {
+        s = regex::Regex::new(r"^[<≤]=?\s*").unwrap().replace(&s, "").into_owned();
+    } else if s.starts_with('>') {
+        s = regex::Regex::new(r"^>=?\s*").unwrap().replace(&s, "").into_owned();
+    }
+    let x = fm_num(&s);
+    if !x.is_finite() {
+        return f64::NAN;
+    }
+    if x < 0.0 {
+        if x <= -90.0 {
+            return f64::NAN;
+        }
+        return -x;
+    }
+    x
+}
+
+/// `fmTempel`: tempel tabel dari Excel ke interval channel; mengembalikan (baris terisi, unsur dikenali)
+pub fn tempel(f: &mut J, els: &mut Vec<String>, t: &str) -> (usize, Vec<String>) {
+    let rows: Vec<Vec<String>> = regex::Regex::new(r"\r?\n").unwrap().split(t).map(|l| regex::Regex::new(r"\t|;").unwrap().split(l).map(String::from).collect()).collect();
+    let h: Vec<String> = rows[0].iter().map(|s| s.trim().to_string()).collect();
+    let hl: Vec<String> = h.iter().map(|s| regex::Regex::new(r"[\s_.-]+").unwrap().replace_all(&s.to_lowercase(), "").into_owned()).collect();
+    let pos = |re: &str| {
+        let r = regex::Regex::new(re).unwrap();
+        hl.iter().position(|x| r.is_match(x)).map(|i| i as i64).unwrap_or(-1)
+    };
+    let isid = pos(r"(?i)^(sampleid|sample|sid|sampel|nosampel|nosampel|kode sampel)$");
+    let il = pos(r"^(lith|litho|litologi|lithology)$");
+    let ia = pos(r"^(alt|alterasi|alteration)$");
+    let idd = pos(r"^(desc|deskripsi|ket|keterangan|description|remarks?)$");
+    let re_x = regex::Regex::new(r"(?i)^(from|to|dari|sampai|#|no)$").unwrap();
+    let ie: Vec<(String, usize)> = h
+        .iter()
+        .enumerate()
+        .filter(|(i, hh)| {
+            let i = *i as i64;
+            i != isid && i != il && i != ia && i != idd && !re_x.is_match(hh) && rows[1..].iter().any(|r| r.get(i as usize).is_some_and(|v| dl_num(v).is_finite()))
+        })
+        .map(|(i, hh)| (hh.clone(), i))
+        .collect();
+    for (hh, _) in &ie {
+        if !els.contains(hh) {
+            els.push(hh.clone());
+        }
+    }
+    let mut iv = ivs(f);
+    let (mut n, mut k) = (0, 0usize);
+    for r in &rows[1..] {
+        if !r.iter().any(|v| !v.trim().is_empty()) {
+            continue;
+        }
+        let mut vi: Option<usize> = None;
+        let sel = |i: i64| r.get(i as usize).cloned().unwrap_or_else(|| "undefined".into());
+        if isid >= 0 {
+            let s = sel(isid).trim().to_string();
+            vi = iv.iter().position(|q| crate::plan::teks(&q["sid"]) == s);
+            if vi.is_none() {
+                vi = iv.iter().enumerate().position(|(j, q)| crate::plan::teks(&q["sid"]).is_empty() && j >= k);
+                if let Some(j) = vi {
+                    iv[j]["sid"] = json!(s);
+                }
+            }
+        } else if k < iv.len() {
+            vi = Some(k);
+        }
+        k += 1;
+        let Some(j) = vi else { continue };
+        let v = &mut iv[j];
+        if !v["v"].is_object() {
+            v["v"] = json!({});
+        }
+        for (hh, i) in &ie {
+            let x = dl_num(&r.get(*i).cloned().unwrap_or_default());
+            v["v"][hh] = if x.is_finite() { jn(x) } else { J::Null };
+        }
+        if il >= 0 {
+            v["lith"] = json!(sel(il).trim());
+        }
+        if ia >= 0 {
+            v["alt"] = json!(sel(ia).trim());
+        }
+        if idd >= 0 {
+            v["desc"] = json!(sel(idd).trim());
+        }
+        n += 1;
+    }
+    f["iv"] = J::Array(iv);
+    (n, ie.into_iter().map(|x| x.0).collect())
+}
+
+/// Sample_ID otomatis: awalan + nomor mulai, lebar ≥ 3
+pub fn isi_sid(f: &mut J, pre: &str, st: i64) {
+    let mut iv = ivs(f);
+    let w = 3.max((st + iv.len() as i64).to_string().len());
+    for (i, v) in iv.iter_mut().enumerate() {
+        v["sid"] = json!(format!("{pre}{:0w$}", st + i as i64));
+    }
+    f["a"]["pre"] = json!(pre);
+    f["iv"] = J::Array(iv);
+}
+
+/// "dari pick-up": nomor `1-12`, `kode:VN`, `5` (pisah koma / spasi / titik koma); kosong = semua
+pub fn pilih_pickup(p: &[J], s: &str) -> Result<Vec<J>, String> {
+    let s = s.trim();
+    if s.is_empty() {
+        return Ok(p.to_vec());
+    }
+    let mut o = Vec::new();
+    let re = regex::Regex::new(r"^([^-]+)-([^-]+)$").unwrap();
+    for tk in regex::Regex::new(r"[;,\s]+").unwrap().split(s).filter(|x| !x.is_empty()) {
+        let id = |x: &str| p.iter().position(|q| baris(q).0 == x);
+        if let Some(m) = re.captures(tk) {
+            let (Some(a), Some(b)) = (id(&m[1]), id(&m[2])) else { return Err(format!("Nomor {tk} tidak ditemukan.")) };
+            if a <= b {
+                o.extend(p[a..=b].iter().cloned());
+            } else {
+                o.extend(p[b..=a].iter().rev().cloned());
+            }
+        } else if tk.len() >= 5 && tk[..5].eq_ignore_ascii_case("kode:") {
+            o.extend(p.iter().filter(|q| baris(q).4 == tk[5..]).cloned());
+        } else {
+            match id(tk) {
+                Some(i) => o.push(p[i].clone()),
+                None => return Err(format!("Nomor {tk} tidak ditemukan.")),
+            }
+        }
+    }
+    Ok(o)
+}

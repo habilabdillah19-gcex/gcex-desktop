@@ -1,0 +1,1157 @@
+//! Fitur pemetaan: digitasi di 3D (`fmDigSet`, `fmSnap`, `fmFinish`), buat dari pick-up, daftar fitur per jenis /
+//! layer (panel Data HTML), formulir atribut (`fmEdit`) dan edit bentuk di 3D (`fmHandles`).
+
+use crate::ui_pemetaan::c32;
+use crate::{App, Kunci};
+use eframe::egui;
+use egui::{Color32, RichText};
+use oreworks::pemetaan as fm;
+use serde_json::{json, Value as J};
+
+pub enum AksiF {
+    Dig(bool),
+    Selesai,
+    Urung,
+    DariPf,
+    Sesi,
+    On(Vec<usize>, bool),
+    Atribut(usize),
+    Bentuk(usize),
+    Zoom(Vec<usize>),
+    Hapus(Vec<usize>),
+    GantiLayer(Vec<usize>, String),
+}
+
+fn hari_ini() -> String {
+    crate::ui_impor::waktu_iso()[..10].to_string()
+}
+
+impl App {
+    pub(crate) fn fm_f(&self) -> Vec<J> {
+        self.proj.as_ref().and_then(|p| p.lap.pemetaan.mentah.get("F")).and_then(|v| v.as_array()).cloned().unwrap_or_default()
+    }
+
+    /// `fmZref`: RL bidang datar bila tidak menempel ke apa pun
+    fn fm_zref(&self) -> f64 {
+        if let Some(l) = self.fm.cur.last() {
+            return l[2];
+        }
+        let mut zs: Vec<f64> = Vec::new();
+        let pm = self.proj.as_ref().map(|p| &p.lap.pemetaan);
+        if let Some(pm) = pm {
+            for (i, t) in pm.titik.iter().enumerate() {
+                if self.on_(Kunci::Titik(i)) {
+                    zs.extend(t.p.iter().map(|q| q.1[2]));
+                }
+            }
+        }
+        zs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        if zs.is_empty() {
+            let o = self.proj.as_ref().map(|p| p.origin).unwrap_or_default();
+            self.kam.target.z as f64 + o[2]
+        } else {
+            zs[zs.len() >> 1]
+        }
+    }
+
+    /// `fmSnap`: titik pick-up / verteks terdekat (≤ 14 px), lalu topografi, lalu bidang datar RL `zr`
+    pub(crate) fn fm_snap(&self, pos: egui::Pos2, rect: egui::Rect, jangkau: f32, zr: f64, skip: Option<usize>) -> Option<([f64; 3], String)> {
+        let p = self.proj.as_ref()?;
+        let o = p.origin;
+        let vp = self.kam.view_proj(rect.width() / rect.height(), jangkau);
+        let ke = |q: [f64; 3]| {
+            let c = vp * glam::Vec4::new((q[0] - o[0]) as f32, (q[1] - o[1]) as f32, (q[2] - o[2]) as f32, 1.0);
+            (c.w > 0.0 && c.z / c.w <= 1.0).then(|| egui::pos2(rect.left() + (c.x / c.w * 0.5 + 0.5) * rect.width(), rect.top() + (0.5 - c.y / c.w * 0.5) * rect.height()))
+        };
+        if self.fm.sn_p {
+            let mut best = 14f32;
+            let mut res = None;
+            let mut uji = |q: [f64; 3]| {
+                if let Some(s) = ke(q) {
+                    let d = s.distance(pos);
+                    if d < best {
+                        best = d;
+                        res = Some(q);
+                    }
+                }
+            };
+            let pm = &p.lap.pemetaan;
+            if self.lp("fmp") {
+                for (i, t) in pm.titik.iter().enumerate() {
+                    if self.on_(Kunci::Titik(i)) {
+                        t.p.iter().for_each(|q| uji(q.1));
+                    }
+                }
+            }
+            if self.lp("fm") {
+                for (i, f) in pm.fitur.iter().enumerate() {
+                    if self.on_(Kunci::Fitur(i)) {
+                        for (j, q) in f.pts.iter().enumerate() {
+                            if self.fm.geom == Some(i) && skip == Some(j) {
+                                continue;
+                            }
+                            uji(*q);
+                        }
+                    }
+                }
+            }
+            self.fm.cur.iter().for_each(|q| uji(*q));
+            if let Some(q) = res {
+                return Some((q, "titik pick-up / verteks".into()));
+            }
+        }
+        let inv = vp.inverse();
+        let x = (pos.x - rect.left()) / rect.width() * 2.0 - 1.0;
+        let y = 1.0 - (pos.y - rect.top()) / rect.height() * 2.0;
+        let a = inv * glam::Vec4::new(x, y, 0.0, 1.0);
+        let b = inv * glam::Vec4::new(x, y, 1.0, 1.0);
+        let (a, b) = (a.truncate() / a.w, b.truncate() / b.w);
+        if self.fm.sn_t {
+            let abs = |v: glam::Vec3| [v.x as f64 + o[0], v.y as f64 + o[1], v.z as f64 + o[2]];
+            if let Some(q) = self.drape_sekarang().potong_sinar(abs(a), abs(b)) {
+                return Some((q, "topografi".into()));
+            }
+        }
+        let z = (zr - o[2]) as f32;
+        if (b.z - a.z).abs() < 1e-9 {
+            return None;
+        }
+        let t = (z - a.z) / (b.z - a.z);
+        if t < 0.0 {
+            return None;
+        }
+        let q = a + (b - a) * t;
+        Some(([q.x as f64 + o[0], q.y as f64 + o[1], zr], format!("bidang datar RL {}", oreworks::komposit::to_fixed_s(zr, 1))))
+    }
+
+    fn fm_set_dig(&mut self, on: bool) {
+        if on && self.fm.geom.is_some() {
+            self.fm.geom = None;
+        }
+        if on {
+            self.pl.alat = None;
+            self.st.gambar = false;
+            self.st.ambil = false;
+        }
+        self.fm.dig = on;
+        self.fm.cur.clear();
+        self.fm.dig_pesan.clear();
+    }
+
+    /// `fmFinish`
+    fn fm_selesai(&mut self) {
+        if !self.fm.dig {
+            return;
+        }
+        let k = self.fm.k.clone();
+        let g = fm::fmk(&k).2;
+        let mut p: Vec<[f64; 3]> = Vec::new();
+        for q in &self.fm.cur {
+            if p.last().is_none_or(|l| ((l[0] - q[0]).powi(2) + (l[1] - q[1]).powi(2) + (l[2] - q[2]).powi(2)).sqrt() > 1e-3) {
+                p.push(*q);
+            }
+        }
+        let min = match g {
+            "poly" => 3,
+            "pt" => 1,
+            _ => 2,
+        };
+        if p.len() < min {
+            self.fm.dig_pesan = if g == "poly" { "Poligon butuh minimal 3 titik.".into() } else { "Garis butuh minimal 2 titik.".into() };
+            return;
+        }
+        self.fm.cur.clear();
+        self.fm_buat(&k, vec![p]);
+    }
+
+    /// `fmNew` untuk satu atau beberapa fitur (titik dari pick-up), lalu buka atributnya
+    fn fm_buat(&mut self, k: &str, daftar: Vec<Vec<[f64; 3]>>) -> Vec<usize> {
+        let grp = self.fm.grp.clone();
+        let hari = hari_ini();
+        let mut idx = Vec::new();
+        self.fm_ubah(|j| {
+            for p in &daftar {
+                idx.push(fm::fitur_baru(j, k, p, &grp, &hari));
+            }
+        });
+        if let Some(&i) = idx.last() {
+            self.fm_buka_atribut(i);
+        }
+        idx
+    }
+
+    pub(crate) fn fm_buka_atribut(&mut self, i: usize) {
+        self.fm.edit = Some(i);
+        let f = self.fm_f().get(i).cloned().unwrap_or(J::Null);
+        let s = &mut self.fm;
+        s.pesan_at.clear();
+        s.pre = f["a"]["pre"].as_str().map(String::from).unwrap_or_else(|| format!("{}-", oreworks::plan::teks(&f["nm"])));
+        s.st = "1".into();
+        let ivm = f["ivm"].as_f64().unwrap_or(0.0);
+        s.iv_l = if ivm > 0.0 { oreworks::bor::js_angka(ivm) } else { "1".into() };
+        let ivn = f["ivn"].as_f64().unwrap_or(0.0);
+        let niv = f["iv"].as_array().map(|a| a.len()).unwrap_or(0);
+        s.iv_n = if ivn > 0.0 { oreworks::bor::js_angka(ivn) } else if niv > 0 { niv.to_string() } else { "4".into() };
+        s.els = self.proj.as_ref().map(|p| p.lap.pemetaan.unsur.join(", ")).unwrap_or_default();
+    }
+
+    /// input viewport saat digitasi aktif
+    pub(crate) fn fm_dig_input(&mut self, ui: &egui::Ui, resp: &egui::Response, rect: egui::Rect, jangkau: f32, painter: &egui::Painter) {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+        let (enter, esc, bs, hover, t) = ui.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape), i.key_pressed(egui::Key::Backspace), i.pointer.hover_pos(), i.time));
+        let fokus = ui.ctx().memory(|m| m.focused().is_some());
+        if !fokus {
+            if enter {
+                self.fm_selesai();
+            } else if esc {
+                self.fm_set_dig(false);
+                return;
+            } else if bs {
+                self.fm.cur.pop();
+            }
+        }
+        if resp.clicked() {
+            if let Some(pos) = resp.interact_pointer_pos() {
+                if t - self.fm.klik_akhir < 0.3 && !self.fm.cur.is_empty() {
+                    self.fm.klik_akhir = 0.0;
+                    self.fm_selesai();
+                } else {
+                    self.fm.klik_akhir = t;
+                    match self.fm_snap(pos, rect, jangkau, self.fm_zref(), None) {
+                        Some((q, _)) => {
+                            self.fm.cur.push(q);
+                            self.fm.dig_pesan.clear();
+                            if fm::fmk(&self.fm.k).2 == "pt" {
+                                self.fm_selesai();
+                            }
+                        }
+                        None => self.fm.dig_pesan = "Tidak mengenai titik pick-up / permukaan. Klik lebih dekat ke titik.".into(),
+                    }
+                }
+            }
+        }
+        // garis sementara + penanda snap
+        let o = self.proj.as_ref().map(|p| p.origin).unwrap_or_default();
+        let vp = self.kam.view_proj(rect.width() / rect.height(), jangkau);
+        let ke = |q: [f64; 3]| {
+            let c = vp * glam::Vec4::new((q[0] - o[0]) as f32, (q[1] - o[1]) as f32, (q[2] - o[2]) as f32, 1.0);
+            (c.w > 0.0).then(|| egui::pos2(rect.left() + (c.x / c.w * 0.5 + 0.5) * rect.width(), rect.top() + (0.5 - c.y / c.w * 0.5) * rect.height()))
+        };
+        let col = c32(fm::fmk(&self.fm.k).3);
+        let mut ss: Vec<egui::Pos2> = self.fm.cur.iter().filter_map(|q| ke(*q)).collect();
+        if fm::fmk(&self.fm.k).2 == "poly" && ss.len() > 2 {
+            ss.push(ss[0]);
+        }
+        painter.add(egui::Shape::line(ss.clone(), egui::Stroke::new(2.0, col)));
+        for s in &ss {
+            painter.circle_filled(*s, 3.5, Color32::from_rgb(0x11, 0x11, 0x11));
+        }
+        let mut hud = String::new();
+        if let Some(h) = hover.filter(|h| rect.contains(*h)) {
+            if let Some((q, how)) = self.fm_snap(h, rect, jangkau, self.fm_zref(), None) {
+                if let Some(s) = ke(q) {
+                    let c = if how == "topografi" { Color32::from_rgb(0x12, 0xb8, 0x86) } else if how.starts_with("titik") { Color32::from_rgb(0xfa, 0xb0, 0x05) } else { Color32::from_rgb(0x86, 0x8e, 0x96) };
+                    painter.circle_filled(s, 6.0, c);
+                }
+                hud = format!("Snap: {how} · E {} · N {} · RL {}", oreworks::komposit::to_fixed_s(q[0], 1), oreworks::komposit::to_fixed_s(q[1], 1), oreworks::komposit::to_fixed_s(q[2], 1));
+            }
+        }
+        let nm = fm::fmk(&self.fm.k).1;
+        let t1 = format!("Digitasi {nm}: klik titik di 3D (menempel ke titik pick-up / verteks terdekat ≤ 14 px). Enter / klik ganda = selesai · Backspace = hapus titik terakhir · Esc = batal.");
+        painter.text(rect.center_top() + egui::vec2(0.0, 40.0), egui::Align2::CENTER_TOP, t1, egui::FontId::proportional(12.5), Color32::from_rgb(0xc9, 0x2a, 0x2a));
+        let t2 = if self.fm.dig_pesan.is_empty() { hud } else { self.fm.dig_pesan.clone() };
+        painter.text(rect.center_top() + egui::vec2(0.0, 58.0), egui::Align2::CENTER_TOP, t2, egui::FontId::proportional(12.5), Color32::from_rgb(0x33, 0x33, 0x33));
+    }
+
+    /// input viewport saat edit bentuk: seret verteks putih, klik titik kuning (tengah segmen) = tambah, Shift+klik = hapus
+    pub(crate) fn fm_geom_input(&mut self, ui: &egui::Ui, rect: egui::Rect, jangkau: f32, painter: &egui::Painter) {
+        let Some(fi) = self.fm.geom else { return };
+        let Some(f) = self.fm_f().get(fi).cloned() else {
+            self.fm.geom = None;
+            return;
+        };
+        let k = fm::kunci(&f);
+        let g = fm::fmk(&k).2;
+        let mut p = fm::pts(&f);
+        let o = self.proj.as_ref().map(|p| p.origin).unwrap_or_default();
+        let vp = self.kam.view_proj(rect.width() / rect.height(), jangkau);
+        let ke = |q: [f64; 3]| {
+            let c = vp * glam::Vec4::new((q[0] - o[0]) as f32, (q[1] - o[1]) as f32, (q[2] - o[2]) as f32, 1.0);
+            (c.w > 0.0 && c.z / c.w <= 1.0).then(|| egui::pos2(rect.left() + (c.x / c.w * 0.5 + 0.5) * rect.width(), rect.top() + (0.5 - c.y / c.w * 0.5) * rect.height()))
+        };
+        let mids = |p: &[[f64; 3]]| -> Vec<(usize, [f64; 3])> {
+            if g == "pt" {
+                return vec![];
+            }
+            let mut o: Vec<(usize, [f64; 3])> = (1..p.len()).map(|i| (i, [0, 1, 2].map(|k| (p[i - 1][k] + p[i][k]) / 2.0))).collect();
+            if g == "poly" && p.len() > 2 {
+                o.push((p.len(), [0, 1, 2].map(|k| (p[p.len() - 1][k] + p[0][k]) / 2.0)));
+            }
+            o
+        };
+        let (tekan, lepas, pos, shift, esc) = ui.input(|i| (i.pointer.primary_pressed(), i.pointer.primary_released(), i.pointer.interact_pos(), i.modifiers.shift, i.key_pressed(egui::Key::Escape)));
+        if esc && ui.ctx().memory(|m| m.focused().is_none()) {
+            self.fm.geom = None;
+            self.fm.drag = None;
+            return;
+        }
+        let min = match g {
+            "poly" => 3,
+            "pt" => 1,
+            _ => 2,
+        };
+        let mut ubah = false;
+        if tekan {
+            if let Some(m) = pos.filter(|q| rect.contains(*q) && ui.ctx().layer_id_at(*q) == Some(ui.layer_id())) {
+                let mut bi = None;
+                let mut bd = 12f32;
+                for (i, q) in p.iter().enumerate() {
+                    if let Some(s) = ke(*q) {
+                        if s.distance(m) < bd {
+                            bd = s.distance(m);
+                            bi = Some(i);
+                        }
+                    }
+                }
+                if let (Some(i), true) = (bi, shift) {
+                    if p.len() <= min {
+                        self.fm.dig_pesan = format!("Titik minimal {min}.");
+                    } else {
+                        p.remove(i);
+                        ubah = true;
+                    }
+                } else if bi.is_none() {
+                    let mut mb = None;
+                    let mut md = 10f32;
+                    for (i, q) in mids(&p) {
+                        if let Some(s) = ke(q) {
+                            if s.distance(m) < md {
+                                md = s.distance(m);
+                                mb = Some((i, q));
+                            }
+                        }
+                    }
+                    if let Some((i, q)) = mb {
+                        p.insert(i, q);
+                        self.fm.drag = Some(i);
+                        self.fm_ubah(|j| fm::set_pts(&mut j["F"][fi], &p));
+                    }
+                } else {
+                    self.fm.drag = bi;
+                }
+            }
+        }
+        if let (Some(d), Some(m)) = (self.fm.drag, pos) {
+            if d < p.len() {
+                if let Some((q, _)) = self.fm_snap(m, rect, jangkau, p[d][2], Some(d)) {
+                    if q != p[d] {
+                        p[d] = q;
+                        // pindah tanpa menyusun ulang interval (dilakukan saat lepas)
+                        if let Some(pr) = self.proj.as_mut() {
+                            let pr = std::sync::Arc::make_mut(pr);
+                            if let Some(ff) = pr.lap.pemetaan.mentah["F"].get_mut(fi) {
+                                fm::set_pts(ff, &p);
+                            }
+                            if let Some(ff) = pr.lap.pemetaan.fitur.get_mut(fi) {
+                                ff.pts = p.clone();
+                            }
+                            self.item.remove(&Kunci::Fitur(fi));
+                            self.kotor = true;
+                        }
+                    }
+                }
+            }
+            if lepas {
+                self.fm.drag = None;
+                ubah = true;
+            }
+        }
+        if ubah {
+            self.fm_ubah(|j| {
+                fm::set_pts(&mut j["F"][fi], &p);
+                fm::geom_done(&mut j["F"][fi]);
+            });
+        }
+        // gambar pegangan
+        let mut ln: Vec<egui::Pos2> = p.iter().filter_map(|q| ke(*q)).collect();
+        if g == "poly" && ln.len() > 2 {
+            ln.push(ln[0]);
+        }
+        let kuning = Color32::from_rgb(0xfc, 0xc4, 0x19);
+        painter.add(egui::Shape::line(ln, egui::Stroke::new(2.0, kuning)));
+        for (_, q) in mids(&p) {
+            if let Some(s) = ke(q) {
+                painter.circle_filled(s, 4.0, kuning);
+            }
+        }
+        for q in &p {
+            if let Some(s) = ke(*q) {
+                painter.circle(s, 5.5, Color32::WHITE, egui::Stroke::new(1.0, Color32::from_gray(60)));
+            }
+        }
+        let nm = oreworks::plan::teks(&f["nm"]);
+        painter.text(rect.center_top() + egui::vec2(0.0, 40.0), egui::Align2::CENTER_TOP, format!("Edit bentuk {nm}: seret titik putih untuk memindah (menempel ke titik pick-up terdekat, lalu ke permukaan) · klik titik kuning di tengah segmen untuk menambah titik · Shift+klik titik putih untuk menghapus · Esc / ✓ Selesai untuk keluar."), egui::FontId::proportional(12.0), Color32::from_rgb(0x33, 0x33, 0x33));
+        if !self.fm.dig_pesan.is_empty() {
+            painter.text(rect.center_top() + egui::vec2(0.0, 58.0), egui::Align2::CENTER_TOP, &self.fm.dig_pesan, egui::FontId::proportional(12.0), Color32::from_rgb(0xc6, 0x28, 0x28));
+        }
+    }
+
+    /// bagian panel: 2 · Digitasi dan 3 · daftar fitur (panel Data HTML)
+    pub(crate) fn panel_fitur(&mut self, ui: &mut egui::Ui, aksi: &mut Vec<AksiF>) {
+        let pf = self.proj.as_ref().and_then(|p| p.lap.pemetaan.mentah.get("pf")).and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        let ff = self.fm_f();
+        let on: Vec<bool> = (0..ff.len()).map(|i| self.on_(Kunci::Fitur(i))).collect();
+        let warna: Vec<[u8; 3]> = self.proj.as_ref().map(|p| p.lap.pemetaan.fitur.iter().map(|f| p.lap.pemetaan.warna(f)).collect()).unwrap_or_default();
+        let sesi = self.proj.as_ref().and_then(|p| p.lap.pemetaan.mentah.get("sesi")).cloned().unwrap_or(json!({}));
+        let s = &mut self.fm;
+        ui.add_space(8.0);
+        ui.label(RichText::new("2 · Digitasi").strong());
+        ui.horizontal(|ui| {
+            ui.label("Kategori");
+            let lama = s.k.clone();
+            egui::ComboBox::from_id_salt("fmk").width(230.0).selected_text(fm::fmk(&s.k).1).show_ui(ui, |ui| {
+                for (k, nm, g, _, _) in fm::FMK {
+                    ui.selectable_value(&mut s.k, k.to_string(), format!("{nm} ({})", match g { "pt" => "titik", "poly" => "poligon", _ => "garis" }));
+                }
+            });
+            if s.k != lama && s.dig {
+                s.cur.clear();
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.label("Menempel ke");
+            ui.toggle_value(&mut s.sn_p, "◉ Pick-up").on_hover_text("Klik dekat titik pick-up → titik ikut pick-up");
+            ui.toggle_value(&mut s.sn_t, "Topografi").on_hover_text("Titik jatuh di permukaan topografi (bila tidak ada, desain pit)");
+        });
+        let saran: Vec<String> = {
+            let mut g: Vec<String> = Vec::new();
+            for f in ff.iter().filter(|f| fm::kunci(f) == s.k) {
+                let v = if s.k == "pol" { fm::fm_code(f) } else { oreworks::plan::teks(&f["a"]["grup"]) };
+                if !v.is_empty() && !g.contains(&v) && !f["a"]["grup"].is_null() | (s.k == "pol") {
+                    g.push(v);
+                }
+            }
+            g
+        };
+        ui.horizontal(|ui| {
+            ui.label("Layer");
+            ui.add(egui::TextEdit::singleline(&mut s.grp).desired_width(150.0).hint_text("(tanpa layer)"));
+            if !saran.is_empty() {
+                egui::ComboBox::from_id_salt("fmgrpl").width(20.0).selected_text("").show_ui(ui, |ui| {
+                    for g in &saran {
+                        if ui.selectable_label(s.grp == *g, g).clicked() {
+                            s.grp = g.clone();
+                        }
+                    }
+                });
+            }
+            let t = oreworks::plan::teks(&sesi["tgl"]);
+            let lab = [if t.len() >= 10 { format!("{}/{}", &t[8..10], &t[5..7]) } else { String::new() }, oreworks::plan::teks(&sesi["geolog"]), oreworks::plan::teks(&sesi["lokasi"])].into_iter().filter(|x| !x.is_empty() && x != "null").collect::<Vec<_>>().join(" · ");
+            if ui.button(if lab.is_empty() { "Sesi".to_string() } else { format!("Sesi · {lab}") }).on_hover_text("Sesi lapangan: tanggal, geolog, lokasi — otomatis masuk ke setiap fitur baru").clicked() {
+                aksi.push(AksiF::Sesi);
+            }
+        });
+        ui.label(RichText::new("Fitur baru masuk ke layer ini. Vein / poligon / channel dengan layer yang sama dikelompokkan jadi satu.").small().color(Color32::GRAY));
+        ui.horizontal(|ui| {
+            let b = if s.dig { egui::Button::new(RichText::new("✎ Digit di 3D").color(Color32::WHITE)).fill(Color32::from_rgb(0xc9, 0x2a, 0x2a)) } else { egui::Button::new("✎ Digit di 3D") };
+            if ui.add(b).clicked() {
+                aksi.push(AksiF::Dig(!s.dig));
+            }
+            if ui.button("✓ Selesai").clicked() {
+                aksi.push(AksiF::Selesai);
+            }
+            if ui.button("↶").on_hover_text("Hapus titik terakhir").clicked() {
+                aksi.push(AksiF::Urung);
+            }
+            if ui.button("✕").on_hover_text("Batal").clicked() {
+                aksi.push(AksiF::Dig(false));
+            }
+        });
+        ui.label(RichText::new(if s.dig { "Klik titik di 3D · Enter / klik ganda = selesai · Backspace = hapus titik terakhir · Esc = batal." } else { "Klik ✎ untuk mulai mendigit. Tombol aktif: titik menempel ke pick-up terdekat dan/atau ke permukaan topografi. Keduanya mati = bidang datar di RL titik sebelumnya." }).small().color(Color32::GRAY));
+        ui.horizontal(|ui| {
+            ui.label("atau dari pick-up");
+            let nm = pf.get(s.pf_sel).map(|f| oreworks::plan::teks(&f["nm"])).unwrap_or_default();
+            egui::ComboBox::from_id_salt("fmpsel").width(110.0).selected_text(nm).show_ui(ui, |ui| {
+                for (i, f) in pf.iter().enumerate() {
+                    ui.selectable_value(&mut s.pf_sel, i, oreworks::plan::teks(&f["nm"]));
+                }
+            });
+            ui.label("nomor");
+            ui.add(egui::TextEdit::singleline(&mut s.rng).desired_width(80.0).hint_text("1-12, kode:VN")).on_hover_text("Kosong = semua titik. Contoh: 1-12; 15; kode:VN");
+            if ui.button("Buat").clicked() {
+                aksi.push(AksiF::DariPf);
+            }
+        });
+        if !s.dig_pesan.is_empty() && !s.dig {
+            ui.label(RichText::new(&s.dig_pesan).small().color(Color32::from_rgb(0xc6, 0x28, 0x28)));
+        }
+        // ---- 3 · daftar fitur (panel Data HTML)
+        ui.add_space(8.0);
+        ui.label(RichText::new("3 · Repositori data pemetaan").strong());
+        let tot = ff.len();
+        let ringkas = if tot == 0 {
+            "Belum ada fitur. Digit di 3D atau buat dari nomor titik pick-up.".to_string()
+        } else {
+            let parts: Vec<String> = fm::FMK.iter().filter_map(|k| { let n = ff.iter().filter(|f| fm::kunci(f) == k.0).count(); (n > 0).then(|| format!("{n} {}", k.1.to_lowercase())) }).collect();
+            format!("{tot} fitur: {}", parts.join(", "))
+        };
+        ui.label(RichText::new(ringkas).small().color(Color32::GRAY));
+        ui.add(egui::TextEdit::singleline(&mut s.cari).hint_text("Cari nama, layer, Sample_ID…").desired_width(f32::INFINITY));
+        let q = s.cari.to_lowercase();
+        let geom = s.geom;
+        for (k, nm, g, c, _) in fm::FMK {
+            let semua: Vec<usize> = (0..ff.len()).filter(|&i| fm::kunci(&ff[i]) == k).collect();
+            let sel: Vec<usize> = semua
+                .into_iter()
+                .filter(|&i| {
+                    if q.is_empty() {
+                        return true;
+                    }
+                    let f = &ff[i];
+                    let sid: Vec<String> = f["iv"].as_array().map(|a| a.iter().map(|v| oreworks::plan::teks(&v["sid"])).collect()).unwrap_or_default();
+                    format!("{} {} {} {}", oreworks::plan::teks(&f["nm"]), fm::fm_grp(f), oreworks::plan::teks(&f["a"]["sid"]), sid.join(" ")).to_lowercase().contains(&q)
+                })
+                .collect();
+            if sel.is_empty() {
+                continue;
+            }
+            let id = ui.make_persistent_id(("fmk_l", k));
+            egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, true)
+                .show_header(ui, |ui| {
+                    let mut o = sel.iter().any(|&i| on[i]);
+                    if ui.checkbox(&mut o, "").changed() {
+                        aksi.push(AksiF::On(sel.clone(), o));
+                    }
+                    let (r, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
+                    ui.painter().rect_filled(r, 2.0, c32(c));
+                    ui.label(RichText::new(nm).strong());
+                    ui.label(RichText::new(sel.len().to_string()).small().color(Color32::GRAY));
+                })
+                .body(|ui| {
+                    let mut grup: Vec<(String, Vec<usize>)> = Vec::new();
+                    for &i in &sel {
+                        let gn = fm::fm_grp(&ff[i]);
+                        match grup.iter_mut().find(|x| x.0 == gn) {
+                            Some(x) => x.1.push(i),
+                            None => grup.push((gn, vec![i])),
+                        }
+                    }
+                    for (gn, l2) in grup {
+                        let len: f64 = l2.iter().map(|&i| match g { "poly" => fm::fm_area(&ff[i]), "pt" => 0.0, _ => fm::fm_len(&ff[i]) }).sum();
+                        let info = match g {
+                            "poly" => format!(" · {} m²", oreworks::struktur::js_round(len)),
+                            "pt" => String::new(),
+                            _ => format!(" · {} m", oreworks::komposit::to_fixed_s(len, 1)),
+                        };
+                        let gid = ui.make_persistent_id(("fmg_l", k, &gn));
+                        egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), gid, !q.is_empty())
+                            .show_header(ui, |ui| {
+                                let mut o = l2.iter().any(|&i| on[i]);
+                                if ui.checkbox(&mut o, "").changed() {
+                                    aksi.push(AksiF::On(l2.clone(), o));
+                                }
+                                let w = warna.get(l2[0]).copied().unwrap_or([128; 3]);
+                                let (r, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
+                                ui.painter().rect_filled(r, 2.0, Color32::from_rgb(w[0], w[1], w[2]));
+                                ui.label(&gn);
+                                ui.label(RichText::new(format!("{}{info}", l2.len())).small().color(Color32::GRAY));
+                                if ui.small_button("Lihat").on_hover_text("Arahkan kamera ke layer").clicked() {
+                                    aksi.push(AksiF::Zoom(l2.clone()));
+                                }
+                                let did = ui.make_persistent_id(("fmg_rn", k, &gn));
+                                let mut rn: Option<String> = ui.data(|d| d.get_temp(did));
+                                if let Some(t) = rn.as_mut() {
+                                    let r = ui.add(egui::TextEdit::singleline(t).desired_width(80.0));
+                                    if r.lost_focus() {
+                                        if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                                            aksi.push(AksiF::GantiLayer(l2.clone(), t.trim().to_string()));
+                                        }
+                                        rn = None;
+                                    } else {
+                                        r.request_focus();
+                                    }
+                                    ui.data_mut(|d| match &rn {
+                                        Some(t) => { d.insert_temp(did, t.clone()); }
+                                        None => { d.remove::<String>(did); }
+                                    });
+                                } else if ui.small_button("✎").on_hover_text("Ganti nama layer").clicked() {
+                                    let awal = regex::Regex::new(r"^[^:]+: ").unwrap().replace(&gn, "").replace("(tanpa layer)", "").replace("(tanpa kode)", "");
+                                    ui.data_mut(|d| d.insert_temp(did, awal));
+                                }
+                                if ui.add(egui::Button::new(RichText::new("✕").color(Color32::from_rgb(0xc6, 0x28, 0x28))).small()).on_hover_text("Hapus seluruh layer").clicked() {
+                                    aksi.push(AksiF::Hapus(l2.clone()));
+                                }
+                            })
+                            .body(|ui| {
+                                for &i in &l2 {
+                                    let f = &ff[i];
+                                    ui.horizontal(|ui| {
+                                        let mut o = on[i];
+                                        if ui.checkbox(&mut o, "").changed() {
+                                            aksi.push(AksiF::On(vec![i], o));
+                                        }
+                                        let nmf = oreworks::plan::teks(&f["nm"]);
+                                        if ui.add(egui::Label::new(&nmf).sense(egui::Sense::click())).on_hover_text(info_fitur(f)).clicked() {
+                                            aksi.push(AksiF::Atribut(i));
+                                        }
+                                        let cnt = match g {
+                                            "pt" => {
+                                                let sid = oreworks::plan::teks(&f["a"]["sid"]);
+                                                if !sid.is_empty() && sid != nmf && !f["a"]["sid"].is_null() { sid } else { String::new() }
+                                            }
+                                            "poly" => format!("{} m²", oreworks::struktur::js_round(fm::fm_area(f))),
+                                            _ => format!("{} m{}", oreworks::komposit::to_fixed_s(fm::fm_len(f), 1), if k == "ch" { format!(" · {} smp", f["iv"].as_array().map(|a| a.len()).unwrap_or(0)) } else { String::new() }),
+                                        };
+                                        ui.label(RichText::new(cnt).small().color(Color32::GRAY));
+                                        if ui.small_button("✎").on_hover_text("Atribut").clicked() {
+                                            aksi.push(AksiF::Atribut(i));
+                                        }
+                                        if ui.add(egui::Button::new("✥").small().selected(geom == Some(i))).on_hover_text("Edit bentuk di 3D").clicked() {
+                                            aksi.push(AksiF::Bentuk(i));
+                                        }
+                                        if ui.small_button("Lihat").clicked() {
+                                            aksi.push(AksiF::Zoom(vec![i]));
+                                        }
+                                        if ui.add(egui::Button::new(RichText::new("✕").color(Color32::from_rgb(0xc6, 0x28, 0x28))).small()).clicked() {
+                                            aksi.push(AksiF::Hapus(vec![i]));
+                                        }
+                                    });
+                                }
+                            });
+                    }
+                });
+        }
+    }
+
+    pub(crate) fn fm_aksi(&mut self, aksi: Vec<AksiF>) {
+        let tanya = |t: String| std::env::var_os("OW_UJI_EKSPOR").is_some() || rfd::MessageDialog::new().set_title("Pemetaan").set_description(t).set_buttons(rfd::MessageButtons::YesNo).show() == rfd::MessageDialogResult::Yes;
+        for a in aksi {
+            match a {
+                AksiF::Dig(on) => self.fm_set_dig(on),
+                AksiF::Selesai => {
+                    if self.fm.geom.is_some() {
+                        self.fm.geom = None;
+                    } else {
+                        self.fm_selesai();
+                    }
+                }
+                AksiF::Urung => {
+                    self.fm.cur.pop();
+                }
+                AksiF::Sesi => {
+                    let s = self.proj.as_ref().and_then(|p| p.lap.pemetaan.mentah.get("sesi")).cloned().unwrap_or(json!({}));
+                    let t = |k: &str| s.get(k).map(oreworks::plan::teks).filter(|x| !x.is_empty()).unwrap_or_default();
+                    self.fm.ss = [if t("tgl").is_empty() { hari_ini() } else { t("tgl") }, t("geolog"), t("lokasi")];
+                    self.fm.sesi_buka = true;
+                }
+                AksiF::DariPf => {
+                    let pf = self.proj.as_ref().and_then(|p| p.lap.pemetaan.mentah.get("pf")).and_then(|v| v.as_array()).cloned().unwrap_or_default();
+                    let Some(f) = pf.get(self.fm.pf_sel) else {
+                        self.fm.dig_pesan = "Impor titik pick-up dulu.".into();
+                        continue;
+                    };
+                    let p = f["P"].as_array().cloned().unwrap_or_default();
+                    match fm::pilih_pickup(&p, &self.fm.rng) {
+                        Err(e) => self.fm.dig_pesan = e,
+                        Ok(q) => {
+                            let k = self.fm.k.clone();
+                            let g = fm::fmk(&k).2;
+                            let xyz = |r: &J| {
+                                let b = fm::baris(r);
+                                [b.1, b.2, b.3]
+                            };
+                            if g == "pt" {
+                                let idx = self.fm_buat(&k, q.iter().map(|r| vec![xyz(r)]).collect());
+                                if k == "grab" {
+                                    self.fm_ubah(|j| {
+                                        for (i, r) in idx.iter().zip(&q) {
+                                            let id = fm::baris(r).0;
+                                            if !id.is_empty() {
+                                                j["F"][*i]["a"]["sid"] = json!(id);
+                                            }
+                                        }
+                                    });
+                                }
+                            } else if q.len() < if g == "poly" { 3 } else { 2 } {
+                                self.fm.dig_pesan = "Titik terlalu sedikit.".into();
+                            } else {
+                                self.fm.dig_pesan.clear();
+                                self.fm_buat(&k, vec![q.iter().map(xyz).collect()]);
+                            }
+                        }
+                    }
+                }
+                AksiF::On(l, o) => {
+                    for i in l {
+                        self.on.insert(Kunci::Fitur(i), o);
+                    }
+                    self.kotor = true;
+                }
+                AksiF::Atribut(i) => self.fm_buka_atribut(i),
+                AksiF::Bentuk(i) => {
+                    if self.fm.dig {
+                        self.fm_set_dig(false);
+                    }
+                    self.fm.geom = if self.fm.geom == Some(i) { None } else { Some(i) };
+                    self.fm.dig_pesan.clear();
+                    if self.fm.geom.is_some() {
+                        let p = fm::pts(&self.fm_f()[i]);
+                        self.fm_zoom(&p);
+                    }
+                }
+                AksiF::Zoom(l) => {
+                    let ff = self.fm_f();
+                    let p: Vec<[f64; 3]> = l.iter().flat_map(|&i| fm::pts(&ff[i])).collect();
+                    self.fm_zoom(&p);
+                }
+                AksiF::Hapus(l) => {
+                    let ff = self.fm_f();
+                    let t = if l.len() == 1 { format!("Hapus {} \"{}\"?", fm::fmk(&fm::kunci(&ff[l[0]])).1, oreworks::plan::teks(&ff[l[0]]["nm"])) } else { format!("Hapus layer \"{}\" beserta {} fitur di dalamnya?", fm::fm_grp(&ff[l[0]]), l.len()) };
+                    if tanya(t) {
+                        let mut l = l.clone();
+                        l.sort_unstable_by(|a, b| b.cmp(a));
+                        self.fm.edit = None;
+                        self.fm.geom = None;
+                        self.fm_ubah(|j| {
+                            let a = j["F"].as_array_mut().unwrap();
+                            for i in &l {
+                                a.remove(*i);
+                            }
+                        });
+                    }
+                }
+                AksiF::GantiLayer(l, v) => {
+                    self.fm_ubah(|j| {
+                        for i in &l {
+                            let f = &mut j["F"][*i];
+                            let kk = if fm::kunci(f) == "pol" { "kode" } else { "grup" };
+                            f["a"][kk] = json!(v);
+                        }
+                    });
+                }
+            }
+        }
+    }
+
+    /// dialog sesi lapangan
+    pub(crate) fn jendela_sesi(&mut self, ctx: &egui::Context) {
+        if !self.fm.sesi_buka {
+            return;
+        }
+        let mut buka = true;
+        let mut simpan = false;
+        egui::Window::new("Sesi lapangan").open(&mut buka).collapsible(false).resizable(false).default_width(330.0).show(ctx, |ui| {
+            ui.label(RichText::new("Diisi sekali; otomatis masuk ke setiap fitur baru (channel, grab, observasi …). Tetap bisa diubah per fitur.").small().color(Color32::GRAY));
+            egui::Grid::new("sesi").num_columns(2).show(ui, |ui| {
+                for (i, l) in ["Tanggal", "Geolog / sampler", "Lokasi / bench"].iter().enumerate() {
+                    ui.label(*l);
+                    ui.add(egui::TextEdit::singleline(&mut self.fm.ss[i]).desired_width(180.0).hint_text(if i == 0 { "YYYY-MM-DD" } else { "" }));
+                    ui.end_row();
+                }
+            });
+            ui.horizontal(|ui| {
+                if ui.button("Batal").clicked() {
+                    self.fm.sesi_buka = false;
+                }
+                if ui.add(egui::Button::new(RichText::new("Simpan sesi").color(Color32::WHITE)).fill(Color32::from_rgb(0x17, 0x80, 0x6b))).clicked() {
+                    simpan = true;
+                }
+            });
+        });
+        if simpan {
+            let ss = self.fm.ss.clone();
+            self.fm_ubah(|j| {
+                if !j["sesi"].is_object() {
+                    j["sesi"] = json!({});
+                }
+                j["sesi"]["tgl"] = json!(ss[0]);
+                j["sesi"]["geolog"] = json!(ss[1].trim());
+                j["sesi"]["lokasi"] = json!(ss[2].trim());
+            });
+            self.fm.sesi_buka = false;
+        }
+        if !buka {
+            self.fm.sesi_buka = false;
+        }
+    }
+}
+
+/// `fmInfo` (teks polos)
+pub fn info_fitur(f: &J) -> String {
+    let k = fm::kunci(f);
+    let p = fm::pts(f);
+    let f1 = |x: f64| oreworks::komposit::to_fixed_s(x, 1);
+    match fm::fmk(&k).2 {
+        "pt" => p.first().map(|q| format!("E {} N {} RL {}", f1(q[0]), f1(q[1]), f1(q[2]))).unwrap_or_default(),
+        "poly" => format!("{} titik · luas {} m²{}", p.len(), oreworks::fmt_ribu(oreworks::struktur::js_round(fm::fm_area(f)) as usize), { let c = fm::fm_code(f); if c.is_empty() { String::new() } else { format!(" · {c}") } }),
+        _ => {
+            let iv = f["iv"].as_array().cloned().unwrap_or_default();
+            format!("{} titik · {} m{}", p.len(), f1(fm::fm_len(f)), if k == "ch" { format!(" · {} interval, {} Sample_ID", iv.len(), iv.iter().filter(|v| !oreworks::plan::teks(&v["sid"]).is_empty()).count()) } else { String::new() })
+        }
+    }
+}
+
+/// kotak isian yang baru dikirim saat fokus lepas / Enter (seperti `onchange` HTML)
+fn isian(ui: &mut egui::Ui, id: egui::Id, nilai: &str, lebar: f32, hint: &str) -> Option<String> {
+    let mut t: String = ui.data(|d| d.get_temp(id)).unwrap_or_else(|| nilai.to_string());
+    let r = ui.add(egui::TextEdit::singleline(&mut t).id(id).desired_width(lebar).hint_text(hint));
+    if r.has_focus() {
+        ui.data_mut(|d| d.insert_temp(id, t.clone()));
+        None
+    } else if r.lost_focus() {
+        ui.data_mut(|d| d.remove::<String>(id));
+        (t != nilai).then_some(t)
+    } else {
+        ui.data_mut(|d| d.remove::<String>(id));
+        None
+    }
+}
+
+fn angka_j(t: &str) -> J {
+    let v = fm::parse_float(t.trim());
+    if t.trim().is_empty() || !v.is_finite() { J::Null } else { fm::jn(v) }
+}
+
+fn nilai_teks(v: &J) -> String {
+    match v {
+        J::Null => String::new(),
+        J::Number(n) => oreworks::bor::js_angka(n.as_f64().unwrap_or(0.0)),
+        _ => oreworks::plan::teks(v),
+    }
+}
+
+enum AksiAt {
+    Nama(String),
+    A(String, J),
+    V(String, J),
+    Iv(usize, String, J),
+    IvV(usize, String, J),
+    Bentuk,
+    Haluskan,
+    Luruskan,
+    Balik,
+    Topo,
+    Seg,
+    Len,
+    N,
+    Sid,
+    Els,
+    Tempel,
+}
+
+impl App {
+    /// jendela atribut (`fmEdit`)
+    pub(crate) fn jendela_atribut(&mut self, ctx: &egui::Context) {
+        let Some(fi) = self.fm.edit else { return };
+        let ff = self.fm_f();
+        let Some(f) = ff.get(fi).cloned() else {
+            self.fm.edit = None;
+            return;
+        };
+        let els: Vec<String> = self.proj.as_ref().map(|p| p.lap.pemetaan.unsur.clone()).unwrap_or_default();
+        let k = fm::kunci(&f);
+        let (_, nmk, g, _, _) = fm::fmk(&k);
+        let nm = oreworks::plan::teks(&f["nm"]);
+        let a = f["a"].clone();
+        let mut buka = true;
+        let mut aksi: Vec<AksiAt> = Vec::new();
+        let saran = |kk: &str| -> Vec<String> {
+            let mut r: Vec<String> = Vec::new();
+            for f in ff.iter().rev() {
+                if let Some(iv) = f["iv"].as_array() {
+                    for v in iv.iter().rev() {
+                        let t = nilai_teks(&v[kk]);
+                        if !t.trim().is_empty() && !r.contains(&t) {
+                            r.push(t);
+                        }
+                    }
+                }
+                let t = nilai_teks(&f["a"][kk]);
+                if !t.trim().is_empty() && !r.contains(&t) {
+                    r.push(t);
+                }
+            }
+            r.truncate(40);
+            r
+        };
+        let s = &mut self.fm;
+        egui::Window::new(format!("{nmk} · {nm}")).id(egui::Id::unique("fm_atribut")).open(&mut buka).resizable(true).default_width(560.0).show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.label("ID");
+                if let Some(t) = isian(ui, egui::Id::unique(("fe-nm", fi)), &nm, 120.0, "") {
+                    aksi.push(AksiAt::Nama(t));
+                }
+                ui.label(RichText::new(info_fitur(&f)).small().color(Color32::GRAY));
+            });
+            ui.horizontal_wrapped(|ui| {
+                if ui.add(egui::Button::new(if g == "pt" { "✥ Pindah posisi di 3D" } else { "✥ Edit bentuk di 3D" }).selected(s.geom == Some(fi))).clicked() {
+                    aksi.push(AksiAt::Bentuk);
+                }
+                if g != "pt" {
+                    if ui.button("Haluskan").on_hover_text("Tambah titik dan bulatkan tikungan").clicked() {
+                        aksi.push(AksiAt::Haluskan);
+                    }
+                    if ui.button("Luruskan").on_hover_text("Buang titik yang hampir segaris (toleransi m)").clicked() {
+                        aksi.push(AksiAt::Luruskan);
+                    }
+                    ui.add(egui::TextEdit::singleline(&mut s.tol).desired_width(34.0)).on_hover_text("Toleransi pelurusan (m): titik yang menyimpang kurang dari ini dari garis lurus dibuang.");
+                    if ui.button("Balik arah").on_hover_text("Balik urutan titik (awal ↔ akhir)").clicked() {
+                        aksi.push(AksiAt::Balik);
+                    }
+                    if ui.add(egui::Button::new(RichText::new("Ikuti topografi").color(Color32::WHITE)).fill(Color32::from_rgb(0x17, 0x80, 0x6b))).on_hover_text("Sisipkan titik tiap ±1 m di sepanjang garis dan tempelkan ke permukaan topografi").clicked() {
+                        aksi.push(AksiAt::Topo);
+                    }
+                    ui.label("tiap");
+                    ui.add(egui::TextEdit::singleline(&mut s.step).desired_width(30.0));
+                    ui.label("m");
+                }
+            });
+            egui::Grid::new(("fe-a", fi)).num_columns(3).spacing([10.0, 2.0]).show(ui, |ui| {
+                for (n, (kk, lab, jenis)) in fm::fmatt(&k).iter().enumerate() {
+                    ui.vertical(|ui| {
+                        ui.set_width(164.0);
+                        ui.label(RichText::new(*lab).small());
+                        let v = nilai_teks(&a[*kk]);
+                        match jenis {
+                            fm::Isian::Pilih(o) => {
+                                let mut x = v.clone();
+                                egui::ComboBox::from_id_salt(("fe-sel", fi, *kk)).width(150.0).selected_text(&x).show_ui(ui, |ui| {
+                                    for c in std::iter::once(&"").chain(o.iter()) {
+                                        ui.selectable_value(&mut x, c.to_string(), if c.is_empty() { " " } else { c });
+                                    }
+                                });
+                                if x != v {
+                                    aksi.push(AksiAt::A(kk.to_string(), json!(x)));
+                                }
+                            }
+                            _ => {
+                                let id = egui::Id::unique(("fe-a", fi, *kk));
+                                ui.horizontal(|ui| {
+                                    let hint = if matches!(jenis, fm::Isian::Tanggal) { "YYYY-MM-DD" } else { "" };
+                                    if let Some(t) = isian(ui, id, &v, 128.0, hint) {
+                                        aksi.push(AksiAt::A(kk.to_string(), if matches!(jenis, fm::Isian::Angka) { angka_j(&t) } else { json!(t) }));
+                                    }
+                                    if fm::FMTEKS.contains(kk) {
+                                        let sr = saran(kk);
+                                        if !sr.is_empty() {
+                                            egui::ComboBox::from_id_salt(("fe-dl", fi, *kk)).width(14.0).selected_text("").show_ui(ui, |ui| {
+                                                for x in &sr {
+                                                    if ui.selectable_label(false, x).clicked() {
+                                                        aksi.push(AksiAt::A(kk.to_string(), json!(x)));
+                                                    }
+                                                }
+                                            });
+                                        }
+                                    }
+                                });
+                            }
+                        }
+                    });
+                    if n % 3 == 2 {
+                        ui.end_row();
+                    }
+                }
+            });
+            if k == "grab" {
+                ui.add_space(6.0);
+                ui.label(RichText::new("Hasil assay").strong().small());
+                ui.horizontal_wrapped(|ui| {
+                    for e in &els {
+                        ui.vertical(|ui| {
+                            ui.label(RichText::new(e).small());
+                            if let Some(t) = isian(ui, egui::Id::unique(("fe-v", fi, e)), &nilai_teks(&a["v"][e]), 80.0, "") {
+                                aksi.push(AksiAt::V(e.clone(), angka_j(&t)));
+                            }
+                        });
+                    }
+                });
+            }
+            if k == "ch" {
+                ui.add_space(8.0);
+                ui.label(RichText::new("Interval sampel — panjang miring sepanjang garis channel").small().color(Color32::GRAY));
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("Interval");
+                    if ui.button("per segmen titik").clicked() {
+                        aksi.push(AksiAt::Seg);
+                    }
+                    ui.label("atau tiap");
+                    ui.add(egui::TextEdit::singleline(&mut s.iv_l).desired_width(40.0));
+                    ui.label("m");
+                    if ui.button("Bagi").clicked() {
+                        aksi.push(AksiAt::Len);
+                    }
+                    ui.label("atau jadi");
+                    ui.add(egui::TextEdit::singleline(&mut s.iv_n).desired_width(40.0)).on_hover_text("Jumlah interval sama panjang");
+                    ui.label("interval");
+                    if ui.button("Bagi rata").on_hover_text("Bagi garis channel menjadi sejumlah interval sama panjang").clicked() {
+                        aksi.push(AksiAt::N);
+                    }
+                    let n = fm::parse_float(&s.iv_n).round();
+                    if n >= 1.0 {
+                        let c = fm::fm_cum(&fm::pts(&f));
+                        let t = c.last().copied().unwrap_or(0.0);
+                        ui.label(RichText::new(format!("≈ {} m per interval", oreworks::komposit::to_fixed_s(t / n, 2).trim_end_matches('0').trim_end_matches('.').replace('.', ","))).small().color(Color32::GRAY));
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Sample_ID otomatis");
+                    ui.add(egui::TextEdit::singleline(&mut s.pre).desired_width(80.0));
+                    ui.label("mulai");
+                    ui.add(egui::TextEdit::singleline(&mut s.st).desired_width(40.0));
+                    if ui.button("Isi").clicked() {
+                        aksi.push(AksiAt::Sid);
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Unsur");
+                    ui.add(egui::TextEdit::singleline(&mut s.els).desired_width(220.0)).on_hover_text("Pisahkan dengan koma; berlaku untuk semua channel & grab");
+                    if ui.button("Terapkan").clicked() {
+                        aksi.push(AksiAt::Els);
+                    }
+                });
+                egui::CollapsingHeader::new("Tempel dari Excel (Sample_ID, unsur, Lith, Alt, Deskripsi)").id_salt(("fe-paste", fi)).show(ui, |ui| {
+                    ui.add(egui::TextEdit::multiline(&mut s.tempel).desired_rows(4).desired_width(f32::INFINITY).hint_text("Salin tabel dari Excel beserta baris judul. Kolom dikenali dari nama: Sample_ID, From, To, Au_ppm, …, Lith, Alt, Deskripsi. Bila ada Sample_ID yang sama, baris itu yang diisi; bila tidak, diisi berurutan."));
+                    ui.horizontal(|ui| {
+                        if ui.button("Tempel").clicked() {
+                            aksi.push(AksiAt::Tempel);
+                        }
+                        ui.label(RichText::new(&s.pesan_at).small().color(Color32::GRAY));
+                    });
+                });
+                let iv = f["iv"].as_array().cloned().unwrap_or_default();
+                egui::ScrollArea::both().max_height(ctx.content_rect().height() * 0.46).id_salt(("fe-iv", fi)).show(ui, |ui| {
+                    egui::Grid::new(("fe-ivt", fi)).striped(true).spacing([4.0, 2.0]).show(ui, |ui| {
+                        for h in ["#", "From", "To", "m", "Sample_ID"].iter().map(|x| x.to_string()).chain(els.iter().cloned()).chain(["Lith", "Alt", "Deskripsi"].iter().map(|x| x.to_string())) {
+                            ui.label(RichText::new(h).strong().small());
+                        }
+                        ui.end_row();
+                        for (i, v) in iv.iter().enumerate() {
+                            let ff_ = v["f"].as_f64().unwrap_or(0.0);
+                            let tt = v["t"].as_f64().unwrap_or(0.0);
+                            ui.label((i + 1).to_string());
+                            ui.label(oreworks::komposit::to_fixed_s(ff_, 2));
+                            ui.label(oreworks::komposit::to_fixed_s(tt, 2));
+                            ui.label(oreworks::komposit::to_fixed_s(tt - ff_, 2));
+                            if let Some(t) = isian(ui, egui::Id::unique(("fi-sid", fi, i)), &nilai_teks(&v["sid"]), 86.0, "") {
+                                aksi.push(AksiAt::Iv(i, "sid".into(), json!(t)));
+                            }
+                            for e in &els {
+                                if let Some(t) = isian(ui, egui::Id::unique(("fi-v", fi, i, e)), &nilai_teks(&v["v"][e]), 56.0, "") {
+                                    aksi.push(AksiAt::IvV(i, e.clone(), angka_j(&t)));
+                                }
+                            }
+                            for (kk, w) in [("lith", 56.0), ("alt", 56.0), ("desc", 180.0)] {
+                                if let Some(t) = isian(ui, egui::Id::unique(("fi-k", fi, i, kk)), &nilai_teks(&v[kk]), w, "") {
+                                    aksi.push(AksiAt::Iv(i, kk.into(), json!(t)));
+                                }
+                            }
+                            ui.end_row();
+                        }
+                    });
+                });
+            }
+        });
+        if !buka {
+            self.fm.edit = None;
+        }
+        let tanya = |t: &str| std::env::var_os("OW_UJI_EKSPOR").is_some() || rfd::MessageDialog::new().set_title("Pemetaan").set_description(t).set_buttons(rfd::MessageButtons::YesNo).show() == rfd::MessageDialogResult::Yes;
+        let ada_sid = f["iv"].as_array().is_some_and(|a| a.iter().any(|v| !oreworks::plan::teks(&v["sid"]).is_empty() && !v["sid"].is_null()));
+        for x in aksi {
+            match x {
+                AksiAt::Nama(t) => {
+                    let t = t.trim().to_string();
+                    if !t.is_empty() {
+                        self.fm_ubah(|j| j["F"][fi]["nm"] = json!(t));
+                    }
+                }
+                AksiAt::A(kk, v) => self.fm_ubah(|j| j["F"][fi]["a"][kk.as_str()] = v),
+                AksiAt::V(e, v) => self.fm_ubah(|j| {
+                    if !j["F"][fi]["a"]["v"].is_object() {
+                        j["F"][fi]["a"]["v"] = json!({});
+                    }
+                    j["F"][fi]["a"]["v"][e.as_str()] = v;
+                }),
+                AksiAt::Iv(i, kk, v) => self.fm_ubah(|j| j["F"][fi]["iv"][i][kk.as_str()] = v),
+                AksiAt::IvV(i, e, v) => self.fm_ubah(|j| j["F"][fi]["iv"][i]["v"][e.as_str()] = v),
+                AksiAt::Bentuk => self.fm_aksi(vec![AksiF::Bentuk(fi)]),
+                AksiAt::Haluskan => self.fm_ubah(|j| fm::haluskan(&mut j["F"][fi])),
+                AksiAt::Luruskan => {
+                    let t = fm::parse_float(&self.fm.tol);
+                    if t > 0.0 {
+                        self.fm_ubah(|j| fm::luruskan(&mut j["F"][fi], t));
+                    }
+                }
+                AksiAt::Balik => self.fm_ubah(|j| fm::balik(&mut j["F"][fi])),
+                AksiAt::Topo => {
+                    let st = fm::parse_float(&self.fm.step);
+                    if !(st > 0.0) {
+                        continue;
+                    }
+                    if !self.fm_ada_topo() {
+                        self.fm.pesan_at = "Belum ada permukaan topografi yang tampil.".into();
+                        continue;
+                    }
+                    let dr = self.drape_sekarang();
+                    let mut r = (0, 0);
+                    self.fm_ubah(|j| r = fm::ikuti_topo(&mut j["F"][fi], st, &|e, n| dr.z_topo_min(e, n) as f64));
+                    let t = format!("{} titik disisipkan{}.{}", r.0, if r.1 > 0 { format!(" · {} titik di luar topografi (RL tidak diubah)", r.1) } else { String::new() }, if k == "ch" { " Batas interval sampel tetap di posisinya." } else { "" });
+                    if std::env::var_os("OW_UJI_EKSPOR").is_none() {
+                        rfd::MessageDialog::new().set_title("Ikuti topografi").set_description(t.clone()).show();
+                    }
+                    self.fm.pesan_at = t;
+                }
+                AksiAt::Seg => {
+                    if !ada_sid || tanya("Susun ulang interval per segmen titik? Isian lama dipertahankan berurutan.") {
+                        self.fm_ubah(|j| fm::iv_seg(&mut j["F"][fi]));
+                        self.fm_buka_atribut(fi);
+                    }
+                }
+                AksiAt::Len => {
+                    let l = fm::parse_float(&self.fm.iv_l);
+                    if l > 0.0 && (!ada_sid || tanya(&format!("Bagi ulang tiap {} m? Isian lama dipertahankan berurutan.", oreworks::bor::js_angka(l)))) {
+                        self.fm_ubah(|j| fm::iv_len(&mut j["F"][fi], l));
+                        self.fm_buka_atribut(fi);
+                    }
+                }
+                AksiAt::N => {
+                    let n = fm::parse_float(&self.fm.iv_n).round();
+                    if (1.0..=500.0).contains(&n) && (!ada_sid || tanya(&format!("Bagi ulang jadi {n} interval sama panjang? Isian lama dipertahankan berurutan."))) {
+                        self.fm_ubah(|j| fm::iv_n(&mut j["F"][fi], n));
+                        self.fm_buka_atribut(fi);
+                    }
+                }
+                AksiAt::Sid => {
+                    let pre = self.fm.pre.clone();
+                    let st = self.fm.st.trim().parse::<i64>().ok().filter(|x| *x != 0).unwrap_or(1);
+                    self.fm_ubah(|j| fm::isi_sid(&mut j["F"][fi], &pre, st));
+                }
+                AksiAt::Els => {
+                    let mut e: Vec<String> = Vec::new();
+                    for x in regex::Regex::new(r"[,;]+").unwrap().split(&self.fm.els).map(|x| x.trim()).filter(|x| !x.is_empty()) {
+                        if !e.iter().any(|y| y == x) {
+                            e.push(x.to_string());
+                        }
+                    }
+                    if !e.is_empty() {
+                        self.fm_ubah(|j| j["els"] = json!(e));
+                        self.fm_buka_atribut(fi);
+                    }
+                }
+                AksiAt::Tempel => {
+                    let t = self.fm.tempel.trim().to_string();
+                    if t.is_empty() {
+                        continue;
+                    }
+                    let mut r = (0, Vec::new());
+                    self.fm_ubah(|j| {
+                        let mut e: Vec<String> = j["els"].as_array().map(|a| a.iter().map(oreworks::plan::teks).collect()).unwrap_or_default();
+                        r = fm::tempel(&mut j["F"][fi], &mut e, &t);
+                        j["els"] = json!(e);
+                    });
+                    self.fm_buka_atribut(fi);
+                    self.fm.pesan_at = format!("{} baris terisi{}", r.0, if r.1.is_empty() { String::new() } else { format!(" · unsur: {}", r.1.join(", ")) });
+                }
+            }
+        }
+    }
+}

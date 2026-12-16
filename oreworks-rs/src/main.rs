@@ -17,6 +17,7 @@ mod ui_penampang;
 mod ui_plan;
 mod ui_struktur;
 mod ui_pemetaan;
+mod ui_fitur;
 mod ui_pohon;
 mod ui_simpan;
 mod ui_tabel;

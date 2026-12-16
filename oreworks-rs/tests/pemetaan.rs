@@ -63,3 +63,102 @@ fn koreksi_dan_pecah() {
     assert_eq!(b["P"].as_array().unwrap().len(), 2);
     assert_eq!(b.as_object().unwrap().keys().collect::<Vec<_>>(), ["id", "nm", "P", "on", "lab", "line", "kor"]);
 }
+
+fn mirip(a: &J, b: &J, t: &str) {
+    match (a, b) {
+        (J::Number(x), J::Number(y)) => assert!((x.as_f64().unwrap() - y.as_f64().unwrap()).abs() < 1e-9, "{t}: {x} != {y}"),
+        (J::Array(x), J::Array(y)) => {
+            assert_eq!(x.len(), y.len(), "{t} panjang");
+            x.iter().zip(y).enumerate().for_each(|(i, (p, q))| mirip(p, q, &format!("{t}[{i}]")))
+        }
+        (J::Object(x), J::Object(y)) => {
+            assert_eq!(x.keys().collect::<Vec<_>>(), y.keys().collect::<Vec<_>>(), "{t} kunci");
+            for (k, v) in y {
+                mirip(&x[k], v, &format!("{t}.{k}"));
+            }
+        }
+        _ => assert_eq!(a, b, "{t}"),
+    }
+}
+
+#[test]
+fn fitur_seperti_html() {
+    let a: J = serde_json::from_str(&baca("acuan_fitur.json")).unwrap();
+    let hari = "2026-12-16";
+    let mut fm = json!({"pf": [], "F": [], "els": ["Au_ppm", "Ag_ppm"], "id": 1, "sesi": {"tgl": "2026-12-01", "geolog": "AB", "lokasi": "B12"}});
+    let i = fitur_baru(&mut fm, "ch", &[[0., 0., 0.], [3., 4., 0.], [3., 4., 2.5], [10., 4., 2.5]], "L1", hari);
+    fm["F"][i]["a"]["lebar"] = json!(40);
+    // urutan kunci objek fitur di HTML: id,k,nm,pts,on,a,ivn,ivm,iv
+    let urut = |f: &J| {
+        let mut o = serde_json::Map::new();
+        for k in ["id", "k", "nm", "pts", "on", "a", "ivn", "ivm", "iv"] {
+            if let Some(v) = f.get(k) {
+                o.insert(k.into(), v.clone());
+            }
+        }
+        J::Object(o)
+    };
+    mirip(&urut(&fm["F"][i]), &a["ch_seg"], "ch_seg");
+    let mut f = fm["F"][i].clone();
+    iv_len(&mut f, 1.5);
+    mirip(&f["iv"], &a["ch_len"]["iv"], "ch_len");
+    assert_eq!(f["ivm"], json!(1.5));
+    iv_n(&mut f, 4.0);
+    mirip(&f["iv"], &a["ch_n"]["iv"], "ch_n");
+    isi_sid(&mut f, "CH1-", 7);
+    mirip(&f["iv"], &a["ch_sid"]["iv"], "ch_sid");
+    let mut els: Vec<String> = vec!["Au_ppm".into(), "Ag_ppm".into()];
+    let t = "Sample_ID\tFrom\tAu_ppm\tCu_ppm\tLith\tAlt\nCH1-008\t0\t1,5\t<0.01\tAND\tARG\nX9\t1\t-0.5\t12\tDAC\t\n\t\t\t\t\t\nCH1-007\t2\t3\t\tAND\tSIL";
+    let (n, ie) = tempel(&mut f, &mut els, t);
+    assert_eq!(n as u64, a["tempel"]["n"].as_u64().unwrap());
+    assert_eq!(ie, ["Au_ppm", "Cu_ppm"]);
+    mirip(&f["iv"], &a["ch_tempel"]["iv"], "ch_tempel");
+    assert_eq!(json!(els), a["els"]);
+    fm["F"][i] = f.clone();
+    let j = fitur_baru(&mut fm, "ch", &[[0., 10., 0.], [5., 10., 0.]], "", hari);
+    mirip(&urut(&fm["F"][j]), &a["ch2"], "ch2");
+    let p1 = fitur_baru(&mut fm, "pol", &[[0., 0., 0.], [10., 0., 0.], [10., 10., 0.], [0., 10., 0.]], "AND", hari);
+    fm["F"][p1]["a"]["tipe"] = json!("Litologi");
+    let p2 = fitur_baru(&mut fm, "pol", &[[20., 0., 0.], [30., 0., 0.], [30., 10., 0.]], "AND", hari);
+    mirip(&urut(&fm["F"][p2]), &a["pol2"], "pol2");
+    assert!((fm_area(&fm["F"][p1]) - a["area"].as_f64().unwrap()).abs() < 1e-9);
+    assert!((fm_len(&fm["F"][p1]) - a["len"].as_f64().unwrap()).abs() < 1e-9);
+    let g = fitur_baru(&mut fm, "grab", &[[1., 2., 3.]], "", hari);
+    mirip(&urut(&fm["F"][g]), &a["grab"], "grab");
+    let v = fitur_baru(&mut fm, "vein", &[[0., 0., 0.], [10., 0., 1.], [10., 10., 2.], [20., 10., 3.]], "", hari);
+    let mut vf = fm["F"][v].clone();
+    haluskan(&mut vf);
+    mirip(&vf["pts"], &a["smooth"], "smooth");
+    luruskan(&mut vf, 0.3);
+    mirip(&vf["pts"], &a["simp"], "simp");
+    let k = fitur_baru(&mut fm, "kon", &[[0., 0., 0.], [2., 0., 0.05], [4., 0., 0.], [6., 0., 3.], [8., 0., 0.]], "", hari);
+    let mut kf = fm["F"][k].clone();
+    luruskan(&mut kf, 0.3);
+    mirip(&kf["pts"], &a["simp2"], "simp2");
+    let zf = |e: f64, _n: f64| if e < 500.0 { 100.0 + 0.1 * e } else { f64::NAN };
+    let (n1, m1) = ikuti_topo(&mut f, 1.0, &zf);
+    assert_eq!((n1 as u64, m1 as u64), (a["follow"]["n"].as_u64().unwrap(), a["follow"]["miss"].as_u64().unwrap()));
+    mirip(&f["pts"], &a["ch_follow"]["pts"], "ch_follow pts");
+    mirip(&f["iv"], &a["ch_follow"]["iv"], "ch_follow iv");
+    let q = fitur_baru(&mut fm, "ch", &[[490., 0., 0.], [510., 0., 0.]], "", hari);
+    let mut qf = fm["F"][q].clone();
+    let (n2, m2) = ikuti_topo(&mut qf, 4.0, &zf);
+    assert_eq!((n2 as u64, m2 as u64), (a["follow2"]["n"].as_u64().unwrap(), a["follow2"]["miss"].as_u64().unwrap()));
+    mirip(&qf["pts"], &a["ch_follow2"]["pts"], "ch_follow2");
+    mirip(&qf["iv"], &a["ch_follow2"]["iv"], "ch_follow2 iv");
+    let pp = fitur_baru(&mut fm, "pol", &[[0., 0., 0.], [6., 0., 0.], [6., 6., 0.]], "", hari);
+    let mut pf = fm["F"][pp].clone();
+    ikuti_topo(&mut pf, 2.5, &zf);
+    mirip(&pf["pts"], &a["pol_follow"], "pol_follow");
+}
+
+#[test]
+fn pilih_dari_pickup() {
+    let p: Vec<J> = (1..=6).map(|i| json!([i.to_string(), i, i, 0, if i % 2 == 0 { "VN" } else { "KT" }])).collect();
+    let id = |v: Vec<J>| v.iter().map(|r| baris(r).0).collect::<Vec<_>>().join(",");
+    assert_eq!(id(pilih_pickup(&p, "").unwrap()), "1,2,3,4,5,6");
+    assert_eq!(id(pilih_pickup(&p, "2-4; 6").unwrap()), "2,3,4,6");
+    assert_eq!(id(pilih_pickup(&p, "5-3").unwrap()), "5,4,3");
+    assert_eq!(id(pilih_pickup(&p, "kode:VN").unwrap()), "2,4,6");
+    assert_eq!(pilih_pickup(&p, "9").unwrap_err(), "Nomor 9 tidak ditemukan.");
+}

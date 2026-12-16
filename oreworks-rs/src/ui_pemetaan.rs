@@ -8,13 +8,78 @@ use oreworks::pemetaan as fm;
 use serde_json::{json, Value as J};
 use std::path::PathBuf;
 
-#[derive(Default)]
 pub struct StateFm {
     pub buka: bool,
+    /// kategori digitasi (`fmk`), menempel ke pick-up / topografi, layer (`fmgrp`)
+    pub k: String,
+    pub sn_p: bool,
+    pub sn_t: bool,
+    pub grp: String,
+    /// digitasi aktif & titik yang sedang dibuat
+    pub dig: bool,
+    pub cur: Vec<[f64; 3]>,
+    pub dig_pesan: String,
+    pub klik_akhir: f64,
+    /// buat dari pick-up: file & nomor
+    pub pf_sel: usize,
+    pub rng: String,
+    /// fitur yang dibuka atributnya (`FMED`) dan yang disunting bentuknya (`FE.f`), verteks yang diseret
+    pub edit: Option<usize>,
+    pub geom: Option<usize>,
+    pub drag: Option<usize>,
+    /// dialog sesi lapangan
+    pub sesi_buka: bool,
+    pub ss: [String; 3],
+    /// isian formulir atribut
+    pub tol: String,
+    pub step: String,
+    pub iv_l: String,
+    pub iv_n: String,
+    pub pre: String,
+    pub st: String,
+    pub els: String,
+    pub tempel: String,
+    pub pesan_at: String,
+    pub cari: String,
     /// pesan impor pick-up (`fmpw`): (teks, tingkat 0 biasa / 1 peringatan / 2 galat)
     pub pf_pesan: Vec<(String, u8)>,
     /// isian koreksi RL per file pick-up (indeks)
     pub kor_isi: std::collections::HashMap<usize, String>,
+}
+
+impl Default for StateFm {
+    fn default() -> Self {
+        StateFm {
+            buka: false,
+            k: "vein".into(),
+            sn_p: true,
+            sn_t: true,
+            grp: String::new(),
+            dig: false,
+            cur: Vec::new(),
+            dig_pesan: String::new(),
+            klik_akhir: 0.0,
+            pf_sel: 0,
+            rng: String::new(),
+            edit: None,
+            geom: None,
+            drag: None,
+            sesi_buka: false,
+            ss: Default::default(),
+            tol: "0.3".into(),
+            step: "1".into(),
+            iv_l: "1".into(),
+            iv_n: "4".into(),
+            pre: String::new(),
+            st: "1".into(),
+            els: String::new(),
+            tempel: String::new(),
+            pesan_at: String::new(),
+            cari: String::new(),
+            pf_pesan: Vec::new(),
+            kor_isi: Default::default(),
+        }
+    }
 }
 
 /// warna kode pick-up (`FMPAL`)
@@ -120,7 +185,7 @@ impl App {
         self.proj.as_ref().and_then(|p| p.lap.pemetaan.mentah.get("pf")).and_then(|v| v.as_array()).cloned().unwrap_or_default()
     }
 
-    fn fm_ada_topo(&self) -> bool {
+    pub(crate) fn fm_ada_topo(&self) -> bool {
         self.proj.as_ref().is_some_and(|p| p.permukaan.iter().enumerate().any(|(i, s)| s.jenis == oreworks::model::JenisPermukaan::Topo && self.on_(Kunci::Permukaan(i))))
     }
 
@@ -234,6 +299,7 @@ impl App {
         }
         let mut buka = true;
         let mut aksi: Vec<AksiPf> = Vec::new();
+        let mut af: Vec<crate::ui_fitur::AksiF> = Vec::new();
         let pf = self.fm_pf();
         let on: Vec<bool> = (0..pf.len()).map(|i| self.on_(Kunci::Titik(i))).collect();
         let topo = self.fm_ada_topo();
@@ -357,9 +423,13 @@ impl App {
                         });
                     }
                 }
+                self.panel_fitur(ui, &mut af);
             });
         });
         self.fm.buka = buka;
+        self.fm_aksi(af);
+        self.jendela_sesi(ctx);
+        self.jendela_atribut(ctx);
         if lp_fmp != self.lp("fmp") || lp_fm != self.lp("fm") {
             self.lapis.insert("fmp", lp_fmp);
             self.lapis.insert("fm", lp_fm);
