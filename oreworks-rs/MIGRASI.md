@@ -20,6 +20,7 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [x] 5c-3: filter geologi, di dalam desain pit, area poligon (`F2`)
 - [x] 5c-4: komposit sampel (`KM`)
 - [x] 5c-5: tampilan lubang (bentuk lubang / collar, trajektori, collar, label Hole ID)
+- [x] 5c-6: log geologi, label kadar & komposit di penampang
 - [x] 5b: impor wireframe .msh / .dtm + .str / .obj / .dxf, panel wireframe (warna, opasitas, domain, analisis,
       ganti berkas, hapus)
 
@@ -47,7 +48,8 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
       ekspor DXF + CSV), disimpan di `filter2`
 - [x] 5c-4: komposit sampel (economic composite Basic, set tersimpan, pratinjau, ekspor CSV, 3D)
 - [x] 5c-5: Tampilan lubang (bentuk lubang / collar, trajektori, collar, label Hole ID), disimpan di `ui`
-- [ ] Komposit di penampang / Studio (strip + label)
+- [x] 5c-6: Log geologi penampang (kiri / kanan, label, lebar, legenda, hover), label kadar, komposit di penampang
+- [ ] Komposit di Studio (ikut 5h)
 - [ ] Editor tabel bor & validasi (`vg*`, pemetaan kolom)
 - [ ] Buka / simpan `.gcv.json`
 

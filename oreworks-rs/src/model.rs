@@ -117,6 +117,8 @@ pub struct Dataset {
     /// interval assay per Hole_ID (`ael`) dan kolom unsurnya (`acols`)
     pub ael: std::sync::Arc<IntervalPerLubang>,
     pub acols: Vec<String>,
+    /// kategori kolom geologi (`gcat`: kolom → lith / alt / vein / ...)
+    pub gcat: Vec<(String, String)>,
 }
 
 /// Satu interval tabel bor (`{f, t, v}`).
@@ -189,6 +191,10 @@ pub fn dataset_dari(d: &V, origin: [f64; 3]) -> Dataset {
         gcols: teks_list(d.get("gcols")),
         ael: std::sync::Arc::new(interval_dari(d.get("ael"))),
         acols: teks_list(d.get("acols")),
+        gcat: match d.get("gcat") {
+            V::Obj(m) => m.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.to_string(), s.to_string()))).collect(),
+            _ => Vec::new(),
+        },
     }
 }
 

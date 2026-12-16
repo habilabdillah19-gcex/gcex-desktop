@@ -1,4 +1,4 @@
-# Ore Works (Rust + egui + wgpu) — Tahap 5c-5
+# Ore Works (Rust + egui + wgpu) — Tahap 5c-6
 
 Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
 Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
@@ -9,7 +9,7 @@ Tahap 4b = **Project baru** & **impor permukaan** (STR / DXF).
 Tahap 4c = **impor data bor** (collar / survey / assay / geologi CSV + desurvey).
 Tahap 4d = **kampanye saat impor data bor** (kolom Campaign, aturan awalan Hole ID, pilihan kampanye).
 Tahap 4e = **channel / trench ke Pemetaan** saat impor data bor.
-Tahap 5c-5 = **tampilan lubang** (bentuk, label collar); 5c-4 = **komposit sampel**; 5c-3 = **filter geologi, desain pit & area poligon**; 5c-2 = **ekspor data bor terfilter** (Collar / Survey / Assay / Geologi CSV) dan ekspor kampanye sebagai dataset;
+Tahap 5c-6 = **log geologi, label kadar & komposit di penampang**; 5c-5 = **tampilan lubang** (bentuk, label collar); 5c-4 = **komposit sampel**; 5c-3 = **filter geologi, desain pit & area poligon**; 5c-2 = **ekspor data bor terfilter** (Collar / Survey / Assay / Geologi CSV) dan ekspor kampanye sebagai dataset;
 5c-1 = filter lubang bor & kampanye.
 Tahap 5b = **wireframe**: impor .msh / .dtm + .str / .obj / .dxf, panel wireframe (warna, opasitas, domain, ganti, hapus).
 Tahap 5a = **permukaan & ortofoto**: topografi berkas besar, kontur, gabung topografi periode, impor ortofoto / GeoTIFF.
@@ -283,6 +283,23 @@ Uji GUI: simpan set → CSV sama byte-per-byte dengan HTML; HTML membuka project
 Uji: `simpan::uji_baru::tambal_ui_gaya_lubang` (bagian `ui` dibuat bila belum ada, kunci lain utuh). Uji GUI: label
 on, Garis, Titik → Simpan sebagai; HTML membuka project dengan `hshp=line`, `cshp=pt`, `hclb` tercentang, tanpa galat.
 
+## Tahap 5c-6 — log geologi, label kadar & komposit di penampang
+
+- Bilah **Log geologi** di Penampang / Peta level (muncul bila dataset tampil punya kolom geologi atau assay):
+  kolom **kiri** / **kanan** (kolom geologi atau *Assay: Au*; bawaan = kategori `gcat` lith / alt, lalu nama kolom
+  Lith… / Alt…), **label** adaptif / semua / mati, **lebar** pita otomatis / 3–14 px, centang **Kadar**.
+- Pita warna per kode (palet `GPAL` urut total panjang, kanan digeser 5 warna), label kode berprioritas tanpa
+  tabrakan dengan Hole ID (adaptif: selain batuan dominan; assay ≥ cut-off), legenda kode, label kadar tiap deret
+  interval berkadar sama (≥ cut-off pada mode adaptif), info hover di kaki kanvas (lubang · kedalaman · interval
+  geologi · Au).
+- **Komposit** set aktif digambar di penampang: interval ore jingga tebal / waste abu tipis di samping jejak lubang,
+  label "panjang m · kadar" (centang *Label* di jendela Komposit).
+- `gcat` dataset kini dibaca dari project.
+
+Uji: `log_geo::uji::format_id` (format angka `toLocaleString('id-ID')`, ringkas label). Uji GUI: sayatan az 90°
+melalui EX_01 / EX_02 project sintetis — pita, label kode / kadar, legenda, strip & label komposit, dan teks hover
+sama dengan HTML pada sayatan yang sama.
+
 ## Belum (tahap berikutnya)
 
 Lihat `MIGRASI.md` (5c-2 data bor lanjutan … 5j umum).
@@ -308,6 +325,7 @@ Di Windows langsung: pasang Rust (rustup, tanpa admin), lalu `cargo build --rele
 - `src/wireframe.rs` — pembaca wireframe .msh / .dtm / .obj / .dxf (port `readMsh` / `readDtm` / `readObj` / `readDxfMesh`)
 - `src/orto.rs` — impor ortofoto: world file, batas manual, GeoTIFF (port `orWorld` / `orTiff` / `orSrc`)
 - `src/bor.rs` — impor dataset bor CSV (port `csvRead` / `desurvey` / `dsBuild`)
+- `src/log_geo.rs` — log geologi penampang: palet kode, nilai interval, format angka id-ID
 - `src/kanal.rs` — channel / trench ke Pemetaan (port `dsChToFm` / `fmChDs`)
 - `src/model.rs` — model project (permukaan, wireframe, dataset)
 - `src/lapangan.rs` — ortofoto, struktur, pemetaan, titik pick-up, GIS, kampanye, `ui`

@@ -23,6 +23,7 @@ pub mod saring;
 pub mod ekspor;
 pub mod poligon;
 pub mod komposit;
+pub mod log_geo;
 
 /// Buat device wgpu tanpa jendela (untuk ow-render dan uji).
 pub fn gpu_tanpa_jendela() -> anyhow::Result<(eframe::wgpu::Device, eframe::wgpu::Queue, String)> {

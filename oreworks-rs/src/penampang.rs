@@ -136,6 +136,22 @@ pub struct Kumpulan {
     pub gaya: Vec<GayaPotong>,
     /// label lubang: posisi teratas yang masuk slab
     pub labs: Vec<(String, [f64; 2])>,
+    /// Hole ID yang punya segmen tampil dengan titik tengah di dalam slab (`diSlab`), urut pertama dijumpai
+    pub slab: Vec<String>,
+    /// segmen bor terpotong slab tanpa dijepit ke panjang sayatan (pita log geologi): lubang = indeks `id_lubang`
+    pub log: Vec<SegLog>,
+    /// deret segmen berkadar sama yang titik tengahnya di slab (label kadar), belum disaring cut-off
+    pub kadar: Vec<([f64; 2], f64)>,
+    pub id_lubang: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct SegLog {
+    pub lubang: usize,
+    pub p0: [f64; 2],
+    pub p1: [f64; 2],
+    pub d0: f64,
+    pub d1: f64,
 }
 
 impl Kumpulan {
@@ -231,6 +247,7 @@ pub fn kumpul(p: &Project, q: &Sayatan, tp: &Tampil) -> Kumpulan {
     let mut k = Kumpulan::default();
     let lh = q.lh();
     let o = p.origin;
+    let mut dalam: std::collections::HashSet<&str> = std::collections::HashSet::new();
     let luar = |a: [f64; 2], b: [f64; 2]| (a[0] < -lh && b[0] < -lh) || (a[0] > lh && b[0] > lh);
     for (di, d) in p.dataset.iter().enumerate() {
         if d.pemetaan {
@@ -241,15 +258,50 @@ pub fn kumpul(p: &Project, q: &Sayatan, tp: &Tampil) -> Kumpulan {
                 continue;
             }
             let mut atas: Option<[f64; 2]> = None;
+            let mut cum: Option<Vec<f64>> = None;
+            let mut li: Option<usize> = None;
+            // deret kadar (`lab`): [awal, akhir, nilai]
+            let mut run: Option<([f64; 3], [f64; 3], f64)> = None;
+            let tutup = |run: &mut Option<([f64; 3], [f64; 3], f64)>, k: &mut Kumpulan| {
+                if let Some((a, b, v)) = run.take() {
+                    if v.is_finite() && v > 0.0 {
+                        let p = q.proj((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, (a[2] + b[2]) / 2.0);
+                        if !(p[0].abs() > lh) {
+                            k.kadar.push((p, v));
+                        }
+                    }
+                }
+            };
             for (s, w) in h.p.windows(2).enumerate() {
                 let a = [w[0][0] + o[0], w[0][1] + o[1], w[0][2] + o[2]];
                 let b = [w[1][0] + o[0], w[1][1] + o[1], w[1][2] + o[2]];
+                let au = h.au.get(s).copied().unwrap_or(f64::NAN);
+                if q.dist((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, (a[2] + b[2]) / 2.0).abs() <= q.t {
+                    if dalam.insert(h.id.as_str()) {
+                        k.slab.push(h.id.clone());
+                    }
+                    match &mut run {
+                        Some((_, rb, v)) if *v == au => *rb = b,
+                        _ => {
+                            tutup(&mut run, &mut k);
+                            run = Some((a, b, au));
+                        }
+                    }
+                } else {
+                    tutup(&mut run, &mut k);
+                }
                 let Some((t0, t1)) = klip_slab(q.dist(a[0], a[1], a[2]), q.dist(b[0], b[1], b[2]), q.t) else { continue };
                 let pp = |t: f64| q.proj(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
                 let (mut p0, mut p1) = (pp(t0), pp(t1));
                 if luar(p0, p1) {
                     continue;
                 }
+                let c = cum.get_or_insert_with(|| crate::ekspor::cum_p(&h.p));
+                let l = *li.get_or_insert_with(|| {
+                    k.id_lubang.push(h.id.clone());
+                    k.id_lubang.len() - 1
+                });
+                k.log.push(SegLog { lubang: l, p0, p1, d0: c[s] + (c[s + 1] - c[s]) * t0, d1: c[s] + (c[s + 1] - c[s]) * t1 });
                 if lh.is_finite() && p0[0] != p1[0] {
                     let cl = |p: [f64; 2], o2: [f64; 2]| {
                         let x = p[0].clamp(-lh, lh);
@@ -259,7 +311,6 @@ pub fn kumpul(p: &Project, q: &Sayatan, tp: &Tampil) -> Kumpulan {
                     p0 = cl(a0, a1);
                     p1 = cl(a1, a0);
                 }
-                let au = h.au.get(s).copied().unwrap_or(f64::NAN);
                 k.segs.push((p0, p1, au, h.src == "GC"));
                 let top = if q.m == Mode::Vertikal { if p0[1] > p1[1] { p0 } else { p1 } } else { p0 };
                 match &mut atas {
@@ -268,6 +319,7 @@ pub fn kumpul(p: &Project, q: &Sayatan, tp: &Tampil) -> Kumpulan {
                     _ => {}
                 }
             }
+            tutup(&mut run, &mut k);
             if let Some(a) = atas {
                 k.labs.push((h.id.clone(), a));
             }

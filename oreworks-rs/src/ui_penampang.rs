@@ -27,11 +27,13 @@ pub struct StatePenampang {
     pub siap: bool,
     /// titik kanvas tempat menu klik-kanan dibuka
     pub menu_di: Option<[f64; 2]>,
+    /// log geologi & label kadar
+    pub lg: crate::ui_log::StateLog,
 }
 
 impl StatePenampang {
     pub fn baru(simpanan: Vec<Sayatan>) -> Self {
-        StatePenampang { q: Sayatan::default(), v: None, cache: None, label: true, di_3d: true, simpanan, siap: false, menu_di: None }
+        StatePenampang { q: Sayatan::default(), v: None, cache: None, label: true, di_3d: true, simpanan, siap: false, menu_di: None, lg: Default::default() }
     }
 }
 
@@ -242,6 +244,17 @@ impl App {
         }
         let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(r_bar.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
         egui::ScrollArea::horizontal().id_salt("pn-bar").show(&mut bar, |ui| self.bilah_sayatan(ui));
+        // bilah Log geologi (bila ada kolom geologi / assay pada dataset tampil)
+        let rect = if self.ada_log() {
+            let r_lg = Rect::from_min_size(rect.min, egui::vec2(rect.width(), 26.0));
+            ui.painter().rect_filled(r_lg, 0.0, Color32::from_rgb(0xf6, 0xf8, 0xfb));
+            ui.painter().line_segment([r_lg.left_bottom(), r_lg.right_bottom()], Stroke::new(1.0, tema::GARIS));
+            let mut blg = ui.new_child(egui::UiBuilder::new().max_rect(r_lg.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
+            egui::ScrollArea::horizontal().id_salt("pn-lg").show(&mut blg, |ui| self.bilah_log(ui));
+            Rect::from_min_max(Pos2::new(rect.left(), r_lg.bottom()), rect.max)
+        } else {
+            rect
+        };
 
         let resp = ui.interact(rect, ui.scope_id().with("pn2d"), egui::Sense::click_and_drag());
         if resp.hovered() || resp.has_focus() {
@@ -385,6 +398,55 @@ impl App {
         for (a, b, au, gc) in &g.segs {
             p.line_segment([pt(*a), pt(*b)], Stroke::new(if *gc { 2.4 } else { 3.0 }, warna_seg(*au, *gc)));
         }
+        // komposit: interval ore (jingga tebal) / waste (abu tipis) digeser 8 px di samping jejak lubang (`KM.seksi`)
+        if let (true, Some(s), Some(pj)) = (self.km.show, self.km.aktif(), self.proj.clone()) {
+            let ds_on: Vec<bool> = (0..pj.dataset.len()).map(|i| self.tampil(Kunci::Dataset(i))).collect();
+            let akt: std::collections::HashMap<&str, &oreworks::model::Lubang> =
+                oreworks::ekspor::lubang_aktif(&pj, &|i| ds_on[i]).into_iter().map(|(h, _)| (h.id.as_str(), h)).collect();
+            let rows: std::collections::HashMap<&str, &Vec<oreworks::komposit::Baris>> = s.rows.iter().map(|r| (r.0.as_str(), &r.1)).collect();
+            let o = pj.origin;
+            let font = egui::FontId::proportional(10.0);
+            for id in &g.slab {
+                let (Some(rr), Some(h)) = (rows.get(id.as_str()), akt.get(id.as_str())) else { continue };
+                if h.p.len() < 2 {
+                    continue;
+                }
+                let cum = oreworks::ekspor::cum_p(&h.p);
+                let mx = cum[cum.len() - 1];
+                for r in rr.iter() {
+                    if r[0] >= mx {
+                        continue;
+                    }
+                    let mut dd = vec![r[0]];
+                    dd.extend(cum.iter().copied().filter(|c| *c > r[0] + 1e-6 && *c < r[1] - 1e-6));
+                    dd.push(r[1].min(mx));
+                    let ps: Vec<Pos2> = dd
+                        .iter()
+                        .map(|d| {
+                            let t = oreworks::komposit::titik(&h.p, &cum, *d);
+                            pt(q.proj(t[0] + o[0], t[1] + o[1], t[2] + o[2]))
+                        })
+                        .collect();
+                    let (a, b) = (ps[0], ps[ps.len() - 1]);
+                    let l = (b - a).length();
+                    if !(l > 0.5) {
+                        continue;
+                    }
+                    let mut nv = egui::vec2(-(b.y - a.y) / l, (b.x - a.x) / l);
+                    if nv.x < 0.0 {
+                        nv = -nv;
+                    }
+                    let ore = r[2] != 0.0;
+                    let warna = if ore { Color32::from_rgba_unmultiplied(0xe8, 0x59, 0x3c, 242) } else { Color32::from_rgba_unmultiplied(0x9a, 0xa3, 0xad, 178) };
+                    let geser: Vec<Pos2> = ps.iter().map(|p| *p + nv * 8.0).collect();
+                    p.add(egui::Shape::line(geser, Stroke::new(if ore { 5.0 } else { 2.0 }, warna)));
+                    if ore && self.km.lab && l > 26.0 {
+                        let t = format!("{} m · {}", oreworks::komposit::angka_id(r[1] - r[0], 1), oreworks::komposit::angka_id(r[3], 2));
+                        tema::teks_halo(&p, a + (b - a) / 2.0 + nv * 15.0, egui::Align2::CENTER_CENTER, &t, font.clone(), Color32::from_rgb(0x99, 0x3c, 0x1d));
+                    }
+                }
+            }
+        }
         // garis pasangan: jejak penampang di Peta level, garis RL di penampang
         let oranye = Color32::from_rgb(0xef, 0x6c, 0x00);
         match q.m {
@@ -402,8 +464,8 @@ impl App {
             }
         }
         // label lubang
+        let mut dipakai: Vec<Rect> = Vec::new();
         if self.pn.label {
-            let mut dipakai: Vec<Rect> = Vec::new();
             let font = egui::FontId::proportional(10.5);
             for (id, a) in &g.labs {
                 let pos = pt(*a) + egui::vec2(6.0, -4.0);
@@ -416,6 +478,9 @@ impl App {
                 tema::teks_halo(&p, pos, egui::Align2::LEFT_BOTTOM, id, font.clone(), Color32::from_rgb(0x1f, 0x2d, 0x6b));
             }
         }
+        // log geologi + label kadar (sesudah label lubang: tabrakan dicek terhadapnya)
+        let mut terpakai: Vec<(f32, f32, f32)> = dipakai.iter().map(|r| (r.left(), r.bottom(), r.width())).collect();
+        let hover_log = self.gambar_log(&p, rect, &g, &pt, v.s, &mut terpakai, resp.hover_pos());
         // arah pandang
         let biru = Color32::from_rgb(0x1f, 0x2d, 0x6b);
         let f11 = egui::FontId::proportional(11.5);
@@ -477,7 +542,7 @@ impl App {
             }
         }
         // kaki: ringkasan
-        let kaki = format!("{} · {} segmen bor · {} lubang dalam slab", q.judul(), g.segs.len(), g.labs.len());
+        let kaki = hover_log.unwrap_or_else(|| format!("{} · {} segmen bor · {} lubang dalam slab", q.judul(), g.segs.len(), g.labs.len()));
         let gk = p.layout_no_wrap(kaki, f10, tema::REDUP);
         let rk = egui::Align2::LEFT_BOTTOM.anchor_size(rect.left_bottom() + egui::vec2(6.0, -18.0), gk.size()).expand(2.0);
         p.rect_filled(rk, 2.0, Color32::from_rgba_unmultiplied(255, 255, 255, 235));
