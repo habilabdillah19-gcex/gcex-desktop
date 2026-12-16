@@ -44,7 +44,7 @@ fn main() -> anyhow::Result<()> {
     }
     let mut hl = Vec::new();
     for s in pr.lap.struktur.iter().filter(|s| s.on || semua) { hl.push(sl::mesh_struktur(s, pr.origin, true)); }
-    for f in pr.lap.pemetaan.fitur.iter().filter(|f| f.on || semua) { hl.push(sl::mesh_fitur(&pr.lap.pemetaan, f, &drape, pr.origin)); }
+    for f in pr.lap.pemetaan.fitur.iter().filter(|f| f.on || semua) { hl.push(sl::mesh_fitur(&pr.lap.pemetaan, f, &drape, pr.origin, &Default::default())); }
     let kode = pr.lap.pemetaan.kode_titik();
     for b in pr.lap.pemetaan.titik.iter().filter(|b| b.on || semua) { hl.push(sl::mesh_titik(b, &kode, pr.origin)); }
     for t in pr.lap.gis.iter().filter(|t| t.on || ada("--gis")) {

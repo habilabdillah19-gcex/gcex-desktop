@@ -49,6 +49,10 @@ pub struct StateFm {
     pub dx: Option<oreworks::dxf_fm::Rencana>,
     pub dx_pil: oreworks::dxf_fm::Pilihan,
     pub dx_pesan: Vec<(String, u8)>,
+    /// pengaturan tampilan 3D + isian teks batas kelas
+    pub gaya: oreworks::scene_lapangan::GayaFm,
+    pub gcl_teks: String,
+    pub drp_pesan: String,
 }
 
 impl Default for StateFm {
@@ -85,6 +89,9 @@ impl Default for StateFm {
             dx: None,
             dx_pil: Default::default(),
             dx_pesan: Vec::new(),
+            gaya: Default::default(),
+            gcl_teks: "0.4; 0.5; 1; 3".into(),
+            drp_pesan: String::new(),
         }
     }
 }
@@ -320,6 +327,7 @@ impl App {
                 ui.label(RichText::new("Lapisan & label").strong());
                 ui.checkbox(&mut lp_fmp, "Titik pick-up");
                 ui.checkbox(&mut lp_fm, "Fitur pemetaan");
+                crate::ui_fitur::panel_gaya(s, ui, &mut af);
                 ui.add_space(8.0);
                 ui.label(RichText::new("1 · Titik pick-up").strong());
                 if ui.button("⇧ Impor pick-up (.csv / .txt / .str)").clicked() {

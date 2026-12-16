@@ -1,7 +1,7 @@
 //! Mesh tahap 2: ortofoto (tekstur), bidang struktur, fitur pemetaan, titik pick-up, arsip GIS.
 //! Port dari orBuild, stDraw, fmDraw (+ fmVeinAdd), fmpDraw dan bangun() GIS versi HTML.
 
-use crate::lapangan::{fmk, hex_rgb, warna_kadar, BerkasTitik, Fitur, Ortofoto, Pemetaan, Struktur, TabelGis, FMPAL};
+use crate::lapangan::{fmk, hex_rgb, BerkasTitik, Fitur, Ortofoto, Pemetaan, Struktur, TabelGis, FMPAL};
 use crate::medan::Drape;
 use crate::scene::{bola, rgb, tabung, MeshCpu, Topologi, Vertex};
 use crate::tin::Tin;
@@ -191,11 +191,102 @@ pub fn mesh_struktur(s: &Struktur, origin: [f64; 3], lab: bool) -> HasilLap {
 }
 
 // ------------------------------------------------------------------ pemetaan
-fn jari_fitur(f: &Fitur) -> f64 {
+/// pengaturan tampilan pemetaan (panel "Ukuran & perbesar", "Bentuk vein 3D", "Warna kadar channel & grab", label)
+#[derive(Debug, Clone, PartialEq)]
+pub struct GayaFm {
+    /// `fmlab`, `fmsid`, `fmgrd`, `fmdrp`
+    pub lab: bool,
+    pub sid: bool,
+    pub grd: bool,
+    pub drp: bool,
+    /// `fmchw` (cm), `fmlnw` (m), `fmsk` (×)
+    pub chw: f64,
+    pub lnw: f64,
+    pub sk: f64,
+    /// `fmvm` "urat" / "tube", `fmvnw`, `fmvdep`, `fmvdip`, `fmvamp` (%)
+    pub vm: String,
+    pub vnw: f64,
+    pub vdep: f64,
+    pub vdip: f64,
+    pub vamp: f64,
+    /// `fmgel` (kosong = Au otomatis), `fmgcl` (1–6 batas), `fmgm` gradasi
+    pub gel: String,
+    pub gcl: Vec<f64>,
+    pub grad: bool,
+}
+
+impl Default for GayaFm {
+    fn default() -> Self {
+        GayaFm { lab: true, sid: false, grd: true, drp: true, chw: 30.0, lnw: 0.15, sk: 1.0, vm: "urat".into(), vnw: 1.0, vdep: 15.0, vdip: 80.0, vamp: 30.0, gel: String::new(), gcl: crate::lapangan::KELAS_KADAR.to_vec(), grad: false }
+    }
+}
+
+impl std::hash::Hash for GayaFm {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        format!("{self:?}").hash(h);
+    }
+}
+
+/// `FMGPAL`
+const FMGPAL: [&str; 7] = ["#5c6bc0", "#26a69a", "#ffd54f", "#ff9800", "#e53935", "#c2185b", "#6a1b9a"];
+
+impl GayaFm {
+    /// `fmGcls`: "0.4; 0.5; 1; 3" → batas terurut (1–6 angka), selain itu bawaan
+    pub fn kelas_dari(t: &str) -> Vec<f64> {
+        let mut c: Vec<f64> = regex::Regex::new(r"[;\s]+").unwrap().split(t).map(|x| crate::pemetaan::parse_float(&x.replace(',', "."))).filter(|x| x.is_finite()).collect();
+        c.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        if (1..=6).contains(&c.len()) { c } else { crate::lapangan::KELAS_KADAR.to_vec() }
+    }
+    /// `fmGK`: unsur pilihan bila ada di daftar, selain itu Au
+    pub fn kunci<'a>(&self, pm: &'a Pemetaan) -> Option<&'a str> {
+        let v = self.gel.trim().to_lowercase();
+        if !v.is_empty() {
+            if let Some(k) = pm.unsur.iter().find(|x| x.to_lowercase() == v) {
+                return Some(k.as_str());
+            }
+        }
+        pm.kunci_au()
+    }
+    /// `fmGpal`
+    pub fn palet(&self) -> Vec<[u8; 3]> {
+        let n = self.gcl.len() + 1;
+        if n == 5 {
+            return crate::lapangan::PTC.iter().map(|h| hex_rgb(h).unwrap_or([128; 3])).collect();
+        }
+        let m: &[usize] = match n {
+            2 => &[0, 4],
+            3 => &[0, 2, 4],
+            4 => &[0, 2, 3, 4],
+            6 => &[0, 1, 2, 3, 4, 5],
+            _ => &[0, 1, 2, 3, 4, 5, 6],
+        };
+        m.iter().map(|&i| hex_rgb(FMGPAL[i]).unwrap_or([128; 3])).collect()
+    }
+    /// `fmGhex`
+    pub fn warna(&self, v: f64) -> Option<[u8; 3]> {
+        if !v.is_finite() {
+            return None;
+        }
+        if self.grad {
+            let lo = { let x = self.gcl[0] / 4.0; if x == 0.0 || !x.is_finite() { 0.1 } else { x } };
+            let hi = { let x = *self.gcl.last().unwrap(); if x == 0.0 { 3.0 } else { x } };
+            let c = crate::warna::col_r64(v.max(1e-4), lo, hi);
+            // THREE `getHex`: 255*r<<16 (dipotong, bukan dibulatkan)
+            return Some(c.map(|x| (x * 255.0) as u8));
+        }
+        let i = self.gcl.iter().filter(|&&c| v >= c).count();
+        self.palet().get(i).copied()
+    }
+}
+
+/// `fmRad`
+fn jari_fitur(f: &Fitur, g: &GayaFm) -> f64 {
+    let pos = |x: f64, d: f64| if x > 0.0 { x } else { d };
+    let k = pos(g.sk, 1.0);
     match f.k.as_str() {
-        "ch" => (if f.attr_n("lebar") > 0.0 { f.attr_n("lebar") } else { 30.0 }) / 200.0,
-        "vein" => (if f.attr_n("tebal") > 0.0 { f.attr_n("tebal") } else { 1.0 }) / 2.0,
-        _ => 0.15 / 2.0,
+        "ch" => (if f.attr_n("lebar") > 0.0 { f.attr_n("lebar") } else { pos(g.chw, 30.0) }) / 200.0 * k,
+        "vein" => (if f.attr_n("tebal") > 0.0 { f.attr_n("tebal") } else { pos(g.vnw, 1.0) }) / 2.0 * k,
+        _ => pos(g.lnw, 0.15) / 2.0 * k,
     }
 }
 
@@ -239,9 +330,9 @@ fn gelapkan(c: [u8; 3]) -> [u8; 3] {
 }
 
 /// Lembaran urat (`fmVeinAdd`, mode "urat"): tebal + kedalaman, mengikuti dip/dip-direction.
-fn lembar_vein(f: &Fitur, col: [u8; 3], origin: [f64; 3], h: &mut HasilLap) -> bool {
+fn lembar_vein(f: &Fitur, col: [u8; 3], origin: [f64; 3], h: &mut HasilLap, g: &GayaFm) -> bool {
     let p = &f.pts;
-    if p.len() < 2 {
+    if g.vm == "tube" || p.len() < 2 {
         return false;
     }
     let c = kumulatif(p);
@@ -256,7 +347,7 @@ fn lembar_vein(f: &Fitur, col: [u8; 3], origin: [f64; 3], h: &mut HasilLap) -> b
     }
     let (dd0, dip0) = (f.attr_n("dd"), f.attr_n("dip"));
     let dd = if dd0.is_finite() { dd0.rem_euclid(360.0) } else { (st + 90.0).rem_euclid(360.0) };
-    let dip = if dip0.is_finite() { dip0.clamp(1.0, 90.0) } else { 80.0 };
+    let dip = if dip0.is_finite() { dip0.clamp(1.0, 90.0) } else if g.vdip > 0.0 { g.vdip.clamp(1.0, 90.0) } else { 80.0 };
     let r = std::f64::consts::PI / 180.0;
     let (ddr, dpr) = (dd * r, dip * r);
     let sv = [(ddr - std::f64::consts::FRAC_PI_2).sin(), (ddr - std::f64::consts::FRAC_PI_2).cos(), 0.0];
@@ -266,11 +357,11 @@ fn lembar_vein(f: &Fitur, col: [u8; 3], origin: [f64; 3], h: &mut HasilLap) -> b
     let nl = if nl == 0.0 { 1.0 } else { nl };
     nv = nv.map(|x| x / nl);
     let dalam = f.attr_n("dalam");
-    let dep = if dalam.is_finite() && dalam > 0.0 { dalam } else { 15.0 };
+    let dep = if dalam.is_finite() && dalam > 0.0 { dalam } else if g.vdep > 0.0 { g.vdep } else { 15.0 };
     let atas = f.attr_n("atas");
     let up = if atas.is_finite() { atas.max(0.0) } else { 0.0 };
-    let th = if f.attr_n("tebal") > 0.0 { f.attr_n("tebal") } else { 1.0 };
-    let amp = 0.30;
+    let th = if f.attr_n("tebal") > 0.0 { f.attr_n("tebal") } else if g.vnw > 0.0 { g.vnw } else { 1.0 };
+    let amp = if g.vamp.is_finite() { g.vamp.max(0.0) / 100.0 } else { 0.30 };
     let j = f.attr_s("jenis").to_lowercase();
     let ns = ((tt / 0.5).ceil() as usize).clamp(8, 260);
     let nd = (((dep + up) / 1.0).ceil() as usize).clamp(5, 70);
@@ -346,7 +437,7 @@ fn lembar_vein(f: &Fitur, col: [u8; 3], origin: [f64; 3], h: &mut HasilLap) -> b
 }
 
 /// Satu fitur pemetaan (`fmDraw`). `drape` kosong = tidak ditempel.
-pub fn mesh_fitur(pm: &Pemetaan, f: &Fitur, drape: &Drape, origin: [f64; 3]) -> HasilLap {
+pub fn mesh_fitur(pm: &Pemetaan, f: &Fitur, drape: &Drape, origin: [f64; 3], g: &GayaFm) -> HasilLap {
     let mut h = HasilLap::default();
     if f.pts.is_empty() {
         h.info = "tanpa titik".into();
@@ -354,15 +445,15 @@ pub fn mesh_fitur(pm: &Pemetaan, f: &Fitur, drape: &Drape, origin: [f64; 3]) -> 
     }
     let col = pm.warna(f);
     let geom = f.geom();
-    let auk = pm.kunci_au();
+    let auk = g.kunci(pm);
     let mut tb = MeshCpu::baru(Topologi::Segitiga, false);
-    let r = jari_fitur(f) as f32;
+    let r = jari_fitur(f, g) as f32;
     let sisi = 8;
     if geom == "pt" {
         let p = rel(f.pts[0], origin);
         bola(&mut tb, p, if f.k == "grab" { 0.9 } else { 0.7 }, rgba(col, 1.0));
     } else {
-        let drp = drape.aktif() && (geom == "poly" || f.k == "kon" || f.k == "sl");
+        let drp = g.drp && drape.aktif() && (geom == "poly" || f.k == "kon" || f.k == "sl");
         let poly = geom == "poly";
         let pts = if drp {
             drape_garis(&f.pts, poly, drape)
@@ -377,7 +468,7 @@ pub fn mesh_fitur(pm: &Pemetaan, f: &Fitur, drape: &Drape, origin: [f64; 3]) -> 
             for v in &f.iv {
                 let a = titik_di(&f.pts, &c, v.f);
                 let b = titik_di(&f.pts, &c, v.t);
-                let cc = auk.and_then(|k| v.v.get(k)).and_then(|&x| warna_kadar(x)).unwrap_or(col);
+                let cc = auk.and_then(|k| v.v.get(k)).and_then(|&x| g.warna(x)).unwrap_or(col);
                 seg.push((a, b, cc));
             }
         } else {
@@ -393,7 +484,7 @@ pub fn mesh_fitur(pm: &Pemetaan, f: &Fitur, drape: &Drape, origin: [f64; 3]) -> 
                 }
             }
         }
-        let vein = f.k == "vein" && lembar_vein(f, col, origin, &mut h);
+        let vein = f.k == "vein" && lembar_vein(f, col, origin, &mut h, g);
         if !vein {
             for (a, b, c) in &seg {
                 tabung(&mut tb, rel(*a, origin), rel(*b, origin), r, sisi, rgba(*c, 1.0));
@@ -408,15 +499,19 @@ pub fn mesh_fitur(pm: &Pemetaan, f: &Fitur, drape: &Drape, origin: [f64; 3]) -> 
             for q in titik {
                 bola(&mut tb, rel(q, origin), (r * 1.15).max(0.03), [0.067, 0.067, 0.067, 1.0]);
             }
-            // label kadar per interval (fmgrd)
+            // label kadar (fmgrd) dan / atau Sample_ID (fmsid) per interval
             for v in &f.iv {
                 let val = auk.and_then(|k| v.v.get(k)).copied().unwrap_or(f64::NAN);
-                if !val.is_finite() {
+                let hv = g.grd && val.is_finite();
+                let sd = g.sid && !v.sid.is_empty();
+                if !hv && !sd {
                     continue;
                 }
+                let vt = if hv { fmt_kadar(val) } else { String::new() };
+                let t = if sd { if vt.is_empty() { v.sid.clone() } else { format!("{} · {vt}", v.sid) } } else { vt };
                 let mut q = rel(titik_di(&f.pts, &c, (v.f + v.t) / 2.0), origin);
                 q[2] += 0.6;
-                h.label.push(Label { pos: q, teks: fmt_kadar(val), warna: gelapkan(warna_kadar(val).unwrap_or([0x1f, 0x2d, 0x6b])) });
+                h.label.push(Label { pos: q, teks: t, warna: if hv { gelapkan(g.warna(val).unwrap_or([0x1f, 0x2d, 0x6b])) } else { [0x1f, 0x2d, 0x6b] } });
             }
         }
         if poly && f.pts.len() >= 3 {
@@ -468,17 +563,19 @@ pub fn mesh_fitur(pm: &Pemetaan, f: &Fitur, drape: &Drape, origin: [f64; 3]) -> 
     if !tb.kosong() {
         h.mesh.push(tb);
     }
-    // label nama
-    let mut q = rel(f.pts[0], origin);
-    q[0] += 0.5;
-    q[2] += 1.2;
-    let mut t = f.nm.clone();
-    if f.k == "grab" {
-        if let Some(v) = auk.map(|k| f.attr_v(k)).filter(|v| v.is_finite()) {
-            t = format!("{t} {v:.2}");
+    // label nama (fmlab)
+    if g.lab {
+        let mut q = rel(f.pts[0], origin);
+        q[0] += 0.5;
+        q[2] += 1.2;
+        let mut t = f.nm.clone();
+        if f.k == "grab" {
+            if let Some(v) = auk.map(|k| f.attr_v(k)).filter(|v| v.is_finite()) {
+                t = format!("{t} {}", crate::komposit::to_fixed_s(v, 2));
+            }
         }
+        h.label.push(Label { pos: q, teks: t, warna: col });
     }
-    h.label.push(Label { pos: q, teks: t, warna: col });
     let panjang = kumulatif(&f.pts).last().copied().unwrap_or(0.0);
     h.info = format!("{} · {} titik{}{}", fmk(&f.k).0, f.pts.len(), if geom == "pt" { String::new() } else { format!(" · {:.1} m", panjang) }, if !f.iv.is_empty() { format!(" · {} interval", f.iv.len()) } else { String::new() });
     h

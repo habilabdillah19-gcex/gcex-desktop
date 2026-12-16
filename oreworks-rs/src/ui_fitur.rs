@@ -24,6 +24,7 @@ pub enum AksiF {
     DxBaca,
     DxImpor,
     DxBatal,
+    DrpSemua,
 }
 
 fn hari_ini() -> String {
@@ -747,6 +748,7 @@ impl App {
                 }
                 AksiF::Ekspor(k) => self.fm_ekspor(k),
                 AksiF::DxBaca => self.fm_dx_baca(),
+                AksiF::DrpSemua => self.fm_drp_semua(),
                 AksiF::DxImpor => self.fm_dx_terapkan(),
                 AksiF::DxBatal => {
                     self.fm.dx = None;
@@ -1481,5 +1483,150 @@ impl App {
         m.extend(p.bad.iter().map(|b| (b.clone(), 2)));
         self.pesan = format!("DXF: {} garis, {} grab, {} titik struktur", r.line, r.pt, r.stp);
         self.fm.dx_pesan = m;
+    }
+}
+
+fn isian_angka(ui: &mut egui::Ui, v: &mut f64, lebar: f32) -> bool {
+    let id = ui.next_auto_id();
+    let mut t: String = ui.data(|d| d.get_temp(id)).unwrap_or_else(|| oreworks::bor::js_angka(*v));
+    let r = ui.add(egui::TextEdit::singleline(&mut t).desired_width(lebar));
+    if r.has_focus() {
+        ui.data_mut(|d| d.insert_temp(id, t.clone()));
+    } else {
+        ui.data_mut(|d| d.remove::<String>(id));
+    }
+    if r.lost_focus() {
+        let x = fm::parse_float(&t.replace(',', "."));
+        if x.is_finite() && x != *v {
+            *v = x;
+            return true;
+        }
+    }
+    false
+}
+
+/// "Lapisan & label" (lanjutan), "Ukuran & perbesar", "Bentuk vein 3D", "Warna kadar channel & grab"
+pub(crate) fn panel_gaya(s: &mut crate::ui_pemetaan::StateFm, ui: &mut egui::Ui, aksi: &mut Vec<AksiF>) {
+    let g = &mut s.gaya;
+    let abu = |t: &str| RichText::new(t.to_string()).small().color(Color32::GRAY);
+    ui.horizontal(|ui| {
+        ui.checkbox(&mut g.lab, "Label fitur");
+        ui.checkbox(&mut g.sid, "Label Sample_ID");
+    });
+    ui.horizontal(|ui| {
+        ui.checkbox(&mut g.drp, "Drape poligon & garis ke topografi").on_hover_text("Isi poligon mengikuti permukaan topografi (bila tidak ada: desain pit); garis tepi poligon, kontak dan jejak struktur digambar menempel. Data titik tidak diubah.");
+        if ui.small_button("Tempel semua ke topografi…").on_hover_text("Ubah data: sisipkan titik tiap ±1 m dan pakai RL topografi untuk semua poligon, kontak, jejak struktur dan titik strike/dip").clicked() {
+            aksi.push(AksiF::DrpSemua);
+        }
+    });
+    if !s.drp_pesan.is_empty() {
+        ui.label(RichText::new(&s.drp_pesan).small().color(Color32::from_rgb(0x2b, 0x8a, 0x3e)));
+    }
+    ui.checkbox(&mut g.grd, "Label kadar channel").on_hover_text("Angka kadar unsur aktif di tiap interval channel (warna = kelas kadar)");
+    egui::CollapsingHeader::new("Ukuran, bentuk vein & warna kadar").id_salt("fm_gaya").show(ui, |ui| {
+        ui.label(RichText::new("Ukuran & perbesar").strong().small());
+        ui.horizontal(|ui| {
+            ui.label("Lebar channel bawaan");
+            isian_angka(ui, &mut g.chw, 44.0);
+            ui.label("cm");
+        });
+        ui.horizontal(|ui| {
+            ui.label("Garis lain");
+            isian_angka(ui, &mut g.lnw, 44.0);
+            ui.label("m");
+            ui.label("· Perbesar tampilan ×");
+            isian_angka(ui, &mut g.sk, 40.0);
+        });
+        ui.label(abu("Lebar bawaan dipakai bila channel belum punya isian Lebar channel (cm). Perbesar hanya untuk tampilan (×1 = skala sebenarnya; mis. ×5 agar channel 30 cm terlihat dari jauh), data tidak berubah."));
+        ui.add_space(4.0);
+        ui.label(RichText::new("Bentuk vein 3D").strong().small());
+        ui.horizontal(|ui| {
+            ui.label("Bentuk");
+            egui::ComboBox::from_id_salt("fmvm").width(220.0).selected_text(if g.vm == "tube" { "Tabung (versi lama)" } else { "Lembaran urat (tebal + kedalaman)" }).show_ui(ui, |ui| {
+                ui.selectable_value(&mut g.vm, "urat".to_string(), "Lembaran urat (tebal + kedalaman)");
+                ui.selectable_value(&mut g.vm, "tube".to_string(), "Tabung (versi lama)");
+            });
+        });
+        ui.horizontal(|ui| {
+            ui.label("Tebal bawaan");
+            isian_angka(ui, &mut g.vnw, 40.0);
+            ui.label("m · kedalaman");
+            isian_angka(ui, &mut g.vdep, 44.0);
+            ui.label("m · dip");
+            isian_angka(ui, &mut g.vdip, 40.0);
+            ui.label("°");
+        });
+        ui.horizontal(|ui| {
+            ui.label("Variasi tebal (pinch & swell)");
+            isian_angka(ui, &mut g.vamp, 40.0);
+            ui.label("%");
+        });
+        ui.label(abu("Vein tampil sebagai lembaran urat: tebal dari isian Tebal (m), miring menurut Dip & Dip direction, menerus ke bawah sejauh Kedalaman ke bawah (m) di formulir atribut. Bila dip/arah kosong, dipakai dip bawaan dan vein miring ke kanan arah digitasi (tombol Balik arah membaliknya)."));
+        ui.add_space(4.0);
+        ui.label(RichText::new("Warna kadar channel & grab").strong().small());
+        ui.horizontal(|ui| {
+            ui.label("Unsur");
+            ui.add(egui::TextEdit::singleline(&mut g.gel).desired_width(96.0).hint_text("otomatis Au"));
+            egui::ComboBox::from_id_salt("fmgm").selected_text(if g.grad { "Gradasi" } else { "Kelas kadar" }).show_ui(ui, |ui| {
+                ui.selectable_value(&mut g.grad, false, "Kelas kadar");
+                ui.selectable_value(&mut g.grad, true, "Gradasi");
+            });
+        });
+        ui.horizontal(|ui| {
+            ui.label("Batas kelas");
+            let r = ui.add(egui::TextEdit::singleline(&mut s.gcl_teks).desired_width(140.0)).on_hover_text("1 sampai 6 angka, pisahkan dengan titik koma. Dipakai di 3D, legenda dan layout peta.");
+            if r.lost_focus() || r.changed() {
+                g.gcl = oreworks::scene_lapangan::GayaFm::kelas_dari(&s.gcl_teks);
+            }
+            for c in g.palet() {
+                let (rr, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
+                ui.painter().rect_filled(rr, 2.0, Color32::from_rgb(c[0], c[1], c[2]));
+            }
+        });
+    });
+}
+
+impl App {
+    /// `fmDrpSemua`
+    fn fm_drp_semua(&mut self) {
+        if !self.fm_ada_topo() {
+            self.fm.drp_pesan.clear();
+            if std::env::var_os("OW_UJI_EKSPOR").is_none() {
+                rfd::MessageDialog::new().set_title("Pemetaan").set_description("Muat / nyalakan topografi dulu.").show();
+            }
+            self.pesan = "Muat / nyalakan topografi dulu.".into();
+            return;
+        }
+        let ff = self.fm_f();
+        let idx: Vec<usize> = (0..ff.len()).filter(|&i| self.on_(Kunci::Fitur(i)) && { let k = fm::kunci(&ff[i]); fm::fmk(&k).2 == "poly" || k == "kon" || k == "sl" }).collect();
+        let sp: Vec<usize> = self.stp_list().iter().enumerate().filter(|(_, p)| p.on).map(|(i, _)| i).collect();
+        let t = format!("Tempel ke topografi: {} poligon / kontak / jejak struktur (sisip titik tiap ±1 m, RL dari topografi) dan {} titik strike/dip (RL dari topografi).\n\nData titik berubah; vein dan channel tidak disentuh. Lanjut?", idx.len(), sp.len());
+        let ya = std::env::var_os("OW_UJI_EKSPOR").is_some() || rfd::MessageDialog::new().set_title("Pemetaan").set_description(t).set_buttons(rfd::MessageButtons::YesNo).show() == rfd::MessageDialogResult::Yes;
+        if !ya {
+            return;
+        }
+        let dr = self.drape_sekarang();
+        let (mut n, mut miss, mut ns) = (0, 0, 0);
+        self.fm_ubah(|j| {
+            for &i in &idx {
+                let r = fm::ikuti_topo(&mut j["F"][i], 1.0, &|e, nn| dr.z_topo_min(e, nn));
+                n += r.0;
+                miss += r.1;
+            }
+        });
+        let mut l = self.stp_list().to_vec();
+        for &i in &sp {
+            let z = dr.z_topo_min(l[i].e, l[i].n);
+            if z.is_finite() {
+                l[i].z = fm::parse_float(&oreworks::komposit::to_fixed_s(z, 3));
+                ns += 1;
+            }
+        }
+        if ns > 0 {
+            if let Some(x) = self.stp_mut() {
+                *x = l;
+            }
+        }
+        self.fm.drp_pesan = format!("✓ {} fitur ditempel (+{n} titik{}), {ns} titik strike/dip memakai RL topografi.", idx.len(), if miss > 0 { format!(", {miss} di luar topografi") } else { String::new() });
     }
 }

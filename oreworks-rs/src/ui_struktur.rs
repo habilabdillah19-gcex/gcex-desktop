@@ -182,13 +182,21 @@ impl App {
         s.sid = struktur::id_bidang(&l.struktur);
         self.st = s;
         self.st_gaya_angka();
+        // pemetaan (UI_V fmk / fmgrp, UI_C fmgrd / fmsid / fmlab)
+        let k = v("fmk", "vein");
+        self.fm.k = if oreworks::pemetaan::FMK.iter().any(|x| x.0 == k) { k } else { "vein".into() };
+        self.fm.grp = v("fmgrp", "");
+        self.fm.gaya.grd = u.centang("fmgrd", true);
+        self.fm.gaya.sid = u.centang("fmsid", false);
+        self.fm.gaya.lab = u.centang("fmlab", true);
     }
 
     /// isian tampilan yang disimpan di `ui` (urutan = `ST_UI` di ui_simpan)
-    pub(crate) fn st_ui(&self) -> [String; 12] {
+    pub(crate) fn st_ui(&self) -> Vec<String> {
         let s = &self.st;
         let g = &s.gaya;
-        [g.mode.clone(), s.t_sz.clone(), s.t_pl.clone(), s.t_ph.clone(), g.pm.clone(), oreworks::bor::js_angka(g.op), s.t_dip.clone(), s.t_h.clone(), g.lab.to_string(), g.kg.to_string(), g.kv.to_string(), s.lab.to_string()]
+        let f = &self.fm;
+        vec![g.mode.clone(), s.t_sz.clone(), s.t_pl.clone(), s.t_ph.clone(), g.pm.clone(), oreworks::bor::js_angka(g.op), s.t_dip.clone(), s.t_h.clone(), g.lab.to_string(), g.kg.to_string(), g.kv.to_string(), s.lab.to_string(), f.k.clone(), f.grp.clone(), f.gaya.grd.to_string(), f.gaya.sid.to_string(), f.gaya.lab.to_string()]
     }
 
     fn st_gaya_angka(&mut self) {

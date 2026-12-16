@@ -167,6 +167,7 @@ struct Konteks {
     stp: oreworks::struktur::GayaStp,
     /// label nama bidang struktur (`stlab`)
     st_lab: bool,
+    fm_gaya: oreworks::scene_lapangan::GayaFm,
 }
 
 pub struct App {
@@ -388,6 +389,8 @@ impl App {
         pasang(&mut self.on, Kunci::Titik, l.pemetaan.titik.iter().map(|s| s.on).collect());
         pasang(&mut self.on, Kunci::Gis, l.gis.iter().map(|s| s.on).collect());
         self.on.insert(Kunci::Stp, true);
+        // status panel pemetaan baru per project (pengaturan tampilan tetap, seperti isian HTML)
+        self.fm = ui_pemetaan::StateFm { buka: self.fm.buka, gaya: self.fm.gaya.clone(), gcl_teks: self.fm.gcl_teks.clone(), ..Default::default() };
         self.st_pasang(l);
         for (k, b) in LAPIS {
             self.lapis.insert(k, l.ui.lapis(k, b));
@@ -466,7 +469,7 @@ impl App {
             Some(p) => (0..p.permukaan.len()).filter(|&i| self.on_(Kunci::Permukaan(i))).collect(),
             None => Vec::new(),
         };
-        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone(), f2: self.f2.clone(), ds_on: self.proj.as_ref().map(|p| (0..p.dataset.len()).map(|i| self.on_(Kunci::Dataset(i))).collect()).unwrap_or_default(), km: self.km.aktif().filter(|_| self.km.show).map(|s| Arc::new(s.clone())), stp: self.st.gaya.clone(), st_lab: self.st.lab }
+        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone(), f2: self.f2.clone(), ds_on: self.proj.as_ref().map(|p| (0..p.dataset.len()).map(|i| self.on_(Kunci::Dataset(i))).collect()).unwrap_or_default(), km: self.km.aktif().filter(|_| self.km.show).map(|s| Arc::new(s.clone())), stp: self.st.gaya.clone(), st_lab: self.st.lab, fm_gaya: self.fm.gaya.clone() }
     }
 
     /// tanda tangan masukan bangunan: bila berubah, objek dibangun ulang
@@ -497,7 +500,11 @@ impl App {
                     kx.ds_on.hash(&mut h);
                 }
             }
-            Kunci::Fitur(_) | Kunci::Gis(_) => kx.drape.hash(&mut h),
+            Kunci::Fitur(_) => {
+                kx.drape.hash(&mut h);
+                kx.fm_gaya.hash(&mut h);
+            }
+            Kunci::Gis(_) => kx.drape.hash(&mut h),
             Kunci::Struktur(i) => {
                 kx.st_lab.hash(&mut h);
                 p.lap.struktur.get(i).map(|s| s.json().to_string()).hash(&mut h);
@@ -870,7 +877,7 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
             Hasil { mesh: vec![m], info: format!("{info} · tekstur {}×{}", g.mips[0].0, g.mips[0].1), gambar: Some(g), ..Default::default() }
         }
         Kunci::Struktur(i) => dari(sl::mesh_struktur(p.lap.struktur.get(i).ok_or_else(|| anyhow::anyhow!("struktur dihapus"))?, o, kx.st_lab)),
-        Kunci::Fitur(i) => dari(sl::mesh_fitur(&p.lap.pemetaan, &p.lap.pemetaan.fitur[i], &drape()?, o)),
+        Kunci::Fitur(i) => dari(sl::mesh_fitur(&p.lap.pemetaan, &p.lap.pemetaan.fitur[i], &drape()?, o, &kx.fm_gaya)),
         Kunci::Titik(i) => dari(sl::mesh_titik(&p.lap.pemetaan.titik[i], &p.lap.pemetaan.kode_titik(), o)),
         Kunci::Gis(i) => dari(sl::mesh_gis(&p.lap.gis[i], &drape()?, o)),
         Kunci::Stp => dari(sl::mesh_stp(&p.lap.titik_struktur, &kx.stp, o)),

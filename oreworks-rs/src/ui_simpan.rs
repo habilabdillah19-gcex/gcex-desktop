@@ -57,7 +57,7 @@ pub struct Tersimpan {
     pub lapis: HashMap<&'static str, bool>,
     /// titik struktur (`titikStruktur`) dan tampilannya (`ui.v` stpm…, `ui.c` stplab / stkg / stkv)
     pub stp: Vec<oreworks::struktur::Stp>,
-    pub st_ui: [String; 12],
+    pub st_ui: Vec<String>,
     /// bagian `struktur` ({list, tolak, codes})
     pub str_j: J,
     /// bagian `pemetaan` (`fmSave`)
@@ -302,9 +302,9 @@ impl App {
             t.push(Tambal::Ganti { bagian: "struktur", nilai: sj });
         }
         let su = self.st_ui();
-        const ST_UI: [(&str, &str); 12] = [("v", "stpm"), ("v", "stpsz"), ("v", "stppl"), ("v", "stpph"), ("v", "stppm"), ("v", "stppo"), ("v", "stdip"), ("v", "sth"), ("c", "stplab"), ("c", "stkg"), ("c", "stkv"), ("c", "stlab")];
+        const ST_UI: [(&str, &str); 17] = [("v", "stpm"), ("v", "stpsz"), ("v", "stppl"), ("v", "stpph"), ("v", "stppm"), ("v", "stppo"), ("v", "stdip"), ("v", "sth"), ("c", "stplab"), ("c", "stkg"), ("c", "stkv"), ("c", "stlab"), ("v", "fmk"), ("v", "fmgrp"), ("c", "fmgrd"), ("c", "fmsid"), ("c", "fmlab")];
         for (k, (g, nm)) in ST_UI.iter().enumerate() {
-            if su[k] != self.tersimpan.st_ui[k] {
+            if self.tersimpan.st_ui.get(k) != Some(&su[k]) {
                 let nilai = if *g == "c" { J::Bool(su[k] == "true") } else { J::from(su[k].clone()) };
                 t.push(Tambal::Ui { grup: g, k: nm, nilai });
             }
