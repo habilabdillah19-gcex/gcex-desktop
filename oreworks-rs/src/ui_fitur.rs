@@ -21,6 +21,9 @@ pub enum AksiF {
     Hapus(Vec<usize>),
     GantiLayer(Vec<usize>, String),
     Ekspor(&'static str),
+    DxBaca,
+    DxImpor,
+    DxBatal,
 }
 
 fn hari_ini() -> String {
@@ -743,6 +746,12 @@ impl App {
                     }
                 }
                 AksiF::Ekspor(k) => self.fm_ekspor(k),
+                AksiF::DxBaca => self.fm_dx_baca(),
+                AksiF::DxImpor => self.fm_dx_terapkan(),
+                AksiF::DxBatal => {
+                    self.fm.dx = None;
+                    self.fm.dx_pesan = vec![("Impor DXF dibatalkan.".into(), 0)];
+                }
                 AksiF::GantiLayer(l, v) => {
                     self.fm_ubah(|j| {
                         for i in &l {
@@ -1286,5 +1295,191 @@ impl App {
             }
             _ => {}
         }
+    }
+}
+
+fn warna_pesan(t: u8) -> Color32 {
+    match t {
+        2 => Color32::from_rgb(0xc6, 0x28, 0x28),
+        1 => Color32::from_rgb(0xb2, 0x6a, 0x00),
+        3 => Color32::from_rgb(0x2b, 0x8a, 0x3e),
+        _ => Color32::GRAY,
+    }
+}
+
+impl App {
+    /// bagian panel "Impor DXF pemetaan" (`fmdxf`, `fmDxfShow`)
+    pub(crate) fn panel_dxf(&mut self, ui: &mut egui::Ui, aksi: &mut Vec<AksiF>) {
+        let s = &mut self.fm;
+        ui.add_space(8.0);
+        ui.label(RichText::new("Impor DXF pemetaan").strong());
+        if ui.button("⇧ Impor DXF (garis, titik sampel, strike-dip)").clicked() {
+            aksi.push(AksiF::DxBaca);
+        }
+        if s.dx_pesan.is_empty() {
+            ui.label(RichText::new("DXF dari Global Mapper / CAD. Garis per layer menjadi Vein / Kontak / Jejak struktur; titik berlabel Au: … ppm menjadi Grab sample; titik ber-atribut DIP + DIP_AZI menjadi Titik struktur.").small().color(Color32::GRAY));
+        }
+        for (t, w) in &s.dx_pesan {
+            ui.label(RichText::new(t).small().color(warna_pesan(*w)));
+        }
+        let Some(p) = s.dx.as_mut() else { return };
+        ui.label(RichText::new(p.files.join(", ")).small().strong());
+        if !p.lines.is_empty() {
+            const KO: [(&str, &str); 5] = [("vein", "Vein"), ("kon", "Kontak geologi"), ("sl", "Jejak struktur"), ("pol", "Poligon"), ("", "Abaikan")];
+            egui::Grid::new("fmdxt").striped(true).spacing([8.0, 2.0]).show(ui, |ui| {
+                for h in ["Layer garis", "Garis", "Panjang", "Jadikan"] {
+                    ui.label(RichText::new(h).small().strong());
+                }
+                ui.end_row();
+                for (i, g) in p.lines.iter_mut().enumerate() {
+                    let r = ui.label(&g.lay).on_hover_text(&g.file);
+                    if g.guess {
+                        r.on_hover_text("Nama layer tidak menunjukkan jenis; mengikuti jenis terbanyak di file ini");
+                        ui.label(RichText::new(format!("{} ?", g.ents.len())).color(Color32::from_rgb(0xb2, 0x6a, 0x00)));
+                    } else {
+                        ui.label(g.ents.len().to_string());
+                    }
+                    ui.label(format!("{} m", oreworks::fmt_ribu(oreworks::struktur::js_round(g.len) as usize)));
+                    let nm = KO.iter().find(|x| x.0 == g.kind).map(|x| x.1).unwrap_or("Abaikan");
+                    egui::ComboBox::from_id_salt(("fmdxk", i)).width(120.0).selected_text(nm).show_ui(ui, |ui| {
+                        for (k, t) in KO {
+                            ui.selectable_value(&mut g.kind, k.to_string(), t);
+                        }
+                    });
+                    ui.end_row();
+                }
+            });
+        }
+        let nd = p.smp.iter().filter(|q| q.dup).count();
+        let pl = &mut s.dx_pil;
+        if !p.smp.is_empty() {
+            ui.checkbox(&mut pl.sampel, format!("{} titik sampel berkadar → Grab sample", p.smp.len()));
+            if nd > 0 {
+                ui.horizontal(|ui| {
+                    ui.add_space(18.0);
+                    ui.checkbox(&mut pl.lewati_dup, format!("lewati {nd} titik yang sama dengan interval channel / grab yang sudah ada (lokasi dan Au sama)"));
+                });
+            }
+        }
+        if !p.named.is_empty() {
+            ui.checkbox(&mut pl.bernama, format!("{} titik bernama tanpa kadar → Grab sample kosong", p.named.len()));
+        }
+        if !p.stp.is_empty() {
+            ui.checkbox(&mut pl.stp, format!("{} titik strike / dip → Titik struktur", p.stp.len()));
+            ui.horizontal(|ui| {
+                ui.add_space(18.0);
+                ui.label("Kategori");
+                egui::ComboBox::from_id_salt("fmdx-k").selected_text(if pl.kat == "vein" { "Vein" } else { "Geologi (sesar, kekar …)" }).show_ui(ui, |ui| {
+                    ui.selectable_value(&mut pl.kat, "vein".to_string(), "Vein");
+                    ui.selectable_value(&mut pl.kat, "geologi".to_string(), "Geologi (sesar, kekar …)");
+                });
+            });
+        }
+        ui.label(RichText::new("Elevasi kosong diisi dari topografi; bila tidak ada, dari titik berelevasi terdekat (≤ 50 m) pada file ini, fitur pemetaan, atau collar. Objek yang tetap tanpa elevasi dilewati.").small().color(Color32::GRAY));
+        for b in &p.bad {
+            ui.label(RichText::new(b).small().color(warna_pesan(2)));
+        }
+        if p.lines.is_empty() && p.smp.is_empty() && p.named.is_empty() && p.stp.is_empty() {
+            ui.label(RichText::new("Tidak ada garis atau titik yang bisa diimpor.").small().color(warna_pesan(2)));
+        }
+        ui.horizontal(|ui| {
+            if ui.add(egui::Button::new(RichText::new("Impor ke Pemetaan").color(Color32::WHITE)).fill(Color32::from_rgb(0x17, 0x80, 0x6b))).clicked() {
+                aksi.push(AksiF::DxImpor);
+            }
+            if ui.button("Batal").clicked() {
+                aksi.push(AksiF::DxBatal);
+            }
+        });
+    }
+
+    fn fm_dx_baca(&mut self) {
+        let files: Vec<std::path::PathBuf> = match std::env::var("OW_UJI_DXF") {
+            Ok(v) => v.split(';').filter(|x| !x.is_empty()).map(std::path::PathBuf::from).collect(),
+            Err(_) => rfd::FileDialog::new().add_filter("DXF", &["dxf"]).pick_files().unwrap_or_default(),
+        };
+        if files.is_empty() {
+            return;
+        }
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        for f in &files {
+            let nm = f.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            let r = (|| -> Result<Vec<oreworks::dxf_fm::Ent>, String> {
+                let n = std::fs::metadata(f).map_err(|e| e.to_string())?.len();
+                if n as f64 > 60e6 {
+                    return Err(format!("file terlalu besar untuk impor pemetaan ({} MB); DXF topografi dimuat lewat menu Permukaan", (n as f64 / 1e6).round()));
+                }
+                let b = std::fs::read(f).map_err(|e| e.to_string())?;
+                let e = oreworks::dxf_fm::dxf_read(&String::from_utf8_lossy(&b));
+                if e.is_empty() {
+                    return Err("tidak ada garis / titik".into());
+                }
+                Ok(e)
+            })();
+            match r {
+                Ok(e) => out.push((nm, e)),
+                Err(e) => err.push(format!("{nm}: {e}")),
+            }
+        }
+        self.fm.dx_pesan = if err.is_empty() { vec![("Periksa daftar di bawah, lalu klik Impor ke Pemetaan.".into(), 0)] } else { err.into_iter().map(|t| (t, 2)).collect() };
+        if out.is_empty() {
+            self.fm.dx = None;
+            return;
+        }
+        let fm_j = self.fm_json();
+        let collar: Vec<[f64; 3]> = match &self.proj {
+            Some(p) => {
+                let o = p.origin;
+                oreworks::ekspor::lubang_aktif(p, &|i| !p.dataset[i].pemetaan && self.on.get(&Kunci::Dataset(i)).copied().unwrap_or(true)).iter().filter_map(|(h, _)| h.p.first().map(|q| [q[0] + o[0], q[1] + o[1], q[2] + o[2]])).collect()
+            }
+            None => vec![],
+        };
+        self.fm.dx = Some(oreworks::dxf_fm::rencana(out, &fm_j, &collar));
+        self.fm.dx_pil = Default::default();
+    }
+
+    fn fm_dx_terapkan(&mut self) {
+        let Some(p) = self.fm.dx.take() else { return };
+        let ada_topo = self.fm_ada_topo();
+        let dr = self.drape_sekarang();
+        let topo = |e: f64, n: f64| if ada_topo { dr.z_topo_min(e, n) } else { f64::NAN };
+        let pil = std::mem::take(&mut self.fm.dx_pil);
+        let mut stp = self.stp_list().to_vec();
+        let mut sid = oreworks::struktur::id_berikut(&stp);
+        let mut r = oreworks::dxf_fm::Hasil::default();
+        self.fm_ubah(|j| r = oreworks::dxf_fm::terapkan(&p, &pil, j, &mut stp, &mut sid, &topo));
+        if r.stp > 0 {
+            if let Some(x) = self.stp_mut() {
+                *x = stp;
+            }
+        }
+        if !r.zp.is_empty() {
+            self.fm_zoom(&r.zp);
+        }
+        let mut m = vec![(
+            format!(
+                "DXF diimpor: {} garis, {} grab sample, {} titik struktur{}{}",
+                r.line,
+                r.pt,
+                r.stp,
+                if r.zs.topo + r.zs.near > 0 { format!(" · elevasi dari topografi {} titik, dari titik terdekat {} titik", r.zs.topo, r.zs.near) } else { String::new() },
+                if r.dup_l > 0 { format!(" · {} garis sudah ada (dilewati)", r.dup_l) } else { String::new() }
+            ),
+            3,
+        )];
+        if r.noz > 0 {
+            m.push((format!("{} objek tanpa elevasi dilewati: muat topografi dulu, lalu impor ulang.", r.noz), 2));
+        }
+        let mut jm: Vec<String> = Vec::new();
+        for l in r.jump {
+            if !jm.contains(&l) {
+                jm.push(l);
+            }
+        }
+        if !jm.is_empty() {
+            m.push((format!("Elevasi meloncat tajam pada layer: {}. Periksa di 3D atau tempelkan dengan Ikuti topografi.", jm.join(", ")), 1));
+        }
+        m.extend(p.bad.iter().map(|b| (b.clone(), 2)));
+        self.pesan = format!("DXF: {} garis, {} grab, {} titik struktur", r.line, r.pt, r.stp);
+        self.fm.dx_pesan = m;
     }
 }

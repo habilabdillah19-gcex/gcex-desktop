@@ -21,6 +21,11 @@ static R_ALT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(alt|alter)")
 static R_DESC: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(desc|desk|ket|remark|catatan)").unwrap());
 static R_AU: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^au([_\s(]|$)").unwrap());
 
+/// `fmAuKey`
+pub fn au_key(els: &[String]) -> Option<String> {
+    els.iter().find(|e| R_AU.is_match(e)).cloned()
+}
+
 /// `fmElKey`: nama kolom unsur → kunci baku (mis. "AU_PPM" → "Au_ppm", "Cu %" → "Cu_pct").
 pub fn fm_el_key(e: &str) -> String {
     let s = js_trim(e).to_string();

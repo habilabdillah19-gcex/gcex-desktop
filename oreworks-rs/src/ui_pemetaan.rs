@@ -45,6 +45,10 @@ pub struct StateFm {
     pub pf_pesan: Vec<(String, u8)>,
     /// isian koreksi RL per file pick-up (indeks)
     pub kor_isi: std::collections::HashMap<usize, String>,
+    /// impor DXF pemetaan (`FMDX`) dan pilihannya
+    pub dx: Option<oreworks::dxf_fm::Rencana>,
+    pub dx_pil: oreworks::dxf_fm::Pilihan,
+    pub dx_pesan: Vec<(String, u8)>,
 }
 
 impl Default for StateFm {
@@ -78,6 +82,9 @@ impl Default for StateFm {
             cari: String::new(),
             pf_pesan: Vec::new(),
             kor_isi: Default::default(),
+            dx: None,
+            dx_pil: Default::default(),
+            dx_pesan: Vec::new(),
         }
     }
 }
@@ -423,6 +430,7 @@ impl App {
                         });
                     }
                 }
+                self.panel_dxf(ui, &mut af);
                 self.panel_fitur(ui, &mut af);
             });
         });
