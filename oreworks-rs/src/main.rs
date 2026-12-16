@@ -9,6 +9,7 @@ mod ui_gabung;
 mod ui_orto;
 mod ui_wireframe;
 mod ui_filter;
+mod ui_komposit;
 mod ui_impor;
 mod ui_kanan;
 mod ui_penampang;
@@ -151,6 +152,8 @@ struct Konteks {
     /// filter geologi / pit / poligon (`F2`) dan dataset menyala (untuk `geoActive`)
     f2: oreworks::poligon::FilterPos,
     ds_on: Vec<bool>,
+    /// set komposit aktif yang ditampilkan di 3D
+    km: Option<Arc<oreworks::komposit::SetKomposit>>,
 }
 
 pub struct App {
@@ -223,6 +226,9 @@ pub struct App {
     f2: oreworks::poligon::FilterPos,
     /// jendela Filter / Kampanye
     flt: ui_filter::StateFilter,
+    /// komposit sampel (`KM`) dan panelnya
+    km: oreworks::komposit::Komposit,
+    kmt: ui_komposit::StateKomposit,
 }
 
 const LAPIS: [(&str, bool); 8] = [("bor", true), ("gc", true), ("pdh", true), ("orto", true), ("str2", true), ("stp", true), ("fm", true), ("fmp", true)];
@@ -293,6 +299,8 @@ impl App {
             fl: Default::default(),
             f2: Default::default(),
             flt: Default::default(),
+            km: Default::default(),
+            kmt: Default::default(),
         };
         if let Some(p) = awal {
             if ui_impor::berkas_permukaan(&p) {
@@ -349,6 +357,8 @@ impl App {
         self.kp_on = l.kampanye.list.iter().map(|c| c.on).collect();
         self.fl = l.filter.clone();
         self.f2 = l.filter2.clone();
+        self.km = l.komposit.clone();
+        self.kmt = Default::default();
         self.flt = ui_filter::StateFilter { edit: l.filter.clone(), buka: self.flt.buka, buka_kp: self.flt.buka_kp, ..Default::default() };
         self.kp_jumlah = l
             .kampanye
@@ -393,7 +403,7 @@ impl App {
             Some(p) => (0..p.permukaan.len()).filter(|&i| self.on_(Kunci::Permukaan(i))).collect(),
             None => Vec::new(),
         };
-        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone(), f2: self.f2.clone(), ds_on: self.proj.as_ref().map(|p| (0..p.dataset.len()).map(|i| self.on_(Kunci::Dataset(i))).collect()).unwrap_or_default() }
+        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone(), f2: self.f2.clone(), ds_on: self.proj.as_ref().map(|p| (0..p.dataset.len()).map(|i| self.on_(Kunci::Dataset(i))).collect()).unwrap_or_default(), km: self.km.aktif().filter(|_| self.km.show).map(|s| Arc::new(s.clone())) }
     }
 
     /// tanda tangan masukan bangunan: bila berubah, objek dibangun ulang
@@ -412,6 +422,10 @@ impl App {
                 kp.cw_json.to_string().hash(&mut h);
                 if kx.fl.topo || kx.f2.pit {
                     kx.drape.hash(&mut h);
+                }
+                if let Some(s) = &kx.km {
+                    (&s.id, s.rows.len(), s.rows.iter().map(|r| r.1.len()).sum::<usize>(), s.par.len()).hash(&mut h);
+                    format!("{:?}", s.par).hash(&mut h);
                 }
                 if kx.f2.aktif(true) {
                     kx.f2.json().to_string().hash(&mut h);
@@ -718,7 +732,28 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
                 uji(h, [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, (a[2] + b[2]) / 2.0], dm)
             };
             let sg = scene::SaringSegmen { pos: kx.f2.aktif(ada_pit).then_some((&seg as &dyn Fn(&oreworks::model::Lubang, usize) -> bool, kx.fl.abu)), ..sg };
-            let (m, n) = scene::mesh_dataset(d, kx.gaya, kp, &kx.kp_on, &saring, &sg);
+            let (mut m, n) = scene::mesh_dataset(d, kx.gaya, kp, &kx.kp_on, &saring, &sg);
+            // komposit: interval ore = silinder lebih tebal di atas jejak lubang (`bangun3`)
+            if let Some(s) = &kx.km {
+                let rows: std::collections::HashMap<&str, &Vec<oreworks::komposit::Baris>> = s.rows.iter().map(|r| (r.0.as_str(), &r.1)).collect();
+                let r = kx.gaya.r_lubang.max(0.05) * 1.9;
+                for h in d.lubang.iter().filter(|h| h.p.len() >= 2 && saring(h) && kp.tampil(h, &kx.kp_on)) {
+                    let Some(rr) = rows.get(h.id.as_str()) else { continue };
+                    let cum = oreworks::ekspor::cum_p(&h.p);
+                    let mx = cum[cum.len() - 1];
+                    for b in rr.iter().filter(|b| b[2] != 0.0 && b[0] < mx) {
+                        let mut dd = vec![b[0]];
+                        dd.extend(cum.iter().copied().filter(|c| *c > b[0] + 1e-6 && *c < b[1] - 1e-6));
+                        dd.push(b[1].min(mx));
+                        for w in dd.windows(2) {
+                            let (a, c) = (oreworks::komposit::titik(&h.p, &cum, w[0]), oreworks::komposit::titik(&h.p, &cum, w[1]));
+                            let f = |q: [f64; 3]| [q[0] as f32, q[1] as f32, q[2] as f32];
+                            scene::tabung(&mut m, f(a), f(c), r, kx.gaya.sisi.max(8), [0xe8 as f32 / 255.0, 0x59 as f32 / 255.0, 0x3c as f32 / 255.0, 1.0]);
+                        }
+                    }
+                }
+                m.hitung_batas();
+            }
             Hasil { info: format!("{} dari {} lubang tampil", fmt_ribu(n), fmt_ribu(d.lubang.len())), mesh: vec![m], ..Default::default() }
         }
         Kunci::Orto(i) => {
@@ -780,6 +815,7 @@ impl eframe::App for App {
         self.jendela_filter(&ctx);
         self.jendela_kampanye(&ctx);
         self.dialog_nama_poligon(&ctx);
+        self.jendela_komposit(&ctx);
         let judul = format!(
             "{}Ore Works — {}",
             if self.belum_disimpan() { "* " } else { "" },
@@ -816,7 +852,7 @@ impl eframe::App for App {
 
         if self.tentang {
             egui::Window::new("Tentang Ore Works (Rust)").collapsible(false).resizable(false).open(&mut self.tentang).show(&ctx, |ui| {
-                ui.label(format!("Versi {VERSI} — tahap 5c-3 migrasi dari Ore Works HTML."));
+                ui.label(format!("Versi {VERSI} — tahap 5c-4 migrasi dari Ore Works HTML."));
                 ui.label("Rust + egui (eframe) + wgpu. Membaca berkas .owproj versi HTML apa adanya.");
                 if let Some(rs) = frame.wgpu_render_state() {
                     let i = rs.adapter.get_info();

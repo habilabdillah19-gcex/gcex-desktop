@@ -125,6 +125,10 @@ impl App {
                 ui.close();
                 self.flt.buka_kp = true;
             }
+            if ui.add_enabled(self.proj.is_some(), egui::Button::new("Komposit sampel…")).on_hover_text("Komposit ore / waste per lubang (economic composite, aturan Basic), set tersimpan, ekspor CSV").clicked() {
+                ui.close();
+                self.kmt.buka = true;
+            }
         });
         ui.menu_button("Permukaan", |ui| {
             gelap(ui);

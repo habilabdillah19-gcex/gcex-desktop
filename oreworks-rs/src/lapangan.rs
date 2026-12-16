@@ -903,6 +903,8 @@ pub struct Lapangan {
     pub filter: crate::saring::FilterBor,
     /// filter geologi / pit / poligon (`st.filter2`)
     pub filter2: crate::poligon::FilterPos,
+    /// komposit sampel (`st.komposit`)
+    pub komposit: crate::komposit::Komposit,
 }
 
 fn sayatan_dari(v: &V) -> Option<crate::penampang::Sayatan> {
@@ -973,6 +975,7 @@ impl Lapangan {
                 }
             },
             filter2: crate::poligon::FilterPos::dari(&get("filter2").ke_json()),
+            komposit: crate::komposit::Komposit::dari(&get("komposit").ke_json()),
             ui: {
                 let u = get("ui");
                 let peta_b = |v: &V| match v {

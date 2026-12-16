@@ -1,4 +1,4 @@
-# Ore Works (Rust + egui + wgpu) — Tahap 5c-3
+# Ore Works (Rust + egui + wgpu) — Tahap 5c-4
 
 Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
 Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
@@ -9,7 +9,7 @@ Tahap 4b = **Project baru** & **impor permukaan** (STR / DXF).
 Tahap 4c = **impor data bor** (collar / survey / assay / geologi CSV + desurvey).
 Tahap 4d = **kampanye saat impor data bor** (kolom Campaign, aturan awalan Hole ID, pilihan kampanye).
 Tahap 4e = **channel / trench ke Pemetaan** saat impor data bor.
-Tahap 5c-3 = **filter geologi, desain pit & area poligon**; 5c-2 = **ekspor data bor terfilter** (Collar / Survey / Assay / Geologi CSV) dan ekspor kampanye sebagai dataset;
+Tahap 5c-4 = **komposit sampel**; 5c-3 = **filter geologi, desain pit & area poligon**; 5c-2 = **ekspor data bor terfilter** (Collar / Survey / Assay / Geologi CSV) dan ekspor kampanye sebagai dataset;
 5c-1 = filter lubang bor & kampanye.
 Tahap 5b = **wireframe**: impor .msh / .dtm + .str / .obj / .dxf, panel wireframe (warna, opasitas, domain, ganti, hapus).
 Tahap 5a = **permukaan & ortofoto**: topografi berkas besar, kontur, gabung topografi periode, impor ortofoto / GeoTIFF.
@@ -255,6 +255,23 @@ poligon tidak dipakai, poligon + geologi + ekspor kampanye) — 17 kasus sama pe
 Uji GUI: kolom Lith, kode dikurangi, impor poligon, gambar poligon → simpan; HTML membuka project dengan `F2` identik
 tanpa galat; Rust membuka ulang dengan filter pulih.
 
+## Tahap 5c-4 — komposit sampel
+
+- **Data bor → Komposit sampel…** (`kmbox` HTML): economic composite ore / waste aturan dilusi Basic (seperti
+  Leapfrog) — kampanye, unsur, assay hilang (nilai tetap / rata-rata pengapit), batas kadar tinggi, cut-off, arah
+  (turun / naik / keduanya), panjang ore minimum, waste total & berurutan maksimum, pertahankan ore pendek berkadar
+  tinggi (GT), komposit dua kali, tebal sebenarnya (dip / arah dip).
+- Pratinjau per lubang (pita Assay dan Komposit + ringkasan), **Simpan set** (nama sama = ditimpa, nama kosong =
+  "COG … unsur"), **Ekspor CSV** (`Komposit_<set>.csv`), **Hapus set**, **Tampilkan komposit (3D)**: interval ore
+  digambar sebagai silinder jingga tebal di atas jejak lubang.
+- Disimpan di bagian `komposit` (set, set aktif, parameter), dibuka lagi oleh Rust maupun HTML.
+- Belum: strip komposit + label di penampang / Studio.
+
+Uji paritas `tests/komposit.rs`: inti `KM.hitung` pada 60 set interval sintetis (celah, tumpang tindih, assay hilang)
+× 7 kombinasi parameter × dengan / tanpa bobot = 840 kasus identik dengan HTML; 4 set tingkat project (termasuk tebal
+sebenarnya & filter kampanye) — baris, pesan, dan CSV identik; `toFixed` / `parseFloat` seperti JavaScript.
+Uji GUI: simpan set → CSV sama byte-per-byte dengan HTML; HTML membuka project hasil Rust dengan set aktif tanpa galat.
+
 ## Belum (tahap berikutnya)
 
 Lihat `MIGRASI.md` (5c-2 data bor lanjutan … 5j umum).
@@ -291,11 +308,12 @@ Di Windows langsung: pasang Rust (rustup, tanpa admin), lalu `cargo build --rele
 - `src/scene.rs` — pembentuk mesh (permukaan, garis, tabung lubang, collar)
 - `src/kamera.rs`, `src/render3d.rs` — kamera orbit & renderer wgpu
 - `src/main.rs` — status aplikasi & pembangun latar
-- `src/tema.rs`, `src/ui_atas.rs`, `src/ui_pohon.rs`, `src/ui_kanan.rs`, `src/ui_viewport.rs`, `src/ui_penampang.rs`, `src/ui_tabel.rs`, `src/ui_simpan.rs`, `src/ui_impor.rs`, `src/ui_bor.rs`, `src/ui_gabung.rs`, `src/ui_orto.rs`, `src/ui_wireframe.rs`, `src/ui_filter.rs` — antarmuka; `src/ekspor.rs` — ekspor CSV data bor; `src/poligon.rs` — filter posisi & poligon (gaya HTML)
+- `src/tema.rs`, `src/ui_atas.rs`, `src/ui_pohon.rs`, `src/ui_kanan.rs`, `src/ui_viewport.rs`, `src/ui_penampang.rs`, `src/ui_tabel.rs`, `src/ui_simpan.rs`, `src/ui_impor.rs`, `src/ui_bor.rs`, `src/ui_gabung.rs`, `src/ui_orto.rs`, `src/ui_wireframe.rs`, `src/ui_filter.rs` — antarmuka; `src/ekspor.rs` — ekspor CSV data bor; `src/poligon.rs` — filter posisi & poligon; `src/komposit.rs` + `src/ui_komposit.rs` — komposit sampel (gaya HTML)
 - `tests/bor.rs` — impor data bor terhadap angka `dsBuild` HTML (CSV sintetis tertanam)
 - `tests/saring.rs` — tahap 5c-1 (filter lubang & kampanye) terhadap angka HTML
 - `tests/ekspor.rs` — tahap 5c-2 / 5c-3 (ekspor data bor terfilter, filter geologi / poligon) terhadap keluaran CSV HTML
 - `tests/poligon.rs` — tahap 5c-3 (pembaca & ekspor poligon) terhadap HTML
+- `tests/komposit.rs` — tahap 5c-4 (komposit sampel) terhadap `KM.hitung` / set HTML; `tests/umum/` = project sintetis bersama
 - `tests/wireframe.rs` — tahap 5b (pembaca wireframe) terhadap angka HTML
 - `tests/permukaan.rs`, `tests/orto.rs` — tahap 5a terhadap angka HTML (berkas sintetis dibuat oleh uji; acuan di `tests/acuan_*.in`)
 - `aset/simbol.ttf` — font cadangan simbol (subset DejaVu Sans, lisensi `aset/LISENSI-DejaVu.txt`)

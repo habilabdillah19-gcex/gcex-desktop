@@ -45,6 +45,8 @@ pub struct Tersimpan {
     pub fl: oreworks::saring::FilterBor,
     /// filter geologi / pit / poligon tersimpan (`filter2`)
     pub f2: oreworks::poligon::FilterPos,
+    /// komposit tersimpan (`komposit`)
+    pub km: oreworks::komposit::Komposit,
     pub origin: [f64; 3],
 }
 
@@ -100,7 +102,7 @@ impl App {
             self.proj.as_ref().map(|p| (p.permukaan.len(), p.dataset.len(), p.lap.pemetaan.fitur.len(), p.origin)).unwrap_or_default();
         let orto = self.proj.as_ref().map(|p| p.lap.orto.iter().map(SnapOrto::dari).collect()).unwrap_or_default();
         let wf = self.proj.as_ref().map(|p| p.wireframe.iter().map(SnapWf::dari).collect()).unwrap_or_default();
-        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), origin };
+        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), km: self.km.clone(), origin };
         self.flt.kp_ubah = false;
         self.fm_tunda.clear();
     }
@@ -257,6 +259,9 @@ impl App {
         if simpanan_filter(&self.fl) != self.tersimpan.fl {
             t.push(Tambal::Ganti { bagian: "filter", nilai: self.fl.json() });
         }
+        if self.km != self.tersimpan.km {
+            t.push(Tambal::Ganti { bagian: "komposit", nilai: self.km.json() });
+        }
         if self.f2 != self.tersimpan.f2 {
             t.push(Tambal::Ganti { bagian: "filter2", nilai: self.f2.json() });
         }
@@ -280,6 +285,7 @@ impl App {
             + self.flt.kp_ubah as usize
             + (simpanan_filter(&self.fl) != self.tersimpan.fl) as usize
             + (self.f2 != self.tersimpan.f2) as usize
+            + (self.km != self.tersimpan.km) as usize
             + p.permukaan.len().saturating_sub(n0)
             + p.dataset.len().saturating_sub(nd)
             + (p.origin != self.tersimpan.origin) as usize

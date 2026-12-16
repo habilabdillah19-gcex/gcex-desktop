@@ -18,6 +18,7 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
       jadikan kampanye, kelola kampanye (tambah / ubah / bekukan / hapus / gabung / aturan awalan), warna collar
 - [x] 5c-2: ekspor data bor terfilter & ekspor kampanye (CSV, paritas `f2exp`)
 - [x] 5c-3: filter geologi, di dalam desain pit, area poligon (`F2`)
+- [x] 5c-4: komposit sampel (`KM`)
 - [x] 5b: impor wireframe .msh / .dtm + .str / .obj / .dxf, panel wireframe (warna, opasitas, domain, analisis,
       ganti berkas, hapus)
 
@@ -43,7 +44,8 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [x] 5c-2: ekspor data bor terfilter (Collar / Survey / Assay / Geologi CSV) + ekspor kampanye sebagai dataset (⇩)
 - [x] 5c-3: filter geologi (kolom + kode), hanya di dalam desain pit, poligon filter (gambar di 3D, impor DXF / CSV / STR,
       ekspor DXF + CSV), disimpan di `filter2`
-- [ ] Tampilan lubang (bentuk, jari-jari, label, ukuran), komposit sampel
+- [x] 5c-4: komposit sampel (economic composite Basic, set tersimpan, pratinjau, ekspor CSV, 3D)
+- [ ] Komposit di penampang / Studio (strip + label), Tampilan lubang (bentuk, label collar, ukuran)
 - [ ] Editor tabel bor & validasi (`vg*`, pemetaan kolom)
 - [ ] Buka / simpan `.gcv.json`
 
