@@ -1,0 +1,163 @@
+{
+ "F": [
+  {
+   "id": 11,
+   "k": "sl",
+   "nm": "J-a",
+   "a": {
+    "jenis": "Sesar",
+    "dip": 65,
+    "dd": 210
+   },
+   "pts": [
+    [
+     100,
+     100,
+     50
+    ],
+    [
+     130,
+     120,
+     52
+    ],
+    [
+     160,
+     135,
+     49
+    ]
+   ]
+  },
+  {
+   "id": 12,
+   "k": "sl",
+   "nm": "J-b",
+   "a": {
+    "jenis": "",
+    "dip": "",
+    "dd": ""
+   },
+   "pts": [
+    [
+     0,
+     0,
+     100
+    ],
+    [
+     20,
+     0,
+     80
+    ],
+    [
+     40,
+     0,
+     60
+    ],
+    [
+     10,
+     5,
+     90
+    ],
+    [
+     30,
+     5,
+     70
+    ],
+    [
+     0,
+     10,
+     100
+    ],
+    [
+     40,
+     10,
+     60
+    ]
+   ]
+  },
+  {
+   "id": 13,
+   "k": "sl",
+   "nm": "J-c",
+   "a": {
+    "dip": "",
+    "dd": ""
+   },
+   "pts": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     10,
+     10,
+     0
+    ]
+   ]
+  }
+ ],
+ "o": [
+  {
+   "id": 1,
+   "on": true,
+   "col": "#d32f2f",
+   "st": "diterima",
+   "note": "",
+   "warn": false,
+   "nm": "J-a",
+   "src": "pemetaan",
+   "fmId": 11,
+   "kat": "geologi",
+   "ev": "Sesar · dip/arah dari atribut",
+   "E": 128.24775260954002,
+   "N": 114.46501849229332,
+   "Z": 41.27025546296684,
+   "strike": 120,
+   "dip": 65,
+   "L": 34.5,
+   "H": 20
+  },
+  {
+   "id": 2,
+   "on": true,
+   "col": "#d32f2f",
+   "st": "diterima",
+   "note": "",
+   "warn": false,
+   "nm": "J-b",
+   "src": "pemetaan",
+   "fmId": 12,
+   "kat": "geologi",
+   "ev": "jejak struktur · dip/arah dari bentuk 3D jejak",
+   "E": 27.071067811865476,
+   "N": 5,
+   "Z": 72.92893218813452,
+   "strike": 0,
+   "dip": 45,
+   "L": 10,
+   "H": 20
+  },
+  "perlu",
+  {
+   "id": 1,
+   "on": true,
+   "col": "#d32f2f",
+   "st": "diterima",
+   "note": "",
+   "warn": false,
+   "nm": "J-a2",
+   "src": "pemetaan",
+   "fmId": 11,
+   "kat": "geologi",
+   "ev": "Sesar · dip/arah dari atribut",
+   "E": 136.820736044102,
+   "N": 116.29732020713409,
+   "Z": 41.906844459024576,
+   "strike": 10,
+   "dip": 50,
+   "L": 99,
+   "H": 20
+  }
+ ],
+ "n": 2
+}

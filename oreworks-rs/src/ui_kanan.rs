@@ -128,7 +128,7 @@ impl App {
                 kv(ui, "Ortofoto / georef", &format!("{} / 0", l.orto.iter().filter(|o| !o.dihapus).count()));
                 kv(ui, "Wireframe", &p.wireframe.iter().filter(|w| !w.dihapus).count().to_string());
                 kv(ui, "Solid Studio", "0");
-                kv(ui, "Bidang / titik struktur", &format!("{} / {}", l.struktur.len(), l.n_titik_struktur));
+                kv(ui, "Bidang / titik struktur", &format!("{} / {}", l.struktur.len(), l.titik_struktur.len()));
                 kv(ui, "Fitur pemetaan", &l.pemetaan.fitur.len().to_string());
                 kv(ui, "Tabel GIS", &l.gis.len().to_string());
             }
@@ -155,6 +155,16 @@ impl App {
                 let bangun = self.info_bangun(k);
                 let tampil = ya(self.tampil(k));
                 match k {
+                    Kunci::Stp => {
+                        let t = &l.titik_struktur;
+                        judul_objek(ui, "Titik struktur", "Pengukuran lapangan");
+                        seksi(ui, "Umum");
+                        kv(ui, "Tampil", &tampil);
+                        kv(ui, "Titik", &fmt_ribu(t.len()));
+                        kv(ui, "Geologi / vein", &format!("{} / {}", t.iter().filter(|p| p.kat == "geologi").count(), t.iter().filter(|p| p.kat == "vein").count()));
+                        seksi(ui, "Geometri");
+                        kv(ui, "Status", &bangun);
+                    }
                     Kunci::Permukaan(i) => {
                         let s = &p.permukaan[i];
                         judul_objek(ui, &s.nm, s.jenis.nama());

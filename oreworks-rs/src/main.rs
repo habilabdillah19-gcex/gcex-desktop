@@ -15,6 +15,7 @@ mod ui_impor;
 mod ui_kanan;
 mod ui_penampang;
 mod ui_plan;
+mod ui_struktur;
 mod ui_pohon;
 mod ui_simpan;
 mod ui_tabel;
@@ -50,6 +51,8 @@ pub enum Kunci {
     Fitur(usize),
     Titik(usize),
     Gis(usize),
+    /// semua titik struktur lapangan (satu objek)
+    Stp,
 }
 
 pub enum Status {
@@ -158,6 +161,10 @@ struct Konteks {
     ds_on: Vec<bool>,
     /// set komposit aktif yang ditampilkan di 3D
     km: Option<Arc<oreworks::komposit::SetKomposit>>,
+    /// tampilan titik struktur
+    stp: oreworks::struktur::GayaStp,
+    /// label nama bidang struktur (`stlab`)
+    st_lab: bool,
 }
 
 pub struct App {
@@ -237,6 +244,7 @@ pub struct App {
     /// jendela Filter / Kampanye
     flt: ui_filter::StateFilter,
     pl: ui_plan::StatePlan,
+    st: ui_struktur::StateStruktur,
     /// komposit sampel (`KM`) dan panelnya
     km: oreworks::komposit::Komposit,
     kmt: ui_komposit::StateKomposit,
@@ -314,6 +322,7 @@ impl App {
             f2: Default::default(),
             flt: Default::default(),
             pl: Default::default(),
+            st: Default::default(),
             km: Default::default(),
             kmt: Default::default(),
         };
@@ -374,6 +383,8 @@ impl App {
         pasang(&mut self.on, Kunci::Fitur, l.pemetaan.fitur.iter().map(|s| s.on).collect());
         pasang(&mut self.on, Kunci::Titik, l.pemetaan.titik.iter().map(|s| s.on).collect());
         pasang(&mut self.on, Kunci::Gis, l.gis.iter().map(|s| s.on).collect());
+        self.on.insert(Kunci::Stp, true);
+        self.st_pasang(l);
         for (k, b) in LAPIS {
             self.lapis.insert(k, l.ui.lapis(k, b));
         }
@@ -435,9 +446,13 @@ impl App {
                 Kunci::Dataset(_) => self.lp("bor"),
                 Kunci::Orto(i) => self.lp("orto") && !self.proj.as_ref().is_some_and(|p| p.lap.orto.get(i).is_none_or(|o| o.dihapus)),
                 Kunci::Wireframe(i) => !self.proj.as_ref().is_some_and(|p| p.wireframe.get(i).is_none_or(|w| w.dihapus)),
-                Kunci::Struktur(_) => self.lp("str2"),
+                Kunci::Struktur(i) => {
+                    self.lp("str2")
+                        && self.proj.as_ref().and_then(|p| p.lap.struktur.get(i)).is_some_and(|s| if s.kat_ef() == "vein" { self.st.gaya.kv } else { self.st.gaya.kg })
+                }
                 Kunci::Fitur(_) => self.lp("fm"),
                 Kunci::Titik(_) => self.lp("fmp"),
+                Kunci::Stp => self.lp("stp"),
                 _ => true,
             }
     }
@@ -447,7 +462,7 @@ impl App {
             Some(p) => (0..p.permukaan.len()).filter(|&i| self.on_(Kunci::Permukaan(i))).collect(),
             None => Vec::new(),
         };
-        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone(), f2: self.f2.clone(), ds_on: self.proj.as_ref().map(|p| (0..p.dataset.len()).map(|i| self.on_(Kunci::Dataset(i))).collect()).unwrap_or_default(), km: self.km.aktif().filter(|_| self.km.show).map(|s| Arc::new(s.clone())) }
+        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone(), f2: self.f2.clone(), ds_on: self.proj.as_ref().map(|p| (0..p.dataset.len()).map(|i| self.on_(Kunci::Dataset(i))).collect()).unwrap_or_default(), km: self.km.aktif().filter(|_| self.km.show).map(|s| Arc::new(s.clone())), stp: self.st.gaya.clone(), st_lab: self.st.lab }
     }
 
     /// tanda tangan masukan bangunan: bila berubah, objek dibangun ulang
@@ -479,6 +494,14 @@ impl App {
                 }
             }
             Kunci::Fitur(_) | Kunci::Gis(_) => kx.drape.hash(&mut h),
+            Kunci::Struktur(i) => {
+                kx.st_lab.hash(&mut h);
+                p.lap.struktur.get(i).map(|s| s.json().to_string()).hash(&mut h);
+            }
+            Kunci::Stp => {
+                kx.stp.tanda().hash(&mut h);
+                oreworks::struktur::daftar_json(&p.lap.titik_struktur).to_string().hash(&mut h);
+            }
             // ortofoto: sasaran drape, RL, opasitas, relief (disunting di panel / dipindah saat topografi digabung)
             Kunci::Orto(i) => {
                 if let Some(o) = p.lap.orto.get(i) {
@@ -842,10 +865,11 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
             let (m, info) = sl::mesh_orto(or, target, o)?;
             Hasil { mesh: vec![m], info: format!("{info} · tekstur {}×{}", g.mips[0].0, g.mips[0].1), gambar: Some(g), ..Default::default() }
         }
-        Kunci::Struktur(i) => dari(sl::mesh_struktur(&p.lap.struktur[i], o)),
+        Kunci::Struktur(i) => dari(sl::mesh_struktur(p.lap.struktur.get(i).ok_or_else(|| anyhow::anyhow!("struktur dihapus"))?, o, kx.st_lab)),
         Kunci::Fitur(i) => dari(sl::mesh_fitur(&p.lap.pemetaan, &p.lap.pemetaan.fitur[i], &drape()?, o)),
         Kunci::Titik(i) => dari(sl::mesh_titik(&p.lap.pemetaan.titik[i], &p.lap.pemetaan.kode_titik(), o)),
         Kunci::Gis(i) => dari(sl::mesh_gis(&p.lap.gis[i], &drape()?, o)),
+        Kunci::Stp => dari(sl::mesh_stp(&p.lap.titik_struktur, &kx.stp, o)),
     })
 }
 
@@ -887,6 +911,7 @@ impl eframe::App for App {
         self.filter_tick(&ctx);
         self.jendela_filter(&ctx);
         self.jendela_plan(&ctx);
+        self.jendela_struktur(&ctx);
         self.jendela_kampanye(&ctx);
         self.dialog_kp(&ctx);
         self.dialog_nama_poligon(&ctx);
@@ -927,7 +952,7 @@ impl eframe::App for App {
 
         if self.tentang {
             egui::Window::new("Tentang Ore Works (Rust)").collapsible(false).resizable(false).open(&mut self.tentang).show(&ctx, |ui| {
-                ui.label(format!("Versi {VERSI} — tahap 5d migrasi dari Ore Works HTML."));
+                ui.label(format!("Versi {VERSI} — tahap 5e migrasi dari Ore Works HTML."));
                 ui.label("Rust + egui (eframe) + wgpu. Membaca berkas .owproj versi HTML apa adanya.");
                 if let Some(rs) = frame.wgpu_render_state() {
                     let i = rs.adapter.get_info();

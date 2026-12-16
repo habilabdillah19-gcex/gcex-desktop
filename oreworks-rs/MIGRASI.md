@@ -66,9 +66,10 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [ ] Usulan dari potensi terbuka (ikut 5g Analisis)
 
 ### 5e. Struktur
-- [ ] Tambah titik struktur, impor / ekspor CSV titik struktur
-- [ ] Gambar bidang di 3D, impor .str / .dxf / .msh / .dtm, ekspor .str / .dxf / CSV
-- [ ] Usulan dari log bor, jejak dari pemetaan
+- [x] Tambah titik struktur, impor / ekspor CSV titik struktur
+- [x] Gambar bidang di 3D, impor .str / .dxf / .msh / .dtm, ekspor .str / .dxf / CSV
+- [x] Jejak dari pemetaan (Jadikan / Perbarui bidang, Jadikan semua bidang)
+- [ ] Usulan dari log bor (Interpretasi struktur, ikut 5g Analisis; kode log sesar sudah tersimpan)
 
 ### 5f. Pemetaan lapangan
 - [ ] Impor pick-up (.csv / .txt / .str) + pemeriksaan otomatis

@@ -207,8 +207,21 @@ impl App {
                 }
             }
         });
+        ui.menu_button("Struktur", |ui| {
+            gelap(ui);
+            let ada = self.proj.is_some();
+            if ui.add_enabled(ada, egui::Button::new("Struktur…")).on_hover_text("Panel Struktur: tampilan, titik struktur, bidang struktur").clicked() {
+                ui.close();
+                self.st.buka = true;
+            }
+            if ui.add_enabled(ada, egui::Button::new("Tambah titik struktur dari 3D")).clicked() {
+                ui.close();
+                self.st.buka = true;
+                self.st.ambil = true;
+                self.st.f_pesan = "Klik permukaan / wireframe / bidang di 3D.".into();
+            }
+        });
         for (nm, isi) in [
-            ("Struktur", &["Bidang struktur baru…"][..]),
             ("Pemetaan", &["Pick-up baru…", "Impor titik pick-up…"][..]),
             ("Analisis", &["Statistik", "Penampang", "Studio pemodelan"][..]),
         ] {
@@ -365,7 +378,7 @@ impl App {
             seg(ui, &self.pesan.clone());
             if let Some(p) = &self.proj {
                 let tampil: usize = self.item.iter().filter(|(k, _)| self.tampil(**k)).map(|(_, i)| i.segitiga).sum();
-                seg(ui, &format!("{} fitur pemetaan · {} titik struktur", p.lap.pemetaan.fitur.len(), p.lap.n_titik_struktur));
+                seg(ui, &format!("{} fitur pemetaan · {} titik struktur", p.lap.pemetaan.fitur.len(), p.lap.titik_struktur.len()));
                 seg(ui, &format!("{} segitiga · render {:.1} ms", fmt_ribu(tampil), self.lama_render.as_secs_f64() * 1000.0));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

@@ -404,6 +404,27 @@ Uji `tests/plan.rs` (paritas `plParse`, `plExport`, `plNextId`, nama titik, `plI
 keluaran HTML). Uji GUI: impor CSV sintetis → tambah titik, geser, hapus, garis, grid → sunting sel, tambah baris,
 geser E → ekspor; project disimpan lalu dibuka HTML: ekspor `plExport` HTML **identik byte** dengan ekspor Rust.
 
+## Tahap 5e — Struktur
+
+Menu **Struktur → Struktur…** (panel `<h2>Struktur</h2>` HTML):
+- **Tampilan**: kelompok geologi / vein, lapisan titik struktur & bidang, bentuk 3D titik (cakram, bidang, simbol peta
+  gaya USGS), ukuran, label dip/arah, panjang × tinggi & arah bidang, transparansi, label nama bidang.
+- **Titik struktur**: formulir tambah (kategori, jenis, ID otomatis, E/N/RL, *Ambil dari 3D*, dip + dip direction atau
+  strike, tebal vein, keterangan); impor CSV (Tambah / Ganti semua, kategori otomatis, RL kosong = dari topografi),
+  template & ekspor CSV; daftar per kategori dengan ubah / lihat / hapus.
+- **Jejak dari pemetaan** (`sl`): *Jadikan / Perbarui bidang* dan *Jadikan semua bidang*; dip & dip direction dari
+  atribut, dari bentuk 3D jejak, atau dari isian `dip/dipdir` di baris jejak (pengganti `prompt` HTML).
+- **Bidang struktur**: *Gambar struktur* (tekan–tarik–lepas di 3D, dip bawaan & tinggi dari isian), impor
+  .str / .dxf / .msh / .dtm+.str / .obj (jejak datar → dip dari isian; selain itu bidang hasil fit / mesh), ekspor
+  .str / .dxf / CSV, daftar bidang (tampil, warna, kategori, nama, ubah strike / dip / posisi / ukuran, catatan, hapus).
+- **Usulan dari log bor**: kode log sesar disimpan; tombol *Interpretasi struktur* aktif di tahap 5g Analisis.
+- Disimpan di bagian `titikStruktur`, `struktur` ({list, tolak, codes}) dan `ui` (stpm…, stdip, sth, stlab …).
+
+Uji `tests/struktur.rs` (paritas `stpCsv`, ekspor, JSON) dan `tests/struktur_bidang.rs` (`eig3`, `stFit`, impor
+.str / .dxf, ekspor .str / .dxf / CSV, jejak pemetaan → bidang) terhadap keluaran HTML. Uji GUI: jejak → bidang, impor
+3 berkas, gambar bidang, hapus, ubah strike / catatan, sembunyikan → simpan → dibuka HTML: ekspor `stExport`
+CSV / DXF **identik byte**, STR identik kecuali baris tanggal; status tampil & suntingan terbawa.
+
 ## Belum (tahap berikutnya)
 
 Lihat `MIGRASI.md` (5c-2 data bor lanjutan … 5j umum).

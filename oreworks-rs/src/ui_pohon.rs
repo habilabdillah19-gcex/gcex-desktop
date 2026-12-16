@@ -295,7 +295,7 @@ impl App {
                         }
                     }
                 }
-                let (_, c2) = self.baris(ui, "stp", 1, false, Some(Cek::b(self.lp("stp"))), Ikon::Pin, "Titik struktur", &l.n_titik_struktur.to_string(), None, false);
+                let (_, c2) = self.baris(ui, "stp", 1, false, Some(Cek::b(self.lp("stp"))), Ikon::Pin, "Titik struktur", &l.titik_struktur.len().to_string(), None, false);
                 if let Some(v) = c2 {
                     self.set_lapis("stp", v);
                 }

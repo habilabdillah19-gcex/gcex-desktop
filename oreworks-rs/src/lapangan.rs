@@ -130,8 +130,9 @@ impl Ortofoto {
 }
 
 // ------------------------------------------------------------------ struktur
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Struktur {
+    pub id: u64,
     pub nm: String,
     pub on: bool,
     pub col: [u8; 3],
@@ -145,29 +146,82 @@ pub struct Struktur {
     pub l: f64,
     pub h: f64,
     pub mesh: Option<(Vec<f64>, Vec<u32>)>,
+    /// sumber (`pemetaan`, `deck`, `usul_*`, `manual`, `impor`)
+    pub src: String,
+    /// kategori tersimpan (`kat`); kosong = menurut sumber (`stKat`)
+    pub kat: Option<String>,
+    pub note: String,
+    pub ev: String,
+    /// objek JSON asli (kunci lain dipertahankan saat disimpan)
+    pub j: serde_json::Map<String, serde_json::Value>,
 }
 
 impl Struktur {
-    fn dari(s: &V) -> Struktur {
-        let mesh = match (s.get("mesh").get("v").angka(), s.get("mesh").get("t").angka()) {
-            (Some(v), Some(t)) if !v.is_empty() => Some((v, t.iter().map(|&x| x as u32).collect())),
+    pub fn dari(s: &V) -> Struktur {
+        Struktur::dari_json(&s.ke_json())
+    }
+    pub fn dari_json(j: &serde_json::Value) -> Struktur {
+        let o = j.as_object().cloned().unwrap_or_default();
+        let g = |k: &str| o.get(k);
+        let f = |k: &str| crate::plan::angka(g(k));
+        let ts = |k: &str| g(k).map(crate::plan::teks).unwrap_or_default();
+        let mesh = match (g("mesh").and_then(|m| m.get("v")).and_then(|v| v.as_array()), g("mesh").and_then(|m| m.get("t")).and_then(|v| v.as_array())) {
+            (Some(v), Some(t)) if !v.is_empty() => Some((v.iter().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect(), t.iter().map(|x| x.as_f64().unwrap_or(0.0) as u32).collect())),
             _ => None,
         };
         Struktur {
-            nm: s.get("nm").as_str().unwrap_or("struktur").into(),
-            on: s.get("on").as_bool().unwrap_or(true),
-            col: hx(s.get("col").as_str().unwrap_or("#ad1457")),
-            usulan: s.get("st").as_str() == Some("usulan"),
-            warn: s.get("warn").as_bool().unwrap_or(false),
-            e: angka(s.get("E")),
-            n: angka(s.get("N")),
-            z: angka(s.get("Z")),
-            strike: angka(s.get("strike")),
-            dip: angka(s.get("dip")),
-            l: angka(s.get("L")),
-            h: angka(s.get("H")),
+            id: g("id").and_then(|v| v.as_f64()).unwrap_or(0.0).max(0.0) as u64,
+            nm: g("nm").and_then(|v| v.as_str()).unwrap_or("struktur").into(),
+            on: g("on").and_then(|v| v.as_bool()).unwrap_or(true),
+            col: hx(g("col").and_then(|v| v.as_str()).unwrap_or("#ad1457")),
+            usulan: g("st").and_then(|v| v.as_str()) == Some("usulan"),
+            warn: g("warn").and_then(|v| v.as_bool()).unwrap_or(false),
+            e: f("E"),
+            n: f("N"),
+            z: f("Z"),
+            strike: f("strike"),
+            dip: f("dip"),
+            l: f("L"),
+            h: f("H"),
             mesh,
+            src: ts("src"),
+            kat: g("kat").and_then(|v| v.as_str()).filter(|s| !s.is_empty()).map(String::from),
+            note: ts("note"),
+            ev: ts("ev"),
+            j: o,
         }
+    }
+    /// kategori efektif (`stKat`)
+    pub fn kat_ef(&self) -> &str {
+        match &self.kat {
+            Some(k) => k,
+            None if self.src == "usul_par" => "vein",
+            None => "geologi",
+        }
+    }
+    /// objek JSON untuk disimpan (`struktur.list[i]`)
+    pub fn json(&self) -> serde_json::Value {
+        use crate::plan::jn;
+        let mut m = self.j.clone();
+        let mut set = |k: &str, v: serde_json::Value| {
+            m.insert(k.into(), v);
+        };
+        set("id", self.id.into());
+        set("on", self.on.into());
+        set("col", format!("#{:02x}{:02x}{:02x}", self.col[0], self.col[1], self.col[2]).into());
+        if self.usulan || self.j.contains_key("st") {
+            set("st", (if self.usulan { "usulan" } else { "diterima" }).into());
+        }
+        set("note", self.note.clone().into());
+        set("warn", self.warn.into());
+        for (k, v) in [("E", self.e), ("N", self.n), ("Z", self.z), ("strike", self.strike), ("dip", self.dip), ("L", self.l), ("H", self.h)] {
+            set(k, jn(v));
+        }
+        set("nm", self.nm.clone().into());
+        if let Some(k) = &self.kat {
+            set("kat", k.clone().into());
+        }
+        serde_json::Value::Object(m)
     }
     /// arah strike (u), dip (d) (`stDirs`)
     pub fn arah(&self) -> ([f64; 3], [f64; 3]) {
@@ -1017,7 +1071,12 @@ pub fn stat_lubang(h: &Lubang, cut: f64, len: f64) -> StatLubang {
 pub struct Lapangan {
     pub orto: Vec<Ortofoto>,
     pub struktur: Vec<Struktur>,
-    pub n_titik_struktur: usize,
+    /// kunci usulan yang ditolak (`struktur.tolak`, `STRJ`)
+    pub struktur_tolak: Vec<String>,
+    /// kode log sesar (`struktur.codes`)
+    pub struktur_codes: String,
+    /// titik struktur lapangan (`titikStruktur`)
+    pub titik_struktur: Vec<crate::struktur::Stp>,
     pub pemetaan: Pemetaan,
     pub gis: Vec<TabelGis>,
     pub kampanye: SetKampanye,
@@ -1077,15 +1136,16 @@ impl UiProj {
 
 impl Lapangan {
     pub fn dari(get: impl Fn(&str) -> V, origin_z: f64) -> Lapangan {
-        let n_ts = match get("titikStruktur") {
-            V::Arr(a) => a.len(),
-            V::Obj(m) => m.get("list").map(|l| l.items().len()).unwrap_or(0),
-            _ => 0,
+        let ts = match get("titikStruktur") {
+            V::Obj(m) => m.get("list").map(|l| l.ke_json()).unwrap_or_default(),
+            v => v.ke_json(),
         };
         Lapangan {
             orto: get("orto").items().iter().enumerate().filter_map(|(i, o)| Ortofoto::dari(i, o)).collect(),
             struktur: get("struktur").get("list").items().iter().map(Struktur::dari).collect(),
-            n_titik_struktur: n_ts,
+            struktur_tolak: get("struktur").get("tolak").items().iter().map(|v| teks_nilai(v)).collect(),
+            struktur_codes: get("struktur").get("codes").as_str().map(String::from).unwrap_or_else(|| "BFZ; SZM; FLT; FBX; GOU".into()),
+            titik_struktur: crate::struktur::daftar_dari(&ts),
             pemetaan: Pemetaan::dari(&get("pemetaan")),
             gis: get("gis").get("t").items().iter().map(|t| TabelGis::dari(t, origin_z)).collect(),
             kampanye: SetKampanye::dari(&get("kampanye")),

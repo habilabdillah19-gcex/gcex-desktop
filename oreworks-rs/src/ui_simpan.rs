@@ -10,6 +10,7 @@ use crate::{App, Kunci};
 use eframe::egui;
 use oreworks::penampang::Sayatan;
 use oreworks::simpan::{buat_owproj, json_permukaan, simpan_owproj, Tambal};
+use serde_json::Value as J;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -52,6 +53,13 @@ pub struct Tersimpan {
     /// gaya lubang bor tersimpan (`ui.v` hshp/hrad/cshp/crad, `ui.c` htrj/hcol/hclb)
     pub gaya: oreworks::scene::GayaBor,
     pub origin: [f64; 3],
+    /// lapisan (`ui.l`)
+    pub lapis: HashMap<&'static str, bool>,
+    /// titik struktur (`titikStruktur`) dan tampilannya (`ui.v` stpm…, `ui.c` stplab / stkg / stkv)
+    pub stp: Vec<oreworks::struktur::Stp>,
+    pub st_ui: [String; 12],
+    /// bagian `struktur` ({list, tolak, codes})
+    pub str_j: J,
 }
 
 /// Properti ortofoto yang disunting di panel (`tg`, `rl`, `op`, `shade`, `mode`) + tanda hapus.
@@ -106,7 +114,7 @@ impl App {
             self.proj.as_ref().map(|p| (p.permukaan.len(), p.dataset.len(), p.lap.pemetaan.fitur.len(), p.origin)).unwrap_or_default();
         let orto = self.proj.as_ref().map(|p| p.lap.orto.iter().map(SnapOrto::dari).collect()).unwrap_or_default();
         let wf = self.proj.as_ref().map(|p| p.wireframe.iter().map(SnapWf::dari).collect()).unwrap_or_default();
-        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), km: self.km.clone(), plan: self.pl.list.clone(), gaya: self.gaya, origin };
+        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), km: self.km.clone(), plan: self.pl.list.clone(), gaya: self.gaya, origin, lapis: self.lapis.clone(), stp: self.stp_list().to_vec(), st_ui: self.st_ui(), str_j: self.str_json() };
         self.flt.kp_ubah = false;
         self.fm_tunda.clear();
         self.ds_ganti.clear();
@@ -156,10 +164,12 @@ impl App {
                 Kunci::Wireframe(i) => ("wireframe", &[], i),
                 Kunci::Dataset(i) => ("dataset", &[], i),
                 Kunci::Orto(i) => ("orto", &[], p.lap.orto[i].asal),
-                Kunci::Struktur(i) => ("struktur", &["list"], i),
+                // bidang struktur: bagian `struktur` ditulis utuh (di bawah)
+                Kunci::Struktur(_) => continue,
                 Kunci::Fitur(i) => ("pemetaan", &["F"], i),
                 Kunci::Titik(i) => ("pemetaan", &["pf"], i),
                 Kunci::Gis(i) => ("gis", &["t"], i),
+                Kunci::Stp => continue,
             };
             t.push(Tambal::On { bagian, jalur, i, nilai });
         }
@@ -278,6 +288,28 @@ impl App {
         if self.pl.list != self.tersimpan.plan {
             t.push(Tambal::Ganti { bagian: "plan", nilai: oreworks::plan::daftar_json(&self.pl.list) });
         }
+        if self.stp_list() != self.tersimpan.stp.as_slice() {
+            t.push(Tambal::Ganti { bagian: "titikStruktur", nilai: oreworks::struktur::daftar_json(self.stp_list()) });
+        }
+        let sj = self.str_json();
+        if sj != self.tersimpan.str_j {
+            t.push(Tambal::Ganti { bagian: "struktur", nilai: sj });
+        }
+        let su = self.st_ui();
+        const ST_UI: [(&str, &str); 12] = [("v", "stpm"), ("v", "stpsz"), ("v", "stppl"), ("v", "stpph"), ("v", "stppm"), ("v", "stppo"), ("v", "stdip"), ("v", "sth"), ("c", "stplab"), ("c", "stkg"), ("c", "stkv"), ("c", "stlab")];
+        for (k, (g, nm)) in ST_UI.iter().enumerate() {
+            if su[k] != self.tersimpan.st_ui[k] {
+                let nilai = if *g == "c" { J::Bool(su[k] == "true") } else { J::from(su[k].clone()) };
+                t.push(Tambal::Ui { grup: g, k: nm, nilai });
+            }
+        }
+        let mut lk: Vec<&&'static str> = self.lapis.keys().collect();
+        lk.sort();
+        for k in lk {
+            if self.tersimpan.lapis.get(*k) != self.lapis.get(*k) {
+                t.push(Tambal::Ui { grup: "l", k, nilai: J::Bool(self.lapis[*k]) });
+            }
+        }
         let (g, g0) = (self.gaya, self.tersimpan.gaya);
         if g.garis != g0.garis {
             t.push(Tambal::Ui { grup: "v", k: "hshp", nilai: (if g.garis { "line" } else { "cyl" }).into() });
@@ -321,6 +353,9 @@ impl App {
             + (self.f2 != self.tersimpan.f2) as usize
             + (self.km != self.tersimpan.km) as usize
             + (self.pl.list != self.tersimpan.plan) as usize
+            + (self.stp_list() != self.tersimpan.stp.as_slice()) as usize
+            + (self.st_ui() != self.tersimpan.st_ui) as usize
+            + (self.lapis != self.tersimpan.lapis) as usize
             + (self.gaya != self.tersimpan.gaya) as usize
             + p.permukaan.len().saturating_sub(n0)
             + p.dataset.len().saturating_sub(nd)

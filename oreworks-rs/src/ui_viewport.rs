@@ -115,7 +115,7 @@ impl App {
 
         // input kamera
         let (mod_shift, scroll, zoom) = ui.input(|i| (i.modifiers.shift, i.smooth_scroll_delta.y, i.zoom_delta()));
-        let alat = self.pl.alat.is_some();
+        let alat = self.pl.alat.is_some() || self.st.gambar;
         if resp.dragged_by(egui::PointerButton::Primary) && !mod_shift && !alat {
             let d = resp.drag_delta();
             self.kam.orbit(d.x, d.y);
@@ -137,9 +137,19 @@ impl App {
         }
         if self.flt.gambar.is_some() {
             self.gambar_poligon_input(ui, &resp, rect);
+        } else if self.st.gambar {
+            let jangkau = self.batas_tampil().map(|(a, b)| (b - a).length()).unwrap_or(1000.0);
+            let pt = p.clone();
+            self.st_gambar_input(ui, rect, jangkau, &pt);
         } else if alat {
             let jangkau = self.batas_tampil().map(|(a, b)| (b - a).length()).unwrap_or(1000.0);
             self.alat_plan_input(ui, &resp, rect, jangkau);
+        } else if self.st.ambil && resp.clicked() {
+            if let Some(pos) = resp.interact_pointer_pos() {
+                let jangkau = self.batas_tampil().map(|(a, b)| (b - a).length()).unwrap_or(1000.0);
+                let w = self.titik_drape(pos, rect, jangkau);
+                self.st_ambil(w);
+            }
         } else if resp.double_clicked() {
             self.pas();
         }

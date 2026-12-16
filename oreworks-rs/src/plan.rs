@@ -54,7 +54,7 @@ pub struct Baris {
     pub mentah: Option<Map<String, J>>,
 }
 
-fn angka(v: Option<&J>) -> f64 {
+pub fn angka(v: Option<&J>) -> f64 {
     match v {
         Some(J::Number(n)) => n.as_f64().unwrap_or(0.0),
         Some(J::String(s)) => crate::saring::js_angka(s),
@@ -63,7 +63,7 @@ fn angka(v: Option<&J>) -> f64 {
 }
 
 /// angka seperti `JSON.stringify` (bilangan bulat tanpa `.0`, NaN → null)
-fn jn(x: f64) -> J {
+pub fn jn(x: f64) -> J {
     if !x.is_finite() {
         J::Null
     } else if x.fract() == 0.0 && x.abs() < 9.0e15 {
@@ -73,7 +73,7 @@ fn jn(x: f64) -> J {
     }
 }
 
-fn teks(v: &J) -> String {
+pub fn teks(v: &J) -> String {
     match v {
         J::String(s) => s.clone(),
         J::Null => String::new(),

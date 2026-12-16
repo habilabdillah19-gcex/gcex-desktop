@@ -28,6 +28,7 @@ pub mod validasi;
 pub mod tabel_bor;
 pub mod gcv;
 pub mod plan;
+pub mod struktur;
 
 /// Buat device wgpu tanpa jendela (untuk ow-render dan uji).
 pub fn gpu_tanpa_jendela() -> anyhow::Result<(eframe::wgpu::Device, eframe::wgpu::Queue, String)> {

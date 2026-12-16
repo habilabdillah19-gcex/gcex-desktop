@@ -1,0 +1,8 @@
+ID;Kategori;Jenis;X;Y;Z;Dip;DipDirection;Tebal;Keterangan
+S-001;Geologi;Sesar;400010,5;8000020;230;75;240;;uji "kutip"
+;;;400020;8000030;231;60;370;;tanpa jenis qz
+V-001;Vein;vein;400005;7999990;229;80;62;0,8;singkapan
+X-1;;kekar;400001;8000001;;45;10;;Z kosong
+L-001;Geologi;Lineasi / striasi;400012;8000018;232;35;155;;plunge
+B-2;;bedd;400030;8000040;233;95;-20;;dip >90
+bad;;;abc;8000000;230;50;100;;

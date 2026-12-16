@@ -157,7 +157,7 @@ pub fn mesh_orto(o: &Ortofoto, target: Option<(&str, &Tin)>, origin: [f64; 3]) -
 }
 
 // ------------------------------------------------------------------ struktur
-pub fn mesh_struktur(s: &Struktur, origin: [f64; 3]) -> HasilLap {
+pub fn mesh_struktur(s: &Struktur, origin: [f64; 3], lab: bool) -> HasilLap {
     let mut h = HasilLap::default();
     let mut bid = MeshCpu::baru(Topologi::Segitiga, true);
     bid.datar = true;
@@ -183,7 +183,9 @@ pub fn mesh_struktur(s: &Struktur, origin: [f64; 3]) -> HasilLap {
     h.mesh.push(bid);
     let mut p = rel(atas, origin);
     p[2] += 2.0;
-    h.label.push(Label { pos: p, teks: format!("{}{}{}", if s.usulan { "? " } else { "" }, s.nm, if s.warn { " (!)" } else { "" }), warna: s.col });
+    if lab {
+        h.label.push(Label { pos: p, teks: format!("{}{}{}", if s.usulan { "? " } else { "" }, s.nm, if s.warn { " (!)" } else { "" }), warna: s.col });
+    }
     h.info = format!("strike {:.0}° / dip {:.0}° · {:.0} × {:.0} m{}", s.strike, s.dip, s.l, s.h, if s.usulan { " · usulan" } else { "" });
     h
 }
@@ -645,5 +647,200 @@ pub fn mesh_gis(t: &TabelGis, drape: &Drape, origin: [f64; 3]) -> HasilLap {
         }
     }
     h.info = if bag.is_empty() { "tanpa geometri".into() } else { bag.join(" · ") };
+    h
+}
+
+// ------------------------------------------------------------------ titik struktur (stpDraw)
+
+/// silinder bertutup (CylinderGeometry): pusat c, sumbu satuan ax, jari-jari r, tinggi h
+fn silinder(m: &mut MeshCpu, c: glam::Vec3, ax: glam::Vec3, r: f32, h: f32, sisi: u32, col: [f32; 4]) {
+    let (a, b) = (c - ax * h / 2.0, c + ax * h / 2.0);
+    tabung(m, a.into(), b.into(), r, sisi, col);
+    kerucut_tutup(m, a, ax, r, sisi, col, 0.0);
+    kerucut_tutup(m, b, ax, r, sisi, col, 0.0);
+}
+
+/// kipas dari cincin (pusat c, normal ax, jari-jari r) ke puncak c + ax·tinggi (tinggi 0 = tutup datar)
+fn kerucut_tutup(m: &mut MeshCpu, c: glam::Vec3, ax: glam::Vec3, r: f32, sisi: u32, col: [f32; 4], tinggi: f32) {
+    let ref_ = if ax.z.abs() < 0.9 { glam::Vec3::Z } else { glam::Vec3::X };
+    let u = ax.cross(ref_).normalize();
+    let v = ax.cross(u);
+    let b0 = m.v.len() as u32;
+    m.v.push(Vertex { pos: (c + ax * tinggi).into(), col });
+    for k in 0..sisi {
+        let t = k as f32 / sisi as f32 * std::f32::consts::TAU;
+        m.v.push(Vertex { pos: (c + (u * t.cos() + v * t.sin()) * r).into(), col });
+    }
+    for k in 0..sisi {
+        m.i.extend([b0, b0 + 1 + k, b0 + 1 + (k + 1) % sisi]);
+    }
+}
+
+/// ConeGeometry: pusat c (tengah tinggi), sumbu ax ke puncak
+fn kerucut(m: &mut MeshCpu, c: glam::Vec3, ax: glam::Vec3, r: f32, h: f32, sisi: u32, col: [f32; 4]) {
+    let dasar = c - ax * h / 2.0;
+    kerucut_tutup(m, dasar, ax, r, sisi, col, h);
+    kerucut_tutup(m, dasar, ax, r, sisi, col, 0.0);
+}
+
+/// simbol peta (`stpGlyph`) direbahkan mendatar di 3D: pusat c, skala s (meter per piksel kanvas)
+fn simbol_datar(m: &mut MeshCpu, label: &mut Vec<Label>, prim: &[crate::struktur::Prim], c: glam::Vec3, s: f32, col: [f32; 4], warna: [u8; 3]) {
+    use crate::struktur::Prim;
+    let w = |p: [f64; 2]| glam::Vec3::new(c.x + p[0] as f32 * s, c.y - p[1] as f32 * s, c.z);
+    let mut tri = |a: glam::Vec3, b: glam::Vec3, d: glam::Vec3| {
+        let b0 = m.v.len() as u32;
+        for x in [a, b, d] {
+            m.v.push(Vertex { pos: x.into(), col });
+        }
+        m.i.extend([b0, b0 + 1, b0 + 2]);
+    };
+    let garis = |a: [f64; 2], b: [f64; 2], lebar: f64, tri: &mut dyn FnMut(glam::Vec3, glam::Vec3, glam::Vec3)| {
+        let (pa, pb) = (w(a), w(b));
+        let d = pb - pa;
+        if d.length_squared() < 1e-12 {
+            return;
+        }
+        // ujung bulat (lineCap round) didekati dengan memperpanjang setengah lebar
+        let dn = d.normalize();
+        let h = lebar as f32 * s / 2.0;
+        let n = glam::Vec3::new(-dn.y, dn.x, 0.0) * h;
+        let (pa, pb) = (pa - dn * h, pb + dn * h);
+        tri(pa - n, pa + n, pb + n);
+        tri(pa - n, pb + n, pb - n);
+    };
+    for p in prim {
+        match p {
+            Prim::Garis(a, b, lb, putus) => {
+                if *putus {
+                    let l = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
+                    let (on, off) = (3.0, 2.4);
+                    let mut t = 0.0;
+                    while t < l {
+                        let t1 = (t + on).min(l);
+                        let q = |x: f64| [a[0] + (b[0] - a[0]) * x / l, a[1] + (b[1] - a[1]) * x / l];
+                        garis(q(t), q(t1), *lb, &mut tri);
+                        t += on + off;
+                    }
+                } else {
+                    garis(*a, *b, *lb, &mut tri);
+                }
+            }
+            Prim::Isi(q) => {
+                for k in 1..q.len().saturating_sub(1) {
+                    tri(w(q[0]), w(q[k]), w(q[k + 1]));
+                }
+            }
+            Prim::Tepi(q, lb) => {
+                for k in 0..q.len() {
+                    garis(q[k], q[(k + 1) % q.len()], *lb, &mut tri);
+                }
+            }
+            Prim::Lingkar(o, r, lb) => {
+                for k in 0..24 {
+                    garis(lingkar_titik(*o, *r, k), lingkar_titik(*o, *r, k + 1), *lb, &mut tri);
+                }
+            }
+            Prim::Bulat(o, r) => {
+                for k in 0..24 {
+                    tri(w(*o), w(lingkar_titik(*o, *r, k)), w(lingkar_titik(*o, *r, k + 1)));
+                }
+            }
+            Prim::Teks(q, t) => {
+                let x = w(*q);
+                label.push(Label { pos: x.into(), teks: t.clone(), warna });
+            }
+        }
+    }
+}
+
+fn lingkar_titik(o: [f64; 2], r: f64, k: usize) -> [f64; 2] {
+    let t = k as f64 / 24.0 * std::f64::consts::TAU;
+    [o[0] + r * t.cos(), o[1] + r * t.sin()]
+}
+
+/// Titik struktur di 3D (`stpDraw`): cakram / bidang 3D / panah lineasi, tick strike & dip, simbol peta, label.
+pub fn mesh_stp(list: &[crate::struktur::Stp], g: &crate::struktur::GayaStp, origin: [f64; 3]) -> HasilLap {
+    use glam::Vec3;
+    let mut h = HasilLap::default();
+    let r = g.sz.max(0.2) as f32;
+    let mut padat = MeshCpu::baru(Topologi::Segitiga, false);
+    let mut tembus = MeshCpu::baru(Topologi::Segitiga, true);
+    let mut sim = MeshCpu::baru(Topologi::Segitiga, false);
+    sim.datar = true;
+    sim.bias = true;
+    let mut tepi = MeshCpu::baru(Topologi::Garis, false);
+    let hitam = [0x11 as f32 / 255.0, 0x11 as f32 / 255.0, 0x11 as f32 / 255.0, 1.0];
+    let mut n_tampil = 0;
+    for p in list {
+        if !p.on || !g.kat_on(&p.kat) || !p.z.is_finite() || !p.e.is_finite() || !p.n.is_finite() {
+            continue;
+        }
+        n_tampil += 1;
+        let warna = hex_rgb(&p.warna()).unwrap_or([0xd3, 0x2f, 0x2f]);
+        let col = rgba(warna, 1.0);
+        let c = Vec3::from(rel([p.e, p.n, p.z], origin));
+        let (t, dp) = (p.dd.to_radians() as f32, p.dip.to_radians() as f32);
+        let sm = g.mode.as_str();
+        let pl = sm == "pl" || sm == "plsym";
+        if matches!(sm, "both" | "sym" | "plsym") {
+            let prim = crate::struktur::glyph(&p.jenis, &p.kat, p.dip, p.dd, !g.lab);
+            let naik = if sm == "both" || sm == "plsym" { r * 0.9 } else { (r * 0.04).max(0.05) };
+            simbol_datar(&mut sim, &mut h.label, &prim, c + Vec3::Z * naik, 5.2 * r * 3.0 / 256.0, col, warna);
+        }
+        if sm != "sym" {
+            let d = Vec3::new(t.sin() * dp.cos(), t.cos() * dp.cos(), -dp.sin());
+            if p.lin() {
+                let v = d.normalize();
+                silinder(&mut padat, c - v * 0.2 * r, v, r * 0.08, r * 1.6, 8, col);
+                kerucut(&mut padat, c + v * 0.9 * r, v, r * 0.25, r * 0.6, 12, col);
+            } else {
+                let s = (p.dd - 90.0).to_radians() as f32;
+                let u = Vec3::new(s.sin(), s.cos(), 0.0);
+                let n = u.cross(d).normalize();
+                if pl {
+                    let (lp, hp) = (g.pl.max(0.5) as f32, g.ph.max(0.5) as f32);
+                    let op = g.op.clamp(0.1, 1.0) as f32;
+                    let th = if p.kat == "vein" && p.tebal.is_some_and(|x| x > 0.0) { p.tebal.unwrap() as f32 } else { (r * 0.02).max(0.04) };
+                    let up = -d;
+                    let zz = u.cross(up).normalize();
+                    let off = match g.pm.as_str() {
+                        "d" => -hp / 2.0,
+                        "u" => hp / 2.0,
+                        _ => 0.0,
+                    };
+                    let pc = c + up * off;
+                    let sudut: Vec<Vec3> = (0..8).map(|k| pc + u * lp / 2.0 * if k & 1 == 0 { -1.0 } else { 1.0 } + up * hp / 2.0 * if k & 2 == 0 { -1.0 } else { 1.0 } + zz * th / 2.0 * if k & 4 == 0 { -1.0 } else { 1.0 }).collect();
+                    let m = if op < 1.0 { &mut tembus } else { &mut padat };
+                    let b0 = m.v.len() as u32;
+                    let cc = [col[0], col[1], col[2], op];
+                    m.v.extend(sudut.iter().map(|q| Vertex { pos: (*q).into(), col: cc }));
+                    for f in [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]] {
+                        m.i.extend([b0 + f[0], b0 + f[1], b0 + f[2], b0 + f[0], b0 + f[2], b0 + f[3]]);
+                    }
+                    let ce = [col[0] * 0.6, col[1] * 0.6, col[2] * 0.6, 1.0];
+                    let e0 = tepi.v.len() as u32;
+                    tepi.v.extend(sudut.iter().map(|q| Vertex { pos: (*q).into(), col: ce }));
+                    for (a, b) in [(0, 1), (2, 3), (4, 5), (6, 7), (0, 2), (1, 3), (4, 6), (5, 7), (0, 4), (1, 5), (2, 6), (3, 7)] {
+                        tepi.i.extend([e0 + a, e0 + b]);
+                    }
+                } else {
+                    silinder(&mut tembus, c, n, r, r * 0.06, 28, [col[0], col[1], col[2], 0.85]);
+                }
+                silinder(&mut padat, c, u, r * 0.05, r * 2.2, 6, hitam);
+                silinder(&mut padat, c + d * 0.4 * r, d, r * 0.06, r * 0.8, 6, hitam);
+            }
+        }
+        if g.lab {
+            h.label.push(Label { pos: (c + Vec3::new(r, 0.0, r)).into(), teks: format!("{} {}", p.nm, p.fmt()), warna });
+        }
+    }
+    for mut m in [padat, tembus, sim, tepi] {
+        if !m.kosong() {
+            m.hitung_batas();
+            h.mesh.push(m);
+        }
+    }
+    let ng = list.iter().filter(|p| p.kat == "geologi").count();
+    h.info = format!("{} titik struktur ({} geologi, {} vein) · {} tampil", list.len(), ng, list.len() - ng, n_tampil);
     h
 }
