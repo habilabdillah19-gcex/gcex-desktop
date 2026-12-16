@@ -62,7 +62,7 @@ A2;0;3;2
 "#;
 
 fn b(name: &str, txt: &str, kind: &str) -> Berkas {
-    Berkas { name: name.into(), txt: txt.into(), kind: kind.into(), au: None }
+    Berkas { name: name.into(), txt: txt.into(), kind: kind.into(), au: None, tb: None }
 }
 
 fn hole<'a>(d: &'a J, id: &str) -> &'a J {

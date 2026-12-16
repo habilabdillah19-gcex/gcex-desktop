@@ -149,6 +149,7 @@ impl<T> JsObj<T> {
     }
 }
 
+#[derive(Debug, Clone)]
 pub struct Csv {
     pub sep: char,
     pub hd0: Vec<String>,
@@ -488,6 +489,8 @@ pub struct Berkas {
     pub txt: String,
     pub kind: String,
     pub au: Option<usize>,
+    /// tabel yang sudah diurai & dipetakan (`vgFile` → `vgMapped`); `None` = urai `txt`
+    pub tb: Option<Csv>,
 }
 
 /// Lubang yang sudah ada di project (untuk mode upsert/append): lintasan absolut & kadar per segmen.
@@ -550,7 +553,10 @@ pub fn ds_build(files: &[Berkas], nm: &str, mode: &str, kind: &str, origin: Opti
         v
     };
     for f in files {
-        let Csv { sep, hd0, hd, rows } = csv_read(&f.txt);
+        let Csv { sep, hd0, hd, rows } = match &f.tb {
+            Some(t) => t.clone(),
+            None => csv_read(&f.txt),
+        };
         let k = if f.kind.is_empty() { ds_kind(&hd).to_string() } else { f.kind.clone() };
         let iid = ci(&hd, &rx.id);
         let (true, Some(iid)) = (!k.is_empty(), iid) else {
@@ -976,6 +982,12 @@ pub fn rapikan(mut d: J, kp: &mut KpKonteks, fm: &FmKonteks) -> Rapi {
     o.insert("holes".into(), J::Array(holes));
     for k in ["hi", "info", "geo", "gcols", "ael", "acols"] {
         o.insert(k.into(), ambil(&mut d, k));
+    }
+    // `vgAttach`: kategori kolom geologi & tabel mentah (editor tabel) ikut disimpan bila ada
+    for k in ["gcat", "raw"] {
+        if let Some(v) = d.as_object_mut().and_then(|m| m.remove(k)) {
+            o.insert(k.into(), v);
+        }
     }
     if n_lubang > 0 {
         pesan.push(pesan_kp);

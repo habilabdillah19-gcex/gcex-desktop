@@ -1,4 +1,4 @@
-# Ore Works (Rust + egui + wgpu) — Tahap 5c-6
+# Ore Works (Rust + egui + wgpu) — Tahap 5c-7
 
 Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
 Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
@@ -9,7 +9,7 @@ Tahap 4b = **Project baru** & **impor permukaan** (STR / DXF).
 Tahap 4c = **impor data bor** (collar / survey / assay / geologi CSV + desurvey).
 Tahap 4d = **kampanye saat impor data bor** (kolom Campaign, aturan awalan Hole ID, pilihan kampanye).
 Tahap 4e = **channel / trench ke Pemetaan** saat impor data bor.
-Tahap 5c-6 = **log geologi, label kadar & komposit di penampang**; 5c-5 = **tampilan lubang** (bentuk, label collar); 5c-4 = **komposit sampel**; 5c-3 = **filter geologi, desain pit & area poligon**; 5c-2 = **ekspor data bor terfilter** (Collar / Survey / Assay / Geologi CSV) dan ekspor kampanye sebagai dataset;
+Tahap 5c-7 = **pemetaan kategori kolom & validasi impor**; 5c-6 = **log geologi, label kadar & komposit di penampang**; 5c-5 = **tampilan lubang** (bentuk, label collar); 5c-4 = **komposit sampel**; 5c-3 = **filter geologi, desain pit & area poligon**; 5c-2 = **ekspor data bor terfilter** (Collar / Survey / Assay / Geologi CSV) dan ekspor kampanye sebagai dataset;
 5c-1 = filter lubang bor & kampanye.
 Tahap 5b = **wireframe**: impor .msh / .dtm + .str / .obj / .dxf, panel wireframe (warna, opasitas, domain, ganti, hapus).
 Tahap 5a = **permukaan & ortofoto**: topografi berkas besar, kontur, gabung topografi periode, impor ortofoto / GeoTIFF.
@@ -300,6 +300,27 @@ Uji: `log_geo::uji::format_id` (format angka `toLocaleString('id-ID')`, ringkas 
 melalui EX_01 / EX_02 project sintetis — pita, label kode / kadar, legenda, strip & label komposit, dan teks hover
 sama dengan HTML pada sayatan yang sama.
 
+## Tahap 5c-7 — pemetaan kategori kolom & validasi impor
+
+- Slot impor data bor kini memakai pemetaan kolom HTML 0.10.0+ (`vgGuess` → `vgMapped`): header tidak baku
+  (Lubang, Timur, Utara, Elevasi, Kedalaman, Kemiringan, Arah, Dari, Sampai, Batuan, Ubahan, …) dan tebakan dari isi
+  (From/To = dua kolom angka berurutan, Hole_ID = kolom teks pertama, unsur = kolom ≥ 60% angka) dikenali.
+- Tiap slot: tautan **Kolom** (dialog *Kategori kolom*: contoh isi, kategori per kolom, kategori unik dijaga,
+  *Deteksi otomatis*, *Simpan* walau ada kolom wajib kosong setelah konfirmasi) dan status validasi
+  (**n galat · n peringatan** / **✓ tanpa masalah**) dari 24 aturan `vgCheck` (Hole_ID kosong / ganda / beda huruf /
+  tidak ada di Collar, koordinat bukan angka / jauh dari lubang lain, dip / azimuth di luar rentang, kedalaman,
+  From/To, interval ganda / tumpang tindih / celah, Sample_ID, nilai assay bukan angka, Au sangat tinggi, litologi
+  kosong).
+- Pilihan kategori disimpan sebagai **templat** (`colmap.json` di folder konfigurasi pengguna, padanan
+  `localStorage['ow.colmap']`): kolom bernama sama di berkas berikutnya otomatis memakai kategori itu.
+- Dataset hasil impor menyimpan `gcat` (kategori kolom geologi; dipakai pilihan bawaan Log geologi) dan `raw`
+  (tabel mentah + kategori, ≤ 3 juta sel) seperti HTML.
+
+Uji `tests/validasi.rs`: 200 set tabel sintetis (header & isi acak, galat sengaja) — kategori, pesan kolom, header
+terpetakan, `gcat`, seluruh isu / aturan / baris identik dengan HTML; regresi header tidak baku (jalur lama 0 lubang,
+jalur baru 3 lubang). Uji GUI: impor Collar/Assay/Geologi berheader Indonesia → dataset (lubang, kadar, geologi,
+`gcat`, `raw`) identik dengan HTML yang mengimpor berkas sama.
+
 ## Belum (tahap berikutnya)
 
 Lihat `MIGRASI.md` (5c-2 data bor lanjutan … 5j umum).
@@ -325,6 +346,7 @@ Di Windows langsung: pasang Rust (rustup, tanpa admin), lalu `cargo build --rele
 - `src/wireframe.rs` — pembaca wireframe .msh / .dtm / .obj / .dxf (port `readMsh` / `readDtm` / `readObj` / `readDxfMesh`)
 - `src/orto.rs` — impor ortofoto: world file, batas manual, GeoTIFF (port `orWorld` / `orTiff` / `orSrc`)
 - `src/bor.rs` — impor dataset bor CSV (port `csvRead` / `desurvey` / `dsBuild`)
+- `src/validasi.rs` — pemetaan kategori kolom impor & validasi tabel bor (port `vg*`)
 - `src/log_geo.rs` — log geologi penampang: palet kode, nilai interval, format angka id-ID
 - `src/kanal.rs` — channel / trench ke Pemetaan (port `dsChToFm` / `fmChDs`)
 - `src/model.rs` — model project (permukaan, wireframe, dataset)

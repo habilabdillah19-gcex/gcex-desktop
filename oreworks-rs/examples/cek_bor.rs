@@ -14,6 +14,7 @@ fn main() {
                 txt: std::fs::read_to_string(p).unwrap(),
                 kind: if k == "auto" { String::new() } else { k.into() },
                 au: None,
+                tb: None,
             }
         })
         .collect();

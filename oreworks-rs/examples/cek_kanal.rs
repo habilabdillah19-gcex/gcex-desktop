@@ -11,7 +11,7 @@ fn main() {
         let files: Vec<Berkas> = ["collar", "survey", "assay", "geo"]
             .iter()
             .zip(g.split(','))
-            .map(|(k, p)| Berkas { name: std::path::Path::new(p).file_name().unwrap().to_string_lossy().into(), txt: std::fs::read_to_string(p).unwrap(), kind: k.to_string(), au: None })
+            .map(|(k, p)| Berkas { name: std::path::Path::new(p).file_name().unwrap().to_string_lossy().into(), txt: std::fs::read_to_string(p).unwrap(), kind: k.to_string(), au: None, tb: None })
             .collect();
         let (d, o2) = ds_build(&files, "uji", "upsert", "auto", o, &HashMap::new());
         o = Some(o2);

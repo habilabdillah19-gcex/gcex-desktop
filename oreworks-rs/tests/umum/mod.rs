@@ -20,7 +20,7 @@ TR_01,0,5,0.9,0.1,T1\nTR_01,5,10,0.15,0.1,T2\n";
 pub const GEO: &str = "Hole_ID,From,To,Lith,Ox\nGC_01,0,3,SAP,OX\nGC_01,3,10,\"Q\"\"V\",\nEX_01,0,10,AND,FR\nEX_01,10,40,TUF,FR\nEX_02,0,60,AND;TUF,\nTR_01,0,15,SAP,OX\n";
 
 fn b(name: &str, txt: &str, kind: &str) -> Berkas {
-    Berkas { name: name.into(), txt: txt.into(), kind: kind.into(), au: None }
+    Berkas { name: name.into(), txt: txt.into(), kind: kind.into(), au: None, tb: None }
 }
 
 pub fn project(dir: &std::path::Path) -> std::path::PathBuf {
