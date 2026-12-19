@@ -722,7 +722,7 @@ pub fn raster_proyek(d: &crate::cadangan::DataHitung) -> (Option<Raster>, Option
 // ---------------------------------------------------------------- label & CSV (gtCsvX)
 
 /// Angka gaya id-ID (`toLocaleString('id-ID')`): ribuan '.', desimal ','.
-fn id(v: f64, d: usize) -> String {
+pub(crate) fn id(v: f64, d: usize) -> String {
     let s = format!("{:.*}", d, v.abs());
     let (ip, fp) = s.split_once('.').map_or((s.as_str(), ""), |(a, b)| (a, b));
     let mut r = String::new();

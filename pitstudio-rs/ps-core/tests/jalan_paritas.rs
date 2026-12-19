@@ -236,15 +236,18 @@ fn cek_bs(x: &KeluarBs, r: &Value) -> Vec<String> {
 fn down_ramp_per_panggilan() {
     let d = kunci();
     let mut e = Vec::new();
-    let mut n = 0;
+    let (mut n, mut nd) = (0, 0);
     for nm in skenario(&d) {
     let k = konteks(&nm);
     let lg = &d[&nm]["log"];
     for (i, x) in lg.as_array().unwrap().iter().enumerate() {
-        if x["k"] != "dr" || !b(&x["up"]) {
+        if x["k"] != "dr" {
             continue;
         }
         n += 1;
+        if !b(&x["up"]) {
+            nd += 1;
+        }
         let p = &x["p"];
         let prm = [f(&p["H"]), f(&p["A"]), f(&p["B"]), f(&p["N"]), f(&p["a"])];
         let oo = if x["oo"].is_null() { None } else { Some((f(&x["oo"]["zref"]), b(&x["oo"]["inward"]))) };
@@ -275,7 +278,7 @@ fn down_ramp_per_panggilan() {
         }
     }
     }
-    assert!(n >= 50, "rekaman downRamp naik terlalu sedikit ({n})");
+    assert!(n >= 50 && nd >= 100, "rekaman downRamp terlalu sedikit ({n}, turun {nd})");
     assert!(e.is_empty(), "{} dari {n} panggilan beda:\n{}", e.len(), e.iter().take(12).cloned().collect::<Vec<_>>().join("\n"));
 }
 
@@ -523,5 +526,115 @@ fn gen_up_a92_pilihan() {
         }
     }
     assert!(n2 >= 3, "skenario dua putaran {n2}");
+    assert!(gagal.is_empty(), "{}", gagal.join("\n"));
+}
+
+/// bench cangkang rampInward = hasil genUp tanpa jalan sesudah 'ri0' (diurutkan menurut zt seperti `sh.B.slice().sort`)
+fn cangkang(lg: &[Value]) -> Option<Vec<(f64, f64, Paths, Paths)>> {
+    let i = lg.iter().position(|x| x["k"] == "ri0")?;
+    let g = lg[i..].iter().find(|x| x["k"] == "gu")?;
+    let mut v: Vec<(f64, f64, Paths, Paths)> = g["B"].as_array().unwrap().iter().map(|q| (f(&q["zt"]), f(&q["zc"]), paths(&q["toe"]), paths(&q["crest"]))).collect();
+    v.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+    Some(v)
+}
+
+/// benchStep turun (genDown jalan ke dalam, dijepit ke cangkang) per panggilan
+#[test]
+fn bench_step_turun_per_panggilan() {
+    let d = kunci();
+    let mut e = Vec::new();
+    let mut n = 0;
+    for nm in skenario(&d) {
+        let k = konteks(&nm);
+        let lg = d[&nm]["log"].as_array().unwrap();
+        let cg = cangkang(lg);
+        for (i, x) in lg.iter().enumerate() {
+            if x["k"] != "bs" || b(&x["st"]["up"]) {
+                continue;
+            }
+            n += 1;
+            let st = &x["st"];
+            let o = &x["o"];
+            let rs: Vec<Ramp> = x["ramps"].as_array().unwrap().iter().map(ramp).collect();
+            let kk = if st["K"].is_null() { None } else { Some(paths(&st["K"])) };
+            let jp = if b(&o["clamp"]) { cg.as_deref() } else { None };
+            match jalan::uji_bench_step_o(&k, bendera(&x["f"]), false, f(&st["z"]), &paths(&st["P"]), kk.as_ref(), &rs, f(&o["zref"]), f(&o["zmax"]), f(&o["zmin"]), b(&o["inward"]), b(&o["noK"]), jp) {
+                Err(m) => e.push(format!("{nm} log#{i}: galat {m}")),
+                Ok(r) => {
+                    let dd = cek_bs(&r, &x["r"]);
+                    if !dd.is_empty() {
+                        e.push(format!("{nm} log#{i} RL {} rdtmp {}: {dd:?}", st["z"], x["f"]["rdtmp"]));
+                    }
+                }
+            }
+        }
+    }
+    assert!(n >= 100, "rekaman benchStep turun terlalu sedikit ({n})");
+    assert!(e.is_empty(), "{} dari {n} panggilan beda:\n{}", e.len(), e.iter().take(12).cloned().collect::<Vec<_>>().join("\n"));
+}
+
+/// rampInward utuh: jejak benchStep (cangkang tanpa jalan, genDown ke dalam bersudut lalu bulat) dan hasil / galatnya
+#[test]
+fn ramp_inward_utuh() {
+    let d = kunci();
+    let mut gagal = Vec::new();
+    let (mut n_ok, mut n_err) = (0, 0);
+    for nm in skenario(&d) {
+        let k = konteks(&nm);
+        let lg = d[&nm]["log"].as_array().unwrap();
+        let i0 = lg.iter().position(|x| x["k"] == "ri0").unwrap();
+        let hs: Vec<&Value> = lg[i0..].iter().filter(|x| x["k"] == "bs").collect();
+        let ri = lg[i0..].iter().find(|x| x["k"] == "ri").unwrap();
+        let mut jj: Vec<(KeluarBs, bool, bool)> = Vec::new();
+        let r = jalan::uji_ramp_inward(&k, Bendera { cor: k.corner, rdtmp: false, rdinw: false }, &mut |x, rt, ri| {
+            jj.push((KeluarBs { stop: x.stop, warn: x.warn.clone(), ramps: x.ramps.clone(), bench: x.bench.clone(), next: x.next.clone() }, rt, ri))
+        })
+        .expect("genUp");
+        let mut e = Vec::new();
+        if jj.len() != hs.len() {
+            e.push(format!("jumlah langkah {} vs html {}", jj.len(), hs.len()));
+        }
+        for (i, ((x, rt, rw), h)) in jj.iter().zip(&hs).enumerate() {
+            if *rt != b(&h["f"]["rdtmp"]) || *rw != b(&h["f"]["rdinw"]) {
+                e.push(format!("langkah #{i}: penanda rdtmp {rt} rdinw {rw} vs {}", h["f"]));
+            }
+            let dd = cek_bs(x, &h["r"]);
+            if !dd.is_empty() {
+                e.push(format!("langkah #{i} RL {}: {dd:?}", h["st"]["z"]));
+                break;
+            }
+        }
+        match (&r, ri["err"].as_str()) {
+            (Err(m), Some(h)) => {
+                n_err += 1;
+                if m != h {
+                    e.push(format!("galat {m:?} vs {h:?}"));
+                }
+            }
+            (Ok(Some((bb, w))), None) => {
+                n_ok += 1;
+                let hb = ri["B"].as_array().unwrap();
+                if hb.len() != bb.len() {
+                    e.push(format!("jumlah B {} vs {}", bb.len(), hb.len()));
+                }
+                for (i, (x, y)) in bb.iter().zip(hb).enumerate() {
+                    if x.2 != paths(&y["toe"]) || x.3 != paths(&y["crest"]) {
+                        e.push(format!("B#{i} toe/crest"));
+                    }
+                    if let Some(dd) = beda_roads(&x.6, &roads(&y["roads"])) {
+                        e.push(format!("B#{i} roads: {dd}"));
+                    }
+                }
+                if *w != warn(&ri["warn"]) {
+                    e.push(format!("warn {w:?} vs {:?}", ri["warn"]));
+                }
+            }
+            (x, h) => e.push(format!("hasil {:?} vs html err {h:?}", x.as_ref().map(|o| o.is_some()))),
+        }
+        if !e.is_empty() {
+            gagal.push(format!("{nm}: {}", e.iter().take(6).cloned().collect::<Vec<_>>().join("\n  ")));
+        }
+    }
+    assert!(n_ok >= 1 && n_err >= 3, "ok {n_ok} galat {n_err}");
     assert!(gagal.is_empty(), "{}", gagal.join("\n"));
 }

@@ -121,6 +121,8 @@ pub struct Opsi {
     pub no_rt: bool,
     /// a92 pengaman jalan bersudut (`__NOSHFB`)
     pub no_shfb: bool,
+    /// a27 genDown: crest dijepit ke toe bench atas (`__NODNEST`)
+    pub no_dnest: bool,
 }
 
 impl Opsi {

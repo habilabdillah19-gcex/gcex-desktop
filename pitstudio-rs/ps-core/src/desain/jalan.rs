@@ -1369,6 +1369,189 @@ impl<'a> Mesin<'a> {
     }
 
     /// `genUp(P0,z0,o)` (inti, tanpa pembungkus a92 / a26) + regrade tangga jalan + potong taji
+    /// `genDown` dengan pembungkus a27 (dnest): crest RL z dijepit ke toe RL z bench di atasnya (bila berkurang < 5 %)
+    pub(crate) fn gen_down_dn(&self, c0: Poli, zc0: f64, ramps0: Vec<Ramp>, o: &OpsiBs, kait: &mut dyn FnMut(&St, &[Ramp], &HasilBs)) -> Result<HasilGen, String> {
+        let mut r = self.gen_down_j(c0, zc0, ramps0, o, kait)?;
+        if self.op.no_dnest || r.b.len() < 2 {
+            return Ok(r);
+        }
+        let kl = &self.kl;
+        let ar = |q: &Paths| q.iter().fold(0.0, |t, x| t + c_area(x).abs());
+        for li in 0..r.b.len() {
+            if r.b[li].crest.is_empty() {
+                continue;
+            }
+            let zc = r.b[li].zc;
+            let Some(ui) = (0..r.b.len()).find(|&u| u != li && !r.b[u].toe.is_empty() && (r.b[u].zt - zc).abs() < 1e-6) else { continue };
+            if Rc::ptr_eq(&r.b[ui].toe, &r.b[li].crest) {
+                continue;
+            }
+            let (crest, toe, zt) = (r.b[li].crest.clone(), r.b[ui].toe.clone(), r.b[ui].zt);
+            let mut c = kl.c_inter(&crest, &toe);
+            if self.ada_topo() {
+                let ta = self.topo_above(zt);
+                let air = if !ta.is_empty() { kl.c_diff(&crest, &ta) } else { (*crest).clone() };
+                if !air.is_empty() {
+                    c = if !c.is_empty() { kl.c_union(&c, &air) } else { air };
+                }
+            }
+            let (a0, a1) = (ar(&crest), ar(&c));
+            if !c.is_empty() && a0 - a1 > 0.05 && a0 - a1 < 0.05 * a0 {
+                r.b[li].crest = Rc::new(c);
+            }
+        }
+        Ok(r)
+    }
+
+    /// skor a92 genDown: benchStrings(B dibalik, floor)
+    fn skor_a92_turun(&self, r: &mut HasilGen) -> f64 {
+        if r.b.is_empty() {
+            return 1e6;
+        }
+        let fl: Vec<super::bangkit::Lantai> = r.floor.iter().map(|(z, p)| super::bangkit::Lantai { z: *z, p: p.clone() }).collect();
+        r.b.reverse(); // `r.B.slice().reverse()`: objek bench sama (roadStubs mengubah roads-nya)
+        let s = super::string::bench_strings(self, &mut r.b, &fl);
+        r.b.reverse();
+        super::ketat::skor(self, &s) as f64
+    }
+
+    /// `genDown` terluar (a92): pengaman jalan bersudut untuk desain atas → bawah
+    pub(crate) fn gen_down_a92(&self, c0: Poli, zc0: f64, ramps0: Vec<Ramp>, o: &OpsiBs, kait: &mut dyn FnMut(&St, &[Ramp], &HasilBs)) -> Result<(HasilGen, Option<(f64, f64)>), String> {
+        if self.op.no_shfb || self.rdtmp.get() || self.rd_join() != Sudut::Miter || ramps0.is_empty() {
+            return Ok((self.gen_down_dn(c0, zc0, ramps0, o, kait)?, None));
+        }
+        let (mut r1, e1) = match self.gen_down_dn(c0.clone(), zc0, ramps0.clone(), o, kait) {
+            Ok(r) => (Some(r), None),
+            Err(e) => (None, Some(e)),
+        };
+        let s1 = match r1.as_mut() {
+            Some(r) => self.skor_a92_turun(r),
+            None => 1e7,
+        };
+        if r1.is_some() && s1 == 0.0 {
+            return Ok((r1.unwrap(), None));
+        }
+        self.rdtmp.set(true);
+        let r2 = self.gen_down_dn(c0, zc0, ramps0, o, kait);
+        self.rdtmp.set(false);
+        let mut r2 = r2.ok();
+        let s2 = match r2.as_mut() {
+            Some(r) => self.skor_a92_turun(r),
+            None => 1e7,
+        };
+        let shfb = Some((s1, s2));
+        if let Some(mut r) = r2.take_if(|_| s2 < s1) {
+            r.warn.push("ℹ Jalan dibulatkan dengan radius putar di desain ini: versi jalan bersudut tidak rapi di bentuk ini.".into());
+            return Ok((r, shfb));
+        }
+        if let Some(r) = r1 {
+            return Ok((r, shfb));
+        }
+        if let Some(e) = e1 {
+            return Err(e);
+        }
+        r2.map(|r| (r, shfb)).ok_or_else(|| "genDown gagal".into())
+    }
+
+    /// `rampInward(ss, rOut, zmax)` (a5): cangkang simetris tanpa jalan, lalu jalan dibuat ke dalam dari crest teratas
+    /// (genDown dijepit ke cangkang). `Ok(None)` = JS mengembalikan null; `Err` = JS melempar (pesannya dipakai runNew).
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn ramp_inward(&self, p0: &Poli, z0: f64, floors: &[super::bangkit::Lantai], base_p: &Poli, r_out: &[BenchK], zmax: f64, kait: &mut dyn FnMut(&St, &[Ramp], &HasilBs)) -> Result<Option<(Vec<BenchK>, Vec<String>, Vec<super::bangkit::Lantai>, f64)>, String> {
+        let kl = &self.kl;
+        let o_up = OpsiBs { zref: z0, zmax, zmin: f64::NAN, clamp: None, inward: false, no_k: false };
+        let sh = self.gen_up_pol(p0.clone(), z0, Vec::new(), &o_up, kait)?;
+        if sh.b.is_empty() {
+            return Ok(None);
+        }
+        let mut sb: Vec<&BenchK> = sh.b.iter().collect();
+        sb.sort_by(|a, b| a.zt.partial_cmp(&b.zt).unwrap_or(std::cmp::Ordering::Equal));
+        let top = *sb.last().unwrap();
+        let cg = Cangkang::baru(&sb.iter().map(|q| (q.zt, q.zc, q.toe.clone(), q.crest.clone())).collect::<Vec<_>>());
+        let rs0 = self.ramps_init(base_p);
+        let mut dr: Vec<Ramp> = Vec::new();
+        for rm in &rs0 {
+            let lain;
+            let rb: &[BenchK] = if rs0.len() == 1 {
+                r_out
+            } else {
+                lain = self.gen_up_a92(p0.clone(), z0, vec![rm.clone()], &o_up, kait)?.0.b;
+                &lain
+            };
+            let mut hi: Option<P3> = None;
+            for q in rb {
+                for rd in &q.roads {
+                    for l in [&rd.inn, &rd.out] {
+                        if l.is_empty() {
+                            continue;
+                        }
+                        for e in [l[0], l[l.len() - 1]] {
+                            if hi.is_none_or(|h| e[2] > h[2]) {
+                                hi = Some(e);
+                            }
+                        }
+                    }
+                }
+            }
+            let Some(hi) = hi else { continue };
+            let mut r = rm.clone();
+            r.z0 = f64::NAN;
+            r.pt = Some([hi[0], hi[1]]);
+            r.dir = -rm.dir;
+            r.auto_lip = false;
+            r.strike = None;
+            r.z_e = f64::NAN;
+            r.first = None;
+            dr.push(r);
+        }
+        if dr.is_empty() {
+            return Ok(None);
+        }
+        let jp = |p: &Poli, z: f64, t: bool| cg.jepit(kl, p, z, t);
+        let o = OpsiBs { zref: z0, zmax: f64::NAN, zmin: z0, clamp: Some(&jp), inward: true, no_k: true };
+        self.rdinw.set(true);
+        let d = self.gen_down_a92(top.crest.clone(), top.zc, dr, &o, kait);
+        self.rdinw.set(false);
+        let d = d?.0;
+        if d.b.is_empty() {
+            return Err("tidak ada bench".into());
+        }
+        let b: Vec<BenchK> = d.b.iter().rev().cloned().collect();
+        if !b.iter().any(|q| !q.roads.is_empty()) {
+            return Err("jalan tidak terbentuk".into());
+        }
+        let zlow = b.iter().fold(1e9f64, |m, q| m.min(q.zt));
+        if zlow > z0 + 0.01 {
+            return Err(format!("lantai RL {} tidak tercapai (berhenti di RL {})", klip::f1(z0), klip::f1(zlow)));
+        }
+        let mut fl: Vec<super::bangkit::Lantai> = Vec::new();
+        for f in floors {
+            let p = match d.floor.as_ref() {
+                Some(df) if (f.z - z0).abs() < 0.01 => df.1.clone(),
+                _ => match b.iter().find(|q| (q.zt - f.z).abs() < 0.01) {
+                    Some(q) => Rc::new(kl.c_inter(&f.p, &q.toe)),
+                    None => f.p.clone(),
+                },
+            };
+            if !p.is_empty() {
+                fl.push(super::bangkit::Lantai { z: f.z, p });
+            }
+        }
+        let a = |p: &Paths| p.iter().fold(0.0, |t, q| t + jmax(0.0, c_area(q)));
+        let a0 = floors.iter().fold(0.0, |t, f| t + a(&f.p));
+        let a1 = fl.iter().fold(0.0, |t, f| t + a(&f.p));
+        let mut warn = d.warn.clone();
+        let pct = if a0 > 0.0 { crate::js::to_fixed(100.0 * (a0 - a1) / a0, 0) } else { "0".into() };
+        warn.insert(
+            0,
+            format!(
+                "ℹ Jalan dibuat ke dalam: bentuk luar pit tetap simetris; lantai menyempit di bawah jalan — luas lantai {} m² (rancangan {} m², berkurang {pct}%).",
+                crate::laporan_bm::id(a1, 0),
+                crate::laporan_bm::id(a0, 0)
+            ),
+        );
+        Ok(Some((b, warn, fl, z0)))
+    }
+
     /// `genUp` dengan pembungkus a27 (pemoles cincin) — badan yang dipanggil pembungkus a92
     pub(crate) fn gen_up_pol(&self, p0: Poli, z0: f64, ramps0: Vec<Ramp>, o: &OpsiBs, kait: &mut dyn FnMut(&St, &[Ramp], &HasilBs)) -> Result<HasilGen, String> {
         let mut r = self.gen_up_j(p0, z0, ramps0, o, kait)?;
@@ -1945,4 +2128,70 @@ pub fn uji_gen_up_a92(k: &super::Konteks, b: Bendera) -> Result<(Vec<(f64, f64, 
     let o = OpsiBs { zref: z, zmax: if top.is_finite() { top } else { f64::NAN }, zmin: f64::NAN, clamp: None, inward: false, no_k: false };
     let (r, shfb) = m.gen_up_a92(p0, z, ramps, &o, &mut |_, _, _| {})?;
     Ok((r.b.into_iter().map(|x| (x.zt, x.zc, (*x.toe).clone(), (*x.crest).clone(), x.berm, x.a, x.roads)).collect(), r.warn, shfb))
+}
+
+/// cangkang rampInward → peta crest (RL crest) & toe (RL toe), kunci `Math.round(z*100)`, entri belakangan menimpa
+pub(crate) struct Cangkang {
+    cr: std::collections::HashMap<i64, Poli>,
+    to: std::collections::HashMap<i64, Poli>,
+}
+impl Cangkang {
+    pub(crate) fn baru(sb: &[(f64, f64, Poli, Poli)]) -> Self {
+        let kz = |z: f64| klip::js_round(z * 100.0) as i64;
+        let mut c = Cangkang { cr: Default::default(), to: Default::default() };
+        for (zt, zc, toe, crest) in sb {
+            c.cr.insert(kz(*zc), crest.clone());
+            c.to.insert(kz(*zt), toe.clone());
+        }
+        c
+    }
+    /// `clamp(P,z,kind)`; `toe` = kind 'T'
+    pub(crate) fn jepit(&self, kl: &klip::Kl, p: &Poli, z: f64, toe: bool) -> Poli {
+        let r = (if toe { &self.to } else { &self.cr }).get(&(klip::js_round(z * 100.0) as i64));
+        match r {
+            Some(r) if !p.is_empty() => Rc::new(kl.c_inter(p, r)),
+            _ => p.clone(),
+        }
+    }
+}
+
+/// `benchStep` satu panggilan dengan opsi lengkap (turun / jalan ke dalam): `cangkang` = bench cangkang (zt, zc, toe, crest)
+#[allow(clippy::too_many_arguments)]
+pub fn uji_bench_step_o(k: &super::Konteks, b: Bendera, up: bool, z: f64, p: &Paths, kk: Option<&Paths>, ramps: &[Ramp], zref: f64, zmax: f64, zmin: f64, inward: bool, no_k: bool, cangkang: Option<&[(f64, f64, Paths, Paths)]>) -> Result<KeluarBs, String> {
+    let op = super::Opsi::default();
+    let m = mesin(k, &op, b);
+    let st = St { up, p: Rc::new(p.clone()), z, k: kk.map(|x| Rc::new(x.clone())) };
+    let cg = cangkang.map(|s| Cangkang::baru(&s.iter().map(|(a, b, c, d)| (*a, *b, Rc::new(c.clone()), Rc::new(d.clone()))).collect::<Vec<_>>()));
+    let jp = |p: &Poli, z: f64, t: bool| cg.as_ref().unwrap().jepit(&m.kl, p, z, t);
+    let o = OpsiBs { zref, zmax, zmin, clamp: if cg.is_some() { Some(&jp) } else { None }, inward, no_k };
+    Ok(keluar_bs(m.bench_step_j(&st, ramps, &o)?))
+}
+
+/// hasil rampInward untuk uji: Ok(Some((B, warn))) / Ok(None) / Err(pesan)
+pub type KeluarRi = Result<Option<(Vec<(f64, f64, Paths, Paths, bool, f64, Vec<Road>)>, Vec<String>)>, String>;
+
+/// Uji: runNew cabang jalan sampai rampInward. `jejak` menerima tiap benchStep DI DALAM rampInward (+ penanda rdtmp, rdinw).
+pub fn uji_ramp_inward(k: &super::Konteks, b: Bendera, jejak: &mut dyn FnMut(&KeluarBs, bool, bool)) -> Result<KeluarRi, String> {
+    let op = super::Opsi::default();
+    let m = mesin(k, &op, b);
+    let base_p = m.base_p();
+    let z = m.area_z();
+    let p0 = m.topo_fit(&base_p, z);
+    let floors = vec![super::bangkit::Lantai { z, p: p0.clone() }];
+    let ramps = m.ramps_init(&base_p);
+    let top = m.a_top();
+    let zmax = if top.is_finite() { top } else { f64::NAN };
+    let o = OpsiBs { zref: z, zmax, zmin: f64::NAN, clamp: None, inward: false, no_k: false };
+    let (r, _) = m.gen_up_a92(p0.clone(), z, ramps, &o, &mut |_, _, _| {})?;
+    let res = m.ramp_inward(&p0, z, &floors, &base_p, &r.b, zmax, &mut |_, _, h| {
+        let x = KeluarBs {
+            stop: h.stop,
+            warn: h.warn.clone(),
+            ramps: h.ramps.clone(),
+            bench: h.bench.as_ref().map(|x| (x.zt, x.zc, (*x.toe).clone(), (*x.crest).clone(), x.berm, x.a, x.roads.clone())),
+            next: h.next.as_ref().map(|x| ((*x.p).clone(), x.z, x.k.as_ref().map(|k| (**k).clone()))),
+        };
+        jejak(&x, m.rdtmp.get(), m.rdinw.get())
+    });
+    Ok(res.map(|o| o.map(|(bb, w, _, _)| (bb.into_iter().map(|x| (x.zt, x.zc, (*x.toe).clone(), (*x.crest).clone(), x.berm, x.a, x.roads)).collect(), w))))
 }
