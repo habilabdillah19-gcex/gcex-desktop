@@ -62,13 +62,15 @@ fn skenario(nm: &str) -> (Konteks, Opsi) {
         }
         _ => {}
     }
+    // semua skenario kunci ini direkam dengan $('rOn').checked=false
+    pj["rOn"] = json!(false);
     let mut k = Konteks::dari_pit(&pj).expect("konteks");
     // cache topoMask / topoAbove HTML dihitung sekali per sesi (skenario pertama, sudut tajam)
     k.sudut_cache = Sudut::Miter;
     (k, op)
 }
 
-// titik k_poligon dibangun dengan Math.cos / Math.sin versi port (libm); selisih ulp terhadap Chromium hilang oleh pembulatan cm Clipper
+// titik k_poligon dibangun dengan Math.cos / Math.sin Chromium (dibulatkan benar, crate::jsmath)
 fn libm_cos(x: f64) -> f64 {
     ps_core::desain::js_cos(x)
 }

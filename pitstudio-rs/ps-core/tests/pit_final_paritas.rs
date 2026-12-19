@@ -28,3 +28,41 @@ fn buat_pit_sampai_ekspor_sama_dengan_html() {
     assert!(p.teks_csv() == k["csv"]["txt"].as_str().unwrap(), ".csv");
     assert!(k["csv"]["nm"].as_str().unwrap().starts_with(&format!("{}_volume_", p.awalan())));
 }
+
+/// Ujung ke ujung dengan jalan (rOn project demo K): string akhir (sesudah smVerify) = curR().S HTML, garis potong topo &
+/// volume dihitung dari permukaan akhir = dayOf(r) / volOf(r) HTML yang dihitung ulang (MIGRASI.md bug 4: r.day / r.vol
+/// HTML basi dari sebelum smVerify, jadi .str/.csv HTML tidak dipakai sebagai pembanding di skenario ini)
+#[test]
+fn buat_pit_jalan_sama_dengan_html() {
+    let h = umum::json("ekspor/keluaran_k.json");
+    let k = &h["jalan"];
+    let mut pj = umum::json("proyek/k.pit.json");
+    pj["rOn"] = serde_json::Value::Bool(true);
+    let p = ps_core::pit_final::buat(&pj).unwrap();
+    println!("buat pit jalan: {} bench · {} string · vol {:.1} m³ · {} ms", p.hasil.bench.len(), p.hasil.s.len(), p.vol.tot, p.ms);
+    assert!(!p.hasil.warn.iter().any(|w| w.contains("belum termigrasi")), "{:?}", p.hasil.warn);
+    let hs = k["S"].as_array().unwrap();
+    assert_eq!(p.hasil.s.len(), hs.len(), "jumlah string");
+    for (i, (a, b)) in p.hasil.s.iter().zip(hs).enumerate() {
+        assert_eq!(a.t, b["t"].as_str().unwrap(), "string #{i} tipe");
+        let bp = b["pts"].as_array().unwrap();
+        assert_eq!(a.pts.len(), bp.len(), "string #{i} jumlah titik");
+        for (q, r) in a.pts.iter().zip(bp) {
+            for j in 0..3 {
+                assert_eq!(q[j].to_bits(), r[j].as_f64().unwrap().to_bits(), "string #{i} titik");
+            }
+        }
+    }
+    assert_eq!(p.vol.tot, k["volUlang"].as_f64().unwrap(), "volume");
+    let du = k["dayUlang"].as_array().unwrap();
+    assert_eq!(p.day.len(), du.len(), "jumlah garis potong");
+    for (a, b) in p.day.iter().zip(du) {
+        let b = b.as_array().unwrap();
+        assert_eq!(a.pts.len(), b.len(), "titik garis potong");
+        for (q, r) in a.pts.iter().zip(b) {
+            for j in 0..3 {
+                assert_eq!(q[j].to_bits(), r[j].as_f64().unwrap().to_bits(), "garis potong");
+            }
+        }
+    }
+}

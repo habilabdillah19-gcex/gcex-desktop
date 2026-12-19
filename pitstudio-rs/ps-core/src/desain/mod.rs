@@ -27,6 +27,7 @@ mod halus;
 pub mod ketat;
 pub mod klip;
 mod string;
+pub mod sahkan;
 pub use halus::halus_day;
 
 pub use klip::{CS, Sudut};
@@ -175,6 +176,10 @@ pub struct Hasil {
     pub foot: Vec<Vec<[f64; 2]>>,
     pub warn: Vec<String>,
     pub zmin: f64,
+    /// permukaan pit akhir yang dihitung `smVerify` (None bila tidak ada string halus: dihitung pemanggil)
+    pub surf: Option<crate::permukaan_pit::Permukaan>,
+    /// keluaran tiap panggilan `conn()` selama smVerify (untuk uji paritas)
+    pub smv: Vec<sahkan::Conn>,
 }
 
 /// Masukan & keluaran satu panggilan `benchStep` (untuk jejak paritas).
@@ -369,9 +374,7 @@ pub fn buat_pit_jejak(k: &Konteks, op: &Opsi, kait: &mut dyn FnMut(&Jejak)) -> R
     m.run_new(kait)
 }
 
-/// `Math.cos` — pendekatan dengan fdlibm (`libm`). Catatan: Chromium 158 yang merekam kunci memakai trig berbeda
-/// (sampel acak: cos/sin ±3 %, tan ±4 %, acos ±8 %, atan2 ±17 % selisih 1 ulp dari `libm`); pada data uji selisih ini
-/// hilang oleh pembulatan Clipper (cm) / ambang sudut, jadi paritas tetap bitwise. `Math.exp` dipenuhi persis: [`klip::js_exp`].
+/// `Math.cos` Chromium (dibulatkan benar, [`crate::jsmath`]).
 pub fn js_cos(x: f64) -> f64 {
     crate::jsmath::cos(x)
 }

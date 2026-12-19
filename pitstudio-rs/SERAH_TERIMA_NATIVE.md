@@ -54,14 +54,18 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
 ## Catatan semantik JS yang terbukti penting
 - `Math.round` = floor lalu +1 bila pecahan ≥ 0,5 (bukan `floor(x+0.5)`); `toFixed` membulatkan seri (tie) menjauhi nol
   → `ps_core::js::to_fixed` (format! Rust = half-even, salah). `proyek_pit::r3` masih memakai `format!` (kandidat perbaikan).
-- `Math.exp` di Chromium perekam = dibulatkan benar → `desain::klip::js_exp` (double-double). Trig browser berbeda 1 ulp
-  dari `libm` pada 3–17 % sampel; pada data uji tertutup oleh pembulatan cm Clipper, tetapi risiko untuk data lain.
+- `Math.exp` di Chromium perekam = dibulatkan benar → `desain::klip::js_exp` (double-double). Trig browser (sin/cos/tan/atan/
+  atan2/acos) juga dibulatkan benar dan berbeda 1 ulp dari `libm` pada 3–17 % sampel → `ps_core::jsmath` (uji
+  `jsmath_paritas`, 30 000+ sampel bit-sama); jangan memakai `libm` / `f64::sin` dkk. di ps-core.
 - Float32Array → `f32`; `Math.hypot` → `tin::js_hypot`; urutan sisipan objek/Map JS → `IndexMap`.
 
 ## Pekerjaan berikutnya (urut)
-1. **Tahap 9 — jalan** (a9 ramps, rampInward, a15 jalan luar + `xrFaces`, a16 smVerify (butuh `__PS3.conn`), a18, a19, a26,
-   a56, a57, a85, a92): paritas demo K `rOn=true` (skenario `jalan` di `data/desain/permukaan_k.json` & `data/ekspor/`
-   sudah tersedia sebagai kunci; `pit_final::buat` sekarang mengabaikan `rOn` dan menambah peringatan ℹ).
+1. **Sisa tahap 9 — jalan**: jalur otomatis (9a–9d) selesai dan teruji (`tests/jalan_paritas.rs`: 11 uji, kunci
+   `data/jalan/*_k.json.gz`; `tests/pit_final_paritas.rs` `buat_pit_jalan_sama_dengan_html`). Sisa: a15 jalan luar
+   (Dijkstra raster, potong/timbun, `xrFaces`, pembungkus cutPieces/showResult), a18 rekomendasi ramp di luar poligon
+   (roRun/roApply), a19 jalan bertemu + a85 jalan berikutnya (`base.rx`, butuh ≥ 2 ramp → terkait ≥ 2 area 8e),
+   a26 jalan penghubung dua lantai (LNK). Cabang `conn` yang belum tersentuh data uji: sambungan antar-bench ≤ 1,5 m
+   dan string memotong dirinya sendiri (mutasi keduanya lolos).
 2. **Sisa tahap 8 (8e)**: digitasi bentuk awal, edit, terrace, toptrim, mode topo/top, ≥ 2 area (CAPG/capBuild a14,
    rlCap per area), modul a17 a20 a21 a65 a66 a77 a79 a83 a105; tugas a52: impor .dxf 3DFACE sebagai topografi.
 3. Tahap 10, 12–17 sesuai `MIGRASI.md`; i18n ikut tiap tahap (`ps-app/src/kamus.tsv`, 4 kolom ID/EN/ES/SU).

@@ -51,6 +51,7 @@ pub fn in_foot(f: &[Vec<[f64; 2]>], e: f64, n: f64) -> bool {
 }
 
 /// Permukaan pit: TIN + grid 1 m (`tin.G`).
+#[derive(Clone)]
 pub struct Permukaan {
     pub tin: TinPit,
     pub g: Grid,

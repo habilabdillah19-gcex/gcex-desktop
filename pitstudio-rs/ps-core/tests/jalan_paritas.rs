@@ -638,3 +638,206 @@ fn ramp_inward_utuh() {
     assert!(n_ok >= 1 && n_err >= 3, "ok {n_ok} galat {n_err}");
     assert!(gagal.is_empty(), "{}", gagal.join("\n"));
 }
+
+/// runNew utuh dengan jalan (buat_pit): string showResult (sebelum smVerify) = benchStrings terakhir HTML, peringatan
+/// akhir & bench sama (jalan ke dalam gagal → jalan ke luar dengan peringatan; poligon: jalan ke dalam berhasil)
+#[test]
+fn run_new_jalan_string_akhir() {
+    let dj = kunci();
+    let ds = kunci_bstr();
+    let mut gagal = Vec::new();
+    for nm in skenario(&dj) {
+        let k = konteks(&nm);
+        let h = ps_core::desain::buat_pit(&k, &ps_core::desain::Opsi::default()).expect("buat_pit");
+        let log = ds[&nm]["log"].as_array().unwrap();
+        let e = log.iter().rev().find(|e| e["k"] == "bstr").unwrap();
+        assert!(!b(&e["f"]["rdinw"]));
+        let lv = tingkat(&e["lv"]);
+        let ak = &lv.last().unwrap().1;
+        let got: Vec<jalan::StrUji> =
+            h.s.iter().map(|q| jalan::StrUji { t: q.t.clone(), z: q.z, pts: q.pts.clone(), pts0: None, sm: false, fin: false, cap: false, bs: false }).collect();
+        // Str native tidak membawa bendera kerja (sm/fin/cap/bs/pts0): bandingkan t, z, titik saja
+        // string akhir dibandingkan sesudah smVerify (uji sm_verify_conn); di sini hanya yang tidak diubah smVerify
+        let ak2: Vec<Value> = ak.iter().map(|s| json!({"t": s["t"], "z": s["z"], "pts": if s["sm"].is_null() { s["pts"].clone() } else { Value::Null }})).collect();
+        if got.len() != ak2.len() {
+            gagal.push(format!("{nm}: jumlah string {} vs {}", got.len(), ak2.len()));
+        } else {
+            for (i, (x, y)) in got.iter().zip(&ak2).enumerate() {
+                if x.t != y["t"].as_str().unwrap() || !same(x.z, f(&y["z"])) || (!y["pts"].is_null() && !same_pts(&x.pts, &pts3(&y["pts"]))) {
+                    gagal.push(format!("{nm}: string #{i} {} RL {}", x.t, x.z));
+                }
+            }
+        }
+        let hw = warn(&dj[&nm]["warn"]);
+        if h.warn != hw {
+            gagal.push(format!("{nm}: warn\n  rust {:?}\n  html {:?}", h.warn, hw));
+        }
+        if h.bench.len() != dj[&nm]["B"].as_array().unwrap().len() {
+            gagal.push(format!("{nm}: jumlah bench {} vs {}", h.bench.len(), dj[&nm]["B"].as_array().unwrap().len()));
+        }
+    }
+    assert!(gagal.is_empty(), "{}", gagal.join("\n"));
+}
+
+fn kunci_smv() -> Value {
+    umum::json("jalan/smv_k.json")
+}
+
+/// `Conn` native → bentuk JSON rekaman `__PS3.conn()` (angka dibandingkan persis)
+fn conn_json(c: &ps_core::desain::sahkan::Conn) -> Value {
+    let o = |v: Option<f64>| v.map(|x| json!(x)).unwrap_or(Value::Null);
+    json!({
+        "ends": c.ends, "lip": c.lip, "sbe": c.sbe, "pair": c.pair, "twin": c.twin, "twinEdge": c.twin_edge, "dang": c.dang,
+        "cross": c.cross, "crossTrue": c.cross_true, "crossDz": c.cross_dz, "self": c.self_, "noReason": c.no_reason, "seg": c.seg,
+        "XZ": c.xz.iter().map(|q| json!([q.0, q.1, q.2, q.3, o(q.4)])).collect::<Vec<_>>(),
+        "NR": c.nr.iter().map(|q| json!([q.0, q.1, q.2, q.3, q.4, q.5])).collect::<Vec<_>>(),
+        "list": c.list.iter().map(|q| json!([q.0, q.1, q.2, q.3, o(q.4), o(q.5), q.6])).collect::<Vec<_>>(),
+        "xStrict": c.x_strict,
+    })
+}
+fn sama_json(a: &Value, h: &Value) -> bool {
+    match (a, h) {
+        (Value::Number(_), Value::Number(_)) => same(f(a), f(h)),
+        (Value::Array(x), Value::Array(y)) => {
+            // unsur XZ tambahan ketat a27 berpanjang 4 di JS (tanpa dz topo) → unsur ke-5 native null
+            let n = x.len().max(y.len());
+            (0..n).all(|i| sama_json(x.get(i).unwrap_or(&Value::Null), y.get(i).unwrap_or(&Value::Null)))
+        }
+        (Value::Object(x), Value::Object(y)) => y.iter().all(|(k, v)| sama_json(x.get(k).unwrap_or(&Value::Null), v)),
+        _ => a == h,
+    }
+}
+
+/// smVerify (a16): tiap panggilan conn() (a11 + ketat a27) selama jaring pengaman cocok persis; string akhir (sesudah
+/// pengembalian string halus) sama dengan curR().S HTML
+#[test]
+fn sm_verify_conn() {
+    let d = kunci_smv();
+    let mut gagal = Vec::new();
+    let mut ncek = 0;
+    for nm in skenario(&d) {
+        let k = konteks(&nm);
+        let h = ps_core::desain::buat_pit(&k, &ps_core::desain::Opsi::default()).expect("buat_pit");
+        let log = d[&nm]["log"].as_array().unwrap();
+        // panggilan pertama & terakhir berasal dari pembungkus showResult lain (sebelum / sesudah smVerify)
+        let inti = &log[1..log.len() - 1];
+        if inti.len() != h.smv.len() {
+            gagal.push(format!("{nm}: jumlah conn {} vs {}", h.smv.len(), inti.len()));
+        }
+        for (i, (c, e)) in h.smv.iter().zip(inti).enumerate() {
+            let cj = conn_json(c);
+            ncek += 1;
+            if !sama_json(&cj, e) {
+                gagal.push(format!("{nm}: conn #{i}\n  rust {cj}\n  html {e}"));
+            }
+        }
+        if let Some(c) = h.smv.last() {
+            if !sama_json(&conn_json(c), log.last().unwrap()) {
+                gagal.push(format!("{nm}: conn akhir beda dari panggilan sesudah smVerify"));
+            }
+        }
+        let got: Vec<jalan::StrUji> =
+            h.s.iter().map(|q| jalan::StrUji { t: q.t.clone(), z: q.z, pts: q.pts.clone(), pts0: None, sm: false, fin: false, cap: false, bs: false }).collect();
+        let hs: Vec<Value> = d[&nm]["S"].as_array().unwrap().iter().map(|s| json!({"t": s["t"], "z": s["z"], "pts": s["pts"]})).collect();
+        if let Some(x) = beda_str(&got, &hs) {
+            gagal.push(format!("{nm}: string akhir {x}"));
+        }
+    }
+    assert!(ncek >= 10, "conn yang dicek {ncek}");
+    assert!(gagal.is_empty(), "{}", gagal.join("\n"));
+}
+
+/// variasi string & tapak, sama persis dengan `VAR` di data/jalan/ekspor_conn.js
+fn variasi(v: &str, s: &mut [ps_core::desain::sahkan::StrConn], foot: &mut [Vec<[f64; 2]>]) {
+    let jalan = |q: &ps_core::desain::sahkan::StrConn| q.0 == "road" && !q.2;
+    let mut n = 0;
+    match v {
+        "asli" => {}
+        "potong_ujung" => {
+            for q in s.iter_mut().filter(|q| jalan(q) && q.3.len() > 4) {
+                q.3 = if n % 2 == 0 { q.3[2..].to_vec() } else { q.3[..q.3.len() - 2].to_vec() };
+                n += 1;
+            }
+        }
+        "potong_jauh" => {
+            for q in s.iter_mut().filter(|q| jalan(q) && q.3.len() > 12) {
+                if n % 3 == 0 {
+                    q.3 = q.3[6..].to_vec();
+                }
+                n += 1;
+            }
+        }
+        "geser_crest" => {
+            for q in s.iter_mut().filter(|q| q.0 == "crest") {
+                if n % 2 == 0 {
+                    q.3.iter_mut().for_each(|p| *p = [p[0] + 1.7, p[1] - 0.9, p[2]]);
+                }
+                n += 1;
+            }
+        }
+        "naik_jalan" => {
+            for q in s.iter_mut().filter(|q| jalan(q)) {
+                if n % 3 == 1 {
+                    q.3.iter_mut().for_each(|p| p[2] += 0.35);
+                }
+                n += 1;
+            }
+        }
+        "jarang_crest" | "tapak_kecil" => {
+            for q in s.iter_mut().filter(|q| q.0 == "crest") {
+                q.3 = q.3.iter().step_by(2).copied().collect();
+            }
+            if v == "tapak_kecil" {
+                for r in foot.iter_mut() {
+                    let (mut cx, mut cy) = (0.0, 0.0);
+                    for p in r.iter() {
+                        cx += p[0];
+                        cy += p[1];
+                    }
+                    cx /= r.len() as f64;
+                    cy /= r.len() as f64;
+                    for p in r.iter_mut() {
+                        *p = [cx + (p[0] - cx) * 0.45, cy + (p[1] - cy) * 0.45];
+                    }
+                }
+            }
+        }
+        "geser_toe" => {
+            for q in s.iter_mut().filter(|q| q.0 == "toe") {
+                if n % 2 == 1 {
+                    q.3.iter_mut().for_each(|p| *p = [p[0] - 2.3, p[1] + 1.1, p[2]]);
+                }
+                n += 1;
+            }
+        }
+        x => panic!("variasi {x}"),
+    }
+}
+
+/// conn() (a11 + ketat a27) atas string akhir HTML yang diubah sengaja (ujung jalan dipotong, crest/toe digeser, RL jalan
+/// dinaikkan, crest dijarangkan, tapak dikecilkan): cabang sbe / LIP / tanpa-alasan di luar tapak ikut teruji
+#[test]
+fn conn_variasi() {
+    let d = umum::json("jalan/conn_k.json");
+    let mut gagal = Vec::new();
+    let mut ncek = 0;
+    for nm in skenario(&d) {
+        let k = konteks(&nm);
+        let s0: Vec<ps_core::desain::sahkan::StrConn> =
+            d[&nm]["S"].as_array().unwrap().iter().map(|q| (q["t"].as_str().unwrap().to_string(), f(&q["z"]), b(&q["cap"]), pts3(&q["pts"]))).collect();
+        let f0: Vec<Vec<[f64; 2]>> = d[&nm]["foot"].as_array().unwrap().iter().map(|r| r.as_array().unwrap().iter().map(|q| p2(q).unwrap()).collect()).collect();
+        for e in d[&nm]["var"].as_array().unwrap() {
+            let v = e["v"].as_str().unwrap();
+            let (mut s, mut ft) = (s0.clone(), f0.clone());
+            variasi(v, &mut s, &mut ft);
+            let c = ps_core::desain::sahkan::uji_conn(&k, &s0, &f0, &s, &ft);
+            let cj = conn_json(&c);
+            ncek += 1;
+            if !sama_json(&cj, &e["c"]) {
+                gagal.push(format!("{nm} {v}\n  rust {cj}\n  html {}", e["c"]));
+            }
+        }
+    }
+    assert!(ncek >= 20, "{ncek}");
+    assert!(gagal.is_empty(), "{}", gagal.join("\n"));
+}

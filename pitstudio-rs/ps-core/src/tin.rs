@@ -410,6 +410,27 @@ pub fn js_hypot(a: f64, b: f64) -> f64 {
     sum.sqrt() * m
 }
 
+/// `Math.hypot(a,b,c)` V8 (tiga argumen, urutan penjumlahan sama)
+pub fn js_hypot3(a: f64, b: f64, c: f64) -> f64 {
+    let (a, b, c) = (a.abs(), b.abs(), c.abs());
+    let m = a.max(b).max(c);
+    if m == 0.0 {
+        return 0.0;
+    }
+    if m.is_infinite() {
+        return f64::INFINITY;
+    }
+    let (mut sum, mut comp) = (0.0f64, 0.0f64);
+    for v in [a, b, c] {
+        let n = v / m;
+        let s = n * n - comp;
+        let p = sum + s;
+        comp = (p - sum) - s;
+        sum = p;
+    }
+    sum.sqrt() * m
+}
+
 /// Permukaan TIN dengan indeks grid (CSR) untuk mencari segitiga.
 pub struct Tin {
     ox: f64,

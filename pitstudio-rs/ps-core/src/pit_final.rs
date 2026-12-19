@@ -67,9 +67,6 @@ pub fn buat(pj: &Value) -> Result<PitFinal, String> {
     let isi = crate::proyek_pit::isi(pj);
     let o = isi.o;
     let mut hasil = desain::buat_pit(&k, &Opsi::default())?;
-    if k.ron {
-        hasil.warn.insert(0, "ℹ Jalan tambang belum termigrasi ke versi native (tahap 9): pit dibuat tanpa jalan.".into());
-    }
     // topografi aktif: TIN (untuk dipotong pit) & grid (topoZ)
     let mut topo_t: Vec<TinPit> = Vec::new();
     for t in isi.topo.iter().filter(|t| t.tampil) {
@@ -79,7 +76,12 @@ pub fn buat(pj: &Value) -> Result<PitFinal, String> {
     let ada_topo = !topo_g.is_empty();
     let gref: Vec<&Grid> = topo_g.iter().collect();
     let tz = |e: f64, n: f64| tin_pit::topo_z(&gref, e, n);
-    let surf = permukaan_pit::surf_of(hasil.s.iter().map(|q| (q.t.as_str(), q.pts.as_slice())), &hasil.foot, 0.0, k.base.mode == "topo", ada_topo, &tz, o)?;
+    // permukaan dari smVerify bila ada (string akhir sesudah jaring pengaman penghalusan); garis potong & volume dihitung
+    // dari permukaan akhir ini (MIGRASI.md bug 4: HTML memakai r.vol / r.day basi dari sebelum smVerify)
+    let surf = match hasil.surf.take() {
+        Some(s) => s,
+        None => permukaan_pit::surf_of(hasil.s.iter().map(|q| (q.t.as_str(), q.pts.as_slice())), &hasil.foot, 0.0, k.base.mode == "topo", ada_topo, &tz, o)?,
+    };
     let pss = k.num("pss");
     let hl = |p: &[[f64; 3]]| desain::halus_day(p, pss);
     let lk = Lingkungan { topo_z: if ada_topo { Some(&tz) } else { None }, potong: true, tutup: true, kait: true };

@@ -675,9 +675,35 @@ impl<'a> Mesin<'a> {
         let z = self.area_z();
         let p = self.topo_fit(&base_p, z);
         let floors = vec![Lantai { z, p: p.clone() }];
+        if self.k.ron {
+            return self.run_new_jalan(p, z, zmax, floors, base_p);
+        }
         let (b, mut warn) = self.gen_up(p, z, zmax, kait);
         let zmin = z;
         // jalan ke dalam (rampInward) hanya bila ada jalan
+        let b = self.rl_trim(b, &mut warn);
+        self.show_result(b, &floors, warn, zmin, (*base_p).clone())
+    }
+    /// `runNew()` cabang dari dasar DENGAN jalan: genUp (a92) → jalan ke dalam (rampInward; gagal → jalan ke luar
+    /// dengan peringatan) → rlTrim → showResult
+    fn run_new_jalan(&self, p: Poli, z: f64, zmax: f64, floors: Vec<Lantai>, base_p: Poli) -> Result<Hasil, String> {
+        use super::jalan::OpsiBs;
+        let ramps = self.ramps_init(&base_p);
+        let o = OpsiBs { zref: z, zmax, zmin: f64::NAN, clamp: None, inward: false, no_k: false };
+        let (r, _) = self.gen_up_a92(p.clone(), z, ramps, &o, &mut |_, _, _| {})?;
+        let (mut b, mut warn, mut floors, mut zmin) = (r.b, r.warn, floors, z);
+        if b.iter().any(|q| !q.roads.is_empty()) {
+            match self.ramp_inward(&p, z, &floors, &base_p, &b, zmax, &mut |_, _, _| {}) {
+                Ok(Some((b2, w2, f2, z2))) => {
+                    b = b2;
+                    warn = w2;
+                    floors = f2;
+                    zmin = z2;
+                }
+                Ok(None) => {}
+                Err(e) => warn.push(format!("ℹ Jalan ke dalam gagal dibuat di bentuk ini ({e}) — dipakai jalan ke luar (lantai tetap).")),
+            }
+        }
         let b = self.rl_trim(b, &mut warn);
         self.show_result(b, &floors, warn, zmin, (*base_p).clone())
     }
@@ -700,8 +726,19 @@ impl<'a> Mesin<'a> {
         if b.is_empty() {
             return Err(warn.first().cloned().unwrap_or_else(|| "tidak ada bench yang terbentuk".into()));
         }
-        let s0: Vec<StrK> = string::bench_strings(self, &mut b, floors);
-        let foot = string::foot_of(self, &s0);
+        let mut s0: Vec<StrK> = string::bench_strings(self, &mut b, floors);
+        let mut foot = string::foot_of(self, &s0);
+        // smVerify (a16, pembungkus showResult): hanya bila ada string yang dihaluskan
+        let (mut surf, mut smv) = (None, Vec::new());
+        if s0.iter().any(|q| q.sm && q.pts0.is_some()) {
+            let tz = |e: f64, n: f64| self.topo_z(e, n);
+            let sf = |s: &[StrK], f: &[Vec<[f64; 2]>]| {
+                crate::permukaan_pit::surf_of(s.iter().map(|q| (q.t, q.pts.as_slice())), f, 0.0, self.k.base.mode == "topo", self.ada_topo(), &tz, self.k.o).ok()
+            };
+            surf = sf(&s0, &foot);
+            let (_, log) = super::sahkan::sm_verify(self, &mut s0, &mut foot, &mut surf, &sf);
+            smv = log;
+        }
         let zmin = zmin.min(b[0].zt);
         Ok(Hasil {
             base_p,
@@ -710,6 +747,8 @@ impl<'a> Mesin<'a> {
             foot,
             warn,
             zmin,
+            surf,
+            smv,
         })
     }
 }
