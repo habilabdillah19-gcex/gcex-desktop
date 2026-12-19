@@ -1,0 +1,1844 @@
+//! Jalan tambang (tahap 9) — port persis Pit Studio HTML 0.1.39 `web-src-ps/a9_ramp.js`: objek jalan `rm` (`rampsInit`,
+//! `areaStart`), `legsFor`, `downRamp` (naik = desain dari dasar, turun = jalan ke dalam `rampInward`), `arcMiter`, `deLoop`,
+//! `smoothRing`, `clipRoads`, `rampEnd`, `orientAll`. Pembungkus a92 `downRamp` (`__ROUNDDOWN`) tidak aktif (flag uji).
+//!
+//! Cabang yang TIDAK diport (tidak tercapai dari Desain baru / jalan ke dalam; bila tercapai → `Err("belum diport: …")`
+//! supaya selisih tidak diam-diam): jalan bebas (`rpat` free), bibir otomatis mode topo (`autoLip`), titik sambung `pref`
+//! (front bulanan Menu Edit), arah `dv`, landasan switchback antar bench (`sbEnd`/`sbPrev` dari Menu bench demi bench),
+//! switchback manual `sbs`. Flag uji `window.__X` dianggap tidak di-set.
+use super::bangkit::{BenchK, Mesin, Prm};
+use super::Poli;
+use std::rc::Rc;
+use super::klip::{self, Sudut, c_area, hypot, in_poly, ring_at, ring_cum, ring_near};
+use crate::clipper::{self, ClipType, Paths};
+use std::f64::consts::PI;
+
+pub(crate) type P2 = [f64; 2];
+pub(crate) type P3 = [f64; 3];
+
+/// objek jalan `rm` (hanya kunci yang dipakai Desain baru). `None` = kunci tidak ada (undefined) / null.
+#[derive(Clone, Debug)]
+pub struct Ramp {
+    pub ai: usize,
+    pub ex: usize,
+    pub z0: f64,
+    pub nm: String,
+    pub pt: Option<P2>,
+    pub strike: Option<P2>,
+    pub dir: f64,
+    pub sb_end: bool,
+    pub on: bool,
+    pub auto_lip: bool,
+    pub z_e: f64,
+    pub act: bool,
+    /// `rm.first`: None = undefined, Some(false) sesudah bench pertama
+    pub first: Option<bool>,
+    pub free: bool,
+    pub run: f64,
+    pub ref_: Option<P2>,
+    pub band_all: Option<Paths>,
+    pub band: Option<Paths>,
+    /// `pt2` (ujung tepi luar jalan sebelumnya; dari downRamp berupa [x,y,z])
+    pub pt2: Option<Vec<f64>>,
+    pub sb_prev: bool,
+    pub sb_o: Option<P2>,
+    pub sb_v: Option<P2>,
+    pub ended: bool,
+    pub exit: Option<P3>,
+    pub z_top0: f64,
+    pub lip: Option<P3>,
+    pub legs: Option<usize>,
+    pub sbp: Option<Vec<P3>>,
+    pub alt: Option<i32>,
+}
+
+impl Ramp {
+    fn baru(nm: &str) -> Ramp {
+        Ramp {
+            ai: 0,
+            ex: 0,
+            z0: f64::NAN,
+            nm: nm.into(),
+            pt: None,
+            strike: None,
+            dir: 1.0,
+            sb_end: false,
+            on: true,
+            auto_lip: false,
+            z_e: f64::NAN,
+            act: false,
+            first: None,
+            free: false,
+            run: f64::NAN,
+            ref_: None,
+            band_all: None,
+            band: None,
+            pt2: None,
+            sb_prev: false,
+            sb_o: None,
+            sb_v: None,
+            ended: false,
+            exit: None,
+            z_top0: f64::NAN,
+            lip: None,
+            legs: None,
+            sbp: None,
+            alt: None,
+        }
+    }
+    /// `rm.run || 0`
+    fn run0(&self) -> f64 {
+        if self.run.is_nan() || self.run == 0.0 { 0.0 } else { self.run }
+    }
+}
+
+/// badan jalan satu bench (`{in, out, tag}`; `in` = tepi luar, `out` = tepi dalam, berkoordinat [E,N,Z])
+#[derive(Clone, Debug)]
+pub struct Road {
+    pub inn: Vec<P3>,
+    pub out: Vec<P3>,
+    pub tag: Option<String>,
+}
+
+/// keluaran `downRamp`
+pub(crate) struct HasilDr {
+    pub add: Paths,
+    pub roads: Vec<Road>,
+    pub warn: Vec<String>,
+    pub rm: Ramp,
+}
+
+/// `ringFor(P,pt)` → cincin terdekat (r, c, n.s, n.d, d)
+#[derive(Clone)]
+pub(crate) struct RingR {
+    pub r: Vec<P2>,
+    pub c: Vec<f64>,
+    pub s: f64,
+    pub nd: f64,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ArcP {
+    pub p: P2,
+    pub n: P2,
+    pub t: f64,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Leg {
+    pub s0: f64,
+    pub len: f64,
+    pub dir: f64,
+    pub k: usize,
+    pub d0: f64,
+    pub u0: f64,
+    pub u1: f64,
+}
+
+pub(crate) struct Legs {
+    pub legs: Vec<Leg>,
+    pub s: f64,
+    pub d: f64,
+    pub k: usize,
+}
+
+/// parameter jalan untuk `legsFor` (`rr` di downRamp)
+pub(crate) struct RampLeg {
+    pub strike: Option<P2>,
+    pub win: f64,
+    pub min_leg: f64,
+    pub min_tail: f64,
+    pub run: f64,
+}
+
+const COS_SB: f64 = 0.766_044_443_118_978; // Math.cos(40*Math.PI/180)
+
+fn jmax(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() { f64::NAN } else { a.max(b) }
+}
+fn jmin(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() { f64::NAN } else { a.min(b) }
+}
+/// `x || d` untuk angka
+fn or(x: f64, d: f64) -> f64 {
+    if x == 0.0 || x.is_nan() { d } else { x }
+}
+fn sign(x: f64) -> f64 {
+    if x > 0.0 {
+        1.0
+    } else if x < 0.0 {
+        -1.0
+    } else {
+        x
+    }
+}
+
+pub(crate) fn tan_at(r: &[P2], c: &[f64], s: f64, w: f64) -> P2 {
+    let w = or(w, 0.8);
+    let a = ring_at(r, c, s - w).0;
+    let b = ring_at(r, c, s + w).0;
+    let (x, y) = (b[0] - a[0], b[1] - a[1]);
+    let l = or(hypot(x, y), 1.0);
+    [x / l, y / l]
+}
+
+pub(crate) fn ring_arc(r: &[P2], c: &[f64], s0: f64, len: f64, dir: f64, step: f64) -> Vec<ArcP> {
+    klip::ring_arc(r, c, s0, len, dir, step).into_iter().map(|(p, n, t)| ArcP { p, n, t }).collect()
+}
+
+/// `pcaDir(pts)`
+pub(crate) fn pca_dir(pts: &[P2]) -> P2 {
+    let (mut mx, mut my) = (0.0, 0.0);
+    for p in pts {
+        mx += p[0];
+        my += p[1];
+    }
+    mx /= pts.len() as f64;
+    my /= pts.len() as f64;
+    let (mut a, mut b, mut c) = (0.0, 0.0, 0.0);
+    for p in pts {
+        let (x, y) = (p[0] - mx, p[1] - my);
+        a += x * x;
+        b += x * y;
+        c += y * y;
+    }
+    let t = 0.5 * crate::jsmath::atan2(2.0 * b, a - c);
+    [super::js_cos(t), super::js_sin(t)]
+}
+
+/// `orientAll(A)`: setiap cincin dibalik bila orientasinya negatif
+pub(crate) fn orient_all(a: &Paths) -> Paths {
+    a.iter()
+        .map(|q| {
+            let mut c = q.clone();
+            if !clipper::orientation(&c) {
+                c.reverse();
+            }
+            c
+        })
+        .collect()
+}
+
+/// `deLoop(P)` (hanya aktif saat jalan ke dalam, mode bersudut): simpul kecil dibuang di tempat, kembalikan indeks pertama
+fn de_loop(p: &mut [P2], aktif: bool) -> i64 {
+    let mut first: i64 = -1;
+    if !aktif {
+        return first;
+    }
+    let n = p.len();
+    let mut i = 0usize;
+    while n >= 2 && i < n - 2 {
+        let (a, b) = (p[i], p[i + 1]);
+        let mut j = (n - 2).min(i + 60);
+        while j >= i + 2 {
+            let (c, d) = (p[j], p[j + 1]);
+            let r = [b[0] - a[0], b[1] - a[1]];
+            let q = [d[0] - c[0], d[1] - c[1]];
+            let den = r[0] * q[1] - r[1] * q[0];
+            if den.abs() < 1e-9 {
+                j -= 1;
+                continue;
+            }
+            let t = ((c[0] - a[0]) * q[1] - (c[1] - a[1]) * q[0]) / den;
+            let u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den;
+            let er = 0.6 / or(hypot(r[0], r[1]), 1.0);
+            let eq = 0.6 / or(hypot(q[0], q[1]), 1.0);
+            if t < -er || t > 1.0 + er || u < -eq || u > 1.0 + eq {
+                j -= 1;
+                continue;
+            }
+            let x = [a[0] + r[0] * t, a[1] + r[1] * t];
+            for pk in p.iter_mut().take(j + 1).skip(i + 1) {
+                *pk = x;
+            }
+            if first < 0 {
+                first = (i + 1) as i64;
+            }
+            i = j - 1;
+            break;
+        }
+        i += 1;
+    }
+    first
+}
+
+impl<'a> Mesin<'a> {
+    /// `rdJoin()`
+    pub(crate) fn rd_join(&self) -> Sudut {
+        if self.kl.cor.get() == Sudut::Miter && !self.rdtmp.get() { Sudut::Miter } else { Sudut::Round }
+    }
+    /// `RAMP()` → (W, g)
+    pub(crate) fn ramp_wg(&self) -> (f64, f64) {
+        (or(self.k.num("rW"), 12.0), jmax(0.02, or(self.k.num("rG"), 10.0) / 100.0))
+    }
+    /// `rRad()`
+    fn r_rad(&self) -> f64 {
+        jmax(3.0, or(self.k.num("rR"), self.ramp_wg().0))
+    }
+    /// `ringFor(P,pt)`
+    pub(crate) fn ring_for(&self, p: &Paths, pt: P2) -> Option<RingR> {
+        let mut best: Option<(RingR, f64)> = None;
+        for path in p {
+            if c_area(path) <= 0.0 {
+                continue;
+            }
+            let r = self.kl.ring_of(path);
+            let c = ring_cum(&r);
+            let (s, nd) = ring_near(&r, &c, pt);
+            let d = if in_poly(pt, &r) { nd * 0.5 } else { nd };
+            if best.as_ref().is_none_or(|b| d < b.1) {
+                best = Some((RingR { r, c, s, nd }, d));
+            }
+        }
+        best.map(|b| b.0)
+    }
+    /// `smoothRing(P,r)`
+    fn smooth_ring(&self, p: &Paths, r: f64) -> Paths {
+        if !(r > 0.5) {
+            return p.clone();
+        }
+        let kl = &self.kl;
+        let c0 = kl.cor.get();
+        kl.cor.set(self.rd_join());
+        let s = kl.c_off(&kl.c_off(p, -r), r);
+        kl.cor.set(c0);
+        let s: Paths = s.into_iter().filter(|q| c_area(q).abs() > 4.0).collect();
+        if s.is_empty() { p.clone() } else { s }
+    }
+    /// `arcMiter(arc,sg)`
+    fn arc_miter(&self, arc: Vec<ArcP>, sg: f64) -> Vec<ArcP> {
+        if self.rd_join() != Sudut::Miter || arc.len() < 2 {
+            return arc;
+        }
+        let rdinw = self.rdinw.get();
+        let mut o = vec![arc[0]];
+        for i in 1..arc.len() {
+            let (a, b) = (arc[i - 1], arc[i]);
+            let c = a.n[0] * b.n[0] + a.n[1] * b.n[1];
+            if c < 0.906 && c > -0.5 {
+                let m = 10.0;
+                let d0 = hypot(b.p[0] - a.p[0], b.p[1] - a.p[1]);
+                let d1 = hypot(b.p[0] + sg * b.n[0] * m - a.p[0] - sg * a.n[0] * m, b.p[1] + sg * b.n[1] * m - a.p[1] - sg * a.n[1] * m);
+                if d1 > d0 + 0.5 && (sg > 0.0 || !rdinw || ((b.p[0] - a.p[0]) * (b.n[0] - a.n[0]) + (b.p[1] - a.p[1]) * (b.n[1] - a.n[1])) * sg > 0.0) {
+                    let t1 = [-a.n[1], a.n[0]];
+                    let t2 = [-b.n[1], b.n[0]];
+                    let den = t1[0] * t2[1] - t1[1] * t2[0];
+                    if den.abs() > 1e-6 {
+                        let u = ((b.p[0] - a.p[0]) * t2[1] - (b.p[1] - a.p[1]) * t2[0]) / den;
+                        let cp = [a.p[0] + t1[0] * u, a.p[1] + t1[1] * u];
+                        if hypot(cp[0] - a.p[0], cp[1] - a.p[1]) <= d0 + 1.0 && hypot(cp[0] - b.p[0], cp[1] - b.p[1]) <= d0 + 1.0 {
+                            let k = 1.0 / (1.0 + c);
+                            o.push(ArcP { p: cp, n: [(a.n[0] + b.n[0]) * k, (a.n[1] + b.n[1]) * k], t: (a.t + b.t) / 2.0 });
+                        }
+                    }
+                }
+            }
+            o.push(b);
+        }
+        o
+    }
+
+    /// `legsFor(R,s0,dir,Lr0,ramp,mode,L0,null)` (tanpa batas pit final `okf`, tanpa switchback manual)
+    pub(crate) fn legs_for(&self, rr: &RingR, s0: f64, dir: f64, lr0: f64, ramp: &RampLeg, zig: bool, l0: f64) -> Legs {
+        let l0 = or(l0, 0.0);
+        let lr = lr0 + l0;
+        let mut legs: Vec<Leg> = Vec::new();
+        let per = rr.c[rr.c.len() - 1];
+        let (mut used, mut s, mut d, mut k) = (0.0f64, s0, dir, 0usize);
+        while used < lr - 1e-6 && legs.len() < 6 {
+            let mut len = lr - used;
+            if zig {
+                let rf = match ramp.strike {
+                    Some(v) => v,
+                    None => {
+                        let t = tan_at(&rr.r, &rr.c, s, ramp.win);
+                        [t[0] * d, t[1] * d]
+                    }
+                };
+                let (mut al, mut sg) = (false, 1.0);
+                let ml = jmax(3.0, or(ramp.min_leg, 0.0));
+                let mut x = 0.0;
+                while x < len {
+                    let t = tan_at(&rr.r, &rr.c, s + d * x, ramp.win);
+                    let t = [t[0] * d, t[1] * d];
+                    let dt = t[0] * rf[0] + t[1] * rf[1];
+                    if !al {
+                        if dt.abs() > COS_SB + 0.08 {
+                            al = true;
+                            sg = sign(dt);
+                        }
+                    } else if dt * sg < COS_SB {
+                        let rn = if k == 0 { or(ramp.run, 0.0) } else { 0.0 };
+                        let mt = or(ramp.min_tail, 0.0);
+                        if x + rn > ml && (mt == 0.0 || lr - used - (x - 1.0) >= mt) {
+                            len = x - 1.0;
+                        } else if mt != 0.0 && x + rn > ml {
+                            let lt = lr - used - mt;
+                            if lt > 1.0 && lt + rn > ml {
+                                len = lt;
+                            }
+                        }
+                        break;
+                    }
+                    x += 1.0;
+                }
+            }
+            len = jmin(len, per * 0.92);
+            legs.push(Leg { s0: s, len, dir: d, k, d0: used, u0: jmax(0.0, used - l0) / lr0, u1: jmax(0.0, used + len - l0) / lr0 });
+            used += len;
+            s += d * len;
+            if used < lr - 1e-6 {
+                d = -d;
+                k += 1;
+            }
+        }
+        Legs { legs, s, d, k }
+    }
+
+    /// `downRamp(st,rm,p,rp,mode,z,z0,up,oo)`; `p_st` = st.P. up: z = RL toe, z0 = RL crest (nama JS terbalik).
+    /// `oo` = (zref, inward) atau None.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn down_ramp(&self, p_st: &Paths, rm0: &Ramp, p: &Prm, zig0: bool, z: f64, z0: f64, up: bool, oo: Option<(f64, bool)>) -> Result<HasilDr, String> {
+        let mut out = HasilDr { add: Vec::new(), roads: Vec::new(), warn: Vec::new(), rm: rm0.clone() };
+        let (h, a) = (p.h, p.a);
+        let (w, g) = self.ramp_wg();
+        let sg = if up { 1.0 } else { -1.0 };
+        let rm_in = rm0;
+        let mut lr0 = h / g;
+        let mut zs = z;
+        let mut hs = h;
+        if rm0.ended {
+            return Ok(out);
+        }
+        if rm0.free {
+            return Err("belum diport: jalan bebas (rpat free)".into());
+        }
+        let rmin = self.r_rad();
+        let mut rm = rm0.clone();
+        if rm.first == Some(false) && !rm.act {
+            rm.act = true;
+        }
+        let kl = &self.kl;
+        let pp: Paths = p_st.iter().filter(|q| c_area(q) > 4.0 * w * w).cloned().collect();
+        let base_p: &Paths = if pp.is_empty() { p_st } else { &pp };
+        let Some(pt) = rm.pt else { return Err("jalan tanpa titik awal".into()) };
+        let Some(mut rr) = self.ring_for(base_p, pt) else {
+            out.rm = rm;
+            return Ok(out);
+        };
+        let rraw = rr.clone();
+        if !up && !rm.z_top0.is_finite() {
+            rm.z_top0 = z;
+        }
+        let za = self.a_top();
+        if !rm.act && !up && self.ada_topo() {
+            let cap = if za.is_finite() { za } else { 1e9 };
+            let tzf = |q: P2| {
+                let t = self.topo_z(q[0], q[1]);
+                if t.is_finite() { t.min(cap) } else { f64::NAN }
+            };
+            if rm.auto_lip {
+                return Err("belum diport: bibir otomatis (autoLip, mode topo)".into());
+            }
+            if rm.z_e.is_finite() && z0 >= rm.z_e - 0.75 {
+                out.rm = rm;
+                return Ok(out);
+            }
+            let q = ring_at(&rr.r, &rr.c, rr.s).0;
+            let mut tz = tzf(q);
+            if rm.z_e.is_finite() {
+                tz = jmin(if tz.is_finite() { tz } else { rm.z_e }, rm.z_e);
+            }
+            if tz.is_finite() && tz <= z0 + 0.75 {
+                rm.pt = Some(q);
+                out.rm = rm;
+                return Ok(out);
+            }
+            if tz.is_finite() && tz < z - 0.3 {
+                zs = jmax(z0 + 0.75, tz);
+                hs = zs - z0;
+                lr0 = hs / g;
+            }
+            if rm.z_top0 > z + 0.01 {
+                out.warn.push(format!(
+                    "ℹ Jalan {} masuk dari bibir pit RL {}. Bench di atasnya (s/d RL {}) terbuka ke lereng: akses langsung dari permukaan di sisi rendah, tanpa ramp.",
+                    rm.nm,
+                    klip::f1(zs),
+                    klip::f1(rm.z_top0)
+                ));
+            }
+            rm.pt = Some(q);
+            rm.lip = Some([q[0], q[1], zs]);
+        }
+        let pt = rm.pt.unwrap();
+        let sbk = rm.act && rm.sb_prev;
+        if sbk {
+            return Err("belum diport: switchback antar bench (sbPrev)".into());
+        }
+        let sd = |r: &RingR| if rm.act { jmax(0.0, jmin(3.0 * w, (if in_poly(pt, &r.r) { 1.0 } else { -1.0 }) * -sg * r.nd)) } else { 0.0 };
+        let mut dl = sd(&rr);
+        let mut ro = jmin(60.0, rmin + dl + a + w / 2.0);
+        for _g in 0..5 {
+            let mut ps = self.smooth_ring(base_p, ro);
+            if up {
+                let rc = if self.rd_join() == Sudut::Miter { dl + a + w + 1.0 } else { jmax(ro, dl + a + w + 1.0) };
+                let c0 = kl.cor.get();
+                kl.cor.set(Sudut::Round);
+                let q: Paths = kl.c_off(&kl.c_off(&ps, rc), -rc).into_iter().filter(|q| c_area(q).abs() > 4.0).collect();
+                kl.cor.set(c0);
+                if !q.is_empty() {
+                    ps = q;
+                }
+            }
+            let r2 = self.ring_for(&ps, pt);
+            if let Some(r2) = r2
+                && r2.nd <= dl + ro * 0.3 + 3.0 + if up { 1.5 * w } else { 0.0 }
+                && r2.c[r2.c.len() - 1] >= 0.6 * rraw.c[rraw.c.len() - 1]
+            {
+                rr = r2;
+                break;
+            }
+            ro *= 0.5;
+            if ro < 2.0 {
+                break;
+            }
+        }
+        dl = sd(&rr);
+        let per = rr.c[rr.c.len() - 1];
+        if !up && rm.act && rraw.nd > 2.0 * w {
+            out.warn.push(format!("Jalan {} berakhir di RL {} (ujung jalan tidak lagi bersambung ke bench berikutnya).", rm.nm, klip::f1(z)));
+            rm.ended = true;
+            out.rm = rm;
+            return Ok(out);
+        }
+        if !up && rm.act && rraw.c[rraw.c.len() - 1] < 1.5 * lr0 + 2.0 * w {
+            out.warn.push(format!("Jalan {} berakhir di RL {} (dasar pit terlalu kecil untuk ruas jalan berikutnya).", rm.nm, klip::f1(z)));
+            rm.ended = true;
+            out.rm = rm;
+            return Ok(out);
+        }
+        let mut s0 = rr.s;
+        if let Some(band) = rm.band.as_ref().filter(|b| !b.is_empty()) {
+            let br: Vec<Vec<P2>> = kl.c_off(band, -1.0).iter().filter(|q| c_area(q) > 0.0).map(|q| kl.ring_of(q)).collect();
+            for _x in 0..60 {
+                let (ap, an, _) = ring_at(&rr.r, &rr.c, s0);
+                let c = [ap[0] + sg * an[0] * (dl + w / 2.0), ap[1] + sg * an[1] * (dl + w / 2.0)];
+                if !br.iter().any(|r| in_poly(c, r)) {
+                    break;
+                }
+                s0 += rm.dir;
+            }
+        }
+        if lr0 > per * 0.92 * 3.0 {
+            out.warn.push(format!("Jalan {}: keliling bench {} m terlalu pendek.", rm.nm, klip::f1(per)));
+        }
+        let l0 = if rm.act { 0.0 } else { jmax(0.0, or(self.k.num("rL"), 0.0)) };
+        let rleg = RampLeg { strike: rm.ref_, win: 8.0, min_leg: jmax(lr0, 3.0 * w), min_tail: 2.0 * w, run: rm.run };
+        let mut lring;
+        let mut legs: Option<Legs> = None;
+        let mut pl: Vec<Pl> = Vec::new();
+        let mut zig = zig0;
+        if !up && zig && kl.c_width(p_st) < 4.0 * w + or(self.pn_f(), 0.0) {
+            zig = false;
+        }
+        let brb: Vec<Vec<P2>> = match rm.band_all.as_ref().filter(|b| !b.is_empty()) {
+            Some(b) => kl.c_off(b, -1.5).iter().filter(|q| c_area(q) > 0.0).map(|q| kl.ring_of(q)).collect(),
+            None => Vec::new(),
+        };
+        let miter = self.rd_join() == Sudut::Miter;
+        let cv = !up && self.rdinw.get() && miter;
+        for tries in 0..2 {
+            lring = lr0;
+            for _it in 0..4 {
+                let lg_all = self.legs_for(&rr, s0, rm.dir, lring, &rleg, zig, l0);
+                let mut npl: Vec<Pl> = Vec::new();
+                let mut lc = 0.0;
+                for lg in &lg_all.legs {
+                    let mut arc = self.arc_miter(ring_arc(&rr.r, &rr.c, lg.s0, lg.len, lg.dir, 1.5), sg);
+                    if arc.len() < 2 {
+                        continue;
+                    }
+                    let k = lg.k as f64;
+                    if cv {
+                        let (mut sc, mut ks) = (0.0, 0usize);
+                        for i2 in 1..arc.len() {
+                            sc += hypot(arc[i2].p[0] - arc[i2 - 1].p[0], arc[i2].p[1] - arc[i2 - 1].p[1]);
+                            if sc >= 3.0 {
+                                ks = i2;
+                                break;
+                            }
+                        }
+                        for i2 in 0..ks {
+                            if arc[i2].n[0] * arc[ks].n[0] + arc[i2].n[1] * arc[ks].n[1] < 0.966 {
+                                arc[i2].n = arc[ks].n;
+                            }
+                        }
+                    }
+                    let mut e1: Vec<P2> = arc
+                        .iter()
+                        .map(|q| {
+                            let u = jmin(1.0, jmax(0.0, (lg.d0 + lg.len * q.t - l0) / lring));
+                            let m = dl + a * (1.0 - hs / h + (hs / h) * u) + k * w;
+                            [q.p[0] + sg * q.n[0] * m, q.p[1] + sg * q.n[1] * m]
+                        })
+                        .collect();
+                    let mut e2: Vec<P2> = e1.iter().enumerate().map(|(i2, e)| [e[0] + sg * arc[i2].n[0] * w, e[1] + sg * arc[i2].n[1] * w]).collect();
+                    let mut kc: i64 = -1;
+                    if cv {
+                        let n = arc.len();
+                        let ext = 2.5 * w + a + 4.0;
+                        let post: Vec<ArcP> = if !zig { ring_arc(&rr.r, &rr.c, lg.s0 + lg.dir * lg.len, ext, lg.dir, 1.5).into_iter().skip(1).collect() } else { Vec::new() };
+                        let ue = jmin(1.0, jmax(0.0, (lg.d0 + lg.len - l0) / lring));
+                        let me = dl + a * (1.0 - hs / h + (hs / h) * ue) + k * w;
+                        let mut f1: Vec<P2> = e1.clone();
+                        f1.extend(post.iter().map(|q| [q.p[0] + sg * q.n[0] * me, q.p[1] + sg * q.n[1] * me]));
+                        let mut f2: Vec<P2> = e2.clone();
+                        f2.extend(post.iter().map(|q| [q.p[0] + sg * q.n[0] * (me + w), q.p[1] + sg * q.n[1] * (me + w)]));
+                        let mut np = 0usize;
+                        if rm.act && npl.is_empty() {
+                            let t = [-arc[0].n[1] * lg.dir, arc[0].n[0] * lg.dir];
+                            let j = (n - 1).min(2);
+                            let d = (arc[j].p[0] - arc[0].p[0]) * t[0] + (arc[j].p[1] - arc[0].p[1]) * t[1];
+                            let f = if d >= 0.0 { 1.0 } else { -1.0 };
+                            let p0 = pt;
+                            let q0 = match &rm.pt2 {
+                                Some(v) => [v[0], v[1]],
+                                None => [p0[0] + sg * arc[0].n[0] * w, p0[1] + sg * arc[0].n[1] * w],
+                            };
+                            f1.insert(0, [p0[0] - t[0] * f * ext, p0[1] - t[1] * f * ext]);
+                            f2.insert(0, [q0[0] - t[0] * f * ext, q0[1] - t[1] * f * ext]);
+                            np = 1;
+                        }
+                        let r1 = f1.clone();
+                        let r2 = f2.clone();
+                        de_loop(&mut f1, true);
+                        de_loop(&mut f2, true);
+                        for i2 in 0..n {
+                            let (x, y) = (f1[i2 + np], f2[i2 + np]);
+                            if kc < 0 && (hypot(x[0] - r1[i2 + np][0], x[1] - r1[i2 + np][1]) > 1e-6 || hypot(y[0] - r2[i2 + np][0], y[1] - r2[i2 + np][1]) > 1e-6) {
+                                kc = i2 as i64;
+                            }
+                            e1[i2] = x;
+                            e2[i2] = y;
+                        }
+                    }
+                    let e2d: Vec<P2> = e2.clone();
+                    let mut bw: Option<Vec<f64>> = None;
+                    let mut g0 = 0.0;
+                    let mut gn: Option<P2> = None;
+                    if rm.act && npl.is_empty() {
+                        let mut lb = jmin(25.0, lg.len / 2.0);
+                        if miter {
+                            let mut ac = 0.0;
+                            for i2 in 1..arc.len() {
+                                ac += hypot(arc[i2].p[0] - arc[i2 - 1].p[0], arc[i2].p[1] - arc[i2 - 1].p[1]);
+                                if arc[i2].n[0] * arc[i2 - 1].n[0] + arc[i2].n[1] * arc[i2 - 1].n[1] < 0.906 {
+                                    lb = jmax(8.0, jmin(lb, ac - 1.0));
+                                    break;
+                                }
+                                if ac > lb {
+                                    break;
+                                }
+                            }
+                        }
+                        let mut no_bl = false;
+                        if kc >= 0 {
+                            let mut sc = 0.0;
+                            for i2 in 1..=(kc as usize) {
+                                sc += hypot(arc[i2].p[0] - arc[i2 - 1].p[0], arc[i2].p[1] - arc[i2 - 1].p[1]);
+                            }
+                            if sc < lb + 1.0 {
+                                lb = sc - 0.5;
+                                if lb < 1.5 {
+                                    no_bl = true;
+                                }
+                            }
+                        }
+                        let mut acc = 0.0;
+                        let p0 = pt;
+                        let q0: Option<P2> = rm.pt2.as_ref().map(|v| [v[0], v[1]]);
+                        if !no_bl {
+                            let mut bwv = vec![1.0; e1.len()];
+                            for i2 in 0..e1.len() {
+                                if i2 > 0 {
+                                    acc += hypot(arc[i2].p[0] - arc[i2 - 1].p[0], arc[i2].p[1] - arc[i2 - 1].p[1]);
+                                }
+                                let t = jmin(1.0, acc / lb);
+                                let wt = 0.5 - 0.5 * super::js_cos(PI * t);
+                                bwv[i2] = wt;
+                                if t >= 1.0 && gn.is_none() {
+                                    let g = [sg * arc[i2].n[0], sg * arc[i2].n[1]];
+                                    gn = Some(g);
+                                    let qq = q0.unwrap_or([p0[0] + g[0] * w, p0[1] + g[1] * w]);
+                                    g0 = jmax(0.0, jmin(3.0 * w, (e2d[i2][0] - qq[0]) * g[0] + (e2d[i2][1] - qq[1]) * g[1]));
+                                }
+                                e1[i2] = [p0[0] + (e1[i2][0] - p0[0]) * wt, p0[1] + (e1[i2][1] - p0[1]) * wt];
+                                let (mut dx, mut dy) = (sg * arc[i2].n[0], sg * arc[i2].n[1]);
+                                if let Some(q0) = q0 {
+                                    let l0_ = or(hypot(q0[0] - p0[0], q0[1] - p0[1]), 1.0);
+                                    dx = ((q0[0] - p0[0]) / l0_) * (1.0 - wt) + dx * wt;
+                                    dy = ((q0[1] - p0[1]) / l0_) * (1.0 - wt) + dy * wt;
+                                    let l = or(hypot(dx, dy), 1.0);
+                                    dx /= l;
+                                    dy /= l;
+                                }
+                                e2[i2] = [e1[i2][0] + dx * w, e1[i2][1] + dy * w];
+                                if t >= 1.0 {
+                                    break;
+                                }
+                            }
+                            bw = Some(bwv);
+                        }
+                    }
+                    let c: Vec<P2> = e1.iter().enumerate().map(|(i2, e)| [(e[0] + e2[i2][0]) / 2.0, (e[1] + e2[i2][1]) / 2.0]).collect();
+                    let mut cl = vec![0.0];
+                    for i2 in 1..c.len() {
+                        cl.push(cl[i2 - 1] + hypot(c[i2][0] - c[i2 - 1][0], c[i2][1] - c[i2 - 1][1]));
+                    }
+                    let tot = cl[cl.len() - 1];
+                    npl.push(Pl { lg: lg.clone(), arc, e1, e2, e2d, bw, g0, cl, c0: lc, s0x: f64::NAN });
+                    lc += tot;
+                }
+                legs = Some(lg_all);
+                pl = npl;
+                let need = lr0 + l0;
+                if lc >= need - jmin(1.0, 0.05 * lr0) || lc < 1.0 {
+                    break;
+                }
+                lring *= need / lc;
+            }
+            let mut bad = false;
+            if !brb.is_empty() {
+                'luar: for o in &pl {
+                    if zig && o.lg.k == 0 {
+                        continue;
+                    }
+                    let mut i2 = 0;
+                    while i2 < o.e1.len() && !bad {
+                        let c = [(o.e1[i2][0] + o.e2[i2][0]) / 2.0, (o.e1[i2][1] + o.e2[i2][1]) / 2.0];
+                        if hypot(c[0] - pt[0], c[1] - pt[1]) < 3.0 * w {
+                            i2 += 2;
+                            continue;
+                        }
+                        if brb.iter().any(|r| in_poly(c, r)) {
+                            bad = true;
+                        }
+                        i2 += 2;
+                    }
+                    if bad {
+                        break 'luar;
+                    }
+                }
+            }
+            let mut why: String = "tidak ada ruang tanpa menumpuk jalan di atasnya".into();
+            // foldBad hanya dari uji `tight` / `fold2` yang tidak aktif di desain biasa
+            let fold_bad = false;
+            if !bad && !up && pl.iter().any(|o| o.lg.k >= 1) {
+                let inn: Vec<Vec<P2>> = kl.c_off(p_st, 1.5).iter().filter(|q| c_area(q) > 0.0).map(|q| kl.ring_of(q)).collect();
+                let (mut n_out, mut _n_all) = (0, 0);
+                for o in &pl {
+                    if o.lg.k < 1 {
+                        continue;
+                    }
+                    for i2 in 0..o.e2.len() {
+                        _n_all += 1;
+                        if !inn.iter().any(|r| in_poly(o.e2[i2], r)) || !inn.iter().any(|r| in_poly(o.e1[i2], r)) {
+                            n_out += 1;
+                        }
+                    }
+                }
+                if n_out > 1 {
+                    bad = true;
+                    why = "bench terlalu sempit untuk dua lajur jalan di tikungan balik (switchback)".into();
+                }
+            }
+            if !bad {
+                for o in &pl {
+                    let mut ix = vec![0usize];
+                    for i2 in 1..o.cl.len() {
+                        if o.cl[i2] - o.cl[ix[ix.len() - 1]] >= 4.0 || i2 == o.cl.len() - 1 {
+                            ix.push(i2);
+                        }
+                    }
+                    let (mut turn, mut pa, mut rev, mut tot, mut sp, mut sn): (f64, Option<f64>, f64, f64, f64, f64) = (0.0, None, 0.0, 0.0, 0.0, 0.0);
+                    for q in 0..ix.len() - 1 {
+                        let (i2, j2) = (ix[q], ix[q + 1]);
+                        let ax = o.e1[j2][0] - o.e1[i2][0];
+                        let ay = o.e1[j2][1] - o.e1[i2][1];
+                        let bx = o.e2[i2][0] - o.e1[i2][0];
+                        let by = o.e2[i2][1] - o.e1[i2][1];
+                        let cx = o.e2[j2][0] - o.e2[i2][0];
+                        let cy = o.e2[j2][1] - o.e2[i2][1];
+                        let lm = hypot(ax + cx, ay + cy) / 2.0;
+                        tot += lm;
+                        let sgn = (ax + cx) * by - (ay + cy) * bx;
+                        if sgn > 0.0 {
+                            sp += lm;
+                        } else if sgn < 0.0 {
+                            sn += lm;
+                        }
+                        if hypot(ax, ay) > 1.0 && hypot(cx, cy) > 1.0 && ax * cx + ay * cy < 0.0 {
+                            rev += lm;
+                        }
+                        if lm > 1.0 {
+                            let an = crate::jsmath::atan2(ay + cy, ax + cx);
+                            if let Some(pa) = pa {
+                                let mut da = an - pa;
+                                while da > PI {
+                                    da -= 2.0 * PI;
+                                }
+                                while da < -PI {
+                                    da += 2.0 * PI;
+                                }
+                                turn += da.abs();
+                            }
+                            pa = Some(an);
+                        }
+                    }
+                    rev += jmin(sp, sn);
+                    // tight (hanya front bulanan / __TIGHTALL) & fold2 (rFold / __REVTIGHT, mati) tidak aktif
+                    if rev > jmax(12.0, 0.35 * tot) || (zig && turn > 1.6 * PI) {
+                        bad = true;
+                        why = "bench terlalu sempit / berliku untuk ruas jalan berikutnya".into();
+                        break;
+                    }
+                }
+                if !bad && !pl.is_empty() {
+                    let lo = &pl[pl.len() - 1];
+                    let lt = lo.c0 + lo.cl[lo.cl.len() - 1];
+                    if lt < 0.85 * (lr0 + l0) {
+                        bad = true;
+                        why = "keliling bench terlalu pendek untuk ruas jalan berikutnya".into();
+                    }
+                }
+            }
+            if !bad {
+                break;
+            }
+            if !zig {
+                if rm_in.alt.is_none_or(|v| v == 0) {
+                    let alt = if !rm_in.act {
+                        let mut x = rm_in.clone();
+                        x.dir = -x.dir;
+                        x.alt = Some(1);
+                        Some(x)
+                    } else if fold_bad && rm_in.pt2.is_some() {
+                        let mut x = rm_in.clone();
+                        let v = rm_in.pt2.as_ref().unwrap();
+                        x.sb_prev = true;
+                        x.pt = Some([v[0], v[1]]);
+                        x.dir = -x.dir;
+                        x.alt = Some(1);
+                        Some(x)
+                    } else {
+                        None
+                    };
+                    if let Some(alt) = alt {
+                        let mut r2 = self.down_ramp(p_st, &alt, p, zig0, z, z0, up, oo)?;
+                        if !r2.rm.ended || !r2.roads.is_empty() {
+                            r2.rm.alt = Some(0);
+                            if rm_in.act && !r2.roads.is_empty() {
+                                r2.warn.push(format!(
+                                    "ℹ Jalan {} berbalik arah (switchback) di RL {} karena tikungan di depannya terlalu sempit untuk lebar jalan.",
+                                    rm.nm,
+                                    klip::f1(z)
+                                ));
+                            }
+                            return Ok(r2);
+                        }
+                    }
+                }
+                out.warn.push(format!("Jalan {} berakhir di RL {} ({}).", rm.nm, klip::f1(z), why));
+                rm.ended = true;
+                rm.alt = Some(0);
+                out.rm = rm;
+                return Ok(out);
+            }
+            zig = false;
+            let _ = tries;
+        }
+        let legs = legs.unwrap();
+        let ltot = if pl.is_empty() { 1.0 } else { pl[pl.len() - 1].c0 + pl[pl.len() - 1].cl[pl[pl.len() - 1].cl.len() - 1] };
+        let lgr = jmax(jmax(1.0, ltot - l0), 0.97 * lr0);
+        let mut bku = 0.0;
+        if let Some((zref, _)) = oo
+            && rm_in.act
+        {
+            let pb = self.p_b(p, z);
+            if Mesin::is_berm(z, zref, &pb) {
+                bku = or(pb.b, 0.0);
+            }
+        }
+        let mut end: Option<P3> = None;
+        let mut end2: Option<P3> = None;
+        let mut sbp: Vec<P3> = Vec::new();
+        let tag = rm.nm.clone();
+        let mut band: Paths = Vec::new();
+        // naik: jalan selesai begitu badan jalan mencapai permukaan topografi
+        let mut exit_at: Option<(usize, usize, P2, f64)> = None;
+        if up && self.ada_topo() && !pl.is_empty() {
+            let zf = |o: &Pl, i2: usize| z + h * jmin(1.0, jmax(0.0, (o.c0 + o.cl[i2] - l0) / lgr));
+            'cari: for (li, o) in pl.iter().enumerate() {
+                for i2 in 0..o.e1.len() {
+                    let c = [(o.e1[i2][0] + o.e2[i2][0]) / 2.0, (o.e1[i2][1] + o.e2[i2][1]) / 2.0];
+                    let tz = self.topo_z(c[0], c[1]);
+                    if tz.is_finite() && zf(o, i2) >= tz - 0.25 {
+                        exit_at = Some((li, i2, c, zf(o, i2)));
+                        break 'cari;
+                    }
+                }
+            }
+            if let Some((li, i2, c, ze)) = exit_at {
+                if li == 0 && i2 < 2 {
+                    if rm.act {
+                        out.warn.push(format!("ℹ Jalan {} keluar ke permukaan di RL {} (ujung atas jalan bertemu topografi).", rm.nm, klip::f1(ze)));
+                    } else {
+                        out.warn.push(format!(
+                            "ℹ Jalan {} tidak diperlukan: titik awal jalan di lantai RL {} sudah di permukaan topografi (lantai terbuka ke lereng).",
+                            rm.nm,
+                            klip::f1(z)
+                        ));
+                    }
+                    rm.ended = true;
+                    rm.exit = Some([c[0], c[1], ze]);
+                    out.rm = rm;
+                    return Ok(out);
+                }
+                pl.truncate(li + 1);
+                let o = &mut pl[li];
+                let n = i2 + 1;
+                o.arc.truncate(n);
+                o.e1.truncate(n);
+                o.e2.truncate(n);
+                o.e2d.truncate(n);
+                if let Some(b) = o.bw.as_mut() {
+                    b.truncate(n);
+                }
+                o.cl.truncate(n);
+                out.warn.push(format!("ℹ Jalan {} keluar ke permukaan di RL {} (ujung atas jalan bertemu topografi).", rm.nm, klip::f1(ze)));
+            }
+        }
+        let npl = pl.len();
+        for (oi, o) in pl.iter_mut().enumerate() {
+            let k = o.lg.k as f64;
+            let (c0, lg_dir) = (o.c0, o.lg.dir);
+            let cl = o.cl.clone();
+            let zz = |i2: usize| {
+                if up { z + h * jmin(1.0, jmax(0.0, (c0 + cl[i2] - l0) / lgr)) } else { zs - hs * jmin(1.0, jmax(0.0, (c0 + cl[i2] - l0) / lgr)) }
+            };
+            let e1z: Vec<P3> = o.e1.iter().enumerate().map(|(i2, e)| [e[0], e[1], zz(i2)]).collect();
+            let e2: Vec<P3> = o.e2.iter().enumerate().map(|(i2, e)| [e[0], e[1], zz(i2)]).collect();
+            if bku > 0.0 {
+                let (q, e) = (o.arc[0], o.e2[0]);
+                o.s0x = (e[0] - q.p[0]) * sg * q.n[0] + (e[1] - q.p[1]) * sg * q.n[1] + bku + a + 0.3;
+            }
+            let arc = &o.arc;
+            let inn: Vec<P2> = o.e1.iter().enumerate().map(|(i2, e)| [e[0] - sg * arc[i2].n[0] * a * 0.6, e[1] - sg * arc[i2].n[1] * a * 0.6]).collect();
+            let mut outr: Vec<P2> = e2
+                .iter()
+                .enumerate()
+                .map(|(i2, e)| {
+                    let u = (z - zz(i2)).abs() / h;
+                    let d = a * (1.0 - u) + 0.3;
+                    if bku > 0.0 && o.s0x.is_finite() {
+                        let q = arc[i2];
+                        let se = (e[0] - q.p[0]) * sg * q.n[0] + (e[1] - q.p[1]) * sg * q.n[1] + d;
+                        let srk = dl + a + (k + 1.0) * w + 0.3;
+                        let tg = o.s0x + (srk - o.s0x) * u;
+                        let wt = o.bw.as_ref().map(|b| b[i2]).unwrap_or(1.0);
+                        let g = jmin(bku, or(o.g0, 0.0));
+                        let cap = jmax(g * (1.0 - wt), (bku - g) * (1.0 - u)) + 0.25;
+                        let ex = jmin(cap, jmax(0.0, tg - se));
+                        return [e[0] + sg * q.n[0] * (d + ex), e[1] + sg * q.n[1] * (d + ex)];
+                    }
+                    [e[0] + sg * arc[i2].n[0] * d, e[1] + sg * arc[i2].n[1] * d]
+                })
+                .collect();
+            outr.reverse();
+            let mut bq: Vec<P2> = inn;
+            bq.extend(outr);
+            if !up && oo.is_some_and(|x| x.1) && !rm_in.act && oi == 0 && o.e1.len() > 2 {
+                let e1 = &o.e1;
+                let j = (e1.len() - 1).min(4);
+                let (mut tx, mut ty) = (e1[j][0] - e1[0][0], e1[j][1] - e1[0][1]);
+                let l = or(hypot(tx, ty), 1.0);
+                let bk = a + 0.3;
+                tx *= bk / l;
+                ty *= bk / l;
+                let (f, gq) = (bq[0], bq[bq.len() - 1]);
+                bq.insert(0, [f[0] - tx, f[1] - ty]);
+                bq.push([gq[0] - tx, gq[1] - ty]);
+            }
+            let bp = kl.to_c(&bq);
+            out.add.push(bp.clone());
+            band.push(bp);
+            end = Some(e1z[e1z.len() - 1]);
+            end2 = Some(e2[e2.len() - 1]);
+            out.roads.push(Road { inn: e2, out: e1z, tag: Some(tag.clone()) });
+            if oi != npl - 1 {
+                let q = o.arc[o.arc.len() - 1];
+                let e = o.e1[o.e1.len() - 1];
+                let cx = e[0] + sg * q.n[0] * w;
+                let cy = e[1] + sg * q.n[1] * w;
+                let t0 = [lg_dir * -q.n[1], lg_dir * q.n[0]];
+                let mut cir: Vec<P2> = Vec::new();
+                if self.rd_join() == Sudut::Miter {
+                    let rr_ = w * 1.05;
+                    for (e, f) in [(0.0, -1.0), (1.0, -1.0), (1.0, 1.0), (0.0, 1.0)] {
+                        cir.push([cx + (t0[0] * e + q.n[0] * f) * rr_, cy + (t0[1] * e + q.n[1] * f) * rr_]);
+                    }
+                } else {
+                    for i2 in 0..=16 {
+                        let t = -PI / 2.0 + (PI * i2 as f64) / 16.0;
+                        let (ca, sa) = (super::js_cos(t), super::js_sin(t));
+                        cir.push([cx + (t0[0] * ca + q.n[0] * sa) * w * 1.05, cy + (t0[1] * ca + q.n[1] * sa) * w * 1.05]);
+                    }
+                }
+                out.add.push(kl.to_c(&cir));
+                sbp.push([cx, cy, zz(o.e1.len() - 1)]);
+            }
+        }
+        let mut rf = rm.ref_;
+        if rf.is_none() && !pl.is_empty() {
+            let t = tan_at(&rr.r, &rr.c, pl[0].lg.s0, 6.0);
+            rf = Some([t[0] * pl[0].lg.dir, t[1] * pl[0].lg.dir]);
+        }
+        let run = match pl.last() {
+            None => rm.run0(),
+            Some(lo) if pl.len() > 1 => lo.cl[lo.cl.len() - 1],
+            Some(lo) => rm.run0() + lo.cl[lo.cl.len() - 1],
+        };
+        let union = |x: &Paths| kl.c_bool(&orient_all(x), &Vec::new(), ClipType::Union);
+        let ball = if !band.is_empty() {
+            match rm.band_all.as_ref().filter(|b| !b.is_empty()) {
+                Some(b) => kl.c_union(b, &orient_all(&band)),
+                None => union(&band),
+            }
+        } else {
+            rm.band_all.clone().unwrap_or_default()
+        };
+        let sb_v = match pl.last() {
+            Some(lo) if lo.e1.len() >= 2 => {
+                let (a1, a2) = (lo.e1[lo.e1.len() - 2], lo.e1[lo.e1.len() - 1]);
+                let l = or(hypot(a2[0] - a1[0], a2[1] - a1[1]), 1.0);
+                Some([(a2[0] - a1[0]) / l, (a2[1] - a1[1]) / l])
+            }
+            _ => None,
+        };
+        let mut nrm = rm.clone();
+        nrm.run = run;
+        nrm.band_all = Some(ball);
+        nrm.band = if !band.is_empty() { Some(union(&band)) } else { rm.band.clone() };
+        nrm.act = true;
+        nrm.ref_ = rf;
+        nrm.pt = match (end, end2) {
+            (Some(_), Some(e2)) if rm.sb_end => Some([e2[0], e2[1]]),
+            (Some(e), _) => Some([e[0], e[1]]),
+            _ => rm.pt,
+        };
+        nrm.pt2 = end2.map(|v| v.to_vec());
+        nrm.dir = legs.d * if rm.sb_end { -1.0 } else { 1.0 };
+        nrm.sb_prev = rm.sb_end;
+        nrm.sb_o = match (end, end2) {
+            (Some(e), Some(e2)) => Some([(e[0] + e2[0]) / 2.0, (e[1] + e2[1]) / 2.0]),
+            _ => None,
+        };
+        nrm.sb_v = sb_v;
+        nrm.sb_end = false;
+        nrm.first = Some(false);
+        nrm.legs = Some(pl.len());
+        nrm.sbp = Some(sbp);
+        if let Some((_, _, c, ze)) = exit_at {
+            nrm.ended = true;
+            nrm.exit = Some([c[0], c[1], ze]);
+        }
+        out.rm = nrm;
+        Ok(out)
+    }
+
+    /// `clipRoads(roads,P)`: titik jalan di luar P (+0,5 m) dibuang; potongan ≤ 2 titik hilang
+    pub(crate) fn clip_roads(&self, roads: &[Road], p: &Paths) -> Vec<Road> {
+        if roads.is_empty() {
+            return Vec::new();
+        }
+        let kl = &self.kl;
+        let rings: Vec<Vec<P2>> = kl.c_off(p, 0.5).iter().filter(|r| c_area(r) > 0.0).map(|r| kl.ring_of(r)).collect();
+        let inn = |q: &P3| rings.iter().any(|r| in_poly([q[0], q[1]], r));
+        let mut o = Vec::new();
+        for rd in roads {
+            let (mut a, mut b): (Vec<P3>, Vec<P3>) = (Vec::new(), Vec::new());
+            for i in 0..rd.inn.len() {
+                if inn(&rd.inn[i]) && inn(&rd.out[i]) {
+                    a.push(rd.inn[i]);
+                    b.push(rd.out[i]);
+                } else {
+                    if a.len() > 2 {
+                        o.push(Road { inn: std::mem::take(&mut a), out: std::mem::take(&mut b), tag: None });
+                    }
+                    a.clear();
+                    b.clear();
+                }
+            }
+            if a.len() > 2 {
+                o.push(Road { inn: a, out: b, tag: None });
+            }
+        }
+        o
+    }
+
+    /// `rampEnd(roads,nr,toe,a,W,z0,warn)` (turun): ujung jalan harus dekat lantai bench ini
+    pub(crate) fn ramp_end(&self, roads: &[Road], nr: &[Ramp], toe: &Paths, a: f64, w: f64, z0: f64, warn: &mut Vec<String>) -> Result<(), String> {
+        if !roads.iter().any(|r| r.tag.is_some()) {
+            return Ok(());
+        }
+        let kl = &self.kl;
+        let g: Vec<Vec<P2>> = kl.c_off(toe, a + 3.0 * w + 2.0).iter().filter(|r| c_area(r) > 0.0).map(|r| kl.ring_of(r)).collect();
+        for rm in nr {
+            if !rm.act || rm.ended {
+                continue;
+            }
+            let mine: Vec<&Road> = roads.iter().filter(|r| r.tag.as_deref() == Some(rm.nm.as_str())).collect();
+            let Some(last) = mine.last() else { continue };
+            let q = last.out[last.out.len() - 1];
+            if !g.iter().any(|r| in_poly([q[0], q[1]], r)) {
+                let _ = (z0, &warn);
+                return Err("belum diport: rampEnd ujung jalan jauh dari lantai".into());
+            }
+        }
+        Ok(())
+    }
+
+    /// `areaStart(BASE)` → (pt, strike)
+    pub(crate) fn area_start(&self, base_p: &Paths) -> Option<(P2, P2)> {
+        let mut br: Option<&crate::clipper::Path> = None;
+        let mut ba = 0.0;
+        for r in base_p {
+            let a = c_area(r).abs();
+            if a > ba {
+                ba = a;
+                br = Some(r);
+            }
+        }
+        let br = br?;
+        let r = self.kl.ring_of(br);
+        let b = &self.k.base;
+        if b.mode == "topo" {
+            return None; // pintu masuk otomatis mode topo (tahap 8e)
+        }
+        let q: P2 = if b.kind == "line" {
+            b.src[0]
+        } else {
+            let (mut cx, mut cy) = (0.0, 0.0);
+            for p in &r {
+                cx += p[0];
+                cy += p[1];
+            }
+            cx /= r.len() as f64;
+            cy /= r.len() as f64;
+            let mut bd = -1.0;
+            let mut q = r[0];
+            for p in &r {
+                let d = hypot(p[0] - cx, p[1] - cy);
+                if d > bd {
+                    bd = d;
+                    q = *p;
+                }
+            }
+            q
+        };
+        let c = ring_cum(&r);
+        let (s, _) = ring_near(&r, &c, q);
+        let strike = if b.kind == "line" { pca_dir(&b.src) } else { pca_dir(&r) };
+        Some((ring_at(&r, &c, s).0, strike))
+    }
+
+    /// `rampsInit()` untuk satu area (tanpa titik masuk tarikan `rs`/`rv`, tanpa jalan berikutnya `rx`)
+    pub(crate) fn ramps_init(&self, base_p: &Paths) -> Vec<Ramp> {
+        if !self.k.ron {
+            return Vec::new();
+        }
+        let Some((pt, strike)) = self.area_start(base_p) else { return Vec::new() };
+        let mut rm = Ramp::baru("A");
+        rm.z0 = if self.k.base.mode == "bot" { self.area_z() } else { f64::NAN };
+        rm.pt = Some(pt);
+        rm.strike = Some(strike);
+        rm.dir = self.k.rdir;
+        vec![rm]
+    }
+}
+
+/// satu ruas jalan sementara (`pl` di downRamp)
+#[derive(Clone)]
+pub(crate) struct Pl {
+    pub lg: Leg,
+    pub arc: Vec<ArcP>,
+    pub e1: Vec<P2>,
+    pub e2: Vec<P2>,
+    pub e2d: Vec<P2>,
+    pub bw: Option<Vec<f64>>,
+    pub g0: f64,
+    pub cl: Vec<f64>,
+    pub c0: f64,
+    /// `o.S0`
+    pub s0x: f64,
+}
+
+// ------------------------------------------------------------------ benchStep / genUp / genDown dengan jalan
+
+/// keadaan langkah bench (`st`): up = naik, p = toe (naik) / crest (turun) pada RL z, k = bayangan jalan `K` (turun)
+#[derive(Clone)]
+pub(crate) struct St {
+    pub up: bool,
+    pub p: Poli,
+    pub z: f64,
+    pub k: Option<Poli>,
+}
+
+/// jepit ke cangkang (`clamp(P,z,kind)`; kind 'T' = toe → `true`)
+pub(crate) type Jepit<'b> = &'b dyn Fn(&Poli, f64, bool) -> Poli;
+
+/// opsi `o` benchStep / genUp / genDown yang dipakai Desain baru & jalan ke dalam
+#[derive(Clone, Copy)]
+pub(crate) struct OpsiBs<'b> {
+    pub zref: f64,
+    pub zmax: f64,
+    pub zmin: f64,
+    pub clamp: Option<Jepit<'b>>,
+    pub inward: bool,
+    pub no_k: bool,
+}
+
+pub(crate) struct HasilBs {
+    pub bench: Option<BenchK>,
+    pub next: Option<St>,
+    pub ramps: Vec<Ramp>,
+    pub warn: Vec<String>,
+    pub stop: Option<&'static str>,
+}
+
+pub(crate) struct HasilGen {
+    pub b: Vec<BenchK>,
+    pub warn: Vec<String>,
+    /// `B._rg` (tangga jalan diratakan): [e0, s0, gg%]
+    pub rg: Vec<[f64; 3]>,
+    pub floor: Option<(f64, Poli)>,
+    pub ramps: Vec<Ramp>,
+}
+
+/// `w.replace(/RL [\d.]+/,'')`
+fn hapus_rl(w: &str) -> String {
+    let b = w.as_bytes();
+    for i in 0..b.len() {
+        if b[i..].starts_with(b"RL ") {
+            let mut j = i + 3;
+            while j < b.len() && (b[j].is_ascii_digit() || b[j] == b'.') {
+                j += 1;
+            }
+            if j > i + 3 {
+                return format!("{}{}", &w[..i], &w[j..]);
+            }
+        }
+    }
+    w.to_string()
+}
+fn tambah_warn(warn: &mut Vec<String>, baru: &[String]) {
+    for w in baru {
+        let k = hapus_rl(w);
+        if !warn.iter().any(|x| hapus_rl(x) == k) {
+            warn.push(w.clone());
+        }
+    }
+}
+
+impl<'a> Mesin<'a> {
+    /// `benchStep(st,ramps,o)` (tanpa staging: tanpa adopsi jalan final FA_, tanpa `o.lim` / `o.brk` / `o.proj`)
+    pub(crate) fn bench_step_j(&self, st: &St, ramps: &[Ramp], o: &OpsiBs) -> Result<HasilBs, String> {
+        let kl = &self.kl;
+        let (up, z) = (st.up, st.z);
+        let p = self.prm_at(if up { z + 0.01 } else { z - 0.01 });
+        let (a, h) = (p.a, p.h);
+        let (w, _) = self.ramp_wg();
+        let zig = true; // rpat bawaan "Lurus + switchback"
+        let mut warn: Vec<String> = Vec::new();
+        let (z0, z1) = if up { (z, z + h) } else { (z - h, z) };
+        let main = self.off_s(&st.p, if up { 1.0 } else { -1.0 }, z, true, &p);
+        if main.is_empty() {
+            return Ok(HasilBs { bench: None, next: None, ramps: Vec::new(), warn, stop: Some("habis") });
+        }
+        if !up && self.k.base.mode == "top" {
+            return Err("belum diport: smBelow (mode puncak pit)".into());
+        }
+        let mut add: Paths = Vec::new();
+        let mut roads: Vec<Road> = Vec::new();
+        let mut nr: Vec<Ramp> = Vec::new();
+        for rm in ramps {
+            if !rm.on || (rm.z0.is_finite() && rm.z0 > z + 0.01) {
+                nr.push(rm.clone());
+                continue;
+            }
+            if rm.free {
+                return Err("belum diport: jalan bebas (rpat free)".into());
+            }
+            let oo = Some((o.zref, o.inward));
+            let d = if up { self.down_ramp(&st.p, rm, &p, zig, z0, z1, true, oo)? } else { self.down_ramp(&st.p, rm, &p, zig, z, z0, false, oo)? };
+            add.extend(d.add);
+            roads.extend(d.roads);
+            nr.push(d.rm);
+            warn.extend(d.warn);
+        }
+        let psm = {
+            let v = self.k.num("psm");
+            if v.is_nan() { 0.0 } else { v }
+        };
+        if up {
+            let mut crest: Poli = if !add.is_empty() { self.tidy(&Rc::new(kl.c_union(&main, &orient_all(&add)))) } else { main };
+            crest = self.topo_fit(&crest, z1);
+            crest = self.in_topo(&crest, z1, &mut warn);
+            if crest.is_empty() {
+                return Ok(HasilBs { bench: None, next: None, ramps: nr, warn, stop: Some("topo") });
+            }
+            if o.clamp.is_some() {
+                return Err("belum diport: jepit pit final saat naik (staging)".into());
+            }
+            let berm = Mesin::is_berm(z1, o.zref, &self.p_b(&p, z1));
+            let rd = self.clip_roads(&roads, &kl.c_off(&crest, jmax(1.0, psm) + 1.0));
+            let nt = if berm { self.off_s(&crest, 1.0, z1, false, &p) } else { crest.clone() };
+            let bench = BenchK { zt: z0, zc: z1, toe: st.p.clone(), crest, berm, a: p.aa, toe0: None, roads: rd };
+            Ok(HasilBs { bench: Some(bench), next: Some(St { up, p: nt, z: z1, k: None }), ramps: nr, warn, stop: None })
+        } else {
+            let f = self.pn_f();
+            let fa = jmax(0.0, or(self.k.num("pFA"), 0.0));
+            let mut toe: Poli = if !add.is_empty() { self.tidy(&Rc::new(kl.c_diff(&main, &orient_all(&add)))) } else { main };
+            toe = self.topo_fit(&toe, z0);
+            if let Some(cl) = o.clamp {
+                toe = cl(&toe, z0, true);
+                if !add.is_empty() {
+                    toe = Rc::new(kl.c_diff(&toe, &orient_all(&add)));
+                }
+                if let Some(kk) = st.k.as_ref().filter(|x| !x.is_empty())
+                    && !o.no_k
+                {
+                    toe = Rc::new(kl.c_diff(&toe, &kl.c_off(kk, a)));
+                }
+            }
+            let mut keep: Paths = Vec::new();
+            for r in toe.iter() {
+                if c_area(r).abs() < 1.0 {
+                    continue;
+                }
+                if (f <= 0.0 || !kl.c_off(&vec![r.clone()], -f / 2.0 + 0.01).is_empty()) && c_area(r).abs() >= fa {
+                    keep.push(r.clone());
+                }
+            }
+            if keep.is_empty() {
+                return Ok(HasilBs { bench: None, next: None, ramps: nr, warn, stop: Some("lantai") });
+            }
+            self.ramp_end(&roads, &nr, &keep, a, w, z0, &mut warn)?;
+            if keep.len() < toe.len() {
+                warn.push(format!("RL {}: sebagian lantai lebih sempit dari {} m / luas < {} m² dihentikan.", klip::js_angka(z0), klip::js_angka(f), klip::js_angka(fa)));
+            }
+            let toe: Poli = Rc::new(keep);
+            let berm = Mesin::is_berm(z0, o.zref, &self.p_b(&p, z0));
+            let mut kn: Paths = match st.k.as_ref().filter(|x| !x.is_empty()) {
+                Some(kk) => kl.c_off(kk, a + if berm { self.p_b(&p, z0).b } else { 0.0 }),
+                None => Vec::new(),
+            };
+            if !add.is_empty() {
+                kn = if !kn.is_empty() { kl.c_union(&kn, &orient_all(&add)) } else { kl.c_bool(&orient_all(&add), &Vec::new(), ClipType::Union) };
+            }
+            let rd = self.clip_roads(&roads, &kl.c_off(&st.p, or(self.p_b(&p, z1 + 0.01).b, 0.0) + p.a + 3.0));
+            let mut nc: Poli = if berm { self.off_s(&toe, -1.0, z0, false, &p) } else { toe.clone() };
+            if let Some(cl) = o.clamp
+                && berm
+            {
+                nc = cl(&nc, z0, false);
+            }
+            if !kn.is_empty() && !nc.is_empty() && o.clamp.is_some() && !o.no_k {
+                nc = Rc::new(kl.c_diff(&nc, &kn));
+            }
+            if !nc.is_empty() && !st.p.is_empty() {
+                nc = Rc::new(kl.c_inter(&nc, &st.p));
+            }
+            let mut stop = None;
+            if nc.is_empty() || (f > 0.0 && kl.c_off(&nc, -f / 2.0 + 0.01).is_empty()) || nc.iter().fold(0.0, |s, r| s + jmax(0.0, c_area(r))) < fa {
+                stop = Some("lantai");
+            }
+            let bench = BenchK { zt: z0, zc: z1, toe: toe.clone(), crest: st.p.clone(), berm, a: p.aa, toe0: None, roads: rd };
+            Ok(HasilBs { bench: Some(bench), next: Some(St { up, p: nc, z: z0, k: Some(Rc::new(kn)) }), ramps: nr, warn, stop })
+        }
+    }
+
+    /// `genUp(P0,z0,o)` (inti, tanpa pembungkus a92 / a26) + regrade tangga jalan + potong taji
+    pub(crate) fn gen_up_j(&self, p0: Poli, z0: f64, ramps0: Vec<Ramp>, o: &OpsiBs, kait: &mut dyn FnMut(&St, &[Ramp], &HasilBs)) -> Result<HasilGen, String> {
+        let mut b: Vec<BenchK> = Vec::new();
+        let mut warn: Vec<String> = Vec::new();
+        let mut st = St { up: true, p: p0, z: z0, k: None };
+        let mut ramps = ramps0;
+        for i in 0..150 {
+            let r = self.bench_step_j(&st, &ramps, o)?;
+            kait(&st, &ramps, &r);
+            tambah_warn(&mut warn, &r.warn);
+            if r.stop.is_some() {
+                break;
+            }
+            let bench = r.bench.unwrap();
+            let (zc, crest) = (bench.zc, bench.crest.clone());
+            b.push(bench);
+            if o.zmax.is_finite() && zc >= o.zmax - 1e-6 {
+                break;
+            }
+            if self.ada_topo() {
+                if self.crest_out(&crest, zc) {
+                    break;
+                }
+            } else if i >= 9 {
+                warn.push("Tanpa topografi dan tanpa batas RL atas: dibuat 10 bench.".into());
+                break;
+            }
+            let nx = r.next.unwrap();
+            if nx.p.is_empty() {
+                break;
+            }
+            st = nx;
+            ramps = r.ramps;
+        }
+        let (g, rg, rgx) = self.regrade(&mut b);
+        let _ = g;
+        self.spur(&mut b);
+        for r in &rg {
+            warn.push(format!("ℹ Tangga jalan RL {} → {} diratakan: dua ruas jalan diberi kemiringan menerus {}%.", klip::f1(r[0]), klip::f1(r[1]), klip::f1(r[2])));
+        }
+        let (_, gr) = self.ramp_wg();
+        for r in &rgx {
+            warn.push(format!(
+                "⚠ Jalan berhenti di RL {}, {} m di bawah awal ruas berikutnya (RL {}): ruang bench tidak cukup untuk kemiringan {}%. Saran: naikkan kemiringan jalan ke {}% di langkah 3, pindahkan titik awal jalan, atau lebarkan pit di sisi jalan itu.",
+                klip::f1(r[0]),
+                klip::f1(r[3]),
+                klip::f1(r[1]),
+                klip::f1(gr * 100.0),
+                klip::f1((r[2] * 10.0).ceil() / 10.0)
+            ));
+        }
+        Ok(HasilGen { b, warn, rg, floor: None, ramps })
+    }
+
+    /// regrade (a9 genUp): tangga RL antar ruas jalan diratakan bila kemiringan menerusnya ≤ rencana
+    fn regrade(&self, b: &mut [BenchK]) -> (f64, Vec<[f64; 3]>, Vec<[f64; 4]>) {
+        let (_, g) = self.ramp_wg();
+        let mut rg = Vec::new();
+        let mut rgx = Vec::new();
+        // indeks (bench, jalan) yang memenuhi syarat, berurutan
+        let mut idx: Vec<(usize, usize)> = Vec::new();
+        for (bi, bb) in b.iter().enumerate() {
+            for (ri, rd) in bb.roads.iter().enumerate() {
+                if rd.inn.len() > 1 && rd.inn.len() == rd.out.len() {
+                    idx.push((bi, ri));
+                }
+            }
+        }
+        let cum = |i: &[P3], o: &[P3]| {
+            let m: Vec<P2> = i.iter().zip(o).map(|(p, q)| [(p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0]).collect();
+            let mut c = vec![0.0];
+            for k in 1..m.len() {
+                c.push(c[k - 1] + hypot(m[k][0] - m[k - 1][0], m[k][1] - m[k - 1][1]));
+            }
+            c
+        };
+        let mid = |i: &[P3], o: &[P3], k: usize| [(i[k][0] + o[k][0]) / 2.0, (i[k][1] + o[k][1]) / 2.0];
+        for k in 0..idx.len().saturating_sub(1) {
+            let (ra, rc) = (idx[k], idx[k + 1]);
+            let (ea, ma, ca, z0a) = {
+                let a = &b[ra.0].roads[ra.1];
+                (a.inn[a.inn.len() - 1], mid(&a.inn, &a.out, a.inn.len() - 1), cum(&a.inn, &a.out), a.inn[0][2])
+            };
+            let (sc, mc, cc, z1c) = {
+                let c = &b[rc.0].roads[rc.1];
+                (c.inn[0], mid(&c.inn, &c.out, 0), cum(&c.inn, &c.out), c.inn[c.inn.len() - 1][2])
+            };
+            let gap = hypot(mc[0] - ma[0], mc[1] - ma[1]);
+            let dz = sc[2] - ea[2];
+            let e0 = crate::js::r_fixed(ea[2], 2);
+            let s0 = crate::js::r_fixed(sc[2], 2);
+            if gap > 2.5 || dz <= 0.05 || dz > 1.5 {
+                continue;
+            }
+            let (la, lc) = (ca[ca.len() - 1], cc[cc.len() - 1]);
+            let lt = la + gap + lc;
+            if lt < 1.0 {
+                continue;
+            }
+            let gg = (z1c - z0a) / lt;
+            if gg <= 0.0 {
+                continue;
+            }
+            if gg > g + 0.001 {
+                rgx.push([e0, s0, crate::js::r_fixed(gg * 100.0, 1), crate::js::r_fixed(dz, 2)]);
+                continue;
+            }
+            {
+                let a = &mut b[ra.0].roads[ra.1];
+                for i in 0..a.inn.len() {
+                    let zz = z0a + gg * ca[i];
+                    a.inn[i][2] = zz;
+                    a.out[i][2] = zz;
+                }
+            }
+            {
+                let c = &mut b[rc.0].roads[rc.1];
+                for i in 0..c.inn.len() {
+                    let zz = z0a + gg * (la + gap + cc[i]);
+                    c.inn[i][2] = zz;
+                    c.out[i][2] = zz;
+                }
+            }
+            rg.push([e0, s0, crate::js::r_fixed(gg * 100.0, 1)]);
+        }
+        (g, rg, rgx)
+    }
+
+    /// taji jalan (a9 genUp): sisi badan jalan yang menjadi taji dibuat melandai
+    fn spur(&self, b: &mut [BenchK]) {
+        if b.len() <= 1 {
+            return;
+        }
+        let kl = &self.kl;
+        struct Q {
+            rd: (usize, usize),
+            k: usize,
+            l: f64,
+            z: f64,
+            p: crate::clipper::Path,
+            m: P2,
+            n: P2,
+        }
+        let mut q: Vec<Q> = Vec::new();
+        for (bi, bb) in b.iter().enumerate() {
+            for (ri, rd) in bb.roads.iter().enumerate() {
+                if rd.inn.len() < 2 || rd.inn.len() != rd.out.len() {
+                    continue;
+                }
+                for k in 1..rd.inn.len() {
+                    let (a0, a1, b1, b0) = (rd.inn[k - 1], rd.inn[k], rd.out[k], rd.out[k - 1]);
+                    q.push(Q {
+                        rd: (bi, ri),
+                        k,
+                        l: hypot(a1[0] - a0[0], a1[1] - a0[1]),
+                        z: (a0[2] + a1[2] + b0[2] + b1[2]) / 4.0,
+                        p: kl.to_c(&[[a0[0], a0[1]], [a1[0], a1[1]], [b1[0], b1[1]], [b0[0], b0[1]]]),
+                        m: [(a0[0] + a1[0] + b0[0] + b1[0]) / 4.0, (a0[1] + a1[1] + b0[1] + b1[1]) / 4.0],
+                        n: [(b0[0] + b1[0] - a0[0] - a1[0]) / 2.0, (b0[1] + b1[1] - a0[1] - a1[1]) / 2.0],
+                    });
+                }
+            }
+        }
+        if !q.is_empty() {
+            let rgs: Vec<(f64, Vec<Vec<P2>>)> = b.iter().map(|bb| (bb.zt, bb.toe.iter().map(|r| kl.ring_of(r)).collect())).collect();
+            let low_at = |z: f64| {
+                let mut best: Option<&(f64, Vec<Vec<P2>>)> = None;
+                for g in &rgs {
+                    if g.0 <= z - 0.5 && best.is_none_or(|bb| g.0 > bb.0) {
+                        best = Some(g);
+                    }
+                }
+                best
+            };
+            let in_r = |r: &[Vec<P2>], p: P2| {
+                let mut c = false;
+                for x in r {
+                    if in_poly(p, x) {
+                        c = !c;
+                    }
+                }
+                c
+            };
+            let mut k = q.len();
+            while k > 0 {
+                k -= 1;
+                let g = low_at(q[k].z);
+                let Some(g) = g.filter(|g| !g.1.is_empty()) else {
+                    q.remove(k);
+                    continue;
+                };
+                let l = or(hypot(q[k].n[0], q[k].n[1]), 1.0);
+                let (ux, uy) = (q[k].n[0] / l, q[k].n[1] / l);
+                let d = l / 2.0 + 2.0;
+                let pa = [q[k].m[0] + ux * d, q[k].m[1] + uy * d];
+                let pb = [q[k].m[0] - ux * d, q[k].m[1] - uy * d];
+                if !(in_r(&g.1, pa) && in_r(&g.1, pb)) {
+                    q.remove(k);
+                }
+            }
+        }
+        if !q.is_empty() {
+            let (wr, _) = self.ramp_wg();
+            let mut keep: Vec<Q> = Vec::new();
+            let mut i = 0;
+            let n = q.len();
+            let mut take: Vec<bool> = vec![false; n];
+            while i < n {
+                let mut j = i;
+                let mut l = q[i].l;
+                while j + 1 < n && q[j + 1].rd == q[i].rd && q[j + 1].k == q[j].k + 1 {
+                    j += 1;
+                    l += q[j].l;
+                }
+                if l >= wr {
+                    for t in take.iter_mut().take(j + 1).skip(i) {
+                        *t = true;
+                    }
+                }
+                i = j + 1;
+            }
+            for (x, t) in q.into_iter().zip(take) {
+                if t {
+                    keep.push(x);
+                }
+            }
+            q = keep;
+        }
+        if q.is_empty() {
+            return;
+        }
+        let ar = |x: &Paths| x.iter().fold(0.0, |t, r| t + c_area(r).abs());
+        let k0 = kl.cor.get();
+        kl.cor.set(Sudut::Miter);
+        let hm = 3.0 * self.prm_at(b[0].zt + 0.01).h;
+        let fz = |z: f64| -> Paths {
+            let mut g: Vec<(f64, f64, Paths)> = Vec::new();
+            for x in &q {
+                let hh = x.z - z;
+                if hh <= 0.05 || hh > hm {
+                    continue;
+                }
+                let d = proj_dist(hh, &self.prm_at(z + 0.01));
+                let key = klip::js_round(d * 4.0);
+                let p = orient_all(&vec![x.p.clone()]).remove(0);
+                match g.iter_mut().find(|e| e.0 == key) {
+                    Some(e) => e.2.push(p),
+                    None => g.push((key, d, vec![p])),
+                }
+            }
+            let mut u: Paths = Vec::new();
+            for e in &g {
+                let o = kl.c_off(&kl.c_bool(&e.2, &Vec::new(), ClipType::Union), e.1);
+                u = if !u.is_empty() { kl.c_union(&u, &o) } else { o };
+            }
+            u
+        };
+        for i in 0..b.len() {
+            let f = fz(b[i].zt);
+            if !f.is_empty() && !b[i].toe.is_empty() {
+                let t = spur_cut(kl, &b[i].toe, &f);
+                if !t.is_empty() && ar(&b[i].toe) - ar(&t) > 0.5 {
+                    let sh = i > 0 && Rc::ptr_eq(&b[i - 1].crest, &b[i].toe);
+                    if b[i].toe0.is_none() {
+                        // `_sp0` (tidak dipakai lebih lanjut di jalur ini)
+                    }
+                    let t = Rc::new(t);
+                    b[i].toe = t.clone();
+                    if sh {
+                        b[i - 1].crest = t;
+                    }
+                }
+            }
+            let tersambung = i + 1 < b.len() && Rc::ptr_eq(&b[i + 1].toe, &b[i].crest);
+            if !b[i].crest.is_empty() && !tersambung {
+                let fc = fz(b[i].zc);
+                if !fc.is_empty() {
+                    let c = spur_cut(kl, &b[i].crest, &fc);
+                    if !c.is_empty() && ar(&b[i].crest) - ar(&c) > 0.5 {
+                        b[i].crest = Rc::new(c);
+                    }
+                }
+            }
+        }
+        kl.cor.set(k0);
+    }
+
+    /// `genDown(C0,zc0,o)` (inti, tanpa pembungkus a92)
+    pub(crate) fn gen_down_j(&self, c0: Poli, zc0: f64, ramps0: Vec<Ramp>, o: &OpsiBs, kait: &mut dyn FnMut(&St, &[Ramp], &HasilBs)) -> Result<HasilGen, String> {
+        let mut b: Vec<BenchK> = Vec::new();
+        let mut warn: Vec<String> = Vec::new();
+        let p0 = match o.clamp {
+            Some(cl) => cl(&c0, zc0, false),
+            None => c0,
+        };
+        let mut st = St { up: false, p: p0, z: zc0, k: None };
+        let mut ramps = ramps0;
+        let mut floor: Option<(f64, Poli)> = None;
+        for _i in 0..150 {
+            if o.zmin.is_finite() && st.z - self.prm_at(st.z - 0.01).h < o.zmin - 1e-6 {
+                floor = Some((st.z, st.p.clone()));
+                break;
+            }
+            let r = self.bench_step_j(&st, &ramps, o)?;
+            kait(&st, &ramps, &r);
+            tambah_warn(&mut warn, &r.warn);
+            if r.stop.is_some() && r.bench.is_none() {
+                floor = Some((st.z, st.p.clone()));
+                if b.is_empty() {
+                    warn.push("Poligon crest terlalu sempit untuk satu bench pun.".into());
+                }
+                break;
+            }
+            let bench = r.bench.unwrap();
+            let stop = r.stop;
+            let (zt, toe) = (bench.zt, bench.toe.clone());
+            b.push(bench);
+            if stop.is_some() {
+                floor = Some((zt, toe));
+                break;
+            }
+            st = r.next.unwrap();
+            ramps = r.ramps;
+        }
+        if floor.is_none()
+            && let Some(l) = b.last()
+        {
+            floor = Some((l.zt, l.toe.clone()));
+        }
+        if let Some(f) = floor.as_ref()
+            && o.zmin.is_finite()
+            && f.0 > o.zmin + 0.01
+        {
+            warn.push(format!(
+                "RL bawah {} tidak tercapai — galian berhenti di lantai RL {} karena bench di bawahnya lebih sempit dari lantai minimum atau sudah di luar batas pit final.",
+                klip::f1(o.zmin),
+                klip::f1(f.0)
+            ));
+        }
+        if self.ada_topo()
+            && let Some(f) = floor.as_ref()
+        {
+            for rm in &ramps {
+                if !rm.act && !rm.ended && !rm.free {
+                    warn.push(format!(
+                        "ℹ Jalan {} tidak diperlukan: lantai RL {} terbuka langsung ke permukaan (bibir pit di sisi rendah tidak lebih tinggi dari lantai) — alat masuk dari sisi rendah tanpa ramp.",
+                        rm.nm,
+                        klip::f1(f.0)
+                    ));
+                }
+            }
+        }
+        Ok(HasilGen { b, warn, rg: Vec::new(), floor, ramps })
+    }
+}
+
+/// `projDist(D,p)`
+pub(crate) fn proj_dist(d: f64, p: &Prm) -> f64 {
+    if d <= 0.0 {
+        return 0.0;
+    }
+    let n = d / p.h;
+    n * p.a + (n / jmax(1.0, p.n) + 1e-6).floor() * p.b
+}
+
+/// `spurCut(R,F)`
+fn spur_cut(kl: &klip::Kl, r: &Paths, f: &Paths) -> Paths {
+    let mut o: Paths = Vec::new();
+    for x in r {
+        let a0 = c_area(x).abs();
+        if c_area(x) < 0.0 {
+            o.push(x.clone());
+            continue;
+        }
+        let t = kl.c_diff(&vec![x.clone()], f);
+        let a1 = t.iter().fold(0.0, |u, q| u + if c_area(q) > 0.0 { c_area(q) } else { 0.0 });
+        if a1 < 0.75 * a0 {
+            o.push(x.clone());
+        } else {
+            o.extend(t);
+        }
+    }
+    o
+}
+
+// ------------------------------------------------------------------ API uji paritas (dipakai tests/jalan_paritas.rs)
+
+/// penanda global saat panggilan direkam: CORNER, RDTMP, RDINW
+#[derive(Clone, Copy, Debug)]
+pub struct Bendera {
+    pub cor: Sudut,
+    pub rdtmp: bool,
+    pub rdinw: bool,
+}
+
+fn mesin<'a>(k: &'a super::Konteks, op: &'a super::Opsi, b: Bendera) -> Mesin<'a> {
+    let m = Mesin::new(k, op);
+    m.kl.cor.set(b.cor);
+    m.rdtmp.set(b.rdtmp);
+    m.rdinw.set(b.rdinw);
+    m
+}
+
+/// keluaran downRamp untuk uji: (add, roads, warn, rm)
+pub type KeluarDr = (Paths, Vec<Road>, Vec<String>, Ramp);
+
+/// `downRamp` satu panggilan; `prm` = [H, A, B, N, a] objek `p`
+#[allow(clippy::too_many_arguments)]
+pub fn uji_down_ramp(k: &super::Konteks, b: Bendera, p_st: &Paths, rm: &Ramp, prm: [f64; 5], zig: bool, z: f64, z0: f64, up: bool, oo: Option<(f64, bool)>) -> Result<KeluarDr, String> {
+    let op = super::Opsi::default();
+    let m = mesin(k, &op, b);
+    let p = Prm { h: prm[0], aa: prm[1], b: prm[2], n: prm[3], a: prm[4] };
+    let r = m.down_ramp(p_st, rm, &p, zig, z, z0, up, oo)?;
+    Ok((r.add, r.roads, r.warn, r.rm))
+}
+
+/// keluaran benchStep untuk uji
+pub struct KeluarBs {
+    pub stop: Option<&'static str>,
+    pub warn: Vec<String>,
+    pub ramps: Vec<Ramp>,
+    /// (zt, zc, toe, crest, berm, A, roads)
+    pub bench: Option<(f64, f64, Paths, Paths, bool, f64, Vec<Road>)>,
+    /// (P, z, K)
+    pub next: Option<(Paths, f64, Option<Paths>)>,
+}
+
+fn keluar_bs(r: HasilBs) -> KeluarBs {
+    KeluarBs {
+        stop: r.stop,
+        warn: r.warn,
+        ramps: r.ramps,
+        bench: r.bench.map(|x| (x.zt, x.zc, (*x.toe).clone(), (*x.crest).clone(), x.berm, x.a, x.roads)),
+        next: r.next.map(|x| ((*x.p).clone(), x.z, x.k.map(|k| (*k).clone()))),
+    }
+}
+
+/// `benchStep` satu panggilan tanpa jepit (desain dari dasar)
+#[allow(clippy::too_many_arguments)]
+pub fn uji_bench_step(k: &super::Konteks, b: Bendera, up: bool, z: f64, p: &Paths, kk: Option<&Paths>, ramps: &[Ramp], zref: f64) -> Result<KeluarBs, String> {
+    let op = super::Opsi::default();
+    let m = mesin(k, &op, b);
+    let st = St { up, p: Rc::new(p.clone()), z, k: kk.map(|x| Rc::new(x.clone())) };
+    let o = OpsiBs { zref, zmax: f64::NAN, zmin: f64::NAN, clamp: None, inward: false, no_k: false };
+    Ok(keluar_bs(m.bench_step_j(&st, ramps, &o)?))
+}
+
+/// keluaran genUp untuk uji: bench (zt, zc, toe, crest, berm, A, roads), warn, B._rg
+pub type KeluarGen = (Vec<(f64, f64, Paths, Paths, bool, f64, Vec<Road>)>, Vec<String>, Vec<[f64; 3]>);
+
+/// inti `genUp` dengan jalan dari `startSet` + `rampsInit` project (satu area, dari dasar); `jejak` menerima tiap langkah
+pub fn uji_gen_up(k: &super::Konteks, b: Bendera, jejak: &mut dyn FnMut(&KeluarBs)) -> Result<KeluarGen, String> {
+    let op = super::Opsi::default();
+    let m = mesin(k, &op, b);
+    let base_p = m.base_p();
+    let z = m.area_z();
+    let p0 = m.topo_fit(&base_p, z);
+    let ramps = m.ramps_init(&base_p);
+    let top = m.a_top();
+    let o = OpsiBs { zref: z, zmax: if top.is_finite() { top } else { f64::NAN }, zmin: f64::NAN, clamp: None, inward: false, no_k: false };
+    let r = m.gen_up_j(p0, z, ramps, &o, &mut |_, _, h| {
+        let x = KeluarBs {
+            stop: h.stop,
+            warn: h.warn.clone(),
+            ramps: h.ramps.clone(),
+            bench: h.bench.as_ref().map(|x| (x.zt, x.zc, (*x.toe).clone(), (*x.crest).clone(), x.berm, x.a, x.roads.clone())),
+            next: h.next.as_ref().map(|x| ((*x.p).clone(), x.z, x.k.as_ref().map(|k| (**k).clone()))),
+        };
+        jejak(&x)
+    })?;
+    let mut bb = r.b;
+    m.polish(&mut bb); // pembungkus a27:36
+    Ok((bb.into_iter().map(|x| (x.zt, x.zc, (*x.toe).clone(), (*x.crest).clone(), x.berm, x.a, x.roads)).collect(), r.warn, r.rg))
+}

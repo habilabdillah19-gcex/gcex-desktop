@@ -3269,7 +3269,7 @@ impl Kerja<'_> {
     fn do_square(&mut self, j: usize, k: usize) {
         let (nj, nk) = (self.normals[j], self.normals[k]);
         let s = self.src[j];
-        let dx = libm::tan(libm::atan2(self.sin_a, nk.x * nj.x + nk.y * nj.y) / 4.0);
+        let dx = crate::jsmath::tan(crate::jsmath::atan2(self.sin_a, nk.x * nj.x + nk.y * nj.y) / 4.0);
         self.push(s.x + self.delta * (nk.x - nk.y * dx), s.y + self.delta * (nk.y + nk.x * dx));
         self.push(s.x + self.delta * (nj.x + nj.y * dx), s.y + self.delta * (nj.y - nj.x * dx));
     }
@@ -3284,7 +3284,7 @@ impl Kerja<'_> {
     fn do_round(&mut self, j: usize, k: usize) {
         let (nj, nk) = (self.normals[j], self.normals[k]);
         let s = self.src[j];
-        let a = libm::atan2(self.sin_a, nk.x * nj.x + nk.y * nj.y);
+        let a = crate::jsmath::atan2(self.sin_a, nk.x * nj.x + nk.y * nj.y);
         let steps = to_i32(round(self.steps_per_rad * a.abs())).max(1);
         let (mut x, mut y) = (nk.x, nk.y);
         for _ in 0..steps {
@@ -3389,9 +3389,9 @@ impl ClipperOffset {
         } else {
             self.arc_tolerance
         };
-        let steps = 3.14159265358979 / libm::acos(1.0 - y / delta.abs());
-        let mut sin = libm::sin(TWO_PI / steps);
-        let cos = libm::cos(TWO_PI / steps);
+        let steps = 3.14159265358979 / crate::jsmath::acos(1.0 - y / delta.abs());
+        let mut sin = crate::jsmath::sin(TWO_PI / steps);
+        let cos = crate::jsmath::cos(TWO_PI / steps);
         let steps_per_rad = steps / TWO_PI;
         if delta < 0.0 {
             sin = -sin;

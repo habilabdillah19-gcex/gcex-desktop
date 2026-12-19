@@ -22,6 +22,7 @@ use serde_json::Value;
 use std::rc::Rc;
 
 mod bangkit;
+pub mod jalan;
 mod halus;
 pub mod klip;
 mod string;
@@ -77,6 +78,8 @@ pub struct Konteks {
     /// nilai isian teks (`prm` + psm psb pss ptf rL rR), dibaca seperti `+$(id).value`
     pub isian: Vec<(String, String)>,
     pub ron: bool,
+    /// arah jalan (`rdir()`, tombol ⟲/⟳ dari `pj.dir`): 1 atau −1
+    pub rdir: f64,
     pub ovr: Vec<Ovr>,
     pub sect: Vec<Sektor>,
     pub corner: Sudut,
@@ -233,6 +236,16 @@ impl Konteks {
             }
         }
         let ron = pj.get("rOn") != Some(&Value::Bool(false));
+        let rdir = match pj.get("dir") {
+            Some(v) if !v.is_null() => {
+                let d = klip::js_num(&js_teks(v));
+                if d.is_nan() || d == 0.0 { 1.0 } else { d } // `+(pj.dir||1)`
+            }
+            _ => 1.0,
+        };
+        if ron && (pj.get("rstart").is_some_and(|v| !v.is_null()) || pj["base"].get("rs").is_some_and(|v| !v.is_null()) || pj["base"].get("rv").is_some_and(|v| !v.is_null())) {
+            return Err("titik masuk jalan tarikan (rstart / rs / rv) belum didukung versi native".into());
+        }
         let ovr = pj["ovr"]
             .as_array()
             .map(|a| {
@@ -310,7 +323,7 @@ impl Konteks {
                 topo.push(tin_pit::grid_of(&tin, None));
             }
         }
-        Ok(Konteks { o: isi.o, isian, ron, ovr, sect, corner, sudut_cache: corner, base, topo })
+        Ok(Konteks { o: isi.o, isian, ron, rdir, ovr, sect, corner, sudut_cache: corner, base, topo })
     }
 
     /// `+$(id).value` (isian kosong = 0)
@@ -347,9 +360,9 @@ pub fn buat_pit_jejak(k: &Konteks, op: &Opsi, kait: &mut dyn FnMut(&Jejak)) -> R
 /// (sampel acak: cos/sin ±3 %, tan ±4 %, acos ±8 %, atan2 ±17 % selisih 1 ulp dari `libm`); pada data uji selisih ini
 /// hilang oleh pembulatan Clipper (cm) / ambang sudut, jadi paritas tetap bitwise. `Math.exp` dipenuhi persis: [`klip::js_exp`].
 pub fn js_cos(x: f64) -> f64 {
-    libm::cos(x)
+    crate::jsmath::cos(x)
 }
 /// `Math.sin` — lihat [`js_cos`]
 pub fn js_sin(x: f64) -> f64 {
-    libm::sin(x)
+    crate::jsmath::sin(x)
 }

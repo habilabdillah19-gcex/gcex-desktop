@@ -104,7 +104,7 @@ pub fn hook_trim(pc: Vec<[f64; 3]>) -> Vec<[f64; 3]> {
         if a < 1e-6 || b < 1e-6 {
             return 0.0;
         }
-        libm::acos((-1f64).max(1f64.min((u[0] * v[0] + u[1] * v[1]) / (a * b)))) * 180.0 / std::f64::consts::PI
+        crate::jsmath::acos((-1f64).max(1f64.min((u[0] * v[0] + u[1] * v[1]) / (a * b)))) * 180.0 / std::f64::consts::PI
     };
     let cut = |p: &[[f64; 3]]| -> Vec<[f64; 3]> {
         let mut n = p.len();

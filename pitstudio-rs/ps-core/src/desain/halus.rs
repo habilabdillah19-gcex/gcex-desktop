@@ -121,7 +121,7 @@ fn sm_ang(a: [f64; 2], b: [f64; 2]) -> f64 {
     if la < 1e-6 || lb < 1e-6 {
         return 0.0;
     }
-    libm::acos(jmax(-1.0, jmin(1.0, (a[0] * b[0] + a[1] * b[1]) / (la * lb)))) * 180.0 / PI
+    crate::jsmath::acos(jmax(-1.0, jmin(1.0, (a[0] * b[0] + a[1] * b[1]) / (la * lb)))) * 180.0 / PI
 }
 /// `smCorners`: sudut nyata (tajam pada skala 4 m dan 8 m)
 fn sm_corners(p: &[P3], s: &[f64], closed: bool) -> Vec<bool> {
@@ -786,7 +786,7 @@ impl Busur {
         if l1 < 1e-6 || l2 < 1e-6 {
             return 0.0;
         }
-        libm::atan2(v1[0] * v2[1] - v1[1] * v2[0], v1[0] * v2[0] + v1[1] * v2[1]) * 180.0 / PI
+        crate::jsmath::atan2(v1[0] * v2[1] - v1[1] * v2[0], v1[0] * v2[0] + v1[1] * v2[1]) * 180.0 / PI
     }
 }
 
@@ -825,7 +825,7 @@ fn wv_string(p: &[P3], closed: bool) -> usize {
         if !(b.s - a.s > 6.0 || sign(a.a) == sign(b.a)) {
             let (p0, p1, p2, p3) = (bs.at(a.s - 6.0), bs.at(a.s), bs.at(b.s), bs.at(b.s + 6.0));
             let (v1, v2) = ([p1[0] - p0[0], p1[1] - p0[1]], [p3[0] - p2[0], p3[1] - p2[1]]);
-            let d = libm::atan2(v1[0] * v2[1] - v1[1] * v2[0], v1[0] * v2[0] + v1[1] * v2[1]).abs() * 180.0 / PI;
+            let d = crate::jsmath::atan2(v1[0] * v2[1] - v1[1] * v2[0], v1[0] * v2[0] + v1[1] * v2[1]).abs() * 180.0 / PI;
             if d < 20.0 {
                 cnt += 1;
                 q += 1;
@@ -863,7 +863,7 @@ fn dw_pairs(p: &[P3], closed: bool) -> Option<(Vec<[f64; 2]>, Busur)> {
         if !(b.s - a.s > 6.0 || sign(a.a) == sign(b.a)) {
             let (p0, p1, p2, p3) = (bs.at(a.s - 6.0), bs.at(a.s), bs.at(b.s), bs.at(b.s + 6.0));
             let (v1, v2) = ([p1[0] - p0[0], p1[1] - p0[1]], [p3[0] - p2[0], p3[1] - p2[1]]);
-            let d = libm::atan2(v1[0] * v2[1] - v1[1] * v2[0], v1[0] * v2[0] + v1[1] * v2[1]).abs() * 180.0 / PI;
+            let d = crate::jsmath::atan2(v1[0] * v2[1] - v1[1] * v2[0], v1[0] * v2[0] + v1[1] * v2[1]).abs() * 180.0 / PI;
             if d < 20.0 {
                 out.push([a.s - 4.0, b.s + 4.0]);
                 q += 1;
@@ -1135,7 +1135,7 @@ fn st_fine(p: &[P3], closed: bool) -> (usize, Vec<[f64; 2]>, Option<Busur>) {
     let n = bs.q.len();
     let hd = |s0: f64, s1: f64| {
         let (a, b) = (bs.at(s0), bs.at(s1));
-        libm::atan2(b[1] - a[1], b[0] - a[0])
+        crate::jsmath::atan2(b[1] - a[1], b[0] - a[0])
     };
     let da = |x: f64, y: f64| {
         let mut d = (y - x) * 180.0 / PI;

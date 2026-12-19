@@ -9,6 +9,7 @@ pub mod desain;
 pub mod ekspor_pit;
 pub mod jadwal;
 pub mod js;
+pub mod jsmath;
 pub mod laporan;
 pub mod laporan_bm;
 pub mod mdl;

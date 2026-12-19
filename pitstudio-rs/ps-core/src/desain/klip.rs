@@ -129,9 +129,9 @@ pub fn js_angka(x: f64) -> String {
     }
 }
 
-/// `f1(v)` = `(+v).toFixed(1)`. Seri tepat x.x5 tidak mungkin pada bilangan biner, jadi pembulatan desimal eksak Rust = JS.
+/// `f1(v)` = `(+v).toFixed(1)` (seri biner tepat seperti x.25 / x.75 dibulatkan menjauhi nol seperti JS, lihat `js::to_fixed`).
 pub fn f1(v: f64) -> String {
-    if v == 0.0 { "0.0".into() } else { format!("{v:.1}") }
+    crate::js::to_fixed(v, 1)
 }
 
 /// Mesin pembungkus Clipper: titik acuan `O` dan `CORNER` (Cell; diubah / dipulihkan persis seperti JS).

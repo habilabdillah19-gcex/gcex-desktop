@@ -31,6 +31,8 @@ pub(crate) struct BenchK {
     pub a: f64,
     /// `_toe0` (diisi nestFix)
     pub toe0: Option<Poli>,
+    /// badan jalan bench ini (`b.roads`, sesudah clipRoads)
+    pub roads: Vec<super::jalan::Road>,
 }
 
 pub(crate) struct Lantai {
@@ -64,6 +66,9 @@ pub(crate) struct Mesin<'a> {
     grids: Vec<&'a Grid>,
     tmk: RefCell<Option<Paths>>,
     ta: RefCell<HashMap<i64, Paths>>,
+    /// `RDTMP` (a92: putaran jalan bulat) dan `RDINW` (jalan ke dalam sedang dibangun)
+    pub rdtmp: std::cell::Cell<bool>,
+    pub rdinw: std::cell::Cell<bool>,
 }
 
 impl<'a> Mesin<'a> {
@@ -75,6 +80,8 @@ impl<'a> Mesin<'a> {
             grids: k.topo.iter().collect(),
             tmk: RefCell::new(None),
             ta: RefCell::new(HashMap::new()),
+            rdtmp: std::cell::Cell::new(false),
+            rdinw: std::cell::Cell::new(false),
         }
     }
     pub fn ada_topo(&self) -> bool {
@@ -93,8 +100,13 @@ impl<'a> Mesin<'a> {
         let or = |v: f64, d: f64| if v == 0.0 || v.is_nan() { d } else { v };
         Prm { h: or(k.num("pH"), 5.0), aa: or(k.num("pA"), 68.0), b: 0f64.max(or(k.num("pB"), 0.0)), n: 1f64.max(klip::js_round(or(k.num("pN"), 1.0))), a: 0.0 }
     }
+    /// `PN().F` (lebar lantai minimum)
+    pub(crate) fn pn_f(&self) -> f64 {
+        let v = self.k.num("pF");
+        if v.is_nan() { 0.0 } else { v }
+    }
     fn proj(h: f64, aa: f64) -> f64 {
-        h / libm::tan(jmin(aa, 88.9) * PI / 180.0)
+        h / crate::jsmath::tan(jmin(aa, 88.9) * PI / 180.0)
     }
     fn sect_nm(&self, nm: &str) -> Option<&Sektor> {
         self.k.sect.iter().find(|s| s.nm == nm)
@@ -294,7 +306,7 @@ impl<'a> Mesin<'a> {
         }
         for x in s {
             let v = if which_a && x.a.is_finite() && x.a > 0.0 {
-                Some(pr.h / libm::tan(jmin(x.a, 88.9) * PI / 180.0))
+                Some(pr.h / crate::jsmath::tan(jmin(x.a, 88.9) * PI / 180.0))
             } else if !which_a && x.b.is_finite() && x.b >= 0.0 {
                 Some(x.b)
             } else {
@@ -416,7 +428,7 @@ impl<'a> Mesin<'a> {
         u
     }
     /// `inTopo(P,z,warn)`
-    fn in_topo(&self, p: &Poli, z: f64, warn: &mut Vec<String>) -> Poli {
+    pub(crate) fn in_topo(&self, p: &Poli, z: f64, warn: &mut Vec<String>) -> Poli {
         if !self.ada_topo() {
             return p.clone();
         }
@@ -497,7 +509,7 @@ impl<'a> Mesin<'a> {
         u
     }
     /// `crestOut(P,zc)`: crest seluruhnya di atas topo (setiap titik genap)
-    fn crest_out(&self, p: &Paths, zc: f64) -> bool {
+    pub(crate) fn crest_out(&self, p: &Paths, zc: f64) -> bool {
         if !self.ada_topo() {
             return false;
         }
@@ -530,7 +542,7 @@ impl<'a> Mesin<'a> {
         Rc::new(if b.kind == "line" { kl.c_line_buf(&b.src, w) } else { c_clean(&kl.simplify(&vec![kl.to_c(&b.src)]), 0.0) })
     }
     /// `areaZ(a)` untuk BASE
-    fn area_z(&self) -> f64 {
+    pub(crate) fn area_z(&self) -> f64 {
         let z = self.k.base.z;
         let b = self.a_bot();
         if b.is_finite() && b > z { b } else { z }
@@ -540,7 +552,7 @@ impl<'a> Mesin<'a> {
         let v = if b.z_bot.is_finite() { b.z_bot } else { self.k.pfloat("pZmin") };
         if v.is_finite() { v } else { f64::NAN }
     }
-    fn a_top(&self) -> f64 {
+    pub(crate) fn a_top(&self) -> f64 {
         let b = &self.k.base;
         let v = if b.z_top.is_finite() { b.z_top } else { self.k.pfloat("pZmax") };
         if v.is_finite() { v } else { f64::NAN }
@@ -564,7 +576,7 @@ impl<'a> Mesin<'a> {
             return Langkah { bench: None, next: None, warn, stop: Some("topo") };
         }
         let berm = Self::is_berm(z1, zref, &self.p_b(&p, z1));
-        let bench = BenchK { zt: z0, zc: z1, toe: p0.clone(), crest: crest.clone(), berm, a: p.aa, toe0: None };
+        let bench = BenchK { zt: z0, zc: z1, toe: p0.clone(), crest: crest.clone(), berm, a: p.aa, toe0: None, roads: Vec::new() };
         let nt = if berm { self.off_s(&crest, 1.0, z1, false, &p) } else { crest };
         Langkah { bench: Some(bench), next: Some((nt, z1)), warn, stop: None }
     }
@@ -626,7 +638,7 @@ impl<'a> Mesin<'a> {
         (b, warn)
     }
     /// a27:36 pemoles cincin: tutup-buka morfologi r = 1,5 m (miter) pada toe & crest, cache per objek
-    fn polish(&self, b: &mut [BenchK]) {
+    pub(crate) fn polish(&self, b: &mut [BenchK]) {
         let r = 1.5;
         let kl = &self.kl;
         let k0 = kl.cor.get();

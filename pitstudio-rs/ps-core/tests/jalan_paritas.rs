@@ -1,0 +1,373 @@
+//! Paritas jalan tambang (tahap 9) terhadap Pit Studio HTML 0.1.39.
+//! Kunci: `data/jalan/jalan_k.json` dibuat `data/jalan/ekspor_jalan.js` (runNew dengan rOn=true pada demo K).
+//! Tiap panggilan downRamp / benchStep yang direkam diulang dengan masukan HTML yang sama, keluaran dicocokkan persis
+//! (koordinat bit-per-bit, path Clipper, keadaan objek jalan `rm`, peringatan). Lalu genUp utuh (dua putaran a92:
+//! jalan bersudut lalu bulat RDTMP) dari project: jejak tiap langkah + bench akhir sesudah regrade & taji.
+mod umum;
+use ps_core::clipper::{IntPoint, Paths};
+use ps_core::desain::jalan::{self, Bendera, KeluarBs, Ramp, Road};
+use ps_core::desain::{Konteks, Sudut};
+use serde_json::{Value, json};
+
+fn f(v: &Value) -> f64 {
+    match v {
+        Value::Number(n) => n.as_f64().unwrap(),
+        Value::String(s) => s.parse().unwrap_or(f64::NAN),
+        _ => f64::NAN,
+    }
+}
+fn p2(v: &Value) -> Option<[f64; 2]> {
+    v.as_array().map(|a| [f(&a[0]), f(&a[1])])
+}
+fn paths(v: &Value) -> Paths {
+    v.as_array().map(|a| a.iter().map(|r| r.as_array().unwrap().iter().map(|q| IntPoint { x: q[0].as_i64().unwrap(), y: q[1].as_i64().unwrap() }).collect()).collect()).unwrap_or_default()
+}
+fn pts3(v: &Value) -> Vec<[f64; 3]> {
+    v.as_array().unwrap().iter().map(|q| [f(&q[0]), f(&q[1]), f(&q[2])]).collect()
+}
+fn roads(v: &Value) -> Vec<Road> {
+    v.as_array().unwrap().iter().map(|r| Road { inn: pts3(&r["in"]), out: pts3(&r["out"]), tag: r["tag"].as_str().map(str::to_string) }).collect()
+}
+fn b(v: &Value) -> bool {
+    v.as_bool().unwrap_or(false)
+}
+fn ramp(v: &Value) -> Ramp {
+    let opt_paths = |x: &Value| if x.is_null() { None } else { Some(paths(x)) };
+    Ramp {
+        ai: v["ai"].as_u64().unwrap_or(0) as usize,
+        ex: v["ex"].as_u64().unwrap_or(0) as usize,
+        z0: f(&v["z0"]),
+        nm: v["nm"].as_str().unwrap().into(),
+        pt: p2(&v["pt"]),
+        strike: p2(&v["strike"]),
+        dir: f(&v["dir"]),
+        sb_end: b(&v["sbEnd"]),
+        on: b(&v["on"]),
+        auto_lip: b(&v["autoLip"]),
+        z_e: f(&v["zE"]),
+        act: b(&v["act"]),
+        first: v["first"].as_bool(),
+        free: b(&v["free"]),
+        run: f(&v["run"]),
+        ref_: p2(&v["ref"]),
+        band_all: opt_paths(&v["bandAll"]),
+        band: opt_paths(&v["band"]),
+        pt2: v["pt2"].as_array().map(|a| a.iter().map(f).collect()),
+        sb_prev: b(&v["sbPrev"]),
+        sb_o: p2(&v["sbO"]),
+        sb_v: p2(&v["sbV"]),
+        ended: b(&v["ended"]),
+        exit: v["exit"].as_array().map(|a| [f(&a[0]), f(&a[1]), f(&a[2])]),
+        z_top0: f(&v["zTop0"]),
+        lip: v["lip"].as_array().map(|a| [f(&a[0]), f(&a[1]), f(&a[2])]),
+        legs: v["_legs"].as_u64().map(|x| x as usize),
+        sbp: v["_sbp"].as_array().map(|_| pts3(&v["_sbp"])),
+        alt: v["_alt"].as_i64().map(|x| x as i32),
+    }
+}
+fn same(a: f64, b: f64) -> bool {
+    a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan())
+}
+fn same_opt<const N: usize>(a: &Option<[f64; N]>, b: &Option<[f64; N]>) -> bool {
+    match (a, b) {
+        (None, None) => true,
+        (Some(x), Some(y)) => x.iter().zip(y).all(|(p, q)| same(*p, *q)),
+        _ => false,
+    }
+}
+fn same_pts(a: &[[f64; 3]], b: &[[f64; 3]]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(p, q)| p.iter().zip(q).all(|(x, y)| same(*x, *y)))
+}
+fn beda_roads(a: &[Road], h: &[Road]) -> Option<String> {
+    if a.len() != h.len() {
+        return Some(format!("jumlah jalan {} vs html {}", a.len(), h.len()));
+    }
+    for (i, (x, y)) in a.iter().zip(h).enumerate() {
+        if x.tag != y.tag {
+            return Some(format!("jalan#{i} tag"));
+        }
+        if !same_pts(&x.inn, &y.inn) || !same_pts(&x.out, &y.out) {
+            return Some(format!("jalan#{i} titik beda (n {} vs {})", x.inn.len(), y.inn.len()));
+        }
+    }
+    None
+}
+/// selisih keadaan objek jalan (kunci yang diport)
+fn beda_ramp(a: &Ramp, h: &Ramp) -> Vec<&'static str> {
+    let mut e = Vec::new();
+    if !same_opt(&a.pt, &h.pt) {
+        e.push("pt");
+    }
+    if a.pt2.as_ref().map(|v| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>()) != h.pt2.as_ref().map(|v| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>()) {
+        e.push("pt2");
+    }
+    if !same(a.dir, h.dir) {
+        e.push("dir");
+    }
+    if a.act != h.act || a.ended != h.ended || a.first != h.first || a.sb_prev != h.sb_prev {
+        e.push("act/ended/first/sbPrev");
+    }
+    if !same(a.run, h.run) {
+        e.push("run");
+    }
+    if !same_opt(&a.ref_, &h.ref_) {
+        e.push("ref");
+    }
+    if a.band_all != h.band_all {
+        e.push("bandAll");
+    }
+    if a.band != h.band {
+        e.push("band");
+    }
+    if !same_opt(&a.sb_o, &h.sb_o) || !same_opt(&a.sb_v, &h.sb_v) {
+        e.push("sbO/sbV");
+    }
+    if !same_opt(&a.exit, &h.exit) || !same_opt(&a.lip, &h.lip) || !same(a.z_top0, h.z_top0) {
+        e.push("exit/lip/zTop0");
+    }
+    if a.legs != h.legs || a.sbp.as_deref().map(|v| same_pts(v, h.sbp.as_deref().unwrap_or(&[]))) == Some(false) {
+        e.push("_legs/_sbp");
+    }
+    if !same_opt(&a.strike, &h.strike) || !same(a.z0, h.z0) || !same(a.z_e, h.z_e) {
+e.push("strike/z0/zE");
+    }
+    e
+}
+fn bendera(v: &Value) -> Bendera {
+    Bendera { cor: if v["cor"].as_str() == Some("round") { Sudut::Round } else { Sudut::Miter }, rdtmp: b(&v["rdtmp"]), rdinw: b(&v["rdinw"]) }
+}
+fn warn(v: &Value) -> Vec<String> {
+    v.as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect()
+}
+
+/// project skenario (pengubah sama dengan ekspor_jalan.js)
+fn konteks(nm: &str) -> Konteks {
+    let mut pj = umum::json("proyek/k.pit.json");
+    match nm {
+        "k_jalan_bulat" => pj["cor"] = json!("round"),
+        "k_jalan_balik" => pj["dir"] = json!("-1"),
+        "k_jalan_lebar" => {
+            pj["prm"]["rW"] = json!("16");
+            pj["prm"]["rG"] = json!("8");
+            pj["rR"] = json!("20");
+            pj["rL"] = json!("0");
+        }
+        "k_jalan_poligon" => {
+            pj["ovr"] = json!([]);
+            let c = [500900.0f64, 9100600.0];
+            let mut s = Vec::new();
+            for i in 0..7 {
+                let t = i as f64 / 7.0 * 2.0 * std::f64::consts::PI;
+                s.push(json!([c[0] + 90.0 * ps_core::desain::js_cos(t) + if i % 2 == 1 { 15.0 } else { 0.0 }, c[1] + 60.0 * ps_core::desain::js_sin(t)]));
+            }
+            pj["base"] = json!({"kind":"poly","src":s,"z":250,"mode":"bot","extra":[]});
+        }
+        "k_jalan_tanpa_topo" => {
+            pj["topo"] = json!([]);
+            pj["pss"] = json!("0");
+        }
+        _ => {}
+    }
+    let mut k = Konteks::dari_pit(&pj).expect("konteks");
+    // cache topoMask / topoAbove HTML dihitung sekali per sesi (skenario pertama, sudut tajam)
+    k.sudut_cache = Sudut::Miter;
+    k
+}
+fn kunci() -> Value {
+    umum::json("jalan/jalan_k.json")
+}
+fn skenario(d: &Value) -> Vec<String> {
+    d.as_object().unwrap().keys().cloned().collect()
+}
+
+/// bandingkan keluaran benchStep dengan rekaman
+fn cek_bs(x: &KeluarBs, r: &Value) -> Vec<String> {
+    let mut e = Vec::new();
+    if x.stop != r["stop"].as_str() {
+        e.push(format!("stop {:?} vs {:?}", x.stop, r["stop"]));
+    }
+    if x.warn != warn(&r["warn"]) {
+        e.push(format!("warn {:?} vs {:?}", x.warn, r["warn"]));
+    }
+    if !r["ramps"].is_null() {
+        let hr: Vec<Ramp> = r["ramps"].as_array().unwrap().iter().map(ramp).collect();
+        if hr.len() != x.ramps.len() {
+            e.push("jumlah ramps".into());
+        }
+        for (a, h) in x.ramps.iter().zip(&hr) {
+            let d = beda_ramp(a, h);
+            if !d.is_empty() {
+                e.push(format!("rm {d:?}"));
+            }
+        }
+    }
+    match (&x.bench, r["bench"].is_null()) {
+        (None, true) => {}
+        (Some((zt, zc, toe, crest, berm, aa, rd)), false) => {
+            let h = &r["bench"];
+            if !same(*zt, f(&h["zt"])) || !same(*zc, f(&h["zc"])) || Some(*berm) != h["berm"].as_bool() || !same(*aa, f(&h["A"])) {
+                e.push("bench atribut".into());
+            }
+            if *toe != paths(&h["toe"]) {
+                e.push("toe".into());
+            }
+            if *crest != paths(&h["crest"]) {
+                e.push("crest".into());
+            }
+            if let Some(d) = beda_roads(rd, &roads(&h["roads"])) {
+                e.push(format!("roads: {d}"));
+            }
+        }
+        _ => e.push("ada/tidak bench".into()),
+    }
+    match (&x.next, r["next"].is_null()) {
+        (None, true) => {}
+        (Some((p, z, _k)), false) => {
+            if *p != paths(&r["next"]["P"]) || !same(*z, f(&r["next"]["z"])) {
+                e.push("next".into());
+            }
+        }
+        _ => e.push("ada/tidak next".into()),
+    }
+    e
+}
+
+#[test]
+fn down_ramp_per_panggilan() {
+    let d = kunci();
+    let mut e = Vec::new();
+    let mut n = 0;
+    for nm in skenario(&d) {
+    let k = konteks(&nm);
+    let lg = &d[&nm]["log"];
+    for (i, x) in lg.as_array().unwrap().iter().enumerate() {
+        if x["k"] != "dr" || !b(&x["up"]) {
+            continue;
+        }
+        n += 1;
+        let p = &x["p"];
+        let prm = [f(&p["H"]), f(&p["A"]), f(&p["B"]), f(&p["N"]), f(&p["a"])];
+        let oo = if x["oo"].is_null() { None } else { Some((f(&x["oo"]["zref"]), b(&x["oo"]["inward"]))) };
+        let zig = x["mode"] == "zig";
+        let r = jalan::uji_down_ramp(&k, bendera(&x["f"]), &paths(&x["P"]), &ramp(&x["rm"]), prm, zig, f(&x["z"]), f(&x["z0"]), b(&x["up"]), oo);
+        let h = &x["r"];
+        match r {
+            Err(m) => e.push(format!("{nm} log#{i} RL {}: galat {m}", x["z"])),
+            Ok((add, rd, w, rm)) => {
+                let mut d: Vec<String> = Vec::new();
+                if add != paths(&h["add"]) {
+                    d.push(format!("add ({} vs {})", add.len(), h["add"].as_array().unwrap().len()));
+                }
+                if let Some(s) = beda_roads(&rd, &roads(&h["roads"])) {
+                    d.push(s);
+                }
+                if w != warn(&h["warn"]) {
+                    d.push(format!("warn {w:?} vs {:?}", h["warn"]));
+                }
+                let br = beda_ramp(&rm, &ramp(&h["rm"]));
+                if !br.is_empty() {
+                    d.push(format!("rm {br:?}"));
+                }
+                if !d.is_empty() {
+                    e.push(format!("{nm} log#{i} RL {} rdtmp {}: {d:?}", x["z"], x["f"]["rdtmp"]));
+                }
+            }
+        }
+    }
+    }
+    assert!(n >= 50, "rekaman downRamp naik terlalu sedikit ({n})");
+    assert!(e.is_empty(), "{} dari {n} panggilan beda:\n{}", e.len(), e.iter().take(12).cloned().collect::<Vec<_>>().join("\n"));
+}
+
+#[test]
+fn bench_step_per_panggilan() {
+    let d = kunci();
+    let mut e = Vec::new();
+    let mut n = 0;
+    for nm in skenario(&d) {
+    let k = konteks(&nm);
+    let lg = &d[&nm]["log"];
+    for (i, x) in lg.as_array().unwrap().iter().enumerate() {
+        if x["k"] != "bs" || !b(&x["st"]["up"]) {
+            continue;
+        }
+        n += 1;
+        let st = &x["st"];
+        let rs: Vec<Ramp> = x["ramps"].as_array().unwrap().iter().map(ramp).collect();
+        let kk = if st["K"].is_null() { None } else { Some(paths(&st["K"])) };
+        match jalan::uji_bench_step(&k, bendera(&x["f"]), true, f(&st["z"]), &paths(&st["P"]), kk.as_ref(), &rs, f(&x["o"]["zref"])) {
+            Err(m) => e.push(format!("{nm} log#{i}: galat {m}")),
+            Ok(o) => {
+                let d = cek_bs(&o, &x["r"]);
+                if !d.is_empty() {
+                    e.push(format!("{nm} log#{i} RL {} rdtmp {}: {d:?}", st["z"], x["f"]["rdtmp"]));
+                }
+            }
+        }
+    }
+    }
+    assert!(n >= 50, "rekaman benchStep naik terlalu sedikit ({n})");
+    assert!(e.is_empty(), "{} dari {n} panggilan beda:\n{}", e.len(), e.iter().take(12).cloned().collect::<Vec<_>>().join("\n"));
+}
+
+#[test]
+fn gen_up_dua_putaran() {
+    let d = kunci();
+    let mut gagal = Vec::new();
+    for nm in skenario(&d) {
+    let k = konteks(&nm);
+    let a = d[&nm]["log"].as_array().unwrap();
+    // putaran a92: r1 bersudut (rdtmp false) lalu r2 bulat (rdtmp true); rekaman bs dengan nramps 1 sebelum `gu` pertama
+    let gu = a.iter().position(|x| x["k"] == "gu").unwrap();
+    // a92 hanya aktif pada mode bersudut dan bila putaran pertama tidak bersih (ada rekaman rdtmp)
+    let ada_r2 = a[..gu].iter().any(|x| x["k"] == "bs" && b(&x["f"]["rdtmp"]));
+    let shfb = &a[gu]["shfb"];
+    let pilih_r2 = ada_r2 && f(&shfb["s2"]) < f(&shfb["s1"]);
+    for rdtmp in [false, true] {
+        if rdtmp && !ada_r2 {
+            continue;
+        }
+        let hs: Vec<&Value> = a[..gu].iter().filter(|x| x["k"] == "bs" && b(&x["f"]["rdtmp"]) == rdtmp).collect();
+        let mut jj: Vec<KeluarBs> = Vec::new();
+        let r = jalan::uji_gen_up(&k, Bendera { cor: k.corner, rdtmp, rdinw: false }, &mut |x| {
+            jj.push(KeluarBs { stop: x.stop, warn: x.warn.clone(), ramps: x.ramps.clone(), bench: x.bench.clone(), next: x.next.clone() })
+        })
+        .expect("genUp");
+        let mut e = Vec::new();
+        if jj.len() != hs.len() {
+            e.push(format!("jumlah langkah {} vs html {}", jj.len(), hs.len()));
+        }
+        for (i, (x, h)) in jj.iter().zip(&hs).enumerate() {
+            let d = cek_bs(x, &h["r"]);
+            if !d.is_empty() {
+                e.push(format!("langkah #{i}: {d:?}"));
+            }
+        }
+        if rdtmp == pilih_r2 {
+            // hasil genUp (sesudah regrade, taji & pemoles a27) = putaran yang dipilih a92 (r2 hanya bila s2 < s1)
+            let h = &a[gu];
+            let hb = h["B"].as_array().unwrap();
+            if hb.len() != r.0.len() {
+                e.push(format!("jumlah B {} vs {}", r.0.len(), hb.len()));
+            }
+            for (i, (x, y)) in r.0.iter().zip(hb).enumerate() {
+                if x.2 != paths(&y["toe"]) || x.3 != paths(&y["crest"]) {
+                    e.push(format!("B#{i} toe/crest"));
+                }
+                if let Some(d) = beda_roads(&x.6, &roads(&y["roads"])) {
+                    e.push(format!("B#{i} roads: {d}"));
+                }
+            }
+            // array warn HTML direkam berupa referensi: runNew menambah pesan rampInward sesudahnya → bandingkan awalan
+            let hw = warn(&h["warn"]);
+            if hw.len() < r.1.len() || r.1[..] != hw[..r.1.len()] {
+                e.push(format!("warn {:?} vs {:?}", r.1, h["warn"]));
+            }
+        }
+        if !e.is_empty() {
+            gagal.push(format!("{nm} genUp rdtmp={rdtmp}: {} beda:\n{}", e.len(), e.iter().take(6).cloned().collect::<Vec<_>>().join("\n")));
+        }
+    }
+    }
+    assert!(gagal.is_empty(), "{}", gagal.join("\n"));
+}

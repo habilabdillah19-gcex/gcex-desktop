@@ -304,7 +304,7 @@ impl RadFn {
         match self {
             RadFn::Tetap(r) => *r,
             RadFn::Persegi { ux, uy, vx, vy, up, um, vp, vm, rm } => {
-                let (cx, cy) = (libm::cos(th), libm::sin(th));
+                let (cx, cy) = (crate::jsmath::cos(th), crate::jsmath::sin(th));
                 let (a, b) = (cx * ux + cy * uy, cx * vx + cy * vy);
                 let mut t = INF;
                 if a > 1e-9 {
@@ -375,7 +375,7 @@ fn ap_rad_fn(p: &[[f64; 2]], c: [f64; 2], pola: &str, gd: &GridJ, u: f64) -> Rad
     if pola == "pit" {
         let mut r = [0.0f64; NB];
         for &(dx, dy, rr) in &pts {
-            let mut i = (((libm::atan2(dy, dx) + tw) % tw) / tw * NB as f64).floor() as usize;
+            let mut i = (((crate::jsmath::atan2(dy, dx) + tw) % tw) / tw * NB as f64).floor() as usize;
             if i >= NB {
                 i = 0;
             }
@@ -469,13 +469,13 @@ fn ap_dz_str(b: &[BlokJ], gd: &GridJ, sq: &serde_json::Map<String, Value>, bh: f
     let mut rs: Vec<f64> = (0..36).map(|i| rad.r(i as f64 / 36.0 * 2.0 * std::f64::consts::PI)).collect();
     rs.sort_by(|x, y| x.partial_cmp(y).unwrap());
     let rm = rs[rs.len() >> 1];
-    let tb = libm::tan(slope_deg(sq) * std::f64::consts::PI / 180.0);
+    let tb = crate::jsmath::tan(slope_deg(sq) * std::f64::consts::PI / 180.0);
     let kx = b.iter().map(|o| o.k).max().unwrap_or(-1_000_000_000);
     b.iter()
         .enumerate()
         .map(|(i, o)| {
             let (dx, dy) = (p[i][0] - c[0], p[i][1] - c[1]);
-            let rho = (js_hypot(dx, dy) / rad.r(libm::atan2(dy, dx)).max(1e-9)).min(1.2);
+            let rho = (js_hypot(dx, dy) / rad.r(crate::jsmath::atan2(dy, dx)).max(1e-9)).min(1.2);
             let r = (if st == "tepi" { (1.0 - rho).max(0.0) } else { rho }) * rm;
             AP_KW * (r * tb / bh + (kx - o.k) as f64)
         })
@@ -492,7 +492,7 @@ struct Kerucut {
 
 fn ap_cone(b: &[BlokJ], gd: &GridJ, sq: &serde_json::Map<String, Value>, bh: f64, kol_blok: &[usize], n_kol: usize) -> Kerucut {
     let (p, u) = ap_xy(b, gd);
-    let r1 = bh / libm::tan(slope_deg(sq) * std::f64::consts::PI / 180.0);
+    let r1 = bh / crate::jsmath::tan(slope_deg(sq) * std::f64::consts::PI / 180.0);
     // posisi kolom = posisi blok pertama (urutan B) di kolom tsb; kolom diindeks menurut kemunculan pertama
     let mut xy: Vec<Option<[f64; 2]>> = vec![None; n_kol];
     let (mut kmin, mut kmax) = (1_000_000_000i32, -1_000_000_000i32);
@@ -595,7 +595,7 @@ pub fn jalankan(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[Per
     let dir_isi = !matches!(dirv, None | Some(Value::Null)) && !matches!(dirv, Some(Value::String(s)) if s.is_empty());
     if dir_isi && js_num(dirv).is_finite() {
         let a = js_num(dirv) * std::f64::consts::PI / 180.0;
-        let (sx, cy) = (libm::sin(a), libm::cos(a));
+        let (sx, cy) = (crate::jsmath::sin(a), crate::jsmath::cos(a));
         let (mut hi, mut lo) = (-1e18f64, 1e18f64);
         let mut pr: Vec<(usize, f64)> = Vec::new();
         let mut cols = HashSet::new();
