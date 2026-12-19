@@ -611,6 +611,9 @@ pub(crate) fn str_smooth(m: &Mesin, s: &mut [StrK]) {
     if sig == 0.0 || s.is_empty() {
         return;
     }
+    for q in s.iter_mut() {
+        q.bs = true; // JS menandai di akhir; tidak ada yang membacanya di antara
+    }
     let is_ring = |t: &str, n: usize| ring_t(t) && n >= 5;
     let zk = |z: f64| super::klip::js_round(z * 100.0) as i64;
     // titik sambungan = ujung string terbuka
@@ -737,7 +740,7 @@ pub(crate) fn str_smooth(m: &Mesin, s: &mut [StrK]) {
 // ------------------------------------------------------------------ a20 / a21 / a26 / a27
 
 /// fungsi `at(t)` bersama wvString / dwPairs / stFine
-struct Busur {
+pub(crate) struct Busur {
     q: Vec<P3>,
     s: Vec<f64>,
     l: f64,
@@ -793,6 +796,7 @@ impl Busur {
 struct Puncak {
     s: f64,
     a: f64,
+    i: usize,
 }
 /// puncak lokal (`K = T.filter(...)`)
 fn puncak(t: &[Puncak], r: f64) -> Vec<usize> {
@@ -801,10 +805,15 @@ fn puncak(t: &[Puncak], r: f64) -> Vec<usize> {
 
 /// `wvString(P,closed).n` (a20): gelombang + simpul
 fn wv_string(p: &[P3], closed: bool) -> usize {
+    wv_string_x(p, closed).0
+}
+/// `wvString(P,closed)` → (n, x)
+pub(crate) fn wv_string_x(p: &[P3], closed: bool) -> (usize, Option<P3>) {
     if p.len() < 4 {
-        return 0;
+        return (0, None);
     }
-    let Some(bs) = Busur::new(p, 1.0, closed, 8) else { return 0 };
+    let Some(bs) = Busur::new(p, 1.0, closed, 8) else { return (0, None) };
+    let mut x: Option<P3> = None;
     let n = bs.q.len();
     let mut t = Vec::new();
     for i in 0..n {
@@ -814,7 +823,7 @@ fn wv_string(p: &[P3], closed: bool) -> usize {
         }
         let a = bs.ang(s, 3.0);
         if a.abs() > 25.0 {
-            t.push(Puncak { s, a });
+            t.push(Puncak { s, a, i });
         }
     }
     let k = puncak(&t, 2.0);
@@ -828,13 +837,19 @@ fn wv_string(p: &[P3], closed: bool) -> usize {
             let d = crate::jsmath::atan2(v1[0] * v2[1] - v1[1] * v2[0], v1[0] * v2[0] + v1[1] * v2[1]).abs() * 180.0 / PI;
             if d < 20.0 {
                 cnt += 1;
+                if x.is_none() {
+                    x = Some(bs.q[a.i]);
+                }
                 q += 1;
             }
         }
         q += 1;
     }
     let loops = sm_cross(p, None, &[], &Indeks { m: HashMap::new() }, None, None);
-    cnt + loops
+    if loops > 0 && x.is_none() {
+        x = Some(p[0]);
+    }
+    (cnt + loops, x)
 }
 
 /// `dwPairs(P,closed)`: pasangan gelombang [s0, s1]
@@ -852,7 +867,7 @@ fn dw_pairs(p: &[P3], closed: bool) -> Option<(Vec<[f64; 2]>, Busur)> {
         }
         let a = bs.ang(s, 3.0);
         if a.abs() > 25.0 {
-            t.push(Puncak { s, a });
+            t.push(Puncak { s, a, i });
         }
     }
     let k = puncak(&t, 2.0);
@@ -1127,11 +1142,12 @@ pub(crate) fn dw_final(m: &Mesin, s: &mut [StrK]) {
 }
 
 /// `stFine(P,closed,PR)` (a27): tangga / kait kecil skala 0,5 m → (jumlah, pasangan, busur)
-fn st_fine(p: &[P3], closed: bool) -> (usize, Vec<[f64; 2]>, Option<Busur>) {
+pub(crate) fn st_fine(p: &[P3], closed: bool) -> (usize, Vec<[f64; 2]>, Option<Busur>, Option<P3>) {
     if p.len() < 4 {
-        return (0, Vec::new(), None);
+        return (0, Vec::new(), None, None);
     }
-    let Some(bs) = Busur::new(p, 0.5, closed, 10) else { return (0, Vec::new(), None) };
+    let Some(bs) = Busur::new(p, 0.5, closed, 10) else { return (0, Vec::new(), None, None) };
+    let mut x: Option<P3> = None;
     let n = bs.q.len();
     let hd = |s0: f64, s1: f64| {
         let (a, b) = (bs.at(s0), bs.at(s1));
@@ -1155,7 +1171,7 @@ fn st_fine(p: &[P3], closed: bool) -> (usize, Vec<[f64; 2]>, Option<Busur>) {
         }
         let a = da(hd(s - 1.0, s), hd(s, s + 1.0));
         if a.abs() > 30.0 {
-            t.push(Puncak { s, a });
+            t.push(Puncak { s, a, i });
         }
     }
     let k = puncak(&t, 0.75);
@@ -1168,17 +1184,20 @@ fn st_fine(p: &[P3], closed: bool) -> (usize, Vec<[f64; 2]>, Option<Busur>) {
             let d = da(hd(a.s - 3.0, a.s), hd(b.s, b.s + 3.0)).abs();
             if d < 20.0 {
                 cnt += 1;
+                if x.is_none() {
+                    x = Some(bs.q[a.i]);
+                }
                 pr.push([a.s, b.s]);
                 q += 1;
             }
         }
         q += 1;
     }
-    (cnt, pr, Some(bs))
+    (cnt, pr, Some(bs), x)
 }
 /// `dejog(P,closed)` (a27)
 fn dejog(p: &[P3], closed: bool) -> Option<Vec<P3>> {
-    let (_, pr, bs) = st_fine(p, closed);
+    let (_, pr, bs, _) = st_fine(p, closed);
     if pr.is_empty() {
         return None;
     }

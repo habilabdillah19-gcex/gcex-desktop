@@ -1369,6 +1369,62 @@ impl<'a> Mesin<'a> {
     }
 
     /// `genUp(P0,z0,o)` (inti, tanpa pembungkus a92 / a26) + regrade tangga jalan + potong taji
+    /// `genUp` dengan pembungkus a27 (pemoles cincin) — badan yang dipanggil pembungkus a92
+    pub(crate) fn gen_up_pol(&self, p0: Poli, z0: f64, ramps0: Vec<Ramp>, o: &OpsiBs, kait: &mut dyn FnMut(&St, &[Ramp], &HasilBs)) -> Result<HasilGen, String> {
+        let mut r = self.gen_up_j(p0, z0, ramps0, o, kait)?;
+        self.polish(&mut r.b);
+        Ok(r)
+    }
+
+    /// skor `sc(r)` a92: stCross + stBerm + stWave.ns dari benchStrings(r.B, null) (roadStubs mengubah r.B)
+    pub(crate) fn skor_a92(&self, b: &mut [BenchK]) -> f64 {
+        if b.is_empty() {
+            return 1e6;
+        }
+        let s = super::string::bench_strings(self, b, &[]);
+        super::ketat::skor(self, &s) as f64
+    }
+
+    /// `genUp` terluar (a92): bila jalan bersudut (Sudut Tajam), hasil diperiksa uji ketat; bila tidak bersih, dihitung ulang
+    /// dengan jalan dibulatkan (RDTMP) dan yang skornya lebih kecil dipakai. Kembali juga (s1, s2) = `window.__SHFB`.
+    pub(crate) fn gen_up_a92(&self, p0: Poli, z0: f64, ramps0: Vec<Ramp>, o: &OpsiBs, kait: &mut dyn FnMut(&St, &[Ramp], &HasilBs)) -> Result<(HasilGen, Option<(f64, f64)>), String> {
+        if self.op.no_shfb || self.rdtmp.get() || self.rd_join() != Sudut::Miter || ramps0.is_empty() {
+            return Ok((self.gen_up_pol(p0, z0, ramps0, o, kait)?, None));
+        }
+        let (mut r1, e1) = match self.gen_up_pol(p0.clone(), z0, ramps0.clone(), o, kait) {
+            Ok(r) => (Some(r), None),
+            Err(e) => (None, Some(e)),
+        };
+        let s1 = match r1.as_mut() {
+            Some(r) => self.skor_a92(&mut r.b),
+            None => 1e7,
+        };
+        if r1.is_some() && s1 == 0.0 {
+            return Ok((r1.unwrap(), None));
+        }
+        self.rdtmp.set(true);
+        let r2 = self.gen_up_pol(p0, z0, ramps0, o, kait);
+        self.rdtmp.set(false);
+        let mut r2 = r2.ok();
+        let s2 = match r2.as_mut() {
+            Some(r) => self.skor_a92(&mut r.b),
+            None => 1e7,
+        };
+        let shfb = Some((s1, s2));
+        if let Some(mut r) = r2.take_if(|_| s2 < s1) {
+            let why = if s1 >= 1e5 { "gagal dibuat".to_string() } else { format!("{} masalah silang / gelombang", super::klip::js_angka(s1)) };
+            r.warn.push(format!("ℹ Jalan dibulatkan dengan radius putar di desain ini: versi jalan bersudut tidak rapi di bentuk ini ({why})."));
+            return Ok((r, shfb));
+        }
+        if let Some(r) = r1 {
+            return Ok((r, shfb));
+        }
+        if let Some(e) = e1 {
+            return Err(e);
+        }
+        r2.map(|r| (r, shfb)).ok_or_else(|| "genUp gagal".into())
+    }
+
     pub(crate) fn gen_up_j(&self, p0: Poli, z0: f64, ramps0: Vec<Ramp>, o: &OpsiBs, kait: &mut dyn FnMut(&St, &[Ramp], &HasilBs)) -> Result<HasilGen, String> {
         let mut b: Vec<BenchK> = Vec::new();
         let mut warn: Vec<String> = Vec::new();
@@ -1841,4 +1897,52 @@ pub fn uji_gen_up(k: &super::Konteks, b: Bendera, jejak: &mut dyn FnMut(&KeluarB
     let mut bb = r.b;
     m.polish(&mut bb); // pembungkus a27:36
     Ok((bb.into_iter().map(|x| (x.zt, x.zc, (*x.toe).clone(), (*x.crest).clone(), x.berm, x.a, x.roads)).collect(), r.warn, r.rg))
+}
+
+/// string kerja untuk uji paritas benchStrings
+#[derive(Clone, Debug)]
+pub struct StrUji {
+    pub t: String,
+    pub z: f64,
+    pub pts: Vec<P3>,
+    pub pts0: Option<Vec<P3>>,
+    pub sm: bool,
+    pub fin: bool,
+    pub cap: bool,
+    pub bs: bool,
+}
+
+/// Uji: genUp (seperti `uji_gen_up`) lalu benchStrings(B, null) dengan kait per tingkat rantai pembungkus.
+pub fn uji_bench_strings(k: &super::Konteks, b: Bendera, kait: &mut dyn FnMut(&str, &[StrUji])) -> Result<(Vec<super::ketat::Temuan>, Vec<super::ketat::Temuan>, super::ketat::Gelombang), String> {
+    let op = super::Opsi::default();
+    let m = mesin(k, &op, b);
+    let base_p = m.base_p();
+    let z = m.area_z();
+    let p0 = m.topo_fit(&base_p, z);
+    let ramps = m.ramps_init(&base_p);
+    let top = m.a_top();
+    let o = OpsiBs { zref: z, zmax: if top.is_finite() { top } else { f64::NAN }, zmin: f64::NAN, clamp: None, inward: false, no_k: false };
+    let r = m.gen_up_j(p0, z, ramps, &o, &mut |_, _, _| {})?;
+    let mut bb = r.b;
+    m.polish(&mut bb);
+    m.rdtmp.set(false); // a92: sc() dipanggil sesudah RDTMP dikembalikan
+    let s = super::string::bench_strings_k(&m, &mut bb, &[], &mut |nm, s| {
+        let v: Vec<StrUji> = s.iter().map(|q| StrUji { t: q.t.to_string(), z: q.z, pts: q.pts.clone(), pts0: q.pts0.clone(), sm: q.sm, fin: q.fin, cap: q.cap, bs: q.bs }).collect();
+        kait(nm, &v)
+    });
+    Ok((super::ketat::st_cross(&m, &s), super::ketat::st_berm(&m, &s), super::ketat::st_wave(&m, &s)))
+}
+
+/// Uji: genUp terluar (a92) dari project seperti startSet → (B, warn, (s1, s2) bila putaran kedua dijalankan)
+pub fn uji_gen_up_a92(k: &super::Konteks, b: Bendera) -> Result<(Vec<(f64, f64, Paths, Paths, bool, f64, Vec<Road>)>, Vec<String>, Option<(f64, f64)>), String> {
+    let op = super::Opsi::default();
+    let m = mesin(k, &op, b);
+    let base_p = m.base_p();
+    let z = m.area_z();
+    let p0 = m.topo_fit(&base_p, z);
+    let ramps = m.ramps_init(&base_p);
+    let top = m.a_top();
+    let o = OpsiBs { zref: z, zmax: if top.is_finite() { top } else { f64::NAN }, zmin: f64::NAN, clamp: None, inward: false, no_k: false };
+    let (r, shfb) = m.gen_up_a92(p0, z, ramps, &o, &mut |_, _, _| {})?;
+    Ok((r.b.into_iter().map(|x| (x.zt, x.zc, (*x.toe).clone(), (*x.crest).clone(), x.berm, x.a, x.roads)).collect(), r.warn, shfb))
 }

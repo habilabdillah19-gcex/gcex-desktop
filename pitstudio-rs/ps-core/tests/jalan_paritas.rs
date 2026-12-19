@@ -371,3 +371,157 @@ fn gen_up_dua_putaran() {
     }
     assert!(gagal.is_empty(), "{}", gagal.join("\n"));
 }
+
+// ---------------------------------------------------------------- 9b: benchStrings dengan jalan (bstr_k.json)
+
+/// tingkat rantai benchStrings dari kunci yang dipadatkan (ekspor_bstr.js): dasar penuh, tingkat lain {beda:[[i,s]]}
+fn tingkat(lv: &Value) -> Vec<(&'static str, Vec<Value>)> {
+    let dasar = lv["dasar"].as_array().unwrap().clone();
+    let mut o = vec![("dasar", dasar.clone())];
+    let mut cur = dasar.clone();
+    for k in ["sm", "dw", "dwf", "djf", "akhir"] {
+        for e in lv[k]["beda"].as_array().unwrap() {
+            let i = e[0].as_u64().unwrap() as usize;
+            let mut s = e[1].clone();
+            if s["pts0"].as_str() == Some("=") {
+                s["pts0"] = dasar[i]["pts"].clone();
+            }
+            cur[i] = s;
+        }
+        o.push((k, cur.clone()));
+    }
+    o
+}
+fn beda_str(a: &[jalan::StrUji], h: &[Value]) -> Option<String> {
+    if a.len() != h.len() {
+        let ta: Vec<String> = a.iter().map(|s| format!("{}{}", s.t, s.z)).collect();
+        let th: Vec<String> = h.iter().map(|s| format!("{}{}", s["t"].as_str().unwrap(), f(&s["z"]))).collect();
+        return Some(format!("jumlah {} vs {}\n  rust {:?}\n  html {:?}", a.len(), h.len(), ta, th));
+    }
+    for (i, (x, y)) in a.iter().zip(h).enumerate() {
+        let mut e = Vec::new();
+        if x.t != y["t"].as_str().unwrap() || !same(x.z, f(&y["z"])) {
+            e.push(format!("t/z {} {} vs {} {}", x.t, x.z, y["t"], y["z"]));
+        }
+        let hp = pts3(&y["pts"]);
+        if !same_pts(&x.pts, &hp) {
+            let j = x.pts.iter().zip(&hp).position(|(p, q)| p.iter().zip(q).any(|(u, v)| !same(*u, *v)));
+            e.push(format!("pts n{} vs n{} pertama beda #{j:?}: {:?} vs {:?}", x.pts.len(), hp.len(), j.map(|j| x.pts[j]), j.map(|j| hp[j])));
+        }
+        let h0 = if y["pts0"].is_null() { None } else { Some(pts3(&y["pts0"])) };
+        if x.pts0.as_ref().map(|p| h0.as_ref().is_some_and(|q| same_pts(p, q))).unwrap_or(h0.is_none()) == false {
+            e.push("pts0".into());
+        }
+        if x.sm != !y["sm"].is_null() || x.cap != b(&y["cap"]) || x.fin != b(&y["fin"]) || x.bs != !y["bs"].is_null() {
+            e.push(format!("bendera sm{} cap{} fin{} bs{} vs {} {} {} {}", x.sm, x.cap, x.fin, x.bs, y["sm"], y["cap"], y["fin"], y["bs"]));
+        }
+        if !e.is_empty() {
+            return Some(format!("string #{i} ({} RL {}): {}", x.t, x.z, e.join("; ")));
+        }
+    }
+    None
+}
+
+fn kunci_bstr() -> Value {
+    umum::json("jalan/bstr_k.json")
+}
+
+/// genUp (r1 bersudut / r2 bulat, seperti skor a92) → benchStrings: tiap tingkat rantai pembungkus cocok persis
+#[test]
+fn bench_strings_jalan_per_tingkat() {
+    let d = kunci_bstr();
+    let mut gagal = Vec::new();
+    let mut n = 0;
+    for nm in skenario(&d) {
+        let k = konteks(&nm);
+        let log = d[&nm]["log"].as_array().unwrap();
+        // bstr gu0 + tiga skor ketat sesudahnya (stCross, stBerm, stWave = sc() a92)
+        let mut bs: Vec<(&Value, &Value, &Value, &Value)> = Vec::new();
+        for (i, e) in log.iter().enumerate() {
+            if e["k"] == "bstr" && e["gu"] == 0 {
+                bs.push((e, &log[i + 1], &log[i + 2], &log[i + 3]));
+            }
+        }
+        for (ri, (e, stc, stb, stw)) in bs.iter().enumerate() {
+            assert_eq!((stc["k"].as_str(), stb["k"].as_str(), stw["k"].as_str()), (Some("stc"), Some("stb"), Some("stw")));
+            let mut fl = bendera(&e["f"]);
+            fl.rdtmp = ri == 1; // putaran kedua a92 = jalan bulat (RDTMP sudah dikembalikan saat sc())
+            let lv = tingkat(&e["lv"]);
+            let mut got: Vec<(String, Vec<jalan::StrUji>)> = Vec::new();
+            let (xc, xb, xw) = jalan::uji_bench_strings(&k, fl, &mut |t, s| got.push((t.to_string(), s.to_vec()))).unwrap();
+            let tem = |v: &Value| -> Vec<(f64, f64, f64, String)> {
+                v.as_array().unwrap().iter().map(|h| (f(&h[0]), f(&h[1]), f(&h[2]), h[3].as_str().unwrap().to_string())).collect()
+            };
+            let rt = |v: &[ps_core::desain::ketat::Temuan]| -> Vec<(f64, f64, f64, String)> { v.iter().map(|h| (h.x, h.y, h.z, h.ket.clone())).collect() };
+            n += 1;
+            if rt(&xc) != tem(&stc["r"]) {
+                gagal.push(format!("{nm} putaran {} stCross {:?} vs {:?}", ri + 1, rt(&xc), stc["r"]));
+            }
+            if rt(&xb) != tem(&stb["r"]) {
+                gagal.push(format!("{nm} putaran {} stBerm {:?} vs {:?}", ri + 1, rt(&xb), stb["r"]));
+            }
+            let w = &stw["r"];
+            let hx = w["x"].as_array().map(|a| [f(&a[0]), f(&a[1]), f(&a[2])]);
+            if (xw.ns as u64, xw.ne as u64) != (w["ns"].as_u64().unwrap(), w["ne"].as_u64().unwrap()) || xw.x.map(|v| v.map(f64::to_bits)) != hx.map(|v| v.map(f64::to_bits)) {
+                gagal.push(format!("{nm} putaran {} stWave {:?} vs {}", ri + 1, xw, w));
+            }
+            for ((tn, h), (gn, g)) in lv.iter().zip(&got) {
+                assert_eq!(tn, gn);
+                n += 1;
+                if let Some(x) = beda_str(g, h) {
+                    gagal.push(format!("{nm} putaran {} tingkat {tn}: {x}", ri + 1));
+                    break;
+                }
+            }
+        }
+    }
+    assert!(n >= 40, "tingkat diuji {n}");
+    assert!(gagal.is_empty(), "{}", gagal.join("\n"));
+}
+
+/// pembungkus a92 utuh: skor (s1, s2) sama dengan skor ketat HTML, putaran yang dipilih & B akhirnya (sesudah roadStubs) sama
+#[test]
+fn gen_up_a92_pilihan() {
+    let dj = kunci();
+    let ds = kunci_bstr();
+    let mut gagal = Vec::new();
+    let mut n2 = 0;
+    for nm in skenario(&dj) {
+        let k = konteks(&nm);
+        let log = ds[&nm]["log"].as_array().unwrap();
+        let mut sk = Vec::new();
+        for (i, e) in log.iter().enumerate() {
+            if e["k"] == "bstr" && e["gu"] == 0 {
+                sk.push((log[i + 1]["r"].as_array().unwrap().len() + log[i + 2]["r"].as_array().unwrap().len()) as f64 + f(&log[i + 3]["r"]["ns"]));
+            }
+        }
+        let harap = if k.corner != Sudut::Miter { None } else if sk.len() == 2 { Some((sk[0], sk[1])) } else { None };
+        if sk.len() == 2 {
+            n2 += 1;
+        }
+        let (bb, w, shfb) = jalan::uji_gen_up_a92(&k, Bendera { cor: k.corner, rdtmp: false, rdinw: false }).expect("genUp");
+        if shfb != harap {
+            gagal.push(format!("{nm}: shfb {shfb:?} vs {harap:?}"));
+        }
+        let a = dj[&nm]["log"].as_array().unwrap();
+        let h = &a[a.iter().position(|x| x["k"] == "gu").unwrap()];
+        let hb = h["B"].as_array().unwrap();
+        if hb.len() != bb.len() {
+            gagal.push(format!("{nm}: jumlah B {} vs {}", bb.len(), hb.len()));
+        }
+        for (i, (x, y)) in bb.iter().zip(hb).enumerate() {
+            if x.2 != paths(&y["toe"]) || x.3 != paths(&y["crest"]) {
+                gagal.push(format!("{nm}: B#{i} toe/crest"));
+            }
+            if let Some(d) = beda_roads(&x.6, &roads(&y["roads"])) {
+                gagal.push(format!("{nm}: B#{i} roads: {d}"));
+            }
+        }
+        let hw = warn(&h["warn"]);
+        if hw.len() < w.len() || w[..] != hw[..w.len()] {
+            gagal.push(format!("{nm}: warn {w:?} vs {hw:?}"));
+        }
+    }
+    assert!(n2 >= 3, "skenario dua putaran {n2}");
+    assert!(gagal.is_empty(), "{}", gagal.join("\n"));
+}

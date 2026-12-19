@@ -24,6 +24,7 @@ use std::rc::Rc;
 mod bangkit;
 pub mod jalan;
 mod halus;
+pub mod ketat;
 pub mod klip;
 mod string;
 pub use halus::halus_day;
@@ -111,6 +112,15 @@ pub struct Opsi {
     pub no_hook: bool,
     /// smVerify (a16) tidak diport (butuh permukaan surfOf + __PS3.conn). Selalu dilewati; flag ini hanya dokumentasi.
     pub no_smverify: bool,
+    /// a5 nestFix: pita jalan (`__NORIB`, `__NORIB2`)
+    pub no_rib: bool,
+    pub no_rib2: bool,
+    /// a5 benchStrings: garis tutup ujung jalan (`__NOCAP`), roadMono (`__NOMONO`), roadTidy (`__NORT`)
+    pub no_cap: bool,
+    pub no_mono: bool,
+    pub no_rt: bool,
+    /// a92 pengaman jalan bersudut (`__NOSHFB`)
+    pub no_shfb: bool,
 }
 
 impl Opsi {
@@ -131,6 +141,7 @@ impl Opsi {
             no_stub2: true,
             no_hook: true,
             no_smverify: true,
+            ..Default::default()
         }
     }
 }

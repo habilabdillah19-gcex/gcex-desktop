@@ -700,7 +700,7 @@ impl<'a> Mesin<'a> {
         if b.is_empty() {
             return Err(warn.first().cloned().unwrap_or_else(|| "tidak ada bench yang terbentuk".into()));
         }
-        let s0: Vec<StrK> = string::bench_strings(self, &b, floors);
+        let s0: Vec<StrK> = string::bench_strings(self, &mut b, floors);
         let foot = string::foot_of(self, &s0);
         let zmin = zmin.min(b[0].zt);
         Ok(Hasil {
