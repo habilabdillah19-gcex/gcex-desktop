@@ -39,3 +39,8 @@ Setelah tahap 17: uji menyeluruh di Windows (CI), lalu commit + push sekali (zip
   6 garis (mendatar, tegak, miring, offset +37,5, L<1 → null, garis panjang n=1600 offset −12): RL topo & desain, titik potong string, CSV identik.
 - Mutasi tertangkap: ambang udara 0,05, ambang X 0,5, arah normal offset, n min 60, saringan tipe string, az +360, L<1.
 - Belum teruji paritas: titik potong string pit final impor (`fin`, cabang kedua) — logika sama dengan cabang pertama.
+
+### 12a-2 Sayatan + block model (a48: sy2Blocks, ringkasan ore/waste)
+- `sy2_blocks`, `z_at`, `sy2_ringkas` di `sayatan.rs`; paritas `tests/say2_paritas.rs` (kunci `data/sayatan/say2_k.json.gz`, perekam
+  `ekspor_say2.js`: demo K prepK + demo_k.mdl, jendela gtEnsure 30 978 blok direkam apa adanya, 4 garis termasuk offset −23,3).
+- Mutasi tertangkap: ambang 0,02, uji jarak normal, ambang galian 0,05, blok di atas topo, SG, interpolasi zAt.

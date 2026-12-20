@@ -165,3 +165,101 @@ pub fn say_csv(s: &Sayatan) -> String {
     }
     rows.join("\n")
 }
+
+/// Blok terpotong sayatan (`sy2Blocks`, a48): [d0, d1, zBawah, zAtas, kadar, indeks blok].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BlokSayat {
+    pub d0: f64,
+    pub d1: f64,
+    pub z0: f64,
+    pub z1: f64,
+    pub g: f64,
+    pub b: usize,
+}
+
+/// `sy2Blocks(L)`; `kadar` = larik atribut kadar (GT.attr). Blok dianggap sejajar sumbu E–N.
+pub fn sy2_blocks(m: &crate::mdl::ModelBlok, kadar: &[f32], geo: &Geo) -> Vec<BlokSayat> {
+    let (nx, ny) = (geo.uy, -geo.ux);
+    let (ax, ay) = (nx.abs(), ny.abs());
+    let mut out = Vec::new();
+    for b in 0..m.n {
+        let (hx, hy) = (m.sx[b] as f64 / 2.0, m.sy[b] as f64 / 2.0);
+        let (dx, dy) = (m.x[b] - geo.a[0], m.y[b] - geo.a[1]);
+        if (dx * nx + dy * ny).abs() > ax * hx + ay * hy {
+            continue;
+        }
+        let (mut t0, mut t1) = (0f64, geo.l);
+        if geo.ux.abs() > 1e-9 {
+            let (p, q) = ((dx - hx) / geo.ux, (dx + hx) / geo.ux);
+            t0 = t0.max(p.min(q));
+            t1 = t1.min(p.max(q));
+        } else if dx.abs() > hx {
+            continue;
+        }
+        if geo.uy.abs() > 1e-9 {
+            let (p, q) = ((dy - hy) / geo.uy, (dy + hy) / geo.uy);
+            t0 = t0.max(p.min(q));
+            t1 = t1.min(p.max(q));
+        } else if dy.abs() > hy {
+            continue;
+        }
+        if !(t1 - t0 > 0.02) {
+            continue;
+        }
+        let hz = m.sz[b] as f64 / 2.0;
+        out.push(BlokSayat { d0: t0, d1: t1, z0: m.z[b] - hz, z1: m.z[b] + hz, g: kadar[b] as f64, b });
+    }
+    out
+}
+
+/// Ringkasan ore / waste sayatan (`SY2.sum`): luas ore (m²), kadar rata-rata tertimbang luas, luas waste, "tonase" luas·SG.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct RingkasSayat {
+    pub oa: f64,
+    pub g: f64,
+    pub wa: f64,
+    pub ot: f64,
+}
+
+/// RL profil pada jarak d (interpolasi `zAt` a48). `p` = RL per titik (jarak seragam 0..L).
+pub fn z_at(p: Option<&[f64]>, d: f64, l: f64) -> f64 {
+    let Some(p) = p else { return f64::NAN };
+    let n = p.len().saturating_sub(1);
+    if n == 0 {
+        return f64::NAN;
+    }
+    let f = d / l * n as f64;
+    let i = (f.floor().min((n - 1) as f64)).max(0.0) as usize;
+    let (a, b) = (p[i], p[i + 1]);
+    if a.is_finite() && b.is_finite() { a + (b - a) * (f - i as f64) } else if a.is_finite() { a } else { b }
+}
+
+/// Blok "di dalam galian" (antara topografi `tp` dan desain `ds`) → ringkasan. `kelas` = gtCls; `sga` = atribut SG (opsional).
+pub fn sy2_ringkas(blk: &[BlokSayat], l: f64, tp: Option<&[f64]>, ds: Option<&[f64]>, kelas: &dyn Fn(f64) -> i32, sga: Option<&[f32]>, sgc: f64) -> RingkasSayat {
+    let (mut oa, mut og, mut wa, mut ot) = (0f64, 0f64, 0f64, 0f64);
+    for q in blk {
+        let dm = (q.d0 + q.d1) / 2.0;
+        let zc = (q.z0 + q.z1) / 2.0;
+        let zt = z_at(tp, dm, l);
+        if zt.is_finite() && zc > zt {
+            continue;
+        }
+        let zd = if ds.is_some() { z_at(ds, dm, l) } else { f64::NAN };
+        let ins = zd.is_finite() && zt.is_finite() && zd < zt - 0.05 && zc >= zd;
+        if ins {
+            let a = (q.d1 - q.d0) * (q.z1 - q.z0);
+            if kelas(q.g) >= 0 {
+                let mut sg = sga.map_or(sgc, |v| v[q.b] as f64);
+                if !(sg >= 0.0) {
+                    sg = if sgc != 0.0 && !sgc.is_nan() { sgc } else { 2.6 };
+                }
+                oa += a;
+                og += a * q.g;
+                ot += a * sg;
+            } else {
+                wa += a;
+            }
+        }
+    }
+    RingkasSayat { oa, g: if oa > 0.0 { og / oa } else { 0.0 }, wa, ot }
+}
