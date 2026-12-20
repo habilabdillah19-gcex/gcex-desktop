@@ -263,3 +263,75 @@ pub fn sy2_ringkas(blk: &[BlokSayat], l: f64, tp: Option<&[f64]>, ds: Option<&[f
     }
     RingkasSayat { oa, g: if oa > 0.0 { og / oa } else { 0.0 }, wa, ot }
 }
+
+/// Hasil alat Ukur (`ukText`, a49).
+#[derive(Clone, Debug)]
+pub struct Ukur {
+    pub h: f64,
+    pub s: f64,
+    pub dz: f64,
+    pub an: f64,
+    pub az: f64,
+    /// teks panjang (HTML tanpa tag <b>)
+    pub teks: String,
+    pub pendek: String,
+}
+
+/// `toLocaleString('id-ID', {min/maxFractionDigits: d})`: pembulatan setengah-ke-atas (halfExpand, = toFixed), ribuan '.',
+/// desimal ','; tanda minus tetap ditulis bila nilai negatif membulat ke nol ("-0,0").
+fn uk_fmt(n: f64, d: usize) -> String {
+    let s = to_fixed(n.abs(), d);
+    let (ip, fp) = s.split_once('.').unwrap_or((s.as_str(), ""));
+    let mut r = String::new();
+    if n < 0.0 || (n == 0.0 && n.is_sign_negative()) {
+        r.push('-');
+    }
+    for (i, c) in ip.chars().enumerate() {
+        if i > 0 && (ip.len() - i) % 3 == 0 {
+            r.push('.');
+        }
+        r.push(c);
+    }
+    if !fp.is_empty() {
+        r.push(',');
+        r.push_str(fp);
+    }
+    r
+}
+
+/// `ukBear(az)`: bearing kuadran "N 30,0° E".
+pub fn uk_bear(az: f64) -> String {
+    let az = ((az % 360.0) + 360.0) % 360.0;
+    if az <= 90.0 {
+        format!("N {}° E", uk_fmt(az, 1))
+    } else if az <= 180.0 {
+        format!("S {}° E", uk_fmt(180.0 - az, 1))
+    } else if az <= 270.0 {
+        format!("S {}° W", uk_fmt(az - 180.0, 1))
+    } else {
+        format!("N {}° W", uk_fmt(360.0 - az, 1))
+    }
+}
+
+/// `ukText(a, b)`.
+pub fn uk_text(a: [f64; 3], b: [f64; 3]) -> Ukur {
+    let (dx, dy, dz) = (b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    let h = js_hypot(dx, dy);
+    let s = js_hypot(h, dz);
+    let an = jsmath::atan2(dz.abs(), h) * 180.0 / std::f64::consts::PI;
+    let az = (jsmath::atan2(dx, dy) * 180.0 / std::f64::consts::PI + 360.0) % 360.0;
+    let pct = if h > 0.01 { format!(" ({}%)", uk_fmt(dz.abs() / h * 100.0, 1)) } else { String::new() };
+    let teks = format!(
+        "Jarak datar {} m · miring {} m · ΔRL {}{} m · sudut {}°{} · arah {}° ({})",
+        uk_fmt(h, 1),
+        uk_fmt(s, 1),
+        if dz > 0.0 { "+" } else { "" },
+        uk_fmt(dz, 1),
+        uk_fmt(an, 1),
+        pct,
+        uk_fmt(az, 1),
+        uk_bear(az)
+    );
+    let pendek = format!("{} m · {}° · az {}°", uk_fmt(s, 1), uk_fmt(an, 1), uk_fmt(az, 0));
+    Ukur { h, s, dz, an, az, teks, pendek }
+}

@@ -44,3 +44,11 @@ Setelah tahap 17: uji menyeluruh di Windows (CI), lalu commit + push sekali (zip
 - `sy2_blocks`, `z_at`, `sy2_ringkas` di `sayatan.rs`; paritas `tests/say2_paritas.rs` (kunci `data/sayatan/say2_k.json.gz`, perekam
   `ekspor_say2.js`: demo K prepK + demo_k.mdl, jendela gtEnsure 30 978 blok direkam apa adanya, 4 garis termasuk offset −23,3).
 - Mutasi tertangkap: ambang 0,02, uji jarak normal, ambang galian 0,05, blok di atas topo, SG, interpolasi zAt.
+
+### 12a-3 Ukur (a49: ukText / ukBear / ukFmt)
+- `uk_text`, `uk_bear` di `sayatan.rs`; paritas `tests/ukur_paritas.rs` (kunci `data/sayatan/ukur_k.json`, `ekspor_ukur.js` — dijalankan di
+  Chromium: `Math.atan2` Node berbeda 1 ulp dari Chromium, mis. atan2(5, 50)).
+- Format id-ID: pembulatan halfExpand (= toFixed, bukan pembulatan genap Rust `{:.1}`: 0,25 → "0,3") dan "-0,0" untuk negatif kecil.
+- **Catatan untuk diperiksa:** `laporan_bm::id` memakai `format!("{:.*}")` (pembulatan genap) dan membuang tanda "-0,0" — bisa berbeda dari
+  HTML pada nilai tepat di tengah; belum ada kasus paritas yang memicunya.
+- Mutasi tertangkap: tanda −0, tanda negatif, ambang % 0,01, batas kuadran 180, pembulatan toFixed.
