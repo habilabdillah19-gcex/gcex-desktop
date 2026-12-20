@@ -80,10 +80,16 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
    log fa/bs/ss/gu + varian sintetis `fav` untuk cabang `prevC` dan `jrv` untuk joinRoads). 10c (sg_1, staging dengan
    jalan) selesai: blok "jalan naik bertemu jalan final" (a9 ±670-685), `b.join`, joinRoads + `__SMX`. Catatan: okf/LIM/
    canJoin di legsFor hanya jalur `o.oldRamp` (Desain baru memakai downRamp) → tidak diport. Berikutnya: mode top/topo
-   staging (genDown dengan adopsi saat turun, planToFinRoad), a11 auto, a12 plan (`__BOXY`), a13, a14, a54/a55. Jalur yang belum diport
+   staging (genDown dengan adopsi saat turun, planToFinRoad — menunggu mode top/topo 8e, karena run_new native belum punya
+   mode itu sama sekali), a11 auto, a12 plan (`__BOXY`), a13, a14, a54/a55. Jalur yang belum diport
    mengembalikan `Err("belum diport: …")`, bukan hasil yang salah. Mutan setara yang lolos (data tak menyentuhnya): okp/cap
    untuk jalan final (out selalu kosong), `q.fin` di roadStubs (sg_0 tanpa jalan non-final), batas 60 m startSet,
    jarak sambung 2W→W (ujung jalan staging jauh di dalam badan jalan final), filter lubang crest joinRoads.
+   10e: a54 `plRun` → `ps_core::rencana::jalankan_pl` (Klik blok + Otomatis non-pintar), kunci `data/ekspor_jadwal_pl.js`
+   (`SCH=data/laporan_bm/sch.js node … <ps_T.html> <folder>`). Mutan setara yang lolos: `lock_of` di langkah "lanjutkan blok
+   sebagian" (blok terkunci selalu digali utuh), `!Q.includes` di isi otomatis (blok antrean yang belum digali pasti terkunci di
+   periode lain), cabang `rem` di aturan akses (hanya bila blok terkunci dicek saat ada blok sebagian). UI: tombol *Klik blok*
+   di ps-app masih nonaktif — perlu pemilihan blok di 3D (tahap 14/16).
 4. Tahap 12–17 sesuai `MIGRASI.md`; i18n ikut tiap tahap (`ps-app/src/kamus.tsv`, 4 kolom ID/EN/ES/SU).
 5. Setelah semua: uji menyeluruh di Windows, merge ke `main` mengikuti `CLAUDE.md` (fetch, `gh run list`, `[lompat]`,
    `kemas_rilis.py --cek`), Release memuat `Pit-Studio-Native-Portabel-<versi>.zip`.

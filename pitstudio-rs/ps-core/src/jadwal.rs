@@ -43,7 +43,7 @@ fn int32(v: Option<&Value>) -> i64 {
     let x = js_num(v);
     if !x.is_finite() { 0 } else { (x.trunc() as i64 as i32) as i64 }
 }
-fn truthy(v: Option<&Value>) -> bool {
+pub(crate) fn truthy(v: Option<&Value>) -> bool {
     match v {
         None | Some(Value::Null) => false,
         Some(Value::Bool(b)) => *b,
@@ -483,14 +483,14 @@ fn ap_dz_str(b: &[BlokJ], gd: &GridJ, sq: &serde_json::Map<String, Value>, bh: f
 }
 
 /// Kerucut lereng kerja (a104): tetangga per kolom terurut menurut jarak nyata.
-struct Kerucut {
-    nb: Vec<Vec<(usize, f64)>>,
-    r1: f64,
-    kmax: i32,
-    eps: f64,
+pub(crate) struct Kerucut {
+    pub(crate) nb: Vec<Vec<(usize, f64)>>,
+    pub(crate) r1: f64,
+    pub(crate) kmax: i32,
+    pub(crate) eps: f64,
 }
 
-fn ap_cone(b: &[BlokJ], gd: &GridJ, sq: &serde_json::Map<String, Value>, bh: f64, kol_blok: &[usize], n_kol: usize) -> Kerucut {
+pub(crate) fn ap_cone(b: &[BlokJ], gd: &GridJ, sq: &serde_json::Map<String, Value>, bh: f64, kol_blok: &[usize], n_kol: usize) -> Kerucut {
     let (p, u) = ap_xy(b, gd);
     let r1 = bh / crate::jsmath::tan(slope_deg(sq) * std::f64::consts::PI / 180.0);
     // posisi kolom = posisi blok pertama (urutan B) di kolom tsb; kolom diindeks menurut kemunculan pertama

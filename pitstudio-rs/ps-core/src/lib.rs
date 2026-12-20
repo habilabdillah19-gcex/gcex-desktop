@@ -16,6 +16,7 @@ pub mod mdl;
 pub mod permukaan_pit;
 pub mod pit_final;
 pub mod proyek_pit;
+pub mod rencana;
 pub mod tin;
 pub mod tin_pit;
 
