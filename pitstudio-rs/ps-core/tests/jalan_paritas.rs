@@ -26,7 +26,7 @@ fn pts3(v: &Value) -> Vec<[f64; 3]> {
     v.as_array().unwrap().iter().map(|q| [f(&q[0]), f(&q[1]), f(&q[2])]).collect()
 }
 fn roads(v: &Value) -> Vec<Road> {
-    v.as_array().unwrap().iter().map(|r| Road { inn: pts3(&r["in"]), out: pts3(&r["out"]), tag: r["tag"].as_str().map(str::to_string), fin: b(&r["fin"]) }).collect()
+    v.as_array().unwrap().iter().map(|r| Road { inn: pts3(&r["in"]), out: pts3(&r["out"]), tag: r["tag"].as_str().map(str::to_string), fin: b(&r["fin"]) , landing: b(&r["landing"])}).collect()
 }
 fn b(v: &Value) -> bool {
     v.as_bool().unwrap_or(false)
@@ -58,6 +58,8 @@ fn ramp(v: &Value) -> Ramp {
         band_all: opt_paths(&v["bandAll"]),
         miss: 0.0,
         adopt_fin: f64::NAN,
+        dv: None,
+        to_fin: false,
         band: opt_paths(&v["band"]),
         pt2: v["pt2"].as_array().map(|a| a.iter().map(f).collect()),
         sb_prev: b(&v["sbPrev"]),

@@ -126,6 +126,8 @@ pub struct Road {
     pub tag: Option<String>,
     /// potongan string jalan pit final yang diadopsi staging (`{in, out: [], fin: true}`)
     pub fin: bool,
+    /// `landing`: landasan datar di titik balik switchback antar bench (`{in: lingkaran, out: [], fin: true, landing: true}`)
+    pub landing: bool,
 }
 
 /// keluaran `downRamp`
@@ -554,9 +556,10 @@ impl<'a> Mesin<'a> {
             rm.dv = None;
         }
         let pt = rm.pt.unwrap();
+        // switchback antar bench ("sb di ujung" bench sebelumnya): jalan berbalik arah dari samping ujung jalan lama, landasan datar di titik balik
         let sbk = rm.act && rm.sb_prev;
         if sbk {
-            return Err("belum diport: switchback antar bench (sbPrev)".into());
+            rm.pt2 = None;
         }
         let sd = |r: &RingR| if rm.act { jmax(0.0, jmin(3.0 * w, (if in_poly(pt, &r.r) { 1.0 } else { -1.0 }) * -sg * r.nd)) } else { 0.0 };
         let mut dl = sd(&rr);
@@ -601,7 +604,7 @@ impl<'a> Mesin<'a> {
             return Ok(out);
         }
         let mut s0 = rr.s;
-        if let Some(band) = rm.band.as_ref().filter(|b| !b.is_empty()) {
+        if let Some(band) = rm.band.as_ref().filter(|b| !b.is_empty() && !sbk) {
             let br: Vec<Vec<P2>> = kl.c_off(band, -1.0).iter().filter(|q| c_area(q) > 0.0).map(|q| kl.ring_of(q)).collect();
             for _x in 0..60 {
                 let (ap, an, _) = ring_at(&rr.r, &rr.c, s0);
@@ -678,7 +681,7 @@ impl<'a> Mesin<'a> {
                         let mut f2: Vec<P2> = e2.clone();
                         f2.extend(post.iter().map(|q| [q.p[0] + sg * q.n[0] * (me + w), q.p[1] + sg * q.n[1] * (me + w)]));
                         let mut np = 0usize;
-                        if rm.act && npl.is_empty() {
+                        if rm.act && npl.is_empty() && !sbk {
                             let t = [-arc[0].n[1] * lg.dir, arc[0].n[0] * lg.dir];
                             let j = (n - 1).min(2);
                             let d = (arc[j].p[0] - arc[0].p[0]) * t[0] + (arc[j].p[1] - arc[0].p[1]) * t[1];
@@ -709,7 +712,7 @@ impl<'a> Mesin<'a> {
                     let mut bw: Option<Vec<f64>> = None;
                     let mut g0 = 0.0;
                     let mut gn: Option<P2> = None;
-                    if rm.act && npl.is_empty() {
+                    if rm.act && npl.is_empty() && !sbk {
                         let mut lb = jmin(25.0, lg.len / 2.0);
                         if miter {
                             let mut ac = 0.0;
@@ -910,7 +913,7 @@ impl<'a> Mesin<'a> {
                         x.dir = -x.dir;
                         x.alt = Some(1);
                         Some(x)
-                    } else if fold_bad && rm_in.pt2.is_some() {
+                    } else if fold_bad && !sbk && rm_in.pt2.is_some() {
                         let mut x = rm_in.clone();
                         let v = rm_in.pt2.as_ref().unwrap();
                         x.sb_prev = true;
@@ -962,6 +965,40 @@ impl<'a> Mesin<'a> {
         let mut sbp: Vec<P3> = Vec::new();
         let tag = rm.nm.clone();
         let mut band: Paths = Vec::new();
+        if sbk
+            && !pl.is_empty()
+            && let Some(c0) = rm.sb_o
+        {
+            // landasan: lingkaran (bersudut: persegi searah jalan) datar di titik balik, mencakup ujung lajur lama & awal lajur baru
+            let o = &pl[0];
+            let c1 = [(o.e1[0][0] + o.e2[0][0]) / 2.0, (o.e1[0][1] + o.e2[0][1]) / 2.0];
+            let cx = (c0[0] + c1[0]) / 2.0 + rm.sb_v.map_or(0.0, |v| v[0] * w * 0.35);
+            let cy = (c0[1] + c1[1]) / 2.0 + rm.sb_v.map_or(0.0, |v| v[1] * w * 0.35);
+            let r = jmax(w, hypot(c1[0] - c0[0], c1[1] - c0[1]) / 2.0 + w / 2.0);
+            let miter = self.rd_join() == Sudut::Miter;
+            let bentuk = |r: f64| -> Vec<P2> {
+                let mut cir = Vec::new();
+                if miter {
+                    let v = rm.sb_v.unwrap_or([1.0, 0.0]);
+                    let n = [-v[1], v[0]];
+                    for (e, f) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+                        cir.push([cx + (v[0] * e + n[0] * f) * r, cy + (v[1] * e + n[1] * f) * r]);
+                    }
+                } else {
+                    for i2 in 0..24 {
+                        let t = (i2 as f64 / 24.0) * PI * 2.0;
+                        cir.push([cx + crate::jsmath::cos(t) * r, cy + crate::jsmath::sin(t) * r]);
+                    }
+                }
+                cir
+            };
+            out.add.push(kl.to_c(&bentuk(r)));
+            // tepi landasan yang digambar ditarik masuk satu proyeksi muka bench (a + 0,3 m)
+            let mut c2 = bentuk(jmax(0.75 * w, r - a - 0.3));
+            c2.push(c2[0]);
+            out.roads.push(Road { inn: c2.iter().map(|q| [q[0], q[1], z]).collect(), out: Vec::new(), tag: None, fin: true, landing: true });
+            sbp.push([cx, cy, z]);
+        }
         // naik: jalan selesai begitu badan jalan mencapai permukaan topografi
         let mut exit_at: Option<(usize, usize, P2, f64)> = None;
         if up && self.ada_topo() && !pl.is_empty() {
@@ -1062,7 +1099,7 @@ impl<'a> Mesin<'a> {
             band.push(bp);
             end = Some(e1z[e1z.len() - 1]);
             end2 = Some(e2[e2.len() - 1]);
-            out.roads.push(Road { inn: e2, out: e1z, tag: Some(tag.clone()), fin: false });
+            out.roads.push(Road { inn: e2, out: e1z, tag: Some(tag.clone()), fin: false, landing: false });
             if oi != npl - 1 {
                 let q = o.arc[o.arc.len() - 1];
                 let e = o.e1[o.e1.len() - 1];
@@ -1165,14 +1202,14 @@ impl<'a> Mesin<'a> {
                     b.push(rd.out[i]);
                 } else {
                     if a.len() > 2 {
-                        o.push(Road { inn: std::mem::take(&mut a), out: std::mem::take(&mut b), tag: None, fin: false });
+                        o.push(Road { inn: std::mem::take(&mut a), out: std::mem::take(&mut b), tag: None, fin: false, landing: false });
                     }
                     a.clear();
                     b.clear();
                 }
             }
             if a.len() > 2 {
-                o.push(Road { inn: a, out: b, tag: None, fin: false });
+                o.push(Road { inn: a, out: b, tag: None, fin: false, landing: false });
             }
         }
         o
@@ -1512,7 +1549,7 @@ impl<'a> Mesin<'a> {
                 e1.push([c[0] + (nv[0] * w) / 2.0, c[1] + (nv[1] * w) / 2.0, zr(s)]);
                 e2.push([c[0] - (nv[0] * w) / 2.0, c[1] - (nv[1] * w) / 2.0, zr(s)]);
             }
-            roads.push(Road { inn: e1, out: e2, tag: None, fin: false });
+            roads.push(Road { inn: e1, out: e2, tag: None, fin: false, landing: false });
             let ce = at(s1);
             let tz = self.topo_z(ce[0], ce[1]);
             let mut q = rm.clone();
@@ -1633,7 +1670,7 @@ impl<'a> Mesin<'a> {
         if let Some(fa) = fa.as_ref() {
             add.extend(orient_all(&fa.c));
             for q in &fa.strs {
-                roads.push(Road { inn: q.clone(), out: Vec::new(), tag: None, fin: true });
+                roads.push(Road { inn: q.clone(), out: Vec::new(), tag: None, fin: true, landing: false });
             }
             warn.push(format!("Jalan pit final dipakai apa adanya (jarak < {} m dari staging) mulai RL {}.", self.k.snap_teks, klip::f1(z1)));
         }

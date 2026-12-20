@@ -161,13 +161,15 @@ fn ar(q: &Paths) -> f64 {
 }
 
 /// `nestFix(B)` (a5:20) dibungkus a27:41 (nest3). Tanpa jalan: bagian pita jalan (RIB/RIB2) tidak berbuat apa-apa.
-fn nest_fix(m: &Mesin, b: &[BenchK]) -> Vec<BenchK> {
+/// → (bench, `b._rib` pita jalan per bench untuk landasan di benchStrings)
+fn nest_fix(m: &Mesin, b: &[BenchK]) -> (Vec<BenchK>, Vec<Option<Paths>>) {
     let kl = &m.kl;
     if m.op.no_nest2 || b.is_empty() {
         // JS mengembalikan B yang sama → nest3 (bila aktif) mengubah objek aslinya; di sini salinan dipakai hanya untuk string
         let mut o = b.to_vec();
         nest3(m, &mut o);
-        return o;
+        let n = o.len();
+        return (o, vec![None; n]);
     }
     let mut o = b.to_vec();
     for i in (0..o.len()).rev() {
@@ -201,7 +203,7 @@ fn nest_fix(m: &Mesin, b: &[BenchK]) -> Vec<BenchK> {
             }
         }
     }
-    // pita jalan (RIB): toe dikurangi pita jalan, crest digabung dengannya (lebihan 5 cm). `landing` tidak pernah diisi di 0.1.39.
+    // pita jalan (RIB): toe dikurangi pita jalan, crest digabung dengannya (lebihan 5 cm). `landing` (landasan) dilewati: out kosong.
     let mut rib: Vec<Option<Paths>> = vec![None; o.len()];
     if !m.op.no_rib {
         for (bi, q) in o.iter_mut().enumerate() {
@@ -285,7 +287,7 @@ fn nest_fix(m: &Mesin, b: &[BenchK]) -> Vec<BenchK> {
         o[i].toe0 = Some(b[i].toe.clone());
     }
     nest3(m, &mut o);
-    o
+    (o, rib)
 }
 
 /// a27:41 — crest bench bawah dijepit lagi ke toe bench atas (bila berkurang < 5 %)
@@ -359,7 +361,7 @@ pub(crate) fn bench_strings_k(m: &Mesin, b0: &mut [BenchK], floors: &[Lantai], k
 /// `benchStrings` a5:43 (tanpa jalan)
 fn bench_strings0(m: &Mesin, b0: &[BenchK], floors: &[Lantai]) -> Vec<StrK> {
     let kl = &m.kl;
-    let b = nest_fix(m, b0);
+    let (b, ribs) = nest_fix(m, b0);
     let mut s: Vec<StrK> = Vec::new();
     for i in 0..b.len() {
         let q = &b[i];
@@ -381,6 +383,24 @@ fn bench_strings0(m: &Mesin, b0: &[BenchK], floors: &[Lantai]) -> Vec<StrK> {
             }
         }
         for rd in &q.roads {
+            // landasan putar: lingkaran datar dikurangi pita lajur bench ini dan bench di atasnya (lajur sudah miring di dalam lingkaran)
+            if rd.landing && rd.inn.len() > 3 {
+                let mut rib: Paths = ribs[i].clone().unwrap_or_default();
+                if let Some(up) = ribs.get(i + 1).and_then(|x| x.as_ref()).filter(|x| !x.is_empty()) {
+                    rib = if !rib.is_empty() { kl.c_union(&rib, up) } else { up.clone() };
+                }
+                if !rib.is_empty() {
+                    let ring: Vec<[f64; 2]> = rd.inn[..rd.inn.len() - 1].iter().map(|p| [p[0], p[1]]).collect();
+                    let pad: Paths = kl.c_diff(&vec![kl.to_c(&ring)], &rib).into_iter().filter(|r| c_area(r).abs() > 4.0).collect();
+                    let zl = rd.inn[0][2];
+                    for r in &pad {
+                        let mut k = StrK::new("road", q.zt, kl.ring_pts(r, zl));
+                        k.fin = true;
+                        s.push(k);
+                    }
+                    continue;
+                }
+            }
             let okp = rd.inn.len() == rd.out.len() && rd.inn.len() > 3 && !rd.fin;
             let (ri, ro) = if okp { (road_rev_n(&rd.inn), road_rev_n(&rd.out)) } else { (0, 0) };
             let mi = if okp && ri > ro { road_mono(m, &rd.inn, &rd.out) } else { rd.inn.clone() };

@@ -1505,13 +1505,31 @@ fn tf1(x: f64) -> f64 {
     crate::js::to_fixed(x, 1).parse().unwrap_or(f64::NAN)
 }
 
-/// `roadCheck(R)` a10 (tanpa landasan putar: `landing` tidak pernah diisi; tanpa pembungkus LNK a26 — jalan penghubung mati)
+/// `roadCheck(R)` a10 (dengan landasan putar; tanpa pembungkus LNK a26 — jalan penghubung mati)
 pub(crate) fn road_check(b: &[BenchK], g: &Grid, w_: f64) -> Option<CekJalan> {
     struct Pc {
         c: Vec<[f64; 3]>,
         l: f64,
         wmin: f64,
         wmax: f64,
+    }
+    // landasan putar (titik balik switchback antar bench): [cx, cy, r, z]
+    let mut ld: Vec<[f64; 4]> = Vec::new();
+    for x in b {
+        for r in &x.roads {
+            if !r.landing || r.inn.len() < 4 {
+                continue;
+            }
+            let n = r.inn.len() - 1;
+            let (mut cx, mut cy) = (0.0, 0.0);
+            for p in &r.inn[..n] {
+                cx += p[0];
+                cy += p[1];
+            }
+            cx /= n as f64;
+            cy /= n as f64;
+            ld.push([cx, cy, hypot(r.inn[0][0] - cx, r.inn[0][1] - cy), r.inn[0][2]]);
+        }
     }
     let mut ps: Vec<Pc> = Vec::new();
     for x in b {
@@ -1568,7 +1586,28 @@ pub(crate) fn road_check(b: &[BenchK], g: &Grid, w_: f64) -> Option<CekJalan> {
                 }
             }
         } else if bd > 1.5 {
-            gaps.push(tf1(bd));
+            // kedua ujung berada di satu landasan putar → tersambung lewat landasan
+            let mut on_l = false;
+            if !ld.is_empty() {
+                let (mut tb, mut td): (Option<[f64; 3]>, f64) = (None, 1e9);
+                for (j, q) in ps.iter().enumerate() {
+                    if j == i {
+                        continue;
+                    }
+                    let t = top(q);
+                    if (t[2] - e[2]).abs() < 0.6 {
+                        let d = hypot(t[0] - e[0], t[1] - e[1]);
+                        if d < td {
+                            td = d;
+                            tb = Some(t);
+                        }
+                    }
+                }
+                if let Some(tb) = tb {
+                    on_l = ld.iter().any(|l| (l[3] - e[2]).abs() < 0.8 && hypot(e[0] - l[0], e[1] - l[1]) <= l[2] + w_ + 1.0 && hypot(tb[0] - l[0], tb[1] - l[1]) <= l[2] + w_ + 1.0);
+                }
+            }
+            gaps.push(tf1(if on_l { bd.min(1.1 * w_) } else { bd }));
         }
     }
     let mut gmax = 0.0f64;

@@ -87,6 +87,19 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
    `data/stage/stg_top_k.json.gz` (`ekspor_stg_top.js`, 11 skenario), uji `tests/stg_top_paritas.rs`. Mutan cabang lanjutan
    jalan sesudah adopsi turun (pt2/dir/band/first/ref) lolos di kunci ini — jalan di skenario top tidak berlanjut sesudah
    adopsi; diuji di staging topo (10d-2).
+   10d-2 **staging mode Batas topo selesai**: `topo_design` (a5 topoDesign: roadStepB → ulang dengan `FIN_HITOP`,
+   ujung atas jalan final = puncak potongan miring), `topo_design0` dengan CL (stgRamps → `plan_to_fin_road` a9 +
+   geser pintu masuk secant ≤ 5×, `rm.dv`/`rm.toFin`; retry autoLip hanya bila tidak direncanakan; MISS → noAdopt
+   (`OpsiBs.fin = None`) + pembanding bibir terendah), `Opsi::no_sfroad` = kotak "Pakai jalan pit final" mati.
+   Ikut terport: **switchback antar bench `sbPrev`** (downRamp SB + landasan `Road.landing`: persegi/lingkaran
+   datar di titik balik), landasan di benchStrings (lingkaran dikurangi `_rib` bench ini & di atasnya — nestFix kini
+   mengembalikan rib) dan roadCheck (celah di satu landasan = tersambung, ≤ 1,1 W → dihitung switchback).
+   Kunci `data/stage/stg_topo_k.json.gz` (`ekspor_stg_topo.js`, 20 skenario: tanpa/dengan jalan, sepanjang jalan
+   final, arah balik, sfroad mati), uji `tests/stg_topo_paritas.rs`. Catatan: di data latihan staging tidak ada
+   poligon yang membuat jalan staging berhasil tiba di jalan final — semua jalan yang direncanakan jatuh ke MISS,
+   jadi cabang "ℹ direncanakan" dan sambungan roadStepB/FIN_HITOP tidak tercapai di kunci ini. Mutan yang lolos: ambang tiba
+   stgRamps (1,2 m), roadStepB/FIN_HITOP, pembanding bibir terendah MISS (jalan topo selalu autoLip), celah landasan
+   roadCheck (tidak ada celah > 1,5 m di landasan), pengaman `!sbk` (pt2 / band / alt — setara di jalur ini).
    8e-2 **mode Batas topo (`base.mode = "topo"`, tanpa staging) selesai**: `desain/topo.rs` (makeProj → `Proyeksi`
    + `proj_at` dengan cache per cm, topoStart), `o.proj` di benchStep turun (bagian crest yang di RL crest masih udara
    mengikuti proyeksi batas), pintu masuk otomatis (areaStart bibir terendah + autoLip di downRamp, cincin terluas),
@@ -96,7 +109,7 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
    pembanding = volOf dari permukaan SEBELUM smVerify (seperti HTML). Kunci `data/desain/topo_k.json.gz`
    (`ekspor_topo.js`, 17 skenario: batas di luar topo, batas kecil, zmin/zmax, jalan otomatis & tarikan, bentuk U →
    FOLD gagal/berhasil), uji `tests/topo_paritas.rs`. Belum: staging topo (10d), jalan lurus bebas mode topo
-   (lineRamps → `Err`), switchback antar bench `sbPrev` (`Err` bila tercapai). Mutan setara/tak terjangkau yang lolos:
+   (lineRamps → `Err`), switchback antar bench `sbPrev` (terport di 10d-2). Mutan setara/tak terjangkau yang lolos:
    cabang bibir terendah areaStart (autoLip selalu memilih bibirnya sendiri), ambang luas 50 m² topoStart (0 < luas < 50
    tak muncul), syarat penerimaan retry autoLip, ambang volume 0,98 dan `turn > 1,5π` FOLD.
    Sisa: digitasi bentuk awal, edit, terrace, toptrim, ≥ 2 area
