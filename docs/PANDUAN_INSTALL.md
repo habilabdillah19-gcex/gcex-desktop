@@ -6533,3 +6533,7 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 ## 377. Pit Shell Optimization 0.1.10 — Demo memperagakan fitur .mdl dan model konseptual
 
 - **Demo terpandu** kini memuat tiga langkah baru: *Block model .mdl*, *Lengkapi grid*, dan *Block model konseptual*. Ketiganya memakai model mini **fiktif** buatan demo, sehingga proyek, parameter, dan berkas Anda tidak berubah dan tidak ada berkas yang diunduh.
+
+## 378. Pit Studio 0.1.40 — perbaikan uji regresi laporan block model
+
+- Tidak ada perubahan perilaku bagi pengguna. Hook uji `__PS3.bmTopo.run` kini menunggu hitungan laporan block model yang sedang berjalan sebelum membaca hasilnya; sebelumnya build Windows bisa gagal di kasus 23 ("Cannot read properties of null (reading 'out')").

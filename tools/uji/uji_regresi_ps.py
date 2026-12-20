@@ -711,6 +711,10 @@ async def k23_blok_induk(ctx):
                         if z <= zt and (mode == 'topo' or z >= zd):
                             v += mn[0] * mn[1] * mn[2]
         return v
+    # dua panggilan beruntun: panggilan kedua jatuh saat hitungan sebelumnya (GT.busy) masih berjalan -> harus menunggu,
+    # bukan membaca GT.dres yang masih kosong (CI Windows 20 Des 2026: "Cannot read properties of null (reading 'out')")
+    ganda = await pg.evaluate("""()=>{const p=__PS3.bmTopo.run({md:'des'});
+      return __PS3.bmTopo.run({md:'topo'}).then(r=>p.then(q=>[q,r]),e=>p.then(q=>[q,{err:String(e&&e.message||e)}]));}""")
     a = await pg.evaluate("()=>__PS3.bmTopo.run({md:'topo'})")
     d = await pg.evaluate("()=>__PS3.bmTopo.run({md:'des'})")
     p = await pg.evaluate("(p)=>__PS3.bmTopo.run({md:'topo',poly:p})", poly)
@@ -718,11 +722,11 @@ async def k23_blok_induk(ctx):
     hT, hD, hP = harap('topo'), harap('des'), harap('topo', True)
     dekat = lambda x, y: x is not None and abs(x - y) <= 1e-6 * max(1.0, abs(y))
     vd = d.get('vol') - d.get('unc', 0) if d.get('vol') is not None else None
-    ok = (not a.get('err') and not d.get('err') and not p.get('err') and dekat(a.get('vol'), hT) and dekat(vd, hD)
+    ok = (not ganda[0].get('err') and not ganda[1].get('err') and dekat(ganda[1].get('vol'), hT) and not a.get('err') and not d.get('err') and not p.get('err') and dekat(a.get('vol'), hT) and dekat(vd, hD)
           and dekat(p.get('vol'), hP) and hD > 0 and not er)
     await pg.close()
     return ok, {'di_bawah_topo_app_harap': [a.get('vol'), hT], 'desain_app_harap': [vd, hD], 'poligon_app_harap': [p.get('vol'), hP],
-                'cara_lama_pusat_induk': lama and lama.get('vol'), 'galat': er[:3] or [a.get('err'), d.get('err'), p.get('err')]}
+                'cara_lama_pusat_induk': lama and lama.get('vol'), 'galat': er[:3] or [a.get('err'), d.get('err'), p.get('err')], 'panggilan_beruntun': [x.get('err') or x.get('vol') for x in ganda]}
 
 
 def tulis_str_rinci():

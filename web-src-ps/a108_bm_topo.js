@@ -62,7 +62,8 @@ async function gtTopo(){if(!GT.file)throw new Error('Muat block model .mdl dulu.
 /* hook uji regresi (tools/uji/uji_regresi_ps.py kasus 22) */
 try{window.__PS3=window.__PS3||{};window.__PS3.bmTopo={
  run:async o=>{o=o||{};const md=$('gdmd');if(!md)return {err:'baris batas bawah tidak ada'};md.value=o.md||'topo';md.dispatchEvent(new Event('change'));GT.poly=o.poly||null;GT.polyOut=!!o.out;GT.rule=o.rule||'pusat';
-  try{await gtDesign();}catch(e){return {err:e.message};}const R=GT.dres;let t=0,v=0;for(let i=0;i<R.out.length;i+=7)t+=R.out[i+3];for(const x of R.vol)v+=x;return {nIn:R.nIn,ton:t,vol:v,topo:!!R.topo,unc:R.unc||0,sum:$('gdsum').textContent};},
+  const tunggu=async()=>{for(let i=0;i<600&&GT.busy;i++)await new Promise(r=>setTimeout(r,50));};/* ganti #gdmd memicu gtDesign otomatis (GT.busy): tunggu selesai dulu, kalau tidak gtDesign langsung kembali dan GT.dres masih kosong */
+  await tunggu();try{await gtDesign();}catch(e){return {err:e.message};}await tunggu();const R=GT.dres;if(!R)return {err:'laporan belum terbentuk'};let t=0,v=0;for(let i=0;i<R.out.length;i+=7)t+=R.out[i+3];for(const x of R.vol)v+=x;return {nIn:R.nIn,ton:t,vol:v,topo:!!R.topo,unc:R.unc||0,sum:$('gdsum').textContent};},
  /* hitung ulang terpisah: pusat blok ≤ TIN topografi, di luar segitiga = tidak dilaporkan; poligon (dalam) dari pusat blok */
  cek:poly=>{const m=GT.m,tp=TP.find(q=>q.on&&q.G)||TP.find(q=>q.G),f=pxTopoFn(tp);if(!m||!f)return null;let n=0,v=0,ext=0;for(let b=0;b<m.n;b++){if(poly&&!inPoly([m.x[b],m.y[b]],poly))continue;const z=f(m.x[b],m.y[b]);if(!(z===z)){ext++;continue;}if(m.z[b]>z)continue;n++;v+=m.sx[b]*m.sy[b]*m.sz[b];}return {n,vol:v,ext};},
  /* permukaan di titik (x,y): [topografi, desain] seperti dipakai laporan (TIN presisi, atau raster bila mati); null = di luar cakupan */
