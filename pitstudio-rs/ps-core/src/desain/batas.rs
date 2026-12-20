@@ -710,6 +710,28 @@ impl Fin {
                 }
             }
         }
+        // FIN_HITOP: ujung atas = puncak potongan yang MIRING (ramp), bukan ujung landasan datar
+        if !sx.is_empty() && m.fin_hitop.get() {
+            let mut h2: Option<[f64; 3]> = None;
+            for q in &sx {
+                let (mut a, mut b) = (1e9f64, -1e9f64);
+                for p in q {
+                    a = a.min(p[2]);
+                    b = b.max(p[2]);
+                }
+                if b - a < 0.3 {
+                    continue;
+                }
+                for p in [q[0], q[q.len() - 1]] {
+                    if h2.is_none_or(|h| p[2] > h[2]) {
+                        h2 = Some(p);
+                    }
+                }
+            }
+            if h2.is_some() {
+                hi = h2;
+            }
+        }
         Some(Adopsi { c, strs: if !sx.is_empty() { sx } else { strs }, lo: lo.map(|x| x.0), lo2, dirv, hi })
     }
 }

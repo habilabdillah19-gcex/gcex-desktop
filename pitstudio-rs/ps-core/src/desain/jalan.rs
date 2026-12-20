@@ -37,6 +37,9 @@ pub struct Ramp {
     pub free: bool,
     /// jalan lurus bebas (rpat free): titik awal `p0`, arah `v`, RL awal `zs`, `done` (sudah keluar ke permukaan)
     pub p0: Option<P2>,
+    /// `rm.dv` (stgRamps): arah turun jalan final di pintu masuk → arah jalan ditentukan saat jalan mulai; `rm.toFin` (direncanakan ke jalan final)
+    pub dv: Option<P2>,
+    pub to_fin: bool,
     pub v: Option<P2>,
     pub zs: f64,
     pub done: bool,
@@ -82,6 +85,8 @@ impl Ramp {
             act: false,
             first: None,
             free: false,
+            dv: None,
+            to_fin: false,
             p0: None,
             v: None,
             zs: f64::NAN,
@@ -540,6 +545,13 @@ impl<'a> Mesin<'a> {
             }
             rm.pt = Some(q);
             rm.lip = Some([q[0], q[1], zs]);
+        }
+        if !rm.act
+            && let Some(dv) = rm.dv
+        {
+            let t = tan_at(&rr.r, &rr.c, rr.s, 4.0);
+            rm.dir = if t[0] * dv[0] + t[1] * dv[1] >= 0.0 { 1.0 } else { -1.0 };
+            rm.dv = None;
         }
         let pt = rm.pt.unwrap();
         let sbk = rm.act && rm.sb_prev;
@@ -1617,6 +1629,7 @@ impl<'a> Mesin<'a> {
             _ => None,
         };
         let fa_c: Option<Paths> = fa.as_ref().map(|f| f.c.clone());
+        let fa_i = fa.as_ref().map(|f| super::bangkit::FaInfo { hi: f.hi, dirv: f.dirv });
         if let Some(fa) = fa.as_ref() {
             add.extend(orient_all(&fa.c));
             for q in &fa.strs {
@@ -1762,7 +1775,7 @@ impl<'a> Mesin<'a> {
                 nt = cl(&nt, z1, true);
             }
             let join = if join_z < 1e9 { join_z } else { f64::NAN };
-            let bench = BenchK { zt: z0, zc: z1, toe: st.p.clone(), crest, berm, a: p.aa, toe0: None, sp0: None, roads: rd, join, fa: false };
+            let bench = BenchK { zt: z0, zc: z1, toe: st.p.clone(), crest, berm, a: p.aa, toe0: None, sp0: None, roads: rd, join, fa: None };
             let fc = fa.map(|x| Rc::new(x.c));
             Ok(HasilBs { bench: Some(bench), next: Some(St { up, p: nt, z: z1, k: None, fc }), ramps: nr, warn, stop: None })
         } else {
@@ -1842,7 +1855,7 @@ impl<'a> Mesin<'a> {
                 Some(c) => self.tidy(&Rc::new(kl.c_union(&st.p, &orient_all(c)))),
                 None => st.p.clone(),
             };
-            let bench = BenchK { zt: z0, zc: z1, toe: toe.clone(), crest, berm, a: p.aa, toe0: None, sp0: None, roads: rd, join: f64::NAN, fa: fa_c.is_some() };
+            let bench = BenchK { zt: z0, zc: z1, toe: toe.clone(), crest, berm, a: p.aa, toe0: None, sp0: None, roads: rd, join: f64::NAN, fa: fa_i };
             Ok(HasilBs { bench: Some(bench), next: Some(St { up, p: nc, z: z0, k: Some(Rc::new(kn)), fc: fa_c.map(Rc::new) }), ramps: nr, warn, stop })
         }
     }
@@ -1857,7 +1870,7 @@ impl<'a> Mesin<'a> {
         let kl = &self.kl;
         let ar = |q: &Paths| q.iter().fold(0.0, |t, x| t + c_area(x).abs());
         for li in 0..r.b.len() {
-            if r.b[li].crest.is_empty() || r.b[li].fa {
+            if r.b[li].crest.is_empty() || r.b[li].fa.is_some() {
                 continue;
             }
             let zc = r.b[li].zc;

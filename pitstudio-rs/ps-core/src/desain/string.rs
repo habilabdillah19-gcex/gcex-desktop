@@ -186,7 +186,7 @@ fn nest_fix(m: &Mesin, b: &[BenchK]) -> Vec<BenchK> {
         }
         if i > 0 {
             let lo = &o[i - 1];
-            if !lo.crest.is_empty() && (lo.zc - o[i].zt).abs() < 1e-6 && !lo.fa {
+            if !lo.crest.is_empty() && (lo.zc - o[i].zt).abs() < 1e-6 && lo.fa.is_none() {
                 let mut c = kl.c_inter(&lo.crest, &o[i].toe);
                 if m.ada_topo() {
                     let ta = m.topo_above(o[i].zt);
@@ -296,7 +296,7 @@ fn nest3(m: &Mesin, o: &mut [BenchK]) {
     let kl = &m.kl;
     for i in 1..o.len() {
         let (b, lo) = (&o[i], &o[i - 1]);
-        if b.toe.is_empty() || lo.crest.is_empty() || (lo.zc - b.zt).abs() > 1e-6 || lo.fa || rc_eq(&lo.crest, &b.toe) {
+        if b.toe.is_empty() || lo.crest.is_empty() || (lo.zc - b.zt).abs() > 1e-6 || lo.fa.is_some() || rc_eq(&lo.crest, &b.toe) {
             continue;
         }
         let mut c = kl.c_inter(&lo.crest, &b.toe);

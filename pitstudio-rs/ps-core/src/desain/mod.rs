@@ -147,6 +147,8 @@ pub struct Opsi {
     pub no_flc: bool,
     /// a9 smBelow (`__NOPSB`)
     pub no_psb: bool,
+    /// kotak "Pakai jalan pit final" (`#sfroad`) TIDAK dicentang: stgRamps tidak merencanakan pintu masuk ke jalan final
+    pub no_sfroad: bool,
 }
 
 impl Opsi {
