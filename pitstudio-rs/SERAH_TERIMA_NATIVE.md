@@ -63,8 +63,12 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
 1. **Sisa tahap 9 — jalan**: jalur otomatis (9a–9d) selesai dan teruji (`tests/jalan_paritas.rs`: 11 uji, kunci
    `data/jalan/*_k.json.gz`; `tests/pit_final_paritas.rs` `buat_pit_jalan_sama_dengan_html`). Sisa: a15 jalan luar
    (Dijkstra raster, potong/timbun, `xrFaces`, pembungkus cutPieces/showResult), a18 rekomendasi ramp di luar poligon
-   (roRun/roApply), a19 jalan bertemu + a85 jalan berikutnya (`base.rx`, butuh ≥ 2 ramp → terkait ≥ 2 area 8e),
-   a26 jalan penghubung dua lantai (LNK). Cabang `conn` yang belum tersentuh data uji: sambungan antar-bench ≤ 1,5 m
+   (roRun/roApply), pola jalan bebas (`rpat` free: `freeStart`, cabang free di benchStep), a19 pembungkus kedua
+   (lubang area tambahan menyatu — hanya ≥ 2 area, 8e), a26 jalan penghubung dua lantai (LNK). 9e (rs/rv, rx, a19
+   bertemu, spiral) selesai: kunci `data/jalan/jalan2_k.json.gz` (set kedua `ekspor_jalan.js … 2`) disimpan RINGKAS
+   (tanpa log per panggilan, `ringkas: true`; versi lengkap ±115 MB). Untuk debug per langkah: rekam lengkap ke luar
+   repo, pecah per skenario, jalankan uji dengan `JALAN_DBG=<berkas.json>`. UI app belum punya pilihan pola jalan /
+   jalan berikutnya (tahap 16). Cabang `conn` yang belum tersentuh data uji: sambungan antar-bench ≤ 1,5 m
    dan string memotong dirinya sendiri (mutasi keduanya lolos).
 2. **Sisa tahap 8 (8e)**: digitasi bentuk awal, edit, terrace, toptrim, mode topo/top, ≥ 2 area (CAPG/capBuild a14,
    rlCap per area), modul a17 a20 a21 a65 a66 a77 a79 a83 a105; tugas a52: impor .dxf 3DFACE sebagai topografi.

@@ -166,15 +166,42 @@ fn konteks(nm: &str) -> Konteks {
             pj["topo"] = json!([]);
             pj["pss"] = json!("0");
         }
+        // set kedua (data/jalan/jalan2_k.json, SKEN2 di ekspor_jalan.js)
+        "k_tarik" => {
+            pj["base"]["rs"] = json!([500700, 9100430]);
+            pj["base"]["rv"] = json!([30, -5]);
+        }
+        "k_rx" => pj["base"]["rx"] = json!([{"rs":[501040,9100690],"rv":[-20,-12]}]),
+        "k_rx_flip" => pj["base"]["rx"] = json!([{"rs":[501040,9100690],"rv":[-20,-12],"flip":true}]),
+        "k_rx2" => pj["base"]["rx"] = json!([{"rs":[501040,9100690],"rv":[-20,-12]},{"rs":[500850,9100640],"rv":[25,10]}]),
+        "k_gabung" | "k_gabung_b" => {
+            let src = pj["base"]["src"].clone();
+            let (a, b) = ([src[0][0].as_f64().unwrap(), src[0][1].as_f64().unwrap()], [src[4][0].as_f64().unwrap(), src[4][1].as_f64().unwrap()]);
+            let rv = if nm == "k_gabung" { [b[0] - a[0], b[1] - a[1]] } else { [a[0] - b[0], a[1] - b[1]] };
+            pj["base"]["rx"] = json!([{"rs": a, "rv": rv}]);
+        }
         _ => {}
     }
     let mut k = Konteks::dari_pit(&pj).expect("konteks");
+    if nm == "k_spiral" {
+        k.rpat = "spiral".into();
+    }
     // cache topoMask / topoAbove HTML dihitung sekali per sesi (skenario pertama, sudut tajam)
     k.sudut_cache = Sudut::Miter;
     k
 }
+/// jalan_k (demo K & turunan) + jalan2_k (tahap 9e: tarikan rs/rv, rx, spiral, jalan bertemu)
 fn kunci() -> Value {
-    umum::json("jalan/jalan_k.json")
+    // debug: JALAN_DBG=<berkas.json> → hanya kunci itu (log per panggilan lengkap, tidak di-commit)
+    if let Ok(p) = std::env::var("JALAN_DBG") {
+        return serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap();
+    }
+    let mut d = umum::json("jalan/jalan_k.json");
+    let d2 = umum::json("jalan/jalan2_k.json");
+    for (k, v) in d2.as_object().unwrap() {
+        d[k] = v.clone();
+    }
+    d
 }
 fn skenario(d: &Value) -> Vec<String> {
     d.as_object().unwrap().keys().cloned().collect()
@@ -318,6 +345,9 @@ fn gen_up_dua_putaran() {
     let d = kunci();
     let mut gagal = Vec::new();
     for nm in skenario(&d) {
+        if b(&d[&nm]["ringkas"]) {
+            continue; // kunci ringkas (set kedua): per langkah diuji dengan kunci lengkap lokal (JALAN_DBG)
+        }
     let k = konteks(&nm);
     let a = d[&nm]["log"].as_array().unwrap();
     // putaran a92: r1 bersudut (rdtmp false) lalu r2 bulat (rdtmp true); rekaman bs dengan nramps 1 sebelum `gu` pertama
@@ -490,6 +520,9 @@ fn gen_up_a92_pilihan() {
     let mut gagal = Vec::new();
     let mut n2 = 0;
     for nm in skenario(&dj) {
+        if ds.get(&nm).is_none() {
+            continue; // bstr_k hanya set pertama
+        }
         let k = konteks(&nm);
         let log = ds[&nm]["log"].as_array().unwrap();
         let mut sk = Vec::new();
@@ -580,6 +613,9 @@ fn ramp_inward_utuh() {
     let mut gagal = Vec::new();
     let (mut n_ok, mut n_err) = (0, 0);
     for nm in skenario(&d) {
+        if b(&d[&nm]["ringkas"]) {
+            continue; // kunci ringkas (set kedua): per langkah diuji dengan kunci lengkap lokal (JALAN_DBG)
+        }
         let k = konteks(&nm);
         let lg = d[&nm]["log"].as_array().unwrap();
         let i0 = lg.iter().position(|x| x["k"] == "ri0").unwrap();
@@ -635,8 +671,8 @@ fn ramp_inward_utuh() {
             gagal.push(format!("{nm}: {}", e.iter().take(6).cloned().collect::<Vec<_>>().join("\n  ")));
         }
     }
-    assert!(n_ok >= 1 && n_err >= 3, "ok {n_ok} galat {n_err}");
     assert!(gagal.is_empty(), "{}", gagal.join("\n"));
+    assert!(n_ok >= 1 && n_err >= 3, "ok {n_ok} galat {n_err}");
 }
 
 /// runNew utuh dengan jalan (buat_pit): string showResult (sebelum smVerify) = benchStrings terakhir HTML, peringatan
@@ -649,6 +685,25 @@ fn run_new_jalan_string_akhir() {
     for nm in skenario(&dj) {
         let k = konteks(&nm);
         let h = ps_core::desain::buat_pit(&k, &ps_core::desain::Opsi::default()).expect("buat_pit");
+        // string akhir (sesudah smVerify) = curR().S HTML
+        {
+            let got: Vec<jalan::StrUji> =
+                h.s.iter().map(|q| jalan::StrUji { t: q.t.clone(), z: q.z, pts: q.pts.clone(), pts0: None, sm: false, fin: false, cap: false, bs: false }).collect();
+            let hs: Vec<Value> = dj[&nm]["S"].as_array().unwrap().iter().map(|s| json!({"t": s["t"], "z": s["z"], "pts": s["pts"]})).collect();
+            if let Some(x) = beda_str(&got, &hs) {
+                gagal.push(format!("{nm}: string akhir {x}"));
+            }
+        }
+        let hw = warn(&dj[&nm]["warn"]);
+        if h.warn != hw {
+            gagal.push(format!("{nm}: warn\n  rust {:?}\n  html {:?}", h.warn, hw));
+        }
+        if h.bench.len() != dj[&nm]["B"].as_array().unwrap().len() {
+            gagal.push(format!("{nm}: jumlah bench {} vs {}", h.bench.len(), dj[&nm]["B"].as_array().unwrap().len()));
+        }
+        if ds.get(&nm).is_none() {
+            continue;
+        }
         let log = ds[&nm]["log"].as_array().unwrap();
         let e = log.iter().rev().find(|e| e["k"] == "bstr").unwrap();
         assert!(!b(&e["f"]["rdinw"]));
@@ -667,13 +722,6 @@ fn run_new_jalan_string_akhir() {
                     gagal.push(format!("{nm}: string #{i} {} RL {}", x.t, x.z));
                 }
             }
-        }
-        let hw = warn(&dj[&nm]["warn"]);
-        if h.warn != hw {
-            gagal.push(format!("{nm}: warn\n  rust {:?}\n  html {:?}", h.warn, hw));
-        }
-        if h.bench.len() != dj[&nm]["B"].as_array().unwrap().len() {
-            gagal.push(format!("{nm}: jumlah bench {} vs {}", h.bench.len(), dj[&nm]["B"].as_array().unwrap().len()));
         }
     }
     assert!(gagal.is_empty(), "{}", gagal.join("\n"));

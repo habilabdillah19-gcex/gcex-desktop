@@ -72,6 +72,11 @@ pub struct Base {
     pub w: f64,
     pub z_top: f64,
     pub z_bot: f64,
+    /// arah jalan tarikan (Tarik arah jalan): titik awal `rs` & vektor `rv` (keduanya ada → `dirFromVec`)
+    pub rs: Option<[f64; 2]>,
+    pub rv: Option<[f64; 2]>,
+    /// jalan berikutnya (a85, maks 2 dipakai): titik awal, vektor, `flip` (putar berlawanan)
+    pub rx: Vec<([f64; 2], [f64; 2], bool)>,
 }
 
 /// Isian project yang dipakai generator (setara keadaan HTML sesudah `$('pjo').onchange`, a7_out.js:108-112).
@@ -80,6 +85,8 @@ pub struct Konteks {
     /// nilai isian teks (`prm` + psm psb pss ptf rL rR), dibaca seperti `+$(id).value`
     pub isian: Vec<(String, String)>,
     pub ron: bool,
+    /// pola jalan (`rpat()`, tombol a9 — tidak tersimpan di .pit.json): "zig" (lurus + switchback, bawaan), "spiral", "free"
+    pub rpat: String,
     /// arah jalan (`rdir()`, tombol ⟲/⟳ dari `pj.dir`): 1 atau −1
     pub rdir: f64,
     pub ovr: Vec<Ovr>,
@@ -238,6 +245,12 @@ fn teks_opt(v: Option<&Value>) -> String {
     }
 }
 
+/// titik [x,y] (null / bukan larik → None)
+fn p2_opt(v: &Value) -> Option<[f64; 2]> {
+    let a = v.as_array()?;
+    Some([ang(a.first()), ang(a.get(1))])
+}
+
 fn titik2(v: &Value) -> Vec<[f64; 2]> {
     v.as_array().map(|a| a.iter().filter_map(|p| p.as_array().map(|p| [ang(p.first()), ang(p.get(1))])).collect()).unwrap_or_default()
 }
@@ -261,9 +274,6 @@ impl Konteks {
             }
             _ => 1.0,
         };
-        if ron && (pj.get("rstart").is_some_and(|v| !v.is_null()) || pj["base"].get("rs").is_some_and(|v| !v.is_null()) || pj["base"].get("rv").is_some_and(|v| !v.is_null())) {
-            return Err("titik masuk jalan tarikan (rstart / rs / rv) belum didukung versi native".into());
-        }
         let ovr = pj["ovr"]
             .as_array()
             .map(|a| {
@@ -330,6 +340,16 @@ impl Konteks {
             w: ang(b.get("w")),
             z_top: ang(b.get("zTop")),
             z_bot: ang(b.get("zBot")),
+            rs: b.get("rs").and_then(p2_opt),
+            rv: b.get("rv").and_then(p2_opt),
+            rx: b
+                .get("rx")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    // rampsInit: (a.rx||[]).slice(0,2), hanya yang punya rs & rv
+                    a.iter().take(2).filter_map(|x| Some((x.get("rs").and_then(p2_opt)?, x.get("rv").and_then(p2_opt)?, truthy(x.get("flip"))))).collect()
+                })
+                .unwrap_or_default(),
         };
         if base.mode != "bot" {
             return Err(format!("mode bentuk awal '{}' belum didukung (hanya dari dasar)", base.mode));
@@ -341,7 +361,7 @@ impl Konteks {
                 topo.push(tin_pit::grid_of(&tin, None));
             }
         }
-        Ok(Konteks { o: isi.o, isian, ron, rdir, ovr, sect, corner, sudut_cache: corner, base, topo })
+        Ok(Konteks { o: isi.o, isian, ron, rpat: "zig".into(), rdir, ovr, sect, corner, sudut_cache: corner, base, topo })
     }
 
     /// `+$(id).value` (isian kosong = 0)

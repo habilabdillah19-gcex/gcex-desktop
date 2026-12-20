@@ -6,6 +6,7 @@
 //! supaya selisih tidak diam-diam): jalan bebas (`rpat` free), bibir otomatis mode topo (`autoLip`), titik sambung `pref`
 //! (front bulanan Menu Edit), arah `dv`, landasan switchback antar bench (`sbEnd`/`sbPrev` dari Menu bench demi bench),
 //! switchback manual `sbs`. Flag uji `window.__X` dianggap tidak di-set.
+//! a19: pembungkus 1 (jalan bertemu, satu area) diport di `bench_step_j`; pembungkus 2 (gabung antar-area) menunggu tahap 8e.
 use super::bangkit::{BenchK, Mesin, Prm};
 use super::Poli;
 use std::rc::Rc;
@@ -1087,25 +1088,26 @@ impl<'a> Mesin<'a> {
     }
 
     /// `rampEnd(roads,nr,toe,a,W,z0,warn)` (turun): ujung jalan harus dekat lantai bench ini
-    pub(crate) fn ramp_end(&self, roads: &[Road], nr: &[Ramp], toe: &Paths, a: f64, w: f64, z0: f64, warn: &mut Vec<String>) -> Result<(), String> {
+    pub(crate) fn ramp_end(&self, roads: &mut Vec<Road>, nr: &mut [Ramp], toe: &Paths, a: f64, w: f64, z0: f64, warn: &mut Vec<String>) {
         if !roads.iter().any(|r| r.tag.is_some()) {
-            return Ok(());
+            return;
         }
         let kl = &self.kl;
         let g: Vec<Vec<P2>> = kl.c_off(toe, a + 3.0 * w + 2.0).iter().filter(|r| c_area(r) > 0.0).map(|r| kl.ring_of(r)).collect();
-        for rm in nr {
+        for rm in nr.iter_mut() {
             if !rm.act || rm.ended {
                 continue;
             }
-            let mine: Vec<&Road> = roads.iter().filter(|r| r.tag.as_deref() == Some(rm.nm.as_str())).collect();
-            let Some(last) = mine.last() else { continue };
+            let Some(last) = roads.iter().filter(|r| r.tag.as_deref() == Some(rm.nm.as_str())).last() else { continue };
             let q = last.out[last.out.len() - 1];
             if !g.iter().any(|r| in_poly([q[0], q[1]], r)) {
-                let _ = (z0, &warn);
-                return Err("belum diport: rampEnd ujung jalan jauh dari lantai".into());
+                // ruas jalan ini dibuang, jalan berakhir di ujungnya (rm.pt = q; z diabaikan, hanya [0], [1] yang dibaca)
+                roads.retain(|r| r.tag.as_deref() != Some(rm.nm.as_str()));
+                rm.ended = true;
+                rm.pt = Some([q[0], q[1]]);
+                warn.push(format!("Jalan {} berakhir di RL {} (lantai di bawahnya habis / terlalu sempit).", rm.nm, klip::f1(z0 + 0.0)));
             }
         }
-        Ok(())
     }
 
     /// `areaStart(BASE)` → (pt, strike)
@@ -1157,13 +1159,48 @@ impl<'a> Mesin<'a> {
         if !self.k.ron {
             return Vec::new();
         }
-        let Some((pt, strike)) = self.area_start(base_p) else { return Vec::new() };
-        let mut rm = Ramp::baru("A");
-        rm.z0 = if self.k.base.mode == "bot" { self.area_z() } else { f64::NAN };
-        rm.pt = Some(pt);
-        rm.strike = Some(strike);
-        rm.dir = self.k.rdir;
-        vec![rm]
+        let b = &self.k.base;
+        let mut o = Vec::new();
+        // a85: jalan utama (rs/rv) + jalan berikutnya a.rx[] (maks 2; nama A2, A3), satu area (A)
+        let mut one = |rs: Option<P2>, rv: Option<P2>, nm: String, ex: usize, flip: bool| {
+            let Some((pt, strike)) = self.area_start(base_p) else { return };
+            let mut rm = Ramp::baru(&nm);
+            rm.ex = ex;
+            rm.z0 = if b.mode == "bot" { self.area_z() } else { f64::NAN };
+            rm.pt = Some(pt);
+            rm.strike = Some(strike);
+            rm.dir = self.k.rdir;
+            // zE (BASE.lockEntry) dan pref tidak tersimpan di .pit.json; autoLip hanya mode topo
+            if let Some(v0) = rv {
+                let l = hypot(v0[0], v0[1]);
+                let l = if l == 0.0 || l.is_nan() { 1.0 } else { l };
+                let v = [v0[0] / l, v0[1] / l];
+                let (p, d) = self.dir_from_vec(base_p, rs.unwrap_or(pt), v);
+                rm.pt = Some(p);
+                rm.dir = d;
+                rm.strike = Some(v);
+                if self.k.rpat == "free" {
+                    rm.free = true;
+                }
+            } else if self.k.rpat == "free" {
+                rm.free = true;
+            }
+            if ex > 0 && flip {
+                rm.dir = -rm.dir;
+            }
+            o.push(rm);
+        };
+        one(b.rs, b.rv, "A".into(), 0, false);
+        for (k, x) in b.rx.iter().enumerate() {
+            one(Some(x.0), Some(x.1), format!("A{}", k + 2), k + 1, x.2);
+        }
+        o
+    }
+    /// `dirFromVec(P,pt,v)` → (titik, arah)
+    fn dir_from_vec(&self, p: &Paths, pt: P2, v: P2) -> (P2, f64) {
+        let Some(r) = self.ring_for(p, pt) else { return (pt, self.k.rdir) };
+        let t = tan_at(&r.r, &r.c, r.s, 0.0);
+        (ring_at(&r.r, &r.c, r.s).0, if t[0] * v[0] + t[1] * v[1] >= 0.0 { 1.0 } else { -1.0 })
     }
 }
 
@@ -1251,14 +1288,45 @@ fn tambah_warn(warn: &mut Vec<String>, baru: &[String]) {
 }
 
 impl<'a> Mesin<'a> {
-    /// `benchStep(st,ramps,o)` (tanpa staging: tanpa adopsi jalan final FA_, tanpa `o.lim` / `o.brk` / `o.proj`)
+    /// `benchStep` dengan pembungkus a19 (jalan bertemu). Pembungkus kedua a19 (lubang area tambahan menyatu) hanya
+    /// berlaku antar-area; di satu area semua jalan ber-`ai` sama dan jalan berikutnya ber-`ex` > 0 → selalu dilewati.
     pub(crate) fn bench_step_j(&self, st: &St, ramps: &[Ramp], o: &OpsiBs) -> Result<HasilBs, String> {
+        let mut r = self.bench_step_j0(st, ramps, o)?;
+        if !st.up || r.ramps.len() < 2 {
+            return Ok(r);
+        }
+        let w = or(self.ramp_wg().0, 12.0);
+        // daftar `act` memakai objek sebelum diubah (A/B dari r.ramps saat itu)
+        let act: Vec<(usize, Ramp)> = r.ramps.iter().enumerate().filter(|(_, m)| m.on && m.act && !m.ended && m.pt.is_some()).map(|(i, m)| (i, m.clone())).collect();
+        for a in 0..act.len() {
+            for b in a + 1..act.len() {
+                let (ma, mb) = (&act[a].1, &act[b].1);
+                if mb.ended || ma.ended {
+                    continue;
+                }
+                let (pa, pb) = (ma.pt.unwrap(), mb.pt.unwrap());
+                if hypot(pa[0] - pb[0], pa[1] - pb[1]) >= 0.5 * w {
+                    continue;
+                }
+                // yang lebih muda = urutan belakang
+                let q = &mut r.ramps[act[b].0];
+                *q = mb.clone();
+                q.on = false;
+                q.ended = true;
+                let h = or(self.prm_at(st.z + 0.01).h, 5.0);
+                r.warn.push(format!("ℹ Jalan {} bertemu jalan {} di RL {} — diteruskan sebagai satu jalan.", mb.nm, ma.nm, crate::js::to_fixed(st.z + h, 1)));
+            }
+        }
+        Ok(r)
+    }
+    /// `benchStep(st,ramps,o)` (tanpa staging: tanpa adopsi jalan final FA_, tanpa `o.lim` / `o.brk` / `o.proj`)
+    fn bench_step_j0(&self, st: &St, ramps: &[Ramp], o: &OpsiBs) -> Result<HasilBs, String> {
         let kl = &self.kl;
         let (up, z) = (st.up, st.z);
         let p = self.prm_at(if up { z + 0.01 } else { z - 0.01 });
         let (a, h) = (p.a, p.h);
         let (w, _) = self.ramp_wg();
-        let zig = true; // rpat bawaan "Lurus + switchback"
+        let zig = self.k.rpat == "zig"; // rpat: lurus + switchback (bawaan) / spiral
         let mut warn: Vec<String> = Vec::new();
         let (z0, z1) = if up { (z, z + h) } else { (z - h, z) };
         let main = self.off_s(&st.p, if up { 1.0 } else { -1.0 }, z, true, &p);
@@ -1333,7 +1401,7 @@ impl<'a> Mesin<'a> {
             if keep.is_empty() {
                 return Ok(HasilBs { bench: None, next: None, ramps: nr, warn, stop: Some("lantai") });
             }
-            self.ramp_end(&roads, &nr, &keep, a, w, z0, &mut warn)?;
+            self.ramp_end(&mut roads, &mut nr, &keep, a, w, z0, &mut warn);
             if keep.len() < toe.len() {
                 warn.push(format!("RL {}: sebagian lantai lebih sempit dari {} m / luas < {} m² dihentikan.", klip::js_angka(z0), klip::js_angka(f), klip::js_angka(fa)));
             }
@@ -2079,6 +2147,10 @@ pub fn uji_gen_up(k: &super::Konteks, b: Bendera, jejak: &mut dyn FnMut(&KeluarB
     })?;
     let mut bb = r.b;
     m.polish(&mut bb); // pembungkus a27:36
+    // a92 (sudut Tajam, ada jalan) menskor tiap putaran dengan benchStrings → roadStubs mengubah roads B hasil itu
+    if k.corner == Sudut::Miter && !op.no_shfb && bb.iter().any(|q| !q.roads.is_empty()) {
+        super::string::road_stubs(&m, &mut bb);
+    }
     Ok((bb.into_iter().map(|x| (x.zt, x.zc, (*x.toe).clone(), (*x.crest).clone(), x.berm, x.a, x.roads)).collect(), r.warn, r.rg))
 }
 

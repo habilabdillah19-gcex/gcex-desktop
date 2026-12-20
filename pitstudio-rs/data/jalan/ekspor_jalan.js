@@ -3,7 +3,7 @@
 // keluaran, termasuk keadaan objek jalan `rm`), serta hasil genUp / genDown / rampInward (sesudah regrade & taji).
 // Penanda global ikut direkam per panggilan: CORNER, RDTMP (a92: putaran jalan bulat), RDINW (jalan ke dalam).
 // Path Clipper → [[X,Y]...]; bilangan tak hingga / NaN → string "NaN" / "Infinity" / "-Infinity"; undefined dibuang.
-// Pakai: node ekspor_jalan.js <ps_html_dengan___T> <k.pit.json> <keluaran.json[.gz]>
+// Pakai: node ekspor_jalan.js <ps_html_dengan___T> <k.pit.json> <keluaran.json[.gz]> [2|3]  (2 = set SKEN2 → jalan2_k.json.gz, 3 = SKEN3 → jalan3_k.json.gz)
 const {chromium}=require('playwright'),fs=require('fs'),zlib=require('zlib');
 // [nama, kode sesudah project dibuka, pengubah project sebelum dibuka]. Pengubah yang sama ada di tests/jalan_paritas.rs.
 const SKEN=[
@@ -14,10 +14,29 @@ const SKEN=[
  ['k_jalan_poligon',``,pj=>{pj.ovr=[];const c=[500900,9100600];const s=[];for(let i=0;i<7;i++){const t=i/7*2*Math.PI;s.push([c[0]+90*Math.cos(t)+(i%2?15:0),c[1]+60*Math.sin(t)]);}pj.base={kind:'poly',src:s,z:250,mode:'bot',extra:[]};return pj;}],
  ['k_jalan_tanpa_topo',``,pj=>{pj.topo=[];pj.pss='0';return pj;}],
 ];
-(async()=>{const [html,pj,out]=process.argv.slice(2);const b=await chromium.launch();const p=await b.newPage({viewport:{width:1600,height:900}});const errs=[];
+// set kedua (tahap 9e): arah tarikan rs/rv, jalan berikutnya rx (a85), pola spiral, jalan bertemu (a19)
+const L=[[500650.77880928316,9100465.552480625],[501002.5268795705,9100662.271302931]];
+const SKEN2=[
+ ['k_tarik',``,pj=>{pj.base.rs=[500700,9100430];pj.base.rv=[30,-5];return pj;}],
+ ['k_rx',``,pj=>{pj.base.rx=[{rs:[501040,9100690],rv:[-20,-12]}];return pj;}],
+ ['k_rx_flip',``,pj=>{pj.base.rx=[{rs:[501040,9100690],rv:[-20,-12],flip:true}];return pj;}],
+ ['k_rx2',``,pj=>{pj.base.rx=[{rs:[501040,9100690],rv:[-20,-12]},{rs:[500850,9100640],rv:[25,10]}];return pj;}],
+ ['k_gabung',``,pj=>{const a=pj.base.src[0],b=pj.base.src[4];pj.base.rx=[{rs:a,rv:[b[0]-a[0],b[1]-a[1]]}];return pj;}],
+ ['k_gabung_b',``,pj=>{const a=pj.base.src[0],b=pj.base.src[4];pj.base.rx=[{rs:a,rv:[a[0]-b[0],a[1]-b[1]]}];return pj;}],
+ // rpat tidak tersimpan di .pit.json dan tidak dikembalikan saat project dibuka: spiral harus skenario TERAKHIR
+ ['k_spiral',`$('rpat').querySelector('[data-v=spiral]').click();`],
+];
+// set ketiga (tahap 9f): pola jalan lurus bebas (rpat free) — tanpa / dengan arah tarikan
+const FREE=`$('rpat').querySelector('[data-v=free]').click();`;
+const SKEN3=[
+ ['k_free',FREE],
+ ['k_free_tarik',FREE,pj=>{pj.base.rs=[500700,9100430];pj.base.rv=[30,-5];return pj;}],
+ ['k_free_rx',FREE,pj=>{pj.base.rs=[500700,9100430];pj.base.rv=[30,-5];pj.base.rx=[{rs:[501040,9100690],rv:[-20,-12]}];return pj;}],
+];
+(async()=>{const [html,pj,out,set]=process.argv.slice(2);const SK=set==='3'?SKEN3:set==='2'?SKEN2:SKEN;const b=await chromium.launch();const p=await b.newPage({viewport:{width:1600,height:900}});const errs=[];
  p.on('pageerror',e=>errs.push('PAGEERR '+e.message));p.on('dialog',d=>{errs.push('DIALOG '+d.message().slice(0,200));d.accept();});
  await p.goto('file://'+html);await p.waitForTimeout(2000);const T=s=>p.evaluate(s=>window.__T(s),s);const R={};
- for(const [nm,mod,ubah] of SKEN){let f=pj;if(ubah){f=out+'.'+nm+'.pit.json';fs.writeFileSync(f,JSON.stringify(ubah(JSON.parse(fs.readFileSync(pj,'utf8')))));}
+ for(const [nm,mod,ubah] of SK){let f=pj;if(ubah){f=out+'.'+nm+'.pit.json';fs.writeFileSync(f,JSON.stringify(ubah(JSON.parse(fs.readFileSync(pj,'utf8')))));}
   await p.setInputFiles('#pjo',f);await p.waitForTimeout(2600);if(ubah)fs.unlinkSync(f);
   R[nm]=await T(`(()=>{$('rOn').checked=true;${mod}
    const ser=(v,d)=>{d=d||0;if(d>12)return '…';if(typeof v==='number')return isFinite(v)?v:String(v);if(v===null||typeof v!=='object')return v;
@@ -40,5 +59,5 @@ const SKEN=[
    rampInward=function(ss,rOut,zmax){log.push({k:'ri0'});let r;try{r=_ri.apply(this,arguments);}catch(e){log.push({k:'ri',err:e.message});throw e;}log.push({k:'ri',ok:!!r,B:r?hasilB(r.B):null,warn:r?r.warn:null});return r;};
    try{runNew();}finally{benchStep=_bs;downRamp=_dr;legsFor=_lf;genUp=_gu;genDown=_gd;rampInward=_ri;}const X=curR();
    return {O,cor:CORNER,log,B:hasilB(X.B),S:X.S.map(s=>ser(s)),foot:X.foot,zmin:X.zmin,warn:X.warn};})()`);
-  const r=R[nm];const n={};for(const e of r.log)n[e.k]=(n[e.k]||0)+1;console.log(nm,'B',r.B.length,'S',r.S.length,JSON.stringify(n));}
+  const r=R[nm];const n={};for(const e of r.log)n[e.k]=(n[e.k]||0)+1;console.log(nm,'B',r.B.length,'S',r.S.length,JSON.stringify(n),JSON.stringify(r.warn));}
  let s=JSON.stringify(R);fs.writeFileSync(out,out.endsWith('.gz')?zlib.gzipSync(s,{level:9}):s);console.log('byte',s.length,errs.filter(e=>!/GL Driver/.test(e)).join('\n')||'tanpa galat');await b.close();})();
