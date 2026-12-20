@@ -1427,6 +1427,86 @@ impl<'a> Mesin<'a> {
             nr.push(rm.clone());
         }
     }
+    /// a9 `smBelow(P)`: mode Puncak pit — buang tonjolan & isi lekukan crest bench bawah (radius `psb`, maks 0,2 × lebar),
+    /// lalu geser ke dalam secukupnya agar tidak keluar dari P; dipakai hanya bila kelilingnya berkurang > 1 %
+    pub(crate) fn sm_below(&self, p: &Poli) -> Poli {
+        if self.k.base.mode != "top" {
+            return p.clone();
+        }
+        let kl = &self.kl;
+        let mut r = if self.op.no_psb { 0.0 } else { jmax(0.0, or(self.k.num("psb"), 0.0)) };
+        if r < 0.3 || p.is_empty() {
+            return p.clone();
+        }
+        let w = kl.c_width(p);
+        if w.is_finite() && w > 0.0 {
+            r = jmin(r, 0.2 * w);
+        }
+        if r < 0.3 {
+            return p.clone();
+        }
+        let k0 = kl.cor.get();
+        kl.cor.set(Sudut::Round);
+        let o = kl.c_off(&kl.c_off(p, -r), r);
+        let c = if !o.is_empty() { kl.c_off(&kl.c_off(&o, r), -r) } else { Vec::new() };
+        let q: Paths = if !c.is_empty() {
+            let out = |d: f64| -> (Paths, f64) {
+                let x = if d > 0.0 { kl.c_off(&c, -d) } else { c.clone() };
+                if x.is_empty() {
+                    return (x, 0.0);
+                }
+                let a = kl.c_diff(&x, p).iter().fold(0.0, |t, q| t + c_area(q).abs());
+                (x, a)
+            };
+            let (mut lo, mut hi) = (0.0f64, jmax(1.0, r));
+            let mut ok: Option<Paths> = None;
+            let t = out(0.0);
+            if t.1 < 1.0 {
+                ok = Some(t.0);
+            } else {
+                for _ in 0..10 {
+                    let m = (lo + hi) / 2.0;
+                    let u = out(m);
+                    if u.1 < 1.0 {
+                        hi = m;
+                        ok = Some(u.0);
+                    } else {
+                        lo = m;
+                    }
+                }
+                if ok.is_none() {
+                    let u = out(hi);
+                    if u.1 < 1.0 {
+                        ok = Some(u.0);
+                    }
+                }
+            }
+            match ok {
+                Some(x) if !x.is_empty() => x,
+                _ => o,
+            }
+        } else {
+            o
+        };
+        kl.cor.set(k0);
+        let a0 = p.iter().fold(0.0, |t, x| t + c_area(x).abs());
+        let a1 = q.iter().fold(0.0, |t, x| t + c_area(x).abs());
+        if q.is_empty() || a1 <= 0.6 * a0 {
+            return p.clone();
+        }
+        let per = |r: &Paths| {
+            let mut l = 0.0;
+            for x in r {
+                let g = kl.ring_of(x);
+                for i in 0..g.len() {
+                    let (a, b) = (g[i], g[(i + 1) % g.len()]);
+                    l += hypot(b[0] - a[0], b[1] - a[1]);
+                }
+            }
+            l
+        };
+        if per(p) > 1.01 * per(&q) { Rc::new(q) } else { p.clone() }
+    }
     /// `benchStep(st,ramps,o)` (staging: adopsi jalan final FA_ saat naik tanpa jalan staging; tanpa `o.lim` / `o.brk` / `o.proj`)
     fn bench_step_j0(&self, st: &St, ramps: &[Ramp], o: &OpsiBs) -> Result<HasilBs, String> {
         let kl = &self.kl;
@@ -1441,9 +1521,7 @@ impl<'a> Mesin<'a> {
         if main.is_empty() {
             return Ok(HasilBs { bench: None, next: None, ramps: Vec::new(), warn, stop: Some("habis") });
         }
-        if !up && self.k.base.mode == "top" {
-            return Err("belum diport: smBelow (mode puncak pit)".into());
-        }
+        let main = if !up { self.sm_below(&main) } else { main };
         let mut add: Paths = Vec::new();
         let mut roads: Vec<Road> = Vec::new();
         let mut nr: Vec<Ramp> = Vec::new();

@@ -680,6 +680,12 @@ impl<'a> Mesin<'a> {
         let base_p = self.base_p();
         let top = self.a_top();
         let zmax = if top.is_finite() { top } else { f64::NAN };
+        if self.k.base.mode == "top" {
+            return self.run_top(base_p, zmax, kait);
+        }
+        if self.k.base.mode != "bot" {
+            return Err(format!("belum diport: mode bentuk awal \"{}\"", self.k.base.mode));
+        }
         // startSet
         let z = self.area_z();
         let p = self.topo_fit(&base_p, z);
@@ -778,22 +784,7 @@ impl<'a> Mesin<'a> {
         let floors = vec![Lantai { z, p: p0.clone() }];
         let o = OpsiBs { zref: z, zmax, zmin: f64::NAN, clamp: Some(&jp), inward: false, no_k: false, fin: Some(&fin) };
         let ramps = if self.k.ron { self.ramps_init(&base_p) } else { Vec::new() };
-        let (r, _) = self.gen_up_a92(p0, z, ramps, &o, &mut |st, _, r| {
-            kait(&Jejak {
-                up: st.up,
-                z: st.z,
-                p: &st.p,
-                pend: 0,
-                stop: r.stop,
-                toe: r.bench.as_ref().map(|x| &*x.toe),
-                crest: r.bench.as_ref().map(|x| &*x.crest),
-                berm: r.bench.as_ref().map(|x| x.berm),
-                next: r.next.as_ref().map(|x| &*x.p),
-                warn: &r.warn,
-                fc: st.fc.as_deref(),
-                next_fc: r.next.as_ref().and_then(|x| x.fc.as_deref()),
-            })
-        })?;
+        let (r, _) = self.gen_up_a92(p0, z, ramps, &o, &mut |st, _, r| kait(&jejak_bs(st, r)))?;
         let mut warn = r.warn;
         for w in flcw {
             warn.insert(0, format!("ℹ {w}"));
@@ -832,6 +823,44 @@ impl<'a> Mesin<'a> {
         }
         out
     }
+    /// `runNew()` mode Puncak pit (crest atas → bawah): genDown dari poligon crest sampai RL bawah (aBot); bila topografi
+    /// lebih tinggi dari RL crest, bench di atasnya dibuat naik (genUp tanpa jalan)
+    fn run_top(&self, base_p: Poli, zmax: f64, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
+        use super::jalan::OpsiBs;
+        if self.k.stage {
+            return Err("belum diport: staging mode puncak pit (10d)".into());
+        }
+        let z = self.k.base.z;
+        let ramps = if self.k.ron { self.ramps_init(&base_p) } else { Vec::new() };
+        let o = OpsiBs { zref: z, zmax: f64::NAN, zmin: self.a_bot(), clamp: None, inward: false, no_k: false, fin: None };
+        let (d, _) = self.gen_down_a92(base_p.clone(), z, ramps, &o, &mut |st, _, r| kait(&jejak_bs(st, r)))?;
+        let mut b: Vec<BenchK> = d.b.into_iter().rev().collect();
+        let mut warn = d.warn;
+        let floors: Vec<Lantai> = d.floor.iter().map(|(z, p)| Lantai { z: *z, p: p.clone() }).collect();
+        let zmin = d.floor.as_ref().map_or(z, |f| f.0);
+        let mut need = false;
+        if self.ada_topo() {
+            'l: for r in base_p.iter() {
+                for q in r {
+                    let [e, n] = self.kl.w(q);
+                    if self.topo_z(e, n) > z + 0.5 {
+                        need = true;
+                        break 'l;
+                    }
+                }
+            }
+        }
+        if need {
+            let p = self.prm_at(z + 0.01);
+            let toe0 = if Mesin::is_berm(z, z, &p) { Rc::new(self.kl.c_off(&base_p, p.b)) } else { base_p.clone() };
+            let ou = OpsiBs { zref: z, zmax, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None };
+            let (u, _) = self.gen_up_a92(toe0, z, Vec::new(), &ou, &mut |st, _, r| kait(&jejak_bs(st, r)))?;
+            b.extend(u.b);
+            warn.extend(u.warn);
+        }
+        let b = self.rl_trim(b, &mut warn);
+        self.show_result(b, &floors, warn, zmin, (*base_p).clone(), None)
+    }
     /// `rlTrim(B,warn)` satu area: bench di atas RL atas dibuang
     fn rl_trim(&self, b: Vec<BenchK>, warn: &mut Vec<String>) -> Vec<BenchK> {
         let t = self.a_top();
@@ -860,17 +889,79 @@ impl<'a> Mesin<'a> {
         let mut foot = string::foot_of(self, &s0);
         // smVerify (a16, pembungkus showResult): hanya bila ada string yang dihaluskan
         let (mut surf, mut smv) = (None, Vec::new());
+        // R.tin showResult inti (sebelum smVerify, yang membungkus showResult di a16) — untuk roadCheck
+        let mut g0: Option<Grid> = None;
         if s0.iter().any(|q| q.sm && q.pts0.is_some()) {
             let tz = |e: f64, n: f64| self.topo_z(e, n);
             let sf = |s: &[StrK], f: &[Vec<[f64; 2]>]| {
                 crate::permukaan_pit::surf_of(s.iter().map(|q| (q.t, q.pts.as_slice())), f, 0.0, self.k.base.mode == "topo", self.ada_topo(), &tz, self.k.o).ok()
             };
             surf = sf(&s0, &foot);
+            g0 = surf.as_ref().map(|q| q.g.clone());
             let n0 = s0.len();
             s0.extend(jr.iter().cloned());
             let (_, log) = super::sahkan::sm_verify(self, &mut s0, &mut foot, &mut surf, &sf);
             s0.truncate(n0);
             smv = log;
+        }
+        // a5 showResult: QA jalan mode puncak pit / topografi (roadCheck, a10) + akses lantai
+        if matches!(self.k.base.mode.as_str(), "top" | "topo") {
+            let g = match g0 {
+                Some(g) => Some(g),
+                None => {
+                    let tz = |e: f64, n: f64| self.topo_z(e, n);
+                    crate::permukaan_pit::surf_of(s0.iter().map(|q| (q.t, q.pts.as_slice())), &foot, 0.0, self.k.base.mode == "topo", self.ada_topo(), &tz, self.k.o).ok().map(|p| p.g)
+                }
+            };
+            if let Some(q) = g.as_ref().and_then(|g| road_check(&b, g)) {
+                let w = self.ramp_wg().0;
+                let jb = q.gaps.iter().filter(|&&g| g > 1.5 && g < w * 1.15).count();
+                let gap = q.gaps.iter().filter(|&&g| g >= w * 1.15).count();
+                let mut s = format!("Cek jalan: {} m · kemiringan maks {}% · lebar {}–{} m · ", nf0(q.len), q.grade_max, q.wmin, q.wmax);
+                s += &if gap > 0 { format!("{gap} sambungan putus") } else { "tersambung".into() };
+                if jb > 0 {
+                    s += &format!(" · {jb} switchback");
+                }
+                if q.ovl > 20 {
+                    s += &format!(" · ⚠ {} titik jalan bertumpuk", q.ovl);
+                }
+                if q.off_surf as f64 / (q.pts_surf.max(1) as f64) > 0.15 {
+                    s += &format!(" · ⚠ {}% badan jalan tidak rata dengan permukaan", klip::js_round(100.0 * q.off_surf as f64 / q.pts_surf as f64));
+                }
+                warn.push(s);
+                let zr = b.iter().filter(|x| !x.roads.is_empty()).map(|x| x.zt).fold(f64::INFINITY, f64::min);
+                let zf = b[0].zt;
+                if zr.is_finite() && zr > zf + self.pn().h + 0.1 {
+                    warn.push(format!("⚠ Lantai RL {} s/d RL {} belum punya akses jalan — ubah arah/pola jalan, tambah Bench Break, atau naikkan RL target.", klip::f1(zf), klip::f1(zr)));
+                }
+            }
+        }
+        // roadAir: badan jalan di atas topografi
+        if self.ada_topo() {
+            let (mut n, mut air) = (0usize, 0usize);
+            for x in &b {
+                for r in &x.roads {
+                    if r.fin || r.out.len() != r.inn.len() {
+                        continue;
+                    }
+                    for (a, o) in r.inn.iter().zip(&r.out) {
+                        let t = self.topo_z((a[0] + o[0]) / 2.0, (a[1] + o[1]) / 2.0);
+                        if !t.is_finite() {
+                            continue;
+                        }
+                        n += 1;
+                        if t < (a[2] + o[2]) / 2.0 - 1.0 {
+                            air += 1;
+                        }
+                    }
+                }
+            }
+            if n > 0 && air as f64 / n as f64 > 0.1 {
+                warn.push(format!(
+                    "{}% badan jalan berada di atas topografi (menggantung di udara) — pindahkan titik masuk/arah jalan ke sisi yang masih berupa batuan.",
+                    klip::js_round(100.0 * air as f64 / n as f64)
+                ));
+            }
         }
         if !jr.is_empty() {
             let zj = b.iter().filter(|q| q.join.is_finite()).map(|q| q.join).fold(f64::INFINITY, f64::min);
@@ -889,6 +980,130 @@ impl<'a> Mesin<'a> {
             smv,
         })
     }
+}
+
+/// hasil `roadCheck(R)` (a10) yang dipakai showResult
+pub(crate) struct CekJalan {
+    pub len: f64,
+    /// `gaps.slice(0,15)`
+    pub gaps: Vec<f64>,
+    pub grade_max: f64,
+    pub wmin: f64,
+    pub wmax: f64,
+    pub ovl: usize,
+    pub off_surf: usize,
+    pub pts_surf: usize,
+}
+
+/// `+x.toFixed(1)`
+fn tf1(x: f64) -> f64 {
+    crate::js::to_fixed(x, 1).parse().unwrap_or(f64::NAN)
+}
+
+/// `roadCheck(R)` a10 (tanpa landasan putar: `landing` tidak pernah diisi; tanpa pembungkus LNK a26 — jalan penghubung mati)
+pub(crate) fn road_check(b: &[BenchK], g: &Grid) -> Option<CekJalan> {
+    struct Pc {
+        c: Vec<[f64; 3]>,
+        l: f64,
+        wmin: f64,
+        wmax: f64,
+    }
+    let mut ps: Vec<Pc> = Vec::new();
+    for x in b {
+        for r in &x.roads {
+            if r.inn.len() < 2 || r.inn.len() != r.out.len() {
+                continue;
+            }
+            let c: Vec<[f64; 3]> = r.inn.iter().zip(&r.out).map(|(p, o)| [(p[0] + o[0]) / 2.0, (p[1] + o[1]) / 2.0, (p[2] + o[2]) / 2.0]).collect();
+            let mut l = 0.0;
+            for i in 1..c.len() {
+                l += hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1]);
+            }
+            let w: Vec<f64> = r.inn.iter().zip(&r.out).map(|(p, o)| hypot(p[0] - o[0], p[1] - o[1])).collect();
+            ps.push(Pc { c, l, wmin: w.iter().cloned().fold(f64::INFINITY, f64::min), wmax: w.iter().cloned().fold(f64::NEG_INFINITY, f64::max) });
+        }
+    }
+    if ps.is_empty() {
+        return None;
+    }
+    let top = |p: &Pc| if p.c[0][2] >= p.c[p.c.len() - 1][2] { p.c[0] } else { p.c[p.c.len() - 1] };
+    let bot = |p: &Pc| if p.c[0][2] >= p.c[p.c.len() - 1][2] { p.c[p.c.len() - 1] } else { p.c[0] };
+    let mut gaps = Vec::new();
+    for (i, p) in ps.iter().enumerate() {
+        let e = bot(p);
+        let mut bd = 1e9f64;
+        for (j, q) in ps.iter().enumerate() {
+            if j == i {
+                continue;
+            }
+            let t = top(q);
+            if (t[2] - e[2]).abs() < 0.6 {
+                bd = bd.min(hypot(t[0] - e[0], t[1] - e[1]));
+            }
+        }
+        if bd <= 1e8 && bd > 1.5 {
+            gaps.push(tf1(bd));
+        }
+    }
+    let mut gmax = 0.0f64;
+    for p in &ps {
+        for i in 1..p.c.len() {
+            let h = hypot(p.c[i][0] - p.c[i - 1][0], p.c[i][1] - p.c[i - 1][1]);
+            if h > 0.5 {
+                gmax = gmax.max((p.c[i][2] - p.c[i - 1][2]).abs() / h);
+            }
+        }
+    }
+    let (mut off, mut n) = (0usize, 0usize);
+    for p in &ps {
+        for q in &p.c {
+            let z = tin_pit::grid_z(g, q[0], q[1]);
+            if !z.is_finite() {
+                continue;
+            }
+            n += 1;
+            if (z - q[2]).abs() > 1.0 {
+                off += 1;
+            }
+        }
+    }
+    let mut g2: HashMap<(i64, i64), Vec<[f64; 3]>> = HashMap::new();
+    for p in &ps {
+        for q in &p.c {
+            g2.entry(((q[0] / 6.0).floor() as i64, (q[1] / 6.0).floor() as i64)).or_default().push(*q);
+        }
+    }
+    let mut ovl = 0;
+    for p in &ps {
+        for q in &p.c {
+            let (gx, gy) = ((q[0] / 6.0).floor() as i64, (q[1] / 6.0).floor() as i64);
+            let mut hit = false;
+            'h: for i in -1..=1 {
+                for j in -1..=1 {
+                    for r in g2.get(&(gx + i, gy + j)).map(|v| v.as_slice()).unwrap_or(&[]) {
+                        if (r[2] - q[2]).abs() > 2.0 && hypot(r[0] - q[0], r[1] - q[1]) < 5.0 {
+                            hit = true;
+                            break 'h;
+                        }
+                    }
+                }
+            }
+            if hit {
+                ovl += 1;
+            }
+        }
+    }
+    gaps.truncate(15);
+    Some(CekJalan {
+        len: klip::js_round(ps.iter().fold(0.0, |s, p| s + p.l)),
+        gaps,
+        grade_max: tf1(gmax * 100.0),
+        wmin: tf1(ps.iter().map(|p| p.wmin).fold(f64::INFINITY, f64::min)),
+        wmax: tf1(ps.iter().map(|p| p.wmax).fold(f64::NEG_INFINITY, f64::max)),
+        ovl,
+        off_surf: off,
+        pts_surf: n,
+    })
 }
 
 /// `w.replace(/RL [\d.]+/,'')`
@@ -926,4 +1141,22 @@ pub(crate) fn nf0(v: f64) -> String {
         r.push(c);
     }
     if v < 0.0 && t != "0" { format!("-{r}") } else { r }
+}
+
+/// [`Jejak`] dari satu panggilan benchStep jalur jalan (`St`, `HasilBs`)
+fn jejak_bs<'x>(st: &'x super::jalan::St, r: &'x super::jalan::HasilBs) -> Jejak<'x> {
+    Jejak {
+        up: st.up,
+        z: st.z,
+        p: &st.p,
+        pend: 0,
+        stop: r.stop,
+        toe: r.bench.as_ref().map(|x| &*x.toe),
+        crest: r.bench.as_ref().map(|x| &*x.crest),
+        berm: r.bench.as_ref().map(|x| x.berm),
+        next: r.next.as_ref().map(|x| &*x.p),
+        warn: &r.warn,
+        fc: st.fc.as_deref(),
+        next_fc: r.next.as_ref().and_then(|x| x.fc.as_deref()),
+    }
 }

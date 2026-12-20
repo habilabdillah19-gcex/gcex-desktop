@@ -144,6 +144,8 @@ pub struct Opsi {
     pub no_dnest: bool,
     /// a9 startSet staging: lantai dijepit ke batas pit final di atasnya (`__NOFLC`)
     pub no_flc: bool,
+    /// a9 smBelow (`__NOPSB`)
+    pub no_psb: bool,
 }
 
 impl Opsi {
@@ -430,8 +432,8 @@ fn base_dari(b: &Value) -> Result<Base, String> {
             })
             .unwrap_or_default(),
     };
-    if base.mode != "bot" {
-        return Err(format!("mode bentuk awal '{}' belum didukung (hanya dari dasar)", base.mode));
+    if base.mode != "bot" && base.mode != "top" {
+        return Err(format!("mode bentuk awal '{}' belum didukung (hanya dari dasar / puncak pit)", base.mode));
     }
     Ok(base)
 }

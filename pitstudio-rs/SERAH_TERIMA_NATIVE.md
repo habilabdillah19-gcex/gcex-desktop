@@ -72,8 +72,18 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
    (`ekspor_jalan.js … 3`, LENGKAP ±2,7 MB, per langkah); sekaligus memperbaiki `_sp0` (lantai dikenali lewat toe
    sebelum taji) yang sebelumnya dianggap tidak terpakai. Cabang `conn` yang belum tersentuh data uji: sambungan antar-bench ≤ 1,5 m
    dan string memotong dirinya sendiri (mutasi keduanya lolos).
-2. **Sisa tahap 8 (8e)**: digitasi bentuk awal, edit, terrace, toptrim, mode topo/top, ≥ 2 area (CAPG/capBuild a14,
-   rlCap per area), modul a17 a20 a21 a65 a66 a77 a79 a83 a105; tugas a52: impor .dxf 3DFACE sebagai topografi.
+2. **Sisa tahap 8 (8e)**: 8e-1 **mode Puncak pit (`base.mode = "top"`) selesai**: `Mesin::run_top` (genDown dari RL dasar +
+   genUp dari toe bila topo di tepi dasar > z + 0,5), `sm_below` (a9 smBelow: opening/closing radius psb + pencarian biner
+   offset ke dalam), QA jalan showResult untuk top/topo (`road_check` = roadCheck a10 → "Cek jalan: …", akses lantai
+   "⚠ Lantai RL … belum punya akses jalan") dan `roadAir` (semua mode bertopo). Kunci `data/desain/top_k.json.gz` dari
+   `data/desain/ekspor_top.js` (12 skenario: takik/sisir untuk cabang smBelow, z 360/380 untuk batas `need`, 3 dengan
+   jalan); uji `tests/top_paritas.rs`. Mutan setara yang lolos: cabang berm `toe0` (`isBerm(z,z)` selalu false, di HTML
+   juga), `zmin` (showResult mengambil min dengan bench terbawah), ambang 0,3 kedua smBelow, celah ≤ 1,5 m roadCheck (tidak
+   dihitung switchback/putus), filter `out.length` (hanya jalan fin). `roadCheck.zj` (lompatan jalan) dan `landing`
+   belum: zj hanya dipakai pembungkus FOLD a11 mode topo. Staging mode top masih `Err` (10d).
+   Sisa: **mode topo** (topoDesign0: topoStart/makeProj, `o.proj` di benchStep a9:752, autoLip a9:3016, stgRamps,
+   pembungkus FOLD a11:1909 + foldCount + roadCheck.zj), digitasi bentuk awal, edit, terrace, toptrim, ≥ 2 area
+   (CAPG/capBuild a14, rlCap per area), modul a17 a20 a21 a65 a66 a77 a79 a83 a105; tugas a52: impor .dxf 3DFACE sebagai topografi.
 3. **Tahap 10 — staging**: 10a (FIN) dan 10b (run staging tanpa jalan, sg_0) selesai: `Konteks::dari_pit(&pj)?.staging()?`
    (bentuk awal = `pj.stg`, isian RL atas `stg.zmax`, jarak tangkap `pj.snap`), `Mesin::run_stage`. Kunci:
    `data/stage/ekspor_stage.js` (stg.pit.json + fin_k) dan `ekspor_stage_run.js` (sg_k: sg_0 rOn mati, sg_1 rOn hidup,
