@@ -31,6 +31,8 @@ pub(crate) struct BenchK {
     pub a: f64,
     /// `_toe0` (diisi nestFix)
     pub toe0: Option<Poli>,
+    /// `_sp0` (toe sebelum dipotong taji, a9 spur) — dipakai benchStrings untuk mengenali lantai
+    pub sp0: Option<Poli>,
     /// badan jalan bench ini (`b.roads`, sesudah clipRoads)
     pub roads: Vec<super::jalan::Road>,
 }
@@ -576,7 +578,7 @@ impl<'a> Mesin<'a> {
             return Langkah { bench: None, next: None, warn, stop: Some("topo") };
         }
         let berm = Self::is_berm(z1, zref, &self.p_b(&p, z1));
-        let bench = BenchK { zt: z0, zc: z1, toe: p0.clone(), crest: crest.clone(), berm, a: p.aa, toe0: None, roads: Vec::new() };
+        let bench = BenchK { zt: z0, zc: z1, toe: p0.clone(), crest: crest.clone(), berm, a: p.aa, toe0: None, sp0: None, roads: Vec::new() };
         let nt = if berm { self.off_s(&crest, 1.0, z1, false, &p) } else { crest };
         Langkah { bench: Some(bench), next: Some((nt, z1)), warn, stop: None }
     }

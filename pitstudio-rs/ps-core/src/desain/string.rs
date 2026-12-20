@@ -365,7 +365,7 @@ fn bench_strings0(m: &Mesin, b0: &[BenchK], floors: &[Lantai]) -> Vec<StrK> {
                 same = true;
             }
         }
-        let lantai = floors.iter().any(|f| (f.z - q.zt).abs() < 1e-6 && (rc_eq(&f.p, &q.toe) || q.toe0.as_ref().is_some_and(|t| rc_eq(&f.p, t))));
+        let lantai = floors.iter().any(|f| (f.z - q.zt).abs() < 1e-6 && (rc_eq(&f.p, &q.toe) || q.toe0.as_ref().is_some_and(|t| rc_eq(&f.p, t)) || q.sp0.as_ref().is_some_and(|t| rc_eq(&f.p, t))));
         if !same && !lantai {
             for r in q.toe.iter() {
                 s.push(StrK::new("toe", q.zt, kl.ring_pts(r, q.zt)));
@@ -472,7 +472,7 @@ fn bench_strings0(m: &Mesin, b0: &[BenchK], floors: &[Lantai]) -> Vec<StrK> {
         }
     }
     for f in floors {
-        let bb = b.iter().find(|q| (f.z - q.zt).abs() < 1e-6 && q.toe0.as_ref().is_some_and(|t| rc_eq(t, &f.p)) && !rc_eq(&q.toe, &f.p));
+        let bb = b.iter().find(|q| (f.z - q.zt).abs() < 1e-6 && (q.toe0.as_ref().is_some_and(|t| rc_eq(t, &f.p)) || q.sp0.as_ref().is_some_and(|t| rc_eq(t, &f.p))) && !rc_eq(&q.toe, &f.p));
         let src = bb.map_or(&f.p, |q| &q.toe);
         for r in src.iter() {
             s.push(StrK::new("floor", f.z, kl.ring_pts(r, f.z)));

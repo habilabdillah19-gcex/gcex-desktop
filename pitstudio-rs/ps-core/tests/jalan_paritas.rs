@@ -48,6 +48,11 @@ fn ramp(v: &Value) -> Ramp {
         act: b(&v["act"]),
         first: v["first"].as_bool(),
         free: b(&v["free"]),
+        p0: p2(&v["p0"]),
+        v: p2(&v["v"]),
+        zs: f(&v["zs"]),
+        done: b(&v["done"]),
+        straight: b(&v["straight"]),
         run: f(&v["run"]),
         ref_: p2(&v["ref"]),
         band_all: opt_paths(&v["bandAll"]),
@@ -131,6 +136,9 @@ fn beda_ramp(a: &Ramp, h: &Ramp) -> Vec<&'static str> {
     if !same_opt(&a.strike, &h.strike) || !same(a.z0, h.z0) || !same(a.z_e, h.z_e) {
 e.push("strike/z0/zE");
     }
+    if a.free != h.free || a.straight != h.straight || a.done != h.done || !same_opt(&a.p0, &h.p0) || !same_opt(&a.v, &h.v) || !same(a.zs, h.zs) {
+        e.push("free/straight/done/p0/v/zs");
+    }
     e
 }
 fn bendera(v: &Value) -> Bendera {
@@ -180,11 +188,22 @@ fn konteks(nm: &str) -> Konteks {
             let rv = if nm == "k_gabung" { [b[0] - a[0], b[1] - a[1]] } else { [a[0] - b[0], a[1] - b[1]] };
             pj["base"]["rx"] = json!([{"rs": a, "rv": rv}]);
         }
+        // set ketiga (data/jalan/jalan3_k.json, SKEN3): pola lurus bebas
+        "k_free_tarik" | "k_free_rx" => {
+            pj["base"]["rs"] = json!([500700, 9100430]);
+            pj["base"]["rv"] = json!([30, -5]);
+            if nm == "k_free_rx" {
+                pj["base"]["rx"] = json!([{"rs":[501040,9100690],"rv":[-20,-12]}]);
+            }
+        }
         _ => {}
     }
     let mut k = Konteks::dari_pit(&pj).expect("konteks");
     if nm == "k_spiral" {
         k.rpat = "spiral".into();
+    }
+    if nm.starts_with("k_free") {
+        k.rpat = "free".into();
     }
     // cache topoMask / topoAbove HTML dihitung sekali per sesi (skenario pertama, sudut tajam)
     k.sudut_cache = Sudut::Miter;
@@ -197,9 +216,10 @@ fn kunci() -> Value {
         return serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap();
     }
     let mut d = umum::json("jalan/jalan_k.json");
-    let d2 = umum::json("jalan/jalan2_k.json");
-    for (k, v) in d2.as_object().unwrap() {
-        d[k] = v.clone();
+    for f in ["jalan/jalan2_k.json", "jalan/jalan3_k.json"] {
+        for (k, v) in umum::json(f).as_object().unwrap() {
+            d[k] = v.clone();
+        }
     }
     d
 }
