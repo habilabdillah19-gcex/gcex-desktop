@@ -835,6 +835,63 @@ jobs:
           if ($j.koordinat_adegan_maks -gt 1000) { throw ("koordinat adegan terlalu besar: " + $j.koordinat_adegan_maks) }
           Write-Host ("OK penampil 3D Qt: " + $j.blok + " blok, baca " + $j.ms_baca + " ms, susun " + $j.ms_susun + " ms")
 
+      # ---------- Pit Shell Optimization NATIVE (Rust, PROTOTIPE): uji, bangun, zip portabel + installer NSIS per-pengguna ----------
+      # Uji paritas `cargo test` (identik dengan HTML) WAJIB lulus sebelum exe dikemas. Seperti Pit Studio native, kegagalan
+      # di sini TIDAK menahan Release aplikasi lain: berkas native saja yang tidak terbit (::warning::).
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            pso-rs/target
+          key: psors-${{ runner.os }}-${{ hashFiles('pso-rs/Cargo.lock') }}
+          restore-keys: psors-${{ runner.os }}-
+      - name: Pit Shell Optimization native - uji, bangun, kemas
+        shell: pwsh
+        working-directory: pso-rs
+        run: |
+          trap {
+            Write-Host ("::warning::Pit Shell Optimization native gagal, berkas native tidak terbit: " + $_.Exception.Message)
+            exit 0
+          }
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo test --release --locked
+          if ($LASTEXITCODE -ne 0) { throw "uji paritas cargo test GAGAL" }
+          cargo build -p pso-app --release --locked
+          if ($LASTEXITCODE -ne 0) { throw "cargo build gagal" }
+          $v = (Select-String -Path pso-app/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $d = (Resolve-Path ".").Path + "\..\dist-psonat\Pit-Shell-Optimization-Native-Portabel-$v"
+          New-Item -ItemType Directory -Force "$d\Legal" | Out-Null
+          $d = (Resolve-Path $d).Path
+          Copy-Item target/release/pso.exe "$d\pso.exe"
+          Copy-Item BACA_SAYA_PORTABEL.txt "$d\BACA_SAYA.txt"
+          Copy-Item ../legal-pso/SYARAT_PENGGUNAAN.txt, ../legal-pso/PENAFIAN_MEREK.txt "$d\Legal"
+          python lisensi_pihak_ketiga.py "$d\LISENSI_PIHAK_KETIGA.txt"
+          if ($LASTEXITCODE -ne 0) { throw "daftar lisensi pihak ketiga gagal dibuat" }
+          # exe harus mandiri: hanya DLL bawaan Windows (tanpa VC++ Redistributable)
+          $dump = Get-ChildItem "C:/Program Files/Microsoft Visual Studio" -Recurse -Filter dumpbin.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1
+          if ($dump) {
+            $dll = & $dump.FullName /dependents "$d\pso.exe" | Select-String '\.dll' | ForEach-Object { $_.Line.Trim() }
+            Write-Host ("DLL: " + ($dll -join ', '))
+            $asing = @($dll | Where-Object { $_ -match '(?i)vcruntime|msvcp|ucrtbase\.dll$' })
+            if ($asing) { throw ("exe butuh runtime VC++: " + ($asing -join ', ')) }
+          }
+          # installer NSIS per-pengguna (tanpa admin)
+          $mk = (Get-Command makensis -ErrorAction SilentlyContinue).Source
+          if (-not $mk) { $mk = "C:\Program Files (x86)\NSIS\makensis.exe" }
+          if (-not (Test-Path $mk)) { choco install nsis -y --no-progress; $mk = "C:\Program Files (x86)\NSIS\makensis.exe" }
+          $ins = (Split-Path $d) + "\Pit-Shell-Optimization-Native-Setup-$v.exe"
+          & $mk /V2 "/DVERSI=$v" "/DSUMBER=$d" "/DKELUAR=$ins" installer\pso.nsi
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $ins)) { throw "makensis gagal" }
+          # uji pasang senyap ke folder sementara -> exe ada -> hapus
+          $t = Join-Path $env:RUNNER_TEMP "psoinst"
+          Start-Process -FilePath $ins -ArgumentList "/S", "/D=$t" -Wait
+          if (-not (Test-Path "$t\pso.exe")) { throw "pasang senyap tidak menghasilkan pso.exe" }
+          Start-Process -FilePath "$t\Uninstall.exe" -ArgumentList "/S", "_?=$t" -Wait
+          "{0} {1:N1} MB; installer {2:N1} MB" -f "pso.exe", ((Get-Item "$d\pso.exe").Length / 1MB), ((Get-Item $ins).Length / 1MB)
+          exit 0
+
       - name: Kemas & terbitkan GitHub Release
         if: github.ref == 'refs/heads/main'
         shell: pwsh

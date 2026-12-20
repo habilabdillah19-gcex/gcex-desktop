@@ -169,6 +169,12 @@ impl eframe::App for App {
 }
 
 fn main() -> eframe::Result {
+    // catatan galat di samping exe (untuk dikirim ke admin); aplikasi berlayar tanpa konsol
+    std::panic::set_hook(Box::new(|i| {
+        let t = format!("{i}\n");
+        if let Ok(e) = std::env::current_exe() { let _ = std::fs::write(e.with_file_name("pso_galat.txt"), &t); }
+        eprintln!("{t}");
+    }));
     let opsi = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_inner_size([1480.0, 900.0]).with_min_inner_size([980.0, 600.0]).with_drag_and_drop(true).with_title("Pit Shell Optimization"),
         renderer: eframe::Renderer::Wgpu,

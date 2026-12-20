@@ -278,6 +278,19 @@ def main():
         qtbm_zip = outd / f"GC-Ex-{ver}_4_Penampil-3D-Qt.zip"
         zip_dir(qtbm_zip, [(qtbm_dir, "GC-Ex-BlockModel-3D")])
 
+    # ---- 5 Pit Shell Optimization NATIVE (PROTOTIPE Rust): zip portabel + installer NSIS per-pengguna, hanya bila CI berhasil
+    # membangun & mengujinya (langkah CI "Pit Shell Optimization native" menyiapkan dist-psonat/). Versi = pso-rs/pso-app/Cargo.toml.
+    pson_zip = pson_inst = None
+    pson = sorted((ROOT / "dist-psonat").glob("Pit-Shell-Optimization-Native-Portabel-*"))
+    if pson and pson[-1].is_dir() and (pson[-1] / "pso.exe").exists():
+        pson_zip = outd / f"{pson[-1].name}.zip"
+        zip_dir(pson_zip, [(pson[-1], pson[-1].name)])
+        vn = pson[-1].name.rsplit("-", 1)[-1]
+        si = ROOT / "dist-psonat" / f"Pit-Shell-Optimization-Native-Setup-{vn}.exe"
+        if si.exists():
+            shutil.copy2(si, outd / si.name)
+            pson_inst = outd / si.name
+
     # ---- catatan rilis
     tags = [t for t in git("tag", "--list", "v*", "--sort=-v:refname").splitlines() if t and t != tag]
     prev = next((t for t in tags if subprocess.run(["git", "merge-base", "--is-ancestor", t, sha], cwd=ROOT).returncode == 0), "")
@@ -313,6 +326,12 @@ def main():
         desc[qtbm_zip.name] = ("Penampil block model 3D Qt (PERCOBAAN, tahap 2) - berdiri sendiri, "
                                "tidak dipasang ke sistem dan tidak mengubah aplikasi GC-Ex. "
                                "Buka foldernya lalu jalankan GC-Ex-BlockModel-3D.exe")
+    if pson_zip is not None:
+        desc[pson_zip.name] = ("Pit Shell Optimization NATIVE portabel (PROTOTIPE " + pson_zip.stem.rsplit("-", 1)[-1] + ") - TANPA instalasi: "
+                               "ekstrak lalu jalankan pso.exe. Mesin, NPV dan berkas .owproj diuji identik dengan versi HTML/Electron")
+    if pson_inst is not None:
+        desc[pson_inst.name] = ("Pit Shell Optimization NATIVE (PROTOTIPE) - installer NSIS per-pengguna, TANPA hak administrator "
+                                "(dipasang ke %LOCALAPPDATA%). Aplikasi resmi tetap Pit-Shell-Optimization-Setup")
     for h, n, s in sums:
         L.append(f"| `{n}` | {desc.get(n, '')} | {s / 1048576:.1f} MB |")
     L += ["| Source code (zip / tar.gz) | Kode sumber commit ini (otomatis dari GitHub) | |", "",

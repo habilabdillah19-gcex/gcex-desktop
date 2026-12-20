@@ -6537,3 +6537,9 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 ## 378. Pit Studio 0.1.40 — perbaikan uji regresi laporan block model
 
 - Tidak ada perubahan perilaku bagi pengguna. Hook uji `__PS3.bmTopo.run` kini menunggu hitungan laporan block model yang sedang berjalan sebelum membaca hasilnya; sebelumnya build Windows bisa gagal di kasus 23 ("Cannot read properties of null (reading 'out')").
+
+## 379. Pit Shell Optimization NATIVE (Rust) — prototipe, portabel + installer per-pengguna
+Migrasi lengkap Pit Shell Optimization ke Rust + egui + wgpu (`pso-rs/`): mesin optimasi, NPV, `.owproj`, impor / ekspor STR / DTM / `.mdl`, UI (menu, project tree, Properti / Data, peta, penampang, grafik, 3D, demo) dan bahasa ID / EN. Hasil hitungan diuji **identik** dengan versi HTML (`cargo test`, data sintetis; berkas `.owproj` dapat dipertukarkan dua arah). Release memuat dua berkas tambahan, **bila CI berhasil membangunnya** (kegagalan hanya menahan berkas ini, bukan Release aplikasi lain):
+- `Pit-Shell-Optimization-Native-Portabel-<versi>.zip` — ekstrak, jalankan `pso.exe` (tanpa instalasi).
+- `Pit-Shell-Optimization-Native-Setup-<versi>.exe` — installer NSIS **per pengguna** (ke `%LOCALAPPDATA%\Programs\Pit Shell Optimization Native`, **tanpa hak administrator**, tanpa internet).
+Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi native belum menaikkan versi aplikasi mana pun dan belum memakai gerbang lisensi Electron. Versi native = `pso-rs/pso-app/Cargo.toml`. exe belum ditandatangani (SmartScreen: More info → Run anyway). Tampilan native belum diperiksa pada layar Windows nyata (pengembangan di kontainer tanpa layar / GPU); uji UI tanpa layar `cargo test` melukis semua viewport.
