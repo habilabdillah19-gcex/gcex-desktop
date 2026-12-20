@@ -601,6 +601,8 @@ impl<'a> Mesin<'a> {
                 berm: r.bench.as_ref().map(|x| x.berm),
                 next: r.next.as_ref().map(|x| &*x.0),
                 warn: &r.warn,
+                fc: None,
+                next_fc: None,
             });
             for w in &r.warn {
                 let k = hapus_rl(w);
@@ -676,6 +678,9 @@ impl<'a> Mesin<'a> {
         // startSet
         let z = self.area_z();
         let p = self.topo_fit(&base_p, z);
+        if self.k.stage {
+            return self.run_stage(p, z, zmax, base_p, kait);
+        }
         let floors = vec![Lantai { z, p: p.clone() }];
         if self.k.ron {
             return self.run_new_jalan(p, z, zmax, floors, base_p);
@@ -691,7 +696,7 @@ impl<'a> Mesin<'a> {
     fn run_new_jalan(&self, p: Poli, z: f64, zmax: f64, floors: Vec<Lantai>, base_p: Poli) -> Result<Hasil, String> {
         use super::jalan::OpsiBs;
         let ramps = self.ramps_init(&base_p);
-        let o = OpsiBs { zref: z, zmax, zmin: f64::NAN, clamp: None, inward: false, no_k: false };
+        let o = OpsiBs { zref: z, zmax, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None };
         let (r, _) = self.gen_up_a92(p.clone(), z, ramps, &o, &mut |_, _, _| {})?;
         let (mut b, mut warn, mut floors, mut zmin) = (r.b, r.warn, floors, z);
         if b.iter().any(|q| !q.roads.is_empty()) {
@@ -708,6 +713,90 @@ impl<'a> Mesin<'a> {
         }
         let b = self.rl_trim(b, &mut warn);
         self.show_result(b, &floors, warn, zmin, (*base_p).clone())
+    }
+    /// `runNew()` mode staging dari dasar: `CL = finClamp()`, `startSet(CL)` (lantai dijepit ke pit final + mundur sejauh
+    /// proyeksi lereng dari batas tiap RL di atasnya, `__FLCW`), genUp dengan clamp + adopsi jalan final, tanpa rampInward
+    fn run_stage(&self, p: Poli, z: f64, zmax: f64, base_p: Poli, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
+        use super::jalan::{proj_dist, OpsiBs};
+        if self.k.ron {
+            return Err("belum diport: staging dengan jalan (tahap 10c)".into());
+        }
+        let kl = &self.kl;
+        let fin = super::batas::Fin::dari_l(self, &self.k.fin_l);
+        if fin.lv.is_empty() {
+            return Err("belum diport: staging tanpa batas pit final".into());
+        }
+        let snap = self.k.snap;
+        let jp = |q: &Poli, zz: f64, toe: bool| -> Poli { Rc::new(fin.clamp(self, snap, q, zz, if toe { "T" } else { "C" })) };
+        // startSet(CL)
+        let mut flcw: Vec<String> = Vec::new();
+        let mut pp: Paths = fin.clamp(self, snap, &p, z, "C");
+        if pp.is_empty() {
+            return Err(format!("Lantai area pada RL {} berada di luar pit final.", klip::js_angka(z)));
+        }
+        if !self.op.no_flc {
+            let pr = self.prm_at(z + 0.01);
+            let a0 = pp.iter().map(c_area).sum::<f64>().abs();
+            let mut q = pp.clone();
+            let mut d = pr.h;
+            while d <= 60.0 + 1e-6 {
+                let l = fin.lim_at(self, z + d, "C");
+                if l.is_empty() {
+                    break;
+                }
+                let sh = kl.c_off(&l, -proj_dist(d, &pr));
+                if sh.is_empty() {
+                    q = Vec::new();
+                    break;
+                }
+                q = kl.c_inter(&q, &sh);
+                if q.is_empty() {
+                    break;
+                }
+                d += pr.h;
+            }
+            let a1 = q.iter().map(c_area).sum::<f64>().abs();
+            if q.is_empty() || a1 < 20.0 {
+                return Err(format!(
+                    "Lantai area pada RL {} tidak muat: batas pit final di atasnya terlalu sempit untuk dinding dengan geoteknik aktif. Saran: naikkan RL dasar, atau perlebar pit final.",
+                    klip::js_angka(z)
+                ));
+            }
+            if a0 - a1 > 1.0 {
+                pp = q;
+                flcw.push(format!(
+                    "Lantai RL {} dikecilkan {} m² ({}%) agar dinding staging yang naik dari lantai tidak keluar dari pit final (tanpa ini dinding menggantung di bawah batas pit final).",
+                    klip::f1(z),
+                    nf0(a0 - a1),
+                    crate::js::to_fixed(100.0 * (a0 - a1) / a0, 1)
+                ));
+            }
+        }
+        let p0: Poli = Rc::new(pp);
+        let floors = vec![Lantai { z, p: p0.clone() }];
+        let o = OpsiBs { zref: z, zmax, zmin: f64::NAN, clamp: Some(&jp), inward: false, no_k: false, fin: Some(&fin) };
+        let (r, _) = self.gen_up_a92(p0, z, Vec::new(), &o, &mut |st, _, r| {
+            kait(&Jejak {
+                up: st.up,
+                z: st.z,
+                p: &st.p,
+                pend: 0,
+                stop: r.stop,
+                toe: r.bench.as_ref().map(|x| &*x.toe),
+                crest: r.bench.as_ref().map(|x| &*x.crest),
+                berm: r.bench.as_ref().map(|x| x.berm),
+                next: r.next.as_ref().map(|x| &*x.p),
+                warn: &r.warn,
+                fc: st.fc.as_deref(),
+                next_fc: r.next.as_ref().and_then(|x| x.fc.as_deref()),
+            })
+        })?;
+        let mut warn = r.warn;
+        for w in flcw {
+            warn.insert(0, format!("ℹ {w}"));
+        }
+        let b = self.rl_trim(r.b, &mut warn);
+        self.show_result(b, &floors, warn, z, (*base_p).clone())
     }
     /// `rlTrim(B,warn)` satu area: bench di atas RL atas dibuang
     fn rl_trim(&self, b: Vec<BenchK>, warn: &mut Vec<String>) -> Vec<BenchK> {
@@ -777,4 +866,17 @@ fn hapus_rl(w: &str) -> String {
 #[allow(dead_code)]
 pub(crate) fn hyp(a: f64, b: f64) -> f64 {
     hypot(a, b)
+}
+
+/// `nf(v)` (a1): `toLocaleString('id-ID')` tanpa desimal — ribuan '.'
+pub(crate) fn nf0(v: f64) -> String {
+    let t = crate::js::to_fixed(v.abs(), 0);
+    let mut r = String::new();
+    for (i, c) in t.chars().enumerate() {
+        if i > 0 && (t.len() - i) % 3 == 0 {
+            r.push('.');
+        }
+        r.push(c);
+    }
+    if v < 0.0 && t != "0" { format!("-{r}") } else { r }
 }

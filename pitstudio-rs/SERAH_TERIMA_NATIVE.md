@@ -74,8 +74,15 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
    dan string memotong dirinya sendiri (mutasi keduanya lolos).
 2. **Sisa tahap 8 (8e)**: digitasi bentuk awal, edit, terrace, toptrim, mode topo/top, ≥ 2 area (CAPG/capBuild a14,
    rlCap per area), modul a17 a20 a21 a65 a66 a77 a79 a83 a105; tugas a52: impor .dxf 3DFACE sebagai topografi.
-3. Tahap 10, 12–17 sesuai `MIGRASI.md`; i18n ikut tiap tahap (`ps-app/src/kamus.tsv`, 4 kolom ID/EN/ES/SU).
-4. Setelah semua: uji menyeluruh di Windows, merge ke `main` mengikuti `CLAUDE.md` (fetch, `gh run list`, `[lompat]`,
+3. **Tahap 10 — staging**: 10a (FIN) dan 10b (run staging tanpa jalan, sg_0) selesai: `Konteks::dari_pit(&pj)?.staging()?`
+   (bentuk awal = `pj.stg`, isian RL atas `stg.zmax`, jarak tangkap `pj.snap`), `Mesin::run_stage`. Kunci:
+   `data/stage/ekspor_stage.js` (stg.pit.json + fin_k) dan `ekspor_stage_run.js` (sg_k: sg_0 rOn mati, sg_1 rOn hidup,
+   log fa/bs/ss/gu + varian sintetis `fav` untuk cabang `prevC`). Berikutnya 10c = sg_1 (staging dengan jalan: FA_ bersama
+   ramp di benchStep ±a9:405-470 & 660-685, `b.join`/joinRoads, finRoads canJoin, stgRamps, a92). Jalur yang belum diport
+   mengembalikan `Err("belum diport: …")`, bukan hasil yang salah. Mutan setara yang lolos (data tak menyentuhnya): okp/cap
+   untuk jalan final (out selalu kosong), `q.fin` di roadStubs (sg_0 tanpa jalan non-final), batas 60 m startSet.
+4. Tahap 12–17 sesuai `MIGRASI.md`; i18n ikut tiap tahap (`ps-app/src/kamus.tsv`, 4 kolom ID/EN/ES/SU).
+5. Setelah semua: uji menyeluruh di Windows, merge ke `main` mengikuti `CLAUDE.md` (fetch, `gh run list`, `[lompat]`,
    `kemas_rilis.py --cek`), Release memuat `Pit-Studio-Native-Portabel-<versi>.zip`.
 
 ## Keputusan yang menunggu pemilik

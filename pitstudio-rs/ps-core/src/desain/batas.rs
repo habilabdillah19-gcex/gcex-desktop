@@ -141,6 +141,7 @@ pub struct Fin {
     /// raster permukaan final (`FIN.rg.G`, tinFrom(L,30) + gridOf 1 m)
     pub g: Option<Grid>,
     rc: RefCell<HashMap<i64, Paths>>,
+    rb: RefCell<HashMap<String, Paths>>,
     rs: RefCell<HashMap<String, Paths>>,
     cum: RefCell<HashMap<String, Paths>>,
     /// `FIN.hits` (RL yang menempel / dipotong pit final)
@@ -207,6 +208,7 @@ impl Fin {
             zmax,
             g,
             rc: RefCell::new(HashMap::new()),
+            rb: RefCell::new(HashMap::new()),
             rs: RefCell::new(HashMap::new()),
             cum: RefCell::new(HashMap::new()),
             hits: RefCell::new(Vec::new()),
@@ -394,6 +396,324 @@ impl Fin {
     }
 }
 
+/// hasil `finRoadAdopt`: badan jalan final yang diadopsi `C`, potongan string jalan final `strs`, ujung bawah `lo`
+/// (+ ujung sebelahnya `lo2`, arah turun `dirv`) dan ujung atas `hi`
+#[derive(Clone, Debug)]
+pub struct Adopsi {
+    pub c: Paths,
+    pub strs: Vec<Vec<[f64; 3]>>,
+    pub lo: Option<[f64; 3]>,
+    pub lo2: Option<[f64; 3]>,
+    pub dirv: Option<[f64; 2]>,
+    pub hi: Option<[f64; 3]>,
+}
+
+impl Fin {
+    /// `finRoadBand(z0,z1)`: sel raster final yang landai (< 25 %) di antara RL bench (badan jalan final)
+    pub(crate) fn road_band(&self, m: &Mesin, z0: f64, z1: f64) -> Paths {
+        let k = format!("{}_{}", super::klip::js_round(z0 * 100.0), super::klip::js_round(z1 * 100.0));
+        if let Some(p) = self.rb.borrow().get(&k) {
+            return p.clone();
+        }
+        let Some(gd) = self.g.as_ref() else { return Vec::new() };
+        let kl = &m.kl;
+        let (c, nx, ny) = (gd.cell, gd.nx, gd.ny);
+        let at = |i: isize, j: isize| if i < 0 || j < 0 || i >= nx as isize || j >= ny as isize { f64::NAN } else { gd.z[j as usize * nx + i as usize] as f64 };
+        let ada_topo = m.ada_topo();
+        let mut r: Paths = Vec::new();
+        for j in 0..ny as isize {
+            let mut i0: isize = -1;
+            for i in 0..=nx as isize {
+                let mut ok = false;
+                if i < nx as isize {
+                    let v = at(i, j);
+                    if v > z0 + 0.15 && v < z1 - 0.15 {
+                        let gx = (at(i + 1, j) - at(i - 1, j)) / (2.0 * c);
+                        let gy = (at(i, j + 1) - at(i, j - 1)) / (2.0 * c);
+                        ok = gx.is_finite() && gy.is_finite() && hypot(gx, gy) < 0.25;
+                        if ok && ada_topo {
+                            let tz = m.topo_z(gd.x0 + i as f64 * c, gd.y0 + j as f64 * c);
+                            if tz.is_finite() && v > tz - 0.3 {
+                                ok = false;
+                            }
+                        }
+                    }
+                }
+                if ok && i0 < 0 {
+                    i0 = i;
+                } else if !ok && i0 >= 0 {
+                    let x0 = gd.x0 + (i0 as f64 - 0.5) * c;
+                    let x1 = gd.x0 + (i as f64 - 0.5) * c;
+                    let y0 = gd.y0 + (j as f64 - 0.5) * c;
+                    r.push(kl.to_c(&[[x0, y0], [x1, y0], [x1, y0 + c], [x0, y0 + c]]));
+                    i0 = -1;
+                }
+            }
+        }
+        let mut u = if !r.is_empty() { kl.c_bool(&r, &Vec::new(), ClipType::Union) } else { Vec::new() };
+        let w = m.ramp_wg().0;
+        if !u.is_empty() {
+            u = kl.c_off(&kl.c_off(&u, -(2f64.min(w / 4.0))), 2f64.min(w / 4.0) + c);
+            u.retain(|q| c_area(q) > 40f64.max(w * w * 0.5));
+        }
+        self.rb.borrow_mut().insert(k, u.clone());
+        u
+    }
+
+    /// `finRoadAdopt(P,z0,z1,up,prevC)` (tanpa `__FINRAW`, tanpa `FIN_HITOP`)
+    pub(crate) fn road_adopt(&self, m: &Mesin, p: &Paths, z0: f64, z1: f64, prev_c: Option<&Paths>) -> Option<Adopsi> {
+        self.g.as_ref()?;
+        let snap = m.k.snap.max(0.0);
+        if !(snap > 0.0) || p.is_empty() {
+            return None;
+        }
+        let bd = self.road_band(m, z0, z1);
+        if bd.is_empty() {
+            return None;
+        }
+        let kl = &m.kl;
+        let w = m.ramp_wg().0;
+        let near = kl.c_off(p, snap + w);
+        let pw = prev_c.filter(|q| !q.is_empty()).map(|q| kl.c_off(q, w));
+        let besar = |x: &clipper::Path| c_area(x) > w * w * 0.25;
+        let mut c: Paths = Vec::new();
+        for r in &bd {
+            let rr = vec![r.clone()];
+            if let Some(pw) = pw.as_ref()
+                && !kl.c_inter(&rr, pw).is_empty()
+            {
+                c.extend(kl.c_inter(&rr, &near).into_iter().filter(besar));
+                continue;
+            }
+            let q: Paths = kl.c_inter(&rr, &near).into_iter().filter(besar).collect();
+            if q.is_empty() {
+                continue;
+            }
+            if kl.c_inter(&rr, &kl.c_off(p, snap)).is_empty() {
+                continue;
+            }
+            c.extend(q);
+        }
+        if c.is_empty() {
+            return None;
+        }
+        let mut c = kl.c_bool(&c, &Vec::new(), ClipType::Union);
+        let cr: Vec<Vec<[f64; 2]>> = kl.c_off(&c, 1.5).iter().filter(|r| c_area(r) > 0.0).map(|r| kl.ring_of(r)).collect();
+        let di_cr = |q: &[f64; 3]| cr.iter().any(|r| in_poly([q[0], q[1]], r));
+        let rs = self.road_strings();
+        let mut strs: Vec<Vec<[f64; 3]>> = Vec::new();
+        for s in &rs {
+            let mut cur: Vec<[f64; 3]> = Vec::new();
+            for q in super::halus::densify(s, 1.5) {
+                if q[2] >= z0 - 0.2 && q[2] <= z1 + 0.2 && di_cr(&q) {
+                    cur.push(q);
+                } else {
+                    if cur.len() > 2 {
+                        strs.push(std::mem::take(&mut cur));
+                    }
+                    cur.clear();
+                }
+            }
+            if cur.len() > 2 {
+                strs.push(cur);
+            }
+        }
+        // strsX: potongan per bench, ujung dipanjangkan sampai tepat di RL batas bench
+        let mut sx: Vec<Vec<[f64; 3]>> = Vec::new();
+        {
+            const EXT: usize = 12;
+            let inz = |q: &[f64; 3]| q[2] >= z0 - 1e-6 && q[2] <= z1 + 1e-6;
+            let cut = |a: [f64; 3], b: [f64; 3]| {
+                let zb = if b[2] > z1 { z1 } else { z0 };
+                let d = b[2] - a[2];
+                let t = (zb - a[2]) / if d == 0.0 { 1e-9 } else { d };
+                [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, zb]
+            };
+            for s in &rs {
+                let dd = super::halus::densify(s, 1.5);
+                let n = dd.len();
+                let ok: Vec<bool> = dd.iter().map(|q| inz(q) && di_cr(q)).collect();
+                let mut i = 0;
+                while i < n {
+                    if !ok[i] {
+                        i += 1;
+                        continue;
+                    }
+                    let mut j = i;
+                    while j + 1 < n && ok[j + 1] {
+                        j += 1;
+                    }
+                    if j - i >= 2 {
+                        let mut cur: std::collections::VecDeque<[f64; 3]> = dd[i..=j].iter().copied().collect();
+                        let (mut k, mut e) = (i as isize - 1, 0);
+                        while k >= 0 && e < EXT {
+                            let q = dd[k as usize];
+                            if inz(&q) {
+                                if ok[k as usize] {
+                                    break;
+                                }
+                                cur.push_front(q);
+                            } else {
+                                let c0 = cur[0];
+                                cur.push_front(cut(c0, q));
+                                break;
+                            }
+                            k -= 1;
+                            e += 1;
+                        }
+                        let (mut k, mut e) = (j + 1, 0);
+                        while k < n && e < EXT {
+                            let q = dd[k];
+                            if inz(&q) {
+                                if ok[k] {
+                                    break;
+                                }
+                                cur.push_back(q);
+                            } else {
+                                let cl = cur[cur.len() - 1];
+                                cur.push_back(cut(cl, q));
+                                break;
+                            }
+                            k += 1;
+                            e += 1;
+                        }
+                        let (mut za, mut zb) = (1e9f64, -1e9f64);
+                        for q in &cur {
+                            za = za.min(q[2]);
+                            zb = zb.max(q[2]);
+                        }
+                        if zb - za > 0.3 || (zb - z1).abs() < 0.2 {
+                            sx.push(cur.into_iter().collect());
+                        }
+                    }
+                    i = j + 1;
+                }
+            }
+            // badan jalan dari pasangan tepi string jalan final, dilebarkan setengah proyeksi muka bench
+            let rentang = |q: &[[f64; 3]]| {
+                let (mut a, mut b) = (1e9f64, -1e9f64);
+                for x in q {
+                    a = a.min(x[2]);
+                    b = b.max(x[2]);
+                }
+                b - a
+            };
+            let nf: Vec<&Vec<[f64; 3]>> = sx.iter().filter(|q| rentang(q) > 0.3).collect();
+            let mid = |q: &[[f64; 3]]| q[q.len() >> 1];
+            let mut used = vec![false; nf.len()];
+            let mut nused = 0;
+            let mut pl: Paths = Vec::new();
+            let dl = 0.6f64.max(0.5 * m.prm_at(z0 + 0.01).a);
+            for x in 0..nf.len() {
+                if used[x] {
+                    continue;
+                }
+                let (mut bj, mut bdist) = (usize::MAX, 1e9f64);
+                for y in x + 1..nf.len() {
+                    if used[y] {
+                        continue;
+                    }
+                    let (mx, my) = (mid(nf[x]), mid(nf[y]));
+                    let d = hypot(mx[0] - my[0], mx[1] - my[1]);
+                    if d < bdist && d > 0.3 * w && d < 1.8 * w && (mx[2] - my[2]).abs() < 2.0 {
+                        bdist = d;
+                        bj = y;
+                    }
+                }
+                if bj == usize::MAX {
+                    continue;
+                }
+                used[x] = true;
+                used[bj] = true;
+                nused += 2;
+                let a = nf[x].clone();
+                let mut b = nf[bj].clone();
+                if (a[a.len() - 1][2] - a[0][2]) * (b[b.len() - 1][2] - b[0][2]) < 0.0 {
+                    b.reverse();
+                }
+                let sh = |q: &[[f64; 3]], o: &[[f64; 3]]| -> Vec<[f64; 2]> {
+                    let mm = q.len() >> 1;
+                    let (a, b) = (q[mm.saturating_sub(1)], q[(mm + 1).min(q.len() - 1)]);
+                    let l = hypot(b[0] - a[0], b[1] - a[1]);
+                    let l = if l == 0.0 { 1.0 } else { l };
+                    let nn = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+                    let mo = mid(o);
+                    let sg = if nn[0] * (q[mm][0] - mo[0]) + nn[1] * (q[mm][1] - mo[1]) >= 0.0 { 1.0 } else { -1.0 };
+                    (0..q.len())
+                        .map(|i| {
+                            let p = q[i];
+                            if i == 0 || i == q.len() - 1 {
+                                return [p[0], p[1]];
+                            }
+                            let (u, v) = (q[i - 1], q[i + 1]);
+                            let ll = hypot(v[0] - u[0], v[1] - u[1]);
+                            let ll = if ll == 0.0 { 1.0 } else { ll };
+                            [p[0] - ((sg * (v[1] - u[1])) / ll) * dl, p[1] + ((sg * (v[0] - u[0])) / ll) * dl]
+                        })
+                        .collect()
+                };
+                let mut ring = sh(&a, &b);
+                let mut r2 = sh(&b, &a);
+                r2.reverse();
+                ring.extend(r2);
+                pl.push(kl.to_c(&ring));
+            }
+            if !pl.is_empty() && nused == nf.len() {
+                let cx = kl.c_bool(&c_clean(&kl.simplify(&pl), 0.0), &Vec::new(), ClipType::Union);
+                let ar = |q: &Paths| q.iter().fold(0.0, |t, r| t + c_area(r).abs());
+                let (a0, a1) = (ar(&c), ar(&cx));
+                if a1 > 0.4 * a0 && a1 < 2.5 * a0 {
+                    c = cx;
+                }
+            }
+        }
+        // ujung bawah (lo, dari potongan mentah), ujung sebelahnya, arah turun, ujung atas
+        let mut lo: Option<([f64; 3], usize, usize)> = None;
+        for (si, s) in strs.iter().enumerate() {
+            for pi in [0, s.len() - 1] {
+                let q = s[pi];
+                if lo.is_none_or(|l| q[2] < l.0[2]) {
+                    lo = Some((q, si, pi));
+                }
+            }
+        }
+        let mut lo2 = None;
+        if let Some((l, ls, _)) = lo {
+            let mut d = 1e9;
+            for (si, s) in strs.iter().enumerate() {
+                if si == ls {
+                    continue;
+                }
+                for q in [s[0], s[s.len() - 1]] {
+                    let e = hypot(q[0] - l[0], q[1] - l[1]);
+                    if (q[2] - l[2]).abs() < 1.5 && e < d && e < 2.0 * w {
+                        d = e;
+                        lo2 = Some(q);
+                    }
+                }
+            }
+        }
+        let mut dirv = None;
+        if let Some((l, ls, li)) = lo {
+            let s = &strs[ls];
+            let j = if li == 0 { (s.len() - 1).min(5) } else { s.len().saturating_sub(6) };
+            let q = s[j];
+            let ll = hypot(l[0] - q[0], l[1] - q[1]);
+            let ll = if ll == 0.0 { 1.0 } else { ll };
+            dirv = Some([(l[0] - q[0]) / ll, (l[1] - q[1]) / ll]);
+        }
+        let mut hi: Option<[f64; 3]> = None;
+        for s in &strs {
+            for q in [s[0], s[s.len() - 1]] {
+                if hi.is_none_or(|h| q[2] > h[2]) {
+                    hi = Some(q);
+                }
+            }
+        }
+        Some(Adopsi { c, strs: if !sx.is_empty() { sx } else { strs }, lo: lo.map(|x| x.0), lo2, dirv, hi })
+    }
+}
+
 /// hasil uji paritas FIN (koordinat Clipper)
 pub struct FinUji {
     pub lv: Vec<Lv>,
@@ -415,3 +735,11 @@ pub fn uji_fin(k: &super::Konteks, l: &[Vec<[f64; 3]>], lim: &[(f64, &str)], ras
     FinUji { grid: f.g.as_ref().map(|g| (g.nx, g.ny, g.x0, g.y0, g.cell, g.z.clone())), lv: f.lv, foot_p: f.foot_p, zmin: f.zmin, zmax: f.zmax, lim, ras }
 }
 
+
+/// uji: `finRoadAdopt` per panggilan rekaman (P, z0, z1, prevC) dengan FIN dari L (cache segar, urutan sama)
+pub fn uji_adopsi(k: &super::Konteks, l: &[Vec<[f64; 3]>], calls: &[(Paths, f64, f64, Option<Paths>)]) -> Vec<Option<Adopsi>> {
+    let op = super::Opsi::default();
+    let m = Mesin::new(k, &op);
+    let f = Fin::dari_l(&m, l);
+    calls.iter().map(|(p, z0, z1, pc)| f.road_adopt(&m, p, *z0, *z1, pc.as_ref())).collect()
+}

@@ -82,3 +82,134 @@ fn fin_dari_project_sama_dengan_html() {
     }
     assert!(e.is_empty(), "{} beda:\n{}", e.len(), e.iter().take(20).cloned().collect::<Vec<_>>().join("\n"));
 }
+
+fn p3s(v: &Value) -> Vec<Vec<[f64; 3]>> {
+    v.as_array().unwrap().iter().map(|s| s.as_array().unwrap().iter().map(|p| [p[0].as_f64().unwrap(), p[1].as_f64().unwrap(), p[2].as_f64().unwrap()]).collect()).collect()
+}
+fn opt3(v: &Value) -> Option<Vec<f64>> {
+    v.as_array().map(|a| a.iter().map(|x| x.as_f64().unwrap()).collect())
+}
+
+/// `finRoadAdopt` per panggilan (staging sg_0 & sg_1): badan jalan C, potongan string, lo / lo2 / dirv / hi
+#[test]
+fn adopsi_jalan_final_per_panggilan() {
+    let pj = umum::json("stage/stg.pit.json");
+    let d = umum::json("stage/sg_k.json");
+    let k = Konteks::dari_pit(&pj).expect("konteks").staging().expect("staging");
+    let mut e = Vec::new();
+    let mut n = 0;
+    // sg_0 / sg_1: panggilan dari run staging; fav: varian sintetis sg_0 (area dikecilkan 6 / 14 m, ± prevC → cabang lanjutan)
+    for v in ["sg_0", "sg_1", "fav"] {
+        let fa: Vec<&Value> =
+            if v == "fav" { d["sg_0"]["fav"].as_array().unwrap().iter().collect() } else { d[v]["log"].as_array().unwrap().iter().filter(|x| x["k"] == "fa").collect() };
+        let calls: Vec<(Paths, f64, f64, Option<Paths>)> =
+            fa.iter().map(|x| (paths(&x["P"]), x["z0"].as_f64().unwrap(), x["z1"].as_f64().unwrap(), if x["prevC"].is_null() { None } else { Some(paths(&x["prevC"])) })).collect();
+        let got = batas::uji_adopsi(&k, &l_fin(&pj), &calls);
+        for (i, (g, h)) in got.iter().zip(&fa).enumerate() {
+            n += 1;
+            let r = &h["r"];
+            match (g, r.is_null()) {
+                (None, true) => {}
+                (Some(_), true) | (None, false) => e.push(format!("{v} fa#{i} RL {}: ada {} vs html {}", h["z0"], g.is_some(), !r.is_null())),
+                (Some(g), false) => {
+                    if let Some(x) = beda(&g.c, &paths(&r["C"])) {
+                        e.push(format!("{v} fa#{i} RL {} C: {x}", h["z0"]));
+                    }
+                    if g.strs != p3s(&r["strs"]) {
+                        e.push(format!("{v} fa#{i} RL {} strs {} vs {}", h["z0"], g.strs.len(), r["strs"].as_array().unwrap().len()));
+                    }
+                    if g.lo.map(|x| x.to_vec()) != opt3(&r["lo"]) || g.lo2.map(|x| x.to_vec()) != opt3(&r["lo2"]) || g.dirv.map(|x| x.to_vec()) != opt3(&r["dirv"]) || g.hi.map(|x| x.to_vec()) != opt3(&r["hi"]) {
+                        e.push(format!("{v} fa#{i} RL {} lo/lo2/dirv/hi", h["z0"]));
+                    }
+                }
+            }
+        }
+    }
+    assert!(n >= 150, "rekaman finRoadAdopt {n}");
+    assert!(e.is_empty(), "{} beda:\n{}", e.len(), e.iter().take(20).cloned().collect::<Vec<_>>().join("\n"));
+}
+
+/// run staging dari dasar tanpa jalan (sg_0): startSet(CL) + genUp jepit + adopsi jalan final → bench, string akhir, peringatan
+#[test]
+fn staging_tanpa_jalan_sama_dengan_html() {
+    let pj = umum::json("stage/stg.pit.json");
+    let d = &umum::json("stage/sg_k.json")["sg_0"];
+    let mut k = Konteks::dari_pit(&pj).expect("konteks").staging().expect("staging");
+    k.ron = false;
+    // per benchStep: masukan st (z, P, FC) dan hasil (stop, crest, toe, next.P, next.FC, warn)
+    let hl: Vec<&Value> = d["log"].as_array().unwrap().iter().filter(|x| x["k"] == "bs").collect();
+    let mut e = Vec::new();
+    let mut i = 0;
+    let op = ps_core::desain::Opsi::default();
+    let h = ps_core::desain::buat_pit_jejak(&k, &op, &mut |j| {
+        let Some(x) = hl.get(i) else {
+            e.push(format!("benchStep#{i} lebih banyak dari html"));
+            return;
+        };
+        let (st, r) = (&x["st"], &x["r"]);
+        let opt = |v: &Value| if v.is_null() { None } else { Some(paths(v)) };
+        let sama = |a: Option<&Paths>, h: Option<Paths>| match (a, h) {
+            (None, None) => true,
+            (Some(a), Some(h)) => beda(a, &h).is_none(),
+            (Some(a), None) => a.is_empty(),
+            (None, Some(h)) => h.is_empty(),
+        };
+        let mut m = Vec::new();
+        if j.z != st["z"].as_f64().unwrap() || beda(j.p, &paths(&st["P"])).is_some() {
+            m.push("st.P");
+        }
+        if !sama(j.fc, opt(&st["FC"])) {
+            m.push("st.FC");
+        }
+        if j.stop != r["stop"].as_str() {
+            m.push("stop");
+        }
+        let b = &r["bench"];
+        if !sama(j.crest, if b.is_null() { None } else { opt(&b["crest"]) }) || !sama(j.toe, if b.is_null() { None } else { opt(&b["toe"]) }) {
+            m.push("bench");
+        }
+        let nx = &r["next"];
+        if !sama(j.next, if nx.is_null() { None } else { opt(&nx["P"]) }) {
+            m.push("next.P");
+        }
+        if !sama(j.next_fc, if nx.is_null() { None } else { opt(&nx["FC"]) }) {
+            m.push("next.FC");
+        }
+        let hw: Vec<String> = r["warn"].as_array().unwrap().iter().map(|w| w.as_str().unwrap().to_string()).collect();
+        if j.warn != hw.as_slice() {
+            m.push("warn");
+        }
+        if !m.is_empty() {
+            e.push(format!("benchStep#{i} RL {}: {}", j.z, m.join(", ")));
+        }
+        i += 1;
+    })
+    .expect("buat_pit");
+    if i != hl.len() {
+        e.push(format!("jumlah benchStep {i} vs {}", hl.len()));
+    }
+    let hw: Vec<String> = d["warn"].as_array().unwrap().iter().map(|w| w.as_str().unwrap().to_string()).collect();
+    if h.warn != hw {
+        e.push(format!("warn\n  rust {:?}\n  html {:?}", h.warn, hw));
+    }
+    let hb = d["B"].as_array().unwrap();
+    if h.bench.len() != hb.len() {
+        e.push(format!("jumlah bench {} vs {}", h.bench.len(), hb.len()));
+    }
+    for (a, b) in h.bench.iter().zip(hb) {
+        if a.zt != b["zt"].as_f64().unwrap() || beda(&a.toe, &paths(&b["toe"])).is_some() || beda(&a.crest, &paths(&b["crest"])).is_some() {
+            e.push(format!("bench RL {} toe/crest", a.zt));
+        }
+    }
+    let hs = d["S"].as_array().unwrap();
+    if h.s.len() != hs.len() {
+        e.push(format!("jumlah string {} vs {}", h.s.len(), hs.len()));
+    }
+    for (i, (a, s)) in h.s.iter().zip(hs).enumerate() {
+        let hp = &p3s(&serde_json::json!([s["pts"]]))[0];
+        if a.t != s["t"].as_str().unwrap() || a.z != s["z"].as_f64().unwrap() || &a.pts != hp {
+            e.push(format!("string #{i} {} RL {} ({} vs {} titik)", a.t, a.z, a.pts.len(), hp.len()));
+        }
+    }
+    assert!(e.is_empty(), "{} beda:\n{}", e.len(), e.iter().take(30).cloned().collect::<Vec<_>>().join("\n"));
+}

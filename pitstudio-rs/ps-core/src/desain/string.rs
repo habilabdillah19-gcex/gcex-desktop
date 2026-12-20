@@ -372,20 +372,19 @@ fn bench_strings0(m: &Mesin, b0: &[BenchK], floors: &[Lantai]) -> Vec<StrK> {
             }
         }
         for rd in &q.roads {
-            let okp = rd.inn.len() == rd.out.len() && rd.inn.len() > 3;
+            let okp = rd.inn.len() == rd.out.len() && rd.inn.len() > 3 && !rd.fin;
             let (ri, ro) = if okp { (road_rev_n(&rd.inn), road_rev_n(&rd.out)) } else { (0, 0) };
             let mi = if okp && ri > ro { road_mono(m, &rd.inn, &rd.out) } else { rd.inn.clone() };
             let mo = if okp && ro > ri { road_mono(m, &rd.out, &rd.inn) } else { rd.out.clone() };
-            let ei = if rd.inn.len() > 1 { Some(road_tidy(m, &mi)) } else { None };
-            let eo = if rd.out.len() > 1 { Some(road_tidy(m, &mo)) } else { None };
-            if let Some(e) = &ei {
-                s.push(StrK::new("road", q.zt, e.clone()));
-            }
-            if let Some(e) = &eo {
-                s.push(StrK::new("road", q.zt, e.clone()));
+            let ei = if rd.inn.len() > 1 { Some(if rd.fin { rd.inn.clone() } else { road_tidy(m, &mi) }) } else { None };
+            let eo = if rd.out.len() > 1 { Some(if rd.fin { rd.out.clone() } else { road_tidy(m, &mo) }) } else { None };
+            for e in [&ei, &eo].into_iter().flatten() {
+                let mut k = StrK::new("road", q.zt, e.clone());
+                k.fin = rd.fin;
+                s.push(k);
             }
             if let (Some(ei), Some(eo)) = (&ei, &eo) {
-                if !m.op.no_cap {
+                if !rd.fin && !m.op.no_cap {
                     let w = m.ramp_wg().0;
                     for (p, r) in [(ei[0], eo[0]), (ei[ei.len() - 1], eo[eo.len() - 1])] {
                         let d = hypot(p[0] - r[0], p[1] - r[1]);
@@ -518,7 +517,7 @@ pub(crate) fn road_stubs(m: &Mesin, b: &mut [BenchK]) -> usize {
         let rs = &b[k].roads;
         let mut keep = vec![true; rs.len()];
         for (ri, r) in rs.iter().enumerate() {
-            if r.inn.len() < 2 {
+            if r.fin || r.inn.len() < 2 {
                 continue;
             }
             let mut p = r.inn.clone();
@@ -535,7 +534,7 @@ pub(crate) fn road_stubs(m: &Mesin, b: &mut [BenchK]) -> usize {
                 hi.push(if o[0][2] > o[o.len() - 1][2] { o[0] } else { o[o.len() - 1] });
             }
             let tw = rs.iter().enumerate().any(|(qi, q)| {
-                if qi == ri {
+                if qi == ri || q.fin {
                     return false;
                 }
                 for l in [&q.inn, &q.out] {

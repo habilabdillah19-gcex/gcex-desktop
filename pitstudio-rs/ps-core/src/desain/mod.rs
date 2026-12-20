@@ -99,6 +99,16 @@ pub struct Konteks {
     pub base: Base,
     /// grid topografi aktif (`TP[i].on`) — `gridOf(tinFrom(L,0))`
     pub topo: Vec<Grid>,
+    /// string pit final tersimpan (`pj.fin.L`) → batas staging `FIN` (a8 `finFromL`)
+    pub fin_l: Vec<Vec<[f64; 3]>>,
+    /// jarak tangkap ke final (`+$("sfsnap").value||0`, bawaan isian 10)
+    pub snap: f64,
+    /// teks isian jarak tangkap (`$("sfsnap").value`, dipakai apa adanya di peringatan)
+    pub snap_teks: String,
+    /// bentuk awal staging tersimpan (`pj.stg`: base + isian RL atas `zmax`)
+    pub stg: Option<(Base, String)>,
+    /// mode Staging (MODE === "stage"): bentuk awal = `stg`, dijepit pit final
+    pub stage: bool,
 }
 
 /// Flag uji HTML (`window.__NO...`). Bawaan: semua perapian aktif.
@@ -132,6 +142,8 @@ pub struct Opsi {
     pub no_shfb: bool,
     /// a27 genDown: crest dijepit ke toe bench atas (`__NODNEST`)
     pub no_dnest: bool,
+    /// a9 startSet staging: lantai dijepit ke batas pit final di atasnya (`__NOFLC`)
+    pub no_flc: bool,
 }
 
 impl Opsi {
@@ -202,6 +214,9 @@ pub struct Jejak<'a> {
     pub berm: Option<bool>,
     pub next: Option<&'a Paths>,
     pub warn: &'a [String],
+    /// badan jalan pit final yang diadopsi bench sebelumnya (`st.FC`, staging) dan hasil langkah ini (`r.next.FC`)
+    pub fc: Option<&'a Paths>,
+    pub next_fc: Option<&'a Paths>,
 }
 
 fn js_teks(v: &Value) -> String {
@@ -328,33 +343,7 @@ impl Konteks {
                 isian.push(("psm".into(), g.into()));
             }
         }
-        let b = pj.get("base").filter(|v| v.is_object()).ok_or("project tanpa bentuk awal (base)")?;
-        if b.get("extra").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
-            return Err("lebih dari satu area belum didukung generator native".into());
-        }
-        let base = Base {
-            kind: teks_opt(b.get("kind")),
-            src: b.get("src").map(titik2).unwrap_or_default(),
-            z: ang(b.get("z")),
-            mode: b.get("mode").and_then(Value::as_str).unwrap_or("bot").to_string(),
-            vein: truthy(b.get("vein")),
-            w: ang(b.get("w")),
-            z_top: ang(b.get("zTop")),
-            z_bot: ang(b.get("zBot")),
-            rs: b.get("rs").and_then(p2_opt),
-            rv: b.get("rv").and_then(p2_opt),
-            rx: b
-                .get("rx")
-                .and_then(Value::as_array)
-                .map(|a| {
-                    // rampsInit: (a.rx||[]).slice(0,2), hanya yang punya rs & rv
-                    a.iter().take(2).filter_map(|x| Some((x.get("rs").and_then(p2_opt)?, x.get("rv").and_then(p2_opt)?, truthy(x.get("flip"))))).collect()
-                })
-                .unwrap_or_default(),
-        };
-        if base.mode != "bot" {
-            return Err(format!("mode bentuk awal '{}' belum didukung (hanya dari dasar)", base.mode));
-        }
+        let base = base_dari(pj.get("base").filter(|v| v.is_object()).ok_or("project tanpa bentuk awal (base)")?)?;
         let mut topo = Vec::new();
         for t in &isi.topo {
             let tin = tin_pit::tin_from(&t.l, 0.0, false, isi.o)?;
@@ -362,8 +351,41 @@ impl Konteks {
                 topo.push(tin_pit::grid_of(&tin, None));
             }
         }
-        Ok(Konteks { o: isi.o, isian, ron, rpat: "zig".into(), rdir, ovr, sect, corner, sudut_cache: corner, base, topo })
+        let fin_l: Vec<Vec<[f64; 3]>> = pj
+            .get("fin")
+            .and_then(|f| f.get("L"))
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(|s| s.as_array().map(|q| q.iter().filter_map(|p| Some([p.get(0)?.as_f64()?, p.get(1)?.as_f64()?, p.get(2)?.as_f64()?])).collect())).collect())
+            .unwrap_or_default();
+        let snap_teks = match pj.get("snap") {
+            Some(v) if !v.is_null() => js_teks(v),
+            _ => "10".to_string(),
+        };
+        let snap = klip::js_num(&snap_teks);
+        let snap = if snap.is_nan() { 0.0 } else { snap };
+        let stg = match pj.get("stg").filter(|v| v.is_object()) {
+            Some(g) => match g.get("base").filter(|v| v.is_object()) {
+                Some(b) => Some((base_dari(b)?, g.get("zmax").map(js_teks).unwrap_or_default())),
+                None => None,
+            },
+            None => None,
+        };
+        Ok(Konteks { o: isi.o, isian, ron, rpat: "zig".into(), rdir, ovr, sect, corner, sudut_cache: corner, base, topo, fin_l, snap, snap_teks, stg, stage: false })
     }
+
+    /// Konteks mode Staging (`MODE = "stage"`, modeLoad): bentuk awal = `pj.stg.base`, isian RL atas = `pj.stg.zmax`;
+    /// batas = pit final `pj.fin`.
+    pub fn staging(mut self) -> Result<Konteks, String> {
+        let (b, zmax) = self.stg.clone().ok_or("project tanpa bentuk awal staging (stg)")?;
+        if self.fin_l.is_empty() {
+            return Err("staging tanpa batas pit final belum didukung".into());
+        }
+        self.base = b;
+        self.set_isian("pZmax", &zmax);
+        self.stage = true;
+        Ok(self)
+    }
+
 
     /// `+$(id).value` (isian kosong = 0)
     pub fn num(&self, id: &str) -> f64 {
@@ -380,6 +402,38 @@ impl Konteks {
         self.isian.retain(|(k, _)| k != id);
         self.isian.push((id.to_string(), v.to_string()));
     }
+}
+
+
+/// `pj.base` / `pj.stg.base` → [`Base`] (satu area, mode dari dasar)
+fn base_dari(b: &Value) -> Result<Base, String> {
+    if b.get("extra").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
+        return Err("lebih dari satu area belum didukung generator native".into());
+    }
+    let base = Base {
+        kind: teks_opt(b.get("kind")),
+        src: b.get("src").map(titik2).unwrap_or_default(),
+        z: ang(b.get("z")),
+        mode: b.get("mode").and_then(Value::as_str).unwrap_or("bot").to_string(),
+        vein: truthy(b.get("vein")),
+        w: ang(b.get("w")),
+        z_top: ang(b.get("zTop")),
+        z_bot: ang(b.get("zBot")),
+        rs: b.get("rs").and_then(p2_opt),
+        rv: b.get("rv").and_then(p2_opt),
+        rx: b
+            .get("rx")
+            .and_then(Value::as_array)
+            .map(|a| {
+                // rampsInit: (a.rx||[]).slice(0,2), hanya yang punya rs & rv
+                a.iter().take(2).filter_map(|x| Some((x.get("rs").and_then(p2_opt)?, x.get("rv").and_then(p2_opt)?, truthy(x.get("flip"))))).collect()
+            })
+            .unwrap_or_default(),
+    };
+    if base.mode != "bot" {
+        return Err(format!("mode bentuk awal '{}' belum didukung (hanya dari dasar)", base.mode));
+    }
+    Ok(base)
 }
 
 pub(crate) type Poli = Rc<Paths>;
