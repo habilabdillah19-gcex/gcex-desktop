@@ -7,6 +7,7 @@ pub mod bor;
 pub mod permukaan;
 pub mod strdtm;
 pub mod tabel;
+pub mod i18n;
 pub mod lereng;
 pub mod mdl;
 pub mod mdlexpr;
