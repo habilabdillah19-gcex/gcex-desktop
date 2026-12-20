@@ -6529,3 +6529,7 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - Kadar subcell diestimasi IDW dari sampel; subcell berkadar ≥ **cut-off selubung bijih** dan memiliki sedikitnya **minimum sampel** dalam **jarak pengaruh maksimum** menjadi selubung bijih, sisanya limbah. Perbesar jarak pengaruh untuk selubung yang lebih lebar, naikkan cut-off untuk selubung yang lebih ketat. Grid otomatis mengikuti sebaran sampel ditambah buffer.
 - Ini model **konseptual**: kuat-lemahnya bergantung pada jarak antar bor. Gunakan untuk skenario awal / ide pit, bukan pengganti estimasi sumberdaya.
 - Vein konseptual dan Block model konseptual dapat dipakai bersamaan; keduanya berdiri sendiri dan, bila hanya satu dipakai, tidak butuh wireframe.
+
+## 377. Pit Shell Optimization 0.1.10 — Demo memperagakan fitur .mdl dan model konseptual
+
+- **Demo terpandu** kini memuat tiga langkah baru: *Block model .mdl*, *Lengkapi grid*, dan *Block model konseptual*. Ketiganya memakai model mini **fiktif** buatan demo, sehingga proyek, parameter, dan berkas Anda tidak berubah dan tidak ada berkas yang diunduh.

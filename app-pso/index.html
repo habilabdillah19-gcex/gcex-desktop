@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<script>window.GCEX_VER='0.1.9';</script>
+<script>window.GCEX_VER='0.1.10';</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pit Shell Optimization</title>
@@ -2385,10 +2385,10 @@ function eksporBlok(){const M=MODEL,C=M.nx*M.ny; let s='x,y,z,i,j,k,kadar,shell\
   unduh('PSO_blok_tergali.csv',s,'text/csv');}
 /* Ekspor block model ke Surpac .mdl (Version 4.0, octree seragam, atribut float64): kadar, dens, dan bila ada hasil: shell
    (nomor shell terkecil yang memuat blok, 0 = di luar semua shell) + pilih (1 = di dalam shell terpilih). Hanya blok di bawah topografi. */
-function bangunMdl(){
-  const M=MODEL,C=M.nx*M.ny,N=[M.nx,M.ny,M.nz],bs=[M.dx,M.dy,M.dz],O=[M.x0,M.y0,M.z0];
+function bangunMdl(M=MODEL,H=HASIL,pil=shellPilih){
+  const C=M.nx*M.ny,N=[M.nx,M.ny,M.nz],bs=[M.dx,M.dy,M.dz],O=[M.x0,M.y0,M.z0];
   const L=Math.max(1,Math.ceil(Math.log2(Math.max(...N)))),RT=bs.map(b=>b*2**L);
-  const sh=HASIL&&HASIL.shell.length?HASIL.shell:null, sel=sh&&shellPilih>=0?sh[shellPilih]:null;
+  const sh=H&&H.shell.length?H.shell:null, sel=sh&&pil>=0?sh[pil]:null;
   const atr=['kadar','dens'].concat(sh?['shell','pilih']:[]), na=atr.length, rs=8+8*na;
   const enc=t=>Uint8Array.from(t,ch=>ch.charCodeAt(0)&255), z1=new Uint8Array(1);
   const i32=v=>{const b=new Uint8Array(4);new DataView(b.buffer).setInt32(0,v);return b;}, f64=v=>{const b=new Uint8Array(8);new DataView(b.buffer).setFloat64(0,v);return b;};
@@ -3196,6 +3196,16 @@ function demoPosisiShell(){
   for(let q=0;q<h.mask.length;q++) if(h.mask[q]){const r=q%C; s+=ew?Math.floor(r/M.nx):r%M.nx; n++;}
   if(n){$('#posisi').value=String(Math.round(s/n)); gambarSemua();}
 }
+/* ---- Demo .mdl / Lengkapi grid / Block model konseptual: memakai model mini FIKTIF buatan demo sendiri, proyek pengguna tidak disentuh ---- */
+const demoKadarMini=(x,y,z)=>Math.max(0,3-.1*Math.abs((x-1120)*.8+(z-170)*.45))*(y<2100?1:.6);
+function demoMiniModel(){const nx=24,ny=20,nz=12,dx=10,dy=10,dz=10,x0=1000,y0=2000,z0=100,N=nx*ny*nz,C=nx*ny,grade=new Float32Array(N);
+  for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++) grade[i+nx*j+C*k]=+demoKadarMini(x0+(i+.5)*dx,y0+(j+.5)*dy,z0+(k+.5)*dz).toFixed(3);
+  return {nx,ny,nz,dx,dy,dz,x0,y0,z0,grade,dens:null,topo:new Float64Array(C).fill(z0+nz*dz-5)};}
+async function demoMdlTeks(){ if(!DEMO.mdlTeks){const r=bangunMdl(demoMiniModel(),null,-1); DEMO.mdlTeks=(await mdlKeTabel(new File([r.blob],'demo_fiktif.mdl'))).teks;} return DEMO.mdlTeks; }
+function demoModelCsv(teks,par){ // jalur CSV pada salinan: csvBM / peta / modeTopo / wilayah dipulihkan sesudahnya
+  const c0=csvBM,p0=nilai.peta,t0=nilai.modeTopo,w0=wilayah;
+  try{wilayah=null; csvBM=bacaCSV(teks); nilai.peta={x:'0',y:'1',z:'2',kadar:'3',dens:'4',frac:''}; nilai.modeTopo='puncak'; return modelDariCSV({...nilai,sumber:'csv',...par});}
+  finally{csvBM=c0;nilai.peta=p0;nilai.modeTopo=t0;wilayah=w0;}}
 const DEMO_LANGKAH=[
   {get j(){return dwi('Selamat datang','Welcome');},s:'#kerja',a:async()=>{
     demoReset(); await bacaProyek(DEMO.berkas.u8);
@@ -3259,6 +3269,29 @@ const DEMO_LANGKAH=[
      DEMO.hasil.putar3d=Math.abs(k.yaw-a.yaw); await demoTunggu(1500); await demoKlik('#tabVp button[data-vp="bagi"]');}},
   {get j(){return dwi('Ekspor ke Surpac','Export to Surpac');},get t(){return dwi('Permukaan shell (STR + DTM), outline crest & lantai (STR), blok tergali dan ringkasan (CSV) diekspor dari tab Data atau menu Berkas → Ekspor. (Demo tidak mengunduh berkas.)','The shell surface (STR + DTM), crest & floor outline (STR), mined blocks and summary (CSV) are exported from the Data tab or File → Export. (The demo downloads no files.)');},
    s:()=>{const e=$('#eStr');return e&&(e.closest('.blokData')||e);},a:async()=>{await demoGerak('#eStr');await demoGerak('#eOutline');await demoTunggu(3500);}},
+  {get j(){return dwi('Block model .mdl','.mdl block model');},get t(){return dwi('Block model Surpac <code>.mdl</code> dapat diimpor (Berkas → Impor → Block model (CSV / .mdl)…) dan diekspor bersama nomor shell (Berkas → Ekspor shell terpilih). Demo menulis model mini <b>fiktif</b> ke <code>.mdl</code> lalu membacanya kembali dengan pembaca yang sama dengan GC-Ex. (Tidak ada berkas diunduh; proyek Anda tidak berubah.)','Surpac <code>.mdl</code> block models can be imported (File → Import → Block model (CSV / .mdl)…) and exported together with the shell number (File → Export selected shell). The demo writes a <b>fictitious</b> mini model to <code>.mdl</code> and reads it back with the same reader as GC-Ex. (No file is downloaded; your project is unchanged.)');},
+   s:()=>{const e=$('#eMdl');return e&&(e.closest('.blokData')||e);},a:async()=>{const h=DEMO.hasil.mdl={}; await demoGerak('#eMdl');
+     const Mm=demoMiniModel(), r=bangunMdl(Mm,null,-1), t=await mdlKeTabel(new File([r.blob],'demo_fiktif.mdl')); DEMO.mdlTeks=t.teks;
+     Object.assign(h,{nEkspor:r.n,nImpor:t.n,atribut:t.atribut,blok:t.blok});
+     $('#dkTeks').innerHTML=dwi(`Model mini fiktif ${Mm.nx}×${Mm.ny}×${Mm.nz} blok ditulis ke <code>.mdl</code> (${fmt(r.n)} blok, atribut ${r.atribut.join(', ')}), lalu dibaca kembali: <b>${fmt(t.n)} blok</b> beraturan ${t.blok.join('×')} m. Pada proyek Anda, pilih kolom kadar dan densitas setelah impor.`,`A fictitious ${Mm.nx}×${Mm.ny}×${Mm.nz} mini model was written to <code>.mdl</code> (${fmt(r.n)} blocks, attributes ${r.atribut.join(', ')}) and read back: <b>${fmt(t.n)} regular blocks</b> of ${t.blok.join('×')} m. In your project, pick the grade and density columns after import.`);
+     await demoTunggu(5500);}},
+  {get j(){return dwi('Lengkapi grid','Complete the grid');},get t(){return dwi('Model CSV / <code>.mdl</code> biasanya hanya memuat selubung bijih, sehingga shell terpotong di tepi model. <b>Lengkapi grid di luar data</b> memperluas grid (horizontal, ke atas / bawah, plus wilayah); blok baru berkadar 0 (limbah), tidak diestimasi.','CSV / <code>.mdl</code> models usually hold only the ore envelope, so shells are cut off at the model edge. <b>Complete the grid beyond the data</b> extends the grid (horizontally, up / down, plus the area); new blocks have grade 0 (waste) and are not estimated.');},
+   s:'.pgrup[data-grup="Block model"]',a:async()=>{const h=DEMO.hasil.lengkapi={}; pilihGrup('Block model'); await demoTunggu(500);
+     const teks=await demoMdlTeks(), A=demoModelCsv(teks,{lengkapi:'tidak'}), B=demoModelCsv(teks,{lengkapi:'ya',lengkapiBuffer:60,lengkapiBawah:2,lengkapiAtas:0});
+     h.sebelum=[A.nx,A.ny,A.nz]; h.sesudah=[B.nx,B.ny,B.nz];
+     $('#dkTeks').innerHTML=dwi(`Pada model mini fiktif: grid <b>${h.sebelum.join('×')}</b> menjadi <b>${h.sesudah.join('×')}</b> blok dengan perluasan horizontal 60 m dan 2 blok ke bawah. Pada proyek Anda: sumber <i>Impor block model</i> → <i>Lengkapi grid di luar data</i> → <i>Ya</i>.`,`On the fictitious mini model: the grid <b>${h.sebelum.join('×')}</b> becomes <b>${h.sesudah.join('×')}</b> blocks with a 60 m horizontal extension and 2 blocks downward. In your project: source <i>Import block model</i> → <i>Complete the grid beyond the data</i> → <i>Yes</i>.`);
+     await demoTunggu(5500);}},
+  {get j(){return dwi('Block model konseptual','Conceptual block model');},get t(){return dwi('<b>Block model konseptual</b> dibuat langsung dari sampel bor, tanpa wireframe maupun block model yang sudah ada: kadar diestimasi IDW, subcell di atas cut-off dan dekat sampel menjadi selubung bijih. Berdiri sendiri, seperti Vein konseptual.','The <b>conceptual block model</b> is built straight from drillhole samples, without wireframes or an existing block model: grades are estimated by IDW, and subcells above the cut-off and close to samples form the ore envelope. Standalone, like the conceptual vein.');},
+   s:'.pgrup[data-grup="Block model konseptual"]',a:async()=>{const h=DEMO.hasil.kbm={}; const sv={sumber:nilai.sumber,kbmAktif:nilai.kbmAktif};
+     try{Object.assign(nilai,{sumber:'proyek',kbmAktif:'ya'}); bangunFormulir(); pilihGrup('Block model konseptual'); await demoTunggu(1800);
+       const Mm=demoMiniModel(),S=[]; for(let x=1020;x<=1220;x+=40)for(let y=2020;y<=2180;y+=40)for(let f=0;f<115;f++){const z=Mm.z0+Mm.nz*Mm.dz-5-f-.5; S.push(x,y,z,+demoKadarMini(x,y,z).toFixed(3));}
+       const kc={cutoff:nilai.kbmCutoff??.5,radius:nilai.kbmJarak||25,minS:nilai.kbmMinSampel||3,k:nilai.kbmK||16,pangkat:nilai.kbmPangkat??2};
+       const r=await kerjaMesin({tugas:'bm',G:{nx:Mm.nx,ny:Mm.ny,nz:Mm.nz,dx:Mm.dx,dy:Mm.dy,dz:Mm.dz,x0:Mm.x0,y0:Mm.y0,z0:Mm.z0},dom:[{nama:'KBM',solids:[],sampel:Float64Array.from(S),konsep:kc}],e:{nsub:1,capPct:100}},dwi('Block model konseptual (demo)','Conceptual block model (demo)'));
+       const d=r[0]; let n=0; for(let q=0;q<d.frac.length;q++) if(d.frac[q]>0) n++;
+       Object.assign(h,{blok:n,sampel:S.length/4,total:d.frac.length}); $('#barIsi').style.width='0%';
+       $('#dkTeks').innerHTML=dwi(`Dari ${fmt(S.length/4)} sampel dari 30 lubang bor fiktif, model mini ${Mm.nx}×${Mm.ny}×${Mm.nz} blok: <b>${fmt(n)} blok</b> menjadi selubung bijih (cut-off ${fmt(kc.cutoff,2)}, jarak pengaruh ${fmt(kc.radius)} m). Aktifkan di sumber <i>Data proyek</i> → grup <i>Block model konseptual</i>.`,`From ${fmt(S.length/4)} samples of 30 fictitious drillholes, on a ${Mm.nx}×${Mm.ny}×${Mm.nz}-block mini model: <b>${fmt(n)} blocks</b> form the ore envelope (cut-off ${fmt(kc.cutoff,2)}, influence distance ${fmt(kc.radius)} m). Enable it under source <i>Project data</i> → group <i>Conceptual block model</i>.`);
+       await demoTunggu(5500);
+     }finally{Object.assign(nilai,sv); bangunFormulir(); pilihGrup('Block model');}}},
   {get j(){return dwi('Tampilan','Display');},get t(){return dwi('Tombol di ujung kiri dan kanan bilah alat (atau Ctrl+B / Ctrl+Shift+B) menutup project tree dan panel properti agar viewport lebih luas. <b>Ctrl+Shift+F</b> = mode presentasi, <b>F11</b> = layar penuh. Bahasa (<b>EN / ID</b>), latar grafik dan tema dapat diganti kapan saja; semuanya diingat.','The buttons at the left and right ends of the toolbar (or Ctrl+B / Ctrl+Shift+B) close the project tree and the properties panel to enlarge the viewport. <b>Ctrl+Shift+F</b> = presentation mode, <b>F11</b> = full screen. Language (<b>EN / ID</b>), graphics background and theme can be changed at any time; all are remembered.');},
    s:'#bilahAlat',a:async()=>{const h=DEMO.hasil.tampilan={}; const bhs=BAHASA, latar=document.documentElement.dataset.latar||'hitam';
      await demoKlik('#tabVp button[data-vp="bagi"]');
