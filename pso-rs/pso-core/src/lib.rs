@@ -15,3 +15,4 @@ pub mod npv;
 pub mod optim;
 pub mod owproj;
 pub mod param;
+pub mod skema;

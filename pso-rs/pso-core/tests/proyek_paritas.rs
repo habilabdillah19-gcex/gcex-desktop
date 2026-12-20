@@ -144,3 +144,43 @@ fn proyek_galat() {
     assert!(baca_berkas(&f).is_err());
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn skema_dan_tampil() {
+    use pso_core::skema::*;
+    let sk = muat();
+    assert_eq!(sk.len(), 11);
+    let n = nilai_bawaan(&sk);
+    assert_eq!(n["sumber"], "sintetis");
+    let butir = |id: &str| sk.iter().flat_map(|g| g.item.iter()).find(|b| b.id == id).unwrap();
+    assert!(butir("nx").terlihat(&n));
+    assert!(!butir("csvBM").terlihat(&n));
+    let mut p = n.clone();
+    p.insert("sumber".into(), "csv".into());
+    assert!(butir("csvBM").terlihat(&p) && !butir("nx").terlihat(&p) && !butir("lengkapiBuffer").terlihat(&p));
+    p.insert("lengkapi".into(), "ya".into());
+    assert!(butir("lengkapiBuffer").terlihat(&p));
+    p.insert("sumber".into(), "proyek".into());
+    p.insert("modeGrid".into(), "manual".into());
+    assert!(butir("nx").terlihat(&p) && !butir("bufferGrid").terlihat(&p));
+    assert!(eval_tampil("p.modeTopo==='datar'||p.modeTopo==='sintetis'", &n));
+    // semua nilai bawaan membentuk Param yang sah
+    let _: pso_core::param::Param = serde_json::from_value(Value::Object(n)).unwrap();
+}
+
+#[test]
+fn tampil_identik_html() {
+    use pso_core::skema::*;
+    let b = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../data/mesin/tampil_k.json.gz")).unwrap();
+    let mut s = String::new();
+    flate2::read::GzDecoder::new(&b[..]).read_to_string(&mut s).unwrap();
+    let k: Vec<Value> = serde_json::from_str(&s).unwrap();
+    let sk = muat();
+    for (n, e) in k.iter().enumerate() {
+        let mut p = nilai_bawaan(&sk);
+        for (kk, v) in e["p"].as_object().unwrap() { p.insert(kk.clone(), v.clone()); }
+        let vis: Vec<String> = sk.iter().flat_map(|g| g.item.iter()).filter(|b| b.terlihat(&p)).map(|b| b.id.clone()).collect();
+        let ex: Vec<String> = e["vis"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
+        assert_eq!(vis, ex, "keadaan {n}: {:?}", e["p"]);
+    }
+}

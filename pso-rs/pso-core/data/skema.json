@@ -1,0 +1,1293 @@
+[
+{
+"grup": "Proyek",
+"buka": false,
+"item": [
+{
+"id": "namaProyek",
+"label": "Nama proyek",
+"tipe": "teks-isian",
+"def": "Proyek baru"
+},
+{
+"id": "bantuProyek",
+"tipe": "teks",
+"isi": "Nama dipakai sebagai judul dan nama berkas .owproj saat disimpan (Berkas ▸ Simpan proyek / Simpan proyek sebagai)."
+}
+]
+},
+{
+"grup": "Block model",
+"buka": true,
+"item": [
+{
+"id": "sumber",
+"label": "Sumber data",
+"tipe": "pilih",
+"def": "sintetis",
+"opsi": [
+[
+"proyek",
+"Data proyek (bor + wireframe)"
+],
+[
+"sintetis",
+"Model sintetis (fiktif)"
+],
+[
+"csv",
+"Impor block model (CSV / .mdl Surpac)"
+]
+]
+},
+{
+"id": "modeGrid",
+"label": "Grid block model",
+"tipe": "pilih",
+"def": "otomatis",
+"opsi": [
+[
+"otomatis",
+"Otomatis dari wireframe"
+],
+[
+"manual",
+"Manual"
+]
+],
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "bufferGrid",
+"label": "Buffer di sekeliling wireframe",
+"tipe": "angka",
+"def": 100,
+"min": 0,
+"satuan": "m",
+"tampil": "p.sumber==='proyek'&&p.modeGrid==='otomatis'"
+},
+{
+"id": "csvBM",
+"label": "Berkas block model (.csv / .mdl)",
+"tipe": "berkas",
+"terima": ".csv,.txt,.tsv,.mdl",
+"tampil": "p.sumber==='csv'"
+},
+{
+"id": "peta",
+"tipe": "petaKolom",
+"tampil": "p.sumber==='csv'"
+},
+{
+"id": "lengkapi",
+"label": "Lengkapi grid di luar data",
+"tipe": "pilih",
+"def": "tidak",
+"opsi": [
+[
+"tidak",
+"Tidak (grid = sebaran data)"
+],
+[
+"ya",
+"Ya (perluas grid, blok kosong = limbah)"
+]
+],
+"tampil": "p.sumber==='csv'"
+},
+{
+"id": "lengkapiBuffer",
+"label": "Perluasan horizontal",
+"tipe": "angka",
+"def": 100,
+"min": 0,
+"satuan": "m",
+"tampil": "p.sumber==='csv'&&p.lengkapi==='ya'"
+},
+{
+"id": "lengkapiBawah",
+"label": "Perluasan ke bawah",
+"tipe": "angka",
+"def": 0,
+"min": 0,
+"langkah": 1,
+"satuan": "blok",
+"tampil": "p.sumber==='csv'&&p.lengkapi==='ya'"
+},
+{
+"id": "lengkapiAtas",
+"label": "Perluasan ke atas",
+"tipe": "angka",
+"def": 0,
+"min": 0,
+"langkah": 1,
+"satuan": "blok",
+"tampil": "p.sumber==='csv'&&p.lengkapi==='ya'"
+},
+{
+"id": "bantuLengkapi",
+"tipe": "teks",
+"isi": "Model CSV / .mdl biasanya hanya memuat selubung bijih, sehingga shell terpotong di tepi model. Perluasan menambah blok kosong (kadar 0 = limbah) di sekeliling data dan di sekitar wilayah, supaya dinding pit dapat terbentuk. Area di luar data tidak diestimasi: kadarnya 0.",
+"tampil": "p.sumber==='csv'&&p.lengkapi==='ya'"
+},
+{
+"id": "nx",
+"label": "Jumlah blok X",
+"tipe": "angka",
+"def": 60,
+"min": 4,
+"maks": 400,
+"langkah": 1,
+"tampil": "p.sumber==='sintetis'||(p.sumber==='proyek'&&p.modeGrid==='manual')"
+},
+{
+"id": "ny",
+"label": "Jumlah blok Y",
+"tipe": "angka",
+"def": 50,
+"min": 4,
+"maks": 400,
+"langkah": 1,
+"tampil": "p.sumber==='sintetis'||(p.sumber==='proyek'&&p.modeGrid==='manual')"
+},
+{
+"id": "nz",
+"label": "Jumlah blok Z",
+"tipe": "angka",
+"def": 28,
+"min": 3,
+"maks": 200,
+"langkah": 1,
+"tampil": "p.sumber==='sintetis'||(p.sumber==='proyek'&&p.modeGrid==='manual')"
+},
+{
+"id": "dx",
+"label": "Ukuran blok X",
+"tipe": "angka",
+"def": 10,
+"min": 0.5,
+"satuan": "m"
+},
+{
+"id": "dy",
+"label": "Ukuran blok Y",
+"tipe": "angka",
+"def": 10,
+"min": 0.5,
+"satuan": "m"
+},
+{
+"id": "dz",
+"label": "Ukuran blok Z",
+"tipe": "angka",
+"def": 10,
+"min": 0.5,
+"satuan": "m"
+},
+{
+"id": "bantuGrid",
+"tipe": "teks",
+"isi": "Origin dan jumlah blok dihitung dari batas wireframe GC dan EXP ditambah buffer, lalu dibulatkan ke kelipatan ukuran blok. Puncak grid mengikuti topografi.",
+"tampil": "p.sumber==='proyek'&&p.modeGrid==='otomatis'"
+},
+{
+"id": "bantuUkuran",
+"tipe": "teks",
+"isi": "Untuk CSV, ukuran blok dan origin dibaca dari data; angka di atas dipakai bila kolom koordinat tidak beraturan.",
+"tampil": "p.sumber==='csv'"
+},
+{
+"id": "x0",
+"label": "Origin X (sudut min)",
+"tipe": "angka",
+"def": 10000,
+"satuan": "m",
+"tampil": "p.sumber==='sintetis'||(p.sumber==='proyek'&&p.modeGrid==='manual')"
+},
+{
+"id": "y0",
+"label": "Origin Y (sudut min)",
+"tipe": "angka",
+"def": 20000,
+"satuan": "m",
+"tampil": "p.sumber==='sintetis'||(p.sumber==='proyek'&&p.modeGrid==='manual')"
+},
+{
+"id": "z0",
+"label": "Origin Z (dasar)",
+"tipe": "angka",
+"def": 0,
+"satuan": "m",
+"tampil": "p.sumber==='sintetis'||(p.sumber==='proyek'&&p.modeGrid==='manual')"
+},
+{
+"id": "benih",
+"label": "Benih acak",
+"tipe": "angka",
+"def": 7,
+"langkah": 1,
+"tampil": "p.sumber==='sintetis'"
+},
+{
+"id": "jmlLensa",
+"label": "Jumlah lensa bijih",
+"tipe": "angka",
+"def": 2,
+"min": 1,
+"maks": 8,
+"langkah": 1,
+"tampil": "p.sumber==='sintetis'"
+},
+{
+"id": "kadarPuncak",
+"label": "Kadar puncak lensa",
+"tipe": "angka",
+"def": 3.5,
+"min": 0,
+"satuan": "sat. kadar",
+"tampil": "p.sumber==='sintetis'"
+},
+{
+"id": "tebalLensa",
+"label": "Tebal lensa",
+"tipe": "angka",
+"def": 30,
+"min": 1,
+"satuan": "m",
+"tampil": "p.sumber==='sintetis'"
+},
+{
+"id": "dipLensa",
+"label": "Kemiringan lensa (dip)",
+"tipe": "angka",
+"def": 65,
+"min": 0,
+"maks": 90,
+"satuan": "°",
+"tampil": "p.sumber==='sintetis'"
+},
+{
+"id": "strikeLensa",
+"label": "Arah jurus (strike)",
+"tipe": "angka",
+"def": 35,
+"min": 0,
+"maks": 360,
+"satuan": "°",
+"tampil": "p.sumber==='sintetis'"
+},
+{
+"id": "kadarLatar",
+"label": "Kadar latar maksimum",
+"tipe": "angka",
+"def": 0.25,
+"min": 0,
+"satuan": "sat. kadar",
+"tampil": "p.sumber==='sintetis'"
+}
+]
+},
+{
+"grup": "Data bor & wireframe",
+"buka": true,
+"item": [
+{
+"id": "collarEXP",
+"label": "Bor EXP: collar (CSV)",
+"tipe": "berkas",
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "surveyEXP",
+"label": "Bor EXP: survey (CSV)",
+"tipe": "berkas",
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "assayEXP",
+"label": "Bor EXP: assay (CSV)",
+"tipe": "berkas",
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "collarGC",
+"label": "Bor GC: collar (CSV)",
+"tipe": "berkas",
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "surveyGC",
+"label": "Bor GC: survey (CSV)",
+"tipe": "berkas",
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "assayGC",
+"label": "Bor GC: assay (CSV)",
+"tipe": "berkas",
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "kolomKadar",
+"label": "Kolom kadar di assay",
+"tipe": "teks-isian",
+"def": "Au",
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "konvensiDip",
+"label": "Konvensi dip",
+"tipe": "pilih",
+"def": "negBawah",
+"opsi": [
+[
+"negBawah",
+"Negatif = ke bawah (-60)"
+],
+[
+"posBawah",
+"Positif = ke bawah (60)"
+]
+],
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "wfGC",
+"label": "Wireframe GC (pasangan .str + .dtm, boleh banyak)",
+"tipe": "berkas-multi",
+"terima": ".str,.dtm",
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "wfEXP",
+"label": "Wireframe EXP (pasangan .str + .dtm, boleh banyak)",
+"tipe": "berkas-multi",
+"terima": ".str,.dtm",
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "bantuBor",
+"tipe": "teks",
+"isi": "Kolom dikenali dari judulnya: HOLEID/BHID, X/EAST, Y/NORTH, Z/RL, AZIMUTH, DIP, DEPTH/AT, FROM, TO. Survey boleh kosong: arah diambil dari kolom AZIMUTH/DIP di collar, atau tegak. STR/DTM ASCII maupun biner Surpac.",
+"tampil": "p.sumber==='proyek'"
+}
+]
+},
+{
+"grup": "Estimasi kadar",
+"buka": false,
+"item": [
+{
+"id": "komposit",
+"label": "Komposit sampel",
+"tipe": "pilih",
+"def": "tidak",
+"opsi": [
+[
+"tidak",
+"Tanpa komposit (sampel asli)"
+],
+[
+"panjang",
+"Panjang tetap per lubang"
+]
+],
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "panjangKomposit",
+"label": "Panjang komposit",
+"tipe": "angka",
+"def": 2,
+"min": 0.1,
+"satuan": "m",
+"tampil": "p.sumber==='proyek'&&p.komposit==='panjang'"
+},
+{
+"id": "sisaKomposit",
+"label": "Panjang tersampel minimum",
+"tipe": "angka",
+"def": 50,
+"min": 1,
+"maks": 100,
+"satuan": "% komposit",
+"tampil": "p.sumber==='proyek'&&p.komposit==='panjang'"
+},
+{
+"id": "nsub",
+"label": "Subcell per sumbu blok",
+"tipe": "angka",
+"def": 2,
+"min": 1,
+"maks": 6,
+"langkah": 1,
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "pangkatIDW",
+"label": "Pangkat IDW",
+"tipe": "angka",
+"def": 2,
+"min": 0,
+"maks": 5,
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "kTetangga",
+"label": "Jumlah sampel terdekat",
+"tipe": "angka",
+"def": 16,
+"min": 1,
+"maks": 64,
+"langkah": 1,
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "radiusIDW",
+"label": "Radius pencarian",
+"tipe": "angka",
+"def": 25,
+"min": 1,
+"satuan": "m",
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "minSampel",
+"label": "Minimum sampel",
+"tipe": "angka",
+"def": 2,
+"min": 1,
+"langkah": 1,
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "capPersen",
+"label": "Top cut pada persentil",
+"tipe": "angka",
+"def": 99.5,
+"min": 50,
+"maks": 100,
+"satuan": "%",
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "sampelGC",
+"label": "Sampel untuk wireframe GC",
+"tipe": "pilih",
+"def": "semua",
+"opsi": [
+[
+"semua",
+"Bor GC + EXP"
+],
+[
+"gc",
+"Bor GC saja"
+],
+[
+"exp",
+"Bor EXP saja"
+]
+],
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "sampelEXP",
+"label": "Sampel untuk wireframe EXP",
+"tipe": "pilih",
+"def": "semua",
+"opsi": [
+[
+"semua",
+"Bor GC + EXP"
+],
+[
+"exp",
+"Bor EXP saja"
+],
+[
+"gc",
+"Bor GC saja"
+]
+],
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "bantuEstimasi",
+"tipe": "teks",
+"isi": "Batas keras per solid: tiap wireframe diestimasi hanya dari sampel di dalamnya. Subcell tanpa cukup sampel dihitung tidak terestimasi dan tidak menambah fraksi ore.",
+"tampil": "p.sumber==='proyek'"
+}
+]
+},
+{
+"grup": "Vein konseptual",
+"buka": false,
+"item": [
+{
+"id": "veinAktif",
+"label": "Domain vein dari intercept",
+"tipe": "pilih",
+"def": "tidak",
+"opsi": [
+[
+"tidak",
+"Tidak dipakai"
+],
+[
+"ya",
+"Dipakai"
+]
+],
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "strKoridor",
+"label": "Garis tengah koridor vein (polyline STR)",
+"tipe": "berkas",
+"terima": ".str",
+"tampil": "p.sumber==='proyek'&&p.veinAktif==='ya'"
+},
+{
+"id": "lebarKoridor",
+"label": "Jarak maksimum dari garis koridor",
+"tipe": "angka",
+"def": 12,
+"min": 0.5,
+"satuan": "m",
+"tampil": "p.sumber==='proyek'&&p.veinAktif==='ya'"
+},
+{
+"id": "cutoffVein",
+"label": "Cut-off intercept",
+"tipe": "angka",
+"def": 0.5,
+"min": 0,
+"satuan": "sat. kadar",
+"tampil": "p.sumber==='proyek'&&p.veinAktif==='ya'"
+},
+{
+"id": "luarWf",
+"label": "Hanya intercept di luar wireframe",
+"tipe": "pilih",
+"def": "ya",
+"opsi": [
+[
+"ya",
+"Ya"
+],
+[
+"tidak",
+"Tidak"
+]
+],
+"tampil": "p.sumber==='proyek'&&p.veinAktif==='ya'"
+},
+{
+"id": "mmw",
+"label": "Lebar tambang minimum (MMW)",
+"tipe": "angka",
+"def": 2.5,
+"min": 0.1,
+"satuan": "m",
+"tampil": "p.sumber==='proyek'&&p.veinAktif==='ya'"
+},
+{
+"id": "topVein",
+"label": "Top cut kadar intercept",
+"tipe": "angka",
+"def": 20,
+"min": 0,
+"satuan": "sat. kadar",
+"tampil": "p.sumber==='proyek'&&p.veinAktif==='ya'"
+},
+{
+"id": "tebalMin",
+"label": "Tebal sebenarnya minimum",
+"tipe": "angka",
+"def": 0.2,
+"min": 0,
+"satuan": "m",
+"tampil": "p.sumber==='proyek'&&p.veinAktif==='ya'"
+},
+{
+"id": "tebalMaks",
+"label": "Tebal sebenarnya maksimum",
+"tipe": "angka",
+"def": 6,
+"min": 0.1,
+"satuan": "m",
+"tampil": "p.sumber==='proyek'&&p.veinAktif==='ya'"
+},
+{
+"id": "binVein",
+"label": "Interval penghalusan trace",
+"tipe": "angka",
+"def": 20,
+"min": 1,
+"satuan": "m",
+"tampil": "p.sumber==='proyek'&&p.veinAktif==='ya'"
+},
+{
+"id": "radiusVein",
+"label": "Radius pencarian di bidang vein",
+"tipe": "angka",
+"def": 30,
+"min": 1,
+"satuan": "m",
+"tampil": "p.sumber==='proyek'&&p.veinAktif==='ya'"
+},
+{
+"id": "kVein",
+"label": "Jumlah intercept terdekat",
+"tipe": "angka",
+"def": 12,
+"min": 1,
+"maks": 64,
+"langkah": 1,
+"tampil": "p.sumber==='proyek'&&p.veinAktif==='ya'"
+},
+{
+"id": "minSVein",
+"label": "Minimum intercept",
+"tipe": "angka",
+"def": 2,
+"min": 1,
+"langkah": 1,
+"tampil": "p.sumber==='proyek'&&p.veinAktif==='ya'"
+},
+{
+"id": "pangkatVein",
+"label": "Pangkat IDW",
+"tipe": "angka",
+"def": 2,
+"min": 0,
+"maks": 5,
+"tampil": "p.sumber==='proyek'&&p.veinAktif==='ya'"
+},
+{
+"id": "bantuVein",
+"tipe": "teks",
+"isi": "Seperti kajian Z4: intercept di koridor dipakai untuk menggeser garis tengah (rata-rata offset tertimbang panjang × kadar per interval, lalu dihaluskan), lalu kadar dan tebal sebenarnya diestimasi di bidang vein. Fraksi blok = max(tebal, MMW) / ukuran blok; kadar diencerkan ke MMW.",
+"tampil": "p.sumber==='proyek'&&p.veinAktif==='ya'"
+}
+]
+},
+{
+"grup": "Block model konseptual",
+"buka": false,
+"item": [
+{
+"id": "kbmAktif",
+"label": "Block model konseptual dari bor",
+"tipe": "pilih",
+"def": "tidak",
+"opsi": [
+[
+"tidak",
+"Tidak dipakai"
+],
+[
+"ya",
+"Dipakai"
+]
+],
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "kbmCutoff",
+"label": "Cut-off selubung bijih",
+"tipe": "angka",
+"def": 0.5,
+"min": 0,
+"satuan": "sat. kadar",
+"tampil": "p.sumber==='proyek'&&p.kbmAktif==='ya'"
+},
+{
+"id": "kbmJarak",
+"label": "Jarak pengaruh maksimum dari sampel",
+"tipe": "angka",
+"def": 25,
+"min": 1,
+"satuan": "m",
+"tampil": "p.sumber==='proyek'&&p.kbmAktif==='ya'"
+},
+{
+"id": "kbmMinSampel",
+"label": "Minimum sampel dalam jarak pengaruh",
+"tipe": "angka",
+"def": 3,
+"min": 1,
+"langkah": 1,
+"tampil": "p.sumber==='proyek'&&p.kbmAktif==='ya'"
+},
+{
+"id": "kbmK",
+"label": "Jumlah sampel terdekat",
+"tipe": "angka",
+"def": 16,
+"min": 1,
+"maks": 64,
+"langkah": 1,
+"tampil": "p.sumber==='proyek'&&p.kbmAktif==='ya'"
+},
+{
+"id": "kbmPangkat",
+"label": "Pangkat IDW",
+"tipe": "angka",
+"def": 2,
+"min": 0,
+"maks": 5,
+"tampil": "p.sumber==='proyek'&&p.kbmAktif==='ya'"
+},
+{
+"id": "bantuKbm",
+"tipe": "teks",
+"isi": "Berdiri sendiri: tidak memerlukan wireframe maupun block model yang sudah ada. Kadar tiap subcell diestimasi IDW dari sampel bor (komposit / top cut mengikuti grup Estimasi kadar); subcell dengan kadar ≥ cut-off dan cukup sampel dalam jarak pengaruh menjadi selubung bijih, sisanya limbah. Fraksi blok = bagian subcell selubung; kadar = rata-rata subcell selubung. Grid otomatis mengikuti sebaran sampel + buffer.",
+"tampil": "p.sumber==='proyek'&&p.kbmAktif==='ya'"
+}
+]
+},
+{
+"grup": "Permukaan",
+"buka": false,
+"item": [
+{
+"id": "modeTopo",
+"label": "Topografi",
+"tipe": "pilih",
+"def": "sintetis",
+"opsiPer": {
+"sintetis": [
+[
+"sintetis",
+"Sintetis (bukit landai)"
+],
+[
+"datar",
+"Datar"
+],
+[
+"dtm",
+"Surface STR + DTM"
+],
+[
+"csv",
+"Impor titik CSV (x,y,z)"
+]
+],
+"proyek": [
+[
+"dtm",
+"Surface STR + DTM"
+],
+[
+"csv",
+"Impor titik CSV (x,y,z)"
+],
+[
+"datar",
+"Datar"
+]
+],
+"csv": [
+[
+"puncak",
+"Puncak block model"
+],
+[
+"dtm",
+"Surface STR + DTM"
+],
+[
+"datar",
+"Datar"
+],
+[
+"csv",
+"Impor titik CSV (x,y,z)"
+]
+]
+}
+},
+{
+"id": "dtmTopo",
+"label": "Surface topografi (.str + .dtm)",
+"tipe": "berkas-multi",
+"terima": ".str,.dtm",
+"tampil": "p.modeTopo==='dtm'"
+},
+{
+"id": "rlTopo",
+"label": "RL topografi",
+"tipe": "angka",
+"def": 270,
+"satuan": "m",
+"tampil": "p.modeTopo==='datar'||p.modeTopo==='sintetis'"
+},
+{
+"id": "reliefTopo",
+"label": "Relief bukit",
+"tipe": "angka",
+"def": 25,
+"min": 0,
+"satuan": "m",
+"tampil": "p.modeTopo==='sintetis'"
+},
+{
+"id": "csvTopo",
+"label": "Berkas titik topografi",
+"tipe": "berkas",
+"tampil": "p.modeTopo==='csv'"
+},
+{
+"id": "modePit",
+"label": "Pit eksisting / pit final acuan",
+"tipe": "pilih",
+"def": "tidak",
+"opsi": [
+[
+"tidak",
+"Tidak ada"
+],
+[
+"dtm",
+"Surface pit STR + DTM"
+],
+[
+"sintetis",
+"Sintetis (kerucut)"
+],
+[
+"csv",
+"Impor titik CSV (x,y,z)"
+]
+]
+},
+{
+"id": "dtmPit",
+"label": "Surface pit (.str + .dtm)",
+"tipe": "berkas-multi",
+"terima": ".str,.dtm",
+"tampil": "p.modePit==='dtm'"
+},
+{
+"id": "rlLantaiPit",
+"label": "RL lantai pit eksisting",
+"tipe": "angka",
+"def": 190,
+"satuan": "m",
+"tampil": "p.modePit==='sintetis'"
+},
+{
+"id": "jariLantaiPit",
+"label": "Jari-jari lantai",
+"tipe": "angka",
+"def": 40,
+"min": 0,
+"satuan": "m",
+"tampil": "p.modePit==='sintetis'"
+},
+{
+"id": "sudutPit",
+"label": "Sudut dinding",
+"tipe": "angka",
+"def": 45,
+"min": 5,
+"maks": 85,
+"satuan": "°",
+"tampil": "p.modePit==='sintetis'"
+},
+{
+"id": "csvPit",
+"label": "Berkas titik pit eksisting",
+"tipe": "berkas",
+"tampil": "p.modePit==='csv'"
+},
+{
+"id": "bantuPit",
+"tipe": "teks",
+"isi": "Blok di antara topografi dan pit eksisting dianggap sudah tergali: nilainya 0 dan selalu masuk shell. Sisa cadangan di dalam pit aktif tidak dihitung.",
+"tampil": "p.modePit!=='tidak'"
+}
+]
+},
+{
+"grup": "Ekonomi",
+"buka": false,
+"item": [
+{
+"id": "satKadar",
+"label": "Satuan kadar",
+"tipe": "pilih",
+"def": "gt",
+"opsi": [
+[
+"gt",
+"g/t"
+],
+[
+"ppm",
+"ppm"
+],
+[
+"pct",
+"%"
+]
+]
+},
+{
+"id": "satHarga",
+"label": "Satuan harga",
+"tipe": "pilih",
+"def": "oz",
+"opsi": [
+[
+"oz",
+"USD/oz"
+],
+[
+"g",
+"USD/g"
+],
+[
+"lb",
+"USD/lb"
+],
+[
+"t",
+"USD/t logam"
+]
+]
+},
+{
+"id": "harga",
+"label": "Harga logam",
+"tipe": "angka",
+"def": 2500,
+"min": 0,
+"satuan": "USD"
+},
+{
+"id": "recovery",
+"label": "Recovery proses",
+"tipe": "angka",
+"def": 90,
+"min": 0,
+"maks": 100,
+"satuan": "%"
+},
+{
+"id": "royalti",
+"label": "Royalti",
+"tipe": "angka",
+"def": 4,
+"min": 0,
+"maks": 100,
+"satuan": "%"
+},
+{
+"id": "biayaProses",
+"label": "Biaya proses",
+"tipe": "angka",
+"def": 22,
+"min": 0,
+"satuan": "USD/t ore"
+},
+{
+"id": "biayaTambangOre",
+"label": "Biaya tambang ore",
+"tipe": "angka",
+"def": 2.8,
+"min": 0,
+"satuan": "USD/t"
+},
+{
+"id": "biayaTambangWaste",
+"label": "Biaya tambang waste",
+"tipe": "angka",
+"def": 2.5,
+"min": 0,
+"satuan": "USD/t"
+},
+{
+"id": "biayaKedalaman",
+"label": "Tambahan biaya per kedalaman",
+"tipe": "angka",
+"def": 0.03,
+"min": 0,
+"satuan": "USD/t per bench"
+},
+{
+"id": "rlAcuan",
+"label": "RL acuan biaya kedalaman",
+"tipe": "angka",
+"def": 270,
+"satuan": "m"
+},
+{
+"id": "modeCutoff",
+"label": "Cut-off",
+"tipe": "pilih",
+"def": "auto",
+"opsi": [
+[
+"auto",
+"Otomatis (cut-off marginal)"
+],
+[
+"manual",
+"Manual"
+]
+]
+},
+{
+"id": "cutoff",
+"label": "Cut-off manual",
+"tipe": "angka",
+"def": 0.5,
+"min": 0,
+"satuan": "sat. kadar",
+"tampil": "p.modeCutoff==='manual'"
+},
+{
+"id": "gabungDomain",
+"label": "Bila blok di wireframe GC dan EXP",
+"tipe": "pilih",
+"def": "maks",
+"opsi": [
+[
+"maks",
+"Ambil nilai terbesar"
+],
+[
+"prioritas",
+"Utamakan GC"
+]
+],
+"tampil": "p.sumber==='proyek'"
+},
+{
+"id": "densitas",
+"label": "Densitas (bila tak ada di data)",
+"tipe": "angka",
+"def": 2.6,
+"min": 0.5,
+"satuan": "t/m³"
+},
+{
+"id": "dilusi",
+"label": "Dilusi",
+"tipe": "angka",
+"def": 5,
+"min": 0,
+"maks": 100,
+"satuan": "%"
+},
+{
+"id": "recTambang",
+"label": "Recovery tambang",
+"tipe": "angka",
+"def": 95,
+"min": 1,
+"maks": 100,
+"satuan": "%"
+}
+]
+},
+{
+"grup": "Jadwal & NPV",
+"buka": false,
+"item": [
+{
+"id": "kapTambang",
+"label": "Kapasitas tambang (total)",
+"tipe": "angka",
+"def": 3000000,
+"min": 1,
+"satuan": "t/tahun"
+},
+{
+"id": "kapProses",
+"label": "Kapasitas proses",
+"tipe": "angka",
+"def": 600000,
+"min": 0,
+"satuan": "t ore/tahun"
+},
+{
+"id": "diskon",
+"label": "Tingkat diskonto",
+"tipe": "angka",
+"def": 8,
+"min": 0,
+"maks": 100,
+"satuan": "%/tahun"
+},
+{
+"id": "modal",
+"label": "Biaya modal awal",
+"tipe": "angka",
+"def": 0,
+"min": 0,
+"satuan": "USD"
+},
+{
+"id": "bantuNPV",
+"tipe": "teks",
+"isi": "NPV dihitung dari hasil optimasi tanpa menjalankan ulang. Kasus terbaik: shell bersarang ditambang berurutan; kasus terburuk: shell ditambang bench demi bench dari atas. Kapasitas proses 0 = tanpa batas."
+}
+]
+},
+{
+"grup": "Lereng",
+"buka": false,
+"item": [
+{
+"id": "modeLereng",
+"label": "Sudut lereng",
+"tipe": "pilih",
+"def": "global",
+"opsi": [
+[
+"global",
+"Satu sudut"
+],
+[
+"sektor",
+"Per sektor azimut"
+]
+]
+},
+{
+"id": "sudut",
+"label": "Sudut lereng keseluruhan",
+"tipe": "angka",
+"def": 45,
+"min": 10,
+"maks": 80,
+"satuan": "°",
+"tampil": "p.modeLereng==='global'"
+},
+{
+"id": "sektor",
+"label": "Sektor (azimut:sudut, ...)",
+"tipe": "teks-isian",
+"def": "0:45, 90:40, 180:50, 270:45",
+"tampil": "p.modeLereng==='sektor'"
+},
+{
+"id": "bantuSektor",
+"tipe": "teks",
+"isi": "Azimut arah dinding menghadap dari pusat pit, diinterpolasi melingkar di antara sektor.",
+"tampil": "p.modeLereng==='sektor'"
+},
+{
+"id": "levelPola",
+"label": "Kedalaman pola precedence",
+"tipe": "angka",
+"def": 6,
+"min": 1,
+"maks": 20,
+"langkah": 1,
+"satuan": "level"
+}
+]
+},
+{
+"grup": "Mode optimasi",
+"buka": true,
+"item": [
+{
+"id": "mode",
+"label": "Jenis",
+"tipe": "pilih",
+"def": "bersarang",
+"opsi": [
+[
+"ultimate",
+"Ultimate pit (satu harga)"
+],
+[
+"bersarang",
+"Shell bersarang (revenue factor)"
+],
+[
+"pushback",
+"Pushback dengan lantai minimum"
+]
+]
+},
+{
+"id": "rf",
+"label": "Revenue factor",
+"tipe": "teks-isian",
+"def": "0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1",
+"tampil": "p.mode==='bersarang'"
+},
+{
+"id": "lebarLantai",
+"label": "Lebar lantai minimum",
+"tipe": "angka",
+"def": 30,
+"min": 1,
+"satuan": "m",
+"tampil": "p.mode==='pushback'"
+},
+{
+"id": "srMaks",
+"label": "Stripping ratio maksimum",
+"tipe": "angka",
+"def": 10,
+"min": 0,
+"tampil": "p.mode==='pushback'"
+},
+{
+"id": "srSatuan",
+"label": "Satuan SR",
+"tipe": "pilih",
+"def": "bcmt",
+"opsi": [
+[
+"bcmt",
+"bcm/t (BCM waste per ton ore)"
+],
+[
+"tt",
+"t/t"
+]
+]
+},
+{
+"id": "minOreLantai",
+"label": "Minimum sel ore di lantai",
+"tipe": "angka",
+"def": 2,
+"min": 1,
+"langkah": 1,
+"tampil": "p.mode==='pushback'"
+},
+{
+"id": "maksIter",
+"label": "Maks iterasi perbaikan lantai",
+"tipe": "angka",
+"def": 10,
+"min": 1,
+"maks": 50,
+"langkah": 1,
+"tampil": "p.mode==='pushback'"
+},
+{
+"id": "strWilayah",
+"label": "Wilayah dari poligon STR (opsional)",
+"tipe": "berkas",
+"terima": ".str"
+},
+{
+"id": "bantuWilayah",
+"tipe": "teks",
+"isi": "Wilayah: impor poligon STR (string terbesar dipakai), digitasi poligon di peta (tombol Poligon), atau gambar persegi di peta. Tanpa wilayah, seluruh model boleh digali."
+}
+]
+}
+]

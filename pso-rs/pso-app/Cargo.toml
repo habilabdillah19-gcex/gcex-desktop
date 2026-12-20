@@ -1,0 +1,18 @@
+[package]
+name = "pso-app"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "pso"
+path = "src/main.rs"
+
+[dependencies]
+pso-core = { path = "../pso-core" }
+eframe = { version = "0.38.0", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland"] }
+rfd = "0.18.0"
+serde_json = { version = "1.0.157", features = ["float_roundtrip", "preserve_order"] }
+regex = "1"
+flate2 = "1.1.11"
+glam = "0.34.3"
+image = { version = "0.25", default-features = false, features = ["png"] }
