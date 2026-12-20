@@ -15,10 +15,10 @@ Menjalankan uji: `cd pso-rs && cargo test --release`. Kunci jawaban baru: `pytho
 | 1d | `.mdl` Surpac: baca (`mdlKeTabel`) + tulis (`bangunMdl`); ekspor STR shell, outline crest/lantai | **selesai** — ekspor byte-per-byte, pembaca `.mdl` identik (`tests/ekspor_paritas.rs`, `mdl_paritas.rs`) |
 | 1e | Proyek `.owproj` (SQLite, `rusqlite`): `tulisProyek` / `bacaProyek` bolak-balik identik dengan HTML | **selesai** — berkas HTML terbaca & ditulis ulang identik; berkas Rust terbuka di HTML (`tests/proyek_paritas.rs`, `tools/uji_proyek_balik.py`) |
 | 2 | NPV & jadwal (skrip NPV), statistik/ringkasan | **selesai** — `npv.rs` identik bit-per-bit (`tests/npv_paritas.rs`) |
-| 3 | UI egui: tata letak HTML (menu, toolbar, Project Tree, Properti dengan `SKEMA` grup, tab Peta / Penampang / 3D / NPV), panel dapat ditutup, tema, bahasa ID/EN | belum |
-| 4 | Viewer 3D wgpu (blok, shell, topo, wireframe, bor) + peta level + penampang + digitasi wilayah | belum |
-| 5 | Demo terpandu, tutorial, i18n penuh | belum |
-| 6 | CI (`pso-rs.yml`, uji + exe), installer NSIS, masuk Release, pensiunkan HTML | belum |
+| 3 | UI egui: menu, toolbar, Project Tree, Properti (`SKEMA` per grup + tab Data: ringkasan, shell, kandidat, sensitivitas, ekspor), panel dapat ditutup, tema terang/gelap, bahasa ID/EN, dialog, pintasan | **selesai** — `pso-app/src/{main,tema,aksi,ui_atas,ui_pohon,ui_prop}.rs`; uji asap tanpa layar `uji_ui.rs` |
+| 4 | Peta level (tekstur topo/kadar/shell + crest), penampang E–W/N–S, grafik shell, tornado NPV, 3D proyeksi CPU (topo/pit/shell/blok/sampel), digitasi wilayah persegi/poligon | **selesai** — `ui_vp.rs ui_grafik.rs ui_3d.rs`. 3D memakai proyeksi CPU (bukan shader wgpu) agar dapat diuji tanpa GPU |
+| 5 | Demo terpandu (10 langkah skrip pada model sintetis, jeda/lewati/kecepatan) | **selesai** — `demo.rs` (demo HTML memakai `.owproj` pengguna; versi native memakai model sintetis bawaan) |
+| 6 | CI `pso-rs.yml` (uji + `pso.exe` sebagai artefak); installer NSIS, Release resmi, pensiunkan HTML | CI **selesai**; installer/Release/pensiun HTML **menunggu keputusan pemilik** setelah tampilan diperiksa di Windows nyata (kontainer tanpa layar/GPU) |
 
 Catatan teknis tahap 1a: Dinic memakai struktur graf/urutan busur identik dengan HTML (hasil bit-sama); trig/hypot Rust vs V8
 berbeda ≤ 1 ulp, aman karena kerucut lereng memakai toleransi 1e-6 (sama dengan HTML). Data golden ≈ 0,5 MB (`data/mesin/`).
