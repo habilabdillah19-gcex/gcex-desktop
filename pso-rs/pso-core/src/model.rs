@@ -29,7 +29,7 @@ pub struct Grid {
     pub y0: f64,
     pub z0: f64,
     /// RL topografi per kolom (NaN/null = di luar topografi).
-    #[serde(deserialize_with = "nan_dari_null")]
+    #[serde(default, deserialize_with = "nan_dari_null")]
     pub topo: Vec<f64>,
     #[serde(default, deserialize_with = "nan_opsi")]
     pub pit: Option<Vec<f64>>,

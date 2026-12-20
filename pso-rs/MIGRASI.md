@@ -10,7 +10,7 @@ Menjalankan uji: `cd pso-rs && cargo test --release`. Kunci jawaban baru: `pytho
 | Tahap | Modul HTML | Status |
 |---|---|---|
 | 1a | Mesin optimasi: `parseSektor`, `cakram`, `polaPrecedence`, `jalankan` (nilai blok, graf, Dinic max-closure, ultimate / bersarang / pushback lantai minimum, pit eksisting, wilayah) | **selesai** — `pso-core/src/{lereng,optim}.rs`; `tests/mesin_paritas.rs` 5 skenario identik (mask, statistik, bangku, kandidat) |
-| 1b | Pembangun block model: `bangunBM` (subcell di dalam solid + IDW), `domainKonsep` (KBM), `domainVein`, `indeksYZ`/`silang` | belum |
+| 1b | Pembangun block model: `bangunBM` (subcell di dalam solid + IDW), `domainKonsep` (KBM), `domainVein`, `indeksYZ`/`silang` | **selesai** — `pso-core/src/bm.rs`; `tests/bm_paritas.rs` 4 skenario (2 domain solid, KBM, vein dengan/tanpa wireframe) **bit-sama** (frac/grade float32 tanpa selisih); kunci `tools/ekspor_bm.py` |
 | 1c | Data proyek: `bacaTabel`, `desurvey`, `muatBor`, `komposit`, `intercept`, `muatSolid`/`readStr`/`readDtm`, `rasterPermukaan`, `modelDariCSV` (+ Lengkapi grid), `modelSintetis`, `modelProyek` | belum |
 | 1d | `.mdl` Surpac: baca (`mdlKeTabel`) + tulis (`bangunMdl`); ekspor STR shell, outline crest/lantai | belum |
 | 1e | Proyek `.owproj` (SQLite, `rusqlite`): `tulisProyek` / `bacaProyek` bolak-balik identik dengan HTML | belum |
