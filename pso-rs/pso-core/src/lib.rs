@@ -11,6 +11,7 @@ pub mod lereng;
 pub mod mdl;
 pub mod mdlexpr;
 pub mod model;
+pub mod npv;
 pub mod optim;
 pub mod owproj;
 pub mod param;

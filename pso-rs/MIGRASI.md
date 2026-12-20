@@ -14,7 +14,7 @@ Menjalankan uji: `cd pso-rs && cargo test --release`. Kunci jawaban baru: `pytho
 | 1c | Data proyek: `bacaTabel`, `desurvey`, `muatBor`, `komposit`, `intercept`, `readStr`/`readDtm` (ASCII + biner), `rasterPermukaan`, `permukaanDariTitik`, `modelDariCSV` (+ Lengkapi grid), `modelSintetis`, `modelProyek`, topografi + pit eksisting | **selesai** — `tabel.rs bor.rs permukaan.rs strdtm.rs buat.rs`; uji `data_paritas` (tabel, 6 variasi bor, raster, titik), `strdtm_paritas` (STR 3 format ASCII + 3 biner × 2 urutan, DTM ASCII/biner/ambang buang), `buat_paritas` (3 sintetis, 4 CSV termasuk Lengkapi grid, 3 proyek termasuk KBM + vein + topo DTM); kunci `tools/ekspor_{data,strdtm,buat}.py` |
 | 1d | `.mdl` Surpac: baca (`mdlKeTabel`) + tulis (`bangunMdl`); ekspor STR shell, outline crest/lantai | **selesai** — ekspor byte-per-byte, pembaca `.mdl` identik (`tests/ekspor_paritas.rs`, `mdl_paritas.rs`) |
 | 1e | Proyek `.owproj` (SQLite, `rusqlite`): `tulisProyek` / `bacaProyek` bolak-balik identik dengan HTML | **selesai** — berkas HTML terbaca & ditulis ulang identik; berkas Rust terbuka di HTML (`tests/proyek_paritas.rs`, `tools/uji_proyek_balik.py`) |
-| 2 | NPV & jadwal (skrip NPV), statistik/ringkasan | belum |
+| 2 | NPV & jadwal (skrip NPV), statistik/ringkasan | **selesai** — `npv.rs` identik bit-per-bit (`tests/npv_paritas.rs`) |
 | 3 | UI egui: tata letak HTML (menu, toolbar, Project Tree, Properti dengan `SKEMA` grup, tab Peta / Penampang / 3D / NPV), panel dapat ditutup, tema, bahasa ID/EN | belum |
 | 4 | Viewer 3D wgpu (blok, shell, topo, wireframe, bor) + peta level + penampang + digitasi wilayah | belum |
 | 5 | Demo terpandu, tutorial, i18n penuh | belum |
