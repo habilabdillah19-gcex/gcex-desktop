@@ -299,6 +299,30 @@ impl Sesi {
         Ok(())
     }
 
+    /// Salinan masukan (parameter, berkas, wilayah) tanpa model / hasil: untuk kerja di thread latar.
+    pub fn klon_kerja(&self) -> Sesi {
+        Sesi { skema: vec![], nilai: self.nilai.clone(), berkas: self.berkas.clone(), wilayah: self.wilayah.clone(), model: if self.model_valid { self.model.clone() } else { None },
+            model_valid: self.model_valid, lubang: self.lubang.clone(), sampel: self.sampel.clone(), hasil: None, shell_pilih: -1, npv: None, kasus_sens: self.kasus_sens,
+            log: vec![], status: (String::new(), Jenis::Info), csv_bm: self.csv_bm.clone(), kotor: false }
+    }
+
+    /// Dijalankan di thread latar pada hasil `klon_kerja`: bangun model (bila kotor) lalu mesin optimasi.
+    pub fn kerja_penuh(mut kerja: Sesi, progres: &dyn Fn(&str, f64)) -> Result<Sesi, String> {
+        let t = kerja.siapkan_tugas(progres)?;
+        let t0 = std::time::Instant::now();
+        let k = optim::jalankan(&t.g, &t.p, t.wil.as_deref(), progres)?;
+        kerja.terapkan_hasil(k, t.pm, t0.elapsed().as_secs_f64());
+        Ok(kerja)
+    }
+
+    /// Ambil model / hasil / log dari sesi kerja yang selesai.
+    pub fn terima_kerja(&mut self, k: Sesi) {
+        self.model = k.model; self.model_valid = k.model_valid; self.lubang = k.lubang; self.sampel = k.sampel;
+        self.hasil = k.hasil; self.shell_pilih = k.shell_pilih; self.npv = k.npv;
+        self.log.extend(k.log);
+        self.status = k.status;
+    }
+
     /// Dipakai UI setelah mesin selesai di thread latar.
     pub fn terapkan_hasil(&mut self, k: Keluaran, param: Map<String, Value>, detik: f64) {
         self.shell_pilih = if k.shell.is_empty() { -1 } else { k.shell.len() as i64 - 1 };

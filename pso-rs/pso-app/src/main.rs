@@ -1,1 +1,181 @@
-fn main() {}
+//! Pit Shell Optimization (Rust + egui): migrasi penuh dari `prototipe-pso/Pit_Shell_Optimization.html`.
+//! Mesin, format berkas, ekspor, NPV dan terjemahan berasal dari `pso-core` (identik dengan HTML, diuji per tahap).
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod aksi;
+mod demo;
+mod tema;
+mod ui_3d;
+mod ui_atas;
+mod ui_grafik;
+mod ui_pohon;
+mod ui_prop;
+mod ui_vp;
+
+use eframe::egui;
+use pso_core::i18n::{terjemah, Bahasa};
+use pso_core::sesi::{Jenis, Sesi};
+use std::collections::HashSet;
+use std::path::PathBuf;
+use std::sync::mpsc::{channel, Receiver};
+use tema::{Latar, Tema};
+
+pub const VERSI: &str = env!("CARGO_PKG_VERSION");
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Vp { Bagi, Peta, Penampang, Grafik, Log, D3, Sens }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TabKanan { Prop, Data }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Lapisan { Topo, Kadar, Shell }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Blok3 { Shell, Semua, Tidak }
+
+pub struct Digit { pub p: Vec<[f64; 2]> }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum AlatPeta { Geser, Persegi, Poligon }
+
+pub enum Pesan { Progres(String, f64), Selesai(Result<Sesi, String>) }
+pub struct Kerja { pub rx: Receiver<Pesan>, pub teks: String, pub f: f64 }
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Dialog { Tentang, Pintasan, Konfirmasi(Tunda), Galat(String), Nama }
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Tunda { Baru, Buka }
+
+pub struct KamPeta { pub z: f64, pub cx: Option<f64>, pub cy: Option<f64> }
+pub struct KamPen { pub z: f64, pub u: f64, pub v: f64 }
+pub struct Kam3 { pub yaw: f64, pub pitch: f64, pub jarak: f64, pub t: [f64; 3] }
+pub const KAM3_AWAL: Kam3 = Kam3 { yaw: 0.6, pitch: 0.5, jarak: 1.9, t: [0.0, 0.0, 0.0] };
+
+pub struct App {
+    pub s: Sesi,
+    pub bhs: Bahasa,
+    pub tema: Tema,
+    pub latar: Latar,
+    pub kiri: bool,
+    pub kanan: bool,
+    pub presentasi: bool,
+    pub vp: Vp,
+    pub tab_kanan: TabKanan,
+    pub grup: String,
+    pub simpul: String,
+    pub tree_buka: HashSet<String>,
+    pub lap: Lapisan,
+    pub arah_ew: bool,
+    pub posisi: usize,
+    pub vex: f64,
+    pub vex3: f64,
+    pub kam_peta: KamPeta,
+    pub kam_pen: KamPen,
+    pub kam3: Kam3,
+    pub l3_topo: bool,
+    pub l3_pit: bool,
+    pub l3_shell: bool,
+    pub l3_sampel: bool,
+    pub blok3: Blok3,
+    pub alat: AlatPeta,
+    pub digit: Option<Digit>,
+    pub seret_rect: Option<[f64; 2]>,
+    pub kerja: Option<Kerja>,
+    pub path_proyek: Option<PathBuf>,
+    pub dialog: Option<Dialog>,
+    pub nama_baru: String,
+    pub kursor: Option<[f64; 2]>,
+    pub demo: Option<demo::Demo>,
+    pub fokus_butir: Option<String>,
+    pub cache3: Option<ui_3d::Cache3>,
+    pub layar_penuh: bool,
+    pub belum_simpan: bool,
+}
+
+impl App {
+    pub fn baru() -> App {
+        let mut s = Sesi::baru();
+        s.catat("Pit Shell Optimization siap.");
+        let mut a = App {
+            s, bhs: Bahasa::Id, tema: Tema::Terang, latar: Latar::Hitam, kiri: true, kanan: true, presentasi: false, vp: Vp::Bagi, tab_kanan: TabKanan::Prop,
+            grup: "Block model".into(), simpul: "grup:Block model".into(), tree_buka: ["proyek", "data", "param", "hasil", "shell"].iter().map(|x| x.to_string()).collect(),
+            lap: Lapisan::Shell, arah_ew: true, posisi: 0, vex: 1.0, vex3: 1.0, kam_peta: KamPeta { z: 1.0, cx: None, cy: None }, kam_pen: KamPen { z: 1.0, u: 0.5, v: 0.5 },
+            kam3: KAM3_AWAL, l3_topo: true, l3_pit: true, l3_shell: true, l3_sampel: true, blok3: Blok3::Shell, alat: AlatPeta::Geser, digit: None, seret_rect: None, kerja: None,
+            path_proyek: None, dialog: None, nama_baru: String::new(), kursor: None, demo: None, fokus_butir: None, cache3: None, layar_penuh: false, belum_simpan: false,
+        };
+        a.siapkan_model_awal();
+        a
+    }
+    pub fn new(cc: &eframe::CreationContext<'_>) -> App {
+        let a = App::baru();
+        tema::pasang(&cc.egui_ctx, a.tema);
+        a
+    }
+    /// Terjemahkan teks tampilan (UI dan log) menurut bahasa aktif.
+    pub fn t(&self, s: &str) -> String { terjemah(self.bhs, s) }
+    pub fn dwi(&self, id: &str, en: &str) -> String { if self.bhs == Bahasa::En { en.into() } else { id.into() } }
+    pub fn w(&self) -> tema::Warna { tema::warna(self.tema) }
+    pub fn kv(&self) -> tema::Kv { tema::kv(self.tema, self.latar) }
+    pub fn sibuk(&self) -> bool { self.kerja.is_some() }
+
+    /// Model awal (HTML `siapkanModel()` saat dimuat).
+    pub fn siapkan_model_awal(&mut self) {
+        match self.s.bangun_model(&|_, _| {}) {
+            Ok(()) => self.sesuaikan_posisi(),
+            Err(e) => self.s.set_status(e, Jenis::Galat),
+        }
+    }
+    pub fn sesuaikan_posisi(&mut self) {
+        if let Some(m) = &self.s.model {
+            let maks = if self.arah_ew { m.ny } else { m.nx }.saturating_sub(1);
+            self.posisi = maks / 2;
+        }
+        self.kam_peta = KamPeta { z: 1.0, cx: None, cy: None };
+        self.kam_pen = KamPen { z: 1.0, u: 0.5, v: 0.5 };
+        self.cache3 = None;
+    }
+    pub fn maks_posisi(&self) -> usize {
+        self.s.model.as_ref().map_or(0, |m| if self.arah_ew { m.ny } else { m.nx }.saturating_sub(1))
+    }
+    pub fn atur_tema(&mut self, ctx: &egui::Context, t: Tema) { self.tema = t; tema::pasang(ctx, t); self.cache3 = None; }
+    pub fn pilih_shell(&mut self, x: usize) {
+        self.s.shell_pilih = x as i64;
+        self.cache3 = None;
+    }
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.terima_kerja(&ctx);
+        self.pintasan(&ctx);
+        self.demo_langkah(&ctx);
+        let judul = format!("{}{} — Pit Shell Optimization {VERSI}", if self.belum_simpan { "* " } else { "" }, self.s.nama_proyek());
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(self.t(&judul)));
+        let w = self.w();
+        if !self.presentasi {
+            egui::Panel::top("judul").frame(egui::Frame::new().fill(w.menu).inner_margin(egui::Margin::symmetric(6, 2)).stroke(egui::Stroke::new(1.0, w.garis))).exact_size(26.0).show(ui, |ui| self.bilah_menu(ui));
+            egui::Panel::top("bilahAlat").frame(egui::Frame::new().fill(w.panel).inner_margin(egui::Margin::symmetric(6, 3)).stroke(egui::Stroke::new(1.0, w.garis))).exact_size(32.0).show(ui, |ui| self.bilah_alat(ui));
+        }
+        egui::Panel::bottom("status").frame(egui::Frame::new().fill(w.status).inner_margin(egui::Margin::symmetric(8, 2)).stroke(egui::Stroke::new(1.0, w.garis))).exact_size(24.0).show(ui, |ui| self.bilah_status(ui));
+        if self.kiri && !self.presentasi {
+            egui::Panel::left("pohon").frame(egui::Frame::new().fill(w.panel).stroke(egui::Stroke::new(1.0, w.garis))).resizable(true).default_size(240.0).size_range(170.0..=620.0).show(ui, |ui| self.pohon(ui));
+        }
+        if self.kanan && !self.presentasi {
+            egui::Panel::right("properti").frame(egui::Frame::new().fill(w.panel).stroke(egui::Stroke::new(1.0, w.garis))).resizable(true).default_size(330.0).size_range(240.0..=620.0).show(ui, |ui| self.properti(ui));
+        }
+        egui::CentralPanel::no_frame().show(ui, |ui| self.viewport(ui));
+        self.dialog_aktif(&ctx);
+        self.kartu_demo(&ctx);
+        if self.sibuk() || self.demo.is_some() { ctx.request_repaint_after(std::time::Duration::from_millis(50)); }
+    }
+}
+
+fn main() -> eframe::Result {
+    let opsi = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default().with_inner_size([1480.0, 900.0]).with_min_inner_size([980.0, 600.0]).with_drag_and_drop(true).with_title("Pit Shell Optimization"),
+        renderer: eframe::Renderer::Wgpu,
+        ..Default::default()
+    };
+    eframe::run_native("Pit Shell Optimization", opsi, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+}
+
+#[cfg(test)]
+mod uji_ui;
