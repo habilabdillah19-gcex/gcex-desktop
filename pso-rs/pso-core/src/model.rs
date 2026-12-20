@@ -10,14 +10,17 @@ fn nan_opsi<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Vec<f64>>, D::Erro
 }
 
 /// Satu domain bijih: fraksi volume bijih per blok (None = 1) dan kadar.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Default)]
 pub struct Domain {
+    #[serde(default)]
+    pub nama: String,
     pub frac: Option<Vec<f32>>,
     pub grade: Vec<f32>,
 }
 
 /// Block model (urutan indeks `i + nx*(j + ny*k)`, k = level dari bawah).
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct Grid {
     pub nx: usize,
     pub ny: usize,
@@ -39,6 +42,8 @@ pub struct Grid {
     pub frac: Option<Vec<f32>>,
     #[serde(default)]
     pub grade: Vec<f32>,
+    #[serde(default)]
+    pub pusat_pit: Option<[f64; 2]>,
     /// Bila diisi, menggantikan `frac`/`grade` (multi-domain).
     #[serde(default)]
     pub dom: Vec<Domain>,

@@ -335,7 +335,7 @@ pub fn jalankan(
     }
     let dom_tunggal;
     let doms: &[Domain] = if g.dom.is_empty() {
-        dom_tunggal = [Domain { frac: g.frac.clone(), grade: g.grade.clone() }];
+        dom_tunggal = [Domain { nama: String::new(), frac: g.frac.clone(), grade: g.grade.clone() }];
         &dom_tunggal
     } else {
         &g.dom

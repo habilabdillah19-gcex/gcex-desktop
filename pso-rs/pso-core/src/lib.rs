@@ -1,6 +1,11 @@
 //! Mesin Pit Shell Optimization (migrasi dari `prototipe-pso/Pit_Shell_Optimization.html`, fungsi `mesin()`).
 //! Pustaka murni (tanpa UI, tanpa jaringan): bisa dipakai aplikasi egui maupun uji paritas.
 pub mod bm;
+pub mod buat;
+pub mod bor;
+pub mod permukaan;
+pub mod strdtm;
+pub mod tabel;
 pub mod lereng;
 pub mod model;
 pub mod optim;
