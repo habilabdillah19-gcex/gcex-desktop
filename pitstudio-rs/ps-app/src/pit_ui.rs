@@ -216,6 +216,11 @@ impl App {
             let (c, w) = if let Some(x) = w.strip_prefix('ℹ') { (MUT, x.trim()) } else { (Color32::from_rgb(0xb3, 0x5c, 0x00), w) };
             ui.label(RichText::new(w).color(c).small());
         }
+        // info panel hasil (perbaikan otomatis jalan terlipat a11)
+        for w in &p.hasil.info {
+            let c = if w.starts_with('⚠') { Color32::from_rgb(0xb3, 0x5c, 0x00) } else { MUT };
+            ui.label(RichText::new(w.trim_start_matches(['⚠', 'ℹ', ' '])).color(c).small());
+        }
         ui.add_space(6.0);
         egui::CollapsingHeader::new(t("Volume per bench")).default_open(false).show(ui, |ui| {
             egui::Grid::new("pf_vol").num_columns(3).striped(true).spacing([10.0, 3.0]).show(ui, |ui| {

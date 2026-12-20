@@ -81,8 +81,19 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
    juga), `zmin` (showResult mengambil min dengan bench terbawah), ambang 0,3 kedua smBelow, celah ≤ 1,5 m roadCheck (tidak
    dihitung switchback/putus), filter `out.length` (hanya jalan fin). `roadCheck.zj` (lompatan jalan) dan `landing`
    belum: zj hanya dipakai pembungkus FOLD a11 mode topo. Staging mode top masih `Err` (10d).
-   Sisa: **mode topo** (topoDesign0: topoStart/makeProj, `o.proj` di benchStep a9:752, autoLip a9:3016, stgRamps,
-   pembungkus FOLD a11:1909 + foldCount + roadCheck.zj), digitasi bentuk awal, edit, terrace, toptrim, ≥ 2 area
+   8e-2 **mode Batas topo (`base.mode = "topo"`, tanpa staging) selesai**: `desain/topo.rs` (makeProj → `Proyeksi`
+   + `proj_at` dengan cache per cm, topoStart), `o.proj` di benchStep turun (bagian crest yang di RL crest masih udara
+   mengikuti proyeksi batas), pintu masuk otomatis (areaStart bibir terendah + autoLip di downRamp, cincin terluas),
+   `topoDesign0` non-staging (titik masuk tarikan yang menggantung di atas topo → dicoba ulang dengan autoLip), pembungkus
+   FOLD a11 (roadCheck.zj + foldCount → ulang dengan `FOLD_ON`/fold2; dipakai bila zj/lipatan hilang, lantai tak lebih
+   dangkal, volume ≥ 98 % dan sambungan putus tak bertambah; pesan ke `Hasil.info`, tampil di panel hasil ps-app). Volume
+   pembanding = volOf dari permukaan SEBELUM smVerify (seperti HTML). Kunci `data/desain/topo_k.json.gz`
+   (`ekspor_topo.js`, 17 skenario: batas di luar topo, batas kecil, zmin/zmax, jalan otomatis & tarikan, bentuk U →
+   FOLD gagal/berhasil), uji `tests/topo_paritas.rs`. Belum: staging topo (10d), jalan lurus bebas mode topo
+   (lineRamps → `Err`), switchback antar bench `sbPrev` (`Err` bila tercapai). Mutan setara/tak terjangkau yang lolos:
+   cabang bibir terendah areaStart (autoLip selalu memilih bibirnya sendiri), ambang luas 50 m² topoStart (0 < luas < 50
+   tak muncul), syarat penerimaan retry autoLip, ambang volume 0,98 dan `turn > 1,5π` FOLD.
+   Sisa: digitasi bentuk awal, edit, terrace, toptrim, ≥ 2 area
    (CAPG/capBuild a14, rlCap per area), modul a17 a20 a21 a65 a66 a77 a79 a83 a105; tugas a52: impor .dxf 3DFACE sebagai topografi.
 3. **Tahap 10 — staging**: 10a (FIN) dan 10b (run staging tanpa jalan, sg_0) selesai: `Konteks::dari_pit(&pj)?.staging()?`
    (bentuk awal = `pj.stg`, isian RL atas `stg.zmax`, jarak tangkap `pj.snap`), `Mesin::run_stage`. Kunci:

@@ -28,6 +28,7 @@ mod halus;
 pub mod ketat;
 pub mod klip;
 mod string;
+mod topo;
 pub mod sahkan;
 pub use halus::halus_day;
 
@@ -202,6 +203,8 @@ pub struct Hasil {
     pub surf: Option<crate::permukaan_pit::Permukaan>,
     /// keluaran tiap panggilan `conn()` selama smVerify (untuk uji paritas)
     pub smv: Vec<sahkan::Conn>,
+    /// pesan informasi panel hasil (bukan peringatan), mis. perbaikan otomatis jalan terlipat (a11 FOLD)
+    pub info: Vec<String>,
 }
 
 /// Masukan & keluaran satu panggilan `benchStep` (untuk jejak paritas).
@@ -432,8 +435,8 @@ fn base_dari(b: &Value) -> Result<Base, String> {
             })
             .unwrap_or_default(),
     };
-    if base.mode != "bot" && base.mode != "top" {
-        return Err(format!("mode bentuk awal '{}' belum didukung (hanya dari dasar / puncak pit)", base.mode));
+    if !matches!(base.mode.as_str(), "bot" | "top" | "topo") {
+        return Err(format!("mode bentuk awal '{}' belum didukung (hanya dari dasar / puncak pit / batas topo)", base.mode));
     }
     Ok(base)
 }

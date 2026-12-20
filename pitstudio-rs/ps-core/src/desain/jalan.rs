@@ -444,7 +444,7 @@ impl<'a> Mesin<'a> {
             out.rm = rm;
             return Ok(out);
         };
-        let rraw = rr.clone();
+        let mut rraw = rr.clone();
         if !up && !rm.z_top0.is_finite() {
             rm.z_top0 = z;
         }
@@ -455,22 +455,70 @@ impl<'a> Mesin<'a> {
                 let t = self.topo_z(q[0], q[1]);
                 if t.is_finite() { t.min(cap) } else { f64::NAN }
             };
+            let q: P2;
+            let tz: f64;
             if rm.auto_lip {
-                return Err("belum diport: bibir otomatis (autoLip, mode topo)".into());
-            }
-            if rm.z_e.is_finite() && z0 >= rm.z_e - 0.75 {
-                out.rm = rm;
-                return Ok(out);
-            }
-            let q = ring_at(&rr.r, &rr.c, rr.s).0;
-            let mut tz = tzf(q);
-            if rm.z_e.is_finite() {
-                tz = jmin(if tz.is_finite() { tz } else { rm.z_e }, rm.z_e);
-            }
-            if tz.is_finite() && tz <= z0 + 0.75 {
-                rm.pt = Some(q);
-                out.rm = rm;
-                return Ok(out);
+                // bibir otomatis: titik keliling dengan rata-rata 5 titik topo terendah pada cincin terluas
+                let mut best: Option<(Vec<P2>, Vec<f64>, f64, f64, f64)> = None;
+                for path in base_p.iter() {
+                    if c_area(path) <= 0.0 {
+                        continue;
+                    }
+                    let r = self.kl.ring_of(path);
+                    let c = klip::ring_cum(&r);
+                    let per = c[c.len() - 1];
+                    let n = jmax(8.0, (per / 3.0).ceil()) as usize;
+                    let tt: Vec<f64> = (0..n).map(|i| tzf(ring_at(&r, &c, per * i as f64 / n as f64).0)).collect();
+                    let (mut ms, mut mt, mut any) = (0.0, 1e18, false);
+                    for i in 0..n {
+                        let (mut sm, mut k) = (0.0, 0usize);
+                        for j in -2i64..=2 {
+                            let v = tt[((i as i64 + j) % n as i64 + n as i64) as usize % n];
+                            if v.is_finite() {
+                                sm += v;
+                                k += 1;
+                            }
+                        }
+                        if k > 0 && sm / (k as f64) < mt {
+                            mt = sm / k as f64;
+                            ms = per * i as f64 / n as f64;
+                            any = true;
+                        }
+                    }
+                    if !any {
+                        continue;
+                    }
+                    let aa = c_area(path);
+                    if best.as_ref().is_none_or(|b| aa > b.4) {
+                        best = Some((r, c, ms, mt, aa));
+                    }
+                }
+                // hanya cincin utama (terluas) yang menentukan; `pref` tidak tersimpan di .pit.json
+                let Some((r, c, s, t, _)) = best.filter(|b| b.3 > z0 + 0.75) else {
+                    out.rm = rm;
+                    return Ok(out);
+                };
+                q = ring_at(&r, &c, s).0;
+                tz = t;
+                let (ns, nd) = klip::ring_near(&r, &c, q);
+                rr = RingR { r, c, s: ns, nd };
+                rraw = rr.clone();
+            } else {
+                if rm.z_e.is_finite() && z0 >= rm.z_e - 0.75 {
+                    out.rm = rm;
+                    return Ok(out);
+                }
+                q = ring_at(&rr.r, &rr.c, rr.s).0;
+                let mut t0 = tzf(q);
+                if rm.z_e.is_finite() {
+                    t0 = jmin(if t0.is_finite() { t0 } else { rm.z_e }, rm.z_e);
+                }
+                if t0.is_finite() && t0 <= z0 + 0.75 {
+                    rm.pt = Some(q);
+                    out.rm = rm;
+                    return Ok(out);
+                }
+                tz = t0;
             }
             if tz.is_finite() && tz < z - 0.3 {
                 zs = jmax(z0 + 0.75, tz);
@@ -749,8 +797,8 @@ impl<'a> Mesin<'a> {
                 }
             }
             let mut why: String = "tidak ada ruang tanpa menumpuk jalan di atasnya".into();
-            // foldBad hanya dari uji `tight` / `fold2` yang tidak aktif di desain biasa
-            let fold_bad = false;
+            // foldBad: uji `tight` tidak aktif; `fold2` hanya saat FOLD_ON (pembungkus a11)
+            let mut fold_bad = false;
             if !bad && !up && pl.iter().any(|o| o.lg.k >= 1) {
                 let inn: Vec<Vec<P2>> = kl.c_off(p_st, 1.5).iter().filter(|q| c_area(q) > 0.0).map(|q| kl.ring_of(q)).collect();
                 let (mut n_out, mut _n_all) = (0, 0);
@@ -814,8 +862,13 @@ impl<'a> Mesin<'a> {
                         }
                     }
                     rev += jmin(sp, sn);
-                    // tight (hanya front bulanan / __TIGHTALL) & fold2 (rFold / __REVTIGHT, mati) tidak aktif
-                    if rev > jmax(12.0, 0.35 * tot) || (zig && turn > 1.6 * PI) {
+                    // tight (hanya front bulanan / __TIGHTALL) tidak aktif. fold2: hanya saat pembungkus FOLD a11 mencoba ulang
+                    // (FOLD_ON; rFold / __REVTIGHT mati)
+                    let fold2 = self.fold_on.get() && !up && rev > jmax(8.0, 0.15 * tot) && turn > 1.5 * PI;
+                    if fold2 {
+                        fold_bad = true;
+                    }
+                    if rev > jmax(12.0, 0.35 * tot) || (zig && turn > 1.6 * PI) || fold2 {
                         bad = true;
                         why = "bench terlalu sempit / berliku untuk ruas jalan berikutnya".into();
                         break;
@@ -1132,7 +1185,7 @@ impl<'a> Mesin<'a> {
     }
 
     /// `areaStart(BASE)` → (pt, strike)
-    pub(crate) fn area_start(&self, base_p: &Paths) -> Option<(P2, P2)> {
+    pub(crate) fn area_start(&self, base_p: &Paths, rs: Option<P2>) -> Option<(P2, P2)> {
         let mut br: Option<&crate::clipper::Path> = None;
         let mut ba = 0.0;
         for r in base_p {
@@ -1145,10 +1198,35 @@ impl<'a> Mesin<'a> {
         let br = br?;
         let r = self.kl.ring_of(br);
         let b = &self.k.base;
-        if b.mode == "topo" {
-            return None; // pintu masuk otomatis mode topo (tahap 8e)
+        let mut q: Option<P2> = rs;
+        if q.is_none() && b.mode == "topo" && self.ada_topo() {
+            // atas→bawah: pintu masuk otomatis = bibir terendah batas pit (rata-rata 5 titik)
+            let c0 = ring_cum(&r);
+            let per = c0[c0.len() - 1];
+            let n = jmax(8.0, (per / 3.0).ceil()) as usize;
+            let tt: Vec<f64> = (0..n).map(|i| {
+                let p = ring_at(&r, &c0, per * i as f64 / n as f64).0;
+                self.topo_z(p[0], p[1])
+            }).collect();
+            let mut mt = 1e18;
+            for i in 0..n {
+                let (mut sm, mut k) = (0.0, 0usize);
+                for j in -2i64..=2 {
+                    let v = tt[((i as i64 + j) % n as i64 + n as i64) as usize % n];
+                    if v.is_finite() {
+                        sm += v;
+                        k += 1;
+                    }
+                }
+                if k > 0 && sm / (k as f64) < mt {
+                    mt = sm / k as f64;
+                    q = Some(ring_at(&r, &c0, per * i as f64 / n as f64).0);
+                }
+            }
         }
-        let q: P2 = if b.kind == "line" {
+        let q: P2 = if let Some(q) = q {
+            q
+        } else if b.kind == "line" {
             b.src[0]
         } else {
             let (mut cx, mut cy) = (0.0, 0.0);
@@ -1184,14 +1262,15 @@ impl<'a> Mesin<'a> {
         let mut o = Vec::new();
         // a85: jalan utama (rs/rv) + jalan berikutnya a.rx[] (maks 2; nama A2, A3), satu area (A)
         let mut one = |rs: Option<P2>, rv: Option<P2>, nm: String, ex: usize, flip: bool| {
-            let Some((pt, strike)) = self.area_start(base_p) else { return };
+            let Some((pt, strike)) = self.area_start(base_p, rs) else { return };
             let mut rm = Ramp::baru(&nm);
             rm.ex = ex;
             rm.z0 = if b.mode == "bot" { self.area_z() } else { f64::NAN };
             rm.pt = Some(pt);
             rm.strike = Some(strike);
             rm.dir = self.k.rdir;
-            // zE (BASE.lockEntry) dan pref tidak tersimpan di .pit.json; autoLip hanya mode topo
+            // zE (BASE.lockEntry) dan pref tidak tersimpan di .pit.json
+            rm.auto_lip = b.mode == "topo" && rs.is_none() && rv.is_none();
             if let Some(v0) = rv {
                 let l = hypot(v0[0], v0[1]);
                 let l = if l == 0.0 || l.is_nan() { 1.0 } else { l };
@@ -1285,6 +1364,8 @@ pub(crate) struct OpsiBs<'b> {
     pub no_k: bool,
     /// batas pit final staging (`FIN`) untuk adopsi jalan final (FA_); None di Desain baru / jalan ke dalam
     pub fin: Option<&'b super::batas::Fin>,
+    /// `o.proj` (mode topo): proyeksi batas topo `ts.proj` — bagian crest yang di RL crest masih udara mengikuti proyeksi
+    pub proj: Option<&'b super::topo::Proyeksi>,
 }
 
 pub(crate) struct HasilBs {
@@ -1659,6 +1740,21 @@ impl<'a> Mesin<'a> {
             {
                 nc = cl(&nc, z0, false);
             }
+            if let Some(pr) = o.proj {
+                // proyeksi dari batas topo: bagian yang di RL crest masih udara (topo < RL) mengikuti proyeksi batas
+                let sx = self.proj_at(pr, z0);
+                if !sx.is_empty() {
+                    let ta = if self.ada_topo() { self.topo_above(z1) } else { Vec::new() };
+                    let mut add2 = if !ta.is_empty() { kl.c_diff(&sx, &ta) } else { Vec::new() };
+                    if !kn.is_empty() {
+                        add2 = kl.c_diff(&add2, &kn);
+                    }
+                    nc = Rc::new(kl.c_union(&kl.c_inter(&sx, &nc), &add2));
+                    if let Some(cl) = o.clamp {
+                        nc = cl(&nc, z0, false);
+                    }
+                }
+            }
             if !kn.is_empty() && !nc.is_empty() && o.clamp.is_some() && !o.no_k {
                 nc = Rc::new(kl.c_diff(&nc, &kn));
             }
@@ -1764,7 +1860,7 @@ impl<'a> Mesin<'a> {
     #[allow(clippy::type_complexity)]
     pub(crate) fn ramp_inward(&self, p0: &Poli, z0: f64, floors: &[super::bangkit::Lantai], base_p: &Poli, r_out: &[BenchK], zmax: f64, kait: &mut dyn FnMut(&St, &[Ramp], &HasilBs)) -> Result<Option<(Vec<BenchK>, Vec<String>, Vec<super::bangkit::Lantai>, f64)>, String> {
         let kl = &self.kl;
-        let o_up = OpsiBs { zref: z0, zmax, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None };
+        let o_up = OpsiBs { zref: z0, zmax, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None, proj: None };
         let sh = self.gen_up_pol(p0.clone(), z0, Vec::new(), &o_up, kait)?;
         if sh.b.is_empty() {
             return Ok(None);
@@ -1813,7 +1909,7 @@ impl<'a> Mesin<'a> {
             return Ok(None);
         }
         let jp = |p: &Poli, z: f64, t: bool| cg.jepit(kl, p, z, t);
-        let o = OpsiBs { zref: z0, zmax: f64::NAN, zmin: z0, clamp: Some(&jp), inward: true, no_k: true, fin: None };
+        let o = OpsiBs { zref: z0, zmax: f64::NAN, zmin: z0, clamp: Some(&jp), inward: true, no_k: true, fin: None, proj: None };
         self.rdinw.set(true);
         let d = self.gen_down_a92(top.crest.clone(), top.zc, dr, &o, kait);
         self.rdinw.set(false);
@@ -2356,7 +2452,7 @@ pub fn uji_bench_step(k: &super::Konteks, b: Bendera, up: bool, z: f64, p: &Path
     let op = super::Opsi::default();
     let m = mesin(k, &op, b);
     let st = St { up, p: Rc::new(p.clone()), z, k: kk.map(|x| Rc::new(x.clone())), fc: None };
-    let o = OpsiBs { zref, zmax: f64::NAN, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None };
+    let o = OpsiBs { zref, zmax: f64::NAN, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None, proj: None };
     Ok(keluar_bs(m.bench_step_j(&st, ramps, &o)?))
 }
 
@@ -2372,7 +2468,7 @@ pub fn uji_gen_up(k: &super::Konteks, b: Bendera, jejak: &mut dyn FnMut(&KeluarB
     let p0 = m.topo_fit(&base_p, z);
     let ramps = m.ramps_init(&base_p);
     let top = m.a_top();
-    let o = OpsiBs { zref: z, zmax: if top.is_finite() { top } else { f64::NAN }, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None };
+    let o = OpsiBs { zref: z, zmax: if top.is_finite() { top } else { f64::NAN }, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None, proj: None };
     let r = m.gen_up_j(p0, z, ramps, &o, &mut |_, _, h| {
         let x = KeluarBs {
             stop: h.stop,
@@ -2414,7 +2510,7 @@ pub fn uji_bench_strings(k: &super::Konteks, b: Bendera, kait: &mut dyn FnMut(&s
     let p0 = m.topo_fit(&base_p, z);
     let ramps = m.ramps_init(&base_p);
     let top = m.a_top();
-    let o = OpsiBs { zref: z, zmax: if top.is_finite() { top } else { f64::NAN }, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None };
+    let o = OpsiBs { zref: z, zmax: if top.is_finite() { top } else { f64::NAN }, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None, proj: None };
     let r = m.gen_up_j(p0, z, ramps, &o, &mut |_, _, _| {})?;
     let mut bb = r.b;
     m.polish(&mut bb);
@@ -2435,7 +2531,7 @@ pub fn uji_gen_up_a92(k: &super::Konteks, b: Bendera) -> Result<(Vec<(f64, f64, 
     let p0 = m.topo_fit(&base_p, z);
     let ramps = m.ramps_init(&base_p);
     let top = m.a_top();
-    let o = OpsiBs { zref: z, zmax: if top.is_finite() { top } else { f64::NAN }, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None };
+    let o = OpsiBs { zref: z, zmax: if top.is_finite() { top } else { f64::NAN }, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None, proj: None };
     let (r, shfb) = m.gen_up_a92(p0, z, ramps, &o, &mut |_, _, _| {})?;
     Ok((r.b.into_iter().map(|x| (x.zt, x.zc, (*x.toe).clone(), (*x.crest).clone(), x.berm, x.a, x.roads)).collect(), r.warn, shfb))
 }
@@ -2473,7 +2569,7 @@ pub fn uji_bench_step_o(k: &super::Konteks, b: Bendera, up: bool, z: f64, p: &Pa
     let st = St { up, p: Rc::new(p.clone()), z, k: kk.map(|x| Rc::new(x.clone())), fc: None };
     let cg = cangkang.map(|s| Cangkang::baru(&s.iter().map(|(a, b, c, d)| (*a, *b, Rc::new(c.clone()), Rc::new(d.clone()))).collect::<Vec<_>>()));
     let jp = |p: &Poli, z: f64, t: bool| cg.as_ref().unwrap().jepit(&m.kl, p, z, t);
-    let o = OpsiBs { zref, zmax, zmin, clamp: if cg.is_some() { Some(&jp) } else { None }, inward, no_k, fin: None };
+    let o = OpsiBs { zref, zmax, zmin, clamp: if cg.is_some() { Some(&jp) } else { None }, inward, no_k, fin: None, proj: None };
     Ok(keluar_bs(m.bench_step_j(&st, ramps, &o)?))
 }
 
@@ -2491,7 +2587,7 @@ pub fn uji_ramp_inward(k: &super::Konteks, b: Bendera, jejak: &mut dyn FnMut(&Ke
     let ramps = m.ramps_init(&base_p);
     let top = m.a_top();
     let zmax = if top.is_finite() { top } else { f64::NAN };
-    let o = OpsiBs { zref: z, zmax, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None };
+    let o = OpsiBs { zref: z, zmax, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None, proj: None };
     let (r, _) = m.gen_up_a92(p0.clone(), z, ramps, &o, &mut |_, _, _| {})?;
     let res = m.ramp_inward(&p0, z, &floors, &base_p, &r.b, zmax, &mut |_, _, h| {
         let x = KeluarBs {
