@@ -1,0 +1,167 @@
+//! Sayatan (penampang) Pit Studio HTML 0.1.39 `a30_sayatan.js`: `sayGeo`, `sayX`, `sayProfiles`, `sayCsv`.
+//! Permukaan diberikan pemanggil (urutan = `saySurf`: topografi lalu desain); string desain / pit final impor juga.
+use crate::js::to_fixed;
+use crate::jsmath;
+use crate::tin::js_hypot;
+use crate::tin_pit::{Grid, grid_z};
+
+/// `sayGeo()`: garis A→B digeser `off` ke kanan (normal (uy, −ux)).
+#[derive(Clone, Debug)]
+pub struct Geo {
+    pub a: [f64; 2],
+    pub b: [f64; 2],
+    pub l: f64,
+    pub ux: f64,
+    pub uy: f64,
+    pub az: f64,
+}
+
+pub fn say_geo(a: [f64; 2], b: [f64; 2], off: f64) -> Option<Geo> {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let l = js_hypot(dx, dy);
+    if !(l >= 1.0) {
+        return None;
+    }
+    let (ux, uy) = (dx / l, dy / l);
+    let (nx, ny) = (uy, -ux);
+    Some(Geo {
+        a: [a[0] + nx * off, a[1] + ny * off],
+        b: [b[0] + nx * off, b[1] + ny * off],
+        l,
+        ux,
+        uy,
+        az: (jsmath::atan2(ux, uy) * 180.0 / std::f64::consts::PI + 360.0) % 360.0,
+    })
+}
+
+/// `sayX(L, a, b)`: perpotongan segmen string a–b dengan garis sayatan → (jarak dari A, parameter u pada a–b).
+pub fn say_x(g: &Geo, a: &[f64], b: &[f64]) -> Option<(f64, f64)> {
+    let (ex, ey) = (g.b[0] - g.a[0], g.b[1] - g.a[1]);
+    let (fx, fy) = (b[0] - a[0], b[1] - a[1]);
+    let den = ex * fy - ey * fx;
+    if den.abs() < 1e-9 {
+        return None;
+    }
+    let (gx, gy) = (a[0] - g.a[0], a[1] - g.a[1]);
+    let t = (gx * fy - gy * fx) / den;
+    let u = (gx * ey - gy * ex) / den;
+    if t < 0.0 || t > 1.0 || u < 0.0 || u > 1.0 {
+        return None;
+    }
+    Some((t * g.l, u))
+}
+
+/// Satu permukaan yang disayat (`saySurf`).
+pub struct Permukaan<'a> {
+    pub id: String,
+    pub nm: String,
+    pub g: &'a Grid,
+    pub topo: bool,
+}
+
+/// String yang dipotong garis sayatan: (tipe, titik). Tipe hasil = `t` string (desain aktif) atau "crest" (pit final impor).
+pub struct StringSayat<'a> {
+    pub t: &'a str,
+    pub pts: &'a [[f64; 3]],
+}
+
+#[derive(Clone, Debug)]
+pub struct TitikX {
+    pub d: f64,
+    pub z: f64,
+    pub t: String,
+}
+
+pub struct Profil {
+    pub id: String,
+    pub nm: String,
+    pub topo: bool,
+    /// RL per titik (NaN = tidak ada / udara); jarak = L·i/n
+    pub z: Vec<f64>,
+}
+
+pub struct Sayatan {
+    pub geo: Geo,
+    pub d: Vec<f64>,
+    pub out: Vec<Profil>,
+    pub x: Vec<TitikX>,
+}
+
+/// `sayProfiles()`. `topo_z` = topoZ aktif; `aktif` = string desain aktif (curR().S, disaring crest/toe/road/floor);
+/// `fin` = string pit final impor (hanya bila permukaan "fin" ikut dan bukan desain aktif — keputusan pemanggil).
+pub fn say_profiles(geo: &Geo, surf: &[Permukaan], topo_z: &dyn Fn(f64, f64) -> f64, aktif: &[StringSayat], fin: &[StringSayat]) -> Sayatan {
+    let n = ((geo.l / 1.0).ceil().max(60.0)).min(1600.0) as usize;
+    let d: Vec<f64> = (0..=n).map(|i| geo.l * i as f64 / n as f64).collect();
+    let mut out = Vec::new();
+    for s in surf {
+        let z = d
+            .iter()
+            .map(|&dd| {
+                let (e, nn) = (geo.a[0] + geo.ux * dd, geo.a[1] + geo.uy * dd);
+                let mut z = grid_z(s.g, e, nn);
+                if !s.topo && z.is_finite() {
+                    let t = topo_z(e, nn);
+                    if t.is_finite() && z > t + 0.05 {
+                        z = f64::NAN;
+                    }
+                }
+                z
+            })
+            .collect();
+        out.push(Profil { id: s.id.clone(), nm: s.nm.clone(), topo: s.topo, z });
+    }
+    let mut x = Vec::new();
+    let mut potong = |ss: &[StringSayat], saring: bool, tipe: Option<&str>| {
+        for s in ss {
+            if saring && !matches!(s.t, "crest" | "toe" | "road" | "floor") {
+                continue;
+            }
+            let p = s.pts;
+            for i in 1..p.len() {
+                let (a, b) = (&p[i - 1], &p[i]);
+                if let Some((dd, u)) = say_x(geo, a, b) {
+                    let z = a[2] + (b[2] - a[2]) * u;
+                    let tz = topo_z(geo.a[0] + geo.ux * dd, geo.a[1] + geo.uy * dd);
+                    if !(tz.is_finite() && z > tz + 0.5) {
+                        x.push(TitikX { d: dd, z, t: tipe.unwrap_or(s.t).to_string() });
+                    }
+                }
+            }
+        }
+    };
+    potong(aktif, true, None);
+    potong(fin, false, Some("crest"));
+    Sayatan { geo: geo.clone(), d, out, x }
+}
+
+/// `sayCsv()`: teks CSV (jarak, E, N, RL per permukaan).
+pub fn say_csv(s: &Sayatan) -> String {
+    let nama = |nm: &str| {
+        let mut r = String::new();
+        let mut run = false;
+        for c in nm.chars() {
+            if matches!(c, ' ' | ',' | ';') {
+                if !run {
+                    r.push('_');
+                }
+                run = true;
+            } else {
+                r.push(c);
+                run = false;
+            }
+        }
+        r
+    };
+    let mut h = vec!["jarak_m".to_string(), "E".into(), "N".into()];
+    h.extend(s.out.iter().map(|q| format!("RL_{}", nama(&q.nm))));
+    let mut rows = vec![h.join(",")];
+    let n = if s.out.is_empty() { 0 } else { s.d.len() };
+    for i in 0..n {
+        let d = s.d[i];
+        let (e, nn) = (s.geo.a[0] + s.geo.ux * d, s.geo.a[1] + s.geo.uy * d);
+        let mut r = vec![to_fixed(d, 2), to_fixed(e, 2), to_fixed(nn, 2)];
+        r.extend(s.out.iter().map(|q| if q.z[i].is_finite() { to_fixed(q.z[i], 2) } else { String::new() }));
+        rows.push(r.join(","));
+    }
+    rows.join("\n")
+}
