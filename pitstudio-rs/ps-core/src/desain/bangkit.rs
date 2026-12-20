@@ -35,6 +35,8 @@ pub(crate) struct BenchK {
     pub sp0: Option<Poli>,
     /// badan jalan bench ini (`b.roads`, sesudah clipRoads)
     pub roads: Vec<super::jalan::Road>,
+    /// `b.join` (staging): RL tempat jalan staging menyambung ke jalan pit final; NaN = tidak ada
+    pub join: f64,
 }
 
 pub(crate) struct Lantai {
@@ -71,6 +73,8 @@ pub(crate) struct Mesin<'a> {
     /// `RDTMP` (a92: putaran jalan bulat) dan `RDINW` (jalan ke dalam sedang dibangun)
     pub rdtmp: std::cell::Cell<bool>,
     pub rdinw: std::cell::Cell<bool>,
+    /// `window.__SMX`: jalan final pinjaman (joinRoads) untuk strSmooth berikutnya — penghalang, tidak diubah
+    pub smx: RefCell<Option<Vec<StrK>>>,
 }
 
 impl<'a> Mesin<'a> {
@@ -84,6 +88,7 @@ impl<'a> Mesin<'a> {
             ta: RefCell::new(HashMap::new()),
             rdtmp: std::cell::Cell::new(false),
             rdinw: std::cell::Cell::new(false),
+            smx: RefCell::new(None),
         }
     }
     pub fn ada_topo(&self) -> bool {
@@ -578,7 +583,7 @@ impl<'a> Mesin<'a> {
             return Langkah { bench: None, next: None, warn, stop: Some("topo") };
         }
         let berm = Self::is_berm(z1, zref, &self.p_b(&p, z1));
-        let bench = BenchK { zt: z0, zc: z1, toe: p0.clone(), crest: crest.clone(), berm, a: p.aa, toe0: None, sp0: None, roads: Vec::new() };
+        let bench = BenchK { zt: z0, zc: z1, toe: p0.clone(), crest: crest.clone(), berm, a: p.aa, toe0: None, sp0: None, roads: Vec::new(), join: f64::NAN };
         let nt = if berm { self.off_s(&crest, 1.0, z1, false, &p) } else { crest };
         Langkah { bench: Some(bench), next: Some((nt, z1)), warn, stop: None }
     }
@@ -689,7 +694,7 @@ impl<'a> Mesin<'a> {
         let zmin = z;
         // jalan ke dalam (rampInward) hanya bila ada jalan
         let b = self.rl_trim(b, &mut warn);
-        self.show_result(b, &floors, warn, zmin, (*base_p).clone())
+        self.show_result(b, &floors, warn, zmin, (*base_p).clone(), None)
     }
     /// `runNew()` cabang dari dasar DENGAN jalan: genUp (a92) → jalan ke dalam (rampInward; gagal → jalan ke luar
     /// dengan peringatan) → rlTrim → showResult
@@ -712,15 +717,12 @@ impl<'a> Mesin<'a> {
             }
         }
         let b = self.rl_trim(b, &mut warn);
-        self.show_result(b, &floors, warn, zmin, (*base_p).clone())
+        self.show_result(b, &floors, warn, zmin, (*base_p).clone(), None)
     }
     /// `runNew()` mode staging dari dasar: `CL = finClamp()`, `startSet(CL)` (lantai dijepit ke pit final + mundur sejauh
     /// proyeksi lereng dari batas tiap RL di atasnya, `__FLCW`), genUp dengan clamp + adopsi jalan final, tanpa rampInward
     fn run_stage(&self, p: Poli, z: f64, zmax: f64, base_p: Poli, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
         use super::jalan::{proj_dist, OpsiBs};
-        if self.k.ron {
-            return Err("belum diport: staging dengan jalan (tahap 10c)".into());
-        }
         let kl = &self.kl;
         let fin = super::batas::Fin::dari_l(self, &self.k.fin_l);
         if fin.lv.is_empty() {
@@ -775,7 +777,8 @@ impl<'a> Mesin<'a> {
         let p0: Poli = Rc::new(pp);
         let floors = vec![Lantai { z, p: p0.clone() }];
         let o = OpsiBs { zref: z, zmax, zmin: f64::NAN, clamp: Some(&jp), inward: false, no_k: false, fin: Some(&fin) };
-        let (r, _) = self.gen_up_a92(p0, z, Vec::new(), &o, &mut |st, _, r| {
+        let ramps = if self.k.ron { self.ramps_init(&base_p) } else { Vec::new() };
+        let (r, _) = self.gen_up_a92(p0, z, ramps, &o, &mut |st, _, r| {
             kait(&Jejak {
                 up: st.up,
                 z: st.z,
@@ -796,7 +799,38 @@ impl<'a> Mesin<'a> {
             warn.insert(0, format!("ℹ {w}"));
         }
         let b = self.rl_trim(r.b, &mut warn);
-        self.show_result(b, &floors, warn, z, (*base_p).clone())
+        self.show_result(b, &floors, warn, z, (*base_p).clone(), Some(&fin))
+    }
+    /// a9 `joinRoads(B)`: potongan string jalan pit final dari RL sambung terendah sampai crest teratas, di dalam crest teratas
+    fn join_roads(&self, b: &[BenchK], fin: &super::batas::Fin) -> Vec<StrK> {
+        let zj = b.iter().filter(|q| q.join.is_finite()).map(|q| q.join).fold(f64::INFINITY, f64::min);
+        if !zj.is_finite() || fin.lv.is_empty() {
+            return Vec::new();
+        }
+        let top = &b[b.len() - 1];
+        self.join_roads_z(zj, &top.crest, top.zc, fin)
+    }
+    pub(crate) fn join_roads_z(&self, zj: f64, crest: &Paths, zc: f64, fin: &super::batas::Fin) -> Vec<StrK> {
+        let rings: Vec<Vec<[f64; 2]>> = crest.iter().filter(|r| c_area(r) > 0.0).map(|r| self.kl.ring_of(r)).collect();
+        let mut out = Vec::new();
+        for s in fin.road_strings() {
+            let mut cur: Vec<[f64; 3]> = Vec::new();
+            for p in s.iter() {
+                let ok = p[2] >= zj - 0.05 && p[2] <= zc + 0.05 && rings.iter().any(|r| klip::in_poly([p[0], p[1]], r));
+                if ok {
+                    cur.push(*p);
+                } else {
+                    if cur.len() > 1 {
+                        out.push(StrK::new("road", cur[0][2], std::mem::take(&mut cur)));
+                    }
+                    cur.clear();
+                }
+            }
+            if cur.len() > 1 {
+                out.push(StrK::new("road", cur[0][2], cur));
+            }
+        }
+        out
     }
     /// `rlTrim(B,warn)` satu area: bench di atas RL atas dibuang
     fn rl_trim(&self, b: Vec<BenchK>, warn: &mut Vec<String>) -> Vec<BenchK> {
@@ -812,10 +846,15 @@ impl<'a> Mesin<'a> {
         out
     }
     /// `showResult` sampai string, tapak & peringatan
-    fn show_result(&self, mut b: Vec<BenchK>, floors: &[Lantai], warn: Vec<String>, zmin: f64, base_p: Paths) -> Result<Hasil, String> {
+    fn show_result(&self, mut b: Vec<BenchK>, floors: &[Lantai], mut warn: Vec<String>, zmin: f64, base_p: Paths, fin: Option<&super::batas::Fin>) -> Result<Hasil, String> {
         b.sort_by(|x, y| x.zt.partial_cmp(&y.zt).unwrap_or(std::cmp::Ordering::Equal));
         if b.is_empty() {
             return Err(warn.first().cloned().unwrap_or_else(|| "tidak ada bench yang terbentuk".into()));
+        }
+        // staging: jalan final pinjaman (joinRoads) — ikut tampil/ekspor & jadi penghalang strSmooth, tidak ikut triangulasi
+        let jr = fin.map(|f| self.join_roads(&b, f)).unwrap_or_default();
+        if fin.is_some() {
+            *self.smx.borrow_mut() = Some(jr.clone());
         }
         let mut s0: Vec<StrK> = string::bench_strings(self, &mut b, floors);
         let mut foot = string::foot_of(self, &s0);
@@ -827,9 +866,17 @@ impl<'a> Mesin<'a> {
                 crate::permukaan_pit::surf_of(s.iter().map(|q| (q.t, q.pts.as_slice())), f, 0.0, self.k.base.mode == "topo", self.ada_topo(), &tz, self.k.o).ok()
             };
             surf = sf(&s0, &foot);
+            let n0 = s0.len();
+            s0.extend(jr.iter().cloned());
             let (_, log) = super::sahkan::sm_verify(self, &mut s0, &mut foot, &mut surf, &sf);
+            s0.truncate(n0);
             smv = log;
         }
+        if !jr.is_empty() {
+            let zj = b.iter().filter(|q| q.join.is_finite()).map(|q| q.join).fold(f64::INFINITY, f64::min);
+            warn.push(format!("Jalan staging menyambung ke jalan pit final mulai RL {} ({} potong string jalan final dipakai).", klip::f1(zj), jr.len()));
+        }
+        s0.extend(jr);
         let zmin = zmin.min(b[0].zt);
         Ok(Hasil {
             base_p,

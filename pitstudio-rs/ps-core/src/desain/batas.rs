@@ -743,3 +743,11 @@ pub fn uji_adopsi(k: &super::Konteks, l: &[Vec<[f64; 3]>], calls: &[(Paths, f64,
     let f = Fin::dari_l(&m, l);
     calls.iter().map(|(p, z0, z1, pc)| f.road_adopt(&m, p, *z0, *z1, pc.as_ref())).collect()
 }
+
+/// uji paritas a9 `joinRoads`: per varian (RL sambung, crest teratas, RL crest) → potongan string jalan final (z, titik)
+pub fn uji_join_roads(k: &super::Konteks, l: &[Vec<[f64; 3]>], var: &[(f64, Paths, f64)]) -> Vec<Vec<(f64, Vec<[f64; 3]>)>> {
+    let op = super::Opsi::default();
+    let m = Mesin::new(k, &op);
+    let f = Fin::dari_l(&m, l);
+    var.iter().map(|(zj, cr, zc)| m.join_roads_z(*zj, cr, *zc, &f).into_iter().map(|s| (s.z, s.pts)).collect()).collect()
+}

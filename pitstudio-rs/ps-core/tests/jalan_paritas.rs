@@ -68,6 +68,7 @@ fn ramp(v: &Value) -> Ramp {
         legs: v["_legs"].as_u64().map(|x| x as usize),
         sbp: v["_sbp"].as_array().map(|_| pts3(&v["_sbp"])),
         alt: v["_alt"].as_i64().map(|x| x as i32),
+        joined: f(&v["joined"]),
     }
 }
 fn same(a: f64, b: f64) -> bool {

@@ -77,10 +77,13 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
 3. **Tahap 10 — staging**: 10a (FIN) dan 10b (run staging tanpa jalan, sg_0) selesai: `Konteks::dari_pit(&pj)?.staging()?`
    (bentuk awal = `pj.stg`, isian RL atas `stg.zmax`, jarak tangkap `pj.snap`), `Mesin::run_stage`. Kunci:
    `data/stage/ekspor_stage.js` (stg.pit.json + fin_k) dan `ekspor_stage_run.js` (sg_k: sg_0 rOn mati, sg_1 rOn hidup,
-   log fa/bs/ss/gu + varian sintetis `fav` untuk cabang `prevC`). Berikutnya 10c = sg_1 (staging dengan jalan: FA_ bersama
-   ramp di benchStep ±a9:405-470 & 660-685, `b.join`/joinRoads, finRoads canJoin, stgRamps, a92). Jalur yang belum diport
+   log fa/bs/ss/gu + varian sintetis `fav` untuk cabang `prevC` dan `jrv` untuk joinRoads). 10c (sg_1, staging dengan
+   jalan) selesai: blok "jalan naik bertemu jalan final" (a9 ±670-685), `b.join`, joinRoads + `__SMX`. Catatan: okf/LIM/
+   canJoin di legsFor hanya jalur `o.oldRamp` (Desain baru memakai downRamp) → tidak diport. Berikutnya: mode top/topo
+   staging (genDown dengan adopsi saat turun, planToFinRoad), a11 auto, a12 plan (`__BOXY`), a13, a14, a54/a55. Jalur yang belum diport
    mengembalikan `Err("belum diport: …")`, bukan hasil yang salah. Mutan setara yang lolos (data tak menyentuhnya): okp/cap
-   untuk jalan final (out selalu kosong), `q.fin` di roadStubs (sg_0 tanpa jalan non-final), batas 60 m startSet.
+   untuk jalan final (out selalu kosong), `q.fin` di roadStubs (sg_0 tanpa jalan non-final), batas 60 m startSet,
+   jarak sambung 2W→W (ujung jalan staging jauh di dalam badan jalan final), filter lubang crest joinRoads.
 4. Tahap 12–17 sesuai `MIGRASI.md`; i18n ikut tiap tahap (`ps-app/src/kamus.tsv`, 4 kolom ID/EN/ES/SU).
 5. Setelah semua: uji menyeluruh di Windows, merge ke `main` mengikuti `CLAUDE.md` (fetch, `gh run list`, `[lompat]`,
    `kemas_rilis.py --cek`), Release memuat `Pit-Studio-Native-Portabel-<versi>.zip`.

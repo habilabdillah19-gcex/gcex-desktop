@@ -132,10 +132,20 @@ fn adopsi_jalan_final_per_panggilan() {
 /// run staging dari dasar tanpa jalan (sg_0): startSet(CL) + genUp jepit + adopsi jalan final → bench, string akhir, peringatan
 #[test]
 fn staging_tanpa_jalan_sama_dengan_html() {
+    staging_sama("sg_0", false);
+}
+
+/// run staging dari dasar DENGAN jalan (sg_1): jalan staging naik lalu menyambung ke jalan pit final (b.join, joinRoads)
+#[test]
+fn staging_dengan_jalan_sama_dengan_html() {
+    staging_sama("sg_1", true);
+}
+
+fn staging_sama(v: &str, ron: bool) {
     let pj = umum::json("stage/stg.pit.json");
-    let d = &umum::json("stage/sg_k.json")["sg_0"];
+    let d = &umum::json("stage/sg_k.json")[v];
     let mut k = Konteks::dari_pit(&pj).expect("konteks").staging().expect("staging");
-    k.ron = false;
+    k.ron = ron;
     // per benchStep: masukan st (z, P, FC) dan hasil (stop, crest, toe, next.P, next.FC, warn)
     let hl: Vec<&Value> = d["log"].as_array().unwrap().iter().filter(|x| x["k"] == "bs").collect();
     let mut e = Vec::new();
@@ -212,4 +222,24 @@ fn staging_tanpa_jalan_sama_dengan_html() {
         }
     }
     assert!(e.is_empty(), "{} beda:\n{}", e.len(), e.iter().take(30).cloned().collect::<Vec<_>>().join("\n"));
+}
+
+/// a9 `joinRoads` dengan varian sintetis (RL sambung 250/270/290 × crest teratas dikecilkan 0/80/150 m)
+#[test]
+fn join_roads_varian() {
+    let pj = umum::json("stage/stg.pit.json");
+    let d = umum::json("stage/sg_k.json");
+    let k = Konteks::dari_pit(&pj).expect("konteks").staging().expect("staging");
+    let jv = d["sg_1"]["jrv"].as_array().unwrap();
+    let var: Vec<(f64, Paths, f64)> = jv.iter().map(|x| (x["zj"].as_f64().unwrap(), paths(&x["crest"]), x["zc"].as_f64().unwrap())).collect();
+    let got = batas::uji_join_roads(&k, &l_fin(&pj), &var);
+    let mut e = Vec::new();
+    for (g, h) in got.iter().zip(jv) {
+        let hr: Vec<(f64, Vec<[f64; 3]>)> = h["r"].as_array().unwrap().iter().map(|s| (s["z"].as_f64().unwrap(), p3s(&serde_json::json!([s["pts"]]))[0].clone())).collect();
+        if *g != hr {
+            e.push(format!("RL sambung {} crest {} cincin: {} vs {} potong", h["zj"], var.len(), g.len(), hr.len()));
+        }
+    }
+    assert_eq!(got.len(), 9);
+    assert!(e.is_empty(), "{}", e.join("\n"));
 }

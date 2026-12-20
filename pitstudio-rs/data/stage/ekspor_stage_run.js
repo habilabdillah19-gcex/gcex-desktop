@@ -25,6 +25,10 @@ const {chromium}=require('playwright'),fs=require('fs'),zlib=require('zlib');
    const fav=[];if(!${ron})for(let i=0;i<raw.length;i++){const q=raw[i],pc=i>0&&raw[i-1].r?raw[i-1].r.C:null;
     for(const d of [6,14]){const P2=cOff(q.P,-d);if(!P2.length)continue;for(const c of (pc?[null,pc]:[null])){const r=_fa(P2,q.z0,q.z1,true,c);
      fav.push({P:C(P2),z0:q.z0,z1:q.z1,prevC:C(c),r:r?{C:C(r.C),strs:ser(r.strs),lo:ser(r.lo),lo2:ser(r.lo2),dirv:ser(r.dirv),hi:ser(r.hi)}:null});}}}
-   return {MODE,log,B:hasilB(X.B),S:X.S.map(s=>ser(s)),foot:X.foot,warn:X.warn,hits:[...(FIN.hits||[])],fav};})()`);
+   /* varian sintetis joinRoads (hanya sg_1): RL sambung 250/270/290, crest teratas dikecilkan 0/80/150 m */
+   const jrv=[];if(${ron}){const B0=X.B,top=B0[B0.length-1];for(const zj of [250,270,290])for(const d of [0,80,150]){const cr=d?cOff(top.crest,-d):top.crest;
+    const B1=B0.map((b,i)=>Object.assign({},b,{join:i===0?zj:undefined},i===B0.length-1?{crest:cr}:{}));const r=joinRoads(B1);window.__SMX=null;
+    jrv.push({zj,crest:C(cr),zc:top.zc,r:r.map(s=>({z:s.z,pts:s.pts}))});}}
+   return {MODE,log,jrv,B:hasilB(X.B),S:X.S.map(s=>ser(s)),foot:X.foot,warn:X.warn,hits:[...(FIN.hits||[])],fav};})()`);
   const r=R[nm];const n={};for(const e of r.log)n[e.k]=(n[e.k]||0)+1;console.log(nm,r.MODE,'B',r.B.length,'S',r.S.length,JSON.stringify(n),'fav',r.fav.length,r.fav.filter(x=>x.r).length);}
  const s=JSON.stringify(R);fs.writeFileSync(out,zlib.gzipSync(s,{level:9}));console.log('byte',s.length,errs.filter(e=>!/GL Driver/.test(e)).join('\n')||'tanpa galat');await b.close();})();

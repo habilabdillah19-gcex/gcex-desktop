@@ -325,7 +325,16 @@ pub(crate) fn bench_strings_k(m: &Mesin, b0: &mut [BenchK], floors: &[Lantai], k
     let mut s = bench_strings0(m, b0, floors);
     kait("dasar", &s);
     if !m.op.no_sms {
-        super::halus::str_smooth(m, &mut s);
+        let ex = m.smx.borrow_mut().take().unwrap_or_default();
+        if ex.is_empty() {
+            super::halus::str_smooth(m, &mut s);
+        } else {
+            // strSmooth(S0, EX): EX ikut sebagai penghalang & titik sambung, tidak diubah
+            let n = s.len();
+            s.extend(ex);
+            super::halus::str_smooth(m, &mut s);
+            s.truncate(n);
+        }
     }
     kait("sm", &s);
     if !m.op.no_dw {

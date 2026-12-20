@@ -58,6 +58,8 @@ pub struct Ramp {
     pub legs: Option<usize>,
     pub sbp: Option<Vec<P3>>,
     pub alt: Option<i32>,
+    /// `rm.joined`: RL tempat jalan staging menyambung ke jalan pit final (on = false sesudahnya); NaN = tidak
+    pub joined: f64,
 }
 
 impl Ramp {
@@ -97,6 +99,7 @@ impl Ramp {
             legs: None,
             sbp: None,
             alt: None,
+            joined: f64::NAN,
         }
     }
     /// `rm.run || 0`
@@ -1455,9 +1458,6 @@ impl<'a> Mesin<'a> {
                 roads.push(Road { inn: q.clone(), out: Vec::new(), tag: None, fin: true });
             }
             warn.push(format!("Jalan pit final dipakai apa adanya (jarak < {} m dari staging) mulai RL {}.", self.k.snap_teks, klip::f1(z1)));
-            if ramps.iter().any(|r| r.on) {
-                return Err("belum diport: jalan staging bersama jalan pit final yang diadopsi (tahap 10c)".into());
-            }
             if !up {
                 return Err("belum diport: adopsi jalan pit final saat turun (staging atas → bawah)".into());
             }
@@ -1489,6 +1489,21 @@ impl<'a> Mesin<'a> {
             nr.push(d.rm);
             warn.extend(d.warn);
         }
+        // jalan staging yang naik bertemu badan jalan final yang diadopsi → berhenti (tersambung ke jalan final)
+        let mut join_z = 1e9f64;
+        if let (Some(fa), true) = (fa.as_ref(), up) {
+            let w = self.ramp_wg().0;
+            let cz = kl.c_off(&fa.c, 2.0 * w);
+            for rm in nr.iter_mut() {
+                let Some(e) = rm.pt.filter(|_| rm.on) else { continue };
+                let kotak = vec![kl.to_c(&[[e[0] - 1.0, e[1] - 1.0], [e[0] + 1.0, e[1] - 1.0], [e[0] + 1.0, e[1] + 1.0], [e[0] - 1.0, e[1] + 1.0]])];
+                if !kl.c_inter(&cz, &kotak).is_empty() {
+                    rm.on = false;
+                    rm.joined = z0;
+                    join_z = join_z.min(z0);
+                }
+            }
+        }
         let psm = {
             let v = self.k.num("psm");
             if v.is_nan() { 0.0 } else { v }
@@ -1514,7 +1529,8 @@ impl<'a> Mesin<'a> {
             {
                 nt = cl(&nt, z1, true);
             }
-            let bench = BenchK { zt: z0, zc: z1, toe: st.p.clone(), crest, berm, a: p.aa, toe0: None, sp0: None, roads: rd };
+            let join = if join_z < 1e9 { join_z } else { f64::NAN };
+            let bench = BenchK { zt: z0, zc: z1, toe: st.p.clone(), crest, berm, a: p.aa, toe0: None, sp0: None, roads: rd, join };
             let fc = fa.map(|x| Rc::new(x.c));
             Ok(HasilBs { bench: Some(bench), next: Some(St { up, p: nt, z: z1, k: None, fc }), ramps: nr, warn, stop: None })
         } else {
@@ -1575,7 +1591,7 @@ impl<'a> Mesin<'a> {
             if nc.is_empty() || (f > 0.0 && kl.c_off(&nc, -f / 2.0 + 0.01).is_empty()) || nc.iter().fold(0.0, |s, r| s + jmax(0.0, c_area(r))) < fa {
                 stop = Some("lantai");
             }
-            let bench = BenchK { zt: z0, zc: z1, toe: toe.clone(), crest: st.p.clone(), berm, a: p.aa, toe0: None, sp0: None, roads: rd };
+            let bench = BenchK { zt: z0, zc: z1, toe: toe.clone(), crest: st.p.clone(), berm, a: p.aa, toe0: None, sp0: None, roads: rd, join: f64::NAN };
             Ok(HasilBs { bench: Some(bench), next: Some(St { up, p: nc, z: z0, k: Some(Rc::new(kn)), fc: None }), ramps: nr, warn, stop })
         }
     }
