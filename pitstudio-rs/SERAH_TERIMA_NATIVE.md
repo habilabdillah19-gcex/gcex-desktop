@@ -80,7 +80,13 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
    jalan); uji `tests/top_paritas.rs`. Mutan setara yang lolos: cabang berm `toe0` (`isBerm(z,z)` selalu false, di HTML
    juga), `zmin` (showResult mengambil min dengan bench terbawah), ambang 0,3 kedua smBelow, celah ≤ 1,5 m roadCheck (tidak
    dihitung switchback/putus), filter `out.length` (hanya jalan fin). `roadCheck.zj` (lompatan jalan) dan `landing`
-   belum: zj hanya dipakai pembungkus FOLD a11 mode topo. Staging mode top masih `Err` (10d).
+   belum: zj hanya dipakai pembungkus FOLD a11 mode topo. 10d-1 **staging mode top selesai**: `run_top` dengan CL (genDown &
+   genUp dijepit finClamp, adopsi jalan final FA_ saat TURUN: crest = tidy(crest ∪ FA_.C), `b.fa` → nestFix a5, nestFix a27
+   dan dnest a27 tidak menjepit crest bench itu; jalan staging diteruskan dari ujung bawah jalan final (lo/lo2, arah dari
+   dirv) + peringatan "tidak bertemu ujung atas jalan pit final" (`rm.miss`), joinRoads/__SMX di showResult). Kunci
+   `data/stage/stg_top_k.json.gz` (`ekspor_stg_top.js`, 11 skenario), uji `tests/stg_top_paritas.rs`. Mutan cabang lanjutan
+   jalan sesudah adopsi turun (pt2/dir/band/first/ref) lolos di kunci ini — jalan di skenario top tidak berlanjut sesudah
+   adopsi; diuji di staging topo (10d-2).
    8e-2 **mode Batas topo (`base.mode = "topo"`, tanpa staging) selesai**: `desain/topo.rs` (makeProj → `Proyeksi`
    + `proj_at` dengan cache per cm, topoStart), `o.proj` di benchStep turun (bagian crest yang di RL crest masih udara
    mengikuti proyeksi batas), pintu masuk otomatis (areaStart bibir terendah + autoLip di downRamp, cincin terluas),

@@ -45,6 +45,9 @@ pub struct Ramp {
     pub run: f64,
     pub ref_: Option<P2>,
     pub band_all: Option<Paths>,
+    /// `rm.miss` (staging turun: jalan tidak bertemu ujung atas jalan final, m) dan `rm.adoptFin` (RL adopsi jalan final)
+    pub miss: f64,
+    pub adopt_fin: f64,
     pub band: Option<Paths>,
     /// `pt2` (ujung tepi luar jalan sebelumnya; dari downRamp berupa [x,y,z])
     pub pt2: Option<Vec<f64>>,
@@ -87,6 +90,8 @@ impl Ramp {
             run: f64::NAN,
             ref_: None,
             band_all: None,
+            miss: 0.0,
+            adopt_fin: f64::NAN,
             band: None,
             pt2: None,
             sb_prev: false,
@@ -1611,19 +1616,87 @@ impl<'a> Mesin<'a> {
             (Some(_), Some(f)) => f.road_adopt(self, &st.p, z0, z1, st.fc.as_deref()),
             _ => None,
         };
+        let fa_c: Option<Paths> = fa.as_ref().map(|f| f.c.clone());
         if let Some(fa) = fa.as_ref() {
             add.extend(orient_all(&fa.c));
             for q in &fa.strs {
                 roads.push(Road { inn: q.clone(), out: Vec::new(), tag: None, fin: true });
             }
             warn.push(format!("Jalan pit final dipakai apa adanya (jarak < {} m dari staging) mulai RL {}.", self.k.snap_teks, klip::f1(z1)));
-            if !up {
-                return Err("belum diport: adopsi jalan pit final saat turun (staging atas → bawah)".into());
-            }
         }
         for rm in ramps {
             if !rm.on || (rm.z0.is_finite() && rm.z0 > z + 0.01) {
                 nr.push(rm.clone());
+                continue;
+            }
+            if let Some(fa) = fa.as_ref().filter(|f| !up && f.lo.is_some() && !rm.ended) {
+                let mut rm = rm.clone();
+                if st.fc.is_none()
+                    && let Some(hi) = fa.hi
+                {
+                    let mut bad = 0.0;
+                    if rm.act && rm.pt.is_some() {
+                        let pt = rm.pt.unwrap();
+                        let dj = hypot(pt[0] - hi[0], pt[1] - hi[1]);
+                        if dj > 2.0 * w {
+                            bad = dj;
+                            warn.push(format!(
+                                "⚠ Jalan {} (RL {}) tidak bertemu ujung atas jalan pit final — terpisah {} m. Balik arah jalan atau tarik pintu masuk ke arah jalan final.",
+                                rm.nm,
+                                klip::f1(z1),
+                                klip::f1(dj)
+                            ));
+                        }
+                    } else if !rm.act && self.ada_topo() {
+                        // jalan staging belum mulai: jalan final hanya bisa jadi akses bila ujung atasnya sudah di permukaan
+                        let th = self.topo_z(hi[0], hi[1]);
+                        if th.is_finite() && th > hi[2] + 1.5 {
+                            bad = th - hi[2];
+                            warn.push(format!(
+                                "⚠ Jalan {} tidak bertemu ujung atas jalan pit final — ujung atas jalan final di dalam staging (RL {}) masih {} m di bawah permukaan.",
+                                rm.nm,
+                                klip::f1(hi[2]),
+                                klip::f1(bad)
+                            ));
+                        }
+                    }
+                    rm.miss = bad;
+                }
+                // bench ini memakai jalan final → jalan staging diteruskan dari ujung bawah jalan final
+                let lo = fa.lo.unwrap();
+                let (mut wp, mut o2) = (lo, fa.lo2);
+                let pn = &st.p;
+                if let Some(lo2) = fa.lo2
+                    && let (Some(rn), Some(rmm)) = (self.ring_for(pn, [lo[0], lo[1]]), self.ring_for(pn, [lo2[0], lo2[1]]))
+                {
+                    let din = (if in_poly([lo[0], lo[1]], &rn.r) { 1.0 } else { -1.0 }) * rn.nd;
+                    let dm = (if in_poly([lo2[0], lo2[1]], &rmm.r) { 1.0 } else { -1.0 }) * rmm.nd;
+                    if dm < din {
+                        wp = lo2;
+                        o2 = Some(lo);
+                    }
+                }
+                let mut dir = rm.dir;
+                if let (Some(rw), Some(dv)) = (self.ring_for(pn, [wp[0], wp[1]]), fa.dirv) {
+                    let tg = tan_at(&rw.r, &rw.c, rw.s, 4.0);
+                    dir = if tg[0] * dv[0] + tg[1] * dv[1] >= 0.0 { 1.0 } else { -1.0 };
+                }
+                rm.act = true;
+                rm.first = Some(false);
+                rm.straight = rm.straight || rm.free;
+                rm.free = false;
+                rm.pt = Some([wp[0], wp[1]]);
+                rm.pt2 = o2.map(|q| vec![q[0], q[1]]);
+                rm.dir = dir;
+                rm.ref_ = None;
+                rm.run = 0.0;
+                rm.band = Some(fa.c.clone());
+                rm.band_all = Some(match rm.band_all.as_ref().filter(|b| !b.is_empty()) {
+                    Some(b) => kl.c_union(b, &fa.c),
+                    None => fa.c.clone(),
+                });
+                rm.adopt_fin = z0;
+                nr.push(rm);
                 continue;
             }
             let mut rmx;
@@ -1689,7 +1762,7 @@ impl<'a> Mesin<'a> {
                 nt = cl(&nt, z1, true);
             }
             let join = if join_z < 1e9 { join_z } else { f64::NAN };
-            let bench = BenchK { zt: z0, zc: z1, toe: st.p.clone(), crest, berm, a: p.aa, toe0: None, sp0: None, roads: rd, join };
+            let bench = BenchK { zt: z0, zc: z1, toe: st.p.clone(), crest, berm, a: p.aa, toe0: None, sp0: None, roads: rd, join, fa: false };
             let fc = fa.map(|x| Rc::new(x.c));
             Ok(HasilBs { bench: Some(bench), next: Some(St { up, p: nt, z: z1, k: None, fc }), ramps: nr, warn, stop: None })
         } else {
@@ -1765,8 +1838,12 @@ impl<'a> Mesin<'a> {
             if nc.is_empty() || (f > 0.0 && kl.c_off(&nc, -f / 2.0 + 0.01).is_empty()) || nc.iter().fold(0.0, |s, r| s + jmax(0.0, c_area(r))) < fa {
                 stop = Some("lantai");
             }
-            let bench = BenchK { zt: z0, zc: z1, toe: toe.clone(), crest: st.p.clone(), berm, a: p.aa, toe0: None, sp0: None, roads: rd, join: f64::NAN };
-            Ok(HasilBs { bench: Some(bench), next: Some(St { up, p: nc, z: z0, k: Some(Rc::new(kn)), fc: None }), ramps: nr, warn, stop })
+            let crest = match fa_c.as_ref() {
+                Some(c) => self.tidy(&Rc::new(kl.c_union(&st.p, &orient_all(c)))),
+                None => st.p.clone(),
+            };
+            let bench = BenchK { zt: z0, zc: z1, toe: toe.clone(), crest, berm, a: p.aa, toe0: None, sp0: None, roads: rd, join: f64::NAN, fa: fa_c.is_some() };
+            Ok(HasilBs { bench: Some(bench), next: Some(St { up, p: nc, z: z0, k: Some(Rc::new(kn)), fc: fa_c.map(Rc::new) }), ramps: nr, warn, stop })
         }
     }
 
@@ -1780,7 +1857,7 @@ impl<'a> Mesin<'a> {
         let kl = &self.kl;
         let ar = |q: &Paths| q.iter().fold(0.0, |t, x| t + c_area(x).abs());
         for li in 0..r.b.len() {
-            if r.b[li].crest.is_empty() {
+            if r.b[li].crest.is_empty() || r.b[li].fa {
                 continue;
             }
             let zc = r.b[li].zc;

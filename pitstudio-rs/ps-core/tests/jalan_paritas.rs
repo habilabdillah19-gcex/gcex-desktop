@@ -56,6 +56,8 @@ fn ramp(v: &Value) -> Ramp {
         run: f(&v["run"]),
         ref_: p2(&v["ref"]),
         band_all: opt_paths(&v["bandAll"]),
+        miss: 0.0,
+        adopt_fin: f64::NAN,
         band: opt_paths(&v["band"]),
         pt2: v["pt2"].as_array().map(|a| a.iter().map(f).collect()),
         sb_prev: b(&v["sbPrev"]),

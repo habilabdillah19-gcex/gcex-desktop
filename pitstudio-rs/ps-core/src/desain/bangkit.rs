@@ -37,6 +37,8 @@ pub(crate) struct BenchK {
     pub roads: Vec<super::jalan::Road>,
     /// `b.join` (staging): RL tempat jalan staging menyambung ke jalan pit final; NaN = tidak ada
     pub join: f64,
+    /// `b.fa` (staging turun): bench memakai jalan pit final (dnest a27 tidak menjepit crest-nya)
+    pub fa: bool,
 }
 
 pub(crate) struct Lantai {
@@ -602,7 +604,7 @@ impl<'a> Mesin<'a> {
             return Langkah { bench: None, next: None, warn, stop: Some("topo") };
         }
         let berm = Self::is_berm(z1, zref, &self.p_b(&p, z1));
-        let bench = BenchK { zt: z0, zc: z1, toe: p0.clone(), crest: crest.clone(), berm, a: p.aa, toe0: None, sp0: None, roads: Vec::new(), join: f64::NAN };
+        let bench = BenchK { zt: z0, zc: z1, toe: p0.clone(), crest: crest.clone(), berm, a: p.aa, toe0: None, sp0: None, roads: Vec::new(), join: f64::NAN, fa: false };
         let nt = if berm { self.off_s(&crest, 1.0, z1, false, &p) } else { crest };
         Langkah { bench: Some(bench), next: Some((nt, z1)), warn, stop: None }
     }
@@ -849,12 +851,22 @@ impl<'a> Mesin<'a> {
     /// lebih tinggi dari RL crest, bench di atasnya dibuat naik (genUp tanpa jalan)
     fn run_top(&self, base_p: Poli, zmax: f64, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
         use super::jalan::OpsiBs;
-        if self.k.stage {
-            return Err("belum diport: staging mode puncak pit (10d)".into());
-        }
+        // staging: CL = finClamp() (genDown & genUp dijepit ke pit final, adopsi jalan final FA_)
+        let fin = if self.k.stage {
+            let f = super::batas::Fin::dari_l(self, &self.k.fin_l);
+            if f.lv.is_empty() {
+                return Err("belum diport: staging tanpa batas pit final".into());
+            }
+            Some(f)
+        } else {
+            None
+        };
+        let snap = self.k.snap;
+        let jpf = |q: &Poli, zz: f64, toe: bool| -> Poli { Rc::new(fin.as_ref().unwrap().clamp(self, snap, q, zz, if toe { "T" } else { "C" })) };
+        let jp: Option<super::jalan::Jepit> = if fin.is_some() { Some(&jpf) } else { None };
         let z = self.k.base.z;
         let ramps = if self.k.ron { self.ramps_init(&base_p) } else { Vec::new() };
-        let o = OpsiBs { zref: z, zmax: f64::NAN, zmin: self.a_bot(), clamp: None, inward: false, no_k: false, fin: None, proj: None };
+        let o = OpsiBs { zref: z, zmax: f64::NAN, zmin: self.a_bot(), clamp: jp, inward: false, no_k: false, fin: fin.as_ref(), proj: None };
         let (d, _) = self.gen_down_a92(base_p.clone(), z, ramps, &o, &mut |st, _, r| kait(&jejak_bs(st, r)))?;
         let mut b: Vec<BenchK> = d.b.into_iter().rev().collect();
         let mut warn = d.warn;
@@ -875,13 +887,13 @@ impl<'a> Mesin<'a> {
         if need {
             let p = self.prm_at(z + 0.01);
             let toe0 = if Mesin::is_berm(z, z, &p) { Rc::new(self.kl.c_off(&base_p, p.b)) } else { base_p.clone() };
-            let ou = OpsiBs { zref: z, zmax, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None, proj: None };
+            let ou = OpsiBs { zref: z, zmax, zmin: f64::NAN, clamp: jp, inward: false, no_k: false, fin: fin.as_ref(), proj: None };
             let (u, _) = self.gen_up_a92(toe0, z, Vec::new(), &ou, &mut |st, _, r| kait(&jejak_bs(st, r)))?;
             b.extend(u.b);
             warn.extend(u.warn);
         }
         let b = self.rl_trim(b, &mut warn);
-        self.show_result(b, &floors, warn, zmin, (*base_p).clone(), None)
+        self.show_result(b, &floors, warn, zmin, (*base_p).clone(), fin.as_ref())
     }
     /// `roadAir(B)` → (n, air): titik tengah badan jalan (bukan jalan final) yang > 1 m di atas topografi
     fn road_air(&self, b: &[BenchK]) -> (usize, usize) {
