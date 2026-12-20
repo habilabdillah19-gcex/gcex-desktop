@@ -22,6 +22,7 @@ use serde_json::Value;
 use std::rc::Rc;
 
 mod bangkit;
+pub mod batas;
 pub mod jalan;
 mod halus;
 pub mod ketat;
