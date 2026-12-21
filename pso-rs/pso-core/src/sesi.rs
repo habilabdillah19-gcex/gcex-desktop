@@ -212,6 +212,13 @@ impl Sesi {
         dtms.iter().map(|d| read_dtm(&d.1, &d.0, &strs, true)).collect()
     }
 
+    /// Wireframe GC / EXP termuat (untuk tampilan 3D): (jenis, solid). Berkas yang tidak terbaca dilewati.
+    pub fn wireframe(&self) -> Vec<(&'static str, Solid)> {
+        let mut o = vec![];
+        for (id, j) in [("wfGC", "GC"), ("wfEXP", "EXP")] { if let Ok(v) = self.muat_solid(id, j) { o.extend(v.into_iter().map(|x| (j, x))); } }
+        o
+    }
+
     pub fn bangun_model(&mut self, progres: &dyn Fn(&str, f64)) -> Result<(), String> {
         let p = self.n();
         let sumber = p.s("sumber");

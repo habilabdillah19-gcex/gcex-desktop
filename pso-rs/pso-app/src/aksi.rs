@@ -243,7 +243,7 @@ impl App {
         for (n, k) in [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7].into_iter().enumerate() {
             if ctx.input_mut(|i| i.consume_key(ctrl, k)) { self.vp = [Vp::Bagi, Vp::Peta, Vp::Penampang, Vp::Grafik, Vp::Log, Vp::D3, Vp::Sens][n]; }
         }
-        if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+        if self.demo.is_none() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             if self.digit.is_some() || self.alat != AlatPeta::Geser { self.digit = None; self.alat = AlatPeta::Geser; self.seret_rect = None; self.catat_status("Digitasi poligon dibatalkan.", Jenis::Info); }
             else if self.presentasi && self.demo.is_none() { self.presentasi = false; }
             else if self.dialog.is_some() { self.dialog = None; }

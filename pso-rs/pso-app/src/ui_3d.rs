@@ -6,6 +6,24 @@ use pso_core::ekspor::permukaan_shell;
 
 pub struct Cache3;
 
+/// Rusuk wireframe: (GC?, pasangan titik [a,b,a,b,...]).
+pub type Rusuk = std::sync::Arc<Vec<(bool, Vec<[f64; 3]>)>>;
+/// Batas rusuk per jenis agar 3D tetap ringan (wireframe besar ditipiskan merata).
+pub const RUSUK_MAKS: usize = 60_000;
+
+/// Rusuk unik dari segitiga solid.
+pub fn rusuk_solid(v: &[f64], t: &[u32]) -> Vec<[f64; 3]> {
+    let mut lihat = std::collections::HashSet::new();
+    let mut o = vec![];
+    for tr in t.chunks_exact(3) {
+        for (a, b) in [(tr[0], tr[1]), (tr[1], tr[2]), (tr[2], tr[0])] {
+            let k = (a.min(b), a.max(b));
+            if lihat.insert(k) { let (a, b) = (a as usize * 3, b as usize * 3); if b + 2 < v.len() && a + 2 < v.len() { o.push([v[a], v[a + 1], v[a + 2]]); o.push([v[b], v[b + 1], v[b + 2]]); } }
+        }
+    }
+    o
+}
+
 pub struct Kamera { pub kanan: [f64; 3], pub atas: [f64; 3], pub maju: [f64; 3], pub pusat: [f64; 3], pub skala: f64, pub c: Pos2 }
 impl Kamera {
     /// Titik dunia (sudah dinormalisasi) → (x layar, y layar, kedalaman).
@@ -25,6 +43,22 @@ pub fn buat_kamera(k: &Kam3, c: Pos2, ukuran: f32, skala_model: f64) -> Kamera {
 }
 
 impl App {
+    /// Rusuk wireframe GC / EXP dari berkas termuat (di-cache menurut nama & ukuran berkas).
+    pub fn rusuk_wireframe(&self, ctx: &egui::Context) -> Rusuk {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        for id in ["wfGC", "wfEXP"] { if let Some(b) = self.s.berkas.get(id) { for f in &b.files { (id, &f.0, f.1.len()).hash(&mut h); } } }
+        let kunci = h.finish();
+        let id = egui::Id::new("rusuk_wf");
+        if let Some((k, r)) = ctx.data_mut(|d| d.get_temp::<(u64, Rusuk)>(id)) { if k == kunci { return r; } }
+        let mut gc = vec![]; let mut ex = vec![];
+        for (j, s) in self.s.wireframe() { let r = rusuk_solid(&s.v, &s.t); if j == "GC" { gc.extend(r); } else { ex.extend(r); } }
+        let tipis = |v: Vec<[f64; 3]>| -> Vec<[f64; 3]> { let n = v.len() / 2; if n <= RUSUK_MAKS { return v; } let st = n.div_ceil(RUSUK_MAKS); v.chunks_exact(2).step_by(st).flatten().copied().collect() };
+        let r: Rusuk = std::sync::Arc::new([(true, tipis(gc)), (false, tipis(ex))].into_iter().filter(|x| !x.1.is_empty()).collect());
+        ctx.data_mut(|d| d.insert_temp(id, (kunci, r.clone())));
+        r
+    }
+
     pub fn tampil_3d(&mut self, ui: &mut egui::Ui, rect: Rect) {
         let kv_ = self.kv();
         ui.painter().rect_filled(rect, 0.0, kv_.latar);
@@ -116,7 +150,22 @@ impl App {
             pts.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
             for (_, q, c) in pts { p.circle_filled(q, 2.2, c); }
         }
-        if self.l3_sampel { for lb in &self.s.lubang { let (q, _) = pdw(lb.x, lb.y, lb.z); p.circle_filled(q, 2.0, kv_.sampel); } }
+        // wireframe GC / EXP (rusuk segitiga, tanpa duplikat), digambar transparan di atas permukaan
+        if self.l3_wf {
+            for (gc, seg) in self.rusuk_wireframe(ui.ctx()).iter() {
+                let c = if *gc { kv_.gc } else { kv_.exp }.gamma_multiply(0.55);
+                for s in seg.chunks_exact(2) { p.line_segment([pdw(s[0][0], s[0][1], s[0][2]).0, pdw(s[1][0], s[1][1], s[1][2]).0], Stroke::new(0.8, c)); }
+            }
+        }
+        // sampel bor (warna kadar) + collar
+        if self.l3_sampel {
+            let sm = &self.s.sampel;
+            let n = sm.len() / 4;
+            let st = (n / 12_000).max(1);
+            let gm = (0..n).map(|i| sm[i * 4 + 3]).filter(|g| g.is_finite()).fold(0.0f64, f64::max).max(1e-9);
+            for i in (0..n).step_by(st) { let (q, _) = pdw(sm[i * 4], sm[i * 4 + 1], sm[i * 4 + 2]); p.circle_filled(q, 1.6, ramp_kadar(sm[i * 4 + 3] / gm)); }
+            for lb in &self.s.lubang { let (q, _) = pdw(lb.x, lb.y, lb.z); p.rect_filled(Rect::from_center_size(q, Vec2::splat(4.0)), 0.0, kv_.sampel); }
+        }
         // kotak & sumbu
         let sudut = |x: f64, y: f64, z: f64| pdw(x, y, z).0;
         let (x1, y1, z1) = (m.x0 + lx, m.y0 + ly, m.z0 + lz);
@@ -128,9 +177,9 @@ impl App {
         }
         p.text(rect.left_top() + Vec2::new(8.0, 6.0), Align2::LEFT_TOP, format!("3D · VE ×{:.1}", ve), FontId::proportional(12.0), kv_.teks2);
         // kontrol
-        let mut c2 = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(rect.right_top() + Vec2::new(-470.0, 4.0), Vec2::new(462.0, 22.0))));
+        let mut c2 = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(rect.right_top() + Vec2::new(-560.0, 4.0), Vec2::new(552.0, 22.0))));
         c2.horizontal(|ui| {
-            let tl = [self.t("Topo"), self.t("Pit"), self.t("Shell"), self.t("Sampel")]; ui.checkbox(&mut self.l3_topo, tl[0].as_str()); ui.checkbox(&mut self.l3_pit, tl[1].as_str()); ui.checkbox(&mut self.l3_shell, tl[2].as_str()); ui.checkbox(&mut self.l3_sampel, tl[3].as_str());
+            let tl = [self.t("Topo"), self.t("Pit"), self.t("Shell"), self.t("Wireframe"), self.dwi("Bor", "Drillholes")]; ui.checkbox(&mut self.l3_topo, tl[0].as_str()); ui.checkbox(&mut self.l3_pit, tl[1].as_str()); ui.checkbox(&mut self.l3_shell, tl[2].as_str()); ui.checkbox(&mut self.l3_wf, tl[3].as_str()); ui.checkbox(&mut self.l3_sampel, tl[4].as_str());
             let nm = |b: Blok3| match b { Blok3::Shell => "Blok: shell", Blok3::Semua => "Blok: semua", Blok3::Tidak => "Blok: tidak" };
             egui::ComboBox::from_id_salt("blok3").selected_text(self.t(nm(self.blok3))).show_ui(ui, |ui| { for b in [Blok3::Tidak, Blok3::Shell, Blok3::Semua] { if ui.selectable_label(self.blok3 == b, self.t(nm(b))).clicked() { self.blok3 = b; } } });
             ui.add(egui::DragValue::new(&mut self.vex3).speed(0.1).range(1.0..=10.0).prefix("VE ×"));

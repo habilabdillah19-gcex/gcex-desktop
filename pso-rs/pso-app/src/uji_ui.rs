@@ -40,20 +40,53 @@ fn demo_berjalan_sampai_selesai() {
     let ctx = egui::Context::default();
     let mut a = App::baru();
     a.siapkan_model_awal();
+    let (tema0, bhs0, latar0) = (a.tema, a.bhs, a.latar);
     a.mulai_demo(&ctx);
     assert!(a.demo.is_some());
-    for _ in 0..40 {
+    for _ in 0..4000 {
+        if let Some(d) = &mut a.demo { d.laju = 8.0; d.t += 0.5; }
         lukis(&mut a, &ctx);
         a.demo_langkah(&ctx);
         if a.sibuk() { tunggu(&mut a, &ctx); }
-        if let Some(d) = &mut a.demo { d.laju = 1e6; }
         if a.demo.is_none() { break; }
     }
     assert!(a.demo.is_none(), "demo harus selesai");
+    let h = a.demo_terakhir.clone().expect("hasil demo");
+    let g = |k: &str| h.get(k).cloned().unwrap_or(serde_json::Value::Null);
+    println!("hasil demo: {}", serde_json::to_string(&h.iter().filter(|(k, _)| !k.starts_with('_')).collect::<std::collections::BTreeMap<_, _>>()).unwrap());
+    assert!(g("model").as_array().is_some_and(|v| v.len() == 3), "langkah Block model");
+    assert_eq!(g("wilayah"), serde_json::json!(true), "wilayah poligon demo");
+    assert!(g("n").as_u64().unwrap_or(0) >= 1, "optimasi menghasilkan shell");
     assert!(a.ada_hasil());
+    assert!(g("zoomPeta12").as_f64().unwrap_or(0.0) > 1.0, "kamera peta zoom ke shell");
+    assert!(g("zoomPeta6").as_f64().unwrap_or(0.0) >= 1.0, "kamera peta ke wilayah");
+    assert!(g("zoomPen").as_f64().unwrap_or(0.0) > 1.0, "kamera penampang ke shell");
+    assert_eq!(g("npv"), serde_json::json!(true));
+    assert!(g("putar3d").as_f64().unwrap_or(0.0) > 2.0, "3D diputar");
+    let e = g("ekspor"); assert!(e[0].as_u64().unwrap_or(0) >= 1 && e[1].as_u64().unwrap_or(0) >= 1, "ekspor STR & outline disiapkan");
+    let m = g("mdl"); assert_eq!(m["nEkspor"], m["nImpor"], ".mdl bolak-balik"); assert_eq!(m["nImpor"], serde_json::json!(24 * 20 * 12));
+    let l = g("lengkapi"); let (s1, s2) = (l["sebelum"].as_array().unwrap(), l["sesudah"].as_array().unwrap());
+    assert!(s2[0].as_u64() > s1[0].as_u64() && s2[2].as_u64() > s1[2].as_u64(), "Lengkapi grid memperluas grid: {l}");
+    let k = g("kbm"); assert!(k["blok"].as_u64().unwrap_or(0) > 0 && k["blok"].as_u64() < k["total"].as_u64(), "KBM: {k}");
+    for x in ["kiri", "kanan", "bahasa", "latar", "tema"] { assert_eq!(g(x), serde_json::json!(true), "langkah Tampilan: {x}"); }
+    assert_eq!((a.tema, a.bhs, a.latar, a.kiri, a.kanan), (tema0, bhs0, latar0, true, true), "tampilan dipulihkan sesudah demo");
 }
 
-/// Gerbang syarat → aktivasi → aplikasi terbuka, memakai kunci UJI (tools/ekspor_lisensi.js), bukan kunci penerbit.
+#[test]
+fn demo_dapat_dihentikan_dan_dilewati() {
+    let ctx = egui::Context::default();
+    let mut a = App::baru();
+    a.mulai_demo(&ctx);
+    a.demo_langkah(&ctx);
+    if let Some(d) = &mut a.demo { d.jeda = true; }
+    for _ in 0..5 { a.demo_langkah(&ctx); }
+    assert_eq!(a.demo.as_ref().unwrap().langkah, 0, "jeda menahan langkah");
+    a.demo_maju_uji(); a.demo_langkah(&ctx);
+    assert_eq!(a.demo.as_ref().unwrap().langkah, 1, "lewati");
+    a.demo_selesai();
+    assert!(a.demo.is_none());
+}
+
 #[test]
 fn gerbang_syarat_dan_lisensi() {
     use base64::Engine;
@@ -98,4 +131,29 @@ fn ikon_jendela_terbaca() {
     let i = crate::ikon_jendela();
     assert_eq!((i.width, i.height), (256, 256));
     assert_eq!(i.rgba.len(), 256 * 256 * 4);
+}
+
+/// 3D: wireframe GC dari pasangan .str + .dtm (permukaan shell hasil ekspor dipakai sebagai solid sintetis) dan sampel bor.
+#[test]
+fn wireframe_dan_bor_di_3d() {
+    let ctx = egui::Context::default();
+    let mut a = App::baru();
+    a.jalankan(&ctx); tunggu(&mut a, &ctx);
+    let berkas = a.s.ekspor_str("21-Dec-26").expect("ekspor STR+DTM");
+    assert_eq!(berkas.len(), 2);
+    a.s.set_berkas("wfGC", berkas.clone()).expect("wireframe GC termuat");
+    let r = a.rusuk_wireframe(&ctx);
+    assert_eq!(r.len(), 1, "satu jenis wireframe (GC)");
+    assert!(r[0].0 && r[0].1.len() >= 6 && r[0].1.len() % 2 == 0, "rusuk GC: {}", r[0].1.len());
+    // rusuk unik: segitiga bersebelahan berbagi rusuk → jumlah rusuk < 3 × segitiga
+    let s = &a.s.wireframe()[0].1;
+    assert!(r[0].1.len() / 2 < s.t.len(), "rusuk tidak berduplikat");
+    // cache: panggilan kedua mengembalikan Arc yang sama
+    assert!(std::sync::Arc::ptr_eq(&r, &a.rusuk_wireframe(&ctx)));
+    a.s.sampel = vec![1000.0, 2000.0, 150.0, 1.2, 1010.0, 2010.0, 140.0, 0.3];
+    a.vp = Vp::D3;
+    for wf in [true, false] { a.l3_wf = wf; lukis(&mut a, &ctx); }
+    // rusuk_solid: dua segitiga berbagi satu rusuk → 5 rusuk
+    let v = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0];
+    assert_eq!(crate::ui_3d::rusuk_solid(&v, &[0, 1, 2, 0, 2, 3]).len(), 10);
 }
