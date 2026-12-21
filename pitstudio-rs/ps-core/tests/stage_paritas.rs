@@ -132,18 +132,29 @@ fn adopsi_jalan_final_per_panggilan() {
 /// run staging dari dasar tanpa jalan (sg_0): startSet(CL) + genUp jepit + adopsi jalan final → bench, string akhir, peringatan
 #[test]
 fn staging_tanpa_jalan_sama_dengan_html() {
-    staging_sama("sg_0", false);
+    staging_sama("stage/stg.pit.json", "stage/sg_k.json", "sg_0", false);
 }
 
 /// run staging dari dasar DENGAN jalan (sg_1): jalan staging naik lalu menyambung ke jalan pit final (b.join, joinRoads)
 #[test]
 fn staging_dengan_jalan_sama_dengan_html() {
-    staging_sama("sg_1", true);
+    staging_sama("stage/stg.pit.json", "stage/sg_k.json", "sg_1", true);
 }
 
-fn staging_sama(v: &str, ron: bool) {
-    let pj = umum::json("stage/stg.pit.json");
-    let d = &umum::json("stage/sg_k.json")[v];
+/// a66 staging menempel pit final per sektor: batas staging berjarak < 12 m dari tapak final (2 dari 3 ruas)
+#[test]
+fn staging_sektor_tanpa_jalan_sama_dengan_html() {
+    staging_sama("stage/stg_sec.pit.json", "stage/sec_k.json", "sg_0", false);
+}
+
+#[test]
+fn staging_sektor_dengan_jalan_sama_dengan_html() {
+    staging_sama("stage/stg_sec.pit.json", "stage/sec_k.json", "sg_1", true);
+}
+
+fn staging_sama(fp: &str, fk: &str, v: &str, ron: bool) {
+    let pj = umum::json(fp);
+    let d = &umum::json(fk)[v];
     let mut k = Konteks::dari_pit(&pj).expect("konteks").staging().expect("staging");
     k.ron = ron;
     // per benchStep: masukan st (z, P, FC) dan hasil (stop, crest, toe, next.P, next.FC, warn)

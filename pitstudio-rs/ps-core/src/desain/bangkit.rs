@@ -797,7 +797,8 @@ impl<'a> Mesin<'a> {
     fn run_stage(&self, p: Poli, z: f64, zmax: f64, base_p: Poli, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
         use super::jalan::{proj_dist, OpsiBs};
         let kl = &self.kl;
-        let fin = super::batas::Fin::dari_l(self, &self.k.fin_l);
+        let mut fin = super::batas::Fin::dari_l(self, &self.k.fin_l);
+        fin.pasang_sektor(self, self.k.snap, &self.k.base.src);
         if fin.lv.is_empty() {
             return Err("belum diport: staging tanpa batas pit final".into());
         }
@@ -896,7 +897,8 @@ impl<'a> Mesin<'a> {
         use super::jalan::OpsiBs;
         // staging: CL = finClamp() (genDown & genUp dijepit ke pit final, adopsi jalan final FA_)
         let fin = if self.k.stage {
-            let f = super::batas::Fin::dari_l(self, &self.k.fin_l);
+            let mut f = super::batas::Fin::dari_l(self, &self.k.fin_l);
+            f.pasang_sektor(self, self.k.snap, &self.k.base.src);
             if f.lv.is_empty() {
                 return Err("belum diport: staging tanpa batas pit final".into());
             }
@@ -965,7 +967,8 @@ impl<'a> Mesin<'a> {
     /// `runNew()` mode topo inti: `topoDesign(CL, z)` lalu rlTrim + showResult
     fn topo_sekali(&self, base_p: Poli, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
         let fin = if self.k.stage {
-            let f = super::batas::Fin::dari_l(self, &self.k.fin_l);
+            let mut f = super::batas::Fin::dari_l(self, &self.k.fin_l);
+            f.pasang_sektor(self, self.k.snap, &self.k.base.src);
             if f.lv.is_empty() {
                 return Err("belum diport: staging tanpa batas pit final".into());
             }

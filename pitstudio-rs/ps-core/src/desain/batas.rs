@@ -146,6 +146,12 @@ pub struct Fin {
     cum: RefCell<HashMap<String, Paths>>,
     /// `FIN.hits` (RL yang menempel / dipotong pit final)
     pub hits: RefCell<Vec<f64>>,
+    /// `FIN.patched` (round(z*100) level bertambal di `cum`)
+    pub patched: RefCell<Vec<i64>>,
+    /// a66 `FIN.sec`: sektor "ikut final" (n ruas dekat, N ruas, Z gabungan kipas)
+    pub sec: Option<(usize, usize, Paths)>,
+    /// a66 `FIN.secOff`: RL bertambal (sektor dimatikan)
+    pub sec_off: Option<Vec<f64>>,
 }
 
 /// `addLv(m,z,P,kind)` (Map JS: kunci round(z*100))
@@ -212,6 +218,9 @@ impl Fin {
             rs: RefCell::new(HashMap::new()),
             cum: RefCell::new(HashMap::new()),
             hits: RefCell::new(Vec::new()),
+            patched: RefCell::new(Vec::new()),
+            sec: None,
+            sec_off: None,
         }
     }
 
@@ -327,6 +336,13 @@ impl Fin {
             let lo = self.cum(m, i - 1, "P");
             if !lo.is_empty() && a(&kl.c_diff(&lo, &p)) > 25.0 {
                 let mut lo2 = lo.clone();
+                {
+                    let k = super::klip::js_round(l.z * 100.0) as i64;
+                    let mut pt = self.patched.borrow_mut();
+                    if !pt.contains(&k) {
+                        pt.push(k);
+                    }
+                }
                 let pa = m.prm_at(l.z - 0.01);
                 let g = kl.c_off(&lo, if pa.a == 0.0 || pa.a.is_nan() { 0.0 } else { pa.a });
                 if !g.is_empty() {
@@ -339,8 +355,125 @@ impl Fin {
         p
     }
 
-    /// `finClamp()(P, z, kind)`; `snap` = jarak tangkap (`sfsnap`)
+    /// a66: pembungkus `finClamp()` saat dibuat — cek level bertambal (`secOff`) lalu `stgSector(d)` dari batas staging `top`
+    pub(crate) fn pasang_sektor(&mut self, m: &Mesin, snap: f64, top: &[[f64; 2]]) {
+        let d = snap.max(0.0);
+        self.sec_off = None;
+        self.cum.borrow_mut().clear();
+        self.patched.borrow_mut().clear();
+        for i in 0..self.lv.len() {
+            let z = self.lv[i].z;
+            self.lim_at(m, z, "T");
+        }
+        let pt = self.patched.borrow().clone();
+        if !pt.is_empty() {
+            let mut v: Vec<f64> = pt.iter().map(|q| *q as f64 / 100.0).collect();
+            v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            self.sec_off = Some(v);
+        }
+        self.sec = None;
+        if d > 0.0 && self.sec_off.is_none() {
+            self.sec = self.sektor(m, d, top);
+        }
+    }
+
+    /// `stgSector(d)`
+    fn sektor(&self, m: &Mesin, d: f64, top: &[[f64; 2]]) -> Option<(usize, usize, Paths)> {
+        if self.foot_p.is_empty() || top.len() <= 2 {
+            return None;
+        }
+        let kl = &m.kl;
+        let f: Vec<Vec<[f64; 2]>> = self.foot_p.iter().map(|r| kl.ring_of(r)).filter(|r| r.len() > 2).collect();
+        if f.is_empty() {
+            return None;
+        }
+        let d_seg = |p: [f64; 2], a: [f64; 2], b: [f64; 2]| {
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            let l2 = dx * dx + dy * dy;
+            let l2 = if l2 == 0.0 { 1.0 } else { l2 };
+            let t = (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2).min(1.0).max(0.0);
+            hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t)
+        };
+        let d_f = |p: [f64; 2]| {
+            let mut mm = 1e18f64;
+            for r in &f {
+                for i in 0..r.len() {
+                    let v = d_seg(p, r[i], r[(i + 1) % r.len()]);
+                    if v < mm {
+                        mm = v;
+                    }
+                }
+            }
+            mm
+        };
+        let (mut cx, mut cy, mut n) = (0.0, 0.0, 0.0);
+        for r in &f {
+            for p in r {
+                cx += p[0];
+                cy += p[1];
+                n += 1.0;
+            }
+        }
+        cx /= n;
+        cy /= n;
+        let nn = top.len();
+        let near: Vec<bool> = top.iter().map(|p| d_f(*p) < d).collect();
+        let ex = |p: [f64; 2]| {
+            let (vx, vy) = (p[0] - cx, p[1] - cy);
+            let l = hypot(vx, vy);
+            let l = if l == 0.0 { 1.0 } else { l };
+            [p[0] + vx / l * (d + 5.0), p[1] + vy / l * (d + 5.0)]
+        };
+        let mut tri: Paths = Vec::new();
+        for i in 0..nn {
+            let j = (i + 1) % nn;
+            if !(near[i] && near[j]) {
+                continue;
+            }
+            tri.push(kl.to_c(&[[cx, cy], ex(top[i]), ex(top[j])]));
+        }
+        let nb = near.iter().filter(|b| **b).count();
+        if tri.is_empty() {
+            return Some((nb, nn, Vec::new()));
+        }
+        let z = kl.c_bool(&tri, &Vec::new(), ClipType::Union);
+        Some((nb, nn, z))
+    }
+
+    /// `finClamp()(P, z, kind)` dengan pembungkus a66 (sektor ikut final)
     pub(crate) fn clamp(&self, m: &Mesin, snap: f64, p: &Paths, z: f64, kind: &str) -> Paths {
+        let out = self.clamp0(m, snap, p, z, kind);
+        let Some((_, _, sz)) = self.sec.as_ref().filter(|s| !s.2.is_empty()) else { return out };
+        if !(z <= self.zmax - 0.01) {
+            return out;
+        }
+        let kl = &m.kl;
+        let l = self.lim_at(m, z, kind);
+        if l.is_empty() {
+            return out;
+        }
+        let add = kl.c_inter(&l, sz);
+        if add.is_empty() {
+            return out;
+        }
+        let a = if !out.is_empty() { &out } else { p };
+        let ag = kl.c_off(a, 0.5);
+        let keep: Paths = add.into_iter().filter(|r| !kl.c_inter(&vec![r.clone()], &ag).is_empty()).collect();
+        if keep.is_empty() {
+            return out;
+        }
+        {
+            let v = super::klip::js_round(z * 10.0) / 10.0;
+            let mut h = self.hits.borrow_mut();
+            if !h.contains(&v) {
+                h.push(v);
+            }
+        }
+        (*m.tidy(&std::rc::Rc::new(kl.c_union(a, &keep)))).clone()
+    }
+
+    /// `finClamp()(P, z, kind)` asli (a8); `snap` = jarak tangkap (`sfsnap`)
+    fn clamp0(&self, m: &Mesin, snap: f64, p: &Paths, z: f64, kind: &str) -> Paths {
         let kl = &m.kl;
         let d = snap.max(0.0);
         let l = self.lim_at(m, z, kind);
