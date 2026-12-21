@@ -1,5 +1,5 @@
 ; Installer NSIS per-pengguna (tanpa hak administrator) untuk Pit Shell Optimization NATIVE.
-; Dipanggil dari CI: makensis /DVERSI=<v> /DSUMBER=<folder portabel> /DKELUAR=<exe> installer\pso.nsi
+; Dipanggil dari CI: makensis /DVERSI=<v> /DSUMBER=<folder portabel> /DKELUAR=<exe> /DIKON=<build\pso-icon.ico> installer\pso.nsi
 Unicode true
 !include "MUI2.nsh"
 !define NAMA "Pit Shell Optimization Native"
@@ -10,6 +10,8 @@ InstallDir "$LOCALAPPDATA\Programs\${NAMA}"
 InstallDirRegKey HKCU "Software\${NAMA}" "Dir"
 SetCompressor /SOLID lzma
 !define MUI_ABORTWARNING
+!define MUI_ICON "${IKON}"
+!define MUI_UNICON "${IKON}"
 !insertmacro MUI_PAGE_LICENSE "${SUMBER}\Legal\SYARAT_PENGGUNAAN.txt"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -36,6 +38,8 @@ Section "Install"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${NAMA}" "DisplayVersion" "${VERSI}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${NAMA}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${NAMA}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${NAMA}" "DisplayIcon" "$INSTDIR\pso.exe"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${NAMA}" "Publisher" "Habil Abdillah"
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${NAMA}" "NoModify" 1
 SectionEnd
 

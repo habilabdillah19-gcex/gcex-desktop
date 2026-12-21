@@ -882,7 +882,7 @@ jobs:
           if (-not $mk) { $mk = "C:\Program Files (x86)\NSIS\makensis.exe" }
           if (-not (Test-Path $mk)) { choco install nsis -y --no-progress; $mk = "C:\Program Files (x86)\NSIS\makensis.exe" }
           $ins = (Split-Path $d) + "\Pit-Shell-Optimization-Native-Setup-$v.exe"
-          & $mk /V2 "/DVERSI=$v" "/DSUMBER=$d" "/DKELUAR=$ins" installer\pso.nsi
+          & $mk /V2 "/DVERSI=$v" "/DSUMBER=$d" "/DKELUAR=$ins" "/DIKON=$((Resolve-Path ../build/pso-icon.ico).Path)" installer\pso.nsi
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $ins)) { throw "makensis gagal" }
           # uji pasang senyap ke folder sementara -> exe ada -> hapus
           $t = Join-Path $env:RUNNER_TEMP "psoinst"

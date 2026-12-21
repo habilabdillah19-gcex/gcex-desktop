@@ -4,6 +4,7 @@
 
 mod aksi;
 mod demo;
+mod gerbang;
 mod tema;
 mod ui_3d;
 mod ui_atas;
@@ -39,7 +40,7 @@ pub enum Pesan { Progres(String, f64), Selesai(Result<Sesi, String>) }
 pub struct Kerja { pub rx: Receiver<Pesan>, pub teks: String, pub f: f64 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub enum Dialog { Tentang, Pintasan, Konfirmasi(Tunda), Galat(String), Nama }
+pub enum Dialog { Lisensi, Tentang, Pintasan, Konfirmasi(Tunda), Galat(String), Nama }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Tunda { Baru, Buka }
 
@@ -87,6 +88,8 @@ pub struct App {
     pub cache3: Option<ui_3d::Cache3>,
     pub layar_penuh: bool,
     pub belum_simpan: bool,
+    pub gerbang: gerbang::Gerbang,
+    pub lis: Option<gerbang::Lis>,
 }
 
 impl App {
@@ -99,13 +102,16 @@ impl App {
             lap: Lapisan::Shell, arah_ew: true, posisi: 0, vex: 1.0, vex3: 1.0, kam_peta: KamPeta { z: 1.0, cx: None, cy: None }, kam_pen: KamPen { z: 1.0, u: 0.5, v: 0.5 },
             kam3: KAM3_AWAL, l3_topo: true, l3_pit: true, l3_shell: true, l3_sampel: true, blok3: Blok3::Shell, alat: AlatPeta::Geser, digit: None, seret_rect: None, kerja: None,
             path_proyek: None, dialog: None, nama_baru: String::new(), kursor: None, demo: None, fokus_butir: None, cache3: None, layar_penuh: false, belum_simpan: false,
+            gerbang: gerbang::Gerbang::Buka, lis: None,
         };
         a.siapkan_model_awal();
         a
     }
     pub fn new(cc: &eframe::CreationContext<'_>) -> App {
-        let a = App::baru();
+        let mut a = App::baru();
         tema::pasang(&cc.egui_ctx, a.tema);
+        a.lis = Some(gerbang::Lis::baru());
+        a.hitung_gerbang();
         a
     }
     /// Terjemahkan teks tampilan (UI dan log) menurut bahasa aktif.
@@ -144,6 +150,7 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        if self.gerbang != gerbang::Gerbang::Buka { self.tampil_gerbang(ui); return; }
         self.terima_kerja(&ctx);
         self.pintasan(&ctx);
         self.demo_langkah(&ctx);
@@ -168,6 +175,12 @@ impl eframe::App for App {
     }
 }
 
+/// Ikon jendela / taskbar dari build/pso-icon.png (ikon yang sama dengan versi Electron).
+pub fn ikon_jendela() -> egui::IconData {
+    let img = image::load_from_memory(include_bytes!("../../../build/pso-icon.png")).map(|i| i.resize(256, 256, image::imageops::FilterType::Lanczos3).to_rgba8());
+    match img { Ok(i) => egui::IconData { width: i.width(), height: i.height(), rgba: i.into_raw() }, Err(_) => egui::IconData::default() }
+}
+
 fn main() -> eframe::Result {
     // catatan galat di samping exe (untuk dikirim ke admin); aplikasi berlayar tanpa konsol
     std::panic::set_hook(Box::new(|i| {
@@ -176,7 +189,7 @@ fn main() -> eframe::Result {
         eprintln!("{t}");
     }));
     let opsi = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1480.0, 900.0]).with_min_inner_size([980.0, 600.0]).with_drag_and_drop(true).with_title("Pit Shell Optimization"),
+        viewport: egui::ViewportBuilder::default().with_inner_size([1480.0, 900.0]).with_min_inner_size([980.0, 600.0]).with_drag_and_drop(true).with_title("Pit Shell Optimization").with_icon(std::sync::Arc::new(ikon_jendela())),
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };

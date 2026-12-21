@@ -9,6 +9,14 @@ Dua cara memakai (isinya sama, pilih salah satu):
 Bila Windows SmartScreen bertanya "Windows protected your PC": klik "More info" -> "Run anyway"
 (exe belum ditandatangani sertifikat penerbit).
 
+Lisensi
+-------
+Saat pertama dibuka: setujui Syarat Penggunaan, lalu aktivasi lisensi GC-Ex (sama dengan versi Electron).
+Kirim ID KOMPUTER yang tampil ke penerbit GC-Ex, lalu tempel kunci (GCEX1....) atau buka file .gcexlic.
+Kunci harus mencakup Pit Shell Optimization (atau "semua aplikasi"). Bila salah satu aplikasi GC-Ex di komputer ini
+sudah diaktifkan dengan kunci tersebut, versi native langsung terbuka (berkas %APPDATA%\GC-Ex Lisensi\lisensi.json dipakai bersama).
+Info / ganti / hapus lisensi: menu Bantuan > Lisensi GC-Ex.
+
 Status
 ------
 Versi native (Rust + egui + wgpu) dari Pit Shell Optimization. Aplikasi resmi tetap Pit Shell Optimization versi

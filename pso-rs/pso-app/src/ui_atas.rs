@@ -128,6 +128,7 @@ impl App {
             ui.menu_button(self.t("Bantuan"), |ui| {
                 if self.mi(ui, "Demo terpandu", "", true) { self.mulai_demo(&ctx); }
                 if self.mi(ui, "Pintasan papan ketik", "", true) { self.dialog = Some(Dialog::Pintasan); }
+                if self.mi(ui, "Lisensi GC-Ex", "", true) { self.dialog = Some(Dialog::Lisensi); }
                 if self.mi(ui, "Tentang Pit Shell Optimization", "", true) { self.dialog = Some(Dialog::Tentang); }
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -206,6 +207,7 @@ impl App {
         let Some(d) = self.dialog.clone() else { return };
         let mut tutup = false;
         let judul = match &d {
+            Dialog::Lisensi => self.dwi("Lisensi GC-Ex", "GC-Ex license"),
             Dialog::Tentang => self.dwi("Tentang Pit Shell Optimization", "About Pit Shell Optimization"),
             Dialog::Pintasan => self.dwi("Pintasan papan ketik", "Keyboard shortcuts"),
             Dialog::Konfirmasi(_) => self.dwi("Konfirmasi", "Confirm"),
@@ -214,6 +216,7 @@ impl App {
         };
         egui::Window::new(judul).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
             match &d {
+                Dialog::Lisensi => { if self.ui_info_lisensi(ui) { tutup = true; } }
                 Dialog::Tentang => {
                     ui.label(RichText::new(format!("Pit Shell Optimization {} {}", self.dwi("versi", "version"), VERSI)).strong());
                     ui.label(self.dwi("(keluarga GC-Ex, aplikasi Rust native)", "(GC-Ex family, native Rust application)"));

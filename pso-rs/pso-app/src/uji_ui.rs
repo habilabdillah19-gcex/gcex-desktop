@@ -52,3 +52,50 @@ fn demo_berjalan_sampai_selesai() {
     assert!(a.demo.is_none(), "demo harus selesai");
     assert!(a.ada_hasil());
 }
+
+/// Gerbang syarat → aktivasi → aplikasi terbuka, memakai kunci UJI (tools/ekspor_lisensi.js), bukan kunci penerbit.
+#[test]
+fn gerbang_syarat_dan_lisensi() {
+    use base64::Engine;
+    use crate::gerbang::{Gerbang, Lis};
+    use pso_core::lisensi::{self, Penyimpan};
+    let d: serde_json::Value = serde_json::from_str(include_str!("../../data/mesin/lisensi_k.json")).unwrap();
+    let der = base64::engine::general_purpose::STANDARD.decode(d["pub_spki"].as_str().unwrap()).unwrap();
+    let pk = ed25519_dalek::VerifyingKey::from_bytes(der[der.len() - 32..].try_into().unwrap()).unwrap();
+    let dir = std::env::temp_dir().join(format!("pso_gerbang_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let hari = d["hari"].as_str().unwrap().to_string();
+    let p = Penyimpan::dengan(&dir, d["mid"].as_str().unwrap().into(), pk, Box::new(move || hari.clone()));
+    let ctx = egui::Context::default();
+    let mut a = App::baru();
+    a.lis = Some(Lis::dengan(p, dir.clone()));
+    a.hitung_gerbang();
+    assert_eq!(a.gerbang, Gerbang::Syarat, "syarat belum disetujui");
+    let gambar = |a: &mut App| { let mut raw = egui::RawInput::default(); raw.screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0))); let _ = ctx.run_ui(raw, |ui| a.tampil_gerbang(ui)); };
+    gambar(&mut a);
+    lisensi::setujui_syarat(&dir, "2026-01-01T00:00:00.000Z").unwrap();
+    a.hitung_gerbang();
+    assert_eq!(a.gerbang, Gerbang::Aktivasi, "belum ada lisensi");
+    gambar(&mut a);
+    let l = a.lis.as_mut().unwrap();
+    let r = l.p.aktifkan(d["kunci"]["lain_app"].as_str().unwrap(), lisensi::KODE_APP);
+    assert!(!r.ok && r.alasan.contains("tidak berlaku untuk Pit Shell Optimization"));
+    assert!(l.p.aktifkan(d["kunci"]["sah"].as_str().unwrap(), lisensi::KODE_APP).ok);
+    a.hitung_gerbang();
+    assert_eq!(a.gerbang, Gerbang::Buka, "lisensi sah membuka aplikasi");
+    // dialog Bantuan > Lisensi terlukis; hapus lisensi mengembalikan gerbang aktivasi
+    a.dialog = Some(Dialog::Lisensi);
+    lukis(&mut a, &ctx);
+    a.dialog_aktif(&ctx);
+    a.lis.as_ref().unwrap().p.hapus();
+    a.hitung_gerbang();
+    assert_eq!(a.gerbang, Gerbang::Aktivasi);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn ikon_jendela_terbaca() {
+    let i = crate::ikon_jendela();
+    assert_eq!((i.width, i.height), (256, 256));
+    assert_eq!(i.rgba.len(), 256 * 256 * 4);
+}

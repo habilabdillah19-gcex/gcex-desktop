@@ -1,6 +1,6 @@
 [package]
 name = "pso-app"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 
 [[bin]]
@@ -16,3 +16,11 @@ regex = "1"
 flate2 = "1.1.11"
 glam = "0.34.3"
 image = { version = "0.25", default-features = false, features = ["png"] }
+
+[dev-dependencies]
+base64 = "0.22"
+ed25519-dalek = "2"
+serde_json = "1.0.157"
+
+[build-dependencies]
+winresource = "0.1"
