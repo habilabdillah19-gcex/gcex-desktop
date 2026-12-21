@@ -421,3 +421,46 @@ Atribut: {}	Attribute: {}	Atributo: {}	Atribut: {}
 shell RF {}	shell RF {}	shell RF {}	shell RF {}
 ★ lantai {}	★ floor {}	★ fondo {}	★ lanté {}
 lantai {}	floor {}	fondo {}	lanté {}
+Catchment area…	Catchment area…	Área de captación…	Wewengkon tangkapan cai…
+Catchment area	Catchment area	Área de captación	Wewengkon tangkapan cai
+Catchment	Catchment	Cuenca	Tangkapan
+Daerah tangkapan air: ke mana air hujan mengalir dan seberapa luas area yang bermuara ke pit, sump, atau titik yang Anda pilih.	Catchment: where rainwater flows and how large an area drains into the pit, sump or a point you choose.	Captación: hacia dónde fluye la lluvia y qué área drena al pit, sumidero o punto elegido.	Wewengkon tangkapan: ka mana cai hujan ngocor jeung sabaraha legana wewengkon nu ngocor ka pit, sump, atawa titik pilihan.
+Topografi + {} (permukaan setelah digali)	Topography + {} (surface after excavation)	Topografía + {} (superficie tras excavar)	Topografi + {} (beungeut sanggeus digali)
+Pilih permukaan (impor topografi dulu).	Choose a surface (import topography first).	Elija una superficie (importe topografía primero).	Pilih beungeut (impor topografi heula).
+Impor topografi dulu.	Import topography first.	Importe topografía primero.	Impor topografi heula.
+Tidak ada topografi yang dicentang.	No topography is checked.	No hay topografía marcada.	Teu aya topografi nu dicentang.
+Permukaan kosong di area ini.	Surface is empty in this area.	Superficie vacía en esta zona.	Beungeut kosong di wewengkon ieu.
+Isi cekungan s/d	Fill depressions up to	Rellenar depresiones hasta	Eusian legok nepi ka
+Cekungan yang lebih dalam dari nilai ini dianggap cekungan nyata (pit, sump): air berakhir di sana. Yang lebih dangkal dianggap cacat data dan dilewati air.	Depressions deeper than this are real sinks (pit, sump): water ends there. Shallower ones are treated as data defects and water passes over them.	Las depresiones más profundas que esto son sumideros reales (pit, sumidero): el agua termina allí. Las menos profundas se tratan como defectos de datos.	Legok nu leuwih jero ti ieu dianggap legok nyata (pit, sump): cai eureun di dinya. Nu deet dianggap cacad data sarta diliwatan cai.
+Ambang alur	Stream threshold	Umbral de cauce	Ambang solokan
+Jumlah sel di hulu agar sebuah sel disebut alur air. 0 = otomatis.	Upstream cell count for a cell to count as a stream. 0 = automatic.	Celdas aguas arriba para que una celda sea cauce. 0 = automático.	Jumlah sél di hulu supaya hiji sél disebut solokan. 0 = otomatis.
+Ukuran sel	Cell size	Tamaño de celda	Ukuran sél
+0 = otomatis	0 = automatic	0 = automático	0 = otomatis
+Transparansi	Opacity	Opacidad	Transparansi
+Hujan	Rainfall	Lluvia	Hujan
+Hujan rencana untuk perkiraan volume limpasan	Design rainfall for the runoff volume estimate	Lluvia de diseño para estimar el volumen de escorrentía	Hujan rencana pikeun kira-kira volume limpasan
+Koef. limpasan	Runoff coef.	Coef. escorrentía	Koéf. limpasan
+Koefisien limpasan: bagian hujan yang menjadi aliran permukaan (0–1)	Runoff coefficient: share of rainfall that becomes surface flow (0–1)	Coeficiente de escorrentía: fracción de lluvia que escurre (0–1)	Koéfisién limpasan: bagian hujan nu jadi aliran beungeut (0–1)
+Hitung catchment	Compute catchment	Calcular captación	Itung tangkapan
+Tampilkan di 3D	Show in 3D	Mostrar en 3D	Témbongkeun di 3D
+Selesai memilih titik	Done picking points	Terminar de elegir puntos	Réngsé milih titik
+Pilih titik keluaran di 3D	Pick outlet points in 3D	Elegir puntos de salida en 3D	Pilih titik kaluar di 3D
+{} titik keluaran	{} outlet points	{} puntos de salida	{} titik kaluar
+Buang titik	Clear points	Quitar puntos	Piceun titik
+Buang semua titik keluaran pilihan	Remove all chosen outlet points	Quitar todos los puntos de salida elegidos	Piceun sadaya titik kaluar pilihan
+{} · sel {} m ({} × {}) · ambang alur {} sel = {} ha	{} · cell {} m ({} × {}) · stream threshold {} cells = {} ha	{} · celda {} m ({} × {}) · umbral {} celdas = {} ha	{} · sél {} m ({} × {}) · ambang solokan {} sél = {} ha
+cekungan nyata (lebih dalam dari {} m): {} · cekungan dangkal yang dilewati air: {}	real sinks (deeper than {} m): {} · shallow depressions water passes over: {}	sumideros reales (más de {} m): {} · depresiones someras atravesadas: {}	legok nyata (leuwih jero ti {} m): {} · legok deet nu diliwatan cai: {}
+Luas (ha)	Area (ha)	Área (ha)	Legana (ha)
+RL terendah	Lowest RL	RL mínimo	RL panghandapna
+Limpasan (m³)	Runoff (m³)	Escorrentía (m³)	Limpasan (m³)
+koefisien limpasan × hujan × luas	runoff coefficient × rainfall × area	coef. escorrentía × lluvia × área	koéfisién limpasan × hujan × legana
+{} ha lainnya mengalir keluar tepi data lewat lereng tanpa alur (di bawah ambang) dan tidak diberi warna.	{} ha more drains off the data edge over slopes without streams (below threshold) and is not coloured.	{} ha más drenan fuera del borde por laderas sin cauce (bajo el umbral) y no se colorean.	{} ha lianna ngocor kaluar sisi data ngaliwatan lamping tanpa solokan (handapeun ambang) sarta teu diwarnaan.
+Limpasan = koefisien {} × hujan {} mm × luas. Angka perkiraan untuk ukuran pompa / sump, bukan pengganti kajian hidrologi.	Runoff = coefficient {} × rainfall {} mm × area. An estimate for pump / sump sizing, not a substitute for a hydrology study.	Escorrentía = coeficiente {} × lluvia {} mm × área. Estimación para bombas / sumideros, no sustituye un estudio hidrológico.	Limpasan = koéfisién {} × hujan {} mm × legana. Angka kira-kira pikeun ukuran pompa / sump, lain gaganti kajian hidrologi.
+Poligon batas → ekspor	Boundary polygons → export	Polígonos de límite → exportar	Poligon wates → ékspor
+Batas catchment dijadikan poligon dengan batas bersama; luas tabel diambil dari poligon.	Catchment boundaries become polygons with shared edges; table areas come from the polygons.	Los límites se convierten en polígonos con bordes compartidos; las áreas salen de los polígonos.	Wates tangkapan dijadikeun poligon kalayan wates babarengan; legana tabel dicokot tina poligon.
+Catchment disimpan: {}	Catchment saved: {}	Captación guardada: {}	Tangkapan disimpen: {}
+⚠ Gagal menyimpan: {}	⚠ Save failed: {}	⚠ Error al guardar: {}	⚠ Gagal nyimpen: {}
+String Surpac (.str)	Surpac string (.str)	String Surpac (.str)	String Surpac (.str)
+Hapus	Delete	Eliminar	Hapus
+Jumlah	Total	Total	Jumlah
+Grid terlalu besar	Grid too large	Malla demasiado grande	Grid kagedéan

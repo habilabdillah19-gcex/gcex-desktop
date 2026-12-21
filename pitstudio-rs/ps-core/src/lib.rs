@@ -15,6 +15,8 @@ pub mod laporan_bm;
 pub mod mdl;
 pub mod permukaan_pit;
 pub mod pitshell;
+pub mod catchment;
+pub mod catchment_poligon;
 pub mod pit_final;
 pub mod proyek_pit;
 pub mod rencana;

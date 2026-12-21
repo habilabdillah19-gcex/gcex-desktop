@@ -11,6 +11,7 @@ mod impor;
 mod lapbm;
 mod pit_ui;
 mod pitshell_ui;
+mod catchment_ui;
 mod render3d;
 mod sayatan_ui;
 mod tema;
@@ -234,6 +235,7 @@ struct App {
     lap_bm: lapbm::LapBm,
     say: sayatan_ui::SayUi,
     psh: pitshell_ui::PshUi,
+    ct: catchment_ui::CtUi,
     /// Project `.pit.json` yang terbuka (tahap 7): disimpan utuh, termasuk bagian yang belum dipakai versi native.
     pit: Option<serde_json::Value>,
     /// Permukaan topografi project `.pit.json` (TIN dari string topografi).
@@ -324,6 +326,7 @@ impl App {
             lap_bm: Default::default(),
             say: Default::default(),
             psh: Default::default(),
+            ct: Default::default(),
             pit: None,
             permukaan: None,
             simpan_tunda: None,
@@ -338,6 +341,13 @@ impl App {
         }
         if std::env::var("PITSTUDIO_SHELL").is_ok_and(|v| v == "1") {
             a.buka_pitshell();
+        }
+        // kait uji: PITSTUDIO_CATCHMENT=1 buka jendela, =2 buka + hitung
+        if let Ok(v) = std::env::var("PITSTUDIO_CATCHMENT") {
+            a.buka_catchment();
+            if v == "2" {
+                a.ct_hitung();
+            }
         }
         if std::env::var("PITSTUDIO_SAYATAN").is_ok_and(|v| v == "1") {
             a.buka_sayatan();
@@ -743,6 +753,7 @@ impl App {
             ps_core::tambah_permukaan(&mut mesh, tin, &self.proyek.pusat());
         }
         self.mesh_shell(&mut mesh, &self.proyek.pusat());
+        self.mesh_catchment(&mut mesh, &self.proyek.pusat());
         self.mesh = mesh;
         let mut v = Vec::with_capacity(self.mesh.pos.len() * 9);
         if self.lapis_warna {
@@ -894,6 +905,10 @@ impl App {
                 if ui.button(t("Optimasi pit shell…")).clicked() {
                     ui.close();
                     self.buka_pitshell();
+                }
+                if ui.button(t("Catchment area…")).clicked() {
+                    ui.close();
+                    self.buka_catchment();
                 }
             });
             ui.menu_button(m(t("Bantuan")), |ui| {
@@ -1506,7 +1521,15 @@ impl App {
             let (a, b) = (a.truncate() / a.w, b.truncate() / b.w);
             let arah = (b - a).normalize();
             let hit = raycast(&self.mesh, a, arah);
-            if self.say.pilih > 0 {
+            if self.ct.pilih {
+                // titik keluaran: kena mesh, selain itu bidang datar z lokal 0
+                let jt = hit.map(|h| h.1).or_else(|| (arah.z.abs() > 1e-6).then(|| -a.z / arah.z).filter(|&v| v > 0.0));
+                if let Some(jt) = jt {
+                    let q = a + arah * jt;
+                    let o = self.proyek.pusat();
+                    self.ct_klik_3d([q.x as f64 + o[0], q.y as f64 + o[1]]);
+                }
+            } else if self.say.pilih > 0 {
                 // kena mesh → titik kena; selain itu perpotongan dengan bidang datar RL pusat (z lokal 0)
                 let jt = hit.map(|h| h.1).or_else(|| (arah.z.abs() > 1e-6).then(|| -a.z / arah.z).filter(|&v| v > 0.0));
                 if let Some(jt) = jt {
@@ -1538,6 +1561,7 @@ impl App {
             },
         ));
         self.say_overlay_3d(ui, rect, vp);
+        self.ct_overlay_3d(ui, rect, vp);
         self.kartu_info(ui, rect);
     }
 
@@ -2272,6 +2296,7 @@ impl eframe::App for App {
         self.jendela_lapbm(&ctx);
         self.jendela_sayatan(&ctx);
         self.jendela_pitshell(&ctx);
+        self.jendela_catchment(&ctx);
         self.jendela_cadangan(&ctx);
     }
 }

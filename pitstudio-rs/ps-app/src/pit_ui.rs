@@ -33,7 +33,7 @@ impl Default for PitUi {
 }
 
 /// tanggal hari ini: `toLocaleDateString('en-GB')` (dd/mm/yyyy) dan `today()` (yyyymmdd), waktu lokal
-fn tanggal() -> (String, String) {
+pub(super) fn tanggal() -> (String, String) {
     let d = chrono_lokal();
     (format!("{:02}/{:02}/{}", d.2, d.1, d.0), format!("{}{:02}{:02}", d.0, d.1, d.2))
 }

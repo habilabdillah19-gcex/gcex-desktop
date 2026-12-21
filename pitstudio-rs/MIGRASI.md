@@ -18,7 +18,7 @@ Ukuran sumber HTML (`web-src-ps/a*.js`, tanpa i18n): ±2,1 MB. Metode tiap tahap
 | 12 | Sayatan & ukur | a30 a48 a81 a88 a49 | 55 | **sebagian**: mesin a30/a48/a49 bit-sama (`sayatan_paritas`, `say2_paritas`, `ukur_paritas`); jendela Sayatan & Ukur (A–B ketik/klik 3D, blok model, ringkasan, Ukur, CSV); a81 garis A→B + kursor di 3D, peta kunci. pit *Buat pit* + titik potong crest/toe/road/floor, desain impor sebagai permukaan kedua. Belum: PNG, "Lihat di 3D" (kamera tegak + potong), a88 (ikut digitasi 8e) |
 | 13 | Optimasi pit shell | a99b a99c a100 a45 | 93 | **sebagian**: mesin a99b bit-sama (`pitshell_paritas`); penyiapan pshGrid/pshPRf/pshMineK/pshEc/pshNilaiA; jendela Alat → Optimasi pit shell (thread latar, tabel kandidat + shell RF, lantai shell di 3D). Wilayah = tapak pit *Buat pit* (poligon digitasi menyusul 8e). Belum: ekspor shell (pshEkspor), shell → desain (Perdalam / Push Back, butuh edit 8e), grafik RF, warna nilai kolom, OVR geoteknik per RL. a45 = kerangka UI (tahap 16) |
 | 14 | Peta & tampilan (warna topo, palet, legenda, grid, ortofoto, kontur, rainbow, solid alat, lapisan) | a59 a60 a62 a71 a72 a73 a75 a78 a92 a93 a95 a96 a107 a102 a39 | 198 | sebagian (3D dasar, solid) |
-| 15 | Hidrologi: catchment, poligon CT, buang pit | a97 a98 a86 | 49 | belum |
+| 15 | Hidrologi: catchment, poligon CT, buang pit | a97 a98 a86 | 49 | **sebagian**: ctCalc bit-sama (`catchment_paritas`), poligon batas bersama + DXF/STR bit-sama (`ctpoly_paritas`); jendela Alat → Catchment area (permukaan topo / topo+pit / topo+desain, titik keluaran klik 3D, tabel, warna + alur + titik di 3D, ekspor). Belum: edit titik poligon di 3D (cpDel/cpIns/seret), ganti nama catchment, label, simpan di project (ctSave/ctRestore), Layout peta (ctPeta), a86 buang pit (ikut edit 8e) |
 | 16 | UI: menu, dock, klik kanan, pintasan, ukuran, adaptif, industri, aksesibilitas | a2 a10 a41 a44 a58 a61 a64 a76 a80 a90 a91 a94 a99e a99f a84 a106 | 120 | sebagian |
 | 17 | Demo & tutorial (bab demo, video, kartu) | a24_demo a28 a32 a63 a82 a89 a99a a99d a47 a47b a99h | 164 | sebagian (demo K) |
 | — | i18n (ID/EN/ES/SU) | a29 a33 a50 a74 a99g a100b…a106b | 251 | ikut tiap tahap |
@@ -70,3 +70,19 @@ Setelah tahap 17: uji menyeluruh di Windows (CI), lalu commit + push sekali (zip
   kandidat, nodes, skala, setiap kandidat & shell (statistik + daftar sel) identik.
 - Mutasi tertangkap (14): urutan pola, inpit, mineK, dOre, RF=1, kenaP, lantai level k, kerucut, terlarang, SR maks, SG, minOre,
   blok di atas topo, larang luar wilayah. Skala > 10 belum terpicu data uji.
+
+### 15a Catchment (a97 ctCalc) — `ps-core/src/catchment.rs`
+- Grid Float32 dari permukaan (baris dari atas), priority-flood (ctHeap: kunci elevasi lalu urutan masuk), cekungan nyata/dangkal,
+  D8 pada F (fallback PA), aliran cekungan nyata ke titik terendah, akumulasi topologis, alur air (ambang otomatis
+  max(30, round(nv/400))), catchment dari titik keluaran (snap ke akumulasi terbesar) → cekungan → alur keluar tepi, luas, limpasan.
+- Paritas `tests/catchment_paritas.rs` (kunci `data/catchment/catchment_k.json.gz`, `ekspor_catchment.js`, Chromium, demo K): 4 skenario
+  (bawaan; sel 5 + ambang 50 + titik keluaran; cekungan sintetis Gauss; topo + desain). Grid Z hasil cuplikan HTML ikut disimpan,
+  jadi algoritma diuji lepas dari interpolasi topografi. Label per sel, daftar catchment, alur air identik. Mutasi tertangkap 14/14.
+### 15b Catchment → poligon (a98) — `ps-core/src/catchment_poligon.rs`
+- cpDP, cpBuild (arc bersama L/R, urutan Map JS), cpRings, cpArea, cpZ, cpLayer, cpDxf, cpStr. Paritas `tests/ctpoly_paritas.rs`
+  (kunci `ctpoly_k.json.gz`, `ekspor_ctpoly.js`; r.fz = sel terdekat grid Z, nama proyek & tanggal tetap): simpul, arc, cincin, luas,
+  layer, DXF dan STR identik pada 3 skenario. Mutasi tertangkap 11/11.
+### 15c Jendela Catchment — `ps-app/src/catchment_ui.rs`
+- Alat → Catchment area…; kait uji `PITSTUDIO_CATCHMENT=1/2`. Warna catchment di 3D = mesh tersampir (≤ 60.000 sel, z + 0,5 m;
+  transparansi disimulasikan dengan campuran warna karena pipeline belum punya alpha), alur (3 kelas) dan titik keluaran = overlay.
+- Ekspor DXF / STR membangun poligon dulu, luas tabel lalu mengikuti poligon (seperti cpApply).

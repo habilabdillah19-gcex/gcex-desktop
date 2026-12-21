@@ -5,6 +5,8 @@
 #   PITSTUDIO_BUAT=1                langsung "Buat pit"
 #   PITSTUDIO_EKSPOR=folder         tulis .str / .dxf / .dxf permukaan / .csv setelah pit jadi
 #   PITSTUDIO_SAYATAN=1             buka jendela Sayatan & Ukur saat mulai
+#   PITSTUDIO_SHELL=1               buka jendela Optimasi pit shell
+#   PITSTUDIO_CATCHMENT=1 / 2       buka jendela Catchment area (2 = langsung hitung)
 #   PITSTUDIO_IMPOR="topo:a.str;desain:b.str;bm:c.mdl"   antrean impor;  PITSTUDIO_SIMPAN=hasil.pit.json
 # Pakai:  xvfb-run -a -s "-screen 0 1600x900x24" alat/jalankan_headless.sh <ps-app> <layar.png> [detik]
 # Catatan: jangan set WGPU_BACKEND=gl (gagal membuat surface di Xvfb); biarkan wgpu memilih Vulkan (lavapipe).
