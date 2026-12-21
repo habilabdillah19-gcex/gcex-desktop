@@ -12,6 +12,7 @@ mod lapbm;
 mod pit_ui;
 mod pitshell_ui;
 mod catchment_ui;
+mod digit_ui;
 mod render3d;
 mod sayatan_ui;
 mod tema;
@@ -236,6 +237,7 @@ struct App {
     say: sayatan_ui::SayUi,
     psh: pitshell_ui::PshUi,
     ct: catchment_ui::CtUi,
+    dig: digit_ui::DigUi,
     /// Project `.pit.json` yang terbuka (tahap 7): disimpan utuh, termasuk bagian yang belum dipakai versi native.
     pit: Option<serde_json::Value>,
     /// Permukaan topografi project `.pit.json` (TIN dari string topografi).
@@ -327,6 +329,7 @@ impl App {
             say: Default::default(),
             psh: Default::default(),
             ct: Default::default(),
+            dig: Default::default(),
             pit: None,
             permukaan: None,
             simpan_tunda: None,
@@ -1510,6 +1513,18 @@ impl App {
         }
         let aspek = rect.width() / rect.height().max(1.0);
         let vp = self.kam.vp(aspek);
+        // digitasi: garis karet mengikuti kursor (bidang RL, tanpa raycast per frame)
+        if self.dig.aktif.is_some() {
+            self.dig.hover = resp.hover_pos().and_then(|m| {
+                let nx = (m.x - rect.left()) / rect.width() * 2.0 - 1.0;
+                let ny = 1.0 - (m.y - rect.top()) / rect.height() * 2.0;
+                let inv = vp.inverse();
+                let a = inv * Vec4::new(nx, ny, 0.0, 1.0);
+                let b = inv * Vec4::new(nx, ny, 1.0, 1.0);
+                let (a, b) = (a.truncate() / a.w, b.truncate() / b.w);
+                self.dig_titik(a, (b - a).normalize(), None)
+            });
+        }
         if resp.clicked()
             && let Some(m) = resp.interact_pointer_pos()
         {
@@ -1521,7 +1536,11 @@ impl App {
             let (a, b) = (a.truncate() / a.w, b.truncate() / b.w);
             let arah = (b - a).normalize();
             let hit = raycast(&self.mesh, a, arah);
-            if self.ct.pilih {
+            if self.dig.aktif.is_some() {
+                if let Some(p) = self.dig_titik(a, arah, hit.map(|h| h.1)) {
+                    self.dig_klik(p, resp.double_clicked());
+                }
+            } else if self.ct.pilih {
                 // titik keluaran: kena mesh, selain itu bidang datar z lokal 0
                 let jt = hit.map(|h| h.1).or_else(|| (arah.z.abs() > 1e-6).then(|| -a.z / arah.z).filter(|&v| v > 0.0));
                 if let Some(jt) = jt {
@@ -1562,6 +1581,7 @@ impl App {
         ));
         self.say_overlay_3d(ui, rect, vp);
         self.ct_overlay_3d(ui, rect, vp);
+        self.dig_overlay_3d(ui, rect, vp);
         self.kartu_info(ui, rect);
     }
 
@@ -2297,6 +2317,7 @@ impl eframe::App for App {
         self.jendela_sayatan(&ctx);
         self.jendela_pitshell(&ctx);
         self.jendela_catchment(&ctx);
+        self.dig_kunci(&ctx);
         self.jendela_cadangan(&ctx);
     }
 }

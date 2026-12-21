@@ -168,10 +168,12 @@ impl App {
     pub(super) fn properti_pit_final(&mut self, ui: &mut egui::Ui) {
         ui.label(tebal(t("Pit final")));
         ui.add_space(4.0);
+        self.properti_bentuk_awal(ui);
+        ui.add_space(4.0);
         let ada_base = self.pit.as_ref().is_some_and(|p| p.get("base").is_some_and(|b| !b.is_null()));
         if !ada_base {
             ui.label(
-                RichText::new(t("Project ini belum punya bentuk awal pit (digitasi / impor batas). Digitasi menyusul di versi native (tahap 8e)."))
+                RichText::new(t("Project ini belum punya bentuk awal pit: gambar garis urat / poligon di atas."))
                     .color(MUT)
                     .small(),
             );

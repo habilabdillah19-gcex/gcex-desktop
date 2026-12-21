@@ -1,0 +1,296 @@
+//! Digitasi bentuk awal pit (tahap 8e-3) — padanan Langkah 2 a3_digit + parameter a4 Pit Studio HTML 0.1.39:
+//! mode Dasar pit / Puncak pit / Batas topo, RL, garis tengah urat (lebar) atau poligon bebas, digambar dengan klik di 3D
+//! (Enter / klik ganda = selesai, Backspace = hapus titik, Esc = batal) → `base` {kind, src, z, mode, extra} di project,
+//! lalu *Buat pit*. RL kosong = otomatis seperti digFinish (dasar = topo minimum − 20, puncak = rata-rata topo,
+//! batas topo = floor(maks / H)·H setelah dirapatkan 2 m). Belum: snap ke string topografi / sudut (DGA), area ke-2 / urat
+//! berikutnya, impor batas dari berkas, chamfer sudut lancip.
+
+use super::*;
+use serde_json::{Value, json};
+
+#[derive(Default)]
+pub struct DigUi {
+    /// "line" | "poly" saat sedang menggambar
+    pub aktif: Option<&'static str>,
+    pub pts: Vec<[f64; 3]>,
+    pub hover: Option<[f64; 3]>,
+}
+
+/// Isian parameter project (`prm`, disimpan sebagai teks seperti HTML).
+const PRM: [(&str, &str, &str, f64); 9] = [
+    ("pH", "Tinggi bench", " m", 1.0),
+    ("pA", "Sudut lereng bench", "°", 0.5),
+    ("pB", "Lebar berm", " m", 0.5),
+    ("pN", "Berm lebar tiap N bench", "", 1.0),
+    ("pF", "Lebar berm lebar", " m", 0.5),
+    ("pO", "Sudut lereng keseluruhan maks", "°", 0.5),
+    ("rW", "Lebar jalan", " m", 0.5),
+    ("rG", "Kemiringan jalan", " %", 0.5),
+    ("vw", "Lebar dasar urat", " m", 1.0),
+];
+
+impl App {
+    fn prm_f(&self, k: &str) -> Option<f64> {
+        let v = self.pit.as_ref()?.get("prm")?.get(k)?;
+        v.as_f64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))
+    }
+
+    fn prm_set(&mut self, k: &str, v: Option<f64>) {
+        let Some(pj) = self.pit.as_mut() else { return };
+        if !pj["prm"].is_object() {
+            pj["prm"] = json!({});
+        }
+        pj["prm"][k] = Value::String(v.map_or(String::new(), |x| if x.fract() == 0.0 { format!("{x:.0}") } else { format!("{x}") }));
+    }
+
+    fn mode_dig(&self) -> String {
+        self.pit
+            .as_ref()
+            .and_then(|p| p["base"]["mode"].as_str().or(p["smode"].as_str()))
+            .unwrap_or("bot")
+            .to_string()
+    }
+
+    /// Titik di bawah kursor: permukaan (mesh) atau bidang RL isian.
+    pub(super) fn dig_titik(&self, a: Vec3, arah: Vec3, hit: Option<f32>) -> Option<[f64; 3]> {
+        let o = self.proyek.pusat();
+        let jt = match (self.prm_f("srl"), hit) {
+            (_, Some(h)) => Some(h),
+            (Some(z), None) => {
+                let zl = (z - o[2]) as f32;
+                (arah.z.abs() > 1e-6).then(|| (zl - a.z) / arah.z).filter(|&v| v > 0.0)
+            }
+            _ => (arah.z.abs() > 1e-6).then(|| -a.z / arah.z).filter(|&v| v > 0.0),
+        }?;
+        let q = a + arah * jt;
+        Some([q.x as f64 + o[0], q.y as f64 + o[1], q.z as f64 + o[2]])
+    }
+
+    pub(super) fn dig_klik(&mut self, p: [f64; 3], ganda: bool) {
+        if ganda {
+            self.dig_selesai();
+        } else {
+            self.dig.pts.push(p);
+        }
+    }
+
+    fn dig_mulai(&mut self, kind: &'static str) {
+        if self.pit.is_none() {
+            self.pit = Some(ps_core::proyek_pit::susun(None, t("Pit baru"), &[], None));
+        }
+        if self.lap_bm.topo.is_none() && self.prm_f("srl").is_none() {
+            self.pesan = t("Impor topografi dulu atau isi RL.").into();
+            return;
+        }
+        self.dig = DigUi { aktif: Some(kind), ..Default::default() };
+        self.say.pilih = 0;
+        self.ct.pilih = false;
+        self.pesan = t("Klik di 3D untuk titik. Enter / klik ganda = selesai · Backspace = hapus titik · Esc = batal.").into();
+    }
+
+    pub(super) fn dig_batal(&mut self) {
+        self.dig = DigUi::default();
+    }
+
+    /// `digFinish` + `baseSet` (area utama).
+    pub(super) fn dig_selesai(&mut self) {
+        let Some(k) = self.dig.aktif else { return };
+        let pts = self.dig.pts.clone();
+        if k == "line" && pts.len() < 2 {
+            self.pesan = t("Garis urat minimal 2 titik.").into();
+            return;
+        }
+        if k == "poly" && pts.len() < 3 {
+            self.pesan = t("Poligon minimal 3 titik.").into();
+            return;
+        }
+        let mode = self.mode_dig();
+        let topo = self.lap_bm.topo.as_ref().map(|s| &s.raster);
+        let tz = |e: f64, n: f64| topo.map_or(f64::NAN, |r| r.z(e, n));
+        let mut z = self.prm_f("srl");
+        let src: Vec<[f64; 2]>;
+        if mode == "topo" {
+            // dirapatkan 2 m lalu ditempel ke permukaan
+            let mut s3: Vec<[f64; 3]> = ps_core::permukaan_pit::densify(&pts, 2.0).into_iter().map(|p| [p[0], p[1], tz(p[0], p[1])]).collect();
+            if s3.len() > 2 {
+                let (a, b) = (s3[0], s3[s3.len() - 1]);
+                if ps_core::tin::js_hypot(a[0] - b[0], a[1] - b[1]) < 0.01 {
+                    s3.pop();
+                }
+            }
+            if z.is_none() {
+                let h = self.prm_f("pH").unwrap_or(10.0);
+                let zm = s3.iter().map(|p| p[2]).filter(|v| v.is_finite()).fold(f64::MIN, f64::max);
+                z = (zm > f64::MIN).then(|| (zm / h).floor() * h);
+            }
+            src = s3.iter().map(|p| [p[0], p[1]]).collect();
+        } else {
+            if z.is_none() {
+                let zs: Vec<f64> = pts.iter().map(|p| p[2]).collect();
+                let v = if mode == "bot" { zs.iter().cloned().fold(f64::MAX, f64::min) - 20.0 } else { zs.iter().sum::<f64>() / zs.len() as f64 };
+                z = Some((v + 0.5).floor());
+            }
+            src = pts.iter().map(|p| [p[0], p[1]]).collect();
+        }
+        let z = z.unwrap_or(0.0);
+        self.prm_set("srl", Some(z));
+        if let Some(pj) = self.pit.as_mut() {
+            pj["base"] = json!({"kind": k, "src": src, "z": z, "mode": mode, "extra": []});
+        }
+        self.dig = DigUi::default();
+        self.pf.hasil = None;
+        self.pilih = Pilih::PitFinal;
+        self.kotor = true;
+        self.pesan = tr!("Bentuk awal siap ({} titik, RL {}). Tekan Buat pit.", src.len(), angka(z, 1));
+    }
+
+    /// Tombol keyboard saat menggambar.
+    pub(super) fn dig_kunci(&mut self, ctx: &egui::Context) {
+        if self.dig.aktif.is_none() {
+            return;
+        }
+        let (enter, bs, esc) = ctx.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Backspace), i.key_pressed(egui::Key::Escape)));
+        if esc {
+            self.dig_batal();
+        } else if enter {
+            self.dig_selesai();
+        } else if bs && !ctx.egui_wants_keyboard_input() {
+            self.dig.pts.pop();
+        }
+    }
+
+    /// Garis / titik yang sedang digambar dan bentuk awal tersimpan (di RL acuan).
+    pub(super) fn dig_overlay_3d(&self, ui: &egui::Ui, rect: egui::Rect, vp: Mat4) {
+        let o = self.proyek.pusat();
+        let ke = |e: f64, n: f64, z: f64| -> Option<egui::Pos2> {
+            let c = vp * Vec4::new((e - o[0]) as f32, (n - o[1]) as f32, (z - o[2]) as f32, 1.0);
+            if c.w <= 1e-6 {
+                return None;
+            }
+            Some(egui::pos2(rect.left() + (c.x / c.w + 1.0) / 2.0 * rect.width(), rect.top() + (1.0 - c.y / c.w) / 2.0 * rect.height()))
+        };
+        let p = ui.painter().with_clip_rect(rect);
+        let zr = self.prm_f("srl");
+        if let Some(k) = self.dig.aktif {
+            let mut q: Vec<[f64; 3]> = self.dig.pts.clone();
+            if let Some(h) = self.dig.hover {
+                q.push(h);
+            }
+            let s: Vec<egui::Pos2> = q.iter().filter_map(|v| ke(v[0], v[1], zr.unwrap_or(v[2]) + 0.3)).collect();
+            if s.len() > 1 {
+                let st = Stroke::new(2.0, Color32::from_rgb(0xe8, 0x59, 0x0c));
+                if k == "poly" && s.len() > 2 {
+                    p.add(egui::Shape::closed_line(s.clone(), st));
+                } else {
+                    p.add(egui::Shape::line(s.clone(), st));
+                }
+            }
+            for v in &self.dig.pts {
+                if let Some(c) = ke(v[0], v[1], zr.unwrap_or(v[2]) + 0.3) {
+                    p.circle(c, 4.5, Color32::from_rgb(0xff, 0xd4, 0x3b), Stroke::new(1.0, NAVY));
+                }
+            }
+            return;
+        }
+        // bentuk awal tersimpan (bila pit belum dibuat)
+        if self.pf.hasil.is_some() {
+            return;
+        }
+        let Some(b) = self.pit.as_ref().map(|p| &p["base"]).filter(|b| b.is_object()) else { return };
+        let z = b["z"].as_f64().unwrap_or(0.0);
+        let src: Vec<egui::Pos2> =
+            b["src"].as_array().into_iter().flatten().filter_map(|q| ke(q[0].as_f64()?, q[1].as_f64()?, z)).collect();
+        if src.len() > 1 {
+            let st = Stroke::new(2.0, Color32::from_rgb(0xc9, 0x2a, 0x2a));
+            if b["kind"] == "poly" {
+                p.add(egui::Shape::closed_line(src, st));
+            } else {
+                p.add(egui::Shape::line(src, st));
+            }
+        }
+    }
+
+    /// Panel Properti → Pit final: bentuk awal + parameter.
+    pub(super) fn properti_bentuk_awal(&mut self, ui: &mut egui::Ui) {
+        egui::CollapsingHeader::new(t("Bentuk awal & parameter")).default_open(self.pf.hasil.is_none()).show(ui, |ui| {
+            let mode = self.mode_dig();
+            let mut m2 = mode.clone();
+            ui.horizontal(|ui| {
+                for (v, nm) in [("bot", "Dasar pit"), ("top", "Puncak pit"), ("topo", "Batas topo")] {
+                    ui.selectable_value(&mut m2, v.to_string(), t(nm));
+                }
+            });
+            if m2 != mode {
+                if let Some(pj) = self.pit.as_mut() {
+                    pj["smode"] = Value::String(m2.clone());
+                    if pj["base"].is_object() {
+                        pj["base"]["mode"] = Value::String(m2.clone());
+                    }
+                }
+                self.pf.hasil = None;
+                self.kotor = true;
+            }
+            let lab = match m2.as_str() {
+                "bot" => t("RL dasar"),
+                "top" => t("RL crest atas"),
+                _ => t("RL acuan bench"),
+            };
+            egui::Grid::new("dig_prm").num_columns(2).spacing([8.0, 3.0]).show(ui, |ui| {
+                let mut rl_on = self.prm_f("srl").is_some();
+                let mut rl = self.prm_f("srl").unwrap_or(0.0);
+                ui.label(RichText::new(lab).color(MUT)).on_hover_text(t("Kosong = otomatis dari topografi saat digitasi selesai"));
+                ui.horizontal(|ui| {
+                    let c1 = ui.checkbox(&mut rl_on, "").changed();
+                    let c2 = ui.add_enabled(rl_on, egui::DragValue::new(&mut rl).speed(1.0).suffix(" m")).changed();
+                    if c1 || c2 {
+                        self.prm_set("srl", rl_on.then_some(rl));
+                        if let Some(pj) = self.pit.as_mut()
+                            && rl_on
+                            && pj["base"].is_object()
+                        {
+                            pj["base"]["z"] = json!(rl);
+                        }
+                        self.pf.hasil = None;
+                        self.kotor = true;
+                    }
+                });
+                ui.end_row();
+                for (k, nm, suf, sp) in PRM {
+                    let Some(mut v) = self.prm_f(k) else { continue };
+                    ui.label(RichText::new(t(nm)).color(MUT));
+                    if ui.add(egui::DragValue::new(&mut v).speed(sp).suffix(suf)).changed() {
+                        self.prm_set(k, Some(v));
+                    }
+                    ui.end_row();
+                }
+                let mut ron = self.pit.as_ref().and_then(|p| p["rOn"].as_bool()).unwrap_or(false);
+                ui.label(RichText::new(t("Jalan (ramp)")).color(MUT));
+                if ui.checkbox(&mut ron, "").changed()
+                    && let Some(pj) = self.pit.as_mut()
+                {
+                    pj["rOn"] = Value::Bool(ron);
+                }
+                ui.end_row();
+            });
+            ui.horizontal_wrapped(|ui| {
+                let on = self.dig.aktif;
+                if m2 != "topo" {
+                    let lb = if on == Some("line") { format!("✓ {}", t("Selesai")) } else { t("Gambar garis urat").to_string() };
+                    if ui.selectable_label(on == Some("line"), lb).on_hover_text(t("Garis tengah urat sepanjang strike; lebar = Lebar dasar urat")).clicked() {
+                        if on == Some("line") { self.dig_selesai() } else { self.dig_mulai("line") }
+                    }
+                }
+                let lb = if on == Some("poly") { format!("✓ {}", t("Selesai")) } else { t("Gambar poligon").to_string() };
+                if ui.selectable_label(on == Some("poly"), lb).clicked() {
+                    if on == Some("poly") { self.dig_selesai() } else { self.dig_mulai("poly") }
+                }
+                if on.is_some() && ui.button(t("Batal")).clicked() {
+                    self.dig_batal();
+                }
+            });
+            if self.dig.aktif.is_some() {
+                ui.small(RichText::new(tr!("{} titik · Enter = selesai · Backspace = hapus titik · Esc = batal", self.dig.pts.len())).color(MUT));
+            }
+        });
+    }
+}

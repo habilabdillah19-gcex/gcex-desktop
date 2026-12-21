@@ -464,3 +464,32 @@ String Surpac (.str)	Surpac string (.str)	String Surpac (.str)	String Surpac (.s
 Hapus	Delete	Eliminar	Hapus
 Jumlah	Total	Total	Jumlah
 Grid terlalu besar	Grid too large	Malla demasiado grande	Grid kagedéan
+Bentuk awal & parameter	Initial shape & parameters	Forma inicial y parámetros	Wangun awal & paraméter
+Dasar pit	Pit bottom	Fondo del pit	Dasar pit
+Puncak pit	Pit top	Cima del pit	Puncak pit
+Batas topo	Topo limit	Límite topo	Wates topo
+RL dasar	Bottom RL	RL de fondo	RL dasar
+RL crest atas	Top crest RL	RL cresta superior	RL crest luhur
+RL acuan bench	Bench reference RL	RL de referencia	RL acuan bench
+Kosong = otomatis dari topografi saat digitasi selesai	Unchecked = automatic from topography when digitising ends	Sin marcar = automático desde la topografía	Kosong = otomatis tina topografi sanggeus digitasi
+Sudut lereng bench	Bench face angle	Ángulo de talud de banco	Sudut lamping bench
+Lebar berm	Berm width	Ancho de berma	Lébar berm
+Berm lebar tiap N bench	Wide berm every N benches	Berma ancha cada N bancos	Berm lébar unggal N bench
+Lebar berm lebar	Wide berm width	Ancho de berma ancha	Lébar berm lébar
+Sudut lereng keseluruhan maks	Max overall slope angle	Ángulo global máx	Sudut lamping sakabéh maks
+Lebar jalan	Road width	Ancho de rampa	Lébar jalan
+Kemiringan jalan	Road grade	Pendiente de rampa	Kamiringan jalan
+Lebar dasar urat	Vein bottom width	Ancho de fondo de veta	Lébar dasar urat
+Jalan (ramp)	Road (ramp)	Rampa	Jalan (ramp)
+Gambar garis urat	Draw vein line	Dibujar línea de veta	Gambar garis urat
+Gambar poligon	Draw polygon	Dibujar polígono	Gambar poligon
+Garis tengah urat sepanjang strike; lebar = Lebar dasar urat	Vein centreline along strike; width = vein bottom width	Eje de veta a lo largo del rumbo; ancho = ancho de fondo	Garis tengah urat sapanjang strike; lébar = lébar dasar urat
+Selesai	Done	Listo	Réngsé
+Batal	Cancel	Cancelar	Bolay
+{} titik · Enter = selesai · Backspace = hapus titik · Esc = batal	{} points · Enter = finish · Backspace = remove point · Esc = cancel	{} puntos · Enter = terminar · Retroceso = borrar punto · Esc = cancelar	{} titik · Enter = réngsé · Backspace = hapus titik · Esc = bolay
+Impor topografi dulu atau isi RL.	Import topography first or enter an RL.	Importe topografía o indique un RL.	Impor topografi heula atawa eusian RL.
+Klik di 3D untuk titik. Enter / klik ganda = selesai · Backspace = hapus titik · Esc = batal.	Click in 3D to add points. Enter / double-click = finish · Backspace = remove point · Esc = cancel.	Clic en 3D para puntos. Enter / doble clic = terminar · Retroceso = borrar · Esc = cancelar.	Klik di 3D pikeun titik. Enter / klik ganda = réngsé · Backspace = hapus titik · Esc = bolay.
+Garis urat minimal 2 titik.	A vein line needs at least 2 points.	La línea de veta necesita 2 puntos.	Garis urat sahenteuna 2 titik.
+Poligon minimal 3 titik.	A polygon needs at least 3 points.	El polígono necesita 3 puntos.	Poligon sahenteuna 3 titik.
+Bentuk awal siap ({} titik, RL {}). Tekan Buat pit.	Initial shape ready ({} points, RL {}). Press Build pit.	Forma inicial lista ({} puntos, RL {}). Pulse Crear pit.	Wangun awal siap ({} titik, RL {}). Pencét Jieun pit.
+Project ini belum punya bentuk awal pit: gambar garis urat / poligon di atas.	This project has no initial pit shape yet: draw a vein line / polygon above.	Este proyecto aún no tiene forma inicial: dibuje una línea de veta / polígono arriba.	Project ieu can boga wangun awal pit: gambar garis urat / poligon di luhur.
