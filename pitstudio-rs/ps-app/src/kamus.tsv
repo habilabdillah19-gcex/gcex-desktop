@@ -396,3 +396,28 @@ tampil di 3D	show in 3D	mostrar en 3D	témbongkeun di 3D
 Garis A→B dan posisi kursor penampang ditandai di tampilan 3D.	Line A→B and the section cursor are marked in the 3D view.	La línea A→B y el cursor de la sección se marcan en la vista 3D.	Garis A→B jeung posisi kursor penampang ditandaan di tampilan 3D.
 peta kunci	key map	mapa clave	peta konci
 Denah kecil di pojok penampang: garis A–B, arah utara.	Small plan in the section corner: line A–B, north arrow.	Plano pequeño en la esquina de la sección: línea A–B, flecha norte.	Dénah leutik di juru penampang: garis A–B, arah kalér.
+Optimasi pit shell…	Pit shell optimisation…	Optimización de pit shell…	Optimasi pit shell…
+Optimasi pit shell	Pit shell optimisation	Optimización de pit shell	Optimasi pit shell
+Optimasi pit shell (pendalaman + pushback)	Pit shell optimisation (deepening + pushback)	Optimización de pit shell (profundización + pushback)	Optimasi pit shell (pendalaman + pushback)
+▶ Hitung shell	▶ Compute shell	▶ Calcular shell	▶ Itung shell
+menghitung…	computing…	calculando…	ngitung…
+kaji ulang pit final (boleh mengecil)	re-evaluate final pit (may shrink)	reevaluar pit final (puede reducirse)	kaji ulang pit final (meunang ngaleutikan)
+sudut dari geoteknik desain	angle from design geotechnics	ángulo de la geotecnia del diseño	sudut tina géotéknik desain
+shell bersarang (RF)	nested shells (RF)	shells anidados (RF)	shell nyarang (RF)
+Harga	Price	Precio	Harga
+Biaya proses	Processing cost	Costo de proceso	Biaya prosés
+Biaya tambang	Mining cost	Costo de mina	Biaya tambang
+Sudut lereng	Slope angle	Ángulo de talud	Sudut lamping
+Lebar lantai	Floor width	Ancho de fondo	Rubak lanté
+Ukuran blok hitung	Calculation block size	Tamaño de bloque de cálculo	Ukuran blok itungan
+Kedalaman tambahan	Extra depth	Profundidad adicional	Jero tambahan
+Level pola lereng	Slope pattern levels	Niveles del patrón de talud	Level pola lamping
+Biaya tambahan per t ore	Extra cost per t ore	Costo extra por t de mineral	Biaya tambahan per t ore
+Biaya per 10 m kedalaman	Cost per 10 m depth	Costo por 10 m de profundidad	Biaya per 10 m jero
+RL lantai	Floor RL	RL del fondo	RL lanté
+nilai (USD)	value (USD)	valor (USD)	nilai (USD)
+sel	cells	celdas	sél
+Atribut: {}	Attribute: {}	Atributo: {}	Atribut: {}
+shell RF {}	shell RF {}	shell RF {}	shell RF {}
+★ lantai {}	★ floor {}	★ fondo {}	★ lanté {}
+lantai {}	floor {}	fondo {}	lanté {}

@@ -1108,3 +1108,262 @@ pub fn run(v: &Voxel, g: &Kisi, ec: &Ekon, o: &OpsiRun, mut prog: Option<&mut dy
     }
     HasilRun { kand: out, best, n_kand: r.kand.len(), nodes: pm.n, skala, shell }
 }
+
+// ---------------------------------------------------------------- penyiapan dari project (a99c pshGrid, a100 pshPRf / pshMineK / pshEc)
+/// Isian jendela Optimasi pit shell (`pshP`).
+#[derive(Clone, Debug)]
+pub struct Isian {
+    pub price: f64,
+    /// recovery 0–1
+    pub rec: f64,
+    pub cut: f64,
+    pub proc_: f64,
+    pub mine: f64,
+    pub sgc: f64,
+    pub ang: f64,
+    pub w: f64,
+    pub sr: f64,
+    /// ukuran voxel
+    pub b: f64,
+    /// kedalaman tambahan di bawah lantai pit eksisting
+    pub d: f64,
+    pub level: f64,
+    /// kaji ulang (pit final boleh mengecil: kolom pit = topografi)
+    pub ulang: bool,
+    /// tambahan biaya USD/t ore
+    pub mo: f64,
+    /// kenaikan biaya tambang USD/t per 10 m di bawah RL acuan
+    pub mz: f64,
+    /// RL acuan (NaN = puncak topografi)
+    pub mr: f64,
+    pub rf: Option<(f64, f64, f64)>,
+}
+
+impl Default for Isian {
+    fn default() -> Self {
+        Isian {
+            price: 1800.0,
+            rec: 0.9,
+            cut: 0.5,
+            proc_: 12.0,
+            mine: 2.5,
+            sgc: 2.6,
+            ang: 45.0,
+            w: 20.0,
+            sr: 8.0,
+            b: 10.0,
+            d: 30.0,
+            level: 1.0,
+            ulang: false,
+            mo: 0.0,
+            mz: 0.0,
+            mr: f64::NAN,
+            rf: None,
+        }
+    }
+}
+
+impl Isian {
+    /// Validasi seperti `pshP`.
+    pub fn cek(&self) -> Result<(), String> {
+        for (k, v, lo) in [("harga", self.price, 0.01), ("recovery", self.rec, 0.01), ("SG", self.sgc, 0.1), ("sudut", self.ang, 10.0), ("ukuran blok", self.b, 1.0), ("lebar lantai", self.w, 0.0), ("kedalaman", self.d, 0.0), ("level", self.level, 1.0)] {
+            if !(v >= lo) {
+                return Err(format!("Isian tidak sah: {k}."));
+            }
+        }
+        if !(self.ang <= 80.0) {
+            return Err("Sudut lereng 10–80°.".into());
+        }
+        if self.level > 6.0 {
+            return Err("Level pola lereng 1–6.".into());
+        }
+        for (k, v) in [("cut-off", self.cut), ("biaya proses", self.proc_), ("biaya tambang", self.mine), ("SR", self.sr), ("biaya ore", self.mo), ("biaya kedalaman", self.mz)] {
+            if !v.is_finite() || v < 0.0 {
+                return Err(format!("Isian tidak sah: {k}."));
+            }
+        }
+        Ok(())
+    }
+
+    /// `pshPRf`: daftar revenue factor (maks 15).
+    pub fn rf_list(&self) -> Result<Vec<f64>, String> {
+        let Some((r0, r1, rs)) = self.rf else { return Ok(Vec::new()) };
+        if !(r0 > 0.0 && r1 >= r0 && rs > 0.0) {
+            return Err("Revenue factor: \"dari\" > 0, \"sampai\" ≥ \"dari\", langkah > 0.".into());
+        }
+        let mut l = Vec::new();
+        for i in 0.. {
+            let r = js_round((r0 + i as f64 * rs) * 1000.0) / 1000.0;
+            if r > r1 + 1e-9 {
+                break;
+            }
+            l.push(r);
+            if l.len() > 15 {
+                return Err("Maksimum 15 shell bersarang — perbesar langkah RF atau persempit rentangnya.".into());
+            }
+        }
+        Ok(l)
+    }
+}
+
+/// `pshMineK`: biaya tambang per level k (None = rata).
+pub fn mine_k(p: &Isian, g: &Kisi, zref: f64) -> Option<Vec<f64>> {
+    if !(p.mz > 0.0) || !zref.is_finite() {
+        return None;
+    }
+    Some((0..g.nz).map(|k| p.mine + p.mz * ((zref - (g.zb + (k as f64 + 0.5) * g.b)) / 10.0).max(0.0)).collect())
+}
+
+/// `pshEc`.
+pub fn ekon(p: &Isian, g: &Kisi, zref: f64) -> Ekon {
+    Ekon { cut: p.cut, rec: p.rec, price: p.price, proc_: p.proc_, mine: p.mine, sgc: p.sgc, d_ore: if p.mo > 0.0 { p.mo } else { 0.0 }, mine_k: mine_k(p, g, zref) }
+}
+
+/// `pshGrid`: kisi voxel dari poligon area (cincin dunia), topografi, permukaan pit eksisting dan lantai pit.
+/// Kembali (kisi, RL acuan). `sudut_rl` = sudut geoteknik per RL (mode "geo"; None = sudut isian).
+pub fn kisi_dari(
+    p: &mut Isian,
+    rings: &[Vec<[f64; 2]>],
+    topo_z: &dyn Fn(f64, f64) -> f64,
+    pit_z: &dyn Fn(f64, f64) -> f64,
+    zf: f64,
+    sudut_rl: Option<&dyn Fn(f64) -> f64>,
+) -> Result<(Kisi, Option<Vec<f64>>, f64), String> {
+    let (mut x0, mut x1, mut y0, mut y1) = (1e18f64, -1e18f64, 1e18f64, -1e18f64);
+    for r in rings {
+        for q in r {
+            x0 = x0.min(q[0]);
+            x1 = x1.max(q[0]);
+            y0 = y0.min(q[1]);
+            y1 = y1.max(q[1]);
+        }
+    }
+    let b = p.b;
+    if !zf.is_finite() {
+        return Err("Lantai pit eksisting tidak ditemukan.".into());
+    }
+    let mut ztop = -1e18f64;
+    for r in rings {
+        for q in r {
+            let t = topo_z(q[0], q[1]);
+            if t.is_finite() {
+                ztop = ztop.max(t);
+            }
+        }
+    }
+    let t = topo_z((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+    if t.is_finite() {
+        ztop = ztop.max(t);
+    }
+    if !(ztop > -1e17) {
+        return Err("Poligon area tidak menutup topografi.".into());
+    }
+    let zb = zf - (p.d / b).ceil() * b;
+    let mut ang_max = p.ang;
+    if let Some(sr) = sudut_rl {
+        // pshAngGeo
+        let (mut mn, mut mx) = (90f64, 0f64);
+        let st = ((ztop - zb) / 400.0).max(0.5);
+        let mut z = zb;
+        while z <= ztop + 1e-9 {
+            let a = sr(z);
+            mn = mn.min(a);
+            mx = mx.max(a);
+            z += st;
+        }
+        if mn > mx {
+            mn = sr(zb);
+            mx = mn;
+        }
+        p.ang = mn;
+        ang_max = mx;
+    }
+    let _ = ang_max;
+    let buf = (((ztop - zb) / jsmath::tan(p.ang * std::f64::consts::PI / 180.0) / b) + 1.0).ceil() * b;
+    x0 = ((x0 - buf) / b).floor() * b;
+    y0 = ((y0 - buf) / b).floor() * b;
+    x1 += buf;
+    y1 += buf;
+    let nx = ((x1 - x0) / b).ceil() as usize;
+    let ny = ((y1 - y0) / b).ceil() as usize;
+    if nx * ny > 2_500_000 {
+        return Err(format!("Area terlalu luas untuk ukuran blok {b} m ({} kolom) — perbesar ukuran blok hitung.", nx * ny));
+    }
+    let a = nx * ny;
+    let (mut topo, mut pit, mut wil) = (vec![0.0; a], vec![0.0; a], vec![0u8; a]);
+    for j in 0..ny {
+        for i in 0..nx {
+            let c = j * nx + i;
+            let (x, y) = (x0 + (i as f64 + 0.5) * b, y0 + (j as f64 + 0.5) * b);
+            let t = topo_z(x, y);
+            topo[c] = if t.is_finite() { t } else { -1e30 };
+            pit[c] = if t.is_finite() {
+                let s = pit_z(x, y);
+                // Math.min(t, NaN) = NaN di JS
+                if s.is_nan() { f64::NAN } else { t.min(s) }
+            } else {
+                f64::NAN
+            };
+            wil[c] = rings.iter().any(|r| crate::laporan_bm::in_poly([x, y], r)) as u8;
+            if t.is_finite() {
+                ztop = ztop.max(t);
+            }
+        }
+    }
+    let nz = ((ztop - zb) / b).ceil() as usize + 1;
+    if a * nz > 40_000_000 {
+        return Err(format!("Grid voxel terlalu besar ({}) — perbesar ukuran blok atau kurangi kedalaman.", a * nz));
+    }
+    let ang_k = sudut_rl.map(|sr| (0..nz).map(|k| sr(zb + (k as f64 + 0.5) * b)).collect());
+    let zref = if p.mr.is_finite() { p.mr } else { ztop };
+    if p.ulang {
+        pit = topo.iter().map(|&t| if t > -1e29 { t } else { f64::NAN }).collect();
+    }
+    Ok((Kisi { x0, y0, zb, nx, ny, nz, b, topo, pit, wil }, ang_k, zref))
+}
+
+/// `pshSudutRL` dari parameter geoteknik (tinggi H, muka a = H/tan, berm B, jumlah bench antar-jalan N).
+pub fn sudut_rl(h: f64, a: f64, berm: f64, n: f64) -> f64 {
+    let n = n.max(1.0);
+    (jsmath::atan2(n * h, n * a + berm) * 180.0 / std::f64::consts::PI).clamp(10.0, 80.0)
+}
+
+/// Ringkasan shell pada tonase blok sebenarnya (`pshNilaiA`).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NilaiA {
+    pub ton: f64,
+    pub ore: f64,
+    pub g: f64,
+    pub sr: f64,
+    pub val: f64,
+}
+
+pub fn nilai_a(v: &Voxel, g: &Kisi, p: &Isian, mk: Option<&[f64]>, cells: &[usize]) -> NilaiA {
+    let rv = p.rec * p.price / 31.1035;
+    let po = p.proc_ + p.mo;
+    let a = g.nx * g.ny;
+    let (mut ton, mut ore, mut met, mut wv, mut val) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for &q in cells {
+        ton += v.ton[q];
+        ore += v.ore[q];
+        met += v.met[q];
+        wv += v.wv[q];
+        let kq = mk.map_or(p.mine, |k| k[q / a]);
+        val += v.met[q] * rv - v.ore[q] * po - v.ton[q] * kq;
+    }
+    NilaiA { ton, ore, g: if ore > 0.0 { met / ore } else { 0.0 }, sr: if ore > 0.0 { wv / ore } else { f64::INFINITY }, val }
+}
+
+/// Lantai shell per kolom (RL dasar sel terendah; NaN = kolom tidak tersentuh) — dasar gambar 3D.
+pub fn lantai_kolom(g: &Kisi, cells: &[usize]) -> Vec<f64> {
+    let a = g.nx * g.ny;
+    let mut z = vec![f64::NAN; a];
+    for &q in cells {
+        let (k, c2) = (q / a, q % a);
+        let zz = g.zb + k as f64 * g.b;
+        if !(z[c2] <= zz) {
+            z[c2] = zz;
+        }
+    }
+    z
+}

@@ -10,6 +10,7 @@ mod i18n;
 mod impor;
 mod lapbm;
 mod pit_ui;
+mod pitshell_ui;
 mod render3d;
 mod sayatan_ui;
 mod tema;
@@ -232,6 +233,7 @@ struct App {
     /// Laporan block model per bench (tahap 6).
     lap_bm: lapbm::LapBm,
     say: sayatan_ui::SayUi,
+    psh: pitshell_ui::PshUi,
     /// Project `.pit.json` yang terbuka (tahap 7): disimpan utuh, termasuk bagian yang belum dipakai versi native.
     pit: Option<serde_json::Value>,
     /// Permukaan topografi project `.pit.json` (TIN dari string topografi).
@@ -321,6 +323,7 @@ impl App {
             cadangan: None,
             lap_bm: Default::default(),
             say: Default::default(),
+            psh: Default::default(),
             pit: None,
             permukaan: None,
             simpan_tunda: None,
@@ -332,6 +335,9 @@ impl App {
         // kait uji tanpa dialog: buka project .pit.json saat mulai
         if let Ok(p) = std::env::var("PITSTUDIO_PIT") {
             a.buka_pit(Some(p.into()));
+        }
+        if std::env::var("PITSTUDIO_SHELL").is_ok_and(|v| v == "1") {
+            a.buka_pitshell();
         }
         if std::env::var("PITSTUDIO_SAYATAN").is_ok_and(|v| v == "1") {
             a.buka_sayatan();
@@ -736,6 +742,7 @@ impl App {
         {
             ps_core::tambah_permukaan(&mut mesh, tin, &self.proyek.pusat());
         }
+        self.mesh_shell(&mut mesh, &self.proyek.pusat());
         self.mesh = mesh;
         let mut v = Vec::with_capacity(self.mesh.pos.len() * 9);
         if self.lapis_warna {
@@ -883,6 +890,10 @@ impl App {
                 if ui.button(t("Sayatan & Ukur…")).clicked() {
                     ui.close();
                     self.buka_sayatan();
+                }
+                if ui.button(t("Optimasi pit shell…")).clicked() {
+                    ui.close();
+                    self.buka_pitshell();
                 }
             });
             ui.menu_button(m(t("Bantuan")), |ui| {
@@ -2260,6 +2271,7 @@ impl eframe::App for App {
         self.jendela_ps(&ctx, layar);
         self.jendela_lapbm(&ctx);
         self.jendela_sayatan(&ctx);
+        self.jendela_pitshell(&ctx);
         self.jendela_cadangan(&ctx);
     }
 }
