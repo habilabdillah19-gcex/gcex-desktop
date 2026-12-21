@@ -773,6 +773,78 @@ async def k24_str_rinci(ctx):
         'lama_titik': [sum(len(l) for l in r['lama']) for r in hasil.values()], 'galat': er[:3]}
 
 
+BLOK_SUSUT = """(()=>{const x=[],y=[],z=[],vol=[],gr=[];for(let e=%f;e<%f;e+=5)for(let n=%f;n<%f;n+=5)for(let zz=180;zz<305;zz+=5){const xc=e+2.5,yc=n+2.5,zc=zz+2.5;x.push(xc);y.push(yc);z.push(zc);vol.push(125);
+ gr.push(Math.hypot(xc-%f,yc-%f)<15&&zc>280&&zc<300?3:0.1);}
+ return {n:x.length,x:Float64Array.from(x),y:Float64Array.from(y),z:Float64Array.from(z),vol:Float64Array.from(vol),sg:null,gr:Float64Array.from(gr)};})()""" % (
+    EC - 150, EC + 150, NC - 150, NC + 150, EC, NC)
+
+
+async def k25_kaji_ulang_susut(ctx):
+    """Kaji ulang pit final (shrinkage): block model terbaru hanya menyisakan ore dangkal di tengah pit final. Mode Pushback + pendalaman
+    tidak bisa mengecil (tidak ada perluasan yang untung); mode Kaji ulang menilai ulang sisa pit final di bawah topografi as-built
+    sehingga desain baru LEBIH KECIL dari pit final. Tombol berlabel 'Jadikan desain baru (dari lantai shell)'."""
+    pg, er = await buka(ctx)
+    await impor_topo(pg, tulis_str('topo_susut', lambda e, n: 300 + 0.01 * (n - NC)))
+    await pg.set_input_files('#epf', tulis_pit_kotak('pit_susut')); await tunggu(pg, '()=>__PS3.shell.floor()===260', 30)
+    await pg.evaluate("b=>__PS3.shell.blocks(eval(b))", BLOK_SUSUT)
+    await pg.evaluate("r=>__PS3.shell.poly(r)", [[[EC - 120, NC - 120], [EC + 120, NC - 120], [EC + 120, NC + 120], [EC - 120, NC + 120]]])
+    await pg.evaluate("()=>__PS3.shell.set({pshmn:3})")
+    push = await pg.evaluate('()=>__PS3.shell.run()')
+    lab_push = (await pg.inner_text('#pshds')).strip()
+    await pg.evaluate("()=>{const e=document.getElementById('pshmd');e.value='ulang';e.dispatchEvent(new Event('change'));}")
+    ul = await pg.evaluate('()=>__PS3.shell.run()')
+    lab_ul = (await pg.inner_text('#pshds')).strip()
+    d = await pg.evaluate('()=>__PS3.shell.design()') if ul['best'] >= 0 else {}
+    susut = bool(d.get('ulang')) and d['eval']['ton'] < 0.8 * d['final']['ton'] and d['eval']['ore'] > 0
+    ok = (ul['best'] >= 0 and susut and lab_ul == '⇲ Jadikan desain baru (dari lantai shell)'
+          and lab_ul != lab_push and not er)
+    await pg.close()
+    return ok, {'push_best': push['best'], 'ulang_best': ul['best'], 'label_push': lab_push, 'label_ulang': lab_ul,
+                'desain': d and {k: d.get(k) and {q: d[k].get(q) for q in ('ton', 'ore', 'g')} for k in ('eval', 'final')}, 'galat': er[:2]}
+
+
+async def k26_catchment_urungkan(ctx):
+    """0.1.41: catchment bisa diurungkan. Hitung (tombol) → hapus titik batas → ganti nama; Urungkan (tombol & Ctrl+Z) mengembalikan
+    nama, titik batas, lalu hasil kosong; project baru mengosongkan riwayat."""
+    pg, er = await buka(ctx)
+    await impor_topo(pg, tulis_str('topo_ctun', z_dua_cekungan))
+    await pg.evaluate("()=>{__PS3.ct.open();document.getElementById('ctfl').value='2';}")
+    await pg.click('#ctgo'); await pg.wait_for_timeout(500)
+    await pg.evaluate("()=>document.getElementById('cpmk').click()"); await pg.wait_for_timeout(800)
+    if not await pg.evaluate("()=>!!document.getElementById('ctun')"):
+        await pg.close(); return False, {'alasan': 'tombol Urungkan catchment tidak ada', 'galat': er[:2]}
+    arcs = await pg.evaluate('()=>__PS3.ct.arcs()'); nv0 = sum(len(a['v']) for a in arcs)
+    mid = next((a['v'][len(a['v']) // 2] for a in arcs if len(a['v']) > 4), None)
+    hapus = mid is not None and await pg.evaluate('(v)=>__PS3.ct.del(v)', mid)
+    await pg.evaluate("()=>__PS3.ct.rename(0,'Sump uji')"); n = await pg.evaluate('()=>__PS3.ct.nUndo()')
+    await pg.focus('#ctun'); await pg.keyboard.press('Control+z'); await pg.wait_for_timeout(300)
+    nm = await pg.evaluate('()=>__PS3.ct.save().C[0].nm')
+    await pg.click('#ctun'); await pg.wait_for_timeout(300)
+    nv = sum(len(a['v']) for a in await pg.evaluate('()=>__PS3.ct.arcs()'))
+    await pg.click('#ctun'); await pg.wait_for_timeout(300)
+    kosong = await pg.evaluate('()=>__PS3.ct.save()===null')
+    habis = await pg.evaluate("()=>document.getElementById('ctun').disabled")
+    ok = hapus and n == 3 and nm != 'Sump uji' and nv == nv0 and kosong and habis and not er
+    await pg.close()
+    return ok, {'langkah': n, 'nama_setelah_ctrl_z': nm, 'titik': [nv0, nv], 'kosong': kosong, 'tombol_mati': habis, 'galat': er[:2]}
+
+
+async def k27_demo_w_kaji_ulang(ctx):
+    """0.1.41: demo bab W memperagakan Kaji ulang pit final (langkah 13), lalu mode kembali ke Pushback; tanpa galat."""
+    pg, er = await buka(ctx)
+    await pg.evaluate("""()=>{window.__SEC=[];new MutationObserver(()=>{const t=document.getElementById('dmoTi').textContent;
+      const s=document.getElementById('dmoSec').textContent+' | '+t;if(window.__SEC[window.__SEC.length-1]!==s)window.__SEC.push(s);})
+      .observe(document.getElementById('dmoTi'),{childList:true,characterData:true,subtree:true});window.__DSELESAI=false;
+      __PS3.demo.spd(8);__PS3.demo.play(22,23).then(()=>{window.__DSELESAI=true;},e=>{window.__DGAGAL=String(e);window.__DSELESAI=true;});}""")
+    selesai = await tunggu(pg, '()=>window.__DSELESAI', 900)
+    sec = await pg.evaluate('()=>window.__SEC'); md = await pg.evaluate("()=>document.getElementById('pshmd').value")
+    gagal = await pg.evaluate('()=>window.__DGAGAL||null')
+    l13 = [x for x in sec if x.startswith('W · Optimasi pit shell 13')]
+    ok = selesai and any('Kaji ulang pit final' in x for x in l13) and any('Jadikan desain baru' in x for x in l13) and md == 'push' and not gagal and not er
+    await pg.close()
+    return ok, {'selesai': selesai, 'langkah_13': l13, 'mode_akhir': md, 'jumlah_langkah': len(sec), 'gagal': gagal, 'galat': er[:3]}
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
     TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
@@ -801,7 +873,10 @@ async def main():
                   ('21 tampilan Solid: klik blok tidak terhalang tutupan topografi', lambda: k21_solid_klik(ctx)),
                   ('22 laporan block model di bawah topografi + batas poligon (aturan Surpac)', lambda: k22_laporan_bm_topo(ctx)),
                   ('23 blok induk octree dipecah ke sub-blok minimum (di bawah topografi, desain, poligon)', lambda: k23_blok_induk(ctx)),
-                  ('24 pembaca .str rinci: nomor string + deskripsi (teks & biner)', lambda: k24_str_rinci(ctx))]
+                  ('24 pembaca .str rinci: nomor string + deskripsi (teks & biner)', lambda: k24_str_rinci(ctx)),
+                  ('25 kaji ulang pit final: shrinkage -> desain baru lebih kecil, label tombol', lambda: k25_kaji_ulang_susut(ctx)),
+                  ('26 catchment bisa diurungkan (tombol & Ctrl+Z)', lambda: k26_catchment_urungkan(ctx)),
+                  ('27 demo bab W memperagakan kaji ulang pit final', lambda: k27_demo_w_kaji_ulang(ctx))]
         for nm, fn in jalur:
             try:
                 r = await fn()

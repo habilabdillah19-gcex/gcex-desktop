@@ -6559,3 +6559,13 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Panduan pengguna** (`PANDUAN_PENGGUNAAN.md`: pemasangan, lisensi, tata letak, alur kerja, demo, pintasan, masalah umum) kini ikut di ZIP portabel dan installer native: terpasang di folder aplikasi dan dapat dibuka dari Start Menu (*Pit Shell Optimization Native > Panduan pengguna*).
 - Di dalam aplikasi: **Bantuan > Panduan pengguna** atau tombol **F1**. Teks panduan tertanam di `pso.exe`, jadi tetap terbuka walau berkasnya terhapus.
 - Uji: `uji_ui.rs` `panduan_tertanam_dan_tampil` (panduan tertanam, F1 membuka dialog, dialog dilukis tanpa galat); CI memeriksa berkas panduan tersalin ke paket portabel. Aplikasi Electron tidak berubah versi.
+
+## 383. Pit Studio 0.1.41 — Kaji ulang pit final (shrinkage)
+
+- **Edit Otomatis → Optimasi pit shell → Mode**: pilih *Kaji ulang pit final (bisa mengecil)* bila block model diperbarui dan pit final perlu dinilai ulang. Hanya blok di atas topografi as-built yang dianggap sudah tergali; sisa pit final di bawahnya dinilai ulang, jadi shell boleh **lebih kecil** (ore yang dulu ada ternyata terputus) atau lebih besar dari pit final.
+- Langkah: impor topografi as-built dan pit final, muat block model terbaru, gambar poligon area, pilih mode *Kaji ulang*, tekan **Hitung shell**, pilih shell di tabel, lalu **⇲ Jadikan desain baru (dari lantai shell)**. Desain baru dibangun dari lantai shell ke atas sampai topografi dan dibandingkan dengan pit final lama.
+- Mode *Pushback + pendalaman* (pit final dianggap sudah tergali, shell hanya bisa membesar) tetap tersedia.
+- **Demo bab W** kini menutup dengan langkah 13: kaji ulang pit final dan Jadikan desain baru.
+- **Catchment area → ↶ Urungkan** (atau Ctrl+Z saat jendela Catchment aktif): membatalkan Hitung catchment, hapus / geser titik batas, ganti nama, dan Hapus hasil — sampai 30 langkah. Membuka project atau project baru mengosongkan riwayat.
+- Terjemahan Inggris / Spanyol / Sunda untuk menu Ortofoto, Rainbow Contour, Catchment, Hauling Road, judul bab demo, isian jadwal & unsur, dan optimasi pit shell. Bahasa Sunda perlu ditinjau penutur asli.
+- Uji regresi kasus 25 (shrinkage + label), 26 (urungkan catchment), 27 (demo bab W kaji ulang).

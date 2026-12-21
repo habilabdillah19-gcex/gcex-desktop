@@ -1,6 +1,6 @@
 /* Demo W · Optimasi pit shell (Edit Otomatis → 7) — tutorial langkah demi langkah (pemilik 12 Des 2026: "video tutorial dengan detail").
    Memakai Pit final demo + block model fiktif urat (bab J/K). Modul sesudah a99c: indeks bab lama tetap (W = 22). */
-try{DMCH.push({id:'W',nm:'Optimasi pit shell: poligon area, parameter, tabel shell, area rugi, shell → desain (pendalaman + pushback)',run:async()=>{
+try{DMCH.push({id:'W',nm:'Optimasi pit shell: poligon area, parameter, tabel shell, area rugi, shell → desain (pendalaman + pushback), kaji ulang pit final (shrinkage)',run:async()=>{
  await dmTopo();if(!DMO.fin){await dmFinalDesign();await dmFinalStr();}for(const[k,v]of Object.entries(DGEO))dmSet(k,v);
  const lihat=id=>{try{const e=$(id);if(e)e.scrollIntoView({block:'center',behavior:'smooth'});}catch(_){}},S='W · Optimasi pit shell',VW=[DCX,DCY,290,620,0.85],PL=[DCX,DCY,290,620,0],tunggu=async()=>{for(let i=0;i<900&&$('pshgo').disabled;i++)await dW(100);await dW(400);dmWin('edw7');};
  /* 1. pengantar */
@@ -40,4 +40,11 @@ try{DMCH.push({id:'W',nm:'Optimasi pit shell: poligon area, parameter, tabel she
   /* 12. hasil */
   await dmCap(S+' 12','Hasil desain','String bench, berm, lantai & jalan siap diedit, diterima, dan diekspor STR/DTM.');dmWin();await dmCam(VW,1400);await dmOrbit(140,5200,0.08);
   await dmCap(S+' 12','Laporan block model','Grade × Tonnage pit hasil edit diperbarui otomatis: ore tambahan & SR baru.');try{await dmPoint('#agbar');}catch(_){}await dW(2200);}
+ /* 13. kaji ulang pit final (0.1.41): block model diperbarui → sisa pit final di bawah as-built dinilai ulang, shell boleh mengecil */
+ try{await dmCap(S+' 13','Kaji ulang pit final','Block model diperbarui? Mode Kaji ulang menilai ulang sisa pit final di bawah topografi as-built — pit boleh mengecil (shrinkage).');
+  dmWin('edw7');lihat('pshmd');await dW(400);await dmPoint('#pshmd');dmRip();{const e=$('pshmd');e.value='ulang';e.dispatchEvent(new Event('change'));}await dW(900);
+  await dmCap(S+' 13','Hitung ulang','Hanya blok di atas topografi as-built yang dianggap tergali; blok lain di dalam pit final boleh dibuang bila rugi.');await dmClick('#pshgo');await tunggu();lihat('pshres');await dW(500);await dmPoint('#pshres');await dW(1600);
+  if(!$('pshds').disabled){await dmCap(S+' 13','Jadikan desain baru (dari lantai shell)','Desain baru dibangun dari lantai shell ke atas, lalu dibandingkan dengan pit final lama.');lihat('pshds');await dW(400);await dmClick('#pshds');await dW(1200);dmWin('edw7');lihat('pshdr');await dW(500);await dmPoint('#pshdr');await dW(2200);
+   dmWin();await dmCam(VW,1400);await dmOrbit(90,3600,0.08);}}
+ finally{try{const e=$('pshmd');e.value='push';e.dispatchEvent(new Event('change'));}catch(_){}}
  dmWin();}});}catch(_){}
