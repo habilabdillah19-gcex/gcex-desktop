@@ -33,6 +33,7 @@ pub struct SayUi {
 
 const C_TOPO: Color32 = Color32::from_rgb(0x2f, 0x9e, 0x44);
 const C_DES: Color32 = Color32::from_rgb(0x19, 0x71, 0xc2);
+const C_FIN: Color32 = Color32::from_rgb(0x70, 0x48, 0xe8);
 
 fn hex(c: u32) -> Color32 {
     Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, c as u8)
@@ -95,14 +96,15 @@ impl App {
         let model = self.lapisan.iter().find_map(|l| l.bm.as_ref());
         let at = self.aturan_ui.as_ref();
         let kunci = format!(
-            "{:?}{:?}{}|{}|{}|{}|{}",
+            "{:?}{:?}{}|{}|{}|{}|{}|{:?}",
             self.say.a,
             self.say.b,
             self.say.off,
             self.lap_bm.kunci_pub(),
             self.say.bm,
             model.map_or(0, |m| m.n),
-            at.map_or(String::new(), |a| format!("{}{:?}", a.attr, a.kelas.iter().map(|k| (k.lo, k.hi)).collect::<Vec<_>>()))
+            at.map_or(String::new(), |a| format!("{}{:?}", a.attr, a.kelas.iter().map(|k| (k.lo, k.hi)).collect::<Vec<_>>())),
+            self.pf.hasil.as_ref().map(|h| Arc::as_ptr(h))
         );
         if kunci == self.say.kunci {
             return;
@@ -116,14 +118,21 @@ impl App {
         let des = self.lap_bm.des.as_ref();
         let zt = |e: f64, n: f64| topo.map_or(f64::NAN, |s| s.raster.z(e, n));
         let zd = |e: f64, n: f64| des.map_or(f64::NAN, |s| s.raster.z(e, n));
+        // pit hasil *Buat pit* (bila ada) = desain aktif: permukaan pit + string untuk titik potong (seperti RES di HTML)
+        let pit = self.pf.hasil.clone();
+        let zp = |e: f64, n: f64| pit.as_ref().map_or(f64::NAN, |h| ps_core::tin_pit::grid_z(&h.surf.g, e, n));
         let mut surf = Vec::new();
         if let Some(s) = topo {
             surf.push(Permukaan { id: "tp".into(), nm: s.nama.clone(), z: &zt, topo: true });
         }
-        if let Some(s) = des {
-            surf.push(Permukaan { id: "res".into(), nm: s.nama.clone(), z: &zd, topo: false });
+        if pit.is_some() {
+            surf.push(Permukaan { id: "res".into(), nm: t("Pit final (Desain baru)").into(), z: &zp, topo: false });
         }
-        let r = sy::say_profiles(&geo, &surf, &zt, &[], &[]);
+        if let Some(s) = des {
+            surf.push(Permukaan { id: if pit.is_some() { "fin".into() } else { "res".into() }, nm: s.nama.clone(), z: &zd, topo: false });
+        }
+        let ss: Vec<sy::StringSayat> = pit.as_ref().map_or(Vec::new(), |h| h.hasil.s.iter().map(|q| sy::StringSayat { t: &q.t, pts: &q.pts }).collect());
+        let r = sy::say_profiles(&geo, &surf, &zt, &ss, &[]);
         if self.say.bm
             && let (Some(m), Some(a)) = (model, at)
             && let Some(g) = m.num.get(&a.attr)
@@ -324,7 +333,7 @@ impl App {
         }
         // profil
         for q in &r.out {
-            let c = if q.topo { C_TOPO } else { C_DES };
+            let c = if q.topo { C_TOPO } else if q.id == "fin" { C_FIN } else { C_DES };
             let w = if q.topo { 2.0 } else { 2.2 };
             let mut seg: Vec<egui::Pos2> = Vec::new();
             for (i, &z) in q.z.iter().enumerate() {
@@ -337,6 +346,20 @@ impl App {
             if seg.len() > 1 {
                 p.add(egui::Shape::line(seg, Stroke::new(w, c)));
             }
+        }
+        // titik potong string desain (crest / toe / road / floor)
+        for q in &r.x {
+            if q.z < z0 || q.z > z1 {
+                continue;
+            }
+            let pt = egui::pos2(x(q.d), y(q.z));
+            let c = match q.t.as_str() {
+                "crest" => Color32::from_rgb(0xc9, 0x2a, 0x2a),
+                "toe" => Color32::from_rgb(0x19, 0x71, 0xc2),
+                "road" => Color32::from_rgb(0x86, 0x8e, 0x96),
+                _ => Color32::from_rgb(0x2f, 0x9e, 0x44),
+            };
+            p.circle_filled(pt, 2.8, c);
         }
         // ukur
         let inv = |pt: egui::Pos2| -> [f64; 2] {
@@ -395,7 +418,12 @@ impl App {
         }
         Frame::new().inner_margin(Margin::symmetric(10, 4)).show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
-                for (c, nm) in [(C_TOPO, t("topografi")), (C_DES, t("desain"))] {
+                let leg: Vec<(Color32, String)> = r
+                    .out
+                    .iter()
+                    .map(|q| (if q.topo { C_TOPO } else if q.id == "fin" { C_FIN } else { C_DES }, q.nm.clone()))
+                    .collect();
+                for (c, nm) in leg {
                     let (r, p) = ui.allocate_painter(Vec2::new(18.0, 10.0), egui::Sense::hover());
                     p.line_segment([r.rect.left_center(), r.rect.right_center()], Stroke::new(2.5, c));
                     ui.small(nm);
