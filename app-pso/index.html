@@ -507,6 +507,7 @@ dialog button{border:1px solid var(--garis);background:var(--kotak);border-radiu
           <label class="cek"><input type="checkbox" id="l3d_topo" checked>Topografi</label>
           <label class="cek"><input type="checkbox" id="l3d_pit" checked>Pit eksisting</label>
           <label class="cek"><input type="checkbox" id="l3d_shell" checked>Shell</label>
+          <label class="cek"><input type="checkbox" id="l3d_wf" checked>Wireframe</label>
           <label class="cek"><input type="checkbox" id="l3d_sampel" checked>Sampel bor</label>
           <label>Blok ore <select id="blok3d"><option value="shell" selected>Di dalam shell</option><option value="semua">Semua blok ore</option><option value="tidak">Sembunyikan</option></select></label>
           <label>Eksagerasi V <input id="vex3d" type="number" min="0.2" max="10" step="0.1" value="1" style="width:56px"></label>
@@ -1610,6 +1611,12 @@ function kerjaMesin(pesan,label){
       else{w.terminate(); m.jenis==='galat'?gagal(new Error(m.pesan)):ok(m.h);}};
     w.onerror=e=>{w.terminate();gagal(new Error(e.message));}; w.postMessage(pesan);});
 }
+// Rusuk unik segitiga wireframe (x,y,z,x,y,z,...), ditipiskan merata sampai RUSUK_MAKS (sama dengan native).
+const RUSUK_MAKS=60000;
+function rusukWf(sol){const o=[];for(const m of sol){const V=m.v,T=m.t,N=V.length/3,lihat=new Set();
+  for(let q=0;q+2<T.length;q+=3)for(const [a0,b0] of [[T[q],T[q+1]],[T[q+1],T[q+2]],[T[q+2],T[q]]]){const a=Math.min(a0,b0),b=Math.max(a0,b0),k=a*N+b;
+    if(lihat.has(k))continue;lihat.add(k);if(b*3+2<V.length)o.push(V[a0*3],V[a0*3+1],V[a0*3+2],V[b0*3],V[b0*3+1],V[b0*3+2]);}}
+  const n=o.length/6;if(n<=RUSUK_MAKS)return o;const st=Math.ceil(n/RUSUK_MAKS),r=[];for(let e=0;e<n;e+=st)for(let j=0;j<6;j++)r.push(o[e*6+j]);return r;}
 async function modelProyek(p){
   const bor={GC:muatBor('GC',p),EXP:muatBor('EXP',p)};
   if(!bor.GC&&!bor.EXP) throw new Error('Data proyek: pilih collar dan assay bor GC dan/atau EXP.');
@@ -1647,6 +1654,7 @@ async function modelProyek(p){
       semuaSolid:[...wf.GC,...wf.EXP].map(m=>({v:m.v,t:m.t}))};}
   const h=await kerjaMesin({tugas:'bm',G:{nx:M.nx,ny:M.ny,nz:M.nz,dx:M.dx,dy:M.dy,dz:M.dz,x0:M.x0,y0:M.y0,z0:M.z0},dom,e},'Membangun block model');
   M.koridor=koridor;
+  M.rusukWf=[[true,rusukWf(wf.GC)],[false,rusukWf(wf.EXP)]].filter(x=>x[1].length);
   M.dom=h.map(d=>({nama:d.nama,frac:d.frac,grade:d.grade}));
   M.grade=new Float32Array(N); M.frac=null;
   for(const d of M.dom) for(let q=0;q<N;q++) if(d.frac[q]>0&&d.grade[q]>M.grade[q]) M.grade[q]=d.grade[q];
@@ -2873,11 +2881,13 @@ function v3Bangun(){
       for(let t=0;t<n;t++){const p=(u)=>[xa+(xb-xa)*u,ya+(yb-ya)*u]; const [u1,v1]=p(t/n),[u2,v2]=p((t+1)/n);
         gr.push(...P(u1,v1,zt(u1,v1)),0,0,0,...kw,...P(u2,v2,zt(u2,v2)),0,0,0,...kw);}}}
   kirim('garis',gr,gl.LINES,gr.length/9,{});
+  if(M.rusukWf){const d=[];let n=0;for(const [gc,R] of M.rusukWf){const kc=v3Rgb(K(gc?'kv-gc':'kv-exp'));for(let q=0;q<R.length;q+=3){d.push(...P(R[q],R[q+1],R[q+2]),0,0,0,...kc);n++;}}
+    kirim('wf',d,gl.LINES,n,{});}
   if(M.sampel){const S=M.sampel,d=[],ks=v3Rgb(K('kv-sampel'));let n=0;
     for(let q=0;q<S.length;q+=4){const gv=S[q+3];d.push(...P(S[q],S[q+1],S[q+2]),0,0,0,...(gv>=co&&gv>0?v3Rgb(rampKadar(gmaks>co?(gv-co)/(gmaks-co):1)):ks));n++;}
     kirim('sampel',d,gl.POINTS,n,{});}
   V3.buf.ok=true;
-  V3.stat={topoTri:nt,pitTri:V3.buf.pit?V3.buf.pit.tri:0,shellTri:V3.buf.shell?V3.buf.shell.tri:0,blok:nb,sampel:V3.buf.sampel?V3.buf.sampel.n:0,garis:gr.length/18,vex,cutoff:co};
+  V3.stat={topoTri:nt,pitTri:V3.buf.pit?V3.buf.pit.tri:0,shellTri:V3.buf.shell?V3.buf.shell.tri:0,blok:nb,sampel:V3.buf.sampel?V3.buf.sampel.n:0,wf:V3.buf.wf?V3.buf.wf.n/2:0,garis:gr.length/18,vex,cutoff:co};
   $('#info3d').textContent=`${fmt(nb)} ${dwi('blok ore','ore blocks')}${sh?' · '+terjemah(sh.label):''}`;
 }
 function v3Pasang(prog,b,stride,attr){const gl=V3.gl;gl.bindBuffer(gl.ARRAY_BUFFER,b);
@@ -2912,6 +2922,7 @@ function gambar3D(){
   // permukaan tembus pandang terakhir
   gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
   if(shellTampil&&adaBlok) gambar('shell',.62);      // blok ore di dalam shell tetap terlihat
+  if(v3Lapisan('wf')) gambar('wf',.55);
   if(v3Lapisan('pit')) gambar('pit',.45);
   if(v3Lapisan('topo')) gambar('topo',.55);
   gl.depthMask(true); gl.disable(gl.BLEND);

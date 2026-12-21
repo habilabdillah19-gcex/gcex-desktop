@@ -6578,6 +6578,7 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 ## 385. Pit Shell Optimization 0.1.11 — jendela tampilan kosong saat mulai, hillshade topografi
 - Aplikasi dibuka tanpa block model sintetis bawaan: peta level, penampang dan 3D kosong sampai data dimuat dan optimasi dijalankan (juga setelah *Berkas > Proyek baru*). Untuk mencoba tanpa data, pilih *Sumber data > Model sintetis (fiktif)* lalu *Jalankan optimasi*, atau jalankan *Demo*.
 - Peta level menggambar topografi sebagai **hillshade** (cahaya dari barat laut, 45°): relief, lereng dan pit eksisting terlihat bertekstur seperti tampilan DTM. Warna lapisan (topografi, kedalaman shell, kadar) tetap, dikalikan kecerahan hillshade.
+- Tampilan 3D: lapisan baru **Wireframe** (rusuk wireframe GC dan EXP yang dimuat), bisa dimatikan lewat kotak centang, sama dengan versi native.
 - Perbaikan: tampilan 3D digambar ulang saat ukurannya berubah (sebelumnya gambar pertama setelah optimasi bisa sedikit terentang).
 - Uji: `prototipe-pso/uji_mulai_kosong.py` (dijalankan CI lewat `tools/uji/uji_regresi_pso.py`).
 

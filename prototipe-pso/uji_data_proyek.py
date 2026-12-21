@@ -141,6 +141,24 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     ns = pg.evaluate('__pso.hasil.shell.length'); st = pg.evaluate('__pso.hasil.shell.length?__pso.hasil.shell[0].st:null')
     hasil('optimasi menghasilkan shell', ns == 1 and st and st['ore'] > 0, st and f"ore {st['ore'] / 1e3:.0f} kt, SR {st['sr']:.2f} bcm/t")
     # aturan gabung domain: prioritas GC tidak boleh menaikkan nilai dibanding maks
+    # lapisan Wireframe di 3D (HTML 0.1.11, setara native): rusuk unik segitiga wireframe GC + EXP, bisa dimatikan
+    def rusuk_dtm(f):
+        e = set()
+        for l in Path(f).read_text().splitlines():
+            r = [c.strip() for c in l.split(',')]
+            if len(r) >= 4 and all(c.isdigit() for c in r[:4]):
+                a, b, c = int(r[1]), int(r[2]), int(r[3]); e |= {(min(a, b), max(a, b)), (min(b, c), max(b, c)), (min(a, c), max(a, c))}
+        return len(e)
+    harus_wf = rusuk_dtm(berkas['wfGC'][1]) + rusuk_dtm(berkas['wfEXP'][1])
+    pg.evaluate('__pso.aturVp("3d")'); pg.wait_for_timeout(400)
+    w3 = pg.evaluate('__pso.v3.status.wf||0')
+    cek_px = "()=>{const c=document.querySelector('#c3d'),t=document.createElement('canvas');t.width=c.width;t.height=c.height;const g=t.getContext('2d');g.drawImage(c,0,0);const d=g.getImageData(0,0,t.width,t.height).data;let h=0;for(let i=0;i<d.length;i+=4)h=(h*31+d[i]+d[i+1]*7+d[i+2]*13)%1000000007;return h;}"
+    h1 = pg.evaluate(cek_px); ada_cek = pg.locator('#l3d_wf').count() == 1
+    if ada_cek: pg.uncheck('#l3d_wf'); pg.wait_for_timeout(200)
+    h2 = pg.evaluate(cek_px)
+    if ada_cek: pg.check('#l3d_wf')
+    hasil('3D: rusuk wireframe GC + EXP tampil (= rusuk unik DTM) dan bisa dimatikan', w3 == harus_wf and harus_wf > 0 and ada_cek and h1 != h2, f'{w3} vs {harus_wf}, kotak {ada_cek}')
+    pg.evaluate('__pso.aturVp("peta")')
     pg.evaluate("()=>{__pso.nilai.gabungDomain='prioritas';}")
     pg.click('#bJalan'); pg.wait_for_function("()=>!document.querySelector('#bJalan').disabled", timeout=300000)
     st2 = pg.evaluate('__pso.hasil.shell[0].st')
