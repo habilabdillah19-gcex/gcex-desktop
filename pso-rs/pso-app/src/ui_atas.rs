@@ -127,6 +127,7 @@ impl App {
             });
             ui.menu_button(self.t("Bantuan"), |ui| {
                 if self.mi(ui, "Demo terpandu", "", true) { self.mulai_demo(&ctx); }
+                if self.mi(ui, "Panduan pengguna", "F1", true) { self.dialog = Some(Dialog::Panduan); }
                 if self.mi(ui, "Pintasan papan ketik", "", true) { self.dialog = Some(Dialog::Pintasan); }
                 if self.mi(ui, "Lisensi GC-Ex", "", true) { self.dialog = Some(Dialog::Lisensi); }
                 if self.mi(ui, "Tentang Pit Shell Optimization", "", true) { self.dialog = Some(Dialog::Tentang); }
@@ -208,15 +209,17 @@ impl App {
         let mut tutup = false;
         let judul = match &d {
             Dialog::Lisensi => self.dwi("Lisensi GC-Ex", "GC-Ex license"),
+            Dialog::Panduan => self.dwi("Panduan pengguna", "User guide"),
             Dialog::Tentang => self.dwi("Tentang Pit Shell Optimization", "About Pit Shell Optimization"),
             Dialog::Pintasan => self.dwi("Pintasan papan ketik", "Keyboard shortcuts"),
             Dialog::Konfirmasi(_) => self.dwi("Konfirmasi", "Confirm"),
             Dialog::Galat(_) => self.dwi("Galat", "Error"),
             Dialog::Nama => self.dwi("Simpan proyek sebagai", "Save project as"),
         };
-        egui::Window::new(judul).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
+        egui::Window::new(judul).collapsible(false).resizable(matches!(d, Dialog::Panduan)).default_size([820.0, 620.0]).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
             match &d {
                 Dialog::Lisensi => { if self.ui_info_lisensi(ui) { tutup = true; } }
+                Dialog::Panduan => { egui::ScrollArea::vertical().max_height(ctx.content_rect().height() * 0.7).show(ui, |ui| tampil_panduan(ui)); }
                 Dialog::Tentang => {
                     ui.label(RichText::new(format!("Pit Shell Optimization {} {}", self.dwi("versi", "version"), VERSI)).strong());
                     ui.label(self.dwi("(keluarga GC-Ex, aplikasi Rust native)", "(GC-Ex family, native Rust application)"));
@@ -226,7 +229,7 @@ impl App {
                 }
                 Dialog::Pintasan => {
                     egui::Grid::new("pintasan").num_columns(2).striped(true).show(ui, |ui| {
-                        for (a, b) in [("Ctrl+N", "Proyek baru"), ("Ctrl+O", "Buka proyek"), ("Ctrl+S", "Simpan proyek"), ("Ctrl+Shift+S", "Simpan proyek sebagai"), ("F5", "Jalankan optimasi"), ("Ctrl+1 … Ctrl+7", "Ganti viewport"),
+                        for (a, b) in [("Ctrl+N", "Proyek baru"), ("Ctrl+O", "Buka proyek"), ("Ctrl+S", "Simpan proyek"), ("Ctrl+Shift+S", "Simpan proyek sebagai"), ("F5", "Jalankan optimasi"), ("F1", "Panduan pengguna"), ("Ctrl+1 … Ctrl+7", "Ganti viewport"),
                             ("Ctrl+B / Ctrl+Shift+B", "Tutup / buka project tree / panel properti"), ("F11", "Layar penuh"), ("Ctrl+Shift+F", "Mode presentasi"), ("+ / −", "Kecepatan demo"), ("Esc", "Tutup menu / batalkan gambar wilayah")] {
                             ui.label(RichText::new(a).monospace()); ui.label(self.t(b)); ui.end_row();
                         }
@@ -250,8 +253,34 @@ impl App {
                     });
                 }
             }
-            if matches!(d, Dialog::Tentang | Dialog::Pintasan | Dialog::Galat(_)) && ui.button(self.dwi("Tutup", "Close")).clicked() { tutup = true; }
+            if matches!(d, Dialog::Panduan | Dialog::Tentang | Dialog::Pintasan | Dialog::Galat(_)) && ui.button(self.dwi("Tutup", "Close")).clicked() { tutup = true; }
         });
         if tutup { self.dialog = None; }
+    }
+}
+
+/// Panduan pengguna (pso-rs/PANDUAN_PENGGUNAAN.md) tertanam di exe: tetap ada walau berkas di folder aplikasi terhapus.
+pub const PANDUAN: &str = include_str!("../../PANDUAN_PENGGUNAAN.md");
+
+/// Tampilan Markdown sederhana: judul, tabel (kolom monospace), blok kode, butir, teks tebal/miring dibuang tandanya.
+pub fn tampil_panduan(ui: &mut egui::Ui) {
+    let bersih = |t: &str| t.replace("**", "").replace('`', "").replace("<v>", "‹v›");
+    let mut kode = false;
+    for l in PANDUAN.lines() {
+        if l.starts_with("```") { kode = !kode; continue; }
+        if kode { ui.label(RichText::new(l).monospace().small()); continue; }
+        let t = l.trim();
+        if let Some(h) = t.strip_prefix("# ") { ui.heading(bersih(h)); }
+        else if let Some(h) = t.strip_prefix("## ") { ui.add_space(8.0); ui.label(RichText::new(bersih(h)).strong().size(16.0)); }
+        else if let Some(h) = t.strip_prefix("### ") { ui.add_space(4.0); ui.label(RichText::new(bersih(h)).strong()); }
+        else if t.starts_with('|') {
+            if t.chars().all(|c| matches!(c, '|' | '-' | ' ' | ':')) { continue; }
+            let sel: Vec<String> = t.trim_matches('|').split('|').map(|c| bersih(c.trim())).collect();
+            ui.horizontal_wrapped(|ui| { for (i, c) in sel.iter().enumerate() { if i > 0 { ui.label("·"); } ui.label(if i == 0 { RichText::new(c).strong() } else { RichText::new(c) }); } });
+        }
+        else if let Some(b) = t.strip_prefix("- ") { ui.horizontal_wrapped(|ui| { ui.label("•"); ui.label(bersih(b)); }); }
+        else if let Some(b) = t.strip_prefix("> ") { ui.label(RichText::new(bersih(b)).italics()); }
+        else if t.is_empty() { ui.add_space(2.0); }
+        else { ui.label(bersih(t)); }
     }
 }

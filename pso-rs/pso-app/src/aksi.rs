@@ -239,6 +239,7 @@ impl App {
         if ctx.input_mut(|i| i.consume_key(ctrl, Key::O)) { self.buka_proyek_dialog(); }
         if ctx.input_mut(|i| i.consume_key(ctrl, Key::N)) { self.dialog = Some(Dialog::Konfirmasi(Tunda::Baru)); }
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F5)) { self.jalankan(ctx); }
+        if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F1)) { self.dialog = Some(Dialog::Panduan); }
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F11)) { self.layar_penuh = !self.layar_penuh; ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.layar_penuh)); }
         for (n, k) in [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7].into_iter().enumerate() {
             if ctx.input_mut(|i| i.consume_key(ctrl, k)) { self.vp = [Vp::Bagi, Vp::Peta, Vp::Penampang, Vp::Grafik, Vp::Log, Vp::D3, Vp::Sens][n]; }

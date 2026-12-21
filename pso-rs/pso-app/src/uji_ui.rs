@@ -157,3 +157,19 @@ fn wireframe_dan_bor_di_3d() {
     let v = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0];
     assert_eq!(crate::ui_3d::rusuk_solid(&v, &[0, 1, 2, 0, 2, 3]).len(), 10);
 }
+
+/// Panduan pengguna tertanam di exe dan tampil lewat F1 / Bantuan > Panduan pengguna (0.1.3).
+#[test]
+fn panduan_tertanam_dan_tampil() {
+    assert!(crate::ui_atas::PANDUAN.starts_with("# Panduan Penggunaan"));
+    for kata in ["Pemasangan", "lisensi", "Demo terpandu", "Pintasan papan ketik", "F1"] { assert!(crate::ui_atas::PANDUAN.contains(kata), "{kata}"); }
+    let ctx = egui::Context::default();
+    let mut a = App::baru();
+    let mut raw = egui::RawInput::default();
+    raw.events.push(egui::Event::Key { key: egui::Key::F1, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE });
+    let _ = ctx.run_ui(raw, |ui| a.pintasan(ui.ctx()));
+    assert_eq!(a.dialog, Some(Dialog::Panduan), "F1 membuka panduan");
+    lukis(&mut a, &ctx);
+    let _ = ctx.run_ui(egui::RawInput::default(), |ui| a.dialog_aktif(ui.ctx())); // dialog panduan dilukis tanpa panik
+    assert_eq!(a.dialog, Some(Dialog::Panduan));
+}

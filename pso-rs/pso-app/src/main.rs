@@ -40,7 +40,7 @@ pub enum Pesan { Progres(String, f64), Selesai(Result<Sesi, String>) }
 pub struct Kerja { pub rx: Receiver<Pesan>, pub teks: String, pub f: f64 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub enum Dialog { Lisensi, Tentang, Pintasan, Konfirmasi(Tunda), Galat(String), Nama }
+pub enum Dialog { Lisensi, Panduan, Tentang, Pintasan, Konfirmasi(Tunda), Galat(String), Nama }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Tunda { Baru, Buka }
 

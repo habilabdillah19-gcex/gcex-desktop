@@ -102,6 +102,7 @@ Kartu demo: **Jeda**, **Lewati**, **Laju** (+ / −), **Berhenti** (Esc). Tema, 
 | Tombol | Fungsi |
 |---|---|
 | Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S | Proyek baru / buka / simpan / simpan sebagai |
+| F1 | Panduan pengguna ini (juga Bantuan > Panduan pengguna) |
 | F5 | Jalankan optimasi |
 | Ctrl+1 … Ctrl+7 | Ganti viewport |
 | Ctrl+B / Ctrl+Shift+B | Project tree / panel properti |

@@ -24,3 +24,4 @@ Catatan teknis tahap 1a: Dinic memakai struktur graf/urutan busur identik dengan
 berbeda ≤ 1 ulp, aman karena kerucut lereng memakai toleransi 1e-6 (sama dengan HTML). Data golden ≈ 0,5 MB (`data/mesin/`).
 
 Panduan pengguna native: `PANDUAN_PENGGUNAAN.md` (ikut `_1_Dokumen.zip` di Release sebagai `Tutorial/Pit_Shell_Optimization_Native_Panduan.md`).
+Sejak native 0.1.3 panduan juga ikut di paket portabel / installer dan tampil di aplikasi (Bantuan > Panduan pengguna, F1).

@@ -866,6 +866,8 @@ jobs:
           $d = (Resolve-Path $d).Path
           Copy-Item target/release/pso.exe "$d\pso.exe"
           Copy-Item BACA_SAYA_PORTABEL.txt "$d\BACA_SAYA.txt"
+          Copy-Item PANDUAN_PENGGUNAAN.md "$d\PANDUAN_PENGGUNAAN.md"
+          if (-not (Test-Path "$d\PANDUAN_PENGGUNAAN.md")) { throw "panduan pengguna tidak tersalin" }
           Copy-Item ../legal-pso/SYARAT_PENGGUNAAN.txt, ../legal-pso/PENAFIAN_MEREK.txt "$d\Legal"
           python lisensi_pihak_ketiga.py "$d\LISENSI_PIHAK_KETIGA.txt"
           if ($LASTEXITCODE -ne 0) { throw "daftar lisensi pihak ketiga gagal dibuat" }

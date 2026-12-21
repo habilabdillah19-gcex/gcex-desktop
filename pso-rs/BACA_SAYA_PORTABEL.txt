@@ -17,6 +17,10 @@ Kunci harus mencakup Pit Shell Optimization (atau "semua aplikasi"). Bila salah 
 sudah diaktifkan dengan kunci tersebut, versi native langsung terbuka (berkas %APPDATA%\GC-Ex Lisensi\lisensi.json dipakai bersama).
 Info / ganti / hapus lisensi: menu Bantuan > Lisensi GC-Ex.
 
+Panduan
+-------
+PANDUAN_PENGGUNAAN.md di folder ini (juga di aplikasi: Bantuan > Panduan pengguna, atau tekan F1).
+
 Status
 ------
 Versi native (Rust + egui + wgpu) dari Pit Shell Optimization. Aplikasi resmi tetap Pit Shell Optimization versi
