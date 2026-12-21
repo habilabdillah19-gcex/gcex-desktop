@@ -4,7 +4,8 @@
 #   PITSTUDIO_PIT=berkas.pit.json   buka project saat mulai
 #   PITSTUDIO_BUAT=1                langsung "Buat pit"
 #   PITSTUDIO_EKSPOR=folder         tulis .str / .dxf / .dxf permukaan / .csv setelah pit jadi
-#   PITSTUDIO_SAYATAN=1             buka jendela Sayatan & Ukur saat mulai
+#   PITSTUDIO_SAYATAN=1 / 2         buka jendela Sayatan & Ukur saat mulai (2 = + Lihat di 3D); PITSTUDIO_SAYATAN_PNG=berkas.png simpan PNG penampang
+#   PITSTUDIO_ZONA="e,n;e,n;…"      zona / sump Edit pit;  PITSTUDIO_SHELL_EKSPOR=folder, PITSTUDIO_SHELL_RF=1
 #   PITSTUDIO_SHELL=1 / 2 / 3       buka jendela Optimasi pit shell (2 = hitung setelah pit jadi, 3 = + Jadikan desain shell terbaik, 4 = + Push Back / Perdalam pit)
 #   PITSTUDIO_CATCHMENT=1 / 2       buka jendela Catchment area (2 = langsung hitung)
 #   PITSTUDIO_PERDALAM=<RL>         setelah pit jadi, Edit pit → Perdalam sampai RL itu

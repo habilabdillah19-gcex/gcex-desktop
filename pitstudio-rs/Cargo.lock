@@ -1880,6 +1880,7 @@ dependencies = [
  "eframe",
  "egui-wgpu",
  "glam",
+ "png",
  "ps-core",
  "rfd",
  "serde_json",

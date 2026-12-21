@@ -29,6 +29,13 @@ pub struct SayUi {
     pub di_3d: bool,
     /// peta kunci di pojok penampang (a81)
     pub peta: bool,
+    /// a81 "Lihat di 3D": kamera sebelum dipindah (Some = mode aktif) dan bidang potong lokal
+    lihat: Option<Kamera>,
+    pub potong: [f32; 4],
+    /// PNG: kotak gambar penampang terakhir dan permintaan tangkapan layar
+    rect_png: Option<egui::Rect>,
+    uji: bool,
+    png: Option<std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<egui::ColorImage>>>>>,
 }
 
 const C_TOPO: Color32 = Color32::from_rgb(0x2f, 0x9e, 0x44);
@@ -173,6 +180,7 @@ impl App {
         self.say_hitung();
         let mut buka = true;
         let mut csv = false;
+        let mut lihat = false;
         let mut preset: Option<bool> = None;
         let pos = if self.rect_3d == egui::Rect::NOTHING { egui::pos2(260.0, 160.0) } else { self.rect_3d.left_bottom() + Vec2::new(8.0, -430.0) };
         egui::Window::new(t("Sayatan"))
@@ -229,6 +237,22 @@ impl App {
                         if ui.button(t("CSV…")).clicked() {
                             csv = true;
                         }
+                        if ui.button(t("PNG…")).clicked() {
+                            let slot = std::sync::Arc::new(std::sync::Mutex::new(None));
+                            let s2 = slot.clone();
+                            let c2 = ui.ctx().clone();
+                            s.png = Some(slot);
+                            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| {
+                                if let Ok(mut g) = s2.lock() {
+                                    *g = Some(img);
+                                }
+                                c2.request_repaint();
+                            })));
+                            ui.ctx().request_repaint();
+                        }
+                        if ui.add(egui::Button::selectable(s.lihat.is_some(), t("Lihat di 3D"))).on_hover_text(t("Kamera tegak lurus bidang sayatan, model di depan bidang dipotong; klik lagi = kembali.")).clicked() {
+                            lihat = true;
+                        }
                     });
                 });
                 self.say_gambar(ui);
@@ -242,10 +266,122 @@ impl App {
         if csv {
             self.say_csv();
         }
+        // kait uji: PITSTUDIO_SAYATAN=2 → Lihat di 3D; PITSTUDIO_SAYATAN_PNG=berkas → simpan PNG penampang
+        if !self.say.uji && self.say.hasil.is_some() && self.say.rect_png.is_some() && (self.pf.hasil.is_some() || !std::env::var("PITSTUDIO_BUAT").is_ok_and(|v| v == "1")) {
+            self.say.uji = true;
+            if std::env::var("PITSTUDIO_SAYATAN").is_ok_and(|v| v == "2") {
+                lihat = true;
+            }
+            if std::env::var_os("PITSTUDIO_SAYATAN_PNG").is_some() {
+                let slot = std::sync::Arc::new(std::sync::Mutex::new(None));
+                let s2 = slot.clone();
+                let c2 = ctx.clone();
+                self.say.png = Some(slot);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| {
+                    if let Ok(mut g) = s2.lock() {
+                        *g = Some(img);
+                    }
+                    c2.request_repaint();
+                })));
+                ctx.request_repaint();
+            }
+        }
+        if lihat {
+            self.say_lihat_3d(self.say.lihat.is_none());
+        }
+        self.say_png_terima(ctx);
         if !buka {
             self.say.buka = false;
             self.say.pilih = 0;
+            self.say_lihat_3d(false);
         }
+    }
+
+    /// a81 `syxCut`: kamera tegak lurus bidang sayatan (A di kiri, B di kanan), bagian di depan bidang dipotong; `false` = kembali.
+    fn say_lihat_3d(&mut self, on: bool) {
+        if !on {
+            if let Some(k) = self.say.lihat.take() {
+                self.kam = k;
+            }
+            self.say.potong = [0.0; 4];
+            return;
+        }
+        let Some(g) = self.say.hasil.as_ref().map(|r| (r.geo.a, r.geo.b, r.geo.l)) else { return };
+        let (a, b, l) = g;
+        let o = self.proyek.pusat();
+        let (mut z0, mut z1) = (f64::MAX, f64::MIN);
+        if let Some(r) = &self.say.hasil {
+            for q in &r.out {
+                for &z in &q.z {
+                    if z.is_finite() {
+                        z0 = z0.min(z);
+                        z1 = z1.max(z);
+                    }
+                }
+            }
+        }
+        if z0 > z1 {
+            z0 = o[2];
+            z1 = o[2] + 100.0;
+        }
+        let d = Vec3::new((b[0] - a[0]) as f32, (b[1] - a[1]) as f32, 0.0).normalize_or_zero();
+        // arah pandang f = Z × d → kanan layar = d (A kiri, B kanan)
+        let f = Vec3::new(-d.y, d.x, 0.0);
+        let mid = Vec3::new(((a[0] + b[0]) / 2.0 - o[0]) as f32, ((a[1] + b[1]) / 2.0 - o[1]) as f32, ((z0 + z1) / 2.0 - o[2]) as f32);
+        if self.say.lihat.is_none() {
+            self.say.lihat = Some(Kamera { ..self.kam });
+        }
+        self.kam = Kamera { yaw: (-f.y).atan2(-f.x), pitch: 0.0, jarak: ((l.max(z1 - z0)) * 1.4) as f32, target: mid };
+        // pertahankan n·p + d ≥ 0, n = f: bagian di belakang bidang (dilihat dari kamera)
+        self.say.potong = [f.x, f.y, f.z, -f.dot(mid) + 0.05];
+    }
+
+    /// Tangkapan layar (ViewportCommand::Screenshot) → potong kotak penampang → `sayatan.png`.
+    fn say_png_terima(&mut self, ctx: &egui::Context) {
+        let Some(slot) = &self.say.png else { return };
+        let img = slot.lock().ok().and_then(|mut g| g.take());
+        let Some(img) = img else {
+            // tangkapan layar diambil saat frame berikutnya dilukis
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+            return;
+        };
+        self.say.png = None;
+        let Some(r) = self.say.rect_png else { return };
+        let ppp = ctx.pixels_per_point();
+        let [w, h] = img.size();
+        let x0 = ((r.left() * ppp).round().max(0.0) as usize).min(w);
+        let y0 = ((r.top() * ppp).round().max(0.0) as usize).min(h);
+        let x1 = ((r.right() * ppp).round() as usize).clamp(x0, w);
+        let y1 = ((r.bottom() * ppp).round() as usize).clamp(y0, h);
+        let (cw, ch) = (x1 - x0, y1 - y0);
+        if cw == 0 || ch == 0 {
+            return;
+        }
+        let mut buf = Vec::with_capacity(cw * ch * 4);
+        for y in y0..y1 {
+            for x in x0..x1 {
+                buf.extend_from_slice(&img.pixels()[y * w + x].to_array());
+            }
+        }
+        let path = match std::env::var_os("PITSTUDIO_SAYATAN_PNG") {
+            Some(p) => std::path::PathBuf::from(p),
+            None => match rfd::FileDialog::new().add_filter("PNG", &["png"]).set_file_name("sayatan.png").save_file() {
+                Some(p) => p,
+                None => return,
+            },
+        };
+        let tulis = || -> Result<(), String> {
+            let f = std::fs::File::create(&path).map_err(|e| e.to_string())?;
+            let mut en = png::Encoder::new(std::io::BufWriter::new(f), cw as u32, ch as u32);
+            en.set_color(png::ColorType::Rgba);
+            en.set_depth(png::BitDepth::Eight);
+            let mut wr = en.write_header().map_err(|e| e.to_string())?;
+            wr.write_image_data(&buf).map_err(|e| e.to_string())
+        };
+        self.pesan = match tulis() {
+            Ok(()) => tr!("Disimpan: {}", path.display()),
+            Err(e) => tr!("Gagal menyimpan PNG: {}", e),
+        };
     }
 
     fn say_gambar(&mut self, ui: &mut egui::Ui) {
@@ -256,6 +392,7 @@ impl App {
         let tinggi = (ui.available_height() - 46.0).clamp(160.0, 340.0);
         let (resp, p) = ui.allocate_painter(Vec2::new(ui.available_width(), tinggi), egui::Sense::click());
         let rect = resp.rect;
+        self.say.rect_png = Some(rect);
         p.rect_filled(rect, 0.0, Color32::WHITE);
         let (ml, mr, mt, mb) = (58.0f32, 16.0f32, 10.0f32, 26.0f32);
         let pw = (rect.width() - ml - mr).max(10.0);

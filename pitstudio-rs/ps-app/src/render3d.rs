@@ -8,20 +8,26 @@ use std::sync::Arc;
 pub const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 const SHADER: &str = r#"
-struct U { mvp: mat4x4<f32>, cahaya: vec4<f32> };
+struct U { mvp: mat4x4<f32>, cahaya: vec4<f32>, potong: vec4<f32> };
 @group(0) @binding(0) var<uniform> u: U;
-struct VO { @builtin(position) p: vec4<f32>, @location(0) c: vec3<f32> };
+struct VO { @builtin(position) p: vec4<f32>, @location(0) c: vec3<f32>, @location(1) w: vec3<f32> };
 @vertex fn vs(@location(0) pos: vec3<f32>, @location(1) n: vec3<f32>, @location(2) col: vec3<f32>) -> VO {
   var o: VO;
   o.p = u.mvp * vec4<f32>(pos, 1.0);
+  o.w = pos;
   let l = 0.55 + 0.45 * abs(dot(normalize(n), normalize(u.cahaya.xyz)));
   o.c = col * l;
   return o;
 }
-@fragment fn fs(i: VO) -> @location(0) vec4<f32> { return vec4<f32>(i.c, 1.0); }
+@fragment fn fs(i: VO) -> @location(0) vec4<f32> {
+  // bidang potong "Lihat di 3D" sayatan: buang bagian di depan bidang (normal nol = tanpa potong)
+  if (dot(u.potong.xyz, u.potong.xyz) > 0.0 && dot(u.potong.xyz, i.w) + u.potong.w < 0.0) { discard; }
+  return vec4<f32>(i.c, 1.0);
+}
 @vertex fn vs_garis(@location(0) pos: vec3<f32>) -> VO {
   var o: VO;
   o.p = u.mvp * vec4<f32>(pos, 1.0);
+  o.w = pos;
   o.p.z = o.p.z - 0.0005 * o.p.w;
   o.c = vec3<f32>(0.12, 0.09, 0.05);
   return o;
@@ -29,6 +35,7 @@ struct VO { @builtin(position) p: vec4<f32>, @location(0) c: vec3<f32> };
 @vertex fn vs_gw(@location(0) pos: vec3<f32>, @location(1) col: vec3<f32>) -> VO {
   var o: VO;
   o.p = u.mvp * vec4<f32>(pos, 1.0);
+  o.w = pos;
   o.p.z = o.p.z - 0.0008 * o.p.w;
   o.c = col;
   return o;
@@ -62,7 +69,7 @@ pub fn pasang(rs: &egui_wgpu::RenderState) {
         label: None,
         entries: &[wgpu::BindGroupLayoutEntry {
             binding: 0,
-            visibility: wgpu::ShaderStages::VERTEX,
+            visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
             ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None },
             count: None,
         }],
@@ -105,7 +112,7 @@ pub fn pasang(rs: &egui_wgpu::RenderState) {
     let pipa_gw = buat("vs_gw", 24, &atr_gw, wgpu::PrimitiveTopology::LineList);
     let ubuf = dev.create_buffer(&wgpu::BufferDescriptor {
         label: None,
-        size: 80,
+        size: 96,
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
@@ -144,6 +151,8 @@ pub struct Gambar {
     pub dinamis: Arc<Vec<f32>>,
     /// Garis lapisan impor: pasangan titik pos(3) col(3) — diunggah bersama `verts`.
     pub garis_warna: Arc<Vec<f32>>,
+    /// bidang potong (lokal): n·p + d ≥ 0 dipertahankan; n = 0 → tanpa potong
+    pub potong: [f32; 4],
 }
 
 impl egui_wgpu::CallbackTrait for Gambar {
@@ -205,7 +214,8 @@ impl egui_wgpu::CallbackTrait for Gambar {
             }
             q.write_buffer(g.dbuf.as_ref().expect("dbuf"), 0, bytemuck::cast_slice(&self.dinamis));
         }
-        let mut u = [0f32; 20];
+        let mut u = [0f32; 24];
+        u[20..24].copy_from_slice(&self.potong);
         u[..16].copy_from_slice(&self.mvp.to_cols_array());
         u[16..19].copy_from_slice(&[0.35, -0.55, 0.76]);
         q.write_buffer(&g.ubuf, 0, bytemuck::cast_slice(&u));

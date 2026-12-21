@@ -155,6 +155,7 @@ fn strategi_hint(v: &str) -> &'static str {
 
 // ---------------------------------------------------------------- kamera
 
+#[derive(Clone, Copy)]
 struct Kamera {
     yaw: f32,
     pitch: f32,
@@ -352,7 +353,7 @@ impl App {
                 a.ct_hitung();
             }
         }
-        if std::env::var("PITSTUDIO_SAYATAN").is_ok_and(|v| v == "1") {
+        if std::env::var("PITSTUDIO_SAYATAN").is_ok_and(|v| v == "1" || v == "2") {
             a.buka_sayatan();
         }
         a.simpan_tunda = std::env::var("PITSTUDIO_SIMPAN").ok().map(Into::into);
@@ -1577,6 +1578,7 @@ impl App {
                 garis: self.garis.clone(),
                 dinamis: self.din.clone(),
                 garis_warna: self.garis_warna.clone(),
+                potong: self.say.potong,
             },
         ));
         self.say_overlay_3d(ui, rect, vp);
