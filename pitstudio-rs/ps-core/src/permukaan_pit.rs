@@ -61,8 +61,8 @@ fn sel2(v: f64) -> i64 {
     (v * 2.0).floor() as i64
 }
 
-/// `surfOf(S, foot, maxE, air)` untuk string desain baru (crest / toe / floor / road). String `old` (pit impor) dengan
-/// garis tutup kontur (a92 `ktMake`) belum didukung: generator desain baru tidak pernah membuatnya.
+/// `surfOf(S, foot, maxE, air)` tanpa garis tutup kontur (string desain baru: crest / toe / floor / road); string `old`
+/// (pit impor / Edit pit) memakai `surf_of_kt` dengan predikat `desain::kt::kt_make`.
 /// `topo_z` hanya dipakai bila `air` dan ada topografi (`ada_topo`).
 pub fn surf_of<'a>(
     s: impl IntoIterator<Item = (&'a str, &'a [[f64; 3]])>,
@@ -72,6 +72,21 @@ pub fn surf_of<'a>(
     ada_topo: bool,
     topo_z: &dyn Fn(f64, f64) -> f64,
     o: [f64; 3],
+) -> Result<Permukaan, String> {
+    surf_of_kt(s, foot, max_e, air, ada_topo, topo_z, o, None)
+}
+
+/// `surfOf` dengan predikat garis tutup kontur a92 `ktMake` (titik string `old` yang kena tidak ikut triangulasi)
+#[allow(clippy::too_many_arguments)]
+pub fn surf_of_kt<'a>(
+    s: impl IntoIterator<Item = (&'a str, &'a [[f64; 3]])>,
+    foot: &[Vec<[f64; 2]>],
+    max_e: f64,
+    air: bool,
+    ada_topo: bool,
+    topo_z: &dyn Fn(f64, f64) -> f64,
+    o: [f64; 3],
+    kt: Option<&dyn Fn([f64; 3]) -> bool>,
 ) -> Result<Permukaan, String> {
     let ah = if air && ada_topo { 2.0 } else { 0.0 };
     let mut l: Vec<Vec<[f64; 3]>> = Vec::new();
@@ -112,6 +127,12 @@ pub fn surf_of<'a>(
         }
         for i in 0..d.len() {
             let p = d[i];
+            if let Some(k) = kt {
+                if t == "old" && k(p) {
+                    flush!();
+                    continue;
+                }
+            }
             let mut air_p = false;
             if ah > 0.0 {
                 let tz = topo_z(p[0], p[1]);

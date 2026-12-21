@@ -21,6 +21,9 @@ pub struct PitUi {
     pub zt: Option<f64>,
     pub sebelum: Option<Arc<PitFinal>>,
     pub edit_jalan: bool,
+    /// Push Back / Shrinkage: jarak (m) dan catatan tali mulut jalan sesi (a92 KTM)
+    pub rsz_d: f64,
+    pub ktm: Arc<Mutex<Vec<ps_core::desain::kt::KtM>>>,
 }
 
 impl Default for PitUi {
@@ -35,6 +38,8 @@ impl Default for PitUi {
             zt: None,
             sebelum: None,
             edit_jalan: false,
+            rsz_d: 10.0,
+            ktm: Arc::new(Mutex::new(Vec::new())),
         }
     }
 }
@@ -101,6 +106,54 @@ impl App {
         self.pesan = t("Membuat pit…").into();
     }
 
+    /// Edit pit → Push Back (`push`) / Shrinkage (a6 runResize) seluruh pit sejauh `d` m.
+    pub(super) fn ubah_ukuran_pit(&mut self, push: bool, d: f64) {
+        let (Some(pj), Some(cur)) = (self.pit.clone(), self.pf.hasil.clone()) else { return };
+        if self.pf.jalan.is_some() {
+            return;
+        }
+        let l: Vec<Vec<[f64; 3]>> = cur.hasil.s.iter().map(|q| q.pts.clone()).collect();
+        let vol0 = cur.vol.tot;
+        let ktm = self.pf.ktm.clone();
+        let k: Kerja = Arc::new(Mutex::new(None));
+        let k2 = k.clone();
+        std::thread::spawn(move || {
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let mut km = ktm.lock().map(|g| g.clone()).unwrap_or_default();
+                let r = ps_core::pit_final::ubah_ukuran(&pj, &l, push, d, None, &mut km);
+                if let Ok(mut g) = ktm.lock() {
+                    *g = km;
+                }
+                r.map(|(mut p, e)| {
+                    let dv = p.vol.tot - vol0;
+                    let mut info = vec![tr!(
+                        "{} {} m seluruh pit · {}{} m³ · lantai {} m² (dulu {})",
+                        if push { t("Push Back") } else { t("Shrinkage") },
+                        angka(d, 1),
+                        if dv >= 0.0 { "+" } else { "" },
+                        angka(dv, 0),
+                        angka(e.a_f, 0),
+                        angka(e.a_f0, 0)
+                    )];
+                    info.push(t("Semua string digeser horizontal — bentuk bench & pola jalan lama dipertahankan (lebar & kemiringan tetap).").into());
+                    if e.up > 0 {
+                        info.push(tr!("Crest teratas kini di bawah topografi → {} bench ditambah ke atas.", e.up));
+                    }
+                    p.hasil.info = info;
+                    p
+                })
+            }))
+            .unwrap_or_else(|_| Err(t("galat internal saat mengubah ukuran pit").into()));
+            if let Ok(mut g) = k2.lock() {
+                *g = Some(r);
+            }
+        });
+        self.pf.jalan = Some(k);
+        self.pf.edit_jalan = true;
+        self.pf.galat.clear();
+        self.pesan = if push { t("Push back pit…") } else { t("Shrinkage pit…") }.into();
+    }
+
     /// Edit pit → Perdalam (a6 runDeepen): pit sekarang = pit lama, bench baru sampai RL `zt`.
     pub(super) fn perdalam_pit(&mut self, zt: f64) {
         let (Some(pj), Some(cur)) = (self.pit.clone(), self.pf.hasil.clone()) else { return };
@@ -158,7 +211,7 @@ impl App {
         self.pf.jalan = None;
         match r {
             Ok(p) if self.pf.edit_jalan => {
-                self.pesan = tr!("Pit diperdalam: lantai RL {} · {} ms", angka(p.hasil.zmin, 1), p.ms);
+                self.pesan = tr!("Pit diedit: lantai RL {} · {} ms", angka(p.hasil.zmin, 1), p.ms);
                 self.pf.sebelum = self.pf.hasil.take();
                 self.pf.hasil = Some(Arc::new(p));
                 self.pilih = Pilih::PitFinal;
@@ -174,9 +227,16 @@ impl App {
                 if let Some(dir) = self.pf.ekspor_tunda.take() {
                     self.ekspor_semua(&dir);
                 }
+                // kait uji: PITSTUDIO_SHELL=2/3 → hitung pit shell setelah pit pertama jadi
+                if std::env::var("PITSTUDIO_SHELL").is_ok_and(|v| v == "2" || v == "3") && self.psh.hasil.is_none() && self.psh.jalan.is_none() {
+                    self.psh.buka = true;
+                    self.mulai_pitshell();
+                }
                 if let Some(zt) = zt_uji {
-                    self.pf.jalan = None;
                     self.perdalam_pit(zt);
+                } else if let Some(d) = std::env::var("PITSTUDIO_PUSHBACK").ok().and_then(|v| v.parse::<f64>().ok()) {
+                    // kait uji: PITSTUDIO_PUSHBACK=<m> (negatif = shrinkage) setelah pit dibuat
+                    self.ubah_ukuran_pit(d > 0.0, d.abs());
                 }
             }
             Err(e) => {
@@ -292,7 +352,7 @@ impl App {
             ui.label(RichText::new(w.trim_start_matches(['⚠', 'ℹ', ' '])).color(c).small());
         }
         ui.add_space(6.0);
-        egui::CollapsingHeader::new(t("Edit pit · Perdalam")).default_open(false).show(ui, |ui| {
+        egui::CollapsingHeader::new(t("Edit pit")).default_open(false).show(ui, |ui| {
             ui.small(RichText::new(t("Bench baru di bawah lantai pit sekarang. Bila lantai baru tidak muat, dinding lama didorong (pushback) sampai menyatu dengan desain lama; jalan meniru jalan lama.")).color(MUT));
             let h = if p.prm[0] > 0.0 { p.prm[0] } else { 10.0 };
             let mut zt = self.pf.zt.unwrap_or(p.hasil.zmin - 2.0 * h);
@@ -304,6 +364,20 @@ impl App {
                 let sibuk = self.pf.jalan.is_some();
                 if ui.add_enabled(!sibuk && zt < p.hasil.zmin - 0.5, egui::Button::new(t("Perdalam"))).clicked() {
                     self.perdalam_pit(zt);
+                }
+            });
+            ui.separator();
+            ui.small(RichText::new(t("Push Back / Shrinkage: semua string digeser horizontal sejauh jarak ini (keluar / ke dalam); bench & jalan lama tetap sejajar.")).color(MUT));
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(t("Jarak")).color(MUT));
+                ui.add(egui::DragValue::new(&mut self.pf.rsz_d).speed(0.5).range(0.5..=200.0).suffix(" m"));
+                let sibuk = self.pf.jalan.is_some();
+                let d = self.pf.rsz_d.max(0.5);
+                if ui.add_enabled(!sibuk, egui::Button::new(t("Push Back"))).clicked() {
+                    self.ubah_ukuran_pit(true, d);
+                }
+                if ui.add_enabled(!sibuk, egui::Button::new(t("Shrinkage"))).clicked() {
+                    self.ubah_ukuran_pit(false, d);
                 }
             });
             if self.pf.sebelum.is_some() && ui.button(t("Batalkan edit")).clicked() {

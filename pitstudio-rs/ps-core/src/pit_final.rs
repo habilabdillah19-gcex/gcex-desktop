@@ -102,8 +102,28 @@ pub fn buat(pj: &Value) -> Result<PitFinal, String> {
 /// (permukaan, garis potong, volume, mesh). Volume dari permukaan string akhir (surfOf + volOf seperti `ED.out`).
 pub fn perdalam(pj: &Value, l: &[Vec<[f64; 3]>], zt: f64) -> Result<(PitFinal, crate::desain::edit::HasilEdit), String> {
     let t0 = std::time::Instant::now();
-    let k = Konteks::dari_pit(pj)?;
     let e = crate::desain::edit::perdalam(pj, l, zt)?;
+    dari_edit(pj, e, t0, &[])
+}
+
+/// Edit pit → Push Back (`push`) / Shrinkage sejauh `d` m (opsional di dalam poligon `zona`) → PitFinal baru.
+/// `ktm` = catatan tali mulut jalan sesi (a92 KTM; simpan di aplikasi dan teruskan ke pemanggilan berikutnya).
+pub fn ubah_ukuran(
+    pj: &Value,
+    l: &[Vec<[f64; 3]>],
+    push: bool,
+    d: f64,
+    zona: Option<&[Vec<[f64; 2]>]>,
+    ktm: &mut Vec<crate::desain::kt::KtM>,
+) -> Result<(PitFinal, crate::desain::edit::HasilEdit), String> {
+    let t0 = std::time::Instant::now();
+    let e = crate::desain::edit_resize::ubah_ukuran(pj, l, push, d, zona, ktm)?;
+    dari_edit(pj, e, t0, ktm)
+}
+
+/// PitFinal (permukaan, garis hari, volume, mesh) dari hasil Edit pit
+fn dari_edit(pj: &Value, e: crate::desain::edit::HasilEdit, t0: std::time::Instant, ktm: &[crate::desain::kt::KtM]) -> Result<(PitFinal, crate::desain::edit::HasilEdit), String> {
+    let k = Konteks::dari_pit(pj)?;
     let isi = crate::proyek_pit::isi(pj);
     let o = isi.o;
     let mut topo_t: Vec<TinPit> = Vec::new();
@@ -114,7 +134,10 @@ pub fn perdalam(pj: &Value, l: &[Vec<[f64; 3]>], zt: f64) -> Result<(PitFinal, c
     let ada_topo = !topo_g.is_empty();
     let gref: Vec<&Grid> = topo_g.iter().collect();
     let tz = |x: f64, y: f64| tin_pit::topo_z(&gref, x, y);
-    let surf = permukaan_pit::surf_of(e.s.iter().map(|q| (q.0.as_str(), q.2.as_slice())), &e.foot, 0.0, false, ada_topo, &tz, o)?;
+    let ks: Vec<crate::desain::kt::KtS> = e.s.iter().map(|q| crate::desain::kt::KtS { t: q.0.as_str(), flat: q.3, closed: q.4, z: q.1, pts: &q.2 }).collect();
+    let kt = crate::desain::kt::kt_make(&ks, ada_topo, &tz, ktm);
+    let ktf = kt.as_ref().map(|k| move |p: [f64; 3]| k.kena(p));
+    let surf = permukaan_pit::surf_of_kt(e.s.iter().map(|q| (q.0.as_str(), q.2.as_slice())), &e.foot, 0.0, false, ada_topo, &tz, o, ktf.as_ref().map(|f| f as &dyn Fn([f64; 3]) -> bool))?;
     let pss = k.num("pss");
     let hl = |p: &[[f64; 3]]| desain::halus_day(p, pss);
     let lk = Lingkungan { topo_z: if ada_topo { Some(&tz) } else { None }, potong: true, tutup: true, kait: true };

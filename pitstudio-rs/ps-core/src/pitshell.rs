@@ -1367,3 +1367,82 @@ pub fn lantai_kolom(g: &Kisi, cells: &[usize]) -> Vec<f64> {
     }
     z
 }
+
+/// `pshPermukaan(R,s)` a99c: permukaan pit shell per kolom = min(pit eksisting / topo, alas sel shell teratas-terdalam) dan
+/// tanda kolom yang disentuh shell
+pub fn permukaan_shell(g: &Kisi, cells: &[usize]) -> (Vec<f64>, Vec<bool>) {
+    let a = g.nx * g.ny;
+    let mut tg = vec![false; a];
+    let mut kmin = vec![1_000_000_000usize; a];
+    for &c in cells {
+        let (k, c2) = (c / a, c % a);
+        tg[c2] = true;
+        if k < kmin[c2] {
+            kmin[c2] = k;
+        }
+    }
+    let z = (0..a)
+        .map(|c2| {
+            let p = if g.pit[c2].is_finite() { g.pit[c2] } else if g.topo[c2] > -1e29 { g.topo[c2] } else { f64::NAN };
+            let q = g.zb + kmin[c2] as f64 * g.b;
+            // Math.min: NaN menular
+            if !tg[c2] { p } else if p.is_nan() { f64::NAN } else { p.min(q) }
+        })
+        .collect();
+    (z, tg)
+}
+
+/// `pshCellsPoly(list,g,grow)`: gabungan bujur sangkar kolom (i, j), diperbesar `grow`
+pub fn sel_poligon(kl: &crate::desain::klip::Kl, g: &Kisi, list: &[(usize, usize)], grow: f64) -> crate::clipper::Paths {
+    if list.is_empty() {
+        return Vec::new();
+    }
+    let b = g.b;
+    let p: crate::clipper::Paths = list
+        .iter()
+        .map(|&(i, j)| {
+            let (x, y) = (g.x0 + i as f64 * b, g.y0 + j as f64 * b);
+            kl.to_c(&[[x, y], [x + b, y], [x + b, y + b], [x, y + b]])
+        })
+        .collect();
+    let u = kl.c_bool(&p, &Vec::new(), crate::clipper::ClipType::Union);
+    if grow != 0.0 { kl.c_off(&u, grow) } else { u }
+}
+
+/// hasil `pshLantaiShell`: poligon lantai (cincin dunia, luas) terurut luas menurun, RL lantai, jumlah kolom
+pub struct LantaiShell {
+    pub p: Vec<(Vec<[f64; 2]>, f64)>,
+    pub zf: f64,
+    pub n: usize,
+}
+
+/// `pshLantaiShell(R,s)` a100: lantai = kolom terdalam permukaan pit shell (di tempat yang digali), poligon dihaluskan
+/// (closing B/2, Lighten 0,3 B) — dasar "Pit final dari lantai shell"
+pub fn lantai_shell(kl: &crate::desain::klip::Kl, g: &Kisi, cells: &[usize]) -> LantaiShell {
+    let (nx, a, b) = (g.nx, g.nx * g.ny, g.b);
+    let (z, tg) = permukaan_shell(g, cells);
+    let mut zm = f64::INFINITY;
+    for c in 0..a {
+        if !z[c].is_finite() {
+            continue;
+        }
+        let ex = tg[c] || (g.topo[c] > -1e29 && z[c] < g.topo[c] - 0.1);
+        if ex && z[c] < zm {
+            zm = z[c];
+        }
+    }
+    if !zm.is_finite() {
+        return LantaiShell { p: Vec::new(), zf: f64::NAN, n: 0 };
+    }
+    let foot: Vec<(usize, usize)> = (0..a).filter(|&c| z[c].is_finite() && z[c] <= zm + 0.01).map(|c| (c % nx, c / nx)).collect();
+    let u = sel_poligon(kl, g, &foot, 0.01);
+    let u = kl.c_off(&kl.c_off(&u, b * 0.5), -b * 0.5);
+    let u = crate::clipper::js_lighten_paths(&u, b * 0.3 * crate::desain::klip::CS);
+    let mut p: Vec<(Vec<[f64; 2]>, f64)> = u
+        .iter()
+        .filter(|r| crate::desain::klip::c_area(r).abs() > b * b)
+        .map(|r| (kl.ring_of(r), crate::desain::klip::c_area(r).abs()))
+        .collect();
+    p.sort_by(|x, y| y.1.partial_cmp(&x.1).unwrap());
+    LantaiShell { p, zf: zm, n: foot.len() }
+}

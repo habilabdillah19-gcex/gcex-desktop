@@ -35,7 +35,7 @@ impl App {
         v.as_f64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))
     }
 
-    fn prm_set(&mut self, k: &str, v: Option<f64>) {
+    pub(super) fn prm_set(&mut self, k: &str, v: Option<f64>) {
         let Some(pj) = self.pit.as_mut() else { return };
         if !pj["prm"].is_object() {
             pj["prm"] = json!({});

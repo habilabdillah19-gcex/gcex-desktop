@@ -390,7 +390,8 @@ pub(crate) fn ramp_measure(s: &[OldS], z: f64, au: [f64; 2]) -> Option<Ukur> {
 
 /// hasil Perdalam
 pub struct HasilEdit {
-    pub s: Vec<(String, f64, Vec<P3>)>,
+    /// string keluaran: (t, z, pts, flat, closed) — flat/closed hanya bermakna untuk `old`
+    pub s: Vec<(String, f64, Vec<P3>, bool, bool)>,
     pub foot: Vec<Vec<[f64; 2]>>,
     pub zmin: f64,
     pub n: usize,
@@ -405,6 +406,9 @@ pub struct HasilEdit {
     pub est: Est,
     /// panjang jalan baru (m)
     pub rl: f64,
+    /// Push Back / Shrinkage: luas lantai baru & lama (m²)
+    pub a_f: f64,
+    pub a_f0: f64,
 }
 
 impl<'a> Mesin<'a> {
@@ -613,7 +617,7 @@ impl<'a> Mesin<'a> {
                 }
             }
             Ok(HasilEdit {
-                s: all.iter().map(|q| (q.t.to_string(), q.z, q.pts.clone())).collect(),
+                s: all.iter().map(|q| (q.t.to_string(), q.z, q.pts.clone(), q.old_flat == Some(true), q.old_closed)).collect(),
                 foot,
                 zmin,
                 n: b.len() + up_b.len(),
@@ -627,6 +631,8 @@ impl<'a> Mesin<'a> {
                 warn: d.warn.clone(),
                 est: est_old(s),
                 rl,
+                a_f: 0.0,
+                a_f0: 0.0,
             })
         })();
         self.rp_o.set(None);

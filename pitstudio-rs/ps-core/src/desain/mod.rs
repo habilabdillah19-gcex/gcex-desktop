@@ -31,6 +31,8 @@ mod string;
 mod topo;
 pub mod sahkan;
 pub mod edit;
+pub mod edit_resize;
+pub mod kt;
 pub use halus::halus_day;
 
 pub use klip::{CS, Sudut};

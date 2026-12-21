@@ -493,16 +493,31 @@ Garis urat minimal 2 titik.	A vein line needs at least 2 points.	La línea de ve
 Poligon minimal 3 titik.	A polygon needs at least 3 points.	El polígono necesita 3 puntos.	Poligon sahenteuna 3 titik.
 Bentuk awal siap ({} titik, RL {}). Tekan Buat pit.	Initial shape ready ({} points, RL {}). Press Build pit.	Forma inicial lista ({} puntos, RL {}). Pulse Crear pit.	Wangun awal siap ({} titik, RL {}). Pencét Jieun pit.
 Project ini belum punya bentuk awal pit: gambar garis urat / poligon di atas.	This project has no initial pit shape yet: draw a vein line / polygon above.	Este proyecto aún no tiene forma inicial: dibuje una línea de veta / polígono arriba.	Project ieu can boga wangun awal pit: gambar garis urat / poligon di luhur.
-Edit pit · Perdalam	Edit pit · Deepen	Editar pit · Profundizar	Édit pit · Jerokeun
 Bench baru di bawah lantai pit sekarang. Bila lantai baru tidak muat, dinding lama didorong (pushback) sampai menyatu dengan desain lama; jalan meniru jalan lama.	New benches below the current pit floor. If the new floor does not fit, the old walls are pushed back until they join the old design; the ramp follows the old ramp.	Nuevos bancos bajo el piso actual del pit. Si el nuevo piso no cabe, las paredes antiguas se empujan (pushback) hasta unirse al diseño antiguo; la rampa sigue la rampa antigua.	Bench anyar di handapeun lanté pit ayeuna. Lamun lanté anyar teu muat, témbok heubeul didorong (pushback) nepi ka nyambung jeung desain heubeul; jalan nuturkeun jalan heubeul.
 RL lantai baru	New floor RL	RL del piso nuevo	RL lanté anyar
 Perdalam	Deepen	Profundizar	Jerokeun
 Batalkan edit	Undo edit	Deshacer edición	Bolaykeun édit
 Memperdalam pit…	Deepening pit…	Profundizando pit…	Ngajerokeun pit…
-Pit diperdalam: lantai RL {} · {} ms	Pit deepened: floor RL {} · {} ms	Pit profundizado: piso RL {} · {} ms	Pit dijerokeun: lanté RL {} · {} ms
+Pit diedit: lantai RL {} · {} ms	Pit edited: floor RL {} · {} ms	Pit editado: piso RL {} · {} ms	Pit diédit: lanté RL {} · {} ms
 Lantai RL {} → {} · {} bench baru di bawah · +{} m³	Floor RL {} → {} · {} new benches below · +{} m³	Piso RL {} → {} · {} bancos nuevos debajo · +{} m³	Lanté RL {} → {} · {} bench anyar di handap · +{} m³
 Pushback: lantai lama dilebarkan {} m agar muat; {} bench dinding lama disesuaikan sampai RL {}.	Pushback: old floor widened {} m to fit; {} old wall benches adjusted down to RL {}.	Pushback: piso antiguo ensanchado {} m para caber; {} bancos de pared antiguos ajustados hasta RL {}.	Pushback: lanté heubeul dilegaan {} m sangkan muat; {} bench témbok heubeul disaluyukeun nepi ka RL {}.
 Jalan diteruskan {} m meniru jalan lama ({}, {} m, {}%).	Ramp extended {} m following the old ramp ({}, {} m, {}%).	Rampa extendida {} m siguiendo la rampa antigua ({}, {} m, {}%).	Jalan diteruskeun {} m nuturkeun jalan heubeul ({}, {} m, {}%).
 Tidak ada jalan lama — bench tanpa jalan.	No old ramp — benches without ramp.	Sin rampa antigua — bancos sin rampa.	Teu aya jalan heubeul — bench tanpa jalan.
 ⚠ Berhenti di RL {} sebelum target {}.	⚠ Stopped at RL {} before target {}.	⚠ Detenido en RL {} antes del objetivo {}.	⚠ Eureun di RL {} saméméh target {}.
 galat internal saat memperdalam pit	internal error while deepening pit	error interno al profundizar el pit	kasalahan internal nalika ngajerokeun pit
+Edit pit	Edit pit	Editar pit	Édit pit
+Push Back	Push Back	Push Back	Push Back
+Shrinkage	Shrinkage	Shrinkage	Shrinkage
+Jarak	Distance	Distancia	Jarak
+{} {} m seluruh pit · {}{} m³ · lantai {} m² (dulu {})	{} {} m whole pit · {}{} m³ · floor {} m² (was {})	{} {} m todo el pit · {}{} m³ · piso {} m² (antes {})	{} {} m sakabéh pit · {}{} m³ · lanté {} m² (saméméhna {})
+Semua string digeser horizontal — bentuk bench & pola jalan lama dipertahankan (lebar & kemiringan tetap).	All strings shifted horizontally — bench shape & old ramp pattern kept (same width & grade).	Todas las líneas desplazadas horizontalmente — se conserva la forma de bancos y el patrón de rampa (mismo ancho y pendiente).	Sadaya string digeser horizontal — wangun bench & pola jalan heubeul dipertahankeun (lebar & kamiringan tetep).
+Crest teratas kini di bawah topografi → {} bench ditambah ke atas.	Top crest is now below topography → {} benches added above.	La cresta superior queda bajo la topografía → {} bancos añadidos arriba.	Crest pangluhurna ayeuna di handapeun topografi → {} bench ditambahan ka luhur.
+galat internal saat mengubah ukuran pit	internal error while resizing pit	error interno al cambiar el tamaño del pit	kasalahan internal nalika ngarobah ukuran pit
+Push back pit…	Pushing back pit…	Push back del pit…	Push back pit…
+Shrinkage pit…	Shrinking pit…	Shrinkage del pit…	Shrinkage pit…
+Push Back / Shrinkage: semua string digeser horizontal sejauh jarak ini (keluar / ke dalam); bench & jalan lama tetap sejajar.	Push Back / Shrinkage: all strings shifted horizontally by this distance (outward / inward); old benches & ramp stay parallel.	Push Back / Shrinkage: todas las líneas se desplazan horizontalmente esta distancia (hacia fuera / dentro); bancos y rampa antiguos siguen paralelos.	Push Back / Shrinkage: sadaya string digeser horizontal sajauh ieu (ka luar / ka jero); bench & jalan heubeul tetep sajajar.
+Jadikan desain	Make design	Convertir en diseño	Jadikeun desain
+Pit final dari lantai shell: lantai = kolom terdalam pit shell, lalu bench demi bench + jalan (geoteknik & jalan dari Properti Pit final).	Final pit from the shell floor: floor = deepest pit-shell column, then bench by bench + ramp (geotechnics & ramp from Final pit properties).	Pit final desde el piso del shell: piso = columna más profunda del shell, luego banco a banco + rampa (geotecnia y rampa de Propiedades del pit final).	Pit final ti lanté shell: lanté = kolom pangjerona pit shell, terus bench demi bench + jalan (géotéknik & jalan ti Properti Pit final).
+pilih satu baris dulu	select one row first	seleccione primero una fila	pilih hiji baris heula
+Lantai shell tidak ditemukan.	Shell floor not found.	No se encontró el piso del shell.	Lanté shell teu kapanggih.
+Pit final dari lantai shell: lantai RL {} · {} m² — membuat pit…	Final pit from shell floor: floor RL {} · {} m² — building pit…	Pit final desde el piso del shell: piso RL {} · {} m² — creando pit…	Pit final ti lanté shell: lanté RL {} · {} m² — nyieun pit…

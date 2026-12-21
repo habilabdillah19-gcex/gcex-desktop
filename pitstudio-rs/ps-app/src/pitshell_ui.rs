@@ -51,7 +51,7 @@ impl App {
         self.psh.buka = true;
     }
 
-    fn mulai_pitshell(&mut self) {
+    pub(super) fn mulai_pitshell(&mut self) {
         self.psh.galat.clear();
         let Some(pf) = self.pf.hasil.clone() else {
             self.psh.galat = t("Buat pit dulu (▶ Buat pit): pit eksisting dan lantainya menjadi dasar pendalaman / pushback.").into();
@@ -156,6 +156,10 @@ impl App {
                 self.psh.pilih = (h.r.best >= 0).then_some(h.r.best as usize);
                 self.psh.hasil = Some(h);
                 self.kotor = true;
+                // kait uji: PITSTUDIO_SHELL=3 → pilih shell terbaik lalu Jadikan desain
+                if std::env::var("PITSTUDIO_SHELL").is_ok_and(|v| v == "3") && self.psh.pilih.is_some() {
+                    self.jadikan_desain_shell();
+                }
             }
             Err(e) => self.psh.galat = e,
         }
@@ -204,6 +208,7 @@ impl App {
         let mut buka = true;
         let mut mulai = false;
         let mut pilih_baru: Option<usize> = None;
+        let mut jadikan = false;
         let pos = if self.rect_3d == egui::Rect::NOTHING { egui::pos2(300.0, 120.0) } else { self.rect_3d.right_top() + Vec2::new(-560.0, 72.0) };
         egui::Window::new(t("Optimasi pit shell"))
             .id(egui::Id::unique("pitshell"))
@@ -320,6 +325,15 @@ impl App {
                                 }
                             });
                         });
+                        let ada = s.pilih.and_then(|i| b.get(i)).is_some_and(|(r, _)| !r.kosong && !r.cells.is_empty());
+                        ui.horizontal(|ui| {
+                            if ui.add_enabled(ada, egui::Button::new(t("Jadikan desain"))).on_hover_text(t("Pit final dari lantai shell: lantai = kolom terdalam pit shell, lalu bench demi bench + jalan (geoteknik & jalan dari Properti Pit final).")).clicked() {
+                                jadikan = true;
+                            }
+                            if !ada {
+                                ui.small(RichText::new(t("pilih satu baris dulu")).color(MUT));
+                            }
+                        });
                     }
                 });
             });
@@ -327,12 +341,55 @@ impl App {
             self.psh.pilih = Some(i);
             self.kotor = true;
         }
+        if jadikan {
+            self.jadikan_desain_shell();
+        }
         if mulai {
             self.mulai_pitshell();
         }
         if !buka {
             self.psh.buka = false;
         }
+    }
+}
+
+impl App {
+    /// a100 `pshDesainUlang`: "Pit final dari lantai shell" — lantai shell (pshLantaiShell) jadi bentuk awal mode Dasar pit
+    /// (poligon di RL lantai), lalu *Buat pit* bench demi bench + jalan dengan parameter project.
+    fn jadikan_desain_shell(&mut self) {
+        let Some(i) = self.psh.pilih else { return };
+        let cells = {
+            let b = self.psh.baris();
+            let Some((r, _)) = b.get(i) else { return };
+            r.cells.clone()
+        };
+        let Some(h) = &self.psh.hasil else { return };
+        let Some(pj) = self.pit.as_ref() else { return };
+        let k = match ps_core::desain::Konteks::dari_pit(pj) {
+            Ok(k) => k,
+            Err(e) => {
+                self.psh.galat = e;
+                return;
+            }
+        };
+        let kl = ps_core::desain::klip::Kl { o: k.o, cor: std::cell::Cell::new(k.corner) };
+        let ls = psh::lantai_shell(&kl, &h.g, &cells);
+        let Some((ring, _)) = ls.p.first() else {
+            self.psh.galat = t("Lantai shell tidak ditemukan.").into();
+            return;
+        };
+        let src: Vec<[f64; 2]> = ring.clone();
+        let zf = ls.zf;
+        self.prm_set("pZmin", None);
+        self.prm_set("pZmax", None);
+        self.prm_set("srl", Some(zf));
+        if let Some(pj) = self.pit.as_mut() {
+            pj["base"] = serde_json::json!({"kind": "poly", "src": src, "z": zf, "mode": "bot", "extra": []});
+        }
+        self.psh.galat.clear();
+        self.kotor = true;
+        self.buat_pit();
+        self.pesan = tr!("Pit final dari lantai shell: lantai RL {} · {} m² — membuat pit…", angka(zf, 1), angka(ls.p[0].1, 0));
     }
 }
 
