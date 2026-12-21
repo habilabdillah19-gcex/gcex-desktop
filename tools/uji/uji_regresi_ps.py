@@ -224,7 +224,7 @@ async def k2_sampai_k6(ctx, TA, TB, ORT):
     return H
 
 
-AP = r"""(o)=>{const A=__PS3.ap;A.set({tg:{lock:'sr',srmax:0,gmin:0,gmax:0,ore:0,oremax:0,sulf:30,sulftol:10,scut:0.8,sattr:'sxs'},sq:{dir:''},cal:{t:'bulan'}});A.set(o);
+AP = r"""(o)=>{const A=__PS3.ap;A.set({tg:{lock:'sr',srmax:0,gmin:0,gmax:0,ore:0,oremax:0,sulf:30,sulftol:10,scut:0.8,sattr:'sxs'},sq:{dir:'',prec:false,acc:false,ramp:false,lead2:0},cal:{t:'bulan'}});A.set(o);
  let e=null;try{A.run();}catch(x){e=x.message;}const r=A.res(),P=e?[]:A.per(),S=e?[]:A.seq();
  const cor=f=>{if(!S.length)return 0;let n=S.length,mx=0,my=0;S.forEach(q=>{mx+=q[0];my+=f(q);});mx/=n;my/=n;let a=0,b=0,c=0;S.forEach(q=>{a+=(q[0]-mx)*(f(q)-my);b+=(q[0]-mx)**2;c+=(f(q)-my)**2;});return b&&c?a/Math.sqrt(b*c):0;};
  return {err:e,left:r&&r.left,stop:!!(r&&r.stop),okPct:r&&r.okPct,g:P.filter(q=>q.ore>0).map(q=>q.g),corS:cor(q=>q[1]),corB:cor(q=>q[2]),sum:(document.getElementById('apsum')||{}).textContent||''};}"""
@@ -845,6 +845,30 @@ async def k27_demo_w_kaji_ulang(ctx):
     return ok, {'selesai': selesai, 'langkah_13': l13, 'mode_akhir': md, 'jumlah_langkah': len(sec), 'gagal': gagal, 'galat': er[:3]}
 
 
+async def k28_aturan_tambang(ctx):
+    """0.1.42 (pemilik: "berfikir sebagai mine planner"): jadwal otomatis bawaan tidak lagi membuka bench sebagai lubang di tengah pit.
+    Konfigurasi baru menyalakan bench atas dulu + akses + drop cut dari jalan + lantai kerja ≥ 3 blok. Pada demo bab U: setiap bench
+    dibuka di dekat jalan angkut desain, bench di atasnya sudah tergali ≥ 3 blok (atau < 3 bila memang hanya sebanyak itu), tanpa
+    pelonggaran; dengan aturan mati (perilaku lama) ada bench yang dibuka jauh dari jalan dan sebelum bench atas melebar."""
+    pg, er = await buka(ctx)
+    await pg.evaluate('()=>{__PS3.demo.spd(8);void __PS3.demo.play(20,21);}')
+    if not await tunggu(pg, "()=>!!(window.__PS3.ap&&__PS3.ap.res())", 900):
+        await pg.close(); return False, {'alasan': 'jadwal otomatis demo bab U tidak siap'}
+    await pg.evaluate('()=>{try{__PS3.demo.spd(0);}catch(_){}}'); await pg.wait_for_timeout(1500)
+    def jalan(sq):
+        return pg.evaluate("sq=>{__PS3.ap.set({sq});__PS3.ap.run();return {buka:__PS3.ap.buka(),relax:__PS3.ap.relax(),res:__PS3.ap.res()};}", sq)
+    baru = await jalan({'prec': True, 'acc': True, 'ramp': True, 'lead2': 3})
+    lama = await jalan({'prec': False, 'acc': False, 'ramp': False, 'lead2': 0})
+    bk = baru['buka']
+    ok_baru = (len(bk) > 3 and all(b['ramp'] is not False for b in bk) and all(b['atas'] >= min(3, b['adaAtas']) for b in bk)
+               and baru['relax'] == 0 and baru['res']['left'] == 0)
+    lama_buruk = any(b['ramp'] is False for b in lama['buka']) or any(b['atas'] < min(3, b['adaAtas']) for b in lama['buka'])
+    ok = ok_baru and lama_buruk and not er
+    await pg.close()
+    return ok, {'bench_dibuka': [(b['k'], b['ramp'], b['atas'], b['adaAtas']) for b in bk], 'relax': baru['relax'], 'sisa': baru['res']['left'],
+                'lama_dibuka': [(b['k'], b['ramp'], b['atas']) for b in lama['buka']], 'galat': er[:2]}
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
     TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
@@ -876,7 +900,8 @@ async def main():
                   ('24 pembaca .str rinci: nomor string + deskripsi (teks & biner)', lambda: k24_str_rinci(ctx)),
                   ('25 kaji ulang pit final: shrinkage -> desain baru lebih kecil, label tombol', lambda: k25_kaji_ulang_susut(ctx)),
                   ('26 catchment bisa diurungkan (tombol & Ctrl+Z)', lambda: k26_catchment_urungkan(ctx)),
-                  ('27 demo bab W memperagakan kaji ulang pit final', lambda: k27_demo_w_kaji_ulang(ctx))]
+                  ('27 demo bab W memperagakan kaji ulang pit final', lambda: k27_demo_w_kaji_ulang(ctx)),
+                  ('28 aturan tambang jadwal otomatis: drop cut dari jalan, lantai kerja, tanpa lubang', lambda: k28_aturan_tambang(ctx))]
         for nm, fn in jalur:
             try:
                 r = await fn()

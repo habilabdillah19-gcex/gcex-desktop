@@ -6574,3 +6574,13 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Simbol tombol** (◧ ◨ ◐ ▶ ⛶ ⏸ ⏭ ×) di bilah alat dan dialog tampil benar. Di 0.1.1–0.1.3 simbol ini muncul sebagai kotak kosong karena egui 0.38 memindahkan fon simbol ke fitur terpisah; kini fon Hack, Noto Emoji dan ikon emoji ikut tertanam di `pso.exe` (tetap offline).
 - **Panel Properti** tidak lagi melebar sendiri saat membuka grup dengan satuan panjang (mis. *Ekonomi*: "USD/t per bench"); dulu panel melebar tiap bingkai sampai batas 620 px dan label di kiri terpotong. Satuan kini di kanan, isian mengisi sisa lebar.
 - Uji: `uji_ui.rs` `semua_glyph_tersedia` (setiap tampilan, dialog, bahasa EN dan layar lisensi dilukis tanpa glyph hilang) dan `panel_properti_tidak_melebar`; keduanya GAGAL di 0.1.3 dan LULUS di 0.1.4. Aplikasi Electron tidak berubah versi.
+
+## 384. Pit Studio 0.1.42 — Jadwal otomatis dengan aturan tambang (drop cut & lantai kerja)
+
+- **Jadwal → Pit Schedule → Langkah 3 → Otomatis → Detail & aturan** kini punya dua aturan baru:
+  - **drop cut: bench baru dibuka dari jalan angkut** — blok pertama tiap bench harus dekat jalan desain pada elevasi bench itu. Hasilnya bench dibuka dari kaki ramp lalu melebar, bukan lubang terisolasi di tengah pit.
+  - **bench bawah dibuka setelah bench atas ≥ n blok** — memberi lantai kerja untuk excavator dan dump truck (0 = mati).
+- Konfigurasi jadwal baru menyalakan semua aturan fisik (bench atas lebih dulu dengan lereng kerja, akses dari blok tetangga, drop cut, lantai kerja 3 blok). Project lama tetap memakai pengaturannya sendiri; centang aturan di panel untuk memakainya.
+- Bila tidak ada blok yang memenuhi semua aturan, satu bukaan dilonggarkan dan dicatat (sama seperti aturan akses).
+- Kuncian Grade: bila semua ore yang terbuka di bawah kadar minimum, waste dikupas lebih dulu menuju ore yang berkadar cukup.
+- Catatan: aturan fisik membuat ore kaya di dasar pit baru terjangkau di akhir umur tambang; kadar beberapa periode terakhir bisa melewati batas maksimum.
