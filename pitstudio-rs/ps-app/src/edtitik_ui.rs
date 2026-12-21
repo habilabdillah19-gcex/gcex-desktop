@@ -18,10 +18,60 @@ pub struct EtUi {
     pub undo: Vec<(Vec<Vec<P3>>, Vec<String>)>,
     pub redo: Vec<(Vec<Vec<P3>>, Vec<String>)>,
     pub ubah: bool,
+    /// Sambung: ujung A menunggu klik ujung B
+    pub smb: Option<(usize, usize)>,
 }
 
 fn tertutup(s: &[P3]) -> bool {
     s.len() > 3 && s[0] == s[s.len() - 1]
+}
+
+/// `ekDo('snap')`: titik string lain terdekat (jarak datar < 15 m) dari titik `vi` string `si` → (titik, jarak)
+pub(crate) fn snap_l(s: &[Vec<P3>], si: usize, vi: usize) -> Option<(P3, f64)> {
+    let p = s[si][vi];
+    let mut best: Option<P3> = None;
+    let mut bd = 15.0f64;
+    for (j, q) in s.iter().enumerate() {
+        if j == si {
+            continue;
+        }
+        for r in q {
+            let d = (r[0] - p[0]).hypot(r[1] - p[1]);
+            if d < bd {
+                bd = d;
+                best = Some(*r);
+            }
+        }
+    }
+    best.map(|b| (b, bd))
+}
+
+/// `smbJoin(a,b)` untuk dua string berbeda: ujung yang dipilih disambung (A berakhir di ujung a, B mulai di ujung b),
+/// titik kembar (< 5 cm) dibuang, celah awal-akhir ≤ 1 m ditutup. String B dihapus. → (celah, ditutup)
+pub(crate) fn sambung_l(s: &mut Vec<Vec<P3>>, a: (usize, usize), b: (usize, usize)) -> (f64, bool) {
+    let mut pa = s[a.0].clone();
+    let mut pb = s[b.0].clone();
+    if a.1 == 0 {
+        pa.reverse();
+    }
+    if b.1 != 0 {
+        pb.reverse();
+    }
+    let gap = (pa[pa.len() - 1][0] - pb[0][0]).hypot(pa[pa.len() - 1][1] - pb[0][1]);
+    if gap < 0.05 {
+        pb.remove(0);
+    }
+    let mut j = pa;
+    j.extend(pb);
+    let n = j.len();
+    let mut tutup = false;
+    if n > 3 && (j[0][0] - j[n - 1][0]).hypot(j[0][1] - j[n - 1][1]) <= 1.0 {
+        j[n - 1] = j[0];
+        tutup = true;
+    }
+    s[a.0] = j;
+    s.remove(b.0);
+    (gap, tutup)
 }
 
 impl App {
@@ -29,7 +79,7 @@ impl App {
         let Some(h) = &self.pf.hasil else { return };
         self.et = EtUi { aktif: true, s: h.hasil.s.iter().map(|q| q.pts.clone()).collect(), t: h.hasil.s.iter().map(|q| q.t.clone()).collect(), ..Default::default() };
         self.dig_batal();
-        self.pesan = t("Edit titik: klik titik string · seret = pindah · Delete = hapus · I = sisip · B = putus · Ctrl+Z / Ctrl+Y · Esc = lepas.").into();
+        self.pesan = t("Edit titik: klik titik string · seret = pindah · Delete = hapus · I = sisip · B = putus · S = snap · J = sambung · Ctrl+Z / Ctrl+Y · Esc = lepas.").into();
     }
 
     fn et_simpan_undo(&mut self) {
@@ -119,7 +169,13 @@ impl App {
         }
         if resp.clicked() {
             if let Some(m) = m {
-                self.et.sel = dekat(self, m);
+                let h = dekat(self, m);
+                if let (Some(a), Some(b)) = (self.et.smb, h) {
+                    self.et.smb = None;
+                    self.et_sambung(a, b);
+                } else {
+                    self.et.sel = h;
+                }
             }
             return true;
         }
@@ -130,7 +186,7 @@ impl App {
         if !self.et.aktif || ctx.egui_wants_keyboard_input() {
             return;
         }
-        let (del, ins, brk, z, y, esc) = ctx.input(|i| {
+        let (del, ins, brk, z, y, esc, sn, jn) = ctx.input(|i| {
             let c = i.modifiers.command;
             (
                 i.key_pressed(egui::Key::Delete),
@@ -139,10 +195,19 @@ impl App {
                 c && i.key_pressed(egui::Key::Z),
                 c && i.key_pressed(egui::Key::Y),
                 i.key_pressed(egui::Key::Escape),
+                i.key_pressed(egui::Key::S),
+                i.key_pressed(egui::Key::J),
             )
         });
         if esc {
             self.et.sel = None;
+            self.et.smb = None;
+        }
+        if sn {
+            self.et_snap();
+        }
+        if jn {
+            self.et_sambung_mulai();
         }
         if z {
             if let Some(s) = self.et.undo.pop() {
@@ -171,6 +236,75 @@ impl App {
         if brk {
             self.et_putus();
         }
+    }
+
+    /// `ekDo('snap')`: titik terpilih ke titik string lain terdekat (≤ 15 m, jarak datar)
+    pub(super) fn et_snap(&mut self) {
+        let Some((si, vi)) = self.et.sel else { return };
+        let Some((b, bd)) = snap_l(&self.et.s, si, vi) else {
+            self.pesan = t("Tidak ada titik string lain dalam 15 m.").into();
+            return;
+        };
+        self.et_simpan_undo();
+        let s = &mut self.et.s[si];
+        let n = s.len();
+        let tutup = tertutup(s);
+        s[vi] = b;
+        if tutup && vi == 0 {
+            s[n - 1] = b;
+        } else if tutup && vi == n - 1 {
+            s[0] = b;
+        }
+        self.pesan = tr!("Snap titik {} ({} m).", vi + 1, angka(bd, 1));
+    }
+
+    pub(super) fn et_sambung_mulai(&mut self) {
+        let Some((si, vi)) = self.et.sel else {
+            self.pesan = t("Pilih ujung string A dulu.").into();
+            return;
+        };
+        let s = &self.et.s[si];
+        if tertutup(s) {
+            self.pesan = t("String itu poligon tertutup — tidak punya ujung. Putus dulu.").into();
+            return;
+        }
+        if vi != 0 && vi + 1 != s.len() {
+            self.pesan = t("Pilih titik UJUNG string.").into();
+            return;
+        }
+        self.et.smb = Some((si, vi));
+        self.pesan = t("Sambung: klik ujung string B (ujung lain string yang sama = tutup menjadi poligon).").into();
+    }
+
+    /// `smbJoin(a,b)`: ujung yang diklik disambung; kedua ujung string sama → poligon; celah ≤ 1 m → ditutup
+    pub(super) fn et_sambung(&mut self, a: (usize, usize), b: (usize, usize)) {
+        let ujung = |s: &Vec<P3>, v: usize| !tertutup(s) && (v == 0 || v + 1 == s.len());
+        if !ujung(&self.et.s[b.0], b.1) {
+            self.pesan = t("Klik lebih dekat ke ujung string.").into();
+            return;
+        }
+        if a.0 == b.0 {
+            let s = &self.et.s[a.0];
+            if s.len() < 3 {
+                self.pesan = t("String terlalu pendek untuk ditutup.").into();
+                return;
+            }
+            self.et_simpan_undo();
+            let s = &mut self.et.s[a.0];
+            let p0 = s[0];
+            s.push(p0);
+            self.pesan = t("Kedua ujung disambung → poligon.").into();
+            self.et.sel = None;
+            return;
+        }
+        self.et_simpan_undo();
+        let (gap, tutup) = sambung_l(&mut self.et.s, a, b);
+        let cl = if tutup { " dan ditutup menjadi poligon" } else { "" };
+        if b.0 < self.et.t.len() {
+            self.et.t.remove(b.0);
+        }
+        self.et.sel = None;
+        self.pesan = tr!("Sambung 2 string (celah {} m){}.", angka(gap, 1), cl);
     }
 
     pub(super) fn et_hapus(&mut self) {
@@ -300,6 +434,12 @@ impl App {
                 if ui.add_enabled(sel, egui::Button::new(t("Sisip"))).clicked() {
                     self.et_sisip();
                 }
+                if ui.add_enabled(sel, egui::Button::new(t("Snap"))).on_hover_text(t("ke titik string lain terdekat (≤ 15 m) · S")).clicked() {
+                    self.et_snap();
+                }
+                if ui.add_enabled(sel, egui::Button::new(t("Sambung"))).on_hover_text(t("pilih ujung A, lalu klik ujung B · J")).clicked() {
+                    self.et_sambung_mulai();
+                }
                 if ui.add_enabled(sel, egui::Button::new(t("Putus"))).clicked() {
                     self.et_putus();
                 }
@@ -332,5 +472,44 @@ impl App {
                 ui.small(RichText::new(tr!("Titik {} · string {} · E {} N {} RL {}", vi + 1, si + 1, angka(v[0], 2), angka(v[1], 2), angka(v[2], 1))).color(MUT));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod uji {
+    use super::*;
+
+    #[test]
+    fn snap_ke_titik_terdekat_string_lain() {
+        let s = vec![vec![[0.0, 0.0, 10.0], [10.0, 0.0, 10.0]], vec![[12.0, 3.0, 5.0], [30.0, 0.0, 5.0]], vec![[0.0, 0.0, 0.0]]];
+        // titik string sendiri tidak dihitung; string 2 (0,0,0) berjarak 0 dari titik 0 → menang
+        assert_eq!(snap_l(&s, 0, 0), Some(([0.0, 0.0, 0.0], 0.0)));
+        // titik (10,0): terdekat (12,3) ≈ 3,61 m, RL ikut titik target
+        let (p, d) = snap_l(&s, 0, 1).unwrap();
+        assert_eq!(p, [12.0, 3.0, 5.0]);
+        assert!((d - 13f64.sqrt()).abs() < 1e-12);
+        // > 15 m → tidak ada
+        assert_eq!(snap_l(&[vec![[0.0, 0.0, 0.0]], vec![[20.0, 0.0, 0.0]]], 0, 0), None);
+    }
+
+    #[test]
+    fn sambung_ujung_yang_dipilih() {
+        // A ujung awal (0) disambung ke B ujung akhir: A dibalik, B dibalik → urutan A..., B...
+        let mut s = vec![vec![[0.0, 0.0, 1.0], [5.0, 0.0, 1.0]], vec![[20.0, 0.0, 1.0], [-3.0, 0.0, 1.0]]];
+        let (g, tt) = sambung_l(&mut s, (0, 0), (1, 1));
+        assert_eq!(s.len(), 1);
+        assert_eq!(s[0], vec![[5.0, 0.0, 1.0], [0.0, 0.0, 1.0], [-3.0, 0.0, 1.0], [20.0, 0.0, 1.0]]);
+        assert!((g - 3.0).abs() < 1e-12 && !tt);
+        // titik kembar dibuang & celah awal-akhir ≤ 1 m ditutup menjadi poligon
+        let mut s = vec![
+            vec![[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 10.0, 0.0]],
+            vec![[10.0, 10.0, 0.0], [0.0, 10.0, 0.0], [0.5, 0.5, 0.0]],
+            vec![[99.0, 99.0, 0.0]],
+        ];
+        let (g, tt) = sambung_l(&mut s, (0, 2), (1, 0));
+        assert!(g < 0.05 && tt);
+        assert_eq!(s.len(), 2);
+        assert_eq!(s[0], vec![[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 10.0, 0.0], [0.0, 10.0, 0.0], [0.0, 0.0, 0.0]]);
+        assert_eq!(s[1], vec![[99.0, 99.0, 0.0]]);
     }
 }
