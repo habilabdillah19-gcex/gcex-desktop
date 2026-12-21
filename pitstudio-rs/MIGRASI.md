@@ -61,3 +61,12 @@ Setelah tahap 17: uji menyeluruh di Windows (CI), lalu commit + push sekali (zip
 - Diuji di Xvfb (lavapipe + xdotool): ringkasan garis barat–timur bawaan = kunci HTML G0 (ore 13.300 m² @ 1,72 · waste 18.450 m²).
 - Kait uji `PITSTUDIO_SAYATAN=1`. Kontainer baru perlu `apt-get install mesa-vulkan-drivers libxkbcommon-x11-0` agar app jalan headless.
 - Belum: titik potong string desain (penanda crest/toe di penampang), permukaan desain kedua (staging / edit), PNG, skala tegak.
+
+### 13a Mesin optimasi pit shell (a99b PSC) — `ps-core/src/pitshell.rs`
+- agg, polaLereng (+ per level angK), cakramLantai, morfologi, label, Dinic maxflow, rHE, model / masker / nilai (dOre, mineK) /
+  statistik, Pemecah (terlarang transitif, skala), cariLantai, run (kandidat top-N + shell bersarang RF).
+- Paritas `tests/pitshell_paritas.rs` (kunci `data/pitshell/pitshell_k.json.gz`, data sintetis, `ekspor_pitshell.js` di Chromium):
+  4 skenario (dasar + agg, pit eksisting + RF 0,8/1/1,3, sudut & biaya tambang per level + dOre, SR ketat) — voxel, pola, jumlah
+  kandidat, nodes, skala, setiap kandidat & shell (statistik + daftar sel) identik.
+- Mutasi tertangkap (14): urutan pola, inpit, mineK, dOre, RF=1, kenaP, lantai level k, kerucut, terlarang, SR maks, SG, minOre,
+  blok di atas topo, larang luar wilayah. Skala > 10 belum terpicu data uji.
