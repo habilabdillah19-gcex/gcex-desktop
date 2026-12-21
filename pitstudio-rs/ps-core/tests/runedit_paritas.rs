@@ -9,14 +9,20 @@ fn p3s(v: &Value) -> Vec<[f64; 3]> {
 
 #[test]
 fn bentuk_ulang_sama_dengan_html() {
-    let mut pj = umum::json("proyek/k.pit.json");
-    pj["rOn"] = Value::Bool(false);
+    let pj0 = umum::json("proyek/k.pit.json");
     let d = umum::json("edit/runedit_k.json");
     let mut e = Vec::new();
     for c in d.as_array().unwrap() {
         let nm = c["nm"].as_str().unwrap();
+        let mut pj = pj0.clone();
+        pj["rOn"] = Value::Bool(c["ron"].as_bool().unwrap_or(false));
         let l: Vec<Vec<[f64; 3]>> = c["L"].as_array().unwrap().iter().map(p3s).collect();
-        let r = ps_core::desain::edit::bentuk_ulang(&pj, &l, c["sel"].as_u64().unwrap() as usize, &p3s(&c["pts"]), c["type"] == "toe", c["eup"].as_bool().unwrap());
+        let au = ps_core::desain::edit::uji_auto(&l, c["sel"].as_u64().unwrap() as usize);
+        let ha = if c["au"].is_null() { None } else { Some(([c["au"]["p"][0].as_f64().unwrap(), c["au"]["p"][1].as_f64().unwrap()], c["au"]["dir"].as_f64().unwrap())) };
+        if au != ha {
+            e.push(format!("{nm}: autoRamp {au:?} vs {ha:?}"));
+        }
+        let r = ps_core::desain::edit::bentuk_ulang(&pj, &l, c["sel"].as_u64().unwrap() as usize, &p3s(&c["pts"]), c["type"] == "toe", c["eup"].as_bool().unwrap(), c["ekeep"].as_bool().unwrap(), c["eadp"].as_bool().unwrap_or(true));
         let o = &c["out"];
         let r = match r {
             Ok(r) => r,

@@ -835,6 +835,119 @@ impl<'a> Mesin<'a> {
     }
 }
 
+
+/// titik potong jalan lama dengan RL `z` (`autoRamp` / `edRoadBelow`): kandidat (titik, arah turun, indeks string)
+fn potong_jalan(s: &[OldS], sel: usize, z: f64, no_flat: bool) -> Vec<([f64; 2], [f64; 2], usize)> {
+    let mut cand = Vec::new();
+    for (j, q) in s.iter().enumerate() {
+        if j == sel || q.pure || (no_flat && q.flat) {
+            continue;
+        }
+        for i in 1..q.pts.len() {
+            let (a, b) = (q.pts[i - 1], q.pts[i]);
+            if (a[2] - z) * (b[2] - z) <= 0.0 && a[2] != b[2] {
+                let t = (z - a[2]) / (b[2] - a[2]);
+                let (lo, hi) = if a[2] < b[2] { (a, b) } else { (b, a) };
+                cand.push(([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], [lo[0] - hi[0], lo[1] - hi[1]], j));
+            }
+        }
+    }
+    cand
+}
+
+/// cincin CCW dari string tertutup (tanpa titik penutup) + kumulatif panjang
+fn cincin_ccw(pts: &[P3]) -> (Vec<[f64; 2]>, Vec<f64>) {
+    let mut r: Vec<[f64; 2]> = pts[..pts.len() - 1].iter().map(|p| [p[0], p[1]]).collect();
+    let mut ar = 0.0;
+    for i in 0..r.len() {
+        let (p, q) = (r[i], r[(i + 1) % r.len()]);
+        ar += p[0] * q[1] - q[0] * p[1];
+    }
+    if ar < 0.0 {
+        r.reverse();
+    }
+    let c = ring_cum(&r);
+    (r, c)
+}
+
+fn pasangan(cand: &[([f64; 2], [f64; 2], usize)]) -> [f64; 2] {
+    let k0 = &cand[0];
+    let mut k1 = k0;
+    for q in &cand[1..] {
+        let d = hypot(q.0[0] - k0.0[0], q.0[1] - k0.0[1]);
+        if q.2 != k0.2 && d > 2.0 && d < 40.0 {
+            k1 = q;
+            break;
+        }
+    }
+    [(k0.0[0] + k1.0[0]) / 2.0, (k0.0[1] + k1.0[1]) / 2.0]
+}
+
+fn arah(r: &[[f64; 2]], c: &[f64], p: [f64; 2], dn: [f64; 2]) -> f64 {
+    let (s, _) = ring_near(r, c, p);
+    let (_, n, _) = klip::ring_at(r, c, s);
+    let tg = [-n[1], n[0]];
+    if tg[0] * dn[0] + tg[1] * dn[1] >= 0.0 { 1.0 } else { -1.0 }
+}
+
+/// `autoRamp(sel)`: jalan lama memotong RL string terpilih → (titik, dir)
+pub(crate) fn auto_ramp(s: &[OldS], sel: usize, pts: &[P3]) -> Option<([f64; 2], f64)> {
+    let z = s[sel].z;
+    let mut cand = potong_jalan(s, sel, z, false);
+    if cand.is_empty() {
+        return None;
+    }
+    let (r, c) = cincin_ccw(pts);
+    cand.sort_by(|a, b| ring_near(&r, &c, a.0).1.partial_cmp(&ring_near(&r, &c, b.0).1).unwrap_or(std::cmp::Ordering::Equal));
+    let p = pasangan(&cand);
+    if ring_near(&r, &c, p).1 > 30.0 {
+        return None;
+    }
+    Some((p, arah(&r, &c, p, cand[0].1)))
+}
+
+/// `edRoadBelow(sel)`: jalan lama yang mulai di bawah string terpilih → (titik, dir, RL awal)
+pub(crate) fn ed_road_below(s: &[OldS], sel: usize, z: f64, pts: &[P3]) -> Option<([f64; 2], f64, f64)> {
+    let mut zt = -1e9f64;
+    for (j, q) in s.iter().enumerate() {
+        if j == sel || q.pure || q.flat {
+            continue;
+        }
+        let (mut a, mut b) = (1e9f64, -1e9f64);
+        for p in &q.pts {
+            a = a.min(p[2]);
+            b = b.max(p[2]);
+        }
+        if b - a < 1.0 {
+            continue;
+        }
+        for p in &q.pts {
+            if p[2] < z - 0.2 && p[2] > zt {
+                zt = p[2];
+            }
+        }
+    }
+    if zt < -1e8 {
+        return None;
+    }
+    let cand = potong_jalan(s, sel, zt - 0.4, true);
+    if cand.is_empty() {
+        return None;
+    }
+    let (r, c) = cincin_ccw(pts);
+    let p = pasangan(&cand);
+    Some((p, arah(&r, &c, p, cand[0].1), zt))
+}
+
+/// pilihan jalan `runEdit`: `auto` = autoRamp saat string dipilih, `er_on` (#erOn), `keep` (#ekeep), `adp` (#eadp)
+#[derive(Clone, Copy, Default)]
+pub struct JalanEd {
+    pub auto: Option<([f64; 2], f64)>,
+    pub er_on: bool,
+    pub keep: bool,
+    pub adp: bool,
+}
+
 /// hasil `runEdit` (bentuk ulang bench di bawah string terpilih)
 pub struct HasilBentuk {
     /// (t, z, pts, flat, closed) seperti `HasilEdit.s`
@@ -851,7 +964,7 @@ impl<'a> Mesin<'a> {
     /// `runEdit()` tanpa jalan (erOn mati, tidak ada jalan lama di bawah string): `sel` = indeks string datar tertutup di `s`,
     /// `pts` = titik baru string itu (`orig` = titik asal), `toe` = jenis string (ety), `eup` = bench di atas ikut dibangun ulang.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn run_edit(&self, s: &[OldS], sel: usize, pts: &[P3], orig: &[P3], toe: bool, eup: bool, zref: f64, ed_zmin: f64) -> Result<HasilBentuk, String> {
+    pub(crate) fn run_edit(&self, s: &[OldS], sel: usize, pts: &[P3], orig: &[P3], toe: bool, eup: bool, zref: f64, ed_zmin: f64, j: &JalanEd) -> Result<HasilBentuk, String> {
         let kl = &self.kl;
         let ss = &s[sel];
         if !ss.closed || !ss.flat {
@@ -868,11 +981,71 @@ impl<'a> Mesin<'a> {
         if c.is_empty() {
             return Err("string terlalu kecil".into());
         }
+        // jalan: lanjutkan jalan lama yang memotong RL ini (autoRamp) atau yang mulai di bawahnya (edRoadBelow)
+        let mut start: Option<[f64; 2]> = None;
+        let mut dir = self.k.rdir;
+        if j.er_on {
+            if let Some((p, _)) = j.auto {
+                start = Some(p);
+                dir = j.auto.unwrap().1;
+            }
+        }
+        let mut low = None;
+        if start.is_none() && j.keep {
+            low = ed_road_below(s, sel, z, pts);
+            if let Some((p, d, _)) = low {
+                start = Some(p);
+                dir = d;
+            }
+        }
+        let (mut w, mut g) = self.ramp_wg();
+        let mut mode: Option<&'static str> = None;
+        let mut ms = None;
+        if let (Some(_), Some((ap, _)), true) = (start, j.auto, j.adp) {
+            ms = ramp_measure(s, z, ap);
+            if let Some(m) = &ms {
+                if m.g.is_finite() && m.g > 0.02 && m.g < 0.3 {
+                    g = m.g;
+                }
+                if m.w.is_finite() && m.w > 4.0 && m.w < 40.0 {
+                    w = m.w;
+                }
+                mode = Some(m.mode);
+            }
+        }
+        let ramps: Vec<Ramp> = match start {
+            Some(p) => {
+                let mut r = Ramp::baru("A");
+                r.ai = 0;
+                r.pt = Some(p);
+                r.strike = ms.as_ref().map(|m: &Ukur| m.v);
+                r.dir = dir;
+                r.sb_end = false;
+                r.on = true;
+                r.first = Some(false);
+                if let Some((_, _, zl)) = low {
+                    r.z_e = zl;
+                    r.first = None;
+                }
+                if let (Some("free"), Some(m)) = (mode, &ms) {
+                    r.free = true;
+                    r.p0 = Some(p);
+                    r.v = Some(m.v);
+                    r.zs = z;
+                }
+                vec![r]
+            }
+            None => Vec::new(),
+        };
         let o = OpsiBs { zref, zmax: f64::NAN, zmin: ed_zmin, clamp: None, inward: false, no_k: false, fin: None, proj: None };
         let k0 = self.rdtmp.get();
         self.rdtmp.set(true);
-        let d = self.gen_down_dn(Rc::new(c), z, Vec::new(), &o, &mut |_, _, _| {});
+        self.rp_o.set(Some((w, g)));
+        *self.mode_o.borrow_mut() = mode.map(|m| m.to_string());
+        let d = self.gen_down_dn(Rc::new(c), z, ramps, &o, &mut |_, _, _| {});
         self.rdtmp.set(k0);
+        self.rp_o.set(None);
+        *self.mode_o.borrow_mut() = None;
         let d = d?;
         let sel_ring: Vec<[f64; 2]> = pts.iter().map(|p| [p[0], p[1]]).collect();
         let orig_ring: Vec<[f64; 2]> = orig.iter().map(|p| [p[0], p[1]]).collect();
@@ -994,7 +1167,7 @@ impl<'a> Mesin<'a> {
 
 /// Bentuk ulang bench di bawah string datar tertutup `sel` dari pit lama `l` (runEdit tanpa jalan).
 #[allow(clippy::too_many_arguments)]
-pub fn bentuk_ulang(pj: &serde_json::Value, l: &[Vec<P3>], sel: usize, pts: &[P3], toe: bool, eup: bool) -> Result<HasilBentuk, String> {
+pub fn bentuk_ulang(pj: &serde_json::Value, l: &[Vec<P3>], sel: usize, pts: &[P3], toe: bool, eup: bool, keep: bool, adp: bool) -> Result<HasilBentuk, String> {
     let k = Konteks::dari_pit(pj)?;
     let op = Opsi::default();
     let m = Mesin::new(&k, &op);
@@ -1007,7 +1180,9 @@ pub fn bentuk_ulang(pj: &serde_json::Value, l: &[Vec<P3>], sel: usize, pts: &[P3
             zmin = zmin.min(p[2]);
         }
     }
-    m.run_edit(&s, sel, pts, &orig, toe, eup, est.zref, zmin)
+    let au = auto_ramp(&s, sel, &orig);
+    let j = JalanEd { auto: au, er_on: au.is_some(), keep, adp };
+    m.run_edit(&s, sel, pts, &orig, toe, eup, est.zref, zmin, &j)
 }
 
 /// Daftar string datar tertutup pit lama untuk dipilih (indeks, RL, luas, jenis toe menurut aturan `edClick`).
@@ -1039,5 +1214,13 @@ pub fn bentuk_ulang_geser(pj: &serde_json::Value, l: &[Vec<P3>], sel: usize, d: 
     pts.push(pts[0]);
     let est = est_old(&s);
     let zmin = s.iter().flat_map(|q| q.pts.iter()).fold(1e9f64, |a, p| a.min(p[2]));
-    m.run_edit(&s, sel, &pts, &q.pts, toe, eup, est.zref, zmin)
+    let au = auto_ramp(&s, sel, &q.pts);
+    let j = JalanEd { auto: au, er_on: au.is_some(), keep: true, adp: true };
+    m.run_edit(&s, sel, &pts, &q.pts, toe, eup, est.zref, zmin, &j)
+}
+
+/// Uji paritas: `autoRamp` string `sel` pit lama `l`.
+pub fn uji_auto(l: &[Vec<P3>], sel: usize) -> Option<([f64; 2], f64)> {
+    let s = old_s(l);
+    auto_ramp(&s, sel, &s[sel].pts)
 }
