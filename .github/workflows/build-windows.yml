@@ -856,8 +856,9 @@ jobs:
           }
           rustup toolchain install stable --profile minimal
           rustup default stable
-          cargo test --release --locked
-          if ($LASTEXITCODE -ne 0) { throw "uji paritas cargo test GAGAL" }
+          $env:PYTHONIOENCODING = "utf-8"; $env:PYTHONUTF8 = "1"
+          python ../tools/uji/uji_regresi_pso_native.py
+          if ($LASTEXITCODE -ne 0) { throw "uji regresi native GAGAL (tools/uji/uji_regresi_pso_native.py) - lihat baris GAGAL di atas" }
           cargo build -p pso-app --release --locked
           if ($LASTEXITCODE -ne 0) { throw "cargo build gagal" }
           $v = (Select-String -Path pso-app/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value

@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 AKAR = Path(__file__).resolve().parents[2]
 HTML = (AKAR / 'prototipe-pso' / 'Pit_Shell_Optimization.html').resolve().as_uri()
 KROM = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
-BENCH = AKAR / 'pso-rs' / 'target' / 'release' / 'examples' / 'bench'
+BENCH = AKAR / 'pso-rs' / 'target' / 'release' / 'examples' / ('bench.exe' if os.name == 'nt' else 'bench')
 UK = lambda nx, ny, nz: {'nx': nx, 'ny': ny, 'nz': nz}
 KASUS = [
     ('S', 'Kecil 30×24×14', {**UK(30, 24, 14)}),
@@ -40,6 +40,8 @@ JS = """async([o,ulang])=>{
 
 def pss_chromium():
     tot = 0
+    if not os.path.isdir('/proc'):   # Windows: memori tidak diukur
+        return 0
     for p in os.listdir('/proc'):
         if not p.isdigit():
             continue

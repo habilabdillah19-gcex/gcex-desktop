@@ -60,6 +60,7 @@
   aplikasi, lalu menjalankan skrip uji `prototipe-pso/uji_*.py` (termasuk `uji_demo.py` Demo terpandu dan `uji_wilayah_digitasi.py`) pada `app-pso/index.html`; kasus baru ditambahkan di skrip itu; `--cepat`), Pit Studio (`tools/uji/uji_regresi_ps.py`, 27 kasus; `--cepat` melewati
   jadwal otomatis ±2,5 menit), Block Model (`tools/uji/uji_regresi_bm.py`, 6 kasus: cap versi, data latihan, impor CSV
   sintetis, bearing 120, grid kubus 3D, simpan → buka project identik; viewer `#vsrc` baru aktif sesudah impor),
+  Pit Shell Optimization NATIVE (`tools/uji/uji_regresi_pso_native.py`: versi, berkas paket, setiap `cargo test` LULUS / GAGAL, paritas HTML vs native pada studi kasus sama; `--cepat` melewati paritas; GAGAL = paket native tidak terbit),
   Drillhole (`tools/uji/uji_regresi_dh.py`, 4 kasus: cap versi, impor collar/survey/assay sintetis, desurvey tegak & miring,
   simpan → buka project identik). Belum punya: DB-Ex (HTML) —
   sesi yang berikutnya mengubah aplikasi tersebut membuat skrip regresinya (kasus dasar: terbuka tanpa galat, impor data
