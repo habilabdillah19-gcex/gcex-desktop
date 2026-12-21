@@ -500,6 +500,8 @@ impl App {
         self.jadwal = None;
         self.ada_hasil = false;
         self.nama_file = isi.nama.clone();
+        self.ct = Default::default();
+        self.ct.tunda = pj.get("catch").filter(|c| c.get("V").is_some_and(|v| v.is_array())).cloned();
         self.pit = Some(pj);
         self.ps_buka = false;
         self.pilih = Pilih::Tidak;
@@ -510,7 +512,6 @@ impl App {
             ("base", t("bentuk awal pit")),
             ("stg", t("staging")),
             ("sched", t("Pit Schedule")),
-            ("catch", t("catchment")),
             ("orto", t("ortofoto")),
             ("pshell", t("pit shell")),
         ] {
@@ -527,6 +528,12 @@ impl App {
     /// File → Simpan project (.pit.json): project yang dibuka disimpan dengan semua bagiannya; lapisan topografi /
     /// desain hasil impor ikut tersimpan seperti di HTML.
     fn simpan_pit(&mut self, path: Option<std::path::PathBuf>) {
+        // a98 ctSave: catchment terhitung ikut tersimpan (format HTML)
+        if let Some(c) = self.ct_simpan() {
+            if let Some(p) = self.pit.as_mut() {
+                p["catch"] = c;
+            }
+        }
         let pj = self.susun_pit();
         let nama = pj["name"].as_str().unwrap_or_default().to_string();
         // pjName: nama project tanpa karakter terlarang
@@ -663,6 +670,7 @@ impl App {
     fn cek_muat(&mut self, ctx: &egui::Context) {
         if self.muat.is_none()
             && self.antre.is_empty()
+            && self.ct.tunda.is_none()
             && let Some(p) = self.simpan_tunda.take()
         {
             self.simpan_pit(Some(p));
@@ -2259,6 +2267,7 @@ impl eframe::App for App {
         self.tick_putar(&ctx);
         self.cek_muat(&ctx);
         self.cek_pit(&ctx);
+        self.ct_cek_tunda();
         self.cadangan_otomatis(&ctx);
         egui::Panel::top("mbar").exact_size(30.0).frame(Frame::new().fill(NAVY).inner_margin(Margin::symmetric(8, 0))).show(ui, |ui| self.bilah_menu(ui));
         egui::Panel::top("ptb")

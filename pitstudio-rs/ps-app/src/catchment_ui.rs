@@ -18,11 +18,15 @@ pub struct CtUi {
     pub pg: Option<cp::Poligon>,
     pub nm_src: String,
     pub galat: String,
+    /// `catch` dari project yang dibuka, dipulihkan begitu permukaannya tersedia (ctRestore)
+    pub tunda: Option<serde_json::Value>,
+    /// ganti nama catchment: (indeks, teks yang sedang diketik)
+    pub ganti: Option<(usize, String)>,
 }
 
 impl Default for CtUi {
     fn default() -> Self {
-        CtUi { buka: false, src: 0, o: Opsi::default(), op: 0.55, on: true, pilih: false, hasil: None, pg: None, nm_src: String::new(), galat: String::new() }
+        CtUi { buka: false, src: 0, o: Opsi::default(), op: 0.55, on: true, pilih: false, hasil: None, pg: None, nm_src: String::new(), galat: String::new(), tunda: None, ganti: None }
     }
 }
 
@@ -109,6 +113,112 @@ impl App {
     }
 
     /// Klik di 3D saat memilih titik keluaran.
+    /// id permukaan HTML (`ctSurf`): tp / ds:res (pit final) / ds:fin (pit final impor)
+    fn ct_src_id(&self, k: usize) -> &'static str {
+        match k {
+            0 => "tp",
+            1 if self.pf.hasil.is_some() => "ds:res",
+            _ => "ds:fin",
+        }
+    }
+
+    /// a98 `ctSave`: catchment untuk berkas project (format HTML), `None` bila belum dihitung.
+    pub(super) fn ct_simpan(&mut self) -> Option<serde_json::Value> {
+        use serde_json::json;
+        let h = self.ct.hasil.as_mut()?;
+        let pg = self.ct.pg.get_or_insert_with(|| cp::bangun(h)).clone();
+        cp::terapkan(h, &pg, self.ct.o.rain, self.ct.o.c);
+        let src = self.ct_src_id(self.ct.src);
+        let (o, r) = (&self.ct.o, self.ct.hasil.as_ref()?);
+        let f = |v: f64| ps_core::js::to_fixed(v, 3).parse::<f64>().unwrap_or(v);
+        let c: Vec<serde_json::Value> = r
+            .c
+            .iter()
+            .map(|c| {
+                let k = match c.k {
+                    Jenis::Titik => "titik",
+                    Jenis::Cekung => "cekung",
+                    Jenis::Keluar => "keluar",
+                };
+                let col = format!("#{:06x}", PAL[c.warna % PAL.len()]);
+                let mut v = json!({"k": k, "nm": c.nm, "col": col, "area": c.area, "zlo": c.zlo, "xy": c.xy.map(f)});
+                if c.k == Jenis::Cekung {
+                    v["dep"] = json!(c.dep);
+                }
+                v
+            })
+            .collect();
+        let l: Vec<serde_json::Value> = r.lines.iter().map(|l| json!({"a": l.a, "p": l.p.iter().map(|q| q.map(f)).collect::<Vec<_>>()})).collect();
+        Some(json!({
+            "o": {"src": src, "cell": o.cell, "fill": o.fill, "thr": o.thr, "rain": o.rain, "c": o.c, "op": (self.ct.op as f64 * 1000.0).round() / 1000.0, "on": self.ct.on, "lab": true, "pts": o.pts},
+            "grid": [r.x0, r.y0, r.x1, r.y1, r.cell, r.nx, r.ny],
+            "inf": [src, r.nv, r.thr, r.fill, r.ndep, r.nshal, r.area, r.un],
+            "C": c,
+            "L": l,
+            "V": pg.v.iter().map(|q| [f(q[0]), f(q[1])]).collect::<Vec<_>>(),
+            "A": pg.a.iter().map(|a| json!([a.l, a.r, a.v])).collect::<Vec<_>>(),
+        }))
+    }
+
+    /// a98 `ctRestore`: opsi dari project → hitung ulang pada permukaan yang sama (hasil identik), poligon tersimpan dipakai.
+    pub(super) fn ct_cek_tunda(&mut self) {
+        if self.ct.tunda.is_none() {
+            return;
+        }
+        self.lapbm_permukaan();
+        let Some(d) = &self.ct.tunda else { return };
+        let src = d["o"]["src"].as_str().unwrap_or("tp").to_string();
+        if self.lap_bm.topo.is_none() || (src == "ds:res" && self.pf.hasil.is_none()) || (src == "ds:fin" && self.lap_bm.des.is_none()) {
+            return;
+        }
+        let d = self.ct.tunda.take().unwrap();
+        let o = &d["o"];
+        let g = |k: &str, b: f64| o[k].as_f64().unwrap_or(b);
+        let df = Opsi::default();
+        self.ct.o = Opsi {
+            cell: g("cell", df.cell),
+            fill: g("fill", df.fill),
+            thr: g("thr", df.thr),
+            rain: g("rain", df.rain),
+            c: g("c", df.c),
+            pts: o["pts"].as_array().map(|a| a.iter().filter_map(|p| Some([p[0].as_f64()?, p[1].as_f64()?])).collect()).unwrap_or_default(),
+        };
+        self.ct.op = g("op", 0.55) as f32;
+        self.ct.src = match src.as_str() {
+            "tp" => 0,
+            "ds:res" => 1,
+            _ => 1 + usize::from(self.pf.hasil.is_some()),
+        };
+        self.ct_hitung();
+        let pg = (|| -> Option<cp::Poligon> {
+            let v = d["V"].as_array()?.iter().map(|q| Some([q[0].as_f64()?, q[1].as_f64()?])).collect::<Option<Vec<_>>>()?;
+            let a = d["A"]
+                .as_array()?
+                .iter()
+                .map(|a| Some(cp::Arc { l: a[0].as_i64()? as i32, r: a[1].as_i64()? as i32, v: a[2].as_array()?.iter().map(|x| x.as_u64().map(|u| u as usize)).collect::<Option<Vec<_>>>()? }))
+                .collect::<Option<Vec<_>>>()?;
+            Some(cp::Poligon { v, a })
+        })();
+        // nama catchment hasil ganti nama
+        if let (Some(h), Some(c)) = (self.ct.hasil.as_mut(), d["C"].as_array()) {
+            if h.c.len() == c.len() {
+                for (a, b) in h.c.iter_mut().zip(c) {
+                    if let Some(nm) = b["nm"].as_str() {
+                        a.nm = nm.to_string();
+                    }
+                }
+            }
+        }
+        if let (Some(h), Some(pg)) = (self.ct.hasil.as_mut(), pg) {
+            if pg.a.iter().all(|a| a.v.iter().all(|&i| i < pg.v.len())) {
+                cp::terapkan(h, &pg, self.ct.o.rain, self.ct.o.c);
+                self.ct.pg = Some(pg);
+            }
+        }
+        self.ct.on = o["on"].as_bool().unwrap_or(true);
+        self.kotor = true;
+    }
+
     pub(super) fn ct_klik_3d(&mut self, p: [f64; 2]) {
         self.ct.o.pts.push(p);
         self.ct_hitung();
@@ -234,6 +344,7 @@ impl App {
         let daftar = self.ct_daftar();
         let mut buka = true;
         let (mut hitung, mut hapus, mut dxf, mut strf, mut buang) = (false, false, false, false, false);
+        let mut nama_baru: Option<(usize, String)> = None;
         let mut op_ubah = false;
         let pos = if self.rect_3d == egui::Rect::NOTHING { egui::pos2(300.0, 120.0) } else { self.rect_3d.right_top() + Vec2::new(-420.0, 72.0) };
         egui::Window::new(t("Catchment area"))
@@ -333,10 +444,24 @@ impl App {
                             ui.label(RichText::new(t("Limpasan (m³)")).color(MUT)).on_hover_text(t("koefisien limpasan × hujan × luas"));
                             ui.end_row();
                             let (mut ta, mut tv) = (0.0, 0.0);
-                            for c in &r.c {
+                            for (i, c) in r.c.iter().enumerate() {
                                 let (rc, _) = ui.allocate_exact_size(Vec2::new(14.0, 11.0), egui::Sense::hover());
                                 ui.painter().rect_filled(rc, 1.0, warna(c.warna));
-                                ui.label(&c.nm);
+                                match &mut s.ganti {
+                                    Some((k, teks)) if *k == i => {
+                                        let re = ui.add(egui::TextEdit::singleline(teks).desired_width(150.0));
+                                        if re.lost_focus() {
+                                            nama_baru = Some((i, teks.trim().to_string()));
+                                        } else {
+                                            re.request_focus();
+                                        }
+                                    }
+                                    _ => {
+                                        if ui.add(egui::Label::new(&c.nm).sense(egui::Sense::click())).on_hover_text(t("Klik untuk mengganti nama")).clicked() {
+                                            s.ganti = Some((i, c.nm.clone()));
+                                        }
+                                    }
+                                }
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(angka(c.area / 1e4, 2)));
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(angka(c.zlo, 1)));
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(angka(c.vol, 0)));
@@ -366,6 +491,13 @@ impl App {
             });
         if hitung {
             self.ct_hitung();
+        }
+        if let Some((i, nm)) = nama_baru {
+            self.ct.ganti = None;
+            if let Some(c) = self.ct.hasil.as_mut().and_then(|h| h.c.get_mut(i)).filter(|_| !nm.is_empty()) {
+                c.nm = nm;
+                self.kotor = true;
+            }
         }
         if buang {
             self.ct.o.pts.clear();
