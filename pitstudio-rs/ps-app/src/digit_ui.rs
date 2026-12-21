@@ -74,7 +74,12 @@ impl App {
         }
     }
 
-    fn dig_mulai(&mut self, kind: &'static str) {
+    pub(super) fn dig_mulai(&mut self, kind: &'static str) {
+        if kind == "zona" {
+            self.dig = DigUi { aktif: Some(kind), ..Default::default() };
+            self.pesan = t("Klik di 3D untuk titik. Enter / klik ganda = selesai · Backspace = hapus titik · Esc = batal.").into();
+            return;
+        }
         if self.pit.is_none() {
             self.pit = Some(ps_core::proyek_pit::susun(None, t("Pit baru"), &[], None));
         }
@@ -98,6 +103,16 @@ impl App {
         let pts = self.dig.pts.clone();
         if k == "line" && pts.len() < 2 {
             self.pesan = t("Garis urat minimal 2 titik.").into();
+            return;
+        }
+        if k == "zona" {
+            if pts.len() < 3 {
+                self.pesan = t("Poligon minimal 3 titik.").into();
+                return;
+            }
+            self.pesan = tr!("Zona siap ({} titik).", pts.len());
+            self.pf.zona = Some(pts);
+            self.dig = DigUi::default();
             return;
         }
         if k == "poly" && pts.len() < 3 {
@@ -172,6 +187,7 @@ impl App {
         let p = ui.painter().with_clip_rect(rect);
         let zr = self.prm_f("srl");
         if let Some(k) = self.dig.aktif {
+            let zr = if k == "zona" { None } else { zr };
             let mut q: Vec<[f64; 3]> = self.dig.pts.clone();
             if let Some(h) = self.dig.hover {
                 q.push(h);
@@ -179,7 +195,7 @@ impl App {
             let s: Vec<egui::Pos2> = q.iter().filter_map(|v| ke(v[0], v[1], zr.unwrap_or(v[2]) + 0.3)).collect();
             if s.len() > 1 {
                 let st = Stroke::new(2.0, Color32::from_rgb(0xe8, 0x59, 0x0c));
-                if k == "poly" && s.len() > 2 {
+                if (k == "poly" || k == "zona") && s.len() > 2 {
                     p.add(egui::Shape::closed_line(s.clone(), st));
                 } else {
                     p.add(egui::Shape::line(s.clone(), st));
@@ -191,6 +207,12 @@ impl App {
                 }
             }
             return;
+        }
+        if let Some(z) = &self.pf.zona {
+            let s: Vec<egui::Pos2> = z.iter().filter_map(|v| ke(v[0], v[1], v[2] + 0.3)).collect();
+            if s.len() > 2 {
+                p.add(egui::Shape::closed_line(s, Stroke::new(2.0, Color32::from_rgb(0x7b, 0x2f, 0xbf))));
+            }
         }
         // bentuk awal tersimpan (bila pit belum dibuat)
         if self.pf.hasil.is_some() {

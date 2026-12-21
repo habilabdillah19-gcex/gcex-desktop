@@ -24,6 +24,10 @@ pub struct PitUi {
     /// Push Back / Shrinkage: jarak (m) dan catatan tali mulut jalan sesi (a92 KTM)
     pub rsz_d: f64,
     pub ktm: Arc<Mutex<Vec<ps_core::desain::kt::KtM>>>,
+    /// poligon zona / sump (Edit pit): Push Back per zona dan Perdalam sump; jalan ke sump & lantai minimum sump (m)
+    pub zona: Option<Vec<[f64; 3]>>,
+    pub sump_jalan: bool,
+    pub sump_lantai: f64,
 }
 
 impl Default for PitUi {
@@ -40,6 +44,9 @@ impl Default for PitUi {
             edit_jalan: false,
             rsz_d: 10.0,
             ktm: Arc::new(Mutex::new(Vec::new())),
+            zona: None,
+            sump_jalan: false,
+            sump_lantai: 5.0,
         }
     }
 }
@@ -106,6 +113,11 @@ impl App {
         self.pesan = t("Membuat pit…").into();
     }
 
+    /// Poligon zona (x,y) untuk mesin edit.
+    fn zona_2d(&self) -> Option<Vec<Vec<[f64; 2]>>> {
+        self.pf.zona.as_ref().map(|z| vec![z.iter().map(|p| [p[0], p[1]]).collect()])
+    }
+
     /// Edit pit → Push Back (`push`) / Shrinkage (a6 runResize) seluruh pit sejauh `d` m.
     pub(super) fn ubah_ukuran_pit(&mut self, push: bool, d: f64) {
         let (Some(pj), Some(cur)) = (self.pit.clone(), self.pf.hasil.clone()) else { return };
@@ -115,21 +127,23 @@ impl App {
         let l: Vec<Vec<[f64; 3]>> = cur.hasil.s.iter().map(|q| q.pts.clone()).collect();
         let vol0 = cur.vol.tot;
         let ktm = self.pf.ktm.clone();
+        let zona = self.zona_2d();
         let k: Kerja = Arc::new(Mutex::new(None));
         let k2 = k.clone();
         std::thread::spawn(move || {
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let mut km = ktm.lock().map(|g| g.clone()).unwrap_or_default();
-                let r = ps_core::pit_final::ubah_ukuran(&pj, &l, push, d, None, &mut km);
+                let r = ps_core::pit_final::ubah_ukuran(&pj, &l, push, d, zona.as_deref(), &mut km);
                 if let Ok(mut g) = ktm.lock() {
                     *g = km;
                 }
                 r.map(|(mut p, e)| {
                     let dv = p.vol.tot - vol0;
                     let mut info = vec![tr!(
-                        "{} {} m seluruh pit · {}{} m³ · lantai {} m² (dulu {})",
+                        "{} {} m {} · {}{} m³ · lantai {} m² (dulu {})",
                         if push { t("Push Back") } else { t("Shrinkage") },
                         angka(d, 1),
+                        if zona.is_some() { t("di dalam zona") } else { t("seluruh pit") },
                         if dv >= 0.0 { "+" } else { "" },
                         angka(dv, 0),
                         angka(e.a_f, 0),
@@ -162,11 +176,17 @@ impl App {
         }
         let l: Vec<Vec<[f64; 3]>> = cur.hasil.s.iter().map(|q| q.pts.clone()).collect();
         let vol0 = cur.vol.tot;
+        let zona = self.zona_2d();
+        let (sj, sl) = (self.pf.sump_jalan, self.pf.sump_lantai);
         let k: Kerja = Arc::new(Mutex::new(None));
         let k2 = k.clone();
         std::thread::spawn(move || {
             let r = std::panic::catch_unwind(|| {
-                ps_core::pit_final::perdalam(&pj, &l, zt).map(|(mut p, e)| {
+                let r = match &zona {
+                    Some(z) => ps_core::pit_final::perdalam_sump(&pj, &l, zt, z, sj, sl),
+                    None => ps_core::pit_final::perdalam(&pj, &l, zt),
+                };
+                r.map(|(mut p, e)| {
                     let mut info = vec![tr!(
                         "Lantai RL {} → {} · {} bench baru di bawah · +{} m³",
                         angka(e.zstop.min(l.iter().flatten().map(|q| q[2]).fold(f64::MAX, f64::min)), 1),
@@ -176,6 +196,9 @@ impl App {
                     )];
                     if e.up > 0 {
                         info.push(tr!("Pushback: lantai lama dilebarkan {} m agar muat; {} bench dinding lama disesuaikan sampai RL {}.", angka(e.delta, 1), e.up, angka(e.zstop, 1)));
+                    }
+                    if zona.is_some() {
+                        info.push(t("Sump di dalam zona.").into());
                     }
                     if e.ms.is_some() {
                         info.push(tr!("Jalan diteruskan {} m meniru jalan lama ({}, {} m, {}%).", angka(e.rl, 0), e.mode, angka(e.rp.0, 1), angka(e.rp.1 * 100.0, 1)));
@@ -231,6 +254,19 @@ impl App {
                 if std::env::var("PITSTUDIO_SHELL").is_ok_and(|v| v == "2" || v == "3" || v == "4") && self.psh.hasil.is_none() && self.psh.jalan.is_none() {
                     self.psh.buka = true;
                     self.mulai_pitshell();
+                }
+                // kait uji: PITSTUDIO_ZONA="e,n;e,n;..." → zona / sump Edit pit
+                let zb = self.pf.hasil.as_ref().map_or(0.0, |h| h.hasil.zmin);
+                if self.pf.zona.is_none() {
+                    if let Ok(v) = std::env::var("PITSTUDIO_ZONA") {
+                        let z: Vec<[f64; 3]> = v.split(';').filter_map(|q| {
+                            let mut it = q.split(',').map(|x| x.trim().parse::<f64>());
+                            Some([it.next()?.ok()?, it.next()?.ok()?, zb])
+                        }).collect();
+                        if z.len() > 2 {
+                            self.pf.zona = Some(z);
+                        }
+                    }
                 }
                 if let Some(zt) = zt_uji {
                     self.perdalam_pit(zt);
@@ -380,6 +416,28 @@ impl App {
                     self.ubah_ukuran_pit(false, d);
                 }
             });
+            ui.separator();
+            ui.small(RichText::new(t("Zona: bila digambar, Push Back / Shrinkage hanya di dalam zona dan Perdalam menjadi sump di dalam zona.")).color(MUT));
+            ui.horizontal_wrapped(|ui| {
+                let on = self.dig.aktif == Some("zona");
+                let lb = if on { format!("✓ {}", t("Selesai")) } else { t("Gambar zona").to_string() };
+                if ui.selectable_label(on, lb).clicked() {
+                    if on { self.dig_selesai() } else { self.dig_mulai("zona") }
+                }
+                if on && ui.button(t("Batal")).clicked() {
+                    self.dig_batal();
+                }
+                if self.pf.zona.is_some() && !on && ui.button(t("Hapus zona")).clicked() {
+                    self.pf.zona = None;
+                }
+            });
+            if self.pf.zona.is_some() {
+                ui.horizontal(|ui| {
+                    ui.checkbox(&mut self.pf.sump_jalan, t("Jalan ke sump"));
+                    ui.label(RichText::new(t("Lantai sump min")).color(MUT));
+                    ui.add(egui::DragValue::new(&mut self.pf.sump_lantai).speed(0.5).range(0.0..=200.0).suffix(" m"));
+                });
+            }
             if self.pf.sebelum.is_some() && ui.button(t("Batalkan edit")).clicked() {
                 self.pf.hasil = self.pf.sebelum.take();
                 self.kotor = true;
