@@ -128,6 +128,19 @@ pub fn perdalam(pj: &Value, l: &[Vec<[f64; 3]>], zt: f64) -> Result<(PitFinal, c
     dari_edit(pj, e, t0, &[])
 }
 
+/// Edit pit → bentuk ulang bench di bawah string `sel` yang digeser `d` m (a6 runEdit) → PitFinal baru.
+pub fn bentuk_ulang(pj: &Value, l: &[Vec<[f64; 3]>], sel: usize, d: f64, toe: bool, eup: bool) -> Result<(PitFinal, crate::desain::edit::HasilBentuk), String> {
+    let t0 = std::time::Instant::now();
+    let b = crate::desain::edit::bentuk_ulang_geser(pj, l, sel, d, toe, eup)?;
+    let est = crate::desain::edit::est_old(&crate::desain::batas::old_s(l));
+    let e = crate::desain::edit::HasilEdit {
+        s: b.s.clone(), foot: b.foot.clone(), zmin: b.zmin, n: b.n, n_baru: b.n - b.up, up: b.up, delta: 0.0, zstop: b.zmin, ms: None,
+        mode: String::new(), rp: (0.0, 0.0), warn: b.warn.clone(), est, rl: 0.0, a_f: 0.0, a_f0: 0.0, sump_sb: String::new(),
+    };
+    let (p, _) = dari_edit(pj, e, t0, &[])?;
+    Ok((p, b))
+}
+
 /// Edit pit → Perdalam di dalam poligon sump → PitFinal baru.
 pub fn perdalam_sump(pj: &Value, l: &[Vec<[f64; 3]>], zt: f64, zona: &[Vec<[f64; 2]>], jalan: bool, lantai_min: f64) -> Result<(PitFinal, crate::desain::edit::HasilEdit), String> {
     let t0 = std::time::Instant::now();

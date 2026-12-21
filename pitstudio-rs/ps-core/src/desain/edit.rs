@@ -834,3 +834,210 @@ impl<'a> Mesin<'a> {
         Ok(u.iter().map(|r| kl.ring_of(r)).collect())
     }
 }
+
+/// hasil `runEdit` (bentuk ulang bench di bawah string terpilih)
+pub struct HasilBentuk {
+    /// (t, z, pts, flat, closed) seperti `HasilEdit.s`
+    pub s: Vec<(String, f64, Vec<P3>, bool, bool)>,
+    pub foot: Vec<Vec<[f64; 2]>>,
+    pub zmin: f64,
+    /// jumlah bench baru (bawah + atas)
+    pub n: usize,
+    pub up: usize,
+    pub warn: Vec<String>,
+}
+
+impl<'a> Mesin<'a> {
+    /// `runEdit()` tanpa jalan (erOn mati, tidak ada jalan lama di bawah string): `sel` = indeks string datar tertutup di `s`,
+    /// `pts` = titik baru string itu (`orig` = titik asal), `toe` = jenis string (ety), `eup` = bench di atas ikut dibangun ulang.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn run_edit(&self, s: &[OldS], sel: usize, pts: &[P3], orig: &[P3], toe: bool, eup: bool, zref: f64, ed_zmin: f64) -> Result<HasilBentuk, String> {
+        let kl = &self.kl;
+        let ss = &s[sel];
+        if !ss.closed || !ss.flat {
+            return Err("String terpilih adalah string terbuka/jalan — hanya bisa diedit bebas. Pilih string bench tertutup untuk membentuk ulang bench di bawahnya.".into());
+        }
+        let z = ss.z;
+        let p = self.prm_at(z - 0.01);
+        let u = &pts[..pts.len() - 1];
+        let c0 = || c_clean(&kl.simplify(&vec![kl.to_c(u)]), 0.0);
+        let mut c = c0();
+        if toe {
+            c = kl.c_off(&c, -p.b);
+        }
+        if c.is_empty() {
+            return Err("string terlalu kecil".into());
+        }
+        let o = OpsiBs { zref, zmax: f64::NAN, zmin: ed_zmin, clamp: None, inward: false, no_k: false, fin: None, proj: None };
+        let k0 = self.rdtmp.get();
+        self.rdtmp.set(true);
+        let d = self.gen_down_dn(Rc::new(c), z, Vec::new(), &o, &mut |_, _, _| {});
+        self.rdtmp.set(k0);
+        let d = d?;
+        let sel_ring: Vec<[f64; 2]> = pts.iter().map(|p| [p[0], p[1]]).collect();
+        let orig_ring: Vec<[f64; 2]> = orig.iter().map(|p| [p[0], p[1]]).collect();
+        let mut keep: Vec<StrK> = Vec::new();
+        let mut ups: Vec<StrK> = Vec::new();
+        let mut bup: Vec<BenchK> = Vec::new();
+        if eup {
+            let pu = self.prm_at(z + 0.01);
+            let mut t0: Poli = Rc::new(c0());
+            if !toe && Mesin::is_berm(z, zref, &self.p_b(&pu, z)) {
+                t0 = self.off_s(&t0, 1.0, z, false, &pu);
+            }
+            let mut ztop = -1e9f64;
+            for q in s {
+                if q.flat {
+                    ztop = ztop.max(q.z);
+                }
+            }
+            let ou = OpsiBs { zref, zmax: ztop, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None, proj: None };
+            let (u, _) = self.gen_up_a92(t0, z, Vec::new(), &ou, &mut |_, _, _| {})?;
+            bup = u.b;
+            ups = string::bench_strings(self, &mut bup, &[]).into_iter().filter(|q| !(q.t == "toe" && (q.z - z).abs() < 0.01)).collect();
+        }
+        let frac_in = |q: &[P3], rings: &[Vec<[f64; 2]>]| {
+            let n = q.iter().filter(|p| rings.iter().any(|r| in_poly([p[0], p[1]], r))).count();
+            n as f64 / (q.len().max(1)) as f64
+        };
+        let mut sel_r = vec![sel_ring.clone(), orig_ring.clone()];
+        for r in kl.c_off(&c0(), 8.0) {
+            if c_area(&r) > 0.0 {
+                sel_r.push(kl.ring_of(&r));
+            }
+        }
+        let rings_of = |q: &Paths| -> Vec<Vec<[f64; 2]>> { q.iter().filter(|r| c_area(r) > 0.0).map(|r| kl.ring_of(r)).collect() };
+        let up_at = |zz: f64| -> Option<Vec<Vec<[f64; 2]>>> {
+            let b = bup.iter().find(|b| (b.zc - zz).abs() < 0.05).or_else(|| bup.iter().find(|b| (b.zt - zz).abs() < 0.05))?;
+            Some(if (b.zc - zz).abs() < 0.05 { rings_of(&b.crest) } else { rings_of(&b.toe) })
+        };
+        let up_top: Vec<Vec<[f64; 2]>> = bup.last().map(|b| rings_of(&b.crest)).unwrap_or_default();
+        if eup && !toe {
+            keep.push(StrK::new("crest", z, pts.to_vec()));
+        }
+        for (j, q) in s.iter().enumerate() {
+            if j == sel {
+                if toe {
+                    keep.push(StrK::new("toe", z, pts.to_vec()));
+                }
+                continue;
+            }
+            if q.flat {
+                if q.z > z + 0.2 {
+                    if !eup {
+                        keep.push(old_k(q));
+                    } else {
+                        let r = up_at(q.z);
+                        if r.is_none_or(|r| frac_in(&q.pts, &r) < 0.5) {
+                            keep.push(old_k(q));
+                        }
+                    }
+                } else if (q.z - z).abs() <= 0.2 {
+                    let f = [q.pts[0][0], q.pts[0][1]];
+                    if !(in_poly(f, &sel_ring) || in_poly(f, &orig_ring)) || q.area > ss.area + 20.0 {
+                        keep.push(old_k(q));
+                    }
+                } else if frac_in(&q.pts, &sel_r) < 0.5 {
+                    keep.push(old_k(q));
+                }
+                continue;
+            }
+            let (mut zmn, mut zmx) = (1e9f64, -1e9f64);
+            for p in &q.pts {
+                zmn = zmn.min(p[2]);
+                zmx = zmx.max(p[2]);
+            }
+            let in_top = !up_top.is_empty() && frac_in(&q.pts, &up_top) > 0.5;
+            let in_sel = frac_in(&q.pts, &sel_r) > 0.0 || in_top;
+            if !in_sel {
+                keep.push(old_k(q));
+                continue;
+            }
+            if eup && zmn > z - 0.05 && in_top {
+                continue;
+            }
+            if eup && zmx > z + 0.05 && in_top {
+                continue;
+            }
+            for pp in cut_below(&q.pts, z) {
+                let mut k = StrK::new("old", q.z, pp);
+                k.old_flat = Some(false);
+                k.old_closed = false;
+                keep.push(k);
+            }
+        }
+        let mut b: Vec<BenchK> = d.b.clone();
+        b.reverse();
+        let floors: Vec<Lantai> = d.floor.iter().map(|(z, p)| Lantai { z: *z, p: p.clone() }).collect();
+        let mut ns: Vec<StrK> = string::bench_strings(self, &mut b, &floors);
+        ns.extend(ups);
+        let mut all = keep;
+        all.extend(ns.iter().cloned());
+        let fs: Vec<StrK> = all.iter().filter(|q| q.t != "old" || q.old_closed).cloned().collect();
+        let foot = self.foot_of_old(&fs)?;
+        let mut zmin = 1e9f64;
+        for q in &ns {
+            for p in &q.pts {
+                zmin = zmin.min(p[2]);
+            }
+        }
+        Ok(HasilBentuk {
+            s: all.iter().map(|q| (q.t.to_string(), q.z, q.pts.clone(), q.old_flat == Some(true), q.old_closed)).collect(),
+            foot,
+            zmin: zmin.min(z),
+            n: b.len() + bup.len(),
+            up: bup.len(),
+            warn: d.warn,
+        })
+    }
+}
+
+/// Bentuk ulang bench di bawah string datar tertutup `sel` dari pit lama `l` (runEdit tanpa jalan).
+#[allow(clippy::too_many_arguments)]
+pub fn bentuk_ulang(pj: &serde_json::Value, l: &[Vec<P3>], sel: usize, pts: &[P3], toe: bool, eup: bool) -> Result<HasilBentuk, String> {
+    let k = Konteks::dari_pit(pj)?;
+    let op = Opsi::default();
+    let m = Mesin::new(&k, &op);
+    let s = old_s(l);
+    let est = est_old(&s);
+    let orig = s.get(sel).ok_or("indeks string di luar jangkauan")?.pts.clone();
+    let mut zmin = 1e9f64;
+    for q in &s {
+        for p in &q.pts {
+            zmin = zmin.min(p[2]);
+        }
+    }
+    m.run_edit(&s, sel, pts, &orig, toe, eup, est.zref, zmin)
+}
+
+/// Daftar string datar tertutup pit lama untuk dipilih (indeks, RL, luas, jenis toe menurut aturan `edClick`).
+pub fn daftar_bench(l: &[Vec<P3>]) -> Vec<(usize, f64, f64, bool)> {
+    let s = old_s(l);
+    let mut v: Vec<(usize, f64, f64, bool)> = (0..s.len())
+        .filter(|&i| s[i].flat && s[i].closed)
+        .map(|i| {
+            let q = &s[i];
+            let toe = s.iter().enumerate().any(|(j, r)| j != i && r.flat && r.closed && (r.z - q.z).abs() < 0.2 && r.area < q.area - 20.0);
+            (i, q.z, q.area, toe)
+        })
+        .collect();
+    v.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap().then(b.2.partial_cmp(&a.2).unwrap()));
+    v
+}
+
+/// Bentuk ulang dengan string terpilih digeser horizontal sejauh `d` m (+ keluar, − ke dalam) — padanan menyeret titik.
+pub fn bentuk_ulang_geser(pj: &serde_json::Value, l: &[Vec<P3>], sel: usize, d: f64, toe: bool, eup: bool) -> Result<HasilBentuk, String> {
+    let k = Konteks::dari_pit(pj)?;
+    let op = Opsi::default();
+    let m = Mesin::new(&k, &op);
+    let s = old_s(l);
+    let q = s.get(sel).ok_or("indeks string di luar jangkauan")?;
+    let kl = &m.kl;
+    let c = kl.c_off(&c_clean(&kl.simplify(&vec![kl.to_c(&q.pts[..q.pts.len() - 1])]), 0.0), d);
+    let r = c.iter().max_by(|a, b| c_area(a).abs().partial_cmp(&c_area(b).abs()).unwrap()).ok_or("string hilang setelah digeser")?;
+    let mut pts: Vec<P3> = kl.ring_of(r).iter().map(|p| [p[0], p[1], q.z]).collect();
+    pts.push(pts[0]);
+    let est = est_old(&s);
+    let zmin = s.iter().flat_map(|q| q.pts.iter()).fold(1e9f64, |a, p| a.min(p[2]));
+    m.run_edit(&s, sel, &pts, &q.pts, toe, eup, est.zref, zmin)
+}

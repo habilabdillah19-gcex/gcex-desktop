@@ -28,6 +28,10 @@ pub struct PitUi {
     pub zona: Option<Vec<[f64; 3]>>,
     pub sump_jalan: bool,
     pub sump_lantai: f64,
+    /// Bentuk ulang bench (a6 runEdit): string terpilih (indeks `oldS`), jarak geser (m), bench di atas ikut
+    pub be_sel: Option<usize>,
+    pub be_d: f64,
+    pub be_up: bool,
 }
 
 impl Default for PitUi {
@@ -47,6 +51,9 @@ impl Default for PitUi {
             zona: None,
             sump_jalan: false,
             sump_lantai: 5.0,
+            be_sel: None,
+            be_d: 5.0,
+            be_up: false,
         }
     }
 }
@@ -176,6 +183,41 @@ impl App {
         self.pesan = if push { t("Push back pit…") } else { t("Shrinkage pit…") }.into();
     }
 
+    /// Edit pit → bentuk ulang bench di bawah string terpilih yang digeser (a6 runEdit, tanpa jalan).
+    pub(super) fn bentuk_ulang_pit(&mut self) {
+        let (Some(pj), Some(cur), Some(sel)) = (self.pit.clone(), self.pf.hasil.clone(), self.pf.be_sel) else { return };
+        if self.pf.jalan.is_some() {
+            return;
+        }
+        let l: Vec<Vec<[f64; 3]>> = cur.hasil.s.iter().map(|q| q.pts.clone()).collect();
+        let toe = ps_core::desain::edit::daftar_bench(&l).iter().find(|x| x.0 == sel).is_some_and(|x| x.3);
+        let (d, up, vol0) = (self.pf.be_d, self.pf.be_up, cur.vol.tot);
+        let k: Kerja = Arc::new(Mutex::new(None));
+        let k2 = k.clone();
+        std::thread::spawn(move || {
+            let r = std::panic::catch_unwind(|| {
+                ps_core::pit_final::bentuk_ulang(&pj, &l, sel, d, toe, up).map(|(mut p, b)| {
+                    let z = l[sel].first().map_or(0.0, |q| q[2]);
+                    let dv = p.vol.tot - vol0;
+                    p.hasil.info = vec![
+                        tr!("Bentuk ulang dari {} RL {} (geser {} m) · {} bench baru · {}{} m³", if toe { "toe" } else { "crest" }, angka(z, 1), angka(d, 1), b.n, if dv >= 0.0 { "+" } else { "" }, angka(dv, 0)),
+                        if up { tr!("Bench di atas RL {} ikut dibangun ulang ({} bench).", angka(z, 1), b.up) } else { tr!("Bench di atas RL {} tidak diubah.", angka(z, 1)) },
+                    ];
+                    p.hasil.warn.extend(b.warn.iter().map(|w| format!("⚠ {w}")));
+                    p
+                })
+            })
+            .unwrap_or_else(|_| Err(t("galat internal saat membentuk ulang bench").into()));
+            if let Ok(mut g) = k2.lock() {
+                *g = Some(r);
+            }
+        });
+        self.pf.jalan = Some(k);
+        self.pf.edit_jalan = true;
+        self.pf.galat.clear();
+        self.pesan = t("Membentuk ulang bench…").into();
+    }
+
     /// Edit pit → Perdalam (a6 runDeepen): pit sekarang = pit lama, bench baru sampai RL `zt`.
     pub(super) fn perdalam_pit(&mut self, zt: f64) {
         let (Some(pj), Some(cur)) = (self.pit.clone(), self.pf.hasil.clone()) else { return };
@@ -262,6 +304,20 @@ impl App {
                 if std::env::var("PITSTUDIO_SHELL").is_ok_and(|v| v == "2" || v == "3" || v == "4") && self.psh.hasil.is_none() && self.psh.jalan.is_none() {
                     self.psh.buka = true;
                     self.mulai_pitshell();
+                }
+                // kait uji: PITSTUDIO_BENTUK="urutan,jarak[,up]" → bentuk ulang string ke-urutan daftar bench
+                if let Ok(v) = std::env::var("PITSTUDIO_BENTUK") {
+                    let a: Vec<&str> = v.split(',').collect();
+                    if let (Some(i), Some(d)) = (a.first().and_then(|x| x.parse::<usize>().ok()), a.get(1).and_then(|x| x.parse::<f64>().ok())) {
+                        let l: Vec<Vec<[f64; 3]>> = self.pf.hasil.as_ref().map(|h| h.hasil.s.iter().map(|q| q.pts.clone()).collect()).unwrap_or_default();
+                        if let Some(x) = ps_core::desain::edit::daftar_bench(&l).get(i) {
+                            self.pf.be_sel = Some(x.0);
+                            self.pf.be_d = d;
+                            self.pf.be_up = a.get(2) == Some(&"up");
+                            self.bentuk_ulang_pit();
+                            return;
+                        }
+                    }
                 }
                 // kait uji: PITSTUDIO_ZONA="e,n;e,n;..." → zona / sump Edit pit
                 let zb = self.pf.hasil.as_ref().map_or(0.0, |h| h.hasil.zmin);
@@ -408,6 +464,27 @@ impl App {
                 let sibuk = self.pf.jalan.is_some();
                 if ui.add_enabled(!sibuk && zt < p.hasil.zmin - 0.5, egui::Button::new(t("Perdalam"))).clicked() {
                     self.perdalam_pit(zt);
+                }
+            });
+            ui.separator();
+            ui.small(RichText::new(t("Bentuk ulang: string bench terpilih digeser horizontal (+ keluar, − ke dalam), bench di bawahnya dibangun ulang sampai lantai.")).color(MUT));
+            let l: Vec<Vec<[f64; 3]>> = p.hasil.s.iter().map(|q| q.pts.clone()).collect();
+            let db = ps_core::desain::edit::daftar_bench(&l);
+            let lb = |x: &(usize, f64, f64, bool)| format!("RL {} · {} · {} m²", angka(x.1, 1), if x.3 { "toe" } else { "crest" }, angka(x.2, 0));
+            let cur = self.pf.be_sel.and_then(|i| db.iter().find(|x| x.0 == i)).map(lb).unwrap_or_else(|| t("pilih string…").to_string());
+            ui.horizontal(|ui| {
+                egui::ComboBox::from_id_salt("be_sel").selected_text(cur).width(210.0).show_ui(ui, |ui| {
+                    for x in &db {
+                        ui.selectable_value(&mut self.pf.be_sel, Some(x.0), lb(x));
+                    }
+                });
+                ui.add(egui::DragValue::new(&mut self.pf.be_d).speed(0.5).range(-100.0..=100.0).suffix(" m"));
+            });
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut self.pf.be_up, t("bench di atas ikut"));
+                let sibuk = self.pf.jalan.is_some();
+                if ui.add_enabled(!sibuk && self.pf.be_sel.is_some(), egui::Button::new(t("Bentuk ulang"))).clicked() {
+                    self.bentuk_ulang_pit();
                 }
             });
             ui.separator();

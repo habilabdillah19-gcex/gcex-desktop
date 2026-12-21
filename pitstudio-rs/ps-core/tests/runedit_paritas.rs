@@ -1,0 +1,46 @@
+//! Paritas a6 runEdit (bentuk ulang bench di bawah string terpilih, tanpa jalan) vs Pit Studio HTML 0.1.39.
+//! Kunci: data/edit/runedit_k.json.gz (perekam data/edit/ekspor_runedit.js).
+mod umum;
+use serde_json::Value;
+
+fn p3s(v: &Value) -> Vec<[f64; 3]> {
+    v.as_array().unwrap().iter().map(|p| [p[0].as_f64().unwrap(), p[1].as_f64().unwrap(), p[2].as_f64().unwrap()]).collect()
+}
+
+#[test]
+fn bentuk_ulang_sama_dengan_html() {
+    let mut pj = umum::json("proyek/k.pit.json");
+    pj["rOn"] = Value::Bool(false);
+    let d = umum::json("edit/runedit_k.json");
+    let mut e = Vec::new();
+    for c in d.as_array().unwrap() {
+        let nm = c["nm"].as_str().unwrap();
+        let l: Vec<Vec<[f64; 3]>> = c["L"].as_array().unwrap().iter().map(p3s).collect();
+        let r = ps_core::desain::edit::bentuk_ulang(&pj, &l, c["sel"].as_u64().unwrap() as usize, &p3s(&c["pts"]), c["type"] == "toe", c["eup"].as_bool().unwrap());
+        let o = &c["out"];
+        let r = match r {
+            Ok(r) => r,
+            Err(x) => {
+                e.push(format!("{nm}: galat {x}"));
+                continue;
+            }
+        };
+        let hs = o["S"].as_array().unwrap();
+        if r.s.len() != hs.len() {
+            e.push(format!("{nm}: jumlah string {} vs {}", r.s.len(), hs.len()));
+        }
+        for (i, (a, h)) in r.s.iter().zip(hs).enumerate() {
+            if a.0 != h["t"].as_str().unwrap() || a.1 != h["z"].as_f64().unwrap() || a.2 != p3s(&h["pts"]) {
+                e.push(format!("{nm}: string #{i} {} RL {} vs {} RL {}", a.0, a.1, h["t"], h["z"]));
+            }
+        }
+        let hf: Vec<Vec<[f64; 2]>> = o["foot"].as_array().unwrap().iter().map(|r| r.as_array().unwrap().iter().map(|p| [p[0].as_f64().unwrap(), p[1].as_f64().unwrap()]).collect()).collect();
+        if r.foot != hf {
+            e.push(format!("{nm}: tapak"));
+        }
+        if r.zmin != o["zmin"].as_f64().unwrap() || r.n != o["n"].as_u64().unwrap() as usize {
+            e.push(format!("{nm}: zmin {} n {} vs {} {}", r.zmin, r.n, o["zmin"], o["n"]));
+        }
+    }
+    assert!(e.is_empty(), "{} beda:\n{}", e.len(), e.iter().take(30).cloned().collect::<Vec<_>>().join("\n"));
+}
