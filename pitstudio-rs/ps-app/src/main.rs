@@ -13,6 +13,7 @@ mod pit_ui;
 mod pitshell_ui;
 mod catchment_ui;
 mod digit_ui;
+mod edtitik_ui;
 mod render3d;
 mod sayatan_ui;
 mod tema;
@@ -242,6 +243,7 @@ struct App {
     ct: catchment_ui::CtUi,
     ter: teras_ui::TerUi,
     trim: trim_ui::TrimUi,
+    et: edtitik_ui::EtUi,
     dig: digit_ui::DigUi,
     /// Project `.pit.json` yang terbuka (tahap 7): disimpan utuh, termasuk bagian yang belum dipakai versi native.
     pit: Option<serde_json::Value>,
@@ -336,6 +338,7 @@ impl App {
             ct: Default::default(),
             ter: Default::default(),
             trim: Default::default(),
+            et: Default::default(),
             dig: Default::default(),
             pit: None,
             permukaan: None,
@@ -1540,7 +1543,9 @@ impl App {
     fn panel_3d(&mut self, ui: &mut egui::Ui) {
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
         self.rect_3d = rect;
-        if resp.dragged_by(egui::PointerButton::Primary) {
+        let vp0 = self.kam.vp(rect.width() / rect.height().max(1.0));
+        let et_pakai = self.et_masukan(ui, &resp, rect, vp0);
+        if !et_pakai && resp.dragged_by(egui::PointerButton::Primary) {
             let d = resp.drag_delta();
             self.kam.yaw -= d.x * 0.008;
             self.kam.pitch = (self.kam.pitch + d.y * 0.008).clamp(0.05, 1.55);
@@ -1573,7 +1578,8 @@ impl App {
                 self.dig_titik(a, (b - a).normalize(), None)
             });
         }
-        if resp.clicked()
+        if !et_pakai
+            && resp.clicked()
             && let Some(m) = resp.interact_pointer_pos()
         {
             let nx = (m.x - rect.left()) / rect.width() * 2.0 - 1.0;
@@ -1631,6 +1637,7 @@ impl App {
         self.say_overlay_3d(ui, rect, vp);
         self.ct_overlay_3d(ui, rect, vp);
         self.dig_overlay_3d(ui, rect, vp);
+        self.et_overlay_3d(ui, rect, vp);
         self.kartu_info(ui, rect);
     }
 
@@ -2370,6 +2377,7 @@ impl eframe::App for App {
         self.jendela_teras(&ctx);
         self.jendela_trim(&ctx);
         self.dig_kunci(&ctx);
+        self.et_kunci(&ctx);
         self.jendela_cadangan(&ctx);
     }
 }

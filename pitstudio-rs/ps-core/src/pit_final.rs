@@ -128,6 +128,45 @@ pub fn perdalam(pj: &Value, l: &[Vec<[f64; 3]>], zt: f64) -> Result<(PitFinal, c
     dari_edit(pj, e, t0, &[])
 }
 
+/// Edit titik → Perbarui permukaan: pit dari string bertipe `s` (t, titik) apa adanya → PitFinal baru. Tapak dari string
+/// tertutup (`footOf` a6), permukaan `surfOf` dengan tipe string asli dan volume dibatasi RL atas galian seperti *Buat pit*.
+pub fn dari_string(pj: &Value, s: &[(String, Vec<[f64; 3]>)]) -> Result<PitFinal, String> {
+    let t0 = std::time::Instant::now();
+    let k = Konteks::dari_pit(pj)?;
+    let isi = crate::proyek_pit::isi(pj);
+    let o = isi.o;
+    let l: Vec<Vec<[f64; 3]>> = s.iter().map(|q| q.1.clone()).collect();
+    let e = crate::desain::edit::dari_l(pj, &l)?;
+    let mut topo_t: Vec<TinPit> = Vec::new();
+    for t in isi.topo.iter().filter(|t| t.tampil) {
+        topo_t.push(tin_pit::tin_from(&t.l, 0.0, false, o)?);
+    }
+    let topo_g: Vec<Grid> = topo_t.iter().map(|t| tin_pit::grid_of(t, None)).collect();
+    let ada_topo = !topo_g.is_empty();
+    let gref: Vec<&Grid> = topo_g.iter().collect();
+    let tz = |e: f64, n: f64| tin_pit::topo_z(&gref, e, n);
+    let surf = permukaan_pit::surf_of(s.iter().map(|q| (q.0.as_str(), q.1.as_slice())), &e.foot, 0.0, k.base.mode == "topo", ada_topo, &tz, o)?;
+    let pss = k.num("pss");
+    let hl = |p: &[[f64; 3]]| desain::halus_day(p, pss);
+    let lk = Lingkungan { topo_z: if ada_topo { Some(&tz) } else { None }, potong: true, tutup: true, kait: true };
+    let day = ekspor_pit::day_of(&e.foot, &surf.g, o, &lk, Some(&hl));
+    let h = k.num("pH");
+    let zt = if k.base.z_top.is_finite() { k.base.z_top } else { k.pfloat("pZmax") };
+    let cap = move |_: f64, _: f64| zt;
+    let capr: Option<&dyn Fn(f64, f64) -> f64> = if zt.is_finite() { Some(&cap) } else { None };
+    let vol = if ada_topo { permukaan_pit::vol_of(&e.foot, &surf.g, e.zmin, h, &tz, capr) } else { Volume::default() };
+    let mesh_pit = permukaan_pit::potong_topo(&surf.tin, ada_topo, &tz);
+    let mesh_topo = topo_t.iter().map(|t| ekspor_pit::potong_topo_oleh_pit(t, &e.foot, &surf.g)).collect();
+    let prm = [h, k.num("pA"), k.num("pB"), k.num("pN")];
+    let (p0, _) = dari_edit(pj, e, t0, &[])?;
+    let mut hasil = p0.hasil;
+    for (q, (t, pts)) in hasil.s.iter_mut().zip(s) {
+        q.t = t.clone();
+        q.pts = pts.clone();
+    }
+    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis() })
+}
+
 /// Edit pit → bentuk ulang bench di bawah string `sel` yang digeser `d` m (a6 runEdit) → PitFinal baru.
 pub fn bentuk_ulang(pj: &Value, l: &[Vec<[f64; 3]>], sel: usize, d: f64, toe: bool, eup: bool) -> Result<(PitFinal, crate::desain::edit::HasilBentuk), String> {
     let t0 = std::time::Instant::now();

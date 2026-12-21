@@ -305,6 +305,32 @@ impl App {
                     self.psh.buka = true;
                     self.mulai_pitshell();
                 }
+                // kait uji: PITSTUDIO_ETITIK="string,titik,dE,dN" → Edit titik: geser satu titik, sisip & hapus, perbarui permukaan
+                if let Ok(v) = std::env::var("PITSTUDIO_ETITIK") {
+                    let a: Vec<f64> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                    if a.len() == 4 {
+                        self.et_mulai();
+                        let (si, vi) = (a[0] as usize, a[1] as usize);
+                        if si < self.et.s.len() && vi < self.et.s[si].len() {
+                            self.et.sel = Some((si, vi));
+                            self.et_sisip();
+                            self.et_hapus();
+                            self.et.sel = Some((si, vi));
+                            self.et.undo.push((self.et.s.clone(), self.et.t.clone()));
+                            let n = self.et.s[si].len();
+                            let p = &mut self.et.s[si][vi];
+                            p[0] += a[2];
+                            p[1] += a[3];
+                            let q = *p;
+                            if vi == 0 && n > 3 && self.et.s[si][n - 1][2] == q[2] {
+                                self.et.s[si][n - 1] = q;
+                            }
+                            self.et.ubah = true;
+                            self.et_perbarui();
+                            return;
+                        }
+                    }
+                }
                 // kait uji: PITSTUDIO_BENTUK="urutan,jarak[,up]" → bentuk ulang string ke-urutan daftar bench
                 if let Ok(v) = std::env::var("PITSTUDIO_BENTUK") {
                     let a: Vec<&str> = v.split(',').collect();
@@ -466,6 +492,8 @@ impl App {
                     self.perdalam_pit(zt);
                 }
             });
+            ui.separator();
+            self.et_panel(ui);
             ui.separator();
             ui.small(RichText::new(t("Bentuk ulang: string bench terpilih digeser horizontal (+ keluar, − ke dalam), bench di bawahnya dibangun ulang sampai lantai.")).color(MUT));
             let l: Vec<Vec<[f64; 3]>> = p.hasil.s.iter().map(|q| q.pts.clone()).collect();

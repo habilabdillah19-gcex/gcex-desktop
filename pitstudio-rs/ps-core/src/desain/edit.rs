@@ -1224,3 +1224,37 @@ pub fn uji_auto(l: &[Vec<P3>], sel: usize) -> Option<([f64; 2], f64)> {
     let s = old_s(l);
     auto_ramp(&s, sel, &s[sel].pts)
 }
+
+/// Pit dari string hasil Edit titik (seperti `edLoad` + Perbarui permukaan): string `l` dibaca `oldS`, tapak `footOf`.
+pub fn dari_l(pj: &serde_json::Value, l: &[Vec<P3>]) -> Result<HasilEdit, String> {
+    let k = Konteks::dari_pit(pj)?;
+    let op = Opsi::default();
+    let m = Mesin::new(&k, &op);
+    let s = old_s(l);
+    let all: Vec<StrK> = s.iter().map(old_k).collect();
+    let fs: Vec<StrK> = all.iter().filter(|q| q.old_closed).cloned().collect();
+    let foot = m.foot_of_old(&fs)?;
+    if foot.is_empty() {
+        return Err("tidak ada string tertutup (crest/toe)".into());
+    }
+    let zmin = l.iter().flatten().fold(1e9f64, |a, p| a.min(p[2]));
+    Ok(HasilEdit {
+        s: all.iter().map(|q| (q.t.to_string(), q.z, q.pts.clone(), q.old_flat == Some(true), q.old_closed)).collect(),
+        foot,
+        zmin,
+        n: 0,
+        n_baru: 0,
+        up: 0,
+        delta: 0.0,
+        zstop: zmin,
+        ms: None,
+        mode: String::new(),
+        rp: (0.0, 0.0),
+        warn: Vec::new(),
+        est: est_old(&s),
+        rl: 0.0,
+        a_f: 0.0,
+        a_f0: 0.0,
+        sump_sb: String::new(),
+    })
+}
