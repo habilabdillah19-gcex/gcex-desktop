@@ -4,8 +4,8 @@
 //! dan shell bersarang (RF); shell terpilih tampil di 3D sebagai lantai per kolom. Mesin: `ps_core::pitshell` (paritas HTML diuji).
 
 use super::*;
+use std::sync::{Arc, Mutex};
 use ps_core::pitshell::{self as psh, HasilRun, Isian, Kisi, NilaiA, Voxel};
-use std::sync::Mutex;
 
 type KerjaPsh = Arc<Mutex<Option<Result<HasilPsh, String>>>>;
 
@@ -34,6 +34,8 @@ pub struct PshUi {
     pub galat: String,
     /// atribut yang dipakai hitungan terakhir (teks)
     pub attr: String,
+    /// cara Jadikan desain: false = Pit final dari lantai shell (bawaan), true = Push Back / Perdalam pit sekarang
+    pub cara_push: bool,
 }
 
 impl PshUi {
@@ -157,7 +159,8 @@ impl App {
                 self.psh.hasil = Some(h);
                 self.kotor = true;
                 // kait uji: PITSTUDIO_SHELL=3 → pilih shell terbaik lalu Jadikan desain
-                if std::env::var("PITSTUDIO_SHELL").is_ok_and(|v| v == "3") && self.psh.pilih.is_some() {
+                if let Some(v) = std::env::var("PITSTUDIO_SHELL").ok().filter(|v| v == "3" || v == "4").filter(|_| self.psh.pilih.is_some()) {
+                    self.psh.cara_push = v == "4";
                     self.jadikan_desain_shell();
                 }
             }
@@ -327,6 +330,12 @@ impl App {
                         });
                         let ada = s.pilih.and_then(|i| b.get(i)).is_some_and(|(r, _)| !r.kosong && !r.cells.is_empty());
                         ui.horizontal(|ui| {
+                            egui::ComboBox::from_id_salt("psh_cara")
+                                .selected_text(if s.cara_push { t("Push Back / Perdalam pit sekarang") } else { t("Pit final dari lantai shell") })
+                                .show_ui(ui, |ui| {
+                                    ui.selectable_value(&mut s.cara_push, false, t("Pit final dari lantai shell"));
+                                    ui.selectable_value(&mut s.cara_push, true, t("Push Back / Perdalam pit sekarang"));
+                                });
                             if ui.add_enabled(ada, egui::Button::new(t("Jadikan desain"))).on_hover_text(t("Pit final dari lantai shell: lantai = kolom terdalam pit shell, lalu bench demi bench + jalan (geoteknik & jalan dari Properti Pit final).")).clicked() {
                                 jadikan = true;
                             }
@@ -363,6 +372,10 @@ impl App {
             let Some((r, _)) = b.get(i) else { return };
             r.cells.clone()
         };
+        if self.psh.cara_push {
+            self.desain_push_shell(cells);
+            return;
+        }
         let Some(h) = &self.psh.hasil else { return };
         let Some(pj) = self.pit.as_ref() else { return };
         let k = match ps_core::desain::Konteks::dari_pit(pj) {
@@ -390,6 +403,47 @@ impl App {
         self.kotor = true;
         self.buat_pit();
         self.pesan = tr!("Pit final dari lantai shell: lantai RL {} · {} m² — membuat pit…", angka(zf, 1), angka(ls.p[0].1, 0));
+    }
+}
+
+impl App {
+    /// a99c `pshDesign` cara Push Back / Perdalam: pit sekarang diperdalam (sump = jejak shell) lalu di-push back di zona dinding
+    /// shell yang belum tergali (jarak persentil terbaik menurut nilai). Thread latar; hasil menggantikan pit (Batalkan edit tersedia).
+    fn desain_push_shell(&mut self, cells: Vec<usize>) {
+        let (Some(pj), Some(cur), Some(h)) = (self.pit.clone(), self.pf.hasil.clone(), self.psh.hasil.as_ref()) else { return };
+        if self.pf.jalan.is_some() {
+            return;
+        }
+        let (g, v, p, mk) = (h.g.clone(), h.v.clone(), h.p.clone(), h.mk.clone());
+        let poly = cur.hasil.foot.clone();
+        let ktm = self.pf.ktm.clone();
+        let k: super::pit_ui::Kerja = Arc::new(Mutex::new(None));
+        let k2 = k.clone();
+        std::thread::spawn(move || {
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let mut km = ktm.lock().map(|x| x.clone()).unwrap_or_default();
+                let r = ps_core::shell_desain::desain_push(&pj, &cur, &g, &v, &p, mk.as_deref(), &cells, &poly, false, &mut km);
+                if let Ok(mut x) = ktm.lock() {
+                    *x = km;
+                }
+                r.map(|hs| {
+                    let mut pf = hs.pf;
+                    let mut info = hs.pesan;
+                    let e = hs.eval;
+                    info.push(tr!("Desain: ore {} kt · SR {} · {} jt USD", angka(e.ore / 1e3, 0), if e.sr.is_finite() { angka(e.sr, 2) } else { "–".into() }, angka(e.val / 1e6, 1)));
+                    pf.hasil.info = info;
+                    pf
+                })
+            }))
+            .unwrap_or_else(|_| Err(t("galat internal saat menjadikan desain shell").into()));
+            if let Ok(mut x) = k2.lock() {
+                *x = Some(r);
+            }
+        });
+        self.pf.jalan = Some(k);
+        self.pf.edit_jalan = true;
+        self.pf.galat.clear();
+        self.pesan = t("Shell → desain: perdalam / push back pit…").into();
     }
 }
 

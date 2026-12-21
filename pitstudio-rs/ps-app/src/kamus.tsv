@@ -521,3 +521,8 @@ Pit final dari lantai shell: lantai = kolom terdalam pit shell, lalu bench demi 
 pilih satu baris dulu	select one row first	seleccione primero una fila	pilih hiji baris heula
 Lantai shell tidak ditemukan.	Shell floor not found.	No se encontró el piso del shell.	Lanté shell teu kapanggih.
 Pit final dari lantai shell: lantai RL {} · {} m² — membuat pit…	Final pit from shell floor: floor RL {} · {} m² — building pit…	Pit final desde el piso del shell: piso RL {} · {} m² — creando pit…	Pit final ti lanté shell: lanté RL {} · {} m² — nyieun pit…
+Push Back / Perdalam pit sekarang	Push Back / Deepen current pit	Push Back / Profundizar pit actual	Push Back / Jerokeun pit ayeuna
+Pit final dari lantai shell	Final pit from shell floor	Pit final desde el piso del shell	Pit final ti lanté shell
+Desain: ore {} kt · SR {} · {} jt USD	Design: ore {} kt · SR {} · {} M USD	Diseño: mineral {} kt · SR {} · {} M USD	Desain: ore {} kt · SR {} · {} jt USD
+galat internal saat menjadikan desain shell	internal error while making shell design	error interno al convertir el shell en diseño	kasalahan internal nalika ngajadikeun desain shell
+Shell → desain: perdalam / push back pit…	Shell → design: deepening / pushing back pit…	Shell → diseño: profundizando / push back del pit…	Shell → desain: ngajerokeun / push back pit…

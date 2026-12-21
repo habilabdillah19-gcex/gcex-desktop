@@ -21,6 +21,7 @@ pub mod pit_final;
 pub mod proyek_pit;
 pub mod rencana;
 pub mod sayatan;
+pub mod shell_desain;
 pub mod tin;
 pub mod tin_pit;
 

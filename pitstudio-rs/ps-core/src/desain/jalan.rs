@@ -1820,8 +1820,10 @@ impl<'a> Mesin<'a> {
             let fc = fa.map(|x| Rc::new(x.c));
             Ok(HasilBs { bench: Some(bench), next: Some(St { up, p: nt, z: z1, k: None, fc }), ramps: nr, warn, stop: None })
         } else {
-            let f = self.pn_f();
-            let fa = jmax(0.0, or(self.k.num("pFA"), 0.0));
+            let (f, fa) = match self.f_o.get() {
+                Some(x) => x,
+                None => (self.pn_f(), jmax(0.0, or(self.k.num("pFA"), 0.0))),
+            };
             let mut toe: Poli = if !add.is_empty() { self.tidy(&Rc::new(kl.c_diff(&main, &orient_all(&add)))) } else { main };
             toe = self.topo_fit(&toe, z0);
             if let Some(cl) = o.clamp {

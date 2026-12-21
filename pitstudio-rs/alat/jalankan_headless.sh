@@ -5,7 +5,7 @@
 #   PITSTUDIO_BUAT=1                langsung "Buat pit"
 #   PITSTUDIO_EKSPOR=folder         tulis .str / .dxf / .dxf permukaan / .csv setelah pit jadi
 #   PITSTUDIO_SAYATAN=1             buka jendela Sayatan & Ukur saat mulai
-#   PITSTUDIO_SHELL=1 / 2 / 3       buka jendela Optimasi pit shell (2 = hitung setelah pit jadi, 3 = + Jadikan desain shell terbaik)
+#   PITSTUDIO_SHELL=1 / 2 / 3       buka jendela Optimasi pit shell (2 = hitung setelah pit jadi, 3 = + Jadikan desain shell terbaik, 4 = + Push Back / Perdalam pit)
 #   PITSTUDIO_CATCHMENT=1 / 2       buka jendela Catchment area (2 = langsung hitung)
 #   PITSTUDIO_PERDALAM=<RL>         setelah pit jadi, Edit pit → Perdalam sampai RL itu
 #   PITSTUDIO_PUSHBACK=<m>          setelah pit jadi, Edit pit → Push Back sejauh m (negatif = Shrinkage)

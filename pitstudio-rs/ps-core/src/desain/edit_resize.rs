@@ -728,6 +728,7 @@ impl<'a> Mesin<'a> {
             rl,
             a_f,
             a_f0,
+            sump_sb: String::new(),
         })
     }
 }

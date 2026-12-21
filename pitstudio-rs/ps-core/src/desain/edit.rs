@@ -409,6 +409,8 @@ pub struct HasilEdit {
     /// Push Back / Shrinkage: luas lantai baru & lama (m²)
     pub a_f: f64,
     pub a_f0: f64,
+    /// Perdalam sump: catatan switchback
+    pub sump_sb: String,
 }
 
 impl<'a> Mesin<'a> {
@@ -435,8 +437,8 @@ impl<'a> Mesin<'a> {
         if toe { t } else { cc }
     }
 
-    /// `runDeepen(f, zt)` tanpa poligon sump (`ED.dzone`)
-    fn run_deepen(&self, s: &[OldS], zref: f64, zt: f64) -> Result<HasilEdit, String> {
+    /// `runDeepen(f, zt)`; `sz` = poligon sump (`ED.dzone`), `edzr` = jalan ke sump, `edzf` = lantai minimum sump
+    pub(crate) fn run_deepen(&self, s: &[OldS], zref: f64, zt: f64, sz: Option<&Paths>, edzr: bool, edzf: f64) -> Result<HasilEdit, String> {
         let kl = &self.kl;
         let (z, fl) = ed_floor(s).ok_or("Lantai pit tidak ditemukan (string datar tertutup terendah).")?;
         if !zt.is_finite() || zt >= z - 0.5 {
@@ -448,14 +450,21 @@ impl<'a> Mesin<'a> {
             let p = c_clean(&kl.simplify(&vec![kl.to_c(&q.pts[..q.pts.len() - 1])]), 0.0);
             c = if c.is_empty() { p } else { kl.c_union(&c, &p) };
         }
+        // sump: perdalam hanya di dalam poligon; lantai lama tetap, tanpa pushback
+        if let Some(sz) = sz {
+            c = kl.c_inter(&c, sz).into_iter().filter(|r| c_area(r).abs() > 1.0).collect();
+            if c.is_empty() {
+                return Err(format!("Poligon sump tidak memotong lantai RL {}.", klip::f1(z)));
+            }
+        }
         let p0 = self.prm_at(z - 0.01);
         let n = ((z - zt) / p0.h - 1e-6).ceil();
         let f = self.pn_f();
         let rpw = self.ramp_wg().0;
-        let want_r = true;
+        let want_r = sz.is_none() || edzr;
         let need = f + 2.0 * n * p0.a + if want_r { rpw } else { 0.0 } + (n / 1f64.max(p0.n)).floor() * 2.0 * p0.b;
         let wd = kl.c_width(&c);
-        let delta = 0f64.max((need - wd) / 2.0);
+        let delta = if sz.is_some() { 0.0 } else { 0f64.max((need - wd) / 2.0) };
         let cn: Paths = if delta > 0.05 { kl.c_off(&c, delta) } else { c.clone() };
         let cn_p: Poli = Rc::new(cn.clone());
         let mut up_b: Vec<BenchK> = Vec::new();
@@ -547,17 +556,83 @@ impl<'a> Mesin<'a> {
                     rr = r.ramps;
                 }
             }
-            let ramps: Vec<Ramp> = match (want_r, best, v) {
+            let mut ramps: Vec<Ramp> = match (want_r, best, v) {
                 (true, Some(b), Some(vv)) => vec![mk([b[0], b[1]], vv, z)],
                 _ => Vec::new(),
             };
+            if let (Some(_), true, Some(b)) = (sz, want_r, best) {
+                let rings: Vec<Vec<[f64; 2]>> = c.iter().map(|r| kl.ring_of(r)).collect();
+                if !rings.iter().any(|r| in_poly([b[0], b[1]], r)) {
+                    // jalan sump mulai dari titik dinding sump terdekat ke ujung jalan lama
+                    let mut q: Option<[f64; 2]> = None;
+                    let mut dq = 1e18;
+                    for r in &rings {
+                        for p in r {
+                            let d = hypot(p[0] - b[0], p[1] - b[1]);
+                            if d < dq {
+                                dq = d;
+                                q = Some(*p);
+                            }
+                        }
+                    }
+                    if let Some(q) = q {
+                        let r0 = &rings[0];
+                        let n = r0.len() as f64;
+                        let cx = r0.iter().fold([0.0, 0.0], |a, p| [a[0] + p[0] / n, a[1] + p[1] / n]);
+                        ramps = vec![mk(q, [cx[0] - q[0], cx[1] - q[1]], z)];
+                    }
+                }
+            }
+            let mut mode_s: String = mode.unwrap_or(self.k.rpat.as_str()).to_string();
+            if sz.is_some() && !ramps.is_empty() {
+                // jalan sump mengitari dinding sump (spiral)
+                mode_s = "spiral".into();
+                let d0 = Ramp::baru("A");
+                ramps[0].free = false;
+                ramps[0].p0 = None;
+                ramps[0].v = None;
+                ramps[0].zs = d0.zs;
+            }
             let o = OpsiBs { zref, zmax: f64::NAN, zmin: zt, clamp: None, inward: false, no_k: false, fin: None, proj: None };
             // roundRoad: meneruskan jalan lama → bentuk tikungan bulat (RDTMP) tanpa pembanding a92
-            let k0 = self.rdtmp.get();
-            self.rdtmp.set(true);
-            let d = self.gen_down_dn(cn_p.clone(), z, ramps.clone(), &o, &mut |_, _, _| {});
-            self.rdtmp.set(k0);
-            let d = d?;
+            let gd = |m: &str, rr: Vec<Ramp>| {
+                *self.mode_o.borrow_mut() = Some(m.to_string());
+                if sz.is_some() {
+                    self.f_o.set(Some((edzf, 0.0)));
+                }
+                let k0 = self.rdtmp.get();
+                self.rdtmp.set(true);
+                let d = self.gen_down_dn(cn_p.clone(), z, rr, &o, &mut |_, _, _| {});
+                self.rdtmp.set(k0);
+                self.f_o.set(None);
+                d
+            };
+            let mut d = gd(&mode_s, ramps.clone())?;
+            let mut sump_sb = String::new();
+            if sz.is_some() && !ramps.is_empty() && mode_s == "spiral" {
+                // spiral mentok → coba switchback, ambil yang lebih dalam
+                let ok = |b: &[BenchK]| -> (f64, bool) {
+                    if b.is_empty() {
+                        return (1e9, false);
+                    }
+                    let zf = b.iter().map(|x| x.zt).fold(f64::INFINITY, f64::min);
+                    let zr = b.iter().filter(|x| !x.roads.is_empty()).map(|x| x.zt).fold(f64::INFINITY, f64::min);
+                    (zf, zr.is_finite() && zr <= zf + 0.1)
+                };
+                let a = ok(&d.b);
+                if a.0 > zt + 0.01 || !a.1 {
+                    let mut r1 = ramps[0].clone();
+                    r1.sb_end = false;
+                    if let Ok(d2) = gd("zig", vec![r1]) {
+                        let bb = ok(&d2.b);
+                        if bb.0 < a.0 - 0.01 || ((bb.0 - a.0).abs() < 0.01 && bb.1 && !a.1) {
+                            d = d2;
+                            mode_s = "zig".into();
+                            sump_sb = format!("Jalan sump mengitari dinding tidak muat sampai RL {} — dipakai switchback (menyusuri dinding lalu berbalik). ", klip::f1(zt));
+                        }
+                    }
+                }
+            }
             let mut b: Vec<BenchK> = d.b.clone();
             b.reverse();
             if b.is_empty() {
@@ -572,7 +647,7 @@ impl<'a> Mesin<'a> {
             // string lama: buang lantai lama & string datar di zona pushback; jalan lama di zona pushback dipotong
             let mut keep: Vec<StrK> = Vec::new();
             for (i, q) in s.iter().enumerate() {
-                if fl.contains(&i) {
+                if fl.contains(&i) && sz.is_none() {
                     continue;
                 }
                 if q.flat && q.pure {
@@ -626,13 +701,14 @@ impl<'a> Mesin<'a> {
                 delta,
                 zstop,
                 ms: ms.clone(),
-                mode: mode.unwrap_or("").to_string(),
+                mode: if mode.is_some() || sz.is_some() { mode_s.clone() } else { String::new() },
                 rp: (w, g),
                 warn: d.warn.clone(),
                 est: est_old(s),
                 rl,
                 a_f: 0.0,
                 a_f0: 0.0,
+                sump_sb,
             })
         })();
         self.rp_o.set(None);
@@ -655,7 +731,19 @@ pub fn perdalam(pj: &serde_json::Value, l: &[Vec<P3>], zt: f64) -> Result<HasilE
     let m = Mesin::new(&k, &op);
     let s = old_s(l);
     let est = est_old(&s);
-    m.run_deepen(&s, est.zref, zt)
+    m.run_deepen(&s, est.zref, zt, None, false, 0.0)
+}
+
+/// Perdalam hanya di dalam poligon sump `zona` (cincin dunia): lantai lama tetap, tanpa pushback; `jalan` = jalan ke sump,
+/// `lantai_min` = lebar lantai minimum sump (FA 0).
+pub fn perdalam_sump(pj: &serde_json::Value, l: &[Vec<P3>], zt: f64, zona: &[Vec<[f64; 2]>], jalan: bool, lantai_min: f64) -> Result<HasilEdit, String> {
+    let k = Konteks::dari_pit(pj)?;
+    let op = Opsi::default();
+    let m = Mesin::new(&k, &op);
+    let s = old_s(l);
+    let est = est_old(&s);
+    let sz: Paths = zona.iter().map(|r| m.kl.to_c(r)).collect();
+    m.run_deepen(&s, est.zref, zt, Some(&sz), jalan, lantai_min)
 }
 
 /// Uji paritas: S (oldS) dan estOld dari L.

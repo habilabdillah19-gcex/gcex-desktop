@@ -28,6 +28,19 @@ pub struct PitFinal {
 }
 
 impl PitFinal {
+    /// `surfZf(r)` a7: RL permukaan akhir = min(topo, permukaan pit di dalam tapak)
+    pub fn surf_zf(&self, e: f64, n: f64) -> f64 {
+        let g: Vec<&Grid> = self.topo_g.iter().collect();
+        let t = tin_pit::topo_z(&g, e, n);
+        if permukaan_pit::in_foot(&self.hasil.foot, e, n) {
+            let p = tin_pit::grid_z(&self.surf.g, e, n);
+            if p.is_finite() {
+                return if t.is_finite() { t.min(p) } else { p };
+            }
+        }
+        t
+    }
+
     pub fn topo_z(&self, e: f64, n: f64) -> f64 {
         let g: Vec<&Grid> = self.topo_g.iter().collect();
         tin_pit::topo_z(&g, e, n)
@@ -103,6 +116,13 @@ pub fn buat(pj: &Value) -> Result<PitFinal, String> {
 pub fn perdalam(pj: &Value, l: &[Vec<[f64; 3]>], zt: f64) -> Result<(PitFinal, crate::desain::edit::HasilEdit), String> {
     let t0 = std::time::Instant::now();
     let e = crate::desain::edit::perdalam(pj, l, zt)?;
+    dari_edit(pj, e, t0, &[])
+}
+
+/// Edit pit → Perdalam di dalam poligon sump → PitFinal baru.
+pub fn perdalam_sump(pj: &Value, l: &[Vec<[f64; 3]>], zt: f64, zona: &[Vec<[f64; 2]>], jalan: bool, lantai_min: f64) -> Result<(PitFinal, crate::desain::edit::HasilEdit), String> {
+    let t0 = std::time::Instant::now();
+    let e = crate::desain::edit::perdalam_sump(pj, l, zt, zona, jalan, lantai_min)?;
     dari_edit(pj, e, t0, &[])
 }
 

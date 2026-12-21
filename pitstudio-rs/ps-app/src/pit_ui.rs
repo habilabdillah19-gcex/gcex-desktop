@@ -6,7 +6,7 @@ use super::*;
 use ps_core::pit_final::PitFinal;
 use std::sync::Mutex;
 
-type Kerja = Arc<Mutex<Option<Result<PitFinal, String>>>>;
+pub(super) type Kerja = Arc<Mutex<Option<Result<PitFinal, String>>>>;
 
 pub struct PitUi {
     pub hasil: Option<Arc<PitFinal>>,
@@ -228,7 +228,7 @@ impl App {
                     self.ekspor_semua(&dir);
                 }
                 // kait uji: PITSTUDIO_SHELL=2/3 → hitung pit shell setelah pit pertama jadi
-                if std::env::var("PITSTUDIO_SHELL").is_ok_and(|v| v == "2" || v == "3") && self.psh.hasil.is_none() && self.psh.jalan.is_none() {
+                if std::env::var("PITSTUDIO_SHELL").is_ok_and(|v| v == "2" || v == "3" || v == "4") && self.psh.hasil.is_none() && self.psh.jalan.is_none() {
                     self.psh.buka = true;
                     self.mulai_pitshell();
                 }

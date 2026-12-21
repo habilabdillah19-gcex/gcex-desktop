@@ -108,6 +108,8 @@ pub(crate) struct Mesin<'a> {
     /// `o.rp` / `o.mode` benchStep · downRamp (Edit pit meniru jalan lama: rampMeasure); None = `RAMP()` / `rpat()`
     pub rp_o: std::cell::Cell<Option<(f64, f64)>>,
     pub mode_o: RefCell<Option<String>>,
+    /// `o.F` / `o.FA` genDown (Perdalam sump: lantai minimum = isian edzf, FA 0); None = PN().F / pFA
+    pub f_o: std::cell::Cell<Option<(f64, f64)>>,
 }
 
 impl<'a> Mesin<'a> {
@@ -130,6 +132,7 @@ impl<'a> Mesin<'a> {
             cek_j: RefCell::new((None, None)),
             rp_o: std::cell::Cell::new(None),
             mode_o: RefCell::new(None),
+            f_o: std::cell::Cell::new(None),
         }
     }
     pub fn ada_topo(&self) -> bool {

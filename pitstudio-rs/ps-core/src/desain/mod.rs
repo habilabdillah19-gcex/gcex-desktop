@@ -21,7 +21,7 @@ use crate::tin_pit::{self, Grid};
 use serde_json::Value;
 use std::rc::Rc;
 
-mod bangkit;
+pub(crate) mod bangkit;
 pub mod batas;
 pub mod jalan;
 mod halus;
