@@ -70,14 +70,16 @@ impl App {
                 if !v.is_finite() { v = 0.0; }
                 let lama = v;
                 ui.label(lbl.clone());
-                ui.horizontal(|ui| {
+                // satuan di kanan, isian mengisi sisa lebar: tidak pernah lebih lebar dari panel (dulu lebar isian =
+                // available − 70 px sehingga satuan panjang seperti "USD/t per bench" membuat panel melebar terus)
+                ui.allocate_ui_with_layout(egui::vec2(ui.available_width() - 4.0, 20.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if !b.satuan.is_empty() { ui.label(RichText::new(self.t(&b.satuan)).small().color(self.w().redup)); }
                     let vv = v; let mut d = egui::DragValue::new(&mut v).max_decimals(8);
                     let lo = b.min.unwrap_or(f64::NEG_INFINITY); let hi = b.maks.unwrap_or(f64::INFINITY);
                     d = d.range(lo..=hi);
                     if let Some(l) = b.langkah { d = d.speed(l.max(0.01)); if l >= 1.0 { d = d.max_decimals(0); } } else { d = d.speed(((vv.abs() * 0.01).max(0.01)).min(50.0)); }
-                    let r = ui.add_sized([ui.available_width() - if b.satuan.is_empty() { 8.0 } else { 70.0 }, 20.0], d);
+                    let r = ui.add_sized([ui.available_width().max(40.0), 20.0], d);
                     if r.has_focus() || r.dragged() { self.fokus_butir = None; }
-                    if !b.satuan.is_empty() { ui.label(RichText::new(self.t(&b.satuan)).small().color(self.w().redup)); }
                     if self.fokus_butir.as_deref() == Some(b.id.as_str()) { r.request_focus(); self.fokus_butir = None; ui.scroll_to_rect(r.rect, Some(egui::Align::Center)); }
                 });
                 if v != lama {
@@ -106,7 +108,7 @@ impl App {
                     if let Some(bk) = self.s.berkas.get(&b.id) {
                         let nm = if bk.nama.chars().count() > 34 { format!("{}…", bk.nama.chars().take(32).collect::<String>()) } else { bk.nama.clone() };
                         ui.label(RichText::new(format!("{} {nm}", self.t("Termuat:"))).small().color(self.w().redup));
-                        if ui.small_button("✕").on_hover_text(self.t("Hapus berkas")).clicked() { self.s.hapus_berkas(&b.id); self.belum_simpan = true; }
+                        if ui.small_button("×").on_hover_text(self.t("Hapus berkas")).clicked() { self.s.hapus_berkas(&b.id); self.belum_simpan = true; }
                     }
                 });
                 ui.add_space(3.0);

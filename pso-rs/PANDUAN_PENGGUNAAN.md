@@ -36,7 +36,7 @@ Aplikasi resmi tetap versi Electron; berkas proyek `.owproj` dapat dipertukarkan
 └──────────────┴─────────────────────────────────────────────┴───────────────────────┘
 ```
 
-- **Project tree**: daftar data dan parameter; tanda ✓ = sudah terisi. Klik butir untuk membuka grupnya di panel Properti.
+- **Project tree**: daftar data dan parameter; tanda ✔ = sudah terisi. Klik butir untuk membuka grupnya di panel Properti.
 - **Panel Properti**: formulir parameter per grup (Proyek, Block model, Data bor & wireframe, Estimasi kadar, Vein konseptual,
   Block model konseptual, Permukaan, Ekonomi, Jadwal & NPV, Lereng, Mode optimasi).
 - **Panel Data**: ringkasan model, berkas termuat, tabel shell, kandidat pushback, sensitivitas, tombol ekspor.

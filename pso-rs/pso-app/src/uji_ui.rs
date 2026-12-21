@@ -173,3 +173,34 @@ fn panduan_tertanam_dan_tampil() {
     let _ = ctx.run_ui(egui::RawInput::default(), |ui| a.dialog_aktif(ui.ctx())); // dialog panduan dilukis tanpa panik
     assert_eq!(a.dialog, Some(Dialog::Panduan));
 }
+
+/// Setiap teks di layar punya glyph (egui 0.38 memindah fon simbol ke fitur `monochrome_emoji_fonts`; tanpa itu tombol
+/// ◧ ◨ ⛶ ◐ ▶ tampil sebagai kotak kosong di exe). Harness kittest memakai MissingGlyphPolicy::Panic.
+#[test]
+fn semua_glyph_tersedia() {
+    use egui_kittest::Harness;
+    let mut a = App::baru();
+    { let c = egui::Context::default(); a.jalankan(&c); tunggu(&mut a, &c); }
+    let mut h = Harness::builder().with_size(egui::vec2(1480.0, 900.0)).with_context_setup(crate::tema::pasang_fon).build_ui_state(|ui, app: &mut App| app.tampil(ui), a);
+    for vp in [Vp::Bagi, Vp::Peta, Vp::Penampang, Vp::Grafik, Vp::Log, Vp::D3, Vp::Sens] { h.state_mut().vp = vp; h.run_steps(2); }
+    for d in [Dialog::Lisensi, Dialog::Panduan, Dialog::Tentang, Dialog::Pintasan, Dialog::Konfirmasi(Tunda::Baru), Dialog::Galat("x".into()), Dialog::Nama] { h.state_mut().dialog = Some(d); h.run_steps(2); }
+    h.state_mut().dialog = None;
+    h.state_mut().bhs = Bahasa::En; h.run_steps(2);
+    for g in [gerbang::Gerbang::Syarat, gerbang::Gerbang::Aktivasi] { h.state_mut().gerbang = g; h.run_steps(2); }
+}
+
+/// Panel Properti tidak boleh melebar sendiri: satuan panjang ("USD/t per bench") dulu membuat isian + satuan lebih lebar
+/// dari panel, panel ikut melebar tiap bingkai sampai batas 620 px dan label di kiri terpotong.
+#[test]
+fn panel_properti_tidak_melebar() {
+    use egui_kittest::{Harness, kittest::Queryable};
+    let mut h = Harness::builder().with_size(egui::vec2(1480.0, 900.0)).with_context_setup(crate::tema::pasang_fon).build_ui_state(|ui, app: &mut App| app.tampil(ui), App::baru());
+    let mut kiri = Vec::new();
+    for g in ["Ekonomi", "Permukaan", "Jadwal & NPV", "Mode optimasi", "*"] {
+        h.state_mut().pilih_grup(g, None);
+        h.run_steps(30);
+        let l = h.query_all_by_label("Properti").map(|n| n.rect().left()).fold(f32::MAX, f32::min);
+        kiri.push((g, l));
+    }
+    for (g, l) in kiri { assert!(l >= 1480.0 - 340.0, "grup {g}: panel Properti melebar, tepi kiri {l} (bawaan 330 px)"); }
+}

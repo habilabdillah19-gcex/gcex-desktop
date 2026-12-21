@@ -96,6 +96,7 @@ impl App {
         let c = rect.center();
         let ke_layar = |x: f64, y: f64| Pos2::new(c.x + ((x - cx) * sc) as f32, c.y - ((y - cy) * sc) as f32);
         let ke_dunia = |q: Pos2| [cx + (q.x - c.x) as f64 / sc, cy - (q.y - c.y) as f64 / sc];
+        self.peta_layar = Some((rect, [cx, cy, sc]));
         // interaksi
         if let Some(h) = resp.hover_pos() {
             let sk = ui.input(|i| i.smooth_scroll_delta.y);

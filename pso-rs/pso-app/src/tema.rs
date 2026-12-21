@@ -102,3 +102,17 @@ pub fn pasang(ctx: &egui::Context, t: Tema) {
         s.spacing.interact_size.y = 20.0;
     });
 }
+
+/// Fon: Ubuntu (teks) + fon simbol bawaan egui sebagai cadangan. Sejak egui 0.38 simbol tombol (◧ ◨ ◐ ▶ ⛶ ⏸ ⏭) hanya ada di
+/// Hack / NotoEmoji / emoji-icon-font (fitur `monochrome_emoji_fonts`), dan Hack tidak masuk keluarga Proportional.
+pub fn pasang_fon(ctx: &egui::Context) {
+    let mut f = egui::FontDefinitions::default();
+    for (n, b) in [("Hack", epaint_default_fonts::HACK_REGULAR), ("NotoEmoji-Regular", epaint_default_fonts::NOTO_EMOJI_REGULAR), ("emoji-icon-font", epaint_default_fonts::EMOJI_ICON)] {
+        f.font_data.entry(n.into()).or_insert_with(|| std::sync::Arc::new(egui::FontData::from_static(b)));
+    }
+    let prop = f.families.entry(egui::FontFamily::Proportional).or_default();
+    for n in ["Hack", "NotoEmoji-Regular", "emoji-icon-font"] { if !prop.iter().any(|x| x == n) && f.font_data.contains_key(n) { prop.push(n.into()); } }
+    let mono = f.families.entry(egui::FontFamily::Monospace).or_default();
+    for n in ["Ubuntu-Light", "NotoEmoji-Regular", "emoji-icon-font"] { if !mono.iter().any(|x| x == n) && f.font_data.contains_key(n) { mono.push(n.into()); } }
+    ctx.set_fonts(f);
+}

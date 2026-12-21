@@ -58,6 +58,8 @@ pub struct App {
     pub kanan: bool,
     pub presentasi: bool,
     pub vp: Vp,
+    /// Rect peta level terakhir dan transformasinya (cx, cy, skala) — untuk perekam video uji.
+    pub peta_layar: Option<(egui::Rect, [f64; 3])>,
     pub tab_kanan: TabKanan,
     pub grup: String,
     pub simpul: String,
@@ -102,7 +104,7 @@ impl App {
         let mut s = Sesi::baru();
         s.catat("Pit Shell Optimization siap.");
         let mut a = App {
-            s, bhs: Bahasa::Id, tema: Tema::Terang, latar: Latar::Hitam, kiri: true, kanan: true, presentasi: false, vp: Vp::Bagi, tab_kanan: TabKanan::Prop,
+            s, bhs: Bahasa::Id, tema: Tema::Terang, latar: Latar::Hitam, kiri: true, kanan: true, presentasi: false, vp: Vp::Bagi, peta_layar: None, tab_kanan: TabKanan::Prop,
             grup: "Block model".into(), simpul: "grup:Block model".into(), tree_buka: ["proyek", "data", "param", "hasil", "shell"].iter().map(|x| x.to_string()).collect(),
             lap: Lapisan::Shell, arah_ew: true, posisi: 0, vex: 1.0, vex3: 1.0, kam_peta: KamPeta { z: 1.0, cx: None, cy: None }, kam_pen: KamPen { z: 1.0, u: 0.5, v: 0.5 },
             kam3: KAM3_AWAL, l3_topo: true, l3_pit: true, l3_shell: true, l3_sampel: true, l3_wf: true, blok3: Blok3::Shell, alat: AlatPeta::Geser, digit: None, seret_rect: None, kerja: None,
@@ -115,6 +117,7 @@ impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> App {
         let mut a = App::baru();
         tema::pasang(&cc.egui_ctx, a.tema);
+        tema::pasang_fon(&cc.egui_ctx);
         a.lis = Some(gerbang::Lis::baru());
         a.hitung_gerbang();
         a
@@ -153,7 +156,12 @@ impl App {
 }
 
 impl eframe::App for App {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) { self.tampil(ui); }
+}
+
+impl App {
+    /// Seluruh jendela aplikasi (dipakai eframe dan perekam video uji).
+    pub fn tampil(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         if self.gerbang != gerbang::Gerbang::Buka { self.tampil_gerbang(ui); return; }
         self.terima_kerja(&ctx);

@@ -6569,3 +6569,8 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Catchment area → ↶ Urungkan** (atau Ctrl+Z saat jendela Catchment aktif): membatalkan Hitung catchment, hapus / geser titik batas, ganti nama, dan Hapus hasil — sampai 30 langkah. Membuka project atau project baru mengosongkan riwayat.
 - Terjemahan Inggris / Spanyol / Sunda untuk menu Ortofoto, Rainbow Contour, Catchment, Hauling Road, judul bab demo, isian jadwal & unsur, dan optimasi pit shell. Bahasa Sunda perlu ditinjau penutur asli.
 - Uji regresi kasus 25 (shrinkage + label), 26 (urungkan catchment), 27 (demo bab W kaji ulang).
+
+## 384. Pit Shell Optimization NATIVE 0.1.4 — simbol tombol tampil, panel Properti tidak melebar
+- **Simbol tombol** (◧ ◨ ◐ ▶ ⛶ ⏸ ⏭ ×) di bilah alat dan dialog tampil benar. Di 0.1.1–0.1.3 simbol ini muncul sebagai kotak kosong karena egui 0.38 memindahkan fon simbol ke fitur terpisah; kini fon Hack, Noto Emoji dan ikon emoji ikut tertanam di `pso.exe` (tetap offline).
+- **Panel Properti** tidak lagi melebar sendiri saat membuka grup dengan satuan panjang (mis. *Ekonomi*: "USD/t per bench"); dulu panel melebar tiap bingkai sampai batas 620 px dan label di kiri terpotong. Satuan kini di kanan, isian mengisi sisa lebar.
+- Uji: `uji_ui.rs` `semua_glyph_tersedia` (setiap tampilan, dialog, bahasa EN dan layar lisensi dilukis tanpa glyph hilang) dan `panel_properti_tidak_melebar`; keduanya GAGAL di 0.1.3 dan LULUS di 0.1.4. Aplikasi Electron tidak berubah versi.

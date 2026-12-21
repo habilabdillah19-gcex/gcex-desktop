@@ -114,7 +114,7 @@ impl App {
     }
     pub fn simpan_proyek(&mut self) {
         let p = match self.path_proyek.clone() { Some(p) => p, None => {
-            let Some(p) = rfd::FileDialog::new().set_title(self.dwi("Simpan proyek", "Save project")).add_filter("Pit Shell Optimization (.owproj)", &["owproj"]).set_file_name(self.s.nama_berkas_proyek()).save_file() else { return };
+            let Some(p) = (match dialog_uji() { Some(v) => v.into_iter().next(), None => rfd::FileDialog::new().set_title(self.dwi("Simpan proyek", "Save project")).add_filter("Pit Shell Optimization (.owproj)", &["owproj"]).set_file_name(self.s.nama_berkas_proyek()).save_file() }) else { return };
             p } };
         self.tulis_proyek(p);
     }
@@ -165,7 +165,8 @@ impl App {
         let ext: Vec<&str> = if id == "wfGC" || id == "wfEXP" || id == "dtmTopo" || id == "dtmPit" { vec!["str", "dtm"] } else if id == "strKoridor" || id == "strWilayah" { vec!["str"] } else { ext.iter().map(|s| s.as_str()).collect() };
         let mut d = rfd::FileDialog::new().set_title(self.t(&it.label)).add_filter("Berkas", &ext);
         d = d.set_directory(std::env::current_dir().unwrap_or_default());
-        let paths: Vec<PathBuf> = if it.tipe == "berkas-multi" { d.pick_files().unwrap_or_default() } else { d.pick_file().into_iter().collect() };
+        let multi = it.tipe == "berkas-multi";
+        let paths: Vec<PathBuf> = dialog_uji().unwrap_or_else(|| if multi { d.pick_files().unwrap_or_default() } else { d.pick_file().into_iter().collect() });
         self.muat_berkas_jalur(id, paths);
     }
     pub fn muat_berkas_jalur(&mut self, id: &str, paths: Vec<PathBuf>) {
@@ -191,10 +192,10 @@ impl App {
             Ok(files) => {
                 let tulis = |dir: &std::path::Path, files: &[(String, Vec<u8>)]| -> Result<(), String> { for (n, u) in files { std::fs::write(dir.join(n), u).map_err(|e| format!("{n}: {e}"))?; } Ok(()) };
                 if files.len() == 1 {
-                    let Some(p) = rfd::FileDialog::new().set_file_name(files[0].0.clone()).save_file() else { return };
+                    let Some(p) = (match dialog_uji() { Some(v) => v.into_iter().next().map(|d| d.join(&files[0].0)), None => rfd::FileDialog::new().set_file_name(files[0].0.clone()).save_file() }) else { return };
                     if let Err(e) = std::fs::write(&p, &files[0].1) { self.catat_status(e.to_string(), Jenis::Galat); }
                 } else {
-                    let Some(dir) = rfd::FileDialog::new().set_title(self.dwi("Pilih folder tujuan ekspor", "Choose the export folder")).pick_folder() else { return };
+                    let Some(dir) = (match dialog_uji() { Some(v) => v.into_iter().next(), None => rfd::FileDialog::new().set_title(self.dwi("Pilih folder tujuan ekspor", "Choose the export folder")).pick_folder() }) else { return };
                     if let Err(e) = tulis(&dir, &files) { self.catat_status(e, Jenis::Galat); }
                 }
             }
@@ -257,4 +258,15 @@ impl App {
         let jatuh: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
         if let Some(p) = jatuh.into_iter().find(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("owproj"))) { self.buka_proyek(p); }
     }
+}
+
+/// Hanya di build uji (perekam video / uji UI): jawaban dialog berkas dari antrean (kosong = dibatalkan), tidak pernah membuka
+/// jendela sistem. Exe rilis selalu `None` -> dialog rfd biasa.
+#[cfg(test)]
+thread_local! { pub static JAWAB_DIALOG: std::cell::RefCell<std::collections::VecDeque<Vec<PathBuf>>> = Default::default(); }
+fn dialog_uji() -> Option<Vec<PathBuf>> {
+    #[cfg(test)]
+    { return Some(JAWAB_DIALOG.with(|q| q.borrow_mut().pop_front()).unwrap_or_default()); }
+    #[cfg(not(test))]
+    None
 }
