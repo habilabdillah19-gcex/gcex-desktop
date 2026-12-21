@@ -57,6 +57,13 @@ impl App {
 
     pub(super) fn mulai_pitshell(&mut self) {
         self.psh.galat.clear();
+        if self.psh.rf == (0.0, 0.0, 0.0) {
+            self.psh.rf = (0.6, 1.2, 0.1);
+        }
+        // kait uji: PITSTUDIO_SHELL_RF=1 → shell bersarang (RF) aktif
+        if std::env::var("PITSTUDIO_SHELL_RF").is_ok_and(|v| v == "1") {
+            self.psh.rf_on = true;
+        }
         let Some(pf) = self.pf.hasil.clone() else {
             self.psh.galat = t("Buat pit dulu (▶ Buat pit): pit eksisting dan lantainya menjadi dasar pendalaman / pushback.").into();
             return;
@@ -301,6 +308,17 @@ impl App {
                         let h = s.hasil.as_ref().unwrap();
                         ui.small(tr!("Atribut: {}", s.attr));
                         ui.small(tr!("{} kandidat lantai · {} node · voxel {} × {} × {} ({} m) · {} ms", h.r.n_kand, h.r.nodes, h.g.nx, h.g.ny, h.g.nz, h.g.b, h.ms));
+                        let nk = h.r.kand.len();
+                        let rs: Vec<(usize, &psh::ShellOut)> = h.r.shell.iter().enumerate().map(|(i, r)| (nk + i, r)).collect();
+                        if !rs.is_empty() {
+                            ui.add_space(4.0);
+                            ui.label(RichText::new(tr!("Shell bersarang (revenue factor) — nilai pada harga dasar {} USD/oz", angka(h.p.price, 0))).strong());
+                            if rs.iter().all(|(_, r)| r.kosong) {
+                                ui.colored_label(BURUK, t("⚠ Tidak ada shell pada rentang RF ini: tidak ada lantai yang untung dengan SR di bawah batas. Naikkan RF maksimum atau SR maksimum."));
+                            } else if let Some(k) = grafik_rf(ui, &rs, s.pilih) {
+                                pilih_baru = Some(k);
+                            }
+                        }
                         egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
                             egui::Grid::new("psh_tabel").striped(true).num_columns(7).spacing([10.0, 3.0]).show(ui, |ui| {
                                 for k in ["", "RL lantai", "ore (t)", "kadar", "SR", "nilai (USD)", "sel"] {
@@ -505,4 +523,106 @@ impl App {
 /// tan derajat (JS-sama) untuk muka bench dari sudut muka.
 fn jsmath_tan(deg: f64) -> f64 {
     ps_core::jsmath::tan(deg * std::f64::consts::PI / 180.0)
+}
+
+/// a100 `pshRfSvg`: grafik shell bersarang — nilai (jt USD) dan tonase ore / waste (kt) per RF; klik batang = pilih shell.
+fn grafik_rf(ui: &mut egui::Ui, rs: &[(usize, &psh::ShellOut)], pilih: Option<usize>) -> Option<usize> {
+    let nice = |m: f64| -> f64 {
+        if !(m > 0.0) {
+            return 1.0;
+        }
+        let e = 10f64.powf(m.log10().floor());
+        let f = m / e;
+        [1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0].into_iter().find(|&x| x >= f - 1e-9).unwrap_or(10.0) * e
+    };
+    let val: Vec<f64> = rs.iter().map(|(_, s)| if s.kosong { 0.0 } else { s.val / 1e6 }).collect();
+    let vmx = val.iter().cloned().fold(0.0, f64::max);
+    let vmn = val.iter().cloned().fold(0.0, f64::min);
+    let hi = if vmx > 0.0 { nice(vmx) } else { 0.0 };
+    let lo = if vmn < 0.0 { -nice(-vmn) } else { 0.0 };
+    let sp = if hi - lo != 0.0 { hi - lo } else { 1.0 };
+    let i_mx = (0..rs.len()).filter(|&i| !rs[i].1.kosong).max_by(|&a, &b| val[a].total_cmp(&val[b]));
+    let tmx = nice(rs.iter().map(|(_, s)| if s.kosong { 0.0 } else { s.ton / 1e3 }).fold(1.0, f64::max));
+    let (w, hgt) = (ui.available_width().clamp(260.0, 520.0), 230.0);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, hgt), egui::Sense::click());
+    let p = ui.painter_at(rect);
+    let sx = w / 300.0;
+    let (l, rr) = (44.0 * sx, 4.0 * sx);
+    let x0 = rect.left();
+    let y1 = |v: f64| rect.top() + (84.0 - (v - lo) / sp * 62.0) as f32;
+    let y2 = |v: f64| rect.top() + (200.0 - v / tmx * 76.0) as f32;
+    let fx = |v: f64, d: usize| angka(v, d);
+    let teks = |pos: egui::Pos2, al: egui::Align2, s: String, c: Color32| {
+        p.text(pos, al, s, egui::FontId::proportional(10.0), c);
+    };
+    let garis = |y: f32, nol: bool| {
+        p.line_segment([egui::pos2(x0 + l, y), egui::pos2(rect.right() - rr, y)], Stroke::new(if nol { 1.0 } else { 0.6 }, if nol { Color32::from_rgb(0x8a, 0x93, 0x9c) } else { Color32::from_rgb(0xd3, 0xcd, 0xc1) }));
+    };
+    teks(egui::pos2(x0, rect.top() + 1.0), egui::Align2::LEFT_TOP, t("Nilai (jt USD, harga dasar)").into(), MUT);
+    let mut ticks = vec![lo, 0.0, hi];
+    ticks.dedup();
+    for v in ticks {
+        let y = y1(v);
+        garis(y, v == 0.0);
+        teks(egui::pos2(x0 + l - 4.0, y), egui::Align2::RIGHT_CENTER, fx(v, 0), MUT);
+    }
+    teks(egui::pos2(x0, rect.top() + 96.0), egui::Align2::LEFT_TOP, t("Tonase (kt)").into(), MUT);
+    let (c_ore, c_ws, c_val) = (Color32::from_rgb(0xf4, 0x72, 0x30), Color32::from_rgb(0x25, 0x7d, 0xe0), Color32::from_rgb(0x5c, 0x66, 0x72));
+    let lg = |x: f32, c: Color32, s: &'static str| {
+        p.rect_filled(egui::Rect::from_min_size(egui::pos2(x, rect.top() + 96.0), egui::vec2(9.0, 9.0)), 1.5, c);
+        teks(egui::pos2(x + 13.0, rect.top() + 100.5), egui::Align2::LEFT_CENTER, t(s).into(), MUT);
+    };
+    lg(rect.right() - 112.0, c_ore, "Ore");
+    lg(rect.right() - 62.0, c_ws, "Waste");
+    for v in [0.0, tmx] {
+        let y = y2(v);
+        garis(y, v == 0.0);
+        teks(egui::pos2(x0 + l - 4.0, y), egui::Align2::RIGHT_CENTER, fx(v, 0), MUT);
+    }
+    let n = rs.len() as f32;
+    let bw = (w - l - rr) / n;
+    let mut klik = None;
+    for (i, (k, s)) in rs.iter().enumerate() {
+        let x = x0 + l + i as f32 * bw;
+        let bwid = (bw * 0.62).max(2.0);
+        let xb = x + (bw - bwid) / 2.0;
+        let cx = x + bw / 2.0;
+        teks(egui::pos2(cx, rect.top() + 214.0), egui::Align2::CENTER_CENTER, fx(s.rf, 2), MUT);
+        let kol = egui::Rect::from_min_max(egui::pos2(x, rect.top() + 12.0), egui::pos2(x + bw, rect.bottom()));
+        if pilih == Some(*k) {
+            p.rect_filled(kol, 2.0, Color32::from_rgba_unmultiplied(0xe8, 0x59, 0x0c, 28));
+        }
+        if s.kosong {
+            continue;
+        }
+        let (a, b) = (y1(0.0), y1(val[i]));
+        p.rect_filled(egui::Rect::from_min_size(egui::pos2(xb, a.min(b)), egui::vec2(bwid, (b - a).abs().max(1.0))), 2.0, c_val);
+        if Some(i) == i_mx {
+            teks(egui::pos2(cx, a.min(b) - 3.0), egui::Align2::CENTER_BOTTOM, fx(val[i], 1), NAVY);
+        }
+        let ot = s.ore / 1e3;
+        let wt = (s.ton / 1e3 - ot).max(0.0);
+        let (yo, yw, yb) = (y2(ot), y2(ot + wt), y2(0.0));
+        p.rect_filled(egui::Rect::from_min_size(egui::pos2(xb, yo), egui::vec2(bwid, (yb - yo).max(0.5))), 1.5, c_ore);
+        if wt > 0.0 {
+            p.rect_filled(egui::Rect::from_min_size(egui::pos2(xb, yw), egui::vec2(bwid, (yo - yw - 2.0).max(0.5))), 1.5, c_ws);
+        }
+        if let Some(h) = resp.hover_pos().filter(|h| kol.contains(*h)) {
+            let _ = h;
+            resp.clone().on_hover_text(tr!(
+                "RF {} · lantai RL {} · nilai {} jt USD · ore {} kt · waste {} kt · SR {}",
+                fx(s.rf, 2),
+                angka(s.rl, 1),
+                fx(s.val / 1e6, 1),
+                fx(ot, 0),
+                fx(wt, 0),
+                if s.sr.is_finite() { fx(s.sr, 2) } else { "–".into() }
+            ));
+        }
+        if resp.clicked() && resp.interact_pointer_pos().is_some_and(|q| kol.contains(q)) && !s.cells.is_empty() {
+            klik = Some(*k);
+        }
+    }
+    ui.small(RichText::new(t("Revenue factor (× harga) · klik batang untuk memilih shell")).color(MUT));
+    klik
 }
