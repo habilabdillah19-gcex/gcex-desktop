@@ -23,6 +23,12 @@ pub struct SayUi {
     blok: Vec<BlokSayat>,
     sum: Option<RingkasSayat>,
     warna_blok: Vec<Color32>,
+    /// posisi kursor di penampang dalam koordinat dunia (E, N, RL) → penanda di 3D (a81 "Kursor 3D")
+    kursor: Option<[f64; 3]>,
+    /// garis A→B dan penanda kursor digambar di 3D (a81 "Bidang 3D")
+    pub di_3d: bool,
+    /// peta kunci di pojok penampang (a81)
+    pub peta: bool,
 }
 
 const C_TOPO: Color32 = Color32::from_rgb(0x2f, 0x9e, 0x44);
@@ -40,6 +46,8 @@ impl App {
             self.say_preset(true);
         }
         self.say.bm = true;
+        self.say.di_3d = true;
+        self.say.peta = true;
         self.say.buka = true;
         self.say.kunci.clear();
     }
@@ -203,6 +211,8 @@ impl App {
                             preset = Some(false);
                         }
                         ui.checkbox(&mut s.bm, t("block model"));
+                        ui.checkbox(&mut s.di_3d, t("tampil di 3D")).on_hover_text(t("Garis A→B dan posisi kursor penampang ditandai di tampilan 3D."));
+                        ui.checkbox(&mut s.peta, t("peta kunci")).on_hover_text(t("Denah kecil di pojok penampang: garis A–B, arah utara."));
                         if ui.add(egui::Button::selectable(s.ukur, t("Ukur"))).on_hover_text(t("Klik dua titik di penampang → jarak, beda RL, sudut lereng. Klik ketiga = mulai lagi.")).clicked() {
                             s.ukur = !s.ukur;
                             s.ms.clear();
@@ -234,7 +244,7 @@ impl App {
             ui.label(RichText::new(t("Garis A→B terlalu pendek atau belum ada permukaan topografi / desain.")).color(MUT));
             return;
         };
-        let tinggi = (ui.available_height() - 46.0).max(160.0);
+        let tinggi = (ui.available_height() - 46.0).clamp(160.0, 340.0);
         let (resp, p) = ui.allocate_painter(Vec2::new(ui.available_width(), tinggi), egui::Sense::click());
         let rect = resp.rect;
         p.rect_filled(rect, 0.0, Color32::WHITE);
@@ -347,6 +357,7 @@ impl App {
         for q in &self.say.ms {
             p.circle_filled(egui::pos2(x(q[0]), y(q[1])), 3.5, PRI);
         }
+        self.say.kursor = None;
         let mut info = String::new();
         if self.say.ms.len() == 2 {
             let (a, b) = (self.say.ms[0], self.say.ms[1]);
@@ -371,7 +382,16 @@ impl App {
                 s += &tr!(" · blok kadar {}", if bq.g.is_finite() { angka(bq.g, 2) } else { "—".into() });
             }
             info = s;
+            let zk = r.out.iter().find(|o| o.topo).map_or(q[1], |o| {
+                let z = sy::z_at(Some(&o.z), q[0], l);
+                if z.is_finite() { z } else { q[1] }
+            });
+            self.say.kursor = Some([r.geo.a[0] + r.geo.ux * q[0], r.geo.a[1] + r.geo.uy * q[0], zk]);
+            ui.ctx().request_repaint();
             p.line_segment([egui::pos2(h.x, y(z1)), egui::pos2(h.x, y(z0))], Stroke::new(1.0, Color32::from_black_alpha(60)));
+        }
+        if self.say.peta {
+            self.say_peta_kunci(&p, rect, r);
         }
         Frame::new().inner_margin(Margin::symmetric(10, 4)).show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
@@ -395,5 +415,80 @@ impl App {
                 ui.small(RichText::new(info).color(TX));
             }
         });
+    }
+
+    /// Peta kunci (a81): denah luas permukaan, garis A–B, panah utara, di pojok kanan atas penampang.
+    fn say_peta_kunci(&self, p: &egui::Painter, rect: egui::Rect, r: &Sayatan) {
+        let Some([x0, y0, x1, y1]) = self.say_luas() else { return };
+        let (w, h) = (x1 - x0, y1 - y0);
+        if !(w > 0.0 && h > 0.0) {
+            return;
+        }
+        let s = 110.0 / w.max(h) as f32;
+        let kotak = egui::Rect::from_min_size(egui::pos2(rect.right() - 16.0 - w as f32 * s - 8.0, rect.top() + 30.0), Vec2::new(w as f32 * s + 8.0, h as f32 * s + 8.0));
+        p.rect_filled(kotak, 3.0, Color32::from_white_alpha(235));
+        p.rect_stroke(kotak, 3.0, Stroke::new(1.0, GARIS), egui::StrokeKind::Inside);
+        let ke = |e: f64, n: f64| egui::pos2(kotak.left() + 4.0 + ((e - x0) as f32) * s, kotak.bottom() - 4.0 - ((n - y0) as f32) * s);
+        p.rect_stroke(egui::Rect::from_two_pos(ke(x0, y0), ke(x1, y1)), 0.0, Stroke::new(1.0, C_TOPO.gamma_multiply(0.6)), egui::StrokeKind::Inside);
+        let (a, b) = (ke(r.geo.a[0], r.geo.a[1]), ke(r.geo.b[0], r.geo.b[1]));
+        p.line_segment([a, b], Stroke::new(2.0, PRI));
+        let f = egui::FontId::proportional(10.0);
+        p.text(a, egui::Align2::RIGHT_BOTTOM, "A", f.clone(), NAVY);
+        p.text(b, egui::Align2::LEFT_BOTTOM, "B", f.clone(), NAVY);
+        if let Some(k) = self.say.kursor {
+            p.circle_filled(ke(k[0], k[1]), 3.0, BURUK);
+        }
+        let u = egui::pos2(kotak.left() + 10.0, kotak.top() + 6.0);
+        p.arrow(u + Vec2::new(0.0, 14.0), Vec2::new(0.0, -12.0), Stroke::new(1.2, NAVY));
+        p.text(u + Vec2::new(6.0, 0.0), egui::Align2::LEFT_TOP, "U", f, NAVY);
+    }
+
+    /// Garis A→B (dengan tiang di ujung) dan penanda kursor penampang, digambar di atas 3D (a81).
+    pub(super) fn say_overlay_3d(&self, ui: &egui::Ui, rect: egui::Rect, vp: Mat4) {
+        if !self.say.buka || !self.say.di_3d {
+            return;
+        }
+        let Some(r) = &self.say.hasil else { return };
+        let o = self.proyek.pusat();
+        let ke = |e: f64, n: f64, z: f64| -> Option<egui::Pos2> {
+            let c = vp * Vec4::new((e - o[0]) as f32, (n - o[1]) as f32, (z - o[2]) as f32, 1.0);
+            if c.w <= 1e-6 {
+                return None;
+            }
+            let (x, y) = (c.x / c.w, c.y / c.w);
+            Some(egui::pos2(rect.left() + (x + 1.0) / 2.0 * rect.width(), rect.top() + (1.0 - y) / 2.0 * rect.height()))
+        };
+        let p = ui.painter().with_clip_rect(rect);
+        let topo = r.out.iter().find(|q| q.topo);
+        let zz: Vec<f64> = r.out.iter().flat_map(|q| q.z.iter().copied()).filter(|z| z.is_finite()).collect();
+        let (zmin, zmax) = zz.iter().fold((f64::MAX, f64::MIN), |(a, b), &z| (a.min(z), b.max(z)));
+        if zmin > zmax {
+            return;
+        }
+        // garis di permukaan topografi (bila ada), selain itu di RL tertinggi
+        let n = r.d.len();
+        let mut pts = Vec::new();
+        for i in (0..n).step_by((n / 200).max(1)) {
+            let z = topo.map_or(zmax, |q| if q.z[i].is_finite() { q.z[i] } else { zmax });
+            if let Some(pt) = ke(r.geo.a[0] + r.geo.ux * r.d[i], r.geo.a[1] + r.geo.uy * r.d[i], z) {
+                pts.push(pt);
+            }
+        }
+        if pts.len() > 1 {
+            p.add(egui::Shape::line(pts, Stroke::new(2.5, PRI)));
+        }
+        let f = egui::FontId::proportional(13.0);
+        for (lab, e, nn) in [("A", r.geo.a[0], r.geo.a[1]), ("B", r.geo.b[0], r.geo.b[1])] {
+            if let (Some(lo), Some(hi)) = (ke(e, nn, zmin), ke(e, nn, zmax + 10.0)) {
+                p.line_segment([lo, hi], Stroke::new(1.5, PRI));
+                p.text(hi, egui::Align2::CENTER_BOTTOM, lab, f.clone(), NAVY);
+            }
+        }
+        if let Some(k) = self.say.kursor
+            && let Some(pt) = ke(k[0], k[1], k[2])
+        {
+            p.circle_filled(pt, 5.0, BURUK);
+            p.circle_stroke(pt, 5.0, Stroke::new(1.5, Color32::WHITE));
+        }
     }
 }

@@ -392,3 +392,7 @@ jarak {} m	distance {} m	distancia {} m	jarak {} m
  · tebal galian {} m	 · cut depth {} m	 · espesor de excavación {} m	 · kandel galian {} m
  · blok kadar {}	 · block grade {}	 · ley del bloque {}	 · kadar blok {}
 Pada sayatan (galian): ore {} m² @ {} · waste {} m² · luas ore × SG {}	On section (cut): ore {} m² @ {} · waste {} m² · ore area × SG {}	En la sección (excavación): mineral {} m² @ {} · estéril {} m² · área de mineral × SG {}	Dina sayatan (galian): ore {} m² @ {} · waste {} m² · luas ore × SG {}
+tampil di 3D	show in 3D	mostrar en 3D	témbongkeun di 3D
+Garis A→B dan posisi kursor penampang ditandai di tampilan 3D.	Line A→B and the section cursor are marked in the 3D view.	La línea A→B y el cursor de la sección se marcan en la vista 3D.	Garis A→B jeung posisi kursor penampang ditandaan di tampilan 3D.
+peta kunci	key map	mapa clave	peta konci
+Denah kecil di pojok penampang: garis A–B, arah utara.	Small plan in the section corner: line A–B, north arrow.	Plano pequeño en la esquina de la sección: línea A–B, flecha norte.	Dénah leutik di juru penampang: garis A–B, arah kalér.

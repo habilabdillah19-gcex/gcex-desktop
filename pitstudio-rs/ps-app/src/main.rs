@@ -1526,6 +1526,7 @@ impl App {
                 garis_warna: self.garis_warna.clone(),
             },
         ));
+        self.say_overlay_3d(ui, rect, vp);
         self.kartu_info(ui, rect);
     }
 
