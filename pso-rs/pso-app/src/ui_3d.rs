@@ -62,7 +62,7 @@ impl App {
     pub fn tampil_3d(&mut self, ui: &mut egui::Ui, rect: Rect) {
         let kv_ = self.kv();
         ui.painter().rect_filled(rect, 0.0, kv_.latar);
-        let Some(m) = self.s.model.clone() else { ui.painter().text(rect.center(), Align2::CENTER_CENTER, self.t("Belum ada block model."), FontId::proportional(14.0), kv_.teks2); return };
+        let Some(m) = self.s.model.clone() else { let _ = &kv_; return }; // tanpa model: jendela kosong
         let resp = ui.interact(rect, egui::Id::unique("v3d"), Sense::click_and_drag());
         if resp.dragged_by(egui::PointerButton::Primary) { let d = resp.drag_delta(); self.kam3.yaw -= d.x as f64 * 0.008; self.kam3.pitch = (self.kam3.pitch + d.y as f64 * 0.008).clamp(-1.5, 1.5); }
         let (lx, ly, lz) = (m.nx as f64 * m.dx, m.ny as f64 * m.dy, m.nz as f64 * m.dz);

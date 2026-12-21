@@ -103,7 +103,7 @@ impl App {
     pub fn baru() -> App {
         let mut s = Sesi::baru();
         s.catat("Pit Shell Optimization siap.");
-        let mut a = App {
+        let a = App {
             s, bhs: Bahasa::Id, tema: Tema::Terang, latar: Latar::Hitam, kiri: true, kanan: true, presentasi: false, vp: Vp::Bagi, peta_layar: None, tab_kanan: TabKanan::Prop,
             grup: "Block model".into(), simpul: "grup:Block model".into(), tree_buka: ["proyek", "data", "param", "hasil", "shell"].iter().map(|x| x.to_string()).collect(),
             lap: Lapisan::Shell, arah_ew: true, posisi: 0, vex: 1.0, vex3: 1.0, kam_peta: KamPeta { z: 1.0, cx: None, cy: None }, kam_pen: KamPen { z: 1.0, u: 0.5, v: 0.5 },
@@ -111,7 +111,7 @@ impl App {
             path_proyek: None, dialog: None, nama_baru: String::new(), kursor: None, demo: None, fokus_butir: None, cache3: None, layar_penuh: false, belum_simpan: false,
             gerbang: gerbang::Gerbang::Buka, lis: None, tema_kotor: false, demo_terakhir: None,
         };
-        a.siapkan_model_awal();
+        // jendela tampilan kosong saat mulai: block model baru dibangun dari data pengguna saat optimasi dijalankan
         a
     }
     pub fn new(cc: &eframe::CreationContext<'_>) -> App {

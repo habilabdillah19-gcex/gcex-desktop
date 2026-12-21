@@ -14,6 +14,7 @@ Kasus:
        uji_demo.py             Demo terpandu dengan proyek demo .owproj (fiktif dibuat skrip): pilih sekali & diingat, 16 langkah, pushback, Esc, berkas tak sah (0.1.2); kursor + ketik huruf demi huruf, kamera zoom halus, tanpa sorotan, kartu 50 % tidak menutupi / diseret / menepi, roda tetikus (0.1.3)
        uji_wilayah_digitasi.py digitasi poligon wilayah di peta: klik / Backspace / klik ganda / Enter / Esc, lantai pushback di dalam poligon, ekspor & impor STR, simpan .owproj (0.1.2)
        uji_tampilan.py         bahasa Indonesia / English (cakupan teks, pulih persis, tersimpan), latar grafik hitam / putih, mode presentasi, layar penuh F11, laju Demo 0,5–3× (0.1.3)
+       uji_mulai_kosong.py     jendela tampilan kosong saat mulai, hillshade topografi di peta, kanvas 3D mengikuti ukurannya (0.1.11)
        uji_3d.py               viewport 3D WebGL 2: lapisan, jumlah blok ore, orbit / geser / zoom / pandangan awal, eksagerasi, pilihan shell, pit & wilayah, latar, bahasa Inggris (0.1.5)
        uji_npv.py              Jadwal & NPV: rumus arus kas, NPV terbaik / terburuk = hitungan Python independen, isian tanpa optimasi ulang, sensitivitas, CSV, .owproj, pushback, bahasa Inggris (0.1.6)
        uji_mdl.py              Impor .mdl Surpac (pembaca GC-Ex), sub-blok, Lengkapi grid, ekspor .mdl (dibaca ulang pembaca Python backend GC-Ex), .owproj (0.1.8)
@@ -31,7 +32,7 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 HTML = pathlib.Path(sys.argv[sys.argv.index('--html') + 1] if '--html' in sys.argv else REPO / 'app-pso' / 'index.html').resolve()
 CEPAT = '--cepat' in sys.argv
 KROM = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
-SKRIP = ['uji_optimasi.py', 'uji_data_proyek.py', 'uji_vein_komposit.py', 'uji_pushback_ekspor.py', 'uji_owproj.py', 'uji_demo.py', 'uji_wilayah_digitasi.py', 'uji_tampilan.py', 'uji_3d.py', 'uji_npv.py', 'uji_mdl.py', 'uji_kbm.py']
+SKRIP = ['uji_optimasi.py', 'uji_data_proyek.py', 'uji_vein_komposit.py', 'uji_pushback_ekspor.py', 'uji_owproj.py', 'uji_demo.py', 'uji_wilayah_digitasi.py', 'uji_tampilan.py', 'uji_3d.py', 'uji_npv.py', 'uji_mdl.py', 'uji_kbm.py', 'uji_mulai_kosong.py']
 if CEPAT:
     SKRIP = ['uji_owproj.py']
 

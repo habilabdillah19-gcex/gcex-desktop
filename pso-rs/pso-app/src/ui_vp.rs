@@ -63,11 +63,8 @@ impl App {
         });
     }
 
-    fn teks_tengah(&self, ui: &mut egui::Ui, rect: Rect, t: &str) {
-        let k = self.kv();
-        ui.painter().rect_filled(rect, 0.0, k.latar);
-        ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, self.t(t), egui::FontId::proportional(14.0), k.teks2);
-    }
+    /// Jendela tampilan tanpa model: kosong (hanya latar).
+    fn kosong(&self, ui: &mut egui::Ui, rect: Rect) { ui.painter().rect_filled(rect, 0.0, self.kv().latar); }
 
     fn tekstur(&self, ctx: &egui::Context, nama: &str, kunci: u64, bangun: impl FnOnce() -> egui::ColorImage) -> egui::TextureHandle {
         let id = egui::Id::unique(("tex", nama));
@@ -84,7 +81,7 @@ impl App {
     // ---------------- peta level ----------------
     fn peta(&mut self, ui: &mut egui::Ui, rect: Rect) {
         let k = self.kv();
-        let Some(m) = self.s.model.clone() else { return self.teks_tengah(ui, rect, "Belum ada block model. Muat data lalu bangun model.") };
+        let Some(m) = self.s.model.clone() else { return self.kosong(ui, rect) };
         let resp = ui.interact(rect, egui::Id::unique("peta"), Sense::click_and_drag());
         ui.painter().rect_filled(rect, 0.0, k.latar);
         let p = ui.painter().with_clip_rect(rect);
@@ -125,33 +122,54 @@ impl App {
         let gmaks = self.kolom_ore_maks() as f64;
         let hasil = self.s.hasil.clone();
         let tex = self.tekstur(ui.ctx(), "peta", kunci, || {
-            let mut img = egui::ColorImage::filled([nx, ny], Color32::TRANSPARENT);
             let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
             for v in &m.topo { if v.is_finite() { lo = lo.min(*v); hi = hi.max(*v); } }
             let sh = hasil.as_ref().and_then(|h| h.k.shell.get(pil.max(0) as usize));
             let c_all = nx * ny;
-            let (rl_lo, rl_hi) = hasil.as_ref().map_or((0.0, 1.0), |h| { let mut a = f64::INFINITY; let mut b = f64::NEG_INFINITY; for s in &h.k.shell { if let Some(r) = s.rl { a = a.min(r); b = b.max(r); } } (a, b) });
-            let _ = (rl_lo, rl_hi);
-            for j in 0..ny { for i in 0..nx {
-                let cc = i + nx * j;
+            // warna dasar per kolom blok
+            let dasar: Vec<Option<Color32>> = (0..c_all).map(|cc| {
                 let t = m.topo[cc];
-                let ry = ny - 1 - j;
-                let col = if !t.is_finite() { k.kosong } else {
-                    match lap {
-                        Lapisan::Topo => ramp_topo(&k, ((t - lo) / (hi - lo).max(1e-9)).clamp(0.0, 1.0)),
-                        Lapisan::Kadar => {
-                            let mut g = 0.0f32;
-                            for kk in 0..nz_ { let q = cc + c_all * kk; if sh.is_none_or(|s| s.mask[q] == 0) { g = g.max(m.grade[q]); } }
-                            ramp_kadar(g as f64 / gmaks)
-                        }
-                        Lapisan::Shell => {
-                            let mut dasar = f64::NAN;
-                            if let Some(s) = sh { for kk in 0..nz_ { if s.mask[cc + c_all * kk] != 0 { dasar = m.z0 + kk as f64 * m.dz; break; } } }
-                            if dasar.is_nan() { ramp_topo(&k, ((t - lo) / (hi - lo).max(1e-9)).clamp(0.0, 1.0)) } else { ramp_shell(((t - dasar) / m.dz).round().max(0.0) as usize % 24, 24) }
-                        }
+                if !t.is_finite() { return None; }
+                Some(match lap {
+                    Lapisan::Topo => ramp_topo(&k, ((t - lo) / (hi - lo).max(1e-9)).clamp(0.0, 1.0)),
+                    Lapisan::Kadar => {
+                        let mut g = 0.0f32;
+                        for kk in 0..nz_ { let q = cc + c_all * kk; if sh.is_none_or(|s| s.mask[q] == 0) { g = g.max(m.grade[q]); } }
+                        ramp_kadar(g as f64 / gmaks)
                     }
-                };
-                img[(i, ry)] = col;
+                    Lapisan::Shell => {
+                        let mut dsr = f64::NAN;
+                        if let Some(s) = sh { for kk in 0..nz_ { if s.mask[cc + c_all * kk] != 0 { dsr = m.z0 + kk as f64 * m.dz; break; } } }
+                        if dsr.is_nan() { ramp_topo(&k, ((t - lo) / (hi - lo).max(1e-9)).clamp(0.0, 1.0)) } else { ramp_shell(((t - dsr) / m.dz).round().max(0.0) as usize % 24, 24) }
+                    }
+                })
+            }).collect();
+            // hillshade topografi (seperti tampilan DTM): topo diperhalus bilinear ke u× resolusi blok
+            let u = (720 / nx.max(ny).max(1)).clamp(1, 4);
+            let (wx, wy) = (nx * u, ny * u);
+            let tz = |i: usize, j: usize| -> f64 { let v = m.topo[i.min(nx - 1) + nx * j.min(ny - 1)]; if v.is_finite() { v } else { lo } };
+            let tinggi = |px: f64, py: f64| -> f64 {
+                let (fx, fy) = ((px - 0.5).max(0.0), (py - 0.5).max(0.0));
+                let (i0, j0) = (fx.floor() as usize, fy.floor() as usize);
+                let (ax, ay) = (fx - i0 as f64, fy - j0 as f64);
+                let a = tz(i0, j0) * (1.0 - ax) + tz(i0 + 1, j0) * ax;
+                let b = tz(i0, j0 + 1) * (1.0 - ax) + tz(i0 + 1, j0 + 1) * ax;
+                a * (1.0 - ay) + b * ay
+            };
+            let (hx, hy) = (m.dx / u as f64, m.dy / u as f64);
+            let (az, alt) = (315f64.to_radians(), 45f64.to_radians()); // cahaya dari barat laut, 45°
+            let mut img = egui::ColorImage::filled([wx, wy], Color32::TRANSPARENT);
+            for py in 0..wy { for px in 0..wx {
+                let (i, j) = (px / u, py / u);
+                let Some(c) = dasar[i + nx * j] else { img[(px, wy - 1 - py)] = k.kosong; continue };
+                let (gx, gy) = ((px as f64 + 0.5) / u as f64, (py as f64 + 0.5) / u as f64);
+                let d = 1.0 / u as f64;
+                let dzdx = (tinggi(gx + d, gy) - tinggi(gx - d, gy)) / (2.0 * hx);
+                let dzdy = (tinggi(gx, gy + d) - tinggi(gx, gy - d)) / (2.0 * hy);
+                let teduh = hillshade(dzdx, dzdy, az, alt);
+                let f = if lap == Lapisan::Kadar { 0.75 + 0.25 * teduh } else { 0.38 + 0.8 * teduh };
+                let g = |v: u8| (v as f64 * f).round().clamp(0.0, 255.0) as u8;
+                img[(px, wy - 1 - py)] = Color32::from_rgb(g(c.r()), g(c.g()), g(c.b()));
             } }
             img
         });
@@ -241,7 +259,7 @@ impl App {
     // ---------------- penampang ----------------
     fn penampang(&mut self, ui: &mut egui::Ui, rect: Rect) {
         let k = self.kv();
-        let Some(m) = self.s.model.clone() else { return self.teks_tengah(ui, rect, "Belum ada block model.") };
+        let Some(m) = self.s.model.clone() else { return self.kosong(ui, rect) };
         let resp = ui.interact(rect, egui::Id::unique("pen"), Sense::click_and_drag());
         ui.painter().rect_filled(rect, 0.0, k.latar);
         let p = ui.painter().with_clip_rect(rect);
@@ -302,4 +320,12 @@ impl App {
             ui.add(egui::DragValue::new(&mut self.vex).speed(0.1).range(1.0..=10.0).prefix("VE ×"));
         });
     }
+}
+
+/// Hillshade Lambert: kecerahan 0..1 permukaan dengan gradien (dz/dx ke timur, dz/dy ke utara) untuk cahaya
+/// dari azimut `az` dan ketinggian `alt` (radian).
+pub fn hillshade(dzdx: f64, dzdy: f64, az: f64, alt: f64) -> f64 {
+    let nrm = (dzdx * dzdx + dzdy * dzdy + 1.0).sqrt();
+    let (lx, ly, lz) = (az.sin() * alt.cos(), az.cos() * alt.cos(), alt.sin());
+    ((-dzdx * lx - dzdy * ly + lz) / nrm).clamp(0.0, 1.0)
 }

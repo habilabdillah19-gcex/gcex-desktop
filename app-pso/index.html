@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<script>window.GCEX_VER='0.1.10';</script>
+<script>window.GCEX_VER='0.1.11';</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pit Shell Optimization</title>
@@ -1777,8 +1777,9 @@ function modelDariCSV(p){
   return M;
 }
 
+let SERI_MODEL=0; // nomor model; kunci cache 3D berubah tiap model baru dibangun
 async function siapkanModel(){
-  if(!modelValid||!MODEL){MODEL=await bangunModel();modelValid=true;HASIL=null;shellPilih=-1;isiTabel();
+  if(!modelValid||!MODEL){MODEL=await bangunModel();MODEL.seri=++SERI_MODEL;modelValid=true;HASIL=null;shellPilih=-1;isiTabel();
     Object.assign(KAM.peta,{z:1,cx:null,cy:null}); Object.assign(KAM.pen,{z:1,u:.5,v:.5});
     $('#posisi').max=String(($('#arah').value==='ew'?MODEL.ny:MODEL.nx)-1);
     $('#posisi').value=String(Math.floor(+$('#posisi').max/2));
@@ -2230,6 +2231,24 @@ function rampKadar(t){ // biru tua → hijau → kuning pucat
 function rampTopo(t){const a=K('kv-topoA').split(',').map(Number),b=K('kv-topoB').split(',').map(Number);return `rgb(${a.map((v,x)=>Math.round(v+(b[x]-v)*t)).join(',')})`;}
 function rampShell(t,n){ // kuning survei → jingga
   const a=[242,194,48],b=[232,112,40]; const u=n>1?t/(n-1):0; return `rgb(${a.map((v,x)=>Math.round(v+(b[x]-v)*u)).join(',')})`;}
+/* Hillshade Lambert (cahaya azimut 315°, ketinggian 45°): kecerahan 0..1 dari gradien dz/dx (timur), dz/dy (utara). */
+function hillshade(dzdx,dzdy,az,alt){const n=Math.sqrt(dzdx*dzdx+dzdy*dzdy+1);const lx=Math.sin(az)*Math.cos(alt),ly=Math.cos(az)*Math.cos(alt),lz=Math.sin(alt);return Math.max(0,Math.min(1,(-dzdx*lx-dzdy*ly+lz)/n));}
+function keRGB(s){s=String(s).trim();if(s[0]==='#'){const h=s.length===4?s.slice(1).split('').map(x=>x+x).join(''):s.slice(1,7);return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16));}const m=s.match(/[\d.]+/g)||[0,0,0];return m.slice(0,3).map(Number);}
+/* Kanvas hillshade (u× resolusi blok, topo diperhalus bilinear); warna dasar per kolom × kecerahan (f0 + f1·teduh). */
+function gambarHillshade(M,dasar,[f0,f1]){
+  const u=Math.max(1,Math.min(4,Math.floor(720/Math.max(M.nx,M.ny,1)))),W=M.nx*u,H=M.ny*u;
+  let lo=Infinity; for(const v of M.topo) if(Number.isFinite(v)) lo=Math.min(lo,v);
+  const tz=(i,j)=>{const v=M.topo[Math.min(i,M.nx-1)+M.nx*Math.min(j,M.ny-1)];return Number.isFinite(v)?v:lo;};
+  const tinggi=(px,py)=>{const fx=Math.max(0,px-.5),fy=Math.max(0,py-.5),i0=Math.floor(fx),j0=Math.floor(fy),ax=fx-i0,ay=fy-j0;
+    const a=tz(i0,j0)*(1-ax)+tz(i0+1,j0)*ax,b=tz(i0,j0+1)*(1-ax)+tz(i0+1,j0+1)*ax;return a*(1-ay)+b*ay;};
+  const az=315*Math.PI/180,alt=45*Math.PI/180,hx=M.dx/u,hy=M.dy/u,d=1/u;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');const im=g.createImageData(W,H);
+  for(let py=0;py<H;py++)for(let px=0;px<W;px++){const c=Math.floor(px/u)+M.nx*Math.floor(py/u),col=dasar[c];
+    const gx=(px+.5)/u,gy=(py+.5)/u;
+    const t=hillshade((tinggi(gx+d,gy)-tinggi(gx-d,gy))/(2*hx),(tinggi(gx,gy+d)-tinggi(gx,gy-d))/(2*hy),az,alt);
+    const f=Number.isFinite(M.topo[c])?f0+f1*t:1,o=4*(px+W*(H-1-py));
+    im.data[o]=Math.min(255,Math.round(col[0]*f));im.data[o+1]=Math.min(255,Math.round(col[1]*f));im.data[o+2]=Math.min(255,Math.round(col[2]*f));im.data[o+3]=255;}
+  g.putImageData(im,0,0);return cv;}
 let geomPeta=null, geomPen=null;
 /* Kamera tampilan: zoom & pusat peta (koordinat dunia) dan penampang (fraksi lebar u / tinggi v). z = 1 = seluruh model. */
 const KAM={peta:{z:1,cx:null,cy:null},pen:{z:1,u:.5,v:.5}};
@@ -2237,7 +2256,7 @@ function gambarSemua(){gambarPeta();gambarPenampang();if(typeof gambar3D==='func
 function gambarPeta(){
   const cv=$('#cPeta'); const [g,W,H]=siapKanvas(cv); g.fillStyle=K('kv-latar'); g.fillRect(0,0,W,H);
   const leg=$('#legPeta');
-  if(!MODEL){g.fillStyle=K('kv-teks2');g.font='13px '+getComputedStyle(document.body).fontFamily;g.fillText(dwi('Model belum dibentuk. Tekan Jalankan optimasi, atau ubah parameter lalu jalankan.','The model has not been built. Press Run optimization, or change parameters and run.'),16,28);leg.textContent='';return;}
+  if(!MODEL){leg.textContent='\u00a0';$('#infoPeta').textContent='\u00a0';return;} // tanpa model: jendela kosong (spasi tetap: tinggi baris tidak berubah saat model muncul)
   const M=MODEL, C=M.nx*M.ny; const cs0=Math.min((W-20)/(M.nx*M.dx),(H-20)/(M.ny*M.dy)); let cs=cs0, ox=(W-M.nx*M.dx*cs)/2, oy=(H-M.ny*M.dy*cs)/2;
   const kp=KAM.peta; if(kp.z>1.0001&&kp.cx!=null){cs=cs0*kp.z; ox=W/2-(kp.cx-M.x0)*cs; oy=H/2-(M.y0+M.ny*M.dy-kp.cy)*cs;}
   geomPeta={cs,ox,oy,cs0,W,H}; const cw=M.dx*cs, ch=M.dy*cs;
@@ -2247,10 +2266,15 @@ function gambarPeta(){
   else if(lap==='kadar'){for(let c=0;c<C;c++){let m=0;for(let k=0;k<M.nz;k++){const q=c+C*k;const z=M.z0+(k+.5)*M.dz;if(z<=M.topo[c]&&M.grade[q]>m)m=M.grade[q];}arr[c]=m;}judul='Kadar tertinggi per kolom';}
   else if(sh){for(let c=0;c<C;c++){for(let k=0;k<M.nz;k++) if(sh.mask[c+C*k]){arr[c]=M.z0+k*M.dz;break;}}judul=`Dasar ${sh.label} (RL)`;}
   for(const v of arr) if(Number.isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v);}
-  for(let j=0;j<M.ny;j++)for(let i=0;i<M.nx;i++){const c=i+M.nx*j, v=arr[c]; const X=ox+i*cw, Y=oy+(M.ny-1-j)*ch;
-    if(Number.isFinite(v)){const t=hi>lo?(v-lo)/(hi-lo):.5; g.fillStyle=lap==='kadar'?rampKadar(t):(lap==='topo'?rampTopo(t):rampKadar(1-t));}
-    else g.fillStyle=lap==='shell'?'rgba(0,0,0,0)':K('kv-kosong');
-    if(Number.isFinite(v)||lap!=='shell') g.fillRect(X,Y,cw+.5,ch+.5);}
+  // warna dasar per kolom, lalu hillshade topografi (seperti tampilan DTM) pada u× resolusi blok
+  let tlo=Infinity,thi=-Infinity; for(const v of M.topo) if(Number.isFinite(v)){tlo=Math.min(tlo,v);thi=Math.max(thi,v);}
+  const dasar=new Array(C);
+  for(let c=0;c<C;c++){const v=arr[c];
+    if(Number.isFinite(v)){const t=hi>lo?(v-lo)/(hi-lo):.5; dasar[c]=keRGB(lap==='kadar'?rampKadar(t):(lap==='topo'?rampTopo(t):rampKadar(1-t)));}
+    else if(Number.isFinite(M.topo[c])) dasar[c]=lap==='shell'?keRGB(rampTopo(thi>tlo?(M.topo[c]-tlo)/(thi-tlo):.5)):keRGB(K('kv-kosong'));
+    else dasar[c]=keRGB(K('kv-kosong'));}
+  const hs=gambarHillshade(M,dasar,lap==='kadar'?[.75,.25]:[.38,.8]);
+  g.save(); g.imageSmoothingEnabled=false; g.drawImage(hs,ox,oy,M.nx*cw,M.ny*ch); g.restore();
   // garis pit eksisting (kolom terbuka) bila ada
   if(M.pit){g.strokeStyle=K('kv-pit');g.lineWidth=1;g.setLineDash([3,3]);garisBatas(g,c=>M.pit[c]<M.topo[c]-1e-6,M,ox,oy,cw,ch);g.setLineDash([]);}
   if(M.koridor){g.save();g.strokeStyle='#E879F9';g.lineWidth=1.5;g.setLineDash([2,3]);g.beginPath();M.koridor.forEach(([x,y],i)=>{const [X,Y]=dunia2layar(x,y);i?g.lineTo(X,Y):g.moveTo(X,Y);});g.stroke();g.restore();}
@@ -2282,7 +2306,7 @@ function layar2dunia(X,Y){const M=MODEL,{cs,ox,oy}=geomPeta;return [M.x0+(X-ox)/
 
 function gambarPenampang(){
   const cv=$('#cPenampang'); const [g,W,H]=siapKanvas(cv); g.fillStyle=K('kv-latar'); g.fillRect(0,0,W,H);
-  const leg=$('#legPenampang'); if(!MODEL){leg.textContent='';return;}
+  const leg=$('#legPenampang'); if(!MODEL){leg.textContent='\u00a0';return;}
   const M=MODEL, C=M.nx*M.ny, ew=$('#arah').value==='ew', pos=Math.min(+$('#posisi').value,(ew?M.ny:M.nx)-1);
   const nH=ew?M.nx:M.ny, dH=ew?M.dx:M.dy, vex=Math.max(.2,+$('#vex').value||1);
   const s0=Math.min((W-60)/(nH*dH),(H-36)/(M.nz*M.dz*vex)); const kn=KAM.pen, s=s0*Math.max(1,kn.z); const bw=dH*s, bh=M.dz*s*vex;
@@ -2738,13 +2762,15 @@ function terapkanGrup(){
 }
 
 window.addEventListener('resize',()=>{gambarSemua();gambarGrafik();});
+// ukuran jendela 3D bisa berubah tanpa resize jendela (mis. Project tree memanjang setelah optimasi): gambar ulang
+if(window.ResizeObserver&&$('#c3d')){let rz3=0;new ResizeObserver(()=>{cancelAnimationFrame(rz3);rz3=requestAnimationFrame(()=>gambar3D());}).observe($('#c3d'));}
 
 i18nObs.observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATR});
 bangunFormulir(); perbaruiNama(); aturTema(document.documentElement.dataset.tema||'terang'); pilihGrup('Block model'); aturBahasa(BAHASA);
-siapkanModel().then(()=>{gambarSemua();isiTabel();}).catch(err=>setStatus(err.message,'galat'));
+// jendela tampilan kosong saat mulai: block model dibangun dari data pengguna saat optimasi dijalankan
 gambarSemua(); isiTabel();
 // kait uji otomatis (Playwright)
-window.__pso={get bahasa(){return BAHASA;},aturBahasa,terjemah,aturLatar,presentasi,layarPenuh,nilai,teksOutline,tulisProyek,bacaProyek,get berkas(){return berkas;},kamera:KAM,get geomPeta(){return geomPeta;},get wilayah(){return wilayah;},get model(){return MODEL;},get hasil(){return HASIL;},jalankan:jalankanOptimasi,bangunFormulir,modelKotor,pilihGrup,aturTema,aturVp,set wilayah(w){wilayah=w;},layar2dunia:(X,Y)=>layar2dunia(X,Y),dunia2layar:(x,y)=>dunia2layar(x,y)};
+window.__pso={hillshade,get bahasa(){return BAHASA;},aturBahasa,terjemah,aturLatar,presentasi,layarPenuh,nilai,teksOutline,tulisProyek,bacaProyek,get berkas(){return berkas;},kamera:KAM,get geomPeta(){return geomPeta;},get wilayah(){return wilayah;},get model(){return MODEL;},get hasil(){return HASIL;},jalankan:jalankanOptimasi,bangunFormulir,modelKotor,pilihGrup,aturTema,aturVp,set wilayah(w){wilayah=w;},layar2dunia:(X,Y)=>layar2dunia(X,Y),dunia2layar:(x,y)=>dunia2layar(x,y)};
 </script>
 <script>
 "use strict";
@@ -2801,7 +2827,7 @@ function v3Lapisan(n){const e=$('#l3d_'+n);return !e||e.checked;}
 function v3Bangun(){
   const gl=V3.gl,M=MODEL,C=M.nx*M.ny,vex=Math.max(.2,+$('#vex3d').value||1);
   const sh=HASIL&&shellPilih>=0?HASIL.shell[shellPilih]:null, modeBlok=$('#blok3d').value;
-  const kunci=[M.nx,M.ny,M.nz,M.x0,M.y0,M.z0,M.dx,M.topo.length,HASIL?HASIL.shell.length:0,shellPilih,vex,modeBlok,HASIL?HASIL.cutoff:'',
+  const kunci=[M.seri||0,M.nx,M.ny,M.nz,M.x0,M.y0,M.z0,M.dx,M.topo.length,HASIL?HASIL.shell.length:0,shellPilih,vex,modeBlok,HASIL?HASIL.cutoff:'',
     wilayah?JSON.stringify(wilayah):'',v3Lapisan('shell'),BAHASA,document.documentElement.dataset.latar,document.documentElement.dataset.tema].join('|');
   if(kunci===V3.kunci&&V3.buf.ok) return;
   for(const b of Object.values(V3.buf)) if(b&&b.buf) gl.deleteBuffer(b.buf);
@@ -2859,7 +2885,7 @@ function v3Pasang(prog,b,stride,attr){const gl=V3.gl;gl.bindBuffer(gl.ARRAY_BUFF
 function gambar3D(){
   const vp=$('#vp3d'); if(!vp||!vp.offsetParent) return;           // hanya bila terlihat
   const pesan=$('#pesan3d');
-  if(!MODEL){pesan.textContent=dwi('Model belum dibentuk. Tekan Jalankan optimasi.','The model has not been built. Press Run optimization.');pesan.hidden=false;}
+  if(!MODEL){pesan.textContent='';pesan.hidden=true;} // tanpa model: jendela kosong
   if(!v3Siap()){pesan.textContent=V3.galat;pesan.hidden=false;return;}
   const gl=V3.gl,cv=$('#c3d'),r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1,Wc=Math.max(1,Math.round(r.width*d)),Hc=Math.max(1,Math.round(r.height*d));
   if(cv.width!==Wc||cv.height!==Hc){cv.width=Wc;cv.height=Hc;}

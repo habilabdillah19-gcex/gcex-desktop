@@ -6574,3 +6574,13 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Simbol tombol** (◧ ◨ ◐ ▶ ⛶ ⏸ ⏭ ×) di bilah alat dan dialog tampil benar. Di 0.1.1–0.1.3 simbol ini muncul sebagai kotak kosong karena egui 0.38 memindahkan fon simbol ke fitur terpisah; kini fon Hack, Noto Emoji dan ikon emoji ikut tertanam di `pso.exe` (tetap offline).
 - **Panel Properti** tidak lagi melebar sendiri saat membuka grup dengan satuan panjang (mis. *Ekonomi*: "USD/t per bench"); dulu panel melebar tiap bingkai sampai batas 620 px dan label di kiri terpotong. Satuan kini di kanan, isian mengisi sisa lebar.
 - Uji: `uji_ui.rs` `semua_glyph_tersedia` (setiap tampilan, dialog, bahasa EN dan layar lisensi dilukis tanpa glyph hilang) dan `panel_properti_tidak_melebar`; keduanya GAGAL di 0.1.3 dan LULUS di 0.1.4. Aplikasi Electron tidak berubah versi.
+
+## 385. Pit Shell Optimization 0.1.11 — jendela tampilan kosong saat mulai, hillshade topografi
+- Aplikasi dibuka tanpa block model sintetis bawaan: peta level, penampang dan 3D kosong sampai data dimuat dan optimasi dijalankan (juga setelah *Berkas > Proyek baru*). Untuk mencoba tanpa data, pilih *Sumber data > Model sintetis (fiktif)* lalu *Jalankan optimasi*, atau jalankan *Demo*.
+- Peta level menggambar topografi sebagai **hillshade** (cahaya dari barat laut, 45°): relief, lereng dan pit eksisting terlihat bertekstur seperti tampilan DTM. Warna lapisan (topografi, kedalaman shell, kadar) tetap, dikalikan kecerahan hillshade.
+- Perbaikan: tampilan 3D digambar ulang saat ukurannya berubah (sebelumnya gambar pertama setelah optimasi bisa sedikit terentang).
+- Uji: `prototipe-pso/uji_mulai_kosong.py` (dijalankan CI lewat `tools/uji/uji_regresi_pso.py`).
+
+## 386. Pit Shell Optimization NATIVE 0.1.5 — jendela tampilan kosong saat mulai, hillshade topografi
+- Sama dengan HTML 0.1.11: tanpa model sintetis saat dibuka / *Proyek baru*, jendela tampilan kosong (tanpa teks), dan hillshade topografi di peta level.
+- Uji: `uji_ui.rs` `tampilan_kosong_saat_mulai` (GAGAL di 0.1.4, LULUS di 0.1.5) dan `hillshade_topografi`.

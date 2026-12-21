@@ -204,3 +204,31 @@ fn panel_properti_tidak_melebar() {
     }
     for (g, l) in kiri { assert!(l >= 1480.0 - 340.0, "grup {g}: panel Properti melebar, tepi kiri {l} (bawaan 330 px)"); }
 }
+
+/// Saat aplikasi dibuka (dan Proyek baru) jendela tampilan kosong: tidak ada block model sintetis bawaan.
+#[test]
+fn tampilan_kosong_saat_mulai() {
+    let mut a = App::baru();
+    assert!(a.s.model.is_none(), "model bawaan dibangun saat mulai");
+    a.siapkan_model_awal();
+    assert!(a.s.model.is_some());
+    a.baru_proyek();
+    assert!(a.s.model.is_none(), "Proyek baru menyisakan model");
+}
+
+/// Hillshade topografi: lereng menghadap cahaya (barat laut) lebih terang dari datar, datar lebih terang dari lereng
+/// membelakangi cahaya (tenggara); tekstur peta tidak lagi rata per warna ketinggian.
+#[test]
+fn hillshade_topografi() {
+    use crate::ui_vp::hillshade;
+    let (az, alt) = (315f64.to_radians(), 45f64.to_radians());
+    let datar = hillshade(0.0, 0.0, az, alt);
+    let ke_bl = hillshade(0.5, -0.5, az, alt); // naik ke timur & turun ke utara = menghadap barat laut
+    let ke_tg = hillshade(-0.5, 0.5, az, alt);
+    assert!((datar - alt.sin()).abs() < 1e-9);
+    assert!(ke_bl > datar && datar > ke_tg, "{ke_bl} {datar} {ke_tg}");
+    // peta dilukis dengan tekstur hillshade tanpa galat
+    let mut a = App::baru(); a.siapkan_model_awal(); a.vp = Vp::Peta;
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1480.0, 900.0)).with_context_setup(crate::tema::pasang_fon).build_ui_state(|ui, app: &mut App| app.tampil(ui), a);
+    h.run_steps(3);
+}

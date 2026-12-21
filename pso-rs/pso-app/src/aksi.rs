@@ -96,7 +96,7 @@ impl App {
         self.s.reset();
         self.s.catat("Pit Shell Optimization siap.");
         self.path_proyek = None; self.digit = None; self.belum_simpan = false; self.grup = "Block model".into();
-        self.siapkan_model_awal();
+        self.s.model = None; self.cache3 = None; self.sesuaikan_posisi();
     }
     pub fn buka_proyek_dialog(&mut self) {
         let Some(p) = rfd::FileDialog::new().set_title(self.dwi("Buka proyek", "Open project")).add_filter("Pit Shell Optimization (.owproj)", &["owproj"]).pick_file() else { return };
