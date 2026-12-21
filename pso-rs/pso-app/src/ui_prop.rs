@@ -207,7 +207,7 @@ impl App {
         self.blok_data(ui, "Ekspor shell terpilih", |a, ui| {
             let w = ui.available_width();
             let tt: Vec<String> = ["Permukaan shell (STR + DTM Surpac)","Outline crest & lantai (STR)","Blok tergali (CSV)","Block model + shell (.mdl)","Ringkasan shell (CSV)"].iter().map(|x| a.t(x)).collect();
-            let mut b = |ui: &mut egui::Ui, i: usize| ui.add_enabled(ada, egui::Button::new(tt[i].as_str()).min_size(egui::vec2(w, 22.0))).clicked();
+            let b = |ui: &mut egui::Ui, i: usize| ui.add_enabled(ada, egui::Button::new(tt[i].as_str()).min_size(egui::vec2(w, 22.0))).clicked();
             if b(ui, 0) { a.e_str(); }
             if b(ui, 1) { a.e_outline(); }
             if b(ui, 2) { a.e_blok(); }

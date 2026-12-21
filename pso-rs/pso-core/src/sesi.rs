@@ -11,7 +11,7 @@ use crate::owproj::*;
 use crate::param::Param;
 use crate::skema::{self, Grup};
 use crate::strdtm::{read_dtm, read_str, Solid};
-use crate::tabel::{baca_csv, baca_tabel};
+use crate::tabel::baca_csv;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::path::Path;

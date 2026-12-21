@@ -124,7 +124,7 @@ pub fn model_dari_csv(p: &Nilai, baris: &[Vec<f64>], pk: &PetaKolom, wil: Option
         for i in 1..u.len() { let d = u[i] - u[i - 1]; if d > 1e-6 && d < m { m = d; } }
         (if m.is_finite() { m } else { def }, u[0], *u.last().unwrap())
     };
-    let ((mut dx, mut xa, mut xb), (mut dy, mut ya, mut yb), (mut dz, mut za, mut zb)) = (langkah(pk.x, p.f("dx")), langkah(pk.y, p.f("dy")), langkah(pk.z, p.f("dz")));
+    let ((dx, mut xa, mut xb), (dy, mut ya, mut yb), (dz, mut za, mut zb)) = (langkah(pk.x, p.f("dx")), langkah(pk.y, p.f("dy")), langkah(pk.z, p.f("dz")));
     let dim0 = [js_round((xb - xa) / dx) as i64 + 1, js_round((yb - ya) / dy) as i64 + 1, js_round((zb - za) / dz) as i64 + 1];
     let lengkapi = p.s("lengkapi") == "ya";
     if lengkapi {

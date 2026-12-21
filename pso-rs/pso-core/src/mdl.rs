@@ -314,7 +314,7 @@ pub fn mdl_ke_tabel(u: &[u8], nama_berkas: &str, mdl_maks: usize) -> Result<Tabe
         let vb = bx * by * bz;
         let mut idx: HashMap<i64, usize> = HashMap::new();
         let mut acc: Vec<(i64, f64, Vec<f64>)> = Vec::new();
-        let mut isi = |i: i64, j: i64, k: i64, w: f64, i0: usize, idx: &mut HashMap<i64, usize>, acc: &mut Vec<(i64, f64, Vec<f64>)>| {
+        let isi = |i: i64, j: i64, k: i64, w: f64, i0: usize, idx: &mut HashMap<i64, usize>, acc: &mut Vec<(i64, f64, Vec<f64>)>| {
             let key = i + ni * (j + nj * k);
             let ix = *idx.entry(key).or_insert_with(|| { acc.push((key, 0.0, vec![0.0; na])); acc.len() - 1 });
             acc[ix].1 += w;

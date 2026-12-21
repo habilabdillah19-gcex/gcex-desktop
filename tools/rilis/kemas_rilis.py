@@ -228,6 +228,7 @@ def main():
       + ([(D / "tutorial-ps" / "Pit_Studio_Tutorial_Penggunaan.pdf", "Tutorial/Pit_Studio_Tutorial_Penggunaan.pdf"),
           (D / "tutorial-ps" / "Tentang_Pit_Studio_for_Desktop.pdf", "Tentang/Tentang_Pit_Studio_for_Desktop.pdf")] if has_ps else [])
       + ([(D / "superpowers" / "specs" / "2026-12-11-pitshell-design.md", "Panduan_Teknis/Pit_Shell_Optimization_Desain.md")] if has_pso else [])
+      + ([(ROOT / "pso-rs" / "PANDUAN_PENGGUNAAN.md", "Tutorial/Pit_Shell_Optimization_Native_Panduan.md")] if (ROOT / "pso-rs" / "PANDUAN_PENGGUNAAN.md").exists() else [])
       + ([(D / "geo-pocket" / "Geo_Pocket.html", "Geo_Pocket/Geo_Pocket.html"),
           (D / "geo-pocket" / "Tentang_Geo_Pocket.pdf", "Tentang/Tentang_Geo_Pocket.pdf")] if (D / "geo-pocket" / "Geo_Pocket.html").exists() else []))
     # ---- 2 data latihan

@@ -70,7 +70,7 @@ impl App {
     }
 
     fn tekstur(&self, ctx: &egui::Context, nama: &str, kunci: u64, bangun: impl FnOnce() -> egui::ColorImage) -> egui::TextureHandle {
-        let id = egui::Id::new(("tex", nama));
+        let id = egui::Id::unique(("tex", nama));
         if let Some((k, t)) = ctx.data_mut(|d| d.get_temp::<(u64, egui::TextureHandle)>(id)) { if k == kunci { return t; } }
         let t = ctx.load_texture(nama, bangun(), egui::TextureOptions::NEAREST);
         ctx.data_mut(|d| d.insert_temp(id, (kunci, t.clone())));
@@ -85,7 +85,7 @@ impl App {
     fn peta(&mut self, ui: &mut egui::Ui, rect: Rect) {
         let k = self.kv();
         let Some(m) = self.s.model.clone() else { return self.teks_tengah(ui, rect, "Belum ada block model. Muat data lalu bangun model.") };
-        let resp = ui.interact(rect, egui::Id::new("peta"), Sense::click_and_drag());
+        let resp = ui.interact(rect, egui::Id::unique("peta"), Sense::click_and_drag());
         ui.painter().rect_filled(rect, 0.0, k.latar);
         let p = ui.painter().with_clip_rect(rect);
         let (lx, ly) = (m.nx as f64 * m.dx, m.ny as f64 * m.dy);
@@ -159,7 +159,7 @@ impl App {
         // crest shell & wilayah & sampel
         if let Some(sh) = hasil.as_ref().and_then(|h| h.k.shell.get(pil.max(0) as usize)) {
             let c_all = nx * ny;
-            let id = egui::Id::new("crest");
+            let id = egui::Id::unique("crest");
             let kk = (kunci, 1u8);
             let konts: std::sync::Arc<Vec<Vec<[f64; 2]>>> = match ui.ctx().data_mut(|d| d.get_temp::<((u64, u8), std::sync::Arc<Vec<Vec<[f64; 2]>>>)>(id)) {
                 Some((kc, v)) if kc == kk => v,
@@ -241,7 +241,7 @@ impl App {
     fn penampang(&mut self, ui: &mut egui::Ui, rect: Rect) {
         let k = self.kv();
         let Some(m) = self.s.model.clone() else { return self.teks_tengah(ui, rect, "Belum ada block model.") };
-        let resp = ui.interact(rect, egui::Id::new("pen"), Sense::click_and_drag());
+        let resp = ui.interact(rect, egui::Id::unique("pen"), Sense::click_and_drag());
         ui.painter().rect_filled(rect, 0.0, k.latar);
         let p = ui.painter().with_clip_rect(rect);
         let (n, dh, nz) = if self.arah_ew { (m.nx, m.dx, m.nz) } else { (m.ny, m.dy, m.nz) };

@@ -420,7 +420,7 @@ impl App {
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) { hn = true; }
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Plus) || i.consume_key(egui::Modifiers::NONE, egui::Key::Equals)) { lw = (lw * 2.0).min(8.0); }
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Minus)) { lw = (lw / 2.0).max(0.25); }
-        egui::Area::new(egui::Id::new("kartu_demo")).anchor(egui::Align2::CENTER_BOTTOM, [0.0, -36.0]).order(egui::Order::Foreground).show(ctx, |ui| {
+        egui::Area::new(egui::Id::unique("kartu_demo")).anchor(egui::Align2::CENTER_BOTTOM, [0.0, -36.0]).order(egui::Order::Foreground).show(ctx, |ui| {
             egui::Frame::popup(ui.style()).fill(w.kotak).stroke(egui::Stroke::new(1.5, w.aksen)).inner_margin(12).show(ui, |ui| {
                 ui.set_width(600.0);
                 ui.horizontal(|ui| {

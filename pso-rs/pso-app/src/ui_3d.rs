@@ -49,7 +49,7 @@ impl App {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         for id in ["wfGC", "wfEXP"] { if let Some(b) = self.s.berkas.get(id) { for f in &b.files { (id, &f.0, f.1.len()).hash(&mut h); } } }
         let kunci = h.finish();
-        let id = egui::Id::new("rusuk_wf");
+        let id = egui::Id::unique("rusuk_wf");
         if let Some((k, r)) = ctx.data_mut(|d| d.get_temp::<(u64, Rusuk)>(id)) { if k == kunci { return r; } }
         let mut gc = vec![]; let mut ex = vec![];
         for (j, s) in self.s.wireframe() { let r = rusuk_solid(&s.v, &s.t); if j == "GC" { gc.extend(r); } else { ex.extend(r); } }
@@ -63,7 +63,7 @@ impl App {
         let kv_ = self.kv();
         ui.painter().rect_filled(rect, 0.0, kv_.latar);
         let Some(m) = self.s.model.clone() else { ui.painter().text(rect.center(), Align2::CENTER_CENTER, self.t("Belum ada block model."), FontId::proportional(14.0), kv_.teks2); return };
-        let resp = ui.interact(rect, egui::Id::new("v3d"), Sense::click_and_drag());
+        let resp = ui.interact(rect, egui::Id::unique("v3d"), Sense::click_and_drag());
         if resp.dragged_by(egui::PointerButton::Primary) { let d = resp.drag_delta(); self.kam3.yaw -= d.x as f64 * 0.008; self.kam3.pitch = (self.kam3.pitch + d.y as f64 * 0.008).clamp(-1.5, 1.5); }
         let (lx, ly, lz) = (m.nx as f64 * m.dx, m.ny as f64 * m.dy, m.nz as f64 * m.dz);
         let ukuran = lx.max(ly).max(lz * self.vex3);

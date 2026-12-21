@@ -22,3 +22,5 @@ Menjalankan uji: `cd pso-rs && cargo test --release`. Kunci jawaban baru: `pytho
 
 Catatan teknis tahap 1a: Dinic memakai struktur graf/urutan busur identik dengan HTML (hasil bit-sama); trig/hypot Rust vs V8
 berbeda ≤ 1 ulp, aman karena kerucut lereng memakai toleransi 1e-6 (sama dengan HTML). Data golden ≈ 0,5 MB (`data/mesin/`).
+
+Panduan pengguna native: `PANDUAN_PENGGUNAAN.md` (ikut `_1_Dokumen.zip` di Release sebagai `Tutorial/Pit_Shell_Optimization_Native_Panduan.md`).

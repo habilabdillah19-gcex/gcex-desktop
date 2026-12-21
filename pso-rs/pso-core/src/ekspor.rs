@@ -99,7 +99,7 @@ pub fn kontur_biner(m: &Grid, v: &[u8]) -> Vec<Vec<[f64; 2]>> {
     let mut idmap: HashMap<Kunci, usize> = HashMap::new();
     let mut urut: Vec<Kunci> = Vec::new();
     let mut adj: Vec<Vec<usize>> = Vec::new();
-    let mut id = |k: Kunci, idmap: &mut HashMap<Kunci, usize>, urut: &mut Vec<Kunci>, adj: &mut Vec<Vec<usize>>| -> usize {
+    let id = |k: Kunci, idmap: &mut HashMap<Kunci, usize>, urut: &mut Vec<Kunci>, adj: &mut Vec<Vec<usize>>| -> usize {
         *idmap.entry(k).or_insert_with(|| { urut.push(k); adj.push(vec![]); urut.len() - 1 })
     };
     let mut tambah = |p: Kunci, q: Kunci| {

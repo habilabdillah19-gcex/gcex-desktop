@@ -37,7 +37,7 @@ impl App {
             p.text(Pos2::new(r.center().x, area.bottom() + 6.0), Align2::CENTER_TOP, self.t(&s.label), FontId::proportional(11.0), if sel { k.g_pilih } else { k.g_teks });
             p.text(Pos2::new(r.center().x, area.bottom() + 20.0), Align2::CENTER_TOP, fmt_id(s.st.nilai_dasar / 1e6, 1), FontId::proportional(10.0), k.g_nilai);
             let rr = Rect::from_min_max(Pos2::new(x0, area.top()), Pos2::new(x0 + bw, rect.bottom()));
-            let rsp = ui.interact(rr, egui::Id::new(("gs", i)), Sense::click());
+            let rsp = ui.interact(rr, egui::Id::unique(("gs", i)), Sense::click());
             if rsp.clicked() { klik = Some(i); }
             rsp.on_hover_text(format!("{}\nTotal {} kt · Ore {} kt\nSR {} · {} juta USD", self.t(&s.label), fmt_id(s.st.tot / 1e3, 0), fmt_id(s.st.ore / 1e3, 1), fmt_id(s.st.sr, 2), fmt_id(s.st.nilai_dasar / 1e6, 2)));
         }
