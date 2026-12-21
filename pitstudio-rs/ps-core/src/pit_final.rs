@@ -97,3 +97,48 @@ pub fn buat(pj: &Value) -> Result<PitFinal, String> {
     let prm = [h, k.num("pA"), k.num("pB"), k.num("pN")];
     Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis() })
 }
+
+/// Edit pit → Perdalam: pit lama (string `l`, mis. hasil Buat pit) diperdalam sampai RL `zt`; hasil dikemas seperti Buat pit
+/// (permukaan, garis potong, volume, mesh). Volume dari permukaan string akhir (surfOf + volOf seperti `ED.out`).
+pub fn perdalam(pj: &Value, l: &[Vec<[f64; 3]>], zt: f64) -> Result<(PitFinal, crate::desain::edit::HasilEdit), String> {
+    let t0 = std::time::Instant::now();
+    let k = Konteks::dari_pit(pj)?;
+    let e = crate::desain::edit::perdalam(pj, l, zt)?;
+    let isi = crate::proyek_pit::isi(pj);
+    let o = isi.o;
+    let mut topo_t: Vec<TinPit> = Vec::new();
+    for t in isi.topo.iter().filter(|t| t.tampil) {
+        topo_t.push(tin_pit::tin_from(&t.l, 0.0, false, o)?);
+    }
+    let topo_g: Vec<Grid> = topo_t.iter().map(|t| tin_pit::grid_of(t, None)).collect();
+    let ada_topo = !topo_g.is_empty();
+    let gref: Vec<&Grid> = topo_g.iter().collect();
+    let tz = |x: f64, y: f64| tin_pit::topo_z(&gref, x, y);
+    let surf = permukaan_pit::surf_of(e.s.iter().map(|q| (q.0.as_str(), q.2.as_slice())), &e.foot, 0.0, false, ada_topo, &tz, o)?;
+    let pss = k.num("pss");
+    let hl = |p: &[[f64; 3]]| desain::halus_day(p, pss);
+    let lk = Lingkungan { topo_z: if ada_topo { Some(&tz) } else { None }, potong: true, tutup: true, kait: true };
+    let day = ekspor_pit::day_of(&e.foot, &surf.g, o, &lk, Some(&hl));
+    let h = k.num("pH");
+    let vol = if ada_topo { permukaan_pit::vol_of(&e.foot, &surf.g, e.zmin, h, &tz, None) } else { Volume::default() };
+    let mesh_pit = permukaan_pit::potong_topo(&surf.tin, ada_topo, &tz);
+    let mesh_topo = topo_t.iter().map(|t| ekspor_pit::potong_topo_oleh_pit(t, &e.foot, &surf.g)).collect();
+    // bench (untuk panel): tiap RL crest string datar, tanpa poligon
+    let mut zc: Vec<f64> = e.s.iter().filter(|q| q.0 == "crest" || (q.0 == "old" && q.2.iter().all(|p| (p[2] - q.1).abs() < 0.25))).map(|q| q.1).collect();
+    zc.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    zc.dedup_by(|a, b| (*a - *b).abs() < 0.05);
+    let bench = zc.iter().filter(|&&z| z > e.zmin + 0.05).map(|&z| desain::Bench { zt: z - h, zc: z, berm: false, a: f64::NAN, toe: Vec::new(), crest: Vec::new() }).collect();
+    let hasil = desain::Hasil {
+        base_p: Vec::new(),
+        bench,
+        s: e.s.iter().map(|q| Str { t: q.0.clone(), z: q.1, pts: q.2.clone() }).collect(),
+        foot: e.foot.clone(),
+        warn: e.warn.clone(),
+        zmin: e.zmin,
+        surf: None,
+        smv: Vec::new(),
+        info: Vec::new(),
+    };
+    let prm = [h, k.num("pA"), k.num("pB"), k.num("pN")];
+    Ok((PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis() }, e))
+}

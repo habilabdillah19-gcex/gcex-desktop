@@ -1,0 +1,742 @@
+//! Edit pit jadi (tahap 8f) — port a6 Pit Studio HTML 0.1.39: `estOld` (perkiraan parameter pit lama), `edFloor`, `oldSec`,
+//! `rampMeasure` (ukur jalan lama: kemiringan, lebar, pola, arah turun), `cutBelow`, `runDeepen` (Perdalam: bench baru di bawah
+//! lantai lama; bila lantai baru tidak muat → pushback dinding lama sampai menyatu dengan desain lama; jalan meniru jalan lama).
+//! Pit lama = string `L` (hasil Desain baru / impor) dibaca `oldS`.
+
+use super::bangkit::{BenchK, Lantai, Mesin};
+use super::batas::{OldS, old_s};
+use super::jalan::{OpsiBs, Ramp, St};
+use super::klip::{self, c_area, c_clean, hypot, in_poly, ring_cum, ring_near};
+use super::string::{self, StrK};
+use super::{Konteks, Opsi, Poli};
+use crate::clipper::Paths;
+use std::rc::Rc;
+
+type P3 = [f64; 3];
+
+/// `median(a)` (urut naik, elemen ke-⌊n/2⌋)
+fn median(a: &[f64]) -> f64 {
+    if a.is_empty() {
+        return f64::NAN;
+    }
+    let mut v = a.to_vec();
+    v.sort_by(|x, y| x.partial_cmp(y).unwrap_or(std::cmp::Ordering::Equal));
+    v[v.len() >> 1]
+}
+
+#[derive(Clone, Debug)]
+pub struct Est {
+    pub h: f64,
+    pub a: f64,
+    pub b: f64,
+    pub n: f64,
+    pub berms: Vec<f64>,
+    pub zref: f64,
+}
+
+/// `estOld(S)`
+pub(crate) fn est_old(s: &[OldS]) -> Est {
+    let mut keys: Vec<f64> = Vec::new();
+    let mut by: Vec<Vec<&OldS>> = Vec::new();
+    for q in s.iter().filter(|q| q.flat && q.closed && q.area > 20.0) {
+        let k = klip::js_round(q.z * 10.0) / 10.0;
+        match keys.iter().position(|&x| x == k) {
+            Some(i) => by[i].push(q),
+            None => {
+                keys.push(k);
+                by.push(vec![q]);
+            }
+        }
+    }
+    let mut lv = keys.clone();
+    lv.sort_by(|x, y| x.partial_cmp(y).unwrap());
+    let g = |z: f64| -> Vec<&OldS> { by[keys.iter().position(|&x| x == z).unwrap()].clone() };
+    let mut dz = Vec::new();
+    for i in 1..lv.len() {
+        dz.push(crate::js::to_fixed(lv[i] - lv[i - 1], 2).parse::<f64>().unwrap());
+    }
+    let h = median(&dz.iter().copied().filter(|&d| d > 1.0).collect::<Vec<_>>());
+    let ring = |q: &OldS| -> Vec<[f64; 2]> { q.pts.iter().map(|p| [p[0], p[1]]).collect() };
+    let (mut berms, mut bw) = (Vec::new(), Vec::new());
+    for &z in &lv {
+        let mut gg = g(z);
+        if gg.len() < 2 {
+            continue;
+        }
+        gg.sort_by(|a, b| a.area.partial_cmp(&b.area).unwrap());
+        let (sm, bg) = (gg[0], gg[gg.len() - 1]);
+        if bg.area - sm.area < 20.0 {
+            continue;
+        }
+        berms.push(z);
+        let r = ring(bg);
+        let c = ring_cum(&r);
+        let ds: Vec<f64> = sm.pts.iter().step_by(3).map(|p| ring_near(&r, &c, [p[0], p[1]]).1).collect();
+        bw.push(median(&ds));
+    }
+    let mut fa = Vec::new();
+    for i in 1..lv.len() {
+        let mut lo = g(lv[i - 1]);
+        let mut hi = g(lv[i]);
+        hi.sort_by(|a, b| a.area.partial_cmp(&b.area).unwrap());
+        lo.sort_by(|a, b| b.area.partial_cmp(&a.area).unwrap());
+        let (cr, to) = (hi[0], lo[0]);
+        let r = ring(to);
+        let c = ring_cum(&r);
+        let ds: Vec<f64> = cr.pts.iter().step_by(4).map(|p| ring_near(&r, &c, [p[0], p[1]]).1).collect();
+        let a = median(&ds);
+        if a > 0.05 {
+            fa.push(crate::jsmath::atan2(lv[i] - lv[i - 1], a) * 180.0 / std::f64::consts::PI);
+        }
+    }
+    let bd: Vec<f64> = (1..berms.len()).map(|i| berms[i] - berms[i - 1]).collect();
+    let n = if h.is_finite() && !bd.is_empty() { 1f64.max(klip::js_round(median(&bd) / h)) } else { f64::NAN };
+    let zref = if !berms.is_empty() {
+        berms[0]
+    } else if !lv.is_empty() {
+        lv[0]
+    } else {
+        f64::NAN
+    };
+    Est { h, a: median(&fa), b: median(&bw), n, berms, zref }
+}
+
+/// `edFloor()`: string datar tertutup murni terendah
+pub(crate) fn ed_floor(s: &[OldS]) -> Option<(f64, Vec<usize>)> {
+    let mut zf = 1e9f64;
+    for q in s {
+        if q.flat && q.closed && q.pure {
+            zf = zf.min(q.z);
+        }
+    }
+    if zf > 1e8 {
+        return None;
+    }
+    Some((zf, (0..s.len()).filter(|&i| s[i].flat && s[i].closed && s[i].pure && (s[i].z - zf).abs() < 0.05).collect()))
+}
+
+/// `cutBelow(s,z)`: potong string di bawah RL z (titik potong diinterpolasi)
+pub(crate) fn cut_below(pts: &[P3], z: f64) -> Vec<Vec<P3>> {
+    let mut out = Vec::new();
+    let mut cur: Vec<P3> = Vec::new();
+    for i in 0..pts.len() {
+        let p = pts[i];
+        if p[2] >= z - 0.01 {
+            if cur.is_empty() && i > 0 {
+                let a = pts[i - 1];
+                if a[2] < z {
+                    let t = (z - a[2]) / (p[2] - a[2]);
+                    cur.push([a[0] + (p[0] - a[0]) * t, a[1] + (p[1] - a[1]) * t, z]);
+                }
+            }
+            cur.push(p);
+        } else if !cur.is_empty() {
+            let a = pts[i - 1];
+            let t = (z - a[2]) / (p[2] - a[2]);
+            cur.push([a[0] + (p[0] - a[0]) * t, a[1] + (p[1] - a[1]) * t, z]);
+            if cur.len() > 1 {
+                out.push(std::mem::take(&mut cur));
+            }
+            cur.clear();
+        }
+    }
+    if cur.len() > 1 {
+        out.push(cur);
+    }
+    out
+}
+
+/// hasil `rampMeasure`
+#[derive(Clone, Debug)]
+pub struct Ukur {
+    pub g: f64,
+    pub w: f64,
+    pub mode: &'static str,
+    pub v: [f64; 2],
+}
+
+/// `rampMeasure(sel, au)` dengan sel = {z, pts: []} (bukan anggota S)
+pub(crate) fn ramp_measure(s: &[OldS], z: f64, au: [f64; 2]) -> Option<Ukur> {
+    let mut e_l: Vec<&Vec<P3>> = Vec::new();
+    for q in s {
+        if q.pure || q.closed {
+            continue;
+        }
+        let pts: Vec<&P3> = q.pts.iter().filter(|p| p[2] <= z + 0.05).collect();
+        if pts.len() < 3 {
+            continue;
+        }
+        let mut near = 1e9f64;
+        for p in &pts {
+            near = near.min(hypot(p[0] - au[0], p[1] - au[1]));
+        }
+        if near > 40.0 {
+            continue;
+        }
+        e_l.push(&q.pts);
+    }
+    if e_l.is_empty() {
+        return None;
+    }
+    let pcs: Vec<Vec<P3>> = s
+        .iter()
+        .filter(|q| !q.pure && !q.closed && q.pts.len() > 1)
+        .map(|q| {
+            let mut p = q.pts.clone();
+            if p[0][2] < p[p.len() - 1][2] {
+                p.reverse();
+            }
+            p
+        })
+        .filter(|p| p[0][2] <= z + 0.05)
+        .collect();
+    let mut e = e_l[0].clone();
+    if e[0][2] < e[e.len() - 1][2] {
+        e.reverse();
+    }
+    let mut used = vec![false; pcs.len()];
+    let mut guard = 0;
+    loop {
+        guard += 1;
+        if guard > 200 {
+            break;
+        }
+        let end = e[e.len() - 1];
+        let (mut bi, mut bd) = (usize::MAX, 8.0);
+        for (i, p) in pcs.iter().enumerate() {
+            if used[i] {
+                continue;
+            }
+            let d = hypot(p[0][0] - end[0], p[0][1] - end[1]) + (p[0][2] - end[2]).abs() * 2.0;
+            if d < bd && p[0][2] <= end[2] + 0.1 {
+                bd = d;
+                bi = i;
+            }
+        }
+        if bi == usize::MAX {
+            break;
+        }
+        used[bi] = true;
+        e.extend_from_slice(&pcs[bi][1..]);
+    }
+    guard = 0;
+    loop {
+        guard += 1;
+        if guard > 200 {
+            break;
+        }
+        let st0 = e[0];
+        let (mut bi, mut bd) = (usize::MAX, 8.0);
+        for (i, p) in pcs.iter().enumerate() {
+            if used[i] {
+                continue;
+            }
+            let q = p[p.len() - 1];
+            let d = hypot(q[0] - st0[0], q[1] - st0[1]) + (q[2] - st0[2]).abs() * 2.0;
+            if d < bd && q[2] >= st0[2] - 0.1 {
+                bd = d;
+                bi = i;
+            }
+        }
+        if bi == usize::MAX {
+            break;
+        }
+        used[bi] = true;
+        let mut n = pcs[bi][..pcs[bi].len() - 1].to_vec();
+        n.extend_from_slice(&e);
+        e = n;
+    }
+    // (h, l, flat)
+    let mut hd: Vec<(f64, f64, bool)> = Vec::new();
+    for i in 1..e.len() {
+        let (a, b) = (e[i - 1], e[i]);
+        let l = hypot(b[0] - a[0], b[1] - a[1]);
+        if l < 0.3 {
+            continue;
+        }
+        hd.push((crate::jsmath::atan2(b[1] - a[1], b[0] - a[0]), l, (b[2] - a[2]).abs() < 0.02 * l));
+    }
+    let sl: Vec<&(f64, f64, bool)> = hd.iter().filter(|x| !x.2).collect();
+    let (mut sl_l, mut slz) = (0.0, 0.0);
+    for i in 1..e.len() {
+        let (a, b) = (e[i - 1], e[i]);
+        let l = hypot(b[0] - a[0], b[1] - a[1]);
+        let d = (b[2] - a[2]).abs();
+        if d > 0.02 * l {
+            sl_l += l;
+            slz += d;
+        }
+    }
+    let g = if sl_l > 5.0 { slz / sl_l } else { f64::NAN };
+    let mut w = f64::NAN;
+    if e_l.len() > 1 {
+        let mut ds = Vec::new();
+        for p in e_l[1] {
+            let mut m = 1e9f64;
+            for i in 1..e.len() {
+                let (a, b) = (e[i - 1], e[i]);
+                let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+                let l2 = dx * dx + dy * dy;
+                let l2 = if l2 == 0.0 { 1e-9 } else { l2 };
+                let t = 0f64.max(1f64.min(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2));
+                m = m.min(hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t));
+            }
+            ds.push(m);
+        }
+        ds.sort_by(|x, y| x.partial_cmp(y).unwrap());
+        w = ds[ds.len() >> 1];
+    }
+    let (mut g2, mut w2) = (f64::NAN, f64::NAN);
+    {
+        let mut gs = Vec::new();
+        for q in &pcs {
+            let mut l = 0.0;
+            for i in 1..q.len() {
+                l += hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]);
+            }
+            let d = q[0][2] - q[q.len() - 1][2];
+            if l > 8.0 && d > 0.5 {
+                gs.push(d / l);
+            }
+        }
+        if !gs.is_empty() {
+            gs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            g2 = gs[gs.len() >> 1];
+        }
+        let mut ws = Vec::new();
+        for (i, q) in pcs.iter().enumerate() {
+            if q[0][2] - q[q.len() - 1][2] < 0.5 {
+                continue;
+            }
+            let st = 1usize.max(q.len() / 12);
+            let mut k = 0;
+            while k < q.len() {
+                let a = q[k];
+                let mut m = 1e9f64;
+                for (j, r) in pcs.iter().enumerate() {
+                    if j == i {
+                        continue;
+                    }
+                    for t in 1..r.len() {
+                        let (b0, b1) = (r[t - 1], r[t]);
+                        if b0[2].min(b1[2]) > a[2] + 0.4 || b0[2].max(b1[2]) < a[2] - 0.4 {
+                            continue;
+                        }
+                        let dz = b1[2] - b0[2];
+                        let u = if dz.abs() > 1e-6 { 0f64.max(1f64.min((a[2] - b0[2]) / dz)) } else { 0.5 };
+                        let x = b0[0] + (b1[0] - b0[0]) * u;
+                        let y = b0[1] + (b1[1] - b0[1]) * u;
+                        let d = hypot(x - a[0], y - a[1]);
+                        if d > 2.0 && d < m {
+                            m = d;
+                        }
+                    }
+                }
+                if m < 60.0 {
+                    ws.push(m);
+                }
+                k += st;
+            }
+        }
+        if ws.len() > 3 {
+            ws.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            w2 = ws[ws.len() >> 1];
+        }
+    }
+    let pi = std::f64::consts::PI;
+    let (mut rev, mut turn) = (false, 0.0);
+    for i in 1..sl.len() {
+        let mut d = sl[i].0 - sl[i - 1].0;
+        while d > pi {
+            d -= 2.0 * pi;
+        }
+        while d < -pi {
+            d += 2.0 * pi;
+        }
+        if d.abs() > 2.2 {
+            rev = true;
+        }
+        turn += d;
+    }
+    let mode = if rev {
+        "zig"
+    } else if turn.abs() > 1.6 {
+        "spiral"
+    } else {
+        "free"
+    };
+    let v = {
+        let (mut bi, mut bd) = (0usize, 1e9f64);
+        for (i, p) in e.iter().enumerate() {
+            let d = hypot(p[0] - au[0], p[1] - au[1]);
+            if d < bd {
+                bd = d;
+                bi = i;
+            }
+        }
+        let a = e[bi.saturating_sub(2)];
+        let b = e[(e.len() - 1).min(bi + 2)];
+        let (mut dx, mut dy) = (b[0] - a[0], b[1] - a[1]);
+        if b[2] > a[2] {
+            dx = -dx;
+            dy = -dy;
+        }
+        let l = hypot(dx, dy);
+        let l = if l == 0.0 || l.is_nan() { 1.0 } else { l };
+        [dx / l, dy / l]
+    };
+    Some(Ukur { g: if g2.is_finite() { g2 } else { g }, w: if w2.is_finite() { w2 } else { w }, mode, v })
+}
+
+/// hasil Perdalam
+pub struct HasilEdit {
+    pub s: Vec<(String, f64, Vec<P3>)>,
+    pub foot: Vec<Vec<[f64; 2]>>,
+    pub zmin: f64,
+    pub n: usize,
+    pub n_baru: usize,
+    pub up: usize,
+    pub delta: f64,
+    pub zstop: f64,
+    pub ms: Option<Ukur>,
+    pub mode: String,
+    pub rp: (f64, f64),
+    pub warn: Vec<String>,
+    pub est: Est,
+    /// panjang jalan baru (m)
+    pub rl: f64,
+}
+
+impl<'a> Mesin<'a> {
+    /// `oldSec(S,z,kind)`
+    fn old_sec(&self, s: &[OldS], z: f64, toe: bool) -> Paths {
+        let kl = &self.kl;
+        let l: Vec<&OldS> = s.iter().filter(|q| q.flat && q.pure && q.closed && (q.z - z).abs() < 0.05).collect();
+        let (mut t, mut cc): (Paths, Paths) = (Vec::new(), Vec::new());
+        for q in &l {
+            let p = c_clean(&kl.simplify(&vec![kl.to_c(&q.pts[..q.pts.len() - 1])]), 0.0);
+            let inner = l.iter().any(|r| !std::ptr::eq(*r, *q) && r.area < q.area - 5.0 && in_poly([r.pts[0][0], r.pts[0][1]], &q.pts));
+            if inner {
+                t = if t.is_empty() { p } else { kl.c_union(&t, &p) };
+            } else {
+                cc = if cc.is_empty() { p } else { kl.c_union(&cc, &p) };
+            }
+        }
+        if t.is_empty() {
+            t = cc.clone();
+        }
+        if cc.is_empty() {
+            cc = t.clone();
+        }
+        if toe { t } else { cc }
+    }
+
+    /// `runDeepen(f, zt)` tanpa poligon sump (`ED.dzone`)
+    fn run_deepen(&self, s: &[OldS], zref: f64, zt: f64) -> Result<HasilEdit, String> {
+        let kl = &self.kl;
+        let (z, fl) = ed_floor(s).ok_or("Lantai pit tidak ditemukan (string datar tertutup terendah).")?;
+        if !zt.is_finite() || zt >= z - 0.5 {
+            return Err(format!("RL lantai baru harus lebih rendah dari RL {}.", klip::f1(z)));
+        }
+        let mut c: Paths = Vec::new();
+        for &i in &fl {
+            let q = &s[i];
+            let p = c_clean(&kl.simplify(&vec![kl.to_c(&q.pts[..q.pts.len() - 1])]), 0.0);
+            c = if c.is_empty() { p } else { kl.c_union(&c, &p) };
+        }
+        let p0 = self.prm_at(z - 0.01);
+        let n = ((z - zt) / p0.h - 1e-6).ceil();
+        let f = self.pn_f();
+        let rpw = self.ramp_wg().0;
+        let want_r = true;
+        let need = f + 2.0 * n * p0.a + if want_r { rpw } else { 0.0 } + (n / 1f64.max(p0.n)).floor() * 2.0 * p0.b;
+        let wd = kl.c_width(&c);
+        let delta = 0f64.max((need - wd) / 2.0);
+        let cn: Paths = if delta > 0.05 { kl.c_off(&c, delta) } else { c.clone() };
+        let cn_p: Poli = Rc::new(cn.clone());
+        let mut up_b: Vec<BenchK> = Vec::new();
+        let mut zstop = z;
+        // ujung bawah jalan lama
+        let mut best: Option<P3> = None;
+        for q in s {
+            if q.pure || q.closed {
+                continue;
+            }
+            for p in &q.pts {
+                if (p[2] - z).abs() < 2.0 && best.is_none_or(|b| p[2] < b[2]) {
+                    best = Some(*p);
+                }
+            }
+        }
+        let (mut w, mut g) = self.ramp_wg();
+        let mut mode: Option<&'static str> = None;
+        let mut v: Option<[f64; 2]> = None;
+        let mut ms = None;
+        if let Some(b) = best {
+            ms = ramp_measure(s, z + 80.0, [b[0], b[1]]);
+            if let Some(m) = &ms {
+                if m.g.is_finite() && m.g > 0.02 && m.g < 0.3 {
+                    g = m.g;
+                }
+                if m.w.is_finite() && m.w > 4.0 && m.w < 40.0 {
+                    w = m.w;
+                }
+                mode = Some(m.mode);
+                v = Some(m.v);
+            }
+        }
+        self.rp_o.set(Some((w, g)));
+        *self.mode_o.borrow_mut() = Some(mode.unwrap_or(self.k.rpat.as_str()).to_string());
+        let mk = |pt: [f64; 2], vv: [f64; 2], zs: f64| -> Ramp {
+            let (p, d) = self.dir_from_vec(&cn, pt, vv);
+            let mut r = Ramp::baru("A");
+            r.ai = 0;
+            r.pt = Some(p);
+            r.strike = Some(vv);
+            r.dir = d;
+            r.sb_end = false;
+            r.on = true;
+            r.first = Some(false);
+            if mode == Some("free") {
+                r.free = true;
+                r.p0 = Some(p);
+                r.v = Some(vv);
+                r.zs = zs;
+            }
+            r
+        };
+        let hasil = (|| -> Result<HasilEdit, String> {
+            if delta > 0.05 {
+                let mut st = St { up: true, p: cn_p.clone(), z, k: None, fc: None };
+                let mut rr: Vec<Ramp> = match (best, v) {
+                    (Some(b), Some(vv)) => vec![mk([b[0], b[1]], [-vv[0], -vv[1]], z)],
+                    _ => Vec::new(),
+                };
+                let o = OpsiBs { zref, zmax: f64::NAN, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None, proj: None };
+                for _ in 0..120 {
+                    let r = self.bench_step_j(&st, &rr, &o)?;
+                    if r.stop.is_some() {
+                        break;
+                    }
+                    let Some(mut bench) = r.bench else { break };
+                    let zc = bench.zc;
+                    let oc = self.old_sec(s, zc, false);
+                    let cr: Paths = if !oc.is_empty() { kl.c_union(&bench.crest, &oc) } else { (*bench.crest).clone() };
+                    let a0: f64 = cr.iter().map(|q| c_area(q).abs()).sum();
+                    let a1: f64 = oc.iter().map(|q| c_area(q).abs()).sum();
+                    bench.crest = Rc::new(cr.clone());
+                    up_b.push(bench);
+                    zstop = zc;
+                    if !oc.is_empty() && a0 - a1 < 3.0 {
+                        break;
+                    }
+                    if oc.is_empty() && self.crest_out(&cr, zc) {
+                        break;
+                    }
+                    let ot = self.old_sec(s, zc, true);
+                    let Some(nx) = r.next else { break };
+                    let mut nt: Paths = (*nx.p).clone();
+                    if !ot.is_empty() {
+                        nt = kl.c_union(&nt, &ot);
+                    }
+                    st = St { up: true, p: Rc::new(nt), z: zc, k: None, fc: None };
+                    rr = r.ramps;
+                }
+            }
+            let ramps: Vec<Ramp> = match (want_r, best, v) {
+                (true, Some(b), Some(vv)) => vec![mk([b[0], b[1]], vv, z)],
+                _ => Vec::new(),
+            };
+            let o = OpsiBs { zref, zmax: f64::NAN, zmin: zt, clamp: None, inward: false, no_k: false, fin: None, proj: None };
+            // roundRoad: meneruskan jalan lama → bentuk tikungan bulat (RDTMP) tanpa pembanding a92
+            let k0 = self.rdtmp.get();
+            self.rdtmp.set(true);
+            let d = self.gen_down_dn(cn_p.clone(), z, ramps.clone(), &o, &mut |_, _, _| {});
+            self.rdtmp.set(k0);
+            let d = d?;
+            let mut b: Vec<BenchK> = d.b.clone();
+            b.reverse();
+            if b.is_empty() {
+                return Err(d.warn.first().cloned().unwrap_or_else(|| "tidak ada bench yang bisa dibuat".into()));
+            }
+            let floors: Vec<Lantai> = d.floor.iter().map(|(z, p)| Lantai { z: *z, p: p.clone() }).collect();
+            let mut ns: Vec<StrK> = string::bench_strings(self, &mut b, &floors);
+            if !up_b.is_empty() {
+                let us = string::bench_strings(self, &mut up_b, &[]);
+                ns.extend(us.into_iter().filter(|q| !(q.t == "toe" && (q.z - z).abs() < 0.01)));
+            }
+            // string lama: buang lantai lama & string datar di zona pushback; jalan lama di zona pushback dipotong
+            let mut keep: Vec<StrK> = Vec::new();
+            for (i, q) in s.iter().enumerate() {
+                if fl.contains(&i) {
+                    continue;
+                }
+                if q.flat && q.pure {
+                    if !up_b.is_empty() && q.z < zstop - 0.05 {
+                        continue;
+                    }
+                    if !up_b.is_empty() && (q.z - zstop).abs() < 0.05 {
+                        let crs = &up_b[up_b.len() - 1].crest;
+                        let inside = q.pts.iter().all(|p| crs.iter().any(|r| in_poly([p[0], p[1]], &kl.ring_of(r))));
+                        if inside && q.area < 1e9 {
+                            continue;
+                        }
+                    }
+                    keep.push(old_k(q));
+                } else if !up_b.is_empty() {
+                    for p in cut_below(&q.pts, zstop) {
+                        let mut k = StrK::new("old", q.z, p);
+                        k.old_flat = Some(false);
+                        k.old_closed = false;
+                        keep.push(k);
+                    }
+                } else {
+                    keep.push(old_k(q));
+                }
+            }
+            let mut all = keep;
+            all.extend(ns.iter().cloned());
+            let fs: Vec<StrK> = all.iter().filter(|q| q.t != "old" || q.old_closed).cloned().collect();
+            let foot = self.foot_of_old(&fs)?;
+            let mut zmin = 1e9f64;
+            for q in &ns {
+                for p in &q.pts {
+                    zmin = zmin.min(p[2]);
+                }
+            }
+            let mut rl = 0.0;
+            for bb in &b {
+                for r in &bb.roads {
+                    for i in 1..r.inn.len() {
+                        rl += hypot(r.inn[i][0] - r.inn[i - 1][0], r.inn[i][1] - r.inn[i - 1][1]);
+                    }
+                }
+            }
+            Ok(HasilEdit {
+                s: all.iter().map(|q| (q.t.to_string(), q.z, q.pts.clone())).collect(),
+                foot,
+                zmin,
+                n: b.len() + up_b.len(),
+                n_baru: b.len(),
+                up: up_b.len(),
+                delta,
+                zstop,
+                ms: ms.clone(),
+                mode: mode.unwrap_or("").to_string(),
+                rp: (w, g),
+                warn: d.warn.clone(),
+                est: est_old(s),
+                rl,
+            })
+        })();
+        self.rp_o.set(None);
+        *self.mode_o.borrow_mut() = None;
+        hasil
+    }
+}
+
+fn old_k(q: &OldS) -> StrK {
+    let mut k = StrK::new("old", q.z, q.pts.clone());
+    k.old_flat = Some(q.flat);
+    k.old_closed = q.closed;
+    k
+}
+
+/// Perdalam pit lama `l` (string 3D) sampai RL `zt`, parameter & topografi dari project `pj`.
+pub fn perdalam(pj: &serde_json::Value, l: &[Vec<P3>], zt: f64) -> Result<HasilEdit, String> {
+    let k = Konteks::dari_pit(pj)?;
+    let op = Opsi::default();
+    let m = Mesin::new(&k, &op);
+    let s = old_s(l);
+    let est = est_old(&s);
+    m.run_deepen(&s, est.zref, zt)
+}
+
+/// Uji paritas: S (oldS) dan estOld dari L.
+pub fn uji_old(l: &[Vec<P3>]) -> (Vec<(f64, bool, bool, bool, f64, Vec<P3>)>, Est) {
+    let s = old_s(l);
+    let e = est_old(&s);
+    (s.into_iter().map(|q| (q.z, q.flat, q.pure, q.closed, q.area, q.pts)).collect(), e)
+}
+
+/// Uji paritas: rampMeasure di ujung bawah jalan lama dekat lantai.
+pub fn uji_ukur(l: &[Vec<P3>]) -> Option<Ukur> {
+    let s = old_s(l);
+    let (z, _) = ed_floor(&s)?;
+    let mut best: Option<P3> = None;
+    for q in &s {
+        if q.pure || q.closed {
+            continue;
+        }
+        for p in &q.pts {
+            if (p[2] - z).abs() < 2.0 && best.is_none_or(|b| p[2] < b[2]) {
+                best = Some(*p);
+            }
+        }
+    }
+    let b = best?;
+    ramp_measure(&s, z + 80.0, [b[0], b[1]])
+}
+
+
+impl<'a> Mesin<'a> {
+    /// `footOf(S)` a5 lengkap untuk string `old`: cincin tertutup crest/toe/floor/old, ktFootRings (a92; belum diport → galat
+    /// bila ada kandidatnya), koridor 6 m tepi jalan lama terbuka + potongan berbentuk U (≤ 25 m antar ujung)
+    pub(crate) fn foot_of_old(&self, s: &[StrK]) -> Result<Vec<Vec<[f64; 2]>>, String> {
+        let kl = &self.kl;
+        let mut u: Paths = Vec::new();
+        for q in s {
+            if !matches!(q.t, "crest" | "toe" | "floor" | "old") || q.pts.len() < 4 {
+                continue;
+            }
+            let (a, b) = (q.pts[0], q.pts[q.pts.len() - 1]);
+            if hypot(a[0] - b[0], a[1] - b[1]) > 0.5 {
+                continue;
+            }
+            let c = vec![kl.to_c(&q.pts)];
+            u = if !u.is_empty() { kl.c_union(&u, &c) } else { c_clean(&kl.simplify(&c), 0.0) };
+        }
+        if self.ada_topo() {
+            for q in s {
+                if q.t != "old" || q.old_flat != Some(true) || q.pts.len() < 3 {
+                    continue;
+                }
+                let (a, b) = (q.pts[0], q.pts[q.pts.len() - 1]);
+                if hypot(a[0] - b[0], a[1] - b[1]) <= 0.5 {
+                    continue;
+                }
+                let l: f64 = (1..q.pts.len()).map(|i| hypot(q.pts[i][0] - q.pts[i - 1][0], q.pts[i][1] - q.pts[i - 1][1])).sum();
+                if l >= 8.0 {
+                    return Err("belum diport: tapak string bench terbuka (ktFootRings a92)".into());
+                }
+            }
+        }
+        if !u.is_empty() {
+            for q in s {
+                if q.t != "old" || q.old_flat != Some(false) || q.pts.len() < 2 {
+                    continue;
+                }
+                let (a, b) = (q.pts[0], q.pts[q.pts.len() - 1]);
+                let d = hypot(a[0] - b[0], a[1] - b[1]);
+                if d <= 0.5 {
+                    continue;
+                }
+                let p2: Vec<[f64; 2]> = q.pts.iter().map(|p| [p[0], p[1]]).collect();
+                let k0 = kl.cor.get();
+                kl.cor.set(klip::Sudut::Miter);
+                let qq = kl.c_line_buf(&p2, 6.0);
+                kl.cor.set(k0);
+                if !qq.is_empty() {
+                    u = kl.c_union(&u, &qq);
+                }
+                if q.pts.len() >= 4 && d <= 25.0 {
+                    let p2c = c_clean(&kl.simplify(&vec![kl.to_c(&p2)]), 20.0);
+                    if !p2c.is_empty() {
+                        u = kl.c_union(&u, &p2c);
+                    }
+                }
+            }
+        }
+        Ok(u.iter().map(|r| kl.ring_of(r)).collect())
+    }
+}

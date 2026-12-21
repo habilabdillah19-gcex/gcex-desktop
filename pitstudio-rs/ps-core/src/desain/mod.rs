@@ -30,6 +30,7 @@ pub mod klip;
 mod string;
 mod topo;
 pub mod sahkan;
+pub mod edit;
 pub use halus::halus_day;
 
 pub use klip::{CS, Sudut};

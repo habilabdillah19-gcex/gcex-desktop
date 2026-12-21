@@ -105,6 +105,9 @@ pub(crate) struct Mesin<'a> {
     pub cek_putus: std::cell::Cell<usize>,
     /// jalan melompat pertama (`zj[0]`: d, z, z2) dan lipatan pertama (`foldCount[0]`: z0, z1, a, c) showResult terakhir
     pub cek_j: RefCell<(Option<[f64; 3]>, Option<[f64; 4]>)>,
+    /// `o.rp` / `o.mode` benchStep · downRamp (Edit pit meniru jalan lama: rampMeasure); None = `RAMP()` / `rpat()`
+    pub rp_o: std::cell::Cell<Option<(f64, f64)>>,
+    pub mode_o: RefCell<Option<String>>,
 }
 
 impl<'a> Mesin<'a> {
@@ -125,6 +128,8 @@ impl<'a> Mesin<'a> {
             cek_vol: std::cell::Cell::new(f64::NAN),
             cek_putus: std::cell::Cell::new(0),
             cek_j: RefCell::new((None, None)),
+            rp_o: std::cell::Cell::new(None),
+            mode_o: RefCell::new(None),
         }
     }
     pub fn ada_topo(&self) -> bool {

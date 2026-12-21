@@ -69,7 +69,7 @@ pub struct Ramp {
 }
 
 impl Ramp {
-    fn baru(nm: &str) -> Ramp {
+    pub(crate) fn baru(nm: &str) -> Ramp {
         Ramp {
             ai: 0,
             ex: 0,
@@ -301,6 +301,10 @@ impl<'a> Mesin<'a> {
     pub(crate) fn ramp_wg(&self) -> (f64, f64) {
         (or(self.k.num("rW"), 12.0), jmax(0.02, or(self.k.num("rG"), 10.0) / 100.0))
     }
+    /// `rp = o.rp || RAMP()` (benchStep / downRamp / a19)
+    pub(crate) fn ramp_o(&self) -> (f64, f64) {
+        self.rp_o.get().unwrap_or_else(|| self.ramp_wg())
+    }
     /// `rRad()`
     fn r_rad(&self) -> f64 {
         jmax(3.0, or(self.k.num("rR"), self.ramp_wg().0))
@@ -431,7 +435,7 @@ impl<'a> Mesin<'a> {
     pub(crate) fn down_ramp(&self, p_st: &Paths, rm0: &Ramp, p: &Prm, zig0: bool, z: f64, z0: f64, up: bool, oo: Option<(f64, bool)>) -> Result<HasilDr, String> {
         let mut out = HasilDr { add: Vec::new(), roads: Vec::new(), warn: Vec::new(), rm: rm0.clone() };
         let (h, a) = (p.h, p.a);
-        let (w, g) = self.ramp_wg();
+        let (w, g) = self.ramp_o();
         let sg = if up { 1.0 } else { -1.0 };
         let rm_in = rm0;
         let mut lr0 = h / g;
@@ -1368,7 +1372,7 @@ impl<'a> Mesin<'a> {
         ring_at(&r.r, &r.c, r.s).0
     }
     /// `dirFromVec(P,pt,v)` → (titik, arah)
-    fn dir_from_vec(&self, p: &Paths, pt: P2, v: P2) -> (P2, f64) {
+    pub(crate) fn dir_from_vec(&self, p: &Paths, pt: P2, v: P2) -> (P2, f64) {
         let Some(r) = self.ring_for(p, pt) else { return (pt, self.k.rdir) };
         let t = tan_at(&r.r, &r.c, r.s, 0.0);
         (ring_at(&r.r, &r.c, r.s).0, if t[0] * v[0] + t[1] * v[1] >= 0.0 { 1.0 } else { -1.0 })
@@ -1472,7 +1476,7 @@ impl<'a> Mesin<'a> {
         if !st.up || r.ramps.len() < 2 {
             return Ok(r);
         }
-        let w = or(self.ramp_wg().0, 12.0);
+        let w = or(self.ramp_o().0, 12.0);
         // daftar `act` memakai objek sebelum diubah (A/B dari r.ramps saat itu)
         let act: Vec<(usize, Ramp)> = r.ramps.iter().enumerate().filter(|(_, m)| m.on && m.act && !m.ended && !m.done && m.pt.is_some()).map(|(i, m)| (i, m.clone())).collect();
         for a in 0..act.len() {
@@ -1500,7 +1504,7 @@ impl<'a> Mesin<'a> {
     /// badan jalan mencapai topografi (`__NOFREEX` tidak di-set). Taji (`spur`) / `zmaxR` / `zminR` tidak ada di Desain baru.
     #[allow(clippy::too_many_arguments)]
     fn free_road(&self, rm: &Ramp, up: bool, z0: f64, z1: f64, h: f64, add: &mut Paths, roads: &mut Vec<Road>, nr: &mut Vec<Ramp>, warn: &mut Vec<String>) {
-        let (w, g) = self.ramp_wg();
+        let (w, g) = self.ramp_o();
         let p = self.prm_at(if up { z0 + 0.01 } else { z1 - 0.01 });
         let ta = crate::jsmath::tan(jmin(p.aa, 88.9) * std::f64::consts::PI / 180.0);
         let v = rm.v.unwrap_or([1.0, 0.0]);
@@ -1648,8 +1652,8 @@ impl<'a> Mesin<'a> {
         let (up, z) = (st.up, st.z);
         let p = self.prm_at(if up { z + 0.01 } else { z - 0.01 });
         let (a, h) = (p.a, p.h);
-        let (w, _) = self.ramp_wg();
-        let zig = self.k.rpat == "zig"; // rpat: lurus + switchback (bawaan) / spiral
+        let (w, _) = self.ramp_o();
+        let zig = self.mode_o.borrow().as_deref().unwrap_or(self.k.rpat.as_str()) == "zig"; // rpat: lurus + switchback (bawaan) / spiral
         let mut warn: Vec<String> = Vec::new();
         let (z0, z1) = if up { (z, z + h) } else { (z - h, z) };
         let main = self.off_s(&st.p, if up { 1.0 } else { -1.0 }, z, true, &p);
@@ -1774,7 +1778,7 @@ impl<'a> Mesin<'a> {
         // jalan staging yang naik bertemu badan jalan final yang diadopsi → berhenti (tersambung ke jalan final)
         let mut join_z = 1e9f64;
         if let (Some(fa), true) = (fa.as_ref(), up) {
-            let w = self.ramp_wg().0;
+            let w = self.ramp_o().0;
             let cz = kl.c_off(&fa.c, 2.0 * w);
             for rm in nr.iter_mut() {
                 let Some(e) = rm.pt.filter(|_| rm.on) else { continue };

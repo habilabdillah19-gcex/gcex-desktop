@@ -493,3 +493,16 @@ Garis urat minimal 2 titik.	A vein line needs at least 2 points.	La línea de ve
 Poligon minimal 3 titik.	A polygon needs at least 3 points.	El polígono necesita 3 puntos.	Poligon sahenteuna 3 titik.
 Bentuk awal siap ({} titik, RL {}). Tekan Buat pit.	Initial shape ready ({} points, RL {}). Press Build pit.	Forma inicial lista ({} puntos, RL {}). Pulse Crear pit.	Wangun awal siap ({} titik, RL {}). Pencét Jieun pit.
 Project ini belum punya bentuk awal pit: gambar garis urat / poligon di atas.	This project has no initial pit shape yet: draw a vein line / polygon above.	Este proyecto aún no tiene forma inicial: dibuje una línea de veta / polígono arriba.	Project ieu can boga wangun awal pit: gambar garis urat / poligon di luhur.
+Edit pit · Perdalam	Edit pit · Deepen	Editar pit · Profundizar	Édit pit · Jerokeun
+Bench baru di bawah lantai pit sekarang. Bila lantai baru tidak muat, dinding lama didorong (pushback) sampai menyatu dengan desain lama; jalan meniru jalan lama.	New benches below the current pit floor. If the new floor does not fit, the old walls are pushed back until they join the old design; the ramp follows the old ramp.	Nuevos bancos bajo el piso actual del pit. Si el nuevo piso no cabe, las paredes antiguas se empujan (pushback) hasta unirse al diseño antiguo; la rampa sigue la rampa antigua.	Bench anyar di handapeun lanté pit ayeuna. Lamun lanté anyar teu muat, témbok heubeul didorong (pushback) nepi ka nyambung jeung desain heubeul; jalan nuturkeun jalan heubeul.
+RL lantai baru	New floor RL	RL del piso nuevo	RL lanté anyar
+Perdalam	Deepen	Profundizar	Jerokeun
+Batalkan edit	Undo edit	Deshacer edición	Bolaykeun édit
+Memperdalam pit…	Deepening pit…	Profundizando pit…	Ngajerokeun pit…
+Pit diperdalam: lantai RL {} · {} ms	Pit deepened: floor RL {} · {} ms	Pit profundizado: piso RL {} · {} ms	Pit dijerokeun: lanté RL {} · {} ms
+Lantai RL {} → {} · {} bench baru di bawah · +{} m³	Floor RL {} → {} · {} new benches below · +{} m³	Piso RL {} → {} · {} bancos nuevos debajo · +{} m³	Lanté RL {} → {} · {} bench anyar di handap · +{} m³
+Pushback: lantai lama dilebarkan {} m agar muat; {} bench dinding lama disesuaikan sampai RL {}.	Pushback: old floor widened {} m to fit; {} old wall benches adjusted down to RL {}.	Pushback: piso antiguo ensanchado {} m para caber; {} bancos de pared antiguos ajustados hasta RL {}.	Pushback: lanté heubeul dilegaan {} m sangkan muat; {} bench témbok heubeul disaluyukeun nepi ka RL {}.
+Jalan diteruskan {} m meniru jalan lama ({}, {} m, {}%).	Ramp extended {} m following the old ramp ({}, {} m, {}%).	Rampa extendida {} m siguiendo la rampa antigua ({}, {} m, {}%).	Jalan diteruskeun {} m nuturkeun jalan heubeul ({}, {} m, {}%).
+Tidak ada jalan lama — bench tanpa jalan.	No old ramp — benches without ramp.	Sin rampa antigua — bancos sin rampa.	Teu aya jalan heubeul — bench tanpa jalan.
+⚠ Berhenti di RL {} sebelum target {}.	⚠ Stopped at RL {} before target {}.	⚠ Detenido en RL {} antes del objetivo {}.	⚠ Eureun di RL {} saméméh target {}.
+galat internal saat memperdalam pit	internal error while deepening pit	error interno al profundizar el pit	kasalahan internal nalika ngajerokeun pit

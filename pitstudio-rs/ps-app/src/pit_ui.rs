@@ -17,6 +17,10 @@ pub struct PitUi {
     pub tutup: bool,
     /// kait uji `PITSTUDIO_EKSPOR=folder`: setelah pit jadi, keempat berkas ekspor ditulis ke folder itu
     pub ekspor_tunda: Option<std::path::PathBuf>,
+    /// Edit pit → Perdalam: RL lantai baru, hasil sebelumnya (Batalkan), pekerjaan yang berjalan adalah Perdalam
+    pub zt: Option<f64>,
+    pub sebelum: Option<Arc<PitFinal>>,
+    pub edit_jalan: bool,
 }
 
 impl Default for PitUi {
@@ -28,6 +32,9 @@ impl Default for PitUi {
             potong: true,
             tutup: true,
             ekspor_tunda: std::env::var("PITSTUDIO_EKSPOR").ok().map(Into::into),
+            zt: None,
+            sebelum: None,
+            edit_jalan: false,
         }
     }
 }
@@ -89,7 +96,55 @@ impl App {
         });
         self.pf.jalan = Some(k);
         self.pf.galat.clear();
+        self.pf.edit_jalan = false;
+        self.pf.sebelum = None;
         self.pesan = t("Membuat pit…").into();
+    }
+
+    /// Edit pit → Perdalam (a6 runDeepen): pit sekarang = pit lama, bench baru sampai RL `zt`.
+    pub(super) fn perdalam_pit(&mut self, zt: f64) {
+        let (Some(pj), Some(cur)) = (self.pit.clone(), self.pf.hasil.clone()) else { return };
+        if self.pf.jalan.is_some() {
+            return;
+        }
+        let l: Vec<Vec<[f64; 3]>> = cur.hasil.s.iter().map(|q| q.pts.clone()).collect();
+        let vol0 = cur.vol.tot;
+        let k: Kerja = Arc::new(Mutex::new(None));
+        let k2 = k.clone();
+        std::thread::spawn(move || {
+            let r = std::panic::catch_unwind(|| {
+                ps_core::pit_final::perdalam(&pj, &l, zt).map(|(mut p, e)| {
+                    let mut info = vec![tr!(
+                        "Lantai RL {} → {} · {} bench baru di bawah · +{} m³",
+                        angka(e.zstop.min(l.iter().flatten().map(|q| q[2]).fold(f64::MAX, f64::min)), 1),
+                        angka(e.zmin, 1),
+                        e.n_baru,
+                        angka(p.vol.tot - vol0, 0)
+                    )];
+                    if e.up > 0 {
+                        info.push(tr!("Pushback: lantai lama dilebarkan {} m agar muat; {} bench dinding lama disesuaikan sampai RL {}.", angka(e.delta, 1), e.up, angka(e.zstop, 1)));
+                    }
+                    if e.ms.is_some() {
+                        info.push(tr!("Jalan diteruskan {} m meniru jalan lama ({}, {} m, {}%).", angka(e.rl, 0), e.mode, angka(e.rp.0, 1), angka(e.rp.1 * 100.0, 1)));
+                    } else {
+                        info.push(t("Tidak ada jalan lama — bench tanpa jalan.").into());
+                    }
+                    if e.zmin > zt + 0.5 {
+                        info.push(tr!("⚠ Berhenti di RL {} sebelum target {}.", angka(e.zmin, 1), angka(zt, 1)));
+                    }
+                    p.hasil.info = info;
+                    p
+                })
+            })
+            .unwrap_or_else(|_| Err(t("galat internal saat memperdalam pit").into()));
+            if let Ok(mut g) = k2.lock() {
+                *g = Some(r);
+            }
+        });
+        self.pf.jalan = Some(k);
+        self.pf.edit_jalan = true;
+        self.pf.galat.clear();
+        self.pesan = t("Memperdalam pit…").into();
     }
 
     /// Ambil hasil "Buat pit" bila sudah selesai.
@@ -102,13 +157,26 @@ impl App {
         };
         self.pf.jalan = None;
         match r {
+            Ok(p) if self.pf.edit_jalan => {
+                self.pesan = tr!("Pit diperdalam: lantai RL {} · {} ms", angka(p.hasil.zmin, 1), p.ms);
+                self.pf.sebelum = self.pf.hasil.take();
+                self.pf.hasil = Some(Arc::new(p));
+                self.pilih = Pilih::PitFinal;
+                self.kotor = true;
+            }
             Ok(p) => {
+                // kait uji: PITSTUDIO_PERDALAM=<RL> → perdalam otomatis setelah pit dibuat
+                let zt_uji = std::env::var("PITSTUDIO_PERDALAM").ok().and_then(|v| v.parse::<f64>().ok());
                 self.pesan = tr!("Pit dibuat: {} bench · {} m³ galian · {} ms", p.hasil.bench.len(), angka(p.vol.tot, 0), p.ms);
                 self.pf.hasil = Some(Arc::new(p));
                 self.pilih = Pilih::PitFinal;
                 self.kotor = true;
                 if let Some(dir) = self.pf.ekspor_tunda.take() {
                     self.ekspor_semua(&dir);
+                }
+                if let Some(zt) = zt_uji {
+                    self.pf.jalan = None;
+                    self.perdalam_pit(zt);
                 }
             }
             Err(e) => {
@@ -224,6 +292,25 @@ impl App {
             ui.label(RichText::new(w.trim_start_matches(['⚠', 'ℹ', ' '])).color(c).small());
         }
         ui.add_space(6.0);
+        egui::CollapsingHeader::new(t("Edit pit · Perdalam")).default_open(false).show(ui, |ui| {
+            ui.small(RichText::new(t("Bench baru di bawah lantai pit sekarang. Bila lantai baru tidak muat, dinding lama didorong (pushback) sampai menyatu dengan desain lama; jalan meniru jalan lama.")).color(MUT));
+            let h = if p.prm[0] > 0.0 { p.prm[0] } else { 10.0 };
+            let mut zt = self.pf.zt.unwrap_or(p.hasil.zmin - 2.0 * h);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(t("RL lantai baru")).color(MUT));
+                if ui.add(egui::DragValue::new(&mut zt).speed(1.0).suffix(" m")).changed() {
+                    self.pf.zt = Some(zt);
+                }
+                let sibuk = self.pf.jalan.is_some();
+                if ui.add_enabled(!sibuk && zt < p.hasil.zmin - 0.5, egui::Button::new(t("Perdalam"))).clicked() {
+                    self.perdalam_pit(zt);
+                }
+            });
+            if self.pf.sebelum.is_some() && ui.button(t("Batalkan edit")).clicked() {
+                self.pf.hasil = self.pf.sebelum.take();
+                self.kotor = true;
+            }
+        });
         egui::CollapsingHeader::new(t("Volume per bench")).default_open(false).show(ui, |ui| {
             egui::Grid::new("pf_vol").num_columns(3).striped(true).spacing([10.0, 3.0]).show(ui, |ui| {
                 ui.label(RichText::new(t("Bench (RL)")).color(MUT));

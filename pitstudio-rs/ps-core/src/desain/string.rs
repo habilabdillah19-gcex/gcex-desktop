@@ -18,11 +18,14 @@ pub(crate) struct StrK {
     pub cap: bool,
     /// `bs` (ditandai strSmooth)
     pub bs: bool,
+    /// string pit lama (`t: 'old'`, a6 oldS): `flat` (None = bukan string lama) dan `closed`
+    pub old_flat: Option<bool>,
+    pub old_closed: bool,
 }
 
 impl StrK {
     pub fn new(t: &'static str, z: f64, pts: Vec<[f64; 3]>) -> Self {
-        StrK { t, z, pts, pts0: None, sm: false, fin: false, cap: false, bs: false }
+        StrK { t, z, pts, pts0: None, sm: false, fin: false, cap: false, bs: false, old_flat: None, old_closed: false }
     }
 }
 
