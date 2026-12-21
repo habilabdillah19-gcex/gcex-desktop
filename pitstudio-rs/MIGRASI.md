@@ -52,3 +52,12 @@ Setelah tahap 17: uji menyeluruh di Windows (CI), lalu commit + push sekali (zip
 - **Catatan untuk diperiksa:** `laporan_bm::id` memakai `format!("{:.*}")` (pembulatan genap) dan membuang tanda "-0,0" — bisa berbeda dari
   HTML pada nilai tepat di tengah; belum ada kasus paritas yang memicunya.
 - Mutasi tertangkap: tanda −0, tanda negatif, ambang % 0,01, batas kuadran 180, pembulatan toFixed.
+
+### 12b Jendela Sayatan & Ukur (ps-app `sayatan_ui.rs`)
+- Menu **Alat → Sayatan & Ukur…** atau Project Tree → Keluaran → Sayatan. Garis A→B: ketik E/N, preset Barat–Timur / Utara–Selatan,
+  atau **Pilih A–B di 3D** (klik dua titik; kena mesh → titik kena, selain itu bidang datar RL pusat). Geser sejajar, penampang
+  topografi & desain (raster `lapbm`), blok model terpotong (warna kelas, pudar di luar galian) + ringkasan ore/waste, kotak baca
+  (RL, tebal galian, kadar blok), Ukur dua titik (ukText), CSV (sayCsv). Kamus 4 bahasa ditambah.
+- Diuji di Xvfb (lavapipe + xdotool): ringkasan garis barat–timur bawaan = kunci HTML G0 (ore 13.300 m² @ 1,72 · waste 18.450 m²).
+- Kait uji `PITSTUDIO_SAYATAN=1`. Kontainer baru perlu `apt-get install mesa-vulkan-drivers libxkbcommon-x11-0` agar app jalan headless.
+- Belum: titik potong string desain (penanda crest/toe di penampang), permukaan desain kedua (staging / edit), PNG, skala tegak.

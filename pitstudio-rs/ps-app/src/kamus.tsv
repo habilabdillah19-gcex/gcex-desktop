@@ -370,3 +370,25 @@ Diekspor: {}	Exported: {}	Exportado: {}	Diékspor: {}
 Buka project .pit.json dulu (File → Buka project).	Open a .pit.json project first (File → Open project).	Abra primero un proyecto .pit.json (Archivo → Abrir proyecto).	Buka heula project .pit.json (File → Buka project).
 {} bench	{} benches	{} bancos	{} bench
 membuat…	creating…	creando…	nyieun…
+Sayatan & Ukur…	Section & Measure…	Sección y medición…	Sayatan & Ukur…
+Alat	Tools	Herramientas	Pakakas
+Sayatan: klik titik A di 3D.	Section: click point A in 3D.	Sección: haga clic en el punto A en 3D.	Sayatan: klik titik A di 3D.
+Sayatan: klik titik B di 3D.	Section: click point B in 3D.	Sección: haga clic en el punto B en 3D.	Sayatan: klik titik B di 3D.
+Sayatan: garis A→B dipasang.	Section: line A→B set.	Sección: línea A→B colocada.	Sayatan: garis A→B dipasang.
+Sayatan disimpan: {}	Section saved: {}	Sección guardada: {}	Sayatan disimpen: {}
+⚠ Gagal menyimpan sayatan: {}	⚠ Failed to save section: {}	⚠ No se pudo guardar la sección: {}	⚠ Gagal nyimpen sayatan: {}
+Sayatan  A→B {} m · azimut {}°	Section  A→B {} m · azimuth {}°	Sección  A→B {} m · azimut {}°	Sayatan  A→B {} m · azimut {}°
+Geser	Offset	Desplazar	Geser
+Geser garis sejajar ke kanan arah A→B (negatif = ke kiri).	Shift the line parallel to the right of A→B (negative = left).	Desplaza la línea en paralelo a la derecha de A→B (negativo = izquierda).	Geser garis sajajar ka katuhu arah A→B (négatif = ka kénca).
+Pilih A–B di 3D	Pick A–B in 3D	Elegir A–B en 3D	Pilih A–B di 3D
+Barat–Timur	West–East	Oeste–Este	Kulon–Wétan
+Utara–Selatan	North–South	Norte–Sur	Kalér–Kidul
+Ukur	Measure	Medir	Ukur
+Klik dua titik di penampang → jarak, beda RL, sudut lereng. Klik ketiga = mulai lagi.	Click two points on the section → distance, RL difference, slope angle. Third click = start over.	Haga clic en dos puntos de la sección → distancia, diferencia de RL, ángulo de talud. Tercer clic = reiniciar.	Klik dua titik di penampang → jarak, béda RL, sudut lamping. Klik katilu = mimiti deui.
+CSV…	CSV…	CSV…	CSV…
+Garis A→B terlalu pendek atau belum ada permukaan topografi / desain.	Line A→B is too short or there is no topography / design surface yet.	La línea A→B es demasiado corta o aún no hay superficie de topografía / diseño.	Garis A→B pondok teuing atawa can aya permukaan topografi / desain.
+Garis sayatan tidak memotong permukaan.	The section line does not cross any surface.	La línea de sección no cruza ninguna superficie.	Garis sayatan teu motong permukaan.
+jarak {} m	distance {} m	distancia {} m	jarak {} m
+ · tebal galian {} m	 · cut depth {} m	 · espesor de excavación {} m	 · kandel galian {} m
+ · blok kadar {}	 · block grade {}	 · ley del bloque {}	 · kadar blok {}
+Pada sayatan (galian): ore {} m² @ {} · waste {} m² · luas ore × SG {}	On section (cut): ore {} m² @ {} · waste {} m² · ore area × SG {}	En la sección (excavación): mineral {} m² @ {} · estéril {} m² · área de mineral × SG {}	Dina sayatan (galian): ore {} m² @ {} · waste {} m² · luas ore × SG {}

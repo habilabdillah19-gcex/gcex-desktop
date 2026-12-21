@@ -3,7 +3,6 @@
 use crate::js::to_fixed;
 use crate::jsmath;
 use crate::tin::js_hypot;
-use crate::tin_pit::{Grid, grid_z};
 
 /// `sayGeo()`: garis A→B digeser `off` ke kanan (normal (uy, −ux)).
 #[derive(Clone, Debug)]
@@ -55,7 +54,8 @@ pub fn say_x(g: &Geo, a: &[f64], b: &[f64]) -> Option<(f64, f64)> {
 pub struct Permukaan<'a> {
     pub id: String,
     pub nm: String,
-    pub g: &'a Grid,
+    /// RL permukaan di (E, N) (NaN = tidak ada), mis. `gridZ` / `Raster::z`
+    pub z: &'a dyn Fn(f64, f64) -> f64,
     pub topo: bool,
 }
 
@@ -98,7 +98,7 @@ pub fn say_profiles(geo: &Geo, surf: &[Permukaan], topo_z: &dyn Fn(f64, f64) -> 
             .iter()
             .map(|&dd| {
                 let (e, nn) = (geo.a[0] + geo.ux * dd, geo.a[1] + geo.uy * dd);
-                let mut z = grid_z(s.g, e, nn);
+                let mut z = (s.z)(e, nn);
                 if !s.topo && z.is_finite() {
                     let t = topo_z(e, nn);
                     if t.is_finite() && z > t + 0.05 {

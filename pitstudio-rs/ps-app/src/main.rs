@@ -11,6 +11,7 @@ mod impor;
 mod lapbm;
 mod pit_ui;
 mod render3d;
+mod sayatan_ui;
 mod tema;
 
 use eframe::egui::{self, Color32, Frame, Margin, RichText, Stroke, Vec2};
@@ -230,6 +231,7 @@ struct App {
     cadangan: Option<RingkasCadangan>,
     /// Laporan block model per bench (tahap 6).
     lap_bm: lapbm::LapBm,
+    say: sayatan_ui::SayUi,
     /// Project `.pit.json` yang terbuka (tahap 7): disimpan utuh, termasuk bagian yang belum dipakai versi native.
     pit: Option<serde_json::Value>,
     /// Permukaan topografi project `.pit.json` (TIN dari string topografi).
@@ -318,6 +320,7 @@ impl App {
             aturan_ui: None,
             cadangan: None,
             lap_bm: Default::default(),
+            say: Default::default(),
             pit: None,
             permukaan: None,
             simpan_tunda: None,
@@ -329,6 +332,9 @@ impl App {
         // kait uji tanpa dialog: buka project .pit.json saat mulai
         if let Ok(p) = std::env::var("PITSTUDIO_PIT") {
             a.buka_pit(Some(p.into()));
+        }
+        if std::env::var("PITSTUDIO_SAYATAN").is_ok_and(|v| v == "1") {
+            a.buka_sayatan();
         }
         a.simpan_tunda = std::env::var("PITSTUDIO_SIMPAN").ok().map(Into::into);
         // kait uji: PITSTUDIO_BUAT=1 → "Buat pit" langsung setelah project dibuka
@@ -873,6 +879,12 @@ impl App {
                     self.lap_bm.buka = true;
                 }
             });
+            ui.menu_button(m(t("Alat")), |ui| {
+                if ui.button(t("Sayatan & Ukur…")).clicked() {
+                    ui.close();
+                    self.buka_sayatan();
+                }
+            });
             ui.menu_button(m(t("Bantuan")), |ui| {
                 ui.label(tebal(format!("Pit Studio native {VERSI}")));
                 ui.small(t("Satu .exe portable · Rust + egui + wgpu"));
@@ -1012,7 +1024,13 @@ impl App {
                 }
             });
             egui::CollapsingHeader::new(judul_seksi(t("Keluaran"))).default_open(true).show_unindented(ui, |ui| {
-                Self::item_tree(ui, t("Sayatan"), "", false, false);
+                if Self::item_tree(ui, t("Sayatan"), "", self.say.buka, true).clicked() {
+                    if self.say.buka {
+                        self.say.buka = false;
+                    } else {
+                        self.buka_sayatan();
+                    }
+                }
                 Self::item_tree(ui, t("Layout peta"), "", false, false);
                 if Self::item_tree(ui, t("Hasil & volume"), "", false, self.ada_hasil).clicked() {
                     self.ps_buka = true;
@@ -1475,7 +1493,19 @@ impl App {
             let a = inv * Vec4::new(nx, ny, 0.0, 1.0);
             let b = inv * Vec4::new(nx, ny, 1.0, 1.0);
             let (a, b) = (a.truncate() / a.w, b.truncate() / b.w);
-            self.terpilih = raycast(&self.mesh, a, (b - a).normalize()).map(|x| x.0).filter(|&i| i != ps_core::PERMUKAAN);
+            let arah = (b - a).normalize();
+            let hit = raycast(&self.mesh, a, arah);
+            if self.say.pilih > 0 {
+                // kena mesh → titik kena; selain itu perpotongan dengan bidang datar RL pusat (z lokal 0)
+                let jt = hit.map(|h| h.1).or_else(|| (arah.z.abs() > 1e-6).then(|| -a.z / arah.z).filter(|&v| v > 0.0));
+                if let Some(jt) = jt {
+                    let q = a + arah * jt;
+                    let o = self.proyek.pusat();
+                    self.say_klik_3d([q.x as f64 + o[0], q.y as f64 + o[1]]);
+                }
+            } else {
+                self.terpilih = hit.map(|x| x.0).filter(|&i| i != ps_core::PERMUKAAN);
+            }
             self.kotor = true;
             // panel Properti sudah digambar di frame ini — minta frame berikutnya agar langsung terisi
             ui.ctx().request_repaint();
@@ -2228,6 +2258,7 @@ impl eframe::App for App {
         self.jendela_legenda(&ctx);
         self.jendela_ps(&ctx, layar);
         self.jendela_lapbm(&ctx);
+        self.jendela_sayatan(&ctx);
         self.jendela_cadangan(&ctx);
     }
 }

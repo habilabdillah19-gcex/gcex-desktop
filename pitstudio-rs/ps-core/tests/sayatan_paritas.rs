@@ -3,7 +3,7 @@
 mod umum;
 use ps_core::permukaan_pit::surf_of;
 use ps_core::sayatan::{Permukaan, StringSayat, say_csv, say_geo, say_profiles};
-use ps_core::tin_pit::{grid_of, tin_from, topo_z};
+use ps_core::tin_pit::{grid_of, grid_z, tin_from, topo_z};
 use serde_json::Value;
 
 fn f(v: &Value) -> f64 {
@@ -28,6 +28,7 @@ fn sayatan_sama_dengan_html() {
     let l: Vec<Vec<[f64; 3]>> = pj["topo"][0]["L"].as_array().unwrap().iter().map(pts3).collect();
     let gt = grid_of(&tin_from(&l, 0.0, false, o).unwrap(), None);
     let tz = |x: f64, y: f64| topo_z(&[&gt], x, y);
+    let ztp = |x: f64, y: f64| grid_z(&gt, x, y);
     let mut beda = Vec::new();
     for nm in ["tanpa_jalan", "jalan"] {
         let k = &h[nm];
@@ -36,6 +37,7 @@ fn sayatan_sama_dengan_html() {
         let s: Vec<(String, Vec<[f64; 3]>)> = k["S"].as_array().unwrap().iter().map(|q| (q["t"].as_str().unwrap().to_string(), pts3(&q["pts"]))).collect();
         let foot: Vec<Vec<[f64; 2]>> = kp["foot"].as_array().unwrap().iter().map(|r| r.as_array().unwrap().iter().map(p2).collect()).collect();
         let surf = surf_of(s.iter().map(|q| (q.0.as_str(), q.1.as_slice())), &foot, 0.0, false, true, &tz, o).unwrap();
+        let zds = |x: f64, y: f64| grid_z(&surf.g, x, y);
         let ss: Vec<StringSayat> = s.iter().map(|q| StringSayat { t: &q.0, pts: &q.1 }).collect();
         for (gi, g) in k["G"].as_array().unwrap().iter().enumerate() {
             let geo = say_geo(p2(&g["a"]), p2(&g["b"]), f(&g["off"]));
@@ -52,7 +54,7 @@ fn sayatan_sama_dengan_html() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .map(|q| Permukaan { id: q["id"].as_str().unwrap().into(), nm: q["nm"].as_str().unwrap().into(), g: if q["topo"].as_bool().unwrap() { &gt } else { &surf.g }, topo: q["topo"].as_bool().unwrap() })
+                .map(|q| Permukaan { id: q["id"].as_str().unwrap().into(), nm: q["nm"].as_str().unwrap().into(), z: if q["topo"].as_bool().unwrap() { &ztp } else { &zds }, topo: q["topo"].as_bool().unwrap() })
                 .collect();
             let r = say_profiles(&geo, &prm, &tz, &ss, &[]);
             for (a, b) in r.out.iter().zip(po.as_array().unwrap()) {

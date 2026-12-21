@@ -23,8 +23,8 @@ pub struct LapBm {
     pub luar: bool,
     /// cache permukaan: kunci sumber → (topografi, desain)
     kunci: String,
-    topo: Option<Surf>,
-    des: Option<Surf>,
+    pub(super) topo: Option<Surf>,
+    pub(super) des: Option<Surf>,
     pub hasil: Option<Hasil>,
     pub buka: bool,
     /// tampilan per periode (jadwal × cadangan)
@@ -57,9 +57,16 @@ fn dari_string(nama: &str, l: &[Vec<[f64; 3]>], o: [f64; 2], max_e: f64, cell: O
     Some(Surf { nama: nama.into(), raster: Raster::dari_tin(&x, &y, &z, &t, cell), tin: ps_core::tin::dari_string(l) })
 }
 
+impl LapBm {
+    /// kunci sumber permukaan (berubah bila topografi / desain berganti)
+    pub fn kunci_pub(&self) -> &str {
+        &self.kunci
+    }
+}
+
 impl App {
     /// Sumber permukaan: lapisan impor (topografi / desain pertama) bila ada, selain itu data hitung proyek.
-    fn lapbm_permukaan(&mut self) {
+    pub(super) fn lapbm_permukaan(&mut self) {
         let it = |j: impor::Jenis| self.lapisan.iter().position(|l| l.jenis == j);
         let (it_t, it_d) = (it(impor::Jenis::Topo), it(impor::Jenis::Desain));
         let kunci = format!(
