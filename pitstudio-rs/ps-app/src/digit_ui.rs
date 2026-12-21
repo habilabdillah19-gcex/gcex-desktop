@@ -2,8 +2,8 @@
 //! mode Dasar pit / Puncak pit / Batas topo, RL, garis tengah urat (lebar) atau poligon bebas, digambar dengan klik di 3D
 //! (Enter / klik ganda = selesai, Backspace = hapus titik, Esc = batal) → `base` {kind, src, z, mode, extra} di project,
 //! lalu *Buat pit*. RL kosong = otomatis seperti digFinish (dasar = topo minimum − 20, puncak = rata-rata topo,
-//! batas topo = floor(maks / H)·H setelah dirapatkan 2 m). Belum: snap ke string topografi / sudut (DGA), area ke-2 / urat
-//! berikutnya, impor batas dari berkas, chamfer sudut lancip.
+//! batas topo = floor(maks / H)·H setelah dirapatkan 2 m). Alat bantu: snap ke string desain, kunci sudut,
+//! sudut minimum, chamfer (`ps_core::digit`). Belum: snap ke string topografi, area ke-2 / urat berikutnya, impor batas.
 
 use super::*;
 use serde_json::{Value, json};
@@ -14,6 +14,24 @@ pub struct DigUi {
     pub aktif: Option<&'static str>,
     pub pts: Vec<[f64; 3]>,
     pub hover: Option<[f64; 3]>,
+}
+
+/// Pengaturan alat bantu digitasi (`DGA` HTML): snap ke string desain, kunci sudut, sudut minimum, chamfer.
+pub struct Dga {
+    pub sx: bool,
+    pub tol: f64,
+    pub lock: bool,
+    pub step: f64,
+    pub min_on: bool,
+    pub min: f64,
+    pub ch: bool,
+    pub cut: f64,
+}
+
+impl Default for Dga {
+    fn default() -> Self {
+        Dga { sx: true, tol: 3.0, lock: false, step: 90.0, min_on: false, min: 120.0, ch: true, cut: 10.0 }
+    }
 }
 
 /// Isian parameter project (`prm`, disimpan sebagai teks seperti HTML).
@@ -66,11 +84,35 @@ impl App {
         Some([q.x as f64 + o[0], q.y as f64 + o[1], q.z as f64 + o[2]])
     }
 
-    pub(super) fn dig_klik(&mut self, p: [f64; 3], ganda: bool) {
+    /// `digPoint`: snap ke segmen string desain → kunci sudut (Shift membalik) → sudut minimum.
+    pub(super) fn dga_terapkan(&self, mut p: [f64; 3], shift: bool) -> [f64; 3] {
+        let d = &self.dga;
+        let topo = self.lap_bm.topo.as_ref().map(|s| &s.raster);
+        let tz = |e: f64, n: f64| topo.map_or(f64::NAN, |r| r.z(e, n));
+        if d.sx
+            && let Some(h) = self.pf.hasil.as_ref()
+        {
+            let segs: Vec<[f64; 4]> = h.hasil.s.iter().flat_map(|q| q.pts.windows(2).map(|w| [w[0][0], w[0][1], w[1][0], w[1][1]])).collect();
+            if let Some(q) = ps_core::digit::dga_snap(&segs, p[0], p[1], d.tol) {
+                p = [q[0], q[1], p[2]];
+            }
+        }
+        let pts = &self.dig.pts;
+        if d.lock != shift {
+            p = ps_core::digit::dga_lock(pts, p, d.step, &tz);
+        }
+        if d.min_on {
+            p = ps_core::digit::dga_min(pts, p, d.min, &tz);
+        }
+        p
+    }
+
+    pub(super) fn dig_klik(&mut self, p: [f64; 3], ganda: bool, shift: bool) {
         if ganda {
             self.dig_selesai();
         } else {
-            self.dig.pts.push(p);
+            let q = self.dga_terapkan(p, shift);
+            self.dig.pts.push(q);
         }
     }
 
@@ -138,6 +180,12 @@ impl App {
         if k == "poly" && pts.len() < 3 {
             self.pesan = t("Poligon minimal 3 titik.").into();
             return;
+        }
+        let mut pts = pts;
+        if k == "poly" && self.dga.min_on && self.dga.min > 0.0 && self.dga.ch {
+            let topo = self.lap_bm.topo.as_ref().map(|s| &s.raster);
+            let tz = |e: f64, n: f64| topo.map_or(f64::NAN, |r| r.z(e, n));
+            pts = ps_core::digit::chamfer_pts(&pts, self.dga.min, self.dga.cut, true, &tz);
         }
         let mode = self.mode_dig();
         let topo = self.lap_bm.topo.as_ref().map(|s| &s.raster);
@@ -342,6 +390,25 @@ impl App {
                 if on.is_some() && ui.button(t("Batal")).clicked() {
                     self.dig_batal();
                 }
+            });
+            egui::CollapsingHeader::new(t("Alat bantu digitasi")).show(ui, |ui| {
+                let d = &mut self.dga;
+                ui.horizontal(|ui| {
+                    ui.checkbox(&mut d.sx, t("Snap ke string desain"));
+                    ui.add(egui::DragValue::new(&mut d.tol).range(0.5..=50.0).speed(0.5).suffix(" m"));
+                });
+                ui.horizontal(|ui| {
+                    ui.checkbox(&mut d.lock, t("Kunci sudut (Shift membalik)"));
+                    ui.add(egui::DragValue::new(&mut d.step).range(1.0..=180.0).speed(1.0).suffix("°"));
+                });
+                ui.horizontal(|ui| {
+                    ui.checkbox(&mut d.min_on, t("Sudut minimum"));
+                    ui.add_enabled(d.min_on, egui::DragValue::new(&mut d.min).range(1.0..=179.0).speed(1.0).suffix("°"));
+                });
+                ui.horizontal(|ui| {
+                    ui.add_enabled(d.min_on, egui::Checkbox::new(&mut d.ch, t("Chamfer sudut lancip")));
+                    ui.add_enabled(d.min_on && d.ch, egui::DragValue::new(&mut d.cut).range(1.0..=100.0).speed(0.5).suffix(" m"));
+                });
             });
             if self.dig.aktif.is_some() {
                 ui.small(RichText::new(tr!("{} titik · Enter = selesai · Backspace = hapus titik · Esc = batal", self.dig.pts.len())).color(MUT));

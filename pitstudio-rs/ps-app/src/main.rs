@@ -245,6 +245,7 @@ struct App {
     trim: trim_ui::TrimUi,
     et: edtitik_ui::EtUi,
     dig: digit_ui::DigUi,
+    dga: digit_ui::Dga,
     /// Project `.pit.json` yang terbuka (tahap 7): disimpan utuh, termasuk bagian yang belum dipakai versi native.
     pit: Option<serde_json::Value>,
     /// Permukaan topografi project `.pit.json` (TIN dari string topografi).
@@ -340,6 +341,7 @@ impl App {
             trim: Default::default(),
             et: Default::default(),
             dig: Default::default(),
+            dga: Default::default(),
             pit: None,
             permukaan: None,
             simpan_tunda: None,
@@ -1577,6 +1579,8 @@ impl App {
                 let (a, b) = (a.truncate() / a.w, b.truncate() / b.w);
                 self.dig_titik(a, (b - a).normalize(), None)
             });
+            let sh = ui.input(|i| i.modifiers.shift);
+            self.dig.hover = self.dig.hover.map(|p| self.dga_terapkan(p, sh));
         }
         if !et_pakai
             && resp.clicked()
@@ -1592,7 +1596,7 @@ impl App {
             let hit = raycast(&self.mesh, a, arah);
             if self.dig.aktif.is_some() {
                 if let Some(p) = self.dig_titik(a, arah, hit.map(|h| h.1)) {
-                    self.dig_klik(p, resp.double_clicked());
+                    self.dig_klik(p, resp.double_clicked(), ui.input(|i| i.modifiers.shift));
                 }
             } else if self.ct.pilih {
                 // titik keluaran: kena mesh, selain itu bidang datar z lokal 0
