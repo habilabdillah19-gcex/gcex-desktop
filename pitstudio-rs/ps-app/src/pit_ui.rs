@@ -105,10 +105,11 @@ impl App {
         if self.pf.jalan.is_some() {
             return;
         }
+        let ter = self.ter_aktif();
         let k: Kerja = Arc::new(Mutex::new(None));
         let k2 = k.clone();
         std::thread::spawn(move || {
-            let r = std::panic::catch_unwind(|| ps_core::pit_final::buat(&pj)).unwrap_or_else(|_| Err(t("galat internal saat membuat pit").into()));
+            let r = std::panic::catch_unwind(|| ps_core::pit_final::buat_ter(&pj, ter)).unwrap_or_else(|_| Err(t("galat internal saat membuat pit").into()));
             if let Ok(mut g) = k2.lock() {
                 *g = Some(r);
             }

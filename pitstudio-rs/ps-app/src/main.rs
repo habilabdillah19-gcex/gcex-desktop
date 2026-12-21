@@ -16,6 +16,8 @@ mod digit_ui;
 mod render3d;
 mod sayatan_ui;
 mod tema;
+mod teras_ui;
+mod trim_ui;
 
 use eframe::egui::{self, Color32, Frame, Margin, RichText, Stroke, Vec2};
 use glam::{Mat4, Vec3, Vec4};
@@ -238,6 +240,8 @@ struct App {
     say: sayatan_ui::SayUi,
     psh: pitshell_ui::PshUi,
     ct: catchment_ui::CtUi,
+    ter: teras_ui::TerUi,
+    trim: trim_ui::TrimUi,
     dig: digit_ui::DigUi,
     /// Project `.pit.json` yang terbuka (tahap 7): disimpan utuh, termasuk bagian yang belum dipakai versi native.
     pit: Option<serde_json::Value>,
@@ -330,6 +334,8 @@ impl App {
             say: Default::default(),
             psh: Default::default(),
             ct: Default::default(),
+            ter: Default::default(),
+            trim: Default::default(),
             dig: Default::default(),
             pit: None,
             permukaan: None,
@@ -355,6 +361,29 @@ impl App {
         }
         if std::env::var("PITSTUDIO_SAYATAN").is_ok_and(|v| v == "1" || v == "2") {
             a.buka_sayatan();
+        }
+        // kait uji: PITSTUDIO_TERAS="e,n;e,n;…" → sumbu Lantai bertingkat + jalan tengah, aktif
+        if let Ok(v) = std::env::var("PITSTUDIO_TERAS") {
+            let l: Vec<[f64; 2]> = v.split(';').filter_map(|q| {
+                let mut it = q.split(',').map(|x| x.trim().parse::<f64>());
+                Some([it.next()?.ok()?, it.next()?.ok()?])
+            }).collect();
+            if l.len() >= 2 {
+                a.ter = teras_ui::TerUi { buka: true, line: Some(l), on: true, ..Default::default() };
+            }
+        }
+        // kait uji: PITSTUDIO_TRIM="e,n;e,n;e,n[|dalam]" → batas trim, terapkan; PITSTUDIO_TRIM_EKSPOR=berkas.str
+        if let Ok(v) = std::env::var("PITSTUDIO_TRIM") {
+            let (r, md) = v.split_once('|').unwrap_or((&v, ""));
+            let l: Vec<[f64; 2]> = r.split(';').filter_map(|q| {
+                let mut it = q.split(',').map(|x| x.trim().parse::<f64>());
+                Some([it.next()?.ok()?, it.next()?.ok()?])
+            }).collect();
+            a.trim = trim_ui::TrimUi { buka: true, ring: Some(l), buang_dalam: md == "dalam", ..Default::default() };
+            a.trim_terapkan();
+            if let Ok(f) = std::env::var("PITSTUDIO_TRIM_EKSPOR") {
+                a.trim_ekspor(0, Some(f.into()));
+            }
         }
         a.simpan_tunda = std::env::var("PITSTUDIO_SIMPAN").ok().map(Into::into);
         // kait uji: PITSTUDIO_BUAT=1 → "Buat pit" langsung setelah project dibuka
@@ -862,9 +891,19 @@ impl App {
                 ui.add_enabled(self.ada_hasil, egui::Checkbox::new(&mut self.lini, t("Lini waktu periode")));
             });
             ui.menu_button(m(t("Desain")), |ui| {
-                ui.add_enabled(false, egui::Button::new("Pit final…"));
+                if ui.button(t("Pit final…")).clicked() {
+                    ui.close();
+                    self.pilih = Pilih::PitFinal;
+                }
+                if ui.button(t("☰ Lantai bertingkat + jalan tengah…")).clicked() {
+                    ui.close();
+                    self.ter.buka = true;
+                }
+                if ui.button(t("✂ Trim topografi…")).clicked() {
+                    ui.close();
+                    self.trim.buka = true;
+                }
                 ui.add_enabled(false, egui::Button::new("Staging…"));
-                ui.small(t("Menyusul di versi native."));
             });
             ui.menu_button(m(t("Edit")), |ui| {
                 ui.add_enabled(false, egui::Button::new(t("Batalkan")));
@@ -2328,6 +2367,8 @@ impl eframe::App for App {
         self.jendela_sayatan(&ctx);
         self.jendela_pitshell(&ctx);
         self.jendela_catchment(&ctx);
+        self.jendela_teras(&ctx);
+        self.jendela_trim(&ctx);
         self.dig_kunci(&ctx);
         self.jendela_cadangan(&ctx);
     }

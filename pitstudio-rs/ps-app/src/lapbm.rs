@@ -67,7 +67,10 @@ impl LapBm {
 impl App {
     /// Sumber permukaan: lapisan impor (topografi / desain pertama) bila ada, selain itu data hitung proyek.
     pub(super) fn lapbm_permukaan(&mut self) {
-        let it = |j: impor::Jenis| self.lapisan.iter().position(|l| l.jenis == j);
+        // topo yang tampil lebih dulu (trim menyembunyikan asal), lalu yang pertama
+        let it = |j: impor::Jenis| {
+            self.lapisan.iter().position(|l| l.jenis == j && l.tampil).or_else(|| self.lapisan.iter().position(|l| l.jenis == j))
+        };
         let (it_t, it_d) = (it(impor::Jenis::Topo), it(impor::Jenis::Desain));
         let kunci = format!(
             "{}|{:?}:{}|{:?}:{}",

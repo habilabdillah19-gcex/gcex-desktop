@@ -110,6 +110,9 @@ pub(crate) struct Mesin<'a> {
     pub mode_o: RefCell<Option<String>>,
     /// `o.F` / `o.FA` genDown (Perdalam sump: lantai minimum = isian edzf, FA 0); None = PN().F / pFA
     pub f_o: std::cell::Cell<Option<(f64, f64)>>,
+    /// a23 `TER.z0` (RL lantai teratas, diselaraskan tiap genDown) dan tembolok `TER.rc` (terDown)
+    pub ter_z0: std::cell::Cell<f64>,
+    pub ter_rc: RefCell<HashMap<i64, Paths>>,
 }
 
 impl<'a> Mesin<'a> {
@@ -133,6 +136,8 @@ impl<'a> Mesin<'a> {
             rp_o: std::cell::Cell::new(None),
             mode_o: RefCell::new(None),
             f_o: std::cell::Cell::new(None),
+            ter_z0: std::cell::Cell::new(f64::NAN),
+            ter_rc: RefCell::new(HashMap::new()),
         }
     }
     pub fn ada_topo(&self) -> bool {
@@ -725,6 +730,17 @@ impl<'a> Mesin<'a> {
 
     /// `runNew()` cabang dari dasar (tanpa jalan) → `rlTrim` → `showResult`
     pub fn run_new(&self, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
+        // a23 pembungkus runNew: ringkasan lantai bertingkat di atas info hasil
+        if self.ter().is_some() {
+            let inf = self.ter_info();
+            return self.run_new0(kait).map(|mut h| {
+                h.info.insert(0, inf);
+                h
+            });
+        }
+        self.run_new0(kait)
+    }
+    fn run_new0(&self, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
         let base_p = self.base_p();
         let top = self.a_top();
         let zmax = if top.is_finite() { top } else { f64::NAN };

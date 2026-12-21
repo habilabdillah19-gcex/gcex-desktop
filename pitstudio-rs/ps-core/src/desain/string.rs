@@ -345,6 +345,10 @@ pub(crate) fn bench_strings_k(m: &Mesin, b0: &mut [BenchK], floors: &[Lantai], k
     if !m.op.no_dw {
         super::halus::dewiggle(m, &mut s);
     }
+    // a23 pembungkus benchStrings (sesudah a21, sebelum a26): tepi jalan tengah
+    if m.ter().is_some() {
+        s.extend(m.ter_road());
+    }
     kait("dw", &s);
     if !m.op.no_dwf {
         super::halus::dw_final(m, &mut s);

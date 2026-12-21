@@ -75,7 +75,7 @@ impl App {
     }
 
     pub(super) fn dig_mulai(&mut self, kind: &'static str) {
-        if kind == "zona" {
+        if kind == "zona" || kind == "ter" || kind == "trim" {
             self.dig = DigUi { aktif: Some(kind), ..Default::default() };
             self.pesan = t("Klik di 3D untuk titik. Enter / klik ganda = selesai · Backspace = hapus titik · Esc = batal.").into();
             return;
@@ -103,6 +103,26 @@ impl App {
         let pts = self.dig.pts.clone();
         if k == "line" && pts.len() < 2 {
             self.pesan = t("Garis urat minimal 2 titik.").into();
+            return;
+        }
+        if k == "ter" {
+            if pts.len() < 2 {
+                self.pesan = t("Sumbu perlu ≥ 2 titik.").into();
+                return;
+            }
+            self.pesan = tr!("Sumbu jalan tengah: {} titik.", pts.len());
+            self.ter.line = Some(pts.iter().map(|p| [p[0], p[1]]).collect());
+            self.dig = DigUi::default();
+            return;
+        }
+        if k == "trim" {
+            if pts.len() < 3 {
+                self.pesan = t("Poligon minimal 3 titik.").into();
+                return;
+            }
+            self.pesan = tr!("Batas trim: {} titik.", pts.len());
+            self.trim.ring = Some(pts.iter().map(|p| [p[0], p[1]]).collect());
+            self.dig = DigUi::default();
             return;
         }
         if k == "zona" {
@@ -187,7 +207,7 @@ impl App {
         let p = ui.painter().with_clip_rect(rect);
         let zr = self.prm_f("srl");
         if let Some(k) = self.dig.aktif {
-            let zr = if k == "zona" { None } else { zr };
+            let zr = if k == "zona" || k == "ter" || k == "trim" { None } else { zr };
             let mut q: Vec<[f64; 3]> = self.dig.pts.clone();
             if let Some(h) = self.dig.hover {
                 q.push(h);
@@ -195,7 +215,7 @@ impl App {
             let s: Vec<egui::Pos2> = q.iter().filter_map(|v| ke(v[0], v[1], zr.unwrap_or(v[2]) + 0.3)).collect();
             if s.len() > 1 {
                 let st = Stroke::new(2.0, Color32::from_rgb(0xe8, 0x59, 0x0c));
-                if (k == "poly" || k == "zona") && s.len() > 2 {
+                if (k == "poly" || k == "zona" || k == "trim") && s.len() > 2 {
                     p.add(egui::Shape::closed_line(s.clone(), st));
                 } else {
                     p.add(egui::Shape::line(s.clone(), st));
@@ -207,6 +227,19 @@ impl App {
                 }
             }
             return;
+        }
+        if let Some(l) = &self.ter.line {
+            let tz = |e: f64, n: f64| self.lap_bm.topo.as_ref().map_or(f64::NAN, |r| r.raster.z(e, n));
+            let s: Vec<egui::Pos2> = ps_core::permukaan_pit::densify(&l.iter().map(|p| [p[0], p[1], 0.0]).collect::<Vec<_>>(), 3.0)
+                .iter()
+                .filter_map(|p| {
+                    let z = tz(p[0], p[1]);
+                    ke(p[0], p[1], if z.is_finite() { z + 2.0 } else { zr.unwrap_or(0.0) })
+                })
+                .collect();
+            if s.len() > 1 {
+                p.add(egui::Shape::line(s, Stroke::new(2.0, Color32::from_rgb(0xe8, 0x59, 0x0c))));
+            }
         }
         if let Some(z) = &self.pf.zona {
             let s: Vec<egui::Pos2> = z.iter().filter_map(|v| ke(v[0], v[1], v[2] + 0.3)).collect();

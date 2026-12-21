@@ -2431,6 +2431,24 @@ impl<'a> Mesin<'a> {
 
     /// `genDown(C0,zc0,o)` (inti, tanpa pembungkus a92)
     pub(crate) fn gen_down_j(&self, c0: Poli, zc0: f64, ramps0: Vec<Ramp>, o: &OpsiBs, kait: &mut dyn FnMut(&St, &[Ramp], &HasilBs)) -> Result<HasilGen, String> {
+        // a23 pembungkus genDown: noAdopt, tanpa jalan, jepit = terClip(clamp lama)
+        if self.ter().is_some() {
+            self.ter_mulai(zc0);
+            let c_lama = o.clamp;
+            let jt = move |p: &Poli, z: f64, toe: bool| -> Poli {
+                let q = match c_lama {
+                    Some(c) => c(p, z, toe),
+                    None => p.clone(),
+                };
+                self.ter_clip(&q, z, toe)
+            };
+            let o2 = OpsiBs { clamp: Some(&jt), fin: None, ..*o };
+            let _ = ramps0;
+            return self.gen_down_j0(c0, zc0, Vec::new(), &o2, kait);
+        }
+        self.gen_down_j0(c0, zc0, ramps0, o, kait)
+    }
+    fn gen_down_j0(&self, c0: Poli, zc0: f64, ramps0: Vec<Ramp>, o: &OpsiBs, kait: &mut dyn FnMut(&St, &[Ramp], &HasilBs)) -> Result<HasilGen, String> {
         let mut b: Vec<BenchK> = Vec::new();
         let mut warn: Vec<String> = Vec::new();
         let p0 = match o.clamp {

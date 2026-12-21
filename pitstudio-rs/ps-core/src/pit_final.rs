@@ -75,8 +75,17 @@ impl PitFinal {
 
 /// Buat pit final dari project `.pit.json` (bentuk awal `base` mode dari dasar, satu area).
 pub fn buat(pj: &Value) -> Result<PitFinal, String> {
+    buat_ter(pj, None)
+}
+
+/// *Buat pit* dengan a23 Lantai bertingkat + jalan tengah (`ter` aktif: jalan biasa dimatikan seperti pembungkus runNew HTML).
+pub fn buat_ter(pj: &Value, ter: Option<desain::teras::Teras>) -> Result<PitFinal, String> {
     let t0 = std::time::Instant::now();
-    let k = Konteks::dari_pit(pj)?;
+    let mut k = Konteks::dari_pit(pj)?;
+    if ter.is_some() {
+        k.ron = false;
+        k.ter = ter;
+    }
     let isi = crate::proyek_pit::isi(pj);
     let o = isi.o;
     let mut hasil = desain::buat_pit(&k, &Opsi::default())?;
