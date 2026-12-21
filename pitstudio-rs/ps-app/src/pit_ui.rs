@@ -57,6 +57,13 @@ pub(super) fn tanggal() -> (String, String) {
     (format!("{:02}/{:02}/{}", d.2, d.1, d.0), format!("{}{:02}{:02}", d.0, d.1, d.2))
 }
 
+/// tanggal kepala STR shell: "dd-Mon-yy" (pshEkspor)
+pub(super) fn tanggal_str() -> String {
+    let d = chrono_lokal();
+    const B: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    format!("{:02}-{}-{:02}", d.2, B[(d.1 as usize).clamp(1, 12) - 1], d.0 % 100)
+}
+
 /// (tahun, bulan, hari) menurut jam lokal komputer (seperti `new Date()` di HTML), tanpa crate tambahan.
 #[cfg(windows)]
 fn chrono_lokal() -> (i64, u32, u32) {

@@ -36,6 +36,8 @@ pub struct PshUi {
     pub attr: String,
     /// cara Jadikan desain: false = Pit final dari lantai shell (bawaan), true = Push Back / Perdalam pit sekarang
     pub cara_push: bool,
+    /// hasil Ekspor shell terakhir (teks ringkas, ok)
+    pub ekspor: Option<(String, bool)>,
 }
 
 impl PshUi {
@@ -158,6 +160,10 @@ impl App {
                 self.psh.pilih = (h.r.best >= 0).then_some(h.r.best as usize);
                 self.psh.hasil = Some(h);
                 self.kotor = true;
+                // kait uji: PITSTUDIO_SHELL_EKSPOR=folder → ekspor shell terbaik
+                if let Some(d) = std::env::var_os("PITSTUDIO_SHELL_EKSPOR").filter(|_| self.psh.pilih.is_some()) {
+                    self.ekspor_shell(Some(d.into()));
+                }
                 // kait uji: PITSTUDIO_SHELL=3 → pilih shell terbaik lalu Jadikan desain
                 if let Some(v) = std::env::var("PITSTUDIO_SHELL").ok().filter(|v| v == "3" || v == "4").filter(|_| self.psh.pilih.is_some()) {
                     self.psh.cara_push = v == "4";
@@ -212,6 +218,7 @@ impl App {
         let mut mulai = false;
         let mut pilih_baru: Option<usize> = None;
         let mut jadikan = false;
+        let mut ekspor = false;
         let pos = if self.rect_3d == egui::Rect::NOTHING { egui::pos2(300.0, 120.0) } else { self.rect_3d.right_top() + Vec2::new(-560.0, 72.0) };
         egui::Window::new(t("Optimasi pit shell"))
             .id(egui::Id::unique("pitshell"))
@@ -343,6 +350,15 @@ impl App {
                                 ui.small(RichText::new(t("pilih satu baris dulu")).color(MUT));
                             }
                         });
+                        ui.horizontal(|ui| {
+                            if ui.add_enabled(ada, egui::Button::new(t("Ekspor shell (STR/DTM)"))).on_hover_text(t("Permukaan shell + outline crest & lantai untuk Surpac, dengan cek volume (< 1%).")).clicked() {
+                                ekspor = true;
+                            }
+                        });
+                        if let Some((m, ok)) = &s.ekspor {
+                            let c = if *ok { Color32::from_rgb(0x2b, 0x8a, 0x3e) } else { Color32::from_rgb(0xb3, 0x5c, 0x00) };
+                            ui.label(RichText::new(m).color(c).small());
+                        }
                     }
                 });
             });
@@ -352,6 +368,9 @@ impl App {
         }
         if jadikan {
             self.jadikan_desain_shell();
+        }
+        if ekspor {
+            self.ekspor_shell(None);
         }
         if mulai {
             self.mulai_pitshell();
@@ -363,6 +382,42 @@ impl App {
 }
 
 impl App {
+    /// a99c `pshEksporUI`: tulis `<nm>.str`, `<nm>.dtm`, `<nm>_outline.str` ke folder pilihan (atau `dir`).
+    pub(super) fn ekspor_shell(&mut self, dir: Option<std::path::PathBuf>) {
+        let (Some(h), Some(i)) = (&self.psh.hasil, self.psh.pilih) else { return };
+        let Some(s) = h.r.kand.iter().chain(h.r.shell.iter()).nth(i) else { return };
+        let nama = self.pit.as_ref().and_then(|p| p["name"].as_str()).unwrap_or("Pit").to_string();
+        let pj: String = nama.chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
+        let r = match ps_core::shell_ekspor::ekspor(&h.g, s.rl, &s.cells, if pj.is_empty() { "Pit" } else { &pj }, &super::pit_ui::tanggal_str()) {
+            Ok(o) => o,
+            Err(e) => {
+                self.psh.ekspor = Some((e, false));
+                return;
+            }
+        };
+        let Some(dir) = dir.or_else(|| rfd::FileDialog::new().set_title(t("Folder ekspor shell")).pick_folder()) else { return };
+        let tulis = [(format!("{}.str", r.nm), &r.str_), (format!("{}.dtm", r.nm), &r.dtm), (format!("{}_outline.str", r.nm), &r.outline)];
+        for (f, isi) in tulis {
+            if let Err(e) = std::fs::write(dir.join(&f), isi) {
+                self.psh.ekspor = Some((tr!("Gagal menulis {}: {}", f, e), false));
+                return;
+            }
+        }
+        let ok = r.dv < 0.01;
+        let m = tr!(
+            "{} {}: {} titik · {} segitiga · outline {} crest + {} lantai · selisih volume {}%",
+            if ok { "✓" } else { "⚠" },
+            r.nm,
+            angka(r.n_pt as f64, 0),
+            angka(r.n_tri as f64, 0),
+            r.crest,
+            r.lantai,
+            ps_core::js::to_fixed(r.dv * 100.0, 2)
+        );
+        self.pesan = m.clone();
+        self.psh.ekspor = Some((m, ok));
+    }
+
     /// a100 `pshDesainUlang`: "Pit final dari lantai shell" — lantai shell (pshLantaiShell) jadi bentuk awal mode Dasar pit
     /// (poligon di RL lantai), lalu *Buat pit* bench demi bench + jalan dengan parameter project.
     fn jadikan_desain_shell(&mut self) {

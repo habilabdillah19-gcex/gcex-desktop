@@ -22,6 +22,7 @@ pub mod proyek_pit;
 pub mod rencana;
 pub mod sayatan;
 pub mod shell_desain;
+pub mod shell_ekspor;
 pub mod tin;
 pub mod tin_pit;
 
