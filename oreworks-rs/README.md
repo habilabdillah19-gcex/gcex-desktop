@@ -451,9 +451,29 @@ Uji `tests/pemetaan*.rs`, `tests/dxf_fm.rs`, `tests/gis.rs` (MapInfo, DBF, SHP, 
 Shapefile, kelas warna, ekspor CSV / DXF / SHP, jadikan pemetaan, georeferensi peta & penampang → simpan → dibuka
 HTML: ortofoto (alpha) dan penampang `GEOV` terbangun.
 
+## Tahap 5g — Analisis
+
+Jendela **Analisis** (toolbar / menu), tab seperti HTML:
+- **Dashboard geokimia** (statistik, korelasi, distribusi, profil, per bench / kelompok, scatter, ringkasan, batas
+  oksidasi → lapisan 3D *Dasar oksida* / *Puncak sulfida*), **Domain**, **Ringkasan**, **Long section**, **Profil
+  strike**, **Pertemuan vein**, **Profil vertikal**, **Envelope** adaptif (RBF), **Belum teruji** (zona GC).
+- **⚙ Interpretasi struktur**: usulan sesar dari ujung / pergeseran domain, log sesar, kelurusan paralel dan pengukuran
+  lapangan; ✓ Terima / ✗ Tolak masuk daftar Struktur; hubungan kadar per bidang.
+- **⚑ Potensi terbuka**: bukti ujung lubang termineralisasi, PDH di bawah dasar GC, tepi terbuka long section → zona P#,
+  lapisan 3D, CSV, **→ Plan bor** (lubang usulan menembus zona, plan *Usulan potensi terbuka*).
+- **★ Peta level**: peta horizontal RL ± tebal — kadar interpolasi anisotropik (mode anomali / di dalam domain), arsir
+  alterasi dominan, garis tengah / outline domain, lubang tembus, plan bor, titik & pergeseran struktur, kontur
+  topografi, judul, panah utara & skala, legenda, grid; geser (seret), zoom (roda), klik ganda = reset.
+- **Unsur aktif** (toolbar & kepala jendela Analisis): Au atau kolom assay lain → warna lubang + legenda, penampang,
+  long section / profil / pertemuan vein, envelope, peta level; kelas peta level diingat per unsur.
+
+Uji `tests/analisis.rs` (paritas dengan keluaran HTML: intercept, Ore Geometry, envelope, interpretasi struktur,
+potensi terbuka, peta level + garis tengah), `tests/geokimia*.rs`, unit `unsur`. Perbaikan: `toPrecision` membulatkan
+seri ke atas seperti JS (16,5 → "17"; dulu "16").
+
 ## Belum (tahap berikutnya)
 
-Lihat `MIGRASI.md` (5c-2 data bor lanjutan … 5j umum).
+Lihat `MIGRASI.md` (5h Studio Pemodelan, 5i Layout peta, 5j umum).
 
 ## Build dari sumber
 

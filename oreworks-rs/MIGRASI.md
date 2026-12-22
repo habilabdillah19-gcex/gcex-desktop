@@ -63,13 +63,13 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [x] Impor CSV plan, plan baru, editor plan, parameter titik, elevasi dari topografi
 - [x] Buat titik di 3D (titik / garis / grid), nomori ulang, jarak min. ke lubang lama
 - [x] Ekspor CSV
-- [ ] Usulan dari potensi terbuka (ikut 5g Analisis)
+- [x] Usulan dari potensi terbuka (tab Potensi terbuka → Plan bor)
 
 ### 5e. Struktur
 - [x] Tambah titik struktur, impor / ekspor CSV titik struktur
 - [x] Gambar bidang di 3D, impor .str / .dxf / .msh / .dtm, ekspor .str / .dxf / CSV
 - [x] Jejak dari pemetaan (Jadikan / Perbarui bidang, Jadikan semua bidang)
-- [ ] Usulan dari log bor (Interpretasi struktur, ikut 5g Analisis; kode log sesar sudah tersimpan)
+- [x] Usulan dari log bor (Interpretasi struktur di Analisis)
 
 ### 5f. Pemetaan lapangan
 - [x] Impor pick-up (.csv / .txt / .str) + pemeriksaan otomatis
@@ -80,10 +80,12 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [x] Georeferensi gambar (peta / penampang geofisika) — masuk Arsip GIS
 
 ### 5g. Analisis
-- [ ] Dashboard geokimia, domain, profil vertikal, long section
-- [ ] Envelope adaptif (RBF), pertemuan vein, zona belum teruji GC
-- [ ] Potensi terbuka & target usulan bor, interpretasi struktur, Ore Geometry Lite
-- [ ] Batas oksidasi per lubang
+- [x] 5g-1…5: Dashboard geokimia, domain, ringkasan, profil vertikal, long section, profil strike (Ore Geometry Lite)
+- [x] Envelope adaptif (RBF), pertemuan vein, zona belum teruji GC
+- [x] 5g-6/7: Potensi terbuka & target usulan bor (→ Plan bor), interpretasi struktur (Terima / Tolak usulan)
+- [x] Batas oksidasi per lubang (dasar oksida / puncak sulfida + lapisan 3D)
+- [x] 5g-8: Peta level (kadar anisotropik, arsir alterasi, garis tengah domain, kontur, plan, pergeseran struktur)
+- [x] 5g-9: Unsur aktif (toolbar & Analisis): warna lubang + legenda, penampang, long section, envelope, peta level
 
 ### 5h. Studio Pemodelan
 - [ ] Digitasi string penampang (V / D / I / X / T / B / C / M), snap, Intip 3D, mode level
