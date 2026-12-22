@@ -1806,7 +1806,9 @@ dependencies = [
  "rfd",
  "rusqlite",
  "serde_json",
+ "skrifa",
  "tiff",
+ "vello_cpu",
  "weezl",
 ]
 

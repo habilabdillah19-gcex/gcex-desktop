@@ -1,4 +1,5 @@
 //! Ore Works (Rust): format `.owproj`, model data, TIN, mesh, kamera, renderer wgpu.
+pub mod kanvas;
 pub mod delaunay;
 pub mod format;
 pub mod bor;
