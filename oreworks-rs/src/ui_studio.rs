@@ -234,6 +234,8 @@ impl App {
                     if chip(ui, sn.bor, "Kontak bor", "Kontak interval bor, sampel") {
                         sn.bor = !sn.bor;
                     }
+                    self.sg_pilih(ui);
+                    let sn = &mut self.ms.sn;
                     if chip(ui, sn.titik, "Titik string", "Titik string lain & bayangan penampang tetangga") {
                         sn.titik = !sn.titik;
                     }

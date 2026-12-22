@@ -409,3 +409,112 @@ mod uji {
         assert_eq!(grid_nice(600.0), 100.0);
     }
 }
+
+// ---------------- sumber snap "Kontak bor" (`SG`, 0.27.0 / 0.36.0) ----------------
+
+fn tambah_d(d: &mut Vec<f64>, v: f64) {
+    let v = (v * 1000.0).round() / 1000.0;
+    if !d.contains(&v) {
+        d.push(v);
+    }
+}
+
+/// kontak log geologi kolom `kol`: batas interval tempat nilainya berganti (nilai kosong / '-' dilewati)
+pub fn kontak_geo(iv: &[crate::model::Iv], kol: &str) -> Vec<f64> {
+    let mut s: Vec<&crate::model::Iv> = iv.iter().collect();
+    s.sort_by(|a, b| a.f.partial_cmp(&b.f).unwrap_or(std::cmp::Ordering::Equal));
+    let val = |x: &crate::model::Iv| crate::implisit::teks_iv(x, kol);
+    let kosong = |v: &str| v.is_empty() || v == "-";
+    let mut d = Vec::new();
+    for i in 0..s.len() {
+        let v = val(s[i]);
+        if kosong(&v) {
+            continue;
+        }
+        if i == 0 || val(s[i - 1]) != v || (s[i - 1].t - s[i].f).abs() > 1e-6 {
+            tambah_d(&mut d, s[i].f);
+        }
+        if i + 1 == s.len() || val(s[i + 1]) != v || (s[i + 1].f - s[i].t).abs() > 1e-6 {
+            tambah_d(&mut d, s[i].t);
+        }
+    }
+    d
+}
+
+/// batas interval ore set komposit aktif (`KM.batas`): baris dengan penanda ore (kolom 2), dipotong di kedalaman `mx`
+pub fn kontak_komp(rows: &[crate::komposit::Baris], mx: f64) -> Vec<f64> {
+    let mut d = Vec::new();
+    for r in rows.iter().filter(|r| r[2] != 0.0) {
+        if r[0] >= mx {
+            continue;
+        }
+        tambah_d(&mut d, r[0]);
+        tambah_d(&mut d, r[1].min(mx));
+    }
+    d
+}
+
+/// titik kedalaman di lintasan lubang (relatif origin `o`) → penampang; hanya yang di dalam slab & panjang sayatan
+pub fn titik_kedalaman(q: &Sayatan, p: &[[f64; 3]], o: [f64; 3], d: &[f64]) -> Vec<[f64; 2]> {
+    if p.len() < 2 {
+        return vec![];
+    }
+    let cum = crate::ekspor::cum_p(p);
+    let mx = *cum.last().unwrap_or(&0.0);
+    let lh = q.lh();
+    let mut out = Vec::new();
+    for &x in d {
+        if x > mx + 1e-9 {
+            continue;
+        }
+        let w = crate::ekspor::pos_at(p, &cum, x);
+        let w = [w[0] + o[0], w[1] + o[1], w[2] + o[2]];
+        if q.dist(w[0], w[1], w[2]).abs() > q.t {
+            continue;
+        }
+        let a = q.proj(w[0], w[1], w[2]);
+        if a[0].abs() > lh {
+            continue;
+        }
+        out.push(a);
+    }
+    out
+}
+
+#[cfg(test)]
+mod uji_sumber_snap {
+    use super::*;
+    use crate::model::Iv;
+
+    fn iv(f: f64, t: f64, v: &str) -> Iv {
+        let mut m = serde_json::Map::new();
+        m.insert("VT".into(), serde_json::Value::String(v.into()));
+        Iv { f, t, v: m }
+    }
+
+    #[test]
+    fn kontak_geo_batas_nilai_berganti() {
+        // tidak urut di berkas; '-' dilewati; celah 12..13 memutus VS1
+        let l = vec![iv(10.0, 12.0, "VS1"), iv(0.0, 5.0, "-"), iv(5.0, 10.0, "VS1"), iv(13.0, 15.0, "VS1"), iv(15.0, 20.0, "VS2")];
+        assert_eq!(kontak_geo(&l, "VT"), vec![5.0, 12.0, 13.0, 15.0, 20.0]);
+        assert!(kontak_geo(&l, "TIDAK").is_empty());
+    }
+
+    #[test]
+    fn kontak_komp_hanya_ore_dan_dipotong() {
+        let r: Vec<crate::komposit::Baris> = vec![[0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [4.0, 7.5, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0], [9.0, 30.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0], [40.0, 41.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]];
+        assert_eq!(kontak_komp(&r, 25.0), vec![4.0, 7.5, 9.0, 25.0]);
+    }
+
+    #[test]
+    fn titik_kedalaman_di_slab() {
+        let q = Sayatan { m: Mode::Vertikal, e: 1000.0, n: 2000.0, azd: 90.0, t: 5.0, ..Default::default() };
+        // lubang tegak di E 1010, N 2000, collar RL 300 (relatif origin)
+        let o = [1000.0, 2000.0, 0.0];
+        let p = vec![[10.0, 0.0, 300.0], [10.0, 0.0, 250.0]];
+        assert_eq!(titik_kedalaman(&q, &p, o, &[5.0, 20.0, 60.0]), vec![[10.0, 295.0], [10.0, 280.0]]);
+        // di luar slab
+        let p2 = vec![[10.0, 9.0, 300.0], [10.0, 9.0, 250.0]];
+        assert!(titik_kedalaman(&q, &p2, o, &[5.0]).is_empty());
+    }
+}

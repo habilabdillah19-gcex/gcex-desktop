@@ -57,6 +57,10 @@ pub struct StateMs {
     pub buka_cabang: std::collections::HashSet<i64>,
     /// ujung yang disorot (`MS.hiE`): (id solid, sisi)
     pub hi_e: Option<(i64, usize)>,
+    /// sumber snap "Kontak bor" (`SG.src`): "" / "assay" = batas sampel, "geo:<kolom>" = kontak log geologi, "komp" = komposit aktif
+    pub sg: String,
+    /// cache titik sumber snap: (kunci, titik penampang)
+    pub sg_cache: std::cell::RefCell<Option<(String, Vec<[f64; 2]>)>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -428,8 +432,118 @@ impl App {
     // ------------------------------------------------------------------ kanvas penampang
 
     /// titik snap (`snapPts`): kontak segmen bor, string solid di penampang ini & bayangannya, titik yang sedang digambar
+    /// kolom log geologi dari dataset menyala (`kolom()`)
+    pub(crate) fn sg_kolom(&self) -> Vec<String> {
+        let mut k: Vec<String> = Vec::new();
+        if let Some(p) = &self.proj {
+            for (i, d) in p.dataset.iter().enumerate() {
+                if !self.tampil(Kunci::Dataset(i)) {
+                    continue;
+                }
+                for c in &d.gcols {
+                    if !k.contains(c) {
+                        k.push(c.clone());
+                    }
+                }
+            }
+        }
+        k
+    }
+
+    /// `SG.aktif()`
+    pub(crate) fn sg_aktif(&self) -> bool {
+        match self.ms.sg.as_str() {
+            "komp" => self.km.aktif().is_some(),
+            s => s.strip_prefix("geo:").is_some_and(|c| self.sg_kolom().iter().any(|x| x == c)),
+        }
+    }
+
+    /// `SG.pts(q)`: titik kontak log geologi / batas ore komposit di penampang (lubang tampil)
+    pub(crate) fn sg_pts(&self, q: &Sayatan, g: &Kumpulan) -> Vec<[f64; 2]> {
+        if !self.sg_aktif() {
+            return vec![];
+        }
+        let Some(p) = self.proj.as_ref() else { return vec![] };
+        let km = self.km.aktif();
+        let kunci = format!("{}|{q:?}|{}|{}|{}", self.ms.sg, g.segs.len(), g.slab.len(), km.map(|k| format!("{}:{}", k.id, k.rows.len())).unwrap_or_default());
+        if let Some((k, v)) = &*self.ms.sg_cache.borrow() {
+            if *k == kunci {
+                return v.clone();
+            }
+        }
+        let (gc, pdh) = (self.lp("gc"), self.lp("pdh"));
+        let ds_on: Vec<bool> = (0..p.dataset.len()).map(|i| self.tampil(Kunci::Dataset(i))).collect();
+        let geo = self.ms.sg.strip_prefix("geo:").map(|kol| (kol, oreworks::ekspor::interval_aktif(p, &|i| ds_on[i], |d| &d.geo)));
+        let mut out = Vec::new();
+        let mut sudah = std::collections::HashSet::new();
+        for (di, d) in p.dataset.iter().enumerate() {
+            if !ds_on[di] || d.pemetaan {
+                continue;
+            }
+            for h in &d.lubang {
+                if !((if h.src == "EKS" { pdh } else { gc }) && p.lap.kampanye.tampil(h, &self.kp_on)) || !sudah.insert(h.id.as_str()) || h.p.len() < 2 {
+                    continue;
+                }
+                let dd = match (&geo, km) {
+                    (Some((kol, ga)), _) => match ga.iter().find(|x| x.0 == h.id) {
+                        Some((_, iv)) => oreworks::penampang::kontak_geo(iv, kol),
+                        None => continue,
+                    },
+                    (None, Some(k)) => match k.rows.iter().find(|x| x.0 == h.id) {
+                        Some((_, r)) => oreworks::penampang::kontak_komp(r, h.kedalaman()),
+                        None => continue,
+                    },
+                    _ => continue,
+                };
+                out.extend(oreworks::penampang::titik_kedalaman(q, &h.p, p.origin, &dd));
+            }
+        }
+        *self.ms.sg_cache.borrow_mut() = Some((kunci, out.clone()));
+        out
+    }
+
+    /// pemilih sumber snap "Kontak bor" (`snapsrc`)
+    pub(crate) fn sg_pilih(&mut self, ui: &mut egui::Ui) {
+        let kol = self.sg_kolom();
+        let komp = self.km.aktif().is_some();
+        let cur = if self.sg_aktif() { self.ms.sg.clone() } else { "assay".to_string() };
+        let nama = |v: &str| match v {
+            "komp" => "komposit sampel".to_string(),
+            v => v.strip_prefix("geo:").map(|c| format!("log geologi · {c}")).unwrap_or_else(|| "sampel assay".into()),
+        };
+        let mut v = cur.clone();
+        let teks = if cur == "assay" { RichText::new(nama(&cur)) } else { RichText::new(nama(&cur)).strong().color(Color32::from_rgb(0x1e, 0x6b, 0x34)) };
+        egui::ComboBox::from_id_salt(ui.make_persistent_id("sg-src")).selected_text(teks).width(150.0).show_ui(ui, |ui| {
+            ui.selectable_value(&mut v, "assay".to_string(), nama("assay"));
+            for c in &kol {
+                let k = format!("geo:{c}");
+                ui.selectable_value(&mut v, k.clone(), nama(&k));
+            }
+            if komp {
+                ui.selectable_value(&mut v, "komp".to_string(), nama("komp"));
+            }
+        })
+        .response
+        .on_hover_text("Sumber titik snap \"Kontak bor\": batas sampel assay (bawaan), kontak log geologi pada kolom yang dipilih, atau batas interval ore Komposit sampel (bila ada set aktif)");
+        if v != cur {
+            self.ms.sg = v.clone();
+            *self.ms.sg_cache.borrow_mut() = None;
+            self.pesan = match v.as_str() {
+                "assay" => "Snap kontak bor: batas sampel assay / interval tampil (bawaan).".into(),
+                "komp" => "Snap kontak bor: batas interval ore set Komposit sampel yang aktif.".into(),
+                v => format!("Snap kontak bor: kontak log geologi kolom {} (batas tempat nilainya berganti).", &v[4..]),
+            };
+        }
+    }
+
     fn ms_snap_pts(&self, q: &Sayatan, g: &Kumpulan, bor: bool, titik: bool) -> Vec<[f64; 2]> {
-        let mut o: Vec<[f64; 2]> = if bor { g.segs.iter().flat_map(|s| [s.0, s.1]).collect() } else { Vec::new() };
+        let mut o: Vec<[f64; 2]> = if !bor {
+            Vec::new()
+        } else if self.sg_aktif() {
+            self.sg_pts(q, g)
+        } else {
+            g.segs.iter().flat_map(|s| [s.0, s.1]).collect()
+        };
         for m in &self.ms.data.l {
             if !titik || !pm::sama_kerangka(m, q) || m.s.is_empty() {
                 continue;
@@ -910,6 +1024,16 @@ impl App {
                 }
             }
         }
+        // penanda kontak geologi / komposit (belah ketupat) saat digit
+        let studio = self.tab_vp == crate::TabVp::Studio;
+        if (self.ms.dig || studio) && !self.ms.snap_mati && (!studio || self.ms.sn.bor) && self.sg_aktif() {
+            let c = if self.ms.sg == "komp" { Color32::from_rgb(0xe8, 0x59, 0x3c) } else { Color32::from_rgb(0x2e, 0x7d, 0x32) };
+            for a in self.sg_pts(q, g) {
+                let c0 = pt(a);
+                let d = 4.5;
+                p.add(egui::Shape::convex_polygon(vec![c0 + egui::vec2(0.0, -d), c0 + egui::vec2(d, 0.0), c0 + egui::vec2(0.0, d), c0 + egui::vec2(-d, 0.0)], c, Stroke::new(1.0, Color32::WHITE)));
+            }
+        }
         // intercept miring (`msOverlayX`): hanya saat digit / Studio
         if self.ms.dig || self.tab_vp == crate::TabVp::Studio {
             let lm = self.ms.cur().map(|m| pm::miring(m, q, &g.seg3)).unwrap_or_default();
@@ -1001,6 +1125,7 @@ impl App {
             let mut snap = !self.ms.snap_mati;
             ui.checkbox(&mut snap, "Snap").on_hover_text("Titik menempel ke kontak interval bor, sampel dan string lain. Tahan Alt untuk bebas.");
             self.ms.snap_mati = !snap;
+            self.sg_pilih(ui);
             if ui.button("Hapus string ini").on_hover_text("Hapus string solid aktif di penampang ini").clicked() {
                 if let Some(i) = self.ms.cur_i() {
                     match pm::str_di(&self.ms.data.l[i], &q) {
