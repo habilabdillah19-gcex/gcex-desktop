@@ -684,6 +684,55 @@ pub struct Lapis {
     pub sig_env: u64,
     /// opasitas envelope (slider lapisan)
     pub op_env: f32,
+    /// titik dasar oksida & puncak sulfida per lubang (absolut, dari Dashboard geokimia)
+    pub oxb: Vec<[f64; 3]>,
+    pub oxs: Vec<[f64; 3]>,
+    pub sig_ox: u64,
+}
+
+/// `oxSurf`: titik (7 px) + permukaan Delaunay (sisi ≤ 3 × median sisi), opasitas 0,5
+pub fn mesh_ox(p: &[[f64; 3]], col: u32, origin: [f64; 3]) -> Vec<crate::scene::MeshCpu> {
+    use crate::scene::{MeshCpu, Topologi, Vertex};
+    let c = [(col >> 16) as f32 / 255.0, ((col >> 8) & 255) as f32 / 255.0, (col & 255) as f32 / 255.0];
+    let rel = |q: &[f64; 3]| [(q[0] - origin[0]) as f32, (q[1] - origin[1]) as f32, (q[2] - origin[2]) as f32];
+    let mut out = Vec::new();
+    if p.is_empty() {
+        return out;
+    }
+    let mut m = MeshCpu::baru(Topologi::Titik, false);
+    m.ukuran_titik = 7.0;
+    for q in p {
+        m.v.push(Vertex { pos: rel(q), col: [c[0], c[1], c[2], 1.0] });
+    }
+    m.hitung_batas();
+    out.push(m);
+    if p.len() >= 3 {
+        let xy: Vec<f64> = p.iter().flat_map(|q| [q[0] - origin[0], q[1] - origin[1]]).collect();
+        let t = crate::delaunay::triangulasi(&xy).triangles;
+        let el = |a: usize, b: usize| hypot2(p[a][0] - p[b][0], p[a][1] - p[b][1]);
+        let mut ed = Vec::with_capacity(t.len());
+        for k in t.chunks(3) {
+            ed.extend([el(k[0], k[1]), el(k[1], k[2]), el(k[2], k[0])]);
+        }
+        let mut se = ed.clone();
+        se.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let md = se.get(se.len() >> 1).copied().filter(|x| *x != 0.0).unwrap_or(1.0);
+        let mx = 3.0 * md;
+        let mut m = MeshCpu::baru(Topologi::Segitiga, true);
+        for q in p {
+            m.v.push(Vertex { pos: rel(q), col: [c[0], c[1], c[2], 0.5] });
+        }
+        for (j, k) in t.chunks(3).enumerate() {
+            if ed[j * 3].max(ed[j * 3 + 1]).max(ed[j * 3 + 2]) <= mx {
+                m.i.extend(k.iter().map(|&x| x as u32));
+            }
+        }
+        if !m.i.is_empty() {
+            m.hitung_batas();
+            out.push(m);
+        }
+    }
+    out
 }
 
 /// mesh titik pertemuan ≥ 2 vein (ukuran 7 px, warna ∝ GT)

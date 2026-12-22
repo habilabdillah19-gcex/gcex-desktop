@@ -58,3 +58,4 @@ pub fn fmt_ribu(n: usize) -> String {
 }
 pub mod georef;
 pub mod analisis;
+pub mod geokimia;

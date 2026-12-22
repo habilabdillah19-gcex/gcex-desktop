@@ -121,6 +121,8 @@ pub struct Dataset {
     pub acols: Vec<String>,
     /// kategori kolom geologi (`gcat`: kolom → lith / alt / vein / ...)
     pub gcat: Vec<(String, String)>,
+    /// batas deteksi tercatat per unsur (`dlx`)
+    pub dlx: Vec<(String, f64)>,
     /// tabel mentah impor tersimpan (`raw`) → bisa dibuka di editor tabel
     pub ada_raw: bool,
     /// naik tiap kali kampanye / jenis lubang diubah di aplikasi (pemicu bangun ulang 3D)
@@ -203,6 +205,10 @@ pub fn dataset_dari(d: &V, origin: [f64; 3]) -> Dataset {
         acols: teks_list(d.get("acols")),
         gcat: match d.get("gcat") {
             V::Obj(m) => m.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.to_string(), s.to_string()))).collect(),
+            _ => Vec::new(),
+        },
+        dlx: match d.get("dlx") {
+            V::Obj(m) => m.iter().filter_map(|(k, v)| v.as_f64().map(|x| (k.to_string(), x))).collect(),
             _ => Vec::new(),
         },
         ada_raw: !d.get("raw").is_null(),

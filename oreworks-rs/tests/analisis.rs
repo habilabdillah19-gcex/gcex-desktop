@@ -30,7 +30,7 @@ fn vein(e0: f64, n0: f64, z0: f64, panjang: f64, tebal: f64, tinggi: f64, geser:
 
 fn project() -> std::path::PathBuf {
     let mut a = Acak(11);
-    let (mut col, mut sur, mut asy) = (String::from("Hole_ID,East,North,RL,Depth\n"), String::from("Hole_ID,Depth,Dip,Azimuth\n"), String::from("Hole_ID,From,To,Au,Ag_ppm,Cu_ppm\n"));
+    let (mut col, mut sur, mut asy) = (String::from("Hole_ID,East,North,RL,Depth\n"), String::from("Hole_ID,Depth,Dip,Azimuth\n"), String::from("Hole_ID,From,To,Au,Ag_ppm,Cu_ppm,SxS\n"));
     let mut geo = String::from("Hole_ID,From,To,Lith\n");
     for i in 0..60 {
         let (gc, id) = if i % 3 == 0 { (false, format!("PDH{i:03}")) } else { (true, format!("GC_300_{i:03}")) };
@@ -47,7 +47,9 @@ fn project() -> std::path::PathBuf {
             let t = (f + 1.0 + (a.f() * 2.0).round()).min(dep);
             let au = if a.f() < 0.1 { "".to_string() } else { format!("{}", (a.f() * a.f() * 6.0 * 100.0).round() / 100.0) };
             let ag = if a.f() < 0.15 { "".to_string() } else { format!("{}", (a.f() * 40.0 * 10.0).round() / 10.0) };
-            asy += &format!("{id},{f},{t},{au},{ag},{}\n", (a.f() * 500.0).round());
+            // SxS sintetis: naik dengan kedalaman; sebagian lubang tanpa SxS, sebagian sulfida sejak atas
+            let sx = if i % 7 == 3 { String::new() } else { format!("{}", ((f * f / 500.0 + (i % 5) as f64 * 0.07 + if i % 10 == 0 { 1.2 } else { 0.0 }) * 100.0).round() / 100.0) };
+            asy += &format!("{id},{f},{t},{au},{ag},{},{sx}\n", (a.f() * 500.0).round());
             f = t;
         }
     }
@@ -287,4 +289,194 @@ fn profil_vertikal_seperti_html() {
     cek(&x, &r["pvdt"]);
     let c = csv_pv(&x, &s);
     assert!(c.starts_with("Kedalaman_dari,Kedalaman_sampai,n,Au,Ag_ppm / Au,"));
+}
+
+#[test]
+fn dashboard_geokimia_seperti_html() {
+    use oreworks::geokimia::*;
+    let p = Project::buka(&project()).unwrap();
+    let (ic, og, hs) = hitung(&p);
+    let r: J = serde_json::from_str(&std::fs::read_to_string("tests/geokimia_acuan.json").unwrap()).unwrap();
+    let on = |_| true;
+    let ga = oreworks::ekspor::interval_aktif(&p, &on, |d| &d.geo);
+    let aa = oreworks::ekspor::interval_aktif(&p, &on, |d| &d.ael);
+    let gm: HashMap<&str, &Vec<oreworks::model::Iv>> = ga.iter().cloned().collect();
+    let am: HashMap<&str, &Vec<oreworks::model::Iv>> = aa.iter().cloned().collect();
+    let icm: HashMap<String, Vec<Icp>> = ic.iter().cloned().collect();
+    let gcat: Vec<(String, String)> = p.dataset.iter().flat_map(|d| d.gcat.clone()).collect();
+    let lg: Vec<LubangGd> = hs.iter().map(|h| LubangGd { h, fm: false }).collect();
+    let s = |v: &J| v.as_str().unwrap_or("").to_string();
+    let nums = |v: &J| v.as_array().unwrap().clone();
+    for y in r.as_array().unwrap() {
+        let cf = &y["cf"];
+        let px = ParamOx { src: s(&cf["oxSrc"]), col: s(&cf["oxCol"]), a: cf["oxA"].as_f64(), b: cf["oxB"].as_f64(), fill: cf["oxFill"].as_bool().unwrap_or(false) };
+        let c = data(&lg, &am, &gm, &icm, &gcat, &[], p.origin, &|_, _| f64::NAN, &px);
+        let mut g = Gd::default();
+        g.rapikan(&c);
+        let o = cf.as_object().unwrap();
+        for (k, v) in o {
+            match k.as_str() {
+                "oxSrc" | "oxCol" | "oxA" | "oxB" | "oxFill" => {}
+                "w" => g.w = v.as_bool().unwrap(),
+                "dl" => g.dl = v.as_bool().unwrap(),
+                "log" => g.log = v.as_bool().unwrap(),
+                "cdl" => g.cdl = v.as_bool().unwrap(),
+                "src" => g.src = s(v),
+                "pvS" => g.pv_s = s(v),
+                "pvAx" => g.pv_dt = s(v) == "dt",
+                "pvB" => g.pv_b = v.as_f64().unwrap(),
+                "bm" => g.bm = s(v),
+                "kGrp" => g.k_grp = s(v),
+                "sumBy" => g.sum_by = s(v),
+                "sumV" => g.sum_v = s(v),
+                "bench" => g.bench = s(v),
+                "dom" => g.dom = s(v),
+                "sc" => g.sc = s(v),
+                "sx" => g.sx = s(v),
+                "sy" => g.sy = s(v),
+                "bEl" => g.b_el = s(v),
+                "pvR" => g.pv_r = Some(nums(v).iter().map(s).collect()),
+                "pvE" => g.pv_e = Some(nums(v).iter().map(s).collect()),
+                k => panic!("cf {k}"),
+            }
+        }
+        g.rapikan(&c);
+        let el = c.el_nama();
+        assert_eq!(el, nums(&y["EL"]).iter().map(s).collect::<Vec<_>>());
+        assert_eq!(c.g_lith, s(&y["G"]["lith"]));
+        assert_eq!(c.g_alt, s(&y["G"]["alt"]));
+        assert_eq!(c.g_vein, s(&y["G"]["vein"]));
+        assert_eq!(c.sx.map(|i| c.nama[i].clone()).unwrap_or_default(), s(&y["SX"]));
+        for (i, &e) in c.el.iter().enumerate() {
+            dekat(c.dl[e], &y["dl"][i], "dl");
+            let d = &y["dlc"][i];
+            if d.is_null() { assert!(c.dlc[e] == f64::NEG_INFINITY) } else { dekat(c.dlc[e], d, "dlc") }
+        }
+        assert_eq!(c.benches, nums(&y["benches"]).iter().map(|v| v.as_i64().unwrap()).collect::<Vec<_>>());
+        assert_eq!(c.doms, nums(&y["doms"]).iter().map(s).collect::<Vec<_>>());
+        assert_eq!(c.s.len() as u64, y["nS"].as_u64().unwrap());
+        for (q, w) in c.s.iter().zip(nums(&y["S"])) {
+            assert_eq!(q.id, s(&w[0]));
+            assert_eq!(q.src, s(&w[1]));
+            for (k, x) in [q.f, q.t, q.e, q.n, q.z, q.dt].iter().enumerate() {
+                dekat(*x, &w[[2, 3, 4, 5, 6, 7][k]], "S");
+            }
+            assert_eq!(q.dom, s(&w[8]));
+            assert_eq!(q.bench, w[9].as_i64());
+            assert_eq!(q.ox, s(&w[10]), "{}", q.id);
+            for (i, &e) in c.el.iter().enumerate() {
+                let v = &w[11 + i];
+                if v.is_null() { assert!(q.v[e].is_nan()) } else { dekat(q.v[e], v, "v") }
+            }
+        }
+        let rr = saring(&c, &g);
+        assert_eq!(rr, nums(&y["R"]).iter().map(|v| v.as_u64().unwrap() as usize).collect::<Vec<_>>());
+        let ox = nums(&y["OX"]);
+        assert_eq!(c.ox.len(), ox.len());
+        for (a, b) in c.ox.iter().zip(&ox) {
+            assert_eq!(a.id, s(&b["id"]));
+            assert_eq!(a.n as u64, b["n"].as_u64().unwrap());
+            assert_eq!(a.no_ox, b["noOx"].as_bool().unwrap());
+            for (x, k) in [(a.bo, "bo"), (a.e, "E"), (a.nn, "N"), (a.cz, "cz"), (a.surf, "surf"), (a.dbo, "dbo")] {
+                dekat(x, &b[k], k);
+            }
+            assert_eq!(a.ts.is_some(), !b["ts"].is_null());
+            if let Some(t) = a.ts {
+                dekat(t, &b["ts"], "ts");
+                dekat(a.dts.unwrap(), &b["dts"], "dts");
+                dekat(a.pt.unwrap()[2], &b["pt"][2], "pt");
+            }
+            for j in 0..3 {
+                dekat(a.pb[j], &b["pb"][j], "pb");
+                dekat(a.pe[j], &b["pe"][j], "pe");
+            }
+        }
+        let gd = &y["GD"];
+        assert_eq!((g.grp.as_str(), g.k_grp.as_str(), g.sc.as_str(), g.sx.as_str(), g.sy.as_str()), (gd["grp"].as_str().unwrap(), gd["kGrp"].as_str().unwrap(), gd["sc"].as_str().unwrap(), gd["sx"].as_str().unwrap(), gd["sy"].as_str().unwrap()));
+        assert_eq!((g.b_el.as_str(), g.k_el.as_str(), g.sum_el.as_str(), g.x_el.as_str()), (gd["bEl"].as_str().unwrap(), gd["kEl"].as_str().unwrap(), gd["sumEl"].as_str().unwrap(), gd["xEl"].as_str().unwrap()));
+        assert_eq!(g.pv_e.clone().unwrap(), nums(&gd["pvE"]).iter().map(s).collect::<Vec<_>>());
+        let rt = rasio(&el, &g.cr);
+        assert_eq!(rt.iter().map(|x| x.k.clone()).collect::<Vec<_>>(), nums(&y["RT"]).iter().map(s).collect::<Vec<_>>());
+        let cek_st = |a: &Stat, b: &J| {
+            assert_eq!(a.n as u64, b["n"].as_u64().unwrap());
+            for k in ["min", "p025", "p25", "med", "p75", "p975", "max", "mean", "sd", "cv"] {
+                dekat(a.ambil(k), &b[k], k);
+            }
+            dekat(a.l, &b["L"], "L");
+        };
+        let mut st = Vec::new();
+        for (i, &e) in c.el.iter().enumerate() {
+            let a = stat_v(&nilai(&c, &rr, e, &g));
+            let b = &y["ST"][i][1];
+            assert_eq!(a.is_some(), !b.is_null());
+            if let Some(a) = a {
+                cek_st(&a, b);
+                st.push((el[i].clone(), a));
+            }
+        }
+        assert_eq!(csv_stat(&st), s(&y["csvStat"]));
+        if !c.ox.is_empty() {
+            assert_eq!(csv_ox(&c.ox), s(&y["csvOx"]));
+        }
+        for (i, &a) in c.el.iter().take(10).enumerate() {
+            for (j, &b) in c.el.iter().take(10).enumerate() {
+                let (x, n) = spearman(&c, &rr, a, b, g.cdl);
+                let w = &y["SP"][i][j];
+                assert_eq!(n as u64, w[1].as_u64().unwrap());
+                if w[0].is_null() { assert!(x.is_nan()) } else { dekat(x, &w[0], "sp") }
+            }
+        }
+        let (bands, ser) = pv(&c, &rr, &g, &rt);
+        assert_eq!(bands.len(), y["PV"]["bands"].as_array().unwrap().len());
+        for (a, b) in ser.iter().zip(nums(&y["PV"]["ser"])) {
+            assert_eq!(a.k, s(&b[0]));
+            assert_eq!(a.pts.len(), b[1].as_array().unwrap().len(), "{}", a.k);
+            for (u, w) in a.pts.iter().zip(b[1].as_array().unwrap()) {
+                dekat(u.0, &w[0], "pv");
+                dekat(u.1, &w[1], "pv");
+                assert_eq!(u.2 as u64, w[2].as_u64().unwrap());
+            }
+        }
+        let (be, _, _) = bench(&c, &rr, &g, &rt);
+        assert_eq!(be.len(), y["BE"].as_array().unwrap().len());
+        for (a, b) in be.iter().zip(nums(&y["BE"])) {
+            dekat(a.0, &b[0], "be");
+            if b[1].is_null() { assert!(a.1.is_nan()) } else { dekat(a.1, &b[1], "be") }
+            assert_eq!(a.2 as u64, b[2].as_u64().unwrap());
+        }
+        let gr = kelompok(&c, &rr, &g);
+        assert_eq!(gr.len(), y["GR"].as_array().unwrap().len());
+        for (a, b) in gr.iter().zip(nums(&y["GR"])) {
+            assert_eq!(a.0, s(&b[0]));
+            cek_st(&a.1, &b[1]);
+        }
+        let (sp, sg, sr) = sebar(&c, &rr, &g);
+        assert_eq!(sp.len() as u64, y["SC"]["n"].as_u64().unwrap());
+        assert_eq!(sg, nums(&y["SC"]["g"]).iter().map(s).collect::<Vec<_>>());
+        for (a, b) in sp.iter().zip(nums(&y["SC"]["h"])) {
+            dekat(a.0, &b[0], "sc");
+            dekat(a.1, &b[1], "sc");
+            assert_eq!(a.2 as u64, b[2].as_u64().unwrap());
+        }
+        if y["SC"]["r"].is_null() { assert!(sr.is_nan()) } else { dekat(sr, &y["SC"]["r"], "scr") }
+        let (cats, ss, _) = ringkas(&c, &rr, &g, &og.x).unwrap();
+        let mut t = Vec::new();
+        for (judul, _, v) in &ss {
+            t.push(judul.clone());
+            for (k, x) in cats.iter().zip(v) {
+                if x.is_finite() {
+                    t.push(format!("{k} · {}", gd_f(*x, None)));
+                }
+            }
+        }
+        assert_eq!(t, nums(&y["SUMT"]).iter().map(s).collect::<Vec<_>>());
+        let pr = prob(&nilai(&c, &rr, c.idx(&g.x_el).unwrap(), &g));
+        assert_eq!(pr.len(), y["PROB"].as_array().unwrap().len());
+        for (a, b) in pr.iter().zip(nums(&y["PROB"])) {
+            dekat(a.0, &b[0], "prob");
+            dekat(a.1, &b[1], "prob");
+        }
+        let gf: Vec<String> = [0.0, 0.00123, 0.5, 1.234, 12.345, 123.6, -0.0456, 1e-7, 98765.4].iter().map(|v| gd_f(*v, None)).collect();
+        assert_eq!(gf, nums(&y["GF"]).iter().map(s).collect::<Vec<_>>());
+    }
 }

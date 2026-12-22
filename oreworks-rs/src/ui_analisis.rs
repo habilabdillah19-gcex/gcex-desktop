@@ -13,6 +13,7 @@ pub enum Tab {
     Pr,
     Jn,
     Pv,
+    Gd,
     Env,
     Ut,
 }
@@ -45,6 +46,7 @@ pub struct StateAnalisis {
     pub l_ut: bool,
     pub l_env: bool,
     /// Profil vertikal (`PVC`, `pvdom`, `pvbw`, `pvmin`, `pvax`)
+    pub gd: crate::ui_geokimia::StateGd,
     pub pv_s: Option<Vec<an::PanelPv>>,
     pub pv_dom: String,
     pub pv_bw: f64,
@@ -72,7 +74,7 @@ pub struct StateAnalisis {
     ut_lub: Vec<(String, bool, Vec<[f64; 3]>)>,
     pub n_ut: usize,
     pub anw: String,
-    versi: u64,
+    pub(crate) versi: u64,
 }
 
 impl Default for StateAnalisis {
@@ -101,6 +103,7 @@ impl Default for StateAnalisis {
             l_jun: false,
             l_ut: false,
             l_env: false,
+            gd: Default::default(),
             pv_s: None,
             pv_dom: "*".into(),
             pv_bw: 10.0,
@@ -266,7 +269,7 @@ impl App {
         );
         self.an.versi += 1;
         let l0 = self.an.lapis.clone();
-        self.an.lapis = std::sync::Arc::new(an::Lapis { jun: jn, ut: (up, ui_), sig: self.an.versi, env: l0.env.clone(), sig_env: l0.sig_env, op_env: self.an.op_env });
+        self.an.lapis = std::sync::Arc::new(an::Lapis { jun: jn, ut: (up, ui_), sig: self.an.versi, env: l0.env.clone(), sig_env: l0.sig_env, op_env: self.an.op_env, ..(*l0).clone() });
         self.an.sig_env = 0;
         self.an_env_jika_perlu(&hs, &ic);
         self.an.n_lubang = hs.len();
@@ -298,7 +301,7 @@ impl App {
         let e = an::env_run(hs, ic, &a.env);
         a.env_ket = if e.is_empty() { "tidak ada domain dengan cukup intercept".into() } else { e.iter().map(|x| format!("{} {}", x.dom, x.n)).collect::<Vec<_>>().join(", ") + " intercept" };
         let l0 = a.lapis.clone();
-        a.lapis = std::sync::Arc::new(an::Lapis { jun: l0.jun.clone(), ut: l0.ut.clone(), sig: l0.sig, env: std::sync::Arc::new(e), sig_env: s, op_env: a.op_env });
+        a.lapis = std::sync::Arc::new(an::Lapis { jun: l0.jun.clone(), ut: l0.ut.clone(), sig: l0.sig, env: std::sync::Arc::new(e), sig_env: s, op_env: a.op_env, ..(*l0).clone() });
     }
 
     /// envelope dihitung ulang (tombol / parameter berubah) tanpa menghitung ulang intercept
@@ -387,7 +390,13 @@ impl App {
                 }
             }
         }
-        for (k, v) in [(0u8, self.an.l_jun), (1, self.an.l_ut), (2, self.an.l_env)] {
+        if (self.an.buka && self.an.tab == Tab::Gd) || self.an.gd.l_oxb || self.an.gd.l_oxs {
+            if !self.an.buka {
+                self.an_hitung(false);
+            }
+            self.gd_hitung();
+        }
+        for (k, v) in [(0u8, self.an.l_jun), (1, self.an.l_ut), (2, self.an.l_env), (3, self.an.gd.l_oxb), (4, self.an.gd.l_oxs)] {
             if self.on.get(&Kunci::Analisis(k)).copied() != Some(v) {
                 self.on.insert(Kunci::Analisis(k), v);
                 self.kotor = true;
@@ -399,6 +408,7 @@ impl App {
         let mut buka = true;
         let mut csv = false;
         let mut csv_pv = false;
+        let mut csv_gd: Option<bool> = None;
         let mut ulang = false;
         if self.an.tab == Tab::Pv {
             self.an_pv_hitung();
@@ -421,10 +431,10 @@ impl App {
             })
             .unwrap_or_default();
         let origin = self.proj.as_ref().map(|p| p.origin).unwrap_or_default();
-        egui::Window::new("Analisis").open(&mut buka).resizable(true).default_width(860.0).default_height(560.0).show(ctx, |ui| {
+        egui::Window::new("Analisis").open(&mut buka).resizable(true).max_width((ctx.content_rect().width() - 40.0).clamp(600.0, 1300.0)).default_width(860.0).default_height(560.0).show(ctx, |ui| {
             let a = &mut self.an;
             ui.horizontal_wrapped(|ui| {
-                for (t, nm) in [(Tab::Dom, "Domain"), (Tab::Sum, "Ringkasan"), (Tab::Ls, "Long section"), (Tab::Pr, "Profil strike"), (Tab::Jn, "Pertemuan vein"), (Tab::Pv, "Profil vertikal"), (Tab::Env, "Envelope"), (Tab::Ut, "Belum teruji")] {
+                for (t, nm) in [(Tab::Gd, "Dashboard geokimia"), (Tab::Dom, "Domain"), (Tab::Sum, "Ringkasan"), (Tab::Ls, "Long section"), (Tab::Pr, "Profil strike"), (Tab::Jn, "Pertemuan vein"), (Tab::Pv, "Profil vertikal"), (Tab::Env, "Envelope"), (Tab::Ut, "Belum teruji")] {
                     ui.selectable_value(&mut a.tab, t, nm);
                 }
                 for nm in ["⚙ Interpretasi struktur", "⚑ Potensi terbuka", "★ Peta level"] {
@@ -439,9 +449,15 @@ impl App {
                 }
                 ui.checkbox(&mut a.l_jun, format!("Pertemuan ≥ 2 vein ({} zona, warna ∝ GT)", a.lapis.jun.len()));
                 ui.checkbox(&mut a.l_ut, format!("Zona belum teruji GC (dasar GC → RL {}, {} bin)", ogf(a.ut.rlt, 3), a.n_ut));
+                ui.checkbox(&mut a.gd.l_oxb, RichText::new("■ Dasar oksida").color(Color32::from_rgb(0xe6, 0x77, 0x00)));
+                ui.checkbox(&mut a.gd.l_oxs, RichText::new("■ Puncak sulfida").color(Color32::from_rgb(0x1c, 0x7e, 0xd6)));
             });
             ui.separator();
-            if a.tab == Tab::Pv {
+            if a.tab == Tab::Gd {
+                egui::ScrollArea::vertical().id_salt("gdsc").max_height((ui.ctx().content_rect().height() - 200.0).max(300.0)).show(ui, |ui| {
+                    csv_gd = crate::ui_geokimia::tab_gd(ui, a);
+                });
+            } else if a.tab == Tab::Pv {
                 egui::ScrollArea::vertical().id_salt("pvsc").max_height((ui.ctx().content_rect().height() - 220.0).max(300.0)).show(ui, |ui| {
                     panel_pv(ui, a, &mut csv_pv);
                     let w = ui.available_width().max(820.0);
@@ -483,7 +499,7 @@ impl App {
                 Tab::Dom => panel_domain(ui, a, &gcols, &mut ulang),
                 Tab::Sum => tabel_ringkasan(ui, a),
                 Tab::Env => {}
-                Tab::Pv => {}
+                Tab::Pv | Tab::Gd => {}
                 Tab::Ls | Tab::Pr | Tab::Jn | Tab::Ut => {
                     let sz = ui.available_size();
                     let (r, resp) = ui.allocate_exact_size(egui::vec2(sz.x.max(820.0), sz.y.max(440.0)), egui::Sense::hover());
@@ -513,6 +529,9 @@ impl App {
         }
         if csv {
             self.an_tulis_csv();
+        }
+        if let Some(ox) = csv_gd {
+            self.gd_tulis(ox);
         }
         if csv_pv && !self.an.pv.k.is_empty() {
             let t = an::csv_pv(&self.an.pv, self.an.pv_s.as_deref().unwrap_or(&[]));
