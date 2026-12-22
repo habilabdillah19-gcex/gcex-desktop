@@ -240,7 +240,7 @@ fn hillshade_topografi() {
 fn label_inggris_lengkap() {
     use egui_kittest::kittest::{NodeT, Queryable};
     let indo = ["Baru", "Buka", "Simpan", "Muat", "Bagi", "Peta", "proyek", "sintetis", "Siap", "Penampang", "Grafik", "Pilih", "berkas", "Hapus",
-        "Tidak", "dan", "Lapisan", "blok", "Jalankan", "Selesai", "Wilayah", "Sumber", "Sembunyikan", "Semua", "Tampilan", "Kadar", "Kedalaman", "Termuat", "Logam", "Blok", "Nilai", "Umur", "terbaik"];
+        "Tidak", "dan", "Lapisan", "blok", "Jalankan", "Selesai", "Wilayah", "Sumber", "Sembunyikan", "Semua", "Tampilan", "Kadar", "Kedalaman", "Termuat", "Logam", "Blok", "Nilai", "Umur", "terbaik", "lantai", "layak"];
     let mut a = App::baru(); a.bhs = pso_core::i18n::Bahasa::En;
     // dengan hasil optimasi: tab Data (tabel shell) dan kendali 3D ikut diperiksa
     let ctx = egui::Context::default(); a.siapkan_model_awal(); a.jalankan(&ctx); tunggu(&mut a, &ctx); assert!(a.ada_hasil());
@@ -262,8 +262,19 @@ fn label_inggris_lengkap() {
     h.state_mut().s.nilai.insert("sumber".into(), serde_json::json!("proyek"));
     h.state_mut().s.set_berkas("collarGC", vec![("c.csv".into(), b"HOLEID,X,Y,Z\nA,1,2,3\n".to_vec())]).unwrap();
     h.state_mut().grup = "Data bor & wireframe".into(); periksa(&mut h);
-    for t in ["Siap.", "proyek", "sintetis", "Topografi", "Kadar maks. kolom", "Kedalaman shell"] { if pso_core::i18n::terjemah(pso_core::i18n::Bahasa::En, t) == t { salah.insert(t.to_string()); } }
+    // pushback: tabel kandidat lantai (dulu "RL lantai" dan "(tak layak)" tertinggal)
+    let mut b = App::baru(); b.bhs = pso_core::i18n::Bahasa::En; b.siapkan_model_awal();
+    b.s.nilai.insert("mode".into(), serde_json::json!("pushback")); b.s.nilai.insert("lebarLantai".into(), serde_json::json!(15));
+    b.jalankan(&ctx); tunggu(&mut b, &ctx); assert!(b.s.hasil.as_ref().is_some_and(|x| !x.k.kandidat.is_empty()), "pushback tanpa kandidat");
+    b.tab_kanan = TabKanan::Data;
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1480.0, 900.0)).with_context_setup(crate::tema::pasang_fon).build_ui_state(|ui, app: &mut App| app.tampil(ui), b);
+    periksa(&mut h);
+    for t in ["Siap.", "proyek", "sintetis", "Topografi", "Kadar maks. kolom", "Kedalaman shell", "tak layak"] { if pso_core::i18n::terjemah(pso_core::i18n::Bahasa::En, t) == t { salah.insert(t.to_string()); } }
     assert!(salah.is_empty(), "label belum diterjemahkan: {salah:?}");
+    // angka mengikuti bahasa seperti HTML toLocaleString (dulu selalu gaya Indonesia: 1.296.000 / 195,0)
+    use pso_core::sesi::fmt_angka;
+    assert_eq!((fmt_angka(1296000.0, 0, true), fmt_angka(195.0, 1, true), fmt_angka(-1234.56, 2, true)), ("1,296,000".into(), "195.0".into(), "-1,234.56".into()));
+    assert_eq!((fmt_angka(1296000.0, 0, false), fmt_angka(195.0, 1, false)), ("1.296.000".into(), "195,0".into()));
 }
 
 /// Digitasi poligon: klik ganda untuk menutup sesudah klik-klik titik yang cepat. Dulu poligon tidak tertutup karena egui

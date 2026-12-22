@@ -171,7 +171,7 @@ impl App {
             self.blok_data(ui, "Kandidat lantai pushback", |a, ui| {
                 egui::ScrollArea::horizontal().show(ui, |ui| {
                     egui::Grid::new("t_kand").striped(true).show(ui, |ui| {
-                        for h in ["RL lantai".to_string(), a.t("Sel"), "Total kt".to_string(), "Ore kt".to_string(), format!("SR {sr_s}"), a.t("Nilai juta USD")] { ui.label(RichText::new(h).strong().small()); }
+                        for h in [a.t("RL lantai"), a.t("Sel"), "Total kt".to_string(), "Ore kt".to_string(), format!("SR {sr_s}"), a.t("Nilai juta USD")] { ui.label(RichText::new(h).strong().small()); }
                         ui.end_row();
                         for (rl, sel, tot, ore, sr, nd, tl) in &kand {
                             let c = if *nd < 0.0 { a.w().galat } else { a.w().teks };

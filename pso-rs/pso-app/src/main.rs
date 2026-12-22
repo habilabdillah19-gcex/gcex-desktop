@@ -165,6 +165,7 @@ impl App {
     pub fn tampil(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         if self.gerbang != gerbang::Gerbang::Buka { self.tampil_gerbang(ui); return; }
+        pso_core::sesi::set_angka_en(self.bhs == Bahasa::En);
         self.terima_kerja(&ctx);
         self.pintasan(&ctx);
         self.demo_langkah(&ctx);

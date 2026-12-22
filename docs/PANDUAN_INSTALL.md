@@ -6585,5 +6585,5 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 ## 386. Pit Shell Optimization NATIVE 0.1.5 — jendela tampilan kosong saat mulai, hillshade topografi
 - Sama dengan HTML 0.1.11: tanpa model sintetis saat dibuka / *Proyek baru*, jendela tampilan kosong (tanpa teks), dan hillshade topografi di peta level.
 - Uji: `uji_ui.rs` `tampilan_kosong_saat_mulai` (GAGAL di 0.1.4, LULUS di 0.1.5) dan `hillshade_topografi`.
-- Bahasa Inggris lengkap: label tombol bilah alat, tab tampilan, pilih berkas, status "Ready.", lencana sumber data, "Loaded:", kolom "Metal", menu "Blocks: …" dan keterangan lapisan peta kini ikut diterjemahkan (uji `label_inggris_lengkap`: GAGAL sebelum perbaikan, LULUS sesudahnya).
+- Bahasa Inggris lengkap: label tombol bilah alat, tab tampilan, pilih berkas, status "Ready.", lencana sumber data, "Loaded:", kolom "Metal", menu "Blocks: …", keterangan lapisan peta dan tabel kandidat pushback (Floor RL, infeasible) kini ikut diterjemahkan; angka memakai format bahasa aktif (Inggris 1,296,000 / 195.0) (uji `label_inggris_lengkap`: GAGAL sebelum perbaikan, LULUS sesudahnya).
 - Digitasi poligon: klik ganda menutup poligon walau titik sebelumnya diklik cepat (dulu tidak tertutup), tanpa ikut mereset zoom peta atau memindah garis penampang (uji `digitasi_klik_cepat_bukan_klik_ganda`).

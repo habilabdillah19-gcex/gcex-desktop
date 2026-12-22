@@ -54,14 +54,22 @@ pub struct Sesi {
 pub const SAT_HARGA: [(&str, f64); 4] = [("oz", 31.1035), ("g", 1.0), ("lb", 453.59237), ("t", 1e6)];
 pub fn per_gram(sat: &str) -> f64 { SAT_HARGA.iter().find(|s| s.0 == sat).map_or(1.0, |s| s.1) }
 
-pub fn fmt_id(v: f64, d: usize) -> String {
-    // `toLocaleString('id-ID')`: pemisah ribuan titik, desimal koma; dibulatkan ke d desimal.
+static ANGKA_EN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Format angka mengikuti bahasa antarmuka (HTML: `toLocaleString(LOKAL())`, en-US / id-ID). Diatur App tiap bingkai.
+pub fn set_angka_en(en: bool) { ANGKA_EN.store(en, std::sync::atomic::Ordering::Relaxed); }
+
+/// Angka dengan pemisah bahasa aktif (Indonesia: 1.234,5; Inggris: 1,234.5).
+pub fn fmt_id(v: f64, d: usize) -> String { fmt_angka(v, d, ANGKA_EN.load(std::sync::atomic::Ordering::Relaxed)) }
+
+pub fn fmt_angka(v: f64, d: usize, en: bool) -> String {
+    // `toLocaleString`: id-ID ribuan titik, desimal koma; en-US sebaliknya; dibulatkan ke d desimal.
+    let (pr, pd) = if en { (',', '.') } else { ('.', ',') };
     let s = fmt_fixed(v, d);
     let (neg, s) = match s.strip_prefix('-') { Some(r) => (true, r.to_string()), None => (false, s) };
     let (ent, des) = match s.split_once('.') { Some((a, b)) => (a.to_string(), Some(b.to_string())), None => (s.clone(), None) };
     let mut o = String::new();
-    for (i, ch) in ent.chars().enumerate() { if i > 0 && (ent.len() - i) % 3 == 0 { o.push('.'); } o.push(ch); }
-    if let Some(b) = des { o.push(','); o.push_str(&b); }
+    for (i, ch) in ent.chars().enumerate() { if i > 0 && (ent.len() - i) % 3 == 0 { o.push(pr); } o.push(ch); }
+    if let Some(b) = des { o.push(pd); o.push_str(&b); }
     if neg { format!("-{o}") } else { o }
 }
 
