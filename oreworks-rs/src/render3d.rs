@@ -39,6 +39,7 @@ struct VT { @builtin(position) pos: vec4<f32>, @location(0) wp: vec3<f32>, @loca
 }
 @fragment fn fs_tex(i: VT) -> @location(0) vec4<f32> {
   let c = textureSample(tx, sm, i.uv);
+  if (c.a * i.op < 0.02) { discard; }
   let d = terang(i.wp);
   let k = select(1.0, d, i.sh > 0.5);
   return vec4<f32>(min(c.rgb * k, vec3<f32>(1.0)), c.a * i.op);

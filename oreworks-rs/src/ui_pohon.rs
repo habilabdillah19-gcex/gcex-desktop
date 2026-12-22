@@ -371,6 +371,12 @@ impl App {
                 (t.nm.clone(), format!("{} objek", fmt_ribu(t.jumlah_objek())), Ikon::Globe(rgb(t.col)))
             };
             self.grup_daftar(ui, "gis", "Arsip GIS", Ikon::Dunia, &kk, &isi_gis, &cocok);
+            // ---------------- Gambar geofisika (penampang tegak)
+            if !l.geov.is_empty() {
+                let kk: Vec<Kunci> = (0..l.geov.len()).map(Kunci::GeoV).collect();
+                let isi_gv = |i: usize| (l.geov[i].nm.clone(), "penampang".to_string(), Ikon::Gambar);
+                self.grup_daftar(ui, "geov", "Gambar geofisika", Ikon::Gambar, &kk, &isi_gv, &cocok);
+            }
             ui.add_space(10.0);
         });
     }

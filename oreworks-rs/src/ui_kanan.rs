@@ -282,6 +282,15 @@ impl App {
                         let sf: Vec<(String, oreworks::model::JenisPermukaan)> = p.permukaan.iter().map(|s| (s.nm.clone(), s.jenis)).collect();
                         self.properti_orto(ui, o, i, &sf);
                     }
+                    Kunci::GeoV(i) => {
+                        let v = l.geov[i].clone();
+                        judul_objek(ui, &v.nm, "Penampang geofisika");
+                        seksi(ui, "Umum");
+                        kv(ui, "Tampil", &tampil);
+                        seksi(ui, "Geometri");
+                        kv(ui, "Status", &bangun);
+                        self.properti_geov(ui, &v, i);
+                    }
                     Kunci::Struktur(i) => {
                         let s = &l.struktur[i];
                         judul_objek(ui, &s.nm, "Bidang struktur");

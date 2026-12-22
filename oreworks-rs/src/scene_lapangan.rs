@@ -99,7 +99,12 @@ fn tutup<T: Clone>(mut v: Vec<T>) -> Vec<T> {
 
 // ------------------------------------------------------------------ ortofoto
 pub fn dekode_orto(o: &Ortofoto, maks: u32) -> Result<Gambar> {
-    let b64 = o.src.split_once("base64,").map(|x| x.1).ok_or_else(|| anyhow!("sumber gambar ortofoto bukan data URL base64"))?;
+    dekode_data(&o.src, maks)
+}
+
+/// Data URL gambar → mipmap RGBA (≤ `maks` px).
+pub fn dekode_data(src: &str, maks: u32) -> Result<Gambar> {
+    let b64 = src.split_once("base64,").map(|x| x.1).ok_or_else(|| anyhow!("sumber gambar ortofoto bukan data URL base64"))?;
     let byte = base64::engine::general_purpose::STANDARD.decode(b64.trim())?;
     let mut img = image::load_from_memory(&byte)?.to_rgba8();
     if img.width().max(img.height()) > maks {
@@ -125,7 +130,7 @@ pub fn mesh_orto(o: &Ortofoto, target: Option<(&str, &Tin)>, origin: [f64; 3]) -
     if o.w == 0 || o.h == 0 {
         bail!("ukuran ortofoto tidak diketahui");
     }
-    let mut m = MeshCpu::baru(Topologi::Segitiga, o.op < 0.999);
+    let mut m = MeshCpu::baru(Topologi::Segitiga, o.op < 0.999 || o.alpha);
     m.bias = true;
     m.datar = !o.shade;
     let info;
@@ -154,6 +159,19 @@ pub fn mesh_orto(o: &Ortofoto, target: Option<(&str, &Tin)>, origin: [f64; 3]) -
     }
     m.hitung_batas();
     Ok((m, info))
+}
+
+/// Penampang geofisika tegak (`bangunV`): bidang bertekstur di sepanjang garis, dua sisi, tanpa bayangan.
+pub fn mesh_geov(v: &crate::georef::GeoV, origin: [f64; 3]) -> MeshCpu {
+    let mut m = MeshCpu::baru(Topologi::Segitiga, true);
+    m.datar = true;
+    for (k, q) in v.sudut().iter().enumerate() {
+        m.v.push(Vertex { pos: rel(*q, origin), col: [1.0, 1.0, 1.0, v.op as f32] });
+        m.uv.push([[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]][k]);
+    }
+    m.i = vec![0, 2, 1, 0, 3, 2];
+    m.hitung_batas();
+    m
 }
 
 // ------------------------------------------------------------------ struktur

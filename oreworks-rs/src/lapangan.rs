@@ -1120,6 +1120,8 @@ pub struct Lapangan {
     pub gis: Vec<TabelGis>,
     /// bagian `gis` utuh (JSON terurai) — sumber kebenaran saat disunting
     pub gis_j: serde_json::Value,
+    /// penampang geofisika tegak (`geov`)
+    pub geov: Vec<crate::georef::GeoV>,
     pub kampanye: SetKampanye,
     pub ui: UiProj,
     /// penampang tersimpan (st.penampang)
@@ -1190,6 +1192,7 @@ impl Lapangan {
             pemetaan: Pemetaan::dari(&get("pemetaan")),
             gis: gis_dari(&get("gis"), origin_z),
             gis_j: get("gis").ke_json(),
+            geov: crate::georef::daftar_dari(&get("geov").ke_json()),
             kampanye: SetKampanye::dari(&get("kampanye")),
             penampang: get("penampang").items().iter().filter_map(sayatan_dari).collect(),
             filter: {

@@ -180,6 +180,14 @@ impl App {
                 ui.close();
                 self.dialog_impor_orto(ui.ctx());
             }
+            if ui
+                .add_enabled(self.proj.is_some(), egui::Button::new("Georeferensi gambar (geofisika)…"))
+                .on_hover_text("Peta / penampang geofisika (RTP, magnetik, resistivity, IP, CSAMT …) berupa PNG / JPG tanpa world file: tentukan titik kontrol lalu tampilkan di 3D. Gambar yang sudah punya world file cukup diimpor di Ortofoto.")
+                .clicked()
+            {
+                ui.close();
+                self.georef.buka = true;
+            }
         });
         ui.menu_button("Wireframe", |ui| {
             gelap(ui);

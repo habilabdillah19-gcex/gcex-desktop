@@ -134,7 +134,7 @@ impl App {
         self.kotor = true;
     }
 
-    fn gis_tulis(&mut self, nama: &str, isi: &[u8], bom: bool) {
+    pub(crate) fn gis_tulis(&mut self, nama: &str, isi: &[u8], bom: bool) {
         let t = match std::env::var_os("OW_UJI_EKSPOR") {
             Some(d) => Some(PathBuf::from(d).join(nama)),
             None => {

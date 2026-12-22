@@ -146,6 +146,12 @@ impl App {
         } else if alat {
             let jangkau = self.batas_tampil().map(|(a, b)| (b - a).length()).unwrap_or(1000.0);
             self.alat_plan_input(ui, &resp, rect, jangkau);
+        } else if self.georef.pick.is_some() && resp.clicked() {
+            if let Some(pos) = resp.interact_pointer_pos() {
+                let jangkau = self.batas_tampil().map(|(a, b)| (b - a).length()).unwrap_or(1000.0);
+                let w = self.gr_titik(pos, rect, jangkau);
+                self.gr_ambil(w);
+            }
         } else if self.st.ambil && resp.clicked() {
             if let Some(pos) = resp.interact_pointer_pos() {
                 let jangkau = self.batas_tampil().map(|(a, b)| (b - a).length()).unwrap_or(1000.0);

@@ -159,7 +159,7 @@ impl App {
     }
 
     /// Tambahkan ortofoto (`orAdd`); project tanpa data apa pun memakai pusat citra sebagai titik acuan.
-    fn tambah_orto(&mut self, c: Citra, src: String) {
+    pub(crate) fn tambah_orto(&mut self, c: Citra, src: String) {
         let tg = self.tg_bawaan();
         let Some(p) = self.proj.as_mut() else { return };
         let p = Arc::make_mut(p);

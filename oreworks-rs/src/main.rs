@@ -19,6 +19,7 @@ mod ui_struktur;
 mod ui_pemetaan;
 mod ui_fitur;
 mod ui_gis;
+mod ui_georef;
 mod ui_pohon;
 mod ui_simpan;
 mod ui_tabel;
@@ -54,6 +55,8 @@ pub enum Kunci {
     Fitur(usize),
     Titik(usize),
     Gis(usize),
+    /// penampang geofisika tegak (`geov`)
+    GeoV(usize),
     /// semua titik struktur lapangan (satu objek)
     Stp,
 }
@@ -251,6 +254,7 @@ pub struct App {
     pl: ui_plan::StatePlan,
     st: ui_struktur::StateStruktur,
     fm: ui_pemetaan::StateFm,
+    georef: ui_georef::StateGeoref,
     gis: ui_gis::StateGis,
     /// komposit sampel (`KM`) dan panelnya
     km: oreworks::komposit::Komposit,
@@ -332,6 +336,7 @@ impl App {
             st: Default::default(),
             fm: Default::default(),
             gis: Default::default(),
+            georef: Default::default(),
             km: Default::default(),
             kmt: Default::default(),
         };
@@ -392,8 +397,11 @@ impl App {
         pasang(&mut self.on, Kunci::Fitur, l.pemetaan.fitur.iter().map(|s| s.on).collect());
         pasang(&mut self.on, Kunci::Titik, l.pemetaan.titik.iter().map(|s| s.on).collect());
         pasang(&mut self.on, Kunci::Gis, l.gis.iter().map(|s| s.on).collect());
+        pasang(&mut self.on, Kunci::GeoV, l.geov.iter().map(|s| s.on).collect());
         self.on.insert(Kunci::Stp, true);
         // status panel pemetaan baru per project (pengaturan tampilan tetap, seperti isian HTML)
+        self.georef.versi = 0;
+        self.georef.pick = None;
         self.gis = ui_gis::StateGis { pudar: self.gis.pudar, hover: self.gis.hover, versi: self.gis.versi, ..Default::default() };
         self.fm = ui_pemetaan::StateFm { buka: self.fm.buka, gaya: self.fm.gaya.clone(), gcl_teks: self.fm.gcl_teks.clone(), ..Default::default() };
         self.st_pasang(l);
@@ -513,6 +521,12 @@ impl App {
                 kx.drape.hash(&mut h);
                 kx.gis_pudar.hash(&mut h);
                 p.lap.gis.get(i).map(|t| t.tanda()).hash(&mut h);
+            }
+            Kunci::GeoV(i) => {
+                if let Some(v) = p.lap.geov.get(i) {
+                    v.json().to_string().len().hash(&mut h);
+                    (v.op.to_bits(), v.line.map(f64::to_bits), v.aff.map(f64::to_bits), v.src.len()).hash(&mut h);
+                }
             }
             Kunci::Struktur(i) => {
                 kx.st_lab.hash(&mut h);
@@ -889,6 +903,12 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
         Kunci::Fitur(i) => dari(sl::mesh_fitur(&p.lap.pemetaan, &p.lap.pemetaan.fitur[i], &drape()?, o, &kx.fm_gaya)),
         Kunci::Titik(i) => dari(sl::mesh_titik(&p.lap.pemetaan.titik[i], &p.lap.pemetaan.kode_titik(), o)),
         Kunci::Gis(i) => dari(sl::mesh_gis(&p.lap.gis[i], &drape()?, o, kx.gis_pudar)),
+        Kunci::GeoV(i) => {
+            let v = p.lap.geov.get(i).ok_or_else(|| anyhow::anyhow!("penampang dihapus"))?;
+            let g = sl::dekode_data(&v.src, kx.maks_tex)?;
+            let m = sl::mesh_geov(v, o);
+            Hasil { mesh: vec![m], info: format!("penampang tegak · tekstur {}×{}", g.mips[0].0, g.mips[0].1), gambar: Some(g), ..Default::default() }
+        }
         Kunci::Stp => dari(sl::mesh_stp(&p.lap.titik_struktur, &kx.stp, o)),
     })
 }
@@ -933,6 +953,7 @@ impl eframe::App for App {
         self.jendela_plan(&ctx);
         self.jendela_struktur(&ctx);
         self.jendela_pemetaan(&ctx);
+        self.jendela_georef(&ctx);
         self.jendela_kampanye(&ctx);
         self.dialog_kp(&ctx);
         self.dialog_nama_poligon(&ctx);
