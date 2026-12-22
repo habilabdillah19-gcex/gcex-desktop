@@ -1140,6 +1140,43 @@ pub fn model_baru(l: &Pemodelan, nm: Option<String>) -> ModelS {
     ModelS { id: l.id_baru(), nm: nm.unwrap_or_else(|| format!("Solid {}", l.l.len() + 1)), col: PAL[l.l.len() % PAL.len()].into(), ..Default::default() }
 }
 
+
+/// nama solid cabang berikutnya (`cabangBaru`): induk + "-" + huruf urut (A, B, …)
+pub fn nama_cabang(l: &[ModelS], root: &ModelS) -> String {
+    let n = l.iter().filter(|m| m.par == Some(root.id)).count();
+    format!("{}-{}", root.nm, (b'A' + (n % 26) as u8) as char)
+}
+
+/// string sumber untuk alat Salin: bayangan di sisi arah langkah terakhir (`arah` > 0 = datang dari o lebih kecil)
+pub fn pilih_salin(m: &ModelS, q: &Sayatan, arah: f64) -> Option<usize> {
+    let gh = bayangan(m, q);
+    let oc = cur_o(m, q);
+    match gh.len() {
+        0 => None,
+        1 => Some(gh[0]),
+        _ => {
+            let (a, b) = (gh[0], gh[1]);
+            Some(if arah > 0.0 { if m.s[a].o < oc { a } else { b } } else if m.s[a].o > oc { a } else { b })
+        }
+    }
+}
+
+/// ukur (`ukurTeks`): (jarak, Δmendatar, Δtegak, kemiringan °, sudut di titik 2 °)
+pub fn ukur(p: &[[f64; 2]]) -> Option<(f64, f64, f64, f64, Option<f64>)> {
+    if p.len() < 2 {
+        return None;
+    }
+    let (a, b) = (p[0], p[1]);
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let dip = dy.abs().atan2(dx.abs()).to_degrees();
+    let ang = p.get(2).map(|c| {
+        let (v1, v2) = ([a[0] - b[0], a[1] - b[1]], [c[0] - b[0], c[1] - b[1]]);
+        let l = v1[0].hypot(v1[1]) * v2[0].hypot(v2[1]);
+        ((v1[0] * v2[0] + v1[1] * v2[1]) / if l > 0.0 { l } else { 1.0 }).clamp(-1.0, 1.0).acos().to_degrees()
+    });
+    Some((dx.hypot(dy), dx.abs(), dy.abs(), dip, ang))
+}
+
 #[cfg(test)]
 mod uji_kerangka {
     use super::*;
@@ -1170,6 +1207,28 @@ mod uji_kerangka {
         assert!(!sama_kerangka(&m, &Sayatan { m: Mode::Level, ..q.clone() }));
         let r = sayatan_string(&m, &m.s[1], &q3);
         assert_eq!((r.azd, r.e, r.off), (90.0, 1000.0, 10.0));
+    }
+
+    #[test]
+    fn studio_cabang_salin_ukur() {
+        let q = Sayatan { m: Mode::Vertikal, e: 1000.0, n: 2000.0, azd: 90.0, off: 5.0, t: 5.0, ..Default::default() };
+        let root = ModelS { id: 1, nm: "Vein".into(), ..Default::default() };
+        let mut l = vec![root.clone()];
+        assert_eq!(nama_cabang(&l, &root), "Vein-A");
+        l.push(ModelS { id: 2, nm: "Vein-A".into(), par: Some(1), ..Default::default() });
+        assert_eq!(nama_cabang(&l, &root), "Vein-B");
+        // salin: string di o=0 dan o=10, posisi kini o=5 → maju (+) ambil 0, mundur (−) ambil 10
+        let mut m = ModelS::default();
+        pasang_kerangka(&mut m, &Sayatan { off: 0.0, ..q.clone() });
+        m.s = vec![StrM { o: 10.0, ..Default::default() }, StrM { o: 0.0, ..Default::default() }];
+        assert_eq!(m.s[pilih_salin(&m, &q, 1.0).unwrap()].o, 0.0);
+        assert_eq!(m.s[pilih_salin(&m, &q, -1.0).unwrap()].o, 10.0);
+        // ukur: 3-4-5, sudut siku
+        let (d, dx, dy, dip, an) = ukur(&[[0.0, 0.0], [3.0, 4.0], [3.0 + 4.0, 4.0 - 3.0]]).unwrap();
+        assert!((d - 5.0).abs() < 1e-12 && dx == 3.0 && dy == 4.0);
+        assert!((dip - 53.130102).abs() < 1e-5);
+        assert!((an.unwrap() - 90.0).abs() < 1e-9);
+        assert!(ukur(&[[0.0, 0.0]]).is_none());
     }
 }
 

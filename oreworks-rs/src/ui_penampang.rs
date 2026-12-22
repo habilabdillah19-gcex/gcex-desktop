@@ -234,7 +234,9 @@ impl App {
     /// Tab Penampang / Peta level (atau separuh kanan pada mode Belah)
     pub(crate) fn kanvas_penampang(&mut self, ui: &mut egui::Ui, rect: Rect) {
         let sk = { let s = self.ue_skala(); (s.0, s.1) };
-        let (r_bar, rect) = rect.split_top_bottom_at_y(rect.top() + 30.0);
+        // Studio: bilah sayatan / log / pemodelan diganti bilah Studio
+        let studio = self.tab_vp == crate::TabVp::Studio;
+        let (r_bar, rect) = if studio { (Rect::NOTHING, rect) } else { rect.split_top_bottom_at_y(rect.top() + 30.0) };
         ui.painter().rect_filled(r_bar, 0.0, tema::PANEL);
         ui.painter().line_segment([r_bar.left_bottom(), r_bar.right_bottom()], Stroke::new(1.0, tema::GARIS));
         if self.proj.is_none() {
@@ -246,10 +248,12 @@ impl App {
             self.pn.siap = true;
             self.pusat_dari_tampilan();
         }
-        let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(r_bar.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
-        egui::ScrollArea::horizontal().id_salt("pn-bar").show(&mut bar, |ui| self.bilah_sayatan(ui));
+        if !studio {
+            let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(r_bar.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
+            egui::ScrollArea::horizontal().id_salt("pn-bar").show(&mut bar, |ui| self.bilah_sayatan(ui));
+        }
         // bilah Log geologi (bila ada kolom geologi / assay pada dataset tampil)
-        let rect = if self.ada_log() {
+        let rect = if !studio && self.ada_log() {
             let r_lg = Rect::from_min_size(rect.min, egui::vec2(rect.width(), 26.0));
             ui.painter().rect_filled(r_lg, 0.0, Color32::from_rgb(0xf6, 0xf8, 0xfb));
             ui.painter().line_segment([r_lg.left_bottom(), r_lg.right_bottom()], Stroke::new(1.0, tema::GARIS));
@@ -260,7 +264,9 @@ impl App {
             rect
         };
         // bilah pemodelan string (`msbar`)
-        let rect = {
+        let rect = if studio {
+            rect
+        } else {
             let r_ms = Rect::from_min_size(rect.min, egui::vec2(rect.width(), 28.0));
             ui.painter().rect_filled(r_ms, 0.0, Color32::from_rgb(0xfb, 0xf5, 0xf8));
             ui.painter().line_segment([r_ms.left_bottom(), r_ms.right_bottom()], Stroke::new(1.0, tema::GARIS));
@@ -276,9 +282,11 @@ impl App {
             let (atas, bawah) = ui.input(|i| (i.key_pressed(egui::Key::PageUp), i.key_pressed(egui::Key::PageDown)));
             if atas {
                 self.pn.q.langkah(-1.0);
+                self.ms.arah = -1.0;
             }
             if bawah {
                 self.pn.q.langkah(1.0);
+                self.ms.arah = 1.0;
             }
         }
         let Some(g) = self.kumpulan() else { return };

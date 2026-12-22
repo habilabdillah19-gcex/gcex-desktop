@@ -567,6 +567,15 @@ impl App {
             } else if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::S)) {
                 self.simpan(None);
             }
+            // F9: buka / tutup Studio Pemodelan
+            if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F9)) {
+                if self.tab_vp == crate::TabVp::Studio {
+                    self.tab_vp = crate::TabVp::Penampang;
+                    self.ms.drw = None;
+                } else {
+                    self.tab_vp = crate::TabVp::Studio;
+                }
+            }
         }
         if ctx.input(|i| i.viewport().close_requested()) && !self.boleh_tutup && self.belum_disimpan() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);

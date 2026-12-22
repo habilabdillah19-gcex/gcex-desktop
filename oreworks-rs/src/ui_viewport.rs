@@ -22,7 +22,7 @@ impl App {
         p.rect_filled(r, 0.0, tema::TOOLBAR);
         p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::GARIS));
         let mut x = r.left();
-        let tab = [(Some(TabVp::Tiga), "3D", ""), (Some(TabVp::Penampang), "Penampang", "Penampang vertikal 2D"), (Some(TabVp::Level), "Peta level", "Irisan horizontal pada RL"), (None, "Studio", "Studio Pemodelan: tahap berikutnya"), (Some(TabVp::Tabel), "Tabel atribut", "Tabel penuh: cari, urut, ekspor CSV")];
+        let tab = [(Some(TabVp::Tiga), "3D", ""), (Some(TabVp::Penampang), "Penampang", "Penampang vertikal 2D"), (Some(TabVp::Level), "Peta level", "Irisan horizontal pada RL"), (Some(TabVp::Studio), "Studio", "Studio Pemodelan (F9): digitasi wireframe gaya CAD"), (Some(TabVp::Tabel), "Tabel atribut", "Tabel penuh: cari, urut, ekspor CSV")];
         for (i, (t, nm, tip)) in tab.iter().enumerate() {
             let w = 20.0 + nm.len() as f32 * 7.0;
             let rt = Rect::from_min_size(egui::pos2(x, r.top()), egui::vec2(w, r.height()));
@@ -86,6 +86,10 @@ impl App {
                 self.rect_vp = Rect::NOTHING;
                 self.kanvas_penampang(ui, rect);
             }
+            TabVp::Studio => {
+                self.rect_vp = Rect::NOTHING;
+                self.tab_studio(ui, frame, rect);
+            }
             TabVp::Tabel => {
                 self.rect_vp = Rect::NOTHING;
                 self.tab_tabel(ui, rect);
@@ -93,7 +97,7 @@ impl App {
         }
     }
 
-    fn tampilan_3d(&mut self, ui: &mut egui::Ui, frame: &eframe::Frame, rect: Rect) {
+    pub(crate) fn tampilan_3d(&mut self, ui: &mut egui::Ui, frame: &eframe::Frame, rect: Rect) {
         self.rect_vp = rect;
         let resp = ui.interact(rect, ui.scope_id().with("vp3d"), egui::Sense::click_and_drag());
         let p = ui.painter_at(rect);
@@ -188,8 +192,11 @@ impl App {
         if !fm_alat && !alat {
             self.gis_hover(ui, &resp, rect, jangkau, &p);
         }
-        self.gizmo(&p, rect);
-        self.skala_bar(&p, rect);
+        // Intip 3D Studio (kecil): tanpa kompas & batang skala
+        if self.tab_vp != TabVp::Studio || self.ms.besar3 {
+            self.gizmo(&p, rect);
+            self.skala_bar(&p, rect);
+        }
         let sibuk = self.sibuk();
         if sibuk > 0 {
             p.text(rect.left_top() + egui::vec2(12.0, 10.0), egui::Align2::LEFT_TOP, format!("Membangun {sibuk} objek…"), egui::FontId::proportional(12.5), tema::REDUP);

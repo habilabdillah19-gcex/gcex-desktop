@@ -41,6 +41,59 @@ pub struct StateMs {
     /// kursor (kanvas) & titik snap
     pub mouse: Option<([f64; 2], Option<[f64; 2]>)>,
     pub pesan: String,
+    // ---- Studio (tab penuh gaya CAD)
+    pub alat: Alat,
+    pub sn: Snap,
+    pub redo: Vec<(i64, Vec<StrM>)>,
+    /// titik ukur
+    pub mz: Vec<[f64; 2]>,
+    /// arah langkah terakhir (salin string dari penampang sebelumnya)
+    pub arah: f64,
+    /// Intip 3D besar / disembunyikan
+    pub besar3: bool,
+    pub pip_min: bool,
+    pub cari: String,
+    pub di_sini: bool,
+    pub buka_cabang: std::collections::HashSet<i64>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub enum Alat {
+    Pilih,
+    #[default]
+    Digit,
+    Sisip,
+    Hapus,
+    Ikat,
+    Cabang,
+    Salin,
+    Ukur,
+}
+
+pub const ALAT: [(Alat, &str, &str, egui::Key); 8] = [
+    (Alat::Pilih, "Pilih / geser titik", "V", egui::Key::V),
+    (Alat::Digit, "Digit string", "D", egui::Key::D),
+    (Alat::Sisip, "Sisip titik pada ruas", "I", egui::Key::I),
+    (Alat::Hapus, "Hapus titik", "X", egui::Key::X),
+    (Alat::Ikat, "Titik ikat (awal sambungan ke penampang tetangga)", "T", egui::Key::T),
+    (Alat::Cabang, "Cabang baru: string berikutnya menjadi solid cabang (union ke induk)", "B", egui::Key::B),
+    (Alat::Salin, "Salin string dari penampang sebelumnya", "C", egui::Key::C),
+    (Alat::Ukur, "Ukur jarak / sudut", "M", egui::Key::M),
+];
+
+/// snap Studio (`ow.stsnap`)
+#[derive(Clone, Copy, Debug)]
+pub struct Snap {
+    pub bor: bool,
+    pub titik: bool,
+    pub grid: bool,
+    pub ortho: bool,
+    pub gs: f64,
+}
+impl Default for Snap {
+    fn default() -> Self {
+        Snap { bor: true, titik: true, grid: false, ortho: false, gs: 1.0 }
+    }
 }
 
 const MAGENTA: Color32 = Color32::from_rgb(0xd8, 0x1b, 0x60);
@@ -65,6 +118,7 @@ impl StateMs {
     }
     fn snap_u(&mut self, i: usize) {
         let m = &self.data.l[i];
+        self.redo.clear();
         self.undo.push((m.id, m.s.clone()));
         if self.undo.len() > 200 {
             self.undo.remove(0);
@@ -254,7 +308,8 @@ impl App {
             return;
         };
         let Some(i) = self.ms.idx(id) else { return };
-        self.ms.data.l[i].s = s;
+        let kini = std::mem::replace(&mut self.ms.data.l[i].s, s);
+        self.ms.redo.push((id, kini));
         if self.ms.data.l[i].s.is_empty() {
             self.ms.data.l[i].m = None;
         }
@@ -352,10 +407,10 @@ impl App {
     // ------------------------------------------------------------------ kanvas penampang
 
     /// titik snap (`snapPts`): kontak segmen bor, string solid di penampang ini & bayangannya, titik yang sedang digambar
-    fn ms_snap_pts(&self, q: &Sayatan, g: &Kumpulan) -> Vec<[f64; 2]> {
-        let mut o: Vec<[f64; 2]> = g.segs.iter().flat_map(|s| [s.0, s.1]).collect();
+    fn ms_snap_pts(&self, q: &Sayatan, g: &Kumpulan, bor: bool, titik: bool) -> Vec<[f64; 2]> {
+        let mut o: Vec<[f64; 2]> = if bor { g.segs.iter().flat_map(|s| [s.0, s.1]).collect() } else { Vec::new() };
         for m in &self.ms.data.l {
-            if !pm::sama_kerangka(m, q) || m.s.is_empty() {
+            if !titik || !pm::sama_kerangka(m, q) || m.s.is_empty() {
                 continue;
             }
             let sh = pm::a_sh(m, q);
@@ -414,38 +469,126 @@ impl App {
         best
     }
 
-    fn ms_snap_at(&self, q: &Sayatan, g: &Kumpulan, pos: Pos2, alt: bool, pt: &dyn Fn([f64; 2]) -> Pos2) -> Option<[f64; 2]> {
-        if alt || self.ms.snap_mati {
-            return None;
-        }
+    /// `snapAt`: titik terdekat (≤ 12 px), lalu grid, lalu ortho terhadap titik terakhir (Studio)
+    fn ms_snap_at(&self, ui: &egui::Ui, q: &Sayatan, g: &Kumpulan, pos: Pos2, pt: &dyn Fn([f64; 2]) -> Pos2, inv: &dyn Fn(Pos2) -> [f64; 2]) -> Option<[f64; 2]> {
+        let (alt, shift) = ui.input(|i| (i.modifiers.alt, i.modifiers.shift));
+        let studio = self.tab_vp == crate::TabVp::Studio;
+        let sn = if studio { self.ms.sn } else { Snap::default() };
         let mut best = None;
-        let mut bd = 144.0;
-        for p in self.ms_snap_pts(q, g) {
-            let d = pt(p).distance_sq(pos);
-            if d < bd {
-                bd = d;
-                best = Some(p);
+        if !alt && !self.ms.snap_mati {
+            let mut bd = 144.0;
+            for p in self.ms_snap_pts(q, g, sn.bor, sn.titik) {
+                let d = pt(p).distance_sq(pos);
+                if d < bd {
+                    bd = d;
+                    best = Some(p);
+                }
+            }
+        }
+        if studio && !alt && best.is_none() && sn.grid {
+            let p = inv(pos);
+            let s = if sn.gs > 0.0 { sn.gs } else { 1.0 };
+            best = Some([(p[0] / s).round() * s, (p[1] / s).round() * s]);
+        }
+        if studio && (sn.ortho || shift) {
+            if let Some(l) = self.ms.drw.as_ref().and_then(|d| d.last()) {
+                let p = best.unwrap_or_else(|| inv(pos));
+                best = Some(if (p[0] - l[0]).abs() >= (p[1] - l[1]).abs() { [p[0], l[1]] } else { [l[0], p[1]] });
             }
         }
         best
     }
 
-    /// interaksi digit di kanvas penampang; `true` = masukan dipakai (geser / menu kanvas dilewati)
+    /// `cabangBaru`: solid cabang dari solid aktif (atau induknya)
+    fn ms_cabang_baru(&mut self) -> Option<i64> {
+        let p = self.ms.cur()?.clone();
+        let root = p.par.and_then(|r| self.ms.data.cari(r)).cloned().unwrap_or(p);
+        let nm = pm::nama_cabang(&self.ms.data.l, &root);
+        let id = self.ms_baru(Some(nm.clone()));
+        let i = self.ms.idx(id)?;
+        let m = &mut self.ms.data.l[i];
+        m.par = Some(root.id);
+        m.cap = root.cap.clone();
+        m.den = root.den;
+        self.pesan = format!("Solid cabang \"{nm}\" dibuat (union ke \"{}\"). Lanjutkan digit di penampang berikutnya.", root.nm);
+        Some(id)
+    }
+
+    /// `salin`: string penampang tetangga (arah langkah terakhir) ke penampang ini
+    pub(crate) fn ms_salin(&mut self) {
+        let q = self.pn.q.clone();
+        let Some(i) = self.ms.cur_i() else {
+            self.pesan = "Solid aktif belum punya string untuk disalin.".into();
+            return;
+        };
+        let m = &self.ms.data.l[i];
+        if m.s.is_empty() {
+            self.pesan = "Solid aktif belum punya string untuk disalin.".into();
+            return;
+        }
+        if !pm::sama_kerangka(m, &q) {
+            self.pesan = format!("Arah sayatan berbeda dengan solid \"{}\".", m.nm);
+            return;
+        }
+        let oc = pm::cur_o(m, &q);
+        let Some(pilih) = pm::pilih_salin(m, &q, self.ms.arah) else {
+            self.pesan = "Tidak ada string di penampang tetangga.".into();
+            return;
+        };
+        let src = m.s[pilih].clone();
+        let si = pm::str_di(m, &q);
+        if si.is_some()
+            && rfd::MessageDialog::new().set_title("Studio").set_description(format!("Sudah ada string \"{}\" di penampang ini. Ganti dengan salinan?", m.nm)).set_buttons(rfd::MessageButtons::OkCancel).show() != rfd::MessageDialogResult::Ok
+        {
+            return;
+        }
+        self.ms.snap_u(i);
+        let n = StrM { o: r3(oc), pts: src.pts.clone(), ..Default::default() };
+        let m = &mut self.ms.data.l[i];
+        match si {
+            Some(si) => m.s[si] = n,
+            None => m.s.push(n),
+        }
+        let (id, h) = (m.id, m.m.as_deref() == Some("h"));
+        self.ms_bangun(id, true);
+        self.ms.alat = Alat::Pilih;
+        self.pesan = format!("String disalin dari {}{} m — geser titiknya (V) agar pas dengan kontak bor.", if h { "RL " } else { "geser " }, fmt_angka((src.o * 100.0).round() / 100.0, 2));
+    }
+
+    pub(crate) fn ms_ulang(&mut self) {
+        let Some((id, s)) = self.ms.redo.pop() else {
+            self.pesan = "Tidak ada yang bisa diulang.".into();
+            return;
+        };
+        let Some(i) = self.ms.idx(id) else { return };
+        let lama = std::mem::replace(&mut self.ms.data.l[i].s, s);
+        self.ms.undo.push((id, lama));
+        self.ms_bangun(id, true);
+        self.pesan = "Perubahan diulang.".into();
+    }
+
+    /// interaksi digit di kanvas penampang; `true` = masukan dipakai (geser / menu kanvas dilewati).
+    /// Di Studio, alat aktif mengubah arti klik (`ST.tool`); di Penampang biasa alat = Digit (+ Shift / Ctrl).
     pub(crate) fn ms_interaksi(&mut self, ui: &egui::Ui, resp: &egui::Response, q: &Sayatan, g: &Kumpulan, pt: &dyn Fn([f64; 2]) -> Pos2, inv: &dyn Fn(Pos2) -> [f64; 2]) -> bool {
         let fokus_teks = ui.ctx().egui_wants_keyboard_input();
-        if (resp.hovered() || self.ms.dig) && !fokus_teks && ui.input(|i| i.key_pressed(egui::Key::D) && !i.modifiers.command && !i.modifiers.alt) {
+        let studio = self.tab_vp == crate::TabVp::Studio;
+        if !studio && (resp.hovered() || self.ms.dig) && !fokus_teks && ui.input(|i| i.key_pressed(egui::Key::D) && !i.modifiers.command && !i.modifiers.alt) {
             let on = !self.ms.dig;
             self.ms_set_dig(on);
+        }
+        if studio {
+            self.ms.dig = true;
         }
         if !self.ms.dig {
             return false;
         }
-        let (alt, shift, ctrl) = ui.input(|i| (i.modifiers.alt, i.modifiers.shift, i.modifiers.command));
+        let alat = if studio { self.ms.alat } else { Alat::Digit };
+        let (shift, ctrl) = ui.input(|i| (i.modifiers.shift, i.modifiers.command));
         let hover = resp.hover_pos();
         // seret verteks
         if let Some((si, k)) = self.ms.drag {
             if let (Some(pos), Some(i)) = (ui.input(|i| i.pointer.interact_pos()), self.ms.cur_i()) {
-                let sn = self.ms_snap_at(q, g, pos, alt, pt);
+                let sn = self.ms_snap_at(ui, q, g, pos, pt, inv);
                 let p = sn.unwrap_or_else(|| inv(pos));
                 let m = &mut self.ms.data.l[i];
                 let sh = pm::a_sh(m, q);
@@ -466,39 +609,60 @@ impl App {
         }
         match hover {
             Some(pos) => {
-                let sn = self.ms_snap_at(q, g, pos, alt, pt);
+                let sn = self.ms_snap_at(ui, q, g, pos, pt, inv);
                 self.ms.mouse = Some((sn.unwrap_or_else(|| inv(pos)), sn));
                 self.ms.hov = if self.ms.drw.is_some() { None } else { self.ms_hit_v(q, pos, pt) };
             }
             None => self.ms.mouse = None,
         }
-        // mulai seret verteks / titik ikat (Shift) / sisipkan verteks (Ctrl)
-        if resp.drag_started_by(egui::PointerButton::Primary) && self.ms.drw.is_none() {
+        // mulai seret verteks (alat Pilih / Digit; di Penampang biasa: tanpa Shift)
+        if resp.drag_started_by(egui::PointerButton::Primary) && self.ms.drw.is_none() && matches!(alat, Alat::Pilih | Alat::Digit) && !(shift && !studio) {
             if let Some(pos) = resp.interact_pointer_pos() {
                 if let (Some(hv), Some(i)) = (self.ms_hit_v(q, pos, pt), self.ms.cur_i()) {
-                    if !shift {
-                        self.ms.snap_u(i);
-                        self.ms.drag = Some(hv);
-                        return true;
-                    }
+                    self.ms.snap_u(i);
+                    self.ms.drag = Some(hv);
+                    return true;
                 }
             }
         }
         if resp.clicked() {
             let Some(pos) = resp.interact_pointer_pos() else { return true };
             let hv = self.ms_hit_v(q, pos, pt);
-            if let (Some((si, k)), true, true) = (hv, self.ms.drw.is_none(), shift) {
-                let i = self.ms.cur_i().unwrap();
-                self.ms.snap_u(i);
-                let s = &mut self.ms.data.l[i].s[si];
-                s.a = if s.a == Some(k) { None } else { Some(k) };
-                let ada = s.a.is_some();
-                let id = self.ms.data.l[i].id;
-                self.ms_bangun(id, true);
-                self.pesan = if ada { "Titik ikat dipasang: sambungan ke penampang tetangga dimulai dari titik ini." } else { "Titik ikat dilepas." }.into();
-                return true;
+            let ikat = (alat == Alat::Ikat) || (!studio && shift && self.ms.drw.is_none());
+            let sisip = (alat == Alat::Sisip) || (!studio && ctrl && self.ms.drw.is_none());
+            match alat {
+                Alat::Pilih => return true,
+                Alat::Hapus => {
+                    if let (Some((si, k)), Some(i)) = (hv, self.ms.cur_i()) {
+                        self.ms_hapus_v(i, si, k, true);
+                    }
+                    return true;
+                }
+                Alat::Ukur => {
+                    let p = self.ms_snap_at(ui, q, g, pos, pt, inv).unwrap_or_else(|| inv(pos));
+                    if self.ms.mz.len() >= 3 {
+                        self.ms.mz.clear();
+                    }
+                    self.ms.mz.push(p);
+                    return true;
+                }
+                _ => {}
             }
-            if ctrl && self.ms.drw.is_none() {
+            if ikat {
+                if let (Some((si, k)), Some(i)) = (hv, self.ms.cur_i()) {
+                    self.ms.snap_u(i);
+                    let s = &mut self.ms.data.l[i].s[si];
+                    s.a = if s.a == Some(k) { None } else { Some(k) };
+                    let ada = s.a.is_some();
+                    let id = self.ms.data.l[i].id;
+                    self.ms_bangun(id, true);
+                    self.pesan = if ada { "Titik ikat dipasang: sambungan ke penampang tetangga dimulai dari titik ini." } else { "Titik ikat dilepas." }.into();
+                }
+                if studio {
+                    return true;
+                }
+            }
+            if sisip {
                 if let (Some((si, k, t)), Some(i)) = (self.ms_hit_e(q, pos, pt), self.ms.cur_i()) {
                     self.ms.snap_u(i);
                     let s = &mut self.ms.data.l[i].s[si];
@@ -508,8 +672,16 @@ impl App {
                     self.ms_bangun(id, true);
                     return true;
                 }
+                if studio {
+                    return true;
+                }
             }
-            let sn = self.ms_snap_at(q, g, pos, alt, pt);
+            if alat == Alat::Cabang && self.ms.drw.is_none() {
+                if self.ms_cabang_baru().is_some() {
+                    self.ms.alat = Alat::Digit;
+                }
+            }
+            let sn = self.ms_snap_at(ui, q, g, pos, pt, inv);
             let p = sn.unwrap_or_else(|| inv(pos));
             if self.ms.drw.is_none() {
                 if let Some(m) = self.ms.cur() {
@@ -554,10 +726,19 @@ impl App {
         }
         // papan ketik
         if !fokus_teks {
-            let (z, enter, esc, bksp, del) = ui.input(|i| {
-                (i.modifiers.command && i.key_pressed(egui::Key::Z), i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape), i.key_pressed(egui::Key::Backspace), i.key_pressed(egui::Key::Delete))
+            let (z, y, enter, esc, bksp, del) = ui.input(|i| {
+                (
+                    i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::Z),
+                    i.modifiers.command && (i.key_pressed(egui::Key::Y) || (i.modifiers.shift && i.key_pressed(egui::Key::Z))),
+                    i.key_pressed(egui::Key::Enter),
+                    i.key_pressed(egui::Key::Escape),
+                    i.key_pressed(egui::Key::Backspace),
+                    i.key_pressed(egui::Key::Delete),
+                )
             });
-            if z {
+            if y {
+                self.ms_ulang();
+            } else if z {
                 if let Some(d) = &mut self.ms.drw {
                     d.pop();
                     if d.is_empty() {
@@ -571,6 +752,12 @@ impl App {
             } else if esc {
                 if self.ms.drw.is_some() {
                     self.ms.drw = None;
+                } else if studio {
+                    if alat == Alat::Ukur && !self.ms.mz.is_empty() {
+                        self.ms.mz.clear();
+                    } else {
+                        self.ms.alat = Alat::Pilih;
+                    }
                 } else {
                     self.ms_set_dig(false);
                 }
@@ -689,6 +876,9 @@ impl App {
         if self.ms.dig {
             if let Some((_, Some(s))) = self.ms.mouse {
                 p.circle_stroke(pt(s), 7.0, Stroke::new(2.0, Color32::from_rgb(0xff, 0x6d, 0x00)));
+            }
+            if self.tab_vp == crate::TabVp::Studio {
+                return;
             }
             let nm = self.ms.cur().map(|m| m.nm.clone()).unwrap_or_else(|| "solid baru".into());
             let t = format!(
@@ -810,225 +1000,7 @@ impl App {
         let strs: Vec<(String, String)> = self.str_list().iter().filter(|s| !s.usulan).map(|s| (s.id.to_string(), s.nm.clone())).collect();
         egui::Window::new("Pemodelan string (penampang)").open(&mut buka).resizable(true).default_width(380.0).default_height(560.0).show(ctx, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                ui.label(RichText::new("Gaya Micromine: digit poligon batas vein di tiap Penampang 2D, lalu string disambung menjadi solid. Snap ke kontak interval bor nyala (tahan Alt untuk bebas).").small().color(crate::tema::REDUP));
-                ui.horizontal(|ui| {
-                    let nm = self.ms.cur().map(|m| m.nm.clone()).unwrap_or_else(|| "Belum ada solid".into());
-                    let mut cur = self.ms.data.cur;
-                    egui::ComboBox::from_id_salt("ms-sel").selected_text(nm).width(200.0).show_ui(ui, |ui| {
-                        for m in &self.ms.data.l {
-                            ui.selectable_value(&mut cur, Some(m.id), &m.nm);
-                        }
-                    });
-                    if cur != self.ms.data.cur {
-                        aksi.push(Aksi::Pilih(cur));
-                    }
-                    if ui.button("+ Solid").clicked() {
-                        aksi.push(Aksi::Baru);
-                    }
-                    if ui.add_enabled(self.ms.cur().is_some(), egui::Button::new("✕")).on_hover_text("Hapus solid & stringnya").clicked() {
-                        aksi.push(Aksi::Hapus);
-                    }
-                });
-                let Some(m) = self.ms.cur().cloned() else { return };
-                let id = m.id;
-                ui.horizontal(|ui| {
-                    ui.label("Nama");
-                    let mut nm = m.nm.clone();
-                    let r = ui.add(egui::TextEdit::singleline(&mut nm).desired_width(150.0));
-                    if r.changed() && !nm.trim().is_empty() {
-                        aksi.push(Aksi::Ubah(Box::new(move |m| m.nm = nm.trim().to_string()), false));
-                    }
-                    let mut c = oreworks::lapangan::hex_rgb(&m.col).unwrap_or([0xd8, 0x1b, 0x60]);
-                    if ui.color_edit_button_srgb(&mut c).changed() {
-                        let h = format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]);
-                        aksi.push(Aksi::Ubah(Box::new(move |m| m.col = h), false));
-                    }
-                    let mut on = m.on;
-                    if ui.checkbox(&mut on, "tampil").changed() {
-                        aksi.push(Aksi::Ubah(Box::new(move |m| m.on = on), false));
-                    }
-                });
-                for e in 0..2 {
-                    let (sing, ket) = pm::nama_ujung(&m, e);
-                    let au = m.par.is_some() && !m.cap_m && m.cap_auto.as_ref().is_some_and(|a| a.e == e as i32);
-                    ui.horizontal(|ui| {
-                        let mut ket = ket.clone();
-                        if au {
-                            ket += &format!(" — otomatis diteruskan {} m sampai menembus induk", fmt_angka(m.cap_auto.as_ref().unwrap().d, 1));
-                        }
-                        ui.add_sized([70.0, 20.0], egui::Label::new(format!("Ujung {sing}"))).on_hover_text(ket);
-                        let c = m.cap_of(e).to_string();
-                        let terus = if au && m.cap_auto.as_ref().is_some_and(|a| a.c == "terus") { "terus ke induk" } else { "diteruskan" };
-                        let nama = |k: &str| match k {
-                            "datar" => "datar",
-                            "terus" => terus,
-                            _ => "runcing",
-                        };
-                        let mut cc = c.clone();
-                        egui::ComboBox::from_id_salt(("ms-cap", e)).selected_text(nama(&c)).width(110.0).show_ui(ui, |ui| {
-                            for k in ["titik", "datar", "terus"] {
-                                ui.selectable_value(&mut cc, k.to_string(), nama(k));
-                            }
-                        });
-                        if cc != c {
-                            aksi.push(Aksi::Ubah(Box::new(move |m| {
-                                m.cap_e[e] = Some(cc);
-                                if m.par.is_some() {
-                                    m.cap_m = true;
-                                }
-                            }), true));
-                        }
-                        let d0 = m.capd_e[e].or((m.capd != 0.0).then_some(m.capd));
-                        let mut s = d0.map(|d| fmt_angka(d, 2).replace('.', "")).unwrap_or_default();
-                        let r = ui.add_enabled(c != "datar", egui::TextEdit::singleline(&mut s).desired_width(60.0).hint_text(if c == "datar" { "—" } else { "½ spasi" })).on_hover_text("Jarak ujung dari string terakhir (m); kosong = ½ spasi penampang");
-                        ui.label("m");
-                        if r.lost_focus() {
-                            let v = if s.trim().is_empty() { None } else { Some(oreworks::saring::js_angka(&s.replace(',', ".")).max(0.0)) };
-                            let v = v.map(|x| if x.is_nan() { 0.0 } else { x });
-                            if v != d0 {
-                                aksi.push(Aksi::Ubah(Box::new(move |m| {
-                                    m.capd_e[e] = v;
-                                    if m.par.is_some() {
-                                        m.cap_m = true;
-                                    }
-                                }), true));
-                            }
-                        }
-                    });
-                }
-                if m.par.is_some() && m.cap_m {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new("Ujung cabang diatur sendiri.").small().color(crate::tema::REDUP));
-                        if ui.button("↺ otomatis").on_hover_text("Kembalikan ujung cabang otomatis (dekat induk = diteruskan, lainnya runcing)").clicked() {
-                            aksi.push(Aksi::Ubah(Box::new(|m| m.cap_m = false), true));
-                        }
-                    });
-                }
-                ui.horizontal(|ui| {
-                    ui.label("Densitas");
-                    let mut d = m.den;
-                    if ui.add(egui::DragValue::new(&mut d).speed(0.01).range(0.01..=30.0).max_decimals(3)).changed() {
-                        aksi.push(Aksi::Ubah(Box::new(move |m| m.den = d), false));
-                    }
-                    ui.label("t/m³");
-                });
-                ui.horizontal(|ui| {
-                    ui.label("Cabang dari").on_hover_text("Cabang disatukan dengan induknya (boolean union) menjadi satu solid");
-                    let lain: Vec<(i64, String)> = self.ms.data.l.iter().filter(|x| x.id != id && x.par.is_none()).map(|x| (x.id, x.nm.clone())).collect();
-                    let mut par = m.par;
-                    let t = par.and_then(|p| lain.iter().find(|x| x.0 == p)).map(|x| x.1.clone()).unwrap_or_else(|| "(solid sendiri)".into());
-                    egui::ComboBox::from_id_salt("ms-par").selected_text(t).width(170.0).show_ui(ui, |ui| {
-                        ui.selectable_value(&mut par, None, "(solid sendiri)");
-                        for (k, n) in &lain {
-                            ui.selectable_value(&mut par, Some(*k), n);
-                        }
-                    });
-                    if par != m.par {
-                        aksi.push(Aksi::Induk(par));
-                    }
-                });
-                let anak = m.par.is_some();
-                ui.add_enabled_ui(!anak, |ui| {
-                    let mut ct = m.clip_topo;
-                    if ui.checkbox(&mut ct, "Potong di bawah topografi").on_hover_text("Bagian solid di atas topografi dibuang").changed() {
-                        aksi.push(Aksi::Ubah(Box::new(move |m| m.clip_topo = ct), true));
-                    }
-                    ui.horizontal(|ui| {
-                        ui.label("Potong bidang").on_hover_text("Bagian solid di satu sisi bidang struktur dibuang");
-                        let sid = m.clip_pl.as_ref().and_then(|c| c.get("sid")).map(|s| match s {
-                            serde_json::Value::String(s) => s.clone(),
-                            x => x.to_string(),
-                        });
-                        let side = m.clip_pl.as_ref().and_then(|c| c.get("side")).and_then(|s| s.as_str()).unwrap_or("bawah").to_string();
-                        let mut s2 = sid.clone();
-                        let t = s2.as_ref().and_then(|s| strs.iter().find(|x| &x.0 == s)).map(|x| x.1.clone()).unwrap_or_else(|| "(tidak)".into());
-                        egui::ComboBox::from_id_salt("ms-cpl").selected_text(t).width(120.0).show_ui(ui, |ui| {
-                            ui.selectable_value(&mut s2, None, "(tidak)");
-                            for (k, n) in &strs {
-                                ui.selectable_value(&mut s2, Some(k.clone()), n);
-                            }
-                        });
-                        let mut sd = side.clone();
-                        ui.add_enabled_ui(s2.is_some(), |ui| {
-                            egui::ComboBox::from_id_salt("ms-cps").selected_text(if sd == "atas" { "simpan sisi atas (HW)" } else { "simpan sisi bawah (FW)" }).width(150.0).show_ui(ui, |ui| {
-                                ui.selectable_value(&mut sd, "bawah".to_string(), "simpan sisi bawah (FW)");
-                                ui.selectable_value(&mut sd, "atas".to_string(), "simpan sisi atas (HW)");
-                            });
-                        });
-                        if s2 != sid || sd != side {
-                            aksi.push(Aksi::Ubah(Box::new(move |m| m.clip_pl = s2.map(|s| serde_json::json!({"sid": s, "side": sd}))), true));
-                        }
-                    });
-                });
-                // info
-                if let Some(r) = self.ms.res.get(&id) {
-                    let tutup = if r.open > 0 || r.nm > 0 { RichText::new(format!("belum tertutup ({} sisi terbuka)", r.open)).color(Color32::from_rgb(0xc6, 0x28, 0x28)) } else { RichText::new("tertutup").color(Color32::from_rgb(0x2e, 0x7d, 0x32)) };
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label(RichText::new(format!("{} m³", fmt_angka(r.vol.round(), 0))).strong());
-                        ui.label(format!("· {} t · {} string · {} segitiga ·", fmt_angka((r.vol * m.den).round(), 0), r.ns, fmt_angka(r.nt as f64, 0)));
-                        ui.label(tutup);
-                    });
-                    if let Some(k) = &m.m {
-                        ui.label(RichText::new(if k == "h" { "Level horizontal".to_string() } else { format!("Penampang vertikal az {}°", fmt_angka(m.az, 1)) }).small().color(crate::tema::REDUP));
-                    }
-                }
-                if let Some(p) = m.par.and_then(|p| self.ms.data.cari(p)) {
-                    ui.label(RichText::new(format!("Cabang dari {}: solid ini disatukan ke induknya (lihat volume di induk).", p.nm)).small());
-                } else {
-                    let kk: Vec<String> = self.ms.data.l.iter().filter(|k| k.par == Some(id)).map(|k| k.nm.clone()).collect();
-                    let bst = self.ms.bst.get(&id);
-                    if !kk.is_empty() || bst.is_some() {
-                        let mut t = if kk.is_empty() { String::new() } else { format!("Cabang: {} · ", kk.join(", ")) };
-                        if let Some((b, pisah)) = bst {
-                            t += b;
-                            if !pisah.is_empty() {
-                                t += &format!(" · terpisah dari induk: {}", pisah.join(", "));
-                            }
-                        }
-                        ui.label(RichText::new(t).small());
-                    }
-                }
-                // daftar string
-                let mut s: Vec<(usize, &StrM)> = m.s.iter().enumerate().collect();
-                s.sort_by(|a, b| a.1.o.partial_cmp(&b.1.o).unwrap_or(std::cmp::Ordering::Equal));
-                for (i, st) in s {
-                    ui.horizontal(|ui| {
-                        let o = if m.m.as_deref() == Some("h") { format!("RL {}", fmt_angka(r3(st.o), 2)) } else { format!("Geser {}{}", if st.o >= 0.0 { "+" } else { "" }, fmt_angka((st.o * 100.0).round() / 100.0, 2)) };
-                        ui.label(format!("{o} m · {} titik", st.pts.len()));
-                        if pm::self_x(&st.pts) {
-                            ui.label(RichText::new("silang").color(Color32::from_rgb(0xc6, 0x28, 0x28)));
-                        }
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.small_button("✕").on_hover_text("Hapus string").clicked() {
-                                aksi.push(Aksi::HapusStr(i));
-                            }
-                            if ui.small_button("↗").on_hover_text("Buka penampang ini").clicked() {
-                                aksi.push(Aksi::Ke(i));
-                            }
-                        });
-                    });
-                }
-                ui.horizontal(|ui| {
-                    if ui.button(RichText::new("✎ Digit di penampang").strong()).clicked() {
-                        aksi.push(Aksi::Digit);
-                    }
-                    if ui.button("Bangun solid").on_hover_text("Bangun ulang solid dari string").clicked() {
-                        aksi.push(Aksi::Bangun);
-                    }
-                });
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new("Ekspor solid").small().color(crate::tema::REDUP));
-                    for (k, t, tip) in [("obj", "OBJ", ""), ("dxf", "DXF", ""), ("str", "STR+DTM", "Surpac .str + .dtm"), ("sdxf", "String DXF", "String penampang sebagai polyline 3D (DXF)")] {
-                        let r = ui.button(t);
-                        let r = if tip.is_empty() { r } else { r.on_hover_text(tip) };
-                        if r.clicked() {
-                            aksi.push(Aksi::Ekspor(k));
-                        }
-                    }
-                });
-                if !self.ms.pesan.is_empty() {
-                    ui.label(RichText::new(&self.ms.pesan).small().color(crate::tema::REDUP));
-                }
+                self.ms_panel_isi(ui, &mut aksi, &strs);
             });
         });
         if !buka {
@@ -1036,6 +1008,229 @@ impl App {
         }
         for a in aksi {
             self.ms_aksi(a);
+        }
+    }
+
+    /// isi panel pemodelan (jendela & panel kanan Studio)
+    pub(crate) fn ms_panel_isi(&mut self, ui: &mut egui::Ui, aksi: &mut Vec<Aksi>, strs: &[(String, String)]) {
+        ui.label(RichText::new("Gaya Micromine: digit poligon batas vein di tiap Penampang 2D, lalu string disambung menjadi solid. Snap ke kontak interval bor nyala (tahan Alt untuk bebas).").small().color(crate::tema::REDUP));
+        ui.horizontal(|ui| {
+            let nm = self.ms.cur().map(|m| m.nm.clone()).unwrap_or_else(|| "Belum ada solid".into());
+            let mut cur = self.ms.data.cur;
+            egui::ComboBox::from_id_salt("ms-sel").selected_text(nm).width(200.0).show_ui(ui, |ui| {
+                for m in &self.ms.data.l {
+                    ui.selectable_value(&mut cur, Some(m.id), &m.nm);
+                }
+            });
+            if cur != self.ms.data.cur {
+                aksi.push(Aksi::Pilih(cur));
+            }
+            if ui.button("+ Solid").clicked() {
+                aksi.push(Aksi::Baru);
+            }
+            if ui.add_enabled(self.ms.cur().is_some(), egui::Button::new("✕")).on_hover_text("Hapus solid & stringnya").clicked() {
+                aksi.push(Aksi::Hapus);
+            }
+        });
+        let Some(m) = self.ms.cur().cloned() else { return };
+        let id = m.id;
+        ui.horizontal(|ui| {
+            ui.label("Nama");
+            let mut nm = m.nm.clone();
+            let r = ui.add(egui::TextEdit::singleline(&mut nm).desired_width(150.0));
+            if r.changed() && !nm.trim().is_empty() {
+                aksi.push(Aksi::Ubah(Box::new(move |m| m.nm = nm.trim().to_string()), false));
+            }
+            let mut c = oreworks::lapangan::hex_rgb(&m.col).unwrap_or([0xd8, 0x1b, 0x60]);
+            if ui.color_edit_button_srgb(&mut c).changed() {
+                let h = format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]);
+                aksi.push(Aksi::Ubah(Box::new(move |m| m.col = h), false));
+            }
+            let mut on = m.on;
+            if ui.checkbox(&mut on, "tampil").changed() {
+                aksi.push(Aksi::Ubah(Box::new(move |m| m.on = on), false));
+            }
+        });
+        for e in 0..2 {
+            let (sing, ket) = pm::nama_ujung(&m, e);
+            let au = m.par.is_some() && !m.cap_m && m.cap_auto.as_ref().is_some_and(|a| a.e == e as i32);
+            ui.horizontal(|ui| {
+                let mut ket = ket.clone();
+                if au {
+                    ket += &format!(" — otomatis diteruskan {} m sampai menembus induk", fmt_angka(m.cap_auto.as_ref().unwrap().d, 1));
+                }
+                ui.add_sized([70.0, 20.0], egui::Label::new(format!("Ujung {sing}"))).on_hover_text(ket);
+                let c = m.cap_of(e).to_string();
+                let terus = if au && m.cap_auto.as_ref().is_some_and(|a| a.c == "terus") { "terus ke induk" } else { "diteruskan" };
+                let nama = |k: &str| match k {
+                    "datar" => "datar",
+                    "terus" => terus,
+                    _ => "runcing",
+                };
+                let mut cc = c.clone();
+                egui::ComboBox::from_id_salt(("ms-cap", e)).selected_text(nama(&c)).width(110.0).show_ui(ui, |ui| {
+                    for k in ["titik", "datar", "terus"] {
+                        ui.selectable_value(&mut cc, k.to_string(), nama(k));
+                    }
+                });
+                if cc != c {
+                    aksi.push(Aksi::Ubah(Box::new(move |m| {
+                        m.cap_e[e] = Some(cc);
+                        if m.par.is_some() {
+                            m.cap_m = true;
+                        }
+                    }), true));
+                }
+                let d0 = m.capd_e[e].or((m.capd != 0.0).then_some(m.capd));
+                let mut s = d0.map(|d| fmt_angka(d, 2).replace('.', "")).unwrap_or_default();
+                let r = ui.add_enabled(c != "datar", egui::TextEdit::singleline(&mut s).desired_width(60.0).hint_text(if c == "datar" { "—" } else { "½ spasi" })).on_hover_text("Jarak ujung dari string terakhir (m); kosong = ½ spasi penampang");
+                ui.label("m");
+                if r.lost_focus() {
+                    let v = if s.trim().is_empty() { None } else { Some(oreworks::saring::js_angka(&s.replace(',', ".")).max(0.0)) };
+                    let v = v.map(|x| if x.is_nan() { 0.0 } else { x });
+                    if v != d0 {
+                        aksi.push(Aksi::Ubah(Box::new(move |m| {
+                            m.capd_e[e] = v;
+                            if m.par.is_some() {
+                                m.cap_m = true;
+                            }
+                        }), true));
+                    }
+                }
+            });
+        }
+        if m.par.is_some() && m.cap_m {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Ujung cabang diatur sendiri.").small().color(crate::tema::REDUP));
+                if ui.button("↺ otomatis").on_hover_text("Kembalikan ujung cabang otomatis (dekat induk = diteruskan, lainnya runcing)").clicked() {
+                    aksi.push(Aksi::Ubah(Box::new(|m| m.cap_m = false), true));
+                }
+            });
+        }
+        ui.horizontal(|ui| {
+            ui.label("Densitas");
+            let mut d = m.den;
+            if ui.add(egui::DragValue::new(&mut d).speed(0.01).range(0.01..=30.0).max_decimals(3)).changed() {
+                aksi.push(Aksi::Ubah(Box::new(move |m| m.den = d), false));
+            }
+            ui.label("t/m³");
+        });
+        ui.horizontal(|ui| {
+            ui.label("Cabang dari").on_hover_text("Cabang disatukan dengan induknya (boolean union) menjadi satu solid");
+            let lain: Vec<(i64, String)> = self.ms.data.l.iter().filter(|x| x.id != id && x.par.is_none()).map(|x| (x.id, x.nm.clone())).collect();
+            let mut par = m.par;
+            let t = par.and_then(|p| lain.iter().find(|x| x.0 == p)).map(|x| x.1.clone()).unwrap_or_else(|| "(solid sendiri)".into());
+            egui::ComboBox::from_id_salt("ms-par").selected_text(t).width(170.0).show_ui(ui, |ui| {
+                ui.selectable_value(&mut par, None, "(solid sendiri)");
+                for (k, n) in &lain {
+                    ui.selectable_value(&mut par, Some(*k), n);
+                }
+            });
+            if par != m.par {
+                aksi.push(Aksi::Induk(par));
+            }
+        });
+        let anak = m.par.is_some();
+        ui.add_enabled_ui(!anak, |ui| {
+            let mut ct = m.clip_topo;
+            if ui.checkbox(&mut ct, "Potong di bawah topografi").on_hover_text("Bagian solid di atas topografi dibuang").changed() {
+                aksi.push(Aksi::Ubah(Box::new(move |m| m.clip_topo = ct), true));
+            }
+            ui.horizontal(|ui| {
+                ui.label("Potong bidang").on_hover_text("Bagian solid di satu sisi bidang struktur dibuang");
+                let sid = m.clip_pl.as_ref().and_then(|c| c.get("sid")).map(|s| match s {
+                    serde_json::Value::String(s) => s.clone(),
+                    x => x.to_string(),
+                });
+                let side = m.clip_pl.as_ref().and_then(|c| c.get("side")).and_then(|s| s.as_str()).unwrap_or("bawah").to_string();
+                let mut s2 = sid.clone();
+                let t = s2.as_ref().and_then(|s| strs.iter().find(|x| &x.0 == s)).map(|x| x.1.clone()).unwrap_or_else(|| "(tidak)".into());
+                egui::ComboBox::from_id_salt("ms-cpl").selected_text(t).width(120.0).show_ui(ui, |ui| {
+                    ui.selectable_value(&mut s2, None, "(tidak)");
+                    for (k, n) in strs {
+                        ui.selectable_value(&mut s2, Some(k.clone()), n);
+                    }
+                });
+                let mut sd = side.clone();
+                ui.add_enabled_ui(s2.is_some(), |ui| {
+                    egui::ComboBox::from_id_salt("ms-cps").selected_text(if sd == "atas" { "simpan sisi atas (HW)" } else { "simpan sisi bawah (FW)" }).width(150.0).show_ui(ui, |ui| {
+                        ui.selectable_value(&mut sd, "bawah".to_string(), "simpan sisi bawah (FW)");
+                        ui.selectable_value(&mut sd, "atas".to_string(), "simpan sisi atas (HW)");
+                    });
+                });
+                if s2 != sid || sd != side {
+                    aksi.push(Aksi::Ubah(Box::new(move |m| m.clip_pl = s2.map(|s| serde_json::json!({"sid": s, "side": sd}))), true));
+                }
+            });
+        });
+        // info
+        if let Some(r) = self.ms.res.get(&id) {
+            let tutup = if r.open > 0 || r.nm > 0 { RichText::new(format!("belum tertutup ({} sisi terbuka)", r.open)).color(Color32::from_rgb(0xc6, 0x28, 0x28)) } else { RichText::new("tertutup").color(Color32::from_rgb(0x2e, 0x7d, 0x32)) };
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(format!("{} m³", fmt_angka(r.vol.round(), 0))).strong());
+                ui.label(format!("· {} t · {} string · {} segitiga ·", fmt_angka((r.vol * m.den).round(), 0), r.ns, fmt_angka(r.nt as f64, 0)));
+                ui.label(tutup);
+            });
+            if let Some(k) = &m.m {
+                ui.label(RichText::new(if k == "h" { "Level horizontal".to_string() } else { format!("Penampang vertikal az {}°", fmt_angka(m.az, 1)) }).small().color(crate::tema::REDUP));
+            }
+        }
+        if let Some(p) = m.par.and_then(|p| self.ms.data.cari(p)) {
+            ui.label(RichText::new(format!("Cabang dari {}: solid ini disatukan ke induknya (lihat volume di induk).", p.nm)).small());
+        } else {
+            let kk: Vec<String> = self.ms.data.l.iter().filter(|k| k.par == Some(id)).map(|k| k.nm.clone()).collect();
+            let bst = self.ms.bst.get(&id);
+            if !kk.is_empty() || bst.is_some() {
+                let mut t = if kk.is_empty() { String::new() } else { format!("Cabang: {} · ", kk.join(", ")) };
+                if let Some((b, pisah)) = bst {
+                    t += b;
+                    if !pisah.is_empty() {
+                        t += &format!(" · terpisah dari induk: {}", pisah.join(", "));
+                    }
+                }
+                ui.label(RichText::new(t).small());
+            }
+        }
+        // daftar string
+        let mut s: Vec<(usize, &StrM)> = m.s.iter().enumerate().collect();
+        s.sort_by(|a, b| a.1.o.partial_cmp(&b.1.o).unwrap_or(std::cmp::Ordering::Equal));
+        for (i, st) in s {
+            ui.horizontal(|ui| {
+                let o = if m.m.as_deref() == Some("h") { format!("RL {}", fmt_angka(r3(st.o), 2)) } else { format!("Geser {}{}", if st.o >= 0.0 { "+" } else { "" }, fmt_angka((st.o * 100.0).round() / 100.0, 2)) };
+                ui.label(format!("{o} m · {} titik", st.pts.len()));
+                if pm::self_x(&st.pts) {
+                    ui.label(RichText::new("silang").color(Color32::from_rgb(0xc6, 0x28, 0x28)));
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("✕").on_hover_text("Hapus string").clicked() {
+                        aksi.push(Aksi::HapusStr(i));
+                    }
+                    if ui.small_button("↗").on_hover_text("Buka penampang ini").clicked() {
+                        aksi.push(Aksi::Ke(i));
+                    }
+                });
+            });
+        }
+        ui.horizontal(|ui| {
+            if ui.button(RichText::new("✎ Digit di penampang").strong()).clicked() {
+                aksi.push(Aksi::Digit);
+            }
+            if ui.button("Bangun solid").on_hover_text("Bangun ulang solid dari string").clicked() {
+                aksi.push(Aksi::Bangun);
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("Ekspor solid").small().color(crate::tema::REDUP));
+            for (k, t, tip) in [("obj", "OBJ", ""), ("dxf", "DXF", ""), ("str", "STR+DTM", "Surpac .str + .dtm"), ("sdxf", "String DXF", "String penampang sebagai polyline 3D (DXF)")] {
+                let r = ui.button(t);
+                let r = if tip.is_empty() { r } else { r.on_hover_text(tip) };
+                if r.clicked() {
+                    aksi.push(Aksi::Ekspor(k));
+                }
+            }
+        });
+        if !self.ms.pesan.is_empty() {
+            ui.label(RichText::new(&self.ms.pesan).small().color(crate::tema::REDUP));
         }
     }
 
@@ -1214,5 +1409,14 @@ impl App {
             }
         }
         self.kotor = true;
+    }
+}
+
+impl App {
+    pub(crate) fn ms_urung_pub(&mut self) {
+        self.ms_urung();
+    }
+    pub(crate) fn ms_aksi_pub(&mut self, a: Aksi) {
+        self.ms_aksi(a);
     }
 }

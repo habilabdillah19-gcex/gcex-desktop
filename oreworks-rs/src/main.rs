@@ -22,6 +22,7 @@ mod ui_kanan;
 mod ui_penampang;
 mod ui_plan;
 mod ui_pemodelan;
+mod ui_studio;
 mod ui_struktur;
 mod ui_pemetaan;
 mod ui_fitur;
@@ -126,6 +127,7 @@ pub enum TabVp {
     Tiga,
     Penampang,
     Level,
+    Studio,
     Tabel,
 }
 
