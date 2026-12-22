@@ -1134,6 +1134,8 @@ pub struct Lapangan {
     pub komposit: crate::komposit::Komposit,
     /// plan bor (`plan`)
     pub plan: Vec<crate::plan::Plan>,
+    /// pemodelan string penampang (`pemodelan`)
+    pub pemodelan: crate::pemodelan::Pemodelan,
 }
 
 fn sayatan_dari(v: &V) -> Option<crate::penampang::Sayatan> {
@@ -1209,6 +1211,7 @@ impl Lapangan {
             filter2: crate::poligon::FilterPos::dari(&get("filter2").ke_json()),
             komposit: crate::komposit::Komposit::dari(&get("komposit").ke_json()),
             plan: crate::plan::daftar_dari(&get("plan").ke_json()),
+            pemodelan: crate::pemodelan::Pemodelan::dari(&get("pemodelan").ke_json()),
             ui: {
                 let u = get("ui");
                 let peta_b = |v: &V| match v {

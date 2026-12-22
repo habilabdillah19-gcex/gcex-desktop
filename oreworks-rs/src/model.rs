@@ -72,6 +72,8 @@ pub struct Wireframe {
     pub dihapus: bool,
     /// berapa kali geometrinya diganti berkas baru di sesi ini (⟳ `wiReplace`)
     pub ganti: u32,
+    /// solid hasil pemodelan string (`ms` = id model), dibangun ulang dari string
+    pub ms: Option<i64>,
 }
 
 #[derive(Debug, Clone)]
@@ -315,6 +317,7 @@ impl Project {
                     use_dom: w.get("useDom").as_bool(),
                     dihapus: false,
                     ganti: 0,
+                    ms: w.get("ms").as_f64().map(|x| x as i64),
                 })
             })
             .collect::<Result<_>>()?;

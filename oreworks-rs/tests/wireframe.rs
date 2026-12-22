@@ -196,7 +196,7 @@ fn simpan_wireframe_lalu_buka() {
     buat_owproj(&berkas, "wf", [0.0; 3], "2026-12-15T00:00:00.000Z", "Ore Works (uji)").unwrap();
     let (nm, isi, _) = &kasus()[0];
     let m = baca(nm, isi, &[]).unwrap();
-    let w = Wireframe { nm: nm.clone(), on: true, warna: [0x1e, 0x88, 0xe5], opasitas: 0.55, v: m.v.clone(), t: m.t.clone(), dom: None, use_dom: None, dihapus: false, ganti: 0 };
+    let w = Wireframe { nm: nm.clone(), on: true, warna: [0x1e, 0x88, 0xe5], opasitas: 0.55, v: m.v.clone(), t: m.t.clone(), dom: None, use_dom: None, dihapus: false, ganti: 0, ms: None };
     let j = json_wireframe(&w);
     let k: Vec<&str> = j.as_object().unwrap().keys().map(|s| s.as_str()).collect();
     assert_eq!(k, ["nm", "on", "col", "op", "v", "t"]);

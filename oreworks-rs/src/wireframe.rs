@@ -433,6 +433,9 @@ pub fn json_wireframe(w: &Wireframe) -> J {
     m.insert("col".into(), json!(format!("#{:02x}{:02x}{:02x}", w.warna[0], w.warna[1], w.warna[2])));
     let op: f64 = format!("{}", w.opasitas).parse().unwrap_or(w.opasitas as f64);
     m.insert("op".into(), if op.fract() == 0.0 { json!(op as i64) } else { json!(op) });
+    if let Some(ms) = w.ms {
+        m.insert("ms".into(), json!(ms));
+    }
     m.insert("v".into(), J::Array(w.v.iter().map(|&x| n3(x)).collect()));
     m.insert("t".into(), json!(w.t));
     J::Object(m)

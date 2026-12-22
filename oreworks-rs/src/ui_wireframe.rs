@@ -128,7 +128,7 @@ impl App {
                         t += &format!(" (berjarak {} km dari data bor, cek koordinat)", (jauh / 1000.0).round());
                     }
                     msg.push(t);
-                    p.wireframe.push(Wireframe { nm, on: true, warna, opasitas: 0.55, v: m.v, t: m.t, dom: None, use_dom: None, dihapus: false, ganti: 0 });
+                    p.wireframe.push(Wireframe { nm, on: true, warna, opasitas: 0.55, v: m.v, t: m.t, dom: None, use_dom: None, dihapus: false, ganti: 0, ms: None });
                     let i = p.wireframe.len() - 1;
                     self.on.insert(Kunci::Wireframe(i), true);
                     self.pilih = Pilihan::Objek(Kunci::Wireframe(i));
@@ -257,8 +257,8 @@ mod uji {
     #[test]
     fn wireframe_dibangun_ulang_saat_properti_berubah() {
         let mut p = Project::dari_mentah(Mentah { info: Default::default(), bagian: oreworks::simpan::templat_bagian() }).unwrap();
-        p.wireframe.push(Wireframe { nm: "a.msh".into(), on: true, warna: [1, 2, 3], opasitas: 0.55, v: vec![0.0; 9], t: vec![0, 1, 2], dom: None, use_dom: None, dihapus: false, ganti: 0 });
-        let kx = Konteks { an: Default::default(), stp: Default::default(), st_lab: true, fm_gaya: Default::default(), gis_pudar: true, gaya: Default::default(), kp_on: vec![], gc: true, pdh: true, drape: vec![], maks_tex: 4096, fl: Default::default(), f2: Default::default(), ds_on: vec![], km: None };
+        p.wireframe.push(Wireframe { nm: "a.msh".into(), on: true, warna: [1, 2, 3], opasitas: 0.55, v: vec![0.0; 9], t: vec![0, 1, 2], dom: None, use_dom: None, dihapus: false, ganti: 0, ms: None });
+        let kx = Konteks { ue: None, an: Default::default(), stp: Default::default(), st_lab: true, fm_gaya: Default::default(), gis_pudar: true, gaya: Default::default(), kp_on: vec![], gc: true, pdh: true, drape: vec![], maks_tex: 4096, fl: Default::default(), f2: Default::default(), ds_on: vec![], km: None };
         let k = Kunci::Wireframe(0);
         let s0 = App::sig(k, &kx, &p);
         let ubah = |f: &dyn Fn(&mut Wireframe)| {
