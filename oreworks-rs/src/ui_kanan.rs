@@ -282,6 +282,12 @@ impl App {
                         let sf: Vec<(String, oreworks::model::JenisPermukaan)> = p.permukaan.iter().map(|s| (s.nm.clone(), s.jenis)).collect();
                         self.properti_orto(ui, o, i, &sf);
                     }
+                    Kunci::Analisis(a) => {
+                        judul_objek(ui, if a == 0 { "Pertemuan ≥ 2 vein" } else { "Zona belum teruji GC" }, "Analisis");
+                        seksi(ui, "Umum");
+                        kv(ui, "Tampil", &tampil);
+                        kv(ui, "Status", &bangun);
+                    }
                     Kunci::GeoV(i) => {
                         let v = l.geov[i].clone();
                         judul_objek(ui, &v.nm, "Penampang geofisika");

@@ -509,3 +509,204 @@ pub fn ogf(v: f64, d: usize) -> String {
     let s = if s.contains(',') { s.trim_end_matches('0').trim_end_matches(',').to_string() } else { s };
     if s == "-0" { "0".into() } else { s }
 }
+
+/// Titik pertemuan ≥ 2 vein (`anRun` → `AN.jun`): posisi tengah zona (meter relatif origin), GT, Hole_ID, info.
+#[derive(Clone, Debug)]
+pub struct Jun {
+    pub p: [f64; 3],
+    pub gt: f64,
+    pub id: String,
+    pub info: String,
+}
+
+/// `anRun` bagian pertemuan vein: zona gabungan (jarak ≤ `gap`) dengan ≥ 2 domain dan GT (Au bawaan) ≥ `gmin`
+pub fn jun(holes: &[LubangA], ic: &[(String, Vec<Icp>)], gap: f64, gmin: f64) -> Vec<Jun> {
+    let idx: HashMap<&str, &LubangA> = holes.iter().map(|h| (h.id.as_str(), h)).collect();
+    let mut out = Vec::new();
+    for (id, list) in ic {
+        let Some(h) = idx.get(id.as_str()).copied() else { continue };
+        let cum = h.cum();
+        let mut list = list.clone();
+        list.sort_by(|a, b| a.f.partial_cmp(&b.f).unwrap_or(std::cmp::Ordering::Equal));
+        let mut zs: Vec<(f64, f64, std::collections::BTreeSet<String>)> = Vec::new();
+        for q in &list {
+            match zs.last_mut() {
+                Some(c) if q.f - c.1 <= gap => {
+                    c.1 = c.1.max(q.t);
+                    c.2.insert(q.d.clone());
+                }
+                _ => zs.push((q.f, q.t, [q.d.clone()].into())),
+            }
+        }
+        for (f, t, d) in zs {
+            if d.len() < 2 {
+                continue;
+            }
+            let (g, _) = tertimbang(h, &cum, f, t);
+            if g < gmin {
+                continue;
+            }
+            let md = (f + t) / 2.0;
+            let mut k = 1;
+            while k < cum.len() - 1 && cum[k] < md {
+                k += 1;
+            }
+            let den = cum[k] - cum[k - 1];
+            let tt = (md - cum[k - 1]) / if den == 0.0 { 1.0 } else { den };
+            let (a, b) = (h.p[k - 1], h.p[k]);
+            let p = [0, 1, 2].map(|j| (a[j] + (b[j] - a[j]) * tt) / 10.0);
+            out.push(Jun { p, gt: crate::komposit::to_fixed_s(g, 2).parse().unwrap_or(g), id: id.clone(), info: format!("{} · {}–{} m", d.iter().cloned().collect::<Vec<_>>().join(" + "), crate::komposit::to_fixed_s(f, 1), crate::komposit::to_fixed_s(t, 1)) });
+        }
+    }
+    out
+}
+
+/// warna titik pertemuan (∝ GT terhadap persentil 90)
+pub fn warna_jun(gt: &[f64]) -> Vec<[f32; 3]> {
+    let mut gs = gt.to_vec();
+    gs.sort_by(|a, b| a.total_cmp(b));
+    let q9 = gs.get((gs.len() as f64 * 0.9).floor() as usize).copied().filter(|v| *v != 0.0 && !v.is_nan()).unwrap_or(1.0);
+    gt.iter().map(|v| {
+        let t = (v / q9).min(1.0) as f32;
+        [0.88 - 0.3 * t, 0.25, 0.98 - 0.4 * t]
+    }).collect()
+}
+
+/// statistik dasar GC per bin (`utStat`): "med" | "p25" | "min"
+pub fn ut_stat(a: &[f64], mode: &str) -> f64 {
+    if a.is_empty() {
+        return f64::NAN;
+    }
+    let mut s = a.to_vec();
+    s.sort_by(|x, y| x.total_cmp(y));
+    match mode {
+        "min" => s[0],
+        "p25" => s[((s.len() - 1) as f64 * 0.25).floor() as usize],
+        _ => {
+            let k = s.len() >> 1;
+            if s.len() % 2 == 1 { s[k] } else { (s[k - 1] + s[k]) / 2.0 }
+        }
+    }
+}
+
+/// Parameter zona belum teruji GC (`ustk`, `udip`, `urlt`, `ubin`, `umin`, `ustat`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ParamUt {
+    pub az: f64,
+    pub dip: f64,
+    pub rlt: f64,
+    pub bw: f64,
+    pub mn: usize,
+    pub stat: String,
+}
+
+impl Default for ParamUt {
+    fn default() -> Self {
+        ParamUt { az: 0.0, dip: 90.0, rlt: 0.0, bw: 25.0, mn: 3, stat: "med".into() }
+    }
+}
+
+/// `anRun` bagian zona belum teruji: lembar dari dasar GC per bin strike turun ke RL target.
+/// `dasar` = titik akhir lubang GC (absolut). Hasil: verteks (absolut, pasangan atas–bawah per bin), indeks segitiga, jumlah bin.
+pub fn ut_lembar(dasar: &[[f64; 3]], u: &ParamUt) -> (Vec<[f64; 3]>, Vec<u32>, usize) {
+    let (mut pos, mut idx, mut nb) = (Vec::new(), Vec::new(), 0);
+    if dasar.is_empty() {
+        return (pos, idx, nb);
+    }
+    let az = u.az.to_radians();
+    let dip = (if u.dip != 0.0 { u.dip } else { 90.0 }).to_radians();
+    let bw = if u.bw != 0.0 { u.bw } else { 25.0 };
+    let mn = if u.mn != 0 { u.mn } else { 3 };
+    let (uu, dd) = ([az.sin(), az.cos()], [az.cos(), -az.sin()]);
+    let n = dasar.len() as f64;
+    let cx = dasar.iter().map(|b| b[0]).sum::<f64>() / n;
+    let cy = dasar.iter().map(|b| b[1]).sum::<f64>() / n;
+    let mut bins: std::collections::BTreeMap<i64, Vec<[f64; 3]>> = Default::default();
+    for b in dasar {
+        let s = (b[0] - cx) * uu[0] + (b[1] - cy) * uu[1];
+        bins.entry((s / bw).floor() as i64).or_default().push(*b);
+    }
+    let med_atas = |mut a: Vec<f64>| {
+        a.sort_by(|x, y| x.total_cmp(y));
+        a[a.len() >> 1]
+    };
+    let mut prev: Option<i64> = None;
+    for (k, g) in &bins {
+        if g.len() < mn {
+            prev = None;
+            continue;
+        }
+        let e = med_atas(g.iter().map(|b| b[0]).collect());
+        let nn = med_atas(g.iter().map(|b| b[1]).collect());
+        let zb = ut_stat(&g.iter().map(|b| b[2]).collect::<Vec<_>>(), &u.stat);
+        if !(zb > u.rlt) {
+            prev = None;
+            continue;
+        }
+        let h2 = (zb - u.rlt) / dip.tan();
+        let a = pos.len() as u32;
+        pos.push([e, nn, zb]);
+        pos.push([e + dd[0] * h2, nn + dd[1] * h2, u.rlt]);
+        if prev.is_some_and(|p| k - p == 1) {
+            idx.extend([a - 2, a, a + 1, a - 2, a + 1, a - 1]);
+        }
+        prev = Some(*k);
+        nb += 1;
+    }
+    (pos, idx, nb)
+}
+
+/// `utDraw`: jarak strike & RL dasar tiap lubang GC, dan statistik per bin (s tengah, RL dasar, n)
+pub fn ut_profil(dasar: &[[f64; 3]], u: &ParamUt) -> (Vec<[f64; 2]>, Vec<[f64; 3]>, f64, f64) {
+    if dasar.is_empty() {
+        return (Vec::new(), Vec::new(), 0.0, 0.0);
+    }
+    let az = u.az.to_radians();
+    let bw = if u.bw != 0.0 { u.bw } else { 25.0 };
+    let mn = if u.mn != 0 { u.mn } else { 3 };
+    let n = dasar.len() as f64;
+    let cx = dasar.iter().map(|b| b[0]).sum::<f64>() / n;
+    let cy = dasar.iter().map(|b| b[1]).sum::<f64>() / n;
+    let s: Vec<[f64; 2]> = dasar.iter().map(|b| [(b[0] - cx) * az.sin() + (b[1] - cy) * az.cos(), b[2]]).collect();
+    let mut bins: std::collections::BTreeMap<i64, Vec<f64>> = Default::default();
+    for q in &s {
+        bins.entry((q[0] / bw).floor() as i64).or_default().push(q[1]);
+    }
+    let r = bins.iter().filter(|(_, z)| z.len() >= mn).map(|(k, z)| [(*k as f64 + 0.5) * bw, ut_stat(z, &u.stat), z.len() as f64]).collect();
+    (s, r, cx, cy)
+}
+
+/// Lapisan 3D analisis untuk renderer (Konteks): titik pertemuan vein & lembar belum teruji
+#[derive(Clone, Debug, Default)]
+pub struct Lapis {
+    pub jun: Vec<Jun>,
+    /// verteks absolut + indeks lembar belum teruji
+    pub ut: (Vec<[f64; 3]>, Vec<u32>),
+    pub sig: u64,
+}
+
+/// mesh titik pertemuan ≥ 2 vein (ukuran 7 px, warna ∝ GT)
+pub fn mesh_jun(l: &Lapis) -> crate::scene::MeshCpu {
+    use crate::scene::{MeshCpu, Topologi, Vertex};
+    let mut m = MeshCpu::baru(Topologi::Titik, false);
+    m.ukuran_titik = 7.0;
+    let c = warna_jun(&l.jun.iter().map(|j| j.gt).collect::<Vec<_>>());
+    for (j, c) in l.jun.iter().zip(c) {
+        m.v.push(Vertex { pos: j.p.map(|x| x as f32), col: [c[0], c[1], c[2], 1.0] });
+    }
+    m.hitung_batas();
+    m
+}
+
+/// mesh lembar zona belum teruji GC (kuning, opasitas 0,38, tanpa cahaya)
+pub fn mesh_ut(l: &Lapis, origin: [f64; 3]) -> crate::scene::MeshCpu {
+    use crate::scene::{MeshCpu, Topologi, Vertex};
+    let mut m = MeshCpu::baru(Topologi::Segitiga, true);
+    m.datar = true;
+    for p in &l.ut.0 {
+        m.v.push(Vertex { pos: [(p[0] - origin[0]) as f32, (p[1] - origin[1]) as f32, (p[2] - origin[2]) as f32], col: [1.0, 0xd4 as f32 / 255.0, 0x3b as f32 / 255.0, 0.38] });
+    }
+    m.i = l.ut.1.clone();
+    m.hitung_batas();
+    m
+}

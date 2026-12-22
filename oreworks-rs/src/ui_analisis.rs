@@ -12,6 +12,7 @@ pub enum Tab {
     Ls,
     Pr,
     Jn,
+    Ut,
 }
 
 pub struct StateAnalisis {
@@ -37,6 +38,20 @@ pub struct StateAnalisis {
     pub n_geo: usize,
     pub n_lubang: usize,
     pub n_wf: usize,
+    /// lapisan 3D (`L.jun`, `L.ut`) dan datanya untuk renderer
+    pub l_jun: bool,
+    pub l_ut: bool,
+    pub lapis: std::sync::Arc<an::Lapis>,
+    pub ut: an::ParamUt,
+    pub ut_gc: bool,
+    pub ut_pdh: bool,
+    pub ut_col: bool,
+    pub ut_id: bool,
+    /// lubang aktif untuk grafik Belum teruji: (Hole_ID, GC?, lintasan absolut)
+    ut_lub: Vec<(String, bool, Vec<[f64; 3]>)>,
+    pub n_ut: usize,
+    pub anw: String,
+    versi: u64,
 }
 
 impl Default for StateAnalisis {
@@ -62,6 +77,18 @@ impl Default for StateAnalisis {
             n_geo: 0,
             n_lubang: 0,
             n_wf: 0,
+            l_jun: false,
+            l_ut: false,
+            lapis: Default::default(),
+            ut: Default::default(),
+            ut_gc: true,
+            ut_pdh: true,
+            ut_col: true,
+            ut_id: false,
+            ut_lub: Vec::new(),
+            n_ut: 0,
+            anw: String::new(),
+            versi: 0,
         }
     }
 }
@@ -137,7 +164,9 @@ impl App {
             (self.on_(Kunci::Wireframe(i)), w.dihapus, w.ganti, &w.dom, w.use_dom, &w.nm, w.v.len()).hash(&mut h);
         }
         let a = &self.an;
-        (a.az.to_bits(), a.hanya_gc, a.jgeo, &a.jgcol, &a.jgig, a.jgap.to_bits(), p.dataset.len()).hash(&mut h);
+        (a.az.to_bits(), a.hanya_gc, a.jgeo, &a.jgcol, &a.jgig, a.jgap.to_bits(), a.jgt.to_bits(), p.dataset.len()).hash(&mut h);
+        (a.ut.az.to_bits(), a.ut.dip.to_bits(), a.ut.rlt.to_bits(), a.ut.bw.to_bits(), a.ut.mn, &a.ut.stat).hash(&mut h);
+        p.dataset.iter().map(|d| d.versi).sum::<u64>().hash(&mut h);
         h.finish()
     }
 
@@ -179,6 +208,26 @@ impl App {
             ng = an::icp_geo(&mut ic, &ada, &geo, &self.an.jgig);
         }
         let og = an::og_calc(&hs, &ic, p.origin, self.an.az, if self.an.jgap > 0.0 { self.an.jgap } else { 3.0 }, self.an.hanya_gc);
+        // `anRun`: pertemuan vein + zona belum teruji (semua lubang aktif)
+        let gap = if self.an.jgap > 0.0 { self.an.jgap } else { 3.0 };
+        let jn = an::jun(&hs, &ic, gap, self.an.jgt);
+        let o = p.origin;
+        let abs = |q: [f64; 3]| [q[0] / 10.0 + o[0], q[1] / 10.0 + o[1], q[2] / 10.0 + o[2]];
+        let dasar: Vec<[f64; 3]> = hs.iter().filter(|h| h.src == "GC" && !h.p.is_empty()).map(|h| abs(h.p[h.p.len() - 1])).collect();
+        let (up, ui_, nb) = an::ut_lembar(&dasar, &self.an.ut);
+        self.an.ut_lub = hs.iter().map(|h| (h.id.clone(), h.src == "GC", h.p.iter().map(|q| abs(*q)).collect())).collect();
+        self.an.n_ut = nb;
+        self.an.anw = format!(
+            "Pertemuan vein: {} zona dari {} lubang ber-intercept{}{} · belum teruji: {} bin dari {} lubang GC.",
+            jn.len(),
+            ic.len(),
+            if self.an.jgeo { format!(" ({ng} lubang dari kolom geologi)") } else { String::new() },
+            if wf.is_empty() { " (belum ada wireframe aktif)" } else { "" },
+            nb,
+            dasar.len()
+        );
+        self.an.versi += 1;
+        self.an.lapis = std::sync::Arc::new(an::Lapis { jun: jn, ut: (up, ui_), sig: self.an.versi });
         self.an.n_lubang = hs.len();
         self.an.n_wf = wf.len();
         self.an.n_geo = ng;
@@ -198,10 +247,18 @@ impl App {
     }
 
     pub(crate) fn jendela_analisis(&mut self, ctx: &egui::Context) {
+        if self.an.buka || self.an.l_jun || self.an.l_ut {
+            self.an_hitung(false);
+        }
+        for (k, v) in [(0u8, self.an.l_jun), (1, self.an.l_ut)] {
+            if self.on.get(&Kunci::Analisis(k)).copied() != Some(v) {
+                self.on.insert(Kunci::Analisis(k), v);
+                self.kotor = true;
+            }
+        }
         if !self.an.buka {
             return;
         }
-        self.an_hitung(false);
         let mut buka = true;
         let mut csv = false;
         let mut ulang = false;
@@ -225,15 +282,22 @@ impl App {
         egui::Window::new("Analisis").open(&mut buka).resizable(true).default_width(860.0).default_height(560.0).show(ctx, |ui| {
             let a = &mut self.an;
             ui.horizontal_wrapped(|ui| {
-                for (t, nm) in [(Tab::Dom, "Domain"), (Tab::Sum, "Ringkasan"), (Tab::Ls, "Long section"), (Tab::Pr, "Profil strike"), (Tab::Jn, "Pertemuan vein")] {
+                for (t, nm) in [(Tab::Dom, "Domain"), (Tab::Sum, "Ringkasan"), (Tab::Ls, "Long section"), (Tab::Pr, "Profil strike"), (Tab::Jn, "Pertemuan vein"), (Tab::Ut, "Belum teruji")] {
                     ui.selectable_value(&mut a.tab, t, nm);
                 }
-                for nm in ["Profil vertikal", "Envelope", "Belum teruji", "⚙ Interpretasi struktur", "⚑ Potensi terbuka", "★ Peta level"] {
+                for nm in ["Profil vertikal", "Envelope", "⚙ Interpretasi struktur", "⚑ Potensi terbuka", "★ Peta level"] {
                     ui.add_enabled(false, egui::Button::new(nm).frame(false)).on_disabled_hover_text("Tahap 5g berikutnya");
                 }
             });
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Lapisan 3D:").small().color(crate::tema::REDUP));
+                ui.checkbox(&mut a.l_jun, format!("Pertemuan ≥ 2 vein ({} zona, warna ∝ GT)", a.lapis.jun.len()));
+                ui.checkbox(&mut a.l_ut, format!("Zona belum teruji GC (dasar GC → RL {}, {} bin)", ogf(a.ut.rlt, 3), a.n_ut));
+            });
             ui.separator();
-            if a.tab != Tab::Dom {
+            if a.tab == Tab::Ut {
+                panel_ut(ui, a, &mut ulang);
+            } else if a.tab != Tab::Dom {
                 ui.horizontal_wrapped(|ui| {
                     ui.label("Domain");
                     egui::ComboBox::from_id_salt("ogd").selected_text(if a.dom.is_empty() { "(semua)".to_string() } else { a.dom.clone() }).show_ui(ui, |ui| {
@@ -260,7 +324,7 @@ impl App {
             match a.tab {
                 Tab::Dom => panel_domain(ui, a, &gcols, &mut ulang),
                 Tab::Sum => tabel_ringkasan(ui, a),
-                Tab::Ls | Tab::Pr | Tab::Jn => {
+                Tab::Ls | Tab::Pr | Tab::Jn | Tab::Ut => {
                     let sz = ui.available_size();
                     let (r, resp) = ui.allocate_exact_size(egui::vec2(sz.x.max(820.0), sz.y.max(440.0)), egui::Sense::hover());
                     let p = ui.painter_at(r);
@@ -269,6 +333,7 @@ impl App {
                     match a.tab {
                         Tab::Ls => grafik_ls(&p, r, a, &mut pts),
                         Tab::Pr => grafik_pr(&p, r, a, &mut pts),
+                        Tab::Ut => grafik_ut(&p, r, a, &mut pts),
                         _ => grafik_jn(&p, r, a),
                     }
                     if let Some(m) = resp.hover_pos() {
@@ -327,9 +392,7 @@ fn panel_domain(ui: &mut egui::Ui, a: &mut StateAnalisis, gcols: &[String], ulan
         ui.checkbox(&mut a.auto, "Otomatis saat data berubah");
     });
     ui.separator();
-    let nz = a.og.zones.iter().filter(|z| z.nd >= 2 && z.gt >= a.jgt).count();
-    let src = if a.n_geo > 0 { format!("{} wireframe + kolom geologi ({} lubang)", a.n_wf, a.n_geo) } else { format!("{} wireframe", a.n_wf) };
-    ui.label(RichText::new(format!("{} lubang aktif · domain dari {src} · {} pertemuan ≥ 2 vein (jarak gabung {} m)", a.n_lubang, nz, ogf(a.jgap, 2))).small().color(crate::tema::REDUP));
+    ui.label(RichText::new(&a.anw).small().color(crate::tema::REDUP));
     let rows = an::tabel_domain(&a.ic);
     egui::ScrollArea::vertical().id_salt("dom_t").show(ui, |ui| {
         egui::Grid::new("tdom").striped(true).num_columns(4).spacing([18.0, 4.0]).show(ui, |ui| {
@@ -499,4 +562,109 @@ fn grafik_jn(p: &egui::Painter, r: Rect, a: &StateAnalisis) {
         ),
         Color32::from_gray(0x33),
     );
+}
+
+fn panel_ut(ui: &mut egui::Ui, a: &mut StateAnalisis, ulang: &mut bool) {
+    ui.horizontal_wrapped(|ui| {
+        ui.label(RichText::new("Zona belum teruji GC").strong());
+        ui.label(RichText::new("(dasar lubang GC per bin strike → RL target)").small().color(crate::tema::REDUP));
+    });
+    let u = &mut a.ut;
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Strike");
+        ui.add(egui::DragValue::new(&mut u.az).speed(1.0).suffix(" °"));
+        ui.label("· dip");
+        ui.add(egui::DragValue::new(&mut u.dip).speed(1.0).range(1.0..=90.0).suffix(" °"));
+        ui.label("(ke kanan strike) · sampai RL");
+        ui.add(egui::DragValue::new(&mut u.rlt).speed(1.0));
+        ui.label("· bin");
+        ui.add(egui::DragValue::new(&mut u.bw).speed(1.0).range(1.0..=10000.0).suffix(" m"));
+        ui.label("· min lubang");
+        ui.add(egui::DragValue::new(&mut u.mn).range(1..=1000));
+    });
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Dasar GC per bin");
+        egui::ComboBox::from_id_salt("ustat")
+            .selected_text(match u.stat.as_str() {
+                "p25" => "Persentil 25 (lebih dalam)",
+                "min" => "Terdalam (paling konservatif)",
+                _ => "Median",
+            })
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut u.stat, "med".to_string(), "Median");
+                ui.selectable_value(&mut u.stat, "p25".to_string(), "Persentil 25 (lebih dalam)");
+                ui.selectable_value(&mut u.stat, "min".to_string(), "Terdalam (paling konservatif)");
+            });
+        ui.checkbox(&mut a.ut_gc, "Trajektori GC");
+        ui.checkbox(&mut a.ut_pdh, "Trajektori PDH/eksplorasi");
+        ui.checkbox(&mut a.ut_col, "Collar");
+        ui.checkbox(&mut a.ut_id, "Hole ID eksplorasi");
+        if ui.button("Hitung ulang").clicked() {
+            *ulang = true;
+        }
+    });
+}
+
+fn grafik_ut(p: &egui::Painter, r: Rect, a: &StateAnalisis, pts: &mut Pts) {
+    let dasar: Vec<[f64; 3]> = a.ut_lub.iter().filter(|l| l.1 && !l.2.is_empty()).map(|l| l.2[l.2.len() - 1]).collect();
+    if dasar.is_empty() {
+        p.text(r.center(), egui::Align2::CENTER_CENTER, "Tidak ada lubang GC", egui::FontId::proportional(12.0), Color32::from_gray(0x88));
+        return;
+    }
+    let u = &a.ut;
+    let (s, rr, cx, cy) = an::ut_profil(&dasar, u);
+    let b = Rect::from_min_size(r.min + egui::vec2(60.0, 16.0), egui::vec2(r.width() - 90.0, r.height() - 58.0));
+    let xs = minmax(s.iter().map(|q| q[0]));
+    let zmin = s.iter().map(|q| q[1]).fold(u.rlt, f64::min);
+    let zmax = a.ut_lub.iter().filter(|l| l.1 && !l.2.is_empty()).map(|l| l.2[0][2]).chain(s.iter().map(|q| q[1])).fold(f64::NEG_INFINITY, f64::max);
+    let (x, y) = sumbu(p, b, [xs[0] - 10.0, xs[1] + 10.0], [zmin - 15.0, zmax + 8.0], &format!("Jarak sepanjang strike (m) → {}", oreworks::struktur::dir_n(u.az)), "RL (m)");
+    // isian kuning: dasar GC (di atas RL target) → RL target
+    let atas: Vec<&[f64; 3]> = rr.iter().filter(|q| q[1] > u.rlt).collect();
+    for w in atas.windows(2) {
+        let q = vec![Pos2::new(x(w[0][0]), y(u.rlt)), Pos2::new(x(w[0][0]), y(w[0][1])), Pos2::new(x(w[1][0]), y(w[1][1])), Pos2::new(x(w[1][0]), y(u.rlt))];
+        p.add(egui::Shape::convex_polygon(q, Color32::from_rgba_unmultiplied(255, 212, 59, 115), Stroke::NONE));
+    }
+    let pk = p.with_clip_rect(b);
+    let az = u.az.to_radians();
+    let sv = [az.sin(), az.cos()];
+    let mut dipakai: Vec<Pos2> = Vec::new();
+    for (id, gc, tr) in &a.ut_lub {
+        if tr.is_empty() || (if *gc { !a.ut_gc } else { !a.ut_pdh }) && !a.ut_col {
+            continue;
+        }
+        let pt = |q: &[f64; 3]| Pos2::new(x((q[0] - cx) * sv[0] + (q[1] - cy) * sv[1]), y(q[2]));
+        if if *gc { a.ut_gc } else { a.ut_pdh } {
+            let st = if *gc { Stroke::new(0.8, Color32::from_rgba_unmultiplied(120, 130, 150, 89)) } else { Stroke::new(1.4, Color32::from_rgba_unmultiplied(30, 30, 30, 204)) };
+            pk.add(egui::Shape::line(tr.iter().map(pt).collect(), st));
+        }
+        let c0 = pt(&tr[0]);
+        if a.ut_col {
+            pk.add(egui::Shape::convex_polygon(vec![c0 + egui::vec2(0.0, -4.0), c0 + egui::vec2(-3.0, 2.0), c0 + egui::vec2(3.0, 2.0)], if *gc { Color32::from_rgb(0x15, 0x65, 0xc0) } else { Color32::from_gray(0x11) }, Stroke::NONE));
+        }
+        if !*gc && a.ut_id && a.ut_pdh {
+            let q = c0 + egui::vec2(3.0, -5.0);
+            let tw = id.len() as f32 * 5.0;
+            if !dipakai.iter().any(|d| (d.x - q.x).abs() < tw && (d.y - q.y).abs() < 10.0) {
+                dipakai.push(q);
+                pk.text(q, egui::Align2::LEFT_BOTTOM, id, egui::FontId::proportional(9.0), Color32::from_gray(0x11));
+            }
+        }
+    }
+    for q in &s {
+        p.rect_filled(Rect::from_center_size(Pos2::new(x(q[0]), y(q[1])), egui::vec2(3.0, 3.0)), 0.0, Color32::from_rgb(0xe6, 0x51, 0x00));
+    }
+    p.add(egui::Shape::line(rr.iter().map(|q| Pos2::new(x(q[0]), y(q[1]))).collect(), Stroke::new(2.0, NAVY)));
+    for q in &rr {
+        let c = Pos2::new(x(q[0]), y(q[1]));
+        p.circle_filled(c, 3.0, NAVY);
+        pts.push((c, 5.0, format!("Bin {} m · {} lubang GC\nDasar GC RL {}", ogf(q[0], 0), q[2], ogf(q[1], 0))));
+    }
+    let st = match u.stat.as_str() {
+        "p25" => "persentil 25",
+        "min" => "terdalam",
+        _ => "median",
+    };
+    teks(p, Pos2::new(b.left() + 6.0, b.top() + 14.0), &format!("Titik oranye = dasar (EOH) lubang GC · garis = {st} dasar GC per bin {} m (≥ {} lubang) · kuning = zona belum teruji sampai RL {} (garis merah)", ogf(u.bw, 3), u.mn, ogf(u.rlt, 3)), NAVY);
+    let rl = y(u.rlt);
+    p.extend(egui::Shape::dashed_line(&[Pos2::new(b.left(), rl), Pos2::new(b.right(), rl)], Stroke::new(1.0, Color32::from_rgb(0xc6, 0x28, 0x28)), 6.0, 4.0));
 }

@@ -60,6 +60,8 @@ pub enum Kunci {
     GeoV(usize),
     /// semua titik struktur lapangan (satu objek)
     Stp,
+    /// lapisan Analisis: 0 = pertemuan ≥ 2 vein, 1 = zona belum teruji GC
+    Analisis(u8),
 }
 
 pub enum Status {
@@ -174,6 +176,8 @@ struct Konteks {
     st_lab: bool,
     fm_gaya: oreworks::scene_lapangan::GayaFm,
     gis_pudar: bool,
+    /// lapisan 3D Analisis (`AN`)
+    an: Arc<oreworks::analisis::Lapis>,
 }
 
 pub struct App {
@@ -487,7 +491,7 @@ impl App {
             Some(p) => (0..p.permukaan.len()).filter(|&i| self.on_(Kunci::Permukaan(i))).collect(),
             None => Vec::new(),
         };
-        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone(), f2: self.f2.clone(), ds_on: self.proj.as_ref().map(|p| (0..p.dataset.len()).map(|i| self.on_(Kunci::Dataset(i))).collect()).unwrap_or_default(), km: self.km.aktif().filter(|_| self.km.show).map(|s| Arc::new(s.clone())), stp: self.st.gaya.clone(), st_lab: self.st.lab, fm_gaya: self.fm.gaya.clone(), gis_pudar: self.gis.pudar }
+        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone(), f2: self.f2.clone(), ds_on: self.proj.as_ref().map(|p| (0..p.dataset.len()).map(|i| self.on_(Kunci::Dataset(i))).collect()).unwrap_or_default(), km: self.km.aktif().filter(|_| self.km.show).map(|s| Arc::new(s.clone())), stp: self.st.gaya.clone(), st_lab: self.st.lab, fm_gaya: self.fm.gaya.clone(), gis_pudar: self.gis.pudar, an: self.an.lapis.clone() }
     }
 
     /// tanda tangan masukan bangunan: bila berubah, objek dibangun ulang
@@ -537,6 +541,7 @@ impl App {
                 kx.st_lab.hash(&mut h);
                 p.lap.struktur.get(i).map(|s| s.json().to_string()).hash(&mut h);
             }
+            Kunci::Analisis(_) => kx.an.sig.hash(&mut h),
             Kunci::Stp => {
                 kx.stp.tanda().hash(&mut h);
                 oreworks::struktur::daftar_json(&p.lap.titik_struktur).to_string().hash(&mut h);
@@ -915,6 +920,8 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
             Hasil { mesh: vec![m], info: format!("penampang tegak · tekstur {}×{}", g.mips[0].0, g.mips[0].1), gambar: Some(g), ..Default::default() }
         }
         Kunci::Stp => dari(sl::mesh_stp(&p.lap.titik_struktur, &kx.stp, o)),
+        Kunci::Analisis(0) => Hasil { mesh: vec![oreworks::analisis::mesh_jun(&kx.an)], info: format!("{} zona pertemuan", kx.an.jun.len()), ..Default::default() },
+        Kunci::Analisis(_) => Hasil { mesh: vec![oreworks::analisis::mesh_ut(&kx.an, o)], info: format!("{} segitiga", kx.an.ut.1.len() / 3), ..Default::default() },
     })
 }
 

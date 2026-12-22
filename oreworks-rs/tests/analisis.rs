@@ -58,7 +58,8 @@ fn project() -> std::path::PathBuf {
     let r = rapikan(d, &mut kp, &fm);
     let dir = std::env::temp_dir().join(format!("owrs_an_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let berkas = dir.join("analisis.owproj");
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let berkas = dir.join(format!("analisis_{}.owproj", N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
     let _ = std::fs::remove_file(&berkas);
     buat_owproj(&berkas, "analisis", [0.0; 3], "2026-12-22T00:00:00.000Z", "Ore Works (uji)").unwrap();
     let oj = serde_json::json!(o.map(|x| x as i64));
@@ -163,3 +164,33 @@ fn icp_geo_menimpa_dan_menggabung() {
     assert_eq!(med(&[3.0, 1.0, 2.0, 10.0]), 2.5);
 }
 
+
+#[test]
+fn pertemuan_dan_belum_teruji_seperti_html() {
+    let p = Project::buka(&project()).unwrap();
+    let (ic, _, hs) = hitung(&p);
+    let r: J = serde_json::from_str(&std::fs::read_to_string("tests/analisis_acuan.json").unwrap()).unwrap();
+    let j = jun(&hs, &ic, 3.0, 1.0);
+    let rj = &r["jun"];
+    assert!(!j.is_empty());
+    assert_eq!(j.len(), rj["gt"].as_array().unwrap().len());
+    for (k, q) in j.iter().enumerate() {
+        dekat(q.gt, &rj["gt"][k], "gt");
+        assert_eq!(q.id, rj["ids"][k].as_str().unwrap());
+        assert_eq!(q.info, rj["info"][k].as_str().unwrap());
+    }
+    let dasar: Vec<[f64; 3]> = hs.iter().filter(|h| h.src == "GC").map(|h| { let q = h.p[h.p.len() - 1]; [q[0] / 10.0 + p.origin[0], q[1] / 10.0 + p.origin[1], q[2] / 10.0 + p.origin[2]] }).collect();
+    let u = ParamUt { az: 15.0, dip: 70.0, rlt: 200.0, bw: 20.0, mn: 2, stat: "med".into() };
+    let (pos, idx, nb) = ut_lembar(&dasar, &u);
+    let ru = &r["ut"];
+    assert_eq!(idx, ru["idx"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap() as u32).collect::<Vec<_>>());
+    assert_eq!(pos.len(), ru["pos"].as_array().unwrap().len());
+    for (a, b) in pos.iter().zip(ru["pos"].as_array().unwrap()) {
+        for k in 0..3 {
+            assert!((a[k] - b[k].as_f64().unwrap()).abs() < 2e-3, "{a:?} vs {b}");
+        }
+    }
+    assert!(r["anw"].as_str().unwrap().contains(&format!("belum teruji: {nb} bin dari {} lubang GC", dasar.len())));
+    let (pos25, _, _) = ut_lembar(&dasar, &ParamUt { stat: "p25".into(), ..u });
+    assert_eq!(pos25.len() * 3, r["ut25"].as_u64().unwrap() as usize);
+}

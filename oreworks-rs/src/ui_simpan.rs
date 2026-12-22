@@ -176,7 +176,7 @@ impl App {
                 // GIS disunting: bagian ditulis utuh (di bawah)
                 Kunci::Gis(_) if self.gis.versi != self.tersimpan.gis_v => continue,
                 Kunci::Gis(i) => ("gis", &["t"], i),
-                Kunci::Stp | Kunci::GeoV(_) => continue,
+                Kunci::Stp | Kunci::GeoV(_) | Kunci::Analisis(_) => continue,
             };
             t.push(Tambal::On { bagian, jalur, i, nilai });
         }
