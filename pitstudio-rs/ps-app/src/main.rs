@@ -13,6 +13,7 @@ mod pit_ui;
 mod pitshell_ui;
 mod catchment_ui;
 mod geotek_ui;
+mod demo_ui;
 mod rainbow_ui;
 mod digit_ui;
 mod edtitik_ui;
@@ -262,6 +263,7 @@ struct App {
     ct: catchment_ui::CtUi,
     rb: rainbow_ui::RbUi,
     gt: geotek_ui::GtUi,
+    demo: demo_ui::Demo,
     ter: teras_ui::TerUi,
     trim: trim_ui::TrimUi,
     et: edtitik_ui::EtUi,
@@ -366,6 +368,7 @@ impl App {
             ct: Default::default(),
             rb: Default::default(),
             gt: Default::default(),
+            demo: Default::default(),
             ter: Default::default(),
             trim: Default::default(),
             et: Default::default(),
@@ -385,6 +388,18 @@ impl App {
         }
         if std::env::var("PITSTUDIO_SHELL").is_ok_and(|v| v == "1") {
             a.buka_pitshell();
+        }
+        // kait uji: PITSTUDIO_DEMO=J / L (opsional :langkah, mis. L:5) mulai demo terpandu
+        if let Ok(v) = std::env::var("PITSTUDIO_DEMO") {
+            let (b, i) = v.split_once(':').map_or((v.as_str(), 0), |(b, i)| (b, i.parse().unwrap_or(0)));
+            if let Some(n) = demo_ui::BAB.iter().position(|q| q.0 == b) {
+                a.mulai_demo(n);
+                for (j, s) in demo_ui::langkah(n).iter().enumerate().take(i) {
+                    let _ = j;
+                    a.demo_aksi_pub(s.aksi);
+                }
+                a.demo.i = i;
+            }
         }
         // kait uji: PITSTUDIO_GEOTEK=1 buka jendela Geoteknik per bench / RL
         if std::env::var("PITSTUDIO_GEOTEK").is_ok() {
@@ -666,7 +681,9 @@ impl App {
         let Some(jd) = self.jadwal.as_mut() else {
             return;
         };
-        jd.inp.jalan = jalan;
+        if !jalan.is_empty() {
+            jd.inp.jalan = jalan;
+        }
         let t0 = std::time::Instant::now();
         match ps_core::jadwal::jalankan(&jd.inp, &jd.cfg, &jd.fleet, &jd.kal) {
             Err(e) => {
@@ -1034,6 +1051,14 @@ impl App {
                 ui.label(tebal(format!("Pit Studio native {VERSI}")));
                 ui.small(t("Satu .exe portable · Rust + egui + wgpu"));
                 ui.small(format!("GPU: {}", self.adapter));
+                ui.separator();
+                ui.label(tebal(t("Demo terpandu")));
+                for (i, (id, nm)) in demo_ui::BAB.iter().enumerate() {
+                    if ui.button(format!("▶ {id} · {}", nm[usize::from(i18n::bahasa() == 1)])).clicked() {
+                        ui.close();
+                        self.mulai_demo(i);
+                    }
+                }
                 ui.separator();
                 ui.label(tebal(t("Bahasa")));
                 let b0 = i18n::bahasa();
@@ -2645,6 +2670,7 @@ impl eframe::App for App {
         self.jendela_catchment(&ctx);
         self.jendela_rainbow(&ctx);
         self.jendela_geotek(&ctx);
+        self.tick_demo(&ctx);
         self.jendela_teras(&ctx);
         self.jendela_trim(&ctx);
         self.dig_kunci(&ctx);

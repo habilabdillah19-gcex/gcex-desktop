@@ -174,3 +174,13 @@ pemilik + kasus regresi di `tools/uji/uji_regresi_ps.py` (GAGAL di versi lama, L
 - `ps-app/src/geotek_ui.rs`: Desain → ⛰ Geoteknik per bench / RL… (isi daftar = gbFill, tabel tipe berm / zona / muka / berm,
   kolom Hasil). Mengubah `ovr` project langsung (kosong = kunci dihapus = NaN di mesin); diterapkan saat Buat pit.
   Kait `PITSTUDIO_GEOTEK=1`. Lebar Standar / Catch = bawaan HTML (berm umum, maks(2×, 8 m)); isian lebar sendiri belum.
+
+## Demo terpandu bab J & L (22 Des 2026; padanan HTML 0.1.43 / 0.1.44)
+- `ps-app/src/demo_ui.rs`, menu Bantuan → Demo terpandu. Langkah = aksi nyata ke mesin jadwal (bukan rekaman), keterangan
+  Inggris bila bahasa aplikasi English (seperti a114), selain itu Indonesia. Kontrol |◀ ❚❚ ▶| ■, kait `PITSTUDIO_DEMO=J` / `L:5`.
+- Data: demo K + titik jalan angkut pit final (`data/jadwal_tambang/input.json`, ditanam). `jalankan_jadwal` tidak lagi
+  menimpa jalan masukan dengan daftar kosong bila pit final tidak punya jalan.
+- Bab J: blok tambang → aturan tambang (drop cut + lantai kerja 3 blok) → Jalankan → drop cut → putar + animasi alat → tabel.
+- Bab L: jadwal tanpa aturan vs dengan aturan; urutan pembukaan bench + jumlah bench yang dibuka dengan < 3 blok atas tergali
+  (demo K: 4 → 0). Uji `demo_ui::uji::bab_l_aturan_menghapus_sumur`.
+- Belum: bab lain (demo HTML punya ±25 bab), keterangan ES/SU.
