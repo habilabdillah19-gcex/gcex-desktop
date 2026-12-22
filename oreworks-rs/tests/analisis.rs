@@ -480,3 +480,84 @@ fn dashboard_geokimia_seperti_html() {
         assert_eq!(gf, nums(&y["GF"]).iter().map(s).collect::<Vec<_>>());
     }
 }
+
+#[test]
+fn interpretasi_struktur_seperti_html() {
+    use oreworks::interpretasi::*;
+    let p = Project::buka(&project()).unwrap();
+    let (_, og, hs) = hitung(&p);
+    let r: J = serde_json::from_str(&std::fs::read_to_string("tests/interpretasi_acuan.json").unwrap()).unwrap();
+    let stp: Vec<oreworks::struktur::Stp> = r["stp"].as_array().unwrap().iter().map(oreworks::struktur::Stp::dari_json).collect();
+    let on = |_| true;
+    let ga = oreworks::ekspor::interval_aktif(&p, &on, |d| &d.geo);
+    let o = p.origin;
+    let mut segs = Vec::new();
+    for h in &hs {
+        for w in h.p.windows(2) {
+            segs.push([0, 1, 2].map(|j| (w[0][j] + w[1][j]) / 20.0 + o[j]));
+        }
+    }
+    let f = |v: &J| v.as_f64().unwrap_or(f64::NAN);
+    for y in r["out"].as_array().unwrap() {
+        let cf = &y["cf"];
+        let g = |k: &str, d: f64| cf.get(k).and_then(|v| v.as_f64()).unwrap_or(d);
+        let ps = ParamSi { cut: g("sicut", 0.6), drop: g("sidrop", 0.25), off: g("sioff", 15.0), p: g("sip", 0.05), sg: g("sisg", 2.0), mb: g("simb", 3.0), cap: g("sicap", 3.0), lemah: cf["sishow"].as_bool().unwrap_or(false), rad: g("sirad", 20.0), min: g("simin", 8.0), dn: 10.0 };
+        let lp = titik_log(&hs, &ga, cf["stcol"].as_str().unwrap_or(""), cf["stcodes"].as_str().unwrap_or(""), o);
+        assert_eq!(lp.len() as u64, y["LP"].as_u64().unwrap());
+        for (a, b) in lp.iter().zip(y["lp5"].as_array().unwrap()) {
+            for j in 0..3 {
+                dekat(a.0[j], &b[j], "lp");
+            }
+            assert_eq!(a.1, b[3].as_str().unwrap());
+        }
+        let (x, ce, cn) = if y["XS"].is_null() {
+            (og.x.clone(), og.ce, og.cn)
+        } else {
+            let xs = &y["XS"];
+            let x: Vec<Intercept> = xs["X"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|q| Intercept { id: q["id"].as_str().unwrap().into(), d: q["d"].as_str().unwrap().into(), f: 0.0, t: 0.0, l: f(&q["L"]), au: 0.0, src: String::new(), e: f(&q["E"]), n: f(&q["N"]), z: f(&q["Z"]), u: [f(&q["u"][0]), f(&q["u"][1]), f(&q["u"][2])], tt: 0.0, gt: f(&q["gt"]), s: f(&q["s"]) })
+                .collect();
+            (x, f(&xs["cE"]), f(&xs["cN"]))
+        };
+        let (u, _, siv) = si_run(&x, ce, cn, &segs, 15.0, g("ubin", 25.0), &ps, &lp, &stp);
+        let ru = y["U"].as_array().unwrap();
+        assert_eq!(u.iter().map(|q| format!("{}:{}", q.src, q.nm)).collect::<Vec<_>>(), ru.iter().map(|q| format!("{}:{}", q["src"].as_str().unwrap(), q["nm"].as_str().unwrap())).collect::<Vec<_>>());
+        for (a, b) in u.iter().zip(ru) {
+            for (v, k) in [(a.e, "E"), (a.n, "N"), (a.z, "Z"), (a.strike, "strike"), (a.dip, "dip"), (a.l, "L"), (a.h, "H")] {
+                dekat(v, &b[k], k);
+            }
+            assert_eq!(a.ev, b["ev"].as_str().unwrap());
+            assert_eq!(a.key, b["key"].as_str().unwrap());
+            assert_eq!(a.col, b["col"].as_str().unwrap());
+            if let Some(gs) = &a.geser {
+                dekat(gs.dw, &b["dw"], "dw");
+                dekat(gs.dw_lo, &b["dwLo"], "dwLo");
+                dekat(gs.dw_hi, &b["dwHi"], "dwHi");
+                dekat(gs.dw_p, &b["dwP"], "dwP");
+            }
+        }
+        let rs = y["SIV"].as_array().unwrap();
+        assert_eq!(siv.len(), rs.len());
+        for (a, b) in siv.iter().zip(rs) {
+            assert_eq!(stp[a.stp].nm, b[0].as_str().unwrap());
+            assert_eq!(a.dom.as_deref(), b[1].as_str());
+            dekat(a.dn, &b[2], "siv dn");
+            dekat(a.ang, &b[3], "siv ang");
+        }
+        for (a, b) in u.iter().zip(y["rel"].as_array().unwrap()) {
+            let bd = Bidang { e: a.e, n: a.n, z: a.z, strike: a.strike, dip: a.dip, l: a.l, h: a.h, kat: "" };
+            let (n, mn, mf, pp) = si_rel(&bd, &x, 10.0);
+            assert_eq!(n as u64, b[0].as_u64().unwrap());
+            dekat(mn, &b[1], "mn");
+            dekat(mf, &b[2], "mf");
+            dekat(pp, &b[3], "p");
+        }
+        let mw = [mw_p(&[1., 2., 3., 4., 5.], &[3., 4., 5., 6., 7., 8.]), mw_p(&[1., 1., 2., 2., 3.], &[2., 2., 3., 3., 4., 4.]), mw_p(&[1., 2.], &[3., 4., 5.])];
+        for (a, b) in mw.iter().zip(y["mw"].as_array().unwrap()) {
+            dekat(*a, b, "mw");
+        }
+    }
+}

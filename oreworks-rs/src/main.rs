@@ -5,6 +5,7 @@
 mod tema;
 mod ui_analisis;
 mod ui_geokimia;
+mod ui_interpretasi;
 mod ui_atas;
 mod ui_bor;
 mod ui_gabung;

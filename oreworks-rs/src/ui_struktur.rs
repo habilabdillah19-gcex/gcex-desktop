@@ -150,6 +150,7 @@ pub enum AksiB {
     On(usize, bool),
     Ubah(usize, Struktur),
     Hapus(usize),
+    BukaSi,
 }
 
 const MODE: [(&str, &str); 5] = [("both", "Cakram + simbol peta"), ("disk", "Cakram saja"), ("plsym", "Bidang 3D + simbol peta"), ("pl", "Bidang 3D saja"), ("sym", "Simbol peta (gaya USGS) saja")];
@@ -965,7 +966,9 @@ impl App {
                 ui.label("Kode log sesar");
                 ui.add(egui::TextEdit::singleline(&mut s.codes).desired_width(200.0)).on_hover_text("Pisahkan dengan titik koma; tambahkan kode lain sesuai database");
             });
-            ui.add_enabled(false, egui::Button::new("⚙ Interpretasi struktur (Analisis)")).on_disabled_hover_text("Interpretasi struktur (usulan dari log bor) ikut tahap 5g Analisis.");
+            if ui.button("⚙ Interpretasi struktur (Analisis)").on_hover_text("Usulan bidang dari log sesar, geometri intercept & pengukuran lapangan; kolom geologi dipilih di tab itu").clicked() {
+                aksi.push(AksiB::BukaSi);
+            }
         });
         // daftar bidang terdaftar (geologi dulu, lalu vein)
         let mut rows: Vec<usize> = (0..l.len()).filter(|&i| !l[i].usulan).collect();
@@ -1074,6 +1077,10 @@ impl App {
                     }
                 }
                 AksiB::Impor => self.st_impor_bidang(),
+                AksiB::BukaSi => {
+                    self.an.buka = true;
+                    self.an.tab = crate::ui_analisis::Tab::Si;
+                }
                 AksiB::Ekspor(k) => self.st_ekspor_bidang(k),
                 AksiB::Jejak(id) => self.st_jejak(Some(id)),
                 AksiB::JejakSemua => self.st_jejak(None),

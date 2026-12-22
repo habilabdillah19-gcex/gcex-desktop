@@ -16,6 +16,7 @@ pub enum Tab {
     Gd,
     Env,
     Ut,
+    Si,
 }
 
 pub struct StateAnalisis {
@@ -47,6 +48,8 @@ pub struct StateAnalisis {
     pub l_env: bool,
     /// Profil vertikal (`PVC`, `pvdom`, `pvbw`, `pvmin`, `pvax`)
     pub gd: crate::ui_geokimia::StateGd,
+    /// Interpretasi struktur
+    pub si: crate::ui_interpretasi::StateSi,
     pub pv_s: Option<Vec<an::PanelPv>>,
     pub pv_dom: String,
     pub pv_bw: f64,
@@ -104,6 +107,7 @@ impl Default for StateAnalisis {
             l_ut: false,
             l_env: false,
             gd: Default::default(),
+            si: Default::default(),
             pv_s: None,
             pv_dom: "*".into(),
             pv_bw: 10.0,
@@ -159,6 +163,10 @@ fn rgb(c: [f32; 3]) -> Color32 {
 }
 
 /// `ogAx`: grid, label angka, bingkai, judul sumbu → fungsi X / Y
+pub(crate) fn sumbu_pub(p: &egui::Painter, b: Rect, xr: [f64; 2], yr: [f64; 2], xl: &str, yl: &str) -> (impl Fn(f64) -> f32 + Copy + use<>, impl Fn(f64) -> f32 + Copy + use<>) {
+    sumbu(p, b, xr, yr, xl, yl)
+}
+
 fn sumbu(p: &egui::Painter, b: Rect, xr: [f64; 2], yr: [f64; 2], xl: &str, yl: &str) -> (impl Fn(f64) -> f32 + Copy + use<>, impl Fn(f64) -> f32 + Copy + use<>) {
     let x = move |v: f64| b.left() + ((v - xr[0]) / (xr[1] - xr[0])) as f32 * b.width();
     let y = move |v: f64| b.bottom() - ((v - yr[0]) / (yr[1] - yr[0])) as f32 * b.height();
@@ -408,6 +416,7 @@ impl App {
         let mut buka = true;
         let mut csv = false;
         let mut csv_pv = false;
+        let mut tab_si = false;
         let mut csv_gd: Option<bool> = None;
         let mut ulang = false;
         if self.an.tab == Tab::Pv {
@@ -437,7 +446,8 @@ impl App {
                 for (t, nm) in [(Tab::Gd, "Dashboard geokimia"), (Tab::Dom, "Domain"), (Tab::Sum, "Ringkasan"), (Tab::Ls, "Long section"), (Tab::Pr, "Profil strike"), (Tab::Jn, "Pertemuan vein"), (Tab::Pv, "Profil vertikal"), (Tab::Env, "Envelope"), (Tab::Ut, "Belum teruji")] {
                     ui.selectable_value(&mut a.tab, t, nm);
                 }
-                for nm in ["⚙ Interpretasi struktur", "⚑ Potensi terbuka", "★ Peta level"] {
+                ui.selectable_value(&mut a.tab, Tab::Si, "⚙ Interpretasi struktur");
+                for nm in ["⚑ Potensi terbuka", "★ Peta level"] {
                     ui.add_enabled(false, egui::Button::new(nm).frame(false)).on_disabled_hover_text("Tahap 5g berikutnya");
                 }
             });
@@ -471,6 +481,8 @@ impl App {
                 panel_ut(ui, a, &mut ulang);
             } else if a.tab == Tab::Env {
                 panel_env(ui, a, origin);
+            } else if a.tab == Tab::Si {
+                tab_si = true;
             } else if a.tab != Tab::Dom {
                 ui.horizontal_wrapped(|ui| {
                     ui.label("Domain");
@@ -499,7 +511,7 @@ impl App {
                 Tab::Dom => panel_domain(ui, a, &gcols, &mut ulang),
                 Tab::Sum => tabel_ringkasan(ui, a),
                 Tab::Env => {}
-                Tab::Pv | Tab::Gd => {}
+                Tab::Pv | Tab::Gd | Tab::Si => {}
                 Tab::Ls | Tab::Pr | Tab::Jn | Tab::Ut => {
                     let sz = ui.available_size();
                     let (r, resp) = ui.allocate_exact_size(egui::vec2(sz.x.max(820.0), sz.y.max(440.0)), egui::Sense::hover());
@@ -519,6 +531,11 @@ impl App {
                         }
                     }
                 }
+            }
+            if tab_si {
+                egui::ScrollArea::vertical().id_salt("sisc").max_height((ui.ctx().content_rect().height() - 200.0).max(300.0)).show(ui, |ui| {
+                    self.tab_si(ui);
+                });
             }
         });
         if !buka {
