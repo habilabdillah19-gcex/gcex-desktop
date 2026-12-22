@@ -13,30 +13,41 @@ use std::sync::Arc;
 #[derive(Default)]
 pub struct StateDemo {
     pub on: bool,
-    y: Option<Arc<Sistem>>,
+    pub(crate) y: Option<Arc<Sistem>>,
     l: Vec<Langkah>,
     i: usize,
     /// jam virtual (ms)
-    t: f64,
+    pub(crate) t: f64,
     /// awal langkah & awal fase
     t0: f64,
-    ta: f64,
-    fase: usize,
+    pub(crate) ta: f64,
+    pub(crate) fase: usize,
     pub jeda: bool,
-    lompat: bool,
+    pub(crate) lompat: bool,
     spd: f64,
     /// animasi kamera (dari, ke, mulai, lama)
-    kam: Option<(Kamera, Kamera, f64, f64)>,
+    pub(crate) kam: Option<(Kamera, Kamera, f64, f64)>,
     /// putar (azimut awal, derajat, mulai, lama)
-    putar: Option<(f32, f64, f64, f64)>,
+    pub(crate) putar: Option<(f32, f64, f64, f64)>,
     /// digit berjalan: (solid j, string k, titik berikutnya)
     dig: (usize, usize, usize),
     /// kalimat pengganti (perbandingan volume)
     kl: Option<String>,
     paket: Option<Arc<oreworks::demo::Paket>>,
+    /// Demo Pemetaan: geometri singkapan, titik antrean, fitur vein
+    pub(crate) pg: Option<oreworks::demo_peta::Geo>,
+    pub(crate) antre: Vec<[f64; 3]>,
+    pub(crate) fv: Option<usize>,
+    pub(crate) asal: Vec<[f64; 3]>,
+    /// Demo Analisis: id folder demo
+    pub(crate) fid: Option<String>,
+    /// Demo Implisit (kunci "<sistem>:imp", HTML ?demo=<k>&mode=imp)
+    pub(crate) imp: bool,
+    /// `OW_DEMO` sudah diperiksa
+    env: bool,
 }
 
-const PAL: [&str; 6] = ["#d81b60", "#1e88e5", "#43a047", "#fb8c00", "#8e24aa", "#00897b"];
+pub(crate) const PAL: [&str; 6] = ["#d81b60", "#1e88e5", "#43a047", "#fb8c00", "#8e24aa", "#00897b"];
 
 impl App {
     /// daftar sistem vein demo (untuk menu)
@@ -67,9 +78,19 @@ impl App {
             }
         }
         let p = self.dm.paket.clone().unwrap();
-        let y = Arc::new(p.sistem.iter().find(|s| s.k == k).unwrap_or(&p.sistem[0]).clone());
-        let l = skenario(&y);
-        self.dm = StateDemo { on: true, y: Some(y), l, spd: 1.0, paket: Some(p), ..Default::default() };
+        let (k, imp) = match k.strip_suffix(":imp") {
+            Some(k) => (k, true),
+            None => (k, false),
+        };
+        let khusus = k == "peta" || k == "ana";
+        let y = Arc::new(if khusus { p.sistem[0].clone() } else { p.sistem.iter().find(|s| s.k == k).unwrap_or(&p.sistem[0]).clone() });
+        let l = match k {
+            "peta" => oreworks::demo_peta::skenario_peta(&y),
+            "ana" => oreworks::demo_peta::skenario_ana(&y),
+            _ if imp => oreworks::demo::skenario_imp(&y),
+            _ => skenario(&y),
+        };
+        self.dm = StateDemo { on: true, y: Some(y), l, spd: 1.0, paket: Some(p), env: true, imp: imp && !khusus, ..Default::default() };
         self.sl.buka = false;
         self.sl.tarik = false;
         self.ly.buka = false;
@@ -84,16 +105,16 @@ impl App {
         self.pesan = if selesai { "Demo selesai — silakan jelajahi sendiri.".into() } else { "Demo dihentikan — data & solid tetap terbuka untuk dijelajahi.".into() };
     }
 
-    fn dm_tunggu(&self, ms: f64) -> bool {
+    pub(crate) fn dm_tunggu(&self, ms: f64) -> bool {
         self.dm.lompat || self.dm.t - self.dm.ta >= ms
     }
-    fn dm_fase(&mut self) {
+    pub(crate) fn dm_fase(&mut self) {
         self.dm.fase += 1;
         self.dm.ta = self.dm.t;
     }
 
     /// kamera ke kotak (lokal) dari arah preset, lama ms
-    fn dm_kamera(&mut self, a: glam::Vec3, b: glam::Vec3, arah: &str, ms: f64, f: f32) {
+    pub(crate) fn dm_kamera(&mut self, a: glam::Vec3, b: glam::Vec3, arah: &str, ms: f64, f: f32) {
         let mut k = self.kam;
         k.preset(arah);
         k.pas(a, b);
@@ -109,7 +130,7 @@ impl App {
         self.dm.kam = Some((self.kam, k, self.dm.t, ms));
     }
 
-    fn dm_kotak_bor(&self) -> Option<(glam::Vec3, glam::Vec3)> {
+    pub(crate) fn dm_kotak_bor(&self) -> Option<(glam::Vec3, glam::Vec3)> {
         let p = self.proj.as_ref()?;
         let (mut a, mut b) = (glam::Vec3::splat(f32::INFINITY), glam::Vec3::splat(f32::NEG_INFINITY));
         for q in p.dataset.iter().flat_map(|d| d.lubang.iter()).flat_map(|h| h.p.iter()) {
@@ -155,7 +176,7 @@ impl App {
     }
 
     /// sayatan penampang untuk string k solid j
-    fn dm_sayatan(&mut self, j: usize, k: usize) {
+    pub(crate) fn dm_sayatan(&mut self, j: usize, k: usize) {
         let Some(y) = self.dm.y.clone() else { return };
         let s0 = &y.sol[j];
         let q = &mut self.pn.q;
@@ -350,6 +371,8 @@ impl App {
                 0 => {
                     if self.dm_tunggu(700.0) {
                         self.tab_vp = TabVp::Tiga;
+                        self.im.buka = false;
+                        self.im.mode = None;
                         self.dm_fase();
                     }
                     false
@@ -370,6 +393,9 @@ impl App {
                 }
                 _ => self.dm.putar.is_none(),
             },
+            Aksi::PetaPickup | Aksi::PetaOrto | Aksi::PetaBuka | Aksi::PetaLatar | Aksi::PetaRl | Aksi::PetaDigit(_) | Aksi::PetaPilih | Aksi::PetaSeret | Aksi::PetaDinding | Aksi::PetaDigitDinding | Aksi::PetaPlan | Aksi::PetaHasil => self.dm_peta(&aksi, &y),
+            Aksi::AnaWf | Aksi::AnaPohon | Aksi::AnaFolder | Aksi::AnaPindah | Aksi::AnaAktif | Aksi::AnaMenu | Aksi::AnaTab(_) | Aksi::AnaDom | Aksi::AnaLabel | Aksi::AnaLepas => self.dm_ana(&aksi, &y),
+            Aksi::ImBuka | Aksi::ImTampilan | Aksi::ImFlagKolom | Aksi::ImFlag | Aksi::ImCabang | Aksi::ImBangun | Aksi::ImVolume | Aksi::ImString | Aksi::ImSayatan | Aksi::ImLevel => self.dm_imp(&aksi, &y),
             Aksi::Aktual => {
                 if self.dm.fase == 0 {
                     if let Some(arc) = self.proj.as_mut() {
@@ -396,8 +422,8 @@ impl App {
                             self.set_on(Kunci::Wireframe(i), true);
                         }
                     }
-                    let vol: f64 = self.ms.data.l.iter().filter(|m| m.par.is_none()).filter_map(|m| self.ms.res.get(&m.id)).map(|r| r.vol).sum();
-                    self.dm.kl = Some(kalimat_banding(y.vakt, vol));
+                    let vol: f64 = if self.dm.imp { self.im_demo_vol() } else { self.ms.data.l.iter().filter(|m| m.par.is_none()).filter_map(|m| self.ms.res.get(&m.id)).map(|r| r.vol).sum() };
+                    self.dm.kl = Some(if self.dm.imp { kalimat_banding(y.vakt, vol).replace("model dari bor", "model implisit") } else { kalimat_banding(y.vakt, vol) });
                     self.dm.putar = Some((self.kam.azimut, 110.0, self.dm.t, 9000.0));
                     self.dm_fase();
                 }
@@ -408,6 +434,13 @@ impl App {
 
     /// dipanggil tiap bingkai (sebelum panel digambar)
     pub(crate) fn demo_tick(&mut self, ctx: &egui::Context) {
+        // OW_DEMO=<kunci> (HTML ?demo=<k>): mulai demo saat aplikasi dibuka
+        if !self.dm.env {
+            self.dm.env = true;
+            if let Ok(k) = std::env::var("OW_DEMO") {
+                self.demo_mulai(&k);
+            }
+        }
         if !self.dm.on {
             return;
         }

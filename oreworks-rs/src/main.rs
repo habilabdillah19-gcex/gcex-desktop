@@ -43,6 +43,7 @@ mod ui_orto_tile;
 mod ui_folder;
 mod ui_studio_peta;
 mod ui_tampil;
+mod ui_demo_peta;
 mod ui_tabel;
 mod ui_tabel_bor;
 mod ui_viewport;

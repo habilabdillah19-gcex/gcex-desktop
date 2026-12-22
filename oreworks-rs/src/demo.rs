@@ -105,6 +105,43 @@ pub enum Aksi {
     Hasil3D,
     Aktual,
     Tunggu,
+    // Demo Studio Pemetaan (`demo_peta.rs`)
+    PetaPickup,
+    PetaOrto,
+    PetaBuka,
+    PetaLatar,
+    PetaRl,
+    /// alat digit: vein, ch, kon, sl, pol, grab, sd, obs
+    PetaDigit(&'static str),
+    PetaPilih,
+    PetaSeret,
+    PetaDinding,
+    PetaDigitDinding,
+    PetaPlan,
+    PetaHasil,
+    // Demo Analisis & folder Project Tree
+    AnaWf,
+    AnaPohon,
+    AnaFolder,
+    AnaPindah,
+    AnaAktif,
+    AnaMenu,
+    /// buka jendela Analisis pada tab: gd, jn, ls, env, si, op, pt
+    AnaTab(&'static str),
+    AnaDom,
+    AnaLabel,
+    AnaLepas,
+    // Demo Implisit (HTML `DM.skImp`)
+    ImBuka,
+    ImTampilan,
+    ImFlagKolom,
+    ImFlag,
+    ImCabang,
+    ImBangun,
+    ImVolume,
+    ImString,
+    ImSayatan,
+    ImLevel,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -190,6 +227,33 @@ pub fn skenario(y: &Sistem) -> Vec<Langkah> {
     st(B5, "Hasil di 3D".into(), "Solid hasil digit (berwarna) bersama lubang bor; kamera berputar mengelilingi model.".into(), Aksi::Hasil3D, 5000.0);
     st(B5, "Bandingkan dengan vein sebenarnya".into(), String::new(), Aksi::Aktual, 5000.0);
     st(B5, "Demo selesai".into(), "Data dan solid tetap terbuka: coba sendiri — geser titik (V), tambah string, atau ubah ujung solid.".into(), Aksi::Tunggu, 3500.0);
+    l
+}
+
+/// skenario **Implisit** (`DM.skImp`): tiga langkah data dari skenario eksplisit, lalu Studio Implisit
+pub fn skenario_imp(y: &Sistem) -> Vec<Langkah> {
+    let mut l: Vec<Langkah> = skenario(y).into_iter().take(3).collect();
+    let mut st = |bab: &'static str, jd: &str, kl: &str, aksi: Aksi, min: f64| l.push(Langkah { bab, jd: jd.into(), kl: kl.into(), aksi, min });
+    const I2: &str = "Bab 2 · Studio Implisit";
+    const I3: &str = "Bab 3 · Flag interval";
+    const I4: &str = "Bab 4 · Permukaan RBF";
+    const I5: &str = "Bab 5 · String & sayatan";
+    const I6: &str = "Bab 6 · Hasil";
+    st(I2, "Buka Studio Implisit", "Menu Pemodelan → Studio Implisit: geomodeller GC-Ex (flag interval, string HW / FW, permukaan RBF) dalam satu jendela.", Aksi::ImBuka, 3200.0);
+    st(I2, "Tampilan penampang & 3D", "Penampang · 3D · Belah: jendela Studio Implisit tetap terbuka sementara viewport berganti tampilan.", Aksi::ImTampilan, 3600.0);
+    st(I3, "Flag dari kolom kode", "Kolom log Vein_Type: tiap kode menjadi satu domain, interval bor ber-kode itu langsung ter-flag.", Aksi::ImFlagKolom, 4200.0);
+    st(I3, "Flag di penampang", "Mode ✎ Flag: klik interval untuk menandai atau melepas, tarik sepanjang lubang = rentang, Shift + tarik = kotak, Ctrl+Z urungkan.", Aksi::ImFlag, 4200.0);
+    if y.sol.iter().any(|s| s.par.is_some()) {
+        st(I4, "Cabang dari induk", "Domain cabang diikat ke induknya: kontak induk di dekatnya menjadi titik percabangan, lalu induk + cabang disatukan (union).", Aksi::ImCabang, 4000.0);
+    }
+    st(I4, "Bangun semua domain", "Permukaan HW dan FW tiap domain dihitung dengan RBF dari kontak bor, dipotong topografi, lalu ditutup menjadi solid.", Aksi::ImBangun, 4600.0);
+    st(I4, "Volume & Vein System", "Panel kanan: volume dan tonase domain aktif; tabel Vein System menjumlahkan semua domain. Parameter lain ada di Lanjutan.", Aksi::ImVolume, 4200.0);
+    st(I5, "String kontrol HW / FW", "Tarik otomatis menyambung kontak HW dan FW di penampang ini menjadi string; string bisa disunting untuk mengarahkan permukaan di antara bor.", Aksi::ImString, 4400.0);
+    st(I5, "Pindah sayatan", "Penampang lain melintang vein: string dan kontak ikut berganti; tombol ◀ ▶ menggeser sejauh langkah.", Aksi::ImSayatan, 3800.0);
+    st(I5, "Shift + klik = penampang Level", "Di penampang vertikal, Shift + klik pada RL yang diinginkan langsung membuka penampang mendatar (Level).", Aksi::ImLevel, 3600.0);
+    st(I6, "Hasil di 3D", "Solid implisit tiap domain bersama lubang bor; kamera berputar mengelilingi model.", Aksi::Hasil3D, 5000.0);
+    st(I6, "Dibandingkan dengan vein sebenarnya", "", Aksi::Aktual, 5000.0);
+    st(I6, "Demo selesai", "Coba sendiri: ubah parameter di panel kanan, flag interval di penampang, atau pilih Stratified / Laterit untuk endapan berlapis.", Aksi::Tunggu, 3500.0);
     l
 }
 

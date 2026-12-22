@@ -121,9 +121,9 @@ pub struct StateSp {
     pub hov: Option<([f64; 3], String)>,
     pub besar3: bool,
     pub pip_min: bool,
-    at_sel: Option<Sel>,
-    at: HashMap<String, String>,
-    rect_cv: Rect,
+    pub at_sel: Option<Sel>,
+    pub at: HashMap<String, String>,
+    pub rect_cv: Rect,
 }
 
 impl Default for StateSp {
@@ -237,7 +237,7 @@ impl App {
         let j = self.fm_json();
         Snap { f: j.get("F").cloned().unwrap_or(json!([])), id: j.get("id").cloned().unwrap_or(J::Null), s: self.stp_list().to_vec(), sid: self.st.id }
     }
-    fn sp_catat(&mut self) {
+    pub(crate) fn sp_catat(&mut self) {
         let s = self.sp_snap0();
         self.sp.undo.push(s);
         if self.sp.undo.len() > 60 {
@@ -260,7 +260,7 @@ impl App {
         self.sp.sel = None;
         self.kotor = true;
     }
-    fn sp_urung(&mut self) {
+    pub(crate) fn sp_urung(&mut self) {
         match self.sp.undo.pop() {
             Some(s) => {
                 let k = self.sp_snap0();
@@ -302,7 +302,7 @@ impl App {
         self.kotor = true;
     }
 
-    fn sp_alat(&mut self, t: &'static str) {
+    pub(crate) fn sp_alat(&mut self, t: &'static str) {
         if !self.sp.cur.is_empty() && t != self.sp.alat {
             let min = if self.sp.alat == "pol" { 3 } else { 2 };
             if is_dig(self.sp.alat) && self.sp.cur.len() >= min {
@@ -316,7 +316,7 @@ impl App {
         self.sp.wpend = None;
     }
 
-    fn sp_mode(&mut self, dinding: bool) {
+    pub(crate) fn sp_mode(&mut self, dinding: bool) {
         if dinding && self.sp.wall.is_none() {
             self.sp.dinding = false;
             self.sp_alat("wl");
@@ -332,7 +332,7 @@ impl App {
     }
 
     /// pick-up tampil (E, N, Z, id)
-    fn sp_pick(&self) -> Vec<([f64; 3], String)> {
+    pub(crate) fn sp_pick(&self) -> Vec<([f64; 3], String)> {
         let Some(p) = &self.proj else { return vec![] };
         let mut o = Vec::new();
         for (i, t) in p.lap.pemetaan.titik.iter().enumerate() {
@@ -344,7 +344,7 @@ impl App {
     }
 
     /// RL titik di plan (`snapAt` bagian Z)
-    fn sp_z(&self, e: f64, n: f64, pick: &[([f64; 3], String)], dr: &oreworks::medan::Drape) -> f64 {
+    pub(crate) fn sp_z(&self, e: f64, n: f64, pick: &[([f64; 3], String)], dr: &oreworks::medan::Drape) -> f64 {
         let s = &self.sp;
         if s.zsrc == 2 {
             let z = oreworks::pemetaan::fm_num(&s.rl_tetap);
@@ -453,7 +453,7 @@ impl App {
     }
 
     /// `finish`
-    fn sp_selesai(&mut self) {
+    pub(crate) fn sp_selesai(&mut self) {
         let k = self.sp.alat;
         if !is_dig(k) || self.sp.cur.is_empty() {
             return;
@@ -489,7 +489,7 @@ impl App {
     }
 
     /// titik strike / dip baru (`mkSD`)
-    fn sp_sd(&mut self, p: [f64; 3], az: f64) {
+    pub(crate) fn sp_sd(&mut self, p: [f64; 3], az: f64) {
         self.sp_catat();
         let dip = fm::fm_num(&self.sp.dip);
         let j = self.sp.sdj.clone();
@@ -555,7 +555,7 @@ impl App {
     }
 
     /// ubah titik satu fitur
-    fn sp_set_pts(&mut self, i: usize, p: Vec<[f64; 3]>) {
+    pub(crate) fn sp_set_pts(&mut self, i: usize, p: Vec<[f64; 3]>) {
         self.fm_ubah(|j| {
             if let Some(f) = j["F"].get_mut(i) {
                 fm::set_pts(f, &p);
@@ -565,7 +565,7 @@ impl App {
     }
 
     /// Intip 3D: kamera mengarah ke titik
-    fn sp_intip(&mut self, q: [f64; 3]) {
+    pub(crate) fn sp_intip(&mut self, q: [f64; 3]) {
         if let Some(p) = &self.proj {
             let o = p.origin;
             self.kam.target = glam::Vec3::new((q[0] - o[0]) as f32, (q[1] - o[1]) as f32, (q[2] - o[2]) as f32);

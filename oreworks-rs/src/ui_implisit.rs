@@ -389,7 +389,7 @@ impl App {
         }
     }
 
-    fn im_bangun_semua(&mut self) {
+    pub(crate) fn im_bangun_semua(&mut self) {
         let l: Vec<i64> = self.im.data.doms.iter().map(|d| d.id).collect();
         let mut n = 0;
         for id in self.im.data.urut_bangun(&l) {
@@ -472,6 +472,57 @@ impl App {
     // ------------------------------------------------------------------ tiap frame
 
     /// jendela Studio Implisit + bangun ulang otomatis terjadwal
+    /// demo: flag dari kolom kode (pemetaan bawaan seperti tombol "Flag dari kolom"); hasil = jumlah domain
+    pub(crate) fn im_demo_flag(&mut self, kol: &str) -> usize {
+        self.im.tab = TabIm::Flag;
+        let kols = self.im_kolom_geo();
+        let kk = if kols.iter().any(|c| c == kol) { kol.to_string() } else { kols.first().cloned().unwrap_or_default() };
+        self.im.kol = kk.clone();
+        let kode = self.im_dgn(|cx| cx.kode_di(&kk)).unwrap_or_default();
+        let re = regex::Regex::new(r"(?i)^(none|nil|kosong|waste)$").unwrap();
+        let peta: Vec<(String, String)> = kode.iter().take(40).map(|(k, _)| (k.clone(), if k == "-" || re.is_match(k) { String::new() } else { k.clone() })).collect();
+        self.im_undo();
+        let mut s = self.im.data.clone();
+        if let Some((_, m)) = self.im_dgn(|cx| s.flag_kolom(cx, &kk, &peta)) {
+            self.im.data = s;
+            self.im.msg_flag = m;
+            self.im_kotor();
+        }
+        self.im.data.doms.len()
+    }
+
+    /// demo: ikat domain cabang ke induk (nama; awalan sebelum "_" juga dicocokkan)
+    pub(crate) fn im_demo_cabang(&mut self, pasangan: &[(String, String)]) {
+        let cari = |d: &Implisit, nm: &str| d.doms.iter().find(|x| x.nm == nm).or_else(|| d.doms.iter().find(|x| x.nm == nm.split('_').next().unwrap_or(nm))).map(|x| x.id);
+        for (k, p) in pasangan {
+            if let (Some(a), Some(b)) = (cari(&self.im.data, k), cari(&self.im.data, p)) {
+                if let Some(d) = self.im.data.dom_mut(a) {
+                    d.par = Some(b);
+                }
+            }
+        }
+        self.im.tab = TabIm::Dom;
+        self.im_kotor();
+    }
+
+    /// demo: tarik otomatis string HW / FW di penampang aktif
+    pub(crate) fn im_demo_tarik(&mut self) {
+        self.im.tab = TabIm::Str;
+        let q = self.pn.q.clone();
+        self.im_undo();
+        let mut s = self.im.data.clone();
+        if let Some(m) = self.im_dgn(|cx| s.tarik_otomatis(cx, &q, false)) {
+            self.im.data = s;
+            self.im.msg_str = m;
+            self.im_kotor();
+        }
+    }
+
+    /// demo: volume total solid implisit (m³)
+    pub(crate) fn im_demo_vol(&self) -> f64 {
+        self.im.data.doms.iter().filter_map(|d| self.im.res.get(&d.id)).filter_map(|r| r.st.as_ref()).map(|s| s.vol).sum()
+    }
+
     pub(crate) fn jendela_im(&mut self, ctx: &egui::Context) {
         // bangun ulang otomatis 400 ms sesudah perubahan terakhir (`kotor` → setTimeout)
         let kini = ctx.input(|i| i.time);
@@ -560,7 +611,7 @@ impl App {
         format!("Perintah: {a} — {b}")
     }
 
-    fn im_mulai(&mut self, m: ModeIm) {
+    pub(crate) fn im_mulai(&mut self, m: ModeIm) {
         if self.im.mode == Some(ModeIm::Digit) && m != ModeIm::Digit {
             self.im_simpan_digit(false);
         }

@@ -355,12 +355,28 @@ impl App {
         ui.menu_button("Bantuan", |ui| {
             gelap(ui);
             ui.menu_button("▶ Demo terpandu (data simulasi)", |ui| {
-                ui.label(RichText::new("Pilih sistem vein simulasi:").size(12.0).color(tema::redup()));
+                if ui.button("Studio Pemetaan").on_hover_text("Pick-up, ortofoto, digit vein / channel / kontak / struktur / poligon / grab / strike-dip / observasi, edit dan muka dinding").clicked() {
+                    ui.close();
+                    self.demo_mulai("peta");
+                }
+                if ui.button("Analisis & folder Project Tree").on_hover_text("Wireframe vein simulasi, folder Leapfrog, folder aktif, lalu jendela Analisis").clicked() {
+                    ui.close();
+                    self.demo_mulai("ana");
+                }
+                ui.separator();
+                ui.label(RichText::new("Pemodelan satu sistem vein:").size(12.0).color(tema::redup()));
                 for (k, nm, desk) in self.demo_sistem() {
-                    if ui.button(nm).on_hover_text(desk).clicked() {
-                        ui.close();
-                        self.demo_mulai(&k);
-                    }
+                    ui.horizontal(|ui| {
+                        ui.label(&nm).on_hover_text(&desk);
+                        if ui.small_button("▶ Eksplisit").on_hover_text("String penampang digambar di Studio Pemodelan").clicked() {
+                            ui.close();
+                            self.demo_mulai(&k);
+                        }
+                        if ui.small_button("▶ Implisit").on_hover_text("Flag interval + permukaan RBF di Studio Implisit").clicked() {
+                            ui.close();
+                            self.demo_mulai(&format!("{k}:imp"));
+                        }
+                    });
                 }
             });
             ui.separator();

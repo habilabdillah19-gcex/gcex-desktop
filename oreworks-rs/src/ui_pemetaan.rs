@@ -208,6 +208,11 @@ impl App {
             Some(f) => std::env::split_paths(&f).collect(),
             None => rfd::FileDialog::new().add_filter("Pick-up", &["csv", "txt", "str"]).pick_files().unwrap_or_default(),
         };
+        self.fm_impor_pf_dari(f);
+    }
+
+    /// impor berkas pick-up (CSV / TXT / STR) yang sudah dipilih
+    pub(crate) fn fm_impor_pf_dari(&mut self, f: Vec<PathBuf>) {
         if f.is_empty() {
             return;
         }

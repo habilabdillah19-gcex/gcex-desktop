@@ -100,7 +100,7 @@ impl App {
     }
 
     /// `ptCompute` + potongan / kontur / plan
-    fn pt_hitung(&mut self) {
+    pub(crate) fn pt_hitung(&mut self) {
         let um = self.ue_peta();
         let Some(p) = self.proj.clone() else { return };
         if self.an.pt.rl.trim().is_empty() {

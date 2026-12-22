@@ -122,4 +122,6 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [x] UI/UX 0.38: skala tampilan 80–150 % (Ctrl + / − / 0, menu Tampilan, tersimpan di preferensi), maksimalkan viewport
       (Ctrl+Shift+F, tombol ⛶ di bilah tab), mode presentasi (Ctrl+Shift+P, Esc keluar) — `ui_tampil.rs`. Navigasi menu
       dengan keyboard memakai bawaan egui.
-- [ ] Demo Implisit, Demo Studio Pemetaan, Demo Project Tree & Analisis
+- [x] Demo Implisit (▶ Implisit per sistem vein; skenario umum — varian khusus "splay" HTML `skSplay` memakai skenario yang sama),
+      Demo Studio Pemetaan, Demo Analisis & folder Project Tree (`demo_peta.rs`, `ui_demo_peta.rs`; menu Bantuan → Demo terpandu;
+      `OW_DEMO=<k>` / `<k>:imp` = HTML `?demo=<k>&mode=imp`). Langkah memakai aksi aplikasi langsung, tanpa kursor tiruan.
