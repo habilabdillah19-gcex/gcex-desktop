@@ -18,6 +18,8 @@ pub struct HasilOrto {
     pub pesan: Vec<(String, bool)>,
     /// gambar terakhir tanpa world file (`ORPEND`)
     pub tunda: Option<(String, image::RgbaImage)>,
+    /// GeoTIFF asli per nama ortofoto (untuk tile Tajam)
+    pub gt: Vec<(String, PathBuf)>,
 }
 
 /// Gambar tanpa world file yang menunggu batas manual.
@@ -44,7 +46,7 @@ fn proses(fs: Vec<PathBuf>, origin: [f64; 3], ada_data: bool) -> HasilOrto {
     let wfs: Vec<&PathBuf> = fs.iter().filter(|f| orto::EXT_WORLD.contains(&ext(f).as_str())).collect();
     let ims: Vec<&PathBuf> = fs.iter().filter(|f| orto::EXT_GAMBAR.contains(&ext(f).as_str())).collect();
     let tifs: Vec<&PathBuf> = fs.iter().filter(|f| orto::EXT_TIFF.contains(&ext(f).as_str())).collect();
-    let mut h = HasilOrto { jadi: Vec::new(), pesan: Vec::new(), tunda: None };
+    let mut h = HasilOrto { jadi: Vec::new(), pesan: Vec::new(), tunda: None, gt: Vec::new() };
     let jauh = |c: &Citra| {
         let d = orto::jarak_pusat(&c.aff, c.w, c.h, origin);
         if d > 5000.0 && ada_data {
@@ -81,6 +83,7 @@ fn proses(fs: Vec<PathBuf>, origin: [f64; 3], ada_data: bool) -> HasilOrto {
                     ),
                     false,
                 ));
+                h.gt.push((c.nm.clone(), (*f).clone()));
                 h.jadi.push((c, src));
             }
             Err(e) => h.pesan.push((format!("{}: {e:#}", nama(f)), true)),
@@ -181,6 +184,7 @@ impl App {
 
     pub(crate) fn terima_orto(&mut self, h: HasilOrto) {
         let n = h.jadi.len();
+        self.ot.gt.extend(h.gt);
         for (c, src) in h.jadi {
             self.tambah_orto(c, src);
         }
@@ -309,6 +313,7 @@ impl App {
             ui.checkbox(&mut b.shade, "bayangan relief");
         });
         let tif = o.gt.is_some();
+        let mut sambung = false;
         baris(ui, "Kualitas", &mut |ui| {
             let mut m = b.mode.clone().unwrap_or_else(|| "seimbang".into());
             egui::ComboBox::from_id_salt(("o-q", i)).width(170.0).selected_text(if m == "tajam" { "Tajam (ber-tile)" } else { "Seimbang (1 tekstur)" }).show_ui(ui, |ui| {
@@ -326,7 +331,15 @@ impl App {
                 let asli = piks * o.w as f64 / gw as f64;
                 let mut t = format!("Asli {} · dasar {}", cm(asli), cm(piks));
                 if o.mode.as_deref() == Some("tajam") {
-                    t += " · tile Tajam belum tersedia di versi portable (tampil sebagai Seimbang)";
+                    if self.ot.gt.contains_key(&o.nm) {
+                        let n = self.ot.pilih.iter().filter(|k| k.0 == i).count();
+                        t += &format!(" · tile aktif {n} (maks {}), zoom dekat untuk detail", oreworks::orto_tile::MAXT);
+                        if o.op < 0.999 && !o.alpha {
+                            t += " · tile hanya untuk opasitas 1";
+                        }
+                    } else {
+                        t += " · berkas GeoTIFF asli belum tersambung di sesi ini (tampil sebagai Seimbang)";
+                    }
                 } else if asli < piks * 0.7 {
                     t += " · pilih Tajam agar zoom dekat setajam aslinya";
                 }
@@ -335,6 +348,14 @@ impl App {
             None => format!("Tampil {} (tile hanya untuk GeoTIFF)", cm(piks)),
         };
         kv(ui, "Resolusi", &ket);
+        if o.mode.as_deref() == Some("tajam") && !self.ot.gt.contains_key(&o.nm) {
+            ui.horizontal(|ui| {
+                ui.add_space(10.0);
+                if ui.button("Sambungkan GeoTIFF asli…").on_hover_text("Berkas GeoTIFF asli hanya diingat selama sesi; pilih lagi berkasnya agar tile Tajam aktif").clicked() {
+                    sambung = true;
+                }
+            });
+        }
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.add_space(10.0);
@@ -352,8 +373,15 @@ impl App {
             b.dihapus = true;
         }
         let berubah = b.target != o.target || b.rl.to_bits() != o.rl.to_bits() || b.op != o.op || b.shade != o.shade || b.mode != o.mode || b.dihapus;
+        if b.mode != o.mode {
+            self.ot.buang(i);
+            self.ot.kosongkan_kam();
+        }
         if berubah {
             self.orto_ubah = Some((i, b));
+        }
+        if sambung {
+            self.ot_sambung(i);
         }
     }
 

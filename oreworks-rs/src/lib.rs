@@ -14,6 +14,7 @@ pub mod kontur;
 pub mod kamera;
 pub mod model;
 pub mod orto;
+pub mod orto_tile;
 pub mod lapangan;
 pub mod medan;
 pub mod penampang;

@@ -111,6 +111,11 @@ pub fn dekode_data(src: &str, maks: u32) -> Result<Gambar> {
         let k = maks as f64 / img.width().max(img.height()) as f64;
         img = image::imageops::resize(&img, ((img.width() as f64 * k).round() as u32).max(1), ((img.height() as f64 * k).round() as u32).max(1), image::imageops::FilterType::Triangle);
     }
+    Ok(gambar_dari(img))
+}
+
+/// Citra RGBA → rantai mipmap
+pub fn gambar_dari(mut img: image::RgbaImage) -> Gambar {
     let mut mips = Vec::new();
     loop {
         let (w, h) = img.dimensions();
@@ -122,7 +127,7 @@ pub fn dekode_data(src: &str, maks: u32) -> Result<Gambar> {
             None => break,
         }
     }
-    Ok(Gambar { mips })
+    Gambar { mips }
 }
 
 /// Ortofoto di-drape ke TIN permukaan target (segitiga yang seluruhnya di dalam citra) atau datar di RL.

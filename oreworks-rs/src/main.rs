@@ -39,6 +39,7 @@ mod ui_slicing;
 mod ui_batal;
 mod ui_hover;
 mod ui_demo;
+mod ui_orto_tile;
 mod ui_tabel;
 mod ui_tabel_bor;
 mod ui_viewport;
@@ -307,6 +308,8 @@ pub struct App {
     hv: ui_hover::StateHover,
     /// demo terpandu
     dm: ui_demo::StateDemo,
+    /// tile ortofoto Tajam
+    ot: ui_orto_tile::StateTile,
     /// preferensi per komputer (tema, aksen)
     pref: pref::Pref,
 }
@@ -403,6 +406,7 @@ impl App {
             bt_waktu: None,
             hv: Default::default(),
             dm: Default::default(),
+            ot: Default::default(),
             pref,
         };
         if let Some(p) = awal {
@@ -447,6 +451,7 @@ impl App {
     fn pasang_project(&mut self, p: Project) {
         self.asal_sementara = None;
         self.bt.kosongkan();
+        self.ot.kosongkan();
         self.bt_waktu = None;
         self.on.clear();
         self.item.clear();

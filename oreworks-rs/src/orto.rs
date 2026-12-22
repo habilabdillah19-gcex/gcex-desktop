@@ -632,3 +632,124 @@ fn baca_bertahap(d: &mut Decoder<BufReader<File>>, sw: u32, sh: u32, w: u32, h: 
     }).collect();
     Ok((RgbaImage::from_raw(w, h, out).ok_or_else(|| anyhow!("ukuran raster tidak cocok"))?, alfa))
 }
+
+/// ukuran gambar penuh (IFD 0) sebuah TIFF
+pub fn ukuran_tiff(path: &Path) -> Result<(u32, u32)> {
+    Ok(buka(path)?.dimensions()?)
+}
+
+/// Potongan GeoTIFF asli untuk tile ortofoto **Tajam** (`readRGB({window, width, height})` geotiff.js):
+/// `win` = [x0, y0, x1, y1] dalam piksel gambar penuh (IFD 0); dipilih overview terkecil yang masih ≥ resolusi
+/// yang diminta, hanya potongan (strip / tile) yang beririsan yang didekode, lalu diresample bilinear ke `tw × th`.
+pub fn baca_jendela(path: &Path, win: [f64; 4], tw: u32, th: u32) -> Result<RgbaImage> {
+    let mut d = buka(path)?;
+    let mut ifd = Vec::new();
+    loop {
+        ifd.push(d.dimensions()?);
+        if !d.more_images() || d.next_image().is_err() {
+            break;
+        }
+    }
+    let (w0, h0) = ifd[0];
+    let need = w0 as f64 * tw as f64 / (win[2] - win[0]).max(1e-9);
+    let mut si = 0;
+    for (i, x) in ifd.iter().enumerate() {
+        let sebanding = ((x.0 as f64 / x.1 as f64) - (w0 as f64 / h0 as f64)).abs() < 0.02 * (w0 as f64 / h0 as f64);
+        if sebanding && x.0 as f64 >= need * 0.999 && x.0 < ifd[si].0 {
+            si = i;
+        }
+    }
+    d.seek_to_image(si)?;
+    let (sw, sh) = ifd[si];
+    let s = sw as f64 / w0 as f64;
+    let (ch, asli, _) = kanal(d.colortype()?);
+    if !asli {
+        bail!("tile Tajam hanya untuk GeoTIFF 8-bit RGB / abu-abu");
+    }
+    let (fx0, fy0, fx1, fy1) = (win[0] * s, win[1] * s, win[2] * s, win[3] * s);
+    let (x0, y0) = ((fx0.floor().max(0.0)) as u32, (fy0.floor().max(0.0)) as u32);
+    let (x1, y1) = ((fx1.ceil() as u32).min(sw).max(x0 + 1), (fy1.ceil() as u32).min(sh).max(y0 + 1));
+    let (ww, wh) = (x1 - x0, y1 - y0);
+    let mut buf = vec![0u8; (ww * wh * 4) as usize];
+    let (cw, chh) = d.chunk_dimensions();
+    let nx = sw.div_ceil(cw);
+    let n_chunk = match d.get_chunk_type() {
+        tiff::decoder::ChunkType::Strip => d.strip_count()?,
+        tiff::decoder::ChunkType::Tile => d.tile_count()?,
+    };
+    for ci in 0..n_chunk.min(nx * sh.div_ceil(chh)) {
+        let (cx, cy) = ((ci % nx) * cw, (ci / nx) * chh);
+        if cx >= x1 || cy >= y1 || cx + cw <= x0 || cy + chh <= y0 {
+            continue;
+        }
+        let (dw, dh) = d.chunk_data_dimensions(ci);
+        let v = match d.read_chunk(ci)? {
+            DecodingResult::U8(v) => v,
+            _ => bail!("raster GeoTIFF bukan 8-bit"),
+        };
+        let stride = (v.len() / (dh.max(1) as usize * ch)).max(dw as usize);
+        for yy in cy.max(y0)..(cy + dh).min(y1) {
+            for xx in cx.max(x0)..(cx + dw).min(x1) {
+                let p = &v[((yy - cy) as usize * stride + (xx - cx) as usize) * ch..][..ch];
+                let q = match ch {
+                    1 => [p[0], p[0], p[0], 255],
+                    2 => [p[0], p[0], p[0], p[1]],
+                    3 => [p[0], p[1], p[2], 255],
+                    _ => [p[0], p[1], p[2], p[3]],
+                };
+                let t = (((yy - y0) * ww + (xx - x0)) * 4) as usize;
+                buf[t..t + 4].copy_from_slice(&q);
+            }
+        }
+    }
+    // bilinear: pusat piksel keluaran → koordinat jendela
+    let mut out = vec![0u8; (tw * th * 4) as usize];
+    let (kx, ky) = ((fx1 - fx0) / tw as f64, (fy1 - fy0) / th as f64);
+    for ty in 0..th {
+        let sy = (fy0 + (ty as f64 + 0.5) * ky - 0.5 - y0 as f64).clamp(0.0, (wh - 1) as f64);
+        let (ya, fy) = (sy.floor() as u32, sy.fract());
+        let yb = (ya + 1).min(wh - 1);
+        for tx in 0..tw {
+            let sx = (fx0 + (tx as f64 + 0.5) * kx - 0.5 - x0 as f64).clamp(0.0, (ww - 1) as f64);
+            let (xa, fx) = (sx.floor() as u32, sx.fract());
+            let xb = (xa + 1).min(ww - 1);
+            let px = |x: u32, y: u32, l: usize| buf[((y * ww + x) * 4) as usize + l] as f64;
+            for l in 0..4 {
+                let a = px(xa, ya, l) * (1.0 - fx) + px(xb, ya, l) * fx;
+                let b = px(xa, yb, l) * (1.0 - fx) + px(xb, yb, l) * fx;
+                out[((ty * tw + tx) * 4) as usize + l] = (a * (1.0 - fy) + b * fy).round() as u8;
+            }
+        }
+    }
+    RgbaImage::from_raw(tw, th, out).ok_or_else(|| anyhow!("ukuran tile tidak cocok"))
+}
+
+#[cfg(test)]
+mod uji_jendela {
+    use super::*;
+
+    #[test]
+    fn jendela_geotiff_tepat_dan_turun_resolusi() {
+        let dir = std::env::temp_dir().join(format!("ow-jendela-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("sintetis.tif");
+        let (w, h) = (3000u32, 2000u32);
+        let mut px = Vec::with_capacity((w * h * 3) as usize);
+        for y in 0..h {
+            for x in 0..w {
+                px.extend([(x % 256) as u8, (y % 256) as u8, ((x / 256 + y / 256) * 10) as u8]);
+            }
+        }
+        let mut e = tiff::encoder::TiffEncoder::new(std::fs::File::create(&f).unwrap()).unwrap();
+        e.write_image::<tiff::encoder::colortype::RGB8>(w, h, &px).unwrap();
+        // resolusi penuh: piksel keluaran (0,0) = sumber (1000, 500)
+        let g = baca_jendela(&f, [1000.0, 500.0, 2024.0, 1524.0], 1024, 1024).unwrap();
+        assert_eq!(g.get_pixel(0, 0).0, [232, 244, 40, 255]);
+        assert_eq!(g.get_pixel(10, 3).0, [242, 247, 40, 255]);
+        // setengah resolusi: rata-rata dua piksel bertetangga (bilinear)
+        let g = baca_jendela(&f, [1000.0, 500.0, 2024.0, 1524.0], 512, 512).unwrap();
+        let p = g.get_pixel(0, 0).0;
+        assert!((p[0] as i32 - 233).abs() <= 1 && (p[1] as i32 - 245).abs() <= 1, "{p:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

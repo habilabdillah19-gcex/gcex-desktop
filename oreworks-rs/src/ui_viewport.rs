@@ -230,6 +230,7 @@ impl App {
             }
             self.kotor = true;
         }
+        self.ot_perbarui(r, rs, p.ctx(), rect.height(), rect.width() / rect.height().max(1.0), jangkau);
         if self.kotor || self.minta_png {
             let t0 = std::time::Instant::now();
             let mut daftar = Vec::new();
@@ -244,6 +245,7 @@ impl App {
                     }
                 }
             }
+            daftar.extend(self.ot.mesh());
             if self.minta_png {
                 self.minta_png = false;
                 r.latar = [0.871, 0.886, 0.902, 1.0];
