@@ -1610,3 +1610,331 @@ pub fn fm_shp(fm: &J, tgl: (i32, u32, u32)) -> Option<(String, Vec<u8>, String)>
     let n = l3.iter().map(|l| l.recs.len()).sum::<usize>();
     Some((zn, zb, format!("SHP Pemetaan: {} fitur (koordinat = koordinat project)", ribu(n))))
 }
+
+// ------------------------------------------------------------------ ekspor tabel GIS (`ekspCSV`, `ekspDXF`)
+
+fn csvq(v: &J) -> String {
+    let s = js_str(v);
+    if s.contains(['"', ',', '\n', ';']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s }
+}
+
+/// nilai baris `i` kolom `j` dari entri tersimpan
+fn sel(t: &J, i: usize, j: usize) -> J {
+    t["bb"].get(i).and_then(|r| r.get(j)).cloned().unwrap_or(J::Null)
+}
+
+/// `ekspCSV` (tanpa BOM; BOM ditambahkan penulis berkas)
+pub fn gis_csv(t: &J) -> String {
+    let kol: Vec<Kol> = t["kolom"].as_array().map(|a| a.iter().map(Kol::dari).collect()).unwrap_or_default();
+    let mut l = vec![["MI_X", "MI_Y", "MI_GEOM"].iter().map(|s| s.to_string()).chain(kol.iter().map(|k| csvq(&J::from(k.nm.clone())))).collect::<Vec<_>>().join(",")];
+    let n = t["bb"].as_array().map(|a| a.len()).unwrap_or(0);
+    for i in 0..n {
+        if t["hapus"][i].as_bool() == Some(true) {
+            continue;
+        }
+        let g = t["geom"].get(i).and_then(Geo::dari);
+        let (mut x, mut y, mut gt) = (String::new(), String::new(), String::new());
+        if let Some(g) = &g {
+            let a: Vec<&Vec<f64>> = g.c.iter().flatten().collect();
+            let m = a.len() as f64;
+            x = to_fixed_s(a.iter().map(|q| q[0]).sum::<f64>() / m, 2);
+            y = to_fixed_s(a.iter().map(|q| q[1]).sum::<f64>() / m, 2);
+            gt = g.t.clone();
+        }
+        let mut r = vec![csvq(&J::from(x)), csvq(&J::from(y)), csvq(&J::from(gt))];
+        r.extend((0..kol.len()).map(|j| csvq(&sel(t, i, j))));
+        l.push(r.join(","));
+    }
+    l.join("\r\n")
+}
+
+/// `ekspDXF` — `z_of(E, N, baris)` RL (kolom elevasi bila baris diberikan, topografi + 0,5, cadangan z0)
+pub fn gis_dxf(t: &J, z_of: &dyn Fn(f64, f64, Option<usize>) -> f64) -> String {
+    let nm = t["nm"].as_str().unwrap_or("");
+    let kol: Vec<Kol> = t["kolom"].as_array().map(|a| a.iter().map(Kol::dari).collect()).unwrap_or_default();
+    let ck = t["ck"].as_str().and_then(|c| if c.is_empty() { None } else { kol.iter().position(|k| k.nm == c).or(Some(usize::MAX)) });
+    static RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[^\w-]+").unwrap());
+    let ly = |v: &J| {
+        let falsy = match v {
+            J::Null => true,
+            J::Bool(b) => !b,
+            J::Number(n) => n.as_f64().is_none_or(|x| x == 0.0 || x.is_nan()),
+            J::String(s) => s.is_empty(),
+            _ => false,
+        };
+        let s = if falsy { nm.to_string() } else { js_str(v) };
+        let r = RE.replace_all(&s, "_");
+        let c: String = r.chars().take(60).collect();
+        if c.is_empty() { "GIS".to_string() } else { c }
+    };
+    let f3 = |x: f64| to_fixed_s(if x.is_nan() { 0.0 } else { x }, 3);
+    let mut o: Vec<String> = ["0", "SECTION", "2", "ENTITIES"].iter().map(|s| s.to_string()).collect();
+    for (i, g) in t["geom"].as_array().into_iter().flatten().enumerate() {
+        let Some(g) = Geo::dari(g) else { continue };
+        let lay = match ck {
+            Some(j) => ly(&if j == usize::MAX { J::Null } else { sel(t, i, j) }),
+            None => ly(&J::from(nm)),
+        };
+        if g.t == "pt" {
+            for r in &g.c {
+                let q = &r[0];
+                let z = z_of(q[0], q[1], Some(i));
+                o.extend(["0", "POINT", "8"].map(String::from));
+                o.extend([lay.clone(), "10".into(), f3(q[0]), "20".into(), f3(q[1]), "30".into(), f3(z)]);
+            }
+            continue;
+        }
+        for r in &g.c {
+            o.extend(["0".into(), "POLYLINE".into(), "8".into(), lay.clone(), "66".into(), "1".into(), "70".into(), if g.t == "pg" { "9" } else { "8" }.into()]);
+            for q in r {
+                o.extend(["0".into(), "VERTEX".into(), "8".into(), lay.clone(), "10".into(), f3(q[0]), "20".into(), f3(q[1]), "30".into(), f3(z_of(q[0], q[1], None)), "70".into(), "32".into()]);
+            }
+            o.extend(["0", "SEQEND"].map(String::from));
+        }
+    }
+    o.extend(["0", "ENDSEC", "0", "EOF"].map(String::from));
+    o.join("\r\n")
+}
+
+// ------------------------------------------------------------------ Arsip GIS → Pemetaan (`dialog`, `jadikan`)
+
+/// `gT`
+pub fn g_t(t: &str) -> &'static str {
+    match t {
+        "pg" => "poly",
+        "ln" => "line",
+        _ => "pt",
+    }
+}
+
+/// pilihan kategori per jenis geometri (`KAT`)
+pub fn kat(gt: &str) -> &'static [(&'static str, &'static str)] {
+    match gt {
+        "line" => &[("vein", "Vein pick-up"), ("kon", "Kontak geologi"), ("sl", "Jejak struktur"), ("ch", "Channel sampling")],
+        "poly" => &[("pol", "Poligon litologi / alterasi"), ("kon", "Kontak geologi (sebagai garis)")],
+        _ => &[("obs", "Stasiun observasi / foto"), ("grab", "Grab sample")],
+    }
+}
+
+/// `tebak`: kategori awal sebuah kelas
+pub fn tebak(nm: &str, gt: &str, kolom: &[String]) -> &'static str {
+    static AU: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(au|au_?ppm|au_?gpt|grade)$").unwrap());
+    static GR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"grab|sampel|sample|rock").unwrap());
+    static VN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"vein|urat|vn\b|qz|kuarsa|quartz|lode").unwrap());
+    static SL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"sesar|fault|struk|kekar|joint|shear|lineament|kelurusan|frac").unwrap());
+    static CH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"channel|ch\b|parit|trench").unwrap());
+    let s = nm.to_lowercase();
+    if gt == "pt" {
+        return if kolom.iter().any(|k| AU.is_match(k)) || GR.is_match(&s) { "grab" } else { "obs" };
+    }
+    if gt == "poly" {
+        return "pol";
+    }
+    if VN.is_match(&s) {
+        "vein"
+    } else if SL.is_match(&s) {
+        "sl"
+    } else if CH.is_match(&s) {
+        "ch"
+    } else {
+        "kon"
+    }
+}
+
+fn nilai_kelas(t: &J, i: usize, ck: Option<usize>) -> String {
+    match ck {
+        Some(j) => {
+            let s = js_str(&sel(t, i, j));
+            let s = s.trim();
+            if s.is_empty() { "(kosong)".into() } else { s.into() }
+        }
+        None => t["nm"].as_str().unwrap_or("").into(),
+    }
+}
+
+fn kol_ix(t: &J, nm: &str) -> Option<usize> {
+    if nm.is_empty() {
+        return None;
+    }
+    t["kolom"].as_array()?.iter().position(|k| k["nm"].as_str() == Some(nm))
+}
+
+/// kelas (jenis geometri, nilai, jumlah objek) untuk dialog "Jadikan data pemetaan"
+pub fn kelas_jadikan(t: &J, ck: &str) -> Vec<(&'static str, String, usize)> {
+    let ck = kol_ix(t, ck);
+    let mut m: Vec<(&'static str, String, usize)> = Vec::new();
+    for (i, g) in t["geom"].as_array().into_iter().flatten().enumerate() {
+        let Some(g) = Geo::dari(g) else { continue };
+        if t["hapus"][i].as_bool() == Some(true) {
+            continue;
+        }
+        let gt = g_t(&g.t);
+        let v = nilai_kelas(t, i, ck);
+        let n = if g.t == "pt" { g.c.len() } else { 1 };
+        match m.iter_mut().find(|x| x.0 == gt && x.1 == v) {
+            Some(e) => e.2 += n,
+            None => m.push((gt, v, n)),
+        }
+    }
+    m.sort_by(|a, b| a.0.cmp(b.0).then(b.2.cmp(&a.2)));
+    m
+}
+
+/// `drape`: RL tiap titik (Z bila ada & ≠ 0, selain itu topografi) + titik sisipan tiap `step` m
+fn drape_garis(r: &[Vec<f64>], z0: f64, step: f64, zt: &dyn Fn(f64, f64) -> f64) -> Vec<[f64; 3]> {
+    let ada = |z: Option<&f64>| z.is_some_and(|z| z.is_finite() && *z != 0.0);
+    let ztopo = |e: f64, n: f64| {
+        let z = zt(e, n);
+        if z.is_finite() { z } else { z0 }
+    };
+    let mut p = Vec::new();
+    for i in 0..r.len() {
+        let a = &r[i];
+        p.push([a[0], a[1], if ada(a.get(2)) { a[2] } else { ztopo(a[0], a[1]) }]);
+        if i + 1 < r.len() && !ada(a.get(2)) {
+            let b = &r[i + 1];
+            let d = (b[0] - a[0]).hypot(b[1] - a[1]);
+            let n = ((d / step).floor() as usize).min(200);
+            for k in 1..n {
+                let t = k as f64 / n as f64;
+                let (e, nn) = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
+                p.push([e, nn, ztopo(e, nn)]);
+            }
+        }
+    }
+    p
+}
+
+/// `jadikan`: objek tabel GIS (entri tersimpan) → fitur pemetaan; `peta` = (jenis, nilai kelas) → kategori.
+/// Mengembalikan jumlah fitur baru.
+pub fn jadikan(t: &J, z0: f64, ck: &str, lk: &str, peta: &[((&str, String), String)], fm: &mut J, ztopo: &dyn Fn(f64, f64) -> f64) -> usize {
+    use crate::pemetaan as pm;
+    let kol: Vec<Kol> = t["kolom"].as_array().map(|a| a.iter().map(Kol::dari).collect()).unwrap_or_default();
+    let tnm = t["nm"].as_str().unwrap_or("").to_string();
+    let (cki, lki) = (kol_ix(t, ck), kol_ix(t, lk));
+    let kz = kol.iter().position(|c| matches!(c.nm.to_lowercase().as_str(), "elev" | "elevation" | "rl" | "z" | "elev_m" | "height"));
+    let els: Vec<String> = fm["els"].as_array().map(|a| a.iter().map(js_str).collect()).unwrap_or_default();
+    static SUF: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\s_]*(\(?(ppm|ppb|gpt|g/t|pct|%)\)?)$").unwrap());
+    let el_of = |nm: &str| -> Option<String> {
+        let lo = nm.to_lowercase();
+        let s = SUF.replace(&lo, "").to_string();
+        els.iter().find(|e| e.to_lowercase() == lo || e.to_lowercase() == s).cloned()
+    };
+    let atr = |i: usize, grab: bool| -> Map<String, J> {
+        let mut a = Map::new();
+        for (j, k) in kol.iter().enumerate() {
+            let v = sel(t, i, j);
+            if v.is_null() || v.as_str() == Some("") {
+                continue;
+            }
+            let lo = k.nm.to_lowercase();
+            if lo == "sid" {
+                a.insert("sid".into(), J::from(js_str(&v)));
+                continue;
+            }
+            let key = if ["grup", "kode", "tipe"].contains(&lo.as_str()) { format!("gis_{}", k.nm) } else { k.nm.clone() };
+            a.insert(key, v.clone());
+            let x = num(&v);
+            if grab && x.is_finite() && !v.is_boolean() {
+                if let Some(e) = el_of(&k.nm) {
+                    let vv = a.entry("v").or_insert_with(|| json!({}));
+                    vv[e] = jn(x);
+                }
+            }
+        }
+        a.insert("sumber".into(), J::from(tnm.clone()));
+        a
+    };
+    if !fm["F"].is_array() {
+        fm["F"] = json!([]);
+    }
+    let mut cnt: std::collections::HashMap<String, usize> = Default::default();
+    let mut n = 0;
+    let geoms: Vec<J> = t["geom"].as_array().cloned().unwrap_or_default();
+    for (i, g) in geoms.iter().enumerate() {
+        let Some(g) = Geo::dari(g) else { continue };
+        if t["hapus"][i].as_bool() == Some(true) {
+            continue;
+        }
+        let gt = g_t(&g.t);
+        let v = nilai_kelas(t, i, cki);
+        let Some(k) = peta.iter().find(|(key, _)| key.0 == gt && key.1 == v).map(|x| x.1.clone()) else { continue };
+        if k.is_empty() || !pm::FMK.iter().any(|x| x.0 == k) {
+            continue;
+        }
+        let kk = pm::fmk(&k);
+        let mut tambah = |pts: Vec<[f64; 3]>, fm: &mut J| {
+            let mut a = atr(i, k == "grab");
+            if k == "pol" {
+                a.insert("kode".into(), J::from(v.clone()));
+                if cki.is_some() {
+                    a.insert("tipe".into(), J::from(ck));
+                }
+            } else {
+                a.insert("grup".into(), J::from(v.clone()));
+            }
+            let id = fm["id"].as_i64().unwrap_or(fm["F"].as_array().map(|x| x.len()).unwrap_or(0) as i64 + 1);
+            fm["id"] = json!(id + 1);
+            let nama = (|| {
+                if let Some(j) = lki {
+                    let s = js_str(&sel(t, i, j));
+                    if !s.trim().is_empty() {
+                        return s.trim().to_string();
+                    }
+                }
+                if k == "grab" {
+                    if let Some(s) = a.get("sid").and_then(|x| x.as_str()) {
+                        return s.to_string();
+                    }
+                }
+                let c = cnt.entry(k.clone()).or_insert_with(|| fm["F"].as_array().map(|x| x.iter().filter(|f| pm::kunci(f) == k).count()).unwrap_or(0));
+                *c += 1;
+                format!("{}-{:03}", kk.4, c)
+            })();
+            if k == "grab" && !a.contains_key("sid") {
+                a.insert("sid".into(), J::from(nama.clone()));
+            }
+            let mut f = json!({"id": id, "k": k, "nm": nama, "pts": [], "on": true, "a": J::Object(a)});
+            pm::set_pts(&mut f, &pts);
+            if k == "ch" {
+                pm::iv_seg(&mut f);
+            }
+            fm["F"].as_array_mut().unwrap().push(f);
+            n += 1;
+        };
+        if kk.2 == "pt" {
+            for r in &g.c {
+                let q = &r[0];
+                let z = match q.get(2) {
+                    Some(z) if z.is_finite() && *z != 0.0 => *z,
+                    _ => {
+                        let zk = kz.map(|j| num(&sel(t, i, j))).filter(|z| z.is_finite() && *z > 0.0);
+                        zk.unwrap_or_else(|| {
+                            let z = ztopo(q[0], q[1]);
+                            if z.is_finite() { z } else { z0 }
+                        })
+                    }
+                };
+                tambah(vec![[q[0], q[1], z]], fm);
+            }
+            continue;
+        }
+        for r0 in &g.c {
+            let mut r: Vec<Vec<f64>> = r0.iter().filter(|q| q[0].is_finite() && q[1].is_finite()).cloned().collect();
+            if (kk.2 == "poly" || g.t == "pg") && r.len() > 1 && r[0][0] == r[r.len() - 1][0] && r[0][1] == r[r.len() - 1][1] {
+                r.pop();
+            }
+            if kk.2 == "poly" && r.len() < 3 {
+                continue;
+            }
+            if kk.2 == "line" && g.t == "pg" && r.len() > 2 {
+                r.push(r[0].clone());
+            }
+            if r.len() < 2 {
+                continue;
+            }
+            tambah(drape_garis(&r, z0, 5.0, ztopo), fm);
+        }
+    }
+    n
+}

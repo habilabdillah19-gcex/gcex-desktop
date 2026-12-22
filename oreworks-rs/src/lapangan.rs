@@ -487,6 +487,8 @@ pub struct Geom {
     /// "pt", "ln", "pg", "tx"
     pub t: String,
     pub c: Vec<Vec<[f64; 2]>>,
+    /// objek teks MapInfo: isi & warna
+    pub tx: Option<(String, [u8; 3])>,
 }
 
 #[derive(Debug, Clone)]
@@ -504,6 +506,11 @@ pub struct TabelGis {
     pub lk: String,
     pub sz: f32,
     pub isi: bool,
+    /// tampilkan teks MapInfo
+    pub tk: bool,
+    pub sumber: String,
+    /// zona UTM dari .MAP (bila ada)
+    pub utm: String,
     pub kolom: Vec<String>,
     pub baris: Vec<Vec<V>>,
     pub geom: Vec<Option<Geom>>,
@@ -526,7 +533,7 @@ fn presisi2(v: f64) -> f64 {
 }
 
 impl TabelGis {
-    fn dari(t: &V, origin_z: f64) -> TabelGis {
+    pub fn dari(t: &V, origin_z: f64, wor: &[crate::gis::Wor]) -> TabelGis {
         let kolom: Vec<String> = t.get("kolom").items().iter().map(|k| k.get("nm").as_str().unwrap_or("").to_string()).collect();
         let baris: Vec<Vec<V>> = t.get("bb").items().iter().map(|r| r.items().to_vec()).collect();
         let geom = t
@@ -541,7 +548,9 @@ impl TabelGis {
                     .iter()
                     .map(|r| r.items().iter().filter_map(|q| q.angka().filter(|a| a.len() >= 2).map(|a| [a[0], a[1]])).collect())
                     .collect();
-                Some(Geom { t: tt.into(), c })
+                let tx = g.get("tx");
+                let tx = tx.get("s").as_str().map(|s| (s.to_string(), hx(tx.get("col").as_str().unwrap_or("#111111"))));
+                Some(Geom { t: tt.into(), c, tx })
             })
             .collect();
         let kz = kolom.iter().position(|c| matches!(c.to_lowercase().as_str(), "elev" | "elevation" | "rl" | "z" | "elev_m" | "height"));
@@ -555,6 +564,9 @@ impl TabelGis {
             lk: t.get("lk").as_str().unwrap_or("").into(),
             sz: t.get("sz").as_f64().unwrap_or(6.0) as f32,
             isi: t.get("isi").as_bool().unwrap_or(true),
+            tk: t.get("tk").as_bool().unwrap_or(true),
+            sumber: t.get("sumber").as_str().unwrap_or("").into(),
+            utm: t.get("proj").get("utm").as_str().unwrap_or("").into(),
             kolom,
             baris,
             geom,
@@ -562,8 +574,24 @@ impl TabelGis {
             z0: if zs.is_empty() { origin_z } else { zs[zs.len() / 2] },
             kelas: None,
         };
-        tb.kelas = tb.hitung_kelas();
+        tb.kelas = tb.hitung_kelas(wor);
         tb
+    }
+
+    /// sidik tampilan (cache mesh)
+    pub fn tanda(&self) -> String {
+        format!("{}|{:?}|{}|{}|{}|{}|{}|{}", self.nm, self.col, self.ck, self.lk, self.sz, self.isi, self.tk, self.geom.len())
+    }
+
+    /// jumlah objek per jenis (`tipe`)
+    pub fn tipe(&self) -> [usize; 4] {
+        let mut c = [0; 4];
+        for g in self.geom.iter().flatten() {
+            if let Some(i) = ["pt", "ln", "pg", "tx"].iter().position(|t| *t == g.t) {
+                c[i] += 1;
+            }
+        }
+        c
     }
 
     pub fn nilai(&self, i: usize, kol: &str) -> Option<&V> {
@@ -571,8 +599,8 @@ impl TabelGis {
         self.baris.get(i)?.get(k)
     }
 
-    /// kelas warna (`kelas()` tanpa WOR)
-    fn hitung_kelas(&self) -> Option<Kelas> {
+    /// kelas warna (`kelas()`; kelas angka dari tema .WOR bila nama kolomnya sama)
+    fn hitung_kelas(&self, wor: &[crate::gis::Wor]) -> Option<Kelas> {
         if self.ck.is_empty() {
             return None;
         }
@@ -581,6 +609,9 @@ impl TabelGis {
         let nn: Vec<f64> = vals.iter().map(|v| angka(v)).filter(|x| x.is_finite()).collect();
         let tak_kosong = vals.iter().filter(|v| !teks(v).trim().is_empty()).count();
         if nn.len() as f64 >= (3.0f64).max(tak_kosong as f64 * 0.8) {
+            if let Some(w) = wor.iter().find(|q| q.kolom.to_lowercase() == self.ck.to_lowercase()) {
+                return Some(Kelas::Angka(w.kelas.iter().map(|q| (q.0, q.1, hx(&q.2))).collect()));
+            }
             let mut s: Vec<f64> = nn.iter().copied().filter(|v| *v > 0.0).collect();
             s.sort_by(f64::total_cmp);
             let q = |p: f64| if s.is_empty() { 0.0 } else { s[((p * (s.len() - 1) as f64).floor() as usize).min(s.len() - 1)] };
@@ -1068,6 +1099,12 @@ pub fn stat_lubang(h: &Lubang, cut: f64, len: f64) -> StatLubang {
     StatLubang { max: if mx.is_finite() { mx } else { f64::NAN }, avg: if sl > 0.0 { sw / sl } else { f64::NAN }, ore: best > 0.0 && best >= len }
 }
 
+/// daftar tabel GIS dari bagian `gis` (`gisRestore`)
+pub fn gis_dari(g: &V, origin_z: f64) -> Vec<TabelGis> {
+    let wor: Vec<crate::gis::Wor> = g.get("wor").items().iter().filter_map(|w| crate::gis::Wor::dari(&w.ke_json())).collect();
+    g.get("t").items().iter().map(|t| TabelGis::dari(t, origin_z, &wor)).collect()
+}
+
 // ------------------------------------------------------------------ gabungan
 #[derive(Debug, Clone)]
 pub struct Lapangan {
@@ -1081,6 +1118,8 @@ pub struct Lapangan {
     pub titik_struktur: Vec<crate::struktur::Stp>,
     pub pemetaan: Pemetaan,
     pub gis: Vec<TabelGis>,
+    /// bagian `gis` utuh (JSON terurai) — sumber kebenaran saat disunting
+    pub gis_j: serde_json::Value,
     pub kampanye: SetKampanye,
     pub ui: UiProj,
     /// penampang tersimpan (st.penampang)
@@ -1149,7 +1188,8 @@ impl Lapangan {
             struktur_codes: get("struktur").get("codes").as_str().map(String::from).unwrap_or_else(|| "BFZ; SZM; FLT; FBX; GOU".into()),
             titik_struktur: crate::struktur::daftar_dari(&ts),
             pemetaan: Pemetaan::dari(&get("pemetaan")),
-            gis: get("gis").get("t").items().iter().map(|t| TabelGis::dari(t, origin_z)).collect(),
+            gis: gis_dari(&get("gis"), origin_z),
+            gis_j: get("gis").ke_json(),
             kampanye: SetKampanye::dari(&get("kampanye")),
             penampang: get("penampang").items().iter().filter_map(sayatan_dari).collect(),
             filter: {

@@ -49,7 +49,7 @@ fn main() -> anyhow::Result<()> {
     for b in pr.lap.pemetaan.titik.iter().filter(|b| b.on || semua) { hl.push(sl::mesh_titik(b, &kode, pr.origin)); }
     for t in pr.lap.gis.iter().filter(|t| t.on || ada("--gis")) {
         let t1 = Instant::now();
-        let h = sl::mesh_gis(t, &drape, pr.origin);
+        let h = sl::mesh_gis(t, &drape, pr.origin, true);
         eprintln!("gis {}: {} · {:?}", t.nm, h.info, t1.elapsed());
         hl.push(h);
     }

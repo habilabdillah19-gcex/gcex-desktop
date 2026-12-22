@@ -153,7 +153,10 @@ impl App {
                 self.st_ambil(w);
             }
         } else if resp.double_clicked() {
-            self.pas();
+            let jangkau = self.batas_tampil().map(|(a, b)| (b - a).length()).unwrap_or(1000.0);
+            if !resp.interact_pointer_pos().is_some_and(|pos| self.gis_klik_ganda(pos, rect, jangkau)) {
+                self.pas();
+            }
         }
 
         let jangkau = self.batas_tampil().map(|(a, b)| (b - a).length()).unwrap_or(1000.0);
@@ -174,6 +177,9 @@ impl App {
             self.fm_dig_input(ui, &resp, rect, jangkau, &p);
         } else if self.fm.geom.is_some() {
             self.fm_geom_input(ui, rect, jangkau, &p);
+        }
+        if !fm_alat && !alat {
+            self.gis_hover(ui, &resp, rect, jangkau, &p);
         }
         self.gizmo(&p, rect);
         self.skala_bar(&p, rect);

@@ -18,6 +18,7 @@ mod ui_plan;
 mod ui_struktur;
 mod ui_pemetaan;
 mod ui_fitur;
+mod ui_gis;
 mod ui_pohon;
 mod ui_simpan;
 mod ui_tabel;
@@ -168,6 +169,7 @@ struct Konteks {
     /// label nama bidang struktur (`stlab`)
     st_lab: bool,
     fm_gaya: oreworks::scene_lapangan::GayaFm,
+    gis_pudar: bool,
 }
 
 pub struct App {
@@ -249,6 +251,7 @@ pub struct App {
     pl: ui_plan::StatePlan,
     st: ui_struktur::StateStruktur,
     fm: ui_pemetaan::StateFm,
+    gis: ui_gis::StateGis,
     /// komposit sampel (`KM`) dan panelnya
     km: oreworks::komposit::Komposit,
     kmt: ui_komposit::StateKomposit,
@@ -328,6 +331,7 @@ impl App {
             pl: Default::default(),
             st: Default::default(),
             fm: Default::default(),
+            gis: Default::default(),
             km: Default::default(),
             kmt: Default::default(),
         };
@@ -390,6 +394,7 @@ impl App {
         pasang(&mut self.on, Kunci::Gis, l.gis.iter().map(|s| s.on).collect());
         self.on.insert(Kunci::Stp, true);
         // status panel pemetaan baru per project (pengaturan tampilan tetap, seperti isian HTML)
+        self.gis = ui_gis::StateGis { pudar: self.gis.pudar, hover: self.gis.hover, versi: self.gis.versi, ..Default::default() };
         self.fm = ui_pemetaan::StateFm { buka: self.fm.buka, gaya: self.fm.gaya.clone(), gcl_teks: self.fm.gcl_teks.clone(), ..Default::default() };
         self.st_pasang(l);
         for (k, b) in LAPIS {
@@ -469,7 +474,7 @@ impl App {
             Some(p) => (0..p.permukaan.len()).filter(|&i| self.on_(Kunci::Permukaan(i))).collect(),
             None => Vec::new(),
         };
-        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone(), f2: self.f2.clone(), ds_on: self.proj.as_ref().map(|p| (0..p.dataset.len()).map(|i| self.on_(Kunci::Dataset(i))).collect()).unwrap_or_default(), km: self.km.aktif().filter(|_| self.km.show).map(|s| Arc::new(s.clone())), stp: self.st.gaya.clone(), st_lab: self.st.lab, fm_gaya: self.fm.gaya.clone() }
+        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone(), f2: self.f2.clone(), ds_on: self.proj.as_ref().map(|p| (0..p.dataset.len()).map(|i| self.on_(Kunci::Dataset(i))).collect()).unwrap_or_default(), km: self.km.aktif().filter(|_| self.km.show).map(|s| Arc::new(s.clone())), stp: self.st.gaya.clone(), st_lab: self.st.lab, fm_gaya: self.fm.gaya.clone(), gis_pudar: self.gis.pudar }
     }
 
     /// tanda tangan masukan bangunan: bila berubah, objek dibangun ulang
@@ -504,7 +509,11 @@ impl App {
                 kx.drape.hash(&mut h);
                 kx.fm_gaya.hash(&mut h);
             }
-            Kunci::Gis(_) => kx.drape.hash(&mut h),
+            Kunci::Gis(i) => {
+                kx.drape.hash(&mut h);
+                kx.gis_pudar.hash(&mut h);
+                p.lap.gis.get(i).map(|t| t.tanda()).hash(&mut h);
+            }
             Kunci::Struktur(i) => {
                 kx.st_lab.hash(&mut h);
                 p.lap.struktur.get(i).map(|s| s.json().to_string()).hash(&mut h);
@@ -879,7 +888,7 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
         Kunci::Struktur(i) => dari(sl::mesh_struktur(p.lap.struktur.get(i).ok_or_else(|| anyhow::anyhow!("struktur dihapus"))?, o, kx.st_lab)),
         Kunci::Fitur(i) => dari(sl::mesh_fitur(&p.lap.pemetaan, &p.lap.pemetaan.fitur[i], &drape()?, o, &kx.fm_gaya)),
         Kunci::Titik(i) => dari(sl::mesh_titik(&p.lap.pemetaan.titik[i], &p.lap.pemetaan.kode_titik(), o)),
-        Kunci::Gis(i) => dari(sl::mesh_gis(&p.lap.gis[i], &drape()?, o)),
+        Kunci::Gis(i) => dari(sl::mesh_gis(&p.lap.gis[i], &drape()?, o, kx.gis_pudar)),
         Kunci::Stp => dari(sl::mesh_stp(&p.lap.titik_struktur, &kx.stp, o)),
     })
 }

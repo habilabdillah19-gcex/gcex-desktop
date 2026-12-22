@@ -640,9 +640,9 @@ pub fn mesh_titik(bt: &BerkasTitik, kode: &[String], origin: [f64; 3]) -> HasilL
 
 // ------------------------------------------------------------------ GIS
 /// Satu tabel GIS (`bangun`): titik, garis (RL dari topografi tiap ±5 m), isian poligon.
-pub fn mesh_gis(t: &TabelGis, drape: &Drape, origin: [f64; 3]) -> HasilLap {
+pub fn mesh_gis(t: &TabelGis, drape: &Drape, origin: [f64; 3], pudar: bool) -> HasilLap {
     let mut h = HasilLap::default();
-    let op = 0.62;
+    let op = if pudar { 0.62 } else { 1.0 };
     let z_of = |e: f64, n: f64, i: Option<usize>| -> f64 {
         if let Some(z) = i.and_then(|i| t.z_kolom(i)) {
             return z;
@@ -666,7 +666,13 @@ pub fn mesh_gis(t: &TabelGis, drape: &Drape, origin: [f64; 3]) -> HasilLap {
         let c = t.warna(i);
         let anc: [f64; 2];
         match g.t.as_str() {
-            "tx" => continue,
+            "tx" => {
+                if let (true, Some((s, w))) = (t.tk, &g.tx) {
+                    let q = g.c[0][0];
+                    h.label.push(Label { pos: rel([q[0], q[1], z_of(q[0], q[1], Some(i))], origin), teks: s.clone(), warna: *w });
+                }
+                continue;
+            }
             "pt" => {
                 n_pt += 1;
                 for r in &g.c {
@@ -715,7 +721,7 @@ pub fn mesh_gis(t: &TabelGis, drape: &Drape, origin: [f64; 3]) -> HasilLap {
                         let holes: Vec<Vec<[f64; 2]>> = g.c.iter().enumerate().filter(|(j, o)| dep[*j] == dep[k] + 1 && o.len() > 2 && dalam_poligon(r, o[0][0], o[0][1])).map(|(_, o)| o.clone()).collect();
                         let semua: Vec<[f64; 2]> = r.iter().chain(holes.iter().flatten()).copied().collect();
                         let b = isi.v.len() as u32;
-                        isi.v.extend(semua.iter().map(|q| Vertex { pos: rel([q[0], q[1], z_of(q[0], q[1], None) + 0.3], origin), col: rgba(c, 0.22) }));
+                        isi.v.extend(semua.iter().map(|q| Vertex { pos: rel([q[0], q[1], z_of(q[0], q[1], None) + 0.3], origin), col: rgba(c, if pudar { 0.22 } else { 0.35 }) }));
                         isi.i.extend(earcut2(r, &holes).into_iter().map(|x| b + x as u32));
                     }
                 }

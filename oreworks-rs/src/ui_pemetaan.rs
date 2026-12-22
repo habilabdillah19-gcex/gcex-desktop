@@ -439,13 +439,16 @@ impl App {
                     }
                 }
                 self.panel_dxf(ui, &mut af);
+                self.panel_shp_fm(ui);
                 self.panel_fitur(ui, &mut af);
+                self.panel_gis(ui);
             });
         });
         self.fm.buka = buka;
         self.fm_aksi(af);
         self.jendela_sesi(ctx);
         self.jendela_atribut(ctx);
+        self.jendela_gis(ctx);
         if lp_fmp != self.lp("fmp") || lp_fm != self.lp("fm") {
             self.lapis.insert("fmp", lp_fmp);
             self.lapis.insert("fm", lp_fm);

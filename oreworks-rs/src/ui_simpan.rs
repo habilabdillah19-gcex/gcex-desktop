@@ -62,6 +62,8 @@ pub struct Tersimpan {
     pub str_j: J,
     /// bagian `pemetaan` (`fmSave`)
     pub fm_j: J,
+    /// versi suntingan bagian `gis` saat disimpan
+    pub gis_v: u64,
 }
 
 /// Properti ortofoto yang disunting di panel (`tg`, `rl`, `op`, `shade`, `mode`) + tanda hapus.
@@ -116,7 +118,7 @@ impl App {
             self.proj.as_ref().map(|p| (p.permukaan.len(), p.dataset.len(), p.lap.pemetaan.fitur.len(), p.origin)).unwrap_or_default();
         let orto = self.proj.as_ref().map(|p| p.lap.orto.iter().map(SnapOrto::dari).collect()).unwrap_or_default();
         let wf = self.proj.as_ref().map(|p| p.wireframe.iter().map(SnapWf::dari).collect()).unwrap_or_default();
-        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), km: self.km.clone(), plan: self.pl.list.clone(), gaya: self.gaya, origin, lapis: self.lapis.clone(), stp: self.stp_list().to_vec(), st_ui: self.st_ui(), str_j: self.str_json(), fm_j: self.fm_json() };
+        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), km: self.km.clone(), plan: self.pl.list.clone(), gaya: self.gaya, origin, lapis: self.lapis.clone(), stp: self.stp_list().to_vec(), st_ui: self.st_ui(), str_j: self.str_json(), fm_j: self.fm_json(), gis_v: self.gis.versi };
         self.flt.kp_ubah = false;
         self.fm_tunda.clear();
         self.ds_ganti.clear();
@@ -170,6 +172,8 @@ impl App {
                 Kunci::Struktur(_) => continue,
                 // pemetaan: bagian ditulis utuh (di bawah)
                 Kunci::Fitur(_) | Kunci::Titik(_) => continue,
+                // GIS disunting: bagian ditulis utuh (di bawah)
+                Kunci::Gis(_) if self.gis.versi != self.tersimpan.gis_v => continue,
                 Kunci::Gis(i) => ("gis", &["t"], i),
                 Kunci::Stp => continue,
             };
@@ -296,6 +300,9 @@ impl App {
         let fj = self.fm_json();
         if fj != self.tersimpan.fm_j && !fj.is_null() {
             t.push(Tambal::Ganti { bagian: "pemetaan", nilai: fj });
+        }
+        if self.gis.versi != self.tersimpan.gis_v {
+            t.push(Tambal::Ganti { bagian: "gis", nilai: self.gis_json() });
         }
         let sj = self.str_json();
         if sj != self.tersimpan.str_j {

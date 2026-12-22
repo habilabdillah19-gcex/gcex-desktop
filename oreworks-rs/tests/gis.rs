@@ -117,3 +117,27 @@ fn impor_shp_dari_zip() {
     assert_eq!(t.baris[0][ag], json!("<0.1"));
     assert_eq!(t.kolom[ag].tp, "char");
 }
+
+#[test]
+fn jadikan_pemetaan_seperti_html() {
+    let r = acuan();
+    let t = &r["gis_save"];
+    let z0 = r["gis_z0"].as_f64().unwrap();
+    let topo = |e: f64, _n: f64| if e < 500105.0 { 90.0 + 0.5 * (e - 500100.0) } else { f64::NAN };
+    let tn = t["nm"].as_str().unwrap().to_string();
+    let kasus: [(&str, &str, Vec<((&str, String), String)>, &str, &str); 2] = [
+        ("", "", vec![(("pt", tn.clone()), "grab".into()), (("line", tn.clone()), "ch".into()), (("poly", tn.clone()), "pol".into())], "jd", "jd_n"),
+        ("ID", "ID", vec![(("pt", "P1".into()), "obs".into()), (("pt", "P2".into()), "grab".into()), (("line", "L1".into()), "kon".into()), (("poly", "G1".into()), "kon".into())], "jd2", "jd2_n"),
+    ];
+    for (ck, lk, peta, k, kn) in kasus {
+        let mut fm = json!({"F": [], "id": 1, "els": ["Au_ppm", "N"]});
+        let n = jadikan(t, z0, ck, lk, &peta, &mut fm, &topo);
+        assert_eq!(n as u64, r[kn].as_u64().unwrap(), "{k}");
+        sama(&fm["F"], &r[k], k);
+    }
+    // kelas dialog: satu kelas per jenis geometri
+    let kl = kelas_jadikan(t, "");
+    assert_eq!(kl.iter().map(|c| (c.0, c.2)).collect::<Vec<_>>(), [("line", 1), ("poly", 1), ("pt", 3)]);
+    assert_eq!(tebak("Vein_kuarsa", "line", &[]), "vein");
+    assert_eq!(tebak("x", "pt", &["Au_ppm".into()]), "grab");
+}
