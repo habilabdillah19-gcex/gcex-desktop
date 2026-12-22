@@ -184,3 +184,8 @@ pemilik + kasus regresi di `tools/uji/uji_regresi_ps.py` (GAGAL di versi lama, L
 - Bab L: jadwal tanpa aturan vs dengan aturan; urutan pembukaan bench + jumlah bench yang dibuka dengan < 3 blok atas tergali
   (demo K: 4 → 0). Uji `demo_ui::uji::bab_l_aturan_menghapus_sumur`.
 - Belum: bab lain (demo HTML punya ±25 bab), keterangan ES/SU.
+
+## Impor bentuk awal dari berkas (22 Des 2026)
+- Panel Bentuk awal & parameter → ⇧ Impor batas (.str / .dxf)… (padanan `#plf` HTML): string tertutup terbesar (luas) atau
+  terpanjang (× 0,001) dipilih; RL = isian RL, bila kosong rata-rata RL string dibulatkan. `ps_core::digit::pilih_batas`,
+  kait `PITSTUDIO_BATAS=berkas`. Paritas `tests/batas_paritas.rs` (kunci `data/batas/` dari HTML 0.1.44, berkas sintetis).

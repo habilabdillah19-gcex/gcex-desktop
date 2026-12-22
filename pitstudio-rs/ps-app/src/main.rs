@@ -401,6 +401,10 @@ impl App {
                 a.demo.i = i;
             }
         }
+        // kait uji: PITSTUDIO_BATAS=berkas.str impor bentuk awal
+        if let Ok(p) = std::env::var("PITSTUDIO_BATAS") {
+            a.impor_batas(std::path::Path::new(&p));
+        }
         // kait uji: PITSTUDIO_GEOTEK=1 buka jendela Geoteknik per bench / RL
         if std::env::var("PITSTUDIO_GEOTEK").is_ok() {
             a.gt.buka = true;

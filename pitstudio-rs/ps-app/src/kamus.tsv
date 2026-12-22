@@ -601,3 +601,8 @@ Demo terpandu	Guided demo	Demostración guiada	Démo dipandu
 Tutup demo	Close demo	Cerrar demostración	Tutup démo
 Langkah berikutnya	Next step	Paso siguiente	Léngkah salajengna
 Langkah sebelumnya	Previous step	Paso anterior	Léngkah saméméhna
+Impor batas (.str / .dxf)…	Import boundary (.str / .dxf)…	Importar límite (.str / .dxf)…	Impor wates (.str / .dxf)…
+String tertutup terbesar = poligon, selain itu string terpanjang = garis urat	Largest closed string = polygon, otherwise the longest string = vein line	Cadena cerrada mayor = polígono; si no, la cadena más larga = línea de veta	String katutup panggedéna = poligon, upami henteu string pangpanjangna = garis urat
+tidak ada string yang bisa dipakai	no usable string	ninguna cadena utilizable	teu aya string anu tiasa dianggo
+Bentuk awal diimpor dari {} ({} titik, RL {}). Tekan Buat pit.	Initial shape imported from {} ({} points, RL {}). Press Build pit.	Forma inicial importada de {} ({} puntos, RL {}). Pulse Crear pit.	Bentuk awal diimpor ti {} ({} titik, RL {}). Pencét Damel pit.
+ · {} titik berkoordinat tidak wajar dilewati	 · {} points with unreasonable coordinates skipped	 · {} puntos con coordenadas no razonables omitidos	 · {} titik koordinatna teu wajar dilangkungan

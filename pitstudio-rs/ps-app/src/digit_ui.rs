@@ -227,6 +227,42 @@ impl App {
         self.pesan = tr!("Bentuk awal siap ({} titik, RL {}). Tekan Buat pit.", src.len(), angka(z, 1));
     }
 
+    /// Impor bentuk awal dari berkas .str / .dxf (`#plf` HTML): string terbesar → poligon / garis urat; RL = isian RL,
+    /// bila kosong RL rata-rata string dibulatkan.
+    pub(super) fn impor_batas(&mut self, p: &std::path::Path) {
+        let nama = p.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let r = std::fs::read(p).map_err(|e| e.to_string()).and_then(|b| ps_core::berkas::baca_garis(&b, &nama));
+        let (l, bad) = match r {
+            Ok(v) => v,
+            Err(e) => {
+                self.pesan = format!("⚠ {nama}: {e}");
+                return;
+            }
+        };
+        let Some((k, src, zm)) = ps_core::digit::pilih_batas(&l) else {
+            self.pesan = format!("⚠ {nama}: {}", t("tidak ada string yang bisa dipakai"));
+            return;
+        };
+        if self.pit.is_none() {
+            self.pit = Some(ps_core::proyek_pit::susun(None, t("Pit baru"), &[], None));
+        }
+        let z = self.prm_f("srl").unwrap_or_else(|| zm.round());
+        self.prm_set("srl", Some(z));
+        let mode = self.mode_dig();
+        let n = src.len();
+        if let Some(pj) = self.pit.as_mut() {
+            pj["base"] = json!({"kind": k, "src": src, "z": z, "mode": mode, "extra": []});
+        }
+        self.dig = DigUi::default();
+        self.pf.hasil = None;
+        self.pilih = Pilih::PitFinal;
+        self.kotor = true;
+        self.pesan = tr!("Bentuk awal diimpor dari {} ({} titik, RL {}). Tekan Buat pit.", nama, n, angka(z, 1));
+        if bad > 0 {
+            self.pesan += &tr!(" · {} titik berkoordinat tidak wajar dilewati", bad);
+        }
+    }
+
     /// Tombol keyboard saat menggambar.
     pub(super) fn dig_kunci(&mut self, ctx: &egui::Context) {
         if self.dig.aktif.is_none() {
@@ -389,6 +425,12 @@ impl App {
                 }
                 if on.is_some() && ui.button(t("Batal")).clicked() {
                     self.dig_batal();
+                }
+                if on.is_none()
+                    && ui.button(format!("⇧ {}", t("Impor batas (.str / .dxf)…"))).on_hover_text(t("String tertutup terbesar = poligon, selain itu string terpanjang = garis urat")).clicked()
+                    && let Some(p) = rfd::FileDialog::new().add_filter("Surpac / DXF", &["str", "dxf", "txt"]).pick_file()
+                {
+                    self.impor_batas(&p);
                 }
             });
             egui::CollapsingHeader::new(t("Alat bantu digitasi")).show(ui, |ui| {
