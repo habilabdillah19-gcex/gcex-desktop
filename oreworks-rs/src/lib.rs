@@ -61,3 +61,4 @@ pub mod analisis;
 pub mod geokimia;
 pub mod interpretasi;
 pub mod potensi;
+pub mod peta_level;

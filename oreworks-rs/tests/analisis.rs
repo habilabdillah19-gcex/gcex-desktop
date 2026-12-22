@@ -623,3 +623,89 @@ fn potensi_collar_usulan_menembus_zona() {
     let (_, _, d2) = collar_usulan(&z, 0.0, 60.0, &|_, _| 240.0);
     assert_eq!(d2, 15.0);
 }
+
+#[test]
+fn peta_level_seperti_html() {
+    use oreworks::peta_level::*;
+    let p = Project::buka(&project()).unwrap();
+    let (ic, _, hs) = hitung(&p);
+    let r: J = serde_json::from_str(&std::fs::read_to_string("tests/peta_level_acuan.json").unwrap()).unwrap();
+    let on = |_| true;
+    let ga = oreworks::ekspor::interval_aktif(&p, &on, |d| &d.geo);
+    let gm: HashMap<&str, &Vec<oreworks::model::Iv>> = ga.iter().cloned().collect();
+    let icm: HashMap<&str, &Vec<Icp>> = ic.iter().map(|(k, v)| (k.as_str(), v)).collect();
+    for y in r.as_array().unwrap() {
+        let cf = &y["cf"];
+        let g = |k: &str, d: f64| cf.get(k).and_then(|v| v.as_f64()).unwrap_or(d);
+        let s = |k: &str, d: &str| cf.get(k).and_then(|v| v.as_str()).unwrap_or(d).to_string();
+        let pr = ParamPt { rl: g("ptrl", 270.0), t: g("ptt", 5.0), mode: s("ptmode", "anom"), rat: g("ptrat", 4.0), az: cf.get("ptaz").and_then(|v| v.as_f64()), rng: g("ptrng", 40.0), mask: g("ptmask", 25.0), alt: s("ptalt", ""), amin: g("ptamin", 50.0), res: g("ptres", 1.5) };
+        let c = hitung_pt(&hs, &icm, &gm, &pr, g("ustk", 0.0), p.origin);
+        let rc = &y["c"];
+        for (v, k) in [(c.x0, "x0"), (c.y0, "y0"), (c.x1, "x1"), (c.y1, "y1"), (c.res, "res"), (c.az, "az"), (c.rat, "rat")] {
+            dekat(v, &rc[k], k);
+        }
+        assert_eq!((c.nx as u64, c.ny as u64, c.n as u64), (rc["nx"].as_u64().unwrap(), rc["ny"].as_u64().unwrap(), rc["n"].as_u64().unwrap()));
+        let cats: Vec<String> = rc["cats"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
+        assert_eq!(c.cats, cats);
+        let rs = rc["S"].as_array().unwrap();
+        assert_eq!(c.s.len(), rs.len());
+        for (a, b) in c.s.iter().zip(rs) {
+            dekat(a.e, &b[0], "S.E");
+            dekat(a.n, &b[1], "S.N");
+            dekat(a.au, &b[2], "S.au");
+            assert_eq!(a.dom.as_deref(), b[3].as_str());
+            assert_eq!(a.alt.as_deref(), b[4].as_str());
+            assert_eq!(a.id, b[5].as_str().unwrap());
+        }
+        let rh = rc["H"].as_array().unwrap();
+        assert_eq!(c.h.len(), rh.len());
+        for (a, b) in c.h.iter().zip(rh) {
+            assert_eq!((a.id.as_str(), a.k), (b[0].as_str().unwrap(), b[3].as_str().unwrap()));
+            dekat(a.e, &b[1], "H.E");
+            dekat(a.n, &b[2], "H.N");
+        }
+        let (rv, ra) = (rc["V"].as_array().unwrap(), rc["A"].as_array().unwrap());
+        assert_eq!(c.v.len(), rv.len());
+        let mut nv = 0;
+        for (i, (a, b)) in c.v.iter().zip(rv).enumerate() {
+            match b.as_f64() {
+                None => assert!(a.is_nan(), "V[{i}]"),
+                Some(x) => {
+                    assert!(((*a as f64) - x).abs() <= 1e-5 * x.abs().max(1.0), "V[{i}] {a} vs {x}");
+                    nv += 1;
+                }
+            }
+            assert_eq!(c.a[i].map(|k| c.cats[k as usize].as_str()), ra[i].as_str(), "A[{i}]");
+        }
+        assert!(nv > 100);
+        // ptMid pada potongan HTML
+        let cuts: Vec<([f64; 2], [f64; 2], usize)> = Vec::new();
+        let rcut = rc["cuts"].as_array().unwrap();
+        let mut nm: Vec<String> = Vec::new();
+        let mut cuts = cuts;
+        for q in rcut {
+            let n = q[4].as_str().unwrap().to_string();
+            let gi = nm.iter().position(|x| *x == n).unwrap_or_else(|| {
+                nm.push(n.clone());
+                nm.len() - 1
+            });
+            cuts.push(([q[0].as_f64().unwrap(), q[1].as_f64().unwrap()], [q[2].as_f64().unwrap(), q[3].as_f64().unwrap()], gi));
+        }
+        let mids = garis_tengah(&cuts, &|g| nm[g].clone());
+        let rm = y["mids"].as_array().unwrap();
+        assert_eq!(mids.len(), rm.len());
+        for (a, b) in mids.iter().zip(rm) {
+            assert_eq!(a.nm, b["nm"].as_str().unwrap());
+            dekat(a.len, &b["len"], "len");
+            let bp = b["pts"].as_array().unwrap();
+            assert_eq!(a.pts.len(), bp.len());
+            for (x, z) in a.pts.iter().zip(bp) {
+                dekat(x[0], &z[0], "mid x");
+                dekat(x[1], &z[1], "mid y");
+            }
+        }
+    }
+    assert_eq!(kelas("3; 1 5;0.4"), [0.4, 1.0, 3.0, 5.0]);
+    assert_eq!(kelas("3; 1 0,5;0.4"), [0.4, 0.5, 1.0, 3.0]);
+    assert_eq!(kelas("1;2"), [0.4, 0.5, 1.0, 3.0]);
+}

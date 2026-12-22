@@ -18,6 +18,7 @@ pub enum Tab {
     Ut,
     Si,
     Op,
+    Pt,
 }
 
 pub struct StateAnalisis {
@@ -53,6 +54,8 @@ pub struct StateAnalisis {
     pub si: crate::ui_interpretasi::StateSi,
     /// Potensi terbuka
     pub op: crate::ui_potensi::StateOp,
+    /// Peta level
+    pub pt: crate::ui_peta_level::StatePt,
     pub pv_s: Option<Vec<an::PanelPv>>,
     pub pv_dom: String,
     pub pv_bw: f64,
@@ -112,6 +115,7 @@ impl Default for StateAnalisis {
             gd: Default::default(),
             si: Default::default(),
             op: Default::default(),
+            pt: Default::default(),
             pv_s: None,
             pv_dom: "*".into(),
             pv_bw: 10.0,
@@ -280,6 +284,7 @@ impl App {
             dasar.len()
         );
         self.an.versi += 1;
+        self.an.pt.c = None;
         let l0 = self.an.lapis.clone();
         self.an.lapis = std::sync::Arc::new(an::Lapis { jun: jn, ut: (up, ui_), sig: self.an.versi, env: l0.env.clone(), sig_env: l0.sig_env, op_env: self.an.op_env, ..(*l0).clone() });
         self.an.sig_env = 0;
@@ -458,9 +463,7 @@ impl App {
                 }
                 ui.selectable_value(&mut a.tab, Tab::Si, "⚙ Interpretasi struktur");
                 ui.selectable_value(&mut a.tab, Tab::Op, "⚑ Potensi terbuka");
-                for nm in ["★ Peta level"] {
-                    ui.add_enabled(false, egui::Button::new(nm).frame(false)).on_disabled_hover_text("Tahap 5g berikutnya");
-                }
+                ui.selectable_value(&mut a.tab, Tab::Pt, "★ Peta level");
             });
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("Lapisan 3D:").small().color(crate::tema::REDUP));
@@ -493,7 +496,7 @@ impl App {
                 panel_ut(ui, a, &mut ulang);
             } else if a.tab == Tab::Env {
                 panel_env(ui, a, origin);
-            } else if a.tab == Tab::Si || a.tab == Tab::Op {
+            } else if a.tab == Tab::Si || a.tab == Tab::Op || a.tab == Tab::Pt {
                 tab_si = true;
             } else if a.tab != Tab::Dom {
                 ui.horizontal_wrapped(|ui| {
@@ -523,7 +526,7 @@ impl App {
                 Tab::Dom => panel_domain(ui, a, &gcols, &mut ulang),
                 Tab::Sum => tabel_ringkasan(ui, a),
                 Tab::Env => {}
-                Tab::Pv | Tab::Gd | Tab::Si | Tab::Op => {}
+                Tab::Pv | Tab::Gd | Tab::Si | Tab::Op | Tab::Pt => {}
                 Tab::Ls | Tab::Pr | Tab::Jn | Tab::Ut => {
                     let sz = ui.available_size();
                     let (r, resp) = ui.allocate_exact_size(egui::vec2(sz.x.max(820.0), sz.y.max(440.0)), egui::Sense::hover());
@@ -546,7 +549,9 @@ impl App {
             }
             if tab_si {
                 egui::ScrollArea::vertical().id_salt("sisc").max_height((ui.ctx().content_rect().height() - 200.0).max(300.0)).show(ui, |ui| {
-                    if self.an.tab == Tab::Op {
+                    if self.an.tab == Tab::Pt {
+                        self.tab_pt(ui);
+                    } else if self.an.tab == Tab::Op {
                         self.tab_op(ui);
                     } else {
                         self.tab_si(ui);

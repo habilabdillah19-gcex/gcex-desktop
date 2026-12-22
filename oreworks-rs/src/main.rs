@@ -7,6 +7,7 @@ mod ui_analisis;
 mod ui_geokimia;
 mod ui_interpretasi;
 mod ui_potensi;
+mod ui_peta_level;
 mod ui_atas;
 mod ui_bor;
 mod ui_gabung;
@@ -415,6 +416,8 @@ impl App {
         self.georef.pick = None;
         self.an.paksa = true;
         self.an.pv_s = None;
+        self.an.pt.c = None;
+        self.an.op.res = None;
         self.gis = ui_gis::StateGis { pudar: self.gis.pudar, hover: self.gis.hover, versi: self.gis.versi, ..Default::default() };
         self.fm = ui_pemetaan::StateFm { buka: self.fm.buka, gaya: self.fm.gaya.clone(), gcl_teks: self.fm.gcl_teks.clone(), ..Default::default() };
         self.st_pasang(l);
