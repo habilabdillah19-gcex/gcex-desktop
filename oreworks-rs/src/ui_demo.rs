@@ -479,7 +479,8 @@ impl App {
         }
         if !self.dm.on {
             if self.dm.rekam.aktif() && self.dm.rekam.bingkai > 0 {
-                // demo selesai: tunggu satu tangkapan terakhir lalu tutup video
+                // demo selesai: tunggu satu tangkapan terakhir lalu tutup video; project demo tidak perlu disimpan
+                self.boleh_tutup = true;
                 self.dm.rekam.tutup(ctx);
             }
             return;

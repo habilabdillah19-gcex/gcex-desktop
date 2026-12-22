@@ -420,7 +420,7 @@ fn flag_kolom(n: &mut N, bab: &str, kl: &str, ganti: &[(&str, &str)]) {
 fn cabang_dom(n: &mut N, bab: &str, l: &[(String, String)]) {
     n.kartu(bab, "Cabang dari induk", "Tiap domain cabang diikat ke induknya lewat combo \"cabang dari\": kontak induk terdekat menjadi titik percabangan, lalu induk + cabang disatukan (union).");
     n.klik_t("▸ Domain");
-    n.diam(400.0);
+    n.diam(1100.0);
     for (k, p) in l {
         n.klik(Sasaran::Sesudah(k.clone(), 3));
         n.diam(260.0);
@@ -606,6 +606,8 @@ pub fn naskah_implisit(p: &Paket) -> Vec<Op> {
 // ============================================================ Studio Analisis
 
 fn tab_an(n: &mut N, bab: &str, tab: &str, jd: &str, kl: &str) {
+    // hasil tab sebelumnya tetap terlihat sejenak
+    n.diam(2200.0);
     n.kartu(bab, jd, kl);
     n.klik(Sasaran::Teks(tab.into(), 0));
     n.diam(900.0);
@@ -625,9 +627,31 @@ fn susuri_grafik(n: &mut N) {
     });
 }
 
+/// CSV collar simulasi: kolom terakhir (Hole_Purpose) → "Grade_Control" untuk lubang sedalam ≤ `dmaks`
+fn collar_gc(csv: &str, dmaks: f64) -> String {
+    let mut b = csv.lines();
+    let kepala = b.next().unwrap_or("");
+    let kol: Vec<&str> = kepala.split(',').collect();
+    let id = kol.iter().position(|k| k.eq_ignore_ascii_case("Max_Depth"));
+    let mut out = vec![kepala.to_string()];
+    for l in b {
+        let mut f: Vec<String> = l.split(',').map(String::from).collect();
+        let dangkal = id.and_then(|i| f.get(i)).and_then(|v| v.parse::<f64>().ok()).is_some_and(|d| d <= dmaks);
+        if dangkal && f.len() == kol.len() {
+            *f.last_mut().unwrap() = "Grade_Control".into();
+        }
+        out.push(f.join(","));
+    }
+    out.join("\n") + "\n"
+}
+
 pub fn naskah_analisis(p: &Paket) -> Vec<Op> {
     let mut n = N::baru();
-    let Some(y) = p.sistem.iter().find(|s| s.k == "sigmoid").or(p.sistem.first()) else { return n.ops };
+    let Some(y0) = p.sistem.iter().find(|s| s.k == "sigmoid").or(p.sistem.first()) else { return n.ops };
+    // lubang dangkal = grade control (data simulasi) agar tab "Belum teruji" punya dasar GC
+    let mut y = y0.clone();
+    y.csv.collar = collar_gc(&y0.csv.collar, 60.0);
+    let y = &y;
     let b1 = format!("{} · Data", y.nm);
     bab_data(&mut n, y, &b1, true);
     let b2 = "Analisis · Domain".to_string();
@@ -683,6 +707,7 @@ pub fn naskah_analisis(p: &Paket) -> Vec<Op> {
     tab_an(&mut n, &b4, "Pertemuan vein", "Pertemuan vein", "Zona tempat dua domain vein berdekatan di sepanjang lubang bor: kandidat kadar tinggi dan titik percabangan.");
     n.klik_t("Pertemuan ≥ 2 vein");
     n.diam(1200.0);
+    susuri_grafik(&mut n);
     tab_an(&mut n, &b4, "Profil vertikal", "Profil vertikal", "Kadar terhadap RL atau kedalaman dari topografi, per kelas sampel.");
     n.klik_t("RL");
     n.diam(300.0);
@@ -699,20 +724,25 @@ pub fn naskah_analisis(p: &Paket) -> Vec<Op> {
     n.diam(900.0);
     // ---- target
     tab_an(&mut n, &b5, "Belum teruji", "Zona belum teruji GC", "Bagian domain di bawah dasar grade control yang belum ditembus bor: kandidat bor berikutnya.");
+    n.isi("(ke kanan strike) · sampai RL", "120");
+    n.isi("· bin", "20");
     n.klik_t("Hitung ulang");
     n.diam(1500.0);
     susuri_grafik(&mut n);
     tab_an(&mut n, &b5, "⚙ Interpretasi struktur", "Interpretasi struktur", "Usulan struktur dari pergeseran batas domain antarlubang, lengkap dengan uji signifikansi.");
     n.klik_t("▶ Hitung usulan struktur");
     n.diam(2500.0);
+    susuri_grafik(&mut n);
     tab_an(&mut n, &b5, "⚑ Potensi terbuka", "Potensi terbuka", "Zona kadar yang masih terbuka ke arah tertentu (belum ditutup bor berkadar rendah).");
     n.klik_t("▶ Hitung potensi terbuka");
     n.diam(2500.0);
     n.klik_t("Lapisan 3D");
     n.diam(700.0);
+    susuri_grafik(&mut n);
     tab_an(&mut n, &b5, "★ Peta level", "Peta level analisis", "Peta level hasil analisis pada RL terpilih, siap ditambahkan ke Layout peta.");
     n.klik_t("▶ Buat peta");
     n.diam(2500.0);
+    susuri_grafik(&mut n);
     // ---- 3D
     let bab = format!("{} · Lapisan 3D", y.nm);
     n.kartu(&bab, "Hasil analisis di 3D", "Tutup jendela; envelope, pertemuan vein dan potensi terbuka tampil sebagai lapisan 3D.");
@@ -847,6 +877,13 @@ mod uji {
         let kartu = ops.iter().filter(|o| matches!(o, Op::Kartu(..))).count();
         let pn = ops.iter().filter(|o| matches!(o, Op::Klik(Sasaran::Pn(_), _))).count();
         (kartu, pn)
+    }
+
+    #[test]
+    fn collar_gc_hanya_lubang_dangkal() {
+        let c = "Hole_ID,X,Y,Z,Max_Depth,Hole_Purpose\nA1,1,2,3,53,Exploration\nA2,1,2,3,86,Exploration\n";
+        let r = collar_gc(c, 60.0);
+        assert_eq!(r, "Hole_ID,X,Y,Z,Max_Depth,Hole_Purpose\nA1,1,2,3,53,Grade_Control\nA2,1,2,3,86,Exploration\n");
     }
 
     #[test]
