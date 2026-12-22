@@ -258,7 +258,7 @@ mod uji {
     fn wireframe_dibangun_ulang_saat_properti_berubah() {
         let mut p = Project::dari_mentah(Mentah { info: Default::default(), bagian: oreworks::simpan::templat_bagian() }).unwrap();
         p.wireframe.push(Wireframe { nm: "a.msh".into(), on: true, warna: [1, 2, 3], opasitas: 0.55, v: vec![0.0; 9], t: vec![0, 1, 2], dom: None, use_dom: None, dihapus: false, ganti: 0, ms: None, im: None });
-        let kx = Konteks { ue: None, an: Default::default(), stp: Default::default(), st_lab: true, fm_gaya: Default::default(), gis_pudar: true, gaya: Default::default(), kp_on: vec![], gc: true, pdh: true, drape: vec![], maks_tex: 4096, fl: Default::default(), f2: Default::default(), ds_on: vec![], km: None };
+        let kx = Konteks { ue: None, an: Default::default(), stp: Default::default(), st_lab: true, fm_gaya: Default::default(), gis_pudar: true, gaya: Default::default(), kp_on: vec![], gc: true, pdh: true, drape: vec![], maks_tex: 4096, fl: Default::default(), f2: Default::default(), ds_on: vec![], km: None, wie: false, sisi_dtm: false, fk: None };
         let k = Kunci::Wireframe(0);
         let s0 = App::sig(k, &kx, &p);
         let ubah = |f: &dyn Fn(&mut Wireframe)| {
@@ -270,5 +270,10 @@ mod uji {
         assert_ne!(ubah(&|w| w.opasitas = 1.0), s0, "opasitas");
         assert_ne!(ubah(&|w| w.ganti = 1), s0, "ganti berkas");
         assert_eq!(ubah(&|w| w.dom = Some("x".into())), s0, "domain tidak mengubah mesh");
+        // garis segitiga wireframe (`wie`): sakelar membangun ulang & menambah mesh garis sisi
+        let kx2 = Konteks { wie: true, ..kx };
+        assert_ne!(App::sig(k, &kx2, &p), s0, "wie");
+        let c = crate::Cache::baru(0);
+        assert_eq!(crate::bangun(&p, &c, k, &kx2).unwrap().mesh.len(), 2);
     }
 }

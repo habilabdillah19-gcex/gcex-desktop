@@ -61,7 +61,7 @@ fn jalankan(p: &Project, fl: &FilterBor, hanya: Option<&str>, f2: &FilterPos) ->
     let ga: HashMap<&str, &Vec<oreworks::model::Iv>> = oreworks::ekspor::interval_aktif(p, &|i| p.dataset[i].on, |d| &d.geo).into_iter().collect();
     let uji = oreworks::poligon::penguji(f2, &ga, None, None, p.origin);
     let pos = f2.aktif(false).then_some(&uji as &dyn Fn(&oreworks::model::Lubang, [f64; 3], f64) -> bool);
-    let ivl = |h: &oreworks::model::Lubang, f: f64, t: f64| iv_lolos(fl, None, pos, h, f, t);
+    let ivl = |h: &oreworks::model::Lubang, f: f64, t: f64| iv_lolos(fl, None, pos, None, h, f, t);
     let nama = |h: &oreworks::model::Lubang| kp.dasar(h).map(|k| k.nm.clone()).unwrap_or_default();
     let r = ekspor_terfilter(p, &|i| p.dataset[i].on, &lolos, &ivl, &nama);
     r.berkas.into_iter().map(|(n, s)| (n.to_string(), s)).collect()

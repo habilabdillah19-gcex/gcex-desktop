@@ -391,7 +391,7 @@ mod uji {
         let mut p = Project::dari_mentah(Mentah { info: Default::default(), bagian: oreworks::simpan::templat_bagian() }).unwrap();
         let c = Citra { nm: "a.jpg".into(), w: 4, h: 4, aff: [1.0, 0.0, 0.0, -1.0, 0.5, 3.5], rgba: image::RgbaImage::new(0, 0), full: None, note: String::new(), gt: None, alpha: false };
         p.lap.orto.push(c.ke_ortofoto("data:image/jpeg;base64,".into(), "topo1".into(), f64::NAN));
-        let kx = Konteks { ue: None, an: Default::default(), stp: Default::default(), st_lab: true, fm_gaya: Default::default(), gis_pudar: true, gaya: Default::default(), kp_on: vec![], gc: true, pdh: true, drape: vec![], maks_tex: 4096, fl: Default::default(), f2: Default::default(), ds_on: vec![], km: None };
+        let kx = Konteks { ue: None, an: Default::default(), stp: Default::default(), st_lab: true, fm_gaya: Default::default(), gis_pudar: true, gaya: Default::default(), kp_on: vec![], gc: true, pdh: true, drape: vec![], maks_tex: 4096, fl: Default::default(), f2: Default::default(), ds_on: vec![], km: None, wie: false, sisi_dtm: false, fk: None };
         let k = Kunci::Orto(0);
         let s0 = App::sig(k, &kx, &p);
         let ubah = |f: &dyn Fn(&mut oreworks::lapangan::Ortofoto)| {
