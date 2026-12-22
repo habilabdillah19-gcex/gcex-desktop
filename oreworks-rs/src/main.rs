@@ -200,6 +200,8 @@ struct Konteks {
     /// garis sisi segitiga: wireframe (`wie`) / permukaan DTM
     wie: bool,
     sisi_dtm: bool,
+    /// nilai unsur filter kadar per segmen (None = Au)
+    fk: Option<ui_unsur::PetaUnsur>,
 }
 
 pub struct App {
@@ -555,7 +557,7 @@ impl App {
             Some(p) => (0..p.permukaan.len()).filter(|&i| self.on_(Kunci::Permukaan(i))).collect(),
             None => Vec::new(),
         };
-        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone(), f2: self.f2.clone(), ds_on: self.proj.as_ref().map(|p| (0..p.dataset.len()).map(|i| self.on_(Kunci::Dataset(i))).collect()).unwrap_or_default(), km: self.km.aktif().filter(|_| self.km.show).map(|s| Arc::new(s.clone())), stp: self.st.gaya.clone(), st_lab: self.st.lab, fm_gaya: self.fm.gaya.clone(), gis_pudar: self.gis.pudar, an: self.an.lapis.clone(), ue: self.ue_tersimpan(), wie: self.wie, sisi_dtm: self.sisi_dtm }
+        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone(), f2: self.f2.clone(), ds_on: self.proj.as_ref().map(|p| (0..p.dataset.len()).map(|i| self.on_(Kunci::Dataset(i))).collect()).unwrap_or_default(), km: self.km.aktif().filter(|_| self.km.show).map(|s| Arc::new(s.clone())), stp: self.st.gaya.clone(), st_lab: self.st.lab, fm_gaya: self.fm.gaya.clone(), gis_pudar: self.gis.pudar, an: self.an.lapis.clone(), ue: self.ue_tersimpan(), wie: self.wie, sisi_dtm: self.sisi_dtm, fk: self.fk_tersimpan() }
     }
 
     /// tanda tangan masukan bangunan: bila berubah, objek dibangun ulang
@@ -567,6 +569,7 @@ impl App {
                 (kx.gc, kx.pdh, kx.gaya.r_lubang.to_bits(), kx.gaya.r_collar.to_bits()).hash(&mut h);
                 (kx.gaya.garis, kx.gaya.collar_titik, kx.gaya.trj, kx.gaya.col, kx.gaya.label).hash(&mut h);
                 kx.fl.hash(&mut h);
+                kx.fk.as_ref().map(|m| Arc::as_ptr(m) as usize).hash(&mut h);
                 kx.ue.as_ref().map(|u| (&u.0, Arc::as_ptr(&u.1) as usize, u.2.to_bits(), u.3.to_bits())).hash(&mut h);
                 // kampanye (tambah / hapus / gabung / beku) dan warna collar mengubah keanggotaan & warna
                 let kp = &p.lap.kampanye;
@@ -639,6 +642,7 @@ impl App {
     /// Bangun objek yang tampil tetapi belum (atau perlu ulang) dibangun — di thread latar.
     fn jadwalkan(&mut self, ctx: &egui::Context) {
         let _ = self.ue_peta();
+        self.fk_siapkan();
         let (Some(p), Some(cache)) = (self.proj.clone(), self.cache.clone()) else { return };
         let kx = self.konteks();
         let kunci: Vec<Kunci> = self.on.keys().copied().filter(|k| self.tampil(*k)).collect();
@@ -916,6 +920,7 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
             let sg = scene::SaringSegmen {
                 di_atas: (!dr.topo.is_empty()).then_some(&atas as &dyn Fn([f64; 3]) -> f64),
                 kadar: kx.fl.rentang_kadar().map(|(a, b)| (a, b, kx.fl.abu)),
+                kadar_nilai: kx.fk.as_deref(),
                 pos: None,
                 ue: kx.ue.as_ref().map(|u| (&*u.1, u.2, u.3)),
             };

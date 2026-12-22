@@ -58,7 +58,8 @@ pub fn interval_aktif<'a>(p: &'a Project, on: &dyn Fn(usize) -> bool, ambil: fn(
 }
 
 /// `ivPass`: topografi di titik tengah interval, `passPos` (geologi / pit / poligon), lalu kadar Au segmen `h.au`.
-pub fn iv_lolos(fl: &crate::saring::FilterBor, topo: Option<&dyn Fn(f64, f64) -> f64>, pos: Option<&dyn Fn(&Lubang, [f64; 3], f64) -> bool>, h: &Lubang, f: f64, t: f64) -> bool {
+/// `aa` = interval assay aktif lubang itu (untuk filter kadar unsur selain Au).
+pub fn iv_lolos(fl: &crate::saring::FilterBor, topo: Option<&dyn Fn(f64, f64) -> f64>, pos: Option<&dyn Fn(&Lubang, [f64; 3], f64) -> bool>, aa: Option<&[Iv]>, h: &Lubang, f: f64, t: f64) -> bool {
     let d = (f + t) / 2.0;
     let cum = cum_p(&h.p);
     let p = pos_at(&h.p, &cum, d);
@@ -75,7 +76,11 @@ pub fn iv_lolos(fl: &crate::saring::FilterBor, topo: Option<&dyn Fn(f64, f64) ->
         }
     }
     if let Some((lo, hi)) = fl.rentang_kadar() {
-        match au_pada(h, &cum, d) {
+        let v = match fl.el_kadar() {
+            Some(el) => Some(crate::unsur::nilai_pada(aa.unwrap_or(&[]), d, el)),
+            None => au_pada(h, &cum, d),
+        };
+        match v {
             Some(v) if v.is_finite() && v >= lo && v <= hi => {}
             _ => return false,
         }

@@ -25,7 +25,7 @@ pub fn pilihan(p: &Project, on: &dyn Fn(usize) -> bool) -> Vec<String> {
 }
 
 /// `parseFloat(String(v).replace(',', '.'))`
-fn nilai_iv(v: Option<&serde_json::Value>) -> f64 {
+pub fn nilai_iv(v: Option<&serde_json::Value>) -> f64 {
     let s = match v {
         None => return f64::NAN,
         Some(serde_json::Value::String(s)) => s.clone(),
@@ -33,6 +33,11 @@ fn nilai_iv(v: Option<&serde_json::Value>) -> f64 {
         Some(_) => return f64::NAN,
     };
     crate::komposit::parse_float(&s.replacen(',', ".", 1)).filter(|x| x.is_finite()).unwrap_or(f64::NAN)
+}
+
+/// nilai unsur interval assay yang memuat kedalaman d (`ivPass` cabang `a:<kolom>`)
+pub fn nilai_pada(iv: &[Iv], d: f64, el: &str) -> f64 {
+    iv.iter().find(|q| q.f <= d && d < q.t).map(|q| nilai_iv(q.v.get(el))).unwrap_or(f64::NAN)
 }
 
 /// `UEV` untuk semua segmen satu lubang: nilai interval assay yang memuat titik tengah segmen
@@ -122,6 +127,23 @@ mod uji {
 
     fn iv(f: f64, t: f64, v: serde_json::Value) -> Iv {
         Iv { f, t, v: v.as_object().unwrap().clone() }
+    }
+
+    #[test]
+    fn filter_kadar_unsur_selain_au_di_ekspor() {
+        // lubang tegak 0–10 m; Au segmen tinggi semua, Cu hanya tinggi di 3–6 m
+        let h = Lubang { id: "X1".into(), src: "EKS".into(), p: vec![[0.0, 0.0, 0.0], [0.0, 0.0, -10.0]], au: vec![5.0], kp: None, collar_rl: 100.0, cx: vec![] };
+        let a = vec![iv(0.0, 3.0, json!({"Cu": "12"})), iv(3.0, 6.0, json!({"Cu": 250})), iv(6.0, 10.0, json!({"Cu": "<5"}))];
+        let mut fl = crate::saring::FilterBor { kadar: true, g0: "100".into(), ..Default::default() };
+        let lolos = |fl: &crate::saring::FilterBor, f, t| crate::ekspor::iv_lolos(fl, None, None, Some(&a), &h, f, t);
+        // Au (bawaan): 5 g/t ≥ 100 tidak lolos di mana pun
+        assert!(!lolos(&fl, 3.0, 6.0));
+        fl.el = "Cu".into();
+        assert_eq!(fl.el_kadar(), Some("Cu"));
+        assert!(!lolos(&fl, 0.0, 3.0));
+        assert!(lolos(&fl, 3.0, 6.0));
+        assert!(!lolos(&fl, 6.0, 10.0), "nilai bukan angka tidak lolos");
+        assert_eq!(nilai_pada(&a, 4.5, "Cu"), 250.0);
     }
 
     #[test]

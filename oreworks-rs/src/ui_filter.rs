@@ -325,9 +325,26 @@ impl App {
             });
             egui::Grid::new("flg3").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
                 ui.label("Filter kadar");
-                egui::ComboBox::from_id_salt("gfe").width(200.0).selected_text(if e.kadar { "Au (g/t)" } else { "(tanpa filter)" }).show_ui(ui, |ui| {
-                    langsung |= ui.selectable_value(&mut e.kadar, false, "(tanpa filter)").changed();
-                    langsung |= ui.selectable_value(&mut e.kadar, true, "Au (g/t)").changed();
+                let teks = match (e.kadar, e.el_kadar()) {
+                    (false, _) => "(tanpa filter)".to_string(),
+                    (true, None) => "Au (g/t) · semua lubang".to_string(),
+                    (true, Some(c)) => c.to_string(),
+                };
+                let pil = self.ue_pilihan();
+                egui::ComboBox::from_id_salt("gfe").width(200.0).selected_text(teks).show_ui(ui, |ui| {
+                    if ui.selectable_label(!e.kadar, "(tanpa filter)").clicked() {
+                        e.kadar = false;
+                        langsung = true;
+                    }
+                    for c in &pil {
+                        let au = c == "Au";
+                        let dipilih = e.kadar && (if au { e.el_kadar().is_none() } else { e.el == *c });
+                        if ui.selectable_label(dipilih, if au { "Au (g/t) · semua lubang" } else { c.as_str() }).clicked() {
+                            e.kadar = true;
+                            e.el = if au { String::new() } else { c.clone() };
+                            langsung = true;
+                        }
+                    }
                 });
                 ui.end_row();
                 if e.kadar {
@@ -418,7 +435,8 @@ impl App {
         let ada_pit = !dr2.pit.is_empty();
         let uji = oreworks::poligon::penguji(&self.f2, &ga, ada_pit.then_some(&pit_z as &dyn Fn(f64, f64) -> f64), (!dr2.topo.is_empty()).then_some(&topo_z as &dyn Fn(f64, f64) -> f64), o);
         let pos = self.f2.aktif(ada_pit).then_some(&uji as &dyn Fn(&Lubang, [f64; 3], f64) -> bool);
-        let ivl = |h: &Lubang, f: f64, t: f64| oreworks::ekspor::iv_lolos(&fl, topo, pos, h, f, t);
+        let aa: std::collections::HashMap<&str, &Vec<oreworks::model::Iv>> = if fl.el_kadar().is_some() { oreworks::ekspor::interval_aktif(&p, &|i| self.on_(crate::Kunci::Dataset(i)), |d| &d.ael).into_iter().collect() } else { Default::default() };
+        let ivl = |h: &Lubang, f: f64, t: f64| oreworks::ekspor::iv_lolos(&fl, topo, pos, aa.get(h.id.as_str()).map(|v| v.as_slice()), h, f, t);
         let nama = |h: &Lubang| kp.dasar(h).map(|k| k.nm.clone()).unwrap_or_default();
         let r = oreworks::ekspor::ekspor_terfilter(&p, &|i| self.on_(crate::Kunci::Dataset(i)), &lolos, &ivl, &nama);
         if r.n_lubang == 0 {

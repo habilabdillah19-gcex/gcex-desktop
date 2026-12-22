@@ -30,6 +30,8 @@ pub struct StateUnsur {
     /// kelas peta level tersimpan per unsur (`UE.cls`)
     pub cls: HashMap<String, String>,
     cache: Option<(u64, Option<PetaUnsur>)>,
+    /// peta nilai unsur filter kadar (panel Filter) bila bukan Au: (tanda, unsur, peta)
+    fk: Option<(u64, String, Option<PetaUnsur>)>,
 }
 
 impl StateUnsur {
@@ -81,6 +83,21 @@ impl App {
         let m = oreworks::unsur::peta(&p, &on, self.ue_el()).map(Arc::new);
         self.ue.cache = Some((s, m.clone()));
         m
+    }
+
+    /// nilai per segmen untuk unsur filter kadar (`gfVal`), dihitung bila unsur ≠ Au
+    pub(crate) fn fk_siapkan(&mut self) {
+        let Some(el) = self.fl.el_kadar().map(str::to_string) else { return };
+        let s = self.ue_sig();
+        if self.ue.fk.as_ref().is_some_and(|c| c.0 == s && c.1 == el) {
+            return;
+        }
+        let m = self.proj.clone().and_then(|p| oreworks::unsur::peta(&p, &|i| self.on_(Kunci::Dataset(i)), &el)).map(Arc::new);
+        self.ue.fk = Some((s, el, m));
+    }
+    pub(crate) fn fk_tersimpan(&self) -> Option<PetaUnsur> {
+        let el = self.fl.el_kadar()?;
+        self.ue.fk.as_ref().filter(|c| c.1 == el).and_then(|c| c.2.clone())
     }
 
     /// peta unsur yang sudah dihitung (untuk renderer)

@@ -60,7 +60,7 @@ fn main() -> anyhow::Result<()> {
     }
     for d in pr.dataset.iter().filter(|d| (d.on || ada("--semua")) && !d.pemetaan) {
         let on: Vec<bool> = pr.lap.kampanye.list.iter().map(|c| c.on).collect();
-        cpu.push(scene::mesh_dataset(d, Default::default(), &pr.lap.kampanye, &on, &|_| true, &scene::SaringSegmen { ue: None, di_atas: None, kadar: None, pos: None }).tabung);
+        cpu.push(scene::mesh_dataset(d, Default::default(), &pr.lap.kampanye, &on, &|_| true, &scene::SaringSegmen { ue: None, di_atas: None, kadar: None, kadar_nilai: None, pos: None }).tabung);
     }
     let (mut mn, mut mx) = (glam::Vec3::splat(f32::MAX), glam::Vec3::splat(f32::MIN));
     for m in cpu.iter().filter(|m| !m.kosong()) {

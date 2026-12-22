@@ -21,6 +21,8 @@ pub struct FilterBor {
     pub topo: bool,
     /// `gfe` = Au: rentang kadar (string min / maks) dan mode di luar rentang (`true` = abu-abu, `false` = sembunyi)
     pub kadar: bool,
+    /// unsur filter kadar (`gfe`): "" = Au, selain itu kolom assay (`a:<kolom>`)
+    pub el: String,
     pub g0: String,
     pub g1: String,
     pub abu: bool,
@@ -124,6 +126,11 @@ impl FilterBor {
             "ada" | "tak" => (self.ore == "ada") == stat_lubang(h, kp.cw_cut, kp.cw_len).ore,
             _ => true,
         }
+    }
+
+    /// unsur filter kadar selain Au (None = Au)
+    pub fn el_kadar(&self) -> Option<&str> {
+        (self.kadar && !self.el.is_empty() && self.el != "Au").then_some(self.el.as_str())
     }
 
     /// rentang filter kadar (lo, hi) bila aktif

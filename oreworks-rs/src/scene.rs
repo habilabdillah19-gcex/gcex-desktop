@@ -248,6 +248,8 @@ pub struct SaringSegmen<'a> {
     pub di_atas: Option<&'a dyn Fn([f64; 3]) -> f64>,
     /// (lo, hi, abu-abu): di luar rentang disembunyikan atau diwarnai abu-abu
     pub kadar: Option<(f64, f64, bool)>,
+    /// nilai per segmen per Hole_ID untuk filter kadar unsur selain Au (`gfVal` cabang kolom assay)
+    pub kadar_nilai: Option<&'a std::collections::HashMap<String, Vec<f64>>>,
     /// filter posisi (`passPos` di titik tengah segmen, mode gabungan `gfPrep`): (uji(lubang, segmen), abu-abu)
     pub pos: Option<(&'a dyn Fn(&crate::model::Lubang, usize) -> bool, bool)>,
     /// unsur aktif selain Au: (nilai per segmen per Hole_ID, lo, hi) untuk warna (`UEV` / `UCL`)
@@ -298,7 +300,11 @@ pub fn mesh_dataset(d: &Dataset, g: GayaBor, kp: &SetKampanye, kp_on: &[bool], s
                     }
                 }
             };
-            let lolos_kadar = sg.kadar.is_none_or(|(lo, hi, _)| au >= lo && au <= hi);
+            let gv = match sg.kadar_nilai {
+                Some(m) => m.get(&h.id).and_then(|a| a.get(k)).copied().unwrap_or(f64::NAN),
+                None => au,
+            };
+            let lolos_kadar = sg.kadar.is_none_or(|(lo, hi, _)| gv >= lo && gv <= hi);
             let lolos = lolos_kadar && sg.pos.is_none_or(|(f, _)| f(h, k));
             if !lolos {
                 let abu = sg.pos.map(|x| x.1).or(sg.kadar.map(|x| x.2)).unwrap_or(false);
