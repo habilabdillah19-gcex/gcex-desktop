@@ -213,14 +213,8 @@ fn digit(n: &mut N, pts: &[[f64; 2]]) {
             vec![Op::Ke(pusat_kanvas()), Op::Tombol(Key::F, Modifiers::NONE), Op::Diam(500.0)]
         }
     });
-    // masih ada titik di tepi / di bawah Intip 3D: perkecil sedikit dengan roda
-    n.rakit(move |a| {
-        if a.tab_vp != crate::TabVp::Studio || semua2.iter().all(|p| a.pn_layar(*p).is_some()) {
-            Vec::new()
-        } else {
-            vec![Op::Ke(pusat_kanvas()), Op::Roda(-1.0, 1), Op::Diam(400.0)]
-        }
-    });
+    // masih ada titik di tepi / di bawah Intip 3D: perkecil dengan roda sampai semua tampak
+    n.ops.push(perkecil_studio(semua2, 4));
     for p in pts {
         n.klik(Sasaran::Pn(*p));
     }
@@ -229,6 +223,19 @@ fn digit(n: &mut N, pts: &[[f64; 2]]) {
         n.klik(Sasaran::Pn(*p));
     }
     n.diam(350.0);
+}
+
+/// Studio: roda perkecil berpusat di kiri bawah kanvas (titik bergeser menjauhi Intip 3D di kanan atas),
+/// diulang sampai semua titik tampak (maks `sisa` kali)
+fn perkecil_studio(pts: Vec<[f64; 2]>, sisa: u32) -> Op {
+    Op::Rakit(Box::new(move |a: &mut App| {
+        if sisa == 0 || a.tab_vp != crate::TabVp::Studio || pts.iter().all(|p| a.pn_layar(*p).is_some()) {
+            return Vec::new();
+        }
+        let Some((r, _, _)) = a.pn.xf else { return Vec::new() };
+        let c = Pos2::new(r.left() + r.width() * 0.3, r.bottom() - r.height() * 0.3);
+        vec![Op::Ke(Sasaran::Layar(c)), Op::Roda(-1.0, 1), Op::Diam(400.0), perkecil_studio(pts.clone(), sisa - 1)]
+    }))
 }
 
 /// solid baru di Studio (+ Solid, ketik nama) — atau cabang (alat B: klik pertama membuat solid cabang)

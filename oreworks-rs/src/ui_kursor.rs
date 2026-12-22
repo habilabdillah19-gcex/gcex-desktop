@@ -19,6 +19,7 @@ pub struct Widget {
     pub r: Rect,
     pub lapis: LayerId,
     pub teks: String,
+    #[allow(dead_code)] // untuk diagnosa (OW_DBG_NASKAH)
     pub peran: egui::Role,
 }
 
