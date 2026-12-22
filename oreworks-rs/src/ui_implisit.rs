@@ -83,6 +83,9 @@ pub struct StateIm {
     it_e2: String,
     it_cut: f64,
     it_solid: bool,
+    /// mode Stratified / Laterit
+    pub strata: bool,
+    pub sl: crate::ui_strata::StateSl,
 }
 
 /// warna "#rrggbb"
@@ -108,6 +111,7 @@ impl App {
         if let Some(j) = j.filter(|j| j.is_object()) {
             self.im.data = Implisit::dari(&j);
         }
+        self.sl_muat();
         if self.im.data.doms.is_empty() {
             return;
         }
@@ -144,7 +148,7 @@ impl App {
     }
 
     /// konteks data project (`activeHoles`, `asActive`, `geoActive`, `STP`, topografi)
-    fn im_dgn<R>(&self, f: impl FnOnce(&Ctx) -> R) -> Option<R> {
+    pub(crate) fn im_dgn<R>(&self, f: impl FnOnce(&Ctx) -> R) -> Option<R> {
         let p = self.proj.clone()?;
         let dson = |i: usize| !p.dataset[i].pemetaan && self.on_(Kunci::Dataset(i));
         let o = p.origin;
@@ -189,6 +193,22 @@ impl App {
             }
         }
         a
+    }
+
+    pub(crate) fn im_kolom_as_pub(&self) -> Vec<String> {
+        self.im_kolom_as()
+    }
+
+    pub(crate) fn im_kolom_geo_pub(&self) -> Vec<String> {
+        self.im_kolom_geo()
+    }
+
+    pub(crate) fn im_tulis_pub(nama: String, ext: &str, isi: String) -> Result<String, String> {
+        Self::im_tulis(nama, ext, isi)
+    }
+
+    pub(crate) fn im_ekspor_pub(&mut self, l: Vec<(String, Vec<f64>, Vec<u32>)>, fx: &str, nama: &str) {
+        self.im_ekspor(l, fx, nama)
     }
 
     fn im_el(&mut self) -> String {
@@ -468,26 +488,53 @@ impl App {
         if self.im.jadwal.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(60));
         }
+        self.sl_jadwal(ctx);
         if !self.im.buka || self.proj.is_none() {
             return;
         }
         let mut buka = true;
-        egui::Window::new("Studio Implisit — Vein (RBF)").open(&mut buka).resizable([false, true]).default_height(620.0).show(ctx, |ui| {
+        let judul = if self.im.strata { "Studio Implisit — Stratified / Laterit" } else { "Studio Implisit — Vein (RBF)" };
+        egui::Window::new("Studio Implisit").title_bar(false).open(&mut buka).resizable([false, true]).default_height(620.0).show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(judul).strong());
+                ui.add_space(12.0);
+                if ui.selectable_label(!self.im.strata, "Vein").on_hover_text("Vein: permukaan HW / FW (RBF) dari kontak bor & string kontrol").clicked() && self.im.strata {
+                    self.im.strata = false;
+                }
+                if ui.selectable_label(self.im.strata, "Stratified / Laterit").on_hover_text("Endapan berlapis (laterit Ni / bauksit / stratiform): lapisan dari log, permukaan atap / lantai").clicked() && !self.im.strata {
+                    if self.im.mode == Some(ModeIm::Digit) {
+                        self.im_simpan_digit(false);
+                    }
+                    self.sl_buka();
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("✕").on_hover_text("Tutup").clicked() {
+                        self.im.buka = false;
+                    }
+                });
+            });
+            ui.separator();
             let h = (ui.available_height() - 28.0).clamp(200.0, 640.0);
+            let strata = self.im.strata;
             ui.horizontal_top(|ui| {
                 ui.allocate_ui_with_layout(egui::vec2(360.0, h), egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.set_width(360.0);
-                    egui::ScrollArea::vertical().id_salt("im-kiri").max_height(h).auto_shrink([false, false]).show(ui, |ui| self.im_kiri(ui));
+                    egui::ScrollArea::vertical().id_salt(("im-kiri", strata)).max_height(h).auto_shrink([false, false]).show(ui, |ui| if strata { self.sl_kiri(ui) } else { self.im_kiri(ui) });
                 });
                 ui.separator();
                 ui.allocate_ui_with_layout(egui::vec2(350.0, h), egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.set_width(350.0);
-                    egui::ScrollArea::vertical().id_salt("im-kanan").max_height(h).auto_shrink([false, false]).show(ui, |ui| self.im_kanan(ui));
+                    egui::ScrollArea::vertical().id_salt(("im-kanan", strata)).max_height(h).auto_shrink([false, false]).show(ui, |ui| if strata { self.sl_kanan(ui) } else { self.im_kanan(ui) });
                 });
             });
-            ui.separator();
-            ui.small(self.im_perintah());
+            if !strata {
+                ui.separator();
+                ui.small(self.im_perintah());
+            }
         });
+        if !self.im.buka {
+            buka = false;
+        }
         if !buka {
             if self.im.mode == Some(ModeIm::Digit) {
                 self.im_simpan_digit(false);
@@ -1688,7 +1735,8 @@ impl App {
 
     /// `gambarSeksi`: jejak solid, interval flag / halo, kontak, string, digit berjalan
     pub(crate) fn im_overlay(&mut self, p: &egui::Painter, q: &Sayatan, g: &Kumpulan, pt: &dyn Fn([f64; 2]) -> Pos2, hover: Option<Pos2>) {
-        if self.im.data.doms.is_empty() && self.im.mode.is_none() {
+        self.sl_overlay(p, q, pt);
+        if (self.im.data.doms.is_empty() && self.im.mode.is_none()) || (self.im.buka && self.im.strata) {
             return;
         }
         let dt = &self.im.data;

@@ -162,6 +162,15 @@ impl App {
                 d.lain.shift_remove("implisit");
             }
         }
+        // blok `strata` (Stratified / Laterit)
+        match self.sl_json() {
+            Some(j) => {
+                d.lain.insert("strata".into(), j);
+            }
+            None => {
+                d.lain.shift_remove("strata");
+            }
+        }
         d.json().unwrap_or(serde_json::Value::Null)
     }
 

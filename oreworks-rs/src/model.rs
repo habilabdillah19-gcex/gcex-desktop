@@ -84,6 +84,10 @@ pub enum ImTanda {
     Dom(i64),
     Union(i64),
     Semua,
+    /// solid lapisan ke-n (mode Stratified / Laterit)
+    Lapis(usize),
+    /// permukaan atap batuan dasar (mode Stratified / Laterit)
+    Atap,
 }
 
 #[derive(Debug, Clone)]

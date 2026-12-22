@@ -23,6 +23,7 @@ mod ui_penampang;
 mod ui_plan;
 mod ui_pemodelan;
 mod ui_implisit;
+mod ui_strata;
 mod ui_studio;
 mod ui_struktur;
 mod ui_pemetaan;

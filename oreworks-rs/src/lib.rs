@@ -66,6 +66,7 @@ pub mod pemodelan;
 pub mod csg;
 pub mod implisit;
 pub mod implisit_mesin;
+pub mod strata;
 pub mod peta_level;
 
 /// `(+v).toLocaleString('id-ID', {maximumFractionDigits: d})`: ribuan ".", desimal ",", nol di belakang dibuang
