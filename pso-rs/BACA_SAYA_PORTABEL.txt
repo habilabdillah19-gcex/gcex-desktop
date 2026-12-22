@@ -1,0 +1,34 @@
+Pit Shell Optimization NATIVE (PROTOTIPE, Rust)
+===============================================
+
+Dua cara memakai (isinya sama, pilih salah satu):
+  A. Portabel (ZIP): ekstrak ke folder yang boleh Anda tulisi, klik dua kali pso.exe. Tidak ada yang dipasang.
+  B. Installer (Pit-Shell-Optimization-Native-Setup-*.exe): memasang PER PENGGUNA ke
+     %LOCALAPPDATA%\Programs\Pit Shell Optimization Native. TIDAK perlu hak administrator, tidak perlu internet.
+
+Bila Windows SmartScreen bertanya "Windows protected your PC": klik "More info" -> "Run anyway"
+(exe belum ditandatangani sertifikat penerbit).
+
+Lisensi
+-------
+Saat pertama dibuka: setujui Syarat Penggunaan, lalu aktivasi lisensi GC-Ex (sama dengan versi Electron).
+Kirim ID KOMPUTER yang tampil ke penerbit GC-Ex, lalu tempel kunci (GCEX1....) atau buka file .gcexlic.
+Kunci harus mencakup Pit Shell Optimization (atau "semua aplikasi"). Bila salah satu aplikasi GC-Ex di komputer ini
+sudah diaktifkan dengan kunci tersebut, versi native langsung terbuka (berkas %APPDATA%\GC-Ex Lisensi\lisensi.json dipakai bersama).
+Info / ganti / hapus lisensi: menu Bantuan > Lisensi GC-Ex.
+
+Panduan
+-------
+PANDUAN_PENGGUNAAN.md di folder ini (juga di aplikasi: Bantuan > Panduan pengguna, atau tekan F1).
+
+Status
+------
+Versi native (Rust + egui + wgpu) dari Pit Shell Optimization. Aplikasi resmi tetap Pit Shell Optimization versi
+Electron (Pit-Shell-Optimization-Setup-*.exe) di Release yang sama. Mesin optimasi, NPV, format proyek .owproj,
+impor/ekspor STR/DTM/.mdl diuji IDENTIK dengan versi HTML (cargo test, data sintetis). Berkas .owproj dapat
+dipertukarkan dua arah dengan versi Electron.
+
+Bila aplikasi berhenti mendadak, catatan galat ditulis ke pso_galat.txt di samping exe; kirimkan ke admin.
+Persyaratan: Windows 10/11 64-bit dengan driver grafis DirectX 12 / Vulkan.
+
+Font: IBM Plex / DejaVu bawaan egui (lisensi bebas, lihat LISENSI_PIHAK_KETIGA.txt).

@@ -43,7 +43,8 @@
 - Isi Release: 6 installer terpisah (GC-Ex Block Model, GC-Ex Drillhole, DB-Ex, Ore Works, Pit Studio, Pit Shell Optimization — tidak dibundel, masing-masing pada versinya sendiri) + `DB-Ex-Qt-Setup` (DB-Ex versi Qt, versi = builder-core.json; satu-satunya yang memuat Singkapan / Borang / QAQC), `_1_Dokumen.zip`,
   `_2_Data-Latihan.zip`, `_3_Lisensi-dan-Tentang.zip`, `_CATATAN_RILIS.md` (commit sejak rilis sebelumnya), `SHA256SUMS.txt`,
   plus kode sumber otomatis dari tag. File baru yang perlu ikut rilis didaftarkan di `tools/rilis/kemas_rilis.py`.
-- Lokasi: tutorial & data simulasi GC-Ex di `docs/tutorial-gcex/`, DB-Ex di `docs/tutorial-core/`, Pit Studio di `docs/tutorial-ps/`, panduan di `docs/`,
+- **Native (prototipe):** bila CI berhasil, Release juga memuat `Pit-Shell-Optimization-Native-Portabel-<v>.zip` + `Pit-Shell-Optimization-Native-Setup-<v>.exe` (Rust, `pso-rs/`, versi `pso-rs/pso-app/Cargo.toml`; langkah "Pit Shell Optimization native" di CI, `kemas_rilis.py` bagian 5). Tidak menaikkan versi aplikasi Electron mana pun.
+- Lokasi: tutorial & data simulasi GC-Ex di `docs/tutorial-gcex/`, DB-Ex di `docs/tutorial-core/`, Pit Studio di `docs/tutorial-ps/`, Tentang / About Pit Shell Optimization di `docs/tutorial-pso/` (`python docs/tutorial-pso/src/tentang/bangun_tentang_pso.py`), panduan di `docs/`,
   lisensi & syarat di `legal/`, alat lisensi admin di `tools/lisensi/`.
 
 ## Uji regresi di CI (pemilik, 5 Des 2026 — ATURAN, berlaku untuk SEMUA aplikasi)
@@ -56,9 +57,10 @@
   **LULUS pada versi baru** (laporkan keduanya). **Setiap fitur baru** menambah kasus untuk fitur itu.
 - Uji yang ada: backend Python (`backend/ci_test.py`), DB-Ex Qt (pytest-qt), penampil Qt (`uji-qt.yml`),
   Ore Works (`tools/uji/uji_regresi_ow.py`, contoh pola), Pit Shell Optimization (`tools/uji/uji_regresi_pso.py`: cap versi, halaman
-  aplikasi, lalu menjalankan skrip uji `prototipe-pso/uji_*.py` (termasuk `uji_demo.py` Demo terpandu dan `uji_wilayah_digitasi.py`) pada `app-pso/index.html`; kasus baru ditambahkan di skrip itu; `--cepat`), Pit Studio (`tools/uji/uji_regresi_ps.py`, 24 kasus; `--cepat` melewati
+  aplikasi, lalu menjalankan skrip uji `prototipe-pso/uji_*.py` (termasuk `uji_demo.py` Demo terpandu dan `uji_wilayah_digitasi.py`) pada `app-pso/index.html`; kasus baru ditambahkan di skrip itu; `--cepat`), Pit Studio (`tools/uji/uji_regresi_ps.py`, 30 kasus; `--cepat` melewati
   jadwal otomatis ±2,5 menit), Block Model (`tools/uji/uji_regresi_bm.py`, 6 kasus: cap versi, data latihan, impor CSV
   sintetis, bearing 120, grid kubus 3D, simpan → buka project identik; viewer `#vsrc` baru aktif sesudah impor),
+  Pit Shell Optimization NATIVE (`tools/uji/uji_regresi_pso_native.py`: versi, berkas paket, setiap `cargo test` LULUS / GAGAL, paritas HTML vs native pada studi kasus sama; `--cepat` melewati paritas; GAGAL = paket native tidak terbit),
   Drillhole (`tools/uji/uji_regresi_dh.py`, 4 kasus: cap versi, impor collar/survey/assay sintetis, desurvey tegak & miring,
   simpan → buka project identik). Belum punya: DB-Ex (HTML) —
   sesi yang berikutnya mengubah aplikasi tersebut membuat skrip regresinya (kasus dasar: terbuka tanpa galat, impor data

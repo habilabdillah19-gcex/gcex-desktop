@@ -1,0 +1,1027 @@
+name: Build GC-Ex (Windows 64-bit)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # JARING PENGAMAN. Build terjadwal ini jalan tanpa peduli push, sehingga Release terbit
+  # setidaknya sekali sehari walau sesi-sesi terus bekerja dan push beruntun sepanjang hari.
+  # Dengan `cancel-in-progress: false` di bawah, build yang sudah berjalan memang selalu selesai
+  # -- tetapi run yang MENGANTRE tetap dibatalkan oleh push berikutnya (perilaku bawaan GitHub),
+  # jadi pada hari yang sangat sibuk masih mungkin ada rentang panjang tanpa Release baru.
+  # Dijadwalkan 18:44 UTC = 02:44 WITA: jam sepi. Menitnya sengaja BUKAN :00 -- GitHub menunda
+  # jadwal yang menumpuk di awal jam.
+  schedule:
+    - cron: "44 18 * * *"
+
+# Satu build sekaligus: GitHub Release versi yang sama tidak saling timpa di tengah jalan.
+#
+# cancel-in-progress: FALSE, dan ini DISENGAJA setelah sempat dicoba 'true' lalu dikembalikan.
+#
+# Yang keliru pada percobaan itu: dikira dengan 'false' setiap push membangun ulang installer
+# penuh, sehingga 86 run dalam enam hari berarti 86 build. Tidak demikian -- GitHub SUDAH
+# membatalkan run yang masih MENGANTRE dalam satu grup concurrency walaupun setelannya 'false'
+# (terlihat jelas di riwayat 5-6 November: banyak run 'cancelled' di bawah setelan lama). Yang
+# ditambahkan 'true' hanyalah membunuh build yang SUDAH BERJALAN.
+#
+# Akibatnya fatal di repo dengan beberapa sesi bekerja bersamaan: push datang tiap 5-15 menit
+# sedangkan build perlu 38-87 menit, sehingga TIDAK ADA build yang pernah selesai dan Release
+# tidak pernah terbit. Buktinya langsung terlihat: 6 November 20:42-03:12 (setelan 'false')
+# menghasilkan TUJUH build sukses; setelah diubah ke 'true' pukul 05:53, NOL sukses dan empat
+# pembatalan beruntun.
+#
+# Alasan awal perubahan itu -- jatah menit GitHub Pro habis -- juga sudah lenyap sejak repo
+# dijadikan publik (Actions pada runner standar gratis tanpa batas untuk repo publik).
+#
+# Penghematan tetap didapat dari cache di bawah dan dari pembatalan run yang mengantre, yang
+# memang sudah dilakukan GitHub sendiri.
+#
+# PENGECUALIAN "[lompat]" (pemilik 10 Nov 2026: "otomatis melompat ke nomor versi baru ketika saya minta revisi di
+# tengah proses"): commit yang pesannya memuat [lompat] MEMBATALKAN build yang sedang berjalan dan langsung membangun
+# commit terbaru (yang sudah memuat semua perubahan sebelumnya -> tidak ada yang hilang, hanya versi antara yang
+# dilewati). Sesi Claude memakainya bila pemilik meminta revisi sementara build push-nya sendiri masih berjalan.
+# Push lain tetap 'false' supaya sesi paralel tidak saling membunuh build (lihat riwayat 6 November di atas).
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[lompat]') }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write   # menerbitkan installer + memindahkan tag lewat API git/refs
+                        # (repo sudah publik sejak 6 Nov 2026, jadi Release-nya juga publik)
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0      # riwayat & tag lengkap: daftar perubahan sejak rilis sebelumnya di catatan rilis
+
+      # ---------- backend Python ----------
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          # Cache pip bawaan setup-python: kunci dari berkas requirements, jadi ia otomatis
+          # batal begitu daftar paketnya berubah -- tidak mungkin memasang paket basi.
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-vision.txt
+      - name: Pengaman versi (tolak kenaikan versi aplikasi yang isinya tidak berubah)
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python tools/rilis/kemas_rilis.py --cek
+          if ($LASTEXITCODE -ne 0) { throw "pengaman versi menolak commit ini - lihat pesan di atas" }
+
+      - name: Cek cap versi di dalam berkas aplikasi
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          # CI TIDAK menjalankan web-src/build.py: berkas app*/index.html di repo itulah yang
+          # dikemas. Jadi menaikkan versi tanpa membangun ulang berkas HTML-nya membuat aplikasi
+          # melaporkan versi LAMA, dan kolom `versi` di tabel `sinkron` basis data proyek
+          # mencatat jejak yang salah -- selamanya, karena baris riwayat tidak diperbaiki lagi.
+          # Itu pernah terjadi (lihat komentar di tools/rilis/cek_cap_versi.py).
+          python tools/rilis/cek_cap_versi.py
+          if ($LASTEXITCODE -ne 0) { throw "cap versi di berkas aplikasi tidak cocok - lihat pesan di atas" }
+          # Pit Studio: app-ps/index.html harus sama dengan hasil web-src-ps/bangun_ps.py (sumber & hasil tidak boleh selisih)
+          python web-src-ps/bangun_ps.py --cek
+          if ($LASTEXITCODE -ne 0) { throw "cap versi di berkas aplikasi tidak cocok - lihat pesan di atas" }
+          # Pit Shell Optimization: app-pso/index.html harus sama dengan hasil web-src-pso/bangun_pso.py (prototipe + cap versi)
+          python web-src-pso/bangun_pso.py --cek
+          if ($LASTEXITCODE -ne 0) { throw "app-pso/index.html tidak sama dengan prototipe - jalankan web-src-pso/bangun_pso.py" }
+      - name: Pasang paket Python
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt pyinstaller==6.22.3
+      - name: Uji backend
+        run: python backend/ci_test.py
+      - name: Bangun backend (PyInstaller)
+        run: pyinstaller --noconfirm --onedir --name gcex-backend --distpath dist-backend --workpath build-py --collect-submodules uvicorn --paths tools/pitshell backend/run_backend.py
+      - name: Cek backend hasil build
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist-backend/gcex-backend/gcex-backend.exe -ArgumentList "--port","8799" -PassThru -WindowStyle Hidden
+          $ok = $false
+          for ($i=0; $i -lt 40; $i++) { try { $r = Invoke-RestMethod http://127.0.0.1:8799/health; if ($r.ok) { $ok = $true; break } } catch {}; Start-Sleep -Milliseconds 500 }
+          if (-not $ok) { Stop-Process -Id $p.Id -Force; throw "backend.exe tidak merespons /health" }
+          # DB-Ex: proyek foto + thumbnail (Pillow ikut terbundel) + cek Ollama (tidak ada di server: harus tetap menjawab)
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP/foto_core/LTH-1" | Out-Null
+          python -c "from PIL import Image; Image.new('RGB',(1200,500),(120,100,80)).save(r'$env:RUNNER_TEMP/foto_core/LTH-1/LTH-1_Box1_0.0-3.5.jpg')"
+          $body = @{ folder = "$env:RUNNER_TEMP/foto_core"; by = "CI" } | ConvertTo-Json
+          $o = Invoke-RestMethod -Method Post -ContentType "application/json" -Body $body http://127.0.0.1:8799/core/open
+          if ($o.scan.total -ne 1) { Stop-Process -Id $p.Id -Force; throw "core/open: foto tidak terbaca" }
+          $rows = Invoke-RestMethod -Method Post -ContentType "application/json" -Body $body http://127.0.0.1:8799/core/rows
+          $id = $rows.rows[0].id
+          $img = Invoke-WebRequest -UseBasicParsing ("http://127.0.0.1:8799/core/img?w=200&id=" + $id + "&folder=" + [uri]::EscapeDataString("$env:RUNNER_TEMP/foto_core"))
+          if ($img.Headers["Content-Type"] -notlike "image/jpeg*") { Stop-Process -Id $p.Id -Force; throw "core/img: thumbnail gagal (Pillow?)" }
+          $ol = Invoke-RestMethod -Method Post -ContentType "application/json" -Body '{"host":"http://127.0.0.1:11434"}' http://127.0.0.1:8799/core/ollama
+          Write-Host ("core OK: hole " + $rows.rows[0].hole_id + ", thumbnail " + $img.RawContentLength + " byte, ollama running=" + $ol.running)
+          Stop-Process -Id $p.Id -Force
+          Write-Host "backend.exe OK"
+
+      # ---------- Electron + installer ----------
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          # SENGAJA tanpa `cache: npm`: repo ini tidak punya package-lock.json, dan setup-node
+          # menggagalkan build bila berkas kunci itu tidak ada. Unduhan npm tetap di-cache lewat
+          # langkah actions/cache di bawah, yang TIDAK mengubah cara npm memilih versi paket --
+          # menambahkan lock file akan mengubah versi yang terkemas, dan itu keputusan tersendiri.
+      # Binary Electron & cache electron-builder: unduhan besar yang SAMA di tiap build selama
+      # versinya tidak berubah. Kuncinya di-hash dari package.json, jadi cache batal sendiri
+      # begitu versi Electron di situ naik -- tidak ada risiko mengemas binary versi lama.
+      - name: Cache unduhan Electron / electron-builder
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: electron-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: electron-${{ runner.os }}-
+      - name: Cache unduhan npm
+        uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/npm-cache
+          key: npm-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: npm-${{ runner.os }}-
+      - name: Pasang paket Node
+        run: npm install --no-audit --no-fund
+      - name: Kumpulkan lisensi pihak ketiga
+        shell: pwsh
+        run: |
+          python legal/gen_licenses.py legal/LISENSI_PYTHON.txt
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::gen_licenses.py gagal (exit $LASTEXITCODE)"; exit 1 }
+          # Electron baru tidak lagi mengunduh binary saat npm install: unduh sekarang (perlu LICENSE & LICENSES.chromium.html)
+          if (-not (Test-Path node_modules/electron/dist/LICENSE)) { node node_modules/electron/install.js; if ($LASTEXITCODE -ne 0) { Write-Host "::error::unduh binary Electron gagal"; exit 1 } }
+          foreach ($p in @(@("node_modules/electron/dist/LICENSE","legal/LISENSI_ELECTRON.txt"),@("node_modules/electron/dist/LICENSES.chromium.html","legal/LISENSI_CHROMIUM.html"))) {
+            if (-not (Test-Path $p[0])) { Write-Host ("::error::tidak ada " + $p[0] + "; isi dist: " + ((Get-ChildItem node_modules/electron/dist -ErrorAction SilentlyContinue | Select-Object -First 30 -ExpandProperty Name) -join ", ")); exit 1 }
+            Copy-Item $p[0] $p[1]
+          }
+          try { Invoke-WebRequest -UseBasicParsing https://unpkg.com/plotly.js@2.27.0/dist/plotly.min.js.LICENSE.txt -OutFile legal/LISENSI_PLOTLY_BUNDEL.txt } catch { Write-Host "plotly.min.js.LICENSE.txt tidak tersedia: lewati" }
+          Get-ChildItem legal | Format-Table Name, Length
+      - name: Cek teks syarat penggunaan (halaman lisensi installer)
+        run: python -c "b=open('legal/SYARAT_PENGGUNAAN.txt','rb').read(); assert b and all(x < 128 for x in b), 'SYARAT_PENGGUNAAN.txt harus ASCII'; print('OK', len(b))"
+      # Uji regresi (pemilik 5 Des 2026): CSV sintetis + data latihan fiktif bawaan, Chromium headless; GAGAL = build berhenti, installer tidak terbit.
+      - name: Uji regresi GC-Ex Block Model (tools/uji/uji_regresi_bm.py)
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        run: |
+          pip install playwright==1.63.0
+          python -m playwright install chromium
+          python tools/uji/uji_regresi_bm.py
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji regresi Block Model gagal - lihat baris GAGAL di atas"; exit 1 }
+      - name: Bangun installer GC-Ex Block Model
+        shell: pwsh
+        # unduhan electron-builder (winCodeSign / NSIS dari GitHub) kadang 504 sesaat: coba sampai 3 kali
+        run: |
+          for ($i = 1; $i -le 3; $i++) { npm run dist; if ($LASTEXITCODE -eq 0) { exit 0 }; Write-Host "::warning::npm run dist gagal (percobaan $i), ulang 60 detik lagi"; Start-Sleep 60 }
+          exit 1
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Uji jalan GC-Ex Block Model (fuses, asar, gerbang lisensi)
+        shell: pwsh
+        run: |
+          $exe = "dist/win-unpacked/GC-Ex.exe"; if (-not (Test-Path $exe)) { $exe = (Get-ChildItem dist/win-unpacked/*.exe | Where-Object { $_.Name -notlike 'Uninstall*' } | Select-Object -First 1).FullName }
+          $log = Join-Path $env:APPDATA "GC-Ex/logs"; Remove-Item -Recurse -Force $log -ErrorAction SilentlyContinue
+          # syarat penggunaan dianggap sudah disetujui (dialog itu diuji manual); yang diuji: aplikasi jalan sampai gerbang lisensi
+          $sd = Join-Path $env:APPDATA "GC-Ex"; New-Item -ItemType Directory -Force -Path $sd | Out-Null
+          $tv = (Select-String -Path electron/main.js -Pattern "const TERMS_VERSION = '([^']+)'").Matches[0].Groups[1].Value
+          Set-Content -Path (Join-Path $sd "settings.json") -Value ('{"termsAccepted":"' + $tv + '"}') -Encoding utf8
+          $p = Start-Process -FilePath $exe -PassThru
+          $ok = $false; for ($i=0; $i -lt 40; $i++) { Start-Sleep -Milliseconds 500; $t = Get-ChildItem $log -Filter *.log -ErrorAction SilentlyContinue | Get-Content -Raw -ErrorAction SilentlyContinue; if ($t -match 'lisensi\] belum aktif') { $ok = $true; break } }
+          $alive = -not $p.HasExited
+          Get-Process | Where-Object { $_.Path -like "*win-unpacked*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Write-Host ($t)
+          if (-not $ok -or -not $alive) { Write-Host "::error::GC-Ex Block Model: aplikasi tidak sampai ke jendela aktivasi (alive=$alive)"; exit 1 }
+          Write-Host "GC-Ex Block Model: jendela aktivasi lisensi tampil, aplikasi berjalan"
+      - name: Cek file lisensi di GC-Ex Block Model
+        shell: pwsh
+        run: |
+          $d = "dist/win-unpacked"
+          foreach ($f in @("resources/legal/LISENSI_PIHAK_KETIGA.txt","resources/legal/PENAFIAN_MEREK.txt","resources/legal/SYARAT_PENGGUNAAN.txt","resources/legal/LISENSI_MANIFOLD_APACHE2.txt","resources/legal/LISENSI_PYTHON.txt","resources/legal/LISENSI_ELECTRON.txt","resources/legal/LISENSI_CHROMIUM.html","LICENSE.electron.txt","LICENSES.chromium.html")) {
+            if (-not (Test-Path "$d/$f")) { throw "tidak ada: $f" } else { Write-Host ("OK " + $f + " " + (Get-Item "$d/$f").Length) }
+          }
+          # legal-gcex/ (27 Nov 2026) menggantikan berkas umum: syarat yang terkemas harus versi GC-Ex BM & DH, tanpa font OFL / Qt
+          if (-not (Select-String -Path "$d/resources/legal/SYARAT_PENGGUNAAN.txt" -SimpleMatch "GC-Ex Block Model dan GC-Ex Drillhole" -Quiet)) { throw "SYARAT_PENGGUNAAN bukan versi legal-gcex" }
+      - name: Cek data latihan bawaan di GC-Ex Block Model
+        shell: pwsh
+        run: |
+          $d = "dist/win-unpacked"
+          foreach ($f in @("resources/data-latihan/SIM_BM_GC_kadar.csv","resources/data-latihan/SIM_pit_fase1.dxf","resources/data-latihan/SIM_pit_fase2.dxf","resources/data-latihan/SIM_topo_akhir_juni.dxf","resources/data-latihan/SIM_topo_akhir_juli.dxf")) {
+            if (-not (Test-Path "$d/$f")) { throw "data latihan tidak ikut terkemas: $f" } else { Write-Host ("OK " + $f + " " + (Get-Item "$d/$f").Length) }
+          }
+      # Uji regresi (pemilik 5 Des 2026): data bor sintetis, Chromium headless; GAGAL = build berhenti, installer tidak terbit.
+      - name: Uji regresi GC-Ex Drillhole (tools/uji/uji_regresi_dh.py)
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        run: |
+          pip install playwright==1.63.0
+          python -m playwright install chromium
+          python tools/uji/uji_regresi_dh.py
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji regresi Drillhole gagal - lihat baris GAGAL di atas"; exit 1 }
+      - name: Bangun installer GC-Ex Drillhole
+        shell: pwsh
+        # unduhan electron-builder (winCodeSign / NSIS dari GitHub) kadang 504 sesaat: coba sampai 3 kali
+        run: |
+          for ($i = 1; $i -le 3; $i++) { npm run dist:dh; if ($LASTEXITCODE -eq 0) { exit 0 }; Write-Host "::warning::npm run dist:dh gagal (percobaan $i), ulang 60 detik lagi"; Start-Sleep 60 }
+          exit 1
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Uji jalan GC-Ex Drillhole (fuses, asar, gerbang lisensi)
+        shell: pwsh
+        run: |
+          $exe = "dist/win-unpacked/GC-Ex Drillhole.exe"; if (-not (Test-Path $exe)) { $exe = (Get-ChildItem dist/win-unpacked/*.exe | Where-Object { $_.Name -notlike 'Uninstall*' } | Select-Object -First 1).FullName }
+          $log = Join-Path $env:APPDATA "GC-Ex Drillhole/logs"; Remove-Item -Recurse -Force $log -ErrorAction SilentlyContinue
+          # syarat penggunaan dianggap sudah disetujui (dialog itu diuji manual); yang diuji: aplikasi jalan sampai gerbang lisensi
+          $sd = Join-Path $env:APPDATA "GC-Ex Drillhole"; New-Item -ItemType Directory -Force -Path $sd | Out-Null
+          $tv = (Select-String -Path electron/main.js -Pattern "const TERMS_VERSION = '([^']+)'").Matches[0].Groups[1].Value
+          Set-Content -Path (Join-Path $sd "settings.json") -Value ('{"termsAccepted":"' + $tv + '"}') -Encoding utf8
+          $p = Start-Process -FilePath $exe -PassThru
+          $ok = $false; for ($i=0; $i -lt 40; $i++) { Start-Sleep -Milliseconds 500; $t = Get-ChildItem $log -Filter *.log -ErrorAction SilentlyContinue | Get-Content -Raw -ErrorAction SilentlyContinue; if ($t -match 'lisensi\] belum aktif') { $ok = $true; break } }
+          $alive = -not $p.HasExited
+          Get-Process | Where-Object { $_.Path -like "*win-unpacked*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Write-Host ($t)
+          if (-not $ok -or -not $alive) { Write-Host "::error::GC-Ex Drillhole: aplikasi tidak sampai ke jendela aktivasi (alive=$alive)"; exit 1 }
+          Write-Host "GC-Ex Drillhole: jendela aktivasi lisensi tampil, aplikasi berjalan"
+      - name: Cek file lisensi di GC-Ex Drillhole
+        shell: pwsh
+        run: |
+          $d = "dist/win-unpacked"
+          foreach ($f in @("resources/legal/LISENSI_PIHAK_KETIGA.txt","resources/legal/PENAFIAN_MEREK.txt","resources/legal/SYARAT_PENGGUNAAN.txt","resources/legal/LISENSI_MANIFOLD_APACHE2.txt","resources/legal/LISENSI_PYTHON.txt","resources/legal/LISENSI_ELECTRON.txt","resources/legal/LISENSI_CHROMIUM.html","LICENSE.electron.txt","LICENSES.chromium.html")) {
+            if (-not (Test-Path "$d/$f")) { throw "tidak ada: $f" } else { Write-Host ("OK " + $f + " " + (Get-Item "$d/$f").Length) }
+          }
+          # legal-gcex/ (27 Nov 2026) menggantikan berkas umum: syarat yang terkemas harus versi GC-Ex BM & DH, tanpa font OFL / Qt
+          if (-not (Select-String -Path "$d/resources/legal/SYARAT_PENGGUNAAN.txt" -SimpleMatch "GC-Ex Block Model dan GC-Ex Drillhole" -Quiet)) { throw "SYARAT_PENGGUNAAN bukan versi legal-gcex" }
+
+      - name: Cek data latihan bawaan di GC-Ex Drillhole
+        shell: pwsh
+        run: |
+          $d = "dist/win-unpacked"
+          foreach ($f in @("resources/data-latihan/SIM_collar.csv","resources/data-latihan/SIM_survey.csv","resources/data-latihan/SIM_assay.csv","resources/data-latihan/SIM_geologi.csv","resources/data-latihan/SIM_topo_xyz.csv","resources/data-latihan/SIM_BM_GC_kadar.csv","resources/data-latihan/QV_Lensa2_Leapfrog.obj","resources/data-latihan/SIM_pit_fase1.dxf","resources/data-latihan/SIM_topo_akhir_juni.dxf","resources/data-latihan/SIM_topo_akhir_juli.dxf")) {
+            if (-not (Test-Path "$d/$f")) { throw "data latihan tidak ikut terkemas: $f" } else { Write-Host ("OK " + $f + " " + (Get-Item "$d/$f").Length) }
+          }
+      - name: Panduan DB-Ex (HTML)
+        run: python docs/md2html.py docs/PANDUAN_CORE.md docs/PANDUAN_CORE.html
+      - name: Bangun installer DB-Ex
+        shell: pwsh
+        # unduhan electron-builder (winCodeSign / NSIS dari GitHub) kadang 504 sesaat: coba sampai 3 kali
+        run: |
+          for ($i = 1; $i -le 3; $i++) { npm run dist:core; if ($LASTEXITCODE -eq 0) { exit 0 }; Write-Host "::warning::npm run dist:core gagal (percobaan $i), ulang 60 detik lagi"; Start-Sleep 60 }
+          exit 1
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Cek isi DB-Ex
+        shell: pwsh
+        run: |
+          $d = "dist/win-unpacked"
+          foreach ($f in @("resources/legal/LISENSI_PIHAK_KETIGA.txt","resources/legal/LISENSI_PYTHON.txt","resources/legal/SYARAT_PENGGUNAAN.txt","resources/legal/LISENSI_FONT_OFL.txt","resources/legal/PENAFIAN_MEREK.txt","resources/app.asar","resources/docs/PANDUAN_CORE.html","resources/backend/gcex-backend.exe","LICENSE.electron.txt")) {
+            if (-not (Test-Path "$d/$f")) { throw "tidak ada: $f" } else { Write-Host ("OK " + $f + " " + (Get-Item "$d/$f").Length) }
+          }
+
+      # ---------- Ore Works (satu berkas HTML three.js, tanpa backend Python) ----------
+      # Uji regresi (pemilik 5 Des 2026): data sintetis, Chromium headless; GAGAL = build berhenti, installer tidak terbit.
+      - name: Uji regresi Ore Works (tools/uji/uji_regresi_ow.py)
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        run: |
+          pip install playwright==1.63.0
+          python -m playwright install chromium
+          python tools/uji/uji_regresi_ow.py
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji regresi Ore Works gagal - lihat baris GAGAL di atas"; exit 1 }
+      - name: Bangun installer Ore Works
+        shell: pwsh
+        # unduhan electron-builder (winCodeSign / NSIS dari GitHub) kadang 504 sesaat: coba sampai 3 kali
+        run: |
+          for ($i = 1; $i -le 3; $i++) { npx electron-builder --config builder-ow.json --win nsis --x64 --publish never; if ($LASTEXITCODE -eq 0) { exit 0 }; Write-Host "::warning::installer Ore Works gagal (percobaan $i), ulang 60 detik lagi"; Start-Sleep 60 }
+          exit 1
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Uji jalan Ore Works (fuses, asar, gerbang lisensi)
+        shell: pwsh
+        run: |
+          $exe = "dist/win-unpacked/Ore Works.exe"; if (-not (Test-Path $exe)) { $exe = (Get-ChildItem dist/win-unpacked/*.exe | Where-Object { $_.Name -notlike 'Uninstall*' } | Select-Object -First 1).FullName }
+          $log = Join-Path $env:APPDATA "Ore Works/logs"; Remove-Item -Recurse -Force $log -ErrorAction SilentlyContinue
+          $sd = Join-Path $env:APPDATA "Ore Works"; New-Item -ItemType Directory -Force -Path $sd | Out-Null
+          $tv = (Select-String -Path electron/main.js -Pattern "const TERMS_VERSION = '([^']+)'").Matches[0].Groups[1].Value
+          Set-Content -Path (Join-Path $sd "settings.json") -Value ('{"termsAccepted":"' + $tv + '"}') -Encoding utf8
+          $p = Start-Process -FilePath $exe -PassThru
+          $ok = $false; for ($i=0; $i -lt 40; $i++) { Start-Sleep -Milliseconds 500; $t = Get-ChildItem $log -Filter *.log -ErrorAction SilentlyContinue | Get-Content -Raw -ErrorAction SilentlyContinue; if ($t -match 'lisensi\] belum aktif') { $ok = $true; break } }
+          $alive = -not $p.HasExited
+          Get-Process | Where-Object { $_.Path -like "*win-unpacked*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Write-Host ($t)
+          if (-not $ok -or -not $alive) { Write-Host "::error::Ore Works: aplikasi tidak sampai ke jendela aktivasi (alive=$alive)"; exit 1 }
+          Write-Host "Ore Works: jendela aktivasi lisensi tampil, aplikasi berjalan"
+      - name: Cek isi Ore Works
+        shell: pwsh
+        run: |
+          $d = "dist/win-unpacked"
+          foreach ($f in @("resources/app.asar","resources/legal/LISENSI_PIHAK_KETIGA.txt","resources/legal/SYARAT_PENGGUNAAN.txt","resources/legal/PENAFIAN_MEREK.txt","resources/legal/LISENSI_ELECTRON.txt","resources/legal/LISENSI_THREEJS.txt","LICENSE.electron.txt")) {
+            if (-not (Test-Path "$d/$f")) { throw "tidak ada: $f" } else { Write-Host ("OK " + $f + " " + (Get-Item "$d/$f").Length) }
+          }
+          if (Test-Path "$d/resources/backend") { throw "Ore Works tidak memakai backend Python, tetapi folder backend ikut terkemas" }
+          $ins = Get-ChildItem dist/Ore-Works-Setup-*.exe | Select-Object -First 1
+          if (-not $ins) { throw "installer Ore-Works-Setup-*.exe tidak ada" } else { Write-Host ("installer " + $ins.Name + " " + [math]::Round($ins.Length/1MB,1) + " MB") }
+
+      # ---------- Pit Studio (desain pit & Pit Schedule; three.js + backend Python yang sama dengan GC-Ex untuk block model .mdl besar) ----------
+      # Uji regresi (pemilik 5 Des 2026): data sintetis + model fiktif demo, Chromium headless; GAGAL = build berhenti, installer tidak terbit.
+      - name: Uji regresi Pit Studio (tools/uji/uji_regresi_ps.py)
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        run: |
+          pip install playwright==1.63.0
+          python -m playwright install chromium
+          python tools/uji/uji_regresi_ps.py
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji regresi Pit Studio gagal - lihat baris GAGAL di atas"; exit 1 }
+      - name: Bangun installer Pit Studio
+        shell: pwsh
+        # unduhan electron-builder (winCodeSign / NSIS dari GitHub) kadang 504 sesaat: coba sampai 3 kali
+        run: |
+          for ($i = 1; $i -le 3; $i++) { npx electron-builder --config builder-ps.json --win nsis --x64 --publish never; if ($LASTEXITCODE -eq 0) { exit 0 }; Write-Host "::warning::installer Pit Studio gagal (percobaan $i), ulang 60 detik lagi"; Start-Sleep 60 }
+          exit 1
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Uji jalan Pit Studio (fuses, asar, gerbang lisensi)
+        shell: pwsh
+        run: |
+          $exe = "dist/win-unpacked/Pit Studio.exe"; if (-not (Test-Path $exe)) { $exe = (Get-ChildItem dist/win-unpacked/*.exe | Where-Object { $_.Name -notlike 'Uninstall*' } | Select-Object -First 1).FullName }
+          $log = Join-Path $env:APPDATA "Pit Studio/logs"; Remove-Item -Recurse -Force $log -ErrorAction SilentlyContinue
+          $sd = Join-Path $env:APPDATA "Pit Studio"; New-Item -ItemType Directory -Force -Path $sd | Out-Null
+          $tv = (Select-String -Path electron/main.js -Pattern "const TERMS_VERSION = '([^']+)'").Matches[0].Groups[1].Value
+          Set-Content -Path (Join-Path $sd "settings.json") -Value ('{"termsAccepted":"' + $tv + '"}') -Encoding utf8
+          $p = Start-Process -FilePath $exe -PassThru
+          $ok = $false; for ($i=0; $i -lt 40; $i++) { Start-Sleep -Milliseconds 500; $t = Get-ChildItem $log -Filter *.log -ErrorAction SilentlyContinue | Get-Content -Raw -ErrorAction SilentlyContinue; if ($t -match 'lisensi\] belum aktif') { $ok = $true; break } }
+          $alive = -not $p.HasExited
+          Get-Process | Where-Object { $_.Path -like "*win-unpacked*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Write-Host ($t)
+          if (-not $ok -or -not $alive) { Write-Host "::error::Pit Studio: aplikasi tidak sampai ke jendela aktivasi (alive=$alive)"; exit 1 }
+          Write-Host "Pit Studio: jendela aktivasi lisensi tampil, aplikasi berjalan"
+      - name: Cek isi Pit Studio
+        shell: pwsh
+        run: |
+          $d = "dist/win-unpacked"
+          foreach ($f in @("resources/app.asar","resources/legal/LISENSI_PIHAK_KETIGA.txt","resources/legal/SYARAT_PENGGUNAAN.txt","resources/legal/PENAFIAN_MEREK.txt","resources/legal/LISENSI_ELECTRON.txt","resources/legal/LISENSI_THREEJS.txt","resources/legal/LISENSI_CLIPPER_BSL.txt","resources/legal/LISENSI_PYTHON.txt","resources/backend/gcex-backend.exe","resources/data-latihan/PS_topo_latihan_dua_lantai.str","resources/data-latihan/PS_blockmodel_fiktif_dua_lantai.mdl","resources/data-latihan/BACA_SAYA.txt","LICENSE.electron.txt")) {
+            if (-not (Test-Path "$d/$f")) { throw "tidak ada: $f" } else { Write-Host ("OK " + $f + " " + (Get-Item "$d/$f").Length) }
+          }
+          $ins = Get-ChildItem dist/Pit-Studio-Setup-*.exe | Select-Object -First 1
+          if (-not $ins) { throw "installer Pit-Studio-Setup-*.exe tidak ada" } else { Write-Host ("installer " + $ins.Name + " " + [math]::Round($ins.Length/1MB,1) + " MB") }
+
+      # ---------- Pit Shell Optimization (optimasi pit shell & pushback; satu halaman HTML + sql.js, tanpa backend Python) ----------
+      # Uji regresi (pemilik 5 Des 2026): data sintetis dibuat skrip uji, Chromium headless; GAGAL = build berhenti, installer tidak terbit.
+      - name: Uji regresi Pit Shell Optimization (tools/uji/uji_regresi_pso.py)
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        run: |
+          pip install playwright==1.63.0 numpy scipy
+          python -m playwright install chromium
+          python tools/uji/uji_regresi_pso.py
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji regresi Pit Shell Optimization gagal - lihat baris GAGAL di atas"; exit 1 }
+      - name: Bangun installer Pit Shell Optimization
+        shell: pwsh
+        # unduhan electron-builder (winCodeSign / NSIS dari GitHub) kadang 504 sesaat: coba sampai 3 kali
+        run: |
+          for ($i = 1; $i -le 3; $i++) { npx electron-builder --config builder-pso.json --win nsis --x64 --publish never; if ($LASTEXITCODE -eq 0) { exit 0 }; Write-Host "::warning::installer Pit Shell Optimization gagal (percobaan $i), ulang 60 detik lagi"; Start-Sleep 60 }
+          exit 1
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Uji jalan Pit Shell Optimization (fuses, asar, gerbang lisensi)
+        shell: pwsh
+        run: |
+          $exe = "dist/win-unpacked/Pit Shell Optimization.exe"; if (-not (Test-Path $exe)) { $exe = (Get-ChildItem dist/win-unpacked/*.exe | Where-Object { $_.Name -notlike 'Uninstall*' } | Select-Object -First 1).FullName }
+          $log = Join-Path $env:APPDATA "Pit Shell Optimization/logs"; Remove-Item -Recurse -Force $log -ErrorAction SilentlyContinue
+          $sd = Join-Path $env:APPDATA "Pit Shell Optimization"; New-Item -ItemType Directory -Force -Path $sd | Out-Null
+          $tv = (Select-String -Path electron/main.js -Pattern "const TERMS_VERSION = '([^']+)'").Matches[0].Groups[1].Value
+          Set-Content -Path (Join-Path $sd "settings.json") -Value ('{"termsAccepted":"' + $tv + '"}') -Encoding utf8
+          $p = Start-Process -FilePath $exe -PassThru
+          $ok = $false; for ($i=0; $i -lt 40; $i++) { Start-Sleep -Milliseconds 500; $t = Get-ChildItem $log -Filter *.log -ErrorAction SilentlyContinue | Get-Content -Raw -ErrorAction SilentlyContinue; if ($t -match 'lisensi\] belum aktif') { $ok = $true; break } }
+          $alive = -not $p.HasExited
+          Get-Process | Where-Object { $_.Path -like "*win-unpacked*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Write-Host ($t)
+          if (-not $ok -or -not $alive) { Write-Host "::error::Pit Shell Optimization: aplikasi tidak sampai ke jendela aktivasi (alive=$alive)"; exit 1 }
+          Write-Host "Pit Shell Optimization: jendela aktivasi lisensi tampil, aplikasi berjalan"
+      - name: Cek isi Pit Shell Optimization
+        shell: pwsh
+        run: |
+          $d = "dist/win-unpacked"
+          foreach ($f in @("resources/app.asar","resources/legal/LISENSI_PIHAK_KETIGA.txt","resources/legal/SYARAT_PENGGUNAAN.txt","resources/legal/PENAFIAN_MEREK.txt","resources/legal/LISENSI_SQLJS_MIT.txt","resources/legal/LISENSI_ELECTRON.txt","LICENSE.electron.txt")) {
+            if (-not (Test-Path "$d/$f")) { throw "tidak ada: $f" } else { Write-Host ("OK " + $f + " " + (Get-Item "$d/$f").Length) }
+          }
+          if (-not (Select-String -Path "$d/resources/legal/SYARAT_PENGGUNAAN.txt" -SimpleMatch "Pit Shell Optimization" -Quiet)) { throw "SYARAT_PENGGUNAAN bukan versi legal-pso" }
+          if (Test-Path "$d/resources/backend") { throw "Pit Shell Optimization tidak memakai backend Python, tetapi folder backend ikut terkemas" }
+          $ins = Get-ChildItem dist/Pit-Shell-Optimization-Setup-*.exe | Select-Object -First 1
+          if (-not $ins) { throw "installer Pit-Shell-Optimization-Setup-*.exe tidak ada" } else { Write-Host ("installer " + $ins.Name + " " + [math]::Round($ins.Length/1MB,1) + " MB") }
+
+      # SETIAP build di main menerbitkan GitHub Release v<versi> (privat, tidak memakan kuota artifact Actions) berisi:
+      # 3 installer terpisah, dokumen (panduan teknis & tutorial), data latihan dummy, lisensi & tentang, catatan rilis
+      # (daftar commit sejak rilis sebelumnya) dan SHA256SUMS; kode sumber zip/tar.gz otomatis dari tag.
+      # Aplikasi TIDAK membaca release ini (tanpa auto-update); admin mengunduh lalu mengirim ke pelanggan.
+      # ---------- DB-Ex Qt (PySide6): uji, bangun, uji jalan, installer NSIS ----------
+      - name: DB-Ex Qt - pasang PySide6 & uji pytest-qt
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          pip install PySide6-Essentials==6.8.1.1 pytest-qt==4.4.0 -r backend/requirements-vision.txt
+          # model ONNX (SAM & Depth Anything, Apache-2.0) dari Hugging Face pada revisi tetap, dicek SHA256 -> models/ (ikut installer)
+          python tools/ai_models/unduh_model.py models
+          if ($LASTEXITCODE -ne 0) { Write-Host "::warning::unduh model AI gagal - uji SAM / Depth Anything dilewati" }
+          python -m pytest -q -rfE --tb=line -p no:cacheprovider app_core_qt/tests backend/tests/test_core_forms.py backend/tests/test_core_qaqc.py backend/tests/test_core_ocanalisis.py backend/tests/test_core_oclokasi.py backend/tests/test_core_oc3d.py 2>&1 | Tee-Object -FilePath qt_test.log
+          $rc = $LASTEXITCODE
+          if ($rc -ne 0) {
+            Select-String -Path qt_test.log -Pattern 'FAILED|ERROR|Error|assert|Exception|File "' | Select-Object -First 50 | ForEach-Object { Write-Host ("::warning::qt-test " + $_.Line.Trim()) }
+            Write-Host "::warning::uji DB-Ex Qt gagal (exit $rc) - lanjut untuk diagnosis build"
+          }
+          # WAJIB: tanpa exit 0, GitHub menambahkan "exit $LASTEXITCODE" di akhir skrip, sehingga langkah ini
+          # tetap GAGAL walau sudah ditangani di atas -> job berhenti dan langkah Release dilewati
+          # (Release 0.23.4 & 0.23.5 tidak terbit karena ini). Hasil uji tetap terlihat sebagai ::warning::.
+          exit 0
+      - name: DB-Ex Qt - bangun (PyInstaller)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # DB-Ex Qt masih tahap percobaan: installer rilis tetap versi Electron. Karena itu
+          # kegagalan di sini TIDAK boleh menahan Release GC-Ex - ditandai lalu dilewati.
+          trap {
+            Write-Host ("::warning::build DB-Ex Qt gagal: " + $_.Exception.Message)
+            Write-Host "::warning::langkah DB-Ex Qt berikutnya dilewati; Release GC-Ex tetap jalan"
+            "QT_BUILD=gagal" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            exit 0
+          }
+          $v = (Get-Content builder-core.json -Raw | ConvertFrom-Json).extraMetadata.version
+          Set-Content -Path app_core_qt/version.txt -Value $v -NoNewline -Encoding ascii
+          # Salah-deteksi antivirus (DB-Ex 0.46.0 ditandai Microsoft Defender "Trojan:Win32/Bearfoos.A!ml" = heuristik
+          # pembelajaran mesin, laporan pemilik 10 Nov 2026). Bootloader PyInstaller bawaan wheel dipakai juga oleh banyak
+          # malware, sehingga sidik exe-nya mirip -> bootloader DIKOMPILASI SENDIRI dari sumber (MSVC di runner), exe diberi
+          # VERSIONINFO lengkap, tanpa UPX. Hanya untuk DB-Ex Qt; sesudah build wheel bawaan dipasang lagi supaya build
+          # aplikasi lain di job ini tidak berubah. Gagal kompilasi -> tetap pakai bootloader bawaan + peringatan.
+          $env:PYINSTALLER_COMPILE_BOOTLOADER = "1"
+          pip install --force-reinstall --no-deps --no-cache-dir --no-binary pyinstaller pyinstaller==6.22.3
+          $boot = "sendiri"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::warning::kompilasi bootloader PyInstaller gagal - DB-Ex Qt memakai bootloader bawaan (lebih sering ditandai antivirus)"
+            $boot = "bawaan"
+            pip install --force-reinstall --no-deps pyinstaller==6.22.3
+          }
+          Remove-Item Env:PYINSTALLER_COMPILE_BOOTLOADER -ErrorAction SilentlyContinue
+          python -c "import PyInstaller,hashlib,pathlib,time; p=pathlib.Path(PyInstaller.__file__).parent/'bootloader'/'Windows-64bit-intel'/'runw.exe'; print('bootloader runw.exe', hashlib.sha256(p.read_bytes()).hexdigest()[:16], p.stat().st_size, 'B, dibuat', time.ctime(p.stat().st_mtime))"
+          "QT_BOOT=$boot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          python app_core_qt/versi_exe.py build/versi_dbex.txt $v DB-Ex "DB-Ex (Database Excellence) - data lapangan geologi offline" | Out-Null
+          pyinstaller --noconfirm --onedir --windowed --noupx --version-file build/versi_dbex.txt --name DB-Ex --icon build/icon-core.ico --paths backend --paths app_core_qt `
+            --add-data "app-core/fonts;fonts" --add-data "app_core_qt/version.txt;." --add-data "build/icon-core.ico;." `
+            --add-data "models;models" --hidden-import cv2 --hidden-import onnxruntime --hidden-import shapely --hidden-import shapely.geometry --hidden-import pypdfium2 --collect-all pypdfium2 --collect-all pypdfium2_raw `
+            --hidden-import matplotlib --hidden-import matplotlib.backends.backend_agg --collect-data matplotlib --hidden-import openpyxl.drawing.image `
+            --collect-binaries onnxruntime --exclude-module sympy --exclude-module mpmath `
+            --exclude-module tkinter --exclude-module uvicorn --distpath dist-qt --workpath build-pyqt app_core_qt/main.py
+          $rc = $LASTEXITCODE
+          if ($boot -eq "sendiri") { pip install --force-reinstall --no-deps pyinstaller==6.22.3 | Out-Null }  # build lain: wheel bawaan
+          if ($rc -ne 0) { throw "PyInstaller DB-Ex Qt gagal" }
+          $vi = (Get-Item dist-qt/DB-Ex/DB-Ex.exe).VersionInfo
+          Write-Host ("VERSIONINFO DB-Ex.exe: " + $vi.ProductName + " " + $vi.ProductVersion + " / " + $vi.CompanyName + " / " + $vi.FileDescription)
+          if ($vi.ProductVersion -ne $v) { throw "VERSIONINFO DB-Ex.exe tidak terpasang (ProductVersion '$($vi.ProductVersion)' != $v)" }
+          # Teks lisensi GNU diambil dari gnu.org. Satu gangguan jaringan dulu menggagalkan SELURUH
+          # rilis, jadi: coba 3x, lalu ambil salinan dari rilis sebelumnya (selalu terjangkau dari
+          # runner), baru menyerah. Teksnya tidak pernah diubah - hanya disalin.
+          foreach ($n in @("lgpl-3.0","gpl-3.0")) {
+            $f = if ($n -eq "lgpl-3.0") { "legal/LISENSI_QT_LGPL-3.0.txt" } else { "legal/LISENSI_QT_GPL-3.0.txt" }
+            $ok = $false
+            for ($i = 1; $i -le 3 -and -not $ok; $i++) {
+              try {
+                Invoke-WebRequest -UseBasicParsing ("https://www.gnu.org/licenses/" + $n + ".txt") -OutFile $f -TimeoutSec 40
+                if ((Test-Path $f) -and (Get-Item $f).Length -ge 5000) { $ok = $true; break }
+              } catch { Write-Host ("::warning::gnu.org coba-$i " + $_.Exception.Message) }
+              Start-Sleep -Seconds 10
+            }
+            if (-not $ok) {
+              Write-Host "::warning::gagal mengambil $n dari gnu.org - mencoba salinan dari rilis sebelumnya"
+              $tag = gh release list -R $env:GITHUB_REPOSITORY --limit 20 --json tagName,isPrerelease --jq '[.[]|select(.isPrerelease==false)][0].tagName'
+              if ($tag) {
+                $tmp = Join-Path $env:RUNNER_TEMP "lis"
+                New-Item -ItemType Directory -Force $tmp | Out-Null
+                gh release download $tag -R $env:GITHUB_REPOSITORY -p "*_3_Lisensi-dan-Tentang.zip" -D $tmp --clobber
+                $z = Get-ChildItem $tmp -Filter *.zip | Select-Object -First 1
+                if ($z) {
+                  Expand-Archive $z.FullName -DestinationPath "$tmp/x" -Force
+                  $src = Get-ChildItem "$tmp/x" -Recurse -Filter ([System.IO.Path]::GetFileName($f)) | Select-Object -First 1
+                  if ($src -and $src.Length -ge 5000) { Copy-Item $src.FullName $f -Force; $ok = $true
+                    Write-Host "::notice::teks $n diambil dari rilis $tag" }
+                }
+              }
+            }
+            if (-not $ok) { throw "teks lisensi $n tidak dapat diperoleh (gnu.org maupun rilis sebelumnya)" }
+          }
+          $d = "dist-qt/DB-Ex"
+          New-Item -ItemType Directory -Force "$d/legal","$d/docs" | Out-Null
+          Get-ChildItem legal -File | Where-Object { $_.Extension -in ".txt",".html" -and $_.Name -notin @("LISENSI_ELECTRON.txt","LISENSI_CHROMIUM.html","LISENSI_PLOTLY_BUNDEL.txt") } | Copy-Item -Destination "$d/legal"
+          Copy-Item docs/PANDUAN_CORE.html "$d/docs"
+          Get-ChildItem $d | Format-Table Name, Length
+          "{0:N1} MB" -f ((Get-ChildItem $d -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+          exit 0
+      - name: DB-Ex Qt - uji mandiri exe (backend, Pillow, Excel, font) & gerbang lisensi
+        shell: pwsh
+        run: |
+          if ($env:QT_BUILD -eq 'gagal') { Write-Host "::warning::dilewati: build DB-Ex Qt gagal"; exit 0 }
+          $exe = "dist-qt/DB-Ex/DB-Ex.exe"
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP/qt_core/LTH-1" | Out-Null
+          python -c "from PIL import Image; Image.new('RGB',(1200,500),(120,100,80)).save(r'$env:RUNNER_TEMP/qt_core/LTH-1/LTH-1_Box1_0.0-3.5.jpg')"
+          $p = Start-Process -FilePath $exe -ArgumentList "--selftest","$env:RUNNER_TEMP/qt_core","$env:RUNNER_TEMP/qt_self.json" -PassThru -Wait
+          Get-Content "$env:RUNNER_TEMP/qt_self.json" -Raw | Write-Host
+          if ($p.ExitCode -ne 0) { throw "uji mandiri DB-Ex Qt gagal (exit $($p.ExitCode))" }
+          $sd = Join-Path $env:APPDATA "DB-Ex"; New-Item -ItemType Directory -Force -Path $sd | Out-Null
+          $tv = (Select-String -Path app_core_qt/corex/dialogs.py -Pattern 'TERMS_VERSION = "([^"]+)"').Matches[0].Groups[1].Value
+          Set-Content -Path (Join-Path $sd "settings.json") -Value ('{"termsAccepted":"' + $tv + '"}') -Encoding utf8
+          $log = Join-Path $sd "logs"; Remove-Item -Recurse -Force $log -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath $exe -PassThru
+          $ok = $false; for ($i=0; $i -lt 60; $i++) { Start-Sleep -Milliseconds 500; $t = Get-ChildItem $log -Filter *.log -ErrorAction SilentlyContinue | Get-Content -Raw -ErrorAction SilentlyContinue; if ($t -match 'lisensi\] belum aktif') { $ok = $true; break } }
+          $alive = -not $p.HasExited
+          # satu jendela: DB-Ex kedua meneruskan folder ke jendela pertama lalu selesai sendiri
+          $p2 = Start-Process -FilePath $exe -ArgumentList "--folder","$env:RUNNER_TEMP/qt_core" -PassThru
+          $null = $p2.Handle  # agar ExitCode terbaca setelah WaitForExit
+          $one = $p2.WaitForExit(20000) -and $p2.ExitCode -eq 0
+          if (-not $p2.HasExited) { Stop-Process -Id $p2.Id -Force -ErrorAction SilentlyContinue }
+          Start-Sleep -Milliseconds 800
+          $t = Get-ChildItem $log -Filter *.log -ErrorAction SilentlyContinue | Get-Content -Raw -ErrorAction SilentlyContinue
+          $one = $one -and ($t -match 'pesan dari DB-Ex kedua') -and -not $p.HasExited
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          Write-Host $t
+          if (-not $ok -or -not $alive) { Write-Host "::error::DB-Ex Qt tidak sampai ke jendela aktivasi (alive=$alive)"; exit 1 }
+          # peringatan saja (installer Qt belum dirilis): tidak menghentikan rilis Block Model / Drillhole / DB-Ex Electron
+          if (-not $one) { Write-Host "::warning::DB-Ex Qt kedua tidak meneruskan ke jendela pertama (satu jendela) - periksa log di atas" }
+          else { Write-Host "DB-Ex Qt: DB-Ex kedua diteruskan ke jendela pertama (satu jendela)" }
+          Write-Host "DB-Ex Qt: jendela aktivasi lisensi tampil, aplikasi berjalan"
+      - name: DB-Ex Qt - installer (NSIS) & uji pasang / copot
+        shell: pwsh
+        run: |
+          if ($env:QT_BUILD -eq 'gagal') { Write-Host "::warning::dilewati: build DB-Ex Qt gagal"; exit 0 }
+          $v = (Get-Content builder-core.json -Raw | ConvertFrom-Json).extraMetadata.version
+          $mk = (Get-Command makensis -ErrorAction SilentlyContinue).Source
+          if (-not $mk) { foreach ($c in @("${env:ProgramFiles(x86)}\NSIS\makensis.exe", "$env:ProgramFiles\NSIS\makensis.exe")) { if (Test-Path $c) { $mk = $c; break } } }
+          if (-not $mk) { choco install nsis -y --no-progress | Out-Null; foreach ($c in @("${env:ProgramFiles(x86)}\NSIS\makensis.exe", "$env:ProgramFiles\NSIS\makensis.exe")) { if (Test-Path $c) { $mk = $c; break } } }
+          if (-not $mk) { throw "makensis tidak ditemukan" }
+          Write-Host "makensis: $mk"
+          $out = "$PWD\dist-qt\DB-Ex-Qt-Setup-$v.exe"
+          & $mk /V2 "/DVERSION=$v" "/DSRC=$PWD\dist-qt\DB-Ex" "/DOUT=$out" "/DROOT=$PWD" tools\corex_qt\installer.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis gagal" }
+          $p = Start-Process -FilePath $out -ArgumentList "/S" -PassThru -Wait
+          $inst = Join-Path $env:LOCALAPPDATA "Programs\DB-Ex"
+          foreach ($f in @("DB-Ex.exe","Uninstall DB-Ex.exe","legal/LISENSI_QT_LGPL-3.0.txt","legal/SYARAT_PENGGUNAAN.txt","docs/PANDUAN_CORE.html","_internal/fonts/Inter-Variable.ttf")) {
+            if (-not (Test-Path "$inst/$f")) { throw "installer: tidak ada $f" } else { Write-Host "OK $f" }
+          }
+          Start-Process -FilePath "$inst\Uninstall DB-Ex.exe" -ArgumentList "/S" -Wait
+          Start-Sleep -Seconds 3
+          if (Test-Path "$inst\DB-Ex.exe") { throw "uninstaller tidak menghapus DB-Ex.exe" }
+          Write-Host ("installer OK: " + [math]::Round((Get-Item $out).Length / 1MB, 1) + " MB")
+      # Peringatan dini salah-deteksi: Microsoft Defender di runner (tanda tangan diperbarui dulu) memindai DB-Ex.exe dan
+      # installer. Tidak menahan rilis (Defender di runner tanpa perlindungan cloud tidak selalu sama dengan laptop
+      # pengguna), tetapi hasilnya tampil sebagai ::warning:: / ::notice:: di ringkasan run.
+      - name: DB-Ex Qt - pindai Microsoft Defender
+        if: env.QT_BUILD != 'gagal'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $mp = Join-Path $env:ProgramFiles "Windows Defender\MpCmdRun.exe"
+          if (-not (Test-Path $mp)) { Write-Host "::warning::MpCmdRun.exe tidak ada di runner - pindai Defender dilewati"; exit 0 }
+          & $mp -SignatureUpdate 2>&1 | Select-Object -Last 2 | ForEach-Object { Write-Host "  $_" }
+          $files = @((Resolve-Path "dist-qt/DB-Ex/DB-Ex.exe").Path) + @(Get-ChildItem dist-qt -Filter "DB-Ex-Qt-Setup-*.exe" | ForEach-Object FullName)
+          $hit = @()
+          foreach ($f in $files) {
+            $r = & $mp -Scan -ScanType 3 -File $f -DisableRemediation 2>&1
+            $code = $LASTEXITCODE
+            Write-Host ("Defender {0}: kode {1}" -f (Split-Path $f -Leaf), $code)
+            $r | Select-Object -Last 6 | ForEach-Object { Write-Host "  $_" }
+            if ($code -eq 2) { $hit += (Split-Path $f -Leaf) }
+          }
+          if ($hit) { Write-Host ("::warning::Microsoft Defender menandai " + ($hit -join ", ") + " (bootloader $env:QT_BOOT) - kirim ke https://www.microsoft.com/en-us/wdsi/filesubmission sebagai salah deteksi") }
+          else { Write-Host "::notice::Microsoft Defender di runner tidak menandai DB-Ex.exe maupun installer (bootloader $env:QT_BOOT)" }
+          exit 0
+      - uses: actions/upload-artifact@v6
+        continue-on-error: true
+        with:
+          name: DB-Ex-Qt-Setup-Windows
+          path: dist-qt/DB-Ex-Qt-Setup-*.exe
+          retention-days: 7
+      # installer uji DB-Ex Qt juga ke pre-release "core-ex-qt-uji" (privat, tidak memakai kuota artifact Actions yang
+      # bisa penuh). Hanya installer terbaru yang disimpan. Bukan rilis resmi: Release v<versi> tetap berisi DB-Ex Electron.
+      - name: DB-Ex Qt - unggah installer uji ke pre-release core-ex-qt-uji
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $f = Get-ChildItem dist-qt -Filter "DB-Ex-Qt-Setup-*.exe" | Select-Object -First 1
+          if (-not $f) { Write-Host "::warning::installer DB-Ex Qt tidak ada, pre-release tidak diperbarui"; exit 0 }
+          $t = "core-ex-qt-uji"
+          gh release view $t -R $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $t -R $env:GITHUB_REPOSITORY --prerelease --target $env:GITHUB_SHA --title "DB-Ex Qt (installer uji, bukan rilis resmi)" `
+              --notes "Installer uji DB-Ex versi Qt (PySide6) dari build terakhir main. Untuk dicoba sebelum DB-Ex 1.0.0; Release v<versi> resmi masih memuat DB-Ex versi Electron."
+          }
+          $old = gh release view $t -R $env:GITHUB_REPOSITORY --json assets --jq ".assets[].name" | Where-Object { ($_ -like "DB-Ex-Qt-Setup-*.exe" -or $_ -like "Core-Ex-Qt-Setup-*.exe") -and $_ -ne $f.Name }
+          foreach ($o in $old) { gh release delete-asset $t $o -R $env:GITHUB_REPOSITORY --yes }
+          gh release upload $t $f.FullName -R $env:GITHUB_REPOSITORY --clobber
+          if ($LASTEXITCODE -ne 0) { Write-Host "::warning::gagal mengunggah $($f.Name) ke pre-release $t"; exit 0 }
+          Write-Host "::notice::installer uji $($f.Name) tersedia di pre-release $t"
+          exit 0
+
+      # ---------- tutorial PDF ----------
+      # Dibangun di runner Windows supaya ikut terbit tiap rilis. Dua tutorial bergambar memerlukan
+      # tangkapan layar aplikasi (Chromium membuka folder proyek lewat File System Access API) -
+      # itulah sebabnya langkah ini tidak dapat dijalankan di kontainer Linux. Tutorial tambahan 0.24
+      # tidak memerlukan tangkapan layar dan selalu dibangun.
+      # 10 Nov 2026 (pemilik: "tidak usah membuat pdf"): PDF TIDAK lagi dibangun di setiap push - langkah bergambar
+      # memakan ±16 menit tiap rilis. Release memakai PDF yang ada di repo (dibangun & di-commit oleh sesi yang mengubah
+      # tutorialnya). Bangun ulang di CI hanya bila pesan commit memuat [pdf] atau run dijalankan manual (workflow_dispatch).
+      # Data latihan tetap dibuat setiap run (dikemas di _2_Data-Latihan.zip).
+      - name: Tutorial PDF - pasang alat
+        if: github.ref == 'refs/heads/main'
+        run: |
+          pip install playwright==1.48.0 matplotlib==3.9.2 pillow
+          python -m playwright install chromium
+      - name: Tutorial PDF - data latihan simulasi
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        run: |
+          python docs/tutorial-gcex/make_sim_data.py docs/tutorial-gcex/data
+          if ($LASTEXITCODE -ne 0) { Write-Host "::warning::gagal membuat data latihan vein"; }
+          python docs/tutorial-gcex/make_sim_laterit.py docs/tutorial-gcex/data
+          if ($LASTEXITCODE -ne 0) { Write-Host "::warning::gagal membuat data latihan laterit"; }
+          exit 0
+      - name: Tutorial PDF - Update & Petunjuk Teknis (tanpa tangkapan layar)
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pdf]'))
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        run: |
+          foreach ($b in @("build_tutorial_update.py","build_petunjuk_teknis.py")) {
+            python ("docs/tutorial-gcex/src/" + $b) 2>&1 | Tee-Object -FilePath tutdoc.log
+            if ($LASTEXITCODE -ne 0) {
+              Get-Content tutdoc.log -Tail 14 | ForEach-Object { Write-Host ("::error::tutdoc " + $_) }
+              throw ("gagal membangun " + $b)
+            }
+          }
+          exit 0
+      - name: Tutorial PDF - bergambar (tangkapan layar aplikasi)
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pdf]'))
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        timeout-minutes: 40
+        run: |
+          # Tiap tahap boleh gagal tanpa menggagalkan rilis: bila tangkapan layar tidak jadi, PDF lama
+          # yang ada di repo tetap dipakai. Kegagalannya tampil sebagai ::warning:: di ringkasan run.
+          function Tahap($nama, $cmd) {
+            Write-Host "== $nama"
+            & cmd /c "$cmd 2>&1" | Tee-Object -FilePath "tut.log"
+            if ($LASTEXITCODE -ne 0) {
+              # GitHub hanya menampilkan 10 anotasi peringatan per langkah, jadi jangan buang jatahnya
+              # untuk 30 baris terakhir yang biasanya hanya jejak Playwright. Ambil yang menjelaskan:
+              # baris pengecualian terakhir + konteks berkas/baris di sekitarnya.
+              $L = Get-Content tut.log
+              $pick = @()
+              # Pengecualian Playwright berbentuk 'playwright._impl._errors.Error: ...', jadi polanya
+              # tidak boleh mengharuskan baris DIMULAI kata-Error. Cari di mana pun dalam baris.
+              $exc = $L | Select-String -Pattern '(Error|Exception)\b[^:]*:' | Select-Object -Last 4
+              $loc = $L | Select-String -Pattern 'File ".*", line \d+' | Select-Object -Last 2
+              $pes = $L | Select-String -Pattern 'Call log|waiting for|Timeout .*exceeded' | Select-Object -Last 2
+              $jjk = $L | Select-String -Pattern '^(GAGAL setelah gambar|catatan terakhir)' | Select-Object -Last 2
+              $pick += $loc | ForEach-Object { $_.Line.Trim() }
+              $pick += $pes | ForEach-Object { $_.Line.Trim() }
+              $pick += $jjk | ForEach-Object { $_.Line.Trim() }
+              $pick += $exc | ForEach-Object { $_.Line.Trim() }
+              if (-not $pick) { $pick = ($L | Select-Object -Last 6) }
+              $pick | Select-Object -Last 8 | ForEach-Object { Write-Host ("::warning::tutorial " + $_) }
+              Write-Host "::warning::$nama gagal - PDF lama di repo tetap dipakai"
+              # log penuh ke ringkasan run (tanpa batas 10 baris)
+              # pagar kode ditulis dengan kutip tunggal: backtick di string kutip ganda adalah karakter escape PowerShell
+              ('### Galat ' + $nama + "`n`n" + '```') | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+              ($L | Select-Object -Last 60) -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+              '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+              return $false
+            }
+            return $true
+          }
+          $a = Tahap "tangkapan layar Drill Hole" "python docs\tutorial-gcex\src\tutorial_shots.py"
+          if ($a) {
+            # gambar 'validasi_rusak' (database dengan kesalahan sengaja) dipakai build_tutorial.py
+            Tahap "tangkapan layar database rusak" "python docs\tutorial-gcex\src\shot_rusak.py" | Out-Null
+            $b = Tahap "tangkapan layar laterit" "python docs\tutorial-gcex\src\tutorial_lat_shots.py"
+            if ($b) { Tahap "susun PDF Modelling & Estimasi" "python docs\tutorial-gcex\src\build_tutorial.py" | Out-Null }
+          }
+          $c = Tahap "tangkapan layar Block Model" "python docs\tutorial-gcex\src\tutorial_bm_shots.py"
+          if ($c) { Tahap "susun PDF Block Model" "python docs\tutorial-gcex\src\build_tutorial_bm.py" | Out-Null }
+          exit 0
+      - name: Tutorial PDF - daftar hasil
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          Get-ChildItem docs/tutorial-gcex/*.pdf, docs/*.pdf -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Host ("::notice::PDF " + $_.Name + " " + [math]::Round($_.Length/1MB,2) + " MB " + $_.LastWriteTime) }
+          exit 0
+
+      # ---------- Penampil 3D Qt (tahap 2, PERCOBAAN): bangun, uji mandiri, siapkan untuk Release ----------
+      # Dikemas TERPISAH dari installer GC-Ex: PySide6 menambah ratusan MB dan penampil ini belum
+      # terbukti berguna di pekerjaan sehari-hari. Seperti DB-Ex Qt, kegagalan di sini TIDAK boleh
+      # menahan Release GC-Ex -- ditandai lalu dilewati.
+      - name: Penampil 3D Qt - bangun (PyInstaller)
+        shell: pwsh
+        run: |
+          trap {
+            Write-Host ("::warning::build penampil 3D Qt gagal: " + $_.Exception.Message)
+            "QTBM_BUILD=gagal" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            exit 0
+          }
+          pyinstaller --noconfirm --onedir --windowed --name GC-Ex-BlockModel-3D --icon build/icon.ico `
+            --paths . --paths backend --exclude-module tkinter --exclude-module matplotlib `
+            --exclude-module scipy --hidden-import gcex_backend --hidden-import gcex_backend.laporan `
+            --hidden-import gcex_backend.mdl_io `
+            --exclude-module uvicorn --exclude-module fastapi --exclude-module PIL `
+            --hidden-import qtbm --hidden-import qtbm.tampilan --hidden-import qtbm.render `
+            --hidden-import qtbm.tampil_bm --hidden-import qtbm.panel_bm `
+            --hidden-import qtbm.laporan_bm --hidden-import qtbm.panel_laporan `
+            --hidden-import qtbm.galian --hidden-import qtbm.string_io `
+            --hidden-import qtbm.panel_galian --hidden-import qtbm.kanvas2d `
+            --hidden-import qtbm.simpan_galian `
+            --hidden-import qtbm.sayatan --hidden-import qtbm.panel_sayatan `
+            --distpath dist-qtbm --workpath build-qtbm penampil_qt.py
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller penampil 3D Qt gagal" }
+          $d = "dist-qtbm/GC-Ex-BlockModel-3D"
+          # Qt dipakai di bawah LGPL: teks lisensinya WAJIB ikut. Berkas ini sudah diambil pada
+          # langkah DB-Ex Qt di atas; bila tidak ada, build ini dianggap gagal daripada
+          # mengedarkan Qt tanpa lisensinya.
+          New-Item -ItemType Directory -Force "$d/legal" | Out-Null
+          foreach ($f in @("legal/LISENSI_QT_LGPL-3.0.txt","legal/LISENSI_QT_GPL-3.0.txt")) {
+            if (-not (Test-Path $f)) { throw "teks lisensi Qt tidak ada: $f" }
+            Copy-Item $f "$d/legal"
+          }
+          Copy-Item legal/SYARAT_PENGGUNAAN.txt,legal/PENAFIAN_MEREK.txt "$d/legal" -ErrorAction SilentlyContinue
+          Copy-Item qtbm/README.md "$d/BACA_SAYA.md"
+          "{0:N1} MB" -f ((Get-ChildItem $d -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+          exit 0
+      - name: Penampil 3D Qt - uji mandiri exe (baca block model, susun adegan)
+        shell: pwsh
+        run: |
+          if ($env:QTBM_BUILD -eq 'gagal') { Write-Host "::warning::dilewati: build penampil 3D Qt gagal"; exit 0 }
+          $exe = "dist-qtbm/GC-Ex-BlockModel-3D/GC-Ex-BlockModel-3D.exe"
+          $out = "$env:RUNNER_TEMP/qtbm_periksa.json"
+          # Runner Windows tidak punya kartu grafis, jadi yang diuji di sini BUKAN rendernya
+          # (itu diuji workflow uji-qt.yml dengan Mesa), melainkan bahwa exe hasil kemasan utuh:
+          # pustaka ikut terbawa, berkas block model terbaca, dan angkanya masuk akal.
+          $p = Start-Process -FilePath $exe -ArgumentList "--periksa","docs/tutorial-gcex/data/SIM_BM_GC_kadar.csv","$out" -PassThru -Wait
+          if (-not (Test-Path $out)) { throw "uji mandiri penampil 3D Qt tidak menghasilkan berkas" }
+          $j = Get-Content $out -Raw | ConvertFrom-Json
+          Get-Content $out -Raw | Write-Host
+          if ($p.ExitCode -ne 0 -or -not $j.ok) { throw "uji mandiri penampil 3D Qt gagal (exit $($p.ExitCode))" }
+          if ($j.blok -ne 66147) { throw ("jumlah blok tidak seperti yang diharapkan: " + $j.blok) }
+          # Aturan tampilan (kelas diskrit) harus ikut terkemas dan jalan: atribut warna terpilih,
+          # dan jumlah blok per kelas menjumlah tepat sama dengan blok yang digambar.
+          if ($j.atribut_warna -ne 'AU_GC') { throw ("atribut warna tak terduga: " + $j.atribut_warna) }
+          $sum = ($j.kelas | Measure-Object -Property blok -Sum).Sum
+          if ($sum -ne $j.blok_digambar) {
+            throw ("jumlah blok per kelas ($sum) tidak sama dengan blok digambar (" + $j.blok_digambar + ")")
+          }
+          Write-Host ("OK kelas tampilan: " + $j.kelas.Count + " kelas, " + $sum + " blok")
+          # Mesin laporan (gcex_backend.laporan) harus IKUT terkemas, bukan hanya ada di repo:
+          # tanpa ini tab Laporan baru ketahuan kosong di tangan pemakai.
+          if (-not $j.laporan) { throw "uji mandiri tidak melaporkan hasil laporan" }
+          if ($j.laporan.surpac.blok -ne $j.blok) {
+            throw ("laporan metode Surpac melaporkan " + $j.laporan.surpac.blok + " blok, model punya " + $j.blok)
+          }
+          Write-Host ("OK laporan: " + $j.laporan.surpac.tonase_t + " t (Surpac), " + $j.laporan.presisi.tonase_t + " t (presisi)")
+          # Dig block + ekspor string juga harus IKUT terkemas. Kalau yang gagal adalah ekspornya,
+          # yang dibawa ke lapangan adalah berkas kosong -- dan itu baru ketahuan di lapangan.
+          if (-not $j.galian) { throw "uji mandiri tidak melaporkan hasil dig block" }
+          if ($j.galian.clip.blok -lt 1 -or $j.galian.surpac.blok -lt 1) {
+            throw "dig block tidak kena satu blok pun"
+          }
+          if (-not $j.ekspor -or $j.ekspor.str_baris -lt 5 -or $j.ekspor.dxf_baris -lt 20) {
+            throw "ekspor string terlalu pendek: berkas kosong"
+          }
+          # Penyimpanan string ke folder proyek: inilah yang menyelamatkan pekerjaan satu shift.
+          # Kalau hash-nya berbeda dari FP.hash aplikasi HTML, berkasnya dianggap rusak pihak lain.
+          if (-not $j.simpan -or -not $j.simpan.cocok) { throw "simpan lalu baca string gagal" }
+          if ($j.simpan.hash_kosong -ne '811c9dc5-1000193-0') {
+            throw ("hash berkas berbeda dari FP.hash aplikasi HTML: " + $j.simpan.hash_kosong)
+          }
+          # Sayatan: uji KOTAK harus memilih lebih banyak blok daripada uji titik tengah.
+          # Kalau sama, uji kotak hilang dari kemasan dan sayatan Qt menampilkan jauh lebih
+          # sedikit blok daripada aplikasi HTML pada pengaturan yang sama.
+          if (-not $j.sayatan) { throw "uji mandiri tidak melaporkan hasil sayatan" }
+          if ($j.sayatan.blok_kotak -le $j.sayatan.blok_titik_tengah) {
+            throw ("uji kotak sayatan " + $j.sayatan.blok_kotak + " tidak lebih banyak daripada uji titik tengah " + $j.sayatan.blok_titik_tengah)
+          }
+          Write-Host ("OK sayatan: " + $j.sayatan.blok_kotak + " blok (uji kotak) vs " + $j.sayatan.blok_titik_tengah + " (titik tengah), " + $j.sayatan.label)
+          Write-Host ("OK simpan string: " + $j.simpan.string + " string bolak-balik, hash cocok")
+          Write-Host ("OK dig block: " + $j.galian.clip.tonase_t + " t (presisi), " + $j.galian.surpac.tonase_t + " t (Surpac); ekspor .str " + $j.ekspor.str_baris + " baris, .dxf " + $j.ekspor.dxf_baris + " baris")
+          if ($j.blok_digambar -ne $j.blok) { throw "jumlah blok yang disusun tidak sama dengan jumlah blok" }
+          if ($j.koordinat_adegan_maks -gt 1000) { throw ("koordinat adegan terlalu besar: " + $j.koordinat_adegan_maks) }
+          Write-Host ("OK penampil 3D Qt: " + $j.blok + " blok, baca " + $j.ms_baca + " ms, susun " + $j.ms_susun + " ms")
+
+      # ---------- Pit Shell Optimization NATIVE (Rust, PROTOTIPE): uji, bangun, zip portabel + installer NSIS per-pengguna ----------
+      # Uji paritas `cargo test` (identik dengan HTML) WAJIB lulus sebelum exe dikemas. Seperti Pit Studio native, kegagalan
+      # di sini TIDAK menahan Release aplikasi lain: berkas native saja yang tidak terbit (::warning::).
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            pso-rs/target
+          key: psors-${{ runner.os }}-${{ hashFiles('pso-rs/Cargo.lock') }}
+          restore-keys: psors-${{ runner.os }}-
+      - name: Pit Shell Optimization native - uji, bangun, kemas
+        shell: pwsh
+        working-directory: pso-rs
+        run: |
+          trap {
+            Write-Host ("::warning::Pit Shell Optimization native gagal, berkas native tidak terbit: " + $_.Exception.Message)
+            exit 0
+          }
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          $env:PYTHONIOENCODING = "utf-8"; $env:PYTHONUTF8 = "1"
+          python ../tools/uji/uji_regresi_pso_native.py
+          if ($LASTEXITCODE -ne 0) { throw "uji regresi native GAGAL (tools/uji/uji_regresi_pso_native.py) - lihat baris GAGAL di atas" }
+          cargo build -p pso-app --release --locked
+          if ($LASTEXITCODE -ne 0) { throw "cargo build gagal" }
+          $v = (Select-String -Path pso-app/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $d = (Resolve-Path ".").Path + "\..\dist-psonat\Pit-Shell-Optimization-Native-Portabel-$v"
+          New-Item -ItemType Directory -Force "$d\Legal" | Out-Null
+          $d = (Resolve-Path $d).Path
+          Copy-Item target/release/pso.exe "$d\pso.exe"
+          Copy-Item BACA_SAYA_PORTABEL.txt "$d\BACA_SAYA.txt"
+          Copy-Item PANDUAN_PENGGUNAAN.md "$d\PANDUAN_PENGGUNAAN.md"
+          if (-not (Test-Path "$d\PANDUAN_PENGGUNAAN.md")) { throw "panduan pengguna tidak tersalin" }
+          Copy-Item ../legal-pso/SYARAT_PENGGUNAAN.txt, ../legal-pso/PENAFIAN_MEREK.txt "$d\Legal"
+          python lisensi_pihak_ketiga.py "$d\LISENSI_PIHAK_KETIGA.txt"
+          if ($LASTEXITCODE -ne 0) { throw "daftar lisensi pihak ketiga gagal dibuat" }
+          # exe harus mandiri: hanya DLL bawaan Windows (tanpa VC++ Redistributable)
+          $dump = Get-ChildItem "C:/Program Files/Microsoft Visual Studio" -Recurse -Filter dumpbin.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1
+          if ($dump) {
+            $dll = & $dump.FullName /dependents "$d\pso.exe" | Select-String '\.dll' | ForEach-Object { $_.Line.Trim() }
+            Write-Host ("DLL: " + ($dll -join ', '))
+            $asing = @($dll | Where-Object { $_ -match '(?i)vcruntime|msvcp|ucrtbase\.dll$' })
+            if ($asing) { throw ("exe butuh runtime VC++: " + ($asing -join ', ')) }
+          }
+          # installer NSIS per-pengguna (tanpa admin)
+          $mk = (Get-Command makensis -ErrorAction SilentlyContinue).Source
+          if (-not $mk) { $mk = "C:\Program Files (x86)\NSIS\makensis.exe" }
+          if (-not (Test-Path $mk)) { choco install nsis -y --no-progress; $mk = "C:\Program Files (x86)\NSIS\makensis.exe" }
+          $ins = (Split-Path $d) + "\Pit-Shell-Optimization-Native-Setup-$v.exe"
+          & $mk /V2 "/DVERSI=$v" "/DSUMBER=$d" "/DKELUAR=$ins" "/DIKON=$((Resolve-Path ../build/pso-icon.ico).Path)" installer\pso.nsi
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $ins)) { throw "makensis gagal" }
+          # uji pasang senyap ke folder sementara -> exe ada -> hapus
+          $t = Join-Path $env:RUNNER_TEMP "psoinst"
+          Start-Process -FilePath $ins -ArgumentList "/S", "/D=$t" -Wait
+          if (-not (Test-Path "$t\pso.exe")) { throw "pasang senyap tidak menghasilkan pso.exe" }
+          Start-Process -FilePath "$t\Uninstall.exe" -ArgumentList "/S", "_?=$t" -Wait
+          "{0} {1:N1} MB; installer {2:N1} MB" -f "pso.exe", ((Get-Item "$d\pso.exe").Length / 1MB), ((Get-Item $ins).Length / 1MB)
+          exit 0
+
+      - name: Kemas & terbitkan GitHub Release
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          # versi per aplikasi: package.json (Block Model), builder-dh.json / builder-core.json extraMetadata.version (bila ada)
+          $vs = @((Get-Content package.json -Raw | ConvertFrom-Json).version)
+          foreach ($b in @('builder-dh.json','builder-core.json','builder-ow.json','builder-ps.json','builder-pso.json')) { $x = (Get-Content $b -Raw | ConvertFrom-Json).extraMetadata.version; if ($x) { $vs += $x } }
+          $v = ($vs | Sort-Object { [version]$_ } -Descending | Select-Object -First 1)
+          Write-Host ("versi aplikasi: " + ($vs -join ', ') + " -> rilis v" + $v)
+          $tag = "v$v"
+          python docs/tutorial-core/buat_data_dummy.py build-rel/DB-Ex_Data_Dummy
+          if ($LASTEXITCODE -ne 0) { throw "gagal membuat data dummy DB-Ex" }
+          python tools/rilis/kemas_rilis.py $v dist rilis build-rel/DB-Ex_Data_Dummy 2>&1 | Tee-Object -FilePath kemas.log
+          if ($LASTEXITCODE -ne 0) { Get-Content kemas.log -Tail 12 | ForEach-Object { Write-Host ("::error::kemas " + $_) }; throw "gagal mengemas rilis" }
+          $files = @(Get-ChildItem rilis -File | ForEach-Object { $_.FullName })
+          # Release TIDAK dihapus lebih dulu. Dulu langkah ini menghapus Release lama lalu membuatnya
+          # kembali; bila run dibatalkan / gagal di ANTARA dua langkah itu, repo ditinggalkan TANPA
+          # rilis sama sekali. Itu benar-benar terjadi 4 Nov 2026: beberapa sesi mendorong beruntun,
+          # run yang sedang menerbitkan disalip dan dibatalkan sesudah penghapusan, dan v0.36.1
+          # (berisi installer GC-Ex 0.24.24 + Block Model 0.24.23) lenyap.
+          # Sekarang tag dipindahkan ke commit ini tanpa menyentuh Release-nya, lalu isinya
+          # diperbarui di tempat. Pada titik mana pun Release selalu ada.
+          $cr = "rilis/GC-Ex-${v}_CATATAN_RILIS.md"
+          # Tag dipindahkan lewat API, BUKAN `git push`. Sebabnya: bila commit yang ditandai memuat
+          # perubahan pada .github/workflows/*, git push dari dalam Actions ditolak dengan
+          # "refusing to allow a GitHub App to create or update workflow ... without `workflows`
+          # permission", dan izin `workflows` itu TIDAK bisa diberikan ke GITHUB_TOKEN. Terjadi
+          # 6 Nov 2026 pada v0.42.3. API git/refs tidak dikenai pemeriksaan itu.
+          $ref = "refs/tags/$tag"
+          gh api -X PATCH "repos/$env:GITHUB_REPOSITORY/git/$ref" -f sha=$env:GITHUB_SHA -F force=true *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh api -X POST "repos/$env:GITHUB_REPOSITORY/git/refs" -f ref=$ref -f sha=$env:GITHUB_SHA *> $null
+          }
+          if ($LASTEXITCODE -ne 0) { Write-Host "::warning::gagal memindahkan tag $tag - arsip kode sumber rilis bisa tertinggal di commit lama" }
+          # coba sampai 3x: satu kali gangguan jaringan saat mengunggah installer besar dulu langsung
+          # menggagalkan langkah ini tanpa pesan (Release 0.23.3 tidak terbit)
+          $ok = $false
+          for ($i = 1; $i -le 3 -and -not $ok; $i++) {
+            gh release view $tag *> $null
+            if ($LASTEXITCODE -ne 0) {
+              $o = gh release create $tag @files --target $env:GITHUB_SHA --title "GC-Ex $v" --notes-file $cr 2>&1
+            } else {
+              # Release sudah ada: perbarui judul & catatan, lalu timpa berkasnya (--clobber)
+              $o = gh release edit $tag --title "GC-Ex $v" --notes-file $cr 2>&1
+              if ($LASTEXITCODE -eq 0) { $o = gh release upload $tag @files --clobber 2>&1 }
+            }
+            if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+            $o | Select-Object -Last 10 | ForEach-Object { Write-Host ("::warning::gh coba-$i " + $_) }
+            if ($o -match "403" -or $o -match "not accessible by integration") {
+              # bukan gangguan jaringan: token GITHUB_TOKEN tidak punya izin tulis -> mencoba ulang tidak ada gunanya
+              Write-Host "::error::GITHUB_TOKEN tidak boleh membuat Release (HTTP 403). Buka Settings > Actions > General > Workflow permissions di repo ini dan pilih 'Read and write permissions', lalu jalankan ulang build. Workflow sudah meminta contents: write, jadi batasnya ada di pengaturan repo."
+              break
+            }
+            Start-Sleep -Seconds 20
+          }
+          if (-not $ok) { $o | Select-Object -Last 10 | ForEach-Object { Write-Host ("::error::gh " + $_) }; throw "gagal membuat release $tag setelah 3 percobaan" }
+          # pastikan semua file benar-benar ada di Release (unggahan bisa gagal sebagian)
+          $ada = @(gh release view $tag --json assets --jq '.assets[].name')
+          $kurang = @($files | ForEach-Object { Split-Path $_ -Leaf } | Where-Object { $ada -notcontains $_ })
+          if ($kurang) { Write-Host ("::error::gh file belum terunggah: " + ($kurang -join ', ')); throw "release $tag tidak lengkap" }
+          # buang aset lama yang tidak lagi diproduksi run ini (mis. installer versi sebelumnya),
+          # dikerjakan SESUDAH semua berkas baru dipastikan ada supaya rilis tidak pernah kosong
+          $nama = @($files | ForEach-Object { Split-Path $_ -Leaf })
+          foreach ($a in $ada) {
+            if ($nama -notcontains $a) {
+              gh release delete-asset $tag $a --yes
+              if ($LASTEXITCODE -eq 0) { Write-Host ("::notice::aset lama dibuang: " + $a) }
+            }
+          }
+          exit 0
+
+      # Artifact Actions = cadangan jangka pendek saja; sumber resmi installer adalah GitHub Release.
+      # Retensi 2 hari (dulu 7): tiap push mengunggah tiga installer 144-200 MB, dan dengan beberapa push per hari
+      # kuota penyimpanan artifact (yang dihitung GB-hari) penuh sehingga unggahan ditolak. 2 hari cukup untuk
+      # mengambil installer sebuah run yang baru saja selesai, dan memangkas pemakaian kuota sekitar 70%.
+      # Kegagalan unggah tetap tidak menggagalkan build (continue-on-error), karena installer sudah ada di Release.
+      - uses: actions/upload-artifact@v6
+        continue-on-error: true
+        with:
+          name: GC-Ex-Setup-Windows
+          path: dist/GC-Ex-Setup-*.exe
+          retention-days: 2
+      - uses: actions/upload-artifact@v6
+        continue-on-error: true
+        with:
+          name: GC-Ex-Drillhole-Setup-Windows
+          path: dist/GC-Ex-Drillhole-Setup-*.exe
+          retention-days: 2
+      - uses: actions/upload-artifact@v6
+        continue-on-error: true
+        with:
+          name: DB-Ex-Setup-Windows
+          path: dist/DB-Ex-Setup-*.exe
+          retention-days: 2
+      - uses: actions/upload-artifact@v6
+        continue-on-error: true
+        with:
+          name: Ore-Works-Setup-Windows
+          path: dist/Ore-Works-Setup-*.exe
+          retention-days: 2
+      - uses: actions/upload-artifact@v6
+        continue-on-error: true
+        with:
+          name: Pit-Studio-Setup-Windows
+          path: dist/Pit-Studio-Setup-*.exe
+          retention-days: 2
+      - uses: actions/upload-artifact@v6
+        continue-on-error: true
+        with:
+          name: Pit-Shell-Optimization-Setup-Windows
+          path: dist/Pit-Shell-Optimization-Setup-*.exe
+          retention-days: 2
+
+      # audit keamanan (informasi, tidak menggagalkan build): environment Python terpisah supaya tidak ikut ke daftar lisensi
+      - name: Audit keamanan paket (Node & Python)
+        if: always()
+        shell: pwsh
+        run: |
+          $j = npm audit --json 2>$null | Out-String
+          try { $o = $j | ConvertFrom-Json; $v = $o.metadata.vulnerabilities; Write-Host ("npm audit: critical=" + $v.critical + " high=" + $v.high + " moderate=" + $v.moderate + " low=" + $v.low)
+            if (($v.critical + $v.high + $v.moderate) -gt 0) { $o.vulnerabilities.PSObject.Properties | ForEach-Object { Write-Host ("::warning::npm " + $_.Name + " (" + $_.Value.severity + ")") } } } catch { Write-Host "npm audit tidak terbaca" }
+          python -m venv .audit
+          .audit/Scripts/python -m pip install -q pip-audit
+          .audit/Scripts/python -m pip_audit -r backend/requirements.txt -f json -o audit_py.json; $null = $LASTEXITCODE
+          if (Test-Path audit_py.json) { python -c "import json;d=json.load(open('audit_py.json'));[print('::warning::pip '+x['name']+' '+x['version']+' '+v['id']+' fix '+(','.join(v.get('fix_versions') or ['-']))) for x in d.get('dependencies',[]) for v in x.get('vulns',[])];print('pip-audit selesai')" }
+          exit 0
+

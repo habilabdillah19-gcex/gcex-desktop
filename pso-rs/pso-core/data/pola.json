@@ -1,0 +1,290 @@
+[
+{
+"src": "^(\\d{1,2}[.:]\\d\\d[.:]\\d\\d(?:\\s?[AP]M)?\\s+)(.*)$",
+"flags": "s",
+"fn": "(m,w,r)=>w+terjemah(r)",
+"rep": null
+},
+{
+"src": "^Berkas dimuat: (.+)\\.$",
+"flags": "",
+"fn": null,
+"rep": "File loaded: $1."
+},
+{
+"src": "^Model: (.+) blok \\((.+)\\)\\.$",
+"flags": "",
+"fn": null,
+"rep": "Model: $1 blocks ($2)."
+},
+{
+"src": "^(\\S+) blok, (.+)$",
+"flags": "",
+"fn": null,
+"rep": "$1 blocks, $2"
+},
+{
+"src": "^Mulai: mode (\\S+), harga (.+)\\.$",
+"flags": "",
+"fn": "(m,a,h)=>`Start: ${terjemah(a)} mode, price ${h}.`",
+"rep": null
+},
+{
+"src": "^Selesai (\\S+) s; (\\S+) simpul, (\\S+) pola busur, cut-off (\\S+?)(?:, (\\S+) kali min-cut)?\\.$",
+"flags": "",
+"fn": "(m,a,b,c,d,e)=>`Finished ${a} s; ${b} nodes, ${c} arc patterns, cut-off ${d}${e?`, ${e} min-cut solves`:''}.`",
+"rep": null
+},
+{
+"src": "^Selesai dalam (\\S+) detik: (\\d+) shell\\.$",
+"flags": "",
+"fn": null,
+"rep": "Finished in $1 s: $2 shell(s)."
+},
+{
+"src": "^Selesai dalam (\\S+) detik: tidak ada shell yang memenuhi syarat\\.$",
+"flags": "",
+"fn": null,
+"rep": "Finished in $1 s: no shell meets the criteria."
+},
+{
+"src": "^CSV: grid (\\S+), blok (.+) m, (\\S+) blok berisi\\.$",
+"flags": "",
+"fn": null,
+"rep": "CSV: grid $1, blocks $2 m, $3 filled blocks."
+},
+{
+"src": "^Grid: (\\S+) blok (\\S+) m, origin (.+)\\.$",
+"flags": "",
+"fn": null,
+"rep": "Grid: $1 blocks $2 m, origin $3."
+},
+{
+"src": "^Wilayah dari (.+): poligon (\\d+) titik, luas (.+) m²\\.$",
+"flags": "",
+"fn": "(m,a,b,c)=>`Area from ${a==='digitasi'?'digitizing':a}: polygon ${b} points, area ${c} m².`",
+"rep": null
+},
+{
+"src": "^Wilayah poligon digitasi: (\\d+) titik, (.+) m²\\.$",
+"flags": "",
+"fn": null,
+"rep": "Digitized area polygon: $1 points, $2 m²."
+},
+{
+"src": "^Wilayah: X (.+), Y (.+)\\.$",
+"flags": "",
+"fn": null,
+"rep": "Area: X $1, Y $2."
+},
+{
+"src": "^Poligon butuh minimal 3 titik \\(baru (\\d+)\\)\\. Tambah titik atau Esc untuk batal\\.$",
+"flags": "",
+"fn": null,
+"rep": "A polygon needs at least 3 points (only $1). Add points or press Esc to cancel."
+},
+{
+"src": "^Poligon wilayah diekspor ke (\\S+) \\((\\d+) titik\\)\\.$",
+"flags": "",
+"fn": null,
+"rep": "Area polygon exported to $1 ($2 points)."
+},
+{
+"src": "^Proyek disimpan ke (\\S+) \\((.+) KB\\)\\.$",
+"flags": "",
+"fn": null,
+"rep": "Project saved to $1 ($2 KB)."
+},
+{
+"src": "^Proyek disimpan: (.+)\\.$",
+"flags": "",
+"fn": null,
+"rep": "Project saved: $1."
+},
+{
+"src": "^Proyek (.+) dibuka\\.$",
+"flags": "",
+"fn": null,
+"rep": "Project $1 opened."
+},
+{
+"src": "^Proyek dibuka dari (.+)$",
+"flags": "",
+"fn": null,
+"rep": "Project opened from $1"
+},
+{
+"src": "^Proyek tidak bisa (dibuka|disimpan): (.+)$",
+"flags": "",
+"fn": "(m,a,b)=>`Project could not be ${a==='dibuka'?'opened':'saved'}: ${terjemah(b)}`",
+"rep": null
+},
+{
+"src": "^Parameter dimuat dari (.+)\\. Berkas CSV perlu dipilih ulang bila dipakai\\.$",
+"flags": "",
+"fn": null,
+"rep": "Parameters loaded from $1. CSV files must be chosen again if used."
+},
+{
+"src": "^Berkas parameter tidak bisa dibaca: (.+)$",
+"flags": "",
+"fn": null,
+"rep": "Parameter file could not be read: $1"
+},
+{
+"src": "^Ekspor (\\S+): (\\d+) titik, (\\d+) segitiga\\.$",
+"flags": "",
+"fn": null,
+"rep": "Export $1: $2 points, $3 triangles."
+},
+{
+"src": "^Ekspor (\\S+): (\\d+) poligon crest \\(string 1\\), (\\d+) poligon lantai RL (\\S+) \\(string 2\\)\\.$",
+"flags": "",
+"fn": null,
+"rep": "Export $1: $2 crest polygons (string 1), $3 floor polygons RL $4 (string 2)."
+},
+{
+"src": "^Lantai RL (\\S+)$",
+"flags": "",
+"fn": null,
+"rep": "Floor RL $1"
+},
+{
+"src": "^Dasar (.+) \\(RL\\): (.+)$",
+"flags": "",
+"fn": "(m,a,b)=>`Floor of ${terjemah(a)} (RL): ${b}`",
+"rep": null
+},
+{
+"src": "^Topografi \\(RL\\): (.+)$",
+"flags": "",
+"fn": null,
+"rep": "Topography (RL): $1"
+},
+{
+"src": "^Kadar tertinggi per kolom: (.+)$",
+"flags": "",
+"fn": null,
+"rep": "Highest grade per column: $1"
+},
+{
+"src": "^(\\S+) \\(tak layak\\)$",
+"flags": "",
+"fn": null,
+"rep": "$1 (infeasible)"
+},
+{
+"src": "^Warna blok: kadar ≥ cut-off (\\S+); abu-abu: di bawah cut-off\\.$",
+"flags": "",
+"fn": null,
+"rep": "Block colour: grade ≥ cut-off $1; grey: below cut-off."
+},
+{
+"src": "^Shell RF (\\S+)$",
+"flags": "",
+"fn": null,
+"rep": "Shell RF $1"
+},
+{
+"src": "^(.+)…$",
+"flags": "s",
+"fn": "(m,a)=>{const t=terjemah(a);return t===a?m:t+'…';}",
+"rep": null
+},
+{
+"src": "^Isian \"(.+)\" di luar batas yang diizinkan\\.$",
+"flags": "",
+"fn": "(m,a)=>`Field \"${terjemah(a)}\" is outside the allowed range.`",
+"rep": null
+},
+{
+"src": "^Berkas ini tidak dipakai pada pilihan sekarang\\. Periksa parameter (.*) \\(mis\\. sumber data atau mode\\)\\.$",
+"flags": "",
+"fn": "(m,a)=>`This file is not used with the current choices. Check the ${terjemah(a)} parameters (e.g. data source or mode).`",
+"rep": null
+},
+{
+"src": "^Galat: (.+)$",
+"flags": "s",
+"fn": "(m,a)=>'Error: '+terjemah(a)",
+"rep": null
+},
+{
+"src": "^Galat mesin: (.+)$",
+"flags": "s",
+"fn": "(m,a)=>'Engine error: '+terjemah(a)",
+"rep": null
+},
+{
+"src": "^Galat demo: (.+)$",
+"flags": "s",
+"fn": "(m,a)=>'Demo error: '+terjemah(a)",
+"rep": null
+},
+{
+"src": "^Mesin optimasi berhenti karena galat: (.+)$",
+"flags": "s",
+"fn": "(m,a)=>'The optimization engine stopped with an error: '+terjemah(a)",
+"rep": null
+},
+{
+"src": "^Demo berhenti: (.+)$",
+"flags": "s",
+"fn": "(m,a)=>'Demo stopped: '+terjemah(a)",
+"rep": null
+},
+{
+"src": "^Demo terpandu dimulai \\(proyek demo (.+)\\)\\.$",
+"flags": "",
+"fn": null,
+"rep": "Guided demo started (demo project $1)."
+},
+{
+"src": "^Berkas demo diingat: (.+)$",
+"flags": "",
+"fn": null,
+"rep": "Demo file remembered: $1"
+},
+{
+"src": "^(Jenis optimasi|Sumber data): (.+)\\.$",
+"flags": "",
+"fn": "(m,a,b)=>`${terjemah(a)}: ${terjemah(b)}.`",
+"rep": null
+},
+{
+"src": "^Tidak ada kandidat lantai dengan SR di bawah (\\S+)\\. SR terendah yang ditemukan (\\S+); naikkan SR maksimum atau ubah wilayah dan lebar lantai\\.$",
+"flags": "",
+"fn": null,
+"rep": "No floor candidate with SR below $1. Lowest SR found $2; raise the maximum SR or change the area and floor width."
+},
+{
+"src": "^versi (\\S+) \\(keluarga GC-Ex\\)\\.$",
+"flags": "",
+"fn": null,
+"rep": "version $1 (GC-Ex family)."
+},
+{
+"src": "^— prototipe\\.$",
+"flags": "",
+"fn": null,
+"rep": "— prototype."
+},
+{
+"src": "^(.+) — Pit Shell Optimization(.*)$",
+"flags": "",
+"fn": "(m,a,b)=>`${terjemah(a)} — Pit Shell Optimization${b.replace(' (prototipe)',' (prototype)')}`",
+"rep": null
+},
+{
+"src": "^Grid (\\S+) \\((.+) blok\\) terlalu besar untuk prototipe\\. (.+)$",
+"flags": "",
+"fn": null,
+"rep": "Grid $1 ($2 blocks) is too large for the prototype. Increase the block size, reduce the buffer, or set the grid manually."
+},
+{
+"src": "^Optimasi tidak menghasilkan shell: (.+)$",
+"flags": "s",
+"fn": "(m,a)=>'The optimization produced no shell: '+terjemah(a)",
+"rep": null
+}
+]

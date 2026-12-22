@@ -224,7 +224,7 @@ async def k2_sampai_k6(ctx, TA, TB, ORT):
     return H
 
 
-AP = r"""(o)=>{const A=__PS3.ap;A.set({tg:{lock:'sr',srmax:0,gmin:0,gmax:0,ore:0,oremax:0,sulf:30,sulftol:10,scut:0.8,sattr:'sxs'},sq:{dir:''},cal:{t:'bulan'}});A.set(o);
+AP = r"""(o)=>{const A=__PS3.ap;A.set({tg:{lock:'sr',srmax:0,gmin:0,gmax:0,ore:0,oremax:0,sulf:30,sulftol:10,scut:0.8,sattr:'sxs'},sq:{dir:'',prec:false,acc:false,ramp:false,lead2:0},cal:{t:'bulan'}});A.set(o);
  let e=null;try{A.run();}catch(x){e=x.message;}const r=A.res(),P=e?[]:A.per(),S=e?[]:A.seq();
  const cor=f=>{if(!S.length)return 0;let n=S.length,mx=0,my=0;S.forEach(q=>{mx+=q[0];my+=f(q);});mx/=n;my/=n;let a=0,b=0,c=0;S.forEach(q=>{a+=(q[0]-mx)*(f(q)-my);b+=(q[0]-mx)**2;c+=(f(q)-my)**2;});return b&&c?a/Math.sqrt(b*c):0;};
  return {err:e,left:r&&r.left,stop:!!(r&&r.stop),okPct:r&&r.okPct,g:P.filter(q=>q.ore>0).map(q=>q.g),corS:cor(q=>q[1]),corB:cor(q=>q[2]),sum:(document.getElementById('apsum')||{}).textContent||''};}"""
@@ -711,6 +711,10 @@ async def k23_blok_induk(ctx):
                         if z <= zt and (mode == 'topo' or z >= zd):
                             v += mn[0] * mn[1] * mn[2]
         return v
+    # dua panggilan beruntun: panggilan kedua jatuh saat hitungan sebelumnya (GT.busy) masih berjalan -> harus menunggu,
+    # bukan membaca GT.dres yang masih kosong (CI Windows 20 Des 2026: "Cannot read properties of null (reading 'out')")
+    ganda = await pg.evaluate("""()=>{const p=__PS3.bmTopo.run({md:'des'});
+      return __PS3.bmTopo.run({md:'topo'}).then(r=>p.then(q=>[q,r]),e=>p.then(q=>[q,{err:String(e&&e.message||e)}]));}""")
     a = await pg.evaluate("()=>__PS3.bmTopo.run({md:'topo'})")
     d = await pg.evaluate("()=>__PS3.bmTopo.run({md:'des'})")
     p = await pg.evaluate("(p)=>__PS3.bmTopo.run({md:'topo',poly:p})", poly)
@@ -718,11 +722,11 @@ async def k23_blok_induk(ctx):
     hT, hD, hP = harap('topo'), harap('des'), harap('topo', True)
     dekat = lambda x, y: x is not None and abs(x - y) <= 1e-6 * max(1.0, abs(y))
     vd = d.get('vol') - d.get('unc', 0) if d.get('vol') is not None else None
-    ok = (not a.get('err') and not d.get('err') and not p.get('err') and dekat(a.get('vol'), hT) and dekat(vd, hD)
+    ok = (not ganda[0].get('err') and not ganda[1].get('err') and dekat(ganda[1].get('vol'), hT) and not a.get('err') and not d.get('err') and not p.get('err') and dekat(a.get('vol'), hT) and dekat(vd, hD)
           and dekat(p.get('vol'), hP) and hD > 0 and not er)
     await pg.close()
     return ok, {'di_bawah_topo_app_harap': [a.get('vol'), hT], 'desain_app_harap': [vd, hD], 'poligon_app_harap': [p.get('vol'), hP],
-                'cara_lama_pusat_induk': lama and lama.get('vol'), 'galat': er[:3] or [a.get('err'), d.get('err'), p.get('err')]}
+                'cara_lama_pusat_induk': lama and lama.get('vol'), 'galat': er[:3] or [a.get('err'), d.get('err'), p.get('err')], 'panggilan_beruntun': [x.get('err') or x.get('vol') for x in ganda]}
 
 
 def tulis_str_rinci():
@@ -769,6 +773,138 @@ async def k24_str_rinci(ctx):
         'lama_titik': [sum(len(l) for l in r['lama']) for r in hasil.values()], 'galat': er[:3]}
 
 
+BLOK_SUSUT = """(()=>{const x=[],y=[],z=[],vol=[],gr=[];for(let e=%f;e<%f;e+=5)for(let n=%f;n<%f;n+=5)for(let zz=180;zz<305;zz+=5){const xc=e+2.5,yc=n+2.5,zc=zz+2.5;x.push(xc);y.push(yc);z.push(zc);vol.push(125);
+ gr.push(Math.hypot(xc-%f,yc-%f)<15&&zc>280&&zc<300?3:0.1);}
+ return {n:x.length,x:Float64Array.from(x),y:Float64Array.from(y),z:Float64Array.from(z),vol:Float64Array.from(vol),sg:null,gr:Float64Array.from(gr)};})()""" % (
+    EC - 150, EC + 150, NC - 150, NC + 150, EC, NC)
+
+
+async def k25_kaji_ulang_susut(ctx):
+    """Kaji ulang pit final (shrinkage): block model terbaru hanya menyisakan ore dangkal di tengah pit final. Mode Pushback + pendalaman
+    tidak bisa mengecil (tidak ada perluasan yang untung); mode Kaji ulang menilai ulang sisa pit final di bawah topografi as-built
+    sehingga desain baru LEBIH KECIL dari pit final. Tombol berlabel 'Jadikan desain baru (dari lantai shell)'."""
+    pg, er = await buka(ctx)
+    await impor_topo(pg, tulis_str('topo_susut', lambda e, n: 300 + 0.01 * (n - NC)))
+    await pg.set_input_files('#epf', tulis_pit_kotak('pit_susut')); await tunggu(pg, '()=>__PS3.shell.floor()===260', 30)
+    await pg.evaluate("b=>__PS3.shell.blocks(eval(b))", BLOK_SUSUT)
+    await pg.evaluate("r=>__PS3.shell.poly(r)", [[[EC - 120, NC - 120], [EC + 120, NC - 120], [EC + 120, NC + 120], [EC - 120, NC + 120]]])
+    await pg.evaluate("()=>__PS3.shell.set({pshmn:3})")
+    push = await pg.evaluate('()=>__PS3.shell.run()')
+    lab_push = (await pg.inner_text('#pshds')).strip()
+    await pg.evaluate("()=>{const e=document.getElementById('pshmd');e.value='ulang';e.dispatchEvent(new Event('change'));}")
+    ul = await pg.evaluate('()=>__PS3.shell.run()')
+    lab_ul = (await pg.inner_text('#pshds')).strip()
+    d = await pg.evaluate('()=>__PS3.shell.design()') if ul['best'] >= 0 else {}
+    susut = bool(d.get('ulang')) and d['eval']['ton'] < 0.8 * d['final']['ton'] and d['eval']['ore'] > 0
+    ok = (ul['best'] >= 0 and susut and lab_ul == '⇲ Jadikan desain baru (dari lantai shell)'
+          and lab_ul != lab_push and not er)
+    await pg.close()
+    return ok, {'push_best': push['best'], 'ulang_best': ul['best'], 'label_push': lab_push, 'label_ulang': lab_ul,
+                'desain': d and {k: d.get(k) and {q: d[k].get(q) for q in ('ton', 'ore', 'g')} for k in ('eval', 'final')}, 'galat': er[:2]}
+
+
+async def k26_catchment_urungkan(ctx):
+    """0.1.41: catchment bisa diurungkan. Hitung (tombol) → hapus titik batas → ganti nama; Urungkan (tombol & Ctrl+Z) mengembalikan
+    nama, titik batas, lalu hasil kosong; project baru mengosongkan riwayat."""
+    pg, er = await buka(ctx)
+    await impor_topo(pg, tulis_str('topo_ctun', z_dua_cekungan))
+    await pg.evaluate("()=>{__PS3.ct.open();document.getElementById('ctfl').value='2';}")
+    await pg.click('#ctgo'); await pg.wait_for_timeout(500)
+    await pg.evaluate("()=>document.getElementById('cpmk').click()"); await pg.wait_for_timeout(800)
+    if not await pg.evaluate("()=>!!document.getElementById('ctun')"):
+        await pg.close(); return False, {'alasan': 'tombol Urungkan catchment tidak ada', 'galat': er[:2]}
+    arcs = await pg.evaluate('()=>__PS3.ct.arcs()'); nv0 = sum(len(a['v']) for a in arcs)
+    mid = next((a['v'][len(a['v']) // 2] for a in arcs if len(a['v']) > 4), None)
+    hapus = mid is not None and await pg.evaluate('(v)=>__PS3.ct.del(v)', mid)
+    await pg.evaluate("()=>__PS3.ct.rename(0,'Sump uji')"); n = await pg.evaluate('()=>__PS3.ct.nUndo()')
+    await pg.focus('#ctun'); await pg.keyboard.press('Control+z'); await pg.wait_for_timeout(300)
+    nm = await pg.evaluate('()=>__PS3.ct.save().C[0].nm')
+    await pg.click('#ctun'); await pg.wait_for_timeout(300)
+    nv = sum(len(a['v']) for a in await pg.evaluate('()=>__PS3.ct.arcs()'))
+    await pg.click('#ctun'); await pg.wait_for_timeout(300)
+    kosong = await pg.evaluate('()=>__PS3.ct.save()===null')
+    habis = await pg.evaluate("()=>document.getElementById('ctun').disabled")
+    ok = hapus and n == 3 and nm != 'Sump uji' and nv == nv0 and kosong and habis and not er
+    await pg.close()
+    return ok, {'langkah': n, 'nama_setelah_ctrl_z': nm, 'titik': [nv0, nv], 'kosong': kosong, 'tombol_mati': habis, 'galat': er[:2]}
+
+
+async def k27_demo_w_kaji_ulang(ctx):
+    """0.1.41: demo bab W memperagakan Kaji ulang pit final (langkah 13), lalu mode kembali ke Pushback; tanpa galat."""
+    pg, er = await buka(ctx)
+    await pg.evaluate("""()=>{window.__SEC=[];new MutationObserver(()=>{const t=document.getElementById('dmoTi').textContent;
+      const s=document.getElementById('dmoSec').textContent+' | '+t;if(window.__SEC[window.__SEC.length-1]!==s)window.__SEC.push(s);})
+      .observe(document.getElementById('dmoTi'),{childList:true,characterData:true,subtree:true});window.__DSELESAI=false;
+      __PS3.demo.spd(8);__PS3.demo.play(22,23).then(()=>{window.__DSELESAI=true;},e=>{window.__DGAGAL=String(e);window.__DSELESAI=true;});}""")
+    selesai = await tunggu(pg, '()=>window.__DSELESAI', 900)
+    sec = await pg.evaluate('()=>window.__SEC'); md = await pg.evaluate("()=>document.getElementById('pshmd').value")
+    gagal = await pg.evaluate('()=>window.__DGAGAL||null')
+    l13 = [x for x in sec if x.startswith('W · Optimasi pit shell 13')]
+    ok = selesai and any('Kaji ulang pit final' in x for x in l13) and any('Jadikan desain baru' in x for x in l13) and md == 'push' and not gagal and not er
+    await pg.close()
+    return ok, {'selesai': selesai, 'langkah_13': l13, 'mode_akhir': md, 'jumlah_langkah': len(sec), 'gagal': gagal, 'galat': er[:3]}
+
+
+async def k28_aturan_tambang(ctx):
+    """0.1.42 (pemilik: "berfikir sebagai mine planner"): jadwal otomatis bawaan tidak lagi membuka bench sebagai lubang di tengah pit.
+    Konfigurasi baru menyalakan bench atas dulu + akses + drop cut dari jalan + lantai kerja ≥ 3 blok. Pada demo bab U: setiap bench
+    dibuka di dekat jalan angkut desain, bench di atasnya sudah tergali ≥ 3 blok (atau < 3 bila memang hanya sebanyak itu), tanpa
+    pelonggaran; dengan aturan mati (perilaku lama) ada bench yang dibuka jauh dari jalan dan sebelum bench atas melebar."""
+    pg, er = await buka(ctx)
+    await pg.evaluate('()=>{__PS3.demo.spd(8);void __PS3.demo.play(20,21);}')
+    if not await tunggu(pg, "()=>!!(window.__PS3.ap&&__PS3.ap.res())", 900):
+        await pg.close(); return False, {'alasan': 'jadwal otomatis demo bab U tidak siap'}
+    await pg.evaluate('()=>{try{__PS3.demo.spd(0);}catch(_){}}'); await pg.wait_for_timeout(1500)
+    def jalan(sq):
+        return pg.evaluate("sq=>{__PS3.ap.set({sq});__PS3.ap.run();return {buka:__PS3.ap.buka(),relax:__PS3.ap.relax(),res:__PS3.ap.res()};}", sq)
+    baru = await jalan({'prec': True, 'acc': True, 'ramp': True, 'lead2': 3})
+    lama = await jalan({'prec': False, 'acc': False, 'ramp': False, 'lead2': 0})
+    bk = baru['buka']
+    ok_baru = (len(bk) > 3 and all(b['ramp'] is not False for b in bk) and all(b['atas'] >= min(3, b['adaAtas']) for b in bk)
+               and baru['relax'] == 0 and baru['res']['left'] == 0)
+    lama_buruk = any(b['ramp'] is False for b in lama['buka']) or any(b['atas'] < min(3, b['adaAtas']) for b in lama['buka'])
+    ok = ok_baru and lama_buruk and not er
+    await pg.close()
+    return ok, {'bench_dibuka': [(b['k'], b['ramp'], b['atas'], b['adaAtas']) for b in bk], 'relax': baru['relax'], 'sisa': baru['res']['left'],
+                'lama_dibuka': [(b['k'], b['ramp'], b['atas']) for b in lama['buka']], 'galat': er[:2]}
+
+
+async def k29_demo_j_atas_ke_bawah(ctx):
+    """0.1.43 (pemilik, gambar referensi: lubang/sumur di tengah pit): demo bab J (Klik blok) dulu menggali parit tangga dari
+    jalan angkut sampai dasar pit sebelum bench atas dilebarkan. Kini urutan klik bench demi bench: bench k baru dimulai
+    setelah semua blok bench di atasnya, dan tiap bench dimulai dari kolom ramp (drop cut)."""
+    pg, er = await buka(ctx)
+    await pg.evaluate('()=>{__PS3.demo.spd(8);void __PS3.demo.play(9,10);}')
+    ok = await tunggu(pg, "()=>!!(window.__PS3._urutJ)", 600)
+    u = await pg.evaluate('()=>window.__PS3._urutJ||[]') if ok else []
+    try:
+        await pg.evaluate('()=>__PS3.demo.stop&&__PS3.demo.stop()')
+    except Exception:
+        pass
+    naik = sum(1 for a, b in zip(u, u[1:]) if b > a)
+    await pg.close()
+    return (len(u) > 50 and naik == 0 and not er), {'blok': len(u), 'naik_bench': naik, 'awal': u[:12], 'galat': er[:2]}
+
+
+async def k30_demo_bahasa_inggris(ctx):
+    """0.1.44 (pemilik: "Teks keterangan Inggris tidak ada di aplikasi"): dengan bahasa English, demo Rainbow (bab Q) tampil
+    dengan keterangan Inggris dan antarmuka Inggris; selesai demo bahasa tetap English. Dulu demo memaksa semua ke Indonesia."""
+    pg, er = await buka(ctx)
+    await pg.evaluate("()=>{__PS3.lang('en');__PS3.demo.spd(8);void __PS3.demo.play(16,17);}")
+    ok_ti = await tunggu(pg, "()=>document.getElementById('dmoTi').textContent.trim()==='1 · Topography before − after'", 600)
+    await pg.wait_for_timeout(1500)
+    ui = await pg.evaluate("()=>document.body.innerText.includes('Surface A')")
+    tx = await pg.evaluate("()=>document.getElementById('dmoTx').textContent")
+    try:
+        await pg.evaluate('()=>__PS3.demo.stop&&__PS3.demo.stop()')
+    except Exception:
+        pass
+    selesai = await tunggu(pg, "()=>!__PS3.demo.st().on", 900)
+    lang = await pg.evaluate("()=>__PS3.lang()")
+    await pg.close()
+    return (ok_ti and ui and 'mined volume' in tx and lang == 'en' and not er), {'judul_en': ok_ti, 'ui_en': ui, 'teks': tx[:90], 'lang_akhir': lang, 'galat': er[:2]}
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
     TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
@@ -797,7 +933,13 @@ async def main():
                   ('21 tampilan Solid: klik blok tidak terhalang tutupan topografi', lambda: k21_solid_klik(ctx)),
                   ('22 laporan block model di bawah topografi + batas poligon (aturan Surpac)', lambda: k22_laporan_bm_topo(ctx)),
                   ('23 blok induk octree dipecah ke sub-blok minimum (di bawah topografi, desain, poligon)', lambda: k23_blok_induk(ctx)),
-                  ('24 pembaca .str rinci: nomor string + deskripsi (teks & biner)', lambda: k24_str_rinci(ctx))]
+                  ('24 pembaca .str rinci: nomor string + deskripsi (teks & biner)', lambda: k24_str_rinci(ctx)),
+                  ('25 kaji ulang pit final: shrinkage -> desain baru lebih kecil, label tombol', lambda: k25_kaji_ulang_susut(ctx)),
+                  ('26 catchment bisa diurungkan (tombol & Ctrl+Z)', lambda: k26_catchment_urungkan(ctx)),
+                  ('27 demo bab W memperagakan kaji ulang pit final', lambda: k27_demo_w_kaji_ulang(ctx)),
+                  ('28 aturan tambang jadwal otomatis: drop cut dari jalan, lantai kerja, tanpa lubang', lambda: k28_aturan_tambang(ctx)),
+                  ('29 demo J Klik blok: bench demi bench dari atas, tanpa parit tangga', lambda: k29_demo_j_atas_ke_bawah(ctx)),
+                  ('30 demo berbahasa Inggris: keterangan & antarmuka EN', lambda: k30_demo_bahasa_inggris(ctx))]
         for nm, fn in jalur:
             try:
                 r = await fn()

@@ -3,7 +3,7 @@
   "productName": "Pit Shell Optimization",
   "copyright": "Copyright © 2026 Habil Abdillah",
   "extraMetadata": {
-    "version": "0.1.7",
+    "version": "0.1.11",
     "name": "pitshell",
     "productName": "Pit Shell Optimization",
     "description": "Pit Shell Optimization - optimasi pit shell & pushback dari block model (offline), keluarga GC-Ex",

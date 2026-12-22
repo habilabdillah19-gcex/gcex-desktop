@@ -6517,9 +6517,102 @@ Di versi sebelumnya (sejak Block Model 0.24.117 / Drillhole 0.24.119) gambar Say
 - **Saran:** cocokkan satu bulan (mis. Oktober) dengan laporan Surpac sebelum memakai angka baru untuk rekonsiliasi.
 - Pembaca string Surpac baru untuk desain bulanan: nomor string dan kolom deskripsi ikut terbaca (dipakai modul Mine Design Accuracy berikutnya).
 
-## 375. Pit Studio NATIVE portabel (prototipe 0.6.0) — tanpa instalasi
+## 375. Pit Shell Optimization 0.1.8 — block model .mdl, Lengkapi grid
 
-- Di halaman Release, unduh **`Pit-Studio-Native-Portabel-<versi>.zip`**, ekstrak ke folder yang boleh ditulisi (mis. `D:\PitStudio\`), lalu klik dua kali **`PitStudio.exe`**. Tidak perlu hak administrator, tidak ada yang dipasang, tidak perlu internet.
+- **Impor `.mdl` Surpac**: Berkas → Impor → *Block model (CSV / .mdl)…* (atau parameter *Sumber data = Impor block model*, lalu pilih berkas `.mdl`). Hanya `.mdl` Version 4.0 yang didukung (sama dengan GC-Ex). Semua atribut numerik menjadi kolom; pilih kolom kadar (dan densitas) di bagian pemetaan kolom. Model bersub-blok diseragamkan otomatis (dicatat di Catatan proses). Maksimum 2 juta blok: potong dulu (RL / pit / topografi) di GC-Ex bila lebih besar.
+- **Lengkapi grid di luar data** (sumber CSV / .mdl): model biasanya hanya memuat selubung bijih sehingga shell terpotong di tepi model. Pilih *Ya*, atur perluasan horizontal (m), ke bawah dan ke atas (jumlah blok); wilayah yang digambar ikut dicakup. Blok baru **tidak diestimasi**: kadarnya 0 (limbah).
+- **Ekspor block model**: Berkas → Ekspor shell terpilih → *Block model + shell (.mdl Surpac)*. Atribut: `kadar`, `dens`, `shell` (nomor shell terkecil yang memuat blok, 0 = di luar), `pilih` (1 = di dalam shell terpilih). Hanya blok di bawah topografi.
+
+## 376. Pit Shell Optimization 0.1.9 — Block model konseptual dari bor
+
+- Untuk area yang belum punya block model atau wireframe: sumber **Data proyek** → grup **Block model konseptual** → *Dipakai*. Isi collar dan assay bor (GC dan/atau EXP), topografi, lalu jalankan optimasi. Wireframe dan block model lain **tidak diperlukan** dan tidak digabungkan dengannya.
+- Kadar subcell diestimasi IDW dari sampel; subcell berkadar ≥ **cut-off selubung bijih** dan memiliki sedikitnya **minimum sampel** dalam **jarak pengaruh maksimum** menjadi selubung bijih, sisanya limbah. Perbesar jarak pengaruh untuk selubung yang lebih lebar, naikkan cut-off untuk selubung yang lebih ketat. Grid otomatis mengikuti sebaran sampel ditambah buffer.
+- Ini model **konseptual**: kuat-lemahnya bergantung pada jarak antar bor. Gunakan untuk skenario awal / ide pit, bukan pengganti estimasi sumberdaya.
+- Vein konseptual dan Block model konseptual dapat dipakai bersamaan; keduanya berdiri sendiri dan, bila hanya satu dipakai, tidak butuh wireframe.
+
+## 377. Pit Shell Optimization 0.1.10 — Demo memperagakan fitur .mdl dan model konseptual
+
+- **Demo terpandu** kini memuat tiga langkah baru: *Block model .mdl*, *Lengkapi grid*, dan *Block model konseptual*. Ketiganya memakai model mini **fiktif** buatan demo, sehingga proyek, parameter, dan berkas Anda tidak berubah dan tidak ada berkas yang diunduh.
+
+## 378. Pit Studio 0.1.40 — perbaikan uji regresi laporan block model
+
+- Tidak ada perubahan perilaku bagi pengguna. Hook uji `__PS3.bmTopo.run` kini menunggu hitungan laporan block model yang sedang berjalan sebelum membaca hasilnya; sebelumnya build Windows bisa gagal di kasus 23 ("Cannot read properties of null (reading 'out')").
+
+## 379. Pit Shell Optimization NATIVE (Rust) — prototipe, portabel + installer per-pengguna
+Migrasi lengkap Pit Shell Optimization ke Rust + egui + wgpu (`pso-rs/`): mesin optimasi, NPV, `.owproj`, impor / ekspor STR / DTM / `.mdl`, UI (menu, project tree, Properti / Data, peta, penampang, grafik, 3D, demo) dan bahasa ID / EN. Hasil hitungan diuji **identik** dengan versi HTML (`cargo test`, data sintetis; berkas `.owproj` dapat dipertukarkan dua arah). Release memuat dua berkas tambahan, **bila CI berhasil membangunnya** (kegagalan hanya menahan berkas ini, bukan Release aplikasi lain):
+- `Pit-Shell-Optimization-Native-Portabel-<versi>.zip` — ekstrak, jalankan `pso.exe` (tanpa instalasi).
+- `Pit-Shell-Optimization-Native-Setup-<versi>.exe` — installer NSIS **per pengguna** (ke `%LOCALAPPDATA%\Programs\Pit Shell Optimization Native`, **tanpa hak administrator**, tanpa internet).
+Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi native belum menaikkan versi aplikasi mana pun. Versi native = `pso-rs/pso-app/Cargo.toml`. exe belum ditandatangani (SmartScreen: More info → Run anyway). Tampilan native belum diperiksa pada layar Windows nyata (pengembangan di kontainer tanpa layar / GPU); uji UI tanpa layar `cargo test` melukis semua viewport.
+
+## 380. Pit Shell Optimization NATIVE 0.1.1 — gerbang lisensi GC-Ex dan ikon aplikasi
+- Saat dibuka pertama kali: **Syarat Penggunaan** (versi syarat sama dengan aplikasi Electron, persetujuan disimpan di `%APPDATA%\Pit Shell Optimization\settings.json` — berkas yang sama), lalu **aktivasi lisensi GC-Ex** terikat komputer, kode aplikasi `pso`. Kunci, ID komputer dan berkas `%APPDATA%\GC-Ex Lisensi\lisensi.json` sama dengan aplikasi Electron: komputer yang sudah diaktifkan untuk Pit Shell Optimization langsung terbuka. Kunci dari `tools/lisensi/GCEx_Pembuat_Lisensi.html` (centang Pit Shell Optimization) berlaku apa adanya. Pemeriksaan kedaluwarsa, pengaman jam dimundurkan, dan peringatan ≤ 14 hari sama dengan Electron. Menu **Bantuan > Lisensi GC-Ex**: info, ganti kunci, hapus lisensi.
+- Uji: `pso-core/tests/lisensi_paritas.rs` — 60 kasus verifikasi identik dengan `electron/license.js` asli (dijalankan Node dengan kunci UJI, `pso-rs/tools/ekspor_lisensi.js`; kunci privat penerbit tidak dipakai / tidak ada di repo), ID komputer, simpan / jam mundur / hapus; `uji_ui.rs` gerbang syarat → aktivasi → aplikasi terbuka.
+- Ikon `pso-icon` pada `pso.exe` (resource Windows), jendela / taskbar, dan installer / uninstaller.
+
+
+## 381. Pit Shell Optimization NATIVE 0.1.2 — Demo terpandu lengkap, wireframe & bor di 3D
+- **Demo terpandu** kini 21 langkah seperti versi HTML: selamat datang, proyek, block model, permukaan, ekonomi, lereng, wilayah (segi enam fiktif + kamera peta), mode optimasi, jalankan optimasi (menunggu mesin selesai lalu melaporkan hasil), tabel hasil, kandidat lantai (dilewati bila tidak ada), NPV & sensitivitas, peta denah (zoom ke shell), penampang (lewat tengah shell + zoom), 3D (diputar 5 detik), ekspor (disiapkan di memori, tanpa menulis berkas), block model `.mdl` (model mini fiktif ditulis & dibaca kembali), Lengkapi grid, Block model konseptual (IDW dari 30 lubang bor fiktif), tampilan (panel, bahasa, latar, tema — dipulihkan), selesai. Jeda / Lewati / Berhenti (Esc), laju 0,25×–8× (tombol + / −). Memakai model sintetis bawaan, bukan berkas `.owproj` pengguna.
+- **3D:** wireframe GC / EXP (rusuk segitiga tanpa duplikat, GC dan EXP berbeda warna, ditipiskan merata di atas 60.000 rusuk) dan sampel bor berwarna kadar + collar; kotak centang *Wireframe* dan *Bor*.
+- Uji: `uji_ui.rs` — demo 21 langkah sampai selesai dengan pemeriksaan hasil tiap langkah (model, wilayah, shell, zoom peta / penampang, putar 3D, ekspor, `.mdl` 5.760 blok bolak-balik, Lengkapi grid 24×20×12 → 36×32×14, KBM, tampilan dipulihkan), jeda / lewati / berhenti; wireframe dari pasangan `.str` + `.dtm` sintetis dan sampel bor di 3D.
+
+## 382. Pit Shell Optimization NATIVE 0.1.3 — Panduan pengguna di dalam aplikasi & installer
+- **Panduan pengguna** (`PANDUAN_PENGGUNAAN.md`: pemasangan, lisensi, tata letak, alur kerja, demo, pintasan, masalah umum) kini ikut di ZIP portabel dan installer native: terpasang di folder aplikasi dan dapat dibuka dari Start Menu (*Pit Shell Optimization Native > Panduan pengguna*).
+- Di dalam aplikasi: **Bantuan > Panduan pengguna** atau tombol **F1**. Teks panduan tertanam di `pso.exe`, jadi tetap terbuka walau berkasnya terhapus.
+- Uji: `uji_ui.rs` `panduan_tertanam_dan_tampil` (panduan tertanam, F1 membuka dialog, dialog dilukis tanpa galat); CI memeriksa berkas panduan tersalin ke paket portabel. Aplikasi Electron tidak berubah versi.
+
+## 383. Pit Studio 0.1.41 — Kaji ulang pit final (shrinkage)
+
+- **Edit Otomatis → Optimasi pit shell → Mode**: pilih *Kaji ulang pit final (bisa mengecil)* bila block model diperbarui dan pit final perlu dinilai ulang. Hanya blok di atas topografi as-built yang dianggap sudah tergali; sisa pit final di bawahnya dinilai ulang, jadi shell boleh **lebih kecil** (ore yang dulu ada ternyata terputus) atau lebih besar dari pit final.
+- Langkah: impor topografi as-built dan pit final, muat block model terbaru, gambar poligon area, pilih mode *Kaji ulang*, tekan **Hitung shell**, pilih shell di tabel, lalu **⇲ Jadikan desain baru (dari lantai shell)**. Desain baru dibangun dari lantai shell ke atas sampai topografi dan dibandingkan dengan pit final lama.
+- Mode *Pushback + pendalaman* (pit final dianggap sudah tergali, shell hanya bisa membesar) tetap tersedia.
+- **Demo bab W** kini menutup dengan langkah 13: kaji ulang pit final dan Jadikan desain baru.
+- **Catchment area → ↶ Urungkan** (atau Ctrl+Z saat jendela Catchment aktif): membatalkan Hitung catchment, hapus / geser titik batas, ganti nama, dan Hapus hasil — sampai 30 langkah. Membuka project atau project baru mengosongkan riwayat.
+- Terjemahan Inggris / Spanyol / Sunda untuk menu Ortofoto, Rainbow Contour, Catchment, Hauling Road, judul bab demo, isian jadwal & unsur, dan optimasi pit shell. Bahasa Sunda perlu ditinjau penutur asli.
+- Uji regresi kasus 25 (shrinkage + label), 26 (urungkan catchment), 27 (demo bab W kaji ulang).
+
+## 384. Pit Shell Optimization NATIVE 0.1.4 — simbol tombol tampil, panel Properti tidak melebar
+- **Simbol tombol** (◧ ◨ ◐ ▶ ⛶ ⏸ ⏭ ×) di bilah alat dan dialog tampil benar. Di 0.1.1–0.1.3 simbol ini muncul sebagai kotak kosong karena egui 0.38 memindahkan fon simbol ke fitur terpisah; kini fon Hack, Noto Emoji dan ikon emoji ikut tertanam di `pso.exe` (tetap offline).
+- **Panel Properti** tidak lagi melebar sendiri saat membuka grup dengan satuan panjang (mis. *Ekonomi*: "USD/t per bench"); dulu panel melebar tiap bingkai sampai batas 620 px dan label di kiri terpotong. Satuan kini di kanan, isian mengisi sisa lebar.
+- Uji: `uji_ui.rs` `semua_glyph_tersedia` (setiap tampilan, dialog, bahasa EN dan layar lisensi dilukis tanpa glyph hilang) dan `panel_properti_tidak_melebar`; keduanya GAGAL di 0.1.3 dan LULUS di 0.1.4. Aplikasi Electron tidak berubah versi.
+
+## 384. Pit Studio 0.1.42 — Jadwal otomatis dengan aturan tambang (drop cut & lantai kerja)
+
+- **Jadwal → Pit Schedule → Langkah 3 → Otomatis → Detail & aturan** kini punya dua aturan baru:
+  - **drop cut: bench baru dibuka dari jalan angkut** — blok pertama tiap bench harus dekat jalan desain pada elevasi bench itu. Hasilnya bench dibuka dari kaki ramp lalu melebar, bukan lubang terisolasi di tengah pit.
+  - **bench bawah dibuka setelah bench atas ≥ n blok** — memberi lantai kerja untuk excavator dan dump truck (0 = mati).
+- Konfigurasi jadwal baru menyalakan semua aturan fisik (bench atas lebih dulu dengan lereng kerja, akses dari blok tetangga, drop cut, lantai kerja 3 blok). Project lama tetap memakai pengaturannya sendiri; centang aturan di panel untuk memakainya.
+- Bila tidak ada blok yang memenuhi semua aturan, satu bukaan dilonggarkan dan dicatat (sama seperti aturan akses).
+- Kuncian Grade: bila semua ore yang terbuka di bawah kadar minimum, waste dikupas lebih dulu menuju ore yang berkadar cukup.
+- Catatan: aturan fisik membuat ore kaya di dasar pit baru terjangkau di akhir umur tambang; kadar beberapa periode terakhir bisa melewati batas maksimum.
+
+## 385. Pit Studio 0.1.43 — Demo penjadwalan dengan logika tambang & terjemahan
+
+- Demo **J · Pit Schedule** (Klik blok): urutan klik kini bench demi bench — drop cut di kolom ramp tiap bench, bench dilebarkan penuh, baru turun. Tidak ada lagi parit sempit sampai dasar pit di awal jadwal.
+- Demo **L · Blok tambang**: bench teratas dibuka 3 blok menjauhi akses dulu (lantai kerja excavator & DT), baru drop cut satu bench.
+- Panel Pit Schedule dan Rainbow Contour kini diterjemahkan ke English / Español / Basa Sunda (pilih bahasa di tombol 🌐).
+
+## 386. Pit Studio 0.1.44 — Demo berbahasa Inggris
+
+- Pilih bahasa **English** di tombol 🌐 pada bar menu, lalu buka **Bantuan → Demo**. Keterangan demo tampil dalam bahasa Inggris.
+- Bab penjadwalan (J, K, L, M, U) dan Rainbow Contour (Q) sekaligus berjalan dengan antarmuka Inggris. Bab lain menampilkan keterangan Inggris bila tersedia, tetapi antarmukanya tetap Indonesia selama demo.
+- Perekaman video demo Inggris: `NODE_PATH=$(npm root -g) node tools/uji-ps/rec_demo_en.js app-ps/index.html <indeks bab> <nama> <folder>`.
+
+## 387. Pit Shell Optimization 0.1.11 — jendela tampilan kosong saat mulai, hillshade topografi
+- Aplikasi dibuka tanpa block model sintetis bawaan: peta level, penampang dan 3D kosong sampai data dimuat dan optimasi dijalankan (juga setelah *Berkas > Proyek baru*). Untuk mencoba tanpa data, pilih *Sumber data > Model sintetis (fiktif)* lalu *Jalankan optimasi*, atau jalankan *Demo*.
+- Peta level menggambar topografi sebagai **hillshade** (cahaya dari barat laut, 45°): relief, lereng dan pit eksisting terlihat bertekstur seperti tampilan DTM. Warna lapisan (topografi, kedalaman shell, kadar) tetap, dikalikan kecerahan hillshade.
+- Tampilan 3D: lapisan baru **Wireframe** (rusuk wireframe GC dan EXP yang dimuat), bisa dimatikan lewat kotak centang, sama dengan versi native.
+- Perbaikan: tampilan 3D digambar ulang saat ukurannya berubah (sebelumnya gambar pertama setelah optimasi bisa sedikit terentang).
+- Uji: `prototipe-pso/uji_mulai_kosong.py` (dijalankan CI lewat `tools/uji/uji_regresi_pso.py`).
+
+## 388. Pit Shell Optimization NATIVE 0.1.5 — jendela tampilan kosong saat mulai, hillshade topografi
+- Sama dengan HTML 0.1.11: tanpa model sintetis saat dibuka / *Proyek baru*, jendela tampilan kosong (tanpa teks), dan hillshade topografi di peta level.
+- Uji: `uji_ui.rs` `tampilan_kosong_saat_mulai` (GAGAL di 0.1.4, LULUS di 0.1.5) dan `hillshade_topografi`.
+- Bahasa Inggris lengkap: label tombol bilah alat, tab tampilan, pilih berkas, status "Ready.", lencana sumber data, "Loaded:", kolom "Metal", menu "Blocks: …", keterangan lapisan peta dan tabel kandidat pushback (Floor RL, infeasible) kini ikut diterjemahkan; angka memakai format bahasa aktif (Inggris 1,296,000 / 195.0) (uji `label_inggris_lengkap`: GAGAL sebelum perbaikan, LULUS sesudahnya).
+- Digitasi poligon: klik ganda menutup poligon walau titik sebelumnya diklik cepat (dulu tidak tertutup), tanpa ikut mereset zoom peta atau memindah garis penampang (uji `digitasi_klik_cepat_bukan_klik_ganda`).
+
+## 387. Pit Studio NATIVE portabel (prototipe 0.8.0) — tanpa instalasi
+
+- Di halaman Release, unduh **`Pit-Studio-Native-Portabel-<versi>.zip`**, ekstrak ke folder yang boleh ditulisi (mis. `D:\PitStudio\`), lalu klik dua kali **`PitStudio.exe`**. Tidak perlu hak administrator, tidak ada instalasi.
 - Bila Windows SmartScreen muncul ("Windows protected your PC"): **More info → Run anyway** (exe belum bertanda tangan penerbit).
-- Ini **prototipe**: Pit Studio resmi tetap `Pit-Studio-Setup-*.exe`. Fitur yang sudah ada di versi native: peta & 3D, impor string / block model, cadangan per blok tambang, Pit Schedule, laporan CSV rencana, laporan block model per bench dan grade × tonase per periode. Angkanya diuji sama persis dengan Pit Studio HTML.
+- Ini **prototipe**: Pit Studio resmi tetap `Pit-Studio-Setup-*.exe`. Sudah ada: peta & 3D (tema gelap / terang, tab Split / Level plan / Section / 3D / Log), impor string / block model, cadangan per blok tambang, Pit Schedule (dengan drop cut & lantai kerja), desain pit final / staging / edit, sayatan & ukur, optimasi pit shell, catchment, Rainbow Contour, ekspor .str / .dxf / .csv. Hasil hitungan diuji identik dengan Pit Studio HTML. Belum: lihat `pitstudio-rs/MIGRASI.md`.
 - Bila aplikasi berhenti mendadak, kirim `PitStudio_galat.txt` (di samping exe) ke admin.

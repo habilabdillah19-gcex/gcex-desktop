@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             pg.evaluate(f"Object.assign(__pso.nilai,{{mode:'{mode}',sumber:'{sumber}'}});__pso.bangunFormulir();__pso.pilihGrup('*')")
             sisa |= set(sisa_indo(pg))
     hasil('EN: tidak ada teks Indonesia di formulir (9 kombinasi mode × sumber)', not sisa, '; '.join(list(sisa)[:6]))
-    pg.evaluate("Object.assign(__pso.nilai,{mode:'bersarang',sumber:'sintetis'});__pso.bangunFormulir();__pso.pilihGrup('Block model')")
+    pg.evaluate("Object.assign(__pso.nilai,{mode:'bersarang',sumber:'sintetis',modeTopo:'sintetis'});__pso.bangunFormulir();__pso.pilihGrup('Block model')")  # sumber proyek/csv memaksa modeTopo=dtm; kembalikan topografi sintetis
     pg.evaluate('__pso.jalankan()'); pg.wait_for_function('__pso.hasil&&__pso.hasil.shell.length', timeout=120000); pg.wait_for_timeout(300)
     pg.click('#pProp .tab[data-tab=data]')
     sisa = sisa_indo(pg)

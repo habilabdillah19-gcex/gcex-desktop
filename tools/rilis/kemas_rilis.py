@@ -229,7 +229,10 @@ def main():
           (D / "tutorial-ow" / "Tentang_Ore_Works.docx", "Tentang/Tentang_Ore_Works.docx")] if has_ow else [])
       + ([(D / "tutorial-ps" / "Pit_Studio_Tutorial_Penggunaan.pdf", "Tutorial/Pit_Studio_Tutorial_Penggunaan.pdf"),
           (D / "tutorial-ps" / "Tentang_Pit_Studio_for_Desktop.pdf", "Tentang/Tentang_Pit_Studio_for_Desktop.pdf")] if has_ps else [])
-      + ([(D / "superpowers" / "specs" / "2026-12-11-pitshell-design.md", "Panduan_Teknis/Pit_Shell_Optimization_Desain.md")] if has_pso else [])
+      + ([(D / "superpowers" / "specs" / "2026-12-11-pitshell-design.md", "Panduan_Teknis/Pit_Shell_Optimization_Desain.md"),
+          (D / "tutorial-pso" / "Tentang_Pit_Shell_Optimization.pdf", "Tentang/Tentang_Pit_Shell_Optimization.pdf"),
+          (D / "tutorial-pso" / "About_Pit_Shell_Optimization.pdf", "Tentang/About_Pit_Shell_Optimization.pdf")] if has_pso else [])
+      + ([(ROOT / "pso-rs" / "PANDUAN_PENGGUNAAN.md", "Tutorial/Pit_Shell_Optimization_Native_Panduan.md")] if (ROOT / "pso-rs" / "PANDUAN_PENGGUNAAN.md").exists() else [])
       + ([(D / "geo-pocket" / "Geo_Pocket.html", "Geo_Pocket/Geo_Pocket.html"),
           (D / "geo-pocket" / "Tentang_Geo_Pocket.pdf", "Tentang/Tentang_Geo_Pocket.pdf")] if (D / "geo-pocket" / "Geo_Pocket.html").exists() else []))
     # ---- 2 data latihan
@@ -265,7 +268,9 @@ def main():
         (ROOT / "legal-gcex", "Legal_GC-Ex_BlockModel_Drillhole"),
         (ROOT / "tools" / "lisensi", "Alat_Admin_Lisensi"),
     ] + ([(D / "tutorial-ps" / "Tentang_Pit_Studio_for_Desktop.pdf", "Tentang_Pit_Studio_for_Desktop.pdf")] if has_ps else [])
-      + ([(ROOT / "legal-pso", "Legal_Pit_Shell_Optimization")] if has_pso else [])
+      + ([(ROOT / "legal-pso", "Legal_Pit_Shell_Optimization"),
+          (D / "tutorial-pso" / "Tentang_Pit_Shell_Optimization.pdf", "Tentang_Pit_Shell_Optimization.pdf"),
+          (D / "tutorial-pso" / "About_Pit_Shell_Optimization.pdf", "About_Pit_Shell_Optimization.pdf")] if has_pso else [])
       + ([(D / "tutorial-ow" / "Tentang_Ore_Works.pdf", "Tentang_Ore_Works.pdf"),
           (D / "tutorial-ow" / "Tentang_Ore_Works.docx", "Tentang_Ore_Works.docx")] if has_ow else []))
     tentang.unlink()
@@ -280,7 +285,7 @@ def main():
         qtbm_zip = outd / f"GC-Ex-{ver}_4_Penampil-3D-Qt.zip"
         zip_dir(qtbm_zip, [(qtbm_dir, "GC-Ex-BlockModel-3D")])
 
-    # ---- 5 Pit Studio native portabel (PROTOTIPE Rust; hanya bila CI berhasil membangun & mengujinya)
+    # ---- 5a Pit Studio native portabel (PROTOTIPE Rust; hanya bila CI berhasil membangun & mengujinya)
     # Satu PitStudio.exe tanpa instalasi (pemilik 15 Des 2026: laptop kantor tidak boleh memasang program).
     # Disiapkan langkah CI "Pit Studio native" di dist-psrs/<nama zip tanpa .zip>/.
     psrs_zip = None
@@ -288,6 +293,19 @@ def main():
     if psrs and psrs[-1].is_dir() and (psrs[-1] / "PitStudio.exe").exists():
         psrs_zip = outd / f"{psrs[-1].name}.zip"
         zip_dir(psrs_zip, [(psrs[-1], psrs[-1].name)])
+
+    # ---- 5 Pit Shell Optimization NATIVE (PROTOTIPE Rust): zip portabel + installer NSIS per-pengguna, hanya bila CI berhasil
+    # membangun & mengujinya (langkah CI "Pit Shell Optimization native" menyiapkan dist-psonat/). Versi = pso-rs/pso-app/Cargo.toml.
+    pson_zip = pson_inst = None
+    pson = sorted((ROOT / "dist-psonat").glob("Pit-Shell-Optimization-Native-Portabel-*"))
+    if pson and pson[-1].is_dir() and (pson[-1] / "pso.exe").exists():
+        pson_zip = outd / f"{pson[-1].name}.zip"
+        zip_dir(pson_zip, [(pson[-1], pson[-1].name)])
+        vn = pson[-1].name.rsplit("-", 1)[-1]
+        si = ROOT / "dist-psonat" / f"Pit-Shell-Optimization-Native-Setup-{vn}.exe"
+        if si.exists():
+            shutil.copy2(si, outd / si.name)
+            pson_inst = outd / si.name
 
     # ---- catatan rilis
     tags = [t for t in git("tag", "--list", "v*", "--sort=-v:refname").splitlines() if t and t != tag]
@@ -327,6 +345,12 @@ def main():
     if psrs_zip is not None:
         desc[psrs_zip.name] = ("Pit Studio NATIVE portabel (PROTOTIPE " + psrs_zip.stem.rsplit("-", 1)[-1] + ") - TANPA instalasi: "
                                "ekstrak lalu jalankan PitStudio.exe. Hasil hitungan diuji identik dengan Pit Studio HTML")
+    if pson_zip is not None:
+        desc[pson_zip.name] = ("Pit Shell Optimization NATIVE portabel (PROTOTIPE " + pson_zip.stem.rsplit("-", 1)[-1] + ") - TANPA instalasi: "
+                               "ekstrak lalu jalankan pso.exe. Mesin, NPV dan berkas .owproj diuji identik dengan versi HTML/Electron")
+    if pson_inst is not None:
+        desc[pson_inst.name] = ("Pit Shell Optimization NATIVE (PROTOTIPE) - installer NSIS per-pengguna, TANPA hak administrator "
+                                "(dipasang ke %LOCALAPPDATA%). Aplikasi resmi tetap Pit-Shell-Optimization-Setup")
     for h, n, s in sums:
         L.append(f"| `{n}` | {desc.get(n, '')} | {s / 1048576:.1f} MB |")
     L += ["| Source code (zip / tar.gz) | Kode sumber commit ini (otomatis dari GitHub) | |", "",

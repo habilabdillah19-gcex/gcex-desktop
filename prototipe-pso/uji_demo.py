@@ -93,6 +93,15 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     hasil('tema kembali seperti semula', pg.evaluate('document.documentElement.dataset.tema') == 'terang')
     tp = st['hasil'].get('tampilan') or {}
     hasil('langkah Tampilan: panel ditutup lewat tombol, bahasa & latar diperagakan', tp == {'kiri': True, 'kanan': True, 'bahasa': True, 'latar': True}, tp)
+    hm = st['hasil'].get('mdl') or {}
+    hasil('langkah Block model .mdl: model mini fiktif ditulis ke .mdl lalu dibaca ulang (jumlah blok sama, atribut kadar & dens)',
+          hm.get('nEkspor', 0) > 500 and hm.get('nImpor') == hm.get('nEkspor') and hm.get('atribut', [])[:2] == ['kadar', 'dens'], hm)
+    hl = st['hasil'].get('lengkapi') or {}
+    hasil('langkah Lengkapi grid: grid melebar (24×20×12 → 36×32×14 untuk buffer 60 m, 2 blok ke bawah)', hl.get('sebelum') == [24, 20, 12] and hl.get('sesudah') == [36, 32, 14], hl)
+    hk = st['hasil'].get('kbm') or {}
+    hasil('langkah Block model konseptual: selubung bijih terbentuk dari bor fiktif tanpa wireframe', hk.get('blok', 0) > 50 and hk.get('blok', 0) < hk.get('total', 0) and hk.get('sampel') == 30 * 115, hk)
+    hasil('demo .mdl / Lengkapi / KBM tidak mengubah proyek pengguna (kbmAktif tidak aktif, tanpa csvBM, sumber sintetis tetap)',
+          pg.evaluate("__pso.nilai.kbmAktif!=='ya'&&!__pso.berkas.csvBM&&__pso.nilai.sumber==='sintetis'"))
     hasil('sesudah langkah Tampilan: panel terbuka, bahasa & latar seperti semula', pg.is_visible('#pTree') and pg.is_visible('#pProp')
           and pg.evaluate('document.documentElement.lang') == 'id' and (pg.evaluate('document.documentElement.dataset.latar') or 'hitam') == 'hitam'
           and pg.evaluate("localStorage.getItem('pso.panel')") in (None, '{"kiri":true,"kanan":true}'))

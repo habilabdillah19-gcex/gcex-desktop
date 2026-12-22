@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><title>Laporan performa PSO: HTML/JS vs native Rust</title>
+<style>
+:root{--bg:#191919;--panel:#222222;--grid:#383838;--t1:#efefef;--t2:#9c9c9c;--js:#338ced;--rs:#e76624;--ok:#0aac23}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:var(--t1);font-family:Inter,sans-serif}
+.sc{position:absolute;inset:0;padding:110px 140px 120px;opacity:0}
+h1{font:700 78px/1.1 'Inter Display',Inter;letter-spacing:-1px}
+h2{font:700 54px/1.15 'Inter Display',Inter;margin-bottom:14px}
+.sub{font:400 30px/1.4 Inter;color:var(--t2)}
+.kecil{font:400 22px/1.4 Inter;color:var(--t2)}
+.mono{font-family:'JetBrains Mono',monospace}
+.leg{display:flex;gap:44px;font:500 26px Inter;margin:18px 0 26px}
+.leg i{display:inline-block;width:22px;height:22px;border-radius:4px;margin-right:12px;vertical-align:-3px}
+.baris{display:grid;grid-template-columns:330px 1fr;align-items:center;column-gap:30px;margin-bottom:18px}
+.lab{font:600 26px/1.25 Inter;text-align:right}.lab small{display:block;font:400 19px Inter;color:var(--t2)}
+.bar{height:30px;border-radius:0 4px 4px 0;margin:3px 0;position:relative;min-width:2px}
+.nilai{position:absolute;left:100%;top:0;margin-left:12px;white-space:nowrap;font:500 22px/30px 'JetBrains Mono';color:var(--t1)}
+.x{font:700 26px Inter;color:var(--t1)}
+#kaki{position:absolute;left:140px;right:140px;bottom:44px;display:flex;justify-content:space-between;font:400 19px Inter;color:var(--t2)}
+#prog{position:absolute;left:0;bottom:0;height:5px;background:#555}
+table{border-collapse:collapse;font:400 26px Inter;margin-top:24px}
+td,th{padding:14px 26px;border-bottom:1px solid var(--grid);text-align:left}th{color:var(--t2);font-weight:500;font-size:22px}
+.cek{color:var(--ok);font-weight:700}
+.hero{font:800 210px/1 'Inter Display',Inter;letter-spacing:-4px}
+.kartu{background:var(--panel);border-radius:14px;padding:34px 40px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:34px;margin-top:40px}
+ul.catat{list-style:none;margin-top:30px}ul.catat li{font:400 28px/1.45 Inter;margin-bottom:22px;padding-left:40px;position:relative}
+ul.catat li:before{content:'—';position:absolute;left:0;color:var(--t2)}
+</style></head><body>
+<div id="akar"></div>
+<div id="kaki"><span>Pit Shell Optimization · keluarga GC-Ex · data sintetis fiktif</span><span id="kakiMeta"></span></div>
+<div id="prog"></div>
+<script>
+const D = window.DATA;                       // disuntik oleh render_video.py
+const K = Object.fromEntries(D.kasus.map(k => [k.id, k]));
+const id = (v, d = 1) => v.toLocaleString('id-ID', {minimumFractionDigits: d, maximumFractionDigits: d});
+const detik = s => s >= 1 ? id(s, 1) + ' s' : s >= 0.01 ? id(s * 1000, 0) + ' ms' : id(s * 1000, 1) + ' ms';
+const MB = kb => id(kb / 1024, 0) + ' MB';
+const clamp = x => Math.max(0, Math.min(1, x));
+const ease = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const S = [];  // {a,b,el,upd}
+function adegan(a, b, html, upd) { const el = document.createElement('div'); el.className = 'sc'; el.innerHTML = html; akar.appendChild(el); S.push({a, b, el, upd}); return el; }
+const legenda = `<div class="leg"><span><i style="background:var(--js)"></i>HTML / JavaScript (mesin V8, sama dengan Electron)</span><span><i style="background:var(--rs)"></i>Native Rust</span></div>`;
+
+/* 1 judul */
+adegan(0, 6.5, `<div style="margin-top:210px"><div class="sub" style="margin-bottom:26px">Laporan performa · ${D.meta.tanggal}</div>
+<h1>Pit Shell Optimization<br>HTML/JavaScript <span style="color:var(--t2)">vs</span> Native Rust</h1>
+<div class="sub" style="margin-top:34px">Studi kasus yang sama, parameter yang sama, hasil yang sama: siapa yang lebih cepat dan lebih hemat?</div></div>`);
+
+/* 2 studi kasus */
+const mode = {bersarang: 'Shell bersarang (7 revenue factor)', ultimate: 'Ultimate pit', pushback: 'Pushback, lantai min. 30 m'};
+adegan(6.5, 17, `<h2>Studi kasus</h2><div class="sub">Model block sintetis bawaan aplikasi (fiktif), parameter default; tiap versi menjalankan alur yang sama</div>
+<table><tr><th>Kasus</th><th>Grid</th><th>Blok</th><th>Jenis optimasi</th></tr>
+${D.kasus.map(k => `<tr class="r"><td class="mono">${k.id}</td><td class="mono">${k.par.nx}×${k.par.ny}×${k.par.nz}</td><td class="mono">${k.blok.toLocaleString('id-ID')}</td><td>${mode[k.par.mode || 'bersarang']}</td></tr>`).join('')}</table>
+<div class="kecil" style="margin-top:34px">Alur per kasus: bangun model → mesin optimasi (Dinic max-closure) → NPV + sensitivitas → ekspor STR/DTM &amp; .mdl → simpan &amp; buka .owproj<br>Median ${D.meta.ulang} ulangan · proses baru per versi per kasus</div>`,
+(el, u) => el.querySelectorAll('tr.r').forEach((r, i) => r.style.opacity = ease((u - 0.8 - i * .45) / .6)));
+
+/* 3 paritas */
+adegan(17, 24, `<h2>Hasilnya identik</h2><div class="sub">Sebelum membandingkan kecepatan: kedua versi harus memberi jawaban yang sama</div>
+<table><tr><th>Kasus</th><th>Jumlah shell</th><th>Blok per shell</th><th>Tonase &amp; nilai</th><th></th></tr>
+${D.kasus.map(k => `<tr class="r"><td class="mono">${k.id}</td><td class="mono">${k.shell}</td><td>${k.paritas ? 'sama' : 'beda'}</td><td>${k.paritas ? 'sama' : 'beda'}</td><td class="cek">${k.paritas ? '✓ IDENTIK' : '✗ BEDA'}</td></tr>`).join('')}</table>
+<div class="kecil" style="margin-top:30px">${D.kasus.filter(k => k.paritas).length} dari ${D.kasus.length} kasus identik: jumlah shell, isi tiap shell (blok), tonase dan nilai tiap shell.</div>`,
+(el, u) => el.querySelectorAll('tr.r').forEach((r, i) => r.style.opacity = ease((u - 0.6 - i * .4) / .5)));
+
+/* 4 waktu mesin */
+const maxM = Math.max(...D.kasus.map(k => k.js.mesin));
+adegan(24, 42, `<h2>Waktu mesin optimasi</h2><div class="sub">Detik, lebih pendek lebih baik · algoritma yang sama, inti satu thread</div>${legenda}
+${D.kasus.map(k => `<div class="baris"><div class="lab">${k.id}<small>${k.blok.toLocaleString('id-ID')} blok · ${(k.par.mode || 'bersarang')}</small></div>
+<div><div class="bar bj" style="background:var(--js)" data-v="${k.js.mesin}"><span class="nilai">${detik(k.js.mesin)}</span></div>
+<div class="bar br" style="background:var(--rs)" data-v="${k.rs.mesin}"><span class="nilai">${detik(k.rs.mesin)} &nbsp;<span class="x">${id(k.js.mesin / k.rs.mesin, 1)}× lebih cepat</span></span></div></div></div>`).join('')}`,
+(el, u) => el.querySelectorAll('.baris').forEach((b, i) => { const g = ease((u - 1.2 - i * 1.6) / 1.4);
+  b.querySelectorAll('.bar').forEach(x => x.style.width = (1150 * x.dataset.v / maxM * g) + 'px');
+  b.querySelectorAll('.nilai').forEach(x => x.style.opacity = clamp((u - 2.4 - i * 1.6) / .5)); b.style.opacity = clamp((u - 1 - i * 1.6) / .4); }));
+
+/* 5 angka utama */
+const rasio = D.kasus.map(k => k.js.mesin / k.rs.mesin).sort((a, b) => a - b);
+const med = rasio[Math.floor(rasio.length / 2)];
+const tJs = D.kasus.reduce((a, k) => a + k.js.mesin, 0), tRs = D.kasus.reduce((a, k) => a + k.rs.mesin, 0);
+adegan(42, 48.5, `<div style="margin-top:120px"><div class="sub">Mesin optimasi, median 5 kasus</div>
+<div class="hero"><span id="heroN">1,0</span>× <span style="font-size:90px;letter-spacing:0">lebih cepat</span></div>
+<div class="sub" style="margin-top:30px">Rentang ${id(rasio[0], 1)}× – ${id(rasio[rasio.length - 1], 1)}× · total kelima kasus: ${detik(tJs)} (JS) → ${detik(tRs)} (Rust)</div></div>`,
+(el, u) => el.querySelector('#heroN').textContent = id(1 + (med - 1) * ease(u / 1.6), 1));
+
+/* 6 tahap lain (kasus L) */
+const L = K['L'];
+const TAHAP = [['model', 'Bangun block model'], ['npv', 'NPV + sensitivitas'], ['strdtm', 'Ekspor STR + DTM'], ['mdl', 'Ekspor .mdl Surpac'], ['simpan', 'Simpan .owproj'], ['buka', 'Buka .owproj']];
+const banding = (a, b) => a / b >= 1.2 ? `${id(a / b, a / b < 10 ? 1 : 0)}× lebih cepat` : b / a >= 1.2 ? `JS ${id(b / a, 1)}× lebih cepat` : 'setara';
+adegan(48.5, 61, `<h2>Tahap lain dalam alur (kasus L)</h2><div class="sub">Tiap baris diskalakan ke waktu terlamanya · semua di bawah 0,1 detik di kedua versi</div>${legenda}
+${TAHAP.map(([k, n]) => { const m = Math.max(L.js[k], L.rs[k]); return `<div class="baris" style="margin-bottom:12px"><div class="lab">${n}</div>
+<div><div class="bar" style="background:var(--js);height:24px" data-v="${L.js[k] / m}"><span class="nilai" style="line-height:24px">${detik(L.js[k])}</span></div>
+<div class="bar" style="background:var(--rs);height:24px" data-v="${L.rs[k] / m}"><span class="nilai" style="line-height:24px">${detik(L.rs[k])} &nbsp;<span class="x">${banding(L.js[k], L.rs[k])}</span></span></div></div></div>`; }).join('')}
+<div class="kecil" style="margin-top:18px">Simpan .owproj: Rust menulis berkas ke disk, versi HTML membangun berkas di memori (unduhan belum termasuk).</div>`,
+(el, u) => el.querySelectorAll('.baris').forEach((b, i) => { const g = ease((u - 1 - i * .9) / 1.1);
+  b.querySelectorAll('.bar').forEach(x => x.style.width = (1000 * x.dataset.v * g) + 'px'); b.style.opacity = clamp((u - .8 - i * .9) / .4);
+  b.querySelectorAll('.nilai').forEach(x => x.style.opacity = clamp((u - 1.8 - i * .9) / .5)); }));
+
+/* 7 memori */
+const MEM = ['S', 'M', 'L'].map(x => K[x]); const maxMem = Math.max(...MEM.map(k => k.js.mem_kb));
+adegan(61, 71, `<h2>Memori puncak</h2><div class="sub">MB, lebih pendek lebih baik · garis putus: memori browser sebelum optimasi dimulai</div>${legenda}
+${MEM.map(k => `<div class="baris"><div class="lab">${k.id}<small>${k.blok.toLocaleString('id-ID')} blok</small></div>
+<div><div class="bar" style="background:var(--js)" data-v="${k.js.mem_kb}"><span class="nilai">${MB(k.js.mem_kb)}</span>
+<span class="dasar" style="position:absolute;top:-4px;bottom:-4px;border-left:3px dashed var(--t1);left:${1150 * k.js.mem_dasar_kb / maxMem}px"></span></div>
+<div class="bar" style="background:var(--rs)" data-v="${k.rs.mem_kb}"><span class="nilai">${MB(k.rs.mem_kb)} &nbsp;<span class="x">${id(k.js.mem_kb / k.rs.mem_kb, 0)}× lebih hemat</span></span></div></div></div>`).join('')}
+<div class="kecil" style="margin-top:20px">JS: jumlah memori (PSS) semua proses Chromium · Rust: puncak memori satu proses. Electron menambah proses utamanya sendiri di atas angka JS ini.</div>`,
+(el, u) => el.querySelectorAll('.baris').forEach((b, i) => { const g = ease((u - 1 - i * 1.2) / 1.3);
+  b.querySelectorAll('.bar').forEach(x => x.style.width = (1150 * x.dataset.v / maxMem * g) + 'px'); b.style.opacity = clamp((u - .8 - i * 1.2) / .4);
+  b.querySelectorAll('.nilai,.dasar').forEach(x => x.style.opacity = clamp((u - 2.2 - i * 1.2) / .5)); }));
+
+/* 8 ukuran distribusi */
+const P = D.paket;
+adegan(71, 78.5, `<h2>Ukuran unduhan</h2><div class="sub">Berkas di GitHub Release ${P.tag}</div>
+<div class="grid3"><div class="kartu"><div class="kecil">Installer Electron (HTML/JS)</div><div class="mono" style="font:700 72px 'JetBrains Mono';color:var(--js);margin-top:14px">${id(P.electron / 1e6, 1)} MB</div><div class="kecil">${P.electron_nama}</div></div>
+<div class="kartu"><div class="kecil">Installer native Rust</div><div class="mono" style="font:700 72px 'JetBrains Mono';color:var(--rs);margin-top:14px">${id(P.native / 1e6, 1)} MB</div><div class="kecil">${P.native_nama}</div></div>
+<div class="kartu"><div class="kecil">Lebih kecil</div><div style="font:800 72px 'Inter Display';margin-top:14px">${id(P.electron / P.native, 0)}×</div><div class="kecil">ZIP portabel native ${id(P.portabel / 1e6, 1)} MB, tanpa runtime tambahan</div></div></div>`,
+(el, u) => el.querySelectorAll('.kartu').forEach((c, i) => { c.style.opacity = ease((u - .6 - i * .6) / .6); c.style.transform = `translateY(${30 * (1 - ease((u - .6 - i * .6) / .6))}px)`; }));
+
+/* 9 catatan */
+adegan(78.5, 89, `<h2>Cara membaca angka ini</h2><ul class="catat">
+<li>Diukur di kontainer Linux (${D.meta.cpu}, ${D.meta.inti} inti), bukan PC Windows pengguna. Angka detik akan berbeda di PC lain; perbandingan JS vs Rust lebih dapat dipegang.</li>
+<li>Versi HTML dijalankan di ${D.meta.chromium.replace('Google Chrome for Testing', 'Chromium')} tanpa layar: mesin JavaScript-nya (V8) sama dengan Electron.</li>
+<li>Yang diukur: komputasi tiap tahap. Waktu menggambar layar (peta, 3D, grafik) tidak termasuk.</li>
+<li>Kedua versi menjalankan algoritma yang sama, satu thread, dan hasilnya identik pada kelima kasus.</li></ul>`,
+(el, u) => el.querySelectorAll('li').forEach((l, i) => l.style.opacity = ease((u - .6 - i * .9) / .6)));
+
+/* 10 ringkasan */
+adegan(89, 96, `<div style="margin-top:150px"><h2 style="font-size:64px">Ringkasan</h2><div class="grid3">
+<div class="kartu"><div class="kecil">Mesin optimasi</div><div style="font:800 80px 'Inter Display';color:var(--rs);margin-top:10px">${id(med, 1)}×</div><div class="kecil">lebih cepat (median)</div></div>
+<div class="kartu"><div class="kecil">Memori puncak, kasus L</div><div style="font:800 80px 'Inter Display';color:var(--rs);margin-top:10px">${id(L.js.mem_kb / L.rs.mem_kb, 0)}×</div><div class="kecil">lebih hemat</div></div>
+<div class="kartu"><div class="kecil">Installer</div><div style="font:800 80px 'Inter Display';color:var(--rs);margin-top:10px">${id(P.electron / P.native, 0)}×</div><div class="kecil">lebih kecil</div></div></div>
+<div class="sub" style="margin-top:50px">Hasil optimasi identik. Ekspor STR/DTM dan simpan proyek: setara (keduanya di bawah 0,1 detik).<br>Alat ukur: <span class="mono">pso-rs/tools/bench_pso.py</span></div></div>`,
+(el, u) => el.querySelectorAll('.kartu').forEach((c, i) => c.style.opacity = ease((u - .4 - i * .5) / .6)));
+
+const TOTAL = 96;
+kakiMeta.textContent = `median ${D.meta.ulang} ulangan · ${D.meta.inti} inti CPU · ${D.meta.tanggal}`;
+window.render = t => {
+  for (const s of S) {
+    const u = t - s.a, on = t >= s.a - .01 && t < s.b;
+    s.el.style.opacity = on ? Math.min(ease(u / .6), ease((s.b - t) / .5)) : 0;
+    s.el.style.display = on ? 'block' : 'none';
+    if (on && s.upd) s.upd(s.el, u);
+  }
+  prog.style.width = (1920 * t / TOTAL) + 'px';
+};
+window.TOTAL = TOTAL; render(0);
+</script></body></html>

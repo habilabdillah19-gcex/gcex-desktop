@@ -1,0 +1,313 @@
+//! Uji asap UI tanpa layar: setiap viewport / panel dilukis sekali lewat `egui::Context::run_ui` tanpa panik.
+use crate::*;
+use eframe::egui;
+
+fn tunggu(a: &mut App, ctx: &egui::Context) { for _ in 0..6000 { a.terima_kerja(ctx); if !a.sibuk() { return; } std::thread::sleep(std::time::Duration::from_millis(10)); } panic!("kerja tak selesai"); }
+
+fn lukis(a: &mut App, ctx: &egui::Context) {
+    let mut raw = egui::RawInput::default();
+    raw.screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1480.0, 900.0)));
+    let _ = ctx.run_ui(raw, |ui| {
+        egui::Panel::top("m").show(ui, |ui| a.bilah_menu(ui));
+        egui::Panel::top("a").show(ui, |ui| a.bilah_alat(ui));
+        egui::Panel::bottom("s").show(ui, |ui| a.bilah_status(ui));
+        egui::Panel::left("l").show(ui, |ui| a.pohon(ui));
+        egui::Panel::right("r").show(ui, |ui| a.properti(ui));
+        egui::CentralPanel::no_frame().show(ui, |ui| a.viewport(ui));
+    });
+    a.kartu_demo(ctx);
+}
+
+#[test]
+fn semua_viewport_terlukis() {
+    let ctx = egui::Context::default();
+    let mut a = App::baru();
+    a.siapkan_model_awal();
+    for vp in [Vp::Bagi, Vp::Peta, Vp::Penampang, Vp::Grafik, Vp::Log, Vp::D3, Vp::Sens] { a.vp = vp; lukis(&mut a, &ctx); lukis(&mut a, &ctx); }
+    a.jalankan(&ctx); tunggu(&mut a, &ctx);
+    assert!(a.ada_hasil(), "optimasi harus menghasilkan shell");
+    for lap in [Lapisan::Topo, Lapisan::Kadar, Lapisan::Shell] { a.lap = lap; for vp in [Vp::Bagi, Vp::Grafik, Vp::D3, Vp::Sens] { a.vp = vp; lukis(&mut a, &ctx); } }
+    for b in [Blok3::Tidak, Blok3::Semua, Blok3::Shell] { a.blok3 = b; a.vp = Vp::D3; lukis(&mut a, &ctx); }
+    a.arah_ew = false; a.posisi = 3; a.vp = Vp::Penampang; lukis(&mut a, &ctx);
+    a.tab_kanan = TabKanan::Data; lukis(&mut a, &ctx);
+    for g in a.s.skema.iter().map(|g| g.grup.clone()).collect::<Vec<_>>() { a.grup = g; a.tab_kanan = TabKanan::Prop; lukis(&mut a, &ctx); }
+    a.grup = "*".into(); lukis(&mut a, &ctx);
+    a.bhs = pso_core::i18n::Bahasa::En; lukis(&mut a, &ctx);
+}
+
+#[test]
+fn demo_berjalan_sampai_selesai() {
+    let ctx = egui::Context::default();
+    let mut a = App::baru();
+    a.siapkan_model_awal();
+    let (tema0, bhs0, latar0) = (a.tema, a.bhs, a.latar);
+    a.mulai_demo(&ctx);
+    assert!(a.demo.is_some());
+    for _ in 0..4000 {
+        if let Some(d) = &mut a.demo { d.laju = 8.0; d.t += 0.5; }
+        lukis(&mut a, &ctx);
+        a.demo_langkah(&ctx);
+        if a.sibuk() { tunggu(&mut a, &ctx); }
+        if a.demo.is_none() { break; }
+    }
+    assert!(a.demo.is_none(), "demo harus selesai");
+    let h = a.demo_terakhir.clone().expect("hasil demo");
+    let g = |k: &str| h.get(k).cloned().unwrap_or(serde_json::Value::Null);
+    println!("hasil demo: {}", serde_json::to_string(&h.iter().filter(|(k, _)| !k.starts_with('_')).collect::<std::collections::BTreeMap<_, _>>()).unwrap());
+    assert!(g("model").as_array().is_some_and(|v| v.len() == 3), "langkah Block model");
+    assert_eq!(g("wilayah"), serde_json::json!(true), "wilayah poligon demo");
+    assert!(g("n").as_u64().unwrap_or(0) >= 1, "optimasi menghasilkan shell");
+    assert!(a.ada_hasil());
+    assert!(g("zoomPeta12").as_f64().unwrap_or(0.0) > 1.0, "kamera peta zoom ke shell");
+    assert!(g("zoomPeta6").as_f64().unwrap_or(0.0) >= 1.0, "kamera peta ke wilayah");
+    assert!(g("zoomPen").as_f64().unwrap_or(0.0) > 1.0, "kamera penampang ke shell");
+    assert_eq!(g("npv"), serde_json::json!(true));
+    assert!(g("putar3d").as_f64().unwrap_or(0.0) > 2.0, "3D diputar");
+    let e = g("ekspor"); assert!(e[0].as_u64().unwrap_or(0) >= 1 && e[1].as_u64().unwrap_or(0) >= 1, "ekspor STR & outline disiapkan");
+    let m = g("mdl"); assert_eq!(m["nEkspor"], m["nImpor"], ".mdl bolak-balik"); assert_eq!(m["nImpor"], serde_json::json!(24 * 20 * 12));
+    let l = g("lengkapi"); let (s1, s2) = (l["sebelum"].as_array().unwrap(), l["sesudah"].as_array().unwrap());
+    assert!(s2[0].as_u64() > s1[0].as_u64() && s2[2].as_u64() > s1[2].as_u64(), "Lengkapi grid memperluas grid: {l}");
+    let k = g("kbm"); assert!(k["blok"].as_u64().unwrap_or(0) > 0 && k["blok"].as_u64() < k["total"].as_u64(), "KBM: {k}");
+    for x in ["kiri", "kanan", "bahasa", "latar", "tema"] { assert_eq!(g(x), serde_json::json!(true), "langkah Tampilan: {x}"); }
+    assert_eq!((a.tema, a.bhs, a.latar, a.kiri, a.kanan), (tema0, bhs0, latar0, true, true), "tampilan dipulihkan sesudah demo");
+}
+
+#[test]
+fn demo_dapat_dihentikan_dan_dilewati() {
+    let ctx = egui::Context::default();
+    let mut a = App::baru();
+    a.mulai_demo(&ctx);
+    a.demo_langkah(&ctx);
+    if let Some(d) = &mut a.demo { d.jeda = true; }
+    for _ in 0..5 { a.demo_langkah(&ctx); }
+    assert_eq!(a.demo.as_ref().unwrap().langkah, 0, "jeda menahan langkah");
+    a.demo_maju_uji(); a.demo_langkah(&ctx);
+    assert_eq!(a.demo.as_ref().unwrap().langkah, 1, "lewati");
+    a.demo_selesai();
+    assert!(a.demo.is_none());
+}
+
+#[test]
+fn gerbang_syarat_dan_lisensi() {
+    use base64::Engine;
+    use crate::gerbang::{Gerbang, Lis};
+    use pso_core::lisensi::{self, Penyimpan};
+    let d: serde_json::Value = serde_json::from_str(include_str!("../../data/mesin/lisensi_k.json")).unwrap();
+    let der = base64::engine::general_purpose::STANDARD.decode(d["pub_spki"].as_str().unwrap()).unwrap();
+    let pk = ed25519_dalek::VerifyingKey::from_bytes(der[der.len() - 32..].try_into().unwrap()).unwrap();
+    let dir = std::env::temp_dir().join(format!("pso_gerbang_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let hari = d["hari"].as_str().unwrap().to_string();
+    let p = Penyimpan::dengan(&dir, d["mid"].as_str().unwrap().into(), pk, Box::new(move || hari.clone()));
+    let ctx = egui::Context::default();
+    let mut a = App::baru();
+    a.lis = Some(Lis::dengan(p, dir.clone()));
+    a.hitung_gerbang();
+    assert_eq!(a.gerbang, Gerbang::Syarat, "syarat belum disetujui");
+    let gambar = |a: &mut App| { let mut raw = egui::RawInput::default(); raw.screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0))); let _ = ctx.run_ui(raw, |ui| a.tampil_gerbang(ui)); };
+    gambar(&mut a);
+    lisensi::setujui_syarat(&dir, "2026-01-01T00:00:00.000Z").unwrap();
+    a.hitung_gerbang();
+    assert_eq!(a.gerbang, Gerbang::Aktivasi, "belum ada lisensi");
+    gambar(&mut a);
+    let l = a.lis.as_mut().unwrap();
+    let r = l.p.aktifkan(d["kunci"]["lain_app"].as_str().unwrap(), lisensi::KODE_APP);
+    assert!(!r.ok && r.alasan.contains("tidak berlaku untuk Pit Shell Optimization"));
+    assert!(l.p.aktifkan(d["kunci"]["sah"].as_str().unwrap(), lisensi::KODE_APP).ok);
+    a.hitung_gerbang();
+    assert_eq!(a.gerbang, Gerbang::Buka, "lisensi sah membuka aplikasi");
+    // dialog Bantuan > Lisensi terlukis; hapus lisensi mengembalikan gerbang aktivasi
+    a.dialog = Some(Dialog::Lisensi);
+    lukis(&mut a, &ctx);
+    a.dialog_aktif(&ctx);
+    a.lis.as_ref().unwrap().p.hapus();
+    a.hitung_gerbang();
+    assert_eq!(a.gerbang, Gerbang::Aktivasi);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn ikon_jendela_terbaca() {
+    let i = crate::ikon_jendela();
+    assert_eq!((i.width, i.height), (256, 256));
+    assert_eq!(i.rgba.len(), 256 * 256 * 4);
+}
+
+/// 3D: wireframe GC dari pasangan .str + .dtm (permukaan shell hasil ekspor dipakai sebagai solid sintetis) dan sampel bor.
+#[test]
+fn wireframe_dan_bor_di_3d() {
+    let ctx = egui::Context::default();
+    let mut a = App::baru();
+    a.jalankan(&ctx); tunggu(&mut a, &ctx);
+    let berkas = a.s.ekspor_str("21-Dec-26").expect("ekspor STR+DTM");
+    assert_eq!(berkas.len(), 2);
+    a.s.set_berkas("wfGC", berkas.clone()).expect("wireframe GC termuat");
+    let r = a.rusuk_wireframe(&ctx);
+    assert_eq!(r.len(), 1, "satu jenis wireframe (GC)");
+    assert!(r[0].0 && r[0].1.len() >= 6 && r[0].1.len() % 2 == 0, "rusuk GC: {}", r[0].1.len());
+    // rusuk unik: segitiga bersebelahan berbagi rusuk → jumlah rusuk < 3 × segitiga
+    let s = &a.s.wireframe()[0].1;
+    assert!(r[0].1.len() / 2 < s.t.len(), "rusuk tidak berduplikat");
+    // cache: panggilan kedua mengembalikan Arc yang sama
+    assert!(std::sync::Arc::ptr_eq(&r, &a.rusuk_wireframe(&ctx)));
+    a.s.sampel = vec![1000.0, 2000.0, 150.0, 1.2, 1010.0, 2010.0, 140.0, 0.3];
+    a.vp = Vp::D3;
+    for wf in [true, false] { a.l3_wf = wf; lukis(&mut a, &ctx); }
+    // rusuk_solid: dua segitiga berbagi satu rusuk → 5 rusuk
+    let v = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0];
+    assert_eq!(crate::ui_3d::rusuk_solid(&v, &[0, 1, 2, 0, 2, 3]).len(), 10);
+}
+
+/// Panduan pengguna tertanam di exe dan tampil lewat F1 / Bantuan > Panduan pengguna (0.1.3).
+#[test]
+fn panduan_tertanam_dan_tampil() {
+    assert!(crate::ui_atas::PANDUAN.starts_with("# Panduan Penggunaan"));
+    for kata in ["Pemasangan", "lisensi", "Demo terpandu", "Pintasan papan ketik", "F1"] { assert!(crate::ui_atas::PANDUAN.contains(kata), "{kata}"); }
+    let ctx = egui::Context::default();
+    let mut a = App::baru();
+    let mut raw = egui::RawInput::default();
+    raw.events.push(egui::Event::Key { key: egui::Key::F1, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE });
+    let _ = ctx.run_ui(raw, |ui| a.pintasan(ui.ctx()));
+    assert_eq!(a.dialog, Some(Dialog::Panduan), "F1 membuka panduan");
+    lukis(&mut a, &ctx);
+    let _ = ctx.run_ui(egui::RawInput::default(), |ui| a.dialog_aktif(ui.ctx())); // dialog panduan dilukis tanpa panik
+    assert_eq!(a.dialog, Some(Dialog::Panduan));
+}
+
+/// Setiap teks di layar punya glyph (egui 0.38 memindah fon simbol ke fitur `monochrome_emoji_fonts`; tanpa itu tombol
+/// ◧ ◨ ⛶ ◐ ▶ tampil sebagai kotak kosong di exe). Harness kittest memakai MissingGlyphPolicy::Panic.
+#[test]
+fn semua_glyph_tersedia() {
+    use egui_kittest::Harness;
+    let mut a = App::baru();
+    { let c = egui::Context::default(); a.jalankan(&c); tunggu(&mut a, &c); }
+    let mut h = Harness::builder().with_size(egui::vec2(1480.0, 900.0)).with_context_setup(crate::tema::pasang_fon).build_ui_state(|ui, app: &mut App| app.tampil(ui), a);
+    for vp in [Vp::Bagi, Vp::Peta, Vp::Penampang, Vp::Grafik, Vp::Log, Vp::D3, Vp::Sens] { h.state_mut().vp = vp; h.run_steps(2); }
+    for d in [Dialog::Lisensi, Dialog::Panduan, Dialog::Tentang, Dialog::Pintasan, Dialog::Konfirmasi(Tunda::Baru), Dialog::Galat("x".into()), Dialog::Nama] { h.state_mut().dialog = Some(d); h.run_steps(2); }
+    h.state_mut().dialog = None;
+    h.state_mut().bhs = Bahasa::En; h.run_steps(2);
+    for g in [gerbang::Gerbang::Syarat, gerbang::Gerbang::Aktivasi] { h.state_mut().gerbang = g; h.run_steps(2); }
+}
+
+/// Panel Properti tidak boleh melebar sendiri: satuan panjang ("USD/t per bench") dulu membuat isian + satuan lebih lebar
+/// dari panel, panel ikut melebar tiap bingkai sampai batas 620 px dan label di kiri terpotong.
+#[test]
+fn panel_properti_tidak_melebar() {
+    use egui_kittest::{Harness, kittest::Queryable};
+    let mut h = Harness::builder().with_size(egui::vec2(1480.0, 900.0)).with_context_setup(crate::tema::pasang_fon).build_ui_state(|ui, app: &mut App| app.tampil(ui), App::baru());
+    let mut kiri = Vec::new();
+    for g in ["Ekonomi", "Permukaan", "Jadwal & NPV", "Mode optimasi", "*"] {
+        h.state_mut().pilih_grup(g, None);
+        h.run_steps(30);
+        let l = h.query_all_by_label("Properti").map(|n| n.rect().left()).fold(f32::MAX, f32::min);
+        kiri.push((g, l));
+    }
+    for (g, l) in kiri { assert!(l >= 1480.0 - 340.0, "grup {g}: panel Properti melebar, tepi kiri {l} (bawaan 330 px)"); }
+}
+
+/// Saat aplikasi dibuka (dan Proyek baru) jendela tampilan kosong: tidak ada block model sintetis bawaan.
+#[test]
+fn tampilan_kosong_saat_mulai() {
+    let mut a = App::baru();
+    assert!(a.s.model.is_none(), "model bawaan dibangun saat mulai");
+    a.siapkan_model_awal();
+    assert!(a.s.model.is_some());
+    a.baru_proyek();
+    assert!(a.s.model.is_none(), "Proyek baru menyisakan model");
+}
+
+/// Hillshade topografi: lereng menghadap cahaya (barat laut) lebih terang dari datar, datar lebih terang dari lereng
+/// membelakangi cahaya (tenggara); tekstur peta tidak lagi rata per warna ketinggian.
+#[test]
+fn hillshade_topografi() {
+    use crate::ui_vp::hillshade;
+    let (az, alt) = (315f64.to_radians(), 45f64.to_radians());
+    let datar = hillshade(0.0, 0.0, az, alt);
+    let ke_bl = hillshade(0.5, -0.5, az, alt); // naik ke timur & turun ke utara = menghadap barat laut
+    let ke_tg = hillshade(-0.5, 0.5, az, alt);
+    assert!((datar - alt.sin()).abs() < 1e-9);
+    assert!(ke_bl > datar && datar > ke_tg, "{ke_bl} {datar} {ke_tg}");
+    // peta dilukis dengan tekstur hillshade tanpa galat
+    let mut a = App::baru(); a.siapkan_model_awal(); a.vp = Vp::Peta;
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1480.0, 900.0)).with_context_setup(crate::tema::pasang_fon).build_ui_state(|ui, app: &mut App| app.tampil(ui), a);
+    h.run_steps(3);
+}
+
+/// Bahasa Inggris: label yang tampil (bilah alat, tab viewport, project tree, status, panel properti setiap grup) tidak
+/// boleh tertinggal berbahasa Indonesia. Dulu "Baru / Buka / Simpan / Muat parameter", tab "Bagi / Peta level", lencana
+/// "proyek" dan status "Siap." tidak diterjemahkan.
+#[test]
+fn label_inggris_lengkap() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let indo = ["Baru", "Buka", "Simpan", "Muat", "Bagi", "Peta", "proyek", "sintetis", "Siap", "Penampang", "Grafik", "Pilih", "berkas", "Hapus",
+        "Tidak", "dan", "Lapisan", "blok", "Jalankan", "Selesai", "Wilayah", "Sumber", "Sembunyikan", "Semua", "Tampilan", "Kadar", "Kedalaman", "Termuat", "Logam", "Blok", "Nilai", "Umur", "terbaik", "lantai", "layak"];
+    let mut a = App::baru(); a.bhs = pso_core::i18n::Bahasa::En;
+    // dengan hasil optimasi: tab Data (tabel shell) dan kendali 3D ikut diperiksa
+    let ctx = egui::Context::default(); a.siapkan_model_awal(); a.jalankan(&ctx); tunggu(&mut a, &ctx); assert!(a.ada_hasil());
+    let grup: Vec<String> = a.s.skema.iter().map(|g| g.grup.clone()).collect();
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1480.0, 900.0)).with_context_setup(crate::tema::pasang_fon).build_ui_state(|ui, app: &mut App| app.tampil(ui), a);
+    let mut salah = std::collections::BTreeSet::new();
+    let mut periksa = |h: &mut egui_kittest::Harness<App>| {
+        h.run_steps(2);
+        for n in h.query_all(egui_kittest::kittest::By::new().predicate(|_| true)) {
+            let an = n.accesskit_node();
+            for l in [an.label(), an.value()].into_iter().flatten() {
+                if l.split(|c: char| !c.is_alphanumeric()).any(|w| indo.contains(&w)) { salah.insert(l.to_string()); }
+            }
+        }
+    };
+    for vp in [Vp::Bagi, Vp::Peta, Vp::D3] { h.state_mut().vp = vp; periksa(&mut h); }
+    h.state_mut().tab_kanan = TabKanan::Data; periksa(&mut h); h.state_mut().tab_kanan = TabKanan::Prop;
+    for g in grup { h.state_mut().grup = g; periksa(&mut h); }
+    h.state_mut().s.nilai.insert("sumber".into(), serde_json::json!("proyek"));
+    h.state_mut().s.set_berkas("collarGC", vec![("c.csv".into(), b"HOLEID,X,Y,Z\nA,1,2,3\n".to_vec())]).unwrap();
+    h.state_mut().grup = "Data bor & wireframe".into(); periksa(&mut h);
+    // pushback: tabel kandidat lantai (dulu "RL lantai" dan "(tak layak)" tertinggal)
+    let mut b = App::baru(); b.bhs = pso_core::i18n::Bahasa::En; b.siapkan_model_awal();
+    b.s.nilai.insert("mode".into(), serde_json::json!("pushback")); b.s.nilai.insert("lebarLantai".into(), serde_json::json!(15));
+    b.jalankan(&ctx); tunggu(&mut b, &ctx); assert!(b.s.hasil.as_ref().is_some_and(|x| !x.k.kandidat.is_empty()), "pushback tanpa kandidat");
+    b.tab_kanan = TabKanan::Data;
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1480.0, 900.0)).with_context_setup(crate::tema::pasang_fon).build_ui_state(|ui, app: &mut App| app.tampil(ui), b);
+    periksa(&mut h);
+    for t in ["Siap.", "proyek", "sintetis", "Topografi", "Kadar maks. kolom", "Kedalaman shell", "tak layak"] { if pso_core::i18n::terjemah(pso_core::i18n::Bahasa::En, t) == t { salah.insert(t.to_string()); } }
+    assert!(salah.is_empty(), "label belum diterjemahkan: {salah:?}");
+    // angka mengikuti bahasa seperti HTML toLocaleString (dulu selalu gaya Indonesia: 1.296.000 / 195,0)
+    use pso_core::sesi::fmt_angka;
+    assert_eq!((fmt_angka(1296000.0, 0, true), fmt_angka(195.0, 1, true), fmt_angka(-1234.56, 2, true)), ("1,296,000".into(), "195.0".into(), "-1,234.56".into()));
+    assert_eq!((fmt_angka(1296000.0, 0, false), fmt_angka(195.0, 1, false)), ("1.296.000".into(), "195,0".into()));
+}
+
+/// Digitasi poligon: klik ganda untuk menutup sesudah klik-klik titik yang cepat. Dulu poligon tidak tertutup karena egui
+/// menghitung klik kedua sebagai klik TIGA kali (jeda klik sebelumnya < 0,3 s, tanpa melihat jarak) sehingga
+/// `double_clicked()` salah; klik cepat di tempat berbeda tetap titik terpisah.
+#[test]
+fn digitasi_klik_cepat_bukan_klik_ganda() {
+    use egui::{Event, PointerButton, Modifiers, pos2};
+    let mut a = App::baru(); a.siapkan_model_awal(); a.vp = Vp::Peta;
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1480.0, 900.0)).with_step_dt(1.0 / 60.0).with_context_setup(crate::tema::pasang_fon).build_ui_state(|ui, app: &mut App| app.tampil(ui), a);
+    h.run_steps(3);
+    h.state_mut().alat_wilayah(AlatPeta::Poligon);
+    h.run_steps(2);
+    let c = h.state().peta_layar.expect("peta tampil").0.center();
+    let klik = |h: &mut egui_kittest::Harness<App>, p: egui::Pos2| {
+        h.input_mut().events.push(Event::PointerMoved(p)); h.step();
+        h.input_mut().events.push(Event::PointerButton { pos: p, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE }); h.step();
+        h.input_mut().events.push(Event::PointerButton { pos: p, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE }); h.step();
+    };
+    let titik = [pos2(c.x - 120.0, c.y - 80.0), pos2(c.x + 110.0, c.y - 90.0), pos2(c.x + 130.0, c.y + 90.0), pos2(c.x - 100.0, c.y + 100.0)];
+    for p in titik { klik(&mut h, p); }
+    let n = h.state().digit.as_ref().map(|d| d.p.len());
+    assert_eq!(n, Some(4), "klik cepat di tempat berbeda menutup poligon (titik: {n:?}, wilayah: {:?})", h.state().s.wilayah.is_some());
+    h.state_mut().kam_peta.z = 2.0;
+    let pos0 = h.state().posisi;
+    // klik titik terakhir > 0,3 s sesudah titik sebelumnya: egui menghitung klik ganda penutup sebagai klik ganda biasa
+    h.run_steps(30);
+    let akhir = pos2(c.x - 140.0, c.y + 10.0);
+    klik(&mut h, akhir); klik(&mut h, akhir);
+    h.run_steps(2);
+    assert!(h.state().digit.is_none(), "klik ganda di satu tempat tidak menutup poligon: {:?} {:?}", h.state().digit.as_ref().map(|d| d.p.len()), h.state().s.status.0);
+    let w = h.state().s.wilayah.as_ref().expect("wilayah poligon terbentuk");
+    assert_eq!(w["P"].as_array().map(|p| p.len()), Some(5), "{w}");
+    assert_eq!(h.state().kam_peta.z, 2.0, "klik ganda penutup poligon ikut mereset zoom peta");
+    assert_eq!(h.state().posisi, pos0, "klik penutup poligon ikut memindah garis penampang");
+}
