@@ -157,3 +157,12 @@ pemilik + kasus regresi di `tools/uji/uji_regresi_ps.py` (GAGAL di versi lama, L
   dari HTML 0.1.44 + `k.pit.json`). Warna `rbCol` = hsl hue dibulatkan, tanpa konversi linear (THREE r1xx setStyle hsl → sRGB).
 - `ps-app/src/rainbow_ui.rs`: Alat → Rainbow Contour…; permukaan = tiap lapisan topografi (raster `lapbm::dari_string`),
   pit final (dipotong ≤ topografi tertinggi + 0,05 m seperti `rbSurf`), desain impor. Kait `PITSTUDIO_RAINBOW=1|2`.
+
+## Aturan tambang jadwal otomatis HTML 0.1.42 (22 Des 2026)
+- `ps-core/src/jadwal.rs`: `sq.ramp` (`ap_ramp_akses` = a112 `apRampAkses`, titik jalan di `InputJadwal::jalan`, ukuran blok
+  `GridJ::bx/by`, elevasi atas blok = (k+1)·bh), `sq.lead2` (lantai kerja bench atas, `n_bk`/`left_bk`), pelonggaran bila
+  acc‖ramp‖lead2, kuncian Grade `lack_g` + `rich_below`, catatan `HasilJadwal::buka` (= `PL._buka`).
+- Paritas `tests/jadwal_tambang.rs` (7 varian, kunci `data/jadwal_tambang/` dari HTML 0.1.44 lewat
+  `ekspor_jadwal_tambang.js` + `data/laporan_bm/sch.js`); mutasi: ramp / lead2 / lackG masing-masing dimatikan → GAGAL.
+- App: titik jalan diambil dari string `road` pit final aktif setiap jadwal dijalankan; konfigurasi demo mendapat
+  `ramp:true, lead2:3` bila belum ada (setara `plCfgDef` 0.1.42); dua pilihan baru di Aturan penggalian.

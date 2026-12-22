@@ -128,6 +128,11 @@ pub struct GridJ {
     pub uy: Option<f64>,
     pub vx: Option<f64>,
     pub vy: Option<f64>,
+    /// ukuran blok grid jadwal (m); None = 5
+    #[serde(default)]
+    pub bx: Option<f64>,
+    #[serde(default)]
+    pub by: Option<f64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -139,6 +144,9 @@ pub struct InputJadwal {
     /// Nama kolom atribut numerik (untuk pemilihan kolom sulfur).
     #[serde(default)]
     pub xn: Vec<String>,
+    /// Titik string jalan (`RES.S` t='road') pit aktif, untuk aturan drop cut (0.1.42 `sq.ramp`).
+    #[serde(default)]
+    pub jalan: Vec<[f64; 3]>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -223,8 +231,61 @@ pub struct HasilJadwal {
     pub stop: Option<Berhenti>,
     pub ok_pct: i64,
     pub n_relax: usize,
+    /// Pembukaan tiap bench (`PL._buka`): (k, blok di jalan?, blok tergali bench atas, blok bench atas, dilonggarkan)
+    pub buka: Vec<Buka>,
     pub lock: String,
     pub lock_on: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Buka {
+    pub k: i32,
+    pub ramp: Option<bool>,
+    pub atas: usize,
+    pub ada_atas: usize,
+    pub relax: bool,
+}
+
+/// 0.1.42 `apRampAkses` (a112): blok pertama sebuah bench harus dekat titik jalan pada elevasi bench itu
+/// (≤ max(0,75·lebar blok + 10 m, jarak terdekat bench + 0,75·lebar)). Bench tanpa titik jalan tidak dibatasi.
+/// None = tidak ada jalan / grid. Some(v): v[i] = blok i boleh membuka bench-nya.
+fn ap_ramp_akses(b: &[BlokJ], gd: &GridJ, bh: f64, jalan: &[[f64; 3]]) -> Option<Vec<bool>> {
+    if jalan.is_empty() || gd.cx.is_empty() {
+        return None;
+    }
+    let (p, _) = ap_xy(b, gd);
+    let h = if bh > 0.0 { bh } else { 5.0 };
+    let (bx, by) = (gd.bx.filter(|v| *v != 0.0).unwrap_or(5.0), gd.by.filter(|v| *v != 0.0).unwrap_or(5.0));
+    let mut d = vec![f64::NAN; b.len()];
+    let mut w = vec![0.0; b.len()];
+    let mut ada: HashSet<i32> = HashSet::new();
+    let mut dmin: HashMap<i32, f64> = HashMap::new();
+    for (i, o) in b.iter().enumerate() {
+        let top = (o.k + 1) as f64 * h;
+        let (zlo, zhi) = (top - h - 0.5, top + 0.5);
+        let c = p[i];
+        let mut dd = INF;
+        for q in jalan {
+            if q[2] < zlo || q[2] > zhi {
+                continue;
+            }
+            let v = js_hypot(q[0] - c[0], q[1] - c[1]);
+            if v < dd {
+                dd = v;
+            }
+        }
+        if !dd.is_finite() {
+            continue;
+        }
+        ada.insert(o.k);
+        d[i] = dd;
+        w[i] = ((o.i1 - o.i0 + 1) as f64 * bx).max((o.j1 - o.j0 + 1) as f64 * by);
+        let m = dmin.entry(o.k).or_insert(INF);
+        if !(*m <= dd) {
+            *m = dd;
+        }
+    }
+    Some(b.iter().enumerate().map(|(i, o)| !ada.contains(&o.k) || (!d[i].is_nan() && d[i] <= (0.75 * w[i] + 10.0).max(dmin[&o.k] + 0.75 * w[i]))).collect())
 }
 
 // ---------- geometri (apXY, apPusat, apRadFn, apDzOre, apDzStr, apCone) ----------
@@ -649,6 +710,15 @@ pub fn jalankan(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[Per
     let mut st_a = vec![false; nbk];
     let mut st_b: HashSet<i32> = HashSet::new();
     let mut n_relax = 0usize;
+    let ra = if truthy(sq.get("ramp")) { ap_ramp_akses(b, gd, inp.bh, &inp.jalan) } else { None };
+    let ramp_on = truthy(sq.get("ramp"));
+    let lead = int32(sq.get("lead2")).max(0) as usize;
+    let mut n_bk: HashMap<i32, usize> = HashMap::new();
+    let mut left_bk: HashMap<i32, usize> = HashMap::new();
+    for o in b {
+        *left_bk.entry(o.k).or_insert(0) += 1;
+    }
+    let mut buka: Vec<Buka> = Vec::new();
     let st = teks(sq.get("str"));
     let ore_s = st == "ore" || radial(&st);
     let rad = radial(&st);
@@ -660,7 +730,7 @@ pub fn jalankan(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[Per
         let i = top[c];
         Some(if i < a.len() { b[a[i]].k as f64 } else { -1e9 })
     };
-    let avail = |o: usize, top: &[usize], st_a: &[bool], st_b: &HashSet<i32>, relax: bool| -> bool {
+    let avail = |o: usize, top: &[usize], st_a: &[bool], st_b: &HashSet<i32>, n_bk: &HashMap<i32, usize>, relax: bool| -> bool {
         let q = &b[o];
         let c = kol_blok[o];
         if kol[c].get(top[c]) != Some(&o) {
@@ -702,6 +772,19 @@ pub fn jalankan(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[Per
                 return false;
             }
         }
+        if !relax && !st_b.contains(&q.k) {
+            if let Some(ra) = &ra
+                && !ra[o]
+            {
+                return false;
+            }
+            if lead > 0
+                && let Some(&la) = left_bk.get(&(q.k + 1))
+                && n_bk.get(&(q.k + 1)).copied().unwrap_or(0) < lead.min(la)
+            {
+                return false;
+            }
+        }
         true
     };
     let type_below = |o: usize, d: usize, su: bool| -> f64 {
@@ -712,6 +795,20 @@ pub fn jalankan(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[Per
         while j < a.len() && j <= i + d {
             let q = &b[a[j]];
             if q.ore > 0.0 && is_su(q) == su {
+                t += q.ore;
+            }
+            j += 1;
+        }
+        t
+    };
+    let rich_below = |o: usize, d: usize, gm: f64| -> f64 {
+        let a = &kol[kol_blok[o]];
+        let i = a.iter().position(|&x| x == o).unwrap();
+        let mut t = 0.0;
+        let mut j = i + 1;
+        while j < a.len() && j <= i + d {
+            let q = &b[a[j]];
+            if q.ore > 0.0 && q.g.unwrap_or(0.0) >= gm {
                 t += q.ore;
             }
             j += 1;
@@ -915,14 +1012,14 @@ pub fn jalankan(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[Per
                             continue;
                         }
                         let q = a[i];
-                        if (ore_s || !rem.contains_key(&q)) && avail(q, &top, &st_a, &st_b, relax) {
+                        if (ore_s || !rem.contains_key(&q)) && avail(q, &top, &st_a, &st_b, &n_bk, relax) {
                             e.push(q);
                         }
                     }
                     e
                 };
                 let mut e = fill_e(false);
-                if e.is_empty() && acc {
+                if e.is_empty() && (acc || ramp_on || lead > 0) {
                     e = fill_e(true);
                     if !e.is_empty() {
                         n_relax += 1;
@@ -962,6 +1059,15 @@ pub fn jalankan(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[Per
                     !sr_t.is_finite()
                 };
                 if lack_x && !ew.is_empty() && !ore_full && p0.ore >= 0.5 * ore_need && (p0.su / p0.ore - s_t).abs() > s_tol {
+                    want_ore = false;
+                }
+                // 0.1.42 kuncian Grade: semua ore terbuka di bawah kadar min → kupas waste menuju ore berkadar cukup
+                let lack_g = lock == "grade"
+                    && gmin > 0.0
+                    && !eo.is_empty()
+                    && !eo.iter().any(|&q| b[q].g.unwrap_or(0.0) >= gmin)
+                    && (p0.ore <= 0.0 || p0.met / p0.ore < gmin);
+                if lack_g && !ew.is_empty() && !ore_full {
                     want_ore = false;
                 }
                 let eog: Vec<usize> = if g_hi.is_finite() { eo.iter().copied().filter(|&q| f_max_g(&b[q], p0) >= 0.02).collect() } else { eo.clone() };
@@ -1043,6 +1149,9 @@ pub fn jalankan(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[Per
                     } else {
                         sc += (ore_below(q, 3) / ore_need.max(1.0) * 6.0).min(6.0) * (if need_strip { 2.0 } else { 1.0 }) * (if rad { 0.5 } else { 1.0 });
                     }
+                    if lack_g {
+                        sc += (rich_below(q, 4, gmin) / ore_need.max(1.0) * 6.0).min(6.0) * 1.5;
+                    }
                     if lack_x || (lock == "oks" && eo.is_empty()) {
                         sc += (type_below(q, 4, want_su) / ore_need.max(1.0) * 6.0).min(6.0) * 1.5;
                     }
@@ -1120,6 +1229,18 @@ pub fn jalankan(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[Per
             let f = f.min(r);
             if !(f > 1e-6) {
                 break;
+            }
+            if !st_b.contains(&ob.k) {
+                buka.push(Buka {
+                    k: ob.k,
+                    ramp: ra.as_ref().map(|v| v[o]),
+                    atas: n_bk.get(&(ob.k + 1)).copied().unwrap_or(0),
+                    ada_atas: left_bk.get(&(ob.k + 1)).copied().unwrap_or(0),
+                    relax: false,
+                });
+            }
+            if !st_a[o] {
+                *n_bk.entry(ob.k).or_insert(0) += 1;
             }
             st_a[o] = true;
             st_b.insert(ob.k);
@@ -1228,7 +1349,7 @@ pub fn jalankan(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[Per
     let sisa: Vec<usize> = (0..nbk).filter(|&i| done[i].is_none()).collect();
     let n_miss = pp.iter().filter(|q| q.miss).count();
     let ok_pct = if pp.is_empty() { 100 } else { js_round(100.0 * (pp.len() - n_miss) as f64 / pp.len() as f64) as i64 };
-    Ok(HasilJadwal { periode: pp, selesai: done, sisa, stop, ok_pct, n_relax, lock, lock_on })
+    Ok(HasilJadwal { periode: pp, selesai: done, sisa, stop, ok_pct, n_relax, buka, lock, lock_on })
 }
 
 fn sulfur_nama(n: &str) -> bool {

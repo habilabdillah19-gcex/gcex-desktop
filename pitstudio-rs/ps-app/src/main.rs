@@ -97,7 +97,16 @@ impl DataJadwal {
             inp,
             fleet: serde_json::from_value(v["fleet"].clone()).map_err(|e| e.to_string())?,
             kal,
-            cfg: Pengaturan { tg: obj("tg")?, sq: obj("sq")? },
+            cfg: Pengaturan {
+                tg: obj("tg")?,
+                sq: {
+                    // 0.1.42 `plCfgDef`: aturan tambang menyala di konfigurasi baru (drop cut dari jalan, lantai kerja 3 blok)
+                    let mut sq = obj("sq")?;
+                    sq.entry("ramp").or_insert(true.into());
+                    sq.entry("lead2").or_insert(3.into());
+                    sq
+                },
+            },
             kal_info,
             ringkas: String::new(),
             peringatan: false,
@@ -645,9 +654,12 @@ impl App {
 
     /// Jalankan jadwal otomatis (mesin Rust, identik v24) dan terapkan ke tampilan.
     fn jalankan_jadwal(&mut self, warnai: bool) {
+        // 0.1.42 drop cut: titik string jalan pit final aktif (`apRampPts` = RES.S t='road')
+        let jalan: Vec<[f64; 3]> = self.pf.hasil.as_ref().map_or(Vec::new(), |h| h.hasil.s.iter().filter(|q| q.t == "road").flat_map(|q| q.pts.iter().copied()).collect());
         let Some(jd) = self.jadwal.as_mut() else {
             return;
         };
+        jd.inp.jalan = jalan;
         let t0 = std::time::Instant::now();
         match ps_core::jadwal::jalankan(&jd.inp, &jd.cfg, &jd.fleet, &jd.kal) {
             Err(e) => {
@@ -2201,6 +2213,19 @@ impl App {
             let mut acc = cfg_bool(sq, "acc");
             ui.checkbox(&mut acc, t("Akses: bench yang dibuka melebar dari bukaan yang ada"));
             cfg_set(sq, "acc", cfg_bool(sq, "acc"), acc);
+            // 0.1.42 aturan tambang: bench baru dibuka dari jalan angkut (drop cut) · lantai kerja bench atas
+            let mut ramp = cfg_bool(sq, "ramp");
+            ui.checkbox(&mut ramp, t("Bench baru dibuka dari jalan angkut (drop cut)"))
+                .on_hover_text(t("Blok pertama sebuah bench harus dekat jalan pit pada elevasi bench itu — alat dan truk masuk lewat ramp. Bench tanpa jalan pada elevasinya tidak dibatasi."));
+            cfg_set(sq, "ramp", cfg_bool(sq, "ramp"), ramp);
+            let mut lead2 = cfg_num(sq, "lead2").max(0.0) as i64;
+            ui.horizontal(|ui| {
+                ui.label(t("Lantai kerja: bench bawah dibuka setelah bench atas tergali"))
+                    .on_hover_text(t("Bench bawah baru dibuka setelah bench di atasnya tergali sekian blok (atau habis): cukup ruang untuk excavator dan dump truck."));
+                ui.add(egui::DragValue::new(&mut lead2).range(0..=50));
+                ui.label(RichText::new(t("blok (0 = mati)")).small().color(redup()));
+            });
+            cfg_set(sq, "lead2", cfg_num(sq, "lead2").max(0.0) as i64, lead2);
             let mut expo = cfg_num(sq, "expo");
             ui.horizontal(|ui| {
                 ui.label(t("Stok ore terbuka min"));
