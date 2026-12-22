@@ -16,6 +16,7 @@ pub mod model;
 pub mod orto;
 pub mod orto_tile;
 pub mod pohon;
+pub mod studio_peta;
 pub mod lapangan;
 pub mod medan;
 pub mod penampang;

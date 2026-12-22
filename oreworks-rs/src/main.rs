@@ -41,6 +41,7 @@ mod ui_hover;
 mod ui_demo;
 mod ui_orto_tile;
 mod ui_folder;
+mod ui_studio_peta;
 mod ui_tabel;
 mod ui_tabel_bor;
 mod ui_viewport;
@@ -139,6 +140,8 @@ pub enum TabVp {
     Penampang,
     Level,
     Studio,
+    /// Studio Pemetaan (F8)
+    Peta,
     Tabel,
 }
 
@@ -316,6 +319,8 @@ pub struct App {
     pfs: ui_folder::StatePf,
     /// respons baris pohon terakhir (untuk menu klik kanan)
     pf_resp: Option<egui::Response>,
+    /// Studio Pemetaan (F8)
+    sp: ui_studio_peta::StateSp,
     /// preferensi per komputer (tema, aksen)
     pref: pref::Pref,
 }
@@ -416,6 +421,7 @@ impl App {
             pf: oreworks::pohon::Pohon::dari(None),
             pfs: Default::default(),
             pf_resp: None,
+            sp: Default::default(),
             pref,
         };
         if let Some(p) = awal {
@@ -463,6 +469,7 @@ impl App {
         self.ot.kosongkan();
         self.pf = oreworks::pohon::Pohon::dari(p.lap.pohon.as_ref());
         self.pfs.reset();
+        self.sp.kosongkan();
         self.bt_waktu = None;
         self.on.clear();
         self.item.clear();

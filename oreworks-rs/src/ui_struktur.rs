@@ -792,7 +792,7 @@ impl App {
     }
 
     /// jejak pemetaan → bidang (satu fitur atau semua)
-    fn st_jejak(&mut self, fid: Option<i64>) {
+    pub(crate) fn st_jejak(&mut self, fid: Option<i64>) {
         let Some(p) = self.proj.as_ref() else { return };
         let fitur: Vec<oreworks::lapangan::Fitur> = p.lap.pemetaan.fitur.iter().filter(|f| f.k == "sl" && fid.is_none_or(|x| x == f.id)).cloned().collect();
         let mut l = self.str_list_on();

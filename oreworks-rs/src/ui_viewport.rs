@@ -22,7 +22,7 @@ impl App {
         p.rect_filled(r, 0.0, tema::toolbar());
         p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::garis()));
         let mut x = r.left();
-        let tab = [(Some(TabVp::Tiga), "3D", ""), (Some(TabVp::Penampang), "Penampang", "Penampang vertikal 2D"), (Some(TabVp::Level), "Peta level", "Irisan horizontal pada RL"), (Some(TabVp::Studio), "Studio", "Studio Pemodelan (F9): digitasi wireframe gaya CAD"), (Some(TabVp::Tabel), "Tabel atribut", "Tabel penuh: cari, urut, ekspor CSV")];
+        let tab = [(Some(TabVp::Tiga), "3D", ""), (Some(TabVp::Penampang), "Penampang", "Penampang vertikal 2D"), (Some(TabVp::Level), "Peta level", "Irisan horizontal pada RL"), (Some(TabVp::Studio), "Studio", "Studio Pemodelan (F9): digitasi wireframe gaya CAD"), (Some(TabVp::Peta), "Studio Pemetaan", "Studio Pemetaan (F8): digitasi pemetaan di plan 2D"), (Some(TabVp::Tabel), "Tabel atribut", "Tabel penuh: cari, urut, ekspor CSV")];
         for (i, (t, nm, tip)) in tab.iter().enumerate() {
             let w = 20.0 + nm.len() as f32 * 7.0;
             let rt = Rect::from_min_size(egui::pos2(x, r.top()), egui::vec2(w, r.height()));
@@ -89,6 +89,10 @@ impl App {
             TabVp::Studio => {
                 self.rect_vp = Rect::NOTHING;
                 self.tab_studio(ui, frame, rect);
+            }
+            TabVp::Peta => {
+                self.rect_vp = Rect::NOTHING;
+                self.tab_studio_peta(ui, frame, rect);
             }
             TabVp::Tabel => {
                 self.rect_vp = Rect::NOTHING;

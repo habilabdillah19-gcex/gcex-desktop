@@ -581,6 +581,11 @@ impl App {
             } else if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::S)) {
                 self.simpan(None);
             }
+            // F8: buka / tutup Studio Pemetaan
+            if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F8)) {
+                let on = self.tab_vp != crate::TabVp::Peta;
+                self.sp_buka(on);
+            }
             // F9: buka / tutup Studio Pemodelan
             if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F9)) {
                 if self.tab_vp == crate::TabVp::Studio {

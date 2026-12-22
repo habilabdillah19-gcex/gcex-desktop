@@ -79,7 +79,7 @@ fn dalam_poligon<P: AsRef<[f64]>>(ring: &[P], x: f64, y: f64) -> bool {
 }
 
 /// triangulasi poligon 2D (cincin luar + lubang) → indeks ke gabungan titik
-fn earcut2(luar: &[[f64; 2]], lubang: &[Vec<[f64; 2]>]) -> Vec<usize> {
+pub fn earcut2(luar: &[[f64; 2]], lubang: &[Vec<[f64; 2]>]) -> Vec<usize> {
     let (x0, y0) = luar.first().map(|p| (p[0], p[1])).unwrap_or((0.0, 0.0));
     let mut data: Vec<f64> = luar.iter().flat_map(|p| [p[0] - x0, p[1] - y0]).collect();
     let mut idx = Vec::new();

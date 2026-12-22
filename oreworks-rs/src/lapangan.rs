@@ -300,7 +300,7 @@ impl Fitur {
     pub fn geom(&self) -> &'static str {
         fmk(&self.k).1
     }
-    fn grup(&self) -> String {
+    pub fn grup(&self) -> String {
         if self.k == "pol" {
             let t = self.attr_s("tipe");
             let k = self.attr_s("kode");

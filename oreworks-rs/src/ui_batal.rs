@@ -100,7 +100,7 @@ impl App {
 
     /// pintasan global (bukan saat mengetik, dan bukan saat Studio / implisit / editor tabel bor memakai Ctrl+Z sendiri)
     pub(crate) fn bt_pintasan(&mut self, ctx: &egui::Context) {
-        if ctx.egui_wants_keyboard_input() || self.proj.is_none() || self.ted.is_some() || self.im.mode.is_some() || matches!(self.tab_vp, crate::TabVp::Studio | crate::TabVp::Tabel) {
+        if ctx.egui_wants_keyboard_input() || self.proj.is_none() || self.ted.is_some() || self.im.mode.is_some() || matches!(self.tab_vp, crate::TabVp::Studio | crate::TabVp::Peta | crate::TabVp::Tabel) {
             return;
         }
         let (z, y) = ctx.input(|i| {

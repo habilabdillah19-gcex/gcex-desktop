@@ -114,8 +114,8 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
       kecepatan / Stop)
 
 ### 5k. Modul HTML 0.34–0.38 yang belum tercatat di peta awal
-- [ ] Studio Pemetaan (F8): meja gambar plan 2D, latar & lapisan, RL dari topografi, alat 1–8, pilih / seret titik,
-      garis dinding (W) & digit di muka dinding
+- [x] Studio Pemetaan (F8): meja gambar plan 2D, latar & lapisan, RL dari topografi, alat 1–8, pilih / seret titik,
+      garis dinding (W) & digit di muka dinding (`studio_peta.rs`, `ui_studio_peta.rs`, tab "Studio Pemetaan")
 - [x] Project Tree ala Leapfrog: folder (bersarang), pindahkan objek, folder aktif (Analisis / Studio), klik kanan
       objek: Ganti nama, Properti, Pindahkan, Hapus (`pohon.rs`, `ui_folder.rs`; bagian `pohon` = HTML `st.pohon`;
       Ekspor tetap lewat panel Properti / menu masing-masing)

@@ -302,6 +302,10 @@ impl App {
                 ui.close();
                 self.fm.buka = true;
             }
+            if ui.add_enabled(ada, egui::Button::new("Studio Pemetaan (F8) — digit di plan 2D")).on_hover_text("Digitasi pemetaan di plan 2D: vein, channel, kontak, struktur, poligon, grab, strike/dip, observasi").clicked() {
+                ui.close();
+                self.sp_buka(true);
+            }
             if ui.add_enabled(ada, egui::Button::new("Impor titik pick-up…")).clicked() {
                 ui.close();
                 self.fm.buka = true;
