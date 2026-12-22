@@ -1124,6 +1124,8 @@ pub struct Lapangan {
     pub geov: Vec<crate::georef::GeoV>,
     pub kampanye: SetKampanye,
     pub ui: UiProj,
+    /// folder Project Tree (bagian `pohon` = HTML `st.pohon`)
+    pub pohon: Option<serde_json::Value>,
     /// penampang tersimpan (st.penampang)
     pub penampang: Vec<crate::penampang::Sayatan>,
     /// isian panel Filter tersimpan (`st.filter`: flid, flbe, flr0, flr1, fltp)
@@ -1196,6 +1198,10 @@ impl Lapangan {
             pemetaan: Pemetaan::dari(&get("pemetaan")),
             gis: gis_dari(&get("gis"), origin_z),
             gis_j: get("gis").ke_json(),
+            pohon: match get("pohon") {
+                V::Obj(_) => Some(get("pohon").ke_json()),
+                _ => None,
+            },
             geov: crate::georef::daftar_dari(&get("geov").ke_json()),
             kampanye: SetKampanye::dari(&get("kampanye")),
             penampang: get("penampang").items().iter().filter_map(sayatan_dari).collect(),

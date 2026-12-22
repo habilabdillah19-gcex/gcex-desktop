@@ -199,6 +199,10 @@ impl App {
                     let t = self.ms.cur().map(|m| m.nm.clone()).unwrap_or_else(|| "(solid baru)".into());
                     egui::ComboBox::from_id_salt("st-sel").selected_text(t).width(150.0).show_ui(ui, |ui| {
                         for m in &self.ms.data.l {
+                            // folder aktif kelompok Solid Studio menyaring daftar (cabang ikut induknya)
+                            if !self.pf.lolos("ms", &format!("ms:{}", m.par.unwrap_or(m.id))) && Some(m.id) != self.ms.data.cur {
+                                continue;
+                            }
                             ui.selectable_value(&mut cur, Some(m.id), if m.par.is_some() { format!("{} (cabang)", m.nm) } else { m.nm.clone() });
                         }
                     });

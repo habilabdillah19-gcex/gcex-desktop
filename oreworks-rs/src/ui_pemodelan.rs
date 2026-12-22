@@ -359,7 +359,7 @@ impl App {
         id
     }
 
-    fn ms_hapus(&mut self, id: i64) {
+    pub(crate) fn ms_hapus(&mut self, id: i64) {
         let Some(i) = self.ms.idx(id) else { return };
         let kids: Vec<i64> = self.ms.data.l.iter().filter(|k| k.par == Some(id)).map(|k| k.id).collect();
         self.ms_wf_hapus(id);

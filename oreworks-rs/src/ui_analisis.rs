@@ -218,7 +218,7 @@ impl App {
             (self.on_(Kunci::Dataset(i)), d.lubang.len(), d.nm.as_str(), d.append, d.lubang.iter().map(|l| l.p.len() + l.au.len()).sum::<usize>()).hash(&mut h);
         }
         for (i, w) in p.wireframe.iter().enumerate() {
-            (self.on_(Kunci::Wireframe(i)), w.dihapus, w.ganti, &w.dom, w.use_dom, &w.nm, w.v.len()).hash(&mut h);
+            (self.on_(Kunci::Wireframe(i)), w.dihapus, w.ganti, &w.dom, w.use_dom, &w.nm, w.v.len(), self.pf.lolos("wi", &format!("wi:{}", w.nm))).hash(&mut h);
         }
         let a = &self.an;
         self.ue_el().hash(&mut h);
@@ -254,7 +254,7 @@ impl App {
             .wireframe
             .iter()
             .enumerate()
-            .filter(|(i, w)| self.on_(Kunci::Wireframe(*i)) && !w.dihapus && w.use_dom != Some(false) && !w.t.is_empty())
+            .filter(|(i, w)| self.on_(Kunci::Wireframe(*i)) && !w.dihapus && w.use_dom != Some(false) && !w.t.is_empty() && self.pf.lolos("wi", &format!("wi:{}", w.nm)))
             .map(|(_, w)| {
                 let d = w.dom.clone().filter(|d| !d.is_empty()).unwrap_or_else(|| oreworks::struktur::bnm(&w.nm));
                 an::WfDom::baru(d.trim().to_string(), w.v.clone(), w.t.clone())

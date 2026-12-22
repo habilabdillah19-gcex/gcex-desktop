@@ -40,6 +40,7 @@ mod ui_batal;
 mod ui_hover;
 mod ui_demo;
 mod ui_orto_tile;
+mod ui_folder;
 mod ui_tabel;
 mod ui_tabel_bor;
 mod ui_viewport;
@@ -310,6 +311,11 @@ pub struct App {
     dm: ui_demo::StateDemo,
     /// tile ortofoto Tajam
     ot: ui_orto_tile::StateTile,
+    /// folder Project Tree (bagian `pohon`)
+    pf: oreworks::pohon::Pohon,
+    pfs: ui_folder::StatePf,
+    /// respons baris pohon terakhir (untuk menu klik kanan)
+    pf_resp: Option<egui::Response>,
     /// preferensi per komputer (tema, aksen)
     pref: pref::Pref,
 }
@@ -407,6 +413,9 @@ impl App {
             hv: Default::default(),
             dm: Default::default(),
             ot: Default::default(),
+            pf: oreworks::pohon::Pohon::dari(None),
+            pfs: Default::default(),
+            pf_resp: None,
             pref,
         };
         if let Some(p) = awal {
@@ -452,6 +461,8 @@ impl App {
         self.asal_sementara = None;
         self.bt.kosongkan();
         self.ot.kosongkan();
+        self.pf = oreworks::pohon::Pohon::dari(p.lap.pohon.as_ref());
+        self.pfs.reset();
         self.bt_waktu = None;
         self.on.clear();
         self.item.clear();
@@ -1038,6 +1049,7 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         self.bt_pintasan(&ctx);
         self.demo_tick(&ctx);
+        self.pf_tick(&ctx);
         self.terima(frame);
         self.jadwalkan(&ctx);
         if self.perlu_pas && self.batas_tampil().is_some() && self.sibuk() == 0 {

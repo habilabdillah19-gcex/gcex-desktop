@@ -69,6 +69,8 @@ pub struct Tersimpan {
     pub geov_v: u64,
     /// pengaturan Layout peta tersimpan (`ui.fl`)
     pub ly: serde_json::Value,
+    /// folder Project Tree tersimpan (bagian `pohon`)
+    pub pf: Option<serde_json::Value>,
 }
 
 /// Properti ortofoto yang disunting di panel (`tg`, `rl`, `op`, `shade`, `mode`) + tanda hapus.
@@ -123,7 +125,7 @@ impl App {
             self.proj.as_ref().map(|p| (p.permukaan.len(), p.dataset.len(), p.lap.pemetaan.fitur.len(), p.origin)).unwrap_or_default();
         let orto = self.proj.as_ref().map(|p| p.lap.orto.iter().map(SnapOrto::dari).collect()).unwrap_or_default();
         let wf = self.proj.as_ref().map(|p| p.wireframe.iter().map(SnapWf::dari).collect()).unwrap_or_default();
-        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), km: self.km.clone(), plan: self.pl.list.clone(), ms: self.ms_json(), gaya: self.gaya, origin, lapis: self.lapis.clone(), stp: self.stp_list().to_vec(), st_ui: self.st_ui(), str_j: self.str_json(), fm_j: self.fm_json(), gis_v: self.gis.versi, geov_v: self.georef.versi, ly: self.ly.o.json() };
+        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), km: self.km.clone(), plan: self.pl.list.clone(), ms: self.ms_json(), gaya: self.gaya, origin, lapis: self.lapis.clone(), stp: self.stp_list().to_vec(), st_ui: self.st_ui(), str_j: self.str_json(), fm_j: self.fm_json(), gis_v: self.gis.versi, geov_v: self.georef.versi, ly: self.ly.o.json(), pf: self.pf.json() };
         self.flt.kp_ubah = false;
         self.fm_tunda.clear();
         self.ds_ganti.clear();
@@ -357,6 +359,10 @@ impl App {
         if lj != self.tersimpan.ly {
             t.push(Tambal::UiKunci { k: "fl", nilai: lj });
         }
+        let pj = self.pf.json();
+        if pj != self.tersimpan.pf {
+            t.push(Tambal::Ganti { bagian: "pohon", nilai: pj.unwrap_or_else(|| serde_json::json!({"f": [], "m": {}, "n": 1})) });
+        }
         if self.f2 != self.tersimpan.f2 {
             t.push(Tambal::Ganti { bagian: "filter2", nilai: self.f2.json() });
         }
@@ -379,6 +385,7 @@ impl App {
             + (self.pn.simpanan != self.tersimpan.pn) as usize
             + self.flt.kp_ubah as usize
             + (simpanan_filter(&self.fl) != self.tersimpan.fl) as usize
+            + (self.pf.json() != self.tersimpan.pf) as usize
             + (self.f2 != self.tersimpan.f2) as usize
             + (self.km != self.tersimpan.km) as usize
             + (self.pl.list != self.tersimpan.plan) as usize
