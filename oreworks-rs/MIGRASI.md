@@ -34,20 +34,21 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [x] Impor topografi bertahap berkas besar (`topoStream`: potong ke area bor, penjarangan)
 - [x] Gabung topografi (periode)
 - [x] Impor ortofoto JPG / PNG + world file, batas manual, GeoTIFF
-- [ ] Kualitas ortofoto **Tajam** (tile 1.024 px dari GeoTIFF asli saat kamera mendekat, maks 48 tile)
-- [ ] Hover RL string, tampil garis string / sisi segitiga DTM (opsi panel Topografi)
+- [x] Kualitas ortofoto **Tajam** (tile 1.024 px dari GeoTIFF asli saat kamera mendekat, maks 48 tile; GeoTIFF asli
+      diingat per sesi, tombol "Sambungkan GeoTIFF asli…")
+- [x] Hover RL string, tampil garis string / sisi segitiga DTM (menu Tampilan)
 
 ### 5b. Wireframe
 - [x] Impor .msh (Leapfrog), .dtm + .str (Surpac), .obj, DXF 3DFACE, nama domain
 - [x] Daftar wireframe, hapus / perbarui
-- [ ] Tampil sisi segitiga semua wireframe (centang `wie`)
+- [x] Tampil sisi segitiga semua wireframe (centang `wie`, menu Tampilan)
 
 ### 5c. Data bor lanjutan
 - [x] Panel Filter (Hole_ID, bench, RL collar, intercept, kadar, di bawah topografi) + jadikan kampanye
 - [x] Kelola kampanye (+ kampanye, aturan awalan, gabung), warna kepala collar
 - [x] 5c-10: pindahkan lubang ke kampanye (`kpPindahDlg`), ubah jenis kampanye berisi lubang, aturan awalan untuk
       data lama, warna collar menurut kolom collar
-- [ ] Filter kadar / statistik collar untuk unsur selain Au (ikut pemilih **Unsur aktif**, 5g)
+- [x] Filter kadar untuk unsur selain Au (`gfe` = kolom assay) di 3D dan ekspor terfilter
 - [x] 5c-2: ekspor data bor terfilter (Collar / Survey / Assay / Geologi CSV) + ekspor kampanye sebagai dataset (⇩)
 - [x] 5c-3: filter geologi (kolom + kode), hanya di dalam desain pit, poligon filter (gambar di 3D, impor DXF / CSV / STR,
       ekspor DXF + CSV), disimpan di `filter2`
