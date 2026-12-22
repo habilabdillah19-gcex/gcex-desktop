@@ -12,6 +12,7 @@ mod lapbm;
 mod pit_ui;
 mod pitshell_ui;
 mod catchment_ui;
+mod rainbow_ui;
 mod digit_ui;
 mod edtitik_ui;
 mod render3d;
@@ -249,6 +250,7 @@ struct App {
     say: sayatan_ui::SayUi,
     psh: pitshell_ui::PshUi,
     ct: catchment_ui::CtUi,
+    rb: rainbow_ui::RbUi,
     ter: teras_ui::TerUi,
     trim: trim_ui::TrimUi,
     et: edtitik_ui::EtUi,
@@ -351,6 +353,7 @@ impl App {
             say: Default::default(),
             psh: Default::default(),
             ct: Default::default(),
+            rb: Default::default(),
             ter: Default::default(),
             trim: Default::default(),
             et: Default::default(),
@@ -370,6 +373,13 @@ impl App {
         }
         if std::env::var("PITSTUDIO_SHELL").is_ok_and(|v| v == "1") {
             a.buka_pitshell();
+        }
+        // kait uji: PITSTUDIO_RAINBOW=1 buka jendela, =2 buka + hitung (A = permukaan 0, B = 1)
+        if let Ok(v) = std::env::var("PITSTUDIO_RAINBOW") {
+            a.buka_rainbow();
+            if v == "2" {
+                a.rb_hitung();
+            }
         }
         // kait uji: PITSTUDIO_CATCHMENT=1 buka jendela, =2 buka + hitung
         if let Ok(v) = std::env::var("PITSTUDIO_CATCHMENT") {
@@ -814,6 +824,7 @@ impl App {
         }
         self.mesh_shell(&mut mesh, &self.proyek.pusat());
         self.mesh_catchment(&mut mesh, &self.proyek.pusat());
+        self.mesh_rainbow(&mut mesh, &self.proyek.pusat());
         self.mesh = mesh;
         let mut v = Vec::with_capacity(self.mesh.pos.len() * 9);
         if self.lapis_warna {
@@ -990,6 +1001,10 @@ impl App {
                 if ui.button(t("Catchment area…")).clicked() {
                     ui.close();
                     self.buka_catchment();
+                }
+                if ui.button(t("Rainbow Contour…")).clicked() {
+                    ui.close();
+                    self.buka_rainbow();
                 }
             });
             ui.menu_button(m(t("Bantuan")), |ui| {
@@ -2592,6 +2607,7 @@ impl eframe::App for App {
         }
         self.jendela_pitshell(&ctx);
         self.jendela_catchment(&ctx);
+        self.jendela_rainbow(&ctx);
         self.jendela_teras(&ctx);
         self.jendela_trim(&ctx);
         self.dig_kunci(&ctx);

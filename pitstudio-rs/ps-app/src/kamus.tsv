@@ -542,3 +542,33 @@ Lantai RL	Floor RL	Piso RL	Lanté RL
 Ore t	Ore t	Mineral t	Ore t
 Per periode jadwal	Per schedule period	Por periodo del programa	Per période jadwal
 Klik baris = tampilkan pit pada akhir periode itu.	Click a row = show the pit at the end of that period.	Clic en fila = mostrar el pit al final de ese periodo.	Klik baris = témbongkeun pit dina ahir période éta.
+Batas antar kelas dalam meter, dipisah koma. Contoh -10, -5, 0, 5, 10 memberi 6 kelas.	Class boundaries in metres, comma separated. Example -10, -5, 0, 5, 10 gives 6 classes.	Límites entre clases en metros, separados por comas. Ejemplo -10, -5, 0, 5, 10 da 6 clases.	Wates antar kelas dina méter, dipisah koma. Conto -10, -5, 0, 5, 10 masihan 6 kelas.
+Batas kelas (m)	Class boundaries (m)	Límites de clase (m)	Wates kelas (m)
+Bersih: {} m³	Net: {} m³	Neto: {} m³	Bersih: {} m³
+Hitung & tampilkan	Compute & show	Calcular y mostrar	Itung & témbongkeun
+Interval kelas	Class interval	Intervalo de clase	Interval kelas
+Interval tetap	Fixed interval	Intervalo fijo	Interval tetep
+Kelas sendiri (diskret)	Custom classes (discrete)	Clases propias (discretas)	Kelas sorangan (diskrit)
+Negatif (A di bawah B): {} m³ pada {} m²	Negative (A below B): {} m³ over {} m²	Negativo (A bajo B): {} m³ en {} m²	Négatif (A di handapeun B): {} m³ dina {} m²
+Positif (A di atas B): {} m³ pada {} m²	Positive (A above B): {} m³ over {} m²	Positivo (A sobre B): {} m³ en {} m²	Positif (A di luhureun B): {} m³ dina {} m²
+Perlu dua permukaan: impor topografi kedua atau buat pit final.	Two surfaces needed: import a second topography or build the final pit.	Se necesitan dos superficies: importe una segunda topografía o cree el pit final.	Peryogi dua permukaan: impor topografi kadua atanapi damel pit final.
+Permukaan A dan B sama.	Surfaces A and B are the same.	Las superficies A y B son iguales.	Permukaan A sareng B sami.
+Peta warna selisih elevasi dua permukaan (A − B), dikelompokkan per rentang. Contoh: topografi sebelum − sesudah, atau topografi update − desain pit.	Colour map of the elevation difference between two surfaces (A − B), grouped by range. Example: topography before − after, or updated topography − pit design.	Mapa de color de la diferencia de elevación entre dos superficies (A − B), agrupada por rango. Ejemplo: topografía antes − después, o topografía actualizada − diseño de pit.	Peta warna bédana élévasi dua permukaan (A − B), dikelompokkeun per rentang. Conto: topografi saméméh − sanggeus, atanapi topografi update − desain pit.
+Pilih permukaan A dan B.	Choose surfaces A and B.	Elija las superficies A y B.	Pilih permukaan A sareng B.
+Rainbow Contour	Rainbow Contour	Rainbow Contour	Rainbow Contour
+Rainbow Contour…	Rainbow Contour…	Rainbow Contour…	Rainbow Contour…
+Rainbow disimpan: {}	Rainbow saved: {}	Rainbow guardado: {}	Rainbow disimpen: {}
+Rainbow: {} kelas, positif {} m³, negatif {} m³	Rainbow: {} classes, positive {} m³, negative {} m³	Rainbow: {} clases, positivo {} m³, negativo {} m³	Rainbow: {} kelas, positif {} m³, négatif {} m³
+Selisih yang lebih kecil dari nilai ini tidak diwarnai (dianggap tidak berubah)	Differences smaller than this are not coloured (treated as unchanged)	Las diferencias menores que este valor no se colorean (se consideran sin cambio)	Bédana nu leuwih leutik ti nilai ieu teu diwarnaan (dianggap teu robah)
+Selisih {} … {} m · sel {} m · {}×{}	Difference {} … {} m · cell {} m · {}×{}	Diferencia {} … {} m · celda {} m · {}×{}	Bédana {} … {} m · sél {} m · {}×{}
+Tukar	Swap	Intercambiar	Tukeur
+Tukar A dan B (tanda positif / negatif terbalik)	Swap A and B (positive / negative sign reversed)	Intercambiar A y B (signo positivo / negativo invertido)	Tukeur A sareng B (tanda positif / négatif tibalik)
+abaikan <	ignore <	ignorar <	lalaworakeun <
+Permukaan A	Surface A	Superficie A	Permukaan A
+Permukaan B	Surface B	Superficie B	Permukaan B
+Rentang (m)	Range (m)	Rango (m)	Rentang (m)
+Luas (m²)	Area (m²)	Área (m²)	Legana (m²)
+Volume (m³)	Volume (m³)	Volumen (m³)	Volume (m³)
+Kedua permukaan tidak bertumpang-tindih.	The two surfaces do not overlap.	Las dos superficies no se superponen.	Dua permukaan teu tumpang-tindih.
+Isi batas kelas, mis. -10, -5, 0, 5, 10.	Enter class boundaries, e.g. -10, -5, 0, 5, 10.	Introduzca los límites de clase, p. ej. -10, -5, 0, 5, 10.	Eusian wates kelas, conto -10, -5, 0, 5, 10.
+Kelas	Classes	Clases	Kelas

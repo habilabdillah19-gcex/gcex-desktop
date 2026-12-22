@@ -151,3 +151,9 @@ pemilik + kasus regresi di `tools/uji/uji_regresi_ps.py` (GAGAL di versi lama, L
 - Panel kanan: tab Properti | Data (`panel_data`: ringkasan blok tambang, berkas, tabel per bench — klik = tampilkan bench itu —
   dan per periode jadwal — klik = pit pada akhir periode, merah = meleset target).
 - Kait uji: `PITSTUDIO_VTAB=0..4`, `PITSTUDIO_KTAB=0/1`.
+
+## Rainbow Contour (22 Des 2026)
+- `ps-core/src/rainbow.rs` = a93 `rbCalc` (paritas `tests/rainbow_paritas.rs`; kunci dibuat `data/rainbow/ekspor_rainbow.js`
+  dari HTML 0.1.44 + `k.pit.json`). Warna `rbCol` = hsl hue dibulatkan, tanpa konversi linear (THREE r1xx setStyle hsl → sRGB).
+- `ps-app/src/rainbow_ui.rs`: Alat → Rainbow Contour…; permukaan = tiap lapisan topografi (raster `lapbm::dari_string`),
+  pit final (dipotong ≤ topografi tertinggi + 0,05 m seperti `rbSurf`), desain impor. Kait `PITSTUDIO_RAINBOW=1|2`.

@@ -47,12 +47,12 @@ fn garis_opsi(l: &[Vec<[Option<f64>; 3]>]) -> Vec<Vec<[f64; 3]>> {
     l.iter().map(|g| g.iter().map(|p| p.map(|v| v.unwrap_or(f64::NAN))).collect()).collect()
 }
 
-fn origin(l: &[Vec<[f64; 3]>]) -> [f64; 2] {
+pub(super) fn origin(l: &[Vec<[f64; 3]>]) -> [f64; 2] {
     l.iter().flatten().next().map_or([0.0, 0.0], |p| [(p[0] + 0.5).floor(), (p[1] + 0.5).floor()])
 }
 
 /// Permukaan dari string: TIN presisi `dari_string` (dirapatkan 2 m) + raster `gridOf(tinFrom(L, maxE), cell)`.
-fn dari_string(nama: &str, l: &[Vec<[f64; 3]>], o: [f64; 2], max_e: f64, cell: Option<f64>) -> Option<Surf> {
+pub(super) fn dari_string(nama: &str, l: &[Vec<[f64; 3]>], o: [f64; 2], max_e: f64, cell: Option<f64>) -> Option<Surf> {
     let (x, y, z, t) = lb::tin_html(l, o, max_e)?;
     Some(Surf { nama: nama.into(), raster: Raster::dari_tin(&x, &y, &z, &t, cell), tin: ps_core::tin::dari_string(l) })
 }
