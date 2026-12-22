@@ -2115,19 +2115,37 @@ pub fn bangun_dom(im: &Implisit, cx: &Ctx, d: &Dom) -> Result<(mesin::Hasil, Tit
 
 /// union beberapa mesh (CSG BSP, seperti Manifold `union` + `_pecah`): (v, t, volume, jumlah bagian)
 pub fn union_mesh(l: &[(&[f64], &[u32])]) -> Option<(Vec<f64>, Vec<u32>, f64, usize)> {
-    let mut it = l.iter().map(|(v, t)| crate::csg::Mesh { v: v.chunks(3).map(|p| [p[0], p[1], p[2]]).collect(), t: t.chunks(3).map(|k| [k[0], k[1], k[2]]).collect() }.keluar());
+    // `MFB._pusat`: geser ke rata-rata tiap verteks ke-5 dulu; boolean di koordinat proyek (E ~60 000)
+    // kehilangan presisi → kulit berlubang, volume membengkak, solid pecah.
+    let (mut c, mut n) = ([0.0f64; 3], 0.0);
+    for (v, _) in l {
+        for q in v.chunks(3).step_by(5) {
+            for i in 0..3 {
+                c[i] += q[i];
+            }
+            n += 1.0;
+        }
+    }
+    if n > 0.0 {
+        c = c.map(|x| x / n);
+    }
+    let mut it = l.iter().map(|(v, t)| crate::csg::Mesh { v: v.chunks(3).map(|p| [p[0] - c[0], p[1] - c[1], p[2] - c[2]]).collect(), t: t.chunks(3).map(|k| [k[0], k[1], k[2]]).collect() }.keluar());
     let mut u = it.next()?;
     for m in it {
         u = crate::csg::union(&u, &m);
     }
-    let (b, _) = crate::csg::pecah(&u);
+    let (mut b, _) = crate::csg::pecah(&u);
+    // serpihan boolean BSP (tidak ada pada Manifold di HTML): cangkang terbalik (volume ≤ 0) dan cangkang
+    // < 0,1 % bodi terbesar muncul di celah tipis antar-permukaan yang nyaris berimpit (batang bersama lajur Y)
+    let maks = b.iter().map(|x| x.1).fold(0.0, f64::max);
+    b.retain(|x| x.1 > 0.0 && x.1 >= 1e-3 * maks);
     if b.is_empty() {
         return None;
     }
     let (mut v, mut t, mut vol) = (Vec::new(), Vec::new(), 0.0);
     for (m, vv) in &b {
         let o = (v.len() / 3) as u32;
-        v.extend(m.v.iter().flatten());
+        v.extend(m.v.iter().flat_map(|p| [p[0] + c[0], p[1] + c[1], p[2] + c[2]]));
         t.extend(m.t.iter().flatten().map(|k| k + o));
         vol += vv;
     }

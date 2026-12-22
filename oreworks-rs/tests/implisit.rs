@@ -266,3 +266,56 @@ fn data_seperti_html() {
     im2.ver = im.ver;
     assert_eq!(im2, im);
 }
+
+/// elipsoid (pusat c, jari-jari r) sebagai mesh v/t datar
+fn elipsoid(c: [f64; 3], r: [f64; 3], nu: usize, nv: usize) -> (Vec<f64>, Vec<u32>) {
+    let mut v = vec![c[0], c[1], c[2] + r[2], c[0], c[1], c[2] - r[2]];
+    for i in 1..nv {
+        let th = std::f64::consts::PI * i as f64 / nv as f64;
+        for j in 0..nu {
+            let ph = 2.0 * std::f64::consts::PI * j as f64 / nu as f64;
+            v.extend([c[0] + r[0] * th.sin() * ph.cos(), c[1] + r[1] * th.sin() * ph.sin(), c[2] + r[2] * th.cos()]);
+        }
+    }
+    let id = |i: usize, j: usize| (2 + (i - 1) * nu + j % nu) as u32;
+    let mut t = Vec::new();
+    for j in 0..nu {
+        t.extend([0, id(1, j), id(1, j + 1)]);
+        t.extend([1, id(nv - 1, j + 1), id(nv - 1, j)]);
+    }
+    for i in 1..nv - 1 {
+        for j in 0..nu {
+            t.extend([id(i, j), id(i + 1, j), id(i + 1, j + 1)]);
+            t.extend([id(i, j), id(i + 1, j + 1), id(i, j + 1)]);
+        }
+    }
+    (v, t)
+}
+
+/// regresi: union lajur splay pada koordinat proyek besar (E ~60 000, N ~80 000) dulu dihitung tanpa digeser
+/// ke pusat → presisi hilang, volume ≈ jumlah kedua lajur dan solid pecah jadi belasan bagian.
+/// HTML (`MFB._pusat`) selalu menggeser dulu; hasil harus sama dengan union di sekitar titik nol.
+#[test]
+fn union_lajur_koordinat_besar() {
+    let o = [61234.5, 80321.25, 150.0];
+    let lajur = |o: [f64; 3]| {
+        // dua "lengan" pipih yang bertumpuk sebagian (seperti batang + cabang Y)
+        // permukaan batang hampir berimpit (selisih ~1 mm), seperti dua lajur RBF yang berbagi batang
+        let a = elipsoid([o[0], o[1], o[2]], [40.0, 3.0, 60.0], 96, 48);
+        let b = elipsoid([o[0] + 0.001, o[1] - 0.0007, o[2] + 0.0013], [40.002, 3.001, 60.001], 90, 46);
+        (a, b)
+    };
+    let ((a0, ta0), (b0, tb0)) = lajur([0.0; 3]);
+    let ((a1, ta1), (b1, tb1)) = lajur(o);
+    let (_, _, v0, n0) = oreworks::implisit::union_mesh(&[(&a0, &ta0), (&b0, &tb0)]).unwrap();
+    let (v, t, v1, n1) = oreworks::implisit::union_mesh(&[(&a1, &ta1), (&b1, &tb1)]).unwrap();
+    assert_eq!(n0, 1);
+    assert_eq!(n1, 1, "solid gabungan harus satu bagian");
+    dekat(v1, v0, 1e-6 * v0, "volume union di koordinat besar");
+    // ≈ elipsoid terbesar (faset membuat volume sedikit lebih kecil)
+    let va = 4.0 / 3.0 * std::f64::consts::PI * 40.002 * 3.001 * 60.001;
+    dekat(v1, va, 0.01 * va, "volume ≈ elipsoid");
+    // koordinat hasil kembali ke posisi proyek
+    assert!((v[0] - o[0]).abs() < 100.0 && (v[1] - o[1]).abs() < 100.0);
+    assert_eq!(t.len() % 3, 0);
+}
