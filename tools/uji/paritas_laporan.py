@@ -53,7 +53,7 @@ def siapkan() -> None:
 
 # Beberapa susunan constraint dijalankan lewat rpRun() asli; masukan & hasil dikembalikan.
 JS = r"""
-(function(kecil){
+(function(kecil, induk){
   var m = window.BX && BX.m;
   if (!m) return {err: 'belum ada block model aktif'};
   /* mode kecil: block model dicuplik supaya berkas paritas yang dibekukan untuk pytest tetap
@@ -101,6 +101,33 @@ JS = r"""
     return function (x, y) { var r = tf(x + ox, y + oy); return r ? r[j] : null; };
   };
 
+  /* mode blok induk (0.24.125): block model octree sintetis -- blok induk 32 x 32 x 16 m, sebagian dipecah habis ke
+     sub-blok minimum 4 x 4 x 2 m -- di bawah topografi latihan, supaya rpRun() memecah blok induk terhadap RL, bench,
+     dan permukaan topo-ke-topo. Python harus memberi angka yang sama. */
+  var zInduk = null;
+  if (induk) {
+    var T0 = iJuni >= 0 ? MM[iJuni] : null, cx = 0, cy = 0, cz = 0, nv = 0;
+    if (T0) { for (var v = 0; v < T0.v.length; v += 3) { cx += T0.v[v]; cy += T0.v[v + 1]; cz += T0.v[v + 2]; nv++; } cx /= nv; cy /= nv; cz /= nv; }
+    else { for (var q2 = 0; q2 < m.n; q2++) { cx += m.x[q2]; cy += m.y[q2]; cz += m.z[q2]; } cx /= m.n; cy /= m.n; cz /= m.n; }
+    cx = Math.round(cx); cy = Math.round(cy); cz = Math.round(cz);
+    var PB = [32, 32, 16], NP = [6, 6, 4], o0 = [cx - 96, cy - 96, cz + 16 - 64], L = {x: [], y: [], z: [], sx: [], sy: [], sz: [], id: []};
+    var tambah = function (x, y, z, s, id) { L.x.push(x); L.y.push(y); L.z.push(z); L.sx.push(s[0]); L.sy.push(s[1]); L.sz.push(s[2]); L.id.push(id); };
+    for (var ix = 0; ix < NP[0]; ix++) for (var iy = 0; iy < NP[1]; iy++) for (var iz = 0; iz < NP[2]; iz++) {
+      var bx0 = o0[0] + ix * PB[0], by0 = o0[1] + iy * PB[1], bz0 = o0[2] + iz * PB[2];
+      if (induk === 2 ? (ix + iy + iz === 0) : (ix + iy + iz) % 5 === 0) {   /* 2 = kecil (berkas paritas beku) */
+        for (var jx = 0; jx < 8; jx++) for (var jy = 0; jy < 8; jy++) for (var jz = 0; jz < 8; jz++)
+          tambah(bx0 + 2 + 4 * jx, by0 + 2 + 4 * jy, bz0 + 1 + 2 * jz, [4, 4, 2], ix * 7 + iy * 3 + iz * 5 + jx + jy + jz);
+      } else tambah(bx0 + 16, by0 + 16, bz0 + 8, PB, ix * 7 + iy * 3 + iz * 5);
+    }
+    var m2 = {n: L.x.length, name: 'octree_sintetis', num: {}, cat: {}, x: new Float64Array(L.x), y: new Float64Array(L.y),
+              z: new Float64Array(L.z), sx: new Float64Array(L.sx), sy: new Float64Array(L.sy), sz: new Float64Array(L.sz)};
+    atts.forEach(function (a, ia) { m2.num[a] = new Float64Array(L.id.map(function (id) { return 0.1 + ((id * (ia + 3)) % 13) / 10; })); });
+    if (U.sgCol) m2.num[U.sgCol] = new Float64Array(L.id.map(function (id) { return 2.4 + (id % 3) / 10; }));
+    BX.m = m = m2; BX.ver++; BX.sc = {};
+    o = rpO();                       /* pilihan laporan terikat ke model: ambil ulang untuk model baru */
+    zInduk = [o0[2] + 5, o0[2] + NP[2] * PB[2] - 9];
+  }
+
   var hasil = [], kasus = [
     {nama: 'total, tiga cut-off', set: {cuts: '0, 0.3, 0.8', grp: 'none'}},
     {nama: 'per bench RL 5 m',    set: {cuts: '0, 0.5', grp: 'bench', bh: 5, bref: 0}},
@@ -112,6 +139,8 @@ JS = r"""
     kasus.push({nama: 'batas DTM tambahan',     set: {cuts: '0', grp: 'none'},
                 sx: [{i: iJuli, side: 'below'}]});
   }
+  if (zInduk) kasus.push({nama: 'RL memotong blok induk', set: {cuts: '0, 0.5', grp: 'bench', bh: 5, bref: 0,
+                                                                z0: String(zInduk[0]), z1: String(zInduk[1])}});
   if (window.SB && m.num['sb_frac']) {
     kasus.push({nama: 'bobot sb_frac mati', set: {cuts: '0, 0.5', grp: 'none', frac: false}});
   }
@@ -128,14 +157,17 @@ JS = r"""
                 tzT: true, pzT: true, lab: 'uji paritas'};
     }
     if (ks.sx) o.sx = ks.sx.map(function (q) { return {k: KEY[q.i], side: q.side}; });
-    rpRun();
+    RP.res = null;
+    var galatRp = null, ce = console.error;
+    console.error = function (e) { galatRp = String(e && e.message || e); ce.apply(console, arguments); };
+    try { rpRun(); } finally { console.error = ce; }
     var R = RP.res;
-    if (!R) { hasil.push({nama: ks.nama, err: 'rpRun tidak menghasilkan apa pun'}); return; }
+    if (!R) { hasil.push({nama: ks.nama, err: 'rpRun tidak menghasilkan apa pun' + (galatRp ? ': ' + galatRp : '')}); return; }
     hasil.push({
       nama: ks.nama, opsi: JSON.parse(JSON.stringify(ks.set)),
       ovr: ks.ovr ? {atas: tinOf(ks.ovr.atas), bawah: tinOf(ks.ovr.bawah)} : null,
       sxT: ks.sx ? ks.sx.map(function (q) { return {tin: tinOf(q.i), side: q.side}; }) : null,
-      nb: R.nb, nOut: R.nOut, nPart: R.nPart, atts: R.atts, cuts: R.cuts, grp: R.grp,
+      nb: R.nb, nOut: R.nOut, nPart: R.nPart, nPar: R.nPar || 0, atts: R.atts, cuts: R.cuts, grp: R.grp,
       bh: R.bh, br: R.br, ms: R.ms,
       rows: R.rows.map(function (r) {
         var G = {};
@@ -196,8 +228,11 @@ def ambil() -> dict:
         pg.wait_for_function("!DLAT.busy", timeout=600000)
         pg.wait_for_timeout(3000)
         print("  menjalankan rpRun() asli untuk beberapa constraint...", flush=True)
-        d = pg.evaluate("(%s)(%d)" % (JS, KECIL))
-        if d is None or d.get("err"):
+        d = pg.evaluate("(%s)(%d, 0)" % (JS, KECIL))
+        if d is not None and not d.get("err"):
+            print("  menjalankan rpRun() asli pada block model octree sintetis (blok induk)...", flush=True)
+            d["induk"] = pg.evaluate("(%s)(0, %d)" % (JS, 2 if KECIL else 1))
+        if d is None or d.get("err") or (d.get("induk") or {}).get("err"):
             raise SystemExit("gagal: %s" % (d or {}).get("err", "tidak ada hasil"))
         d["galatHalaman"] = galat
         ctx.close()
@@ -283,14 +318,21 @@ def main() -> int:
     print("  block model %s | %d blok | kadar cut-off '%s' | atribut %s"
           % (d["nama"], d["nTot"], d["gr"], ", ".join(d["atts"])), flush=True)
     salah = bandingkan(d)
+    di = d["induk"]
+    npar = max([int(k.get("nPar") or 0) for k in di["kasus"]] + [0])
+    print("  block model octree sintetis | %d blok | %d blok induk dipecah (maks per kasus)" % (di["nTot"], npar), flush=True)
+    salah += ["octree: " + s for s in bandingkan(di)]
+    if npar == 0:
+        salah.append("octree: tidak ada blok induk yang dipecah -- rpRun() belum memecah blok induk?")
     if d["galatHalaman"]:
         print("Galat halaman:", d["galatHalaman"][:3])
 
     if FIXTURE and not salah:
         fx = ROOT / "backend" / "tests" / "data" / "laporan_js.json"
         fx.parent.mkdir(parents=True, exist_ok=True)
-        beku = {k: d[k] for k in ("gr", "atts", "off", "sg", "sgCol", "sgZero", "sgRep",
-                                  "blocks", "num", "kasus", "nTot", "nama")}
+        pilih = ("gr", "atts", "off", "sg", "sgCol", "sgZero", "sgRep", "blocks", "num", "kasus", "nTot", "nama")
+        beku = {k: d[k] for k in pilih}
+        beku["induk"] = {k: di[k] for k in pilih}
         beku["catatan"] = ("Masukan & keluaran rpRun() asli dari aplikasi GC-Ex pada data latihan; "
                            "dipakai backend/tests/test_laporan.py agar angka Python tidak bergeser.")
         fx.write_text(json.dumps(beku, separators=(",", ":")), encoding="utf-8")

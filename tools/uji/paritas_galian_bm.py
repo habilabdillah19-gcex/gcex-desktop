@@ -309,7 +309,15 @@ def bandingkan_ekspor(d: dict) -> list:
     daftar = [SIO.String(no=s["no"], ket=s["d"], tertutup=bool(s["closed"]),
                          pts=[(p[0], p[1], p[2]) for p in s["pts"]])
               for s in E["S"] if s["vis"]]
+    # Baris kepala .str memuat tanggal saat fixture dibekukan; pakai tanggal itu, bukan hari ini,
+    # agar uji tidak gagal sendiri sehari sesudah pembekuan.
     hari_ini = _dt.date.today()
+    js_str = E["teks"].get("str") or ""
+    if js_str:
+        tg = js_str.splitlines()[0].split(",")[1].split("-")
+        bln = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        if len(tg) == 3 and tg[1] in bln:
+            hari_ini = _dt.date(2000 + int(tg[2]), bln.index(tg[1]) + 1, int(tg[0]))
     py = {
         "str": SIO.teks_str(daftar, E["zona"], E["offX"], E["offY"], hari_ini),
         "dxf": SIO.teks_dxf(daftar, E["offX"], E["offY"]),

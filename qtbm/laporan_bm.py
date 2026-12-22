@@ -359,6 +359,11 @@ def catatan(bm: BlockModel, hasil: Dict[str, Any]) -> List[str]:
             pesan.append("%s blok berproporsi NOL tidak dilaporkan sama sekali oleh metode presisi, "
                          "sedangkan metode Surpac tetap melaporkannya. Itu penyebab utama selisih "
                          "yang tampak besar." % _ribu(nol))
+    npar = max([int(r.get("nPar") or 0) for r in (hasil.get("metode") or {}).values()] + [0])
+    if npar:
+        pesan.append("%s blok induk octree dipecah ke ukuran sub-blok minimum model dan dinilai per sub-blok "
+                     "(seperti Surpac): blok induk yang terpotong batas dihitung sebagian, bukan utuh / hilang utuh."
+                     % _ribu(npar))
     if bm is not None and "sb_frac" in bm.angka and not (hasil.get("urut") or []):
         pesan.append("Metode tonase belum dibandingkan.")
     return pesan

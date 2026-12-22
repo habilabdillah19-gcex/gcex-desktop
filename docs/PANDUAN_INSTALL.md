@@ -6616,3 +6616,12 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - Bila Windows SmartScreen muncul ("Windows protected your PC"): **More info → Run anyway** (exe belum bertanda tangan penerbit).
 - Ini **prototipe**: Pit Studio resmi tetap `Pit-Studio-Setup-*.exe`. Sudah ada: peta & 3D (tema gelap / terang, tab Split / Level plan / Section / 3D / Log), impor string / block model, cadangan per blok tambang, Pit Schedule (dengan drop cut & lantai kerja), desain pit final / staging / edit, sayatan & ukur, optimasi pit shell, catchment, Rainbow Contour, ekspor .str / .dxf / .csv. Hasil hitungan diuji identik dengan Pit Studio HTML. Belum: lihat `pitstudio-rs/MIGRASI.md`.
 - Bila aplikasi berhenti mendadak, kirim `PitStudio_galat.txt` (di samping exe) ke admin.
+
+## 389. Block Model 0.24.125 & Drillhole 0.24.132 — Reporting BM tepat untuk blok induk besar
+
+- **Perbaikan penting:** Reporting BM (termasuk laporan per desain pit dan progres topo-ke-topo) dulu menilai blok induk octree besar (mis. 48 × 48 × 24 m) dari titik pusatnya saja. Blok induk yang terpotong batas RL, poligon, topografi / desain pit, batas DTM atau wireframe domain jadi dihitung utuh atau hilang utuh. Kini blok induk dipecah ke ukuran sub-blok terkecil di model dan tiap sub-blok dinilai dari pusatnya — sama dengan Surpac dan Pit Studio 0.1.39. Per bench, volume blok induk dibagi ke bench sesuai sub-bloknya.
+- **Ringkasan seluruh model per RL** juga membagi blok induk ke bench-bench yang dilewatinya (dulu seluruh volumenya masuk satu bench). Total tidak berubah.
+- Hasil laporan menyebut berapa blok induk yang dipecah. Jumlah blok di tabel tetap dihitung sekali per blok.
+- Block model yang blok-bloknya sudah seukuran sub-blok minimum memberi hasil yang sama persis dengan versi sebelumnya.
+- **Saran:** cocokkan satu bulan (mis. Oktober) dengan laporan Surpac sebelum memakai angka baru untuk rekonsiliasi.
+- DB-Ex 0.46.15 dan Pit Studio 0.1.45 ikut naik versi karena backend bersama berubah; tidak ada perubahan fitur di keduanya.

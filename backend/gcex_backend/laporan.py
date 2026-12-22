@@ -14,6 +14,14 @@ jumlah blok yang terbuang di tiap tahap (nOut) ditampilkan ke pemakai sebagai al
 tonasenya sekian". Urutannya: rentang RL -> poligon -> filter atribut -> permukaan atas/bawah ->
 batas DTM tambahan -> domain -> kadar tidak sah -> SG tidak sah -> proporsi nol.
 
+BLOK INDUK OCTREE (0.24.125 / umpan balik Mine Design Accuracy 15 Des 2026): blok yang lebih besar dari ukuran
+sub-blok minimum model dipecah menjadi sub-sel berukuran minimum (sama dengan rpSubMin / rpSubN di web-src/rpsub.js) dan
+tiap sub-sel dinilai dari pusatnya dengan aturan yang sama. Di sini itu dikerjakan dengan "memekarkan" blok menjadi titik
+(urutan: blok, lalu sumbu x, y, z -- sama dengan loop JS), menjalankan saringan atas titik, lalu menjumlahkan kembali per blok:
+bagian volume = jumlah sub-sel lolos / jumlah sub-sel; bench dari pusat sub-sel; jumlah blok (n) dihitung sekali per blok,
+di grup sub-sel PERTAMA yang lolos; blok yang seluruh sub-selnya terbuang dicatat dengan alasan sub-sel PERTAMA. Blok
+berukuran minimum = satu titik di pusatnya, jadi hasilnya identik dengan cara lama.
+
 SATU HAL YANG MUDAH TERLEWAT: di JS nilai permukaan di-cache dengan kunci
 Math.round(x*2)+'|'+Math.round(y*2), jadi blok-blok yang kuncinya sama memakai nilai permukaan
 milik blok PERTAMA yang kuncinya itu -- bukan nilai di titik pusatnya sendiri. Itu ditiru di sini
@@ -201,6 +209,29 @@ def _wakil(X: np.ndarray, Y: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.nda
     return pertama, balik, kunci
 
 
+def _sub_n(SX: np.ndarray, SY: np.ndarray, SZ: np.ndarray, mins: Optional[Sequence[float]] = None) -> np.ndarray:
+    """Jumlah sub-sel per sumbu (n x 3) -- padanan rpSubMin + rpSubN (web-src/rpsub.js): ukuran minimum = terkecil (> 0)
+    per sumbu di model; n = Math.round(s / min) (paling sedikit 1); bila n_x * n_y * n_z > 65.536, tiap sumbu dibagi dua
+    (dibulatkan ke atas) sampai tidak lebih."""
+    N = np.ones((SX.size, 3), dtype=np.int64)
+    for a, S in enumerate((SX, SY, SZ)):
+        if mins is not None:                              # ukuran minimum dari luar (mis. seluruh file .mdl)
+            mn = float(mins[a])
+        else:
+            pos = S[np.isfinite(S) & (S > 0)]
+            if pos.size == 0:
+                continue
+            mn = float(pos.min())
+        with np.errstate(invalid="ignore", divide="ignore"):
+            k = np.floor(S / mn + 0.5)                      # Math.round (setengah dibulatkan ke atas)
+        N[:, a] = np.where(np.isfinite(k) & (k > 1), k, 1).astype(np.int64)
+    besar = N.prod(axis=1) > 65536
+    while besar.any():
+        N[besar] = (N[besar] + 1) // 2
+        besar = N.prod(axis=1) > 65536
+    return N
+
+
 def _pip(P: np.ndarray, X: np.ndarray, Y: np.ndarray) -> np.ndarray:
     """Titik di dalam poligon (ray crossing), padanan rpPip() termasuk aturan tepinya."""
     c = np.zeros(X.size, dtype=bool)
@@ -282,15 +313,44 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
         cuts = [0.0]
     G = np.asarray(num[gr], dtype=np.float64)
 
-    hidup = np.ones(n, dtype=bool)
+    # ---- blok induk octree -> titik sub-sel (lihat docstring modul) ----
+    S0 = o.get("surf") or {}
+    posisi = (o.get("z0") not in (None, "") or o.get("z1") not in (None, "") or bool(o.get("poly"))
+              or bool(S0.get("atas") or S0.get("bawah")) or bool(o.get("sx"))
+              or (o.get("dom") or {}).get("mode") == "wf" or (o.get("grp") or "none") == "bench")
+    Nsel = _sub_n(SXb, SYb, SZb) if posisi else np.ones((n, 3), dtype=np.int64)
+    Nc = Nsel.prod(axis=1)
+    nPar = int(np.count_nonzero(Nc > 1))
+    if nPar:
+        par = np.repeat(np.arange(n, dtype=np.int64), Nc)
+        awal = np.cumsum(Nc) - Nc                        # indeks titik pertama tiap blok
+        t = np.arange(par.size, dtype=np.int64) - awal[par]
+        nx, ny, nz = Nsel[par, 0], Nsel[par, 1], Nsel[par, 2]
+        ia, ib, ic = t // (ny * nz), (t // nz) % ny, t % nz
+
+        def sumbu(C, S, nn, ii):
+            d = S[par] / nn
+            c0 = C[par] - S[par] / 2 + d / 2
+            return np.where(nn > 1, c0 + ii * d, C[par])
+        X, Y, Z = sumbu(X, SXb, nx, ia), sumbu(Y, SYb, ny, ib), sumbu(Z, SZb, nz, ic)
+        xl = X - float(off[0])
+        yl = Y - float(off[1])
+    else:
+        par = np.arange(n, dtype=np.int64)
+        awal = par
+    npt = par.size
+
+    hidup = np.ones(npt, dtype=bool)
     nOut: Dict[str, int] = {"dom": 0, "surf": 0, "ext": 0, "z": 0, "poly": 0, "f": 0,
                             "nan": 0, "sg": 0, "frac": 0}
+    KUNCI = list(nOut)
+    alasan_pt = np.full(npt, -1, dtype=np.int64)       # alasan per titik (indeks KUNCI); -1 = lolos
 
     def buang(kunci: str, buruk: np.ndarray) -> None:
-        """Buang blok (di antara yang masih hidup) dan catat alasannya, seperti `continue` di JS."""
+        """Buang titik (di antara yang masih hidup) dan catat alasannya, seperti `continue` di JS."""
         k = np.flatnonzero(hidup)
         bad = k[buruk]
-        nOut[kunci] += int(bad.size)
+        alasan_pt[bad] = KUNCI.index(kunci)
         hidup[bad] = False
 
     # 1. rentang RL
@@ -318,7 +378,7 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
         fv = float(o.get("fV"))
         op = o.get("fOp") or "ge"
         k = np.flatnonzero(hidup)
-        fa = np.asarray(num[fA], dtype=np.float64)[k]
+        fa = np.asarray(num[fA], dtype=np.float64)[par[k]]
         if op == "ge":
             buruk = ~np.isfinite(fa) | (fa < fv)
         elif op == "le":
@@ -363,8 +423,8 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
             kosong = np.isnan(zbw)
             alasan = np.where((alasan == 0) & kosong, 1, alasan)
             alasan = np.where((alasan == 0) & ~kosong & (zz < zbw), 2, alasan)
-        nOut["ext"] += int(np.count_nonzero(alasan == 1))
-        nOut["surf"] += int(np.count_nonzero(alasan == 2))
+        alasan_pt[k[alasan == 1]] = KUNCI.index("ext")
+        alasan_pt[k[alasan == 2]] = KUNCI.index("surf")
         hidup[k[alasan != 0]] = False
 
     # 5. batas DTM tambahan (bisa beberapa; di JS yang pertama mengenai langsung memutus)
@@ -385,8 +445,8 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
                 else:
                     lewat = ~kosong & (zz >= HI)
                 alasan = np.where((alasan == 0) & lewat, 2, alasan)
-            nOut["ext"] += int(np.count_nonzero(alasan == 1))
-            nOut["surf"] += int(np.count_nonzero(alasan == 2))
+            alasan_pt[k[alasan == 1]] = KUNCI.index("ext")
+            alasan_pt[k[alasan == 2]] = KUNCI.index("surf")
             hidup[k[alasan != 0]] = False
 
     # 6. domain
@@ -401,7 +461,7 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
         kode = np.asarray(C["codes"], dtype=np.int64)
         ikut = np.array([s in pilih for s in C["dict"]], dtype=bool)
         k = np.flatnonzero(hidup)
-        kd = kode[k]
+        kd = kode[par[k]]
         baik = (kd != 65535) & ikut[np.clip(kd, 0, len(C["dict"]) - 1)]
         buang("dom", ~baik)
         lab = "%s = %s" % (dom.get("attr"), ", ".join(s for s in C["dict"] if s in pilih))
@@ -415,7 +475,7 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
 
     # 7. kadar tidak sah
     k = np.flatnonzero(hidup)
-    g = G[k]
+    g = G[par[k]]
     buang("nan", ~np.isfinite(g) | (g <= NEG))
 
     # 8. SG
@@ -423,7 +483,7 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
     sg_tetap = float(o.get("sg") or 2.6)
     k = np.flatnonzero(hidup)
     if sgCol and sgCol in num:
-        v = np.asarray(num[sgCol], dtype=np.float64)[k]
+        v = np.asarray(num[sgCol], dtype=np.float64)[par[k]]
         baik = np.isfinite(v) & (v > 0)
         # SG kosong / <= 0 (0.24.70): '' / 'mdl' (bawaan, seperti Surpac) = nilai bawaan atribut di .mdl (sgBawaan,
         # tanpa header .mdl = 0); 'zero' = 0; 'rep' = SG pengganti (cara GC-Ex) -- padanan bxSGv / bxSGeff di web-src/sgfix.js
@@ -447,20 +507,34 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
     k = np.flatnonzero(hidup)
     nPart = 0
     if o.get("frac") is not False and "sb_frac" in num:
-        fr = np.asarray(num["sb_frac"], dtype=np.float64)[k]
+        fr = np.asarray(num["sb_frac"], dtype=np.float64)[par[k]]
         fr = np.where(np.isfinite(fr) & (fr >= 0) & (fr <= 1), fr, 1.0)
         nol = fr <= 0
         buang("frac", nol)
         FR = fr[~nol]
         SG = SG[~nol]
-        nPart = int(np.count_nonzero(FR < 0.999))
+        kk = par[k[~nol]]
+        _, pertama_blok = np.unique(kk, return_index=True)   # sekali per blok
+        nPart = int(np.count_nonzero(FR[pertama_blok] < 0.999))
     else:
         FR = np.ones(k.size)
 
-    # ---- agregasi ----
+    # ---- alasan terbuang per BLOK: blok tanpa titik lolos dicatat dengan alasan titik (sub-sel) PERTAMANYA ----
     k = np.flatnonzero(hidup)
-    vol = SXb[k] * SYb[k] * SZb[k] * FR
-    ton = SXb[k] * SYb[k] * SZb[k] * SG * FR
+    pk = par[k]
+    lolos_blok = np.zeros(n, dtype=bool)
+    lolos_blok[pk] = True
+    a0 = alasan_pt[awal[~lolos_blok]]
+    for j, nama in enumerate(KUNCI):
+        nOut[nama] += int(np.count_nonzero(a0 == j))
+
+    # ---- agregasi ----
+    w = 1.0 / Nc[pk]                                     # bagian volume satu sub-sel (blok biasa: 1)
+    vol = SXb[pk] * SYb[pk] * SZb[pk] * FR * w
+    ton = SXb[pk] * SYb[pk] * SZb[pk] * SG * FR * w
+    _, ip = np.unique(pk, return_index=True)
+    satu = np.zeros(k.size)
+    satu[ip] = 1.0                                       # jumlah blok: sekali per blok, di sub-sel lolos pertama
     grp = o.get("grp") or "none"
     bh = max(0.1, float(o.get("bh") or 5))
     br = float(o.get("bref") or 0)
@@ -469,7 +543,7 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
     elif grp == "cat":
         C = cat.get(o.get("catAttr")) or {}
         if C:
-            kode = np.asarray(C["codes"], dtype=np.int64)[k]
+            kode = np.asarray(C["codes"], dtype=np.int64)[pk]
             nama = np.array(list(C["dict"]) + ["(kosong)"], dtype=object)
             kunci = nama[np.where(kode == 65535, len(C["dict"]), np.clip(kode, 0, len(C["dict"]) - 1))]
             kunci = np.asarray([str(s) for s in kunci])
@@ -478,8 +552,8 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
     else:
         kunci = np.full(k.size, "Total")
 
-    A = {a: np.asarray(num[a], dtype=np.float64)[k] for a in atts}
-    gk = G[k]
+    A = {a: np.asarray(num[a], dtype=np.float64)[pk] for a in atts}
+    gk = G[pk]
     grup_unik, gidx = np.unique(kunci, return_inverse=True)
     rows = []
     for c in cuts:
@@ -487,7 +561,7 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
         Gd: Dict[str, Any] = {}
         if pakai.any():
             gi = gidx[pakai]
-            cacah = np.bincount(gi, minlength=grup_unik.size)
+            cacah = np.rint(np.bincount(gi, weights=satu[pakai], minlength=grup_unik.size)).astype(np.int64)
             v = np.bincount(gi, weights=vol[pakai], minlength=grup_unik.size)
             t = np.bincount(gi, weights=ton[pakai], minlength=grup_unik.size)
             S2 = {}
@@ -497,8 +571,9 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
                 tw = np.bincount(gi[sah], weights=(ton[pakai] * av)[sah], minlength=grup_unik.size)
                 w = np.bincount(gi[sah], weights=ton[pakai][sah], minlength=grup_unik.size)
                 S2[a] = (tw, w)
+            ada = np.bincount(gi, minlength=grup_unik.size)
             for j, nama in enumerate(grup_unik):
-                if cacah[j] == 0:
+                if ada[j] == 0:
                     continue
                 Gd[str(nama)] = {
                     "n": int(cacah[j]), "v": float(v[j]), "t": float(t[j]),
@@ -507,6 +582,6 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
                 }
         rows.append({"c": c, "G": Gd})
 
-    return {"ok": True, "rows": rows, "cuts": cuts, "atts": atts, "nb": int(k.size),
-            "nOut": nOut, "nPart": nPart, "lab": lab, "grp": grp, "bh": bh, "br": br,
+    return {"ok": True, "rows": rows, "cuts": cuts, "atts": atts, "nb": int(ip.size),
+            "nOut": nOut, "nPart": nPart, "nPar": nPar, "lab": lab, "grp": grp, "bh": bh, "br": br,
             "nTot": int(n), "ms": int(round((time.perf_counter() - t0) * 1000))}

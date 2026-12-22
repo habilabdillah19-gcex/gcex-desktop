@@ -75,6 +75,48 @@ def cek(nama, ok, info=''):
     if not ok: gagal.append(nama)
 
 
+IMPOR_MDL = r"""async (a)=>{var f=new File([new Uint8Array(a[0])],a[1]);bxDlg();await bxDlgFile(f);
+  document.querySelectorAll('.dm_at').forEach(function(e){e.checked=true;});await bxDlgGo();return {n:BX.m.n};}"""
+
+LAPOR_DH = r"""(a)=>{var o=rpO(),O=a.O;
+  Object.assign(o,{gr:'au',atts:['au'],cuts:'0',grp:'bench',bh:5,z0:'',z1:a.z1==null?'':String(a.z1),poly:'',polyOut:false,fA:'',
+    dom:'all',surf:'none',sx:[],frac:'',sfrac:false,show:false,sgMode:'c',sg:2.5});
+  var f=null;if(a.poly){window.MAP=window.MAP||{};MAP.F=MAP.F||[];f={id:'uji_poli_induk',name:'uji poligon',pts:a.poly};MAP.F.push(f);o.poly=f.id;}
+  RP.ovr=a.tz?{tz:function(x,y){return O[2]+60+0.1*(x+offX-O[0]);}}:null;
+  try{rpRun();}finally{RP.ovr=null;if(f)MAP.F.splice(MAP.F.indexOf(f),1);}
+  var R=RP.res,T={v:0,t:0,n:0},B={};Object.keys(R.rows[0].G).forEach(function(k){var g=R.rows[0].G[k];B[k]=g.v;T.v+=g.v;T.t+=g.t;T.n+=g.n;});
+  return {vol:T.v,ton:T.t,n:T.n,nb:R.nb,bench:B};}"""
+
+
+def kasus_blok_induk(pg):
+    """Bug (umpan balik Mine Design Accuracy, 15 Des 2026): Reporting BM menguji PUSAT blok induk octree 48 x 48 x 24 m,
+    sehingga blok induk yang terpotong RL / permukaan / poligon dihitung utuh atau hilang utuh. Harus dipecah ke sub-blok
+    minimum (6 x 6 x 3 m) seperti Surpac; bench ditentukan pusat sub-blok. Harapan dihitung ulang per sub-blok di Python."""
+    sys.path.insert(0, str(ROOT / 'tools' / 'uji'))
+    import mdl_induk as MI
+    O = (E0 - 40.0, N0 - 96.0, 200.0)
+    f = TMP / 'bm_induk_uji.mdl'
+    B = MI.tulis(f, O)
+    M = pg.evaluate(IMPOR_MDL, [list(f.read_bytes()), f.name])
+    cek('6a impor .mdl octree sintetis: %d blok (harus %d)' % (M['n'], len(B)), M['n'] == len(B))
+    dekat = lambda a, b: abs(a - b) <= 1e-6 * max(1.0, abs(b))
+    z1 = O[2] + 30
+    h = MI.harapan(B, z1=z1, bh=5, sg=2.5)
+    r = pg.evaluate(LAPOR_DH, {'O': O, 'z1': z1})
+    bb = {int(k): v for k, v in r['bench'].items()}
+    ok_b = set(bb) == set(h['bench']) and all(dekat(bb[k], h['bench'][k]) for k in h['bench'])
+    cek('6b RL maks memotong blok induk: volume %.1f m3 (harus %.1f), %d blok (harus %d), per bench %s'
+        % (r['vol'], h['vol'], r['nb'], h['nb'], 'cocok' if ok_b else 'BEDA'),
+        dekat(r['vol'], h['vol']) and dekat(r['ton'], h['ton']) and r['nb'] == h['nb'] == r['n'] and ok_b,
+        '' if ok_b else {'app': dict(sorted(bb.items())), 'harap': dict(sorted(h['bench'].items()))})
+    EC, NC = O[0] + 96, O[1] + 96
+    poly = [[EC - 50, NC - 70], [EC + 60, NC - 70], [EC + 60, NC + 40], [EC - 50, NC + 40]]
+    h = MI.harapan(B, poly=poly, tz=lambda x, y: O[2] + 60 + 0.1 * (x - O[0]), sg=2.5)
+    r = pg.evaluate(LAPOR_DH, {'O': O, 'poly': poly, 'tz': True})
+    cek('6c permukaan miring + poligon: volume %.1f m3 (harus %.1f), %d blok (harus %d)' % (r['vol'], h['vol'], r['nb'], h['nb']),
+        dekat(r['vol'], h['vol']) and dekat(r['ton'], h['ton']) and r['nb'] == h['nb'] == r['n'])
+
+
 tulis_data()
 srv, P = server(HTML)
 with sync_playwright() as pw:
@@ -135,6 +177,8 @@ with sync_playwright() as pw:
                hasil5.get('hit') and not hasil5.get('bad'))
         cek('5 export .mdl AOI: %s tingkat (harus >=10), %s/%s blok cocok' % (hasil5.get('L'), hasil5.get('hit'), hasil5.get('n')),
             ok5, hasil5)
+        # 6. blok induk octree dipecah ke sub-blok minimum di Reporting BM (bug 15 Des 2026)
+        kasus_blok_induk(pg)
     except Exception as ex_:
         cek('galat tak terduga: %s' % str(ex_)[:300], False)
     finally:

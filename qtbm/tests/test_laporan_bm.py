@@ -363,3 +363,18 @@ def test_paritas_satuan_dengan_aplikasi_html():
 
     salah = PL.bandingkan_satuan(d)
     assert not salah, "satuan Qt berbeda dari aplikasi HTML:\n" + "\n".join(salah)
+
+
+# --------------------------------------------------------------- blok induk octree (15 Des 2026)
+def test_blok_induk_dipecah_dan_dicatat():
+    """Blok induk 10 x 10 x 10 m + satu blok minimum 5 x 5 x 5 m. RL maks memotong blok induk di tengah:
+    hanya separuh volumenya (sub-blok 5 m yang pusatnya <= RL maks) yang dilaporkan, dan catatan menyebutnya."""
+    b = BlockModel(x=np.array([505.0, 512.5]), y=np.array([1005.0, 1002.5]), z=np.array([105.0, 102.5]),
+                   sx=np.array([10.0, 5.0]), sy=np.array([10.0, 5.0]), sz=np.array([10.0, 5.0]), nama="induk")
+    b.angka["AU_GC"] = np.array([1.0, 1.0])
+    h = LB.jalankan(b, pilih(cuts=[0.0], metode="surpac", rl=(0.0, 105.0)))
+    r = h["metode"]["surpac"]
+    tot = sum(g["v"] for g in r["rows"][0]["G"].values())
+    assert tot == pytest.approx(500.0 + 125.0)        # cara lama: 1000 + 125 (pusat induk z = 105 lolos)
+    assert r["nb"] == 2 and r["nPar"] == 1
+    assert any("blok induk" in s for s in LB.catatan(b, h))

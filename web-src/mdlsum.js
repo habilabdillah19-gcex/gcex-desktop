@@ -21,7 +21,7 @@ function bsRender(R){var d=$('bsDlg');if(!d)return;var S=bsPar(),m=BX.m,A=bsAttr
     '<div class=bsp><label>Tinggi bench (m)<input type=number step=any value="'+S.bench+'" onchange="BX.bs.bench=+this.value"></label><label>RL acuan (batas bench)<input type=number step=any value="'+S.ref+'" onchange="BX.bs.ref=+this.value"></label>'+
     '<label>Cut-off<select onchange="BX.bs.cutA=this.value">'+A.map(function(a){return '<option'+(a===S.cutA?' selected':'')+'>'+bxE(a)+'</option>';}).join('')+'</select></label><label>&ge;<input type=number step=any placeholder="kosong = semua blok" value="'+bxE(S.cut)+'" onchange="BX.bs.cut=this.value"></label>'+
     '<label class=sw style="flex-direction:row;align-items:center"><input type=checkbox '+(S.hide0!==false?'checked':'')+' onchange="BX.bs.hide0=this.checked;bsRender(BX.bsR)">Sembunyikan bench 0 ton</label>'+bsConHtml(S)+'<button class=btn-pri onclick="bsRun()">Hitung</button>'+(R&&R.busy&&R.stop?'<button onclick="BX.bsStop=1">Batal</button>':'')+(R&&R.rows?'<button onclick="bsCsv()">&#8681; CSV</button>':'')+'</div>'+
-    '<div class=hint>Elemen: <b>'+A.map(bxE).join(', ')+'</b> (daftar Elemen laporan; atribut kalkulasi IIF tidak ikut). SG: '+(U.sgCol?'kolom '+bxE(U.sgCol)+(', &le;0 / kosong = '+bxSGeff()+(bxSGkos()==='rep'?' (SG pengganti, cara GC-Ex)':' (seperti Surpac)')):'tetap '+U.sg)+'. Blok masuk bench menurut titik tengahnya (di atas RL bawah, tidak di atas RL atas), sama dengan metode Seperti Surpac.</div>';
+    '<div class=hint>Elemen: <b>'+A.map(bxE).join(', ')+'</b> (daftar Elemen laporan; atribut kalkulasi IIF tidak ikut). SG: '+(U.sgCol?'kolom '+bxE(U.sgCol)+(', &le;0 / kosong = '+bxSGeff()+(bxSGkos()==='rep'?' (SG pengganti, cara GC-Ex)':' (seperti Surpac)')):'tetap '+U.sg)+'. Blok masuk bench menurut titik tengahnya (di atas RL bawah, tidak di atas RL atas), sama dengan metode Seperti Surpac; blok induk octree dipecah dulu ke ukuran sub-blok minimum.</div>';
   if(R&&R.err)h+='<div class=warn>&#9888; '+bxE(R.err)+'</div>'+(R.cache&&SA.mdlCacheHtml?SA.mdlCacheHtml():'');
   if(R&&R.busy)h+='<div class=hint>&#8987; '+(R.msg?bxE(R.msg):'Menghitung&hellip;')+'</div>';
   if(R&&R.rows&&R.con)h+='<div class=hint><b>'+bxE(R.con)+'</b></div>';
@@ -53,15 +53,26 @@ async function bsStream(S,A,con){var m=BX.m,U=BX.ui,f=bsFile(),bench=+S.bench,re
   var fp=con.pit?bsZf('pit'):null,ft=con.topo?bsZf('topo'):null;if(con.pit&&!fp)throw new Error('Desain pit belum ada.');if(con.topo&&!ft)throw new Error('Topografi belum ada.');
   var RT=H.root,VL=[],l;for(l=0;l<32;l++)VL.push(RT[0]*RT[1]*RT[2]*Math.pow(2,-3*l));
   var G={},key=[],ox=(typeof offX!=='undefined'&&isFinite(offX))?offX:0,oy=(typeof offY!=='undefined'&&isFinite(offY))?offY:0,j,nPit=0,nTopo=0;
+  /* 0.24.125: blok induk octree dipecah ke sub-blok minimum (rpsub.js; ukuran minimum = blok terkecil model yang dimuat):
+     tiap sub-blok diuji pit / topografi dari pusatnya dan masuk bench menurut pusatnya, bagian volume = 1 / jumlah sub-blok.
+     Blok yang semua sub-bloknya terbuang dicatat sekali (alasan sub-blok pertama); jumlah blok dihitung sekali. */
+  var SUB=window.rpSubMin?rpSubMin(m):null;
+  var add=function(k,vol,t,VAL,first){var o=G[k];if(!o){o=G[k]={n:0,vol:0,ton:0,s:new Float64Array(na),w:new Float64Array(na)};key.push(k);}
+    if(first)o.n++;o.vol+=vol;o.ton+=t;for(var q=0;q<na;q++){var v=VAL[kA[q]][0];if(isFinite(v)&&v>-1e20){o.s[q]+=v*t;o.w[q]+=t;}}};
   var scan=function(cx,cy,cz,Lv,VAL){
     if(kC>=0){var cv=VAL[kC][0];if(!(isFinite(cv)&&cv>=cut))return;}
-    if(fp){var zp=fp(cx-ox,cy-oy);if(zp==null||!(cz>=zp)){nPit++;return;}}
-    if(ft){var zt=ft(cx-ox,cy-oy);if(zt==null||!(cz<=zt)){nTopo++;return;}}
-    var k=Math.ceil((cz-ref)/bench-1e-9)-1,o=G[k];
-    if(!o){o=G[k]={n:0,vol:0,ton:0,s:new Float64Array(na),w:new Float64Array(na)};key.push(k);}
-    var vol=VL[Lv],t=vol*bxSGv(kS>=0?VAL[kS][0]:undefined);
-    o.n++;o.vol+=vol;o.ton+=t;
-    for(var q=0;q<na;q++){var v=VAL[kA[q]][0];if(isFinite(v)&&v>-1e20){o.s[q]+=v*t;o.w[q]+=t;}}};
+    var f=Math.pow(2,-Lv),bx=RT[0]*f,by=RT[1]*f,bz=RT[2]*f,N=SUB?rpSubN(SUB,bx,by,bz):[1,1,1],vol=VL[Lv],t=vol*bxSGv(kS>=0?VAL[kS][0]:undefined);
+    if(N[0]*N[1]*N[2]===1){
+      if(fp){var zp=fp(cx-ox,cy-oy);if(zp==null||!(cz>=zp)){nPit++;return;}}
+      if(ft){var zt=ft(cx-ox,cy-oy);if(zt==null||!(cz<=zt)){nTopo++;return;}}
+      add(Math.ceil((cz-ref)/bench-1e-9)-1,vol,t,VAL,true);return;}
+    var nx=N[0],ny=N[1],nz=N[2],Nc=nx*ny*nz,dx=bx/nx,dy=by/ny,dz=bz/nz,X0=cx-bx/2+dx/2,Y0=cy-by/2+dy/2,Z0=cz-bz/2+dz/2,first=0,ada=false;
+    for(var a=0;a<nx;a++){var xs=nx>1?X0+a*dx:cx;for(var b=0;b<ny;b++){var ys=ny>1?Y0+b*dy:cy,zp2=fp?fp(xs-ox,ys-oy):null,zt2=ft?ft(xs-ox,ys-oy):null;
+      for(var c=0;c<nz;c++){var zs=nz>1?Z0+c*dz:cz;
+        if(fp&&(zp2==null||!(zs>=zp2))){if(!first)first=1;continue;}
+        if(ft&&(zt2==null||!(zs<=zt2))){if(!first)first=2;continue;}
+        add(Math.ceil((zs-ref)/bench-1e-9)-1,vol/Nc,t/Nc,VAL,!ada);ada=true;}}}
+    if(!ada){if(first===1)nPit++;else nTopo++;}};
   BX.bsStop=0;var keep=A.concat(cA?[cA]:[]).concat(U.sgCol?[U.sgCol]:[]),last=0;
   var r=await SA.readMDLraw(f,function(pc,nk,nr){if(Date.now()-last<400)return;last=Date.now();var s=(Date.now()-t0)/1000;bsRender({busy:1,stop:1,msg:'Membaca seluruh file: '+pc+'% \u00b7 '+nr.toLocaleString()+' blok \u00b7 '+s.toFixed(0)+' dtk'});},{head:H,keep:keep,scan:scan,cancel:function(){return !!BX.bsStop;}});
   key.sort(function(a,b){return b-a;});
@@ -80,7 +91,8 @@ async function bsRun(){var S=bsPar(),U=BX.ui,A=bsAttrs(),m=BX.m;bsRender({busy:1
   try{var cut=String(S.cut).trim()===''?null:parseFloat(S.cut);var j=await gcexDesktop.api('/mdl/benches',{path:m.mdl.path,bench:+S.bench,ref:+S.ref,attrs:A,sg_col:U.sgCol||null,sg:+U.sg||2.6,sg_zero:bxSGeff()>0?'rep':'zero',sg_rep:bxSGeff()>0?bxSGeff():null,cut_attr:cut==null?null:S.cutA,cut:cut});
     j.attrs=A;j.par={bench:S.bench,ref:S.ref,cut:cut,cutA:S.cutA};j.ver=BX.ver;bsRender(j);}catch(e){bsRender({err:String(e&&e.message||e)});}}
 /* Mirror persis backend `bench_summary` (backend/gcex_backend/mdl_io.py):
-   - bench blok ditentukan titik TENGAHNYA: k = ceil((z-ref)/bench - 1e-9) - 1, jadi (bawah, atas],
+   - bench blok ditentukan titik TENGAHNYA: k = ceil((z-ref)/bench - 1e-9) - 1, jadi (bawah, atas]; blok induk octree
+     dibagi dulu ke irisan setinggi sub-blok minimum (0.24.125, rpsub.js) dan tiap irisan masuk bench menurut pusatnya,
      sama dengan metode "Seperti Surpac" di GC-Ex;
    - volume = sx*sy*sz per blok (di backend root/2^lv, yang nilainya sama);
    - SG memakai aturan GC-Ex yang sama (bxSGv), jadi kolom SG & penggantinya tidak bercabang dua;
@@ -92,14 +104,18 @@ function bsLocal(S,A){var m=BX.m,U=BX.ui,bench=+S.bench,ref=+S.ref;
   var miss=A.concat(cA?[cA]:[]).concat(U.sgCol?[U.sgCol]:[]).filter(function(a){return a&&!m.num[a];});
   if(miss.length)throw new Error('Atribut bukan angka / tidak ada di model: '+miss.join(', '));
   var SGa=U.sgCol?m.num[U.sgCol]:null,CA=cA?m.num[cA]:null,V=A.map(function(a){return m.num[a];}),na=A.length;
-  var G={},key=[],i,j;
+  var G={},key=[],i,j,SUB=window.rpSubMin?rpSubMin(m):null;
+  /* 0.24.125: blok induk octree dibagi ke irisan setinggi sub-blok minimum (rpsub.js); tiap irisan masuk bench menurut
+     pusatnya dengan bagian volume 1/nz. Jumlah blok dihitung sekali, di bench irisan terbawah. Blok minimum = 1 irisan. */
   for(i=0;i<m.n;i++){
     if(CA){var cv=CA[i];if(!(isFinite(cv)&&cv>=cut))continue;}
-    var k=Math.ceil((m.z[i]-ref)/bench-1e-9)-1,o=G[k];
-    if(!o){o=G[k]={n:0,vol:0,ton:0,s:new Float64Array(na),w:new Float64Array(na)};key.push(k);}
-    var vol=m.sx[i]*m.sy[i]*m.sz[i],t=vol*bxSGv(SGa?SGa[i]:undefined);
-    o.n++;o.vol+=vol;o.ton+=t;
-    for(j=0;j<na;j++){var v=V[j][i];if(isFinite(v)&&v>-1e20){o.s[j]+=v*t;o.w[j]+=t;}}}
+    var nz=SUB?rpSubN(SUB,m.sx[i],m.sy[i],m.sz[i])[2]:1,dz=m.sz[i]/nz,z0=m.z[i]-m.sz[i]/2+dz/2;
+    var vol0=m.sx[i]*m.sy[i]*m.sz[i],t0=vol0*bxSGv(SGa?SGa[i]:undefined);
+    for(var c=0;c<nz;c++){var zc=nz>1?z0+c*dz:m.z[i],k=Math.ceil((zc-ref)/bench-1e-9)-1,o=G[k];
+      if(!o){o=G[k]={n:0,vol:0,ton:0,s:new Float64Array(na),w:new Float64Array(na)};key.push(k);}
+      var vol=nz>1?vol0/nz:vol0,t=nz>1?t0/nz:t0;
+      if(c===0)o.n++;o.vol+=vol;o.ton+=t;
+      for(j=0;j<na;j++){var v=V[j][i];if(isFinite(v)&&v>-1e20){o.s[j]+=v*t;o.w[j]+=t;}}}}
   key.sort(function(a,b){return b-a;});
   var T={n:0,vol:0,ton:0,s:new Float64Array(na),w:new Float64Array(na)};
   var rows=key.map(function(k){var o=G[k],g={};

@@ -175,12 +175,56 @@ def test_masukan_salah_ditolak():
         laporan.run(dict(model(), opsi={"gr": "TIDAK_ADA", "cuts": [0]}))
 
 
+def model_induk():
+    """Blok induk 4 x 4 x 4 m (pusat 0,0,2) + satu blok minimum 2 x 2 x 2 m (pusat 5,1,1). Ukuran minimum 2 m ->
+    blok induk dipecah 2 x 2 x 2 sub-sel 8 m3: x,y di -1 / 1, z di 1 / 3."""
+    B = {"x": [0.0, 5.0], "y": [0.0, 1.0], "z": [2.0, 1.0], "sx": [4.0, 2.0], "sy": [4.0, 2.0], "sz": [4.0, 2.0]}
+    return {"blocks": B, "off": [0.0, 0.0], "num": {"AU": [2.0, 0.5]}}
+
+
+def test_blok_induk_dipecah_ke_sub_blok_minimum():
+    """Bug 15 Des 2026 (umpan balik Mine Design Accuracy): blok induk octree dinilai dari PUSATNYA saja, sehingga blok
+    yang terpotong batas dihitung utuh / hilang utuh. Sekarang dipecah ke sub-blok minimum (cara Surpac)."""
+    base = {"gr": "AU", "atts": ["AU"], "cuts": [0], "sg": 2.0, "grp": "none"}
+    # RL maks 2: separuh bawah blok induk (32 m3) + blok kecil (8 m3); cara lama: pusat z=2 -> induk utuh 64 m3
+    o = laporan.run(dict(model_induk(), opsi=dict(base, z1=2)))
+    r = o["rows"][0]["G"]["Total"]
+    assert r["v"] == pytest.approx(40.0) and r["t"] == pytest.approx(80.0)
+    assert r["n"] == 2 and o["nb"] == 2 and o["nPar"] == 1
+    # per bench 2 m: bench dari pusat SUB-SEL; jumlah blok induk dihitung sekali (di sub-sel lolos pertama)
+    o = laporan.run(dict(model_induk(), opsi=dict(base, grp="bench", bh=2, bref=0)))
+    G = o["rows"][0]["G"]
+    assert G["0"]["v"] == pytest.approx(40.0) and G["0"]["n"] == 2
+    assert G["1"]["v"] == pytest.approx(32.0) and G["1"]["n"] == 0
+    # poligon x < 0: separuh blok induk; blok kecil terbuang poligon
+    kiri = [[[-10.0, -10.0], [0.0, -10.0], [0.0, 10.0], [-10.0, 10.0]]]
+    o = laporan.run(dict(model_induk(), opsi=dict(base, poly=kiri)))
+    assert o["rows"][0]["G"]["Total"]["v"] == pytest.approx(32.0)
+    assert o["nb"] == 1 and o["nOut"]["poly"] == 1
+    # semua sub-sel terbuang: blok dicatat sekali dengan alasan sub-sel pertamanya
+    o = laporan.run(dict(model_induk(), opsi=dict(base, z1=0.5)))
+    assert o["nb"] == 0 and o["nOut"]["z"] == 2 and o["rows"][0]["G"] == {}
+    # tanpa batas yang bergantung posisi: blok utuh, tidak dipecah (hasil sama)
+    o = laporan.run(dict(model_induk(), opsi=base))
+    assert o["rows"][0]["G"]["Total"]["v"] == pytest.approx(72.0) and o["nPar"] == 0
+
+
+def test_blok_minimum_identik_dengan_cara_lama():
+    """Model yang semua bloknya berukuran minimum tidak dipecah: satu titik per blok (pusatnya)."""
+    d = model(z=(100.0, 107.0))
+    o = laporan.run(dict(d, opsi={"gr": "AU", "atts": ["AU"], "cuts": [0], "sg": 2.6, "grp": "bench",
+                                  "bh": 5, "z1": 106}))
+    assert o["nPar"] == 0 and o["nb"] == 1 and o["nOut"]["z"] == 1
+    assert o["rows"][0]["G"]["20"]["v"] == pytest.approx(500.0)
+
+
 @pytest.mark.skipif(not FIX.exists(), reason="berkas paritas JS belum dibuat")
 def test_paritas_dengan_javascript():
     """Masukan & keluaran rpRun() asli: tonase, volume, jumlah blok, kadar berbobot, dan alasan
     blok terbuang harus sama di setiap susunan constraint yang diuji."""
-    d = json.loads(FIX.read_text(encoding="utf-8"))
-    for ks in d["kasus"]:
+    d0 = json.loads(FIX.read_text(encoding="utf-8"))
+    # "induk": block model octree sintetis (blok induk dipecah ke sub-blok minimum, 0.24.125)
+    for d, ks in [(dd, k) for dd in (d0, d0.get("induk")) if dd for k in dd["kasus"]]:
         se = ks["opsi"]
         o = {"cuts": [float(c) for c in str(se.get("cuts", "0")).replace(";", ",").split(",")
                       if c.strip()],
