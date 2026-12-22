@@ -509,7 +509,7 @@ impl App {
         // log geologi + label kadar (sesudah label lubang: tabrakan dicek terhadapnya)
         let mut terpakai: Vec<(f32, f32, f32)> = dipakai.iter().map(|r| (r.left(), r.bottom(), r.width())).collect();
         let hover_log = self.gambar_log(&p, rect, &g, &pt, v.s, &mut terpakai, resp.hover_pos());
-        self.ms_overlay(&p, &q, &pt);
+        self.ms_overlay(&p, &q, &g, &pt);
         self.im_overlay(&p, &q, &g, &pt, resp.hover_pos());
         // arah pandang
         let biru = Color32::from_rgb(0x1f, 0x2d, 0x6b);

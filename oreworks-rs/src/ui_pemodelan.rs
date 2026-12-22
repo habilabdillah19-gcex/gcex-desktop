@@ -55,6 +55,8 @@ pub struct StateMs {
     pub cari: String,
     pub di_sini: bool,
     pub buka_cabang: std::collections::HashSet<i64>,
+    /// ujung yang disorot (`MS.hiE`): (id solid, sisi)
+    pub hi_e: Option<(i64, usize)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -820,7 +822,7 @@ impl App {
     }
 
     /// lapisan string di kanvas penampang (`overlay`)
-    pub(crate) fn ms_overlay(&self, p: &egui::Painter, q: &Sayatan, pt: &dyn Fn([f64; 2]) -> Pos2) {
+    pub(crate) fn ms_overlay(&self, p: &egui::Painter, q: &Sayatan, g: &Kumpulan, pt: &dyn Fn([f64; 2]) -> Pos2) {
         let rect = p.clip_rect();
         let poly = |pts: &[[f64; 2]], sh: f64| -> Vec<Pos2> { pts.iter().map(|a| pt([a[0] - sh, a[1]])).collect() };
         let isi = |pts: &[Pos2], c: Color32| {
@@ -890,6 +892,61 @@ impl App {
                 let r = egui::Rect::from_center_size(pt(*a), egui::vec2(6.0, 6.0));
                 p.rect_filled(r, 0.0, Color32::WHITE);
                 p.rect_stroke(r, 0.0, Stroke::new(1.0, col), egui::StrokeKind::Middle);
+            }
+        }
+        // sorot string ujung yang sedang disetel (`hiE`)
+        if let Some((hid, e)) = self.ms.hi_e {
+            if let Some(m) = self.ms.data.cari(hid).filter(|m| pm::sama_kerangka(m, q)) {
+                let mut s: Vec<&StrM> = m.s.iter().filter(|s| s.pts.len() >= 3).collect();
+                s.sort_by(|a, b| a.o.partial_cmp(&b.o).unwrap_or(std::cmp::Ordering::Equal));
+                let uj = if e == 1 { s.last() } else { s.first() };
+                if let (Some(uj), Some(si)) = (uj, pm::str_di(m, q)) {
+                    if std::ptr::eq(*uj, &m.s[si]) {
+                        let sh = pm::a_sh(m, q);
+                        let mut pp = poly(&uj.pts, sh);
+                        pp.push(pp[0]);
+                        p.add(egui::Shape::line(pp, Stroke::new(6.0, Color32::from_rgba_unmultiplied(0xff, 0xc4, 0x00, 190))));
+                    }
+                }
+            }
+        }
+        // intercept miring (`msOverlayX`): hanya saat digit / Studio
+        if self.ms.dig || self.tab_vp == crate::TabVp::Studio {
+            let lm = self.ms.cur().map(|m| pm::miring(m, q, &g.seg3)).unwrap_or_default();
+            if !lm.is_empty() {
+                let f = egui::FontId::proportional(10.5);
+                for x in &lm {
+                    p.line_segment([pt(x.a), pt(x.b)], Stroke::new(11.0, Color32::from_rgba_unmultiplied(255, 193, 7, 128)));
+                }
+                let mut dipakai: Vec<egui::Rect> = Vec::new();
+                for x in &lm {
+                    let a = if pt(x.a).y < pt(x.b).y { pt(x.a) } else { pt(x.b) };
+                    let t = format!("×{}", fmt_angka(x.f, 1));
+                    let gl = p.layout_no_wrap(t.clone(), f.clone(), Color32::BLACK);
+                    let mut ok = None;
+                    for dx in [9.0, -gl.size().x - 15.0] {
+                        let r = egui::Align2::LEFT_BOTTOM.anchor_size(a + egui::vec2(dx, -4.0), gl.size());
+                        if !dipakai.iter().any(|d| d.intersects(r)) {
+                            ok = Some(r);
+                            break;
+                        }
+                    }
+                    let Some(r) = ok else { continue };
+                    dipakai.push(r);
+                    crate::tema::teks_halo(p, r.left_bottom(), egui::Align2::LEFT_BOTTOM, &t, f.clone(), Color32::from_rgb(0x7a, 0x52, 0x00));
+                }
+                let (lo, hi) = lm.iter().fold((f64::INFINITY, 0.0f64), |a, x| (a.0.min(x.f), a.1.max(x.f)));
+                let t = format!(
+                    "⚠ {} lubang memotong vein miring · lebar tampak ×{}{} tebal sebenarnya",
+                    lm.len(),
+                    fmt_angka(lo, 1),
+                    if hi - lo >= 0.1 { format!("–{}", fmt_angka(hi, 1)) } else { String::new() }
+                );
+                let f2 = egui::FontId::proportional(11.5);
+                let gl = p.layout_no_wrap(t, f2, Color32::from_rgb(0x3a, 0x2a, 0x00));
+                let r = egui::Rect::from_center_size(Pos2::new(rect.center().x, rect.bottom() - 64.0), gl.size() + egui::vec2(18.0, 6.0));
+                p.rect_filled(r, 12.0, Color32::from_rgb(0xff, 0xc1, 0x07));
+                p.galley(r.min + egui::vec2(9.0, 3.0), gl, Color32::from_rgb(0x3a, 0x2a, 0x00));
             }
         }
         if self.ms.dig {
@@ -1070,10 +1127,11 @@ impl App {
                 aksi.push(Aksi::Ubah(Box::new(move |m| m.on = on), false));
             }
         });
+        let mut sorot: Option<usize> = None;
         for e in 0..2 {
             let (sing, ket) = pm::nama_ujung(&m, e);
             let au = m.par.is_some() && !m.cap_m && m.cap_auto.as_ref().is_some_and(|a| a.e == e as i32);
-            ui.horizontal(|ui| {
+            let baris = ui.horizontal(|ui| {
                 let mut ket = ket.clone();
                 if au {
                     ket += &format!(" — otomatis diteruskan {} m sampai menembus induk", fmt_angka(m.cap_auto.as_ref().unwrap().d, 1));
@@ -1104,6 +1162,9 @@ impl App {
                 let mut s = d0.map(|d| fmt_angka(d, 2).replace('.', "")).unwrap_or_default();
                 let r = ui.add_enabled(c != "datar", egui::TextEdit::singleline(&mut s).desired_width(60.0).hint_text(if c == "datar" { "—" } else { "½ spasi" })).on_hover_text("Jarak ujung dari string terakhir (m); kosong = ½ spasi penampang");
                 ui.label("m");
+                if r.has_focus() {
+                    sorot = Some(e);
+                }
                 if r.lost_focus() {
                     let v = if s.trim().is_empty() { None } else { Some(oreworks::saring::js_angka(&s.replace(',', ".")).max(0.0)) };
                     let v = v.map(|x| if x.is_nan() { 0.0 } else { x });
@@ -1117,6 +1178,13 @@ impl App {
                     }
                 }
             });
+            if baris.response.contains_pointer() || ui.rect_contains_pointer(baris.response.rect) {
+                sorot = Some(e);
+            }
+        }
+        let hi_baru = sorot.map(|e| (id, e));
+        if hi_baru != self.ms.hi_e {
+            aksi.push(Aksi::SorotUjung(sorot));
         }
         if m.par.is_some() && m.cap_m {
             ui.horizontal(|ui| {
@@ -1210,6 +1278,7 @@ impl App {
                 ui.label(RichText::new(t).small());
             }
         }
+        self.ms_info_x(ui, &m, aksi);
         // daftar string
         let mut s: Vec<(usize, &StrM)> = m.s.iter().enumerate().collect();
         s.sort_by(|a, b| a.1.o.partial_cmp(&b.1.o).unwrap_or(std::cmp::Ordering::Equal));
@@ -1250,6 +1319,49 @@ impl App {
         });
         if !self.ms.pesan.is_empty() {
             ui.label(RichText::new(&self.ms.pesan).small().color(crate::tema::REDUP));
+        }
+    }
+
+    /// `msInfoX`: kerapatan string, saran mode Level, union terpisah dari induk
+    fn ms_info_x(&self, ui: &mut egui::Ui, m: &ModelS, aksi: &mut Vec<Aksi>) {
+        let kuning = Color32::from_rgb(0x7a, 0x52, 0x00);
+        if let Some((sp, tb)) = pm::kerapatan(m).filter(|k| k.1 > 0.0) {
+            let r = sp / tb;
+            let ok = r <= 8.0;
+            let (bg, fg) = if ok { (Color32::from_rgb(0xe6, 0xf4, 0xea), Color32::from_rgb(0x1e, 0x6b, 0x34)) } else { (Color32::from_rgb(0xff, 0xf4, 0xc2), kuning) };
+            let tip = if ok { "Spasi penampang cukup rapat terhadap tebal vein.".to_string() } else { format!("Spasi antar-string {}× tebal vein. Bentuk di antara penampang hanya ditarik lurus: tambah penampang di tengah bila vein berbelok, menipis, atau bercabang.", fmt_angka(r, 0)) };
+            egui::Frame::new().fill(bg).corner_radius(10.0).inner_margin(egui::Margin::symmetric(7, 1)).show(ui, |ui| {
+                ui.label(RichText::new(format!("● spasi {} m · tebal ±{} m", fmt_angka(sp, 1), fmt_angka(tb, 1))).color(fg).strong().small());
+            }).response.on_hover_text(tip);
+        }
+        let saran_box = |ui: &mut egui::Ui, isi: &mut dyn FnMut(&mut egui::Ui)| {
+            egui::Frame::new().fill(Color32::from_rgb(0xff, 0xf8, 0xe1)).stroke(Stroke::new(1.0, Color32::from_rgb(0xf0, 0xc0, 0x40))).corner_radius(4.0).inner_margin(6).show(ui, |ui| isi(ui));
+        };
+        if m.m.as_deref() == Some("v") && m.s.len() == 1 && (m.par.is_some() || !self.ms.dig) {
+            saran_box(ui, &mut |ui| {
+                ui.label(RichText::new("Baru 1 string penampang. Tubuh pendek atau miring di antara penampang (mis. jog) lebih pas didigit di mode Level (RL).").small());
+                if ui.button("Solid baru mode Level").clicked() {
+                    aksi.push(Aksi::KeLevel);
+                }
+            });
+        }
+        let pid = m.par.unwrap_or(m.id);
+        let pisah = self.ms.bst.get(&pid).map(|b| b.1.clone()).unwrap_or_default();
+        if !pisah.is_empty() && (m.par.is_none() || pisah.contains(&m.nm)) {
+            let induk = self.ms.data.cari(pid).map(|p| p.nm.clone()).unwrap_or_default();
+            let nb = self.ms.res.get(&pid).and_then(|r| r.nb).unwrap_or(pisah.len() + 1);
+            saran_box(ui, &mut |ui| {
+                ui.label(RichText::new(format!("⚠ Union jadi {nb} bagian: {} tidak menyentuh {induk}. Teruskan ujung cabang yang dekat induk, atau tambah string di celahnya.", pisah.join(", "))).small().color(kuning));
+                if ui.button("Perpanjang ujung ke induk +5 m").clicked() {
+                    aksi.push(Aksi::Perpanjang(pid, pisah.clone()));
+                }
+            });
+        } else if m.par.is_none() {
+            if let Some(nb) = self.ms.res.get(&m.id).and_then(|r| r.nb).filter(|n| *n > 1) {
+                saran_box(ui, &mut |ui| {
+                    ui.label(RichText::new(format!("⚠ Solid terdiri dari {nb} bagian (terpotong topografi / bidang, atau string tidak bersambung).")).small().color(kuning));
+                });
+            }
         }
     }
 
@@ -1342,6 +1454,31 @@ impl App {
                 }
             }
             Aksi::Ekspor(k) => self.ms_ekspor(k),
+            Aksi::KeLevel => {
+                let Some(m) = self.ms.cur().cloned() else { return };
+                let id = self.ms_baru(Some(format!("{}-RL", m.nm)));
+                if let Some(i) = self.ms.idx(id) {
+                    let c = &mut self.ms.data.l[i];
+                    c.par = m.par;
+                    c.cap = m.cap.clone();
+                    c.den = m.den;
+                    c.col = m.col.clone();
+                }
+                self.pn.q.m = oreworks::penampang::Mode::Level;
+                self.pn.v = None;
+                self.pesan = format!("Solid \"{}-RL\" dibuat di mode Level: digit poligon tubuhnya di beberapa RL (mis. tiap 10 m). Hapus solid 1-string lama bila sudah terwakili.", m.nm);
+            }
+            Aksi::Perpanjang(induk, pisah) => {
+                let nm = pm::perpanjang(&mut self.ms.data.l, induk, &pisah);
+                if !nm.is_empty() {
+                    self.kotor = true;
+                    self.ms_bangun(induk, true);
+                    self.pesan = format!("Ujung {} diperpanjang 5 m ke arah induk.", nm.iter().map(|n| format!("\"{n}\"")).collect::<Vec<_>>().join(", "));
+                }
+            }
+            Aksi::SorotUjung(e) => {
+                self.ms.hi_e = e.and_then(|e| self.ms.data.cur.map(|id| (id, e)));
+            }
         }
     }
 
@@ -1408,6 +1545,12 @@ pub enum Aksi {
     Digit,
     Bangun,
     Ekspor(&'static str),
+    /// solid baru mode Level dari solid 1-string (`keLevel`)
+    KeLevel,
+    /// teruskan ujung cabang terpisah ke induk +5 m (`perpanjang`)
+    Perpanjang(i64, Vec<String>),
+    /// sorot ujung (0 / 1) solid aktif di 3D & penampang (`hiUjung`); None = padam
+    SorotUjung(Option<usize>),
 }
 
 impl App {

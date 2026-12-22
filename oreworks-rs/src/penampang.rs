@@ -143,6 +143,8 @@ pub struct Kumpulan {
     /// deret segmen berkadar sama yang titik tengahnya di slab (label kadar), belum disaring cut-off
     pub kadar: Vec<([f64; 2], f64)>,
     pub id_lubang: Vec<String>,
+    /// segmen bor 3D (absolut) yang titik tengahnya di slab: (Hole ID, indeks segmen, a, b) — intercept miring
+    pub seg3: Vec<(String, usize, [f64; 3], [f64; 3])>,
 }
 
 #[derive(Debug, Clone)]
@@ -286,6 +288,7 @@ pub fn kumpul(p: &Project, q: &Sayatan, tp: &Tampil) -> Kumpulan {
                     if dalam.insert(h.id.as_str()) {
                         k.slab.push(h.id.clone());
                     }
+                    k.seg3.push((h.id.clone(), s, a, b));
                     match &mut run {
                         Some((_, rb, v)) if *v == au => *rb = b,
                         _ => {

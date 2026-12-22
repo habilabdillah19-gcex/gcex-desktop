@@ -633,6 +633,194 @@ fn sinar(o: [f64; 3], d: [f64; 3], v: &[[f64; 3]], t: &[Tri]) -> Vec<f64> {
     h
 }
 
+fn median(mut a: Vec<f64>) -> f64 {
+    a.sort_by(|x, y| x.partial_cmp(y).unwrap_or(std::cmp::Ordering::Equal));
+    let n = a.len();
+    if n == 0 {
+        0.0
+    } else if n % 2 == 1 {
+        a[(n - 1) / 2]
+    } else {
+        (a[n / 2 - 1] + a[n / 2]) / 2.0
+    }
+}
+
+/// `kerapatan`: (spasi median antar-string, tebal median string = 2·luas / keliling); None bila < 2 string
+pub fn kerapatan(m: &ModelS) -> Option<(f64, f64)> {
+    let s = urut_s(m);
+    if s.len() < 2 {
+        return None;
+    }
+    let gp: Vec<f64> = s.windows(2).map(|w| (w[1].o - w[0].o).abs()).collect();
+    let tb: Vec<f64> = s
+        .iter()
+        .map(|s| {
+            let a = area(&s.pts).abs();
+            let n = s.pts.len();
+            let p: f64 = (0..n).map(|i| {
+                let (a, b) = (s.pts[i], s.pts[(i + 1) % n]);
+                (b[0] - a[0]).hypot(b[1] - a[1])
+            }).sum();
+            if p > 0.0 { 2.0 * a / p } else { 0.0 }
+        })
+        .collect();
+    Some((median(gp), median(tb)))
+}
+
+/// `perpanjang`: ujung cabang yang terpisah dari induk diteruskan 5 m lagi ke arah induk.
+/// Mengembalikan nama cabang yang diubah.
+pub fn perpanjang(l: &mut [ModelS], induk: i64, pisah: &[String]) -> Vec<String> {
+    let Some(p) = l.iter().find(|x| x.id == induk).cloned() else { return vec![] };
+    let mut nm = Vec::new();
+    for k in l.iter_mut().filter(|k| k.par == Some(induk) && pisah.contains(&k.nm)) {
+        let (n, gap_awal, gap_akhir) = {
+            let s = urut_s(k);
+            let n = s.len();
+            let g = |i: usize, j: usize| if n > 1 { (s[i].o - s[j].o).abs() / 2.0 } else { 5.0 };
+            (n, g(1.min(n.saturating_sub(1)), 0), g(n.saturating_sub(1), n.saturating_sub(2)))
+        };
+        if k.cap_auto.is_none() && n > 0 {
+            auto_ujung(k, &p);
+        }
+        let e = k.cap_auto.as_ref().map(|a| a.e.max(0) as usize).unwrap_or(0);
+        let cur = k.capd_e[e].unwrap_or(k.capd);
+        let gap = if e == 1 { gap_akhir } else { gap_awal };
+        k.cap_e[e] = Some("terus".into());
+        k.capd_e[e] = Some((((if cur > 0.0 { cur } else { gap }) + 5.0) * 10.0).round() / 10.0);
+        k.cap_m = true;
+        nm.push(k.nm.clone());
+    }
+    nm
+}
+
+/// intercept miring di penampang (`miring`): lubang yang menembus string solid aktif dengan sudut lancip
+#[derive(Clone, Debug, PartialEq)]
+pub struct Miring {
+    pub a: [f64; 2],
+    pub b: [f64; 2],
+    /// faktor lebar tampak / tebal sebenarnya (≥ 1,5; maks 9,9)
+    pub f: f64,
+    pub id: String,
+    /// tebal sebenarnya (m)
+    pub tb: f64,
+}
+
+fn dalam_poli(p: &[[f64; 2]], x: f64, y: f64, buf: f64) -> bool {
+    let n = p.len();
+    let mut ins = false;
+    let mut j = n - 1;
+    for i in 0..n {
+        let (a, b) = (p[i], p[j]);
+        if (a[1] > y) != (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0] {
+            ins = !ins;
+        }
+        j = i;
+    }
+    if ins {
+        return true;
+    }
+    let mut j = n - 1;
+    for i in 0..n {
+        let (a, b) = (p[j], p[i]);
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let l2 = dx * dx + dy * dy;
+        let l2 = if l2 == 0.0 { 1.0 } else { l2 };
+        let t = (((x - a[0]) * dx + (y - a[1]) * dy) / l2).clamp(0.0, 1.0);
+        if (a[0] + dx * t - x).hypot(a[1] + dy * t - y) <= buf {
+            return true;
+        }
+        j = i;
+    }
+    false
+}
+
+/// sumbu utama poligon (PCA); None bila terlalu kecil
+fn sumbu(p: &[[f64; 2]]) -> Option<[f64; 2]> {
+    let n = p.len() as f64;
+    let (mx, my) = p.iter().fold((0.0, 0.0), |q, r| (q.0 + r[0], q.1 + r[1]));
+    let (mx, my) = (mx / n, my / n);
+    let (mut a, mut b, mut c) = (0.0, 0.0, 0.0);
+    for r in p {
+        let (dx, dy) = (r[0] - mx, r[1] - my);
+        a += dx * dx;
+        b += dx * dy;
+        c += dy * dy;
+    }
+    if a + c < 4.0 {
+        return None;
+    }
+    let th = 0.5 * (2.0 * b).atan2(a - c);
+    Some([th.cos(), th.sin()])
+}
+
+/// `miring(q)`: string solid di penampang ini (atau bayangan terdekat), segmen bor 3D di slab (`Kumpulan::seg3`)
+pub fn miring(m: &ModelS, q: &Sayatan, seg3: &[(String, usize, [f64; 3], [f64; 3])]) -> Vec<Miring> {
+    let mut out = Vec::new();
+    if m.s.is_empty() || !sama_kerangka(m, q) {
+        return out;
+    }
+    let oc = cur_o(m, q);
+    let s = match str_di(m, q) {
+        Some(i) => &m.s[i],
+        None => match bayangan(m, q).into_iter().map(|i| &m.s[i]).reduce(|a, b| if (a.o - oc).abs() <= (b.o - oc).abs() { a } else { b }) {
+            Some(s) => s,
+            None => return out,
+        },
+    };
+    if s.pts.len() < 3 {
+        return out;
+    }
+    let sh = a_sh(m, q);
+    let pl: Vec<[f64; 2]> = s.pts.iter().map(|p| [p[0] - sh, p[1]]).collect();
+    let Some(t2) = sumbu(&pl) else { return out };
+    let v = q.m == Mode::Vertikal;
+    let (u, nr) = (q.u(), q.nr());
+    let pn = if v { [nr[0], nr[1], 0.0] } else { [0.0, 0.0, 1.0] };
+    let t3 = if v { [t2[0] * u[0], t2[0] * u[1], t2[1]] } else { [t2[0], t2[1], 0.0] };
+    let n = [t3[1] * pn[2] - t3[2] * pn[1], t3[2] * pn[0] - t3[0] * pn[2], t3[0] * pn[1] - t3[1] * pn[0]];
+    let nl = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+    if nl < 1e-9 {
+        return out;
+    }
+    let n = [n[0] / nl, n[1] / nl, n[2] / nl];
+    let lh = if v && q.len > 0.0 { q.len / 2.0 } else { f64::INFINITY };
+    // deret segmen bersambung di dalam poligon: (id, indeks terakhir, A, B)
+    let mut r: Vec<(String, usize, [f64; 3], [f64; 3])> = Vec::new();
+    let mut aktif = false;
+    for (id, si, a, b) in seg3 {
+        let mid = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, (a[2] + b[2]) / 2.0];
+        if q.dist(mid[0], mid[1], mid[2]).abs() > q.t {
+            aktif = false;
+            continue;
+        }
+        let pm = q.proj(mid[0], mid[1], mid[2]);
+        if pm[0].abs() > lh || !dalam_poli(&pl, pm[0], pm[1], 0.5) {
+            aktif = false;
+            continue;
+        }
+        match r.last_mut() {
+            Some(c) if aktif && c.0 == *id && c.1 + 1 == *si => {
+                c.1 = *si;
+                c.3 = *b;
+            }
+            _ => r.push((id.clone(), *si, *a, *b)),
+        }
+        aktif = true;
+    }
+    for (id, _, a, b) in r {
+        let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+        if len < 0.5 {
+            continue;
+        }
+        let f = 1.0 / ((d[0] * n[0] + d[1] * n[1] + d[2] * n[2]) / len).abs().max(0.05);
+        if f >= 1.5 {
+            out.push(Miring { a: q.proj(a[0], a[1], a[2]), b: q.proj(b[0], b[1], b[2]), f: f.min(9.9), id, tb: len / f });
+        }
+    }
+    out
+}
+
 /// `msAutoUjung`: ujung cabang terdekat ke induk = diteruskan sampai menembus induk (+2 m), lainnya runcing
 pub fn auto_ujung(m: &mut ModelS, p: &ModelS) {
     let r = {
@@ -1258,5 +1446,76 @@ pub fn nama_ujung(m: &ModelS, e: usize) -> (String, String) {
             let k = ((a / 45.0).round() as usize) % 8;
             (SING[k].into(), format!("Ujung {}: string penampang paling {}", ARAH[k], ARAH[k]))
         }
+    }
+}
+
+#[cfg(test)]
+mod uji_info_solid {
+    use super::*;
+
+    fn kotak(o: f64, x0: f64, x1: f64, y0: f64, y1: f64) -> StrM {
+        StrM { o, pts: vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]], ..Default::default() }
+    }
+
+    #[test]
+    fn kerapatan_spasi_dan_tebal_median() {
+        let mut m = ModelS::default();
+        m.s = vec![kotak(0.0, 0.0, 10.0, 0.0, 2.0)];
+        assert_eq!(kerapatan(&m), None);
+        m.s.push(kotak(20.0, 0.0, 10.0, 0.0, 2.0));
+        m.s.push(kotak(60.0, 0.0, 10.0, 0.0, 4.0));
+        let (sp, tb) = kerapatan(&m).unwrap();
+        // spasi 20 & 40 → median 30; tebal 2·20/24, 2·20/24, 2·40/28 → median 1,667
+        assert!((sp - 30.0).abs() < 1e-9);
+        assert!((tb - 40.0 / 24.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn perpanjang_cabang_terpisah() {
+        let mut p = ModelS { id: 1, nm: "QV".into(), m: Some("v".into()), az: 90.0, ..Default::default() };
+        p.s = vec![kotak(0.0, -20.0, 20.0, 90.0, 100.0), kotak(20.0, -20.0, 20.0, 90.0, 100.0)];
+        let mut k = ModelS { id: 2, nm: "QVB".into(), par: Some(1), m: Some("v".into()), az: 90.0, ..Default::default() };
+        k.s = vec![kotak(40.0, -5.0, 5.0, 50.0, 52.0), kotak(50.0, -5.0, 5.0, 50.0, 52.0)];
+        let lain = ModelS { id: 3, nm: "Lain".into(), ..Default::default() };
+        let mut l = vec![p, k, lain];
+        assert!(perpanjang(&mut l, 1, &["Tidak ada".into()]).is_empty());
+        assert_eq!(perpanjang(&mut l, 1, &["QVB".into()]), vec!["QVB".to_string()]);
+        let k = &l[1];
+        let e = k.cap_auto.as_ref().unwrap().e.max(0) as usize;
+        assert_eq!(k.cap_e[e].as_deref(), Some("terus"));
+        assert!(k.cap_m);
+        let d1 = k.capd_e[e].unwrap();
+        // kedua kali: +5 m lagi dari nilai sekarang
+        perpanjang(&mut l, 1, &["QVB".into()]);
+        assert!((l[1].capd_e[e].unwrap() - (d1 + 5.0)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn miring_lubang_landai_memotong_vein_datar() {
+        let q = Sayatan { m: Mode::Vertikal, e: 1000.0, n: 2000.0, azd: 90.0, off: 0.0, t: 5.0, ..Default::default() };
+        let mut m = ModelS::default();
+        pasang_kerangka(&mut m, &q);
+        m.s = vec![kotak(0.0, -20.0, 20.0, 98.0, 102.0)];
+        let (c, s) = (30f64.to_radians().cos(), 30f64.to_radians().sin());
+        let mut seg = Vec::new();
+        // lubang landai 30° di bidang sayatan, segmen 1 m
+        for i in 0..40 {
+            let a = [985.0 + c * i as f64, 2000.0, 110.0 - s * i as f64];
+            let b = [985.0 + c * (i + 1) as f64, 2000.0, 110.0 - s * (i + 1) as f64];
+            seg.push(("LANDAI".to_string(), i, a, b));
+        }
+        // lubang tegak: tidak miring (f = 1)
+        for i in 0..20 {
+            seg.push(("TEGAK".to_string(), i, [1005.0, 2000.0, 110.0 - i as f64], [1005.0, 2000.0, 109.0 - i as f64]));
+        }
+        let r = miring(&m, &q, &seg);
+        assert_eq!(r.len(), 1);
+        assert_eq!(r[0].id, "LANDAI");
+        assert!((r[0].f - 2.0).abs() < 1e-6, "f = {}", r[0].f);
+        // titik tengah z = 110 − 0,5·(i + 0,5) di 97,5..102,5 (buffer 0,5): i = 15..24 → 10 m → tebal 5
+        assert!((r[0].tb - 5.0).abs() < 1e-6, "tb = {}", r[0].tb);
+        // penampang lain kerangka: kosong
+        let q2 = Sayatan { azd: 0.0, ..q.clone() };
+        assert!(miring(&m, &q2, &seg).is_empty());
     }
 }
