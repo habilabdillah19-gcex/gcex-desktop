@@ -1,0 +1,817 @@
+//! Pemodelan string penampang (HTML "Ore Works 0.11.0 · pemodelan string penampang (gaya Micromine)"):
+//! string poligon tertutup per penampang (kerangka model: `o` = geser / RL, `p` = [jarak, RL] atau [E, N]),
+//! disambung antar-penampang (pecahan keliling, titik ikat), ujung runcing / datar / diteruskan, orientasi & volume,
+//! ujung otomatis cabang (`msAutoUjung`), ekspor OBJ / DXF / STR+DTM / string DXF. Bagian project `pemodelan`.
+use serde_json::{json, Map, Value as J};
+
+/// palet solid baru (`PAL`)
+pub const PAL: [&str; 8] = ["#d81b60", "#1e88e5", "#43a047", "#fb8c00", "#8e24aa", "#00897b", "#6d4c41", "#3949ab"];
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct StrM {
+    pub o: f64,
+    pub pts: Vec<[f64; 2]>,
+    /// titik ikat (indeks titik)
+    pub a: Option<usize>,
+    /// kunci lain dari berkas (dipertahankan)
+    pub lain: Map<String, J>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CapAuto {
+    pub e: i32,
+    pub d: f64,
+    pub c: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModelS {
+    pub id: i64,
+    pub nm: String,
+    pub col: String,
+    pub cap: String,
+    pub capd: f64,
+    /// ujung per sisi (0 = o terkecil, 1 = o terbesar); None = ikut `cap` / `capd`
+    pub cap_e: [Option<String>; 2],
+    pub capd_e: [Option<f64>; 2],
+    /// ujung cabang diatur manual
+    pub cap_m: bool,
+    pub cap_auto: Option<CapAuto>,
+    pub den: f64,
+    pub on: bool,
+    /// "v" (vertikal) / "h" (level); None = belum ada string
+    pub m: Option<String>,
+    pub az: f64,
+    pub e: f64,
+    pub n: f64,
+    pub s: Vec<StrM>,
+    pub par: Option<i64>,
+    pub clip_topo: bool,
+    /// {sid, side}
+    pub clip_pl: Option<J>,
+}
+
+impl Default for ModelS {
+    fn default() -> Self {
+        ModelS {
+            id: 1,
+            nm: String::new(),
+            col: PAL[0].into(),
+            cap: "titik".into(),
+            capd: 0.0,
+            cap_e: [None, None],
+            capd_e: [None, None],
+            cap_m: false,
+            cap_auto: None,
+            den: 2.6,
+            on: true,
+            m: None,
+            az: 0.0,
+            e: 0.0,
+            n: 0.0,
+            s: Vec::new(),
+            par: None,
+            clip_topo: false,
+            clip_pl: None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Pemodelan {
+    pub l: Vec<ModelS>,
+    pub cur: Option<i64>,
+}
+
+fn angka(v: Option<&J>) -> Option<f64> {
+    match v? {
+        J::Number(n) => n.as_f64(),
+        J::String(s) if s.trim().is_empty() => None,
+        J::String(s) => Some(crate::saring::js_angka(s)),
+        J::Bool(b) => Some(if *b { 1.0 } else { 0.0 }),
+        _ => None,
+    }
+}
+fn teks(v: Option<&J>) -> Option<String> {
+    match v? {
+        J::String(s) if !s.is_empty() => Some(s.clone()),
+        _ => None,
+    }
+}
+fn num(v: f64) -> J {
+    crate::pemetaan::jn(v)
+}
+
+impl StrM {
+    pub fn dari(j: &J) -> StrM {
+        let mut lain = j.as_object().cloned().unwrap_or_default();
+        let o = angka(lain.remove("o").as_ref()).unwrap_or(0.0);
+        let pts = lain.remove("pts").and_then(|p| p.as_array().cloned()).unwrap_or_default().iter().filter_map(|q| Some([angka(q.get(0))?, angka(q.get(1))?])).collect();
+        let a = angka(lain.remove("a").as_ref()).filter(|x| *x >= 0.0).map(|x| x as usize);
+        StrM { o, pts, a, lain }
+    }
+    pub fn json(&self) -> J {
+        let mut m = Map::new();
+        m.insert("o".into(), num(self.o));
+        m.insert("pts".into(), J::Array(self.pts.iter().map(|p| json!([num(p[0]), num(p[1])])).collect()));
+        if let Some(a) = self.a {
+            m.insert("a".into(), json!(a));
+        }
+        for (k, v) in &self.lain {
+            m.insert(k.clone(), v.clone());
+        }
+        J::Object(m)
+    }
+}
+
+impl ModelS {
+    /// `msRestore` (bawaan cap 'titik', capd 0, den 2.6, on true)
+    pub fn dari(j: &J) -> ModelS {
+        let g = |k: &str| j.get(k);
+        let mut m = ModelS { id: angka(g("id")).unwrap_or(1.0) as i64, nm: teks(g("nm")).unwrap_or_default(), ..Default::default() };
+        if let Some(c) = teks(g("col")) {
+            m.col = c;
+        }
+        if let Some(c) = teks(g("cap")) {
+            m.cap = c;
+        }
+        m.capd = angka(g("capd")).unwrap_or(0.0);
+        for e in 0..2 {
+            m.cap_e[e] = teks(g(&format!("cap{e}")));
+            m.capd_e[e] = angka(g(&format!("capd{e}")));
+        }
+        m.cap_m = g("capM").and_then(|v| v.as_bool()).unwrap_or(false);
+        m.den = angka(g("den")).unwrap_or(2.6);
+        m.on = g("on").and_then(|v| v.as_bool()).unwrap_or(true);
+        m.m = teks(g("m"));
+        m.az = angka(g("az")).unwrap_or(0.0);
+        m.e = angka(g("E")).unwrap_or(0.0);
+        m.n = angka(g("N")).unwrap_or(0.0);
+        m.s = g("S").and_then(|v| v.as_array()).map(|a| a.iter().map(StrM::dari).collect()).unwrap_or_default();
+        m.par = angka(g("par")).filter(|x| *x != 0.0).map(|x| x as i64);
+        m.clip_topo = g("clipTopo").and_then(|v| v.as_bool()).unwrap_or(false);
+        m.clip_pl = g("clipPl").filter(|v| v.is_object()).cloned();
+        m
+    }
+    /// `msSave` (urutan kunci seperti HTML; undefined dilewati)
+    pub fn json(&self) -> J {
+        let mut o = Map::new();
+        o.insert("id".into(), json!(self.id));
+        o.insert("nm".into(), json!(self.nm));
+        o.insert("col".into(), json!(self.col));
+        o.insert("cap".into(), json!(self.cap));
+        o.insert("capd".into(), num(self.capd));
+        for e in 0..2 {
+            if let Some(c) = &self.cap_e[e] {
+                o.insert(format!("cap{e}"), json!(c));
+            }
+            if let Some(d) = self.capd_e[e] {
+                o.insert(format!("capd{e}"), num(d));
+            }
+        }
+        // urutan HTML: cap, capd, cap0, capd0, cap1, capd1, capM, ...
+        let mut r = Map::new();
+        for k in ["id", "nm", "col", "cap", "capd", "cap0", "capd0", "cap1", "capd1"] {
+            if let Some(v) = o.remove(k) {
+                r.insert(k.into(), v);
+            }
+        }
+        if self.cap_m {
+            r.insert("capM".into(), json!(true));
+        }
+        r.insert("den".into(), num(self.den));
+        r.insert("on".into(), json!(self.on));
+        if let Some(m) = &self.m {
+            r.insert("m".into(), json!(m));
+            if m == "v" {
+                r.insert("az".into(), num(self.az));
+                r.insert("E".into(), num(self.e));
+                r.insert("N".into(), num(self.n));
+            }
+        }
+        r.insert("S".into(), J::Array(self.s.iter().map(|s| s.json()).collect()));
+        if let Some(p) = self.par {
+            r.insert("par".into(), json!(p));
+        }
+        if self.clip_topo {
+            r.insert("clipTopo".into(), json!(true));
+        }
+        if let Some(c) = &self.clip_pl {
+            r.insert("clipPl".into(), c.clone());
+        }
+        J::Object(r)
+    }
+    /// `capOf`
+    pub fn cap_of(&self, e: usize) -> &str {
+        self.cap_e[e].as_deref().filter(|c| !c.is_empty()).unwrap_or(if self.cap.is_empty() { "titik" } else { &self.cap })
+    }
+}
+
+impl Pemodelan {
+    pub fn dari(j: &J) -> Pemodelan {
+        let l: Vec<ModelS> = j.get("L").and_then(|v| v.as_array()).map(|a| a.iter().map(ModelS::dari).collect()).unwrap_or_default();
+        let cur = angka(j.get("cur")).map(|x| x as i64).filter(|c| l.iter().any(|m| m.id == *c)).or(l.first().map(|m| m.id));
+        Pemodelan { l, cur }
+    }
+    /// `msSave`: None bila kosong (bagian tidak ditulis)
+    pub fn json(&self) -> Option<J> {
+        if self.l.is_empty() {
+            return None;
+        }
+        Some(json!({"L": self.l.iter().map(|m| m.json()).collect::<Vec<_>>(), "cur": self.cur}))
+    }
+    pub fn id_baru(&self) -> i64 {
+        self.l.iter().map(|m| m.id + 1).max().unwrap_or(1).max(1)
+    }
+    pub fn cari(&self, id: i64) -> Option<&ModelS> {
+        self.l.iter().find(|m| m.id == id)
+    }
+}
+
+// ---------------- kerangka ----------------
+
+/// `azV`: (u, nr)
+pub fn az_v(az: f64) -> ([f64; 2], [f64; 2]) {
+    let r = az * std::f64::consts::PI / 180.0;
+    ([r.sin(), r.cos()], [r.cos(), -r.sin()])
+}
+
+/// `w3`: titik model → dunia (E, N, RL)
+pub fn w3(m: &ModelS, o: f64, p: [f64; 2]) -> [f64; 3] {
+    if m.m.as_deref() == Some("h") {
+        return [p[0], p[1], o];
+    }
+    let (u, nr) = az_v(m.az);
+    [m.e + nr[0] * o + u[0] * p[0], m.n + nr[1] * o + u[1] * p[0], p[1]]
+}
+
+// ---------------- geometri 2D ----------------
+
+pub fn area(p: &[[f64; 2]]) -> f64 {
+    let mut a = 0.0;
+    for i in 0..p.len() {
+        let (x, y) = (p[i], p[(i + 1) % p.len()]);
+        a += x[0] * y[1] - y[0] * x[1];
+    }
+    a / 2.0
+}
+
+pub fn cent(p: &[[f64; 2]]) -> [f64; 2] {
+    let (mut a, mut x, mut y) = (0.0, 0.0, 0.0);
+    for i in 0..p.len() {
+        let (s, t) = (p[i], p[(i + 1) % p.len()]);
+        let c = s[0] * t[1] - t[0] * s[1];
+        a += c;
+        x += (s[0] + t[0]) * c;
+        y += (s[1] + t[1]) * c;
+    }
+    if a.abs() < 1e-12 {
+        let (sx, sy) = p.iter().fold((0.0, 0.0), |q, r| (q.0 + r[0], q.1 + r[1]));
+        return [sx / p.len() as f64, sy / p.len() as f64];
+    }
+    [x / (3.0 * a), y / (3.0 * a)]
+}
+
+/// `selfX`: poligon memotong dirinya sendiri
+pub fn self_x(p: &[[f64; 2]]) -> bool {
+    let n = p.len();
+    let o = |p: [f64; 2], q: [f64; 2], r: [f64; 2]| (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    let x = |a, b, c, d| o(a, b, c) * o(a, b, d) < 0.0 && o(c, d, a) * o(c, d, b) < 0.0;
+    for i in 0..n {
+        for j in i + 2..n {
+            if i == 0 && j == n - 1 {
+                continue;
+            }
+            if x(p[i], p[(i + 1) % n], p[j], p[(j + 1) % n]) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+type Tri = [u32; 3];
+
+/// `link`: sambung dua string (pecahan keliling)
+fn link(a: &[[f64; 2]], b: &[[f64; 2]], ia: &[u32], ib: &[u32], t: &mut Vec<Tri>, ai: Option<usize>, bj: Option<usize>) {
+    let (n, m) = (a.len(), b.len());
+    let (ca, cb) = (cent(a), cent(b));
+    let chain = |t: &mut Vec<Tri>, ka: &[([f64; 2], u32)], kb: &[([f64; 2], u32)]| {
+        let per = |k: &[([f64; 2], u32)]| {
+            let mut v = vec![0.0];
+            for i in 1..k.len() {
+                let (p, q) = (k[i - 1].0, k[i].0);
+                v.push(v[i - 1] + crate::analisis::hypot2(q[0] - p[0], q[1] - p[1]));
+            }
+            let l = *v.last().unwrap();
+            let l = if l == 0.0 { 1.0 } else { l };
+            v.iter().map(|x| x / l).collect::<Vec<f64>>()
+        };
+        let (ta, tb) = (per(ka), per(kb));
+        let (mut i, mut j) = (0, 0);
+        let (na, nb) = (ka.len() - 1, kb.len() - 1);
+        while i < na || j < nb {
+            let ad = i < na && (j >= nb || ta[i + 1] <= tb[j + 1]);
+            if ad {
+                t.push([ka[i].1, ka[i + 1].1, kb[j].1]);
+                i += 1;
+            } else {
+                t.push([ka[i].1, kb[j + 1].1, kb[j].1]);
+                j += 1;
+            }
+        }
+    };
+    let seq = |p: &[[f64; 2]], ix: &[u32], s: usize, e: usize, nn: usize| {
+        let mut o = Vec::new();
+        let mut k = s;
+        loop {
+            o.push((p[k], ix[k]));
+            if k == e {
+                break;
+            }
+            k = (k + 1) % nn;
+        }
+        o
+    };
+    let putar = |p: &[[f64; 2]], ix: &[u32], s: usize, nn: usize| {
+        let mut o = seq(p, ix, s, (s + nn - 1) % nn, nn);
+        o.push((p[s], ix[s]));
+        o
+    };
+    if let (Some(ai), Some(bj)) = (ai, bj) {
+        chain(t, &putar(a, ia, ai, n), &putar(b, ib, bj, m));
+        return;
+    }
+    let (mut sxx, mut sxy, mut syy) = (0.0, 0.0, 0.0);
+    for (p, c) in [(a, ca), (b, cb)] {
+        for q in p {
+            let (x, y) = (q[0] - c[0], q[1] - c[1]);
+            sxx += x * x;
+            sxy += x * y;
+            syy += y * y;
+        }
+    }
+    let th = 0.5 * (2.0 * sxy).atan2(sxx - syy);
+    let ax = [th.cos(), th.sin()];
+    let an = (sxx - syy).abs() + sxy.abs();
+    let elong = an / (sxx + syy + 1e-12);
+    let ext = |p: &[[f64; 2]], c: [f64; 2], sg: f64| {
+        let (mut bi, mut bv) = (0, -1e18);
+        for (k, q) in p.iter().enumerate() {
+            let v = sg * ((q[0] - c[0]) * ax[0] + (q[1] - c[1]) * ax[1]);
+            if v > bv {
+                bv = v;
+                bi = k;
+            }
+        }
+        bi
+    };
+    if elong < 0.15 {
+        let (mut best, mut i0, mut j0) = (1e18, 0, 0);
+        for i in 0..n {
+            for j in 0..m {
+                let dx = (a[i][0] - ca[0]) - (b[j][0] - cb[0]);
+                let dy = (a[i][1] - ca[1]) - (b[j][1] - cb[1]);
+                let d = dx * dx + dy * dy;
+                if d < best {
+                    best = d;
+                    i0 = i;
+                    j0 = j;
+                }
+            }
+        }
+        chain(t, &putar(a, ia, i0, n), &putar(b, ib, j0, m));
+        return;
+    }
+    let (a0, a1, b0, b1) = (ext(a, ca, 1.0), ext(a, ca, -1.0), ext(b, cb, 1.0), ext(b, cb, -1.0));
+    if a0 == a1 || b0 == b1 {
+        chain(t, &putar(a, ia, a0, n), &putar(b, ib, b0, m));
+        return;
+    }
+    chain(t, &seq(a, ia, a0, a1, n), &seq(b, ib, b0, b1, m));
+    chain(t, &seq(a, ia, a1, a0, n), &seq(b, ib, b1, b0, m));
+}
+
+/// `orient`: arah segitiga seragam (BFS per sisi), hitung sisi terbuka / ganda, volume (positif)
+pub fn orient(t: &mut [Tri], v: &[[f64; 3]]) -> (f64, usize, usize) {
+    use std::collections::HashMap;
+    let key = |a: u32, b: u32| if a < b { (a, b) } else { (b, a) };
+    // urutan sisi seperti Map JS (sisipan pertama)
+    let mut urut: Vec<(u32, u32)> = Vec::new();
+    let mut e: HashMap<(u32, u32), Vec<usize>> = HashMap::new();
+    for (k, tr) in t.iter().enumerate() {
+        for s in 0..3 {
+            let kk = key(tr[s], tr[(s + 1) % 3]);
+            e.entry(kk).or_insert_with(|| {
+                urut.push(kk);
+                Vec::new()
+            });
+            e.get_mut(&kk).unwrap().push(k);
+        }
+    }
+    let mut seen = vec![false; t.len()];
+    let has = |tr: &Tri, u: u32, w: u32| (0..3).any(|s| tr[s] == u && tr[(s + 1) % 3] == w);
+    for s in 0..t.len() {
+        if seen[s] {
+            continue;
+        }
+        seen[s] = true;
+        let mut st = vec![s];
+        while let Some(k) = st.pop() {
+            let tr = t[k];
+            for s2 in 0..3 {
+                let (u, w) = (tr[s2], tr[(s2 + 1) % 3]);
+                for &n2 in &e[&key(u, w)] {
+                    if seen[n2] {
+                        continue;
+                    }
+                    seen[n2] = true;
+                    if has(&t[n2], u, w) {
+                        t[n2] = [t[n2][0], t[n2][2], t[n2][1]];
+                    }
+                    st.push(n2);
+                }
+            }
+        }
+    }
+    let (mut open, mut nm) = (0, 0);
+    for kk in &urut {
+        let l = e[kk].len();
+        if l == 1 {
+            open += 1;
+        } else if l > 2 {
+            nm += 1;
+        }
+    }
+    let c0 = v.first().copied().unwrap_or([0.0; 3]);
+    let mut vol = 0.0;
+    for tr in t.iter() {
+        let (p, q, r) = (v[tr[0] as usize], v[tr[1] as usize], v[tr[2] as usize]);
+        let a = [p[0] - c0[0], p[1] - c0[1], p[2] - c0[2]];
+        let b = [q[0] - c0[0], q[1] - c0[1], q[2] - c0[2]];
+        let c = [r[0] - c0[0], r[1] - c0[1], r[2] - c0[2]];
+        vol += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6.0;
+    }
+    if vol < 0.0 {
+        for tr in t.iter_mut() {
+            *tr = [tr[0], tr[2], tr[1]];
+        }
+        vol = -vol;
+    }
+    (vol, open, nm)
+}
+
+/// `THREE.ShapeUtils.triangulateShape(P, [])`
+pub fn triangulasi_datar(p: &[[f64; 2]]) -> Vec<[usize; 3]> {
+    let mut q: Vec<[f64; 2]> = p.to_vec();
+    if q.len() > 2 && q[0] == q[q.len() - 1] {
+        q.pop();
+    }
+    let data: Vec<f64> = q.iter().flat_map(|x| [x[0], x[1]]).collect();
+    let t = earcutr::earcut(&data, &[], 2).unwrap_or_default();
+    t.chunks(3).filter(|c| c.len() == 3).map(|c| [c[0], c[1], c[2]]).collect()
+}
+
+/// hasil `solid()`
+#[derive(Clone, Debug, Default)]
+pub struct Solid {
+    pub v: Vec<[f64; 3]>,
+    pub t: Vec<Tri>,
+    pub vol: f64,
+    pub open: usize,
+    pub nm: usize,
+    pub ns: usize,
+}
+
+impl Solid {
+    pub fn nt(&self) -> usize {
+        self.t.len()
+    }
+}
+
+/// string valid (≥ 3 titik) berurut `o`
+fn urut_s(m: &ModelS) -> Vec<&StrM> {
+    let mut s: Vec<&StrM> = m.s.iter().filter(|s| s.pts.len() >= 3).collect();
+    s.sort_by(|a, b| a.o.partial_cmp(&b.o).unwrap_or(std::cmp::Ordering::Equal));
+    s
+}
+
+/// `solid(M)` — `induk`: solid induk untuk ujung otomatis cabang (`msAutoUjung`; mengubah cap model)
+pub fn solid(m: &mut ModelS, induk: Option<&ModelS>) -> Option<Solid> {
+    if urut_s(m).is_empty() {
+        return None;
+    }
+    if m.par.is_some() && !m.cap_m {
+        if let Some(p) = induk {
+            auto_ujung(m, p);
+        }
+    }
+    solid_dasar(m)
+}
+
+/// `solid` tanpa ujung otomatis
+pub fn solid_dasar(m: &ModelS) -> Option<Solid> {
+    let s = urut_s(m);
+    if s.is_empty() {
+        return None;
+    }
+    let mut v: Vec<[f64; 3]> = Vec::new();
+    let mut t: Vec<Tri> = Vec::new();
+    let mut ix: Vec<Vec<u32>> = Vec::new();
+    let mut pp: Vec<Vec<[f64; 2]>> = Vec::new();
+    let mut aa: Vec<Option<usize>> = Vec::new();
+    for st in &s {
+        let mut p = st.pts.clone();
+        let mut a = st.a.filter(|a| *a < p.len());
+        if area(&p) < 0.0 {
+            p.reverse();
+            a = a.map(|a| p.len() - 1 - a);
+        }
+        ix.push(
+            p.iter()
+                .map(|q| {
+                    v.push(w3(m, st.o, *q));
+                    (v.len() - 1) as u32
+                })
+                .collect(),
+        );
+        pp.push(p);
+        aa.push(a);
+    }
+    for k in 0..s.len().saturating_sub(1) {
+        link(&pp[k], &pp[k + 1], &ix[k], &ix[k + 1], &mut t, aa[k], aa[k + 1]);
+    }
+    let gap = |k: usize| if s.len() > 1 { (s[k + 1].o - s[k].o).abs() / 2.0 } else { 5.0 };
+    let uj = |e: usize| {
+        let c = m.cap_of(e).to_string();
+        let d = m.capd_e[e].unwrap_or(m.capd);
+        let d = if d.is_nan() { 0.0 } else { d };
+        (c, d)
+    };
+    let (u0, u1) = (uj(0), uj(1));
+    let d0 = if u0.1 > 0.0 { u0.1 } else { gap(0) };
+    let d1 = if u1.1 > 0.0 { u1.1 } else { gap(s.len().saturating_sub(2)) };
+    let cap = |v: &mut Vec<[f64; 3]>, t: &mut Vec<Tri>, k: usize, dir: f64, d: f64, c: &str| {
+        let (p, ix, o) = (&pp[k], &ix[k], s[k].o);
+        let datar = |t: &mut Vec<Tri>, p: &[[f64; 2]], ix: &[u32]| {
+            for tr in triangulasi_datar(p) {
+                t.push([ix[tr[0]], ix[tr[1]], ix[tr[2]]]);
+            }
+        };
+        if c == "datar" {
+            datar(t, p, ix);
+            return;
+        }
+        if c == "terus" {
+            let j: Vec<u32> = p
+                .iter()
+                .map(|q| {
+                    v.push(w3(m, o + dir * d, *q));
+                    (v.len() - 1) as u32
+                })
+                .collect();
+            link(p, p, ix, &j, t, aa[k], aa[k]);
+            datar(t, p, &j);
+            return;
+        }
+        let cc = cent(p);
+        v.push(w3(m, o + dir * d, cc));
+        let ap = (v.len() - 1) as u32;
+        for i in 0..ix.len() {
+            t.push([ap, ix[i], ix[(i + 1) % ix.len()]]);
+        }
+    };
+    let last = s.len() - 1;
+    cap(&mut v, &mut t, 0, -1.0, d0, &u0.0);
+    cap(&mut v, &mut t, last, 1.0, d1, &u1.0);
+    let (vol, open, nm) = orient(&mut t, &v);
+    Some(Solid { v, t, vol, open, nm, ns: s.len() })
+}
+
+/// `sinar`: jarak t (> 1e-6) perpotongan sinar o + t·d dengan segitiga, berurut
+fn sinar(o: [f64; 3], d: [f64; 3], v: &[[f64; 3]], t: &[Tri]) -> Vec<f64> {
+    let mut h = Vec::new();
+    for tr in t {
+        let (a, b, c) = (v[tr[0] as usize], v[tr[1] as usize], v[tr[2] as usize]);
+        let e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let p = [d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]];
+        let det = e1[0] * p[0] + e1[1] * p[1] + e1[2] * p[2];
+        if det.abs() < 1e-12 {
+            continue;
+        }
+        let iv = 1.0 / det;
+        let s = [o[0] - a[0], o[1] - a[1], o[2] - a[2]];
+        let u = (s[0] * p[0] + s[1] * p[1] + s[2] * p[2]) * iv;
+        if !(0.0..=1.0).contains(&u) {
+            continue;
+        }
+        let qq = [s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0]];
+        let vv = (d[0] * qq[0] + d[1] * qq[1] + d[2] * qq[2]) * iv;
+        if vv < 0.0 || u + vv > 1.0 {
+            continue;
+        }
+        let tt = (e2[0] * qq[0] + e2[1] * qq[1] + e2[2] * qq[2]) * iv;
+        if tt > 1e-6 {
+            h.push(tt);
+        }
+    }
+    h.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    h
+}
+
+/// `msAutoUjung`: ujung cabang terdekat ke induk = diteruskan sampai menembus induk (+2 m), lainnya runcing
+pub fn auto_ujung(m: &mut ModelS, p: &ModelS) {
+    let r = {
+        let mut pc = p.clone();
+        // induk tanpa ujung otomatis (induk bukan cabang)
+        pc.par = None;
+        match solid_dasar(&pc) {
+            Some(r) => r,
+            None => return,
+        }
+    };
+    let s: Vec<StrM> = urut_s(m).into_iter().cloned().collect();
+    if s.is_empty() {
+        return;
+    }
+    let h3 = crate::analisis::hypot3;
+    for k in 0..s.len() - 1 {
+        let a0 = w3(m, s[k].o, cent(&s[k].pts));
+        let b0 = w3(m, s[k + 1].o, cent(&s[k + 1].pts));
+        let dd = [b0[0] - a0[0], b0[1] - a0[1], b0[2] - a0[2]];
+        let ln = h3(dd[0], dd[1], dd[2]);
+        if ln < 1e-6 {
+            continue;
+        }
+        if sinar(a0, [dd[0] / ln, dd[1] / ln, dd[2] / ln], &r.v, &r.t).iter().any(|t| *t < ln) {
+            m.cap_e = [Some("titik".into()), Some("titik".into())];
+            m.capd_e = [None, None];
+            m.cap_auto = Some(CapAuto { e: -1, d: 0.0, c: "silang".into() });
+            return;
+        }
+    }
+    // (di dalam, h pertama, jarak verteks terdekat, skor)
+    let ee: Vec<(bool, Option<f64>, f64, f64)> = (0..2)
+        .map(|e| {
+            let st = if e == 1 { &s[s.len() - 1] } else { &s[0] };
+            let c = cent(&st.pts);
+            let p0 = w3(m, st.o, c);
+            let p1 = w3(m, st.o + if e == 1 { 1.0 } else { -1.0 }, c);
+            let d = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
+            let h = sinar(p0, d, &r.v, &r.t);
+            let mut nr = 1e18f64;
+            for q in &r.v {
+                let x = h3(q[0] - p0[0], q[1] - p0[1], q[2] - p0[2]);
+                if x < nr {
+                    nr = x;
+                }
+            }
+            let di = h.len() % 2 == 1;
+            let skor = if di { -1.0 } else { h.first().copied().unwrap_or(nr * 1.5) };
+            (di, h.first().copied(), nr, skor)
+        })
+        .collect();
+    let e = if ee[0].3 <= ee[1].3 { 0 } else { 1 };
+    let o = 1 - e;
+    let q = ee[e];
+    let sp = if s.len() > 1 { (s[if e == 1 { s.len() - 1 } else { 1 }].o - s[if e == 1 { s.len() - 2 } else { 0 }].o).abs() } else { 20.0 };
+    let (c, d): (String, Option<f64>) = if q.0 {
+        ("datar".into(), None)
+    } else if q.3 > 25f64.max(1.5 * sp) {
+        (if m.cap.is_empty() { "titik".into() } else { m.cap.clone() }, None)
+    } else {
+        ("terus".into(), Some(((q.1.unwrap_or(q.2) + 2.0) * 10.0).round() / 10.0))
+    };
+    m.cap_e[e] = Some(c.clone());
+    m.capd_e[e] = d;
+    m.cap_e[o] = Some("titik".into());
+    m.capd_e[o] = None;
+    m.cap_auto = Some(CapAuto { e: e as i32, d: d.unwrap_or(0.0), c });
+}
+
+// ---------------- ekspor ----------------
+
+/// `slug`
+pub fn slug(s: &str) -> String {
+    let s = if s.is_empty() { "solid" } else { s };
+    let mut o = String::new();
+    let mut lompat = false;
+    for c in s.chars() {
+        if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+            o.push(c);
+            lompat = false;
+        } else if !lompat {
+            o.push('_');
+            lompat = true;
+        }
+    }
+    o
+}
+
+fn f3(v: f64) -> String {
+    crate::komposit::to_fixed_s(v, 3)
+}
+
+fn crlf(r: &[String]) -> String {
+    r.join("\r\n") + "\r\n"
+}
+
+pub fn obj(m: &ModelS, r: &Solid) -> String {
+    let mut o = vec![format!("# Ore Works - {} (string penampang)", m.nm), format!("o {}", slug(&m.nm))];
+    for q in &r.v {
+        o.push(format!("v {} {} {}", f3(q[0]), f3(q[1]), f3(q[2])));
+    }
+    for t in &r.t {
+        o.push(format!("f {} {} {}", t[0] + 1, t[1] + 1, t[2] + 1));
+    }
+    crlf(&o)
+}
+
+fn dxf_head() -> Vec<String> {
+    ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1009", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES"].iter().map(|s| s.to_string()).collect()
+}
+
+pub fn dxf(m: &ModelS, r: &Solid) -> String {
+    let mut o = dxf_head();
+    let ly = slug(&m.nm);
+    for t in &r.t {
+        let (a, b, c) = (r.v[t[0] as usize], r.v[t[1] as usize], r.v[t[2] as usize]);
+        for (k, v) in [
+            ("0", "3DFACE".to_string()),
+            ("8", ly.clone()),
+            ("10", f3(a[0])),
+            ("20", f3(a[1])),
+            ("30", f3(a[2])),
+            ("11", f3(b[0])),
+            ("21", f3(b[1])),
+            ("31", f3(b[2])),
+            ("12", f3(c[0])),
+            ("22", f3(c[1])),
+            ("32", f3(c[2])),
+            ("13", f3(c[0])),
+            ("23", f3(c[1])),
+            ("33", f3(c[2])),
+        ] {
+            o.push(k.into());
+            o.push(v);
+        }
+    }
+    o.extend(["0", "ENDSEC", "0", "EOF"].iter().map(|s| s.to_string()));
+    crlf(&o)
+}
+
+/// string penampang sebagai polyline 3D
+pub fn dxf_string(m: &ModelS) -> String {
+    let mut o = dxf_head();
+    let ly = format!("{}_STRING", slug(&m.nm));
+    let mut s: Vec<&StrM> = m.s.iter().collect();
+    s.sort_by(|a, b| a.o.partial_cmp(&b.o).unwrap_or(std::cmp::Ordering::Equal));
+    for st in s {
+        o.extend(["0", "POLYLINE", "8", &ly, "66", "1", "10", "0", "20", "0", "30", "0", "70", "9"].iter().map(|s| s.to_string()));
+        for p in &st.pts {
+            let w = w3(m, st.o, *p);
+            o.extend(["0".into(), "VERTEX".into(), "8".into(), ly.clone(), "10".into(), f3(w[0]), "20".into(), f3(w[1]), "30".into(), f3(w[2]), "70".into(), "32".into()]);
+        }
+        o.extend(["0", "SEQEND", "8", &ly].iter().map(|s| s.to_string()));
+    }
+    o.extend(["0", "ENDSEC", "0", "EOF"].iter().map(|s| s.to_string()));
+    crlf(&o)
+}
+
+/// Surpac .str + .dtm (`sdate` = "22-Dec-26")
+pub fn str_dtm(m: &ModelS, r: &Solid, sdate: &str) -> (String, String) {
+    let sn = slug(&m.nm).to_lowercase();
+    let mut s = vec![format!("{sn},{sdate},,"), "0, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000".into()];
+    for q in &r.v {
+        s.push(format!("1, {}, {}, {},", f3(q[1]), f3(q[0]), f3(q[2])));
+    }
+    s.push("0, 0.000, 0.000, 0.000,".into());
+    s.push("0, 0.000, 0.000, 0.000, END".into());
+    use std::collections::HashMap;
+    let key = |a: u32, b: u32| if a < b { (a, b) } else { (b, a) };
+    let mut e: HashMap<(u32, u32), Vec<usize>> = HashMap::new();
+    for (ti, a) in r.t.iter().enumerate() {
+        for (x, y) in [(a[0], a[1]), (a[1], a[2]), (a[2], a[0])] {
+            e.entry(key(x, y)).or_default().push(ti);
+        }
+    }
+    let mut d = vec![
+        format!("{sn}.str,{sdate},,"),
+        "0, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000".into(),
+        "OBJECT, 1,".into(),
+        format!("TRISOLATION, 1, neighbours=yes,validated=true,closed={}", if r.open > 0 || r.nm > 0 { "no" } else { "yes" }),
+    ];
+    for (ti, a) in r.t.iter().enumerate() {
+        let nb: Vec<String> = [(a[0], a[1]), (a[1], a[2]), (a[2], a[0])].iter().map(|(x, y)| e[&key(*x, *y)].iter().find(|q| **q != ti).map(|q| q + 1).unwrap_or(0).to_string()).collect();
+        d.push(format!("{}, {}, {}, {}, {},", ti + 1, a[0] + 1, a[1] + 1, a[2] + 1, nb.join(", ")));
+    }
+    d.push("END".into());
+    (crlf(&s), crlf(&d))
+}
+
+/// `sdate`: "22-Dec-26"
+pub fn sdate(tahun: i32, bulan: u32, hari: u32) -> String {
+    const B: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    format!("{:02}-{}-{:02}", hari, B[(bulan as usize + 11) % 12], tahun.rem_euclid(100))
+}
