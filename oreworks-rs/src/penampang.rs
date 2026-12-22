@@ -518,3 +518,91 @@ mod uji_sumber_snap {
         assert!(titik_kedalaman(&q, &p2, o, &[5.0]).is_empty());
     }
 }
+
+/// hasil `awalHitung` (Studio — setelan awal untuk pemula)
+#[derive(Clone, Debug, PartialEq)]
+pub struct SetelanAwal {
+    /// azimut penampang (tegak lurus jurus)
+    pub az: f64,
+    pub jurus: f64,
+    pub e: f64,
+    pub n: f64,
+    /// langkah = jarak pagar bor (10–50 m, kelipatan 5)
+    pub st: f64,
+    pub slab: f64,
+    /// jumlah lubang kadar tinggi
+    pub nl: usize,
+}
+
+/// `awalHitung`: segmen bor (Hole ID, a, b absolut, nilai) ≥ `cut` → arah jurus (PCA titik tengah di peta),
+/// pusat, dan jarak pagar bor (median celah proyeksi lubang pada jurus)
+pub fn setelan_awal<'a>(seg: impl Iterator<Item = (&'a str, [f64; 3], [f64; 3], f64)>, cut: f64) -> Option<SetelanAwal> {
+    let mut p: Vec<[f64; 2]> = Vec::new();
+    let mut h: Vec<(&str, [f64; 2])> = Vec::new();
+    for (id, a, b, v) in seg {
+        if !(v >= cut) || !(v > 0.0) {
+            continue;
+        }
+        let m = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+        p.push(m);
+        if !h.iter().any(|x| x.0 == id) {
+            h.push((id, m));
+        }
+    }
+    if p.len() < 4 || h.len() < 2 {
+        return None;
+    }
+    let nf = p.len() as f64;
+    let (mx, my) = p.iter().fold((0.0, 0.0), |q, r| (q.0 + r[0], q.1 + r[1]));
+    let (mx, my) = (mx / nf, my / nf);
+    let (mut a, mut b, mut c) = (0.0, 0.0, 0.0);
+    for r in &p {
+        let (dx, dy) = (r[0] - mx, r[1] - my);
+        a += dx * dx;
+        b += dx * dy;
+        c += dy * dy;
+    }
+    let th = 0.5 * (2.0 * b).atan2(a - c);
+    let u = [th.cos(), th.sin()];
+    let jurus = ((u[0].atan2(u[1]).to_degrees() % 180.0) + 180.0) % 180.0;
+    let az = ((jurus + 90.0) % 180.0).round();
+    let mut pr: Vec<f64> = h.iter().map(|x| (x.1[0] - mx) * u[0] + (x.1[1] - my) * u[1]).collect();
+    pr.sort_by(|x, y| x.partial_cmp(y).unwrap_or(std::cmp::Ordering::Equal));
+    let mut gp: Vec<f64> = pr.windows(2).map(|w| w[1] - w[0]).filter(|d| *d > 4.0).collect();
+    gp.sort_by(|x, y| x.partial_cmp(y).unwrap_or(std::cmp::Ordering::Equal));
+    let st = if gp.is_empty() { 20.0 } else { gp[gp.len() / 2] };
+    let r5 = (st / 5.0).round() * 5.0;
+    let st = (if r5 == 0.0 || r5.is_nan() { 20.0 } else { r5 }).clamp(10.0, 50.0);
+    Some(SetelanAwal { az, jurus: jurus.round(), e: mx.round(), n: my.round(), st, slab: st / 2.0, nl: h.len() })
+}
+
+#[cfg(test)]
+mod uji_setelan_awal {
+    use super::*;
+
+    #[test]
+    fn jurus_dan_pagar_bor() {
+        // vein berjurus 030°: lubang tegak tiap 25 m sepanjang jurus, kadar tinggi di kedalaman 40–50 m
+        let (s, c) = (30f64.to_radians().sin(), 30f64.to_radians().cos());
+        let mut seg = Vec::new();
+        let ids: Vec<String> = (0..6).map(|i| format!("H{i}")).collect();
+        for (i, id) in ids.iter().enumerate() {
+            let (e, n) = (5000.0 + s * 25.0 * i as f64, 8000.0 + c * 25.0 * i as f64);
+            for d in 0..10 {
+                let z = 300.0 - 40.0 - d as f64;
+                seg.push((id.as_str(), [e, n, z], [e, n, z - 1.0], 2.0));
+            }
+            // kadar rendah dilewati
+            seg.push((id.as_str(), [e + 100.0, n, 0.0], [e + 100.0, n, -1.0], 0.1));
+        }
+        let r = setelan_awal(seg.iter().copied(), 0.5).unwrap();
+        assert_eq!(r.jurus, 30.0);
+        assert_eq!(r.az, 120.0);
+        assert_eq!(r.st, 25.0);
+        assert_eq!(r.slab, 12.5);
+        assert_eq!(r.nl, 6);
+        assert_eq!((r.e, r.n), ((5000.0 + s * 62.5).round(), (8000.0 + c * 62.5).round()));
+        // terlalu sedikit data
+        assert!(setelan_awal(seg.iter().take(3).copied(), 0.5).is_none());
+    }
+}

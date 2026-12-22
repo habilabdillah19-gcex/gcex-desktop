@@ -61,6 +61,14 @@ pub struct StateMs {
     pub sg: String,
     /// cache titik sumber snap: (kunci, titik penampang)
     pub sg_cache: std::cell::RefCell<Option<(String, Vec<[f64; 2]>)>>,
+    /// tanda data bor saat setelan awal otomatis terakhir (`sig`)
+    pub awal_sig: Option<String>,
+    /// posisi Intip 3D yang diseret: geser dari pojok kiri bawah kanvas
+    pub pip_geser: Option<egui::Vec2>,
+    /// offset Intip 3D saat seret dimulai
+    pub pip_mulai: Option<egui::Vec2>,
+    /// panel "☰ Lapisan" di Studio
+    pub lapis: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]

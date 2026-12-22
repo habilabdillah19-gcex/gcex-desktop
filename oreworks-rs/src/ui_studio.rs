@@ -3,7 +3,7 @@
 //! langkah, slab, VE, zoom), panel kanan (daftar solid + setelan), status koordinat, Intip 3D (Tab).
 
 use crate::ui_pemodelan::{Aksi, Alat, ALAT};
-use crate::{fmt_angka, tema, App, TabVp};
+use crate::{fmt_angka, tema, App, Kunci, TabVp};
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Stroke};
 use oreworks::pemodelan as pm;
 use oreworks::penampang::Mode;
@@ -107,6 +107,15 @@ impl App {
             self.pusat_dari_tampilan();
         }
         self.ms.dig = true;
+        // setelan awal otomatis: sekali per data bor, selama belum ada solid
+        if self.ms.data.l.is_empty() {
+            let p = self.proj.as_ref().unwrap();
+            let sig = format!("{}#{}", p.dataset.len(), p.dataset.iter().map(|d| d.lubang.len()).sum::<usize>());
+            if self.ms.awal_sig.as_deref() != Some(sig.as_str()) {
+                self.ms.awal_sig = Some(sig);
+                self.st_awal(true);
+            }
+        }
         let fokus_teks = ui.ctx().egui_wants_keyboard_input();
         // papan ketik Studio
         if !fokus_teks {
@@ -151,6 +160,9 @@ impl App {
                     self.tab_vp = TabVp::Penampang;
                     self.ms.drw = None;
                 }
+                if hu.add(tb(if self.ms.lapis { "☰ Lapisan ✓" } else { "☰ Lapisan" })).on_hover_text("Tampilkan / sembunyikan lapisan project (centang = tampil) tanpa keluar dari Studio").clicked() {
+                    self.ms.lapis = !self.ms.lapis;
+                }
                 let penuh = !self.panel_kiri && !self.panel_kanan;
                 if hu.add(tb(if penuh { "Jendela" } else { "Layar penuh" })).on_hover_text("Sembunyikan / tampilkan panel samping (F11)").clicked() {
                     self.panel_kiri = penuh;
@@ -182,6 +194,9 @@ impl App {
                         self.ms.alat = Alat::Digit;
                     }
                     ui.separator();
+                    if ui.button("↺ Setelan awal").on_hover_text("Setelan awal pemula: arah penampang tegak lurus jurus vein, langkah = jarak pagar bor, slab ½ langkah, snap kontak bor").clicked() {
+                        self.st_awal(false);
+                    }
                     ui.label("Mode");
                     let mut m = self.pn.q.m;
                     egui::ComboBox::from_id_salt("st-mode").selected_text(if m == Mode::Level { "Level (RL)" } else { "Vertikal" }).width(90.0).show_ui(ui, |ui| {
@@ -283,19 +298,52 @@ impl App {
         self.st_lapisan(ui, r_cv);
         // Intip 3D
         if self.ms.besar3 || !self.ms.pip_min {
+            let mut pip0 = Pos2::ZERO;
             let (r3, hd) = if self.ms.besar3 {
                 let r3 = Rect::from_min_max(r_cv.min + egui::vec2(0.0, 28.0), r_cv.max);
                 (r3, Rect::from_min_size(r_cv.min, egui::vec2(r_cv.width(), 28.0)))
             } else {
                 let w = (r_cv.width() * 0.3).clamp(220.0, 360.0);
                 let h = (w * 0.66).round();
-                let r3 = Rect::from_min_size(Pos2::new(r_cv.left() + 10.0, r_cv.bottom() - 10.0 - h), egui::vec2(w, h));
+                let mut r3 = Rect::from_min_size(Pos2::new(r_cv.left() + 10.0, r_cv.bottom() - 10.0 - h), egui::vec2(w, h));
+                pip0 = r3.min;
+                if let Some(g) = self.ms.pip_geser {
+                    // tetap di dalam kanvas (kepala 26 px di atas)
+                    let t = r3.translate(g);
+                    let dx = (r_cv.left() - t.left()).max(0.0) + (r_cv.right() - t.right()).min(0.0);
+                    let dy = (r_cv.top() + 26.0 - t.top()).max(0.0) + (r_cv.bottom() - t.bottom()).min(0.0);
+                    r3 = t.translate(egui::vec2(dx, dy));
+                }
                 (r3, Rect::from_min_size(r3.min - egui::vec2(0.0, 26.0), egui::vec2(w, 26.0)))
             };
             self.tampilan_3d(ui, frame, r3);
             // legenda 3D tidak menutupi Studio
             self.rect_vp = Rect::NOTHING;
             self.st_pip_kepala(ui, hd);
+            if !self.ms.besar3 {
+                // seret kepala (hanya drag: tombol di kepala tetap menerima klik)
+                let rs = ui.interact(hd, ui.make_persistent_id("st-pip-seret"), egui::Sense::drag());
+                // offset efektif (sesudah dijepit) saat seret dimulai + jarak kursor dari titik tekan
+                if rs.drag_started() {
+                    self.ms.pip_mulai = Some(r3.min - pip0);
+                }
+                if rs.dragged() {
+                    if let (Some(o0), Some(p0), Some(p)) = (self.ms.pip_mulai, ui.input(|i| i.pointer.press_origin()), ui.input(|i| i.pointer.interact_pos())) {
+                        self.ms.pip_geser = Some(o0 + (p - p0));
+                    }
+                }
+                if rs.drag_stopped() {
+                    self.ms.pip_geser = Some(r3.min - pip0);
+                    self.ms.pip_mulai = None;
+                }
+                let dc = ui.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Primary) && i.pointer.interact_pos().is_some_and(|p| hd.contains(p) && p.x < hd.right() - 64.0));
+                if dc {
+                    self.ms.pip_geser = None;
+                }
+                if rs.hovered() {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+                }
+            }
             ui.painter().rect_stroke(r3, 0.0, Stroke::new(1.0, Color32::from_rgb(0x3d, 0x54, 0x88)), egui::StrokeKind::Outside);
         } else {
             let hd = Rect::from_min_size(Pos2::new(r_cv.left() + 10.0, r_cv.bottom() - 36.0), egui::vec2(220.0, 26.0));
@@ -366,6 +414,21 @@ impl App {
         }
         for a in aksi {
             self.ms_aksi_pub(a);
+        }
+        // panel Lapisan mengambang (isi = Project Tree)
+        if self.ms.lapis {
+            let mut buka = true;
+            egui::Window::new("Lapisan")
+                .open(&mut buka)
+                .default_pos(r_cv.left_top() + egui::vec2(60.0, 40.0))
+                .default_size([280.0, 420.0])
+                .resizable(true)
+                .show(ui.ctx(), |ui| {
+                    egui::ScrollArea::vertical().id_salt("st-lapis").auto_shrink([false, false]).show(ui, |ui| { ui.push_id("st-lapis-isi", |ui| self.pohon(ui)); });
+                });
+            if !buka {
+                self.ms.lapis = false;
+            }
         }
     }
 
@@ -530,5 +593,67 @@ impl App {
         let rr = Rect::from_min_size(Pos2::new(r_cv.center().x - g.size().x / 2.0 - 8.0, r_cv.top() + 28.0), g.size() + egui::vec2(16.0, 8.0));
         p.rect_filled(rr, 4.0, Color32::from_rgba_unmultiplied(0x1b, 0x2a, 0x4e, 220));
         p.galley(rr.min + egui::vec2(8.0, 4.0), g, Color32::WHITE);
+    }
+}
+
+impl App {
+    /// `awalTerapkan`: setelan awal Studio untuk pemula (dari interval ≥ cut-off lubang tampil)
+    pub(crate) fn st_awal(&mut self, diam: bool) -> bool {
+        let r = {
+            let Some(p) = self.proj.as_ref() else { return false };
+            let (gc, pdh) = (self.lp("gc"), self.lp("pdh"));
+            let ue = self.ue_tersimpan().map(|u| u.1);
+            let (_, _, cut) = self.ue_skala();
+            let o = p.origin;
+            let mut seg: Vec<(&str, [f64; 3], [f64; 3], f64)> = Vec::new();
+            for (di, d) in p.dataset.iter().enumerate() {
+                if d.pemetaan || !self.tampil(Kunci::Dataset(di)) {
+                    continue;
+                }
+                for h in &d.lubang {
+                    if !((if h.src == "EKS" { pdh } else { gc }) && p.lap.kampanye.tampil(h, &self.kp_on)) {
+                        continue;
+                    }
+                    for (s, w) in h.p.windows(2).enumerate() {
+                        let v = match &ue {
+                            None => h.au.get(s).copied(),
+                            Some(m) => m.get(&h.id).and_then(|v| v.get(s)).copied(),
+                        }
+                        .unwrap_or(f64::NAN);
+                        seg.push((h.id.as_str(), [w[0][0] + o[0], w[0][1] + o[1], w[0][2]], [w[1][0] + o[0], w[1][1] + o[1], w[1][2]], v));
+                    }
+                }
+            }
+            oreworks::penampang::setelan_awal(seg.into_iter(), cut)
+        };
+        let Some(r) = r else {
+            if !diam {
+                self.pesan = "Setelan awal butuh data bor ber-assay (interval kadar tinggi) — muat data bor dulu.".into();
+            }
+            return false;
+        };
+        let q = &mut self.pn.q;
+        q.m = Mode::Vertikal;
+        q.azd = r.az;
+        q.e = r.e;
+        q.n = r.n;
+        q.off = 0.0;
+        q.st = r.st;
+        q.t = r.slab;
+        self.kam.ve = 1.0;
+        self.ms.sn.bor = true;
+        self.ms.sn.titik = true;
+        self.pn.v = None;
+        self.pn.cache = None;
+        self.pesan = format!(
+            "Setelan awal: penampang az {}° (tegak lurus jurus vein ≈ {:03}°), langkah {} m, slab ±{} m, dari {} lubang kadar tinggi.{}",
+            r.az,
+            r.jurus as i64,
+            crate::fmt_angka(r.st, 1),
+            crate::fmt_angka(r.slab, 1),
+            r.nl,
+            if diam { " Ubah kapan saja; ↺ Setelan awal untuk mengulang." } else { "" }
+        );
+        true
     }
 }

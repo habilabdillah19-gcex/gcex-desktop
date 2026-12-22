@@ -320,7 +320,23 @@ impl App {
 
         // digit string pemodelan (mode D) memakai klik / seret verteks / klik kanan lebih dulu
         // alat Studio Implisit (flag / hapus / digit / sunting string) lebih dulu
-        let im_pakai = self.im_interaksi(ui, &resp, &q, &g, &pt, &inv);
+        // Shift + klik di penampang vertikal = penampang Level di RL itu (0.29.1), selama tidak sedang
+        // menggambar string / mem-flag (Studio Implisit mode Flag / Digit)
+        let shift_lv = resp.clicked()
+            && q.m == Mode::Vertikal
+            && ui.input(|i| i.modifiers.shift && !i.modifiers.alt && !i.modifiers.command)
+            && !(self.im.buka && self.im.mode.is_some())
+            && self.ms.drw.is_none();
+        if shift_lv {
+            if let Some(pos) = resp.interact_pointer_pos() {
+                let z = inv(pos)[1];
+                self.pn.q.m = Mode::Level;
+                self.pn.q.rl = (z * 100.0).round() / 100.0;
+                self.pn.v = None;
+                self.pesan = format!("Penampang Level RL {} (Shift + klik).", fmt_angka(z, 1));
+            }
+        }
+        let im_pakai = shift_lv || self.im_interaksi(ui, &resp, &q, &g, &pt, &inv);
         let ms_pakai = im_pakai || self.ms_interaksi(ui, &resp, &q, &g, &pt, &inv);
         let dig = self.ms.dig;
         // interaksi: seret = geser, roda = zoom di kursor, klik ganda = pas
