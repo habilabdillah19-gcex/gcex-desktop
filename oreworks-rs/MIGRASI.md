@@ -117,11 +117,12 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [x] Studio Pemetaan (F8): meja gambar plan 2D, latar & lapisan, RL dari topografi, alat 1–8, pilih / seret titik,
       garis dinding (W) & digit di muka dinding (`studio_peta.rs`, `ui_studio_peta.rs`, tab "Studio Pemetaan")
 - [x] Project Tree ala Leapfrog: folder (bersarang), pindahkan objek, folder aktif (Analisis / Studio), klik kanan
-      objek: Ganti nama, Properti, Pindahkan, Hapus (`pohon.rs`, `ui_folder.rs`; bagian `pohon` = HTML `st.pohon`;
-      Ekspor tetap lewat panel Properti / menu masing-masing)
+      objek: Ganti nama, Properti, Pindahkan, Ekspor (solid & wireframe: DXF 3DFACE / OBJ / STR + DTM), Hapus
+      (`pohon.rs`, `ui_folder.rs`; bagian `pohon` = HTML `st.pohon`)
 - [x] UI/UX 0.38: skala tampilan 80–150 % (Ctrl + / − / 0, menu Tampilan, tersimpan di preferensi), maksimalkan viewport
       (Ctrl+Shift+F, tombol ⛶ di bilah tab), mode presentasi (Ctrl+Shift+P, Esc keluar) — `ui_tampil.rs`. Navigasi menu
       dengan keyboard memakai bawaan egui.
-- [x] Demo Implisit (▶ Implisit per sistem vein; skenario umum — varian khusus "splay" HTML `skSplay` memakai skenario yang sama),
+- [x] Demo Implisit (▶ Implisit per sistem vein; sistem "Bercabang vertikal (Y)" memakai skenario khusus HTML `skSplay`:
+      flag VY1–3 → satu domain, bangun dari kontak bor, digit string tertutup Y per penampang, lajur otomatis + union),
       Demo Studio Pemetaan, Demo Analisis & folder Project Tree (`demo_peta.rs`, `ui_demo_peta.rs`; menu Bantuan → Demo terpandu;
       `OW_DEMO=<k>` / `<k>:imp` = HTML `?demo=<k>&mode=imp`). Langkah memakai aksi aplikasi langsung, tanpa kursor tiruan.

@@ -518,14 +518,21 @@ xref) dan `layout_peta` (JSON opsi, kontur, jejak, render lanskap / potret, skal
   struktur, poligon, grab, strike/dip dengan Ctrl+seret = strike, observasi), M ukur, W garis dinding → **muka dinding**
   (digit di bidang tegak). Urungkan / ulangi sendiri, daftar fitur + cari + "Di layar", panel atribut, Intip 3D.
 - **Folder Project Tree** gaya Leapfrog (bagian `pohon`): folder bersarang, pindahkan objek, folder aktif (dipakai
-  Analisis dan Studio; objek baru masuk ke folder aktif), klik kanan objek: Ganti nama, Properti, Pindahkan, Hapus.
+  Analisis dan Studio; objek baru masuk ke folder aktif), klik kanan objek: Ganti nama, Properti, Pindahkan,
+  Ekspor (solid / wireframe → DXF 3DFACE, OBJ, STR + DTM), Hapus.
 - **UI/UX 0.38**: skala tampilan 80–150 % (Ctrl + / − / 0, menu Tampilan; tersimpan di preferensi), Maksimalkan
   viewport (Ctrl+Shift+F, tombol ⛶), Mode presentasi (Ctrl+Shift+P, Esc keluar).
 - **Demo terpandu** (Bantuan): Studio Pemetaan, Analisis & folder Project Tree, dan per sistem vein ▶ Eksplisit /
-  ▶ Implisit. `OW_DEMO=peta|ana|<sistem>[:imp]` memulai demo saat aplikasi dibuka.
+  ▶ Implisit. Sistem "Bercabang vertikal (Y)" punya Demo Implisit khusus: flag VY1–3 → satu domain, bangun dari
+  kontak bor (celah Y terisi), digit string tertutup Y per penampang, lalu lajur otomatis + union.
+  `OW_DEMO=peta|ana|<sistem>[:imp]` memulai demo saat aplikasi dibuka.
+- **Perbaikan**: union lajur splay / Union semua / Union induk kini digeser ke pusat dulu (seperti `MFB._pusat`
+  HTML). Sebelumnya boolean di koordinat proyek kehilangan presisi: volume membengkak (98 401 m³ vs 50 366 m³ di
+  HTML untuk demo Y) dan solid pecah jadi belasan bagian. Serpihan cangkang terbalik / < 0,1 % dibuang.
 
 Uji: `studio_peta` (plan ↔ layar, muka dinding, ortho, ukur), `pohon` + `tests/pohon.rs` (simpan → buka folder),
-`demo_peta` (geometri singkapan, CSV pick-up, ortofoto, skenario), `pref` (langkah skala).
+`demo_peta` (geometri singkapan, CSV pick-up, ortofoto, skenario, skenario Y), `pref` (langkah skala),
+`tests/implisit.rs::union_lajur_koordinat_besar` (union di E ~60 000 = union di titik nol).
 
 ## Build dari sumber
 

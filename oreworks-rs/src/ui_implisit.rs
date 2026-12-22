@@ -473,14 +473,25 @@ impl App {
 
     /// jendela Studio Implisit + bangun ulang otomatis terjadwal
     /// demo: flag dari kolom kode (pemetaan bawaan seperti tombol "Flag dari kolom"); hasil = jumlah domain
-    pub(crate) fn im_demo_flag(&mut self, kol: &str) -> usize {
+    pub(crate) fn im_demo_flag(&mut self, kol: &str, ganti: &[(&str, &str)]) -> usize {
         self.im.tab = TabIm::Flag;
         let kols = self.im_kolom_geo();
         let kk = if kols.iter().any(|c| c == kol) { kol.to_string() } else { kols.first().cloned().unwrap_or_default() };
         self.im.kol = kk.clone();
         let kode = self.im_dgn(|cx| cx.kode_di(&kk)).unwrap_or_default();
         let re = regex::Regex::new(r"(?i)^(none|nil|kosong|waste)$").unwrap();
-        let peta: Vec<(String, String)> = kode.iter().take(40).map(|(k, _)| (k.clone(), if k == "-" || re.is_match(k) { String::new() } else { k.clone() })).collect();
+        let peta: Vec<(String, String)> = kode
+            .iter()
+            .take(40)
+            .map(|(k, _)| {
+                let nm = match ganti.iter().find(|(a, _)| a == k) {
+                    Some((_, b)) => b.to_string(),
+                    None if k == "-" || re.is_match(k) => String::new(),
+                    None => k.clone(),
+                };
+                (k.clone(), nm)
+            })
+            .collect();
         self.im_undo();
         let mut s = self.im.data.clone();
         if let Some((_, m)) = self.im_dgn(|cx| s.flag_kolom(cx, &kk, &peta)) {
@@ -516,6 +527,35 @@ impl App {
             self.im.msg_str = m;
             self.im_kotor();
         }
+    }
+
+    /// demo: jadikan domain bernama `nm` aktif; bangun ulang otomatis dimatikan
+    pub(crate) fn im_demo_akt(&mut self, nm: &str) -> Option<i64> {
+        let id = self.im.data.doms.iter().find(|d| d.nm == nm).map(|d| d.id)?;
+        self.im.data.act = Some(id);
+        self.im.data.opt.auto = false;
+        Some(id)
+    }
+
+    /// demo: bangun satu domain, hasil = volume (m³)
+    pub(crate) fn im_demo_bangun(&mut self, id: i64) -> f64 {
+        self.im_bangun(id, false);
+        self.im_tampil_wi();
+        self.im.res.get(&id).and_then(|r| r.st.as_ref()).map(|s| s.vol).unwrap_or(0.0)
+    }
+
+    /// demo: sembunyikan solid domain selama digit
+    pub(crate) fn im_demo_sembunyi(&mut self, id: i64) {
+        if let Some(i) = self.im_wf(ImTanda::Dom(id)) {
+            self.on.insert(Kunci::Wireframe(i), false);
+            self.kotor = true;
+        }
+    }
+
+    /// demo: simpan poligon Y (koordinat penampang) di penampang aktif sebagai string tertutup
+    pub(crate) fn im_demo_simpan_y(&mut self, pts: Vec<[f64; 2]>) {
+        self.im.cur = pts;
+        self.im_simpan_digit(true);
     }
 
     /// demo: volume total solid implisit (m³)

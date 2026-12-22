@@ -43,6 +43,10 @@ pub struct StateDemo {
     pub(crate) fid: Option<String>,
     /// Demo Implisit (kunci "<sistem>:imp", HTML ?demo=<k>&mode=imp)
     pub(crate) imp: bool,
+    /// Demo Y: volume kontak bor saja, posisi urutan penampang & titik
+    pub(crate) v0: f64,
+    pub(crate) yk: usize,
+    pub(crate) yn: usize,
     /// `OW_DEMO` sudah diperiksa
     env: bool,
 }
@@ -396,6 +400,7 @@ impl App {
             Aksi::PetaPickup | Aksi::PetaOrto | Aksi::PetaBuka | Aksi::PetaLatar | Aksi::PetaRl | Aksi::PetaDigit(_) | Aksi::PetaPilih | Aksi::PetaSeret | Aksi::PetaDinding | Aksi::PetaDigitDinding | Aksi::PetaPlan | Aksi::PetaHasil => self.dm_peta(&aksi, &y),
             Aksi::AnaWf | Aksi::AnaPohon | Aksi::AnaFolder | Aksi::AnaPindah | Aksi::AnaAktif | Aksi::AnaMenu | Aksi::AnaTab(_) | Aksi::AnaDom | Aksi::AnaLabel | Aksi::AnaLepas => self.dm_ana(&aksi, &y),
             Aksi::ImBuka | Aksi::ImTampilan | Aksi::ImFlagKolom | Aksi::ImFlag | Aksi::ImCabang | Aksi::ImBangun | Aksi::ImVolume | Aksi::ImString | Aksi::ImSayatan | Aksi::ImLevel => self.dm_imp(&aksi, &y),
+            Aksi::YBuka | Aksi::YFlag | Aksi::YBangun(_) | Aksi::YDigit(_) => self.dm_y(&aksi, &y),
             Aksi::Aktual => {
                 if self.dm.fase == 0 {
                     if let Some(arc) = self.proj.as_mut() {
@@ -423,7 +428,9 @@ impl App {
                         }
                     }
                     let vol: f64 = if self.dm.imp { self.im_demo_vol() } else { self.ms.data.l.iter().filter(|m| m.par.is_none()).filter_map(|m| self.ms.res.get(&m.id)).map(|r| r.vol).sum() };
-                    self.dm.kl = Some(if self.dm.imp { kalimat_banding(y.vakt, vol).replace("model dari bor", "model implisit") } else { kalimat_banding(y.vakt, vol) });
+                    self.dm.kl = Some(if self.dm.imp && y.yp.is_some() {
+                        oreworks::demo::kalimat_y(y.vakt, self.dm.v0, vol)
+                    } else if self.dm.imp { kalimat_banding(y.vakt, vol).replace("model dari bor", "model implisit") } else { kalimat_banding(y.vakt, vol) });
                     self.dm.putar = Some((self.kam.azimut, 110.0, self.dm.t, 9000.0));
                     self.dm_fase();
                 }

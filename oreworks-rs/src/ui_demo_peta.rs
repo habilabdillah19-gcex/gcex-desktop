@@ -547,7 +547,7 @@ impl App {
             Aksi::ImFlagKolom => {
                 if self.dm.fase == 0 {
                     if self.dm_tunggu(900.0) {
-                        let n = self.im_demo_flag("Vein_Type");
+                        let n = self.im_demo_flag("Vein_Type", &[]);
                         self.pesan = format!("Flag dari kolom Vein_Type: {n} domain.");
                         self.dm_fase();
                     }
@@ -643,6 +643,147 @@ impl App {
                 }
                 _ => self.dm_tunggu(600.0),
             },
+            _ => true,
+        }
+    }
+}
+
+impl App {
+    /// penampang tegak demo Y pada offset `o` (HTML `pl(Y, o)`)
+    fn dm_bidang_y(&mut self, y: &Sistem, o: f64) {
+        let q = &mut self.pn.q;
+        q.m = oreworks::penampang::Mode::Vertikal;
+        q.azd = y.az.unwrap_or(0.0);
+        q.e = y.e;
+        q.n = y.n;
+        q.off = o;
+        q.t = 10.0;
+        q.st = 20.0;
+        q.nm.clear();
+        self.pn.v = None;
+        self.pn.siap = true;
+        self.kotor = true;
+    }
+
+    /// pemutar **Demo Implisit sistem Y** (HTML `skSplay`)
+    pub(crate) fn dm_y(&mut self, aksi: &Aksi, y: &Sistem) -> bool {
+        use crate::ui_implisit::ModeIm;
+        use crate::TabVp;
+        let yp = y.yp.clone().unwrap_or_default();
+        if yp.is_empty() {
+            return true;
+        }
+        let m0 = yp.len() / 2;
+        let urut = oreworks::demo::urut_y(yp.len());
+        match *aksi {
+            Aksi::YBuka => match self.dm.fase {
+                0 => {
+                    self.dm_bidang_y(y, yp[m0].o);
+                    self.dm_fase();
+                    false
+                }
+                1 => {
+                    if self.dm_tunggu(700.0) {
+                        self.im.buka = true;
+                        self.tab_vp = TabVp::Penampang;
+                        self.dm_fase();
+                    }
+                    false
+                }
+                _ => self.dm_tunggu(900.0),
+            },
+            Aksi::YFlag => {
+                if self.dm.fase == 0 {
+                    if self.dm_tunggu(900.0) {
+                        let d = oreworks::demo::DOM_Y;
+                        self.im_demo_flag("Vein_Type", &[("VY1", d), ("VY2", d), ("VY3", d)]);
+                        self.im_demo_akt(d);
+                        self.pesan = "Kode VY1, VY2, VY3 → satu domain VY.".into();
+                        self.dm_fase();
+                    }
+                    return false;
+                }
+                self.dm_tunggu(1200.0)
+            }
+            Aksi::YBangun(sesudah) => match self.dm.fase {
+                0 => {
+                    if sesudah {
+                        self.im.mode = None;
+                        self.dm_bidang_y(y, yp[m0].o);
+                    }
+                    self.dm_fase();
+                    false
+                }
+                1 => {
+                    if self.dm_tunggu(500.0) {
+                        let v = self.im_demo_akt(oreworks::demo::DOM_Y).map(|id| self.im_demo_bangun(id)).unwrap_or(0.0);
+                        if !sesudah {
+                            self.dm.v0 = v;
+                        }
+                        self.dm_fase();
+                    }
+                    false
+                }
+                _ => self.dm_tunggu(if sesudah { 2600.0 } else { 2200.0 }),
+            },
+            Aksi::YDigit(lain) => {
+                let daftar: Vec<usize> = if lain { urut[1..].to_vec() } else { vec![m0] };
+                let jeda = if lain { 60.0 } else { 160.0 };
+                match self.dm.fase {
+                    0 => {
+                        if !lain {
+                            if let Some(id) = self.im_demo_akt(oreworks::demo::DOM_Y) {
+                                self.im_demo_sembunyi(id);
+                            }
+                        }
+                        self.dm.yk = 0;
+                        self.dm.yn = 0;
+                        self.im.mode = Some(ModeIm::Digit);
+                        self.im.cur.clear();
+                        self.dm_fase();
+                        false
+                    }
+                    // pindah ke penampang berikutnya
+                    1 => {
+                        if self.dm.yk >= daftar.len() {
+                            return true;
+                        }
+                        if self.dm.yk == 0 || self.dm_tunggu(220.0) {
+                            self.dm_bidang_y(y, yp[daftar[self.dm.yk]].o);
+                            self.im.cur.clear();
+                            self.dm.yn = 0;
+                            self.dm_fase();
+                        }
+                        false
+                    }
+                    // titik demi titik
+                    2 => {
+                        let pts = &yp[daftar[self.dm.yk]].pts;
+                        if self.dm.lompat || self.dm_tunggu(jeda) {
+                            let akhir = if self.dm.lompat { pts.len() } else { (self.dm.yn + 1).min(pts.len()) };
+                            self.im.cur.extend(pts[self.dm.yn.min(pts.len())..akhir].iter().copied());
+                            self.dm.yn = akhir;
+                            self.dm.ta = self.dm.t;
+                            self.kotor = true;
+                            if akhir >= pts.len() {
+                                self.dm_fase();
+                            }
+                        }
+                        false
+                    }
+                    // klik titik awal = tutup → string tertutup Y
+                    _ => {
+                        if self.dm_tunggu(jeda * 2.0) {
+                            let c = std::mem::take(&mut self.im.cur);
+                            self.im_demo_simpan_y(c);
+                            self.dm.yk += 1;
+                            self.dm.fase = 1;
+                            self.dm.ta = self.dm.t;
+                        }
+                        false
+                    }
+                }
+            }
             _ => true,
         }
     }

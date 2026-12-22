@@ -36,6 +36,8 @@ pub enum AksiPf {
     PindahFolder(String, Option<String>),
     HapusObj(ObjPohon),
     Properti(Kunci),
+    /// ekspor wireframe / solid Studio: "dxf", "obj", "str" (STR + DTM)
+    Ekspor(ObjPohon, &'static str),
 }
 
 #[derive(Default)]
@@ -134,7 +136,21 @@ impl App {
             }
             AksiPf::Properti(k) => self.pilih = Pilihan::Objek(k),
             AksiPf::HapusObj(o) => self.pf_hapus_obj(o),
+            AksiPf::Ekspor(o, fx) => self.pf_ekspor(&o, fx),
         }
+    }
+
+    /// klik kanan → Ekspor (HTML: Ekspor DXF / OBJ / STR+DTM)
+    fn pf_ekspor(&mut self, o: &ObjPohon, fx: &'static str) {
+        if let Some((id, _)) = o.ms {
+            self.ms.data.cur = Some(id);
+            self.ms_ekspor(fx);
+            self.pesan = self.ms.pesan.clone();
+            return;
+        }
+        let Some(Kunci::Wireframe(i)) = o.k else { return };
+        let Some(w) = self.proj.as_ref().and_then(|p| p.wireframe.get(i)).cloned() else { return };
+        self.im_ekspor_pub(vec![(w.nm.clone(), w.v, w.t)], fx, &w.nm);
     }
 
     fn pf_ubah(&mut self) {
@@ -452,6 +468,16 @@ impl App {
                     }
                 }
             });
+            if o.ms.is_some() || matches!(o.k, Some(Kunci::Wireframe(_))) {
+                ui.menu_button("Ekspor", |ui| {
+                    for (fx, l) in [("dxf", "DXF (3DFACE)"), ("obj", "OBJ"), ("str", "STR + DTM (Surpac)")] {
+                        if ui.button(l).clicked() {
+                            a.push(AksiPf::Ekspor(o.clone(), fx));
+                            ui.close();
+                        }
+                    }
+                });
+            }
             if bisa_hapus {
                 ui.separator();
                 if ui.button(RichText::new("Hapus…").color(Color32::from_rgb(0xc6, 0x28, 0x28))).clicked() {

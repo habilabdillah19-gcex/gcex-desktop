@@ -62,6 +62,11 @@ pub struct Sistem {
     pub topo: String,
     pub sol: Vec<SolDemo>,
     pub akt: Vec<Aktual>,
+    /// sistem Y (splay): poligon batas vein per penampang [jarak, RL] dan azimut penampang (`Y.yp`, `Y.az`)
+    #[serde(default)]
+    pub yp: Option<Vec<StrDemo>>,
+    #[serde(default)]
+    pub az: Option<f64>,
 }
 
 impl Aktual {
@@ -142,6 +147,13 @@ pub enum Aksi {
     ImString,
     ImSayatan,
     ImLevel,
+    // Demo Implisit sistem Y (HTML `skSplay`)
+    YBuka,
+    YFlag,
+    /// bangun domain VY; `true` = sesudah string tertutup Y
+    YBangun(bool),
+    /// digit poligon Y: `false` = penampang tengah, `true` = penampang lain (dipercepat)
+    YDigit(bool),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -232,6 +244,9 @@ pub fn skenario(y: &Sistem) -> Vec<Langkah> {
 
 /// skenario **Implisit** (`DM.skImp`): tiga langkah data dari skenario eksplisit, lalu Studio Implisit
 pub fn skenario_imp(y: &Sistem) -> Vec<Langkah> {
+    if y.yp.as_ref().is_some_and(|v| !v.is_empty()) {
+        return skenario_splay(y);
+    }
     let mut l: Vec<Langkah> = skenario(y).into_iter().take(3).collect();
     let mut st = |bab: &'static str, jd: &str, kl: &str, aksi: Aksi, min: f64| l.push(Langkah { bab, jd: jd.into(), kl: kl.into(), aksi, min });
     const I2: &str = "Bab 2 · Studio Implisit";
@@ -255,6 +270,55 @@ pub fn skenario_imp(y: &Sistem) -> Vec<Langkah> {
     st(I6, "Dibandingkan dengan vein sebenarnya", "", Aksi::Aktual, 5000.0);
     st(I6, "Demo selesai", "Coba sendiri: ubah parameter di panel kanan, flag interval di penampang, atau pilih Stratified / Laterit untuk endapan berlapis.", Aksi::Tunggu, 3500.0);
     l
+}
+
+/// nama domain tunggal demo Y
+pub const DOM_Y: &str = "VY";
+
+/// `skSplay`: vein curam yang pecah ke atas (Y) dimodelkan sebagai satu domain dengan string tertutup
+pub fn skenario_splay(y: &Sistem) -> Vec<Langkah> {
+    let mut l: Vec<Langkah> = skenario(y).into_iter().take(3).collect();
+    let mut st = |bab: &'static str, jd: &str, kl: &str, aksi: Aksi, min: f64| l.push(Langkah { bab, jd: jd.into(), kl: kl.into(), aksi, min });
+    const Y2: &str = "Bab 2 · Studio Implisit";
+    const Y3: &str = "Bab 3 · Satu domain";
+    const Y4: &str = "Bab 4 · String tertutup Y";
+    const Y5: &str = "Bab 5 · Hasil";
+    st(Y2, "Buka Studio Implisit", "Vein curam ini pecah ke atas menjadi dua lengan: di penampang tegak lurus jurus bentuknya huruf Y.", Aksi::YBuka, 4200.0);
+    st(Y3, "Satu domain untuk batang + dua lengan", "Kode log VY1 (batang), VY2 dan VY3 (lengan) di-flag ke satu domain VY: vein bercabang dimodelkan sebagai satu tubuh, tanpa domain cabang.", Aksi::YFlag, 5200.0);
+    st(Y3, "Bangun dari kontak bor saja", "Satu domain = satu pasang permukaan HW / FW. Ruang di antara kedua lengan tidak bisa dikosongkan: celah Y ikut terisi.", Aksi::YBangun(false), 5200.0);
+    st(Y4, "Digit batas Y — string tertutup", "Solid kontak bor saja disembunyikan selama digit, jadi yang tampak hanya poligon Y. Alat Digit sama dengan HW / FW: klik batas vein, lalu klik titik awal untuk menutup.", Aksi::YDigit(false), 4000.0);
+    st(Y4, "Penampang lain (dipercepat)", "Pindah penampang (▶) lalu tutup poligon Y lagi. Penampang tanpa celah cukup digambar sebagai poligon biasa.", Aksi::YDigit(true), 3000.0);
+    st(Y4, "Bangun ulang: lajur otomatis", "Poligon disapu sepanjang sumbunya: 1 pasang tepi = batang, 2 pasang = dua lengan. Tiap lajur dibangun RBF HW / FW lalu disatukan (union) menjadi satu solid.", Aksi::YBangun(true), 5600.0);
+    st(Y4, "Volume & lajur", "Panel parameter: volume domain VY dari solid gabungan; peringatan muncul bila lajur tidak menyatu.", Aksi::ImVolume, 4200.0);
+    st(Y5, "Hasil di 3D", "Satu solid VY: batang di bawah, dua lengan menuju permukaan.", Aksi::Hasil3D, 5000.0);
+    st(Y5, "Dibandingkan dengan vein sebenarnya", "", Aksi::Aktual, 5000.0);
+    st(Y5, "Demo selesai", "Coba sendiri: geser titik poligon (klik-tarik), tambah poligon di penampang lain, atau digit HW / FW terbuka di domain yang sama.", Aksi::Tunggu, 3500.0);
+    l
+}
+
+/// urutan penampang digit Y: tengah dulu, lalu ke kanan, lalu ke kiri (`ord` HTML)
+pub fn urut_y(n: usize) -> Vec<usize> {
+    if n == 0 {
+        return Vec::new();
+    }
+    let m = n / 2;
+    let mut o = vec![m];
+    o.extend(m + 1..n);
+    o.extend((0..m).rev());
+    o
+}
+
+/// kalimat perbandingan demo Y
+pub fn kalimat_y(vakt: f64, v0: f64, v: f64) -> String {
+    let p = |x: f64| fmt((100.0 * x / vakt.max(1e-9)).round(), 0);
+    format!(
+        "Abu-abu = vein sebenarnya: {} m³. Kontak bor saja: {} m³ ({}%, celah Y terisi); string tertutup Y: {} m³ ({}%).",
+        fmt(vakt.round(), 0),
+        fmt(v0.round(), 0),
+        p(v0),
+        fmt(v.round(), 0),
+        p(v)
+    )
 }
 
 /// kalimat perbandingan volume (`kalimatBanding`)

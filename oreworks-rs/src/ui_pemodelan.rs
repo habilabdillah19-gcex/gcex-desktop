@@ -1615,7 +1615,7 @@ impl App {
         }
     }
 
-    fn ms_ekspor(&mut self, k: &str) {
+    pub(crate) fn ms_ekspor(&mut self, k: &str) {
         let Some(i) = self.ms.cur_i() else {
             self.ms.pesan = "Belum ada solid. Buat dulu dengan + Solid.".into();
             return;

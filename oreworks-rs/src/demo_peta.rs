@@ -260,6 +260,14 @@ mod uji {
         assert_eq!(im[3].aksi, Aksi::ImBuka);
         assert!(im.iter().any(|l| l.aksi == Aksi::ImCabang));
         assert_eq!(im.last().unwrap().aksi, Aksi::Tunggu);
+        // sistem Y (splay): skenario khusus dengan string tertutup
+        let ys = p.sistem.iter().find(|s| s.yp.is_some()).expect("paket punya sistem Y");
+        assert!(ys.az.is_some() && ys.yp.as_ref().unwrap().len() >= 3);
+        let sy = crate::demo::skenario_imp(ys);
+        assert!(sy.iter().any(|l| l.aksi == Aksi::YDigit(false)) && sy.iter().any(|l| l.aksi == Aksi::YBangun(true)));
+        assert!(!sy.iter().any(|l| l.aksi == Aksi::ImCabang), "Y = satu domain, tanpa cabang");
+        assert_eq!(crate::demo::urut_y(5), vec![2, 3, 4, 1, 0]);
+        assert_eq!(crate::demo::kalimat_y(1000.0, 1300.0, 1050.0), "Abu-abu = vein sebenarnya: 1.000 m³. Kontak bor saja: 1.300 m³ (130%, celah Y terisi); string tertutup Y: 1.050 m³ (105%).");
     }
 
     #[test]
