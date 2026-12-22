@@ -1,4 +1,4 @@
-# Ore Works (Rust + egui + wgpu) — Tahap 5c-10
+# Ore Works (Rust + egui + wgpu) — migrasi lengkap (0.27.0)
 
 Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
 Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
@@ -13,7 +13,8 @@ Tahap 5c-10 = **pindah lubang antar-kampanye & warna collar menurut kolom**; 5c-
 5c-1 = filter lubang bor & kampanye.
 Tahap 5b = **wireframe**: impor .msh / .dtm + .str / .obj / .dxf, panel wireframe (warna, opasitas, domain, ganti, hapus).
 Tahap 5a = **permukaan & ortofoto**: topografi berkas besar, kontur, gabung topografi periode, impor ortofoto / GeoTIFF.
-Peta sisa migrasi per modul: `MIGRASI.md`.
+Tahap 5j–5k = tema, bahasa, slicing, demo, **Studio Pemetaan (F8)**, **folder Project Tree**, **UI/UX 0.38**,
+**Demo Pemetaan / Analisis / Implisit**. Semua modul Ore Works HTML 0.40.2 sudah dimigrasikan (`MIGRASI.md`).
 
 ## Menjalankan (Windows)
 
@@ -509,9 +510,22 @@ perpanjang, intercept miring), `penampang` (sumber snap, setelan awal), `csg` (u
 Uji `tests/layout_peta.rs` (simpan → buka `ui.fl`, ekspor PNG / PDF), unit `kanvas` (klip, lebar teks = Arial, PDF
 xref) dan `layout_peta` (JSON opsi, kontur, jejak, render lanskap / potret, skala, nama berkas).
 
-## Belum (tahap berikutnya)
+## Tahap 5k — Studio Pemetaan, folder Project Tree, UI/UX 0.38, demo
 
-Lihat `MIGRASI.md` (5j umum).
+- **Studio Pemetaan (F8)**, tab "Studio Pemetaan": meja gambar plan 2D. Latar kontur topografi, ortofoto, string pit,
+  pick-up, lubang bor, fitur dan strike/dip (☰ Latar). RL titik dari topografi / pick-up / RL tetap, filter RL, snap,
+  ortho, grid. Alat V (pilih / seret titik, Ctrl+klik sisip, klik kanan hapus titik), 1–8 (vein, channel, kontak,
+  struktur, poligon, grab, strike/dip dengan Ctrl+seret = strike, observasi), M ukur, W garis dinding → **muka dinding**
+  (digit di bidang tegak). Urungkan / ulangi sendiri, daftar fitur + cari + "Di layar", panel atribut, Intip 3D.
+- **Folder Project Tree** gaya Leapfrog (bagian `pohon`): folder bersarang, pindahkan objek, folder aktif (dipakai
+  Analisis dan Studio; objek baru masuk ke folder aktif), klik kanan objek: Ganti nama, Properti, Pindahkan, Hapus.
+- **UI/UX 0.38**: skala tampilan 80–150 % (Ctrl + / − / 0, menu Tampilan; tersimpan di preferensi), Maksimalkan
+  viewport (Ctrl+Shift+F, tombol ⛶), Mode presentasi (Ctrl+Shift+P, Esc keluar).
+- **Demo terpandu** (Bantuan): Studio Pemetaan, Analisis & folder Project Tree, dan per sistem vein ▶ Eksplisit /
+  ▶ Implisit. `OW_DEMO=peta|ana|<sistem>[:imp]` memulai demo saat aplikasi dibuka.
+
+Uji: `studio_peta` (plan ↔ layar, muka dinding, ortho, ukur), `pohon` + `tests/pohon.rs` (simpan → buka folder),
+`demo_peta` (geometri singkapan, CSV pick-up, ortofoto, skenario), `pref` (langkah skala).
 
 ## Build dari sumber
 
