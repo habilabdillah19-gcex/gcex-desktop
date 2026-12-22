@@ -492,9 +492,26 @@ seri ke atas seperti JS (16,5 → "17"; dulu "16").
 Uji `tests/implisit*.rs`, `tests/strata.rs` (paritas keluaran HTML, data sintetis), unit `pemodelan` (kerapatan,
 perpanjang, intercept miring), `penampang` (sumber snap, setelan awal), `csg` (union lokal = BSP).
 
+## Tahap 5i — Layout peta (PNG / PDF)
+
+- Jendela **Layout peta** (toolbar, menu *Pemetaan*, panel Pemetaan lapangan): lembar A4 / A3 lanskap / potret pada
+  150 dpi, digambar di CPU (vello_cpu, huruf Liberation Sans = metrik Arial) sehingga PNG, PDF dan pratinjau identik.
+- Lapisan: ortofoto, kontur + label, string topografi, desain pit, arsip GIS, jejak bor (warna kadar unsur aktif /
+  abu-abu, tipis / sedang / tebal), poligon, kontak, jejak struktur, vein, channel (+ Sample_ID & Au), grab, observasi,
+  titik pick-up, titik struktur (simbol), garis penampang, bidang struktur, wireframe (garis tengah / proyeksi), grid.
+- Elemen: inset lokasi (kolom legenda / di dalam peta, topografi opsional), hingga 3 **kotak detail** (pembesaran
+  2–10×, Hole ID), grid garis / tanda + / tepi, panah utara, batang skala, legenda berkelompok otomatis, kop peta
+  (perusahaan, proyek, pemeriksa, penyetuju, no. lembar, revisi, sistem koordinat, sumber data, tanggal, logo).
+- Pratinjau: gulir = zoom, seret = geser, seret bilah inset = pindah, klik dua kali = posisi awal, ⛶ Besar, Pas.
+- Ekspor **PNG** dan **PDF** (1 halaman, JPEG q92, ukuran kertas sebenarnya); nama berkas `Peta_<judul>_<tanggal>`.
+- Pengaturan disimpan di project (`ui.fl`, format `flxSave` HTML) dan dipulihkan saat dibuka.
+
+Uji `tests/layout_peta.rs` (simpan → buka `ui.fl`, ekspor PNG / PDF), unit `kanvas` (klip, lebar teks = Arial, PDF
+xref) dan `layout_peta` (JSON opsi, kontur, jejak, render lanskap / potret, skala, nama berkas).
+
 ## Belum (tahap berikutnya)
 
-Lihat `MIGRASI.md` (5i Layout peta, 5j umum).
+Lihat `MIGRASI.md` (5j umum).
 
 ## Build dari sumber
 

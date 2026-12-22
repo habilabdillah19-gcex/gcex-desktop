@@ -98,8 +98,10 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [ ] Tombol "✎ Sayatan" di Studio (ikut alat Slicing 3D, 5j); Demo Studio terpandu (ikut demo, 5j)
 
 ### 5i. Layout peta
-- [ ] Layout PNG / PDF (kertas, skala, kontur, inset, grid, kop peta)
+- [x] Layout PNG / PDF (kertas A4 / A3 lanskap / potret, skala tetap / pas, kontur + label, inset lokasi, ≤ 3 inset
+      detail, grid garis / tanda + / tepi, panah utara, batang skala, legenda berkelompok, kop peta + logo, tabel tanda
+      tangan); pratinjau interaktif (zoom, geser, seret inset, gambar kotak detail); pengaturan di `ui.fl`
 
 ### 5j. Umum
-- [ ] Tema (Terang / Gelap / Kontras tinggi), aksen, bahasa (KAMUS), demo terpandu
+- [ ] Tema (Terang / Gelap / Kontras tinggi + Gelap ringkas seperti Pit Shell Optimization), aksen, bahasa (KAMUS), demo terpandu
 - [ ] Undo / redo, menu klik kanan objek, hover lubang / permukaan, slicing, sayatan bebas
