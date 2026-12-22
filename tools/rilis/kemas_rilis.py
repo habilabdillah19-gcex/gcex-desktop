@@ -227,7 +227,9 @@ def main():
           (D / "tutorial-ow" / "Tentang_Ore_Works.docx", "Tentang/Tentang_Ore_Works.docx")] if has_ow else [])
       + ([(D / "tutorial-ps" / "Pit_Studio_Tutorial_Penggunaan.pdf", "Tutorial/Pit_Studio_Tutorial_Penggunaan.pdf"),
           (D / "tutorial-ps" / "Tentang_Pit_Studio_for_Desktop.pdf", "Tentang/Tentang_Pit_Studio_for_Desktop.pdf")] if has_ps else [])
-      + ([(D / "superpowers" / "specs" / "2026-12-11-pitshell-design.md", "Panduan_Teknis/Pit_Shell_Optimization_Desain.md")] if has_pso else [])
+      + ([(D / "superpowers" / "specs" / "2026-12-11-pitshell-design.md", "Panduan_Teknis/Pit_Shell_Optimization_Desain.md"),
+          (D / "tutorial-pso" / "Tentang_Pit_Shell_Optimization.pdf", "Tentang/Tentang_Pit_Shell_Optimization.pdf"),
+          (D / "tutorial-pso" / "About_Pit_Shell_Optimization.pdf", "Tentang/About_Pit_Shell_Optimization.pdf")] if has_pso else [])
       + ([(ROOT / "pso-rs" / "PANDUAN_PENGGUNAAN.md", "Tutorial/Pit_Shell_Optimization_Native_Panduan.md")] if (ROOT / "pso-rs" / "PANDUAN_PENGGUNAAN.md").exists() else [])
       + ([(D / "geo-pocket" / "Geo_Pocket.html", "Geo_Pocket/Geo_Pocket.html"),
           (D / "geo-pocket" / "Tentang_Geo_Pocket.pdf", "Tentang/Tentang_Geo_Pocket.pdf")] if (D / "geo-pocket" / "Geo_Pocket.html").exists() else []))
@@ -264,7 +266,9 @@ def main():
         (ROOT / "legal-gcex", "Legal_GC-Ex_BlockModel_Drillhole"),
         (ROOT / "tools" / "lisensi", "Alat_Admin_Lisensi"),
     ] + ([(D / "tutorial-ps" / "Tentang_Pit_Studio_for_Desktop.pdf", "Tentang_Pit_Studio_for_Desktop.pdf")] if has_ps else [])
-      + ([(ROOT / "legal-pso", "Legal_Pit_Shell_Optimization")] if has_pso else [])
+      + ([(ROOT / "legal-pso", "Legal_Pit_Shell_Optimization"),
+          (D / "tutorial-pso" / "Tentang_Pit_Shell_Optimization.pdf", "Tentang_Pit_Shell_Optimization.pdf"),
+          (D / "tutorial-pso" / "About_Pit_Shell_Optimization.pdf", "About_Pit_Shell_Optimization.pdf")] if has_pso else [])
       + ([(D / "tutorial-ow" / "Tentang_Ore_Works.pdf", "Tentang_Ore_Works.pdf"),
           (D / "tutorial-ow" / "Tentang_Ore_Works.docx", "Tentang_Ore_Works.docx")] if has_ow else []))
     tentang.unlink()

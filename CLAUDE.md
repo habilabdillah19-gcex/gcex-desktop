@@ -44,7 +44,7 @@
   `_2_Data-Latihan.zip`, `_3_Lisensi-dan-Tentang.zip`, `_CATATAN_RILIS.md` (commit sejak rilis sebelumnya), `SHA256SUMS.txt`,
   plus kode sumber otomatis dari tag. File baru yang perlu ikut rilis didaftarkan di `tools/rilis/kemas_rilis.py`.
 - **Native (prototipe):** bila CI berhasil, Release juga memuat `Pit-Shell-Optimization-Native-Portabel-<v>.zip` + `Pit-Shell-Optimization-Native-Setup-<v>.exe` (Rust, `pso-rs/`, versi `pso-rs/pso-app/Cargo.toml`; langkah "Pit Shell Optimization native" di CI, `kemas_rilis.py` bagian 5). Tidak menaikkan versi aplikasi Electron mana pun.
-- Lokasi: tutorial & data simulasi GC-Ex di `docs/tutorial-gcex/`, DB-Ex di `docs/tutorial-core/`, Pit Studio di `docs/tutorial-ps/`, panduan di `docs/`,
+- Lokasi: tutorial & data simulasi GC-Ex di `docs/tutorial-gcex/`, DB-Ex di `docs/tutorial-core/`, Pit Studio di `docs/tutorial-ps/`, Tentang / About Pit Shell Optimization di `docs/tutorial-pso/` (`python docs/tutorial-pso/src/tentang/bangun_tentang_pso.py`), panduan di `docs/`,
   lisensi & syarat di `legal/`, alat lisensi admin di `tools/lisensi/`.
 
 ## Uji regresi di CI (pemilik, 5 Des 2026 — ATURAN, berlaku untuk SEMUA aplikasi)
