@@ -326,6 +326,16 @@ impl App {
         }
         ui.menu_button("Bantuan", |ui| {
             gelap(ui);
+            ui.menu_button("▶ Demo terpandu (data simulasi)", |ui| {
+                ui.label(RichText::new("Pilih sistem vein simulasi:").size(12.0).color(tema::redup()));
+                for (k, nm, desk) in self.demo_sistem() {
+                    if ui.button(nm).on_hover_text(desk).clicked() {
+                        ui.close();
+                        self.demo_mulai(&k);
+                    }
+                }
+            });
+            ui.separator();
             if ui.button("Tentang Ore Works (Rust)").clicked() {
                 ui.close();
                 self.tentang = true;

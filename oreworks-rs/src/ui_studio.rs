@@ -163,6 +163,19 @@ impl App {
                 if hu.add(tb(if self.ms.lapis { "☰ Lapisan ✓" } else { "☰ Lapisan" })).on_hover_text("Tampilkan / sembunyikan lapisan project (centang = tampil) tanpa keluar dari Studio").clicked() {
                     self.ms.lapis = !self.ms.lapis;
                 }
+                let mut demo = None;
+                hu.menu_button(RichText::new("▶ Demo").size(12.0).color(Color32::WHITE), |ui| {
+                    ui.label(RichText::new("Demo Studio terpandu (data simulasi) — pilih jenis vein:").size(12.0).color(tema::redup()));
+                    for (k, nm, desk) in self.demo_sistem() {
+                        if ui.button(nm).on_hover_text(desk).clicked() {
+                            ui.close();
+                            demo = Some(k);
+                        }
+                    }
+                });
+                if let Some(k) = demo {
+                    self.demo_mulai(&k);
+                }
                 if hu.add(tb("✎ Sayatan")).on_hover_text("Tarik garis sayatan di 3D (pandangan plan): tekan, tarik, lepas = penampang vertikal · klik = penampang Level · Esc = batal; lalu kembali ke Studio").clicked() {
                     self.slc_dari_studio();
                 }

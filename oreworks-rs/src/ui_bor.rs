@@ -46,12 +46,12 @@ pub struct DialogKolom {
 pub struct DialogBor {
     pub buka: bool,
     pub(crate) slot: [Option<Slot>; 4],
-    nama: String,
+    pub(crate) nama: String,
     mode: usize,
     jenis: usize,
     /// kampanye pilihan (None = Otomatis: kolom Campaign → awalan Hole ID → jenis lubang)
     kp: Option<String>,
-    proses: bool,
+    pub(crate) proses: bool,
     hasil: Vec<(bool, String)>,
     /// lubang impor terakhir yang tidak dikenali kampanyenya (`KP.akhir`): (indeks dataset, Hole_ID)
     pub(crate) kp_tak: Vec<(usize, String)>,
@@ -97,13 +97,19 @@ impl App {
                 return;
             }
         };
-        let c = csv_read(&txt);
+        let name = path.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        self.isi_slot_teks(i, name, &txt);
+    }
+
+    /// slot impor dari teks (berkas sudah dibaca; dipakai juga oleh demo terpandu)
+    pub(crate) fn isi_slot_teks(&mut self, i: usize, name: String, txt: &str) {
+        let c = csv_read(txt);
         // `vgSlotLoaded`: kategori kolom ditebak (templat pengguna dulu), pesan galat = kolom wajib belum dipetakan
         let k = SLOT[i].0;
         let map = vg::vg_guess(k, &c, &vg::templat(k));
         let err = vg::vg_err(k, &map);
         let au = map.iter().position(|r| r == "au");
-        self.bor.slot[i] = Some(Slot { name: path.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default(), n: c.rows.len(), hd0: c.hd0.clone(), au, err, tb: c, map, vs: (0, 0) });
+        self.bor.slot[i] = Some(Slot { name, n: c.rows.len(), hd0: c.hd0.clone(), au, err, tb: c, map, vs: (0, 0) });
         self.cek_slot_bor();
     }
 

@@ -1803,6 +1803,7 @@ dependencies = [
  "regex",
  "rfd",
  "rusqlite",
+ "serde",
  "serde_json",
  "skrifa",
  "tiff",

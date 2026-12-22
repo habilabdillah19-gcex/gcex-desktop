@@ -18,6 +18,7 @@ pollster = "1.0.3"
 regex = "1"
 rfd = "0.18.0"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["float_roundtrip", "preserve_order"] }
 # urutan kunci objek project (urutan Hole_ID di geo / ael / hi) dipertahankan seperti JSON aslinya
 indexmap = "2"

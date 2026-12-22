@@ -38,6 +38,7 @@ mod ui_simpan;
 mod ui_slicing;
 mod ui_batal;
 mod ui_hover;
+mod ui_demo;
 mod ui_tabel;
 mod ui_tabel_bor;
 mod ui_viewport;
@@ -297,6 +298,8 @@ pub struct App {
     bt_waktu: Option<std::time::Instant>,
     /// hover & menu klik kanan 3D
     hv: ui_hover::StateHover,
+    /// demo terpandu
+    dm: ui_demo::StateDemo,
     /// preferensi per komputer (tema, aksen)
     pref: pref::Pref,
 }
@@ -390,6 +393,7 @@ impl App {
             bt: Default::default(),
             bt_waktu: None,
             hv: Default::default(),
+            dm: Default::default(),
             pref,
         };
         if let Some(p) = awal {
@@ -763,7 +767,7 @@ impl App {
         }
     }
 
-    fn set_on(&mut self, k: Kunci, v: bool) {
+    pub(crate) fn set_on(&mut self, k: Kunci, v: bool) {
         self.on.insert(k, v);
         // menyalakan objek juga menyalakan lapisan induknya (seperti versi HTML)
         if v {
@@ -1009,6 +1013,7 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.bt_pintasan(&ctx);
+        self.demo_tick(&ctx);
         self.terima(frame);
         self.jadwalkan(&ctx);
         if self.perlu_pas && self.batas_tampil().is_some() && self.sibuk() == 0 {
@@ -1050,6 +1055,7 @@ impl eframe::App for App {
         self.jendela_pemetaan(&ctx);
         self.jendela_layout(&ctx);
         self.jendela_slicing(&ctx);
+        self.demo_kartu(&ctx);
         self.jendela_georef(&ctx);
         self.jendela_analisis(&ctx);
         self.jendela_kampanye(&ctx);

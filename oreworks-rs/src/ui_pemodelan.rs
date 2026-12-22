@@ -350,7 +350,7 @@ impl App {
         self.pesan = "Perubahan string dibatalkan.".into();
     }
 
-    fn ms_baru(&mut self, nm: Option<String>) -> i64 {
+    pub(crate) fn ms_baru(&mut self, nm: Option<String>) -> i64 {
         let m = pm::model_baru(&self.ms.data, nm);
         let id = m.id;
         self.ms.data.l.push(m);
@@ -383,7 +383,7 @@ impl App {
     }
 
     /// `finish`: string digambar → model
-    fn ms_selesai(&mut self, q: &Sayatan) {
+    pub(crate) fn ms_selesai(&mut self, q: &Sayatan) {
         let p = self.ms.drw.take().unwrap_or_default();
         if p.len() < 3 {
             self.pesan = "String butuh minimal 3 titik.".into();
