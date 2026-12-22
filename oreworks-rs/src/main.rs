@@ -6,6 +6,7 @@ mod tema;
 mod ui_analisis;
 mod ui_geokimia;
 mod ui_interpretasi;
+mod ui_potensi;
 mod ui_atas;
 mod ui_bor;
 mod ui_gabung;
@@ -546,6 +547,7 @@ impl App {
             }
             Kunci::Analisis(2) => (kx.an.sig_env, kx.an.op_env.to_bits()).hash(&mut h),
             Kunci::Analisis(3) | Kunci::Analisis(4) => kx.an.sig_ox.hash(&mut h),
+            Kunci::Analisis(5) => kx.an.sig_op.hash(&mut h),
             Kunci::Analisis(_) => kx.an.sig.hash(&mut h),
             Kunci::Stp => {
                 kx.stp.tanda().hash(&mut h);
@@ -933,6 +935,19 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
         Kunci::Analisis(0) => Hasil { mesh: vec![oreworks::analisis::mesh_jun(&kx.an)], info: format!("{} zona pertemuan", kx.an.jun.len()), ..Default::default() },
         Kunci::Analisis(2) => Hasil { mesh: oreworks::analisis::mesh_env(&kx.an), info: format!("{} domain", kx.an.env.len()), ..Default::default() },
         Kunci::Analisis(3) => Hasil { mesh: oreworks::analisis::mesh_ox(&kx.an.oxb, 0xe67700, o), info: format!("{} lubang", kx.an.oxb.len()), ..Default::default() },
+        Kunci::Analisis(5) => {
+            let Some(r) = &kx.an.op else { return Ok(Hasil::default()) };
+            let top = if kx.an.op_p.top > 0 { kx.an.op_p.top } else { 15 };
+            let sz = kx.an.op_p.sz.max(0.3);
+            let label = r
+                .zones
+                .iter()
+                .take(top)
+                .enumerate()
+                .map(|(i, z)| Label { pos: [(z.e - o[0] + 6.0 * sz) as f32, (z.n - o[1]) as f32, (z.z - o[2] + 6.0 * sz) as f32], teks: z.lab.clone(), warna: if kx.an.op_plan.get(i).copied().unwrap_or(false) { [0x2e, 0x7d, 0x32] } else { [0xff, 0x17, 0x44] } })
+                .collect();
+            Hasil { mesh: oreworks::potensi::mesh(r, &kx.an.op_p, o), label, info: format!("{} zona · {} bukti", r.zones.len(), r.f.len()), ..Default::default() }
+        }
         Kunci::Analisis(4) => Hasil { mesh: oreworks::analisis::mesh_ox(&kx.an.oxs, 0x1c7ed6, o), info: format!("{} lubang", kx.an.oxs.len()), ..Default::default() },
         Kunci::Analisis(_) => Hasil { mesh: vec![oreworks::analisis::mesh_ut(&kx.an, o)], info: format!("{} segitiga", kx.an.ut.1.len() / 3), ..Default::default() },
     })

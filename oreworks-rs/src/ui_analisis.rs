@@ -17,6 +17,7 @@ pub enum Tab {
     Env,
     Ut,
     Si,
+    Op,
 }
 
 pub struct StateAnalisis {
@@ -50,6 +51,8 @@ pub struct StateAnalisis {
     pub gd: crate::ui_geokimia::StateGd,
     /// Interpretasi struktur
     pub si: crate::ui_interpretasi::StateSi,
+    /// Potensi terbuka
+    pub op: crate::ui_potensi::StateOp,
     pub pv_s: Option<Vec<an::PanelPv>>,
     pub pv_dom: String,
     pub pv_bw: f64,
@@ -108,6 +111,7 @@ impl Default for StateAnalisis {
             l_env: false,
             gd: Default::default(),
             si: Default::default(),
+            op: Default::default(),
             pv_s: None,
             pv_dom: "*".into(),
             pv_bw: 10.0,
@@ -404,7 +408,13 @@ impl App {
             }
             self.gd_hitung();
         }
-        for (k, v) in [(0u8, self.an.l_jun), (1, self.an.l_ut), (2, self.an.l_env), (3, self.an.gd.l_oxb), (4, self.an.gd.l_oxs)] {
+        if self.an.op.l && !(self.an.buka && self.an.tab == Tab::Op) {
+            if !self.an.buka {
+                self.an_hitung(false);
+            }
+            self.op_hitung();
+        }
+        for (k, v) in [(0u8, self.an.l_jun), (1, self.an.l_ut), (2, self.an.l_env), (3, self.an.gd.l_oxb), (4, self.an.gd.l_oxs), (5, self.an.op.l)] {
             if self.on.get(&Kunci::Analisis(k)).copied() != Some(v) {
                 self.on.insert(Kunci::Analisis(k), v);
                 self.kotor = true;
@@ -447,7 +457,8 @@ impl App {
                     ui.selectable_value(&mut a.tab, t, nm);
                 }
                 ui.selectable_value(&mut a.tab, Tab::Si, "⚙ Interpretasi struktur");
-                for nm in ["⚑ Potensi terbuka", "★ Peta level"] {
+                ui.selectable_value(&mut a.tab, Tab::Op, "⚑ Potensi terbuka");
+                for nm in ["★ Peta level"] {
                     ui.add_enabled(false, egui::Button::new(nm).frame(false)).on_disabled_hover_text("Tahap 5g berikutnya");
                 }
             });
@@ -461,6 +472,7 @@ impl App {
                 ui.checkbox(&mut a.l_ut, format!("Zona belum teruji GC (dasar GC → RL {}, {} bin)", ogf(a.ut.rlt, 3), a.n_ut));
                 ui.checkbox(&mut a.gd.l_oxb, RichText::new("■ Dasar oksida").color(Color32::from_rgb(0xe6, 0x77, 0x00)));
                 ui.checkbox(&mut a.gd.l_oxs, RichText::new("■ Puncak sulfida").color(Color32::from_rgb(0x1c, 0x7e, 0xd6)));
+                ui.checkbox(&mut a.op.l, RichText::new(format!("⚑ Potensi terbuka{}", a.op.res.as_ref().map(|r| format!(" ({} zona)", r.zones.len())).unwrap_or_default())).color(Color32::from_rgb(0xff, 0x17, 0x44)));
             });
             ui.separator();
             if a.tab == Tab::Gd {
@@ -481,7 +493,7 @@ impl App {
                 panel_ut(ui, a, &mut ulang);
             } else if a.tab == Tab::Env {
                 panel_env(ui, a, origin);
-            } else if a.tab == Tab::Si {
+            } else if a.tab == Tab::Si || a.tab == Tab::Op {
                 tab_si = true;
             } else if a.tab != Tab::Dom {
                 ui.horizontal_wrapped(|ui| {
@@ -511,7 +523,7 @@ impl App {
                 Tab::Dom => panel_domain(ui, a, &gcols, &mut ulang),
                 Tab::Sum => tabel_ringkasan(ui, a),
                 Tab::Env => {}
-                Tab::Pv | Tab::Gd | Tab::Si => {}
+                Tab::Pv | Tab::Gd | Tab::Si | Tab::Op => {}
                 Tab::Ls | Tab::Pr | Tab::Jn | Tab::Ut => {
                     let sz = ui.available_size();
                     let (r, resp) = ui.allocate_exact_size(egui::vec2(sz.x.max(820.0), sz.y.max(440.0)), egui::Sense::hover());
@@ -534,7 +546,11 @@ impl App {
             }
             if tab_si {
                 egui::ScrollArea::vertical().id_salt("sisc").max_height((ui.ctx().content_rect().height() - 200.0).max(300.0)).show(ui, |ui| {
-                    self.tab_si(ui);
+                    if self.an.tab == Tab::Op {
+                        self.tab_op(ui);
+                    } else {
+                        self.tab_si(ui);
+                    }
                 });
             }
         });

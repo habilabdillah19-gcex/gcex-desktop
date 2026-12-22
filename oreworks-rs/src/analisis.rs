@@ -688,6 +688,11 @@ pub struct Lapis {
     pub oxb: Vec<[f64; 3]>,
     pub oxs: Vec<[f64; 3]>,
     pub sig_ox: u64,
+    /// Potensi terbuka: hasil, parameter (ukuran simbol / zona teratas), zona yang sudah di-plan
+    pub op: Option<std::sync::Arc<crate::potensi::HasilOp>>,
+    pub op_p: crate::potensi::ParamOp,
+    pub op_plan: Vec<bool>,
+    pub sig_op: u64,
 }
 
 /// `oxSurf`: titik (7 px) + permukaan Delaunay (sisi ≤ 3 × median sisi), opasitas 0,5

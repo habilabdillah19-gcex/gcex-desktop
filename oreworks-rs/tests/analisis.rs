@@ -561,3 +561,65 @@ fn interpretasi_struktur_seperti_html() {
         }
     }
 }
+
+#[test]
+fn potensi_terbuka_seperti_html() {
+    use oreworks::potensi::*;
+    let p = Project::buka(&project()).unwrap();
+    let (_, og, hs) = hitung(&p);
+    let r: J = serde_json::from_str(&std::fs::read_to_string("tests/potensi_acuan.json").unwrap()).unwrap();
+    for y in r.as_array().unwrap() {
+        let cf = &y["cf"];
+        let g = |k: &str, d: f64| cf.get(k).and_then(|v| v.as_f64()).unwrap_or(d);
+        let pr = ParamOp { au: g("opau", 0.5), len: g("oplen", 3.0), gt: g("opgt", 0.6), cell: g("opcell", 10.0), dist: g("opdist", 25.0), w: g("opw", 15.0), top: 15, sz: 1.0 };
+        let ut = ParamUt { bw: g("ubin", 25.0), mn: g("umin", 3.0) as usize, stat: cf.get("ustat").and_then(|v| v.as_str()).unwrap_or("med").into(), ..Default::default() };
+        let h = op_run(&hs, &og.x, og.ce, og.cn, 15.0, &pr, &ut, p.origin);
+        let rf = y["F"].as_array().unwrap();
+        assert_eq!(h.f.iter().map(|b| b.t).collect::<Vec<_>>(), rf.iter().map(|b| b["t"].as_str().unwrap()).collect::<Vec<_>>());
+        for (a, b) in h.f.iter().zip(rf) {
+            assert_eq!(a.id, b["id"].as_str().unwrap());
+            assert_eq!(a.dom, b["dom"].as_str().unwrap());
+            for (v, k) in [(a.e, "E"), (a.n, "N"), (a.z, "Z"), (a.s, "s"), (a.au, "au"), (a.gt, "gt")] {
+                dekat(v, &b[k], k);
+            }
+            if a.t == "eoh" {
+                dekat(a.m, &b["m"], "m");
+            }
+            match a.below {
+                Some(v) => dekat(v, &b["below"], "below"),
+                None => assert!(b["below"].is_null()),
+            }
+            assert_eq!(a.dirs, b["dirs"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect::<Vec<_>>());
+        }
+        let rz = y["Z"].as_array().unwrap();
+        assert_eq!(h.zones.len(), rz.len());
+        for (a, b) in h.zones.iter().zip(rz) {
+            assert_eq!(a.lab, b["lab"].as_str().unwrap());
+            for (v, k) in [(a.e, "E"), (a.n, "N"), (a.z, "Z"), (a.s, "s"), (a.gt, "gt"), (a.au, "au"), (a.score, "score")] {
+                dekat(v, &b[k], k);
+            }
+            assert_eq!(a.ut, b["ut"].as_bool().unwrap());
+            assert_eq!(a.n_f as u64, b["n"].as_u64().unwrap());
+            let sv = |k: &str| b[k].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect::<Vec<_>>();
+            assert_eq!(a.ty.iter().map(|s| s.to_string()).collect::<Vec<_>>(), sv("ty"));
+            assert_eq!(a.doms, sv("doms"));
+            assert_eq!(a.ids, sv("ids"));
+            assert_eq!(a.dirs, sv("dirs"));
+        }
+        assert_eq!(csv(&h), y["csv"].as_str().unwrap());
+        assert!(!mesh(&h, &pr, p.origin).is_empty());
+    }
+}
+
+#[test]
+fn potensi_collar_usulan_menembus_zona() {
+    use oreworks::potensi::*;
+    let z = ZonaOp { lab: "P1".into(), e: 1000.0, n: 2000.0, z: 250.0, s: 0.0, ty: vec!["eoh"], gt: 1.0, au: 1.0, ut: true, n_f: 1, f: vec![0], doms: vec![], ids: vec![], dirs: vec![], score: 3.0 };
+    let (e, n, dep) = collar_usulan(&z, 90.0, 60.0, &|_, _| 300.0);
+    let l = 50.0 / 60f64.to_radians().sin();
+    assert!((e - (1000.0 - 60f64.to_radians().cos() * l)).abs() < 1e-9 && (n - 2000.0).abs() < 1e-6);
+    assert_eq!(dep, ((l + 10.0) * 10.0).round() / 10.0);
+    // dip < 10 dibatasi 10°; panjang minimum 5 m
+    let (_, _, d2) = collar_usulan(&z, 0.0, 60.0, &|_, _| 240.0);
+    assert_eq!(d2, 15.0);
+}
