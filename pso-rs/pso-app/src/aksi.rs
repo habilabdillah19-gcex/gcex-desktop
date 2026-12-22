@@ -214,7 +214,7 @@ impl App {
         self.digit = None; self.seret_rect = None;
         self.alat = if self.alat == a { AlatPeta::Geser } else { a };
         if self.alat == AlatPeta::Poligon {
-            self.digit = Some(Digit { p: vec![] });
+            self.digit = Some(Digit { p: vec![], klik: None });
             if !matches!(self.vp, Vp::Peta | Vp::Bagi) { self.vp = Vp::Peta; }
             self.catat_status("Digitasi poligon: klik titik di peta; klik ganda atau Enter menutup, Backspace hapus titik terakhir, Esc batal.", Jenis::Info);
         }

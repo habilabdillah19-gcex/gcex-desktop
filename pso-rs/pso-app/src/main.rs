@@ -32,7 +32,8 @@ pub enum Lapisan { Topo, Kadar, Shell }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Blok3 { Shell, Semua, Tidak }
 
-pub struct Digit { pub p: Vec<[f64; 2]> }
+/// Titik digitasi; `klik` = waktu & posisi layar klik terakhir (klik ganda dideteksi sendiri, lihat ui_vp).
+pub struct Digit { pub p: Vec<[f64; 2]>, pub klik: Option<(f64, egui::Pos2)> }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum AlatPeta { Geser, Persegi, Poligon }
 

@@ -243,13 +243,19 @@ impl App {
             }
             AlatPeta::Poligon => {
                 if let Some(d) = &mut self.digit {
-                    if resp.clicked() { if let Some(h) = resp.interact_pointer_pos() { d.p.push(ke_dunia(h)); } }
+                    // Klik ganda = klik kedua di tempat yang sama (< 6 px, < 0,4 s). Tidak memakai double_clicked() egui:
+                    // sesudah klik-klik digitasi yang cepat, egui menghitungnya sebagai klik tiga kali sehingga poligon tak tertutup.
+                    let mut tutup = false;
+                    if resp.clicked() { if let Some(h) = resp.interact_pointer_pos() {
+                        let t = ui.input(|i| i.time);
+                        if d.klik.is_some_and(|(t0, h0)| t - t0 < 0.4 && h0.distance(h) < 6.0) && d.p.len() >= 3 { tutup = true; d.klik = None; }
+                        else { d.p.push(ke_dunia(h)); d.klik = Some((t, h)); }
+                    } }
                     let mut pts: Vec<Pos2> = d.p.iter().map(|q| ke_layar(q[0], q[1])).collect();
                     for q in &pts { p.circle_filled(*q, 3.0, k.wilayah); }
                     if let Some(h) = resp.hover_pos() { pts.push(h); }
                     p.add(egui::Shape::line(pts, Stroke::new(1.5, k.wilayah)));
-                    if resp.double_clicked() { d.p.pop(); self.digit_tutup(); }
-                    let _ = ui;
+                    if tutup { self.digit_tutup(); }
                 }
             }
             AlatPeta::Geser => {}

@@ -265,3 +265,32 @@ fn label_inggris_lengkap() {
     for t in ["Siap.", "proyek", "sintetis", "Topografi", "Kadar maks. kolom", "Kedalaman shell"] { if pso_core::i18n::terjemah(pso_core::i18n::Bahasa::En, t) == t { salah.insert(t.to_string()); } }
     assert!(salah.is_empty(), "label belum diterjemahkan: {salah:?}");
 }
+
+/// Digitasi poligon: klik ganda untuk menutup sesudah klik-klik titik yang cepat. Dulu poligon tidak tertutup karena egui
+/// menghitung klik kedua sebagai klik TIGA kali (jeda klik sebelumnya < 0,3 s, tanpa melihat jarak) sehingga
+/// `double_clicked()` salah; klik cepat di tempat berbeda tetap titik terpisah.
+#[test]
+fn digitasi_klik_cepat_bukan_klik_ganda() {
+    use egui::{Event, PointerButton, Modifiers, pos2};
+    let mut a = App::baru(); a.siapkan_model_awal(); a.vp = Vp::Peta;
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1480.0, 900.0)).with_step_dt(1.0 / 60.0).with_context_setup(crate::tema::pasang_fon).build_ui_state(|ui, app: &mut App| app.tampil(ui), a);
+    h.run_steps(3);
+    h.state_mut().alat_wilayah(AlatPeta::Poligon);
+    h.run_steps(2);
+    let c = h.state().peta_layar.expect("peta tampil").0.center();
+    let klik = |h: &mut egui_kittest::Harness<App>, p: egui::Pos2| {
+        h.input_mut().events.push(Event::PointerMoved(p)); h.step();
+        h.input_mut().events.push(Event::PointerButton { pos: p, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE }); h.step();
+        h.input_mut().events.push(Event::PointerButton { pos: p, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE }); h.step();
+    };
+    let titik = [pos2(c.x - 120.0, c.y - 80.0), pos2(c.x + 110.0, c.y - 90.0), pos2(c.x + 130.0, c.y + 90.0), pos2(c.x - 100.0, c.y + 100.0)];
+    for p in titik { klik(&mut h, p); }
+    let n = h.state().digit.as_ref().map(|d| d.p.len());
+    assert_eq!(n, Some(4), "klik cepat di tempat berbeda menutup poligon (titik: {n:?}, wilayah: {:?})", h.state().s.wilayah.is_some());
+    let akhir = pos2(c.x - 140.0, c.y + 10.0);
+    klik(&mut h, akhir); klik(&mut h, akhir);
+    h.run_steps(2);
+    assert!(h.state().digit.is_none(), "klik ganda di satu tempat tidak menutup poligon: {:?} {:?}", h.state().digit.as_ref().map(|d| d.p.len()), h.state().s.status.0);
+    let w = h.state().s.wilayah.as_ref().expect("wilayah poligon terbentuk");
+    assert_eq!(w["P"].as_array().map(|p| p.len()), Some(5), "{w}");
+}
