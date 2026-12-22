@@ -28,11 +28,13 @@ pub struct Dga {
     pub cut: f64,
     /// "Tambah area pit lain" (a3 ADDA): bentuk berikutnya (gambar / impor) masuk `base.extra`
     pub tambah: bool,
+    /// "Tambah urat lain" (a3 ADDV): garis urat berikutnya masuk `base.extra` sebagai urat (vein, tanpa jalan sendiri)
+    pub urat: bool,
 }
 
 impl Default for Dga {
     fn default() -> Self {
-        Dga { sx: true, tol: 3.0, lock: false, step: 90.0, min_on: false, min: 120.0, ch: true, cut: 10.0, tambah: false }
+        Dga { sx: true, tol: 3.0, lock: false, step: 90.0, min_on: false, min: 120.0, ch: true, cut: 10.0, tambah: false, urat: false }
     }
 }
 
@@ -218,7 +220,7 @@ impl App {
             src = pts.iter().map(|p| [p[0], p[1]]).collect();
         }
         let z = z.unwrap_or(0.0);
-        let ex = self.dga.tambah && self.pit.as_ref().is_some_and(|p| p["base"].is_object());
+        let ex = (self.dga.tambah || (self.dga.urat && k == "line")) && self.pit.as_ref().is_some_and(|p| p["base"].is_object());
         if !ex {
             self.prm_set("srl", Some(z));
         }
@@ -234,7 +236,18 @@ impl App {
     /// sebagai `{kind, src}` (RL lantai = RL dasar, bisa diubah di daftar area). → true bila jadi area tambahan.
     fn pasang_base(&mut self, k: &str, src: &[[f64; 2]], z: f64, mode: &str) -> bool {
         let tambah = std::mem::take(&mut self.dga.tambah);
+        let urat = std::mem::take(&mut self.dga.urat);
+        let vw = self.prm_f("vw").filter(|v| *v > 0.0).unwrap_or(10.0);
         let Some(pj) = self.pit.as_mut() else { return false };
+        if urat && k == "line" && pj["base"].is_object() {
+            if !pj["base"]["extra"].is_array() {
+                pj["base"]["extra"] = json!([]);
+            }
+            if let Some(a) = pj["base"]["extra"].as_array_mut() {
+                a.push(json!({"kind": k, "src": src, "vein": true, "noRamp": true, "w": vw}));
+            }
+            return true;
+        }
         if tambah && pj["base"].is_object() {
             if !pj["base"]["extra"].is_array() {
                 pj["base"]["extra"] = json!([]);
@@ -544,6 +557,14 @@ impl App {
                     let lb = if self.dga.tambah { t("✚ Area berikutnya: gambar / impor sekarang…") } else { t("✚ Tambah area pit lain") };
                     if ui.selectable_label(self.dga.tambah, lb).on_hover_text(t("Bentuk berikutnya (gambar poligon / garis urat / impor) menjadi area pit tambahan; pit-pit bergabung saat bench naik")).clicked() {
                         self.dga.tambah = !self.dga.tambah;
+                        self.dga.urat = false;
+                    }
+                    if ui.selectable_label(self.dga.urat, t("✚ Tambah urat lain")).on_hover_text(t("Gambar garis urat berikutnya di pit yang sama (urat paralel / bercabang). Dasar urat yang berdekatan (< 20 m) digabung otomatis.")).clicked() {
+                        self.dga.urat = !self.dga.urat;
+                        self.dga.tambah = false;
+                        if self.dga.urat {
+                            self.dig_mulai("line");
+                        }
                     }
                 }
                 if on.is_none()

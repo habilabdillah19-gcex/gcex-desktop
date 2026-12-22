@@ -617,3 +617,5 @@ titik	points	puntos	titik
 RL lantai area ini (kosong = RL dasar)	Floor RL of this area (empty = base RL)	RL de piso de esta área (vacío = RL base)	RL lantai area ieu (kosong = RL dasar)
 Hapus area	Delete area	Eliminar área	Pupus area
 RL atas area ini: di atasnya dianggap sudah tergali (tahap sebelumnya)	Upper RL of this area: material above is treated as already mined (earlier stage)	RL superior de esta área: lo de arriba se considera ya excavado (etapa anterior)	RL luhur area ieu: di luhurna dianggap parantos digali (tahap saméméhna)
+✚ Tambah urat lain	✚ Add another vein	✚ Añadir otra veta	✚ Tambihan urat sanés
+Gambar garis urat berikutnya di pit yang sama (urat paralel / bercabang). Dasar urat yang berdekatan (< 20 m) digabung otomatis.	Draw the next vein line in the same pit (parallel / branching vein). Vein floors closer than 20 m are merged automatically.	Dibuje la siguiente línea de veta en el mismo pit (paralela / ramificada). Los pisos de veta a menos de 20 m se unen automáticamente.	Gambar garis urat salajengna dina pit anu sami (urat paralel / cabang). Dasar urat anu caket (< 20 m) dihijikeun otomatis.

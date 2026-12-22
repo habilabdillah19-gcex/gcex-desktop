@@ -169,10 +169,9 @@ impl<'a> Mesin<'a> {
         }
         let kl = &self.kl;
         let mut l: Vec<(f64, Vec<Vec<[f64; 2]>>, f64)> = Vec::new();
-        let mut pas: Vec<Poli> = Vec::new();
-        for a in &ar {
-            let pa = self.area_p(a);
-            pas.push(pa.clone());
+        let pas: Vec<Poli> = self.area_pa();
+        for (ai, a) in ar.iter().enumerate() {
+            let pa = pas[ai].clone();
             let t = self.a_top_of(a);
             if !t.is_finite() {
                 continue;
@@ -679,6 +678,70 @@ impl<'a> Mesin<'a> {
         };
         Rc::new(if b.kind == "line" { kl.c_line_buf(&b.src, w) } else { c_clean(&kl.simplify(&vec![kl.to_c(&b.src)]), 0.0) })
     }
+    /// `a.PA` tiap area sesudah `baseApply` = areaP lalu `veinMerge` (a3): dasar urat (BASE + urat tambahan) pada RL sama
+    /// digabung (closing morfologi selebar `vgap`, bawaan 20 m — tidak tersimpan di project); tiap lantai terpisah dimiliki
+    /// urat yang punya jalan (selain itu anggota pertama), urat lain mendapat PA kosong.
+    pub(crate) fn area_pa(&self) -> Vec<Poli> {
+        let ar = self.areas();
+        let mut pa: Vec<Poli> = ar.iter().map(|a| self.area_p(a)).collect();
+        if !ar.iter().any(|a| a.vein) {
+            return pa;
+        }
+        let kl = &self.kl;
+        // `+$('vgap').value||0`: isian tidak tersimpan di project → nilai bawaan input 20 m
+        let g = if self.k.isian.iter().any(|(k, _)| k == "vgap") { self.k.num("vgap") } else { 20.0 };
+        let g = if g.is_nan() { 0.0 } else { g };
+        let mut grp: Vec<(i64, Vec<usize>)> = Vec::new();
+        for (i, a) in ar.iter().enumerate() {
+            if i > 0 && !a.vein {
+                continue;
+            }
+            let k = klip::js_round(self.area_z_of(a) * 100.0) as i64;
+            match grp.iter_mut().find(|q| q.0 == k) {
+                Some(q) => q.1.push(i),
+                None => grp.push((k, vec![i])),
+            }
+        }
+        for (_, l) in grp {
+            if l.len() < 2 {
+                continue;
+            }
+            let mut u: Paths = Vec::new();
+            for &i in &l {
+                u = if u.is_empty() { (*pa[i]).clone() } else { kl.c_union(&u, &pa[i]) };
+            }
+            if g > 0.0 {
+                let c0 = kl.cor.get();
+                kl.cor.set(Sudut::Round);
+                let m = kl.c_off(&kl.c_off(&u, g / 2.0), -g / 2.0);
+                kl.cor.set(c0);
+                if !m.is_empty() {
+                    u = kl.c_union(&u, &m);
+                }
+            }
+            let own: Vec<(usize, Poli)> = l.iter().map(|&i| (i, self.area_p(ar[i]))).collect();
+            let mut baru: Vec<Paths> = vec![Vec::new(); l.len()];
+            let outs: Vec<&crate::clipper::Path> = u.iter().filter(|r| c_area(r) > 0.0).collect();
+            let holes: Vec<&crate::clipper::Path> = u.iter().filter(|r| c_area(r) <= 0.0).collect();
+            for r in outs {
+                let rr = kl.ring_of(r);
+                let mut comp: Paths = vec![r.clone()];
+                for h in &holes {
+                    let p0 = kl.ring_of(&vec![h[0]])[0];
+                    if klip::in_poly(p0, &rr) {
+                        comp.push((*h).clone());
+                    }
+                }
+                let mem: Vec<usize> = (0..own.len()).filter(|&j| !kl.c_inter(&own[j].1, &vec![r.clone()]).is_empty()).collect();
+                let host = mem.iter().copied().find(|&j| !ar[own[j].0].no_ramp).or(mem.first().copied()).unwrap_or(0);
+                baru[host].extend(comp);
+            }
+            for (j, &i) in l.iter().enumerate() {
+                pa[i] = Rc::new(std::mem::take(&mut baru[j]));
+            }
+        }
+        pa
+    }
     /// `areas()` = [BASE, ...BASE.extra]
     pub(crate) fn areas(&self) -> Vec<&super::Base> {
         std::iter::once(&self.k.base).chain(self.k.base.extra.iter()).collect()
@@ -718,8 +781,9 @@ impl<'a> Mesin<'a> {
     /// `startSet()` tanpa CL: lantai per area (topoFit), digabung per RL (dibulatkan 0,01 m), urut naik
     pub(crate) fn start_set(&self) -> Vec<Lantai> {
         let mut g: Vec<(i64, Lantai)> = Vec::new();
-        for a in self.areas() {
-            let pa = self.area_p(a);
+        let pas = self.area_pa();
+        for (ai, a) in self.areas().into_iter().enumerate() {
+            let pa = pas[ai].clone();
             if pa.is_empty() {
                 continue;
             }
@@ -935,8 +999,6 @@ impl<'a> Mesin<'a> {
             Some("staging")
         } else if self.k.ron && ar.iter().any(|a| !a.no_ramp) {
             Some("jalan")
-        } else if ar.iter().any(|a| a.vein) {
-            Some("urat tambahan (gabung urat)")
         } else if self.ter().is_some() {
             Some("lantai bertingkat")
         } else {

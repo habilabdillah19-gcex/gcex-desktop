@@ -202,3 +202,9 @@ pemilik + kasus regresi di `tools/uji/uji_regresi_ps.py` (GAGAL di versi lama, L
 - Tahap 2 (RL atas per area): a14 `capBuild` → `desain/cap.rs` `CapG` (grid 2 m Float32, bilinear), `Mesin::topo_z` dijepit,
   `Hasil.cap` dipakai `pit_final` untuk permukaan / volume; `rl_trim` hanya keterangan; rlCap tidak dipakai bila ≥ 2 area.
   Paritas skenario atas_satu / atas_dua (CAPG t & k, keterangan, string, volume). `areaRegions` (__CAPOLD) tidak diport.
+- Tahap 3 (urat berikutnya, a3 ADDV + `veinMerge`): `Mesin::area_pa` = areaP tiap area lalu penggabungan dasar urat per RL
+  (closing bulat selebar `vgap` — isian HTML tidak tersimpan di project, jadi selalu 20 m; `Konteks::num` mengembalikan 0 untuk
+  isian yang tidak ada, karena itu vgap dibaca terpisah). Lantai terpisah dimiliki urat berjalan. Dipakai `start_set` & `cap_build`;
+  BASE.P tetap gabungan areaP sebelum veinMerge (seperti baseApply). Paritas urat_dekat / urat_jauh / urat_rl_lain.
+  UI: ✚ Tambah urat lain (garis urat berikutnya → extra {vein, noRamp, w = Lebar dasar urat}).
+- Multi-area belum: jalan per area (rampsInit semua area, noRamp), staging, mode puncak / batas topo, lantai bertingkat.
