@@ -64,4 +64,27 @@ pub mod potensi;
 pub mod unsur;
 pub mod pemodelan;
 pub mod csg;
+pub mod implisit;
+pub mod implisit_mesin;
 pub mod peta_level;
+
+/// `(+v).toLocaleString('id-ID', {maximumFractionDigits: d})`: ribuan ".", desimal ",", nol di belakang dibuang
+pub fn fmt_id(v: f64, d: usize) -> String {
+    if !v.is_finite() {
+        return if v.is_nan() { "NaN".into() } else if v > 0.0 { "∞".into() } else { "-∞".into() };
+    }
+    let s = format!("{:.*}", d, v.abs());
+    let (bulat, pecahan) = match s.split_once('.') {
+        Some((a, b)) => (a.to_string(), b.trim_end_matches('0').to_string()),
+        None => (s.clone(), String::new()),
+    };
+    let b: usize = bulat.parse().unwrap_or(0);
+    let nol = b == 0 && pecahan.is_empty();
+    let mut o = if v < 0.0 && !nol { "-".to_string() } else { String::new() };
+    o += &fmt_ribu(b);
+    if !pecahan.is_empty() {
+        o.push(',');
+        o += &pecahan;
+    }
+    o
+}
