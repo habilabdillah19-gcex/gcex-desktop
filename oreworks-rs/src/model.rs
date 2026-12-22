@@ -74,6 +74,16 @@ pub struct Wireframe {
     pub ganti: u32,
     /// solid hasil pemodelan string (`ms` = id model), dibangun ulang dari string
     pub ms: Option<i64>,
+    /// wireframe Studio Implisit (sesi; dicocokkan menurut nama saat project dibuka)
+    pub im: Option<ImTanda>,
+}
+
+/// asal wireframe Studio Implisit (`w.im`, `w.imU2`, `w.imU`)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImTanda {
+    Dom(i64),
+    Union(i64),
+    Semua,
 }
 
 #[derive(Debug, Clone)]
@@ -318,6 +328,7 @@ impl Project {
                     dihapus: false,
                     ganti: 0,
                     ms: w.get("ms").as_f64().map(|x| x as i64),
+                    im: None,
                 })
             })
             .collect::<Result<_>>()?;

@@ -207,6 +207,10 @@ impl App {
                 ui.close();
                 self.ms.buka = true;
             }
+            if ui.add_enabled(ada, egui::Button::new("Studio Implisit (vein RBF)")).on_hover_text("Domain vein dari flag interval bor, string HW / FW, selubung halo, serap wireframe → solid implisit").clicked() {
+                ui.close();
+                self.im.buka = true;
+            }
             if ui.add_enabled(ada, egui::Button::new("Studio Pemodelan (F9)")).on_hover_text("Digitasi wireframe gaya CAD: alat V D I X T B C M, snap, Intip 3D").clicked() {
                 ui.close();
                 self.tab_vp = crate::TabVp::Studio;

@@ -184,6 +184,7 @@ impl App {
         self.poligon_di_3d(&p, rect, jangkau);
         self.plan_di_3d(&p, rect, jangkau);
         self.ms_di_3d(&p, rect, jangkau);
+        self.im_di_3d(&p, rect, jangkau);
         if self.fm.dig {
             self.fm_dig_input(ui, &resp, rect, jangkau, &p);
         } else if self.fm.geom.is_some() {

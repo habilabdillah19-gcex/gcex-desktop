@@ -276,8 +276,18 @@ impl Mesh {
     }
 }
 
-/// a ∪ b
+/// a ∪ b — lokal: segitiga a dipotong hanya oleh bidang segitiga b yang kotaknya bersinggungan (dan sebaliknya),
+/// lalu tiap potongan diklasifikasi dengan uji titik-dalam-mesh. Jauh lebih cepat dari BSP penuh untuk mesh besar
+/// (puluhan ribu segitiga hasil RBF); BSP (`union_bsp`) tetap ada untuk perbandingan uji.
 pub fn union(a: &Mesh, b: &Mesh) -> Mesh {
+    let (ga, gb) = (Grid::baru(a), Grid::baru(b));
+    let mut p = sisi_luar(a, b, &gb, false);
+    p.extend(sisi_luar(b, a, &ga, true));
+    Mesh::dari_poli(&p)
+}
+
+/// a ∪ b dengan pohon BSP (cara csg.js)
+pub fn union_bsp(a: &Mesh, b: &Mesh) -> Mesh {
     let mut x = Simpul::baru(a.poli());
     let mut y = Simpul::baru(b.poli());
     x.klip_ke(&y);
@@ -288,6 +298,146 @@ pub fn union(a: &Mesh, b: &Mesh) -> Mesh {
     let mut p = x.semua();
     p.extend(y.semua());
     Mesh::dari_poli(&p)
+}
+
+/// sisi `m` yang berada di luar `lain`. `kedua`: potongan sebidang searah dengan `lain` dibuang
+/// (satu salinan saja, seperti aturan union csg.js); sebidang berlawanan selalu dibuang.
+fn sisi_luar(m: &Mesh, lain: &Mesh, g: &Grid, kedua: bool) -> Vec<Poli> {
+    const D: f64 = 1e-4;
+    let mut o = Vec::new();
+    for q in m.poli() {
+        let (lo, hi) = kotak(&q.v);
+        let cal = g.calon(lain, lo, hi);
+        let mut fr = vec![q];
+        for k in cal {
+            let t = lain.t[k];
+            let Some(bd) = Bidang::dari(lain.v[t[0] as usize], lain.v[t[1] as usize], lain.v[t[2] as usize]) else { continue };
+            let mut baru = Vec::with_capacity(fr.len() + 2);
+            for f in &fr {
+                let (mut cf, mut cb, mut d, mut bl) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+                bd.bagi(f, &mut cf, &mut cb, &mut d, &mut bl);
+                baru.extend(cf);
+                baru.extend(cb);
+                baru.extend(d);
+                baru.extend(bl);
+            }
+            fr = baru;
+        }
+        for f in fr {
+            let c = pusat(&f.v);
+            let n = f.b.n;
+            let luar = [c[0] + n[0] * D, c[1] + n[1] * D, c[2] + n[2] * D];
+            if g.dalam(lain, luar) {
+                continue;
+            }
+            if kedua && g.dalam(lain, [c[0] - n[0] * D, c[1] - n[1] * D, c[2] - n[2] * D]) {
+                continue;
+            }
+            o.push(f);
+        }
+    }
+    o
+}
+
+fn kotak(v: &[V3]) -> (V3, V3) {
+    let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
+    for p in v {
+        for i in 0..3 {
+            lo[i] = lo[i].min(p[i]);
+            hi[i] = hi[i].max(p[i]);
+        }
+    }
+    (lo, hi)
+}
+
+fn pusat(v: &[V3]) -> V3 {
+    let n = v.len() as f64;
+    let mut c = [0.0; 3];
+    for p in v {
+        for i in 0..3 {
+            c[i] += p[i] / n;
+        }
+    }
+    c
+}
+
+/// grid XY indeks segitiga: kandidat singgung kotak & uji titik-dalam (parity sinar vertikal ke atas)
+struct Grid {
+    x0: f64,
+    y0: f64,
+    s: f64,
+    c: HashMap<(i64, i64), Vec<usize>>,
+    kt: Vec<(V3, V3)>,
+}
+
+impl Grid {
+    fn baru(m: &Mesh) -> Grid {
+        let kt: Vec<(V3, V3)> = m.t.iter().map(|t| kotak(&[m.v[t[0] as usize], m.v[t[1] as usize], m.v[t[2] as usize]])).collect();
+        let (mut x0, mut y0, mut rata) = (f64::MAX, f64::MAX, 0.0);
+        for (lo, hi) in &kt {
+            x0 = x0.min(lo[0]);
+            y0 = y0.min(lo[1]);
+            rata += (hi[0] - lo[0]).max(hi[1] - lo[1]);
+        }
+        let s = (2.0 * rata / kt.len().max(1) as f64).max(1e-3);
+        let mut c: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+        for (k, (lo, hi)) in kt.iter().enumerate() {
+            for a in ((lo[0] - x0) / s).floor() as i64..=((hi[0] - x0) / s).floor() as i64 {
+                for b in ((lo[1] - y0) / s).floor() as i64..=((hi[1] - y0) / s).floor() as i64 {
+                    c.entry((a, b)).or_default().push(k);
+                }
+            }
+        }
+        Grid { x0, y0, s, c, kt }
+    }
+    fn sel(&self, x: f64, y: f64) -> (i64, i64) {
+        (((x - self.x0) / self.s).floor() as i64, ((y - self.y0) / self.s).floor() as i64)
+    }
+    /// segitiga yang kotaknya bersinggungan dengan [lo, hi]
+    fn calon(&self, _m: &Mesh, lo: V3, hi: V3) -> Vec<usize> {
+        const E: f64 = 1e-6;
+        let (a0, b0) = self.sel(lo[0] - E, lo[1] - E);
+        let (a1, b1) = self.sel(hi[0] + E, hi[1] + E);
+        let mut o = Vec::new();
+        for a in a0..=a1 {
+            for b in b0..=b1 {
+                if let Some(l) = self.c.get(&(a, b)) {
+                    for &k in l {
+                        let (p, q) = self.kt[k];
+                        if (0..3).all(|i| p[i] <= hi[i] + E && q[i] >= lo[i] - E) {
+                            o.push(k);
+                        }
+                    }
+                }
+            }
+        }
+        o.sort_unstable();
+        o.dedup();
+        o
+    }
+    fn dalam(&self, m: &Mesh, p: V3) -> bool {
+        let (x, y, z) = (p[0] + 3.1e-6, p[1] + 7.3e-6, p[2]);
+        let Some(l) = self.c.get(&self.sel(x, y)) else { return false };
+        let mut n = 0;
+        for &k in l {
+            let t = m.t[k];
+            let (a, b, c) = (m.v[t[0] as usize], m.v[t[1] as usize], m.v[t[2] as usize]);
+            let d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+            if d.abs() < 1e-14 {
+                continue;
+            }
+            let l1 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d;
+            let l2 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d;
+            let l3 = 1.0 - l1 - l2;
+            if l1 < 0.0 || l2 < 0.0 || l3 < 0.0 {
+                continue;
+            }
+            if l1 * a[2] + l2 * b[2] + l3 * c[2] > z {
+                n += 1;
+            }
+        }
+        n % 2 == 1
+    }
 }
 
 /// a ∩ b
@@ -408,12 +558,67 @@ mod uji {
         Mesh { v, t: vec![[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]] }.keluar()
     }
 
+    fn bola(c: V3, r: f64, nu: usize, nv: usize) -> Mesh {
+        let mut v = vec![[c[0], c[1], c[2] + r], [c[0], c[1], c[2] - r]];
+        for i in 1..nv {
+            let th = std::f64::consts::PI * i as f64 / nv as f64;
+            for j in 0..nu {
+                let ph = 2.0 * std::f64::consts::PI * j as f64 / nu as f64;
+                v.push([c[0] + r * th.sin() * ph.cos(), c[1] + r * th.sin() * ph.sin(), c[2] + r * th.cos()]);
+            }
+        }
+        let id = |i: usize, j: usize| (2 + (i - 1) * nu + j % nu) as u32;
+        let mut t = Vec::new();
+        for j in 0..nu {
+            t.push([0, id(1, j), id(1, j + 1)]);
+            t.push([1, id(nv - 1, j + 1), id(nv - 1, j)]);
+        }
+        for i in 1..nv - 1 {
+            for j in 0..nu {
+                t.push([id(i, j), id(i + 1, j), id(i + 1, j + 1)]);
+                t.push([id(i, j), id(i + 1, j + 1), id(i, j + 1)]);
+            }
+        }
+        Mesh { v, t }.keluar()
+    }
+
+    #[test]
+    fn union_lokal_sama_dengan_bsp() {
+        let a = bola([0.0, 0.0, 0.0], 3.0, 40, 20);
+        let b = bola([2.1, 0.7, -0.4], 2.5, 36, 18);
+        let (u, ub) = (union(&a, &b), union_bsp(&a, &b));
+        assert!((u.volume() - ub.volume()).abs() < 1e-6 * ub.volume(), "{} vs {}", u.volume(), ub.volume());
+        assert!(u.volume() > a.volume() && u.volume() < a.volume() + b.volume());
+        // terpisah: jumlah
+        let c = bola([20.0, 0.0, 0.0], 1.0, 16, 8);
+        assert!((union(&a, &c).volume() - a.volume() - c.volume()).abs() < 1e-9);
+    }
+
+    /// regresi: union dua mesh rapat (±20 ribu segitiga, seperti hasil RBF) dulu memakan menit dengan BSP penuh
+    #[test]
+    fn union_mesh_besar_cepat() {
+        let a = bola([0.0, 0.0, 0.0], 30.0, 120, 60);
+        let b = bola([25.0, 6.0, -3.0], 20.0, 110, 55);
+        let t0 = std::time::Instant::now();
+        let u = union(&a, &b);
+        let dt = t0.elapsed().as_secs_f64();
+        assert!(dt < 20.0, "union {dt:.1} s");
+        assert!(u.volume() > a.volume() && u.volume() < a.volume() + b.volume());
+        let (p, _) = pecah(&u);
+        assert_eq!(p.len(), 1);
+    }
+
     #[test]
     fn union_intersect_potong_kubus() {
         let a = kubus([0.0, 0.0, 0.0], 2.0);
         let b = kubus([1.0, 0.0, 0.0], 2.0);
         assert!((a.volume() - 8.0).abs() < 1e-9);
         assert!((union(&a, &b).volume() - 12.0).abs() < 1e-6);
+        assert!((union_bsp(&a, &b).volume() - 12.0).abs() < 1e-6);
+        // berimpit penuh / bergeser miring
+        assert!((union(&a, &a).volume() - 8.0).abs() < 1e-6);
+        let d = kubus([0.7, 0.4, -0.3], 2.0);
+        assert!((union(&a, &d).volume() - union_bsp(&a, &d).volume()).abs() < 1e-6);
         assert!((intersect(&a, &b).volume() - 4.0).abs() < 1e-6);
         // simpan n·x ≥ 0.5 (n = +x): sisa 2 × 2 × 0,5
         assert!((potong_bidang(&a, [1.0, 0.0, 0.0], 0.5).volume() - 2.0).abs() < 1e-6);

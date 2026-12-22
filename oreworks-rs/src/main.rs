@@ -22,6 +22,7 @@ mod ui_kanan;
 mod ui_penampang;
 mod ui_plan;
 mod ui_pemodelan;
+mod ui_implisit;
 mod ui_studio;
 mod ui_struktur;
 mod ui_pemetaan;
@@ -268,6 +269,7 @@ pub struct App {
     flt: ui_filter::StateFilter,
     pl: ui_plan::StatePlan,
     ms: ui_pemodelan::StateMs,
+    im: ui_implisit::StateIm,
     st: ui_struktur::StateStruktur,
     fm: ui_pemetaan::StateFm,
     georef: ui_georef::StateGeoref,
@@ -354,6 +356,7 @@ impl App {
             flt: Default::default(),
             pl: Default::default(),
             ms: Default::default(),
+            im: Default::default(),
             st: Default::default(),
             fm: Default::default(),
             gis: Default::default(),
@@ -472,6 +475,7 @@ impl App {
         self.ds_ganti.clear();
         self.proj = Some(Arc::new(p));
         self.ms_muat(pmd);
+        self.im_muat();
         self.bor.kp_tak.clear();
         self.hitung_kp();
         self.pilih = Pilihan::Project;
@@ -1011,6 +1015,7 @@ impl eframe::App for App {
         self.jendela_filter(&ctx);
         self.jendela_plan(&ctx);
         self.jendela_ms(&ctx);
+        self.jendela_im(&ctx);
         self.jendela_struktur(&ctx);
         self.jendela_pemetaan(&ctx);
         self.jendela_georef(&ctx);

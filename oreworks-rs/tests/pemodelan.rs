@@ -153,7 +153,7 @@ fn simpan_buka_project() {
     let w = oreworks::model::Wireframe {
         nm: m.nm.clone(), on: true, warna: [0xd8, 0x1b, 0x60], opasitas: 0.55,
         v: s.v.iter().flatten().copied().collect(), t: s.t.iter().flatten().copied().collect(),
-        dom: Some(m.nm.clone()), use_dom: None, dihapus: false, ganti: 0, ms: Some(m.id),
+        dom: Some(m.nm.clone()), use_dom: None, dihapus: false, ganti: 0, ms: Some(m.id), im: None,
     };
     let dir = std::env::temp_dir().join(format!("owrs_ms_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

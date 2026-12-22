@@ -87,7 +87,7 @@ fn project() -> std::path::PathBuf {
         ("vein_b.obj", "Vein B", vein(500020.0, 9099995.0, 290.0, 90.0, 5.0, 50.0, 0.3)),
         ("vein_c.obj", "Vein A", vein(500058.0, 9100030.0, 275.0, 40.0, 3.0, 30.0, 0.0)),
     ] {
-        let w = Wireframe { nm: nm.into(), on: true, warna: [200, 60, 60], opasitas: 0.5, v, t: tt, dom: Some(dom.into()), use_dom: None, dihapus: false, ganti: 0, ms: None };
+        let w = Wireframe { nm: nm.into(), on: true, warna: [200, 60, 60], opasitas: 0.5, v, t: tt, dom: Some(dom.into()), use_dom: None, dihapus: false, ganti: 0, ms: None, im: None };
         let mut j = oreworks::wireframe::json_wireframe(&w);
         j["dom"] = J::String(dom.into());
         t.push(Tambal::Tambah { bagian: "wireframe", nilai: j });

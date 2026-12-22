@@ -94,7 +94,7 @@ impl App {
         h.finish()
     }
 
-    fn kumpulan(&mut self) -> Option<Arc<Kumpulan>> {
+    pub(crate) fn kumpulan(&mut self) -> Option<Arc<Kumpulan>> {
         let _ = self.ue_peta();
         let p = self.proj.clone()?;
         let sig = self.sig_penampang();
@@ -319,7 +319,9 @@ impl App {
         let inv = |pos: Pos2| [(pos.x as f64 - ox - w / 2.0 - 20.0) / v.s + v.cx, -(pos.y as f64 - oy - h / 2.0 + 12.0) / (v.s * ve) + v.cy];
 
         // digit string pemodelan (mode D) memakai klik / seret verteks / klik kanan lebih dulu
-        let ms_pakai = self.ms_interaksi(ui, &resp, &q, &g, &pt, &inv);
+        // alat Studio Implisit (flag / hapus / digit / sunting string) lebih dulu
+        let im_pakai = self.im_interaksi(ui, &resp, &q, &g, &pt, &inv);
+        let ms_pakai = im_pakai || self.ms_interaksi(ui, &resp, &q, &g, &pt, &inv);
         let dig = self.ms.dig;
         // interaksi: seret = geser, roda = zoom di kursor, klik ganda = pas
         if resp.dragged() && !ms_pakai && self.ms.drag.is_none() {
@@ -508,6 +510,7 @@ impl App {
         let mut terpakai: Vec<(f32, f32, f32)> = dipakai.iter().map(|r| (r.left(), r.bottom(), r.width())).collect();
         let hover_log = self.gambar_log(&p, rect, &g, &pt, v.s, &mut terpakai, resp.hover_pos());
         self.ms_overlay(&p, &q, &pt);
+        self.im_overlay(&p, &q, &g, &pt, resp.hover_pos());
         // arah pandang
         let biru = Color32::from_rgb(0x1f, 0x2d, 0x6b);
         let f11 = egui::FontId::proportional(11.5);

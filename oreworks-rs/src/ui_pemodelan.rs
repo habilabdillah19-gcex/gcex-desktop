@@ -152,7 +152,17 @@ impl App {
 
     /// bagian `pemodelan` project
     pub(crate) fn ms_json(&self) -> serde_json::Value {
-        self.ms.data.json().unwrap_or(serde_json::Value::Null)
+        // blok `implisit` (Studio Implisit) ditulis dari state-nya; posisi kunci lama dipertahankan
+        let mut d = self.ms.data.clone();
+        match self.im.data.json() {
+            Some(j) => {
+                d.lain.insert("implisit".into(), j);
+            }
+            None => {
+                d.lain.shift_remove("implisit");
+            }
+        }
+        d.json().unwrap_or(serde_json::Value::Null)
     }
 
     fn ms_induk(&self, i: usize) -> Option<ModelS> {
@@ -211,7 +221,7 @@ impl App {
                 self.item.remove(&Kunci::Wireframe(i));
             }
             None => {
-                p.wireframe.push(Wireframe { nm: m.nm.clone(), on: true, warna, opasitas: 0.55, v, t, dom: Some(m.nm.clone()), use_dom: None, dihapus: false, ganti: 0, ms: Some(id) });
+                p.wireframe.push(Wireframe { nm: m.nm.clone(), on: true, warna, opasitas: 0.55, v, t, dom: Some(m.nm.clone()), use_dom: None, dihapus: false, ganti: 0, ms: Some(id), im: None });
                 let i = p.wireframe.len() - 1;
                 self.on.insert(Kunci::Wireframe(i), m.on);
             }
@@ -728,8 +738,8 @@ impl App {
         if !fokus_teks {
             let (z, y, enter, esc, bksp, del) = ui.input(|i| {
                 (
-                    i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::Z),
-                    i.modifiers.command && (i.key_pressed(egui::Key::Y) || (i.modifiers.shift && i.key_pressed(egui::Key::Z))),
+                    crate::ui_implisit::tekan_cmd(i, egui::Key::Z, false),
+                    crate::ui_implisit::tekan_cmd(i, egui::Key::Y, false) || crate::ui_implisit::tekan_cmd(i, egui::Key::Z, true),
                     i.key_pressed(egui::Key::Enter),
                     i.key_pressed(egui::Key::Escape),
                     i.key_pressed(egui::Key::Backspace),

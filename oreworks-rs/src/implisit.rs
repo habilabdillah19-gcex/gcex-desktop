@@ -85,7 +85,7 @@ pub fn nilai(iv: &Iv, el: &str) -> Option<f64> {
     crate::komposit::parse_float(&s.replacen(',', ".", 1)).filter(|x| x.is_finite())
 }
 
-fn teks_iv(iv: &Iv, kol: &str) -> String {
+pub fn teks_iv(iv: &Iv, kol: &str) -> String {
     match iv.v.get(kol) {
         None | Some(J::Null) => String::new(),
         Some(J::String(s)) => s.trim().to_string(),
@@ -2132,4 +2132,125 @@ pub fn union_mesh(l: &[(&[f64], &[u32])]) -> Option<(Vec<f64>, Vec<u32>, f64, us
         vol += vv;
     }
     Some((v, t, vol, b.len()))
+}
+
+// ---------------- tabel intercept (`itRows`) ----------------
+
+/// satu baris tabel intercept
+#[derive(Clone, Debug, PartialEq)]
+pub struct ItRow {
+    pub id: String,
+    pub f: f64,
+    pub t: f64,
+    pub pj: f64,
+    /// tebal sebenarnya (None: orientasi belum diketahui)
+    pub tt: Option<f64>,
+    pub avg1: Option<f64>,
+    pub avg2: Option<f64>,
+    pub gt: Option<f64>,
+    pub waste: f64,
+    pub pct_miss: f64,
+    pub dom: String,
+    /// None = tidak dihitung; Some(None) = belum ada solid
+    pub pct_solid: Option<Option<f64>>,
+}
+
+fn fix1(x: f64) -> f64 {
+    crate::komposit::to_fixed_s(x, 1).parse().unwrap_or(x)
+}
+
+/// `itTT`: tebal sebenarnya interval terhadap bidang (dip, dip dir)
+pub fn it_tt(cx: &Ctx, id: &str, f: f64, t: f64, dip: f64, ddir: f64) -> Option<f64> {
+    let (a, b) = (cx.pos(id, f)?, cx.pos(id, t)?);
+    let (dp, dd) = (dip.to_radians(), ddir.to_radians());
+    let n = [dp.sin() * dd.sin(), dp.sin() * dd.cos(), dp.cos()];
+    let (dx, dy, dz) = (b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    let len = mesin::hyp3([dx, dy, dz]);
+    Some(if len > 0.0 { (t - f) * (dx * n[0] + dy * n[1] + dz * n[2]).abs() / len } else { 0.0 })
+}
+
+/// `itHitung`: (jumlah kadar×panjang, panjang ber-assay, hilang, waste)
+pub fn it_hitung(cx: &Ctx, id: &str, f: f64, t: f64, el: &str, cut: f64) -> (f64, f64, f64, f64) {
+    let mut ivs: Vec<(f64, f64, Option<f64>)> = cx.asy_of(id).iter().map(|q| (q.f.max(f), q.t.min(t), nilai(q, el))).filter(|x| x.1 > x.0 + 1e-9).collect();
+    ivs.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+    let (mut sum, mut asy, mut miss, mut waste, mut cur) = (0.0, 0.0, 0.0, 0.0, f);
+    for (a, b, v) in ivs {
+        if a > cur + 1e-9 {
+            miss += a - cur;
+        }
+        let l = b - a;
+        match v {
+            None => miss += l,
+            Some(v) => {
+                sum += v * l;
+                asy += l;
+                if v < cut {
+                    waste += l;
+                }
+            }
+        }
+        cur = cur.max(b);
+    }
+    if cur < t - 1e-9 {
+        miss += t - cur;
+    }
+    (sum, asy, miss, waste)
+}
+
+/// `itSolidPct`
+pub fn it_solid_pct(cx: &Ctx, id: &str, f: f64, t: f64, m: &mesin::DalamMesh) -> Option<f64> {
+    let n = 2usize.max(((t - f) / 1.0).ceil() as usize);
+    let (mut ins, mut tot) = (0, 0);
+    for i in 0..=n {
+        let Some(p) = cx.pos(id, f + (t - f) * i as f64 / n as f64) else { continue };
+        tot += 1;
+        if m.di(p[0], p[1], p[2]) {
+            ins += 1;
+        }
+    }
+    (tot > 0).then(|| fix1(100.0 * ins as f64 / tot as f64))
+}
+
+impl Implisit {
+    /// `itRows`: interval flag per lubang (urut Hole_ID → kedalaman). `ori(d)` = (dip, dip dir) domain bila diketahui;
+    /// `solid` = Some(fn domain → mesh) bila kolom "% di dalam solid" dihitung.
+    #[allow(clippy::too_many_arguments)]
+    pub fn it_rows<'m>(&self, cx: &Ctx, filt: Option<i64>, e1: &str, e2: &str, cut: f64, ori: &dyn Fn(&Dom) -> Option<(f64, f64)>, solid: Option<&dyn Fn(i64) -> Option<mesin::DalamMesh<'m>>>) -> Vec<ItRow> {
+        let mut out = Vec::new();
+        let mut pc: HashMap<i64, Option<mesin::DalamMesh<'m>>> = HashMap::new();
+        let mut ks: Vec<&String> = self.flags.keys().collect();
+        ks.sort();
+        for id in ks {
+            let mut l = self.flags[id].clone();
+            l.sort_by(|a, b| a[0].partial_cmp(&b[0]).unwrap());
+            for fl in l {
+                let (f, t, did) = (fl[0], fl[1], fl[2] as i64);
+                let Some(d) = self.dom(did) else { continue };
+                if filt.is_some_and(|x| x != did) {
+                    continue;
+                }
+                let pj = t - f;
+                let tt = ori(d).and_then(|(dip, dd)| it_tt(cx, id, f, t, dip, dd));
+                let h1 = it_hitung(cx, id, f, t, e1, cut);
+                let avg1 = (h1.1 > 0.0).then(|| h1.0 / h1.1);
+                let gt = match (avg1, tt) {
+                    (Some(a), Some(t)) => Some(a * t),
+                    _ => None,
+                };
+                let avg2 = if e2.is_empty() {
+                    None
+                } else {
+                    let h2 = it_hitung(cx, id, f, t, e2, cut);
+                    (h2.1 > 0.0).then(|| h2.0 / h2.1)
+                };
+                let pct_miss = if pj > 0.0 { fix1(100.0 * h1.2 / pj) } else { 0.0 };
+                let pct_solid = solid.map(|s| {
+                    let m = pc.entry(did).or_insert_with(|| s(did));
+                    m.as_ref().and_then(|m| it_solid_pct(cx, id, f, t, m))
+                });
+                out.push(ItRow { id: id.clone(), f, t, pj, tt, avg1, avg2, gt, waste: h1.3, pct_miss, dom: d.nm.clone(), pct_solid });
+            }
+        }
+        out
+    }
 }
