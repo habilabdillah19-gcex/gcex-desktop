@@ -668,6 +668,7 @@ impl App {
             let nm = l[i].nm.clone();
             let ya = std::env::var_os("OW_UJI_EKSPOR").is_some() || rfd::MessageDialog::new().set_title("Struktur").set_description(format!("Hapus titik struktur \"{nm}\"?")).set_buttons(rfd::MessageButtons::YesNo).show() == rfd::MessageDialogResult::Yes;
             if ya {
+                self.bt_catat(vec![(i, oreworks::batal::Isi::Stp(l[i].clone()))]);
                 if let Some(x) = self.stp_mut() {
                     x.remove(i);
                 }
@@ -1109,6 +1110,7 @@ impl App {
                                 self.st.tolak.push(k);
                             }
                         }
+                        self.bt_catat(vec![(i, oreworks::batal::Isi::Str(l[i].clone()))]);
                         l.remove(i);
                         self.str_ganti(l);
                     }

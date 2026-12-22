@@ -473,6 +473,7 @@ impl App {
                 AksiPf::Garis(i, l) => self.fm_ubah(|j| j["pf"][i]["line"] = json!(l)),
                 AksiPf::Hapus(i) => {
                     if tanya(format!("Hapus titik pick-up \"{}\"? Fitur hasil digitasi tetap ada.", oreworks::plan::teks(&pf[i]["nm"]))) {
+                        self.bt_catat(vec![(i, oreworks::batal::Isi::Pf(pf[i].clone()))]);
                         self.fm_ubah(|j| {
                             j["pf"].as_array_mut().unwrap().remove(i);
                         });

@@ -195,8 +195,11 @@ impl App {
         } else if self.fm.geom.is_some() {
             self.fm_geom_input(ui, rect, jangkau, &p);
         }
-        if !fm_alat && !alat {
-            self.gis_hover(ui, &resp, rect, jangkau, &p);
+        if !fm_alat && !alat && self.flt.gambar.is_none() && self.georef.pick.is_none() && !self.st.ambil {
+            self.hv_menu(&resp, rect, jangkau);
+            if !self.hv_hover(&resp, rect, jangkau, &p) {
+                self.gis_hover(ui, &resp, rect, jangkau, &p);
+            }
         }
         // Intip 3D Studio (kecil): tanpa kompas & batang skala
         if self.tab_vp != TabVp::Studio || self.ms.besar3 {

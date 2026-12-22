@@ -36,6 +36,8 @@ mod pref;
 mod ui_layout;
 mod ui_simpan;
 mod ui_slicing;
+mod ui_batal;
+mod ui_hover;
 mod ui_tabel;
 mod ui_tabel_bor;
 mod ui_viewport;
@@ -290,6 +292,11 @@ pub struct App {
     ly: ui_layout::StateLayout,
     /// jendela Slicing 2D / 3D
     sl: ui_slicing::StateSlicing,
+    /// Batal / Ulangi penghapusan objek lapangan
+    bt: oreworks::batal::Tumpukan,
+    bt_waktu: Option<std::time::Instant>,
+    /// hover & menu klik kanan 3D
+    hv: ui_hover::StateHover,
     /// preferensi per komputer (tema, aksen)
     pref: pref::Pref,
 }
@@ -380,6 +387,9 @@ impl App {
             kmt: Default::default(),
             ly: Default::default(),
             sl: Default::default(),
+            bt: Default::default(),
+            bt_waktu: None,
+            hv: Default::default(),
             pref,
         };
         if let Some(p) = awal {
@@ -423,6 +433,8 @@ impl App {
 
     fn pasang_project(&mut self, p: Project) {
         self.asal_sementara = None;
+        self.bt.kosongkan();
+        self.bt_waktu = None;
         self.on.clear();
         self.item.clear();
         let l = &p.lap;
@@ -996,6 +1008,7 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.bt_pintasan(&ctx);
         self.terima(frame);
         self.jadwalkan(&ctx);
         if self.perlu_pas && self.batas_tampil().is_some() && self.sibuk() == 0 {

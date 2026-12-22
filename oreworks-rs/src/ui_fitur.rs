@@ -738,6 +738,7 @@ impl App {
                         l.sort_unstable_by(|a, b| b.cmp(a));
                         self.fm.edit = None;
                         self.fm.geom = None;
+                        self.bt_catat(l.iter().filter_map(|&i| ff.get(i).map(|f| (i, oreworks::batal::Isi::Fitur(f.clone())))).collect());
                         self.fm_ubah(|j| {
                             let a = j["F"].as_array_mut().unwrap();
                             for i in &l {

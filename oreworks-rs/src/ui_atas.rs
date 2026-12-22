@@ -78,12 +78,22 @@ impl App {
         });
         ui.menu_button("Edit", |ui| {
             gelap(ui);
-            for t in ["Urungkan", "Ulangi", "Hapus objek terpilih"] {
-                ui.add_enabled(false, egui::Button::new(t)).on_disabled_hover_text("Pengeditan: tahap berikutnya");
+            let (nb, nu) = (self.bt.batal.len(), self.bt.ulang.len());
+            let ket = |l: Option<&oreworks::batal::Langkah>| l.map(|l| l.ket("")).unwrap_or_default();
+            if ui.add_enabled(nb > 0, egui::Button::new("Urungkan").shortcut_text("Ctrl+Z")).on_hover_text(format!("Kembalikan objek yang dihapus: {}", ket(self.bt.batal.last()))).on_disabled_hover_text("Belum ada penghapusan titik / bidang struktur, fitur atau pick-up").clicked() {
+                ui.close();
+                self.bt_batal();
+            }
+            if ui.add_enabled(nu > 0, egui::Button::new("Ulangi").shortcut_text("Ctrl+Y")).on_hover_text(format!("Hapus lagi: {}", ket(self.bt.ulang.last()))).clicked() {
+                ui.close();
+                self.bt_ulang();
             }
         });
         ui.menu_button("Tampilan", |ui| {
             gelap(ui);
+            ui.checkbox(&mut self.hv.bor, "Hover lubang bor & collar (Hole ID, kedalaman, kadar)");
+            ui.checkbox(&mut self.hv.sf, "Hover: lihat RL permukaan");
+            ui.separator();
             for (nm, k) in [("Plan", "plan"), ("Dari WSW", "wsw"), ("Dari ENE", "ene"), ("Sepanjang NNW", "nnw"), ("Oblik SSE", "sse")] {
                 if ui.button(nm).clicked() {
                     ui.close();
@@ -486,6 +496,19 @@ impl App {
             }
             seg(ui, &format!("VE {}×", self.kam.ve));
             seg(ui, &self.pesan.clone());
+            // tombol Batal muncul 12 s sesudah penghapusan (seperti status bar HTML)
+            if let Some(t) = self.bt_waktu {
+                if t.elapsed().as_secs_f32() < 12.0 && !self.bt.batal.is_empty() {
+                    ui.add_space(6.0);
+                    if ui.add(egui::Button::new(RichText::new("Batal (Ctrl+Z)").size(12.0).color(Color32::WHITE)).fill(Color32::from_rgb(0xc6, 0x28, 0x28))).on_hover_text("Batalkan penghapusan").clicked() {
+                        self.bt_batal();
+                    }
+                    ui.add_space(6.0);
+                    ui.ctx().request_repaint_after(std::time::Duration::from_secs(1));
+                } else {
+                    self.bt_waktu = None;
+                }
+            }
             if let Some(p) = &self.proj {
                 let tampil: usize = self.item.iter().filter(|(k, _)| self.tampil(**k)).map(|(_, i)| i.segitiga).sum();
                 seg(ui, &format!("{} fitur pemetaan · {} titik struktur", p.lap.pemetaan.fitur.len(), p.lap.titik_struktur.len()));
