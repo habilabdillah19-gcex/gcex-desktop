@@ -12,6 +12,7 @@ pub enum Tab {
     Ls,
     Pr,
     Jn,
+    Env,
     Ut,
 }
 
@@ -41,6 +42,13 @@ pub struct StateAnalisis {
     /// lapisan 3D (`L.jun`, `L.ut`) dan datanya untuk renderer
     pub l_jun: bool,
     pub l_ut: bool,
+    pub l_env: bool,
+    pub op_env: f32,
+    pub env: an::ParamEnv,
+    pub env_auto: bool,
+    sig_env: u64,
+    paksa_env: bool,
+    env_ket: String,
     pub lapis: std::sync::Arc<an::Lapis>,
     pub ut: an::ParamUt,
     pub ut_gc: bool,
@@ -79,6 +87,13 @@ impl Default for StateAnalisis {
             n_wf: 0,
             l_jun: false,
             l_ut: false,
+            l_env: false,
+            op_env: 1.0,
+            env: Default::default(),
+            env_auto: true,
+            sig_env: 0,
+            paksa_env: false,
+            env_ket: String::new(),
             lapis: Default::default(),
             ut: Default::default(),
             ut_gc: true,
@@ -227,7 +242,10 @@ impl App {
             dasar.len()
         );
         self.an.versi += 1;
-        self.an.lapis = std::sync::Arc::new(an::Lapis { jun: jn, ut: (up, ui_), sig: self.an.versi });
+        let l0 = self.an.lapis.clone();
+        self.an.lapis = std::sync::Arc::new(an::Lapis { jun: jn, ut: (up, ui_), sig: self.an.versi, env: l0.env.clone(), sig_env: l0.sig_env, op_env: self.an.op_env });
+        self.an.sig_env = 0;
+        self.an_env_jika_perlu(&hs, &ic);
         self.an.n_lubang = hs.len();
         self.an.n_wf = wf.len();
         self.an.n_geo = ng;
@@ -236,6 +254,36 @@ impl App {
             self.an.dom.clear();
         }
         self.an.og = og;
+    }
+
+    /// `envRun`: hanya bila lapisan Envelope menyala / tab Envelope terbuka; otomatis (`eauto`) atau diminta
+    fn an_env_jika_perlu(&mut self, hs: &[an::LubangA], ic: &[(String, Vec<Icp>)]) {
+        let a = &mut self.an;
+        if !(a.l_env || (a.buka && a.tab == Tab::Env)) && !a.paksa_env {
+            return;
+        }
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (a.versi, a.env.gt.to_bits(), a.env.grid.to_bits(), a.env.jangkau.to_bits(), a.env.min.to_bits()).hash(&mut h);
+        let s = h.finish() | 1;
+        if !a.paksa_env && (s == a.sig_env || (!a.env_auto && a.sig_env != 0)) {
+            return;
+        }
+        a.paksa_env = false;
+        a.sig_env = s;
+        let e = an::env_run(hs, ic, &a.env);
+        a.env_ket = if e.is_empty() { "tidak ada domain dengan cukup intercept".into() } else { e.iter().map(|x| format!("{} {}", x.dom, x.n)).collect::<Vec<_>>().join(", ") + " intercept" };
+        let l0 = a.lapis.clone();
+        a.lapis = std::sync::Arc::new(an::Lapis { jun: l0.jun.clone(), ut: l0.ut.clone(), sig: l0.sig, env: std::sync::Arc::new(e), sig_env: s, op_env: a.op_env });
+    }
+
+    /// envelope dihitung ulang (tombol / parameter berubah) tanpa menghitung ulang intercept
+    fn an_env_ulang(&mut self) {
+        let Some(p) = &self.proj else { return };
+        let dson = |i: usize| self.on_(Kunci::Dataset(i));
+        let hs: Vec<an::LubangA> = oreworks::ekspor::lubang_aktif(p, &dson).iter().map(|(h, _)| an::LubangA::dari(h, h.au.clone())).collect();
+        let ic = self.an.ic.clone();
+        self.an_env_jika_perlu(&hs, &ic);
     }
 
     fn an_tulis_csv(&mut self) {
@@ -250,7 +298,18 @@ impl App {
         if self.an.buka || self.an.l_jun || self.an.l_ut {
             self.an_hitung(false);
         }
-        for (k, v) in [(0u8, self.an.l_jun), (1, self.an.l_ut)] {
+        if self.an.l_env || (self.an.buka && self.an.tab == Tab::Env) {
+            let s0 = self.an.sig_env;
+            if s0 == 0 || self.an.paksa_env || self.an.lapis.op_env != self.an.op_env {
+                if self.an.lapis.op_env != self.an.op_env && s0 != 0 && !self.an.paksa_env {
+                    let l0 = self.an.lapis.clone();
+                    self.an.lapis = std::sync::Arc::new(an::Lapis { op_env: self.an.op_env, ..(*l0).clone() });
+                } else {
+                    self.an_env_ulang();
+                }
+            }
+        }
+        for (k, v) in [(0u8, self.an.l_jun), (1, self.an.l_ut), (2, self.an.l_env)] {
             if self.on.get(&Kunci::Analisis(k)).copied() != Some(v) {
                 self.on.insert(Kunci::Analisis(k), v);
                 self.kotor = true;
@@ -279,24 +338,31 @@ impl App {
                 g
             })
             .unwrap_or_default();
+        let origin = self.proj.as_ref().map(|p| p.origin).unwrap_or_default();
         egui::Window::new("Analisis").open(&mut buka).resizable(true).default_width(860.0).default_height(560.0).show(ctx, |ui| {
             let a = &mut self.an;
             ui.horizontal_wrapped(|ui| {
-                for (t, nm) in [(Tab::Dom, "Domain"), (Tab::Sum, "Ringkasan"), (Tab::Ls, "Long section"), (Tab::Pr, "Profil strike"), (Tab::Jn, "Pertemuan vein"), (Tab::Ut, "Belum teruji")] {
+                for (t, nm) in [(Tab::Dom, "Domain"), (Tab::Sum, "Ringkasan"), (Tab::Ls, "Long section"), (Tab::Pr, "Profil strike"), (Tab::Jn, "Pertemuan vein"), (Tab::Env, "Envelope"), (Tab::Ut, "Belum teruji")] {
                     ui.selectable_value(&mut a.tab, t, nm);
                 }
-                for nm in ["Profil vertikal", "Envelope", "⚙ Interpretasi struktur", "⚑ Potensi terbuka", "★ Peta level"] {
+                for nm in ["Profil vertikal", "⚙ Interpretasi struktur", "⚑ Potensi terbuka", "★ Peta level"] {
                     ui.add_enabled(false, egui::Button::new(nm).frame(false)).on_disabled_hover_text("Tahap 5g berikutnya");
                 }
             });
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("Lapisan 3D:").small().color(crate::tema::REDUP));
+                ui.checkbox(&mut a.l_env, "Envelope");
+                if a.l_env {
+                    ui.add(egui::Slider::new(&mut a.op_env, 0.1..=1.0).show_value(false)).on_hover_text("Opasitas envelope");
+                }
                 ui.checkbox(&mut a.l_jun, format!("Pertemuan ≥ 2 vein ({} zona, warna ∝ GT)", a.lapis.jun.len()));
                 ui.checkbox(&mut a.l_ut, format!("Zona belum teruji GC (dasar GC → RL {}, {} bin)", ogf(a.ut.rlt, 3), a.n_ut));
             });
             ui.separator();
             if a.tab == Tab::Ut {
                 panel_ut(ui, a, &mut ulang);
+            } else if a.tab == Tab::Env {
+                panel_env(ui, a, origin);
             } else if a.tab != Tab::Dom {
                 ui.horizontal_wrapped(|ui| {
                     ui.label("Domain");
@@ -324,6 +390,7 @@ impl App {
             match a.tab {
                 Tab::Dom => panel_domain(ui, a, &gcols, &mut ulang),
                 Tab::Sum => tabel_ringkasan(ui, a),
+                Tab::Env => {}
                 Tab::Ls | Tab::Pr | Tab::Jn | Tab::Ut => {
                     let sz = ui.available_size();
                     let (r, resp) = ui.allocate_exact_size(egui::vec2(sz.x.max(820.0), sz.y.max(440.0)), egui::Sense::hover());
@@ -667,4 +734,52 @@ fn grafik_ut(p: &egui::Painter, r: Rect, a: &StateAnalisis, pts: &mut Pts) {
     teks(p, Pos2::new(b.left() + 6.0, b.top() + 14.0), &format!("Titik oranye = dasar (EOH) lubang GC · garis = {st} dasar GC per bin {} m (≥ {} lubang) · kuning = zona belum teruji sampai RL {} (garis merah)", ogf(u.bw, 3), u.mn, ogf(u.rlt, 3)), NAVY);
     let rl = y(u.rlt);
     p.extend(egui::Shape::dashed_line(&[Pos2::new(b.left(), rl), Pos2::new(b.right(), rl)], Stroke::new(1.0, Color32::from_rgb(0xc6, 0x28, 0x28)), 6.0, 4.0));
+}
+
+fn panel_env(ui: &mut egui::Ui, a: &mut StateAnalisis, origin: [f64; 3]) {
+    ui.horizontal_wrapped(|ui| {
+        ui.label(RichText::new("Envelope adaptif").strong());
+        ui.label(RichText::new("(RBF linear dari intercept per domain: bidang tengah ± ½ tebal sebenarnya)").small().color(crate::tema::REDUP));
+    });
+    let e0 = a.env.clone();
+    ui.horizontal_wrapped(|ui| {
+        ui.label("GT min");
+        ui.add(egui::DragValue::new(&mut a.env.gt).speed(0.05).range(0.0..=1e6));
+        ui.label("g/t·m · grid");
+        ui.add(egui::DragValue::new(&mut a.env.grid).speed(0.5).range(1.0..=1000.0).suffix(" m"));
+        ui.label("· jangkauan");
+        ui.add(egui::DragValue::new(&mut a.env.jangkau).speed(1.0).range(1.0..=10000.0).suffix(" m"));
+        ui.label("· min intercept");
+        ui.add(egui::DragValue::new(&mut a.env.min).speed(1.0).range(4.0..=10000.0));
+    });
+    ui.horizontal(|ui| {
+        ui.checkbox(&mut a.env_auto, "Hitung ulang envelope saat data berubah");
+        if ui.button("Hitung envelope sekarang").clicked() {
+            a.paksa_env = true;
+        }
+    });
+    if a.env != e0 && a.env_auto {
+        a.paksa_env = true;
+    }
+    ui.label(RichText::new(format!("Envelope GT ≥ {} g/t·m · {} domain (adaptif) · {}", ogf(a.env.gt, 3), a.lapis.env.len(), a.env_ket)).small().color(crate::tema::REDUP));
+    ui.separator();
+    let rows = an::tabel_env(&a.lapis.env, origin);
+    egui::Grid::new("tenv").striped(true).num_columns(8).spacing([14.0, 4.0]).show(ui, |ui| {
+        for h in ["Domain", "Titik lembar", "Segitiga", "Au min", "Au median", "Au maks", "RL min", "RL maks"] {
+            ui.label(RichText::new(h).strong());
+        }
+        ui.end_row();
+        for (d, nv, nt, v) in &rows {
+            ui.label(d);
+            ui.label(nv.to_string());
+            ui.label(nt.to_string());
+            for (k, x) in v.iter().enumerate() {
+                ui.label(ogf(*x, if k >= 3 { 0 } else { 2 }));
+            }
+            ui.end_row();
+        }
+    });
+    if rows.is_empty() {
+        ui.label(RichText::new("Belum ada envelope. Klik \"Hitung envelope sekarang\".").small().color(crate::tema::REDUP));
+    }
 }

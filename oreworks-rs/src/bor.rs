@@ -355,7 +355,7 @@ fn cum_of(pts: &[Titik]) -> Vec<f64> {
 }
 
 /// `Math.hypot` tiga argumen (V8: diskalakan dengan nilai terbesar, jumlah Kahan).
-pub(crate) fn hypot3(a: f64, b: f64, c: f64) -> f64 {
+pub fn hypot3(a: f64, b: f64, c: f64) -> f64 {
     let (a, b, c) = (a.abs(), b.abs(), c.abs());
     let m = a.max(b).max(c);
     if m == 0.0 {
@@ -363,6 +363,24 @@ pub(crate) fn hypot3(a: f64, b: f64, c: f64) -> f64 {
     }
     let (mut sum, mut comp) = (0.0f64, 0.0f64);
     for x in [a, b, c] {
+        let r = x / m;
+        let s = r * r - comp;
+        let p = sum + s;
+        comp = (p - sum) - s;
+        sum = p;
+    }
+    sum.sqrt() * m
+}
+
+/// `Math.hypot` dua argumen (V8)
+pub fn hypot2(a: f64, b: f64) -> f64 {
+    let (a, b) = (a.abs(), b.abs());
+    let m = a.max(b);
+    if m == 0.0 {
+        return 0.0;
+    }
+    let (mut sum, mut comp) = (0.0f64, 0.0f64);
+    for x in [a, b] {
         let r = x / m;
         let s = r * r - comp;
         let p = sum + s;

@@ -29,10 +29,7 @@ impl LubangA {
     }
 }
 
-/// `Math.hypot` tiga argumen
-pub fn hypot3(a: f64, b: f64, c: f64) -> f64 {
-    (a * a + b * b + c * c).sqrt()
-}
+pub use crate::bor::{hypot2, hypot3};
 
 /// Wireframe domain (verteks absolut) + indeks grid (`wfIndex`).
 pub struct WfDom {
@@ -682,7 +679,11 @@ pub struct Lapis {
     pub jun: Vec<Jun>,
     /// verteks absolut + indeks lembar belum teruji
     pub ut: (Vec<[f64; 3]>, Vec<u32>),
+    pub env: std::sync::Arc<Vec<Env>>,
     pub sig: u64,
+    pub sig_env: u64,
+    /// opasitas envelope (slider lapisan)
+    pub op_env: f32,
 }
 
 /// mesh titik pertemuan ≥ 2 vein (ukuran 7 px, warna ∝ GT)
@@ -709,4 +710,362 @@ pub fn mesh_ut(l: &Lapis, origin: [f64; 3]) -> crate::scene::MeshCpu {
     m.i = l.ut.1.clone();
     m.hitung_batas();
     m
+}
+
+/// `rbfFit`: RBF linear (φ = r) + polinom derajat 1, beberapa ruas kanan sekaligus (Gauss-Jordan, pivot parsial)
+pub fn rbf_fit(x: &[f64], y: &[f64], r: &[&[f64]], lam: f64) -> Vec<Vec<f64>> {
+    let n = x.len();
+    let nn = n + 3;
+    let w = nn + r.len();
+    let mut a: Vec<Vec<f64>> = vec![vec![0.0; w]; nn];
+    for i in 0..n {
+        for j in 0..n {
+            a[i][j] = hypot2(x[i] - x[j], y[i] - y[j]) + if i == j { lam } else { 0.0 };
+        }
+        a[i][n] = 1.0;
+        a[i][n + 1] = x[i];
+        a[i][n + 2] = y[i];
+        a[n][i] = 1.0;
+        a[n + 1][i] = x[i];
+        a[n + 2][i] = y[i];
+        for (k, v) in r.iter().enumerate() {
+            a[i][nn + k] = v[i];
+        }
+    }
+    for c in 0..nn {
+        let mut p = c;
+        for rr in c + 1..nn {
+            if a[rr][c].abs() > a[p][c].abs() {
+                p = rr;
+            }
+        }
+        if a[p][c].abs() < 1e-12 {
+            continue;
+        }
+        a.swap(c, p);
+        for rr in 0..nn {
+            if rr == c {
+                continue;
+            }
+            let f = a[rr][c] / a[c][c];
+            if f == 0.0 || f.is_nan() {
+                continue;
+            }
+            for k in c..w {
+                a[rr][k] -= f * a[c][k];
+            }
+        }
+    }
+    (0..r.len()).map(|k| (0..nn).map(|i| if a[i][i].abs() < 1e-12 { 0.0 } else { a[i][nn + k] / a[i][i] }).collect()).collect()
+}
+
+/// `rbfEv`
+pub fn rbf_ev(w: &[f64], xs: &[f64], ys: &[f64], x: f64, y: f64) -> f64 {
+    let n = xs.len();
+    let mut s = w[n] + w[n + 1] * x + w[n + 2] * y;
+    for i in 0..n {
+        s += w[i] * hypot2(x - xs[i], y - ys[i]);
+    }
+    s
+}
+
+/// Parameter envelope (`egt`, `egr`, `erg`, `emn`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ParamEnv {
+    pub gt: f64,
+    pub grid: f64,
+    pub jangkau: f64,
+    pub min: f64,
+}
+
+impl Default for ParamEnv {
+    fn default() -> Self {
+        ParamEnv { gt: 0.6, grid: 4.0, jangkau: 50.0, min: 8.0 }
+    }
+}
+
+/// Lembar envelope satu domain (`D.env[dom]`): posisi desimeter relatif origin, segitiga, kadar per verteks.
+#[derive(Clone, Debug, Default)]
+pub struct Env {
+    pub dom: String,
+    pub p: Vec<f64>,
+    pub t: Vec<u32>,
+    pub au: Vec<f64>,
+    pub n: usize,
+}
+
+/// `envRun`: envelope adaptif per domain — bidang tengah RBF ± ½ tebal sebenarnya, dibatasi GT ≥ cut-off dan
+/// jangkauan dari intercept, tepi tertutup membulat (lensa).
+pub fn env_run(holes: &[LubangA], ic: &[(String, Vec<Icp>)], pe: &ParamEnv) -> Vec<Env> {
+    let idx: HashMap<&str, &LubangA> = holes.iter().map(|h| (h.id.as_str(), h)).collect();
+    let gtm = pe.gt;
+    let gr = (if pe.grid != 0.0 && !pe.grid.is_nan() { pe.grid } else { 4.0 }).max(1.0);
+    let rg = if pe.jangkau != 0.0 && !pe.jangkau.is_nan() { pe.jangkau } else { 30.0 };
+    let mn = (if pe.min != 0.0 && !pe.min.is_nan() { pe.min } else { 8.0 }).max(4.0);
+    struct Q {
+        m: [f64; 3],
+        u: [f64; 3],
+        l: f64,
+        au: f64,
+    }
+    let mut urut: Vec<(String, Vec<Q>)> = Vec::new();
+    for (id, list) in ic {
+        let Some(h) = idx.get(id.as_str()).copied() else { continue };
+        let p = &h.p;
+        let cum = h.cum();
+        for x in list {
+            let mut k = 1;
+            let md = (x.f + x.t) / 2.0;
+            while k < cum.len() - 1 && cum[k] < md {
+                k += 1;
+            }
+            let den = cum[k] - cum[k - 1];
+            let t = (md - cum[k - 1]) / if den == 0.0 { 1.0 } else { den };
+            let (a, b) = (p[k - 1], p[k]);
+            let dl0 = hypot3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+            let dl = if dl0 == 0.0 { 1.0 } else { dl0 };
+            let (g, ln) = tertimbang(h, &cum, x.f, x.t);
+            let q = Q { m: [0, 1, 2].map(|j| (a[j] + (b[j] - a[j]) * t) / 10.0), u: [0, 1, 2].map(|j| (b[j] - a[j]) / dl), l: x.t - x.f, au: if ln != 0.0 { g / ln } else { 0.0 } };
+            match urut.iter_mut().find(|e| e.0 == x.d) {
+                Some(e) => e.1.push(q),
+                None => urut.push((x.d.clone(), vec![q])),
+            }
+        }
+    }
+    let dot = |a: &[f64; 3], b: &[f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let mut out = Vec::new();
+    for (dom, ii) in &urut {
+        if (ii.len() as f64) < mn {
+            continue;
+        }
+        let mut c = [0.0; 3];
+        for q in ii {
+            for j in 0..3 {
+                c[j] += q.m[j];
+            }
+        }
+        for v in c.iter_mut() {
+            *v /= ii.len() as f64;
+        }
+        let mut c3 = [[0.0; 3]; 3];
+        for q in ii {
+            let d = [q.m[0] - c[0], q.m[1] - c[1], q.m[2] - c[2]];
+            for i in 0..3 {
+                for j in 0..3 {
+                    c3[i][j] += d[i] * d[j];
+                }
+            }
+        }
+        let (val, vec) = crate::struktur::eig3(c3);
+        let mnv = val.iter().cloned().fold(f64::INFINITY, f64::min);
+        let n = vec[val.iter().position(|&v| v == mnv).unwrap_or(0)];
+        let mut es = [-n[1], n[0], 0.0];
+        let ns = hypot2(es[0], es[1]);
+        es = if ns < 1e-6 { [1.0, 0.0, 0.0] } else { [es[0] / ns, es[1] / ns, 0.0] };
+        let ed = [n[1] * es[2] - n[2] * es[1], n[2] * es[0] - n[0] * es[2], n[0] * es[1] - n[1] * es[0]];
+        let (mut xs, mut ys, mut ws, mut ts, mut as_) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for q in ii {
+            let d = [q.m[0] - c[0], q.m[1] - c[1], q.m[2] - c[2]];
+            xs.push(dot(&d, &es));
+            ys.push(dot(&d, &ed));
+            ws.push(dot(&d, &n));
+            ts.push(q.l * dot(&q.u, &n).abs().max(0.15));
+            as_.push(q.au);
+        }
+        let w = rbf_fit(&xs, &ys, &[&ws, &ts, &as_], 0.5);
+        let (ww_, wt, wa) = (&w[0], &w[1], &w[2]);
+        let mm = |v: &[f64]| v.iter().cloned().fold([f64::INFINITY, f64::NEG_INFINITY], |m, x| [m[0].min(x), m[1].max(x)]);
+        let (bx, by) = (mm(&xs), mm(&ys));
+        let (x0, x1, y0, y1) = (bx[0] - rg - gr, bx[1] + rg + gr, by[0] - rg - gr, by[1] + rg + gr);
+        let nx = ((x1 - x0) / gr).ceil() as usize + 1;
+        let ny = ((y1 - y0) / gr).ceil() as usize + 1;
+        if nx * ny > 250000 {
+            continue;
+        }
+        let nn = nx * ny;
+        let (mut f, mut tt, mut aa, mut wv) = (vec![0.0; nn], vec![0.0; nn], vec![0.0; nn], vec![0.0; nn]);
+        for j in 0..ny {
+            for i in 0..nx {
+                let (x, y, id) = (x0 + i as f64 * gr, y0 + j as f64 * gr, j * nx + i);
+                let mut dm = 1e18f64;
+                for k in 0..xs.len() {
+                    let dd = (x - xs[k]).powi(2) + (y - ys[k]).powi(2);
+                    if dd < dm {
+                        dm = dd;
+                    }
+                }
+                let fr = 1.0 - dm.sqrt() / rg;
+                if fr <= -(0.5 + 2.0 * gr / rg) {
+                    f[id] = fr;
+                    continue;
+                }
+                let t = rbf_ev(wt, &xs, &ys, x, y).max(0.1);
+                let a = rbf_ev(wa, &xs, &ys, x, y).max(0.0);
+                tt[id] = t;
+                aa[id] = a;
+                wv[id] = rbf_ev(ww_, &xs, &ys, x, y);
+                f[id] = (if gtm > 0.0 { a * t / gtm - 1.0 } else { 1.0 }).min(fr);
+            }
+        }
+        let s2 = std::f64::consts::SQRT_2;
+        let nb: [(i64, i64, f64); 4] = [(1, 0, gr), (0, 1, gr), (1, 1, gr * s2), (-1, 1, gr * s2)];
+        let mut di = vec![1e18f64; nn];
+        let (nxi, nyi) = (nx as i64, ny as i64);
+        for j in 0..nyi {
+            for i in 0..nxi {
+                let id = (j * nxi + i) as usize;
+                if f[id] <= 0.0 {
+                    continue;
+                }
+                for &(dx, dy, dl) in &nb {
+                    for sg in [1i64, -1] {
+                        let (ii2, jj) = (i + dx * sg, j + dy * sg);
+                        if ii2 < 0 || jj < 0 || ii2 >= nxi || jj >= nyi {
+                            continue;
+                        }
+                        let f2 = f[(jj * nxi + ii2) as usize];
+                        if f2 <= 0.0 {
+                            let r = f[id] / (f[id] - f2);
+                            if r * dl < di[id] {
+                                di[id] = r * dl;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for pass in 0..2 {
+            for q in 0..nn {
+                let id = if pass == 1 { nn - 1 - q } else { q };
+                let (i, j) = ((id % nx) as i64, (id / nx) as i64);
+                if f[id] <= 0.0 {
+                    continue;
+                }
+                for &(dx, dy, dl) in &nb {
+                    for sg in [1i64, -1] {
+                        let (ii2, jj) = (i + dx * sg, j + dy * sg);
+                        if ii2 < 0 || jj < 0 || ii2 >= nxi || jj >= nyi {
+                            continue;
+                        }
+                        let k2 = (jj * nxi + ii2) as usize;
+                        if f[k2] > 0.0 && di[k2] + dl < di[id] {
+                            di[id] = di[k2] + dl;
+                        }
+                    }
+                }
+            }
+        }
+        let wt_ = (2.0 * gr).max(rg / 4.0);
+        let prof = |d: f64| {
+            let u = (d / wt_).min(1.0);
+            (1.0 - (1.0 - u) * (1.0 - u)).max(0.0).sqrt()
+        };
+        let mut pos: Vec<f64> = Vec::new();
+        let mut au: Vec<f64> = Vec::new();
+        let mut tri: Vec<u32> = Vec::new();
+        let mut vn: Vec<i64> = vec![-1; nn];
+        let mut ve: HashMap<(usize, usize), u32> = HashMap::new();
+        let titik = |pos: &mut Vec<f64>, au: &mut Vec<f64>, x: f64, y: f64, w: f64, t: f64, a: f64| -> u32 {
+            let b = [c[0] + es[0] * x + ed[0] * y, c[1] + es[1] * x + ed[1] * y, c[2] + es[2] * x + ed[2] * y];
+            let r0 = (pos.len() / 3) as u32;
+            let os: &[f64] = if t > 0.0 { &[w + t / 2.0, w - t / 2.0] } else { &[w] };
+            for o in os {
+                pos.extend([(b[0] + n[0] * o) * 10.0, (b[1] + n[1] * o) * 10.0, (b[2] + n[2] * o) * 10.0]);
+                au.push(crate::komposit::to_fixed_s(a, 3).parse().unwrap_or(a));
+            }
+            r0
+        };
+        for j in 0..ny - 1 {
+            for i in 0..nx - 1 {
+                let p00 = j * nx + i;
+                let (p10, p01) = (p00 + 1, p00 + nx);
+                let p11 = p01 + 1;
+                for t3 in [[p00, p10, p11], [p00, p11, p01]] {
+                    if t3.iter().all(|&v| f[v] <= 0.0) {
+                        continue;
+                    }
+                    // (simpul?, indeks simpul / tepi p, q)
+                    let mut poly: Vec<(bool, usize, usize)> = Vec::new();
+                    for k in 0..3 {
+                        let (p, q) = (t3[k], t3[(k + 1) % 3]);
+                        if f[p] > 0.0 {
+                            poly.push((true, p, 0));
+                        }
+                        if (f[p] > 0.0) != (f[q] > 0.0) {
+                            poly.push((false, p, q));
+                        }
+                    }
+                    if poly.len() < 3 {
+                        continue;
+                    }
+                    // (top, batas?, simpul)
+                    let mut vv: Vec<(u32, bool, usize)> = Vec::new();
+                    for &(nd, p, q) in &poly {
+                        if nd {
+                            if vn[p] < 0 {
+                                let (ii2, jj) = (p % nx, p / nx);
+                                vn[p] = titik(&mut pos, &mut au, x0 + ii2 as f64 * gr, y0 + jj as f64 * gr, wv[p], tt[p] * prof(di[p]), aa[p]) as i64;
+                            }
+                            vv.push((vn[p] as u32, false, p));
+                        } else {
+                            let key = (p.min(q), p.max(q));
+                            let v = match ve.get(&key) {
+                                Some(&v) => v,
+                                None => {
+                                    let (fp, fq) = (f[p], f[q]);
+                                    let r = fp / (fp - fq);
+                                    let (ip, jp, iq, jq) = ((p % nx) as f64, (p / nx) as f64, (q % nx) as f64, (q / nx) as f64);
+                                    let x = x0 + (ip + (iq - ip) * r) * gr;
+                                    let y = y0 + (jp + (jq - jp) * r) * gr;
+                                    let v = titik(&mut pos, &mut au, x, y, wv[p] * (1.0 - r) + wv[q] * r, 0.0, aa[if fp > 0.0 { p } else { q }]);
+                                    ve.insert(key, v);
+                                    v
+                                }
+                            };
+                            vv.push((v, true, 0));
+                        }
+                    }
+                    let bot = |o: &(u32, bool, usize)| if o.1 { o.0 } else if tt[o.2] * prof(di[o.2]) > 0.0 { o.0 + 1 } else { o.0 };
+                    for k in 1..vv.len() - 1 {
+                        tri.extend([vv[0].0, vv[k].0, vv[k + 1].0]);
+                        tri.extend([bot(&vv[0]), bot(&vv[k + 1]), bot(&vv[k])]);
+                    }
+                }
+            }
+        }
+        if !tri.is_empty() {
+            out.push(Env { dom: dom.clone(), p: pos, t: tri, au, n: ii.len() });
+        }
+    }
+    out
+}
+
+/// mesh envelope (warna kadar `UCOL`, opasitas dari slider)
+pub fn mesh_env(l: &Lapis) -> Vec<crate::scene::MeshCpu> {
+    use crate::scene::{MeshCpu, Topologi, Vertex};
+    l.env
+        .iter()
+        .map(|e| {
+            let mut m = MeshCpu::baru(Topologi::Segitiga, l.op_env < 1.0);
+            for (k, a) in e.au.iter().enumerate() {
+                let c = crate::warna::col_r(a.max(0.1), 0.1, 3.0);
+                m.v.push(Vertex { pos: [(e.p[k * 3] / 10.0) as f32, (e.p[k * 3 + 1] / 10.0) as f32, (e.p[k * 3 + 2] / 10.0) as f32], col: [c[0], c[1], c[2], l.op_env] });
+            }
+            m.i = e.t.clone();
+            m.hitung_batas();
+            m
+        })
+        .collect()
+}
+
+/// tabel tab Envelope: (domain, titik lembar, segitiga, kadar min, median, maks, RL min, RL maks)
+pub fn tabel_env(env: &[Env], origin: [f64; 3]) -> Vec<(String, usize, usize, [f64; 5])> {
+    env.iter()
+        .map(|e| {
+            let z: Vec<f64> = e.p.chunks(3).map(|q| q[2] / 10.0 + origin[2]).collect();
+            let mm = |v: &[f64]| v.iter().cloned().fold([f64::INFINITY, f64::NEG_INFINITY], |m, x| [m[0].min(x), m[1].max(x)]);
+            let (a, zz) = (mm(&e.au), mm(&z));
+            (e.dom.clone(), e.au.len(), e.t.len() / 3, [a[0], med(&e.au), a[1], zz[0], zz[1]])
+        })
+        .collect()
 }

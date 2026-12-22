@@ -60,7 +60,7 @@ pub enum Kunci {
     GeoV(usize),
     /// semua titik struktur lapangan (satu objek)
     Stp,
-    /// lapisan Analisis: 0 = pertemuan ≥ 2 vein, 1 = zona belum teruji GC
+    /// lapisan Analisis: 0 = pertemuan ≥ 2 vein, 1 = zona belum teruji GC, 2 = envelope
     Analisis(u8),
 }
 
@@ -541,6 +541,7 @@ impl App {
                 kx.st_lab.hash(&mut h);
                 p.lap.struktur.get(i).map(|s| s.json().to_string()).hash(&mut h);
             }
+            Kunci::Analisis(2) => (kx.an.sig_env, kx.an.op_env.to_bits()).hash(&mut h),
             Kunci::Analisis(_) => kx.an.sig.hash(&mut h),
             Kunci::Stp => {
                 kx.stp.tanda().hash(&mut h);
@@ -921,6 +922,7 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
         }
         Kunci::Stp => dari(sl::mesh_stp(&p.lap.titik_struktur, &kx.stp, o)),
         Kunci::Analisis(0) => Hasil { mesh: vec![oreworks::analisis::mesh_jun(&kx.an)], info: format!("{} zona pertemuan", kx.an.jun.len()), ..Default::default() },
+        Kunci::Analisis(2) => Hasil { mesh: oreworks::analisis::mesh_env(&kx.an), info: format!("{} domain", kx.an.env.len()), ..Default::default() },
         Kunci::Analisis(_) => Hasil { mesh: vec![oreworks::analisis::mesh_ut(&kx.an, o)], info: format!("{} segitiga", kx.an.ut.1.len() / 3), ..Default::default() },
     })
 }

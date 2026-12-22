@@ -194,3 +194,33 @@ fn pertemuan_dan_belum_teruji_seperti_html() {
     let (pos25, _, _) = ut_lembar(&dasar, &ParamUt { stat: "p25".into(), ..u });
     assert_eq!(pos25.len() * 3, r["ut25"].as_u64().unwrap() as usize);
 }
+
+#[test]
+fn envelope_seperti_html() {
+    let p = Project::buka(&project()).unwrap();
+    let (ic, _, hs) = hitung(&p);
+    let r: J = serde_json::from_str(&std::fs::read_to_string("tests/analisis_acuan.json").unwrap()).unwrap();
+    let e = env_run(&hs, &ic, &ParamEnv::default());
+    let re = r["env"].as_array().unwrap();
+    assert_eq!(e.len(), re.len());
+    for (a, b) in e.iter().zip(re) {
+        assert_eq!(a.dom, b["dom"].as_str().unwrap());
+        assert_eq!(a.t, b["t"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap() as u32).collect::<Vec<_>>());
+        let bp = b["p"].as_array().unwrap();
+        assert_eq!(a.p.len(), bp.len());
+        for (x, y) in a.p.iter().zip(bp) {
+            assert!((x - y.as_f64().unwrap()).abs() < 1e-6, "{x} vs {y}");
+        }
+        for (x, y) in a.au.iter().zip(b["au"].as_array().unwrap()) {
+            assert!((x - y.as_f64().unwrap()).abs() < 1e-9);
+        }
+    }
+    let e2 = env_run(&hs, &ic, &ParamEnv { gt: 2.0, grid: 3.0, jangkau: 30.0, min: 5.0 });
+    for (a, b) in e2.iter().zip(r["env2"].as_array().unwrap()) {
+        assert_eq!(a.p.len() as u64, b["np"].as_u64().unwrap(), "{}", a.dom);
+        assert_eq!(a.t.len() as u64, b["nt"].as_u64().unwrap());
+        let sp: f64 = a.p.iter().sum();
+        assert!((sp - b["sp"].as_f64().unwrap()).abs() < 1e-3 * sp.abs().max(1.0));
+    }
+}
+

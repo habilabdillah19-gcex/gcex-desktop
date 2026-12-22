@@ -283,7 +283,7 @@ impl App {
                         self.properti_orto(ui, o, i, &sf);
                     }
                     Kunci::Analisis(a) => {
-                        judul_objek(ui, if a == 0 { "Pertemuan ≥ 2 vein" } else { "Zona belum teruji GC" }, "Analisis");
+                        judul_objek(ui, ["Pertemuan ≥ 2 vein", "Zona belum teruji GC", "Envelope adaptif"][a.min(2) as usize], "Analisis");
                         seksi(ui, "Umum");
                         kv(ui, "Tampil", &tampil);
                         kv(ui, "Status", &bangun);
