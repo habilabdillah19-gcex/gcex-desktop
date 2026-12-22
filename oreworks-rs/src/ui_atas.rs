@@ -322,15 +322,30 @@ impl App {
             }
         });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            egui::Frame::new()
-                .fill(Color32::from_rgb(0x1f, 0x4e, 0x9a))
-                .corner_radius(4)
-                .inner_margin(egui::Margin::symmetric(8, 2))
-                .show(ui, |ui| {
-                    ui.label(RichText::new("ID · Bahasa Indonesia").color(Color32::WHITE).size(12.0));
+            let ix = crate::bahasa::indeks(&self.pref.bahasa);
+            let (_, nm, kd) = crate::bahasa::BAHASA[ix];
+            let mut pilih = None;
+            egui::Frame::new().fill(Color32::from_rgb(0x1f, 0x4e, 0x9a)).corner_radius(4).inner_margin(egui::Margin::symmetric(4, 0)).show(ui, |ui| {
+                ui.menu_button(RichText::new(format!("{kd} · {nm}")).color(Color32::WHITE).size(12.0), |ui| {
+                    ui.visuals_mut().override_text_color = Some(tema::teks());
+                    for (i, (k, nm, kd)) in crate::bahasa::BAHASA.iter().enumerate() {
+                        if ui.radio(i == ix, format!("{kd} · {nm}")).clicked() {
+                            pilih = Some(*k);
+                            ui.close();
+                        }
+                    }
+                    ui.separator();
+                    ui.label(RichText::new("Tabel data, kanvas & berkas ekspor tidak diterjemahkan.").small().color(tema::redup()));
                 })
                 .response
-                .on_hover_text("Bahasa lain: tahap berikutnya");
+                .on_hover_text("Bahasa antarmuka");
+            });
+            if let Some(k) = pilih {
+                self.pref.bahasa = k.into();
+                crate::bahasa::pasang(k);
+                self.pref.simpan();
+                self.kotor = true;
+            }
         });
     }
 

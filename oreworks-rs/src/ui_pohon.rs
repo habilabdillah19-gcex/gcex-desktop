@@ -45,7 +45,7 @@ pub fn kepala_panel(ui: &mut egui::Ui, judul: &str) {
     p.rect_filled(r, 0.0, tema::toolbar());
     p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::garis()));
     for dx in [0.0, 0.6] {
-        p.text(egui::pos2(r.left() + 8.0 + dx, r.center().y), egui::Align2::LEFT_CENTER, judul, egui::FontId::proportional(12.0), tema::teks());
+        p.text(egui::pos2(r.left() + 8.0 + dx, r.center().y), egui::Align2::LEFT_CENTER, crate::bahasa::t(judul), egui::FontId::proportional(12.0), tema::teks());
     }
 }
 
@@ -104,12 +104,12 @@ impl App {
         };
         tema::gambar(&p, Rect::from_center_size(egui::pos2(x + 7.0, r.center().y), egui::vec2(13.0, 13.0)), ik, warna_ikon);
         x += 19.0;
-        let gk = p.layout_no_wrap(ket.to_string(), egui::FontId::proportional(12.0), tema::redup());
+        let gk = p.layout_no_wrap(crate::bahasa::t(ket), egui::FontId::proportional(12.0), tema::redup());
         let xk = r.right() - 8.0 - gk.size().x;
         if !ket.is_empty() {
             p.galley(egui::pos2(xk, r.center().y - gk.size().y / 2.0), gk, tema::redup());
         }
-        let mut job = egui::text::LayoutJob::simple_singleline(nama.to_string(), egui::FontId::proportional(12.5), if redup { tema::redup() } else { tema::teks() });
+        let mut job = egui::text::LayoutJob::simple_singleline(crate::bahasa::t(nama), egui::FontId::proportional(12.5), if redup { tema::redup() } else { tema::teks() });
         job.wrap = egui::text::TextWrapping { max_width: (xk - 6.0 - x).max(10.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
         let g = ui.fonts_mut(|f| f.layout_job(job));
         p.galley(egui::pos2(x, r.center().y - g.size().y / 2.0), g, tema::teks());
@@ -185,7 +185,7 @@ impl App {
     }
 
     pub(crate) fn pohon(&mut self, ui: &mut egui::Ui) {
-        kepala_panel(ui, "PROJECT");
+        kepala_panel(ui, &crate::bahasa::t("Project").to_uppercase());
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             ui.add_space(6.0);

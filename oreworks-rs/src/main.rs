@@ -31,6 +31,7 @@ mod ui_fitur;
 mod ui_gis;
 mod ui_georef;
 mod ui_pohon;
+mod bahasa;
 mod pref;
 mod ui_layout;
 mod ui_simpan;
@@ -295,6 +296,7 @@ const LAPIS: [(&str, bool); 8] = [("bor", true), ("gc", true), ("pdh", true), ("
 impl App {
     fn new(cc: &eframe::CreationContext<'_>, awal: Option<PathBuf>) -> Self {
         let pref = pref::Pref::muat();
+        bahasa::pasang(&pref.bahasa);
         tema::pasang(&cc.egui_ctx, tema::tema_dari(&pref.tema), tema::aksen_dari(&pref.aksen));
         let (tx, rx) = channel();
         let r = cc.wgpu_render_state.as_ref().map(|rs| {

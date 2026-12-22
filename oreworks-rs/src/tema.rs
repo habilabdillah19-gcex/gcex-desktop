@@ -424,6 +424,7 @@ pub fn tombol_ikon(ui: &mut egui::Ui, ik: Ikon, tip: &str, bisa: bool, aktif: bo
 
 /// Tombol ikon + teks (Plan, WSW, Label, …).
 pub fn tombol_teks(ui: &mut egui::Ui, ik: Ikon, teks: &str, tip: &str, bisa: bool, aktif: bool) -> egui::Response {
+    let teks = &crate::bahasa::t(teks);
     let galley = ui.painter().layout_no_wrap(teks.to_string(), egui::FontId::proportional(12.5), self::teks());
     let lebar = 26.0 + galley.size().x;
     let (r, resp) = ui.allocate_exact_size(egui::vec2(lebar, 24.0), if bisa { egui::Sense::click() } else { egui::Sense::hover() });

@@ -1,4 +1,4 @@
-//! Preferensi per komputer (pengganti `localStorage` HTML: `ow.tema`, `ow.aksen`).
+//! Preferensi per komputer (pengganti `localStorage` HTML: `ow.tema`, `ow.aksen`, `ow.lang`).
 //! Berkas `pref.json` di %APPDATA%\OreWorks (Windows) / $XDG_CONFIG_HOME/oreworks / ~/.config/oreworks;
 //! `OW_PREF` = jalur berkas lain (uji).
 
@@ -9,11 +9,12 @@ use std::path::PathBuf;
 pub struct Pref {
     pub tema: String,
     pub aksen: String,
+    pub bahasa: String,
 }
 
 impl Default for Pref {
     fn default() -> Self {
-        Pref { tema: "terang".into(), aksen: "teal".into() }
+        Pref { tema: "terang".into(), aksen: "teal".into(), bahasa: "id".into() }
     }
 }
 
@@ -33,10 +34,10 @@ impl Pref {
     pub fn dari(j: &J) -> Pref {
         let d = Pref::default();
         let s = |k: &str, b: String| j.get(k).and_then(|v| v.as_str()).map(String::from).unwrap_or(b);
-        Pref { tema: s("tema", d.tema), aksen: s("aksen", d.aksen) }
+        Pref { tema: s("tema", d.tema), aksen: s("aksen", d.aksen), bahasa: s("bahasa", d.bahasa) }
     }
     pub fn json(&self) -> J {
-        json!({"tema": self.tema, "aksen": self.aksen})
+        json!({"tema": self.tema, "aksen": self.aksen, "bahasa": self.bahasa})
     }
     pub fn muat() -> Pref {
         jalur().map(|p| Pref::muat_dari(&p)).unwrap_or_default()
@@ -65,7 +66,7 @@ mod uji {
         let f = std::env::temp_dir().join(format!("ow_pref_{}.json", std::process::id()));
         let _ = std::fs::remove_file(&f);
         assert_eq!(Pref::muat_dari(&f), Pref::default());
-        let p = Pref { tema: "ringkas".into(), aksen: "biru".into() };
+        let p = Pref { tema: "ringkas".into(), aksen: "biru".into(), bahasa: "en".into() };
         p.simpan_ke(&f);
         assert_eq!(Pref::muat_dari(&f), p);
         std::fs::write(&f, "rusak").unwrap();

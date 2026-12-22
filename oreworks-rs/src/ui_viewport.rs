@@ -31,10 +31,10 @@ impl App {
             if aktif {
                 p.rect_filled(rt, 0.0, tema::kertas());
                 p.line_segment([rt.left_top(), rt.right_top()], Stroke::new(2.0, tema::aksen()));
-                p.text(rt.center() + egui::vec2(0.5, 0.0), egui::Align2::CENTER_CENTER, nm, f.clone(), tema::teks());
+                p.text(rt.center() + egui::vec2(0.5, 0.0), egui::Align2::CENTER_CENTER, crate::bahasa::t(nm), f.clone(), tema::teks());
             }
             let warna = if aktif { tema::teks() } else if t.is_some() { tema::redup() } else { Color32::from_rgb(0xa0, 0xa6, 0xad).gamma_multiply(if tema::p().gelap_mode() { 0.6 } else { 1.0 }) };
-            p.text(rt.center(), egui::Align2::CENTER_CENTER, nm, f, warna);
+            p.text(rt.center(), egui::Align2::CENTER_CENTER, crate::bahasa::t(nm), f, warna);
             let mut resp = ui.interact(rt, ui.scope_id().with(("tabvp", i)), egui::Sense::click());
             if !tip.is_empty() {
                 resp = resp.on_hover_text(*tip);
@@ -59,7 +59,7 @@ impl App {
         } else if resp.hovered() {
             p.rect_filled(rb, 3.0, tema::kertas());
         }
-        p.text(rb.center(), egui::Align2::CENTER_CENTER, "Belah 3D | Penampang", egui::FontId::proportional(12.0), if self.belah { tema::p().aksen_teks } else { tema::teks() });
+        p.text(rb.center(), egui::Align2::CENTER_CENTER, crate::bahasa::t("Belah 3D | Penampang"), egui::FontId::proportional(12.0), if self.belah { tema::p().aksen_teks } else { tema::teks() });
         if resp.clicked() {
             self.belah = !self.belah;
             if self.belah {
@@ -113,7 +113,7 @@ impl App {
 
         if self.proj.is_none() {
             let t = if self.membuka { "Membuka project…" } else { "Buka berkas .owproj (Ctrl+O) atau seret ke jendela ini" };
-            p.text(rect.center(), egui::Align2::CENTER_CENTER, t, egui::FontId::proportional(15.0), tema::redup());
+            p.text(rect.center(), egui::Align2::CENTER_CENTER, crate::bahasa::t(t), egui::FontId::proportional(15.0), tema::redup());
             return;
         }
 
@@ -200,7 +200,7 @@ impl App {
         }
         let sibuk = self.sibuk();
         if sibuk > 0 {
-            p.text(rect.left_top() + egui::vec2(12.0, 10.0), egui::Align2::LEFT_TOP, format!("Membangun {sibuk} objek…"), egui::FontId::proportional(12.5), tema::redup());
+            p.text(rect.left_top() + egui::vec2(12.0, 10.0), egui::Align2::LEFT_TOP, crate::bahasa::t(&format!("Membangun {sibuk} objek…")), egui::FontId::proportional(12.5), tema::redup());
         }
     }
 
@@ -429,7 +429,7 @@ impl App {
         let wpx = l / m_px;
         let x0 = rect.left() + 130.0;
         let y0 = rect.bottom() - 30.0;
-        p.text(egui::pos2(x0, y0 - 16.0), egui::Align2::LEFT_BOTTOM, format!("Skala ≈ 1 : {}", fmt_angka(n as f64, 0)), egui::FontId::proportional(11.5), tema::teks());
+        p.text(egui::pos2(x0, y0 - 16.0), egui::Align2::LEFT_BOTTOM, crate::bahasa::t(&format!("Skala ≈ 1 : {}", fmt_angka(n as f64, 0))), egui::FontId::proportional(11.5), tema::teks());
         for i in 0..4 {
             let r = Rect::from_min_size(egui::pos2(x0 + wpx * i as f32 / 4.0, y0 - 5.0), egui::vec2(wpx / 4.0, 5.0));
             p.rect_filled(r, 0.0, if i % 2 == 0 { tema::teks() } else { Color32::WHITE });
@@ -438,7 +438,7 @@ impl App {
         p.text(egui::pos2(x0, y0 + 2.0), egui::Align2::CENTER_TOP, "0", egui::FontId::proportional(11.0), tema::teks());
         let lt = if l >= 1.0 { fmt_angka(l as f64, 0) } else { fmt_angka(l as f64, 2) };
         p.text(egui::pos2(x0 + wpx, y0 + 2.0), egui::Align2::CENTER_TOP, format!("{lt} m"), egui::FontId::proportional(11.0), tema::teks());
-        p.text(egui::pos2(x0 + wpx + 26.0, y0 + 2.0), egui::Align2::LEFT_TOP, "di pusat pandangan (perspektif)", egui::FontId::proportional(10.5), tema::redup());
+        p.text(egui::pos2(x0 + wpx + 26.0, y0 + 2.0), egui::Align2::LEFT_TOP, crate::bahasa::t("di pusat pandangan (perspektif)"), egui::FontId::proportional(10.5), tema::redup());
     }
 
     pub(crate) fn panel_legenda(&mut self, ctx: &egui::Context) {
