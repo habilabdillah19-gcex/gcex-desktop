@@ -9,9 +9,9 @@ use oreworks::model::Project;
 
 pub(crate) fn seksi(ui: &mut egui::Ui, judul: &str) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 24.0), egui::Sense::hover());
-    ui.painter().rect_filled(r, 0.0, tema::SEKSI);
+    ui.painter().rect_filled(r, 0.0, tema::seksi());
     for dx in [0.0, 0.5] {
-        ui.painter().text(egui::pos2(r.left() + 10.0 + dx, r.center().y), egui::Align2::LEFT_CENTER, judul, egui::FontId::proportional(12.5), tema::TEKS);
+        ui.painter().text(egui::pos2(r.left() + 10.0 + dx, r.center().y), egui::Align2::LEFT_CENTER, judul, egui::FontId::proportional(12.5), tema::teks());
     }
 }
 
@@ -19,27 +19,27 @@ pub(crate) fn kv(ui: &mut egui::Ui, k: &str, v: &str) {
     let w = ui.available_width();
     let kol = (w * 0.42).max(110.0);
     let font = egui::FontId::proportional(12.5);
-    let mut job = egui::text::LayoutJob::simple(v.to_string(), font.clone(), tema::TEKS, (w - kol - 12.0).max(40.0));
+    let mut job = egui::text::LayoutJob::simple(v.to_string(), font.clone(), tema::teks(), (w - kol - 12.0).max(40.0));
     job.wrap.max_rows = 4;
     let g = ui.fonts_mut(|f| f.layout_job(job));
     let h = (g.size().y + 9.0).max(25.0);
     let (r, resp) = ui.allocate_exact_size(egui::vec2(w, h), egui::Sense::hover());
     let p = ui.painter();
-    p.text(egui::pos2(r.left() + 10.0, r.top() + 12.5), egui::Align2::LEFT_CENTER, k, font, tema::TEKS);
-    p.galley(egui::pos2(r.left() + kol, r.top() + 4.5), g, tema::TEKS);
-    p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::GARIS_HALUS));
+    p.text(egui::pos2(r.left() + 10.0, r.top() + 12.5), egui::Align2::LEFT_CENTER, k, font, tema::teks());
+    p.galley(egui::pos2(r.left() + kol, r.top() + 4.5), g, tema::teks());
+    p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::garis_halus()));
     resp.on_hover_text(v);
 }
 
 pub fn judul_objek(ui: &mut egui::Ui, nama: &str, jenis: &str) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 28.0), egui::Sense::hover());
-    let mut job = egui::text::LayoutJob::simple_singleline(nama.to_string(), egui::FontId::proportional(13.0), tema::TEKS);
+    let mut job = egui::text::LayoutJob::simple_singleline(nama.to_string(), egui::FontId::proportional(13.0), tema::teks());
     job.wrap = egui::text::TextWrapping { max_width: (r.width() - 120.0).max(40.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
     let g = ui.fonts_mut(|x| x.layout_job(job));
     let pos = egui::pos2(r.left() + 10.0, r.center().y - g.size().y / 2.0);
-    ui.painter().galley(pos, g.clone(), tema::TEKS);
-    ui.painter().galley(pos + egui::vec2(0.5, 0.0), g, tema::TEKS);
-    ui.painter().text(egui::pos2(r.right() - 10.0, r.center().y), egui::Align2::RIGHT_CENTER, jenis, egui::FontId::proportional(12.5), tema::REDUP);
+    ui.painter().galley(pos, g.clone(), tema::teks());
+    ui.painter().galley(pos + egui::vec2(0.5, 0.0), g, tema::teks());
+    ui.painter().text(egui::pos2(r.right() - 10.0, r.center().y), egui::Align2::RIGHT_CENTER, jenis, egui::FontId::proportional(12.5), tema::redup());
 }
 
 pub fn swatch(ui: &mut egui::Ui, c: Color32, t: &str) {
@@ -57,18 +57,18 @@ fn ya(b: bool) -> String {
 impl App {
     fn tab_kanan(&mut self, ui: &mut egui::Ui) {
         let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 28.0), egui::Sense::hover());
-        ui.painter().rect_filled(r, 0.0, tema::TOOLBAR);
-        ui.painter().line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::GARIS));
+        ui.painter().rect_filled(r, 0.0, tema::toolbar());
+        ui.painter().line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::garis()));
         let mut x = r.left();
         for (t, nm) in [(TabKanan::Properti, "PROPERTI"), (TabKanan::Data, "DATA")] {
             let rt = Rect::from_min_size(egui::pos2(x, r.top()), egui::vec2(86.0, r.height()));
             let aktif = self.tab == t;
             if aktif {
-                ui.painter().rect_filled(rt, 0.0, Color32::WHITE);
-                ui.painter().line_segment([rt.right_top(), rt.right_bottom()], Stroke::new(1.0, tema::GARIS));
-                ui.painter().text(rt.center() + egui::vec2(0.5, 0.0), egui::Align2::CENTER_CENTER, nm, egui::FontId::proportional(12.0), tema::TEKS);
+                ui.painter().rect_filled(rt, 0.0, tema::kertas());
+                ui.painter().line_segment([rt.right_top(), rt.right_bottom()], Stroke::new(1.0, tema::garis()));
+                ui.painter().text(rt.center() + egui::vec2(0.5, 0.0), egui::Align2::CENTER_CENTER, nm, egui::FontId::proportional(12.0), tema::teks());
             }
-            ui.painter().text(rt.center(), egui::Align2::CENTER_CENTER, nm, egui::FontId::proportional(12.0), if aktif { tema::TEKS } else { tema::REDUP });
+            ui.painter().text(rt.center(), egui::Align2::CENTER_CENTER, nm, egui::FontId::proportional(12.0), if aktif { tema::teks() } else { tema::redup() });
             if ui.interact(rt, ui.scope_id().with(nm), egui::Sense::click()).clicked() {
                 self.tab = t;
             }
@@ -92,7 +92,7 @@ impl App {
         self.tab_kanan(ui);
         let Some(p) = self.proj.clone() else {
             ui.add_space(10.0);
-            ui.vertical_centered(|ui| ui.label(RichText::new("Buka project untuk melihat properti.").color(tema::REDUP)));
+            ui.vertical_centered(|ui| ui.label(RichText::new("Buka project untuk melihat properti.").color(tema::redup())));
             return;
         };
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -388,7 +388,7 @@ impl App {
             ui.horizontal(|ui| {
                 ui.add_space(10.0);
                 let t = if total > baris.len() { format!("{} baris (ditampilkan {})", fmt_ribu(total), fmt_ribu(baris.len())) } else { format!("{} baris", fmt_ribu(total)) };
-                ui.label(RichText::new(t).color(tema::REDUP).size(12.0));
+                ui.label(RichText::new(t).color(tema::redup()).size(12.0));
             });
             ui.add_space(4.0);
             egui::ScrollArea::horizontal().id_salt(id).show(ui, |ui| {
@@ -466,7 +466,7 @@ impl App {
                 ui.add_space(10.0);
                 ui.horizontal_wrapped(|ui| {
                     ui.add_space(10.0);
-                    ui.label(RichText::new("Pilih dataset bor, tabel GIS, channel atau titik pick-up di panel Project untuk melihat datanya.").color(tema::REDUP));
+                    ui.label(RichText::new("Pilih dataset bor, tabel GIS, channel atau titik pick-up di panel Project untuk melihat datanya.").color(tema::redup()));
                 });
             }
         }

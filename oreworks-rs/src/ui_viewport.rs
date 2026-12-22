@@ -19,8 +19,8 @@ fn cf(c: [f32; 3]) -> Color32 {
 impl App {
     fn bar_tab(&mut self, ui: &mut egui::Ui, r: Rect) {
         let p = ui.painter_at(r);
-        p.rect_filled(r, 0.0, tema::TOOLBAR);
-        p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::GARIS));
+        p.rect_filled(r, 0.0, tema::toolbar());
+        p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::garis()));
         let mut x = r.left();
         let tab = [(Some(TabVp::Tiga), "3D", ""), (Some(TabVp::Penampang), "Penampang", "Penampang vertikal 2D"), (Some(TabVp::Level), "Peta level", "Irisan horizontal pada RL"), (Some(TabVp::Studio), "Studio", "Studio Pemodelan (F9): digitasi wireframe gaya CAD"), (Some(TabVp::Tabel), "Tabel atribut", "Tabel penuh: cari, urut, ekspor CSV")];
         for (i, (t, nm, tip)) in tab.iter().enumerate() {
@@ -29,11 +29,11 @@ impl App {
             let aktif = *t == Some(self.tab_vp);
             let f = egui::FontId::proportional(12.5);
             if aktif {
-                p.rect_filled(rt, 0.0, Color32::WHITE);
-                p.line_segment([rt.left_top(), rt.right_top()], Stroke::new(2.0, tema::AKSEN));
-                p.text(rt.center() + egui::vec2(0.5, 0.0), egui::Align2::CENTER_CENTER, nm, f.clone(), tema::TEKS);
+                p.rect_filled(rt, 0.0, tema::kertas());
+                p.line_segment([rt.left_top(), rt.right_top()], Stroke::new(2.0, tema::aksen()));
+                p.text(rt.center() + egui::vec2(0.5, 0.0), egui::Align2::CENTER_CENTER, nm, f.clone(), tema::teks());
             }
-            let warna = if aktif { tema::TEKS } else if t.is_some() { Color32::from_rgb(0x3a, 0x44, 0x50) } else { Color32::from_rgb(0xa0, 0xa6, 0xad) };
+            let warna = if aktif { tema::teks() } else if t.is_some() { tema::redup() } else { Color32::from_rgb(0xa0, 0xa6, 0xad).gamma_multiply(if tema::p().gelap_mode() { 0.6 } else { 1.0 }) };
             p.text(rt.center(), egui::Align2::CENTER_CENTER, nm, f, warna);
             let mut resp = ui.interact(rt, ui.scope_id().with(("tabvp", i)), egui::Sense::click());
             if !tip.is_empty() {
@@ -48,18 +48,18 @@ impl App {
                 }
                 self.kotor = true;
             }
-            p.line_segment([rt.right_top(), rt.right_bottom()], Stroke::new(1.0, tema::GARIS));
+            p.line_segment([rt.right_top(), rt.right_bottom()], Stroke::new(1.0, tema::garis()));
             x += w;
         }
         // tombol Belah 3D | Penampang
         let rb = Rect::from_min_max(egui::pos2(r.right() - 160.0, r.top() + 3.0), egui::pos2(r.right() - 8.0, r.bottom() - 3.0));
         let resp = ui.interact(rb, ui.scope_id().with("belah"), egui::Sense::click()).on_hover_text("Bagi tampilan: 3D di kiri, penampang 2D di kanan");
         if self.belah {
-            p.rect(rb, 3.0, tema::AKSEN_MUDA, Stroke::new(1.0, tema::AKSEN), egui::StrokeKind::Inside);
+            p.rect(rb, 3.0, tema::aksen_muda(), Stroke::new(1.0, tema::aksen()), egui::StrokeKind::Inside);
         } else if resp.hovered() {
-            p.rect_filled(rb, 3.0, Color32::WHITE);
+            p.rect_filled(rb, 3.0, tema::kertas());
         }
-        p.text(rb.center(), egui::Align2::CENTER_CENTER, "Belah 3D | Penampang", egui::FontId::proportional(12.0), if self.belah { tema::AKSEN } else { tema::TEKS });
+        p.text(rb.center(), egui::Align2::CENTER_CENTER, "Belah 3D | Penampang", egui::FontId::proportional(12.0), if self.belah { tema::p().aksen_teks } else { tema::teks() });
         if resp.clicked() {
             self.belah = !self.belah;
             if self.belah {
@@ -79,7 +79,7 @@ impl App {
                 let (a, b) = rect.split_left_right_at_x(rect.center().x);
                 self.tampilan_3d(ui, frame, a);
                 self.kanvas_penampang(ui, b.with_min_x(b.left() + 1.0));
-                ui.painter().line_segment([b.left_top(), b.left_bottom()], Stroke::new(1.0, tema::GARIS));
+                ui.painter().line_segment([b.left_top(), b.left_bottom()], Stroke::new(1.0, tema::garis()));
             }
             TabVp::Tiga => self.tampilan_3d(ui, frame, rect),
             TabVp::Penampang | TabVp::Level => {
@@ -104,7 +104,7 @@ impl App {
 
         // langit gradien (di bawah render 3D yang latarnya transparan)
         let mut m = egui::Mesh::default();
-        for (pos, c) in [(rect.left_top(), tema::LANGIT_ATAS), (rect.right_top(), tema::LANGIT_ATAS), (rect.right_bottom(), tema::LANGIT_BAWAH), (rect.left_bottom(), tema::LANGIT_BAWAH)] {
+        for (pos, c) in [(rect.left_top(), tema::langit_atas()), (rect.right_top(), tema::langit_atas()), (rect.right_bottom(), tema::langit_bawah()), (rect.left_bottom(), tema::langit_bawah())] {
             m.colored_vertex(pos, c);
         }
         m.add_triangle(0, 1, 2);
@@ -113,7 +113,7 @@ impl App {
 
         if self.proj.is_none() {
             let t = if self.membuka { "Membuka project…" } else { "Buka berkas .owproj (Ctrl+O) atau seret ke jendela ini" };
-            p.text(rect.center(), egui::Align2::CENTER_CENTER, t, egui::FontId::proportional(15.0), tema::REDUP);
+            p.text(rect.center(), egui::Align2::CENTER_CENTER, t, egui::FontId::proportional(15.0), tema::redup());
             return;
         }
 
@@ -200,7 +200,7 @@ impl App {
         }
         let sibuk = self.sibuk();
         if sibuk > 0 {
-            p.text(rect.left_top() + egui::vec2(12.0, 10.0), egui::Align2::LEFT_TOP, format!("Membangun {sibuk} objek…"), egui::FontId::proportional(12.5), tema::REDUP);
+            p.text(rect.left_top() + egui::vec2(12.0, 10.0), egui::Align2::LEFT_TOP, format!("Membangun {sibuk} objek…"), egui::FontId::proportional(12.5), tema::redup());
         }
     }
 
@@ -380,14 +380,15 @@ impl App {
             if t.len() >= 2 {
                 p.add(egui::Shape::line(t, egui::Stroke::new(2.0, c)));
             }
-            tema::teks_halo(p, rect.center_bottom() - egui::vec2(0.0, 40.0), egui::Align2::CENTER_BOTTOM, &format!("Gambar poligon: {} titik · klik ganda / Enter = selesai · Esc = batal · Backspace = hapus titik terakhir", g.len()), egui::FontId::proportional(12.5), tema::TEKS);
+            tema::teks_halo(p, rect.center_bottom() - egui::vec2(0.0, 40.0), egui::Align2::CENTER_BOTTOM, &format!("Gambar poligon: {} titik · klik ganda / Enter = selesai · Esc = batal · Backspace = hapus titik terakhir", g.len()), egui::FontId::proportional(12.5), tema::teks());
         }
     }
 
     fn gizmo(&self, p: &egui::Painter, rect: Rect) {
         let c = rect.left_bottom() + egui::vec2(60.0, -60.0);
         let rad = 46.0;
-        p.circle(c, rad, Color32::from_rgba_unmultiplied(214, 228, 244, 225), Stroke::new(1.0, Color32::from_rgb(150, 165, 185)));
+        let isi = if tema::p().gelap_mode() { Color32::from_rgba_unmultiplied(48, 58, 70, 225) } else { Color32::from_rgba_unmultiplied(214, 228, 244, 225) };
+        p.circle(c, rad, isi, Stroke::new(1.0, Color32::from_rgb(150, 165, 185)));
         let (ka, at) = (self.kam.kanan(), self.kam.atas());
         let ke_layar = |v: glam::Vec3| egui::vec2(v.dot(ka), -v.dot(at));
         // lingkaran horizontal
@@ -400,9 +401,9 @@ impl App {
         p.add(egui::Shape::line(ring, Stroke::new(1.0, Color32::from_rgb(120, 135, 155))));
         let sumbu = [
             (glam::Vec3::Y, "U", Color32::from_rgb(200, 40, 40)),
-            (-glam::Vec3::Y, "S", tema::TEKS),
-            (glam::Vec3::X, "T", tema::TEKS),
-            (-glam::Vec3::X, "B", tema::TEKS),
+            (-glam::Vec3::Y, "S", tema::teks()),
+            (glam::Vec3::X, "T", tema::teks()),
+            (-glam::Vec3::X, "B", tema::teks()),
             (glam::Vec3::Z, "Z", Color32::from_rgb(230, 120, 20)),
         ];
         for (v, nm, w) in sumbu {
@@ -411,7 +412,7 @@ impl App {
             p.line_segment([c, c + d], Stroke::new(tebal, w));
             p.text(c + d * 1.22, egui::Align2::CENTER_CENTER, nm, egui::FontId::proportional(11.5), w);
         }
-        p.circle_filled(c, 2.5, tema::TEKS);
+        p.circle_filled(c, 2.5, tema::teks());
     }
 
     fn skala_bar(&self, p: &egui::Painter, rect: Rect) {
@@ -428,16 +429,16 @@ impl App {
         let wpx = l / m_px;
         let x0 = rect.left() + 130.0;
         let y0 = rect.bottom() - 30.0;
-        p.text(egui::pos2(x0, y0 - 16.0), egui::Align2::LEFT_BOTTOM, format!("Skala ≈ 1 : {}", fmt_angka(n as f64, 0)), egui::FontId::proportional(11.5), tema::TEKS);
+        p.text(egui::pos2(x0, y0 - 16.0), egui::Align2::LEFT_BOTTOM, format!("Skala ≈ 1 : {}", fmt_angka(n as f64, 0)), egui::FontId::proportional(11.5), tema::teks());
         for i in 0..4 {
             let r = Rect::from_min_size(egui::pos2(x0 + wpx * i as f32 / 4.0, y0 - 5.0), egui::vec2(wpx / 4.0, 5.0));
-            p.rect_filled(r, 0.0, if i % 2 == 0 { tema::TEKS } else { Color32::WHITE });
+            p.rect_filled(r, 0.0, if i % 2 == 0 { tema::teks() } else { Color32::WHITE });
         }
-        p.rect_stroke(Rect::from_min_size(egui::pos2(x0, y0 - 5.0), egui::vec2(wpx, 5.0)), 0.0, Stroke::new(1.0, tema::TEKS), egui::StrokeKind::Middle);
-        p.text(egui::pos2(x0, y0 + 2.0), egui::Align2::CENTER_TOP, "0", egui::FontId::proportional(11.0), tema::TEKS);
+        p.rect_stroke(Rect::from_min_size(egui::pos2(x0, y0 - 5.0), egui::vec2(wpx, 5.0)), 0.0, Stroke::new(1.0, tema::teks()), egui::StrokeKind::Middle);
+        p.text(egui::pos2(x0, y0 + 2.0), egui::Align2::CENTER_TOP, "0", egui::FontId::proportional(11.0), tema::teks());
         let lt = if l >= 1.0 { fmt_angka(l as f64, 0) } else { fmt_angka(l as f64, 2) };
-        p.text(egui::pos2(x0 + wpx, y0 + 2.0), egui::Align2::CENTER_TOP, format!("{lt} m"), egui::FontId::proportional(11.0), tema::TEKS);
-        p.text(egui::pos2(x0 + wpx + 26.0, y0 + 2.0), egui::Align2::LEFT_TOP, "di pusat pandangan (perspektif)", egui::FontId::proportional(10.5), tema::REDUP);
+        p.text(egui::pos2(x0 + wpx, y0 + 2.0), egui::Align2::CENTER_TOP, format!("{lt} m"), egui::FontId::proportional(11.0), tema::teks());
+        p.text(egui::pos2(x0 + wpx + 26.0, y0 + 2.0), egui::Align2::LEFT_TOP, "di pusat pandangan (perspektif)", egui::FontId::proportional(10.5), tema::redup());
     }
 
     pub(crate) fn panel_legenda(&mut self, ctx: &egui::Context) {
@@ -449,7 +450,7 @@ impl App {
         let off = egui::vec2(self.rect_vp.right() - layar.right() - 12.0, self.rect_vp.bottom() - layar.bottom() - 12.0);
         let mut tutup = false;
         egui::Area::new(egui::Id::unique("legenda")).anchor(egui::Align2::RIGHT_BOTTOM, off).order(egui::Order::Foreground).show(ctx, |ui| {
-            egui::Frame::new().fill(Color32::WHITE).stroke(Stroke::new(1.0, tema::GARIS)).corner_radius(3.0).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
+            egui::Frame::new().fill(tema::kertas()).stroke(Stroke::new(1.0, tema::garis())).corner_radius(3.0).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
                 ui.set_width(228.0);
                 ui.spacing_mut().item_spacing.y = 3.0;
                 ui.horizontal(|ui| {
@@ -462,7 +463,7 @@ impl App {
                 });
                 let sub = |ui: &mut egui::Ui, t: &str| {
                     ui.add_space(3.0);
-                    ui.label(RichText::new(t).size(11.5).color(tema::REDUP));
+                    ui.label(RichText::new(t).size(11.5).color(tema::redup()));
                 };
                 let lap = &pr.lap;
                 let bor = self.lp("bor") && pr.dataset.iter().enumerate().any(|(i, d)| !d.pemetaan && self.on_(Kunci::Dataset(i)));
@@ -494,7 +495,7 @@ impl App {
                     for (i, t) in [format!("≤{}", fm(lo)), fm(g), fm(t3), format!("≥{}", fm(hi))].into_iter().enumerate() {
                         let f = i as f32 / 3.0;
                         let al = if f <= 0.0 { egui::Align2::LEFT_TOP } else if f >= 1.0 { egui::Align2::RIGHT_TOP } else { egui::Align2::CENTER_TOP };
-                        ui.painter().text(egui::pos2(rt.left() + rt.width() * f, rt.top()), al, t, egui::FontId::proportional(10.5), tema::TEKS);
+                        ui.painter().text(egui::pos2(rt.left() + rt.width() * f, rt.top()), al, t, egui::FontId::proportional(10.5), tema::teks());
                     }
                     swatch(ui, Color32::from_rgb(184, 184, 184), &format!("GC < {} / tanpa assay", fm(lo)));
                     swatch(ui, Color32::from_rgb(38, 38, 38), &format!("Eksplorasi < {} / tanpa assay", fm(lo)));

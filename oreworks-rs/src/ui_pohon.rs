@@ -42,10 +42,10 @@ fn rgb(c: [u8; 3]) -> Color32 {
 pub fn kepala_panel(ui: &mut egui::Ui, judul: &str) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 26.0), egui::Sense::hover());
     let p = ui.painter();
-    p.rect_filled(r, 0.0, tema::TOOLBAR);
-    p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::GARIS));
+    p.rect_filled(r, 0.0, tema::toolbar());
+    p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::garis()));
     for dx in [0.0, 0.6] {
-        p.text(egui::pos2(r.left() + 8.0 + dx, r.center().y), egui::Align2::LEFT_CENTER, judul, egui::FontId::proportional(12.0), tema::TEKS);
+        p.text(egui::pos2(r.left() + 8.0 + dx, r.center().y), egui::Align2::LEFT_CENTER, judul, egui::FontId::proportional(12.0), tema::teks());
     }
 }
 
@@ -61,9 +61,9 @@ impl App {
         let dipilih = pilih.is_some() && pilih == Some(self.pilih);
         let p = ui.painter().with_clip_rect(r);
         if dipilih {
-            p.rect_filled(r, 0.0, tema::AKSEN_MUDA);
+            p.rect_filled(r, 0.0, tema::aksen_muda());
         } else if resp.hovered() {
-            p.rect_filled(r, 0.0, Color32::from_rgb(0xea, 0xee, 0xf0));
+            p.rect_filled(r, 0.0, tema::belang());
         }
         let mut cek_baru = None;
         if anak {
@@ -77,9 +77,9 @@ impl App {
         if let Some(c) = cek {
             let rc = Rect::from_center_size(egui::pos2(x + 7.0, r.center().y), egui::vec2(13.0, 13.0));
             if c == Cek::Tidak {
-                p.rect(rc, 2.5, Color32::WHITE, Stroke::new(1.0, Color32::from_gray(120)), egui::StrokeKind::Inside);
+                p.rect(rc, 2.5, tema::kertas(), Stroke::new(1.0, Color32::from_gray(120)), egui::StrokeKind::Inside);
             } else {
-                p.rect_filled(rc, 2.5, tema::AKSEN);
+                p.rect_filled(rc, 2.5, tema::aksen());
                 let s = Stroke::new(1.8, Color32::WHITE);
                 if c == Cek::Ya {
                     p.line(vec![rc.center() + egui::vec2(-3.5, 0.0), rc.center() + egui::vec2(-1.0, 2.8), rc.center() + egui::vec2(3.8, -2.8)], s);
@@ -100,19 +100,19 @@ impl App {
             Ikon::Solid | Ikon::Struktur | Ikon::Pin => Color32::from_rgb(0xd9, 0x48, 0x3b),
             Ikon::Pemetaan => Color32::from_rgb(0x2b, 0x8a, 0x3e),
             Ikon::Dunia => Color32::from_rgb(0x1e, 0x6f, 0xb5),
-            _ => tema::REDUP,
+            _ => tema::redup(),
         };
         tema::gambar(&p, Rect::from_center_size(egui::pos2(x + 7.0, r.center().y), egui::vec2(13.0, 13.0)), ik, warna_ikon);
         x += 19.0;
-        let gk = p.layout_no_wrap(ket.to_string(), egui::FontId::proportional(12.0), tema::REDUP);
+        let gk = p.layout_no_wrap(ket.to_string(), egui::FontId::proportional(12.0), tema::redup());
         let xk = r.right() - 8.0 - gk.size().x;
         if !ket.is_empty() {
-            p.galley(egui::pos2(xk, r.center().y - gk.size().y / 2.0), gk, tema::REDUP);
+            p.galley(egui::pos2(xk, r.center().y - gk.size().y / 2.0), gk, tema::redup());
         }
-        let mut job = egui::text::LayoutJob::simple_singleline(nama.to_string(), egui::FontId::proportional(12.5), if redup { tema::REDUP } else { tema::TEKS });
+        let mut job = egui::text::LayoutJob::simple_singleline(nama.to_string(), egui::FontId::proportional(12.5), if redup { tema::redup() } else { tema::teks() });
         job.wrap = egui::text::TextWrapping { max_width: (xk - 6.0 - x).max(10.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
         let g = ui.fonts_mut(|f| f.layout_job(job));
-        p.galley(egui::pos2(x, r.center().y - g.size().y / 2.0), g, tema::TEKS);
+        p.galley(egui::pos2(x, r.center().y - g.size().y / 2.0), g, tema::teks());
         if resp.clicked() {
             if let Some(pl) = pilih {
                 self.pilih = pl;
@@ -195,7 +195,7 @@ impl App {
         let Some(p) = self.proj.clone() else {
             ui.add_space(8.0);
             ui.vertical_centered(|ui| {
-                ui.label(RichText::new("Belum ada project.").color(tema::REDUP));
+                ui.label(RichText::new("Belum ada project.").color(tema::redup()));
                 if ui.button("Buka project…").clicked() {
                     self.dialog_buka(ui.ctx());
                 }

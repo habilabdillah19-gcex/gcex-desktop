@@ -139,10 +139,10 @@ impl App {
                     ui.selectable_value(&mut lgs.lebar, w, nm_w(w));
                 }
             });
-            tema::pemisah_v(ui, tema::GARIS);
+            tema::pemisah_v(ui, tema::garis());
             ui.checkbox(&mut lgs.kadar, RichText::new("Kadar").size(12.0)).on_hover_text("Tulis kadar unsur aktif di tiap interval");
             if !lgs.catatan.is_empty() {
-                ui.label(RichText::new(&lgs.catatan).size(11.5).color(tema::REDUP));
+                ui.label(RichText::new(&lgs.catatan).size(11.5).color(tema::redup()));
             }
         });
         true

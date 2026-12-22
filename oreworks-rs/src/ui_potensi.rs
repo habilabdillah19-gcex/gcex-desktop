@@ -153,10 +153,10 @@ impl App {
             }
             ui.checkbox(&mut self.an.op.l, "Lapisan 3D");
             if !self.an.op.msg.is_empty() {
-                ui.label(RichText::new(&self.an.op.msg).small().color(crate::tema::REDUP));
+                ui.label(RichText::new(&self.an.op.msg).small().color(crate::tema::redup()));
             }
         });
-        ui.label(RichText::new("Bin & statistik dasar GC dari tab Belum teruji; strike = strike Analisis. → Plan bor: lubang usulan di plan \"Usulan potensi terbuka\" (Az/Dip dari pengaturan Plan bor), menembus zona + 10 m.").small().color(crate::tema::REDUP));
+        ui.label(RichText::new("Bin & statistik dasar GC dari tab Belum teruji; strike = strike Analisis. → Plan bor: lubang usulan di plan \"Usulan potensi terbuka\" (Az/Dip dari pengaturan Plan bor), menembus zona + 10 m.").small().color(crate::tema::redup()));
         if hitung {
             self.an_hitung(true);
             self.an.op.paksa = true;

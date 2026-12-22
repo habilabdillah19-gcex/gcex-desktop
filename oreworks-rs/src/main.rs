@@ -31,6 +31,7 @@ mod ui_fitur;
 mod ui_gis;
 mod ui_georef;
 mod ui_pohon;
+mod pref;
 mod ui_layout;
 mod ui_simpan;
 mod ui_tabel;
@@ -285,13 +286,16 @@ pub struct App {
     kmt: ui_komposit::StateKomposit,
     /// jendela Layout peta (PNG / PDF)
     ly: ui_layout::StateLayout,
+    /// preferensi per komputer (tema, aksen)
+    pref: pref::Pref,
 }
 
 const LAPIS: [(&str, bool); 8] = [("bor", true), ("gc", true), ("pdh", true), ("orto", true), ("str2", true), ("stp", true), ("fm", true), ("fmp", true)];
 
 impl App {
     fn new(cc: &eframe::CreationContext<'_>, awal: Option<PathBuf>) -> Self {
-        tema::pasang(&cc.egui_ctx);
+        let pref = pref::Pref::muat();
+        tema::pasang(&cc.egui_ctx, tema::tema_dari(&pref.tema), tema::aksen_dari(&pref.aksen));
         let (tx, rx) = channel();
         let r = cc.wgpu_render_state.as_ref().map(|rs| {
             let mut r = Renderer::new(&rs.device);
@@ -370,6 +374,7 @@ impl App {
             km: Default::default(),
             kmt: Default::default(),
             ly: Default::default(),
+            pref,
         };
         if let Some(p) = awal {
             if ui_impor::berkas_permukaan(&p) {
@@ -1038,15 +1043,15 @@ impl eframe::App for App {
         );
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(judul));
 
-        egui::Panel::top("judul").frame(egui::Frame::new().fill(tema::GELAP).inner_margin(egui::Margin::symmetric(8, 3))).exact_size(32.0).show(ui, |ui| self.bilah_judul(ui));
+        egui::Panel::top("judul").frame(egui::Frame::new().fill(tema::gelap()).inner_margin(egui::Margin::symmetric(8, 3))).exact_size(32.0).show(ui, |ui| self.bilah_judul(ui));
         egui::Panel::top("toolbar")
-            .frame(egui::Frame::new().fill(tema::TOOLBAR).inner_margin(egui::Margin::symmetric(6, 3)).stroke(Stroke::new(1.0, tema::GARIS)))
+            .frame(egui::Frame::new().fill(tema::toolbar()).inner_margin(egui::Margin::symmetric(6, 3)).stroke(Stroke::new(1.0, tema::garis())))
             .exact_size(32.0)
             .show(ui, |ui| self.toolbar(ui));
-        egui::Panel::bottom("status").frame(egui::Frame::new().fill(tema::GELAP)).exact_size(24.0).show(ui, |ui| self.bilah_status(ui));
+        egui::Panel::bottom("status").frame(egui::Frame::new().fill(tema::gelap())).exact_size(24.0).show(ui, |ui| self.bilah_status(ui));
         if self.panel_kiri {
             egui::Panel::left("pohon")
-                .frame(egui::Frame::new().fill(tema::PANEL).stroke(Stroke::new(1.0, tema::GARIS)))
+                .frame(egui::Frame::new().fill(tema::panel()).stroke(Stroke::new(1.0, tema::garis())))
                 .resizable(true)
                 .default_size(262.0)
                 .size_range(200.0..=480.0)
@@ -1054,7 +1059,7 @@ impl eframe::App for App {
         }
         if self.panel_kanan {
             egui::Panel::right("properti")
-                .frame(egui::Frame::new().fill(tema::PANEL).stroke(Stroke::new(1.0, tema::GARIS)))
+                .frame(egui::Frame::new().fill(tema::panel()).stroke(Stroke::new(1.0, tema::garis())))
                 .resizable(true)
                 .default_size(292.0)
                 .size_range(240.0..=560.0)

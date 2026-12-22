@@ -249,8 +249,8 @@ impl App {
             .default_pos(layar.min + Vec2::new(layar.width() * 0.03, layar.height() * 0.05))
             .min_size([640.0, 320.0])
             .show(ctx, |ui| {
-                ui.visuals_mut().override_text_color = Some(tema::TEKS);
-                ui.label(egui::RichText::new(judul_src).small().color(tema::REDUP));
+                ui.visuals_mut().override_text_color = Some(tema::teks());
+                ui.label(egui::RichText::new(judul_src).small().color(tema::redup()));
                 self.bilah_editor(ui, &mut e, &mut aksi);
                 ui.separator();
                 let tinggi = ui.available_height() - 24.0;
@@ -312,7 +312,7 @@ impl App {
                 let (ne, nw) = e.r.get(KS[i]).map(|r| r.jumlah()).unwrap_or((0, 0));
                 let mut job = egui::text::LayoutJob::default();
                 let on = i == e.k;
-                let fg = if on { Color32::WHITE } else { tema::TEKS };
+                let fg = if on { Color32::WHITE } else { tema::teks() };
                 job.append(tb::nama_tabel(KS[i]), 0.0, egui::TextFormat::simple(FontId::proportional(12.5), fg));
                 let lencana = |job: &mut egui::text::LayoutJob, t: String, bg: Color32| {
                     job.append(&format!(" {t} "), 4.0, egui::TextFormat { font_id: FontId::proportional(10.5), color: Color32::WHITE, background: bg, ..Default::default() });
@@ -355,7 +355,7 @@ impl App {
                 Sumber::Slot => ("Proses dataset", "Tutup dan proses dataset dengan tabel yang sudah diedit"),
                 Sumber::Ds(_) => ("Bangun ulang dataset", "Bangun ulang lubang bor dataset ini dari tabel yang sudah diedit"),
             };
-            a.go |= ui.add(egui::Button::new(egui::RichText::new(t).color(Color32::WHITE)).fill(tema::AKSEN)).on_hover_text(tip).clicked();
+            a.go |= ui.add(egui::Button::new(egui::RichText::new(t).color(Color32::WHITE)).fill(tema::aksen())).on_hover_text(tip).clicked();
         });
         if !e.pesan.is_empty() {
             ui.label(egui::RichText::new(&e.pesan).color(MERAH));
@@ -382,7 +382,7 @@ impl App {
                 ui.label(egui::RichText::new(" · ada perubahan, klik Bangun ulang dataset").strong().color(BIRU_TUA));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(egui::RichText::new("Klik dua kali / ketik = edit · Enter = simpan · Esc = batal · Ctrl+V dari Excel · Ctrl+Z = batal").small().color(tema::REDUP));
+                ui.label(egui::RichText::new("Klik dua kali / ketik = edit · Enter = simpan · Esc = batal · Ctrl+V dari Excel · Ctrl+Z = batal").small().color(tema::redup()));
             });
         });
     }
@@ -395,7 +395,7 @@ impl App {
         rl.sort_by(|a, b| ((a.1 != 'E') as u8).cmp(&((b.1 != 'E') as u8)).then(b.2.cmp(&a.2)));
         let mut pilih_rule: Option<Option<&'static str>> = None;
         let mut ke: Option<(usize, usize)> = None;
-        egui::Frame::new().stroke(Stroke::new(1.0, tema::GARIS_HALUS)).inner_margin(4.0).show(ui, |ui| {
+        egui::Frame::new().stroke(Stroke::new(1.0, tema::garis_halus())).inner_margin(4.0).show(ui, |ui| {
             egui::ScrollArea::vertical().id_salt("vgrules").max_height(ui.available_height() * 0.38).auto_shrink([false, true]).show(ui, |ui| {
                 if rl.is_empty() {
                     ui.label(egui::RichText::new("✔ Tidak ada masalah di tabel ini.").color(HIJAU));
@@ -403,7 +403,7 @@ impl App {
                 for (k, lv, n) in rl {
                     let mut job = egui::text::LayoutJob::default();
                     job.append(&ribu(*n), 0.0, egui::TextFormat::simple(FontId::proportional(12.0), if *lv == 'E' { MERAH } else { JINGGA }));
-                    job.append(k, 6.0, egui::TextFormat::simple(FontId::proportional(12.0), tema::TEKS));
+                    job.append(k, 6.0, egui::TextFormat::simple(FontId::proportional(12.0), tema::teks()));
                     if ui.add(egui::Button::selectable(e.rule == Some(*k), job).frame_when_inactive(false)).clicked() {
                         pilih_rule = Some(Some(*k));
                     }
@@ -417,17 +417,17 @@ impl App {
         ui.label(egui::RichText::new("Daftar masalah (klik = ke sel)").strong().small());
         let l: Vec<&vg::Isu> = r.iss.iter().filter(|q| e.rule.is_none_or(|ru| q.rule == ru)).collect();
         const M: usize = 1500;
-        egui::Frame::new().stroke(Stroke::new(1.0, tema::GARIS_HALUS)).inner_margin(4.0).show(ui, |ui| {
+        egui::Frame::new().stroke(Stroke::new(1.0, tema::garis_halus())).inner_margin(4.0).show(ui, |ui| {
             egui::ScrollArea::vertical().id_salt("vgiss").auto_shrink([false, false]).show_rows(ui, 18.0, l.len().min(M) + (l.len() > M) as usize, |ui, rg| {
                 for j in rg {
                     if j >= M {
-                        ui.label(egui::RichText::new(format!("… {} lainnya (pakai saringan / Ekspor laporan)", ribu(l.len() - M))).small().color(tema::REDUP));
+                        ui.label(egui::RichText::new(format!("… {} lainnya (pakai saringan / Ekspor laporan)", ribu(l.len() - M))).small().color(tema::redup()));
                         continue;
                     }
                     let q = l[j];
                     let mut job = egui::text::LayoutJob::default();
                     job.append(if q.lv == 'E' { "G" } else { "P" }, 0.0, egui::TextFormat::simple(FontId::proportional(11.5), if q.lv == 'E' { MERAH } else { JINGGA }));
-                    job.append(&format!("Baris {} · {}: {}", q.r + 2, t.hd0.get(q.c).map(String::as_str).unwrap_or(""), q.msg), 5.0, egui::TextFormat::simple(FontId::proportional(11.5), tema::TEKS));
+                    job.append(&format!("Baris {} · {}: {}", q.r + 2, t.hd0.get(q.c).map(String::as_str).unwrap_or(""), q.msg), 5.0, egui::TextFormat::simple(FontId::proportional(11.5), tema::teks()));
                     job.wrap = egui::text::TextWrapping::truncate_at_width(ui.available_width());
                     if ui.add(egui::Button::new(job).frame_when_inactive(false)).on_hover_text(&q.msg).clicked() {
                         ke = Some((q.r, q.c));
@@ -528,7 +528,7 @@ impl App {
                         let editing = e.edit.as_ref().is_some_and(|s| s.i == i && s.c == c);
                         if !editing {
                             if let Some(v) = row.get(c).filter(|v| !v.is_empty()) {
-                                let col = if edc.contains(&c) { BIRU_TUA } else { tema::TEKS };
+                                let col = if edc.contains(&c) { BIRU_TUA } else { tema::TINTA };
                                 p.with_clip_rect(cr.shrink(2.0)).text(Pos2::new(cr.min.x + 4.0, cr.center().y), Align2::LEFT_CENTER, v, font.clone(), col);
                             }
                         }
@@ -588,7 +588,7 @@ impl App {
                             st.cursor.set_char_range(Some(r));
                             st.store(ui.ctx(), tid);
                         }
-                        let r = ui.put(cr, egui::TextEdit::singleline(&mut s.teks).id(tid).frame(egui::Frame::NONE).font(font.clone()).margin(Vec2::new(3.0, 2.0)).background_color(Color32::WHITE));
+                        let r = ui.put(cr, egui::TextEdit::singleline(&mut s.teks).id(tid).frame(egui::Frame::NONE).font(font.clone()).margin(Vec2::new(3.0, 2.0)).background_color(Color32::WHITE).text_color(tema::TINTA));
                         if s.baru {
                             s.baru = false;
                         } else if r.lost_focus() && commit_edit.is_none() {

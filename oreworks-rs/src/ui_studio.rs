@@ -99,7 +99,7 @@ impl App {
     pub(crate) fn tab_studio(&mut self, ui: &mut egui::Ui, frame: &eframe::Frame, rect: Rect) {
         if self.proj.is_none() {
             ui.painter().rect_filled(rect, 0.0, Color32::WHITE);
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Buka project untuk memakai Studio Pemodelan", egui::FontId::proportional(14.0), tema::REDUP);
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Buka project untuk memakai Studio Pemodelan", egui::FontId::proportional(14.0), tema::redup());
             return;
         }
         if !self.pn.siap {
@@ -495,7 +495,7 @@ impl App {
             }
         }
         if !ada {
-            ui.label(RichText::new(if l.is_empty() { "Belum ada solid. Pilih alat D lalu klik titik-titik batas vein." } else { "Tidak ada solid yang cocok." }).small().color(tema::REDUP));
+            ui.label(RichText::new(if l.is_empty() { "Belum ada solid. Pilih alat D lalu klik titik-titik batas vein." } else { "Tidak ada solid yang cocok." }).small().color(tema::redup()));
         }
     }
 
@@ -525,7 +525,7 @@ impl App {
         p.rect_filled(Rect::from_center_size(Pos2::new(x + 5.0, r_b.center().y), egui::vec2(10.0, 10.0)), 2.0, c32(&m.col));
         x += 14.0;
         let nm = if nk > 0 { format!("{} +{nk} cabang", m.nm) } else { m.nm.clone() };
-        p.text(Pos2::new(x, r_b.center().y), egui::Align2::LEFT_CENTER, nm, egui::FontId::proportional(12.0), tema::TEKS);
+        p.text(Pos2::new(x, r_b.center().y), egui::Align2::LEFT_CENTER, nm, egui::FontId::proportional(12.0), tema::teks());
         let ok = r.as_ref().is_some_and(|r| r.open == 0 && r.nm == 0);
         let dot = match &r {
             None => Color32::from_gray(190),
@@ -534,7 +534,7 @@ impl App {
         };
         p.circle_filled(Pos2::new(r_b.right() - 8.0, r_b.center().y), 4.0, dot);
         let vol = r.as_ref().map(|r| format!("{} m³", fmt_angka(r.vol.round(), 0))).unwrap_or_else(|| "–".into());
-        p.text(Pos2::new(r_b.right() - 18.0, r_b.center().y), egui::Align2::RIGHT_CENTER, vol, egui::FontId::proportional(11.5), tema::REDUP);
+        p.text(Pos2::new(r_b.right() - 18.0, r_b.center().y), egui::Align2::RIGHT_CENTER, vol, egui::FontId::proportional(11.5), tema::redup());
         if here {
             p.text(Pos2::new(r_b.right() - 90.0, r_b.center().y), egui::Align2::RIGHT_CENTER, "●", egui::FontId::proportional(10.0), Color32::from_rgb(0xd8, 0x1b, 0x60));
         }

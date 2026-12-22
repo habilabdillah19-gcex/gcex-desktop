@@ -37,7 +37,7 @@ impl App {
         let (mut simpan, mut csv, mut hapus) = (false, false, false);
         let kolom = km::kolom(&p, &on);
         egui::Window::new("Komposit sampel").open(&mut buka).resizable(true).default_width(380.0).show(ctx, |ui| {
-            ui.label(RichText::new("Economic composite ore / waste (aturan dilusi Basic, seperti Leapfrog). Hasilnya alat bantu tampilan + tabel CSV; flag domain tetap digambar geolog.").small().color(crate::tema::REDUP));
+            ui.label(RichText::new("Economic composite ore / waste (aturan dilusi Basic, seperti Leapfrog). Hasilnya alat bantu tampilan + tabel CSV; flag domain tetap digambar geolog.").small().color(crate::tema::redup()));
             egui::Grid::new("kmg").num_columns(2).spacing([8.0, 5.0]).show(ui, |ui| {
                 ui.label("Set");
                 let nm_set = k.aktif().map(|s| s.nm.clone()).unwrap_or_else(|| "(set baru)".into());

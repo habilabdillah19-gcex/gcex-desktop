@@ -631,7 +631,7 @@ impl App {
         for d in &urut {
             let akt = dt.act == Some(d.id);
             let kid = dt.is_kid(d);
-            let fr = egui::Frame::new().inner_margin(4.0).corner_radius(5.0).stroke(Stroke::new(1.0, if akt { c32(&d.col) } else { crate::tema::GARIS })).fill(if akt { Color32::from_rgb(0xf6, 0xf9, 0xff) } else { Color32::WHITE });
+            let fr = egui::Frame::new().inner_margin(4.0).corner_radius(5.0).stroke(Stroke::new(1.0, if akt { c32(&d.col) } else { crate::tema::garis() })).fill(if akt { Color32::from_rgb(0xf6, 0xf9, 0xff) } else { Color32::WHITE });
             ui.horizontal(|ui| {
                 if kid || d.env.is_some() {
                     ui.add_space(14.0);

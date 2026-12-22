@@ -277,7 +277,7 @@ impl App {
         ui.label(
             RichText::new("Usulan otomatis: (1) ujung ore — GT bin ≥ cut-off lalu turun tajam padahal ada data bor; (2) pergeseran bidang tengah domain ≥ ambang antar bin; (3) bidang dari kelompok log sesar (kode di menu Struktur); (4) domain sejajar 5–40 m. Terima → masuk menu Struktur (bisa diedit); Tolak → tidak diusulkan lagi. Dihitung ulang saat data berubah; struktur diterima yang buktinya hilang diberi ⚠. Bin = isian bin tab Belum teruji; strike = strike Analisis.")
                 .small()
-                .color(crate::tema::REDUP),
+                .color(crate::tema::redup()),
         );
         if hitung {
             self.an_hitung(true);

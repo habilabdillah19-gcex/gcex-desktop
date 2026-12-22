@@ -3,7 +3,7 @@
 
 use crate::tema;
 use crate::{fmt_angka, App, Kunci, Pilihan};
-use eframe::egui::{self, Color32, RichText, Stroke};
+use eframe::egui::{self, RichText, Stroke};
 use oreworks::lapangan::{fmk, stat_lubang, teks_nilai};
 use oreworks::model::Project;
 use std::sync::Arc;
@@ -213,9 +213,9 @@ impl App {
     }
 
     pub(crate) fn tab_tabel(&mut self, ui: &mut egui::Ui, rect: egui::Rect) {
-        ui.painter().rect_filled(rect, 0.0, Color32::WHITE);
+        ui.painter().rect_filled(rect, 0.0, tema::kertas());
         let Some(p) = self.proj.clone() else {
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Buka project untuk melihat tabel atribut", egui::FontId::proportional(14.0), tema::REDUP);
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Buka project untuk melihat tabel atribut", egui::FontId::proportional(14.0), tema::redup());
             return;
         };
         let daftar = daftar_sumber(&p);
@@ -225,8 +225,8 @@ impl App {
         let (r_kiri, r_isi) = rect.split_left_right_at_x(rect.left() + 230.0);
         // daftar sumber
         let mut kiri = ui.new_child(egui::UiBuilder::new().max_rect(r_kiri));
-        kiri.painter().rect_filled(r_kiri, 0.0, tema::PANEL);
-        kiri.painter().line_segment([r_kiri.right_top(), r_kiri.right_bottom()], Stroke::new(1.0, tema::GARIS));
+        kiri.painter().rect_filled(r_kiri, 0.0, tema::panel());
+        kiri.painter().line_segment([r_kiri.right_top(), r_kiri.right_bottom()], Stroke::new(1.0, tema::garis()));
         egui::ScrollArea::vertical().id_salt("tb-sumber").auto_shrink([false, false]).show(&mut kiri, |ui| {
             ui.add_space(4.0);
             let mut grup = "";
@@ -236,7 +236,7 @@ impl App {
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
                         ui.add_space(8.0);
-                        ui.label(RichText::new(g.as_str()).size(11.5).strong().color(tema::REDUP));
+                        ui.label(RichText::new(g.as_str()).size(11.5).strong().color(tema::redup()));
                     });
                 }
                 ui.horizontal(|ui| {
@@ -280,7 +280,7 @@ impl App {
             ui.label(RichText::new(nm).strong().size(13.0));
             ui.add_space(10.0);
             ui.add(egui::TextEdit::singleline(&mut self.tb.cari).hint_text("Cari di tabel…").desired_width(220.0));
-            ui.label(RichText::new(format!("{} dari {} baris · {} kolom", crate::fmt_ribu(self.tb.idx.len()), crate::fmt_ribu(t.baris.len()), t.kolom.len())).size(12.0).color(tema::REDUP));
+            ui.label(RichText::new(format!("{} dari {} baris · {} kolom", crate::fmt_ribu(self.tb.idx.len()), crate::fmt_ribu(t.baris.len()), t.kolom.len())).size(12.0).color(tema::redup()));
             if ui.button("Ekspor CSV").on_hover_text("Simpan baris yang tampil (hasil cari & urut) ke CSV").clicked() {
                 let nm = format!("{}.csv", daftar.iter().find(|d| d.0 == sumber).map(|d| d.1.replace(['/', '\\', ':', '·'], "_")).unwrap_or("tabel".into()).trim());
                 if let Some(f) = rfd::FileDialog::new().set_file_name(nm).add_filter("CSV", &["csv"]).save_file() {
@@ -298,19 +298,19 @@ impl App {
             ui.set_min_width(lebar_total);
             // kepala kolom (klik untuk urut)
             let (rk, _) = ui.allocate_exact_size(egui::vec2(lebar_total, 26.0), egui::Sense::hover());
-            ui.painter().rect_filled(rk, 0.0, tema::SEKSI);
+            ui.painter().rect_filled(rk, 0.0, tema::seksi());
             let mut x = rk.left();
             for (j, k) in t.kolom.iter().enumerate() {
                 let rc = egui::Rect::from_min_size(egui::pos2(x, rk.top()), egui::vec2(t.lebar[j], rk.height()));
-                let tr = ui.painter().with_clip_rect(rc.shrink(2.0)).text(rc.left_center() + egui::vec2(6.0, 0.0), egui::Align2::LEFT_CENTER, k, egui::FontId::proportional(12.0), tema::TEKS);
+                let tr = ui.painter().with_clip_rect(rc.shrink(2.0)).text(rc.left_center() + egui::vec2(6.0, 0.0), egui::Align2::LEFT_CENTER, k, egui::FontId::proportional(12.0), tema::teks());
                 if let Some((c, naik)) = self.tb.urut {
                     if c == j {
                         let m = egui::pos2(tr.right() + 8.0, rc.center().y);
                         let (a, b) = if naik { (-3.5, 3.0) } else { (3.5, -3.0) };
-                        ui.painter().add(egui::Shape::convex_polygon(vec![m + egui::vec2(0.0, a), m + egui::vec2(4.0, b), m + egui::vec2(-4.0, b)], tema::AKSEN, Stroke::NONE));
+                        ui.painter().add(egui::Shape::convex_polygon(vec![m + egui::vec2(0.0, a), m + egui::vec2(4.0, b), m + egui::vec2(-4.0, b)], tema::aksen(), Stroke::NONE));
                     }
                 }
-                ui.painter().line_segment([rc.right_top(), rc.right_bottom()], Stroke::new(1.0, tema::GARIS));
+                ui.painter().line_segment([rc.right_top(), rc.right_bottom()], Stroke::new(1.0, tema::garis()));
                 let r = ui.interact(rc, ui.scope_id().with(("kol", j)), egui::Sense::click()).on_hover_text(format!("{k} — klik untuk mengurutkan"));
                 if r.clicked() {
                     self.tb.urut = match self.tb.urut {
@@ -327,10 +327,10 @@ impl App {
                     let i = idx[n];
                     let (rb, resp) = ui.allocate_exact_size(egui::vec2(lebar_total, tinggi), egui::Sense::hover());
                     if n % 2 == 1 {
-                        ui.painter().rect_filled(rb, 0.0, Color32::from_rgb(0xf7, 0xf8, 0xf9));
+                        ui.painter().rect_filled(rb, 0.0, tema::belang());
                     }
                     if resp.hovered() {
-                        ui.painter().rect_filled(rb, 0.0, tema::AKSEN_MUDA);
+                        ui.painter().rect_filled(rb, 0.0, tema::aksen_muda());
                     }
                     let mut x = rb.left();
                     for (j, s) in t.baris[i].iter().enumerate() {
@@ -338,10 +338,10 @@ impl App {
                         let rc = egui::Rect::from_min_size(egui::pos2(x, rb.top()), egui::vec2(w, tinggi));
                         let angka = t.angka[i].get(j).is_some_and(|a| a.is_finite());
                         let (pos, al) = if angka { (rc.right_center() - egui::vec2(6.0, 0.0), egui::Align2::RIGHT_CENTER) } else { (rc.left_center() + egui::vec2(6.0, 0.0), egui::Align2::LEFT_CENTER) };
-                        ui.painter().with_clip_rect(rc.shrink(1.0)).text(pos, al, s, egui::FontId::proportional(12.0), tema::TEKS);
+                        ui.painter().with_clip_rect(rc.shrink(1.0)).text(pos, al, s, egui::FontId::proportional(12.0), tema::teks());
                         x += w;
                     }
-                    ui.painter().line_segment([rb.left_bottom(), rb.right_bottom()], Stroke::new(1.0, tema::GARIS_HALUS));
+                    ui.painter().line_segment([rb.left_bottom(), rb.right_bottom()], Stroke::new(1.0, tema::garis_halus()));
                 }
             });
         });

@@ -469,7 +469,7 @@ impl App {
         let origin = self.proj.as_ref().map(|p| p.origin).unwrap_or_default();
         egui::Window::new("Analisis").open(&mut buka).resizable(true).max_width((ctx.content_rect().width() - 40.0).clamp(600.0, 1300.0)).default_width(860.0).default_height(560.0).show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Unsur aktif").small().color(crate::tema::REDUP));
+                ui.label(RichText::new("Unsur aktif").small().color(crate::tema::redup()));
                 self.ue_combo(ui, "uel2");
             });
             let a = &mut self.an;
@@ -482,7 +482,7 @@ impl App {
                 ui.selectable_value(&mut a.tab, Tab::Pt, "★ Peta level");
             });
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("Lapisan 3D:").small().color(crate::tema::REDUP));
+                ui.label(RichText::new("Lapisan 3D:").small().color(crate::tema::redup()));
                 ui.checkbox(&mut a.l_env, "Envelope");
                 if a.l_env {
                     ui.add(egui::Slider::new(&mut a.op_env, 0.1..=1.0).show_value(false)).on_hover_text("Opasitas envelope");
@@ -596,7 +596,7 @@ impl App {
 
 fn panel_domain(ui: &mut egui::Ui, a: &mut StateAnalisis, gcols: &[String], ulang: &mut bool) {
     ui.label(RichText::new("Pertemuan vein").strong());
-    ui.label(RichText::new("(zona ≥ 2 domain vein berdekatan sepanjang lubang)").small().color(crate::tema::REDUP));
+    ui.label(RichText::new("(zona ≥ 2 domain vein berdekatan sepanjang lubang)").small().color(crate::tema::redup()));
     ui.horizontal(|ui| {
         ui.label("Domain dari");
         egui::ComboBox::from_id_salt("jsrc").selected_text("Wireframe impor").show_ui(ui, |ui| {
@@ -615,7 +615,7 @@ fn panel_domain(ui: &mut egui::Ui, a: &mut StateAnalisis, gcols: &[String], ulan
         ui.label("Abaikan nilai");
         ui.add(egui::TextEdit::singleline(&mut a.jgig).desired_width(260.0));
     });
-    ui.label(RichText::new("Lubang yang kolom ini terisi memakai domain dari logging (menggantikan sumber di atas untuk lubang itu). Interval berurutan dengan nilai sama digabung.").small().color(crate::tema::REDUP));
+    ui.label(RichText::new("Lubang yang kolom ini terisi memakai domain dari logging (menggantikan sumber di atas untuk lubang itu). Interval berurutan dengan nilai sama digabung.").small().color(crate::tema::redup()));
     ui.horizontal(|ui| {
         ui.label("Jarak gabung ≤");
         ui.add(egui::DragValue::new(&mut a.jgap).speed(0.1).range(0.0..=1000.0).suffix(" m"));
@@ -629,7 +629,7 @@ fn panel_domain(ui: &mut egui::Ui, a: &mut StateAnalisis, gcols: &[String], ulan
         ui.checkbox(&mut a.auto, "Otomatis saat data berubah");
     });
     ui.separator();
-    ui.label(RichText::new(&a.anw).small().color(crate::tema::REDUP));
+    ui.label(RichText::new(&a.anw).small().color(crate::tema::redup()));
     let rows = an::tabel_domain(&a.ic);
     egui::ScrollArea::vertical().id_salt("dom_t").show(ui, |ui| {
         egui::Grid::new("tdom").striped(true).num_columns(4).spacing([18.0, 4.0]).show(ui, |ui| {
@@ -646,7 +646,7 @@ fn panel_domain(ui: &mut egui::Ui, a: &mut StateAnalisis, gcols: &[String], ulan
             }
         });
         if rows.is_empty() {
-            ui.label(RichText::new("Belum ada intercept: pilih sumber domain di atas (wireframe impor perlu kolom Domain, atau aktifkan kolom geologi).").small().color(crate::tema::REDUP));
+            ui.label(RichText::new("Belum ada intercept: pilih sumber domain di atas (wireframe impor perlu kolom Domain, atau aktifkan kolom geologi).").small().color(crate::tema::redup()));
         }
     });
 }
@@ -672,7 +672,7 @@ fn tabel_ringkasan(ui: &mut egui::Ui, a: &StateAnalisis) {
             }
         });
         if rows.is_empty() {
-            ui.label(RichText::new("Belum ada intercept. Lihat tab Domain: wireframe impor perlu nama Domain (panel Wireframe), atau aktifkan domain dari kolom geologi.").small().color(crate::tema::REDUP));
+            ui.label(RichText::new("Belum ada intercept. Lihat tab Domain: wireframe impor perlu nama Domain (panel Wireframe), atau aktifkan domain dari kolom geologi.").small().color(crate::tema::redup()));
         }
     });
 }
@@ -810,7 +810,7 @@ fn grafik_jn(p: &egui::Painter, r: Rect, a: &StateAnalisis) {
 fn panel_ut(ui: &mut egui::Ui, a: &mut StateAnalisis, ulang: &mut bool) {
     ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new("Zona belum teruji GC").strong());
-        ui.label(RichText::new("(dasar lubang GC per bin strike → RL target)").small().color(crate::tema::REDUP));
+        ui.label(RichText::new("(dasar lubang GC per bin strike → RL target)").small().color(crate::tema::redup()));
     });
     let u = &mut a.ut;
     ui.horizontal_wrapped(|ui| {
@@ -915,7 +915,7 @@ fn grafik_ut(p: &egui::Painter, r: Rect, a: &StateAnalisis, pts: &mut Pts) {
 fn panel_env(ui: &mut egui::Ui, a: &mut StateAnalisis, origin: [f64; 3]) {
     ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new("Envelope adaptif").strong());
-        ui.label(RichText::new("(RBF linear dari intercept per domain: bidang tengah ± ½ tebal sebenarnya)").small().color(crate::tema::REDUP));
+        ui.label(RichText::new("(RBF linear dari intercept per domain: bidang tengah ± ½ tebal sebenarnya)").small().color(crate::tema::redup()));
     });
     let e0 = a.env.clone();
     ui.horizontal_wrapped(|ui| {
@@ -937,7 +937,7 @@ fn panel_env(ui: &mut egui::Ui, a: &mut StateAnalisis, origin: [f64; 3]) {
     if a.env != e0 && a.env_auto {
         a.paksa_env = true;
     }
-    ui.label(RichText::new(format!("Envelope GT ≥ {} g/t·m · {} domain (adaptif) · {}", ogf(a.env.gt, 3), a.lapis.env.len(), a.env_ket)).small().color(crate::tema::REDUP));
+    ui.label(RichText::new(format!("Envelope GT ≥ {} g/t·m · {} domain (adaptif) · {}", ogf(a.env.gt, 3), a.lapis.env.len(), a.env_ket)).small().color(crate::tema::redup()));
     ui.separator();
     let rows = an::tabel_env(&a.lapis.env, origin);
     egui::Grid::new("tenv").striped(true).num_columns(8).spacing([14.0, 4.0]).show(ui, |ui| {
@@ -956,7 +956,7 @@ fn panel_env(ui: &mut egui::Ui, a: &mut StateAnalisis, origin: [f64; 3]) {
         }
     });
     if rows.is_empty() {
-        ui.label(RichText::new("Belum ada envelope. Klik \"Hitung envelope sekarang\".").small().color(crate::tema::REDUP));
+        ui.label(RichText::new("Belum ada envelope. Klik \"Hitung envelope sekarang\".").small().color(crate::tema::redup()));
     }
 }
 

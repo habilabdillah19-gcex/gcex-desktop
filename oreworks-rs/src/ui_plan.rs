@@ -265,7 +265,7 @@ impl App {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 let s = &mut self.pl;
                 ui.label(RichText::new("Impor & plan aktif").strong());
-                ui.label(RichText::new("Impor rencana bor (CSV: Drillhole Name / Hole_ID, Easting, Northing, Elevation, Azimuth, Dip, Target Depth). Bisa beberapa file; tiap plan bisa diedit dan diekspor lagi.").small().color(crate::tema::REDUP));
+                ui.label(RichText::new("Impor rencana bor (CSV: Drillhole Name / Hole_ID, Easting, Northing, Elevation, Azimuth, Dip, Target Depth). Bisa beberapa file; tiap plan bisa diedit dan diekspor lagi.").small().color(crate::tema::redup()));
                 ui.horizontal(|ui| {
                     if ui.button("⇧ Impor plan bor (.csv)…").clicked() {
                         impor = true;
@@ -304,7 +304,7 @@ impl App {
                 });
                 let s_no = (parse_js(&s.seq) as i64).max(0);
                 let contoh = plan::nama_titik(&s.fmt, &s.bench, if s_no == 0 { 1 } else { s_no }, s.pad);
-                ui.label(RichText::new(format!("Nama titik berikut: {contoh}")).small().color(crate::tema::REDUP));
+                ui.label(RichText::new(format!("Nama titik berikut: {contoh}")).small().color(crate::tema::redup()));
                 ui.horizontal(|ui| {
                     ui.label("Az");
                     isian(ui, &mut s.az, 50.0);
@@ -363,7 +363,7 @@ impl App {
                     ui.label("m");
                     ui.checkbox(&mut s.zigzag, "zigzag");
                 });
-                ui.label(RichText::new("Titik: klik untuk menambah, tarik titik untuk memindah, Shift+klik untuk menghapus. Garis: tekan–tarik–lepas, titik tiap spasi. Grid: klik sudut-sudut area, klik ganda / klik titik pertama untuk selesai (baris searah azimuth). Esc = selesai. Paling mudah dari tampilan Plan.").small().color(crate::tema::REDUP));
+                ui.label(RichText::new("Titik: klik untuk menambah, tarik titik untuk memindah, Shift+klik untuk menghapus. Garis: tekan–tarik–lepas, titik tiap spasi. Grid: klik sudut-sudut area, klik ganda / klik titik pertama untuk selesai (baris searah azimuth). Esc = selesai. Paling mudah dari tampilan Plan.").small().color(crate::tema::redup()));
                 ui.horizontal(|ui| {
                     if ui.button("Terapkan ke semua").on_hover_text("Terapkan Az, Dip, Depth dan elevasi di atas ke semua titik plan aktif").clicked() {
                         aksi = Some("semua");
@@ -383,7 +383,7 @@ impl App {
                 // plSum2
                 match s.akt.and_then(|i| s.list.get(i)) {
                     None => {
-                        ui.label(RichText::new("Belum ada plan aktif. Pakai alat di atas, impor CSV, atau + Plan baru.").small().color(crate::tema::REDUP));
+                        ui.label(RichText::new("Belum ada plan aktif. Pakai alat di atas, impor CSV, atau + Plan baru.").small().color(crate::tema::redup()));
                     }
                     Some(p) => {
                         let mn = pnum(&s.min, 3.0);
@@ -397,7 +397,7 @@ impl App {
                 ui.add_space(6.0);
                 ui.label(RichText::new("Daftar titik plan").strong());
                 if s.list.is_empty() {
-                    ui.label(RichText::new("Belum ada plan bor.").small().color(crate::tema::REDUP));
+                    ui.label(RichText::new("Belum ada plan bor.").small().color(crate::tema::redup()));
                 }
                 for (i, p) in s.list.iter_mut().enumerate() {
                     ui.horizontal(|ui| {
@@ -406,7 +406,7 @@ impl App {
                         }
                         ui.vertical(|ui| {
                             ui.label(RichText::new(&p.nm).strong());
-                            ui.label(RichText::new(stat(p)).small().color(crate::tema::REDUP));
+                            ui.label(RichText::new(stat(p)).small().color(crate::tema::redup()));
                             ui.horizontal(|ui| {
                                 let mut c = oreworks::lapangan::hex_rgb(&p.col).unwrap_or([255, 109, 0]);
                                 if ui.color_edit_button_srgb(&mut c).changed() {
@@ -430,7 +430,7 @@ impl App {
                     ui.separator();
                 }
                 ui.add_space(4.0);
-                ui.label(RichText::new("Usulan dari potensi terbuka: ikut modul Analisis (tahap berikutnya).").small().color(crate::tema::REDUP));
+                ui.label(RichText::new("Usulan dari potensi terbuka: ikut modul Analisis (tahap berikutnya).").small().color(crate::tema::redup()));
             });
         });
         if !buka {
@@ -607,7 +607,7 @@ impl App {
                 }
                 let p = &s.list[i];
                 let t = if s.ed_pesan.is_empty() { stat(p) } else { format!("{} · {}", stat(p), s.ed_pesan) };
-                ui.label(RichText::new(t).small().color(crate::tema::REDUP));
+                ui.label(RichText::new(t).small().color(crate::tema::redup()));
             });
             ui.separator();
             const KOL: [&str; 7] = ["Hole ID", "Easting", "Northing", "Elevasi", "Azimuth", "Dip", "Kedalaman"];
@@ -817,7 +817,7 @@ impl App {
                 p.circle_filled(*q, 3.5, mg);
             }
             if !self.pl.hint.is_empty() {
-                crate::tema::teks_halo(p, rect.center_top() + egui::vec2(0.0, 14.0), egui::Align2::CENTER_TOP, &self.pl.hint, egui::FontId::proportional(12.5), crate::tema::TEKS);
+                crate::tema::teks_halo(p, rect.center_top() + egui::vec2(0.0, 14.0), egui::Align2::CENTER_TOP, &self.pl.hint, egui::FontId::proportional(12.5), crate::tema::teks());
             }
         }
     }

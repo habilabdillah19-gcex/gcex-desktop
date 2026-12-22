@@ -170,8 +170,8 @@ impl App {
         let mut lepas = false;
         let mut au_ubah = false;
         egui::Window::new("Impor data bor (CSV)").open(&mut buka).resizable(false).default_width(520.0).show(ctx, |ui| {
-            ui.visuals_mut().override_text_color = Some(tema::TEKS);
-            ui.label(egui::RichText::new("Collar wajib untuk lubang baru; survey, assay & geologi opsional. Pemisah , ; atau tab dikenali otomatis.").small().color(tema::REDUP));
+            ui.visuals_mut().override_text_color = Some(tema::teks());
+            ui.label(egui::RichText::new("Collar wajib untuk lubang baru; survey, assay & geologi opsional. Pemisah , ; atau tab dikenali otomatis.").small().color(tema::redup()));
             ui.add_space(4.0);
             egui::Grid::new("slot_bor").num_columns(3).min_col_width(60.0).spacing([8.0, 6.0]).show(ui, |ui| {
                 for (i, (_, label)) in SLOT.iter().enumerate() {
@@ -213,7 +213,7 @@ impl App {
                             });
                         }
                         None => {
-                            ui.label(egui::RichText::new("belum dipilih").color(tema::REDUP));
+                            ui.label(egui::RichText::new("belum dipilih").color(tema::redup()));
                         }
                     }
                     ui.horizontal(|ui| {
@@ -288,7 +288,7 @@ impl App {
                 .on_hover_text("Otomatis: kolom Campaign di collar → aturan awalan Hole ID → jenis lubang");
                 ui.end_row();
             });
-            ui.label(egui::RichText::new("Channel / trench (lubang hampir datar atau Hole_Purpose = CH) masuk ke Pemetaan sebagai Channel sampling.").small().color(tema::REDUP));
+            ui.label(egui::RichText::new("Channel / trench (lubang hampir datar atau Hole_Purpose = CH) masuk ke Pemetaan sebagai Channel sampling.").small().color(tema::redup()));
             ui.horizontal(|ui| {
                 let ada = self.bor.slot.iter().any(|s| s.is_some());
                 if ui.add_enabled(ada && !self.bor.proses, egui::Button::new("Proses dataset")).clicked() {
@@ -308,7 +308,7 @@ impl App {
                 }
             });
             for (ok, t) in &self.bor.hasil {
-                let c = if *ok { tema::TEKS } else { egui::Color32::from_rgb(0xc6, 0x28, 0x28) };
+                let c = if *ok { tema::teks() } else { egui::Color32::from_rgb(0xc6, 0x28, 0x28) };
                 ui.label(egui::RichText::new(t).color(c));
             }
             if !self.bor.kp_tak.is_empty() && ui.button(format!("Pindahkan {} lubang tak dikenali ke…", oreworks::fmt_ribu(self.bor.kp_tak.len()))).clicked() {
@@ -514,9 +514,9 @@ impl App {
         let mut simpan = false;
         let mut buka = true;
         egui::Window::new(format!("Kategori kolom — {kn} · {}", s_name)).id(egui::Id::unique("vgmw")).order(egui::Order::Foreground).open(&mut buka).collapsible(false).default_width(660.0).show(ctx, |ui| {
-            ui.visuals_mut().override_text_color = Some(tema::TEKS);
+            ui.visuals_mut().override_text_color = Some(tema::teks());
             let wajib: Vec<&str> = vg::wajib(k).iter().map(|r| vg::nama_peran(r)).collect();
-            ui.label(egui::RichText::new(format!("Pilih kategori tiap kolom bila nama header berbeda dari biasanya. Wajib: {}. Pilihan disimpan sebagai templat: kolom bernama sama di file berikutnya otomatis memakai kategori ini.", wajib.join(", "))).small().color(tema::REDUP));
+            ui.label(egui::RichText::new(format!("Pilih kategori tiap kolom bila nama header berbeda dari biasanya. Wajib: {}. Pilihan disimpan sebagai templat: kolom bernama sama di file berikutnya otomatis memakai kategori ini.", wajib.join(", "))).small().color(tema::redup()));
             ui.add_space(4.0);
             let contoh = |c: usize| {
                 let mut a: Vec<&str> = Vec::new();
@@ -544,7 +544,7 @@ impl App {
                         let nm = if h.is_empty() { "(tanpa nama)" } else { h.as_str() };
                         ui.label(if req { egui::RichText::new(nm).strong() } else { egui::RichText::new(nm) });
                         let ex = contoh(c);
-                        ui.add_sized([230.0, 18.0], egui::Label::new(egui::RichText::new(&ex).color(tema::REDUP)).truncate()).on_hover_text(&ex);
+                        ui.add_sized([230.0, 18.0], egui::Label::new(egui::RichText::new(&ex).color(tema::redup())).truncate()).on_hover_text(&ex);
                         egui::ComboBox::from_id_salt(("vgm", c)).width(190.0).selected_text(vg::peran(k).iter().find(|r| r.0 == dk.m[c]).map(|r| r.1).unwrap_or("")).show_ui(ui, |ui| {
                             for (r, n) in vg::peran(k) {
                                 if ui.selectable_label(dk.m[c] == *r, *n).clicked() && dk.m[c] != *r {

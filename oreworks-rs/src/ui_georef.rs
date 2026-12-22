@@ -507,7 +507,7 @@ impl App {
 
     fn gr_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let merah = Color32::from_rgb(0xc6, 0x28, 0x28);
-        let redup = crate::tema::REDUP;
+        let redup = crate::tema::redup();
         if ui.button("⇧ Pilih gambar (PNG / JPG)").clicked() {
             self.gr_pilih(ctx);
         }

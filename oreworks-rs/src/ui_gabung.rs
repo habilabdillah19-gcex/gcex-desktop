@@ -65,13 +65,13 @@ impl App {
         let mut buka = true;
         let mut jalan = false;
         egui::Window::new("Gabung topografi (periode)").open(&mut buka).resizable(false).default_width(520.0).show(ctx, |ui| {
-            ui.visuals_mut().override_text_color = Some(tema::TEKS);
+            ui.visuals_mut().override_text_color = Some(tema::teks());
             ui.label(
                 egui::RichText::new(
                     "Centang topografi yang digabung dan isi tanggal survei. Bila bertampalan, data paling baru yang dipakai; area yang tidak di-update tetap dari periode lama. Tanggal kosong = urutan impor (yang diimpor belakangan dianggap lebih baru).",
                 )
                 .small()
-                .color(tema::REDUP),
+                .color(tema::redup()),
             );
             ui.add_space(4.0);
             egui::Grid::new("gb_baris").num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {

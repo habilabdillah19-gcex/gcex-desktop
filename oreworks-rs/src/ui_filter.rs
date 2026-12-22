@@ -260,7 +260,7 @@ impl App {
         let ada_pit = p.permukaan.iter().enumerate().any(|(i, s)| s.jenis == oreworks::model::JenisPermukaan::Pit && self.on.get(&Kunci::Permukaan(i)).copied().unwrap_or(false));
         let f2_aktif = self.f2.aktif(ada_pit);
         egui::Window::new("Filter lubang bor").open(&mut buka).resizable(false).default_width(360.0).show(ctx, |ui| {
-            ui.label(RichText::new("Berlaku untuk lubang GC, lubang eksplorasi dan sampel kadar. Beberapa nilai dipisah titik koma.").small().color(crate::tema::REDUP));
+            ui.label(RichText::new("Berlaku untuk lubang GC, lubang eksplorasi dan sampel kadar. Beberapa nilai dipisah titik koma.").small().color(crate::tema::redup()));
             egui::Grid::new("flg").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
                 ui.label("Berlaku untuk").on_hover_text("Filter hanya mengenai lubang kampanye ini; kampanye lain tidak terpengaruh");
                 let nm = |id: &str| if id.is_empty() { "(semua kampanye)".to_string() } else { p.lap.kampanye.get(id).map(|c| c.nm.clone()).unwrap_or_default() };
@@ -295,7 +295,7 @@ impl App {
                             }
                         }
                     });
-                    ui.label(RichText::new("Lubang tanpa pola _bench_ memakai RL collar dibulatkan 5 m.").small().color(crate::tema::REDUP));
+                    ui.label(RichText::new("Lubang tanpa pola _bench_ memakai RL collar dibulatkan 5 m.").small().color(crate::tema::redup()));
                 });
             }
             egui::Grid::new("flg2").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
@@ -359,7 +359,7 @@ impl App {
                 ui.label(RichText::new("Impor/centang minimal satu topografi untuk filter di bawah topografi.").small().color(Color32::from_rgb(0xc6, 0x28, 0x28)));
             }
             if e.kadar || e.topo {
-                ui.label(RichText::new("Jumlah di atas tingkat lubang; potongan topografi / kadar berlaku per interval di 3D.").small().color(crate::tema::REDUP));
+                ui.label(RichText::new("Jumlah di atas tingkat lubang; potongan topografi / kadar berlaku per interval di 3D.").small().color(crate::tema::redup()));
             }
         });
         if reset {
@@ -560,7 +560,7 @@ impl App {
                     q.col = format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]);
                 }
                 ui.label(&q.nm);
-                ui.label(RichText::new(format!("{} titik · {} m²", q.pts.len(), crate::fmt_ribu(oreworks::poligon::luas(&q.pts).abs().round() as usize))).small().color(crate::tema::REDUP));
+                ui.label(RichText::new(format!("{} titik · {} m²", q.pts.len(), crate::fmt_ribu(oreworks::poligon::luas(&q.pts).abs().round() as usize))).small().color(crate::tema::redup()));
                 if ui.small_button("✕").on_hover_text("Hapus poligon").clicked() {
                     hapus = Some(i);
                 }
@@ -581,7 +581,7 @@ impl App {
             if n > 0 {
                 b.push(format!("{n} poligon"));
             }
-            ui.label(RichText::new(format!("Filter aktif: {}{}", b.join(" · "), if abu { " · di luar = abu-abu" } else { " · di luar = disembunyikan" })).small().color(crate::tema::REDUP));
+            ui.label(RichText::new(format!("Filter aktif: {}{}", b.join(" · "), if abu { " · di luar = abu-abu" } else { " · di luar = disembunyikan" })).small().color(crate::tema::redup()));
         }
         if f != self.f2 {
             self.f2 = f;
@@ -754,9 +754,9 @@ impl App {
                         ui.vertical(|ui| {
                             ui.horizontal(|ui| {
                                 ui.label(RichText::new(&c.nm).strong());
-                                ui.label(RichText::new(format!("{} lubang", fn_(self.kp_jumlah.get(i).copied().unwrap_or(0)))).small().color(crate::tema::REDUP));
+                                ui.label(RichText::new(format!("{} lubang", fn_(self.kp_jumlah.get(i).copied().unwrap_or(0)))).small().color(crate::tema::redup()));
                             });
-                            ui.label(RichText::new(uraian(kp, c)).small().color(crate::tema::REDUP));
+                            ui.label(RichText::new(uraian(kp, c)).small().color(crate::tema::redup()));
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if c.id != "gc" && c.id != "eks" && ui.small_button("✕").on_hover_text("Hapus kampanye (lubangnya tidak dihapus)").clicked() {
@@ -824,7 +824,7 @@ impl App {
                         isian(&mut cw, ui, "len", 52.0, "");
                         ui.label("m");
                     });
-                    ui.label(RichText::new("Unsur Au. Hijau = ada intercept menerus ≥ cut-off sepanjang ≥ panjang min.").small().color(crate::tema::REDUP));
+                    ui.label(RichText::new("Unsur Au. Hijau = ada intercept menerus ≥ cut-off sepanjang ≥ panjang min.").small().color(crate::tema::redup()));
                 }
                 "kadar" => {
                     let mut st = cw_s(&cw, "st");
@@ -840,7 +840,7 @@ impl App {
                         ui.label("Batas kelas");
                         isian(&mut cw, ui, "kls", 160.0, "mis. 0,5 ; 1 ; 3");
                     });
-                    ui.label(RichText::new("Unsur Au.").small().color(crate::tema::REDUP));
+                    ui.label(RichText::new("Unsur Au.").small().color(crate::tema::redup()));
                 }
                 "kol" => {
                     let daftar = oreworks::lapangan::kolom_collar(self.semua_lubang().into_iter());
@@ -852,7 +852,7 @@ impl App {
                     ui.horizontal(|ui| {
                         ui.label("Kolom");
                         if daftar.is_empty() {
-                            ui.label(RichText::new("(tidak ada kolom tambahan di file collar)").color(crate::tema::REDUP));
+                            ui.label(RichText::new("(tidak ada kolom tambahan di file collar)").color(crate::tema::redup()));
                         } else {
                             egui::ComboBox::from_id_salt("kpkol").width(200.0).selected_text(kol.clone()).show_ui(ui, |ui| {
                                 for k in &daftar {
@@ -864,7 +864,7 @@ impl App {
                     cw["kol"] = kol.into();
                 }
                 _ => {
-                    ui.label(RichText::new("Warna tiap kampanye diatur di daftar di atas.").small().color(crate::tema::REDUP));
+                    ui.label(RichText::new("Warna tiap kampanye diatur di daftar di atas.").small().color(crate::tema::redup()));
                 }
             }
         });
@@ -943,7 +943,7 @@ impl App {
                         ui.add(egui::TextEdit::singleline(nm).hint_text("mis. RC 2026 Zona 1"));
                     });
                     jenis_ui(ui, jenis);
-                    ui.label(RichText::new("Isi kampanye lewat impor (pilih di kolom Kampanye) atau aturan awalan.").small().color(crate::tema::REDUP));
+                    ui.label(RichText::new("Isi kampanye lewat impor (pilih di kolom Kampanye) atau aturan awalan.").small().color(crate::tema::redup()));
                 }
                 DialogKp::Ubah { i, nm, jenis } => {
                     ui.horizontal(|ui| {
@@ -957,7 +957,7 @@ impl App {
                 }
                 DialogKp::Gabung { pilih, nm } => {
                     lbl = "Gabung";
-                    ui.label(RichText::new("Set gabungan berupa tautan: data tidak digandakan dan ikut berubah bila kampanye asal diperbarui.").small().color(crate::tema::REDUP));
+                    ui.label(RichText::new("Set gabungan berupa tautan: data tidak digandakan dan ikut berubah bila kampanye asal diperbarui.").small().color(crate::tema::redup()));
                     for (i, c) in kp.list.iter().enumerate() {
                         ui.checkbox(&mut pilih[i], format!("{} · {} lubang", c.nm, fn_(self.kp_jumlah.get(i).copied().unwrap_or(0))));
                     }
@@ -967,13 +967,13 @@ impl App {
                     });
                 }
                 DialogKp::Aturan { teks, terapkan } => {
-                    ui.label(RichText::new("Satu baris per aturan: AWALAN = Nama kampanye. Dipakai saat impor bila file collar tidak punya kolom Campaign. Kampanye yang belum ada dibuat otomatis.").small().color(crate::tema::REDUP));
+                    ui.label(RichText::new("Satu baris per aturan: AWALAN = Nama kampanye. Dipakai saat impor bila file collar tidak punya kolom Campaign. Kampanye yang belum ada dibuat otomatis.").small().color(crate::tema::redup()));
                     ui.add(egui::TextEdit::multiline(teks).desired_rows(6).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace).hint_text("PDH = Eksplorasi\nGC = GC\nRC26 = RC 2026"));
                     ui.checkbox(terapkan, "Terapkan juga ke data yang sudah ada");
                 }
                 DialogKp::Pindah { h, ket, pil, nm, jenis } => {
                     lbl = "Pindahkan";
-                    ui.label(RichText::new(format!("{} lubang · {}", fn_(h.len()), ket)).small().color(crate::tema::REDUP));
+                    ui.label(RichText::new(format!("{} lubang · {}", fn_(h.len()), ket)).small().color(crate::tema::redup()));
                     let dasar: Vec<&Kampanye> = kp.list.iter().filter(|c| !c.turunan()).collect();
                     let nm_pil = if pil == "+" { "+ Kampanye baru…".to_string() } else { kp.get(pil).map(|c| c.nm.clone()).unwrap_or_default() };
                     ui.horizontal(|ui| {

@@ -136,7 +136,7 @@ impl App {
             ui.spacing_mut().item_spacing.x = 5.0;
             ui.spacing_mut().interact_size.y = 20.0;
             let lbl = |ui: &mut egui::Ui, t: &str| {
-                ui.label(RichText::new(t).size(12.0).color(tema::REDUP));
+                ui.label(RichText::new(t).size(12.0).color(tema::redup()));
             };
             let dv = |ui: &mut egui::Ui, v: &mut f64, kec: f64, satuan: &str| {
                 ui.add(egui::DragValue::new(v).speed(kec).max_decimals(1).suffix(satuan));
@@ -184,14 +184,14 @@ impl App {
                 self.pn.v = None;
             }
             ui.checkbox(&mut self.pn.label, RichText::new("ID lubang").size(12.0));
-            ui.label(RichText::new("(?)").size(12.0).color(tema::REDUP)).on_hover_text("Seret = geser · roda = zoom · klik ganda = pas · PgUp/PgDn = langkah\nKlik-kanan / Ctrl+klik di Peta level = pusat penampang; di penampang = RL level");
+            ui.label(RichText::new("(?)").size(12.0).color(tema::redup())).on_hover_text("Seret = geser · roda = zoom · klik ganda = pas · PgUp/PgDn = langkah\nKlik-kanan / Ctrl+klik di Peta level = pusat penampang; di penampang = RL level");
             ui.checkbox(&mut self.pn.di_3d, RichText::new("Bidang di 3D").size(12.0)).on_hover_text("Tampilkan bidang sayatan di tampilan 3D");
-            tema::pemisah_v(ui, tema::GARIS);
+            tema::pemisah_v(ui, tema::garis());
             let teks = if self.pn.q.nm.is_empty() { "Tersimpan…".to_string() } else { self.pn.q.nm.clone() };
             let mut pilih: Option<usize> = None;
             egui::ComboBox::from_id_salt("pn-simpan").width(90.0).selected_text(teks).show_ui(ui, |ui| {
                 if self.pn.simpanan.is_empty() {
-                    ui.label(RichText::new("belum ada penampang tersimpan").color(tema::REDUP));
+                    ui.label(RichText::new("belum ada penampang tersimpan").color(tema::redup()));
                 }
                 for (i, s) in self.pn.simpanan.iter().enumerate() {
                     let ket = if s.m == Mode::Vertikal { format!("{} · az {}°", s.nm, fmt_angka(s.azd, 1)) } else { format!("{} · RL {}", s.nm, fmt_angka(s.rl, 0)) };
@@ -237,11 +237,11 @@ impl App {
         // Studio: bilah sayatan / log / pemodelan diganti bilah Studio
         let studio = self.tab_vp == crate::TabVp::Studio;
         let (r_bar, rect) = if studio { (Rect::NOTHING, rect) } else { rect.split_top_bottom_at_y(rect.top() + 30.0) };
-        ui.painter().rect_filled(r_bar, 0.0, tema::PANEL);
-        ui.painter().line_segment([r_bar.left_bottom(), r_bar.right_bottom()], Stroke::new(1.0, tema::GARIS));
+        ui.painter().rect_filled(r_bar, 0.0, tema::panel());
+        ui.painter().line_segment([r_bar.left_bottom(), r_bar.right_bottom()], Stroke::new(1.0, tema::garis()));
         if self.proj.is_none() {
             ui.painter().rect_filled(rect, 0.0, Color32::WHITE);
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Buka project untuk membuat penampang", egui::FontId::proportional(14.0), tema::REDUP);
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Buka project untuk membuat penampang", egui::FontId::proportional(14.0), tema::redup());
             return;
         }
         if !self.pn.siap {
@@ -256,7 +256,7 @@ impl App {
         let rect = if !studio && self.ada_log() {
             let r_lg = Rect::from_min_size(rect.min, egui::vec2(rect.width(), 26.0));
             ui.painter().rect_filled(r_lg, 0.0, Color32::from_rgb(0xf6, 0xf8, 0xfb));
-            ui.painter().line_segment([r_lg.left_bottom(), r_lg.right_bottom()], Stroke::new(1.0, tema::GARIS));
+            ui.painter().line_segment([r_lg.left_bottom(), r_lg.right_bottom()], Stroke::new(1.0, tema::garis()));
             let mut blg = ui.new_child(egui::UiBuilder::new().max_rect(r_lg.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
             egui::ScrollArea::horizontal().id_salt("pn-lg").show(&mut blg, |ui| self.bilah_log(ui));
             Rect::from_min_max(Pos2::new(rect.left(), r_lg.bottom()), rect.max)
@@ -269,7 +269,7 @@ impl App {
         } else {
             let r_ms = Rect::from_min_size(rect.min, egui::vec2(rect.width(), 28.0));
             ui.painter().rect_filled(r_ms, 0.0, Color32::from_rgb(0xfb, 0xf5, 0xf8));
-            ui.painter().line_segment([r_ms.left_bottom(), r_ms.right_bottom()], Stroke::new(1.0, tema::GARIS));
+            ui.painter().line_segment([r_ms.left_bottom(), r_ms.right_bottom()], Stroke::new(1.0, tema::garis()));
             let mut bms = ui.new_child(egui::UiBuilder::new().max_rect(r_ms.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
             egui::ScrollArea::horizontal().id_salt("pn-ms").show(&mut bms, |ui| self.ms_bilah(ui));
             Rect::from_min_max(Pos2::new(rect.left(), r_ms.bottom()), rect.max)
@@ -589,11 +589,11 @@ impl App {
         }
         // kaki: ringkasan
         let kaki = hover_log.unwrap_or_else(|| format!("{} · {} segmen bor · {} lubang dalam slab", q.judul(), g.segs.len(), g.labs.len()));
-        let gk = p.layout_no_wrap(kaki, f10, tema::REDUP);
+        let gk = p.layout_no_wrap(kaki, f10, tema::TINTA_REDUP);
         let rk = egui::Align2::LEFT_BOTTOM.anchor_size(rect.left_bottom() + egui::vec2(6.0, -18.0), gk.size()).expand(2.0);
         p.rect_filled(rk, 2.0, Color32::from_rgba_unmultiplied(255, 255, 255, 235));
-        p.galley(rk.min + egui::vec2(2.0, 2.0), gk, tema::REDUP);
-        p.rect_stroke(rect, 0.0, Stroke::new(1.0, tema::GARIS), egui::StrokeKind::Inside);
+        p.galley(rk.min + egui::vec2(2.0, 2.0), gk, tema::TINTA_REDUP);
+        p.rect_stroke(rect, 0.0, Stroke::new(1.0, tema::garis()), egui::StrokeKind::Inside);
     }
 
     /// bidang sayatan digambar di atas tampilan 3D (garis tepi + nama)

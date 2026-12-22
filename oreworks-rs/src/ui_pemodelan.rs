@@ -1108,7 +1108,7 @@ impl App {
         ui.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 5.0;
             let t = if self.ms.dig { "■ Selesai digit" } else { "✎ Digit string" };
-            let b = egui::Button::new(RichText::new(t).color(if self.ms.dig { Color32::WHITE } else { crate::tema::TEKS })).fill(if self.ms.dig { MAGENTA } else { ui.visuals().widgets.inactive.weak_bg_fill });
+            let b = egui::Button::new(RichText::new(t).color(if self.ms.dig { Color32::WHITE } else { crate::tema::teks() })).fill(if self.ms.dig { MAGENTA } else { ui.visuals().widgets.inactive.weak_bg_fill });
             if ui.add(b).on_hover_text("Digit poligon batas vein di penampang ini (D)").clicked() {
                 let on = !self.ms.dig;
                 self.ms_set_dig(on);
@@ -1162,7 +1162,7 @@ impl App {
                     if pm::sama_kerangka(m, &q) { "" } else { " · arah sayatan berbeda" }
                 ),
             };
-            ui.label(RichText::new(t).size(11.5).color(crate::tema::REDUP));
+            ui.label(RichText::new(t).size(11.5).color(crate::tema::redup()));
             if ui.button("Panel…").on_hover_text("Panel pemodelan: ujung, cabang, potong, ekspor").clicked() {
                 self.ms.buka = true;
             }
@@ -1222,7 +1222,7 @@ impl App {
 
     /// isi panel pemodelan (jendela & panel kanan Studio)
     pub(crate) fn ms_panel_isi(&mut self, ui: &mut egui::Ui, aksi: &mut Vec<Aksi>, strs: &[(String, String)]) {
-        ui.label(RichText::new("Gaya Micromine: digit poligon batas vein di tiap Penampang 2D, lalu string disambung menjadi solid. Snap ke kontak interval bor nyala (tahan Alt untuk bebas).").small().color(crate::tema::REDUP));
+        ui.label(RichText::new("Gaya Micromine: digit poligon batas vein di tiap Penampang 2D, lalu string disambung menjadi solid. Snap ke kontak interval bor nyala (tahan Alt untuk bebas).").small().color(crate::tema::redup()));
         ui.horizontal(|ui| {
             let nm = self.ms.cur().map(|m| m.nm.clone()).unwrap_or_else(|| "Belum ada solid".into());
             let mut cur = self.ms.data.cur;
@@ -1321,7 +1321,7 @@ impl App {
         }
         if m.par.is_some() && m.cap_m {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Ujung cabang diatur sendiri.").small().color(crate::tema::REDUP));
+                ui.label(RichText::new("Ujung cabang diatur sendiri.").small().color(crate::tema::redup()));
                 if ui.button("↺ otomatis").on_hover_text("Kembalikan ujung cabang otomatis (dekat induk = diteruskan, lainnya runcing)").clicked() {
                     aksi.push(Aksi::Ubah(Box::new(|m| m.cap_m = false), true));
                 }
@@ -1392,7 +1392,7 @@ impl App {
                 ui.label(tutup);
             });
             if let Some(k) = &m.m {
-                ui.label(RichText::new(if k == "h" { "Level horizontal".to_string() } else { format!("Penampang vertikal az {}°", fmt_angka(m.az, 1)) }).small().color(crate::tema::REDUP));
+                ui.label(RichText::new(if k == "h" { "Level horizontal".to_string() } else { format!("Penampang vertikal az {}°", fmt_angka(m.az, 1)) }).small().color(crate::tema::redup()));
             }
         }
         if let Some(p) = m.par.and_then(|p| self.ms.data.cari(p)) {
@@ -1441,7 +1441,7 @@ impl App {
             }
         });
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Ekspor solid").small().color(crate::tema::REDUP));
+            ui.label(RichText::new("Ekspor solid").small().color(crate::tema::redup()));
             for (k, t, tip) in [("obj", "OBJ", ""), ("dxf", "DXF", ""), ("str", "STR+DTM", "Surpac .str + .dtm"), ("sdxf", "String DXF", "String penampang sebagai polyline 3D (DXF)")] {
                 let r = ui.button(t);
                 let r = if tip.is_empty() { r } else { r.on_hover_text(tip) };
@@ -1451,7 +1451,7 @@ impl App {
             }
         });
         if !self.ms.pesan.is_empty() {
-            ui.label(RichText::new(&self.ms.pesan).small().color(crate::tema::REDUP));
+            ui.label(RichText::new(&self.ms.pesan).small().color(crate::tema::redup()));
         }
     }
 
