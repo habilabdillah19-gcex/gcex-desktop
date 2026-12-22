@@ -30,7 +30,8 @@ fn vein(e0: f64, n0: f64, z0: f64, panjang: f64, tebal: f64, tinggi: f64, geser:
 
 fn project() -> std::path::PathBuf {
     let mut a = Acak(11);
-    let (mut col, mut sur, mut asy) = (String::from("Hole_ID,East,North,RL,Depth\n"), String::from("Hole_ID,Depth,Dip,Azimuth\n"), String::from("Hole_ID,From,To,Au\n"));
+    let (mut col, mut sur, mut asy) = (String::from("Hole_ID,East,North,RL,Depth\n"), String::from("Hole_ID,Depth,Dip,Azimuth\n"), String::from("Hole_ID,From,To,Au,Ag_ppm,Cu_ppm\n"));
+    let mut geo = String::from("Hole_ID,From,To,Lith\n");
     for i in 0..60 {
         let (gc, id) = if i % 3 == 0 { (false, format!("PDH{i:03}")) } else { (true, format!("GC_300_{i:03}")) };
         let e = 500000.0 + (i % 6) as f64 * 12.0 + (a.f() * 4.0).round();
@@ -45,12 +46,27 @@ fn project() -> std::path::PathBuf {
         while f < dep {
             let t = (f + 1.0 + (a.f() * 2.0).round()).min(dep);
             let au = if a.f() < 0.1 { "".to_string() } else { format!("{}", (a.f() * a.f() * 6.0 * 100.0).round() / 100.0) };
-            asy += &format!("{id},{f},{t},{au}\n");
+            let ag = if a.f() < 0.15 { "".to_string() } else { format!("{}", (a.f() * 40.0 * 10.0).round() / 10.0) };
+            asy += &format!("{id},{f},{t},{au},{ag},{}\n", (a.f() * 500.0).round());
             f = t;
         }
     }
+    {
+        let mut a2 = Acak(5);
+        for l in col.lines().skip(1) {
+            let id = l.split(',').next().unwrap();
+            let dep: f64 = l.split(',').nth(4).unwrap().parse().unwrap();
+            let mut f = 0.0;
+            while f < dep {
+                let t = (f + 3.0 + (a2.f() * 6.0).round()).min(dep);
+                let k = ["AND", "QVN", "QVN", "MVN", "DAC", "", "NA"][(a2.f() * 7.0) as usize];
+                geo += &format!("{id},{f},{t},{k}\n");
+                f = t;
+            }
+        }
+    }
     let b = |n: &str, t: &str, k: &str| Berkas { name: n.into(), txt: t.into(), kind: k.into(), au: None, tb: None };
-    let fs = [b("collar.csv", &col, "collar"), b("survey.csv", &sur, "survey"), b("assay.csv", &asy, "assay")];
+    let fs = [b("collar.csv", &col, "collar"), b("survey.csv", &sur, "survey"), b("assay.csv", &asy, "assay"), b("geologi.csv", &geo, "geo")];
     let (d, o) = ds_build(&fs, "uji", "upsert", "auto", None, &HashMap::new());
     let kp = KpKonteks { list: vec![("gc".into(), "GC".into(), "GC".into(), false), ("eks".into(), "Eksplorasi".into(), "EKS".into(), false)], atur: vec![], n: 1, pil: None };
     let fm = FmKonteks { els: vec!["Au_ppm".into()], ada: Default::default(), o };
@@ -224,3 +240,51 @@ fn envelope_seperti_html() {
     }
 }
 
+
+#[test]
+fn profil_vertikal_seperti_html() {
+    let p = Project::buka(&project()).unwrap();
+    let (ic, _, hs) = hitung(&p);
+    let r: J = serde_json::from_str(&std::fs::read_to_string("tests/analisis_acuan.json").unwrap()).unwrap();
+    let on = |_| true;
+    let ga = oreworks::ekspor::interval_aktif(&p, &on, |d| &d.geo);
+    let aa = oreworks::ekspor::interval_aktif(&p, &on, |d| &d.ael);
+    let mut els = vec!["Au".to_string()];
+    let mut gcols: Vec<String> = Vec::new();
+    for d in &p.dataset {
+        els.extend(d.acols.iter().filter(|c| !kolom_au(c) && !els.contains(c)).cloned().collect::<Vec<_>>());
+        gcols.extend(d.gcols.iter().cloned());
+    }
+    let s = pv_def(&els, &gcols, None, &ga);
+    let gm: HashMap<&str, &Vec<oreworks::model::Iv>> = ga.iter().cloned().collect();
+    let am: HashMap<&str, &Vec<oreworks::model::Iv>> = aa.iter().cloned().collect();
+    let cek = |x: &HasilPv, y: &J| {
+        assert_eq!(x.k, y["K"].as_array().unwrap().iter().map(|v| v.as_i64().unwrap()).collect::<Vec<_>>());
+        assert_eq!(x.n, y["n"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap() as usize).collect::<Vec<_>>());
+        for (a, b) in x.v.iter().zip(y["V"].as_array().unwrap()) {
+            for (u, w) in a.iter().zip(b.as_array().unwrap()) {
+                dekat(*u, w, "pv");
+            }
+        }
+    };
+    for y in r["pvs"].as_array().unwrap() {
+        let sj: Vec<J> = y["PVC"].as_array().unwrap().clone();
+        assert_eq!(s.len(), sj.len());
+        for (a, b) in s.iter().zip(&sj) {
+            assert_eq!(a.t, b["t"].as_str().unwrap());
+            assert_eq!(a.label().is_empty(), false);
+            if a.t == "cat" {
+                assert_eq!(a.c, b["c"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect::<Vec<_>>());
+            } else {
+                assert_eq!(a.a, b["a"].as_str().unwrap());
+            }
+        }
+        let x = pv_calc(&hs, &ic, &am, &gm, &s, y["d"].as_str().unwrap(), y["bw"].as_f64().unwrap(), y["mn"].as_f64().unwrap(), p.origin, None);
+        assert_eq!(x.ns as u64, y["nS"].as_u64().unwrap());
+        cek(&x, y);
+    }
+    let x = pv_calc(&hs, &ic, &am, &gm, &s, "*", 10.0, 2.0, p.origin, Some(&|_, _| f64::NAN));
+    cek(&x, &r["pvdt"]);
+    let c = csv_pv(&x, &s);
+    assert!(c.starts_with("Kedalaman_dari,Kedalaman_sampai,n,Au,Ag_ppm / Au,"));
+}

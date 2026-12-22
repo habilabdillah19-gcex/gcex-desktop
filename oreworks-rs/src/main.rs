@@ -411,6 +411,7 @@ impl App {
         self.georef.versi = 0;
         self.georef.pick = None;
         self.an.paksa = true;
+        self.an.pv_s = None;
         self.gis = ui_gis::StateGis { pudar: self.gis.pudar, hover: self.gis.hover, versi: self.gis.versi, ..Default::default() };
         self.fm = ui_pemetaan::StateFm { buka: self.fm.buka, gaya: self.fm.gaya.clone(), gcl_teks: self.fm.gcl_teks.clone(), ..Default::default() };
         self.st_pasang(l);
@@ -749,6 +750,11 @@ pub fn bulat_skala(n: f32) -> f32 {
 }
 
 /// angka gaya Indonesia: ribuan "." desimal ","
+/// `String(x)` JS
+pub fn oreworks_js(x: f64) -> String {
+    oreworks::bor::js_angka(x)
+}
+
 pub fn fmt_angka(v: f64, d: usize) -> String {
     if !v.is_finite() {
         return "—".into();

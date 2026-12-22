@@ -12,6 +12,7 @@ pub enum Tab {
     Ls,
     Pr,
     Jn,
+    Pv,
     Env,
     Ut,
 }
@@ -43,6 +44,18 @@ pub struct StateAnalisis {
     pub l_jun: bool,
     pub l_ut: bool,
     pub l_env: bool,
+    /// Profil vertikal (`PVC`, `pvdom`, `pvbw`, `pvmin`, `pvax`)
+    pub pv_s: Option<Vec<an::PanelPv>>,
+    pub pv_dom: String,
+    pub pv_bw: f64,
+    pub pv_min: f64,
+    pub pv_dt: bool,
+    pv: an::HasilPv,
+    sig_pv: u64,
+    /// kolom unsur & geologi dataset aktif + kode per kolom geologi (untuk konfigurasi panel)
+    pv_els: Vec<String>,
+    pv_gcols: Vec<String>,
+    pv_kode: std::collections::HashMap<String, Vec<String>>,
     pub op_env: f32,
     pub env: an::ParamEnv,
     pub env_auto: bool,
@@ -88,6 +101,16 @@ impl Default for StateAnalisis {
             l_jun: false,
             l_ut: false,
             l_env: false,
+            pv_s: None,
+            pv_dom: "*".into(),
+            pv_bw: 10.0,
+            pv_min: 2.0,
+            pv_dt: false,
+            pv: Default::default(),
+            sig_pv: 0,
+            pv_els: Vec::new(),
+            pv_gcols: Vec::new(),
+            pv_kode: Default::default(),
             op_env: 1.0,
             env: Default::default(),
             env_auto: true,
@@ -247,6 +270,7 @@ impl App {
         self.an.sig_env = 0;
         self.an_env_jika_perlu(&hs, &ic);
         self.an.n_lubang = hs.len();
+        self.an.pv_els.clear();
         self.an.n_wf = wf.len();
         self.an.n_geo = ng;
         self.an.ic = ic;
@@ -286,6 +310,60 @@ impl App {
         self.an_env_jika_perlu(&hs, &ic);
     }
 
+    /// `pvCalc` (di-cache: dihitung ulang bila intercept / panel / pengaturan berubah)
+    fn an_pv_hitung(&mut self) {
+        let Some(p) = self.proj.clone() else { return };
+        let onv: Vec<bool> = (0..p.dataset.len()).map(|i| self.on_(Kunci::Dataset(i))).collect();
+        let dson = |i: usize| onv[i];
+        let ga = oreworks::ekspor::interval_aktif(&p, &dson, |d| &d.geo);
+        if self.an.pv_s.is_none() || self.an.pv_els.is_empty() {
+            let mut els = vec!["Au".to_string()];
+            let mut gcols: Vec<String> = Vec::new();
+            let mut lith: Option<String> = None;
+            for (i, d) in p.dataset.iter().enumerate() {
+                if !dson(i) {
+                    continue;
+                }
+                for c in &d.acols {
+                    if !an::kolom_au(c) && !els.contains(c) {
+                        els.push(c.clone());
+                    }
+                }
+                for c in &d.gcols {
+                    if !gcols.contains(c) {
+                        gcols.push(c.clone());
+                    }
+                }
+                if lith.is_none() {
+                    lith = d.gcat.iter().find(|(c, k)| k == "lith" && d.gcols.contains(c)).map(|x| x.0.clone());
+                }
+            }
+            if self.an.pv_s.is_none() {
+                self.an.pv_s = Some(an::pv_def(&els, &gcols, lith.as_deref(), &ga));
+            }
+            self.an.pv_kode = gcols.iter().map(|c| (c.clone(), an::pv_codes(&ga, c))).collect();
+            self.an.pv_els = els;
+            self.an.pv_gcols = gcols;
+        }
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        let a = &self.an;
+        (a.versi, &a.pv_dom, a.pv_bw.to_bits(), a.pv_min.to_bits(), a.pv_dt, format!("{:?}", a.pv_s)).hash(&mut h);
+        let s = h.finish() | 1;
+        if s == a.sig_pv {
+            return;
+        }
+        self.an.sig_pv = s;
+        let hs: Vec<an::LubangA> = oreworks::ekspor::lubang_aktif(&p, &dson).iter().map(|(h, _)| an::LubangA::dari(h, h.au.clone())).collect();
+        let aa = oreworks::ekspor::interval_aktif(&p, &dson, |d| &d.ael);
+        let am: std::collections::HashMap<&str, &Vec<oreworks::model::Iv>> = aa.into_iter().collect();
+        let gm: std::collections::HashMap<&str, &Vec<oreworks::model::Iv>> = ga.into_iter().collect();
+        let dr = if self.an.pv_dt { Some(self.drape_sekarang()) } else { None };
+        let tf = |e: f64, n: f64| dr.as_ref().map(|d| d.z_topo_min(e, n) as f64).unwrap_or(f64::NAN);
+        let ps = self.an.pv_s.clone().unwrap_or_default();
+        self.an.pv = an::pv_calc(&hs, &self.an.ic, &am, &gm, &ps, &self.an.pv_dom, self.an.pv_bw, self.an.pv_min, p.origin, if self.an.pv_dt { Some(&tf) } else { None });
+    }
+
     fn an_tulis_csv(&mut self) {
         if self.an.og.x.is_empty() {
             return;
@@ -320,7 +398,11 @@ impl App {
         }
         let mut buka = true;
         let mut csv = false;
+        let mut csv_pv = false;
         let mut ulang = false;
+        if self.an.tab == Tab::Pv {
+            self.an_pv_hitung();
+        }
         let gcols: Vec<String> = self
             .proj
             .as_ref()
@@ -342,10 +424,10 @@ impl App {
         egui::Window::new("Analisis").open(&mut buka).resizable(true).default_width(860.0).default_height(560.0).show(ctx, |ui| {
             let a = &mut self.an;
             ui.horizontal_wrapped(|ui| {
-                for (t, nm) in [(Tab::Dom, "Domain"), (Tab::Sum, "Ringkasan"), (Tab::Ls, "Long section"), (Tab::Pr, "Profil strike"), (Tab::Jn, "Pertemuan vein"), (Tab::Env, "Envelope"), (Tab::Ut, "Belum teruji")] {
+                for (t, nm) in [(Tab::Dom, "Domain"), (Tab::Sum, "Ringkasan"), (Tab::Ls, "Long section"), (Tab::Pr, "Profil strike"), (Tab::Jn, "Pertemuan vein"), (Tab::Pv, "Profil vertikal"), (Tab::Env, "Envelope"), (Tab::Ut, "Belum teruji")] {
                     ui.selectable_value(&mut a.tab, t, nm);
                 }
-                for nm in ["Profil vertikal", "⚙ Interpretasi struktur", "⚑ Potensi terbuka", "★ Peta level"] {
+                for nm in ["⚙ Interpretasi struktur", "⚑ Potensi terbuka", "★ Peta level"] {
                     ui.add_enabled(false, egui::Button::new(nm).frame(false)).on_disabled_hover_text("Tahap 5g berikutnya");
                 }
             });
@@ -359,7 +441,17 @@ impl App {
                 ui.checkbox(&mut a.l_ut, format!("Zona belum teruji GC (dasar GC → RL {}, {} bin)", ogf(a.ut.rlt, 3), a.n_ut));
             });
             ui.separator();
-            if a.tab == Tab::Ut {
+            if a.tab == Tab::Pv {
+                egui::ScrollArea::vertical().id_salt("pvsc").max_height((ui.ctx().content_rect().height() - 220.0).max(300.0)).show(ui, |ui| {
+                    panel_pv(ui, a, &mut csv_pv);
+                    let w = ui.available_width().max(820.0);
+                    let (r, _) = ui.allocate_exact_size(egui::vec2(w, 460.0), egui::Sense::hover());
+                    let p = ui.painter_at(r);
+                    p.rect_filled(r, 0.0, Color32::WHITE);
+                    grafik_pv(&p, r, a);
+                    tabel_pv(ui, a);
+                });
+            } else if a.tab == Tab::Ut {
                 panel_ut(ui, a, &mut ulang);
             } else if a.tab == Tab::Env {
                 panel_env(ui, a, origin);
@@ -391,6 +483,7 @@ impl App {
                 Tab::Dom => panel_domain(ui, a, &gcols, &mut ulang),
                 Tab::Sum => tabel_ringkasan(ui, a),
                 Tab::Env => {}
+                Tab::Pv => {}
                 Tab::Ls | Tab::Pr | Tab::Jn | Tab::Ut => {
                     let sz = ui.available_size();
                     let (r, resp) = ui.allocate_exact_size(egui::vec2(sz.x.max(820.0), sz.y.max(440.0)), egui::Sense::hover());
@@ -420,6 +513,10 @@ impl App {
         }
         if csv {
             self.an_tulis_csv();
+        }
+        if csv_pv && !self.an.pv.k.is_empty() {
+            let t = an::csv_pv(&self.an.pv, self.an.pv_s.as_deref().unwrap_or(&[]));
+            self.gis_tulis("Profil_vertikal.csv", t.as_bytes(), true);
         }
     }
 }
@@ -781,5 +878,241 @@ fn panel_env(ui: &mut egui::Ui, a: &mut StateAnalisis, origin: [f64; 3]) {
     });
     if rows.is_empty() {
         ui.label(RichText::new("Belum ada envelope. Klik \"Hitung envelope sekarang\".").small().color(crate::tema::REDUP));
+    }
+}
+
+const PVCOL: [Color32; 6] = [
+    Color32::from_rgb(0x2f, 0x5d, 0x9e),
+    Color32::from_rgb(0xc8, 0x90, 0x2f),
+    Color32::from_rgb(0x3f, 0x8a, 0x46),
+    Color32::from_rgb(0xc0, 0x39, 0x2b),
+    Color32::from_rgb(0x8e, 0x44, 0xad),
+    Color32::from_rgb(0x16, 0xa0, 0x85),
+];
+
+fn panel_pv(ui: &mut egui::Ui, a: &mut StateAnalisis, csv: &mut bool) {
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Domain");
+        let t = match a.pv_dom.as_str() {
+            "*" => "Semua domain (di dalam intercept)".to_string(),
+            "" => "Semua sampel (tanpa filter domain)".to_string(),
+            d => d.to_string(),
+        };
+        egui::ComboBox::from_id_salt("pvdom").selected_text(t).show_ui(ui, |ui| {
+            ui.selectable_value(&mut a.pv_dom, "*".into(), "Semua domain (di dalam intercept)");
+            ui.selectable_value(&mut a.pv_dom, String::new(), "Semua sampel (tanpa filter domain)");
+            for d in &a.og.doms {
+                ui.selectable_value(&mut a.pv_dom, d.clone(), d);
+            }
+        });
+        ui.label("Sumbu");
+        egui::ComboBox::from_id_salt("pvax").selected_text(if a.pv_dt { "Kedalaman dari topografi" } else { "RL" }).show_ui(ui, |ui| {
+            ui.selectable_value(&mut a.pv_dt, false, "RL");
+            ui.selectable_value(&mut a.pv_dt, true, "Kedalaman dari topografi");
+        });
+        ui.label("Pita");
+        ui.add(egui::DragValue::new(&mut a.pv_bw).speed(0.5).range(1.0..=1000.0).suffix(" m"));
+        ui.label("· min sampel per pita");
+        ui.add(egui::DragValue::new(&mut a.pv_min).speed(0.2).range(1.0..=1000.0));
+    });
+    let els = a.pv_els.clone();
+    let gcols = a.pv_gcols.clone();
+    let Some(s) = a.pv_s.as_mut() else { return };
+    let mut hapus = None;
+    egui::Grid::new("pvcfg").num_columns(4).spacing([8.0, 3.0]).show(ui, |ui| {
+        for (i, p) in s.iter_mut().enumerate() {
+            ui.label((i + 1).to_string());
+            let jenis = [("el", "Unsur"), ("rat", "Rasio"), ("sum", "Jumlah"), ("cat", "% kode geologi")];
+            egui::ComboBox::from_id_salt(("pvt", i)).width(120.0).selected_text(jenis.iter().find(|j| j.0 == p.t).map(|j| j.1).unwrap_or("")).show_ui(ui, |ui| {
+                for (k, nm) in jenis {
+                    if k == "cat" && gcols.is_empty() {
+                        continue;
+                    }
+                    if ui.selectable_label(p.t == k, nm).clicked() && p.t != k {
+                        p.t = k.into();
+                        if k == "cat" {
+                            p.col = gcols[0].clone();
+                            p.c.clear();
+                        } else {
+                            if p.a.is_empty() {
+                                p.a = "Au".into();
+                            }
+                            if k != "el" && p.b.is_empty() {
+                                p.b = "Au".into();
+                            }
+                        }
+                    }
+                }
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.set_max_width(560.0);
+                if p.t == "cat" {
+                    egui::ComboBox::from_id_salt(("pvc", i)).selected_text(p.col.clone()).show_ui(ui, |ui| {
+                        for c in &gcols {
+                            if ui.selectable_label(&p.col == c, c).clicked() && &p.col != c {
+                                p.col = c.clone();
+                                p.c.clear();
+                            }
+                        }
+                    });
+                    for k in a.pv_kode.get(&p.col).cloned().unwrap_or_default() {
+                        let mut on = p.c.contains(&k);
+                        if ui.checkbox(&mut on, &k).changed() {
+                            p.c.retain(|x| x != &k);
+                            if on {
+                                p.c.push(k.clone());
+                            }
+                        }
+                    }
+                } else {
+                    let pilih = |ui: &mut egui::Ui, id: (&str, usize), v: &mut String| {
+                        egui::ComboBox::from_id_salt(id).selected_text(v.clone()).show_ui(ui, |ui| {
+                            for e in &els {
+                                ui.selectable_value(v, e.clone(), e);
+                            }
+                        });
+                    };
+                    pilih(ui, ("pva", i), &mut p.a);
+                    if p.t != "el" {
+                        ui.label(if p.t == "rat" { "/" } else { "+" });
+                        pilih(ui, ("pvb", i), &mut p.b);
+                    }
+                }
+            });
+            if ui.small_button("✕").clicked() {
+                hapus = Some(i);
+            }
+            ui.end_row();
+        }
+    });
+    if let Some(i) = hapus {
+        s.remove(i);
+    }
+    ui.horizontal(|ui| {
+        if ui.add_enabled(s.len() < 6, egui::Button::new("+ Panel")).clicked() {
+            s.push(an::PanelPv::el("Au"));
+        }
+        if ui.add_enabled(!a.pv.k.is_empty(), egui::Button::new("⇩ CSV")).clicked() {
+            *csv = true;
+        }
+    });
+}
+
+fn grafik_pv(p: &egui::Painter, r: Rect, a: &StateAnalisis) {
+    let s = a.pv_s.as_deref().unwrap_or(&[]);
+    let rr = &a.pv;
+    let dn = match a.pv_dom.as_str() {
+        "*" => "semua domain".to_string(),
+        "" => "semua sampel".to_string(),
+        d => d.to_string(),
+    };
+    p.text(
+        Pos2::new(r.center().x, r.top() + 6.0),
+        egui::Align2::CENTER_TOP,
+        format!("Profil {} per pita {} m · {dn} · {} interval (angka kecil = jumlah sampel)", if a.pv_dt { "kedalaman dari topografi" } else { "vertikal" }, ogf(rr.bw, 3), ogf(rr.ns as f64, 0)),
+        egui::FontId::proportional(12.0),
+        NAVY,
+    );
+    let n = s.len();
+    if n == 0 || rr.k.is_empty() {
+        p.text(r.center(), egui::Align2::CENTER_CENTER, if n > 0 { "Tidak ada sampel untuk pilihan ini (cek sumber domain di tab Domain)." } else { "Tambah panel dulu." }, egui::FontId::proportional(13.0), Color32::from_gray(0x88));
+        return;
+    }
+    let (l0, t0, bm) = (58.0f32, 30.0f32, 46.0f32);
+    let pw = (r.width() - l0 - 10.0) / n as f32;
+    let y0 = rr.k[0] as f64 * rr.bw;
+    let y1 = (rr.k[rr.k.len() - 1] + 1) as f64 * rr.bw;
+    let h = r.height() - t0 - bm;
+    let yv = |z: f64| r.top() + t0 + h * (1.0 - ((z - y0) / if y1 - y0 != 0.0 { y1 - y0 } else { 1.0 }) as f32);
+    let sy = an::sc_nice(y1 - y0);
+    let f9 = egui::FontId::proportional(9.0);
+    for (j, sp) in s.iter().enumerate() {
+        let vs: Vec<f64> = rr.v.get(j).map(|v| v.iter().cloned().filter(|x| x.is_finite()).collect()).unwrap_or_default();
+        let bx = r.left() + l0 + j as f32 * pw + 6.0;
+        let bw2 = pw - 14.0;
+        let lo = vs.iter().cloned().fold(0.0f64, f64::min);
+        let mut hi = if vs.is_empty() { 1.0 } else { vs.iter().cloned().fold(f64::NEG_INFINITY, f64::max) };
+        if hi <= lo {
+            hi = lo + 1.0;
+        }
+        hi += (hi - lo) * 0.08;
+        let x = |v: f64| bx + ((v - lo) / (hi - lo)) as f32 * bw2;
+        let sx = an::sc_nice(hi - lo);
+        let mut v = (lo / sx).ceil() * sx;
+        while v <= hi {
+            p.line_segment([Pos2::new(x(v), r.top() + t0), Pos2::new(x(v), r.bottom() - bm)], Stroke::new(1.0, GRID));
+            p.text(Pos2::new(x(v), r.bottom() - bm + 3.0), egui::Align2::CENTER_TOP, ogf(v, if sx < 1.0 { 2 } else { 0 }), f9.clone(), LBL);
+            v += sx;
+        }
+        let mut z = (y0 / sy).ceil() * sy;
+        while z <= y1 {
+            p.line_segment([Pos2::new(bx, yv(z)), Pos2::new(bx + bw2, yv(z))], Stroke::new(1.0, GRID));
+            if j == 0 {
+                p.text(Pos2::new(r.left() + l0 - 8.0, yv(z)), egui::Align2::RIGHT_CENTER, crate::oreworks_js(if a.pv_dt { -z } else { z }), egui::FontId::proportional(10.0), LBL);
+            }
+            z += sy;
+        }
+        p.line_segment([Pos2::new(bx, r.top() + t0), Pos2::new(bx, r.bottom() - bm)], Stroke::new(1.0, Color32::from_gray(0x33)));
+        let col = PVCOL[j % 6];
+        let mut seg: Vec<Pos2> = Vec::new();
+        for (i, k) in rr.k.iter().enumerate() {
+            let v = rr.v[j][i];
+            if !v.is_finite() {
+                if seg.len() > 1 {
+                    p.add(egui::Shape::line(std::mem::take(&mut seg), Stroke::new(1.6, col)));
+                }
+                seg.clear();
+                continue;
+            }
+            seg.push(Pos2::new(x(v), yv((*k as f64 + 0.5) * rr.bw)));
+        }
+        if seg.len() > 1 {
+            p.add(egui::Shape::line(seg, Stroke::new(1.6, col)));
+        }
+        for (i, k) in rr.k.iter().enumerate() {
+            let v = rr.v[j][i];
+            if !v.is_finite() {
+                continue;
+            }
+            let c = Pos2::new(x(v), yv((*k as f64 + 0.5) * rr.bw));
+            p.circle_filled(c, 2.8, col);
+            p.text(c + egui::vec2(4.0, 2.0), egui::Align2::LEFT_CENTER, rr.n[i].to_string(), egui::FontId::proportional(7.0), Color32::from_gray(0x86));
+        }
+        let lb = sp.label();
+        let lb = if lb.chars().count() > 38 { lb.chars().take(37).collect::<String>() + "…" } else { lb };
+        p.text(Pos2::new(bx + bw2 / 2.0, r.bottom() - bm + 16.0), egui::Align2::CENTER_TOP, lb, egui::FontId::proportional(10.0), NAVY);
+    }
+    let yl = if a.pv_dt { "Kedalaman dari topografi (m)" } else { "RL (m)" };
+    let g = p.layout_no_wrap(yl.to_string(), egui::FontId::proportional(11.0), NAVY);
+    let w = g.size().x;
+    p.add(egui::epaint::TextShape::new(Pos2::new(r.left() + 6.0, r.top() + t0 + h / 2.0 + w / 2.0), g, NAVY).with_angle(-std::f32::consts::FRAC_PI_2));
+}
+
+fn tabel_pv(ui: &mut egui::Ui, a: &StateAnalisis) {
+    let s = a.pv_s.as_deref().unwrap_or(&[]);
+    let rr = &a.pv;
+    if rr.k.is_empty() {
+        return;
+    }
+    let f2 = |v: f64| if v.is_finite() { ogf(v, if v.abs() < 10.0 { 3 } else { 1 }) } else { "–".into() };
+    {
+        egui::Grid::new("tpv").striped(true).num_columns(2 + s.len()).spacing([14.0, 3.0]).show(ui, |ui| {
+            ui.label(RichText::new(if rr.dt { "Pita kedalaman" } else { "Pita RL" }).strong());
+            ui.label(RichText::new("n").strong());
+            for sp in s {
+                ui.label(RichText::new(sp.label()).strong());
+            }
+            ui.end_row();
+            for i in (0..rr.k.len()).rev() {
+                let k = rr.k[i] as f64;
+                let js = crate::oreworks_js;
+                ui.label(if rr.dt { format!("{}–{}", js(-(k + 1.0) * rr.bw), js(-k * rr.bw)) } else { format!("{}–{}", js(k * rr.bw), js((k + 1.0) * rr.bw)) });
+                ui.label(rr.n[i].to_string());
+                for j in 0..s.len() {
+                    ui.label(f2(rr.v.get(j).and_then(|v| v.get(i)).copied().unwrap_or(f64::NAN)));
+                }
+                ui.end_row();
+            }
+        });
     }
 }

@@ -1069,3 +1069,279 @@ pub fn tabel_env(env: &[Env], origin: [f64; 3]) -> Vec<(String, usize, usize, [f
         })
         .collect()
 }
+
+/// `Number(v)` JS untuk nilai JSON (null → 0, "" → 0, teks bukan angka → NaN)
+pub fn js_number(v: &serde_json::Value) -> f64 {
+    use serde_json::Value as J;
+    match v {
+        J::Null => 0.0,
+        J::Number(n) => n.as_f64().unwrap_or(f64::NAN),
+        J::Bool(b) => *b as i32 as f64,
+        J::String(s) => {
+            let t = s.trim();
+            if t.is_empty() { 0.0 } else { crate::saring::js_angka(t) }
+        }
+        _ => f64::NAN,
+    }
+}
+
+/// Satu panel profil vertikal (`PVC[i]`): `el` unsur, `rat` rasio a/b, `sum` jumlah a+b, `cat` % kode geologi.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PanelPv {
+    pub t: String,
+    pub a: String,
+    pub b: String,
+    pub col: String,
+    pub c: Vec<String>,
+}
+
+impl PanelPv {
+    pub fn el(a: &str) -> PanelPv {
+        PanelPv { t: "el".into(), a: a.into(), b: String::new(), col: String::new(), c: Vec::new() }
+    }
+    /// `pvLbl`
+    pub fn label(&self) -> String {
+        match self.t.as_str() {
+            "el" => self.a.clone(),
+            "rat" => format!("{} / {}", self.a, self.b),
+            "sum" => format!("{} + {}", self.a, self.b),
+            _ => format!("% {} ({})", if self.c.is_empty() { "?".to_string() } else { self.c.join("+") }, self.col),
+        }
+    }
+}
+
+/// `/^au([_\s(]|$)/i`
+pub fn kolom_au(c: &str) -> bool {
+    let l = c.to_lowercase();
+    l.starts_with("au") && l[2..].chars().next().is_none_or(|x| x == '_' || x == '(' || x.is_whitespace())
+}
+
+/// `pvCodes`: kode kolom geologi urut total panjang (40 teratas)
+pub fn pv_codes(geo: &[(&str, &Vec<crate::model::Iv>)], col: &str) -> Vec<String> {
+    let mut c: Vec<(String, f64)> = Vec::new();
+    for (_, iv) in geo {
+        for q in iv.iter() {
+            let v = q.v.get(col).map(crate::ekspor::js_str).unwrap_or_default();
+            let v = v.trim();
+            if v.is_empty() {
+                continue;
+            }
+            match c.iter_mut().find(|x| x.0 == v) {
+                Some(x) => x.1 += q.t - q.f,
+                None => c.push((v.to_string(), q.t - q.f)),
+            }
+        }
+    }
+    c.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    c.into_iter().take(40).map(|x| x.0).collect()
+}
+
+/// `pvDef`: panel bawaan (Au, Ag/Au, Pb+Zn, Cu, % kode vein)
+pub fn pv_def(els: &[String], gcols: &[String], lith: Option<&str>, geo: &[(&str, &Vec<crate::model::Iv>)]) -> Vec<PanelPv> {
+    let cari = |p: &str| els.iter().find(|e| e.to_lowercase().starts_with(p)).cloned();
+    let mut s = vec![PanelPv::el("Au")];
+    if let Some(ag) = cari("ag") {
+        s.push(PanelPv { t: "rat".into(), a: ag, b: "Au".into(), col: String::new(), c: Vec::new() });
+    }
+    if let (Some(pb), Some(zn)) = (cari("pb"), cari("zn")) {
+        s.push(PanelPv { t: "sum".into(), a: pb, b: zn, col: String::new(), c: Vec::new() });
+    }
+    if let Some(cu) = cari("cu") {
+        s.push(PanelPv::el(&cu));
+    }
+    if !gcols.is_empty() {
+        static RG: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"(?i)lith|litho|geol").unwrap());
+        static RV: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"(?i)^(q|mv|rv|v)[a-z]*n$|vein|vbx|qvn|qcx").unwrap());
+        let col = lith.filter(|c| !c.is_empty()).map(String::from).or_else(|| gcols.iter().find(|c| RG.is_match(c)).cloned()).unwrap_or_else(|| gcols[0].clone());
+        let c: Vec<String> = pv_codes(geo, &col).into_iter().filter(|k| RV.is_match(k)).take(6).collect();
+        s.push(PanelPv { t: "cat".into(), a: String::new(), b: String::new(), col, c });
+    }
+    s.truncate(6);
+    s
+}
+
+/// Hasil `pvCalc`: pita (indeks k), jumlah sampel per pita, nilai per panel × pita.
+#[derive(Clone, Debug, Default)]
+pub struct HasilPv {
+    pub k: Vec<i64>,
+    pub n: Vec<usize>,
+    pub v: Vec<Vec<f64>>,
+    pub bw: f64,
+    pub ns: usize,
+    pub dt: bool,
+}
+
+/// `pvCalc`. `dom`: "*" = semua domain (di dalam intercept), "" = semua sampel, lain = satu domain.
+/// `topo` (mode kedalaman dari topografi): RL topografi di (E, N), NaN = di luar → RL collar.
+#[allow(clippy::too_many_arguments)]
+pub fn pv_calc(
+    holes: &[LubangA],
+    ic: &[(String, Vec<Icp>)],
+    assay: &HashMap<&str, &Vec<crate::model::Iv>>,
+    geo: &HashMap<&str, &Vec<crate::model::Iv>>,
+    s: &[PanelPv],
+    dom: &str,
+    bw: f64,
+    mn: f64,
+    origin: [f64; 3],
+    topo: Option<&dyn Fn(f64, f64) -> f64>,
+) -> HasilPv {
+    let bw = (if bw != 0.0 && !bw.is_nan() { bw } else { 10.0 }).max(1.0);
+    let icm: HashMap<&str, &Vec<Icp>> = ic.iter().map(|(a, b)| (a.as_str(), b)).collect();
+    // pita → (n, [q0..q3] per panel)
+    let mut bb: std::collections::BTreeMap<i64, (usize, Vec<[f64; 4]>)> = Default::default();
+    let mut ns = 0;
+    for h in holes {
+        let p = &h.p;
+        let cum = h.cum();
+        if cum.len() < 2 {
+            continue;
+        }
+        let tot = cum[cum.len() - 1];
+        let iv: Option<Vec<&Icp>> = if dom.is_empty() {
+            None
+        } else {
+            let l: Vec<&Icp> = icm.get(h.id.as_str()).map(|l| l.iter().filter(|q| dom == "*" || q.d == dom).collect()).unwrap_or_default();
+            if l.is_empty() {
+                continue;
+            }
+            Some(l)
+        };
+        let z_at = |md: f64| {
+            let mut k = 1;
+            while k < cum.len() - 1 && cum[k] < md {
+                k += 1;
+            }
+            let den = cum[k] - cum[k - 1];
+            let t = (md - cum[k - 1]) / if den == 0.0 { 1.0 } else { den };
+            (p[k - 1][2] + (p[k][2] - p[k - 1][2]) * t.clamp(0.0, 1.0)) / 10.0 + origin[2]
+        };
+        let pos_at = |md: f64| {
+            let mut k = 1;
+            while k < cum.len() - 1 && cum[k] < md {
+                k += 1;
+            }
+            let den = cum[k] - cum[k - 1];
+            let t = ((md - cum[k - 1]) / if den == 0.0 { 1.0 } else { den }).clamp(0.0, 1.0);
+            [0, 1, 2].map(|j| (p[k - 1][j] + (p[k][j] - p[k - 1][j]) * t) / 10.0 + origin[j])
+        };
+        // sampel: (f, t, v assay?, au mentah)
+        let mut smp: Vec<(f64, f64, Option<&serde_json::Map<String, serde_json::Value>>, f64)> = Vec::new();
+        match assay.get(h.id.as_str()) {
+            Some(a) if !a.is_empty() => {
+                for q in a.iter() {
+                    let au = q.v.iter().find(|(k, _)| kolom_au(k)).map(|(_, v)| js_number(v)).unwrap_or(f64::NAN);
+                    smp.push((q.f, q.t, Some(&q.v), au));
+                }
+            }
+            _ => {
+                for i in 0..cum.len() - 1 {
+                    let a = h.v.get(i).copied().unwrap_or(f64::NAN);
+                    if !a.is_finite() {
+                        continue;
+                    }
+                    smp.push((cum[i], cum[i + 1], None, a));
+                }
+            }
+        }
+        let g = geo.get(h.id.as_str());
+        for (f, t, v, au) in smp {
+            let md = (f + t) / 2.0;
+            let l = t - f;
+            if !(l > 0.0) || md > tot + 0.5 {
+                continue;
+            }
+            if let Some(iv) = &iv {
+                if !iv.iter().any(|q| md >= q.f && md <= q.t) {
+                    continue;
+                }
+            }
+            let zz = match topo {
+                Some(tf) => {
+                    let q = pos_at(md);
+                    let tz = tf(q[0], q[1]);
+                    q[2] - if tz.is_finite() { tz } else { p[0][2] / 10.0 + origin[2] }
+                }
+                None => z_at(md),
+            };
+            let k = (zz / bw).floor() as i64;
+            let b = bb.entry(k).or_insert_with(|| (0, vec![[0.0; 4]; s.len()]));
+            b.0 += 1;
+            ns += 1;
+            let val = |e: &str| -> f64 {
+                if e == "Au" {
+                    au
+                } else {
+                    v.map(|m| m.get(e).map(js_number).unwrap_or(f64::NAN)).unwrap_or(f64::NAN)
+                }
+            };
+            for (j, sp) in s.iter().enumerate() {
+                let q = &mut b.1[j];
+                if sp.t == "cat" {
+                    let Some(g) = g else { continue };
+                    let Some(r) = g.iter().find(|r| md >= r.f && md < r.t) else { continue };
+                    let c = r.v.get(&sp.col).map(crate::ekspor::js_str).unwrap_or_default();
+                    let c = c.trim();
+                    if c.is_empty() {
+                        continue;
+                    }
+                    q[1] += l;
+                    if sp.c.iter().any(|x| x == c) {
+                        q[0] += l;
+                    }
+                    continue;
+                }
+                let xa = val(&sp.a);
+                if xa.is_finite() {
+                    q[0] += xa * l;
+                    q[1] += l;
+                }
+                if sp.t != "el" {
+                    let yb = val(&sp.b);
+                    if yb.is_finite() {
+                        q[2] += yb * l;
+                        q[3] += l;
+                    }
+                }
+            }
+        }
+    }
+    let mn = (if mn != 0.0 && !mn.is_nan() { mn } else { 2.0 }).max(1.0);
+    let ks: Vec<i64> = bb.iter().filter(|(_, b)| b.0 as f64 >= mn).map(|(k, _)| *k).collect();
+    let v = s
+        .iter()
+        .enumerate()
+        .map(|(j, sp)| {
+            ks.iter()
+                .map(|k| {
+                    let q = bb[k].1[j];
+                    match sp.t.as_str() {
+                        "el" => if q[1] > 0.0 { q[0] / q[1] } else { f64::NAN },
+                        "rat" => if q[3] > 0.0 && q[2] > 0.0 && q[1] > 0.0 { (q[0] / q[1]) / (q[2] / q[3]) } else { f64::NAN },
+                        "sum" => if q[1] > 0.0 && q[3] > 0.0 { q[0] / q[1] + q[2] / q[3] } else { f64::NAN },
+                        _ => if q[1] > 0.0 { 100.0 * q[0] / q[1] } else { f64::NAN },
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    HasilPv { n: ks.iter().map(|k| bb[k].0).collect(), k: ks, v, bw, ns, dt: topo.is_some() }
+}
+
+/// `pvcsv`: Profil_vertikal.csv (BOM ditambahkan penulis, CRLF + baris akhir)
+pub fn csv_pv(r: &HasilPv, s: &[PanelPv]) -> String {
+    let q = |v: &str| if v.contains([',', '"', ';', '\n']) { format!("\"{}\"", v.replace('"', "\"\"")) } else { v.to_string() };
+    let mut l = vec![format!("{},n,{}", if r.dt { "Kedalaman_dari,Kedalaman_sampai" } else { "RL_dari,RL_sampai" }, s.iter().map(|x| q(&x.label())).collect::<Vec<_>>().join(","))];
+    let f = crate::bor::js_angka;
+    for (i, k) in r.k.iter().enumerate() {
+        let k = *k as f64;
+        let (a, b) = if r.dt { (-(k + 1.0) * r.bw, -k * r.bw) } else { (k * r.bw, (k + 1.0) * r.bw) };
+        let mut row = vec![f(a), f(b), r.n[i].to_string()];
+        for j in 0..s.len() {
+            let v = r.v.get(j).and_then(|v| v.get(i)).copied().unwrap_or(f64::NAN);
+            row.push(if v.is_finite() { crate::komposit::to_fixed_s(v, 4) } else { String::new() });
+        }
+        l.push(row.join(","));
+    }
+    l.join("\r\n") + "\r\n"
+}
