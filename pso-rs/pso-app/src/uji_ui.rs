@@ -232,3 +232,36 @@ fn hillshade_topografi() {
     let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1480.0, 900.0)).with_context_setup(crate::tema::pasang_fon).build_ui_state(|ui, app: &mut App| app.tampil(ui), a);
     h.run_steps(3);
 }
+
+/// Bahasa Inggris: label yang tampil (bilah alat, tab viewport, project tree, status, panel properti setiap grup) tidak
+/// boleh tertinggal berbahasa Indonesia. Dulu "Baru / Buka / Simpan / Muat parameter", tab "Bagi / Peta level", lencana
+/// "proyek" dan status "Siap." tidak diterjemahkan.
+#[test]
+fn label_inggris_lengkap() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let indo = ["Baru", "Buka", "Simpan", "Muat", "Bagi", "Peta", "proyek", "sintetis", "Siap", "Penampang", "Grafik", "Pilih", "berkas", "Hapus",
+        "Tidak", "dan", "Lapisan", "blok", "Jalankan", "Selesai", "Wilayah", "Sumber", "Sembunyikan", "Semua", "Tampilan", "Kadar", "Kedalaman", "Termuat", "Logam", "Blok", "Nilai", "Umur", "terbaik"];
+    let mut a = App::baru(); a.bhs = pso_core::i18n::Bahasa::En;
+    // dengan hasil optimasi: tab Data (tabel shell) dan kendali 3D ikut diperiksa
+    let ctx = egui::Context::default(); a.siapkan_model_awal(); a.jalankan(&ctx); tunggu(&mut a, &ctx); assert!(a.ada_hasil());
+    let grup: Vec<String> = a.s.skema.iter().map(|g| g.grup.clone()).collect();
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1480.0, 900.0)).with_context_setup(crate::tema::pasang_fon).build_ui_state(|ui, app: &mut App| app.tampil(ui), a);
+    let mut salah = std::collections::BTreeSet::new();
+    let mut periksa = |h: &mut egui_kittest::Harness<App>| {
+        h.run_steps(2);
+        for n in h.query_all(egui_kittest::kittest::By::new().predicate(|_| true)) {
+            let an = n.accesskit_node();
+            for l in [an.label(), an.value()].into_iter().flatten() {
+                if l.split(|c: char| !c.is_alphanumeric()).any(|w| indo.contains(&w)) { salah.insert(l.to_string()); }
+            }
+        }
+    };
+    for vp in [Vp::Bagi, Vp::Peta, Vp::D3] { h.state_mut().vp = vp; periksa(&mut h); }
+    h.state_mut().tab_kanan = TabKanan::Data; periksa(&mut h); h.state_mut().tab_kanan = TabKanan::Prop;
+    for g in grup { h.state_mut().grup = g; periksa(&mut h); }
+    h.state_mut().s.nilai.insert("sumber".into(), serde_json::json!("proyek"));
+    h.state_mut().s.set_berkas("collarGC", vec![("c.csv".into(), b"HOLEID,X,Y,Z\nA,1,2,3\n".to_vec())]).unwrap();
+    h.state_mut().grup = "Data bor & wireframe".into(); periksa(&mut h);
+    for t in ["Siap.", "proyek", "sintetis", "Topografi", "Kadar maks. kolom", "Kedalaman shell"] { if pso_core::i18n::terjemah(pso_core::i18n::Bahasa::En, t) == t { salah.insert(t.to_string()); } }
+    assert!(salah.is_empty(), "label belum diterjemahkan: {salah:?}");
+}

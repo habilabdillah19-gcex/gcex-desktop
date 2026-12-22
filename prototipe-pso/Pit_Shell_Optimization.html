@@ -1372,7 +1372,7 @@ function bangunFormulir(){
           if(it.id==='csvBM'){csvBM=bacaCSV(berkas[it.id].teks);tebakPeta();}
           if(it.id==='strWilayah'){try{await muatWilayahStr(fs[0]);}catch(err){setStatus(err.message,'galat');}}
           log(`Berkas dimuat: ${berkas[it.id].nama}.`); if(it.id!=='strWilayah') modelKotor(); bangunFormulir();};
-        if(berkas[it.id]){const s=document.createElement('span');s.className='bantu';s.textContent='Termuat: '+berkas[it.id].nama;m.appendChild(s);}
+        if(berkas[it.id]){const s=document.createElement('span');s.className='bantu';s.textContent=dwi('Termuat: ','Loaded: ')+berkas[it.id].nama;m.appendChild(s);}
       }
       el.id=idEl; m.prepend(el);
       if(it.satuan){const s=document.createElement('span');s.className='satuan';s.textContent=it.satuan;m.appendChild(s);}

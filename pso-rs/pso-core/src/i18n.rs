@@ -83,11 +83,19 @@ fn ke_rust_templat(s: &str) -> String {
     o
 }
 
+/// Label yang hanya ada di aplikasi native (tidak ada di kamus HTML).
+const KHUSUS_NATIVE: &[(&str, &str)] = &[("Baru", "New"), ("Buka", "Open"), ("Simpan", "Save"), ("Muat parameter", "Load parameters"),
+    ("Simpan parameter", "Save parameters"), ("Bagi", "Split"), ("Peta level", "Level plan"), ("Pilih berkas…", "Choose files…"), ("Siap.", "Ready."),
+    ("proyek", "project"), ("sintetis", "synthetic"), ("Termuat:", "Loaded:"), ("Logam", "Metal"),
+    ("Blok: shell", "Blocks: in shell"), ("Blok: semua", "Blocks: all"), ("Blok: tidak", "Blocks: hidden"),
+    ("Kedalaman shell", "Shell depth"), ("Kadar maks. kolom", "Max. column grade")];
+
 /// `terjemah(s)` untuk bahasa Inggris (kembalikan `s` bila tidak ada padanan).
 pub fn terjemah_en(s: &str) -> String {
     let k = s.trim();
     if k.is_empty() { return s.to_string(); }
     if let Some(e) = kamus().get(k) { return s.replacen(k, e, 1); }
+    if let Some((_, e)) = KHUSUS_NATIVE.iter().find(|x| x.0 == k) { return s.replacen(k, e, 1); }
     for (re, rep) in pola() {
         if let Some(c) = re.captures(k) {
             let t = match rep {

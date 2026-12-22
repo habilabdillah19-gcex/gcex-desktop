@@ -77,7 +77,8 @@ impl App {
             if r.clicked() { self.pilih_grup("Proyek", Some("namaProyek")); self.simpul = "proyek".into(); if !self.tree_buka.remove("proyek") { self.tree_buka.insert("proyek".into()); } }
             if !self.tree_buka.contains("proyek") { return; }
             let lb = match sumber.as_str() { "proyek" => "proyek", "sintetis" => "sintetis", "csv" => "CSV", _ => "" };
-            if self.cabang(ui, 1, "data", &self.t("Data"), Some(lb)) {
+            let lb = self.t(lb);
+            if self.cabang(ui, 1, "data", &self.t("Data"), Some(&lb)) {
                 for d in &data {
                     let r = self.baris_tree(ui, 2, &format!("data:{}", d.id), &self.t(d.label), None, d.lencana.as_deref(), Some(d.ok));
                     if r.clicked() { self.pilih_grup(d.grup, d.fokus); self.simpul = format!("data:{}", d.id); }
