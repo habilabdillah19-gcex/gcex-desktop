@@ -869,6 +869,23 @@ async def k28_aturan_tambang(ctx):
                 'lama_dibuka': [(b['k'], b['ramp'], b['atas']) for b in lama['buka']], 'galat': er[:2]}
 
 
+async def k29_demo_j_atas_ke_bawah(ctx):
+    """0.1.43 (pemilik, gambar referensi: lubang/sumur di tengah pit): demo bab J (Klik blok) dulu menggali parit tangga dari
+    jalan angkut sampai dasar pit sebelum bench atas dilebarkan. Kini urutan klik bench demi bench: bench k baru dimulai
+    setelah semua blok bench di atasnya, dan tiap bench dimulai dari kolom ramp (drop cut)."""
+    pg, er = await buka(ctx)
+    await pg.evaluate('()=>{__PS3.demo.spd(8);void __PS3.demo.play(9,10);}')
+    ok = await tunggu(pg, "()=>!!(window.__PS3._urutJ)", 600)
+    u = await pg.evaluate('()=>window.__PS3._urutJ||[]') if ok else []
+    try:
+        await pg.evaluate('()=>__PS3.demo.stop&&__PS3.demo.stop()')
+    except Exception:
+        pass
+    naik = sum(1 for a, b in zip(u, u[1:]) if b > a)
+    await pg.close()
+    return (len(u) > 50 and naik == 0 and not er), {'blok': len(u), 'naik_bench': naik, 'awal': u[:12], 'galat': er[:2]}
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
     TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
@@ -901,7 +918,8 @@ async def main():
                   ('25 kaji ulang pit final: shrinkage -> desain baru lebih kecil, label tombol', lambda: k25_kaji_ulang_susut(ctx)),
                   ('26 catchment bisa diurungkan (tombol & Ctrl+Z)', lambda: k26_catchment_urungkan(ctx)),
                   ('27 demo bab W memperagakan kaji ulang pit final', lambda: k27_demo_w_kaji_ulang(ctx)),
-                  ('28 aturan tambang jadwal otomatis: drop cut dari jalan, lantai kerja, tanpa lubang', lambda: k28_aturan_tambang(ctx))]
+                  ('28 aturan tambang jadwal otomatis: drop cut dari jalan, lantai kerja, tanpa lubang', lambda: k28_aturan_tambang(ctx)),
+                  ('29 demo J Klik blok: bench demi bench dari atas, tanpa parit tangga', lambda: k29_demo_j_atas_ke_bawah(ctx))]
         for nm, fn in jalur:
             try:
                 r = await fn()

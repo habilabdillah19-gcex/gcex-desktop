@@ -6584,3 +6584,9 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - Bila tidak ada blok yang memenuhi semua aturan, satu bukaan dilonggarkan dan dicatat (sama seperti aturan akses).
 - Kuncian Grade: bila semua ore yang terbuka di bawah kadar minimum, waste dikupas lebih dulu menuju ore yang berkadar cukup.
 - Catatan: aturan fisik membuat ore kaya di dasar pit baru terjangkau di akhir umur tambang; kadar beberapa periode terakhir bisa melewati batas maksimum.
+
+## 385. Pit Studio 0.1.43 — Demo penjadwalan dengan logika tambang & terjemahan
+
+- Demo **J · Pit Schedule** (Klik blok): urutan klik kini bench demi bench — drop cut di kolom ramp tiap bench, bench dilebarkan penuh, baru turun. Tidak ada lagi parit sempit sampai dasar pit di awal jadwal.
+- Demo **L · Blok tambang**: bench teratas dibuka 3 blok menjauhi akses dulu (lantai kerja excavator & DT), baru drop cut satu bench.
+- Panel Pit Schedule dan Rainbow Contour kini diterjemahkan ke English / Español / Basa Sunda (pilih bahasa di tombol 🌐).
