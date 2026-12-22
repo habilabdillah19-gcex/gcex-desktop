@@ -886,6 +886,25 @@ async def k29_demo_j_atas_ke_bawah(ctx):
     return (len(u) > 50 and naik == 0 and not er), {'blok': len(u), 'naik_bench': naik, 'awal': u[:12], 'galat': er[:2]}
 
 
+async def k30_demo_bahasa_inggris(ctx):
+    """0.1.44 (pemilik: "Teks keterangan Inggris tidak ada di aplikasi"): dengan bahasa English, demo Rainbow (bab Q) tampil
+    dengan keterangan Inggris dan antarmuka Inggris; selesai demo bahasa tetap English. Dulu demo memaksa semua ke Indonesia."""
+    pg, er = await buka(ctx)
+    await pg.evaluate("()=>{__PS3.lang('en');__PS3.demo.spd(8);void __PS3.demo.play(16,17);}")
+    ok_ti = await tunggu(pg, "()=>document.getElementById('dmoTi').textContent.trim()==='1 · Topography before − after'", 600)
+    await pg.wait_for_timeout(1500)
+    ui = await pg.evaluate("()=>document.body.innerText.includes('Surface A')")
+    tx = await pg.evaluate("()=>document.getElementById('dmoTx').textContent")
+    try:
+        await pg.evaluate('()=>__PS3.demo.stop&&__PS3.demo.stop()')
+    except Exception:
+        pass
+    selesai = await tunggu(pg, "()=>!__PS3.demo.st().on", 900)
+    lang = await pg.evaluate("()=>__PS3.lang()")
+    await pg.close()
+    return (ok_ti and ui and 'mined volume' in tx and lang == 'en' and not er), {'judul_en': ok_ti, 'ui_en': ui, 'teks': tx[:90], 'lang_akhir': lang, 'galat': er[:2]}
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
     TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
@@ -919,7 +938,8 @@ async def main():
                   ('26 catchment bisa diurungkan (tombol & Ctrl+Z)', lambda: k26_catchment_urungkan(ctx)),
                   ('27 demo bab W memperagakan kaji ulang pit final', lambda: k27_demo_w_kaji_ulang(ctx)),
                   ('28 aturan tambang jadwal otomatis: drop cut dari jalan, lantai kerja, tanpa lubang', lambda: k28_aturan_tambang(ctx)),
-                  ('29 demo J Klik blok: bench demi bench dari atas, tanpa parit tangga', lambda: k29_demo_j_atas_ke_bawah(ctx))]
+                  ('29 demo J Klik blok: bench demi bench dari atas, tanpa parit tangga', lambda: k29_demo_j_atas_ke_bawah(ctx)),
+                  ('30 demo berbahasa Inggris: keterangan & antarmuka EN', lambda: k30_demo_bahasa_inggris(ctx))]
         for nm, fn in jalur:
             try:
                 r = await fn()

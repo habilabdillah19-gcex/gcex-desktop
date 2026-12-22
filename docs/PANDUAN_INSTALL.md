@@ -6590,3 +6590,9 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - Demo **J · Pit Schedule** (Klik blok): urutan klik kini bench demi bench — drop cut di kolom ramp tiap bench, bench dilebarkan penuh, baru turun. Tidak ada lagi parit sempit sampai dasar pit di awal jadwal.
 - Demo **L · Blok tambang**: bench teratas dibuka 3 blok menjauhi akses dulu (lantai kerja excavator & DT), baru drop cut satu bench.
 - Panel Pit Schedule dan Rainbow Contour kini diterjemahkan ke English / Español / Basa Sunda (pilih bahasa di tombol 🌐).
+
+## 386. Pit Studio 0.1.44 — Demo berbahasa Inggris
+
+- Pilih bahasa **English** di tombol 🌐 pada bar menu, lalu buka **Bantuan → Demo**. Keterangan demo tampil dalam bahasa Inggris.
+- Bab penjadwalan (J, K, L, M, U) dan Rainbow Contour (Q) sekaligus berjalan dengan antarmuka Inggris. Bab lain menampilkan keterangan Inggris bila tersedia, tetapi antarmukanya tetap Indonesia selama demo.
+- Perekaman video demo Inggris: `NODE_PATH=$(npm root -g) node tools/uji-ps/rec_demo_en.js app-ps/index.html <indeks bab> <nama> <folder>`.

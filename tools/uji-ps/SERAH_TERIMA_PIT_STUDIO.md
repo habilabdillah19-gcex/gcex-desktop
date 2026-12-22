@@ -51,6 +51,14 @@ dan video (`rec2.py`, `runrec30.sh`).
 - `#dmoList` dibangun ulang oleh `dmListe()` lewat `setTimeout(…,0)` sesudah semua modul (dulu hanya A–N); tombol Menu =
   `dmoPerkenalan()` (entri DMCH sementara). Uji kasus 14.
 
+## 0.1.44 (22 Des 2026): demo berbahasa Inggris
+- `a114_demo_en.js` (sesudah semua i18n): kamus `DEN` judul Indonesia → [judul, teks] Inggris (teks bisa fungsi untuk angka), `DSEC`
+  untuk label bagian. Membungkus `dmoPlay`: bila LANG = en, 400 ms sesudah mulai → kotak keterangan `data-noi18n` + MutationObserver
+  mengganti teks; bila semua bab yang diputar ada di `DOK` (9,10,11,12,16,20) → `i18Apply('en')`. Pembungkus a29 tetap
+  mengembalikan bahasa di akhir. Bab baru masuk `DOK` hanya setelah diputar penuh dalam EN tanpa galat.
+- Hook `__PS3.demoEN.judul/n`. Kasus 30 (GAGAL di 0.1.43: demo memaksa Indonesia).
+- Perekam `tools/uji-ps/rec_demo_en.js` (Node Playwright; Python Playwright di kontainer tidak punya ffmpeg perekam).
+
 ## 0.1.43 (22 Des 2026): demo penjadwalan logika tambang
 - `a32_demo3.js` bab J: `rampK` = blok kolom ramp per bench (kolom o0.b+arah*st pada bench ke-st); BFS tiap bench mulai dari situ; parit tangga awal dihapus. Hook `__PS3._urutJ` (urutan k). Bab L langkah 6: 3 blok bench teratas + 1 drop cut.
 - `a113_i18n14.js`: 31 teks + 15 pola regex (Pit Schedule, Rainbow). Ditemukan dengan memutar demo dalam EN dan memindai teks DOM.
@@ -141,7 +149,7 @@ dan video (`rec2.py`, `runrec30.sh`).
 - Belum: poligon area & hasil shell belum disimpan di project; ekspor shell ke STR/DTM belum ada (desain hasil sudah bisa diekspor).
 
 ## Uji regresi CI (aturan 5 Des 2026)
-`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 29 kasus (29 sejak 0.1.43: demo J bench demi bench; 28 sejak 0.1.42: aturan tambang jadwal otomatis; 25–27 sejak 0.1.41: kaji ulang pit final — shrinkage → desain baru lebih kecil, label tombol; urungkan catchment; demo bab W kaji ulang; 23–24 sejak 0.1.39: blok induk octree dipecah ke sub-blok minimum, pembaca .str rinci; 21–22 sejak 0.1.38: klik blok tampilan Solid tidak terhalang topografi, laporan BM di bawah topografi + poligon; kasus 7 arah memakai strategi Titik muat dinamis, kasus 15 memeriksa garis hitam dan desain ulang/pushback; 18–20 sejak 0.1.29: tampilan Industri + aksesibilitas, kartu demo + kamus, skala warna kadar; 17 sejak 0.1.27: ekspor shell + simpan/buka; 15–16 sejak 0.1.26: optimasi pit shell rugi / untung → desain; kuncian Grade di 4 tanggal mulai; 13–14 sejak 0.1.25: tombol Demo semua bab; demo video bab V tidak mengubah data pengguna; 9–12 sejak 0.1.23: berkas masukan aneh, project rusak, log galat, cadangan otomatis): aplikasi
+`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 30 kasus (30 sejak 0.1.44: demo bahasa Inggris; 29 sejak 0.1.43: demo J bench demi bench; 28 sejak 0.1.42: aturan tambang jadwal otomatis; 25–27 sejak 0.1.41: kaji ulang pit final — shrinkage → desain baru lebih kecil, label tombol; urungkan catchment; demo bab W kaji ulang; 23–24 sejak 0.1.39: blok induk octree dipecah ke sub-blok minimum, pembaca .str rinci; 21–22 sejak 0.1.38: klik blok tampilan Solid tidak terhalang topografi, laporan BM di bawah topografi + poligon; kasus 7 arah memakai strategi Titik muat dinamis, kasus 15 memeriksa garis hitam dan desain ulang/pushback; 18–20 sejak 0.1.29: tampilan Industri + aksesibilitas, kartu demo + kamus, skala warna kadar; 17 sejak 0.1.27: ekspor shell + simpan/buka; 15–16 sejak 0.1.26: optimasi pit shell rugi / untung → desain; kuncian Grade di 4 tanggal mulai; 13–14 sejak 0.1.25: tombol Demo semua bab; demo video bab V tidak mengubah data pengguna; 9–12 sejak 0.1.23: berkas masukan aneh, project rusak, log galat, cadangan otomatis): aplikasi
 kosong + cap versi, impor 2 topografi sintetis, Rainbow (volume galian silinder), catchment 2 cekungan + poligon + DXF + hapus titik,
 ortofoto + world file, simpan → buka project identik, jadwal otomatis (kuncian Grade / oks, arah Utara vs Selatan; memakai demo bab O),
 jendela di dalam area 3D. Setiap perbaikan bug / fitur baru Pit Studio WAJIB menambah kasus di skrip itu.
