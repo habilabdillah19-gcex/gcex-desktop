@@ -471,9 +471,30 @@ Uji `tests/analisis.rs` (paritas dengan keluaran HTML: intercept, Ore Geometry, 
 potensi terbuka, peta level + garis tengah), `tests/geokimia*.rs`, unit `unsur`. Perbaikan: `toPrecision` membulatkan
 seri ke atas seperti JS (16,5 → "17"; dulu "16").
 
+## Tahap 5h — Studio Pemodelan
+
+- **Studio Eksplisit** (tab *Studio*, gaya Micromine): digit string penampang (alat V / D / I / X / T / B / C / M), snap
+  (kontak bor, titik string, grid, ortho), solid antar-penampang dengan ujung per sisi (runcing / datar / diteruskan),
+  cabang + union ke induk (union lokal cepat), potong topografi / bidang struktur, ekspor OBJ / DXF / STR+DTM / string DXF,
+  Intip 3D (Tab; kepala bisa diseret), panel **☰ Lapisan**, **↺ Setelan awal** pemula (arah tegak lurus jurus vein,
+  langkah = jarak pagar bor), Shift + klik di penampang vertikal = penampang Level di RL itu.
+- **Info solid**: lencana kerapatan (spasi vs tebal string), saran mode Level untuk solid 1-string, peringatan union
+  terpisah dari induk + *Perpanjang ujung ke induk +5 m*, pita **intercept miring** (lubang yang memotong vein dengan
+  sudut lancip: lebar tampak ×f), sorot string ujung yang sedang disetel.
+- **Sumber snap Kontak bor**: batas sampel assay (bawaan), kontak log geologi kolom pilihan, atau batas ore set
+  Komposit sampel aktif (penanda belah ketupat).
+- **Studio Implisit — Vein (RBF)**: domain + cabang (union), flag dari kolom / kode, string HW / FW, serap / eksak,
+  bangun ulang otomatis, urung (Ctrl+Z), ekspor; disimpan di bagian `pemodelan` (`lain.implisit`).
+- **Studio Implisit — Stratified / Laterit**: profil lapisan (preset laterit Ni / bauksit / stratiform), kode log →
+  lapisan, kontak per lubang (sensor, sesar), permukaan IDW grid, solid per lapisan + atap batuan dasar, laporan volume /
+  DMT / kadar per lapisan, ekspor CSV / grid / OBJ / DXF / STR, kontak di penampang (`lain.strata`).
+
+Uji `tests/implisit*.rs`, `tests/strata.rs` (paritas keluaran HTML, data sintetis), unit `pemodelan` (kerapatan,
+perpanjang, intercept miring), `penampang` (sumber snap, setelan awal), `csg` (union lokal = BSP).
+
 ## Belum (tahap berikutnya)
 
-Lihat `MIGRASI.md` (5h Studio Pemodelan, 5i Layout peta, 5j umum).
+Lihat `MIGRASI.md` (5i Layout peta, 5j umum).
 
 ## Build dari sumber
 
@@ -510,6 +531,11 @@ Di Windows langsung: pasang Rust (rustup, tanpa admin), lalu `cargo build --rele
 - `src/kamera.rs`, `src/render3d.rs` — kamera orbit & renderer wgpu
 - `src/main.rs` — status aplikasi & pembangun latar
 - `src/tema.rs`, `src/ui_atas.rs`, `src/ui_pohon.rs`, `src/ui_kanan.rs`, `src/ui_viewport.rs`, `src/ui_penampang.rs`, `src/ui_tabel.rs`, `src/ui_simpan.rs`, `src/ui_impor.rs`, `src/ui_bor.rs`, `src/ui_gabung.rs`, `src/ui_orto.rs`, `src/ui_wireframe.rs`, `src/ui_filter.rs` — antarmuka; `src/ekspor.rs` — ekspor CSV data bor; `src/poligon.rs` — filter posisi & poligon; `src/komposit.rs` + `src/ui_komposit.rs` — komposit sampel (gaya HTML)
+- `src/pemodelan.rs` + `src/ui_pemodelan.rs` + `src/ui_studio.rs` — Studio Pemodelan eksplisit (string, solid, ujung,
+  info solid, intercept miring); `src/csg.rs` — boolean mesh (union lokal & BSP)
+- `src/implisit.rs` + `src/implisit_mesin.rs` + `src/ui_implisit.rs` — Studio Implisit Vein (RBF);
+  `src/strata.rs` + `src/ui_strata.rs` — Studio Implisit Stratified / Laterit
+- `tests/strata.rs` (+ `tests/alat/strata_acuan.js`, `tests/strata_acuan.json`) — tahap 5h-6 terhadap keluaran HTML
 - `tests/bor.rs` — impor data bor terhadap angka `dsBuild` HTML (CSV sintetis tertanam)
 - `tests/saring.rs` — tahap 5c-1 (filter lubang & kampanye) terhadap angka HTML
 - `tests/ekspor.rs` — tahap 5c-2 / 5c-3 (ekspor data bor terfilter, filter geologi / poligon) terhadap keluaran CSV HTML

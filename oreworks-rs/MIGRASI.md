@@ -54,7 +54,7 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [x] 5c-4: komposit sampel (economic composite Basic, set tersimpan, pratinjau, ekspor CSV, 3D)
 - [x] 5c-5: Tampilan lubang (bentuk lubang / collar, trajektori, collar, label Hole ID), disimpan di `ui`
 - [x] 5c-6: Log geologi penampang (kiri / kanan, label, lebar, legenda, hover), label kadar, komposit di penampang
-- [ ] Komposit di Studio (ikut 5h)
+- [x] Komposit di Studio (5h-8: sumber snap Kontak bor = batas ore set komposit aktif)
 - [x] 5c-7: pemetaan kategori kolom impor (templat), validasi slot impor, `gcat` / `raw` dataset
 - [x] 5c-8: Editor tabel bor (grid sel bermasalah, sunting, ekspor, proses / bangun ulang dataset, `GantiItem`)
 - [x] 5c-9: Buka / simpan `.gcv.json` (paket zona `bawaan` belum)
@@ -88,8 +88,14 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [x] 5g-9: Unsur aktif (toolbar & Analisis): warna lubang + legenda, penampang, long section, envelope, peta level
 
 ### 5h. Studio Pemodelan
-- [ ] Digitasi string penampang (V / D / I / X / T / B / C / M), snap, Intip 3D, mode level
-- [ ] Solid, union, ekspor .str / .dxf / .obj
+- [x] Digitasi string penampang (V / D / I / X / T / B / C / M), snap, Intip 3D, mode level
+- [x] Solid, union, ekspor .str / .dxf / .obj
+- [x] Studio Implisit — Vein (RBF): domain, flag, string HW / FW, cabang + union, serap / eksak, ekspor
+- [x] Studio Implisit — Stratified / Laterit: profil lapisan + preset, kontak, permukaan IDW, solid per lapisan, laporan
+- [x] Info solid (kerapatan, saran Level, union terpisah + perpanjang), intercept miring, sorot ujung
+- [x] Sumber snap Kontak bor (assay / log geologi / komposit), setelan awal pemula, Shift+klik = Level,
+      panel Lapisan & Intip 3D digeser
+- [ ] Tombol "✎ Sayatan" di Studio (ikut alat Slicing 3D, 5j); Demo Studio terpandu (ikut demo, 5j)
 
 ### 5i. Layout peta
 - [ ] Layout PNG / PDF (kertas, skala, kontur, inset, grid, kop peta)
