@@ -189,6 +189,18 @@ impl App {
             }
         }
         if self.hv.sf {
+            // string topografi / desain pit (`sfhv`): RL titik terdekat di garis string yang tampil
+            if let Some(p) = self.proj.clone() {
+                let o = p.origin;
+                let ly = self.hv_layar(rect, jangkau);
+                let sf: Vec<usize> = (0..p.permukaan.len()).filter(|&i| self.tampil(Kunci::Permukaan(i)) && !p.permukaan[i].garis.is_empty()).collect();
+                let garis: Vec<(usize, &[[f64; 3]])> = sf.iter().flat_map(|&i| p.permukaan[i].garis.iter().map(move |g| (i, g.as_slice()))).collect();
+                if let Some((gi, q, _)) = oreworks::pilih::garis_terdekat(&ly, garis.iter().map(|x| x.1), |a| [a[0] - o[0], a[1] - o[1], a[2] - o[2]], [pos.x, pos.y], 7.0) {
+                    let nm = &p.permukaan[garis[gi].0].nm;
+                    Self::hv_kotak(painter, rect, pos, format!("RL {} · string {nm}\nE {} · N {}", fmt_angka(q[2] + o[2], 1), fmt_angka(q[0] + o[0], 0), fmt_angka(q[1] + o[1], 0)));
+                    return true;
+                }
+            }
             if let Some(w) = self.titik_drape(pos, rect, jangkau) {
                 Self::hv_kotak(painter, rect, pos, format!("RL {} · permukaan\nE {} · N {}", fmt_angka(w[2], 1), fmt_angka(w[0], 0), fmt_angka(w[1], 0)));
                 return true;

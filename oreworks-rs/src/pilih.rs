@@ -34,6 +34,29 @@ pub fn jarak_seg(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> (f32, f32) {
     (((p[0] - qx).powi(2) + (p[1] - qy).powi(2)).sqrt(), t)
 }
 
+/// polyline terdekat dari kursor dalam `batas` piksel (string permukaan, `sfhv`): (indeks garis, titik lokal
+/// terinterpolasi pada segmen, jarak piksel). Titik dikonversi ke lokal oleh `lok`.
+pub fn garis_terdekat<'a>(ly: &Layar, garis: impl Iterator<Item = &'a [[f64; 3]]>, lok: impl Fn([f64; 3]) -> [f64; 3], pos: [f32; 2], batas: f32) -> Option<(usize, [f64; 3], f32)> {
+    let mut best: Option<(usize, [f64; 3], f32, f32)> = None;
+    for (gi, g) in garis.enumerate() {
+        let mut prev: Option<([f64; 3], [f32; 2], f32)> = None;
+        for q in g {
+            let l = lok(*q);
+            let cur = ly.titik(l).map(|(s, z)| (l, s, z));
+            if let (Some((la, sa, za)), Some((lb, sb, zb))) = (prev, cur) {
+                let (d, t) = jarak_seg(pos, sa, sb);
+                let z = za + (zb - za) * t;
+                if d <= batas && best.is_none_or(|b| d < b.2 - 0.5 || ((d - b.2).abs() <= 0.5 && z < b.3)) {
+                    let t = t as f64;
+                    best = Some((gi, [la[0] + (lb[0] - la[0]) * t, la[1] + (lb[1] - la[1]) * t, la[2] + (lb[2] - la[2]) * t], d, z));
+                }
+            }
+            prev = cur;
+        }
+    }
+    best.map(|b| (b.0, b.1, b.2))
+}
+
 /// hasil pilih lubang
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Kena {
@@ -119,5 +142,19 @@ mod uji {
         assert_eq!((k.hi, k.collar), (1, true));
         // terlalu jauh
         assert!(lubang_terdekat(&ly, l(), [125.0, 130.0], 6.0).is_none());
+    }
+
+    #[test]
+    fn garis_string_terdekat_dan_rl_terinterpolasi() {
+        let ly = layar();
+        // dua string mendatar; kursor di tengah string kedua (RL 10 → 20 dari ujung ke ujung)
+        let a = vec![[0.0, 0.0, 0.0], [40.0, 0.0, 0.0]];
+        let b = vec![[0.0, 30.0, 10.0], [40.0, 30.0, 20.0]];
+        let g = [a.as_slice(), b.as_slice()];
+        let p = ly.titik([20.0, 30.0, 15.0]).unwrap().0;
+        let (gi, q, d) = garis_terdekat(&ly, g.iter().copied(), |x| x, p, 6.0).unwrap();
+        assert_eq!(gi, 1);
+        assert!((q[2] - 15.0).abs() < 0.2 && d < 0.5, "{q:?} {d}");
+        assert!(garis_terdekat(&ly, g.iter().copied(), |x| x, [p[0], p[1] - 400.0], 6.0).is_none());
     }
 }

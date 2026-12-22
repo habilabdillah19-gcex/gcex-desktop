@@ -92,7 +92,7 @@ impl App {
         ui.menu_button("Tampilan", |ui| {
             gelap(ui);
             ui.checkbox(&mut self.hv.bor, "Hover lubang bor & collar (Hole ID, kedalaman, kadar)");
-            ui.checkbox(&mut self.hv.sf, "Hover: lihat RL permukaan");
+            ui.checkbox(&mut self.hv.sf, "Hover: lihat RL string topografi / desain pit");
             ui.separator();
             for (nm, k) in [("Plan", "plan"), ("Dari WSW", "wsw"), ("Dari ENE", "ene"), ("Sepanjang NNW", "nnw"), ("Oblik SSE", "sse")] {
                 if ui.button(nm).clicked() {
