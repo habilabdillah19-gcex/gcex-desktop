@@ -87,3 +87,55 @@ fn simpan_seperti_html() {
     assert_eq!(Pemodelan::dari(&r["save"]).json().unwrap(), r["save"]);
     assert_eq!(Pemodelan::default().json(), None);
 }
+
+/// boolean (pengganti Manifold): volume sama dengan Manifold HTML (acuan diambil sekali dari `MFB` di HTML)
+#[test]
+fn boolean_cabang_dan_potong_bidang() {
+    let r = acuan();
+    let hasil = bangun_semua(&r);
+    let (m, s) = hasil.iter().find(|x| x.0.id == 5).unwrap();
+    let (k, ks) = hasil.iter().find(|x| x.0.id == 6).unwrap();
+    let l: Vec<ModelS> = hasil.iter().map(|x| x.0.clone()).collect();
+    assert!(bool_perlu(m, &l));
+    let kids = vec![(k.nm.clone(), ks.clone().unwrap())];
+    let h = bool_run(m, s.as_ref().unwrap(), &kids, None, None);
+    // Manifold: union 22135,810783 m³, 2 bagian (cabang tidak menyentuh induk)
+    assert!((h.vol - 22135.810783001183).abs() < 1e-3, "{}", h.vol);
+    assert_eq!(h.nb, 2);
+    assert_eq!(h.pisah, vec!["Cabang".to_string()]);
+    assert_eq!(h.bst, "union 2 solid · 2 bagian");
+    // potong bidang n = (0,3; −0,5; 0,81) melalui (500000, 9100000, 252)
+    let mut m2 = m.clone();
+    let n = [0.3005867167052005, -0.5009778611753342, 0.8115841351040414];
+    for (side, vol, nb) in [("atas", 10146.620881904195, 2), ("bawah", 11989.189664132002, 1)] {
+        m2.clip_pl = Some(serde_json::json!({"sid": "1", "side": side}));
+        // sisi atas: Manifold trimByPlane(n, off) — `bool_run` memakai n × (+1 atas / −1 bawah)
+        let h = bool_run(&m2, s.as_ref().unwrap(), &kids, None, Some((n, [500000.0, 9100000.0, 252.0], "B1".into())));
+        assert!((h.vol - vol).abs() < 1e-3, "{side} {}", h.vol);
+        assert_eq!(h.nb, nb, "{side}");
+        assert!(h.bst.contains(&format!("dipotong bidang B1 (sisi {side})")));
+    }
+}
+
+/// potong topografi datar RL 250 = potong bidang horizontal (simpan sisi bawah)
+#[test]
+fn boolean_potong_topografi() {
+    let r = acuan();
+    let hasil = bangun_semua(&r);
+    let (m, s) = hasil.iter().find(|x| x.0.id == 5).unwrap();
+    let s = s.as_ref().unwrap();
+    // TIN datar 2 segitiga menutupi solid
+    let (x0, x1, y0, y1) = (499900.0, 500100.0, 9099900.0, 9100100.0);
+    let tin = oreworks::tin::Tin { x: vec![x0, x1, x1, x0], y: vec![y0, y0, y1, y1], z: vec![250.0; 4], t: vec![0, 1, 2, 0, 2, 3], z0: 250.0, z1: 250.0, dimask: false };
+    let mut m2 = m.clone();
+    m2.clip_topo = true;
+    let h = bool_run(&m2, s, &[], Some(&tin), None);
+    let mut m3 = m.clone();
+    m3.clip_pl = Some(serde_json::json!({"sid": "1"}));
+    let h2 = bool_run(&m3, s, &[], None, Some(([0.0, 0.0, 1.0], [0.0, 0.0, 250.0], "datar".into())));
+    assert!(h.vol > 1000.0 && h.vol < s.vol, "{} {} {}", h.vol, h2.vol, h.bst);
+    assert!((h.vol - h2.vol).abs() < 1e-3, "{} vs {}", h.vol, h2.vol);
+    assert_eq!(h.bst, "dipotong topografi · 1 bagian");
+    // tanpa topografi
+    assert!(bool_run(&m2, s, &[], None, None).bst.starts_with("topografi aktif tidak ada"));
+}

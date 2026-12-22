@@ -815,3 +815,223 @@ pub fn sdate(tahun: i32, bulan: u32, hari: u32) -> String {
     const B: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     format!("{:02}-{}-{:02}", hari, B[(bulan as usize + 11) % 12], tahun.rem_euclid(100))
 }
+
+// ---------------- boolean (tahap 2: cabang → induk, potong topografi, potong bidang struktur) ----------------
+
+/// hasil boolean solid induk
+#[derive(Clone, Debug, Default)]
+pub struct HasilBool {
+    /// verteks absolut + segitiga (semua bagian digabung, besar dulu)
+    pub v: Vec<[f64; 3]>,
+    pub t: Vec<[u32; 3]>,
+    pub vol: f64,
+    /// jumlah bagian terhubung (0 = hasil kosong)
+    pub nb: usize,
+    /// keterangan (`M.bst`)
+    pub bst: String,
+    /// cabang yang menjadi bagian terpisah dari induk (`msBagian`)
+    pub pisah: Vec<String>,
+}
+
+/// `msBoolNeed`
+pub fn bool_perlu(m: &ModelS, semua: &[ModelS]) -> bool {
+    m.par.is_none() && (semua.iter().any(|k| k.par == Some(m.id) && k.id != m.id && !k.s.is_empty()) || m.clip_topo || m.clip_pl.as_ref().and_then(|c| c.get("sid")).is_some_and(|s| !s.is_null() && s != ""))
+}
+
+/// bidang potong (`plOf`): normal satuan ke atas, titik, nama
+pub fn bidang_potong(q: &[[f64; 3]; 4], p: [f64; 3], nm: &str) -> Option<([f64; 3], [f64; 3], String)> {
+    let a = [q[1][0] - q[0][0], q[1][1] - q[0][1], q[1][2] - q[0][2]];
+    let b = [q[3][0] - q[0][0], q[3][1] - q[0][1], q[3][2] - q[0][2]];
+    let mut n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    let l = crate::analisis::hypot3(n[0], n[1], n[2]);
+    if l < 1e-9 {
+        return None;
+    }
+    n = n.map(|v| v / l);
+    if n[2] < -1e-6 || (n[2].abs() < 1e-6 && n[0] < 0.0) {
+        n = n.map(|v| -v);
+    }
+    Some((n, p, nm.to_string()))
+}
+
+/// `topoFlat`: badan di bawah topografi (TIN diekstrusi ke bawah sampai min(z) − 200) di sekitar bbox (± 60 m)
+pub fn badan_topo(tin: &crate::tin::Tin, bb: [f64; 5]) -> Option<crate::csg::Mesh> {
+    let m = 60.0;
+    let (xx, yy, zz) = (&tin.x, &tin.y, &tin.z);
+    let mut keep: Vec<[usize; 3]> = Vec::new();
+    for c in tin.t.chunks(3) {
+        let (a, b, d) = (c[0] as usize, c[1] as usize, c[2] as usize);
+        let x0 = xx[a].min(xx[b]).min(xx[d]);
+        let x1 = xx[a].max(xx[b]).max(xx[d]);
+        let y0 = yy[a].min(yy[b]).min(yy[d]);
+        let y1 = yy[a].max(yy[b]).max(yy[d]);
+        if x1 < bb[0] - m || x0 > bb[1] + m || y1 < bb[2] - m || y0 > bb[3] + m {
+            continue;
+        }
+        keep.push([a, b, d]);
+    }
+    if keep.is_empty() {
+        return None;
+    }
+    use std::collections::HashMap;
+    let mut map: HashMap<usize, u32> = HashMap::new();
+    let mut v: Vec<[f64; 3]> = Vec::new();
+    let mut zmin = 1e18f64;
+    let mut tri: Vec<[u32; 3]> = Vec::new();
+    for k in &keep {
+        let mut q = [0u32; 3];
+        for i in 0..3 {
+            q[i] = *map.entry(k[i]).or_insert_with(|| {
+                v.push([xx[k[i]], yy[k[i]], zz[k[i]]]);
+                zmin = zmin.min(zz[k[i]]);
+                (v.len() - 1) as u32
+            });
+        }
+        let (a, b, c) = (v[q[0] as usize], v[q[1] as usize], v[q[2] as usize]);
+        let cr = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        if cr.abs() < 1e-9 {
+            continue;
+        }
+        tri.push(if cr > 0.0 { q } else { [q[0], q[2], q[1]] });
+    }
+    let zb = zmin.min(bb[4]) - 200.0;
+    let n0 = v.len() as u32;
+    for i in 0..n0 as usize {
+        v.push([v[i][0], v[i][1], zb]);
+    }
+    let mut e: HashMap<(u32, u32), u32> = HashMap::new();
+    for t in &tri {
+        for s in 0..3 {
+            *e.entry((t[s], t[(s + 1) % 3])).or_default() += 1;
+        }
+    }
+    let mut t2: Vec<[u32; 3]> = Vec::new();
+    for t in &tri {
+        t2.push(*t);
+        t2.push([t[0] + n0, t[2] + n0, t[1] + n0]);
+        for s in 0..3 {
+            let (a, b) = (t[s], t[(s + 1) % 3]);
+            if !e.contains_key(&(b, a)) {
+                t2.push([b, a, a + n0]);
+                t2.push([b, a + n0, b + n0]);
+            }
+        }
+    }
+    Some(crate::csg::Mesh { v, t: t2 })
+}
+
+/// `MFB._pusat`: rata-rata tiap verteks ke-5
+fn pusat(l: &[&Solid]) -> [f64; 3] {
+    let (mut c, mut n) = ([0.0; 3], 0.0);
+    for m in l {
+        for q in m.v.iter().step_by(5) {
+            for i in 0..3 {
+                c[i] += q[i];
+            }
+            n += 1.0;
+        }
+    }
+    if n > 0.0 { c.map(|v| v / n) } else { c }
+}
+
+/// `run(M)`: union induk + cabang, potong topografi / bidang. `kids` = solid cabang (sudah dibangun, ujung otomatis),
+/// `topo` = TIN topografi aktif pertama (bila clipTopo), `bidang` = bidang struktur (n satuan ke atas, titik, nama)
+pub fn bool_run(m: &ModelS, induk: &Solid, kids: &[(String, Solid)], topo: Option<&crate::tin::Tin>, bidang: Option<([f64; 3], [f64; 3], String)>) -> HasilBool {
+    use crate::csg::{self, Mesh};
+    let mut l: Vec<(&str, &Solid)> = vec![(m.nm.as_str(), induk)];
+    l.extend(kids.iter().map(|(n, s)| (n.as_str(), s)));
+    let c = pusat(&l.iter().map(|x| x.1).collect::<Vec<_>>());
+    let ke = |s: &Solid| Mesh { v: s.v.iter().map(|p| [p[0] - c[0], p[1] - c[1], p[2] - c[2]]).collect(), t: s.t.clone() }.keluar();
+    let ms: Vec<Mesh> = l.iter().map(|x| ke(x.1)).collect();
+    let mut u = ms[0].clone();
+    for x in &ms[1..] {
+        u = csg::union(&u, x);
+    }
+    let mut info: Vec<String> = Vec::new();
+    if l.len() > 1 {
+        info.push(format!("union {} solid", l.len()));
+    }
+    let mut bb: [f64; 5] = [1e18, -1e18, 1e18, -1e18, 1e18];
+    for x in &l {
+        for p in &x.1.v {
+            bb[0] = bb[0].min(p[0]);
+            bb[1] = bb[1].max(p[0]);
+            bb[2] = bb[2].min(p[1]);
+            bb[3] = bb[3].max(p[1]);
+            bb[4] = bb[4].min(p[2]);
+        }
+    }
+    if m.clip_topo {
+        match topo.and_then(|t| badan_topo(t, bb)) {
+            None => info.push("topografi aktif tidak ada / tidak menutupi solid".into()),
+            Some(tf) => {
+                let t = tf.geser([-c[0], -c[1], -c[2]]).keluar();
+                u = csg::intersect(&u, &t);
+                info.push("dipotong topografi".into());
+            }
+        }
+    }
+    let sid = m.clip_pl.as_ref().and_then(|c| c.get("sid")).filter(|s| !s.is_null() && *s != "");
+    if sid.is_some() {
+        match bidang {
+            None => info.push("bidang struktur tidak ditemukan".into()),
+            Some((n, p, nm)) => {
+                let atas = m.clip_pl.as_ref().and_then(|c| c.get("side")).and_then(|s| s.as_str()) == Some("atas");
+                let sg = if atas { 1.0 } else { -1.0 };
+                let n = n.map(|v| v * sg);
+                let off = n[0] * (p[0] - c[0]) + n[1] * (p[1] - c[1]) + n[2] * (p[2] - c[2]);
+                u = csg::potong_bidang(&u, n, off);
+                info.push(format!("dipotong bidang {nm} (sisi {})", if sg > 0.0 { "atas" } else { "bawah" }));
+            }
+        }
+    }
+    let (bodies, buang) = csg::pecah(&u);
+    if bodies.is_empty() {
+        return HasilBool { bst: format!("{} → hasil kosong", info.join(" · ")), ..Default::default() };
+    }
+    let mut h = HasilBool::default();
+    for (b, vol) in &bodies {
+        let o = h.v.len() as u32;
+        h.v.extend(b.v.iter().map(|p| [p[0] + c[0], p[1] + c[1], p[2] + c[2]]));
+        h.t.extend(b.t.iter().map(|t| [t[0] + o, t[1] + o, t[2] + o]));
+        h.vol += vol;
+    }
+    h.nb = bodies.len();
+    if bodies.len() > 1 && l.len() > 1 {
+        h.pisah = bagian(&l, &bodies, c);
+    }
+    h.bst = format!("{} · {} bagian{}", info.join(" · "), bodies.len(), if buang > 0 { format!(" ({buang} serpihan dibuang)") } else { String::new() });
+    h
+}
+
+/// `msBagian`: cabang yang mayoritas titiknya paling dekat ke bagian lain dari bagian induk
+fn bagian(l: &[(&str, &Solid)], b: &[(crate::csg::Mesh, f64)], c: [f64; 3]) -> Vec<String> {
+    let near = |x: f64, y: f64, z: f64| {
+        let (mut bk, mut bd) = (0, 1e18);
+        for (k, (m, _)) in b.iter().enumerate() {
+            let st = 1usize.max(m.v.len() / 4000);
+            for q in m.v.iter().step_by(st) {
+                let (dx, dy, dz) = (q[0] + c[0] - x, q[1] + c[1] - y, q[2] + c[2] - z);
+                let d = dx * dx + dy * dy + dz * dz;
+                if d < bd {
+                    bd = d;
+                    bk = k;
+                }
+            }
+        }
+        bk
+    };
+    let own: Vec<usize> = l
+        .iter()
+        .map(|(_, f)| {
+            let st = 1usize.max(f.v.len() / 40);
+            let mut cnt = vec![0usize; b.len()];
+            for q in f.v.iter().step_by(st) {
+                cnt[near(q[0], q[1], q[2])] += 1;
+            }
+            let mx = *cnt.iter().max().unwrap();
+            cnt.iter().position(|x| *x == mx).unwrap()
+        })
+        .collect();
+    l.iter().enumerate().filter(|(i, _)| *i > 0 && own[*i] != own[0]).map(|(_, x)| x.0.to_string()).collect()
+}

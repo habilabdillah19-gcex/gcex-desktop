@@ -63,4 +63,5 @@ pub mod interpretasi;
 pub mod potensi;
 pub mod unsur;
 pub mod pemodelan;
+pub mod csg;
 pub mod peta_level;
