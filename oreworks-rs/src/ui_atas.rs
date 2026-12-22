@@ -243,10 +243,14 @@ impl App {
             }
         });
         for (nm, isi) in [
-            ("Analisis", &["Statistik", "Penampang", "Studio pemodelan"][..]),
+            ("Analisis", &["Penampang", "Studio pemodelan"][..]),
         ] {
             ui.menu_button(nm, |ui| {
                 gelap(ui);
+                if ui.add_enabled(self.proj.is_some(), egui::Button::new("Analisis (domain, long section, profil)…")).clicked() {
+                    ui.close();
+                    self.an.buka = true;
+                }
                 for t in isi {
                     ui.add_enabled(false, egui::Button::new(*t)).on_disabled_hover_text("Belum dimigrasikan: tahap berikutnya");
                 }
@@ -344,7 +348,9 @@ impl App {
             }
             tema::pemisah_v(ui, tema::GARIS);
             tema::tombol_teks(ui, Ikon::Slicing, "Slicing", "Slicing: tahap berikutnya", false, false);
-            tema::tombol_teks(ui, Ikon::Grafik, "Analisis", "Analisis: tahap berikutnya", false, false);
+            if tema::tombol_teks(ui, Ikon::Grafik, "Analisis", "Analisis", ada, self.an.buka).clicked() {
+                self.an.buka = !self.an.buka;
+            }
             tema::tombol_teks(ui, Ikon::Peta, "Layout peta", "Layout peta: tahap berikutnya", false, false);
             tema::pemisah_v(ui, tema::GARIS);
             if tema::tombol_ikon(ui, Ikon::Kamera, "Simpan gambar 3D (PNG)", ada, false).clicked() {

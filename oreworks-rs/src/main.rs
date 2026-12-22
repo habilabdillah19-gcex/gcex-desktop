@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod tema;
+mod ui_analisis;
 mod ui_atas;
 mod ui_bor;
 mod ui_gabung;
@@ -255,6 +256,8 @@ pub struct App {
     st: ui_struktur::StateStruktur,
     fm: ui_pemetaan::StateFm,
     georef: ui_georef::StateGeoref,
+    /// jendela Analisis (`#ogw`)
+    an: ui_analisis::StateAnalisis,
     gis: ui_gis::StateGis,
     /// komposit sampel (`KM`) dan panelnya
     km: oreworks::komposit::Komposit,
@@ -337,6 +340,7 @@ impl App {
             fm: Default::default(),
             gis: Default::default(),
             georef: Default::default(),
+            an: Default::default(),
             km: Default::default(),
             kmt: Default::default(),
         };
@@ -402,6 +406,7 @@ impl App {
         // status panel pemetaan baru per project (pengaturan tampilan tetap, seperti isian HTML)
         self.georef.versi = 0;
         self.georef.pick = None;
+        self.an.paksa = true;
         self.gis = ui_gis::StateGis { pudar: self.gis.pudar, hover: self.gis.hover, versi: self.gis.versi, ..Default::default() };
         self.fm = ui_pemetaan::StateFm { buka: self.fm.buka, gaya: self.fm.gaya.clone(), gcl_teks: self.fm.gcl_teks.clone(), ..Default::default() };
         self.st_pasang(l);
@@ -954,6 +959,7 @@ impl eframe::App for App {
         self.jendela_struktur(&ctx);
         self.jendela_pemetaan(&ctx);
         self.jendela_georef(&ctx);
+        self.jendela_analisis(&ctx);
         self.jendela_kampanye(&ctx);
         self.dialog_kp(&ctx);
         self.dialog_nama_poligon(&ctx);

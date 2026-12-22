@@ -1,0 +1,165 @@
+//! Tahap 5g: Analisis (`anIcp` wireframe, `ogCalc`, ringkasan) terhadap HTML 0.40.2.
+//! Project sintetis dibuat di sini (lubang fiktif + dua wireframe vein miring). `OW_UJI_TULIS=<dir>` menyalin
+//! project ke `<dir>/analisis.owproj` untuk skrip acuan HTML (scratchpad `acuan_analisis.js`).
+use oreworks::analisis::*;
+use oreworks::bor::{ds_build, rapikan, Berkas, FmKonteks, KpKonteks};
+use oreworks::model::{Project, Wireframe};
+use oreworks::simpan::{buat_owproj, simpan_owproj, Tambal};
+use serde_json::Value as J;
+use std::collections::HashMap;
+
+struct Acak(u64);
+impl Acak {
+    fn f(&mut self) -> f64 {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (self.0 >> 11) as f64 / (1u64 << 53) as f64
+    }
+}
+
+/// parallelepiped miring: alas di RL z0, bergeser `geser` m ke timur per meter turun
+fn vein(e0: f64, n0: f64, z0: f64, panjang: f64, tebal: f64, tinggi: f64, geser: f64) -> (Vec<f64>, Vec<u32>) {
+    let mut v = Vec::new();
+    for dz in [0.0, tinggi] {
+        for (a, b) in [(0.0, 0.0), (tebal, 0.0), (tebal, panjang), (0.0, panjang)] {
+            v.extend([e0 + a + geser * dz, n0 + b, z0 - dz]);
+        }
+    }
+    let t = vec![0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7];
+    (v, t)
+}
+
+fn project() -> std::path::PathBuf {
+    let mut a = Acak(11);
+    let (mut col, mut sur, mut asy) = (String::from("Hole_ID,East,North,RL,Depth\n"), String::from("Hole_ID,Depth,Dip,Azimuth\n"), String::from("Hole_ID,From,To,Au\n"));
+    for i in 0..60 {
+        let (gc, id) = if i % 3 == 0 { (false, format!("PDH{i:03}")) } else { (true, format!("GC_300_{i:03}")) };
+        let e = 500000.0 + (i % 6) as f64 * 12.0 + (a.f() * 4.0).round();
+        let n = 9100000.0 + (i / 6) as f64 * 8.0 + (a.f() * 4.0).round();
+        let rl = 300.0 + (a.f() * 6.0).round();
+        let dep = if gc { 40.0 + (a.f() * 20.0).round() } else { 90.0 + (a.f() * 30.0).round() };
+        col += &format!("{id},{e},{n},{rl},{dep}\n");
+        let dip = if i % 4 == 0 { -90.0 } else { -60.0 - (a.f() * 20.0).round() };
+        let az = [90.0, 270.0, 100.0, 80.0][i % 4];
+        sur += &format!("{id},0,{dip},{az}\n{id},{dep},{},{az}\n", dip + 2.0);
+        let mut f = 0.0;
+        while f < dep {
+            let t = (f + 1.0 + (a.f() * 2.0).round()).min(dep);
+            let au = if a.f() < 0.1 { "".to_string() } else { format!("{}", (a.f() * a.f() * 6.0 * 100.0).round() / 100.0) };
+            asy += &format!("{id},{f},{t},{au}\n");
+            f = t;
+        }
+    }
+    let b = |n: &str, t: &str, k: &str| Berkas { name: n.into(), txt: t.into(), kind: k.into(), au: None, tb: None };
+    let fs = [b("collar.csv", &col, "collar"), b("survey.csv", &sur, "survey"), b("assay.csv", &asy, "assay")];
+    let (d, o) = ds_build(&fs, "uji", "upsert", "auto", None, &HashMap::new());
+    let kp = KpKonteks { list: vec![("gc".into(), "GC".into(), "GC".into(), false), ("eks".into(), "Eksplorasi".into(), "EKS".into(), false)], atur: vec![], n: 1, pil: None };
+    let fm = FmKonteks { els: vec!["Au_ppm".into()], ada: Default::default(), o };
+    let mut kp = kp;
+    let r = rapikan(d, &mut kp, &fm);
+    let dir = std::env::temp_dir().join(format!("owrs_an_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let berkas = dir.join("analisis.owproj");
+    let _ = std::fs::remove_file(&berkas);
+    buat_owproj(&berkas, "analisis", [0.0; 3], "2026-12-22T00:00:00.000Z", "Ore Works (uji)").unwrap();
+    let oj = serde_json::json!(o.map(|x| x as i64));
+    let mut t = vec![Tambal::Ganti { bagian: "origin", nilai: oj.clone() }, Tambal::Info { k: "origin", v: oj.to_string() }, Tambal::Tambah { bagian: "dataset", nilai: r.simpan.clone() }];
+    for (nm, dom, (v, tt)) in [
+        ("vein_a.obj", "Vein A", vein(500010.0, 9099990.0, 292.0, 100.0, 8.0, 45.0, 0.3)),
+        ("vein_b.obj", "Vein B", vein(500020.0, 9099995.0, 290.0, 90.0, 5.0, 50.0, 0.3)),
+        ("vein_c.obj", "Vein A", vein(500058.0, 9100030.0, 275.0, 40.0, 3.0, 30.0, 0.0)),
+    ] {
+        let w = Wireframe { nm: nm.into(), on: true, warna: [200, 60, 60], opasitas: 0.5, v, t: tt, dom: Some(dom.into()), use_dom: None, dihapus: false, ganti: 0 };
+        let mut j = oreworks::wireframe::json_wireframe(&w);
+        j["dom"] = J::String(dom.into());
+        t.push(Tambal::Tambah { bagian: "wireframe", nilai: j });
+    }
+    simpan_owproj(&berkas, &berkas, &t).unwrap();
+    if let Ok(d) = std::env::var("OW_UJI_TULIS") {
+        std::fs::copy(&berkas, std::path::Path::new(&d).join("analisis.owproj")).unwrap();
+    }
+    berkas
+}
+
+fn hitung(p: &Project) -> (Vec<(String, Vec<Icp>)>, HasilOg, Vec<LubangA>) {
+    let hs: Vec<LubangA> = oreworks::ekspor::lubang_aktif(p, &|_| true).iter().map(|(h, _)| LubangA::dari(h, h.au.clone())).collect();
+    let wf: Vec<WfDom> = p
+        .wireframe
+        .iter()
+        .map(|w| WfDom::baru(w.dom.clone().unwrap_or_else(|| w.nm.clone()), w.v.clone(), w.t.clone()))
+        .collect();
+    let ic = icp_wf(&hs, &wf, p.origin);
+    let og = og_calc(&hs, &ic, p.origin, 15.0, 3.0, false);
+    (ic, og, hs)
+}
+
+fn dekat(a: f64, b: &J, k: &str) {
+    let b = b.as_f64().unwrap_or(f64::NAN);
+    assert!((a - b).abs() <= 1e-6 * b.abs().max(1.0) || (a.is_nan() && b.is_nan()), "{k}: {a} vs {b}");
+}
+
+#[test]
+fn intercept_dan_geometri_seperti_html() {
+    let berkas = project();
+    let p = Project::buka(&berkas).unwrap();
+    let (ic, og, _) = hitung(&p);
+    let r: J = serde_json::from_str(&std::fs::read_to_string("tests/analisis_acuan.json").unwrap()).unwrap();
+    // anIcp
+    let ri = r["icp"].as_array().unwrap();
+    assert_eq!(ic.len(), ri.len());
+    for ((id, l), h) in ic.iter().zip(ri) {
+        assert_eq!(id, h[0].as_str().unwrap());
+        let hl = h[1].as_array().unwrap();
+        assert_eq!(l.len(), hl.len(), "{id}");
+        for (q, x) in l.iter().zip(hl) {
+            assert_eq!(q.d, x["d"].as_str().unwrap());
+            dekat(q.f, &x["f"], "f");
+            dekat(q.t, &x["t"], "t");
+        }
+    }
+    // OG.X
+    let rx = r["X"].as_array().unwrap();
+    assert_eq!(og.x.len(), rx.len());
+    assert!(og.x.len() > 20, "intercept terlalu sedikit: {}", og.x.len());
+    for (q, x) in og.x.iter().zip(rx) {
+        assert_eq!(q.id, x["id"].as_str().unwrap());
+        assert_eq!(q.d, x["d"].as_str().unwrap());
+        for (a, k) in [(q.f, "f"), (q.t, "t"), (q.l, "L"), (q.au, "au"), (q.e, "E"), (q.n, "N"), (q.z, "Z"), (q.tt, "T"), (q.gt, "gt"), (q.s, "s")] {
+            dekat(a, &x[k], k);
+        }
+    }
+    let rz = r["zones"].as_array().unwrap();
+    assert_eq!(og.zones.len(), rz.len());
+    for (z, x) in og.zones.iter().zip(rz) {
+        assert_eq!(z.doms, x["doms"].as_str().unwrap());
+        assert_eq!(z.nd as u64, x["nd"].as_u64().unwrap());
+        dekat(z.gt, &x["gt"], "zgt");
+        dekat(z.l, &x["L"], "zL");
+    }
+    assert_eq!(og.doms, r["doms"].as_array().unwrap().iter().map(|d| d.as_str().unwrap().to_string()).collect::<Vec<_>>());
+    assert!(og.zones.iter().any(|z| z.nd >= 2), "tidak ada pertemuan vein");
+    // ekspor CSV identik
+    assert_eq!(csv_intercept(&og.x), r["csv"].as_str().unwrap());
+    // Ringkasan: angka tabel
+    let rs = r["sum"].as_array().unwrap();
+    for ((d, v), x) in ringkasan(&og, 0.6).iter().zip(rs) {
+        assert_eq!(d, x[0].as_str().unwrap());
+        for (k, a) in v.iter().enumerate() {
+            dekat(*a, &x[k + 1], "sum");
+        }
+    }
+}
+
+#[test]
+fn icp_geo_menimpa_dan_menggabung() {
+    let mut out = vec![("A".to_string(), vec![Icp { d: "W".into(), f: 0.0, t: 1.0 }])];
+    let geo = vec![
+        ("A".to_string(), vec![(0.0, 1.0, "QV".to_string()), (1.2, 2.0, "QV".into()), (2.0, 3.0, "NA".into()), (3.0, 4.0, "QV".into())]),
+        ("B".to_string(), vec![(0.0, 1.0, "x".to_string())]),
+    ];
+    let n = icp_geo(&mut out, &|id| id != "B", &geo, "0; -; NA");
+    assert_eq!(n, 1);
+    assert_eq!(out[0].1, vec![Icp { d: "QV".into(), f: 0.0, t: 2.0 }, Icp { d: "QV".into(), f: 3.0, t: 4.0 }]);
+    assert_eq!(sc_nice(100.0), 20.0);
+    assert_eq!(med(&[3.0, 1.0, 2.0, 10.0]), 2.5);
+}
+
