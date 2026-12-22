@@ -339,7 +339,7 @@ impl App {
             self.buka_tabel_bor(crate::ui_tabel_bor::Sumber::Slot, k);
         }
         if let Some(i) = pilih {
-            if let Some(p) = rfd::FileDialog::new().set_title(format!("Pilih CSV {}", SLOT[i].1)).add_filter("CSV / teks", &["csv", "txt", "tsv"]).pick_file() {
+            if let Some(p) = crate::ui_kursor::berkas_demo().or_else(|| rfd::FileDialog::new().set_title(format!("Pilih CSV {}", SLOT[i].1)).add_filter("CSV / teks", &["csv", "txt", "tsv"]).pick_file()) {
                 self.isi_slot(i, &p);
             }
         }

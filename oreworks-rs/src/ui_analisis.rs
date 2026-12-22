@@ -22,6 +22,8 @@ pub enum Tab {
 }
 
 pub struct StateAnalisis {
+    /// rect jendela terakhir (demo berkursor)
+    pub r_win: Option<egui::Rect>,
     pub buka: bool,
     pub tab: Tab,
     /// strike (°), bin (m), cut-off GT, hanya GC
@@ -89,6 +91,7 @@ pub struct StateAnalisis {
 impl Default for StateAnalisis {
     fn default() -> Self {
         StateAnalisis {
+            r_win: None,
             buka: false,
             tab: Tab::Sum,
             az: 0.0,
@@ -467,7 +470,7 @@ impl App {
             })
             .unwrap_or_default();
         let origin = self.proj.as_ref().map(|p| p.origin).unwrap_or_default();
-        egui::Window::new("Analisis").open(&mut buka).resizable(true).max_width((ctx.content_rect().width() - 40.0).clamp(600.0, 1300.0)).default_width(860.0).default_height(560.0).show(ctx, |ui| {
+        let jw = egui::Window::new("Analisis").open(&mut buka).resizable(true).max_width((ctx.content_rect().width() - 40.0).clamp(600.0, 1300.0)).default_width(860.0).default_height(560.0).show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Unsur aktif").small().color(crate::tema::redup()));
                 self.ue_combo(ui, "uel2");
@@ -575,6 +578,7 @@ impl App {
                 });
             }
         });
+        self.an.r_win = jw.map(|r| r.response.rect);
         if !buka {
             self.an.buka = false;
         }

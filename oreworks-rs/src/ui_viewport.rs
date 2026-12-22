@@ -36,6 +36,7 @@ impl App {
             let warna = if aktif { tema::teks() } else if t.is_some() { tema::redup() } else { Color32::from_rgb(0xa0, 0xa6, 0xad).gamma_multiply(if tema::p().gelap_mode() { 0.6 } else { 1.0 }) };
             p.text(rt.center(), egui::Align2::CENTER_CENTER, crate::bahasa::t(nm), f, warna);
             let mut resp = ui.interact(rt, ui.scope_id().with(("tabvp", i)), egui::Sense::click());
+            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, aktif, crate::bahasa::t(nm)));
             if !tip.is_empty() {
                 resp = resp.on_hover_text(*tip);
             }

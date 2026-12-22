@@ -2,6 +2,7 @@
 pub mod kanvas;
 pub mod demo;
 pub mod demo_peta;
+pub mod kursor;
 pub mod pilih;
 pub mod batal;
 pub mod layout_peta;

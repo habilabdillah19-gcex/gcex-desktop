@@ -410,6 +410,7 @@ pub fn gambar(p: &egui::Painter, r: Rect, ik: Ikon, warna: Color32) {
 /// Tombol ikon persegi (toolbar). `aktif` = berbingkai aksen seperti tombol yang menyala di versi HTML.
 pub fn tombol_ikon(ui: &mut egui::Ui, ik: Ikon, tip: &str, bisa: bool, aktif: bool) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(egui::vec2(26.0, 24.0), if bisa { egui::Sense::click() } else { egui::Sense::hover() });
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, bisa, tip));
     let p = ui.painter();
     let pl = self::p();
     if aktif {
@@ -428,6 +429,7 @@ pub fn tombol_teks(ui: &mut egui::Ui, ik: Ikon, teks: &str, tip: &str, bisa: boo
     let galley = ui.painter().layout_no_wrap(teks.to_string(), egui::FontId::proportional(12.5), self::teks());
     let lebar = 26.0 + galley.size().x;
     let (r, resp) = ui.allocate_exact_size(egui::vec2(lebar, 24.0), if bisa { egui::Sense::click() } else { egui::Sense::hover() });
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, bisa, teks));
     let p = ui.painter();
     let pl = self::p();
     if aktif {

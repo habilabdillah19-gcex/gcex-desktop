@@ -126,3 +126,5 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
       flag VY1–3 → satu domain, bangun dari kontak bor, digit string tertutup Y per penampang, lajur otomatis + union),
       Demo Studio Pemetaan, Demo Analisis & folder Project Tree (`demo_peta.rs`, `ui_demo_peta.rs`; menu Bantuan → Demo terpandu;
       `OW_DEMO=<k>` / `<k>:imp` = HTML `?demo=<k>&mode=imp`). Langkah memakai aksi aplikasi langsung, tanpa kursor tiruan.
+- [x] Demo berkursor (video demonstrasi): mesin kursor manusia + injeksi input egui asli (`kursor.rs`, `ui_kursor.rs`),
+      naskah `naskah.rs` (eksplisit, implisit, Analisis), perekam bingkai-tetap `ui_rekam.rs` (`OW_REKAM`, ffmpeg).

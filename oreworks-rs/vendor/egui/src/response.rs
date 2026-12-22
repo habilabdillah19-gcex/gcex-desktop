@@ -973,6 +973,11 @@ impl Response {
     pub fn widget_info(&self, make_info: impl Fn() -> crate::WidgetInfo) {
         use crate::output::OutputEvent;
 
+        // Patch Ore Works: kait pencatat widget (kursor demo)
+        if let Some(f) = crate::CATAT_WIDGET.read().ok().and_then(|f| *f) {
+            f(self.interact_rect, self.layer_id, &make_info());
+        }
+
         let event = if self.clicked() {
             Some(OutputEvent::Clicked(make_info()))
         } else if self.double_clicked() {

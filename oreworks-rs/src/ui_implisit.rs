@@ -49,6 +49,8 @@ struct Turun {
 
 #[derive(Default)]
 pub struct StateIm {
+    /// rect jendela terakhir (demo berkursor)
+    pub r_win: Option<egui::Rect>,
     pub data: Implisit,
     pub buka: bool,
     pub tab: TabIm,
@@ -68,7 +70,7 @@ pub struct StateIm {
     wf: String,
     wf_dom: Option<i64>,
     wf_keep: bool,
-    jadwal: Option<f64>,
+    pub(crate) jadwal: Option<f64>,
     turun: Option<Turun>,
     kotak: Option<[Pos2; 2]>,
     seret: Option<(usize, usize)>,
@@ -585,7 +587,7 @@ impl App {
         }
         let mut buka = true;
         let judul = if self.im.strata { "Studio Implisit — Stratified / Laterit" } else { "Studio Implisit — Vein (RBF)" };
-        egui::Window::new("Studio Implisit").title_bar(false).open(&mut buka).resizable([false, true]).default_height(620.0).show(ctx, |ui| {
+        let jw = egui::Window::new("Studio Implisit").title_bar(false).open(&mut buka).resizable([false, true]).default_height(620.0).show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new(judul).strong());
                 ui.add_space(12.0);
@@ -623,6 +625,7 @@ impl App {
                 ui.small(self.im_perintah());
             }
         });
+        self.im.r_win = jw.map(|r| r.response.rect);
         if !self.im.buka {
             buka = false;
         }

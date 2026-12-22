@@ -379,6 +379,18 @@ impl App {
                     });
                 }
             });
+            ui.menu_button("🖱 Demo berkursor (klik & ketik asli, 2×)", |ui| {
+                for (k, nm, tip) in [
+                    ("vid-eks", "Wireframe eksplisit · En echelon + Silang", "Studio Pemodelan: impor data, atur sayatan, digit setiap string titik demi titik, cabang & level"),
+                    ("vid-imp", "Wireframe implisit · Sigmoid + Bercabang Y", "Studio Implisit: flag dari kolom, cabang, Bangun, digit HW / FW dan poligon Y tertutup"),
+                    ("vid-ana", "Studio Analisis lengkap", "Domain dari log geologi lalu semua tab Analisis dan lapisan 3D"),
+                ] {
+                    if ui.button(nm).on_hover_text(tip).clicked() {
+                        ui.close();
+                        self.demo_mulai(k);
+                    }
+                }
+            });
             ui.separator();
             if ui.button("Tentang Ore Works (Rust)").clicked() {
                 ui.close();

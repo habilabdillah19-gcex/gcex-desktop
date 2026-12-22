@@ -58,6 +58,7 @@ impl App {
         let bawaan = dalam == 0 || id.starts_with("fm-grup:");
         let terbuka = paksa || *self.buka.get(id).unwrap_or(&bawaan);
         let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 22.0), egui::Sense::click());
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TreeItem, true, nama));
         let x0 = r.left() + 6.0 + dalam as f32 * 14.0;
         let dipilih = pilih.is_some() && pilih == Some(self.pilih);
         let p = ui.painter().with_clip_rect(r);
@@ -88,7 +89,9 @@ impl App {
                     p.line_segment([rc.center() + egui::vec2(-3.5, 0.0), rc.center() + egui::vec2(3.5, 0.0)], s);
                 }
             }
-            if ui.interact(rc.expand(3.0), ui.scope_id().with(("cek", id)), egui::Sense::click()).clicked() {
+            let rk = ui.interact(rc.expand(3.0), ui.scope_id().with(("cek", id)), egui::Sense::click());
+            rk.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, c == Cek::Ya, format!("Tampilkan {nama}")));
+            if rk.clicked() {
                 cek_baru = Some(c != Cek::Ya);
             }
             x += 19.0;

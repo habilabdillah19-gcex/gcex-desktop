@@ -44,6 +44,9 @@ mod ui_folder;
 mod ui_studio_peta;
 mod ui_tampil;
 mod ui_demo_peta;
+mod ui_kursor;
+mod ui_rekam;
+mod naskah;
 mod ui_tabel;
 mod ui_tabel_bor;
 mod ui_viewport;
@@ -1060,6 +1063,17 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
 }
 
 impl eframe::App for App {
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        self.dm.rekam.masukan(raw);
+        let jeda = self.dm.jeda;
+        if let Some(n) = self.dm.naskah.as_mut() {
+            if n.suntik(raw, jeda) {
+                self.dm.jeda = true;
+                self.pesan = "Demo dijeda — klik ▶ di kartu (atau Spasi) untuk melanjutkan.".into();
+            }
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.ux_pintasan(&ctx);
@@ -1171,7 +1185,8 @@ impl eframe::App for App {
 fn main() -> eframe::Result {
     let awal = std::env::args().nth(1).map(PathBuf::from);
     let opsi = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1600.0, 920.0]).with_min_inner_size([1000.0, 600.0]).with_drag_and_drop(true).with_title("Ore Works"),
+        // OW_UKURAN=LxT: ukuran jendela awal (rekaman video demo, mis. 1920x1080)
+        viewport: egui::ViewportBuilder::default().with_inner_size(std::env::var("OW_UKURAN").ok().and_then(|s| s.split_once('x').and_then(|(a, b)| Some([a.parse::<f32>().ok()?, b.parse::<f32>().ok()?]))).unwrap_or([1600.0, 920.0])).with_min_inner_size([1000.0, 600.0]).with_drag_and_drop(true).with_title("Ore Works"),
         renderer: eframe::Renderer::Wgpu,
         wgpu_options: egui_wgpu::WgpuConfiguration::default(),
         ..Default::default()

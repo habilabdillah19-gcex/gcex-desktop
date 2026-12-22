@@ -29,11 +29,13 @@ pub struct StatePenampang {
     pub menu_di: Option<[f64; 2]>,
     /// log geologi & label kadar
     pub lg: crate::ui_log::StateLog,
+    /// transformasi kanvas bingkai lalu (rect, VE, pandang) — kursor demo menghitung posisi layar titik kanvas
+    pub xf: Option<(egui::Rect, f64, Pandang2d)>,
 }
 
 impl StatePenampang {
     pub fn baru(simpanan: Vec<Sayatan>) -> Self {
-        StatePenampang { q: Sayatan::default(), v: None, cache: None, label: true, di_3d: true, simpanan, siap: false, menu_di: None, lg: Default::default() }
+        StatePenampang { q: Sayatan::default(), v: None, cache: None, label: true, di_3d: true, simpanan, siap: false, menu_di: None, lg: Default::default(), xf: None }
     }
 }
 
@@ -312,6 +314,7 @@ impl App {
                 v
             }
         };
+        self.pn.xf = Some((rect, ve, v));
         let (ox, oy) = (rect.left() as f64, rect.top() as f64);
         let x_ = |x: f64| (ox + w / 2.0 + 20.0 + (x - v.cx) * v.s) as f32;
         let y_ = |y: f64| (oy + h / 2.0 - 12.0 - (y - v.cy) * v.s * ve) as f32;

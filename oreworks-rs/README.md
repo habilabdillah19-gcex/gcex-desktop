@@ -526,6 +526,12 @@ xref) dan `layout_peta` (JSON opsi, kontur, jejak, render lanskap / potret, skal
   ▶ Implisit. Sistem "Bercabang vertikal (Y)" punya Demo Implisit khusus: flag VY1–3 → satu domain, bangun dari
   kontak bor (celah Y terisi), digit string tertutup Y per penampang, lalu lajur otomatis + union.
   `OW_DEMO=peta|ana|<sistem>[:imp]` memulai demo saat aplikasi dibuka.
+- **Demo berkursor** (Bantuan → 🖱 Demo berkursor, kecepatan 2×): kursor bergerak gaya manusia (minimum-jerk, waktu
+  hukum Fitts, sedikit lewat sasaran) dan **menekan / mengetik lewat input egui asli**: setiap klik menu, isian dan
+  titik string benar-benar melewati antarmuka. Tiga naskah: Wireframe eksplisit (En echelon + Silang), Wireframe
+  implisit (Sigmoid + Bercabang Y), Studio Analisis lengkap (12 tab). Kartu penjelas kecil transparan di kiri bawah.
+  `OW_DEMO=vid-eks|vid-imp|vid-ana` memulainya saat aplikasi dibuka; `OW_REKAM=keluar.mp4` merekam bingkai-tetap
+  30 fps lewat ffmpeg. Lokasi widget diambil dari kait `CATAT_WIDGET` di egui vendor (`vendor/egui/PATCH-OREWORKS.md`).
 - **Perbaikan**: union lajur splay / Union semua / Union induk kini digeser ke pusat dulu (seperti `MFB._pusat`
   HTML). Sebelumnya boolean di koordinat proyek kehilangan presisi: volume membengkak (98 401 m³ vs 50 366 m³ di
   HTML untuk demo Y) dan solid pecah jadi belasan bagian. Serpihan cangkang terbalik / < 0,1 % dibuang.
@@ -533,6 +539,8 @@ xref) dan `layout_peta` (JSON opsi, kontur, jejak, render lanskap / potret, skal
 Uji: `studio_peta` (plan ↔ layar, muka dinding, ortho, ukur), `pohon` + `tests/pohon.rs` (simpan → buka folder),
 `demo_peta` (geometri singkapan, CSV pick-up, ortofoto, skenario, skenario Y), `pref` (langkah skala),
 `tests/implisit.rs::union_lajur_koordinat_besar` (union di E ~60 000 = union di titik nol).
+Demo berkursor: `kursor` (lintasan minimum-jerk, Fitts, seret), `naskah::uji` (setiap titik string = satu klik asli,
+poligon Y lengkap, 12 tab Analisis dikunjungi).
 
 ## Build dari sumber
 

@@ -49,6 +49,11 @@ pub struct StateDemo {
     pub(crate) yn: usize,
     /// `OW_DEMO` sudah diperiksa
     env: bool,
+    /// demo berkursor (naskah masukan asli, `ui_kursor.rs`)
+    pub(crate) naskah: Option<crate::ui_kursor::Naskah>,
+    /// lompat naskah sampai kartu ke-n
+    lompat_ke: usize,
+    pub(crate) rekam: crate::ui_rekam::StateRekam,
 }
 
 pub(crate) const PAL: [&str; 6] = ["#d81b60", "#1e88e5", "#43a047", "#fb8c00", "#8e24aa", "#00897b"];
@@ -86,6 +91,23 @@ impl App {
             Some(k) => (k, true),
             None => (k, false),
         };
+        if let Some(v) = k.strip_prefix("vid-") {
+            let y = Arc::new(p.sistem[0].clone());
+            let ops = match v {
+                "imp" => crate::naskah::naskah_implisit(&p),
+                "eks" => crate::naskah::naskah_eksplisit(&p),
+                _ => crate::naskah::naskah_analisis(&p),
+            };
+            let rekam = std::mem::take(&mut self.dm.rekam);
+            let spd = std::env::var("OW_DEMO_SPD").ok().and_then(|v| v.parse().ok()).unwrap_or(2.0);
+            self.dm = StateDemo { on: true, y: Some(y), spd, paket: Some(p), env: true, rekam, ..Default::default() };
+            self.dm.naskah = Some(crate::ui_kursor::Naskah::baru(ops, 0x5eed_0001 + v.len() as u64));
+            App::kursor_kait(true);
+            self.sl.buka = false;
+            self.sl.tarik = false;
+            self.ly.buka = false;
+            return;
+        }
         let khusus = k == "peta" || k == "ana";
         let y = Arc::new(if khusus { p.sistem[0].clone() } else { p.sistem.iter().find(|s| s.k == k).unwrap_or(&p.sistem[0]).clone() });
         let l = match k {
@@ -101,6 +123,12 @@ impl App {
     }
 
     fn demo_henti(&mut self, selesai: bool) {
+        if let Some(n) = self.dm.naskah.take() {
+            App::kursor_kait(false);
+            for g in &n.gagal {
+                eprintln!("naskah demo: {g}");
+            }
+        }
         self.dm.on = false;
         self.dm.kam = None;
         self.dm.putar = None;
@@ -444,18 +472,52 @@ impl App {
         // OW_DEMO=<kunci> (HTML ?demo=<k>): mulai demo saat aplikasi dibuka
         if !self.dm.env {
             self.dm.env = true;
+            self.dm.rekam = crate::ui_rekam::StateRekam::dari_env();
             if let Ok(k) = std::env::var("OW_DEMO") {
                 self.demo_mulai(&k);
             }
         }
         if !self.dm.on {
+            if self.dm.rekam.aktif() && self.dm.rekam.bingkai > 0 {
+                // demo selesai: tunggu satu tangkapan terakhir lalu tutup video
+                self.dm.rekam.tutup(ctx);
+            }
             return;
         }
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.demo_henti(false);
             return;
         }
-        let dt = ctx.input(|i| i.unstable_dt).clamp(0.0, 0.25) as f64 * 1000.0;
+        let dt = if self.dm.rekam.aktif() { self.dm.rekam.dt(ctx) } else { ctx.input(|i| i.unstable_dt).clamp(0.0, 0.25) as f64 * 1000.0 };
+        if self.dm.naskah.is_some() {
+            if !self.dm.jeda && !self.dm.naskah.as_ref().is_some_and(|n| n.tahan) {
+                self.dm.t += dt * self.dm.spd;
+                let anim = self.dm_animasi();
+                if self.dm.lompat {
+                    self.dm.lompat = false;
+                    self.dm.lompat_ke = self.dm.naskah.as_ref().map(|n| n.no_kartu + 1).unwrap_or(0);
+                }
+                let cepat = self.dm.naskah.as_ref().is_some_and(|n| n.no_kartu < self.dm.lompat_ke);
+                let k0 = self.dm.naskah.as_ref().map(|n| n.no_kartu);
+                let habis = crate::ui_kursor::Naskah::langkah(self, self.dm.t, cepat) && !anim;
+                // debug: tangkapan layar tiap kartu baru (OW_DBG_SHOT=<folder>)
+                if let (Ok(d), Some(n)) = (std::env::var("OW_DBG_SHOT"), self.dm.naskah.as_ref()) {
+                    if Some(n.no_kartu) != k0 {
+                        let f = std::path::PathBuf::from(d).join(format!("k{:03}.png", n.no_kartu));
+                        ctx.request_screenshot(move |img| {
+                            let [w, h] = img.resolution();
+                            let _ = image::save_buffer(&f, img.as_raw(), w as u32, h as u32, image::ColorType::Rgba8);
+                        });
+                    }
+                }
+                if habis {
+                    self.demo_henti(true);
+                    return;
+                }
+            }
+            ctx.request_repaint();
+            return;
+        }
         if !self.dm.jeda {
             self.dm.t += dt * self.dm.spd;
             let anim = self.dm_animasi();
@@ -479,59 +541,69 @@ impl App {
         ctx.request_repaint();
     }
 
-    /// kartu keterangan + kendali, dan penghalang klik di atas UI
+    /// kartu keterangan + kendali (translusen, kecil, di pojok kiri bawah — viewport tetap terlihat),
+    /// penghalang klik di atas UI (demo lama), dan kursor virtual (demo berkursor)
     pub(crate) fn demo_kartu(&mut self, ctx: &egui::Context) {
         if !self.dm.on {
             return;
         }
-        let layar = ctx.content_rect();
-        egui::Area::new(egui::Id::unique("dm-blok")).order(egui::Order::Foreground).fixed_pos(layar.min).show(ctx, |ui| {
-            let (r, _) = ui.allocate_exact_size(layar.size(), egui::Sense::click_and_drag());
-            ui.painter().rect_filled(r, 0.0, Color32::TRANSPARENT);
-        });
-        let n = self.dm.l.len();
-        let i = self.dm.i.min(n.saturating_sub(1));
-        let l = self.dm.l[i].clone();
-        let kl = self.dm.kl.clone().unwrap_or(l.kl.clone());
+        let berkursor = self.dm.naskah.is_some();
+        if !berkursor {
+            let layar = ctx.content_rect();
+            egui::Area::new(egui::Id::unique("dm-blok")).order(egui::Order::Foreground).fixed_pos(layar.min).show(ctx, |ui| {
+                let (r, _) = ui.allocate_exact_size(layar.size(), egui::Sense::click_and_drag());
+                ui.painter().rect_filled(r, 0.0, Color32::TRANSPARENT);
+            });
+        }
+        let (bab, jd, kl, i, n) = match &self.dm.naskah {
+            Some(ns) => (ns.kartu.0.clone(), ns.kartu.1.clone(), ns.kartu.2.clone(), ns.no_kartu.saturating_sub(1), ns.n_kartu.max(1)),
+            None => {
+                let n = self.dm.l.len();
+                let i = self.dm.i.min(n.saturating_sub(1));
+                let l = self.dm.l[i].clone();
+                (l.bab.to_string(), l.jd.clone(), self.dm.kl.clone().unwrap_or(l.kl.clone()), i, n)
+            }
+        };
         let mut aksi: Option<&str> = None;
-        egui::Area::new(egui::Id::unique("dm-kartu")).order(egui::Order::Tooltip).anchor(egui::Align2::LEFT_BOTTOM, [14.0, -40.0]).show(ctx, |ui| {
-            egui::Frame::new().fill(Color32::from_rgb(0x1b, 0x2a, 0x4e)).corner_radius(6).inner_margin(egui::Margin::same(0)).shadow(egui::epaint::Shadow { offset: [0, 2], blur: 10, spread: 0, color: Color32::from_black_alpha(90) }).show(ui, |ui| {
-                ui.set_width(360.0);
-                let (r, _) = ui.allocate_exact_size(egui::vec2(360.0, 3.0), egui::Sense::hover());
-                ui.painter().rect_filled(r, 0.0, Color32::from_white_alpha(30));
+        let lebar = 292.0;
+        let on = Color32::from_rgb(0xee, 0xf2, 0xf8);
+        let ar = egui::Area::new(egui::Id::unique("dm-kartu")).order(egui::Order::Tooltip).anchor(egui::Align2::LEFT_BOTTOM, [10.0, -34.0]).interactable(true).show(ctx, |ui| {
+            egui::Frame::new().fill(Color32::from_rgba_unmultiplied(16, 24, 40, 150)).stroke(egui::Stroke::new(1.0, Color32::from_white_alpha(22))).corner_radius(7).inner_margin(egui::Margin::same(0)).show(ui, |ui| {
+                ui.set_width(lebar);
+                let (r, _) = ui.allocate_exact_size(egui::vec2(lebar, 2.0), egui::Sense::hover());
+                ui.painter().rect_filled(r, 0.0, Color32::from_white_alpha(18));
                 let mut rp = r;
-                rp.set_width(360.0 * (i + 1) as f32 / n.max(1) as f32);
-                ui.painter().rect_filled(rp, 0.0, tema::aksen());
-                egui::Frame::new().inner_margin(egui::Margin { left: 12, right: 12, top: 8, bottom: 8 }).show(ui, |ui| {
-                    let on = Color32::from_rgb(0xee, 0xf2, 0xf8);
+                rp.set_width(lebar * (i + 1) as f32 / n as f32);
+                ui.painter().rect_filled(rp, 0.0, tema::aksen().gamma_multiply(0.85));
+                egui::Frame::new().inner_margin(egui::Margin { left: 10, right: 10, top: 6, bottom: 6 }).show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(l.bab.to_uppercase()).size(10.5).color(on.gamma_multiply(0.7)));
+                        ui.label(RichText::new(bab.to_uppercase()).size(9.5).color(on.gamma_multiply(0.62)));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.label(RichText::new(format!("{} / {}", i + 1, n)).size(10.5).color(on.gamma_multiply(0.7)));
+                            ui.label(RichText::new(format!("{} / {}", i + 1, n)).size(9.5).color(on.gamma_multiply(0.62)));
                         });
                     });
-                    let jd = if self.dm.jeda { format!("{} · dijeda", l.jd) } else { l.jd.clone() };
-                    ui.label(RichText::new(jd).size(13.0).strong().color(on));
+                    let jd = if self.dm.jeda { format!("{jd} · dijeda") } else { jd.clone() };
+                    ui.label(RichText::new(jd).size(12.0).strong().color(on.gamma_multiply(0.96)));
                     if !kl.is_empty() {
-                        ui.add(egui::Label::new(RichText::new(kl).size(11.5).color(on.gamma_multiply(0.88))).wrap());
+                        ui.add(egui::Label::new(RichText::new(kl.as_str()).size(10.5).color(on.gamma_multiply(0.8))).wrap());
                     }
-                    ui.add_space(4.0);
-                    ui.separator();
+                    ui.add_space(3.0);
                     ui.horizontal(|ui| {
-                        let tb = |ui: &mut egui::Ui, t: &str, tip: &str| ui.add(egui::Button::new(RichText::new(t).size(11.5).color(on)).fill(Color32::TRANSPARENT).stroke(egui::Stroke::new(1.0, on.gamma_multiply(0.35)))).on_hover_text(tip).clicked();
-                        if tb(ui, if self.dm.jeda { "▶ Lanjut" } else { "Jeda" }, "Jeda / lanjutkan (Spasi)") {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        let tb = |ui: &mut egui::Ui, t: &str, tip: &str| ui.add(egui::Button::new(RichText::new(t).size(10.0).color(on.gamma_multiply(0.85))).fill(Color32::TRANSPARENT).stroke(egui::Stroke::new(1.0, on.gamma_multiply(0.22))).small()).on_hover_text(tip).clicked();
+                        if tb(ui, if self.dm.jeda { "▶" } else { "❚❚" }, "Jeda / lanjutkan (Spasi)") {
                             aksi = Some("jeda");
                         }
-                        if tb(ui, "» Lompat", "Selesaikan langkah ini sekarang") {
+                        if tb(ui, "»", "Lompat ke langkah berikutnya") {
                             aksi = Some("lompat");
                         }
-                        if tb(ui, "■ Stop", "Hentikan demo (Esc); data tetap terbuka") {
+                        if tb(ui, "■", "Hentikan demo (Esc); data tetap terbuka") {
                             aksi = Some("stop");
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            for (v, t) in [(2.0, "2×"), (1.0, "1×"), (0.5, "0,5×")] {
+                            for (v, t) in [(2.0, "2×"), (1.0, "1×"), (0.5, "½×")] {
                                 let pilih = (self.dm.spd - v).abs() < 1e-9;
-                                let b = egui::Button::new(RichText::new(t).size(11.5).color(if pilih { Color32::WHITE } else { on })).fill(if pilih { tema::aksen() } else { Color32::TRANSPARENT });
+                                let b = egui::Button::new(RichText::new(t).size(10.0).color(if pilih { Color32::WHITE } else { on.gamma_multiply(0.7) })).fill(if pilih { tema::aksen().gamma_multiply(0.8) } else { Color32::TRANSPARENT }).small();
                                 if ui.add(b).on_hover_text("Kecepatan putar demo").clicked() {
                                     self.dm.spd = v;
                                 }
@@ -541,6 +613,9 @@ impl App {
                 });
             });
         });
+        if let Some(ns) = self.dm.naskah.as_mut() {
+            ns.kartu_r = Some(ar.response.rect);
+        }
         if ctx.input(|i| i.key_pressed(egui::Key::Space)) {
             aksi = Some("jeda");
         }
@@ -552,6 +627,9 @@ impl App {
             }
             Some("stop") => self.demo_henti(false),
             _ => {}
+        }
+        if self.dm.naskah.is_some() && !self.dm.jeda {
+            self.kursor_gambar(ctx);
         }
     }
 }

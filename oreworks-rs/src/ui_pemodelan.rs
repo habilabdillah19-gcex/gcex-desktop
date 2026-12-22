@@ -65,6 +65,9 @@ pub struct StateMs {
     pub awal_sig: Option<String>,
     /// posisi Intip 3D yang diseret: geser dari pojok kiri bawah kanvas
     pub pip_geser: Option<egui::Vec2>,
+    /// rect kanvas Studio & Intip 3D + kepalanya (bingkai lalu; kursor demo menghindari klik di Intip 3D)
+    pub r_cv: Option<egui::Rect>,
+    pub r_pip: Option<egui::Rect>,
     /// offset Intip 3D saat seret dimulai
     pub pip_mulai: Option<egui::Vec2>,
     /// panel "☰ Lapisan" di Studio

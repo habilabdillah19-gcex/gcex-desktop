@@ -19,11 +19,12 @@ impl App {
         self.path = None;
         self.pasang_project(p);
         self.pesan = "Project baru · impor permukaan lewat menu Permukaan".into();
+        self.status = "Siap".into();
     }
 
     pub(crate) fn dialog_impor_permukaan(&mut self, pit: bool, ctx: &egui::Context) {
         // OW_UJI_IMPOR: daftar berkas (dipisah ';') tanpa dialog (hanya untuk uji GUI otomatis)
-        let uji = std::env::var("OW_UJI_IMPOR").ok().map(|v| v.split(';').map(PathBuf::from).collect::<Vec<_>>());
+        let uji = std::env::var("OW_UJI_IMPOR").ok().filter(|v| !v.is_empty()).map(|v| v.split(';').map(PathBuf::from).collect::<Vec<_>>()).or_else(|| crate::ui_kursor::berkas_demo().map(|p| vec![p]));
         let Some(fs) = uji.or_else(|| rfd::FileDialog::new()
             .set_title(if pit { "Impor desain pit" } else { "Impor topografi" })
             .add_filter("String / DXF", &["str", "dxf", "txt"])

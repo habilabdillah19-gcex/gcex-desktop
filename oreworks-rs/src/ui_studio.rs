@@ -315,6 +315,8 @@ impl App {
             }
         }
         // ---- kanvas
+        self.ms.r_cv = Some(r_cv);
+        self.ms.r_pip = None;
         self.kanvas_penampang(ui, r_cv);
         self.st_lapisan(ui, r_cv);
         // Intip 3D
@@ -337,6 +339,7 @@ impl App {
                 }
                 (r3, Rect::from_min_size(r3.min - egui::vec2(0.0, 26.0), egui::vec2(w, 26.0)))
             };
+            self.ms.r_pip = Some(r3.union(hd));
             self.tampilan_3d(ui, frame, r3);
             // legenda 3D tidak menutupi Studio
             self.rect_vp = Rect::NOTHING;

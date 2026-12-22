@@ -657,6 +657,10 @@ pub(crate) fn terjemah(s: &str) -> Option<String> {
     TERJEMAH.read().ok().and_then(|f| *f).and_then(|f| f(s))
 }
 
+/// **Patch Ore Works**: kait pencatat widget untuk kursor demo (`oreworks-rs/src/ui_kursor.rs`). Bila dipasang,
+/// dipanggil dari [`Response::widget_info`] untuk setiap widget yang digambar: (rect interaksi terpotong, lapisan, info).
+pub static CATAT_WIDGET: std::sync::RwLock<Option<fn(Rect, LayerId, &WidgetInfo)>> = std::sync::RwLock::new(None);
+
 /// The old name for the type of a widget, now expressed as an [`accesskit::Role`].
 ///
 /// Most variants kept their name, so e.g. `WidgetType::Button` still resolves,
