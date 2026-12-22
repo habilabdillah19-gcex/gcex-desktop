@@ -221,6 +221,7 @@ impl App {
             (self.on_(Kunci::Wireframe(i)), w.dihapus, w.ganti, &w.dom, w.use_dom, &w.nm, w.v.len()).hash(&mut h);
         }
         let a = &self.an;
+        self.ue_el().hash(&mut h);
         (a.az.to_bits(), a.hanya_gc, a.jgeo, &a.jgcol, &a.jgig, a.jgap.to_bits(), a.jgt.to_bits(), p.dataset.len()).hash(&mut h);
         (a.ut.az.to_bits(), a.ut.dip.to_bits(), a.ut.rlt.to_bits(), a.ut.bw.to_bits(), a.ut.mn, &a.ut.stat).hash(&mut h);
         p.dataset.iter().map(|d| d.versi).sum::<u64>().hash(&mut h);
@@ -235,13 +236,20 @@ impl App {
         }
         self.an.sig = s;
         self.an.paksa = false;
+        let um = self.ue_peta();
         let Some(p) = &self.proj else {
             self.an.ic.clear();
             self.an.og = HasilOg::default();
             return;
         };
         let dson = |i: usize| self.on_(Kunci::Dataset(i));
-        let hs: Vec<an::LubangA> = oreworks::ekspor::lubang_aktif(p, &dson).iter().map(|(h, _)| an::LubangA::dari(h, h.au.clone())).collect();
+        let la = oreworks::ekspor::lubang_aktif(p, &dson);
+        let hs: Vec<an::LubangA> = la.iter().map(|(h, _)| an::LubangA::dari(h, h.au.clone())).collect();
+        // ogCalc & envRun memakai unsur aktif (`UEV`); pertemuan vein & lainnya tetap Au
+        let hs_ue: Vec<an::LubangA> = match &um {
+            None => hs.clone(),
+            Some(m) => la.iter().map(|(h, _)| an::LubangA::dari(h, m.get(&h.id).cloned().unwrap_or_else(|| vec![f64::NAN; h.au.len()]))).collect(),
+        };
         let wf: Vec<an::WfDom> = p
             .wireframe
             .iter()
@@ -264,7 +272,7 @@ impl App {
             let ada = |id: &str| hs.iter().any(|h| h.id == id);
             ng = an::icp_geo(&mut ic, &ada, &geo, &self.an.jgig);
         }
-        let og = an::og_calc(&hs, &ic, p.origin, self.an.az, if self.an.jgap > 0.0 { self.an.jgap } else { 3.0 }, self.an.hanya_gc);
+        let og = an::og_calc(&hs_ue, &ic, p.origin, self.an.az, if self.an.jgap > 0.0 { self.an.jgap } else { 3.0 }, self.an.hanya_gc);
         // `anRun`: pertemuan vein + zona belum teruji (semua lubang aktif)
         let gap = if self.an.jgap > 0.0 { self.an.jgap } else { 3.0 };
         let jn = an::jun(&hs, &ic, gap, self.an.jgt);
@@ -288,7 +296,7 @@ impl App {
         let l0 = self.an.lapis.clone();
         self.an.lapis = std::sync::Arc::new(an::Lapis { jun: jn, ut: (up, ui_), sig: self.an.versi, env: l0.env.clone(), sig_env: l0.sig_env, op_env: self.an.op_env, ..(*l0).clone() });
         self.an.sig_env = 0;
-        self.an_env_jika_perlu(&hs, &ic);
+        self.an_env_jika_perlu(&hs_ue, &ic);
         self.an.n_lubang = hs.len();
         self.an.pv_els.clear();
         self.an.n_wf = wf.len();
@@ -308,6 +316,9 @@ impl App {
         }
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
+        let sk = self.ue_skala();
+        let a = &mut self.an;
+        (sk.0.to_bits(), sk.1.to_bits()).hash(&mut h);
         (a.versi, a.env.gt.to_bits(), a.env.grid.to_bits(), a.env.jangkau.to_bits(), a.env.min.to_bits()).hash(&mut h);
         let s = h.finish() | 1;
         if !a.paksa_env && (s == a.sig_env || (!a.env_auto && a.sig_env != 0)) {
@@ -318,14 +329,15 @@ impl App {
         let e = an::env_run(hs, ic, &a.env);
         a.env_ket = if e.is_empty() { "tidak ada domain dengan cukup intercept".into() } else { e.iter().map(|x| format!("{} {}", x.dom, x.n)).collect::<Vec<_>>().join(", ") + " intercept" };
         let l0 = a.lapis.clone();
-        a.lapis = std::sync::Arc::new(an::Lapis { jun: l0.jun.clone(), ut: l0.ut.clone(), sig: l0.sig, env: std::sync::Arc::new(e), sig_env: s, op_env: a.op_env, ..(*l0).clone() });
+        a.lapis = std::sync::Arc::new(an::Lapis { jun: l0.jun.clone(), ut: l0.ut.clone(), sig: l0.sig, env: std::sync::Arc::new(e), sig_env: s, op_env: a.op_env, env_skala: Some((sk.0, sk.1)), ..(*l0).clone() });
     }
 
     /// envelope dihitung ulang (tombol / parameter berubah) tanpa menghitung ulang intercept
     fn an_env_ulang(&mut self) {
+        let um = self.ue_peta();
         let Some(p) = &self.proj else { return };
         let dson = |i: usize| self.on_(Kunci::Dataset(i));
-        let hs: Vec<an::LubangA> = oreworks::ekspor::lubang_aktif(p, &dson).iter().map(|(h, _)| an::LubangA::dari(h, h.au.clone())).collect();
+        let hs: Vec<an::LubangA> = oreworks::ekspor::lubang_aktif(p, &dson).iter().map(|(h, _)| an::LubangA::dari(h, crate::ui_unsur::nilai(&um, h))).collect();
         let ic = self.an.ic.clone();
         self.an_env_jika_perlu(&hs, &ic);
     }
@@ -456,6 +468,10 @@ impl App {
             .unwrap_or_default();
         let origin = self.proj.as_ref().map(|p| p.origin).unwrap_or_default();
         egui::Window::new("Analisis").open(&mut buka).resizable(true).max_width((ctx.content_rect().width() - 40.0).clamp(600.0, 1300.0)).default_width(860.0).default_height(560.0).show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Unsur aktif").small().color(crate::tema::REDUP));
+                self.ue_combo(ui, "uel2");
+            });
             let a = &mut self.an;
             ui.horizontal_wrapped(|ui| {
                 for (t, nm) in [(Tab::Gd, "Dashboard geokimia"), (Tab::Dom, "Domain"), (Tab::Sum, "Ringkasan"), (Tab::Ls, "Long section"), (Tab::Pr, "Profil strike"), (Tab::Jn, "Pertemuan vein"), (Tab::Pv, "Profil vertikal"), (Tab::Env, "Envelope"), (Tab::Ut, "Belum teruji")] {
@@ -639,7 +655,7 @@ fn tabel_ringkasan(ui: &mut egui::Ui, a: &StateAnalisis) {
     let rows = an::ringkasan(&a.og, a.cut);
     egui::ScrollArea::both().id_salt("sum_t").show(ui, |ui| {
         egui::Grid::new("tsum").striped(true).num_columns(10).spacing([14.0, 4.0]).show(ui, |ui| {
-            for h in ["Domain", "Intercept", "Lubang", "Tebal sebenarnya med (m)", "Au med (g/t)", "GT med (g/t·m)", &format!("% GT ≥ {}", ogf(a.cut, 2)), "RL min", "RL maks", "Panjang strike (m)"] {
+            for h in ["Domain", "Intercept", "Lubang", "Tebal sebenarnya med (m)", &crate::ui_unsur::gt(&format!("{} med", crate::ui_unsur::uns())), &format!("GT med ({})", crate::ui_unsur::gtu()), &format!("% GT ≥ {}", ogf(a.cut, 2)), "RL min", "RL maks", "Panjang strike (m)"] {
                 ui.label(RichText::new(h).strong());
             }
             ui.end_row();
@@ -686,9 +702,9 @@ fn grafik_ls(p: &egui::Painter, r: Rect, a: &StateAnalisis, pts: &mut Pts) {
         let rad = 3.0 + (q.tt / tm * 9.0).min(9.0) as f32;
         let c = Pos2::new(x(q.s), y(q.z));
         p.circle(c, rad, rgb(oreworks::warna::col_r(q.gt, 0.2, 8.0)), Stroke::new(if q.src == "GC" { 0.7 } else { 1.6 }, if q.gt >= a.cut { Color32::from_gray(0x22) } else { Color32::from_gray(0xbb) }));
-        pts.push((c, rad, format!("{} · {}\n{}–{} m · tebal {} m\nAu {} · GT {} · RL {}", q.id, q.d, ogf(q.f, 1), ogf(q.t, 1), ogf(q.tt, 2), ogf(q.au, 2), ogf(q.gt, 2), ogf(q.z, 0))));
+        pts.push((c, rad, format!("{} · {}\n{}–{} m · tebal {} m\n{} {} · GT {} · RL {}", q.id, q.d, ogf(q.f, 1), ogf(q.t, 1), ogf(q.tt, 2), crate::ui_unsur::uns(), ogf(q.au, 2), ogf(q.gt, 2), ogf(q.z, 0))));
     }
-    teks(p, Pos2::new(b.left() + 6.0, b.top() + 14.0), "Warna = GT g/t·m (log 0,2 → 8) · ukuran ∝ tebal sebenarnya · garis tebal = lubang eksplorasi", NAVY);
+    teks(p, Pos2::new(b.left() + 6.0, b.top() + 14.0), &format!("Warna = GT {} (log 0,2 → 8) · ukuran ∝ tebal sebenarnya · garis tebal = lubang eksplorasi", crate::ui_unsur::gtu()), NAVY);
 }
 
 fn garis(p: &egui::Painter, v: Vec<Pos2>, s: Stroke, putus: bool) {
@@ -713,14 +729,14 @@ fn grafik_pr(p: &egui::Painter, r: Rect, a: &StateAnalisis, pts: &mut Pts) {
     let b2 = Rect::from_min_size(Pos2::new(b1.left(), b1.bottom() + 30.0), egui::vec2(b1.width(), h));
     let gm = rr.iter().map(|q| q[2]).fold(0.1, f64::max) * 1.1;
     let tmx = rr.iter().map(|q| q[3]).fold(0.5, f64::max) * 1.1;
-    let (x, y) = sumbu(p, b1, xr, [0.0, gm], "", "GT med (g/t·m)");
+    let (x, y) = sumbu(p, b1, xr, [0.0, gm], "", &format!("GT med ({})", crate::ui_unsur::gtu()));
     let or = Color32::from_rgb(0xc2, 0x54, 0x0a);
     let bl = Color32::from_rgb(0x1f, 0x77, 0xb4);
     garis(p, rr.iter().map(|q| Pos2::new(x(q[0]), y(q[2]))).collect(), Stroke::new(2.0, or), false);
     for q in &rr {
         let c = Pos2::new(x(q[0]), y(q[2]));
         p.circle_filled(c, 3.0, or);
-        pts.push((c, 5.0, format!("Bin {} m · {} intercept\nGT med {} · tebal {} m · Au {}\nRL {}–{}", ogf(q[0], 0), q[1], ogf(q[2], 2), ogf(q[3], 2), ogf(q[4], 2), ogf(q[5], 0), ogf(q[6], 0))));
+        pts.push((c, 5.0, format!("Bin {} m · {} intercept\nGT med {} · tebal {} m · {} {}\nRL {}–{}", ogf(q[0], 0), q[1], ogf(q[2], 2), ogf(q[3], 2), crate::ui_unsur::uns(), ogf(q[4], 2), ogf(q[5], 0), ogf(q[6], 0))));
     }
     let yt = |v: f64| b1.bottom() - (v / tmx) as f32 * b1.height();
     garis(p, rr.iter().map(|q| Pos2::new(x(q[0]), yt(q[3]))).collect(), Stroke::new(1.0, bl), true);
@@ -750,7 +766,7 @@ fn grafik_jn(p: &egui::Painter, r: Rect, a: &StateAnalisis) {
     let mg: Vec<_> = zs.iter().filter(|z| z.nd >= 2).collect();
     let sg: Vec<_> = zs.iter().filter(|z| z.nd < 2).collect();
     let bw2 = (r.width() - 120.0) / 3.0;
-    let ss: [(&str, fn(&an::Zona) -> f64); 3] = [("GT (g/t·m)", |z| z.gt), ("Tebal sepanjang lubang (m)", |z| z.l), ("Au tertimbang (g/t)", |z| z.au)];
+    let ss: [(&str, fn(&an::Zona) -> f64); 3] = [("GT", |z| z.gt), ("Tebal sepanjang lubang (m)", |z| z.l), ("tertimbang", |z| z.au)];
     for (i, (nm, f)) in ss.iter().enumerate() {
         let va = an::med(&mg.iter().map(|z| f(z)).collect::<Vec<_>>());
         let vb = an::med(&sg.iter().map(|z| f(z)).collect::<Vec<_>>());
@@ -765,6 +781,11 @@ fn grafik_jn(p: &egui::Painter, r: Rect, a: &StateAnalisis) {
             p.text(Pos2::new(bx, b3.bottom() - h - 4.0), egui::Align2::LEFT_BOTTOM, ogf(v, 2), egui::FontId::proportional(11.0), Color32::from_gray(0x22));
             p.text(Pos2::new(bx, b3.bottom() + 2.0), egui::Align2::LEFT_TOP, l, egui::FontId::proportional(10.0), Color32::from_gray(0x22));
         }
+        let nm = match *nm {
+            "GT" => format!("GT ({})", crate::ui_unsur::gtu()),
+            "tertimbang" => crate::ui_unsur::gt(&format!("{} tertimbang", crate::ui_unsur::uns())),
+            x => x.to_string(),
+        };
         teks(p, Pos2::new(b3.left(), b3.top() - 6.0), &format!("{nm} · median"), NAVY);
     }
     let r1 = an::med(&mg.iter().map(|z| z.gt).collect::<Vec<_>>()) / an::med(&sg.iter().map(|z| z.gt).collect::<Vec<_>>());
@@ -773,11 +794,12 @@ fn grafik_jn(p: &egui::Painter, r: Rect, a: &StateAnalisis) {
         p,
         Pos2::new(r.left() + 60.0, r.bottom() - 10.0),
         &format!(
-            "Zona: {} · pertemuan ≥ 2 vein: {} ({}%) · rasio GT {}× · rasio Au {}× · jarak gabung {} m",
+            "Zona: {} · pertemuan ≥ 2 vein: {} ({}%) · rasio GT {}× · rasio {} {}× · jarak gabung {} m",
             zs.len(),
             mg.len(),
             ogf(mg.len() as f64 / zs.len().max(1) as f64 * 100.0, 0),
             ogf(r1, 2),
+            crate::ui_unsur::uns(),
             ogf(r2, 2),
             ogf(a.jgap, 2)
         ),
@@ -919,7 +941,7 @@ fn panel_env(ui: &mut egui::Ui, a: &mut StateAnalisis, origin: [f64; 3]) {
     ui.separator();
     let rows = an::tabel_env(&a.lapis.env, origin);
     egui::Grid::new("tenv").striped(true).num_columns(8).spacing([14.0, 4.0]).show(ui, |ui| {
-        for h in ["Domain", "Titik lembar", "Segitiga", "Au min", "Au median", "Au maks", "RL min", "RL maks"] {
+        for h in ["Domain".to_string(), "Titik lembar".into(), "Segitiga".into(), format!("{} min", crate::ui_unsur::uns()), format!("{} median", crate::ui_unsur::uns()), format!("{} maks", crate::ui_unsur::uns()), "RL min".into(), "RL maks".into()] {
             ui.label(RichText::new(h).strong());
         }
         ui.end_row();

@@ -250,6 +250,8 @@ pub struct SaringSegmen<'a> {
     pub kadar: Option<(f64, f64, bool)>,
     /// filter posisi (`passPos` di titik tengah segmen, mode gabungan `gfPrep`): (uji(lubang, segmen), abu-abu)
     pub pos: Option<(&'a dyn Fn(&crate::model::Lubang, usize) -> bool, bool)>,
+    /// unsur aktif selain Au: (nilai per segmen per Hole_ID, lo, hi) untuk warna (`UEV` / `UCL`)
+    pub ue: Option<(&'a std::collections::HashMap<String, Vec<f64>>, f64, f64)>,
 }
 
 pub fn mesh_dataset(d: &Dataset, g: GayaBor, kp: &SetKampanye, kp_on: &[bool], saring: &dyn Fn(&crate::model::Lubang) -> bool, sg: &SaringSegmen) -> MeshBor {
@@ -283,7 +285,19 @@ pub fn mesh_dataset(d: &Dataset, g: GayaBor, kp: &SetKampanye, kp_on: &[bool], s
                 }
             }
             let au = h.au.get(k).copied().unwrap_or(f64::NAN);
-            let mut c = warna_segmen(au, &h.src);
+            let mut c = match sg.ue {
+                None => warna_segmen(au, &h.src),
+                Some((m, lo, hi)) => {
+                    let v = m.get(&h.id).and_then(|a| a.get(k)).copied().unwrap_or(f64::NAN);
+                    if v >= lo {
+                        crate::warna::col_r(v, lo, hi)
+                    } else if h.src == "GC" {
+                        [0.72, 0.72, 0.72]
+                    } else {
+                        [0.15, 0.15, 0.15]
+                    }
+                }
+            };
             let lolos_kadar = sg.kadar.is_none_or(|(lo, hi, _)| au >= lo && au <= hi);
             let lolos = lolos_kadar && sg.pos.is_none_or(|(f, _)| f(h, k));
             if !lolos {

@@ -6,7 +6,7 @@ use crate::{bulat_skala, fmt_angka, App, Kunci, TabVp};
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Stroke};
 use eframe::egui_wgpu::wgpu;
 use oreworks::lapangan::fmk;
-use oreworks::warna::{col_r, AU_HI, AU_LO};
+use oreworks::warna::col_r;
 
 fn c32(c: [u8; 3]) -> Color32 {
     Color32::from_rgb(c[0], c[1], c[2])
@@ -458,14 +458,15 @@ impl App {
                 let lap = &pr.lap;
                 let bor = self.lp("bor") && pr.dataset.iter().enumerate().any(|(i, d)| !d.pemetaan && self.on_(Kunci::Dataset(i)));
                 if bor {
-                    sub(ui, "Lubang bor · Au (g/t)");
+                    let (lo, hi, cut) = self.ue_skala();
+                    sub(ui, &format!("Lubang bor · {}", self.ue_nama_satuan()));
                     let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 12.0), egui::Sense::hover());
                     let mut m = egui::Mesh::default();
                     let n = 32;
                     for i in 0..=n {
                         let t = i as f64 / n as f64;
-                        let v = AU_LO * (AU_HI / AU_LO).powf(t);
-                        let c = cf(col_r(v, AU_LO, AU_HI));
+                        let v = lo * (hi / lo).powf(t);
+                        let c = cf(col_r(v, lo, hi));
                         let x = r.left() + r.width() * t as f32;
                         m.colored_vertex(egui::pos2(x, r.top()), c);
                         m.colored_vertex(egui::pos2(x, r.bottom()), c);
@@ -477,12 +478,17 @@ impl App {
                     }
                     ui.painter().add(m);
                     let (rt, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 12.0), egui::Sense::hover());
-                    for (v, t) in [(AU_LO, "≤0,1"), (0.548, "0,548"), (1.28, "1,28"), (AU_HI, "≥3")] {
-                        let f = ((v / AU_LO).ln() / (AU_HI / AU_LO).ln()) as f32;
+                    let g = (lo * hi).sqrt();
+                    let fm = oreworks::unsur::fmt;
+                    let t3 = if cut > g { cut } else { (g * hi).sqrt() };
+                    // 4 tik rata kiri–kanan (`.tk` flex space-between di HTML)
+                    for (i, t) in [format!("≤{}", fm(lo)), fm(g), fm(t3), format!("≥{}", fm(hi))].into_iter().enumerate() {
+                        let f = i as f32 / 3.0;
                         let al = if f <= 0.0 { egui::Align2::LEFT_TOP } else if f >= 1.0 { egui::Align2::RIGHT_TOP } else { egui::Align2::CENTER_TOP };
                         ui.painter().text(egui::pos2(rt.left() + rt.width() * f, rt.top()), al, t, egui::FontId::proportional(10.5), tema::TEKS);
                     }
-                    swatch(ui, Color32::from_rgb(158, 158, 158), "GC < 0,1 / tanpa assay");
+                    swatch(ui, Color32::from_rgb(184, 184, 184), &format!("GC < {} / tanpa assay", fm(lo)));
+                    swatch(ui, Color32::from_rgb(38, 38, 38), &format!("Eksplorasi < {} / tanpa assay", fm(lo)));
                     let kp = &lap.kampanye;
                     sub(ui, &kp.judul_warna());
                     if kp.cw_m != "kp" {

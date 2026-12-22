@@ -114,7 +114,7 @@ impl App {
                 let o = p.origin;
                 kv(ui, "Nama", &p.nama);
                 kv(ui, "Aplikasi", p.aplikasi.trim());
-                kv(ui, "Unsur aktif", "Au (g/t)");
+                kv(ui, "Unsur aktif", &self.ue_nama_satuan());
                 kv(ui, "Titik acuan lokal", &format!("E {} · N {} · RL {}", fmt_angka(o[0], 0), fmt_angka(o[1], 0), fmt_angka(o[2], 0)));
                 if !p.dibuat.is_empty() {
                     kv(ui, "Dibuat", &p.dibuat);

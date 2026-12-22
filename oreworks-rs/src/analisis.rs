@@ -693,6 +693,8 @@ pub struct Lapis {
     pub op_p: crate::potensi::ParamOp,
     pub op_plan: Vec<bool>,
     pub sig_op: u64,
+    /// skala warna envelope (`UCL` lo, hi) — unsur aktif
+    pub env_skala: Option<(f64, f64)>,
 }
 
 /// `oxSurf`: titik (7 px) + permukaan Delaunay (sisi ≤ 3 × median sisi), opasitas 0,5
@@ -1102,7 +1104,8 @@ pub fn mesh_env(l: &Lapis) -> Vec<crate::scene::MeshCpu> {
         .map(|e| {
             let mut m = MeshCpu::baru(Topologi::Segitiga, l.op_env < 1.0);
             for (k, a) in e.au.iter().enumerate() {
-                let c = crate::warna::col_r(a.max(0.1), 0.1, 3.0);
+                let (lo, hi) = l.env_skala.unwrap_or((0.1, 3.0));
+                let c = crate::warna::col_r(a.max(lo), lo, hi);
                 m.v.push(Vertex { pos: [(e.p[k * 3] / 10.0) as f32, (e.p[k * 3 + 1] / 10.0) as f32, (e.p[k * 3 + 2] / 10.0) as f32], col: [c[0], c[1], c[2], l.op_env] });
             }
             m.i = e.t.clone();

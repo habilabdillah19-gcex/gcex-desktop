@@ -240,6 +240,8 @@ pub struct Tampil<'a> {
     pub permukaan: Vec<(usize, std::sync::Arc<Tin>)>,
     pub wireframe: Vec<usize>,
     pub struktur: Vec<usize>,
+    /// unsur aktif selain Au: nilai per segmen per Hole_ID (`UEV`)
+    pub ue: Option<std::sync::Arc<std::collections::HashMap<String, Vec<f64>>>>,
 }
 
 /// `scCollect`
@@ -275,7 +277,11 @@ pub fn kumpul(p: &Project, q: &Sayatan, tp: &Tampil) -> Kumpulan {
             for (s, w) in h.p.windows(2).enumerate() {
                 let a = [w[0][0] + o[0], w[0][1] + o[1], w[0][2] + o[2]];
                 let b = [w[1][0] + o[0], w[1][1] + o[1], w[1][2] + o[2]];
-                let au = h.au.get(s).copied().unwrap_or(f64::NAN);
+                let au = match &tp.ue {
+                    None => h.au.get(s).copied(),
+                    Some(m) => m.get(&h.id).and_then(|v| v.get(s)).copied(),
+                }
+                .unwrap_or(f64::NAN);
                 if q.dist((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, (a[2] + b[2]) / 2.0).abs() <= q.t {
                     if dalam.insert(h.id.as_str()) {
                         k.slab.push(h.id.clone());

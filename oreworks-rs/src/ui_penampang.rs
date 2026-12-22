@@ -4,7 +4,7 @@ use crate::tema;
 use crate::{fmt_angka, App, Kunci};
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Stroke};
 use oreworks::penampang::{arah_nama, grid_nice, kumpul, Kumpulan, Mode, Sayatan, Tampil};
-use oreworks::warna::{col_r, AU_LO};
+use oreworks::warna::col_r;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
@@ -41,9 +41,9 @@ fn c32(c: [u8; 3]) -> Color32 {
     Color32::from_rgb(c[0], c[1], c[2])
 }
 
-fn warna_seg(au: f64, gc: bool) -> Color32 {
-    if au >= AU_LO {
-        let c = col_r(au, AU_LO, oreworks::warna::AU_HI);
+fn warna_seg(au: f64, gc: bool, (lo, hi): (f64, f64)) -> Color32 {
+    if au >= lo {
+        let c = col_r(au, lo, hi);
         Color32::from_rgb((c[0] * 255.0) as u8, (c[1] * 255.0) as u8, (c[2] * 255.0) as u8)
     } else if gc {
         Color32::from_rgb(0xb8, 0xb8, 0xb8)
@@ -80,6 +80,7 @@ impl App {
     fn sig_penampang(&self) -> u64 {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         format!("{:?}", self.pn.q).hash(&mut h);
+        self.ue_sig().hash(&mut h);
         let mut on: Vec<(String, bool)> = self.on.iter().map(|(k, v)| (format!("{k:?}"), *v)).collect();
         on.sort();
         on.hash(&mut h);
@@ -94,6 +95,7 @@ impl App {
     }
 
     fn kumpulan(&mut self) -> Option<Arc<Kumpulan>> {
+        let _ = self.ue_peta();
         let p = self.proj.clone()?;
         let sig = self.sig_penampang();
         if let Some((s, k)) = &self.pn.cache {
@@ -120,6 +122,7 @@ impl App {
                 .collect(),
             wireframe: (0..p.wireframe.len()).filter(|i| self.tampil(Kunci::Wireframe(*i))).collect(),
             struktur: (0..p.lap.struktur.len()).filter(|i| self.tampil(Kunci::Struktur(*i))).collect(),
+            ue: self.ue_tersimpan().map(|u| u.1),
         };
         let k = Arc::new(kumpul(&p, &self.pn.q, &tp));
         self.pn.cache = Some((sig, k.clone()));
@@ -230,6 +233,7 @@ impl App {
 
     /// Tab Penampang / Peta level (atau separuh kanan pada mode Belah)
     pub(crate) fn kanvas_penampang(&mut self, ui: &mut egui::Ui, rect: Rect) {
+        let sk = { let s = self.ue_skala(); (s.0, s.1) };
         let (r_bar, rect) = rect.split_top_bottom_at_y(rect.top() + 30.0);
         ui.painter().rect_filled(r_bar, 0.0, tema::PANEL);
         ui.painter().line_segment([r_bar.left_bottom(), r_bar.right_bottom()], Stroke::new(1.0, tema::GARIS));
@@ -396,7 +400,7 @@ impl App {
         }
         // lubang bor
         for (a, b, au, gc) in &g.segs {
-            p.line_segment([pt(*a), pt(*b)], Stroke::new(if *gc { 2.4 } else { 3.0 }, warna_seg(*au, *gc)));
+            p.line_segment([pt(*a), pt(*b)], Stroke::new(if *gc { 2.4 } else { 3.0 }, warna_seg(*au, *gc, sk)));
         }
         // komposit: interval ore (jingga tebal) / waste (abu tipis) digeser 8 px di samping jejak lubang (`KM.seksi`)
         if let (true, Some(s), Some(pj)) = (self.km.show, self.km.aktif(), self.proj.clone()) {

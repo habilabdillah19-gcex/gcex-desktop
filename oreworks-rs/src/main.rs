@@ -8,6 +8,7 @@ mod ui_geokimia;
 mod ui_interpretasi;
 mod ui_potensi;
 mod ui_peta_level;
+mod ui_unsur;
 mod ui_atas;
 mod ui_bor;
 mod ui_gabung;
@@ -182,6 +183,8 @@ struct Konteks {
     gis_pudar: bool,
     /// lapisan 3D Analisis (`AN`)
     an: Arc<oreworks::analisis::Lapis>,
+    /// unsur aktif: (nama, nilai per segmen, lo, hi); None = Au
+    ue: Option<(String, ui_unsur::PetaUnsur, f64, f64)>,
 }
 
 pub struct App {
@@ -266,6 +269,8 @@ pub struct App {
     georef: ui_georef::StateGeoref,
     /// jendela Analisis (`#ogw`)
     an: ui_analisis::StateAnalisis,
+    /// unsur aktif (warna lubang, penampang, peta level, long section, envelope)
+    ue: ui_unsur::StateUnsur,
     gis: ui_gis::StateGis,
     /// komposit sampel (`KM`) dan panelnya
     km: oreworks::komposit::Komposit,
@@ -349,6 +354,7 @@ impl App {
             gis: Default::default(),
             georef: Default::default(),
             an: Default::default(),
+            ue: ui_unsur::StateUnsur::baru(),
             km: Default::default(),
             kmt: Default::default(),
         };
@@ -498,7 +504,7 @@ impl App {
             Some(p) => (0..p.permukaan.len()).filter(|&i| self.on_(Kunci::Permukaan(i))).collect(),
             None => Vec::new(),
         };
-        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone(), f2: self.f2.clone(), ds_on: self.proj.as_ref().map(|p| (0..p.dataset.len()).map(|i| self.on_(Kunci::Dataset(i))).collect()).unwrap_or_default(), km: self.km.aktif().filter(|_| self.km.show).map(|s| Arc::new(s.clone())), stp: self.st.gaya.clone(), st_lab: self.st.lab, fm_gaya: self.fm.gaya.clone(), gis_pudar: self.gis.pudar, an: self.an.lapis.clone() }
+        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone(), f2: self.f2.clone(), ds_on: self.proj.as_ref().map(|p| (0..p.dataset.len()).map(|i| self.on_(Kunci::Dataset(i))).collect()).unwrap_or_default(), km: self.km.aktif().filter(|_| self.km.show).map(|s| Arc::new(s.clone())), stp: self.st.gaya.clone(), st_lab: self.st.lab, fm_gaya: self.fm.gaya.clone(), gis_pudar: self.gis.pudar, an: self.an.lapis.clone(), ue: self.ue_tersimpan() }
     }
 
     /// tanda tangan masukan bangunan: bila berubah, objek dibangun ulang
@@ -510,6 +516,7 @@ impl App {
                 (kx.gc, kx.pdh, kx.gaya.r_lubang.to_bits(), kx.gaya.r_collar.to_bits()).hash(&mut h);
                 (kx.gaya.garis, kx.gaya.collar_titik, kx.gaya.trj, kx.gaya.col, kx.gaya.label).hash(&mut h);
                 kx.fl.hash(&mut h);
+                kx.ue.as_ref().map(|u| (&u.0, Arc::as_ptr(&u.1) as usize, u.2.to_bits(), u.3.to_bits())).hash(&mut h);
                 // kampanye (tambah / hapus / gabung / beku) dan warna collar mengubah keanggotaan & warna
                 let kp = &p.lap.kampanye;
                 for c in &kp.list {
@@ -578,6 +585,7 @@ impl App {
 
     /// Bangun objek yang tampil tetapi belum (atau perlu ulang) dibangun — di thread latar.
     fn jadwalkan(&mut self, ctx: &egui::Context) {
+        let _ = self.ue_peta();
         let (Some(p), Some(cache)) = (self.proj.clone(), self.cache.clone()) else { return };
         let kx = self.konteks();
         let kunci: Vec<Kunci> = self.on.keys().copied().filter(|k| self.tampil(*k)).collect();
@@ -851,6 +859,7 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
                 di_atas: (!dr.topo.is_empty()).then_some(&atas as &dyn Fn([f64; 3]) -> f64),
                 kadar: kx.fl.rentang_kadar().map(|(a, b)| (a, b, kx.fl.abu)),
                 pos: None,
+                ue: kx.ue.as_ref().map(|u| (&*u.1, u.2, u.3)),
             };
             // filter posisi (geologi / pit / poligon) di titik tengah tiap segmen
             let ga: std::collections::HashMap<&str, &Vec<oreworks::model::Iv>> = if kx.f2.gc.is_empty() {

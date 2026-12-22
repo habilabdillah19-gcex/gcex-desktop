@@ -1115,12 +1115,46 @@ fn js_round(v: f64) -> f64 {
     (v + 0.5).floor()
 }
 
+/// `format!("{:.*e}", p - 1, v)` tetapi seri tepat (…5000) dibulatkan menjauhi nol seperti JS
+/// (spesifikasi `toPrecision`: "bila ada dua n, pilih n yang lebih besar"); Rust membulatkan seri ke genap.
+fn js_bulat_e(v: f64, p: usize) -> String {
+    let s = format!("{:.*e}", p - 1, v);
+    // ekspansi desimal f64 selalu berhingga (≤ 767 angka): cek seri secara eksak
+    let l = format!("{:.*e}", p + 800, v.abs());
+    let (ml, el) = l.split_once('e').unwrap();
+    let dig: Vec<u8> = ml.bytes().filter(|c| c.is_ascii_digit()).map(|c| c - b'0').collect();
+    if dig[p] != 5 || dig[p + 1..].iter().any(|&d| d != 0) {
+        return s;
+    }
+    let mut d: Vec<u8> = dig[..p].to_vec();
+    let mut e: i32 = el.parse().unwrap();
+    let mut i = p;
+    loop {
+        if i == 0 {
+            d.insert(0, 1);
+            d.pop();
+            e += 1;
+            break;
+        }
+        i -= 1;
+        if d[i] == 9 {
+            d[i] = 0;
+        } else {
+            d[i] += 1;
+            break;
+        }
+    }
+    let ds: String = d.iter().map(|x| (b'0' + x) as char).collect();
+    let m = if p > 1 { format!("{}.{}", &ds[..1], &ds[1..]) } else { ds };
+    format!("{}{m}e{e}", if v < 0.0 { "-" } else { "" })
+}
+
 /// `Number.prototype.toPrecision(p)` untuk |v| < 1e21 (format desimal / eksponen seperti JS)
 pub fn to_precision(v: f64, p: usize) -> String {
     if v == 0.0 {
         return if p > 1 { format!("0.{}", "0".repeat(p - 1)) } else { "0".into() };
     }
-    let s = format!("{:.*e}", p - 1, v);
+    let s = js_bulat_e(v, p);
     let (m, e) = s.split_once('e').unwrap();
     let e: i32 = e.parse().unwrap();
     if e < -6 || e >= p as i32 {
@@ -1372,4 +1406,23 @@ pub fn csv_ox(ox: &[OxLubang]) -> String {
         );
     }
     l.join("\r\n") + "\r\n"
+}
+
+#[cfg(test)]
+mod uji_presisi {
+    use super::to_precision;
+
+    /// regresi: seri tepat dibulatkan ke atas seperti JS (dulu ke genap: 16.5 → "16")
+    #[test]
+    fn to_precision_seri_seperti_js() {
+        // acuan: node -e 'console.log((16.5).toPrecision(2), (0.125).toPrecision(2), (2.5).toPrecision(1), (1.005).toPrecision(3))'
+        assert_eq!(to_precision(16.5, 2), "17");
+        assert_eq!(to_precision(0.125, 2), "0.13");
+        assert_eq!(to_precision(2.5, 1), "3");
+        assert_eq!(to_precision(1.005, 3), "1.00");
+        assert_eq!(to_precision(-16.5, 2), "-17");
+        assert_eq!(to_precision(9.5, 1), "1e+1");
+        assert_eq!(to_precision(99.5, 2), "1.0e+2");
+        assert_eq!(to_precision(0.5477225575, 3), "0.548");
+    }
 }

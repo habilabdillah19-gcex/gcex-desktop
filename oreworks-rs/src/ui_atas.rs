@@ -323,10 +323,7 @@ impl App {
                 self.kotor = true;
             }
             ui.label(RichText::new("Unsur").color(tema::REDUP).size(12.0));
-            egui::ComboBox::from_id_salt("unsur").width(130.0).selected_text("Au (kadar bawaan)").show_ui(ui, |ui| {
-                let _ = ui.selectable_label(true, "Au (kadar bawaan)");
-                ui.add_enabled(false, egui::Label::new("Unsur lain: tahap berikutnya"));
-            });
+            self.ue_combo(ui, "uel");
             tema::pemisah_v(ui, tema::GARIS);
             if tema::tombol_teks(ui, Ikon::Label, "Label", "Label 3D", ada, self.label).clicked() {
                 self.label = !self.label;

@@ -101,6 +101,7 @@ impl App {
 
     /// `ptCompute` + potongan / kontur / plan
     fn pt_hitung(&mut self) {
+        let um = self.ue_peta();
         let Some(p) = self.proj.clone() else { return };
         if self.an.pt.rl.trim().is_empty() {
             let z = self.kam.target.z as f64 + p.origin[2];
@@ -114,7 +115,7 @@ impl App {
         let az = jsn(&self.an.pt.az.replace(',', "."));
         prm.az = if self.an.pt.az.trim().is_empty() || !az.is_finite() { None } else { Some(az) };
         let dson = |i: usize| self.on_(Kunci::Dataset(i));
-        let hs: Vec<oreworks::analisis::LubangA> = oreworks::ekspor::lubang_aktif(&p, &dson).iter().map(|(h, _)| oreworks::analisis::LubangA::dari(h, h.au.clone())).collect();
+        let hs: Vec<oreworks::analisis::LubangA> = oreworks::ekspor::lubang_aktif(&p, &dson).iter().map(|(h, _)| oreworks::analisis::LubangA::dari(h, crate::ui_unsur::nilai(&um, h))).collect();
         let ga = oreworks::ekspor::interval_aktif(&p, &dson, |d| &d.geo);
         let gm: HashMap<&str, &Vec<oreworks::model::Iv>> = ga.iter().cloned().collect();
         let icm: HashMap<&str, &Vec<oreworks::analisis::Icp>> = self.an.ic.iter().map(|(k, v)| (k.as_str(), v)).collect();
@@ -232,7 +233,7 @@ impl App {
                     ui.selectable_value(&mut s.p.mode, "dom".to_string(), "Di dalam domain saja");
                 });
                 ulang |= m0 != s.p.mode;
-                ui.label("kelas Au (4 batas)");
+                ui.label(format!("Kelas {} (4 batas)", crate::ui_unsur::uns()));
                 ui.add(egui::TextEdit::singleline(&mut s.cls).desired_width(90.0));
             });
             ui.horizontal_wrapped(|ui| {
@@ -621,7 +622,7 @@ impl App {
             // (jenis, teks, warna): h judul, c kotak warna, a arsir, l garis, o/g/e lubang, p plan, s titik struktur
             let mut it: Vec<(char, String, Color32)> = Vec::new();
             let fm = |v: f64| oreworks::komposit::angka_id(v, 3).trim_end_matches('0').trim_end_matches(',').to_string();
-            it.push(('h', "Au (g/t)".into(), Color32::BLACK));
+            it.push(('h', crate::ui_unsur::gt(&crate::ui_unsur::uns()), Color32::BLACK));
             let tk = [format!("< {}", fm(cls[0])), format!("{} – {}", fm(cls[0]), fm(cls[1])), format!("{} – {}", fm(cls[1]), fm(cls[2])), format!("{} – {}", fm(cls[2]), fm(cls[3])), format!("≥ {}", fm(cls[3]))];
             for (i, t) in tk.into_iter().enumerate() {
                 it.push(('c', t, hx(pl::PTC[i])));
@@ -720,7 +721,7 @@ impl App {
             let mut t = best.map(|b| format!("{}\n", b.2)).unwrap_or_default();
             t += &format!("E {} · N {}", oreworks::komposit::to_fixed_s(e, 1), oreworks::komposit::to_fixed_s(n, 1));
             if v.is_finite() {
-                t += &format!("\nAu interpolasi {} g/t", oreworks::komposit::to_fixed_s(v, 2).replace('.', ","));
+                t += &format!("\n{} interpolasi {}{}", crate::ui_unsur::uns(), oreworks::komposit::to_fixed_s(v, 2).replace('.', ","), if crate::ui_unsur::uns() == "Au" { " g/t" } else { "" });
             }
             if let Some(a) = a {
                 t += &format!(" · {a}");
