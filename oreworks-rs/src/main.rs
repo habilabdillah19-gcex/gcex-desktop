@@ -197,6 +197,9 @@ struct Konteks {
     an: Arc<oreworks::analisis::Lapis>,
     /// unsur aktif: (nama, nilai per segmen, lo, hi); None = Au
     ue: Option<(String, ui_unsur::PetaUnsur, f64, f64)>,
+    /// garis sisi segitiga: wireframe (`wie`) / permukaan DTM
+    wie: bool,
+    sisi_dtm: bool,
 }
 
 pub struct App {
@@ -222,6 +225,8 @@ pub struct App {
     membuka: bool,
     gaya: GayaBor,
     garis_sumber: bool,
+    wie: bool,
+    sisi_dtm: bool,
     perlu_pas: bool,
     cari: String,
     lama_render: Duration,
@@ -340,6 +345,8 @@ impl App {
             membuka: false,
             gaya: GayaBor::default(),
             garis_sumber: false,
+            wie: false,
+            sisi_dtm: false,
             perlu_pas: false,
             cari: String::new(),
             lama_render: Duration::ZERO,
@@ -548,7 +555,7 @@ impl App {
             Some(p) => (0..p.permukaan.len()).filter(|&i| self.on_(Kunci::Permukaan(i))).collect(),
             None => Vec::new(),
         };
-        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone(), f2: self.f2.clone(), ds_on: self.proj.as_ref().map(|p| (0..p.dataset.len()).map(|i| self.on_(Kunci::Dataset(i))).collect()).unwrap_or_default(), km: self.km.aktif().filter(|_| self.km.show).map(|s| Arc::new(s.clone())), stp: self.st.gaya.clone(), st_lab: self.st.lab, fm_gaya: self.fm.gaya.clone(), gis_pudar: self.gis.pudar, an: self.an.lapis.clone(), ue: self.ue_tersimpan() }
+        Konteks { gaya: self.gaya, kp_on: self.kp_on.clone(), gc: self.lp("gc"), pdh: self.lp("pdh"), drape, maks_tex: self.r.as_ref().map(|r| r.maks_tekstur).unwrap_or(8192), fl: self.fl.clone(), f2: self.f2.clone(), ds_on: self.proj.as_ref().map(|p| (0..p.dataset.len()).map(|i| self.on_(Kunci::Dataset(i))).collect()).unwrap_or_default(), km: self.km.aktif().filter(|_| self.km.show).map(|s| Arc::new(s.clone())), stp: self.st.gaya.clone(), st_lab: self.st.lab, fm_gaya: self.fm.gaya.clone(), gis_pudar: self.gis.pudar, an: self.an.lapis.clone(), ue: self.ue_tersimpan(), wie: self.wie, sisi_dtm: self.sisi_dtm }
     }
 
     /// tanda tangan masukan bangunan: bila berubah, objek dibangun ulang
@@ -616,11 +623,13 @@ impl App {
                     }
                 }
             }
+            Kunci::Permukaan(_) => kx.sisi_dtm.hash(&mut h),
             // wireframe: warna, opasitas, geometri (⟳ ganti berkas)
             Kunci::Wireframe(i) => {
                 if let Some(w) = p.wireframe.get(i) {
                     (w.warna, w.opasitas.to_bits(), w.ganti, w.v.len(), w.t.len()).hash(&mut h);
                 }
+                kx.wie.hash(&mut h);
             }
             _ => {}
         }
@@ -881,13 +890,18 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
                     Some(r) => scene::mesh_kontur_permukaan(s, &t, r, o),
                     None => scene::mesh_garis_permukaan(s, o),
                 }),
-                mesh: vec![scene::mesh_permukaan(s, &t, o)],
+                mesh: {
+                    let m = scene::mesh_permukaan(s, &t, o);
+                    let g = kx.sisi_dtm.then(|| scene::mesh_sisi(&m, [0.13, 0.13, 0.13, 0.35], 0.03));
+                    std::iter::once(m).chain(g).collect()
+                },
                 ..Default::default()
             }
         }
         Kunci::Wireframe(i) => {
             let m = scene::mesh_wireframe(&p.wireframe[i], o);
-            Hasil { info: format!("{} segitiga", fmt_ribu(m.segitiga())), mesh: vec![m], ..Default::default() }
+            let g = kx.wie.then(|| scene::mesh_sisi(&m, [0.13, 0.13, 0.13, 0.2], 0.0));
+            Hasil { info: format!("{} segitiga", fmt_ribu(m.segitiga())), mesh: std::iter::once(m).chain(g).collect(), ..Default::default() }
         }
         Kunci::Dataset(i) => {
             let d = &p.dataset[i];

@@ -110,7 +110,9 @@ impl App {
             ubah |= ui.checkbox(&mut self.legenda, "Legenda").changed();
             ubah |= ui.checkbox(&mut self.panel_kiri, "Panel Project").changed();
             ubah |= ui.checkbox(&mut self.panel_kanan, "Panel Properti").changed();
-            ubah |= ui.checkbox(&mut self.garis_sumber, "Garis sumber permukaan").changed();
+            ubah |= ui.checkbox(&mut self.garis_sumber, "Garis sumber permukaan").on_hover_text("Garis string topografi asli (crest / toe hasil survei)").changed();
+            ubah |= ui.checkbox(&mut self.sisi_dtm, "Sisi segitiga permukaan (DTM)").changed();
+            ubah |= ui.checkbox(&mut self.wie, "Tampilkan garis segitiga wireframe").changed();
             if ubah {
                 self.kotor = true;
             }

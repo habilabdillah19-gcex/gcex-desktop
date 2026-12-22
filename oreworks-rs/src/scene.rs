@@ -343,3 +343,42 @@ pub fn mesh_dataset(d: &Dataset, g: GayaBor, kp: &SetKampanye, kp_on: &[bool], s
     }
     MeshBor { tabung: m, garis: gl, titik: tt, collar, n }
 }
+
+/// Garis sisi segitiga (setiap sisi sekali) di atas mesh segitiga: `wie` HTML (garis segitiga wireframe) dan
+/// sisi segitiga DTM permukaan. `dz` mengangkat garis sedikit agar tidak tertutup permukaannya sendiri.
+pub fn mesh_sisi(m: &MeshCpu, warna: [f32; 4], dz: f32) -> MeshCpu {
+    let mut g = MeshCpu::baru(Topologi::Garis, warna[3] < 0.999);
+    g.datar = true;
+    if m.topo != Topologi::Segitiga {
+        return g;
+    }
+    g.v = m.v.iter().map(|v| Vertex { pos: [v.pos[0], v.pos[1], v.pos[2] + dz], col: warna }).collect();
+    let mut ada = std::collections::HashSet::with_capacity(m.i.len());
+    for t in m.i.chunks_exact(3) {
+        for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+            if a != b && ada.insert((a.min(b), a.max(b))) {
+                g.i.extend([a, b]);
+            }
+        }
+    }
+    g.hitung_batas();
+    g
+}
+
+#[cfg(test)]
+mod uji_sisi {
+    use super::*;
+    #[test]
+    fn sisi_bersama_dihitung_sekali() {
+        let mut m = MeshCpu::baru(Topologi::Segitiga, false);
+        for p in [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]] {
+            m.v.push(Vertex { pos: p, col: [1.0; 4] });
+        }
+        m.i = vec![0, 1, 2, 0, 2, 3];
+        let g = mesh_sisi(&m, [0.1, 0.1, 0.1, 0.2], 0.5);
+        assert_eq!(g.topo, Topologi::Garis);
+        assert_eq!(g.i.len() / 2, 5, "2 segitiga berbagi 1 sisi → 5 sisi");
+        assert!(g.transparan);
+        assert_eq!(g.v[2].pos[2], 0.5);
+    }
+}

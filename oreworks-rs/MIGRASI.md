@@ -95,7 +95,7 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [x] Info solid (kerapatan, saran Level, union terpisah + perpanjang), intercept miring, sorot ujung
 - [x] Sumber snap Kontak bor (assay / log geologi / komposit), setelan awal pemula, Shift+klik = Level,
       panel Lapisan & Intip 3D digeser
-- [ ] Tombol "✎ Sayatan" di Studio (ikut alat Slicing 3D, 5j); Demo Studio terpandu (ikut demo, 5j)
+- [x] Tombol "✎ Sayatan" di Studio (5j-3); Demo Studio terpandu (5j-5, tombol ▶ Demo di kepala Studio)
 
 ### 5i. Layout peta
 - [x] Layout PNG / PDF (kertas A4 / A3 lanskap / potret, skala tetap / pas, kontur + label, inset lokasi, ≤ 3 inset
@@ -103,5 +103,19 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
       tangan); pratinjau interaktif (zoom, geser, seret inset, gambar kotak detail); pengaturan di `ui.fl`
 
 ### 5j. Umum
-- [ ] Tema (Terang / Gelap / Kontras tinggi + Gelap ringkas seperti Pit Shell Optimization), aksen, bahasa (KAMUS), demo terpandu
-- [ ] Undo / redo, menu klik kanan objek, hover lubang / permukaan, slicing, sayatan bebas
+- [x] 5j-1: Tema (Terang / Gelap / Kontras tinggi + Gelap ringkas seperti Pit Shell Optimization) + warna aksen, `pref.json`
+- [x] 5j-2: Bahasa antarmuka (KAMUS HTML: ID / EN-US / EN-GB / ES / SU) lewat kait terjemahan egui
+- [x] 5j-3: Slicing 2D / 3D (Potong 3D = bidang potong di shader, tarik garis sayatan / klik = Level, semua penampang
+      tersimpan di 3D, ✎ Sayatan dari Studio)
+- [x] 5j-4: Batal / Ulangi penghapusan (titik & bidang struktur, fitur, pick-up; Ctrl+Z / Ctrl+Y, tombol status bar),
+      hover lubang / collar / titik struktur / fitur / RL permukaan, menu klik kanan objek 3D
+- [x] 5j-5: Demo terpandu Studio (paket data simulasi HTML tertanam, 4 sistem vein, jam virtual, jeda / lompat /
+      kecepatan / Stop)
+
+### 5k. Modul HTML 0.34–0.38 yang belum tercatat di peta awal
+- [ ] Studio Pemetaan (F8): meja gambar plan 2D, latar & lapisan, RL dari topografi, alat 1–8, pilih / seret titik,
+      garis dinding (W) & digit di muka dinding
+- [ ] Project Tree ala Leapfrog: folder (bersarang), pindahkan objek, folder aktif (Analisis / Studio), klik kanan
+      objek: Ganti nama, Properti, Ekspor, Pindahkan, Hapus
+- [ ] UI/UX 0.38: skala tampilan, pintasan keyboard, maksimalkan viewport, mode presentasi
+- [ ] Demo Implisit, Demo Studio Pemetaan, Demo Project Tree & Analisis
