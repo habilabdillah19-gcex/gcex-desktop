@@ -425,6 +425,32 @@ Uji `tests/struktur.rs` (paritas `stpCsv`, ekspor, JSON) dan `tests/struktur_bid
 3 berkas, gambar bidang, hapus, ubah strike / catatan, sembunyikan → simpan → dibuka HTML: ekspor `stExport`
 CSV / DXF **identik byte**, STR identik kecuali baris tanggal; status tampil & suntingan terbawa.
 
+## Tahap 5f — Pemetaan lapangan, Arsip GIS & georeferensi
+
+Menu **Pemetaan → Pemetaan lapangan…** (panel `<h2>Pemetaan lapangan</h2>` HTML):
+- **Titik pick-up** (.csv / .txt / .str): impor beberapa berkas, pemeriksaan otomatis (duplikat, loncatan RL, jarak
+  ekstrem, kode tak dikenal), koreksi RL ke topografi, pecah berkas per kode, buat fitur dari pick-up.
+- **Fitur pemetaan**: digitasi 3D (tempel ke pick-up / topografi / bidang datar), formulir atribut per jenis (vein,
+  kontak, struktur, poligon litologi / alterasi, channel, grab, observasi), edit verteks, interval channel, layer /
+  sesi, daftar & pencarian repositori.
+- **Impor DXF pemetaan** (garis per layer, sampel berkadar, strike-dip) dan **ekspor**: channel → CSV bor (4 berkas) /
+  dataset, grab CSV, fitur CSV, semua fitur .str, Shapefile pemetaan.
+- **Tampilan**: label fitur, perbesar / perkecil, bentuk vein, warna kadar (gradasi / kelas), tempel semua ke
+  topografi; disimpan di `ui`.
+- **Arsip GIS (MapInfo / Shapefile)**: impor .TAB/.DAT/.MAP/.ID (+ .WOR kelas warna) dan .shp/.dbf/.shx/.prj atau ZIP;
+  per tabel: tampil, warna, warna menurut kolom (kelas angka / kategori + legenda), ukuran titik, isi poligon, label,
+  teks MapInfo, ⇩ CSV / DXF / SHP, ➜ *Jadikan data pemetaan* (kelas → jenis fitur, atribut ikut); gaya arsip pudar;
+  arahkan kursor = atribut ringkas, klik ganda = semua atribut. Disimpan di bagian `gis`.
+- **Georeferensi gambar (geofisika)** (menu Permukaan): titik kontrol di gambar PNG / JPG, E / N diketik atau diambil
+  dari 3D; 2 titik = sejajar sumbu, ≥ 3 = afin kuadrat terkecil dengan residu & RMS; kotak potong, putih jadi
+  transparan, opasitas, world file. Peta → daftar Ortofoto (drape); penampang vertikal (jarak / RL + garis E/N) →
+  bidang tegak di 3D (bagian `geov`, grup *Gambar geofisika* di Project tree).
+
+Uji `tests/pemetaan*.rs`, `tests/dxf_fm.rs`, `tests/gis.rs` (MapInfo, DBF, SHP, ZIP, ekspor SHP pemetaan / GIS,
+*jadikan* — identik byte / sama dengan keluaran HTML) dan `tests/georef.rs` (`__geo.fit`). Uji GUI: impor MapInfo &
+Shapefile, kelas warna, ekspor CSV / DXF / SHP, jadikan pemetaan, georeferensi peta & penampang → simpan → dibuka
+HTML: ortofoto (alpha) dan penampang `GEOV` terbangun.
+
 ## Belum (tahap berikutnya)
 
 Lihat `MIGRASI.md` (5c-2 data bor lanjutan … 5j umum).

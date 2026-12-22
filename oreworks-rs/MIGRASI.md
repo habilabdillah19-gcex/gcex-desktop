@@ -72,12 +72,12 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [ ] Usulan dari log bor (Interpretasi struktur, ikut 5g Analisis; kode log sesar sudah tersimpan)
 
 ### 5f. Pemetaan lapangan
-- [ ] Impor pick-up (.csv / .txt / .str) + pemeriksaan otomatis
-- [ ] Impor DXF pemetaan (garis per layer, grab Au, strike-dip)
-- [ ] Digitasi 3D, formulir atribut, edit verteks, drape
-- [ ] Ekspor: channel → CSV bor / dataset, grab CSV, fitur CSV, .str
-- [ ] Arsip GIS: SHP / DBF / ZIP / MapInfo .TAB impor & ekspor
-- [ ] Georeferensi gambar (peta / penampang geofisika) — masuk Arsip GIS
+- [x] Impor pick-up (.csv / .txt / .str) + pemeriksaan otomatis
+- [x] Impor DXF pemetaan (garis per layer, grab Au, strike-dip)
+- [x] Digitasi 3D, formulir atribut, edit verteks, drape
+- [x] Ekspor: channel → CSV bor / dataset, grab CSV, fitur CSV, .str
+- [x] Arsip GIS: SHP / DBF / ZIP / MapInfo .TAB impor & ekspor
+- [x] Georeferensi gambar (peta / penampang geofisika) — masuk Arsip GIS
 
 ### 5g. Analisis
 - [ ] Dashboard geokimia, domain, profil vertikal, long section
