@@ -139,3 +139,36 @@ fn boolean_potong_topografi() {
     // tanpa topografi
     assert!(bool_run(&m2, s, &[], None, None).bst.starts_with("topografi aktif tidak ada"));
 }
+
+/// simpan → buka: bagian `pemodelan` + wireframe solid (`ms`) kembali utuh
+#[test]
+fn simpan_buka_project() {
+    use oreworks::simpan::{buat_owproj, simpan_owproj, Tambal};
+    let r = acuan();
+    let hasil = bangun_semua(&r);
+    let mut pm = Pemodelan { l: hasil.iter().map(|x| x.0.clone()).collect(), cur: Some(2) };
+    pm.l[0].s[0].a = Some(1);
+    let (m, s) = &hasil[0];
+    let s = s.as_ref().unwrap();
+    let w = oreworks::model::Wireframe {
+        nm: m.nm.clone(), on: true, warna: [0xd8, 0x1b, 0x60], opasitas: 0.55,
+        v: s.v.iter().flatten().copied().collect(), t: s.t.iter().flatten().copied().collect(),
+        dom: Some(m.nm.clone()), use_dom: None, dihapus: false, ganti: 0, ms: Some(m.id),
+    };
+    let dir = std::env::temp_dir().join(format!("owrs_ms_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let berkas = dir.join("ms.owproj");
+    let _ = std::fs::remove_file(&berkas);
+    buat_owproj(&berkas, "ms", [0.0; 3], "2026-12-22T00:00:00.000Z", "Ore Works (uji)").unwrap();
+    let t = vec![Tambal::Ganti { bagian: "pemodelan", nilai: pm.json().unwrap() }, Tambal::Tambah { bagian: "wireframe", nilai: oreworks::wireframe::json_wireframe(&w) }];
+    simpan_owproj(&berkas, &berkas, &t).unwrap();
+    let p = oreworks::model::Project::buka(&berkas).unwrap();
+    // `capAuto` tidak ikut disimpan (msSave): dihitung ulang saat solid dibangun
+    let mut harap = pm.clone();
+    harap.l.iter_mut().for_each(|m| m.cap_auto = None);
+    assert_eq!(p.lap.pemodelan, harap);
+    assert_eq!(p.wireframe.len(), 1);
+    assert_eq!(p.wireframe[0].ms, Some(m.id));
+    assert_eq!(p.wireframe[0].t, w.t);
+    std::fs::remove_dir_all(&dir).ok();
+}

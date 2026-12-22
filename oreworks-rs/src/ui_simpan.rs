@@ -50,6 +50,8 @@ pub struct Tersimpan {
     pub km: oreworks::komposit::Komposit,
     /// plan bor tersimpan (`plan`)
     pub plan: Vec<oreworks::plan::Plan>,
+    /// pemodelan tersimpan (`pemodelan`)
+    pub ms: serde_json::Value,
     /// gaya lubang bor tersimpan (`ui.v` hshp/hrad/cshp/crad, `ui.c` htrj/hcol/hclb)
     pub gaya: oreworks::scene::GayaBor,
     pub origin: [f64; 3],
@@ -119,7 +121,7 @@ impl App {
             self.proj.as_ref().map(|p| (p.permukaan.len(), p.dataset.len(), p.lap.pemetaan.fitur.len(), p.origin)).unwrap_or_default();
         let orto = self.proj.as_ref().map(|p| p.lap.orto.iter().map(SnapOrto::dari).collect()).unwrap_or_default();
         let wf = self.proj.as_ref().map(|p| p.wireframe.iter().map(SnapWf::dari).collect()).unwrap_or_default();
-        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), km: self.km.clone(), plan: self.pl.list.clone(), gaya: self.gaya, origin, lapis: self.lapis.clone(), stp: self.stp_list().to_vec(), st_ui: self.st_ui(), str_j: self.str_json(), fm_j: self.fm_json(), gis_v: self.gis.versi, geov_v: self.georef.versi };
+        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), km: self.km.clone(), plan: self.pl.list.clone(), ms: self.ms_json(), gaya: self.gaya, origin, lapis: self.lapis.clone(), stp: self.stp_list().to_vec(), st_ui: self.st_ui(), str_j: self.str_json(), fm_j: self.fm_json(), gis_v: self.gis.versi, geov_v: self.georef.versi };
         self.flt.kp_ubah = false;
         self.fm_tunda.clear();
         self.ds_ganti.clear();
@@ -294,6 +296,9 @@ impl App {
         }
         if self.pl.list != self.tersimpan.plan {
             t.push(Tambal::Ganti { bagian: "plan", nilai: oreworks::plan::daftar_json(&self.pl.list) });
+        }
+        if self.ms_json() != self.tersimpan.ms {
+            t.push(Tambal::Ganti { bagian: "pemodelan", nilai: self.ms_json() });
         }
         if self.stp_list() != self.tersimpan.stp.as_slice() {
             t.push(Tambal::Ganti { bagian: "titikStruktur", nilai: oreworks::struktur::daftar_json(self.stp_list()) });

@@ -127,7 +127,7 @@ impl App {
                 kv(ui, "Permukaan", &p.permukaan.len().to_string());
                 kv(ui, "Ortofoto / georef", &format!("{} / 0", l.orto.iter().filter(|o| !o.dihapus).count()));
                 kv(ui, "Wireframe", &p.wireframe.iter().filter(|w| !w.dihapus).count().to_string());
-                kv(ui, "Solid Studio", "0");
+                kv(ui, "Solid Studio", &self.ms.data.l.len().to_string());
                 kv(ui, "Bidang / titik struktur", &format!("{} / {}", l.struktur.len(), l.titik_struktur.len()));
                 kv(ui, "Fitur pemetaan", &l.pemetaan.fitur.len().to_string());
                 kv(ui, "Tabel GIS", &l.gis.len().to_string());

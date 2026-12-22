@@ -200,6 +200,18 @@ impl App {
                 self.dialog_impor_wf(ui.ctx(), None);
             }
         });
+        ui.menu_button("Pemodelan", |ui| {
+            gelap(ui);
+            let ada = self.proj.is_some();
+            if ui.add_enabled(ada, egui::Button::new("Pemodelan string (penampang)…")).on_hover_text("Panel solid: daftar, ujung, cabang, potong topografi / bidang, ekspor").clicked() {
+                ui.close();
+                self.ms.buka = true;
+            }
+            if ui.add_enabled(ada, egui::Button::new("✎ Digit string di penampang (D)")).clicked() {
+                ui.close();
+                self.ms_digit_mulai();
+            }
+        });
         ui.menu_button("Plan bor", |ui| {
             gelap(ui);
             let ada = self.proj.is_some();

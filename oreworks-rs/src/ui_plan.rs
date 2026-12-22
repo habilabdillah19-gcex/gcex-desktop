@@ -746,7 +746,7 @@ impl App {
 
 impl App {
     /// proyeksi titik absolut ke layar
-    fn pl_layar(&self, rect: egui::Rect, jangkau: f32) -> impl Fn(f64, f64, f64) -> Option<egui::Pos2> + '_ {
+    pub(crate) fn pl_layar(&self, rect: egui::Rect, jangkau: f32) -> impl Fn(f64, f64, f64) -> Option<egui::Pos2> + '_ {
         let o = self.proj.as_ref().map(|p| p.origin).unwrap_or_default();
         let vp = self.kam.view_proj(rect.width() / rect.height(), jangkau);
         move |e: f64, n: f64, z: f64| {

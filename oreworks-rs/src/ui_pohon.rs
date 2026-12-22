@@ -271,10 +271,24 @@ impl App {
             // ---------------- Wireframe
             let iw: Vec<usize> = (0..p.wireframe.len()).filter(|&i| !p.wireframe[i].dihapus).collect();
             let kk: Vec<Kunci> = iw.iter().map(|&i| Kunci::Wireframe(i)).collect();
-            let isi_wf = |j: usize| (p.wireframe[iw[j]].nm.clone(), "impor".to_string(), Ikon::Wireframe);
+            let isi_wf = |j: usize| (p.wireframe[iw[j]].nm.clone(), if p.wireframe[iw[j]].ms.is_some() { "solid" } else { "impor" }.to_string(), Ikon::Wireframe);
             if self.grup_daftar(ui, "wf", "Wireframe", Ikon::Wireframe, &kk, &isi_wf, &cocok) {
-                self.baris(ui, "solid", 1, false, None, Ikon::Solid, "Solid Studio", "", None, false);
-                self.baris(ui, "solid-k", 1, false, None, Ikon::Titik, "kosong — Studio Pemodelan (F9)", "", None, true);
+                let n = self.ms.data.l.len();
+                let (bs, _) = self.baris(ui, "solid", 1, n > 0, None, Ikon::Solid, "Solid Studio", &n.to_string(), None, false);
+                if n == 0 {
+                    self.baris(ui, "solid-k", 1, false, None, Ikon::Titik, "kosong — menu Pemodelan", "", None, true);
+                } else if bs {
+                    let l: Vec<(i64, String, bool, String)> = self.ms.data.l.iter().map(|m| (m.id, m.nm.clone(), m.on, if m.par.is_some() { "cabang".to_string() } else { format!("{} string", m.s.len()) })).collect();
+                    for (id, nm, on, ket) in l {
+                        if !cocok(&nm) {
+                            continue;
+                        }
+                        let (_, c) = self.baris(ui, &format!("ms:{id}"), 2, false, Some(Cek::b(on)), Ikon::Solid, &nm, &ket, None, false);
+                        if let Some(v) = c {
+                            self.ms_tampil(id, v);
+                        }
+                    }
+                }
             }
             // ---------------- Struktur
             let cs = Cek::dari([self.lp("str2"), self.lp("stp")]);

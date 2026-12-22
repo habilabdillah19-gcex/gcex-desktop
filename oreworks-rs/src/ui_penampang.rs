@@ -259,9 +259,20 @@ impl App {
         } else {
             rect
         };
+        // bilah pemodelan string (`msbar`)
+        let rect = {
+            let r_ms = Rect::from_min_size(rect.min, egui::vec2(rect.width(), 28.0));
+            ui.painter().rect_filled(r_ms, 0.0, Color32::from_rgb(0xfb, 0xf5, 0xf8));
+            ui.painter().line_segment([r_ms.left_bottom(), r_ms.right_bottom()], Stroke::new(1.0, tema::GARIS));
+            let mut bms = ui.new_child(egui::UiBuilder::new().max_rect(r_ms.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
+            egui::ScrollArea::horizontal().id_salt("pn-ms").show(&mut bms, |ui| self.ms_bilah(ui));
+            Rect::from_min_max(Pos2::new(rect.left(), r_ms.bottom()), rect.max)
+        };
 
         let resp = ui.interact(rect, ui.scope_id().with("pn2d"), egui::Sense::click_and_drag());
-        if resp.hovered() || resp.has_focus() {
+        if (resp.hovered() || resp.has_focus()) && self.ms.drw.is_some() && ui.input(|i| i.key_pressed(egui::Key::PageUp) || i.key_pressed(egui::Key::PageDown)) {
+            self.pesan = "Selesaikan atau batalkan string dulu (Enter / Esc).".into();
+        } else if resp.hovered() || resp.has_focus() {
             let (atas, bawah) = ui.input(|i| (i.key_pressed(egui::Key::PageUp), i.key_pressed(egui::Key::PageDown)));
             if atas {
                 self.pn.q.langkah(-1.0);
@@ -299,26 +310,29 @@ impl App {
         let pt = |p: [f64; 2]| Pos2::new(x_(p[0]), y_(p[1]));
         let inv = |pos: Pos2| [(pos.x as f64 - ox - w / 2.0 - 20.0) / v.s + v.cx, -(pos.y as f64 - oy - h / 2.0 + 12.0) / (v.s * ve) + v.cy];
 
+        // digit string pemodelan (mode D) memakai klik / seret verteks / klik kanan lebih dulu
+        let ms_pakai = self.ms_interaksi(ui, &resp, &q, &g, &pt, &inv);
+        let dig = self.ms.dig;
         // interaksi: seret = geser, roda = zoom di kursor, klik ganda = pas
-        if resp.dragged() {
+        if resp.dragged() && !ms_pakai && self.ms.drag.is_none() {
             let d = resp.drag_delta();
             if let Some(vv) = &mut self.pn.v {
                 vv.cx -= d.x as f64 / vv.s;
                 vv.cy += d.y as f64 / (vv.s * ve);
             }
         }
-        if resp.double_clicked() {
+        if resp.double_clicked() && !dig {
             self.pn.v = None;
         }
         // Ctrl+klik atau menu klik-kanan: Peta level → pusat penampang; penampang → RL level
         let mut titik: Option<[f64; 2]> = None;
-        if resp.clicked() && ui.input(|i| i.modifiers.command) {
+        if resp.clicked() && !dig && ui.input(|i| i.modifiers.command) {
             titik = resp.interact_pointer_pos().map(inv);
         }
-        if resp.secondary_clicked() {
+        if resp.secondary_clicked() && !dig {
             self.pn.menu_di = resp.interact_pointer_pos().map(inv);
         }
-        resp.context_menu(|ui| {
+        if !dig { resp.context_menu(|ui| {
             let teks = if q.m == Mode::Level { "Jadikan pusat penampang di sini" } else { "Jadikan RL Peta level di sini" };
             if ui.button(teks).clicked() {
                 titik = self.pn.menu_di;
@@ -328,7 +342,7 @@ impl App {
                 self.pn.v = None;
                 ui.close();
             }
-        });
+        }); }
         if let Some(a) = titik {
             match q.m {
                 Mode::Level => {
@@ -485,6 +499,7 @@ impl App {
         // log geologi + label kadar (sesudah label lubang: tabrakan dicek terhadapnya)
         let mut terpakai: Vec<(f32, f32, f32)> = dipakai.iter().map(|r| (r.left(), r.bottom(), r.width())).collect();
         let hover_log = self.gambar_log(&p, rect, &g, &pt, v.s, &mut terpakai, resp.hover_pos());
+        self.ms_overlay(&p, &q, &pt);
         // arah pandang
         let biru = Color32::from_rgb(0x1f, 0x2d, 0x6b);
         let f11 = egui::FontId::proportional(11.5);

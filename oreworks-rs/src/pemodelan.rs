@@ -1035,3 +1035,156 @@ fn bagian(l: &[(&str, &Solid)], b: &[(crate::csg::Mesh, f64)], c: [f64; 3]) -> V
         .collect();
     l.iter().enumerate().filter(|(i, _)| *i > 0 && own[*i] != own[0]).map(|(_, x)| x.0.to_string()).collect()
 }
+
+// ---------------- kerangka penampang aktif (`sameFrame`, `curO`, `aSh`, `strHere`, `ghosts`) ----------------
+use crate::penampang::{Mode, Sayatan};
+
+fn mode_q(q: &Sayatan) -> &'static str {
+    if q.m == Mode::Level { "h" } else { "v" }
+}
+
+/// penampang sejajar dengan kerangka solid
+pub fn sama_kerangka(m: &ModelS, q: &Sayatan) -> bool {
+    if m.s.is_empty() {
+        return true;
+    }
+    if m.m.as_deref() != Some(mode_q(q)) {
+        return false;
+    }
+    if q.m == Mode::Level {
+        return true;
+    }
+    ((((m.az - q.azd) % 360.0) + 540.0) % 360.0 - 180.0).abs() < 0.01
+}
+/// `o` penampang aktif di kerangka solid
+pub fn cur_o(m: &ModelS, q: &Sayatan) -> f64 {
+    if q.m == Mode::Level {
+        return q.rl;
+    }
+    let (_, nr) = az_v(m.az);
+    let qr = q.nr();
+    let (cx, cy) = (q.e + qr[0] * q.off, q.n + qr[1] * q.off);
+    (cx - m.e) * nr[0] + (cy - m.n) * nr[1]
+}
+/// geser sepanjang garis penampang (koordinat x kanvas → x model = x + aSh)
+pub fn a_sh(m: &ModelS, q: &Sayatan) -> f64 {
+    if q.m == Mode::Level {
+        return 0.0;
+    }
+    let (u, _) = az_v(m.az);
+    (q.e - m.e) * u[0] + (q.n - m.n) * u[1]
+}
+pub fn tol_o(q: &Sayatan) -> f64 {
+    0.05f64.max(if q.t != 0.0 { q.t } else { 1.0 } * 0.5)
+}
+/// indeks string solid di penampang aktif
+pub fn str_di(m: &ModelS, q: &Sayatan) -> Option<usize> {
+    if !sama_kerangka(m, q) || m.s.is_empty() {
+        return None;
+    }
+    let oc = cur_o(m, q);
+    let (mut bi, mut bd) = (0, 1e18);
+    for (i, s) in m.s.iter().enumerate() {
+        let d = (s.o - oc).abs();
+        if d < bd {
+            bd = d;
+            bi = i;
+        }
+    }
+    (bd <= tol_o(q)).then_some(bi)
+}
+/// string tetangga terdekat di kiri & kanan penampang aktif (bayangan)
+pub fn bayangan(m: &ModelS, q: &Sayatan) -> Vec<usize> {
+    if !sama_kerangka(m, q) {
+        return vec![];
+    }
+    let (oc, t) = (cur_o(m, q), tol_o(q));
+    let (mut lo, mut hi): (Option<usize>, Option<usize>) = (None, None);
+    for (i, s) in m.s.iter().enumerate() {
+        if s.o < oc - t && lo.is_none_or(|j| s.o > m.s[j].o) {
+            lo = Some(i);
+        }
+        if s.o > oc + t && hi.is_none_or(|j| s.o < m.s[j].o) {
+            hi = Some(i);
+        }
+    }
+    [lo, hi].into_iter().flatten().collect()
+}
+/// `setFrame`: kerangka solid dari penampang aktif (string pertama)
+pub fn pasang_kerangka(m: &mut ModelS, q: &Sayatan) {
+    m.m = Some(mode_q(q).into());
+    if q.m == Mode::Vertikal {
+        m.az = q.azd;
+        m.e = q.e;
+        m.n = q.n;
+    }
+}
+/// penampang yang menampilkan string `s` (`goSec`)
+pub fn sayatan_string(m: &ModelS, s: &StrM, q: &Sayatan) -> Sayatan {
+    let mut r = q.clone();
+    if m.m.as_deref() == Some("h") {
+        r.m = Mode::Level;
+        r.rl = s.o;
+    } else {
+        r.m = Mode::Vertikal;
+        r.azd = (m.az * 1000.0).round() / 1000.0;
+        r.e = (m.e * 1000.0).round() / 1000.0;
+        r.n = (m.n * 1000.0).round() / 1000.0;
+        r.off = s.o;
+    }
+    r.nm.clear();
+    r
+}
+/// model baru (`newModel`)
+pub fn model_baru(l: &Pemodelan, nm: Option<String>) -> ModelS {
+    ModelS { id: l.id_baru(), nm: nm.unwrap_or_else(|| format!("Solid {}", l.l.len() + 1)), col: PAL[l.l.len() % PAL.len()].into(), ..Default::default() }
+}
+
+#[cfg(test)]
+mod uji_kerangka {
+    use super::*;
+
+    #[test]
+    fn kerangka_string_penampang() {
+        let q = Sayatan { m: Mode::Vertikal, e: 1000.0, n: 2000.0, azd: 90.0, off: 0.0, t: 5.0, ..Default::default() };
+        let mut m = ModelS::default();
+        assert!(sama_kerangka(&m, &q));
+        pasang_kerangka(&mut m, &q);
+        m.s = vec![StrM { o: 0.0, pts: vec![[0.0, 0.0]; 3], ..Default::default() }, StrM { o: 10.0, ..Default::default() }, StrM { o: -10.0, ..Default::default() }];
+        assert_eq!(str_di(&m, &q), Some(0));
+        // geser 10 m ke arah nr (az 90 → nr = (0, −1)): string kedua
+        let mut q2 = q.clone();
+        q2.off = 10.0;
+        assert!((cur_o(&m, &q2) - 10.0).abs() < 1e-9);
+        assert_eq!(str_di(&m, &q2), Some(1));
+        q2.off = 5.0;
+        assert_eq!(str_di(&m, &q2), None);
+        assert_eq!(bayangan(&m, &q2), vec![0, 1]);
+        // pusat bergeser sepanjang garis: aSh
+        let mut q3 = q.clone();
+        q3.e = 1030.0;
+        assert!((a_sh(&m, &q3) - 30.0).abs() < 1e-9);
+        // azimut beda → tidak sejajar; level tidak sejajar dengan vertikal
+        q3.azd = 45.0;
+        assert!(!sama_kerangka(&m, &q3));
+        assert!(!sama_kerangka(&m, &Sayatan { m: Mode::Level, ..q.clone() }));
+        let r = sayatan_string(&m, &m.s[1], &q3);
+        assert_eq!((r.azd, r.e, r.off), (90.0, 1000.0, 10.0));
+    }
+}
+
+/// nama ujung solid (`namaUjung`): (singkat, keterangan)
+pub fn nama_ujung(m: &ModelS, e: usize) -> (String, String) {
+    const ARAH: [&str; 8] = ["utara", "timur laut", "timur", "tenggara", "selatan", "barat daya", "barat", "barat laut"];
+    const SING: [&str; 8] = ["U", "TL", "T", "TG", "S", "BD", "B", "BL"];
+    match m.m.as_deref() {
+        _ if m.s.is_empty() => (if e == 1 { "akhir" } else { "awal" }.into(), if e == 1 { "Ujung string terakhir" } else { "Ujung string pertama" }.into()),
+        None => (if e == 1 { "akhir" } else { "awal" }.into(), if e == 1 { "Ujung string terakhir" } else { "Ujung string pertama" }.into()),
+        Some("h") => (if e == 1 { "atas" } else { "bawah" }.into(), if e == 1 { "Ujung atas: string Level (RL) tertinggi" } else { "Ujung bawah: string Level (RL) terendah" }.into()),
+        _ => {
+            let a = ((m.az + if e == 1 { 90.0 } else { 270.0 }) % 360.0 + 360.0) % 360.0;
+            let k = ((a / 45.0).round() as usize) % 8;
+            (SING[k].into(), format!("Ujung {}: string penampang paling {}", ARAH[k], ARAH[k]))
+        }
+    }
+}

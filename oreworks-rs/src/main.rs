@@ -21,6 +21,7 @@ mod ui_impor;
 mod ui_kanan;
 mod ui_penampang;
 mod ui_plan;
+mod ui_pemodelan;
 mod ui_struktur;
 mod ui_pemetaan;
 mod ui_fitur;
@@ -151,7 +152,7 @@ impl Cache {
         c.medan.resize_with(n, OnceLock::new);
         c
     }
-    fn tin(&self, p: &Project, i: usize) -> anyhow::Result<Arc<Tin>> {
+    pub(crate) fn tin(&self, p: &Project, i: usize) -> anyhow::Result<Arc<Tin>> {
         self.tin[i].get_or_init(|| tin(&p.permukaan[i], p.origin).map(Arc::new).map_err(|e| format!("{e:#}"))).clone().map_err(|e| anyhow::anyhow!(e))
     }
     fn medan(&self, p: &Project, i: usize) -> anyhow::Result<Arc<Medan>> {
@@ -264,6 +265,7 @@ pub struct App {
     /// jendela Filter / Kampanye
     flt: ui_filter::StateFilter,
     pl: ui_plan::StatePlan,
+    ms: ui_pemodelan::StateMs,
     st: ui_struktur::StateStruktur,
     fm: ui_pemetaan::StateFm,
     georef: ui_georef::StateGeoref,
@@ -349,6 +351,7 @@ impl App {
             f2: Default::default(),
             flt: Default::default(),
             pl: Default::default(),
+            ms: Default::default(),
             st: Default::default(),
             fm: Default::default(),
             gis: Default::default(),
@@ -451,6 +454,7 @@ impl App {
         self.pl.ed = None;
         self.pl.alat = None;
         self.pl.pesan.clear();
+        let pmd = l.pemodelan.clone();
         self.kmt = Default::default();
         self.flt = ui_filter::StateFilter { edit: l.filter.clone(), buka: self.flt.buka, buka_kp: self.flt.buka_kp, ..Default::default() };
         self.kp_jumlah = l
@@ -465,6 +469,7 @@ impl App {
         self.ted = None;
         self.ds_ganti.clear();
         self.proj = Some(Arc::new(p));
+        self.ms_muat(pmd);
         self.bor.kp_tak.clear();
         self.hitung_kp();
         self.pilih = Pilihan::Project;
@@ -1003,6 +1008,7 @@ impl eframe::App for App {
         self.filter_tick(&ctx);
         self.jendela_filter(&ctx);
         self.jendela_plan(&ctx);
+        self.jendela_ms(&ctx);
         self.jendela_struktur(&ctx);
         self.jendela_pemetaan(&ctx);
         self.jendela_georef(&ctx);
