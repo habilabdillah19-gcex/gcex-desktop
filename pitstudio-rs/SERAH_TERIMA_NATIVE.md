@@ -166,3 +166,11 @@ pemilik + kasus regresi di `tools/uji/uji_regresi_ps.py` (GAGAL di versi lama, L
   `ekspor_jadwal_tambang.js` + `data/laporan_bm/sch.js`); mutasi: ramp / lead2 / lackG masing-masing dimatikan → GAGAL.
 - App: titik jalan diambil dari string `road` pit final aktif setiap jadwal dijalankan; konfigurasi demo mendapat
   `ramp:true, lead2:3` bila belum ada (setara `plCfgDef` 0.1.42); dua pilihan baru di Aturan penggalian.
+
+## Geoteknik per bench / RL (22 Des 2026)
+- Mesin a62 (`prm_at` / `p_b` / `off_s` di `desain/bangkit.rs`) kini punya paritas sendiri: `tests/geotek_paritas.rs`
+  (4 skenario: isi daftar, Catch / Tanpa, Muka ° + Berm m, Zona tanpa poligon) — string & volume identik dengan HTML 0.1.44;
+  kunci `data/geotek/` dibuat `ekspor_geotek.js`.
+- `ps-app/src/geotek_ui.rs`: Desain → ⛰ Geoteknik per bench / RL… (isi daftar = gbFill, tabel tipe berm / zona / muka / berm,
+  kolom Hasil). Mengubah `ovr` project langsung (kosong = kunci dihapus = NaN di mesin); diterapkan saat Buat pit.
+  Kait `PITSTUDIO_GEOTEK=1`. Lebar Standar / Catch = bawaan HTML (berm umum, maks(2×, 8 m)); isian lebar sendiri belum.

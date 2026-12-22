@@ -12,6 +12,7 @@ mod lapbm;
 mod pit_ui;
 mod pitshell_ui;
 mod catchment_ui;
+mod geotek_ui;
 mod rainbow_ui;
 mod digit_ui;
 mod edtitik_ui;
@@ -260,6 +261,7 @@ struct App {
     psh: pitshell_ui::PshUi,
     ct: catchment_ui::CtUi,
     rb: rainbow_ui::RbUi,
+    gt: geotek_ui::GtUi,
     ter: teras_ui::TerUi,
     trim: trim_ui::TrimUi,
     et: edtitik_ui::EtUi,
@@ -363,6 +365,7 @@ impl App {
             psh: Default::default(),
             ct: Default::default(),
             rb: Default::default(),
+            gt: Default::default(),
             ter: Default::default(),
             trim: Default::default(),
             et: Default::default(),
@@ -382,6 +385,10 @@ impl App {
         }
         if std::env::var("PITSTUDIO_SHELL").is_ok_and(|v| v == "1") {
             a.buka_pitshell();
+        }
+        // kait uji: PITSTUDIO_GEOTEK=1 buka jendela Geoteknik per bench / RL
+        if std::env::var("PITSTUDIO_GEOTEK").is_ok() {
+            a.gt.buka = true;
         }
         // kait uji: PITSTUDIO_RAINBOW=1 buka jendela, =2 buka + hitung (A = permukaan 0, B = 1)
         if let Ok(v) = std::env::var("PITSTUDIO_RAINBOW") {
@@ -951,6 +958,10 @@ impl App {
                 if ui.button(t("☰ Lantai bertingkat + jalan tengah…")).clicked() {
                     ui.close();
                     self.ter.buka = true;
+                }
+                if ui.add_enabled(self.pit.is_some(), egui::Button::new(t("⛰ Geoteknik per bench / RL…"))).clicked() {
+                    ui.close();
+                    self.gt.buka = true;
                 }
                 if ui.button(t("✂ Trim topografi…")).clicked() {
                     ui.close();
@@ -2633,6 +2644,7 @@ impl eframe::App for App {
         self.jendela_pitshell(&ctx);
         self.jendela_catchment(&ctx);
         self.jendela_rainbow(&ctx);
+        self.jendela_geotek(&ctx);
         self.jendela_teras(&ctx);
         self.jendela_trim(&ctx);
         self.dig_kunci(&ctx);

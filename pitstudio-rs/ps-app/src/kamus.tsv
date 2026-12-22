@@ -577,3 +577,23 @@ Blok pertama sebuah bench harus dekat jalan pit pada elevasi bench itu — alat 
 Lantai kerja: bench bawah dibuka setelah bench atas tergali	Working floor: lower bench opens after the bench above has	Piso de trabajo: el banco inferior se abre cuando el superior tiene	Lantai gawé: bench handap dibuka sanggeus bench luhur kagali
 Bench bawah baru dibuka setelah bench di atasnya tergali sekian blok (atau habis): cukup ruang untuk excavator dan dump truck.	A lower bench is opened only after this many blocks of the bench above are mined (or it is exhausted): room for excavator and dump trucks.	Un banco inferior solo se abre cuando se han excavado estos bloques del banco superior (o se agotó): espacio para excavadora y camiones.	Bench handap karek dibuka sanggeus bench luhurna kagali sakitu blok (atawa béak): cukup rohangan pikeun excavator sareng dump truck.
 blok (0 = mati)	blocks (0 = off)	bloques (0 = apagado)	blok (0 = pareum)
+Geoteknik per bench / RL	Geotechnics per bench / RL	Geotecnia por banco / RL	Géotéknik per bench / RL
+⛰ Geoteknik per bench / RL…	⛰ Geotechnics per bench / RL…	⛰ Geotecnia por banco / RL…	⛰ Géotéknik per bench / RL…
+Satu baris = satu bench (RL lantai → RL crest). Kosong = ikut zona poligon / umum. Zona = pakai nilai zona geoteknik untuk seluruh bench tanpa poligon.	One row = one bench (floor RL → crest RL). Empty = follow polygon zone / general. Zone = use a geotechnical zone's values for the whole bench, without a polygon.	Una fila = un banco (RL piso → RL cresta). Vacío = según zona poligonal / general. Zona = usar los valores de una zona geotécnica para todo el banco, sin polígono.	Hiji baris = hiji bench (RL lantai → RL crest). Kosong = nuturkeun zona poligon / umum. Zona = paké nilai zona géotéknik pikeun sakabéh bench tanpa poligon.
+Berm Standar = berm umum ({} m) · Catch = {} m	Standard berm = general berm ({} m) · Catch = {} m	Berma estándar = berma general ({} m) · Catch = {} m	Berm Standar = berm umum ({} m) · Catch = {} m
+Isi daftar bench	Fill bench list	Llenar lista de bancos	Eusian daptar bench
+Kosongkan	Clear	Vaciar	Kosongkeun
+Hapus semua baris per bench	Delete all per-bench rows	Eliminar todas las filas por banco	Pupus sadaya baris per bench
+Belum ada daftar bench. Klik Isi daftar bench (dari lantai desain sampai puncak topografi).	No bench list yet. Click Fill bench list (from the design floor up to the topography peak).	Aún no hay lista de bancos. Pulse Llenar lista de bancos (desde el piso del diseño hasta la cima de la topografía).	Teu acan aya daptar bench. Klik Eusian daptar bench (ti lantai desain dugi ka puncak topografi).
+Bench RL	Bench RL	Banco RL	Bench RL
+Tipe berm	Berm type	Tipo de berma	Tipe berm
+Zona	Zone	Zona	Zona
+Muka °	Face °	Cara °	Muka °
+Berm m	Berm m	Berma m	Berm m
+Hasil	Result	Resultado	Hasil
+Standar	Standard	Estándar	Standar
+Catch	Catch	Catch	Catch
+Tanpa	None	Ninguna	Tanpa
+ikut pola	follow pattern	según patrón	nuturkeun pola
+{} bench · {} diubah · klik Buat pit / perbarui desain untuk menerapkan.	{} benches · {} changed · click Build pit / update the design to apply.	{} bancos · {} modificados · pulse Crear pit / actualice el diseño para aplicar.	{} bench · {} dirobah · klik Damel pit / apdet desain pikeun nerapkeun.
+Butuh lantai desain (bentuk awal / pit) dan topografi untuk membuat daftar bench.	A design floor (initial shape / pit) and topography are needed to build the bench list.	Se necesita un piso de diseño (forma inicial / pit) y topografía para crear la lista de bancos.	Peryogi lantai desain (bentuk awal / pit) sareng topografi pikeun ngadamel daptar bench.
