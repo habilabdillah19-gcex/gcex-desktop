@@ -81,7 +81,7 @@ fn ekspor_seperti_html() {
 fn simpan_seperti_html() {
     let r = acuan();
     let hasil = bangun_semua(&r);
-    let pm = Pemodelan { l: hasil.into_iter().map(|x| x.0).collect(), cur: r["save"]["cur"].as_i64() };
+    let pm = Pemodelan { l: hasil.into_iter().map(|x| x.0).collect(), cur: r["save"]["cur"].as_i64(), ..Default::default() };
     assert_eq!(pm.json().unwrap(), r["save"]);
     // buka → simpan identik
     assert_eq!(Pemodelan::dari(&r["save"]).json().unwrap(), r["save"]);
@@ -146,7 +146,7 @@ fn simpan_buka_project() {
     use oreworks::simpan::{buat_owproj, simpan_owproj, Tambal};
     let r = acuan();
     let hasil = bangun_semua(&r);
-    let mut pm = Pemodelan { l: hasil.iter().map(|x| x.0.clone()).collect(), cur: Some(2) };
+    let mut pm = Pemodelan { l: hasil.iter().map(|x| x.0.clone()).collect(), cur: Some(2), ..Default::default() };
     pm.l[0].s[0].a = Some(1);
     let (m, s) = &hasil[0];
     let s = s.as_ref().unwrap();
@@ -171,4 +171,28 @@ fn simpan_buka_project() {
     assert_eq!(p.wireframe[0].ms, Some(m.id));
     assert_eq!(p.wireframe[0].t, w.t);
     std::fs::remove_dir_all(&dir).ok();
+}
+
+/// regresi: blok `pemodelan` juga memuat `implisit` / `strata` (Studio Implisit HTML); mengubah solid string lalu
+/// menyimpan tidak boleh membuang kunci itu (dulu `Pemodelan` hanya membawa `L` / `cur`).
+#[test]
+fn pemodelan_pertahankan_implisit_strata() {
+    let j = serde_json::json!({
+        "L": [{"id": 1, "nm": "Solid 1", "col": "#d81b60", "den": 2.6, "m": "v", "az": 90, "E": 1000, "N": 2000, "S": []}],
+        "cur": 1,
+        "implisit": {"v": 2, "doms": [{"id": 1, "nm": "Vein_1", "col": "#d81b60", "p": {}, "vis": true}], "flags": {"DH01": [[1.0, 3.5, 1]]}, "nid": 2, "sid": 1, "act": 1},
+        "strata": {"kol": "LITO", "L": [{"kode": "LIM"}], "o": {"cell": 5}}
+    });
+    let mut pm = Pemodelan::dari(&j);
+    pm.l[0].nm = "Solid diubah".into();
+    let o = pm.json().unwrap();
+    assert_eq!(o["implisit"], j["implisit"]);
+    assert_eq!(o["strata"], j["strata"]);
+    assert_eq!(o["L"][0]["nm"], "Solid diubah");
+    // tanpa solid string: blok tetap ditulis bila ada implisit
+    let mut pm2 = pm.clone();
+    pm2.l.clear();
+    let o2 = pm2.json().unwrap();
+    assert!(o2.get("L").is_none());
+    assert_eq!(o2["implisit"], j["implisit"]);
 }

@@ -81,6 +81,8 @@ impl Default for ModelS {
 pub struct Pemodelan {
     pub l: Vec<ModelS>,
     pub cur: Option<i64>,
+    /// kunci lain blok `pemodelan` (`implisit`, `strata`, …) dibawa utuh agar tidak hilang saat disimpan
+    pub lain: serde_json::Map<String, J>,
 }
 
 fn angka(v: Option<&J>) -> Option<f64> {
@@ -211,14 +213,25 @@ impl Pemodelan {
     pub fn dari(j: &J) -> Pemodelan {
         let l: Vec<ModelS> = j.get("L").and_then(|v| v.as_array()).map(|a| a.iter().map(ModelS::dari).collect()).unwrap_or_default();
         let cur = angka(j.get("cur")).map(|x| x as i64).filter(|c| l.iter().any(|m| m.id == *c)).or(l.first().map(|m| m.id));
-        Pemodelan { l, cur }
+        let lain = j.as_object().map(|o| o.iter().filter(|(k, _)| *k != "L" && *k != "cur").map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default();
+        Pemodelan { l, cur, lain }
     }
     /// `msSave`: None bila kosong (bagian tidak ditulis)
     pub fn json(&self) -> Option<J> {
-        if self.l.is_empty() {
+        let mut o = serde_json::Map::new();
+        if !self.l.is_empty() {
+            o.insert("L".into(), J::Array(self.l.iter().map(|m| m.json()).collect()));
+            o.insert("cur".into(), json!(self.cur));
+        }
+        for (k, v) in &self.lain {
+            if !v.is_null() {
+                o.insert(k.clone(), v.clone());
+            }
+        }
+        if o.is_empty() {
             return None;
         }
-        Some(json!({"L": self.l.iter().map(|m| m.json()).collect::<Vec<_>>(), "cur": self.cur}))
+        Some(J::Object(o))
     }
     pub fn id_baru(&self) -> i64 {
         self.l.iter().map(|m| m.id + 1).max().unwrap_or(1).max(1)
