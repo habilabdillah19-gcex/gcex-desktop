@@ -6575,14 +6575,36 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Panel Properti** tidak lagi melebar sendiri saat membuka grup dengan satuan panjang (mis. *Ekonomi*: "USD/t per bench"); dulu panel melebar tiap bingkai sampai batas 620 px dan label di kiri terpotong. Satuan kini di kanan, isian mengisi sisa lebar.
 - Uji: `uji_ui.rs` `semua_glyph_tersedia` (setiap tampilan, dialog, bahasa EN dan layar lisensi dilukis tanpa glyph hilang) dan `panel_properti_tidak_melebar`; keduanya GAGAL di 0.1.3 dan LULUS di 0.1.4. Aplikasi Electron tidak berubah versi.
 
-## 385. Pit Shell Optimization 0.1.11 — jendela tampilan kosong saat mulai, hillshade topografi
+## 384. Pit Studio 0.1.42 — Jadwal otomatis dengan aturan tambang (drop cut & lantai kerja)
+
+- **Jadwal → Pit Schedule → Langkah 3 → Otomatis → Detail & aturan** kini punya dua aturan baru:
+  - **drop cut: bench baru dibuka dari jalan angkut** — blok pertama tiap bench harus dekat jalan desain pada elevasi bench itu. Hasilnya bench dibuka dari kaki ramp lalu melebar, bukan lubang terisolasi di tengah pit.
+  - **bench bawah dibuka setelah bench atas ≥ n blok** — memberi lantai kerja untuk excavator dan dump truck (0 = mati).
+- Konfigurasi jadwal baru menyalakan semua aturan fisik (bench atas lebih dulu dengan lereng kerja, akses dari blok tetangga, drop cut, lantai kerja 3 blok). Project lama tetap memakai pengaturannya sendiri; centang aturan di panel untuk memakainya.
+- Bila tidak ada blok yang memenuhi semua aturan, satu bukaan dilonggarkan dan dicatat (sama seperti aturan akses).
+- Kuncian Grade: bila semua ore yang terbuka di bawah kadar minimum, waste dikupas lebih dulu menuju ore yang berkadar cukup.
+- Catatan: aturan fisik membuat ore kaya di dasar pit baru terjangkau di akhir umur tambang; kadar beberapa periode terakhir bisa melewati batas maksimum.
+
+## 385. Pit Studio 0.1.43 — Demo penjadwalan dengan logika tambang & terjemahan
+
+- Demo **J · Pit Schedule** (Klik blok): urutan klik kini bench demi bench — drop cut di kolom ramp tiap bench, bench dilebarkan penuh, baru turun. Tidak ada lagi parit sempit sampai dasar pit di awal jadwal.
+- Demo **L · Blok tambang**: bench teratas dibuka 3 blok menjauhi akses dulu (lantai kerja excavator & DT), baru drop cut satu bench.
+- Panel Pit Schedule dan Rainbow Contour kini diterjemahkan ke English / Español / Basa Sunda (pilih bahasa di tombol 🌐).
+
+## 386. Pit Studio 0.1.44 — Demo berbahasa Inggris
+
+- Pilih bahasa **English** di tombol 🌐 pada bar menu, lalu buka **Bantuan → Demo**. Keterangan demo tampil dalam bahasa Inggris.
+- Bab penjadwalan (J, K, L, M, U) dan Rainbow Contour (Q) sekaligus berjalan dengan antarmuka Inggris. Bab lain menampilkan keterangan Inggris bila tersedia, tetapi antarmukanya tetap Indonesia selama demo.
+- Perekaman video demo Inggris: `NODE_PATH=$(npm root -g) node tools/uji-ps/rec_demo_en.js app-ps/index.html <indeks bab> <nama> <folder>`.
+
+## 387. Pit Shell Optimization 0.1.11 — jendela tampilan kosong saat mulai, hillshade topografi
 - Aplikasi dibuka tanpa block model sintetis bawaan: peta level, penampang dan 3D kosong sampai data dimuat dan optimasi dijalankan (juga setelah *Berkas > Proyek baru*). Untuk mencoba tanpa data, pilih *Sumber data > Model sintetis (fiktif)* lalu *Jalankan optimasi*, atau jalankan *Demo*.
 - Peta level menggambar topografi sebagai **hillshade** (cahaya dari barat laut, 45°): relief, lereng dan pit eksisting terlihat bertekstur seperti tampilan DTM. Warna lapisan (topografi, kedalaman shell, kadar) tetap, dikalikan kecerahan hillshade.
 - Tampilan 3D: lapisan baru **Wireframe** (rusuk wireframe GC dan EXP yang dimuat), bisa dimatikan lewat kotak centang, sama dengan versi native.
 - Perbaikan: tampilan 3D digambar ulang saat ukurannya berubah (sebelumnya gambar pertama setelah optimasi bisa sedikit terentang).
 - Uji: `prototipe-pso/uji_mulai_kosong.py` (dijalankan CI lewat `tools/uji/uji_regresi_pso.py`).
 
-## 386. Pit Shell Optimization NATIVE 0.1.5 — jendela tampilan kosong saat mulai, hillshade topografi
+## 388. Pit Shell Optimization NATIVE 0.1.5 — jendela tampilan kosong saat mulai, hillshade topografi
 - Sama dengan HTML 0.1.11: tanpa model sintetis saat dibuka / *Proyek baru*, jendela tampilan kosong (tanpa teks), dan hillshade topografi di peta level.
 - Uji: `uji_ui.rs` `tampilan_kosong_saat_mulai` (GAGAL di 0.1.4, LULUS di 0.1.5) dan `hillshade_topografi`.
 - Bahasa Inggris lengkap: label tombol bilah alat, tab tampilan, pilih berkas, status "Ready.", lencana sumber data, "Loaded:", kolom "Metal", menu "Blocks: …", keterangan lapisan peta dan tabel kandidat pushback (Floor RL, infeasible) kini ikut diterjemahkan; angka memakai format bahasa aktif (Inggris 1,296,000 / 195.0) (uji `label_inggris_lengkap`: GAGAL sebelum perbaikan, LULUS sesudahnya).

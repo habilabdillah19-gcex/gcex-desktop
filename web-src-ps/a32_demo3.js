@@ -27,12 +27,14 @@ DMCH.push({id:'J',nm:'Pit Schedule — jadwal per fleet, grade × tonnage, desai
  const d2=(o,p)=>{const c=cen(o);return Math.hypot(c[0]-p[0],c[1]-p[1]);},o0=R.L.slice().sort((x,y)=>d2(x,HR[0])-d2(y,HR[0]))[0];
  const arah=[...kol.keys()].some(kk=>kk===o0.s+'|'+(o0.b+1))&&(()=>{const q=kol.get(o0.s+'|'+(o0.b+1));return q&&d2(q[0],HR[0])>d2(o0,HR[0]);})()?1:-1;
  const urut=[],sudah=new Set(),masuk=o=>{if(!sudah.has(o.key)){sudah.add(o.key);urut.push(o);}};
- for(let st=0;;st++){const c=kol.get(o0.s+'|'+(o0.b+arah*st));if(!c)break;const lv=ks[Math.min(st,ks.length-1)];for(const o of c)if(o.k>=lv)masuk(o);}
+ /* 0.1.43 (mine planner): tidak menggali parit tangga sampai dasar dulu — tiap bench: drop cut di kolom ramp bench itu, lalu bench dilebarkan penuh, baru turun */
+ const rampK=new Map();ks.forEach((k,st)=>{const c=kol.get(o0.s+'|'+(o0.b+arah*st));const o=c&&c.find(q=>q.k===k);if(o)rampK.set(k,o);});
  /* pelebaran: bench demi bench dari atas; tiap bench menyebar (BFS) dari blok bench itu yang sudah terbuka (kaki ramp) */
- for(const k of ks){const B=R.L.filter(o=>o.k===k);const M=new Map(B.map(o=>[o.s+'|'+o.b,o]));let Q=B.filter(o=>sudah.has(o.key));if(!Q.length)Q=[B.slice().sort((x,y)=>d2(x,HR[0])-d2(y,HR[0]))[0]];
+ for(const k of ks){const B=R.L.filter(o=>o.k===k);const M=new Map(B.map(o=>[o.s+'|'+o.b,o]));let Q=rampK.has(k)?[rampK.get(k)]:B.filter(o=>sudah.has(o.key));if(!Q.length)Q=[B.slice().sort((x,y)=>d2(x,HR[0])-d2(y,HR[0]))[0]];
   const lihat=new Set(Q.map(o=>o.key));Q=Q.slice();while(Q.length){const o=Q.shift();masuk(o);for(const [ds,db] of [[0,1],[0,-1],[1,0],[-1,0]]){const q=M.get((o.s+ds)+'|'+(o.b+db));if(q&&!lihat.has(q.key)){lihat.add(q.key);Q.push(q);}}}
   for(const o of B)masuk(o);}
- await dmCap('J · 4 Ramp / drop cut','Klik blok: mulai dari ujung jalan angkut','Mode "Klik blok": urutan klik = urutan gali. Blok pertama di ujung jalan angkut (timur laut); tiap blok berikutnya di strip yang sama turun satu bench — tangga ini menjadi jalan masuk.');
+ try{window.__PS3._urutJ=urut.map(o=>o.k);}catch(_){}
+ await dmCap('J · 4 Ramp / drop cut','Klik blok: mulai dari ujung jalan angkut','Mode "Klik blok": urutan klik = urutan gali. Blok pertama di ujung jalan angkut (timur laut) = drop cut. Bench itu dilebarkan dulu; bench berikutnya dibuka satu blok lebih jauh di strip yang sama — ramp turun bertahap, bukan sumur.');
  await dmCam([...HXD(600700,9200800),245+HXZ,430,0.55],1400);try{mbPick(true);}catch(_){}await dW(300);
  let nTampil=0;
  for(const o of urut){const c=cen(o),z=kz(o)+2;if(nTampil<10){const sp=dmScr(c[0],c[1],z);await dmMove(sp[0],sp[1]);await dW(160);dmRip();nTampil++;}mbSchedAdd(o);if(nTampil<=10)await dW(260);
@@ -179,8 +181,8 @@ DMCH.push({id:'L',nm:'Blok tambang: bench × strip × blok, cadangan per blok, j
  for(const v of ['sr','kls']){const e=$('mbcol');await dmPoint(e);dmRip();e.value=v;e.dispatchEvent(new Event('change'));await dW(2600);}
  await dmCap(S+' 5','Lihat bench di bawahnya','"Tampil" bisa dipindah ke bench tertentu untuk melihat isi bench yang belum terbuka.');
  {const e=$('mbvw'),o=[...e.options];for(const i of [2,4,0]){if(!o[i])continue;await dmPoint(e);dmRip();e.value=o[i].value;e.dispatchEvent(new Event('change'));await dW(i?2200:900);}}{const e=$('mbcol');e.value='kadar';e.dispatchEvent(new Event('change'));}
- await dmCap(S+' 6','Jadwalkan dengan klik blok: drop cut','Mulai dari blok di ujung jalan angkut (timur laut). Strip yang sama menjauhi akses: blok kedua diklik 2× (turun 2 bench), ketiga 3× — tangga ini menjadi jalan masuk.');
- await dmClick('#mbpk');{const A=dmAkses();if(A){for(let st=0;st<3;st++)for(let n=0;n<=st;n++)await clickB(A.s,A.b+A.ar*st);}}
+ await dmCap(S+' 6','Jadwalkan dengan klik blok: drop cut','Mulai dari blok di ujung jalan angkut (timur laut): bench teratas dibuka 3 blok menjauhi akses dulu (lantai kerja untuk excavator & DT), baru drop cut 1 bench di kaki ramp — bukan sumur sempit 3 bench.');
+ await dmClick('#mbpk');{const A=dmAkses();if(A){for(let st=0;st<3;st++)await clickB(A.s,A.b+A.ar*st);await clickB(A.s,A.b);}}
  await dmCap(S+' 6','Fleet kedua: lebarkan bench teratas','+ Fleet membuat Fleet A2; ia melebarkan bench teratas di strip sebelah, mulai dari sisi akses (warna garis = fleet).');
  await dmClick('#schfl');{const A=dmAkses();if(A)for(let st=0;st<3;st++)await clickB(A.s1,A.b+A.ar*st);}{const e=$('mbcol');e.value='fleet';e.dispatchEvent(new Event('change'));}await dW(2200);mbPick(false);
  await dmCap(S+' 7','Jalankan','Mesin jadwal yang sama: tiap blok digali sampai dasar bench-nya menurut kapasitas alat; lereng antar-blok tetap dijaga.');
