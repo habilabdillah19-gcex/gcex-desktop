@@ -189,3 +189,16 @@ pemilik + kasus regresi di `tools/uji/uji_regresi_ps.py` (GAGAL di versi lama, L
 - Panel Bentuk awal & parameter → ⇧ Impor batas (.str / .dxf)… (padanan `#plf` HTML): string tertutup terbesar (luas) atau
   terpanjang (× 0,001) dipilih; RL = isian RL, bila kosong rata-rata RL string dibulatkan. `ps_core::digit::pilih_batas`,
   kait `PITSTUDIO_BATAS=berkas`. Paritas `tests/batas_paritas.rs` (kunci `data/batas/` dari HTML 0.1.44, berkas sintetis).
+
+## Multi-area tahap 1 (22 Des 2026)
+- `desain::Base.extra` (BASE.extra) + `Mesin::areas / area_p / area_z_of / start_set / gen_up_pend / run_multi`: area tambahan
+  dari dasar tanpa jalan; lantai per RL area digabung saat bench mencapai RL itu (benchStep `pend`).
+- Perbaikan bersama: `topo_above` memakai kotak batas src SEMUA area (a9:292) — dengan satu area hasilnya tidak berubah.
+  Ditemukan lewat varian kunci DEBUG=1 di `data/multi_area/ekspor_multi.js` (mentah / hanya satu tahap / tanpa satu tahap):
+  selisih hanya muncul bila nestFix aktif.
+- `run_multi` menolak dengan pesan jelas: mode selain Dasar pit, staging, jalan, urat tambahan (veinMerge), RL atas per area
+  (capBuild / areaRegions), lantai bertingkat — tahap berikutnya.
+- UI: Bentuk awal → ✚ Tambah area pit lain (gambar / impor berikutnya masuk extra), daftar area (RL lantai, RL atas, hapus).
+- Tahap 2 (RL atas per area): a14 `capBuild` → `desain/cap.rs` `CapG` (grid 2 m Float32, bilinear), `Mesin::topo_z` dijepit,
+  `Hasil.cap` dipakai `pit_final` untuk permukaan / volume; `rl_trim` hanya keterangan; rlCap tidak dipakai bila ≥ 2 area.
+  Paritas skenario atas_satu / atas_dua (CAPG t & k, keterangan, string, volume). `areaRegions` (__CAPOLD) tidak diport.

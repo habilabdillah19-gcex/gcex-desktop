@@ -22,6 +22,7 @@ use serde_json::Value;
 use std::rc::Rc;
 
 pub(crate) mod bangkit;
+pub mod cap;
 pub mod batas;
 pub mod jalan;
 mod halus;
@@ -83,6 +84,10 @@ pub struct Base {
     pub rv: Option<[f64; 2]>,
     /// jalan berikutnya (a85, maks 2 dipakai): titik awal, vektor, `flip` (putar berlawanan)
     pub rx: Vec<([f64; 2], [f64; 2], bool)>,
+    /// `noRamp` (area / urat tanpa jalan sendiri)
+    pub no_ramp: bool,
+    /// area tambahan (`BASE.extra`, a3 "Tambah area pit lain" / "Tambah urat lain"); kosong = satu area
+    pub extra: Vec<Base>,
 }
 
 /// Isian project yang dipakai generator (setara keadaan HTML sesudah `$('pjo').onchange`, a7_out.js:108-112).
@@ -211,6 +216,8 @@ pub struct Hasil {
     pub surf: Option<crate::permukaan_pit::Permukaan>,
     /// keluaran tiap panggilan `conn()` selama smVerify (untuk uji paritas)
     pub smv: Vec<sahkan::Conn>,
+    /// a14 CAPG (≥ 2 area dengan RL atas): `topoZ` dijepit ke permukaan ini (juga untuk volume / garis potong)
+    pub cap: Option<cap::CapG>,
     /// pesan informasi panel hasil (bukan peringatan), mis. perbaikan otomatis jalan terlipat (a11 FOLD)
     pub info: Vec<String>,
 }
@@ -420,14 +427,21 @@ impl Konteks {
 
 /// `pj.base` / `pj.stg.base` → [`Base`] (satu area, mode dari dasar)
 fn base_dari(b: &Value) -> Result<Base, String> {
-    if b.get("extra").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
-        return Err("lebih dari satu area belum didukung generator native".into());
+    let mut base = area_dari(b, None);
+    base.extra = b.get("extra").and_then(Value::as_array).map_or(Vec::new(), |a| a.iter().map(|x| area_dari(x, Some(&base))).collect());
+    if !matches!(base.mode.as_str(), "bot" | "top" | "topo") {
+        return Err(format!("mode bentuk awal '{}' belum didukung (hanya dari dasar / puncak pit / batas topo)", base.mode));
     }
-    let base = Base {
+    Ok(base)
+}
+
+/// Satu area `BASE` / `BASE.extra[i]` (area tambahan mewarisi mode BASE; z kosong = NaN → `areaZ` memakai BASE.z).
+fn area_dari(b: &Value, induk: Option<&Base>) -> Base {
+    Base {
         kind: teks_opt(b.get("kind")),
         src: b.get("src").map(titik2).unwrap_or_default(),
         z: ang(b.get("z")),
-        mode: b.get("mode").and_then(Value::as_str).unwrap_or("bot").to_string(),
+        mode: induk.map_or_else(|| b.get("mode").and_then(Value::as_str).unwrap_or("bot").to_string(), |i| i.mode.clone()),
         vein: truthy(b.get("vein")),
         w: ang(b.get("w")),
         z_top: ang(b.get("zTop")),
@@ -442,11 +456,9 @@ fn base_dari(b: &Value) -> Result<Base, String> {
                 a.iter().take(2).filter_map(|x| Some((x.get("rs").and_then(p2_opt)?, x.get("rv").and_then(p2_opt)?, truthy(x.get("flip"))))).collect()
             })
             .unwrap_or_default(),
-    };
-    if !matches!(base.mode.as_str(), "bot" | "top" | "topo") {
-        return Err(format!("mode bentuk awal '{}' belum didukung (hanya dari dasar / puncak pit / batas topo)", base.mode));
+        no_ramp: truthy(b.get("noRamp")),
+        extra: Vec::new(),
     }
-    Ok(base)
 }
 
 pub(crate) type Poli = Rc<Paths>;

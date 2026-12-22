@@ -606,3 +606,14 @@ String tertutup terbesar = poligon, selain itu string terpanjang = garis urat	La
 tidak ada string yang bisa dipakai	no usable string	ninguna cadena utilizable	teu aya string anu tiasa dianggo
 Bentuk awal diimpor dari {} ({} titik, RL {}). Tekan Buat pit.	Initial shape imported from {} ({} points, RL {}). Press Build pit.	Forma inicial importada de {} ({} puntos, RL {}). Pulse Crear pit.	Bentuk awal diimpor ti {} ({} titik, RL {}). Pencét Damel pit.
  · {} titik berkoordinat tidak wajar dilewati	 · {} points with unreasonable coordinates skipped	 · {} puntos con coordenadas no razonables omitidos	 · {} titik koordinatna teu wajar dilangkungan
+✚ Tambah area pit lain	✚ Add another pit area	✚ Añadir otra área de pit	✚ Tambihan area pit sanés
+✚ Area berikutnya: gambar / impor sekarang…	✚ Next area: draw / import now…	✚ Área siguiente: dibuje / importe ahora…	✚ Area salajengna: gambar / impor ayeuna…
+Bentuk berikutnya (gambar poligon / garis urat / impor) menjadi area pit tambahan; pit-pit bergabung saat bench naik	The next shape (polygon / vein line / import) becomes an extra pit area; the pits merge as benches rise	La siguiente forma (polígono / línea de veta / importación) será un área de pit adicional; los pits se unen al subir los bancos	Bentuk salajengna (poligon / garis urat / impor) janten area pit tambihan; pit-pit ngahiji nalika bench naék
+Area tambahan diimpor dari {} ({} titik). Tekan Buat pit.	Extra area imported from {} ({} points). Press Build pit.	Área adicional importada de {} ({} puntos). Pulse Crear pit.	Area tambihan diimpor ti {} ({} titik). Pencét Damel pit.
+Area tambahan siap ({} titik). Tekan Buat pit.	Extra area ready ({} points). Press Build pit.	Área adicional lista ({} puntos). Pulse Crear pit.	Area tambihan siap ({} titik). Pencét Damel pit.
+Urat	Vein	Veta	Urat
+Area	Area	Área	Area
+titik	points	puntos	titik
+RL lantai area ini (kosong = RL dasar)	Floor RL of this area (empty = base RL)	RL de piso de esta área (vacío = RL base)	RL lantai area ieu (kosong = RL dasar)
+Hapus area	Delete area	Eliminar área	Pupus area
+RL atas area ini: di atasnya dianggap sudah tergali (tahap sebelumnya)	Upper RL of this area: material above is treated as already mined (earlier stage)	RL superior de esta área: lo de arriba se considera ya excavado (etapa anterior)	RL luhur area ieu: di luhurna dianggap parantos digali (tahap saméméhna)

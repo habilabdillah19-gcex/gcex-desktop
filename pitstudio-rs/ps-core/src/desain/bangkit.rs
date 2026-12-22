@@ -87,6 +87,8 @@ pub(crate) struct Mesin<'a> {
     pub kl: Kl,
     grids: Vec<&'a Grid>,
     tmk: RefCell<Option<Paths>>,
+    /// a14 CAPG (dibangun di awal runNew bila ≥ 2 area dan ada RL atas)
+    pub(crate) capg: RefCell<Option<super::cap::CapG>>,
     ta: RefCell<HashMap<i64, Paths>>,
     /// `RDTMP` (a92: putaran jalan bulat) dan `RDINW` (jalan ke dalam sedang dibangun)
     pub rdtmp: std::cell::Cell<bool>,
@@ -123,6 +125,7 @@ impl<'a> Mesin<'a> {
             kl: Kl { o: k.o, cor: std::cell::Cell::new(k.corner) },
             grids: k.topo.iter().collect(),
             tmk: RefCell::new(None),
+            capg: RefCell::new(None),
             ta: RefCell::new(HashMap::new()),
             rdtmp: std::cell::Cell::new(false),
             rdinw: std::cell::Cell::new(false),
@@ -143,9 +146,84 @@ impl<'a> Mesin<'a> {
     pub fn ada_topo(&self) -> bool {
         !self.grids.is_empty()
     }
-    /// `topoZ(E,N)` (tanpa permukaan kerja WS, tanpa CAPG — keduanya kosong di Desain baru satu area)
+    /// `topoZ(E,N)` (tanpa permukaan kerja WS) dibungkus a14: dijepit ke CAPG bila ada
     pub fn topo_z(&self, e: f64, n: f64) -> f64 {
-        tin_pit::topo_z(&self.grids, e, n)
+        let t = tin_pit::topo_z(&self.grids, e, n);
+        if !t.is_finite() {
+            return t;
+        }
+        match self.capg.borrow().as_ref() {
+            Some(g) => {
+                let c = g.z(e, n);
+                if c < t { c } else { t }
+            }
+            None => t,
+        }
+    }
+    /// a14 `capBuild()` (tanpa `__CAPOLD`, bukan mode edit): ≥ 2 area, area dengan RL atas berhingga
+    pub(crate) fn cap_build(&self) {
+        *self.capg.borrow_mut() = None;
+        let ar = self.areas();
+        if ar.len() < 2 {
+            return;
+        }
+        let kl = &self.kl;
+        let mut l: Vec<(f64, Vec<Vec<[f64; 2]>>, f64)> = Vec::new();
+        let mut pas: Vec<Poli> = Vec::new();
+        for a in &ar {
+            let pa = self.area_p(a);
+            pas.push(pa.clone());
+            let t = self.a_top_of(a);
+            if !t.is_finite() {
+                continue;
+            }
+            let pa: Paths = pa.iter().filter(|r| c_area(r) > 0.0).cloned().collect();
+            if pa.is_empty() {
+                continue;
+            }
+            let zb = self.area_z_of(a);
+            let p0 = self.prm_at(zb + 0.01);
+            let o = if t > zb { kl.c_off(&pa, super::jalan::proj_dist(t - zb, &p0)) } else { pa };
+            let p = self.prm_at(t + 0.01);
+            let k = p.h / (p.a + p.b / p.n.max(1.0)).max(0.1);
+            l.push((t, o.iter().filter(|r| c_area(r) > 0.0).map(|r| kl.ring_of(r)).collect(), k));
+        }
+        if l.is_empty() {
+            return;
+        }
+        let (mut x0, mut x1, mut y0, mut y1) = (1e18f64, -1e18f64, 1e18f64, -1e18f64);
+        for pa in &pas {
+            for r in pa.iter() {
+                for q in kl.ring_of(r) {
+                    x0 = jmin(x0, q[0]);
+                    x1 = jmax(x1, q[0]);
+                    y0 = jmin(y0, q[1]);
+                    y1 = jmax(y1, q[1]);
+                }
+            }
+        }
+        let (m, c) = (500.0, 2.0);
+        x0 -= m;
+        y0 -= m;
+        x1 += m;
+        y1 += m;
+        let nx = ((x1 - x0) / c).ceil() as usize + 1;
+        let ny = ((y1 - y0) / c).ceil() as usize + 1;
+        let mut z = vec![0f32; nx * ny];
+        for j in 0..ny {
+            for i in 0..nx {
+                let (x, y) = (x0 + i as f64 * c, y0 + j as f64 * c);
+                let mut v = f64::INFINITY;
+                for q in &l {
+                    let w = q.0 + q.2 * super::cap::jarak(&q.1, x, y);
+                    if w < v {
+                        v = w;
+                    }
+                }
+                z[j * nx + i] = v as f32;
+            }
+        }
+        *self.capg.borrow_mut() = Some(super::cap::CapG { x0, y0, c, nx, ny, z, l: l.iter().map(|q| (q.0, q.2)).collect() });
     }
 
     // ------------------------------------------------------------ parameter (a4 + a62)
@@ -522,7 +600,8 @@ impl<'a> Mesin<'a> {
             return u.clone();
         }
         let (mut x0, mut x1, mut y0, mut y1) = (1e18f64, -1e18f64, 1e18f64, -1e18f64);
-        for p in &self.k.base.src {
+        // a9:292 kotak batas dari src SEMUA area (areas())
+        for p in self.areas().iter().flat_map(|a| a.src.iter()) {
             x0 = jmin(x0, p[0]);
             x1 = jmax(x1, p[0]);
             y0 = jmin(y0, p[1]);
@@ -589,9 +668,8 @@ impl<'a> Mesin<'a> {
 
     // ------------------------------------------------------------ bentuk awal & bench
 
-    /// `baseApply` (a3): BASE.P = areaP (garis urat → cLineBuf selebar vw; poligon → SimplifyPolygons + cClean)
-    pub fn base_p(&self) -> Poli {
-        let b = &self.k.base;
+    /// `areaP(a)` (a3): garis urat → cLineBuf selebar `a.w` (urat tambahan) / `vw`; poligon → SimplifyPolygons + cClean
+    pub(crate) fn area_p(&self, b: &super::Base) -> Poli {
         let kl = &self.kl;
         let w = if b.vein && b.w > 0.0 {
             b.w
@@ -600,6 +678,62 @@ impl<'a> Mesin<'a> {
             if v == 0.0 || v.is_nan() { 10.0 } else { v }
         };
         Rc::new(if b.kind == "line" { kl.c_line_buf(&b.src, w) } else { c_clean(&kl.simplify(&vec![kl.to_c(&b.src)]), 0.0) })
+    }
+    /// `areas()` = [BASE, ...BASE.extra]
+    pub(crate) fn areas(&self) -> Vec<&super::Base> {
+        std::iter::once(&self.k.base).chain(self.k.base.extra.iter()).collect()
+    }
+    /// `baseApply` (a3): BASE.P = gabungan areaP semua area (satu area → areaP BASE)
+    pub fn base_p(&self) -> Poli {
+        let mut pu: Option<Poli> = None;
+        for a in self.areas() {
+            let pa = self.area_p(a);
+            pu = Some(match pu {
+                Some(u) if !u.is_empty() => Rc::new(self.kl.c_union(&u, &pa)),
+                _ => pa,
+            });
+        }
+        pu.unwrap_or_default()
+    }
+    /// `areaZ(a)`: area tambahan tanpa z → BASE.z; dari dasar: RL bawah area yang lebih tinggi menaikkan lantai
+    pub(crate) fn area_z_of(&self, a: &super::Base) -> f64 {
+        let base = &self.k.base;
+        let z = if std::ptr::eq(a, base) || !a.z.is_finite() { base.z } else { a.z };
+        if base.mode == "bot" {
+            let b = self.a_bot_of(a);
+            if b.is_finite() && b > z {
+                return b;
+            }
+        }
+        z
+    }
+    pub(crate) fn a_bot_of(&self, a: &super::Base) -> f64 {
+        let v = if a.z_bot.is_finite() { a.z_bot } else { self.k.pfloat("pZmin") };
+        if v.is_finite() { v } else { f64::NAN }
+    }
+    pub(crate) fn a_top_of(&self, a: &super::Base) -> f64 {
+        let v = if a.z_top.is_finite() { a.z_top } else { self.k.pfloat("pZmax") };
+        if v.is_finite() { v } else { f64::NAN }
+    }
+    /// `startSet()` tanpa CL: lantai per area (topoFit), digabung per RL (dibulatkan 0,01 m), urut naik
+    pub(crate) fn start_set(&self) -> Vec<Lantai> {
+        let mut g: Vec<(i64, Lantai)> = Vec::new();
+        for a in self.areas() {
+            let pa = self.area_p(a);
+            if pa.is_empty() {
+                continue;
+            }
+            let z = self.area_z_of(a);
+            let p = self.topo_fit(&pa, z);
+            let k = (z * 100.0).round() as i64;
+            match g.iter_mut().find(|q| q.0 == k) {
+                Some(q) => q.1.p = Rc::new(self.kl.c_union(&q.1.p, &p)),
+                None => g.push((k, Lantai { z, p })),
+            }
+        }
+        let mut l: Vec<Lantai> = g.into_iter().map(|q| q.1).collect();
+        l.sort_by(|a, b| a.z.partial_cmp(&b.z).unwrap_or(std::cmp::Ordering::Equal));
+        l
     }
     /// `areaZ(a)` untuk BASE
     pub(crate) fn area_z(&self) -> f64 {
@@ -643,16 +777,32 @@ impl<'a> Mesin<'a> {
 
     /// `genUp(P0,z0,o)` + pemoles a27 (__NOPOL)
     fn gen_up(&self, p0: Poli, z0: f64, zmax: f64, kait: &mut dyn FnMut(&Jejak)) -> (Vec<BenchK>, Vec<String>) {
+        self.gen_up_pend(p0, z0, zmax, Vec::new(), kait)
+    }
+    /// genUp dengan `o.pend` (startSet multi-area): lantai area yang lebih tinggi digabung ke bench saat RL-nya tercapai
+    /// (benchStep a9: `q.z <= st.z + 0.01` → cUnion)
+    pub(crate) fn gen_up_pend(&self, p0: Poli, z0: f64, zmax: f64, mut pend: Vec<Lantai>, kait: &mut dyn FnMut(&Jejak)) -> (Vec<BenchK>, Vec<String>) {
         let mut b: Vec<BenchK> = Vec::new();
         let mut warn: Vec<String> = Vec::new();
         let (mut st_p, mut st_z) = (p0, z0);
         for i in 0..150 {
+            if !pend.is_empty() {
+                let mut keep = Vec::new();
+                for q in pend.drain(..) {
+                    if q.z <= st_z + 0.01 {
+                        st_p = if st_p.is_empty() { q.p } else { Rc::new(self.kl.c_union(&st_p, &q.p)) };
+                    } else {
+                        keep.push(q);
+                    }
+                }
+                pend = keep;
+            }
             let r = self.bench_step(&st_p, st_z, z0);
             kait(&Jejak {
                 up: true,
                 z: st_z,
                 p: &st_p,
-                pend: 0,
+                pend: pend.len(),
                 stop: r.stop,
                 toe: r.bench.as_ref().map(|x| &*x.toe),
                 crest: r.bench.as_ref().map(|x| &*x.crest),
@@ -730,6 +880,8 @@ impl<'a> Mesin<'a> {
 
     /// `runNew()` cabang dari dasar (tanpa jalan) → `rlTrim` → `showResult`
     pub fn run_new(&self, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
+        // a14 pembungkus runNew: capBuild
+        self.cap_build();
         // a23 pembungkus runNew: ringkasan lantai bertingkat di atas info hasil
         if self.ter().is_some() {
             let inf = self.ter_info();
@@ -753,6 +905,9 @@ impl<'a> Mesin<'a> {
         if self.k.base.mode != "bot" {
             return Err(format!("belum diport: mode bentuk awal \"{}\"", self.k.base.mode));
         }
+        if !self.k.base.extra.is_empty() {
+            return self.run_multi(base_p, kait);
+        }
         // startSet
         let z = self.area_z();
         let p = self.topo_fit(&base_p, z);
@@ -768,6 +923,39 @@ impl<'a> Mesin<'a> {
         // jalan ke dalam (rampInward) hanya bila ada jalan
         let b = self.rl_trim(b, &mut warn);
         self.show_result(b, &floors, warn, zmin, (*base_p).clone(), None)
+    }
+    /// `runNew()` ≥ 2 area (BASE.extra) dari dasar tanpa jalan: startSet (lantai per RL area) → genUp dengan pend →
+    /// rlTrim → showResult. Belum diport: RL atas per area (capBuild/areaRegions a14/a5), penggabungan urat (veinMerge),
+    /// jalan per area, staging, lantai bertingkat.
+    fn run_multi(&self, base_p: Poli, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
+        let ar = self.areas();
+        let belum = if self.k.base.mode != "bot" {
+            Some("mode selain Dasar pit")
+        } else if self.k.stage {
+            Some("staging")
+        } else if self.k.ron && ar.iter().any(|a| !a.no_ramp) {
+            Some("jalan")
+        } else if ar.iter().any(|a| a.vein) {
+            Some("urat tambahan (gabung urat)")
+        } else if self.ter().is_some() {
+            Some("lantai bertingkat")
+        } else {
+            None
+        };
+        if let Some(x) = belum {
+            return Err(format!("lebih dari satu area dengan {x} belum didukung generator native"));
+        }
+        let floors = self.start_set();
+        let Some(f0) = floors.first() else {
+            return Err("tidak ada area".into());
+        };
+        let (z0, p0) = (f0.z, f0.p.clone());
+        let pend: Vec<Lantai> = floors[1..].iter().map(|q| Lantai { z: q.z, p: q.p.clone() }).collect();
+        let tops: Vec<f64> = ar.iter().map(|a| self.a_top_of(a)).collect();
+        let zmax = if tops.iter().all(|t| t.is_finite()) { tops.iter().cloned().fold(f64::MIN, f64::max) } else { f64::NAN };
+        let (b, mut warn) = self.gen_up_pend(p0, z0, zmax, pend, kait);
+        let b = self.rl_trim(b, &mut warn);
+        self.show_result(b, &floors, warn, z0, (*base_p).clone(), None)
     }
     /// `runNew()` cabang dari dasar DENGAN jalan: genUp (a92) → jalan ke dalam (rampInward; gagal → jalan ke luar
     /// dengan peringatan) → rlTrim → showResult
@@ -1366,6 +1554,20 @@ impl<'a> Mesin<'a> {
     }
     /// `rlTrim(B,warn)` satu area: bench di atas RL atas dibuang
     fn rl_trim(&self, b: Vec<BenchK>, warn: &mut Vec<String>) -> Vec<BenchK> {
+        // a14: dengan CAPG bench tidak dibuang (bagian di atas RL atas sudah dipotong lewat topoZ), hanya keterangan
+        if self.capg.borrow().is_some() {
+            let d: Vec<String> = self
+                .areas()
+                .iter()
+                .enumerate()
+                .filter_map(|(k, a)| {
+                    let t = self.a_top_of(a);
+                    t.is_finite().then(|| format!("{} {} ≤ RL {}", if a.kind == "line" { "Urat" } else { "Area" }, k + 1, klip::f1(t)))
+                })
+                .collect();
+            warn.push(format!("ℹ RL atas per area: {} — dianggap sudah tergali (tahap sebelumnya, lereng sesuai geoteknik); bench di atasnya dipotong seperti bibir pit.", d.join(", ")));
+            return b;
+        }
         let t = self.a_top();
         if !t.is_finite() {
             return b;
@@ -1473,6 +1675,7 @@ impl<'a> Mesin<'a> {
         s0.extend(jr);
         let zmin = zmin.min(b[0].zt);
         Ok(Hasil {
+            cap: self.capg.borrow().clone(),
             base_p,
             bench: b.iter().map(|q| Bench { zt: q.zt, zc: q.zc, berm: q.berm, a: q.a, toe: (*q.toe).clone(), crest: (*q.crest).clone() }).collect(),
             s: s0.into_iter().map(|s| super::Str { t: s.t.to_string(), z: s.z, pts: s.pts }).collect(),

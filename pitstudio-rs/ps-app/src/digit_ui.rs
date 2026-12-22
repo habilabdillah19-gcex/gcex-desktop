@@ -26,11 +26,13 @@ pub struct Dga {
     pub min: f64,
     pub ch: bool,
     pub cut: f64,
+    /// "Tambah area pit lain" (a3 ADDA): bentuk berikutnya (gambar / impor) masuk `base.extra`
+    pub tambah: bool,
 }
 
 impl Default for Dga {
     fn default() -> Self {
-        Dga { sx: true, tol: 3.0, lock: false, step: 90.0, min_on: false, min: 120.0, ch: true, cut: 10.0 }
+        Dga { sx: true, tol: 3.0, lock: false, step: 90.0, min_on: false, min: 120.0, ch: true, cut: 10.0, tambah: false }
     }
 }
 
@@ -216,15 +218,129 @@ impl App {
             src = pts.iter().map(|p| [p[0], p[1]]).collect();
         }
         let z = z.unwrap_or(0.0);
-        self.prm_set("srl", Some(z));
-        if let Some(pj) = self.pit.as_mut() {
-            pj["base"] = json!({"kind": k, "src": src, "z": z, "mode": mode, "extra": []});
+        let ex = self.dga.tambah && self.pit.as_ref().is_some_and(|p| p["base"].is_object());
+        if !ex {
+            self.prm_set("srl", Some(z));
         }
+        self.pasang_base(k, &src, z, &mode);
         self.dig = DigUi::default();
         self.pf.hasil = None;
         self.pilih = Pilih::PitFinal;
         self.kotor = true;
-        self.pesan = tr!("Bentuk awal siap ({} titik, RL {}). Tekan Buat pit.", src.len(), angka(z, 1));
+        self.pesan = if ex { tr!("Area tambahan siap ({} titik). Tekan Buat pit.", src.len()) } else { tr!("Bentuk awal siap ({} titik, RL {}). Tekan Buat pit.", src.len(), angka(z, 1)) };
+    }
+
+    /// `baseSet` (a3): area baru menjadi BASE, atau — bila "Tambah area pit lain" aktif dan BASE ada — masuk `BASE.extra`
+    /// sebagai `{kind, src}` (RL lantai = RL dasar, bisa diubah di daftar area). → true bila jadi area tambahan.
+    fn pasang_base(&mut self, k: &str, src: &[[f64; 2]], z: f64, mode: &str) -> bool {
+        let tambah = std::mem::take(&mut self.dga.tambah);
+        let Some(pj) = self.pit.as_mut() else { return false };
+        if tambah && pj["base"].is_object() {
+            if !pj["base"]["extra"].is_array() {
+                pj["base"]["extra"] = json!([]);
+            }
+            if let Some(a) = pj["base"]["extra"].as_array_mut() {
+                a.push(json!({"kind": k, "src": src}));
+            }
+            return true;
+        }
+        pj["base"] = json!({"kind": k, "src": src, "z": z, "mode": mode, "extra": []});
+        false
+    }
+
+    /// Daftar area (a3 plinfo) bila ada area tambahan: jenis, jumlah titik, RL lantai area tambahan (kosong = RL dasar), hapus.
+    fn daftar_area(&mut self, ui: &mut egui::Ui) {
+        let Some(pj) = self.pit.as_ref() else { return };
+        let ex: Vec<Value> = pj["base"]["extra"].as_array().cloned().unwrap_or_default();
+        if ex.is_empty() {
+            return;
+        }
+        let z0 = pj["base"]["z"].as_f64().unwrap_or(f64::NAN);
+        let mut semua = vec![pj["base"].clone()];
+        semua.extend(ex);
+        let (mut hapus, mut rl): (Option<usize>, Option<(usize, Option<f64>)>) = (None, None);
+        let mut atas: Option<(usize, Option<f64>)> = None;
+        egui::Grid::new("dig_area").num_columns(5).spacing([8.0, 2.0]).show(ui, |ui| {
+            for (i, a) in semua.iter().enumerate() {
+                let urat = a["kind"].as_str() == Some("line");
+                let n = a["src"].as_array().map_or(0, |v| v.len());
+                ui.label(format!("{} {} · {} {}", if urat { t("Urat") } else { t("Area") }, i + 1, n, t("titik")));
+                if i == 0 {
+                    ui.label(RichText::new(tr!("RL {}", angka(z0, 1))).color(redup()));
+                } else {
+                    let v = a["z"].as_f64();
+                    let mut on = v.is_some();
+                    let mut z = v.unwrap_or(z0);
+                    ui.horizontal(|ui| {
+                        if ui.checkbox(&mut on, "").on_hover_text(t("RL lantai area ini (kosong = RL dasar)")).changed() {
+                            rl = Some((i, on.then_some(z)));
+                        }
+                        if on && ui.add(egui::DragValue::new(&mut z).speed(1.0).prefix("RL ")).changed() {
+                            rl = Some((i, Some(z)));
+                        }
+                    });
+                }
+                {
+                    let v = a["zTop"].as_f64();
+                    let mut on = v.is_some();
+                    let mut z = v.unwrap_or(z0 + 50.0);
+                    ui.horizontal(|ui| {
+                        if ui.checkbox(&mut on, "").on_hover_text(t("RL atas area ini: di atasnya dianggap sudah tergali (tahap sebelumnya)")).changed() {
+                            atas = Some((i, on.then_some(z)));
+                        }
+                        if on && ui.add(egui::DragValue::new(&mut z).speed(1.0).prefix("≤ RL ")).changed() {
+                            atas = Some((i, Some(z)));
+                        }
+                    });
+                }
+                if ui.small_button("✕").on_hover_text(t("Hapus area")).clicked() {
+                    hapus = Some(i);
+                }
+                ui.end_row();
+            }
+        });
+        let Some(pj) = self.pit.as_mut() else { return };
+        if let Some((i, z)) = rl
+            && let Some(a) = pj["base"]["extra"].get_mut(i - 1).and_then(Value::as_object_mut)
+        {
+            match z {
+                Some(z) => a.insert("z".into(), json!(z)),
+                None => a.remove("z"),
+            };
+            self.pf.hasil = None;
+        }
+        if let Some((i, z)) = atas {
+            let a = if i == 0 { pj["base"].as_object_mut() } else { pj["base"]["extra"].get_mut(i - 1).and_then(Value::as_object_mut) };
+            if let Some(a) = a {
+                match z {
+                    Some(z) => a.insert("zTop".into(), json!(z)),
+                    None => a.remove("zTop"),
+                };
+            }
+            self.pf.hasil = None;
+        }
+        if let Some(i) = hapus {
+            // a3: hapus area 1 → area tambahan pertama naik menjadi BASE (kind, src, rs)
+            if i == 0 {
+                let mut ex = pj["base"]["extra"].as_array().cloned().unwrap_or_default();
+                let n = ex.remove(0);
+                for k in ["kind", "src", "rs"] {
+                    match n.get(k) {
+                        Some(v) => pj["base"][k] = v.clone(),
+                        None => {
+                            if let Some(o) = pj["base"].as_object_mut() {
+                                o.remove(k);
+                            }
+                        }
+                    }
+                }
+                pj["base"]["extra"] = Value::Array(ex);
+            } else if let Some(a) = pj["base"]["extra"].as_array_mut() {
+                a.remove(i - 1);
+            }
+            self.pf.hasil = None;
+            self.kotor = true;
+        }
     }
 
     /// Impor bentuk awal dari berkas .str / .dxf (`#plf` HTML): string terbesar → poligon / garis urat; RL = isian RL,
@@ -250,14 +366,12 @@ impl App {
         self.prm_set("srl", Some(z));
         let mode = self.mode_dig();
         let n = src.len();
-        if let Some(pj) = self.pit.as_mut() {
-            pj["base"] = json!({"kind": k, "src": src, "z": z, "mode": mode, "extra": []});
-        }
+        let ex = self.pasang_base(k, &src, z, &mode);
         self.dig = DigUi::default();
         self.pf.hasil = None;
         self.pilih = Pilih::PitFinal;
         self.kotor = true;
-        self.pesan = tr!("Bentuk awal diimpor dari {} ({} titik, RL {}). Tekan Buat pit.", nama, n, angka(z, 1));
+        self.pesan = if ex { tr!("Area tambahan diimpor dari {} ({} titik). Tekan Buat pit.", nama, n) } else { tr!("Bentuk awal diimpor dari {} ({} titik, RL {}). Tekan Buat pit.", nama, n, angka(z, 1)) };
         if bad > 0 {
             self.pesan += &tr!(" · {} titik berkoordinat tidak wajar dilewati", bad);
         }
@@ -426,6 +540,12 @@ impl App {
                 if on.is_some() && ui.button(t("Batal")).clicked() {
                     self.dig_batal();
                 }
+                if on.is_none() && self.pit.as_ref().is_some_and(|p| p["base"].is_object()) && m2 == "bot" {
+                    let lb = if self.dga.tambah { t("✚ Area berikutnya: gambar / impor sekarang…") } else { t("✚ Tambah area pit lain") };
+                    if ui.selectable_label(self.dga.tambah, lb).on_hover_text(t("Bentuk berikutnya (gambar poligon / garis urat / impor) menjadi area pit tambahan; pit-pit bergabung saat bench naik")).clicked() {
+                        self.dga.tambah = !self.dga.tambah;
+                    }
+                }
                 if on.is_none()
                     && ui.button(format!("⇧ {}", t("Impor batas (.str / .dxf)…"))).on_hover_text(t("String tertutup terbesar = poligon, selain itu string terpanjang = garis urat")).clicked()
                     && let Some(p) = rfd::FileDialog::new().add_filter("Surpac / DXF", &["str", "dxf", "txt"]).pick_file()
@@ -433,6 +553,7 @@ impl App {
                     self.impor_batas(&p);
                 }
             });
+            self.daftar_area(ui);
             egui::CollapsingHeader::new(t("Alat bantu digitasi")).show(ui, |ui| {
                 let d = &mut self.dga;
                 ui.horizontal(|ui| {

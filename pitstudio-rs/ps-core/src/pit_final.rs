@@ -97,7 +97,15 @@ pub fn buat_ter(pj: &Value, ter: Option<desain::teras::Teras>) -> Result<PitFina
     let topo_g: Vec<Grid> = topo_t.iter().map(|t| tin_pit::grid_of(t, None)).collect();
     let ada_topo = !topo_g.is_empty();
     let gref: Vec<&Grid> = topo_g.iter().collect();
-    let tz = |e: f64, n: f64| tin_pit::topo_z(&gref, e, n);
+    // a14 CAPG (≥ 2 area dengan RL atas): topoZ dijepit ke permukaan batas atas gabungan
+    let capg = hasil.cap.clone();
+    let tz = |e: f64, n: f64| {
+        let t = tin_pit::topo_z(&gref, e, n);
+        match &capg {
+            Some(g) if t.is_finite() => t.min(g.z(e, n)),
+            _ => t,
+        }
+    };
     // permukaan dari smVerify bila ada (string akhir sesudah jaring pengaman penghalusan); garis potong & volume dihitung
     // dari permukaan akhir ini (MIGRASI.md bug 4: HTML memakai r.vol / r.day basi dari sebelum smVerify)
     let surf = match hasil.surf.take() {
@@ -110,7 +118,14 @@ pub fn buat_ter(pj: &Value, ter: Option<desain::teras::Teras>) -> Result<PitFina
     let day = ekspor_pit::day_of(&hasil.foot, &surf.g, o, &lk, Some(&hl));
     let h = k.num("pH");
     // rlCap (a5): satu area → RL atas galian `aTop` = zTop area atau isian pZmax; volume dibatasi RL itu
-    let zt = if k.base.z_top.is_finite() { k.base.z_top } else { k.pfloat("pZmax") };
+    // ≥ 2 area: rlCap tidak dipakai (CAPG) atau RL atas tak berhingga; batas per wilayah (__CAPOLD) tidak diport
+    let zt = if !k.base.extra.is_empty() {
+        f64::NAN
+    } else if k.base.z_top.is_finite() {
+        k.base.z_top
+    } else {
+        k.pfloat("pZmax")
+    };
     let cap = move |_: f64, _: f64| zt;
     let capr: Option<&dyn Fn(f64, f64) -> f64> = if zt.is_finite() { Some(&cap) } else { None };
     let vol = if ada_topo { permukaan_pit::vol_of(&hasil.foot, &surf.g, hasil.zmin, h, &tz, capr) } else { Volume::default() };
@@ -233,6 +248,7 @@ fn dari_edit(pj: &Value, e: crate::desain::edit::HasilEdit, t0: std::time::Insta
     zc.dedup_by(|a, b| (*a - *b).abs() < 0.05);
     let bench = zc.iter().filter(|&&z| z > e.zmin + 0.05).map(|&z| desain::Bench { zt: z - h, zc: z, berm: false, a: f64::NAN, toe: Vec::new(), crest: Vec::new() }).collect();
     let hasil = desain::Hasil {
+        cap: None,
         base_p: Vec::new(),
         bench,
         s: e.s.iter().map(|q| Str { t: q.0.clone(), z: q.1, pts: q.2.clone() }).collect(),
