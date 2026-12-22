@@ -120,7 +120,7 @@ impl App {
         // input kamera
         let (mod_shift, scroll, zoom) = ui.input(|i| (i.modifiers.shift, i.smooth_scroll_delta.y, i.zoom_delta()));
         let fm_alat = self.fm.dig || self.fm.geom.is_some();
-        let alat = self.pl.alat.is_some() || self.st.gambar || fm_alat;
+        let alat = self.pl.alat.is_some() || self.st.gambar || fm_alat || self.sl.tarik;
         if resp.dragged_by(egui::PointerButton::Primary) && !mod_shift && !alat {
             let d = resp.drag_delta();
             self.kam.orbit(d.x, d.y);
@@ -142,6 +142,10 @@ impl App {
         }
         if self.flt.gambar.is_some() {
             self.gambar_poligon_input(ui, &resp, rect);
+        } else if self.sl.tarik {
+            let jangkau = self.batas_tampil().map(|(a, b)| (b - a).length()).unwrap_or(1000.0);
+            let pt = p.clone();
+            self.sl_tarik_input(ui, rect, jangkau, &pt);
         } else if self.st.gambar {
             let jangkau = self.batas_tampil().map(|(a, b)| (b - a).length()).unwrap_or(1000.0);
             let pt = p.clone();
@@ -181,6 +185,7 @@ impl App {
         if self.belah || (self.pn.di_3d && self.pn.siap) {
             self.bidang_di_3d(&p, rect, jangkau);
         }
+        self.sl_semua_3d(&p, rect, jangkau);
         self.poligon_di_3d(&p, rect, jangkau);
         self.plan_di_3d(&p, rect, jangkau);
         self.ms_di_3d(&p, rect, jangkau);
@@ -206,6 +211,11 @@ impl App {
 
     fn render_ke(&mut self, r: &mut oreworks::render3d::Renderer, rs: &eframe::egui_wgpu::RenderState, p: &egui::Painter, rect: Rect, ppp: f32, jangkau: f32) {
         r.ppp = ppp;
+        let klip = self.sl_klip();
+        if klip != r.klip {
+            r.klip = klip;
+            self.kotor = true;
+        }
         let (w, h) = ((rect.width() * ppp).round().max(1.0) as u32, (rect.height() * ppp).round().max(1.0) as u32);
         if r.atur_ukuran(&rs.device, w, h) || self.tex.is_none() {
             if let Some(view) = r.hasil_view.as_ref() {

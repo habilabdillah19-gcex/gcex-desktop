@@ -104,6 +104,43 @@ impl Sayatan {
             Mode::Level => format!("Level RL {} · ±{} m", fmt(self.rl), fmt(self.t)),
         }
     }
+    /// alat "✎ Tarik garis sayatan" (HTML `slpk`): garis a → b (E, N) jadi penampang vertikal — azimut a→b, pusat di
+    /// tengah, geser 0, panjang = |ab|. `false` bila garis < 1 m (tidak diubah).
+    pub fn dari_tarik(&mut self, a: [f64; 2], b: [f64; 2]) -> bool {
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let len = dx.hypot(dy);
+        if len < 1.0 {
+            return false;
+        }
+        let r1 = |v: f64| (v * 10.0).round() / 10.0;
+        let r2 = |v: f64| (v * 100.0).round() / 100.0;
+        self.m = Mode::Vertikal;
+        self.azd = r1(dx.atan2(dy).to_degrees().rem_euclid(360.0));
+        self.e = r2((a[0] + b[0]) / 2.0);
+        self.n = r2((a[1] + b[1]) / 2.0);
+        self.off = 0.0;
+        self.len = r1(len);
+        true
+    }
+    /// bidang potong "Potong 3D" (Slicing, `scUpd` HTML) di koordinat lokal (dikurangi `o`): titik p tampil bila
+    /// n·p + d ≥ 0 untuk semua bidang. Vertikal: slab ±t di sekitar garis (+ batas panjang bila len > 0); Level: RL ± t.
+    pub fn klip(&self, o: [f64; 3]) -> Vec<[f32; 4]> {
+        let f = |a: f64, b: f64, c: f64, d: f64| [a as f32, b as f32, c as f32, d as f32];
+        match self.m {
+            Mode::Vertikal => {
+                let (u, r) = (self.u(), self.nr());
+                let s = (self.e - o[0]) * r[0] + (self.n - o[1]) * r[1] + self.off;
+                let mut k = vec![f(r[0], r[1], 0.0, -(s - self.t)), f(-r[0], -r[1], 0.0, s + self.t)];
+                if self.len > 0.0 {
+                    let sa = (self.e - o[0]) * u[0] + (self.n - o[1]) * u[1];
+                    k.push(f(u[0], u[1], 0.0, -(sa - self.len / 2.0)));
+                    k.push(f(-u[0], -u[1], 0.0, sa + self.len / 2.0));
+                }
+                k
+            }
+            Mode::Level => vec![f(0.0, 0.0, 1.0, -(self.rl - self.t - o[2])), f(0.0, 0.0, -1.0, self.rl + self.t - o[2])],
+        }
+    }
     /// ujung garis sayatan untuk tampilan 3D/peta (mode vertikal); panjang 0 → `cadangan`
     pub fn ujung(&self, cadangan: f64) -> ([f64; 2], [f64; 2]) {
         let h = if self.len > 0.0 { self.len / 2.0 } else { cadangan / 2.0 };
@@ -604,5 +641,48 @@ mod uji_setelan_awal {
         assert_eq!((r.e, r.n), ((5000.0 + s * 62.5).round(), (8000.0 + c * 62.5).round()));
         // terlalu sedikit data
         assert!(setelan_awal(seg.iter().take(3).copied(), 0.5).is_none());
+    }
+}
+
+#[cfg(test)]
+mod uji_klip {
+    use super::*;
+    fn lolos(k: &[[f32; 4]], p: [f32; 3]) -> bool {
+        k.iter().all(|b| b[0] * p[0] + b[1] * p[1] + b[2] * p[2] + b[3] >= 0.0)
+    }
+    #[test]
+    fn slab_vertikal_dan_level() {
+        let o = [500_000.0, 9_100_000.0, 100.0];
+        // garis az 90 (barat–timur) di N = 9 100 050, tebal ±5 → tampil hanya |N − 9 100 050| ≤ 5
+        let q = Sayatan { e: 500_010.0, n: 9_100_050.0, azd: 90.0, t: 5.0, ..Default::default() };
+        let k = q.klip(o);
+        assert_eq!(k.len(), 2);
+        assert!(lolos(&k, [123.0, 50.0, 7.0]));
+        assert!(lolos(&k, [-900.0, 54.9, -50.0]));
+        assert!(!lolos(&k, [0.0, 56.0, 0.0]));
+        assert!(!lolos(&k, [0.0, 44.0, 0.0]));
+        // geser +10 (normal az 90 = (0, −1)) → slab pindah ke N = 9 100 040
+        let g = Sayatan { off: 10.0, ..q.clone() };
+        assert!(lolos(&g.klip(o), [0.0, 40.0, 0.0]) && !lolos(&g.klip(o), [0.0, 50.0, 0.0]));
+        // panjang 40 → |E − 500 010| ≤ 20
+        let p = Sayatan { len: 40.0, ..q.clone() };
+        let kp = p.klip(o);
+        assert_eq!(kp.len(), 4);
+        assert!(lolos(&kp, [29.0, 50.0, 0.0]) && !lolos(&kp, [31.0, 50.0, 0.0]) && !lolos(&kp, [-11.0, 50.0, 0.0]));
+        // level RL 120 ± 2 → z lokal 18..22
+        let l = Sayatan { m: Mode::Level, rl: 120.0, t: 2.0, ..Default::default() };
+        let kl = l.klip(o);
+        assert!(lolos(&kl, [1e4, -1e4, 20.0]) && lolos(&kl, [0.0, 0.0, 18.0]) && !lolos(&kl, [0.0, 0.0, 17.0]) && !lolos(&kl, [0.0, 0.0, 23.0]));
+    }
+
+    #[test]
+    fn tarik_garis_jadi_penampang() {
+        let mut q = Sayatan { off: 7.0, m: Mode::Level, ..Default::default() };
+        assert!(!q.dari_tarik([10.0, 10.0], [10.5, 10.5]));
+        assert_eq!(q.m, Mode::Level);
+        assert!(q.dari_tarik([100.0, 200.0], [100.0, 300.0]));
+        assert_eq!((q.m, q.azd, q.e, q.n, q.off, q.len), (Mode::Vertikal, 0.0, 100.0, 250.0, 0.0, 100.0));
+        assert!(q.dari_tarik([0.0, 0.0], [-30.0, -40.0]));
+        assert_eq!((q.azd, q.len), (216.9, 50.0));
     }
 }

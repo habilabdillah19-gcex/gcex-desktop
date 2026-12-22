@@ -163,6 +163,9 @@ impl App {
                 if hu.add(tb(if self.ms.lapis { "☰ Lapisan ✓" } else { "☰ Lapisan" })).on_hover_text("Tampilkan / sembunyikan lapisan project (centang = tampil) tanpa keluar dari Studio").clicked() {
                     self.ms.lapis = !self.ms.lapis;
                 }
+                if hu.add(tb("✎ Sayatan")).on_hover_text("Tarik garis sayatan di 3D (pandangan plan): tekan, tarik, lepas = penampang vertikal · klik = penampang Level · Esc = batal; lalu kembali ke Studio").clicked() {
+                    self.slc_dari_studio();
+                }
                 let penuh = !self.panel_kiri && !self.panel_kanan;
                 if hu.add(tb(if penuh { "Jendela" } else { "Layar penuh" })).on_hover_text("Sembunyikan / tampilkan panel samping (F11)").clicked() {
                     self.panel_kiri = penuh;
@@ -243,6 +246,7 @@ impl App {
                     if ui.button("Pas").on_hover_text("Pas ke layar (F)").clicked() {
                         self.pn.v = None;
                     }
+
                     ui.separator();
                     ui.label(RichText::new("Snap").strong());
                     let sn = &mut self.ms.sn;

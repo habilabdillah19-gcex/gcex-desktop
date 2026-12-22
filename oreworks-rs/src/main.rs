@@ -35,6 +35,7 @@ mod bahasa;
 mod pref;
 mod ui_layout;
 mod ui_simpan;
+mod ui_slicing;
 mod ui_tabel;
 mod ui_tabel_bor;
 mod ui_viewport;
@@ -287,6 +288,8 @@ pub struct App {
     kmt: ui_komposit::StateKomposit,
     /// jendela Layout peta (PNG / PDF)
     ly: ui_layout::StateLayout,
+    /// jendela Slicing 2D / 3D
+    sl: ui_slicing::StateSlicing,
     /// preferensi per komputer (tema, aksen)
     pref: pref::Pref,
 }
@@ -376,6 +379,7 @@ impl App {
             km: Default::default(),
             kmt: Default::default(),
             ly: Default::default(),
+            sl: Default::default(),
             pref,
         };
         if let Some(p) = awal {
@@ -775,7 +779,7 @@ impl App {
         self.item.values().filter(|i| matches!(i.status, Status::Proses)).count() + self.membuka as usize
     }
 
-    fn pandang(&mut self, k: &str) {
+    pub(crate) fn pandang(&mut self, k: &str) {
         self.kam.preset(k);
         self.kotor = true;
     }
@@ -1032,6 +1036,7 @@ impl eframe::App for App {
         self.jendela_struktur(&ctx);
         self.jendela_pemetaan(&ctx);
         self.jendela_layout(&ctx);
+        self.jendela_slicing(&ctx);
         self.jendela_georef(&ctx);
         self.jendela_analisis(&ctx);
         self.jendela_kampanye(&ctx);

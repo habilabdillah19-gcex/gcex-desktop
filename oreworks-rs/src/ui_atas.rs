@@ -417,7 +417,15 @@ impl App {
                 self.panel_kiri = !self.panel_kiri;
             }
             tema::pemisah_v(ui, tema::garis());
-            tema::tombol_teks(ui, Ikon::Slicing, "Slicing", "Slicing: tahap berikutnya", false, false);
+            if tema::tombol_teks(ui, Ikon::Slicing, "Slicing", "Slicing 2D / 3D: penampang / level, potong 3D, tarik garis sayatan", ada, self.sl.buka).clicked() {
+                if self.sl.buka {
+                    self.sl.buka = false;
+                    self.sl.tarik = false;
+                    self.kotor = true;
+                } else {
+                    self.slc_buka();
+                }
+            }
             if tema::tombol_teks(ui, Ikon::Grafik, "Analisis", "Analisis", ada, self.an.buka).clicked() {
                 self.an.buka = !self.an.buka;
             }

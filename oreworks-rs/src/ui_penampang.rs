@@ -598,10 +598,14 @@ impl App {
 
     /// bidang sayatan digambar di atas tampilan 3D (garis tepi + nama)
     pub(crate) fn bidang_di_3d(&self, p: &egui::Painter, rect: Rect, jangkau: f32) {
+        self.bidang_q_3d(p, rect, jangkau, &self.pn.q, Color32::from_rgb(0xef, 0x6c, 0x00), 28);
+    }
+
+    /// bidang sebuah sayatan di 3D (aktif = oranye; tersimpan = abu-biru, Slicing "semua penampang")
+    pub(crate) fn bidang_q_3d(&self, p: &egui::Painter, rect: Rect, jangkau: f32, q: &Sayatan, warna: Color32, isi: u8) {
         let Some(pr) = &self.proj else { return };
         let Some((a, b)) = self.batas_tampil() else { return };
         let o = pr.origin;
-        let q = &self.pn.q;
         let lokal = |e: f64, n: f64, z: f64| glam::Vec3::new((e - o[0]) as f32, (n - o[1]) as f32, (z - o[2]) as f32);
         let sudut: Vec<glam::Vec3> = match q.m {
             Mode::Vertikal => {
@@ -621,9 +625,8 @@ impl App {
         };
         let pts: Option<Vec<Pos2>> = sudut.iter().map(|v| ke_layar(*v)).collect();
         let Some(pts) = pts else { return };
-        let oranye = Color32::from_rgb(0xef, 0x6c, 0x00);
-        p.add(egui::Shape::convex_polygon(pts.clone(), Color32::from_rgba_unmultiplied(0xef, 0x6c, 0x00, 28), Stroke::new(1.6, oranye)));
+        p.add(egui::Shape::convex_polygon(pts.clone(), Color32::from_rgba_unmultiplied(warna.r(), warna.g(), warna.b(), isi), Stroke::new(1.6, warna)));
         let nm = if q.nm.is_empty() { q.judul() } else { format!("{} · {}", q.nm, q.judul()) };
-        tema::teks_halo(p, pts[3] + egui::vec2(4.0, -4.0), egui::Align2::LEFT_BOTTOM, &nm, egui::FontId::proportional(11.5), oranye);
+        tema::teks_halo(p, pts[3] + egui::vec2(4.0, -4.0), egui::Align2::LEFT_BOTTOM, &nm, egui::FontId::proportional(11.5), warna);
     }
 }
