@@ -287,10 +287,16 @@ fn digitasi_klik_cepat_bukan_klik_ganda() {
     for p in titik { klik(&mut h, p); }
     let n = h.state().digit.as_ref().map(|d| d.p.len());
     assert_eq!(n, Some(4), "klik cepat di tempat berbeda menutup poligon (titik: {n:?}, wilayah: {:?})", h.state().s.wilayah.is_some());
+    h.state_mut().kam_peta.z = 2.0;
+    let pos0 = h.state().posisi;
+    // klik titik terakhir > 0,3 s sesudah titik sebelumnya: egui menghitung klik ganda penutup sebagai klik ganda biasa
+    h.run_steps(30);
     let akhir = pos2(c.x - 140.0, c.y + 10.0);
     klik(&mut h, akhir); klik(&mut h, akhir);
     h.run_steps(2);
     assert!(h.state().digit.is_none(), "klik ganda di satu tempat tidak menutup poligon: {:?} {:?}", h.state().digit.as_ref().map(|d| d.p.len()), h.state().s.status.0);
     let w = h.state().s.wilayah.as_ref().expect("wilayah poligon terbentuk");
     assert_eq!(w["P"].as_array().map(|p| p.len()), Some(5), "{w}");
+    assert_eq!(h.state().kam_peta.z, 2.0, "klik ganda penutup poligon ikut mereset zoom peta");
+    assert_eq!(h.state().posisi, pos0, "klik penutup poligon ikut memindah garis penampang");
 }

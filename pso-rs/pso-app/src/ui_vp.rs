@@ -205,15 +205,16 @@ impl App {
         p.rect_stroke(r, 0.0, Stroke::new(1.0, k.garis_p), egui::StrokeKind::Outside);
         // garis penampang
         if let Some((a, b)) = self.garis_pen(&m) { p.add(egui::Shape::line(vec![ke_layar(a[0], a[1]), ke_layar(b[0], b[1])], Stroke::new(1.5, k.exp))); }
-        // alat wilayah
+        // alat wilayah (klik yang menutup poligon tidak boleh ikut mereset zoom / memindah penampang di bawah)
+        let geser_awal = self.alat == AlatPeta::Geser && self.digit.is_none();
         self.interaksi_wilayah(ui, &resp, &ke_dunia, &ke_layar, &p, &k);
         // legenda & koordinat
         let ket = format!("{}   ×{:.1}", self.t(match self.lap { Lapisan::Topo => "Topografi", Lapisan::Kadar => "Kadar maks. kolom", Lapisan::Shell => "Kedalaman shell" }), z);
         p.text(rect.left_top() + Vec2::new(8.0, 6.0), egui::Align2::LEFT_TOP, ket, egui::FontId::proportional(12.0), k.teks2);
         if let Some(q) = self.kursor { p.text(rect.right_bottom() - Vec2::new(8.0, 6.0), egui::Align2::RIGHT_BOTTOM, format!("X {:.1}  Y {:.1}", q[0], q[1]), egui::FontId::monospace(11.0), k.teks2); }
-        if resp.double_clicked() && self.alat == AlatPeta::Geser { self.kam_peta = KamPeta { z: 1.0, cx: None, cy: None }; }
+        if resp.double_clicked() && geser_awal { self.kam_peta = KamPeta { z: 1.0, cx: None, cy: None }; }
         // klik peta menggeser posisi penampang
-        if resp.clicked() && self.alat == AlatPeta::Geser && self.digit.is_none() {
+        if resp.clicked() && geser_awal {
             if let Some(h) = resp.interact_pointer_pos() { let q = ke_dunia(h); self.set_posisi_dari(&m, q); }
         }
     }
