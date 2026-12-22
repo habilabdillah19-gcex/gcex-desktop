@@ -150,6 +150,28 @@ impl App {
                 self.pref.simpan();
                 self.kotor = true;
             }
+            let mut sk = None;
+            ui.menu_button(format!("Skala tampilan ({} %)", (self.pref.skala * 100.0).round()), |ui| {
+                for k in crate::pref::SKALA {
+                    if ui.radio((self.pref.skala - k).abs() < 0.001, format!("{} %", (k * 100.0).round())).clicked() {
+                        sk = Some(k);
+                    }
+                }
+                ui.label(egui::RichText::new("Ctrl + / Ctrl − / Ctrl 0").small().color(tema::redup()));
+            });
+            if let Some(k) = sk {
+                self.skala_set(ui.ctx(), k);
+            }
+            ui.separator();
+            if ui.button(if self.ux.maks.is_some() { "Kembalikan panel (Ctrl+Shift+F)" } else { "Maksimalkan viewport (Ctrl+Shift+F)" }).clicked() {
+                ui.close();
+                self.maks_set(None);
+            }
+            if ui.button("Mode presentasi (Ctrl+Shift+P)").on_hover_text("Hanya viewport, layar penuh; Esc untuk keluar").clicked() {
+                ui.close();
+                let ctx = ui.ctx().clone();
+                self.pres_set(&ctx, Some(true));
+            }
         });
         ui.menu_button("Data bor", |ui| {
             gelap(ui);

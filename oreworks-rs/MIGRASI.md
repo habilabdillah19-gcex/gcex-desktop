@@ -119,5 +119,7 @@ di HTML tanpa galat. Centang = sudah ada di versi Rust.
 - [x] Project Tree ala Leapfrog: folder (bersarang), pindahkan objek, folder aktif (Analisis / Studio), klik kanan
       objek: Ganti nama, Properti, Pindahkan, Hapus (`pohon.rs`, `ui_folder.rs`; bagian `pohon` = HTML `st.pohon`;
       Ekspor tetap lewat panel Properti / menu masing-masing)
-- [ ] UI/UX 0.38: skala tampilan, pintasan keyboard, maksimalkan viewport, mode presentasi
+- [x] UI/UX 0.38: skala tampilan 80–150 % (Ctrl + / − / 0, menu Tampilan, tersimpan di preferensi), maksimalkan viewport
+      (Ctrl+Shift+F, tombol ⛶ di bilah tab), mode presentasi (Ctrl+Shift+P, Esc keluar) — `ui_tampil.rs`. Navigasi menu
+      dengan keyboard memakai bawaan egui.
 - [ ] Demo Implisit, Demo Studio Pemetaan, Demo Project Tree & Analisis

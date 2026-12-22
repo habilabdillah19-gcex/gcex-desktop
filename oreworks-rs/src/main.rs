@@ -42,6 +42,7 @@ mod ui_demo;
 mod ui_orto_tile;
 mod ui_folder;
 mod ui_studio_peta;
+mod ui_tampil;
 mod ui_tabel;
 mod ui_tabel_bor;
 mod ui_viewport;
@@ -321,6 +322,8 @@ pub struct App {
     pf_resp: Option<egui::Response>,
     /// Studio Pemetaan (F8)
     sp: ui_studio_peta::StateSp,
+    /// skala tampilan, maksimalkan viewport, mode presentasi
+    ux: ui_tampil::StateUx,
     /// preferensi per komputer (tema, aksen)
     pref: pref::Pref,
 }
@@ -332,6 +335,9 @@ impl App {
         let pref = pref::Pref::muat();
         bahasa::pasang(&pref.bahasa);
         tema::pasang(&cc.egui_ctx, tema::tema_dari(&pref.tema), tema::aksen_dari(&pref.aksen));
+        // Ctrl + / − / 0 dikelola sendiri (langkah HTML, tersimpan di preferensi)
+        cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
+        cc.egui_ctx.set_zoom_factor(pref.skala);
         let (tx, rx) = channel();
         let r = cc.wgpu_render_state.as_ref().map(|rs| {
             let mut r = Renderer::new(&rs.device);
@@ -422,6 +428,7 @@ impl App {
             pfs: Default::default(),
             pf_resp: None,
             sp: Default::default(),
+            ux: Default::default(),
             pref,
         };
         if let Some(p) = awal {
@@ -1054,6 +1061,7 @@ fn bangun(p: &Project, cache: &Cache, k: Kunci, kx: &Konteks) -> anyhow::Result<
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.ux_pintasan(&ctx);
         self.bt_pintasan(&ctx);
         self.demo_tick(&ctx);
         self.pf_tick(&ctx);
@@ -1112,6 +1120,9 @@ impl eframe::App for App {
         );
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(judul));
 
+        let pres = self.ux.pres;
+        self.pres_label(&ctx);
+        if !pres {
         egui::Panel::top("judul").frame(egui::Frame::new().fill(tema::gelap()).inner_margin(egui::Margin::symmetric(8, 3))).exact_size(32.0).show(ui, |ui| self.bilah_judul(ui));
         egui::Panel::top("toolbar")
             .frame(egui::Frame::new().fill(tema::toolbar()).inner_margin(egui::Margin::symmetric(6, 3)).stroke(Stroke::new(1.0, tema::garis())))
@@ -1135,6 +1146,7 @@ impl eframe::App for App {
                 .show(ui, |ui| self.properti(ui));
             self.terapkan_orto();
             self.terapkan_wf(&ctx);
+        }
         }
         egui::CentralPanel::no_frame().show(ui, |ui| self.viewport(ui, frame));
         self.panel_legenda(&ctx);

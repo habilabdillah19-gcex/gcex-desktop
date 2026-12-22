@@ -51,6 +51,17 @@ impl App {
             p.line_segment([rt.right_top(), rt.right_bottom()], Stroke::new(1.0, tema::garis()));
             x += w;
         }
+        // tombol Maksimalkan viewport (Ctrl+Shift+F)
+        let rm = Rect::from_min_max(egui::pos2(r.right() - 192.0, r.top() + 3.0), egui::pos2(r.right() - 166.0, r.bottom() - 3.0));
+        let maks = self.ux.maks.is_some();
+        let rs = ui.interact(rm, ui.scope_id().with("maks"), egui::Sense::click()).on_hover_text(if maks { "Kembalikan panel (Ctrl+Shift+F)" } else { "Maksimalkan viewport: sembunyikan panel kiri & kanan (Ctrl+Shift+F)" });
+        if maks || rs.hovered() {
+            p.rect_filled(rm, 3.0, if maks { tema::aksen_muda() } else { tema::kertas() });
+        }
+        p.text(rm.center(), egui::Align2::CENTER_CENTER, "⛶", egui::FontId::proportional(14.0), if maks { tema::p().aksen_teks } else { tema::teks() });
+        if rs.clicked() {
+            self.maks_set(None);
+        }
         // tombol Belah 3D | Penampang
         let rb = Rect::from_min_max(egui::pos2(r.right() - 160.0, r.top() + 3.0), egui::pos2(r.right() - 8.0, r.bottom() - 3.0));
         let resp = ui.interact(rb, ui.scope_id().with("belah"), egui::Sense::click()).on_hover_text("Bagi tampilan: 3D di kiri, penampang 2D di kanan");
@@ -71,8 +82,11 @@ impl App {
 
     pub(crate) fn viewport(&mut self, ui: &mut egui::Ui, frame: &eframe::Frame) {
         let semua = ui.max_rect();
-        let (r_tab, rect) = semua.split_top_bottom_at_y(semua.top() + 28.0);
-        self.bar_tab(ui, r_tab);
+        // mode presentasi: tanpa bilah tab
+        let (r_tab, rect) = if self.ux.pres { (Rect::NOTHING, semua) } else { semua.split_top_bottom_at_y(semua.top() + 28.0) };
+        if !self.ux.pres {
+            self.bar_tab(ui, r_tab);
+        }
         self.kursor = None;
         match self.tab_vp {
             TabVp::Tiga if self.belah && self.proj.is_some() => {
