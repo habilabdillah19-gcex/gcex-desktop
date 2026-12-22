@@ -67,6 +67,8 @@ pub struct Tersimpan {
     /// versi suntingan bagian `gis` saat disimpan
     pub gis_v: u64,
     pub geov_v: u64,
+    /// pengaturan Layout peta tersimpan (`ui.fl`)
+    pub ly: serde_json::Value,
 }
 
 /// Properti ortofoto yang disunting di panel (`tg`, `rl`, `op`, `shade`, `mode`) + tanda hapus.
@@ -121,7 +123,7 @@ impl App {
             self.proj.as_ref().map(|p| (p.permukaan.len(), p.dataset.len(), p.lap.pemetaan.fitur.len(), p.origin)).unwrap_or_default();
         let orto = self.proj.as_ref().map(|p| p.lap.orto.iter().map(SnapOrto::dari).collect()).unwrap_or_default();
         let wf = self.proj.as_ref().map(|p| p.wireframe.iter().map(SnapWf::dari).collect()).unwrap_or_default();
-        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), km: self.km.clone(), plan: self.pl.list.clone(), ms: self.ms_json(), gaya: self.gaya, origin, lapis: self.lapis.clone(), stp: self.stp_list().to_vec(), st_ui: self.st_ui(), str_j: self.str_json(), fm_j: self.fm_json(), gis_v: self.gis.versi, geov_v: self.georef.versi };
+        self.tersimpan = Tersimpan { on: self.on.clone(), kp_on: self.kp_on.clone(), pn: self.pn.simpanan.clone(), n_permukaan, n_dataset, n_fitur, orto, wf, fl: simpanan_filter(&self.fl), f2: self.f2.clone(), km: self.km.clone(), plan: self.pl.list.clone(), ms: self.ms_json(), gaya: self.gaya, origin, lapis: self.lapis.clone(), stp: self.stp_list().to_vec(), st_ui: self.st_ui(), str_j: self.str_json(), fm_j: self.fm_json(), gis_v: self.gis.versi, geov_v: self.georef.versi, ly: self.ly.o.json() };
         self.flt.kp_ubah = false;
         self.fm_tunda.clear();
         self.ds_ganti.clear();
@@ -351,6 +353,10 @@ impl App {
                 t.push(Tambal::Ui { grup: "c", k, nilai: a.into() });
             }
         }
+        let lj = self.ly.o.json();
+        if lj != self.tersimpan.ly {
+            t.push(Tambal::UiKunci { k: "fl", nilai: lj });
+        }
         if self.f2 != self.tersimpan.f2 {
             t.push(Tambal::Ganti { bagian: "filter2", nilai: self.f2.json() });
         }
@@ -380,6 +386,7 @@ impl App {
             + (self.st_ui() != self.tersimpan.st_ui) as usize
             + (self.lapis != self.tersimpan.lapis) as usize
             + (self.gaya != self.tersimpan.gaya) as usize
+            + (self.ly.o.json() != self.tersimpan.ly) as usize
             + p.permukaan.len().saturating_sub(n0)
             + p.dataset.len().saturating_sub(nd)
             + self.ds_ganti.iter().filter(|&&i| i < nd).count()

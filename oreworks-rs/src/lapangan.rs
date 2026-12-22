@@ -1165,6 +1165,8 @@ pub struct UiProj {
     pub lapis: HashMap<String, bool>,
     pub v: HashMap<String, String>,
     pub c: HashMap<String, bool>,
+    /// pengaturan Layout peta (`ui.fl`, `flxSave`)
+    pub fl: Option<serde_json::Value>,
 }
 
 impl UiProj {
@@ -1219,6 +1221,10 @@ impl Lapangan {
                     _ => HashMap::new(),
                 };
                 UiProj {
+                    fl: match u.get("fl") {
+                        V::Obj(_) => Some(u.get("fl").ke_json()),
+                        _ => None,
+                    },
                     lapis: peta_b(u.get("l")),
                     c: peta_b(u.get("c")),
                     v: match u.get("v") {

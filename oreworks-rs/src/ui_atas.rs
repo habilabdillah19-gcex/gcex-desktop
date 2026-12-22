@@ -261,6 +261,10 @@ impl App {
                 self.fm.buka = true;
                 self.fm_impor_pf();
             }
+            if ui.add_enabled(ada, egui::Button::new("Layout peta (PNG / PDF)…")).on_hover_text("Lembar peta A4 / A3 dengan legenda, skala, grid, inset dan kop peta").clicked() {
+                ui.close();
+                self.ly_buka();
+            }
         });
         for (nm, isi) in [
             ("Analisis", &["Penampang", "Studio pemodelan"][..]),
@@ -368,7 +372,13 @@ impl App {
             if tema::tombol_teks(ui, Ikon::Grafik, "Analisis", "Analisis", ada, self.an.buka).clicked() {
                 self.an.buka = !self.an.buka;
             }
-            tema::tombol_teks(ui, Ikon::Peta, "Layout peta", "Layout peta: tahap berikutnya", false, false);
+            if tema::tombol_teks(ui, Ikon::Peta, "Layout peta", "Layout peta (PNG / PDF)", ada, self.ly.buka).clicked() {
+                if self.ly.buka {
+                    self.ly.buka = false;
+                } else {
+                    self.ly_buka();
+                }
+            }
             tema::pemisah_v(ui, tema::GARIS);
             if tema::tombol_ikon(ui, Ikon::Kamera, "Simpan gambar 3D (PNG)", ada, false).clicked() {
                 self.minta_png = true;

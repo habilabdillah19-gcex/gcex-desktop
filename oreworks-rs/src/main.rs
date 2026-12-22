@@ -31,6 +31,7 @@ mod ui_fitur;
 mod ui_gis;
 mod ui_georef;
 mod ui_pohon;
+mod ui_layout;
 mod ui_simpan;
 mod ui_tabel;
 mod ui_tabel_bor;
@@ -282,6 +283,8 @@ pub struct App {
     /// komposit sampel (`KM`) dan panelnya
     km: oreworks::komposit::Komposit,
     kmt: ui_komposit::StateKomposit,
+    /// jendela Layout peta (PNG / PDF)
+    ly: ui_layout::StateLayout,
 }
 
 const LAPIS: [(&str, bool); 8] = [("bor", true), ("gc", true), ("pdh", true), ("orto", true), ("str2", true), ("stp", true), ("fm", true), ("fmp", true)];
@@ -366,6 +369,7 @@ impl App {
             ue: ui_unsur::StateUnsur::baru(),
             km: Default::default(),
             kmt: Default::default(),
+            ly: Default::default(),
         };
         if let Some(p) = awal {
             if ui_impor::berkas_permukaan(&p) {
@@ -436,6 +440,7 @@ impl App {
         self.gis = ui_gis::StateGis { pudar: self.gis.pudar, hover: self.gis.hover, versi: self.gis.versi, ..Default::default() };
         self.fm = ui_pemetaan::StateFm { buka: self.fm.buka, gaya: self.fm.gaya.clone(), gcl_teks: self.fm.gcl_teks.clone(), ..Default::default() };
         self.st_pasang(l);
+        self.ly_muat(l.ui.fl.as_ref());
         for (k, b) in LAPIS {
             self.lapis.insert(k, l.ui.lapis(k, b));
         }
@@ -1019,6 +1024,7 @@ impl eframe::App for App {
         self.jendela_im(&ctx);
         self.jendela_struktur(&ctx);
         self.jendela_pemetaan(&ctx);
+        self.jendela_layout(&ctx);
         self.jendela_georef(&ctx);
         self.jendela_analisis(&ctx);
         self.jendela_kampanye(&ctx);

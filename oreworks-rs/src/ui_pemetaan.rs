@@ -321,8 +321,12 @@ impl App {
         let cek: Vec<Vec<fm::Cek>> = (0..pf.len()).map(|i| fm::fmp_cek(&pf, i, topo.then_some(&|e, n| dr.z_topo_min(e, n) as f64))).collect();
         let mut lp_fmp = self.lp("fmp");
         let mut lp_fm = self.lp("fm");
+        let mut buka_ly = false;
         egui::Window::new("Pemetaan lapangan").open(&mut buka).resizable(true).default_width(420.0).default_height((ctx.content_rect().height() - 140.0).min(820.0)).show(ctx, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                if ui.button("🗺 Layout peta (PNG / PDF)").on_hover_text("Lembar peta A4 / A3 dengan legenda, skala, grid, inset dan kop peta").clicked() {
+                    buka_ly = true;
+                }
                 let s = &mut self.fm;
                 ui.label(RichText::new("Lapisan & label").strong());
                 ui.checkbox(&mut lp_fmp, "Titik pick-up");
@@ -445,6 +449,9 @@ impl App {
             });
         });
         self.fm.buka = buka;
+        if buka_ly {
+            self.ly_buka();
+        }
         self.fm_aksi(af);
         self.jendela_sesi(ctx);
         self.jendela_atribut(ctx);

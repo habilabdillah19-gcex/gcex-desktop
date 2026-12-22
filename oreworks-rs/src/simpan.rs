@@ -44,6 +44,8 @@ pub enum Tambal {
     GantiItem { bagian: &'static str, i: usize, nilai: J },
     /// `ui[grup][k] = nilai` (grup `v` = nilai isian, `c` = centang; `uiSave` HTML). Bagian / grup dibuat bila belum ada.
     Ui { grup: &'static str, k: &'static str, nilai: J },
+    /// `ui[k] = nilai` seluruhnya (mis. `ui.fl` = pengaturan Layout peta, `flxSave`)
+    UiKunci { k: &'static str, nilai: J },
 }
 
 impl Tambal {
@@ -55,7 +57,7 @@ impl Tambal {
             Tambal::Info { .. } => "",
             Tambal::KampanyeBaru { .. } => "kampanye",
             Tambal::Kanal { .. } => "pemetaan",
-            Tambal::Ui { .. } => "ui",
+            Tambal::Ui { .. } | Tambal::UiKunci { .. } => "ui",
         }
     }
 }
@@ -191,6 +193,13 @@ fn terapkan(j: &mut J, t: &Tambal) -> bool {
                 *g = J::Object(Map::new());
             }
             g.as_object_mut().unwrap().insert((*k).into(), nilai.clone());
+            true
+        }
+        Tambal::UiKunci { k, nilai } => {
+            if !j.is_object() {
+                *j = serde_json::json!({"v": {}, "c": {}, "l": {}});
+            }
+            j.as_object_mut().unwrap().insert((*k).into(), nilai.clone());
             true
         }
         Tambal::Kanal { fitur, els } => {
@@ -564,6 +573,13 @@ mod uji_baru {
         let mut j = json!({"v": {"vx": "2"}, "l": {"gc": false}});
         assert!(terapkan(&mut j, &Tambal::Ui { grup: "c", k: "htrj", nilai: false.into() }));
         assert_eq!(j, json!({"v": {"vx": "2"}, "l": {"gc": false}, "c": {"htrj": false}}));
+        // ui.fl (Layout peta) diganti utuh, kunci lain tetap
+        assert!(terapkan(&mut j, &Tambal::UiKunci { k: "fl", nilai: json!({"v": {"flt": "Peta"}}) }));
+        assert_eq!(j["fl"], json!({"v": {"flt": "Peta"}}));
+        assert_eq!(j["v"], json!({"vx": "2"}));
+        let mut j0 = J::Null;
+        assert!(terapkan(&mut j0, &Tambal::UiKunci { k: "fl", nilai: json!({}) }));
+        assert_eq!(j0, json!({"v": {}, "c": {}, "l": {}, "fl": {}}));
     }
 
     #[test]
