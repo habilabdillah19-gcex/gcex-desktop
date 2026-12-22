@@ -189,16 +189,16 @@ impl App {
             .default_pos(pos)
             .default_size([900.0, 420.0])
             .resizable(true)
-            .frame(Frame::window(&ctx.global_style()).inner_margin(0).fill(PANEL))
+            .frame(Frame::window(&ctx.global_style()).inner_margin(0).fill(panel()))
             .show(ctx, |ui| {
-                Frame::new().fill(NAVY).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
+                Frame::new().fill(navy()).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
                         let judul = match &self.say.hasil {
                             Some(r) => tr!("Sayatan  A→B {} m · azimut {}°", angka(r.geo.l, 1), angka(r.geo.az, 1)),
                             None => t("Sayatan").to_string(),
                         };
-                        ui.label(RichText::new(judul).color(MENU_TX).strong());
+                        ui.label(RichText::new(judul).color(menu_tx()).strong());
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if ui.button("✕").clicked() {
                                 buka = false;
@@ -206,57 +206,82 @@ impl App {
                         });
                     });
                 });
-                Frame::new().inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        let s = &mut self.say;
-                        ui.label("A");
-                        ui.add(egui::DragValue::new(&mut s.a[0]).speed(1.0).prefix("E "));
-                        ui.add(egui::DragValue::new(&mut s.a[1]).speed(1.0).prefix("N "));
-                        ui.label("B");
-                        ui.add(egui::DragValue::new(&mut s.b[0]).speed(1.0).prefix("E "));
-                        ui.add(egui::DragValue::new(&mut s.b[1]).speed(1.0).prefix("N "));
-                        ui.label(t("Geser"));
-                        ui.add(egui::DragValue::new(&mut s.off).speed(1.0).suffix(" m"))
-                            .on_hover_text(t("Geser garis sejajar ke kanan arah A→B (negatif = ke kiri)."));
-                        if ui.add(egui::Button::selectable(s.pilih > 0, t("Pilih A–B di 3D"))).clicked() {
-                            s.pilih = if s.pilih > 0 { 0 } else { 1 };
-                        }
-                        if ui.button(t("Barat–Timur")).clicked() {
-                            preset = Some(true);
-                        }
-                        if ui.button(t("Utara–Selatan")).clicked() {
-                            preset = Some(false);
-                        }
-                        ui.checkbox(&mut s.bm, t("block model"));
-                        ui.checkbox(&mut s.di_3d, t("tampil di 3D")).on_hover_text(t("Garis A→B dan posisi kursor penampang ditandai di tampilan 3D."));
-                        ui.checkbox(&mut s.peta, t("peta kunci")).on_hover_text(t("Denah kecil di pojok penampang: garis A–B, arah utara."));
-                        if ui.add(egui::Button::selectable(s.ukur, t("Ukur"))).on_hover_text(t("Klik dua titik di penampang → jarak, beda RL, sudut lereng. Klik ketiga = mulai lagi.")).clicked() {
-                            s.ukur = !s.ukur;
-                            s.ms.clear();
-                        }
-                        if ui.button(t("CSV…")).clicked() {
-                            csv = true;
-                        }
-                        if ui.button(t("PNG…")).clicked() {
-                            let slot = std::sync::Arc::new(std::sync::Mutex::new(None));
-                            let s2 = slot.clone();
-                            let c2 = ui.ctx().clone();
-                            s.png = Some(slot);
-                            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| {
-                                if let Ok(mut g) = s2.lock() {
-                                    *g = Some(img);
-                                }
-                                c2.request_repaint();
-                            })));
-                            ui.ctx().request_repaint();
-                        }
-                        if ui.add(egui::Button::selectable(s.lihat.is_some(), t("Lihat di 3D"))).on_hover_text(t("Kamera tegak lurus bidang sayatan, model di depan bidang dipotong; klik lagi = kembali.")).clicked() {
-                            lihat = true;
-                        }
-                    });
-                });
+                self.say_kontrol(ui, &mut csv, &mut lihat, &mut preset);
                 self.say_gambar(ui);
             });
+        self.say_pasca(ctx, buka, csv, lihat, preset);
+    }
+
+    /// Baris kontrol sayatan (A, B, geser, preset, CSV, PNG …) — dipakai jendela terapung dan tab Section / Split.
+    pub(super) fn say_kontrol(&mut self, ui: &mut egui::Ui, csv: &mut bool, lihat: &mut bool, preset: &mut Option<bool>) {
+        Frame::new().inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                let s = &mut self.say;
+                ui.label("A");
+                ui.add(egui::DragValue::new(&mut s.a[0]).speed(1.0).prefix("E "));
+                ui.add(egui::DragValue::new(&mut s.a[1]).speed(1.0).prefix("N "));
+                ui.label("B");
+                ui.add(egui::DragValue::new(&mut s.b[0]).speed(1.0).prefix("E "));
+                ui.add(egui::DragValue::new(&mut s.b[1]).speed(1.0).prefix("N "));
+                ui.label(t("Geser"));
+                ui.add(egui::DragValue::new(&mut s.off).speed(1.0).suffix(" m"))
+                    .on_hover_text(t("Geser garis sejajar ke kanan arah A→B (negatif = ke kiri)."));
+                if ui.add(egui::Button::selectable(s.pilih > 0, t("Pilih A–B di 3D"))).clicked() {
+                    s.pilih = if s.pilih > 0 { 0 } else { 1 };
+                }
+                if ui.button(t("Barat–Timur")).clicked() {
+                    *preset = Some(true);
+                }
+                if ui.button(t("Utara–Selatan")).clicked() {
+                    *preset = Some(false);
+                }
+                ui.checkbox(&mut s.bm, t("block model"));
+                ui.checkbox(&mut s.di_3d, t("tampil di 3D")).on_hover_text(t("Garis A→B dan posisi kursor penampang ditandai di tampilan 3D."));
+                ui.checkbox(&mut s.peta, t("peta kunci")).on_hover_text(t("Denah kecil di pojok penampang: garis A–B, arah utara."));
+                if ui.add(egui::Button::selectable(s.ukur, t("Ukur"))).on_hover_text(t("Klik dua titik di penampang → jarak, beda RL, sudut lereng. Klik ketiga = mulai lagi.")).clicked() {
+                    s.ukur = !s.ukur;
+                    s.ms.clear();
+                }
+                if ui.button(t("CSV…")).clicked() {
+                    *csv = true;
+                }
+                if ui.button(t("PNG…")).clicked() {
+                    let slot = std::sync::Arc::new(std::sync::Mutex::new(None));
+                    let s2 = slot.clone();
+                    let c2 = ui.ctx().clone();
+                    s.png = Some(slot);
+                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| {
+                        if let Ok(mut g) = s2.lock() {
+                            *g = Some(img);
+                        }
+                        c2.request_repaint();
+                    })));
+                    ui.ctx().request_repaint();
+                }
+                if ui.add(egui::Button::selectable(s.lihat.is_some(), t("Lihat di 3D"))).on_hover_text(t("Kamera tegak lurus bidang sayatan, model di depan bidang dipotong; klik lagi = kembali.")).clicked() {
+                    *lihat = true;
+                }
+            });
+        });
+    }
+
+    /// Isi sayatan di tab tampilan (Section / Split): kontrol + penampang memenuhi area.
+    pub(super) fn say_tab(&mut self, ui: &mut egui::Ui) {
+        if !self.say.buka || self.say.a == self.say.b {
+            self.buka_sayatan();
+        }
+        self.lapbm_permukaan();
+        self.say_hitung();
+        let (mut csv, mut lihat, mut preset) = (false, false, None);
+        self.say_kontrol(ui, &mut csv, &mut lihat, &mut preset);
+        self.say_tinggi = Some(ui.available_height() - 8.0);
+        self.say_gambar(ui);
+        self.say_tinggi = None;
+        let ctx = ui.ctx().clone();
+        self.say_pasca(&ctx, true, csv, lihat, preset);
+    }
+
+    fn say_pasca(&mut self, ctx: &egui::Context, buka: bool, csv: bool, mut lihat: bool, preset: Option<bool>) {
         if self.say.pilih == 1 && !self.pesan.starts_with(t("Sayatan")) {
             self.pesan = t("Sayatan: klik titik A di 3D.").into();
         }
@@ -386,14 +411,14 @@ impl App {
 
     fn say_gambar(&mut self, ui: &mut egui::Ui) {
         let Some(r) = &self.say.hasil else {
-            ui.label(RichText::new(t("Garis A→B terlalu pendek atau belum ada permukaan topografi / desain.")).color(MUT));
+            ui.label(RichText::new(t("Garis A→B terlalu pendek atau belum ada permukaan topografi / desain.")).color(redup()));
             return;
         };
-        let tinggi = (ui.available_height() - 46.0).clamp(160.0, 340.0);
+        let tinggi = self.say_tinggi.unwrap_or_else(|| (ui.available_height() - 46.0).clamp(160.0, 340.0)).max(160.0);
         let (resp, p) = ui.allocate_painter(Vec2::new(ui.available_width(), tinggi), egui::Sense::click());
         let rect = resp.rect;
         self.say.rect_png = Some(rect);
-        p.rect_filled(rect, 0.0, Color32::WHITE);
+        p.rect_filled(rect, 0.0, if crate::tema::gelap() { Color32::from_rgb(0x16, 0x16, 0x16) } else { Color32::WHITE });
         let (ml, mr, mt, mb) = (58.0f32, 16.0f32, 10.0f32, 26.0f32);
         let pw = (rect.width() - ml - mr).max(10.0);
         let ph = (rect.height() - mt - mb).max(10.0);
@@ -407,7 +432,7 @@ impl App {
             }
         }
         if !(z1 > z0) {
-            ui.label(RichText::new(t("Garis sayatan tidak memotong permukaan.")).color(MUT));
+            ui.label(RichText::new(t("Garis sayatan tidak memotong permukaan.")).color(redup()));
             return;
         }
         // skala sama (1:1) bila muat, selain itu dibesarkan vertikal
@@ -424,23 +449,23 @@ impl App {
             (if m < 1.5 { 1.0 } else if m < 3.0 { 2.0 } else if m < 7.0 { 5.0 } else { 10.0 }) * pp
         };
         let gz = langkah(z1 - z0, 6.0);
-        let tipis = Stroke::new(1.0, Color32::from_rgb(0xED, 0xEB, 0xE6));
+        let tipis = Stroke::new(1.0, if crate::tema::gelap() { Color32::from_rgb(0x2E, 0x2E, 0x2E) } else { Color32::from_rgb(0xED, 0xEB, 0xE6) });
         let teks = egui::FontId::proportional(10.5);
         let mut zz = (z0 / gz).ceil() * gz;
         while zz <= z1 {
             p.line_segment([egui::pos2(x(0.0), y(zz)), egui::pos2(x(l), y(zz))], tipis);
-            p.text(egui::pos2(rect.left() + ml - 4.0, y(zz)), egui::Align2::RIGHT_CENTER, angka(zz, 0), teks.clone(), MUT);
+            p.text(egui::pos2(rect.left() + ml - 4.0, y(zz)), egui::Align2::RIGHT_CENTER, angka(zz, 0), teks.clone(), redup());
             zz += gz;
         }
         let gd = langkah(l, 8.0);
         let mut dd = 0.0;
         while dd <= l + 1e-9 {
             p.line_segment([egui::pos2(x(dd), y(z1)), egui::pos2(x(dd), y(z0))], tipis);
-            p.text(egui::pos2(x(dd), rect.bottom() - mb + 4.0), egui::Align2::CENTER_TOP, angka(dd, 0), teks.clone(), MUT);
+            p.text(egui::pos2(x(dd), rect.bottom() - mb + 4.0), egui::Align2::CENTER_TOP, angka(dd, 0), teks.clone(), redup());
             dd += gd;
         }
-        p.text(egui::pos2(x(0.0), rect.top() + mt), egui::Align2::LEFT_TOP, "A", egui::FontId::proportional(13.0), NAVY);
-        p.text(egui::pos2(x(l), rect.top() + mt), egui::Align2::RIGHT_TOP, "B", egui::FontId::proportional(13.0), NAVY);
+        p.text(egui::pos2(x(0.0), rect.top() + mt), egui::Align2::LEFT_TOP, "A", egui::FontId::proportional(13.0), tx());
+        p.text(egui::pos2(x(l), rect.top() + mt), egui::Align2::RIGHT_TOP, "B", egui::FontId::proportional(13.0), tx());
         // blok model
         let tp = r.out.iter().find(|q| q.topo).map(|q| q.z.as_slice());
         let ds = r.out.iter().find(|q| !q.topo).map(|q| q.z.as_slice());
@@ -515,13 +540,13 @@ impl App {
         }
         let ke3 = |q: [f64; 2]| [r.geo.a[0] + r.geo.ux * q[0], r.geo.a[1] + r.geo.uy * q[0], q[1]];
         for q in &self.say.ms {
-            p.circle_filled(egui::pos2(x(q[0]), y(q[1])), 3.5, PRI);
+            p.circle_filled(egui::pos2(x(q[0]), y(q[1])), 3.5, pri());
         }
         self.say.kursor = None;
         let mut info = String::new();
         if self.say.ms.len() == 2 {
             let (a, b) = (self.say.ms[0], self.say.ms[1]);
-            p.line_segment([egui::pos2(x(a[0]), y(a[1])), egui::pos2(x(b[0]), y(b[1]))], Stroke::new(1.6, PRI));
+            p.line_segment([egui::pos2(x(a[0]), y(a[1])), egui::pos2(x(b[0]), y(b[1]))], Stroke::new(1.6, pri()));
             info = sy::uk_text(ke3(a), ke3(b)).teks;
         } else if let Some(h) = hv.filter(|h| rect.contains(*h)) {
             let q = inv(h);
@@ -548,7 +573,7 @@ impl App {
             });
             self.say.kursor = Some([r.geo.a[0] + r.geo.ux * q[0], r.geo.a[1] + r.geo.uy * q[0], zk]);
             ui.ctx().request_repaint();
-            p.line_segment([egui::pos2(h.x, y(z1)), egui::pos2(h.x, y(z0))], Stroke::new(1.0, Color32::from_black_alpha(60)));
+            p.line_segment([egui::pos2(h.x, y(z1)), egui::pos2(h.x, y(z0))], Stroke::new(1.0, if crate::tema::gelap() { Color32::from_white_alpha(70) } else { Color32::from_black_alpha(60) }));
         }
         if self.say.peta {
             self.say_peta_kunci(&p, rect, r);
@@ -577,7 +602,7 @@ impl App {
                 }
             });
             if !info.is_empty() {
-                ui.small(RichText::new(info).color(TX));
+                ui.small(RichText::new(info).color(tx()));
             }
         });
     }
@@ -591,21 +616,21 @@ impl App {
         }
         let s = 110.0 / w.max(h) as f32;
         let kotak = egui::Rect::from_min_size(egui::pos2(rect.right() - 16.0 - w as f32 * s - 8.0, rect.top() + 30.0), Vec2::new(w as f32 * s + 8.0, h as f32 * s + 8.0));
-        p.rect_filled(kotak, 3.0, Color32::from_white_alpha(235));
-        p.rect_stroke(kotak, 3.0, Stroke::new(1.0, GARIS), egui::StrokeKind::Inside);
+        p.rect_filled(kotak, 3.0, if crate::tema::gelap() { Color32::from_black_alpha(220) } else { Color32::from_white_alpha(235) });
+        p.rect_stroke(kotak, 3.0, Stroke::new(1.0, garis()), egui::StrokeKind::Inside);
         let ke = |e: f64, n: f64| egui::pos2(kotak.left() + 4.0 + ((e - x0) as f32) * s, kotak.bottom() - 4.0 - ((n - y0) as f32) * s);
         p.rect_stroke(egui::Rect::from_two_pos(ke(x0, y0), ke(x1, y1)), 0.0, Stroke::new(1.0, C_TOPO.gamma_multiply(0.6)), egui::StrokeKind::Inside);
         let (a, b) = (ke(r.geo.a[0], r.geo.a[1]), ke(r.geo.b[0], r.geo.b[1]));
-        p.line_segment([a, b], Stroke::new(2.0, PRI));
+        p.line_segment([a, b], Stroke::new(2.0, pri()));
         let f = egui::FontId::proportional(10.0);
-        p.text(a, egui::Align2::RIGHT_BOTTOM, "A", f.clone(), NAVY);
-        p.text(b, egui::Align2::LEFT_BOTTOM, "B", f.clone(), NAVY);
+        p.text(a, egui::Align2::RIGHT_BOTTOM, "A", f.clone(), tx());
+        p.text(b, egui::Align2::LEFT_BOTTOM, "B", f.clone(), tx());
         if let Some(k) = self.say.kursor {
             p.circle_filled(ke(k[0], k[1]), 3.0, BURUK);
         }
         let u = egui::pos2(kotak.left() + 10.0, kotak.top() + 6.0);
-        p.arrow(u + Vec2::new(0.0, 14.0), Vec2::new(0.0, -12.0), Stroke::new(1.2, NAVY));
-        p.text(u + Vec2::new(6.0, 0.0), egui::Align2::LEFT_TOP, "U", f, NAVY);
+        p.arrow(u + Vec2::new(0.0, 14.0), Vec2::new(0.0, -12.0), Stroke::new(1.2, tx()));
+        p.text(u + Vec2::new(6.0, 0.0), egui::Align2::LEFT_TOP, "U", f, tx());
     }
 
     /// Garis A→B (dengan tiang di ujung) dan penanda kursor penampang, digambar di atas 3D (a81).
@@ -640,13 +665,13 @@ impl App {
             }
         }
         if pts.len() > 1 {
-            p.add(egui::Shape::line(pts, Stroke::new(2.5, PRI)));
+            p.add(egui::Shape::line(pts, Stroke::new(2.5, pri())));
         }
         let f = egui::FontId::proportional(13.0);
         for (lab, e, nn) in [("A", r.geo.a[0], r.geo.a[1]), ("B", r.geo.b[0], r.geo.b[1])] {
             if let (Some(lo), Some(hi)) = (ke(e, nn, zmin), ke(e, nn, zmax + 10.0)) {
-                p.line_segment([lo, hi], Stroke::new(1.5, PRI));
-                p.text(hi, egui::Align2::CENTER_BOTTOM, lab, f.clone(), NAVY);
+                p.line_segment([lo, hi], Stroke::new(1.5, pri()));
+                p.text(hi, egui::Align2::CENTER_BOTTOM, lab, f.clone(), tx());
             }
         }
         if let Some(k) = self.say.kursor

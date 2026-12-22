@@ -122,7 +122,7 @@ impl App {
         }
         let s = &mut self.lap_bm;
         egui::Grid::new("atur_lapbm").num_columns(2).spacing([10.0, 5.0]).show(ui, |ui| {
-            ui.label(RichText::new(t("Batas bawah")).color(MUT)).on_hover_text(t(
+            ui.label(RichText::new(t("Batas bawah")).color(redup())).on_hover_text(t(
                 "Desain: blok di antara topografi dan permukaan desain. Tanpa desain: semua blok di bawah topografi (bisa dibatasi poligon).",
             ));
             egui::ComboBox::from_id_salt("lapbm_md").selected_text(if s.tanpa_desain { t("tanpa desain (di bawah topografi)") } else { t("desain") }).show_ui(
@@ -133,10 +133,10 @@ impl App {
                 },
             );
             ui.end_row();
-            ui.label(RichText::new(t("Tinggi bench")).color(MUT));
+            ui.label(RichText::new(t("Tinggi bench")).color(redup()));
             ui.add(egui::DragValue::new(&mut s.hb).speed(0.5).range(0.5..=100.0).suffix(" m"));
             ui.end_row();
-            ui.label(RichText::new(t("Batas poligon")).color(MUT))
+            ui.label(RichText::new(t("Batas poligon")).color(redup()))
                 .on_hover_text(t("Hanya blok yang pusatnya di dalam (atau di luar) poligon batas — string 8 dari desain yang diimpor."));
             let lab = s.poli.and_then(|p| desain.iter().find(|d| d.0 == p)).map_or(t("(tanpa batas)").to_string(), |d| tr!("string 8 · {}", d.1));
             egui::ComboBox::from_id_salt("lapbm_poli").selected_text(lab).show_ui(ui, |ui| {
@@ -148,7 +148,7 @@ impl App {
             ui.end_row();
         });
         if desain.is_empty() {
-            ui.small(RichText::new(t("Batas poligon: impor desain (.str / .dxf) yang memuat string 8 (batas desain).")).color(MUT));
+            ui.small(RichText::new(t("Batas poligon: impor desain (.str / .dxf) yang memuat string 8 (batas desain).")).color(redup()));
         }
         if s.poli.is_some() {
             ui.horizontal(|ui| {
@@ -156,7 +156,7 @@ impl App {
                 ui.radio_value(&mut s.luar, true, t("di luar"));
             });
         }
-        ui.small(RichText::new(t("Atribut, SG, kelas kadar dan cara (pusat / proporsional) mengikuti pengaturan cadangan di atas.")).color(MUT));
+        ui.small(RichText::new(t("Atribut, SG, kelas kadar dan cara (pusat / proporsional) mengikuti pengaturan cadangan di atas.")).color(redup()));
         ui.horizontal(|ui| {
             if ui.button(tebal(t("▶ Hitung laporan"))).on_hover_text(t("Ton & kadar per bench dan per kelas kadar dari block model ini.")).clicked() {
                 self.hitung_lapbm(i);
@@ -348,9 +348,9 @@ impl App {
             .default_pos(pos)
             .default_width(880.0)
             .resizable(true)
-            .frame(Frame::window(&ctx.global_style()).inner_margin(0).fill(PANEL))
+            .frame(Frame::window(&ctx.global_style()).inner_margin(0).fill(panel()))
             .show(ctx, |ui| {
-                Frame::new().fill(NAVY).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
+                Frame::new().fill(navy()).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
                         ui.label(tebal(t("Laporan block model")).color(Color32::WHITE));
@@ -383,7 +383,7 @@ impl App {
                             tot.sr().map_or("–".into(), |v| angka(v, 2))
                         ));
                     });
-                    ui.add(egui::Label::new(RichText::new(&tb.catatan).small().color(MUT)).wrap());
+                    ui.add(egui::Label::new(RichText::new(&tb.catatan).small().color(redup())).wrap());
                     ui.add_space(4.0);
                     let tg = |t: f64, gt: f64| if t > 0.0 { format!("{} @ {}", angka(t, 0), angka(gt / t, 2)) } else { String::new() };
                     let k = tb.kelas.len();
@@ -426,7 +426,7 @@ impl App {
                         if ui.button(t("⇩ CSV")).on_hover_text(t("Tabel dan total (.csv), format sama dengan Pit Studio HTML.")).clicked() {
                             csv = true;
                         }
-                        ui.add(egui::Label::new(RichText::new(&tb.ket).small().color(MUT)).truncate()).on_hover_text(&tb.ket);
+                        ui.add(egui::Label::new(RichText::new(&tb.ket).small().color(redup())).truncate()).on_hover_text(&tb.ket);
                     });
                 });
             });

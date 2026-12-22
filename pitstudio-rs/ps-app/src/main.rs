@@ -216,6 +216,14 @@ struct App {
     lapis_garis: bool,
     ada_hasil: bool,
     rect_3d: egui::Rect,
+    /// tab tampilan area kerja: 0 3D · 1 Level plan · 2 Section · 3 Split · 4 Log
+    vtab: u8,
+    /// tab panel kanan: 0 Properti · 1 Data
+    ktab: u8,
+    say_tinggi: Option<f32>,
+    plan_awal: bool,
+    log: Vec<String>,
+    log_akhir: String,
     /// Animasi alat (loader & hauler).
     alat: bool,
     alat_spd: f32,
@@ -274,7 +282,7 @@ struct RingkasCadangan {
 
 impl App {
     fn baru(cc: &eframe::CreationContext) -> Self {
-        tema::pasang(&cc.egui_ctx);
+        tema::pasang(&cc.egui_ctx, tema::muat_pref());
         let rs = cc.wgpu_render_state.as_ref().expect("renderer wgpu");
         render3d::pasang(rs);
         let info = rs.adapter.get_info();
@@ -303,6 +311,12 @@ impl App {
             lapis_garis: true,
             ada_hasil: false,
             rect_3d: egui::Rect::NOTHING,
+            vtab: std::env::var("PITSTUDIO_VTAB").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
+            ktab: std::env::var("PITSTUDIO_KTAB").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
+            say_tinggi: None,
+            plan_awal: false,
+            log: Vec::new(),
+            log_akhir: String::new(),
             alat: false,
             alat_spd: 1.0,
             alat_rencana: None,
@@ -829,7 +843,7 @@ impl App {
             ui.spacing_mut().item_spacing.x = 4.0;
             let w = &mut ui.visuals_mut().widgets;
             for st in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
-                st.fg_stroke.color = MENU_TX;
+                st.fg_stroke.color = menu_tx();
                 st.bg_stroke = Stroke::NONE;
             }
             w.inactive.weak_bg_fill = Color32::TRANSPARENT;
@@ -840,12 +854,12 @@ impl App {
             ui.add_space(6.0);
             ui.label(tebal(self.nama_file.as_str()).color(Color32::WHITE));
             ui.add_space(8.0);
-            ui.add_enabled(false, egui::Button::new(tebal(t("+ Desain baru")).color(Color32::WHITE)).fill(PRI))
+            ui.add_enabled(false, egui::Button::new(tebal(t("+ Desain baru")).color(Color32::WHITE)).fill(pri()))
                 .on_disabled_hover_text(t("Desain pit menyusul di versi native — gunakan versi HTML untuk mendesain."));
-            ui.add_enabled(false, egui::Button::new(RichText::new(t("✎ Edit pit")).color(MENU_TX)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, MUT)))
+            ui.add_enabled(false, egui::Button::new(RichText::new(t("✎ Edit pit")).color(menu_tx())).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, redup())))
                 .on_disabled_hover_text(t("Menyusul di versi native."));
             ui.add_space(8.0);
-            let m = |t: &str| RichText::new(format!("{t} ▾")).color(MENU_TX);
+            let m = |t: &str| RichText::new(format!("{t} ▾")).color(menu_tx());
             ui.menu_button(m(t("File")), |ui| {
                 if ui.button(t("Project baru")).clicked() {
                     ui.close();
@@ -890,6 +904,17 @@ impl App {
                 }
             });
             ui.menu_button(m(t("Tampilan")), |ui| {
+                ui.label(tebal(t("Tema")));
+                let g0 = tema::gelap();
+                for (g, nm) in [(true, t("Gelap (gaya Pit Shell Optimization)")), (false, t("Terang (gaya HTML)"))] {
+                    if ui.radio(g0 == g, nm).clicked() && g0 != g {
+                        tema::pasang(ui.ctx(), g);
+                        tema::simpan_pref(g);
+                        self.kotor = true;
+                        ui.close();
+                    }
+                }
+                ui.separator();
                 self.menu_pandangan(ui);
                 ui.separator();
                 ui.checkbox(&mut self.legenda, t("Legenda"));
@@ -982,7 +1007,7 @@ impl App {
                 }
             });
             ui.add_space(10.0);
-            ui.label(RichText::new(tr!("▲ Bench: {} m", angka(self.proyek.bh, 0))).color(MENU_TX).small());
+            ui.label(RichText::new(tr!("▲ Bench: {} m", angka(self.proyek.bh, 0))).color(menu_tx()).small());
         });
     }
 
@@ -1049,7 +1074,7 @@ impl App {
     fn item_tree(ui: &mut egui::Ui, nama: &str, kanan: &str, aktif: bool, bisa: bool) -> egui::Response {
         let w = ui.available_width();
         let b = egui::Button::selectable(aktif, RichText::new(format!("   {nama}")))
-            .right_text(RichText::new(kanan).color(MUT).family(egui::FontFamily::Monospace))
+            .right_text(RichText::new(kanan).color(redup()).family(egui::FontFamily::Monospace))
             .min_size(Vec2::new(w, 22.0));
         let r = ui.add_enabled(bisa, b);
         if bisa { r } else { r.on_disabled_hover_text(t("Menyusul di versi native.")) }
@@ -1128,7 +1153,7 @@ impl App {
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
             ui.add_space(4.0);
             let mut ubah = false;
-            ubah |= Self::lapis(ui, &mut self.lapis_garis, Color32::from_rgb(0x22, 0x22, 0x22), t("Blok tambang · garis kerangka"), true);
+            ubah |= Self::lapis(ui, &mut self.lapis_garis, tx(), t("Blok tambang · garis kerangka"), true);
             ubah |= Self::lapis(ui, &mut self.lapis_warna, Color32::from_rgb(0x7c, 0xc3, 0x5a), t("Blok tambang · warna"), true);
             for (j, warna, nm) in [
                 (impor::Jenis::Bm, Color32::from_rgb(0xf0, 0x8c, 0x00), t("Block model · batas")),
@@ -1176,10 +1201,20 @@ impl App {
 
     fn panel_kanan(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.add_space(8.0);
-            ui.label(judul_seksi(t("Properti")));
+            ui.add_space(6.0);
+            for (i, nm) in [(0u8, t("Properti")), (1, t("Data"))] {
+                if ui.add(egui::Button::selectable(self.ktab == i, judul_seksi(nm))).clicked() {
+                    self.ktab = i;
+                }
+            }
         });
         ui.separator();
+        if self.ktab == 1 {
+            egui::ScrollArea::vertical().id_salt("data").auto_shrink([false, false]).show(ui, |ui| {
+                Frame::new().inner_margin(Margin::symmetric(10, 4)).show(ui, |ui| self.panel_data(ui));
+            });
+            return;
+        }
         let pad = Frame::new().inner_margin(Margin::symmetric(10, 4));
         let tinggi = ui.available_height();
         egui::ScrollArea::vertical().id_salt("prop").auto_shrink([false, false]).show(ui, |ui| {
@@ -1189,7 +1224,7 @@ impl App {
                     ui.add_space(4.0);
                     egui::Grid::new("prop").num_columns(2).striped(true).spacing([14.0, 5.0]).show(ui, |ui| {
                         let mut baris = |k: &str, v: String| {
-                            ui.label(RichText::new(k).color(MUT));
+                            ui.label(RichText::new(k).color(redup()));
                             ui.label(v);
                             ui.end_row();
                         };
@@ -1247,12 +1282,127 @@ impl App {
                     }
                 } else {
                     ui.add_space((tinggi - 90.0).max(0.0));
-                    ui.label(RichText::new(t("Pilih objek di Project Tree atau perintah di menu — pengaturannya tampil di sini.")).color(MUT).small());
+                    ui.label(RichText::new(t("Pilih objek di Project Tree atau perintah di menu — pengaturannya tampil di sini.")).color(redup()).small());
                     ui.add_space(6.0);
-                    ui.label(RichText::new(t("Klik sebuah blok di 3D untuk melihat propertinya.")).color(MUT).small());
+                    ui.label(RichText::new(t("Klik sebuah blok di 3D untuk melihat propertinya.")).color(redup()).small());
                 }
             });
         });
+    }
+
+    /// Tab Data (gaya Pit Shell Optimization): ringkasan block model, berkas, tabel per bench & per periode (klik baris = sorot di 3D).
+    fn panel_data(&mut self, ui: &mut egui::Ui) {
+        let p = &self.proyek;
+        ui.label(tebal(t("Blok tambang")));
+        let (k0, k1) = rentang_bench(p);
+        let vol: f64 = p.blok.iter().map(|o| o.vol).sum();
+        let ore: f64 = p.blok.iter().map(|o| o.ore).sum();
+        let met: f64 = p.blok.iter().map(|o| o.ore * o.g.unwrap_or(0.0)).sum();
+        egui::Grid::new("dbm").num_columns(2).spacing([14.0, 3.0]).show(ui, |ui| {
+            let mut b = |k: &str, v: String| {
+                ui.label(RichText::new(k).color(redup()));
+                ui.label(v);
+                ui.end_row();
+            };
+            b(t("Grid"), format!("{} × {}", p.nx, p.ny));
+            b(t("Tinggi bench"), format!("{} m", angka(p.bh, 0)));
+            b(t("Jumlah blok"), angka(p.blok.len() as f64, 0));
+            if !p.blok.is_empty() {
+                b(t("Bench"), format!("{} (RL {}–{})", k1 - k0 + 1, angka(k0 as f64 * p.bh, 0), angka((k1 + 1) as f64 * p.bh, 0)));
+                b(t("Volume"), tr!("{} BCM", angka(vol, 0)));
+                b("Ore", format!("{} t @ {} g/t", angka(ore, 0), angka(if ore > 0.0 { met / ore } else { 0.0 }, 2)));
+            }
+        });
+        ui.add_space(8.0);
+        ui.label(tebal(t("Berkas data")));
+        if self.lapisan.is_empty() {
+            ui.label(RichText::new(t("belum ada berkas dimuat")).color(redup()).small());
+        }
+        egui::Grid::new("dfile").num_columns(2).striped(true).spacing([14.0, 3.0]).show(ui, |ui| {
+            for l in &self.lapisan {
+                let jn = match l.jenis {
+                    impor::Jenis::Topo => t("topografi"),
+                    impor::Jenis::Desain => t("desain"),
+                    impor::Jenis::Bm => "block model",
+                };
+                ui.label(RichText::new(jn).color(redup()));
+                ui.add(egui::Label::new(l.nama.as_str()).truncate());
+                ui.end_row();
+            }
+        });
+        if p.blok.is_empty() {
+            return;
+        }
+        ui.add_space(8.0);
+        ui.label(tebal(t("Per bench")));
+        ui.label(RichText::new(t("Klik baris = tampilkan bench itu saja di 3D; klik lagi = semua bench.")).color(redup()).small());
+        let mut per: Vec<(i32, usize, f64, f64, f64)> = Vec::new();
+        for k in (k0..=k1).rev() {
+            let bs: Vec<_> = p.blok.iter().filter(|o| o.k == k).collect();
+            if bs.is_empty() {
+                continue;
+            }
+            let o: f64 = bs.iter().map(|o| o.ore).sum();
+            let m: f64 = bs.iter().map(|o| o.ore * o.g.unwrap_or(0.0)).sum();
+            per.push((k, bs.len(), bs.iter().map(|o| o.vol).sum(), o, if o > 0.0 { m / o } else { 0.0 }));
+        }
+        let bh = p.bh;
+        let mut pilih_k = None;
+        egui::Grid::new("dbench").num_columns(5).striped(true).spacing([10.0, 2.0]).show(ui, |ui| {
+            for h in [t("Lantai RL"), t("Blok"), "BCM", t("Ore t"), "g/t"] {
+                ui.label(RichText::new(h).small().color(redup()));
+            }
+            ui.end_row();
+            for &(k, n, v, o, g) in &per {
+                let aktif = self.tampil.bench_min == k && self.tampil.bench_maks == k;
+                if ui.add(egui::Button::selectable(aktif, angka(k as f64 * bh, 0))).clicked() {
+                    pilih_k = Some(k);
+                }
+                ui.label(n.to_string());
+                ui.label(angka(v, 0));
+                ui.label(angka(o, 0));
+                ui.label(if o > 0.0 { angka(g, 2) } else { "–".into() });
+                ui.end_row();
+            }
+        });
+        if let Some(k) = pilih_k {
+            if self.tampil.bench_min == k && self.tampil.bench_maks == k {
+                self.tampil.bench_min = k0;
+                self.tampil.bench_maks = k1;
+            } else {
+                self.tampil.bench_min = k;
+                self.tampil.bench_maks = k;
+            }
+            self.kotor = true;
+        }
+        if self.ada_hasil && !self.proyek.periode.is_empty() {
+            ui.add_space(8.0);
+            ui.label(tebal(t("Per periode jadwal")));
+            ui.label(RichText::new(t("Klik baris = tampilkan pit pada akhir periode itu.")).color(redup()).small());
+            let mut pilih_p = None;
+            egui::Grid::new("dper").num_columns(5).striped(true).spacing([10.0, 2.0]).show(ui, |ui| {
+                for h in [t("Periode"), t("Blok"), t("Ore t"), "g/t", "SR"] {
+                    ui.label(RichText::new(h).small().color(redup()));
+                }
+                ui.end_row();
+                for (i, q) in self.proyek.periode.iter().enumerate() {
+                    let aktif = self.tampil.sampai_periode == i as u32 + 1;
+                    let teks = if q.meleset { RichText::new(&q.lab).color(BURUK) } else { RichText::new(&q.lab) };
+                    if ui.add(egui::Button::selectable(aktif, teks)).clicked() {
+                        pilih_p = Some(i as u32 + 1);
+                    }
+                    ui.label(q.n.to_string());
+                    ui.label(angka(q.ore, 0));
+                    ui.label(q.g.map_or("–".into(), |g| angka(g, 2)));
+                    ui.label(q.sr.map_or("–".into(), |v| angka(v, 2)));
+                    ui.end_row();
+                }
+            });
+            if let Some(i) = pilih_p {
+                self.tampil.sampai_periode = i;
+                self.kotor = true;
+            }
+        }
     }
 
     fn properti_lapisan(&mut self, ui: &mut egui::Ui, i: usize) {
@@ -1260,7 +1410,7 @@ impl App {
         ui.label(tebal(l.nama.as_str()));
         ui.add_space(4.0);
         let baris = |ui: &mut egui::Ui, k: &str, v: String| {
-            ui.label(RichText::new(k).color(MUT));
+            ui.label(RichText::new(k).color(redup()));
             ui.label(v);
             ui.end_row();
         };
@@ -1301,7 +1451,7 @@ impl App {
             ui.label(tebal(t("Nomor string")));
             egui::Grid::new("prop_sn").num_columns(4).striped(true).spacing([10.0, 4.0]).show(ui, |ui| {
                 for h in [t("No."), t("String"), t("Titik"), t("Deskripsi")] {
-                    ui.label(RichText::new(h).color(MUT).small());
+                    ui.label(RichText::new(h).color(redup()).small());
                 }
                 ui.end_row();
                 for x in &l.per_nomor {
@@ -1323,7 +1473,7 @@ impl App {
                 for a in &m.kepala.atribut {
                     let isi = l.atribut.iter().find(|x| x.0 == a.nama).map(|x| x.1.clone()).unwrap_or_default();
                     let nm = if a.kalkulasi { format!("{} ƒ", a.nama) } else { a.nama.clone() };
-                    ui.label(RichText::new(nm).color(MUT)).on_hover_text(if a.kalkulasi { a.ekspresi.as_str() } else { "" });
+                    ui.label(RichText::new(nm).color(redup())).on_hover_text(if a.kalkulasi { a.ekspresi.as_str() } else { "" });
                     ui.add(egui::Label::new(isi).truncate());
                     ui.end_row();
                 }
@@ -1357,7 +1507,7 @@ impl App {
         ui.separator();
         ui.label(tebal(t("Cadangan per blok tambang")));
         let Some(dh) = self.proyek.hitung.as_ref() else {
-            ui.small(RichText::new(t("Proyek ini belum membawa data hitung cadangan (ekspor ulang dari Pit Studio HTML 0.1.39+).")).color(MUT));
+            ui.small(RichText::new(t("Proyek ini belum membawa data hitung cadangan (ekspor ulang dari Pit Studio HTML 0.1.39+).")).color(redup()));
             return;
         };
         let Some(m) = self.lapisan[i].bm.as_ref() else {
@@ -1376,14 +1526,14 @@ impl App {
             }
         });
         egui::Grid::new("atur_cad").num_columns(2).spacing([10.0, 5.0]).show(ui, |ui| {
-            ui.label(RichText::new(t("Atribut kadar")).color(MUT));
+            ui.label(RichText::new(t("Atribut kadar")).color(redup()));
             egui::ComboBox::from_id_salt("cad_attr").selected_text(a.attr.as_str()).show_ui(ui, |ui| {
                 for n in &num {
                     ui.selectable_value(&mut a.attr, n.clone(), n);
                 }
             });
             ui.end_row();
-            ui.label(RichText::new(t("Atribut SG")).color(MUT));
+            ui.label(RichText::new(t("Atribut SG")).color(redup()));
             let lab = a.sg.clone().unwrap_or_else(|| t("(konstanta)").into());
             egui::ComboBox::from_id_salt("cad_sg").selected_text(lab).show_ui(ui, |ui| {
                 ui.selectable_value(&mut a.sg, None, t("(konstanta)"));
@@ -1392,10 +1542,10 @@ impl App {
                 }
             });
             ui.end_row();
-            ui.label(RichText::new(t("SG konstanta")).color(MUT));
+            ui.label(RichText::new(t("SG konstanta")).color(redup()));
             ui.add(egui::DragValue::new(&mut a.sgc).speed(0.01).range(0.5..=6.0));
             ui.end_row();
-            ui.label(RichText::new(t("Kelas kadar")).color(MUT));
+            ui.label(RichText::new(t("Kelas kadar")).color(redup()));
             ui.label(
                 a.kelas.iter().map(|k| format!("{} ≥ {}{}", k.nama, k.lo, k.hi.map_or(String::new(), |h| format!(" < {h}")))).collect::<Vec<_>>().join(" · "),
             );
@@ -1416,7 +1566,7 @@ impl App {
             ui.add_space(4.0);
             egui::Grid::new("hasil_cad").num_columns(2).striped(true).spacing([14.0, 4.0]).show(ui, |ui| {
                 let mut baris = |k: String, v: String| {
-                    ui.label(RichText::new(k).color(MUT));
+                    ui.label(RichText::new(k).color(redup()));
                     ui.label(v);
                     ui.end_row();
                 };
@@ -1625,7 +1775,7 @@ impl App {
         if self.kotor {
             self.bangun();
         }
-        ui.painter().rect_filled(rect, 0.0, LATAR_3D);
+        ui.painter().rect_filled(rect, 0.0, latar_3d());
         ui.painter().add(eframe::egui_wgpu::Callback::new_paint_callback(
             rect,
             render3d::Gambar {
@@ -1646,6 +1796,63 @@ impl App {
     }
 
     /// Kartu ringkasan di pojok kiri atas 3D (seperti #agbar HTML).
+    /// Area kerja bertab (gaya Pit Shell Optimization): 3D · Level plan · Section · Split · Log.
+    fn area_kerja(&mut self, ui: &mut egui::Ui) {
+        Frame::new().fill(toolbar()).stroke(Stroke::new(1.0, garis())).inner_margin(Margin::symmetric(6, 2)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                for (i, nm) in [(3u8, t("Split")), (1, t("Level plan")), (2, t("Section")), (0, "3D"), (4, t("Log"))] {
+                    if ui.add(egui::Button::selectable(self.vtab == i, nm)).clicked() && self.vtab != i {
+                        self.vtab = i;
+                        if i == 1 {
+                            self.atur_kamera(-std::f32::consts::FRAC_PI_2, 1.55);
+                        }
+                    }
+                }
+            });
+        });
+        self.ps_dok(ui);
+        if self.vtab == 1 && !self.plan_awal {
+            self.plan_awal = true;
+            self.atur_kamera(-std::f32::consts::FRAC_PI_2, 1.55);
+        }
+        let r = ui.available_rect_before_wrap();
+        match self.vtab {
+            2 => {
+                Frame::new().fill(panel()).inner_margin(Margin::symmetric(8, 6)).show(ui, |ui| {
+                    ui.set_min_size(ui.available_size());
+                    self.say_tab(ui);
+                });
+            }
+            3 => {
+                let kiri = egui::Rect::from_min_max(r.min, egui::pos2(r.center().x - 2.0, r.max.y));
+                let kanan = egui::Rect::from_min_max(egui::pos2(r.center().x + 2.0, r.min.y), r.max);
+                ui.scope_builder(egui::UiBuilder::new().max_rect(kiri), |ui| self.panel_3d(ui));
+                ui.painter().rect_filled(egui::Rect::from_min_max(egui::pos2(kiri.max.x, r.min.y), egui::pos2(kanan.min.x, r.max.y)), 0.0, garis());
+                ui.scope_builder(egui::UiBuilder::new().max_rect(kanan), |ui| {
+                    Frame::new().fill(panel()).inner_margin(Margin::symmetric(8, 6)).show(ui, |ui| {
+                        ui.set_min_size(ui.available_size());
+                        self.say_tab(ui);
+                    });
+                });
+            }
+            4 => {
+                Frame::new().fill(kotak()).inner_margin(Margin::same(8)).show(ui, |ui| {
+                    ui.set_min_size(ui.available_size());
+                    egui::ScrollArea::vertical().stick_to_bottom(true).auto_shrink([false, false]).show(ui, |ui| {
+                        if self.log.is_empty() {
+                            ui.label(RichText::new(t("Belum ada pesan.")).color(redup()));
+                        }
+                        for l in &self.log {
+                            ui.label(RichText::new(l).monospace().size(11.5));
+                        }
+                    });
+                });
+            }
+            _ => self.panel_3d(ui),
+        }
+    }
+
     fn kartu_info(&self, ui: &mut egui::Ui, rect: egui::Rect) {
         if self.proyek.blok.is_empty() {
             return;
@@ -1666,14 +1873,14 @@ impl App {
         let area = egui::Area::new(egui::Id::unique("agbar")).fixed_pos(rect.min + Vec2::new(8.0, 8.0)).order(egui::Order::Foreground);
         area.show(ui.ctx(), |ui| {
             Frame::new()
-                .fill(Color32::from_rgba_unmultiplied(255, 255, 255, 242))
-                .stroke(Stroke::new(1.0, GARIS))
+                .fill(kotak().gamma_multiply(0.95))
+                .stroke(Stroke::new(1.0, garis()))
                 .corner_radius(3)
                 .inner_margin(Margin::symmetric(8, 5))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 0.0;
-                        ui.label(tebal(t("Block model")).color(PRI));
+                        ui.label(tebal(t("Block model")).color(pri()));
                         ui.label(tr!(" · {} blok · ", self.proyek.blok.len()));
                         ui.label(tebal(tr!("{} t ore", singkat(ore))));
                         if ore > 0.0 {
@@ -1689,7 +1896,7 @@ impl App {
                     } else {
                         tr!("setelah periode {}", self.proyek.periode[self.tampil.sampai_periode as usize - 1].lab)
                     };
-                    ui.label(RichText::new(tr!("tampilan: {} · klik blok = properti", lab)).small().color(MUT));
+                    ui.label(RichText::new(tr!("tampilan: {} · klik blok = properti", lab)).small().color(redup()));
                 });
         });
     }
@@ -1703,9 +1910,9 @@ impl App {
         }
         let pos = self.rect_3d.right_bottom() - Vec2::new(222.0, 140.0);
         egui::Area::new(egui::Id::unique("legenda")).fixed_pos(pos).order(egui::Order::Foreground).show(ctx, |ui| {
-            Frame::new().fill(Color32::WHITE).stroke(Stroke::new(1.0, GARIS)).corner_radius(3).show(ui, |ui| {
+            Frame::new().fill(kotak()).stroke(Stroke::new(1.0, garis())).corner_radius(3).show(ui, |ui| {
                 ui.set_width(212.0);
-                Frame::new().fill(TOOLBAR).inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
+                Frame::new().fill(toolbar()).inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.label(judul_seksi(t("Legenda")));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1758,26 +1965,24 @@ impl App {
 
     // ------------------------------------------------------------ Pit Schedule (popup 4 langkah)
 
-    fn jendela_ps(&mut self, ctx: &egui::Context, layar: egui::Rect) {
+    /// Pit Schedule didok di sisi kanan area kerja (gaya Pit Shell Optimization; dulu jendela terapung yang menutupi 3D).
+    fn ps_dok(&mut self, ui: &mut egui::Ui) {
         if !self.ps_buka {
             return;
         }
         let mut buka = true;
-        egui::Window::new("Pit Schedule")
-            .id(egui::Id::unique("ps"))
-            .title_bar(false)
-            .default_pos(egui::pos2(layar.right() - 300.0 - 572.0, layar.top() + 70.0))
-            .default_width(560.0)
+        egui::Panel::right("psdok")
+            .default_size(560.0)
+            .size_range(380.0..=900.0)
             .resizable(true)
-            .frame(Frame::window(&ctx.global_style()).inner_margin(0).fill(PANEL))
-            .show(ctx, |ui| {
-                // kepala navy
-                Frame::new().fill(NAVY).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
+            .frame(Frame::new().fill(panel()).stroke(Stroke::new(1.0, garis())))
+            .show(ui, |ui| {
+                Frame::new().fill(navy()).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
-                        ui.label(tebal(t("◷ Pit Schedule")).color(Color32::WHITE));
+                        ui.label(tebal(t("◷ Pit Schedule")).color(menu_tx()));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.add(egui::Button::new(RichText::new("×").color(Color32::WHITE)).frame(false)).clicked() {
+                            if ui.add(egui::Button::new(RichText::new("×").color(menu_tx())).frame(false)).clicked() {
                                 buka = false;
                             }
                         });
@@ -1786,19 +1991,22 @@ impl App {
                 Frame::new().inner_margin(Margin::same(8)).show(ui, |ui| {
                     self.tab_langkah(ui);
                     ui.add_space(6.0);
-                    ui.label(RichText::new(t("Ikuti langkah 1 → 4. Judul langkah menunjukkan apa yang perlu dilakukan.")).small().color(MUT));
+                    ui.label(RichText::new(t("Ikuti langkah 1 → 4. Judul langkah menunjukkan apa yang perlu dilakukan.")).small().color(redup()));
                     if let Some(jd) = &self.jadwal
                         && !jd.ringkas.is_empty()
                     {
-                        let (bg, bd) =
-                            if jd.peringatan { (Color32::from_rgb(0xFF, 0xF4, 0xE5), Color32::from_rgb(0xd9, 0x77, 0x06)) } else { (Color32::WHITE, BD) };
-                        Frame::new().fill(bg).stroke(Stroke::new(1.0, bd)).corner_radius(3).inner_margin(Margin::symmetric(8, 5)).show(ui, |ui| {
+                        let (bg, bdw) = if jd.peringatan {
+                            if tema::gelap() { (Color32::from_rgb(0x3A, 0x2E, 0x18), Color32::from_rgb(0xE0, 0xAA, 0x30)) } else { (Color32::from_rgb(0xFF, 0xF4, 0xE5), Color32::from_rgb(0xd9, 0x77, 0x06)) }
+                        } else {
+                            (kotak(), bd())
+                        };
+                        Frame::new().fill(bg).stroke(Stroke::new(1.0, bdw)).corner_radius(3).inner_margin(Margin::symmetric(8, 5)).show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.label(RichText::new(&jd.ringkas).small());
                         });
                     }
                     ui.add_space(6.0);
-                    egui::ScrollArea::vertical().max_height(470.0).show(ui, |ui| match self.langkah {
+                    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| match self.langkah {
                         1 => self.langkah_data(ui),
                         2 => self.langkah_blok(ui),
                         3 => self.langkah_urutan(ui),
@@ -1827,8 +2035,8 @@ impl App {
                 let ui = &mut cols[i];
                 let aktif = self.langkah as usize == i + 1;
                 let fr = Frame::new()
-                    .fill(if aktif { Color32::WHITE } else { TOOLBAR })
-                    .stroke(Stroke::new(1.0, if aktif { PRI } else { GARIS }))
+                    .fill(if aktif { kotak() } else { toolbar() })
+                    .stroke(Stroke::new(1.0, if aktif { pri() } else { garis() }))
                     .corner_radius(3)
                     .inner_margin(Margin::symmetric(6, 4));
                 let r = fr
@@ -1836,7 +2044,7 @@ impl App {
                         ui.set_width(ui.available_width());
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 4.0;
-                            egui::Frame::new().fill(PRI).corner_radius(2).inner_margin(Margin::symmetric(4, 0)).show(ui, |ui| {
+                            egui::Frame::new().fill(pri()).corner_radius(2).inner_margin(Margin::symmetric(4, 0)).show(ui, |ui| {
                                 ui.label(tebal((i + 1).to_string()).color(Color32::WHITE).size(11.0));
                             });
                             ui.label(tebal(judul[i]).size(11.5));
@@ -1844,7 +2052,7 @@ impl App {
                                 ui.label(RichText::new("✓").color(OK));
                             }
                         });
-                        ui.label(RichText::new(&sub[i]).size(10.0).color(MUT));
+                        ui.label(RichText::new(&sub[i]).size(10.0).color(redup()));
                     })
                     .response
                     .interact(egui::Sense::click());
@@ -1856,7 +2064,7 @@ impl App {
     }
 
     fn kartu(ui: &mut egui::Ui, isi: impl FnOnce(&mut egui::Ui)) {
-        Frame::new().fill(Color32::WHITE).stroke(Stroke::new(1.0, BD)).corner_radius(3).inner_margin(Margin::same(8)).show(ui, |ui| {
+        Frame::new().fill(kotak()).stroke(Stroke::new(1.0, bd())).corner_radius(3).inner_margin(Margin::same(8)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             isi(ui)
         });
@@ -1869,7 +2077,7 @@ impl App {
             ui.label(tebal(t("Data & area")));
             ui.label(tr!("Sumber: {}", self.nama_file));
             ui.label(tr!("Grid kotak hitung: {} × {} · tinggi bench {} m", p.nx, p.ny, angka(p.bh, 0)));
-            ui.label(RichText::new(t("Batas fase dan topografi diambil dari data proyek (impor .str / .dtm menyusul di versi native).")).small().color(MUT));
+            ui.label(RichText::new(t("Batas fase dan topografi diambil dari data proyek (impor .str / .dtm menyusul di versi native).")).small().color(redup()));
         });
     }
 
@@ -1890,7 +2098,7 @@ impl App {
                     (t("Volume total"), tr!("{} BCM", angka(vol, 0))),
                     ("Ore", format!("{} t", angka(ore, 0))),
                 ] {
-                    ui.label(RichText::new(k).color(MUT));
+                    ui.label(RichText::new(k).color(redup()));
                     ui.label(v);
                     ui.end_row();
                 }
@@ -1915,18 +2123,18 @@ impl App {
                 ui.add(egui::Button::selectable(true, t("Otomatis")));
                 ui.add_enabled(false, egui::Button::selectable(false, t("Klik blok"))).on_disabled_hover_text(t("Menyusul di versi native."));
             });
-            ui.label(RichText::new(tr!("Periode: {}", jd.kal_info)).small().color(MUT));
+            ui.label(RichText::new(tr!("Periode: {}", jd.kal_info)).small().color(redup()));
         });
         let (tg, sq) = (&mut jd.cfg.tg, &mut jd.cfg.sq);
         Self::kartu(ui, |ui| {
             ui.label(tebal(t("Target per periode")));
-            ui.label(RichText::new(t("(opsional — kosong = tanpa batas)")).small().color(MUT));
+            ui.label(RichText::new(t("(opsional — kosong = tanpa batas)")).small().color(redup()));
             let mut srmax = cfg_num(tg, "srmax");
             let mut pct = cfg_num(tg, "srpct");
             ui.horizontal(|ui| {
                 ui.label(t("SR maks"));
                 ui.add(egui::DragValue::new(&mut srmax).range(0.0..=50.0).speed(0.1).max_decimals(2));
-                ui.label(RichText::new("BCM/t").small().color(MUT));
+                ui.label(RichText::new("BCM/t").small().color(redup()));
             });
             ui.horizontal(|ui| {
                 ui.label(t("Kuncian SR maks wajib di"));
@@ -1938,7 +2146,7 @@ impl App {
         });
         Self::kartu(ui, |ui| {
             ui.label(tebal(t("Aturan penggalian")));
-            ui.label(RichText::new(t("urutan fisik · pengupasan · fleet")).small().color(MUT));
+            ui.label(RichText::new(t("urutan fisik · pengupasan · fleet")).small().color(redup()));
             let mut st = cfg_str(sq, "str");
             let st0 = st.clone();
             if st.is_empty() {
@@ -1982,7 +2190,7 @@ impl App {
             ui.horizontal(|ui| {
                 ui.label(t("Stok ore terbuka min"));
                 ui.add(egui::DragValue::new(&mut expo).range(0.0..=20.0).speed(0.1));
-                ui.label(RichText::new(t("periode (0 = mati)")).small().color(MUT));
+                ui.label(RichText::new(t("periode (0 = mati)")).small().color(redup()));
             });
             cfg_set(sq, "expo", cfg_num(sq, "expo"), expo);
             let mut sep = cfg_num(sq, "sep") as i64;
@@ -2008,14 +2216,14 @@ impl App {
                 cfg_set(sq, "dir", dir0, dir);
             }
             ui.add_space(4.0);
-            ui.label(RichText::new(strategi_hint(&st)).small().color(MUT));
+            ui.label(RichText::new(strategi_hint(&st)).small().color(redup()));
         });
         ui.horizontal(|ui| {
-            if ui.add(egui::Button::new(tebal(t("▶ Jalankan")).color(Color32::WHITE)).fill(PRI).min_size(Vec2::new(110.0, 26.0))).clicked() {
+            if ui.add(egui::Button::new(tebal(t("▶ Jalankan")).color(Color32::WHITE)).fill(pri()).min_size(Vec2::new(110.0, 26.0))).clicked() {
                 jalan = true;
             }
             if jd.ms > 0.0 {
-                ui.label(RichText::new(tr!("dihitung dalam {} ms", angka(jd.ms, 0))).small().color(MUT));
+                ui.label(RichText::new(tr!("dihitung dalam {} ms", angka(jd.ms, 0))).small().color(redup()));
             }
         });
         if jalan {
@@ -2064,12 +2272,12 @@ impl App {
             ui.label(
                 RichText::new(t("Blok: warna menurut urutan periode (awal biru → akhir merah); geser lini waktu untuk melihat galian tiap periode."))
                     .small()
-                    .color(MUT),
+                    .color(redup()),
             );
         });
         let n_mel = self.proyek.periode.iter().filter(|p| p.meleset).count();
         Self::kartu(ui, |ui| {
-            egui::CollapsingHeader::new(tebal(t("▦ Hasil rencana")).color(PRI)).id_salt("hasil").default_open(false).show(ui, |ui| {
+            egui::CollapsingHeader::new(tebal(t("▦ Hasil rencana")).color(pri())).id_salt("hasil").default_open(false).show(ui, |ui| {
                 egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
                     egui::Grid::new("tabel").num_columns(6).striped(true).spacing([12.0, 3.0]).show(ui, |ui| {
                         for h in [t("Periode"), t("Ore (t)"), t("Kadar"), "SR", t("Blok"), t("Kap.")] {
@@ -2077,7 +2285,7 @@ impl App {
                         }
                         ui.end_row();
                         for p in &self.proyek.periode {
-                            let c = if p.meleset { BURUK } else { TX };
+                            let c = if p.meleset { BURUK } else { tx() };
                             ui.label(RichText::new(&p.lab).color(c));
                             ui.label(angka(p.ore, 0));
                             ui.label(p.g.map_or("–".into(), |g| angka(g, 2)));
@@ -2100,7 +2308,7 @@ impl App {
                     self.simpan_csv();
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(RichText::new(tr!("{} periode meleset target", n_mel)).small().color(if n_mel > 0 { BURUK } else { MUT }));
+                    ui.label(RichText::new(tr!("{} periode meleset target", n_mel)).small().color(if n_mel > 0 { BURUK } else { redup() }));
                 });
             });
         });
@@ -2160,7 +2368,7 @@ impl App {
                 if ui.add(egui::Button::new("×").frame(false)).clicked() {
                     self.lini = false;
                 }
-                ui.label(RichText::new(t("garis merah = target tidak tercapai · klik periode = lihat di 3D")).small().color(MUT));
+                ui.label(RichText::new(t("garis merah = target tidak tercapai · klik periode = lihat di 3D")).small().color(redup()));
             });
         });
         egui::ScrollArea::horizontal().id_salt("kartu").auto_shrink([false, true]).show(ui, |ui| {
@@ -2170,7 +2378,7 @@ impl App {
                     let pilih = sp as usize == i + 1;
                     let (r, resp) = ui.allocate_exact_size(Vec2::new(66.0, 82.0), egui::Sense::click());
                     let pt = ui.painter();
-                    pt.rect_filled(r, 2.0, if pilih { SOROT } else { Color32::WHITE });
+                    pt.rect_filled(r, 2.0, if pilih { sorot() } else { kotak() });
                     pt.rect_stroke(
                         r,
                         2.0,
@@ -2179,9 +2387,9 @@ impl App {
                             if p.meleset {
                                 BURUK
                             } else if pilih {
-                                PRI
+                                pri()
                             } else {
-                                BD
+                                bd()
                             },
                         ),
                         egui::StrokeKind::Inside,
@@ -2190,11 +2398,11 @@ impl App {
                     let f = egui::FontId::new(10.5, egui::FontFamily::Proportional);
                     let fb = egui::FontId::new(10.5, egui::FontFamily::Name(TEBAL.into()));
                     let baris = [
-                        (p.lab.clone(), fb.clone(), TX),
-                        (format!("{} t ·", singkat(p.ore)), f.clone(), TX),
-                        (p.g.map_or("–".into(), |g| format!("{g:.2}")), f.clone(), TX),
-                        (format!("SR {} ·", p.sr.map_or("–".into(), |s| format!("{s:.2}"))), f.clone(), if p.meleset { BURUK } else { TX }),
-                        (p.pakai.map_or("–".into(), |u| format!("{u:.0}%")), f.clone(), MUT),
+                        (p.lab.clone(), fb.clone(), tx()),
+                        (format!("{} t ·", singkat(p.ore)), f.clone(), tx()),
+                        (p.g.map_or("–".into(), |g| format!("{g:.2}")), f.clone(), tx()),
+                        (format!("SR {} ·", p.sr.map_or("–".into(), |s| format!("{s:.2}"))), f.clone(), if p.meleset { BURUK } else { tx() }),
+                        (p.pakai.map_or("–".into(), |u| format!("{u:.0}%")), f.clone(), redup()),
                     ];
                     for (j, (t, ff, c)) in baris.into_iter().enumerate() {
                         pt.text(r.min + Vec2::new(5.0, 7.0 + j as f32 * 14.5), egui::Align2::LEFT_TOP, t, ff, c);
@@ -2313,22 +2521,21 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        let layar = ui.max_rect();
         self.tick_putar(&ctx);
         self.cek_muat(&ctx);
         self.cek_pit(&ctx);
         self.ct_cek_tunda();
         self.cadangan_otomatis(&ctx);
-        egui::Panel::top("mbar").exact_size(30.0).frame(Frame::new().fill(NAVY).inner_margin(Margin::symmetric(8, 0))).show(ui, |ui| self.bilah_menu(ui));
+        egui::Panel::top("mbar").exact_size(30.0).frame(Frame::new().fill(navy()).inner_margin(Margin::symmetric(8, 0))).show(ui, |ui| self.bilah_menu(ui));
         egui::Panel::top("ptb")
             .exact_size(34.0)
-            .frame(Frame::new().fill(TOOLBAR).stroke(Stroke::new(1.0, GARIS)).inner_margin(Margin::symmetric(8, 0)))
+            .frame(Frame::new().fill(toolbar()).stroke(Stroke::new(1.0, garis())).inner_margin(Margin::symmetric(8, 0)))
             .show(ui, |ui| self.bilah_alat(ui));
-        egui::Panel::bottom("status").exact_size(22.0).frame(Frame::new().fill(NAVY).inner_margin(Margin::symmetric(10, 0))).show(ui, |ui| {
+        egui::Panel::bottom("status").exact_size(22.0).frame(Frame::new().fill(navy()).inner_margin(Margin::symmetric(10, 0))).show(ui, |ui| {
             ui.horizontal_centered(|ui| {
                 let (k0, k1) = rentang_bench(&self.proyek);
                 let vol: f64 = self.proyek.blok.iter().map(|o| o.vol).sum();
-                let c = |t: String| RichText::new(t).color(MENU_TX).size(11.0);
+                let c = |t: String| RichText::new(t).color(menu_tx()).size(11.0);
                 if self.proyek.blok.is_empty() {
                     let n = self.lapisan.iter().filter(|l| l.jenis == impor::Jenis::Topo).count();
                     ui.label(c(tr!("Project · {} topografi · belum ada blok tambang", n)));
@@ -2352,30 +2559,37 @@ impl eframe::App for App {
             .default_size(244.0)
             .size_range(180.0..=420.0)
             .resizable(true)
-            .frame(Frame::new().fill(PANEL).inner_margin(Margin::symmetric(0, 6)))
+            .frame(Frame::new().fill(panel()).inner_margin(Margin::symmetric(0, 6)))
             .show(ui, |ui| self.panel_kiri(ui));
         egui::Panel::right("kanan")
             .default_size(300.0)
             .size_range(220.0..=480.0)
             .resizable(true)
-            .frame(Frame::new().fill(PANEL).inner_margin(Margin::symmetric(0, 6)))
+            .frame(Frame::new().fill(panel()).inner_margin(Margin::symmetric(0, 6)))
             .show(ui, |ui| self.panel_kanan(ui));
         if self.lini && self.ada_hasil && !self.proyek.periode.is_empty() {
             egui::Panel::bottom("lini")
                 .exact_size(128.0)
                 .frame(
                     Frame::new()
-                        .fill(Color32::from_rgba_unmultiplied(255, 255, 255, 248))
-                        .stroke(Stroke::new(1.0, Color32::from_rgb(0xD3, 0xCD, 0xC1)))
+                        .fill(kotak())
+                        .stroke(Stroke::new(1.0, garis()))
                         .inner_margin(Margin::symmetric(8, 6)),
                 )
                 .show(ui, |ui| self.lini_waktu(ui));
         }
-        egui::CentralPanel::no_frame().show(ui, |ui| self.panel_3d(ui));
+        if self.pesan != self.log_akhir {
+            self.log_akhir = self.pesan.clone();
+            if !self.pesan.is_empty() {
+                self.log.push(self.pesan.clone());
+            }
+        }
+        egui::CentralPanel::no_frame().show(ui, |ui| self.area_kerja(ui));
         self.jendela_legenda(&ctx);
-        self.jendela_ps(&ctx, layar);
         self.jendela_lapbm(&ctx);
-        self.jendela_sayatan(&ctx);
+        if !matches!(self.vtab, 2 | 3) {
+            self.jendela_sayatan(&ctx);
+        }
         self.jendela_pitshell(&ctx);
         self.jendela_catchment(&ctx);
         self.jendela_teras(&ctx);

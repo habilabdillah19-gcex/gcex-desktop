@@ -428,7 +428,7 @@ impl App {
         if !ada_base {
             ui.label(
                 RichText::new(t("Project ini belum punya bentuk awal pit: gambar garis urat / poligon di atas."))
-                    .color(MUT)
+                    .color(redup())
                     .small(),
             );
             return;
@@ -456,7 +456,7 @@ impl App {
         ui.add_space(6.0);
         egui::Grid::new("pf_kpi").num_columns(2).striped(true).spacing([14.0, 5.0]).show(ui, |ui| {
             let mut baris = |k: &str, v: String| {
-                ui.label(RichText::new(k).color(MUT));
+                ui.label(RichText::new(k).color(redup()));
                 ui.label(v);
                 ui.end_row();
             };
@@ -469,21 +469,21 @@ impl App {
         });
         for w in &p.hasil.warn {
             let w = w.trim_start_matches(['⚠', ' ']);
-            let (c, w) = if let Some(x) = w.strip_prefix('ℹ') { (MUT, x.trim()) } else { (Color32::from_rgb(0xb3, 0x5c, 0x00), w) };
+            let (c, w) = if let Some(x) = w.strip_prefix('ℹ') { (redup(), x.trim()) } else { (Color32::from_rgb(0xb3, 0x5c, 0x00), w) };
             ui.label(RichText::new(w).color(c).small());
         }
         // info panel hasil (perbaikan otomatis jalan terlipat a11)
         for w in &p.hasil.info {
-            let c = if w.starts_with('⚠') { Color32::from_rgb(0xb3, 0x5c, 0x00) } else { MUT };
+            let c = if w.starts_with('⚠') { Color32::from_rgb(0xb3, 0x5c, 0x00) } else { redup() };
             ui.label(RichText::new(w.trim_start_matches(['⚠', 'ℹ', ' '])).color(c).small());
         }
         ui.add_space(6.0);
         egui::CollapsingHeader::new(t("Edit pit")).default_open(false).show(ui, |ui| {
-            ui.small(RichText::new(t("Bench baru di bawah lantai pit sekarang. Bila lantai baru tidak muat, dinding lama didorong (pushback) sampai menyatu dengan desain lama; jalan meniru jalan lama.")).color(MUT));
+            ui.small(RichText::new(t("Bench baru di bawah lantai pit sekarang. Bila lantai baru tidak muat, dinding lama didorong (pushback) sampai menyatu dengan desain lama; jalan meniru jalan lama.")).color(redup()));
             let h = if p.prm[0] > 0.0 { p.prm[0] } else { 10.0 };
             let mut zt = self.pf.zt.unwrap_or(p.hasil.zmin - 2.0 * h);
             ui.horizontal(|ui| {
-                ui.label(RichText::new(t("RL lantai baru")).color(MUT));
+                ui.label(RichText::new(t("RL lantai baru")).color(redup()));
                 if ui.add(egui::DragValue::new(&mut zt).speed(1.0).suffix(" m")).changed() {
                     self.pf.zt = Some(zt);
                 }
@@ -495,7 +495,7 @@ impl App {
             ui.separator();
             self.et_panel(ui);
             ui.separator();
-            ui.small(RichText::new(t("Bentuk ulang: string bench terpilih digeser horizontal (+ keluar, − ke dalam), bench di bawahnya dibangun ulang sampai lantai.")).color(MUT));
+            ui.small(RichText::new(t("Bentuk ulang: string bench terpilih digeser horizontal (+ keluar, − ke dalam), bench di bawahnya dibangun ulang sampai lantai.")).color(redup()));
             let l: Vec<Vec<[f64; 3]>> = p.hasil.s.iter().map(|q| q.pts.clone()).collect();
             let db = ps_core::desain::edit::daftar_bench(&l);
             let lb = |x: &(usize, f64, f64, bool)| format!("RL {} · {} · {} m²", angka(x.1, 1), if x.3 { "toe" } else { "crest" }, angka(x.2, 0));
@@ -516,9 +516,9 @@ impl App {
                 }
             });
             ui.separator();
-            ui.small(RichText::new(t("Push Back / Shrinkage: semua string digeser horizontal sejauh jarak ini (keluar / ke dalam); bench & jalan lama tetap sejajar.")).color(MUT));
+            ui.small(RichText::new(t("Push Back / Shrinkage: semua string digeser horizontal sejauh jarak ini (keluar / ke dalam); bench & jalan lama tetap sejajar.")).color(redup()));
             ui.horizontal(|ui| {
-                ui.label(RichText::new(t("Jarak")).color(MUT));
+                ui.label(RichText::new(t("Jarak")).color(redup()));
                 ui.add(egui::DragValue::new(&mut self.pf.rsz_d).speed(0.5).range(0.5..=200.0).suffix(" m"));
                 let sibuk = self.pf.jalan.is_some();
                 let d = self.pf.rsz_d.max(0.5);
@@ -530,7 +530,7 @@ impl App {
                 }
             });
             ui.separator();
-            ui.small(RichText::new(t("Zona: bila digambar, Push Back / Shrinkage hanya di dalam zona dan Perdalam menjadi sump di dalam zona.")).color(MUT));
+            ui.small(RichText::new(t("Zona: bila digambar, Push Back / Shrinkage hanya di dalam zona dan Perdalam menjadi sump di dalam zona.")).color(redup()));
             ui.horizontal_wrapped(|ui| {
                 let on = self.dig.aktif == Some("zona");
                 let lb = if on { format!("✓ {}", t("Selesai")) } else { t("Gambar zona").to_string() };
@@ -547,7 +547,7 @@ impl App {
             if self.pf.zona.is_some() {
                 ui.horizontal(|ui| {
                     ui.checkbox(&mut self.pf.sump_jalan, t("Jalan ke sump"));
-                    ui.label(RichText::new(t("Lantai sump min")).color(MUT));
+                    ui.label(RichText::new(t("Lantai sump min")).color(redup()));
                     ui.add(egui::DragValue::new(&mut self.pf.sump_lantai).speed(0.5).range(0.0..=200.0).suffix(" m"));
                 });
             }
@@ -558,9 +558,9 @@ impl App {
         });
         egui::CollapsingHeader::new(t("Volume per bench")).default_open(false).show(ui, |ui| {
             egui::Grid::new("pf_vol").num_columns(3).striped(true).spacing([10.0, 3.0]).show(ui, |ui| {
-                ui.label(RichText::new(t("Bench (RL)")).color(MUT));
-                ui.label(RichText::new(t("Volume m³")).color(MUT));
-                ui.label(RichText::new(t("Kumulatif m³")).color(MUT));
+                ui.label(RichText::new(t("Bench (RL)")).color(redup()));
+                ui.label(RichText::new(t("Volume m³")).color(redup()));
+                ui.label(RichText::new(t("Kumulatif m³")).color(redup()));
                 ui.end_row();
                 let mut c = 0.0;
                 for r in p.vol.rows.iter().rev() {
@@ -576,7 +576,7 @@ impl App {
                     "Volume = topografi dikurangi permukaan pit (grid {} m), dibagi per interval tinggi bench dari lantai. Tanpa faktor swell.",
                     p.vol.cell
                 ))
-                .color(MUT)
+                .color(redup())
                 .small(),
             );
         });

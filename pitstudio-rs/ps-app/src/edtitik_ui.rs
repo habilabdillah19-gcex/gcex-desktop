@@ -420,7 +420,7 @@ impl App {
 
     /// Bagian panel Edit pit.
     pub(super) fn et_panel(&mut self, ui: &mut egui::Ui) {
-        ui.small(RichText::new(t("Edit titik: pindah / hapus / sisip titik dan putus string langsung di 3D, lalu perbarui permukaan.")).color(MUT));
+        ui.small(RichText::new(t("Edit titik: pindah / hapus / sisip titik dan putus string langsung di 3D, lalu perbarui permukaan.")).color(redup()));
         ui.horizontal_wrapped(|ui| {
             if !self.et.aktif {
                 if ui.add_enabled(self.pf.hasil.is_some() && self.pf.jalan.is_none(), egui::Button::new(t("✎ Edit titik"))).clicked() {
@@ -469,7 +469,7 @@ impl App {
         });
         if let Some((si, vi)) = self.et.sel {
             if let Some(v) = self.et.s.get(si).and_then(|s| s.get(vi)) {
-                ui.small(RichText::new(tr!("Titik {} · string {} · E {} N {} RL {}", vi + 1, si + 1, angka(v[0], 2), angka(v[1], 2), angka(v[2], 1))).color(MUT));
+                ui.small(RichText::new(tr!("Titik {} · string {} · E {} N {} RL {}", vi + 1, si + 1, angka(v[0], 2), angka(v[1], 2), angka(v[2], 1))).color(redup()));
             }
         }
     }

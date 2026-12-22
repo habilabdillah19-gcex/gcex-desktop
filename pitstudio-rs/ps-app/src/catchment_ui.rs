@@ -353,12 +353,12 @@ impl App {
             .default_pos(pos)
             .default_width(400.0)
             .resizable(true)
-            .frame(Frame::window(&ctx.global_style()).inner_margin(0).fill(PANEL))
+            .frame(Frame::window(&ctx.global_style()).inner_margin(0).fill(panel()))
             .show(ctx, |ui| {
-                Frame::new().fill(NAVY).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
+                Frame::new().fill(navy()).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(format!("{} › {}", t("Desain"), t("Catchment area"))).color(MENU_TX).strong());
+                        ui.label(RichText::new(format!("{} › {}", t("Desain"), t("Catchment area"))).color(menu_tx()).strong());
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if ui.button("✕").clicked() {
                                 buka = false;
@@ -367,7 +367,7 @@ impl App {
                     });
                 });
                 Frame::new().inner_margin(Margin::symmetric(10, 8)).show(ui, |ui| {
-                    ui.small(RichText::new(t("Daerah tangkapan air: ke mana air hujan mengalir dan seberapa luas area yang bermuara ke pit, sump, atau titik yang Anda pilih.")).color(MUT));
+                    ui.small(RichText::new(t("Daerah tangkapan air: ke mana air hujan mengalir dan seberapa luas area yang bermuara ke pit, sump, atau titik yang Anda pilih.")).color(redup()));
                     let s = &mut self.ct;
                     if daftar.is_empty() {
                         ui.colored_label(Color32::from_rgb(0xc9, 0x2a, 0x2a), t("Impor topografi dulu."));
@@ -376,7 +376,7 @@ impl App {
                             s.src = daftar.len().min(2) - 1;
                         }
                         ui.horizontal(|ui| {
-                            ui.label(RichText::new(t("Permukaan")).color(MUT));
+                            ui.label(RichText::new(t("Permukaan")).color(redup()));
                             egui::ComboBox::from_id_salt("ct_src").width(ui.available_width()).selected_text(&daftar[s.src]).show_ui(ui, |ui| {
                                 for (i, d) in daftar.iter().enumerate() {
                                     ui.selectable_value(&mut s.src, i, d);
@@ -385,25 +385,25 @@ impl App {
                         });
                     }
                     egui::Grid::new("ct_isian").num_columns(4).spacing([8.0, 4.0]).show(ui, |ui| {
-                        ui.label(RichText::new(t("Isi cekungan s/d")).color(MUT))
+                        ui.label(RichText::new(t("Isi cekungan s/d")).color(redup()))
                             .on_hover_text(t("Cekungan yang lebih dalam dari nilai ini dianggap cekungan nyata (pit, sump): air berakhir di sana. Yang lebih dangkal dianggap cacat data dan dilewati air."));
                         ui.add(egui::DragValue::new(&mut s.o.fill).speed(0.1).range(0.0..=1e4).suffix(" m"));
-                        ui.label(RichText::new(t("Ambang alur")).color(MUT)).on_hover_text(t("Jumlah sel di hulu agar sebuah sel disebut alur air. 0 = otomatis."));
+                        ui.label(RichText::new(t("Ambang alur")).color(redup())).on_hover_text(t("Jumlah sel di hulu agar sebuah sel disebut alur air. 0 = otomatis."));
                         ui.add(egui::DragValue::new(&mut s.o.thr).speed(1.0).range(0.0..=1e7).suffix(" sel"));
                         ui.end_row();
-                        ui.label(RichText::new(t("Ukuran sel")).color(MUT)).on_hover_text(t("0 = otomatis"));
+                        ui.label(RichText::new(t("Ukuran sel")).color(redup())).on_hover_text(t("0 = otomatis"));
                         ui.add(egui::DragValue::new(&mut s.o.cell).speed(0.5).range(0.0..=1e4).suffix(" m"));
-                        ui.label(RichText::new(t("Transparansi")).color(MUT));
+                        ui.label(RichText::new(t("Transparansi")).color(redup()));
                         op_ubah |= ui.add(egui::Slider::new(&mut s.op, 0.15..=1.0).show_value(false)).changed();
                         ui.end_row();
-                        ui.label(RichText::new(t("Hujan")).color(MUT)).on_hover_text(t("Hujan rencana untuk perkiraan volume limpasan"));
+                        ui.label(RichText::new(t("Hujan")).color(redup())).on_hover_text(t("Hujan rencana untuk perkiraan volume limpasan"));
                         ui.add(egui::DragValue::new(&mut s.o.rain).speed(1.0).range(0.0..=1e4).suffix(" mm"));
-                        ui.label(RichText::new(t("Koef. limpasan")).color(MUT)).on_hover_text(t("Koefisien limpasan: bagian hujan yang menjadi aliran permukaan (0–1)"));
+                        ui.label(RichText::new(t("Koef. limpasan")).color(redup())).on_hover_text(t("Koefisien limpasan: bagian hujan yang menjadi aliran permukaan (0–1)"));
                         ui.add(egui::DragValue::new(&mut s.o.c).speed(0.01).range(0.0..=1.0));
                         ui.end_row();
                     });
                     ui.horizontal(|ui| {
-                        hitung = ui.add(egui::Button::new(RichText::new(format!("▶ {}", t("Hitung catchment"))).color(Color32::WHITE)).fill(PRI)).clicked();
+                        hitung = ui.add(egui::Button::new(RichText::new(format!("▶ {}", t("Hitung catchment"))).color(Color32::WHITE)).fill(pri())).clicked();
                         hapus = ui.add_enabled(s.hasil.is_some(), egui::Button::new(t("Hapus"))).clicked();
                         if s.hasil.is_some() {
                             op_ubah |= ui.checkbox(&mut s.on, t("Tampilkan di 3D")).changed();
@@ -433,15 +433,15 @@ impl App {
                         angka(r.thr, 0),
                         angka(r.thr * r.cell * r.cell / 1e4, 2)
                     ))
-                    .color(MUT));
-                    ui.small(RichText::new(tr!("cekungan nyata (lebih dalam dari {} m): {} · cekungan dangkal yang dilewati air: {}", angka(r.fill, 1), r.ndep, r.nshal)).color(MUT));
+                    .color(redup()));
+                    ui.small(RichText::new(tr!("cekungan nyata (lebih dalam dari {} m): {} · cekungan dangkal yang dilewati air: {}", angka(r.fill, 1), r.ndep, r.nshal)).color(redup()));
                     egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
                         egui::Grid::new("ct_tabel").num_columns(5).striped(true).spacing([10.0, 3.0]).show(ui, |ui| {
                             ui.label("");
-                            ui.label(RichText::new(t("Catchment")).color(MUT));
-                            ui.label(RichText::new(t("Luas (ha)")).color(MUT));
-                            ui.label(RichText::new(t("RL terendah")).color(MUT));
-                            ui.label(RichText::new(t("Limpasan (m³)")).color(MUT)).on_hover_text(t("koefisien limpasan × hujan × luas"));
+                            ui.label(RichText::new(t("Catchment")).color(redup()));
+                            ui.label(RichText::new(t("Luas (ha)")).color(redup()));
+                            ui.label(RichText::new(t("RL terendah")).color(redup()));
+                            ui.label(RichText::new(t("Limpasan (m³)")).color(redup())).on_hover_text(t("koefisien limpasan × hujan × luas"));
                             ui.end_row();
                             let (mut ta, mut tv) = (0.0, 0.0);
                             for (i, c) in r.c.iter().enumerate() {
@@ -478,11 +478,11 @@ impl App {
                         });
                     });
                     if r.un > 0.0 {
-                        ui.small(RichText::new(tr!("{} ha lainnya mengalir keluar tepi data lewat lereng tanpa alur (di bawah ambang) dan tidak diberi warna.", angka(r.un / 1e4, 2))).color(MUT));
+                        ui.small(RichText::new(tr!("{} ha lainnya mengalir keluar tepi data lewat lereng tanpa alur (di bawah ambang) dan tidak diberi warna.", angka(r.un / 1e4, 2))).color(redup()));
                     }
-                    ui.small(RichText::new(tr!("Limpasan = koefisien {} × hujan {} mm × luas. Angka perkiraan untuk ukuran pompa / sump, bukan pengganti kajian hidrologi.", angka(s.o.c, 2), angka(s.o.rain, 0))).color(MUT));
+                    ui.small(RichText::new(tr!("Limpasan = koefisien {} × hujan {} mm × luas. Angka perkiraan untuk ukuran pompa / sump, bukan pengganti kajian hidrologi.", angka(s.o.c, 2), angka(s.o.rain, 0))).color(redup()));
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(t("Poligon batas → ekspor")).color(MUT))
+                        ui.label(RichText::new(t("Poligon batas → ekspor")).color(redup()))
                             .on_hover_text(t("Batas catchment dijadikan poligon dengan batas bersama; luas tabel diambil dari poligon."));
                         dxf = ui.button("DXF").clicked();
                         strf = ui.button(t("String Surpac (.str)")).clicked();

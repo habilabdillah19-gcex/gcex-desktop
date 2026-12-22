@@ -233,12 +233,12 @@ impl App {
             .default_pos(pos)
             .default_width(540.0)
             .resizable(true)
-            .frame(Frame::window(&ctx.global_style()).inner_margin(0).fill(PANEL))
+            .frame(Frame::window(&ctx.global_style()).inner_margin(0).fill(panel()))
             .show(ctx, |ui| {
-                Frame::new().fill(NAVY).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
+                Frame::new().fill(navy()).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(t("Optimasi pit shell (pendalaman + pushback)")).color(MENU_TX).strong());
+                        ui.label(RichText::new(t("Optimasi pit shell (pendalaman + pushback)")).color(menu_tx()).strong());
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if ui.button("✕").clicked() {
                                 buka = false;
@@ -247,16 +247,16 @@ impl App {
                     });
                 });
                 Frame::new().inner_margin(Margin::symmetric(10, 8)).show(ui, |ui| {
-                    ui.small(RichText::new(t("Shell = batas ekonomi (min-cut), BUKAN desain: tanpa bench, berm, jalan. Wilayah lantai = tapak pit hasil Buat pit.")).color(MUT));
+                    ui.small(RichText::new(t("Shell = batas ekonomi (min-cut), BUKAN desain: tanpa bench, berm, jalan. Wilayah lantai = tapak pit hasil Buat pit.")).color(redup()));
                     let s = &mut self.psh;
                     egui::Grid::new("psh_isian").num_columns(4).spacing([10.0, 4.0]).show(ui, |ui| {
                         let f = |ui: &mut egui::Ui, nm: &'static str, v: &mut f64, sp: f64, suf: &str| {
-                            ui.label(RichText::new(t(nm)).color(MUT));
+                            ui.label(RichText::new(t(nm)).color(redup()));
                             ui.add(egui::DragValue::new(v).speed(sp).suffix(suf));
                         };
                         f(ui, "Harga", &mut s.p.price, 10.0, " USD/oz");
                         let mut rc = s.p.rec * 100.0;
-                        ui.label(RichText::new(t("Recovery")).color(MUT));
+                        ui.label(RichText::new(t("Recovery")).color(redup()));
                         if ui.add(egui::DragValue::new(&mut rc).speed(0.5).range(1.0..=100.0).suffix(" %")).changed() {
                             s.p.rec = rc / 100.0;
                         }
@@ -365,7 +365,7 @@ impl App {
                                 jadikan = true;
                             }
                             if !ada {
-                                ui.small(RichText::new(t("pilih satu baris dulu")).color(MUT));
+                                ui.small(RichText::new(t("pilih satu baris dulu")).color(redup()));
                             }
                         });
                         ui.horizontal(|ui| {
@@ -558,26 +558,26 @@ fn grafik_rf(ui: &mut egui::Ui, rs: &[(usize, &psh::ShellOut)], pilih: Option<us
     let garis = |y: f32, nol: bool| {
         p.line_segment([egui::pos2(x0 + l, y), egui::pos2(rect.right() - rr, y)], Stroke::new(if nol { 1.0 } else { 0.6 }, if nol { Color32::from_rgb(0x8a, 0x93, 0x9c) } else { Color32::from_rgb(0xd3, 0xcd, 0xc1) }));
     };
-    teks(egui::pos2(x0, rect.top() + 1.0), egui::Align2::LEFT_TOP, t("Nilai (jt USD, harga dasar)").into(), MUT);
+    teks(egui::pos2(x0, rect.top() + 1.0), egui::Align2::LEFT_TOP, t("Nilai (jt USD, harga dasar)").into(), redup());
     let mut ticks = vec![lo, 0.0, hi];
     ticks.dedup();
     for v in ticks {
         let y = y1(v);
         garis(y, v == 0.0);
-        teks(egui::pos2(x0 + l - 4.0, y), egui::Align2::RIGHT_CENTER, fx(v, 0), MUT);
+        teks(egui::pos2(x0 + l - 4.0, y), egui::Align2::RIGHT_CENTER, fx(v, 0), redup());
     }
-    teks(egui::pos2(x0, rect.top() + 96.0), egui::Align2::LEFT_TOP, t("Tonase (kt)").into(), MUT);
+    teks(egui::pos2(x0, rect.top() + 96.0), egui::Align2::LEFT_TOP, t("Tonase (kt)").into(), redup());
     let (c_ore, c_ws, c_val) = (Color32::from_rgb(0xf4, 0x72, 0x30), Color32::from_rgb(0x25, 0x7d, 0xe0), Color32::from_rgb(0x5c, 0x66, 0x72));
     let lg = |x: f32, c: Color32, s: &'static str| {
         p.rect_filled(egui::Rect::from_min_size(egui::pos2(x, rect.top() + 96.0), egui::vec2(9.0, 9.0)), 1.5, c);
-        teks(egui::pos2(x + 13.0, rect.top() + 100.5), egui::Align2::LEFT_CENTER, t(s).into(), MUT);
+        teks(egui::pos2(x + 13.0, rect.top() + 100.5), egui::Align2::LEFT_CENTER, t(s).into(), redup());
     };
     lg(rect.right() - 112.0, c_ore, "Ore");
     lg(rect.right() - 62.0, c_ws, "Waste");
     for v in [0.0, tmx] {
         let y = y2(v);
         garis(y, v == 0.0);
-        teks(egui::pos2(x0 + l - 4.0, y), egui::Align2::RIGHT_CENTER, fx(v, 0), MUT);
+        teks(egui::pos2(x0 + l - 4.0, y), egui::Align2::RIGHT_CENTER, fx(v, 0), redup());
     }
     let n = rs.len() as f32;
     let bw = (w - l - rr) / n;
@@ -587,7 +587,7 @@ fn grafik_rf(ui: &mut egui::Ui, rs: &[(usize, &psh::ShellOut)], pilih: Option<us
         let bwid = (bw * 0.62).max(2.0);
         let xb = x + (bw - bwid) / 2.0;
         let cx = x + bw / 2.0;
-        teks(egui::pos2(cx, rect.top() + 214.0), egui::Align2::CENTER_CENTER, fx(s.rf, 2), MUT);
+        teks(egui::pos2(cx, rect.top() + 214.0), egui::Align2::CENTER_CENTER, fx(s.rf, 2), redup());
         let kol = egui::Rect::from_min_max(egui::pos2(x, rect.top() + 12.0), egui::pos2(x + bw, rect.bottom()));
         if pilih == Some(*k) {
             p.rect_filled(kol, 2.0, Color32::from_rgba_unmultiplied(0xe8, 0x59, 0x0c, 28));
@@ -598,7 +598,7 @@ fn grafik_rf(ui: &mut egui::Ui, rs: &[(usize, &psh::ShellOut)], pilih: Option<us
         let (a, b) = (y1(0.0), y1(val[i]));
         p.rect_filled(egui::Rect::from_min_size(egui::pos2(xb, a.min(b)), egui::vec2(bwid, (b - a).abs().max(1.0))), 2.0, c_val);
         if Some(i) == i_mx {
-            teks(egui::pos2(cx, a.min(b) - 3.0), egui::Align2::CENTER_BOTTOM, fx(val[i], 1), NAVY);
+            teks(egui::pos2(cx, a.min(b) - 3.0), egui::Align2::CENTER_BOTTOM, fx(val[i], 1), tx());
         }
         let ot = s.ore / 1e3;
         let wt = (s.ton / 1e3 - ot).max(0.0);
@@ -623,6 +623,6 @@ fn grafik_rf(ui: &mut egui::Ui, rs: &[(usize, &psh::ShellOut)], pilih: Option<us
             klik = Some(*k);
         }
     }
-    ui.small(RichText::new(t("Revenue factor (× harga) · klik batang untuk memilih shell")).color(MUT));
+    ui.small(RichText::new(t("Revenue factor (× harga) · klik batang untuk memilih shell")).color(redup()));
     klik
 }

@@ -139,3 +139,15 @@ Empat bug HTML ditemukan saat migrasi (tabel di `MIGRASI.md`): tiga terkait peng
 daylight hilang dari ekspor) dan volume / garis potong basi setelah smVerify. Versi native mereplikasi perilaku HTML
 demi paritas kecuali volume & garis potong (dihitung dari permukaan akhir). Perbaikan di HTML perlu persetujuan
 pemilik + kasus regresi di `tools/uji/uji_regresi_ps.py` (GAGAL di versi lama, LULUS di versi baru).
+
+## Tampilan gaya Pit Shell Optimization (22 Des 2026)
+- `ps-app/src/tema.rs`: warna jadi fungsi (`pri() navy() tx() redup() panel() toolbar() garis() bd() sorot() menu_tx() latar_3d() kotak() halus()`)
+  yang mengikuti tema aktif (`tema::gelap()`). Bawaan **gelap** (palet PSO native), terang = gaya HTML v24. Pilihan di menu
+  Tampilan → Tema, disimpan di `PitStudio_tema.txt` di samping .exe. Warna baru jangan ditulis sebagai konstanta terang.
+- Area kerja bertab (`App::area_kerja`): Split (3D | penampang) · Level plan (kamera atas) · Section (penampang penuh) · 3D · Log
+  (riwayat pesan bilah status). Sayatan dipecah: `say_kontrol` + `say_gambar` + `say_pasca`; tab memakai `say_tab`, jendela
+  terapung hanya bila tab bukan Section/Split.
+- Pit Schedule didok di kanan area kerja (`ps_dok`, panel bisa diubah lebarnya) — dulu jendela terapung yang menutupi 3D.
+- Panel kanan: tab Properti | Data (`panel_data`: ringkasan blok tambang, berkas, tabel per bench — klik = tampilkan bench itu —
+  dan per periode jadwal — klik = pit pada akhir periode, merah = meleset target).
+- Kait uji: `PITSTUDIO_VTAB=0..4`, `PITSTUDIO_KTAB=0/1`.

@@ -526,3 +526,19 @@ Pit final dari lantai shell	Final pit from shell floor	Pit final desde el piso d
 Desain: ore {} kt · SR {} · {} jt USD	Design: ore {} kt · SR {} · {} M USD	Diseño: mineral {} kt · SR {} · {} M USD	Desain: ore {} kt · SR {} · {} jt USD
 galat internal saat menjadikan desain shell	internal error while making shell design	error interno al convertir el shell en diseño	kasalahan internal nalika ngajadikeun desain shell
 Shell → desain: perdalam / push back pit…	Shell → design: deepening / pushing back pit…	Shell → diseño: profundizando / push back del pit…	Shell → desain: ngajerokeun / push back pit…
+Tema	Theme	Tema	Téma
+Gelap (gaya Pit Shell Optimization)	Dark (Pit Shell Optimization style)	Oscuro (estilo Pit Shell Optimization)	Poék (gaya Pit Shell Optimization)
+Terang (gaya HTML)	Light (HTML style)	Claro (estilo HTML)	Caang (gaya HTML)
+Split	Split	Dividido	Bagi
+Level plan	Level plan	Planta	Level plan
+Section	Section	Sección	Sayatan
+Log	Log	Registro	Log
+Belum ada pesan.	No messages yet.	Aún no hay mensajes.	Can aya pesen.
+Grid	Grid	Malla	Grid
+Berkas data	Data files	Archivos de datos	Berkas data
+belum ada berkas dimuat	no files loaded yet	aún no hay archivos cargados	can aya berkas dimuat
+Klik baris = tampilkan bench itu saja di 3D; klik lagi = semua bench.	Click a row = show only that bench in 3D; click again = all benches.	Clic en fila = mostrar solo ese banco en 3D; clic de nuevo = todos.	Klik baris = témbongkeun bench éta wungkul di 3D; klik deui = sadaya bench.
+Lantai RL	Floor RL	Piso RL	Lanté RL
+Ore t	Ore t	Mineral t	Ore t
+Per periode jadwal	Per schedule period	Por periodo del programa	Per période jadwal
+Klik baris = tampilkan pit pada akhir periode itu.	Click a row = show the pit at the end of that period.	Clic en fila = mostrar el pit al final de ese periodo.	Klik baris = témbongkeun pit dina ahir période éta.

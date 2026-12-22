@@ -116,7 +116,7 @@ impl App {
             ui.small(RichText::new(match &self.trim.ring {
                 Some(r) => tr!("Batas: {} titik", r.len()),
                 None => t("Belum ada batas.").to_string(),
-            }).color(MUT));
+            }).color(redup()));
             ui.horizontal(|ui| {
                 ui.label(tebal("3."));
                 ui.radio_value(&mut self.trim.buang_dalam, false, t("Buang di luar"));

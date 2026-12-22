@@ -271,7 +271,7 @@ impl App {
             }
             for v in &self.dig.pts {
                 if let Some(c) = ke(v[0], v[1], zr.unwrap_or(v[2]) + 0.3) {
-                    p.circle(c, 4.5, Color32::from_rgb(0xff, 0xd4, 0x3b), Stroke::new(1.0, NAVY));
+                    p.circle(c, 4.5, Color32::from_rgb(0xff, 0xd4, 0x3b), Stroke::new(1.0, tx()));
                 }
             }
             return;
@@ -341,7 +341,7 @@ impl App {
             egui::Grid::new("dig_prm").num_columns(2).spacing([8.0, 3.0]).show(ui, |ui| {
                 let mut rl_on = self.prm_f("srl").is_some();
                 let mut rl = self.prm_f("srl").unwrap_or(0.0);
-                ui.label(RichText::new(lab).color(MUT)).on_hover_text(t("Kosong = otomatis dari topografi saat digitasi selesai"));
+                ui.label(RichText::new(lab).color(redup())).on_hover_text(t("Kosong = otomatis dari topografi saat digitasi selesai"));
                 ui.horizontal(|ui| {
                     let c1 = ui.checkbox(&mut rl_on, "").changed();
                     let c2 = ui.add_enabled(rl_on, egui::DragValue::new(&mut rl).speed(1.0).suffix(" m")).changed();
@@ -360,14 +360,14 @@ impl App {
                 ui.end_row();
                 for (k, nm, suf, sp) in PRM {
                     let Some(mut v) = self.prm_f(k) else { continue };
-                    ui.label(RichText::new(t(nm)).color(MUT));
+                    ui.label(RichText::new(t(nm)).color(redup()));
                     if ui.add(egui::DragValue::new(&mut v).speed(sp).suffix(suf)).changed() {
                         self.prm_set(k, Some(v));
                     }
                     ui.end_row();
                 }
                 let mut ron = self.pit.as_ref().and_then(|p| p["rOn"].as_bool()).unwrap_or(false);
-                ui.label(RichText::new(t("Jalan (ramp)")).color(MUT));
+                ui.label(RichText::new(t("Jalan (ramp)")).color(redup()));
                 if ui.checkbox(&mut ron, "").changed()
                     && let Some(pj) = self.pit.as_mut()
                 {
@@ -411,7 +411,7 @@ impl App {
                 });
             });
             if self.dig.aktif.is_some() {
-                ui.small(RichText::new(tr!("{} titik · Enter = selesai · Backspace = hapus titik · Esc = batal", self.dig.pts.len())).color(MUT));
+                ui.small(RichText::new(tr!("{} titik · Enter = selesai · Backspace = hapus titik · Esc = batal", self.dig.pts.len())).color(redup()));
             }
         });
     }

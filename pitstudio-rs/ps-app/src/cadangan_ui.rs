@@ -81,12 +81,12 @@ impl App {
             .default_pos(pos)
             .default_width(520.0)
             .resizable(false)
-            .frame(Frame::window(&ctx.global_style()).inner_margin(0).fill(PANEL))
+            .frame(Frame::window(&ctx.global_style()).inner_margin(0).fill(panel()))
             .show(ctx, |ui| {
-                Frame::new().fill(NAVY).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
+                Frame::new().fill(navy()).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(t("File › ")).color(MENU_TX));
+                        ui.label(RichText::new(t("File › ")).color(menu_tx()));
                         ui.label(tebal(t("Cadangan otomatis")).color(Color32::WHITE));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if ui.add(egui::Button::new(RichText::new("×").color(Color32::WHITE)).frame(false)).clicked() {
@@ -104,14 +104,14 @@ impl App {
                             self.gudang().dir.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
                         ))
                         .small()
-                        .color(MUT),
+                        .color(redup()),
                     );
                     ui.add_space(6.0);
                     if !self.cad.pesan.is_empty() {
                         ui.label(RichText::new(&self.cad.pesan).small());
                     }
                     if daftar.is_empty() {
-                        ui.label(RichText::new(t("Belum ada cadangan.")).small().color(MUT));
+                        ui.label(RichText::new(t("Belum ada cadangan.")).small().color(redup()));
                     } else {
                         egui::Grid::new("cad_tb").num_columns(5).striped(true).spacing([12.0, 4.0]).show(ui, |ui| {
                             for h in [t("Waktu"), t("Project"), t("Sebab"), t("Ukuran"), ""] {

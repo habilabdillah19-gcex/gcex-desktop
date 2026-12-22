@@ -30,7 +30,7 @@ impl App {
         let mut buka = true;
         let (mut gambar, mut buat) = (false, false);
         egui::Window::new(t("Desain › Lantai bertingkat + jalan tengah")).open(&mut buka).default_width(420.0).resizable(false).show(ctx, |ui| {
-            ui.small(RichText::new(t("Untuk pit di lereng: jalan lurus di tengah pit dari atas ke bawah, lantai turun bertingkat mengikuti jalan, badan jalan menjadi taji batuan. Pakai bersama Bentuk awal dari batas topo (atas → bawah). Tinggi bench, sudut muka, lebar & kemiringan jalan dipakai.")).color(MUT));
+            ui.small(RichText::new(t("Untuk pit di lereng: jalan lurus di tengah pit dari atas ke bawah, lantai turun bertingkat mengikuti jalan, badan jalan menjadi taji batuan. Pakai bersama Bentuk awal dari batas topo (atas → bawah). Tinggi bench, sudut muka, lebar & kemiringan jalan dipakai.")).color(redup()));
             ui.add_space(4.0);
             let on = self.dig.aktif == Some("ter");
             ui.horizontal(|ui| {
@@ -39,7 +39,7 @@ impl App {
                 if ui.selectable_label(on, lb).clicked() {
                     gambar = true;
                 }
-                ui.small(RichText::new(t("klik dari sisi atas lereng ke bawah, klik ganda = selesai")).color(MUT));
+                ui.small(RichText::new(t("klik dari sisi atas lereng ke bawah, klik ganda = selesai")).color(redup()));
             });
             match &self.ter.line {
                 Some(l) => {
@@ -47,10 +47,10 @@ impl App {
                     for w in l.windows(2) {
                         ln += ps_core::tin::js_hypot(w[1][0] - w[0][0], w[1][1] - w[0][1]);
                     }
-                    ui.small(RichText::new(tr!("Sumbu: {} titik · panjang {} m", l.len(), angka(ln, 1))).color(MUT));
+                    ui.small(RichText::new(tr!("Sumbu: {} titik · panjang {} m", l.len(), angka(ln, 1))).color(redup()));
                 }
                 None => {
-                    ui.small(RichText::new(t("Belum ada sumbu.")).color(MUT));
+                    ui.small(RichText::new(t("Belum ada sumbu.")).color(redup()));
                 }
             }
             ui.horizontal(|ui| {
@@ -76,7 +76,7 @@ impl App {
             if self.ter.on && self.ter.line.is_some() {
                 ui.small(RichText::new(t("✓ aktif — \"Buat pit\" memakai lantai bertingkat.")).color(Color32::from_rgb(0x2b, 0x8a, 0x3e)));
             } else {
-                ui.small(RichText::new(t("Belum aktif.")).color(MUT));
+                ui.small(RichText::new(t("Belum aktif.")).color(redup()));
             }
         });
         if gambar {

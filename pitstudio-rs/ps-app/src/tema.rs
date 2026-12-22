@@ -1,25 +1,56 @@
-//! Tema visual yang meniru Pit Studio HTML v24 (CSS :root): font IBM Plex, palet coklat/navy, latar terang.
+//! Tema visual: gelap (gaya Pit Shell Optimization native, bawaan) atau terang (meniru Pit Studio HTML v24). Font IBM Plex.
 
 use eframe::egui::{self, Color32, FontData, FontDefinitions, FontFamily, FontId, RichText, Stroke, TextStyle};
 use std::sync::Arc;
 
-pub const PRI: Color32 = Color32::from_rgb(0x9A, 0x62, 0x0C); // --pri
-pub const NAVY: Color32 = Color32::from_rgb(0x22, 0x27, 0x2E); // --navy
-pub const TX: Color32 = Color32::from_rgb(0x32, 0x32, 0x3A); // --tx
-pub const MUT: Color32 = Color32::from_rgb(0x50, 0x57, 0x6C); // --mut
-#[allow(dead_code)]
-pub const BG: Color32 = Color32::from_rgb(0xEE, 0xEF, 0xF0); // --bg
-pub const PANEL: Color32 = Color32::from_rgb(0xF3, 0xF4, 0xF5); // panel samping
-pub const TOOLBAR: Color32 = Color32::from_rgb(0xE8, 0xEA, 0xEC); // #ptb
-pub const GARIS: Color32 = Color32::from_rgb(0xC9, 0xCD, 0xD2); // border #ptb
-pub const BD: Color32 = Color32::from_rgb(0xE5, 0xE6, 0xE8); // --bd
-pub const SOROT: Color32 = Color32::from_rgb(0xF1, 0xE4, 0xC8); // --dk-hl (item aktif)
-#[allow(dead_code)]
-pub const SOROT_BD: Color32 = Color32::from_rgb(0xA0, 0xBC, 0xE8); // --dk-hlb
-pub const MENU_TX: Color32 = Color32::from_rgb(0xE6, 0xE8, 0xEB); // teks #mbar
+/// Tema aktif (0.1.x native, 22 Des 2026): gelap = gaya Pit Shell Optimization (bawaan), terang = gaya HTML v24.
+static GELAP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+pub fn gelap() -> bool {
+    GELAP.load(std::sync::atomic::Ordering::Relaxed)
+}
+const fn h(x: u32) -> Color32 {
+    Color32::from_rgb((x >> 16) as u8, (x >> 8) as u8, x as u8)
+}
+macro_rules! warna {
+    ($($(#[$m:meta])* $n:ident = $t:expr, $g:expr;)*) => {$(
+        $(#[$m])* pub fn $n() -> Color32 { if gelap() { h($g) } else { h($t) } }
+    )*};
+}
+warna! {
+    /// aksen (--pri / biru PSO)
+    pri = 0x9A620C, 0x6E9FD9;
+    /// bilah menu & status
+    navy = 0x22272E, 0x252525;
+    tx = 0x32323A, 0xE2E2E2;
+    redup = 0x50576C, 0xA4A8AD;
+    #[allow(dead_code)]
+    bg = 0xEEEFF0, 0x1C1C1C;
+    panel = 0xF3F4F5, 0x2A2A2A;
+    toolbar = 0xE8EAEC, 0x2E2E2E;
+    garis = 0xC9CDD2, 0x4A4A4A;
+    bd = 0xE5E6E8, 0x3A3A3A;
+    sorot = 0xF1E4C8, 0x34506F;
+    #[allow(dead_code)]
+    sorot_bd = 0xA0BCE8, 0x6E9FD9;
+    menu_tx = 0xE6E8EB, 0xD0D0D0;
+    latar_3d = 0xECEDEF, 0x161616;
+    kotak = 0xFFFFFF, 0x1F1F1F;
+    halus = 0xF7F7F8, 0x323232;
+}
+fn berkas_pref() -> Option<std::path::PathBuf> {
+    std::env::current_exe().ok().map(|p| p.with_file_name("PitStudio_tema.txt"))
+}
+/// Tema tersimpan di `PitStudio_tema.txt` di samping .exe (portable); bawaan gelap.
+pub fn muat_pref() -> bool {
+    berkas_pref().and_then(|f| std::fs::read_to_string(f).ok()).map_or(true, |k| k.trim() != "terang")
+}
+pub fn simpan_pref(gelap_: bool) {
+    if let Some(f) = berkas_pref() {
+        let _ = std::fs::write(f, if gelap_ { "gelap" } else { "terang" });
+    }
+}
 pub const OK: Color32 = Color32::from_rgb(0x16, 0xa3, 0x4a);
 pub const BURUK: Color32 = Color32::from_rgb(0xdc, 0x26, 0x26);
-pub const LATAR_3D: Color32 = Color32::from_rgb(0xEC, 0xED, 0xEF);
 /// Palet kartu periode (PLC di HTML).
 pub const PLC: [u32; 12] = [0x1c7ed6, 0xf08c00, 0x2f9e44, 0xae3ec9, 0xe03131, 0x0ca678, 0xf59f00, 0x4263eb, 0xd6336c, 0x74b816, 0x1098ad, 0xfd7e14];
 
@@ -37,7 +68,8 @@ pub fn plc_rgb(i: usize) -> [f32; 3] {
 pub const TEBAL: &str = "plex-600";
 pub const MONO_TEBAL: &str = "mono-600";
 
-pub fn pasang(ctx: &egui::Context) {
+pub fn pasang(ctx: &egui::Context, gelap_: bool) {
+    GELAP.store(gelap_, std::sync::atomic::Ordering::Relaxed);
     let mut f = FontDefinitions::default();
     let tambah = |f: &mut FontDefinitions, nm: &str, data: &'static [u8]| {
         f.font_data.insert(nm.to_owned(), Arc::new(FontData::from_static(data)));
@@ -67,7 +99,7 @@ pub fn pasang(ctx: &egui::Context) {
     f.families.insert(FontFamily::Name(MONO_TEBAL.into()), mb);
     ctx.set_fonts(f);
 
-    ctx.set_theme(egui::Theme::Light);
+    ctx.set_theme(if gelap_ { egui::Theme::Dark } else { egui::Theme::Light });
     ctx.all_styles_mut(|s| {
         s.text_styles = [
             (TextStyle::Heading, FontId::new(13.0, FontFamily::Name(TEBAL.into()))),
@@ -81,37 +113,37 @@ pub fn pasang(ctx: &egui::Context) {
         s.spacing.button_padding = egui::vec2(7.0, 3.0);
         s.spacing.interact_size.y = 22.0;
         let v = &mut s.visuals;
-        *v = egui::Visuals::light();
-        v.override_text_color = Some(TX);
-        v.panel_fill = PANEL;
-        v.window_fill = PANEL;
-        v.extreme_bg_color = Color32::WHITE;
-        v.faint_bg_color = Color32::from_rgb(0xF7, 0xF7, 0xF8);
-        v.window_stroke = Stroke::new(1.0, Color32::from_rgb(0x9A, 0xA3, 0xAD));
+        *v = if gelap_ { egui::Visuals::dark() } else { egui::Visuals::light() };
+        v.override_text_color = Some(tx());
+        v.panel_fill = panel();
+        v.window_fill = if gelap_ { h(0x2E2E2E) } else { panel() };
+        v.extreme_bg_color = kotak();
+        v.faint_bg_color = halus();
+        v.window_stroke = Stroke::new(1.0, if gelap_ { h(0x4A4A4A) } else { h(0x9AA3AD) });
         v.window_corner_radius = 3.into();
         v.menu_corner_radius = 3.into();
-        v.hyperlink_color = PRI;
-        v.selection.bg_fill = SOROT;
-        v.selection.stroke = Stroke::new(1.0, PRI);
+        v.hyperlink_color = pri();
+        v.selection.bg_fill = sorot();
+        v.selection.stroke = Stroke::new(1.0, pri());
         let w = &mut v.widgets;
         for st in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
             st.corner_radius = 3.into();
         }
-        w.noninteractive.bg_stroke = Stroke::new(1.0, BD);
-        w.noninteractive.fg_stroke = Stroke::new(1.0, TX);
-        w.inactive.bg_fill = Color32::WHITE;
-        w.inactive.weak_bg_fill = Color32::WHITE;
-        w.inactive.bg_stroke = Stroke::new(1.0, GARIS);
-        w.inactive.fg_stroke = Stroke::new(1.0, TX);
-        w.hovered.bg_fill = SOROT;
-        w.hovered.weak_bg_fill = SOROT;
-        w.hovered.bg_stroke = Stroke::new(1.0, PRI);
-        w.hovered.fg_stroke = Stroke::new(1.0, NAVY);
-        w.active.bg_fill = SOROT;
-        w.active.weak_bg_fill = SOROT;
-        w.active.bg_stroke = Stroke::new(1.0, PRI);
-        w.active.fg_stroke = Stroke::new(1.0, NAVY);
-        w.open.weak_bg_fill = SOROT;
+        w.noninteractive.bg_stroke = Stroke::new(1.0, bd());
+        w.noninteractive.fg_stroke = Stroke::new(1.0, tx());
+        w.inactive.bg_fill = kotak();
+        w.inactive.weak_bg_fill = kotak();
+        w.inactive.bg_stroke = Stroke::new(1.0, garis());
+        w.inactive.fg_stroke = Stroke::new(1.0, tx());
+        w.hovered.bg_fill = sorot();
+        w.hovered.weak_bg_fill = sorot();
+        w.hovered.bg_stroke = Stroke::new(1.0, pri());
+        w.hovered.fg_stroke = Stroke::new(1.0, tx());
+        w.active.bg_fill = sorot();
+        w.active.weak_bg_fill = sorot();
+        w.active.bg_stroke = Stroke::new(1.0, pri());
+        w.active.fg_stroke = Stroke::new(1.0, tx());
+        w.open.weak_bg_fill = sorot();
     });
 }
 
@@ -123,7 +155,7 @@ pub fn tebal(t: impl Into<String>) -> RichText {
 /// Judul seksi gaya HTML: huruf kapital kecil, tebal, renggang.
 pub fn judul_seksi(t: &str) -> RichText {
     let s: String = t.to_uppercase().chars().flat_map(|c| [c, '\u{2009}']).collect();
-    RichText::new(s.trim_end()).family(FontFamily::Name(TEBAL.into())).size(10.5).color(MUT)
+    RichText::new(s.trim_end()).family(FontFamily::Name(TEBAL.into())).size(10.5).color(redup())
 }
 
 /// Format angka gaya id-ID: ribuan '.', desimal ','.
