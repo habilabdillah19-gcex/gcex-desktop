@@ -627,3 +627,130 @@ Lihat di 3D	View in 3D	Ver en 3D	Tingali di 3D
 dari	from	desde	ti
 sampai	to	hasta	nepi ka
 U	N	N	K
+Alat bantu digitasi	Digitizing aids	Ayudas de digitalización	Alat bantu digitasi
+Bagian desain di atas topografi aktual (sudah tergali melewati desain) dipotong.	Design parts above the actual topography (already mined past design) are cut.	Se recortan las partes del diseño sobre la topografía real (ya excavadas más allá del diseño).	Bagian desain di luhur topografi aktual (geus kagali ngaliwatan desain) dipotong.
+Balik arah	Reverse direction	Invertir dirección	Balikkeun arah
+Batas trim: {} titik.	Trim boundary: {} points.	Límite de recorte: {} puntos.	Wates trim: {} titik.
+Batas: {} titik	Boundary: {} points	Límite: {} puntos	Wates: {} titik
+Bench di atas RL {} ikut dibangun ulang ({} bench).	Benches above RL {} are rebuilt too ({} benches).	Los bancos sobre RL {} también se reconstruyen ({} bancos).	Bench di luhur RL {} milu diwangun deui ({} bench).
+Bench di atas RL {} tidak diubah.	Benches above RL {} are unchanged.	Los bancos sobre RL {} no cambian.	Bench di luhur RL {} teu dirobah.
+Bentuk ulang	Reshape	Remodelar	Bentuk deui
+Bentuk ulang dari {} RL {} (geser {} m) · {} bench baru · {}{} m³	Reshaped from {} RL {} (shift {} m) · {} new benches · {}{} m³	Remodelado desde {} RL {} (desplazamiento {} m) · {} bancos nuevos · {}{} m³	Dibentuk deui ti {} RL {} (geser {} m) · {} bench anyar · {}{} m³
+Bentuk ulang: string bench terpilih digeser horizontal (+ keluar, − ke dalam), bench di bawahnya dibangun ulang sampai lantai.	Reshape: the selected bench string is shifted horizontally (+ outward, − inward); benches below are rebuilt down to the floor.	Remodelar: la línea de banco elegida se desplaza horizontalmente (+ hacia fuera, − hacia dentro); los bancos inferiores se reconstruyen hasta el piso.	Bentuk deui: string bench nu dipilih digeser horizontal (+ ka luar, − ka jero), bench di handapna diwangun deui nepi ka lantai.
+Chamfer sudut lancip	Chamfer sharp corners	Achaflanar esquinas agudas	Chamfer juru seukeut
+Edit Manual	Manual Edit	Edición manual	Edit Manual
+Edit titik: klik titik string · seret = pindah · Delete = hapus · I = sisip · B = putus · S = snap · J = sambung · Ctrl+Z / Ctrl+Y · Esc = lepas.	Edit points: click a string point · drag = move · Delete = remove · I = insert · B = break · S = snap · J = join · Ctrl+Z / Ctrl+Y · Esc = deselect.	Editar puntos: clic en un punto · arrastrar = mover · Supr = borrar · I = insertar · B = romper · S = ajustar · J = unir · Ctrl+Z / Ctrl+Y · Esc = soltar.	Edit titik: klik titik string · sered = pindah · Delete = hapus · I = selapkeun · B = pegatkeun · S = snap · J = sambungkeun · Ctrl+Z / Ctrl+Y · Esc = leupaskeun.
+Edit titik: pindah / hapus / sisip titik dan putus string langsung di 3D, lalu perbarui permukaan.	Edit points: move / delete / insert points and break strings directly in 3D, then update the surface.	Editar puntos: mover / borrar / insertar puntos y romper líneas en 3D, luego actualizar la superficie.	Edit titik: pindahkeun / hapus / selapkeun titik jeung pegatkeun string langsung di 3D, tuluy énggalan permukaan.
+Edit titik: {} string · {}{} m³ vs sebelumnya	Edit points: {} strings · {}{} m³ vs previous	Editar puntos: {} líneas · {}{} m³ vs anterior	Edit titik: {} string · {}{} m³ vs saméméhna
+Gambar zona	Draw zone	Dibujar zona	Gambar zona
+Haluskan	Smooth	Suavizar	Lemeskeun
+Hapus bagian	Delete the part	Borrar la parte	Hapus bagian
+Hapus ruas	Delete segment	Borrar segmento	Hapus ruas
+Hapus string	Delete strings	Borrar líneas	Hapus string
+Hapus titik	Delete point	Borrar punto	Hapus titik
+Hapus zona	Delete zone	Borrar zona	Hapus zona
+Impor & tampilkan topografi aktual (asbuilt) dulu.	Import & show the actual (as-built) topography first.	Primero importe y muestre la topografía real (as-built).	Impor & témbongkeun heula topografi aktual (asbuilt).
+Isi RL tujuan.	Enter the target RL.	Ingrese el RL de destino.	Eusian RL tujuan.
+Isi geser E/N/RL.	Enter the E/N/RL shift.	Ingrese el desplazamiento E/N/RL.	Eusian geser E/N/RL.
+Isi jarak offset (+ keluar/kiri, − dalam/kanan).	Enter the offset distance (+ outward/left, − inward/right).	Ingrese la distancia de offset (+ fuera/izquierda, − dentro/derecha).	Eusian jarak offset (+ ka luar/kénca, − ka jero/katuhu).
+Jalan ke sump	Ramp to sump	Rampa al sumidero	Jalan ka sump
+Jari-jari	Radius	Radio	Jari-jari
+Kedua titik harus pada string yang sama.	Both points must be on the same string.	Ambos puntos deben estar en la misma línea.	Dua titik kudu dina string nu sarua.
+Kedua ujung disambung → poligon.	Both ends joined → polygon.	Ambos extremos unidos → polígono.	Dua tungtung disambungkeun → poligon.
+Klik lebih dekat ke titik string.	Click closer to a string point.	Haga clic más cerca de un punto de la línea.	Klik leuwih deukeut ka titik string.
+Klik lebih dekat ke ujung string.	Click closer to a string end.	Haga clic más cerca del extremo de la línea.	Klik leuwih deukeut ka tungtung string.
+Klik memilih	Click selects	El clic selecciona	Klik milih
+Klik titik kedua.	Click the second point.	Haga clic en el segundo punto.	Klik titik kadua.
+Kunci sudut (Shift membalik)	Lock angle (Shift inverts)	Bloquear ángulo (Shift invierte)	Konci sudut (Shift malikkeun)
+Kurangi titik	Reduce points	Reducir puntos	Kurangan titik
+Lantai sump min	Min sump floor	Piso mín. del sumidero	Lantai sump min
+Luruskan antara 2 titik	Straighten between 2 points	Enderezar entre 2 puntos	Lempengkeun antara 2 titik
+Membentuk ulang bench…	Reshaping benches…	Remodelando bancos…	Ngabentuk deui bench…
+Memperbarui permukaan…	Updating surface…	Actualizando superficie…	Ngénggalan permukaan…
+Menyapu dinding pit…	Brushing pit wall…	Aplicando pincel al talud…	Nyapu dinding pit…
+Overcut, toleransi	Overcut, tolerance	Sobreexcavación, tolerancia	Overcut, toleransi
+Overcut: {} string dipotong, {} dihapus · {} m² · {} m³ · {} string batas	Overcut: {} strings cut, {} deleted · {} m² · {} m³ · {} boundary strings	Sobreexcavación: {} líneas cortadas, {} borradas · {} m² · {} m³ · {} líneas de límite	Overcut: {} string dipotong, {} dihapus · {} m² · {} m³ · {} string wates
+Pemotong: poligon yang digambar, atau satu string poligon terpilih.	Cutter: the drawn polygon, or one selected polygon string.	Cortador: el polígono dibujado o una línea poligonal seleccionada.	Pamotong: poligon nu digambar, atawa hiji string poligon nu dipilih.
+Perapat titik	Densify points	Densificar puntos	Rapetkeun titik
+Perbaiki ujung lepas	Fix loose ends	Corregir extremos sueltos	Bebeneran tungtung leupas
+Perbarui permukaan	Update surface	Actualizar superficie	Énggalan permukaan
+Pilih dua string (klik, lalu Shift+klik string kedua).	Select two strings (click, then Shift+click the second).	Seleccione dos líneas (clic, luego Shift+clic en la segunda).	Pilih dua string (klik, tuluy Shift+klik string kadua).
+Pilih dua titik berbeda.	Pick two different points.	Elija dos puntos distintos.	Pilih dua titik nu béda.
+Pilih satu string dulu.	Select a string first.	Primero seleccione una línea.	Pilih heula hiji string.
+Pilih satu string poligon (tertutup) sebagai pemotong, atau gambar poligon dulu.	Select one (closed) polygon string as cutter, or draw a polygon first.	Seleccione una línea poligonal (cerrada) como cortador o dibuje un polígono.	Pilih hiji string poligon (katutup) jadi pamotong, atawa gambar heula poligon.
+Pilih titik UJUNG string.	Pick an END point of the string.	Elija un punto EXTREMO de la línea.	Pilih titik TUNGTUNG string.
+Pilih ujung string A dulu.	Pick the end of string A first.	Primero elija el extremo de la línea A.	Pilih heula tungtung string A.
+Pit final…	Final pit…	Pit final…	Pit final…
+Play-Doh: tahan tombol kiri dan sapukan di dinding pit; lepas = terapkan. Kamera: tombol kanan / roda.	Play-Doh: hold the left button and brush the pit wall; release = apply. Camera: right button / wheel.	Play-Doh: mantenga el botón izquierdo y pase el pincel por el talud; soltar = aplicar. Cámara: botón derecho / rueda.	Play-Doh: tahan tombol kénca sarta sapukeun dina dinding pit; leupas = terapkeun. Kaméra: tombol katuhu / roda.
+Play-Doh: {} {} m · jari-jari {} m · {}{} m³	Play-Doh: {} {} m · radius {} m · {}{} m³	Play-Doh: {} {} m · radio {} m · {}{} m³	Play-Doh: {} {} m · jari-jari {} m · {}{} m³
+Potong antara 2 titik	Cut between 2 points	Cortar entre 2 puntos	Potong antara 2 titik
+Proyeksi RL	Project RL	Proyectar RL	Proyéksi RL
+Putus	Break	Romper	Pegatkeun
+RL ikut	RL follows	RL sigue	RL milu
+RL tetap	fixed RL	RL fijo	RL tetep
+RL titik mengikuti titik tujuan; matikan agar string bench tetap datar. Alt = tanpa snap sementara.	Point RL follows the target point; turn off to keep bench strings flat. Alt = no snap temporarily.	El RL del punto sigue al punto de destino; desactive para mantener planas las líneas. Alt = sin ajuste temporal.	RL titik nuturkeun titik tujuan; pareuman sangkan string bench tetep datar. Alt = tanpa snap samentara.
+RL {}	RL {}	RL {}	RL {}
+Ruas {} · string {} · Delete = hapus ruas	Segment {} · string {} · Delete = delete segment	Segmento {} · línea {} · Supr = borrar segmento	Ruas {} · string {} · Delete = hapus ruas
+Salin	Copy	Copiar	Salin
+Sambung	Join	Unir	Sambungkeun
+Sambung 2 string (celah {} m){}.	Joined 2 strings (gap {} m){}.	2 líneas unidas (hueco {} m){}.	Nyambungkeun 2 string (sela {} m){}.
+Sambung A + B	Join A + B	Unir A + B	Sambungkeun A + B
+Sambung hanya untuk garis terbuka. Buka poligon dulu dengan Putus.	Join works on open lines only. Open the polygon with Break first.	Unir solo para líneas abiertas. Abra antes el polígono con Romper.	Sambungkeun ngan pikeun garis kabuka. Buka heula poligon ku Pegatkeun.
+Sambung: klik ujung string B (ujung lain string yang sama = tutup menjadi poligon).	Join: click the end of string B (other end of the same string = close to polygon).	Unir: clic en el extremo de la línea B (otro extremo de la misma línea = cerrar polígono).	Sambungkeun: klik tungtung string B (tungtung séjén string nu sarua = tutup jadi poligon).
+Sapuan kuas tidak mengenai dinding pit.	The brush stroke does not touch the pit wall.	El trazo no toca el talud del pit.	Sapuan kuas teu keuna kana dinding pit.
+Sapukan kuas di dinding pit: dinding di bawah kuas digeser, bench & jalan dibangun ulang sejajar.	Brush the pit wall: the wall under the brush is shifted; benches & ramp are rebuilt parallel.	Pase el pincel por el talud: la pared bajo el pincel se desplaza; bancos y rampa se reconstruyen paralelos.	Sapukeun kuas dina dinding pit: dinding di handapeun kuas digeser, bench & jalan diwangun deui sajajar.
+Shift / Ctrl + klik = tambah atau kurangi · klik ganda = ruas · Delete = hapus	Shift / Ctrl + click = add or remove · double-click = segment · Delete = delete	Shift / Ctrl + clic = añadir o quitar · doble clic = segmento · Supr = borrar	Shift / Ctrl + klik = tambah atawa kurangan · klik dua kali = ruas · Delete = hapus
+Sisip	Insert	Insertar	Selapkeun
+Snap ke string desain	Snap to design strings	Ajustar a líneas de diseño	Snap ka string desain
+Snap ke string topografi	Snap to topography strings	Ajustar a líneas de topografía	Snap ka string topografi
+Snap seret	Drag snap	Ajuste al arrastrar	Snap sered
+Snap titik {} ({} m).	Snapped point {} ({} m).	Punto {} ajustado ({} m).	Snap titik {} ({} m).
+Sorot ujung lepas, celah >	Highlight loose ends, gap >	Resaltar extremos sueltos, hueco >	Sorot tungtung leupas, sela >
+String itu poligon tertutup — tidak punya ujung. Putus dulu.	That string is a closed polygon — it has no ends. Break it first.	Esa línea es un polígono cerrado: no tiene extremos. Rómpala primero.	String éta poligon katutup — teu boga tungtung. Pegatkeun heula.
+String terlalu pendek untuk ditutup.	The string is too short to close.	La línea es demasiado corta para cerrarla.	String pondok teuing pikeun ditutup.
+String terpilih sudah poligon atau terlalu pendek.	The selected string is already a polygon or too short.	La línea seleccionada ya es un polígono o es demasiado corta.	String nu dipilih geus poligon atawa pondok teuing.
+Sudut minimum	Minimum angle	Ángulo mínimo	Sudut minimum
+Sumbu jalan tengah: {} titik.	Middle ramp axis: {} points.	Eje de rampa central: {} puntos.	Sumbu jalan tengah: {} titik.
+Sumbu perlu ≥ 2 titik.	The axis needs ≥ 2 points.	El eje necesita ≥ 2 puntos.	Sumbu perlu ≥ 2 titik.
+Sump di dalam zona.	Sump inside the zone.	Sumidero dentro de la zona.	Sump di jero zona.
+Terapkan	Apply	Aplicar	Terapkeun
+Tidak ada titik di antara kedua titik itu.	There are no points between those two points.	No hay puntos entre esos dos puntos.	Euweuh titik di antara dua titik éta.
+Tidak ada titik string lain dalam 15 m.	No other string point within 15 m.	No hay otro punto de línea a menos de 15 m.	Euweuh titik string séjén dina 15 m.
+Titik terlalu sedikit untuk dihapus.	Too few points to delete.	Muy pocos puntos para borrar.	Titik saeutik teuing pikeun dihapus.
+Titik ujung — tidak ada yang diputus.	End point — nothing to break.	Punto extremo: nada que romper.	Titik tungtung — euweuh nu dipegatkeun.
+Titik {} · string {} · E {} N {} RL {}	Point {} · string {} · E {} N {} RL {}	Punto {} · línea {} · E {} N {} RL {}	Titik {} · string {} · E {} N {} RL {}
+Trim string	Trim strings	Recortar líneas	Trim string
+Trim string & Overcut	Trim strings & Overcut	Recortar líneas y sobreexcavación	Trim string & Overcut
+Tutup jadi poligon	Close to polygon	Cerrar como polígono	Tutup jadi poligon
+Ulangi	Redo	Rehacer	Balikan
+Zona siap ({} titik).	Zone ready ({} points).	Zona lista ({} puntos).	Zona siap ({} titik).
+Zona: bila digambar, Push Back / Shrinkage hanya di dalam zona dan Perdalam menjadi sump di dalam zona.	Zone: when drawn, Push Back / Shrinkage act only inside the zone and Deepen becomes a sump inside it.	Zona: si se dibuja, Push Back / Shrinkage actúan solo dentro y Profundizar crea un sumidero en ella.	Zona: lamun digambar, Push Back / Shrinkage ngan di jero zona jeung Jerokeun jadi sump di jero zona.
+bench di atas ikut	include benches above	incluir bancos superiores	bench di luhur milu
+di dalam poligon	inside the polygon	dentro del polígono	di jero poligon
+di dalam zona	inside the zone	dentro de la zona	di jero zona
+di luar poligon	outside the polygon	fuera del polígono	di luar poligon
+galat internal saat membentuk ulang bench	internal error while reshaping benches	error interno al remodelar bancos	galat internal nalika ngabentuk deui bench
+galat internal saat memperbarui permukaan	internal error while updating the surface	error interno al actualizar la superficie	galat internal nalika ngénggalan permukaan
+galat internal saat mengedit string	internal error while editing strings	error interno al editar líneas	galat internal nalika ngédit string
+galat internal saat menyapu dinding	internal error while brushing the wall	error interno al aplicar el pincel	galat internal nalika nyapu dinding
+garis saja	lines only	solo líneas	garis wungkul
+ke dalam	inward	hacia dentro	ka jero
+ke titik string lain terdekat (≤ 15 m) · S	to the nearest point of another string (≤ 15 m) · S	al punto más cercano de otra línea (≤ 15 m) · S	ka titik string séjén pangdeukeutna (≤ 15 m) · S
+keluar	outward	hacia fuera	ka luar
+permukaan pit	pit surface	superficie del pit	permukaan pit
+pilih string…	select a string…	seleccione línea…	pilih string…
+pilih ujung A, lalu klik ujung B · J	pick end A, then click end B · J	elija el extremo A, luego clic en B · J	pilih tungtung A, tuluy klik tungtung B · J
+salinan	copy	copia	salinan
+seluruh pit	whole pit	todo el pit	sakabéh pit
+simpan poligon pemotong	keep cutter polygon	conservar polígono cortador	simpen poligon pamotong
+string batas zona	zone boundary strings	líneas de límite de zona	string wates zona
+tanpa snap	no snap	sin ajuste	tanpa snap
+titik saja	points only	solo puntos	titik wungkul
+titik, lalu garis	points, then lines	puntos, luego líneas	titik, tuluy garis
+{} string terpilih	{} strings selected	{} líneas seleccionadas	{} string kapilih
+{} {} m {} · {}{} m³ · lantai {} m² (dulu {})	{} {} m {} · {}{} m³ · floor {} m² (was {})	{} {} m {} · {}{} m³ · piso {} m² (antes {})	{} {} m {} · {}{} m³ · lantai {} m² (baheula {})
+☰ Lantai bertingkat + jalan tengah…	☰ Terraced floor + middle ramp…	☰ Piso escalonado + rampa central…	☰ Lantai tumpang + jalan tengah…
+✂ Trim topografi…	✂ Trim topography…	✂ Recortar topografía…	✂ Trim topografi…
+✎ Edit titik	✎ Edit points	✎ Editar puntos	✎ Edit titik
+✎ Gambar poligon	✎ Draw polygon	✎ Dibujar polígono	✎ Gambar poligon
+✓ {} · {} string	✓ {} · {} strings	✓ {} · {} líneas	✓ {} · {} string

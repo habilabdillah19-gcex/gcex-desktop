@@ -20,9 +20,11 @@ pub struct EtUi {
     pub ubah: bool,
     /// Sambung: ujung A menunggu klik ujung B
     pub smb: Option<(usize, usize)>,
+    /// indeks string topografi untuk snap saat menyeret
+    pub topo: Vec<ps_core::digit::IdxTopo>,
 }
 
-fn tertutup(s: &[P3]) -> bool {
+pub(crate) fn tertutup(s: &[P3]) -> bool {
     s.len() > 3 && s[0] == s[s.len() - 1]
 }
 
@@ -77,12 +79,14 @@ pub(crate) fn sambung_l(s: &mut Vec<Vec<P3>>, a: (usize, usize), b: (usize, usiz
 impl App {
     pub(super) fn et_mulai(&mut self) {
         let Some(h) = &self.pf.hasil else { return };
-        self.et = EtUi { aktif: true, s: h.hasil.s.iter().map(|q| q.pts.clone()).collect(), t: h.hasil.s.iter().map(|q| q.t.clone()).collect(), ..Default::default() };
+        self.et = EtUi { aktif: true, s: h.hasil.s.iter().map(|q| q.pts.clone()).collect(), t: h.hasil.s.iter().map(|q| q.t.clone()).collect(), topo: self.idx_topo(), ..Default::default() };
+        self.man_lepas();
+        self.man.kuas = false;
         self.dig_batal();
         self.pesan = t("Edit titik: klik titik string · seret = pindah · Delete = hapus · I = sisip · B = putus · S = snap · J = sambung · Ctrl+Z / Ctrl+Y · Esc = lepas.").into();
     }
 
-    fn et_simpan_undo(&mut self) {
+    pub(super) fn et_simpan_undo(&mut self) {
         self.et.undo.push((self.et.s.clone(), self.et.t.clone()));
         if self.et.undo.len() > 100 {
             self.et.undo.remove(0);
@@ -104,7 +108,7 @@ impl App {
 
     /// Masukan 3D saat Edit titik aktif; `true` = kejadian dipakai (kamera tidak diputar).
     pub(super) fn et_masukan(&mut self, ui: &egui::Ui, resp: &egui::Response, rect: egui::Rect, vp: Mat4) -> bool {
-        if !self.et.aktif {
+        if !self.et.aktif || self.dig.aktif.is_some() {
             return false;
         }
         let m = resp.interact_pointer_pos().or(resp.hover_pos());
@@ -149,7 +153,16 @@ impl App {
                     let tt = (zl - a.z) / d.z;
                     if tt > 0.0 {
                         let q = a + d * tt;
-                        let p = [q.x as f64 + o[0], q.y as f64 + o[1], z];
+                        let mut p = [q.x as f64 + o[0], q.y as f64 + o[1], z];
+                        // snap ke string pit lain (a20 mvSnap), selain itu ke string topografi; Alt = tanpa snap
+                        if self.man.snap != manual_ui::Snap::Mati && !ui.input(|i| i.modifiers.alt) {
+                            let ke = self.et_proyeksi(rect, vp);
+                            if let Some(c) = manual_ui::snap_seret(&self.et.s, (si, vi), m, self.man.snap, &ke) {
+                                p = [c[0], c[1], if self.man.snap_rl { c[2] } else { z }];
+                            } else if let Some(c) = self.dga.st.then(|| ps_core::digit::topo_snap(&self.et.topo, p[0], p[1], 3.0)).flatten() {
+                                p = [c.0, c.1, z];
+                            }
+                        }
                         let s = &mut self.et.s[si];
                         let tutup = tertutup(s);
                         let n = s.len();
@@ -170,6 +183,13 @@ impl App {
         if resp.clicked() {
             if let Some(m) = m {
                 let h = dekat(self, m);
+                let tambah = ui.input(|i| i.modifiers.shift || i.modifiers.command);
+                if self.et.smb.is_none() {
+                    let ruas = manual_ui::ruas_terdekat(&self.et.s, m, 10.0, &self.et_proyeksi(rect, vp), None);
+                    if self.man_klik(resp.double_clicked(), tambah, h, ruas) {
+                        return true;
+                    }
+                }
                 if let (Some(a), Some(b)) = (self.et.smb, h) {
                     self.et.smb = None;
                     self.et_sambung(a, b);
@@ -182,8 +202,18 @@ impl App {
         false
     }
 
+    /// Batalkan (`false`) / ulangi (`true`) satu langkah.
+    pub(super) fn et_urung(&mut self, ulang: bool) {
+        let Some(l) = (if ulang { self.et.redo.pop() } else { self.et.undo.pop() }) else { return };
+        let kini = (std::mem::replace(&mut self.et.s, l.0), std::mem::replace(&mut self.et.t, l.1));
+        if ulang { self.et.undo.push(kini) } else { self.et.redo.push(kini) }
+        self.et.sel = None;
+        self.et.ubah = true;
+        self.man_lepas();
+    }
+
     pub(super) fn et_kunci(&mut self, ctx: &egui::Context) {
-        if !self.et.aktif || ctx.egui_wants_keyboard_input() {
+        if !self.et.aktif || self.dig.aktif.is_some() || ctx.egui_wants_keyboard_input() {
             return;
         }
         let (del, ins, brk, z, y, esc, sn, jn) = ctx.input(|i| {
@@ -202,6 +232,7 @@ impl App {
         if esc {
             self.et.sel = None;
             self.et.smb = None;
+            self.man_lepas();
         }
         if sn {
             self.et_snap();
@@ -210,24 +241,12 @@ impl App {
             self.et_sambung_mulai();
         }
         if z {
-            if let Some(s) = self.et.undo.pop() {
-                {
-                    let t0 = std::mem::replace(&mut self.et.t, s.1);
-                    self.et.redo.push((std::mem::replace(&mut self.et.s, s.0), t0));
-                }
-                self.et.sel = None;
-            }
+            self.et_urung(false);
         }
         if y {
-            if let Some(s) = self.et.redo.pop() {
-                {
-                    let t0 = std::mem::replace(&mut self.et.t, s.1);
-                    self.et.undo.push((std::mem::replace(&mut self.et.s, s.0), t0));
-                }
-                self.et.sel = None;
-            }
+            self.et_urung(true);
         }
-        if del {
+        if del && !self.man_delete() {
             self.et_hapus();
         }
         if ins {
@@ -444,26 +463,17 @@ impl App {
                     self.et_putus();
                 }
                 if ui.add_enabled(!self.et.undo.is_empty(), egui::Button::new("↶")).clicked() {
-                    if let Some(s) = self.et.undo.pop() {
-                        {
-                    let t0 = std::mem::replace(&mut self.et.t, s.1);
-                    self.et.redo.push((std::mem::replace(&mut self.et.s, s.0), t0));
-                }
-                    }
+                    self.et_urung(false);
                 }
                 if ui.add_enabled(!self.et.redo.is_empty(), egui::Button::new("↷")).clicked() {
-                    if let Some(s) = self.et.redo.pop() {
-                        {
-                    let t0 = std::mem::replace(&mut self.et.t, s.1);
-                    self.et.undo.push((std::mem::replace(&mut self.et.s, s.0), t0));
-                }
-                    }
+                    self.et_urung(true);
                 }
                 if ui.add_enabled(self.et.ubah && self.pf.jalan.is_none(), egui::Button::new(t("Perbarui permukaan"))).clicked() {
                     self.et_perbarui();
                 }
                 if ui.button(t("Selesai")).clicked() {
                     self.et = EtUi::default();
+                    self.man_lepas();
                 }
             }
         });
@@ -472,6 +482,7 @@ impl App {
                 ui.small(RichText::new(tr!("Titik {} · string {} · E {} N {} RL {}", vi + 1, si + 1, angka(v[0], 2), angka(v[1], 2), angka(v[2], 1))).color(redup()));
             }
         }
+        self.man_panel(ui);
     }
 }
 

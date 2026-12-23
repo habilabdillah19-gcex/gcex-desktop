@@ -3,9 +3,7 @@
 //! permukaan final (`rasSec`), batas per RL (`limAt`, termasuk level bertambal `cum`) dan penjepit `finClamp`.
 //! Cache JS (`FIN.rc`, `FIN.rs`, `FIN.cum`) direplikasi dengan kunci yang sama: hasil bergantung urutan panggilan
 //! (dua RL yang membulat ke kunci sama memakai hasil pertama), persis seperti HTML.
-//! Belum diport (dicatat, bukan diam-diam): `ktRestore` (a92, cincin string bench yang ditutup lurus di udara dipulihkan
-//! mengikuti cincin acuan) dan `ktFootRings` (string bench terbuka ditutup mengikuti kontur topo) — keduanya tidak
-//! mengubah apa pun bila string pit final berasal dari *Buat pit* (fixture `data/stage`); mode kotak `__BOXY` (a12 plan).
+//! `oldS` memakai `ktRestore` (a92) dan tapak memakai `ktFootRings` (`kt.rs`). Belum diport: mode kotak `__BOXY` (a12 plan).
 //! Catatan uji: `footP` hanya dipakai `limAt` bila raster final tidak ada (tidak terjadi lewat `finFromL`), sehingga
 //! mutasi koridor tepi jalan di `foot_old` tidak terlihat oleh uji paritas.
 use super::bangkit::Mesin;
@@ -35,7 +33,7 @@ fn ring_area(p: &[[f64; 3]]) -> f64 {
     (a / 2.0).abs()
 }
 
-/// `oldS(L)` a6 (tanpa pembungkus ktRestore a92)
+/// `oldS(L)` a6 mentah; dengan topografi pakai `Mesin::old_s` (+ ktRestore a92)
 pub(crate) fn old_s(l: &[Vec<[f64; 3]>]) -> Vec<OldS> {
     l.iter()
         .map(|l| {
@@ -77,8 +75,36 @@ pub(crate) fn old_s(l: &[Vec<[f64; 3]>]) -> Vec<OldS> {
         .collect()
 }
 
+impl Mesin<'_> {
+    /// `oldS(L)` lengkap dengan pembungkus a92: `ktRestore` bila ada topografi
+    pub(crate) fn old_s(&self, l: &[Vec<[f64; 3]>]) -> Vec<OldS> {
+        let mut s = old_s(l);
+        if self.ada_topo() {
+            super::kt::kt_restore(&self.kl, &mut s, &|e, n| self.topo_z(e, n));
+        }
+        s
+    }
+    /// bagian `footOf` a92: tapak + poligon bench terbuka (`ktFootRings`, dilonggarkan 2 m)
+    pub(crate) fn foot_terbuka(&self, mut u: Paths, s: &[(f64, &[[f64; 3]])]) -> Paths {
+        if !self.ada_topo() {
+            return u;
+        }
+        let kl = &self.kl;
+        for r in super::kt::kt_foot_rings(s, &|e, n| self.topo_z(e, n)) {
+            let q = c_clean(&kl.simplify(&vec![kl.to_c(&r)]), 0.0);
+            let k0 = kl.cor.get();
+            kl.cor.set(Sudut::Miter);
+            let q2 = kl.c_off(&q, 2.0);
+            kl.cor.set(k0);
+            if !q2.is_empty() {
+                u = if u.is_empty() { q2 } else { kl.c_union(&u, &q2) };
+            }
+        }
+        u
+    }
+}
+
 /// `footOf(S)` untuk string lama: cincin tertutup + koridor 6 m tepi jalan terbuka (+ badan jalan berbentuk U).
-/// `ktFootRings` tidak diport (lihat kepala modul).
 pub(crate) fn foot_old(m: &Mesin, s: &[OldS]) -> Paths {
     let kl = &m.kl;
     let mut u: Paths = Vec::new();
@@ -93,6 +119,8 @@ pub(crate) fn foot_old(m: &Mesin, s: &[OldS]) -> Paths {
         let c = vec![kl.to_c(&q.pts)];
         u = if !u.is_empty() { kl.c_union(&u, &c) } else { c_clean(&kl.simplify(&c), 0.0) };
     }
+    let tb: Vec<(f64, &[[f64; 3]])> = s.iter().filter(|q| q.flat).map(|q| (q.z, &q.pts[..])).collect();
+    u = m.foot_terbuka(u, &tb);
     if !u.is_empty() {
         for q in s {
             if q.flat || q.pts.len() < 2 {
@@ -180,7 +208,7 @@ impl Fin {
     /// `finFromL(L, nm)` → `finBuild`
     pub(crate) fn dari_l(m: &Mesin, l: &[Vec<[f64; 3]>]) -> Fin {
         let kl = &m.kl;
-        let s = old_s(l);
+        let s = m.old_s(l);
         let mut mp: Vec<(i64, Paths, Paths)> = Vec::new();
         let fl: Vec<&OldS> = s.iter().filter(|q| q.flat && q.pure && q.closed && q.area > 5.0).collect();
         for (si, q) in fl.iter().enumerate() {

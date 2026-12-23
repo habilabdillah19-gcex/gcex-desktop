@@ -605,6 +605,24 @@ fn sm_sig(m: &Mesin) -> f64 {
     if v.is_finite() && v > 0.0 { v } else { 0.0 }
 }
 
+/// a16 pembungkus `xrBuild1`: crest potongan / kaki timbunan Hauling Road dihaluskan (ujung tetap), z ke topografi
+pub(crate) fn halus_hauling(m: &Mesin, p: &[P3]) -> Option<Vec<P3>> {
+    let sig = sm_sig(m);
+    if sig == 0.0 {
+        return None;
+    }
+    let r = sm_line(p, 6f64.max(2.0 * sig), &|_, _| None, false, true)?;
+    Some(
+        densify(&r.z, 1.0)
+            .into_iter()
+            .map(|p| {
+                let t = m.topo_z(p[0], p[1]);
+                [p[0], p[1], if t.is_finite() { t } else { p[2] }]
+            })
+            .collect(),
+    )
+}
+
 /// a16 `strSmooth(S0)` (tanpa EX: Desain baru tidak meminjam jalan final)
 pub(crate) fn str_smooth(m: &Mesin, s: &mut [StrK]) {
     let sig = sm_sig(m);

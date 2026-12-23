@@ -1,10 +1,10 @@
-//! Edit pit → Push Back / Shrinkage (tahap 8f) — port a6 `runResize(kind,d)` Pit Studio HTML 0.1.39 (tanpa kuas Play-Doh):
+//! Edit pit → Push Back / Shrinkage (tahap 8f) — port a6 `runResize(kind,d)` Pit Studio HTML 0.1.39 + kuas Play-Doh (a14 pdApply, `ED.brush`):
 //! semua string pit lama digeser horizontal oleh SATU medan geser (normal keluar dari lantai yang dibulatkan, dihaluskan di ruang),
 //! opsional dibatasi poligon zona (transisi max(2d, 20) m). Push Back menambah bench ke atas bila crest teratas masuk ke batuan.
 //! Tali mulut jalan yang ikut digeser dicatat ke `ktm` (a92 KTM) → dikecualikan dari triangulasi permukaan (`kt::kt_make`).
 
 use super::bangkit::Mesin;
-use super::batas::{OldS, old_s};
+use super::batas::OldS;
 use super::edit::{HasilEdit, est_old, ed_floor, ramp_measure};
 use super::halus::{densify, wv_string_x};
 use super::kt::{self, KtM, KtS};
@@ -13,6 +13,7 @@ use super::klip::{self, Sudut, c_area, c_clean, hypot, in_poly};
 use super::string::{self, StrK};
 use super::{Konteks, Opsi};
 use crate::clipper::{ClipType, Paths};
+use crate::jsmath;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -100,7 +101,7 @@ fn lkk(p: P3) -> (i64, i64) {
 
 impl<'a> Mesin<'a> {
     /// `runResize(kind,d)`: `push` true = Push Back, false = Shrinkage; `zona` = poligon batas (ED.dzone) atau None (seluruh pit)
-    pub(crate) fn run_resize(&self, s: &[OldS], push: bool, d: f64, zona: Option<&[Vec<P2>]>, ktm: &mut Vec<KtM>) -> Result<HasilEdit, String> {
+    pub(crate) fn run_resize(&self, s: &[OldS], push: bool, d: f64, zona: Option<&[Vec<P2>]>, kuas: Option<(&[P2], f64)>, ktm: &mut Vec<KtM>) -> Result<HasilEdit, String> {
         let kl = &self.kl;
         let (fz, fl) = match ed_floor(s) {
             Some(x) => x,
@@ -115,21 +116,6 @@ impl<'a> Mesin<'a> {
         let zref = est.zref;
         let sg = if push { 1.0 } else { -1.0 };
         let f_min = self.pn_f();
-        let zr: Option<Vec<Vec<P2>>> = zona.filter(|z| !z.is_empty()).map(|z| z.iter().map(|r| kl.ring_of(&kl.to_c(r))).collect());
-        let tt = (2.0 * d).max(20.0);
-        let w = |p: P2| -> f64 {
-            let Some(zr) = &zr else { return 1.0 };
-            if zr.iter().any(|r| in_poly(p, r)) {
-                return 1.0;
-            }
-            let mut m = 1e9f64;
-            for r in zr {
-                for i in 0..r.len() {
-                    m = m.min(seg_d(p, r[i], r[(i + 1) % r.len()]));
-                }
-            }
-            0f64.max(1.0 - m / tt)
-        };
         let flat_c: Vec<usize> = (0..s.len()).filter(|&i| s[i].flat && s[i].closed && s[i].pts.len() > 3).collect();
         let mut lv: Vec<f64> = s.iter().filter(|q| q.flat).map(|q| klip::js_round(q.z * 100.0) / 100.0).collect();
         lv.sort_by(|a, b| a.partial_cmp(b).unwrap());
@@ -155,6 +141,42 @@ impl<'a> Mesin<'a> {
             }
         }
         let rf: Vec<Vec<P2>> = ref_p.iter().filter(|r| c_area(r) > 0.0).map(|r| kl.ring_of(r)).collect();
+        let mut zr: Option<Vec<Vec<P2>>> = zona.filter(|z| !z.is_empty()).map(|z| z.iter().map(|r| kl.ring_of(&kl.to_c(r))).collect());
+        let mut tt = (2.0 * d).max(20.0);
+        // kuas Play-Doh: lingkaran di titik sapuan yang diproyeksikan ke tepi lantai (acuan kolom), transisi ½ jari-jari
+        if let Some((titik, r)) = kuas.filter(|_| !rf.is_empty()) {
+            let c: Paths = titik
+                .iter()
+                .filter_map(|p| near(&rf, *p))
+                .map(|q| {
+                    let l: Vec<P2> = (0..24)
+                        .map(|k| {
+                            let t = k as f64 / 24.0 * 2.0 * std::f64::consts::PI;
+                            [q[0] + r * jsmath::cos(t), q[1] + r * jsmath::sin(t)]
+                        })
+                        .collect();
+                    kl.to_c(&l)
+                })
+                .collect();
+            if c.is_empty() {
+                return Err("Sapuan kuas tidak mengenai dinding pit.".into());
+            }
+            zr = Some(kl.c_bool(&c, &Vec::new(), ClipType::Union).iter().filter(|r| c_area(r) > 0.0).map(|r| kl.ring_of(r)).collect());
+            tt = 8f64.max(0.5 * r);
+        }
+        let w = |p: P2| -> f64 {
+            let Some(zr) = &zr else { return 1.0 };
+            if zr.iter().any(|r| in_poly(p, r)) {
+                return 1.0;
+            }
+            let mut m = 1e9f64;
+            for r in zr {
+                for i in 0..r.len() {
+                    m = m.min(seg_d(p, r[i], r[(i + 1) % r.len()]));
+                }
+            }
+            0f64.max(1.0 - m / tt)
+        };
         let vec_ = |p: P2| -> P2 {
             if rf.is_empty() {
                 return [0.0, 0.0];
@@ -328,6 +350,9 @@ impl<'a> Mesin<'a> {
                 }
                 if dm < d - 1f64.max(0.1 * d) {
                     let rec = 0.5f64.max((dm * 0.9 * 2.0).floor() / 2.0);
+                    if kuas.is_some() {
+                        return Err(format!("Sapuan tarik {} m terlalu kuat untuk bentuk lantai di bawah kuas: lantai di bagian tersempit tidak muat ditarik sejauh itu (lantai terkecil tercapai pada ±{} m).\n\nSaran: kekuatan per sapuan {} m, lalu sapukan lagi bila perlu, atau perkecil jari-jari kuas supaya tidak mengenai ujung lantai yang sempit.", klip::f1(d), klip::f1(dm), klip::f1(rec)));
+                    }
                     return Err(format!("Shrinkage {} m terlalu besar untuk bentuk lantai di dalam poligon: lantai di bagian tersempit tidak muat digeser sejauh itu, sehingga string lantai saling menumpuk dan pit justru tidak menyempit (lantai terkecil tercapai pada ±{} m).\n\nSaran: pakai shrinkage {} m. Bila perlu lebih sempit, klik Jadikan dasar lalu ulangi shrinkage dengan jarak yang sama, atau perkecil poligon batas supaya tidak mencakup ujung lantai yang sempit.", klip::f1(d), klip::f1(dm), klip::f1(rec)));
                 }
             }
@@ -739,6 +764,18 @@ pub fn ubah_ukuran(pj: &serde_json::Value, l: &[Vec<P3>], push: bool, d: f64, zo
     let k = Konteks::dari_pit(pj)?;
     let op = Opsi::default();
     let m = Mesin::new(&k, &op);
-    let s = old_s(l);
-    m.run_resize(&s, push, d, zona, ktm)
+    let s = m.old_s(l);
+    m.run_resize(&s, push, d, zona, None, ktm)
+}
+
+/// Play-Doh (a14 `pdApply`): sapuan kuas `titik` berjari-jari `r` m mendorong (`push`) / menarik dinding sejauh `d` m.
+/// Batas bawah nilai seperti HTML: d ≥ 0,5 m, r ≥ 3 m; sapuan dirapatkan 2 m.
+pub fn sapu_kuas(pj: &serde_json::Value, l: &[Vec<P3>], push: bool, d: f64, r: f64, titik: &[P2], ktm: &mut Vec<KtM>) -> Result<HasilEdit, String> {
+    let k = Konteks::dari_pit(pj)?;
+    let op = Opsi::default();
+    let m = Mesin::new(&k, &op);
+    let s = m.old_s(l);
+    let p: Vec<P3> = titik.iter().map(|p| [p[0], p[1], 0.0]).collect();
+    let p: Vec<P2> = densify(&p, 2.0).iter().map(|p| [p[0], p[1]]).collect();
+    m.run_resize(&s, push, d.max(0.5), None, Some((&p, r.max(3.0))), ktm)
 }

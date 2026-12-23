@@ -3,7 +3,7 @@
 //! (Enter / klik ganda = selesai, Backspace = hapus titik, Esc = batal) → `base` {kind, src, z, mode, extra} di project,
 //! lalu *Buat pit*. RL kosong = otomatis seperti digFinish (dasar = topo minimum − 20, puncak = rata-rata topo,
 //! batas topo = floor(maks / H)·H setelah dirapatkan 2 m). Alat bantu: snap ke string desain, kunci sudut,
-//! sudut minimum, chamfer (`ps_core::digit`). Belum: snap ke string topografi, area ke-2 / urat berikutnya, impor batas.
+//! sudut minimum, chamfer (`ps_core::digit`). Snap ke string topografi (`topoSnap`) diutamakan.
 
 use super::*;
 use serde_json::{Value, json};
@@ -14,11 +14,15 @@ pub struct DigUi {
     pub aktif: Option<&'static str>,
     pub pts: Vec<[f64; 3]>,
     pub hover: Option<[f64; 3]>,
+    /// indeks string topografi yang tampil (`topoIdx`), dibuat saat mulai menggambar
+    pub topo: Vec<ps_core::digit::IdxTopo>,
 }
 
 /// Pengaturan alat bantu digitasi (`DGA` HTML): snap ke string desain, kunci sudut, sudut minimum, chamfer.
 pub struct Dga {
     pub sx: bool,
+    /// snap ke string topografi (`dgsn`), diutamakan daripada string desain
+    pub st: bool,
     pub tol: f64,
     pub lock: bool,
     pub step: f64,
@@ -34,7 +38,7 @@ pub struct Dga {
 
 impl Default for Dga {
     fn default() -> Self {
-        Dga { sx: true, tol: 3.0, lock: false, step: 90.0, min_on: false, min: 120.0, ch: true, cut: 10.0, tambah: false, urat: false }
+        Dga { sx: true, st: true, tol: 3.0, lock: false, step: 90.0, min_on: false, min: 120.0, ch: true, cut: 10.0, tambah: false, urat: false }
     }
 }
 
@@ -93,7 +97,10 @@ impl App {
         let d = &self.dga;
         let topo = self.lap_bm.topo.as_ref().map(|s| &s.raster);
         let tz = |e: f64, n: f64| topo.map_or(f64::NAN, |r| r.z(e, n));
-        if d.sx
+        let kena = if d.st { ps_core::digit::topo_snap(&self.dig.topo, p[0], p[1], d.tol) } else { None };
+        if let Some(q) = kena {
+            p = [q.0, q.1, p[2]];
+        } else if d.sx
             && let Some(h) = self.pf.hasil.as_ref()
         {
             let segs: Vec<[f64; 4]> = h.hasil.s.iter().flat_map(|q| q.pts.windows(2).map(|w| [w[0][0], w[0][1], w[1][0], w[1][1]])).collect();
@@ -120,9 +127,14 @@ impl App {
         }
     }
 
+    pub(super) fn idx_topo(&self) -> Vec<ps_core::digit::IdxTopo> {
+        let Some(pj) = &self.pit else { return Vec::new() };
+        ps_core::proyek_pit::isi(pj).topo.iter().filter(|t| t.tampil).map(|t| ps_core::digit::IdxTopo::baru(&t.l)).collect()
+    }
+
     pub(super) fn dig_mulai(&mut self, kind: &'static str) {
-        if kind == "zona" || kind == "ter" || kind == "trim" {
-            self.dig = DigUi { aktif: Some(kind), ..Default::default() };
+        if kind == "zona" || kind == "ter" || kind == "trim" || kind == "man" {
+            self.dig = DigUi { aktif: Some(kind), topo: self.idx_topo(), ..Default::default() };
             self.pesan = t("Klik di 3D untuk titik. Enter / klik ganda = selesai · Backspace = hapus titik · Esc = batal.").into();
             return;
         }
@@ -133,7 +145,7 @@ impl App {
             self.pesan = t("Impor topografi dulu atau isi RL.").into();
             return;
         }
-        self.dig = DigUi { aktif: Some(kind), ..Default::default() };
+        self.dig = DigUi { aktif: Some(kind), topo: self.idx_topo(), ..Default::default() };
         self.say.pilih = 0;
         self.ct.pilih = false;
         self.pesan = t("Klik di 3D untuk titik. Enter / klik ganda = selesai · Backspace = hapus titik · Esc = batal.").into();
@@ -158,6 +170,16 @@ impl App {
             }
             self.pesan = tr!("Sumbu jalan tengah: {} titik.", pts.len());
             self.ter.line = Some(pts.iter().map(|p| [p[0], p[1]]).collect());
+            self.dig = DigUi::default();
+            return;
+        }
+        if k == "man" {
+            if pts.len() < 3 {
+                self.pesan = t("Poligon minimal 3 titik.").into();
+                return;
+            }
+            self.pesan = tr!("Batas trim: {} titik.", pts.len());
+            self.man.poligon = Some(pts.iter().map(|p| [p[0], p[1]]).collect());
             self.dig = DigUi::default();
             return;
         }
@@ -438,7 +460,7 @@ impl App {
         let p = ui.painter().with_clip_rect(rect);
         let zr = self.prm_f("srl");
         if let Some(k) = self.dig.aktif {
-            let zr = if k == "zona" || k == "ter" || k == "trim" { None } else { zr };
+            let zr = if k == "zona" || k == "ter" || k == "trim" || k == "man" { None } else { zr };
             let mut q: Vec<[f64; 3]> = self.dig.pts.clone();
             if let Some(h) = self.dig.hover {
                 q.push(h);
@@ -446,7 +468,7 @@ impl App {
             let s: Vec<egui::Pos2> = q.iter().filter_map(|v| ke(v[0], v[1], zr.unwrap_or(v[2]) + 0.3)).collect();
             if s.len() > 1 {
                 let st = Stroke::new(2.0, Color32::from_rgb(0xe8, 0x59, 0x0c));
-                if (k == "poly" || k == "zona" || k == "trim") && s.len() > 2 {
+                if (k == "poly" || k == "zona" || k == "trim" || k == "man") && s.len() > 2 {
                     p.add(egui::Shape::closed_line(s.clone(), st));
                 } else {
                     p.add(egui::Shape::line(s.clone(), st));
@@ -599,6 +621,7 @@ impl App {
             egui::CollapsingHeader::new(t("Alat bantu digitasi")).show(ui, |ui| {
                 let d = &mut self.dga;
                 ui.horizontal(|ui| {
+                    ui.checkbox(&mut d.st, t("Snap ke string topografi"));
                     ui.checkbox(&mut d.sx, t("Snap ke string desain"));
                     ui.add(egui::DragValue::new(&mut d.tol).range(0.5..=50.0).speed(0.5).suffix(" m"));
                 });

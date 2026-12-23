@@ -331,6 +331,11 @@ impl App {
                         }
                     }
                 }
+                // kait uji: PITSTUDIO_MANUAL="pilih:3;offset:5,0,1;perbarui" → Edit Manual / Play-Doh (lihat man_kait)
+                if let Ok(v) = std::env::var("PITSTUDIO_MANUAL") {
+                    self.man_kait(&v);
+                    return;
+                }
                 // kait uji: PITSTUDIO_BENTUK="urutan,jarak[,up]" → bentuk ulang string ke-urutan daftar bench
                 if let Ok(v) = std::env::var("PITSTUDIO_BENTUK") {
                     let a: Vec<&str> = v.split(',').collect();
@@ -478,7 +483,7 @@ impl App {
             ui.label(RichText::new(w.trim_start_matches(['⚠', 'ℹ', ' '])).color(c).small());
         }
         ui.add_space(6.0);
-        egui::CollapsingHeader::new(t("Edit pit")).default_open(false).show(ui, |ui| {
+        egui::CollapsingHeader::new(t("Edit pit")).default_open(false).open((self.et.aktif || self.man.kuas).then_some(true)).show(ui, |ui| {
             ui.small(RichText::new(t("Bench baru di bawah lantai pit sekarang. Bila lantai baru tidak muat, dinding lama didorong (pushback) sampai menyatu dengan desain lama; jalan meniru jalan lama.")).color(redup()));
             let h = if p.prm[0] > 0.0 { p.prm[0] } else { 10.0 };
             let mut zt = self.pf.zt.unwrap_or(p.hasil.zmin - 2.0 * h);

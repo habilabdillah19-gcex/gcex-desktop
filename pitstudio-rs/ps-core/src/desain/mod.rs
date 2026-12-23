@@ -25,7 +25,7 @@ pub(crate) mod bangkit;
 pub mod cap;
 pub mod batas;
 pub mod jalan;
-mod halus;
+pub(crate) mod halus;
 pub mod ketat;
 pub mod klip;
 mod string;
@@ -34,6 +34,7 @@ pub mod sahkan;
 pub mod edit;
 pub mod edit_resize;
 pub mod kt;
+pub mod manual;
 pub mod teras;
 pub use halus::halus_day;
 
@@ -220,6 +221,8 @@ pub struct Hasil {
     pub cap: Option<cap::CapG>,
     /// pesan informasi panel hasil (bukan peringatan), mis. perbaikan otomatis jalan terlipat (a11 FOLD)
     pub info: Vec<String>,
+    /// badan jalan pit (bukan pinjaman pit final) per bench: (tepi dalam, tepi luar) — titik awal Hauling Road
+    pub jalan: Vec<(Vec<[f64; 3]>, Vec<[f64; 3]>)>,
 }
 
 /// Masukan & keluaran satu panggilan `benchStep` (untuk jejak paritas).

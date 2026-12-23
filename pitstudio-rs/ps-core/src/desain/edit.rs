@@ -729,7 +729,7 @@ pub fn perdalam(pj: &serde_json::Value, l: &[Vec<P3>], zt: f64) -> Result<HasilE
     let k = Konteks::dari_pit(pj)?;
     let op = Opsi::default();
     let m = Mesin::new(&k, &op);
-    let s = old_s(l);
+    let s = m.old_s(l);
     let est = est_old(&s);
     m.run_deepen(&s, est.zref, zt, None, false, 0.0)
 }
@@ -740,7 +740,7 @@ pub fn perdalam_sump(pj: &serde_json::Value, l: &[Vec<P3>], zt: f64, zona: &[Vec
     let k = Konteks::dari_pit(pj)?;
     let op = Opsi::default();
     let m = Mesin::new(&k, &op);
-    let s = old_s(l);
+    let s = m.old_s(l);
     let est = est_old(&s);
     let sz: Paths = zona.iter().map(|r| m.kl.to_c(r)).collect();
     m.run_deepen(&s, est.zref, zt, Some(&sz), jalan, lantai_min)
@@ -751,6 +751,16 @@ pub fn uji_old(l: &[Vec<P3>]) -> (Vec<(f64, bool, bool, bool, f64, Vec<P3>)>, Es
     let s = old_s(l);
     let e = est_old(&s);
     (s.into_iter().map(|q| (q.z, q.flat, q.pure, q.closed, q.area, q.pts)).collect(), e)
+}
+
+/// Uji paritas: `ktFootRings(oldS(l))`.
+pub fn uji_foot_rings(pj: &serde_json::Value, l: &[Vec<P3>]) -> Result<Vec<Vec<[f64; 2]>>, String> {
+    let k = Konteks::dari_pit(pj)?;
+    let op = Opsi::default();
+    let m = Mesin::new(&k, &op);
+    let s = m.old_s(l);
+    let tb: Vec<(f64, &[P3])> = s.iter().filter(|q| q.flat).map(|q| (q.z, &q.pts[..])).collect();
+    Ok(super::kt::kt_foot_rings(&tb, &|e, n| m.topo_z(e, n)))
 }
 
 /// Uji paritas: rampMeasure di ujung bawah jalan lama dekat lantai.
@@ -790,21 +800,8 @@ impl<'a> Mesin<'a> {
             let c = vec![kl.to_c(&q.pts)];
             u = if !u.is_empty() { kl.c_union(&u, &c) } else { c_clean(&kl.simplify(&c), 0.0) };
         }
-        if self.ada_topo() {
-            for q in s {
-                if q.t != "old" || q.old_flat != Some(true) || q.pts.len() < 3 {
-                    continue;
-                }
-                let (a, b) = (q.pts[0], q.pts[q.pts.len() - 1]);
-                if hypot(a[0] - b[0], a[1] - b[1]) <= 0.5 {
-                    continue;
-                }
-                let l: f64 = (1..q.pts.len()).map(|i| hypot(q.pts[i][0] - q.pts[i - 1][0], q.pts[i][1] - q.pts[i - 1][1])).sum();
-                if l >= 8.0 {
-                    return Err("belum diport: tapak string bench terbuka (ktFootRings a92)".into());
-                }
-            }
-        }
+        let tb: Vec<(f64, &[P3])> = s.iter().filter(|q| q.t == "old" && q.old_flat == Some(true)).map(|q| (q.z, &q.pts[..])).collect();
+        u = self.foot_terbuka(u, &tb);
         if !u.is_empty() {
             for q in s {
                 if q.t != "old" || q.old_flat != Some(false) || q.pts.len() < 2 {
@@ -1171,7 +1168,7 @@ pub fn bentuk_ulang(pj: &serde_json::Value, l: &[Vec<P3>], sel: usize, pts: &[P3
     let k = Konteks::dari_pit(pj)?;
     let op = Opsi::default();
     let m = Mesin::new(&k, &op);
-    let s = old_s(l);
+    let s = m.old_s(l);
     let est = est_old(&s);
     let orig = s.get(sel).ok_or("indeks string di luar jangkauan")?.pts.clone();
     let mut zmin = 1e9f64;
@@ -1205,7 +1202,7 @@ pub fn bentuk_ulang_geser(pj: &serde_json::Value, l: &[Vec<P3>], sel: usize, d: 
     let k = Konteks::dari_pit(pj)?;
     let op = Opsi::default();
     let m = Mesin::new(&k, &op);
-    let s = old_s(l);
+    let s = m.old_s(l);
     let q = s.get(sel).ok_or("indeks string di luar jangkauan")?;
     let kl = &m.kl;
     let c = kl.c_off(&c_clean(&kl.simplify(&vec![kl.to_c(&q.pts[..q.pts.len() - 1])]), 0.0), d);
@@ -1230,10 +1227,9 @@ pub fn dari_l(pj: &serde_json::Value, l: &[Vec<P3>]) -> Result<HasilEdit, String
     let k = Konteks::dari_pit(pj)?;
     let op = Opsi::default();
     let m = Mesin::new(&k, &op);
-    let s = old_s(l);
+    let s = m.old_s(l);
     let all: Vec<StrK> = s.iter().map(old_k).collect();
-    let fs: Vec<StrK> = all.iter().filter(|q| q.old_closed).cloned().collect();
-    let foot = m.foot_of_old(&fs)?;
+    let foot = m.foot_of_old(&all)?;
     if foot.is_empty() {
         return Err("tidak ada string tertutup (crest/toe)".into());
     }

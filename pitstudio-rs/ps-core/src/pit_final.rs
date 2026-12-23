@@ -143,6 +143,19 @@ pub fn perdalam(pj: &Value, l: &[Vec<[f64; 3]>], zt: f64) -> Result<(PitFinal, c
     dari_edit(pj, e, t0, &[])
 }
 
+/// Hauling Road (a15 `xrBuild`): varian + indeks rekomendasi. `pit` = pit final yang tampil (boleh kosong bila titik awal
+/// diklik sendiri); tapaknya tidak dilewati bila `u.hindari`.
+pub fn hauling(pj: &Value, pit: Option<&PitFinal>, u: &crate::hauling::Masukan) -> Result<(Vec<crate::hauling::Jalan>, usize), String> {
+    use crate::hauling::{Acuan, Hauling, titik_awal};
+    let k = Konteks::dari_pit(pj)?;
+    let op = Opsi::default();
+    let m = desain::bangkit::Mesin::new(&k, &op);
+    let tz = |e: f64, n: f64| m.topo_z(e, n);
+    let r = pit.map(|p| Acuan { awal: titik_awal(&p.hasil.jalan, &p.hasil.s, &tz), foot: &p.hasil.foot, grid: Some(&p.surf.g), s: p.hasil.s.iter().map(|q| q.pts.as_slice()).collect() });
+    let hindar = pit.map(|p| ("pit final".to_string(), p.hasil.foot.as_slice(), true)).into_iter().collect();
+    Hauling { m: &m, r, pit: hindar }.buat(u)
+}
+
 /// Edit titik → Perbarui permukaan: pit dari string bertipe `s` (t, titik) apa adanya → PitFinal baru. Tapak dari string
 /// tertutup (`footOf` a6), permukaan `surfOf` dengan tipe string asli dan volume dibatasi RL atas galian seperti *Buat pit*.
 pub fn dari_string(pj: &Value, s: &[(String, Vec<[f64; 3]>)]) -> Result<PitFinal, String> {
@@ -217,6 +230,50 @@ pub fn ubah_ukuran(
     dari_edit(pj, e, t0, ktm)
 }
 
+/// Play-Doh: sapuan kuas (`titik`, jari-jari `r` m) mendorong / menarik dinding sejauh `d` m → PitFinal baru.
+pub fn sapu_kuas(
+    pj: &Value,
+    l: &[Vec<[f64; 3]>],
+    push: bool,
+    d: f64,
+    r: f64,
+    titik: &[[f64; 2]],
+    ktm: &mut Vec<crate::desain::kt::KtM>,
+) -> Result<(PitFinal, crate::desain::edit::HasilEdit), String> {
+    let t0 = std::time::Instant::now();
+    let e = crate::desain::edit_resize::sapu_kuas(pj, l, push, d, r, titik, ktm)?;
+    dari_edit(pj, e, t0, ktm)
+}
+
+/// Edit Manual (`desain::manual`) pada string `l`: menyiapkan topografi aktif dan — hanya bila perlu — permukaan pit `l`.
+/// `tol` = batas celah ujung lepas (`mwtol`, bawaan 1 m).
+pub fn edit_manual(pj: &Value, l: &[Vec<[f64; 3]>], sel: &[usize], op: &desain::manual::Op, tol: f64, ktm: &[crate::desain::kt::KtM]) -> Result<desain::manual::HasilManual, String> {
+    use desain::manual::{Lingkup, Op, Proyeksi, jalankan};
+    let butuh_pit = matches!(op, Op::Overcut { .. } | Op::Proyeksi(Proyeksi::Pit));
+    let butuh_topo = butuh_pit || matches!(op, Op::Proyeksi(Proyeksi::Topo));
+    let isi = crate::proyek_pit::isi(pj);
+    let mut topo_g: Vec<Grid> = Vec::new();
+    for t in isi.topo.iter().filter(|t| butuh_topo && t.tampil) {
+        topo_g.push(tin_pit::grid_of(&tin_pit::tin_from(&t.l, 0.0, false, isi.o)?, None));
+    }
+    let gref: Vec<&Grid> = topo_g.iter().collect();
+    let tz = |x: f64, y: f64| tin_pit::topo_z(&gref, x, y);
+    let mut foot = Vec::new();
+    let mut surf: Option<Permukaan> = None;
+    if butuh_pit {
+        let e = crate::desain::edit::dari_l(pj, l)?;
+        let ks: Vec<crate::desain::kt::KtS> = e.s.iter().map(|q| crate::desain::kt::KtS { t: q.0.as_str(), flat: q.3, closed: q.4, z: q.1, pts: &q.2 }).collect();
+        let ada = !topo_g.is_empty();
+        let kt = crate::desain::kt::kt_make(&ks, ada, &tz, ktm);
+        let ktf = kt.as_ref().map(|k| move |p: [f64; 3]| k.kena(p));
+        surf = Some(permukaan_pit::surf_of_kt(e.s.iter().map(|q| (q.0.as_str(), q.2.as_slice())), &e.foot, 0.0, false, ada, &tz, isi.o, ktf.as_ref().map(|f| f as &dyn Fn([f64; 3]) -> bool))?);
+        foot = e.foot;
+    }
+    let pz = |x: f64, y: f64| surf.as_ref().map_or(f64::NAN, |s| tin_pit::grid_z(&s.g, x, y));
+    let lk = Lingkup { topo: if topo_g.is_empty() { None } else { Some(&tz) }, pit: if surf.is_some() { Some(&pz) } else { None }, foot: &foot, ktm, tol };
+    jalankan(pj, l, sel, op, &lk)
+}
+
 /// PitFinal (permukaan, garis hari, volume, mesh) dari hasil Edit pit
 fn dari_edit(pj: &Value, e: crate::desain::edit::HasilEdit, t0: std::time::Instant, ktm: &[crate::desain::kt::KtM]) -> Result<(PitFinal, crate::desain::edit::HasilEdit), String> {
     let k = Konteks::dari_pit(pj)?;
@@ -258,6 +315,7 @@ fn dari_edit(pj: &Value, e: crate::desain::edit::HasilEdit, t0: std::time::Insta
         surf: None,
         smv: Vec::new(),
         info: Vec::new(),
+        jalan: Vec::new(),
     };
     let prm = [h, k.num("pA"), k.num("pB"), k.num("pN")];
     Ok((PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis() }, e))

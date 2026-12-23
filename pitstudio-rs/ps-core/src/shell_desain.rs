@@ -5,7 +5,6 @@
 //! Komponen mesin (runDeepen + sump, runResize + zona, kisi shell) diuji paritas masing-masing; perekat ini mengikuti JS baris demi baris.
 
 use crate::clipper::{ClipType, Paths};
-use crate::desain::batas::old_s;
 use crate::desain::bangkit::Mesin;
 use crate::desain::edit::{HasilEdit, ed_floor};
 use crate::desain::klip::{self, c_area};
@@ -107,7 +106,7 @@ pub fn desain_push(
     // 1. pendalaman
     let kb = cells.iter().map(|&c| c / a).min().unwrap_or(usize::MAX);
     let zs = g.zb + kb as f64 * h;
-    let s0 = old_s(&l);
+    let s0 = m.old_s(&l);
     if let Some((fz, fl)) = ed_floor(&s0) {
         if zs < fz - h / 2.0 {
             let hb0 = m.prm_at(fz - 0.01).h;

@@ -1777,6 +1777,7 @@ impl<'a> Mesin<'a> {
             surf,
             smv,
             info: Vec::new(),
+            jalan: b.iter().flat_map(|q| q.roads.iter()).filter(|r| !r.fin).map(|r| (r.inn.clone(), r.out.clone())).collect(),
         })
     }
 }

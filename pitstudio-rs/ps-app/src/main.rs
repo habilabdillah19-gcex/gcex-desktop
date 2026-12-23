@@ -20,6 +20,7 @@ mod demo_ui;
 mod rainbow_ui;
 mod digit_ui;
 mod edtitik_ui;
+mod manual_ui;
 mod render3d;
 mod sayatan_ui;
 mod tema;
@@ -285,6 +286,7 @@ struct App {
     ter: teras_ui::TerUi,
     trim: trim_ui::TrimUi,
     et: edtitik_ui::EtUi,
+    man: manual_ui::ManUi,
     dig: digit_ui::DigUi,
     dga: digit_ui::Dga,
     /// Project `.pit.json` yang terbuka (tahap 7): disimpan utuh, termasuk bagian yang belum dipakai versi native.
@@ -392,6 +394,7 @@ impl App {
             ter: Default::default(),
             trim: Default::default(),
             et: Default::default(),
+            man: Default::default(),
             dig: Default::default(),
             dga: Default::default(),
             pit: None,
@@ -1029,8 +1032,20 @@ impl App {
                 ui.add_enabled(false, egui::Button::new("Staging…"));
             });
             ui.menu_button(m(t("Edit")), |ui| {
-                ui.add_enabled(false, egui::Button::new(t("Batalkan")));
-                ui.small(t("Menyusul di versi native."));
+                if ui.add_enabled(!self.et.undo.is_empty(), egui::Button::new(t("Batalkan"))).clicked() {
+                    self.et_urung(false);
+                    ui.close();
+                }
+                if ui.add_enabled(!self.et.redo.is_empty(), egui::Button::new(t("Ulangi"))).clicked() {
+                    self.et_urung(true);
+                    ui.close();
+                }
+                ui.separator();
+                if ui.add_enabled(self.pf.hasil.is_some() && !self.et.aktif && self.pf.jalan.is_none(), egui::Button::new(t("✎ Edit titik"))).clicked() {
+                    self.pilih = Pilih::PitFinal;
+                    self.et_mulai();
+                    ui.close();
+                }
             });
             ui.menu_button(m(t("Jadwal")), |ui| {
                 if ui.button("Pit Schedule…").clicked() {
@@ -1801,7 +1816,7 @@ impl App {
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
         self.rect_3d = rect;
         let vp0 = self.kam.vp(rect.width() / rect.height().max(1.0));
-        let et_pakai = self.et_masukan(ui, &resp, rect, vp0);
+        let et_pakai = self.kuas_masukan(ui, &resp, rect, vp0) || self.et_masukan(ui, &resp, rect, vp0);
         if !et_pakai && resp.dragged_by(egui::PointerButton::Primary) {
             let d = resp.drag_delta();
             self.kam.yaw -= d.x * 0.008;
@@ -1897,6 +1912,7 @@ impl App {
         self.ct_overlay_3d(ui, rect, vp);
         self.dig_overlay_3d(ui, rect, vp);
         self.et_overlay_3d(ui, rect, vp);
+        self.man_overlay(ui, rect, vp);
         self.kartu_info(ui, rect);
     }
 

@@ -5,6 +5,7 @@ pub mod berkas;
 pub mod cadangan;
 pub mod cadangan_pit;
 pub mod digit;
+pub mod hauling;
 pub mod clipper;
 pub mod desain;
 pub mod ekspor_pit;
