@@ -474,7 +474,10 @@ impl Painter {
         font_id: FontId,
         text_color: Color32,
     ) -> Rect {
-        let galley = self.layout_no_wrap(text.to_string(), font_id, text_color);
+        // Patch Ore Works: teks grafik / kanvas juga lewat kait terjemahan
+        let text = text.to_string();
+        let text = crate::terjemah(&text).unwrap_or(text);
+        let galley = self.layout_no_wrap(text, font_id, text_color);
         let rect = anchor.anchor_size(pos, galley.size());
         self.galley(rect.min, galley, text_color);
         rect

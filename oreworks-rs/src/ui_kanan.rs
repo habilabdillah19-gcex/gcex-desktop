@@ -19,7 +19,8 @@ pub(crate) fn kv(ui: &mut egui::Ui, k: &str, v: &str) {
     let w = ui.available_width();
     let kol = (w * 0.42).max(110.0);
     let font = egui::FontId::proportional(12.5);
-    let mut job = egui::text::LayoutJob::simple(v.to_string(), font.clone(), tema::teks(), (w - kol - 12.0).max(40.0));
+    // nilai juga lewat kamus (ya / tidak / satu warna / "# segitiga · kontur …"); nama & angka data tidak cocok, tetap asli
+    let mut job = egui::text::LayoutJob::simple(crate::bahasa::t(v), font.clone(), tema::teks(), (w - kol - 12.0).max(40.0));
     job.wrap.max_rows = 4;
     let g = ui.fonts_mut(|f| f.layout_job(job));
     let h = (g.size().y + 9.0).max(25.0);

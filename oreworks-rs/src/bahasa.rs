@@ -32,11 +32,178 @@ fn kamus() -> &'static Kamus {
             let a = v.as_array()?;
             Some([0, 1, 2, 3].map(|i| a.get(i).and_then(|x| x.as_str()).unwrap_or("").to_string()))
         };
-        let kata = j["kamus"].as_object().map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), empat(v)?))).collect()).unwrap_or_default();
+        let mut kata: HashMap<String, [String; 4]> = j["kamus"].as_object().map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), empat(v)?))).collect()).unwrap_or_default();
+        // pelengkap EN untuk teks yang hanya ada di versi Rust (es / su = teks asli)
+        for (id, en) in TAMBAHAN_EN {
+            let k = id.split_whitespace().collect::<Vec<_>>().join(" ");
+            kata.entry(k.clone()).or_insert_with(|| [en.to_string(), en.to_string(), k.clone(), k]);
+        }
         let pola = j["pola"].as_array().map(|a| a.iter().filter_map(|p| Some((Regex::new(p[0].as_str()?).ok()?, empat(&p[2])?))).collect()).unwrap_or_default();
         Kamus { kata, pola, angka: Regex::new(r"\d+(?:[.,]\d+)*").unwrap() }
     })
 }
+
+/// pelengkap kamus (Indonesia → Inggris) untuk teks antarmuka versi Rust yang tidak ada di kamus HTML; angka = `#`
+const TAMBAHAN_EN: &[(&str, &str)] = &[
+    ("Project baru Ctrl+N", "New project Ctrl+N"),
+    ("Buka project… Ctrl+O", "Open project… Ctrl+O"),
+    ("Simpan project Ctrl+S", "Save project Ctrl+S"),
+    ("Simpan sebagai… Ctrl+Shift+S", "Save as… Ctrl+Shift+S"),
+    ("Simpan sebagai .gcv.json (format lama)…", "Save as .gcv.json (legacy format)…"),
+    ("Simpan gambar #D (PNG)…", "Save #D image (PNG)…"),
+    ("Keluar", "Exit"),
+    ("Gabung topografi (periode)…", "Merge topography (period)…"),
+    ("Georeferensi gambar (geofisika)…", "Georeference image (geophysics)…"),
+    ("Impor desain pit (STR / DXF)…", "Import pit design (STR / DXF)…"),
+    ("Impor ortofoto (GeoTIFF / .jpg / .png + world file)…", "Import orthophoto (GeoTIFF / .jpg / .png + world file)…"),
+    ("Impor topografi (STR / DXF)…", "Import topography (STR / DXF)…"),
+    ("Impor collar / survey / assay…", "Import collar / survey / assay…"),
+    ("Kampanye pemboran…", "Drilling campaigns…"),
+    ("Komposit sampel…", "Sample compositing…"),
+    ("Filter lubang…", "Filter holes…"),
+    ("Gaya lubang bor", "Drillhole style"),
+    ("Pindahkan ke kampanye…", "Move to campaign…"),
+    ("▦ Validasi & edit tabel", "▦ Validate & edit tables"),
+    ("Pemodelan", "Modelling"),
+    ("Studio pemodelan", "Modelling studio"),
+    ("Pengukuran lapangan", "Field measurements"),
+    ("Impor data bor (CSV)", "Import drillhole data (CSV)"),
+    ("Pilih…", "Choose…"),
+    ("Collar wajib untuk lubang baru; survey, assay & geologi opsional. Pemisah , ; atau tab dikenali otomatis.", "Collar is required for new holes; survey, assay & geology are optional. Separators , ; or tab are detected automatically."),
+    ("Channel / trench (lubang hampir datar atau Hole_Purpose = CH) masuk ke Pemetaan sebagai Channel sampling.", "Channels / trenches (near-flat holes or Hole_Purpose = CH) go to Mapping as channel sampling."),
+    ("Siap", "Ready"),
+    ("Gagal", "Failed"),
+    ("Memproses…", "Processing…"),
+    ("memuat…", "loading…"),
+    ("Membaca # berkas…", "Reading # file(s)…"),
+    ("Membangun # objek…", "Building # object(s)…"),
+    ("Memuat (#)", "Loading (#)"),
+    ("Pandang #° · plunge -#°", "View #° · plunge -#°"),
+    ("Pandang #° · plunge #°", "View #° · plunge #°"),
+    ("Belum ada project.", "No project yet."),
+    ("Buka berkas .owproj (Ctrl+O) atau seret ke jendela ini", "Open an .owproj file (Ctrl+O) or drop it on this window"),
+    ("Buka project untuk melihat properti.", "Open a project to see its properties."),
+    ("kosong — menu Pemodelan", "empty — Modelling menu"),
+    ("Segitiga tersimpan", "Stored triangles"),
+    ("Polyline / titik", "Polylines / points"),
+    ("Batas sisi (maxE)", "Edge limit (maxE)"),
+    ("Geometri", "Geometry"),
+    ("ya", "yes"),
+    ("tidak", "no"),
+    ("satu warna", "single colour"),
+    ("# kampanye", "# campaigns"),
+    ("Collar: kampanye", "Collar: campaign"),
+    ("Bidang struktur (#)", "Structural planes (#)"),
+    ("Lubang ber-assay Au", "Holes with Au assay"),
+    ("kontur topografi tiap (m)", "topography contour every (m)"),
+    ("radius collar (m)", "collar radius (m)"),
+    ("radius lintasan (m)", "trace radius (m)"),
+    ("tebal garis", "line width"),
+    ("m · batas warna dari data", "m · colour limits from data"),
+    ("ubah", "edit"),
+    ("Dibuat", "Created"),
+    ("Kampanye: GC # · Eksplorasi #", "Campaigns: GC # · Exploration #"),
+    ("Analisis (domain, long section, profil)…", "Analysis (domain, long section, profile)…"),
+    ("Lapisan #D", "#D layer"),
+    ("Lapisan #D:", "#D layers:"),
+    ("■ Dasar oksida", "■ Oxide base"),
+    ("■ Puncak sulfida", "■ Sulphide top"),
+    ("Pertemuan ≥ # vein", "Intersections ≥ # veins"),
+    ("⚑ Potensi terbuka (# zona)", "⚑ Open potential (# zones)"),
+    ("Hitung", "Compute"),
+    ("Tebal sebenarnya med (m)", "True thickness med (m)"),
+    ("RL maks", "RL max"),
+    ("Panjang strike (m)", "Strike length (m)"),
+    ("Total panjang", "Total length"),
+    ("Au maks", "Au max"),
+    ("GT maks", "GT max"),
+    ("Segitiga", "Triangles"),
+    ("Titik lembar", "Sheet points"),
+    ("Belum ada envelope. Klik \"Hitung envelope sekarang\".", "No envelope yet. Click \"Compute envelope now\"."),
+    ("Belum ada intercept. Lihat tab Domain: wireframe impor perlu nama Domain (panel Wireframe), atau aktifkan domain dari kolom geologi.", "No intercepts yet. See the Domain tab: imported wireframes need a Domain name (Wireframe panel), or enable domains from the geology column."),
+    ("Belum ada intercept: pilih sumber domain di atas (wireframe impor perlu kolom Domain, atau aktifkan kolom geologi).", "No intercepts yet: choose a domain source above (imported wireframes need a Domain, or enable the geology column)."),
+    ("Envelope GT ≥ # g/t·m · # domain (adaptif) ·", "Envelope GT ≥ # g/t·m · # domains (adaptive) ·"),
+    ("Semua domain (di dalam intercept)", "All domains (inside intercepts)"),
+    ("Pita", "Band"),
+    ("Pita kedalaman", "Depth band"),
+    ("Rasio", "Ratio"),
+    ("% kode geologi", "% geology code"),
+    ("(semua)", "(all)"),
+    ("· min sampel per pita", "· min samples per band"),
+    ("(ke kanan strike) · sampai RL", "(right of strike) · down to RL"),
+    ("· min lubang", "· min holes"),
+    ("· jangkauan", "· range"),
+    ("· selisih ≥", "· difference ≥"),
+    ("jangkauan searah strike", "range along strike"),
+    ("arah anisotropi / trend (°)", "anisotropy direction / trend (°)"),
+    ("resolusi sel (m)", "cell resolution (m)"),
+    ("Signifikansi usulan pergeseran: p ≤", "Offset proposal significance: p ≤"),
+    ("Usulan otomatis: (#) ujung ore — GT bin ≥ cut-off lalu turun tajam padahal ada data bor; (#) pergeseran bidang tengah domain ≥ ambang antar bin; (#) bidang dari kelompok log sesar (kode di menu Struktur); (#) domain sejajar #–# m. Terima → masuk menu Struktur (bisa diedit); Tolak → tidak diusulkan lagi. Dihitung ulang saat data berubah; struktur diterima yang buktinya hilang diberi ⚠. Bin = isian bin tab Belum teruji; strike = strike Analisis.", "Automatic proposals: (#) ore edge — bin GT ≥ cut-off then drops sharply where holes exist; (#) domain mid-plane offset ≥ threshold between bins; (#) planes from fault-log groups (codes in the Structure menu); (#) parallel domains #–# m apart. Accept → goes to the Structure menu (editable); Reject → not proposed again. Recomputed when data change; accepted structures whose evidence disappears get ⚠. Bin = bin of the Untested tab; strike = Analysis strike."),
+    ("Bin & statistik dasar GC dari tab Belum teruji; strike = strike Analisis. → Plan bor: lubang usulan di plan \"Usulan potensi terbuka\" (Az/Dip dari pengaturan Plan bor), menembus zona + # m.", "Bins & GC base statistics come from the Untested tab; strike = Analysis strike. → Drill plan: proposed holes go to the plan \"Open potential proposals\" (Az/Dip from Drill plan settings), drilled through the zone + # m."),
+    ("Usulan (#)", "Proposals (#)"),
+    ("Usulan", "Proposal"),
+    ("usulan", "proposal"),
+    ("Pergeseran usulan", "Proposed offset"),
+    ("Bukti", "Evidence"),
+    ("Skor", "Score"),
+    ("Zona", "Zone"),
+    ("n dekat", "n near"),
+    ("GT med dekat", "GT med near"),
+    ("GT med jauh", "GT med far"),
+    ("✓ Terima", "✓ Accept"),
+    ("✗ Tolak", "✗ Reject"),
+    ("■ tepi", "■ edge"),
+    ("dominan min (%)", "dominant min (%)"),
+    ("kolom geologi", "geology column"),
+    ("sumber", "source"),
+    ("langkah ▲▼", "step ▲▼"),
+    ("tebal irisan ±", "slice thickness ±"),
+    ("S, atas", "S, up"),
+    ("# segitiga", "# triangles"),
+    ("kontur # m (# poligon)", "contour # m (# polygons)"),
+    ("# m (tepi)", "# m (edge)"),
+    ("# titik", "# points"),
+    ("menurut elevasi", "by elevation"),
+    ("- - tebal sebenarnya median", "- - median true thickness"),
+    ("# dari # lubang tampil", "# of # holes shown"),
+    ("Berakhir di irisan", "Ends in slice"),
+    ("Eksplorasi menembus RL", "Exploration reaches RL"),
+    ("GC menembus RL", "GC reaches RL"),
+    ("Envelope GT ≥ # g/t·m", "Envelope GT ≥ # g/t·m"),
+    ("# domain (adaptif)", "# domains (adaptive)"),
+    ("Jarak sepanjang strike (m)", "Distance along strike (m)"),
+    ("Jarak sepanjang strike (m) → N", "Distance along strike (m) → N"),
+    ("Long section: intercept (warna GT) + jejak struktur (garis putus-putus = usulan)", "Long section: intercepts (GT colour) + structure traces (dashed = proposed)"),
+    ("Pertemuan ≥#", "Intersections ≥#"),
+    ("Profil kedalaman dari topografi per pita # m", "Depth-below-topography profile per # m band"),
+    ("Profil vertikal per pita # m", "Vertical profile per # m band"),
+    ("semua domain", "all domains"),
+    ("# interval (angka kecil = jumlah sampel)", "# intervals (small numbers = sample count)"),
+    ("Puncak & dasar intercept per bin", "Intercept top & base per bin"),
+    ("Tambah panel dulu.", "Add a panel first."),
+    ("Titik oranye = dasar (EOH) lubang GC", "Orange dots = GC hole base (EOH)"),
+    ("garis = median dasar GC per bin # m (≥ # lubang)", "line = median GC base per # m bin (≥ # holes)"),
+    ("kuning = zona belum teruji sampai RL # (garis merah)", "yellow = untested zone down to RL # (red line)"),
+    ("Vein tunggal", "Single vein"),
+    ("Warna = GT g/t·m (log # → #)", "Colour = GT g/t·m (log # → #)"),
+    ("ukuran ∝ tebal sebenarnya", "size ∝ true thickness"),
+    ("garis tebal = lubang eksplorasi", "bold outline = exploration hole"),
+    ("Zona: #", "Zones: #"),
+    ("pertemuan ≥ # vein: # (#%)", "intersections ≥ # veins: # (#%)"),
+    ("rasio GT #×", "GT ratio #×"),
+    ("rasio Au #×", "Au ratio #×"),
+    ("jarak gabung # m", "merge distance # m"),
+    ("sedang dibangun…", "building…"),
+    ("tebal (m)", "thickness (m)"),
+    ("■→ Tepi terbuka (long section)", "■→ Open edge (long section)"),
+    ("▼ Lubang berakhir di mineralisasi", "▼ Hole ends in mineralisation"),
+    ("◆ PDH kena di bawah dasar GC", "◆ PDH hit below GC base"),
+    ("○ P# = zona berperingkat", "○ P# = ranked zone"),
+    ("Tebal sepanjang lubang (m)", "Thickness along hole (m)"),
+    ("Au tertimbang (g/t)", "Au weighted (g/t)"),
+    ("# lubang", "# drillholes"),
+    ("Pertemuan vein: # zona dari # lubang ber-intercept (# lubang dari kolom geologi) (belum ada wireframe aktif) · belum teruji: # bin dari # lubang GC.", "Vein intersections: # zones from # holes with intercepts (# holes from the geology column) (no active wireframe) · untested: # bins from # GC holes."),
+];
 
 static AKTIF: RwLock<usize> = RwLock::new(0);
 static CACHE: Mutex<Option<HashMap<String, Option<String>>>> = Mutex::new(None);
@@ -73,6 +240,9 @@ fn tr_cache(s: &str) -> Option<String> {
             return v.clone();
         }
         let v = tr(s);
+        if v.is_none() && std::env::var_os("OW_DBG_TR").is_some() {
+            eprintln!("TR? {s:?}");
+        }
         if m.len() > 20_000 {
             m.clear();
         }
@@ -152,6 +322,9 @@ fn tr_pola(t: &str, l: usize) -> Option<String> {
                 return Some(format!("{x} grade"));
             }
         }
+        if let Some(x) = t.strip_prefix("Dataset ").and_then(|x| x.strip_suffix(" lubang")) {
+            return Some(format!("Dataset {x} drillholes"));
+        }
         if let Some(x) = t.strip_suffix(" (cabang)") {
             return Some(format!("{x} (branch)"));
         }
@@ -217,6 +390,33 @@ fn baku(s: &str, l: usize) -> String {
 #[cfg(test)]
 mod uji {
     use super::*;
+
+    #[test]
+    fn pelengkap_en_dengan_angka_dan_gabungan() {
+        assert_eq!(tr_di("Siap", 1).as_deref(), Some("Ready"));
+        assert_eq!(tr_di("Siap", 3).as_deref(), Some("Siap"), "es tetap teks asli");
+        assert_eq!(tr_di("4.416 segitiga", 1).as_deref(), Some("4.416 triangles"));
+        assert_eq!(tr_di("4.416 segitiga · RL 198–212 · kontur 0.5 m (29 poligon) · 5 ms", 1).as_deref(), Some("4.416 triangles · RL 198–212 · contour 0.5 m (29 polygons) · 5 ms"));
+        assert_eq!(tr_di("Project baru   Ctrl+N", 1).as_deref(), Some("New project Ctrl+N"));
+        assert_eq!(tr_di("Dataset \"SI\": 41 lubang", 1).as_deref(), Some("Dataset \"SI\": 41 drillholes"));
+        assert_eq!(tr_di("Tebal sepanjang lubang (m) · median", 1).as_deref(), Some("Thickness along hole (m) · median"));
+    }
+
+    /// regresi: `Label` menata teks lewat `WidgetText::into_layout_job` yang dulu tidak lewat kait terjemahan
+    #[test]
+    fn label_dan_painter_ikut_diterjemahkan() {
+        pasang("en");
+        let ctx = eframe::egui::Context::default();
+        let mut teks = Vec::new();
+        let _ = ctx.run_ui(Default::default(), |ui| {
+            let (_, g, _) = eframe::egui::Label::new("Unsur aktif").layout_in_ui(ui);
+            teks.push(g.text().to_string());
+            let (_, g, _) = eframe::egui::Label::new(eframe::egui::RichText::new("Lapisan 3D:").small()).layout_in_ui(ui);
+            teks.push(g.text().to_string());
+        });
+        pasang("id");
+        assert_eq!(teks, vec!["Active element".to_string(), "3D layers:".to_string()]);
+    }
 
     #[test]
     fn kamus_termuat_dan_pola_terkompilasi() {

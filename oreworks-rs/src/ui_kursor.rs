@@ -23,6 +23,19 @@ pub struct Widget {
     pub peran: egui::Role,
 }
 
+impl Widget {
+    /// teks persis — teks naskah (Indonesia) atau terjemahannya di bahasa antarmuka aktif
+    fn sama(&self, s: &str) -> bool {
+        self.teks == s || (crate::bahasa::aktif() != 0 && self.teks == crate::bahasa::t(s))
+    }
+    fn awal(&self, s: &str) -> bool {
+        self.teks.starts_with(s) || (crate::bahasa::aktif() != 0 && self.teks.starts_with(crate::bahasa::t(s).as_str()))
+    }
+    fn memuat(&self, s: &str) -> bool {
+        self.teks.contains(s) || (crate::bahasa::aktif() != 0 && self.teks.contains(crate::bahasa::t(s).as_str()))
+    }
+}
+
 static CATAT: Mutex<Vec<Widget>> = Mutex::new(Vec::new());
 
 /// berkas "dipilih" di dialog berkas selama demo berkursor (dialog sistem tidak dibuka); antrean FIFO
@@ -173,14 +186,14 @@ impl Naskah {
                 .filter(ok)
                 .filter_map(|w| {
                     let m = if uji == 0 {
-                        if w.teks == s {
+                        if w.sama(s) {
                             0
-                        } else if w.teks.starts_with(s) {
+                        } else if w.awal(s) {
                             1
                         } else {
                             return None;
                         }
-                    } else if w.teks.contains(s) {
+                    } else if w.memuat(s) {
                         2
                     } else {
                         return None;
@@ -225,26 +238,26 @@ impl Naskah {
             Sasaran::Sesudah(t, k) => {
                 // label persis di lapisan teratas (jendela di atas panel), lalu yang berawalan
                 let top = |f: &dyn Fn(&Widget) -> bool| self.w.iter().enumerate().filter(|(_, w)| f(w) && w.r.is_positive()).max_by(|(_, a), (_, b)| urut_lapis(a.lapis.order).cmp(&urut_lapis(b.lapis.order)).then(b.r.left().total_cmp(&a.r.left())).then(b.r.top().total_cmp(&a.r.top()))).map(|(i, _)| i);
-                let i = top(&|w: &Widget| w.teks == *t).or_else(|| top(&|w: &Widget| w.teks.starts_with(t.as_str())))?;
+                let i = top(&|w: &Widget| w.sama(t)).or_else(|| top(&|w: &Widget| w.awal(t)))?;
                 let l = self.w[i].lapis;
                 let r = self.w[i + 1..].iter().filter(|w| w.lapis == l && w.r.is_positive()).nth(*k).map(|w| w.r)?;
                 Some(tengah(r, &mut self.acak))
             }
             Sasaran::Sebelum(t, k) => {
                 // baris paling kiri (pohon Project / daftar di jendela), bukan legenda di kanan
-                let i = self.w.iter().enumerate().filter(|(_, w)| w.teks == *t && w.r.is_positive()).min_by(|a, b| a.1.r.left().total_cmp(&b.1.r.left())).map(|(i, _)| i)?;
+                let i = self.w.iter().enumerate().filter(|(_, w)| w.sama(t) && w.r.is_positive()).min_by(|a, b| a.1.r.left().total_cmp(&b.1.r.left())).map(|(i, _)| i)?;
                 let l = self.w[i].lapis;
                 let r = self.w[..i].iter().rev().filter(|w| w.lapis == l && w.r.is_positive()).nth(*k).map(|w| w.r)?;
                 Some((r.center(), r.width().min(r.height()) as f64))
             }
             Sasaran::Sebaris(l, t) => {
-                let a = self.w.iter().filter(|w| w.teks == *l && w.r.is_positive()).min_by(|a, b| a.r.left().total_cmp(&b.r.left()))?.r;
-                let r = self.w.iter().filter(|w| w.teks == *t && w.r.is_positive() && w.lapis == self.w.iter().find(|x| x.r == a).map(|x| x.lapis).unwrap_or(w.lapis)).min_by(|x, y| (x.r.center().y - a.center().y).abs().total_cmp(&(y.r.center().y - a.center().y).abs()))?.r;
+                let a = self.w.iter().filter(|w| w.sama(l) && w.r.is_positive()).min_by(|a, b| a.r.left().total_cmp(&b.r.left()))?.r;
+                let r = self.w.iter().filter(|w| w.sama(t) && w.r.is_positive() && w.lapis == self.w.iter().find(|x| x.r == a).map(|x| x.lapis).unwrap_or(w.lapis)).min_by(|x, y| (x.r.center().y - a.center().y).abs().total_cmp(&(y.r.center().y - a.center().y).abs()))?.r;
                 Some(tengah(r, &mut self.acak))
             }
             Sasaran::Popup(t) => {
                 let ok = |w: &&Widget| urut_lapis(w.lapis.order) >= 2 && w.r.is_positive() && !self.kartu_r.is_some_and(|k| k.intersects(w.r));
-                let r = self.w.iter().filter(ok).find(|w| w.teks == *t).or_else(|| self.w.iter().filter(ok).find(|w| w.teks.starts_with(t.as_str()))).map(|w| w.r)?;
+                let r = self.w.iter().filter(ok).find(|w| w.sama(t)).or_else(|| self.w.iter().filter(ok).find(|w| w.awal(t))).map(|w| w.r)?;
                 Some(tengah(r, &mut self.acak))
             }
             Sasaran::Pn(p) => app.pn_layar(*p).map(|q| (q, 10.0)),
@@ -363,7 +376,7 @@ impl Naskah {
                     continue;
                 }
                 Some(Op::BilaTakAda(x, ops)) => {
-                    if !n.w.iter().any(|w| w.teks == x && w.r.is_positive()) {
+                    if !n.w.iter().any(|w| w.sama(&x) && w.r.is_positive()) {
                         for o in ops.into_iter().rev() {
                             n.ops.push_front(o);
                         }

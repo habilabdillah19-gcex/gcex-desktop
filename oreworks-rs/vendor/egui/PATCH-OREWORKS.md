@@ -11,3 +11,6 @@ Salinan `egui` 0.38.0 (crates.io, MIT / Apache-2.0) dengan perubahan berikut:
 
 Dipakai lewat `[patch.crates-io]` di `oreworks-rs/Cargo.toml`. Saat menaikkan versi egui: salin ulang crate-nya dan
 terapkan perubahan di atas.
+
+- `widget_text.rs` `WidgetText::into_layout_job`: kait `TERJEMAH` juga di jalur ini (dipakai `Label`), sebelumnya label biasa tidak ikut diterjemahkan.
+- `painter.rs` `Painter::text`: kait `TERJEMAH` untuk teks grafik / kanvas yang digambar langsung.

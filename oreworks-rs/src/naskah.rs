@@ -21,7 +21,7 @@ impl N {
         N { ops: Vec::new() }
     }
     pub fn kartu(&mut self, bab: &str, jd: &str, kl: &str) {
-        self.ops.push(Op::Kartu(bab.into(), jd.into(), kl.into()));
+        self.ops.push(Op::Kartu(kartu_bahasa(bab), kartu_bahasa(jd), kartu_bahasa(kl)));
     }
     pub fn klik(&mut self, s: Sasaran) {
         self.ops.push(Op::Klik(s, Modifiers::NONE));
@@ -92,8 +92,75 @@ fn vp(dx: f32, dy: f32) -> Sasaran {
 }
 
 /// Bab data: project baru, impor 4 CSV bor lewat slot "Pilih…", nama dataset, Proses, topografi, lihat di 3D
+/// teks kartu penjelas (Indonesia) → bahasa antarmuka aktif: bab dipecah per " · ", lalu tabel kartu
+/// (`KARTU_EN`), lalu kamus aplikasi; selain itu teks asli
+fn kartu_bahasa(s: &str) -> String {
+    if !matches!(crate::bahasa::aktif(), 1 | 2) {
+        return s.to_string();
+    }
+    let satu = |x: &str| KARTU_EN.iter().find(|k| k.0 == x).map(|k| k.1.to_string()).unwrap_or_else(|| crate::bahasa::t(x));
+    if let Some(v) = KARTU_EN.iter().find(|k| k.0 == s) {
+        return v.1.to_string();
+    }
+    s.split(" · ").map(satu).collect::<Vec<_>>().join(" · ")
+}
+
+/// pilih teks sesuai bahasa antarmuka (Indonesia / Inggris) untuk kartu berisi angka
+fn l(id: String, en: String) -> String {
+    if matches!(crate::bahasa::aktif(), 1 | 2) { en } else { id }
+}
+
+const KARTU_EN: &[(&str, &str)] = &[
+    ("Data", "Data"),
+    ("Project baru", "New project"),
+    ("Impor data bor", "Import drillhole data"),
+    ("Impor topografi", "Import topography"),
+    ("Permukaan tanah dimuat agar solid bisa dipotong di bawah topografi.", "The ground surface is loaded so solids can be clipped below topography."),
+    ("Lihat lubang bor di 3D", "Drillholes in 3D"),
+    ("Seret = putar, roda = zoom. Warna lubang = kadar Au; interval kadar tinggi = tempat bor menembus vein.", "Drag = rotate, wheel = zoom. Hole colour = Au grade; high-grade intervals mark where holes cut the vein."),
+    ("Analisis", "Analysis"),
+    ("Domain", "Domain"),
+    ("Statistik", "Statistics"),
+    ("Geometri", "Geometry"),
+    ("Target", "Targeting"),
+    ("Lapisan 3D", "3D layers"),
+    ("Selesai", "Done"),
+    ("Buka jendela Analisis", "Open the Analysis window"),
+    ("Menu Analisis → Analisis (domain, long section, profil). Semua tab bekerja pada data bor yang sedang tampil.", "Analysis menu → Analysis (domain, long section, profile). Every tab works on the drillholes currently shown."),
+    ("Domain dari log geologi", "Domains from the geology log"),
+    ("Centang Domain dari kolom geologi dan pilih kolom Vein_Type: tiap kode vein menjadi satu domain, interval berurutan digabung menjadi intercept.", "Tick Domain from geology column and pick Vein_Type: each vein code becomes a domain, consecutive intervals merge into intercepts."),
+    ("Ringkasan per domain", "Summary per domain"),
+    ("Jumlah intercept, tebal sebenarnya, kadar × tebal (GT), rentang RL dan panjang strike tiap domain vein.", "Intercept count, true thickness, grade × thickness (GT), RL range and strike length of every vein domain."),
+    ("Dashboard geokimia", "Geochemistry dashboard"),
+    ("Statistik otomatis dari assay: jumlah sampel, rata-rata tertimbang panjang, top-cut P97,5, box plot, korelasi dan distribusi.", "Automatic assay statistics: sample count, length-weighted mean, P97.5 top-cut, box plot, correlation and distribution."),
+    ("Saring per domain", "Filter by domain"),
+    ("Domain = VS1: semua angka dan grafik dihitung ulang untuk vein itu saja; Log = sumbu logaritmik.", "Domain = VS1: every number and chart is recomputed for that vein only; Log = logarithmic axis."),
+    ("Long section", "Long section"),
+    ("Penampang memanjang sepanjang jurus: posisi intercept dan GT. Arahkan kursor ke titik untuk melihat lubang, RL dan kadar.", "Section along strike: intercept positions and GT. Hover a point to see hole, RL and grade."),
+    ("Profil strike", "Strike profile"),
+    ("Tebal dan GT di sepanjang jurus per bin; pilih satu domain di combo Domain.", "Thickness and GT along strike per bin; pick one domain in the Domain combo."),
+    ("Pertemuan vein", "Vein intersections"),
+    ("Zona tempat dua domain vein berdekatan di sepanjang lubang bor: kandidat kadar tinggi dan titik percabangan.", "Zones where two vein domains meet along a hole: high-grade candidates and branching points."),
+    ("Profil vertikal", "Vertical profile"),
+    ("Kadar terhadap RL atau kedalaman dari topografi, per kelas sampel.", "Grade against RL or depth below topography, per sample class."),
+    ("Envelope kadar", "Grade envelope"),
+    ("Selubung kadar di sekitar domain dari interval bor; tampil sebagai lapisan 3D transparan.", "Grade shell around each domain from drill intervals; shown as a transparent 3D layer."),
+    ("Zona belum teruji GC", "Zones untested by GC"),
+    ("Bagian domain di bawah dasar grade control yang belum ditembus bor: kandidat bor berikutnya.", "Parts of the domain below the grade-control base not yet drilled: candidates for the next holes."),
+    ("Interpretasi struktur", "Structural interpretation"),
+    ("Usulan struktur dari pergeseran batas domain antarlubang, lengkap dengan uji signifikansi.", "Structure proposals from domain-boundary offsets between holes, with a significance test."),
+    ("Potensi terbuka", "Open potential"),
+    ("Zona kadar yang masih terbuka ke arah tertentu (belum ditutup bor berkadar rendah).", "Grade zones still open in some direction (not yet closed off by low-grade holes)."),
+    ("Peta level analisis", "Analysis level map"),
+    ("Peta level hasil analisis pada RL terpilih, siap ditambahkan ke Layout peta.", "Level map of the analysis at a chosen RL, ready for Map layout."),
+    ("Hasil analisis di 3D", "Analysis results in 3D"),
+    ("Tutup jendela; envelope, pertemuan vein dan potensi terbuka tampil sebagai lapisan 3D.", "Close the window; envelope, vein intersections and open potential stay as 3D layers."),
+    ("Demo selesai", "Demo finished"),
+    ("Jendela Analisis bisa dibuka lagi kapan saja; semua tab menghitung ulang saat data berubah.", "The Analysis window can be reopened at any time; every tab recomputes when the data changes."),
+];
+
 fn bab_data(n: &mut N, y: &Sistem, bab: &str, pertama: bool) {
-    n.kartu(bab, "Project baru", &format!("Sistem vein \"{}\": {}", y.nm, y.desk));
+    n.kartu(bab, "Project baru", &l(format!("Sistem vein \"{}\": {}", y.nm, y.desk), format!("Vein system \"{}\" — fictitious drillholes, collar / survey / assay / geology.", crate::bahasa::t(&y.nm))));
     let _ = pertama;
     // project yang terbuka belum disimpan → dialog konfirmasi muncul: Jangan simpan
     n.rakit(|a| {
@@ -104,7 +171,7 @@ fn bab_data(n: &mut N, y: &Sistem, bab: &str, pertama: bool) {
         v
     });
     n.tunggu(|a| a.proj_ada(), 4000.0);
-    n.kartu(bab, "Impor data bor", &format!("{} lubang bor fiktif: collar, survey, assay dan log geologi — satu berkas CSV per slot.", y.nl));
+    n.kartu(bab, "Impor data bor", &l(format!("{} lubang bor fiktif: collar, survey, assay dan log geologi — satu berkas CSV per slot.", y.nl), format!("{} fictitious drillholes: collar, survey, assay and geology log — one CSV file per slot.", y.nl)));
     n.menu("Data bor", "Impor collar / survey / assay");
     n.tunggu(|a| a.bor_buka(), 3000.0);
     let slot = [("collar", "Collar", &y.csv.collar), ("survey", "Survey", &y.csv.survey), ("assay", "Assay", &y.csv.assay), ("geologi", "Geologi", &y.csv.geologi)];

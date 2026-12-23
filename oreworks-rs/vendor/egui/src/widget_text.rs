@@ -799,8 +799,9 @@ impl WidgetText {
         default_valign: Align,
     ) -> Arc<LayoutJob> {
         match self {
+            // Patch Ore Works: Label menata teks lewat jalur ini, jadi kait terjemahan dipasang juga di sini
             Self::Text(text) => Arc::new(LayoutJob::simple_format(
-                text,
+                crate::terjemah(&text).unwrap_or(text),
                 TextFormat {
                     font_id: FontSelection::Default.resolve(style),
                     color: crate::Color32::PLACEHOLDER,
@@ -808,11 +809,13 @@ impl WidgetText {
                     ..Default::default()
                 },
             )),
-            Self::RichText(text) => Arc::new(Arc::unwrap_or_clone(text).into_layout_job(
-                style,
-                fallback_font,
-                default_valign,
-            )),
+            Self::RichText(text) => {
+                let mut text = Arc::unwrap_or_clone(text);
+                if let Some(t) = crate::terjemah(&text.text) {
+                    text.text = t;
+                }
+                Arc::new(text.into_layout_job(style, fallback_font, default_valign))
+            }
             Self::LayoutJob(job) => job,
             Self::Galley(galley) => Arc::clone(&galley.job),
         }
