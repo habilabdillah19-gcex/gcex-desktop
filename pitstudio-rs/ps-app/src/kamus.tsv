@@ -100,7 +100,6 @@ Periode	Period	Periodo	Periode
 Periode tambang	Mining periods	Periodos de minado	Période tambang
 Periode: {}	Periods: {}	Periodos: {}	Période: {}
 Permukaan	Surface	Superficie	Permukaan
-Permukaan galian per periode menyusul di versi native.	Excavation surface per period is coming to the native version.	La superficie de excavación por periodo llegará a la versión nativa.	Permukaan galian per période nyusul di vérsi native.
 Pilih objek di Project Tree atau perintah di menu — pengaturannya tampil di sini.	Select an object in the Project Tree or a menu command — its settings appear here.	Seleccione un objeto en el Project Tree o un comando del menú — su configuración aparece aquí.	Pilih objék di Project Tree atawa paréntah di menu — setélanana témbong di dieu.
 Pit Studio — galat	Pit Studio — error	Pit Studio — error	Pit Studio — kasalahan
 Pit final	Final pit	Tajo final	Pit final
@@ -1419,3 +1418,25 @@ Selisih	Difference	Diferencia	Bédana
 galat internal	internal error	error interno	kasalahan internal
 Face position kosong.	The face position is empty.	La posición de frentes está vacía.	Face position kosong.
 tidak ada bench	no bench	ningún banco	euweuh bench
+{} dilepas dari kunci.	{} unlocked.	{} desbloqueado.	{} dileupas tina konci.
+{} dikunci ke periode {}. Tekan ▶ Jalankan untuk menjadwalkan ulang.	{} locked to period {}. Press ▶ Run to reschedule.	{} fijado al periodo {}. Pulse ▶ Ejecutar para reprogramar.	{} dikonci ka période {}. Pencét ▶ Jalankeun pikeun ngajadwalkeun deui.
+Rencana	Plan	Plan	Rencana
+{} disimpan sebagai cabang.	{} saved as a branch.	{} guardado como alternativa.	{} disimpen jadi cabang.
+Memakai cabang {}.	Using branch {}.	Usando la alternativa {}.	Maké cabang {}.
+Kunci & cabang rencana	Locks & plan branches	Bloqueos y alternativas del plan	Konci & cabang rencana
+Kunci blok ke periode	Lock blocks to a period	Fijar bloques a un periodo	Konci blok ka période
+{} blok dikunci	{} blocks locked	{} bloques fijados	{} blok dikonci
+Lepas semua kunci	Release all locks	Quitar todos los bloqueos	Leupas kabéh konci
+Pilih periode di lini waktu, lalu klik blok di 3D = dikunci ke periode itu (Shift + klik = lepas). Jalankan lagi untuk menyusun ulang.	Pick a period on the timeline, then click a block in 3D = locked to that period (Shift + click = release). Run again to reschedule.	Elija un periodo en la línea de tiempo y haga clic en un bloque en 3D = queda fijado a ese periodo (Mayús + clic = liberar). Ejecute de nuevo para reprogramar.	Pilih période dina garis waktu, tuluy klik blok dina 3D = dikonci ka période éta (Shift + klik = leupas). Jalankeun deui pikeun nyusun ulang.
++ Simpan rencana ini	+ Save this plan	+ Guardar este plan	+ Simpen rencana ieu
+Cabang	Branch	Alternativa	Cabang
+sisa	left	restante	sésa
+meleset	missed	incumplido	méléngos
+Permukaan: topografi diturunkan oleh blok yang selesai sampai periode terpilih. Pilih periode di lini waktu atau tekan ▶ untuk memutar.	Surface: topography lowered by the blocks finished up to the selected period. Pick a period on the timeline or press ▶ to play.	Superficie: topografía rebajada por los bloques terminados hasta el periodo elegido. Elija un periodo en la línea de tiempo o pulse ▶ para reproducir.	Beungeut: topografi diturunkeun ku blok nu réngsé nepi ka période nu dipilih. Pilih période dina garis waktu atawa pencét ▶ pikeun muter.
+pudar = periode sebelumnya	faded = earlier periods	atenuado = periodos anteriores	pias = période saméméhna
+face position	face position	posición de frentes	face position
+⇩ Face position (.str)	⇩ Face position (.str)	⇩ Posición de frentes (.str)	⇩ Face position (.str)
+⇩ Permukaan periode (.dxf)	⇩ Period surface (.dxf)	⇩ Superficie del periodo (.dxf)	⇩ Beungeut période (.dxf)
+Garis batas galian per bench sesudah periode terpilih; tanpa periode terpilih: semua periode, satu nomor string per periode (.str Surpac)	Dig limits per bench after the selected period; with no period selected: all periods, one string number per period (Surpac .str)	Límites de excavación por banco tras el periodo elegido; sin periodo elegido: todos los periodos, un número de string por periodo (.str Surpac)	Garis wates galian per bench sabada période nu dipilih; mun euweuh nu dipilih: sadaya période, hiji nomer string per période (.str Surpac)
+Permukaan sesudah periode terpilih sebagai 3DFACE (.dxf)	Surface after the selected period as 3DFACE (.dxf)	Superficie tras el periodo elegido como 3DFACE (.dxf)	Beungeut sabada période nu dipilih minangka 3DFACE (.dxf)
+Pilih periode di lini waktu dulu.	Pick a period on the timeline first.	Elija primero un periodo en la línea de tiempo.	Pilih période dina garis waktu heula.

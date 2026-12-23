@@ -1,6 +1,7 @@
 //! Uji kesetaraan: jadwal Rust harus IDENTIK dengan apRun Pit Studio HTML (kunci jawaban di data/jadwal, dari HTML 0.1.39;
 //! nama berkas tetap _v24). Variasi `grade` berubah di 0.1.38 (kuncian Grade): Rust lama GAGAL, Rust 0.3.1 lulus.
-use ps_core::jadwal::{Fleet, InputJadwal, Pengaturan, PeriodeKal, jalankan};
+mod umum;
+use ps_core::jadwal::{Fleet, InputJadwal, Pengaturan, PeriodeKal, jalankan, jalankan_kunci};
 use serde_json::Value;
 
 fn dekat(a: f64, b: f64) -> bool {
@@ -11,11 +12,16 @@ fn uji_satu(nama: &str) -> Result<String, String> {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../data/jadwal/");
     let inp: InputJadwal = serde_json::from_str(&std::fs::read_to_string(format!("{dir}input.json")).unwrap()).unwrap();
     let v: Value = serde_json::from_str(&std::fs::read_to_string(format!("{dir}v_{nama}.json")).unwrap()).unwrap();
+    banding(&inp, &v)
+}
+
+fn banding(inp: &InputJadwal, v: &Value) -> Result<String, String> {
     let cfg = Pengaturan { tg: v["tg"].as_object().unwrap().clone(), sq: v["sq"].as_object().unwrap().clone() };
     let fleet: Vec<Fleet> = serde_json::from_value(v["fleet"].clone()).unwrap();
     let kal: Vec<PeriodeKal> = serde_json::from_value(v["cal"].clone()).unwrap();
     let t0 = std::time::Instant::now();
-    let h = match jalankan(&inp, &cfg, &fleet, &kal) {
+    let kunci: Vec<(String, usize)> = serde_json::from_value(v.get("lock").cloned().unwrap_or(serde_json::json!([]))).unwrap();
+    let h = match jalankan_kunci(inp, &cfg, &fleet, &kal, &kunci) {
         Err(e) => {
             return if v["galat"].as_str() == Some(e.as_str()) { Ok("galat sama".into()) } else { Err(format!("galat Rust: {e} | JS: {}", v["galat"])) };
         }
@@ -38,9 +44,19 @@ fn uji_satu(nama: &str) -> Result<String, String> {
                 return Err(format!("periode {} ({}): {nm} Rust {a} ≠ JS {bj}", q.p, q.lab));
             }
         }
+        if let Some(w) = j["viol"].as_u64()
+            && q.viol as u64 != w
+        {
+            return Err(format!("periode {}: viol {} ≠ {w}", q.p, q.viol));
+        }
         if q.miss != j["miss"].as_bool().unwrap() || q.tail != j["tail"].as_bool().unwrap() {
             return Err(format!("periode {}: miss/tail beda", q.p));
         }
+    }
+    if let Some(m) = v["meleset"].as_u64()
+        && h.meleset(&cfg.tg, true) as u64 != m
+    {
+        return Err(format!("meleset {} ≠ {m}", h.meleset(&cfg.tg, true)));
     }
     let n_sel = h.selesai.iter().filter(|x| x.is_some()).count();
     if n_sel as u64 != v["selesai"].as_u64().unwrap() || h.sisa.len() as u64 != v["sisa"].as_u64().unwrap() {
@@ -64,6 +80,16 @@ fn uji_satu(nama: &str) -> Result<String, String> {
     Ok(format!("{} periode identik, {:.0} ms", h.periode.len(), ms))
 }
 
+/// kunci HTML 0.1.45: bawaan baru (kerucut, akses, drop cut dari jalan pit, lantai kerja) dan blok terkunci (`PL.lock`)
+#[test]
+fn identik_dengan_0145() {
+    let d = umum::json("jadwal/v45.json");
+    let inp: InputJadwal = serde_json::from_value(d["input"].clone()).unwrap();
+    assert!(inp.jalan.len() > 1000);
+    let gagal: Vec<String> = d["hasil"].as_array().unwrap().iter().filter_map(|v| banding(&inp, v).err().map(|e| format!("{}: {e:.300}", v["nama"]))).collect();
+    assert!(gagal.is_empty(), "\n{}", gagal.join("\n"));
+}
+
 #[test]
 fn identik_dengan_v24() {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../data/jadwal/");
@@ -85,4 +111,29 @@ fn identik_dengan_v24() {
         }
     }
     assert!(gagal.is_empty(), "variasi berbeda: {gagal:?}");
+}
+
+/// blok terkunci yang bukan bench teratas: bench di atasnya tetap terjadwal dan tidak ada blok yang digali dua kali
+/// (HTML melompati bench di atasnya; perbedaan yang disengaja)
+#[test]
+fn kunci_bench_dalam() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../data/jadwal/");
+    let inp: InputJadwal = serde_json::from_str(&std::fs::read_to_string(format!("{dir}input.json")).unwrap()).unwrap();
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(format!("{dir}v_bawaan.json")).unwrap()).unwrap();
+    let cfg = Pengaturan { tg: v["tg"].as_object().unwrap().clone(), sq: v["sq"].as_object().unwrap().clone() };
+    let fleet: Vec<Fleet> = serde_json::from_value(v["fleet"].clone()).unwrap();
+    let kal: Vec<PeriodeKal> = serde_json::from_value(v["cal"].clone()).unwrap();
+    // bench terbawah kolom terdalam → periode 3
+    let n = |o: usize| inp.blok.iter().filter(|q| (q.s, q.b) == (inp.blok[o].s, inp.blok[o].b)).count();
+    let kolom = (0..inp.blok.len()).max_by_key(|&o| n(o)).unwrap();
+    let bawah = (0..inp.blok.len()).filter(|&o| (inp.blok[o].s, inp.blok[o].b) == (inp.blok[kolom].s, inp.blok[kolom].b)).min_by_key(|&o| inp.blok[o].k).unwrap();
+    assert!(n(kolom) > 2);
+    let h = jalankan_kunci(&inp, &cfg, &fleet, &kal, &[(inp.blok[bawah].key.clone(), 3)]).unwrap();
+    assert_eq!(h.selesai[bawah], Some(3));
+    assert_eq!(h.periode.iter().map(|q| q.viol).sum::<usize>(), 1);
+    assert!(h.sisa.is_empty(), "sisa {}", h.sisa.len());
+    let mut f = vec![0.0; inp.blok.len()];
+    h.periode.iter().flat_map(|q| &q.frac).for_each(|q| f[q.0] += q.1);
+    assert!(f.iter().all(|v| (v - 1.0f64).abs() < 1e-5));
+    assert!(jalankan(&inp, &cfg, &fleet, &kal).unwrap().periode.iter().all(|q| q.viol == 0));
 }

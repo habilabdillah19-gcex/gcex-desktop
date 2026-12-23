@@ -398,6 +398,7 @@ impl HasilPl {
                 sr: if q.ore > 0.0 { q.wv / q.ore } else { f64::INFINITY },
                 g: (q.ore > 0.0).then(|| q.met / q.ore),
                 miss: q.viol > 0,
+                viol: q.viol,
                 pos: vec![Vec::new(); nf],
                 ..Default::default()
             })

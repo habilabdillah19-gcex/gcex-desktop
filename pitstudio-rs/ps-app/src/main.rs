@@ -35,6 +35,8 @@ mod penghubung_ui;
 mod ramp_luar_ui;
 mod rancang_ui;
 mod rapi_ui;
+mod cabang_ui;
+mod muka_ui;
 mod hauling_ui;
 mod trim_ui;
 
@@ -809,7 +811,7 @@ impl App {
             (k.man, k.isi_otomatis, k.n_antrean) = (true, self.bt.a.isi, k.antrean.len());
             ps_core::rencana::jalankan_pl(&jd.inp, &jd.cfg, &jd.fleet, &jd.kal, k).map(|h| h.ke_jadwal(&jd.inp, jd.fleet.len()))
         } else {
-            ps_core::jadwal::jalankan(&jd.inp, &jd.cfg, &jd.fleet, &jd.kal)
+            ps_core::jadwal::jalankan_kunci(&jd.inp, &jd.cfg, &jd.fleet, &jd.kal, &self.bt.klik.kunci)
         };
         match hasil {
             Err(e) => {
@@ -819,24 +821,6 @@ impl App {
             }
             Ok(h) => {
                 jd.ms = t0.elapsed().as_secs_f64() * 1e3;
-                let per: std::collections::HashMap<&str, u32> =
-                    jd.inp.blok.iter().zip(&h.selesai).filter_map(|(o, d)| d.map(|p| (o.key.as_str(), p as u32 + 1))).collect();
-                for o in self.proyek.blok.iter_mut() {
-                    o.periode = per.get(o.key.as_str()).copied().unwrap_or(0);
-                }
-                self.proyek.periode = h
-                    .periode
-                    .iter()
-                    .map(|q| Periode {
-                        lab: q.lab.clone(),
-                        ore: q.ore,
-                        n: q.blok.len() as u32,
-                        g: q.g,
-                        sr: (q.ore > 0.0).then(|| q.wv / q.ore),
-                        meleset: q.miss,
-                        pakai: (q.cap > 0.0).then(|| q.vol / q.cap * 100.0),
-                    })
-                    .collect();
                 let n_sel = h.selesai.iter().filter(|x| x.is_some()).count();
                 jd.peringatan = h.stop.is_some();
                 jd.ringkas = if let Some(s) = &h.stop {
@@ -859,10 +843,7 @@ impl App {
                     )
                 };
                 self.pesan = jd.ringkas.clone();
-                jd.hasil = Some(h);
-                self.gen_jadwal += 1;
-                self.ada_hasil = true;
-                self.tampil.sampai_periode = 0;
+                self.pasang_hasil(h);
                 // Klik blok: tetap di langkah 3 supaya kolom berikutnya bisa langsung diklik
                 if warnai && man {
                     self.tampil.warna = ModeWarna::Periode;
@@ -875,6 +856,34 @@ impl App {
                 self.kotor = true;
             }
         }
+    }
+
+    /// Hasil jadwal → periode tiap blok, kartu lini waktu dan animasi.
+    fn pasang_hasil(&mut self, h: ps_core::jadwal::HasilJadwal) {
+        let Some(jd) = self.jadwal.as_mut() else { return };
+        let per: std::collections::HashMap<&str, u32> =
+            jd.inp.blok.iter().zip(&h.selesai).filter_map(|(o, d)| d.map(|p| (o.key.as_str(), p as u32 + 1))).collect();
+        for o in self.proyek.blok.iter_mut() {
+            o.periode = per.get(o.key.as_str()).copied().unwrap_or(0);
+        }
+        self.proyek.periode = h
+            .periode
+            .iter()
+            .map(|q| Periode {
+                lab: q.lab.clone(),
+                ore: q.ore,
+                n: q.blok.len() as u32,
+                g: q.g,
+                sr: (q.ore > 0.0).then(|| q.wv / q.ore),
+                meleset: q.miss || q.viol > 0,
+                pakai: (q.cap > 0.0).then(|| q.vol / q.cap * 100.0),
+            })
+            .collect();
+        jd.hasil = Some(h);
+        self.gen_jadwal += 1;
+        self.ada_hasil = true;
+        self.tampil.sampai_periode = 0;
+        self.kotor = true;
     }
 
     // ------------------------------------------------------------ impor berkas (tahap 4)
@@ -1022,7 +1031,7 @@ impl App {
 
     fn bangun(&mut self) {
         let jalur = self.jl.aktif && self.jl.hasil.is_some() && self.tampil.sampai_periode > 0;
-        self.mesh = if self.jl.aktif && self.jl.hasil.is_some() {
+        self.mesh = if (self.jl.aktif && self.jl.hasil.is_some()) || self.mj_aktif() {
             Default::default()
         } else if self.alat_aktif() {
             // periode berjalan: blok periode ini tampil sampai selesai digali loader
@@ -1034,6 +1043,7 @@ impl App {
         let mut mesh = std::mem::take(&mut self.mesh);
         // pit final: permukaan pit + topografi terpotong pit (cutTopo) menggantikan topografi utuh
         if !self.jl_mesh(&mut mesh, &self.proyek.pusat())
+            && !self.mj_mesh(&mut mesh, &self.proyek.pusat())
             && !self.fr_mesh(&mut mesh, &self.proyek.pusat())
             && !self.mesh_pit(&mut mesh, &self.proyek.pusat())
             && let Some(tin) = &self.permukaan
@@ -1069,6 +1079,7 @@ impl App {
             self.jl_potong_garis(&mut gw, self.proyek.pusat());
         } else {
             self.garis_pit(&mut gw, self.proyek.pusat());
+            self.mj_garis(&mut gw, self.proyek.pusat());
         }
         let o = self.proyek.pusat();
         for s in self.hr.pakai().iter().flat_map(|j| &j.s) {
@@ -2252,6 +2263,7 @@ impl App {
                         });
                     };
                     match self.tampil.warna {
+                        ModeWarna::Periode if self.mj_aktif() => self.mj_legenda(&kotak, ui),
                         ModeWarna::Periode => {
                             let n = self.proyek.periode.len();
                             if n == 0 {
@@ -2590,6 +2602,7 @@ impl App {
         if jalan {
             self.jalankan_jadwal(true);
         }
+        self.cb_panel(ui);
     }
 
     /// Laporan CSV hasil rencana (ps_core::laporan) → file pilihan pengguna.
@@ -2623,23 +2636,27 @@ impl App {
             self.jl_hasil(ui);
             return;
         }
-        let mut ubah = false;
         Self::kartu(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(tebal(t("Tampilan 3D")));
-                if ui.add(egui::Button::selectable(self.tampil.warna == ModeWarna::Periode, t("Blok"))).clicked() {
-                    self.tampil.warna = ModeWarna::Periode;
-                    ubah = true;
+                let muka = self.bt.muka;
+                if ui.add(egui::Button::selectable(!muka && self.tampil.warna == ModeWarna::Periode, t("Blok"))).clicked() {
+                    self.mj_set(false);
                 }
-                ui.add_enabled(false, egui::Button::selectable(false, t("Permukaan")))
-                    .on_disabled_hover_text(t("Permukaan galian per periode menyusul di versi native."));
+                if ui.add(egui::Button::selectable(muka, t("Permukaan"))).clicked() {
+                    self.mj_set(true);
+                }
                 ui.add_space(8.0);
                 if ui.add(egui::Button::selectable(self.lini, t("lini waktu"))).clicked() {
                     self.lini = !self.lini;
                 }
             });
             ui.label(
-                RichText::new(t("Blok: warna menurut urutan periode (awal biru → akhir merah); geser lini waktu untuk melihat galian tiap periode."))
+                RichText::new(if self.bt.muka {
+                    t("Permukaan: topografi diturunkan oleh blok yang selesai sampai periode terpilih. Pilih periode di lini waktu atau tekan ▶ untuk memutar.")
+                } else {
+                    t("Blok: warna menurut urutan periode (awal biru → akhir merah); geser lini waktu untuk melihat galian tiap periode.")
+                })
                     .small()
                     .color(redup()),
             );
@@ -2676,14 +2693,21 @@ impl App {
                 {
                     self.simpan_csv();
                 }
+                let sp = self.tampil.sampai_periode;
+                for (n, nm, tip) in [
+                    (1, "⇩ Face position (.str)", "Garis batas galian per bench sesudah periode terpilih; tanpa periode terpilih: semua periode, satu nomor string per periode (.str Surpac)"),
+                    (2, "⇩ Permukaan periode (.dxf)", "Permukaan sesudah periode terpilih sebagai 3DFACE (.dxf)"),
+                ] {
+                    if ui.add_enabled(ada && (n == 1 || sp > 0), egui::Button::new(t(nm))).on_hover_text(t(tip)).on_disabled_hover_text(t("Pilih periode di lini waktu dulu.")).clicked() {
+                        self.mj_ekspor(n, None);
+                    }
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(RichText::new(tr!("{} periode meleset target", n_mel)).small().color(if n_mel > 0 { BURUK } else { redup() }));
                 });
             });
         });
-        if ubah {
-            self.kotor = true;
-        }
+        self.cb_panel(ui);
     }
 
     // ------------------------------------------------------------ lini waktu (bawah 3D)
@@ -2711,14 +2735,14 @@ impl App {
             }
             let lab = if sp == 0 { t("Sebelum menambang").to_string() } else { tr!("Setelah {}", self.proyek.periode[sp as usize - 1].lab) };
             ui.label(tebal(lab));
-            if ui.add_enabled(!jalur, egui::Button::selectable(!jalur && self.tampil.warna == ModeWarna::Periode, t("Blok"))).clicked() && self.tampil.warna != ModeWarna::Periode {
-                self.tampil.warna = ModeWarna::Periode;
-                self.kotor = true;
+            if ui.add_enabled(!jalur, egui::Button::selectable(!jalur && !self.bt.muka && self.tampil.warna == ModeWarna::Periode, t("Blok"))).clicked() {
+                self.mj_set(false);
             }
             if jalur {
                 let _ = ui.selectable_label(true, t("Permukaan"));
-            } else {
-                ui.add_enabled(false, egui::Button::selectable(false, t("Permukaan"))).on_disabled_hover_text(t("Menyusul di versi native."));
+            } else if ui.add(egui::Button::selectable(self.bt.muka, t("Permukaan"))).clicked() {
+                self.mj_set(true);
+                sp = sp.max(1);
             }
             ui.separator();
             if ui
@@ -2727,6 +2751,7 @@ impl App {
                 .clicked()
             {
                 self.alat = !self.alat;
+                self.bt.muka = false;
                 self.alat_kunci = (0, 0);
                 self.alat_gali.clear();
                 if self.alat && sp == 0 {

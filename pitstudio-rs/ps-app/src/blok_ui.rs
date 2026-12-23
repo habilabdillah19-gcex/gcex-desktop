@@ -59,6 +59,11 @@ pub struct BlokUi {
     /// volume pit saat blok dihitung (tanda blok basi)
     vol: f64,
     unit_buka: bool,
+    /// klik blok di 3D = kunci ke periode terpilih
+    pub kunci_on: bool,
+    /// hasil jadwal tampil sebagai permukaan galian (bukan blok)
+    pub muka: bool,
+    pub cabang: Vec<cabang_ui::Cabang>,
 }
 
 impl BlokUi {
@@ -187,6 +192,7 @@ impl App {
         self.jadwal = Some(DataJadwal { inp, fleet: Vec::new(), kal: Vec::new(), cfg, kal_info: String::new(), ringkas: String::new(), peringatan: false, ms: 0.0, hasil: None });
         self.bt.dari_pit = true;
         self.bt.klik = Default::default();
+        self.bt.cabang.clear();
         self.ada_hasil = false;
         self.jl.hasil = None;
         (self.tampil.bench_min, self.tampil.bench_maks) = rentang_bench(&self.proyek);
@@ -232,6 +238,29 @@ impl App {
                     }
                 }
                 "jalur" => self.jl_kait(x),
+                "muka_jadwal" => {
+                    self.tampil.sampai_periode = x.parse().unwrap_or(1);
+                    self.mj_set(true);
+                }
+                "face" => (1..=2).for_each(|n| self.mj_ekspor(n, Some(format!("{x}{n}").into()))),
+                // kunci=s|b@periode,… (blok teratas kolom) lalu Jalankan ulang · cabang=simpan / nomor yang dipakai
+                "kunci" => {
+                    for q in x.split(',') {
+                        let Some((sb, p)) = q.split_once('@') else { continue };
+                        let n: Vec<i32> = sb.split('|').filter_map(|y| y.parse().ok()).collect();
+                        let i = self.proyek.blok.iter().enumerate().filter(|(_, o)| n == [o.s, o.b]).max_by_key(|(_, o)| o.k).map(|q| q.0);
+                        if let Some(i) = i {
+                            self.tampil.sampai_periode = p.parse().unwrap_or(1);
+                            (self.bt.kunci_on, self.langkah) = (true, 4);
+                            self.bt_klik(i, false);
+                        }
+                    }
+                    self.jalankan_jadwal(true);
+                }
+                "cabang" => match x.parse() {
+                    Ok(i) => self.cb_pakai(i),
+                    Err(_) => self.cb_simpan(),
+                },
                 "fase" => {
                     self.fs_lanjut();
                     if x == "salin" {
@@ -276,13 +305,19 @@ impl App {
 
     /// klik blok di 3D menambah antrean gali (true = klik dipakai)
     pub(super) fn bt_klik(&mut self, i: usize, shift: bool) -> bool {
-        if !(self.bt.dari_pit && self.bt.a.manual && self.ps_buka && self.langkah == 3) {
+        let kunci = self.bt.kunci_on && self.ps_buka && self.langkah >= 3 && !self.jl.aktif;
+        if !kunci && !(self.bt.dari_pit && self.bt.a.manual && self.ps_buka && self.langkah == 3) {
             return false;
         }
         let (Some(j), Some(key)) = (&self.jadwal, self.proyek.blok.get(i).map(|o| o.key.clone())) else { return false };
         let b = &j.inp.blok;
         let Some(i) = b.iter().position(|o| o.key == key) else { return false };
         let nm = |i: usize| format!("RL {} S{}-{:02}", angka(b[i].k as f64 * j.inp.bh, 1), b[i].s, b[i].b);
+        if kunci {
+            let n = nm(i);
+            self.cb_klik(&key, &n, shift);
+            return true;
+        }
         self.pesan = match self.bt.klik.klik(b, i, shift) {
             HasilKlik::Masuk(q) => tr!("Dipilih: {} (antrean #{}).", nm(q), self.bt.klik.antrean.len()),
             HasilKlik::Keluar(q) => tr!("{} batal dipilih.", nm(q)),
@@ -310,9 +345,12 @@ impl App {
                 .collect();
             p.add(egui::Shape::closed_line(l, Stroke::new(2.0, Color32::from_rgb(0x7b, 0x2f, 0xbf))));
         }
-        let (true, 3, Some(j)) = (self.bt.dari_pit && self.bt.a.manual, self.langkah, &self.jadwal) else { return };
+        let Some(j) = self.jadwal.as_ref().filter(|_| self.langkah >= 3 && !self.jl.aktif) else { return };
         let k = &self.bt.klik;
-        for (n, key) in k.antrean.iter().enumerate().skip(k.n_antrean) {
+        let antre = self.bt.dari_pit && self.bt.a.manual && self.langkah == 3;
+        let label = k.antrean.iter().enumerate().skip(if antre { k.n_antrean } else { usize::MAX }).map(|(n, key)| (key, format!("#{}", n + 1), Color32::from_rgb(0xb3, 0x5c, 0x00)));
+        let label = label.chain(k.kunci.iter().map(|(key, p)| (key, format!("P{}", p + 1), Color32::from_rgb(0x2b, 0x5f, 0x9e))));
+        for (key, teks, warna) in label {
             let Some(o) = j.inp.blok.iter().find(|o| &o.key == key) else { continue };
             let g = &self.proyek;
             let (mut c, mut m) = ([0.0; 3], 0.0);
@@ -328,9 +366,9 @@ impl App {
             if m > 0.0
                 && let Some(q) = ke(c[0] / m, c[1] / m, c[2] / m + 2.0)
             {
-                let g = p.layout_no_wrap(format!("#{}", n + 1), egui::FontId::proportional(13.0), Color32::WHITE);
+                let g = p.layout_no_wrap(teks, egui::FontId::proportional(13.0), Color32::WHITE);
                 let r = egui::Rect::from_center_size(q, g.size() + Vec2::new(8.0, 4.0));
-                p.rect_filled(r, 3.0, Color32::from_rgb(0xb3, 0x5c, 0x00));
+                p.rect_filled(r, 3.0, warna);
                 p.galley(r.min + Vec2::new(4.0, 2.0), g, Color32::WHITE);
             }
         }

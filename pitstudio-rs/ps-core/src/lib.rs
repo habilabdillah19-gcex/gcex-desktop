@@ -24,6 +24,7 @@ pub mod catchment_poligon;
 pub mod pit_final;
 pub mod proyek_pit;
 pub mod rencana;
+pub mod muka_jadwal;
 pub mod rainbow;
 pub mod sayatan;
 pub mod shell_desain;

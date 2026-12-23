@@ -1082,10 +1082,10 @@ fn belah(p: &[P3], k: usize, v: f64, atas: bool) -> Vec<P3> {
     o
 }
 
-impl Simulasi {
+impl Kisi {
     /// segitiga topografi tanpa bagian yang jatuh di kotak tergali; hasil = poligon cembung (koordinat asli)
     pub fn topo_terpotong(&self, gali: &[bool], tri: impl Iterator<Item = [P3; 3]>) -> Vec<Vec<P3>> {
-        let g = &self.g;
+        let g = self;
         let (nx, ny) = (g.nx as i64, g.ny as i64);
         let ke = |p: &P3| [(p[0] * g.u[0] + p[1] * g.u[1] - g.s0) / g.bx, (p[0] * g.v[0] + p[1] * g.v[1] - g.t0) / g.by, p[2]];
         let dari = |p: &P3| {
@@ -1145,14 +1145,13 @@ impl Simulasi {
         o
     }
 
-    /// permukaan sesudah jam `p`: kotak tergali berundak (warna per kotak) + topografi di luarnya
-    pub fn mesh(&self, m: &mut crate::Mesh, p: Option<usize>, tri: Option<&crate::tin::Tin>, o: &[f64; 3], topo: &dyn Fn(f64, f64) -> f64, warna: &dyn Fn(usize) -> [f32; 3]) {
-        let g = &self.g;
-        let s = self.permukaan(p);
-        let gali: Vec<bool> = self.first.iter().map(|f| p.is_some_and(|p| f.is_some_and(|f| f <= p))).collect();
+    /// permukaan galian `s`: kotak `gali` berundak (warna per kotak) + topografi di luarnya
+    #[allow(clippy::too_many_arguments)]
+    pub fn mesh(&self, m: &mut crate::Mesh, s: &[f32], gali: &[bool], tri: Option<&crate::tin::Tin>, o: &[f64; 3], topo: &dyn Fn(f64, f64) -> f64, warna: &dyn Fn(usize) -> [f32; 3]) {
+        let g = self;
         if let Some(t) = tri {
             let (z0, z1) = t.segitiga().flatten().fold((f64::MAX, f64::MIN), |(a, b), q| (a.min(q[2]), b.max(q[2])));
-            for q in self.topo_terpotong(&gali, t.segitiga()) {
+            for q in self.topo_terpotong(gali, t.segitiga()) {
                 let z = q.iter().map(|p| p[2]).sum::<f64>() / q.len() as f64;
                 let v: Vec<glam::Vec3> = q.iter().map(|p| glam::Vec3::new((p[0] - o[0]) as f32, (p[1] - o[1]) as f32, (p[2] - o[2]) as f32)).collect();
                 m.poli(&v, crate::warna_topo(z, z0, z1), crate::PERMUKAAN);
@@ -1179,6 +1178,18 @@ impl Simulasi {
                 }
             }
         }
+    }
+}
+
+impl Simulasi {
+    pub fn topo_terpotong(&self, gali: &[bool], tri: impl Iterator<Item = [P3; 3]>) -> Vec<Vec<P3>> {
+        self.g.topo_terpotong(gali, tri)
+    }
+
+    /// permukaan sesudah jam `p`
+    pub fn mesh(&self, m: &mut crate::Mesh, p: Option<usize>, tri: Option<&crate::tin::Tin>, o: &[f64; 3], topo: &dyn Fn(f64, f64) -> f64, warna: &dyn Fn(usize) -> [f32; 3]) {
+        let gali: Vec<bool> = self.first.iter().map(|f| p.is_some_and(|p| f.is_some_and(|f| f <= p))).collect();
+        self.g.mesh(m, &self.permukaan(p), &gali, tri, o, topo, warna);
     }
 }
 

@@ -173,7 +173,7 @@ Setelah tahap 17: uji menyeluruh di Windows (CI), lalu commit + push sekali (zip
 - Paritas `tests/blok_paritas.rs` (kunci `data/blok/blok_k.json.gz`, perekam `ekspor_blok.js`, HTML 0.1.45): 5 ukuran / azimut (± kotak
   manual, ± poligon sendiri, ± block model): grid, topografi, lantai, strip, blok (sidik bit), cadangan tiap blok; deretan klik; kapasitas
   10 unit; 5 kalender.
-- Belum: fase ganda untuk jadwal blok (jalur alat sudah, 10k), kunci blok ke periode di antarmuka, cabang rencana.
+- Belum: fase ganda untuk jadwal blok (jalur alat sudah, 10k). Kunci blok, cabang rencana, Permukaan per periode dan face position: 10l.
 - Kait uji `PITSTUDIO_BLOK` (lihat `bt_kait`).
 
 ### 10j Cara gali "Tarik jalur alat" (a31 schRun / schLnPass / schHaul / schBnd / schRows / schCsv / schStr / schToTopo / schPar, a40 `mbz`) — `ps-core/src/jalur.rs`, `ps-app/src/jalur_ui.rs`
@@ -203,3 +203,20 @@ desain terpandu dan ramp luar poligon; batas yang dibuka dari berkas project tid
   dihitung paralel di utas latar. *Pakai* → pit final. Paritas `tests/muka_paritas.rs` (kunci `data/jalur/muka_k.json.gz`, perekam `ekspor_muka.js`):
   4 skenario, satu di antaranya memang gagal di HTML dan pesannya sama.
 - Perbedaan yang disengaja: tidak ada tombol "lihat" / ".str desain" per baris (Pakai, lalu menu Ekspor); hanya untuk jenis desain Pit final.
+
+### 10l Kunci blok, cabang rencana, Permukaan per periode, face position jadwal blok (a54, a68, a102, a105) — `ps-app/src/cabang_ui.rs`, `ps-app/src/muka_ui.rs`, `ps-core/src/muka_jadwal.rs`
+
+- **Kunci blok ke periode** (`PL.lock`): kartu *Kunci & cabang rencana* di langkah 3 dan 4 (Otomatis maupun Klik blok). Tombol aktif lalu klik
+  blok di 3D = dikunci ke periode terpilih di lini waktu, Shift + klik = lepas; label P*n* di atas bloknya. Mesin otomatis pintar kini mengenal
+  kunci (`jadwal::jalankan_kunci`); blok terkunci yang digali = pelanggaran urutan (`viol`), kartunya bergaris merah.
+- **Paritas ulang jadwal otomatis ke HTML 0.1.45**: `data/jadwal/v45.json.gz` = 20 variasi dengan aturan bawaan baru (kerucut, akses, drop cut
+  dari titik jalan pit, lantai kerja 3 blok), termasuk dua variasi blok terkunci dan jumlah periode meleset (`plRep`): semuanya identik.
+- **Beda yang disengaja (bug di HTML 0.1.45)**: mengunci bench yang bukan teratas membuat HTML kehilangan satu bench di atasnya (contoh: kunci
+  24|6|2 ke periode 4 → 34|6|2 tidak pernah terjadwal). Native tetap menjadwalkannya (uji `kunci_bench_dalam`). HTML belum diperbaiki.
+- **Cabang rencana** (`PL.br`): simpan hasil berikut kunci, target, aturan, fleet dan kalendernya; tabel ore, g/t, SR, sisa, meleset; *Pakai* / hapus.
+  Hanya hidup selama sesi (sama dengan HTML). Beda: menghitung ulang blok menghapus cabang, karena hasil lama tidak cocok lagi dengan bloknya.
+- **Permukaan per periode** (`plSurfZ`) di langkah 4 dan lini waktu: topografi diturunkan blok yang selesai, warna kelas kadar, periode lama pudar.
+- **Face position** (`plFaceLines` + `plFaceHalus`): garis kuning di 3D; ekspor `.str` (periode terpilih, atau semua bila belum memilih; HTML
+  selalu semua) dan `.dxf` 3DFACE. Kunci `data/jadwal/face45.json.gz` (perekam `ekspor_face.js`): garis bit-sama, permukaan sama, teks `.str`
+  (23,8 MB) dan `.dxf` sama per byte (panjang + FNV-64).
+- `js::to_fixed` diberi jalur cepat (nilai tepat di tengah hanya bila pecahan binernya persis d + 1 digit); hasil tidak berubah.

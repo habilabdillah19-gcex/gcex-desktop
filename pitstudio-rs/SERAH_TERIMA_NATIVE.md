@@ -121,7 +121,7 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
    jalan) selesai: blok "jalan naik bertemu jalan final" (a9 ±670-685), `b.join`, joinRoads + `__SMX`. Catatan: okf/LIM/
    canJoin di legsFor hanya jalur `o.oldRamp` (Desain baru memakai downRamp) → tidak diport. Berikutnya: mode top/topo
    staging (genDown dengan adopsi saat turun, planToFinRoad — menunggu mode top/topo 8e, karena run_new native belum punya
-   mode itu sama sekali), a34 (a11, a12, a13, a14, a53, a54, a55, jalur alat, fase ganda dan face position a31 selesai; lihat MIGRASI.md 10f sampai 10k). Jalur yang belum diport
+   mode itu sama sekali), a34 (a11, a12, a13, a14, a53, a54, a55, jalur alat, fase ganda dan face position a31 selesai; lihat MIGRASI.md 10f sampai 10l, termasuk kunci blok, cabang rencana, Permukaan dan face position jadwal blok). Jalur yang belum diport
    mengembalikan `Err("belum diport: …")`, bukan hasil yang salah. Mutan setara yang lolos (data tak menyentuhnya): okp/cap
    untuk jalan final (out selalu kosong), `q.fin` di roadStubs (sg_0 tanpa jalan non-final), batas 60 m startSet,
    jarak sambung 2W→W (ujung jalan staging jauh di dalam badan jalan final), filter lubang crest joinRoads.
