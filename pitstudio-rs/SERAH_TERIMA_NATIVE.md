@@ -212,4 +212,9 @@ pemilik + kasus regresi di `tools/uji/uji_regresi_ps.py` (GAGAL di versi lama, L
   a19 pembungkus 2 di `bench_step_j` (st.P sebelum pend digabung). PENTING: P harus tetap objek (Rc) yang sama bila tidak
   ada lantai yang digabung — nestFix membandingkan identitas `B[i-1].crest === B[i].toe` (selisih 1–2 cm bila putus).
   Paritas *_jalan 5 skenario. UI: centang "jalan" per area di daftar area.
-- Multi-area belum: staging, mode puncak / batas topo, lantai bertingkat.
+- Tahap 5 (staging & mode lain): `run_stage` = startSet(CL) per area (topoFit → batas pit final → mundur lereng → gabung per RL),
+  sisanya `pend0`; tanpa rampInward. Puncak pit = gabungan area pada RL dasar; Batas topo hanya memakai BASE.src (area tambahan
+  tidak menambah galian, sama dengan HTML — tombol ✚ disembunyikan di mode ini). Kunci: `ekspor_multi_stage.js`, `ekspor_multi_mode.js`.
+- Bug lama diperbaiki: lantai bertingkat pada mode dari dasar memakai `ter_z0` NaN (string jalan RL NaN, volume −19 %) → diisi
+  `ter_z0_awal()` di run_new (bot_ter / bot_ter1).
+- Uji penuh cepat: `alat/uji_paralel.sh` (biner uji dijalankan bersamaan; keluar ≠ 0 bila ada yang gagal).

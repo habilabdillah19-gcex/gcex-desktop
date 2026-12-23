@@ -573,7 +573,8 @@ impl App {
                 if on.is_some() && ui.button(t("Batal")).clicked() {
                     self.dig_batal();
                 }
-                if on.is_none() && self.pit.as_ref().is_some_and(|p| p["base"].is_object()) && m2 == "bot" {
+                if on.is_none() && self.pit.as_ref().is_some_and(|p| p["base"].is_object()) && m2 != "topo" {
+                    // mode Batas topo: pit hanya mengikuti BASE.src (area tambahan tidak menambah galian, sama dengan HTML)
                     let lb = if self.dga.tambah { t("✚ Area berikutnya: gambar / impor sekarang…") } else { t("✚ Tambah area pit lain") };
                     if ui.selectable_label(self.dga.tambah, lb).on_hover_text(t("Bentuk berikutnya (gambar poligon / garis urat / impor) menjadi area pit tambahan; pit-pit bergabung saat bench naik")).clicked() {
                         self.dga.tambah = !self.dga.tambah;
