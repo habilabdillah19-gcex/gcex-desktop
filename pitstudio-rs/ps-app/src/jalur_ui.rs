@@ -24,13 +24,20 @@ pub struct JalurUi {
     /// lereng antar-kotak (°, 0 = mati)
     pub lereng: f64,
     satuan: String,
-    pilih: Option<usize>,
+    pub pilih: Option<usize>,
     salin: usize,
+    /// semua fase; isi fase aktif (`ph`) sedang dipegang `tugas`, `hasil`, dan batas fase
+    pub fase: Vec<fase_ui::Fase>,
+    pub ph: usize,
+    /// Buka kunci sudah diperingatkan
+    pub yakin: bool,
+    pub muka: fase_ui::MukaUi,
+    pub muka_pakai: bool,
 }
 
 impl Default for JalurUi {
     fn default() -> Self {
-        JalurUi { aktif: false, tugas: Vec::new(), hasil: None, lereng: 60.0, satuan: String::new(), pilih: None, salin: 3 }
+        JalurUi { aktif: false, tugas: Vec::new(), hasil: None, lereng: 60.0, satuan: String::new(), pilih: None, salin: 3, fase: Vec::new(), ph: 0, yakin: false, muka: Default::default(), muka_pakai: false }
     }
 }
 
@@ -40,23 +47,19 @@ impl App {
         self.jl = Default::default();
         let Some(pj) = &self.pit else { return };
         let s = &pj["sched"];
-        let l = s["phs"][s["ph"].as_u64().unwrap_or(0) as usize]["tasks"].as_array().cloned().unwrap_or_default();
-        self.jl.tugas = l.into_iter().filter_map(|v| serde_json::from_value(v).ok()).collect();
         self.jl.aktif = pj["jadwal_native"]["jalur"].as_bool().unwrap_or(false);
         if let Some(v) = s["set"]["schlr"].as_str().and_then(|v| v.parse().ok()) {
             self.jl.lereng = v;
         }
+        self.fs_buka();
     }
 
     /// ditulis ke project (dipanggil `bt_simpan` sesudah `sched` ada)
     pub(super) fn jl_simpan(&self, pj: &mut serde_json::Value) {
         pj["jadwal_native"]["jalur"] = self.jl.aktif.into();
-        let i = pj["sched"]["ph"].as_u64().unwrap_or(0) as usize;
-        if let Some(p) = pj["sched"]["phs"].get_mut(i) {
-            p["tasks"] = json!(self.jl.tugas);
-        }
+        self.fs_simpan(pj);
         pj["sched"]["set"]["schlr"] = self.jl.lereng.to_string().into();
-        let id = self.jl.tugas.iter().map(|t| t.id).fold(0.0, f64::max) + 1.0;
+        let id = self.jl.fase.iter().flat_map(|f| &f.tugas).chain(&self.jl.tugas).map(|t| t.id).fold(0.0, f64::max) + 1.0;
         if pj["sched"]["nid"].as_f64().is_none_or(|n| n < id) {
             pj["sched"]["nid"] = json!(id);
         }
@@ -97,6 +100,15 @@ impl App {
     }
 
     pub(super) fn jl_jalankan(&mut self) {
+        if self.pf.jalan.is_some() {
+            self.pesan = t("Tunggu pit selesai dibuat dulu.").into();
+            return;
+        }
+        let dasar = self.topo_aktif();
+        if let Some(f) = self.jl.fase.get_mut(self.jl.ph) {
+            f.dasar = Some(dasar);
+        }
+        self.jl.muka = Default::default();
         match self.jl_hitung() {
             Err(e) => self.pesan = format!("⚠ {e}"),
             Ok(h) => {
@@ -132,7 +144,7 @@ impl App {
             sg: 2.5,
             shift: bt.a.kal.sh as f64,
             lereng: self.jl.lereng,
-            off: 0,
+            off: self.jl.fase.get(self.jl.ph).map_or(0, |f| f.off),
             mulai: bt.a.kal.mulai(),
         };
         let p = self.pf.hasil.as_ref();
@@ -149,7 +161,7 @@ impl App {
     }
 
     /// susun periode tampilan menurut satuan waktu / flitch / bench
-    fn jl_periode(&mut self) {
+    pub(super) fn jl_periode(&mut self) {
         if self.jl.satuan.is_empty() {
             self.jl.satuan = match self.bt.a.kal.t.as_str() {
                 "shift" => "s",
@@ -203,6 +215,10 @@ impl App {
         let mut per = vec![0usize; h.sim.first.len()];
         for (i, r) in h.r.iter().take(sp).enumerate() {
             h.sim.dc[r.a..=r.b].iter().flatten().for_each(|q| per[q.0 as usize] = i);
+        }
+        if sp == 0 {
+            // topo awal: pit desain (bila ada) tampil seperti biasa
+            return false;
         }
         let n = (h.r.len().max(2) - 1) as f32;
         let topo = |x: f64, y: f64| match &self.pf.hasil {
@@ -272,6 +288,10 @@ impl App {
 
     /// langkah 3 bagian jalur: daftar jalur & Jalankan
     pub(super) fn jl_panel(&mut self, ui: &mut egui::Ui) {
+        self.fs_panel(ui);
+        if self.fs_terkunci() {
+            return;
+        }
         let gambar = self.dig.aktif == Some("jlr");
         let fleet: Vec<String> = self.bt.a.fleet.iter().map(|f| Self::jl_grup(&f.nm)).collect();
         let kotak_m = self.bt.a.uk.kotak;
@@ -422,6 +442,7 @@ impl App {
 
     /// langkah 4: armada, tabel periode dan ekspor
     pub(super) fn jl_hasil(&mut self, ui: &mut egui::Ui) {
+        self.fs_panel(ui);
         let mut st = self.jl.satuan.clone();
         let Some(h) = &self.jl.hasil else { return };
         let sp = self.tampil.sampai_periode as usize;
@@ -499,6 +520,7 @@ impl App {
                 }
             });
         });
+        self.mk_panel(ui);
         if st != self.jl.satuan {
             self.jl.satuan = st;
             self.jl_periode();
@@ -540,19 +562,26 @@ impl App {
     fn jl_topo(&mut self) {
         let Some(h) = &self.jl.hasil else { return };
         let Some(r) = (self.tampil.sampai_periode as usize).checked_sub(1).and_then(|i| h.r.get(i)) else { return };
-        let lama: Vec<Vec<[f64; 3]>> = self.lapisan.iter().filter(|l| l.jenis == impor::Jenis::Topo && l.tampil).flat_map(|l| l.garis.iter().cloned()).collect();
-        let g = h.sim.topografi(r.b, &lama);
-        let nama = format!("Schedule {}", r.lab.replace('·', "-"));
-        self.lapisan.iter_mut().filter(|l| l.jenis == impor::Jenis::Topo).for_each(|l| l.tampil = false);
-        let s = ps_core::proyek_pit::SetString { nama: nama.clone(), l: g, tampil: true, ..Default::default() };
-        self.permukaan = ps_core::tin::dari_string(&s.l);
-        self.lapisan.push(impor::Lapisan::dari_string(impor::Jenis::Topo, &s, None));
-        self.jl_lepas();
-        // pit yang ada dipotong ulang oleh topografi baru
-        if self.pf.hasil.is_some() {
-            self.buat_pit();
+        let (p, nama) = (r.b, format!("Schedule {}", r.lab.replace('·', "-")));
+        if self.jl_topo_baru(p, &nama) {
+            self.jl_lepas();
+            self.pesan = tr!("Lapisan topografi baru ditambahkan: {}. Topografi lama dimatikan.", nama);
         }
-        self.pesan = tr!("Lapisan topografi baru ditambahkan: {}. Topografi lama dimatikan.", nama);
+    }
+
+    /// lapisan topografi baru dari permukaan sesudah jam `p`; hanya lapisan itu yang menyala
+    pub(super) fn jl_topo_baru(&mut self, p: usize, nama: &str) -> bool {
+        if self.pf.jalan.is_some() {
+            self.pesan = t("Tunggu pit selesai dibuat dulu.").into();
+            return false;
+        }
+        let Some(h) = &self.jl.hasil else { return false };
+        let lama: Vec<Vec<[f64; 3]>> = self.lapisan.iter().filter(|l| l.jenis == impor::Jenis::Topo && l.tampil).flat_map(|l| l.garis.iter().cloned()).collect();
+        let s = ps_core::proyek_pit::SetString { nama: nama.to_string(), l: h.sim.topografi(p, &lama), tampil: false, ..Default::default() };
+        self.lapisan.push(impor::Lapisan::dari_string(impor::Jenis::Topo, &s, None));
+        // pit yang ada dipotong ulang oleh topografi baru
+        self.topo_pakai(&[nama.to_string()]);
+        true
     }
 
     /// kait uji `jalur=x,y/x,y+x,y/x,y` pada `PITSTUDIO_BLOK`

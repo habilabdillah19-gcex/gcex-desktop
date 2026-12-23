@@ -26,6 +26,7 @@ mod manual_ui;
 mod render3d;
 mod sayatan_ui;
 mod blok_ui;
+mod fase_ui;
 mod jalur_ui;
 mod staging_ui;
 mod tema;
@@ -1020,8 +1021,8 @@ impl App {
     }
 
     fn bangun(&mut self) {
-        let jalur = self.jl.aktif && self.jl.hasil.is_some();
-        self.mesh = if jalur {
+        let jalur = self.jl.aktif && self.jl.hasil.is_some() && self.tampil.sampai_periode > 0;
+        self.mesh = if self.jl.aktif && self.jl.hasil.is_some() {
             Default::default()
         } else if self.alat_aktif() {
             // periode berjalan: blok periode ini tampil sampai selesai digali loader
@@ -2998,6 +2999,7 @@ impl eframe::App for App {
         self.jendela_ramp_luar(&ctx);
         self.ra_cek(&ctx);
         self.jendela_rapi(&ctx);
+        self.mk_cek(&ctx);
         self.rc_cek(&ctx);
         self.jendela_rancang(&ctx);
         self.fr_cek(&ctx);

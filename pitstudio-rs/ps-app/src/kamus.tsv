@@ -1391,3 +1391,31 @@ turun bersama	descend together	bajar juntas	turun babarengan
 ⇩ .str periode ini	⇩ .str this period	⇩ .str este período	⇩ .str periode ieu
 ⇩ .str semua	⇩ .str all	⇩ .str todos	⇩ .str kabéh
 ◀ kiri	◀ left	◀ izquierda	◀ kénca
+Fase	Phase	Fase	Fase
+Akhir	End of	Fin de	Ahir
+{} dikunci. Topografi awal {} = permukaan akhirnya; shift berlanjut.	{} locked. Starting topography of {} = its final surface; shift numbers continue.	{} bloqueada. Topografía inicial de {} = su superficie final; los turnos continúan.	{} dikonci. Topografi awal {} = permukaan ahirna; shift nuluykeun.
+⚠ Fase sesudahnya ({}) akan dihapus. Klik Buka kunci sekali lagi untuk melanjutkan.	⚠ Later phases ({}) will be deleted. Click Unlock again to continue.	⚠ Las fases posteriores ({}) se eliminarán. Pulse Desbloquear otra vez para continuar.	⚠ Fase saterusna ({}) bakal dihapus. Klik Buka konci sakali deui pikeun nuluykeun.
+{} dibuka.	{} unlocked.	{} desbloqueada.	{} dibuka.
+Buka kunci	Unlock	Desbloquear	Buka konci
+Fase ini bisa diubah lagi; fase sesudahnya dihapus.	This phase can be edited again; later phases are deleted.	Esta fase se puede editar de nuevo; las posteriores se eliminan.	Fase ieu bisa dirobah deui; fase saterusna dihapus.
+Kunci & lanjut fase	Lock & next phase	Bloquear y seguir	Konci & tuluy fase
+Kunci fase ini; permukaan akhirnya menjadi topografi awal fase berikut.	Lock this phase; its final surface becomes the starting topography of the next one.	Bloquear esta fase; su superficie final será la topografía inicial de la siguiente.	Konci fase ieu; permukaan ahirna jadi topografi awal fase saterusna.
+Salin jalur {}	Copy paths of {}	Copiar rutas de {}	Salin jalur {}
+Jalur, alat, dan batas fase sebelumnya disalin, misalnya untuk lanjut lebih dalam.	Copies the paths, equipment and boundary of the previous phase, for example to go deeper.	Copia las rutas, los equipos y el límite de la fase anterior, por ejemplo para profundizar.	Jalur, alat, jeung wates fase saméméhna disalin, contona pikeun leuwih jero.
+Total {} fase: {} BCM	Total of {} phases: {} BCM	Total de {} fases: {} BCM	Total {} fase: {} BCM
+Lapisan topografi aktif berubah sejak simulasi: hasil memakai topografi lama. Jalankan ulang.	The active topography layers changed since the simulation: the result uses the old topography. Run again.	Las capas de topografía activas cambiaron desde la simulación: el resultado usa la topografía anterior. Ejecute de nuevo.	Lapisan topografi aktif robah ti saprak simulasi: hasilna maké topografi heubeul. Jalankeun deui.
+Dari face position: {}.	From face position: {}.	Desde la posición de frentes: {}.	Tina face position: {}.
+Desain dari face position	Design from face position	Diseño desde la posición de frentes	Desain tina face position
+Hasil akhir jadwal ini dibuat menjadi pit berbench: batas dari kotak tergali, lantai dari RL yang paling luas, volume disamakan, lalu 4 pola jalan dibandingkan.	Turns the end of this schedule into a benched pit: boundary from the mined cells, floor at the most common RL, volume matched, then 4 ramp patterns compared.	Convierte el final de este programa en un pit con bancos: límite de las celdas excavadas, piso en la cota más extensa, volumen igualado y 4 trazados de rampa comparados.	Hasil ahir jadwal ieu dijieun pit boga bench: wates tina kotak kagali, lantai tina RL panglegana, volume disaruakeun, tuluy 4 pola jalan dibandingkeun.
+{} simulasi selesai…	{} simulations done…	{} simulaciones listas…	{} simulasi réngsé…
+▶ Buat & bandingkan	▶ Build & compare	▶ Crear y comparar	▶ Jieun & bandingkeun
+Pindah ke jenis desain Pit final dulu.	Switch to the Final pit design type first.	Cambie primero al tipo de diseño Pit final.	Pindah heula ka jenis desain Pit final.
+Volume jadwal {} BCM · {} pola dalam {} dtk. ★ = rekomendasi.	Schedule volume {} BCM · {} patterns in {} s. ★ = recommended.	Volumen del programa {} BCM · {} trazados en {} s. ★ = recomendado.	Volume jadwal {} BCM · {} pola dina {} dtk. ★ = rékoméndasi.
+Jadikan pit final (mengganti pit yang ada), lalu ekspor atau edit seperti biasa.	Use it as the final pit (replaces the current pit), then export or edit as usual.	Usarlo como pit final (reemplaza el pit actual); luego exporte o edite como siempre.	Jadikeun pit final (ngaganti pit nu aya), tuluy ékspor atawa édit saperti biasa.
+Tunggu pit selesai dibuat dulu.	Wait until the pit has been built.	Espere a que termine de crearse el pit.	Dagoan pit réngsé dijieun heula.
+dibalik	reversed	invertido	dibalikkeun
+Batas	Boundary	Límite	Wates
+Selisih	Difference	Diferencia	Bédana
+galat internal	internal error	error interno	kasalahan internal
+Face position kosong.	The face position is empty.	La posición de frentes está vacía.	Face position kosong.
+tidak ada bench	no bench	ningún banco	euweuh bench

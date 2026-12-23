@@ -195,6 +195,16 @@ pub fn rancang(pj: &Value, c: &desain::rancang::Kandidat) -> Result<PitFinal, St
     rakit(pj, &k, desain::rancang::pakai(&k, c)?, t0)
 }
 
+/// a31 Desain dari face position → *Pakai sebagai desain*: simulasi terpilih menjadi pit final (bentuk awal `pj` diganti batasnya)
+pub fn muka(pj: &Value, m: &desain::muka::Muka) -> Result<PitFinal, String> {
+    let t0 = std::time::Instant::now();
+    let mut pj = pj.clone();
+    m.ke_project(&mut pj);
+    let mut k = Konteks::dari_pit(&pj)?;
+    k.kotak = true;
+    rakit(&pj, &k, desain::rancang::pakai(&k, &m.kandidat())?, t0)
+}
+
 /// Kemas hasil desain menjadi `PitFinal`: permukaan, garis potong topografi, volume, mesh.
 pub fn rakit(pj: &Value, k: &Konteks, mut hasil: desain::Hasil, t0: std::time::Instant) -> Result<PitFinal, String> {
     let isi = crate::proyek_pit::isi(pj);

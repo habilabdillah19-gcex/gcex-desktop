@@ -121,7 +121,7 @@ impl App {
     }
 
     /// satu pekerjaan *Buat pit* di utas latar (hasil diambil `cek_pit`)
-    fn pf_latar<A: Send + 'static>(&mut self, f: impl FnOnce(&A) -> Result<ps_core::pit_final::PitFinal, String> + Send + 'static, a: A) {
+    pub(super) fn pf_latar<A: Send + 'static>(&mut self, f: impl FnOnce(&A) -> Result<ps_core::pit_final::PitFinal, String> + Send + 'static, a: A) {
         let k = Arc::new(Mutex::new(None));
         let k2 = k.clone();
         std::thread::spawn(move || {

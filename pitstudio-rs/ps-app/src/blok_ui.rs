@@ -81,14 +81,11 @@ impl App {
         if let Some(a) = pj.get("jadwal_native").and_then(|v| serde_json::from_value(v.clone()).ok()) {
             self.bt.a = a;
         }
-        let s = &pj["sched"];
-        let ph = &s["phs"][s["ph"].as_u64().unwrap_or(0) as usize]["bnd"];
-        self.bt.bnd = ph.as_array().into_iter().flatten().filter_map(|q| Some([q[0].as_f64()?, q[1].as_f64()?])).collect();
     }
 
     /// batas fase & pengaturan jadwal ke project sebelum disimpan
     pub(super) fn bt_simpan(&self, pj: &mut serde_json::Value) {
-        if !self.bt.dari_pit && self.bt.bnd.is_empty() && self.jl.tugas.is_empty() {
+        if !self.bt.dari_pit && self.bt.bnd.is_empty() && self.jl.tugas.is_empty() && self.jl.fase.len() < 2 {
             return;
         }
         let mut a = self.bt.a.clone();
@@ -96,13 +93,8 @@ impl App {
             (a.tg, a.sq) = (j.cfg.tg.clone(), j.cfg.sq.clone());
         }
         pj["jadwal_native"] = serde_json::to_value(a).unwrap_or_default();
-        let bnd = if self.bt.bnd.is_empty() { json!(null) } else { json!(self.bt.bnd.iter().map(|q| [q[0], q[1], 0.0]).collect::<Vec<_>>()) };
         if !pj["sched"]["phs"].is_array() {
             pj["sched"] = json!({"v":1,"nid":1,"ph":0,"set":{},"phs":[{"nm":"Fase 1","off":0,"lock":false,"bnd":null,"base":null,"out":null,"tasks":[]}]});
-        }
-        let i = pj["sched"]["ph"].as_u64().unwrap_or(0) as usize;
-        if let Some(p) = pj["sched"]["phs"].get_mut(i) {
-            p["bnd"] = bnd;
         }
         self.jl_simpan(pj);
     }
@@ -209,6 +201,13 @@ impl App {
     /// kait uji `PITSTUDIO_BLOK="bench,strip,blok,az;auto|klik=s|b,s|b…;lap=1..4;unit;simpan=berkas"`: blok dari tapak pit, lalu jadwal
     /// (`klik`: blok teratas kolom itu; diawali `!` = Jalankan dulu sebelum klik berikutnya)
     pub(super) fn bt_kait(&mut self, v: &str) {
+        // sekali saja: pit yang dibuat ulang oleh kait ini tidak menjalankannya lagi
+        static SUDAH: std::sync::Once = std::sync::Once::new();
+        let mut kali_ini = false;
+        SUDAH.call_once(|| kali_ini = true);
+        if !kali_ini {
+            return;
+        }
         self.ps_buka = true;
         for a in v.split(';') {
             let (k, x) = a.split_once('=').unwrap_or((a, ""));
@@ -233,6 +232,19 @@ impl App {
                     }
                 }
                 "jalur" => self.jl_kait(x),
+                "fase" => {
+                    self.fs_lanjut();
+                    if x == "salin" {
+                        self.fs_salin();
+                    }
+                }
+                "ulang" => {
+                    self.jl_jalankan();
+                }
+                "muka" => {
+                    self.jl.muka_pakai = x == "2";
+                    self.mk_mulai();
+                }
                 "ekspor" => (1..=3).for_each(|n| self.jl_ekspor(n, Some(format!("{x}{n}").into()))),
                 "lap" => self.langkah = x.parse().unwrap_or(3),
                 "unit" => self.bt.unit_buka = true,

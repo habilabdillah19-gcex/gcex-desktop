@@ -502,7 +502,7 @@ impl<'a> Mesin<'a> {
         Some(f).filter(|f| !f.lv.is_empty())
     }
     /// `auRunOne(c)`: bench jadi (terdalam dulu), lantai, angka, RL mulai & batas pit final
-    fn au_run_one(&self, c: &mut Kandidat, nilai: bool) -> Result<(Vec<BenchK>, Vec<Lantai>, f64, Option<Fin>, Nilai), String> {
+    pub(super) fn au_run_one(&self, c: &mut Kandidat, nilai: bool) -> Result<(Vec<BenchK>, Vec<Lantai>, f64, Option<Fin>, Nilai), String> {
         self.cap_build();
         let base_p = self.base_p();
         let fin = self.batas_fin();

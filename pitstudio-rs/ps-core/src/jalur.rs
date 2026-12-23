@@ -358,6 +358,7 @@ pub struct Armada {
 /// kotak yang berubah dalam satu jam: (kotak, RL baru, indeks armada)
 pub type Ubah = Vec<(u32, f32, u8)>;
 
+#[derive(Clone)]
 pub struct Simulasi {
     pub g: Kisi,
     pub ts: Vec<Armada>,
