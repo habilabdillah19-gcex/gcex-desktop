@@ -47,7 +47,9 @@ pub struct Potongan {
 /// `cutPieces(s, force)` dasar (a7) → a15 → a21.
 pub fn cut_pieces(s: &Str, force: bool, lk: &Lingkungan) -> Potongan {
     let ada_topo = lk.topo_z.is_some();
-    if !(force || lk.potong) || !ada_topo {
+    // jalan luar (a15 `s.xr`) sengaja di atas / di bawah tanah: selalu utuh
+    let xr = matches!(s.t.as_str(), "xroad" | "xcut" | "xfill");
+    if xr || !(force || lk.potong) || !ada_topo {
         return Potongan { pcs: vec![s.pts.clone()], utuh: true };
     }
     let d = densify(&s.pts, 1.0);
@@ -354,6 +356,10 @@ pub fn xc_strings(s: &[Str], day: &[Str], lk: &Lingkungan) -> Vec<StrX> {
             }
             continue;
         }
+        if matches!(q.t.as_str(), "xroad" | "xcut" | "xfill") {
+            out.push(sx(&q.t, q.z, q.pts.clone(), false));
+            continue;
+        }
         let z = q.z;
         let ring = xc_ring(&q.pts);
         let whole = !cut
@@ -406,6 +412,9 @@ fn kode(t: &str) -> u32 {
         "road" => 3,
         "floor" => 4,
         "day" => 5,
+        "xroad" => 6,
+        "xcut" => 7,
+        "xfill" => 8,
         "old" => 9,
         _ => 9,
     }
@@ -418,6 +427,9 @@ fn nama_t(t: &str) -> &'static str {
         "floor" => "lantai",
         "day" => "potong_topo",
         "old" => "pit_lama",
+        "xroad" => "jalan_luar",
+        "xcut" => "crest_potong",
+        "xfill" => "kaki_timbunan",
         _ => "undefined",
     }
 }
@@ -429,6 +441,9 @@ fn lapis(t: &str) -> &'static str {
         "floor" => "LANTAI",
         "day" => "POTONG_TOPO",
         "old" => "PIT_LAMA",
+        "xroad" => "JALAN_LUAR",
+        "xcut" => "CREST_POTONG",
+        "xfill" => "KAKI_TIMBUNAN",
         _ => "PIT",
     }
 }
@@ -627,7 +642,7 @@ pub fn potong_topo_oleh_pit(topo: &crate::tin_pit::TinPit, foot: &[Vec<[f64; 2]>
 }
 
 /// Teks .dxf permukaan akhir (tombol `xsrf`, a7): 3DFACE lapis PIT (mesh pit terpotong topo = `pitMesh`) lalu
-/// TOPO (topo yang tampil, terpotong pit). Permukaan jalan luar (a15 `xrFaces`) belum diport.
+/// TOPO (topo yang tampil, terpotong pit). Permukaan jalan luar (a15 `xrFaces`) ditambahkan pemanggil (`PitFinal::teks_dxf_permukaan`).
 pub fn tulis_dxf_permukaan(pit: &crate::permukaan_pit::Potong, topo: &[&crate::permukaan_pit::Potong]) -> String {
     let mut d = dxf_head();
     let mut face = |ly: &str, s: &crate::permukaan_pit::Potong| {

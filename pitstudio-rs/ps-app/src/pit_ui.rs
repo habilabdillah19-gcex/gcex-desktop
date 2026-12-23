@@ -108,7 +108,7 @@ fn chrono_lokal() -> (i64, u32, u32) {
 impl App {
     /// Mulai "Buat pit" di thread latar.
     pub(super) fn buat_pit(&mut self) {
-        let Some(pj) = self.pit.clone() else { return };
+        let Some(pj) = self.pit_kini() else { return };
         if self.pf.jalan.is_some() {
             return;
         }
@@ -135,7 +135,7 @@ impl App {
 
     /// Edit pit → Push Back (`push`) / Shrinkage (a6 runResize) seluruh pit sejauh `d` m.
     pub(super) fn ubah_ukuran_pit(&mut self, push: bool, d: f64) {
-        let (Some(pj), Some(cur)) = (self.pit.clone(), self.pf.hasil.clone()) else { return };
+        let (Some(pj), Some(cur)) = (self.pit_kini(), self.pf.hasil.clone()) else { return };
         if self.pf.jalan.is_some() {
             return;
         }
@@ -185,7 +185,7 @@ impl App {
 
     /// Edit pit → bentuk ulang bench di bawah string terpilih yang digeser (a6 runEdit, tanpa jalan).
     pub(super) fn bentuk_ulang_pit(&mut self) {
-        let (Some(pj), Some(cur), Some(sel)) = (self.pit.clone(), self.pf.hasil.clone(), self.pf.be_sel) else { return };
+        let (Some(pj), Some(cur), Some(sel)) = (self.pit_kini(), self.pf.hasil.clone(), self.pf.be_sel) else { return };
         if self.pf.jalan.is_some() {
             return;
         }
@@ -220,7 +220,7 @@ impl App {
 
     /// Edit pit → Perdalam (a6 runDeepen): pit sekarang = pit lama, bench baru sampai RL `zt`.
     pub(super) fn perdalam_pit(&mut self, zt: f64) {
-        let (Some(pj), Some(cur)) = (self.pit.clone(), self.pf.hasil.clone()) else { return };
+        let (Some(pj), Some(cur)) = (self.pit_kini(), self.pf.hasil.clone()) else { return };
         if self.pf.jalan.is_some() {
             return;
         }
@@ -289,6 +289,7 @@ impl App {
                 self.pf.hasil = Some(Arc::new(p));
                 self.pilih = Pilih::PitFinal;
                 self.kotor = true;
+                self.hr_pit_baru();
             }
             Ok(p) => {
                 // kait uji: PITSTUDIO_PERDALAM=<RL> → perdalam otomatis setelah pit dibuat
@@ -297,6 +298,11 @@ impl App {
                 self.pf.hasil = Some(Arc::new(p));
                 self.pilih = Pilih::PitFinal;
                 self.kotor = true;
+                self.hr_pit_baru();
+                // kait uji: PITSTUDIO_HAULING="lurus;e,n" → Hauling Road dari ujung jalan pit (lihat hr_kait)
+                if let Ok(v) = std::env::var("PITSTUDIO_HAULING") {
+                    self.hr_kait(&v);
+                }
                 if let Some(dir) = self.pf.ekspor_tunda.take() {
                     self.ekspor_semua(&dir);
                 }
@@ -381,7 +387,7 @@ impl App {
     pub(super) fn hapus_pit(&mut self) {
         self.pf.hasil = None;
         self.pf.galat.clear();
-        self.kotor = true;
+        self.hr_pit_baru();
     }
 
     /// Tambahkan pit (permukaan, topografi terpotong) ke mesh; `true` bila topografi sudah digambar dari hasil pit.

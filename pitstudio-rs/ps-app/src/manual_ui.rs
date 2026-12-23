@@ -202,11 +202,11 @@ impl App {
 
     /// Jalankan satu perintah Edit Manual pada string yang sedang diedit; tipe string diwariskan dari asalnya.
     pub(super) fn man_op(&mut self, op: Op) -> bool {
-        let Some(pj) = self.pit.as_ref() else { return false };
+        let Some(pj) = self.pit_kini() else { return false };
         let nama = nama_op(&op);
         let ktm = self.pf.ktm.lock().map(|g| g.clone()).unwrap_or_default();
         let (s, sel, tol) = (&self.et.s, &self.man.pilih, self.man.tol);
-        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ps_core::pit_final::edit_manual(pj, s, sel, &op, tol, &ktm)))
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ps_core::pit_final::edit_manual(&pj, s, sel, &op, tol, &ktm)))
             .unwrap_or_else(|_| Err(t("galat internal saat mengedit string").into()));
         let h = match r {
             Ok(h) => h,
@@ -314,7 +314,7 @@ impl App {
     }
 
     pub(super) fn sapu(&mut self, titik: Vec<[f64; 2]>) {
-        let (Some(pj), Some(cur)) = (self.pit.clone(), self.pf.hasil.clone()) else { return };
+        let (Some(pj), Some(cur)) = (self.pit_kini(), self.pf.hasil.clone()) else { return };
         if self.pf.jalan.is_some() {
             return;
         }

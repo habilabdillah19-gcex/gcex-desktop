@@ -115,3 +115,42 @@ fn hauling_road_sama_dengan_html() {
     assert!(n_varian >= 15, "kunci hanya memuat {n_varian} varian");
     assert!(beda.is_empty(), "{} beda:\n{}", beda.len(), beda[..beda.len().min(40)].join("\n"));
 }
+
+#[test]
+fn ekspor_dengan_jalan_sama_dengan_html() {
+    let k = umum::json("hauling/keluaran_jalan.json");
+    let mut pj = umum::json("proyek/k.pit.json");
+    pj["rOn"] = Value::Bool(true);
+    let h = ps_core::pit_final::buat(&pj).unwrap();
+    let m = Masukan { tujuan: p2(&k["target"]), pola: Pola::Lurus, ..Default::default() };
+    let (v, b) = ps_core::pit_final::hauling(&pj, Some(&h), &m).unwrap();
+    h.pasang_jalan(Some(std::sync::Arc::new(v[b].clone())));
+    let hash = |t: &str| t.chars().fold(7u64, |a, c| (a * 31 + c as u64) % 1000000007);
+    for (nm, potong, tutup) in [("v11", true, true), ("v01", false, true), ("v10", true, false)] {
+        let s = h.teks_str(k["tgl"].as_str().unwrap(), potong, tutup);
+        let ks = k[nm]["str"].as_str().unwrap();
+        if let Some((i, (a, b))) = s.lines().zip(ks.lines()).enumerate().find(|(_, (a, b))| a != b) {
+            panic!("{nm} .str baris {i}: {a} vs {b}");
+        }
+        assert_eq!(s.len(), ks.len(), "{nm} panjang .str");
+        let d = h.teks_dxf(potong, tutup);
+        assert_eq!((d.len() as u64, hash(&d)), (k[nm]["dxf"][0].as_u64().unwrap(), k[nm]["dxf"][1].as_u64().unwrap()), "{nm} .dxf");
+    }
+    let d = h.teks_dxf_permukaan();
+    assert_eq!(d.matches("JALAN_LUAR").count() as u64, k["srf"][2].as_u64().unwrap(), "wajah jalan luar");
+    assert_eq!((d.len() as u64, hash(&d)), (k["srf"][0].as_u64().unwrap(), k["srf"][1].as_u64().unwrap()), ".dxf permukaan");
+}
+
+/// Hauling Road bebas tidak butuh desain pit (hanya topografi).
+#[test]
+fn tanpa_pit() {
+    let mut pj = umum::json("proyek/k.pit.json");
+    let n = pj["base"]["src"].as_array().unwrap().len() as f64;
+    let (x, y) = pj["base"]["src"].as_array().unwrap().iter().fold((0.0, 0.0), |a, p| (a.0 + f(&p[0]) / n, a.1 + f(&p[1]) / n));
+    pj.as_object_mut().unwrap().remove("base");
+    let mut m = Masukan { bebas: true, awal: Some([x - 480.0, y + 60.0]), tujuan: Some([x + 500.0, y + 40.0]), ..Default::default() };
+    let (v, b) = ps_core::pit_final::hauling(&pj, None, &m).unwrap();
+    assert!(v[b].l > 980.0 && v[b].capai && v[b].gmax <= 0.1 + 1e-9);
+    m.bebas = false;
+    assert!(ps_core::pit_final::hauling(&pj, None, &m).unwrap_err().contains("Belum ada desain pit"));
+}

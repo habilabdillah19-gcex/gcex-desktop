@@ -384,7 +384,7 @@ impl App {
     }
 
     pub(super) fn et_perbarui(&mut self) {
-        let Some(pj) = self.pit.clone() else { return };
+        let Some(pj) = self.pit_kini() else { return };
         if self.pf.jalan.is_some() {
             return;
         }

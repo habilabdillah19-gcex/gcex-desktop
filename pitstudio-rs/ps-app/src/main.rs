@@ -25,6 +25,7 @@ mod render3d;
 mod sayatan_ui;
 mod tema;
 mod teras_ui;
+mod hauling_ui;
 mod trim_ui;
 
 use eframe::egui::{self, Color32, Frame, Margin, RichText, Stroke, Vec2};
@@ -270,6 +271,7 @@ struct App {
     muat: Option<impor::Muat>,
     /// antrean impor (kait uji `PITSTUDIO_IMPOR="topo:a.str;desain:b.str;bm:c.mdl"`)
     antre: Vec<(impor::Jenis, std::path::PathBuf)>,
+    buat_tunda: bool,
     garis_warna: Arc<Vec<f32>>,
     /// Hitung cadangan (tahap 5): masukan siap (TIN dibangun sekali per proyek), aturan pilihan, ringkasan hasil.
     siap: Option<ps_core::cadangan::Siap>,
@@ -285,6 +287,7 @@ struct App {
     demo: demo_ui::Demo,
     ter: teras_ui::TerUi,
     trim: trim_ui::TrimUi,
+    hr: hauling_ui::HrUi,
     et: edtitik_ui::EtUi,
     man: manual_ui::ManUi,
     dig: digit_ui::DigUi,
@@ -365,6 +368,7 @@ impl App {
             gen_jadwal: 0,
             lapisan: Vec::new(),
             muat: None,
+            buat_tunda: false,
             antre: std::env::var("PITSTUDIO_IMPOR")
                 .unwrap_or_default()
                 .split(';')
@@ -393,6 +397,7 @@ impl App {
             demo: Default::default(),
             ter: Default::default(),
             trim: Default::default(),
+            hr: Default::default(),
             et: Default::default(),
             man: Default::default(),
             dig: Default::default(),
@@ -482,7 +487,12 @@ impl App {
         a.simpan_tunda = std::env::var("PITSTUDIO_SIMPAN").ok().map(Into::into);
         // kait uji: PITSTUDIO_BUAT=1 → "Buat pit" langsung setelah project dibuka
         if std::env::var("PITSTUDIO_BUAT").is_ok_and(|v| v == "1") && a.pit.is_some() {
-            a.buat_pit();
+            // bersama PITSTUDIO_IMPOR: menunggu impor selesai
+            if a.antre.is_empty() {
+                a.buat_pit();
+            } else {
+                a.buat_tunda = true;
+            }
         }
         a
     }
@@ -694,6 +704,12 @@ impl App {
         }
     }
 
+    /// Project yang terbuka dengan lapisan topografi yang tampil sekarang: topografi yang baru diimpor ikut dipakai
+    /// *Buat pit* / Edit pit tanpa harus menyimpan project dulu.
+    fn pit_kini(&self) -> Option<serde_json::Value> {
+        self.pit.is_some().then(|| self.susun_pit())
+    }
+
     /// Isi `.pit.json` keadaan sekarang (= isi tombol Simpan; dipakai juga cadangan otomatis).
     fn susun_pit(&self) -> serde_json::Value {
         let topo: Vec<ps_core::proyek_pit::Simpan> = self
@@ -808,6 +824,10 @@ impl App {
         {
             self.simpan_pit(Some(p));
         }
+        if self.buat_tunda && self.muat.is_none() && self.antre.is_empty() {
+            self.buat_tunda = false;
+            self.buat_pit();
+        }
         if self.muat.is_none()
             && let Some((j, p)) = self.antre.pop()
         {
@@ -903,6 +923,11 @@ impl App {
         {
             ps_core::tambah_permukaan(&mut mesh, tin, &self.proyek.pusat());
         }
+        if self.hr.permukaan
+            && let Some(s) = self.hr.pakai().and_then(|j| j.surf.as_ref())
+        {
+            hauling_ui::mesh_jalan(&mut mesh, s, &self.proyek.pusat());
+        }
         self.mesh_shell(&mut mesh, &self.proyek.pusat());
         self.mesh_catchment(&mut mesh, &self.proyek.pusat());
         self.mesh_rainbow(&mut mesh, &self.proyek.pusat());
@@ -923,6 +948,14 @@ impl App {
         self.garis = Arc::new(if self.lapis_garis { self.mesh.garis.iter().flatten().copied().collect() } else { Vec::new() });
         let mut gw = impor::vertex_garis(&self.lapisan, self.proyek.pusat());
         self.garis_pit(&mut gw, self.proyek.pusat());
+        let o = self.proyek.pusat();
+        for s in self.hr.pakai().iter().flat_map(|j| &j.s) {
+            let c = ps_core::hex(match s.0 { "xroad" => 0xd9480f, "xcut" => 0x862e9c, _ => 0xa0522d });
+            for q in s.2.windows(2).flatten() {
+                gw.extend_from_slice(&[(q[0] - o[0]) as f32, (q[1] - o[1]) as f32, (q[2] - o[2] + 0.1) as f32]);
+                gw.extend_from_slice(&c);
+            }
+        }
         self.garis_warna = Arc::new(gw);
         self.versi += 1;
         self.kotor = false;
@@ -1024,6 +1057,10 @@ impl App {
                 if ui.add_enabled(self.pit.is_some(), egui::Button::new(t("⛰ Geoteknik per bench / RL…"))).clicked() {
                     ui.close();
                     self.gt.buka = true;
+                }
+                if ui.button(t("Hauling Road…")).clicked() {
+                    ui.close();
+                    self.hr_buka();
                 }
                 if ui.button(t("✂ Trim topografi…")).clicked() {
                     ui.close();
@@ -1864,7 +1901,11 @@ impl App {
             let (a, b) = (a.truncate() / a.w, b.truncate() / b.w);
             let arah = (b - a).normalize();
             let hit = raycast(&self.mesh, a, arah);
-            if self.dig.aktif.is_some() {
+            if self.hr.ambil.is_some() {
+                if let Some(p) = self.dig_titik(a, arah, hit.map(|h| h.1)) {
+                    self.hr_klik([p[0], p[1]]);
+                }
+            } else if self.dig.aktif.is_some() {
                 if let Some(p) = self.dig_titik(a, arah, hit.map(|h| h.1)) {
                     self.dig_klik(p, resp.double_clicked(), ui.input(|i| i.modifiers.shift));
                 }
@@ -1913,6 +1954,7 @@ impl App {
         self.dig_overlay_3d(ui, rect, vp);
         self.et_overlay_3d(ui, rect, vp);
         self.man_overlay(ui, rect, vp);
+        self.hr_overlay(ui, rect, vp);
         self.kartu_info(ui, rect);
     }
 
@@ -2751,6 +2793,7 @@ impl eframe::App for App {
         self.tick_demo(&ctx);
         self.jendela_teras(&ctx);
         self.jendela_trim(&ctx);
+        self.jendela_hauling(&ctx);
         self.dig_kunci(&ctx);
         self.et_kunci(&ctx);
         self.jendela_cadangan(&ctx);

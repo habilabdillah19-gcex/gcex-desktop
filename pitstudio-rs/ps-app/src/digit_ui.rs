@@ -56,7 +56,7 @@ const PRM: [(&str, &str, &str, f64); 9] = [
 ];
 
 impl App {
-    fn prm_f(&self, k: &str) -> Option<f64> {
+    pub(super) fn prm_f(&self, k: &str) -> Option<f64> {
         let v = self.pit.as_ref()?.get("prm")?.get(k)?;
         v.as_f64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))
     }
@@ -128,8 +128,8 @@ impl App {
     }
 
     pub(super) fn idx_topo(&self) -> Vec<ps_core::digit::IdxTopo> {
-        let Some(pj) = &self.pit else { return Vec::new() };
-        ps_core::proyek_pit::isi(pj).topo.iter().filter(|t| t.tampil).map(|t| ps_core::digit::IdxTopo::baru(&t.l)).collect()
+        let Some(pj) = self.pit_kini() else { return Vec::new() };
+        ps_core::proyek_pit::isi(&pj).topo.iter().filter(|t| t.tampil).map(|t| ps_core::digit::IdxTopo::baru(&t.l)).collect()
     }
 
     pub(super) fn dig_mulai(&mut self, kind: &'static str) {

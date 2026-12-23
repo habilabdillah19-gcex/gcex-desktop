@@ -402,8 +402,8 @@ struct Sb {
 }
 
 /// Mesin Hauling Road untuk satu project + pit acuan.
-pub struct Hauling<'a, 'b> {
-    pub m: &'a Mesin<'b>,
+pub(crate) struct Hauling<'a, 'b> {
+    pub(crate) m: &'a Mesin<'b>,
     pub r: Option<Acuan<'a>>,
     /// tapak desain pit yang tidak boleh dilewati (`xrPitF`): (nama, tapak, tapak pit acuan ini?)
     pub pit: Vec<(String, &'a [Vec<P2>], bool)>,

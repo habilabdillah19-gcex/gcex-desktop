@@ -25,6 +25,8 @@ pub struct PitFinal {
     pub prm: [f64; 4],
     pub nama: String,
     pub ms: u128,
+    /// Hauling Road yang dipakai (a15 `XR.res`): ikut di string & permukaan ekspor
+    pub luar: std::sync::RwLock<Option<std::sync::Arc<crate::hauling::Jalan>>>,
 }
 
 impl PitFinal {
@@ -41,6 +43,15 @@ impl PitFinal {
         t
     }
 
+    pub fn jalan_luar(&self) -> Option<std::sync::Arc<crate::hauling::Jalan>> {
+        self.luar.read().ok()?.clone()
+    }
+    pub fn pasang_jalan(&self, j: Option<std::sync::Arc<crate::hauling::Jalan>>) {
+        if let Ok(mut g) = self.luar.write() {
+            *g = j;
+        }
+    }
+
     pub fn topo_z(&self, e: f64, n: f64) -> f64 {
         let g: Vec<&Grid> = self.topo_g.iter().collect();
         tin_pit::topo_z(&g, e, n)
@@ -51,7 +62,11 @@ impl PitFinal {
     /// string ekspor (`xcStrings`) sesuai opsi "Potong string di topografi" / "Tutup string"
     pub fn string_ekspor(&self, potong: bool, tutup: bool) -> Vec<ekspor_pit::StrX> {
         let tz = |e: f64, n: f64| self.topo_z(e, n);
-        ekspor_pit::xc_strings(&self.hasil.s, &self.day, &self.lk(&tz, potong, tutup))
+        let mut s = self.hasil.s.clone();
+        if let Some(j) = self.jalan_luar() {
+            s.extend(j.s.iter().map(|q| Str { t: q.0.into(), z: q.1, pts: q.2.clone() }));
+        }
+        ekspor_pit::xc_strings(&s, &self.day, &self.lk(&tz, potong, tutup))
     }
     pub fn teks_str(&self, tgl: &str, potong: bool, tutup: bool) -> String {
         ekspor_pit::tulis_str(&ekspor_pit::pj_name(&self.nama, false), tgl, &self.string_ekspor(potong, tutup))
@@ -61,7 +76,14 @@ impl PitFinal {
     }
     pub fn teks_dxf_permukaan(&self) -> String {
         let t: Vec<&Potong> = self.mesh_topo.iter().collect();
-        ekspor_pit::tulis_dxf_permukaan(&self.mesh_pit, &t)
+        let mut d = ekspor_pit::tulis_dxf_permukaan(&self.mesh_pit, &t);
+        if let Some(s) = self.jalan_luar().as_ref().and_then(|j| j.surf.as_ref()) {
+            let akhir = "0\nENDSEC\n0\nEOF\n";
+            d.truncate(d.len() - akhir.len());
+            d += &crate::hauling::dxf_wajah(s);
+            d += akhir;
+        }
+        d
     }
     pub fn teks_csv(&self) -> String {
         let [h, a, b, n] = self.prm;
@@ -132,7 +154,7 @@ pub fn buat_ter(pj: &Value, ter: Option<desain::teras::Teras>) -> Result<PitFina
     let mesh_pit = permukaan_pit::potong_topo(&surf.tin, ada_topo, &tz);
     let mesh_topo = topo_t.iter().map(|t| ekspor_pit::potong_topo_oleh_pit(t, &hasil.foot, &surf.g)).collect();
     let prm = [h, k.num("pA"), k.num("pB"), k.num("pN")];
-    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis() })
+    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis(), luar: Default::default() })
 }
 
 /// Edit pit → Perdalam: pit lama (string `l`, mis. hasil Buat pit) diperdalam sampai RL `zt`; hasil dikemas seperti Buat pit
@@ -147,7 +169,13 @@ pub fn perdalam(pj: &Value, l: &[Vec<[f64; 3]>], zt: f64) -> Result<(PitFinal, c
 /// diklik sendiri); tapaknya tidak dilewati bila `u.hindari`.
 pub fn hauling(pj: &Value, pit: Option<&PitFinal>, u: &crate::hauling::Masukan) -> Result<(Vec<crate::hauling::Jalan>, usize), String> {
     use crate::hauling::{Acuan, Hauling, titik_awal};
-    let k = Konteks::dari_pit(pj)?;
+    // jalan bebas tidak butuh bentuk awal: bentuk pengganti hanya untuk memuat topografi & parameter
+    let mut ganti = Value::Null;
+    if !pj["base"].is_object() {
+        ganti = pj.clone();
+        ganti["base"] = serde_json::json!({"kind": "poly", "mode": "bot", "z": 0, "src": [[0, 0, 0], [1, 0, 0], [0, 1, 0]]});
+    }
+    let k = Konteks::dari_pit(if ganti.is_null() { pj } else { &ganti })?;
     let op = Opsi::default();
     let m = desain::bangkit::Mesin::new(&k, &op);
     let tz = |e: f64, n: f64| m.topo_z(e, n);
@@ -192,7 +220,7 @@ pub fn dari_string(pj: &Value, s: &[(String, Vec<[f64; 3]>)]) -> Result<PitFinal
         q.t = t.clone();
         q.pts = pts.clone();
     }
-    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis() })
+    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis(), luar: Default::default() })
 }
 
 /// Edit pit → bentuk ulang bench di bawah string `sel` yang digeser `d` m (a6 runEdit) → PitFinal baru.
@@ -318,5 +346,5 @@ fn dari_edit(pj: &Value, e: crate::desain::edit::HasilEdit, t0: std::time::Insta
         jalan: Vec::new(),
     };
     let prm = [h, k.num("pA"), k.num("pB"), k.num("pN")];
-    Ok((PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis() }, e))
+    Ok((PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis(), luar: Default::default() }, e))
 }

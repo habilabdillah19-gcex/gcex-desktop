@@ -483,7 +483,7 @@ impl App {
     /// a99c `pshDesign` cara Push Back / Perdalam: pit sekarang diperdalam (sump = jejak shell) lalu di-push back di zona dinding
     /// shell yang belum tergali (jarak persentil terbaik menurut nilai). Thread latar; hasil menggantikan pit (Batalkan edit tersedia).
     fn desain_push_shell(&mut self, cells: Vec<usize>) {
-        let (Some(pj), Some(cur), Some(h)) = (self.pit.clone(), self.pf.hasil.clone(), self.psh.hasil.as_ref()) else { return };
+        let (Some(pj), Some(cur), Some(h)) = (self.pit_kini(), self.pf.hasil.clone(), self.psh.hasil.as_ref()) else { return };
         if self.pf.jalan.is_some() {
             return;
         }

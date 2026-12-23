@@ -754,3 +754,78 @@ titik, lalu garis	points, then lines	puntos, luego líneas	titik, tuluy garis
 ✎ Edit titik	✎ Edit points	✎ Editar puntos	✎ Edit titik
 ✎ Gambar poligon	✎ Draw polygon	✎ Dibujar polígono	✎ Gambar poligon
 ✓ {} · {} string	✓ {} · {} strings	✓ {} · {} líneas	✓ {} · {} string
+Hauling Road…	Hauling Road…	Camino de acarreo…	Jalan angkut…
+Hauling Road	Hauling Road	Camino de acarreo	Jalan angkut
+Buat Hauling Road	Build Hauling Road	Crear camino de acarreo	Jieun jalan angkut
+Titik awal	Start point	Punto inicial	Titik awal
+Titik tujuan	Destination point	Punto de destino	Titik tujuan
+Titik belok	Bend point	Punto de giro	Titik péngkol
+ujung jalan pit	end of pit ramp	fin de rampa del pit	tungtung jalan pit
+klik sendiri	click manually	clic manual	klik sorangan
+Klik titik awal	Click start point	Clic punto inicial	Klik titik awal
+Klik titik tujuan	Click destination	Clic punto de destino	Klik titik tujuan
+Klik titik belok	Click bend points	Clic puntos de giro	Klik titik péngkol
+RL awal	Start RL	RL inicial	RL awal
+RL akhir	End RL	RL final	RL ahir
+tanah	ground	terreno	taneuh
+otomatis	automatic	automático	otomatis
+Tujuan otomatis (titik topografi terendah di sekitar pit), lalu Hauling Road langsung dibuat	Automatic destination (lowest topography point around the pit), then the Hauling Road is built right away	Destino automático (punto topográfico más bajo alrededor del pit) y el camino se crea de inmediato	Tujuan otomatis (titik topografi panghandapna di sabudeureun pit), terus jalan angkut langsung dijieun
+Grade jalan (%)	Road grade (%)	Pendiente del camino (%)	Grade jalan (%)
+Lebar (m)	Width (m)	Ancho (m)	Lébar (m)
+Grade di tikungan (%)	Grade in curves (%)	Pendiente en curvas (%)	Grade di péngkolan (%)
+Pelebaran tikungan (m)	Curve widening (m)	Sobreancho en curvas (m)	Ngalébaran péngkolan (m)
+Lereng potong (°)	Cut slope (°)	Talud de corte (°)	Lamping potong (°)
+Lereng timbunan (°)	Fill slope (°)	Talud de relleno (°)	Lamping urugan (°)
+Alinyemen	Alignment	Alineamiento	Alinyemen
+Lurus	Straight	Recto	Lempeng
+Berkelok	Winding	Sinuoso	Ngulibek
+Zigzag	Zigzag	Zigzag	Zigzag
+Spiral	Spiral	Espiral	Spiral
+Garis lurus awal → tujuan, atau lewat titik belok yang Anda klik.	Straight line start → destination, or through the bend points you click.	Línea recta inicio → destino, o por los puntos de giro que marque.	Garis lempeng awal → tujuan, atawa ngaliwatan titik péngkol nu diklik.
+Mengikuti topografi (menghindari tanah curam); 3 varian: terpendek ↔ potong-timbun kecil.	Follows the topography (avoids steep ground); 3 variants: shortest ↔ small cut and fill.	Sigue la topografía (evita terreno empinado); 3 variantes: más corto ↔ poco corte y relleno.	Nuturkeun topografi (nyingkahan taneuh nyuruntul); 3 varian: pangpondokna ↔ potong-urug leutik.
+Lintasan lurus sejajar kontur disambung tikungan balik; jumlah tikungan dari beda tinggi ÷ grade.	Straight legs parallel to the contours joined by switchbacks; number of curves from height difference ÷ grade.	Tramos rectos paralelos a las curvas de nivel unidos por curvas de retorno; su número resulta del desnivel ÷ pendiente.	Lintasan lempeng sajajar kontur disambung péngkolan balik; jumlahna tina béda luhur ÷ grade.
+Mengitari titik tujuan (puncak bukit / timbunan) sambil naik atau turun.	Circles the destination (hilltop / dump) while climbing or descending.	Rodea el destino (cima / botadero) subiendo o bajando.	Ngurilingan titik tujuan (puncak pasir / urugan) bari naék atawa turun.
+Jari-jari tikungan (m)	Curve radius (m)	Radio de curva (m)	Radius péngkolan (m)
+Lintasan maks (m)	Max leg (m)	Tramo máx. (m)	Lintasan maks (m)
+Hapus semua	Delete all	Borrar todo	Hapus kabéh
+Pindah	Move	Mover	Pindah
+Jangan lewati desain pit	Do not cross the pit design	No cruzar el diseño del pit	Ulah ngaliwatan désain pit
+Tepi jalan dan lereng potong / timbun tidak boleh masuk tapak pit	Road edges and cut / fill slopes may not enter the pit footprint	Los bordes del camino y los taludes no pueden entrar en la huella del pit	Sisi jalan jeung lamping potong / urug teu meunang asup tapak pit
+Tampilkan permukaan	Show surface	Mostrar superficie	Témbongkeun beungeut
+Klik di peta 3D · klik tombol lagi / Esc = batal	Click in the 3D view · click the button again / Esc = cancel	Clic en la vista 3D · clic en el botón de nuevo / Esc = cancelar	Klik di peta 3D · klik tombol deui / Esc = bolay
+Titik awal belum dipilih.	Start point not selected yet.	Punto inicial aún no elegido.	Titik awal can dipilih.
+Pemilihan titik dibatalkan.	Point selection cancelled.	Selección de punto cancelada.	Milih titik dibolaykeun.
+Varian	Variant	Variante	Varian
+Panjang (m)	Length (m)	Longitud (m)	Panjang (m)
+Potong (m³)	Cut (m³)	Corte (m³)	Potong (m³)
+Timbun (m³)	Fill (m³)	Relleno (m³)	Urug (m³)
+Timbun maks (m)	Max fill (m)	Relleno máx. (m)	Urug maks (m)
+dipakai	in use	en uso	dipaké
+Pakai	Use	Usar	Paké
+Terpendek	Shortest	Más corto	Pangpondokna
+Seimbang	Balanced	Equilibrado	Saimbang
+Potong-timbun kecil	Small cut and fill	Poco corte y relleno	Potong-urug leutik
+Belok kanan dulu	Right turn first	Primero a la derecha	Méngkol katuhu heula
+Belok kiri dulu	Left turn first	Primero a la izquierda	Méngkol kénca heula
+Berlawanan jarum jam	Counter-clockwise	Antihorario	Ngalawan jarum jam
+Searah jarum jam	Clockwise	Horario	Saarah jarum jam
+★ = potong + timbun terkecil yang mencapai RL tujuan, panjang ≤ 1,3 × varian terpendek.	★ = smallest cut + fill that reaches the destination RL, length ≤ 1.3 × the shortest variant.	★ = menor corte + relleno que alcanza el RL de destino, longitud ≤ 1,3 × la variante más corta.	★ = potong + urug pangleutikna nu nepi ka RL tujuan, panjang ≤ 1,3 × varian pangpondokna.
+RL {} → {} · grade maks {}% (batas {}%) · lebar {} m	RL {} → {} · max grade {}% (limit {}%) · width {} m	RL {} → {} · pendiente máx. {}% (límite {}%) · ancho {} m	RL {} → {} · grade maks {}% (wates {}%) · lébar {} m
+Potong maks {} m ({} berm) · timbun maks {} m · panjang minimum {} m	Max cut {} m ({} berms) · max fill {} m · minimum length {} m	Corte máx. {} m ({} bermas) · relleno máx. {} m · longitud mínima {} m	Potong maks {} m ({} berm) · urug maks {} m · panjang minimum {} m
+Tikungan {} m pada grade ≤ {}% · pelebaran maks {} m	Curves {} m at grade ≤ {}% · max widening {} m	Curvas {} m con pendiente ≤ {}% · sobreancho máx. {} m	Péngkolan {} m dina grade ≤ {}% · ngalébaran maks {} m
+⚠ RL tujuan tidak tercapai: ujung jalan {} m dari RL tujuan. Jauhkan titik, naikkan grade, atau pakai pola Berkelok / Zigzag.	⚠ Destination RL not reached: road end is {} m off the destination RL. Move the points apart, raise the grade, or use Winding / Zigzag.	⚠ RL de destino no alcanzado: el final queda a {} m del RL de destino. Aleje los puntos, aumente la pendiente o use Sinuoso / Zigzag.	⚠ RL tujuan teu kahontal: tungtung jalan {} m ti RL tujuan. Jauhkeun titikna, tambahan grade, atawa paké Ngulibek / Zigzag.
+Hauling Road: {} m · kemiringan maks {}% · potong {} m³ · timbun {} m³	Hauling Road: {} m · max grade {}% · cut {} m³ · fill {} m³	Camino de acarreo: {} m · pendiente máx. {}% · corte {} m³ · relleno {} m³	Jalan angkut: {} m · grade maks {}% · potong {} m³ · urug {} m³
+Hauling Road · {} m · maks {}%	Hauling Road · {} m · max {}%	Camino · {} m · máx. {}%	Jalan angkut · {} m · maks {}%
+✓ {} dipilih (E {}, N {}). Tekan Buat Hauling Road.	✓ {} selected (E {}, N {}). Press Build Hauling Road.	✓ {} elegido (E {}, N {}). Pulse Crear camino de acarreo.	✓ {} dipilih (E {}, N {}). Pencét Jieun jalan angkut.
+awal RL {}	start RL {}	inicio RL {}	awal RL {}
+Belok {}	Bend {}	Giro {}	Péngkol {}
+Awal Hauling Road	Hauling Road start	Inicio del camino	Awal jalan angkut
+Tujuan Hauling Road	Hauling Road destination	Destino del camino	Tujuan jalan angkut
+tujuan otomatis (terendah)	automatic destination (lowest)	destino automático (más bajo)	tujuan otomatis (panghandapna)
+galat internal saat menghitung Hauling Road	internal error while computing the Hauling Road	error interno al calcular el camino de acarreo	galat internal waktu ngitung jalan angkut
+.dxf permukaan	.dxf surface	.dxf superficie	.dxf beungeut
+Klik titik awal dulu (Titik awal: klik sendiri).	Click a start point first (Start point: click manually).	Marque primero el punto inicial (Punto inicial: clic manual).	Klik titik awal heula (Titik awal: klik sorangan).
+Titik awal di luar data topografi.	Start point is outside the topography.	El punto inicial está fuera de la topografía.	Titik awal di luar data topografi.
+Titik belok di luar data topografi.	Bend point is outside the topography.	Un punto de giro está fuera de la topografía.	Titik péngkol di luar data topografi.
+Tidak ada jalur dari titik awal ke titik tujuan.	No path from the start to the destination.	No hay ruta del inicio al destino.	Euweuh jalur ti titik awal ka titik tujuan.
+Titik tujuan di luar data topografi atau di dalam tapak pit.	Destination is outside the topography or inside the pit footprint.	El destino está fuera de la topografía o dentro de la huella del pit.	Titik tujuan di luar data topografi atawa di jero tapak pit.
