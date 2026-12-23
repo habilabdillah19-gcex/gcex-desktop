@@ -420,15 +420,15 @@ impl<'a> Mesin<'a> {
         let zs = f64::max(if o.zmin.is_finite() { o.zmin } else { -1e9 }, hi[2] - 2.0 * h);
         let Some(r) = self.ring_for(&ts.c, pl.entry) else { return Ok(None) };
         let per = r.c[r.c.len() - 1];
-        let o2 = OpsiBs { zmin: zs, ..*o };
         struct Uji {
             sx: f64,
             dir: f64,
             e: f64,
             pt: P2,
         }
-        let uji = |sx: f64, dir: f64| -> Result<Uji, String> {
-            let a = ring_at(&r.r, &r.c, r.s + sx).0;
+        let (s_awal, snap) = (r.s, (r.r.clone(), r.c.clone()));
+        let uji = |m: &Mesin, ts: &AwalTopo, o2: &OpsiBs, sx: f64, dir: f64| -> Result<Uji, String> {
+            let a = ring_at(&snap.0, &snap.1, s_awal + sx).0;
             let mut rm = rm0.clone();
             rm.pt = Some(a);
             rm.p0 = Some(a);
@@ -438,7 +438,7 @@ impl<'a> Mesin<'a> {
             rm.dir = dir;
             rm.act = false;
             rm.first = Some(true);
-            let d = self.gen_mode(ts, vec![rm], &o2, mode)?;
+            let d = m.gen_mode(ts, vec![rm], o2, mode)?;
             let mut best = 1e9f64;
             for rd in d.b.iter().flat_map(|b| &b.roads) {
                 if rd.fin || rd.out.len() != rd.inn.len() {
@@ -454,34 +454,58 @@ impl<'a> Mesin<'a> {
             Ok(Uji { sx, dir, e: best + if adopsi { 0.0 } else { 200.0 } + if miss { 50.0 } else { 0.0 }, pt: a })
         };
         let step = f64::max(20.0, f64::min(40.0, per / 24.0));
-        let mut res = Vec::new();
+        // geometri kerja memakai Rc (tidak bisa pindah utas): tiap utas membuat mesin & batas pit finalnya sendiri
+        let semua = |q: &[(f64, f64)]| -> Result<Vec<Uji>, String> {
+            const UTAS: usize = 2;
+            let mut h: Vec<(usize, Result<Uji, String>)> = std::thread::scope(|t| {
+                let uji = &uji;
+                let j: Vec<_> = (0..UTAS)
+                    .map(|w| {
+                        let (k, op) = (self.k, self.op);
+                        t.spawn(move || {
+                            let m = Mesin::new(k, op);
+                            m.cap_build();
+                            let fin = m.batas_fin();
+                            let ts = m.topo_start();
+                            let jp = jepit(&m, fin.as_ref());
+                            let o2 = OpsiBs { zref: k.base.z, zmax: f64::NAN, zmin: zs, clamp: jp.as_deref(), inward: false, no_k: false, fin: fin.as_ref(), proj: Some(&ts.proj) };
+                            q.iter().enumerate().skip(w).step_by(UTAS).map(|(i, (sx, dir))| (i, uji(&m, &ts, &o2, *sx, *dir))).collect::<Vec<_>>()
+                        })
+                    })
+                    .collect();
+                j.into_iter().flat_map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).collect()
+            });
+            h.sort_by_key(|x| x.0);
+            h.into_iter().map(|x| x.1).collect()
+        };
+        let mut q = Vec::new();
         let mut sx = 0.0;
         while sx < per {
-            for dir in [1.0, -1.0] {
-                res.push(uji(sx, dir)?);
-            }
+            q.extend([(sx, 1.0), (sx, -1.0)]);
             sx += step;
         }
+        let mut res = semua(&q)?;
         res.sort_by(|a, b| a.e.total_cmp(&b.e));
         let (s0, d0) = (res[0].sx, res[0].dir);
-        for k in [-3.0, -2.0, -1.0, 1.0, 2.0, 3.0] {
-            res.push(uji(s0 + (k * step) / 4.0, d0)?);
-        }
+        res.extend(semua(&[-3.0, -2.0, -1.0, 1.0, 2.0, 3.0].map(|k: f64| (s0 + (k * step) / 4.0, d0)))?);
         res.sort_by(|a, b| a.e.total_cmp(&b.e));
         let b = &res[0];
         Ok(Some(Masuk { pt: b.pt, dir: b.dir, e: b.e, hi: hi[2], dicoba: res.len() }))
+    }
+    /// `finClamp()`: batas pit final (staging), None bila tidak ada
+    fn batas_fin(&self) -> Option<Fin> {
+        if !self.k.stage || self.k.fin_l.is_empty() {
+            return None;
+        }
+        let mut f = Fin::dari_l(self, &self.k.fin_l);
+        f.pasang_sektor(self, self.k.snap, &self.k.base.src);
+        Some(f).filter(|f| !f.lv.is_empty())
     }
     /// `auRunOne(c)`: bench jadi (terdalam dulu), lantai, angka, RL mulai & batas pit final
     fn au_run_one(&self, c: &mut Kandidat, nilai: bool) -> Result<(Vec<BenchK>, Vec<Lantai>, f64, Option<Fin>, Nilai), String> {
         self.cap_build();
         let base_p = self.base_p();
-        let fin = (self.k.stage && !self.k.fin_l.is_empty())
-            .then(|| {
-                let mut f = Fin::dari_l(self, &self.k.fin_l);
-                f.pasang_sektor(self, self.k.snap, &self.k.base.src);
-                f
-            })
-            .filter(|f| !f.lv.is_empty());
+        let fin = self.batas_fin();
         let ts = self.topo_start();
         let zt = self.a_bot();
         let jp = jepit(self, fin.as_ref());
@@ -596,6 +620,9 @@ pub fn jalankan(k: &Konteks, p: &Pilihan, utas: usize, maju: &AtomicUsize, batal
     let k = siap(k)?;
     let c = kandidat(&k, p);
     let op = Opsi::default();
+    // kandidat yang mencari pintu masuk jauh lebih lama: dimulai paling awal
+    let mut giliran: Vec<usize> = (0..c.len()).collect();
+    giliran.sort_by_key(|&i| !c[i].ke_final);
     let urut = AtomicUsize::new(0);
     let mut hasil: Vec<(usize, Baris)> = std::thread::scope(|t| {
         let h: Vec<_> = (0..utas.max(1))
@@ -603,8 +630,7 @@ pub fn jalankan(k: &Konteks, p: &Pilihan, utas: usize, maju: &AtomicUsize, batal
                 t.spawn(|| {
                     let mut o = Vec::new();
                     loop {
-                        let i = urut.fetch_add(1, Ordering::Relaxed);
-                        let Some(q) = c.get(i).filter(|_| !batal.load(Ordering::Relaxed)) else { return o };
+                        let Some((i, q)) = giliran.get(urut.fetch_add(1, Ordering::Relaxed)).map(|&i| (i, &c[i])).filter(|_| !batal.load(Ordering::Relaxed)) else { return o };
                         let mut q = q.clone();
                         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                             let r = Mesin::new(&k, &op).au_run_one(&mut q, true).map(|x| x.4);

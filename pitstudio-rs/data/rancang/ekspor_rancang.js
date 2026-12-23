@@ -15,10 +15,12 @@ const SK={
  lurus_pl:{base:B(240,PL,{zBot:310}),free:1},
  lurus_tarik:{base:B(240,PL,{zBot:320,rs:[500900,9100552],rv:[-1,-0.2]}),free:1},
  stg:{stage:1},
+ // sepanjang jalan pit final: searchFinEntry (pintu masuk menuju ujung atas jalan final) benar-benar dijalankan
+ stg_fin:{stage:1,sb:[[500760,9100450],[500980,9100480],[500960,9100610],[500740,9100580]],sz:250},
 };
 (async()=>{const [html,kp,sp,out]=process.argv.slice(2);const b=await chromium.launch(),R=process.env.ONLY&&fs.existsSync(out)?JSON.parse(zlib.gunzipSync(fs.readFileSync(out))):{},Q=Object.keys(SK).filter(n=>!process.env.ONLY||process.env.ONLY.split(',').includes(n));
  const satu=async nm=>{const sk=SK[nm],p=await b.newPage({viewport:{width:1200,height:700}});const dlg=[];p.on('dialog',d=>{dlg.push(d.message().slice(0,200));d.accept();});p.on('pageerror',e=>dlg.push('PAGEERR '+e.message));
-  const j=JSON.parse(fs.readFileSync(sk.stage?sp:kp,'utf8'));j.rOn=true;if(sk.base){j.base=sk.base;j.dir=sk.dir||1;}else sk.pit=j;const f=out+'.'+nm+'.pit.json';fs.writeFileSync(f,JSON.stringify(j));
+  const j=JSON.parse(fs.readFileSync(sk.stage?sp:kp,'utf8'));j.rOn=true;if(sk.base){j.base=sk.base;j.dir=sk.dir||1;}else{if(sk.sb){j.stg.base.src=sk.sb;j.stg.base.z=sk.sz;}sk.pit=j;}const f=out+'.'+nm+'.pit.json';fs.writeFileSync(f,JSON.stringify(j));
   await p.goto('file://'+html);await p.waitForTimeout(1500);await p.setInputFiles('#pjo',f);await p.waitForTimeout(sk.stage?9000:4000);fs.unlinkSync(f);const t0=Date.now();
   R[nm]=Object.assign({},sk,await p.evaluate(s=>window.__T(s),`(()=>{const segar=()=>{try{delete BASE._ta;TMK=null;if(BASE.PA)BASE.PA=BASE.P;}catch(_){}};const _r=runNew;runNew=function(){segar();return _r.apply(this,arguments);};
    $('rOn').checked=true;if(!BASE.src3)BASE.src3=drape(BASE.src.map(p=>[p[0],p[1],0]));const ring=S=>S.map(s=>({t:s.t,z:s.z,n:s.pts.length,p:s.pts}));
