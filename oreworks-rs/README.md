@@ -1,4 +1,4 @@
-# Ore Works (Rust + egui + wgpu) — migrasi lengkap (0.27.0)
+# Ore Works (Rust + egui + wgpu) — migrasi lengkap (0.28.0)
 
 Migrasi Ore Works dari satu berkas HTML (three.js) ke aplikasi desktop native
 Rust. Tahap 1 = fondasi (buka `.owproj`, viewer 3D). Tahap 2 = tata letak &
