@@ -842,3 +842,98 @@ ikut kemiringan jalan	use road grade	usar pendiente de rampa	nuturkeun kamiringa
 Hitung kemiringan supaya puncak jalan jatuh tepat di RL bench terdekat	Compute the grade so the road crest falls exactly on the nearest bench RL	Calcular la pendiente para que la cima del camino coincida con la cota de banco más cercana	Itung kamiringan sangkan puncak jalan pas dina RL bench pangdeukeutna
 ⚠ Hanya berlaku untuk desain dari dasar pit (bawah → atas).	⚠ Applies only to designs from the pit bottom (bottom → up).	⚠ Solo aplica a diseños desde el fondo del tajo (abajo → arriba).	⚠ Ngan lumaku pikeun desain ti dasar pit (handap → luhur).
 ✓ aktif — "Buat pit" memakai jalan penghubung.	✓ active — "Build pit" uses the link road.	✓ activo — "Construir tajo" usa el camino de enlace.	✓ aktif — "Jieun pit" make jalan panyambung.
+Arah jalan	Road direction	Sentido de la rampa	Arah jalan
+Bandingkan jalan yang dipotong ke dalam dinding (lantai menyempit) dengan jalan yang mendorong dinding keluar poligon (lantai tetap terluas).	Compare a road cut into the wall (the floor shrinks) with a road that pushes the wall outside the polygon (the floor stays widest).	Compare un camino cortado dentro del talud (el piso se reduce) con un camino que empuja el talud fuera del polígono (el piso queda más amplio).	Bandingkeun jalan anu dipotong ka jero témbok (lantai ngaheureutan) jeung jalan anu nyurung témbok ka luar poligon (lantai tetep panglegana).
+Belum ada pit: klik Buat pit dulu.	No pit yet: click Build pit first.	Aún no hay pit: pulse Crear pit primero.	Can aya pit: klik Jieun pit heula.
+Belum disarankan: desain ramp di luar kurang rapi. Saran: ubah arah, titik awal, atau pola jalan, lalu bandingkan lagi.	Not recommended yet: the outside-ramp design is less tidy. Suggestion: change the road direction, start point or pattern, then compare again.	Aún no recomendado: el diseño con rampa exterior es menos limpio. Sugerencia: cambie la dirección, el punto inicial o el patrón del camino y compare de nuevo.	Can disarankeun: desain ramp di luar kurang rapih. Saran: robah arah, titik awal, atawa pola jalan, tuluy bandingkeun deui.
+Belum disarankan: jalan tidak sampai ke bibir pit (berhenti RL {}, bibir RL {}). Saran: ubah arah / titik awal jalan.	Not recommended yet: the road does not reach the pit rim (stops at RL {}, rim RL {}). Suggestion: change the road direction / start point.	Aún no recomendado: el camino no llega al borde del tajo (termina en RL {}, borde RL {}). Sugerencia: cambie la dirección / punto inicial.	Can disarankeun: jalan teu nepi ka biwir pit (eureun RL {}, biwir RL {}). Saran: robah arah / titik awal jalan.
+Bergelombang	Wavy	Ondulados	Ombak
+Buka rekomendasi	Open recommendations	Abrir recomendaciones	Buka rekomendasi
+Bulat	Round	Redondas	Buleud
+Cara lainnya: lantai {} m², kerapian {}.	Other method: floor {} m², tidiness {}.	Otro método: piso {} m², limpieza {}.	Cara séjénna: lantai {} m², kararapihan {}.
+Cara: pit dibangun dari lantai terluas ke atas. Jalan: {} (paling rapi dari {} kombinasi).	Method: the pit is built upward from the widest floor. Road: {} (tidiest of {} combinations).	Método: el tajo se construye desde el piso más amplio hacia arriba. Camino: {} (el más limpio de {} combinaciones).	Cara: pit diwangun ti lantai panglegana ka luhur. Jalan: {} (pangrapihna ti {} kombinasi).
+Cara: poligon diperluas hanya di jalur jalan, lalu dirancang ulang. Pakai = batas poligon diganti batas baru.	Method: the polygon is widened only along the road, then redesigned. Use = the polygon limit is replaced by the new one.	Método: el polígono se amplía solo a lo largo del camino y se rediseña. Usar = el límite del polígono se reemplaza por el nuevo.	Cara: poligon dilegaan ngan dina jalur jalan, tuluy dirancang deui. Paké = wates poligon diganti wates anyar.
+Desain › Kerapian & rekomendasi	Design › Tidiness & recommendations	Diseño › Limpieza y recomendaciones	Desain › Karapihan & rekomendasi
+Desain › Ramp di luar poligon	Design › Ramp outside the polygon	Diseño › Rampa fuera del polígono	Desain › Ramp di luar poligon
+Dinding keluar dari pit sekarang paling jauh {} m (hanya di jalur jalan). Lantai {}%, volume {}%.	The wall moves at most {} m outside the current pit (only along the road). Floor {}%, volume {}%.	El talud sale como máximo {} m del tajo actual (solo a lo largo del camino). Piso {}%, volumen {}%.	Témbok kaluar ti pit ayeuna pangjauhna {} m (ngan dina jalur jalan). Lantai {}%, volume {}%.
+Jalan melompat tinggi di {} tempat (RL {} → RL {} dalam jarak {} m): pita jalan terlipat di ujung pit yang sempit.	The road jumps in elevation in {} places (RL {} → RL {} within {} m): the road strip folds at a narrow pit end.	La rampa salta de cota en {} lugares (RL {} → RL {} en {} m): la banda se pliega en un extremo estrecho del pit.	Jalan luncat luhurna di {} tempat (RL {} → RL {} dina jarak {} m): pita jalan kalipet di tungtung pit anu heureut.
+Kehalusan & pola jalan	Smoothness & road pattern	Suavizado y patrón de rampa	Kahalusan & pola jalan
+Kembali ke ramp di dalam poligon.	Back to the ramp inside the polygon.	De vuelta a la rampa interior.	Balik ka ramp di jero poligon.
+Kerapian (gantung / silang / tak dipatuhi)	Tidiness (loose / crossing / not honoured)	Limpieza (sueltos / cruces / no respetados)	Kararapihan (ngagantung / silang / teu diturut)
+Kerapian belum diukur untuk hasil edit: klik Buat pit untuk mengukurnya.	Tidiness is not measured for edited results: click Build pit to measure it.	La limpieza no se mide en resultados editados: pulse Crear pit para medirla.	Karapihan can diukur pikeun hasil édit: klik Jieun pit pikeun ngukurna.
+Kerapian string & permukaan (target 0)	String & surface tidiness (target 0)	Limpieza de strings y superficie (objetivo 0)	Karapihan string & beungeut (targét 0)
+Lompat RL	RL jumps	Saltos de RL	Luncat RL
+Luas lantai	Floor area	Área de piso	Lega lantai
+Lurus + switchback	Straight + switchback	Recta + switchback	Lempeng + switchback
+Lurus bebas	Free straight	Recta libre	Lempeng bébas
+Membulatkan sudut & membuang takik lebih kecil dari nilai ini pada setiap string	Rounds corners & removes notches smaller than this value on every string	Redondea esquinas y elimina muescas menores que este valor en cada string	Ngabuleudkeun juru & miceun coak anu leuwih leutik ti ieu dina unggal string
+Menggantung	Dangling	Colgantes	Ngagantung
+Menghitung desain tanpa jalan & desain ramp di luar…	Computing the design without a road & the outside-ramp designs…	Calculando el diseño sin camino y los diseños con rampa exterior…	Ngitung desain tanpa jalan & desain ramp di luar…
+Menguji pengaturan {}/{}	Testing settings {}/{}	Probando ajustes {}/{}	Nguji setélan {}/{}
+Panjang jalan	Road length	Longitud de camino	Panjang jalan
+Pengaturan diuji	Tested settings	Ajustes probados	Setélan anu diuji
+Penghalusan string	String smoothing	Suavizado de strings	Pangalusan string
+Perbedaan lantai kecil — ramp di dalam poligon sudah memadai.	The floor difference is small — the ramp inside the polygon is adequate.	La diferencia de piso es pequeña — la rampa interior es suficiente.	Béda lantai leutik — ramp di jero poligon geus nyukupan.
+Peringatan & saran dari hasil ({})	Warnings & advice from the result ({})	Avisos y consejos del resultado ({})	Peringatan & saran tina hasil ({})
+Pit yang sama dirancang ulang dengan beberapa pengaturan lalu diukur; pengaturan Anda tidak diubah.	The same pit is redesigned with several settings and measured; your settings are not changed.	El mismo pit se rediseña con varios ajustes y se mide; sus ajustes no cambian.	Pit anu sarua dirarancang deui ku sababaraha setélan tuluy diukur; setélan anjeun teu dirobah.
+Pola jalan	Road pattern	Patrón de rampa	Pola jalan
+RL crest teratas	Top crest RL	Cota de cresta superior	RL crest pangluhurna
+Ramp di dalam	Ramp inside	Rampa interior	Ramp di jero
+Ramp di luar	Ramp outside	Rampa exterior	Ramp di luar
+Ramp di luar poligon dipakai.	Outside ramp in use.	Rampa exterior en uso.	Ramp di luar poligon dipaké.
+Rekomendasi: ramp di luar poligon. Pastikan lahan di luar poligon boleh digali (batas IUP, infrastruktur).	Recommendation: ramp outside the polygon. Make sure the land outside the polygon may be mined (permit limit, infrastructure).	Recomendación: rampa fuera del polígono. Asegúrese de que el terreno exterior se pueda excavar (límite de concesión, infraestructura).	Rekoméndasi: ramp di luar poligon. Pastikeun lahan di luar poligon meunang digali (wates IUP, infrastruktur).
+Rekomendasi: {}. Angka kerapiannya terbaik dan lantai lebih dalam (RL {}); volume bertambah karena galian lebih dalam.	Recommendation: {}. Best tidiness and a deeper floor (RL {}); volume increases because the pit is deeper.	Recomendación: {}. La mejor limpieza y un piso más profundo (RL {}); el volumen aumenta porque el pit es más profundo.	Rekomendasi: {}. Angka karapihanna pangalusna jeung lantéy leuwih jero (RL {}); volume nambahan lantaran galian leuwih jero.
+Rekomendasi: {}. Angka kerapiannya terbaik dengan lantai sama; volume {} rb m³ → {} rb m³.	Recommendation: {}. Best tidiness with the same floor; volume {}k m³ → {}k m³.	Recomendación: {}. La mejor limpieza con el mismo piso; volumen {} mil m³ → {} mil m³.	Rekomendasi: {}. Angka karapihanna pangalusna kalayan lantéy sarua; volume {} rb m³ → {} rb m³.
+Ruas jalan yang terlipat di ujung pit yang sempit ditolak dan jalan berbalik arah (switchback). Bisa mengubah lantai dan volume.	Road segments that fold at a narrow pit end are rejected and the road reverses (switchback). May change floor and volume.	Los tramos que se pliegan en un extremo estrecho se rechazan y la rampa invierte el sentido (switchback). Puede cambiar piso y volumen.	Ruas jalan anu kalipet di tungtung pit anu heureut ditolak jeung jalan malik arah (switchback). Bisa ngarobah lantéy jeung volume.
+Sambungan ke jalan pit final tidak rata: jalan staging tiba di RL {}, jalan pit final di titik itu di RL {} (beda {} m).	The joint to the final pit road is not level: the staging road arrives at RL {}, the final road there is at RL {} (difference {} m).	La unión con la rampa del pit final no está a nivel: la rampa de fase llega a RL {}, la final está ahí a RL {} (diferencia {} m).	Sambungan ka jalan pit ahir teu rata: jalan staging anjog di RL {}, jalan pit ahir di titik éta di RL {} (béda {} m).
+Saran: aktifkan Tolak lipatan jalan, atau lebarkan ujung pit di tempat itu.	Advice: enable Reject road folds, or widen the pit end there.	Consejo: active Rechazar pliegues de la rampa o ensanche ese extremo del pit.	Saran: aktifkeun Tolak lipetan jalan, atawa rubakan tungtung pit di dinya.
+Saran: lebarkan pit di sudut itu, balik arah jalan, atau pindahkan pintu masuk supaya jalan tidak berbelok di sana. Bila sudut sempit hanya ada di bench terbawah, naikkan RL lantai.	Advice: widen the pit at that corner, reverse the road direction, or move the entrance so the road does not turn there. If the narrow corner exists only on the lowest bench, raise the floor RL.	Consejo: ensanche el pit en esa esquina, invierta el sentido de la rampa o mueva la entrada para que no gire ahí. Si la esquina estrecha está solo en el banco inferior, suba el RL del piso.	Saran: rubakan pit di juru éta, balikkeun arah jalan, atawa pindahkeun lawang asup sangkan jalan teu méngkol di dinya. Lamun juru heureut ngan aya di bench panghandapna, naékkeun RL lantéy.
+Saran: naikkan penghalusan string, haluskan dulu batas area / poligon yang bergerigi (Edit Manual → Haluskan), atau klik Cari pengaturan yang lebih rapi.	Advice: increase string smoothing, smooth the jagged area boundary / polygon first (Manual Edit → Smooth), or click Find tidier settings.	Consejo: aumente el suavizado de strings, suavice antes el límite / polígono dentado (Edición manual → Suavizar) o pulse Buscar ajustes más limpios.	Saran: naékkeun pangalusan string, haluskeun heula wates aréa / poligon anu garigi (Édit Manual → Haluskeun), atawa klik Téangan setélan anu leuwih rapih.
+Saran: periksa di tampilan 3D; bila putus, ubah arah / pola jalan.	Advice: check the 3D view; if broken, change the road direction / pattern.	Consejo: revise la vista 3D; si está cortada, cambie el sentido / patrón de la rampa.	Saran: pariksa di tampilan 3D; lamun pegat, robah arah / pola jalan.
+Saran: pindahkan pintu masuk jalan staging supaya tiba di puncak ramp jalan final, atau matikan Pakai jalan pit final.	Advice: move the staging road entrance so it arrives at the top of the final ramp, or turn off Use final pit road.	Consejo: mueva la entrada de la rampa de fase para que llegue a la cima de la rampa final, o desactive Usar rampa del pit final.	Saran: pindahkeun lawang asup jalan staging sangkan anjog di puncak ramp jalan ahir, atawa pareuman Paké jalan pit ahir.
+Semua tolok ukur tercapai.	All targets met.	Todos los criterios cumplidos.	Sadaya ukuran kahontal.
+Silang	Crossing	Cruces	Silang
+Sudut pit	Pit corners	Esquinas del pit	Juru pit
+Tajam	Sharp	Vivas	Seukeut
+Tepi jalan saling silang di {} tempat ({}): jalan berbelok di sudut pit yang terlalu sempit untuk lebar jalannya.	Road edges cross each other in {} places ({}): the road turns in a pit corner too narrow for its width.	Los bordes de la rampa se cruzan en {} lugares ({}): la rampa gira en una esquina del pit demasiado estrecha para su ancho.	Sisi jalan silih silang di {} tempat ({}): jalan méngkol di juru pit anu heureut teuing pikeun rubak jalanna.
+Tidak ada pengaturan yang diuji yang lebih rapi tanpa mengubah lantai atau volume terlalu banyak. Sisa cacat berasal dari bentuk pit ini, bukan dari pengaturan Anda.	No tested setting is tidier without changing the floor or volume too much. The remaining defects come from this pit shape, not from your settings.	Ningún ajuste probado es más limpio sin cambiar demasiado el piso o el volumen. Los defectos restantes vienen de la forma de este pit, no de sus ajustes.	Euweuh setélan anu diuji anu leuwih rapih tanpa ngarobah lantéy atawa volume loba teuing. Sésa cacad asalna tina wangun pit ieu, lain tina setélan anjeun.
+Tidak dipatuhi	Not honoured	No respetados	Teu diturut
+Tolak lipatan jalan	Reject road folds	Rechazar pliegues de la rampa	Tolak lipetan jalan
+Ujung garis urat dibuat membulat sehingga lantai tidak kotak kaku. Matikan untuk ujung persegi.	Vein line ends are rounded so the floor is not a stiff box. Turn off for square ends.	Los extremos de la veta se redondean para que el piso no sea una caja rígida. Desactive para extremos cuadrados.	Tungtung garis urat dibuleudkeun sangkan lantéy teu pasagi kaku. Pareuman pikeun tungtung pasagi.
+Ujung urat bulat	Round vein ends	Extremos de veta redondos	Tungtung urat buleud
+Volume galian	Excavation volume	Volumen de excavación	Volume galian
+area tambahan tanpa jalan sendiri	additional areas without their own road	áreas adicionales sin rampa propia	aréa tambahan tanpa jalan sorangan
+awal	initial	inicial	awal
+bulat	round	redondas	buleud
+dekat E {}, N {}, RL {}	near E {}, N {}, RL {}	cerca de E {}, N {}, RL {}	deukeut E {}, N {}, RL {}
+gagal: {}	failed: {}	falló: {}	gagal: {}
+galat internal saat membandingkan ramp	internal error while comparing ramps	error interno al comparar rampas	galat internal nalika ngabandingkeun ramp
+galat internal saat mencari pengaturan	internal error while searching settings	error interno al buscar ajustes	kasalahan internal nalika néangan setélan
+jalan searah jarum jam	clockwise road	rampa en sentido horario	jalan saarah jarum jam
+penghalusan {} m · sudut {}	smoothing {} m · {} corners	suavizado {} m · esquinas {}	pangalusan {} m · juru {}
+pola jalan lurus + switchback	straight + switchback road pattern	rampa recta + switchback	pola jalan lempeng + switchback
+pola jalan lurus bebas	free straight road pattern	rampa recta libre	pola jalan lempeng bébas
+pola jalan spiral	spiral road pattern	rampa en espiral	pola jalan spiral
+ruas tidak dipatuhi permukaan {} dari {}	segments not honoured by the surface {} of {}	segmentos no respetados por la superficie {} de {}	ruas teu diturut beungeut {} ti {}
+string bergelombang / keriting {}	wavy / curled strings {}	strings ondulados / rizados {}	string ombak / galing {}
+string saling silang {}	crossing strings {}	strings que se cruzan {}	string silih silang {}
+tajam	sharp	vivas	seukeut
+tolak lipatan jalan	reject road folds	rechazar pliegues de la rampa	tolak lipetan jalan
+ujung jalan menggantung {} dari {}	dangling road ends {} of {}	extremos de rampa colgantes {} de {}	tungtung jalan ngagantung {} ti {}
+ujung urat bulat	round vein ends	extremos de veta redondos	tungtung urat buleud
+ujung urat persegi	square vein ends	extremos de veta cuadrados	tungtung urat pasagi
+{} sambungan jalan berjarak lebih dari 1,15 × lebar jalan (landasan putar besar atau jalan putus).	{} road joints are more than 1.15 × road width apart (large turning pad or broken road).	{} uniones de rampa separadas más de 1,15 × el ancho (plataforma de giro grande o rampa cortada).	{} sambungan jalan jarakna leuwih ti 1,15 × rubak jalan (landasan puter gedé atawa jalan pegat).
+{} string masih bergelombang ({} gelombang{}).	{} strings are still wavy ({} waves{}).	{} strings siguen ondulados ({} ondas{}).	{} string masih ombak ({} ombak{}).
+↝ Bandingkan ramp di luar poligon…	↝ Compare ramp outside the polygon…	↝ Comparar rampa fuera del polígono…	↝ Bandingkeun ramp di luar poligon…
+↺ Berlawanan jarum jam	↺ Counter-clockwise	↺ Antihorario	↺ Lalawanan jarum jam
+↺ Kembali ke ramp di dalam	↺ Back to inside ramp	↺ Volver a rampa interior	↺ Balik ka ramp di jero
+↻ Hitung ulang	↻ Recompute	↻ Recalcular	↻ Itung deui
+↻ Searah jarum jam	↻ Clockwise	↻ Horario	↻ Saarah jarum jam
+⚠ Desain ramp di luar belum mencapai bibir pit di semua sisi — angka volume belum sebanding.	⚠ The outside-ramp design does not reach the pit rim on every side — the volumes are not comparable.	⚠ El diseño con rampa exterior no llega al borde del tajo en todos los lados — los volúmenes no son comparables.	⚠ Desain ramp di luar can nepi ka biwir pit di sakabéh sisi — angka volume can sabanding.
+⚠ Kerapian: menggantung {} · silang {} · tidak dipatuhi {} · bergelombang {}	⚠ Tidiness: dangling {} · crossing {} · not honoured {} · wavy {}	⚠ Limpieza: colgantes {} · cruces {} · no respetados {} · ondulados {}	⚠ Karapihan: ngagantung {} · silang {} · teu diturut {} · ombak {}
+✓ Kerapian & rekomendasi…	✓ Tidiness & recommendations…	✓ Limpieza y recomendaciones…	✓ Karapihan & rekomendasi…
+✓ Kerapian string & permukaan: semua tolok ukur tercapai.	✓ String & surface tidiness: all targets met.	✓ Limpieza de strings y superficie: todos los criterios cumplidos.	✓ Karapihan string & beungeut: sadaya ukuran kahontal.
+✓ Pakai ramp di luar	✓ Use outside ramp	✓ Usar rampa exterior	✓ Paké ramp di luar
+Cari pengaturan yang lebih rapi	Find tidier settings	Buscar ajustes más limpios	Téangan setélan anu leuwih rapih
+✓ Pakai rekomendasi	✓ Use recommendation	✓ Usar recomendación	✓ Paké rekomendasi
+Pengaturan sekarang sudah rapi: tidak perlu diubah.	The current settings are already tidy: no change needed.	Los ajustes actuales ya son limpios: no hace falta cambiarlos.	Setélan ayeuna geus rapih: teu kudu dirobah.

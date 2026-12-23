@@ -554,7 +554,7 @@ pub fn day_of(foot: &[Vec<[f64; 2]>], g: &Grid, o: [f64; 3], lk: &Lingkungan, ha
             y1 = y1.max(p[1]);
         }
     }
-    let kl = Kl { o, cor: std::cell::Cell::new(Sudut::Miter) };
+    let kl = Kl { o, cor: std::cell::Cell::new(Sudut::Miter), ujung_bulat: true };
     let c = 1.0;
     let mut rs: Vec<Vec<IntPoint>> = Vec::new();
     let mut y = y0;

@@ -118,6 +118,21 @@ pub(crate) struct Mesin<'a> {
     /// a23 `TER.z0` (RL lantai teratas, diselaraskan tiap genDown) dan tembolok `TER.rc` (terDown)
     pub ter_z0: std::cell::Cell<f64>,
     pub ter_rc: RefCell<HashMap<i64, Paths>>,
+    /// simpan keadaan akhir showResult di `akhir` (a18 membandingkan beberapa desain)
+    pub simpan_akhir: std::cell::Cell<bool>,
+    pub akhir: RefCell<Option<Akhir>>,
+}
+
+/// hasil *Buat pit* dalam bentuk kerja (`curR()`): dipakai a18
+pub(crate) struct Akhir {
+    pub b: Vec<BenchK>,
+    pub s: Vec<StrK>,
+    pub foot: Vec<Vec<[f64; 2]>>,
+    pub surf: Option<crate::permukaan_pit::Permukaan>,
+    pub floors: Vec<Lantai>,
+    pub zmin: f64,
+    /// `R.vol.tot` (permukaan sebelum smVerify, seperti HTML)
+    pub vol: f64,
 }
 
 impl<'a> Mesin<'a> {
@@ -125,7 +140,7 @@ impl<'a> Mesin<'a> {
         Mesin {
             k,
             op,
-            kl: Kl { o: k.o, cor: std::cell::Cell::new(k.corner) },
+            kl: Kl { o: k.o, cor: std::cell::Cell::new(k.corner), ujung_bulat: k.ujung_bulat },
             grids: k.topo.iter().collect(),
             tmk: RefCell::new(None),
             capg: RefCell::new(None),
@@ -145,6 +160,8 @@ impl<'a> Mesin<'a> {
             f_o: std::cell::Cell::new(None),
             ter_z0: std::cell::Cell::new(f64::NAN),
             ter_rc: RefCell::new(HashMap::new()),
+            simpan_akhir: std::cell::Cell::new(false),
+            akhir: RefCell::new(None),
         }
     }
     pub fn ada_topo(&self) -> bool {
@@ -1279,7 +1296,7 @@ impl<'a> Mesin<'a> {
     }
     /// a5 `topoDesign(CL, z)`: bila jalan staging tiba beda tinggi dengan jalan final di sampingnya (roadStepB),
     /// coba sekali lagi dengan sasaran puncak ramp jalan final (FIN_HITOP)
-    fn topo_design(&self, fin: Option<&super::batas::Fin>, base_p: &Poli, kait: &mut dyn FnMut(&Jejak)) -> Result<(super::jalan::HasilGen, f64), String> {
+    pub(crate) fn topo_design(&self, fin: Option<&super::batas::Fin>, base_p: &Poli, kait: &mut dyn FnMut(&Jejak)) -> Result<(super::jalan::HasilGen, f64), String> {
         let mut r = self.topo_design0(fin, base_p, kait)?;
         if fin.is_none() {
             return Ok(r);
@@ -1376,7 +1393,8 @@ impl<'a> Mesin<'a> {
         let o_na = OpsiBs { zref: self.k.base.z, zmax: f64::NAN, zmin: zt, clamp: jp, inward: false, no_k: false, fin: None, proj: Some(&ts.proj) };
         let run = |rs: Vec<Ramp>, o: &OpsiBs, kait: &mut dyn FnMut(&Jejak)| self.gen_down_a92(ts.c.clone(), ts.z, rs, o, &mut |st, _, r| kait(&jejak_bs(st, r))).map(|x| x.0);
         let mut pw: Vec<String> = Vec::new();
-        let rs = self.stg_ramps(&ts, fin, &o, r0.clone(), &mut pw, kait)?;
+        let kunci = self.k.base.lock_entry;
+        let rs = if kunci { r0.clone() } else { self.stg_ramps(&ts, fin, &o, r0.clone(), &mut pw, kait)? };
         let planned = rs.iter().any(|r| r.to_fin);
         let miss = |w: &String| w.contains("tidak bertemu ujung atas jalan pit final") || w.contains("belum tepat tiba");
         let mut d = run(rs, &o, kait)?;
@@ -1391,7 +1409,7 @@ impl<'a> Mesin<'a> {
                 })
                 .collect()
         };
-        if self.ada_topo() && !planned && r0.iter().any(|r| !r.auto_lip) {
+        if self.ada_topo() && !planned && !kunci && r0.iter().any(|r| !r.auto_lip) {
             let (n0, a0) = self.road_air(&d.b);
             if n0 == 0 || a0 as f64 / n0 as f64 > 0.15 {
                 let r1 = auto(&r0);
@@ -1414,7 +1432,7 @@ impl<'a> Mesin<'a> {
         // jalan staging tidak bisa dipertemukan dengan jalan final → dibuat sendiri sampai lantai (noAdopt)
         if fin.is_some() && !r0.is_empty() && (d.warn.iter().any(miss) || (planned && pw.iter().any(miss))) {
             d = run(base.clone(), &o_na, kait)?;
-            if self.ada_topo() && base.iter().any(|r| !r.auto_lip) {
+            if self.ada_topo() && !kunci && base.iter().any(|r| !r.auto_lip) {
                 let rl = |x: &super::jalan::HasilGen| {
                     let mut l = 0.0;
                     for b in &x.b {
@@ -1604,7 +1622,7 @@ impl<'a> Mesin<'a> {
     fn run_topo(&self, base_p: Poli, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
         let r = self.topo_sekali(base_p.clone(), kait)?;
         let (jz, jf) = *self.cek_j.borrow();
-        if self.cek_zj.get() == 0 && jf.is_none() {
+        if self.k.lipatan || (self.cek_zj.get() == 0 && jf.is_none()) {
             return Ok(r);
         }
         let (v0, z0, putus0) = (self.cek_vol.get(), r.zmin, self.cek_putus.get());
@@ -1684,8 +1702,19 @@ impl<'a> Mesin<'a> {
         warn.push(format!("Batas RL atas: {nm} ≤ RL {} — bench di atasnya tidak dibuat, volume dihitung sampai RL atas.", klip::f1(t)));
         out
     }
+    /// `volOf(R).tot` dengan batas RL atas (rlCap) satu area
+    pub(crate) fn vol_akhir(&self, foot: &[Vec<[f64; 2]>], g: &Grid, zmin: f64) -> f64 {
+        if !self.ada_topo() {
+            return 0.0;
+        }
+        let tz = |e: f64, n: f64| self.topo_z(e, n);
+        let zt = self.a_top();
+        let cap = move |_: f64, _: f64| zt;
+        let capr: Option<&dyn Fn(f64, f64) -> f64> = if zt.is_finite() { Some(&cap) } else { None };
+        crate::permukaan_pit::vol_of(foot, g, zmin, self.k.num("pH"), &tz, capr).tot
+    }
     /// `showResult` sampai string, tapak & peringatan
-    fn show_result(&self, mut b: Vec<BenchK>, floors: &[Lantai], mut warn: Vec<String>, zmin: f64, base_p: Paths, fin: Option<&super::batas::Fin>) -> Result<Hasil, String> {
+    pub(crate) fn show_result(&self, mut b: Vec<BenchK>, floors: &[Lantai], mut warn: Vec<String>, zmin: f64, base_p: Paths, fin: Option<&super::batas::Fin>) -> Result<Hasil, String> {
         b.sort_by(|x, y| x.zt.partial_cmp(&y.zt).unwrap_or(std::cmp::Ordering::Equal));
         if b.is_empty() {
             return Err(warn.first().cloned().unwrap_or_else(|| "tidak ada bench yang terbentuk".into()));
@@ -1717,7 +1746,7 @@ impl<'a> Mesin<'a> {
         }
         // a5 showResult: QA jalan mode puncak pit / topografi (roadCheck, a10) + akses lantai
         if matches!(self.k.base.mode.as_str(), "top" | "topo") {
-            let g = match g0 {
+            let g = match g0.clone() {
                 Some(g) => Some(g),
                 None => {
                     let tz = |e: f64, n: f64| self.topo_z(e, n);
@@ -1733,12 +1762,7 @@ impl<'a> Mesin<'a> {
             self.cek_vol.set(f64::NAN);
             if self.k.base.mode == "topo" && self.ada_topo() {
                 if let Some(g) = g.as_ref() {
-                    let tz = |e: f64, n: f64| self.topo_z(e, n);
-                    let zt = self.a_top();
-                    let cap = move |_: f64, _: f64| zt;
-                    let capr: Option<&dyn Fn(f64, f64) -> f64> = if zt.is_finite() { Some(&cap) } else { None };
-                    let zm = zmin.min(b[0].zt);
-                    self.cek_vol.set(crate::permukaan_pit::vol_of(&foot0, g, zm, self.k.num("pH"), &tz, capr).tot);
+                    self.cek_vol.set(self.vol_akhir(&foot0, g, zmin.min(b[0].zt)));
                 }
             }
             if let Some(q) = cq {
@@ -1779,6 +1803,17 @@ impl<'a> Mesin<'a> {
         }
         s0.extend(jr);
         let zmin = zmin.min(b[0].zt);
+        if self.simpan_akhir.get() {
+            let sf = match &surf {
+                Some(q) => Some(q.clone()),
+                None => {
+                    let tz = |e: f64, n: f64| self.topo_z(e, n);
+                    crate::permukaan_pit::surf_of(s0.iter().map(|q| (q.t, q.pts.as_slice())), &foot, 0.0, self.k.base.mode == "topo", self.ada_topo(), &tz, self.k.o).ok()
+                }
+            };
+            let vol = g0.as_ref().or(sf.as_ref().map(|q| &q.g)).map_or(0.0, |g| self.vol_akhir(&foot0, g, zmin));
+            *self.akhir.borrow_mut() = Some(Akhir { b: b.clone(), s: s0.clone(), foot: foot.clone(), surf: sf, floors: floors.to_vec(), zmin, vol });
+        }
         Ok(Hasil {
             cap: self.capg.borrow().clone(),
             base_p,

@@ -37,6 +37,8 @@ pub mod kt;
 pub mod manual;
 pub mod teras;
 pub mod penghubung;
+pub mod ramp_luar;
+pub mod rapi;
 pub use halus::halus_day;
 
 pub use klip::{CS, Sudut};
@@ -75,6 +77,8 @@ pub struct Base {
     /// `line` (garis urat, dibuffer selebar `vw`) atau `poly`
     pub kind: String,
     pub src: Vec<[f64; 2]>,
+    /// batas topo yang dirapatkan (`BASE.src3`; kosong = titik `src`)
+    pub src3: Vec<[f64; 2]>,
     pub z: f64,
     pub mode: String,
     pub vein: bool,
@@ -86,13 +90,23 @@ pub struct Base {
     pub rv: Option<[f64; 2]>,
     /// jalan berikutnya (a85, maks 2 dipakai): titik awal, vektor, `flip` (putar berlawanan)
     pub rx: Vec<([f64; 2], [f64; 2], bool)>,
+    /// pintu masuk jalan terkunci di `rs` (`BASE.lockEntry`, dari a18 ramp di luar poligon cara B)
+    pub lock_entry: bool,
     /// `noRamp` (area / urat tanpa jalan sendiri)
     pub no_ramp: bool,
     /// area tambahan (`BASE.extra`, a3 "Tambah area pit lain" / "Tambah urat lain"); kosong = satu area
     pub extra: Vec<Base>,
 }
 
+impl Base {
+    /// titik batas yang ditempel ke topografi (mode Batas topo)
+    pub fn batas_topo(&self) -> &[[f64; 2]] {
+        if self.src3.is_empty() { &self.src } else { &self.src3 }
+    }
+}
+
 /// Isian project yang dipakai generator (setara keadaan HTML sesudah `$('pjo').onchange`, a7_out.js:108-112).
+#[derive(Clone)]
 pub struct Konteks {
     pub o: [f64; 3],
     /// nilai isian teks (`prm` + psm psb pss ptf rL rR), dibaca seperti `+$(id).value`
@@ -100,6 +114,10 @@ pub struct Konteks {
     pub ron: bool,
     /// pola jalan (`rpat()`, tombol a9 — tidak tersimpan di .pit.json): "zig" (lurus + switchback, bawaan), "spiral", "free"
     pub rpat: String,
+    /// "Tolak lipatan jalan di ujung pit yang sempit" (`#rFold`)
+    pub lipatan: bool,
+    /// ujung garis urat dibulatkan (`#vrnd`, a21; bawaan tercentang)
+    pub ujung_bulat: bool,
     /// arah jalan (`rdir()`, tombol ⟲/⟳ dari `pj.dir`): 1 atau −1
     pub rdir: f64,
     pub ovr: Vec<Ovr>,
@@ -369,6 +387,11 @@ impl Konteks {
                 isian.push(("psm".into(), g.into()));
             }
         }
+        // pola jalan / tolak lipatan / ujung urat: HTML tidak menyimpannya; aplikasi native menambah kunci rpat, rFold, vrnd
+        let rpat = match pj.get("rpat").and_then(Value::as_str) {
+            Some(p @ ("spiral" | "free")) => p.to_string(),
+            _ => "zig".into(),
+        };
         let base = base_dari(pj.get("base").filter(|v| v.is_object()).ok_or("project tanpa bentuk awal (base)")?)?;
         let mut topo = Vec::new();
         for t in &isi.topo {
@@ -396,7 +419,7 @@ impl Konteks {
             },
             None => None,
         };
-        Ok(Konteks { o: isi.o, isian, ron, rpat: "zig".into(), rdir, ovr, sect, corner, sudut_cache: corner, base, topo, fin_l, snap, snap_teks, stg, stage: false, ter: None, lnk: None })
+        Ok(Konteks { o: isi.o, isian, ron, rpat, lipatan: truthy(pj.get("rFold")), ujung_bulat: pj.get("vrnd") != Some(&Value::Bool(false)), rdir, ovr, sect, corner, sudut_cache: corner, base, topo, fin_l, snap, snap_teks, stg, stage: false, ter: None, lnk: None })
     }
 
     /// Konteks mode Staging (`MODE = "stage"`, modeLoad): bentuk awal = `pj.stg.base`, isian RL atas = `pj.stg.zmax`;
@@ -446,6 +469,7 @@ fn area_dari(b: &Value, induk: Option<&Base>) -> Base {
     Base {
         kind: teks_opt(b.get("kind")),
         src: b.get("src").map(titik2).unwrap_or_default(),
+        src3: b.get("src3").map(titik2).unwrap_or_default(),
         z: ang(b.get("z")),
         mode: induk.map_or_else(|| b.get("mode").and_then(Value::as_str).unwrap_or("bot").to_string(), |i| i.mode.clone()),
         vein: truthy(b.get("vein")),
@@ -462,6 +486,7 @@ fn area_dari(b: &Value, induk: Option<&Base>) -> Base {
                 a.iter().take(2).filter_map(|x| Some((x.get("rs").and_then(p2_opt)?, x.get("rv").and_then(p2_opt)?, truthy(x.get("flip"))))).collect()
             })
             .unwrap_or_default(),
+        lock_entry: truthy(b.get("lockEntry")),
         no_ramp: truthy(b.get("noRamp")),
         extra: Vec::new(),
     }

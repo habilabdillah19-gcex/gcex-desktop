@@ -26,6 +26,8 @@ mod sayatan_ui;
 mod tema;
 mod teras_ui;
 mod penghubung_ui;
+mod ramp_luar_ui;
+mod rapi_ui;
 mod hauling_ui;
 mod trim_ui;
 
@@ -288,6 +290,8 @@ struct App {
     demo: demo_ui::Demo,
     ter: teras_ui::TerUi,
     lnk: penghubung_ui::LnkUi,
+    ro: ramp_luar_ui::RoUi,
+    ra: rapi_ui::RaUi,
     trim: trim_ui::TrimUi,
     hr: hauling_ui::HrUi,
     et: edtitik_ui::EtUi,
@@ -399,6 +403,8 @@ impl App {
             demo: Default::default(),
             ter: Default::default(),
             lnk: Default::default(),
+            ro: Default::default(),
+            ra: Default::default(),
             trim: Default::default(),
             hr: Default::default(),
             et: Default::default(),
@@ -571,6 +577,8 @@ impl App {
         self.permukaan = None;
         self.pf.hasil = None;
         self.pf.jalan = None;
+        self.ro = Default::default();
+        self.ra = Default::default();
         self.pf.galat.clear();
     }
 
@@ -1064,6 +1072,14 @@ impl App {
                 if ui.button(t("⇄ Jalan penghubung dua lantai…")).clicked() {
                     ui.close();
                     self.lnk.buka = true;
+                }
+                if ui.add_enabled(self.pit.is_some(), egui::Button::new(t("↝ Bandingkan ramp di luar poligon…"))).clicked() {
+                    ui.close();
+                    self.ro_buka();
+                }
+                if ui.add_enabled(self.pit.is_some(), egui::Button::new(t("✓ Kerapian & rekomendasi…"))).clicked() {
+                    ui.close();
+                    self.ra.buka = true;
                 }
                 if ui.add_enabled(self.pit.is_some(), egui::Button::new(t("⛰ Geoteknik per bench / RL…"))).clicked() {
                     ui.close();
@@ -2804,6 +2820,10 @@ impl eframe::App for App {
         self.tick_demo(&ctx);
         self.jendela_teras(&ctx);
         self.jendela_penghubung(&ctx);
+        self.ro_cek(&ctx);
+        self.jendela_ramp_luar(&ctx);
+        self.ra_cek(&ctx);
+        self.jendela_rapi(&ctx);
         self.jendela_trim(&ctx);
         self.jendela_hauling(&ctx);
         self.dig_kunci(&ctx);

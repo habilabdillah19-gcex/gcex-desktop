@@ -458,7 +458,7 @@ impl App {
                 return;
             }
         };
-        let kl = ps_core::desain::klip::Kl { o: k.o, cor: std::cell::Cell::new(k.corner) };
+        let kl = ps_core::desain::klip::Kl { o: k.o, cor: std::cell::Cell::new(k.corner), ujung_bulat: k.ujung_bulat };
         let ls = psh::lantai_shell(&kl, &h.g, &cells);
         let Some((ring, _)) = ls.p.first() else {
             self.psh.galat = t("Lantai shell tidak ditemukan.").into();

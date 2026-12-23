@@ -887,8 +887,8 @@ impl<'a> Mesin<'a> {
                     }
                     rev += jmin(sp, sn);
                     // tight (hanya front bulanan / __TIGHTALL) tidak aktif. fold2: hanya saat pembungkus FOLD a11 mencoba ulang
-                    // (FOLD_ON; rFold / __REVTIGHT mati)
-                    let fold2 = self.fold_on.get() && !up && rev > jmax(8.0, 0.15 * tot) && turn > 1.5 * PI;
+                    // (FOLD_ON) atau "Tolak lipatan jalan" (rFold)
+                    let fold2 = (self.fold_on.get() || self.k.lipatan) && !up && rev > jmax(8.0, 0.15 * tot) && turn > 1.5 * PI;
                     if fold2 {
                         fold_bad = true;
                     }
@@ -1330,7 +1330,10 @@ impl<'a> Mesin<'a> {
             rm.pt = Some(pt);
             rm.strike = Some(strike);
             rm.dir = self.k.rdir;
-            // zE (BASE.lockEntry) dan pref tidak tersimpan di .pit.json
+            // pintu masuk terkunci (lockEntry): jalan mulai tepat di RL permukaan titik itu; pref tidak tersimpan di .pit.json
+            if let Some(q) = rs.filter(|_| b.lock_entry && self.ada_topo()) {
+                rm.z_e = self.topo_z(q[0], q[1]);
+            }
             rm.auto_lip = b.mode == "topo" && rs.is_none() && rv.is_none();
             if let Some(v0) = rv {
                 let l = hypot(v0[0], v0[1]);

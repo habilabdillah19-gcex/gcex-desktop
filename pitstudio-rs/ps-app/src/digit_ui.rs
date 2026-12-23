@@ -384,7 +384,7 @@ impl App {
             if i == 0 {
                 let mut ex = pj["base"]["extra"].as_array().cloned().unwrap_or_default();
                 let n = ex.remove(0);
-                for k in ["kind", "src", "rs"] {
+                for k in ["kind", "src", "rs", "src3", "lockEntry"] {
                     match n.get(k) {
                         Some(v) => pj["base"][k] = v.clone(),
                         None => {
@@ -592,6 +592,7 @@ impl App {
                 }
                 ui.end_row();
             });
+            self.isian_rapi(ui);
             ui.horizontal_wrapped(|ui| {
                 let on = self.dig.aktif;
                 if m2 != "topo" {

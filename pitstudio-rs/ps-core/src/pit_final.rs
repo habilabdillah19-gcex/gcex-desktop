@@ -27,6 +27,8 @@ pub struct PitFinal {
     pub ms: u128,
     /// Hauling Road yang dipakai (a15 `XR.res`): ikut di string & permukaan ekspor
     pub luar: std::sync::RwLock<Option<std::sync::Arc<crate::hauling::Jalan>>>,
+    /// kerapian string & permukaan (a11 tidyGet); None untuk hasil edit / pit dari string
+    pub rapi: Option<desain::rapi::Nilai>,
 }
 
 impl PitFinal {
@@ -108,6 +110,15 @@ pub fn buat_ter(pj: &Value, ter: Option<desain::teras::Teras>) -> Result<PitFina
 /// *Buat pit* dengan lantai bertingkat (a23) dan / atau jalan penghubung dua lantai (a26).
 pub fn buat_dgn(pj: &Value, ter: Option<desain::teras::Teras>, lnk: Option<desain::penghubung::Penghubung>) -> Result<PitFinal, String> {
     let t0 = std::time::Instant::now();
+    let k = konteks(pj, ter, lnk)?;
+    let (hasil, rapi) = desain::rapi::buat_dinilai(&k, &Opsi::default())?;
+    let mut p = rakit(pj, &k, hasil, t0)?;
+    p.rapi = rapi;
+    Ok(p)
+}
+
+/// konteks *Buat pit* pit final: lantai bertingkat (a23) mematikan jalan biasa, RL jalan penghubung (a26) dari lantai pertamanya
+pub fn konteks(pj: &Value, ter: Option<desain::teras::Teras>, lnk: Option<desain::penghubung::Penghubung>) -> Result<Konteks, String> {
     let mut k = Konteks::dari_pit(pj)?;
     k.lnk = lnk.map(|mut u| {
         if !u.z0.is_finite() {
@@ -119,9 +130,25 @@ pub fn buat_dgn(pj: &Value, ter: Option<desain::teras::Teras>, lnk: Option<desai
         k.ron = false;
         k.ter = ter;
     }
+    Ok(k)
+}
+
+/// a18 Bandingkan ramp di luar poligon: angka pembanding + (cara A) pit siap pakai; cara B membawa batas baru untuk *Buat pit*.
+pub fn ramp_luar(pj: &Value) -> Result<(desain::ramp_luar::Banding, Option<PitFinal>), String> {
+    let t0 = std::time::Instant::now();
+    let mut k = Konteks::dari_pit(pj)?;
+    let mut b = desain::ramp_luar::banding(&k)?;
+    // permukaan & batas RL atas mengikuti dasar desain naik (BASE sementara di roApply)
+    k.base.mode = "bot".into();
+    k.base.z_top = f64::NAN;
+    let p = b.hasil.take().map(|h| rakit(pj, &k, h, t0)).transpose()?;
+    Ok((b, p))
+}
+
+/// Kemas hasil desain menjadi `PitFinal`: permukaan, garis potong topografi, volume, mesh.
+fn rakit(pj: &Value, k: &Konteks, mut hasil: desain::Hasil, t0: std::time::Instant) -> Result<PitFinal, String> {
     let isi = crate::proyek_pit::isi(pj);
     let o = isi.o;
-    let mut hasil = desain::buat_pit(&k, &Opsi::default())?;
     // topografi aktif: TIN (untuk dipotong pit) & grid (topoZ)
     let mut topo_t: Vec<TinPit> = Vec::new();
     for t in isi.topo.iter().filter(|t| t.tampil) {
@@ -165,7 +192,7 @@ pub fn buat_dgn(pj: &Value, ter: Option<desain::teras::Teras>, lnk: Option<desai
     let mesh_pit = permukaan_pit::potong_topo(&surf.tin, ada_topo, &tz);
     let mesh_topo = topo_t.iter().map(|t| ekspor_pit::potong_topo_oleh_pit(t, &hasil.foot, &surf.g)).collect();
     let prm = [h, k.num("pA"), k.num("pB"), k.num("pN")];
-    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis(), luar: Default::default() })
+    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None })
 }
 
 /// Edit pit → Perdalam: pit lama (string `l`, mis. hasil Buat pit) diperdalam sampai RL `zt`; hasil dikemas seperti Buat pit
@@ -231,7 +258,7 @@ pub fn dari_string(pj: &Value, s: &[(String, Vec<[f64; 3]>)]) -> Result<PitFinal
         q.t = t.clone();
         q.pts = pts.clone();
     }
-    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis(), luar: Default::default() })
+    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None })
 }
 
 /// Edit pit → bentuk ulang bench di bawah string `sel` yang digeser `d` m (a6 runEdit) → PitFinal baru.
@@ -357,5 +384,5 @@ fn dari_edit(pj: &Value, e: crate::desain::edit::HasilEdit, t0: std::time::Insta
         jalan: Vec::new(),
     };
     let prm = [h, k.num("pA"), k.num("pB"), k.num("pN")];
-    Ok((PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis(), luar: Default::default() }, e))
+    Ok((PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None }, e))
 }

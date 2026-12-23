@@ -296,6 +296,7 @@ impl App {
                 // kait uji: PITSTUDIO_PERDALAM=<RL> → perdalam otomatis setelah pit dibuat
                 let zt_uji = std::env::var("PITSTUDIO_PERDALAM").ok().and_then(|v| v.parse::<f64>().ok());
                 self.pesan = tr!("Pit dibuat: {} bench · {} m³ galian · {} ms", p.hasil.bench.len(), angka(p.vol.tot, 0), p.ms);
+                self.ra_pit_baru(&p);
                 self.pf.hasil = Some(Arc::new(p));
                 self.pilih = Pilih::PitFinal;
                 self.kotor = true;
@@ -303,6 +304,13 @@ impl App {
                 // kait uji: PITSTUDIO_HAULING="lurus;e,n" → Hauling Road dari ujung jalan pit (lihat hr_kait)
                 if let Ok(v) = std::env::var("PITSTUDIO_HAULING") {
                     self.hr_kait(&v);
+                }
+                // kait uji: PITSTUDIO_RAMPLUAR=1 banding, =2 banding lalu pakai
+                if let Ok(v) = std::env::var("PITSTUDIO_RAMPLUAR")
+                    && self.ro.awal()
+                {
+                    self.ro_buka();
+                    self.ro.pakai_nanti = v == "2";
                 }
                 if let Some(dir) = self.pf.ekspor_tunda.take() {
                     self.ekspor_semua(&dir);
@@ -483,6 +491,9 @@ impl App {
             let w = w.trim_start_matches(['⚠', ' ']);
             let (c, w) = if let Some(x) = w.strip_prefix('ℹ') { (redup(), x.trim()) } else { (Color32::from_rgb(0xb3, 0x5c, 0x00), w) };
             ui.label(RichText::new(w).color(c).small());
+        }
+        if let Some(n) = &p.rapi {
+            self.baris_rapi(ui, n);
         }
         // info panel hasil (perbaikan otomatis jalan terlipat a11)
         for w in &p.hasil.info {

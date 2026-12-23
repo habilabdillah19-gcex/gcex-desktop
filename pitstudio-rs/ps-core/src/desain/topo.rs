@@ -92,7 +92,7 @@ impl Mesin<'_> {
     /// `topoStart()`: RL teratas = kelipatan tinggi bench di bawah elevasi tertinggi batas (dibatasi RL atas isian)
     pub(crate) fn topo_start(&self) -> AwalTopo {
         let b = &self.k.base;
-        let src: Vec<P3> = b.src.iter().map(|p| [p[0], p[1], self.topo_z(p[0], p[1])]).collect();
+        let src: Vec<P3> = b.batas_topo().iter().map(|p| [p[0], p[1], self.topo_z(p[0], p[1])]).collect();
         let mut zmx = -1e9f64;
         for p in &src {
             if p[2].is_finite() {

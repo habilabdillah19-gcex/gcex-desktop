@@ -251,6 +251,35 @@ pub(crate) fn st_wave(m: &Mesin, s: &[StrK]) -> Gelombang {
     Gelombang { ns, ne, x }
 }
 
+/// `wvAll(S)` a20: string crest / toe / lantai yang bergelombang atau keriting, hanya bagian yang terlihat (di bawah topografi)
+pub(crate) fn wv_all(m: &Mesin, s: &[StrK]) -> Gelombang {
+    let mut g = Gelombang { ns: 0, ne: 0, x: None };
+    for q in s.iter().filter(|q| q.pts.len() >= 4 && q.t != "road") {
+        let cl0 = tertutup(&q.pts);
+        let mut pc: Vec<(Vec<P3>, bool)> = vec![(q.pts.clone(), cl0)];
+        if m.ada_topo() {
+            let c = potong(m, q);
+            if !(c.len() == 1 && c[0].len() >= q.pts.len() && cl0) {
+                pc = c.into_iter().map(|v| (v, false)).collect();
+            }
+        }
+        let (mut n, mut xx) = (0, None);
+        for (p, closed) in &pc {
+            let r = wv_string_x(p, *closed);
+            if r.0 > 0 {
+                n += r.0;
+                xx = xx.or(r.1);
+            }
+        }
+        if n > 0 {
+            g.ns += 1;
+            g.ne += n;
+            g.x = g.x.or(xx);
+        }
+    }
+    g
+}
+
 /// skor a92 `sc(r)`: stCross + stBerm + stWave.ns
 pub(crate) fn skor(m: &Mesin, s: &[StrK]) -> usize {
     st_cross(m, s).len() + st_berm(m, s).len() + st_wave(m, s).ns
