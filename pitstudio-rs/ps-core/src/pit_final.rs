@@ -194,7 +194,7 @@ pub fn rancang(pj: &Value, c: &desain::rancang::Kandidat) -> Result<PitFinal, St
 }
 
 /// Kemas hasil desain menjadi `PitFinal`: permukaan, garis potong topografi, volume, mesh.
-fn rakit(pj: &Value, k: &Konteks, mut hasil: desain::Hasil, t0: std::time::Instant) -> Result<PitFinal, String> {
+pub fn rakit(pj: &Value, k: &Konteks, mut hasil: desain::Hasil, t0: std::time::Instant) -> Result<PitFinal, String> {
     let isi = crate::proyek_pit::isi(pj);
     let o = isi.o;
     // topografi aktif: TIN (untuk dipotong pit) & grid (topoZ)

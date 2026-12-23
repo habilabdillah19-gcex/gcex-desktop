@@ -21,6 +21,7 @@ mod rainbow_ui;
 mod digit_ui;
 mod edtitik_ui;
 mod front_ui;
+mod pandu_ui;
 mod manual_ui;
 mod render3d;
 mod sayatan_ui;
@@ -296,6 +297,7 @@ struct App {
     ra: rapi_ui::RaUi,
     rc: rancang_ui::RcUi,
     fr: front_ui::FrUi,
+    pd: pandu_ui::PdUi,
     trim: trim_ui::TrimUi,
     hr: hauling_ui::HrUi,
     et: edtitik_ui::EtUi,
@@ -411,6 +413,7 @@ impl App {
             ra: Default::default(),
             rc: Default::default(),
             fr: Default::default(),
+            pd: Default::default(),
             trim: Default::default(),
             hr: Default::default(),
             et: Default::default(),
@@ -587,6 +590,7 @@ impl App {
         self.ra = Default::default();
         self.rc = Default::default();
         self.fr = Default::default();
+        self.pd = Default::default();
         self.pf.galat.clear();
     }
 
@@ -905,6 +909,35 @@ impl App {
         }
     }
 
+    /// Bilah alat → Reset (a69): isi menurut yang sedang dikerjakan; yang belum ada tampil nonaktif.
+    fn menu_reset(&mut self, ui: &mut egui::Ui) {
+        ui.set_min_width(250.0);
+        let edit = self.et.aktif;
+        let mut baris = |ui: &mut egui::Ui, ada: bool, judul: &str, ket: &str| {
+            let k = ui.add_enabled(ada, egui::Button::new(RichText::new(judul).color(BURUK)).frame(false)).clicked();
+            ui.small(if ada { ket.to_owned() } else { format!("{ket} · {}", t("belum ada")) });
+            k
+        };
+        if edit {
+            if baris(ui, !self.et.undo.is_empty(), t("Batalkan semua edit"), t("kembali ke pit awal (masih bisa Ctrl+Y)")) {
+                while !self.et.undo.is_empty() {
+                    self.et_urung(false);
+                }
+                self.pesan = t("Semua edit dibatalkan. Ctrl+Y mengulangi satu per satu.").into();
+                ui.close();
+            }
+        } else if baris(ui, self.pf.hasil.is_some(), t("Hapus hasil Pit final"), t("bentuk awal, geoteknik, jalan tetap")) {
+            self.hapus_pit();
+            self.pesan = t("Hasil Pit final dihapus. Bentuk awal, geoteknik dan jalan tetap: tekan ▶ Buat pit untuk membangun ulang.").into();
+            ui.close();
+        }
+        ui.separator();
+        if baris(ui, self.ada_hasil, t("Hapus hasil jadwal"), t("jalur / urutan gali tetap")) {
+            self.hapus_hasil();
+            ui.close();
+        }
+    }
+
     fn hapus_hasil(&mut self) {
         if let Some(jd) = self.jadwal.as_mut() {
             // ringkasan & waktu hitung lama tidak boleh tersisa di panel Pit Schedule
@@ -1073,6 +1106,10 @@ impl App {
                 if ui.button(t("Pit final…")).clicked() {
                     ui.close();
                     self.pilih = Pilih::PitFinal;
+                }
+                if ui.button(t("▤ Desain terpandu (atas → bawah)…")).clicked() {
+                    ui.close();
+                    if self.pd.jalan() { self.pd.buka = true } else { self.pd.siap = true }
                 }
                 if ui.button(t("☰ Lantai bertingkat + jalan tengah…")).clicked() {
                     ui.close();
@@ -1261,13 +1298,7 @@ impl App {
                 self.legenda = !self.legenda;
             }
             ui.separator();
-            if ui
-                .add_enabled(self.ada_hasil, egui::Button::new(RichText::new(t("⟲ Reset")).color(BURUK)).frame(false))
-                .on_hover_text(t("Hapus hasil jadwal (pengaturan tetap)"))
-                .clicked()
-            {
-                self.hapus_hasil();
-            }
+            ui.menu_button(RichText::new(t("⟲ Reset")).color(BURUK), |ui| self.menu_reset(ui)).response.on_hover_text(t("Hapus hasil yang sudah dijalankan (jadwal, desain atau edit)"));
         });
     }
 
@@ -1898,7 +1929,7 @@ impl App {
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
         self.rect_3d = rect;
         let vp0 = self.kam.vp(rect.width() / rect.height().max(1.0));
-        let et_pakai = self.kuas_masukan(ui, &resp, rect, vp0) || self.et_masukan(ui, &resp, rect, vp0);
+        let et_pakai = self.kuas_masukan(ui, &resp, rect, vp0) || self.et_masukan(ui, &resp, rect, vp0) || self.pd_masukan(ui, &resp, rect, vp0);
         if !et_pakai && resp.dragged_by(egui::PointerButton::Primary) {
             let d = resp.drag_delta();
             self.kam.yaw -= d.x * 0.008;
@@ -2846,6 +2877,8 @@ impl eframe::App for App {
         self.jendela_rancang(&ctx);
         self.fr_cek(&ctx);
         self.jendela_front(&ctx);
+        self.pd_cek(&ctx);
+        self.jendela_pandu(&ctx);
         self.jendela_trim(&ctx);
         self.jendela_hauling(&ctx);
         self.dig_kunci(&ctx);

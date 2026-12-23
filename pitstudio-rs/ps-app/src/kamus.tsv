@@ -693,7 +693,7 @@ RL {}	RL {}	RL {}	RL {}
 Ruas {} · string {} · Delete = hapus ruas	Segment {} · string {} · Delete = delete segment	Segmento {} · línea {} · Supr = borrar segmento	Ruas {} · string {} · Delete = hapus ruas
 Salin	Copy	Copiar	Salin
 Sambung	Join	Unir	Sambungkeun
-Sambung 2 string (celah {} m){}.	Joined 2 strings (gap {} m){}.	2 líneas unidas (hueco {} m){}.	Nyambungkeun 2 string (sela {} m){}.
+Sambung 2 string (celah {} m).	Joined 2 strings (gap {} m).	2 líneas unidas (hueco {} m).	Nyambungkeun 2 string (sela {} m).
 Sambung A + B	Join A + B	Unir A + B	Sambungkeun A + B
 Sambung hanya untuk garis terbuka. Buka poligon dulu dengan Putus.	Join works on open lines only. Open the polygon with Break first.	Unir solo para líneas abiertas. Abra antes el polígono con Romper.	Sambungkeun ngan pikeun garis kabuka. Buka heula poligon ku Pegatkeun.
 Sambung: klik ujung string B (ujung lain string yang sama = tutup menjadi poligon).	Join: click the end of string B (other end of the same string = close to polygon).	Unir: clic en el extremo de la línea B (otro extremo de la misma línea = cerrar polígono).	Sambungkeun: klik tungtung string B (tungtung séjén string nu sarua = tutup jadi poligon).
@@ -1105,3 +1105,131 @@ Ubah sudut muka bench ke dalam rentang izin, atau lebarkan rentang izinnya bila 
 Periksa letak poligon, RL bawah, dan batas pit final; bila perlu perbesar poligon atau kurangi beda RL.	Check the polygon position, the bottom RL and the final pit limit; if needed enlarge the polygon or reduce the RL difference.	Revise la posición del polígono, el RL inferior y el límite del tajo final; si hace falta, agrande el polígono o reduzca la diferencia de RL.	Pariksa tempat poligon, RL handap, jeung wates pit final; lamun perlu gedéan poligon atawa kurangan béda RL.
 Gambar minimal satu poligon front dulu.	Draw at least one front polygon first.	Dibuje primero al menos un polígono de frente.	Gambar heula minimal hiji poligon front.
 Isi RL base bulan ini.	Enter this month's base RL.	Ingrese el RL base de este mes.	Eusian RL base bulan ieu.
+Sambung 2 string (celah {} m) dan ditutup menjadi poligon.	Joined 2 strings (gap {} m) and closed into a polygon.	2 líneas unidas (hueco {} m) y cerradas en un polígono.	Nyambungkeun 2 string (sela {} m) jeung ditutup jadi poligon.
+Kedua ujung berjarak {} m, kemungkinan salah klik. Klik ujung itu sekali lagi untuk tetap menyambung, Esc = batal.	The two ends are {} m apart, probably a misclick. Click that end again to join anyway, Esc = cancel.	Los extremos están a {} m, probablemente un clic erróneo. Haga clic otra vez en ese extremo para unir, Esc = cancelar.	Dua tungtung jarakna {} m, meureun salah klik. Klik deui tungtung éta pikeun tetep nyambungkeun, Esc = batal.
+String {} · poligon tertutup · {} titik · RL {}	String {} · closed polygon · {} points · RL {}	Línea {} · polígono cerrado · {} puntos · RL {}	String {} · poligon katutup · {} titik · RL {}
+String {} · garis terbuka, celah ujung {} m · {} titik · RL {}	String {} · open line, end gap {} m · {} points · RL {}	Línea {} · línea abierta, hueco entre extremos {} m · {} puntos · RL {}	String {} · garis kabuka, sela tungtung {} m · {} titik · RL {}
+Hapus hasil yang sudah dijalankan (jadwal, desain atau edit)	Clear results already run (schedule, design or edits)	Borrar resultados ya ejecutados (programa, diseño o ediciones)	Hapus hasil nu geus dijalankeun (jadwal, desain atawa edit)
+belum ada	none yet	aún no hay	can aya
+Batalkan semua edit	Undo all edits	Deshacer todas las ediciones	Bolaykeun sadaya edit
+kembali ke pit awal (masih bisa Ctrl+Y)	back to the original pit (Ctrl+Y still works)	volver al tajo original (Ctrl+Y sigue disponible)	balik ka pit awal (Ctrl+Y tetep bisa)
+Semua edit dibatalkan. Ctrl+Y mengulangi satu per satu.	All edits undone. Ctrl+Y redoes them one by one.	Todas las ediciones deshechas. Ctrl+Y las rehace una a una.	Sadaya edit dibolaykeun. Ctrl+Y malikan hiji-hiji.
+Hapus hasil Pit final	Delete Final pit result	Borrar resultado del tajo final	Hapus hasil Pit final
+bentuk awal, geoteknik, jalan tetap	base shape, geotechnics and ramps are kept	se conservan forma base, geotecnia y rampas	wangun awal, geoteknik, jalan tetep
+Hasil Pit final dihapus. Bentuk awal, geoteknik dan jalan tetap: tekan ▶ Buat pit untuk membangun ulang.	Final pit result deleted. Base shape, geotechnics and ramps are kept: press ▶ Build pit to rebuild.	Resultado del tajo final borrado. Se conservan forma base, geotecnia y rampas: pulse ▶ Construir tajo para reconstruir.	Hasil Pit final dihapus. Wangun awal, geoteknik jeung jalan tetep: pencét ▶ Jieun pit pikeun ngawangun deui.
+jalur / urutan gali tetap	dig paths / sequence are kept	se conservan rutas / secuencia de excavación	jalur / urutan gali tetep
+lantai lebih sempit dari lantai minimum	floor narrower than the minimum floor	piso más angosto que el mínimo	lantai leuwih heureut tibatan lantai minimum
+tertahan batas pit final	stopped by the final pit limit	detenido por el límite del tajo final	katahan wates pit final
+RL target tercapai	target RL reached	RL objetivo alcanzado	RL targét kahontal
+poligon habis	polygon used up	polígono agotado	poligon béak
+di luar topografi	outside the topography	fuera de la topografía	di luar topografi
+masih bisa lebih dalam	can still go deeper	aún puede profundizar	masih bisa leuwih jero
+galat hitung	calculation error	error de cálculo	galat itungan
+Volume sudah di rentang target bila bench ini diterima. Terima bench ini, lalu klik Selesai.	Volume is within the target range once this bench is accepted. Accept this bench, then click Finish.	El volumen queda en el rango objetivo al aceptar este banco. Acéptelo y pulse Terminar.	Volume geus asup rentang targét lamun bench ieu ditarima. Tarima bench ieu, tuluy klik Réngsé.
+Volume yang sudah diterima sudah cukup; bench ini membuatnya {}% di atas target. Klik Selesai tanpa menerima bench ini.	The accepted volume is enough; this bench takes it {}% above target. Click Finish without accepting this bench.	El volumen aceptado es suficiente; este banco lo deja {}% sobre el objetivo. Pulse Terminar sin aceptar este banco.	Volume nu ditarima geus cukup; bench ieu ngajadikeun {}% di luhur targét. Klik Réngsé tanpa narima bench ieu.
+Bench ini membuat volume {}% di atas target. Kecilkan bench ini dengan Ubah bentuk bench ini (tarik sisi yang tidak perlu digali), atau terima apa adanya.	This bench takes the volume {}% above target. Shrink it with Reshape this bench (drag in the sides that need no digging), or accept it as is.	Este banco deja el volumen {}% sobre el objetivo. Redúzcalo con Cambiar forma de este banco (arrastre los lados que no hace falta excavar) o acéptelo así.	Bench ieu ngajadikeun volume {}% di luhur targét. Leutikan ku Robah wangun bench ieu (tarik sisi nu teu perlu digali), atawa tarima sakumaha ayana.
+Bentuk sekarang hanya sampai RL {}; untuk sampai RL {} lantai harus ±{} m lebih lebar di arah sempitnya. Lebih murah dikoreksi di bench atas: klik Batalkan bench terakhir sampai bench yang masih bisa dilebarkan, atau terima lantai akhir ini.	The current shape only reaches RL {}; to reach RL {} the floor must be ±{} m wider across its narrow side. It is cheaper to correct in the upper benches: click Undo last bench back to one that can still be widened, or accept this final floor.	La forma actual solo llega a RL {}; para llegar a RL {} el piso debe ser ±{} m más ancho en su lado angosto. Es más barato corregir en los bancos superiores: pulse Deshacer último banco hasta uno que aún pueda ensancharse, o acepte este piso final.	Wangun ayeuna ngan nepi ka RL {}; sangkan nepi ka RL {} lantai kudu ±{} m leuwih rubak di sisi heureutna. Leuwih murah dioméan di bench luhur: klik Bolaykeun bench panungtung nepi ka bench nu masih bisa dirubakan, atawa tarima lantai ahir ieu.
+Di bawah RL {} galian tertahan pit final. RL target {} tidak bisa dicapai di lokasi ini.	Below RL {} the excavation is held by the final pit. Target RL {} cannot be reached here.	Bajo RL {} la excavación queda detenida por el tajo final. El RL objetivo {} no se alcanza aquí.	Di handapeun RL {} galian katahan pit final. RL targét {} teu bisa kahontal di dieu.
+Setelah bench ini lantai sudah minimum. Terima bench ini lalu klik Selesai.	After this bench the floor is at its minimum. Accept it, then click Finish.	Tras este banco el piso ya es mínimo. Acéptelo y pulse Terminar.	Sanggeus bench ieu lantai geus minimum. Tarima bench ieu tuluy klik Réngsé.
+Tidak ada jalan aktif di bench ini: lantai di bawahnya tidak terjangkau alat angkut. Centang aktif pada jalan bila bench ini perlu jalan.	No active ramp on this bench: haul trucks cannot reach the floor below. Tick active on a ramp if this bench needs one.	No hay rampa activa en este banco: los camiones no llegan al piso inferior. Marque activa en una rampa si este banco la necesita.	Teu aya jalan aktip di bench ieu: lantai di handapna teu kahontal alat angkut. Centang aktip dina jalan lamun bench ieu perlu jalan.
+balik arah jalan {} mulai bench ini	reverse ramp {} from this bench	invertir la rampa {} desde este banco	balikkeun arah jalan {} ti bench ieu
+hapus switchback di ujung bench ini (jalan {})	remove the switchback at the end of this bench (ramp {})	quitar el switchback al final de este banco (rampa {})	hapus switchback di tungtung bench ieu (jalan {})
+pasang switchback di ujung bench ini (jalan {})	add a switchback at the end of this bench (ramp {})	poner un switchback al final de este banco (rampa {})	pasang switchback di tungtung bench ieu (jalan {})
+Pilihan jalan lain lebih baik: {} → bisa turun sampai RL {} (sekarang RL {}), lantai akhir {} m² (sekarang {} m²).	A better ramp option: {} → can go down to RL {} (now RL {}), final floor {} m² (now {} m²).	Hay una rampa mejor: {} → puede bajar hasta RL {} (ahora RL {}), piso final {} m² (ahora {} m²).	Pilihan jalan séjén leuwih alus: {} → bisa turun nepi ka RL {} (ayeuna RL {}), lantai ahir {} m² (ayeuna {} m²).
+Impor topografi dulu (butir 1).	Import topography first (item 1).	Importe la topografía primero (punto 1).	Impor topografi heula (butir 1).
+Gambar dulu batas bukaan di permukaan (butir 2).	Draw the opening boundary on the surface first (item 2).	Dibuje primero el límite de apertura en superficie (punto 2).	Gambar heula wates bukaan di permukaan (butir 2).
+Desain terpandu selesai: {} bench · {} m³ galian · lantai RL {}	Guided design finished: {} benches · {} m³ excavated · floor RL {}	Diseño guiado terminado: {} bancos · {} m³ excavados · piso RL {}	Desain dipandu réngsé: {} bench · {} m³ galian · lantai RL {}
+Tarik garis lebih panjang (titik 2 terlalu dekat).	Draw a longer line (point 2 is too close).	Trace una línea más larga (el punto 2 está muy cerca).	Tarik garis leuwih panjang (titik 2 deukeut teuing).
+Pintu masuk dan arah jalan utama disimpan.	Main ramp entry and direction saved.	Entrada y dirección de la rampa principal guardadas.	Panto asup jeung arah jalan utama disimpen.
+sudut minimum {}°: tidak bisa lebih lancip	minimum angle {}°: cannot be sharper	ángulo mínimo {}°: no puede ser más agudo	juru minimum {}°: teu bisa leuwih seukeut
+geser {} m · 	moved {} m · 	movido {} m · 	géser {} m · 
+Zona turun · RL {}	Descent zone · RL {}	Zona de descenso · RL {}	Zona turun · RL {}
+Lantai bila diteruskan · RL {}	Floor if continued · RL {}	Piso si se continúa · RL {}	Lantai lamun diteruskeun · RL {}
+Desain terpandu: atas → bawah	Guided design: top → down	Diseño guiado: arriba → abajo	Desain dipandu: luhur → handap
+Anda menentukan bentuk dan letak pit; Pit Studio menghitung bench, jalan, dan volume, memberi pandangan ke depan, dan memberi saran. Satu langkah = satu bench turun, seperti urutan penambangan di lapangan.	You set the pit shape and position; Pit Studio computes benches, ramps and volume, looks ahead and gives advice. One step = one bench down, like the real mining sequence.	Usted define la forma y posición del tajo; Pit Studio calcula bancos, rampas y volumen, mira hacia adelante y aconseja. Un paso = un banco abajo, como en la secuencia real de minado.	Anjeun nangtukeun wangun jeung letak pit; Pit Studio ngitung bench, jalan jeung volume, méré pandangan ka hareup jeung saran. Hiji léngkah = hiji bench turun, siga runtuyan nambang di lapangan.
+1. Topografi	1. Topography	1. Topografía	1. Topografi
+Impor…	Import…	Importar…	Impor…
+2. Batas bukaan di permukaan	2. Opening boundary on the surface	2. Límite de apertura en superficie	2. Wates bukaan di permukaan
+sudah digambar	drawn	dibujado	geus digambar
+Gambar ulang	Redraw	Redibujar	Gambar deui
+Gambar	Draw	Dibujar	Gambar
+3. Pintu masuk jalan	3. Ramp entry	3. Entrada de la rampa	3. Panto asup jalan
+sudah ditarik	set	definida	geus ditarik
+belum ditarik (otomatis: bibir terendah)	not set (automatic: lowest rim)	sin definir (automático: borde más bajo)	can ditarik (otomatis: biwir panghandapna)
+Tarik arah	Draw direction	Trazar dirección	Tarik arah
+Dipakai: bench {} m · muka {}° · berm {} m tiap {} bench · lantai min {} m · jalan {} m @{}%. Ubah di panel Properti › Pit final.	In use: bench {} m · face {}° · berm {} m every {} benches · min floor {} m · ramp {} m @{}%. Change in Properties › Final pit.	En uso: banco {} m · cara {}° · berma {} m cada {} bancos · piso mín {} m · rampa {} m @{}%. Cambie en Propiedades › Tajo final.	Dipaké: bench {} m · beungeut {}° · berm {} m unggal {} bench · lantai min {} m · jalan {} m @{}%. Robah di panel Properti › Pit final.
+Galian tetap di dalam pit final	Keep the excavation inside the final pit	Mantener la excavación dentro del tajo final	Galian tetep di jero pit final
+Bench dijepit ke batas pit final yang dimuat (sama dengan jenis desain Staging)	Benches are clamped to the loaded final pit limit (same as the Staging design type)	Los bancos se ajustan al límite del tajo final cargado (igual que el diseño Staging)	Bench dijepit ka wates pit final nu dimuat (sarua jeung jenis desain Staging)
+Batas pit final: tidak dipakai (belum dimuat).	Final pit limit: not used (not loaded).	Límite del tajo final: no se usa (no cargado).	Wates pit final: teu dipaké (can dimuat).
+4. Target volume	4. Target volume	4. Volumen objetivo	4. Targét volume
+Kosong = tanpa target. Selama mendesain tampil persen terhadap target.	Empty = no target. The percentage of target is shown while designing.	Vacío = sin objetivo. Durante el diseño se muestra el porcentaje del objetivo.	Kosong = tanpa targét. Salila ngadesain katémbong persén kana targét.
+RL target (lantai)	Target RL (floor)	RL objetivo (piso)	RL targét (lantai)
+RL lantai yang dituju. Kosong = turun sampai lantai minimum.	Floor RL to reach. Empty = go down to the minimum floor.	RL de piso buscado. Vacío = bajar hasta el piso mínimo.	RL lantai nu dituju. Kosong = turun nepi ka lantai minimum.
+Sudut dalam minimum	Minimum inner angle	Ángulo interior mínimo	Juru jero minimum
+Sudut terkecil yang boleh terbentuk di sudut bukaan dan saat mengubah bentuk bench, mis. 120 untuk sudut pit yang terbuka.	Smallest angle allowed at opening corners and when reshaping a bench, e.g. 120 for open pit corners.	Menor ángulo permitido en las esquinas de apertura y al cambiar la forma del banco, p. ej. 120 para esquinas abiertas.	Juru pangleutikna nu meunang kabentuk di juru bukaan jeung nalika ngarobah wangun bench, conto 120 pikeun juru pit nu muka.
+Garis bench lurus & sejajar, sudut tajam	Straight, parallel bench lines with sharp corners	Líneas de banco rectas y paralelas, esquinas vivas	Garis bench lempeng & sajajar, juru seukeut
+Semua dinding dihitung dari satu RL acuan sehingga garis bench lurus dan sejajar, sudut denah tajam. Tanpa centang: dinding mengikuti naik-turun topografi di batas.	All walls are computed from one reference RL, so bench lines are straight and parallel with sharp plan corners. Unticked: walls follow the ups and downs of the topography at the boundary.	Todos los taludes se calculan desde un RL de referencia: líneas de banco rectas y paralelas, esquinas vivas. Sin marcar: los taludes siguen la topografía en el límite.	Sadaya dinding diitung ti hiji RL acuan sahingga garis bench lempeng jeung sajajar, juru denah seukeut. Tanpa centang: dinding nuturkeun naék-turunna topografi di wates.
+▶ Mulai desain terpandu	▶ Start guided design	▶ Iniciar diseño guiado	▶ Mimitian desain dipandu
+Desain terpandu · bench demi bench	Guided design · bench by bench	Diseño guiado · banco por banco	Desain dipandu · bench per bench
+Menghitung…	Calculating…	Calculando…	Ngitung…
+Tutup	Close	Cerrar	Tutup
+Pratinjau bench #{}: RL {} → {}	Preview of bench #{}: RL {} → {}	Vista previa del banco #{}: RL {} → {}	Pratinjau bench #{}: RL {} → {}
+berm {} m	berm {} m	berma {} m	berm {} m
+Crest bench ini sudah di atas permukaan: terima lalu Selesai.	This bench crest is already above the surface: accept, then Finish.	La cresta de este banco ya está sobre la superficie: acepte y pulse Terminar.	Crest bench ieu geus di luhur permukaan: tarima tuluy Réngsé.
+Lantai minimum tercapai setelah bench ini.	Minimum floor reached after this bench.	Piso mínimo alcanzado tras este banco.	Lantai minimum kahontal sanggeus bench ieu.
+Tidak bisa membuat bench berikutnya ({}). Klik Selesai.	Cannot make the next bench ({}). Click Finish.	No se puede crear el siguiente banco ({}). Pulse Terminar.	Teu bisa nyieun bench salajengna ({}). Klik Réngsé.
+{} bench diterima.	{} benches accepted.	{} bancos aceptados.	{} bench ditarima.
+Volume: bench ini ±{} m³ · sudah diterima {} m³	Volume: this bench ±{} m³ · accepted {} m³	Volumen: este banco ±{} m³ · aceptado {} m³	Volume: bench ieu ±{} m³ · geus ditarima {} m³
+Sekarang {}% → bila bench ini diterima {}%	Now {}% → once this bench is accepted {}%	Ahora {}% → al aceptar este banco {}%	Ayeuna {}% → lamun bench ieu ditarima {}%
+RL sekarang {}	Current RL {}	RL actual {}	RL ayeuna {}
+ · target {}	 · target {}	 · objetivo {}	 · targét {}
+ ({} bench lagi, ramp ±{} m)	 ({} benches to go, ramp ±{} m)	 ({} bancos más, rampa ±{} m)	 ({} bench deui, ramp ±{} m)
+Jalan di bench ini	Ramps on this bench	Rampas en este banco	Jalan di bench ieu
+Jalan {}	Ramp {}	Rampa {}	Jalan {}
+aktif	active	activa	aktip
+Jalan turun di bench ini	The ramp descends on this bench	La rampa desciende en este banco	Jalan turun di bench ieu
+⇄ Balik	⇄ Reverse	⇄ Invertir	⇄ Balik
+Balik arah jalan mulai bench ini	Reverse the ramp from this bench	Invertir la rampa desde este banco	Balikkeun arah jalan ti bench ieu
+sb di ujung	sb at end	sb al final	sb di tungtung
+Berbalik arah di akhir bench ini	Switch back at the end of this bench	Cambia de sentido al final de este banco	Malik arah di tungtung bench ieu
+Hapus switchback manual	Remove manual switchbacks	Quitar switchbacks manuales	Hapus switchback manual
+Tidak ada jalan. Tarik arah jalan untuk menambah jalan mulai bench ini.	No ramp. Draw a ramp direction to add one from this bench.	Sin rampa. Trace una dirección para añadir una desde este banco.	Teu aya jalan. Tarik arah jalan pikeun nambah jalan ti bench ieu.
+↗ Tarik arah jalan (titik 1 → 2)	↗ Draw ramp direction (point 1 → 2)	↗ Trazar dirección de rampa (punto 1 → 2)	↗ Tarik arah jalan (titik 1 → 2)
+Jalan terdekat (≤ 150 m dari titik 1) diarahkan ulang mulai bench ini; bila tidak ada, jalan baru ditambahkan	The nearest ramp (≤ 150 m from point 1) is redirected from this bench; if none, a new ramp is added	La rampa más cercana (≤ 150 m del punto 1) se reorienta desde este banco; si no hay, se añade una nueva	Jalan pangdeukeutna (≤ 150 m ti titik 1) diarahkeun deui ti bench ieu; lamun euweuh, jalan anyar ditambahkeun
+↺ Klik titik switchback	↺ Click a switchback point	↺ Clic en punto de switchback	↺ Klik titik switchback
+Klik di dinding bench yang dipratinjau: jalan berbalik arah di titik itu. Esc = selesai.	Click on the wall of the previewed bench: the ramp switches back there. Esc = done.	Haga clic en la pared del banco previsto: la rampa cambia de sentido allí. Esc = listo.	Klik dina dinding bench nu dipratinjau: jalan malik arah di titik éta. Esc = réngsé.
+▱ Gambar zona turun	▱ Draw descent zone	▱ Dibujar zona de descenso	▱ Gambar zona turun
+Bench Break: mulai bench berikutnya, penurunan hanya di dalam poligon zona; sisi lain berhenti (jadi lantai). Zona berlapis: penurunan hanya di irisan semua zona.	Bench Break: from the next bench, descent happens only inside the zone polygon; the rest stops (becomes floor). Stacked zones: descent only in their intersection.	Bench Break: desde el siguiente banco solo se baja dentro del polígono; el resto se detiene (queda como piso). Zonas superpuestas: solo se baja en su intersección.	Bench Break: ti bench salajengna, turun ngan di jero poligon zona; sésana eureun (jadi lantai). Zona numpuk: turun ngan di irisan sadaya zona.
+Hapus zona ini	Delete this zone	Eliminar esta zona	Hapus zona ieu
+✎ Ubah bentuk bench ini	✎ Reshape this bench	✎ Cambiar forma de este banco	✎ Robah wangun bench ieu
+Seret titik putih untuk memindah; klik atau seret titik kuning di tengah sisi untuk menambah titik; Shift+klik titik putih untuk menghapus. Hanya bisa mengecilkan ke arah dalam: batas geoteknik tetap dijaga.	Drag a white point to move it; click or drag a yellow mid-side point to add one; Shift+click a white point to delete it. Shrinking inward only: geotechnical limits still hold.	Arrastre un punto blanco para moverlo; haga clic o arrastre un punto amarillo para añadir; Mayús+clic en uno blanco para borrarlo. Solo reduce hacia adentro: se respetan los límites geotécnicos.	Sérét titik bodas pikeun mindahkeun; klik atawa sérét titik konéng di tengah sisi pikeun nambah titik; Shift+klik titik bodas pikeun ngahapus. Ngan bisa ngaleutikan ka jero: wates geoteknik tetep dijaga.
+↺ Bentuk usulan	↺ Proposed shape	↺ Forma propuesta	↺ Wangun usulan
+Buang perubahan bentuk pada bench ini	Discard the reshaping of this bench	Descartar el cambio de forma de este banco	Piceun parobahan wangun di bench ieu
+Bentuk bench ini sudah Anda ubah. Bagian yang keluar dari batas geoteknik tidak dipakai; badan jalan dipertahankan.	You have reshaped this bench. Parts beyond the geotechnical limit are ignored; the ramp body is kept.	Ha cambiado la forma de este banco. Lo que excede el límite geotécnico no se usa; la rampa se conserva.	Wangun bench ieu geus dirobah. Bagian nu kaluar tina wates geoteknik teu dipaké; awak jalan dipertahankeun.
+Bentuk yang diubah terlalu kecil ({}): dipakai bentuk usulan.	The edited shape is too small ({}): the proposed shape is used.	La forma editada es demasiado pequeña ({}): se usa la propuesta.	Wangun nu dirobah leutik teuing ({}): dipaké wangun usulan.
+Pandangan ke depan	Look ahead	Vista hacia adelante	Pandangan ka hareup
+Bila diteruskan apa adanya setelah bench ini	If continued as is after this bench	Si se continúa así tras este banco	Lamun diteruskeun sakumaha ayana sanggeus bench ieu
+Masih bisa turun {} bench sampai lantai RL {}: berhenti karena {}.	Can still go down {} benches to floor RL {}: stops because {}.	Aún puede bajar {} bancos hasta el piso RL {}: se detiene porque {}.	Masih bisa turun {} bench nepi ka lantai RL {}: eureun lantaran {}.
+Lantai: {} m², lebar ±{} m	Floor: {} m², width ±{} m	Piso: {} m², ancho ±{} m	Lantai: {} m², rubak ±{} m
+Bench terakhir tanpa jalan.	The last bench has no ramp.	El último banco no tiene rampa.	Bench panungtung tanpa jalan.
+Bench ini yang terakhir: {}. Lantai RL {}: {} m², lebar ±{} m.	This is the last bench: {}. Floor RL {}: {} m², width ±{} m.	Este es el último banco: {}. Piso RL {}: {} m², ancho ±{} m.	Bench ieu nu panungtung: {}. Lantai RL {}: {} m², rubak ±{} m.
+RL target {} tidak tercapai dengan bentuk sekarang (kurang {} bench).	Target RL {} is not reached with the current shape ({} benches short).	El RL objetivo {} no se alcanza con la forma actual (faltan {} bancos).	RL targét {} teu kahontal ku wangun ayeuna (kurang {} bench).
+RL target {} tercapai.	Target RL {} reached.	RL objetivo {} alcanzado.	RL targét {} kahontal.
+menempel	touching	en contacto	napel
+Jarak ke pit final di RL {}: {}	Distance to the final pit at RL {}: {}	Distancia al tajo final en RL {}: {}	Jarak ka pit final di RL {}: {}
+✓ Terima bench ini & lanjut	✓ Accept this bench & continue	✓ Aceptar este banco y seguir	✓ Tarima bench ieu & teruskeun
+↶ Batalkan bench terakhir	↶ Undo last bench	↶ Deshacer último banco	↶ Bolaykeun bench panungtung
+▶ Otomatis sampai habis	▶ Automatic to the end	▶ Automático hasta el final	▶ Otomatis nepi ka béak
+■ Selesai: jadikan hasil	■ Finish: use as result	■ Terminar: usar como resultado	■ Réngsé: jadikeun hasil
+✕ Buang desain ini	✕ Discard this design	✕ Descartar este diseño	✕ Piceun desain ieu
+Kembali ke hasil Pit final sebelumnya	Back to the previous final pit result	Volver al resultado anterior del tajo final	Balik ka hasil Pit final saméméhna
+Pintasan: Enter terima · Backspace batalkan · R balik arah jalan A · S klik switchback	Shortcuts: Enter accept · Backspace undo · R reverse ramp A · S click switchback	Atajos: Enter aceptar · Retroceso deshacer · R invertir rampa A · S clic switchback	Pintasan: Enter tarima · Backspace bolaykeun · R balikkeun jalan A · S klik switchback
+▤ Desain terpandu (atas → bawah)…	▤ Guided design (top → down)…	▤ Diseño guiado (arriba → abajo)…	▤ Desain dipandu (luhur → handap)…
+▤ Bench demi bench	▤ Bench by bench	▤ Banco por banco	▤ Bench per bench
+Pratinjau satu bench dan jalannya, atur arah / switchback / zona turun, terima, lalu lanjut ke bench berikutnya	Preview one bench and its ramp, set direction / switchback / descent zone, accept, then go on to the next bench	Vista previa de un banco y su rampa; ajuste dirección / switchback / zona, acepte y siga con el siguiente	Pratinjau hiji bench jeung jalanna, atur arah / switchback / zona turun, tarima, tuluy ka bench salajengna
+utara	north	norte	kalér
+timur	east	este	wétan
+selatan	south	sur	kidul
+barat	west	oeste	kulon
+Klik lebih dekat ke dinding bench yang sedang dipratinjau.	Click closer to the wall of the previewed bench.	Haga clic más cerca de la pared del banco previsto.	Klik leuwih deukeut ka dinding bench nu keur dipratinjau.
+Titik jalan berada di luar zona turun: tarik ulang arah jalan di dalam zona.	The ramp point lies outside the descent zone: redraw the ramp direction inside the zone.	El punto de la rampa está fuera de la zona de descenso: trace de nuevo la dirección dentro de la zona.	Titik jalan aya di luar zona turun: tarik deui arah jalan di jero zona.

@@ -112,6 +112,7 @@ impl App {
         if self.pf.jalan.is_some() {
             return;
         }
+        self.pd_lepas();
         let ter = self.ter_aktif();
         let lnk = self.lnk_aktif();
         let k: Kerja = Arc::new(Mutex::new(None));
@@ -314,6 +315,10 @@ impl App {
                 if let Ok(v) = std::env::var("PITSTUDIO_FRONT") {
                     self.fr_kait(&v);
                 }
+                // kait uji: PITSTUDIO_PANDU → desain terpandu / bench demi bench (lihat pd_kait)
+                if let Ok(v) = std::env::var("PITSTUDIO_PANDU") {
+                    self.pd_kait(&v, ctx);
+                }
                 // kait uji: PITSTUDIO_RAMPLUAR=1 banding, =2 banding lalu pakai
                 if let Ok(v) = std::env::var("PITSTUDIO_RAMPLUAR")
                     && self.ro.awal()
@@ -403,6 +408,7 @@ impl App {
 
     /// Hapus hasil pit (tombol "Hapus hasil").
     pub(super) fn hapus_pit(&mut self) {
+        self.pd_lepas();
         self.pf.hasil = None;
         self.pf.galat.clear();
         self.hr_pit_baru();
@@ -471,6 +477,9 @@ impl App {
                 .clicked()
             {
                 self.buat_pit();
+            }
+            if ui.add_enabled(!sibuk, egui::Button::new(t("▤ Bench demi bench"))).on_hover_text(t("Pratinjau satu bench dan jalannya, atur arah / switchback / zona turun, terima, lalu lanjut ke bench berikutnya")).clicked() {
+                if self.pd.jalan() { self.pd.buka = true } else { self.pd_mulai(false, ui.ctx()) }
             }
             if sibuk {
                 ui.spinner();

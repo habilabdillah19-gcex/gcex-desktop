@@ -20,6 +20,8 @@ pub struct EtUi {
     pub ubah: bool,
     /// Sambung: ujung A menunggu klik ujung B
     pub smb: Option<(usize, usize)>,
+    /// Sambung dengan celah > 50 m menunggu klik kedua di ujung yang sama (`confirm` a56)
+    pub jauh: Option<(usize, usize)>,
     /// indeks string topografi untuk snap saat menyeret
     pub topo: Vec<ps_core::digit::IdxTopo>,
 }
@@ -46,6 +48,16 @@ pub(crate) fn snap_l(s: &[Vec<P3>], si: usize, vi: usize) -> Option<(P3, f64)> {
         }
     }
     best.map(|b| (b, bd))
+}
+
+/// jarak datar dua titik (string, titik)
+fn celah(s: &[Vec<P3>], a: (usize, usize), b: (usize, usize)) -> f64 {
+    let (p, q) = (s[a.0][a.1], s[b.0][b.1]);
+    (p[0] - q[0]).hypot(p[1] - q[1])
+}
+/// Sambung lewat celah > 50 m hampir pasti salah klik: minta klik kedua di ujung yang sama.
+fn perlu_yakin(g: f64, a: (usize, usize), b: (usize, usize), sudah: Option<(usize, usize)>) -> bool {
+    g > 50.0 && a != b && sudah != Some(b)
 }
 
 /// `smbJoin(a,b)` untuk dua string berbeda: ujung yang dipilih disambung (A berakhir di ujung a, B mulai di ujung b),
@@ -191,7 +203,14 @@ impl App {
                     }
                 }
                 if let (Some(a), Some(b)) = (self.et.smb, h) {
+                    let g = celah(&self.et.s, a, b);
+                    if perlu_yakin(g, a, b, self.et.jauh) {
+                        self.et.jauh = Some(b);
+                        self.pesan = tr!("Kedua ujung berjarak {} m, kemungkinan salah klik. Klik ujung itu sekali lagi untuk tetap menyambung, Esc = batal.", angka(g, 1));
+                        return true;
+                    }
                     self.et.smb = None;
+                    self.et.jauh = None;
                     self.et_sambung(a, b);
                 } else {
                     self.et.sel = h;
@@ -232,6 +251,7 @@ impl App {
         if esc {
             self.et.sel = None;
             self.et.smb = None;
+            self.et.jauh = None;
             self.man_lepas();
         }
         if sn {
@@ -292,6 +312,7 @@ impl App {
             return;
         }
         self.et.smb = Some((si, vi));
+        self.et.jauh = None;
         self.pesan = t("Sambung: klik ujung string B (ujung lain string yang sama = tutup menjadi poligon).").into();
     }
 
@@ -318,12 +339,15 @@ impl App {
         }
         self.et_simpan_undo();
         let (gap, tutup) = sambung_l(&mut self.et.s, a, b);
-        let cl = if tutup { " dan ditutup menjadi poligon" } else { "" };
         if b.0 < self.et.t.len() {
             self.et.t.remove(b.0);
         }
         self.et.sel = None;
-        self.pesan = tr!("Sambung 2 string (celah {} m){}.", angka(gap, 1), cl);
+        self.pesan = if tutup {
+            tr!("Sambung 2 string (celah {} m) dan ditutup menjadi poligon.", angka(gap, 1))
+        } else {
+            tr!("Sambung 2 string (celah {} m).", angka(gap, 1))
+        };
     }
 
     pub(super) fn et_hapus(&mut self) {
@@ -501,6 +525,17 @@ mod uji {
         assert!((d - 13f64.sqrt()).abs() < 1e-12);
         // > 15 m → tidak ada
         assert_eq!(snap_l(&[vec![[0.0, 0.0, 0.0]], vec![[20.0, 0.0, 0.0]]], 0, 0), None);
+    }
+
+    #[test]
+    fn celah_jauh_minta_konfirmasi() {
+        let s = vec![vec![[0.0, 0.0, 1.0], [5.0, 0.0, 1.0]], vec![[56.0, 0.0, 1.0], [54.0, 0.0, 1.0]]];
+        let g = |b| celah(&s, (0, 1), (1, b));
+        assert_eq!((g(0), g(1)), (51.0, 49.0));
+        assert!(perlu_yakin(g(0), (0, 1), (1, 0), None));
+        assert!(!perlu_yakin(g(0), (0, 1), (1, 0), Some((1, 0))), "klik kedua di ujung yang sama = lanjut");
+        assert!(perlu_yakin(g(0), (0, 1), (1, 0), Some((1, 1))));
+        assert!(!perlu_yakin(g(1), (0, 1), (1, 1), None));
     }
 
     #[test]

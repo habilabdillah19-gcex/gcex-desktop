@@ -125,7 +125,7 @@ impl App {
             let q = self.dga_terapkan(p, shift);
             self.dig.pts.push(q);
             // titik sambung jalan (front bulanan) cukup satu klik
-            if self.dig.aktif == Some("frs") {
+            if self.dig.aktif == Some("frs") || self.dig.aktif == Some("pds") || (matches!(self.dig.aktif, Some("pda" | "pdj")) && self.dig.pts.len() == 2) {
                 self.dig_selesai();
             }
         }
@@ -137,7 +137,7 @@ impl App {
     }
 
     pub(super) fn dig_mulai(&mut self, kind: &'static str) {
-        if kind == "zona" || kind == "lnk" || kind == "ter" || kind == "trim" || kind == "man" || kind.starts_with("fr") {
+        if kind == "zona" || kind == "lnk" || kind == "ter" || kind == "trim" || kind == "man" || kind.starts_with("fr") || kind.starts_with("pd") {
             self.dig = DigUi { aktif: Some(kind), topo: self.idx_topo(), ..Default::default() };
             self.pesan = t("Klik di 3D untuk titik. Enter / klik ganda = selesai · Backspace = hapus titik · Esc = batal.").into();
             return;
@@ -145,6 +145,8 @@ impl App {
         if self.pit.is_none() {
             self.pit = Some(ps_core::proyek_pit::susun(None, t("Pit baru"), &[], None));
         }
+        // topografi project baru dibangun saat pertama dibutuhkan
+        self.lapbm_permukaan();
         if self.lap_bm.topo.is_none() && self.prm_f("srl").is_none() {
             self.pesan = t("Impor topografi dulu atau isi RL.").into();
             return;
@@ -169,6 +171,10 @@ impl App {
         }
         if k.starts_with("fr") {
             self.fr_dig(k, &pts);
+            return;
+        }
+        if k.starts_with("pd") {
+            self.pd_dig(k, &pts);
             return;
         }
         if k == "lnk" {
@@ -477,8 +483,9 @@ impl App {
         let p = ui.painter().with_clip_rect(rect);
         let zr = self.prm_f("srl");
         self.fr_overlay(&p, &ke);
+        self.pd_overlay(&p, &ke);
         if let Some(k) = self.dig.aktif {
-            let zr = if k == "zona" || k == "lnk" || k == "ter" || k == "trim" || k == "man" || k.starts_with("fr") { None } else { zr };
+            let zr = if k == "zona" || k == "lnk" || k == "ter" || k == "trim" || k == "man" || k.starts_with("fr") || k.starts_with("pd") { None } else { zr };
             let mut q: Vec<[f64; 3]> = self.dig.pts.clone();
             if let Some(h) = self.dig.hover {
                 q.push(h);
@@ -486,7 +493,7 @@ impl App {
             let s: Vec<egui::Pos2> = q.iter().filter_map(|v| ke(v[0], v[1], zr.unwrap_or(v[2]) + 0.3)).collect();
             if s.len() > 1 {
                 let st = Stroke::new(2.0, Color32::from_rgb(0xe8, 0x59, 0x0c));
-                if (k == "poly" || k == "zona" || k == "trim" || k == "man" || k == "frp") && s.len() > 2 {
+                if (k == "poly" || k == "zona" || k == "trim" || k == "man" || k == "frp" || k == "pdz") && s.len() > 2 {
                     p.add(egui::Shape::closed_line(s.clone(), st));
                 } else {
                     p.add(egui::Shape::line(s.clone(), st));

@@ -3,7 +3,7 @@
 //! permukaan final (`rasSec`), batas per RL (`limAt`, termasuk level bertambal `cum`) dan penjepit `finClamp`.
 //! Cache JS (`FIN.rc`, `FIN.rs`, `FIN.cum`) direplikasi dengan kunci yang sama: hasil bergantung urutan panggilan
 //! (dua RL yang membulat ke kunci sama memakai hasil pertama), persis seperti HTML.
-//! `oldS` memakai `ktRestore` (a92) dan tapak memakai `ktFootRings` (`kt.rs`). Belum diport: mode kotak `__BOXY` (a12 plan).
+//! `oldS` memakai `ktRestore` (a92) dan tapak memakai `ktFootRings` (`kt.rs`).
 //! Catatan uji: `footP` hanya dipakai `limAt` bila raster final tidak ada (tidak terjadi lewat `finFromL`), sehingga
 //! mutasi koridor tepi jalan di `foot_old` tidak terlihat oleh uji paritas.
 use super::bangkit::Mesin;
@@ -159,7 +159,7 @@ pub struct Lv {
 }
 
 /// `rdpC(r, tol)`: penyederhanaan Douglas–Peucker cincin tertutup (dibelah di titik 0 dan titik terjauhnya)
-fn rdp_c(r: &crate::clipper::Path, tol: f64) -> crate::clipper::Path {
+pub(crate) fn rdp_c(r: &crate::clipper::Path, tol: f64) -> crate::clipper::Path {
     let n = r.len();
     if n < 5 {
         return r.clone();

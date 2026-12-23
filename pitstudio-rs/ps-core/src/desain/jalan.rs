@@ -4,8 +4,7 @@
 //!
 //! Cabang yang TIDAK diport (tidak tercapai dari Desain baru / jalan ke dalam; bila tercapai → `Err("belum diport: …")`
 //! supaya selisih tidak diam-diam): taji jalan bebas (`spur`, `zmaxR`/`zminR` dari Menu Edit / pushback), bibir otomatis mode topo (`autoLip`), titik sambung `pref`
-//! (front bulanan Menu Edit), arah `dv`, landasan switchback antar bench (`sbEnd`/`sbPrev` dari Menu bench demi bench),
-//! switchback manual `sbs`. Flag uji `window.__X` dianggap tidak di-set.
+//! (front bulanan Menu Edit), arah `dv`. Flag uji `window.__X` dianggap tidak di-set.
 //! a19: pembungkus 1 (jalan bertemu, satu area) diport di `bench_step_j`; pembungkus 2 (gabung antar-area) menunggu tahap 8e.
 use super::bangkit::{BenchK, Mesin, Prm};
 use super::Poli;
@@ -28,6 +27,8 @@ pub struct Ramp {
     pub strike: Option<P2>,
     pub dir: f64,
     pub sb_end: bool,
+    /// switchback manual (`rm.sbs`, bench demi bench): jarak dari titik awal ruas bench ini (m)
+    pub sbs: Vec<f64>,
     pub on: bool,
     pub auto_lip: bool,
     pub z_e: f64,
@@ -85,6 +86,7 @@ impl Ramp {
             strike: None,
             dir: 1.0,
             sb_end: false,
+            sbs: Vec::new(),
             on: true,
             auto_lip: false,
             z_e: f64::NAN,
@@ -189,6 +191,7 @@ pub(crate) struct RampLeg {
     pub min_leg: f64,
     pub min_tail: f64,
     pub run: f64,
+    pub sbs: Vec<f64>,
 }
 
 const COS_SB: f64 = 0.766_044_443_118_978; // Math.cos(40*Math.PI/180)
@@ -382,16 +385,21 @@ impl<'a> Mesin<'a> {
         o
     }
 
-    /// `legsFor(R,s0,dir,Lr0,ramp,mode,L0,null)` (tanpa batas pit final `okf`, tanpa switchback manual)
+    /// `legsFor(R,s0,dir,Lr0,ramp,mode,L0,null)` (tanpa batas pit final `okf`)
     pub(crate) fn legs_for(&self, rr: &RingR, s0: f64, dir: f64, lr0: f64, ramp: &RampLeg, zig: bool, l0: f64) -> Legs {
         let l0 = or(l0, 0.0);
         let lr = lr0 + l0;
         let mut legs: Vec<Leg> = Vec::new();
         let per = rr.c[rr.c.len() - 1];
         let (mut used, mut s, mut d, mut k) = (0.0f64, s0, dir, 0usize);
+        let mut man: Vec<f64> = ramp.sbs.iter().copied().filter(|&x| x > 1.0 && x < lr - 1.0).collect();
+        man.sort_by(f64::total_cmp);
         while used < lr - 1e-6 && legs.len() < 6 {
             let mut len = lr - used;
-            if zig {
+            if let Some(nm) = man.iter().find(|&&x| x > used + 1.0) {
+                len = jmin(len, nm - used);
+            }
+            if zig && man.is_empty() {
                 let rf = match ramp.strike {
                     Some(v) => v,
                     None => {
@@ -658,7 +666,7 @@ impl<'a> Mesin<'a> {
             out.warn.push(format!("Jalan {}: keliling bench {} m terlalu pendek.", rm.nm, klip::f1(per)));
         }
         let l0 = if rm.act { 0.0 } else { jmax(0.0, or(self.k.num("rL"), 0.0)) };
-        let rleg = RampLeg { strike: rm.ref_, win: 8.0, min_leg: jmax(lr0, 3.0 * w), min_tail: 2.0 * w, run: rm.run };
+        let rleg = RampLeg { strike: rm.ref_, win: 8.0, min_leg: jmax(lr0, 3.0 * w), min_tail: 2.0 * w, run: rm.run, sbs: rm.sbs.clone() };
         let mut lring;
         let mut legs: Option<Legs> = None;
         let mut pl: Vec<Pl> = Vec::new();
@@ -1244,6 +1252,7 @@ impl<'a> Mesin<'a> {
         };
         nrm.sb_v = sb_v;
         nrm.sb_end = false;
+        nrm.sbs.clear();
         nrm.first = Some(false);
         nrm.legs = Some(pl.len());
         nrm.sbp = Some(sbp);
@@ -1459,7 +1468,7 @@ impl<'a> Mesin<'a> {
         o
     }
     /// `freeStart(P,p)`: titik awal jalan lurus bebas di tepi lantai (di luar lantai → titik tepi terdekat)
-    fn free_start(&self, p: &Paths, q: P2) -> P2 {
+    pub(crate) fn free_start(&self, p: &Paths, q: P2) -> P2 {
         let Some(r) = self.ring_for(p, q) else { return q };
         if in_poly(q, &r.r) {
             return q;
@@ -2006,6 +2015,11 @@ impl<'a> Mesin<'a> {
                 None => (self.pn_f(), jmax(0.0, or(self.k.num("pFA"), 0.0))),
             };
             let mut toe: Poli = if !add.is_empty() { self.tidy(&Rc::new(kl.c_diff(&main, &orient_all(&add)))) } else { main };
+            let brk = self.brk.borrow();
+            let brk = brk.as_ref().filter(|b| !b.is_empty());
+            if let Some(b) = brk {
+                toe = Rc::new(kl.c_inter(&toe, b));
+            }
             toe = self.topo_fit(&toe, z0);
             if let Some(cl) = o.clamp {
                 toe = cl(&toe, z0, true);
@@ -2058,6 +2072,9 @@ impl<'a> Mesin<'a> {
                     let mut add2 = if !ta.is_empty() { kl.c_diff(&sx, &ta) } else { Vec::new() };
                     if !kn.is_empty() {
                         add2 = kl.c_diff(&add2, &kn);
+                    }
+                    if let Some(b) = brk {
+                        add2 = kl.c_inter(&add2, b);
                     }
                     nc = Rc::new(kl.c_union(&kl.c_inter(&sx, &nc), &add2));
                     if let Some(cl) = o.clamp {

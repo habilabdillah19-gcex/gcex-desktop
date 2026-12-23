@@ -11,6 +11,7 @@
 #   PITSTUDIO_PERDALAM=<RL>         setelah pit jadi, Edit pit → Perdalam sampai RL itu
 #   PITSTUDIO_PUSHBACK=<m>          setelah pit jadi, Edit pit → Push Back sejauh m (negatif = Shrinkage)
 #   PITSTUDIO_FRONT="rl|target|e,n;…[|s:e,n][|terima]"  setelah pit jadi, hitung satu bulan front galian
+#   PITSTUDIO_PANDU="[bench;]zt=RL;tv=m3;terima;balik=0;sb=e,n;…"  setelah pit jadi, desain terpandu (bench = bench demi bench) lalu perintahnya; "siap" = jendela persiapan saja
 #   PITSTUDIO_IMPOR="topo:a.str;desain:b.str;bm:c.mdl"   antrean impor;  PITSTUDIO_SIMPAN=hasil.pit.json
 # Pakai:  xvfb-run -a -s "-screen 0 1600x900x24" alat/jalankan_headless.sh <ps-app> <layar.png> [detik]
 # Catatan: jangan set WGPU_BACKEND=gl (gagal membuat surface di Xvfb); biarkan wgpu memilih Vulkan (lavapipe).

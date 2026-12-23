@@ -364,6 +364,28 @@ impl App {
         let p = ui.painter().with_clip_rect(rect);
         let or = Color32::from_rgb(0xe8, 0x59, 0x0c);
         if self.et.aktif {
+            // a56: string di bawah kursor disorot seluruhnya + kedua ujungnya, dengan keterangan tertutup / terbuka
+            let m = ui.input(|i| if i.pointer.any_down() { None } else { i.pointer.latest_pos() }).filter(|m| !self.man.kuas && rect.contains(*m) && ui.ctx().layer_id_at(*m) == Some(ui.layer_id()));
+            if let Some((si, _, _)) = m.and_then(|m| ruas_terdekat(&self.et.s, m, 9.0, &ke, None)) {
+                let s = &self.et.s[si];
+                p.add(egui::Shape::line(s.iter().filter_map(|v| ke(*v)).collect(), Stroke::new(2.5, Color32::from_rgb(0x15, 0xaa, 0xbf))));
+                let tutup = super::edtitik_ui::tertutup(s);
+                let (a, b) = (s[0], s[s.len() - 1]);
+                if !tutup {
+                    for c in [a, b].into_iter().filter_map(ke) {
+                        p.circle_filled(c, 5.0, Color32::from_rgb(0xe0, 0x31, 0x31));
+                    }
+                }
+                let k = if tutup {
+                    tr!("String {} · poligon tertutup · {} titik · RL {}", si + 1, s.len(), angka(a[2], 1))
+                } else {
+                    tr!("String {} · garis terbuka, celah ujung {} m · {} titik · RL {}", si + 1, angka((a[0] - b[0]).hypot(a[1] - b[1]), 1), s.len(), angka(a[2], 1))
+                };
+                let g = p.layout_no_wrap(k, egui::FontId::proportional(11.5), Color32::WHITE);
+                let q = m.unwrap_or_default() + egui::vec2(14.0, 12.0);
+                p.rect_filled(egui::Rect::from_min_size(q, g.size()).expand2(egui::vec2(6.0, 3.0)), 3.0, Color32::from_rgb(0x1f, 0x2a, 0x37));
+                p.galley(q, g, Color32::WHITE);
+            }
             for &i in &self.man.pilih {
                 if let Some(s) = self.et.s.get(i) {
                     p.add(egui::Shape::line(s.iter().filter_map(|v| ke(*v)).collect(), Stroke::new(3.0, or)));

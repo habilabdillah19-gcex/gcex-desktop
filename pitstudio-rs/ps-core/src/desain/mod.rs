@@ -39,6 +39,7 @@ pub mod teras;
 pub mod penghubung;
 pub mod ramp_luar;
 pub mod front;
+pub mod ib;
 pub mod rancang;
 pub mod rapi;
 pub use halus::halus_day;
