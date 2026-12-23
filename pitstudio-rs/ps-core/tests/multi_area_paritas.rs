@@ -9,7 +9,7 @@ fn multi_area_sama_dengan_html() {
     let mut beda = Vec::new();
     for (nm, sk) in k.as_object().unwrap() {
         let mut pj = umum::json("proyek/k.pit.json");
-        pj["rOn"] = serde_json::Value::Bool(false);
+        pj["rOn"] = serde_json::Value::Bool(sk["rOn"].as_bool().unwrap_or(false));
         pj["base"]["extra"] = sk["extra"].clone();
         if let Some(z) = sk["zTop"].as_f64() {
             pj["base"]["zTop"] = serde_json::json!(z);

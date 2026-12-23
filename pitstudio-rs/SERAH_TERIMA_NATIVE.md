@@ -207,4 +207,9 @@ pemilik + kasus regresi di `tools/uji/uji_regresi_ps.py` (GAGAL di versi lama, L
   isian yang tidak ada, karena itu vgap dibaca terpisah). Lantai terpisah dimiliki urat berjalan. Dipakai `start_set` & `cap_build`;
   BASE.P tetap gabungan areaP sebelum veinMerge (seperti baseApply). Paritas urat_dekat / urat_jauh / urat_rl_lain.
   UI: ✚ Tambah urat lain (garis urat berikutnya → extra {vein, noRamp, w = Lebar dasar urat}).
-- Multi-area belum: jalan per area (rampsInit semua area, noRamp), staging, mode puncak / batas topo, lantai bertingkat.
+- Tahap 4 (jalan per area): `ramps_init` membuat jalan A, B, C … untuk tiap area tanpa noRamp (`area_start` memakai
+  geometri area itu sendiri: titik awal & jurus urat), `St.pend` + `Mesin::pend0` = o.pend genUp berjalan / rampInward,
+  a19 pembungkus 2 di `bench_step_j` (st.P sebelum pend digabung). PENTING: P harus tetap objek (Rc) yang sama bila tidak
+  ada lantai yang digabung — nestFix membandingkan identitas `B[i-1].crest === B[i].toe` (selisih 1–2 cm bila putus).
+  Paritas *_jalan 5 skenario. UI: centang "jalan" per area di daftar area.
+- Multi-area belum: staging, mode puncak / batas topo, lantai bertingkat.

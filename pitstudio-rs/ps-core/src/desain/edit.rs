@@ -520,7 +520,7 @@ impl<'a> Mesin<'a> {
         };
         let hasil = (|| -> Result<HasilEdit, String> {
             if delta > 0.05 {
-                let mut st = St { up: true, p: cn_p.clone(), z, k: None, fc: None };
+                let mut st = St { up: true, p: cn_p.clone(), z, k: None, fc: None, pend: Default::default() };
                 let mut rr: Vec<Ramp> = match (best, v) {
                     (Some(b), Some(vv)) => vec![mk([b[0], b[1]], [-vv[0], -vv[1]], z)],
                     _ => Vec::new(),
@@ -552,7 +552,7 @@ impl<'a> Mesin<'a> {
                     if !ot.is_empty() {
                         nt = kl.c_union(&nt, &ot);
                     }
-                    st = St { up: true, p: Rc::new(nt), z: zc, k: None, fc: None };
+                    st = St { up: true, p: Rc::new(nt), z: zc, k: None, fc: None, pend: Default::default() };
                     rr = r.ramps;
                 }
             }

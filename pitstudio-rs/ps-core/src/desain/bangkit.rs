@@ -57,6 +57,7 @@ pub(crate) struct FaInfo {
     pub dirv: Option<[f64; 2]>,
 }
 
+#[derive(Clone)]
 pub(crate) struct Lantai {
     pub z: f64,
     pub p: Poli,
@@ -89,6 +90,8 @@ pub(crate) struct Mesin<'a> {
     tmk: RefCell<Option<Paths>>,
     /// a14 CAPG (dibangun di awal runNew bila ≥ 2 area dan ada RL atas)
     pub(crate) capg: RefCell<Option<super::cap::CapG>>,
+    /// `o.pend` genUp berjalan (startSet multi-area) — lantai awal st.pend di gen_up_j
+    pub(crate) pend0: RefCell<Vec<Lantai>>,
     ta: RefCell<HashMap<i64, Paths>>,
     /// `RDTMP` (a92: putaran jalan bulat) dan `RDINW` (jalan ke dalam sedang dibangun)
     pub rdtmp: std::cell::Cell<bool>,
@@ -126,6 +129,7 @@ impl<'a> Mesin<'a> {
             grids: k.topo.iter().collect(),
             tmk: RefCell::new(None),
             capg: RefCell::new(None),
+            pend0: RefCell::new(Vec::new()),
             ta: RefCell::new(HashMap::new()),
             rdtmp: std::cell::Cell::new(false),
             rdinw: std::cell::Cell::new(false),
@@ -997,8 +1001,6 @@ impl<'a> Mesin<'a> {
             Some("mode selain Dasar pit")
         } else if self.k.stage {
             Some("staging")
-        } else if self.k.ron && ar.iter().any(|a| !a.no_ramp) {
-            Some("jalan")
         } else if self.ter().is_some() {
             Some("lantai bertingkat")
         } else {
@@ -1015,6 +1017,13 @@ impl<'a> Mesin<'a> {
         let pend: Vec<Lantai> = floors[1..].iter().map(|q| Lantai { z: q.z, p: q.p.clone() }).collect();
         let tops: Vec<f64> = ar.iter().map(|a| self.a_top_of(a)).collect();
         let zmax = if tops.iter().all(|t| t.is_finite()) { tops.iter().cloned().fold(f64::MIN, f64::max) } else { f64::NAN };
+        if self.k.ron && ar.iter().any(|a| !a.no_ramp) {
+            // jalan per area (rampsInit semua area) — genUp / rampInward dengan o.pend = ss.pend
+            *self.pend0.borrow_mut() = pend;
+            let r = self.run_new_jalan(p0, z0, zmax, floors, base_p);
+            self.pend0.borrow_mut().clear();
+            return r;
+        }
         let (b, mut warn) = self.gen_up_pend(p0, z0, zmax, pend, kait);
         let b = self.rl_trim(b, &mut warn);
         self.show_result(b, &floors, warn, z0, (*base_p).clone(), None)

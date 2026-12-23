@@ -273,7 +273,9 @@ impl App {
         semua.extend(ex);
         let (mut hapus, mut rl): (Option<usize>, Option<(usize, Option<f64>)>) = (None, None);
         let mut atas: Option<(usize, Option<f64>)> = None;
-        egui::Grid::new("dig_area").num_columns(5).spacing([8.0, 2.0]).show(ui, |ui| {
+        let mut jalan: Option<(usize, bool)> = None;
+        let ron = pj["rOn"].as_bool().unwrap_or(true);
+        egui::Grid::new("dig_area").num_columns(6).spacing([8.0, 2.0]).show(ui, |ui| {
             for (i, a) in semua.iter().enumerate() {
                 let urat = a["kind"].as_str() == Some("line");
                 let n = a["src"].as_array().map_or(0, |v| v.len());
@@ -306,6 +308,13 @@ impl App {
                         }
                     });
                 }
+                {
+                    // a3: noRamp per area — area tanpa jalan sendiri dilayani jalan area lain setelah pit menyatu
+                    let mut j = !a["noRamp"].as_bool().unwrap_or(false);
+                    if ui.add_enabled(ron, egui::Checkbox::new(&mut j, t("jalan"))).on_hover_text(t("Area ini punya jalan sendiri (A, B, C …). Tanpa centang: dilayani jalan area lain setelah pit menyatu.")).changed() {
+                        jalan = Some((i, j));
+                    }
+                }
                 if ui.small_button("✕").on_hover_text(t("Hapus area")).clicked() {
                     hapus = Some(i);
                 }
@@ -320,6 +329,17 @@ impl App {
                 Some(z) => a.insert("z".into(), json!(z)),
                 None => a.remove("z"),
             };
+            self.pf.hasil = None;
+        }
+        if let Some((i, j)) = jalan {
+            let a = if i == 0 { pj["base"].as_object_mut() } else { pj["base"]["extra"].get_mut(i - 1).and_then(Value::as_object_mut) };
+            if let Some(a) = a {
+                if j {
+                    a.remove("noRamp");
+                } else {
+                    a.insert("noRamp".into(), json!(true));
+                }
+            }
             self.pf.hasil = None;
         }
         if let Some((i, z)) = atas {

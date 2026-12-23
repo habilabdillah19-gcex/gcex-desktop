@@ -1243,7 +1243,7 @@ impl<'a> Mesin<'a> {
     }
 
     /// `areaStart(BASE)` → (pt, strike)
-    pub(crate) fn area_start(&self, base_p: &Paths, rs: Option<P2>) -> Option<(P2, P2)> {
+    pub(crate) fn area_start(&self, base_p: &Paths, rs: Option<P2>, ar: &super::Base) -> Option<(P2, P2)> {
         let mut br: Option<&crate::clipper::Path> = None;
         let mut ba = 0.0;
         for r in base_p {
@@ -1284,8 +1284,8 @@ impl<'a> Mesin<'a> {
         }
         let q: P2 = if let Some(q) = q {
             q
-        } else if b.kind == "line" {
-            b.src[0]
+        } else if ar.kind == "line" {
+            ar.src[0]
         } else {
             let (mut cx, mut cy) = (0.0, 0.0);
             for p in &r {
@@ -1307,7 +1307,7 @@ impl<'a> Mesin<'a> {
         };
         let c = ring_cum(&r);
         let (s, _) = ring_near(&r, &c, q);
-        let strike = if b.kind == "line" { pca_dir(&b.src) } else { pca_dir(&r) };
+        let strike = if ar.kind == "line" { pca_dir(&ar.src) } else { pca_dir(&r) };
         Some((ring_at(&r, &c, s).0, strike))
     }
 
@@ -1318,12 +1318,15 @@ impl<'a> Mesin<'a> {
         }
         let b = &self.k.base;
         let mut o = Vec::new();
-        // a85: jalan utama (rs/rv) + jalan berikutnya a.rx[] (maks 2; nama A2, A3), satu area (A)
-        let mut one = |rs: Option<P2>, rv: Option<P2>, nm: String, ex: usize, flip: bool| {
-            let Some((pt, strike)) = self.area_start(base_p, rs) else { return };
+        // a85: tiap area (tanpa noRamp) = jalan utama (rs/rv) + jalan berikutnya a.rx[] (maks 2; nama A2, A3 / B2, …)
+        let multi = !b.extra.is_empty();
+        let pas = if multi { self.area_pa() } else { Vec::new() };
+        let mut one = |ai: usize, ar: &super::Base, base_p: &Paths, za: f64, rs: Option<P2>, rv: Option<P2>, nm: String, ex: usize, flip: bool| {
+            let Some((pt, strike)) = self.area_start(base_p, rs, ar) else { return };
             let mut rm = Ramp::baru(&nm);
             rm.ex = ex;
-            rm.z0 = if b.mode == "bot" { self.area_z() } else { f64::NAN };
+            rm.ai = ai;
+            rm.z0 = if b.mode == "bot" { za } else { f64::NAN };
             rm.pt = Some(pt);
             rm.strike = Some(strike);
             rm.dir = self.k.rdir;
@@ -1343,23 +1346,37 @@ impl<'a> Mesin<'a> {
                     rm.free = true;
                     rm.p0 = Some(p0);
                     rm.v = Some(v);
-                    rm.zs = self.area_z();
+                    rm.zs = za;
                     rm.pt = Some(p0);
                 }
             } else if self.k.rpat == "free" {
                 rm.free = true;
                 rm.p0 = Some(pt);
                 rm.v = Some(strike);
-                rm.zs = self.area_z();
+                rm.zs = za;
             }
             if ex > 0 && flip {
                 rm.dir = -rm.dir;
             }
             o.push(rm);
         };
-        one(b.rs, b.rv, "A".into(), 0, false);
-        for (k, x) in b.rx.iter().enumerate() {
-            one(Some(x.0), Some(x.1), format!("A{}", k + 2), k + 1, x.2);
+        if !multi {
+            one(0, b, base_p, self.area_z(), b.rs, b.rv, "A".into(), 0, false);
+            for (k, x) in b.rx.iter().enumerate() {
+                one(0, b, base_p, self.area_z(), Some(x.0), Some(x.1), format!("A{}", k + 2), k + 1, x.2);
+            }
+            return o;
+        }
+        for (i, a) in self.areas().into_iter().enumerate() {
+            if a.no_ramp {
+                continue;
+            }
+            let l = char::from(b'A' + i as u8).to_string();
+            let za = self.area_z_of(a);
+            one(i, a, &pas[i], za, a.rs, a.rv, l.clone(), 0, false);
+            for (k, x) in a.rx.iter().enumerate() {
+                one(i, a, &pas[i], za, Some(x.0), Some(x.1), format!("{l}{}", k + 2), k + 1, x.2);
+            }
         }
         o
     }
@@ -1406,6 +1423,8 @@ pub(crate) struct St {
     pub k: Option<Poli>,
     /// `FC`: badan jalan final yang diadopsi bench sebelumnya (staging)
     pub fc: Option<Rc<Paths>>,
+    /// `st.pend` (startSet multi-area): lantai area lebih tinggi, digabung saat RL-nya tercapai (naik)
+    pub pend: Rc<Vec<super::bangkit::Lantai>>,
 }
 
 /// jepit ke cangkang (`clamp(P,z,kind)`; kind 'T' = toe → `true`)
@@ -1472,6 +1491,88 @@ impl<'a> Mesin<'a> {
     /// `benchStep` dengan pembungkus a19 (jalan bertemu). Pembungkus kedua a19 (lubang area tambahan menyatu) hanya
     /// berlaku antar-area; di satu area semua jalan ber-`ai` sama dan jalan berikutnya ber-`ex` > 0 → selalu dilewati.
     pub(crate) fn bench_step_j(&self, st: &St, ramps: &[Ramp], o: &OpsiBs) -> Result<HasilBs, String> {
+        // a19 pembungkus 2 (terluar, memakai st.P sebelum pend digabung): jalan area yang lubangnya sudah menyatu dengan
+        // pit area lain berhenti; yang diteruskan jalan area lebih dulu (bawaan, tanpa __JTOP)
+        let mut rjw: Vec<String> = Vec::new();
+        let r2v;
+        let ramps = if st.up && ramps.len() > 1 && !st.p.is_empty() {
+            let kl = &self.kl;
+            let g: Vec<Vec<[f64; 2]>> = kl.c_off(&st.p, 2.0).iter().map(|r| kl.ring_of(r)).filter(|r| r.len() > 2).collect();
+            let comp = |pt: P2| -> i64 {
+                let (mut best, mut ba) = (-1i64, 1e18f64);
+                for (i, r) in g.iter().enumerate() {
+                    if crate::permukaan_pit::in_foot(std::slice::from_ref(r), pt[0], pt[1]) {
+                        let a = c_area(&kl.to_c(r)).abs();
+                        if a < ba {
+                            ba = a;
+                            best = i as i64;
+                        }
+                    }
+                }
+                best
+            };
+            let live: Vec<(usize, i64)> = ramps.iter().enumerate().map(|(i, m)| (i, if m.on && m.act && !m.ended && m.pt.is_some() { comp(m.pt.unwrap()) } else { -1 })).filter(|q| q.1 >= 0).collect();
+            let mut r2: Vec<Ramp> = ramps.to_vec();
+            let mut ch = false;
+            for a in 0..live.len() {
+                for b in a + 1..live.len() {
+                    if live[a].1 != live[b].1 {
+                        continue;
+                    }
+                    let (ma, mb) = (&ramps[live[a].0], &ramps[live[b].0]);
+                    if ma.ai == mb.ai && (ma.ex > 0 || mb.ex > 0) {
+                        continue;
+                    }
+                    let (old, young) = if ma.ai <= mb.ai { (live[a].0, live[b].0) } else { (live[b].0, live[a].0) };
+                    if !r2[young].on {
+                        continue;
+                    }
+                    r2[young] = ramps[young].clone();
+                    r2[young].on = false;
+                    r2[young].ended = true;
+                    ch = true;
+                    rjw.push(format!(
+                        "ℹ Lubang area {} menyatu dengan pit area {} di RL {} — jalan {} berhenti di sana, jalan {} melayani pit gabungan.",
+                        ramps[young].nm,
+                        ramps[old].nm,
+                        klip::f1(st.z),
+                        ramps[young].nm,
+                        ramps[old].nm
+                    ));
+                }
+            }
+            if ch {
+                r2v = r2;
+                &r2v[..]
+            } else {
+                ramps
+            }
+        } else {
+            ramps
+        };
+        let mut r = self.bench_step_j1(st, ramps, o)?;
+        r.warn.extend(rjw);
+        Ok(r)
+    }
+    fn bench_step_j1(&self, st: &St, ramps: &[Ramp], o: &OpsiBs) -> Result<HasilBs, String> {
+        // a9 benchStep: st.pend digabung ke P bila RL-nya ≤ st.z (naik)
+        let st2;
+        let st = if st.up && !st.pend.is_empty() {
+            // P tetap objek yang sama bila tidak ada lantai yang digabung (nestFix membandingkan identitas B[i-1].crest === B[i].toe)
+            let mut p: Poli = st.p.clone();
+            let mut keep = Vec::new();
+            for q in st.pend.iter() {
+                if q.z <= st.z + 0.01 {
+                    p = if p.is_empty() { q.p.clone() } else { Rc::new(self.kl.c_union(&p, &q.p)) };
+                } else {
+                    keep.push(super::bangkit::Lantai { z: q.z, p: q.p.clone() });
+                }
+            }
+            st2 = St { up: st.up, p, z: st.z, k: st.k.clone(), fc: st.fc.clone(), pend: Rc::new(keep) };
+            &st2
+        } else {
+            st
+        };
         let mut r = self.bench_step_j0(st, ramps, o)?;
         if !st.up || r.ramps.len() < 2 {
             return Ok(r);
@@ -1818,7 +1919,7 @@ impl<'a> Mesin<'a> {
             let join = if join_z < 1e9 { join_z } else { f64::NAN };
             let bench = BenchK { zt: z0, zc: z1, toe: st.p.clone(), crest, berm, a: p.aa, toe0: None, sp0: None, roads: rd, join, fa: None };
             let fc = fa.map(|x| Rc::new(x.c));
-            Ok(HasilBs { bench: Some(bench), next: Some(St { up, p: nt, z: z1, k: None, fc }), ramps: nr, warn, stop: None })
+            Ok(HasilBs { bench: Some(bench), next: Some(St { up, p: nt, z: z1, k: None, fc, pend: st.pend.clone() }), ramps: nr, warn, stop: None })
         } else {
             let (f, fa) = match self.f_o.get() {
                 Some(x) => x,
@@ -1899,7 +2000,7 @@ impl<'a> Mesin<'a> {
                 None => st.p.clone(),
             };
             let bench = BenchK { zt: z0, zc: z1, toe: toe.clone(), crest, berm, a: p.aa, toe0: None, sp0: None, roads: rd, join: f64::NAN, fa: fa_i };
-            Ok(HasilBs { bench: Some(bench), next: Some(St { up, p: nc, z: z0, k: Some(Rc::new(kn)), fc: fa_c.map(Rc::new) }), ramps: nr, warn, stop })
+            Ok(HasilBs { bench: Some(bench), next: Some(St { up, p: nc, z: z0, k: Some(Rc::new(kn)), fc: fa_c.map(Rc::new), pend: Default::default() }), ramps: nr, warn, stop })
         }
     }
 
@@ -2146,7 +2247,7 @@ impl<'a> Mesin<'a> {
     pub(crate) fn gen_up_j(&self, p0: Poli, z0: f64, ramps0: Vec<Ramp>, o: &OpsiBs, kait: &mut dyn FnMut(&St, &[Ramp], &HasilBs)) -> Result<HasilGen, String> {
         let mut b: Vec<BenchK> = Vec::new();
         let mut warn: Vec<String> = Vec::new();
-        let mut st = St { up: true, p: p0, z: z0, k: None, fc: None };
+        let mut st = St { up: true, p: p0, z: z0, k: None, fc: None, pend: Rc::new(self.pend0.borrow().clone()) };
         let mut ramps = ramps0;
         for i in 0..150 {
             let r = self.bench_step_j(&st, &ramps, o)?;
@@ -2455,7 +2556,7 @@ impl<'a> Mesin<'a> {
             Some(cl) => cl(&c0, zc0, false),
             None => c0,
         };
-        let mut st = St { up: false, p: p0, z: zc0, k: None, fc: None };
+        let mut st = St { up: false, p: p0, z: zc0, k: None, fc: None, pend: Default::default() };
         let mut ramps = ramps0;
         let mut floor: Option<(f64, Poli)> = None;
         for _i in 0..150 {
@@ -2602,7 +2703,7 @@ fn keluar_bs(r: HasilBs) -> KeluarBs {
 pub fn uji_bench_step(k: &super::Konteks, b: Bendera, up: bool, z: f64, p: &Paths, kk: Option<&Paths>, ramps: &[Ramp], zref: f64) -> Result<KeluarBs, String> {
     let op = super::Opsi::default();
     let m = mesin(k, &op, b);
-    let st = St { up, p: Rc::new(p.clone()), z, k: kk.map(|x| Rc::new(x.clone())), fc: None };
+    let st = St { up, p: Rc::new(p.clone()), z, k: kk.map(|x| Rc::new(x.clone())), fc: None, pend: Default::default() };
     let o = OpsiBs { zref, zmax: f64::NAN, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None, proj: None };
     Ok(keluar_bs(m.bench_step_j(&st, ramps, &o)?))
 }
@@ -2717,7 +2818,7 @@ impl Cangkang {
 pub fn uji_bench_step_o(k: &super::Konteks, b: Bendera, up: bool, z: f64, p: &Paths, kk: Option<&Paths>, ramps: &[Ramp], zref: f64, zmax: f64, zmin: f64, inward: bool, no_k: bool, cangkang: Option<&[(f64, f64, Paths, Paths)]>) -> Result<KeluarBs, String> {
     let op = super::Opsi::default();
     let m = mesin(k, &op, b);
-    let st = St { up, p: Rc::new(p.clone()), z, k: kk.map(|x| Rc::new(x.clone())), fc: None };
+    let st = St { up, p: Rc::new(p.clone()), z, k: kk.map(|x| Rc::new(x.clone())), fc: None, pend: Default::default() };
     let cg = cangkang.map(|s| Cangkang::baru(&s.iter().map(|(a, b, c, d)| (*a, *b, Rc::new(c.clone()), Rc::new(d.clone()))).collect::<Vec<_>>()));
     let jp = |p: &Poli, z: f64, t: bool| cg.as_ref().unwrap().jepit(&m.kl, p, z, t);
     let o = OpsiBs { zref, zmax, zmin, clamp: if cg.is_some() { Some(&jp) } else { None }, inward, no_k, fin: None, proj: None };

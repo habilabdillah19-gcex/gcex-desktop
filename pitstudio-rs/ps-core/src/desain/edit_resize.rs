@@ -659,7 +659,7 @@ impl<'a> Mesin<'a> {
                 self.rp_o.set(Some((rw, rg)));
                 *self.mode_o.borrow_mut() = Some(mode.clone());
                 let o = OpsiBs { zref, zmax: f64::NAN, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None, proj: None };
-                let mut st = St { up: true, p: tcp, z: zt, k: None, fc: None };
+                let mut st = St { up: true, p: tcp, z: zt, k: None, fc: None, pend: Default::default() };
                 let hasil = (|| -> Result<(), String> {
                     for _ in 0..60 {
                         let r = self.bench_step_j(&st, &rk, &o)?;
