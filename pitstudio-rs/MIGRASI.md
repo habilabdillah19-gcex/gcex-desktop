@@ -173,7 +173,7 @@ Setelah tahap 17: uji menyeluruh di Windows (CI), lalu commit + push sekali (zip
 - Paritas `tests/blok_paritas.rs` (kunci `data/blok/blok_k.json.gz`, perekam `ekspor_blok.js`, HTML 0.1.45): 5 ukuran / azimut (± kotak
   manual, ± poligon sendiri, ± block model): grid, topografi, lantai, strip, blok (sidik bit), cadangan tiap blok; deretan klik; kapasitas
   10 unit; 5 kalender.
-- Belum: fase ganda untuk jadwal blok (jalur alat sudah, 10k). Kunci blok, cabang rencana, Permukaan per periode dan face position: 10l.
+- Fase ganda jadwal blok tidak ada di HTML (`schPhNext` hanya bekerja pada hasil jalur alat), jadi tidak dimigrasi. Kunci blok, cabang rencana, Permukaan per periode dan face position: 10l.
 - Kait uji `PITSTUDIO_BLOK` (lihat `bt_kait`).
 
 ### 10j Cara gali "Tarik jalur alat" (a31 schRun / schLnPass / schHaul / schBnd / schRows / schCsv / schStr / schToTopo / schPar, a40 `mbz`) — `ps-core/src/jalur.rs`, `ps-app/src/jalur_ui.rs`
@@ -220,3 +220,5 @@ desain terpandu dan ramp luar poligon; batas yang dibuka dari berkas project tid
   selalu semua) dan `.dxf` 3DFACE. Kunci `data/jadwal/face45.json.gz` (perekam `ekspor_face.js`): garis bit-sama, permukaan sama, teks `.str`
   (23,8 MB) dan `.dxf` sama per byte (panjang + FNV-64).
 - `js::to_fixed` diberi jalur cepat (nilai tepat di tengah hanya bila pecahan binernya persis d + 1 digit); hasil tidak berubah.
+- **Laporan CSV** kini memuat *Sisa cadangan* per bench dan *Blok terjadwal* (blok, periode, fleet, bagian %, BCM, ore, kadar, waste):
+  `laporan::csv_blok`, sama per byte dengan `plCsv` (kunci `data/jadwal/csv45.json.gz`, perekam `ekspor_csv.js`).

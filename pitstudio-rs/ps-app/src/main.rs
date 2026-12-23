@@ -2610,7 +2610,9 @@ impl App {
         let Some(jd) = &self.jadwal else { return };
         let Some(h) = &jd.hasil else { return };
         let nama = if self.nama_file.is_empty() { "rencana".to_string() } else { self.nama_file.trim_end_matches(".json").to_string() };
-        let csv = ps_core::laporan::csv_rencana(&nama, h, &jd.inp, &jd.fleet);
+        let mut csv = ps_core::laporan::csv_rencana(&nama, h, &jd.inp, &jd.fleet);
+        let fl: Vec<String> = (0..jd.fleet.len()).map(|i| self.bt.a.fleet.get(i).filter(|_| self.bt.dari_pit).map_or(format!("Fleet {}", i + 1), |f| f.nm.clone())).collect();
+        csv += &format!("\n{}\n", ps_core::laporan::csv_blok(h, &jd.inp, &fl).replace("\r\n", "\n"));
         // kait uji / video: PITSTUDIO_CSV=berkas.csv → simpan tanpa dialog
         let pilih = std::env::var_os("PITSTUDIO_CSV").map(Into::into).or_else(|| {
             rfd::FileDialog::new().add_filter("CSV", &["csv"]).set_file_name(format!("rencana_tambang_{nama}.csv")).save_file()

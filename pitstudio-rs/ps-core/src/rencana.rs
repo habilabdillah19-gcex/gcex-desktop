@@ -408,6 +408,7 @@ impl HasilPl {
                 for &(p, f, fi) in self.bagian.get(&i).into_iter().flatten() {
                     if p == q.p {
                         q.frac.push((i, f));
+                        q.frac_fleet.push(fi);
                         q.pos[fi].push(i);
                     }
                 }

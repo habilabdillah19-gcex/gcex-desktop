@@ -206,6 +206,8 @@ pub struct PeriodeHasil {
     pub pos: Vec<Vec<usize>>,
     /// Fraksi volume tiap blok yang digali di periode ini (indeks blok, fraksi), urut langkah gali.
     pub frac: Vec<(usize, f64)>,
+    /// fleet penggali tiap potongan `frac`
+    pub frac_fleet: Vec<usize>,
     pub(crate) ada: HashSet<usize>,
 }
 
@@ -1017,6 +1019,7 @@ pub fn jalankan_kunci(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal:
             p0.fu[fi] += ob.vol * f;
             p0.pos[fi].push(o);
             p0.frac.push((o, f));
+            p0.frac_fleet.push(fi);
             last[fi] = Some(o);
             if r <= 1e-6 {
                 done[o] = Some(p0.p);

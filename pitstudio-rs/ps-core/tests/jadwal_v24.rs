@@ -137,3 +137,24 @@ fn kunci_bench_dalam() {
     assert!(f.iter().all(|v| (v - 1.0f64).abs() < 1e-5));
     assert!(jalankan(&inp, &cfg, &fleet, &kal).unwrap().periode.iter().all(|q| q.viol == 0));
 }
+
+/// laporan CSV: sisa per bench & blok terjadwal sama per byte dengan `plCsv` (kunci `ekspor_csv.js`)
+#[test]
+fn csv_blok_sama() {
+    let (d, c) = (umum::json("jadwal/v45.json"), umum::json("jadwal/csv45.json"));
+    let inp: InputJadwal = serde_json::from_value(d["input"].clone()).unwrap();
+    for u in c.as_array().unwrap() {
+        let v = d["hasil"].as_array().unwrap().iter().find(|v| v["nama"] == u["nama"]).unwrap();
+        let cfg = Pengaturan { tg: v["tg"].as_object().unwrap().clone(), sq: v["sq"].as_object().unwrap().clone() };
+        let fleet: Vec<Fleet> = serde_json::from_value(v["fleet"].clone()).unwrap();
+        let kal: Vec<PeriodeKal> = serde_json::from_value(v["cal"].clone()).unwrap();
+        let h = jalankan(&inp, &cfg, &fleet, &kal).unwrap();
+        let nm: Vec<String> = serde_json::from_value(u["fleet"].clone()).unwrap();
+        let t = ps_core::laporan::csv_blok(&h, &inp, &nm);
+        let j = u["csv"].as_str().unwrap();
+        for (i, (a, b)) in t.lines().zip(j.lines()).enumerate() {
+            assert_eq!(a, b, "{} baris {i}", u["nama"]);
+        }
+        assert_eq!(t, j);
+    }
+}
