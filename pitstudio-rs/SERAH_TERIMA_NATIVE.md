@@ -224,7 +224,8 @@ pemilik + kasus regresi di `tools/uji/uji_regresi_ps.py` (GAGAL di versi lama, L
   `naskah_jadwal.rs` (bab Scheduling, English). Masukan disuntik sebagai kejadian egui asli; letak tombol dari pohon AccessKit, kunci = teks Indonesia.
   Angka di kartu dihitung dari hasil jadwal, bukan ditulis tangan. Rekam: `PITSTUDIO_NASKAH=jadwal PITSTUDIO_REKAM=out.mp4
   PITSTUDIO_REKAM_FPS=30 PITSTUDIO_UKURAN=1920x1080 PITSTUDIO_ZOOM=1.1` (kecepatan `PITSTUDIO_REKAM_LAJU`, bawaan 1,5; `PitStudio_bahasa.txt` = `en`).
-  Akhir log harus "0 gagal". Coba cepat dengan FPS 4. `ffmpeg` wajib ada.
+  Akhir log harus "0 gagal" (termasuk `Op::Periksa` = kasus regresi UI). Coba cepat dengan FPS 4, tetapi durasi baru benar di FPS 30
+  (4:22 per 23 Des 2026). Sesudahnya `python alat/haluskan_video.py masuk.mp4 keluar.mp4`. `ffmpeg` wajib ada.
 - **Tolok ukur** JS vs Rust: `alat/bench_jadwal.js` lalu `cargo run --release -p ps-core --example bench_jadwal -- <folder>` (gagal bila ada blok yang beda).
   Dipakai `docs/tutorial-ps/src/tentang/bangun_tentang_jadwal.py` → `Tentang_Pit_Studio.pdf` / `About_Pit_Studio.pdf`.
 - Perbaikan app yang ikut: MSAA 4x, format angka English, legenda mengikuti pojok 3D, sayatan dari tab Split tertutup saat pindah tab,
