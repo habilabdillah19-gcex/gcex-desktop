@@ -102,8 +102,19 @@ pub fn buat(pj: &Value) -> Result<PitFinal, String> {
 
 /// *Buat pit* dengan a23 Lantai bertingkat + jalan tengah (`ter` aktif: jalan biasa dimatikan seperti pembungkus runNew HTML).
 pub fn buat_ter(pj: &Value, ter: Option<desain::teras::Teras>) -> Result<PitFinal, String> {
+    buat_dgn(pj, ter, None)
+}
+
+/// *Buat pit* dengan lantai bertingkat (a23) dan / atau jalan penghubung dua lantai (a26).
+pub fn buat_dgn(pj: &Value, ter: Option<desain::teras::Teras>, lnk: Option<desain::penghubung::Penghubung>) -> Result<PitFinal, String> {
     let t0 = std::time::Instant::now();
     let mut k = Konteks::dari_pit(pj)?;
+    k.lnk = lnk.map(|mut u| {
+        if !u.z0.is_finite() {
+            u.z0 = desain::penghubung::rl_lantai(&k, u.a);
+        }
+        u
+    });
     if ter.is_some() {
         k.ron = false;
         k.ter = ter;

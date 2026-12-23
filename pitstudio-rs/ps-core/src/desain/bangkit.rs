@@ -850,6 +850,14 @@ impl<'a> Mesin<'a> {
     /// genUp dengan `o.pend` (startSet multi-area): lantai area yang lebih tinggi digabung ke bench saat RL-nya tercapai
     /// (benchStep a9: `q.z <= st.z + 0.01` → cUnion)
     pub(crate) fn gen_up_pend(&self, p0: Poli, z0: f64, zmax: f64, mut pend: Vec<Lantai>, kait: &mut dyn FnMut(&Jejak)) -> (Vec<BenchK>, Vec<String>) {
+        if self.lnk().is_some() {
+            // a26 jalan penghubung: jepitan hanya ada di jalur benchStep lengkap
+            let o = super::jalan::OpsiBs { zref: z0, zmax, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None, proj: None };
+            *self.pend0.borrow_mut() = pend;
+            let r = self.gen_up_pol(p0, z0, Vec::new(), &o, &mut |st, _, r| kait(&jejak_bs(st, r)));
+            self.pend0.borrow_mut().clear();
+            return r.map(|r| (r.b, r.warn)).unwrap_or_else(|e| (Vec::new(), vec![e]));
+        }
         let mut b: Vec<BenchK> = Vec::new();
         let mut warn: Vec<String> = Vec::new();
         let (mut st_p, mut st_z) = (p0, z0);
@@ -960,7 +968,12 @@ impl<'a> Mesin<'a> {
                 h
             });
         }
-        self.run_new0(kait)
+        self.run_new0(kait).map(|mut h| {
+            if let Some([l, g, z0, zt]) = self.lnk_info() {
+                h.info.insert(0, format!("Jalan penghubung dua lantai: {} m, naik {}% dari RL {} sampai RL {} di tengah, lalu turun ke lantai seberang.", klip::f1(l), klip::f1(g), klip::f1(z0), klip::f1(zt)));
+            }
+            h
+        })
     }
     fn run_new0(&self, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
         let base_p = self.base_p();

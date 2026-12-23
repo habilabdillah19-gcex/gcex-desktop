@@ -2190,7 +2190,16 @@ impl<'a> Mesin<'a> {
 
     /// `genUp` dengan pembungkus a27 (pemoles cincin) — badan yang dipanggil pembungkus a92
     pub(crate) fn gen_up_pol(&self, p0: Poli, z0: f64, ramps0: Vec<Ramp>, o: &OpsiBs, kait: &mut dyn FnMut(&St, &[Ramp], &HasilBs)) -> Result<HasilGen, String> {
-        let mut r = self.gen_up_j(p0, z0, ramps0, o, kait)?;
+        let mut r = if self.lnk().is_some() {
+            // a26: galian jalan penghubung digabung lewat clamp, dikembalikan sesudah taji jalan
+            let c0 = o.clamp;
+            let cl = |p: &Poli, z: f64, toe: bool| self.lnk_jepit(c0, p, z, toe);
+            let mut r = self.gen_up_j(p0, z0, ramps0, &OpsiBs { clamp: Some(&cl), ..*o }, kait)?;
+            self.lnk_pulih(&mut r.b);
+            r
+        } else {
+            self.gen_up_j(p0, z0, ramps0, o, kait)?
+        };
         self.polish(&mut r.b);
         Ok(r)
     }

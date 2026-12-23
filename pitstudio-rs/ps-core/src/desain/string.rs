@@ -349,6 +349,8 @@ pub(crate) fn bench_strings_k(m: &Mesin, b0: &mut [BenchK], floors: &[Lantai], k
     if m.ter().is_some() {
         s.extend(m.ter_road());
     }
+    // a26 benchStrings (sebelum dwFinal): tepi jalan penghubung dua lantai
+    s.extend(m.lnk_jalan());
     kait("dw", &s);
     if !m.op.no_dwf {
         super::halus::dw_final(m, &mut s);

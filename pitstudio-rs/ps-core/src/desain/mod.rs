@@ -36,6 +36,7 @@ pub mod edit_resize;
 pub mod kt;
 pub mod manual;
 pub mod teras;
+pub mod penghubung;
 pub use halus::halus_day;
 
 pub use klip::{CS, Sudut};
@@ -122,6 +123,8 @@ pub struct Konteks {
     pub stage: bool,
     /// a23 Lantai bertingkat + jalan tengah (aktif); jalan biasa (rOn) dimatikan pemanggil saat aktif
     pub ter: Option<teras::Teras>,
+    /// a26 jalan penghubung dua lantai (keadaan sesi, tidak tersimpan di .pit.json)
+    pub lnk: Option<penghubung::Penghubung>,
 }
 
 /// Flag uji HTML (`window.__NO...`). Bawaan: semua perapian aktif.
@@ -393,7 +396,7 @@ impl Konteks {
             },
             None => None,
         };
-        Ok(Konteks { o: isi.o, isian, ron, rpat: "zig".into(), rdir, ovr, sect, corner, sudut_cache: corner, base, topo, fin_l, snap, snap_teks, stg, stage: false, ter: None })
+        Ok(Konteks { o: isi.o, isian, ron, rpat: "zig".into(), rdir, ovr, sect, corner, sudut_cache: corner, base, topo, fin_l, snap, snap_teks, stg, stage: false, ter: None, lnk: None })
     }
 
     /// Konteks mode Staging (`MODE = "stage"`, modeLoad): bentuk awal = `pj.stg.base`, isian RL atas = `pj.stg.zmax`;

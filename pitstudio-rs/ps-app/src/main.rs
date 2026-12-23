@@ -25,6 +25,7 @@ mod render3d;
 mod sayatan_ui;
 mod tema;
 mod teras_ui;
+mod penghubung_ui;
 mod hauling_ui;
 mod trim_ui;
 
@@ -286,6 +287,7 @@ struct App {
     gt: geotek_ui::GtUi,
     demo: demo_ui::Demo,
     ter: teras_ui::TerUi,
+    lnk: penghubung_ui::LnkUi,
     trim: trim_ui::TrimUi,
     hr: hauling_ui::HrUi,
     et: edtitik_ui::EtUi,
@@ -396,6 +398,7 @@ impl App {
             gt: Default::default(),
             demo: Default::default(),
             ter: Default::default(),
+            lnk: Default::default(),
             trim: Default::default(),
             hr: Default::default(),
             et: Default::default(),
@@ -453,6 +456,10 @@ impl App {
         }
         if std::env::var("PITSTUDIO_SAYATAN").is_ok_and(|v| v == "1" || v == "2") {
             a.buka_sayatan();
+        }
+        // kait uji: PITSTUDIO_PENGHUBUNG="e,n;e,n[|kemiringan]" → jalan penghubung dua lantai, aktif ("|pas" = pas ke RL bench)
+        if let Ok(v) = std::env::var("PITSTUDIO_PENGHUBUNG") {
+            a.lnk_kait(&v);
         }
         // kait uji: PITSTUDIO_TERAS="e,n;e,n;…" → sumbu Lantai bertingkat + jalan tengah, aktif
         if let Ok(v) = std::env::var("PITSTUDIO_TERAS") {
@@ -1053,6 +1060,10 @@ impl App {
                 if ui.button(t("☰ Lantai bertingkat + jalan tengah…")).clicked() {
                     ui.close();
                     self.ter.buka = true;
+                }
+                if ui.button(t("⇄ Jalan penghubung dua lantai…")).clicked() {
+                    ui.close();
+                    self.lnk.buka = true;
                 }
                 if ui.add_enabled(self.pit.is_some(), egui::Button::new(t("⛰ Geoteknik per bench / RL…"))).clicked() {
                     ui.close();
@@ -2792,6 +2803,7 @@ impl eframe::App for App {
         self.jendela_geotek(&ctx);
         self.tick_demo(&ctx);
         self.jendela_teras(&ctx);
+        self.jendela_penghubung(&ctx);
         self.jendela_trim(&ctx);
         self.jendela_hauling(&ctx);
         self.dig_kunci(&ctx);

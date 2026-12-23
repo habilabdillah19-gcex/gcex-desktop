@@ -133,7 +133,7 @@ impl App {
     }
 
     pub(super) fn dig_mulai(&mut self, kind: &'static str) {
-        if kind == "zona" || kind == "ter" || kind == "trim" || kind == "man" {
+        if kind == "zona" || kind == "lnk" || kind == "ter" || kind == "trim" || kind == "man" {
             self.dig = DigUi { aktif: Some(kind), topo: self.idx_topo(), ..Default::default() };
             self.pesan = t("Klik di 3D untuk titik. Enter / klik ganda = selesai · Backspace = hapus titik · Esc = batal.").into();
             return;
@@ -161,6 +161,11 @@ impl App {
         let pts = self.dig.pts.clone();
         if k == "line" && pts.len() < 2 {
             self.pesan = t("Garis urat minimal 2 titik.").into();
+            return;
+        }
+        if k == "lnk" {
+            let (Some(a), Some(b)) = (pts.first(), pts.last()) else { return };
+            self.lnk_garis([a[0], a[1]], [b[0], b[1]]);
             return;
         }
         if k == "ter" {
@@ -460,7 +465,7 @@ impl App {
         let p = ui.painter().with_clip_rect(rect);
         let zr = self.prm_f("srl");
         if let Some(k) = self.dig.aktif {
-            let zr = if k == "zona" || k == "ter" || k == "trim" || k == "man" { None } else { zr };
+            let zr = if k == "zona" || k == "lnk" || k == "ter" || k == "trim" || k == "man" { None } else { zr };
             let mut q: Vec<[f64; 3]> = self.dig.pts.clone();
             if let Some(h) = self.dig.hover {
                 q.push(h);
@@ -480,6 +485,13 @@ impl App {
                 }
             }
             return;
+        }
+        if let Some([a, b]) = self.lnk.garis {
+            let z = if self.lnk.z0.is_finite() { self.lnk.z0 } else { 0.0 };
+            let s: Vec<egui::Pos2> = self.lnk.profil(self.prm_f("rG")).iter().filter_map(|&(t, dz)| ke(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z + dz + 0.3)).collect();
+            if s.len() > 1 {
+                p.add(egui::Shape::line(s, Stroke::new(2.5, Color32::from_rgb(0x0b, 0x72, 0x85))));
+            }
         }
         if let Some(l) = &self.ter.line {
             let tz = |e: f64, n: f64| self.lap_bm.topo.as_ref().map_or(f64::NAN, |r| r.raster.z(e, n));

@@ -134,3 +134,28 @@ fn multi_area_mode_sama_dengan_html() {
     });
     assert!(beda.is_empty(), "{}", beda.join("\n"));
 }
+
+/// a26 jalan penghubung dua lantai: kunci `penghubung.json.gz` (`ekspor_penghubung.js`)
+#[test]
+fn jalan_penghubung_sama_dengan_html() {
+    use ps_core::desain::penghubung::{Penghubung, pas_bench, rl_lantai};
+    let k = umum::json("multi_area/penghubung.json");
+    let beda = paralel(k.as_object().unwrap().keys().collect(), |nm| {
+        let sk = &k[nm];
+        let mut pj = umum::json("proyek/k.pit.json");
+        pj["rOn"] = sk["rOn"].clone();
+        pj["base"] = sk["base"].clone();
+        let p2 = |v: &serde_json::Value| [v[0].as_f64().unwrap(), v[1].as_f64().unwrap()];
+        let u = &sk["lnk"];
+        let (a, z0) = (p2(&u["a"]), u["z"].as_f64().unwrap());
+        assert_eq!(rl_lantai(&Konteks::dari_pit(&pj).unwrap(), a), z0, "{nm}: RL lantai A");
+        let u = Penghubung { a, b: p2(&u["b"]), z0, g: u["g"].as_f64().unwrap() };
+        match ps_core::pit_final::buat_dgn(&pj, None, Some(u)) {
+            Ok(p) => banding(nm, &p.hasil, Some(p.vol.tot), sk),
+            Err(e) => vec![format!("{nm}: galat {e}")],
+        }
+    });
+    assert!(beda.is_empty(), "{}", beda.join("\n"));
+    // punggungan 137,8 m × 10 % ÷ 2 = 6,9 m → 1 bench 5 m
+    assert_eq!(pas_bench(137.8, 10.0, 5.0), 7.257);
+}
