@@ -247,7 +247,7 @@ impl Naskah {
         let t = self.t;
         let dt = t - jl.t0;
         match op {
-            Op::Diam(ms) => dt >= *ms,
+            Op::Diam(ms) => dt >= *ms * JEDA,
             Op::Tunggu(f, m) => f(app) || dt >= *m,
             Op::Periksa(nm, f) => {
                 if !f(app) {
@@ -403,7 +403,9 @@ impl Naskah {
                 }
                 jl.i as u32 >= *n && dt >= 60.0 * *n as f64 + 300.0
             }
-            Op::Kartu(..) | Op::Kamera(..) | Op::Jalan(_) | Op::Rakit(_) => true,
+            // kartu sebelumnya harus sempat terbaca dulu
+            Op::Kartu(..) => self.kartu.as_ref().is_none_or(|k| t - k.3 >= KARTU_MIN * self.laju),
+            Op::Kamera(..) | Op::Jalan(_) | Op::Rakit(_) => true,
         }
     }
 }
@@ -412,6 +414,11 @@ impl Naskah {
 fn t_dyn(s: &str) -> &str {
     i18n::t_opsi(s).unwrap_or(s)
 }
+
+/// pengali jeda antar-aksi; penonton perlu waktu melihat akibat tiap klik
+const JEDA: f64 = 2.0;
+/// lama tampil minimum satu kartu (ms video, sesudah percepatan)
+const KARTU_MIN: f64 = 13_500.0;
 
 impl Rekam {
     fn tulis(&mut self, img: &egui::ColorImage, fps: f64) {
