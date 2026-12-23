@@ -4,7 +4,7 @@
 //!   lain dijepit ke desain tanpa jalan. Arah & pola jalan dicoba bergantian, yang paling rapi dipakai.
 //! - **B** (`roRunB`): poligon diperluas hanya di jalur jalan, lalu dirancang ulang dengan mesin atas → bawah biasa (≤ 3 kali).
 //!
-//! Dipakai untuk pit final satu area (staging belum).
+//! Satu area; di Staging kedua cara dijepit ke batas pit final.
 use super::bangkit::{Akhir, BenchK, Lantai, Mesin};
 use super::halus::sm_dist;
 use super::jalan::OpsiBs;
@@ -219,6 +219,12 @@ fn bangun_naik(k: &Konteks, op: &Opsi, f0: &LantaiBesar, lv: &[(f64, Poli, bool)
     let m = Mesin::new(k, op);
     let base_p = m.base_p();
     let p0 = m.topo_fit(&base_p, f0.z);
+    let (fin, snap) = (m.batas_fin(), k.snap);
+    let floors = match &fin {
+        Some(f) => m.start_set_cl(f, p0, f0.z)?.0,
+        None => vec![Lantai { z: f0.z, p: p0 }],
+    };
+    let (p0, z0) = (floors[0].p.clone(), floors[0].z);
     let wj = lebar(&m) + 1.0;
     let jepit = |ribs: Option<&[(Paths, f64)]>, p: &Poli, zz: f64, toe: bool| -> Poli {
         let mut best: Option<&(f64, Poli, bool)> = None;
@@ -253,9 +259,12 @@ fn bangun_naik(k: &Konteks, op: &Opsi, f0: &LantaiBesar, lv: &[(f64, Poli, bool)
         Rc::new(q)
     };
     let run = |ribs: Option<&[(Paths, f64)]>| {
-        let cl = |p: &Poli, z: f64, toe: bool| jepit(ribs, p, z, toe);
-        let o = OpsiBs { zref, zmax: f64::NAN, zmin: f64::NAN, clamp: if lv.is_empty() { None } else { Some(&cl) }, inward: false, no_k: false, fin: None, proj: None };
-        m.gen_up_a92(p0.clone(), f0.z, m.ramps_init(&base_p), &o, &mut |_, _, _| {}).map(|x| x.0)
+        let cl = |p: &Poli, z: f64, toe: bool| {
+            let q = if lv.is_empty() { p.clone() } else { jepit(ribs, p, z, toe) };
+            fin.as_ref().map_or(q.clone(), |f| Rc::new(f.clamp(&m, snap, &q, z, if toe { "T" } else { "C" })))
+        };
+        let o = OpsiBs { zref, zmax: f64::NAN, zmin: f64::NAN, clamp: if lv.is_empty() && fin.is_none() { None } else { Some(&cl) }, inward: false, no_k: false, fin: fin.as_ref(), proj: None };
+        m.gen_up_a92(p0.clone(), z0, m.ramps_init(&base_p), &o, &mut |_, _, _| {}).map(|x| x.0)
     };
     let mut r = run(None)?;
     // lintasan 2: koridor = pita jalan lintasan 1
@@ -277,7 +286,6 @@ fn bangun_naik(k: &Konteks, op: &Opsi, f0: &LantaiBesar, lv: &[(f64, Poli, bool)
     if b.is_empty() {
         return Err(r.warn.first().cloned().unwrap_or_else(|| "tidak ada bench yang terbentuk".into()));
     }
-    let floors = vec![Lantai { z: f0.z, p: p0.clone() }];
     let s: Vec<StrK> = bench_strings(&m, &mut b, &floors);
     let foot = foot_of(&m, &s);
     let tz = |e: f64, n: f64| m.topo_z(e, n);
@@ -321,11 +329,13 @@ fn cara_a(k: &Konteks, op: &Opsi, m: &Mesin) -> Result<(DesainA, LantaiBesar, us
     let mn = Mesin::new(&kn, op);
     let base_p = mn.base_p();
     let z = k.base.z;
+    let (fin, snap) = (mn.batas_fin(), k.snap);
+    let jp = |q: &Poli, zz: f64, toe: bool| -> Poli { fin.as_ref().map_or(q.clone(), |f| Rc::new(f.clamp(&mn, snap, q, zz, if toe { "T" } else { "C" }))) };
     let (fl, b0) = if k.base.mode == "topo" {
-        let d = mn.topo_design(None, &base_p, &mut |_| {})?.0;
+        let d = mn.topo_design(fin.as_ref(), &base_p, &mut |_| {})?.0;
         (d.floor, d.b)
     } else {
-        let o = OpsiBs { zref: z, zmax: f64::NAN, zmin: mn.a_bot(), clamp: None, inward: false, no_k: false, fin: None, proj: None };
+        let o = OpsiBs { zref: z, zmax: f64::NAN, zmin: mn.a_bot(), clamp: if fin.is_some() { Some(&jp) } else { None }, inward: false, no_k: false, fin: None, proj: None };
         let d = mn.gen_down_a92(base_p.clone(), z, Vec::new(), &o, &mut |_, _, _| {})?.0;
         let mut b = d.b;
         // bagian di atas RL poligon sampai topografi (sama seperti Buat pit)
@@ -522,9 +532,6 @@ fn cara_b(k: &Konteks, op: &Opsi, r0: &Akhir, pintu: Option<[f64; 2]>) -> Option
 
 /// `roRun()` lengkap: bandingkan desain sekarang dengan ramp di luar poligon (cara A & B, yang lebih baik dilaporkan)
 pub fn banding(k: &Konteks) -> Result<Banding, String> {
-    if k.stage {
-        return Err("Rekomendasi ini untuk pit final (staging belum).".into());
-    }
     if k.base.mode == "bot" {
         return Err("Mode bawah→atas: jalan dibangun ke dalam (bentuk luar pit tetap, lantai menyempit di bawah jalan) — tidak ada alternatif \"ramp di luar\".".into());
     }
@@ -595,7 +602,7 @@ pub fn banding(k: &Konteks) -> Result<Banding, String> {
     let ma = Mesin::new(&d.k, &op);
     let mut w = d.warn.clone();
     w.push(format!("ℹ Ramp di luar poligon: pit dibangun dari lantai terbesar ke atas, jalan mendorong dinding keluar poligon (maks {} m).", super::klip::f1(jauh)));
-    let hasil = ma.show_result(d.r.b.clone(), &d.r.floors, w, d.r.zmin, (*ma.base_p()).clone(), None).ok();
+    let hasil = ma.show_result(d.r.b.clone(), &d.r.floors, w, d.r.zmin, (*ma.base_p()).clone(), ma.batas_fin().as_ref()).ok();
     Ok(Banding {
         dalam,
         luar,

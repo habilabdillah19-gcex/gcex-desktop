@@ -268,23 +268,6 @@ impl App {
         };
     }
 
-    /// "Muat pit final…": string pit final → `fin` di project (batas Staging & front bulanan)
-    fn fr_muat_final(&mut self) {
-        let Some(p) = rfd::FileDialog::new().add_filter("STR / DXF / CSV / TXT", &["str", "dxf", "csv", "txt"]).pick_file() else { return };
-        let nm = p.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-        let r = std::fs::read(&p).map_err(|e| e.to_string()).and_then(|b| ps_core::berkas::baca_garis(&b, &nm)).map(|q| q.0);
-        match r {
-            Ok(l) if !l.is_empty() => {
-                if let Some(pj) = self.pit.as_mut() {
-                    pj["fin"] = serde_json::json!({ "nm": nm, "L": l });
-                    self.pesan = tr!("Pit final dimuat: {} ({} string).", nm, l.len());
-                }
-            }
-            Ok(_) => self.pesan = tr!("⚠ {}: tidak ada string berkoordinat", nm),
-            Err(e) => self.pesan = format!("⚠ {nm}: {e}"),
-        }
-    }
-
     /// kait uji `PITSTUDIO_FRONT="rlbase|target|e,n;e,n;…[|s:e,n][|terima]"` (poligon dipisah `/`)
     pub(super) fn fr_kait(&mut self, v: &str) {
         self.fr_buka();
@@ -616,7 +599,7 @@ impl App {
             self.fr.fronts.push(Front { ring: Vec::new(), zb: f64::NAN, porsi: f64::NAN, drop: Some(Drop { s: None, v: None, lf: f64::NAN }) });
         }
         if muat {
-            self.fr_muat_final();
+            self.sg_impor_final();
         }
         if mulai {
             self.fr_mulai(true);

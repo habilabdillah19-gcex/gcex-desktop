@@ -109,7 +109,7 @@ impl App {
     /// Mulai "Buat pit" di thread latar.
     pub(super) fn buat_pit(&mut self) {
         let Some(pj) = self.pit_kini() else { return };
-        if self.pf.jalan.is_some() {
+        if self.pf.jalan.is_some() || !self.sg_boleh_buat() {
             return;
         }
         self.pd_lepas();
@@ -127,7 +127,7 @@ impl App {
         self.pf.galat.clear();
         self.pf.edit_jalan = false;
         self.pf.sebelum = None;
-        self.pesan = t("Membuat pit…").into();
+        self.pesan = if self.staging() { t("Membuat staging…") } else { t("Membuat pit…") }.into();
     }
 
     /// Poligon zona (x,y) untuk mesin edit.
@@ -137,7 +137,7 @@ impl App {
 
     /// Edit pit → Push Back (`push`) / Shrinkage (a6 runResize) seluruh pit sejauh `d` m.
     pub(super) fn ubah_ukuran_pit(&mut self, push: bool, d: f64) {
-        let (Some(pj), Some(cur)) = (self.pit_kini(), self.pf.hasil.clone()) else { return };
+        let (Some(pj), Some(cur)) = (self.pit_edit(), self.pf.hasil.clone()) else { return };
         if self.pf.jalan.is_some() {
             return;
         }
@@ -187,7 +187,7 @@ impl App {
 
     /// Edit pit → bentuk ulang bench di bawah string terpilih yang digeser (a6 runEdit, tanpa jalan).
     pub(super) fn bentuk_ulang_pit(&mut self) {
-        let (Some(pj), Some(cur), Some(sel)) = (self.pit_kini(), self.pf.hasil.clone(), self.pf.be_sel) else { return };
+        let (Some(pj), Some(cur), Some(sel)) = (self.pit_edit(), self.pf.hasil.clone(), self.pf.be_sel) else { return };
         if self.pf.jalan.is_some() {
             return;
         }
@@ -222,7 +222,7 @@ impl App {
 
     /// Edit pit → Perdalam (a6 runDeepen): pit sekarang = pit lama, bench baru sampai RL `zt`.
     pub(super) fn perdalam_pit(&mut self, zt: f64) {
-        let (Some(pj), Some(cur)) = (self.pit_kini(), self.pf.hasil.clone()) else { return };
+        let (Some(pj), Some(cur)) = (self.pit_edit(), self.pf.hasil.clone()) else { return };
         if self.pf.jalan.is_some() {
             return;
         }
@@ -306,10 +306,22 @@ impl App {
                 if let Ok(v) = std::env::var("PITSTUDIO_HAULING") {
                     self.hr_kait(&v);
                 }
+                // kait uji: PITSTUDIO_STAGING → pindah ke Staging, pakai hasil ini sebagai batas, buat staging (lihat sg_kait)
+                if let Ok(v) = std::env::var("PITSTUDIO_STAGING")
+                    && !self.staging()
+                    && self.sg.lain.is_none()
+                {
+                    self.sg_kait(&v);
+                    return;
+                }
                 // kait uji: PITSTUDIO_RANCANG=1 bandingkan pola jalan, =2 lalu pakai yang terbaik
                 if std::env::var_os("PITSTUDIO_RANCANG").is_some() && !self.rc.buka {
                     self.rc.buka = true;
                     self.rc_mulai();
+                }
+                // kait uji: PITSTUDIO_BLOK → blok tambang & jadwal dari pit ini (lihat bt_kait)
+                if let Ok(v) = std::env::var("PITSTUDIO_BLOK") {
+                    self.bt_kait(&v);
                 }
                 // kait uji: PITSTUDIO_FRONT → satu bulan front galian (lihat fr_kait)
                 if let Ok(v) = std::env::var("PITSTUDIO_FRONT") {
@@ -456,8 +468,9 @@ impl App {
 
     /// Panel Properti → Pit final.
     pub(super) fn properti_pit_final(&mut self, ui: &mut egui::Ui) {
-        ui.label(tebal(t("Pit final")));
+        ui.label(tebal(self.nama_jenis()));
         ui.add_space(4.0);
+        self.sg_panel_batas(ui);
         self.properti_bentuk_awal(ui);
         ui.add_space(4.0);
         let ada_base = self.pit.as_ref().is_some_and(|p| p.get("base").is_some_and(|b| !b.is_null()));
@@ -472,7 +485,7 @@ impl App {
         ui.horizontal(|ui| {
             let sibuk = self.pf.jalan.is_some();
             if ui
-                .add_enabled(!sibuk, egui::Button::new(t("Buat pit")))
+                .add_enabled(!sibuk, egui::Button::new(if self.staging() { t("Buat staging") } else { t("Buat pit") }))
                 .on_hover_text(t("Bentuk awal → bench-bench → permukaan pit & volume (mode dari dasar, tanpa jalan)"))
                 .clicked()
             {
@@ -506,6 +519,7 @@ impl App {
             baris(t("Lantai"), format!("RL {}", angka(p.hasil.zmin, 1)));
             baris(t("Crest teratas"), format!("RL {}", angka(ztop, 1)));
         });
+        self.sg_info(ui, &p);
         for w in &p.hasil.warn {
             let w = w.trim_start_matches(['⚠', ' ']);
             let (c, w) = if let Some(x) = w.strip_prefix('ℹ') { (redup(), x.trim()) } else { (Color32::from_rgb(0xb3, 0x5c, 0x00), w) };

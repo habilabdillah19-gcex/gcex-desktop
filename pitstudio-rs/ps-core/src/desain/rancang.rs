@@ -493,12 +493,12 @@ impl<'a> Mesin<'a> {
         Ok(Some(Masuk { pt: b.pt, dir: b.dir, e: b.e, hi: hi[2], dicoba: res.len() }))
     }
     /// `finClamp()`: batas pit final (staging), None bila tidak ada
-    fn batas_fin(&self) -> Option<Fin> {
+    pub(crate) fn batas_fin(&self) -> Option<Fin> {
         if !self.k.stage || self.k.fin_l.is_empty() {
             return None;
         }
         let mut f = Fin::dari_l(self, &self.k.fin_l);
-        f.pasang_sektor(self, self.k.snap, &self.k.base.src);
+        f.pasang_sektor(self, self.k.snap, self.k.base.batas_topo());
         Some(f).filter(|f| !f.lv.is_empty())
     }
     /// `auRunOne(c)`: bench jadi (terdalam dulu), lantai, angka, RL mulai & batas pit final

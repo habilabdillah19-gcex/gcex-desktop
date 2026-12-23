@@ -6,7 +6,7 @@ use ps_core::desain::rapi::{self, Cari, Nilai, Setelan};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-struct Kerja {
+pub struct Kerja {
     hasil: Arc<Mutex<Option<Result<Cari, String>>>>,
     maju: Arc<AtomicUsize>,
     n: usize,
@@ -16,7 +16,7 @@ struct Kerja {
 #[derive(Default)]
 pub struct RaUi {
     pub buka: bool,
-    jalan: Option<Kerja>,
+    pub jalan: Option<Kerja>,
     hasil: Option<Cari>,
     galat: String,
     /// bentuk awal + isian (tanpa pengaturan yang diuji) saat dicari: bila berubah, tabel tidak berlaku lagi

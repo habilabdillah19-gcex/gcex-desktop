@@ -139,7 +139,7 @@ pub struct Konteks {
     pub topo: Vec<Grid>,
     /// string pit final tersimpan (`pj.fin.L`) → batas staging `FIN` (a8 `finFromL`)
     pub fin_l: Vec<Vec<[f64; 3]>>,
-    /// jarak tangkap ke final (`+$("sfsnap").value||0`, bawaan isian 10)
+    /// jarak tangkap ke final (`+$("sfsnap").value||0`, bawaan isian 12)
     pub snap: f64,
     /// teks isian jarak tangkap (`$("sfsnap").value`, dipakai apa adanya di peringatan)
     pub snap_teks: String,
@@ -147,6 +147,8 @@ pub struct Konteks {
     pub stg: Option<(Base, String)>,
     /// mode Staging (MODE === "stage"): bentuk awal = `stg`, dijepit pit final
     pub stage: bool,
+    /// kotak "Jalan staging menuju jalan pit final" (`#sfroad`); HTML tidak menyimpannya, native menambah kunci `sfroad`
+    pub sfroad: bool,
     /// a23 Lantai bertingkat + jalan tengah (aktif); jalan biasa (rOn) dimatikan pemanggil saat aktif
     pub ter: Option<teras::Teras>,
     /// a26 jalan penghubung dua lantai (keadaan sesi, tidak tersimpan di .pit.json)
@@ -254,8 +256,21 @@ pub struct Hasil {
     pub cap: Option<cap::CapG>,
     /// pesan informasi panel hasil (bukan peringatan), mis. perbaikan otomatis jalan terlipat (a11 FOLD)
     pub info: Vec<String>,
+    /// Staging dengan batas pit final (a8/a66 `stgInfo`)
+    pub stg: Option<InfoStaging>,
     /// badan jalan pit (bukan pinjaman pit final) per bench: (tepi dalam, tepi luar) — titik awal Hauling Road
     pub jalan: Vec<(Vec<[f64; 3]>, Vec<[f64; 3]>)>,
+}
+
+/// `stgInfo`: hubungan staging dengan batas pit final
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct InfoStaging {
+    /// RL yang menempel / dipotong pit final (`FIN.hits`, urut naik)
+    pub kena: Vec<f64>,
+    /// titik batas staging yang ikut string pit final: (n, dari N)
+    pub sektor: Option<(usize, usize)>,
+    /// RL cincin pit final yang tidak utuh (`FIN.secOff`): ikut per sektor dimatikan
+    pub tak_utuh: Vec<f64>,
 }
 
 /// Masukan & keluaran satu panggilan `benchStep` (untuk jejak paritas).
@@ -420,7 +435,7 @@ impl Konteks {
             .unwrap_or_default();
         let snap_teks = match pj.get("snap") {
             Some(v) if !v.is_null() => js_teks(v),
-            _ => "10".to_string(),
+            _ => "12".to_string(), // a66: isian bawaan 10 diganti 12
         };
         let snap = klip::js_num(&snap_teks);
         let snap = if snap.is_nan() { 0.0 } else { snap };
@@ -431,7 +446,9 @@ impl Konteks {
             },
             None => None,
         };
-        Ok(Konteks { o: isi.o, isian, ron, rpat, lipatan: truthy(pj.get("rFold")), ujung_bulat: pj.get("vrnd") != Some(&Value::Bool(false)), rdir, balik: truthy(pj.get("rFlip")), ovr, sect, corner, sudut_cache: corner, base, topo, fin_l, snap, snap_teks, stg, stage: false, ter: None, lnk: None, ws: Vec::new(), kotak: false })
+        // tanpa batas pit final Staging sama dengan desain baru (finClamp → null)
+        let stage = crate::proyek_pit::staging_aktif(pj) && !fin_l.is_empty();
+        Ok(Konteks { o: isi.o, isian, ron, rpat, lipatan: truthy(pj.get("rFold")), ujung_bulat: pj.get("vrnd") != Some(&Value::Bool(false)), rdir, balik: truthy(pj.get("rFlip")), ovr, sect, corner, sudut_cache: corner, base, topo, fin_l, snap, snap_teks, stg, stage, sfroad: pj.get("sfroad") != Some(&Value::Bool(false)), ter: None, lnk: None, ws: Vec::new(), kotak: false })
     }
 
     /// Konteks mode Staging (`MODE = "stage"`, modeLoad): bentuk awal = `pj.stg.base`, isian RL atas = `pj.stg.zmax`;

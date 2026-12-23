@@ -1233,3 +1233,161 @@ selatan	south	sur	kidul
 barat	west	oeste	kulon
 Klik lebih dekat ke dinding bench yang sedang dipratinjau.	Click closer to the wall of the previewed bench.	Haga clic más cerca de la pared del banco previsto.	Klik leuwih deukeut ka dinding bench nu keur dipratinjau.
 Titik jalan berada di luar zona turun: tarik ulang arah jalan di dalam zona.	The ramp point lies outside the descent zone: redraw the ramp direction inside the zone.	El punto de la rampa está fuera de la zona de descenso: trace de nuevo la dirección dentro de la zona.	Titik jalan aya di luar zona turun: tarik deui arah jalan di jero zona.
+Tunggu hitungan selesai dulu, lalu ganti jenis desain.	Wait for the calculation to finish, then change the design type.	Espere a que termine el cálculo y luego cambie el tipo de diseño.	Tungguan itungan réngsé heula, terus ganti jenis desain.
+Selesaikan Edit titik dulu, lalu ganti jenis desain.	Finish Edit points first, then change the design type.	Termine Editar puntos y luego cambie el tipo de diseño.	Réngsékeun Edit titik heula, terus ganti jenis desain.
+Jenis desain: Staging. Bentuk awal, isian RL dan hasilnya terpisah dari Pit final.	Design type: Staging. Its starting shape, RL inputs and result are separate from the final pit.	Tipo de diseño: Staging. Su forma inicial, cotas y resultado son independientes del pit final.	Jenis desain: Staging. Bentuk awal, eusian RL jeung hasilna misah ti Pit final.
+Jenis desain: Pit final.	Design type: Final pit.	Tipo de diseño: Pit final.	Jenis desain: Pit final.
+Belum ada pit final. Buat dulu di Pit final, atau impor file pit final (.str).	No final pit yet. Build it under Final pit first, or import a final pit file (.str).	Aún no hay pit final. Créelo primero en Pit final o importe un archivo de pit final (.str).	Can aya pit final. Jieun heula di Pit final, atawa impor file pit final (.str).
+Hasil Pit final	Final pit result	Resultado del pit final	Hasil Pit final
+Batas staging = hasil Pit final. Gambar bentuk awal staging, lalu tekan Buat staging.	Staging limit = final pit result. Draw the staging starting shape, then press Build staging.	Límite del staging = resultado del pit final. Dibuje la forma inicial del staging y pulse Crear staging.	Wates staging = hasil Pit final. Gambar bentuk awal staging, terus pencét Jieun staging.
+Belum ada batas pit final. Lanjutkan staging TANPA batas pit final?	There is no final pit limit yet. Continue staging WITHOUT a final pit limit?	Aún no hay límite de pit final. ¿Continuar el staging SIN límite de pit final?	Can aya wates pit final. Teruskeun staging TANPA wates pit final?
+Batas pit final	Final pit limit	Límite del pit final	Wates pit final
+Staging tidak boleh melewati pit final. Bagian batas staging yang lebih dekat dari jarak tangkap ke dinding final mengikuti string pit final; bagian lain tetap mengikuti desain staging.	Staging must not go past the final pit. Parts of the staging limit closer to the final wall than the snap distance follow the final pit strings; the rest follows the staging design.	El staging no debe sobrepasar el pit final. Las partes del límite más cercanas al talud final que la distancia de captura siguen los strings del pit final; el resto sigue el diseño del staging.	Staging teu meunang ngaliwatan pit final. Bagian wates staging nu leuwih deukeut ti jarak tangkap ka dinding final nuturkeun string pit final; bagian séjénna tetep nuturkeun desain staging.
+✓ Pakai hasil Pit final	✓ Use final pit result	✓ Usar resultado del pit final	✓ Paké hasil Pit final
+{}: {} level RL ({} – {})	{}: {} RL levels ({} – {})	{}: {} niveles RL ({} – {})	{}: {} level RL ({} – {})
+Hapus batas	Remove limit	Eliminar límite	Hapus wates
+Tampilkan pit final di 3D	Show final pit in 3D	Mostrar pit final en 3D	Témbongkeun pit final di 3D
+{}: tidak ada string bench tertutup, tidak bisa menjadi batas.	{}: no closed bench strings, cannot be used as a limit.	{}: no hay strings de banco cerrados, no puede usarse como límite.	{}: euweuh string bench katutup, teu bisa jadi wates.
+Batas pit final belum dimuat.	Final pit limit not loaded.	Límite del pit final no cargado.	Wates pit final can dimuat.
+Jarak tangkap ke final	Snap distance to final pit	Distancia de captura al pit final	Jarak tangkap ka final
+Bagian batas staging yang berjarak kurang dari ini ke tapak pit final mengikuti string pit final dari atas sampai bawah; selebihnya hasil simulasi. 0 = mati.	Parts of the staging limit closer than this to the final pit footprint follow the final pit strings from top to bottom; the rest is simulated. 0 = off.	Las partes del límite del staging a menos de esta distancia de la huella del pit final siguen sus strings de arriba abajo; el resto es simulado. 0 = desactivado.	Bagian wates staging nu jarakna kurang ti ieu ka tapak pit final nuturkeun string pit final ti luhur nepi ka handap; sésana hasil simulasi. 0 = pareum.
+Jalan staging menuju jalan pit final (otomatis)	Staging ramp leads to the final pit ramp (automatic)	La rampa del staging lleva a la rampa del pit final (automático)	Jalan staging nuju jalan pit final (otomatis)
+Bila jalan pit final ada di dalam staging, jalan staging direncanakan mundur dari ujung atas jalan final sehingga keduanya tersambung.	If the final pit ramp lies inside the staging, the staging ramp is planned backwards from the top end of the final ramp so that the two connect.	Si la rampa del pit final está dentro del staging, la rampa del staging se planifica hacia atrás desde el extremo superior de la rampa final para que ambas se conecten.	Mun jalan pit final aya di jero staging, jalan staging direncanakeun mundur ti tungtung luhur jalan final nepi ka duanana nyambung.
+Hapus batas pit final?	Remove the final pit limit?	¿Eliminar el límite del pit final?	Hapus wates pit final?
+⚠ Tanpa batas pit final.	⚠ No final pit limit.	⚠ Sin límite de pit final.	⚠ Tanpa wates pit final.
+Staging seluruhnya di dalam pit final (belum menyentuh dinding final).	Staging lies entirely inside the final pit (does not touch the final wall yet).	El staging está completamente dentro del pit final (aún no toca el talud final).	Staging kabéh di jero pit final (can nyabak dinding final).
+Menempel / dipotong pit final pada RL: {}	Touches / cut by the final pit at RL: {}	Toca / cortado por el pit final en RL: {}	Napel / dipotong pit final dina RL: {}
+Ikut string pit final per sektor tidak dipakai: bench atas pit final terbuka ke lereng (cincin RL {}–{} tidak utuh).	Following final pit strings by sector is off: the upper final pit benches open onto the slope (rings RL {}–{} are incomplete).	No se siguen los strings del pit final por sector: los bancos superiores se abren hacia la ladera (anillos RL {}–{} incompletos).	Nuturkeun string pit final per séktor teu dipaké: bench luhur pit final muka ka lamping (cingcin RL {}–{} teu gembleng).
+Ikut string pit final pada {}% batas staging; sisanya hasil simulasi.	Follows the final pit strings along {}% of the staging limit; the rest is simulated.	Sigue los strings del pit final en el {}% del límite del staging; el resto es simulado.	Nuturkeun string pit final dina {}% wates staging; sésana hasil simulasi.
+Membuat staging…	Building staging…	Creando staging…	Nyieun staging…
+Buat staging	Build staging	Crear staging	Jieun staging
+▶ Buat staging	▶ Build staging	▶ Crear staging	▶ Jieun staging
+Tahap galian di dalam batas pit final, dengan bentuk awal dan hasil sendiri	Mining stage inside the final pit limit, with its own starting shape and result	Fase de excavación dentro del límite del pit final, con forma inicial y resultado propios	Tahap galian di jero wates pit final, kalayan bentuk awal jeung hasil sorangan
+Hapus hasil Staging	Clear staging result	Borrar resultado del staging	Hapus hasil Staging
+Hasil Staging dihapus. Bentuk awal, geoteknik dan jalan tetap: tekan ▶ Buat staging untuk membangun ulang.	Staging result cleared. Starting shape, geotechnical inputs and ramp are kept: press ▶ Build staging to rebuild.	Resultado del staging borrado. La forma inicial, la geotecnia y la rampa se conservan: pulse ▶ Crear staging para reconstruir.	Hasil Staging dihapus. Bentuk awal, géoteknik jeung jalan tetep: pencét ▶ Jieun staging pikeun ngawangun deui.
+Batas fase diambil dari tapak galian pit ({} titik).	Phase limit taken from the pit excavation footprint ({} points).	Límite de fase tomado de la huella de excavación del pit ({} puntos).	Wates fase dicokot tina tapak galian pit ({} titik).
+Batas fase: {} titik. Lanjut ke langkah 2 lalu ▶ Hitung blok tambang.	Phase limit: {} points. Go to step 2, then ▶ Calculate mining blocks.	Límite de fase: {} puntos. Vaya al paso 2 y pulse ▶ Calcular bloques de minado.	Wates fase: {} titik. Tuluykeun ka léngkah 2 terus ▶ Itung blok tambang.
+Hitung blok tambang gagal	Mining block calculation failed	Falló el cálculo de bloques de minado	Itung blok tambang gagal
+Tidak ada blok tambang bervolume di dalam batas fase.	No mining block with volume inside the phase limit.	No hay bloques de minado con volumen dentro del límite de fase.	Euweuh blok tambang nu boga volume di jero wates fase.
+Blok tambang: {} blok · {} BCM{}.	Mining blocks: {} blocks · {} BCM{}.	Bloques de minado: {} bloques · {} BCM{}.	Blok tambang: {} blok · {} BCM{}.
+ · tanpa block model (tanpa kadar)	 · no block model (no grades)	 · sin modelo de bloques (sin leyes)	 · tanpa block model (tanpa kadar)
+Dipilih: {} (antrean #{}).	Selected: {} (queue #{}).	Seleccionado: {} (cola #{}).	Dipilih: {} (antrian #{}).
+{} batal dipilih.	{} deselected.	{} deseleccionado.	{} teu jadi dipilih.
+Kolom ini sudah dipilih ({}). Tekan ▶ Jalankan dulu, baru bisa diturunkan ke bench berikutnya.	This column is already selected ({}). Press ▶ Run first, then it can go down to the next bench.	Esta columna ya está seleccionada ({}). Pulse ▶ Ejecutar primero para bajar al banco siguiente.	Kolom ieu geus dipilih ({}). Pencét ▶ Jalankeun heula, kakara bisa turun ka bench satuluyna.
+Kolom ini sudah sampai bench terbawah desain.	This column has reached the lowest design bench.	Esta columna ya llegó al banco más bajo del diseño.	Kolom ieu geus nepi ka bench panghandapna.
+Blok ini sudah dijalankan: tidak bisa dikeluarkan dengan Shift + klik.	This block has already been run: it cannot be removed with Shift + click.	Este bloque ya se ejecutó: no se puede quitar con Shift + clic.	Blok ieu geus dijalankeun: teu bisa dikaluarkeun ku Shift + klik.
+{} lapisan	{} layers	{} capas	{} lapisan
+belum diimpor	not imported	no importada	can diimpor
+Pit	Pit	Pit	Pit
+belum dibuat	not built	no creado	can dijieun
+belum dimuat (tanpa kadar)	not loaded (no grades)	no cargado (sin leyes)	can dimuat (tanpa kadar)
+Batas fase	Phase limit	Límite de fase	Wates fase
+{} titik	{} points	{} puntos	{} titik
+Belum ada batas. Kosong = diambil dari tapak galian pit saat blok dihitung.	No limit yet. Empty = taken from the pit excavation footprint when blocks are calculated.	Sin límite. Vacío = se toma de la huella del pit al calcular los bloques.	Can aya wates. Kosong = dicokot tina tapak galian pit nalika blok diitung.
+Dari tapak galian pit	From pit footprint	Desde la huella del pit	Tina tapak galian pit
+✓ Selesai menggambar	✓ Finish drawing	✓ Terminar dibujo	✓ Réngsé ngagambar
+Gambar poligon di 3D	Draw polygon in 3D	Dibujar polígono en 3D	Gambar poligon di 3D
+Ukuran blok tambang	Mining block size	Tamaño del bloque de minado	Ukuran blok tambang
+Azimut strip	Strip azimuth	Azimut de la franja	Azimut strip
+Lebar strip	Strip width	Ancho de franja	Lébar strip
+Panjang blok	Block length	Largo del bloque	Panjang blok
+Kotak hitung otomatis (¼ strip, ¼ bench)	Automatic calculation cells (¼ strip, ¼ bench)	Celdas de cálculo automáticas (¼ franja, ¼ banco)	Kotak itung otomatis (¼ strip, ¼ bench)
+Kotak hitung	Calculation cell	Celda de cálculo	Kotak itung
+Tebal lapis	Slice thickness	Espesor de capa	Kandel lapis
+Pit berubah sejak blok dihitung: hitung ulang.	The pit changed since the blocks were calculated: recalculate.	El pit cambió desde el cálculo de bloques: recalcule.	Pit robah saprak blok diitung: itung deui.
+▶ Hitung blok tambang	▶ Calculate mining blocks	▶ Calcular bloques de minado	▶ Itung blok tambang
+Klik blok tambang di 3D sesuai urutan gali. Sesudah ▶ Jalankan, klik kolom yang sama = turun 1 bench. Shift + klik = keluarkan.	Click mining blocks in 3D in digging order. After ▶ Run, clicking the same column goes down 1 bench. Shift + click removes it.	Haga clic en los bloques en 3D en orden de excavación. Tras ▶ Ejecutar, clic en la misma columna baja 1 banco. Shift + clic la quita.	Klik blok tambang di 3D nurutkeun urutan gali. Sanggeus ▶ Jalankeun, klik kolom nu sarua = turun 1 bench. Shift + klik = kaluarkeun.
+{} blok diklik · {} menunggu Jalankan	{} blocks clicked · {} waiting for Run	{} bloques marcados · {} esperando Ejecutar	{} blok diklik · {} nungguan Jalankeun
+Batal 1	Undo 1	Deshacer 1	Bolay 1
+Sisa blok yang belum diklik diisi otomatis	Fill the remaining unclicked blocks automatically	Completar automáticamente los bloques no marcados	Sésa blok nu can diklik dieusi otomatis
+Kalender kerja	Work calendar	Calendario de trabajo	Kalénder gawé
+Periode per	Period by	Periodo por	Periode per
+hari	day	día	poé
+minggu	week	semana	minggu
+bulan	month	mes	bulan
+shift	shift	turno	shift
+Mulai	Start	Inicio	Mimiti
+shift / hari	shifts / day	turnos / día	shift / poé
+Libur	Days off	Descanso	Libur
+Min	Sun	Dom	Min
+Sen	Mon	Lun	Sen
+Sel	Tue	Mar	Sal
+Rab	Wed	Mié	Reb
+Kam	Thu	Jue	Kem
+Jum	Fri	Vie	Jum
+Sab	Sat	Sáb	Sap
+Tanggal libur	Holidays	Feriados	Tanggal libur
+Tanggal mulai tidak sah (yyyy-mm-dd).	Invalid start date (yyyy-mm-dd).	Fecha de inicio no válida (yyyy-mm-dd).	Tanggal mimiti teu sah (yyyy-mm-dd).
+Fleet	Fleet	Flota	Fleet
+Pengaturan unit alat	Equipment unit settings	Ajustes de equipos	Setélan unit alat
+{} BCM/shift	{} BCM/shift	{} BCM/turno	{} BCM/shift
++ Fleet	+ Fleet	+ Flota	+ Fleet
+total {} BCM/shift	total {} BCM/shift	total {} BCM/turno	total {} BCM/shift
+BCM/jam = bucket × fill factor × (3600 / cycle) × efisiensi / (1 + swell). BCM/shift = BCM/jam × jam jadwal × PA × UA.	BCM/h = bucket × fill factor × (3600 / cycle) × efficiency / (1 + swell). BCM/shift = BCM/h × scheduled hours × PA × UA.	BCM/h = cucharón × factor de llenado × (3600 / ciclo) × eficiencia / (1 + esponjamiento). BCM/turno = BCM/h × horas programadas × PA × UA.	BCM/jam = bucket × fill factor × (3600 / cycle) × éfisiénsi / (1 + swell). BCM/shift = BCM/jam × jam jadwal × PA × UA.
+Nama	Name	Nombre	Ngaran
+Bucket m³	Bucket m³	Cucharón m³	Bucket m³
+Cycle dtk	Cycle s	Ciclo s	Cycle dtk
+Efisiensi	Efficiency	Eficiencia	Éfisiénsi
+Swell %	Swell %	Esponj. %	Swell %
+Jam/shift	Hours/shift	Horas/turno	Jam/shift
+BCM/jam (manual)	BCM/h (manual)	BCM/h (manual)	BCM/jam (manual)
+Unit masih dipakai fleet.	The unit is still used by a fleet.	El equipo aún lo usa una flota.	Unit masih dipaké fleet.
++ Unit	+ Unit	+ Equipo	+ Unit
+Unit {}	Unit {}	Equipo {}	Unit {}
+Kembalikan bawaan	Restore defaults	Restaurar valores	Balikkeun bawaan
+Rencana tambang (klik blok): {} blok selesai, {} belum.	Mine plan (click blocks): {} blocks done, {} left.	Plan de minado (clic en bloques): {} bloques listos, {} pendientes.	Rencana tambang (klik blok): {} blok réngsé, {} can.
+Tersedia untuk pit dari project (data demo memakai jadwal otomatis).	Available for a pit from a project (demo data uses the automatic schedule).	Disponible para un pit de proyecto (la demo usa el programa automático).	Aya pikeun pit tina project (data demo maké jadwal otomatis).
+Hitung blok tambang dulu di langkah 2.	Calculate the mining blocks in step 2 first.	Primero calcule los bloques de minado en el paso 2.	Itung heula blok tambang di léngkah 2.
+Klik yang melanggar aturan tetap digali, periodenya ditandai merah di lini waktu.	Clicks that break the rules are still dug; their period is marked red on the timeline.	Los clics que incumplen las reglas se excavan igual; su periodo se marca en rojo.	Klik nu ngarempak aturan tetep digali, periodena ditandaan beureum dina lini waktu.
++ Jalur gali	+ Dig path	+ Ruta de excavación	+ Jalur gali
+0 = hitung kebutuhan saja; kurang dari kebutuhan = produksi gali ikut turun.	0 = only calculate the requirement; fewer than required = digging output drops.	0 = solo calcula la necesidad; menos de lo necesario = baja la producción.	0 = ngan ngitung kabutuhan; kurang tina kabutuhan = hasil gali turun.
+Belum ada jalur gali: tarik garis jalur alat di 3D dulu.	No dig path yet: draw the equipment path in 3D first.	Aún no hay ruta: dibuje primero la ruta del equipo en 3D.	Can aya jalur gali: tarik heula garis jalur alat di 3D.
+DT kurang: gali {}%	Too few trucks: digging at {}%	Faltan camiones: excavación al {}%	DT kurang: gali {}%
+Gali lebih dulu	Dig earlier	Excavar antes	Gali leuwih ti heula
+Hapus jalur	Delete path	Eliminar ruta	Hapus jalur
+Hitung alat angkut (DT)	Calculate haul trucks	Calcular camiones	Itung alat angkut (DT)
+Jadikan topografi baru	Make new topography	Convertir en topografía nueva	Jadikeun topografi anyar
+Jalur	Path	Ruta	Jalur
+Jalur alat: {} BCM · {} jam kerja{}.	Equipment path: {} BCM · {} working hours{}.	Ruta del equipo: {} BCM · {} horas de trabajo{}.	Jalur alat: {} BCM · {} jam gawé{}.
+Jalur gali	Dig paths	Rutas de excavación	Jalur gali
+Jalur gali minimal 2 titik.	A dig path needs at least 2 points.	La ruta necesita al menos 2 puntos.	Jalur gali sahanteuna 2 titik.
+Kotak tetangga ikut digali bila beda tingginya melebihi sudut ini. 0 = mati.	Neighbouring cells are dug too when the height difference exceeds this angle. 0 = off.	Las celdas vecinas también se excavan si el desnivel supera este ángulo. 0 = apagado.	Kotak tatangga milu digali lamun béda jangkungna ngaleuwihan sudut ieu. 0 = pareum.
+Kumulatif	Cumulative	Acumulado	Kumulatif
+Lapis per lintasan	Layers per pass	Capas por pasada	Lapis per lintasan
+Lapisan topografi baru ditambahkan: {}. Topografi lama dimatikan.	New topography layer added: {}. The old topography is switched off.	Capa de topografía nueva añadida: {}. La anterior queda apagada.	Lapisan topografi anyar ditambahkeun: {}. Topografi heubeul dipareuman.
+Lebar	Width	Ancho	Lébar
+Lereng antar-kotak maks	Max slope between cells	Talud máx. entre celdas	Lamping antar-kotak maks
+Mulai shift ke	Start at shift	Empezar en el turno	Mimiti shift ka
+Permukaan sesudah periode terpilih menjadi lapisan topografi baru; topografi lama dimatikan	The surface after the selected period becomes a new topography layer; the old one is switched off	La superficie tras el período elegido pasa a ser topografía nueva; la anterior se apaga	Beungeut sanggeus periode nu dipilih jadi lapisan topografi anyar; nu heubeul dipareuman
+Permukaan sesudah periode terpilih, titik per kotak (.str Surpac)	Surface after the selected period, one point per cell (Surpac .str)	Superficie tras el período elegido, un punto por celda (.str Surpac)	Beungeut sanggeus periode nu dipilih, hiji titik per kotak (.str Surpac)
+Permukaan tiap periode, satu nomor string per periode (.str Surpac)	Surface of every period, one string number per period (Surpac .str)	Superficie de cada período, un número de string por período (.str Surpac)	Beungeut unggal periode, hiji nomer string per periode (.str Surpac)
+Salin sejajar	Copy parallel	Copiar en paralelo	Salin sajajar
+Satu jalur dihabiskan dulu, baru pindah ke jalur berikutnya.	Finish one path first, then move to the next.	Termina una ruta y luego pasa a la siguiente.	Hiji jalur dibéakkeun heula, karék pindah ka jalur saterusna.
+Semua jalur fleet digali satu lintasan dulu, baru turun ke lintasan berikutnya.	All of the fleet's paths are dug one pass first, then it goes down to the next pass.	Primero una pasada en todas las rutas de la flota, luego baja a la siguiente.	Kabéh jalur fleet digali hiji lintasan heula, karék turun ka lintasan saterusna.
+Tarik garis arah maju alat di 3D. Tiap fleet menggali jalurnya sesuai urutan daftar; beberapa fleet bekerja bersamaan.	Draw the direction the equipment advances in 3D. Each fleet digs its paths in list order; several fleets work at the same time.	Dibuje en 3D la dirección de avance. Cada flota excava sus rutas en el orden de la lista; varias flotas trabajan a la vez.	Tarik garis arah maju alat di 3D. Unggal fleet ngagali jalurna nurutkeun urutan daptar; sababaraha fleet gawé babarengan.
+Tarik jalur alat	Draw equipment path	Dibujar ruta del equipo	Tarik jalur alat
+Tidak ada yang tergali: jalur sudah di bawah batas lantainya.	Nothing was dug: the path is already below its floor limit.	No se excavó nada: la ruta ya está bajo su límite de piso.	Euweuh nu kagali: jalur geus di handapeun wates lantéyna.
+Total BCM	Total BCM	Total BCM	Total BCM
+Urutan	Sequence	Secuencia	Urutan
+Volume per periode dan per fleet (.csv)	Volume per period and per fleet (.csv)	Volumen por período y por flota (.csv)	Volume per periode jeung per fleet (.csv)
+bak	body	tolva	bak
+flitch	flitch	flitch	flitch
+ikut desain pit	follow the pit design	seguir el diseño del pit	nurutkeun desain pit
+jalur demi jalur	path by path	ruta por ruta	jalur demi jalur
+jam	hour	hora	jam
+jumlah DT	trucks	camiones	jumlah DT
+jumlah lintasan	passes	pasadas	jumlah lintasan
+kanan ▶	right ▶	derecha ▶	katuhu ▶
+kedalaman dari topo	depth below topography	profundidad bajo topografía	jerona ti topo
+km/jam isi	km/h loaded	km/h cargado	km/jam eusi
+kosong	empty	vacío	kosong
+kotak = {} m	cells = {} m	celdas = {} m	kotak = {} m
+muatan	payload	carga útil	muatan
+tanpa batas	no limit	sin límite	tanpa wates
+turun bersama	descend together	bajar juntas	turun babarengan
+{} BCM · selesai {}	{} BCM · done {}	{} BCM · termina {}	{} BCM · réngsé {}
+{} ditambahkan. Atur lebar dan lantainya, lalu ▶ Jalankan.	{} added. Set its width and floor, then ▶ Run.	{} añadida. Defina ancho y piso, luego ▶ Ejecutar.	{} ditambahkeun. Atur lébar jeung lantéyna, tuluy ▶ Jalankeun.
+· perlu {} DT	· needs {} trucks	· necesita {} camiones	· perlu {} DT
+⇩ .str periode ini	⇩ .str this period	⇩ .str este período	⇩ .str periode ieu
+⇩ .str semua	⇩ .str all	⇩ .str todos	⇩ .str kabéh
+◀ kiri	◀ left	◀ izquierda	◀ kénca

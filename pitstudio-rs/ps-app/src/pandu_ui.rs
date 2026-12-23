@@ -144,13 +144,11 @@ struct Mulai {
 /// utas pekerja: perintah → pratinjau → pit → pandangan ke depan → saran; perintah baru memotong hitungan lanjutan
 fn pekerja(a: &Mulai, rx: &Receiver<Perintah>, kini: &Mutex<Kini>, ctx: &egui::Context) -> Result<(), String> {
     let mut pj = a.pj.clone();
-    if a.final_ {
-        pj["stg"] = serde_json::json!({ "base": pj["base"] });
+    if a.final_ && !ps_core::proyek_pit::staging_aktif(&pj) {
+        // dijepit seperti Staging, dengan bentuk awal & isian RL yang sekarang
+        pj["_final"] = serde_json::json!({});
     }
     let mut k = pit_final::konteks(&pj, None, None)?;
-    if a.final_ {
-        k = k.staging()?;
-    }
     if a.terpandu && a.kotak {
         k.kotak = true;
         k.corner = Sudut::Miter;
@@ -296,7 +294,7 @@ impl App {
             self.prm_set("pZmin", zt);
             pj = self.pit_kini().unwrap_or(pj);
         }
-        let final_ = terpandu && self.pd.final_ && pj["fin"]["L"].as_array().is_some_and(|l| !l.is_empty());
+        let final_ = terpandu && (self.pd.final_ || self.staging()) && pj["fin"]["L"].as_array().is_some_and(|l| !l.is_empty());
         let a = Mulai { pj, terpandu, kotak: self.pd.kotak, final_, target: self.pd.target.unwrap_or(0.0) };
         let (kirim, rx) = channel();
         let kini = Arc::new(Mutex::new(Kini { sibuk: true, ..Default::default() }));
@@ -440,7 +438,7 @@ impl App {
         self.pd_lepas();
         self.pf.sebelum = None;
     }
-    fn pd_buang(&mut self) {
+    pub(super) fn pd_buang(&mut self) {
         let s = self.pd.semula.take();
         self.pd_lepas();
         self.pf.hasil = s;
@@ -692,7 +690,9 @@ impl App {
             }
             ui.add_space(4.0);
             ui.small(tr!("Dipakai: bench {} m · muka {}° · berm {} m tiap {} bench · lantai min {} m · jalan {} m @{}%. Ubah di panel Properti › Pit final.", pn[0], pn[1], pn[2], pn[3], pn[4], pn[5], pn[6]));
-            if fin {
+            if fin && self.staging() {
+                ui.add_enabled(false, egui::Checkbox::new(&mut true, t("Galian tetap di dalam pit final")));
+            } else if fin {
                 ui.checkbox(&mut self.pd.final_, t("Galian tetap di dalam pit final")).on_hover_text(t("Bench dijepit ke batas pit final yang dimuat (sama dengan jenis desain Staging)"));
             } else {
                 ui.small(RichText::new(t("Batas pit final: tidak dipakai (belum dimuat).")).color(redup()));

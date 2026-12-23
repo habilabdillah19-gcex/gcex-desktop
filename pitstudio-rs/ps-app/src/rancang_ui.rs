@@ -6,7 +6,7 @@ use ps_core::desain::rancang::{self, Baris, Kandidat, Pilihan};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-struct Kerja {
+pub struct Kerja {
     hasil: Arc<Mutex<Option<Result<Vec<Baris>, String>>>>,
     maju: Arc<AtomicUsize>,
     batal: Arc<AtomicBool>,
@@ -18,7 +18,7 @@ struct Kerja {
 pub struct RcUi {
     pub buka: bool,
     pilih: Pilihan,
-    jalan: Option<Kerja>,
+    pub jalan: Option<Kerja>,
     hasil: Vec<Baris>,
     skor: Vec<Option<f64>>,
     terbaik: Option<usize>,

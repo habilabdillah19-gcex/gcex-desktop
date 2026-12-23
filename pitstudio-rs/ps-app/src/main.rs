@@ -25,6 +25,9 @@ mod pandu_ui;
 mod manual_ui;
 mod render3d;
 mod sayatan_ui;
+mod blok_ui;
+mod jalur_ui;
+mod staging_ui;
 mod tema;
 mod teras_ui;
 mod penghubung_ui;
@@ -141,6 +144,13 @@ impl DataJadwal {
     }
 }
 
+/// label kartu lini waktu yang muat 66 px: tanggal dibuang ("H1 DS · 01/12/2026" → "H1 DS"), RL bench ("Bench RL 350,0 → 340,0" → "RL 340,0")
+fn singkat_lab(l: &str) -> String {
+    match l.split_once(" → ") {
+        Some((_, z)) => format!("RL {z}"),
+        None => l.split(" · ").next().unwrap_or(l).to_string(),
+    }
+}
 fn cfg_num(m: &serde_json::Map<String, serde_json::Value>, k: &str) -> f64 {
     let v = ps_core::jadwal::js_num(m.get(k));
     if v.is_nan() { 0.0 } else { v }
@@ -298,6 +308,10 @@ struct App {
     rc: rancang_ui::RcUi,
     fr: front_ui::FrUi,
     pd: pandu_ui::PdUi,
+    sg: staging_ui::StagingUi,
+    /// blok tambang & jadwal dari pit project
+    bt: blok_ui::BlokUi,
+    jl: jalur_ui::JalurUi,
     trim: trim_ui::TrimUi,
     hr: hauling_ui::HrUi,
     et: edtitik_ui::EtUi,
@@ -414,6 +428,9 @@ impl App {
             rc: Default::default(),
             fr: Default::default(),
             pd: Default::default(),
+            sg: Default::default(),
+            bt: Default::default(),
+            jl: Default::default(),
             trim: Default::default(),
             hr: Default::default(),
             et: Default::default(),
@@ -586,6 +603,9 @@ impl App {
         self.permukaan = None;
         self.pf.hasil = None;
         self.pf.jalan = None;
+        self.sg = Default::default();
+        self.bt = Default::default();
+        self.jl = Default::default();
         self.ro = Default::default();
         self.ra = Default::default();
         self.rc = Default::default();
@@ -667,7 +687,11 @@ impl App {
         self.nama_file = isi.nama.clone();
         self.ct = Default::default();
         self.ct.tunda = pj.get("catch").filter(|c| c.get("V").is_some_and(|v| v.is_array())).cloned();
+        let mut pj = pj;
+        ps_core::proyek_pit::sesudah_buka(&mut pj);
         self.pit = Some(pj);
+        self.bt_buka();
+        self.jl_buka();
         self.ps_buka = false;
         self.pilih = Pilih::Tidak;
         self.set_proyek_awal();
@@ -675,7 +699,6 @@ impl App {
         let p = self.pit.as_ref().unwrap();
         for (kunci, nm) in [
             ("base", t("bentuk awal pit")),
-            ("stg", t("staging")),
             ("sched", t("Pit Schedule")),
             ("orto", t("ortofoto")),
             ("pshell", t("pit shell")),
@@ -699,7 +722,8 @@ impl App {
                 p["catch"] = c;
             }
         }
-        let pj = self.susun_pit();
+        let mut pj = self.susun_pit();
+        self.bt_simpan(&mut pj);
         let nama = pj["name"].as_str().unwrap_or_default().to_string();
         // pjName: nama project tanpa karakter terlarang
         let saran: String = nama.chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
@@ -711,7 +735,7 @@ impl App {
         }) else {
             return;
         };
-        let teks = ps_core::proyek_pit::teks(&pj);
+        let teks = ps_core::proyek_pit::teks(&ps_core::proyek_pit::untuk_simpan(&pj));
         match std::fs::write(&path, &teks) {
             Ok(()) => {
                 self.pesan = tr!("Disimpan: {}", path.display());
@@ -737,6 +761,11 @@ impl App {
         self.pit.is_some().then(|| self.susun_pit())
     }
 
+    /// `pit_kini` untuk Edit pit: tanpa jepitan batas pit final (HTML: MODE = "edit")
+    fn pit_edit(&self) -> Option<serde_json::Value> {
+        self.pit_kini().map(|p| ps_core::proyek_pit::untuk_edit(&p))
+    }
+
     /// Isi `.pit.json` keadaan sekarang (= isi tombol Simpan; dipakai juga cadangan otomatis).
     fn susun_pit(&self) -> serde_json::Value {
         let topo: Vec<ps_core::proyek_pit::Simpan> = self
@@ -760,6 +789,12 @@ impl App {
     fn jalankan_jadwal(&mut self, warnai: bool) {
         // 0.1.42 drop cut: titik string jalan pit final aktif (`apRampPts` = RES.S t='road')
         let jalan: Vec<[f64; 3]> = self.pf.hasil.as_ref().map_or(Vec::new(), |h| h.hasil.s.iter().filter(|q| q.t == "road").flat_map(|q| q.pts.iter().copied()).collect());
+        if self.bt.dari_pit
+            && let Err(e) = self.bt_siapkan_jalan()
+        {
+            self.pesan = format!("⚠ {e}");
+            return;
+        }
         let Some(jd) = self.jadwal.as_mut() else {
             return;
         };
@@ -767,7 +802,15 @@ impl App {
             jd.inp.jalan = jalan;
         }
         let t0 = std::time::Instant::now();
-        match ps_core::jadwal::jalankan(&jd.inp, &jd.cfg, &jd.fleet, &jd.kal) {
+        let man = self.bt.dari_pit && self.bt.a.manual;
+        let hasil = if man {
+            let k = &mut self.bt.klik;
+            (k.man, k.isi_otomatis, k.n_antrean) = (true, self.bt.a.isi, k.antrean.len());
+            ps_core::rencana::jalankan_pl(&jd.inp, &jd.cfg, &jd.fleet, &jd.kal, k).map(|h| h.ke_jadwal(&jd.inp, jd.fleet.len()))
+        } else {
+            ps_core::jadwal::jalankan(&jd.inp, &jd.cfg, &jd.fleet, &jd.kal)
+        };
+        match hasil {
             Err(e) => {
                 jd.ringkas = format!("⚠ {e}");
                 jd.peringatan = true;
@@ -804,6 +847,8 @@ impl App {
                         s.left,
                         angka(s.sr_left, 2)
                     )
+                } else if man {
+                    tr!("Rencana tambang (klik blok): {} blok selesai, {} belum.", n_sel, h.sisa.len())
                 } else {
                     tr!(
                         "Rencana tambang (otomatis): {} blok selesai, {} belum{}.",
@@ -817,7 +862,11 @@ impl App {
                 self.gen_jadwal += 1;
                 self.ada_hasil = true;
                 self.tampil.sampai_periode = 0;
-                if warnai {
+                // Klik blok: tetap di langkah 3 supaya kolom berikutnya bisa langsung diklik
+                if warnai && man {
+                    self.tampil.warna = ModeWarna::Periode;
+                    self.lini = true;
+                } else if warnai {
                     self.tampil.warna = ModeWarna::Periode;
                     self.langkah = 4;
                     self.lini = true;
@@ -926,9 +975,14 @@ impl App {
                 self.pesan = t("Semua edit dibatalkan. Ctrl+Y mengulangi satu per satu.").into();
                 ui.close();
             }
-        } else if baris(ui, self.pf.hasil.is_some(), t("Hapus hasil Pit final"), t("bentuk awal, geoteknik, jalan tetap")) {
+        } else if baris(ui, self.pf.hasil.is_some(), if self.staging() { t("Hapus hasil Staging") } else { t("Hapus hasil Pit final") }, t("bentuk awal, geoteknik, jalan tetap")) {
             self.hapus_pit();
-            self.pesan = t("Hasil Pit final dihapus. Bentuk awal, geoteknik dan jalan tetap: tekan ▶ Buat pit untuk membangun ulang.").into();
+            self.pesan = if self.staging() {
+                t("Hasil Staging dihapus. Bentuk awal, geoteknik dan jalan tetap: tekan ▶ Buat staging untuk membangun ulang.")
+            } else {
+                t("Hasil Pit final dihapus. Bentuk awal, geoteknik dan jalan tetap: tekan ▶ Buat pit untuk membangun ulang.")
+            }
+            .into();
             ui.close();
         }
         ui.separator();
@@ -939,6 +993,7 @@ impl App {
     }
 
     fn hapus_hasil(&mut self) {
+        self.jl.hasil = None;
         if let Some(jd) = self.jadwal.as_mut() {
             // ringkasan & waktu hitung lama tidak boleh tersisa di panel Pit Schedule
             jd.ringkas.clear();
@@ -965,7 +1020,10 @@ impl App {
     }
 
     fn bangun(&mut self) {
-        self.mesh = if self.alat_aktif() {
+        let jalur = self.jl.aktif && self.jl.hasil.is_some();
+        self.mesh = if jalur {
+            Default::default()
+        } else if self.alat_aktif() {
             // periode berjalan: blok periode ini tampil sampai selesai digali loader
             let t = Tampilan { sampai_periode: self.tampil.sampai_periode - 1, ..self.tampil };
             bangun_mesh_sembunyi(&self.proyek, &t, &self.alat_gali)
@@ -974,7 +1032,8 @@ impl App {
         };
         let mut mesh = std::mem::take(&mut self.mesh);
         // pit final: permukaan pit + topografi terpotong pit (cutTopo) menggantikan topografi utuh
-        if !self.fr_mesh(&mut mesh, &self.proyek.pusat())
+        if !self.jl_mesh(&mut mesh, &self.proyek.pusat())
+            && !self.fr_mesh(&mut mesh, &self.proyek.pusat())
             && !self.mesh_pit(&mut mesh, &self.proyek.pusat())
             && let Some(tin) = &self.permukaan
         {
@@ -1004,7 +1063,12 @@ impl App {
         self.verts = Arc::new(v);
         self.garis = Arc::new(if self.lapis_garis { self.mesh.garis.iter().flatten().copied().collect() } else { Vec::new() });
         let mut gw = impor::vertex_garis(&self.lapisan, self.proyek.pusat());
-        self.garis_pit(&mut gw, self.proyek.pusat());
+        if jalur {
+            // kontur lama tidak melayang di atas galian; string pit tidak menutupi permukaannya
+            self.jl_potong_garis(&mut gw, self.proyek.pusat());
+        } else {
+            self.garis_pit(&mut gw, self.proyek.pusat());
+        }
         let o = self.proyek.pusat();
         for s in self.hr.pakai().iter().flat_map(|j| &j.s) {
             let c = ps_core::hex(match s.0 { "xroad" => 0xd9480f, "xcut" => 0x862e9c, _ => 0xa0522d });
@@ -1039,7 +1103,7 @@ impl App {
             ui.add_enabled(false, egui::Button::new(tebal(t("+ Desain baru")).color(Color32::WHITE)).fill(pri()))
                 .on_disabled_hover_text(t("Desain pit menyusul di versi native — gunakan versi HTML untuk mendesain."));
             ui.add_enabled(false, egui::Button::new(RichText::new(t("✎ Edit pit")).color(menu_tx())).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, redup())))
-                .on_disabled_hover_text(t("Menyusul di versi native."));
+                .on_disabled_hover_text(t("Tersedia untuk pit dari project (data demo memakai jadwal otomatis)."));
             ui.add_space(8.0);
             let m = |t: &str| RichText::new(format!("{t} ▾")).color(menu_tx());
             ui.menu_button(m(t("File")), |ui| {
@@ -1143,7 +1207,10 @@ impl App {
                     ui.close();
                     self.trim.buka = true;
                 }
-                ui.add_enabled(false, egui::Button::new("Staging…"));
+                if ui.add_enabled(self.pit.is_some(), egui::Button::new("Staging…")).clicked() {
+                    ui.close();
+                    self.pilih_jenis(true);
+                }
             });
             ui.menu_button(m(t("Edit")), |ui| {
                 if ui.add_enabled(self.pit.is_some(), egui::Button::new(t("▦ Front galian bulanan…"))).clicked() {
@@ -1275,17 +1342,23 @@ impl App {
             ui.separator();
             let ada_pit = self.pit.is_some();
             if ui
-                .add_enabled(ada_pit, egui::Button::selectable(self.pilih == Pilih::PitFinal, t("▲ Pit final")))
+                .add_enabled(ada_pit, egui::Button::selectable(self.pilih == Pilih::PitFinal && !self.staging(), t("▲ Pit final")))
                 .on_disabled_hover_text(t("Buka project .pit.json dulu (File → Buka project)."))
                 .clicked()
             {
-                self.pilih = Pilih::PitFinal;
-                self.terpilih = None;
+                self.pilih_jenis(false);
             }
-            ui.add_enabled(false, egui::Button::selectable(false, t("▦ Staging"))).on_disabled_hover_text(t("Menyusul di versi native."));
+            if ui
+                .add_enabled(ada_pit, egui::Button::selectable(self.pilih == Pilih::PitFinal && self.staging(), t("▦ Staging")))
+                .on_hover_text(t("Tahap galian di dalam batas pit final, dengan bentuk awal dan hasil sendiri"))
+                .on_disabled_hover_text(t("Buka project .pit.json dulu (File → Buka project)."))
+                .clicked()
+            {
+                self.pilih_jenis(true);
+            }
             ui.separator();
             if ui
-                .add_enabled(ada_pit && self.pf.jalan.is_none(), egui::Button::selectable(false, t("▶ Buat pit")))
+                .add_enabled(ada_pit && self.pf.jalan.is_none(), egui::Button::selectable(false, if self.staging() { t("▶ Buat staging") } else { t("▶ Buat pit") }))
                 .on_hover_text(t("Bentuk awal → bench-bench → permukaan pit & volume (mode dari dasar, tanpa jalan)"))
                 .on_disabled_hover_text(t("Buka project .pit.json dulu (File → Buka project)."))
                 .clicked()
@@ -1345,16 +1418,17 @@ impl App {
                 }
             });
             egui::CollapsingHeader::new(judul_seksi(t("Desain"))).default_open(true).show_unindented(ui, |ui| {
-                let kanan = match &self.pf.hasil {
-                    Some(p) => tr!("{} bench", p.hasil.bench.len()),
-                    None if self.pf.jalan.is_some() => t("membuat…").into(),
-                    None => t("belum").into(),
-                };
-                if Self::item_tree(ui, t("Pit final"), &kanan, self.pilih == Pilih::PitFinal, self.pit.is_some()).clicked() {
-                    self.pilih = Pilih::PitFinal;
-                    self.terpilih = None;
+                let kini = self.staging();
+                for (stg, nm) in [(false, t("Pit final")), (true, "Staging")] {
+                    let kanan = match if stg == kini { &self.pf.hasil } else { &self.sg.lain } {
+                        Some(p) => tr!("{} bench", p.hasil.bench.len()),
+                        None if stg == kini && self.pf.jalan.is_some() => t("membuat…").into(),
+                        None => t("belum").into(),
+                    };
+                    if Self::item_tree(ui, nm, &kanan, self.pilih == Pilih::PitFinal && stg == kini, self.pit.is_some()).clicked() {
+                        self.pilih_jenis(stg);
+                    }
                 }
-                Self::item_tree(ui, "Staging", t("belum"), false, false);
             });
             egui::CollapsingHeader::new(judul_seksi(t("Jadwal (Pit Schedule)"))).default_open(true).show_unindented(ui, |ui| {
                 let n = tr!("{} blok", self.proyek.blok.len());
@@ -2003,6 +2077,9 @@ impl App {
                 }
             } else {
                 self.terpilih = hit.map(|x| x.0).filter(|&i| i != ps_core::PERMUKAAN);
+                if let Some(i) = self.terpilih {
+                    self.bt_klik(i as usize, ui.input(|i| i.modifiers.shift));
+                }
             }
             self.kotor = true;
             // panel Properti sudah digambar di frame ini — minta frame berikutnya agar langsung terisi
@@ -2312,6 +2389,10 @@ impl App {
     }
 
     fn langkah_data(&mut self, ui: &mut egui::Ui) {
+        if self.pit.is_some() {
+            self.bt_data(ui);
+            return;
+        }
         let p = &self.proyek;
         Self::kartu(ui, |ui| {
             ui.label(tebal(t("Data & area")));
@@ -2322,6 +2403,12 @@ impl App {
     }
 
     fn langkah_blok(&mut self, ui: &mut egui::Ui) {
+        if self.pit.is_some() {
+            self.bt_blok(ui);
+            if self.proyek.blok.is_empty() {
+                return;
+            }
+        }
         let (k0, k1) = rentang_bench(&self.proyek);
         let (mut ore, mut vol) = (0.0, 0.0);
         for o in &self.proyek.blok {
@@ -2350,21 +2437,31 @@ impl App {
     }
 
     fn langkah_urutan(&mut self, ui: &mut egui::Ui) {
+        let dari_pit = self.bt.dari_pit;
+        if dari_pit || self.pit.is_some() {
+            self.bt_urutan(ui);
+            if self.jl.aktif {
+                return;
+            }
+        }
+        let man = dari_pit && self.bt.a.manual;
         let Some(jd) = self.jadwal.as_mut() else {
             Self::kartu(ui, |ui| {
-                ui.label(t("Jadwal otomatis tersedia untuk data demo (format proyek lengkap menyusul)."));
+                ui.label(t("Hitung blok tambang dulu di langkah 2."));
             });
             return;
         };
         let mut jalan = false;
-        Self::kartu(ui, |ui| {
+        if !dari_pit {
+            Self::kartu(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(tebal(t("Cara gali")));
                 ui.add(egui::Button::selectable(true, t("Otomatis")));
                 ui.add_enabled(false, egui::Button::selectable(false, t("Klik blok"))).on_disabled_hover_text(t("Menyusul di versi native."));
             });
             ui.label(RichText::new(tr!("Periode: {}", jd.kal_info)).small().color(redup()));
-        });
+            });
+        }
         let (tg, sq) = (&mut jd.cfg.tg, &mut jd.cfg.sq);
         Self::kartu(ui, |ui| {
             ui.label(tebal(t("Target per periode")));
@@ -2387,6 +2484,16 @@ impl App {
         Self::kartu(ui, |ui| {
             ui.label(tebal(t("Aturan penggalian")));
             ui.label(RichText::new(t("urutan fisik · pengupasan · fleet")).small().color(redup()));
+            // Klik blok: urutan mengikuti klik; strategi hanya untuk mode otomatis
+            if man {
+                for (k, nm) in [("prec", t("Lereng kerja: kerucut ke segala arah")), ("acc", t("Akses: bench yang dibuka melebar dari bukaan yang ada"))] {
+                    let mut v = cfg_bool(sq, k);
+                    ui.checkbox(&mut v, nm);
+                    cfg_set(sq, k, cfg_bool(sq, k), v);
+                }
+                ui.label(RichText::new(t("Klik yang melanggar aturan tetap digali, periodenya ditandai merah di lini waktu.")).small().color(redup()));
+                return;
+            }
             let mut st = cfg_str(sq, "str");
             let st0 = st.clone();
             if st.is_empty() {
@@ -2511,6 +2618,10 @@ impl App {
             });
             return;
         }
+        if self.jl.aktif && self.jl.hasil.is_some() {
+            self.jl_hasil(ui);
+            return;
+        }
         let mut ubah = false;
         Self::kartu(ui, |ui| {
             ui.horizontal(|ui| {
@@ -2579,6 +2690,8 @@ impl App {
     fn lini_waktu(&mut self, ui: &mut egui::Ui) {
         let np = self.proyek.periode.len() as u32;
         let mut sp = self.tampil.sampai_periode;
+        // jalur alat: hasilnya selalu permukaan, tanpa blok / animasi loader
+        let jalur = self.jl.aktif && self.jl.hasil.is_some();
         ui.horizontal(|ui| {
             if ui.add_enabled(sp > 0, egui::Button::new("◀").min_size(Vec2::new(30.0, 24.0))).clicked() {
                 sp -= 1;
@@ -2597,14 +2710,18 @@ impl App {
             }
             let lab = if sp == 0 { t("Sebelum menambang").to_string() } else { tr!("Setelah {}", self.proyek.periode[sp as usize - 1].lab) };
             ui.label(tebal(lab));
-            if ui.add(egui::Button::selectable(self.tampil.warna == ModeWarna::Periode, t("Blok"))).clicked() && self.tampil.warna != ModeWarna::Periode {
+            if ui.add_enabled(!jalur, egui::Button::selectable(!jalur && self.tampil.warna == ModeWarna::Periode, t("Blok"))).clicked() && self.tampil.warna != ModeWarna::Periode {
                 self.tampil.warna = ModeWarna::Periode;
                 self.kotor = true;
             }
-            ui.add_enabled(false, egui::Button::selectable(false, t("Permukaan"))).on_disabled_hover_text(t("Menyusul di versi native."));
+            if jalur {
+                let _ = ui.selectable_label(true, t("Permukaan"));
+            } else {
+                ui.add_enabled(false, egui::Button::selectable(false, t("Permukaan"))).on_disabled_hover_text(t("Menyusul di versi native."));
+            }
             ui.separator();
             if ui
-                .add(egui::Button::selectable(self.alat, t("Animasi alat")))
+                .add_enabled(!jalur, egui::Button::selectable(self.alat, t("Animasi alat")))
                 .on_hover_text(t("Loader & hauler bergerak mengikuti urutan gali periode terpilih"))
                 .clicked()
             {
@@ -2664,6 +2781,14 @@ impl App {
                         (format!("SR {} ·", p.sr.map_or("–".into(), |s| format!("{s:.2}"))), f.clone(), if p.meleset { BURUK } else { tx() }),
                         (p.pakai.map_or("–".into(), |u| format!("{u:.0}%")), f.clone(), redup()),
                     ];
+                    let baris = match self.jl.hasil.as_ref().filter(|_| jalur).and_then(|h| h.baris.get(i)) {
+                        Some(b) => {
+                            let mut l = vec![(singkat_lab(&p.lab), fb.clone(), tx()), (format!("{} BCM", singkat(b.tot)), f.clone(), tx()), (format!("Σ {}", singkat(b.cum)), f.clone(), redup())];
+                            l.extend(b.hh.iter().flatten().take(2).map(|h| (format!("{} DT", h.1), f.clone(), redup())));
+                            l
+                        }
+                        None => baris.to_vec(),
+                    };
                     for (j, (t, ff, c)) in baris.into_iter().enumerate() {
                         pt.text(r.min + Vec2::new(5.0, 7.0 + j as f32 * 14.5), egui::Align2::LEFT_TOP, t, ff, c);
                     }

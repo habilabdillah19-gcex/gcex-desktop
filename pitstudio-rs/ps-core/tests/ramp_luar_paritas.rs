@@ -5,9 +5,14 @@ use ps_core::desain::{Konteks, ramp_luar::{Rapi, banding}};
 use serde_json::Value;
 
 fn uji(nm: &str, sk: &Value) -> Vec<String> {
-    let mut pj = umum::json("proyek/k.pit.json");
+    let stg = sk["stg"].is_number();
+    let mut pj = umum::json(if stg { "stage/stg.pit.json" } else { "proyek/k.pit.json" });
     pj["rOn"] = true.into();
     pj["base"] = sk["base"].clone();
+    if stg {
+        pj["_final"] = serde_json::json!({}); // jenis desain Staging aktif (`proyek_pit::pilih_staging`)
+        pj["prm"]["pZmax"] = "".into();
+    }
     pj["dir"] = sk.get("dir").cloned().unwrap_or(1.into());
     let r = banding(&Konteks::dari_pit(&pj).unwrap());
     let (r, c) = match (r, sk["err"].as_str()) {

@@ -24,6 +24,8 @@ pub struct PitFinal {
     /// parameter umum (H, A, B, N) untuk .csv
     pub prm: [f64; 4],
     pub nama: String,
+    /// hasil jenis desain Staging (akhiran `_staging` di nama berkas ekspor)
+    pub staging: bool,
     pub ms: u128,
     /// Hauling Road yang dipakai (a15 `XR.res`): ikut di string & permukaan ekspor
     pub luar: std::sync::RwLock<Option<std::sync::Arc<crate::hauling::Jalan>>>,
@@ -71,7 +73,7 @@ impl PitFinal {
         ekspor_pit::xc_strings(&s, &self.day, &self.lk(&tz, potong, tutup))
     }
     pub fn teks_str(&self, tgl: &str, potong: bool, tutup: bool) -> String {
-        ekspor_pit::tulis_str(&ekspor_pit::pj_name(&self.nama, false), tgl, &self.string_ekspor(potong, tutup))
+        ekspor_pit::tulis_str(&ekspor_pit::pj_name(&self.nama, self.staging), tgl, &self.string_ekspor(potong, tutup))
     }
     pub fn teks_dxf(&self, potong: bool, tutup: bool) -> String {
         ekspor_pit::tulis_dxf(&self.string_ekspor(potong, tutup))
@@ -124,7 +126,7 @@ impl PitFinal {
     }
     /// awalan nama berkas ekspor (`pjName()`)
     pub fn awalan(&self) -> String {
-        ekspor_pit::pj_name(&self.nama, false)
+        ekspor_pit::pj_name(&self.nama, self.staging)
     }
 }
 
@@ -240,7 +242,7 @@ pub fn rakit(pj: &Value, k: &Konteks, mut hasil: desain::Hasil, t0: std::time::I
     let mesh_pit = permukaan_pit::potong_topo(&surf.tin, ada_topo, &tz);
     let mesh_topo = topo_t.iter().map(|t| ekspor_pit::potong_topo_oleh_pit(t, &hasil.foot, &surf.g)).collect();
     let prm = [h, k.num("pA"), k.num("pB"), k.num("pN")];
-    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None })
+    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None })
 }
 
 /// Edit pit → Perdalam: pit lama (string `l`, mis. hasil Buat pit) diperdalam sampai RL `zt`; hasil dikemas seperti Buat pit
@@ -306,7 +308,7 @@ pub fn dari_string(pj: &Value, s: &[(String, Vec<[f64; 3]>)]) -> Result<PitFinal
         q.t = t.clone();
         q.pts = pts.clone();
     }
-    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None })
+    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None })
 }
 
 /// Edit pit → bentuk ulang bench di bawah string `sel` yang digeser `d` m (a6 runEdit) → PitFinal baru.
@@ -429,8 +431,9 @@ fn dari_edit(pj: &Value, e: crate::desain::edit::HasilEdit, t0: std::time::Insta
         surf: None,
         smv: Vec::new(),
         info: Vec::new(),
+        stg: None,
         jalan: Vec::new(),
     };
     let prm = [h, k.num("pA"), k.num("pB"), k.num("pN")];
-    Ok((PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None }, e))
+    Ok((PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None }, e))
 }

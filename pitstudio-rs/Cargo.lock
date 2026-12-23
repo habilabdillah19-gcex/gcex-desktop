@@ -1883,6 +1883,7 @@ dependencies = [
  "png",
  "ps-core",
  "rfd",
+ "serde",
  "serde_json",
  "skrifa",
 ]

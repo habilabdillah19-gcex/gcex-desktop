@@ -469,6 +469,13 @@ impl Fin {
         }
     }
 
+    /// `stgInfo` a8 + a66 (angka saja, teksnya di antarmuka)
+    pub(crate) fn info(&self) -> super::InfoStaging {
+        let mut kena = self.hits.borrow().clone();
+        kena.sort_by(f64::total_cmp);
+        super::InfoStaging { kena, sektor: self.sec.as_ref().map(|s| (s.0, s.1)).filter(|s| s.0 > 0), tak_utuh: self.sec_off.clone().unwrap_or_default() }
+    }
+
     /// `stgSector(d)`
     fn sektor(&self, m: &Mesin, d: f64, top: &[[f64; 2]]) -> Option<(usize, usize, Paths)> {
         if self.foot_p.is_empty() || top.len() <= 2 {
@@ -982,6 +989,15 @@ pub fn uji_fin(k: &super::Konteks, l: &[Vec<[f64; 3]>], lim: &[(f64, &str)], ras
     FinUji { grid: f.g.as_ref().map(|g| (g.nx, g.ny, g.x0, g.y0, g.cell, g.z.clone())), lv: f.lv, foot_p: f.foot_p, zmin: f.zmin, zmax: f.zmax, lim, ras }
 }
 
+
+/// Batas pit final untuk keterangan antarmuka (`finBuild`): (jumlah level RL, RL terbawah, RL teratas); None = tidak ada
+/// string bench tertutup. Level tidak bergantung pada topografi & bentuk awal project.
+pub fn ringkas_fin(pj: &serde_json::Value) -> Option<(usize, f64, f64)> {
+    let q = serde_json::json!({"O": pj["O"], "prm": pj["prm"], "fin": pj["fin"], "base": {"kind": "poly", "mode": "bot", "z": 0, "src": [[0, 0], [1, 0], [0, 1]]}});
+    let k = super::Konteks::dari_pit(&q).ok()?;
+    let f = uji_fin(&k, &k.fin_l, &[], &[]);
+    (!f.lv.is_empty()).then_some((f.lv.len(), f.zmin, f.zmax))
+}
 
 /// uji: `finRoadAdopt` per panggilan rekaman (P, z0, z1, prevC) dengan FIN dari L (cache segar, urutan sama)
 pub fn uji_adopsi(k: &super::Konteks, l: &[Vec<[f64; 3]>], calls: &[(Paths, f64, f64, Option<Paths>)]) -> Vec<Option<Adopsi>> {

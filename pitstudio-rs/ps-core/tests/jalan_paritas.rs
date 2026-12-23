@@ -34,6 +34,7 @@ fn b(v: &Value) -> bool {
 fn ramp(v: &Value) -> Ramp {
     let opt_paths = |x: &Value| if x.is_null() { None } else { Some(paths(x)) };
     Ramp {
+        sbs: Vec::new(),
         ai: v["ai"].as_u64().unwrap_or(0) as usize,
         ex: v["ex"].as_u64().unwrap_or(0) as usize,
         z0: f(&v["z0"]),

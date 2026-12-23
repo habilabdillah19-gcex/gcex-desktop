@@ -18,6 +18,8 @@ const SK={
  stg_topo_a:{pj:Object.assign({rOn:false},stg('topo',A,240)),op:[...T(2),['saran',0],['auto'],['saran',0]]},
  topo_saran:{pj:Object.assign({rOn:true,dir:'-1'},des('topo',A,240)),op:[['saran',0],...T(1),['saran',60000],['cincin',[[500780,9100560],[500784,9100560],[500784,9100564]]],['bentuk'],['cincin',[[500740,9100500],[500860,9100540],[500850,9100600],[500730,9100560]]],['saran',60000],...T(1),['saran',90000],['sbu',0],['saran',120000]]},
  topo_saran2:{pj:Object.assign({rOn:true},des('topo',A,240)),op:[...T(5),['saran',0],...T(1),['saran',0]]},
+ naik_sb:{pj:{mode:'new',rOn:true},op:[...T(1),['sb',0.01],...T(1),['sb',0.99],...T(1),['sb',0.4,18],['sb',0.4,150],...T(1),['sb',0.3],['arahp',[-1,0.4]],...T(1),['sb',0.5],['balik',0],...T(2),['sb',0.35],['sb',0.7],...T(1),['auto']]},
+ naik_sb2:{pj:{mode:'new',rOn:true,dir:'-1'},op:[...T(2),['sbu',0],...T(1),['arahp',[0.3,-1]],...T(1),['sb',0.45,-15],...T(2),['sb',0.0],...T(2)]},
  stg_naik:{pj:{mode:'stage',rOn:true},op:[...T(4),['sbu',0],...T(2),['auto']]},
 };
 (async()=>{const [html,sp,out]=process.argv.slice(2);const b=await chromium.launch(),only=process.env.ONLY,R=only&&fs.existsSync(out)?JSON.parse(zlib.gunzipSync(fs.readFileSync(out))):{},Q=Object.keys(SK).filter(n=>!only||only.split(',').includes(n));
@@ -32,7 +34,8 @@ const SK={
    for(const x of sk.op){const y=x.slice();let ek={};window.__al='';window.alert=q=>{window.__al=q;};switch(x[0]){
      case 'terima':$('ibok').click();break;case 'batal':$('ibun').click();break;case 'auto':$('ibauto').click();break;
      case 'on':cek('data-on',x[1],x[2]);break;case 'balik':klik('data-rv',x[1]);break;case 'sbu':cek('data-se',x[1]);break;case 'sbhapus':if((I.ramps[x[1]].sbs||[]).length)klik('data-sc',x[1]);break;
-     case 'sb':{/* titik pada dinding: pecahan ruas bench ini dari titik jalan */const rm=I.ramps[0],R_=ringFor(I.cur.P,rm.pt),L=prmAt(I.cur.z).H/RAMP().g,q=ringAt(R_.r,R_.c,R_.n.s+rm.dir*L*x[1]).p;y[1]=[q[0],q[1]];ibAddSb(y[1]);break;}
+     case 'sb':{/* titik pada dinding: pecahan ruas bench ini dari titik jalan */const rm=I.ramps[0],R_=ringFor(I.cur.P,rm.pt),L=prmAt(I.cur.z).H/RAMP().g,q=ringAt(R_.r,R_.c,R_.n.s+rm.dir*L*x[1]).p;let u=[0,0];if(x[2]){const c=R_.r.reduce((a,b)=>[a[0]+b[0]/R_.r.length,a[1]+b[1]/R_.r.length],[0,0]),n=Math.hypot(q[0]-c[0],q[1]-c[1]);u=[(q[0]-c[0])/n*x[2],(q[1]-c[1])/n*x[2]];}y.length=2;y[1]=[q[0]+u[0],q[1]+u[1]];ibAddSb(y[1]);break;}
+     case 'arahp':{/* arah jalan dari titik jalan sekarang */const q=I.ramps[0].pt;y[0]='arah';y[1]=[q[0]+3,q[1]+2];y[2]=[q[0]+3+x[1][0]*60,q[1]+2+x[1][1]*60];$('ibdr').click();RPK(y[1]);RPK(y[2]);break;}
      case 'udara':{let k=0;while(k++<40&&I.pv&&I.pv.bench&&gdBenchVol(I.pv.bench)<1)$('ibok').click();I.hist=[];break;}
      case 'arah':$('ibdr').click();RPK(x[1]);RPK(x[2]);break;
      case 'seret':{gdEdStart();ek.ring=GD.ed.rings.map(r=>r.map(q=>q.slice()));const q=GD.ed.rings[x[1]][x[2]];q[0]+=x[3];q[1]+=x[4];gdApply();GD.ed=null;break;}

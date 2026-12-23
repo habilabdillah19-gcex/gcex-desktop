@@ -158,7 +158,7 @@ impl Setelan {
         Setelan {
             psm: js_angka(k.num("psm")),
             sudut: k.corner,
-            sf: !op.no_sfroad,
+            sf: !op.no_sfroad && k.sfroad,
             lipatan: k.lipatan,
             arah: k.rdir,
             pola: k.rpat.clone(),
@@ -179,6 +179,10 @@ impl Setelan {
         pj["rpat"] = self.pola.clone().into();
         pj["rFold"] = self.lipatan.into();
         pj["vrnd"] = self.ujung_bulat.into();
+        // hanya ditulis bila berbeda dari bawaan, supaya project tanpa staging tidak berubah
+        if !self.sf || pj.get("sfroad").is_some() {
+            pj["sfroad"] = self.sf.into();
+        }
         let tandai = |a: &mut Value, i: usize| {
             if let Some(o) = a.as_object_mut() {
                 if self.tanpa_jalan.contains(&i) {
@@ -208,6 +212,7 @@ impl Setelan {
             a.no_ramp = self.tanpa_jalan.contains(&(i + 1));
         }
         op.no_sfroad = !self.sf;
+        k.sfroad = self.sf;
         (k, op)
     }
 }
@@ -218,7 +223,7 @@ pub fn setelan_project(pj: &Value) -> Result<Setelan, String> {
         return Err("project tanpa bentuk awal (base)".into());
     }
     let mut q = serde_json::Map::new();
-    for k in ["O", "prm", "base", "psm", "cor", "dir", "rOn", "rpat", "rFold", "vrnd", "rFlip"] {
+    for k in ["O", "prm", "base", "psm", "cor", "dir", "rOn", "rpat", "rFold", "vrnd", "rFlip", "sfroad"] {
         if let Some(v) = pj.get(k) {
             q.insert(k.into(), v.clone());
         }

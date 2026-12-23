@@ -5,7 +5,7 @@
 use super::bangkit::{BenchK, Lantai, Mesin};
 use super::batas::Fin;
 use super::jalan::{HasilBs, OpsiBs, Ramp, Road, St, orient_all};
-use super::klip::{self, CS, Sudut, c_area, c_clean, in_poly, js_round, ring_at, ring_near};
+use super::klip::{self, CS, Sudut, c_area, c_clean, in_poly, js_round, ring_near};
 use super::topo::Proyeksi;
 use super::{Hasil, Konteks, Opsi, Poli};
 use crate::clipper::{self, IntPoint, Paths};
@@ -139,7 +139,7 @@ impl<'a> Ib<'a> {
         let up = k.base.mode == "bot";
         let fin = if k.stage {
             let mut f = Fin::dari_l(&m, &k.fin_l);
-            f.pasang_sektor(&m, k.snap, &k.base.src);
+            f.pasang_sektor(&m, k.snap, k.base.batas_topo());
             if f.lv.is_empty() { None } else { Some(f) }
         } else {
             None

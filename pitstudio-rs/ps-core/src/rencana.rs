@@ -334,3 +334,88 @@ pub fn jalankan_pl(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[
     let sisa: Vec<usize> = bs.iter().copied().filter(|x| !selesai.contains_key(x)).collect();
     Ok(HasilPl { periode: per, selesai, sebagian: rem, bagian, fleet_blok, sisa, isi })
 }
+
+/// hasil klik satu blok di 3D (`plQClick`)
+#[derive(Debug, Clone, PartialEq)]
+pub enum HasilKlik {
+    /// indeks blok yang masuk antrean
+    Masuk(usize),
+    /// indeks blok yang dikeluarkan (Shift + klik)
+    Keluar(usize),
+    /// kolom ini masih menunggu Jalankan (blok yang sudah dipilih)
+    Menunggu(usize),
+    /// kolom sudah sampai bench terbawah
+    Dasar,
+    /// tidak ada klik yang bisa dikeluarkan
+    SudahJalan,
+}
+
+impl Klik {
+    /// `plQClick(o, shift)`: klik kolom yang sudah dijalankan = turun ke bench berikutnya
+    pub fn klik(&mut self, b: &[crate::jadwal::BlokJ], i: usize, shift: bool) -> HasilKlik {
+        let di: HashMap<&str, usize> = b.iter().enumerate().map(|(i, o)| (o.key.as_str(), i)).collect();
+        let kol = |o: &crate::jadwal::BlokJ| o.s == b[i].s && o.b == b[i].b;
+        let col: Vec<(usize, usize)> = self.antrean.iter().enumerate().filter_map(|(ix, k)| di.get(k.as_str()).filter(|&&q| kol(&b[q])).map(|&q| (q, ix))).collect();
+        let tunggu: Vec<&(usize, usize)> = col.iter().filter(|x| x.1 >= self.n_antrean).collect();
+        if shift {
+            let Some(&&(q, ix)) = tunggu.last() else { return HasilKlik::SudahJalan };
+            self.antrean.remove(ix);
+            return HasilKlik::Keluar(q);
+        }
+        if let Some(x) = tunggu.first() {
+            return HasilKlik::Menunggu(x.0);
+        }
+        let mut pilih = i;
+        if let Some(dalam) = col.iter().map(|x| b[x.0].k).min() {
+            let Some(q) = (0..b.len()).filter(|&q| kol(&b[q]) && b[q].k < dalam && b[q].k >= dalam - 60).max_by_key(|&q| b[q].k) else {
+                return HasilKlik::Dasar;
+            };
+            pilih = q;
+        }
+        self.antrean.push(b[pilih].key.clone());
+        HasilKlik::Masuk(pilih)
+    }
+}
+
+impl HasilPl {
+    /// bentuk umum hasil jadwal (lini waktu, animasi alat, CSV) dari hasil Klik blok
+    pub fn ke_jadwal(&self, inp: &InputJadwal, nf: usize) -> crate::jadwal::HasilJadwal {
+        let mut periode: Vec<crate::jadwal::PeriodeHasil> = self
+            .periode
+            .iter()
+            .map(|q| crate::jadwal::PeriodeHasil {
+                p: q.p,
+                lab: q.lab.clone(),
+                cap: q.cap,
+                fc: q.fc.clone(),
+                fu: q.fu.clone(),
+                blok: q.blok.clone(),
+                vol: q.vol,
+                ore: q.ore,
+                met: q.met,
+                wv: q.wv,
+                wt: q.wt,
+                sr: if q.ore > 0.0 { q.wv / q.ore } else { f64::INFINITY },
+                g: (q.ore > 0.0).then(|| q.met / q.ore),
+                miss: q.viol > 0,
+                pos: vec![Vec::new(); nf],
+                ..Default::default()
+            })
+            .collect();
+        for q in &mut periode {
+            for &i in &q.blok {
+                for &(p, f, fi) in self.bagian.get(&i).into_iter().flatten() {
+                    if p == q.p {
+                        q.frac.push((i, f));
+                        q.pos[fi].push(i);
+                    }
+                }
+            }
+        }
+        let mut selesai = vec![None; inp.blok.len()];
+        for (&i, &p) in &self.selesai {
+            selesai[i] = Some(p);
+        }
+        crate::jadwal::HasilJadwal { periode, selesai, sisa: self.sisa.clone(), stop: None, ok_pct: 100, n_relax: 0, buka: Vec::new(), lock: "sr".into(), lock_on: false }
+    }
+}

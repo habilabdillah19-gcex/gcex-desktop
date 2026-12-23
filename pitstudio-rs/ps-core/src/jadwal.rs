@@ -204,7 +204,7 @@ pub struct PeriodeHasil {
     pub pos: Vec<Vec<usize>>,
     /// Fraksi volume tiap blok yang digali di periode ini (indeks blok, fraksi), urut langkah gali.
     pub frac: Vec<(usize, f64)>,
-    ada: HashSet<usize>,
+    pub(crate) ada: HashSet<usize>,
 }
 
 #[derive(Debug, Clone)]
@@ -592,6 +592,11 @@ struct Sisa {
     fi: usize,
 }
 
+/// kolom sulfur: pilihan pengguna bila ada di block model, selain itu kolom pertama bernama sulfur ("" = tidak ada)
+pub fn kolom_sulfur(pilihan: &str, xn: &[String]) -> String {
+    if !pilihan.is_empty() && xn.iter().any(|x| x == pilihan) { pilihan.into() } else { xn.iter().find(|n| sulfur_nama(n)).cloned().unwrap_or_default() }
+}
+
 /// Jalankan jadwal otomatis (setara `apRun` pada mode otomatis pintar).
 pub fn jalankan(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[PeriodeKal]) -> Result<HasilJadwal, String> {
     let (tg, sq) = (&cfg.tg, &cfg.sq);
@@ -614,7 +619,7 @@ pub fn jalankan(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[Per
     // kolom sulfur (apSattr)
     let sa: String = if lock == "oks" {
         let st = teks(tg.get("sattr"));
-        if !st.is_empty() && inp.xn.contains(&st) { st } else { inp.xn.iter().find(|n| sulfur_nama(n)).cloned().unwrap_or_default() }
+        kolom_sulfur(&st, &inp.xn)
     } else {
         String::new()
     };

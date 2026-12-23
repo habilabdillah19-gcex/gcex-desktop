@@ -1020,8 +1020,8 @@ impl<'a> Mesin<'a> {
         // startSet
         let z = self.area_z();
         let p = self.topo_fit(&base_p, z);
-        if self.k.stage {
-            return self.run_stage(p, z, zmax, base_p, kait);
+        if let Some(fin) = self.batas_fin() {
+            return self.run_stage(&fin, p, z, zmax, base_p, kait);
         }
         let floors = vec![Lantai { z, p: p.clone() }];
         if self.k.ron {
@@ -1037,11 +1037,11 @@ impl<'a> Mesin<'a> {
     /// ± staging) → rlTrim → showResult. Mode puncak / topo ditangani run_top / run_topo.
     fn run_multi(&self, base_p: Poli, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
         let ar = self.areas();
-        if self.k.stage {
+        if let Some(fin) = self.batas_fin() {
             let z = self.area_z();
             let tops: Vec<f64> = ar.iter().map(|a| self.a_top_of(a)).collect();
             let zmax = if tops.iter().all(|t| t.is_finite()) { tops.iter().cloned().fold(f64::MIN, f64::max) } else { f64::NAN };
-            return self.run_stage(Rc::new(Vec::new()), z, zmax, base_p, kait);
+            return self.run_stage(&fin, Rc::new(Vec::new()), z, zmax, base_p, kait);
         }
         let floors = self.start_set();
         let Some(f0) = floors.first() else {
@@ -1087,19 +1087,14 @@ impl<'a> Mesin<'a> {
     }
     /// `runNew()` mode staging dari dasar: `CL = finClamp()`, `startSet(CL)` (lantai dijepit ke pit final + mundur sejauh
     /// proyeksi lereng dari batas tiap RL di atasnya, `__FLCW`), genUp dengan clamp + adopsi jalan final, tanpa rampInward
-    fn run_stage(&self, p: Poli, z: f64, zmax: f64, base_p: Poli, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
+    fn run_stage(&self, fin: &super::batas::Fin, p: Poli, z: f64, zmax: f64, base_p: Poli, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
         use super::jalan::OpsiBs;
-        let mut fin = super::batas::Fin::dari_l(self, &self.k.fin_l);
-        fin.pasang_sektor(self, self.k.snap, &self.k.base.src);
-        if fin.lv.is_empty() {
-            return Err("belum diport: staging tanpa batas pit final".into());
-        }
         let snap = self.k.snap;
         let jp = |q: &Poli, zz: f64, toe: bool| -> Poli { Rc::new(fin.clamp(self, snap, q, zz, if toe { "T" } else { "C" })) };
-        let (floors, flcw) = self.start_set_cl(&fin, p, z)?;
+        let (floors, flcw) = self.start_set_cl(fin, p, z)?;
         let (z, p0) = (floors[0].z, floors[0].p.clone());
         *self.pend0.borrow_mut() = floors[1..].to_vec();
-        let o = OpsiBs { zref: z, zmax, zmin: f64::NAN, clamp: Some(&jp), inward: false, no_k: false, fin: Some(&fin), proj: None };
+        let o = OpsiBs { zref: z, zmax, zmin: f64::NAN, clamp: Some(&jp), inward: false, no_k: false, fin: Some(fin), proj: None };
         let ramps = if self.k.ron { self.ramps_init(&base_p) } else { Vec::new() };
         let r = self.gen_up_a92(p0, z, ramps, &o, &mut |st, _, r| kait(&jejak_bs(st, r)));
         self.pend0.borrow_mut().clear();
@@ -1109,7 +1104,7 @@ impl<'a> Mesin<'a> {
             warn.insert(0, format!("ℹ {w}"));
         }
         let b = self.rl_trim(r.b, &mut warn);
-        self.show_result(b, &floors, warn, z, (*base_p).clone(), Some(&fin))
+        self.show_result(b, &floors, warn, z, (*base_p).clone(), Some(fin))
     }
     /// `startSet(CL)` → lantai per RL dan `__FLCW` (lantai yang dikecilkan)
     pub(crate) fn start_set_cl(&self, fin: &super::batas::Fin, p: Poli, z: f64) -> Result<(Vec<Lantai>, Vec<String>), String> {
@@ -1221,16 +1216,7 @@ impl<'a> Mesin<'a> {
     fn run_top(&self, base_p: Poli, zmax: f64, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
         use super::jalan::OpsiBs;
         // staging: CL = finClamp() (genDown & genUp dijepit ke pit final, adopsi jalan final FA_)
-        let fin = if self.k.stage {
-            let mut f = super::batas::Fin::dari_l(self, &self.k.fin_l);
-            f.pasang_sektor(self, self.k.snap, &self.k.base.src);
-            if f.lv.is_empty() {
-                return Err("belum diport: staging tanpa batas pit final".into());
-            }
-            Some(f)
-        } else {
-            None
-        };
+        let fin = self.batas_fin();
         let snap = self.k.snap;
         let jpf = |q: &Poli, zz: f64, toe: bool| -> Poli { Rc::new(fin.as_ref().unwrap().clamp(self, snap, q, zz, if toe { "T" } else { "C" })) };
         let jp: Option<super::jalan::Jepit> = if fin.is_some() { Some(&jpf) } else { None };
@@ -1291,16 +1277,7 @@ impl<'a> Mesin<'a> {
     /// titik masuk tarikan yang menggantung di atas topografi → pintu masuk dipindah ke bibir terendah (autoLip)
     /// `runNew()` mode topo inti: `topoDesign(CL, z)` lalu rlTrim + showResult
     fn topo_sekali(&self, base_p: Poli, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
-        let fin = if self.k.stage {
-            let mut f = super::batas::Fin::dari_l(self, &self.k.fin_l);
-            f.pasang_sektor(self, self.k.snap, &self.k.base.src);
-            if f.lv.is_empty() {
-                return Err("belum diport: staging tanpa batas pit final".into());
-            }
-            Some(f)
-        } else {
-            None
-        };
+        let fin = self.batas_fin();
         let (d, tsz) = self.topo_design(fin.as_ref(), &base_p, kait)?;
         let b: Vec<BenchK> = d.b.into_iter().rev().collect();
         let mut warn = d.warn;
@@ -1493,7 +1470,7 @@ impl<'a> Mesin<'a> {
     /// (planToFinRoad), lalu digeser iteratif (secant, ≤ 5×) sampai jalan staging tiba di sana
     fn stg_ramps(&self, ts: &super::topo::AwalTopo, fin: Option<&super::batas::Fin>, o: &super::jalan::OpsiBs, ramps: Vec<super::jalan::Ramp>, warn: &mut Vec<String>, kait: &mut dyn FnMut(&Jejak)) -> Result<Vec<super::jalan::Ramp>, String> {
         use super::jalan::tan_at;
-        if fin.is_none() || ramps.is_empty() || self.op.no_sfroad {
+        if fin.is_none() || ramps.is_empty() || self.op.no_sfroad || !self.k.sfroad {
             return Ok(ramps);
         }
         let pl = match self.plan_to_fin_road(ts, o, kait) {
@@ -1840,6 +1817,7 @@ impl<'a> Mesin<'a> {
             surf,
             smv,
             info: Vec::new(),
+            stg: fin.map(|f| f.info()),
             jalan: b.iter().flat_map(|q| q.roads.iter()).filter(|r| !r.fin).map(|r| (r.inn.clone(), r.out.clone())).collect(),
         })
     }

@@ -408,7 +408,7 @@ impl App {
     }
 
     pub(super) fn et_perbarui(&mut self) {
-        let Some(pj) = self.pit_kini() else { return };
+        let Some(pj) = self.pit_edit() else { return };
         if self.pf.jalan.is_some() {
             return;
         }
