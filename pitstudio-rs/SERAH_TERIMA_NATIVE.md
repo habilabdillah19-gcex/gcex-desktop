@@ -218,3 +218,14 @@ pemilik + kasus regresi di `tools/uji/uji_regresi_ps.py` (GAGAL di versi lama, L
 - Bug lama diperbaiki: lantai bertingkat pada mode dari dasar memakai `ter_z0` NaN (string jalan RL NaN, volume −19 %) → diisi
   `ter_z0_awal()` di run_new (bot_ter / bot_ter1).
 - Uji penuh cepat: `alat/uji_paralel.sh` (biner uji dijalankan bersamaan; keluar ≠ 0 bila ada yang gagal).
+
+## Video demonstrasi dan tolok ukur jadwal (23 Des 2026)
+- **Naskah berkursor** `ps-app/src/naskah.rs` (mesin: kursor, klik, seret, ketik, kartu tembus pandang di panel kiri, kamera halus) +
+  `naskah_jadwal.rs` (bab Scheduling, English). Masukan disuntik sebagai kejadian egui asli; letak tombol dari pohon AccessKit, kunci = teks Indonesia.
+  Angka di kartu dihitung dari hasil jadwal, bukan ditulis tangan. Rekam: `PITSTUDIO_NASKAH=jadwal PITSTUDIO_REKAM=out.mp4
+  PITSTUDIO_REKAM_FPS=30 PITSTUDIO_UKURAN=1920x1080 PITSTUDIO_ZOOM=1.1` (kecepatan `PITSTUDIO_REKAM_LAJU`, bawaan 1,5; `PitStudio_bahasa.txt` = `en`).
+  Akhir log harus "0 gagal". Coba cepat dengan FPS 4. `ffmpeg` wajib ada.
+- **Tolok ukur** JS vs Rust: `alat/bench_jadwal.js` lalu `cargo run --release -p ps-core --example bench_jadwal -- <folder>` (gagal bila ada blok yang beda).
+  Dipakai `docs/tutorial-ps/src/tentang/bangun_tentang_jadwal.py` → `Tentang_Pit_Studio.pdf` / `About_Pit_Studio.pdf`.
+- Perbaikan app yang ikut: MSAA 4x, format angka English, legenda mengikuti pojok 3D, sayatan dari tab Split tertutup saat pindah tab,
+  ringkasan jadwal lama terhapus bersama hasilnya, garis karet A → kursor saat memilih B.

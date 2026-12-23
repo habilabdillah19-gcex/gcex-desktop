@@ -8,7 +8,10 @@ mod alat;
 mod cadangan_ui;
 mod i18n;
 mod impor;
+mod kursor;
 mod lapbm;
+mod naskah;
+mod naskah_jadwal;
 mod pit_ui;
 mod pitshell_ui;
 mod catchment_ui;
@@ -64,8 +67,13 @@ fn main() {
 
 fn jalankan() -> eframe::Result<()> {
     let opsi = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_title("Pit Studio").with_inner_size([1600.0, 900.0]),
+        // PITSTUDIO_UKURAN="1920x1080" (kait video / tangkapan layar)
+        viewport: egui::ViewportBuilder::default().with_title("Pit Studio").with_inner_size(
+            std::env::var("PITSTUDIO_UKURAN").ok().and_then(|v| v.split_once('x').and_then(|(a, b)| Some([a.parse().ok()?, b.parse().ok()?]))).unwrap_or([1600.0f32, 900.0]),
+        ),
         depth_buffer: 32,
+        // tepi blok, garis & alat halus (MSAA); harus sama dengan pipeline di render3d.rs
+        multisampling: render3d::MSAA as u16,
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };
@@ -93,7 +101,14 @@ impl DataJadwal {
         let inp: InputJadwal = serde_json::from_str(DEMO_JADWAL).map_err(|e| e.to_string())?;
         let v: serde_json::Value = serde_json::from_str(DEMO_CFG).map_err(|e| e.to_string())?;
         let obj = |k: &str| v[k].as_object().cloned().ok_or(format!("{k} hilang"));
-        let kal: Vec<PeriodeKal> = serde_json::from_value(v["cal"].clone()).map_err(|e| e.to_string())?;
+        let mut kal: Vec<PeriodeKal> = serde_json::from_value(v["cal"].clone()).map_err(|e| e.to_string())?;
+        if i18n::bahasa() == 1 {
+            for q in &mut kal {
+                for (a, b) in [("Mei", "May"), ("Agu", "Aug"), ("Okt", "Oct"), ("Des", "Dec")] {
+                    q.lab = q.lab.replace(a, b);
+                }
+            }
+        }
         let kal_info = tr!("per hari · mulai {} · {} periode tersedia", kal.first().map_or("", |k| k.lab.as_str()), kal.len());
         Ok(DataJadwal {
             inp,
@@ -230,6 +245,9 @@ struct App {
     rect_3d: egui::Rect,
     /// tab tampilan area kerja: 0 3D · 1 Level plan · 2 Section · 3 Split · 4 Log
     vtab: u8,
+    /// demo berkursor / perekam video (PITSTUDIO_NASKAH) dan letak kartu periode pertama di lini waktu
+    naskah: Option<naskah::Naskah>,
+    kartu0: Option<egui::Pos2>,
     /// tab panel kanan: 0 Properti · 1 Data
     ktab: u8,
     say_tinggi: Option<f32>,
@@ -328,6 +346,8 @@ impl App {
             rect_3d: egui::Rect::NOTHING,
             vtab: std::env::var("PITSTUDIO_VTAB").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
             ktab: std::env::var("PITSTUDIO_KTAB").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
+            naskah: None,
+            kartu0: None,
             say_tinggi: None,
             plan_awal: false,
             log: Vec::new(),
@@ -449,6 +469,13 @@ impl App {
                 a.trim_ekspor(0, Some(f.into()));
             }
         }
+        // demo berkursor (video): PITSTUDIO_NASKAH=jadwal, lihat naskah.rs
+        if let Some(z) = std::env::var("PITSTUDIO_ZOOM").ok().and_then(|v| v.parse::<f32>().ok()) {
+            cc.egui_ctx.set_zoom_factor(z);
+        }
+        if std::env::var("PITSTUDIO_NASKAH").is_ok_and(|v| v == "jadwal") {
+            a.siapkan_naskah();
+        }
         a.simpan_tunda = std::env::var("PITSTUDIO_SIMPAN").ok().map(Into::into);
         // kait uji: PITSTUDIO_BUAT=1 → "Buat pit" langsung setelah project dibuka
         if std::env::var("PITSTUDIO_BUAT").is_ok_and(|v| v == "1") && a.pit.is_some() {
@@ -470,7 +497,8 @@ impl App {
         self.atur_kamera(-0.9, 0.6);
     }
 
-    fn atur_kamera(&mut self, yaw: f32, pitch: f32) {
+    /// kamera yang memuat seluruh grid blok dari arah (yaw, pitch)
+    fn kamera_utuh(&self, yaw: f32, pitch: f32) -> Kamera {
         let n = &self.proyek.nodes;
         let (mut x0, mut x1, mut y0, mut y1) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
         for c in n.chunks(2) {
@@ -479,7 +507,11 @@ impl App {
             y0 = y0.min(c[1]);
             y1 = y1.max(c[1]);
         }
-        self.kam = Kamera { yaw, pitch, jarak: ((x1 - x0).max(y1 - y0) * 1.4) as f32, target: Vec3::ZERO };
+        Kamera { yaw, pitch, jarak: ((x1 - x0).max(y1 - y0) * 1.4) as f32, target: Vec3::ZERO }
+    }
+
+    fn atur_kamera(&mut self, yaw: f32, pitch: f32) {
+        self.kam = self.kamera_utuh(yaw, pitch);
         self.kotor = true;
     }
 
@@ -828,6 +860,12 @@ impl App {
     }
 
     fn hapus_hasil(&mut self) {
+        if let Some(jd) = self.jadwal.as_mut() {
+            // ringkasan & waktu hitung lama tidak boleh tersisa di panel Pit Schedule
+            jd.ringkas.clear();
+            jd.peringatan = false;
+            jd.ms = 0.0;
+        }
         for o in self.proyek.blok.iter_mut() {
             o.periode = 0;
         }
@@ -1339,8 +1377,8 @@ impl App {
                     let (k0, k1) = rentang_bench(&self.proyek);
                     let b0 = (self.tampil.bench_min, self.tampil.bench_maks);
                     ui.label(t("Bench ditampilkan"));
-                    ui.add(egui::Slider::new(&mut self.tampil.bench_min, k0..=k1).text("dari"));
-                    ui.add(egui::Slider::new(&mut self.tampil.bench_maks, k0..=k1).text("sampai"));
+                    ui.add(egui::Slider::new(&mut self.tampil.bench_min, k0..=k1).text(t("dari")));
+                    ui.add(egui::Slider::new(&mut self.tampil.bench_maks, k0..=k1).text(t("sampai")));
                     if self.tampil.bench_min > self.tampil.bench_maks {
                         self.tampil.bench_maks = self.tampil.bench_min;
                     }
@@ -1870,6 +1908,10 @@ impl App {
             ui.horizontal(|ui| {
                 for (i, nm) in [(3u8, t("Split")), (1, t("Level plan")), (2, t("Section")), (0, "3D"), (4, t("Log"))] {
                     if ui.add(egui::Button::selectable(self.vtab == i, nm)).clicked() && self.vtab != i {
+                        // sayatan yang dibuka oleh tab Section / Split ditutup lagi saat tabnya ditinggalkan
+                        if matches!(self.vtab, 2 | 3) && !matches!(i, 2 | 3) {
+                            self.say_tutup_tab();
+                        }
                         self.vtab = i;
                         if i == 1 {
                             self.atur_kamera(-std::f32::consts::FRAC_PI_2, 1.55);
@@ -1975,8 +2017,8 @@ impl App {
         if !self.legenda || self.rect_3d == egui::Rect::NOTHING || self.proyek.blok.is_empty() {
             return;
         }
-        let pos = self.rect_3d.right_bottom() - Vec2::new(222.0, 140.0);
-        egui::Area::new(egui::Id::unique("legenda")).fixed_pos(pos).order(egui::Order::Foreground).show(ctx, |ui| {
+        let pos = self.rect_3d.right_bottom() - Vec2::new(8.0, 8.0);
+        egui::Area::new(egui::Id::unique("legenda")).pivot(egui::Align2::RIGHT_BOTTOM).fixed_pos(pos).order(egui::Order::Foreground).show(ctx, |ui| {
             Frame::new().fill(kotak()).stroke(Stroke::new(1.0, garis())).corner_radius(3).show(ui, |ui| {
                 ui.set_width(212.0);
                 Frame::new().fill(toolbar()).inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
@@ -2004,7 +2046,7 @@ impl App {
                                 ui.small(t("Belum ada jadwal."));
                             } else {
                                 kotak(ui, ps_core::palet_periode(0.0), &tr!("periode awal ({})", self.proyek.periode[0].lab));
-                                kotak(ui, ps_core::palet_periode(0.5), "tengah");
+                                kotak(ui, ps_core::palet_periode(0.5), t("tengah"));
                                 kotak(ui, ps_core::palet_periode(1.0), &tr!("periode akhir ({})", self.proyek.periode[n - 1].lab));
                                 kotak(ui, ps_core::hex(0x868e96), t("belum terjadwal"));
                             }
@@ -2034,16 +2076,15 @@ impl App {
 
     /// Pit Schedule didok di sisi kanan area kerja (gaya Pit Shell Optimization; dulu jendela terapung yang menutupi 3D).
     fn ps_dok(&mut self, ui: &mut egui::Ui) {
-        if !self.ps_buka {
-            return;
-        }
+        let mut dok = self.ps_buka;
         let mut buka = true;
         egui::Panel::right("psdok")
             .default_size(560.0)
             .size_range(380.0..=900.0)
             .resizable(true)
             .frame(Frame::new().fill(panel()).stroke(Stroke::new(1.0, garis())))
-            .show(ui, |ui| {
+            .drag_to_open(false)
+            .show_collapsible(ui, &mut dok, |ui| {
                 Frame::new().fill(navy()).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
@@ -2081,9 +2122,7 @@ impl App {
                     });
                 });
             });
-        if !buka {
-            self.ps_buka = false;
-        }
+        self.ps_buka &= dok && buka;
     }
 
     fn tab_langkah(&mut self, ui: &mut egui::Ui) {
@@ -2232,7 +2271,7 @@ impl App {
             }
             let radial = st == "pusat" || st == "tepi";
             let mut maxd = cfg_num(sq, "maxd").max(1.0) as i64;
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(t("Blok di atas harus habis dulu; beda bench antar blok tetangga maks"));
                 ui.add(egui::DragValue::new(&mut maxd).range(1..=10));
             });
@@ -2277,7 +2316,7 @@ impl App {
             ui.horizontal(|ui| {
                 ui.label(t("Jarak aman antar fleet"));
                 ui.add(egui::DragValue::new(&mut sep).range(0..=20));
-                ui.label("blok");
+                ui.label(t("blok"));
             });
             cfg_set(sq, "sep", cfg_num(sq, "sep") as i64, sep);
             // pola loading tidak dipakai pada strategi radial (sama dengan HTML)
@@ -2317,7 +2356,11 @@ impl App {
         let Some(h) = &jd.hasil else { return };
         let nama = if self.nama_file.is_empty() { "rencana".to_string() } else { self.nama_file.trim_end_matches(".json").to_string() };
         let csv = ps_core::laporan::csv_rencana(&nama, h, &jd.inp, &jd.fleet);
-        let Some(path) = rfd::FileDialog::new().add_filter("CSV", &["csv"]).set_file_name(format!("rencana_tambang_{nama}.csv")).save_file() else {
+        // kait uji / video: PITSTUDIO_CSV=berkas.csv → simpan tanpa dialog
+        let pilih = std::env::var_os("PITSTUDIO_CSV").map(Into::into).or_else(|| {
+            rfd::FileDialog::new().add_filter("CSV", &["csv"]).set_file_name(format!("rencana_tambang_{nama}.csv")).save_file()
+        });
+        let Some(path) = pilih else {
             return;
         };
         // BOM UTF-8 agar Excel membaca huruf non-ASCII (—, ×) dengan benar
@@ -2457,6 +2500,9 @@ impl App {
                 for (i, p) in self.proyek.periode.iter().enumerate() {
                     let pilih = sp as usize == i + 1;
                     let (r, resp) = ui.allocate_exact_size(Vec2::new(66.0, 82.0), egui::Sense::click());
+                    if i == 0 {
+                        self.kartu0 = Some(r.center());
+                    }
                     let pt = ui.painter();
                     pt.rect_filled(r, 2.0, if pilih { sorot() } else { kotak() });
                     pt.rect_stroke(
@@ -2599,6 +2645,18 @@ impl App {
 }
 
 impl eframe::App for App {
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if let Some(n) = &mut self.naskah {
+            n.masukan(raw);
+        }
+    }
+
+    fn output_hook(&mut self, _ctx: &egui::Context, o: &mut egui::FullOutput) {
+        if let Some(n) = &mut self.naskah {
+            n.terima_pohon(o);
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.tick_putar(&ctx);
@@ -2680,5 +2738,6 @@ impl eframe::App for App {
         self.dig_kunci(&ctx);
         self.et_kunci(&ctx);
         self.jendela_cadangan(&ctx);
+        self.tick_naskah(&ctx);
     }
 }

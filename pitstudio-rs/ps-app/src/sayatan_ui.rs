@@ -31,6 +31,8 @@ pub struct SayUi {
     pub peta: bool,
     /// a81 "Lihat di 3D": kamera sebelum dipindah (Some = mode aktif) dan bidang potong lokal
     lihat: Option<Kamera>,
+    /// sayatan dibuka oleh tab Section / Split (bukan dari Project Tree)
+    dari_tab: bool,
     pub potong: [f32; 4],
     /// PNG: kotak gambar penampang terakhir dan permintaan tangkapan layar
     rect_png: Option<egui::Rect>,
@@ -268,6 +270,7 @@ impl App {
     /// Isi sayatan di tab tampilan (Section / Split): kontrol + penampang memenuhi area.
     pub(super) fn say_tab(&mut self, ui: &mut egui::Ui) {
         if !self.say.buka || self.say.a == self.say.b {
+            self.say.dari_tab |= !self.say.buka;
             self.buka_sayatan();
         }
         self.lapbm_permukaan();
@@ -279,6 +282,14 @@ impl App {
         self.say_tinggi = None;
         let ctx = ui.ctx().clone();
         self.say_pasca(&ctx, true, csv, lihat, preset);
+    }
+
+    pub(super) fn say_tutup_tab(&mut self) {
+        if std::mem::take(&mut self.say.dari_tab) {
+            self.say.buka = false;
+            self.say.pilih = 0;
+            self.say_lihat_3d(false);
+        }
     }
 
     fn say_pasca(&mut self, ctx: &egui::Context, buka: bool, csv: bool, mut lihat: bool, preset: Option<bool>) {
@@ -356,7 +367,7 @@ impl App {
         if self.say.lihat.is_none() {
             self.say.lihat = Some(Kamera { ..self.kam });
         }
-        self.kam = Kamera { yaw: (-f.y).atan2(-f.x), pitch: 0.0, jarak: ((l.max(z1 - z0)) * 1.4) as f32, target: mid };
+        self.kam = Kamera { yaw: (-f.y).atan2(-f.x), pitch: 0.0, jarak: ((l.max(z1 - z0)) * 1.4) as f32 / (self.rect_3d.width() / self.rect_3d.height().max(1.0)).clamp(0.4, 1.0), target: mid };
         // pertahankan n·p + d ≥ 0, n = f: bagian di belakang bidang (dilihat dari kamera)
         self.say.potong = [f.x, f.y, f.z, -f.dot(mid) + 0.05];
     }
@@ -630,11 +641,27 @@ impl App {
         }
         let u = egui::pos2(kotak.left() + 10.0, kotak.top() + 6.0);
         p.arrow(u + Vec2::new(0.0, 14.0), Vec2::new(0.0, -12.0), Stroke::new(1.2, tx()));
-        p.text(u + Vec2::new(6.0, 0.0), egui::Align2::LEFT_TOP, "U", f, tx());
+        p.text(u + Vec2::new(6.0, 0.0), egui::Align2::LEFT_TOP, t("U"), f, tx());
     }
 
     /// Garis A→B (dengan tiang di ujung) dan penanda kursor penampang, digambar di atas 3D (a81).
     pub(super) fn say_overlay_3d(&self, ui: &egui::Ui, rect: egui::Rect, vp: Mat4) {
+        // garis karet A → kursor selagi titik B dipilih
+        if self.say.pilih == 2
+            && let Some(m) = ui.input(|i| i.pointer.hover_pos()).filter(|m| rect.contains(*m))
+        {
+            let o = self.proyek.pusat();
+            let z = self.lap_bm.topo.as_ref().map_or(o[2], |s| s.raster.z(self.say.a[0], self.say.a[1]));
+            let c = vp * Vec4::new((self.say.a[0] - o[0]) as f32, (self.say.a[1] - o[1]) as f32, (if z.is_finite() { z } else { o[2] } - o[2]) as f32, 1.0);
+            if c.w > 1e-6 {
+                let a = egui::pos2(rect.left() + (c.x / c.w + 1.0) / 2.0 * rect.width(), rect.top() + (1.0 - c.y / c.w) / 2.0 * rect.height());
+                let p = ui.painter().with_clip_rect(rect);
+                p.line_segment([a, m], Stroke::new(2.5, pri()));
+                p.circle_filled(a, 4.0, pri());
+                p.text(a - Vec2::new(0.0, 8.0), egui::Align2::CENTER_BOTTOM, "A", egui::FontId::proportional(13.0), tx());
+            }
+            return;
+        }
         if !self.say.buka || !self.say.di_3d {
             return;
         }

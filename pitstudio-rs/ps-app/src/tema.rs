@@ -160,6 +160,12 @@ pub fn judul_seksi(t: &str) -> RichText {
 
 /// Format angka gaya id-ID: ribuan '.', desimal ','.
 pub fn angka(v: f64, d: usize) -> String {
+    angka_b(v, d, crate::i18n::bahasa() == 1)
+}
+
+/// English: 1,234.56 — bahasa lain: 1.234,56
+fn angka_b(v: f64, d: usize, en: bool) -> String {
+    let (rb, ds) = if en { (',', '.') } else { ('.', ',') };
     if !v.is_finite() {
         return "∞".into();
     }
@@ -168,12 +174,12 @@ pub fn angka(v: f64, d: usize) -> String {
     let mut r = String::new();
     for (i, c) in ip.chars().enumerate() {
         if i > 0 && (ip.len() - i) % 3 == 0 {
-            r.push('.');
+            r.push(rb);
         }
         r.push(c);
     }
     if !fp.is_empty() {
-        r.push(',');
+        r.push(ds);
         r.push_str(fp);
     }
     if v < 0.0 { format!("-{r}") } else { r }
@@ -197,6 +203,8 @@ mod uji {
     fn format_id() {
         assert_eq!(angka(8891774.0, 0), "8.891.774");
         assert_eq!(angka(1.537, 2), "1,54");
+        assert_eq!(angka_b(8891774.0, 0, true), "8,891,774");
+        assert_eq!(angka_b(-1234.537, 2, true), "-1,234.54");
         assert_eq!(singkat(22200.0), "22,2 rb");
         assert_eq!(singkat(7_180_000.0), "7,18 jt");
         assert_eq!(singkat(950.0), "950");

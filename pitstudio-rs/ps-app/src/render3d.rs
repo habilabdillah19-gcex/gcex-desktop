@@ -5,6 +5,8 @@ use eframe::egui_wgpu::{self, wgpu};
 use glam::Mat4;
 use std::sync::Arc;
 
+/// jumlah sampel antialias (sama untuk `NativeOptions::multisampling` dan semua pipeline)
+pub const MSAA: u32 = 4;
 pub const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 const SHADER: &str = r#"
@@ -96,7 +98,7 @@ pub fn pasang(rs: &egui_wgpu::RenderState) {
                 stencil: Default::default(),
                 bias: Default::default(),
             }),
-            multisample: wgpu::MultisampleState::default(),
+            multisample: wgpu::MultisampleState { count: MSAA, ..Default::default() },
             fragment: Some(wgpu::FragmentState {
                 module: &sm,
                 entry_point: Some("fs"),

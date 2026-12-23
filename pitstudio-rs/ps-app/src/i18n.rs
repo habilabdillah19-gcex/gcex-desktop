@@ -58,6 +58,12 @@ pub fn t(s: &'static str) -> &'static str {
     }
 }
 
+/// Seperti `t` untuk teks yang bukan 'static (naskah demo): None = tanpa terjemahan / bahasa Indonesia.
+pub fn t_opsi(s: &str) -> Option<&'static str> {
+    let b = bahasa();
+    (b > 0).then(|| kamus().get(s).map(|v| v[b - 1])).flatten().filter(|v| !v.is_empty())
+}
+
 /// Isi `{}` berurutan dengan argumen (pasangan `tr!`).
 pub fn isi(tmpl: &str, args: &[String]) -> String {
     let mut o = String::with_capacity(tmpl.len() + 16);
