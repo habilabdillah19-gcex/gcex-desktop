@@ -7,12 +7,14 @@ cd "$(dirname "$0")/.."
 P=${1:-$(nproc)}
 SARING=${2:-.*}
 log=$(mktemp -d); trap 'rm -rf "$log"' EXIT
-cargo test --release --no-run --message-format=json 2>/dev/null |
-  python3 -c "
+# galat kompilasi harus terlihat (dulu dibuang ke /dev/null: skrip berhenti diam-diam tanpa satu pun uji dijalankan)
+cargo test --release --no-run --message-format=json 2>"$log/kompilasi" > "$log/json" ||
+  { echo "GAGAL: kompilasi uji"; grep -E "^error" "$log/kompilasi" || tail -5 "$log/kompilasi"; cargo test --release --no-run 2>&1 | grep -E "^error" -A8 | head -40; exit 1; }
+python3 -c "
 import json,sys,os
 for l in sys.stdin:
     d=json.loads(l)
-    if d.get('executable') and d.get('profile',{}).get('test'): print(os.path.dirname(d['manifest_path']), d['executable'])" > "$log/semua"
+    if d.get('executable') and d.get('profile',{}).get('test'): print(os.path.dirname(d['manifest_path']), d['executable'])" < "$log/json" > "$log/semua"
 grep -E "deps/($SARING)" "$log/semua" > "$log/pilih" || true
 (grep -E "deps/(jalan|stg_topo|topo|multi_area)_paritas" "$log/pilih"; grep -vE "deps/(jalan|stg_topo|topo|multi_area|clipper)_paritas" "$log/pilih") > "$log/daftar" || true
 (grep "deps/clipper_paritas" "$log/pilih" || true) > "$log/sendiri"

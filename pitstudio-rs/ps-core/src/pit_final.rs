@@ -91,6 +91,37 @@ impl PitFinal {
         let [h, a, b, n] = self.prm;
         ekspor_pit::tulis_csv(&self.vol.rows, self.vol.tot, h, a, b, n)
     }
+    /// Mesh rangkaian front bulanan di atas pit dasar ini: (permukaan pit + bulan, topografi), masing-masing hanya bagian
+    /// yang masih ada setelah semua bulan digali.
+    pub fn mesh_bulan(&self, bulan: &[&desain::front::Bulan]) -> (Vec<Potong>, Vec<Potong>) {
+        let mut pit = vec![self.mesh_pit.clone()];
+        let mut topo = self.mesh_topo.clone();
+        for (k, b) in bulan.iter().enumerate() {
+            let g = &b.permukaan.g;
+            for q in pit.iter_mut().chain(&mut topo) {
+                *q = ekspor_pit::potong_mesh_oleh_pit(&q.x, &q.y, &q.z, &q.t, &b.foot, g);
+            }
+            // bagian bulan ini di bawah permukaan kerja (topografi, pit dasar, bulan sebelumnya)
+            pit.push(permukaan_pit::potong_topo(&b.permukaan.tin, true, &|x, y| {
+                bulan[..k].iter().map(|q| &q.permukaan.g).chain([&self.surf.g]).map(|g| tin_pit::grid_z(g, x, y)).fold(self.topo_z(x, y), f64::min)
+            }));
+        }
+        (pit, topo)
+    }
+    /// `.str` satu bulan front (`planExport`): (awalan nama berkas, isi). String dipotong di permukaan kerja sebelum bulan
+    /// itu (topografi, pit ini, `lama` = bulan-bulan sebelumnya).
+    pub fn bulan_str(&self, pj: &Value, lama: &[desain::front::Bulan], b: &desain::front::Bulan, tgl: &str, potong: bool, tutup: bool) -> Result<(String, String), String> {
+        let n = lama.len() + 1;
+        let g: Vec<&Grid> = self.topo_g.iter().chain([&self.surf.g]).chain(lama.iter().map(|q| &q.permukaan.g)).collect();
+        let tz = |e: f64, n: f64| tin_pit::topo_z(&g, e, n);
+        let pss = Konteks::dari_pit(pj)?.num("pss");
+        let hl = |p: &[[f64; 3]]| desain::halus_day(p, pss);
+        let day = ekspor_pit::day_of(&b.foot, &b.permukaan.g, self.o, &self.lk(&tz, true, true), Some(&hl));
+        let nm = ekspor_pit::pj_name(&format!("{}_bulan{n}_RL{}", self.nama, crate::desain::klip::js_round(b.zbase)), false);
+        let xs = ekspor_pit::xc_strings(&b.string(), &day, &self.lk(&tz, potong, tutup));
+        let teks = ekspor_pit::tulis_str(&nm, tgl, &xs);
+        Ok((nm, teks))
+    }
     /// awalan nama berkas ekspor (`pjName()`)
     pub fn awalan(&self) -> String {
         ekspor_pit::pj_name(&self.nama, false)
@@ -111,6 +142,16 @@ pub fn buat_ter(pj: &Value, ter: Option<desain::teras::Teras>) -> Result<PitFina
 pub fn buat_dgn(pj: &Value, ter: Option<desain::teras::Teras>, lnk: Option<desain::penghubung::Penghubung>) -> Result<PitFinal, String> {
     let t0 = std::time::Instant::now();
     let k = konteks(pj, ter, lnk)?;
+    let (hasil, rapi) = desain::rapi::buat_dinilai(&k, &Opsi::default())?;
+    let mut p = rakit(pj, &k, hasil, t0)?;
+    p.rapi = rapi;
+    Ok(p)
+}
+
+/// *Buat staging*: bentuk awal `pj.stg` dijepit batas pit final `pj.fin` (a8/a9 mode Staging).
+pub fn staging(pj: &Value) -> Result<PitFinal, String> {
+    let t0 = std::time::Instant::now();
+    let k = Konteks::dari_pit(pj)?.staging()?;
     let (hasil, rapi) = desain::rapi::buat_dinilai(&k, &Opsi::default())?;
     let mut p = rakit(pj, &k, hasil, t0)?;
     p.rapi = rapi;

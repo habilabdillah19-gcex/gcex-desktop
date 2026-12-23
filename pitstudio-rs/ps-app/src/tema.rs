@@ -210,3 +210,26 @@ mod uji {
         assert_eq!(singkat(950.0), "950");
     }
 }
+
+#[cfg(test)]
+mod uji_huruf {
+    /// Setiap huruf / simbol di teks antarmuka ada di font yang dikemas (kalau tidak, tampil sebagai kotak).
+    /// Gagal → `python alat/subset_simbol.py <DejaVuSans.ttf>` atau ganti simbolnya.
+    #[test]
+    fn huruf_antarmuka_lengkap() {
+        use skrifa::MetadataProvider;
+        let simbol = skrifa::FontRef::new(include_bytes!("../fonts/DejaVuSans-simbol.ttf")).unwrap().charmap();
+        let plex = [&include_bytes!("../fonts/IBMPlexSans-400.ttf")[..], include_bytes!("../fonts/IBMPlexSans-600.ttf")].map(|b| skrifa::FontRef::new(b).unwrap().charmap());
+        let ada = |c: char| simbol.map(c).is_some() || plex.iter().all(|f| f.map(c).is_some());
+        let mut kurang = std::collections::BTreeSet::new();
+        for e in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src")).unwrap() {
+            let p = e.unwrap().path();
+            let rs = p.extension().is_some_and(|x| x == "rs");
+            for l in std::fs::read_to_string(&p).unwrap().lines() {
+                let l = if rs { l.split("//").next().unwrap() } else { l };
+                kurang.extend(l.chars().filter(|&c| c as u32 > 0x7f && !ada(c)).map(|c| format!("{c} U+{:04X} {}", c as u32, p.file_name().unwrap().display())));
+            }
+        }
+        assert!(kurang.is_empty(), "tidak ada di font: {kurang:#?}");
+    }
+}

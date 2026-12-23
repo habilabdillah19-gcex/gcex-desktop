@@ -35,7 +35,7 @@ fn lantai_shell_sama_dengan_html() {
             wil: g["wil"].as_array().unwrap().iter().map(|x| x.as_u64().unwrap() as u8).collect(),
         };
         let cor = if r["cor"] == "miter" { Sudut::Miter } else { Sudut::Round };
-        let kl = Kl { o: [0.0, 0.0, 0.0], cor: Cell::new(cor) };
+        let kl = Kl { o: [0.0, 0.0, 0.0], cor: Cell::new(cor), ujung_bulat: true };
         let shells: Vec<&Value> = sk["r"]["kand"].as_array().unwrap().iter().chain(sk["r"]["shell"].as_array().unwrap()).filter(|s| s["cells"].as_array().is_some_and(|c| !c.is_empty())).collect();
         let o = r["o"].as_array().unwrap();
         if shells.len() != o.len() {

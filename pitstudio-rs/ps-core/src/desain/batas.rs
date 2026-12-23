@@ -158,6 +158,62 @@ pub struct Lv {
     pub c: Paths,
 }
 
+/// `rdpC(r, tol)`: penyederhanaan Douglas–Peucker cincin tertutup (dibelah di titik 0 dan titik terjauhnya)
+fn rdp_c(r: &crate::clipper::Path, tol: f64) -> crate::clipper::Path {
+    let n = r.len();
+    if n < 5 {
+        return r.clone();
+    }
+    let t = tol * super::klip::CS;
+    let xy = |p: &crate::clipper::IntPoint| (p.x as f64, p.y as f64);
+    let (x0, y0) = xy(&r[0]);
+    let (mut ib, mut bd) = (0, -1.0);
+    for (i, p) in r.iter().enumerate().skip(1) {
+        let (x, y) = xy(p);
+        let d = (x - x0) * (x - x0) + (y - y0) * (y - y0);
+        if d > bd {
+            bd = d;
+            ib = i;
+        }
+    }
+    let ruas = |pts: Vec<crate::clipper::IntPoint>| -> crate::clipper::Path {
+        let mut keep = vec![false; pts.len()];
+        keep[0] = true;
+        keep[pts.len() - 1] = true;
+        let mut st = vec![(0, pts.len() - 1)];
+        while let Some((i0, i1)) = st.pop() {
+            if i1 - i0 < 2 {
+                continue;
+            }
+            let ((ax, ay), (bx, by)) = (xy(&pts[i0]), xy(&pts[i1]));
+            let (dx, dy) = (bx - ax, by - ay);
+            let l2 = dx * dx + dy * dy;
+            let l2 = if l2 == 0.0 { 1.0 } else { l2 };
+            let (mut m, mut mi) = (-1.0, i0);
+            for i in i0 + 1..i1 {
+                let (x, y) = xy(&pts[i]);
+                let u = (((x - ax) * dx + (y - ay) * dy) / l2).clamp(0.0, 1.0);
+                let (ex, ey) = (x - ax - u * dx, y - ay - u * dy);
+                let d = ex * ex + ey * ey;
+                if d > m {
+                    m = d;
+                    mi = i;
+                }
+            }
+            if m > t * t {
+                keep[mi] = true;
+                st.push((i0, mi));
+                st.push((mi, i1));
+            }
+        }
+        // titik terakhir = titik pertama ruas berikutnya
+        pts[..pts.len() - 1].iter().zip(&keep).filter(|q| *q.1).map(|q| *q.0).collect()
+    };
+    let mut a = ruas(r[..=ib].to_vec());
+    a.extend(ruas(r[ib..].iter().chain(&r[..1]).copied().collect()));
+    a
+}
+
 /// objek `FIN`
 pub struct Fin {
     /// string pit final (`t: "fin"`)
@@ -292,6 +348,14 @@ impl Fin {
         p = kl.c_off(&kl.c_off(&p, -2.0), 2.0);
         kl.cor.set(k0);
         p = c_clean(&clipper::clean_polygons(&p, 0.15 * super::klip::CS), 4.0);
+        if m.k.kotak {
+            // dinding runcing (`__BOXY`): garis lurus, digeser masuk setengah sel agar tetap di dalam pit final
+            let q: Paths = p.iter().map(|r| rdp_c(r, gd.cell)).filter(|r| r.len() >= 3).collect();
+            kl.cor.set(Sudut::Miter);
+            p = kl.c_off(&q, -0.5 * gd.cell);
+            kl.cor.set(k0);
+            p = c_clean(&p, 4.0);
+        }
         self.rc.borrow_mut().insert(k, p.clone());
         p
     }

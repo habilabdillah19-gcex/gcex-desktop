@@ -193,6 +193,7 @@ pub fn surf_of_kt<'a>(
 }
 
 /// Hasil `splitTris`: titik lama + titik potong baru, segitiga yang tersisa (bagian `d ≤ 0`).
+#[derive(Clone)]
 pub struct Potong {
     pub x: Vec<f64>,
     pub y: Vec<f64>,

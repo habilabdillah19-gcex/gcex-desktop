@@ -621,6 +621,11 @@ pub fn day_of(foot: &[Vec<[f64; 2]>], g: &Grid, o: [f64; 3], lk: &Lingkungan, ha
 /// `cutTopo(foot, tin)` (a5) untuk satu topografi: segitiga topo dipotong di permukaan pit (`gridZ(pit.G) + 0.02`) di
 /// dalam kotak tapak ±1 m; di luar kotak / di luar grid pit topo dipertahankan. Hasilnya = `s.show` / `s.Tshow`.
 pub fn potong_topo_oleh_pit(topo: &crate::tin_pit::TinPit, foot: &[Vec<[f64; 2]>], pit: &Grid) -> crate::permukaan_pit::Potong {
+    potong_mesh_oleh_pit(&topo.x, &topo.y, &topo.z, &topo.t, foot, pit)
+}
+
+/// `potong_topo_oleh_pit` untuk mesh apa pun (topografi / permukaan pit yang sudah terpotong).
+pub fn potong_mesh_oleh_pit(x: &[f64], y: &[f64], z: &[f64], t: &[u32], foot: &[Vec<[f64; 2]>], pit: &Grid) -> crate::permukaan_pit::Potong {
     let (mut x0, mut x1, mut y0, mut y1) = (1e18f64, -1e18f64, 1e18f64, -1e18f64);
     for r in foot {
         for p in r {
@@ -630,8 +635,7 @@ pub fn potong_topo_oleh_pit(topo: &crate::tin_pit::TinPit, foot: &[Vec<[f64; 2]>
             y1 = y1.max(p[1]);
         }
     }
-    let (x, y, z) = (&topo.x, &topo.y, &topo.z);
-    crate::permukaan_pit::split_tris(x, y, z, &topo.t, &|i| {
+    crate::permukaan_pit::split_tris(x, y, z, t, &|i| {
         let (xi, yi) = (x[i], y[i]);
         if xi < x0 - 1.0 || xi > x1 + 1.0 || yi < y0 - 1.0 || yi > y1 + 1.0 {
             return -1.0;

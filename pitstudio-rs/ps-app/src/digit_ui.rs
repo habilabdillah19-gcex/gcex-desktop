@@ -124,6 +124,10 @@ impl App {
         } else {
             let q = self.dga_terapkan(p, shift);
             self.dig.pts.push(q);
+            // titik sambung jalan (front bulanan) cukup satu klik
+            if self.dig.aktif == Some("frs") {
+                self.dig_selesai();
+            }
         }
     }
 
@@ -133,7 +137,7 @@ impl App {
     }
 
     pub(super) fn dig_mulai(&mut self, kind: &'static str) {
-        if kind == "zona" || kind == "lnk" || kind == "ter" || kind == "trim" || kind == "man" {
+        if kind == "zona" || kind == "lnk" || kind == "ter" || kind == "trim" || kind == "man" || kind.starts_with("fr") {
             self.dig = DigUi { aktif: Some(kind), topo: self.idx_topo(), ..Default::default() };
             self.pesan = t("Klik di 3D untuk titik. Enter / klik ganda = selesai · Backspace = hapus titik · Esc = batal.").into();
             return;
@@ -161,6 +165,10 @@ impl App {
         let pts = self.dig.pts.clone();
         if k == "line" && pts.len() < 2 {
             self.pesan = t("Garis urat minimal 2 titik.").into();
+            return;
+        }
+        if k.starts_with("fr") {
+            self.fr_dig(k, &pts);
             return;
         }
         if k == "lnk" {
@@ -468,8 +476,9 @@ impl App {
         };
         let p = ui.painter().with_clip_rect(rect);
         let zr = self.prm_f("srl");
+        self.fr_overlay(&p, &ke);
         if let Some(k) = self.dig.aktif {
-            let zr = if k == "zona" || k == "lnk" || k == "ter" || k == "trim" || k == "man" { None } else { zr };
+            let zr = if k == "zona" || k == "lnk" || k == "ter" || k == "trim" || k == "man" || k.starts_with("fr") { None } else { zr };
             let mut q: Vec<[f64; 3]> = self.dig.pts.clone();
             if let Some(h) = self.dig.hover {
                 q.push(h);
@@ -477,7 +486,7 @@ impl App {
             let s: Vec<egui::Pos2> = q.iter().filter_map(|v| ke(v[0], v[1], zr.unwrap_or(v[2]) + 0.3)).collect();
             if s.len() > 1 {
                 let st = Stroke::new(2.0, Color32::from_rgb(0xe8, 0x59, 0x0c));
-                if (k == "poly" || k == "zona" || k == "trim" || k == "man") && s.len() > 2 {
+                if (k == "poly" || k == "zona" || k == "trim" || k == "man" || k == "frp") && s.len() > 2 {
                     p.add(egui::Shape::closed_line(s.clone(), st));
                 } else {
                     p.add(egui::Shape::line(s.clone(), st));

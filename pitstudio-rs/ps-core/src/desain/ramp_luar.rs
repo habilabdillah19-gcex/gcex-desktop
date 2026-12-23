@@ -304,6 +304,8 @@ fn konteks_naik(k: &Konteks, f0: &LantaiBesar, pola: &str, arah: f64) -> Konteks
         rx: Vec::new(),
         no_ramp: false,
         lock_entry: false,
+        pref: None,
+        rzmax: f64::NAN,
         extra: Vec::new(),
     };
     k2.rpat = pola.into();

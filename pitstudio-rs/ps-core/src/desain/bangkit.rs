@@ -167,11 +167,17 @@ impl<'a> Mesin<'a> {
     pub fn ada_topo(&self) -> bool {
         !self.grids.is_empty()
     }
-    /// `topoZ(E,N)` (tanpa permukaan kerja WS) dibungkus a14: dijepit ke CAPG bila ada
+    /// `topoZ(E,N)` (topografi dikurangi permukaan kerja WS) dibungkus a14: dijepit ke CAPG bila ada
     pub fn topo_z(&self, e: f64, n: f64) -> f64 {
-        let t = tin_pit::topo_z(&self.grids, e, n);
+        let mut t = tin_pit::topo_z(&self.grids, e, n);
         if !t.is_finite() {
             return t;
+        }
+        for g in &self.k.ws {
+            let z = tin_pit::grid_z(g, e, n);
+            if z < t {
+                t = z;
+            }
         }
         match self.capg.borrow().as_ref() {
             Some(g) => {
@@ -249,7 +255,7 @@ impl<'a> Mesin<'a> {
     // ------------------------------------------------------------ parameter (a4 + a62)
 
     /// `PN()`
-    fn pn(&self) -> Prm {
+    pub(crate) fn pn(&self) -> Prm {
         let k = self.k;
         let or = |v: f64, d: f64| if v == 0.0 || v.is_nan() { d } else { v };
         Prm { h: or(k.num("pH"), 5.0), aa: or(k.num("pA"), 68.0), b: 0f64.max(or(k.num("pB"), 0.0)), n: 1f64.max(klip::js_round(or(k.num("pN"), 1.0))), a: 0.0 }
@@ -1079,8 +1085,7 @@ impl<'a> Mesin<'a> {
     /// `runNew()` mode staging dari dasar: `CL = finClamp()`, `startSet(CL)` (lantai dijepit ke pit final + mundur sejauh
     /// proyeksi lereng dari batas tiap RL di atasnya, `__FLCW`), genUp dengan clamp + adopsi jalan final, tanpa rampInward
     fn run_stage(&self, p: Poli, z: f64, zmax: f64, base_p: Poli, kait: &mut dyn FnMut(&Jejak)) -> Result<Hasil, String> {
-        use super::jalan::{proj_dist, OpsiBs};
-        let kl = &self.kl;
+        use super::jalan::OpsiBs;
         let mut fin = super::batas::Fin::dari_l(self, &self.k.fin_l);
         fin.pasang_sektor(self, self.k.snap, &self.k.base.src);
         if fin.lv.is_empty() {
@@ -1088,6 +1093,25 @@ impl<'a> Mesin<'a> {
         }
         let snap = self.k.snap;
         let jp = |q: &Poli, zz: f64, toe: bool| -> Poli { Rc::new(fin.clamp(self, snap, q, zz, if toe { "T" } else { "C" })) };
+        let (floors, flcw) = self.start_set_cl(&fin, p, z)?;
+        let (z, p0) = (floors[0].z, floors[0].p.clone());
+        *self.pend0.borrow_mut() = floors[1..].to_vec();
+        let o = OpsiBs { zref: z, zmax, zmin: f64::NAN, clamp: Some(&jp), inward: false, no_k: false, fin: Some(&fin), proj: None };
+        let ramps = if self.k.ron { self.ramps_init(&base_p) } else { Vec::new() };
+        let r = self.gen_up_a92(p0, z, ramps, &o, &mut |st, _, r| kait(&jejak_bs(st, r)));
+        self.pend0.borrow_mut().clear();
+        let (r, _) = r?;
+        let mut warn = r.warn;
+        for w in flcw {
+            warn.insert(0, format!("ℹ {w}"));
+        }
+        let b = self.rl_trim(r.b, &mut warn);
+        self.show_result(b, &floors, warn, z, (*base_p).clone(), Some(&fin))
+    }
+    /// `startSet(CL)` → lantai per RL dan `__FLCW` (lantai yang dikecilkan)
+    pub(crate) fn start_set_cl(&self, fin: &super::batas::Fin, p: Poli, z: f64) -> Result<(Vec<Lantai>, Vec<String>), String> {
+        use super::jalan::proj_dist;
+        let (kl, snap) = (&self.kl, self.k.snap);
         // startSet(CL): tiap area (multi-area: PA sesudah veinMerge, PA kosong dilewati) → topoFit → CL → mundur lereng (FLC),
         // lalu digabung per RL area
         let mut flcw: Vec<String> = Vec::new();
@@ -1156,19 +1180,7 @@ impl<'a> Mesin<'a> {
         }
         let mut floors: Vec<Lantai> = grp.into_iter().map(|q| q.1).collect();
         floors.sort_by(|a, b| a.z.partial_cmp(&b.z).unwrap());
-        let (z, p0) = (floors[0].z, floors[0].p.clone());
-        *self.pend0.borrow_mut() = floors[1..].to_vec();
-        let o = OpsiBs { zref: z, zmax, zmin: f64::NAN, clamp: Some(&jp), inward: false, no_k: false, fin: Some(&fin), proj: None };
-        let ramps = if self.k.ron { self.ramps_init(&base_p) } else { Vec::new() };
-        let r = self.gen_up_a92(p0, z, ramps, &o, &mut |st, _, r| kait(&jejak_bs(st, r)));
-        self.pend0.borrow_mut().clear();
-        let (r, _) = r?;
-        let mut warn = r.warn;
-        for w in flcw {
-            warn.insert(0, format!("ℹ {w}"));
-        }
-        let b = self.rl_trim(r.b, &mut warn);
-        self.show_result(b, &floors, warn, z, (*base_p).clone(), Some(&fin))
+        Ok((floors, flcw))
     }
     /// a9 `joinRoads(B)`: potongan string jalan pit final dari RL sambung terendah sampai crest teratas, di dalam crest teratas
     fn join_roads(&self, b: &[BenchK], fin: &super::batas::Fin) -> Vec<StrK> {

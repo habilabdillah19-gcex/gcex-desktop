@@ -38,6 +38,7 @@ pub mod manual;
 pub mod teras;
 pub mod penghubung;
 pub mod ramp_luar;
+pub mod front;
 pub mod rancang;
 pub mod rapi;
 pub use halus::halus_day;
@@ -93,6 +94,9 @@ pub struct Base {
     pub rx: Vec<([f64; 2], [f64; 2], bool)>,
     /// pintu masuk jalan terkunci di `rs` (`BASE.lockEntry`, dari a18 ramp di luar poligon cara B)
     pub lock_entry: bool,
+    /// titik sambung jalan utama (`BASE.pref`) dan RL berhenti drop cut (`BASE.rzmax`): hanya front bulanan a12
+    pub pref: Option<[f64; 2]>,
+    pub rzmax: f64,
     /// `noRamp` (area / urat tanpa jalan sendiri)
     pub no_ramp: bool,
     /// area tambahan (`BASE.extra`, a3 "Tambah area pit lain" / "Tambah urat lain"); kosong = satu area
@@ -146,6 +150,10 @@ pub struct Konteks {
     pub ter: Option<teras::Teras>,
     /// a26 jalan penghubung dua lantai (keadaan sesi, tidak tersimpan di .pit.json)
     pub lnk: Option<penghubung::Penghubung>,
+    /// permukaan kerja (`WS`, front bulanan a12): grid galian yang sudah ada; `topoZ` = terendah dari topografi dan semuanya
+    pub ws: Vec<std::sync::Arc<Grid>>,
+    /// `window.__BOXY` (a12 dinding runcing): proyeksi batas topo dari satu RL acuan (garis bench lurus & sejajar)
+    pub kotak: bool,
 }
 
 /// Flag uji HTML (`window.__NO...`). Bawaan: semua perapian aktif.
@@ -422,7 +430,7 @@ impl Konteks {
             },
             None => None,
         };
-        Ok(Konteks { o: isi.o, isian, ron, rpat, lipatan: truthy(pj.get("rFold")), ujung_bulat: pj.get("vrnd") != Some(&Value::Bool(false)), rdir, balik: truthy(pj.get("rFlip")), ovr, sect, corner, sudut_cache: corner, base, topo, fin_l, snap, snap_teks, stg, stage: false, ter: None, lnk: None })
+        Ok(Konteks { o: isi.o, isian, ron, rpat, lipatan: truthy(pj.get("rFold")), ujung_bulat: pj.get("vrnd") != Some(&Value::Bool(false)), rdir, balik: truthy(pj.get("rFlip")), ovr, sect, corner, sudut_cache: corner, base, topo, fin_l, snap, snap_teks, stg, stage: false, ter: None, lnk: None, ws: Vec::new(), kotak: false })
     }
 
     /// Konteks mode Staging (`MODE = "stage"`, modeLoad): bentuk awal = `pj.stg.base`, isian RL atas = `pj.stg.zmax`;
@@ -490,6 +498,8 @@ fn area_dari(b: &Value, induk: Option<&Base>) -> Base {
             })
             .unwrap_or_default(),
         lock_entry: truthy(b.get("lockEntry")),
+        pref: None,
+        rzmax: f64::NAN,
         no_ramp: truthy(b.get("noRamp")),
         extra: Vec::new(),
     }

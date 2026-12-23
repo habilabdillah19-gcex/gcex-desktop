@@ -1884,6 +1884,7 @@ dependencies = [
  "ps-core",
  "rfd",
  "serde_json",
+ "skrifa",
 ]
 
 [[package]]

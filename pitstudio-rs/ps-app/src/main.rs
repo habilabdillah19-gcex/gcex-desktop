@@ -20,6 +20,7 @@ mod demo_ui;
 mod rainbow_ui;
 mod digit_ui;
 mod edtitik_ui;
+mod front_ui;
 mod manual_ui;
 mod render3d;
 mod sayatan_ui;
@@ -294,6 +295,7 @@ struct App {
     ro: ramp_luar_ui::RoUi,
     ra: rapi_ui::RaUi,
     rc: rancang_ui::RcUi,
+    fr: front_ui::FrUi,
     trim: trim_ui::TrimUi,
     hr: hauling_ui::HrUi,
     et: edtitik_ui::EtUi,
@@ -408,6 +410,7 @@ impl App {
             ro: Default::default(),
             ra: Default::default(),
             rc: Default::default(),
+            fr: Default::default(),
             trim: Default::default(),
             hr: Default::default(),
             et: Default::default(),
@@ -583,6 +586,7 @@ impl App {
         self.ro = Default::default();
         self.ra = Default::default();
         self.rc = Default::default();
+        self.fr = Default::default();
         self.pf.galat.clear();
     }
 
@@ -937,7 +941,8 @@ impl App {
         };
         let mut mesh = std::mem::take(&mut self.mesh);
         // pit final: permukaan pit + topografi terpotong pit (cutTopo) menggantikan topografi utuh
-        if !self.mesh_pit(&mut mesh, &self.proyek.pusat())
+        if !self.fr_mesh(&mut mesh, &self.proyek.pusat())
+            && !self.mesh_pit(&mut mesh, &self.proyek.pusat())
             && let Some(tin) = &self.permukaan
         {
             ps_core::tambah_permukaan(&mut mesh, tin, &self.proyek.pusat());
@@ -1089,7 +1094,7 @@ impl App {
                     ui.close();
                     self.ra.buka = true;
                 }
-                if ui.add_enabled(self.pit.is_some(), egui::Button::new(t("⛰ Geoteknik per bench / RL…"))).clicked() {
+                if ui.add_enabled(self.pit.is_some(), egui::Button::new(t("◭ Geoteknik per bench / RL…"))).clicked() {
                     ui.close();
                     self.gt.buka = true;
                 }
@@ -1104,6 +1109,11 @@ impl App {
                 ui.add_enabled(false, egui::Button::new("Staging…"));
             });
             ui.menu_button(m(t("Edit")), |ui| {
+                if ui.add_enabled(self.pit.is_some(), egui::Button::new(t("▦ Front galian bulanan…"))).clicked() {
+                    ui.close();
+                    self.fr_buka();
+                }
+                ui.separator();
                 if ui.add_enabled(!self.et.undo.is_empty(), egui::Button::new(t("Batalkan"))).clicked() {
                     self.et_urung(false);
                     ui.close();
@@ -2834,6 +2844,8 @@ impl eframe::App for App {
         self.jendela_rapi(&ctx);
         self.rc_cek(&ctx);
         self.jendela_rancang(&ctx);
+        self.fr_cek(&ctx);
+        self.jendela_front(&ctx);
         self.jendela_trim(&ctx);
         self.jendela_hauling(&ctx);
         self.dig_kunci(&ctx);

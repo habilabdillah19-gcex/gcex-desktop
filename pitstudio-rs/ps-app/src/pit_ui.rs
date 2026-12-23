@@ -310,6 +310,10 @@ impl App {
                     self.rc.buka = true;
                     self.rc_mulai();
                 }
+                // kait uji: PITSTUDIO_FRONT → satu bulan front galian (lihat fr_kait)
+                if let Ok(v) = std::env::var("PITSTUDIO_FRONT") {
+                    self.fr_kait(&v);
+                }
                 // kait uji: PITSTUDIO_RAMPLUAR=1 banding, =2 banding lalu pakai
                 if let Ok(v) = std::env::var("PITSTUDIO_RAMPLUAR")
                     && self.ro.awal()
@@ -426,7 +430,8 @@ impl App {
     pub(super) fn garis_pit(&self, v: &mut Vec<f32>, o: [f64; 3]) {
         let Some(p) = &self.pf.hasil else { return };
         let rgb = |u: u32| ps_core::hex(u);
-        for s in p.hasil.s.iter().chain(&p.day) {
+        let bulan = self.fr_string();
+        for s in p.hasil.s.iter().chain(&p.day).chain(&bulan) {
             let c = match s.t.as_str() {
                 "crest" => rgb(0x1b2a4e),
                 "toe" => rgb(0x2f6fb5),
