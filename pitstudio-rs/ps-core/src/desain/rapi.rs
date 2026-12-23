@@ -218,7 +218,7 @@ pub fn setelan_project(pj: &Value) -> Result<Setelan, String> {
         return Err("project tanpa bentuk awal (base)".into());
     }
     let mut q = serde_json::Map::new();
-    for k in ["O", "prm", "base", "psm", "cor", "dir", "rOn", "rpat", "rFold", "vrnd"] {
+    for k in ["O", "prm", "base", "psm", "cor", "dir", "rOn", "rpat", "rFold", "vrnd", "rFlip"] {
         if let Some(v) = pj.get(k) {
             q.insert(k.into(), v.clone());
         }

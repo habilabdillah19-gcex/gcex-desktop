@@ -1376,12 +1376,9 @@ impl<'a> Mesin<'a> {
         let dz = e[2] - bz;
         if dz.abs() > 1.0 { Some((dz, bd, e[2], bz)) } else { None }
     }
-    /// a5 `topoDesign0(CL, z)` (tanpa lineRamps / BASE.lockEntry)
+    /// a5 `topoDesign0(CL, z)` (pola lurus bebas: `lineRamps`)
     fn topo_design0(&self, fin: Option<&super::batas::Fin>, base_p: &Poli, kait: &mut dyn FnMut(&Jejak)) -> Result<(super::jalan::HasilGen, f64), String> {
         use super::jalan::{OpsiBs, Ramp};
-        if self.k.ron && self.k.rpat == "free" {
-            return Err("belum diport: jalan lurus bebas mode batas topo (lineRamps)".into());
-        }
         let ts = self.topo_start();
         let zt = self.a_bot();
         let r0 = if self.k.ron { self.ramps_init(base_p) } else { Vec::new() };
@@ -1391,6 +1388,9 @@ impl<'a> Mesin<'a> {
         let o = OpsiBs { zref: self.k.base.z, zmax: f64::NAN, zmin: zt, clamp: jp, inward: false, no_k: false, fin, proj: Some(&ts.proj) };
         // noAdopt: tanpa adopsi jalan final (FA_ hanya dari o.fin)
         let o_na = OpsiBs { zref: self.k.base.z, zmax: f64::NAN, zmin: zt, clamp: jp, inward: false, no_k: false, fin: None, proj: Some(&ts.proj) };
+        if self.k.ron && self.k.rpat == "free" {
+            return Ok((self.topo_lurus(&ts, &o_na)?, ts.z));
+        }
         let run = |rs: Vec<Ramp>, o: &OpsiBs, kait: &mut dyn FnMut(&Jejak)| self.gen_down_a92(ts.c.clone(), ts.z, rs, o, &mut |st, _, r| kait(&jejak_bs(st, r))).map(|x| x.0);
         let mut pw: Vec<String> = Vec::new();
         let kunci = self.k.base.lock_entry;
@@ -1567,7 +1567,7 @@ impl<'a> Mesin<'a> {
     }
     /// a9 `planToFinRoad(ts, o)`: dari ujung atas jalan final (bench adopsi teratas tanpa jalan staging) naik bench demi bench
     /// menyusuri crest berlawanan arah turunnya, sepanjang H/g per bench, sampai titik berikutnya di udara → pintu masuk
-    fn plan_to_fin_road(&self, ts: &super::topo::AwalTopo, o: &super::jalan::OpsiBs, kait: &mut dyn FnMut(&Jejak)) -> Result<Option<RencanaFin>, String> {
+    pub(crate) fn plan_to_fin_road(&self, ts: &super::topo::AwalTopo, o: &super::jalan::OpsiBs, kait: &mut dyn FnMut(&Jejak)) -> Result<Option<RencanaFin>, String> {
         use super::jalan::tan_at;
         if o.fin.is_none() || o.clamp.is_none() {
             return Ok(None);
@@ -1676,7 +1676,7 @@ impl<'a> Mesin<'a> {
         Ok(h)
     }
     /// `rlTrim(B,warn)` satu area: bench di atas RL atas dibuang
-    fn rl_trim(&self, b: Vec<BenchK>, warn: &mut Vec<String>) -> Vec<BenchK> {
+    pub(crate) fn rl_trim(&self, b: Vec<BenchK>, warn: &mut Vec<String>) -> Vec<BenchK> {
         // a14: dengan CAPG bench tidak dibuang (bagian di atas RL atas sudah dipotong lewat topoZ), hanya keterangan
         if self.capg.borrow().is_some() {
             let d: Vec<String> = self

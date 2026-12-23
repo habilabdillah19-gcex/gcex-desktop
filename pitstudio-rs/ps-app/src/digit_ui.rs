@@ -285,6 +285,10 @@ impl App {
             return true;
         }
         pj["base"] = json!({"kind": k, "src": src, "z": z, "mode": mode, "extra": []});
+        // pembalikan arah dari Rancang Otomatis milik bentuk awal yang lama
+        if let Some(o) = pj.as_object_mut() {
+            o.remove("rFlip");
+        }
         false
     }
 

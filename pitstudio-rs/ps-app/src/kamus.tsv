@@ -937,3 +937,60 @@ ujung urat persegi	square vein ends	extremos de veta cuadrados	tungtung urat pas
 Cari pengaturan yang lebih rapi	Find tidier settings	Buscar ajustes más limpios	Téangan setélan anu leuwih rapih
 ✓ Pakai rekomendasi	✓ Use recommendation	✓ Usar recomendación	✓ Paké rekomendasi
 Pengaturan sekarang sudah rapi: tidak perlu diubah.	The current settings are already tidy: no change needed.	Los ajustes actuales ya son limpios: no hace falta cambiarlos.	Setélan ayeuna geus rapih: teu kudu dirobah.
+⚙ Rancang Otomatis…	⚙ Auto Design…	⚙ Diseño automático…	⚙ Rarancang Otomatis…
+ · {} putus	 · {} broken	 · {} cortados	 · {} pegat
+Acuan tanpa jalan	Reference without road	Referencia sin rampa	Acuan tanpa jalan
+Akses jalan s/d	Road access down to	Acceso por rampa hasta	Aksés jalan nepi ka
+Alat masuk langsung dari permukaan di sisi rendah: tanpa ramp	Equipment enters directly from surface on the low side: no ramp	Los equipos entran directo desde superficie por el lado bajo: sin rampa	Alat asup langsung ti permukaan di sisi handap: tanpa ramp
+Batas bukaan tetap, lalu jalan dicoba masuk dari 4 sisi keliling batas (dua arah putar). Kolom Volume menunjukkan berapa persen volume berkurang dibanding acuan tanpa jalan.	The pit limit stays fixed, then the road is tried from 4 sides of the limit (both turning directions). The Volume column shows the percentage lost against the no-road reference.	El límite queda fijo y la rampa se prueba desde 4 lados (ambos sentidos). La columna Volumen muestra el porcentaje perdido frente a la referencia sin rampa.	Wates bukaan tetep, tuluy jalan dicoba asup ti 4 sisi wates (dua arah puteran). Kolom Volume nembongkeun sabaraha persén volume ngurangan dibanding acuan tanpa jalan.
+Batas terluar mode Batas topo (atas → bawah) sudah digambar	Outer limit in Topo limit mode (top → down) has been drawn	Límite exterior en modo Límite topo (arriba → abajo) ya dibujado	Wates luar modeu Batas topo (luhur → handap) geus digambar
+Bertumpuk	Overlap	Superpuesto	Numpuk
+Dari Rancang Otomatis: {}.	From Auto Design: {}.	De Diseño automático: {}.	Ti Rarancang Otomatis: {}.
+Desain › Rancang Otomatis	Design › Auto Design	Diseño › Diseño automático	Desain › Rarancang Otomatis
+Geoteknik: tinggi bench {} m, muka {}°, berm {} m tiap {} bench	Geotechnical: bench height {} m, face {}°, berm {} m every {} bench	Geotecnia: altura de banco {} m, cara {}°, berma {} m cada {} bancos	Geoteknik: jangkung bench {} m, beungeut {}°, berm {} m unggal {} bench
+Jalan	Road	Rampa	Jalan
+Jalan: lebar {} m · kemiringan {}%	Road: width {} m · grade {}%	Rampa: ancho {} m · pendiente {}%	Jalan: lébar {} m · condongna {}%
+Kemiringan maks	Max grade	Pendiente máx.	Condong maks
+Lihat	View	Ver	Tingali
+Lurus + switchback (dua arah)	Straight + switchback (both directions)	Recta + zigzag (ambos sentidos)	Lempeng + switchback (dua arah)
+Lurus dari bibir ke dasar	Straight from rim to floor	Recta del borde al piso	Lempeng ti biwir ka dasar
+Merancang {}/{}	Designing {}/{}	Diseñando {}/{}	Ngarancang {}/{}
+Pilih minimal satu pola.	Select at least one pattern.	Elija al menos un patrón.	Pilih sahenteuna hiji pola.
+Pintu masuk dari 4 sisi batas	Entry from 4 sides of the limit	Entrada desde 4 lados del límite	Panto asup ti 4 sisi wates
+Pintu masuk ramp belum ditarik: dipakai titik otomatis	Ramp entry not drawn: automatic point is used	Entrada de rampa sin dibujar: se usa punto automático	Panto asup ramp can ditarik: dipaké titik otomatis
+Pintu masuk ramp: sesuai tarikan (titik 1 di luar → titik 2 di dalam)	Ramp entry: as drawn (point 1 outside → point 2 inside)	Entrada de rampa: según lo dibujado (punto 1 fuera → punto 2 dentro)	Panto asup ramp: sakumaha tarikan (titik 1 di luar → titik 2 di jero)
+Pit tanpa jalan sebagai acuan: dasar pit & volume maksimum	Pit without road as reference: pit floor & maximum volume	Tajo sin rampa como referencia: piso y volumen máximo	Pit tanpa jalan jadi acuan: dasar pit & volume maksimum
+Satu ramp lurus dari bibir pit langsung ke dasar. Pintu masuk dan arah dicari otomatis. Batas bukaan tetap, ramp memakan ke dalam.	One straight ramp from the pit rim directly to the floor. Entry and direction are searched automatically. The pit limit stays fixed, the ramp cuts inward.	Una rampa recta del borde directo al piso. La entrada y la dirección se buscan automáticamente. El límite queda fijo y la rampa avanza hacia dentro.	Hiji ramp lempeng ti biwir pit langsung ka dasar. Panto asup jeung arah dipilarian otomatis. Wates bukaan tetep, ramp ngahakan ka jero.
+Selesai: {} kandidat dalam {} dtk. ★ = skor terbaik.	Done: {} candidates in {} s. ★ = best score.	Listo: {} candidatos en {} s. ★ = mejor puntaje.	Réngsé: {} kandidat dina {} dtk. ★ = skor pangalusna.
+Skor	Score	Puntaje	Skor
+Skor 100 dikurangi: 12 per bench dasar tanpa akses jalan, 25 per sambungan putus, 1,2 per switchback, titik bertumpuk, persen badan jalan tidak rata, dan kehilangan volume di atas 5% dari acuan.	Score is 100 minus: 12 per floor bench without road access, 25 per broken joint, 1.2 per switchback, overlapping points, percentage of uneven road surface, and volume loss above 5% of the reference.	El puntaje es 100 menos: 12 por banco inferior sin acceso, 25 por unión cortada, 1,2 por zigzag, puntos superpuestos, porcentaje de rampa desnivelada y pérdida de volumen mayor al 5% de la referencia.	Skor 100 dikurangan: 12 per bench dasar tanpa aksés jalan, 25 per sambungan pegat, 1,2 per switchback, titik numpuk, persén awak jalan teu rata, jeung leungitna volume leuwih ti 5% tina acuan.
+Spiral (dua arah)	Spiral (both directions)	Espiral (ambos sentidos)	Spiral (dua arah)
+Switchback	Switchback	Zigzag	Switchback
+Tidak rata	Uneven	Desnivelado	Teu rata
+Topografi dimuat	Topography loaded	Topografía cargada	Topografi dimuat
+langsung (bibir RL {})	direct (rim RL {})	directo (borde RL {})	langsung (biwir RL {})
+tanpa jalan	no road	sin rampa	tanpa jalan
+{} ({} bench tanpa akses)	{} ({} benches without access)	{} ({} bancos sin acceso)	{} ({} bench tanpa aksés)
+▶ Jalankan & bandingkan	▶ Run & compare	▶ Ejecutar y comparar	▶ Jalankeun & bandingkeun
+arah tarikan	drawn direction	dirección dibujada	arah tarikan
+berlawanan jarum jam	counter-clockwise	antihorario	ngalawan jarum jam
+searah jarum jam	clockwise	horario	saarah jarum jam
+arah dibalik	reversed direction	sentido inverso	arah dibalik
+menuju jalan final	toward final pit road	hacia la rampa final	nuju jalan final
+Pintu sisi utara	Entry on north side	Entrada lado norte	Panto sisi kalér
+Pintu sisi timur laut	Entry on northeast side	Entrada lado noreste	Panto sisi kalér-wétan
+Pintu sisi timur	Entry on east side	Entrada lado este	Panto sisi wétan
+Pintu sisi tenggara	Entry on southeast side	Entrada lado sureste	Panto sisi kidul-wétan
+Pintu sisi selatan	Entry on south side	Entrada lado sur	Panto sisi kidul
+Pintu sisi barat daya	Entry on southwest side	Entrada lado suroeste	Panto sisi kidul-kulon
+Pintu sisi barat	Entry on west side	Entrada lado oeste	Panto sisi kulon
+Pintu sisi barat laut	Entry on northwest side	Entrada lado noroeste	Panto sisi kalér-kulon
+spiral	spiral	espiral	spiral
+spiral dibalik	reversed spiral	espiral inversa	spiral dibalik
+Lurus bibir → dasar	Straight rim → floor	Recta borde → piso	Lempeng biwir → dasar
+bibir terendah	lowest rim	borde más bajo	biwir panghandapna
+titik pilihan	chosen point	punto elegido	titik pilihan
+Lengkapi dulu: topografi dan batas terluar mode "Batas topo (atas → bawah)".	Complete first: topography and an outer limit in "Topo limit (top → down)" mode.	Complete primero: topografía y límite exterior en modo "Límite topo (arriba → abajo)".	Lengkepan heula: topografi jeung wates luar modeu "Batas topo (luhur → handap)".
+tidak ada arah lurus dari bibir yang muat satu bench pun — pakai Spiral atau Lurus + switchback	no straight direction from the rim fits even one bench — use Spiral or Straight + switchback	ninguna dirección recta desde el borde admite ni un banco: use Espiral o Recta + zigzag	euweuh arah lempeng ti biwir anu cukup sabench gé — paké Spiral atawa Lempeng + switchback
+batas bukaan tidak berada di atas topografi	the pit limit is not over the topography	el límite no está sobre la topografía	wates bukaan henteu aya di luhur topografi
+pit tanpa jalan tidak terbentuk	the pit without road could not be built	no se pudo formar el tajo sin rampa	pit tanpa jalan teu kabentuk

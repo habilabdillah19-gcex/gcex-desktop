@@ -27,6 +27,7 @@ mod tema;
 mod teras_ui;
 mod penghubung_ui;
 mod ramp_luar_ui;
+mod rancang_ui;
 mod rapi_ui;
 mod hauling_ui;
 mod trim_ui;
@@ -292,6 +293,7 @@ struct App {
     lnk: penghubung_ui::LnkUi,
     ro: ramp_luar_ui::RoUi,
     ra: rapi_ui::RaUi,
+    rc: rancang_ui::RcUi,
     trim: trim_ui::TrimUi,
     hr: hauling_ui::HrUi,
     et: edtitik_ui::EtUi,
@@ -405,6 +407,7 @@ impl App {
             lnk: Default::default(),
             ro: Default::default(),
             ra: Default::default(),
+            rc: Default::default(),
             trim: Default::default(),
             hr: Default::default(),
             et: Default::default(),
@@ -579,6 +582,7 @@ impl App {
         self.pf.jalan = None;
         self.ro = Default::default();
         self.ra = Default::default();
+        self.rc = Default::default();
         self.pf.galat.clear();
     }
 
@@ -1076,6 +1080,10 @@ impl App {
                 if ui.add_enabled(self.pit.is_some(), egui::Button::new(t("↝ Bandingkan ramp di luar poligon…"))).clicked() {
                     ui.close();
                     self.ro_buka();
+                }
+                if ui.add_enabled(self.pit.is_some(), egui::Button::new(t("⚙ Rancang Otomatis…"))).clicked() {
+                    ui.close();
+                    self.rc.buka = true;
                 }
                 if ui.add_enabled(self.pit.is_some(), egui::Button::new(t("✓ Kerapian & rekomendasi…"))).clicked() {
                     ui.close();
@@ -2824,6 +2832,8 @@ impl eframe::App for App {
         self.jendela_ramp_luar(&ctx);
         self.ra_cek(&ctx);
         self.jendela_rapi(&ctx);
+        self.rc_cek(&ctx);
+        self.jendela_rancang(&ctx);
         self.jendela_trim(&ctx);
         self.jendela_hauling(&ctx);
         self.dig_kunci(&ctx);

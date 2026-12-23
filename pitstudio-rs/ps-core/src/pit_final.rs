@@ -145,6 +145,13 @@ pub fn ramp_luar(pj: &Value) -> Result<(desain::ramp_luar::Banding, Option<PitFi
     Ok((b, p))
 }
 
+/// a11 Rancang Otomatis → *Pakai*: kandidat terpilih menjadi pit final
+pub fn rancang(pj: &Value, c: &desain::rancang::Kandidat) -> Result<PitFinal, String> {
+    let t0 = std::time::Instant::now();
+    let k = Konteks::dari_pit(pj)?;
+    rakit(pj, &k, desain::rancang::pakai(&k, c)?, t0)
+}
+
 /// Kemas hasil desain menjadi `PitFinal`: permukaan, garis potong topografi, volume, mesh.
 fn rakit(pj: &Value, k: &Konteks, mut hasil: desain::Hasil, t0: std::time::Instant) -> Result<PitFinal, String> {
     let isi = crate::proyek_pit::isi(pj);

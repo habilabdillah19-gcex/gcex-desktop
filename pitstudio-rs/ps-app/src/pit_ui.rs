@@ -305,6 +305,11 @@ impl App {
                 if let Ok(v) = std::env::var("PITSTUDIO_HAULING") {
                     self.hr_kait(&v);
                 }
+                // kait uji: PITSTUDIO_RANCANG=1 bandingkan pola jalan, =2 lalu pakai yang terbaik
+                if std::env::var_os("PITSTUDIO_RANCANG").is_some() && !self.rc.buka {
+                    self.rc.buka = true;
+                    self.rc_mulai();
+                }
                 // kait uji: PITSTUDIO_RAMPLUAR=1 banding, =2 banding lalu pakai
                 if let Ok(v) = std::env::var("PITSTUDIO_RAMPLUAR")
                     && self.ro.awal()

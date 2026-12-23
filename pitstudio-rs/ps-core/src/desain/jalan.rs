@@ -45,6 +45,9 @@ pub struct Ramp {
     pub done: bool,
     /// `straight`: jalan bebas saat turun dibuat menempel dinding (mode zig)
     pub straight: bool,
+    /// `spur`: ramp lurus dari bibir ke dasar saat turun (a11 auLine); `zminR`: berhenti di RL itu
+    pub spur: bool,
+    pub zmin_r: f64,
     pub run: f64,
     pub ref_: Option<P2>,
     pub band_all: Option<Paths>,
@@ -92,6 +95,8 @@ impl Ramp {
             zs: f64::NAN,
             done: false,
             straight: false,
+            spur: false,
+            zmin_r: f64::NAN,
             run: f64::NAN,
             ref_: None,
             band_all: None,
@@ -1358,6 +1363,9 @@ impl<'a> Mesin<'a> {
                 rm.v = Some(strike);
                 rm.zs = za;
             }
+            if b.mode == "topo" && self.k.balik {
+                rm.dir = -rm.dir;
+            }
             if ex > 0 && flip {
                 rm.dir = -rm.dir;
             }
@@ -1605,7 +1613,7 @@ impl<'a> Mesin<'a> {
         Ok(r)
     }
     /// cabang `rm.free` benchStep (naik): koridor lurus dari `p0` searah `v`, naik sesuai kemiringan; selesai saat
-    /// badan jalan mencapai topografi (`__NOFREEX` tidak di-set). Taji (`spur`) / `zmaxR` / `zminR` tidak ada di Desain baru.
+    /// badan jalan mencapai topografi (`__NOFREEX` tidak di-set). Taji (`spur`, dari bibir ke dasar) boleh berhenti di `zminR`; `zmaxR` tidak ada di Desain baru.
     #[allow(clippy::too_many_arguments)]
     fn free_road(&self, rm: &Ramp, up: bool, z0: f64, z1: f64, h: f64, add: &mut Paths, roads: &mut Vec<Road>, nr: &mut Vec<Ramp>, warn: &mut Vec<String>) {
         let (w, g) = self.ramp_o();
@@ -1619,7 +1627,8 @@ impl<'a> Mesin<'a> {
         let zr = |s: f64| zs + (if up { 1.0 } else { -1.0 }) * g * jmax(0.0, s - lf);
         let zx = if up { z0 } else { z1 };
         let s0 = jmax(0.0, (if up { z0 - zs } else { zs - z1 }) / g + if (zx - zs).abs() > 0.01 { lf } else { 0.0 });
-        let mut s1 = (if up { z1 - zs } else { zs - z0 }) / g + lf;
+        let zlo = if !up && rm.zmin_r.is_finite() { jmax(z0, rm.zmin_r) } else { z0 };
+        let mut s1 = (if up { z1 - zs } else { zs - zlo }) / g + lf;
         let at = |s: f64| [p0[0] + v[0] * s, p0[1] + v[1] * s];
         let mut x_free = false;
         if up && self.ada_topo() && s1 > s0 + 0.5 {
@@ -1859,7 +1868,7 @@ impl<'a> Mesin<'a> {
             }
             let mut rmx;
             let mut rm = rm;
-            if rm.free && !up {
+            if rm.free && !up && !rm.spur {
                 // atas→bawah: jalan lurus memotong tengah pit membelah pit → menempel dinding (kaki lurus + switchback)
                 rmx = rm.clone();
                 rmx.free = false;

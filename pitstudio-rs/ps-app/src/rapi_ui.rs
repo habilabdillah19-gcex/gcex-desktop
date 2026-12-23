@@ -361,6 +361,10 @@ impl App {
             });
         });
         if s != s0 {
+            // arah dipilih sendiri: pembalikan arah dari Rancang Otomatis tidak berlaku lagi
+            if s.arah != s0.arah && let Some(o) = pj.as_object_mut() {
+                o.remove("rFlip");
+            }
             s.ke_project(pj);
             self.kotor = true;
         }

@@ -38,6 +38,7 @@ pub mod manual;
 pub mod teras;
 pub mod penghubung;
 pub mod ramp_luar;
+pub mod rancang;
 pub mod rapi;
 pub use halus::halus_day;
 
@@ -120,6 +121,8 @@ pub struct Konteks {
     pub ujung_bulat: bool,
     /// arah jalan (`rdir()`, tombol ⟲/⟳ dari `pj.dir`): 1 atau −1
     pub rdir: f64,
+    /// arah jalan dibalik (`RFLIP` = −1, hasil Rancang Otomatis; hanya mode Batas topo; kunci native `rFlip`)
+    pub balik: bool,
     pub ovr: Vec<Ovr>,
     pub sect: Vec<Sektor>,
     pub corner: Sudut,
@@ -387,7 +390,7 @@ impl Konteks {
                 isian.push(("psm".into(), g.into()));
             }
         }
-        // pola jalan / tolak lipatan / ujung urat: HTML tidak menyimpannya; aplikasi native menambah kunci rpat, rFold, vrnd
+        // pola jalan / tolak lipatan / ujung urat: HTML tidak menyimpannya; aplikasi native menambah kunci rpat, rFold, vrnd, rFlip
         let rpat = match pj.get("rpat").and_then(Value::as_str) {
             Some(p @ ("spiral" | "free")) => p.to_string(),
             _ => "zig".into(),
@@ -419,7 +422,7 @@ impl Konteks {
             },
             None => None,
         };
-        Ok(Konteks { o: isi.o, isian, ron, rpat, lipatan: truthy(pj.get("rFold")), ujung_bulat: pj.get("vrnd") != Some(&Value::Bool(false)), rdir, ovr, sect, corner, sudut_cache: corner, base, topo, fin_l, snap, snap_teks, stg, stage: false, ter: None, lnk: None })
+        Ok(Konteks { o: isi.o, isian, ron, rpat, lipatan: truthy(pj.get("rFold")), ujung_bulat: pj.get("vrnd") != Some(&Value::Bool(false)), rdir, balik: truthy(pj.get("rFlip")), ovr, sect, corner, sudut_cache: corner, base, topo, fin_l, snap, snap_teks, stg, stage: false, ter: None, lnk: None })
     }
 
     /// Konteks mode Staging (`MODE = "stage"`, modeLoad): bentuk awal = `pj.stg.base`, isian RL atas = `pj.stg.zmax`;
