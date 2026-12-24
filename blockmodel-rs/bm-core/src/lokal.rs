@@ -1,0 +1,133 @@
+//! Simpanan di komputer ini (pengganti IndexedDB peramban): preferensi + salinan setiap project yang pernah dibuka,
+//! sehingga pekerjaan aman walau folder proyek di jaringan sedang tidak terjangkau.
+use crate::folder::tulis_aman;
+use crate::{json, proyek::Proyek, waktu};
+use serde_json::{Value, json};
+use sha1::{Digest, Sha1};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+pub struct Lokal {
+    pub akar: PathBuf,
+    pref: Value,
+    /// yang terakhir ditulis: bagian besar hanya ditulis ulang bila berubah
+    akhir: Option<(String, Arc<Value>, Arc<Value>)>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Entri {
+    pub nama: String,
+    pub disimpan: i64,
+    pub ket: String,
+    pub folder: Option<PathBuf>,
+}
+
+fn id(nama: &str) -> String {
+    Sha1::digest(nama.as_bytes()).iter().take(8).map(|b| format!("{b:02x}")).collect()
+}
+
+impl Lokal {
+    pub fn buka(appdata: &Path) -> Lokal {
+        let akar = appdata.join("GC-Ex Block Model Native");
+        let pref = fs::read_to_string(akar.join("pengaturan.json")).ok().and_then(|t| json::baca(&t).ok()).filter(Value::is_object).unwrap_or(json!({}));
+        let mut l = Lokal { akar, pref, akhir: None };
+        if l.teks("perangkat").is_empty() {
+            let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+            l.setel("perangkat", json!(format!("n{t:x}{:x}", std::process::id())));
+        }
+        l
+    }
+    pub fn teks(&self, k: &str) -> &str {
+        json::teks(&self.pref, k)
+    }
+    /// Preferensi yang tidak bisa ditulis tidak menghentikan aplikasi.
+    pub fn setel(&mut self, k: &str, v: Value) {
+        self.pref[k] = v;
+        let _ = fs::create_dir_all(&self.akar);
+        let _ = tulis_aman(&self.akar.join("pengaturan.json"), serde_json::to_string_pretty(&self.pref).unwrap().as_bytes());
+    }
+
+    // ---------- project ↔ folder ----------
+    pub fn folder(&self, nama: &str) -> Option<(PathBuf, i64)> {
+        let v = self.pref.get("folder")?.get(nama)?;
+        Some((PathBuf::from(json::teks(v, "dir")), json::bulat(v, "rev")))
+    }
+    pub fn setel_folder(&mut self, nama: &str, dir: Option<(&Path, i64)>) {
+        let mut f = self.pref.get("folder").cloned().filter(Value::is_object).unwrap_or(json!({}));
+        let lama = f.clone();
+        match dir {
+            Some((d, rev)) => f[nama] = json!({"dir": d.to_string_lossy(), "rev": rev}),
+            None => {
+                f.as_object_mut().unwrap().shift_remove(nama);
+            }
+        }
+        if f != lama {
+            self.setel("folder", f);
+        }
+    }
+
+    // ---------- salinan project ----------
+    fn dir(&self, nama: &str) -> PathBuf {
+        self.akar.join("proyek").join(id(nama))
+    }
+
+    pub fn simpan(&mut self, p: &Proyek) -> Result<(), String> {
+        let d = self.dir(&p.nama);
+        fs::create_dir_all(&d).map_err(|e| format!("simpanan di komputer ini gagal: {e}"))?;
+        let akhir = self.akhir.take().filter(|a| a.0 == p.nama);
+        if !akhir.as_ref().is_some_and(|a| Arc::ptr_eq(&a.1, &p.data)) {
+            tulis_aman(&d.join("data.json"), json::tulis(&json!({"nama": p.nama, "tanggal": p.tanggal, "data": *p.data})).as_bytes())?;
+        }
+        if !akhir.as_ref().is_some_and(|a| a.2.get("bx") == p.work.get("bx")) {
+            match p.work.get("bx") {
+                Some(b) => tulis_aman(&d.join("bm.json"), json::tulis(b).as_bytes())?,
+                None => {
+                    let _ = fs::remove_file(d.join("bm.json"));
+                }
+            }
+        }
+        let mut w = (*p.work).clone();
+        w.as_object_mut().unwrap().shift_remove("bx");
+        tulis_aman(&d.join("kerja.json"), json::tulis(&w).as_bytes())?;
+        let ket = p.ringkasan().into_iter().filter(|(_, n)| n != "-" && n != "0").map(|(k, n)| format!("{k}: {n}")).collect::<Vec<_>>().join(" · ");
+        tulis_aman(&d.join("info.json"), json::tulis(&json!({"nama": p.nama, "disimpan": waktu::sekarang(), "ket": ket})).as_bytes())?;
+        self.akhir = Some((p.nama.clone(), p.data.clone(), p.work.clone()));
+        Ok(())
+    }
+
+    pub fn muat(&self, nama: &str) -> Result<Proyek, String> {
+        let d = self.dir(nama);
+        let baca = |n: &str| fs::read_to_string(d.join(n)).map_err(|e| format!("simpanan \"{nama}\" tidak terbaca ({n}: {e})")).and_then(|t| json::baca(&t));
+        let mut v = baca("data.json")?;
+        let mut w = baca("kerja.json")?;
+        if d.join("bm.json").exists() {
+            w["bx"] = baca("bm.json")?;
+        }
+        Ok(Proyek::baru(nama.into(), json::teks(&v, "tanggal").into(), v["data"].take(), w))
+    }
+
+    /// Terbaru di atas.
+    pub fn daftar(&self) -> Vec<Entri> {
+        let mut l: Vec<Entri> = fs::read_dir(self.akar.join("proyek"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| {
+                let v = json::baca(&fs::read_to_string(e.path().join("info.json")).ok()?).ok()?;
+                let nama = json::teks(&v, "nama").to_string();
+                Some(Entri { folder: self.folder(&nama).map(|f| f.0), disimpan: json::bulat(&v, "disimpan"), ket: json::teks(&v, "ket").into(), nama })
+            })
+            .collect();
+        l.sort_by_key(|e| std::cmp::Reverse(e.disimpan));
+        l
+    }
+
+    /// Hapus salinan di komputer ini; folder proyek tidak disentuh.
+    pub fn hapus(&mut self, nama: &str) -> Result<(), String> {
+        fs::remove_dir_all(self.dir(nama)).map_err(|e| e.to_string())?;
+        self.setel_folder(nama, None);
+        self.akhir = None;
+        Ok(())
+    }
+}

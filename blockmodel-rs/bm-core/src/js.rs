@@ -14,7 +14,7 @@ pub fn to_fixed(x: f64, d: usize) -> String {
         };
     }
     if x.abs() >= 1e21 {
-        return format!("{x}");
+        return angka(x);
     }
     let neg = x < 0.0;
     let a = x.abs();
@@ -59,6 +59,44 @@ pub fn r_fixed(x: f64, d: usize) -> f64 {
     to_fixed(x, d).parse().unwrap_or(x)
 }
 
+/// Digit terpendek yang bolak-balik untuk x > 0, dan letak titik desimal dihitung dari kiri. Diambil dari penulis serde_json,
+/// yang memilih digit genap bila nilai tepat di tengah, seperti V8 dan Python; `{:e}` Rust membulatkan ke atas.
+pub fn digit(x: f64) -> (String, i32) {
+    let s = serde_json::to_string(&x).unwrap();
+    let (m, p) = s.split_once('e').unwrap_or((&s, "0"));
+    let (bulat, pecah) = m.split_once('.').unwrap_or((m, ""));
+    let semua = format!("{bulat}{pecah}");
+    let inti = semua.trim_start_matches('0');
+    let n = bulat.len() as i32 - (semua.len() - inti.len()) as i32 + p.trim_start_matches('+').parse::<i32>().unwrap();
+    (inti.trim_end_matches('0').to_string(), n)
+}
+
+/// `String(x)` / `JSON.stringify(x)` untuk angka (JSON menulis NaN dan tak hingga sebagai `null`; itu urusan `json`).
+pub fn angka(x: f64) -> String {
+    if x.is_nan() {
+        return "NaN".into();
+    }
+    if x.is_infinite() {
+        return if x > 0.0 { "Infinity".into() } else { "-Infinity".into() };
+    }
+    if x == 0.0 {
+        return "0".into();
+    }
+    let (digit, n) = digit(x.abs());
+    let k = digit.len() as i32;
+    let s = if k <= n && n <= 21 {
+        digit + &"0".repeat((n - k) as usize)
+    } else if 0 < n && n <= 21 {
+        format!("{}.{}", &digit[..n as usize], &digit[n as usize..])
+    } else if -6 < n && n <= 0 {
+        format!("0.{}{digit}", "0".repeat(-n as usize))
+    } else {
+        let t = if k == 1 { digit } else { format!("{}.{}", &digit[..1], &digit[1..]) };
+        format!("{t}e{}{}", if n > 0 { '+' } else { '-' }, (n - 1).abs())
+    };
+    if x < 0.0 { format!("-{s}") } else { s }
+}
+
 #[cfg(test)]
 mod uji {
     use super::to_fixed;
@@ -75,5 +113,6 @@ mod uji {
         assert_eq!(to_fixed(999.9375, 3), "999.938");
         assert_eq!(to_fixed(9100465.552480625, 3), "9100465.552");
         assert_eq!(to_fixed(240.0, 1), "240.0");
+        assert_eq!(to_fixed(1e21, 2), "1e+21");
     }
 }

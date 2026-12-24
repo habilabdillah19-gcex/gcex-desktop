@@ -56,7 +56,7 @@ def buka(asal=None):
         with sync_playwright() as pw:
             br = pw.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
             try:
-                pg = br.new_page()
+                pg = br.new_page(timezone_id='UTC')
                 pg.goto('http://127.0.0.1:%d/index.html' % srv.server_address[1])
                 v = pg.evaluate('window.GCEX_VER')
                 if v != ACUAN:
