@@ -13,10 +13,10 @@ const SY: &str = "SIZE_Y|SIZEY|YINC|DY|Y_SIZE|YSIZE|BLOCKSIZEY|YDIM|DIMY|Y_INC|Y
 const SZ: &str = "SIZE_Z|SIZEZ|ZINC|DZ|Z_SIZE|ZSIZE|BLOCKSIZEZ|ZDIM|DIMZ|Z_INC|ZLEN|_DZ";
 const BUKAN_ATRIBUT: &str = "CLASSIFICATION_NO|IJK|INDEX|ID|BLOCK_ID";
 
-fn norm(h: &str) -> String {
+pub fn norm(h: &str) -> String {
     h.trim().to_uppercase().chars().filter(|c| !c.is_whitespace() && !"_-.()[]/".contains(*c)).collect()
 }
-fn cari(h: &[String], alias: &str) -> Option<usize> {
+pub fn cari(h: &[String], alias: &str) -> Option<usize> {
     let hs: Vec<String> = h.iter().map(|t| norm(t)).collect();
     alias.split('|').find_map(|a| hs.iter().position(|t| *t == norm(a)))
 }

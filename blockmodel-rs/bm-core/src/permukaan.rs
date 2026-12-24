@@ -124,8 +124,8 @@ impl Grid {
 }
 
 /// `TIN.soup`: DXF 3DFACE = segitiga DTM asli, dipakai apa adanya.
-type Segitiga = (Vec<f64>, Vec<f64>, Vec<f64>, Vec<u32>);
-fn segitiga_asli(segs: &[Vec<P3>]) -> Option<Segitiga> {
+pub type Segitiga = (Vec<f64>, Vec<f64>, Vec<f64>, Vec<u32>);
+pub fn segitiga_asli(segs: &[Vec<P3>]) -> Option<Segitiga> {
     if segs.iter().map(|p| p.len() + 1).sum::<usize>() < 80 {
         return None;
     }

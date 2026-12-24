@@ -135,7 +135,7 @@ pub fn ukuran(b: u64) -> String {
     }
 }
 
-fn koord_ok(x: f64, y: f64, z: f64) -> bool {
+pub fn koord_ok(x: f64, y: f64, z: f64) -> bool {
     x.is_finite() && y.is_finite() && x.abs() < 1e8 && y.abs() < 1e8 && (x.abs() > 1e-3 || y.abs() > 1e-3) && !(z.is_finite() && z.abs() >= 1e6)
 }
 

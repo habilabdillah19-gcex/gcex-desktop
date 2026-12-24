@@ -106,6 +106,27 @@ pub fn ukuran_teks(x: f64, y: f64, z: f64) -> String {
 pub fn ta(jenis: &str, b: &[u8]) -> Value {
     json!({"__ta": jenis, "b": B64.encode(b)})
 }
+/// Larik angka JSON biasa atau `{__ta, b}` berjenis apa pun.
+pub fn baca_ta(v: &Value) -> Result<Vec<f64>, String> {
+    if let Some(a) = v.as_array() {
+        return Ok(a.iter().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect());
+    }
+    let b = B64.decode(v["b"].as_str().ok_or("larik tidak dikenal")?).map_err(|e| e.to_string())?;
+    macro_rules! ubah {
+        ($t:ty) => {
+            b.as_chunks().0.iter().map(|c| <$t>::from_le_bytes(*c) as f64).collect()
+        };
+    }
+    Ok(match v["__ta"].as_str() {
+        Some("Float64Array") => ubah!(f64),
+        Some("Float32Array") => ubah!(f32),
+        Some("Uint32Array") => ubah!(u32),
+        Some("Int32Array") => ubah!(i32),
+        Some("Uint16Array") => ubah!(u16),
+        Some("Uint8Array") => ubah!(u8),
+        _ => return Err("jenis larik tidak dikenal".into()),
+    })
+}
 macro_rules! larik {
     ($tulis:ident, $baca:ident, $t:ty, $nama:literal) => {
         fn $tulis(v: &[$t]) -> Value {

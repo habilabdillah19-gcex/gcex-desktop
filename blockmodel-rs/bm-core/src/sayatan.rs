@@ -90,7 +90,7 @@ impl Default for Sayatan {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Geom {
     pub datar: bool,
     pub garis: bool,
