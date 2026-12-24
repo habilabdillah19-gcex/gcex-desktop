@@ -6610,7 +6610,7 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - Bahasa Inggris lengkap: label tombol bilah alat, tab tampilan, pilih berkas, status "Ready.", lencana sumber data, "Loaded:", kolom "Metal", menu "Blocks: …", keterangan lapisan peta dan tabel kandidat pushback (Floor RL, infeasible) kini ikut diterjemahkan; angka memakai format bahasa aktif (Inggris 1,296,000 / 195.0) (uji `label_inggris_lengkap`: GAGAL sebelum perbaikan, LULUS sesudahnya).
 - Digitasi poligon: klik ganda menutup poligon walau titik sebelumnya diklik cepat (dulu tidak tertutup), tanpa ikut mereset zoom peta atau memindah garis penampang (uji `digitasi_klik_cepat_bukan_klik_ganda`).
 
-## 387. Pit Studio NATIVE portabel (prototipe 0.8.0) — tanpa instalasi
+## 387. Pit Studio NATIVE portabel (prototipe 0.9.0) — tanpa instalasi
 
 - Di halaman Release, unduh **`Pit-Studio-Native-Portabel-<versi>.zip`**, ekstrak ke folder yang boleh ditulisi (mis. `D:\PitStudio\`), lalu klik dua kali **`PitStudio.exe`**. Tidak perlu hak administrator, tidak ada instalasi.
 - Bila Windows SmartScreen muncul ("Windows protected your PC"): **More info → Run anyway** (exe belum bertanda tangan penerbit).
@@ -6625,3 +6625,10 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - Block model yang blok-bloknya sudah seukuran sub-blok minimum memberi hasil yang sama persis dengan versi sebelumnya.
 - **Saran:** cocokkan satu bulan (mis. Oktober) dengan laporan Surpac sebelum memakai angka baru untuk rekonsiliasi.
 - DB-Ex 0.46.15 dan Pit Studio 0.1.45 ikut naik versi karena backend bersama berubah; tidak ada perubahan fitur di keduanya.
+
+## 390. Pit Studio NATIVE 0.9.0 — seluruh modul termigrasi (24 Des 2026)
+
+- Unduh `Pit-Studio-Native-Portabel-0.9.0.zip` dari Release, ekstrak, klik dua kali `PitStudio.exe`. Folder versi lama boleh dibiarkan; project `.pit.json` lama tetap terbuka.
+- Coba lebih dulu **Bantuan → Demo terpandu** (23 bab, A–W, Indonesia / Inggris). Project yang sedang dibuka kembali setelah demo selesai.
+- **Status: masih uji coba.** Hitungan diuji sama dengan Pit Studio HTML 0.1.45, tetapi aplikasinya belum dicoba langsung di laptop Windows. Installer `Pit-Studio-Setup-*.exe` tetap aplikasi resmi.
+- **Beda dari HTML:** isian yang dikosongkan (mis. berm per bench atau batas RL zona) dibaca kosong saat project dibuka ulang; HTML membacanya 0. Volume pit dari project seperti itu bisa berbeda.

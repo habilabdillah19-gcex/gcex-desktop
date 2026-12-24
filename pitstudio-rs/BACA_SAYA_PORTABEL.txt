@@ -18,9 +18,9 @@ Cara pakai
 Status
 ------
 Ini PROTOTIPE versi native (Rust + egui + wgpu) dari Pit Studio. Aplikasi resmi tetap Pit Studio versi installer
-(Pit-Studio-Setup-*.exe) di Release yang sama. Yang sudah ada di versi native: peta & tampilan 3D, impor string /
-block model, cadangan per blok tambang, Pit Schedule (jadwal otomatis), laporan CSV rencana, laporan block model
-per bench & grade x tonase per periode. Hasil hitungannya diuji identik dengan Pit Studio HTML 0.1.39.
+(Pit-Studio-Setup-*.exe) di Release yang sama. Isi versi native: desain pit, jalan, staging, jadwal, cadangan & laporan
+block model, sayatan, optimasi pit shell, catchment, layout peta, ekspor .str / .dxf / .csv, dan Demo terpandu
+(menu Bantuan). Hitungannya diuji sama dengan Pit Studio HTML 0.1.45; aplikasinya masih tahap uji coba di Windows.
 
 Bila aplikasi berhenti mendadak, catatan galat ditulis ke PitStudio_galat.txt di samping exe; kirimkan ke admin.
 

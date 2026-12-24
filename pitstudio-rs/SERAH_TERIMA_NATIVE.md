@@ -11,14 +11,13 @@ pitstudio-rs/SERAH_TERIMA_NATIVE.md, pitstudio-rs/MIGRASI.md dan pitstudio-rs/RE
 Jawab dalam Bahasa Indonesia. Metode: port JS → Rust dengan semantik JS persis, setiap modul diuji paritas
 terhadap kunci jawaban dari HTML 0.1.45 (Playwright), lalu uji mutasi untuk membuktikan ujinya bisa gagal.
 Tabel tahap 1-17 sudah tuntas; kerjakan daftar "Pekerjaan berikutnya" di berkas ini dan ikuti setiap pembaruan HTML.
-Jangan push ke main / jangan menerbitkan Release sampai seluruh modul termigrasi dan siap dipakai di laptop Windows;
+Jangan push ke main tanpa permintaan pemilik;
 commit ke branch kerja ini boleh untuk menyimpan kemajuan.
 ```
 
 ## Keadaan
-- Branch `claude/pitstudio-native-migrasi` (di atas `main` 326688e). **Belum di-merge ke `main`**: CI hanya membangun `main`,
-  jadi branch ini tidak memicu build / Release. Aturan pemilik: merge + Release baru setelah SEMUA tahap selesai.
-- Aplikasi native **0.8.0** (`pitstudio-rs/ps-app/Cargo.toml`). Tahap 1–17 di `MIGRASI.md` tuntas terhadap HTML **0.1.45**, dengan
+- Digabung ke `main` 24 Des 2026 (persetujuan pemilik); CI menerbitkan `Pit-Studio-Native-Portabel-<versi>.zip` di Release.
+- Aplikasi native **0.9.0** (`pitstudio-rs/ps-app/Cargo.toml`). Tahap 1–17 di `MIGRASI.md` tuntas terhadap HTML **0.1.45**, dengan
   pengecualian yang ditulis di bagian 16 (tempel panel a44, label pembaca layar) dan bagian tahap masing-masing.
 - Perubahan di luar `pitstudio-rs/` (bagian dari migrasi, ikut commit ini): `.github/workflows/build-windows.yml` (langkah
   *Pit Studio native*: uji paritas + zip portabel), `tools/rilis/kemas_rilis.py` bagian 5 (`psrs_zip`), `.gitignore`
@@ -60,10 +59,10 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
 - Float32Array → `f32`; `Math.hypot` → `tin::js_hypot`; urutan sisipan objek/Map JS → `IndexMap`.
 
 ## Pekerjaan berikutnya (24 Des 2026)
-1. **Uji di Windows asli** (belum pernah untuk 0.8.0): buka project, Buat pit, simpan, ekspor, Demo terpandu, render DX12.
+1. **Uji di Windows asli** (belum pernah): buka project, Buat pit, simpan, ekspor, Demo terpandu, render DX12.
 2. Label pembaca layar (`accesskit` eframe, khusus Windows) dan terjemahan teks yang dihasilkan mesin (peringatan).
 3. Setiap pembaruan `web-src-ps/` di `main` diport ke sini dan dicatat di `MIGRASI.md` (permintaan pemilik).
-4. Merge ke `main` + Release hanya atas permintaan pemilik.
+4. Push berikutnya ke `main` hanya atas permintaan pemilik.
 
 ## Riwayat pengerjaan per tahap (catatan lama; status terbaru di `MIGRASI.md`)
 1. **Sisa tahap 9 — jalan**: jalur otomatis (9a–9d) selesai dan teruji (`tests/jalan_paritas.rs`: 11 uji, kunci
