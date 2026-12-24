@@ -34,7 +34,7 @@ impl Kelas {
             (Some(l), Some(h)) => format!("{} – {}", js::angka(l), js::angka(h)),
         }
     }
-    fn memuat(&self, v: f64) -> bool {
+    pub fn memuat(&self, v: f64) -> bool {
         self.lo.is_none_or(|l| v >= l) && self.hi.is_none_or(|h| v < h)
     }
 }
@@ -257,10 +257,43 @@ impl Atur {
         let ada = self.lain.get("rptEl").and_then(Value::as_array).map(|l| l.iter().filter_map(|a| a.as_str().map(Into::into)).collect::<Vec<String>>());
         let c = elemen::calon(m, &self.sg_kol);
         let sama = self.lain.get("rptElM").is_some_and(|n| *n == m.nama);
-        ada.filter(|l| sama || l.iter().any(|a| c.contains(&a.as_str()))).unwrap_or_else(|| {
-            let utama = m.num.get_key_value(&self.attr).map(|x| x.0).or_else(|| au(m)).or(m.num.keys().next());
-            elemen::bawaan(m, &self.sg_kol, utama.map_or("", String::as_str))
-        })
+        ada.filter(|l| sama || l.iter().any(|a| c.contains(&a.as_str()))).unwrap_or_else(|| elemen::bawaan(m, &self.sg_kol, self.utama(m)))
+    }
+    /// `lyGradeAttr`: atribut kadar untuk tonase dig block
+    pub fn utama<'a>(&self, m: &'a Model) -> &'a str {
+        let ada = |a: &str| m.num.get_key_value(a).map(|x| x.0);
+        let pilihan = self.lain.get("lay").and_then(|l| l["gAttr"].as_str()).and_then(ada);
+        pilihan.or_else(|| ada(&self.attr)).or_else(|| au(m)).or(m.num.keys().next()).map_or("", String::as_str)
+    }
+    /// `bxStatPrim`: atribut kadar untuk ringkasan per kelas
+    pub fn utama_stat(&self, m: &Model) -> String {
+        if !m.kat.contains_key(&self.attr) { self.attr.clone() } else { m.num.get_key_value(&self.f_attr).map(|x| x.0).or_else(|| au(m)).cloned().unwrap_or_default() }
+    }
+    /// SG tiap blok (`bxSGv`)
+    pub fn sg_blok<'a>(&self, m: &'a Model) -> impl Fn(usize) -> f64 + use<'a> {
+        let (a, kosong, tetap) = (m.num.get(&self.sg_kol), self.sg_kosong(m), self.sg);
+        move |i| match a {
+            Some(a) => Some(a[i] as f64).filter(|s| s.is_finite() && *s > 0.0).unwrap_or(kosong),
+            None => tetap,
+        }
+    }
+    /// `bxPass`: lolos cut-off dan kategorinya tampil
+    pub fn lolos<'a>(&self, m: &'a Model) -> impl Fn(usize) -> bool + use<'a> {
+        let ambang = js::number(&self.f_nilai);
+        let saring = m.num.get(&self.f_attr).filter(|_| !self.f_nilai.is_empty() && self.f_op != "none");
+        let (lt, ge) = (self.f_op == "lt", self.f_op == "ge");
+        let kat = m.kat.get(&self.attr).map(|c| (c, c.kamus.iter().map(|d| self.kategori_tampil(d)).collect::<Vec<bool>>()));
+        move |i| {
+            let v = saring.map(|a| a[i] as f64);
+            !v.is_some_and(|v| !v.is_finite() || (ge && !(v >= ambang)) || (lt && !(v < ambang))) && kat.as_ref().is_none_or(|(c, t)| t.get(c.kode[i] as usize).copied().unwrap_or(false))
+        }
+    }
+    /// Setelan yang tidak dimiliki modul ini (`lay`, `rules`, `af`, …)
+    pub fn lain(&self) -> &Map<String, Value> {
+        &self.lain
+    }
+    pub fn lain_mut(&mut self) -> &mut Map<String, Value> {
+        &mut self.lain
     }
     pub fn setel_centang(&mut self, m: &Model, l: Vec<String>) {
         self.lain.insert("rptEl".into(), json!(l));
@@ -333,7 +366,7 @@ impl IndeksZ {
         }
         Some(IndeksZ { z0, awal, urut, maks })
     }
-    fn calon(&self, lo: f64, hi: f64) -> Vec<u32> {
+    pub fn calon(&self, lo: f64, hi: f64) -> Vec<u32> {
         let nb = self.awal.len() as f64 - 1.0;
         let b0 = (((lo - self.maks - self.z0) / Q).floor() - 1.0).max(0.0);
         let b1 = (((hi - self.z0) / Q).floor() + 1.0).min(nb - 1.0);
@@ -438,19 +471,15 @@ pub struct Statistik {
 
 /// `bxStats`: volume, tonase, dan kadar tiap elemen laporan per kelas
 pub fn statistik(m: &Model, u: &Atur, p: &Pilihan) -> Statistik {
-    let utama = if !m.kat.contains_key(&u.attr) { u.attr.clone() } else { m.num.get_key_value(&u.f_attr).map(|x| x.0).or_else(|| au(m)).cloned().unwrap_or_default() };
+    let utama = u.utama_stat(m);
     let elemen = elemen::daftar(m, &u.sg_kol, &utama, &u.centang(m));
     let kadar: Vec<&Vec<f32>> = elemen.iter().map(|e| &m.num[e]).collect();
-    let sg = m.num.get(&u.sg_kol);
-    let kosong = u.sg_kosong(m);
+    let sg = u.sg_blok(m);
     let mut b = vec![Baris { el: vec![[0.0; 2]; elemen.len()], ..Default::default() }; u.n_kelas(m)];
     for (&i, &k) in p.idx.iter().zip(&p.kelas) {
         let i = i as usize;
         let v = m.volume(i);
-        let t = v * match sg {
-            Some(a) => Some(a[i] as f64).filter(|s| s.is_finite() && *s > 0.0).unwrap_or(kosong),
-            None => u.sg,
-        };
+        let t = v * sg(i);
         let r = &mut b[k as usize];
         r.n += 1;
         r.vol += v;
@@ -465,6 +494,10 @@ pub fn statistik(m: &Model, u: &Atur, p: &Pilihan) -> Statistik {
     }
     b.iter_mut().enumerate().for_each(|(k, r)| r.kelas = k);
     b.retain(|r| r.n > 0);
+    jumlah(elemen, b)
+}
+/// Total ringkasan kelas.
+pub fn jumlah(elemen: Vec<String>, b: Vec<Baris>) -> Statistik {
     // total dijumlah dari kadar kelas × tonnya, seperti `elAgg`
     let mut t = Baris { el: vec![[0.0; 2]; elemen.len()], ..Default::default() };
     for r in &b {
