@@ -299,3 +299,14 @@ desain terpandu dan ramp luar poligon; batas yang dibuka dari berkas project tid
 - Sengaja berbeda: kelas otomatis unsur mengikuti blok desain yang sedang tampil sampai pengguna mengubahnya (HTML membekukan hasil pertama).
 - Belum: kelas / filter unsur untuk blok tambang (strip) dari a84 → tahap 13.
 - Kait uji: `PITSTUDIO_BM3D=1` bersama `PITSTUDIO_IMPOR="bm:…"`.
+
+### 14e. Lapisan jadwal (a78), legenda (a75), geoteknik per RL (a62 + a4)
+
+- `ps-app/src/lapis_ui.rs`: label blok, Block model 3D, *Hanya permukaan* (panel Lapisan + bilah alat), keburaman blok 0–100 % (warna +
+  kerangka). Legenda bisa diseret, diperkecil jadi strip; semuanya diingat di `PitStudio_lapis.json`.
+- **Perbaikan bug native:** mematikan *Blok tambang · warna* dulu ikut menyembunyikan topografi, permukaan pit, dan permukaan jadwal; kini
+  hanya blok. Blok tersembunyi juga tidak lagi bisa terpilih lewat klik.
+- Geoteknik: tabel *Per rentang RL* (a4 `OVR` tanpa bench) dan lebar berm Standar / Catch sendiri. Lebar itu disimpan di project (kunci
+  native `gbh`); di HTML tersimpan per komputer (`psGeoBench`), jadi project yang sama di HTML memakai lebar komputer itu.
+  Uji: `geotek_paritas::lebar_standar_catch_sendiri`.
+- Kait uji: `PITSTUDIO_SOLO=1`.

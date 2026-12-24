@@ -287,6 +287,11 @@ impl<'a> Mesin<'a> {
             let v = self.k.num("pB");
             if v == 0.0 || v.is_nan() { 4.0 } else { v }
         };
+        match (o.bt.as_str(), self.k.gbh) {
+            ("std", Some(g)) => return g[0],
+            ("catch", Some(g)) => return g[1],
+            _ => {}
+        }
         match o.bt.as_str() {
             "std" => b,
             "catch" => jmax(b * 2.0, 8.0),

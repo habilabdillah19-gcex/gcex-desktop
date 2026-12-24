@@ -39,3 +39,28 @@ fn geotek_per_bench_sama_dengan_html() {
     }
     assert!(beda.is_empty(), "{}", beda.join("\n"));
 }
+
+/// lebar Standar / Catch sendiri (`gbh`) = baris yang sama dengan `Berm m` diisi lebar itu
+#[test]
+fn lebar_standar_catch_sendiri() {
+    let mut pj = umum::json("proyek/k.pit.json");
+    pj["rOn"] = false.into();
+    let baris = |bs: Option<f64>, bc: Option<f64>| {
+        let mut a = serde_json::json!([{"z0": 260.0, "z1": 265.0, "bench": true, "bt": "std", "zn": ""}, {"z0": 280.0, "z1": 285.0, "bench": true, "bt": "catch", "zn": ""}]);
+        for (i, v) in [bs, bc].into_iter().enumerate() {
+            if let Some(v) = v {
+                a[i]["_B"] = v.into();
+            }
+        }
+        a
+    };
+    let vol = |pj: &serde_json::Value| ps_core::pit_final::buat(pj).unwrap().vol.tot;
+    pj["ovr"] = baris(None, None);
+    let bawaan = vol(&pj);
+    pj["gbh"] = serde_json::json!([6.0, 12.0]);
+    let sendiri = vol(&pj);
+    pj.as_object_mut().unwrap().remove("gbh");
+    pj["ovr"] = baris(Some(6.0), Some(12.0));
+    assert_eq!(sendiri, vol(&pj));
+    assert!(sendiri > bawaan, "{sendiri} {bawaan}");
+}

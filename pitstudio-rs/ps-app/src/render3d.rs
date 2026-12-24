@@ -26,6 +26,11 @@ struct VO { @builtin(position) p: vec4<f32>, @location(0) c: vec3<f32>, @locatio
   if (dot(u.potong.xyz, u.potong.xyz) > 0.0 && dot(u.potong.xyz, i.w) + u.potong.w < 0.0) { discard; }
   return vec4<f32>(i.c, 1.0);
 }
+// blok tambang transparan (penggeser Lapisan): keburaman = u.blok.z
+@fragment fn fs_a(i: VO) -> @location(0) vec4<f32> {
+  if (dot(u.potong.xyz, u.potong.xyz) > 0.0 && dot(u.potong.xyz, i.w) + u.potong.w < 0.0) { discard; }
+  return vec4<f32>(i.c, u.blok.z);
+}
 @vertex fn vs_garis(@location(0) pos: vec3<f32>) -> VO {
   var o: VO;
   o.p = u.mvp * vec4<f32>(pos, 1.0);
@@ -108,6 +113,8 @@ struct FotoGpu {
 /// Sumber daya GPU yang disimpan di `callback_resources` egui.
 pub struct Gpu {
     pipa: wgpu::RenderPipeline,
+    pipa_a: wgpu::RenderPipeline,
+    pipa_garis_a: wgpu::RenderPipeline,
     pipa_garis: wgpu::RenderPipeline,
     /// Garis berwarna lapisan impor (topografi, desain, batas block model).
     pipa_gw: wgpu::RenderPipeline,
@@ -150,7 +157,7 @@ pub fn pasang(rs: &egui_wgpu::RenderState) {
     let atr = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x3];
     let atr_g = wgpu::vertex_attr_array![0 => Float32x3];
     let atr_gw = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3];
-    let buat = |vs: &str, stride: u64, atr: &[wgpu::VertexAttribute], topo: wgpu::PrimitiveTopology| {
+    let buat = |vs: &str, stride: u64, atr: &[wgpu::VertexAttribute], topo: wgpu::PrimitiveTopology, padat: bool| {
         dev.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("blok"),
             layout: Some(&pl),
@@ -163,7 +170,7 @@ pub fn pasang(rs: &egui_wgpu::RenderState) {
             primitive: wgpu::PrimitiveState { topology: topo, cull_mode: None, ..Default::default() },
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: DEPTH,
-                depth_write_enabled: Some(true),
+                depth_write_enabled: Some(padat),
                 depth_compare: Some(wgpu::CompareFunction::Less),
                 stencil: Default::default(),
                 bias: Default::default(),
@@ -171,17 +178,23 @@ pub fn pasang(rs: &egui_wgpu::RenderState) {
             multisample: wgpu::MultisampleState { count: MSAA, ..Default::default() },
             fragment: Some(wgpu::FragmentState {
                 module: &sm,
-                entry_point: Some("fs"),
+                entry_point: Some(if padat { "fs" } else { "fs_a" }),
                 compilation_options: Default::default(),
-                targets: &[Some(rs.target_format.into())],
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: rs.target_format,
+                    blend: (!padat).then_some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
             }),
             multiview_mask: None,
             cache: None,
         })
     };
-    let pipa = buat("vs", 36, &atr, wgpu::PrimitiveTopology::TriangleList);
-    let pipa_garis = buat("vs_garis", 12, &atr_g, wgpu::PrimitiveTopology::LineList);
-    let pipa_gw = buat("vs_gw", 24, &atr_gw, wgpu::PrimitiveTopology::LineList);
+    let pipa = buat("vs", 36, &atr, wgpu::PrimitiveTopology::TriangleList, true);
+    let pipa_a = buat("vs", 36, &atr, wgpu::PrimitiveTopology::TriangleList, false);
+    let pipa_garis_a = buat("vs_garis", 12, &atr_g, wgpu::PrimitiveTopology::LineList, false);
+    let pipa_garis = buat("vs_garis", 12, &atr_g, wgpu::PrimitiveTopology::LineList, true);
+    let pipa_gw = buat("vs_gw", 24, &atr_gw, wgpu::PrimitiveTopology::LineList, true);
     let bgl_foto = dev.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("ortofoto"),
         entries: &[
@@ -276,6 +289,8 @@ pub fn pasang(rs: &egui_wgpu::RenderState) {
     });
     rs.renderer.write().callback_resources.insert(Gpu {
         pipa,
+        pipa_a,
+        pipa_garis_a,
         pipa_garis,
         pipa_gw,
         gwbuf: None,
@@ -334,6 +349,9 @@ pub struct Gambar {
     pub versi: u64,
     /// Vertex terjalin: pos(3) nrm(3) col(3) — hanya diunggah bila `versi` berubah.
     pub verts: Arc<Vec<f32>>,
+    /// vertex sebelum ini = permukaan & lainnya (selalu padat); sesudahnya = blok tambang (memakai `blok_op`)
+    pub n_padat: u32,
+    pub blok_op: f32,
     /// Garis batas blok: pasangan titik pos(3).
     pub garis: Arc<Vec<f32>>,
     /// Segitiga dinamis (model loader & hauler), format sama dengan `verts`; diunggah setiap frame.
@@ -451,6 +469,7 @@ impl egui_wgpu::CallbackTrait for Gambar {
         }
         let mut u = [0f32; 28];
         u[24..26].copy_from_slice(&self.kotak_atur);
+        u[26] = self.blok_op;
         u[20..24].copy_from_slice(&self.potong);
         u[..16].copy_from_slice(&self.mvp.to_cols_array());
         u[16..19].copy_from_slice(&ps_core::topowarna::CAHAYA);
@@ -483,7 +502,8 @@ impl egui_wgpu::CallbackTrait for Gambar {
         let Some(vb) = &g.vbuf else { return kotak(rp, false) };
         rp.set_pipeline(&g.pipa);
         rp.set_vertex_buffer(0, vb.slice(..));
-        rp.draw(0..g.n_vert, 0..1);
+        let padat = self.blok_op >= 1.0;
+        rp.draw(0..if padat { g.n_vert } else { self.n_padat.min(g.n_vert) }, 0..1);
         if g.n_din > 0
             && let Some(db) = &g.dbuf
         {
@@ -498,8 +518,13 @@ impl egui_wgpu::CallbackTrait for Gambar {
                 rp.draw(0..f.n, 0..1);
             }
         }
-        if let Some(gb) = &g.gbuf {
-            rp.set_pipeline(&g.pipa_garis);
+        if !padat && self.blok_op > 0.0 && self.n_padat < g.n_vert {
+            rp.set_pipeline(&g.pipa_a);
+            rp.set_vertex_buffer(0, vb.slice(..));
+            rp.draw(self.n_padat..g.n_vert, 0..1);
+        }
+        if let Some(gb) = g.gbuf.as_ref().filter(|_| self.blok_op > 0.0) {
+            rp.set_pipeline(if padat { &g.pipa_garis } else { &g.pipa_garis_a });
             rp.set_vertex_buffer(0, gb.slice(..));
             rp.draw(0..g.n_garis, 0..1);
         }

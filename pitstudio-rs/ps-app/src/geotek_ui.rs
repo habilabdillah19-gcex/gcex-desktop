@@ -23,6 +23,12 @@ fn berm_umum(pj: &Value) -> f64 {
 /// `gbB`: lebar berm menurut tipe (Standar = berm umum, Catch = maks(2 × berm umum, 8 m), Tanpa = 0).
 pub(super) fn gb_b(pj: &Value, bt: &str) -> f64 {
     let b = berm_umum(pj);
+    let g = pj["gbh"].as_array().map(|a| [num(a.first()), num(a.get(1))]);
+    match (bt, g) {
+        ("std", Some(g)) => return g[0],
+        ("catch", Some(g)) => return g[1],
+        _ => {}
+    }
     match bt {
         "std" => b,
         "catch" => (b * 2.0).max(8.0),
@@ -93,7 +99,7 @@ fn rapikan(pj: &Value, r: &mut Map<String, Value>) {
 pub struct GtUi {
     pub buka: bool,
     /// teks isian yang sedang diketik: (indeks ovr, kolom) → teks
-    ketik: Vec<((usize, &'static str), String)>,
+    ketik: Ketik,
 }
 
 impl App {
@@ -113,6 +119,8 @@ impl App {
         let mut buka = true;
         let (mut isi, mut kosong) = (false, false);
         let mut ubah: Vec<(usize, &'static str, Value)> = Vec::new();
+        let mut gbh = None;
+        let (mut tambah, mut hapus) = (false, None);
         let Some(pj) = self.pit.clone() else {
             self.gt.buka = false;
             return;
@@ -145,10 +153,41 @@ impl App {
                 });
                 Frame::new().inner_margin(Margin::symmetric(10, 8)).show(ui, |ui| {
                     ui.small(RichText::new(t("Satu baris = satu bench (RL lantai → RL crest). Kosong = ikut zona poligon / umum. Zona = pakai nilai zona geoteknik untuk seluruh bench tanpa poligon.")).color(redup()));
-                    ui.small(RichText::new(tr!("Berm Standar = berm umum ({} m) · Catch = {} m", angka(gb_b(&pj, "std"), 1), angka(gb_b(&pj, "catch"), 1))).color(redup()));
+                    ui.horizontal(|ui| {
+                        let mut g = [gb_b(&pj, "std"), gb_b(&pj, "catch")];
+                        let mut u = false;
+                        for (k, nm) in [t("Berm Standar"), t("Catch")].into_iter().enumerate() {
+                            ui.label(nm);
+                            u |= ui.add(egui::DragValue::new(&mut g[k]).speed(0.1).range(0.0..=100.0).max_decimals(2).suffix(" m")).changed();
+                        }
+                        if u {
+                            gbh = Some(json!(g));
+                        }
+                        if ui.add_enabled(pj["gbh"].is_array(), egui::Button::new(t("Bawaan")).small()).on_hover_text(t("Standar = berm umum, Catch = 2 × berm umum (minimal 8 m)")).clicked() {
+                            gbh = Some(Value::Null);
+                        }
+                    });
                     ui.horizontal(|ui| {
                         isi = ui.button(format!("↻ {}", t("Isi daftar bench"))).clicked();
                         kosong = ui.add_enabled(!baris.is_empty(), egui::Button::new(t("Kosongkan"))).on_hover_text(t("Hapus semua baris per bench")).clicked();
+                    });
+                    egui::CollapsingHeader::new(tr!("Per rentang RL ({})", ovr.len() - baris.len())).id_salt("gt_rtg").default_open(ovr.len() > baris.len()).show(ui, |ui| {
+                        egui::Grid::new("gt_rentang").num_columns(6).spacing([8.0, 3.0]).show(ui, |ui| {
+                            for h in [t("RL dari"), t("sampai"), t("Muka °"), t("Berm m"), t("tiap N bench"), ""] {
+                                ui.label(RichText::new(h).strong().small());
+                            }
+                            ui.end_row();
+                            for i in (0..ovr.len()).filter(|i| !baris.contains(i)) {
+                                for kol in ["z0", "z1", "A", "B", "N"] {
+                                    gt_isian(ui, &mut self.gt.ketik, &mut ubah, (i, kol), num(ovr[i].get(kol)));
+                                }
+                                if ui.small_button("✕").on_hover_text(t("Hapus")).clicked() {
+                                    hapus = Some(i);
+                                }
+                                ui.end_row();
+                            }
+                        });
+                        tambah = ui.button(t("+ rentang RL")).clicked();
                     });
                     if baris.is_empty() {
                         ui.label(RichText::new(t("Belum ada daftar bench. Klik Isi daftar bench (dari lantai desain sampai puncak topografi).")).color(redup()));
@@ -245,6 +284,32 @@ impl App {
                 None => self.pesan = t("Butuh lantai desain (bentuk awal / pit) dan topografi untuk membuat daftar bench.").into(),
             }
         }
+        if let (Some(g), Some(pj)) = (gbh, self.pit.as_mut()) {
+            if g.is_null() {
+                pj.as_object_mut().map(|o| o.remove("gbh"));
+            } else {
+                pj["gbh"] = g;
+            }
+            // `B` baris bench = lebar menurut tipe (ikut tersimpan seperti HTML)
+            let salin = pj.clone();
+            pj["ovr"].as_array_mut().into_iter().flatten().filter(|r| r["bench"].as_bool() == Some(true)).filter_map(Value::as_object_mut).for_each(|r| rapikan(&salin, r));
+        }
+        if tambah && let Some(pj) = self.pit.as_mut() {
+            // sama seperti HTML: mulai dari lantai desain, 30 m, muka 55°
+            let z = num(pj["base"].get("z"));
+            let mut r = json!({"A": 55});
+            if z.is_finite() {
+                (r["z0"], r["z1"]) = (json!(z), json!(z + 30.0));
+            }
+            match pj["ovr"].as_array_mut() {
+                Some(a) => a.push(r),
+                None => pj["ovr"] = json!([r]),
+            }
+        }
+        if let (Some(i), Some(a)) = (hapus, self.pit.as_mut().and_then(|p| p["ovr"].as_array_mut())) {
+            a.remove(i);
+            self.gt.ketik.clear();
+        }
         if kosong && let Some(pj) = self.pit.as_mut() {
             let o: Vec<Value> = pj["ovr"].as_array().cloned().unwrap_or_default().into_iter().filter(|r| r["bench"].as_bool() != Some(true)).collect();
             pj["ovr"] = Value::Array(o);
@@ -258,10 +323,30 @@ impl App {
                     } else {
                         r.insert(k.into(), v);
                     }
-                    rapikan(&salin, r);
+                    if r.get("bench").and_then(Value::as_bool) == Some(true) {
+                        rapikan(&salin, r);
+                    }
                 }
             }
         }
+    }
+}
+
+type Ketik = Vec<((usize, &'static str), String)>;
+/// satu sel angka tabel rentang RL (kosong = kunci dihapus)
+fn gt_isian(ui: &mut egui::Ui, ketik: &mut Ketik, ubah: &mut Vec<(usize, &'static str, Value)>, k: (usize, &'static str), v: f64) {
+    let slot = ketik.iter().position(|q| q.0 == k);
+    let mut s = slot.map_or_else(|| if v.is_finite() { v.to_string() } else { String::new() }, |j| ketik[j].1.clone());
+    let r = ui.push_id(k, |ui| ui.add(egui::TextEdit::singleline(&mut s).desired_width(52.0))).inner;
+    if r.changed() {
+        match slot {
+            Some(j) => ketik[j].1 = s.clone(),
+            None => ketik.push((k, s.clone())),
+        }
+    }
+    if r.lost_focus() && slot.is_some() {
+        ubah.push((k.0, k.1, s.trim().replace(',', ".").parse::<f64>().ok().filter(|x| x.is_finite()).map_or(Value::Null, |x| json!(x))));
+        ketik.retain(|q| q.0 != k);
     }
 }
 

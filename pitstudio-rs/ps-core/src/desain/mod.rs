@@ -130,6 +130,8 @@ pub struct Konteks {
     /// arah jalan dibalik (`RFLIP` = −1, hasil Rancang Otomatis; hanya mode Batas topo; kunci native `rFlip`)
     pub balik: bool,
     pub ovr: Vec<Ovr>,
+    /// lebar berm tipe Standar / Catch yang diisi sendiri (kunci native `gbh: [m, m]`; di HTML tersimpan per komputer)
+    pub gbh: Option<[f64; 2]>,
     pub sect: Vec<Sektor>,
     pub corner: Sudut,
     /// sudut (`CORNER`) saat cache `topoMask` (TMK) & `topoAbove` (BASE._ta) pertama dihitung di sesi HTML;
@@ -380,6 +382,7 @@ impl Konteks {
                     .collect()
             })
             .unwrap_or_default();
+        let gbh = pj["gbh"].as_array().map(|a| [ang(a.first()), ang(a.get(1))]).filter(|g| g.iter().all(|v| *v >= 0.0));
         let sect = pj["sect"]
             .as_array()
             .map(|a| {
@@ -449,7 +452,7 @@ impl Konteks {
         };
         // tanpa batas pit final Staging sama dengan desain baru (finClamp → null)
         let stage = crate::proyek_pit::staging_aktif(pj) && !fin_l.is_empty();
-        Ok(Konteks { o: isi.o, isian, ron, rpat, lipatan: truthy(pj.get("rFold")), ujung_bulat: pj.get("vrnd") != Some(&Value::Bool(false)), rdir, balik: truthy(pj.get("rFlip")), ovr, sect, corner, sudut_cache: corner, base, topo, fin_l, snap, snap_teks, stg, stage, sfroad: pj.get("sfroad") != Some(&Value::Bool(false)), ter: None, lnk: None, ws: Vec::new(), kotak: false })
+        Ok(Konteks { o: isi.o, isian, ron, rpat, lipatan: truthy(pj.get("rFold")), ujung_bulat: pj.get("vrnd") != Some(&Value::Bool(false)), rdir, balik: truthy(pj.get("rFlip")), ovr, gbh, sect, corner, sudut_cache: corner, base, topo, fin_l, snap, snap_teks, stg, stage, sfroad: pj.get("sfroad") != Some(&Value::Bool(false)), ter: None, lnk: None, ws: Vec::new(), kotak: false })
     }
 
     /// Konteks mode Staging (`MODE = "stage"`, modeLoad): bentuk awal = `pj.stg.base`, isian RL atas = `pj.stg.zmax`;

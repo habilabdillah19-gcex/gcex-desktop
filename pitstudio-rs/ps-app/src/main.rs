@@ -16,6 +16,7 @@ mod pit_ui;
 mod pitshell_ui;
 mod catchment_ui;
 mod cetak;
+mod lapis_ui;
 mod layout_ui;
 mod warna_ui;
 mod geotek_ui;
@@ -269,6 +270,10 @@ struct App {
     pilih: Pilih,
     lapis_warna: bool,
     lapis_garis: bool,
+    /// a78 + a75: label & keburaman blok, Hanya permukaan, letak legenda (diingat di samping .exe)
+    lx: lapis_ui::LapisUi,
+    /// vertex permukaan dalam `verts`; sisanya blok tambang
+    n_padat: u32,
     /// label RL crest / lantai / simpang jalan di 3D
     lapis_label: bool,
     ada_hasil: bool,
@@ -396,6 +401,8 @@ impl App {
             wr: warna_ui::Warna::muat(),
             ly: Default::default(),
             lapis_garis: true,
+            lx: lapis_ui::LapisUi::muat(),
+            n_padat: 0,
             lapis_label: true,
             ada_hasil: false,
             rect_3d: egui::Rect::NOTHING,
@@ -1106,19 +1113,32 @@ impl App {
         self.mesh = mesh;
         self.foto = Arc::new(self.or_mesh());
         let mut v = Vec::with_capacity(self.mesh.pos.len() * 9);
-        if self.lapis_warna {
+        // permukaan (topografi, pit, jadwal) selalu padat di depan; blok tambang di belakang mengikuti lapisan & keburamannya
+        let nb = self.proyek.blok.len() as u32;
+        self.n_padat = 0;
+        for blok in [false, true] {
+            if blok && !self.blok_tampil() {
+                break;
+            }
             for (i, p) in self.mesh.pos.iter().enumerate() {
+                let k = self.mesh.tri_blok[i / 3];
+                if (k < nb) != blok {
+                    continue;
+                }
                 let mut c = self.mesh.col[i];
-                if Some(self.mesh.tri_blok[i / 3]) == self.terpilih {
+                if Some(k) == self.terpilih {
                     c = [1.0, 0.83, 0.23];
                 }
                 v.extend_from_slice(p);
                 v.extend_from_slice(&self.mesh.nrm[i]);
                 v.extend_from_slice(&c);
             }
+            if !blok {
+                self.n_padat = (v.len() / 9) as u32;
+            }
         }
         self.verts = Arc::new(v);
-        self.garis = Arc::new(if self.lapis_garis { self.mesh.garis.iter().flatten().copied().collect() } else { Vec::new() });
+        self.garis = Arc::new(if self.lapis_garis && !self.lx.solo { self.mesh.garis.iter().flatten().copied().collect() } else { Vec::new() });
         let mut gw = impor::vertex_garis(&self.lapisan, self.proyek.pusat(), &self.wr.topo);
         if jalur {
             // kontur lama tidak melayang di atas galian; string pit tidak menutupi permukaannya
@@ -1450,7 +1470,7 @@ impl App {
                 self.pilih = Pilih::PitFinal;
                 self.buat_pit();
             }
-            ui.add_enabled(false, egui::Button::selectable(false, t("☐ Permukaan"))).on_disabled_hover_text(t("Menyusul di versi native."));
+            self.tombol_solo(ui, t("☐ Permukaan"));
             if ui.add(egui::Button::selectable(self.legenda, t("☰ Legenda"))).clicked() {
                 self.legenda = !self.legenda;
             }
@@ -1472,7 +1492,7 @@ impl App {
 
     fn panel_kiri(&mut self, ui: &mut egui::Ui) {
         let n_jenis = [impor::Jenis::Desain, impor::Jenis::Bm].iter().filter(|j| self.lapisan.iter().any(|l| l.jenis == **j)).count();
-        let tinggi_lapis = 150.0 + 24.0 * n_jenis as f32;
+        let tinggi_lapis = 150.0 + 24.0 * (n_jenis as f32 + self.lx_baris());
         ui.horizontal(|ui| {
             ui.add_space(8.0);
             ui.label(judul_seksi("Project tree"));
@@ -1579,6 +1599,7 @@ impl App {
                 }
             }
             self.or_lapisan(ui);
+            ubah |= self.lx_lapisan(ui);
             ui.separator();
             ui.horizontal(|ui| {
                 ui.add_space(8.0);
@@ -2178,7 +2199,7 @@ impl App {
                     self.say_klik_3d([q.x as f64 + o[0], q.y as f64 + o[1]]);
                 }
             } else {
-                self.terpilih = hit.map(|x| x.0).filter(|&i| i < ps_core::TOPO);
+                self.terpilih = hit.map(|x| x.0).filter(|&i| i < ps_core::TOPO && self.blok_tampil());
                 if let Some(i) = self.terpilih {
                     self.bt_klik(i as usize, ui.input(|i| i.modifiers.shift));
                 }
@@ -2202,13 +2223,15 @@ impl App {
                 mvp: vp,
                 versi: self.versi,
                 verts: self.verts.clone(),
+                n_padat: self.n_padat,
+                blok_op: self.lx.p.op,
                 garis: self.garis.clone(),
                 dinamis: self.din.clone(),
                 garis_warna: self.garis_warna.clone(),
                 potong: self.potong_3d(),
                 kotak: self.b3.inst.clone(),
                 versi_kotak: self.b3.versi,
-                kotak_atur: self.b3.gpu(),
+                kotak_atur: self.b3.gpu(self.lx.solo),
                 foto: self.foto.clone(),
                 foto_op: self.or_op(),
             },
@@ -2340,20 +2363,36 @@ impl App {
         if !self.legenda || self.rect_3d == egui::Rect::NOTHING || (self.proyek.blok.is_empty() && !(self.b3.on && !self.b3.inst.is_empty())) {
             return;
         }
-        let pos = self.rect_3d.right_bottom() - Vec2::new(8.0, 8.0);
-        egui::Area::new(egui::Id::unique("legenda")).pivot(egui::Align2::RIGHT_BOTTOM).fixed_pos(pos).order(egui::Order::Foreground).show(ctx, |ui| {
+        let area = egui::Area::new(egui::Id::unique("legenda")).order(egui::Order::Foreground);
+        // letak hasil seret diingat relatif terhadap sudut kiri atas 3D; bawaan pojok kanan bawah
+        let area = match self.lx.p.lg {
+            Some(p) => area.fixed_pos(self.rect_3d.min + Vec2::from(p)),
+            None => area.pivot(egui::Align2::RIGHT_BOTTOM).fixed_pos(self.rect_3d.right_bottom() - Vec2::new(8.0, 8.0)),
+        };
+        let r = area.constrain_to(self.rect_3d).show(ctx, |ui| {
             Frame::new().fill(kotak()).stroke(Stroke::new(1.0, garis())).corner_radius(3).show(ui, |ui| {
-                ui.set_width(212.0);
-                Frame::new().fill(toolbar()).inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
+                ui.set_width(if self.lx.p.lg_min { 130.0 } else { 212.0 });
+                let kepala = Frame::new().fill(toolbar()).inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.label(judul_seksi(t("Legenda")));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.add(egui::Button::new("×").frame(false)).clicked() {
+                            if ui.add(egui::Button::new("×").frame(false)).on_hover_text(t("Tutup (tampilkan lagi: tombol Legenda di bilah alat)")).clicked() {
                                 self.legenda = false;
+                            }
+                            let (s, tip) = if self.lx.p.lg_min { ("▢", t("Buka legenda")) } else { ("–", t("Perkecil jadi strip")) };
+                            if ui.add(egui::Button::new(s).frame(false)).on_hover_text(tip).clicked() {
+                                self.lx.p.lg_min = !self.lx.p.lg_min;
+                                self.lx.simpan();
                             }
                         });
                     });
                 });
+                let mut judul = kepala.response.rect;
+                judul.max.x -= 50.0;
+                let seret = ui.interact(judul, ui.id().with("seret"), egui::Sense::drag()).on_hover_cursor(egui::CursorIcon::Move);
+                if self.lx.p.lg_min {
+                    return seret;
+                }
                 Frame::new().inner_margin(Margin::symmetric(8, 6)).show(ui, |ui| {
                     let kotak = |ui: &mut egui::Ui, c: [f32; 3], t: &str| {
                         ui.horizontal(|ui| {
@@ -2396,8 +2435,18 @@ impl App {
                         }
                     }
                 });
-            });
+                seret
+            })
+            .inner
         });
+        let seret = r.inner;
+        if seret.dragged() {
+            let p = r.response.rect.min - self.rect_3d.min + seret.drag_delta();
+            self.lx.p.lg = Some(p.into());
+        }
+        if seret.drag_stopped() {
+            self.lx.simpan();
+        }
     }
 
     // ------------------------------------------------------------ Pit Schedule (popup 4 langkah)

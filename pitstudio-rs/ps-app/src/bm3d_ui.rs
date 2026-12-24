@@ -48,8 +48,8 @@ impl B3Ui {
         }
     }
     /// skala kotak (celah) dan keburaman untuk GPU
-    pub fn gpu(&self) -> [f32; 2] {
-        [1.0 - self.p.atur.celah.clamp(0.0, 0.4), if self.on { self.p.atur.op } else { 0.0 }]
+    pub fn gpu(&self, solo: bool) -> [f32; 2] {
+        [1.0 - self.p.atur.celah.clamp(0.0, 0.4), if self.on && !solo { self.p.atur.op } else { 0.0 }]
     }
 }
 fn warna32(c: u32) -> Color32 {
@@ -205,7 +205,7 @@ impl App {
     /// kursor di atas blok = isi blok
     pub(super) fn b3_kursor(&self, resp: &egui::Response, rect: egui::Rect, vp: Mat4) {
         let b = &self.b3;
-        let (Some(s), Some(m)) = (b.siap.as_ref().filter(|_| b.on && !b.h.blok.is_empty()), resp.hover_pos()) else { return };
+        let (Some(s), Some(m)) = (b.siap.as_ref().filter(|_| b.on && !self.lx.solo && !b.h.blok.is_empty()), resp.hover_pos()) else { return };
         if resp.dragged() || resp.ctx.input(|i| i.pointer.any_down()) || self.dig.aktif.is_some() {
             return;
         }
@@ -254,9 +254,8 @@ impl App {
             });
         } else {
             let tutup = |c: i32| o.tutup.get(&o.ka).is_some_and(|t| t.contains(&c));
-            for (i, k) in b.kls[&o.ka].iter().enumerate().filter(|(i, _)| !tutup(*i as i32)) {
+            for (_, k) in b.kls[&o.ka].iter().enumerate().filter(|(i, _)| !tutup(*i as i32)) {
                 sw(ui, k.c, format!("{} · {} {}", k.m, o.ka, rentang(k)));
-                let _ = i;
             }
             if !tutup(-1) {
                 sw(ui, b3::WASTE, if o.ka == utama { "Waste".into() } else { format!("{} {}", o.ka, t("di bawah kelas")) });

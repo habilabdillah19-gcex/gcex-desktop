@@ -346,7 +346,7 @@ impl App {
                 .collect();
             p.add(egui::Shape::closed_line(l, Stroke::new(2.0, Color32::from_rgb(0x7b, 0x2f, 0xbf))));
         }
-        let Some(j) = self.jadwal.as_ref().filter(|_| self.langkah >= 3 && !self.jl.aktif) else { return };
+        let Some(j) = self.jadwal.as_ref().filter(|_| self.langkah >= 3 && !self.jl.aktif && self.lx.p.label && !self.lx.solo) else { return };
         let k = &self.bt.klik;
         let antre = self.bt.dari_pit && self.bt.a.manual && self.langkah == 3;
         let label = k.antrean.iter().enumerate().skip(if antre { k.n_antrean } else { usize::MAX }).map(|(n, key)| (key, format!("#{}", n + 1), Color32::from_rgb(0xb3, 0x5c, 0x00)));

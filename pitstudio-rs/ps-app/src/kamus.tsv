@@ -1635,3 +1635,17 @@ Batas bawah ≤ nilai < batas atas. Batas atas kosong = tanpa batas.	Lower limit
 Otomatis (kuantil)	Automatic (quantiles)	Automático (cuantiles)	Otomatis (kuantil)
 Ganti dengan kelas kuantil P50 / P75 / P90 dari blok yang dimuat	Replace with P50 / P75 / P90 quantile classes from the loaded blocks	Reemplazar con clases por cuantiles P50 / P75 / P90 de los bloques cargados	Ganti ku kelas kuantil P50 / P75 / P90 tina blok nu dimuat
 Warna	Color	Color	Warna
+Tutup (tampilkan lagi: tombol Legenda di bilah alat)	Close (show again: Legend button on the toolbar)	Cerrar (mostrar de nuevo: botón Leyenda de la barra)	Tutup (témbongkeun deui: tombol Legenda dina bilah alat)
+Buka legenda	Open legend	Abrir leyenda	Buka legenda
+Perkecil jadi strip	Collapse to a strip	Reducir a una tira	Leutikan jadi strip
+Hanya permukaan: sembunyikan / tampilkan semua kerangka blok, jalur & batas (rincian per lapisan ada di panel Lapisan)	Surface only: hide / show all block frames, paths & limits (per-layer details in the Layers panel)	Solo superficie: ocultar / mostrar todos los marcos de bloques, rutas y límites (detalle por capa en el panel Capas)	Ngan permukaan: sumputkeun / témbongkeun kabéh rangka blok, jalur & wates (rincian per lapisan aya di panel Lapisan)
+Belum ada blok tambang atau Block model 3D.	No mining blocks or Block model 3D yet.	Aún no hay bloques de minado ni modelo de bloques 3D.	Can aya blok tambang atawa Block model 3D.
+Blok tambang · label	Mining blocks · labels	Bloques de minado · etiquetas	Blok tambang · labél
+Tampilkan kerangka	Show frames	Mostrar marcos	Témbongkeun rangka
+Hanya permukaan	Surface only	Solo superficie	Ngan permukaan
+Transparansi warna & kerangka blok tambang	Transparency of mining block colour & frame	Transparencia de color y marco de los bloques de minado	Transparansi warna & rangka blok tambang
+Berm Standar	Standard berm	Berma estándar	Berm Standar
+Standar = berm umum, Catch = 2 × berm umum (minimal 8 m)	Standard = general berm, Catch = 2 × general berm (at least 8 m)	Estándar = berma general, Catch = 2 × berma general (mínimo 8 m)	Standar = berm umum, Catch = 2 × berm umum (sahenteuna 8 m)
+Per rentang RL ({})	Per RL range ({})	Por rango de RL ({})	Per rentang RL ({})
+tiap N bench	every N benches	cada N bancos	unggal N bench
++ rentang RL	+ RL range	+ rango de RL	+ rentang RL

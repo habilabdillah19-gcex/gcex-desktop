@@ -328,7 +328,7 @@ impl App {
 
     /// garis jalur bernomor di atas 3D
     pub(super) fn jl_overlay(&self, p: &egui::Painter, ke: &dyn Fn(f64, f64, f64) -> Option<egui::Pos2>) {
-        if !(self.jl.aktif && self.jl.garis) {
+        if !(self.jl.aktif && self.jl.garis && !self.lx.solo) {
             return;
         }
         // jalur angkut mengikuti permukaan topografi
