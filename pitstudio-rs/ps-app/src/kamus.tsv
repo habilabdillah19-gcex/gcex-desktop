@@ -1509,3 +1509,71 @@ Tepi jalan	Road edge	Borde de rampa	Sisi jalan
 Lantai pit	Pit floor	Piso del tajo	Lanté pit
 Pit impor / pit lama	Imported pit / old pit	Tajo importado / tajo antiguo	Pit impor / pit heubeul
 Bentuk awal / acuan	Initial shape / reference	Forma inicial / referencia	Bentuk awal / acuan
+Layout peta…	Map layout…	Plano de impresión…	Layout peta…
+Belum ada data untuk dipetakan.	No data to map yet.	Aún no hay datos para el plano.	Can aya data pikeun dipetakeun.
+ORIENTASI & SKALA	ORIENTATION & SCALE	ORIENTACIÓN Y ESCALA	ORIENTASI & SKALA
+SKALA	SCALE	ESCALA	SKALA
+Kertas	Paper	Papel	Kertas
+A4 lanskap	A4 landscape	A4 horizontal	A4 lanskap
+A4 potret	A4 portrait	A4 vertical	A4 potret
+A3 lanskap	A3 landscape	A3 horizontal	A3 lanskap
+A3 potret	A3 portrait	A3 vertical	A3 potret
+LEGENDA	LEGEND	LEYENDA	LEGENDA
+Garis potong topografi	Topography intersection	Intersección con topografía	Garis potong topografi
+Pit lama (tetap)	Old pit (unchanged)	Tajo antiguo (sin cambios)	Pit heubeul (tetep)
+Bentuk awal	Initial shape	Forma inicial	Bentuk awal
+Kontur indeks (tiap {} m)	Index contour (every {} m)	Curva índice (cada {} m)	Kontur indéks (unggal {} m)
+Kontur permukaan akhir ({} m)	Final surface contour ({} m)	Curva de superficie final ({} m)	Kontur beungeut ahir ({} m)
+Grid koordinat ({} m)	Coordinate grid ({} m)	Cuadrícula de coordenadas ({} m)	Grid koordinat ({} m)
+Ortofoto	Orthophoto	Ortofoto	Ortofoto
+Sudut muka	Face angle	Ángulo de cara	Sudut muka
+{} m tiap {} bench	{} m every {} benches	{} m cada {} bancos	{} m unggal {} bench
+Parameter khusus	Special parameters	Parámetros especiales	Parameter husus
+{} rentang RL	{} RL ranges	{} rangos de RL	{} rentang RL
+PARAMETER DESAIN	DESIGN PARAMETERS	PARÁMETROS DE DISEÑO	PARAMETER DESAIN
+CATATAN	NOTES	NOTAS	CATETAN
+Koordinat dalam meter (sistem koordinat data).	Coordinates in metres (data coordinate system).	Coordenadas en metros (sistema de los datos).	Koordinat dina méter (sistem koordinat data).
+Elevasi dalam meter RL.	Elevations in metres RL.	Elevaciones en metros RL.	Élévasi dina méter RL.
+Peta desain pit	Pit design map	Plano de diseño del tajo	Peta desain pit
+DIBUAT	DRAWN	DIBUJADO	DIJIEUN
+DIPERIKSA	CHECKED	REVISADO	DIPARIKSA
+DISETUJUI	APPROVED	APROBADO	DISATUJUAN
+TANGGAL	DATE	FECHA	TANGGAL
+NO. GAMBAR	DRAWING NO.	N.º DE PLANO	NO. GAMBAR
+Dibuat dengan Pit Studio	Made with Pit Studio	Hecho con Pit Studio	Dijieun ku Pit Studio
+Lembar 1 / 1	Sheet 1 / 1	Hoja 1 / 1	Lambar 1 / 1
+selisih elevasi A − B (m)	elevation difference A − B (m)	diferencia de elevación A − B (m)	béda élévasi A − B (m)
++ A di atas B   − A di bawah B	+ A above B   − A below B	+ A sobre B   − A bajo B	+ A di luhureun B   − A di handapeun B
+Alur air	Drainage path	Línea de drenaje	Alur cai
++ {} catchment lain	+ {} more catchments	+ {} cuencas más	+ {} catchment séjén
+Desain Pit — 	Pit Design — 	Diseño de tajo — 	Desain Pit — 
+Staging Pit — 	Pit Staging — 	Fases del tajo — 	Staging Pit — 
+Revisi pit yang sudah ada	Revision of an existing pit	Revisión de un tajo existente	Révisi pit nu geus aya
+Staging bulanan, dibatasi pit final	Monthly staging, limited by the final pit	Fases mensuales, limitadas por el tajo final	Staging bulanan, diwatesan pit final
+Pit final otomatis dengan jalan spiral	Automatic final pit with spiral ramp	Tajo final automático con rampa espiral	Pit final otomatis jeung jalan spiral
+Pas	Fit	Ajustar	Pas
+Seluruh desain masuk lembar pada skala bulat	Fit the whole design on the sheet at a round scale	Ajustar todo el diseño a la hoja con escala redonda	Sakabéh desain asup lambar dina skala buleud
+PDF vektor, tajam pada pembesaran berapa pun	Vector PDF, sharp at any zoom	PDF vectorial, nítido con cualquier zoom	PDF véktor, seukeut dina zoom sabaraha waé
+gulir = zoom · seret = geser	scroll = zoom · drag = pan	rueda = zoom · arrastrar = mover	gulir = zoom · séréd = géser
+Judul	Title	Título	Judul
+Subjudul	Subtitle	Subtítulo	Subjudul
+Dibuat oleh	Drawn by	Dibujado por	Dijieun ku
+Diperiksa	Checked by	Revisado por	Dipariksa
+Disetujui	Approved by	Aprobado por	Disatujuan
+Perusahaan / proyek	Company / project	Empresa / proyecto	Pausahaan / proyék
+No. gambar	Drawing no.	N.º de plano	No. gambar
+Kontur topo (m)	Topo contour (m)	Curvas topo (m)	Kontur topo (m)
+Skala 1 : (kosong = pas)	Scale 1 : (empty = fit)	Escala 1 : (vacío = ajustar)	Skala 1 : (kosong = pas)
+Jan	Jan	Ene	Jan
+Feb	Feb	Feb	Péb
+Mar	Mar	Mar	Mar
+Apr	Apr	Abr	Apr
+Mei	May	May	Méi
+Jun	Jun	Jun	Jun
+Jul	Jul	Jul	Jul
+Agu	Aug	Ago	Agu
+Sep	Sep	Sep	Sép
+Okt	Oct	Oct	Okt
+Nov	Nov	Nov	Nop
+Des	Dec	Dic	Dés
+E {} – {} · N {} – {} · sel {} m · positif = A di atas B · volume +{} / {} m³	E {} – {} · N {} – {} · cell {} m · positive = A above B · volume +{} / {} m³	E {} – {} · N {} – {} · celda {} m · positivo = A sobre B · volumen +{} / {} m³	E {} – {} · N {} – {} · sél {} m · positif = A di luhureun B · volume +{} / {} m³

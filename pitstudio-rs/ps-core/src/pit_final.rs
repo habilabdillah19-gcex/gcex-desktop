@@ -20,7 +20,7 @@ pub struct PitFinal {
     pub mesh_pit: Potong,
     /// topografi aktif terpotong permukaan pit (`cutTopo` → `s.show`)
     pub mesh_topo: Vec<Potong>,
-    topo_g: Vec<Grid>,
+    pub topo_g: Vec<Grid>,
     /// parameter umum (H, A, B, N) untuk .csv
     pub prm: [f64; 4],
     pub nama: String,
@@ -203,6 +203,11 @@ pub fn muka(pj: &Value, m: &desain::muka::Muka) -> Result<PitFinal, String> {
     let mut k = Konteks::dari_pit(&pj)?;
     k.kotak = true;
     rakit(&pj, &k, desain::rancang::pakai(&k, &m.kandidat())?, t0)
+}
+
+/// grid topografi yang tampil (Layout peta tanpa pit)
+pub fn grid_topo(isi: &crate::proyek_pit::Isi) -> Vec<Grid> {
+    isi.topo.iter().filter(|t| t.tampil).filter_map(|t| tin_pit::tin_from(&t.l, 0.0, false, isi.o).ok()).map(|t| tin_pit::grid_of(&t, None)).collect()
 }
 
 /// Kemas hasil desain menjadi `PitFinal`: permukaan, garis potong topografi, volume, mesh.

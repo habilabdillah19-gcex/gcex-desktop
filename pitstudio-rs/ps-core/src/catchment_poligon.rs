@@ -339,3 +339,41 @@ pub fn str_surpac(r: &Hasil, g: &Poligon, fz: &dyn Fn(f64, f64) -> f64, nama: &s
     l.push("0, 0.000, 0.000, 0.000, END".into());
     l.join("\r\n") + "\r\n"
 }
+
+/// titik di dalam cincin catchment `l` (`cpIn`, genap-ganjil)
+fn di_dalam(g: &Poligon, r: &[Vec<usize>], p: [f64; 2]) -> bool {
+    let mut c = false;
+    for ring in r {
+        let mut j = ring.len().wrapping_sub(1);
+        for k in 0..ring.len() {
+            let (a, b) = (g.v[ring[k]], g.v[ring[j]]);
+            if (a[1] > p[1]) != (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0] {
+                c = !c;
+            }
+            j = k;
+        }
+    }
+    c
+}
+/// letak label catchment `l` (`cpLabPos`): titik berat poligon bila di dalam, selain itu titik keluarannya
+pub fn titik_label(g: &Poligon, l: usize, xy: [f64; 3]) -> [f64; 2] {
+    let r = cincin(g, l as i32);
+    let (mut a, mut cx, mut cy) = (0.0, 0.0, 0.0);
+    for ring in &r {
+        let (mut s, mut x, mut y) = (0.0, 0.0, 0.0);
+        for k in 0..ring.len() {
+            let (p, q) = (g.v[ring[k]], g.v[ring[(k + 1) % ring.len()]]);
+            let f = p[0] * q[1] - q[0] * p[1];
+            s += f;
+            x += (p[0] + q[0]) * f;
+            y += (p[1] + q[1]) * f;
+        }
+        if f64::abs(s) >= 1e-9 {
+            a += s / 2.0;
+            cx += x / 6.0;
+            cy += y / 6.0;
+        }
+    }
+    let p = [cx / a, cy / a];
+    if a.abs() >= 1e-9 && di_dalam(g, &r, p) { p } else { [xy[0], xy[1]] }
+}

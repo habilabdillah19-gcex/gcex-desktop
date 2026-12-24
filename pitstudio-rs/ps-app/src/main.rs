@@ -15,6 +15,8 @@ mod naskah_jadwal;
 mod pit_ui;
 mod pitshell_ui;
 mod catchment_ui;
+mod cetak;
+mod layout_ui;
 mod warna_ui;
 mod geotek_ui;
 mod demo_ui;
@@ -303,6 +305,7 @@ struct App {
     /// Laporan block model per bench (tahap 6).
     lap_bm: lapbm::LapBm,
     say: sayatan_ui::SayUi,
+    ly: layout_ui::LyUi,
     psh: pitshell_ui::PshUi,
     ct: catchment_ui::CtUi,
     /// warna topografi (a59) & warna garis (a95)
@@ -384,6 +387,7 @@ impl App {
             lapis_warna: true,
             lapis_string: true,
             wr: warna_ui::Warna::muat(),
+            ly: Default::default(),
             lapis_garis: true,
             lapis_label: true,
             ada_hasil: false,
@@ -498,6 +502,9 @@ impl App {
             if v == "2" {
                 a.ct_hitung();
             }
+        }
+        if std::env::var_os("PITSTUDIO_LAYOUT").is_some() {
+            a.buka_layout();
         }
         if std::env::var("PITSTUDIO_SAYATAN").is_ok_and(|v| v == "1" || v == "2") {
             a.buka_sayatan();
@@ -1316,6 +1323,10 @@ impl App {
                     ui.close();
                     self.buka_sayatan();
                 }
+                if ui.button(t("Layout peta…")).clicked() {
+                    ui.close();
+                    self.buka_layout();
+                }
                 if ui.button(t("Optimasi pit shell…")).clicked() {
                     ui.close();
                     self.buka_pitshell();
@@ -1484,7 +1495,13 @@ impl App {
                         self.buka_sayatan();
                     }
                 }
-                Self::item_tree(ui, t("Layout peta"), "", false, false);
+                if Self::item_tree(ui, t("Layout peta"), "", self.ly.buka, true).clicked() {
+                    if self.ly.buka {
+                        self.ly.buka = false;
+                    } else {
+                        self.buka_layout();
+                    }
+                }
                 if Self::item_tree(ui, t("Hasil & volume"), "", false, self.ada_hasil).clicked() {
                     self.ps_buka = true;
                     self.langkah = 4;
@@ -3057,6 +3074,7 @@ impl eframe::App for App {
         if !matches!(self.vtab, 2 | 3) {
             self.jendela_sayatan(&ctx);
         }
+        self.jendela_layout(&ctx);
         self.jendela_pilih_edit(&ctx);
         self.jendela_pitshell(&ctx);
         self.jendela_catchment(&ctx);
