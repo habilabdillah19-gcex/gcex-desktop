@@ -15,6 +15,7 @@ mod naskah;
 mod naskah_jadwal;
 mod pit_ui;
 mod pitshell_ui;
+mod shell_lanjut;
 mod catchment_ui;
 mod ct_edit_ui;
 mod cetak;
@@ -758,6 +759,7 @@ impl App {
         self.ct.tunda = pj.get("catch").filter(|c| c.get("V").is_some_and(|v| v.is_array())).cloned();
         ps_core::proyek_pit::sesudah_buka(&mut pj);
         self.wr.dari_project(&pj);
+        self.psh_buka(pj.as_object_mut().and_then(|o| o.remove("pshell")));
         self.pit = Some(pj);
         self.bt_buka();
         self.jl_buka();
@@ -769,7 +771,6 @@ impl App {
         for (kunci, nm) in [
             ("base", t("bentuk awal pit")),
             ("sched", t("Pit Schedule")),
-            ("pshell", t("pit shell")),
         ] {
             if p.get(kunci).is_some_and(|v| !v.is_null() && v != &serde_json::json!([])) {
                 tunda.push(nm);
@@ -794,6 +795,9 @@ impl App {
         self.bt_simpan(&mut pj);
         pj["warna"] = self.wr.ke_project();
         self.or_simpan(&mut pj);
+        if let Some(q) = self.psh_simpan() {
+            pj["pshell"] = q;
+        }
         let nama = pj["name"].as_str().unwrap_or_default().to_string();
         // pjName: nama project tanpa karakter terlarang
         let saran: String = nama.chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
@@ -976,6 +980,7 @@ impl App {
             && self.antre.is_empty()
             && self.ct.tunda.is_none()
             && self.or.rx.is_none()
+            && (self.psh.hasil.is_some() || std::env::var("PITSTUDIO_SHELL_ISI").is_err())
             && let Some(p) = self.simpan_tunda.take()
         {
             self.simpan_pit(Some(p));
@@ -1186,6 +1191,7 @@ impl App {
             self.mj_garis(&mut gw, self.proyek.pusat());
         }
         self.garis_shell(&mut gw, self.proyek.pusat());
+        self.garis_pangkas(&mut gw, self.proyek.pusat());
         let o = self.proyek.pusat();
         for s in self.hr.pakai().iter().flat_map(|j| &j.s) {
             let c = ps_core::hex(match s.0 { "xroad" => 0xd9480f, "xcut" => 0x862e9c, _ => 0xa0522d });
@@ -2308,6 +2314,7 @@ impl App {
         self.et_overlay_3d(ui, rect, vp);
         self.man_overlay(ui, rect, vp);
         self.hr_overlay(ui, rect, vp);
+        self.psh_overlay(ui, rect, vp);
         self.kk_overlay(ui, rect, vp);
         self.kk_menu(&resp, rect, vp);
         self.kartu_info(ui, rect);

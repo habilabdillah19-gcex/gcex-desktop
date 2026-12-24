@@ -1139,20 +1139,21 @@ pub struct Isian {
     pub rf: Option<(f64, f64, f64)>,
 }
 
+/// isian bawaan = formulir Pit Studio HTML
 impl Default for Isian {
     fn default() -> Self {
         Isian {
-            price: 1800.0,
-            rec: 0.9,
+            price: 3000.0,
+            rec: 0.8,
             cut: 0.5,
-            proc_: 12.0,
-            mine: 2.5,
-            sgc: 2.6,
+            proc_: 25.0,
+            mine: 3.0,
+            sgc: 2.7,
             ang: 45.0,
-            w: 20.0,
-            sr: 8.0,
-            b: 10.0,
-            d: 30.0,
+            w: 25.0,
+            sr: 4.0,
+            b: 5.0,
+            d: 60.0,
             level: 1.0,
             ulang: false,
             mo: 0.0,
@@ -1407,7 +1408,7 @@ pub fn permukaan_nilai(v: &Voxel, g: &Kisi, p: &Isian, mk: Option<&[f64]>, cells
     let (z, tg) = permukaan_shell(g, cells);
     let (rv, po) = (p.rec * p.price / 31.1035, p.proc_ + p.mo);
     let mut vc = vec![0.0; a];
-    for &q in cells {
+    for &q in cells.iter().filter(|_| !v.ton.is_empty()) {
         vc[q % a] += v.met[q] * rv - v.ore[q] * po - v.ton[q] * mk.map_or(p.mine, |k| k[q / a]);
     }
     let mut ab: Vec<f64> = (0..a).filter(|&c| tg[c]).map(|c| (vc[c] / (b * b)).abs()).collect();

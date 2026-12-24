@@ -92,6 +92,28 @@ pub fn tempel(m: &Mesh, o: &[f64; 3], a: &Affine, w: usize, h: usize, warna: Opt
 }
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+/// kebalikan [`ke_base64`]; karakter di luar abjad (spasi, `=`) dilewati
+pub fn dari_base64(s: &str) -> Vec<u8> {
+    let (mut o, mut a, mut n) = (Vec::with_capacity(s.len() * 3 / 4), 0u32, 0);
+    for c in s.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => continue,
+        };
+        a = a << 6 | u32::from(v);
+        n += 6;
+        if n >= 8 {
+            n -= 8;
+            o.push((a >> n) as u8);
+        }
+    }
+    o
+}
+
 /// base64 (gambar di dalam project)
 pub fn ke_base64(b: &[u8]) -> String {
     let mut s = String::with_capacity(b.len().div_ceil(3) * 4);

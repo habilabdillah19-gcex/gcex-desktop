@@ -1,6 +1,6 @@
 //! Jendela Optimasi pit shell (tahap 13b) — padanan Edit Otomatis → 7 (a99c / a100) Pit Studio HTML 0.1.39:
 //! data = pit hasil *Buat pit* (pit eksisting + lantai), topografi, block model (atribut kadar / SG dari Properti block model);
-//! wilayah lantai pushback = tapak pit (poligon digitasi menyusul bersama tahap 8e). Hitung di thread latar; tabel kandidat lantai
+//! wilayah lantai pushback = poligon area yang digambar, atau tapak pit bila belum digambar (`shell_lanjut.rs`). Hitung di thread latar; tabel kandidat lantai
 //! dan shell bersarang (RF); shell terpilih tampil di 3D sebagai lantai per kolom. Mesin: `ps_core::pitshell` (paritas HTML diuji).
 
 use super::*;
@@ -18,6 +18,15 @@ pub struct HasilPsh {
     pub p: Isian,
     pub ms: u128,
     pub n_blok: usize,
+    /// mode kaji ulang: sel sisa pit final (`R.pd.M`)
+    pub final_: Option<Vec<bool>>,
+    /// dibuka dari project: tanpa voxel, jadi tidak bisa dijadikan desain
+    pub arsip: bool,
+    /// arsip: jumlah sel tiap kandidat (selnya sendiri hanya tersimpan untuk yang terpilih)
+    pub n_sel: Vec<usize>,
+    /// RL lantai pit & RL acuan biaya
+    pub zf: f64,
+    pub zref: f64,
 }
 
 #[derive(Default)]
@@ -40,8 +49,15 @@ pub struct PshUi {
     pub ekspor: Option<(String, bool)>,
     /// permukaan & garis shell disembunyikan dari 3D
     pub sembunyi: bool,
+    /// poligon area (cincin dunia); kosong = tapak pit
+    pub wil: Vec<Vec<[f64; 2]>>,
+    pub batal: Arc<std::sync::atomic::AtomicBool>,
+    /// *Jadikan desain* (dari lantai shell) sedang dibangun: (pit lama, RL lantai, nilai pit lama, nilai shell)
+    pub nilai_desain: Option<(usize, f64, [NilaiA; 2])>,
+    /// perbandingan desain baru / pit lama / shell
+    pub banding_desain: Option<(f64, [NilaiA; 3])>,
     /// skala warna nilai kolom yang sedang tampil (USD/m²)
-    sk: Option<f64>,
+    pub sk: Option<f64>,
 }
 
 impl PshUi {
@@ -54,7 +70,7 @@ impl PshUi {
 impl App {
     pub(super) fn buka_pitshell(&mut self) {
         if self.psh.rf == (0.0, 0.0, 0.0) {
-            self.psh.rf = (0.6, 1.2, 0.1);
+            self.psh.rf = (0.5, 1.2, 0.1);
         }
         self.psh.buka = true;
     }
@@ -62,11 +78,29 @@ impl App {
     pub(super) fn mulai_pitshell(&mut self) {
         self.psh.galat.clear();
         if self.psh.rf == (0.0, 0.0, 0.0) {
-            self.psh.rf = (0.6, 1.2, 0.1);
+            self.psh.rf = (0.5, 1.2, 0.1);
         }
         // kait uji: PITSTUDIO_SHELL_RF=1 → shell bersarang (RF) aktif
         if std::env::var("PITSTUDIO_SHELL_RF").is_ok_and(|v| v == "1") {
             self.psh.rf_on = true;
+        }
+        // kait uji: PITSTUDIO_SHELL_ISI="ulang;geo;b=10;d=30;harga=1500;wil=e,n/e,n/…"
+        if let Ok(v) = std::env::var("PITSTUDIO_SHELL_ISI") {
+            for q in v.split(';') {
+                let (k, x) = q.split_once('=').unwrap_or((q, ""));
+                match (k, x.parse::<f64>()) {
+                    ("ulang", _) => self.psh.p.ulang = true,
+                    ("geo", _) => self.psh.geo = true,
+                    ("b", Ok(x)) => self.psh.p.b = x,
+                    ("d", Ok(x)) => self.psh.p.d = x,
+                    ("harga", Ok(x)) => self.psh.p.price = x,
+                    ("wil", _) if self.psh.wil.is_empty() => {
+                        let r: Vec<[f64; 2]> = x.split('/').filter_map(|p| p.split_once(',')).filter_map(|(a, b)| Some([a.parse().ok()?, b.parse().ok()?])).collect();
+                        self.psh_tambah_wilayah(&r);
+                    }
+                    _ => {}
+                }
+            }
         }
         let Some(pf) = self.pf.hasil.clone() else {
             self.psh.galat = t("Buat pit dulu (▶ Buat pit): pit eksisting dan lantainya menjadi dasar pendalaman / pushback.").into();
@@ -104,15 +138,21 @@ impl App {
             }
         };
         let topo = |e: f64, n: f64| pf.topo_z(e, n);
-        let pit = |e: f64, n: f64| ps_core::tin_pit::grid_z(&pf.surf.g, e, n);
-        let prm = self.proyek.hitung.as_ref();
-        let _ = prm;
-        let geo = self.psh.geo.then(|| {
-            let [h, a, b, n] = pf.prm;
-            move |_z: f64| psh::sudut_rl(h, h / jsmath_tan(a.min(88.9)), b, n)
-        });
+        let pit = |e: f64, n: f64| pf.surf_zf(e, n);
+        let geo = if self.psh.geo {
+            match self.psh_sudut() {
+                Ok(f) => Some(f),
+                Err(e) => {
+                    self.psh.galat = e;
+                    return;
+                }
+            }
+        } else {
+            None
+        };
         let sr_fn: Option<&dyn Fn(f64) -> f64> = geo.as_ref().map(|f| f as &dyn Fn(f64) -> f64);
-        let (g, ang_k, zref) = match psh::kisi_dari(&mut p, &pf.hasil.foot, &topo, &pit, pf.hasil.zmin, sr_fn) {
+        let wil = if self.psh.wil.is_empty() { &pf.hasil.foot } else { &self.psh.wil };
+        let (g, ang_k, zref) = match psh::kisi_dari(&mut p, wil, &topo, &pit, pf.hasil.zmin, sr_fn) {
             Ok(x) => x,
             Err(e) => {
                 self.psh.galat = e;
@@ -135,20 +175,32 @@ impl App {
             bs.push(sga.map_or(f64::NAN, |s| s[q] as f64));
             bg.push(gr[q] as f64);
         }
+        let pit_d = p.ulang.then(|| ps_core::shell_desain::kolom_final(&g, &pit));
+        self.psh.banding_desain = None;
+        let zf = pf.hasil.zmin;
+        let batal = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        self.psh.batal = batal.clone();
         let k: KerjaPsh = Arc::new(Mutex::new(None));
         let k2 = k.clone();
         let o = psh::OpsiRun { ang: p.ang, ang_k, level: p.level, w: p.w, sr: p.sr, top: 10, rf: rfl };
         std::thread::spawn(move || {
             let t0 = std::time::Instant::now();
-            let r = std::panic::catch_unwind(move || {
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
                 let ec = psh::ekon(&p, &g, zref);
                 let v = psh::agg(&g, &psh::BlokIn { x: &bx, y: &by, z: &bz, vol: &bv, sg: Some(&bs), gr: &bg }, &ec);
-                let r = psh::run(&v, &g, &ec, &o, None);
+                // Batal: hitungan dihentikan dari dalam (panik terkendali tanpa jejak), ditangkap di bawah
+                let mut henti = |_: f64, _: &str| {
+                    if batal.load(std::sync::atomic::Ordering::Relaxed) {
+                        std::panic::resume_unwind(Box::new("batal"));
+                    }
+                };
+                let r = psh::run(&v, &g, &ec, &o, Some(&mut henti));
+                let final_ = pit_d.map(|d| ps_core::shell_desain::dalam_final(&g, &v, &d));
                 let mk = ec.mine_k.clone();
                 let a = r.kand.iter().chain(r.shell.iter()).map(|s| psh::nilai_a(&v, &g, &p, mk.as_deref(), &s.cells)).collect();
-                HasilPsh { g, v, r, a, mk, p, ms: t0.elapsed().as_millis(), n_blok: bx.len() }
-            })
-            .map_err(|_| t("galat internal saat optimasi pit shell").to_string());
+                HasilPsh { g, v, r, a, mk, p, ms: t0.elapsed().as_millis(), n_blok: bx.len(), final_, arsip: false, n_sel: Vec::new(), zf, zref }
+            }))
+            .map_err(|e| if e.is::<&str>() && e.downcast_ref::<&str>() == Some(&"batal") { t("Hitungan dibatalkan.") } else { t("galat internal saat optimasi pit shell") }.to_string());
             if let Ok(mut s) = k2.lock() {
                 *s = Some(r);
             }
@@ -214,7 +266,7 @@ impl App {
             }
             mesh.tri_blok.push(ps_core::PERMUKAAN);
         }
-        self.psh.sk = Some(q.sk);
+        self.psh.sk = (!h.arsip).then_some(q.sk);
     }
 
     fn shell_rf(&self) -> Vec<(&psh::ShellOut, [u8; 3])> {
@@ -291,6 +343,7 @@ impl App {
             return;
         }
         self.cek_pitshell(ctx);
+        self.psh_cek_desain();
         let mut buka = true;
         let mut mulai = false;
         let mut pilih_baru: Option<usize> = None;
@@ -318,7 +371,9 @@ impl App {
                     });
                 });
                 Frame::new().inner_margin(Margin::symmetric(10, 8)).show(ui, |ui| {
-                    ui.small(RichText::new(t("Shell = batas ekonomi (min-cut), BUKAN desain: tanpa bench, berm, jalan. Wilayah lantai = tapak pit hasil Buat pit.")).color(redup()));
+                    ui.small(RichText::new(t("Shell = batas ekonomi (min-cut), BUKAN desain: tanpa bench, berm, jalan. Wilayah lantai = tapak pit hasil Buat pit, atau poligon area yang digambar.")).color(redup()));
+                    self.psh_wilayah(ui);
+                    let sudut = if self.psh.geo { self.psh_info_sudut() } else { String::new() };
                     let s = &mut self.psh;
                     egui::Grid::new("psh_isian").num_columns(4).spacing([10.0, 4.0]).show(ui, |ui| {
                         let f = |ui: &mut egui::Ui, nm: &'static str, v: &mut f64, sp: f64, suf: &str| {
@@ -338,7 +393,8 @@ impl App {
                         f(ui, "Biaya tambang", &mut s.p.mine, 0.1, " USD/t");
                         f(ui, "SG konstanta", &mut s.p.sgc, 0.01, "");
                         ui.end_row();
-                        f(ui, "Sudut lereng", &mut s.p.ang, 0.5, "°");
+                        ui.label(RichText::new(t("Sudut lereng")).color(redup()));
+                        ui.add_enabled(!s.geo, egui::DragValue::new(&mut s.p.ang).speed(0.5).suffix("°"));
                         f(ui, "Lebar lantai", &mut s.p.w, 1.0, " m");
                         ui.end_row();
                         f(ui, "SR maks", &mut s.p.sr, 0.1, "");
@@ -349,6 +405,19 @@ impl App {
                         ui.end_row();
                         f(ui, "Biaya tambahan per t ore", &mut s.p.mo, 0.1, " USD/t");
                         f(ui, "Biaya per 10 m kedalaman", &mut s.p.mz, 0.01, " USD/t");
+                        ui.end_row();
+                        ui.label(RichText::new(t("RL acuan biaya")).color(redup())).on_hover_text(t("RL awal kenaikan biaya per kedalaman. Otomatis = RL topografi tertinggi di area hitung."));
+                        let mut on = s.p.mr.is_finite();
+                        ui.horizontal(|ui| {
+                            if ui.checkbox(&mut on, "").changed() {
+                                s.p.mr = if on { 0.0 } else { f64::NAN };
+                            }
+                            if on {
+                                ui.add(egui::DragValue::new(&mut s.p.mr).speed(1.0).suffix(" m"));
+                            } else {
+                                ui.label(RichText::new(t("otomatis")).color(redup()));
+                            }
+                        });
                         ui.end_row();
                     });
                     ui.horizontal_wrapped(|ui| {
@@ -361,6 +430,9 @@ impl App {
                             ui.add(egui::DragValue::new(&mut s.rf.2).speed(0.01).prefix(t("langkah ")));
                         }
                     });
+                    if s.geo && !sudut.is_empty() {
+                        ui.small(RichText::new(&sudut).color(redup()));
+                    }
                     ui.horizontal(|ui| {
                         let jalan = s.jalan.is_some();
                         if ui.add_enabled(!jalan, egui::Button::new(t("▶ Hitung shell"))).clicked() {
@@ -369,16 +441,25 @@ impl App {
                         if jalan {
                             ui.spinner();
                             ui.small(t("menghitung…"));
+                            if ui.button(t("✕ Batal")).clicked() {
+                                s.batal.store(true, std::sync::atomic::Ordering::Relaxed);
+                            }
                         }
                     });
                     if !s.galat.is_empty() {
                         ui.colored_label(BURUK, &s.galat);
                     }
+                    shell_lanjut::saran_kosong(ui, s);
                     let b = s.baris();
                     if !b.is_empty() {
                         let h = s.hasil.as_ref().unwrap();
-                        ui.small(tr!("Atribut: {}", s.attr));
-                        ui.small(tr!("{} kandidat lantai · {} node · voxel {} × {} × {} ({} m) · {} ms", h.r.n_kand, h.r.nodes, h.g.nx, h.g.ny, h.g.nz, h.g.b, h.ms));
+                        if h.arsip {
+                            ui.small(RichText::new(t("Dibuka dari project: tekan Hitung shell lagi untuk memilih kandidat lain, warna nilai, dan Jadikan desain.")).color(redup()));
+                        }
+                        if !h.arsip {
+                            ui.small(tr!("Atribut: {}", s.attr));
+                            ui.small(tr!("{} kandidat lantai · {} node · voxel {} × {} × {} ({} m) · {} ms", h.r.n_kand, h.r.nodes, h.g.nx, h.g.ny, h.g.nz, h.g.b, h.ms));
+                        }
                         let nk = h.r.kand.len();
                         let rs: Vec<(usize, &psh::ShellOut)> = h.r.shell.iter().enumerate().map(|(i, r)| (nk + i, r)).collect();
                         if !rs.is_empty() {
@@ -419,7 +500,7 @@ impl App {
                                     ui.label(angka(a.g, 2));
                                     ui.label(if a.sr.is_finite() { angka(a.sr, 2) } else { "—".into() });
                                     ui.label(angka(a.val, 0));
-                                    ui.label(angka(r.cells.len() as f64, 0));
+                                    ui.label(angka(if h.arsip { h.n_sel.get(i).copied().unwrap_or(0) } else { r.cells.len() } as f64, 0));
                                     ui.end_row();
                                 }
                             });
@@ -432,7 +513,7 @@ impl App {
                                     ui.selectable_value(&mut s.cara_push, false, t("Pit final dari lantai shell"));
                                     ui.selectable_value(&mut s.cara_push, true, t("Push Back / Perdalam pit sekarang"));
                                 });
-                            if ui.add_enabled(ada, egui::Button::new(t("Jadikan desain"))).on_hover_text(t("Pit final dari lantai shell: lantai = kolom terdalam pit shell, lalu bench demi bench + jalan (geoteknik & jalan dari Properti Pit final).")).clicked() {
+                            if ui.add_enabled(ada && !h.arsip, egui::Button::new(t("Jadikan desain"))).on_hover_text(t("Pit final dari lantai shell: lantai = kolom terdalam pit shell, lalu bench demi bench + jalan (geoteknik & jalan dari Properti Pit final).")).clicked() {
                                 jadikan = true;
                             }
                             if !ada {
@@ -449,6 +530,8 @@ impl App {
                                 ubah_lihat = true;
                             }
                         });
+                        shell_lanjut::tabel_banding(ui, h, s.pilih);
+                        shell_lanjut::tabel_desain(ui, s.banding_desain.as_ref());
                         if let Some((m, ok)) = &s.ekspor {
                             let c = if *ok { Color32::from_rgb(0x2b, 0x8a, 0x3e) } else { Color32::from_rgb(0xb3, 0x5c, 0x00) };
                             ui.label(RichText::new(m).color(c).small());
@@ -522,7 +605,7 @@ impl App {
             let Some((r, _)) = b.get(i) else { return };
             r.cells.clone()
         };
-        if self.psh.cara_push {
+        if self.psh.cara_push && !self.psh.hasil.as_ref().is_some_and(|h| h.p.ulang) {
             self.desain_push_shell(cells);
             return;
         }
@@ -553,6 +636,7 @@ impl App {
         }
         self.psh.galat.clear();
         self.kotor = true;
+        self.psh_catat_desain(i, zf);
         self.buat_pit();
         self.pesan = tr!("Pit final dari lantai shell: lantai RL {} · {} m² — membuat pit…", angka(zf, 1), angka(ls.p[0].1, 0));
     }
@@ -566,8 +650,12 @@ impl App {
         if self.pf.jalan.is_some() {
             return;
         }
+        if let Some(i) = self.psh.pilih {
+            self.psh_catat_desain(i, f64::NAN);
+        }
+        let Some(h) = self.psh.hasil.as_ref() else { return };
         let (g, v, p, mk) = (h.g.clone(), h.v.clone(), h.p.clone(), h.mk.clone());
-        let poly = cur.hasil.foot.clone();
+        let poly = if self.psh.wil.is_empty() { cur.hasil.foot.clone() } else { self.psh.wil.clone() };
         let ktm = self.pf.ktm.clone();
         let k: super::pit_ui::Kerja = Arc::new(Mutex::new(None));
         let k2 = k.clone();
@@ -597,11 +685,6 @@ impl App {
         self.pf.galat.clear();
         self.pesan = t("Shell → desain: perdalam / push back pit…").into();
     }
-}
-
-/// tan derajat (JS-sama) untuk muka bench dari sudut muka.
-fn jsmath_tan(deg: f64) -> f64 {
-    ps_core::jsmath::tan(deg * std::f64::consts::PI / 180.0)
 }
 
 /// a100 `pshRfSvg`: grafik shell bersarang — nilai (jt USD) dan tonase ore / waste (kt) per RF; klik batang = pilih shell.

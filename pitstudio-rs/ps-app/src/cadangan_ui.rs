@@ -45,6 +45,9 @@ impl App {
         }
         let mut pj = self.susun_pit();
         self.or_simpan(&mut pj);
+        if let Some(q) = self.psh_simpan() {
+            pj["pshell"] = q;
+        }
         let teks = ps_core::proyek_pit::teks(&ps_core::proyek_pit::untuk_simpan(&pj));
         match self.gudang().taruh(&teks, sebab, cp::sekarang_ms()) {
             Ok(b) => Some(b),
