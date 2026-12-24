@@ -1,6 +1,6 @@
 # Desain: GC-Ex Block Model native (Rust) — satu exe portabel
 
-Status: **menunggu persetujuan pemilik**. Acuan perilaku: GC-Ex Block Model HTML **0.24.125** (`app/index.html`).
+Status: **disetujui pemilik 24 Des 2026** (beserta izin push ke branch kerja di setiap akhir tahap; `main` tetap perlu izin terpisah). Acuan perilaku: GC-Ex Block Model HTML **0.24.125** (`app/index.html`).
 
 ## 1. Maksud
 Block Model (HTML + Electron + backend Python) ditulis ulang menjadi satu `GCEx-BlockModel.exe` yang jalan di laptop
@@ -13,7 +13,7 @@ Dari pemilik (24 Des 2026):
 - Migrasi penuh ke native Rust, bentuk akhir exe portabel, pola sama dengan Pit Studio.
 - **Rilis sekaligus (pilihan B):** tidak ada berkas native Block Model di GitHub Release sampai SEMUA tahap di §6 selesai.
 
-Diusulkan sesi ini dan ikut disetujui bersama dokumen ini:
+Diusulkan sesi ini, disetujui pemilik bersama dokumen ini:
 - Versi HTML tetap dirilis dan dipelihara sampai native setara. Penghentiannya keputusan terpisah.
 - Bug HTML yang ditemukan dicatat di `MIGRASI.md` dan dilaporkan; native meniru perilaku HTML sampai pemilik memutuskan.
 - Tidak ada push ke `main` tanpa persetujuan pemilik.
