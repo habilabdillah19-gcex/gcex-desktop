@@ -10,9 +10,9 @@ type Kerja = Arc<Mutex<Option<Result<(Banding, Option<PitFinal>), String>>>>;
 #[derive(Default)]
 pub struct RoUi {
     buka: bool,
-    jalan: Option<Kerja>,
+    pub(super) jalan: Option<Kerja>,
     hasil: Option<(Banding, Option<Arc<PitFinal>>)>,
-    galat: String,
+    pub(super) galat: String,
     /// sebelum "Pakai": bentuk awal project (cara B) dan pit
     semula: Option<(serde_json::Value, Option<Arc<PitFinal>>)>,
     /// bentuk awal saat dihitung / dipakai: bila project berubah, hasil & "Kembali" tidak berlaku lagi

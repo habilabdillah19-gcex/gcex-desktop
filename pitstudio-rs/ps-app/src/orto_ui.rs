@@ -137,6 +137,12 @@ impl App {
         self.kotor = true;
         id
     }
+    /// demo bab S: foto latihan yang dibuat di memori
+    pub(super) fn or_latihan(&mut self, g: foto::Gambar) {
+        if let Ok(src) = src_jpeg(&g) {
+            self.or_tambah(g, src, 0.9, true, true);
+        }
+    }
     fn or_hapus(&mut self, id: u64) {
         self.or.l.retain(|l| l.id != id);
         self.or.pesan.retain(|p| *p != Ok(id));

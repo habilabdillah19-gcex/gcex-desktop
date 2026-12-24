@@ -24,7 +24,7 @@ pub struct RcUi {
     terbaik: Option<usize>,
     dtk: f32,
     dipakai: Option<usize>,
-    galat: String,
+    pub(super) galat: String,
     /// bentuk awal + isian saat dihitung: bila berubah, tabel tidak berlaku lagi
     dasar: serde_json::Value,
 }

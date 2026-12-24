@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 type Ke<'a> = &'a dyn Fn(f64, f64, f64) -> Option<egui::Pos2>;
 type MeshRk = (Vec<Potong>, Vec<Potong>);
 
-struct Kerja {
+pub(super) struct Kerja {
     hasil: Arc<Mutex<Option<Result<(Bulan, MeshRk), String>>>>,
     maju: Arc<AtomicUsize>,
 }
@@ -27,13 +27,13 @@ pub struct FrUi {
     mesh: Option<MeshRk>,
     /// mesh tanpa bulan yang belum diterima (dipulihkan saat dibatalkan)
     mesh_lama: Option<MeshRk>,
-    jalan: Option<Kerja>,
+    pub(super) jalan: Option<Kerja>,
     ukur: Arc<Mutex<Option<front::UkurDinding>>>,
     is: Isian,
     runcing: Runcing,
     runcing_on: bool,
     zbase: f64,
-    galat: String,
+    pub(super) galat: String,
     terima_nanti: bool,
 }
 

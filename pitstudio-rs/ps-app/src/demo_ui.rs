@@ -10,7 +10,7 @@ use ps_core::jadwal::HasilJadwal;
 /// Masukan jadwal demo K dengan titik jalan angkut pit final (kunci paritas `data/jadwal_tambang/input.json`).
 const DEMO_JALAN: &str = include_str!("../../data/jadwal_tambang/input.json");
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy)]
 pub enum Aksi {
     Tidak,
     /// muat demo K + jalan angkut
@@ -27,6 +27,8 @@ pub enum Aksi {
     Putar,
     /// panel kanan tab Data (tabel periode)
     Data,
+    /// langkah bab A–W: fungsi aplikasi (demo_bab.rs)
+    Jalan(fn(&mut App, &egui::Context)),
 }
 
 pub struct Langkah {
@@ -37,19 +39,40 @@ pub struct Langkah {
     pub aksi: Aksi,
 }
 
-const fn l(judul: &'static str, sub: [&'static str; 2], teks: [&'static str; 2], dur: f64, aksi: Aksi) -> Langkah {
+pub const fn l(judul: &'static str, sub: [&'static str; 2], teks: [&'static str; 2], dur: f64, aksi: Aksi) -> Langkah {
     Langkah { judul, sub, teks, dur, aksi }
 }
 
-pub const BAB: [(&str, [&str; 2]); 2] = [
+pub const BAB: [(&str, [&str; 2]); 23] = [
+    ("A", ["Persiapan: topografi & trim", "Preparation: topography & trim"]),
+    ("B", ["Pit final dari garis urat", "Final pit from a vein line"]),
+    ("C", ["Staging di dalam pit final", "Staging inside the final pit"]),
+    ("D", ["Hauling Road di luar pit", "Hauling road outside the pit"]),
+    ("E", ["Lantai bertingkat + jalan tengah", "Stepped floor + centre road"]),
+    ("F", ["Edit pit: bentuk ulang, push back, perdalam", "Edit pit: reshape, pushback, deepen"]),
+    ("G", ["Edit Manual & Play-Doh", "Manual edit & Play-Doh"]),
+    ("H", ["Layout peta", "Map layout"]),
+    ("I", ["Pit dua lantai + jalan penghubung", "Two-floor pit + connecting road"]),
     ("J", ["Pit Schedule — jadwal per fleet dengan logika tambang", "Pit Schedule — fleet schedule with mine planning logic"]),
+    ("K", ["Tutorial: pit jadi → laporan per bench / fleet", "Tutorial: finished pit → report per bench / fleet"]),
     ("L", ["Blok tambang: drop cut & lantai kerja, tanpa sumur 3 bench", "Mining blocks: drop cut & working floor, no 3-bench sump"]),
+    ("M", ["Pit Schedule dalam 4 langkah", "Pit Schedule in 4 steps"]),
+    ("N", ["Warna topografi, Block model 3D, Putus & Sambung", "Topography colour, 3D block model, Break & Join"]),
+    ("O", ["Mengenal antarmuka", "Interface tour"]),
+    ("P", ["Laporan block model", "Block model report"]),
+    ("Q", ["Rainbow Contour", "Rainbow Contour"]),
+    ("R", ["Warna garis", "Line colours"]),
+    ("S", ["Ortofoto", "Orthophoto"]),
+    ("T", ["Catchment area", "Catchment area"]),
+    ("U", ["Jadwal otomatis & kuncian SR", "Automatic schedule & SR lock"]),
+    ("V", ["Cadangan otomatis & log", "Automatic backup & log"]),
+    ("W", ["Pit shell → desain", "Pit shell → design"]),
 ];
 
 pub fn langkah(bab: usize) -> Vec<Langkah> {
     use Aksi::*;
-    match bab {
-        0 => vec![
+    match BAB[bab].0 {
+        "J" => vec![
             l("J · Pit Schedule", ["Menyiapkan data latihan", "Preparing the practice data"],
               ["Bab J memakai demo K: topografi, block model dan jalan angkut pit final fiktif. Area pit dibagi menjadi 631 blok tambang 5 × 5 m, tinggi bench 10 m.",
                "Chapter J uses demo K: fictitious topography, block model and final-pit haul road. The pit area is divided into 631 mining blocks of 5 × 5 m with 10 m benches."], 6.0, Muat),
@@ -75,7 +98,7 @@ pub fn langkah(bab: usize) -> Vec<Langkah> {
               ["Data → aturan tambang → Jalankan → putar & tabel. Tekan ■ untuk menutup demo.",
                "Data → mining rules → Run → playback & table. Press ■ to close the demo."], 5.0, Tidak),
         ],
-        _ => vec![
+        "L" => vec![
             l("L · Blok tambang", ["Menyiapkan data latihan", "Preparing the practice data"],
               ["Bab L membandingkan urutan gali tanpa dan dengan aturan tambang pada blok demo K yang sama.",
                "Chapter L compares the digging sequence without and with mining rules on the same demo K blocks."], 5.0, Muat),
@@ -92,6 +115,7 @@ pub fn langkah(bab: usize) -> Vec<Langkah> {
               ["Aturan menyala di konfigurasi baru (Pit Schedule → Aturan penggalian). Tekan ■ untuk menutup demo.",
                "The rules are on in new configurations (Pit Schedule → Digging rules). Press ■ to close the demo."], 5.0, Tidak),
         ],
+        b => super::demo_bab::langkah(b),
     }
 }
 
@@ -112,6 +136,12 @@ pub struct Demo {
     pub jeda: bool,
     /// ringkasan pembukaan bench: [tanpa aturan, dengan aturan]
     pub catat: [Option<(String, usize)>; 2],
+    /// langkah tujuan: langkah sebelumnya dijalankan berurutan tanpa jeda (mundur, kait uji)
+    pub ke: usize,
+    /// detik langkah yang sudah berjalan (tetap selama dijeda)
+    el: f64,
+    /// keadaan aplikasi pengguna, kembali saat demo ditutup
+    pub simpan: Option<Box<super::demo_bab::Simpanan>>,
 }
 
 fn en() -> usize {
@@ -120,30 +150,43 @@ fn en() -> usize {
 
 impl App {
     pub(super) fn mulai_demo(&mut self, bab: usize) {
-        self.demo = Demo { aktif: true, bab, i: 0, t0: -1.0, ..Default::default() };
+        self.tutup_demo();
+        let s = Some(Box::new(self.demo_simpan()));
+        self.demo = Demo { aktif: true, bab, t0: -1.0, simpan: s, ..Default::default() };
+        self.jadwal = None;
+        self.ada_hasil = false;
+        self.pilih = Pilih::Tidak;
     }
 
-    pub(super) fn demo_aksi_pub(&mut self, a: Aksi) {
-        self.demo_aksi(a);
+    /// demo ditutup: project dan tampilan pengguna kembali seperti sebelum demo
+    pub(super) fn tutup_demo(&mut self) {
+        self.demo.aktif = false;
+        if let Some(s) = self.demo.simpan.take() {
+            self.demo_pulihkan(*s);
+        }
     }
 
-    fn demo_aksi(&mut self, a: Aksi) {
+    /// data demo K + titik jalan angkut pit final
+    pub(super) fn demo_muat(&mut self) {
+        self.muat_demo();
+        if let Some(jd) = self.jadwal.as_mut()
+            && let Ok(inp) = serde_json::from_str::<InputJadwal>(DEMO_JALAN)
+        {
+            jd.inp = inp;
+        }
+        self.putar = false;
+        self.alat = false;
+        self.ps_buka = false;
+        self.legenda = false;
+        self.tampil.sampai_periode = 0;
+        self.atur_kamera(-0.6, 0.9);
+    }
+
+    fn demo_aksi(&mut self, a: Aksi, ctx: &egui::Context) {
         match a {
             Aksi::Tidak => {}
-            Aksi::Muat => {
-                self.muat_demo();
-                if let Some(jd) = self.jadwal.as_mut()
-                    && let Ok(inp) = serde_json::from_str::<InputJadwal>(DEMO_JALAN)
-                {
-                    jd.inp = inp;
-                }
-                self.putar = false;
-                self.alat = false;
-                self.ps_buka = false;
-                self.legenda = false;
-                self.tampil.sampai_periode = 0;
-                self.atur_kamera(-0.6, 0.9);
-            }
+            Aksi::Jalan(f) => f(self, ctx),
+            Aksi::Muat => self.demo_muat(),
             Aksi::Kamera(y, p, f) => {
                 self.atur_kamera(y, p);
                 self.kam.jarak *= f;
@@ -231,10 +274,22 @@ impl App {
         let jam = ctx.input(|i| i.time);
         if self.demo.t0 < 0.0 {
             self.demo.t0 = jam;
-            self.demo_aksi(ls[self.demo.i].aksi);
+            self.demo_aksi(ls[self.demo.i].aksi, ctx);
         }
         let s = &ls[self.demo.i];
+        // jam langkah menunggu hitungan latar
+        let sibuk = self.demo_sibuk();
+        if sibuk {
+            self.demo.t0 = jam;
+        }
+        if !sibuk && self.demo_pit.is_none() && s.sub[0] == super::demo_bab::SIAP {
+            self.demo_pit = self.pf.hasil.clone();
+        }
+        if self.demo.jeda && self.demo.i >= self.demo.ke {
+            self.demo.t0 = jam - self.demo.el;
+        }
         let el = jam - self.demo.t0;
+        self.demo.el = el;
         let (mut maju, mut mundur, mut henti) = (false, false, false);
         let e = en();
         let teks = self.demo_teks(s);
@@ -251,42 +306,45 @@ impl App {
                         ui.label(RichText::new(s.sub[e]).strong());
                     });
                     ui.label(teks);
+                    if matches!(s.aksi, Aksi::Jalan(_)) && !self.pesan.is_empty() {
+                        ui.small(RichText::new(if sibuk { t("Menghitung…") } else { &self.pesan }).color(redup()));
+                    }
                     ui.horizontal(|ui| {
                         mundur = ui.add_enabled(self.demo.i > 0, egui::Button::new("|◀")).on_hover_text(t("Langkah sebelumnya")).clicked();
                         let ik = if self.demo.jeda { "▶" } else { "❚❚" };
                         if ui.button(ik).on_hover_text(t("Putar / jeda")).clicked() {
                             self.demo.jeda = !self.demo.jeda;
                         }
-                        maju = ui.button("▶|").on_hover_text(t("Langkah berikutnya")).clicked();
+                        maju = ui.add_enabled(!sibuk, egui::Button::new("▶|")).on_hover_text(t("Langkah berikutnya")).clicked();
                         henti = ui.button("■").on_hover_text(t("Tutup demo")).clicked();
                         ui.small(RichText::new(format!("{}/{}", self.demo.i + 1, ls.len())).color(redup()));
-                        let u = if self.demo.jeda { 0.0 } else { (el / s.dur).clamp(0.0, 1.0) as f32 };
+                        let u = (el / s.dur).clamp(0.0, 1.0) as f32;
                         ui.add(egui::ProgressBar::new(u).desired_height(4.0));
                     });
                 });
             });
-        if self.demo.jeda {
-            self.demo.t0 = jam - el;
-        } else if el >= s.dur {
+        let kejar = self.demo.i < self.demo.ke;
+        if kejar {
+            maju = !sibuk;
+        } else if !self.demo.jeda && el >= s.dur {
             maju = true;
         }
+        // kait uji PITSTUDIO_DEMO_LOG=1: hasil & galat tiap langkah
+        if maju && std::env::var_os("PITSTUDIO_DEMO_LOG").is_some() {
+            println!("DEMO {} {}/{} {} → {} {}", BAB[self.demo.bab].0, self.demo.i + 1, ls.len(), s.sub[0], self.pesan, self.demo_galat());
+        }
         if henti || (maju && self.demo.i + 1 >= ls.len()) {
-            self.demo.aktif = false;
-            self.putar = false;
-            self.alat = false;
+            self.tutup_demo();
+            // tanpa ini kartu demo tertinggal di layar sampai ada gerakan tetikus
+            ctx.request_repaint();
             return;
         }
         if maju || mundur {
             self.demo.i = if maju { self.demo.i + 1 } else { self.demo.i - 1 };
             self.demo.t0 = -1.0;
-            // mundur: ulangi aksi terakhir yang mengubah data agar keadaan cocok dengan langkah itu
+            // mundur: langkah dari awal diulang supaya keadaan project cocok
             if mundur {
-                for j in (0..self.demo.i).rev() {
-                    if let a @ (Aksi::Jalankan { .. } | Aksi::Muat) = ls[j].aksi {
-                        self.demo_aksi(a);
-                        break;
-                    }
-                }
+                (self.demo.ke, self.demo.i) = (self.demo.i, 0);
             }
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(100));
@@ -328,9 +386,11 @@ mod uji {
 
     #[test]
     fn langkah_lengkap_dwibahasa() {
+        let id: String = BAB.iter().map(|b| b.0).collect();
+        assert_eq!(id, "ABCDEFGHIJKLMNOPQRSTUVW", "bab demo sama dengan HTML 0.1.45");
         for b in 0..BAB.len() {
             let ls = langkah(b);
-            assert!(ls.len() >= 5);
+            assert!(ls.len() >= 3, "{}", BAB[b].0);
             for s in &ls {
                 assert!(s.dur > 0.0 && !s.sub[0].is_empty() && !s.sub[1].is_empty());
                 assert_eq!(s.teks[0].is_empty(), s.teks[1].is_empty(), "{}", s.judul);

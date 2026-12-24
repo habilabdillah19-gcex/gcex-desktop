@@ -24,7 +24,7 @@ pub struct HrUi {
     pub kini: Option<usize>,
     pub permukaan: bool,
     pub galat: String,
-    jalan: Option<Kerja>,
+    pub(super) jalan: Option<Kerja>,
     /// isian angka sebagai teks (kosong = bawaan), indeks konstanta di bawah
     teks: [String; 10],
 }

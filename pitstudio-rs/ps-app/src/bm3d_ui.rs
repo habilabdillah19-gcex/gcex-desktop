@@ -184,6 +184,12 @@ impl App {
         self.b3.on = true;
     }
 
+    /// demo bab N: gradasi satu unsur, blok sampai RL `zhi`
+    pub(super) fn b3_gradasi(&mut self, unsur: &str, zhi: Option<f64>) {
+        let a = &mut self.b3.p.atur;
+        (a.gradasi, a.attr, a.zhi) = (true, unsur.into(), zhi);
+    }
+
     /// `b3Run`: siapkan ulang bila model / permukaan berganti, pilih ulang bila pengaturan berubah
     pub(super) fn b3_perbarui(&mut self) {
         if !self.b3.on {

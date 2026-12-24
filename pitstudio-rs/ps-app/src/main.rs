@@ -24,6 +24,7 @@ mod lapis_ui;
 mod layout_ui;
 mod warna_ui;
 mod geotek_ui;
+mod demo_bab;
 mod demo_ui;
 mod foto;
 mod orto_ui;
@@ -411,6 +412,8 @@ struct App {
     rb: rainbow_ui::RbUi,
     gt: geotek_ui::GtUi,
     demo: demo_ui::Demo,
+    /// pit project latihan demo (dibuat sekali per sesi)
+    demo_pit: Option<Arc<ps_core::pit_final::PitFinal>>,
     ter: teras_ui::TerUi,
     lnk: penghubung_ui::LnkUi,
     ro: ramp_luar_ui::RoUi,
@@ -545,6 +548,7 @@ impl App {
             rb: Default::default(),
             gt: Default::default(),
             demo: Default::default(),
+            demo_pit: None,
             ter: Default::default(),
             lnk: Default::default(),
             ro: Default::default(),
@@ -576,16 +580,12 @@ impl App {
         if std::env::var("PITSTUDIO_SHELL").is_ok_and(|v| v == "1") {
             a.buka_pitshell();
         }
-        // kait uji: PITSTUDIO_DEMO=J / L (opsional :langkah, mis. L:5) mulai demo terpandu
+        // kait uji: PITSTUDIO_DEMO=huruf bab (opsional :langkah, mis. L:5 → langsung ke langkah itu lalu jeda)
         if let Ok(v) = std::env::var("PITSTUDIO_DEMO") {
             let (b, i) = v.split_once(':').map_or((v.as_str(), 0), |(b, i)| (b, i.parse().unwrap_or(0)));
             if let Some(n) = demo_ui::BAB.iter().position(|q| q.0 == b) {
                 a.mulai_demo(n);
-                for (j, s) in demo_ui::langkah(n).iter().enumerate().take(i) {
-                    let _ = j;
-                    a.demo_aksi_pub(s.aksi);
-                }
-                a.demo.i = i;
+                (a.demo.ke, a.demo.jeda) = (i.min(demo_ui::langkah(n).len() - 1), i > 0);
             }
         }
         // kait uji: PITSTUDIO_BATAS=berkas.str impor bentuk awal
@@ -723,6 +723,7 @@ impl App {
         };
         match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| Proyek::dari_json(&t)) {
             Ok(p) => {
+                self.tutup_demo();
                 self.tutup_pit();
                 self.proyek = p;
                 self.jadwal = None;
@@ -768,6 +769,7 @@ impl App {
         if ok != rfd::MessageDialogResult::Ok {
             return;
         }
+        self.tutup_demo();
         self.tutup_pit();
         self.lapisan.retain(|l| l.jenis == impor::Jenis::Bm);
         self.pit = Some(ps_core::proyek_pit::susun(None, t("Pit baru"), &[], None));
@@ -797,9 +799,16 @@ impl App {
                 return;
             }
         };
-        let isi = ps_core::proyek_pit::isi(&pj);
+        // demo dibatalkan dulu supaya project pengguna yang dicadangkan, bukan project latihan
+        self.tutup_demo();
         // bkSebelumBuka: keadaan sekarang dicadangkan sebelum project lain dibuka
         self.cadangkan(&format!("sebelum membuka {nm}"));
+        self.pasang_pit(pj);
+    }
+
+    /// project `.pit.json` yang sudah diperiksa menjadi project aktif
+    fn pasang_pit(&mut self, pj: serde_json::Value) {
+        let isi = ps_core::proyek_pit::isi(&pj);
         self.tutup_pit();
         self.lapisan.retain(|l| l.jenis == impor::Jenis::Bm);
         for (i, s) in isi.topo.iter().enumerate() {
@@ -841,20 +850,7 @@ impl App {
         self.ps_buka = false;
         self.pilih = Pilih::Tidak;
         self.set_proyek_awal();
-        let mut tunda: Vec<&str> = Vec::new();
-        let p = self.pit.as_ref().unwrap();
-        for (kunci, nm) in [
-            ("base", t("bentuk awal pit")),
-            ("sched", t("Pit Schedule")),
-        ] {
-            if p.get(kunci).is_some_and(|v| !v.is_null() && v != &serde_json::json!([])) {
-                tunda.push(nm);
-            }
-        }
         self.pesan = tr!("Dibuka: {} · {} topografi", isi.nama, isi.topo.len());
-        if !tunda.is_empty() {
-            self.pesan += &tr!(" · tersimpan utuh, dihitung setelah modulnya termigrasi: {}", tunda.join(", "));
-        }
     }
 
     /// File → Simpan project (.pit.json): project yang dibuka disimpan dengan semua bagiannya; lapisan topografi /
@@ -907,6 +903,12 @@ impl App {
 
     /// Project yang terbuka dengan lapisan topografi yang tampil sekarang: topografi yang baru diimpor ikut dipakai
     /// *Buat pit* / Edit pit tanpa harus menyimpan project dulu.
+    /// ada topografi, tetapi semua lapisannya dimatikan
+    fn topo_mati(&self) -> bool {
+        let mut tp = self.lapisan.iter().filter(|l| l.jenis == impor::Jenis::Topo).peekable();
+        tp.peek().is_some() && tp.all(|l| !l.tampil)
+    }
+
     fn pit_kini(&self) -> Option<serde_json::Value> {
         self.pit.is_some().then(|| self.susun_pit())
     }
@@ -1224,6 +1226,10 @@ impl App {
         self.mesh_catchment(&mut mesh, &self.proyek.pusat());
         self.mesh_rainbow(&mut mesh, &self.proyek.pusat());
         ps_core::topowarna::warnai(&mut mesh, &self.wr.topo);
+        // lapisan Topografi dimatikan: permukaannya ikut hilang, bukan hanya garisnya
+        if self.topo_mati() {
+            impor::buang_topo(&mut mesh);
+        }
         self.mesh = mesh;
         self.foto = Arc::new(self.or_mesh());
         let mut v = Vec::with_capacity(self.mesh.pos.len() * 9);
@@ -1253,7 +1259,7 @@ impl App {
         }
         self.verts = Arc::new(v);
         self.garis = Arc::new(if self.lapis_garis && !self.lx.solo { self.mesh.garis.iter().flatten().copied().collect() } else { Vec::new() });
-        let mut gw = impor::vertex_garis(&self.lapisan, self.proyek.pusat(), &self.wr.topo);
+        let mut gw = impor::vertex_garis(&self.lapisan, self.proyek.pusat(), &self.wr.topo, &|p| self.pit_tergali(p));
         if jalur {
             // kontur lama tidak melayang di atas galian; string pit tidak menutupi permukaannya
             self.jl_potong_garis(&mut gw, self.proyek.pusat());
@@ -1335,6 +1341,7 @@ impl App {
                 }
                 if ui.button(t("Muat data demo")).clicked() {
                     ui.close();
+                    self.tutup_demo();
                     self.muat_demo();
                 }
                 ui.separator();
@@ -2511,6 +2518,8 @@ impl App {
                 .corner_radius(3)
                 .inner_margin(Margin::symmetric(8, 5))
                 .show(ui, |ui| {
+                    // tidak menimpa panel di sebelah area 3D yang sempit
+                    ui.set_max_width((rect.width() - 34.0).max(160.0));
                     if ag {
                         self.ag_kartu(ui);
                     }
@@ -2520,7 +2529,7 @@ impl App {
                     if ag {
                         ui.separator();
                     }
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing.x = 0.0;
                         ui.label(tebal(t(if ag { "Blok tambang" } else { "Block model" })).color(pri()));
                         ui.label(tr!(" · {} blok · ", self.proyek.blok.len()));

@@ -598,7 +598,7 @@ impl App {
 
     /// a100 `pshDesainUlang`: "Pit final dari lantai shell" — lantai shell (pshLantaiShell) jadi bentuk awal mode Dasar pit
     /// (poligon di RL lantai), lalu *Buat pit* bench demi bench + jalan dengan parameter project.
-    fn jadikan_desain_shell(&mut self) {
+    pub(super) fn jadikan_desain_shell(&mut self) {
         let Some(i) = self.psh.pilih else { return };
         let cells = {
             let b = self.psh.baris();

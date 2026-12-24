@@ -311,6 +311,9 @@ impl App {
                 // kait uji: PITSTUDIO_PERDALAM=<RL> → perdalam otomatis setelah pit dibuat
                 let zt_uji = std::env::var("PITSTUDIO_PERDALAM").ok().and_then(|v| v.parse::<f64>().ok());
                 self.pesan = tr!("Pit dibuat: {} bench · {} m³ galian · {} ms", p.hasil.bench.len(), angka(p.vol.tot, 0), p.ms);
+                if self.topo_mati() {
+                    self.pesan = t("⚠ Pit dibuat TANPA topografi karena lapisan Topografi dimatikan (galian 0 m³). Nyalakan lapisan Topografi, lalu Buat pit lagi.").into();
+                }
                 self.ra_pit_baru(&p);
                 self.pf.terbaca = None;
                 self.pf.hasil = Some(Arc::new(p));
@@ -469,13 +472,20 @@ impl App {
         !p.mesh_topo.is_empty()
     }
 
+    /// titik topografi yang sudah tergali pit yang tampil
+    pub(super) fn pit_tergali(&self, p: [f64; 3]) -> bool {
+        self.pf.hasil.as_ref().filter(|h| !h.mesh_topo.is_empty()).is_some_and(|h| ps_core::tin_pit::grid_z(&h.surf.g, p[0], p[1]) < p[2] - 0.3)
+    }
+
     /// Garis string pit (crest / toe / lantai / garis potong topo) berwarna, format `impor::vertex_garis`.
     pub(super) fn garis_pit(&self, v: &mut Vec<f32>, o: [f64; 3]) {
         let Some(p) = &self.pf.hasil else { return };
         let bulan = self.fr_string();
-        for s in p.hasil.s.iter().chain(&p.day).chain(&bulan) {
+        // string bench dipotong di topografi seperti HTML; garis potong topografi (`day`) dan jalan luar utuh
+        let potong = p.hasil.s.iter().chain(&bulan).flat_map(|s| p.potongan_tampil(s).into_iter().map(move |q| (s, q)));
+        for (s, pts) in potong.chain(p.day.iter().map(|s| (s, s.pts.clone()))) {
             let c = ps_core::hex(self.wr.string(&s.t));
-            for w in s.pts.windows(2) {
+            for w in pts.windows(2) {
                 for q in w {
                     v.extend_from_slice(&[(q[0] - o[0]) as f32, (q[1] - o[1]) as f32, (q[2] - o[2]) as f32]);
                     v.extend_from_slice(&c);

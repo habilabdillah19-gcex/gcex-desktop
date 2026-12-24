@@ -50,7 +50,14 @@ impl App {
         // lantai & simpang didahulukan
         l.sort_by_key(|l| l.jenis == penghubung::JenisLabel::Crest);
         let mut ada: Vec<egui::Rect> = Vec::new();
-        for l in l {
+        for mut l in l {
+            // titik label di atas topografi (bagian string yang tidak digali): pindah ke titik paling timur yang tergali
+            let atas = |p: &[f64; 3]| p[2] > h.topo_z(p[0], p[1]) + 0.05;
+            if l.jenis == penghubung::JenisLabel::Crest && atas(&l.p) {
+                let q = h.hasil.s.iter().filter(|s| s.t == "crest").flat_map(|s| &s.pts).filter(|p| (p[2] - l.rl).abs() < 0.05 && !atas(p)).max_by(|a, b| a[0].total_cmp(&b[0]));
+                let Some(q) = q else { continue };
+                l.p = [q[0], q[1], l.p[2]];
+            }
             let Some(c) = ke(l.p[0], l.p[1], l.p[2]) else { continue };
             let rl = ps_core::js::to_fixed(l.rl, 1).trim_end_matches(".0").to_string();
             let (s, warna) = match l.jenis {

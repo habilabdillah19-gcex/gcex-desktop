@@ -14,6 +14,7 @@
 #   PITSTUDIO_FRONT="rl|target|e,n;…[|s:e,n][|terima]"  setelah pit jadi, hitung satu bulan front galian
 #   PITSTUDIO_PANDU="[bench;]zt=RL;tv=m3;terima;balik=0;sb=e,n;…"  setelah pit jadi, desain terpandu (bench = bench demi bench) lalu perintahnya; "siap" = jendela persiapan saja
 #   PITSTUDIO_IMPOR="topo:a.str;desain:b.str;bm:c.mdl"   antrean impor;  PITSTUDIO_SIMPAN=hasil.pit.json
+#   PITSTUDIO_DEMO=X[:n]            demo terpandu bab X, lompat ke langkah n lalu jeda;  PITSTUDIO_DEMO_LOG=1  cetak hasil / galat tiap langkah
 # Pakai:  xvfb-run -a -s "-screen 0 1600x900x24" alat/jalankan_headless.sh <ps-app> <layar.png> [detik]
 # Catatan: jangan set WGPU_BACKEND=gl (gagal membuat surface di Xvfb); biarkan wgpu memilih Vulkan (lavapipe).
 APP=$1; PNG=$2; T=${3:-25}

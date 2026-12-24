@@ -63,6 +63,11 @@ impl PitFinal {
     fn lk<'a>(&'a self, tz: &'a dyn Fn(f64, f64) -> f64, potong: bool, tutup: bool) -> Lingkungan<'a> {
         Lingkungan { topo_z: if self.topo_g.is_empty() { None } else { Some(tz) }, potong, tutup, kait: true }
     }
+    /// potongan string di bawah topografi untuk 3D (`drawStrings` → `cutPieces(s, true)`)
+    pub fn potongan_tampil(&self, s: &Str) -> Vec<Vec<[f64; 3]>> {
+        let tz = |e: f64, n: f64| self.topo_z(e, n);
+        ekspor_pit::cut_pieces(s, true, &self.lk(&tz, true, true)).pcs
+    }
     /// string ekspor (`xcStrings`) sesuai opsi "Potong string di topografi" / "Tutup string"
     pub fn string_ekspor(&self, potong: bool, tutup: bool) -> Vec<ekspor_pit::StrX> {
         let tz = |e: f64, n: f64| self.topo_z(e, n);

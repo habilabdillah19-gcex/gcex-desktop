@@ -134,7 +134,7 @@ impl App {
                         tr!("{} t ore @ {} g/t · waste {} BCM · SR {} BCM/t{} · {} oz", singkat(r.ore), angka(r.kadar, 2), singkat(r.waste), r.sr.map_or("–".into(), |v| angka(v, 2)), luar, singkat(r.oz))
                     }
                 };
-                let s = ui.horizontal(|ui| {
+                let s = ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing.x = 5.0;
                     ui.add(egui::Label::new(tebal(b.nama.as_str()).color(pri())).sense(egui::Sense::click())).union(ui.add(egui::Label::new(isi).sense(egui::Sense::click())))
                 });
@@ -147,7 +147,7 @@ impl App {
                         ui.ctx().request_repaint_after(std::time::Duration::from_secs(1));
                     }
                     Frame::new().fill(if baru { sorot() } else { Color32::TRANSPARENT }).inner_margin(Margin::symmetric(4, 1)).show(ui, |ui| {
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.spacing_mut().item_spacing.x = 4.0;
                             ui.small("→");
                             for (s, w) in selisih(a, r) {
@@ -164,7 +164,7 @@ impl App {
                 }
             }
         }
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let on = self.lx.p.auto_gt;
             ui.small(RichText::new(if on { t("otomatis dari block model tiap desain berubah") } else { t("Grade × tonnage desain otomatis: mati") }).color(redup()));
             ganti = ui.add(egui::Button::new(RichText::new(if on { t("matikan") } else { t("nyalakan") }).small().color(pri())).frame(false)).clicked();

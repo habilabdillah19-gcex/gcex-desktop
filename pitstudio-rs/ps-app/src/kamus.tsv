@@ -306,13 +306,11 @@ Pit baru	New pit	Pit nuevo	Pit anyar
 Project baru. Impor topografi lewat File → Impor topografi.	New project. Import topography via File → Import topography.	Proyecto nuevo. Importe la topografía con Archivo → Importar topografía.	Project anyar. Impor topografi ngaliwatan File → Impor topografi.
 Gagal membuka {}: {}\n\nProject yang sedang terbuka tidak diubah.	Could not open {}: {}\n\nThe project currently open was not changed.	No se pudo abrir {}: {}\n\nEl proyecto abierto no se modificó.	Gagal muka {}: {}\n\nProject nu keur dibuka teu dirobah.
 ⚠ Gagal membuka {}	⚠ Could not open {}	⚠ No se pudo abrir {}	⚠ Gagal muka {}
-bentuk awal pit	initial pit shape	forma inicial del pit	wangun awal pit
 staging	staging	staging	staging
 catchment	catchment	cuenca	catchment
 ortofoto	orthophoto	ortofoto	ortofoto
 pit shell	pit shell	pit shell	pit shell
 Dibuka: {} · {} topografi	Opened: {} · {} topography	Abierto: {} · {} topografía	Dibuka: {} · {} topografi
- · tersimpan utuh, dihitung setelah modulnya termigrasi: {}	 · kept intact, computed once its module is migrated: {}	 · conservado íntegro, se calculará cuando su módulo esté migrado: {}	 · disimpen utuh, diitung saatos modulna dipindahkeun: {}
 Disimpan: {}	Saved: {}	Guardado: {}	Disimpen: {}
 Simpan project gagal	Saving the project failed	Error al guardar el proyecto	Nyimpen project gagal
 Project · {} topografi · belum ada blok tambang	Project · {} topography · no mining blocks yet	Proyecto · {} topografía · aún sin bloques de minado	Project · {} topografi · can aya blok tambang
@@ -1976,3 +1974,4 @@ block model	block model	modelo de bloques	block model
 Pit Schedule	Pit Schedule	Pit Schedule	Pit Schedule
 PNG…	PNG…	PNG…	PNG…
 Paskan	Fit	Ajustar	Pasken
+⚠ Pit dibuat TANPA topografi karena lapisan Topografi dimatikan (galian 0 m³). Nyalakan lapisan Topografi, lalu Buat pit lagi.	⚠ The pit was built WITHOUT topography because the Topography layer is off (0 m³ cut). Turn the Topography layer on, then Build pit again.	⚠ El pit se creó SIN topografía porque la capa Topografía está apagada (corte 0 m³). Active la capa Topografía y vuelva a Crear pit.	⚠ Pit dijieun TANPA topografi sabab lapisan Topografi dipareuman (galian 0 m³). Hurungkeun lapisan Topografi, tuluy Jieun pit deui.

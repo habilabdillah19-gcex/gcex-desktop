@@ -88,7 +88,7 @@ impl App {
     }
 
     pub(super) fn siapkan_naskah(&mut self) {
-        self.demo_aksi_pub(demo_ui::Aksi::Muat);
+        self.demo_muat();
         self.hapus_hasil();
         self.legenda = true;
         self.lini = true;

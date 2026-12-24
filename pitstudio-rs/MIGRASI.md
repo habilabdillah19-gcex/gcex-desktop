@@ -20,7 +20,7 @@ Ukuran sumber HTML (`web-src-ps/a*.js`, tanpa i18n): ±2,1 MB. Metode tiap tahap
 | 14 | Peta & tampilan (warna topo, palet, legenda, grid, ortofoto, kontur, rainbow, solid alat, lapisan) | a59 a60 a62 a71 a72 a73 a75 a78 a92 a93 a95 a96 a107 a102 a39 | 198 | **tuntas** (3D dasar, solid; tema gelap/terang + area kerja bertab gaya PSO; a93 Rainbow Contour: mesin `ps_core::rainbow` bit-sama 6 varian — interval 5/10/2,5, toleransi, tukar A–B, sel tetap, kelas sendiri + warna sendiri — `tests/rainbow_paritas.rs`, kunci `data/rainbow/`; jendela Alat → Rainbow Contour: topografi per lapisan / pit final / desain impor, tabel luas & volume per kelas, drape di 3D, CSV, kait `PITSTUDIO_RAINBOW`. a59 warna topografi + hillshade dan a95 warna garis: bagian 14a. a7 Layout peta + Rainbow PNG: bagian 14b. Palet, tab Data, Rainbow datar: bagian 14h. **tuntas**) |
 | 15 | Hidrologi: catchment, poligon CT, buang pit | a97 a98 a86 | 49 | **sebagian**: ctCalc bit-sama (`catchment_paritas`), poligon batas bersama + DXF/STR bit-sama (`ctpoly_paritas`); jendela Alat → Catchment area (permukaan topo / topo+pit / topo+desain, titik keluaran klik 3D, tabel, warna + alur + titik di 3D, ekspor). Ganti nama (klik nama di tabel) dan simpan di project (a98 ctSave/ctRestore: `catch` format HTML, dipulihkan dengan hitung ulang di permukaan yang sama + poligon + nama; simpan → buka → simpan identik). Edit titik poligon di 3D + label: 15b. Layout peta (ctPeta) dan a86 buang pit: selesai |
 | 16 | UI: menu, dock, klik kanan, pintasan, ukuran, adaptif, industri, aksesibilitas | a2 a10 a41 a44 a58 a61 a64 a76 a80 a90 a91 a94 a99e a99f a84 a106 | 120 | sebagian |
-| 17 | Demo & tutorial (bab demo, video, kartu) | a24_demo a28 a32 a63 a82 a89 a99a a99d a47 a47b a99h | 164 | sebagian (demo K; Demo terpandu bab J & L dengan logika tambang + keterangan EN, padanan HTML 0.1.43/0.1.44) |
+| 17 | Demo & tutorial (bab demo, video, kartu) | a24_demo a28 a32 a63 a82 a89 a99a a99d a47 a47b a99h | 164 | **tuntas**: Demo terpandu 23 bab A–W (`demo_ui.rs`, `demo_bab.rs`), ID + EN, dijalankan pada data latihan tertanam oleh mesin sebenarnya; lihat bagian 17 |
 | — | i18n (ID/EN/ES/SU) | a29 a33 a50 a74 a99g a100b…a106b | 251 | ikut tiap tahap |
 
 Setelah tahap 17: uji menyeluruh di Windows (CI), lalu commit + push sekali (zip portabel terbit di Release).
@@ -419,3 +419,19 @@ desain terpandu dan ramp luar poligon; batas yang dibuka dari berkas project tid
 - **Kamus**: jendela lantai bertingkat dan trim belum diterjemahkan sejak 8f; kini lengkap. Uji `semua_teks_ada_di_kamus` menolak teks baru tanpa
   terjemahan.
 - Diperiksa, sudah ada: a34 (Lapisan jadwal & sayatan), a26 label *Simpang jalan* dan pengecualian cek jalan, a94 (jendela egui selalu di dalam layar).
+
+## 17. Demo terpandu A–W
+- **Menu Bantuan → Demo terpandu**: 23 bab sama dengan HTML. Tiap langkah menjalankan perintah aplikasi yang sebenarnya (Buat pit, staging, hauling,
+  jadwal, catchment, pit shell, …) pada data latihan tertanam (`k.pit.json.gz`, `demo_k.mdl.gz`), bukan rekaman; jam langkah menunggu hitungan selesai.
+- **Project pengguna aman**: project dan tampilan disimpan di memori saat demo mulai dan dikembalikan saat ditutup / selesai. Membuka atau
+  membuat project di tengah demo menutup demo lebih dulu.
+- Tombol: mundur (mengulang dari awal bab supaya keadaan project cocok), jeda, maju, tutup.
+- Kait uji: `PITSTUDIO_DEMO=X[:n]` (bab X, lompat ke langkah n lalu jeda), `PITSTUDIO_DEMO_LOG=1` (hasil / galat tiap langkah). Uji
+  `langkah_lengkap_dwibahasa` menuntut urutan A–W, ≥ 3 langkah, dan teks dua bahasa.
+- Beda dengan HTML: bab W memakai blok hitung 10 m dan kedalaman tambahan 30 m supaya selesai dalam hitungan detik.
+- **Cacat aplikasi yang ditemukan lewat demo, sudah diperbaiki**:
+  - Lapisan Topografi dimatikan, tetapi permukaannya tetap tampil (`impor::buang_topo`).
+  - Kontur topografi melayang di atas galian (`pit_tergali`).
+  - String pit di atas topografi ikut tergambar; kini dipotong seperti `drawStrings` HTML (`PitFinal::potongan_tampil`). Label RL pindah ke bagian tergali.
+  - Buat pit dengan lapisan Topografi mati menghasilkan galian 0 m³ tanpa keterangan (HTML juga); native kini memberi peringatan.
+  - Kotak ringkasan grade × tonnage menimpa panel Pit Schedule; kini mengikuti lebar area 3D.

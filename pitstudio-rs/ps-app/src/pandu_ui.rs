@@ -45,7 +45,7 @@ struct Kini {
     galat: String,
 }
 
-struct Kerja {
+pub(super) struct Kerja {
     kirim: Sender<Perintah>,
     kini: Arc<Mutex<Kini>>,
     terkirim: usize,
@@ -58,7 +58,7 @@ pub struct PdUi {
     final_: bool,
     zt: Option<f64>,
     target: Option<f64>,
-    kerja: Option<Kerja>,
+    pub(super) kerja: Option<Kerja>,
     /// hasil Pit final sebelum desain ini dimulai (dipulihkan oleh Buang)
     semula: Option<Arc<PitFinal>>,
     /// Ubah bentuk bench: cincin yang diseret, jumlah bench saat dimulai, titik yang dipegang

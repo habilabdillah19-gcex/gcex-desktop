@@ -24,7 +24,7 @@ pub struct Fase {
 }
 
 /// simulasi face position di utas latar
-struct Kerja {
+pub(super) struct Kerja {
     hasil: Arc<Mutex<Option<Result<Vec<Muka>, String>>>>,
     maju: Arc<AtomicUsize>,
     batal: Arc<AtomicBool>,
@@ -33,7 +33,7 @@ struct Kerja {
 
 #[derive(Default)]
 pub struct MukaUi {
-    jalan: Option<Kerja>,
+    pub(super) jalan: Option<Kerja>,
     res: Vec<Muka>,
     vs: f64,
     dtk: f32,

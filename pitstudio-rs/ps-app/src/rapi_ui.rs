@@ -79,6 +79,13 @@ fn nama(s: &Setelan, k0: &Setelan) -> String {
     o
 }
 
+impl RaUi {
+    /// rekomendasi otomatis sedang berjalan
+    pub(super) fn auto_jalan(&self) -> bool {
+        self.auto.as_ref().is_some_and(|a| a.tahap < 3)
+    }
+}
+
 impl App {
     /// `tidyNote`: sesudah *Buat pit*, jendela dibuka bila ada cacat / peringatan (tidak saat demo terpandu atau kait uji)
     pub(super) fn ra_pit_baru(&mut self, p: &ps_core::pit_final::PitFinal) {

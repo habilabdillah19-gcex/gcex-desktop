@@ -58,6 +58,10 @@ fn tombol(ui: &mut egui::Ui, c: &mut u32) -> bool {
 }
 
 impl Warna {
+    /// demo bab R: warna garis untuk sesi ini saja (tidak ditulis ke preferensi)
+    pub(super) fn demo_garis(&mut self, w: &[(&str, u32)]) {
+        self.garis.extend(w.iter().map(|q| (q.0.to_string(), q.1)));
+    }
     pub fn muat() -> Warna {
         let v: Value = berkas().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
         Warna { topo: Self::topo_dari(&v["psTopoCol"]), garis: baca_garis(&v["psWarna"]), pilih: None }

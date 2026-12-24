@@ -212,9 +212,13 @@ impl App {
         static SUDAH: std::sync::Once = std::sync::Once::new();
         let mut kali_ini = false;
         SUDAH.call_once(|| kali_ini = true);
-        if !kali_ini {
-            return;
+        if kali_ini {
+            self.bt_perintah(v);
         }
+    }
+
+    /// perintah berurutan `bt_kait` (kait uji dan demo terpandu)
+    pub(super) fn bt_perintah(&mut self, v: &str) {
         self.ps_buka = true;
         for a in v.split(';') {
             let (k, x) = a.split_once('=').unwrap_or((a, ""));

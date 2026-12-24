@@ -3,7 +3,7 @@
 use super::*;
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Pref {
     /// nomor antrean / kunci periode di atas blok
@@ -21,7 +21,7 @@ impl Default for Pref {
         Pref { label: true, op: 1.0, lg: None, lg_min: false, auto_gt: true }
     }
 }
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct LapisUi {
     pub p: Pref,
     /// "Hanya permukaan": semua kerangka, blok dan Block model 3D disembunyikan sementara
