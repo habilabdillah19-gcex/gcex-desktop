@@ -183,7 +183,7 @@ impl Tabel {
         Ok(r)
     }
 
-    /// `bxInfer`: jarak terkecil antar nilai koordinat, dari cuplikan baris seperti HTML. Pada kisi teratur di atas 50.000 baris
+    /// `bxInfer`: jarak terkecil antar nilai koordinat, dari cuplikan baris seperti HTML. Pada kisi teratur mulai 100.000 baris
     /// cuplikannya bisa seirama dengan urutan baris sehingga ukurannya kelipatan yang salah; bandingkan dengan `jarak_penuh`.
     pub fn jarak(&self, kol: usize) -> f64 {
         self.jarak_tiap(kol, (self.n / 50000).max(1))

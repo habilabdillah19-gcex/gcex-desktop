@@ -47,7 +47,7 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | `SA.prjOpen` | Membuka `.prj` saat project lain terbuka memuat ulang halaman di tengah pembukaan, sehingga `.prj`-nya bisa tidak jadi terbuka (terlihat saat uji silang) | langsung terbuka |
 | `SA.openProjFile`, `FP.openFolder` | Project senama di peramban tertimpa tanpa bertanya, termasuk pekerjaan yang belum masuk folder | yang lama diamankan dengan nama baru |
 | `sambung.js` | Sesudah "Lewati", file senama berukuran beda tetap dipakai | ukuran berbeda ditolak kecuali pengguna memilihnya sendiri |
-| `bxInfer` (import CSV tanpa kolom ukuran) | Di atas 50.000 baris ukuran blok ditebak dari cuplikan baris; pada kisi teratur cuplikannya bisa seirama, mis. 100 × 100 × 20 blok 10 m terbaca 40 m di X, sehingga **volume dan tonase 4 kali** | kedua tebakan ditampilkan; bila berbeda, pengguna harus memilih |
+| `bxInfer` (import CSV tanpa kolom ukuran; diperbaiki di HTML 0.24.126) | Mulai 100.000 baris ukuran blok ditebak dari cuplikan baris; pada kisi teratur cuplikannya bisa seirama, mis. 100 × 100 × 20 blok 10 m terbaca 40 m di X, sehingga **volume dan tonase 4 kali** | kedua tebakan ditampilkan; bila berbeda, pengguna harus memilih |
 | `anch` / `G` (menurut kode, tidak dijalankan di HTML) | Import ulang model yang lebih luas: penggeser sayatan tetap berhenti di batas model pertama | batas penggeser mengikuti model |
 | `ukur.js` (menurut kode, tidak dijalankan di HTML) | Titik ukur 2D tidak dihapus saat bidang sayatan berganti, jaraknya mencampur dua sumbu | titik dihapus |
 | `electron/main.js` | `TERMS_VERSION` 2026-10-29, padahal teks syaratnya versi 2026-11-27: pengguna lama tidak diminta menyetujui teks baru | ditiru, menunggu keputusan pemilik |
