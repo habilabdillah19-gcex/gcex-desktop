@@ -82,10 +82,8 @@ impl App {
     }
     /// Baca kepala .mdl, atau seluruh CSV, lalu buka jendela pilihan import.
     pub fn buka_impor(&mut self, f: PathBuf, folder: Option<PathBuf>) {
-        let nomor = self.nomor;
         let nama = f.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        self.salin = Some(format!("Membaca {nama}…"));
-        self.kerja.terpisah(move |_| {
+        self.latar(format!("Membaca {nama}…"), move || {
             let r = (|| {
                 if let Some(k) = sumber::kepala(&f)? {
                     return Ok(Err(k));
@@ -100,8 +98,7 @@ impl App {
                 Ok(Ok((t, a, uk)))
             })();
             Box::new(move |a: &mut App| {
-                a.salin = None;
-                if a.nomor != nomor || a.impor.is_some() {
+                if a.impor.is_some() {
                     return;
                 }
                 match r {

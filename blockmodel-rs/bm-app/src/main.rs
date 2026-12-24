@@ -92,6 +92,8 @@ pub struct App {
     pub sibuk_nomor: u64,
     /// salinan besar di latar; jendela tetap bisa dipakai
     pub salin: Option<String>,
+    /// file yang sedang dibaca untuk diimport (nomor, teks); boleh beberapa sekaligus
+    pub membaca: Vec<(u64, String)>,
     kabar: Vec<Kabar>,
     pub tunda: Option<Tunda>,
     /// sudah boleh tutup, tinggal melepas kunci folder
@@ -149,6 +151,7 @@ impl App {
             sibuk: None,
             sibuk_nomor: 0,
             salin: None,
+            membaca: vec![],
             kabar: vec![],
             tunda: None,
             pamit: None,
@@ -299,7 +302,7 @@ impl App {
                 ui.colored_label(tema::redup(), HAK_CIPTA);
                 ui.separator();
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    let kerja = if self.tunda.is_some() || self.pamit.is_some() { Some("Menyimpan dulu…") } else { self.sibuk.as_ref().map(|s| s.0.as_str()).or(self.salin.as_deref()) };
+                    let kerja = if self.tunda.is_some() || self.pamit.is_some() { Some("Menyimpan dulu…") } else { self.sibuk.as_ref().map(|s| s.0.as_str()).or(self.salin.as_deref()).or(self.membaca.first().map(|m| m.1.as_str())) };
                     if let Some(t) = kerja {
                         ui.spinner();
                         ui.add(egui::Label::new(t).truncate());

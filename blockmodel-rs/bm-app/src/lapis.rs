@@ -92,7 +92,8 @@ impl AturLapis {
         let (s, l) = (c("ovTopoS", false), c("ovTopoL", false));
         AturLapis {
             topo: s || l,
-            topo_wujud: if s && l { Wujud::Dua } else if l { Wujud::Garis } else { Wujud::Muka },
+            // `ovTopoMode` hanya ditulis native: wujud yang diingat selama topografi dimatikan
+            topo_wujud: if s && l { Wujud::Dua } else if l { Wujud::Garis } else if s { Wujud::Muka } else { WUJUD.iter().find(|x| u["ovTopoMode"] == x.1).map_or(Wujud::Muka, |x| x.0) },
             pit: c("ovPit", false),
             pit_wujud: WUJUD.iter().find(|x| u["ovPitMode"] == x.1).map_or(Wujud::Muka, |x| x.0),
             gradasi: u["ovWarna"] == "grad",
@@ -117,6 +118,7 @@ impl AturLapis {
         for (k, v) in [
             ("ovTopoS", json!(self.topo && self.topo_wujud.muka())),
             ("ovTopoL", json!(self.topo && self.topo_wujud.garis())),
+            ("ovTopoMode", json!(kode(self.topo_wujud))),
             ("ovPit", json!(self.pit)),
             ("ovPitMode", json!(kode(self.pit_wujud))),
             ("ovWarna", json!(if self.gradasi { "grad" } else { "seragam" })),
@@ -289,11 +291,17 @@ impl App {
         self.tampilan_berubah();
     }
 
+    fn kunci_dasar(&self) -> String {
+        format!("{}|{}|{:?}|{}", self.nomor, self.sp.versi_data, self.v.area, self.sp.atur.batas)
+    }
+    /// Permukaan topografi untuk data yang sekarang; `None` = belum selesai disusun.
+    pub fn dasar_kini(&self) -> Option<Arc<Dasar>> {
+        self.sp.dasar.clone().filter(|_| !self.sp.menghitung_dasar && self.sp.kunci_dasar == self.kunci_dasar())
+    }
     /// Tiap frame: susun ulang di latar apa yang datanya berubah. Yang lama tetap tampil sampai yang baru siap.
     pub fn perbarui_lapis(&mut self) {
         let Some(p) = &self.proyek else { return };
-        let ar = self.v.area;
-        let k = format!("{}|{}|{ar:?}|{}", self.nomor, self.sp.versi_data, self.sp.atur.batas);
+        let (ar, k) = (self.v.area, self.kunci_dasar());
         if !self.sp.menghitung_dasar && self.sp.kunci_dasar != k {
             let (data, batas, nomor) = (p.data.clone(), self.sp.atur.batas, self.nomor);
             let kerja = move || {

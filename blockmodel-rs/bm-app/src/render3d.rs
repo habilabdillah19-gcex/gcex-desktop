@@ -145,7 +145,7 @@ struct LapisGpu {
     ubuf: wgpu::Buffer,
     bg: wgpu::BindGroup,
     segitiga: Vec<(wgpu::Buffer, u32)>,
-    tekstur: Option<(wgpu::BindGroup, wgpu::Buffer, u32)>,
+    tekstur: Option<(wgpu::BindGroup, Vec<(wgpu::Buffer, u32)>)>,
 }
 
 struct Gpu {
@@ -366,7 +366,7 @@ impl egui_wgpu::CallbackTrait for Gambar {
         for l in &self.lapis {
             if !g.lapis.contains_key(&l.versi) {
                 let (ubuf, bg) = seragam(dev, &g.bgl);
-                let tekstur = l.isi.tekstur.as_ref().and_then(|(o, t)| Some((g.tekstur(dev, q, o), buf(dev, q, bytemuck::cast_slice(&t[..t.len().min(MAKS_BUFFER / 20 / 3 * 3)]))?, t.len() as u32)));
+                let tekstur = l.isi.tekstur.as_ref().map(|(o, t)| (g.tekstur(dev, q, o), pecah(bytemuck::cast_slice(t), 20)));
                 g.lapis.insert(l.versi, LapisGpu { ubuf, bg, segitiga: pecah(bytemuck::cast_slice(&l.isi.segitiga), 16), tekstur });
             }
             q.write_buffer(&g.lapis[&l.versi].ubuf, 0, bytemuck::cast_slice(&self.seragam(&l.mvp, l.op)));
@@ -390,7 +390,7 @@ impl egui_wgpu::CallbackTrait for Gambar {
                     rp.set_vertex_buffer(0, b.slice(..));
                     rp.draw(0..*n, 0..1);
                 }
-                if let Some((bg, b, n)) = &k.tekstur {
+                for (bg, b, n) in k.tekstur.iter().flat_map(|(bg, b)| b.iter().map(move |(b, n)| (bg, b, n))) {
                     rp.set_pipeline(tek);
                     rp.set_bind_group(1, bg, &[]);
                     rp.set_vertex_buffer(0, b.slice(..));

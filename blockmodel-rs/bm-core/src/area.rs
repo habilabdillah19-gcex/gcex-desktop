@@ -109,6 +109,18 @@ fn ujung(p: [f64; 3], s: &[[f64; 3]], d: f64) -> [f64; 3] {
     p
 }
 
+/// Kotak seluruh data project tanpa bor (block model, topografi, desain pit), untuk menghitung ulang jangkar ketika salah satunya
+/// (`tanpa`) dihapus atau diganti. `None` = tidak ada data lagi.
+pub fn kotak_data(d: &Value, m: Option<&Model>, tanpa: &str) -> Option<[f64; 6]> {
+    let mut g = m.map_or(crate::spasial::KOTAK_KOSONG, |m| m.ext);
+    for k in ["topoData", "pitData"].into_iter().filter(|k| *k != tanpa) {
+        baris(d, k).for_each(|p| crate::spasial::perluas(&mut g, [angka(p, 0), angka(p, 1), angka(p, 2)]));
+    }
+    if g[4] > 1e17 {
+        (g[4], g[5]) = (0.0, 100.0);
+    }
+    (g[1] >= g[0]).then_some(g)
+}
 /// Batas koordinat project tanpa bor diambil dari block model bila belum ada, atau bila jangkarnya > 100 km dari model.
 /// Hasil: data baru dan jumlah titik topografi / pit (> 50 km dari model) yang dibuang.
 pub fn jangkar(d: &Value, m: &Model) -> Option<(Value, usize)> {

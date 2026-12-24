@@ -123,6 +123,7 @@ impl App {
     pub fn galat_kerja(&mut self) {
         self.sibuk = None;
         self.salin = None;
+        self.membaca.clear();
         self.bersihkan_macet();
         self.kabar("Pekerjaan latar berhenti karena galat tak terduga. Pekerjaan Anda masih terbuka; coba simpan sebagai .dh3d.", true);
     }
@@ -182,6 +183,8 @@ impl App {
             } else {
                 "folder proyek tidak merespons".into()
             }
+        } else if t.tutup && !self.membaca.is_empty() {
+            "file yang diimport masih dibaca; bila ditutup sekarang, isinya tidak masuk project".into()
         } else if t.tutup && self.salin.is_some() {
             "file masih disalin; bila ditutup sekarang, file itu tidak jadi".into()
         } else {
@@ -559,7 +562,7 @@ impl App {
             self.boleh_tutup = true;
         }
         // berkas dari baris perintah atau dari jendela kedua, sesudah gerbang terbuka dan tidak ada yang menunggu jawaban
-        if self.gerbang == crate::gerbang::Gerbang::Buka && self.dialog.is_none() && self.sibuk.is_none() && self.tunda.is_none() && self.impor.is_none() && self.salin.is_none() {
+        if self.gerbang == crate::gerbang::Gerbang::Buka && self.dialog.is_none() && self.sibuk.is_none() && self.tunda.is_none() && self.impor.is_none() && self.salin.is_none() && self.membaca.is_empty() {
             if self.nanti.is_none() {
                 self.nanti = self.titipan.as_ref().and_then(|t| t.ambil());
                 self.fokus |= self.nanti.is_some();
@@ -817,6 +820,8 @@ impl App {
         self.lepas_folder();
         self.lepas_blok();
         self.proyek = None;
+        self.sp = Default::default();
+        self.membaca.clear();
         self.ketik_site = None;
         self.kotor_sejak = None;
         self.tertunda = None;

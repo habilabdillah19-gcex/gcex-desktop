@@ -320,3 +320,52 @@ fn rujukan_bolak_balik() {
     let b = bm_core::rujukan::Tali::baru(&t.nama, t.g.to_vec(), 1);
     assert_eq!((b.warna, b.tebal), (t.warna, t.tebal));
 }
+
+// ---------- temuan pemeriksa tahap 3 ----------
+#[test]
+fn data_referensi_yang_tidak_terbaca_tidak_hilang() {
+    use bm_core::rujukan::Rujukan;
+    let rusak = serde_json::json!({"name": "aneh", "v": {"t": "Float16Array", "b": "AAAA"}, "t": 5});
+    let (r, galat) = Rujukan::dari_json(&serde_json::json!({"models": [rusak], "pts": [], "str": [], "baru": {"a": 1}}));
+    assert_eq!(galat.len(), 1);
+    assert!(!r.kosong());
+    let j = r.ke_json();
+    assert_eq!((&j["models"][0], &j["baru"]), (&rusak, &serde_json::json!({"a": 1})));
+    // tidak menumpuk setelah dibuka berkali-kali
+    assert_eq!(Rujukan::dari_json(&j).0.ke_json(), j);
+}
+/// TIFF 8-bit RGB tanpa kompresi, satu strip; `h` di kepala boleh bohong.
+fn tiff_polos(w: u32, h: u32, h_nyata: u32) -> Vec<u8> {
+    let tag: [(u16, u16, u32, u32); 9] = [(256, 4, 1, w), (257, 4, 1, h), (258, 3, 1, 8), (259, 3, 1, 1), (262, 3, 1, 2), (273, 4, 1, 200), (277, 3, 1, 3), (278, 4, 1, h), (279, 4, 1, w * h_nyata * 3)];
+    let mut u = b"II*\0\x08\0\0\0\x09\0".to_vec();
+    for (t, j, n, v) in tag {
+        u.extend(t.to_le_bytes());
+        u.extend(j.to_le_bytes());
+        u.extend(n.to_le_bytes());
+        u.extend(v.to_le_bytes());
+    }
+    u.resize(200, 0);
+    u.extend((0..w * h_nyata * 3).map(|i| (i % 200 + 20) as u8));
+    u
+}
+#[test]
+fn tiff_rusak_ditolak_dan_gambar_besar_diterima() {
+    use bm_core::orto::baca;
+    let w = b"1\n0\n0\n-1\n500000\n9000100\n".to_vec();
+    let bb = [499_900.0, 500_100.0, 8_999_000.0, 9_000_200.0];
+    let u = tiff_polos(40, 30, 30);
+    let o = baca(&[("a.tif".into(), &u), ("a.tfw".into(), &w)], bb, 1.0, 1 << 20).unwrap();
+    assert_eq!((o.w, o.h, &o.px[..3], &o.px[40 * 3..40 * 3 + 2]), (40, 30, &[20, 21, 22][..], &[140, 141][..]));
+    // tinggi 4 miliar baris: dulu meminta ratusan GB dan menutup aplikasi
+    let u = tiff_polos(40, 4_000_000_000, 30);
+    assert!(baca(&[("a.tif".into(), &u), ("a.tfw".into(), &w)], bb, 1.0, 1 << 20).is_err_and(|e| e.contains("ukuran potongan")));
+    // 180 megapiksel
+    let mut p = vec![];
+    let mut e = png::Encoder::new(&mut p, 13_500, 13_400);
+    e.set_color(png::ColorType::Rgb);
+    e.set_compression(png::Compression::Fastest);
+    e.write_header().unwrap().write_image_data(&vec![90; 13_500 * 13_400 * 3]).unwrap();
+    let w = b"0.1\n0\n0\n-0.1\n499950\n9000100\n".to_vec();
+    let o = baca(&[("b.png".into(), &p), ("b.pgw".into(), &w)], bb, 1.0, 1 << 20).unwrap();
+    assert_eq!(o.px[0], 90);
+}

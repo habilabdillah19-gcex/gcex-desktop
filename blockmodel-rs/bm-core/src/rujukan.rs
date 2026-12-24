@@ -57,6 +57,9 @@ pub struct Rujukan {
     pub muka: Vec<Muka>,
     pub titik: Vec<Survei>,
     pub tali: Vec<Tali>,
+    /// butir yang tidak terbaca (beserta daftarnya) dan bidang yang tidak dikenal, disimpan lagi apa adanya
+    asing: Vec<(&'static str, Value)>,
+    lain: Map<String, Value>,
 }
 
 fn warna_dari(v: &Value, bawaan: &str) -> [u8; 3] {
@@ -177,20 +180,32 @@ impl Rujukan {
     /// Bagian yang tidak terbaca dilewati dan dilaporkan.
     pub fn dari_json(v: &Value) -> (Rujukan, Vec<String>) {
         let mut galat = vec![];
-        fn semua<T>(v: &Value, galat: &mut Vec<String>, f: impl Fn(&Value) -> Result<T, String>) -> Vec<T> {
-            v.as_array().into_iter().flatten().filter_map(|x| f(x).map_err(|e| galat.push(format!("{}: {e}", x["name"].as_str().unwrap_or("?")))).ok()).collect()
+        let mut asing = vec![];
+        fn semua<T>(v: &Value, k: &'static str, galat: &mut Vec<String>, asing: &mut Vec<(&'static str, Value)>, f: impl Fn(&Value) -> Result<T, String>) -> Vec<T> {
+            let mut o = vec![];
+            for x in v[k].as_array().into_iter().flatten() {
+                match f(x) {
+                    Ok(t) => o.push(t),
+                    Err(e) => {
+                        galat.push(format!("{}: {e}", x["name"].as_str().unwrap_or("?")));
+                        asing.push((k, x.clone()));
+                    }
+                }
+            }
+            o
         }
-        let r = Rujukan {
-            muka: semua(&v["models"], &mut galat, Muka::dari_json),
-            titik: semua(&v["pts"], &mut galat, Survei::dari_json),
-            tali: semua(&v["str"], &mut galat, Tali::dari_json),
-        };
-        (r, galat)
+        let (g, a) = (&mut galat, &mut asing);
+        let (muka, titik, tali) = (semua(v, "models", g, a, Muka::dari_json), semua(v, "pts", g, a, Survei::dari_json), semua(v, "str", g, a, Tali::dari_json));
+        (Rujukan { muka, titik, tali, asing, lain: sisa(v, &["models", "pts", "str"]) }, galat)
     }
     pub fn kosong(&self) -> bool {
-        self.muka.is_empty() && self.titik.is_empty() && self.tali.is_empty()
+        self.muka.is_empty() && self.titik.is_empty() && self.tali.is_empty() && self.asing.is_empty()
     }
     pub fn ke_json(&self) -> Value {
-        json!({"str": self.tali.iter().map(Tali::ke_json).collect::<Vec<_>>(), "models": self.muka.iter().map(Muka::ke_json).collect::<Vec<_>>(), "pts": self.titik.iter().map(Survei::ke_json).collect::<Vec<_>>()})
+        let mut o = json!({"str": self.tali.iter().map(Tali::ke_json).collect::<Vec<_>>(), "models": self.muka.iter().map(Muka::ke_json).collect::<Vec<_>>(), "pts": self.titik.iter().map(Survei::ke_json).collect::<Vec<_>>()});
+        for (k, v) in &self.asing {
+            o[*k].as_array_mut().unwrap().push(v.clone());
+        }
+        gabung(o, &self.lain)
     }
 }

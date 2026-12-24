@@ -221,6 +221,8 @@ dependencies = [
  "image",
  "indexmap",
  "libm",
+ "memmap2",
+ "png",
  "regex",
  "robust",
  "rusqlite",

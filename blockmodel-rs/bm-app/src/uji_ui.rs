@@ -1297,3 +1297,140 @@ fn contoh_layar() {
     a.v.say.setel_pos(&a.v.area.clone(), 0.0);
     simpan(&mut a, "d.prj");
 }
+
+// ---------- temuan pemeriksa tahap 3 ----------
+/// Jawab "Hapus" pada dialog yang terbuka.
+fn setuju(a: &mut App) {
+    let Some(Dialog::Tanya(_, _, _, f)) = a.dialog.take() else { panic!("tidak ada pertanyaan") };
+    f(a);
+}
+fn hapus_topo(a: &mut App) {
+    a.tanya_hapus_spasial("topoData", "topografi");
+    setuju(a);
+}
+fn n_topo(a: &App) -> usize {
+    a.proyek.as_ref().unwrap().data["topoData"].as_array().map_or(0, Vec::len)
+}
+fn kosong(m: &Meja, a: &mut App) {
+    a.mulai(bm_core::proyek::Proyek::baru("Kosong".into(), bm_core::waktu::iso(bm_core::waktu::sekarang()), serde_json::json!({}), serde_json::json!({})), None);
+    m.selesai(a);
+}
+#[test]
+fn topografi_salah_koordinat_tidak_mengunci_proyek() {
+    let m = Meja::baru("kunci-acuan");
+    let mut a = m.app("Budi");
+    let topo = |a: &mut App, ganti: bool, n: &str, e: f64| {
+        a.impor_garis(Peran::Topo, ganti, vec![str_bidang(&m, n, e, 112.0)]);
+        m.selesai(a);
+        isi_pesan(a).0
+    };
+    kosong(&m, &mut a);
+    topo(&mut a, false, "salah.str", 700_000.0);
+    // langsung diganti dengan yang benar
+    assert_eq!(topo(&mut a, true, "benar.str", 500_000.0), "Topografi diganti");
+    assert!((a.v.area.off[0] - 500_000.0).abs() < 1500.0, "{:?}", a.v.area);
+    // dihapus dulu
+    topo(&mut a, true, "salah.str", 700_000.0);
+    hapus_topo(&mut a);
+    assert_eq!(topo(&mut a, false, "benar.str", 500_000.0), "Topografi ditambah");
+    // salah 50 km, dihapus, block model benar masuk, topografi yang menempel di block model diterima
+    topo(&mut a, true, "salah.str", 550_000.0);
+    hapus_topo(&mut a);
+    impor(&m, &mut a, csv(&m, "blok.csv", 0.0));
+    assert_eq!(topo(&mut a, false, "benar.str", 500_000.0), "Topografi ditambah");
+}
+#[test]
+fn string_digitasi_menahan_acuan() {
+    // koordinat string relatif terhadap acuan: acuannya tidak boleh bergeser
+    let m = Meja::baru("acuan-string");
+    let mut a = m.app("Budi");
+    kosong(&m, &mut a);
+    a.impor_garis(Peran::Topo, false, vec![str_bidang(&m, "a.str", 550_000.0, 112.0)]);
+    m.selesai(&mut a);
+    a.dialog = None;
+    std::sync::Arc::make_mut(&mut a.proyek.as_mut().unwrap().work)["dg"] = serde_json::json!([{"no": 1, "d": "ORE", "pts": [[0.0, 0.0, 1.0]], "closed": false}]);
+    let off = a.v.area.off;
+    hapus_topo(&mut a);
+    m.selesai(&mut a);
+    assert_eq!(a.v.area.off, off);
+}
+#[test]
+fn titik_tanpa_z_memakai_topografi_terkini() {
+    let m = Meja::baru("z-topo");
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "blok.csv", 0.0));
+    a.impor_garis(Peran::Topo, false, vec![str_bidang(&m, "rendah.str", 500_000.0, 112.0)]);
+    m.selesai(&mut a);
+    a.impor_garis(Peran::Topo, true, vec![str_bidang(&m, "tinggi.str", 500_000.0, 162.0)]);
+    a.kerja.tunggu()(&mut a);
+    a.dialog = None;
+    // permukaan topografi yang baru belum disusun
+    a.impor_titik(vec![berkas(&m, "ukur.csv", b"ID,X,Y\nA1,500010,9000010\nA2,500020,9000015\n")]);
+    m.selesai(&mut a);
+    let z = &a.sp.ruj.titik[0].t.z;
+    assert!(z.iter().all(|z| *z > 155.0), "{z:?}");
+}
+#[test]
+fn yang_dihapus_selama_import_tidak_kembali() {
+    let m = Meja::baru("hapus-selama-import");
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "blok.csv", 0.0));
+    a.impor_garis(Peran::Pit, false, vec![str_bidang(&m, "pit.str", 500_000.0, 101.0)]);
+    m.selesai(&mut a);
+    a.dialog = None;
+    a.impor_garis(Peran::Topo, false, vec![str_bidang(&m, "topo.str", 500_000.0, 112.0)]);
+    a.tanya_hapus_spasial("pitData", "desain pit");
+    setuju(&mut a);
+    m.selesai(&mut a);
+    a.dialog = None;
+    assert!(n_topo(&a) > 0);
+    assert!(!crate::lapis::Spasial::ada_pit(&a.proyek.as_ref().unwrap().data), "desain pit yang dihapus kembali");
+}
+#[test]
+fn import_berjalan_walau_ada_salinan_dan_import_lain() {
+    let m = Meja::baru("import-serentak");
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "blok.csv", 0.0));
+    a.salin = Some("Menyimpan x.prj…".into());
+    a.impor_tali(vec![str_bidang(&m, "batas.str", 500_000.0, 103.0)]);
+    a.impor_garis(Peran::Topo, false, vec![str_bidang(&m, "topo.str", 500_000.0, 112.0)]);
+    a.impor_garis(Peran::Pit, false, vec![str_bidang(&m, "pit.str", 500_000.0, 101.0)]);
+    m.selesai(&mut a);
+    let d = a.proyek.as_ref().unwrap().data.clone();
+    assert!(a.sp.ruj.tali.len() == 1 && n_topo(&a) > 0 && crate::lapis::Spasial::ada_pit(&d));
+    assert!(a.salin.is_some(), "import tidak membuka kunci salinan");
+}
+#[test]
+fn setelan_overlay_tidak_terbawa_ke_proyek_lain() {
+    let m = Meja::baru("overlay-bersih");
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "blok.csv", 0.0));
+    (a.sp.atur.batas, a.sp.atur.topo_op, a.sp.atur.buka) = (false, 0.1, true);
+    // wujud topografi yang dimatikan tetap diingat
+    a.sp.atur.topo_wujud = Wujud::Garis;
+    a.tampilan_berubah();
+    m.selesai(&mut a);
+    a.catat_tampilan();
+    a.baca_tampilan();
+    assert_eq!((a.sp.atur.topo, a.sp.atur.topo_wujud), (false, Wujud::Garis));
+    a.ke_layar_awal();
+    tunggu_simpan(&m, &mut a);
+    assert!(a.proyek.is_none());
+    impor(&m, &mut a, csv(&m, "lain.csv", 0.0));
+    let u = &a.sp.atur;
+    assert_eq!((u.batas, u.topo_op, u.buka), (true, 0.5, false));
+}
+#[test]
+fn satu_file_rusak_tidak_membatalkan_yang_lain() {
+    let m = Meja::baru("satu-rusak");
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "blok.csv", 0.0));
+    a.impor_tali(vec![berkas(&m, "x.str", b"halo"), str_bidang(&m, "batas.str", 500_000.0, 103.0)]);
+    m.selesai(&mut a);
+    let (_, t) = isi_pesan(&mut a);
+    assert!(a.sp.ruj.tali.len() == 1 && t.contains("x.str: ") && t.contains("batas.str: "), "{t}");
+    a.impor_titik(vec![berkas(&m, "ukur.csv", b"ID,X,Y,Z\nA1,500010,9000010,101\n"), berkas(&m, "y.csv", b"halo\n")]);
+    m.selesai(&mut a);
+    let (_, t) = isi_pesan(&mut a);
+    assert!(a.sp.ruj.titik.len() == 1 && t.contains("y.csv: ") && t.contains("ukur: 1 titik"), "{t}");
+}

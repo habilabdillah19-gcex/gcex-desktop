@@ -4,6 +4,7 @@ use crate::pohon::{Menu, Simpul, butir};
 use crate::sesi::Dialog;
 use crate::ui_blok::{angka, baca_angka};
 use crate::{App, tema};
+use bm_core::area::kotak_data;
 use bm_core::berkas::{self, ekstensi, pangkal};
 use bm_core::rujukan::{Muka, Survei, Tali};
 use bm_core::spasial::{self as sp, KOTAK_KOSONG};
@@ -47,17 +48,34 @@ fn baca(p: &std::path::Path) -> Result<Vec<u8>, String> {
 fn baca_semua(f: &[PathBuf]) -> Result<Vec<mesh::Berkas>, String> {
     f.iter().map(|p| Ok((nama(p), baca(p).map_err(|e| format!("{}: {e}", nama(p)))?))).collect()
 }
+/// Baca tiap file; yang gagal dilaporkan tanpa membatalkan yang lain.
+fn tiap<T>(f: &[PathBuf], baca_isi: impl Fn(&str, &[u8]) -> Result<T, String>) -> (Vec<T>, Vec<String>) {
+    let (mut o, mut gagal) = (vec![], vec![]);
+    for p in f {
+        let n = nama(p);
+        match baca(p).and_then(|u| baca_isi(&n, &u)) {
+            Ok(t) => o.push(t),
+            Err(e) if e.starts_with(&n) => gagal.push(e),
+            Err(e) => gagal.push(format!("{n}: {e}")),
+        }
+    }
+    (o, gagal)
+}
+/// Kotak `k` lebih dari 2 km di luar batas area `b`.
+fn terpisah(b: [f64; 4], k: &[f64; 6]) -> bool {
+    k[1] < b[0] - 2000.0 || k[0] > b[1] + 2000.0 || k[3] < b[2] - 2000.0 || k[2] > b[3] + 2000.0
+}
 
 impl App {
     // ---------- import ----------
     /// Jalankan pembacaan berkas di latar; hasil untuk project yang sudah diganti dibuang.
-    fn latar(&mut self, t: String, f: impl FnOnce() -> Box<dyn FnOnce(&mut App) + Send> + Send + 'static) {
-        let nomor = self.nomor;
-        self.salin = Some(t);
+    pub fn latar(&mut self, t: String, f: impl FnOnce() -> Box<dyn FnOnce(&mut App) + Send> + Send + 'static) {
+        let (nomor, id) = (self.nomor, crate::tampil::versi());
+        self.membaca.push((id, t));
         self.kerja.terpisah(move |_| {
             let g = f();
             Box::new(move |a: &mut App| {
-                a.salin = None;
+                a.membaca.retain(|m| m.0 != id);
                 if a.nomor == nomor {
                     g(a);
                 }
@@ -65,9 +83,9 @@ impl App {
         });
     }
     /// Data project (bukan `work`) berubah.
-    pub fn data_berubah(&mut self, d: Value) {
+    pub fn data_berubah(&mut self, d: Arc<Value>) {
         let Some(p) = self.proyek.as_mut() else { return };
-        p.data = Arc::new(d);
+        p.data = d;
         p.tanggal = waktu::iso(waktu::sekarang());
         self.sp.versi_data = crate::tampil::versi();
         self.catat_tampilan();
@@ -79,68 +97,85 @@ impl App {
         let d = &self.proyek.as_ref()?.data;
         let ada = d["anch"].is_array() || d["collars"].as_array().is_some_and(|c| !c.is_empty());
         let a = &self.v.area;
-        ada.then_some([a.g[0] + a.off[0], a.g[1] + a.off[0], a.g[2] + a.off[1], a.g[3] + a.off[1]])
+        ada.then_some([a.luas[0] + a.off[0], a.luas[1] + a.off[0], a.luas[2] + a.off[1], a.luas[3] + a.off[1]])
+    }
+    /// Kotak data bila `k` (topografi / desain pit) dilepas: `Some(None)` = project jadi tanpa data. `None` = acuan koordinat tidak
+    /// boleh berubah: ditentukan bor, block model belum dimuat, atau ada string yang koordinatnya relatif terhadap acuan itu.
+    fn acuan_tanpa(&self, k: &str) -> Option<Option<[f64; 6]>> {
+        let p = self.proyek.as_ref()?;
+        let isi = |v: &Value| v.as_array().is_some_and(|l| !l.is_empty());
+        let model = p.work["hasBx"] == true && self.v.blok.is_none();
+        (!isi(&p.data["collars"]) && !isi(&p.work["dg"]) && !model).then(|| kotak_data(&p.data, self.v.blok.as_ref().map(|b| &*b.m), k))
     }
     pub fn pilih_garis(&mut self, r: Peran, ganti: bool) {
         let f = pilih(&format!("Pilih file {}", r.nama().to_lowercase()), "Garis / titik (STR, DXF, XYZ)", GARIS);
         self.impor_garis(r, ganti, f);
     }
     pub fn impor_garis(&mut self, r: Peran, ganti: bool, f: Vec<PathBuf>) {
-        if f.is_empty() || self.salin.is_some() {
+        if f.is_empty() || self.proyek.is_none() {
             return;
         }
-        let Some(p) = &self.proyek else { return };
-        let (data, bb, tol) = (p.data.clone(), self.batas_area(), self.sp.tol);
+        let tol = self.sp.tol;
         self.latar(format!("Membaca {}…", nama(&f[0])), move || {
-            let (mut baru, mut info, mut kotak) = (vec![], vec![], KOTAK_KOSONG);
+            // hanya isi filenya; digabung ke data yang berlaku ketika selesai dibaca
+            let mut isi = vec![];
             for p in &f {
                 let (n, x) = (nama(p), ekstensi(&nama(p)));
                 if orto::RASTER.contains(&x.as_str()) || orto::WORLD.contains(&x.as_str()) {
-                    info.push(format!("{n}: file raster masuk ke Orthofoto, dilewati"));
+                    isi.push(Err(format!("{n}: file raster masuk ke Orthofoto, dilewati")));
                     continue;
                 }
                 let t = if x == "str" || x == "dxf" { tol } else { 0.0 };
-                match baca(p).and_then(|u| berkas::baca_garis(&u, &n, true)).and_then(|g| sp::masukkan(g, t)) {
-                    Err(e) => info.push(format!("{n}: {e}")),
-                    Ok(m) if bb.is_some_and(|b| m.kotak[1] < b[0] - 2000.0 || m.kotak[0] > b[1] + 2000.0 || m.kotak[3] < b[2] - 2000.0 || m.kotak[2] > b[3] + 2000.0) => {
-                        info.push(format!("{n}: tidak overlap dengan area proyek (cek koordinat / urutan kolom), dilewati"))
-                    }
-                    Ok(m) => {
-                        let b = if m.buang > 0 { format!(" ({} titik berkoordinat rusak dibuang)", js::ribuan(m.buang)) } else { String::new() };
-                        info.push(format!("{n}: {} titik{b}", js::ribuan(m.n[0])));
-                        (0..3).for_each(|k| {
-                            kotak[2 * k] = kotak[2 * k].min(m.kotak[2 * k]);
-                            kotak[2 * k + 1] = kotak[2 * k + 1].max(m.kotak[2 * k + 1]);
-                        });
-                        baru.extend(m.garis);
-                    }
-                }
+                isi.push(baca(p).and_then(|u| berkas::baca_garis(&u, &n, true)).and_then(|g| sp::masukkan(g, t)).map(|m| (sp::ke_json(&m.garis), m.kotak, m.n[0], m.buang, n.clone())).map_err(|e| format!("{n}: {e}")));
             }
-            let ada = !baru.is_empty();
-            let d = ada.then(|| {
-                let mut d = (*data).clone();
-                let mut l = if ganti { vec![] } else { d[r.kunci()].as_array_mut().map(std::mem::take).unwrap_or_default() };
-                if l.last().is_some_and(|x| !x.is_null()) {
-                    l.push(Value::Null);
-                }
-                l.extend(sp::ke_json(&baru));
-                d[r.kunci()] = Value::Array(l);
-                if bb.is_none() {
-                    // project tanpa data: file ini menjadi acuan koordinatnya
-                    if kotak[4] > 1e17 {
-                        (kotak[4], kotak[5]) = (0.0, 100.0);
-                    }
-                    d["anch"] = json!(js::larik(&kotak));
-                }
-                d
-            });
             Box::new(move |a: &mut App| {
-                if let Some(d) = d {
-                    let (u, baru) = (&mut a.sp.atur, bb.is_none());
+                let k = r.kunci();
+                // yang diganti tidak ikut menentukan area
+                let acuan = if ganti { a.acuan_tanpa(k) } else { None };
+                let bb = match acuan {
+                    Some(g) => g.map(|g| [g[0], g[1], g[2], g[3]]),
+                    None => a.batas_area(),
+                };
+                let (mut baru, mut info, mut kotak) = (vec![], vec![], KOTAK_KOSONG);
+                for f in isi {
+                    match f {
+                        Err(e) => info.push(e),
+                        Ok((_, m, _, _, n)) if bb.is_some_and(|b| terpisah(b, &m)) => info.push(format!("{n}: tidak overlap dengan area proyek (cek koordinat / urutan kolom), dilewati")),
+                        Ok((g, m, titik, buang, n)) => {
+                            let b = if buang > 0 { format!(" ({} titik berkoordinat rusak dibuang)", js::ribuan(buang)) } else { String::new() };
+                            info.push(format!("{n}: {} titik{b}", js::ribuan(titik)));
+                            [[m[0], m[2], m[4]], [m[1], m[3], m[5]]].iter().filter(|p| p[2].abs() < 1e17).for_each(|p| sp::perluas(&mut kotak, *p));
+                            (0..4).for_each(|i| kotak[i] = if i % 2 == 0 { kotak[i].min(m[i]) } else { kotak[i].max(m[i]) });
+                            baru.extend(g);
+                        }
+                    }
+                }
+                let ada = !baru.is_empty();
+                if ada {
+                    let mut d = std::mem::take(&mut a.proyek.as_mut().unwrap().data);
+                    {
+                        let d = Arc::make_mut(&mut d);
+                        let mut l = if ganti { vec![] } else { d[k].as_array_mut().map(std::mem::take).unwrap_or_default() };
+                        if l.last().is_some_and(|x| !x.is_null()) {
+                            l.push(Value::Null);
+                        }
+                        l.extend(baru);
+                        d[k] = Value::Array(l);
+                        if bb.is_none() {
+                            // project tanpa data: file ini menjadi acuan koordinatnya
+                            if kotak[4] > 1e17 {
+                                (kotak[4], kotak[5]) = (0.0, 100.0);
+                            }
+                            d["anch"] = json!(js::larik(&kotak));
+                        } else if let Some(Some(g)) = acuan {
+                            d["anch"] = json!(js::larik(&g));
+                        }
+                    }
+                    let u = &mut a.sp.atur;
                     if r == Peran::Topo { u.topo = true } else { u.pit = true }
                     a.v.kotor = true;
                     a.data_berubah(d);
-                    if baru {
+                    if bb.is_none() {
                         a.v.paskan = [true; 2];
                     }
                 }
@@ -155,7 +190,7 @@ impl App {
         self.impor_orto(f);
     }
     pub fn impor_orto(&mut self, f: Vec<PathBuf>) {
-        if f.is_empty() || self.salin.is_some() || self.proyek.is_none() {
+        if f.is_empty() || self.proyek.is_none() {
             return;
         }
         let Some(b) = self.batas_area() else {
@@ -164,19 +199,17 @@ impl App {
         };
         let m = self.sp.margin;
         let (bb, res) = ([b[0] - m, b[1] + m, b[2] - m, b[3] + m], self.sp.res.max(0.05));
-        let data = self.proyek.as_ref().unwrap().data.clone();
         self.latar(format!("Membaca {}…", nama(&f[0])), move || {
-            let o = baca_semua(&f).and_then(|b| {
+            // raster dipetakan, tidak dibaca utuh: ortofoto bisa beberapa GB
+            let o = f.iter().map(|p| orto::Peta::buka(p).map(|u| (nama(p), u)).map_err(|e| format!("{}: {}", nama(p), bm_core::folder::galat_io(&e)))).collect::<Result<Vec<_>, _>>().and_then(|b| {
                 let b: Vec<orto::Berkas> = b.iter().map(|x| (x.0.clone(), &x.1[..])).collect();
                 orto::baca(&b, bb, res, orto::MAKS)
             });
-            let d = o.as_ref().ok().map(|o| {
-                let mut d = (*data).clone();
-                d["orthoImg"] = o.ke_json();
-                d
-            });
-            Box::new(move |a: &mut App| match (o, d) {
-                (Ok(o), Some(d)) => {
+            let j = o.as_ref().map_or(Value::Null, |o| o.ke_json());
+            Box::new(move |a: &mut App| match o {
+                Ok(o) => {
+                    let mut d = std::mem::take(&mut a.proyek.as_mut().unwrap().data);
+                    Arc::make_mut(&mut d)["orthoImg"] = j;
                     let t = format!("{}: {} → {}x{} @ {} m", o.nama, o.info, o.w, o.h, js::angka(js::r_fixed(o.dx, 2)));
                     a.sp.orto = Some(Arc::new(o));
                     a.sp.atur.orto = true;
@@ -185,8 +218,7 @@ impl App {
                     a.pilih = "sp.ortho".into();
                     a.pesan("Orthofoto diganti", t);
                 }
-                (Err(e), _) => a.pesan("Orthofoto tidak berubah", e),
-                _ => {}
+                Err(e) => a.pesan("Orthofoto tidak berubah", e),
             })
         });
     }
@@ -196,7 +228,7 @@ impl App {
         self.impor_model(surf, f);
     }
     pub fn impor_model(&mut self, surf: bool, f: Vec<PathBuf>) {
-        if f.is_empty() || self.salin.is_some() {
+        if f.is_empty() {
             return;
         }
         self.latar(format!("Membaca {}…", nama(&f[0])), move || {
@@ -220,7 +252,7 @@ impl App {
         });
     }
     fn rujukan_masuk(&mut self, mut t: Vec<String>, k: [f64; 6], id: String) {
-        if self.batas_area().is_some_and(|b| k[1] < b[0] - 2000.0 || k[0] > b[1] + 2000.0 || k[3] < b[2] - 2000.0 || k[2] > b[3] + 2000.0) {
+        if self.batas_area().is_some_and(|b| terpisah(b, &k)) {
             t.push("Tidak overlap dengan area proyek: cek sistem koordinat.".into());
         }
         self.pilih = id;
@@ -232,17 +264,20 @@ impl App {
         self.impor_titik(f);
     }
     pub fn impor_titik(&mut self, f: Vec<PathBuf>) {
-        if f.is_empty() || self.salin.is_some() {
+        if f.is_empty() {
             return;
         }
-        let (d, ar) = (self.sp.dasar.clone(), self.v.area);
+        let Some(p) = &self.proyek else { return };
+        let (siap, data, ar) = (self.dasar_kini(), p.data.clone(), self.v.area);
         self.latar(format!("Membaca {}…", nama(&f[0])), move || {
-            let kosong = sp::TopoZ::dari(&[]);
-            let r: Result<Vec<_>, String> = baca_semua(&f).and_then(|b| b.iter().map(|(n, u)| titik::baca(u, n, &ar, d.as_ref().map_or(&kosong, |d| &d.topoz))).collect());
-            Box::new(move |a: &mut App| match r {
-                Err(e) => a.pesan("Titik survey tidak terbaca", e),
-                Ok(l) => {
-                    let t = l.iter().map(|t| format!("{}: {} titik{}", t.nama, js::ribuan(t.x.len()), if t.catatan.is_empty() { String::new() } else { format!(" · {}", t.catatan) })).collect();
+            // permukaan topografi yang sedang disusun belum memuat data terakhir: hitung sendiri
+            let baru = siap.is_none().then(|| sp::TopoZ::dari(&sp::lokal(&bm_core::permukaan::garis(data.get("topoData")), &ar, false)));
+            let topoz = baru.as_ref().or(siap.as_ref().map(|d| &d.topoz)).unwrap();
+            let (l, gagal) = tiap(&f, |n, u| titik::baca(u, n, &ar, topoz));
+            Box::new(move |a: &mut App| match l.is_empty() {
+                true => a.pesan("Titik survey tidak terbaca", gagal.join("\n")),
+                false => {
+                    let t = gagal.into_iter().chain(l.iter().map(|t| format!("{}: {} titik{}", t.nama, js::ribuan(t.x.len()), if t.catatan.is_empty() { String::new() } else { format!(" · {}", t.catatan) }))).collect();
                     let n = a.sp.ruj.titik.len();
                     let id = format!("ref.pts.{n}.{}", l[0].nama);
                     for t in l {
@@ -261,24 +296,20 @@ impl App {
         self.impor_tali(f);
     }
     pub fn impor_tali(&mut self, f: Vec<PathBuf>) {
-        if f.is_empty() || self.salin.is_some() {
+        if f.is_empty() {
             return;
         }
         self.latar(format!("Membaca {}…", nama(&f[0])), move || {
-            let r: Result<Vec<_>, String> = baca_semua(&f).and_then(|b| {
-                b.into_iter()
-                    .map(|(n, u)| match ekstensi(&n).as_str() {
-                        "str" | "dxf" => berkas::baca_garis(&u, &n, true).and_then(|g| if g.is_empty() { Err(format!("{n}: tidak ada string terbaca")) } else { Ok((n, g)) }),
-                        _ => Err(format!("{n}: hanya .str atau .dxf")),
-                    })
-                    .collect()
+            let (l, gagal) = tiap(&f, |n, u| match ekstensi(n).as_str() {
+                "str" | "dxf" => berkas::baca_garis(u, n, true).and_then(|g| if g.is_empty() { Err("tidak ada string terbaca".into()) } else { Ok((n.to_string(), g)) }),
+                _ => Err("hanya .str atau .dxf".into()),
             });
-            Box::new(move |a: &mut App| match r {
-                Err(e) => a.pesan("String tidak terbaca", e),
-                Ok(l) => {
+            Box::new(move |a: &mut App| match l.is_empty() {
+                true => a.pesan("String tidak terbaca", gagal.join("\n")),
+                false => {
                     let mut k = KOTAK_KOSONG;
                     l.iter().flat_map(|x| &x.1).flat_map(|r| &r.p).for_each(|p| sp::perluas(&mut k, *p));
-                    let (mut t, id) = (vec![], format!("ref.str.{}.{}", a.sp.ruj.tali.len(), l[0].0));
+                    let (mut t, id) = (gagal, format!("ref.str.{}.{}", a.sp.ruj.tali.len(), l[0].0));
                     for (n, g) in l {
                         let s = Tali::baru(&n, g, a.sp.ruj.tali.len());
                         t.push(format!("{n}: {} string, {} titik", js::ribuan(s.g.len()), js::ribuan(s.n_titik())));
@@ -313,15 +344,20 @@ impl App {
             }),
         ));
     }
-    fn tanya_hapus_spasial(&mut self, k: &'static str, nama: &'static str) {
+    pub fn tanya_hapus_spasial(&mut self, k: &'static str, nama: &'static str) {
         self.dialog = Some(Dialog::Tanya(
             format!("Hapus {nama}?"),
             format!("Data {nama} dilepas dari proyek ini. File aslinya tidak disentuh."),
             "Hapus".into(),
             Box::new(move |a| {
-                let Some(p) = &a.proyek else { return };
-                let mut d = (*p.data).clone();
-                d[k] = if k == "orthoImg" { Value::Null } else { json!([]) };
+                let acuan = if k == "orthoImg" { None } else { a.acuan_tanpa(k) };
+                let Some(p) = a.proyek.as_mut() else { return };
+                let mut d = std::mem::take(&mut p.data);
+                let isi = Arc::make_mut(&mut d);
+                isi[k] = if k == "orthoImg" { Value::Null } else { json!([]) };
+                if let Some(g) = acuan {
+                    isi["anch"] = g.map_or(Value::Null, |g| json!(js::larik(&g)));
+                }
                 if k == "orthoImg" {
                     a.sp.orto = None;
                 }

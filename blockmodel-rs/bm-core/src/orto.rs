@@ -3,6 +3,7 @@ use crate::berkas::{ekstensi, pangkal};
 use crate::js;
 use crate::model::{baca_ta, ta};
 use serde_json::{Value, json};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io::Read;
 
@@ -90,6 +91,25 @@ fn potong(g: &Letak, w: usize, h: usize, bb: [f64; 4], res: f64, maks: usize) ->
         lompat += 1;
     }
 }
+/// Isi file yang dipetakan ke memori: hanya bagian yang dipakai yang dibaca dari disk.
+pub struct Peta(Option<memmap2::Mmap>);
+impl Peta {
+    pub fn buka(p: &std::path::Path) -> std::io::Result<Peta> {
+        let f = std::fs::File::open(p)?;
+        if f.metadata()?.len() == 0 {
+            return Ok(Peta(None));
+        }
+        // SAFETY: hanya dibaca; file yang dipotong program lain selagi dibaca = galat sistem, sama seperti pembaca peta lain
+        Ok(Peta(Some(unsafe { memmap2::Mmap::map(&f)? })))
+    }
+}
+impl std::ops::Deref for Peta {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] {
+        self.0.as_deref().unwrap_or(&[])
+    }
+}
+const MAKS_GAMBAR: u64 = 3 << 30;
 const LUAR: &str = "tidak overlap dengan area proyek (cek sistem koordinat)";
 
 /// Dari berkas yang dipilih, ambil raster pertama; `bb` = batas area (E0 E1 N0 N1), `res` = m/piksel.
@@ -103,7 +123,15 @@ pub fn baca(f: &[Berkas], bb: [f64; 4], res: f64, maks: usize) -> Result<Orto, S
 }
 
 fn dekode(b: &[u8], f: image::ImageFormat) -> Result<image::RgbImage, String> {
-    Ok(image::load_from_memory_with_format(b, f).map_err(|e| format!("gambar tidak terbaca ({e})"))?.to_rgb8())
+    // batas bawaan pustaka (512 MB) terlalu kecil untuk mosaik drone; di atas ini memang harus GeoTIFF
+    let mut r = image::ImageReader::with_format(std::io::Cursor::new(b), f);
+    let mut l = image::Limits::default();
+    l.max_alloc = Some(MAKS_GAMBAR);
+    r.limits(l);
+    r.decode().map(image::DynamicImage::into_rgb8).map_err(|e| match e {
+        image::ImageError::Limits(_) => "gambar terlalu besar untuk JPG / PNG; simpan sebagai GeoTIFF".into(),
+        e => format!("gambar tidak terbaca ({e})"),
+    })
 }
 
 fn gambar(u: &[u8], nama: &str, g: Option<Letak>, bb: [f64; 4], res: f64, maks: usize) -> Result<Orto, String> {
@@ -257,8 +285,9 @@ fn packbits(s: &[u8], perlu: usize) -> Vec<u8> {
     o
 }
 
-struct Kepingan {
-    d: Vec<u8>,
+struct Kepingan<'a> {
+    /// boleh lebih pendek dari ukuran potongannya; sisanya dianggap 0
+    d: Cow<'a, [u8]>,
     /// sampel per piksel dan lebar baris
     s: usize,
     w: usize,
@@ -330,15 +359,15 @@ fn geotiff(u: &[u8], nama: &str, wf: Option<Letak>, bb: [f64; 4], res: f64, maks
     };
     let letak = letak.ok_or("letak data gambar tidak terbaca")?;
     let panjang = panjang.unwrap_or_default();
-    if cw == 0 || ch == 0 || cw.saturating_mul(ch).saturating_mul(spp * bps / 8) > 1 << 30 && komp != 1 {
+    if cw == 0 || ch == 0 || cw.saturating_mul(ch).saturating_mul(spp * bps / 8) > if komp == 1 { u.len().max(1 << 30) } else { 1 << 30 } {
         return tolak("ukuran potongan gambar tidak valid".into());
     }
     let p = potong(&g, w, h, bb, res, maks).ok_or(format!("{LUAR} [{info}]"))?;
     let tabel_jpeg = d.get(&347).and_then(|x| u.get(x.2..x.2 + x.1)).filter(|j| j.len() > 4);
     let melintang = w.div_ceil(cw);
-    let kepingan = |k: usize, tinggi: usize| -> Result<Kepingan, String> {
+    let kepingan = |k: usize, tinggi: usize| -> Result<Kepingan<'_>, String> {
         let perlu = cw * tinggi * spp * bps / 8;
-        let kosong = Kepingan { d: vec![0; cw * tinggi * spp], s: spp, w: cw };
+        let kosong = Kepingan { d: Cow::Borrowed(&[]), s: spp, w: cw };
         let (Some(&o), n) = (letak.get(k), panjang.get(k).copied()) else { return Ok(kosong) };
         let (o, n) = (o as usize, n.map_or(perlu, |n| n as usize));
         if o == 0 || n == 0 {
@@ -352,7 +381,10 @@ fn geotiff(u: &[u8], nama: &str, wf: Option<Letak>, bb: [f64; 4], res: f64, maks
             } else {
                 dekode(src, image::ImageFormat::WebP)?
             };
-            return Ok(Kepingan { s: 3, w: im.width() as usize, d: im.into_raw() });
+            return Ok(Kepingan { s: 3, w: im.width() as usize, d: im.into_raw().into() });
+        }
+        if komp == 1 && bps == 8 && pred != 2 {
+            return Ok(Kepingan { d: src.into(), s: spp, w: cw });
         }
         let mut raw = match komp {
             1 => src.to_vec(),
@@ -375,7 +407,7 @@ fn geotiff(u: &[u8], nama: &str, wf: Option<Letak>, bb: [f64; 4], res: f64, maks
         } else if pred == 2 {
             raw.chunks_mut(baris).for_each(|b| (spp..b.len()).for_each(|k| b[k] = b[k].wrapping_add(b[k - spp])));
         }
-        Ok(Kepingan { d: raw, s: spp, w: cw })
+        Ok(Kepingan { d: raw.into(), s: spp, w: cw })
     };
     let mut px = Vec::with_capacity(p.w * p.h * 3);
     let mut simpan: HashMap<usize, Kepingan> = HashMap::new();
