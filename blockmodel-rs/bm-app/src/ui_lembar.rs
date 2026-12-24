@@ -191,7 +191,7 @@ impl App {
             egui::Grid::new("run").striped(true).start_row(b.start).show(ui, |ui| {
                 for k in b {
                     let Some(q) = k.checked_sub(1).map(|k| l[k]) else {
-                        for t in ["", "Nama", "Material", "Tujuan", "Luas (m²)", "Volume (m³)", "Ton"].into_iter().map(String::from).chain(r.elemen.iter().map(|a| kepala(a, &el_unit(a, &u)))) {
+                        for t in ["", "Nama", "Ton"].into_iter().map(String::from).chain(r.elemen.iter().map(|a| kepala(a, &el_unit(a, &u)))).chain(["Material", "Tujuan", "Luas (m²)", "Volume (m³)"].map(String::from)) {
                             ui.label(tema::tebal(t));
                         }
                         ui.end_row();
@@ -205,15 +205,15 @@ impl App {
                     if ui.link(&q.nama).clicked() {
                         buka = Some(format!("dig.fl.{}.{}", kode(g.db.unwrap_or(r.b)), g.id));
                     }
-                    ui.label(&g.ket);
-                    ui.label(&q.tujuan);
                     let t = q.ton.clone().unwrap_or_default();
-                    ui.monospace(id(q.luas, 1));
-                    ui.monospace(id(t.vol, 1));
                     ui.monospace(id(t.ton, 1));
                     for a in &r.elemen {
                         ui.monospace(el_f(a, t.kadar_el(a), &u));
                     }
+                    ui.label(&g.ket);
+                    ui.label(&q.tujuan);
+                    ui.monospace(id(q.luas, 1));
+                    ui.monospace(id(t.vol, 1));
                     ui.end_row();
                 }
             });

@@ -1257,9 +1257,9 @@ fn rujukan_diimpor_dipindah_dihapus() {
     assert_eq!(b.sp.ruj.tali.len(), 1);
 }
 
-/// Pembuat proyek contoh untuk tangkapan layar: `CONTOH_DIR=<folder> cargo test contoh_layar -- --ignored`.
+/// Pembuat proyek contoh untuk tangkapan layar: `CONTOH_DIR=<folder> cargo test --features contoh contoh_layar`.
+#[cfg(feature = "contoh")]
 #[test]
-#[ignore]
 fn contoh_layar() {
     let d = PathBuf::from(std::env::var_os("CONTOH_DIR").expect("CONTOH_DIR"));
     let m = Meja::baru("contoh");

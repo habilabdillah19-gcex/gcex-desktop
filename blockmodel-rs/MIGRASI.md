@@ -15,8 +15,8 @@
 | 1 | Project, folder, kunci, SQLite, lisensi | **selesai**; `gcex_proyek.db`: tabel `digblock` terisi sejak tahap 4, `asmined` tahap 6 |
 | 2 | Impor CSV / .mdl, 3D, 2D, sayatan, atribut, legenda, ukur | **selesai**; cache .mdl di disk (backend Python) diganti pembacaan langsung |
 | 3 | Data spasial, referensi, wireframe, ortofoto | **selesai** |
-| 4 | Flitch, dig block, flagging, tujuan, multi-elemen, SG | **selesai**; "Lihat running grade" membuka daftar per flitch sampai laporan tahap 5 ada |
-| 5 | Laporan grade × tonase, ekspor, layout PDF | belum |
+| 4 | Flitch, dig block, flagging, tujuan, multi-elemen, SG | **selesai** |
+| 5 | Laporan grade × tonase, ekspor, layout PDF | **selesai**; lubang bor di lembar dan "aktual" di ringkasan harian menyusul bersama As-Mined (tahap 6) |
 | 6 | As-Mined, register, Excel, laporan periode | belum |
 | 7 | Reporting BM, ringkasan per RL, pit & progres, Topo × Pit | belum |
 | 8 | Solid vein aktual | belum |
@@ -56,6 +56,8 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | dig block otomatis berlubang | Lubang disambung ke garis luar dengan celah selebar nol; pemeriksaan dig block lalu melaporkan "garis saling memotong" pada poligon buatan sendiri | ditiru, menunggu keputusan pemilik |
 | `lyCsv` / `flCsvAll` | Kolom metal memakai ton total di ringkasan satu flitch, tetapi ton berkadar di rekap semua flitch: dua angka untuk dig block yang sama bila ada blok tanpa kadar | ditiru, menunggu keputusan pemilik |
 | model terotasi | Tonase poligon dan dig block otomatis menganggap blok sejajar E–N | ditiru, menunggu keputusan pemilik |
+| kop lembar PDF | "Sumber data" otomatis tidak pernah memuat nama berkas topografi / pit (kode membaca field yang tidak ada) | ditiru, menunggu keputusan pemilik |
+| label dig block di PDF | Satuan kadar pada label selalu tertulis "g/t", juga bila elemennya % atau ppm | ditiru, menunggu keputusan pemilik |
 | profil topo / pit | Garis profil penampang dihitung dari perpotongan string, bukan dari permukaannya: string yang sejajar penampang dan titik XYZ lepas tidak menghasilkan profil | ditiru, menunggu keputusan pemilik |
 
 ## Beda yang disengaja (tahap 2)
@@ -79,12 +81,23 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 ## Beda yang disengaja (tahap 4)
 | Hal | HTML | Native |
 |---|---|---|
-| Hitungan flitch dan dig block | di jendela, menahan klik | di latar; daftar memakai angka lama sampai yang baru selesai |
-| Dig block otomatis mengganti yang lama | tidak bisa diurungkan | "Urungkan hapus" mengembalikannya satu kali |
+| Hitungan flitch dan tonase dig block | di jendela, menahan klik | di latar; daftar memakai angka lama sampai yang baru selesai. "Otomatis" sendiri tetap di jendela (5 ms pada 1 juta blok) |
+| Dig block otomatis mengganti yang lama | tidak bisa diurungkan | "Urungkan hapus" mengembalikannya satu kali; string yang dibuat atau diubah sesudahnya tidak ikut hilang |
+| Garis ganda | nama dan tujuannya dari flitch aktif | dari flitch milik stringnya |
+| Ekspor sesudah string berubah | memakai hasil pemeriksaan lama | diperiksa ulang; jam pemeriksaan ikut tercantum |
+| Folder baru tanpa `gcex_proyek.db` | mewarisi database folder senama di komputer ini | mulai dari kosong |
 | Titik kembar pada string bebas | tetap tersimpan | dibuang bila berimpit di E, N, dan Z |
 | Nomor string bentrok saat ekspor | OK = nomor baru, Batal = ekspor apa adanya | dua tombol bernama, dan Batal benar-benar batal |
 | `gcex_proyek.db` rusak di folder | diganti salinan komputer ini, riwayat lama hilang | diberitahukan, berkasnya tidak ditimpa |
 | Satuan elemen | diketik `nama=satuan` | dipilih per elemen di menu Elemen laporan |
+
+## Beda yang disengaja (tahap 5)
+| Hal | HTML | Native |
+|---|---|---|
+| Isi PDF | | sama bita dengan HTML untuk data yang sama (`lembar_paritas.rs`) |
+| Pratinjau | gambar SVG | unsur yang sama digambar di jendela; huruf layar bukan Helvetica / Times, tetapi PDF-nya tetap |
+| Satuan elemen | node sendiri | satu node dengan Elemen laporan |
+| Urutan kolom running grade | nama, material, tujuan, luas, volume, ton, kadar | nama, ton, kadar dahulu supaya terlihat tanpa menggeser |
 
 ## Aturan menyimpan di jendela (`sesi.rs`)
 - Simpanan di komputer ini dan simpanan ke folder berjalan di antrean terpisah; jaringan yang macet tidak menahan simpanan lokal.
@@ -110,6 +123,10 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | `sesi.rs` | tidak menunggu simpanan selesai; tidak menyimpan dulu; simpanan lokal gagal diabaikan | ketiganya tertangkap |
 | `mesh.rs` | pilihan penomoran titik DTM | awalnya **lolos**; kasus `dtm_pisah_jauh` ditambah |
 | `spasial.rs`, `orto.rs` | batas kupas TIN, LZW, penyederhanaan garis tanpa Z | ketiganya tertangkap |
+| `flitch.rs`, `digblock.rs`, `warna.rs`, `ekspor.rs` | tebal irisan komposit; luas minimum; saringan kadar; warna nomor string; saring luas saat ekspor | kelimanya tertangkap |
+| `tonase.rs` | dig block besar di dalam dig block lain tidak dianggap lubang | awalnya **lolos**; uji lubang besar ditambah |
+| `lembar.rs` | warna teks, jarak gabung halaman, titik label, lebar huruf | keempatnya tertangkap |
+| `lembar.rs` | urutan kelompok bernama angka | awalnya **lolos**; `urutan_kunci_seperti_javascript` ditambah |
 
 ## Membangun
 ```
@@ -123,4 +140,4 @@ python ../tools/uji/uji_regresi_bm_native.py                      # semua uji (p
 | 24 Des 2026 | 0.1.0 | 13,5 MB | hanya bawaan Windows | Linux Xvfb; **belum** di Windows |
 | 24 Des 2026 | 0.2.0 | 18,2 MB | hanya bawaan Windows | Linux Xvfb; **belum** di Windows |
 | 24 Des 2026 | 0.3.0 | 19,6 MB | hanya bawaan Windows | Linux Xvfb; **belum** di Windows |
-| 24 Des 2026 | 0.4.0 / 0.5.0 | @UK@ | hanya bawaan Windows | Linux Xvfb; **belum** di Windows |
+| 24 Des 2026 | 0.6.0 | 23,4 MB | hanya bawaan Windows | Linux Xvfb; **belum** di Windows |

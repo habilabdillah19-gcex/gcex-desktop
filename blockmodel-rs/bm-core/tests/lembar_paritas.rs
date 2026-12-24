@@ -81,3 +81,11 @@ fn pdf_dan_ringkasan_harian_sama_html() {
     }
     assert_eq!(n, 9);
 }
+
+/// Urutan `Object.keys` di JavaScript: bilangan bulat menaik dahulu, sisanya menurut kemunculan.
+#[test]
+fn urutan_kunci_seperti_javascript() {
+    let mut m: indexmap::IndexMap<String, ()> = ["LG", "10", "01", "2", "HG", "4294967295"].map(|k| (k.to_string(), ())).into_iter().collect();
+    lembar::urut_kunci(&mut m);
+    assert_eq!(m.keys().map(String::as_str).collect::<Vec<_>>(), ["2", "10", "LG", "01", "HG", "4294967295"]);
+}

@@ -9,8 +9,8 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | 2 | 96 | 0 | 9 | 87 |
 | 3 | 56 | 0 | 1 | 55 |
 | 4 | 133 | 0 | 0 | 133 |
-| 5 | 72 | 72 | 0 | 0 |
-| 6 | 177 | 177 | 0 | 0 |
+| 5 | 71 | 0 | 3 | 68 |
+| 6 | 178 | 178 | 0 | 0 |
 | 7 | 66 | 66 | 0 | 0 |
 | 8 | 93 | 93 | 0 | 0 |
 | 9 | 48 | 48 | 0 | 0 |
@@ -369,78 +369,77 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 
 | Jenis | Id | Judul | Status |
 |---|---|---|---|
-| node | `rep` | Laporan Grade × Tonnage | belum |
-| node | `rep.run` | Running grade & tonnage | belum |
-| panel | `BM / Dig block / rep` | BM / Dig block / rep | belum |
-| node | `rep.el` | Elemen laporan & kadar tonase | belum |
-| panel | `BM / Dig block / el` | BM / Dig block / el | belum |
-| node | `rep.unit` | Satuan elemen… | belum |
-| node | `rep.csv` | Tabel dig block flitch aktif (CSV) | belum |
-| node | `rep.day` | Ringkasan harian (flitch aktif) | belum |
-| menu | `rep.day > Buka ringkasan harian…` | Buka ringkasan harian… | belum |
-| menu | `rep.day > ↓ Export CSV` | ↓ Export CSV | belum |
-| menu | `rep.day > Export CSV` | Export CSV | belum |
-| node | `out` | Layout & Ekspor Dig Plan | belum |
-| node | `out.ly` | Layout & plot PDF | belum |
-| panel | `BM / Layout` | BM / Layout | belum |
-| node | `out.str` | Export STR / DXF (Surpac) | belum |
-| panel | `BM / Dig block / exp` | BM / Dig block / exp | belum |
-| node | `out.png` | Simpan gambar PNG | belum |
-| perintah | `lyAuditCsv` | Daftar setiap blok per poligon dengan perhitungan kedua metode | belum |
-| perintah | `SWN.imporSitusUI` | Pilih berkas .ssi dari Surpac (mis. styles situs atau .ssi sebuah stri | belum |
-| perintah | `dbExport` | Surpac STR binary: StringId, Y, X, Z (format sama dengan contoh) | belum |
-| perintah | `lyPanel` | Kembalikan semua nama ke templat | belum |
-| perintah | `LX.noteAdd` | + Catatan | belum |
-| perintah | `LX.posReset` | Kembalikan semua posisi | belum |
-| perintah | `lyPreview` | 👁 Pratinjau | belum |
-| perintah | `lyPdfGo` | ⇩ PDF | belum |
-| perintah | `lyCsv` | ⇩ Ringkasan tonase (CSV) | belum |
-| node | `rep.fl` | Per flitch (#) | belum |
-| node | `rep.fl.<rl>` | rep.fl.<rl> | belum |
-| node | `rep.fl.<rl>.<id>` | rep.fl.<rl>.<id> | belum |
-| node | `rep.all` | Rekap semua flitch (CSV) | belum |
-| modul | `gcops_bm.js` | ALAT HARIAN GRADE CONTROL — GC-Ex Block Model | belum |
-| modul | `layx_bm.js` | BM 0.24.87: pengayaan lembar Layout & Plot PDF (layx_bm.js) | belum |
-| modul | `strwarna_bm.js` | GC-Ex Block Model 0.24.94: SATU NOMOR STRING = SATU WARNA (STR & DXF) | belum |
-| perintah | `lySet` | fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| kendali | `lySet(paper)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| kendali | `lySet(orient)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| kendali | `lySet(mode)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| kendali | `lySet(gap)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| kendali | `lySet(scale)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| kendali | `lySet(grid)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| kendali | `lySet(colMode)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| kendali | `lySet(col)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| perintah | `lyShow` | fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| kendali | `lySet(fh)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| kendali | `lySet(top)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| kendali | `lySet(bot)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| kendali | `lySet(flMode)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| kendali | `lySet(gAttr)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| kendali | `lySet(onlyPass)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| perintah | `lySel` | fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| perintah | `lyNm` | fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| perintah | `lyFmt` | fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| perintah | `GCO.qcClose` | fungsi di gcops_bm.js | belum |
-| perintah | `GCO.qcRun` | fungsi di gcops_bm.js | belum |
-| perintah | `GCO.qcCsv` | fungsi di gcops_bm.js | belum |
-| perintah | `GCO.dayClose` | fungsi di gcops_bm.js | belum |
-| perintah | `GCO.dayCsv` | fungsi di gcops_bm.js | belum |
-| perintah | `LX.set` | fungsi di layx_bm.js | belum |
-| kendali | `LX.set(lx)` | isian di layx_bm.js | belum |
-| perintah | `LX.noteSet` | fungsi di layx_bm.js | belum |
-| perintah | `LX.noteDel` | fungsi di layx_bm.js | belum |
-| perintah | `SWN.lupaSitus` | fungsi di strwarna_bm.js | belum |
-| bagian | `LAYOUT & PLOT PDF` | LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
-| ekspor | `gcex_base.html : dgExport` | jendela simpan dari dgExport | belum |
-| ekspor | `gcex_base.html : lyPdfGo` | jendela simpan dari lyPdfGo | belum |
-| ekspor | `gcex_base.html : lyCsv` | jendela simpan dari lyCsv | belum |
-| ekspor | `gcex_base.html : dbExport` | jendela simpan dari dbExport | belum |
-| ekspor | `gcops_bm.js : row` | jendela simpan dari row | belum |
-| ekspor | `multiel.js : lyCsv` | jendela simpan dari lyCsv | belum |
-| ekspor | `sgfix.js : lyAuditCsv` | jendela simpan dari lyAuditCsv | belum |
-| ekspor | `strwarna_bm.js : amL` | jendela simpan dari amL | belum |
-| ekspor | `strwarna_bm.js : denganSsi` | jendela simpan dari denganSsi | belum |
+| node | `rep` | Laporan Grade × Tonnage | selesai |
+| node | `rep.run` | Running grade & tonnage | selesai |
+| panel | `BM / Dig block / rep` | BM / Dig block / rep | selesai |
+| node | `rep.el` | Elemen laporan & kadar tonase | selesai |
+| panel | `BM / Dig block / el` | BM / Dig block / el | selesai |
+| node | `rep.unit` | Satuan elemen… | selesai |
+| node | `rep.csv` | Tabel dig block flitch aktif (CSV) | selesai |
+| node | `rep.day` | Ringkasan harian (flitch aktif) | sebagian |
+| menu | `rep.day > Buka ringkasan harian…` | Buka ringkasan harian… | selesai |
+| menu | `rep.day > ↓ Export CSV` | ↓ Export CSV | selesai |
+| menu | `rep.day > Export CSV` | Export CSV | selesai |
+| node | `out` | Layout & Ekspor Dig Plan | selesai |
+| node | `out.ly` | Layout & plot PDF | selesai |
+| panel | `BM / Layout` | BM / Layout | selesai |
+| node | `out.str` | Export STR / DXF (Surpac) | selesai |
+| panel | `BM / Dig block / exp` | BM / Dig block / exp | selesai |
+| node | `out.png` | Simpan gambar PNG | selesai |
+| perintah | `lyAuditCsv` | Daftar setiap blok per poligon dengan perhitungan kedua metode | selesai |
+| perintah | `SWN.imporSitusUI` | Pilih berkas .ssi dari Surpac (mis. styles situs atau .ssi sebuah stri | selesai |
+| perintah | `dbExport` | Surpac STR binary: StringId, Y, X, Z (format sama dengan contoh) | selesai |
+| perintah | `lyPanel` | Kembalikan semua nama ke templat | selesai |
+| perintah | `LX.noteAdd` | + Catatan | selesai |
+| perintah | `LX.posReset` | Kembalikan semua posisi | selesai |
+| perintah | `lyPreview` | 👁 Pratinjau | selesai |
+| perintah | `lyPdfGo` | ⇩ PDF | selesai |
+| perintah | `lyCsv` | ⇩ Ringkasan tonase (CSV) | selesai |
+| node | `rep.fl` | Per flitch (#) | selesai |
+| node | `rep.fl.<rl>` | rep.fl.<rl> | selesai |
+| node | `rep.fl.<rl>.<id>` | rep.fl.<rl>.<id> | selesai |
+| node | `rep.all` | Rekap semua flitch (CSV) | selesai |
+| modul | `gcops_bm.js` | ALAT HARIAN GRADE CONTROL — GC-Ex Block Model | sebagian |
+| modul | `layx_bm.js` | BM 0.24.87: pengayaan lembar Layout & Plot PDF (layx_bm.js) | sebagian |
+| modul | `strwarna_bm.js` | GC-Ex Block Model 0.24.94: SATU NOMOR STRING = SATU WARNA (STR & DXF) | selesai |
+| perintah | `lySet` | fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| kendali | `lySet(paper)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| kendali | `lySet(orient)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| kendali | `lySet(mode)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| kendali | `lySet(gap)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| kendali | `lySet(scale)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| kendali | `lySet(grid)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| kendali | `lySet(colMode)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| kendali | `lySet(col)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| perintah | `lyShow` | fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| kendali | `lySet(fh)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| kendali | `lySet(top)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| kendali | `lySet(bot)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| kendali | `lySet(flMode)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| kendali | `lySet(gAttr)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| kendali | `lySet(onlyPass)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| perintah | `lySel` | fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| perintah | `lyNm` | fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| perintah | `lyFmt` | fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| perintah | `GCO.qcClose` | fungsi di gcops_bm.js | selesai |
+| perintah | `GCO.qcRun` | fungsi di gcops_bm.js | selesai |
+| perintah | `GCO.qcCsv` | fungsi di gcops_bm.js | selesai |
+| perintah | `GCO.dayClose` | fungsi di gcops_bm.js | selesai |
+| perintah | `GCO.dayCsv` | fungsi di gcops_bm.js | selesai |
+| perintah | `LX.set` | fungsi di layx_bm.js | selesai |
+| kendali | `LX.set(lx)` | isian di layx_bm.js | selesai |
+| perintah | `LX.noteSet` | fungsi di layx_bm.js | selesai |
+| perintah | `LX.noteDel` | fungsi di layx_bm.js | selesai |
+| perintah | `SWN.lupaSitus` | fungsi di strwarna_bm.js | selesai |
+| bagian | `LAYOUT & PLOT PDF` | LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
+| ekspor | `gcex_base.html : dgExport` | jendela simpan dari dgExport | selesai |
+| ekspor | `gcex_base.html : lyPdfGo` | jendela simpan dari lyPdfGo | selesai |
+| ekspor | `gcex_base.html : lyCsv` | jendela simpan dari lyCsv | selesai |
+| ekspor | `gcex_base.html : dbExport` | jendela simpan dari dbExport | selesai |
+| ekspor | `gcops_bm.js : row` | jendela simpan dari row | selesai |
+| ekspor | `multiel.js : lyCsv` | jendela simpan dari lyCsv | selesai |
+| ekspor | `sgfix.js : lyAuditCsv` | jendela simpan dari lyAuditCsv | selesai |
+| ekspor | `strwarna_bm.js : denganSsi` | jendela simpan dari denganSsi | selesai |
 
 ## Tahap 6
 
@@ -621,6 +620,7 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | ekspor | `am2.js : amAuditCsv` | jendela simpan dari amAuditCsv | belum |
 | ekspor | `amkunci.js : AMK.csv` | jendela simpan dari AMK.csv | belum |
 | ekspor | `period_bm.js : row` | jendela simpan dari row | belum |
+| ekspor | `strwarna_bm.js : amL` | jendela simpan dari amL | belum |
 | ekspor | `strwarna_bm.js : amDxf` | jendela simpan dari amDxf | belum |
 | rute | `/excel/register-write` | /excel/register-write | belum |
 

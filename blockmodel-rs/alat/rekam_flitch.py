@@ -28,7 +28,8 @@ def model(benih, nx, ny, nz, s=(2.0, 2.0, 1.0), pecah=0.0, sg=True):
 
 MODEL = {'kasar': model(1, 24, 20, 6), 'pecah': model(2, 18, 16, 5, pecah=0.25), 'tanpa_sg': model(3, 20, 14, 4, s=(1.5, 1.5, 1.5), sg=False)}
 
-AWAL = """window.alert=function(t){(window.__al=window.__al||[]).push(String(t))};window.confirm=function(){return true};var _n=0;Date.now=function(){return 1700000000000};
+# jam dibekukan (2025-12-24 03:04:05 UTC) supaya perekaman ulang identik
+AWAL = """{var RD=Date;window.Date=class extends RD{constructor(...a){if(a.length)super(...a);else super(1766545445000);}};}window.alert=function(t){(window.__al=window.__al||[]).push(String(t))};window.confirm=function(){return true};var _n=0;Date.now=function(){return 1700000000000};
 window.__sp=[ZONE,offX,offY];
 window.__pakai=async function(k,csv){var R=await SA.readBMcsv0(new File([csv],k+'.csv')),c=SA.bmAuto(R,k);BX.m=SA.buildBM(R,c);BX.ver++;BX.ui=bxDefUI(BX.m);BX.sc={};LY.ix=LY.fc=null;LY.lay=null;DB.cn=null;DG.S=[];DB.pick={};DB.undo=null;};
 window.__ui=function(u,l){BX.ui=bxDefUI(BX.m);LY.lay=null;LY.ix=LY.fc=null;BX.sc={};Object.assign(BX.ui,JSON.parse(JSON.stringify(u)));dbU();var L=lyU();L.date='261224';Object.assign(L,JSON.parse(JSON.stringify(l)));afRules();DBID=0;};

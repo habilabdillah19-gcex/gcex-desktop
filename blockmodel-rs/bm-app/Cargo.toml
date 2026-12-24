@@ -1,11 +1,15 @@
 [package]
 name = "bm-app"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 
 [[bin]]
 name = "GCEx-BlockModel"
 path = "src/main.rs"
+
+[features]
+# pembuat proyek contoh untuk tangkapan layar, bukan uji
+contoh = []
 
 [dependencies]
 bm-core = { version = "0.1.0", path = "../bm-core" }

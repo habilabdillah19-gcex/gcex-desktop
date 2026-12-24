@@ -95,23 +95,23 @@ menu	dig.qc > Lihat hasil terakhir	Lihat hasil terakhir	4	selesai
 menu	dig.qc > ↓ Export CSV	↓ Export CSV	4	selesai
 node	dig.pst	Preset kelas kadar & tujuan	4	selesai
 menu	dig.pst > ➕ Simpan pengaturan sekarang sebagai preset…	➕ Simpan pengaturan sekarang sebagai preset…	4	selesai
-node	rep	Laporan Grade × Tonnage	5	belum
-node	rep.run	Running grade & tonnage	5	belum
-panel	BM / Dig block / rep	BM / Dig block / rep	5	belum
-node	rep.el	Elemen laporan & kadar tonase	5	belum
-panel	BM / Dig block / el	BM / Dig block / el	5	belum
-node	rep.unit	Satuan elemen…	5	belum
-node	rep.csv	Tabel dig block flitch aktif (CSV)	5	belum
-node	rep.day	Ringkasan harian (flitch aktif)	5	belum
-menu	rep.day > Buka ringkasan harian…	Buka ringkasan harian…	5	belum
-menu	rep.day > ↓ Export CSV	↓ Export CSV	5	belum
-menu	rep.day > Export CSV	Export CSV	5	belum
-node	out	Layout & Ekspor Dig Plan	5	belum
-node	out.ly	Layout & plot PDF	5	belum
-panel	BM / Layout	BM / Layout	5	belum
-node	out.str	Export STR / DXF (Surpac)	5	belum
-panel	BM / Dig block / exp	BM / Dig block / exp	5	belum
-node	out.png	Simpan gambar PNG	5	belum
+node	rep	Laporan Grade × Tonnage	5	selesai
+node	rep.run	Running grade & tonnage	5	selesai
+panel	BM / Dig block / rep	BM / Dig block / rep	5	selesai
+node	rep.el	Elemen laporan & kadar tonase	5	selesai
+panel	BM / Dig block / el	BM / Dig block / el	5	selesai
+node	rep.unit	Satuan elemen…	5	selesai
+node	rep.csv	Tabel dig block flitch aktif (CSV)	5	selesai
+node	rep.day	Ringkasan harian (flitch aktif)	5	sebagian
+menu	rep.day > Buka ringkasan harian…	Buka ringkasan harian…	5	selesai
+menu	rep.day > ↓ Export CSV	↓ Export CSV	5	selesai
+menu	rep.day > Export CSV	Export CSV	5	selesai
+node	out	Layout & Ekspor Dig Plan	5	selesai
+node	out.ly	Layout & plot PDF	5	selesai
+panel	BM / Layout	BM / Layout	5	selesai
+node	out.str	Export STR / DXF (Surpac)	5	selesai
+panel	BM / Dig block / exp	BM / Dig block / exp	5	selesai
+node	out.png	Simpan gambar PNG	5	selesai
 node	am	As-Mined	6	belum
 node	am.1	Setup register, model & kelas	6	belum
 panel	AM / Setup	AM / Setup	6	belum
@@ -201,14 +201,14 @@ perintah	bxClsQ	Kuantil	2	selesai
 perintah	bxClsCut	Pakai cut-off	2	selesai
 perintah	bsOpen	📊 Ringkasan seluruh model per RL…	7	belum
 perintah	lyApply	Terapkan flitch	4	selesai
-perintah	lyAuditCsv	Daftar setiap blok per poligon dengan perhitungan kedua metode	5	belum
+perintah	lyAuditCsv	Daftar setiap blok per poligon dengan perhitungan kedua metode	5	selesai
 perintah	elAll	Semua	4	selesai
 perintah	elUnitDlg	Ubah satuan elemen (g/t, %, ppm)	4	selesai
 perintah	dbRDel	Hapus kelas	4	selesai
 perintah	dbRAdd	+ Kelas	4	selesai
 perintah	dbStdSave	Simpan tabel kelas & warna material ini sebagai standar komputer ini (	4	selesai
 perintah	dbStdUse	Belum ada standar tersimpan	4	selesai
-perintah	SWN.imporSitusUI	Pilih berkas .ssi dari Surpac (mis. styles situs atau .ssi sebuah stri	5	belum
+perintah	SWN.imporSitusUI	Pilih berkas .ssi dari Surpac (mis. styles situs atau .ssi sebuah stri	5	selesai
 perintah	lyDestDel	Hapus aturan	4	selesai
 perintah	lyDestAdd	+ Aturan tujuan	4	selesai
 perintah	dbAuto	▦ Buat dig block otomatis	4	selesai
@@ -217,14 +217,14 @@ perintah	dbInner	Perbarui garis ganda	4	selesai
 perintah	dbPanel	Perbarui garis ganda	4	selesai
 perintah	dbDig	✎ Mulai	4	selesai
 perintah	dgQtImport	Baca string dig block yang dibuat penampil #D Qt (gcex_dig_qt.json di	4	selesai
-perintah	dbExport	Surpac STR binary: StringId, Y, X, Z (format sama dengan contoh)	5	belum
+perintah	dbExport	Surpac STR binary: StringId, Y, X, Z (format sama dengan contoh)	5	selesai
 perintah	lyU	Kembalikan semua nama ke templat	4	selesai
-perintah	lyPanel	Kembalikan semua nama ke templat	5	belum
-perintah	LX.noteAdd	+ Catatan	5	belum
-perintah	LX.posReset	Kembalikan semua posisi	5	belum
-perintah	lyPreview	👁 Pratinjau	5	belum
-perintah	lyPdfGo	⇩ PDF	5	belum
-perintah	lyCsv	⇩ Ringkasan tonase (CSV)	5	belum
+perintah	lyPanel	Kembalikan semua nama ke templat	5	selesai
+perintah	LX.noteAdd	+ Catatan	5	selesai
+perintah	LX.posReset	Kembalikan semua posisi	5	selesai
+perintah	lyPreview	👁 Pratinjau	5	selesai
+perintah	lyPdfGo	⇩ PDF	5	selesai
+perintah	lyCsv	⇩ Ringkasan tonase (CSV)	5	selesai
 perintah	amApplyDef	Terapkan pit, tanggal & shift default ke semua poligon flitch aktif	6	belum
 perintah	amClsDel	Hapus kelas	6	belum
 perintah	amClsAdd	+ Kelas	6	belum
@@ -305,10 +305,10 @@ node	dig.fl.<rl>.<id>	dig.fl.<rl>.<id>	4	selesai
 menu	dig.fl.<rl>.<id> > Edit bentuk…	Edit bentuk…	4	selesai
 menu	dig.fl.<rl>.<id> > Pindahkan ke As-Mined (jadikan poligon as-mined)…	Pindahkan ke As-Mined (jadikan poligon as-mined)…	6	belum
 menu	dig.fl.<rl>.<id> > Hapus dig block…	Hapus dig block…	4	selesai
-node	rep.fl	Per flitch (#)	5	belum
-node	rep.fl.<rl>	rep.fl.<rl>	5	belum
-node	rep.fl.<rl>.<id>	rep.fl.<rl>.<id>	5	belum
-node	rep.all	Rekap semua flitch (CSV)	5	belum
+node	rep.fl	Per flitch (#)	5	selesai
+node	rep.fl.<rl>	rep.fl.<rl>	5	selesai
+node	rep.fl.<rl>.<id>	rep.fl.<rl>.<id>	5	selesai
+node	rep.all	Rekap semua flitch (CSV)	5	selesai
 node	am.fl	Per flitch (#)	6	belum
 node	am.fl.<rl>	am.fl.<rl>	6	belum
 node	am.fl.<rl>.r	am.fl.<rl>.r	6	belum
@@ -383,7 +383,7 @@ modul	digman.js	GC-Ex Block Model 0.14: digitasi manual dig block setara otomati
 modul	digqt.js	digqt.js -- membaca string dig block yang dibuat PENAMPIL 3D Qt (`gcex_dig_qt.json`).	4	selesai
 modul	flrev_bm.js	GC-Ex Block Model 0.20: ADDITIONAL FLAGGING + REVIEW FLITCH PER FLITCH	4	selesai
 modul	fp2.js	FOLDER PROYEK v2: folder per proyek, bilah peringatan, perangkat sama, cek izin, retry, konflik, peringatan tu	1	selesai
-modul	gcops_bm.js	ALAT HARIAN GRADE CONTROL — GC-Ex Block Model	5	belum
+modul	gcops_bm.js	ALAT HARIAN GRADE CONTROL — GC-Ex Block Model	5	sebagian
 modul	geotiff.js	geotiff.js 2.1.3 (MIT, https://github.com/geotiffjs/geotiff.js) -- pembaca GeoTIFF untuk ortofoto Ore Works (o	3	selesai
 modul	glskip.js	3D: jangan kirim ulang lapisan yang tidak berubah (Drillhole 0.24.42; Block Model 0.24.47 — berkas bersama web	2	selesai
 modul	guide.js	GC-Ex: panduan langkah (GC-Ex Block Model & GC-Ex Drillhole)	9	belum
@@ -391,7 +391,7 @@ modul	hires.js	GC-Ex — TOPOGRAFI & ORTHOFOTO RESOLUSI SANGAT TINGGI TANPA KORB
 modul	inner_z.js	String ganda / flagging sejajar dengan string induknya (BM 0.24.116, pemilik 27-11-2026)	4	selesai
 modul	keluarga_bm.css	GC-Ex Block Model 0.24.108: palet "Keluarga GC-Ex" (disetujui pemilik 17 Nov 2026)	9	belum
 modul	kinerja.js	Kinerja: diagnosa GPU + catatan jeda nyata di mesin pemakai (Block Model 0.24.47 / Drillhole 0.24.54)	2	sebagian
-modul	layx_bm.js	BM 0.24.87: pengayaan lembar Layout & Plot PDF (layx_bm.js)	5	belum
+modul	layx_bm.js	BM 0.24.87: pengayaan lembar Layout & Plot PDF (layx_bm.js)	5	sebagian
 modul	manifold.js	manifold-3d 3.5.4 (Apache License 2.0, https://github.com/elalish/manifold) -- boolean mesh untuk menyatukan s	8	belum
 modul	mdlattr.js	Pembaca DAFTAR ATRIBUT block model Surpac .mdl (Version 4.0) — dipakai GC-Ex Block Model & Drillhole	2	selesai
 modul	mdlbig.js	GC-Ex Desktop: prompt(), alert(), confirm(), drag-drop	2	sebagian
@@ -421,7 +421,7 @@ modul	shell_bm.js	GC-Ex Block Model 0.24.78: shell ala Ore Works (tahap 1 + 2)	9
 modul	skala.js	GC-Ex (Block Model 0.24.91 / Drillhole 0.24.100): SKALA DI SETIAP JENDELA 2D & 3D	2	selesai
 modul	skin_bm.js	GC-Ex Block Model 0.24.74 — TEMA "RASA SOFTWARE" TAHAP 1: PROJECT TREE & PANEL PROPERTI	9	belum
 modul	skin_bm_solid.css	GC-Ex Block Model: tampilan PADAT (tanpa transparansi / gradasi pudar)	9	belum
-modul	strwarna_bm.js	GC-Ex Block Model 0.24.94: SATU NOMOR STRING = SATU WARNA (STR & DXF)	5	belum
+modul	strwarna_bm.js	GC-Ex Block Model 0.24.94: SATU NOMOR STRING = SATU WARNA (STR & DXF)	5	selesai
 modul	svbool_bm.js	SOLID VEIN AKTUAL: SATUKAN PULAU (boolean union) -- GC-Ex Block Model 0.24.71	8	belum
 modul	svein_bm.js	SOLID VEIN AKTUAL (trial) — GC-Ex Block Model	8	belum
 modul	svrek_bm.js	SOLID VEIN AKTUAL: REKONSILIASI DENGAN WIREFRAME MODEL -- GC-Ex Block Model 0.24.71	8	belum
@@ -516,22 +516,22 @@ kendali	bxSet(sgCol)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2
 perintah	bxDlgClose	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
 perintah	bxDlgFile	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
 perintah	bxDlgGo	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
-perintah	lySet	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-kendali	lySet(paper)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-kendali	lySet(orient)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-kendali	lySet(mode)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-kendali	lySet(gap)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-kendali	lySet(scale)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-kendali	lySet(grid)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-kendali	lySet(colMode)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-kendali	lySet(col)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-perintah	lyShow	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-kendali	lySet(fh)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-kendali	lySet(top)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-kendali	lySet(bot)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-kendali	lySet(flMode)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-kendali	lySet(gAttr)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-kendali	lySet(onlyPass)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+perintah	lySet	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
+kendali	lySet(paper)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
+kendali	lySet(orient)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
+kendali	lySet(mode)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
+kendali	lySet(gap)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
+kendali	lySet(scale)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
+kendali	lySet(grid)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
+kendali	lySet(colMode)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
+kendali	lySet(col)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
+perintah	lyShow	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
+kendali	lySet(fh)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
+kendali	lySet(top)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
+kendali	lySet(bot)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
+kendali	lySet(flMode)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
+kendali	lySet(gAttr)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
+kendali	lySet(onlyPass)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
 perintah	dbSet	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
 kendali	dbSet(wOn)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
 kendali	dbSet(wG)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
@@ -558,9 +558,9 @@ kendali	dbSet(dbMat)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis +
 kendali	bxSet(snap)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	4	selesai
 kendali	dbSet(strD)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
 perintah	dbPickT	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
-perintah	lySel	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+perintah	lySel	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
 perintah	dbStrSet	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
-perintah	lyNm	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+perintah	lyNm	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
 perintah	dbDel	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
 perintah	dbEdStart	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
 perintah	dbPickAll	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
@@ -617,7 +617,7 @@ perintah	amPSet	fungsi di am2.js	6	belum
 perintah	bxSGset	fungsi di sgfix.js	4	selesai
 kendali	bxSGset(_x)	isian di sgfix.js	4	selesai
 kendali	amRSet(auto)	isian di am2.js	6	belum
-perintah	lyFmt	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+perintah	lyFmt	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
 kendali	amRSet(lyBlk)	isian di am2.js	6	belum
 kendali	amRSet(lyPit)	isian di am2.js	6	belum
 kendali	amRSet(lyTopo)	isian di am2.js	6	belum
@@ -658,15 +658,15 @@ perintah	afSet	fungsi di flrev_bm.js	4	selesai
 perintah	afDel	fungsi di flrev_bm.js	4	selesai
 perintah	FP.connectNow	fungsi di fp2.js	1	selesai
 perintah	FP.retryNow	fungsi di fp2.js	1	selesai
-perintah	GCO.qcClose	fungsi di gcops_bm.js	5	belum
-perintah	GCO.qcRun	fungsi di gcops_bm.js	5	belum
-perintah	GCO.qcCsv	fungsi di gcops_bm.js	5	belum
-perintah	GCO.dayClose	fungsi di gcops_bm.js	5	belum
-perintah	GCO.dayCsv	fungsi di gcops_bm.js	5	belum
-perintah	LX.set	fungsi di layx_bm.js	5	belum
-kendali	LX.set(lx)	isian di layx_bm.js	5	belum
-perintah	LX.noteSet	fungsi di layx_bm.js	5	belum
-perintah	LX.noteDel	fungsi di layx_bm.js	5	belum
+perintah	GCO.qcClose	fungsi di gcops_bm.js	5	selesai
+perintah	GCO.qcRun	fungsi di gcops_bm.js	5	selesai
+perintah	GCO.qcCsv	fungsi di gcops_bm.js	5	selesai
+perintah	GCO.dayClose	fungsi di gcops_bm.js	5	selesai
+perintah	GCO.dayCsv	fungsi di gcops_bm.js	5	selesai
+perintah	LX.set	fungsi di layx_bm.js	5	selesai
+kendali	LX.set(lx)	isian di layx_bm.js	5	selesai
+perintah	LX.noteSet	fungsi di layx_bm.js	5	selesai
+perintah	LX.noteDel	fungsi di layx_bm.js	5	selesai
 perintah	SA.mdlCacheGanti	fungsi di mdlbig.js	2	selesai
 perintah	bsClose	fungsi di mdlsum.js	7	belum
 perintah	bsRender	fungsi di mdlsum.js	7	belum
@@ -718,7 +718,7 @@ perintah	s3Paint	fungsi di sec_bm.js	2	selesai
 perintah	s3Off	fungsi di sec_bm.js	2	selesai
 kendali	bxSGset(sgZero)	isian di sgfix.js	4	selesai
 kendali	bxSGset(sgRep)	isian di sgfix.js	4	selesai
-perintah	SWN.lupaSitus	fungsi di strwarna_bm.js	5	belum
+perintah	SWN.lupaSitus	fungsi di strwarna_bm.js	5	selesai
 perintah	dbU	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
 perintah	SVB.set	fungsi di svbool_bm.js	8	belum
 perintah	SV.report	fungsi di svein_bm.js	8	belum
@@ -777,7 +777,7 @@ perintah	lyrState	fungsi di ui_layer.js	9	belum
 perintah	lyrSet	fungsi di ui_layer.js	9	belum
 perintah	lyrPreset	fungsi di ui_layer.js	9	belum
 bagian	BLOCK MODEL	BLOCK MODEL (menu Block Model)	2	selesai
-bagian	LAYOUT & PLOT PDF	LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+bagian	LAYOUT & PLOT PDF	LAYOUT & PLOT PDF (dig plan / oreblock)	5	selesai
 bagian	komposit flitch	komposit flitch: kadar tiap kolom XY = rata-rata tertimbang tebal x SG dari semua blok di dalam flitch	4	selesai
 bagian	DIG BLOCK per FLITCH	DIG BLOCK per FLITCH (otomatis + digit manual + running grade & tonnage)	4	selesai
 bagian	Demo GC-Ex Block Model	Demo GC-Ex Block Model (tur langkah demi langkah, 5 fps, rekam video)	9	belum
@@ -802,10 +802,10 @@ ekspor	gcex_base.html : gsTxt	[tombolnya disembunyikan di HTML 0.24.125] jendela
 ekspor	gcex_base.html : gsCsvComp	[tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsCsvComp	luar	belum
 ekspor	gcex_base.html : gsCsvVar	[tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsCsvVar	luar	belum
 ekspor	gcex_base.html : gsCsvCmp	[tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsCsvCmp	luar	belum
-ekspor	gcex_base.html : dgExport	jendela simpan dari dgExport	5	belum
-ekspor	gcex_base.html : lyPdfGo	jendela simpan dari lyPdfGo	5	belum
-ekspor	gcex_base.html : lyCsv	jendela simpan dari lyCsv	5	belum
-ekspor	gcex_base.html : dbExport	jendela simpan dari dbExport	5	belum
+ekspor	gcex_base.html : dgExport	jendela simpan dari dgExport	5	selesai
+ekspor	gcex_base.html : lyPdfGo	jendela simpan dari lyPdfGo	5	selesai
+ekspor	gcex_base.html : lyCsv	jendela simpan dari lyCsv	5	selesai
+ekspor	gcex_base.html : dbExport	jendela simpan dari dbExport	5	selesai
 ekspor	gcex_base.html : rec.onstop	jendela simpan dari rec.onstop	9	belum
 ekspor	gcex_base.html : amCsv	jendela simpan dari amCsv	6	belum
 ekspor	gcex_base.html : amCells	jendela simpan dari amCells	6	belum
@@ -815,19 +815,19 @@ ekspor	am2.js : amRegCsv	jendela simpan dari amRegCsv	6	belum
 ekspor	am2.js : amStr	jendela simpan dari amStr	6	belum
 ekspor	am2.js : amAuditCsv	jendela simpan dari amAuditCsv	6	belum
 ekspor	amkunci.js : AMK.csv	jendela simpan dari AMK.csv	6	belum
-ekspor	gcops_bm.js : row	jendela simpan dari row	5	belum
+ekspor	gcops_bm.js : row	jendela simpan dari row	5	selesai
 ekspor	mdlsum.js : bsCsv	jendela simpan dari bsCsv	7	belum
-ekspor	multiel.js : lyCsv	jendela simpan dari lyCsv	5	belum
+ekspor	multiel.js : lyCsv	jendela simpan dari lyCsv	5	selesai
 ekspor	period_bm.js : row	jendela simpan dari row	6	belum
 ekspor	prj.js : saveBlob	jendela simpan dari saveBlob	1	selesai
 ekspor	prj.js : SA.prjExtract	jendela simpan dari SA.prjExtract	1	selesai
 ekspor	rpbm.js : rpCsv	jendela simpan dari rpCsv	7	belum
 ekspor	rpmetode.js : tulis	jendela simpan dari tulis	7	belum
 ekspor	rppit.js : RPX.csv	jendela simpan dari RPX.csv	7	belum
-ekspor	sgfix.js : lyAuditCsv	jendela simpan dari lyAuditCsv	5	belum
-ekspor	strwarna_bm.js : amL	jendela simpan dari amL	5	belum
+ekspor	sgfix.js : lyAuditCsv	jendela simpan dari lyAuditCsv	5	selesai
+ekspor	strwarna_bm.js : amL	jendela simpan dari amL	6	belum
 ekspor	strwarna_bm.js : amDxf	jendela simpan dari amDxf	6	belum
-ekspor	strwarna_bm.js : denganSsi	jendela simpan dari denganSsi	5	belum
+ekspor	strwarna_bm.js : denganSsi	jendela simpan dari denganSsi	5	selesai
 ekspor	svein_bm.js : SV.expDtm	jendela simpan dari SV.expDtm	8	belum
 ekspor	svein_bm.js : SV.expDxf	jendela simpan dari SV.expDxf	8	belum
 ekspor	svein_bm.js : SV.expCsv	jendela simpan dari SV.expCsv	8	belum

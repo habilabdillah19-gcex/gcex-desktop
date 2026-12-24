@@ -34,3 +34,14 @@ Permintaan: lanjutkan tahap 3 sampai selesai tanpa konfirmasi, catat selama peke
   3. Dig block otomatis yang berlubang dilaporkan "garis saling memotong" oleh pemeriksaan. Saran saya: dikecualikan.
 - Keputusan saya: bila `gcex_proyek.db` di folder rusak, native memberi tahu dan tidak menimpanya (HTML menimpa, riwayat lama hilang).
   Biaya bila salah: database berhenti diperbarui sampai berkas rusaknya Anda pindahkan; project tetap tersimpan.
+- Pemeriksa independen menemukan 12 masalah; 11 diperbaiki, 7 di antaranya punya uji yang gagal di kode lama. Yang terpenting:
+  "Urungkan hapus" ikut membuang pekerjaan sesudahnya; acuan koordinat bisa bergeser bila string belum tersimpan (tonase jadi 0);
+  database project tertinggal satu simpanan; folder baru mewarisi database folder senama. Yang ke-12 (dig block otomatis di
+  jendela, 5 ms pada 1 juta blok) dibiarkan.
+
+### Tahap 5 — laporan, layout PDF, ringkasan harian: selesai
+- Running grade & tonnage, per material / tujuan / flitch, elemen dan satuannya, CSV, ringkasan harian, dan lembar PDF dengan
+  pratinjau yang unsurnya bisa diseret. PDF hasilnya **sama bita** dengan HTML untuk data uji yang sama.
+- **Perlu keputusan Anda (ditiru dulu):**
+  1. "Sumber data" di kop tidak pernah memuat nama berkas topografi / pit, padahal kodenya berniat begitu. Saran: tampilkan.
+  2. Label dig block di PDF selalu bertuliskan "g/t", juga untuk elemen yang satuannya %. Saran: ikuti satuan elemennya.
