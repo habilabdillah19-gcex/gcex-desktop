@@ -12,8 +12,8 @@ use std::path::{Path, PathBuf};
 pub const PUBKEY_SPKI: &str = "MCowBQYDK2VwAyEA9r0X96ABXcPSrjl0edVsTn836jFZxwBDmFvX4aie0ug=";
 pub const KODE_APP: &str = "bm";
 pub const APPS: [(&str, &str); 6] = [("bm", "GC-Ex Block Model"), ("dh", "GC-Ex Drillhole"), ("core", "DB-Ex"), ("ow", "Ore Works"), ("ps", "Pit Studio"), ("pso", "Pit Shell Optimization")];
-/// Versi syarat penggunaan (sama dengan `TERMS_VERSION` electron/main.js): disetujui sekali per versi.
-pub const VERSI_SYARAT: &str = "2026-10-29";
+/// Versi teks legal-gcex/SYARAT_PENGGUNAAN.txt. Persetujuan versi ini atau yang lebih baru berlaku (seperti electron/syarat.js).
+pub const VERSI_SYARAT: &str = "2026-11-27";
 const B32: &[u8] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 fn nama_app(k: &str) -> String { APPS.iter().find(|a| a.0 == k).map_or(k.to_string(), |a| a.1.to_string()) }
@@ -156,7 +156,7 @@ impl Penyimpan {
 /// versi Electron; kunci lain di berkas itu dipertahankan).
 pub fn berkas_setelan(appdata: &Path) -> PathBuf { appdata.join("GC-Ex").join("settings.json") }
 pub fn syarat_disetujui(appdata: &Path) -> bool {
-    std::fs::read(berkas_setelan(appdata)).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).is_some_and(|v| v.get("termsAccepted").and_then(|x| x.as_str()) == Some(VERSI_SYARAT))
+    std::fs::read(berkas_setelan(appdata)).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).is_some_and(|v| v.get("termsAccepted").and_then(|x| x.as_str()).is_some_and(|t| t >= VERSI_SYARAT))
 }
 pub fn setujui_syarat(appdata: &Path, waktu_iso: &str) -> std::io::Result<()> {
     let f = berkas_setelan(appdata);
