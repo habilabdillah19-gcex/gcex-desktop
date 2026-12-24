@@ -119,3 +119,11 @@ fn paritas_html_0_1_39() {
     }
     assert!(gagal.is_empty(), "{} selisih:\n{}", gagal.len(), gagal.join("\n"));
 }
+
+/// a52: 3DFACE → cincin tertutup, urut sesudah garis (kunci `wajah_html.json` = `topoParse` HTML 0.1.45)
+#[test]
+fn dxf_permukaan() {
+    let l = berkas::baca_str(&std::fs::read(dir().join("wajah.dxf")).unwrap(), "wajah.dxf").unwrap();
+    let k: Value = serde_json::from_slice(&std::fs::read(dir().join("wajah_html.json")).unwrap()).unwrap();
+    assert!(sama(&json!(l), &k), "{l:?}\nvs {k}");
+}

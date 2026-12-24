@@ -52,3 +52,24 @@ fn muat_pit_impor_sama_dengan_html() {
     assert!(pulih >= 5 && buka >= 40, "kunci tidak memicu ktRestore / ktFootRings");
     assert!(beda.is_empty(), "{} beda:\n{}", beda.len(), beda.join("\n"));
 }
+
+/// a6 `edLoad` + a52: volume galian pit impor dan parameter terbaca (`estOld`) sama dengan HTML, juga di project tanpa bentuk awal
+#[test]
+fn volume_dan_parameter_pit_impor() {
+    let mut pj = umum::json("proyek/k.pit.json");
+    pj.as_object_mut().unwrap().remove("base");
+    let pj = ps_core::proyek_pit::untuk_edit(&pj);
+    let (k, l0) = (umum::json("edit/vol_impor.json"), umum::json("edit/muat_k.json"));
+    let mut beda = Vec::new();
+    for c in k.as_array().unwrap() {
+        let q = l0.as_array().unwrap().iter().find(|q| q["nm"] == c["nm"]).unwrap();
+        let l: Vec<Vec<P3>> = q["L"].as_array().unwrap().iter().map(p3s).collect();
+        let (p, e) = ps_core::pit_final::muat(&pj, &l).unwrap();
+        for (n, a, b) in [("vol", p.vol.tot, &c["vol"]), ("luas", p.vol.area, &c["luas"]), ("zmin", p.hasil.zmin, &c["zmin"]), ("H", e.est.h, &c["H"]), ("A", e.est.a, &c["A"]), ("B", e.est.b, &c["B"]), ("N", e.est.n, &c["N"])] {
+            if b.is_null() != !a.is_finite() || (a.is_finite() && a != f(b)) {
+                beda.push(format!("{} {n}: {a} vs {b}", c["nm"]));
+            }
+        }
+    }
+    assert!(beda.is_empty(), "{} beda:\n{}", beda.len(), beda.join("\n"));
+}

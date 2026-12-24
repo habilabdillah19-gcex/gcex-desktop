@@ -112,6 +112,8 @@ pub(crate) struct Mesin<'a> {
     pub cek_j: RefCell<(Option<[f64; 3]>, Option<[f64; 4]>)>,
     /// `o.rp` / `o.mode` benchStep · downRamp (Edit pit meniru jalan lama: rampMeasure); None = `RAMP()` / `rpat()`
     pub rp_o: std::cell::Cell<Option<(f64, f64)>>,
+    /// a52: (RL lantai lama, tinggi bench di bawahnya) saat Perdalam bukan kelipatan tinggi bench
+    pub(crate) h_bawah: std::cell::Cell<Option<(f64, f64)>>,
     pub mode_o: RefCell<Option<String>>,
     /// `o.F` / `o.FA` genDown (Perdalam sump: lantai minimum = isian edzf, FA 0); None = PN().F / pFA
     pub f_o: std::cell::Cell<Option<(f64, f64)>>,
@@ -158,6 +160,7 @@ impl<'a> Mesin<'a> {
             cek_putus: std::cell::Cell::new(0),
             cek_j: RefCell::new((None, None)),
             rp_o: std::cell::Cell::new(None),
+            h_bawah: std::cell::Cell::new(None),
             mode_o: RefCell::new(None),
             f_o: std::cell::Cell::new(None),
             brk: RefCell::new(None),
@@ -341,7 +344,19 @@ impl<'a> Mesin<'a> {
             }
         }
         p.a = Self::proj(p.h, p.aa);
+        if let Some((fz, h)) = self.h_bawah.get()
+            && z < fz + 0.01
+        {
+            p.h = h;
+            p.a = Self::proj(h, p.aa);
+        }
         p
+    }
+    /// a52 (`runDeepen`): tinggi bench supaya `n` bench tepat sampai RL target; None = tinggi bench biasa sudah pas
+    pub(crate) fn bagi_rata(&self, z: f64, zt: f64) -> Option<f64> {
+        let (h, d) = (self.prm_at(z - 0.01).h, z - zt);
+        let h2 = d / (d / h - 1e-6).ceil().max(1.0);
+        (h2.is_finite() && (h2 - h).abs() >= 0.01).then_some(h2)
     }
     fn gb_row_at(&self, z: f64) -> Option<&Ovr> {
         self.k.ovr.iter().find(|o| o.bench && z >= o.z0 - 1e-6 && z < o.z1 - 1e-6)

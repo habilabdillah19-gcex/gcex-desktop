@@ -19,6 +19,7 @@ mod geotek_ui;
 mod demo_ui;
 mod rainbow_ui;
 mod digit_ui;
+mod edit_ui;
 mod edtitik_ui;
 mod front_ui;
 mod pandu_ui;
@@ -1115,10 +1116,17 @@ impl App {
             ui.add_space(6.0);
             ui.label(tebal(self.nama_file.as_str()).color(Color32::WHITE));
             ui.add_space(8.0);
-            ui.add_enabled(false, egui::Button::new(tebal(t("+ Desain baru")).color(Color32::WHITE)).fill(pri()))
-                .on_disabled_hover_text(t("Desain pit menyusul di versi native — gunakan versi HTML untuk mendesain."));
-            ui.add_enabled(false, egui::Button::new(RichText::new(t("✎ Edit pit")).color(menu_tx())).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, redup())))
-                .on_disabled_hover_text(t("Tersedia untuk pit dari project (data demo memakai jadwal otomatis)."));
+            if ui.add(egui::Button::new(tebal(t("+ Desain baru")).color(Color32::WHITE)).fill(pri())).on_hover_text(t("Pit final dari bentuk awal: garis urat, poligon dasar / puncak, atau batas topo.")).clicked() {
+                self.ke_desain_baru();
+            }
+            if ui
+                .add_enabled(self.pit.is_some(), egui::Button::new(RichText::new(t("✎ Edit pit")).color(menu_tx())).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, redup())))
+                .on_hover_text(t("Pilih pit untuk diedit: Pit final, Staging, atau pit impor."))
+                .on_disabled_hover_text(t("Tersedia untuk pit dari project (data demo memakai jadwal otomatis)."))
+                .clicked()
+            {
+                self.pf.pilih_edit = true;
+            }
             ui.add_space(8.0);
             let m = |t: &str| RichText::new(format!("{t} ▾")).color(menu_tx());
             ui.menu_button(m(t("File")), |ui| {
@@ -2121,12 +2129,13 @@ impl App {
                 garis: self.garis.clone(),
                 dinamis: self.din.clone(),
                 garis_warna: self.garis_warna.clone(),
-                potong: self.say.potong,
+                potong: self.potong_3d(),
             },
         ));
         self.say_overlay_3d(ui, rect, vp);
         self.ct_overlay_3d(ui, rect, vp);
         self.dig_overlay_3d(ui, rect, vp);
+        self.dig_keping(ui.ctx(), rect);
         self.et_overlay_3d(ui, rect, vp);
         self.man_overlay(ui, rect, vp);
         self.hr_overlay(ui, rect, vp);
@@ -3030,6 +3039,7 @@ impl eframe::App for App {
         if !matches!(self.vtab, 2 | 3) {
             self.jendela_sayatan(&ctx);
         }
+        self.jendela_pilih_edit(&ctx);
         self.jendela_pitshell(&ctx);
         self.jendela_catchment(&ctx);
         self.jendela_rainbow(&ctx);

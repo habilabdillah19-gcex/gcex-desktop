@@ -263,6 +263,13 @@ pub fn perdalam(pj: &Value, l: &[Vec<[f64; 3]>], zt: f64) -> Result<(PitFinal, c
     dari_edit(pj, e, t0, &[])
 }
 
+/// Edit pit → muat pit jadi (a6 `edLoad` / a52 pilih pit): string impor `l` menjadi pit yang bisa diedit, beserta parameter terbaca.
+pub fn muat(pj: &Value, l: &[Vec<[f64; 3]>]) -> Result<(PitFinal, crate::desain::edit::HasilEdit), String> {
+    let t0 = std::time::Instant::now();
+    let e = crate::desain::edit::dari_l(pj, l)?;
+    dari_edit(pj, e, t0, &[])
+}
+
 /// Hauling Road (a15 `xrBuild`): varian + indeks rekomendasi. `pit` = pit final yang tampil (boleh kosong bila titik awal
 /// diklik sendiri); tapaknya tidak dilewati bila `u.hindari`.
 pub fn hauling(pj: &Value, pit: Option<&PitFinal>, u: &crate::hauling::Masukan) -> Result<(Vec<crate::hauling::Jalan>, usize), String> {
@@ -327,6 +334,7 @@ pub fn bentuk_ulang(pj: &Value, l: &[Vec<[f64; 3]>], sel: usize, d: f64, toe: bo
     let b = crate::desain::edit::bentuk_ulang_geser(pj, l, sel, d, toe, eup)?;
     let est = crate::desain::edit::est_old(&crate::desain::batas::old_s(l));
     let e = crate::desain::edit::HasilEdit {
+        h2: None,
         s: b.s.clone(), foot: b.foot.clone(), zmin: b.zmin, n: b.n, n_baru: b.n - b.up, up: b.up, delta: 0.0, zstop: b.zmin, ms: None,
         mode: String::new(), rp: (0.0, 0.0), warn: b.warn.clone(), est, rl: 0.0, a_f: 0.0, a_f0: 0.0, sump_sb: String::new(),
     };

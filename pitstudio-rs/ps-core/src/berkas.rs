@@ -151,6 +151,44 @@ fn dxf(teks: &str) -> Vec<Vec<[f64; 3]>> {
     l
 }
 
+/// 3DFACE → cincin segitiga / segi empat tertutup (a52): DXF permukaan hasil ekspor Pit Studio / Surpac sebagai topografi.
+fn wajah(teks: &str) -> Vec<Vec<[f64; 3]>> {
+    let t = baris(teks);
+    let mut l = Vec::new();
+    if !t.iter().skip(1).any(|s| s.trim() == "3DFACE") {
+        return l;
+    }
+    let mut f: Option<[Option<[f64; 3]>; 4]> = None;
+    let mut taruh = |f: &mut Option<[Option<[f64; 3]>; 4]>| {
+        let Some(f) = f.take() else { return };
+        let mut p: Vec<[f64; 3]> = f.into_iter().flatten().filter(|q| q.iter().all(|v| v.is_finite())).collect();
+        if p.len() < 3 {
+            return;
+        }
+        if p.len() == 4 && crate::tin::js_hypot3(p[3][0] - p[2][0], p[3][1] - p[2][1], p[3][2] - p[2][2]) < 1e-6 {
+            p.pop();
+        }
+        p.push(p[0]);
+        l.push(p);
+    };
+    for q in t.chunks_exact(2) {
+        let (c, v) = (q[0].trim(), q[1].trim());
+        if c == "0" {
+            taruh(&mut f);
+            if v == "3DFACE" {
+                f = Some([Some([f64::NAN; 3]), Some([f64::NAN; 3]), Some([f64::NAN; 3]), None]);
+            }
+            continue;
+        }
+        let (Some(f), Ok(c)) = (&mut f, c.parse::<usize>()) else { continue };
+        if (10..40).contains(&c) && c % 10 < 4 {
+            f[c % 10].get_or_insert([f64::NAN; 3])[c / 10 - 1] = js_number(v);
+        }
+    }
+    taruh(&mut f);
+    l
+}
+
 fn adalah_dxf(nama: &str, teks: &str) -> bool {
     if nama.to_ascii_lowercase().ends_with(".dxf") {
         return true;
@@ -168,7 +206,9 @@ fn adalah_dxf(nama: &str, teks: &str) -> bool {
 /// `topoParse`: teks Surpac (`sn, Y, X, Z, …`) atau DXF.
 fn parse_teks(teks: &str, nama: &str) -> Vec<Vec<[f64; 3]>> {
     if adalah_dxf(nama, teks) {
-        return dxf(teks);
+        let mut l = dxf(teks);
+        l.extend(wajah(teks));
+        return l;
     }
     let (mut l, mut cur): (Vec<Vec<[f64; 3]>>, Vec<[f64; 3]>) = (Vec::new(), Vec::new());
     for s in baris(teks).into_iter().skip(2) {

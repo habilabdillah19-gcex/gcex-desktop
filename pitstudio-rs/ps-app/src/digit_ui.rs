@@ -34,11 +34,13 @@ pub struct Dga {
     pub tambah: bool,
     /// "Tambah urat lain" (a3 ADDV): garis urat berikutnya masuk `base.extra` sebagai urat (vein, tanpa jalan sendiri)
     pub urat: bool,
+    /// a88: selama digit dasar pit, tampilan disayat mendatar di RL dasar dan titik jatuh tepat di bidang itu
+    pub sayat: bool,
 }
 
 impl Default for Dga {
     fn default() -> Self {
-        Dga { sx: true, st: true, tol: 3.0, lock: false, step: 90.0, min_on: false, min: 120.0, ch: true, cut: 10.0, tambah: false, urat: false }
+        Dga { sx: true, st: true, tol: 3.0, lock: false, step: 90.0, min_on: false, min: 120.0, ch: true, cut: 10.0, tambah: false, urat: false, sayat: false }
     }
 }
 
@@ -77,9 +79,38 @@ impl App {
             .to_string()
     }
 
+    /// a88 `dslOk`: RL bidang sayat selama digit garis urat / poligon dasar atau puncak pit; None = tidak berlaku
+    fn dig_rl_sayat(&self) -> Option<Option<f64>> {
+        (matches!(self.dig.aktif, Some("poly" | "line")) && self.mode_dig() != "topo").then(|| self.prm_f("srl").filter(|z| z.is_finite()))
+    }
+
+    /// bidang potong 3D: sayat mendatar saat digit (0,5 m di atas RL supaya garis bantu tetap tampil), selain itu "Lihat di 3D"
+    pub(super) fn potong_3d(&self) -> [f32; 4] {
+        match self.dig_rl_sayat() {
+            Some(Some(z)) if self.dga.sayat => [0.0, 0.0, -1.0, (z + 0.5 - self.proyek.pusat()[2]) as f32],
+            _ => self.say.potong,
+        }
+    }
+
+    /// keping "Sayat di RL" di kiri atas tampilan 3D, hanya selama digit
+    pub(super) fn dig_keping(&mut self, ctx: &egui::Context, rect: egui::Rect) {
+        let Some(z) = self.dig_rl_sayat() else { return };
+        egui::Area::new(egui::Id::new("dgslw")).fixed_pos(rect.min + Vec2::new(10.0, 52.0)).order(egui::Order::Foreground).show(ctx, |ui| {
+            egui::Frame::popup(ui.style()).inner_margin(6.0).show(ui, |ui| {
+                let (s, tip) = match z {
+                    None => (t("Sayat di RL (isi RL dulu)").to_string(), t("Isi RL dasar / RL crest di panel dulu, baru tampilan bisa disayat mendatar di elevasi itu.")),
+                    Some(z) => (tr!("Sayat di RL {}", ps_core::js::to_fixed(z, 2).trim_end_matches('0').trim_end_matches('.')), t("Potong tampilan mendatar di RL ini: semua yang di atasnya disembunyikan dan titik digit jatuh tepat di bidang RL.")),
+                };
+                ui.add_enabled(z.is_some(), egui::Checkbox::new(&mut self.dga.sayat, s)).on_hover_text(tip).on_disabled_hover_text(tip);
+            });
+        });
+    }
+
     /// Titik di bawah kursor: permukaan (mesh) atau bidang RL isian.
     pub(super) fn dig_titik(&self, a: Vec3, arah: Vec3, hit: Option<f32>) -> Option<[f64; 3]> {
         let o = self.proyek.pusat();
+        // sayat aktif: permukaan di atas bidang tidak terlihat, titik tepat di bidang RL
+        let hit = hit.filter(|_| !(self.dga.sayat && matches!(self.dig_rl_sayat(), Some(Some(_)))));
         let jt = match (self.prm_f("srl"), hit) {
             (_, Some(h)) => Some(h),
             (Some(z), None) => {
@@ -567,7 +598,8 @@ impl App {
 
     /// Panel Properti → Pit final: bentuk awal + parameter.
     pub(super) fn properti_bentuk_awal(&mut self, ui: &mut egui::Ui) {
-        egui::CollapsingHeader::new(t("Bentuk awal & parameter")).default_open(self.pf.hasil.is_none()).show(ui, |ui| {
+        let buka = self.pf.buka_bagian.take_if(|b| *b == "awal").is_some();
+        egui::CollapsingHeader::new(t("Bentuk awal & parameter")).default_open(self.pf.hasil.is_none()).open(buka.then_some(true)).show(ui, |ui| {
             let mode = self.mode_dig();
             let mut m2 = mode.clone();
             ui.horizontal(|ui| {

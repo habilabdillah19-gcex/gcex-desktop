@@ -411,6 +411,8 @@ pub struct HasilEdit {
     pub a_f0: f64,
     /// Perdalam sump: catatan switchback
     pub sump_sb: String,
+    /// a52: tinggi bench di bawah lantai lama yang disesuaikan supaya tepat sampai RL target
+    pub h2: Option<f64>,
 }
 
 impl<'a> Mesin<'a> {
@@ -444,6 +446,8 @@ impl<'a> Mesin<'a> {
         if !zt.is_finite() || zt >= z - 0.5 {
             return Err(format!("RL lantai baru harus lebih rendah dari RL {}.", klip::f1(z)));
         }
+        let h2 = self.bagi_rata(z, zt);
+        self.h_bawah.set(h2.map(|h| (z, h)));
         let mut c: Paths = Vec::new();
         for &i in &fl {
             let q = &s[i];
@@ -692,6 +696,7 @@ impl<'a> Mesin<'a> {
                 }
             }
             Ok(HasilEdit {
+                h2,
                 s: all.iter().map(|q| (q.t.to_string(), q.z, q.pts.clone(), q.old_flat == Some(true), q.old_closed)).collect(),
                 foot,
                 zmin,
@@ -1235,6 +1240,7 @@ pub fn dari_l(pj: &serde_json::Value, l: &[Vec<P3>]) -> Result<HasilEdit, String
     }
     let zmin = l.iter().flatten().fold(1e9f64, |a, p| a.min(p[2]));
     Ok(HasilEdit {
+        h2: None,
         s: all.iter().map(|q| (q.t.to_string(), q.z, q.pts.clone(), q.old_flat == Some(true), q.old_closed)).collect(),
         foot,
         zmin,

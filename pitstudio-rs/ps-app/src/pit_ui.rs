@@ -32,6 +32,11 @@ pub struct PitUi {
     pub be_sel: Option<usize>,
     pub be_d: f64,
     pub be_up: bool,
+    /// a52: jendela "Pilih pit untuk diedit", bagian Properti yang dibuka sekali ("awal" / "edit"), parameter pit impor terbaca
+    pub pilih_edit: bool,
+    pub buka_bagian: Option<&'static str>,
+    pub terbaca: Option<super::edit_ui::Terbaca>,
+    pub terbaca_tunda: Option<Arc<Mutex<Option<super::edit_ui::Terbaca>>>>,
 }
 
 impl Default for PitUi {
@@ -54,6 +59,10 @@ impl Default for PitUi {
             be_sel: None,
             be_d: 5.0,
             be_up: false,
+            pilih_edit: false,
+            buka_bagian: None,
+            terbaca: None,
+            terbaca_tunda: None,
         }
     }
 }
@@ -237,7 +246,8 @@ impl App {
                 let r = match &zona {
                     Some(z) => ps_core::pit_final::perdalam_sump(&pj, &l, zt, z, sj, sl),
                     None => ps_core::pit_final::perdalam(&pj, &l, zt),
-                };
+                }
+                .map_err(|e| e.replace(" atau sudah di luar batas pit final", "") + t(" Saran: perlebar poligon sump, kecilkan \"Lantai sump min\", atau pilih RL lantai baru yang lebih dangkal."));
                 r.map(|(mut p, e)| {
                     let mut info = vec![tr!(
                         "Lantai RL {} → {} · {} bench baru di bawah · +{} m³",
@@ -246,6 +256,9 @@ impl App {
                         e.n_baru,
                         angka(p.vol.tot - vol0, 0)
                     )];
+                    if let Some(h) = e.h2 {
+                        info.push(tr!("Tinggi bench di bawah lantai lama disesuaikan {} m agar tepat sampai RL {}.", angka(h, 1), angka(zt, 1)));
+                    }
                     if e.up > 0 {
                         info.push(tr!("Pushback: lantai lama dilebarkan {} m agar muat; {} bench dinding lama disesuaikan sampai RL {}.", angka(e.delta, 1), e.up, angka(e.zstop, 1)));
                     }
@@ -298,6 +311,7 @@ impl App {
                 let zt_uji = std::env::var("PITSTUDIO_PERDALAM").ok().and_then(|v| v.parse::<f64>().ok());
                 self.pesan = tr!("Pit dibuat: {} bench · {} m³ galian · {} ms", p.hasil.bench.len(), angka(p.vol.tot, 0), p.ms);
                 self.ra_pit_baru(&p);
+                self.pf.terbaca = None;
                 self.pf.hasil = Some(Arc::new(p));
                 self.pilih = Pilih::PitFinal;
                 self.kotor = true;
@@ -390,6 +404,17 @@ impl App {
                             return;
                         }
                     }
+                }
+                // kait uji: PITSTUDIO_EDIT_IMPOR=berkas | - → Pilih pit untuk diedit (lihat edit_kait)
+                if let Ok(v) = std::env::var("PITSTUDIO_EDIT_IMPOR") {
+                    self.edit_kait(&v);
+                    return;
+                }
+                // kait uji: PITSTUDIO_SAYAT=RL → digit poligon dasar dengan tampilan disayat di RL itu
+                if let Some(z) = std::env::var("PITSTUDIO_SAYAT").ok().and_then(|v| v.parse().ok()) {
+                    self.prm_set("srl", Some(z));
+                    self.dga.sayat = true;
+                    self.dig_mulai("poly");
                 }
                 // kait uji: PITSTUDIO_ZONA="e,n;e,n;..." → zona / sump Edit pit
                 let zb = self.pf.hasil.as_ref().map_or(0.0, |h| h.hasil.zmin);
@@ -533,8 +558,10 @@ impl App {
             let c = if w.starts_with('⚠') { Color32::from_rgb(0xb3, 0x5c, 0x00) } else { redup() };
             ui.label(RichText::new(w.trim_start_matches(['⚠', 'ℹ', ' '])).color(c).small());
         }
+        self.tombol_terbaca(ui);
         ui.add_space(6.0);
-        egui::CollapsingHeader::new(t("Edit pit")).default_open(false).open((self.et.aktif || self.man.kuas).then_some(true)).show(ui, |ui| {
+        let buka = self.pf.buka_bagian.take_if(|b| *b == "edit").is_some();
+        egui::CollapsingHeader::new(t("Edit pit")).default_open(false).open((buka || self.et.aktif || self.man.kuas).then_some(true)).show(ui, |ui| {
             ui.small(RichText::new(t("Bench baru di bawah lantai pit sekarang. Bila lantai baru tidak muat, dinding lama didorong (pushback) sampai menyatu dengan desain lama; jalan meniru jalan lama.")).color(redup()));
             let h = if p.prm[0] > 0.0 { p.prm[0] } else { 10.0 };
             let mut zt = self.pf.zt.unwrap_or(p.hasil.zmin - 2.0 * h);

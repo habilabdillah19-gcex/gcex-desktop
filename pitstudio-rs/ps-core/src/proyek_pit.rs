@@ -389,6 +389,10 @@ pub fn untuk_edit(pj: &Value) -> Value {
     let mut q = pj.clone();
     if let Some(o) = q.as_object_mut() {
         o.remove("_final");
+        // pit impor bisa diedit di project tanpa bentuk awal: bentuk pengganti hanya supaya topografi & parameter terbaca
+        if !o.get("base").is_some_and(|b| b.is_object()) {
+            o.insert("base".into(), serde_json::json!({"kind": "poly", "mode": "bot", "z": 0, "src": [[0, 0, 0], [1, 0, 0], [0, 1, 0]]}));
+        }
     }
     q
 }

@@ -46,7 +46,6 @@ Dari utara	From the north	Desde el norte	Ti kalér
 Data	Data	Datos	Data
 Data & area	Data & area	Datos y área	Data & wewengkon
 Desain	Design	Diseño	Desain
-Desain pit menyusul di versi native — gunakan versi HTML untuk mendesain.	Pit design is coming to the native version — use the HTML version to design.	El diseño de tajo llegará a la versión nativa — use la versión HTML para diseñar.	Desain pit nyusul di vérsi native — paké vérsi HTML pikeun ngadesain.
 Desain pit menyusul di versi native.	Pit design is coming to the native version.	El diseño de tajo llegará a la versión nativa.	Desain pit nyusul di vérsi native.
 Dibuka: {}	Opened: {}	Abierto: {}	Dibuka: {}
 Edit	Edit	Editar	Édit
@@ -1451,3 +1450,29 @@ Pit Schedule · alat & DT	Pit Schedule · equipment & trucks	Pit Schedule · equ
 Label RL	RL labels	Etiquetas RL	Labél RL
 Lantai RL {}	Floor RL {}	Piso RL {}	Lanté RL {}
 Simpang jalan RL {}	Road junction RL {}	Cruce de caminos RL {}	Parapatan jalan RL {}
+Sayat di RL (isi RL dulu)	Slice at RL (enter the RL first)	Cortar en RL (ingrese primero el RL)	Sayat di RL (eusian RL heula)
+Isi RL dasar / RL crest di panel dulu, baru tampilan bisa disayat mendatar di elevasi itu.	Enter the floor RL / crest RL in the panel first; then the view can be sliced horizontally at that elevation.	Ingrese primero el RL de piso / cresta en el panel; luego la vista puede cortarse horizontalmente a esa elevación.	Eusian RL dasar / RL crest di panel heula, sanggeus éta tampilan bisa disayat ngadatar di élévasi éta.
+Sayat di RL {}	Slice at RL {}	Cortar en RL {}	Sayat di RL {}
+Potong tampilan mendatar di RL ini: semua yang di atasnya disembunyikan dan titik digit jatuh tepat di bidang RL.	Slice the view horizontally at this RL: everything above it is hidden and digitised points fall exactly on the RL plane.	Corta la vista horizontalmente en este RL: se oculta todo lo que está por encima y los puntos digitalizados caen exactamente en el plano RL.	Potong tampilan ngadatar di RL ieu: sadaya nu di luhurna disumputkeun jeung titik digit ragrag pas dina bidang RL.
+Tinggi bench di bawah lantai lama disesuaikan {} m agar tepat sampai RL {}.	Bench height below the old floor adjusted to {} m to reach RL {} exactly.	Altura de banco bajo el piso antiguo ajustada a {} m para llegar exactamente a RL {}.	Jangkung bench di handapeun lanté heubeul disaluyukeun {} m sangkan pas nepi ka RL {}.
+⬚ Pit impor: {}	⬚ Imported pit: {}	⬚ Tajo importado: {}	⬚ Pit impor: {}
+Pilih pit untuk diedit	Choose a pit to edit	Elija el tajo a editar	Pilih pit pikeun diédit
+Pilih desain yang mau diubah: perdalam / sump, push back, Play-Doh, edit titik. Batalkan edit mengembalikan desain sebelumnya.	Choose the design to change: deepen / sump, push back, Play-Doh, point edit. Undo edit restores the previous design.	Elija el diseño a modificar: profundizar / sumidero, push back, Play-Doh, edición de puntos. Deshacer edición restaura el diseño anterior.	Pilih desain nu rék dirobah: perdalam / sump, push back, Play-Doh, édit titik. Batalkeun édit mulangkeun desain saméméhna.
+▲ Pit final (Desain baru)	▲ Final pit (New design)	▲ Tajo final (Nuevo diseño)	▲ Pit final (Desain anyar)
+▤ Staging	▤ Staging	▤ Etapas	▤ Staging
+Belum ada desain di project ini.	No design in this project yet.	Aún no hay diseño en este proyecto.	Can aya desain dina project ieu.
+⇧ Impor pit jadi dari file (.str / .dxf)…	⇧ Import a finished pit from file (.str / .dxf)…	⇧ Importar un tajo terminado desde archivo (.str / .dxf)…	⇧ Impor pit jadi tina file (.str / .dxf)…
+{}: {} string ({} string bench, {} jalan / miring). Lantai RL {}.	{}: {} strings ({} bench strings, {} ramp / sloping). Floor RL {}.	{}: {} strings ({} de banco, {} de rampa / inclinados). Piso RL {}.	{}: {} string ({} string bench, {} jalan / miring). Lanté RL {}.
+Terbaca: tinggi bench {} m	Detected: bench height {} m	Detectado: altura de banco {} m	Kabaca: jangkung bench {} m
+, muka ±{}°	, face ±{}°	, cara ±{}°	, beungeut ±{}°
+, berm ±{} m tiap {} bench	, berm ±{} m every {} benches	, berma ±{} m cada {} bancos	, berm ±{} m unggal {} bench
+, tanpa berm	, no berm	, sin berma	, tanpa berm
+Parameter pit lama tidak bisa dibaca otomatis dari file ini. Isi manual di Bentuk awal & parameter.	The old pit's parameters could not be read from this file. Enter them under Initial shape & parameters.	No se pudieron leer los parámetros del tajo antiguo. Ingréselos en Forma inicial y parámetros.	Parameter pit heubeul teu bisa dibaca otomatis tina file ieu. Eusian sorangan di Bentuk awal & parameter.
+galat internal saat membaca pit impor	internal error while reading the imported pit	error interno al leer el tajo importado	galat internal nalika maca pit impor
+Membaca pit impor…	Reading imported pit…	Leyendo tajo importado…	Maca pit impor…
+Pakai parameter ini	Use these parameters	Usar estos parámetros	Paké parameter ieu
+Tinggi bench, sudut muka dan berm pit impor disalin ke parameter desain.	Bench height, face angle and berm of the imported pit are copied to the design parameters.	La altura de banco, el ángulo de cara y la berma del tajo importado se copian a los parámetros de diseño.	Jangkung bench, sudut beungeut jeung berm pit impor disalin ka parameter desain.
+Parameter pit impor dipakai.	Imported pit parameters applied.	Parámetros del tajo importado aplicados.	Parameter pit impor dipaké.
+Pit final dari bentuk awal: garis urat, poligon dasar / puncak, atau batas topo.	Final pit from an initial shape: vein line, floor / crest polygon, or topo limit.	Tajo final desde una forma inicial: línea de veta, polígono de piso / cresta o límite topográfico.	Pit final tina bentuk awal: garis urat, poligon dasar / puncak, atawa wates topo.
+Pilih pit untuk diedit: Pit final, Staging, atau pit impor.	Choose a pit to edit: Final pit, Staging, or an imported pit.	Elija el tajo a editar: Tajo final, Etapas o un tajo importado.	Pilih pit pikeun diédit: Pit final, Staging, atawa pit impor.
+ Saran: perlebar poligon sump, kecilkan "Lantai sump min", atau pilih RL lantai baru yang lebih dangkal.	 Suggestion: widen the sump polygon, reduce "Min sump floor", or choose a shallower new floor RL.	 Sugerencia: amplíe el polígono del sumidero, reduzca "Piso mín. del sumidero" o elija un RL de piso menos profundo.	 Saran: legaan poligon sump, leutikan "Lantai sump min", atawa pilih RL lanté anyar nu leuwih déét.

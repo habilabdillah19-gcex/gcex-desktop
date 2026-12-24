@@ -737,6 +737,7 @@ impl<'a> Mesin<'a> {
             }
         }
         Ok(HasilEdit {
+            h2: None,
             s: ns.iter().map(|q| (q.t.to_string(), q.z, q.pts.clone(), q.flat, q.closed)).collect(),
             foot,
             zmin,

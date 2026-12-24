@@ -1,0 +1,2 @@
+// Kunci a52 topoParse 3DFACE. Pakai: SCH=data/laporan_bm/sch.js node data/berkas/ekspor_wajah.js <ps_T.html>
+const {siap}=require(process.env.SCH);const fs=require('fs');(async()=>{const {b,p}=await siap(process.argv[2]);const t=fs.readFileSync('data/berkas/wajah.dxf','utf8');fs.writeFileSync('data/berkas/wajah_html.json',await p.evaluate(t=>window.__T('JSON.stringify(topoParse('+JSON.stringify(t)+',"wajah.dxf"))'),t));await b.close();})();
