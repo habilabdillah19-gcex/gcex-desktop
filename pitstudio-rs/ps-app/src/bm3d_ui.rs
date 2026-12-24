@@ -106,7 +106,7 @@ impl App {
         }
     }
     /// `schDes`: hasil jenis desain aktif, jenis lainnya, desain impor
-    fn b3_desain(&self) -> Vec<(String, Option<&Arc<ps_core::pit_final::PitFinal>>)> {
+    pub(super) fn b3_desain(&self) -> Vec<(String, Option<&Arc<ps_core::pit_final::PitFinal>>)> {
         let nm = |s: bool| if s { "Staging".to_string() } else { t("Pit final").into() };
         let mut o = Vec::new();
         for (p, s) in [(&self.pf.hasil, self.staging()), (&self.sg.lain, !self.staging())] {

@@ -31,7 +31,7 @@ pub struct Lapisan {
     pub sn: Vec<i64>,
     pub per_nomor: Vec<PerNomor>,
     pub bad: usize,
-    pub bm: Option<mdl::ModelBlok>,
+    pub bm: Option<std::sync::Arc<mdl::ModelBlok>>,
     /// ringkasan atribut block model (dihitung sekali saat baca)
     pub atribut: Vec<(String, String)>,
     pub ms: u128,
@@ -173,7 +173,7 @@ fn baca(jenis: Jenis, path: &std::path::Path, nama: &str, prog: &AtomicU32) -> R
             }
             l.garis = kotak_garis(k);
             l.atribut = ringkas_atribut(&m);
-            l.bm = Some(m);
+            l.bm = Some(std::sync::Arc::new(m));
         }
     }
     prog.store(100, Ordering::Relaxed);

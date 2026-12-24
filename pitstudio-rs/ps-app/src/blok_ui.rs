@@ -168,7 +168,7 @@ impl App {
         };
         let mut h = bb::bentuk(&self.bt.bnd, &self.bt.a.uk, &|x, y| p.topo_z(x, y), topo.as_deref(), &Dasar::Pit(p), at, lb.map(|l| l.nama.clone()))?;
         let s = ps_core::cadangan::siapkan(&h.proyek)?;
-        let r = s.hitung(m)?;
+        let r = s.hitung(m.map(|m| &**m))?;
         bb::isi_blok(&mut h.proyek, &r);
         if h.proyek.blok.is_empty() {
             return Err(t("Tidak ada blok tambang bervolume di dalam batas fase.").into());

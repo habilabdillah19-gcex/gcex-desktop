@@ -1708,3 +1708,23 @@ Klik = rincian di Properti	Click = details in Properties	Clic = detalles en Prop
 Luas bentang	Extent area	Área de extensión	Lega bentang
 Tempel di permukaan	Drape on surface	Adaptar a la superficie	Témpélkeun dina beungeut
 Tidak dicentang = peta datar di atas titik tertinggi, enak dibaca dari atas.	Unticked = flat map above the highest point, easy to read from above.	Sin marcar = mapa plano sobre el punto más alto, fácil de leer desde arriba.	Teu dicentang = peta datar di luhur titik pangluhurna, genah dibaca ti luhur.
+Ada fase yang sudah dikunci. Kosongkan semuanya?	Some phases are locked. Clear everything?	Hay fases bloqueadas. ¿Vaciar todo?	Aya fase anu geus dikonci. Kosongkeun kabéh?
+Jadwal dikosongkan. Batas area tetap: mulai lagi dari langkah 3.	Schedule cleared. The area boundary is kept: start again from step 3.	Programa vaciado. El límite del área se conserva: empiece de nuevo desde el paso 3.	Jadwal dikosongkeun. Wates aréa tetep: mimitian deui ti léngkah 3.
+Kosongkan jadwal	Clear schedule	Vaciar programa	Kosongkeun jadwal
+jalur, urutan, kunci & hasil dihapus · batas area tetap	paths, order, locks & results removed · area boundary kept	rutas, orden, bloqueos y resultados eliminados · límite del área se conserva	jalur, urutan, konci & hasil dihapus · wates aréa tetep
+Kosongkan seluruh jalur, urutan gali dan hasil jadwal?	Clear all paths, dig order and schedule results?	¿Vaciar todas las rutas, el orden de excavación y los resultados?	Kosongkeun sakabéh jalur, urutan gali jeung hasil jadwal?
+Pit Schedule · kontur teras	Pit Schedule · terrace contours	Pit Schedule · curvas de terraza	Pit Schedule · kontur téras
+Pit Schedule · permukaan	Pit Schedule · surface	Pit Schedule · superficie	Pit Schedule · beungeut
+Sayatan · garis A→B	Section · line A→B	Sección · línea A→B	Sayatan · garis A→B
+{} berubah: {}	{} changed: {}	{} cambió: {}	{} robah: {}
+kadar {} → {} g/t	grade {} → {} g/t	ley {} → {} g/t	kadar {} → {} g/t
+ (+{} BCM di luar BM)	 (+{} BCM outside BM)	 (+{} BCM fuera del BM)	 (+{} BCM di luar BM)
+{} t ore @ {} g/t · waste {} BCM · SR {} BCM/t{} · {} oz	{} t ore @ {} g/t · waste {} BCM · SR {} BCM/t{} · {} oz	{} t mineral @ {} g/t · estéril {} BCM · SR {} BCM/t{} · {} oz	{} t ore @ {} g/t · waste {} BCM · SR {} BCM/t{} · {} oz
+Klik = rincian per bench	Click = details per bench	Clic = detalle por banco	Klik = rincian per bench
+Perubahan terhadap hitungan sebelumnya	Change from the previous calculation	Cambio respecto al cálculo anterior	Parobahan tina itungan saméméhna
+otomatis dari block model tiap desain berubah	automatic from the block model whenever a design changes	automático desde el modelo de bloques cada vez que cambia un diseño	otomatis tina block model unggal desain robah
+Grade × tonnage desain otomatis: mati	Automatic design grade × tonnage: off	Ley × tonelaje automático del diseño: apagado	Grade × tonnage desain otomatis: pareum
+matikan	turn off	apagar	pareuman
+nyalakan	turn on	encender	hurungkeun
+Desain tidak memotong topografi aktif.	The design does not cut the active topography.	El diseño no corta la topografía activa.	Desain teu motong topografi aktif.
+gagal dihitung	calculation failed	cálculo fallido	gagal diitung

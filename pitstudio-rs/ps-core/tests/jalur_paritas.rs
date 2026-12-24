@@ -137,6 +137,22 @@ fn jalur_gali_sama_dengan_html() {
                 c("DT jalur angkut", ok, format!("jam {jam} dtk {} {v:?} vs {}", d[0], d[1]));
             }
         }
+        // kontur teras: tiap ruas & urutannya (posisi f32 three.js), label RL
+        let o: Vec<f64> = k["O"].as_array().unwrap().iter().map(f).collect();
+        for q in k["kontur"].as_array().unwrap() {
+            let jam = f(&q[0]) as usize;
+            let w = r.kontur(&r.permukaan(Some(jam)), s["schhb"].as_f64().unwrap_or(10.0));
+            let sidik = |l: &[[[f64; 3]; 2]]| {
+                let b = l.iter().flatten().flat_map(|p| [p[0] - o[0], p[2] + 0.35 - o[2], -(p[1] - o[1])]).flat_map(|v| (v as f32).to_le_bytes());
+                [l.len() as u64 * 6, fnv(b)]
+            };
+            let g: Vec<[u64; 2]> = [&w.flitch, &w.bench].into_iter().filter(|l| !l.is_empty()).map(|l| sidik(l)).collect();
+            let h: Vec<[u64; 2]> = q[1].as_array().unwrap().iter().map(|v| [v[1].as_u64().unwrap(), v[2].as_u64().unwrap()]).collect();
+            c("kontur teras", g == h, format!("jam {jam} {g:?} vs {h:?}"));
+            let lb = q[2].as_array().unwrap();
+            let ok = lb.len() == w.label.len() && lb.iter().zip(&w.label).all(|(b, a)| b[0] == format!("RL {:.1}", a[2]).as_str() && (a[0] - f(&b[1])).abs() < 1e-6 && (a[1] - f(&b[2])).abs() < 1e-6);
+            c("label RL kontur", ok, format!("jam {jam} {:?} vs {lb:?}", w.label));
+        }
         let ki = &k["topo"];
         let n = l.iter().map(|g| g.len()).sum::<usize>();
         let (z, x) = (jum(l.iter().flatten().map(|q| q[2])), jum(l.iter().flatten().map(|q| q[0])));

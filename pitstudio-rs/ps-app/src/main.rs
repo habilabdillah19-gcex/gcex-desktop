@@ -34,6 +34,7 @@ mod render3d;
 mod sayatan_ui;
 mod blok_ui;
 mod aturan_ui;
+mod autogt_ui;
 mod bm3d_ui;
 mod fase_ui;
 mod jalur_ui;
@@ -286,6 +287,8 @@ struct App {
     kartu0: Option<egui::Pos2>,
     /// tab panel kanan: 0 Properti · 1 Data
     ktab: u8,
+    /// mode ambil titik frame lalu: digitasi, hauling, catchment, sayatan
+    ambil: [bool; 4],
     say_tinggi: Option<f32>,
     plan_awal: bool,
     log: Vec<String>,
@@ -323,6 +326,7 @@ struct App {
     wr: warna_ui::Warna,
     lapis_string: bool,
     b3: bm3d_ui::B3Ui,
+    ag: autogt_ui::AgUi,
     or: orto_ui::OrUi,
     /// tempelan ortofoto pada mesh sekarang
     foto: Arc<Vec<render3d::Foto>>,
@@ -410,6 +414,7 @@ impl App {
             ada_hasil: false,
             rect_3d: egui::Rect::NOTHING,
             vtab: std::env::var("PITSTUDIO_VTAB").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
+            ambil: [false; 4],
             ktab: std::env::var("PITSTUDIO_KTAB").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
             naskah: None,
             kartu0: None,
@@ -454,6 +459,7 @@ impl App {
             psh: Default::default(),
             ct: Default::default(),
             b3: bm3d_ui::B3Ui::muat(),
+            ag: Default::default(),
             or: Default::default(),
             foto: Default::default(),
             rb: Default::default(),
@@ -1055,6 +1061,12 @@ impl App {
             self.hapus_hasil();
             ui.close();
         }
+        if baris(ui, self.jadwal_ada(), t("Kosongkan jadwal"), t("jalur, urutan, kunci & hasil dihapus · batas area tetap")) {
+            ui.close();
+            if front_ui::tanya(t("Kosongkan seluruh jalur, urutan gali dan hasil jadwal?")) {
+                self.jadwal_kosongkan();
+            }
+        }
     }
 
     fn hapus_hasil(&mut self) {
@@ -1085,7 +1097,7 @@ impl App {
     }
 
     fn bangun(&mut self) {
-        let jalur = self.jl.aktif && self.jl.hasil.is_some() && self.tampil.sampai_periode > 0;
+        let jalur = self.jl_tampil();
         self.mesh = if (self.jl.aktif && self.jl.hasil.is_some()) || self.mj_aktif() {
             Default::default()
         } else if self.alat_aktif() {
@@ -1147,6 +1159,7 @@ impl App {
         if jalur {
             // kontur lama tidak melayang di atas galian; string pit tidak menutupi permukaannya
             self.jl_potong_garis(&mut gw, self.proyek.pusat());
+            self.jl_kontur(&mut gw, self.proyek.pusat());
         } else {
             if self.lapis_string {
                 self.garis_pit(&mut gw, self.proyek.pusat());
@@ -1599,6 +1612,12 @@ impl App {
             if self.jl.aktif && !self.jl.tugas.is_empty() {
                 ubah |= Self::lapis(ui, &mut self.jl.garis, Color32::from_rgb(0xc9, 0xa7, 0x7a), t("Pit Schedule · jalur & batas"), true);
                 ubah |= Self::lapis(ui, &mut self.jl.alat, Color32::from_rgb(0xf2, 0xb7, 0x05), t("Pit Schedule · alat & DT"), self.jl.hasil.is_some());
+                let ada = self.jl.hasil.is_some();
+                ubah |= Self::lapis(ui, &mut self.jl.kontur, Color32::from_rgb(0x3d, 0x26, 0x08), t("Pit Schedule · kontur teras"), ada && self.jl.tampil);
+                ubah |= Self::lapis(ui, &mut self.jl.tampil, Color32::from_rgb(0xe8, 0x59, 0x0c), t("Pit Schedule · permukaan"), ada);
+            }
+            if self.say.buka && self.say.hasil.is_some() {
+                Self::lapis(ui, &mut self.say.di_3d, Color32::from_rgb(0xe8, 0x59, 0x0c), t("Sayatan · garis A→B"), true);
             }
             if self.pf.hasil.is_some() {
                 Self::lapis(ui, &mut self.lapis_label, tx(), t("Label RL"), true);
@@ -2158,6 +2177,7 @@ impl App {
         }
         let aspek = rect.width() / rect.height().max(1.0);
         let vp = self.kam.vp(aspek);
+        self.ambil_tunggal();
         // digitasi: garis karet mengikuti kursor (bidang RL, tanpa raycast per frame)
         if self.dig.aktif.is_some() {
             self.dig.hover = resp.hover_pos().and_then(|m| {
@@ -2223,6 +2243,7 @@ impl App {
             self.bangun();
         }
         self.b3_perbarui();
+        self.ag_tick(ui.ctx());
         if !et_pakai {
             self.b3_kursor(&resp, rect, vp);
         }
@@ -2258,6 +2279,30 @@ impl App {
 
     /// Kartu ringkasan di pojok kiri atas 3D (seperti #agbar HTML).
     /// Area kerja bertab (gaya Pit Shell Optimization): 3D · Level plan · Section · Split · Log.
+    /// a34: mode ambil titik di 3D saling eksklusif; yang baru dinyalakan mematikan yang lama
+    fn ambil_tunggal(&mut self) {
+        let a = [self.dig.aktif.is_some(), self.hr.ambil.is_some(), self.ct.pilih, self.say.pilih > 0];
+        if a.iter().filter(|v| **v).count() > 1 {
+            let baru = (0..4).find(|&i| a[i] && !self.ambil[i]).unwrap_or(0);
+            let mati = |i: usize| i != baru && a[i];
+            if mati(0) {
+                self.dig_batal();
+            }
+            if mati(1) {
+                self.hr.ambil = None;
+            }
+            if mati(2) {
+                self.ct.pilih = false;
+            }
+            if mati(3) {
+                self.say.pilih = 0;
+            }
+            self.ambil = std::array::from_fn(|i| i == baru);
+        } else {
+            self.ambil = a;
+        }
+    }
+
     fn area_kerja(&mut self, ui: &mut egui::Ui) {
         ui.painter().rect_filled(ui.max_rect(), 0.0, panel());
         Frame::new().fill(toolbar()).stroke(Stroke::new(1.0, garis())).inner_margin(Margin::symmetric(6, 2)).show(ui, |ui| {
@@ -2319,8 +2364,9 @@ impl App {
         }
     }
 
-    fn kartu_info(&self, ui: &mut egui::Ui, rect: egui::Rect) {
-        if self.proyek.blok.is_empty() {
+    fn kartu_info(&mut self, ui: &mut egui::Ui, rect: egui::Rect) {
+        let ag = self.ag_ada();
+        if self.proyek.blok.is_empty() && !ag {
             return;
         }
         let (mut ore, mut met, mut vol) = (0.0, 0.0, 0.0);
@@ -2344,9 +2390,18 @@ impl App {
                 .corner_radius(3)
                 .inner_margin(Margin::symmetric(8, 5))
                 .show(ui, |ui| {
+                    if ag {
+                        self.ag_kartu(ui);
+                    }
+                    if self.proyek.blok.is_empty() {
+                        return;
+                    }
+                    if ag {
+                        ui.separator();
+                    }
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 0.0;
-                        ui.label(tebal(t("Block model")).color(pri()));
+                        ui.label(tebal(t(if ag { "Blok tambang" } else { "Block model" })).color(pri()));
                         ui.label(tr!(" · {} blok · ", self.proyek.blok.len()));
                         ui.label(tebal(tr!("{} t ore", singkat(ore))));
                         if ore > 0.0 {

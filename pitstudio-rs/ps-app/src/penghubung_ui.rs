@@ -42,7 +42,7 @@ impl App {
     /// label RL pit di 3D (`labels`); label yang bertumpuk di layar dilewati
     pub(super) fn label_rl_overlay(&self, p: &egui::Painter, ke: &dyn Fn(f64, f64, f64) -> Option<egui::Pos2>) {
         // permukaan jadwal menggantikan pit: labelnya ikut disembunyikan
-        let jadwal = self.tampil.sampai_periode > 0 && ((self.jl.aktif && self.jl.hasil.is_some()) || self.mj_aktif());
+        let jadwal = self.jl_tampil() || (self.tampil.sampai_periode > 0 && self.mj_aktif());
         let Some(h) = self.pf.hasil.as_ref().filter(|_| self.lapis_label && !jadwal) else { return };
         let u = self.lnk_aktif().map(|u| penghubung::Penghubung { z0: self.lnk.z0, ..u }).filter(|u| u.z0.is_finite());
         let (w, g) = (self.prm_f("rW").unwrap_or(12.0), self.prm_f("rG").unwrap_or(10.0));

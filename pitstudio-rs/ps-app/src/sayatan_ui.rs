@@ -19,7 +19,7 @@ pub struct SayUi {
     /// titik ukur pada penampang: (jarak, RL)
     pub ms: Vec<[f64; 2]>,
     kunci: String,
-    hasil: Option<Sayatan>,
+    pub(super) hasil: Option<Sayatan>,
     blok: Vec<BlokSayat>,
     sum: Option<RingkasSayat>,
     warna_blok: Vec<Color32>,

@@ -13,10 +13,12 @@ pub struct Pref {
     /// sudut kiri atas legenda relatif terhadap 3D
     pub lg: Option<[f32; 2]>,
     pub lg_min: bool,
+    /// ringkasan grade × tonnage desain otomatis (a46)
+    pub auto_gt: bool,
 }
 impl Default for Pref {
     fn default() -> Pref {
-        Pref { label: true, op: 1.0, lg: None, lg_min: false }
+        Pref { label: true, op: 1.0, lg: None, lg_min: false, auto_gt: true }
     }
 }
 #[derive(Default)]
@@ -51,7 +53,7 @@ impl App {
 
     /// jumlah baris yang ditambahkan [`App::lx_lapisan`]
     pub(super) fn lx_baris(&self) -> f32 {
-        [self.lx_ada(), !self.proyek.blok.is_empty(), self.b3.on || !self.b3.inst.is_empty()].into_iter().filter(|b| *b).count() as f32
+        [self.lx_ada(), !self.proyek.blok.is_empty(), self.b3.on || !self.b3.inst.is_empty()].into_iter().filter(|b| *b).count() as f32 + if self.jl.aktif && !self.jl.tugas.is_empty() { 4.0 } else { 0.0 } + f32::from(u8::from(self.say.buka && self.say.hasil.is_some())) + if self.pf.hasil.is_some() { 1.0 } else { 0.0 }
     }
 
     pub(super) fn tombol_solo(&mut self, ui: &mut egui::Ui, nama: &str) {

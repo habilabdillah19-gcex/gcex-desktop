@@ -367,6 +367,14 @@ pub struct Armada {
 /// kotak yang berubah dalam satu jam: (kotak, RL baru, indeks armada)
 pub type Ubah = Vec<(u32, f32, u8)>;
 
+/// kontur teras permukaan jadwal: ruas garis flitch, ruas garis bench, titik label RL (satu per elevasi bench)
+#[derive(Default)]
+pub struct Kontur {
+    pub flitch: Vec<[P3; 2]>,
+    pub bench: Vec<[P3; 2]>,
+    pub label: Vec<P3>,
+}
+
 #[derive(Clone)]
 pub struct Simulasi {
     pub g: Kisi,
@@ -929,6 +937,50 @@ impl Simulasi {
             }
         }
         s
+    }
+    /// `schContour`: kontur teras permukaan `s` tiap flitch dan tiap kelipatan tinggi bench `hb`
+    pub fn kontur(&self, s: &[f32], hb: f64) -> Kontur {
+        let g = &self.g;
+        let (nx, h) = (g.nx, g.h);
+        let hb = h.max(atau(hb, 10.0));
+        let z = |c: usize| s[c] as f64;
+        let mut o = Kontur::default();
+        for j in 0..g.ny.saturating_sub(1) {
+            for i in 0..nx.saturating_sub(1) {
+                let a = j * nx + i;
+                let q = [a, a + 1, a + nx + 1, a + nx];
+                if q.iter().any(|&c| !g.z0[c].is_finite()) {
+                    continue;
+                }
+                let (lo, hi) = q.iter().fold((f64::MAX, f64::MIN), |(l, t), &c| (l.min(z(c)), t.max(z(c))));
+                if hi - lo < 1e-3 {
+                    continue;
+                }
+                let mut k = ((lo + 1e-4) / h).ceil();
+                while k * h < hi - 1e-4 {
+                    let zz = k * h;
+                    k += 1.0;
+                    let mut p: Vec<P3> = Vec::with_capacity(4);
+                    for m in 0..4 {
+                        let (u, v) = (q[m], q[(m + 1) % 4]);
+                        if (z(u) - zz) * (z(v) - zz) < 0.0 {
+                            let t = (zz - z(u)) / (z(v) - z(u));
+                            p.push([g.cx[u] + (g.cx[v] - g.cx[u]) * t, g.cy[u] + (g.cy[v] - g.cy[u]) * t, zz]);
+                        }
+                    }
+                    if p.len() < 2 {
+                        continue;
+                    }
+                    let bench = (zz / hb - bulat1(zz / hb)).abs() < 1e-6;
+                    let l = if bench { &mut o.bench } else { &mut o.flitch };
+                    l.extend(p.chunks_exact(2).map(|w| [w[0], w[1]]));
+                    if bench && !o.label.iter().any(|q| q[2] == zz) {
+                        o.label.push(p[0]);
+                    }
+                }
+            }
+        }
+        o
     }
     /// `schRows`
     pub fn tabel(&self, r: &[Rentang]) -> Vec<Baris> {

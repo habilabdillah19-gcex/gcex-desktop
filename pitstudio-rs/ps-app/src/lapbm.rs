@@ -24,8 +24,10 @@ pub struct LapBm {
     pub luar: bool,
     /// cache permukaan: kunci sumber → (topografi, desain)
     kunci: String,
-    pub(super) topo: Option<Surf>,
-    pub(super) des: Option<Surf>,
+    pub(super) topo: Option<Arc<Surf>>,
+    pub(super) des: Option<Arc<Surf>>,
+    /// desain laporan: urutan `b3_desain` (jenis aktif, jenis lain, impor)
+    pub sumber: usize,
     pub hasil: Option<Hasil>,
     pub buka: bool,
     /// tampilan per periode (jadwal × cadangan)
@@ -114,8 +116,8 @@ impl App {
             }),
         };
         self.lap_bm.kunci = kunci;
-        self.lap_bm.topo = topo;
-        self.lap_bm.des = des;
+        self.lap_bm.topo = topo.map(Arc::new);
+        self.lap_bm.des = des.map(Arc::new);
     }
 
     /// Bagian "Laporan block model (per bench)" di Properti block model.
@@ -131,15 +133,21 @@ impl App {
         if self.lap_bm.poli.is_some_and(|p| !desain.iter().any(|d| d.0 == p)) {
             self.lap_bm.poli = None;
         }
+        let sumber: Vec<String> = self.b3_desain().into_iter().map(|d| d.0).collect();
         let s = &mut self.lap_bm;
+        s.sumber = s.sumber.min(sumber.len().saturating_sub(1));
         egui::Grid::new("atur_lapbm").num_columns(2).spacing([10.0, 5.0]).show(ui, |ui| {
             ui.label(RichText::new(t("Batas bawah")).color(redup())).on_hover_text(t(
                 "Desain: blok di antara topografi dan permukaan desain. Tanpa desain: semua blok di bawah topografi (bisa dibatasi poligon).",
             ));
-            egui::ComboBox::from_id_salt("lapbm_md").selected_text(if s.tanpa_desain { t("tanpa desain (di bawah topografi)") } else { t("desain") }).show_ui(
+            egui::ComboBox::from_id_salt("lapbm_md").selected_text(if s.tanpa_desain { t("tanpa desain (di bawah topografi)") } else { sumber.get(s.sumber).map_or(t("desain"), |s| s.as_str()) }).show_ui(
                 ui,
                 |ui| {
-                    ui.selectable_value(&mut s.tanpa_desain, false, t("desain"));
+                    for (j, nm) in sumber.iter().enumerate() {
+                        if ui.selectable_label(!s.tanpa_desain && s.sumber == j, nm).clicked() {
+                            (s.tanpa_desain, s.sumber) = (false, j);
+                        }
+                    }
                     ui.selectable_value(&mut s.tanpa_desain, true, t("tanpa desain (di bawah topografi)"));
                 },
             );
@@ -188,14 +196,11 @@ impl App {
         (self.lap_bm.buka, self.lap_bm.per_periode) = (b, p);
     }
 
-    fn hitung_lapbm(&mut self, i: usize) {
+    pub(super) fn hitung_lapbm(&mut self, i: usize) {
         let t0 = std::time::Instant::now();
         self.lapbm_permukaan();
         let Some(m) = self.lapisan.get(i).and_then(|l| l.bm.as_ref()) else { return };
-        let Some(a) = self.aturan_ui.clone() else {
-            laporkan_galat(t("Laporan block model gagal"), t("Atur atribut kadar dulu (bagian Cadangan per blok tambang)."));
-            return;
-        };
+        let a = self.b3_aturan(m);
         let s = &self.lap_bm;
         let Some(tp) = s.topo.as_ref() else {
             laporkan_galat(t("Laporan block model gagal"), t("Muat topografi dulu (File → Impor topografi), atau buka proyek yang membawa topografi."));
@@ -211,11 +216,20 @@ impl App {
         let (h, nama_des) = if s.tanpa_desain {
             (lb::laporan_topo(m, topo, &a, &o), None)
         } else {
-            let Some(d) = s.des.as_ref() else {
+            let daftar = self.b3_desain();
+            let Some((nama, pf)) = daftar.get(s.sumber.min(daftar.len().saturating_sub(1))) else {
                 laporkan_galat(t("Laporan block model gagal"), t("Belum ada desain. Impor desain (.str / .dxf) atau pilih \"tanpa desain\"."));
                 return;
             };
-            (lb::laporan_desain(m, topo, Permukaan { raster: &d.raster, tin: d.tin.as_ref() }, &a, &o), Some(d.nama.clone()))
+            let h = match (pf, &s.des) {
+                (Some(p), _) => {
+                    let q = &p.surf.tin;
+                    lb::laporan_desain(m, topo, Permukaan { raster: &(&p.surf.g).into(), tin: ps_core::tin::tinz_tri(&q.x, &q.y, &q.z, &q.t).as_ref() }, &a, &o)
+                }
+                (None, Some(d)) => lb::laporan_desain(m, topo, Permukaan { raster: &d.raster, tin: d.tin.as_ref() }, &a, &o),
+                _ => unreachable!("desain impor"),
+            };
+            (h, Some(nama.clone()))
         };
         let h = match h {
             Ok(h) => h,

@@ -74,7 +74,7 @@ fn persen(v: f64) -> String {
 fn luas(r: &[[f64; 2]]) -> f64 {
     (0..r.len()).map(|i| (r[i], r[(i + 1) % r.len()])).map(|(p, q)| p[0] * q[1] - q[0] * p[1]).sum::<f64>().abs() / 2.0
 }
-fn tanya(isi: &str) -> bool {
+pub(super) fn tanya(isi: &str) -> bool {
     let r = rfd::MessageDialog::new().set_level(rfd::MessageLevel::Warning).set_title("Pit Studio").set_description(isi).set_buttons(rfd::MessageButtons::OkCancel).show();
     r == rfd::MessageDialogResult::Ok
 }

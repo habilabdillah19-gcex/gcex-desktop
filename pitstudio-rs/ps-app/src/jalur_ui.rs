@@ -44,13 +44,18 @@ pub struct JalurUi {
     /// lapisan "alat & DT" dan "jalur & batas"
     pub alat: bool,
     pub garis: bool,
+    /// lapisan "permukaan" (false = topografi / pit seperti sebelum dijadwal) dan "kontur teras"
+    pub tampil: bool,
+    pub kontur: bool,
+    /// titik label RL kontur teras yang sedang tampil
+    rl: Vec<[f64; 3]>,
     /// letak alat periode terpilih: (periode, generasi jadwal), jam, letak
     letak: Option<((u32, u64), usize, Vec<Letak>)>,
 }
 
 impl Default for JalurUi {
     fn default() -> Self {
-        JalurUi { aktif: false, tugas: Vec::new(), hasil: None, lereng: 60.0, satuan: String::new(), pilih: None, salin: 3, fase: Vec::new(), ph: 0, yakin: false, muka: Default::default(), muka_pakai: false, angkut: 0, warna_kelas: false, alat: true, garis: true, letak: None }
+        JalurUi { aktif: false, tugas: Vec::new(), hasil: None, lereng: 60.0, satuan: String::new(), pilih: None, salin: 3, fase: Vec::new(), ph: 0, yakin: false, muka: Default::default(), muka_pakai: false, angkut: 0, warna_kelas: false, alat: true, garis: true, tampil: true, kontur: true, rl: Vec::new(), letak: None }
     }
 }
 
@@ -149,7 +154,7 @@ impl App {
     /// excavator & DT pada periode terpilih; false = tidak ada yang digambar
     pub(super) fn jl_animasi(&mut self, ctx: &egui::Context) -> bool {
         let sp = self.tampil.sampai_periode;
-        if !(self.jl.aktif && self.jl.alat && sp > 0) {
+        if !(self.jl_tampil() && self.jl.alat) {
             return false;
         }
         let Some(h) = &self.jl.hasil else { return false };
@@ -345,6 +350,28 @@ impl App {
         self.jl_lepas();
     }
 
+    /// `rsSchAll` (a69): semua jalur, fase, urutan klik, kunci periode, cabang & hasil dibuang; batas area fase pertama tetap
+    pub(super) fn jadwal_kosongkan(&mut self) {
+        if self.jl.fase.iter().any(|f| f.kunci) && !front_ui::tanya(t("Ada fase yang sudah dikunci. Kosongkan semuanya?")) {
+            return;
+        }
+        let bnd = match self.jl.fase.first() {
+            Some(f) if self.jl.ph > 0 => f.bnd.clone(),
+            _ => std::mem::take(&mut self.bt.bnd),
+        };
+        self.jl = JalurUi { aktif: self.jl.aktif, lereng: self.jl.lereng, satuan: std::mem::take(&mut self.jl.satuan), warna_kelas: self.jl.warna_kelas, fase: vec![fase_ui::Fase { nm: format!("{} 1", t("Fase")), ..Default::default() }], ..Default::default() };
+        self.bt.bnd = bnd;
+        self.bt.klik = Default::default();
+        self.bt.cabang.clear();
+        self.jl_lepas();
+        self.pesan = t("Jadwal dikosongkan. Batas area tetap: mulai lagi dari langkah 3.").into();
+    }
+
+    /// ada jalur, urutan, atau hasil yang bisa dikosongkan
+    pub(super) fn jadwal_ada(&self) -> bool {
+        self.ada_hasil || !self.jl.tugas.is_empty() || self.jl.fase.len() > 1 || !self.bt.klik.antrean.is_empty() || !self.bt.klik.kunci.is_empty()
+    }
+
     /// lepas hasil simulasi, jalur tetap
     pub(super) fn jl_lepas(&mut self) {
         self.jl.hasil = None;
@@ -358,9 +385,33 @@ impl App {
         self.kotor = true;
     }
 
+    /// hasil jadwal jalur alat sedang tampil di 3D
+    pub(super) fn jl_tampil(&self) -> bool {
+        self.jl.aktif && self.jl.tampil && self.jl.hasil.is_some() && self.tampil.sampai_periode > 0
+    }
+
+    /// `schContour`: garis flitch (samar), garis bench (tegas), dan titik label RL permukaan periode terpilih
+    pub(super) fn jl_kontur(&mut self, v: &mut Vec<f32>, o: [f64; 3]) {
+        self.jl.rl.clear();
+        if !(self.jl.kontur && self.jl_tampil()) {
+            return;
+        }
+        let Some(h) = &self.jl.hasil else { return };
+        let Some(r) = (self.tampil.sampai_periode as usize).checked_sub(1).and_then(|i| h.r.get(i)) else { return };
+        let k = h.sim.kontur(&h.sim.permukaan(Some(r.b)), self.bt.a.uk.bench);
+        for (l, c) in [(&k.flitch, 0x7d7a70), (&k.bench, 0x1a0f02)] {
+            let c = ps_core::hex(c);
+            for q in l.iter().flatten() {
+                v.extend_from_slice(&[(q[0] - o[0]) as f32, (q[1] - o[1]) as f32, (q[2] - o[2] + 0.35) as f32]);
+                v.extend_from_slice(&c);
+            }
+        }
+        self.jl.rl = k.label;
+    }
+
     /// permukaan galian di 3D (true = topografi sudah digambar)
     pub(super) fn jl_mesh(&self, m: &mut Mesh, o: &[f64; 3]) -> bool {
-        let (true, Some(h)) = (self.jl.aktif, &self.jl.hasil) else { return false };
+        let (true, Some(h)) = (self.jl_tampil(), &self.jl.hasil) else { return false };
         let sp = self.tampil.sampai_periode as usize;
         let jam = sp.checked_sub(1).and_then(|i| h.r.get(i)).map(|r| r.b);
         // periode terakhir yang menyentuh kotak itu
@@ -402,11 +453,27 @@ impl App {
             .collect();
     }
 
+    fn jl_label(&self, p: &egui::Painter, ke: &dyn Fn(f64, f64, f64) -> Option<egui::Pos2>) {
+        let mut ada: Vec<egui::Rect> = Vec::new();
+        for q in &self.jl.rl {
+            let Some(c) = ke(q[0], q[1], q[2] + 2.0) else { continue };
+            let g = p.layout_no_wrap(format!("RL {}", ps_core::js::to_fixed(q[2], 1)), egui::FontId::proportional(11.0), Color32::from_rgb(0x3d, 0x26, 0x08));
+            let r = egui::Rect::from_center_size(c, g.size() + Vec2::new(6.0, 2.0));
+            if ada.iter().any(|a| a.intersects(r)) {
+                continue;
+            }
+            p.rect_filled(r, 3.0, Color32::from_rgba_unmultiplied(255, 255, 255, 215));
+            p.galley(r.min + Vec2::new(3.0, 1.0), g, tx());
+            ada.push(r);
+        }
+    }
+
     /// garis jalur bernomor di atas 3D
     pub(super) fn jl_overlay(&self, p: &egui::Painter, ke: &dyn Fn(f64, f64, f64) -> Option<egui::Pos2>) {
         if !(self.jl.aktif && self.jl.garis && !self.lx.solo) {
             return;
         }
+        self.jl_label(p, ke);
         // jalur angkut mengikuti permukaan topografi
         for h in self.jl.tugas.iter().filter(|q| q.on && q.hl).filter_map(|q| q.hr.as_ref()) {
             let l: Vec<egui::Pos2> = h

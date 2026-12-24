@@ -1019,3 +1019,49 @@ pub fn per_periode(blok: &[crate::cadangan::BlokCadangan], k: usize, alok: &[Vec
     }
     (rows, sisa, total)
 }
+
+// ---------------------------------------------------------------- ringkasan otomatis per desain (a46)
+
+impl From<&crate::tin_pit::Grid> for Raster {
+    fn from(g: &crate::tin_pit::Grid) -> Raster {
+        Raster { x0: g.x0, y0: g.y0, cell: g.cell, nx: g.nx, ny: g.ny, z: g.z.clone() }
+    }
+}
+
+/// `agSum`: satu baris ringkasan grade × tonnage sebuah desain
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RingkasDesain {
+    pub ore: f64,
+    pub kadar: f64,
+    /// waste ton dan BCM
+    pub waste_t: f64,
+    pub waste: f64,
+    /// ruang galian di luar block model (BCM)
+    pub luar: f64,
+    pub sr: Option<f64>,
+    pub oz: f64,
+    pub n: usize,
+}
+
+impl RingkasDesain {
+    pub fn baru(h: &HasilLaporan, k: usize) -> RingkasDesain {
+        let t = agregasi(h, k).total;
+        RingkasDesain { ore: t.ore(), kadar: t.kadar().unwrap_or(0.0), waste_t: t.t[k], waste: t.waste(), luar: h.unc, sr: t.sr(), oz: t.logam() / 31.1035, n: h.n_in }
+    }
+    /// angka berubah cukup besar untuk diberitahukan
+    pub fn beda(&self, o: &RingkasDesain) -> bool {
+        [(self.ore, o.ore), (self.waste_t, o.waste_t), (self.waste, o.waste)].iter().any(|(a, b)| (a - b).abs() > 0.5)
+    }
+}
+
+/// Ringkasan seluruh desain hasil *Buat pit* / Staging / Edit pit (tanpa batas poligon).
+pub fn ringkas_pit(m: &ModelBlok, topo: Permukaan, p: &crate::permukaan_pit::Permukaan, a: &Aturan, hb: f64) -> Result<RingkasDesain, String> {
+    let (r, q) = (Raster::from(&p.g), &p.tin);
+    let tin = crate::tin::tinz_tri(&q.x, &q.y, &q.z, &q.t);
+    ringkas_desain(m, topo, Permukaan { raster: &r, tin: tin.as_ref() }, a, hb)
+}
+
+pub fn ringkas_desain(m: &ModelBlok, topo: Permukaan, des: Permukaan, a: &Aturan, hb: f64) -> Result<RingkasDesain, String> {
+    let h = laporan_desain(m, topo, des, a, &OpsiLaporan { hb, presisi: true, ..Default::default() })?;
+    Ok(RingkasDesain::baru(&h, a.kelas.len()))
+}
