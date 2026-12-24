@@ -637,10 +637,10 @@ pub struct Jumlah {
 }
 
 impl Jumlah {
-    fn baru(k: usize) -> Jumlah {
+    pub(crate) fn baru(k: usize) -> Jumlah {
         Jumlah { t: vec![0.0; k + 1], gt: vec![0.0; k + 1], v: vec![0.0; k + 1] }
     }
-    fn tambah(&mut self, kk: usize, r: &Rekaman) {
+    pub(crate) fn tambah(&mut self, kk: usize, r: &Rekaman) {
         self.t[kk] += r.t;
         self.gt[kk] += r.t * if r.g.is_nan() { 0.0 } else { r.g };
         self.v[kk] += r.vol;
@@ -757,9 +757,15 @@ pub fn csv(r: &Ringkasan, kelas: &[crate::cadangan::Kelas], total: &str, keteran
 
 /// CSV tabel umum: kolom pertama `kol0` (Bench / Periode), baris (label, jumlah), baris total, keterangan.
 pub fn csv_tabel(kol0: &str, rows: &[(String, &Jumlah)], total: (&str, &Jumlah), kelas: &[crate::cadangan::Kelas], keterangan: &str) -> String {
+    let baris: Vec<([&str; 1], &Jumlah)> = rows.iter().map(|(l, j)| ([l.as_str()], *j)).collect();
+    csv_kolom([kol0], &baris, ([total.0], total.1), kelas, keterangan)
+}
+
+/// [`csv_tabel`] dengan `N` kolom label (mis. Periode, Fleet).
+pub fn csv_kolom<const N: usize>(kol: [&str; N], rows: &[([&str; N], &Jumlah)], total: ([&str; N], &Jumlah), kelas: &[crate::cadangan::Kelas], keterangan: &str) -> String {
     let q = |s: &str| format!("\"{}\"", s.replace('"', "\"\""));
     let mut l = Vec::new();
-    let mut h = vec![q(kol0)];
+    let mut h: Vec<String> = kol.iter().map(|s| q(s)).collect();
     for k in kelas {
         h.push(q(&format!("{} t", k.nama)));
         h.push(q(&format!("{} g/t", k.nama)));
@@ -768,12 +774,12 @@ pub fn csv_tabel(kol0: &str, rows: &[(String, &Jumlah)], total: (&str, &Jumlah),
         h.push(q(s));
     }
     l.push(h.join(","));
-    let baris = |lab: &str, j: &Jumlah, l: &mut Vec<String>| {
+    let baris = |lab: &[&str; N], j: &Jumlah, l: &mut Vec<String>| {
         let (ot, om, kk) = (j.ore(), j.logam(), j.k());
         if !(ot + j.t[kk] > 0.0) {
             return;
         }
-        let mut c = vec![q(lab)];
+        let mut c: Vec<String> = lab.iter().map(|s| q(s)).collect();
         for k in 0..kk {
             c.push(format!("{:.1}", j.t[k]));
             c.push(if j.t[k] > 0.0 { format!("{:.3}", j.gt[k] / j.t[k]) } else { String::new() });
@@ -789,7 +795,7 @@ pub fn csv_tabel(kol0: &str, rows: &[(String, &Jumlah)], total: (&str, &Jumlah),
     for (lab, j) in rows {
         baris(lab, j, &mut l);
     }
-    baris(total.0, total.1, &mut l);
+    baris(&total.0, total.1, &mut l);
     l.push(String::new());
     l.push(q(keterangan));
     format!("\u{feff}{}", l.join("\r\n"))

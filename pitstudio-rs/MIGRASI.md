@@ -310,3 +310,17 @@ desain terpandu dan ramp luar poligon; batas yang dibuka dari berkas project tid
   native `gbh`); di HTML tersimpan per komputer (`psGeoBench`), jadi project yang sama di HTML memakai lebar komputer itu.
   Uji: `geotek_paritas::lebar_standar_catch_sendiri`.
 - Kait uji: `PITSTUDIO_SOLO=1`.
+
+### 14f. Grade × tonnage jadwal jalur alat (a36, a38) dan *Turun per bench* (a39)
+
+- `ps-core/src/gt_jalur.rs`: tiap blok (blok induk octree: tiap sub-blok) masuk ke periode saat kotak jadwal di atasnya digali melewati
+  pusatnya, atau proporsional; ruang galian tanpa blok = waste. Dirinci per periode dan per fleet, CSV sama persis dengan HTML.
+  Kunci `data/gt_jalur/` (perekam `ekspor_gt_jalur.js`, 5 skenario × 2 block model), uji `gt_jalur_paritas`.
+- Jendela *Laporan block model → Per periode* kini juga untuk jadwal jalur: grafik ton per kelas + garis kadar, kolom kumulatif
+  Σ ore / Σ g/t / Σ SR / selesai, rincian per fleet, mode ringkas, klik batang atau baris = pindah periode di 3D. Permukaan 3D bisa
+  diwarnai menurut kelas material blok terakhir yang tergali.
+- *↓ Turun per bench* (langkah 3): seluruh isi Batas fase digali lapis demi lapis sampai desain; bila ada jalur gali aktif, jalur itu yang
+  diikuti dan hanya laporannya per bench.
+- **Belum ada di native:** kategori ore (`GT.cats`, mis. Oxide / Sulfide), unsur lain di tabel (`GT.ex`), dan tujuan material (`GT.dest`),
+  baik di laporan ini maupun di laporan per bench.
+- Kait uji: `PITSTUDIO_BLOK="…;turun=x,y/x,y/…"` dan `gt=fleet,kelas,ringkas`, bersama `PITSTUDIO_IMPOR="bm:…"`.

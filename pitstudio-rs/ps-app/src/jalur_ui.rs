@@ -15,6 +15,8 @@ pub struct Hasil {
     pub r: Vec<Rentang>,
     pub baris: Vec<Baris>,
     ms: f64,
+    /// grade × tonnage per jam (a36) dan kunci sumbernya; None = belum dihitung
+    pub gt: Option<(String, Result<ps_core::gt_jalur::Laporan, String>)>,
     /// tugas saat dijalankan (nama & alat laporan)
     tugas: Vec<Tugas>,
 }
@@ -37,6 +39,8 @@ pub struct JalurUi {
     pub muka_pakai: bool,
     /// tugas yang jalur angkutnya sedang digambar
     angkut: usize,
+    /// warna permukaan = kelas material blok terakhir yang tergali (bawaan: periode)
+    pub warna_kelas: bool,
     /// lapisan "alat & DT" dan "jalur & batas"
     pub alat: bool,
     pub garis: bool,
@@ -46,7 +50,7 @@ pub struct JalurUi {
 
 impl Default for JalurUi {
     fn default() -> Self {
-        JalurUi { aktif: false, tugas: Vec::new(), hasil: None, lereng: 60.0, satuan: String::new(), pilih: None, salin: 3, fase: Vec::new(), ph: 0, yakin: false, muka: Default::default(), muka_pakai: false, angkut: 0, alat: true, garis: true, letak: None }
+        JalurUi { aktif: false, tugas: Vec::new(), hasil: None, lereng: 60.0, satuan: String::new(), pilih: None, salin: 3, fase: Vec::new(), ph: 0, yakin: false, muka: Default::default(), muka_pakai: false, angkut: 0, warna_kelas: false, alat: true, garis: true, letak: None }
     }
 }
 
@@ -196,10 +200,76 @@ impl App {
             Ok(h) => {
                 self.pesan = tr!("Jalur alat: {} BCM · {} jam kerja{}.", angka(h.sim.vtot, 0), h.sim.np, if h.sim.warn.is_empty() { String::new() } else { format!(" · ⚠ {}", h.sim.warn.join(" · ")) });
                 self.jl.hasil = Some(h);
+                self.jl_gt();
                 self.jl_periode();
                 self.lini = true;
             }
         }
+    }
+
+    /// grade × tonnage jadwal jalur dihitung ulang bila block model, aturan kadar, atau topografi berganti
+    pub(super) fn jl_gt(&mut self) {
+        self.lapbm_permukaan();
+        let Some(m) = self.lapisan.iter().find(|l| l.bm.is_some()) else {
+            if let Some(h) = &mut self.jl.hasil {
+                h.gt = None;
+            }
+            return;
+        };
+        let a = self.b3_aturan(m.bm.as_ref().expect("bm"));
+        let Some(h) = &mut self.jl.hasil else { return };
+        let kunci = format!("{}|{}|{a:?}", m.nama, self.lap_bm.kunci_pub());
+        if h.gt.as_ref().is_some_and(|g| g.0 == kunci) {
+            return;
+        }
+        let r = match self.lap_bm.topo.as_ref() {
+            Some(t) => ps_core::gt_jalur::hitung(m.bm.as_ref().expect("bm"), &h.sim, &t.raster, &a),
+            None => Err(t("Muat topografi dulu.").into()),
+        };
+        h.gt = Some((kunci, r));
+        self.kotor |= self.jl.warna_kelas;
+    }
+
+    /// `schElev` (a39): seluruh batas fase digali lapis demi lapis, laporan per bench
+    pub(super) fn jl_turun(&mut self) {
+        if self.bt.bnd.len() < 3 {
+            self.pesan = t("Gambar Batas fase dulu (poligon area yang dijadwalkan), lalu tekan Hitung.").into();
+            return;
+        }
+        self.jl_pilih_cara(true);
+        let u = &self.bt.a.uk;
+        let dz = u.bench.max(u.lapis);
+        let milik = |q: &Tugas| q.lain.contains_key("_elev");
+        let ada_jalur = self.jl.tugas.iter().any(|q| q.on && !milik(q));
+        let i = self.jl.tugas.iter().position(milik);
+        if ada_jalur {
+            // jalur gali yang ada diikuti; hanya laporannya per bench
+            if let Some(i) = i {
+                self.jl.tugas[i].on = false;
+            }
+        } else {
+            let id = i.map_or_else(|| self.jl.tugas.iter().map(|t| t.id).fold(0.0, f64::max) + 1.0, |i| self.jl.tugas[i].id);
+            let des = self.pf.hasil.as_ref().map(|p| if p.staging { "stg" } else { "res" });
+            let b: Vec<[f64; 3]> = self.bt.bnd.iter().map(|q| [q[0], q[1], 0.0]).collect();
+            let mut q = ps_core::gt_jalur::tugas_area(id, &b, des, dz);
+            q.lain.insert("_elev".into(), json!(1));
+            match i {
+                Some(i) => self.jl.tugas[i] = q,
+                None => self.jl.tugas.push(q),
+            }
+        }
+        self.jl.satuan = "b".into();
+        self.jl.hasil = None;
+        self.jl_jalankan();
+        let Some(h) = &self.jl.hasil else { return };
+        self.pesan = tr!("Turun per {} m: {} selang elevasi.", angka(dz, 1), h.r.len());
+        if h.gt.is_some() {
+            (self.lap_bm.per_periode, self.lap_bm.buka) = (true, true);
+        } else {
+            self.pesan.push(' ');
+            self.pesan.push_str(t("Muat block model .mdl untuk kadar, tonase ore & SR."));
+        }
+        self.langkah = 4;
     }
 
     fn jl_hitung(&mut self) -> Result<Hasil, String> {
@@ -239,7 +309,7 @@ impl App {
         if sim.np == 0 {
             return Err(sim.warn.first().cloned().unwrap_or_else(|| t("Tidak ada yang tergali: jalur sudah di bawah batas lantainya.").into()));
         }
-        Ok(Hasil { sim, r: Vec::new(), baris: Vec::new(), ms: t0.elapsed().as_secs_f64() * 1e3, tugas: self.jl.tugas.clone() })
+        Ok(Hasil { sim, r: Vec::new(), baris: Vec::new(), gt: None, ms: t0.elapsed().as_secs_f64() * 1e3, tugas: self.jl.tugas.clone() })
     }
 
     /// susun periode tampilan menurut satuan waktu / flitch / bench
@@ -302,12 +372,18 @@ impl App {
             // topo awal: pit desain (bila ada) tampil seperti biasa
             return false;
         }
+        let kls = h.gt.as_ref().and_then(|g| g.1.as_ref().ok()).filter(|_| self.jl.warna_kelas).zip(jam).map(|(g, j)| g.kelas_kotak(j, per.len()));
         let n = (h.r.len().max(2) - 1) as f32;
         let topo = |x: f64, y: f64| match &self.pf.hasil {
             Some(p) => p.topo_z(x, y),
             None => self.permukaan.as_ref().and_then(|t| t.z(x, y)).unwrap_or(f64::NAN),
         };
-        h.sim.mesh(m, jam, self.permukaan.as_ref(), o, &topo, &|c| ps_core::palet_periode(per[c] as f32 / n));
+        h.sim.mesh(m, jam, self.permukaan.as_ref(), o, &topo, &|c| {
+            match kls.as_ref().and_then(|k| k[c]) {
+                Some(k) => ps_core::hex(if k < 0 { 0x9a8f80 } else { ps_core::bm3d::warna_utama(k as usize) }),
+                None => ps_core::palet_periode(per[c] as f32 / n),
+            }
+        });
         self.permukaan.is_some()
     }
 
@@ -394,8 +470,13 @@ impl App {
         let fleet: Vec<String> = self.bt.a.fleet.iter().map(|f| Self::jl_grup(&f.nm)).collect();
         let kotak_m = self.bt.a.uk.kotak;
         let (mut mulai, mut jalan, mut hapus, mut naik, mut salin) = (false, false, None, None, None);
+        let mut turun = false;
         let jl = &mut self.jl;
         Self::kartu(ui, |ui| {
+            turun = ui
+                .button(t("↓ Turun per bench"))
+                .on_hover_text(t("Seluruh area di dalam Batas fase diturunkan lapis demi lapis sampai lantai desain; laporan grade × tonnage × SR tiap bench (tinggi bench = isian Blok tambang)"))
+                .clicked();
             ui.label(tebal(t("Jalur gali")));
             ui.label(RichText::new(t("Tarik garis arah maju alat di 3D. Tiap fleet menggali jalurnya sesuai urutan daftar; beberapa fleet bekerja bersamaan.")).small().color(redup()));
             for (i, q) in jl.tugas.iter_mut().enumerate() {
@@ -563,6 +644,10 @@ impl App {
         if mulai {
             if gambar { self.dig_selesai() } else { self.dig_mulai("jlr") }
         }
+        if turun {
+            self.jl_turun();
+            return;
+        }
         if jalan {
             self.jl_jalankan();
         }
@@ -571,10 +656,11 @@ impl App {
     /// langkah 4: armada, tabel periode dan ekspor
     pub(super) fn jl_hasil(&mut self, ui: &mut egui::Ui) {
         self.fs_panel(ui);
+        self.jl_gt();
         let mut st = self.jl.satuan.clone();
         let Some(h) = &self.jl.hasil else { return };
         let sp = self.tampil.sampai_periode as usize;
-        let mut aksi = 0;
+        let (mut aksi, mut warna) = (0, self.jl.warna_kelas);
         let mut ke = None;
         Self::kartu(ui, |ui| {
             ui.horizontal(|ui| {
@@ -611,6 +697,23 @@ impl App {
             h.sim.warn.iter().for_each(|w| {
                 ui.colored_label(BURUK, format!("⚠ {w}"));
             });
+        });
+        Self::kartu(ui, |ui| {
+            ui.label(tebal(t("Grade × tonnage")));
+            match &h.gt {
+                None => drop(ui.small(RichText::new(t("Muat block model .mdl untuk kadar, tonase ore & SR.")).color(redup()))),
+                Some((_, Err(e))) => drop(ui.colored_label(BURUK, super::fase_ui::t_teks(e))),
+                Some((_, Ok(_))) => {
+                    ui.horizontal(|ui| {
+                        if ui.button(t("Laporan & grafik")).on_hover_text(t("Jendela besar: ringkasan, grafik ton & kadar per periode, tabel lengkap")).clicked() {
+                            aksi = 6;
+                        }
+                        if ui.checkbox(&mut warna, t("warna kelas material")).on_hover_text(t("Permukaan diwarnai menurut kelas blok terakhir yang tergali")).changed() {
+                            aksi = 7;
+                        }
+                    });
+                }
+            }
         });
         Self::kartu(ui, |ui| {
             egui::ScrollArea::both().auto_shrink([false, true]).max_height(260.0).show(ui, |ui| {
@@ -659,6 +762,8 @@ impl App {
         match aksi {
             4 => self.jl_topo(),
             5 => self.lini = !self.lini,
+            6 => (self.lap_bm.per_periode, self.lap_bm.buka) = (true, true),
+            7 => (self.jl.warna_kelas, self.kotor) = (warna, true),
             1..=3 => self.jl_ekspor(aksi, None),
             _ => {}
         }

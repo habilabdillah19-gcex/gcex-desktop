@@ -44,7 +44,7 @@ pub struct MukaUi {
 fn nama_pola(s: &str) -> String {
     s.split(" · ").map(t_teks).collect::<Vec<_>>().join(" · ")
 }
-fn t_teks(s: &str) -> String {
+pub(super) fn t_teks(s: &str) -> String {
     i18n::t_opsi(s).map_or(s.to_string(), String::from)
 }
 

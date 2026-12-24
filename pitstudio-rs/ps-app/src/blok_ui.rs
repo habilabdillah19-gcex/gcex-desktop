@@ -239,6 +239,22 @@ impl App {
                 }
                 "jalur" => self.jl_kait(x),
                 "angkut" => self.jl_kait_angkut(x),
+                "turun" => {
+                    // batas fase x,y/x,y/… lalu Turun per bench
+                    if !x.is_empty() {
+                        self.bt.bnd = x.split('/').filter_map(|q| q.split_once(',')).filter_map(|(x, y)| Some([x.parse().ok()?, y.parse().ok()?])).collect();
+                    }
+                    self.langkah = 3;
+                    self.jl_turun();
+                }
+                // `gt=fleet|kelas|ringkas|tutup`: laporan grade × tonnage jadwal jalur
+                "gt" => {
+                    (self.lap_bm.per_periode, self.lap_bm.buka) = (true, !x.contains("tutup"));
+                    self.ps_buka &= !x.contains("tutup");
+                    self.lap_bm.per_fleet = x.contains("fleet");
+                    self.lap_bm.ringkas = x.contains("ringkas");
+                    self.jl.warna_kelas = x.contains("kelas");
+                }
                 "muka_jadwal" => {
                     self.tampil.sampai_periode = x.parse().unwrap_or(1);
                     self.mj_set(true);

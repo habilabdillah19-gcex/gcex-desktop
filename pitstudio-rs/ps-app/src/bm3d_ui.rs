@@ -52,7 +52,7 @@ impl B3Ui {
         [1.0 - self.p.atur.celah.clamp(0.0, 0.4), if self.on && !solo { self.p.atur.op } else { 0.0 }]
     }
 }
-fn warna32(c: u32) -> Color32 {
+pub(super) fn warna32(c: u32) -> Color32 {
     Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, c as u8)
 }
 fn rentang(k: &Kelas) -> String {
@@ -89,7 +89,7 @@ fn nama_bawah(a: &str, utama: &str) -> &'static str {
 
 impl App {
     /// aturan kadar yang dipilih pengguna, selain itu bawaan HTML (au, sg, LG ≥ 0,4, HG ≥ 1)
-    fn b3_aturan(&self, m: &ps_core::mdl::ModelBlok) -> Aturan {
+    pub(super) fn b3_aturan(&self, m: &ps_core::mdl::ModelBlok) -> Aturan {
         if let Some(a) = self.aturan_ui.as_ref().filter(|a| m.num.contains_key(&a.attr)) {
             return a.clone();
         }

@@ -377,7 +377,7 @@ impl Cakupan {
     }
 
     /// `gtUnc`: panjang selang [za, zb] di (x, y) yang tidak berisi blok.
-    fn unc(&self, m: &ModelBlok, x: f64, y: f64, za: f64, zb: f64, is_top: bool) -> f64 {
+    pub(crate) fn unc(&self, m: &ModelBlok, x: f64, y: f64, za: f64, zb: f64, is_top: bool) -> f64 {
         if !(zb > za + 1e-6) {
             return 0.0;
         }

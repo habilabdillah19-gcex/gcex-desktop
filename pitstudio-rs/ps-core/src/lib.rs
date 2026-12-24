@@ -6,6 +6,7 @@ pub mod bm3d;
 pub mod cadangan;
 pub mod cadangan_pit;
 pub mod digit;
+pub mod gt_jalur;
 pub mod hauling;
 pub mod clipper;
 pub mod desain;

@@ -1649,3 +1649,21 @@ Standar = berm umum, Catch = 2 × berm umum (minimal 8 m)	Standard = general ber
 Per rentang RL ({})	Per RL range ({})	Por rango de RL ({})	Per rentang RL ({})
 tiap N bench	every N benches	cada N bancos	unggal N bench
 + rentang RL	+ RL range	+ rango de RL	+ rentang RL
+Gambar Batas fase dulu (poligon area yang dijadwalkan), lalu tekan Hitung.	Draw the Phase boundary first (polygon of the scheduled area), then press Calculate.	Dibuja primero el Límite de fase (polígono del área programada) y pulsa Calcular.	Gambar heula Wates fase (poligon wewengkon nu dijadwalkeun), tuluy pencét Itung.
+Turun per {} m: {} selang elevasi.	Mining down per {} m: {} elevation intervals.	Bajada cada {} m: {} intervalos de cota.	Turun per {} m: {} selang élévasi.
+Muat block model .mdl untuk kadar, tonase ore & SR.	Load a .mdl block model for grade, ore tonnage & SR.	Carga un modelo de bloques .mdl para ley, tonelaje de mineral y SR.	Muat block model .mdl pikeun kadar, tonase ore & SR.
+↓ Turun per bench	↓ Mine down per bench	↓ Bajar por banco	↓ Turun per bench
+Seluruh area di dalam Batas fase diturunkan lapis demi lapis sampai lantai desain; laporan grade × tonnage × SR tiap bench (tinggi bench = isian Blok tambang)	The whole area inside the Phase boundary is mined down layer by layer to the design floor; grade × tonnage × SR report per bench (bench height = Mining block input)	Toda el área dentro del Límite de fase se baja capa por capa hasta el piso del diseño; informe ley × tonelaje × SR por banco (altura de banco = dato de Bloques de minado)	Sakabéh wewengkon di jero Wates fase diturunkeun lapis demi lapis nepi ka lanté desain; laporan grade × tonnage × SR unggal bench (jangkung bench = eusian Blok tambang)
+Grade × tonnage	Grade × tonnage	Ley × tonelaje	Grade × tonnage
+Laporan & grafik	Report & chart	Informe y gráfico	Laporan & grafik
+Jendela besar: ringkasan, grafik ton & kadar per periode, tabel lengkap	Large window: summary, tonnage & grade chart per period, full table	Ventana grande: resumen, gráfico de toneladas y ley por periodo, tabla completa	Jandéla badag: ringkesan, grafik ton & kadar per période, tabél lengkep
+warna kelas material	material class colour	color por clase de material	warna kelas material
+Permukaan diwarnai menurut kelas blok terakhir yang tergali	Surface coloured by the class of the last block mined	Superficie coloreada según la clase del último bloque minado	Permukaan diwarnaan nurutkeun kelas blok panungtungan nu kagali
+{} blok terhitung	{} blocks counted	{} bloques contados	{} blok kaitung
+Laporan Grade × Tonnage	Grade × Tonnage Report	Informe de Ley × Tonelaje	Laporan Grade × Tonnage
+per fleet	per fleet	por flota	per fleet
+ringkas	compact	compacto	ringkes
+Ringkas: hanya grafik (agar 3D terlihat) / lengkap	Compact: chart only (keeps the 3D visible) / full	Compacto: solo el gráfico (deja ver el 3D) / completo	Ringkes: grafik wungkul (sangkan 3D katingali) / lengkep
+selesai	finished	fin	réngsé
+— kadar ore (sumbu kanan)	— ore grade (right axis)	— ley del mineral (eje derecho)	— kadar ore (sumbu katuhu)
+klik batang / baris = lihat periode itu di 3D	click a bar / row = show that period in 3D	clic en barra / fila = ver ese periodo en 3D	klik batang / baris = tingali période éta di 3D

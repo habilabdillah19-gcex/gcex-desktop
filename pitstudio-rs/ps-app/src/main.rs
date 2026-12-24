@@ -1354,7 +1354,10 @@ impl App {
                     self.langkah = 4;
                 }
                 if ui
-                    .add_enabled(!self.lap_bm.blok.is_empty() && self.ada_hasil, egui::Button::new(t("Grade × tonase per periode")))
+                    .add_enabled(
+                        if self.jl.aktif { self.jl.hasil.as_ref().is_some_and(|h| h.gt.is_some()) } else { !self.lap_bm.blok.is_empty() && self.ada_hasil },
+                        egui::Button::new(t("Grade × tonase per periode")),
+                    )
                     .on_disabled_hover_text(t("Hitung cadangan dari block model dulu (▶ Hitung cadangan), lalu jadwal otomatis."))
                     .clicked()
                 {
