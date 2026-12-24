@@ -49,7 +49,7 @@ impl App {
             .iter()
             .enumerate()
             .filter(|(_, l)| l.jenis == impor::Jenis::Desain && !l.garis.is_empty())
-            .map(|(i, l)| (i, tr!("⬚ Pit impor: {}", l.nama)))
+            .map(|(i, l)| (i, tr!("□ Pit impor: {}", l.nama)))
             .collect();
         let mut buka = true;
         let (mut jenis, mut sumber) = (None, None);
