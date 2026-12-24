@@ -22,6 +22,8 @@ pub struct LapBm {
     /// indeks lapisan desain impor sumber batas poligon (string 8)
     pub poli: Option<usize>,
     pub luar: bool,
+    /// batas laporan yang dipilih / digambar di 3D (klik kanan, *Digit batas*): (nama, titik)
+    pub bebas: Vec<(String, Vec<[f64; 2]>)>,
     /// cache permukaan: kunci sumber → (topografi, desain)
     kunci: String,
     pub(super) topo: Option<Arc<Surf>>,
@@ -134,6 +136,7 @@ impl App {
             self.lap_bm.poli = None;
         }
         let sumber: Vec<String> = self.b3_desain().into_iter().map(|d| d.0).collect();
+        let mut digit = false;
         let s = &mut self.lap_bm;
         s.sumber = s.sumber.min(sumber.len().saturating_sub(1));
         egui::Grid::new("atur_lapbm").num_columns(2).spacing([10.0, 5.0]).show(ui, |ui| {
@@ -169,11 +172,25 @@ impl App {
         if desain.is_empty() {
             ui.small(RichText::new(t("Batas poligon: impor desain (.str / .dxf) yang memuat string 8 (batas desain).")).color(redup()));
         }
-        if s.poli.is_some() {
+        ui.horizontal_wrapped(|ui| {
+            if ui.button(t("Digit batas di 3D")).on_hover_text(t("Gambar poligon batas laporan di 3D. String pit / desain juga bisa dijadikan batas lewat klik kanan di 3D.")).clicked() {
+                digit = true;
+            }
+            for (_, q) in &s.bebas {
+                ui.small(tr!("{} titik", q.len()));
+            }
+            if !s.bebas.is_empty() && ui.small_button(t("✕ hapus batas")).clicked() {
+                s.bebas.clear();
+            }
+        });
+        if s.poli.is_some() || !s.bebas.is_empty() {
             ui.horizontal(|ui| {
                 ui.radio_value(&mut s.luar, false, t("di dalam"));
                 ui.radio_value(&mut s.luar, true, t("di luar"));
             });
+        }
+        if digit {
+            self.dig_mulai("glb");
         }
         ui.small(RichText::new(t("Atribut, SG, kelas kadar dan cara (pusat / proporsional) mengikuti pengaturan cadangan di atas.")).color(redup()));
         ui.horizontal(|ui| {
@@ -206,11 +223,12 @@ impl App {
             laporkan_galat(t("Laporan block model gagal"), t("Muat topografi dulu (File → Impor topografi), atau buka proyek yang membawa topografi."));
             return;
         };
-        let poli: Vec<Vec<[f64; 2]>> = s
+        let mut poli: Vec<Vec<[f64; 2]>> = s
             .poli
             .and_then(|p| self.lapisan.get(p))
             .map(|l| l.garis.iter().zip(&l.sn).filter(|(_, n)| **n == 8).map(|(g, _)| g.iter().map(|q| [q[0], q[1]]).collect()).collect())
             .unwrap_or_default();
+        poli.extend(s.bebas.iter().map(|b| b.1.clone()));
         let o = OpsiLaporan { hb: s.hb, poli, luar: s.luar, presisi: true };
         let topo = Permukaan { raster: &tp.raster, tin: tp.tin.as_ref() };
         let (h, nama_des) = if s.tanpa_desain {

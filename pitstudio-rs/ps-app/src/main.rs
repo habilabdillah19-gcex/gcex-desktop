@@ -8,6 +8,7 @@ mod alat;
 mod cadangan_ui;
 mod i18n;
 mod impor;
+mod klik_ui;
 mod kursor;
 mod lapbm;
 mod naskah;
@@ -327,6 +328,7 @@ struct App {
     lapis_string: bool,
     b3: bm3d_ui::B3Ui,
     ag: autogt_ui::AgUi,
+    kk: klik_ui::KkUi,
     or: orto_ui::OrUi,
     /// tempelan ortofoto pada mesh sekarang
     foto: Arc<Vec<render3d::Foto>>,
@@ -459,6 +461,7 @@ impl App {
             psh: Default::default(),
             ct: Default::default(),
             b3: bm3d_ui::B3Ui::muat(),
+            kk: Default::default(),
             ag: Default::default(),
             or: Default::default(),
             foto: Default::default(),
@@ -1046,6 +1049,16 @@ impl App {
                 self.pesan = t("Semua edit dibatalkan. Ctrl+Y mengulangi satu per satu.").into();
                 ui.close();
             }
+            // a86
+            if baris(ui, true, t("Tutup & buang pit ini"), t("pit dan riwayat editnya keluar dari layar")) {
+                ui.close();
+                if front_ui::tanya(t("Buang pit yang sedang diedit beserta riwayat editnya? Simpan project dulu bila masih diperlukan.")) {
+                    self.et = Default::default();
+                    self.man_lepas();
+                    self.hapus_pit();
+                    self.pesan = t("Pit yang diedit dibuang dari layar.").into();
+                }
+            }
         } else if baris(ui, self.pf.hasil.is_some(), if self.staging() { t("Hapus hasil Staging") } else { t("Hapus hasil Pit final") }, t("bentuk awal, geoteknik, jalan tetap")) {
             self.hapus_pit();
             self.pesan = if self.staging() {
@@ -1166,6 +1179,7 @@ impl App {
             }
             self.mj_garis(&mut gw, self.proyek.pusat());
         }
+        self.garis_shell(&mut gw, self.proyek.pusat());
         let o = self.proyek.pusat();
         for s in self.hr.pakai().iter().flat_map(|j| &j.s) {
             let c = ps_core::hex(match s.0 { "xroad" => 0xd9480f, "xcut" => 0x862e9c, _ => 0xa0522d });
@@ -1413,6 +1427,10 @@ impl App {
                     ui.close();
                     self.buka_sayatan();
                 }
+                if ui.selectable_label(self.kk.ukur.is_some(), t("Ukur di 3D")).clicked() {
+                    ui.close();
+                    self.ukur_3d(self.kk.ukur.is_none());
+                }
                 if ui.button(t("Layout peta…")).clicked() {
                     ui.close();
                     self.buka_layout();
@@ -1434,6 +1452,11 @@ impl App {
                 ui.label(tebal(format!("Pit Studio native {VERSI}")));
                 ui.small(t("Satu .exe portable · Rust + egui + wgpu"));
                 ui.small(format!("GPU: {}", self.adapter));
+                ui.separator();
+                if ui.add(egui::Button::new(t("Pintasan keyboard & tetikus")).shortcut_text("F1")).clicked() {
+                    ui.close();
+                    self.kk.pintasan = true;
+                }
                 ui.separator();
                 ui.label(tebal(t("Demo terpandu")));
                 for (i, (id, nm)) in demo_ui::BAB.iter().enumerate() {
@@ -1554,9 +1577,13 @@ impl App {
                         impor::Jenis::Desain => t("desain"),
                         impor::Jenis::Bm => ".mdl",
                     };
-                    if Self::item_tree(ui, &l.nama, jenis, self.pilih == Pilih::Lapisan(i), true).clicked() {
+                    let r = Self::item_tree(ui, &l.nama, jenis, self.pilih == Pilih::Lapisan(i), true);
+                    if r.clicked() {
                         self.pilih = Pilih::Lapisan(i);
                         self.terpilih = None;
+                    }
+                    if self.kk_lapisan(&r, i) {
+                        break;
                     }
                 }
             });
@@ -2204,7 +2231,8 @@ impl App {
             let (a, b) = (a.truncate() / a.w, b.truncate() / b.w);
             let arah = (b - a).normalize();
             let hit = raycast(&self.mesh, a, arah);
-            if self.hr.ambil.is_some() {
+            if self.ukur_klik(m, rect, vp) {
+            } else if self.hr.ambil.is_some() {
                 if let Some(p) = self.dig_titik(a, arah, hit.map(|h| h.1)) {
                     self.hr_klik([p[0], p[1]]);
                 }
@@ -2274,6 +2302,8 @@ impl App {
         self.et_overlay_3d(ui, rect, vp);
         self.man_overlay(ui, rect, vp);
         self.hr_overlay(ui, rect, vp);
+        self.kk_overlay(ui, rect, vp);
+        self.kk_menu(&resp, rect, vp);
         self.kartu_info(ui, rect);
     }
 
@@ -2382,7 +2412,7 @@ impl App {
                 to += o.ore;
             }
         }
-        let area = egui::Area::new(egui::Id::unique("agbar")).fixed_pos(rect.min + Vec2::new(8.0, 8.0)).order(egui::Order::Foreground);
+        let area = egui::Area::new(egui::Id::unique("agbar")).fixed_pos(rect.min + Vec2::new(8.0, 8.0)).order(egui::Order::Middle);
         area.show(ui.ctx(), |ui| {
             Frame::new()
                 .fill(kotak().gamma_multiply(0.95))
@@ -2426,10 +2456,10 @@ impl App {
 
     fn jendela_legenda(&mut self, ctx: &egui::Context) {
         // legenda bench / kadar / periode hanya bila ada blok tambang
-        if !self.legenda || self.rect_3d == egui::Rect::NOTHING || (self.proyek.blok.is_empty() && !(self.b3.on && !self.b3.inst.is_empty())) {
+        if !self.legenda || self.rect_3d == egui::Rect::NOTHING || (self.proyek.blok.is_empty() && !(self.b3.on && !self.b3.inst.is_empty()) && !self.shell_legenda_ada()) {
             return;
         }
-        let area = egui::Area::new(egui::Id::unique("legenda")).order(egui::Order::Foreground);
+        let area = egui::Area::new(egui::Id::unique("legenda")).order(egui::Order::Middle);
         // letak hasil seret diingat relatif terhadap sudut kiri atas 3D; bawaan pojok kanan bawah
         let area = match self.lx.p.lg {
             Some(p) => area.fixed_pos(self.rect_3d.min + Vec2::from(p)),
@@ -2468,6 +2498,7 @@ impl App {
                         });
                     };
                     self.b3_legenda(ui);
+                    self.shell_legenda(ui);
                     if self.proyek.blok.is_empty() {
                         return;
                     }
@@ -3265,6 +3296,8 @@ impl eframe::App for App {
         self.jendela_trim(&ctx);
         self.jendela_hauling(&ctx);
         self.dig_kunci(&ctx);
+        self.kk_kunci(&ctx);
+        self.jendela_pintasan(&ctx);
         self.et_kunci(&ctx);
         self.jendela_cadangan(&ctx);
         self.tick_naskah(&ctx);

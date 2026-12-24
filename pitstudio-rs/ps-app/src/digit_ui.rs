@@ -80,7 +80,7 @@ impl App {
     }
 
     /// a88 `dslOk`: RL bidang sayat selama digit garis urat / poligon dasar atau puncak pit; None = tidak berlaku
-    fn dig_rl_sayat(&self) -> Option<Option<f64>> {
+    pub(super) fn dig_rl_sayat(&self) -> Option<Option<f64>> {
         (matches!(self.dig.aktif, Some("poly" | "line")) && self.mode_dig() != "topo").then(|| self.prm_f("srl").filter(|z| z.is_finite()))
     }
 
@@ -88,6 +88,7 @@ impl App {
     pub(super) fn potong_3d(&self) -> [f32; 4] {
         match self.dig_rl_sayat() {
             Some(Some(z)) if self.dga.sayat => [0.0, 0.0, -1.0, (z + 0.5 - self.proyek.pusat()[2]) as f32],
+            _ if self.say.potong == [0.0; 4] => self.kk.clip.map_or([0.0; 4], |z| [0.0, 0.0, -1.0, (z + 0.5 - self.proyek.pusat()[2]) as f32]),
             _ => self.say.potong,
         }
     }
@@ -168,7 +169,7 @@ impl App {
     }
 
     pub(super) fn dig_mulai(&mut self, kind: &'static str) {
-        if kind == "bts" || kind == "jlr" || kind == "hrl" || kind == "zona" || kind == "lnk" || kind == "ter" || kind == "trim" || kind == "man" || kind.starts_with("fr") || kind.starts_with("pd") {
+        if kind == "bts" || kind == "jlr" || kind == "hrl" || kind == "zona" || kind == "lnk" || kind == "ter" || kind == "trim" || kind == "man" || kind == "glb" || kind.starts_with("fr") || kind.starts_with("pd") {
             self.dig = DigUi { aktif: Some(kind), topo: self.idx_topo(), ..Default::default() };
             self.pesan = t("Klik di 3D untuk titik. Enter / klik ganda = selesai · Backspace = hapus titik · Esc = batal.").into();
             return;
@@ -231,6 +232,15 @@ impl App {
             self.pesan = tr!("Batas trim: {} titik.", pts.len());
             self.man.poligon = Some(pts.iter().map(|p| [p[0], p[1]]).collect());
             self.dig = DigUi::default();
+            return;
+        }
+        if k == "glb" {
+            if pts.len() < 3 {
+                self.pesan = t("Poligon minimal 3 titik.").into();
+                return;
+            }
+            self.dig = DigUi::default();
+            self.kk_batas(t("poligon").into(), pts.iter().map(|p| [p[0], p[1]]).collect(), None);
             return;
         }
         if k == "trim" {
@@ -531,7 +541,7 @@ impl App {
         self.bt_overlay(&p, &ke);
         self.jl_overlay(&p, &ke);
         if let Some(k) = self.dig.aktif {
-            let zr = if k == "bts" || k == "jlr" || k == "hrl" || k == "zona" || k == "lnk" || k == "ter" || k == "trim" || k == "man" || k.starts_with("fr") || k.starts_with("pd") { None } else { zr };
+            let zr = if k == "bts" || k == "jlr" || k == "hrl" || k == "zona" || k == "lnk" || k == "ter" || k == "trim" || k == "man" || k == "glb" || k.starts_with("fr") || k.starts_with("pd") { None } else { zr };
             let mut q: Vec<[f64; 3]> = self.dig.pts.clone();
             if let Some(h) = self.dig.hover {
                 q.push(h);
@@ -539,7 +549,7 @@ impl App {
             let s: Vec<egui::Pos2> = q.iter().filter_map(|v| ke(v[0], v[1], zr.unwrap_or(v[2]) + 0.3)).collect();
             if s.len() > 1 {
                 let st = Stroke::new(2.0, Color32::from_rgb(0xe8, 0x59, 0x0c));
-                if (k == "poly" || k == "bts" || k == "zona" || k == "trim" || k == "man" || k == "frp" || k == "pdz") && s.len() > 2 {
+                if (k == "poly" || k == "bts" || k == "zona" || k == "trim" || k == "man" || k == "glb" || k == "frp" || k == "pdz") && s.len() > 2 {
                     p.add(egui::Shape::closed_line(s.clone(), st));
                 } else {
                     p.add(egui::Shape::line(s.clone(), st));

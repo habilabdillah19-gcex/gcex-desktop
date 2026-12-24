@@ -64,6 +64,11 @@ pub fn t_opsi(s: &str) -> Option<&'static str> {
     (b > 0).then(|| kamus().get(s).map(|v| v[b - 1])).flatten().filter(|v| !v.is_empty())
 }
 
+#[cfg(test)]
+pub fn ada(s: &str) -> bool {
+    kamus().get(s).is_some_and(|v| v.iter().all(|x| !x.is_empty()))
+}
+
 /// Isi `{}` berurutan dengan argumen (pasangan `tr!`).
 pub fn isi(tmpl: &str, args: &[String]) -> String {
     let mut o = String::with_capacity(tmpl.len() + 16);

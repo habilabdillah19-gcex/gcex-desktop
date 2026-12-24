@@ -14,6 +14,11 @@ pub struct SayUi {
     pub off: f64,
     /// 0 = tidak memilih; 1 = menunggu klik A di 3D; 2 = menunggu klik B
     pub pilih: u8,
+    /// titik di bawah klik kanan pada penampang: (jarak, RL)
+    kk: Option<[f64; 2]>,
+    /// minta PNG dari menu klik kanan
+    minta_png: bool,
+    minta_csv: bool,
     pub bm: bool,
     pub ukur: bool,
     /// titik ukur pada penampang: (jarak, RL)
@@ -242,10 +247,10 @@ impl App {
                     s.ukur = !s.ukur;
                     s.ms.clear();
                 }
-                if ui.button(t("CSV…")).clicked() {
+                if ui.button(t("CSV…")).clicked() || std::mem::take(&mut s.minta_csv) {
                     *csv = true;
                 }
-                if ui.button(t("PNG…")).clicked() {
+                if ui.button(t("PNG…")).clicked() || std::mem::take(&mut s.minta_png) {
                     let slot = std::sync::Arc::new(std::sync::Mutex::new(None));
                     let s2 = slot.clone();
                     let c2 = ui.ctx().clone();
@@ -547,6 +552,9 @@ impl App {
             }
             self.say.ms.push(inv(pt));
         }
+        if resp.secondary_clicked() {
+            self.say.kk = resp.interact_pointer_pos().map(inv);
+        }
         let ke3 = |q: [f64; 2]| [r.geo.a[0] + r.geo.ux * q[0], r.geo.a[1] + r.geo.uy * q[0], q[1]];
         for q in &self.say.ms {
             p.circle_filled(egui::pos2(x(q[0]), y(q[1])), 3.5, pri());
@@ -587,6 +595,7 @@ impl App {
         if self.say.peta {
             self.say_peta_kunci(&p, rect, r);
         }
+        let kk = self.say.kk.map(|q| (ke3(q), q[0]));
         Frame::new().inner_margin(Margin::symmetric(10, 4)).show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 let leg: Vec<(Color32, String, String)> = r
@@ -617,6 +626,52 @@ impl App {
                 ui.small(RichText::new(info).color(tx()));
             }
         });
+        // a90 kkSay: menu klik kanan di penampang
+        if let Some((q, d)) = kk {
+            resp.context_menu(|ui| self.kk_menu_sayatan(ui, q, d));
+        }
+    }
+
+    fn kk_menu_sayatan(&mut self, ui: &mut egui::Ui, q: [f64; 3], d: f64) {
+        ui.label(tebal(format!("E {}  N {}  RL {}  ·  {}", angka(q[0], 2), angka(q[1], 2), angka(q[2], 2), tr!("jarak {} m", angka(d, 1)))));
+        if ui.button(t("Salin koordinat")).clicked() {
+            self.kk_salin(ui.ctx(), q);
+            ui.close();
+        }
+        if ui.button(t("Tandai posisi ini di 3D")).clicked() {
+            self.kk.tanda = Some(q);
+            self.pesan = tr!("Posisi sayatan ditandai di 3D: E {} · N {} · RL {}", angka(q[0], 1), angka(q[1], 1), angka(q[2], 1));
+            ui.close();
+        }
+        if ui.button(t("Pusatkan 3D di posisi ini")).clicked() {
+            self.kk_pusat(q);
+            ui.close();
+        }
+        if ui.add_enabled(self.kk.tanda.is_some(), egui::Button::new(t("Hapus tanda di 3D"))).clicked() {
+            self.kk.tanda = None;
+            ui.close();
+        }
+        ui.separator();
+        if ui.selectable_label(self.say.ukur, t("Ukur di sayatan")).clicked() {
+            self.say.ukur = !self.say.ukur;
+            self.say.ms.clear();
+            ui.close();
+        }
+        if ui.button(t("Balik arah A ↔ B")).clicked() {
+            std::mem::swap(&mut self.say.a, &mut self.say.b);
+            self.say.off = -self.say.off;
+            self.say.ms.clear();
+            ui.close();
+        }
+        ui.separator();
+        if ui.button(t("Simpan PNG")).clicked() {
+            self.say.minta_png = true;
+            ui.close();
+        }
+        if ui.button(t("Unduh CSV")).clicked() {
+            self.say.minta_csv = true;
+            ui.close();
+        }
     }
 
     /// Peta kunci (a81): denah luas permukaan, garis A–B, panah utara, di pojok kanan atas penampang.

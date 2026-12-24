@@ -1728,3 +1728,117 @@ matikan	turn off	apagar	pareuman
 nyalakan	turn on	encender	hurungkeun
 Desain tidak memotong topografi aktif.	The design does not cut the active topography.	El diseño no corta la topografía activa.	Desain teu motong topografi aktif.
 gagal dihitung	calculation failed	cálculo fallido	gagal diitung
+Koordinat disalin (E, N, RL): {}	Coordinates copied (E, N, RL): {}	Coordenadas copiadas (E, N, RL): {}	Koordinat disalin (E, N, RL): {}
+Ukur: klik dua titik di 3D. Klik ketiga = mulai lagi · Esc = selesai.	Measure: click two points in 3D. Third click = start again · Esc = finish.	Medir: haga clic en dos puntos en 3D. Tercer clic = empezar de nuevo · Esc = terminar.	Ukur: klik dua titik di 3D. Klik katilu = mimitian deui · Esc = réngsé.
+Digit · {} titik	Digitizing · {} points	Digitalizando · {} puntos	Digit · {} titik
+Hapus titik terakhir	Delete last point	Borrar último punto	Pupus titik panungtung
+Batal memilih titik	Cancel point picking	Cancelar selección de punto	Bolay milih titik
+Hapus ukuran	Clear measurement	Borrar medición	Pupus ukuran
+Selesai mengukur	Finish measuring	Terminar medición	Réngsé ngukur
+Urungkan	Undo	Deshacer	Bolaykeun
+{} m · {} ha · {} titik	{} m · {} ha · {} points	{} m · {} ha · {} puntos	{} m · {} ha · {} titik
+Jadikan batas laporan (di dalam)	Use as report boundary (inside)	Usar como límite del informe (dentro)	Jadikeun wates laporan (di jero)
+Batas laporan: di LUAR string ini	Report boundary: OUTSIDE this string	Límite del informe: FUERA de esta string	Wates laporan: di LUAR string ieu
+Tambah ke batas laporan	Add to report boundary	Añadir al límite del informe	Tambahkeun kana wates laporan
+Salin info string	Copy string info	Copiar información de la string	Salin info string
+Disalin: {}	Copied: {}	Copiado: {}	Disalin: {}
+Ekspor string ini	Export this string	Exportar esta string	Ékspor string ieu
+Tersimpan: {}	Saved: {}	Guardado: {}	Kasimpen: {}
+Gagal menulis {}: {}	Failed to write {}: {}	Error al escribir {}: {}	Gagal nulis {}: {}
+Salin koordinat	Copy coordinates	Copiar coordenadas	Salin koordinat
+Pusatkan pandangan di sini	Centre view here	Centrar la vista aquí	Puseurkeun pandangan di dieu
+Sayatan lewat titik ini	Section through this point	Sección por este punto	Sayatan ngaliwatan titik ieu
+Barat – Timur	West – East	Oeste – Este	Kulon – Wétan
+Selatan – Utara	South – North	Sur – Norte	Kidul – Kalér
+Ukur dari sini	Measure from here	Medir desde aquí	Ukur ti dieu
+Ukur: klik titik kedua.	Measure: click the second point.	Medir: haga clic en el segundo punto.	Ukur: klik titik kadua.
+Sayat tampilan di RL {}	Slice view at RL {}	Cortar la vista en RL {}	Sayat tampilan di RL {}
+Tampilan disayat di RL {} — klik kanan → "Lepas sayatan tampilan" untuk mengembalikan.	View sliced at RL {} — right-click → "Remove view slice" to restore.	Vista cortada en RL {} — clic derecho → "Quitar corte de vista" para restaurar.	Tampilan disayat di RL {} — klik katuhu → "Leupaskeun sayatan tampilan" pikeun mulangkeun.
+Lepas sayatan tampilan (RL {})	Remove view slice (RL {})	Quitar corte de vista (RL {})	Leupaskeun sayatan tampilan (RL {})
+Batas laporan	Report boundary	Límite del informe	Wates laporan
+Digit poligon	Digitize polygon	Digitalizar polígono	Digit poligon
+Sisip titik	Insert point	Insertar punto	Selapkeun titik
+Snap	Snap	Ajustar	Snap
+Sembunyikan	Hide	Ocultar	Sumputkeun
+Tampilkan hanya ini	Show only this	Mostrar solo esto	Témbongkeun ieu wungkul
+Tampilkan semua	Show all	Mostrar todo	Témbongkeun kabéh
+Zoom ke data ini	Zoom to this data	Zoom a estos datos	Zoom ka data ieu
+Hapus dari project	Remove from project	Quitar del proyecto	Pupus tina project
+Pintasan keyboard & tetikus	Keyboard & mouse shortcuts	Atajos de teclado y ratón	Tarabasan keyboard & beurit
+Pintasan tidak aktif selama kursor berada di kotak isian.	Shortcuts are inactive while the cursor is in an input box.	Los atajos no funcionan mientras el cursor está en un campo de entrada.	Tarabasan teu aktip salila kursor aya dina kotak eusian.
+Tetikus di 3D	Mouse in 3D	Ratón en 3D	Beurit di 3D
+Seret kiri	Left drag	Arrastrar izquierdo	Sérét kénca
+Putar pandangan	Rotate view	Girar la vista	Puter pandangan
+Gulir	Scroll	Rueda	Gulung
+Perbesar / perkecil	Zoom in / out	Acercar / alejar	Gedéan / leutikan
+Seret kanan / tengah	Right / middle drag	Arrastrar derecho / central	Sérét katuhu / tengah
+Geser pandangan	Pan view	Desplazar la vista	Géser pandangan
+Klik kanan (tanpa seret)	Right-click (no drag)	Clic derecho (sin arrastrar)	Klik katuhu (tanpa sérét)
+Menu cepat sesuai yang diklik: string, titik, mode yang aktif	Quick menu for what you clicked: string, point, active mode	Menú rápido según lo pulsado: string, punto, modo activo	Ménu gancang nurutkeun nu diklik: string, titik, mode aktip
+Klik ganda	Double click	Doble clic	Klik ganda
+Selesai mendigit (poligon / garis)	Finish digitizing (polygon / line)	Terminar digitalización (polígono / línea)	Réngsé ngadigit (poligon / garis)
+Mendigit (bentuk awal, batas laporan, jadwal, trim)	Digitizing (starting shape, report boundary, schedule, trim)	Digitalización (forma inicial, límite del informe, programa, recorte)	Ngadigit (wangun awal, wates laporan, jadwal, trim)
+Kunci sudut dibalik sementara	Angle lock toggled temporarily	Bloqueo de ángulo invertido temporalmente	Konci sudut dibalikkeun samentara
+Bench demi bench	Bench by bench	Banco por banco	Bench per bench
+Terima bench ini & lanjut	Accept this bench & continue	Aceptar este banco y continuar	Tarima bench ieu & teruskeun
+Batalkan bench terakhir	Undo last bench	Deshacer el último banco	Bolaykeun bench panungtung
+Balik arah jalan	Reverse road direction	Invertir dirección de la rampa	Balikkeun arah jalan
+Klik titik switchback	Click switchback point	Clic en el punto de zigzag	Klik titik switchback
+Shift / Ctrl + klik	Shift / Ctrl + click	Mayús / Ctrl + clic	Shift / Ctrl + klik
+Tambah / lepas string dari pilihan	Add / remove string from selection	Añadir / quitar string de la selección	Tambah / leupaskeun string tina pilihan
+Hapus titik / ruas / string terpilih	Delete selected point / segment / string	Borrar punto / segmento / string seleccionado	Pupus titik / ruas / string kapilih
+Putus string di titik terpilih	Break string at selected point	Cortar string en el punto seleccionado	Pegatkeun string di titik kapilih
+Snap ke titik string terdekat	Snap to nearest string point	Ajustar al punto de string más cercano	Snap ka titik string pangdeukeutna
+Sambung ujung A ke ujung B	Join end A to end B	Unir extremo A con extremo B	Sambungkeun tungtung A ka tungtung B
+Lepas pilihan / hentikan alat	Clear selection / stop tool	Quitar selección / detener herramienta	Leupaskeun pilihan / eureunkeun alat
+Sayatan 2D	2D section	Sección 2D	Sayatan 2D
+Klik kanan	Right-click	Clic derecho	Klik katuhu
+Salin E / N / RL · tandai di 3D · ukur · PNG · CSV	Copy E / N / RL · mark in 3D · measure · PNG · CSV	Copiar E / N / RL · marcar en 3D · medir · PNG · CSV	Salin E / N / RL · tandaan di 3D · ukur · PNG · CSV
+Batal memilih garis sayatan	Cancel section line picking	Cancelar selección de la línea de sección	Bolay milih garis sayatan
+Lain-lain	Other	Otros	Séjén-séjénna
+Daftar pintasan ini	This shortcut list	Esta lista de atajos	Daptar tarabasan ieu
+Hentikan Ukur · hentikan Demo	Stop Measure · stop Demo	Detener Medir · detener Demo	Eureunkeun Ukur · eureunkeun Demo
+Klik kanan di Project tree	Right-click in Project tree	Clic derecho en Project tree	Klik katuhu di Project tree
+Tampilkan hanya ini · tampilkan semua · zoom · hapus	Show only this · show all · zoom · remove	Mostrar solo esto · mostrar todo · zoom · quitar	Témbongkeun ieu wungkul · témbongkeun kabéh · zoom · pupus
+Tutup & buang pit ini	Close & discard this pit	Cerrar y descartar este pit	Tutup & piceun pit ieu
+pit dan riwayat editnya keluar dari layar	the pit and its edit history leave the screen	el pit y su historial de edición salen de la pantalla	pit jeung riwayat éditna kaluar tina layar
+Buang pit yang sedang diedit beserta riwayat editnya? Simpan project dulu bila masih diperlukan.	Discard the pit being edited together with its edit history? Save the project first if you still need it.	¿Descartar el pit en edición junto con su historial? Guarde primero el proyecto si aún lo necesita.	Piceun pit nu keur diédit katut riwayat éditna? Simpen heula project upami masih diperlukeun.
+Pit yang diedit dibuang dari layar.	The edited pit was removed from the screen.	El pit editado se quitó de la pantalla.	Pit nu diédit dipiceun tina layar.
+Ukur di 3D	Measure in 3D	Medir en 3D	Ukur di 3D
+Buat pit dulu (▶ Buat pit): pit eksisting dan lantainya menjadi dasar pendalaman / pushback.	Build the pit first (▶ Build pit): the existing pit and its floor are the basis for deepening / pushback.	Cree primero el pit (▶ Crear pit): el pit existente y su piso son la base de la profundización / pushback.	Jieun heula pit (▶ Jieun pit): pit nu aya jeung lantaina jadi dadasar pangjeroan / pushback.
+Muat block model dulu (Impor → Block model).	Load a block model first (Import → Block model).	Cargue primero un modelo de bloques (Importar → Block model).	Muat heula block model (Impor → Block model).
+Atribut kadar "{}" tidak ada di block model.	Grade attribute "{}" is not in the block model.	El atributo de ley "{}" no está en el modelo de bloques.	Atribut kadar "{}" euweuh dina block model.
+galat internal saat optimasi pit shell	internal error during pit shell optimization	error interno durante la optimización del pit shell	galat internal waktu optimasi pit shell
+Optimasi pit shell: mencari lantai pushback (min-cut per kandidat)…	Pit shell optimization: searching pushback floors (min-cut per candidate)…	Optimización de pit shell: buscando pisos de pushback (min-cut por candidato)…	Optimasi pit shell: néangan lantai pushback (min-cut per kandidat)…
+Optimasi pit shell: {} kandidat lantai · {} blok · {} ms	Pit shell optimization: {} floor candidates · {} blocks · {} ms	Optimización de pit shell: {} pisos candidatos · {} bloques · {} ms	Optimasi pit shell: {} kandidat lantai · {} blok · {} ms
+Permukaan pit shell · nilai kolom (USD/m²)	Pit shell surface · column value (USD/m²)	Superficie del pit shell · valor de columna (USD/m²)	Beungeut pit shell · niléy kolom (USD/m²)
+−{} rugi	−{} loss	−{} pérdida	−{} rugi
++{} untung	+{} profit	+{} ganancia	+{} untung
+Crest shell bersarang	Nested shell crests	Crestas de shells anidados	Crest shell sarang
+Shell = batas ekonomi (min-cut), BUKAN desain: tanpa bench, berm, jalan. Wilayah lantai = tapak pit hasil Buat pit.	Shell = economic limit (min-cut), NOT a design: no benches, berms or roads. Floor area = footprint of the built pit.	Shell = límite económico (min-cut), NO un diseño: sin bancos, bermas ni rampas. Área de piso = huella del pit creado.	Shell = wates ékonomi (min-cut), LAIN desain: tanpa bench, berm, jalan. Wewengkon lantai = tapak pit hasil Jieun pit.
+{} kandidat lantai · {} node · voxel {} × {} × {} ({} m) · {} ms	{} floor candidates · {} nodes · voxels {} × {} × {} ({} m) · {} ms	{} pisos candidatos · {} nodos · vóxeles {} × {} × {} ({} m) · {} ms	{} kandidat lantai · {} node · voxel {} × {} × {} ({} m) · {} ms
+Shell bersarang (revenue factor) — nilai pada harga dasar {} USD/oz	Nested shells (revenue factor) — value at base price {} USD/oz	Shells anidados (revenue factor) — valor al precio base {} USD/oz	Shell sarang (revenue factor) — niléy dina harga dasar {} USD/oz
+⚠ Tidak ada shell pada rentang RF ini: tidak ada lantai yang untung dengan SR di bawah batas. Naikkan RF maksimum atau SR maksimum.	⚠ No shell in this RF range: no profitable floor with SR below the limit. Raise the maximum RF or maximum SR.	⚠ Sin shell en este rango de RF: ningún piso rentable con SR bajo el límite. Aumente el RF máximo o el SR máximo.	⚠ Euweuh shell dina rentang RF ieu: euweuh lantai nu untung kalayan SR sahandapeun wates. Naékkeun RF maksimum atawa SR maksimum.
+Ekspor shell (STR/DTM)	Export shell (STR/DTM)	Exportar shell (STR/DTM)	Ékspor shell (STR/DTM)
+Permukaan shell + outline crest & lantai untuk Surpac, dengan cek volume (< 1%).	Shell surface + crest & floor outlines for Surpac, with a volume check (< 1%).	Superficie del shell + contornos de cresta y piso para Surpac, con verificación de volumen (< 1%).	Beungeut shell + outline crest & lantai pikeun Surpac, kalayan cék volume (< 1%).
+Tampilkan shell di 3D	Show shell in 3D	Mostrar shell en 3D	Témbongkeun shell di 3D
+Folder ekspor shell	Shell export folder	Carpeta de exportación del shell	Folder ékspor shell
+{} {}: {} titik · {} segitiga · outline {} crest + {} lantai · selisih volume {}%	{} {}: {} points · {} triangles · outline {} crest + {} floor · volume difference {}%	{} {}: {} puntos · {} triángulos · contorno {} cresta + {} piso · diferencia de volumen {}%	{} {}: {} titik · {} juru tilu · outline {} crest + {} lantai · bédana volume {}%
+Nilai (jt USD, harga dasar)	Value (M USD, base price)	Valor (M USD, precio base)	Niléy (jt USD, harga dasar)
+Tonase (kt)	Tonnage (kt)	Tonelaje (kt)	Tonase (kt)
+RF {} · lantai RL {} · nilai {} jt USD · ore {} kt · waste {} kt · SR {}	RF {} · floor RL {} · value {} M USD · ore {} kt · waste {} kt · SR {}	RF {} · piso RL {} · valor {} M USD · mineral {} kt · estéril {} kt · SR {}	RF {} · lantai RL {} · niléy {} jt USD · ore {} kt · waste {} kt · SR {}
+Revenue factor (× harga) · klik batang untuk memilih shell	Revenue factor (× price) · click a bar to select a shell	Revenue factor (× precio) · haga clic en una barra para elegir un shell	Revenue factor (× harga) · klik batang pikeun milih shell
+Digit batas di 3D	Digitize boundary in 3D	Digitalizar límite en 3D	Digit wates di 3D
+Gambar poligon batas laporan di 3D. String pit / desain juga bisa dijadikan batas lewat klik kanan di 3D.	Draw the report boundary polygon in 3D. A pit / design string can also be used as boundary via right-click in 3D.	Dibuje el polígono límite del informe en 3D. Una string del pit / diseño también puede usarse como límite con clic derecho en 3D.	Gambar poligon wates laporan di 3D. String pit / desain ogé bisa dijadikeun wates ku klik katuhu di 3D.
+✕ hapus batas	✕ clear boundary	✕ borrar límite	✕ pupus wates
+Kamera tegak lurus bidang sayatan, model di depan bidang dipotong; klik lagi = kembali.	Camera perpendicular to the section plane, model in front of the plane is clipped; click again = back.	Cámara perpendicular al plano de sección, el modelo delante del plano se recorta; clic otra vez = volver.	Kaméra jejeg kana bidang sayatan, modél di hareupeun bidang dipotong; klik deui = balik.
+Gagal menyimpan PNG: {}	Failed to save PNG: {}	Error al guardar PNG: {}	Gagal nyimpen PNG: {}
+Tandai posisi ini di 3D	Mark this position in 3D	Marcar esta posición en 3D	Tandaan posisi ieu di 3D
+Posisi sayatan ditandai di 3D: E {} · N {} · RL {}	Section position marked in 3D: E {} · N {} · RL {}	Posición de la sección marcada en 3D: E {} · N {} · RL {}	Posisi sayatan ditandaan di 3D: E {} · N {} · RL {}
+Pusatkan 3D di posisi ini	Centre 3D on this position	Centrar 3D en esta posición	Puseurkeun 3D di posisi ieu
+Hapus tanda di 3D	Remove mark in 3D	Quitar marca en 3D	Pupus tanda di 3D
+Ukur di sayatan	Measure in section	Medir en la sección	Ukur dina sayatan
+Balik arah A ↔ B	Reverse A ↔ B	Invertir A ↔ B	Balikkeun arah A ↔ B
+Simpan PNG	Save PNG	Guardar PNG	Simpen PNG
+Unduh CSV	Download CSV	Descargar CSV	Undeur CSV
+poligon	polygon	polígono	poligon

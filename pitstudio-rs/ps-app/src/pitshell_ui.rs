@@ -38,6 +38,10 @@ pub struct PshUi {
     pub cara_push: bool,
     /// hasil Ekspor shell terakhir (teks ringkas, ok)
     pub ekspor: Option<(String, bool)>,
+    /// permukaan & garis shell disembunyikan dari 3D
+    pub sembunyi: bool,
+    /// skala warna nilai kolom yang sedang tampil (USD/m²)
+    sk: Option<f64>,
 }
 
 impl PshUi {
@@ -181,38 +185,104 @@ impl App {
         }
     }
 
-    /// Lantai shell terpilih sebagai kolom-kolom datar di 3D.
-    pub(super) fn mesh_shell(&self, mesh: &mut Mesh, o: &[f64; 3]) {
+    /// a100 `pshSurf`: permukaan pit shell terpilih berwarna nilai kolom (USD/m², merah – abu – biru)
+    pub(super) fn mesh_shell(&mut self, mesh: &mut Mesh, o: &[f64; 3]) {
+        self.psh.sk = None;
+        if self.psh.sembunyi {
+            return;
+        }
         let (Some(h), Some(i)) = (&self.psh.hasil, self.psh.pilih) else { return };
-        let b = self.psh.baris();
-        let Some((s, _)) = b.get(i) else { return };
-        let g = &h.g;
-        let z = psh::lantai_kolom(g, &s.cells);
-        let (mut x, mut y, mut zz, mut t) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        let (mut z0, mut z1) = (f64::MAX, f64::MIN);
-        for j in 0..g.ny {
-            for i in 0..g.nx {
-                let zc = z[j * g.nx + i];
-                if !zc.is_finite() {
-                    continue;
-                }
-                z0 = z0.min(zc);
-                z1 = z1.max(zc);
-                let n = x.len() as u32;
-                let (xa, ya) = (g.x0 + i as f64 * g.b, g.y0 + j as f64 * g.b);
-                for (dx, dy) in [(0.0, 0.0), (g.b, 0.0), (g.b, g.b), (0.0, g.b)] {
-                    x.push(xa + dx);
-                    y.push(ya + dy);
-                    zz.push(zc + 0.3);
-                }
-                t.extend_from_slice(&[n, n + 1, n + 2, n, n + 2, n + 3]);
+        let Some(s) = h.r.kand.iter().chain(h.r.shell.iter()).nth(i).filter(|s| !s.cells.is_empty()) else { return };
+        let q = psh::permukaan_nilai(&h.v, &h.g, &h.p, h.mk.as_deref(), &s.cells);
+        if q.idx.is_empty() {
+            return;
+        }
+        let pos: Vec<Vec3> = q.pos.iter().map(|p| Vec3::new((p[0] - o[0]) as f32, (p[1] - o[1]) as f32, (p[2] - o[2]) as f32)).collect();
+        let mut nrm = vec![Vec3::ZERO; pos.len()];
+        for w in q.idx.chunks_exact(3) {
+            let v = [w[0], w[1], w[2]].map(|i| i as usize);
+            let n = (pos[v[1]] - pos[v[0]]).cross(pos[v[2]] - pos[v[0]]);
+            for k in v {
+                nrm[k] += n;
             }
         }
-        if !t.is_empty() {
-            ps_core::tambah_segitiga(mesh, &x, &y, &zz, &t, o, &|z| {
-                let f = if z1 > z0 { ((z - z0) / (z1 - z0)) as f32 } else { 0.5 };
-                [0.95 - 0.35 * f, 0.55 + 0.2 * f, 0.2 + 0.6 * f]
+        for w in q.idx.chunks_exact(3) {
+            for k in [w[0], w[1], w[2]].map(|i| i as usize) {
+                mesh.pos.push(pos[k].to_array());
+                mesh.nrm.push(nrm[k].normalize_or(Vec3::Z).to_array());
+                mesh.col.push(q.col[k].map(|c| c as f32));
+            }
+            mesh.tri_blok.push(ps_core::PERMUKAAN);
+        }
+        self.psh.sk = Some(q.sk);
+    }
+
+    fn shell_rf(&self) -> Vec<(&psh::ShellOut, [u8; 3])> {
+        let Some(h) = self.psh.hasil.as_ref().filter(|_| !self.psh.sembunyi) else { return Vec::new() };
+        let l: Vec<&psh::ShellOut> = h.r.shell.iter().filter(|s| !s.kosong && !s.cells.is_empty()).collect();
+        let n = l.len();
+        l.into_iter().enumerate().map(|(i, s)| (s, psh::warna_rf(if n > 1 { i as f64 / (n - 1) as f64 } else { 1.0 }))).collect()
+    }
+
+    /// a100 `pshGarisRf`: garis crest tiap shell bersarang di atas topografi, oranye muda (RF kecil) → tua
+    pub(super) fn garis_shell(&self, v: &mut Vec<f32>, o: [f64; 3]) {
+        let Some(h) = &self.psh.hasil else { return };
+        let g = &h.g;
+        for (s, c) in self.shell_rf() {
+            let mut m = vec![false; g.nx * g.ny];
+            for q in &s.cells {
+                m[q % (g.nx * g.ny)] = true;
+            }
+            let c = c.map(|x| f32::from(x) / 255.0);
+            for l in ps_core::shell_ekspor::kontur(&m, g) {
+                let z = |p: &[f64; 2]| {
+                    let t = self.pf.hasil.as_ref().map_or(f64::NAN, |f| f.topo_z(p[0], p[1]));
+                    (if t.is_finite() { t } else { g.zb + g.nz as f64 * g.b }) + 0.6
+                };
+                for q in l.windows(2).flatten() {
+                    v.extend_from_slice(&[(q[0] - o[0]) as f32, (q[1] - o[1]) as f32, (z(q) - o[2]) as f32]);
+                    v.extend_from_slice(&c);
+                }
+            }
+        }
+    }
+
+    pub(super) fn shell_legenda_ada(&self) -> bool {
+        self.psh.sk.is_some() || !self.shell_rf().is_empty()
+    }
+
+    /// `pshLegHtml`
+    pub(super) fn shell_legenda(&self, ui: &mut egui::Ui) {
+        if let Some(sk) = self.psh.sk {
+            ui.small(RichText::new(t("Permukaan pit shell · nilai kolom (USD/m²)")).strong());
+            let (r, _) = ui.allocate_exact_size(Vec2::new(190.0, 9.0), egui::Sense::hover());
+            let (a, b, c) = (Color32::from_rgb(0xec, 0x46, 0x47), Color32::from_rgb(0xef, 0xef, 0xef), Color32::from_rgb(0x25, 0x7d, 0xe0));
+            let mut m = egui::Mesh::default();
+            for (x, w) in [(r.left(), a), (r.center().x, b), (r.right(), c)] {
+                m.colored_vertex(egui::pos2(x, r.top()), w);
+                m.colored_vertex(egui::pos2(x, r.bottom()), w);
+            }
+            for k in [0, 2] {
+                m.add_triangle(k, k + 1, k + 2);
+                m.add_triangle(k + 1, k + 3, k + 2);
+            }
+            ui.painter().add(egui::Shape::mesh(m));
+            ui.horizontal(|ui| {
+                ui.set_width(190.0);
+                ui.small(tr!("−{} rugi", angka(sk, 0)));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.small(tr!("+{} untung", angka(sk, 0))));
             });
+        }
+        let rf = self.shell_rf();
+        if !rf.is_empty() {
+            ui.small(RichText::new(t("Crest shell bersarang")).strong());
+            for (s, c) in rf {
+                ui.horizontal(|ui| {
+                    let (r, _) = ui.allocate_exact_size(Vec2::new(18.0, 11.0), egui::Sense::hover());
+                    ui.painter().line_segment([r.left_center(), r.right_center()], Stroke::new(3.0, Color32::from_rgb(c[0], c[1], c[2])));
+                    ui.small(format!("RF {}", angka(s.rf, 2)));
+                });
+            }
         }
     }
 
@@ -226,6 +296,7 @@ impl App {
         let mut pilih_baru: Option<usize> = None;
         let mut jadikan = false;
         let mut ekspor = false;
+        let mut ubah_lihat = false;
         let pos = if self.rect_3d == egui::Rect::NOTHING { egui::pos2(300.0, 120.0) } else { self.rect_3d.right_top() + Vec2::new(-560.0, 72.0) };
         egui::Window::new(t("Optimasi pit shell"))
             .id(egui::Id::unique("pitshell"))
@@ -372,6 +443,11 @@ impl App {
                             if ui.add_enabled(ada, egui::Button::new(t("Ekspor shell (STR/DTM)"))).on_hover_text(t("Permukaan shell + outline crest & lantai untuk Surpac, dengan cek volume (< 1%).")).clicked() {
                                 ekspor = true;
                             }
+                            let mut lihat = !s.sembunyi;
+                            if ui.checkbox(&mut lihat, t("Tampilkan shell di 3D")).changed() {
+                                s.sembunyi = !lihat;
+                                ubah_lihat = true;
+                            }
                         });
                         if let Some((m, ok)) = &s.ekspor {
                             let c = if *ok { Color32::from_rgb(0x2b, 0x8a, 0x3e) } else { Color32::from_rgb(0xb3, 0x5c, 0x00) };
@@ -384,6 +460,7 @@ impl App {
             self.psh.pilih = Some(i);
             self.kotor = true;
         }
+        self.kotor |= ubah_lihat;
         if jadikan {
             self.jadikan_desain_shell();
         }
