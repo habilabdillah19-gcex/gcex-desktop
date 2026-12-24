@@ -163,6 +163,8 @@ impl App {
                     "sp" => self.simpul_spasial(s),
                     "ref" => self.simpul_rujukan(s),
                     "wf" => self.simpul_wireframe(s),
+                    "fl" => self.simpul_flitch(s),
+                    "dig" => self.simpul_dig(s),
                     "set" => s.anak(vec![Simpul::baru("set.o", "Overlay"), Simpul::baru("set.v", "Tampilan & performa")]),
                     _ => s,
                 }

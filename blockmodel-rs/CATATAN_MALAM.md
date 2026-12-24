@@ -20,3 +20,17 @@ Permintaan: lanjutkan tahap 3 sampai selesai tanpa konfirmasi, catat selama peke
 - Keputusan saya: acuan koordinat project dihitung ulang saat topografi / pit dihapus atau diganti, kecuali sudah ada string digitasi.
   Biaya bila salah: string bisa tampak bergeser; karena itu dikecualikan.
 - Dua bug kecil HTML ditiru: CSV survey dengan dua kolom senama, dan DTM biner berekaman 29 bita (rincian di MIGRASI.md).
+
+### Tahap 4 — flitch dan dig block: selesai
+- Flitch aktif, komposit flitch, dig block otomatis, digitasi manual yang menempel ke sudut blok, edit bentuk, garis ganda / flag,
+  tujuan, preset, pemeriksaan, dan ekspor STR teks / STR biner / DXF / CSV / .ssi sudah ada. Batas poligon, tonase, kadar, dan isi berkas
+  ekspornya dicocokkan dengan HTML pada data buatan; hasilnya sama.
+- `gcex_proyek.db` sekarang terisi tabel dig block setiap project tersimpan ke folder, lengkap dengan riwayatnya.
+- **Perlu keputusan Anda (semuanya ditiru dari HTML dulu):**
+  1. Kolom metal: CSV satu flitch memakai ton total, CSV semua flitch memakai ton berkadar. Angkanya berbeda bila ada blok tanpa kadar.
+     Saran saya: pakai ton berkadar di keduanya.
+  2. Model terotasi: tonase dig block dan dig block otomatis menganggap blok sejajar utara, jadi angkanya bisa salah untuk model berotasi (menurut kode; selisihnya belum saya ukur).
+     Saran saya: perbaiki di native.
+  3. Dig block otomatis yang berlubang dilaporkan "garis saling memotong" oleh pemeriksaan. Saran saya: dikecualikan.
+- Keputusan saya: bila `gcex_proyek.db` di folder rusak, native memberi tahu dan tidak menimpanya (HTML menimpa, riwayat lama hilang).
+  Biaya bila salah: database berhenti diperbarui sampai berkas rusaknya Anda pindahkan; project tetap tersimpan.

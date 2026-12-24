@@ -135,7 +135,7 @@ impl Garis {
     }
     /// titik berurutan yang berimpit dibuang
     pub fn rapikan(&mut self) {
-        let sama = |a: &[f64; 3], b: &[f64; 3]| crate::tin::js_hypot(a[0] - b[0], a[1] - b[1]) <= 1e-6;
+        let sama = |a: &[f64; 3], b: &[f64; 3]| (0..3).all(|k| (a[k] - b[k]).abs() <= 1e-6);
         self.titik.dedup_by(|b, a| sama(a, b));
         if self.tutup && self.titik.len() > 2 && sama(&self.titik[0], &self.titik[self.titik.len() - 1]) {
             self.titik.pop();
@@ -166,5 +166,92 @@ pub fn samakan_elevasi(l: &mut [Garis]) {
         if let Some(z) = s.induk.as_ref().and_then(|i| z.get(i)) {
             s.titik.iter_mut().filter(|q| (q[2] - z).abs() >= 1e-6).for_each(|q| q[2] = *z);
         }
+    }
+}
+
+/// String yang dibuat penampil 3D Qt, ditulis penampil itu di folder proyek.
+pub const BERKAS_QT: &str = "gcex_dig_qt.json";
+pub struct Qt {
+    dg: Vec<Value>,
+    off: P2,
+    /// waktu simpan menurut penampil
+    pub pada: String,
+}
+/// Hasil penggabungan string penampil Qt.
+#[derive(Debug, PartialEq)]
+pub struct GabungQt {
+    pub tambah: usize,
+    pub lewat: usize,
+    pub geser: P2,
+}
+pub fn baca_qt(t: &str) -> Result<Qt, String> {
+    let i = crate::kemas::buka(t).map_err(|e| format!("{BERKAS_QT} tidak bisa dibaca ({e}). File itu tidak diubah."))?;
+    let dg = i.body["dg"].as_array().filter(|d| !d.is_empty()).ok_or(format!("{BERKAS_QT} ada, tetapi belum memuat string."))?.clone();
+    let n = |k: &str| angka(i.body.get(k)).unwrap_or(0.0);
+    Ok(Qt { dg, off: [n("offX"), n("offY")], pada: json::teks(&i.meta, "savedAt").into() })
+}
+/// Menambah, tidak mengganti. Titik digeser bila acuan koordinat project sudah berbeda dari saat file Qt ditulis.
+pub fn gabung_qt(l: &mut Vec<Garis>, q: &Qt, off: P2, palet: &[&str], id: &mut dyn FnMut() -> String) -> GabungQt {
+    let geser = [q.off[0] - off[0], q.off[1] - off[1]];
+    let mut maks = l.iter().map(|g| g.no).max().unwrap_or(0).max(0);
+    let mut h = GabungQt { tambah: 0, lewat: 0, geser };
+    for d in &q.dg {
+        let Some(mut g) = Garis::dari(d).filter(|g| g.titik.len() > 1) else {
+            h.lewat += 1;
+            continue;
+        };
+        g.titik.iter_mut().for_each(|p| (p[0], p[1]) = (p[0] + geser[0], p[1] + geser[1]));
+        if l.iter().any(|s| s.titik == g.titik) {
+            h.lewat += 1;
+            continue;
+        }
+        let no = angka(d.get("no")).map_or(0, |n| n as i64);
+        let no = if no == 0 || l.iter().any(|s| s.no == no) { maks + 1 } else { no };
+        maks = maks.max(no);
+        let warna = if json::teks(d, "col").is_empty() { palet[l.len() % palet.len()].into() } else { g.warna };
+        let pos = g.titik[0][2];
+        let mut s = Garis::baru(no, g.ket, g.tutup, g.titik, warna, id(), json!({"m": "H", "pos": js::nilai(pos)}));
+        s.tampil = g.tampil;
+        s.lain.insert("dariQt".into(), json!(true));
+        l.push(s);
+        h.tambah += 1;
+    }
+    h
+}
+impl GabungQt {
+    pub fn teks(&self, q: &Qt) -> String {
+        if self.tambah == 0 {
+            return format!("Semua {} string dari penampil Qt sudah ada di daftar.", q.dg.len());
+        }
+        let mut t = format!("{} string dari penampil 3D Qt ditambahkan (dari {} di file{}).", self.tambah, q.dg.len(), if self.lewat > 0 { format!(", {} dilewati karena sudah ada atau terlalu pendek", self.lewat) } else { String::new() });
+        if self.geser != [0.0; 2] {
+            t += &format!(" Koordinat digeser {} / {} m karena acuan koordinat proyek berbeda dari saat file Qt ditulis.", js::to_fixed(self.geser[0], 0), js::to_fixed(self.geser[1], 0));
+        }
+        if !q.pada.is_empty() {
+            t += &format!(" File Qt disimpan {}.", crate::waktu::tampil_iso(&q.pada));
+        }
+        t
+    }
+}
+
+#[cfg(test)]
+mod uji {
+    use super::*;
+
+    #[test]
+    fn string_qt_menambah_dan_menggeser() {
+        let s = |no: i64, x: f64| json!({"no": no, "d": "HG", "closed": true, "pts": [[x, 0.0, 100.0], [x + 10.0, 0.0, 100.0], [x, 10.0, 100.0]]});
+        let badan = json!({"offX": 1000.0, "offY": 2000.0, "dg": [s(1, 0.0), s(7, 50.0), {"no": 9, "pts": [[0.0, 0.0, 0.0]]}]}).to_string();
+        let q = baca_qt(&crate::kemas::kemas(json!({"savedAt": ""}), &badan)).unwrap();
+        let mut n = 0;
+        let mut id = || { n += 1; format!("q{n}") };
+        let mut l = dari_json(Some(&json!([s(1, 500.0)])));
+        let h = gabung_qt(&mut l, &q, [900.0, 2000.0], &["#111111"], &mut id);
+        assert_eq!(h, GabungQt { tambah: 2, lewat: 1, geser: [100.0, 0.0] });
+        assert_eq!(l.iter().map(|g| (g.no, g.titik[0][0])).collect::<Vec<_>>(), [(1, 500.0), (2, 100.0), (7, 150.0)]);
+        assert!(l[1].datar() && l[1].warna == "#111111" && l[1].ke()["dariQt"] == true);
+        // kedua kali: sudah ada semua
+        assert_eq!(gabung_qt(&mut l, &q, [900.0, 2000.0], &["#111111"], &mut id).tambah, 0);
+        assert!(baca_qt("bukan json").is_err());
     }
 }

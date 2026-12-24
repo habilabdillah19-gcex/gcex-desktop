@@ -491,7 +491,7 @@ impl App {
                     a.sp.ruj.tali[i].tampak = on;
                     a.rujukan_berubah();
                 })
-                .menu(vec![butir("Hapus", move |a| a.tanya_hapus_rujukan(Jenis::Tali, i))])
+                .menu(vec![butir("Salin ke Dig Block", move |a| a.tali_ke_dig(i)), Menu::Garis, butir("Hapus", move |a| a.tanya_hapus_rujukan(Jenis::Tali, i))])
         }));
         let tambah = || vec![butir("Permukaan pit / topografi (DTM)…", |a| a.pilih_model(true)), butir("Titik survey (CSV)…", |a| a.pilih_titik()), butir("String (.str / .dxf)…", |a| a.pilih_tali())];
         let n = anak.len();
@@ -652,6 +652,7 @@ impl App {
         self.ui_daftar_muka(ui, false);
     }
     pub fn ui_rujukan(&mut self, ui: &mut egui::Ui) {
+        let mut ke_dig = None;
         let mut aksi = 0;
         ui.horizontal_wrapped(|ui| {
             for (i, (t, h)) in [("Permukaan (DTM)…", "Surpac .dtm bersama .str-nya, DXF, .msh, .obj"), ("Titik survey…", "CSV / TXT berkolom X, Y, Z"), ("String…", "STR atau DXF")].into_iter().enumerate() {
@@ -712,6 +713,9 @@ impl App {
                     if ui.small_button("✕").on_hover_text("Hapus dari proyek").clicked() {
                         hapus = Some((Jenis::Tali, i));
                     }
+                    if ui.small_button("→ Dig").on_hover_text("Salin ke daftar string Dig Block; yang tertutup dan berada di flitch aktif menjadi dig block").clicked() {
+                        ke_dig = Some(i);
+                    }
                     ui.add(egui::Label::new(format!("{} · {} string", pangkal(&t.nama), js::ribuan(t.g.len()))).truncate()).on_hover_text(format!("{} titik", js::ribuan(t.n_titik())));
                 });
             });
@@ -721,6 +725,9 @@ impl App {
         }
         if let Some((j, i)) = hapus {
             self.tanya_hapus_rujukan(j, i);
+        }
+        if let Some(i) = ke_dig {
+            self.tali_ke_dig(i);
         }
         match aksi {
             1 => self.pilih_model(true),

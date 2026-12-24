@@ -1,5 +1,6 @@
 //! GC-Ex Block Model native: jendela, bilah menu, Project Tree, Properti. Hitungan berada di `bm-core`.
 #![cfg_attr(windows, windows_subsystem = "windows")]
+mod dig;
 mod gerbang;
 mod impor;
 mod kamera;
@@ -13,6 +14,7 @@ mod tampil;
 mod tema;
 mod titipan;
 mod ui_blok;
+mod ui_dig;
 mod ui_proyek;
 mod ui_spasial;
 #[cfg(test)]
@@ -47,6 +49,7 @@ struct Kabar {
 pub struct App {
     pub pilih: String,
     pub sp: lapis::Spasial,
+    pub dig: dig::Dig,
     gelap: bool,
     layar_penuh: bool,
     pub gerbang: Gerbang,
@@ -119,6 +122,7 @@ impl App {
             impor: None,
             pilih: pohon::AKAR[0].0.into(),
             sp: Default::default(),
+            dig: Default::default(),
             gelap,
             layar_penuh: false,
             gerbang: Gerbang::Buka,
@@ -239,6 +243,8 @@ impl App {
                     "sp" | "set" => self.ui_overlay(ui),
                     "ref" => self.ui_rujukan(ui),
                     "wf" => self.ui_wireframe(ui),
+                    "fl" => self.ui_flitch(ui),
+                    "dig" => self.ui_dig(ui),
                     x => drop(ui.label(format!("Belum dipindahkan (tahap {}).", pohon::tahap(x)))),
                 }
             });

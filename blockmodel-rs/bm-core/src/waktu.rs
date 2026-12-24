@@ -19,6 +19,10 @@ pub fn cap(ms: i64) -> String {
 pub fn tanggal(ms: i64) -> String {
     lokal(ms).format("%Y-%m-%d").to_string()
 }
+/// `strftime("%Y-%m-%d %H:%M:%S")`, waktu di gcex_proyek.db
+pub fn db(ms: i64) -> String {
+    lokal(ms).format("%Y-%m-%d %H:%M:%S").to_string()
+}
 /// Untuk dibaca pengguna: 24/12/2026 11.05.09
 pub fn tampil(ms: i64) -> String {
     lokal(ms).format("%d/%m/%Y %H.%M.%S").to_string()

@@ -570,6 +570,22 @@ impl App {
                         }
                     });
                 }
+                Dialog::Pilih(j, t, l) => {
+                    judul(ui, j);
+                    ui.label(&*t);
+                    ui.horizontal_wrapped(|ui| {
+                        for (i, (n, _)) in l.iter().enumerate() {
+                            if if i == 0 { utama(ui, n) } else { batal(ui, n) } {
+                                lalu!(move |a, d| if let Dialog::Pilih(.., mut l) = d {
+                                    (l.swap_remove(i).1)(a)
+                                });
+                            }
+                        }
+                        if batal(ui, "Batal") {
+                            lalu!(|_, _| {});
+                        }
+                    });
+                }
                 Dialog::HapusBlok => {
                     let n = self.v.model().map(|m| m.nama.clone()).or(self.proyek.as_ref().and_then(|p| p.work["bxName"].as_str().map(Into::into))).unwrap_or_default();
                     judul(ui, "Hapus block model?");

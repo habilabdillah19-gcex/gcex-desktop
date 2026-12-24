@@ -252,6 +252,13 @@ impl Atur {
     pub fn satuan(&self) -> SatuanPengguna {
         self.lain.get("rptU").and_then(Value::as_object).into_iter().flatten().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.into()))).collect()
     }
+    pub fn setel_satuan(&mut self, a: &str, s: &str) {
+        let o = self.lain.entry("rptU").or_insert_with(|| serde_json::json!({}));
+        if !o.is_object() {
+            *o = serde_json::json!({});
+        }
+        o[a] = s.into();
+    }
     /// `elSel`: elemen laporan tercentang; milik model lain tanpa satu pun kolom yang cocok kembali ke bawaan
     pub fn centang(&self, m: &Model) -> Vec<String> {
         let ada = self.lain.get("rptEl").and_then(Value::as_array).map(|l| l.iter().filter_map(|a| a.as_str().map(Into::into)).collect::<Vec<String>>());

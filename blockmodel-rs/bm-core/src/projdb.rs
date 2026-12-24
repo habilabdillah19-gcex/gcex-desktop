@@ -134,6 +134,40 @@ fn kutip(l: &[String]) -> String {
     l.iter().map(|x| format!("\"{x}\"")).collect::<Vec<_>>().join(", ")
 }
 
+/// Baris tabel `digblock`: satu baris per dig block di semua flitch. `l` = daftar string yang ditunjuk `Butir`.
+pub fn tabel_digblock(l: &[crate::strdb::Garis], semua: &[([f64; 2], Vec<crate::tonase::Butir>)], off: [f64; 2]) -> Tabel {
+    let r3 = |v: f64| if v.is_finite() { js::nilai((v * 1000.0 + 0.5).floor() / 1000.0) } else { Value::Null };
+    let mut baris = vec![];
+    for (b, isi) in semua {
+        for q in isi {
+            let g = &l[q.i];
+            let (ton, kadar, flag) = q.ton.as_ref().map_or((0.0, f64::NAN, String::new()), |t| (t.ton, t.kadar, t.flag.join("; ")));
+            let xy: Vec<Value> = g.titik.iter().map(|t| json!([r3(t[0] + off[0]), r3(t[1] + off[1])])).collect();
+            baris.push(vec![json!(g.id), js::nilai(b[0]), js::nilai(b[1]), json!(q.nama), json!(g.ket), json!(q.tujuan), r3(q.luas), r3(ton), r3(kadar), json!(flag), Value::Array(xy)]);
+        }
+    }
+    let kolom = ["id", "rl_atas", "rl_bawah", "nama", "material", "tujuan", "luas_m2", "ton", "kadar", "flag", "titik_xy"];
+    Tabel { nama: "digblock".into(), kunci: vec!["id".into()], kolom: kolom.map(String::from).into(), baris, penuh: true }
+}
+
+/// `asmined` tanpa baris dan tanpa menghapus yang sudah ada: view `rekap_flitch` membutuhkan tabelnya.
+pub fn tabel_asmined_kosong() -> Tabel {
+    let kolom = ["id", "rl_atas", "rl_bawah", "kode", "nama", "aktif", "dihitung", "bcm", "ton", "kadar", "titik_xy"];
+    Tabel { nama: "asmined".into(), kunci: vec!["id".into()], kolom: kolom.map(String::from).into(), baris: vec![], penuh: false }
+}
+
+/// Seluruh langkah `PDB.sync`: berkas di folder `dir` dipakai sebagai dasar, diperbarui di salinan kerja, lalu ditulis kembali.
+pub fn ke_folder(akar: &Path, dir: &Path, kunci: &str, pengguna: &str, versi: &str, tabel: &[Tabel]) -> Result<(), String> {
+    let (p, d) = (lokasi(&akar.join("projdb"), kunci), dir.join(NAMA));
+    match fs::read(&d) {
+        Ok(b) => muat(&p, &b)?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(format!("{NAMA} tidak terbaca: {e}")),
+    }
+    sinkron(&p, kunci, "bm", pengguna, versi, &crate::waktu::db(crate::waktu::sekarang()), tabel)?;
+    crate::folder::tulis_aman(&d, &fs::read(&p).map_err(|e| e.to_string())?)
+}
+
 /// Perbarui tabel dan catat riwayat. `waktu` = "YYYY-MM-DD HH:MM:SS". Hasil: ringkasan per tabel.
 pub fn sinkron(p: &Path, kunci: &str, app: &str, pengguna: &str, versi: &str, waktu: &str, tabel: &[Tabel]) -> Result<Value, String> {
     let mut c = sambung(p)?;

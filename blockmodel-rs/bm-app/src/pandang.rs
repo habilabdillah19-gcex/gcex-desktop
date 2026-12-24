@@ -120,7 +120,9 @@ impl App {
         self.perbarui_pilihan();
         self.perbarui_lapis();
         self.perbarui_potongan();
-        if self.menghitung() || self.sp.menghitung() {
+        self.perbarui_dig();
+        self.perbarui_garis_dig();
+        if self.menghitung() || self.sp.menghitung() || self.dig.menghitung() {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
         }
         egui::CentralPanel::default().frame(egui::Frame::new().fill(tema::latar_3d())).show(ui, |ui| {
@@ -184,10 +186,12 @@ impl App {
         }
     }
     fn alat_ukur(&mut self) {
+        self.lepas_dig();
         self.v.pesan_alat.clear();
         self.v.alat = if matches!(self.v.alat, Alat::Ukur(_)) { Alat::Tidak } else { Alat::Ukur(Ukur { d3: !self.v.dua_d, p: vec![] }) };
     }
     fn alat_garis(&mut self) {
+        self.lepas_dig();
         self.v.pesan_alat.clear();
         if matches!(self.v.alat, Alat::Garis(_)) {
             self.v.alat = Alat::Tidak;
@@ -340,6 +344,26 @@ impl App {
             return;
         }
         let tekan = |k| ctx.input_mut(|i| i.consume_key(Modifiers::NONE, k));
+        if self.dig.digit.is_some() {
+            if tekan(Key::Enter) {
+                self.digit_selesai(self.dig.digit.as_ref().is_some_and(|d| d.db));
+            } else if tekan(Key::Backspace) {
+                self.digit_undo();
+            } else if tekan(Key::Escape) {
+                self.dig.digit = None;
+            }
+        } else if self.dig.edit.is_some() {
+            if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Z)) {
+                self.edit_undo();
+            } else if tekan(Key::Enter) || tekan(Key::Escape) {
+                self.edit_selesai();
+            }
+        } else if !self.dig.pilih.is_empty() && tekan(Key::Delete) {
+            self.tanya_hapus_terpilih();
+        } else if self.dig.popup.is_some() && tekan(Key::Escape) {
+            self.dig.popup = None;
+            self.dig.sorot.clear();
+        }
         if tekan(Key::PageUp) {
             self.geser_sayatan(1.0);
         }
@@ -388,9 +412,11 @@ impl App {
         let p = ui.painter_at(l);
         if self.v.dua_d { self.lukis_2d(&p, l) } else { self.lukis_3d(&p, l) }
         self.lukis_alat(ui, &p, &r);
+        self.lukis_dig(ui, &p, &r);
         self.ui_legenda(ui, l);
         self.lukis_skala(&p, l);
         self.ui_ukur(ui, l);
+        self.ui_dig_layar(ui, l);
         self.ui_kosong(ui, l);
         self.ambil_png(ui.ctx());
     }
@@ -407,6 +433,7 @@ impl App {
                 let p = ui.input(|i| i.pointer.press_origin());
                 self.v.alat = Alat::Garis(p);
             }
+        } else if self.v.dua_d && r.dragged_by(egui::PointerButton::Primary) && self.tarik_dig(ui, r) {
         } else if self.v.dua_d {
             if kiri || geser {
                 self.v.p2.geser(d, zx);
@@ -424,7 +451,11 @@ impl App {
                 if self.v.dua_d { self.v.p2.dekat(f, k.unwrap_or(l.center()), l, zx) } else { self.v.kam.dekat(f, k, l, zx) }
             }
         }
-        if r.double_clicked() && self.v.alat == Alat::Tidak {
+        if r.drag_stopped_by(egui::PointerButton::Primary) {
+            self.edit_lepas();
+            self.kotak_selesai();
+        }
+        if r.double_clicked() && self.v.alat == Alat::Tidak && self.dig.digit.is_none() && self.dig.edit.is_none() {
             self.v.paskan[self.v.dua_d as usize] = true;
         }
         if menggaris && r.drag_stopped_by(egui::PointerButton::Primary) {
@@ -434,9 +465,13 @@ impl App {
         } else if r.clicked()
             && let Some(p) = r.interact_pointer_pos()
         {
-            self.klik(p);
+            let m = ui.input(|i| i.modifiers);
+            if !(self.v.dua_d && self.klik_dig(p, m.command, m.shift || m.alt)) {
+                self.klik(p);
+            }
         }
         if r.secondary_clicked() {
+            self.digit_undo();
             self.hapus_titik();
         }
     }
@@ -527,7 +562,11 @@ impl App {
     // ---------- gambar ----------
     fn kirim(&self, p: &egui::Painter, l: Rect, mvp: DMat4, garis: Vec<([P3; 2], Color32)>, isi: Vec<([P3; 3], Color32)>) {
         let kosong = std::sync::Arc::default();
-        let (kotak, versi, asal) = self.v.hasil.as_ref().filter(|_| self.v.tampak).map_or((kosong, 0, [0.0; 3]), |h| (h.kotak.clone(), h.versi, h.asal));
+        let komposit = self.komposit_2d().filter(|_| self.v.tampak);
+        let (kotak, versi, asal) = match komposit {
+            Some(f) => f.gambar.as_ref().map(|g| (g.0.clone(), f.versi, g.1)).unwrap(),
+            None => self.v.hasil.as_ref().filter(|_| self.v.tampak).map_or((kosong, 0, [0.0; 3]), |h| (h.kotak.clone(), h.versi, h.asal)),
+        };
         let t = |q: P3, w: Color32| Titik { pos: std::array::from_fn(|k| (q[k] - asal[k]) as f32), warna: w.to_srgba_unmultiplied() };
         let s = self.v.model().and_then(|m| m.rot.as_ref()).map_or([1.0, 0.0, 0.0, 1.0], |r| [r.ex[0], r.ex[1], r.ey[0], r.ey[1]].map(|v| v as f32));
         let geser = |a: P3| (mvp * DMat4::from_translation(DVec3::from(a))).as_mat4();
@@ -541,10 +580,10 @@ impl App {
                 cahaya: !self.v.dua_d,
                 dua_d: self.v.dua_d,
                 layar: [l.width(), l.height()],
-                op: self.v.atur.op as f32,
+                op: if komposit.is_some() { self.v.atur.op.max(0.35) } else { self.v.atur.op } as f32,
                 kotak,
                 versi,
-                ruas: ruas.chain(self.sp.potongan.gpu(asal)).collect(),
+                ruas: ruas.chain(self.sp.potongan.gpu(asal)).chain(self.ruas_dig(asal)).collect(),
                 lapis: self.muka_tampil().into_iter().map(|m| Lapis { versi: m.versi, mvp: geser(if self.v.dua_d { [m.isi.asal[0], m.isi.asal[1], self.v.say.pos] } else { m.isi.asal }), isi: m.isi, op: m.op, latar: self.v.dua_d }).collect(),
                 segitiga: isi.into_iter().flat_map(|(g, w)| g.map(|q| t(q, w))).collect(),
             },
@@ -666,7 +705,7 @@ impl App {
         let [sx, sy] = g.sumbu();
         tulis(p, l.center_bottom() - vec2(0.0, 3.0), Align2::CENTER_BOTTOM, sx, tema::tx());
         tulis(p, l.left_top() + vec2(4.0, 4.0), Align2::LEFT_TOP, sy, tema::tx());
-        p.text(l.center_top() + vec2(0.0, 6.0), Align2::CENTER_TOP, format!("{} · tebal {} m", v.say.label(&v.area), js::angka(v.say.tebal)), FontId::proportional(13.0), tema::tx());
+        p.text(l.center_top() + vec2(0.0, 6.0), Align2::CENTER_TOP, self.label_flitch().map_or_else(|| format!("{} · tebal {} m", v.say.label(&v.area), js::angka(v.say.tebal)), |t| t.to_string()), FontId::proportional(13.0), tema::tx());
     }
 
     /// Garis alat yang sedang dipakai, dan keterangan blok di bawah kursor.
@@ -707,6 +746,14 @@ impl App {
         };
         if let Some((k, t)) = kursor.and_then(|k| Some((k, self.cari_titik(k)?))) {
             kotak(k, t);
+            return;
+        }
+        if let Some(k) = kursor.filter(|_| self.v.tampak && self.komposit_2d().is_some()) {
+            if self.dig.digit.is_none() && self.dig.edit.is_none()
+                && let Some(t) = self.keterangan_komposit(self.v.p2.dari_layar(k, l, self.v.zx))
+            {
+                kotak(k, t);
+            }
             return;
         }
         let (Some(k), Some(m), Some(h)) = (kursor, self.v.model(), self.v.hasil.as_ref().filter(|_| self.v.tampak)) else { return };

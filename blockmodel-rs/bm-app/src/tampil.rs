@@ -36,6 +36,8 @@ struct Kunci {
     atur: u64,
     slab: Vec<Slab>,
     batas: usize,
+    /// kotak dipotong setebal flitch aktif (RL atas, bawah)
+    jepit: Option<[f64; 2]>,
 }
 pub struct Hasil {
     kunci: Kunci,
@@ -93,6 +95,8 @@ pub struct Tampil {
     pub skala: bool,
     pub kinerja: Kinerja,
     pub saat_lepas: bool,
+    /// flitch aktif: blok yang dipakai, dan RL atas–bawahnya
+    pub flitch: Option<(Slab, [f64; 2])>,
     pub kamera_ikut: bool,
     pub kam: Kamera,
     pub p2: Pandang2,
@@ -153,6 +157,7 @@ impl Tampil {
             skala: pref.teks("skala") != "tidak",
             kinerja: k,
             saat_lepas: false,
+            flitch: None,
             kamera_ikut: true,
             kam: Kamera::default(),
             p2: Pandang2::default(),
@@ -176,14 +181,25 @@ impl Tampil {
     pub fn model(&self) -> Option<&Arc<Model>> {
         self.blok.as_ref().map(|b| &b.m)
     }
+    /// Block model dan indeksnya untuk hitungan di latar.
+    pub fn bahan(&self) -> Option<(Arc<Model>, Arc<Option<IndeksZ>>)> {
+        self.blok.as_ref().map(|b| (b.m.clone(), b.zix.clone()))
+    }
+    /// Berubah bila block model atau setelannya berubah.
+    pub fn kunci_model(&self) -> (u64, u64) {
+        (self.nomor, self.ubah_atur)
+    }
     pub fn slab(&self) -> Vec<Slab> {
+        if let Some((s, _)) = self.flitch.filter(|_| self.dua_d || self.say.potong) {
+            return vec![s];
+        }
         if self.dua_d || self.say.potong { self.say.slab(&self.area) } else { vec![] }
     }
     pub fn batas(&self) -> usize {
         if self.dua_d { BATAS_2D } else { KINERJA.iter().find(|k| k.0 == self.kinerja).unwrap().3 }
     }
     fn kunci(&self) -> Kunci {
-        Kunci { nomor: self.nomor, atur: self.ubah_atur, slab: self.slab(), batas: self.batas() }
+        Kunci { nomor: self.nomor, atur: self.ubah_atur, slab: self.slab(), batas: self.batas(), jepit: self.flitch.filter(|_| self.dua_d || self.say.potong).map(|f| f.1) }
     }
     /// Kotak yang dipakai "Paskan": data yang tampil, atau area project.
     pub fn kotak_data(&self) -> [f64; 6] {
@@ -238,6 +254,12 @@ fn hitung(k: Kunci, m: &Model, u: &Atur, zix: Option<&IndeksZ>, off: [f64; 2]) -
         }
         q.p[0] -= off[0];
         q.p[1] -= off[1];
+        if let Some([atas, bawah]) = k.jepit {
+            let (a, b) = ((q.p[2] + q.u[2] / 2.0).min(atas), (q.p[2] - q.u[2] / 2.0).max(bawah));
+            if a > b {
+                (q.p[2], q.u[2]) = ((a + b) / 2.0, a - b);
+            }
+        }
     }
     let kotak = kb.iter().map(|q| Kotak { pos: std::array::from_fn(|i| (q.p[i] - asal[i]) as f32), ukuran: q.u.map(|v| v as f32), warna: warna[q.kelas as usize] }).collect();
     let sisi = kb.iter().flat_map(|q| q.u).fold(0.0, f64::max);
@@ -262,6 +284,7 @@ impl App {
     /// Setelan yang berubah ditulis ke `work` project.
     pub fn catat_tampilan(&mut self) {
         self.catat_rujukan();
+        self.catat_dig();
         let v = &mut self.v;
         let Some(p) = self.proyek.as_mut().filter(|_| std::mem::take(&mut v.kotor)) else { return };
         let w = Arc::make_mut(&mut p.work);
@@ -280,6 +303,7 @@ impl App {
         u["hoverOn"] = json!(v.hover);
         u["bxShow"] = json!(v.tampak);
         self.sp.atur.ke_json(u);
+        u["dgAll"] = json!(self.dig.semua_3d);
     }
     /// Setelan dibaca dari project (dibuka, dipulihkan, atau block model baru selesai dimuat).
     pub fn baca_tampilan(&mut self) {
@@ -308,6 +332,7 @@ impl App {
         v.ubah_atur += 1;
         v.kotor = false;
         self.baca_spasial();
+        self.baca_dig();
     }
 
     // ---------- block model ----------
@@ -316,6 +341,7 @@ impl App {
         self.v.memuat = None;
         self.v.menghitung = false;
         self.sp.bersihkan_macet();
+        self.dig.bersihkan_macet();
         if self.v.blok.is_none() && self.proyek.is_some() && self.v.alasan.is_empty() {
             self.v.alasan = "Block model tidak selesai dimuat.".into();
         }
@@ -537,6 +563,10 @@ impl App {
         self.v.hasil = None;
         self.v.alasan.clear();
         self.v.nomor += 1;
+        self.v.flitch = None;
+        self.dig.nyala = false;
+        self.dig.rekap = None;
+        self.dig.flitch = None;
         self.sumber = LetakSumber::TidakAda;
         self.kotor();
     }
@@ -649,7 +679,7 @@ mod uji {
             let mut u = Atur::bawaan(&m);
             u.siapkan(&m);
             let off = [500_020.0, 9_000_010.0];
-            let h = hitung(Kunci { nomor: 0, atur: 0, slab: vec![], batas: 1000 }, &m, &u, None, off);
+            let h = hitung(Kunci { nomor: 0, atur: 0, slab: vec![], batas: 1000, jepit: None }, &m, &u, None, off);
             assert_eq!(h.kotak.len(), 12);
             for i in 0..12 {
                 let p = [m.x[i] - off[0], m.y[i] - off[1], m.z[i]];

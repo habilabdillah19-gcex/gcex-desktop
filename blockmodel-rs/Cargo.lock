@@ -196,7 +196,7 @@ dependencies = [
 
 [[package]]
 name = "bm-app"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "base64",
  "bm-core",
@@ -206,6 +206,7 @@ dependencies = [
  "glam",
  "png",
  "rfd",
+ "rusqlite",
  "serde_json",
  "winresource",
 ]

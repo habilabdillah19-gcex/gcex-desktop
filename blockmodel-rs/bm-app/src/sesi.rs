@@ -84,6 +84,8 @@ pub enum Dialog {
     HapusBlok,
     /// judul, isi, tombol tindakan, tindakannya
     Tanya(String, String, String, Box<dyn FnOnce(&mut App) + Send>),
+    /// judul, isi, pilihan (tombol, tindakannya)
+    Pilih(String, String, Vec<(String, Box<dyn FnOnce(&mut App) + Send>)>),
     /// folder kosong: buat project baru dari file block model
     ProyekBaru(PathBuf),
     /// alasan, dan langkah yang menunggu jawaban
@@ -516,6 +518,7 @@ impl App {
                     Ok(Hasil::HanyaBaca(o)) => a.kabar(format!("Proyek sekarang dipakai {o}. GC-Ex Anda beralih ke hanya-baca; perubahan Anda tetap tersimpan di komputer ini."), true),
                     Ok(_) => {
                         a.masuk_folder(&p.nama, ubah);
+                        a.dig.db_perlu = true;
                         if paksa {
                             a.kabar(format!("Tersimpan di folder {} (rev {}) + backup.", a.tampak.nama, a.tampak.base), false);
                         }
@@ -800,7 +803,7 @@ impl App {
             let r = if d.is_file() { projdb::info(&d, 15).map(Some) } else { Ok(None) };
             Box::new(move |a: &mut App| match r {
                 Ok(Some(i)) => a.dialog = Some(Dialog::Database(Box::new(i))),
-                Ok(None) => a.pesan("Database proyek", "gcex_proyek.db belum ada di folder ini. Berkasnya dibuat saat dig block atau as-mined disimpan (tahap 4 dan 6)."),
+                Ok(None) => a.pesan("Database proyek", "gcex_proyek.db belum ada di folder ini. Berkasnya dibuat saat project yang berisi block model disimpan ke folder."),
                 Err(e) => a.pesan("Database proyek", e),
             })
         });
@@ -821,6 +824,7 @@ impl App {
         self.lepas_blok();
         self.proyek = None;
         self.sp = Default::default();
+        self.dig = Default::default();
         self.membaca.clear();
         self.ketik_site = None;
         self.kotor_sejak = None;

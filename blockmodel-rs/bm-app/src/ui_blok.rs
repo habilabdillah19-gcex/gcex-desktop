@@ -24,7 +24,7 @@ pub fn baca_angka(t: &str) -> Option<f64> {
     let t: String = t.chars().filter(|c| c.is_ascii_digit() || ".,-+eE".contains(*c)).collect();
     t.replacen(',', ".", 1).parse().ok().filter(|v: &f64| v.is_finite())
 }
-fn warna(ui: &mut egui::Ui, c: [u8; 3]) -> Option<String> {
+pub fn warna(ui: &mut egui::Ui, c: [u8; 3]) -> Option<String> {
     let mut c = c;
     ui.color_edit_button_srgb(&mut c).changed().then(|| hex(c))
 }
@@ -269,14 +269,28 @@ impl App {
             egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
                 for a in &calon {
                     let mut on = l.contains(a);
-                    if ui.checkbox(&mut on, a).changed() {
-                        if on {
-                            l.push(a.clone());
-                        } else {
-                            l.retain(|x| x != a);
+                    ui.horizontal(|ui| {
+                        if ui.checkbox(&mut on, a).changed() {
+                            if on {
+                                l.push(a.clone());
+                            } else {
+                                l.retain(|x| x != a);
+                            }
+                            ganti = true;
                         }
-                        ganti = true;
-                    }
+                        let kini = bm_core::satuan::el_unit(a, &u.satuan());
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.menu_button(if kini.is_empty() { "satuan?" } else { &kini }, |ui| {
+                                for s in ["g/t", "%", "ppm", "ppb"] {
+                                    if ui.selectable_label(kini == s, s).clicked() {
+                                        u.setel_satuan(a, s);
+                                        ubah = true;
+                                        ui.close();
+                                    }
+                                }
+                            });
+                        });
+                    });
                 }
             });
             if ganti {

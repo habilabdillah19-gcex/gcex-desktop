@@ -73,28 +73,28 @@ node	wf.<n>.<nama>	wf.<n>.<nama>	3	selesai
 menu	wf.<n>.<nama> > Pindahkan ke Data Referensi (permukaan pit / topo)	Pindahkan ke Data Referensi (permukaan pit / topo)	3	selesai
 menu	wf.<n>.<nama> > Hapus wireframe ini	Hapus wireframe ini	3	selesai
 node	wf.+	+ Tambah wireframe geologi…	3	selesai
-node	fl	Flitch Aktif	4	belum
-menu	fl > Terapkan flitch (buka Sayatan #D)	Terapkan flitch (buka Sayatan #D)	4	belum
-node	fl.2d	Buat Flitch Aktif	4	belum
-panel	BM / Dig block / fl	BM / Dig block / fl	4	belum
-node	dig	Dig Block	4	belum
-menu	dig > Buat dig block otomatis (flitch aktif)	Buat dig block otomatis (flitch aktif)	4	belum
-menu	dig > Hapus semua dig block di flitch aktif…	Hapus semua dig block di flitch aktif…	4	belum
-node	dig.auto	Otomatis (kelas kadar)	4	belum
-panel	BM / Dig block / auto	BM / Dig block / auto	4	belum
-node	dig.dest	Tujuan (DEST) per material	4	belum
-panel	BM / Dig block / dest	BM / Dig block / dest	4	belum
-node	dig.man	Digit manual (snap sudut blok)	4	belum
-panel	BM / Dig block / man	BM / Dig block / man	4	belum
-node	dig.str	Rekap & edit string	4	belum
-panel	Dig	Dig	4	belum
-node	dig.qc	Pemeriksaan dig block	4	belum
-menu	dig.qc > Periksa flitch aktif	Periksa flitch aktif	4	belum
-menu	dig.qc > Periksa semua flitch	Periksa semua flitch	4	belum
-menu	dig.qc > Lihat hasil terakhir	Lihat hasil terakhir	4	belum
-menu	dig.qc > ↓ Export CSV	↓ Export CSV	4	belum
-node	dig.pst	Preset kelas kadar & tujuan	4	belum
-menu	dig.pst > ➕ Simpan pengaturan sekarang sebagai preset…	➕ Simpan pengaturan sekarang sebagai preset…	4	belum
+node	fl	Flitch Aktif	4	selesai
+menu	fl > Terapkan flitch (buka Sayatan #D)	Terapkan flitch (buka Sayatan #D)	4	selesai
+node	fl.2d	Buat Flitch Aktif	4	selesai
+panel	BM / Dig block / fl	BM / Dig block / fl	4	selesai
+node	dig	Dig Block	4	selesai
+menu	dig > Buat dig block otomatis (flitch aktif)	Buat dig block otomatis (flitch aktif)	4	selesai
+menu	dig > Hapus semua dig block di flitch aktif…	Hapus semua dig block di flitch aktif…	4	selesai
+node	dig.auto	Otomatis (kelas kadar)	4	selesai
+panel	BM / Dig block / auto	BM / Dig block / auto	4	selesai
+node	dig.dest	Tujuan (DEST) per material	4	selesai
+panel	BM / Dig block / dest	BM / Dig block / dest	4	selesai
+node	dig.man	Digit manual (snap sudut blok)	4	selesai
+panel	BM / Dig block / man	BM / Dig block / man	4	selesai
+node	dig.str	Rekap & edit string	4	selesai
+panel	Dig	Dig	4	selesai
+node	dig.qc	Pemeriksaan dig block	4	selesai
+menu	dig.qc > Periksa flitch aktif	Periksa flitch aktif	4	selesai
+menu	dig.qc > Periksa semua flitch	Periksa semua flitch	4	selesai
+menu	dig.qc > Lihat hasil terakhir	Lihat hasil terakhir	4	selesai
+menu	dig.qc > ↓ Export CSV	↓ Export CSV	4	selesai
+node	dig.pst	Preset kelas kadar & tujuan	4	selesai
+menu	dig.pst > ➕ Simpan pengaturan sekarang sebagai preset…	➕ Simpan pengaturan sekarang sebagai preset…	4	selesai
 node	rep	Laporan Grade × Tonnage	5	belum
 node	rep.run	Running grade & tonnage	5	belum
 panel	BM / Dig block / rep	BM / Dig block / rep	5	belum
@@ -188,10 +188,10 @@ perintah	plApplyAll	[tombolnya disembunyikan di HTML 0.24.125] Terapkan Azimuth,
 perintah	plRenum	[tombolnya disembunyikan di HTML 0.24.125] Nomori ulang	luar	belum
 perintah	plClear	[tombolnya disembunyikan di HTML 0.24.125] Hapus semua	luar	belum
 perintah	plExport	[tombolnya disembunyikan di HTML 0.24.125] ⇩ Export CSV plan bor	luar	belum
-perintah	dgStart	✎ Mulai	4	belum
-perintah	dgFinish	Selesai sebagai string terbuka (Enter)	4	belum
-perintah	dgUndo	Backspace	4	belum
-perintah	dgCancel	Esc	4	belum
+perintah	dgStart	✎ Mulai	4	selesai
+perintah	dgFinish	Selesai sebagai string terbuka (Enter)	4	selesai
+perintah	dgUndo	Backspace	4	selesai
+perintah	dgCancel	Esc	4	selesai
 perintah	mdDel	Hapus	3	selesai
 perintah	bxDlg	⇧ Import BM	2	selesai
 perintah	bxClear	Hapus block model	2	selesai
@@ -200,25 +200,25 @@ perintah	bxClsAdd	+ Kelas	2	selesai
 perintah	bxClsQ	Kuantil	2	selesai
 perintah	bxClsCut	Pakai cut-off	2	selesai
 perintah	bsOpen	📊 Ringkasan seluruh model per RL…	7	belum
-perintah	lyApply	Terapkan flitch	4	belum
+perintah	lyApply	Terapkan flitch	4	selesai
 perintah	lyAuditCsv	Daftar setiap blok per poligon dengan perhitungan kedua metode	5	belum
-perintah	elAll	Semua	4	belum
-perintah	elUnitDlg	Ubah satuan elemen (g/t, %, ppm)	4	belum
-perintah	dbRDel	Hapus kelas	4	belum
-perintah	dbRAdd	+ Kelas	4	belum
-perintah	dbStdSave	Simpan tabel kelas & warna material ini sebagai standar komputer ini (	4	belum
-perintah	dbStdUse	Belum ada standar tersimpan	4	belum
+perintah	elAll	Semua	4	selesai
+perintah	elUnitDlg	Ubah satuan elemen (g/t, %, ppm)	4	selesai
+perintah	dbRDel	Hapus kelas	4	selesai
+perintah	dbRAdd	+ Kelas	4	selesai
+perintah	dbStdSave	Simpan tabel kelas & warna material ini sebagai standar komputer ini (	4	selesai
+perintah	dbStdUse	Belum ada standar tersimpan	4	selesai
 perintah	SWN.imporSitusUI	Pilih berkas .ssi dari Surpac (mis. styles situs atau .ssi sebuah stri	5	belum
-perintah	lyDestDel	Hapus aturan	4	belum
-perintah	lyDestAdd	+ Aturan tujuan	4	belum
-perintah	dbAuto	▦ Buat dig block otomatis	4	belum
-perintah	afAdd	+ Aturan flag	4	belum
-perintah	dbInner	Perbarui garis ganda	4	belum
-perintah	dbPanel	Perbarui garis ganda	4	belum
-perintah	dbDig	✎ Mulai	4	belum
-perintah	dgQtImport	Baca string dig block yang dibuat penampil #D Qt (gcex_dig_qt.json di	4	belum
+perintah	lyDestDel	Hapus aturan	4	selesai
+perintah	lyDestAdd	+ Aturan tujuan	4	selesai
+perintah	dbAuto	▦ Buat dig block otomatis	4	selesai
+perintah	afAdd	+ Aturan flag	4	selesai
+perintah	dbInner	Perbarui garis ganda	4	selesai
+perintah	dbPanel	Perbarui garis ganda	4	selesai
+perintah	dbDig	✎ Mulai	4	selesai
+perintah	dgQtImport	Baca string dig block yang dibuat penampil #D Qt (gcex_dig_qt.json di	4	selesai
 perintah	dbExport	Surpac STR binary: StringId, Y, X, Z (format sama dengan contoh)	5	belum
-perintah	lyU	Kembalikan semua nama ke templat	4	belum
+perintah	lyU	Kembalikan semua nama ke templat	4	selesai
 perintah	lyPanel	Kembalikan semua nama ke templat	5	belum
 perintah	LX.noteAdd	+ Catatan	5	belum
 perintah	LX.posReset	Kembalikan semua posisi	5	belum
@@ -280,31 +280,31 @@ perintah	am3Toggle	◫ Lihat #D hasil kerja	6	belum
 perintah	AMN.zoom	Dekatkan tampilan ke poligon as-mined flitch aktif (#D: kamera; plan #	6	belum
 perintah	amRegCopy	Salin kolom input A–H (tanpa header) untuk ditempel ke sheet register	6	belum
 perintah	amRegCsv	⇩ Register CSV	6	belum
-node	fl.list	Semua flitch (#)	4	belum
-node	fl.<rl>	fl.<rl>	4	belum
-menu	fl.<rl> > Buka flitch ini (Sayatan #D)	Buka flitch ini (Sayatan #D)	4	belum
+node	fl.list	Semua flitch (#)	4	selesai
+node	fl.<rl>	fl.<rl>	4	selesai
+menu	fl.<rl> > Buka flitch ini (Sayatan #D)	Buka flitch ini (Sayatan #D)	4	selesai
 menu	fl.<rl> > Buka daftar poligon as-mined flitch ini	Buka daftar poligon as-mined flitch ini	6	belum
-menu	fl.<rl> > Hapus semua dig block di flitch ini…	Hapus semua dig block di flitch ini…	4	belum
+menu	fl.<rl> > Hapus semua dig block di flitch ini…	Hapus semua dig block di flitch ini…	4	selesai
 menu	fl.<rl> > Hapus semua poligon as-mined di flitch ini…	Hapus semua poligon as-mined di flitch ini…	6	belum
-menu	fl.<rl> > Jadikan flitch aktif & buka Sayatan #D	Jadikan flitch aktif & buka Sayatan #D	4	belum
-menu	fl.<rl> > Lihat running grade & tonase flitch ini	Lihat running grade & tonase flitch ini	4	belum
-panel	BM / Dig block	BM / Dig block	4	belum
-node	fl.<rl>.db	fl.<rl>.db	4	belum
-node	fl.<rl>.db.<id>	fl.<rl>.db.<id>	4	belum
-menu	fl.<rl>.db.<id> > Buka flitch & sorot	Buka flitch & sorot	4	belum
-menu	fl.<rl>.db.<id> > Edit bentuk…	Edit bentuk…	4	belum
+menu	fl.<rl> > Jadikan flitch aktif & buka Sayatan #D	Jadikan flitch aktif & buka Sayatan #D	4	selesai
+menu	fl.<rl> > Lihat running grade & tonase flitch ini	Lihat running grade & tonase flitch ini	4	selesai
+panel	BM / Dig block	BM / Dig block	4	selesai
+node	fl.<rl>.db	fl.<rl>.db	4	selesai
+node	fl.<rl>.db.<id>	fl.<rl>.db.<id>	4	selesai
+menu	fl.<rl>.db.<id> > Buka flitch & sorot	Buka flitch & sorot	4	selesai
+menu	fl.<rl>.db.<id> > Edit bentuk…	Edit bentuk…	4	selesai
 menu	fl.<rl>.db.<id> > Pindahkan ke As-Mined (jadikan poligon as-mined)…	Pindahkan ke As-Mined (jadikan poligon as-mined)…	6	belum
 node	fl.<rl>.am	fl.<rl>.am	6	belum
 node	fl.<rl>.am.<id>	fl.<rl>.am.<id>	6	belum
 menu	fl.<rl>.am.<id> > Buka di Register poligon as-mined	Buka di Register poligon as-mined	6	belum
 menu	fl.<rl>.am.<id> > Edit bentuk…	Edit bentuk…	6	belum
 menu	fl.<rl>.am.<id> > Hapus poligon as-mined…	Hapus poligon as-mined…	6	belum
-node	dig.fl	Per flitch (#)	4	belum
-node	dig.fl.<rl>	dig.fl.<rl>	4	belum
-node	dig.fl.<rl>.<id>	dig.fl.<rl>.<id>	4	belum
-menu	dig.fl.<rl>.<id> > Edit bentuk…	Edit bentuk…	4	belum
+node	dig.fl	Per flitch (#)	4	selesai
+node	dig.fl.<rl>	dig.fl.<rl>	4	selesai
+node	dig.fl.<rl>.<id>	dig.fl.<rl>.<id>	4	selesai
+menu	dig.fl.<rl>.<id> > Edit bentuk…	Edit bentuk…	4	selesai
 menu	dig.fl.<rl>.<id> > Pindahkan ke As-Mined (jadikan poligon as-mined)…	Pindahkan ke As-Mined (jadikan poligon as-mined)…	6	belum
-menu	dig.fl.<rl>.<id> > Hapus dig block…	Hapus dig block…	4	belum
+menu	dig.fl.<rl>.<id> > Hapus dig block…	Hapus dig block…	4	selesai
 node	rep.fl	Per flitch (#)	5	belum
 node	rep.fl.<rl>	rep.fl.<rl>	5	belum
 node	rep.fl.<rl>.<id>	rep.fl.<rl>.<id>	5	belum
@@ -336,10 +336,10 @@ node	sv.p.<periode>.poly.+	sv.p.<periode>.poly.+	8	belum
 node	sv.p.<periode>.par	sv.p.<periode>.par	8	belum
 node	sv.p.<periode>.rep	sv.p.<periode>.rep	8	belum
 node	sv.p.<periode>.res	sv.p.<periode>.res	8	belum
-perintah	dgGo	Buka bidang string ini di Sayatan #D	4	belum
-perintah	dgEditShape	Edit bentuk: tarik titik, tarik titik tengah = tambah, Shift+klik = ha	4	belum
-perintah	dgDel	Hapus	4	belum
-perintah	lyFlOff	matikan	4	belum
+perintah	dgGo	Buka bidang string ini di Sayatan #D	4	selesai
+perintah	dgEditShape	Edit bentuk: tarik titik, tarik titik tengah = tambah, Shift+klik = ha	4	selesai
+perintah	dgDel	Hapus	4	selesai
+perintah	lyFlOff	matikan	4	selesai
 perintah	amEdShape	Edit bentuk poligon (geser / sisip / hapus titik)	6	belum
 perintah	amBndDel	Hapus poligon	6	belum
 perintah	SV.addPer	Periode baru (mingguan / bulanan)	8	belum
@@ -379,16 +379,16 @@ modul	demox.js	TOMBOL DEMO: URUTAN TUTORIAL, TEKS PENDEK, TEMPO LEBIH CEPAT	9	be
 modul	desk_dense.css	GC-Ex: jarak rapat (padding / margin) — dipakai GC-Ex Block Model & GC-Ex Drillhole	9	belum
 modul	desk_skin.css	GC-Ex: kulit desktop (dipakai GC-Ex Block Model & GC-Ex Drillhole)	9	belum
 modul	desk_text.js	GC-Ex Desktop: teks antarmuka tanpa istilah "browser"	9	belum
-modul	digman.js	GC-Ex Block Model 0.14: digitasi manual dig block setara otomatis	4	belum
-modul	digqt.js	digqt.js -- membaca string dig block yang dibuat PENAMPIL 3D Qt (`gcex_dig_qt.json`).	4	belum
-modul	flrev_bm.js	GC-Ex Block Model 0.20: ADDITIONAL FLAGGING + REVIEW FLITCH PER FLITCH	4	belum
+modul	digman.js	GC-Ex Block Model 0.14: digitasi manual dig block setara otomatis	4	selesai
+modul	digqt.js	digqt.js -- membaca string dig block yang dibuat PENAMPIL 3D Qt (`gcex_dig_qt.json`).	4	selesai
+modul	flrev_bm.js	GC-Ex Block Model 0.20: ADDITIONAL FLAGGING + REVIEW FLITCH PER FLITCH	4	selesai
 modul	fp2.js	FOLDER PROYEK v2: folder per proyek, bilah peringatan, perangkat sama, cek izin, retry, konflik, peringatan tu	1	selesai
 modul	gcops_bm.js	ALAT HARIAN GRADE CONTROL — GC-Ex Block Model	5	belum
 modul	geotiff.js	geotiff.js 2.1.3 (MIT, https://github.com/geotiffjs/geotiff.js) -- pembaca GeoTIFF untuk ortofoto Ore Works (o	3	selesai
 modul	glskip.js	3D: jangan kirim ulang lapisan yang tidak berubah (Drillhole 0.24.42; Block Model 0.24.47 — berkas bersama web	2	selesai
 modul	guide.js	GC-Ex: panduan langkah (GC-Ex Block Model & GC-Ex Drillhole)	9	belum
 modul	hires.js	GC-Ex — TOPOGRAFI & ORTHOFOTO RESOLUSI SANGAT TINGGI TANPA KORBAN PERFORMA (0.24 / 0.14)	3	selesai
-modul	inner_z.js	String ganda / flagging sejajar dengan string induknya (BM 0.24.116, pemilik 27-11-2026)	4	belum
+modul	inner_z.js	String ganda / flagging sejajar dengan string induknya (BM 0.24.116, pemilik 27-11-2026)	4	selesai
 modul	keluarga_bm.css	GC-Ex Block Model 0.24.108: palet "Keluarga GC-Ex" (disetujui pemilik 17 Nov 2026)	9	belum
 modul	kinerja.js	Kinerja: diagnosa GPU + catatan jeda nyata di mesin pemakai (Block Model 0.24.47 / Drillhole 0.24.54)	2	sebagian
 modul	layx_bm.js	BM 0.24.87: pengayaan lembar Layout & Plot PDF (layx_bm.js)	5	belum
@@ -398,7 +398,7 @@ modul	mdlbig.js	GC-Ex Desktop: prompt(), alert(), confirm(), drag-drop	2	sebagia
 modul	mdlsum.js	ringkasan SELURUH block model per RL (dihitung backend dari cache, model besar)	7	belum
 modul	mfbool.js	BOOLEAN MESH (MFB) -- dipakai GC-Ex Drill Hole & GC-Ex Block Model	8	belum
 modul	mode_kerja.js	mode_kerja.js — pindah mode Dig Block <-> As-Mined & tombol "Nol & simpan" (GC-Ex Block Model).	6	belum
-modul	multiel.js	MULTI-ELEMEN: elemen laporan yang bisa dicentang (Au, Ag, Cu, Pb, Zn, SxS, ...)	4	sebagian
+modul	multiel.js	MULTI-ELEMEN: elemen laporan yang bisa dicentang (Au, Ag, Cu, Pb, Zn, SxS, ...)	4	selesai
 modul	ortho2d_bm.js	ORTHOFOTO RESOLUSI TINGGI DI PENAMPANG 2D & FLITCH (GC-Ex Block Model)	3	selesai
 modul	palet.js	GC-Ex Block Model 0.24.109 / Drillhole 0.24.111: GANTI PALET WARNA (10 palet)	2	selesai
 modul	period_bm.js	LAPORAN PERIODE (MINGGUAN / BULANAN) — GC-Ex Block Model	6	belum
@@ -416,7 +416,7 @@ modul	rpsfrac.js	REPORTING BM: PROPORSI VOLUME BLOK TERHADAP PERMUKAAN (cara GC-
 modul	rpsub.js	Blok INDUK octree dipecah ke sub-blok minimum (Reporting BM & ringkasan per RL)	7	belum
 modul	sambung.js	sambung.js — "Sambungkan file": file sumber proyek yang pindah / hilang (BM 0.24.114, DH 0.24.116).	1	selesai
 modul	sec_bm.js	GC-Ex Block Model 0.14: UI sayatan SAMA dengan GC-Ex Drillhole	2	selesai
-modul	sgfix.js	SG terpusat, metode tonase "Seperti Surpac", audit blok per poligon	4	belum
+modul	sgfix.js	SG terpusat, metode tonase "Seperti Surpac", audit blok per poligon	4	selesai
 modul	shell_bm.js	GC-Ex Block Model 0.24.78: shell ala Ore Works (tahap 1 + 2)	9	belum
 modul	skala.js	GC-Ex (Block Model 0.24.91 / Drillhole 0.24.100): SKALA DI SETIAP JENDELA 2D & 3D	2	selesai
 modul	skin_bm.js	GC-Ex Block Model 0.24.74 — TEMA "RASA SOFTWARE" TAHAP 1: PROJECT TREE & PANEL PROPERTI	9	belum
@@ -435,16 +435,16 @@ modul	ui19.js	GC-Ex 0.19: perbaikan UI bersama (Block Model & Drillhole Ultimate
 modul	ui_layer.js	UI SERAGAM GC-Ex (diselaraskan dengan GC-Ex Drillhole Ultimate)	9	belum
 modul	ukur.js	GC-Ex (Block Model 0.24.99 / Drillhole 0.24.102): UKUR JARAK DI 3D & PENAMPANG / PETA 2D	2	selesai
 modul	wm.js	Watermark hak cipta (kedua aplikasi)	1	selesai
-node	dig.pst.<…>	hanya muncul pada keadaan tertentu (gcops_bm.js)	4	belum
-node	fl.ortho	hanya muncul pada keadaan tertentu (ortho2d_bm.js)	4	belum
+node	dig.pst.<…>	hanya muncul pada keadaan tertentu (gcops_bm.js)	4	selesai
+node	fl.ortho	hanya muncul pada keadaan tertentu (ortho2d_bm.js)	4	selesai
 node	proj.db	hanya muncul pada keadaan tertentu (projdb.js)	1	sebagian
 node	sv.p.<…>.isl.<…>	hanya muncul pada keadaan tertentu (svein_bm.js)	8	belum
 pintasan	gcex_base.html : Escape	Escape	2	selesai
-pintasan	gcex_base.html : Backspace Enter Escape	Backspace Enter Escape	4	belum
+pintasan	gcex_base.html : Backspace Enter Escape	Backspace Enter Escape	4	selesai
 pintasan	gcex_base.html : ArrowLeft ArrowRight Escape Spasi	ArrowLeft ArrowRight Escape Spasi	9	belum
-pintasan	gcex_base.html : Enter Escape z	Enter Escape z	4	belum
-pintasan	gcex_base.html : baris lain	lihat penangan keydown di gcex_base.html	4	belum
-pintasan	digman.js : baris lain	lihat penangan keydown di digman.js	4	belum
+pintasan	gcex_base.html : Enter Escape z	Enter Escape z	4	selesai
+pintasan	gcex_base.html : baris lain	lihat penangan keydown di gcex_base.html	4	selesai
+pintasan	digman.js : baris lain	lihat penangan keydown di digman.js	4	selesai
 pintasan	guide.js : Escape	Escape	9	belum
 pintasan	mode_kerja.js : 0 1 2	0 1 2	6	belum
 pintasan	ptree.js : Enter Escape	Enter Escape	9	belum
@@ -463,7 +463,7 @@ perintah	domAttrChanged	fungsi di gcex_base.html	luar	belum
 perintah	modeChanged	fungsi di gcex_base.html	2	selesai
 perintah	ptChanged	fungsi di gcex_base.html	2	selesai
 perintah	dipChanged	fungsi di gcex_base.html	2	selesai
-perintah	dDraft	fungsi di gcex_base.html	4	belum
+perintah	dDraft	fungsi di gcex_base.html	4	selesai
 perintah	plSave	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
 perintah	plDef	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
 perintah	plRead	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
@@ -497,11 +497,11 @@ perintah	plDel	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.ht
 perintah	dgVis	fungsi di gcex_base.html	6	belum
 perintah	dmClick	fungsi di gcex_base.html	9	belum
 perintah	dmSpd	fungsi di gcex_base.html	9	belum
-perintah	mdSet	fungsi di gcex_base.html	4	belum
-kendali	mdSet(models)	isian di gcex_base.html	4	belum
-kendali	mdSet(pts)	isian di gcex_base.html	4	belum
-kendali	mdSet(str)	isian di gcex_base.html	4	belum
-perintah	mdStrToDig	fungsi di gcex_base.html	4	belum
+perintah	mdSet	fungsi di gcex_base.html	4	selesai
+kendali	mdSet(models)	isian di gcex_base.html	4	selesai
+kendali	mdSet(pts)	isian di gcex_base.html	4	selesai
+kendali	mdSet(str)	isian di gcex_base.html	4	selesai
+perintah	mdStrToDig	fungsi di gcex_base.html	4	selesai
 perintah	bxSet	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
 kendali	bxSet(attr)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
 perintah	bxCatSet	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
@@ -532,46 +532,46 @@ kendali	lySet(bot)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreb
 kendali	lySet(flMode)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
 kendali	lySet(gAttr)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
 kendali	lySet(onlyPass)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-perintah	dbSet	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	dbSet(wOn)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	dbSet(wG)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	dbSet(wSG)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	dbSet(dbMode)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	dbSet(bodyGap)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	dbSet(rAttr)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-perintah	dbRSet	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	dbSet	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	dbSet(wOn)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	dbSet(wG)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	dbSet(wSG)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	dbSet(dbMode)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	dbSet(bodyGap)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	dbSet(rAttr)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+perintah	dbRSet	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
 perintah	bxE	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
-perintah	lyDestSet	fungsi di gcex_base.html § komposit flitch: kadar tiap kolom XY	4	belum
-kendali	dbSet(mmw)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	dbSet(mmwMode)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	dbSet(dbMin)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	dbSet(chamf)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	dbSet(sfOff)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	dbSet(dbClose)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	dbSet(dbFill)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	dbSet(sfOn)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	dbSet(sfAttr)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	dbSet(sfCodes)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	dbSet(sxsAttr)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	dbSet(sxsThr)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	dbSet(dbMat)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	bxSet(snap)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	4	belum
-kendali	dbSet(strD)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-perintah	dbPickT	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	lyDestSet	fungsi di gcex_base.html § komposit flitch: kadar tiap kolom XY	4	selesai
+kendali	dbSet(mmw)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	dbSet(mmwMode)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	dbSet(dbMin)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	dbSet(chamf)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	dbSet(sfOff)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	dbSet(dbClose)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	dbSet(dbFill)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	dbSet(sfOn)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	dbSet(sfAttr)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	dbSet(sfCodes)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	dbSet(sxsAttr)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	dbSet(sxsThr)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	dbSet(dbMat)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+kendali	bxSet(snap)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	4	selesai
+kendali	dbSet(strD)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+perintah	dbPickT	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
 perintah	lySel	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-perintah	dbStrSet	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	dbStrSet	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
 perintah	lyNm	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-perintah	dbDel	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-perintah	dbEdStart	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-perintah	dbPickAll	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-perintah	dbDelSel	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-perintah	dbDelFlitch	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-perintah	dbUndoDel	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-perintah	dbPopClose	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-perintah	dbStrKelas	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-perintah	dbKelasBuka	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-perintah	dbEdUndo	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-perintah	dbEdEnd	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	dbDel	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+perintah	dbEdStart	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+perintah	dbPickAll	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+perintah	dbDelSel	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+perintah	dbDelFlitch	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+perintah	dbUndoDel	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+perintah	dbPopClose	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+perintah	dbStrKelas	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+perintah	dbKelasBuka	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+perintah	dbEdUndo	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+perintah	dbEdEnd	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
 perintah	amSet	fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
 perintah	amE	fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
 perintah	amClearSet	fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
@@ -614,8 +614,8 @@ perintah	amDstSet	fungsi di am2.js	6	belum
 kendali	amRSet(block)	isian di am2.js	6	belum
 perintah	AMN.vis	fungsi di amnyata.js	6	belum
 perintah	amPSet	fungsi di am2.js	6	belum
-perintah	bxSGset	fungsi di sgfix.js	4	belum
-kendali	bxSGset(_x)	isian di sgfix.js	4	belum
+perintah	bxSGset	fungsi di sgfix.js	4	selesai
+kendali	bxSGset(_x)	isian di sgfix.js	4	selesai
 kendali	amRSet(auto)	isian di am2.js	6	belum
 perintah	lyFmt	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
 kendali	amRSet(lyBlk)	isian di am2.js	6	belum
@@ -647,15 +647,15 @@ kendali	amRSet(roof)	isian di am2.js	6	belum
 kendali	amRSet(rfModel)	isian di am2.js	6	belum
 kendali	amRSet(rfStat)	isian di am2.js	6	belum
 perintah	DLAT.muat	fungsi di demodata.js	9	belum
-perintah	dbPop	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-perintah	dgmSetMat	fungsi di digman.js	4	belum
-perintah	dbSNset	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-perintah	dgmToDb	fungsi di digman.js	4	belum
-perintah	afDirty2	fungsi di flrev_bm.js	4	belum
-kendali	dbSet(sfCol)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-perintah	afWarnaSemua	fungsi di flrev_bm.js	4	belum
-perintah	afSet	fungsi di flrev_bm.js	4	belum
-perintah	afDel	fungsi di flrev_bm.js	4	belum
+perintah	dbPop	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+perintah	dgmSetMat	fungsi di digman.js	4	selesai
+perintah	dbSNset	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+perintah	dgmToDb	fungsi di digman.js	4	selesai
+perintah	afDirty2	fungsi di flrev_bm.js	4	selesai
+kendali	dbSet(sfCol)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
+perintah	afWarnaSemua	fungsi di flrev_bm.js	4	selesai
+perintah	afSet	fungsi di flrev_bm.js	4	selesai
+perintah	afDel	fungsi di flrev_bm.js	4	selesai
 perintah	FP.connectNow	fungsi di fp2.js	1	selesai
 perintah	FP.retryNow	fungsi di fp2.js	1	selesai
 perintah	GCO.qcClose	fungsi di gcops_bm.js	5	belum
@@ -716,10 +716,10 @@ kendali	rpSet(sfrac)	isian di rpbm.js	7	belum
 kendali	rpSet(sfN)	isian di rpbm.js	7	belum
 perintah	s3Paint	fungsi di sec_bm.js	2	selesai
 perintah	s3Off	fungsi di sec_bm.js	2	selesai
-kendali	bxSGset(sgZero)	isian di sgfix.js	4	belum
-kendali	bxSGset(sgRep)	isian di sgfix.js	4	belum
+kendali	bxSGset(sgZero)	isian di sgfix.js	4	selesai
+kendali	bxSGset(sgRep)	isian di sgfix.js	4	selesai
 perintah	SWN.lupaSitus	fungsi di strwarna_bm.js	5	belum
-perintah	dbU	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	dbU	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
 perintah	SVB.set	fungsi di svbool_bm.js	8	belum
 perintah	SV.report	fungsi di svein_bm.js	8	belum
 perintah	SV.repCopy	fungsi di svein_bm.js	8	belum
@@ -778,8 +778,8 @@ perintah	lyrSet	fungsi di ui_layer.js	9	belum
 perintah	lyrPreset	fungsi di ui_layer.js	9	belum
 bagian	BLOCK MODEL	BLOCK MODEL (menu Block Model)	2	selesai
 bagian	LAYOUT & PLOT PDF	LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
-bagian	komposit flitch	komposit flitch: kadar tiap kolom XY = rata-rata tertimbang tebal x SG dari semua blok di dalam flitch	4	belum
-bagian	DIG BLOCK per FLITCH	DIG BLOCK per FLITCH (otomatis + digit manual + running grade & tonnage)	4	belum
+bagian	komposit flitch	komposit flitch: kadar tiap kolom XY = rata-rata tertimbang tebal x SG dari semua blok di dalam flitch	4	selesai
+bagian	DIG BLOCK per FLITCH	DIG BLOCK per FLITCH (otomatis + digit manual + running grade & tonnage)	4	selesai
 bagian	Demo GC-Ex Block Model	Demo GC-Ex Block Model (tur langkah demi langkah, 5 fps, rekam video)	9	belum
 bagian	Model AS-MINED	Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
 bagian	helpers	helpers (port dari modul VBA)	2	selesai

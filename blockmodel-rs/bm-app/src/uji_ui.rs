@@ -1296,6 +1296,13 @@ fn contoh_layar() {
     a.v.say.pusat = [Some(500050.0), Some(9000030.0), Some(110.0)];
     a.v.say.setel_pos(&a.v.area.clone(), 0.0);
     simpan(&mut a, "d.prj");
+    // flitch aktif dengan dig block otomatis dan satu yang didigit
+    (a.dig.s.tinggi, a.dig.s.atas, a.dig.s.bawah) = (5.0, Some(110.0), None);
+    a.dig.s.ganda = true;
+    a.dig_otomatis();
+    m.selesai(&mut a);
+    a.pilih = "dig.auto".into();
+    simpan(&mut a, "e.prj");
 }
 
 // ---------- temuan pemeriksa tahap 3 ----------
@@ -1433,4 +1440,281 @@ fn satu_file_rusak_tidak_membatalkan_yang_lain() {
     m.selesai(&mut a);
     let (_, t) = isi_pesan(&mut a);
     assert!(a.sp.ruj.titik.len() == 1 && t.contains("y.csv: ") && t.contains("ukur: 1 titik"), "{t}");
+}
+
+// ---------- tahap 4: flitch & dig block ----------
+/// Block model 60 × 40 × 15 m dengan flitch aktif RL 110 – 105.
+fn meja_flitch(nama: &str) -> (Meja, App) {
+    let m = Meja::baru(nama);
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "a.csv", 0.0));
+    a.v.atur.sg_kol = "SG".into();
+    a.atur_berubah();
+    (a.dig.s.tinggi, a.dig.s.atas, a.dig.s.bawah) = (5.0, Some(110.0), None);
+    a.terapkan_flitch();
+    m.selesai(&mut a);
+    (m, a)
+}
+/// Titik lapangan (E, N) di layar Penampang 2D
+fn di(a: &App, x: f64, y: f64) -> egui::Pos2 {
+    a.v.p2.ke_layar([500_000.0 + x, 9_000_000.0 + y], a.v.layar, a.v.zx)
+}
+fn digit(m: &Meja, a: &mut App, bahan: &str, p: &[[f64; 2]]) -> String {
+    a.dig.s.bahan = bahan.into();
+    a.digit_mulai(true);
+    m.selesai(a);
+    for q in p {
+        let q = di(a, q[0], q[1]);
+        assert!(a.klik_dig(q, false, false));
+    }
+    a.digit_selesai(true);
+    m.selesai(a);
+    a.dig.akhir.clone()
+}
+fn ton(a: &App, id: &str) -> f64 {
+    a.butir(id).and_then(|b| b.ton.as_ref()).map_or(0.0, |t| t.ton)
+}
+
+#[test]
+fn flitch_diterapkan_dan_dig_block_otomatis() {
+    let (m, mut a) = meja_flitch("flitch");
+    assert!(a.flitch_aktif() && a.v.dua_d && a.v.say.potong);
+    assert_eq!((a.v.say.pos, a.v.say.tebal, a.bangku()), (107.5, 5.0, [110.0, 105.0]));
+    // satu lapis blok: 24 blok, dan gambarnya komposit flitch
+    assert_eq!(a.v.hasil.as_ref().unwrap().pilihan.idx.len(), 24);
+    let f = a.komposit_2d().expect("komposit").clone();
+    assert_eq!((f.periksa.kena, f.stat.as_ref().unwrap().total.ton), (24, 24.0 * 500.0 * 2.5));
+    a.dig_otomatis();
+    m.selesai(&mut a);
+    let r = a.dig.rekap.clone().unwrap();
+    assert!(!r.butir.is_empty() && r.butir.len() == a.dig.l.iter().filter(|g| g.induk.is_none()).count(), "{}", a.dig.pesan);
+    assert!(a.dig.l.iter().all(|g| g.titik.iter().all(|t| t[2] == 105.0)));
+    // sayatan digeser: flitch tidak aktif lagi, pemilihan kembali ke sayatan
+    a.geser_sayatan(1.0);
+    m.selesai(&mut a);
+    assert!(!a.flitch_aktif() && a.v.flitch.is_none() && a.komposit_2d().is_none());
+    // kembali ke flitch lewat pohon
+    a.buka_flitch([110.0, 105.0]);
+    m.selesai(&mut a);
+    assert!(a.flitch_aktif());
+    // semua node dilukis, juga anak-anaknya
+    fn id(s: &pohon::Simpul, o: &mut Vec<String>) {
+        o.push(s.id.clone());
+        s.anak.iter().for_each(|x| id(x, o));
+    }
+    let mut l = vec![];
+    a.simpul().iter().for_each(|s| id(s, &mut l));
+    assert!(l.iter().any(|i| i == "fl.110_105.db") && l.iter().any(|i| i.starts_with("dig.fl.110_105.")));
+    for i in l.iter().filter(|i| i.starts_with("fl") || i.starts_with("dig")) {
+        a.pilih = i.clone();
+        m.selesai(&mut a);
+    }
+    // hapus semua, urungkan
+    let n = a.dig.l.len();
+    a.tanya_hapus_flitch([110.0, 105.0]);
+    setuju(&mut a);
+    m.selesai(&mut a);
+    assert!(a.dig.l.is_empty());
+    a.urungkan_hapus();
+    m.selesai(&mut a);
+    assert_eq!(a.dig.l.len(), n);
+}
+
+#[test]
+fn digit_manual_menempel_ke_sudut_blok() {
+    let (m, mut a) = meja_flitch("digit");
+    // klik meleset 1 m dari sudut blok: titiknya tepat di sudut
+    let id = digit(&m, &mut a, "HG", &[[11.0, 0.5], [31.0, 0.5], [30.5, 19.0], [9.5, 20.5]]);
+    let g = a.dig.l[a.dig.cari(&id).unwrap()].clone();
+    let off = a.v.area.off;
+    let p: Vec<[f64; 2]> = g.titik.iter().map(|q| [q[0] + off[0] - 500_000.0, q[1] + off[1] - 9_000_000.0]).collect();
+    assert_eq!(p, [[10.0, 0.0], [30.0, 0.0], [30.0, 20.0], [10.0, 20.0]]);
+    assert_eq!((g.db, g.manual, g.ket.as_str(), g.no), (Some([110.0, 105.0]), true, "HG", a.dig.s.nomor_warna("HG").0));
+    // 4 blok 10 × 10 × 5 m SG 2,5
+    assert_eq!(ton(&a, &id), 4.0 * 1250.0);
+    // klik titik awal menutup string
+    a.digit_mulai(true);
+    for q in [[40.0, 0.0], [50.0, 0.0], [50.0, 10.0], [40.0, 0.0]] {
+        let q = di(&a, q[0], q[1]);
+        a.klik_dig(q, false, false);
+    }
+    assert!(a.dig.digit.is_none() && a.dig.l.len() == 2);
+    m.selesai(&mut a);
+
+    // edit bentuk: titik (30, 20) ditarik ke (30, 30), lalu diurungkan, lalu ditarik lagi
+    a.edit_mulai(&id);
+    m.selesai(&mut a);
+    let tarik = |a: &mut App| {
+        let (x, y) = (di(a, 30.0, 20.0), di(a, 30.4, 29.5));
+        assert!(a.edit_tekan(x));
+        a.edit_geser(y);
+        a.edit_lepas();
+    };
+    tarik(&mut a);
+    m.selesai(&mut a);
+    assert_eq!(ton(&a, &id), 5000.0 + 1250.0);
+    a.edit_undo();
+    m.selesai(&mut a);
+    assert_eq!(ton(&a, &id), 5000.0);
+    // titik tengah garis atas = titik baru; Shift+klik menghapusnya
+    let t = di(&a, 20.0, 20.0);
+    assert!(a.edit_tekan(t));
+    a.edit_lepas();
+    assert_eq!(a.dig.l[0].titik.len(), 5);
+    a.klik_dig(t, false, true);
+    assert_eq!(a.dig.l[0].titik.len(), 4);
+    a.edit_selesai();
+    m.selesai(&mut a);
+
+    // klik garis: jendela kecil; Ctrl+klik: pilih; kotak Shift: pilih semua
+    let t = di(&a, 20.0, 0.0);
+    a.klik_dig(t, false, false);
+    assert!(a.dig.popup.is_some() && a.dig.sorot == id);
+    m.selesai(&mut a);
+    a.klik_dig(t, true, false);
+    assert_eq!(a.dig.pilih.len(), 1);
+    a.dig.kotak = Some([di(&a, -5.0, -5.0), di(&a, 65.0, 45.0)]);
+    a.kotak_selesai();
+    assert_eq!(a.dig.pilih.len(), 2);
+    a.tanya_hapus_terpilih();
+    setuju(&mut a);
+    assert!(a.dig.l.is_empty() && a.dig.urung.as_ref().unwrap().1 == 2);
+}
+
+#[test]
+fn dig_block_tersimpan_dan_terbuka_lagi() {
+    let (m, mut a) = meja_flitch("digsimpan");
+    let id = digit(&m, &mut a, "HG", &[[10.0, 0.0], [30.0, 0.0], [30.0, 20.0], [10.0, 20.0]]);
+    a.dig.s.ganda = true;
+    a.dig.nama_preset = "Shift siang".into();
+    a.simpan_preset();
+    let t = ton(&a, &id);
+    tunggu_simpan(&m, &mut a);
+    let mut b = m.app("Budi");
+    b.buka_lokal(&b.daftar[0].clone());
+    m.selesai(&mut b);
+    assert_eq!(b.dig.l, a.dig.l);
+    assert_eq!(b.dig.s, a.dig.s);
+    assert!(b.flitch_aktif() && b.v.flitch.is_some());
+    assert_eq!((ton(&b, &id), b.preset().len()), (t, 1));
+    // satuan elemen pilihan pengguna
+    b.v.atur.setel_satuan("AU", "ppm");
+    assert_eq!(bm_core::satuan::el_unit("AU", &b.v.atur.satuan()), "ppm");
+    // preset dipakai kembali
+    b.dig.s.kelas.clear();
+    b.dig_berubah();
+    b.pakai_preset("Shift siang");
+    setuju(&mut b);
+    assert_eq!(b.dig.s.kelas, a.dig.s.kelas);
+    // project ditutup: tidak ada sisa dig block di project berikutnya
+    kosong(&m, &mut b);
+    assert!(b.dig.l.is_empty() && !b.dig.nyala);
+}
+
+#[test]
+fn ekspor_dig_block_dan_nomor_bentrok() {
+    let (m, mut a) = meja_flitch("digekspor");
+    digit(&m, &mut a, "HG", &[[10.0, 0.0], [30.0, 0.0], [30.0, 20.0], [10.0, 20.0]]);
+    digit(&m, &mut a, "LG", &[[40.0, 0.0], [50.0, 0.0], [50.0, 20.0], [40.0, 20.0]]);
+    let h = a.dengan_bahan(|h| h.dig(a.bangku(), bm_core::ekspor::Bentuk::StrTeks, bm_core::waktu::sekarang())).unwrap();
+    assert!(h[0].0.starts_with("DigPlan_a_110-105") && h[0].0.ends_with(".str"), "{}", h[0].0);
+    let f = m.d.join("hasil.str");
+    let n = h.len();
+    a.tulis_hasil(f.clone(), h);
+    m.selesai(&mut a);
+    assert!(fs::read_to_string(&f).unwrap().contains("500010.000"));
+    assert!(n == 1 || m.d.join("DigPlan_a_110-105.ssi").exists());
+    assert!(ada_kabar(&a, "hasil.str"));
+    // dua warna untuk satu nomor: ditanya dulu, tidak langsung menulis
+    a.dig.l[1].no = a.dig.l[0].no;
+    a.ekspor_string(bm_core::ekspor::Bentuk::StrTeks, true);
+    assert!(matches!(&a.dialog, Some(Dialog::Pilih(_, t, l)) if t.contains("String ") && l.len() == 2));
+    m.selesai(&mut a);
+    a.dialog = None;
+    // pemeriksaan
+    a.dig.l[0].tujuan.clear();
+    a.dig.s.tujuan.clear();
+    a.dig.s.aturan.clear();
+    a.string_berubah();
+    a.periksa_dig(false);
+    let q = a.dig.periksa.clone().unwrap();
+    assert_eq!((q.dig, q.temuan.iter().filter(|t| t.apa == "tanpa tujuan material").count()), (2, 2));
+    m.selesai(&mut a);
+}
+
+#[test]
+fn string_bebas_dan_string_rujukan_menjadi_dig_block() {
+    let (m, mut a) = meja_flitch("digstr");
+    // digitasi di sayatan tegak: string biasa, bukan dig block
+    a.v.say.setel_garis(&a.v.area.clone(), [500_000.0, 9_000_010.0, 500_060.0, 9_000_010.0], 90.0);
+    a.sayatan_berubah(true);
+    m.selesai(&mut a);
+    a.digit_mulai(false);
+    a.dig.snap_titik = false;
+    for q in [[5.0, 101.0], [25.0, 101.0], [25.0, 112.0]] {
+        let q = a.v.p2.ke_layar(q, a.v.layar, a.v.zx);
+        a.klik_dig(q, false, false);
+    }
+    a.digit_selesai(true);
+    m.selesai(&mut a);
+    let g = a.dig.l[0].clone();
+    assert!(g.db.is_none() && !g.datar() && (g.luas().unwrap() - 110.0).abs() < 0.1, "{:?} {g:?}", g.luas());
+    // "Buka bidang" mengembalikan sayatan itu
+    a.mode_sayatan(Mode::Datar);
+    m.selesai(&mut a);
+    a.buka_bidang(&g.id);
+    m.selesai(&mut a);
+    assert_eq!((a.v.say.mode, a.v.say.garis), (Mode::Garis, Some([500_000.0, 9_000_010.0, 500_060.0, 9_000_010.0])));
+    // string rujukan di dalam flitch
+    a.buka_flitch([110.0, 105.0]);
+    let p = m.d.join("batas.str");
+    fs::write(&p, "batas,24-Dec-26,,ssi_styles:styles.ssi\n0, 0.000, 0.000, 0.000,\n17, 9000000.000, 500010.000, 107.000,\n17, 9000000.000, 500030.000, 107.000,\n17, 9000020.000, 500030.000, 107.000,\n17, 9000020.000, 500010.000, 107.000,\n17, 9000000.000, 500010.000, 107.000,\n0, 0.000, 0.000, 0.000,\n0, 0.000, 0.000, 0.000, END\n").unwrap();
+    a.impor_tali(vec![p]);
+    m.selesai(&mut a);
+    a.dialog = None;
+    a.tali_ke_dig(0);
+    m.selesai(&mut a);
+    let g = a.dig.l.last().unwrap().clone();
+    assert_eq!((g.no, g.db, g.titik.len()), (17, Some([110.0, 105.0]), 4));
+    assert_eq!(ton(&a, &g.id), 5000.0);
+    // hapus block model: string tetap ada
+    a.hapus_blok();
+    m.selesai(&mut a);
+    assert!(a.dig.l.len() == 2 && !a.flitch_aktif());
+}
+
+#[test]
+fn dig_block_masuk_database_proyek() {
+    use bm_core::projdb;
+    let (m, mut a) = meja_flitch("digdb");
+    let id = digit(&m, &mut a, "HG", &[[10.0, 0.0], [30.0, 0.0], [30.0, 20.0], [10.0, 20.0]]);
+    let f = m.d.join("Folder Db");
+    fs::create_dir_all(&f).unwrap();
+    a.sambungkan(bm_core::folder::Folder::baru(&f, a.saya(), std::sync::Arc::new(bm_core::waktu::sekarang)), 0, true);
+    m.selesai(&mut a);
+    a.dialog = None;
+    tunggu_simpan(&m, &mut a);
+    let isi = || {
+        let c = rusqlite::Connection::open(f.join(projdb::NAMA)).unwrap();
+        let q = |s: &str| c.prepare(s).unwrap().query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?))).unwrap().map(Result::unwrap).collect::<Vec<_>>();
+        (q("SELECT id, ton FROM digblock"), q("SELECT aksi, id FROM riwayat WHERE tabel='digblock' ORDER BY id"), q("SELECT 'r', ton_rencana FROM rekap_flitch"))
+    };
+    let (d, r, v) = isi();
+    assert_eq!((d, r.len(), v), (vec![(id.clone(), 5000.0)], 1, vec![("r".to_string(), 5000.0)]));
+    // tidak ada yang berubah pada dig block: tidak ada riwayat baru
+    ganti_site(&mut a, "Site Y");
+    tunggu_simpan(&m, &mut a);
+    assert_eq!(isi().1.len(), 1);
+    // dihapus: tercatat di riwayat
+    a.hapus_string(&[id].into());
+    m.selesai(&mut a);
+    tunggu_simpan(&m, &mut a);
+    let (d, r, _) = isi();
+    assert_eq!((d.len(), r.last().unwrap().0.as_str()), (0, "hapus"));
+    // berkas rusak: diberitahukan, tidak ditimpa
+    fs::write(f.join(projdb::NAMA), b"bukan sqlite").unwrap();
+    digit(&m, &mut a, "LG", &[[40.0, 0.0], [50.0, 0.0], [50.0, 20.0], [40.0, 20.0]]);
+    tunggu_simpan(&m, &mut a);
+    assert!(ada_kabar(&a, "gcex_proyek.db tidak diperbarui") && !a.belum_aman());
+    assert_eq!(fs::read(f.join(projdb::NAMA)).unwrap(), b"bukan sqlite");
 }

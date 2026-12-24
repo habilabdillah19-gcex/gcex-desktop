@@ -12,10 +12,10 @@
 | Tahap | Isi | Status |
 |---|---|---|
 | 0 | Kerangka, perekam kunci jawaban, inventaris, jendela | **selesai** |
-| 1 | Project, folder, kunci, SQLite, lisensi | **selesai**, kecuali pengisian `gcex_proyek.db`: mesinnya sudah ada (`projdb.rs`), tabelnya diisi mulai tahap 4 dan 6 |
+| 1 | Project, folder, kunci, SQLite, lisensi | **selesai**; `gcex_proyek.db`: tabel `digblock` terisi sejak tahap 4, `asmined` tahap 6 |
 | 2 | Impor CSV / .mdl, 3D, 2D, sayatan, atribut, legenda, ukur | **selesai**; cache .mdl di disk (backend Python) diganti pembacaan langsung |
-| 3 | Data spasial, referensi, wireframe, ortofoto | **selesai**; jadikan string referensi dig block (`mdStrToDig`) ikut tahap 4 |
-| 4 | Flitch, dig block, flagging, tujuan, multi-elemen, SG | satuan elemen saja (`satuan.rs`) |
+| 3 | Data spasial, referensi, wireframe, ortofoto | **selesai** |
+| 4 | Flitch, dig block, flagging, tujuan, multi-elemen, SG | **selesai**; "Lihat running grade" membuka daftar per flitch sampai laporan tahap 5 ada |
 | 5 | Laporan grade × tonase, ekspor, layout PDF | belum |
 | 6 | As-Mined, register, Excel, laporan periode | belum |
 | 7 | Reporting BM, ringkasan per RL, pit & progres, Topo × Pit | belum |
@@ -53,6 +53,9 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | `electron/main.js` | Satu tanggal tetap, sehingga teks syarat 2026-11-27 tidak pernah diminta persetujuannya (diperbaiki di Block Model 0.24.127) | versi mengikuti teks yang ditampilkan |
 | `SA.readSurvey` | CSV titik survey dengan dua kolom bernama sama: keduanya berisi kolom pertama | ditiru, menunggu keputusan pemilik |
 | `SA.readMeshes` | DTM biner dengan rekaman 29 bita ditolak "record DTM biner tidak dikenali" | ditiru, menunggu keputusan pemilik |
+| dig block otomatis berlubang | Lubang disambung ke garis luar dengan celah selebar nol; pemeriksaan dig block lalu melaporkan "garis saling memotong" pada poligon buatan sendiri | ditiru, menunggu keputusan pemilik |
+| `lyCsv` / `flCsvAll` | Kolom metal memakai ton total di ringkasan satu flitch, tetapi ton berkadar di rekap semua flitch: dua angka untuk dig block yang sama bila ada blok tanpa kadar | ditiru, menunggu keputusan pemilik |
+| model terotasi | Tonase poligon dan dig block otomatis menganggap blok sejajar E–N | ditiru, menunggu keputusan pemilik |
 | profil topo / pit | Garis profil penampang dihitung dari perpotongan string, bukan dari permukaannya: string yang sejajar penampang dan titik XYZ lepas tidak menghasilkan profil | ditiru, menunggu keputusan pemilik |
 
 ## Beda yang disengaja (tahap 2)
@@ -72,6 +75,16 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | JPG / PNG + world file yang diperkecil | penyaring gambar peramban | penyaring sendiri; warna bisa beda tipis. GeoTIFF tanpa JPEG sama persis |
 | Hapus topografi / pit / ortofoto | lewat kartu Data | menu node masing-masing, dengan pertanyaan |
 | Berkas dan data yang gagal dibaca | tulisan di panel | jendela pesan |
+
+## Beda yang disengaja (tahap 4)
+| Hal | HTML | Native |
+|---|---|---|
+| Hitungan flitch dan dig block | di jendela, menahan klik | di latar; daftar memakai angka lama sampai yang baru selesai |
+| Dig block otomatis mengganti yang lama | tidak bisa diurungkan | "Urungkan hapus" mengembalikannya satu kali |
+| Titik kembar pada string bebas | tetap tersimpan | dibuang bila berimpit di E, N, dan Z |
+| Nomor string bentrok saat ekspor | OK = nomor baru, Batal = ekspor apa adanya | dua tombol bernama, dan Batal benar-benar batal |
+| `gcex_proyek.db` rusak di folder | diganti salinan komputer ini, riwayat lama hilang | diberitahukan, berkasnya tidak ditimpa |
+| Satuan elemen | diketik `nama=satuan` | dipilih per elemen di menu Elemen laporan |
 
 ## Aturan menyimpan di jendela (`sesi.rs`)
 - Simpanan di komputer ini dan simpanan ke folder berjalan di antrean terpisah; jaringan yang macet tidak menahan simpanan lokal.
@@ -110,3 +123,4 @@ python ../tools/uji/uji_regresi_bm_native.py                      # semua uji (p
 | 24 Des 2026 | 0.1.0 | 13,5 MB | hanya bawaan Windows | Linux Xvfb; **belum** di Windows |
 | 24 Des 2026 | 0.2.0 | 18,2 MB | hanya bawaan Windows | Linux Xvfb; **belum** di Windows |
 | 24 Des 2026 | 0.3.0 | 19,6 MB | hanya bawaan Windows | Linux Xvfb; **belum** di Windows |
+| 24 Des 2026 | 0.4.0 / 0.5.0 | @UK@ | hanya bawaan Windows | Linux Xvfb; **belum** di Windows |

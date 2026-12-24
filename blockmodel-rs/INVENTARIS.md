@@ -8,7 +8,7 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | 1 | 44 | 0 | 5 | 39 |
 | 2 | 96 | 0 | 9 | 87 |
 | 3 | 56 | 0 | 1 | 55 |
-| 4 | 133 | 132 | 1 | 0 |
+| 4 | 133 | 0 | 0 | 133 |
 | 5 | 72 | 72 | 0 | 0 |
 | 6 | 177 | 177 | 0 | 0 |
 | 7 | 66 | 66 | 0 | 0 |
@@ -231,139 +231,139 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 
 | Jenis | Id | Judul | Status |
 |---|---|---|---|
-| node | `fl` | Flitch Aktif | belum |
-| menu | `fl > Terapkan flitch (buka Sayatan #D)` | Terapkan flitch (buka Sayatan #D) | belum |
-| node | `fl.2d` | Buat Flitch Aktif | belum |
-| panel | `BM / Dig block / fl` | BM / Dig block / fl | belum |
-| node | `dig` | Dig Block | belum |
-| menu | `dig > Buat dig block otomatis (flitch aktif)` | Buat dig block otomatis (flitch aktif) | belum |
-| menu | `dig > Hapus semua dig block di flitch aktif…` | Hapus semua dig block di flitch aktif… | belum |
-| node | `dig.auto` | Otomatis (kelas kadar) | belum |
-| panel | `BM / Dig block / auto` | BM / Dig block / auto | belum |
-| node | `dig.dest` | Tujuan (DEST) per material | belum |
-| panel | `BM / Dig block / dest` | BM / Dig block / dest | belum |
-| node | `dig.man` | Digit manual (snap sudut blok) | belum |
-| panel | `BM / Dig block / man` | BM / Dig block / man | belum |
-| node | `dig.str` | Rekap & edit string | belum |
-| panel | `Dig` | Dig | belum |
-| node | `dig.qc` | Pemeriksaan dig block | belum |
-| menu | `dig.qc > Periksa flitch aktif` | Periksa flitch aktif | belum |
-| menu | `dig.qc > Periksa semua flitch` | Periksa semua flitch | belum |
-| menu | `dig.qc > Lihat hasil terakhir` | Lihat hasil terakhir | belum |
-| menu | `dig.qc > ↓ Export CSV` | ↓ Export CSV | belum |
-| node | `dig.pst` | Preset kelas kadar & tujuan | belum |
-| menu | `dig.pst > ➕ Simpan pengaturan sekarang sebagai preset…` | ➕ Simpan pengaturan sekarang sebagai preset… | belum |
-| perintah | `dgStart` | ✎ Mulai | belum |
-| perintah | `dgFinish` | Selesai sebagai string terbuka (Enter) | belum |
-| perintah | `dgUndo` | Backspace | belum |
-| perintah | `dgCancel` | Esc | belum |
-| perintah | `lyApply` | Terapkan flitch | belum |
-| perintah | `elAll` | Semua | belum |
-| perintah | `elUnitDlg` | Ubah satuan elemen (g/t, %, ppm) | belum |
-| perintah | `dbRDel` | Hapus kelas | belum |
-| perintah | `dbRAdd` | + Kelas | belum |
-| perintah | `dbStdSave` | Simpan tabel kelas & warna material ini sebagai standar komputer ini ( | belum |
-| perintah | `dbStdUse` | Belum ada standar tersimpan | belum |
-| perintah | `lyDestDel` | Hapus aturan | belum |
-| perintah | `lyDestAdd` | + Aturan tujuan | belum |
-| perintah | `dbAuto` | ▦ Buat dig block otomatis | belum |
-| perintah | `afAdd` | + Aturan flag | belum |
-| perintah | `dbInner` | Perbarui garis ganda | belum |
-| perintah | `dbPanel` | Perbarui garis ganda | belum |
-| perintah | `dbDig` | ✎ Mulai | belum |
-| perintah | `dgQtImport` | Baca string dig block yang dibuat penampil #D Qt (gcex_dig_qt.json di | belum |
-| perintah | `lyU` | Kembalikan semua nama ke templat | belum |
-| node | `fl.list` | Semua flitch (#) | belum |
-| node | `fl.<rl>` | fl.<rl> | belum |
-| menu | `fl.<rl> > Buka flitch ini (Sayatan #D)` | Buka flitch ini (Sayatan #D) | belum |
-| menu | `fl.<rl> > Hapus semua dig block di flitch ini…` | Hapus semua dig block di flitch ini… | belum |
-| menu | `fl.<rl> > Jadikan flitch aktif & buka Sayatan #D` | Jadikan flitch aktif & buka Sayatan #D | belum |
-| menu | `fl.<rl> > Lihat running grade & tonase flitch ini` | Lihat running grade & tonase flitch ini | belum |
-| panel | `BM / Dig block` | BM / Dig block | belum |
-| node | `fl.<rl>.db` | fl.<rl>.db | belum |
-| node | `fl.<rl>.db.<id>` | fl.<rl>.db.<id> | belum |
-| menu | `fl.<rl>.db.<id> > Buka flitch & sorot` | Buka flitch & sorot | belum |
-| menu | `fl.<rl>.db.<id> > Edit bentuk…` | Edit bentuk… | belum |
-| node | `dig.fl` | Per flitch (#) | belum |
-| node | `dig.fl.<rl>` | dig.fl.<rl> | belum |
-| node | `dig.fl.<rl>.<id>` | dig.fl.<rl>.<id> | belum |
-| menu | `dig.fl.<rl>.<id> > Edit bentuk…` | Edit bentuk… | belum |
-| menu | `dig.fl.<rl>.<id> > Hapus dig block…` | Hapus dig block… | belum |
-| perintah | `dgGo` | Buka bidang string ini di Sayatan #D | belum |
-| perintah | `dgEditShape` | Edit bentuk: tarik titik, tarik titik tengah = tambah, Shift+klik = ha | belum |
-| perintah | `dgDel` | Hapus | belum |
-| perintah | `lyFlOff` | matikan | belum |
-| modul | `digman.js` | GC-Ex Block Model 0.14: digitasi manual dig block setara otomatis | belum |
-| modul | `digqt.js` | digqt.js -- membaca string dig block yang dibuat PENAMPIL 3D Qt (`gcex_dig_qt.json`). | belum |
-| modul | `flrev_bm.js` | GC-Ex Block Model 0.20: ADDITIONAL FLAGGING + REVIEW FLITCH PER FLITCH | belum |
-| modul | `inner_z.js` | String ganda / flagging sejajar dengan string induknya (BM 0.24.116, pemilik 27-11-2026) | belum |
-| modul | `multiel.js` | MULTI-ELEMEN: elemen laporan yang bisa dicentang (Au, Ag, Cu, Pb, Zn, SxS, ...) | sebagian |
-| modul | `sgfix.js` | SG terpusat, metode tonase "Seperti Surpac", audit blok per poligon | belum |
-| node | `dig.pst.<…>` | hanya muncul pada keadaan tertentu (gcops_bm.js) | belum |
-| node | `fl.ortho` | hanya muncul pada keadaan tertentu (ortho2d_bm.js) | belum |
-| pintasan | `gcex_base.html : Backspace Enter Escape` | Backspace Enter Escape | belum |
-| pintasan | `gcex_base.html : Enter Escape z` | Enter Escape z | belum |
-| pintasan | `gcex_base.html : baris lain` | lihat penangan keydown di gcex_base.html | belum |
-| pintasan | `digman.js : baris lain` | lihat penangan keydown di digman.js | belum |
-| perintah | `dDraft` | fungsi di gcex_base.html | belum |
-| perintah | `mdSet` | fungsi di gcex_base.html | belum |
-| kendali | `mdSet(models)` | isian di gcex_base.html | belum |
-| kendali | `mdSet(pts)` | isian di gcex_base.html | belum |
-| kendali | `mdSet(str)` | isian di gcex_base.html | belum |
-| perintah | `mdStrToDig` | fungsi di gcex_base.html | belum |
-| perintah | `dbSet` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `dbSet(wOn)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `dbSet(wG)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `dbSet(wSG)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `dbSet(dbMode)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `dbSet(bodyGap)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `dbSet(rAttr)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `dbRSet` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `lyDestSet` | fungsi di gcex_base.html § komposit flitch: kadar tiap kolom XY | belum |
-| kendali | `dbSet(mmw)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `dbSet(mmwMode)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `dbSet(dbMin)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `dbSet(chamf)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `dbSet(sfOff)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `dbSet(dbClose)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `dbSet(dbFill)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `dbSet(sfOn)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `dbSet(sfAttr)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `dbSet(sfCodes)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `dbSet(sxsAttr)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `dbSet(sxsThr)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `dbSet(dbMat)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| kendali | `bxSet(snap)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| kendali | `dbSet(strD)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `dbPickT` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `dbStrSet` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `dbDel` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `dbEdStart` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `dbPickAll` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `dbDelSel` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `dbDelFlitch` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `dbUndoDel` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `dbPopClose` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `dbStrKelas` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `dbKelasBuka` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `dbEdUndo` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `dbEdEnd` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `bxSGset` | fungsi di sgfix.js | belum |
-| kendali | `bxSGset(_x)` | isian di sgfix.js | belum |
-| perintah | `dbPop` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `dgmSetMat` | fungsi di digman.js | belum |
-| perintah | `dbSNset` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `dgmToDb` | fungsi di digman.js | belum |
-| perintah | `afDirty2` | fungsi di flrev_bm.js | belum |
-| kendali | `dbSet(sfCol)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| perintah | `afWarnaSemua` | fungsi di flrev_bm.js | belum |
-| perintah | `afSet` | fungsi di flrev_bm.js | belum |
-| perintah | `afDel` | fungsi di flrev_bm.js | belum |
-| kendali | `bxSGset(sgZero)` | isian di sgfix.js | belum |
-| kendali | `bxSGset(sgRep)` | isian di sgfix.js | belum |
-| perintah | `dbU` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
-| bagian | `komposit flitch` | komposit flitch: kadar tiap kolom XY = rata-rata tertimbang tebal x SG dari semua blok di dalam flitch | belum |
-| bagian | `DIG BLOCK per FLITCH` | DIG BLOCK per FLITCH (otomatis + digit manual + running grade & tonnage) | belum |
+| node | `fl` | Flitch Aktif | selesai |
+| menu | `fl > Terapkan flitch (buka Sayatan #D)` | Terapkan flitch (buka Sayatan #D) | selesai |
+| node | `fl.2d` | Buat Flitch Aktif | selesai |
+| panel | `BM / Dig block / fl` | BM / Dig block / fl | selesai |
+| node | `dig` | Dig Block | selesai |
+| menu | `dig > Buat dig block otomatis (flitch aktif)` | Buat dig block otomatis (flitch aktif) | selesai |
+| menu | `dig > Hapus semua dig block di flitch aktif…` | Hapus semua dig block di flitch aktif… | selesai |
+| node | `dig.auto` | Otomatis (kelas kadar) | selesai |
+| panel | `BM / Dig block / auto` | BM / Dig block / auto | selesai |
+| node | `dig.dest` | Tujuan (DEST) per material | selesai |
+| panel | `BM / Dig block / dest` | BM / Dig block / dest | selesai |
+| node | `dig.man` | Digit manual (snap sudut blok) | selesai |
+| panel | `BM / Dig block / man` | BM / Dig block / man | selesai |
+| node | `dig.str` | Rekap & edit string | selesai |
+| panel | `Dig` | Dig | selesai |
+| node | `dig.qc` | Pemeriksaan dig block | selesai |
+| menu | `dig.qc > Periksa flitch aktif` | Periksa flitch aktif | selesai |
+| menu | `dig.qc > Periksa semua flitch` | Periksa semua flitch | selesai |
+| menu | `dig.qc > Lihat hasil terakhir` | Lihat hasil terakhir | selesai |
+| menu | `dig.qc > ↓ Export CSV` | ↓ Export CSV | selesai |
+| node | `dig.pst` | Preset kelas kadar & tujuan | selesai |
+| menu | `dig.pst > ➕ Simpan pengaturan sekarang sebagai preset…` | ➕ Simpan pengaturan sekarang sebagai preset… | selesai |
+| perintah | `dgStart` | ✎ Mulai | selesai |
+| perintah | `dgFinish` | Selesai sebagai string terbuka (Enter) | selesai |
+| perintah | `dgUndo` | Backspace | selesai |
+| perintah | `dgCancel` | Esc | selesai |
+| perintah | `lyApply` | Terapkan flitch | selesai |
+| perintah | `elAll` | Semua | selesai |
+| perintah | `elUnitDlg` | Ubah satuan elemen (g/t, %, ppm) | selesai |
+| perintah | `dbRDel` | Hapus kelas | selesai |
+| perintah | `dbRAdd` | + Kelas | selesai |
+| perintah | `dbStdSave` | Simpan tabel kelas & warna material ini sebagai standar komputer ini ( | selesai |
+| perintah | `dbStdUse` | Belum ada standar tersimpan | selesai |
+| perintah | `lyDestDel` | Hapus aturan | selesai |
+| perintah | `lyDestAdd` | + Aturan tujuan | selesai |
+| perintah | `dbAuto` | ▦ Buat dig block otomatis | selesai |
+| perintah | `afAdd` | + Aturan flag | selesai |
+| perintah | `dbInner` | Perbarui garis ganda | selesai |
+| perintah | `dbPanel` | Perbarui garis ganda | selesai |
+| perintah | `dbDig` | ✎ Mulai | selesai |
+| perintah | `dgQtImport` | Baca string dig block yang dibuat penampil #D Qt (gcex_dig_qt.json di | selesai |
+| perintah | `lyU` | Kembalikan semua nama ke templat | selesai |
+| node | `fl.list` | Semua flitch (#) | selesai |
+| node | `fl.<rl>` | fl.<rl> | selesai |
+| menu | `fl.<rl> > Buka flitch ini (Sayatan #D)` | Buka flitch ini (Sayatan #D) | selesai |
+| menu | `fl.<rl> > Hapus semua dig block di flitch ini…` | Hapus semua dig block di flitch ini… | selesai |
+| menu | `fl.<rl> > Jadikan flitch aktif & buka Sayatan #D` | Jadikan flitch aktif & buka Sayatan #D | selesai |
+| menu | `fl.<rl> > Lihat running grade & tonase flitch ini` | Lihat running grade & tonase flitch ini | selesai |
+| panel | `BM / Dig block` | BM / Dig block | selesai |
+| node | `fl.<rl>.db` | fl.<rl>.db | selesai |
+| node | `fl.<rl>.db.<id>` | fl.<rl>.db.<id> | selesai |
+| menu | `fl.<rl>.db.<id> > Buka flitch & sorot` | Buka flitch & sorot | selesai |
+| menu | `fl.<rl>.db.<id> > Edit bentuk…` | Edit bentuk… | selesai |
+| node | `dig.fl` | Per flitch (#) | selesai |
+| node | `dig.fl.<rl>` | dig.fl.<rl> | selesai |
+| node | `dig.fl.<rl>.<id>` | dig.fl.<rl>.<id> | selesai |
+| menu | `dig.fl.<rl>.<id> > Edit bentuk…` | Edit bentuk… | selesai |
+| menu | `dig.fl.<rl>.<id> > Hapus dig block…` | Hapus dig block… | selesai |
+| perintah | `dgGo` | Buka bidang string ini di Sayatan #D | selesai |
+| perintah | `dgEditShape` | Edit bentuk: tarik titik, tarik titik tengah = tambah, Shift+klik = ha | selesai |
+| perintah | `dgDel` | Hapus | selesai |
+| perintah | `lyFlOff` | matikan | selesai |
+| modul | `digman.js` | GC-Ex Block Model 0.14: digitasi manual dig block setara otomatis | selesai |
+| modul | `digqt.js` | digqt.js -- membaca string dig block yang dibuat PENAMPIL 3D Qt (`gcex_dig_qt.json`). | selesai |
+| modul | `flrev_bm.js` | GC-Ex Block Model 0.20: ADDITIONAL FLAGGING + REVIEW FLITCH PER FLITCH | selesai |
+| modul | `inner_z.js` | String ganda / flagging sejajar dengan string induknya (BM 0.24.116, pemilik 27-11-2026) | selesai |
+| modul | `multiel.js` | MULTI-ELEMEN: elemen laporan yang bisa dicentang (Au, Ag, Cu, Pb, Zn, SxS, ...) | selesai |
+| modul | `sgfix.js` | SG terpusat, metode tonase "Seperti Surpac", audit blok per poligon | selesai |
+| node | `dig.pst.<…>` | hanya muncul pada keadaan tertentu (gcops_bm.js) | selesai |
+| node | `fl.ortho` | hanya muncul pada keadaan tertentu (ortho2d_bm.js) | selesai |
+| pintasan | `gcex_base.html : Backspace Enter Escape` | Backspace Enter Escape | selesai |
+| pintasan | `gcex_base.html : Enter Escape z` | Enter Escape z | selesai |
+| pintasan | `gcex_base.html : baris lain` | lihat penangan keydown di gcex_base.html | selesai |
+| pintasan | `digman.js : baris lain` | lihat penangan keydown di digman.js | selesai |
+| perintah | `dDraft` | fungsi di gcex_base.html | selesai |
+| perintah | `mdSet` | fungsi di gcex_base.html | selesai |
+| kendali | `mdSet(models)` | isian di gcex_base.html | selesai |
+| kendali | `mdSet(pts)` | isian di gcex_base.html | selesai |
+| kendali | `mdSet(str)` | isian di gcex_base.html | selesai |
+| perintah | `mdStrToDig` | fungsi di gcex_base.html | selesai |
+| perintah | `dbSet` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `dbSet(wOn)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `dbSet(wG)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `dbSet(wSG)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `dbSet(dbMode)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `dbSet(bodyGap)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `dbSet(rAttr)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `dbRSet` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `lyDestSet` | fungsi di gcex_base.html § komposit flitch: kadar tiap kolom XY | selesai |
+| kendali | `dbSet(mmw)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `dbSet(mmwMode)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `dbSet(dbMin)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `dbSet(chamf)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `dbSet(sfOff)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `dbSet(dbClose)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `dbSet(dbFill)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `dbSet(sfOn)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `dbSet(sfAttr)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `dbSet(sfCodes)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `dbSet(sxsAttr)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `dbSet(sxsThr)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `dbSet(dbMat)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| kendali | `bxSet(snap)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | selesai |
+| kendali | `dbSet(strD)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `dbPickT` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `dbStrSet` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `dbDel` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `dbEdStart` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `dbPickAll` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `dbDelSel` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `dbDelFlitch` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `dbUndoDel` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `dbPopClose` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `dbStrKelas` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `dbKelasBuka` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `dbEdUndo` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `dbEdEnd` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `bxSGset` | fungsi di sgfix.js | selesai |
+| kendali | `bxSGset(_x)` | isian di sgfix.js | selesai |
+| perintah | `dbPop` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `dgmSetMat` | fungsi di digman.js | selesai |
+| perintah | `dbSNset` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `dgmToDb` | fungsi di digman.js | selesai |
+| perintah | `afDirty2` | fungsi di flrev_bm.js | selesai |
+| kendali | `dbSet(sfCol)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| perintah | `afWarnaSemua` | fungsi di flrev_bm.js | selesai |
+| perintah | `afSet` | fungsi di flrev_bm.js | selesai |
+| perintah | `afDel` | fungsi di flrev_bm.js | selesai |
+| kendali | `bxSGset(sgZero)` | isian di sgfix.js | selesai |
+| kendali | `bxSGset(sgRep)` | isian di sgfix.js | selesai |
+| perintah | `dbU` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | selesai |
+| bagian | `komposit flitch` | komposit flitch: kadar tiap kolom XY = rata-rata tertimbang tebal x SG dari semua blok di dalam flitch | selesai |
+| bagian | `DIG BLOCK per FLITCH` | DIG BLOCK per FLITCH (otomatis + digit manual + running grade & tonnage) | selesai |
 
 ## Tahap 5
 
