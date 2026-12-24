@@ -25,11 +25,35 @@ pub struct CtUi {
     /// label nama & luas di 3D dan Layout peta
     pub lab: bool,
     pub ed: ct_edit_ui::CtEdit,
+    pub urung: Urung,
+}
+
+/// a111: riwayat catchment (salinan `ctSave`, paling banyak 30 langkah; `None` = belum ada hasil)
+#[derive(Default)]
+pub struct Urung {
+    st: Vec<Option<serde_json::Value>>,
+    kini: Option<serde_json::Value>,
+    /// ada perubahan yang belum dicatat
+    pub baru: bool,
+    /// sedang memulihkan: jangan dicatat
+    pulih: bool,
+}
+
+impl Urung {
+    fn catat(&mut self, s: Option<serde_json::Value>) {
+        self.baru = false;
+        if s != self.kini {
+            self.st.push(std::mem::replace(&mut self.kini, s));
+            if self.st.len() > 30 {
+                self.st.remove(0);
+            }
+        }
+    }
 }
 
 impl Default for CtUi {
     fn default() -> Self {
-        CtUi { buka: false, src: 0, o: Opsi::default(), op: 0.55, on: true, pilih: false, hasil: None, pg: None, nm_src: String::new(), galat: String::new(), tunda: None, ganti: None, lab: true, ed: Default::default() }
+        CtUi { buka: false, src: 0, o: Opsi::default(), op: 0.55, on: true, pilih: false, hasil: None, pg: None, nm_src: String::new(), galat: String::new(), tunda: None, ganti: None, lab: true, ed: Default::default(), urung: Default::default() }
     }
 }
 
@@ -113,6 +137,7 @@ impl App {
                     .map_or(e.clone(), |m| t(m).to_string());
             }
         }
+        self.ct.urung.baru = true;
         self.kotor = true;
     }
 
@@ -221,6 +246,52 @@ impl App {
         }
         self.ct.on = o["on"].as_bool().unwrap_or(true);
         self.kotor = true;
+        // project dibuka: riwayat mulai dari keadaan ini; Urungkan: tidak dicatat sebagai perubahan
+        let kini = self.ct_simpan();
+        let u = &mut self.ct.urung;
+        if !std::mem::take(&mut u.pulih) {
+            u.st.clear();
+        }
+        (u.kini, u.baru) = (kini, false);
+    }
+
+    /// Catat perubahan catchment begitu tetikus dilepas (seret titik = satu langkah); Ctrl+Z bila jendela catchment aktif.
+    pub(super) fn ct_urung_frame(&mut self, ctx: &egui::Context) {
+        if self.ct.urung.baru && !ctx.input(|i| i.pointer.any_down()) {
+            let s = self.ct_simpan();
+            self.ct.urung.catat(s);
+        }
+        let jendela = ctx.top_layer_id().is_some_and(|l| l.id == egui::Id::unique("catchment"));
+        if self.ct.buka
+            && (self.ct.ed.aktif || jendela)
+            && !self.ct.urung.st.is_empty()
+            && !ctx.egui_wants_keyboard_input()
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Z))
+        {
+            self.ct_urungkan();
+        }
+    }
+
+    /// a111 `ctUndo`
+    fn ct_urungkan(&mut self) {
+        let Some(s) = self.ct.urung.st.pop() else { return };
+        let edit = self.ct.ed.aktif;
+        match s {
+            Some(s) => {
+                self.ct.urung.pulih = true;
+                self.ct.tunda = Some(s);
+                self.ct_cek_tunda();
+                self.ct_edit(edit);
+            }
+            None => {
+                self.ct.o.pts.clear();
+                self.ct.hasil = None;
+                self.ct.pg = None;
+                self.ct.ed = Default::default();
+                (self.ct.urung.kini, self.ct.urung.baru) = (None, false);
+                self.kotor = true;
+            }
+        }
     }
 
     pub(super) fn ct_klik_3d(&mut self, p: [f64; 2]) {
@@ -342,7 +413,7 @@ impl App {
         self.lapbm_permukaan();
         let daftar = self.ct_daftar();
         let mut buka = true;
-        let (mut hitung, mut hapus, mut dxf, mut strf, mut buang) = (false, false, false, false, false);
+        let (mut urung, mut hitung, mut hapus, mut dxf, mut strf, mut buang) = (false, false, false, false, false, false);
         let mut nama_baru: Option<(usize, String)> = None;
         let mut op_ubah = false;
         let (mut poli, mut edit) = (false, None);
@@ -405,6 +476,7 @@ impl App {
                     ui.horizontal(|ui| {
                         hitung = ui.add(egui::Button::new(RichText::new(format!("▶ {}", t("Hitung catchment"))).color(Color32::WHITE)).fill(pri())).clicked();
                         hapus = ui.add_enabled(s.hasil.is_some(), egui::Button::new(t("Hapus"))).clicked();
+                        urung = ui.add_enabled(!s.urung.st.is_empty(), egui::Button::new(t("↶ Urungkan"))).on_hover_text(t("Urungkan perubahan catchment terakhir (Ctrl+Z)")).clicked();
                         if s.hasil.is_some() {
                             op_ubah |= ui.checkbox(&mut s.on, t("Tampilkan di 3D")).changed();
                         }
@@ -504,6 +576,9 @@ impl App {
                     }
                 });
             });
+        if urung {
+            self.ct_urungkan();
+        }
         if hitung {
             self.ct_hitung();
         }
@@ -517,6 +592,7 @@ impl App {
             self.ct.ganti = None;
             if let Some(c) = self.ct.hasil.as_mut().and_then(|h| h.c.get_mut(i)).filter(|_| !nm.is_empty()) {
                 c.nm = nm;
+                self.ct.urung.baru = true;
                 self.kotor = true;
             }
         }
@@ -530,6 +606,7 @@ impl App {
             self.ct.hasil = None;
             self.ct.pg = None;
             self.ct.ed = Default::default();
+            self.ct.urung.baru = true;
             self.kotor = true;
         }
         if op_ubah && self.ct.hasil.is_some() {
@@ -543,5 +620,22 @@ impl App {
             self.ct.pilih = false;
             self.ct_edit(false);
         }
+    }
+}
+
+#[cfg(test)]
+mod uji {
+    use super::*;
+    #[test]
+    fn riwayat_catchment() {
+        let mut u = Urung::default();
+        u.catat(Some(1.into()));
+        u.catat(Some(1.into())); // tidak berubah → tidak dicatat
+        u.catat(Some(2.into()));
+        assert_eq!((u.st.len(), u.st.pop(), u.st.pop()), (2, Some(Some(1.into())), Some(None)));
+        for i in 0..40 {
+            u.catat(Some((i * 7).into()));
+        }
+        assert_eq!(u.st.len(), 30);
     }
 }

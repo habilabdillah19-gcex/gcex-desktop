@@ -439,6 +439,11 @@ pub fn bangun_mesh(p: &Proyek, t: &Tampilan) -> Mesh {
 /// Sama dengan [`bangun_mesh`], tetapi blok dengan indeks di `sembunyi` ikut disembunyikan
 /// (dipakai animasi alat: blok hilang begitu selesai digali).
 pub fn bangun_mesh_sembunyi(p: &Proyek, t: &Tampilan, sembunyi: &std::collections::HashSet<usize>) -> Mesh {
+    bangun_mesh_warna(p, t, sembunyi, None)
+}
+
+/// Sama dengan [`bangun_mesh_sembunyi`] dengan warna per blok (indeks blok proyek) menggantikan `t.warna`.
+pub fn bangun_mesh_warna(p: &Proyek, t: &Tampilan, sembunyi: &std::collections::HashSet<usize>, khusus: Option<&[[f32; 3]]>) -> Mesh {
     let o = p.pusat();
     let idx = p.indeks_blok();
     let kr = rentang_bench(p);
@@ -508,7 +513,7 @@ pub fn bangun_mesh_sembunyi(p: &Proyek, t: &Tampilan, sembunyi: &std::collection
                 if (0..4).all(|n| zt[n] - zb[n] < eps) {
                     continue;
                 }
-                let rgb = warna_blok(p, &p.blok[bi], t, kr, gmaks);
+                let rgb = khusus.and_then(|w| w.get(bi).copied()).unwrap_or_else(|| warna_blok(p, &p.blok[bi], t, kr, gmaks));
                 let v = |n: usize, h: f64| Vec3::new(q[n].x, q[n].y, z(h));
                 // permukaan atas: bagian topografi di dalam rentang bench (dipotong tepat di kontur
                 // elevasi bench → batas bench lurus, tidak bergerigi), plus bagian datar di elevasi

@@ -21,6 +21,21 @@ pub struct RaUi {
     galat: String,
     /// bentuk awal + isian (tanpa pengaturan yang diuji) saat dicari: bila berubah, tabel tidak berlaku lagi
     dasar: serde_json::Value,
+    auto: Option<Auto>,
+}
+
+/// a14 `raRun`: cari pengaturan → pakai yang terbaik → terapkan saran yang masih berlaku; sekali jalan, bisa dikembalikan
+struct Auto {
+    /// 0 = mencari, 1 = pit dengan pengaturan terbaik dibuat, 2 = saran diterapkan & dibuat ulang, 3 = selesai
+    tahap: u8,
+    /// keadaan sebelum: pengaturan kerapian, pZmin, rG
+    lama: (Setelan, serde_json::Value, serde_json::Value),
+    selesai: Vec<String>,
+    nilai: [Option<String>; 2],
+}
+
+fn ringkas(n: &rapi::Nilai) -> String {
+    tr!("menggantung {} · silang {} · tidak dipatuhi {} · vol {} rb m³", n.gantung, n.silang, n.tak_patuh, angka(n.vol / 1000.0, 0))
 }
 
 /// isi project yang menentukan hasil pencarian selain pengaturan yang diuji sendiri
@@ -67,13 +82,21 @@ fn nama(s: &Setelan, k0: &Setelan) -> String {
 impl App {
     /// `tidyNote`: sesudah *Buat pit*, jendela dibuka bila ada cacat / peringatan (tidak saat demo terpandu atau kait uji)
     pub(super) fn ra_pit_baru(&mut self, p: &ps_core::pit_final::PitFinal) {
-        // kait uji: PITSTUDIO_RAPI=1 buka jendela, =2 langsung cari
+        // kait uji: PITSTUDIO_RAPI=1 buka jendela, =2 langsung cari, =3 rekomendasi otomatis
         if let Ok(v) = std::env::var("PITSTUDIO_RAPI") {
             self.ra.buka = true;
             if v == "2" && self.ra.jalan.is_none() && self.ra.hasil.is_none() {
                 self.ra_cari();
             }
+            if v == "3" && self.ra.auto.is_none() {
+                self.ra_auto_mulai();
+            }
             return;
+        }
+        match self.ra.auto.as_ref().map(|a| a.tahap) {
+            Some(3) => self.ra.auto = None, // pit dibuat lagi: laporan lama tidak berlaku
+            Some(_) => return,
+            None => {}
         }
         let bersih = p.rapi.as_ref().is_none_or(|n| n.rapi()) && !p.hasil.warn.iter().any(|w| rapi::perlu_saran(w));
         self.ra.buka = !bersih && !self.demo.aktif && std::env::var_os("PITSTUDIO_BUAT").is_none();
@@ -122,7 +145,130 @@ impl App {
         self.ra.jalan = Some(Kerja { hasil, maju, n, batal });
     }
 
+    fn ra_fix(&self) -> Vec<(&'static str, String)> {
+        let (Some(p), Some(pj)) = (&self.pf.hasil, &self.pit) else { return Vec::new() };
+        rapi::perbaikan(&p.hasil.warn, |k| pj["prm"][k].as_str().map_or_else(|| pj["prm"][k].as_f64().map_or(String::new(), |v| v.to_string()), str::to_string))
+    }
+
+    fn ra_nama_fix(&self, f: &(&'static str, String)) -> String {
+        let kini = self.prm_f(f.0).map_or_else(|| t("otomatis").to_string(), |v| v.to_string());
+        if f.0 == "pZmin" { tr!("RL bawah galian {} → {} (dasar yang tercapai)", kini, f.1) } else { tr!("Kemiringan jalan {}% → {}%", kini, f.1) }
+    }
+
+    pub(super) fn ra_auto_mulai(&mut self) {
+        let Some(pj) = &self.pit else { return };
+        let Ok(s) = rapi::setelan_project(pj) else { return };
+        let lama = (s, pj["prm"]["pZmin"].clone(), pj["prm"]["rG"].clone());
+        let n0 = self.pf.hasil.as_ref().and_then(|p| p.rapi.as_ref()).map(ringkas);
+        self.ra.auto = Some(Auto { tahap: 0, lama, selesai: Vec::new(), nilai: [n0, None] });
+        self.ra_cari();
+    }
+
+    /// tiap frame: lanjutkan rekomendasi otomatis begitu tahap sebelumnya selesai
+    fn ra_auto_maju(&mut self) {
+        let Some(tahap) = self.ra.auto.as_ref().map(|a| a.tahap).filter(|q| *q < 3) else { return };
+        if self.ra.jalan.is_some() || self.pf.jalan.is_some() {
+            return;
+        }
+        if tahap == 0 {
+            let Some(c) = &self.ra.hasil else {
+                // dibatalkan atau galat: tidak ada yang diubah
+                self.ra.auto = None;
+                return;
+            };
+            let (r, k0) = (&c.baris[c.terbaik], c.baris[0].set.clone());
+            let n0 = c.baris[0].nilai.as_ref().ok().map(ringkas);
+            if let Some(q) = &mut self.ra.auto {
+                q.nilai[0] = n0.or(q.nilai[0].take());
+            }
+            if c.terbaik > 0 && r.nilai.is_ok() {
+                let s = r.set.clone();
+                let a = tr!("Pengaturan kerapian: {}", nama(&s, &k0));
+                if let Some(q) = &mut self.ra.auto {
+                    (q.tahap, q.selesai) = (1, vec![a]);
+                }
+                self.ra_pakai(&s);
+                return;
+            }
+        }
+        if tahap < 2 {
+            let f = self.ra_fix();
+            let nm: Vec<String> = f.iter().map(|x| self.ra_nama_fix(x)).collect();
+            if let Some(q) = &mut self.ra.auto {
+                q.tahap = if f.is_empty() { 3 } else { 2 };
+                q.selesai.extend(nm);
+            }
+            if !f.is_empty() {
+                for (k, v) in f {
+                    self.prm_set(k, v.parse().ok());
+                }
+                self.kotor = true;
+                self.buat_pit();
+                return;
+            }
+        }
+        let n1 = self.pf.hasil.as_ref().and_then(|p| p.rapi.as_ref()).map(ringkas);
+        if let Some(q) = &mut self.ra.auto {
+            (q.tahap, q.nilai[1]) = (3, n1);
+        }
+    }
+
+    fn ra_pakai(&mut self, s: &Setelan) {
+        if let Some(pj) = self.pit.as_mut() {
+            s.ke_project(pj);
+        }
+        self.kotor = true;
+        self.buat_pit();
+    }
+
+    /// `raRestore`
+    fn ra_kembali(&mut self) {
+        let Some(a) = self.ra.auto.take() else { return };
+        if let Some(pj) = self.pit.as_mut() {
+            (pj["prm"]["pZmin"], pj["prm"]["rG"]) = (a.lama.1, a.lama.2);
+        }
+        self.ra_pakai(&a.lama.0);
+    }
+
+    /// bagian "Jalankan rekomendasi otomatis"; mengembalikan (mulai, kembalikan)
+    fn ra_auto_ui(&self, ui: &mut egui::Ui) -> (bool, bool) {
+        let siap = self.pf.jalan.is_none() && self.ra.jalan.is_none();
+        match &self.ra.auto {
+            Some(a) if a.tahap < 3 => {
+                ui.label(t("Menjalankan rekomendasi otomatis…"));
+                (false, false)
+            }
+            Some(a) => {
+                ui.label(tebal(t("Rekomendasi otomatis sudah dijalankan")));
+                for x in &a.selesai {
+                    ui.small(format!("✓ {x}"));
+                }
+                if a.selesai.is_empty() {
+                    ui.small(t("Tidak ada pengaturan yang perlu diubah; pengaturan Anda sudah yang terbaik dari yang diuji."));
+                }
+                for (j, n) in [t("Sebelum"), t("Sesudah")].iter().zip(&a.nilai) {
+                    ui.small(format!("{j}: {}", n.as_deref().unwrap_or("—")));
+                }
+                let k = !a.selesai.is_empty() && ui.add_enabled(siap, egui::Button::new(t("↺ Kembalikan pengaturan sebelumnya"))).clicked();
+                (ui.add_enabled(siap, egui::Button::new(t("▶ Jalankan lagi"))).clicked(), k)
+            }
+            None => {
+                let m = ui.add_enabled(siap, egui::Button::new(t("▶ Jalankan rekomendasi otomatis"))).clicked();
+                let f: Vec<String> = self.ra_fix().iter().map(|x| self.ra_nama_fix(x)).collect();
+                if !f.is_empty() {
+                    ui.small(tr!("Akan diterapkan: {}.", f.join("; ")));
+                }
+                ui.small(t("Pit dirancang ulang dengan beberapa pengaturan kerapian dan yang terbaik dipakai (lantai tidak lebih dangkal, volume berubah < 2%). Pengaturan sebelumnya bisa dikembalikan."));
+                (m, false)
+            }
+        }
+    }
+
     pub(super) fn ra_cek(&mut self, ctx: &egui::Context) {
+        self.ra_auto_maju();
+        if self.ra.auto.as_ref().is_some_and(|a| a.tahap < 3) {
+            ctx.request_repaint_after(std::time::Duration::from_millis(150));
+        }
         let Some(k) = &self.ra.jalan else { return };
         let Some(r) = k.hasil.lock().ok().and_then(|mut g| g.take()) else {
             ctx.request_repaint_after(std::time::Duration::from_millis(150));
@@ -147,6 +293,7 @@ impl App {
         }
         let p = self.pf.hasil.clone();
         let (mut buka, mut cari, mut batal, mut pakai) = (true, false, false, None::<Setelan>);
+        let (mut auto, mut kembali) = (false, false);
         let (merah, hijau, jingga) = (Color32::from_rgb(0xc9, 0x2a, 0x2a), hijau(), jingga());
         egui::Window::new(t("Desain › Kerapian & rekomendasi")).open(&mut buka).default_pos([252.0, 104.0]).default_size([950.0, 560.0]).min_width(520.0).vscroll(true).show(ctx, |ui| {
             let Some(p) = &p else {
@@ -155,17 +302,26 @@ impl App {
             };
             // peringatan hasil + saran
             let (f, fa) = (self.prm_f("pF").filter(|v| *v != 0.0).unwrap_or(15.0), self.prm_f("pFA").filter(|v| *v != 0.0).unwrap_or(300.0));
-            let w: Vec<&String> = p.hasil.warn.iter().filter(|w| rapi::perlu_saran(w)).collect();
+            // peringatan kembar cukup sekali (a14)
+            let mut w: Vec<&String> = Vec::new();
+            for x in p.hasil.warn.iter().filter(|w| rapi::perlu_saran(w)) {
+                if !w.contains(&x) {
+                    w.push(x);
+                }
+            }
             if !w.is_empty() {
                 ui.label(tebal(&tr!("Peringatan & saran dari hasil ({})", w.len())));
                 for x in w {
                     ui.small(RichText::new(format!("⚠ {}", x.trim_start_matches(['⚠', ' ']))).color(jingga));
-                    if let Some(s) = rapi::saran_peringatan(x, f, fa) {
+                    let udara = || p.hasil.saran_udara.clone().filter(|_| x.contains("badan jalan berada di atas topografi"));
+                    if let Some(s) = rapi::saran_peringatan(x, f, fa).or_else(udara) {
                         ui.small(s);
                     }
                 }
                 ui.add_space(6.0);
             }
+            (auto, kembali) = self.ra_auto_ui(ui);
+            ui.separator();
             let Some(n) = &p.rapi else {
                 ui.label(RichText::new(t("Kerapian belum diukur untuk hasil edit: klik Buat pit untuk mengukurnya.")).color(redup()));
                 return;
@@ -294,6 +450,12 @@ impl App {
                 });
             });
         });
+        if auto {
+            self.ra_auto_mulai();
+        }
+        if kembali {
+            self.ra_kembali();
+        }
         if cari {
             self.ra_cari();
         }
@@ -301,11 +463,7 @@ impl App {
             k.batal.store(true, Ordering::Relaxed);
         }
         if let Some(s) = pakai {
-            if let Some(pj) = self.pit.as_mut() {
-                s.ke_project(pj);
-            }
-            self.kotor = true;
-            self.buat_pit();
+            self.ra_pakai(&s);
         }
         self.ra.buka = buka;
     }

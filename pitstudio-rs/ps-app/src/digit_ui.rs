@@ -45,21 +45,38 @@ impl Default for Dga {
 }
 
 /// Isian parameter project (`prm`, disimpan sebagai teks seperti HTML).
-const PRM: [(&str, &str, &str, f64); 9] = [
+const PRM: [(&str, &str, &str, f64); 14] = [
     ("pH", "Tinggi bench", " m", 1.0),
     ("pA", "Sudut lereng bench", "°", 0.5),
     ("pB", "Lebar berm", " m", 0.5),
-    ("pN", "Berm lebar tiap N bench", "", 1.0),
-    ("pF", "Lebar berm lebar", " m", 0.5),
+    ("pN", "Berm setiap", " bench", 1.0),
+    ("pF", "Lebar lantai min.", " m", 0.5),
+    ("pFA", "Luas lantai min.", " m²", 10.0),
     ("pO", "Sudut lereng keseluruhan maks", "°", 0.5),
+    ("ptf", "Ikuti topografi, jarak tangkap", " m", 0.5),
     ("rW", "Lebar jalan", " m", 0.5),
     ("rG", "Kemiringan jalan", " %", 0.5),
+    ("rL", "Landing awal", " m", 1.0),
+    ("rR", "Radius putar", " m", 0.5),
+    ("vgap", "Gabung dasar urat bila celah <", " m", 1.0),
     ("vw", "Lebar dasar urat", " m", 1.0),
 ];
+/// isian yang di project berada di luar `prm` (`ptf`, `rL`, `rR`), dan nilai bawaan input HTML bila project tidak menyebutkannya
+const AKAR: [&str; 3] = ["ptf", "rL", "rR"];
+fn bawaan(k: &str) -> Option<f64> {
+    match k {
+        "ptf" => Some(3.0),
+        "rL" | "vgap" => Some(20.0),
+        "rR" => Some(12.0),
+        "pFA" => Some(300.0),
+        _ => None,
+    }
+}
 
 impl App {
     pub(super) fn prm_f(&self, k: &str) -> Option<f64> {
-        let v = self.pit.as_ref()?.get("prm")?.get(k)?;
+        let pj = self.pit.as_ref()?;
+        let v = if AKAR.contains(&k) { pj.get(k)? } else { pj.get("prm")?.get(k)? };
         v.as_f64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))
     }
 
@@ -68,7 +85,8 @@ impl App {
         if !pj["prm"].is_object() {
             pj["prm"] = json!({});
         }
-        pj["prm"][k] = Value::String(v.map_or(String::new(), |x| if x.fract() == 0.0 { format!("{x:.0}") } else { format!("{x}") }));
+        let isi = if AKAR.contains(&k) { &mut pj[k] } else { &mut pj["prm"][k] };
+        *isi = Value::String(v.map_or(String::new(), |x| if x.fract() == 0.0 { format!("{x:.0}") } else { format!("{x}") }));
     }
 
     pub(super) fn mode_dig(&self) -> String {
@@ -379,10 +397,11 @@ impl App {
         let mut semua = vec![pj["base"].clone()];
         semua.extend(ex);
         let (mut hapus, mut rl): (Option<usize>, Option<(usize, Option<f64>)>) = (None, None);
-        let mut atas: Option<(usize, Option<f64>)> = None;
+        let mut atas: Option<(usize, &str, Option<f64>)> = None;
         let mut jalan: Option<(usize, bool)> = None;
         let ron = pj["rOn"].as_bool().unwrap_or(true);
-        egui::Grid::new("dig_area").num_columns(6).spacing([8.0, 2.0]).show(ui, |ui| {
+        let dasar = pj["base"]["mode"].as_str().or(pj["smode"].as_str()).unwrap_or("bot") == "bot";
+        egui::Grid::new("dig_area").num_columns(7).spacing([8.0, 2.0]).show(ui, |ui| {
             for (i, a) in semua.iter().enumerate() {
                 let urat = a["kind"].as_str() == Some("line");
                 let n = a["src"].as_array().map_or(0, |v| v.len());
@@ -402,23 +421,31 @@ impl App {
                         }
                     });
                 }
-                {
-                    let v = a["zTop"].as_f64();
+                // a80: "atas" hanya untuk Dasar pit, "bawah" untuk Puncak pit / Batas topo, kecuali sudah berisi nilai
+                for (k, tanda, sesuai, tip) in [
+                    ("zTop", "≤ RL ", dasar, "RL atas area ini: di atasnya dianggap sudah tergali (tahap sebelumnya)"),
+                    ("zBot", "≥ RL ", !dasar, "RL bawah area ini (kosong = ikut RL bawah galian)"),
+                ] {
+                    let v = a[k].as_f64();
+                    if !sesuai && v.is_none() {
+                        ui.label("");
+                        continue;
+                    }
                     let mut on = v.is_some();
                     let mut z = v.unwrap_or(z0 + 50.0);
                     ui.horizontal(|ui| {
-                        if ui.checkbox(&mut on, "").on_hover_text(t("RL atas area ini: di atasnya dianggap sudah tergali (tahap sebelumnya)")).changed() {
-                            atas = Some((i, on.then_some(z)));
+                        if ui.checkbox(&mut on, "").on_hover_text(t(tip)).changed() {
+                            atas = Some((i, k, on.then_some(z)));
                         }
-                        if on && ui.add(egui::DragValue::new(&mut z).speed(1.0).prefix("≤ RL ")).changed() {
-                            atas = Some((i, Some(z)));
+                        if on && ui.add(egui::DragValue::new(&mut z).speed(1.0).prefix(tanda)).changed() {
+                            atas = Some((i, k, Some(z)));
                         }
                     });
                 }
-                {
+                if ron {
                     // a3: noRamp per area — area tanpa jalan sendiri dilayani jalan area lain setelah pit menyatu
                     let mut j = !a["noRamp"].as_bool().unwrap_or(false);
-                    if ui.add_enabled(ron, egui::Checkbox::new(&mut j, t("jalan"))).on_hover_text(t("Area ini punya jalan sendiri (A, B, C …). Tanpa centang: dilayani jalan area lain setelah pit menyatu.")).changed() {
+                    if ui.checkbox(&mut j, t("jalan")).on_hover_text(t("Area ini punya jalan sendiri (A, B, C …). Tanpa centang: dilayani jalan area lain setelah pit menyatu.")).changed() {
                         jalan = Some((i, j));
                     }
                 }
@@ -449,12 +476,12 @@ impl App {
             }
             self.pf.hasil = None;
         }
-        if let Some((i, z)) = atas {
+        if let Some((i, k, z)) = atas {
             let a = if i == 0 { pj["base"].as_object_mut() } else { pj["base"]["extra"].get_mut(i - 1).and_then(Value::as_object_mut) };
             if let Some(a) = a {
                 match z {
-                    Some(z) => a.insert("zTop".into(), json!(z)),
-                    None => a.remove("zTop"),
+                    Some(z) => a.insert(k.into(), json!(z)),
+                    None => a.remove(k),
                 };
             }
             self.pf.hasil = None;
@@ -642,6 +669,7 @@ impl App {
                 _ => t("RL acuan bench"),
             };
             egui::Grid::new("dig_prm").num_columns(2).spacing([8.0, 3.0]).show(ui, |ui| {
+                // a80: isian yang tidak relevan dengan mode disembunyikan, kecuali sudah berisi nilai
                 let mut rl_on = self.prm_f("srl").is_some();
                 let mut rl = self.prm_f("srl").unwrap_or(0.0);
                 ui.label(RichText::new(lab).color(redup())).on_hover_text(t("Kosong = otomatis dari topografi saat digitasi selesai"));
@@ -661,15 +689,41 @@ impl App {
                     }
                 });
                 ui.end_row();
+                for (k, nm, sesuai, tip) in [
+                    ("pZmax", "RL atas galian", m2 == "bot", "Kosong = sampai topografi. Galian di atas RL ini dianggap sudah tergali."),
+                    ("pZmin", "RL bawah galian", m2 != "bot", "Bench dibangun turun sampai RL ini (kosong = lantai minimum)."),
+                ] {
+                    let ada = self.prm_f(k);
+                    if !sesuai && ada.is_none() {
+                        continue;
+                    }
+                    let (mut on, mut v) = (ada.is_some(), ada.or(self.prm_f("srl")).unwrap_or(0.0));
+                    ui.label(RichText::new(t(nm)).color(redup())).on_hover_text(t(tip));
+                    ui.horizontal(|ui| {
+                        let c1 = ui.checkbox(&mut on, "").changed();
+                        if c1 | ui.add_enabled(on, egui::DragValue::new(&mut v).speed(1.0).suffix(" m")).changed() {
+                            self.prm_set(k, on.then_some(v));
+                        }
+                    });
+                    ui.end_row();
+                }
+                let ron = self.pit.as_ref().and_then(|p| p["rOn"].as_bool()).unwrap_or(true);
+                let urat = self.pit.as_ref().map_or(0, |p| {
+                    let b = &p["base"];
+                    b["extra"].as_array().into_iter().flatten().chain([b]).filter(|a| a["kind"] == "line").count()
+                });
                 for (k, nm, suf, sp) in PRM {
-                    let Some(mut v) = self.prm_f(k) else { continue };
+                    if (k.starts_with('r') && !ron) || (k == "vgap" && urat < 2) {
+                        continue;
+                    }
+                    let Some(mut v) = self.prm_f(k).or_else(|| bawaan(k)) else { continue };
                     ui.label(RichText::new(t(nm)).color(redup()));
                     if ui.add(egui::DragValue::new(&mut v).speed(sp).suffix(suf)).changed() {
                         self.prm_set(k, Some(v));
                     }
                     ui.end_row();
                 }
-                let mut ron = self.pit.as_ref().and_then(|p| p["rOn"].as_bool()).unwrap_or(false);
+                let mut ron = ron;
                 ui.label(RichText::new(t("Jalan (ramp)")).color(redup()));
                 if ui.checkbox(&mut ron, "").changed()
                     && let Some(pj) = self.pit.as_mut()

@@ -456,6 +456,7 @@ fn dari_edit(pj: &Value, e: crate::desain::edit::HasilEdit, t0: std::time::Insta
         info: Vec::new(),
         stg: None,
         jalan: Vec::new(),
+        saran_udara: None,
     };
     let prm = [h, k.num("pA"), k.num("pB"), k.num("pN")];
     Ok((PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None }, e))

@@ -172,7 +172,7 @@ impl App {
                 || rfd::MessageDialog::new()
                     .set_level(rfd::MessageLevel::Warning)
                     .set_title("Pit Studio")
-                    .set_description(tr!("Pulihkan cadangan {}?\\nKeadaan sekarang dicadangkan dulu.", umur(e.t)))
+                    .set_description(tr!("Pulihkan cadangan {}?\nKeadaan sekarang dicadangkan dulu.", umur(e.t)))
                     .set_buttons(rfd::MessageButtons::OkCancel)
                     .show()
                     == rfd::MessageDialogResult::Ok;

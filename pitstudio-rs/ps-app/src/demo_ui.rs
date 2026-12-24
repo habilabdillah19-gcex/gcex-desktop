@@ -167,11 +167,13 @@ impl App {
                 self.putar = false;
                 self.ps_buka = false;
                 self.tampil.warna = ModeWarna::Periode;
+                self.un.warna = Default::default();
                 self.tampil.sampai_periode = n.min(self.proyek.periode.len() as u32);
             }
             Aksi::Putar => {
                 self.ps_buka = false;
                 self.tampil.warna = ModeWarna::Periode;
+                self.un.warna = Default::default();
                 self.alat = true;
                 self.alat_selesai = false;
                 self.tampil.sampai_periode = 0;
@@ -183,6 +185,7 @@ impl App {
                 self.ktab = 1;
                 self.ps_buka = false;
                 self.tampil.warna = ModeWarna::Periode;
+                self.un.warna = Default::default();
                 self.tampil.sampai_periode = 0;
             }
         }

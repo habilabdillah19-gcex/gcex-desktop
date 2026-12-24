@@ -31,7 +31,7 @@ pub struct B3Ui {
     pub versi: u64,
     pesan: Option<Result<String, String>>,
     /// unsur yang kelasnya sedang diatur
-    edit: Option<String>,
+    pub edit: Option<String>,
 }
 
 fn berkas() -> Option<std::path::PathBuf> {
@@ -47,6 +47,9 @@ impl B3Ui {
             let _ = std::fs::write(f, t);
         }
     }
+    pub fn kelas_unsur(&self) -> &KelasUnsur {
+        &self.kls
+    }
     /// skala kotak (celah) dan keburaman untuk GPU
     pub fn gpu(&self, solo: bool) -> [f32; 2] {
         [1.0 - self.p.atur.celah.clamp(0.0, 0.4), if self.on && !solo { self.p.atur.op } else { 0.0 }]
@@ -55,7 +58,7 @@ impl B3Ui {
 pub(super) fn warna32(c: u32) -> Color32 {
     Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, c as u8)
 }
-fn rentang(k: &Kelas) -> String {
+pub(super) fn rentang(k: &Kelas) -> String {
     format!("{}{}", k.lo, k.hi.map_or("+".into(), |h| format!("–{h}")))
 }
 /// isian angka opsional (kosong = tanpa batas); true bila nilainya berubah
@@ -74,7 +77,7 @@ fn isian(ui: &mut egui::Ui, id: &str, v: &mut Option<f64>, petunjuk: &str) -> bo
     let b = if s.is_empty() { None } else { s.parse().ok().filter(|v: &f64| v.is_finite()).or(*v) };
     std::mem::replace(v, b) != b
 }
-fn pilih_unsur(ui: &mut egui::Ui, id: &str, v: &mut String, nm: &[String]) -> bool {
+pub(super) fn pilih_unsur(ui: &mut egui::Ui, id: &str, v: &mut String, nm: &[String]) -> bool {
     let lama = v.clone();
     egui::ComboBox::from_id_salt(id).width(90.0).selected_text(v.as_str()).show_ui(ui, |ui| {
         for n in nm {
@@ -83,8 +86,64 @@ fn pilih_unsur(ui: &mut egui::Ui, id: &str, v: &mut String, nm: &[String]) -> bo
     });
     *v != lama
 }
-fn nama_bawah(a: &str, utama: &str) -> &'static str {
+pub(super) fn nama_bawah(a: &str, utama: &str) -> &'static str {
     if a == utama { "Waste" } else { t("di bawah kelas") }
+}
+
+/// `ufFltUi`: daftar baris filter unsur; mengembalikan unsur yang kelasnya mau diatur
+pub(super) fn baris_saring(ui: &mut egui::Ui, saring: &mut Vec<Saring>, nm: &[String], kls: &KelasUnsur, utama: &str) -> Option<String> {
+    let mut edit = None;
+    let mut hapus = None;
+    for (i, f) in saring.iter_mut().enumerate() {
+        ui.push_id(("b3f", i), |ui| {
+            ui.horizontal(|ui| {
+                if pilih_unsur(ui, "a", &mut f.a, nm) {
+                    *f = Saring { a: f.a.clone(), kelas: f.kelas, ..Default::default() };
+                }
+                if ui.selectable_label(!f.kelas, t("rentang")).clicked() {
+                    f.kelas = false;
+                }
+                if ui.selectable_label(f.kelas, t("kelas")).clicked() {
+                    f.kelas = true;
+                }
+                if ui.small_button("✕").on_hover_text(t("Hapus filter ini")).clicked() {
+                    hapus = Some(i);
+                }
+            });
+            if f.kelas {
+                ui.horizontal_wrapped(|ui| {
+                    let r = kls.get(&f.a).cloned().unwrap_or_default();
+                    let l = r.iter().enumerate().map(|(i, k)| (i as i32, format!("{} {}", k.m, rentang(k))));
+                    for (c, s) in l.chain([(-1, nama_bawah(&f.a, utama).into())]) {
+                        let mut on = !f.tutup.contains(&c);
+                        if ui.checkbox(&mut on, s).changed() {
+                            if on { f.tutup.remove(&c) } else { f.tutup.insert(c) };
+                        }
+                    }
+                    if ui.small_button(t("atur kelas")).clicked() {
+                        edit = Some(f.a.clone());
+                    }
+                });
+            } else {
+                ui.horizontal(|ui| {
+                    ui.label(t("dari"));
+                    isian(ui, "lo", &mut f.lo, "");
+                    ui.label(t("sampai"));
+                    isian(ui, "hi", &mut f.hi, "");
+                });
+            }
+        });
+    }
+    if let Some(i) = hapus {
+        saring.remove(i);
+    }
+    ui.horizontal(|ui| {
+        if ui.button(t("+ filter unsur")).clicked() {
+            saring.push(Saring { a: utama.to_string(), ..Default::default() });
+        }
+        ui.small(RichText::new(if saring.is_empty() { t("belum ada filter: semua blok tampil") } else { t("semua filter berlaku bersamaan") }).color(redup()));
+    });
+    edit
 }
 
 impl App {
@@ -227,6 +286,21 @@ impl App {
             }
         });
     }
+    /// unsur utama (kelas Laporan G×T) untuk blok tambang
+    pub(super) fn un_utama(&self) -> String {
+        self.lapisan.iter().find_map(|l| l.bm.as_ref()).map_or(String::new(), |m| self.b3_aturan(m).attr)
+    }
+    /// kelas unsur untuk warna & filter blok tambang: yang belum ada dibuat (utama = aturan kadar, lain = tersimpan / kuantil)
+    pub(super) fn b3_siapkan_kelas(&mut self, nm: &[String]) {
+        let Some(m) = self.lapisan.iter().find_map(|l| l.bm.as_ref()) else { return };
+        let a = self.b3_aturan(m);
+        let baru: Vec<(String, Vec<Kelas>)> = (nm.iter())
+            .filter(|n| **n == a.attr || !self.b3.kls.contains_key(*n))
+            .filter_map(|n| Some((n.clone(), if *n == a.attr { b3::kelas_utama(&a) } else { self.b3.p.kelas.get(n).cloned().unwrap_or_else(|| b3::kelas_otomatis(m.num.get(n).unwrap_or(&Default::default()))) })))
+            .collect();
+        self.b3.kls.extend(baru);
+    }
+
     fn b3_utama(&self) -> String {
         self.b3.siap.as_ref().map_or(String::new(), |s| self.b3_aturan(&s.m).attr)
     }
@@ -280,6 +354,17 @@ impl App {
 
     pub(super) fn jendela_bm3d(&mut self, ctx: &egui::Context) {
         if !self.b3.buka {
+            // *atur kelas* dari blok tambang
+            if self.b3.edit.is_some() {
+                let utama = self.un_utama();
+                let mut b = std::mem::take(&mut self.b3);
+                let lama = b.p.clone();
+                self.b3_kelas(ctx, &mut b, &utama);
+                if b.p != lama {
+                    b.simpan();
+                }
+                self.b3 = b;
+            }
             return;
         }
         let desain: Vec<String> = self.b3_desain().into_iter().map(|d| d.0).collect();
@@ -370,56 +455,9 @@ impl App {
                     });
                 });
                 egui::CollapsingHeader::new(t("Filter")).default_open(!o.saring.is_empty() || o.zlo.is_some() || o.zhi.is_some()).show(ui, |ui| {
-                    let mut hapus = None;
-                    for (i, f) in o.saring.iter_mut().enumerate() {
-                        ui.push_id(("b3f", i), |ui| {
-                            ui.horizontal(|ui| {
-                                if pilih_unsur(ui, "a", &mut f.a, &nm) {
-                                    *f = Saring { a: f.a.clone(), kelas: f.kelas, ..Default::default() };
-                                }
-                                if ui.selectable_label(!f.kelas, t("rentang")).clicked() {
-                                    f.kelas = false;
-                                }
-                                if ui.selectable_label(f.kelas, t("kelas")).clicked() {
-                                    f.kelas = true;
-                                }
-                                if ui.small_button("✕").on_hover_text(t("Hapus filter ini")).clicked() {
-                                    hapus = Some(i);
-                                }
-                            });
-                            if f.kelas {
-                                ui.horizontal_wrapped(|ui| {
-                                    let r = b.kls.get(&f.a).cloned().unwrap_or_default();
-                                    let l = r.iter().enumerate().map(|(i, k)| (i as i32, format!("{} {}", k.m, rentang(k))));
-                                    for (c, s) in l.chain([(-1, nama_bawah(&f.a, &utama).into())]) {
-                                        let mut on = !f.tutup.contains(&c);
-                                        if ui.checkbox(&mut on, s).changed() {
-                                            if on { f.tutup.remove(&c) } else { f.tutup.insert(c) };
-                                        }
-                                    }
-                                    if ui.small_button(t("atur kelas")).clicked() {
-                                        b.edit = Some(f.a.clone());
-                                    }
-                                });
-                            } else {
-                                ui.horizontal(|ui| {
-                                    ui.label(t("dari"));
-                                    isian(ui, "lo", &mut f.lo, "");
-                                    ui.label(t("sampai"));
-                                    isian(ui, "hi", &mut f.hi, "");
-                                });
-                            }
-                        });
+                    if let Some(a) = baris_saring(ui, &mut o.saring, &nm, &b.kls, &utama) {
+                        b.edit = Some(a);
                     }
-                    if let Some(i) = hapus {
-                        o.saring.remove(i);
-                    }
-                    ui.horizontal(|ui| {
-                        if ui.button(t("+ filter unsur")).clicked() {
-                            o.saring.push(Saring { a: utama.clone(), ..Default::default() });
-                        }
-                        ui.small(RichText::new(if o.saring.is_empty() { t("belum ada filter: semua blok tampil") } else { t("semua filter berlaku bersamaan") }).color(redup()));
-                    });
                     let z = b.h.z.map(|z| z.map(|v| angka(v, 1))).unwrap_or_default();
                     ui.horizontal(|ui| {
                         ui.label(t("RL dari"));
@@ -489,12 +527,15 @@ impl App {
                 }
                 if ui.button(t("Otomatis (kuantil)")).on_hover_text(t("Ganti dengan kelas kuantil P50 / P75 / P90 dari blok yang dimuat")).clicked() {
                     b.p.kelas.remove(&a);
+                    b.kls.remove(&a);
                     b.hitung = None;
+                    self.kotor = true;
                     r = awal.clone();
                 }
             });
             if r != awal {
                 b.kls.insert(a.clone(), r.clone());
+                self.kotor = true;
                 b.p.kelas.insert(a.clone(), r);
             }
         });
@@ -512,7 +553,7 @@ fn batas_teks(lo: Option<f64>, hi: Option<f64>) -> Option<String> {
     }
 }
 /// pita gradasi skema
-fn pita(ui: &mut egui::Ui, s: Skema, w: f32) {
+pub(super) fn pita(ui: &mut egui::Ui, s: Skema, w: f32) {
     let (r, _) = ui.allocate_exact_size(Vec2::new(w, 9.0), egui::Sense::hover());
     let n = 40;
     for i in 0..n {

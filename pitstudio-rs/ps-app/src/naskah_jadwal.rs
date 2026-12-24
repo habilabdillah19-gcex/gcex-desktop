@@ -93,6 +93,7 @@ impl App {
         self.legenda = true;
         self.lini = true;
         self.tampil.warna = ModeWarna::Bench;
+        self.un.warna = Default::default();
         self.kam = Kamera { jarak: self.kam.jarak * 1.25, ..self.kamera_utuh(-1.5, 0.5) };
         self.naskah = Some(naskah::Naskah::baru(susun()));
     }

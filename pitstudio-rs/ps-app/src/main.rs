@@ -16,6 +16,7 @@ mod naskah_jadwal;
 mod pit_ui;
 mod pitshell_ui;
 mod shell_lanjut;
+mod unsur_ui;
 mod catchment_ui;
 mod ct_edit_ui;
 mod cetak;
@@ -57,7 +58,7 @@ use eframe::egui::{self, Color32, Frame, Margin, RichText, Stroke, Vec2};
 use glam::{Mat4, Vec3, Vec4};
 use i18n::{t, tr};
 use ps_core::jadwal::{Fleet, InputJadwal, Pengaturan, PeriodeKal};
-use ps_core::{Mesh, ModeWarna, Periode, Proyek, Tampilan, bangun_mesh_sembunyi, raycast, rentang_bench};
+use ps_core::{Mesh, ModeWarna, Periode, Proyek, Tampilan, bangun_mesh_warna, raycast, rentang_bench};
 use serde_json::json;
 use std::sync::Arc;
 use tema::*;
@@ -201,6 +202,78 @@ const ARAH: [(&str, &str); 9] = [
     ("315", "Barat laut"),
 ];
 
+/// a106 `apSlopeDeg`: lereng kerja 1–88° (kosong = 25°)
+fn lereng_kerja(sq: &serde_json::Map<String, serde_json::Value>) -> f64 {
+    let a = cfg_num(sq, "slope");
+    if a > 0.0 { a.clamp(1.0, 88.0) } else { 25.0 }
+}
+
+/// a106 `apAturHint` untuk cara Otomatis
+fn petunjuk_aturan(sq: &serde_json::Map<String, serde_json::Value>, bh: f64, radial: bool) -> String {
+    let (prec, acc) = (cfg_bool(sq, "prec"), cfg_bool(sq, "acc"));
+    if !prec && !acc {
+        return if radial {
+            t("Aturan mati — lereng kerja di atas tetap dipakai untuk urutan kerucut dari titik pusat / dari tepi.")
+        } else {
+            t("Aturan mati: Otomatis hanya memakai beda bench maks.")
+        }
+        .into();
+    }
+    let mut h = Vec::new();
+    if prec {
+        let al = lereng_kerja(sq);
+        h.push(tr!("Lereng kerja {}°: bench di atas harus sudah mundur ≥ {} m per bench ke segala arah (kerucut).", al, angka(bh / al.to_radians().tan(), 1)));
+    }
+    if acc {
+        h.push(t("Akses: satu bukaan per bench lalu melebar ke blok tetangga.").to_string());
+    }
+    if radial {
+        h.push(t("Lereng ini juga dipakai untuk urutan kerucut strategi dari titik pusat / dari tepi.").to_string());
+    }
+    h.join(" ")
+}
+
+/// pesan jadwal otomatis yang dihentikan kuncian (a68) + saran a106 `apSaranSR`: bila SR maks sudah ≥ SR sisa, penyebabnya urutan fisik
+fn pesan_henti(s: &ps_core::jadwal::Berhenti, cfg: &Pengaturan) -> String {
+    let f = |v: f64| if v.is_finite() { angka(v, 2) } else { "∞".into() };
+    let (tg, sq) = (&cfg.tg, &cfg.sq);
+    let n = |k: &str| cfg_num(tg, k);
+    if s.lock != "sr" && !s.lock.is_empty() {
+        let grade = s.lock == "grade";
+        let apa = if grade { tr!("kadar {}–{} g/t", n("gmin"), if n("gmax") > 0.0 { n("gmax").to_string() } else { "∞".into() }) } else { tr!("sulfida {}% ± {}", n("sulf"), n("sulftol")) };
+        let saran = if grade { t("lebarkan rentang kadar") } else { t("lebarkan toleransi atau ubah sasaran sulfida") };
+        return tr!("⚠ Jadwal otomatis dihentikan di {}: {} meleset di {} periode (jatah {}). Sisa {} blok. Saran: {}, turunkan % wajib, atau perkecil area.", s.lab, apa, s.miss, s.allow, s.left, saran);
+    }
+    let kepala = tr!(
+        "⚠ Jadwal otomatis dihentikan di {}: SR maks {} meleset di {} periode (jatah {}). Sisa {} blok: ore {} t, waste {} BCM → SR sisa {} (SR seluruh area {}).",
+        s.lab,
+        n("srmax"),
+        s.miss,
+        s.allow,
+        s.left,
+        angka(s.lo, 0),
+        angka(s.lw, 0),
+        f(s.sr_left),
+        f(s.sr_all)
+    );
+    let perlu = s.sr_left.max(s.sr_all);
+    let saran = if n("srmax") >= perlu {
+        let mut a = Vec::new();
+        if cfg_bool(sq, "prec") {
+            a.push(tr!("perbesar lereng kerja (sekarang {}°)", lereng_kerja(sq)));
+        }
+        if cfg_bool(sq, "acc") {
+            a.push(t("matikan aturan akses").to_string());
+        }
+        a.push(t("pakai periode lebih panjang").to_string());
+        a.push(t("turunkan % wajib").to_string());
+        tr!("Saran: SR sisa ({}) sudah di bawah SR maks {} — periode meleset karena urutan fisik (lereng / akses / beda bench) memaksa kupas waste lebih dulu. {}.", f(s.sr_left), n("srmax"), a.join(", "))
+    } else {
+        tr!("Saran: naikkan SR maks ke ≥ {}, turunkan % wajib, atau perkecil area / kupas waste lebih dulu.", f(perlu))
+    };
+    format!("{kepala} {saran}")
+}
+
 fn strategi_nama(v: &str) -> &'static str {
     STRATEGI.iter().find(|s| s.0 == v).map_or(t("Kejar ore"), |s| t(s.1))
 }
@@ -324,6 +397,7 @@ struct App {
     say: sayatan_ui::SayUi,
     ly: layout_ui::LyUi,
     psh: pitshell_ui::PshUi,
+    un: unsur_ui::UnsurUi,
     ct: catchment_ui::CtUi,
     /// warna topografi (a59) & warna garis (a95)
     wr: warna_ui::Warna,
@@ -461,6 +535,7 @@ impl App {
             lap_bm: Default::default(),
             say: Default::default(),
             psh: Default::default(),
+            un: Default::default(),
             ct: Default::default(),
             b3: bm3d_ui::B3Ui::muat(),
             kk: Default::default(),
@@ -896,14 +971,7 @@ impl App {
                 let n_sel = h.selesai.iter().filter(|x| x.is_some()).count();
                 jd.peringatan = h.stop.is_some();
                 jd.ringkas = if let Some(s) = &h.stop {
-                    tr!(
-                        "⚠ Jadwal otomatis dihentikan di {}: SR maks meleset di {} periode (jatah {}). Sisa {} blok → SR sisa {}.",
-                        s.lab,
-                        s.miss,
-                        s.allow,
-                        s.left,
-                        angka(s.sr_left, 2)
-                    )
+                    pesan_henti(s, &jd.cfg)
                 } else if man {
                     tr!("Rencana tambang (klik blok): {} blok selesai, {} belum.", n_sel, h.sisa.len())
                 } else {
@@ -919,9 +987,11 @@ impl App {
                 // Klik blok: tetap di langkah 3 supaya kolom berikutnya bisa langsung diklik
                 if warnai && man {
                     self.tampil.warna = ModeWarna::Periode;
+                    self.un.warna = Default::default();
                     self.lini = true;
                 } else if warnai {
                     self.tampil.warna = ModeWarna::Periode;
+                    self.un.warna = Default::default();
                     self.langkah = 4;
                     self.lini = true;
                 }
@@ -1110,6 +1180,7 @@ impl App {
         self.putar = false;
         if self.tampil.warna == ModeWarna::Periode {
             self.tampil.warna = ModeWarna::Bench;
+            self.un.warna = Default::default();
         }
         self.pesan = t("Hasil jadwal dihapus.").into();
         self.kotor = true;
@@ -1121,15 +1192,18 @@ impl App {
     }
 
     fn bangun(&mut self) {
+        self.un_kelas();
+        let (un_warna, mut un_tutup) = self.un_mesh();
         let jalur = self.jl_tampil();
         self.mesh = if (self.jl.aktif && self.jl.hasil.is_some()) || self.mj_aktif() {
             Default::default()
         } else if self.alat_aktif() {
             // periode berjalan: blok periode ini tampil sampai selesai digali loader
             let t = Tampilan { sampai_periode: self.tampil.sampai_periode - 1, ..self.tampil };
-            bangun_mesh_sembunyi(&self.proyek, &t, &self.alat_gali)
+            un_tutup.extend(&self.alat_gali);
+            bangun_mesh_warna(&self.proyek, &t, &un_tutup, un_warna.as_deref())
         } else {
-            bangun_mesh_sembunyi(&self.proyek, &self.tampil, &Default::default())
+            bangun_mesh_warna(&self.proyek, &self.tampil, &un_tutup, un_warna.as_deref())
         };
         let mut mesh = std::mem::take(&mut self.mesh);
         // pit final: permukaan pit + topografi terpotong pit (cutTopo) menggantikan topografi utuh
@@ -1777,8 +1851,12 @@ impl App {
                         (ModeWarna::Kadar, t("Kadar")),
                         (ModeWarna::Periode, t("Periode tambang")),
                     ] {
-                        ui.radio_value(&mut self.tampil.warna, m, nm);
+                        if ui.radio(self.un.warna == Default::default() && self.tampil.warna == m, nm).clicked() {
+                            self.tampil.warna = m;
+                            self.kotor |= std::mem::take(&mut self.un.warna) != Default::default();
+                        }
                     }
+                    self.un_properti(ui);
                     ui.add_space(4.0);
                     let (k0, k1) = rentang_bench(&self.proyek);
                     let b0 = (self.tampil.bench_min, self.tampil.bench_maks);
@@ -2515,6 +2593,9 @@ impl App {
                     if self.proyek.blok.is_empty() {
                         return;
                     }
+                    if !self.mj_aktif() && self.un_legenda(ui) {
+                        return;
+                    }
                     match self.tampil.warna {
                         ModeWarna::Periode if self.mj_aktif() => self.mj_legenda(&kotak, ui),
                         ModeWarna::Periode => {
@@ -2809,6 +2890,7 @@ impl App {
             let mut acc = cfg_bool(sq, "acc");
             ui.checkbox(&mut acc, t("Akses: bench yang dibuka melebar dari bukaan yang ada"));
             cfg_set(sq, "acc", cfg_bool(sq, "acc"), acc);
+            ui.label(RichText::new(petunjuk_aturan(sq, self.proyek.bh, radial)).small().color(redup()));
             // 0.1.42 aturan tambang: bench baru dibuka dari jalan angkut (drop cut) · lantai kerja bench atas
             let mut ramp = cfg_bool(sq, "ramp");
             ui.checkbox(&mut ramp, t("Bench baru dibuka dari jalan angkut (drop cut)"))
@@ -3025,6 +3107,7 @@ impl App {
                     sp = 1;
                 }
                 self.tampil.warna = ModeWarna::Periode;
+                self.un.warna = Default::default();
                 self.kotor = true;
             }
             if (if jalur { self.jl.alat } else { self.alat }) && ui.button(format!("{}×", self.alat_spd)).on_hover_text(t("Kecepatan animasi")).clicked() {
@@ -3100,6 +3183,7 @@ impl App {
             self.tampil.sampai_periode = sp;
             // "klik periode = lihat di 3D": tampilkan warna periode seperti HTML
             self.tampil.warna = ModeWarna::Periode;
+            self.un.warna = Default::default();
             self.kotor = true;
         }
     }
@@ -3287,6 +3371,7 @@ impl eframe::App for App {
         self.jendela_layout(&ctx);
         self.jendela_pilih_edit(&ctx);
         self.jendela_pitshell(&ctx);
+        self.ct_urung_frame(&ctx);
         self.jendela_catchment(&ctx);
         self.jendela_orto(&ctx);
         self.jendela_bm3d(&ctx);

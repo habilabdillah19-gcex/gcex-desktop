@@ -399,3 +399,23 @@ desain terpandu dan ramp luar poligon; batas yang dibuka dari berkas project tid
   per kandidat (`A`), dilewati HTML.
 - Cara Push Back / Perdalam juga menampilkan nilai desain, dengan peringatan bila > 1,02× atau < 0,7× nilai shell.
 - Kait: `PITSTUDIO_SHELL_ISI="ulang;geo;b=10;d=20;harga=3000;wil=e,n/e,n/…"` (bersama `PITSTUDIO_SHELL`; `PITSTUDIO_SIMPAN` menunggu hasilnya).
+
+### 10o + 16b. Warna & filter unsur blok tambang, saran, isian parameter, Urungkan catchment (a84, a14, a80, a106, a111, a30)
+
+- **Warna blok tambang menurut unsur** (`ps-app/src/unsur_ui.rs`): per kelas, gradasi, SR, ton ore, kelas dominan; filter unsur (rentang / kelas) dan
+  legenda. Kelas unsur sama dengan jendela *Block model 3D*. Menjalankan jadwal mengembalikan warna periode. Kait `PITSTUDIO_UNSUR="gradasi;au;0.8"`.
+- **Saran jalan di udara** (`airAdvice`): `Hasil::saran_udara`, kunci `data/udara/udara.json.gz` (9 skenario), uji `udara_paritas`.
+- **▶ Jalankan rekomendasi otomatis** (`raRun`): cari pengaturan → pakai yang terbaik → terapkan saran dari peringatan (`rapi::perbaikan`), bisa
+  dikembalikan. Peringatan kembar hanya tampil sekali. Kait `PITSTUDIO_RAPI=3`.
+- **Isian parameter** (perbaikan native): label `pF` / `pN` di Properti salah ("Lebar berm lebar" / "Berm lebar tiap N bench"), seharusnya
+  *Lebar lantai min.* / *Berm setiap*. Isian yang belum ada kini ada: RL atas / bawah galian (`pZmax` / `pZmin`), RL bawah per area (`zBot`), luas lantai
+  min., jarak tangkap topografi, landing awal, radius putar, celah gabung urat. `vgap` ikut disimpan di `prm` (HTML tidak menyimpannya).
+- **Isian adaptif** (a80): RL atas hanya untuk *Dasar pit*, RL bawah untuk *Puncak pit* / *Batas topo*, isian jalan hanya bila jalan dibuat; isian yang
+  sudah berisi nilai tetap tampil.
+- **Jadwal** (a106): petunjuk aturan (lereng kerja, akses) dan pesan jadwal dihentikan yang lengkap: SR sisa, SR seluruh area, saran menurut
+  penyebabnya; kuncian kadar / sulfida disebut dengan benar (sebelumnya selalu tertulis "SR maks").
+- **Urungkan catchment** (a111): 30 langkah, tombol + Ctrl+Z; seret titik = satu langkah.
+- **Penampang** (a30): gulir = zoom di kursor, seret = geser, klik ganda / *Paskan* = pas.
+- **Kamus**: jendela lantai bertingkat dan trim belum diterjemahkan sejak 8f; kini lengkap. Uji `semua_teks_ada_di_kamus` menolak teks baru tanpa
+  terjemahan.
+- Diperiksa, sudah ada: a34 (Lapisan jadwal & sayatan), a26 label *Simpang jalan* dan pengecualian cek jalan, a94 (jendela egui selalu di dalam layar).

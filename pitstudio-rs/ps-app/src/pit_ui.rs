@@ -60,7 +60,8 @@ impl Default for PitUi {
             be_d: 5.0,
             be_up: false,
             pilih_edit: false,
-            buka_bagian: None,
+            // kait uji PITSTUDIO_BAGIAN=awal: bagian parameter terbuka sejak awal
+            buka_bagian: std::env::var_os("PITSTUDIO_BAGIAN").map(|_| "awal"),
             terbaca: None,
             terbaca_tunda: None,
         }

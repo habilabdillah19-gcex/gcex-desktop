@@ -472,8 +472,6 @@ RL acuan bench	Bench reference RL	RL de referencia	RL acuan bench
 Kosong = otomatis dari topografi saat digitasi selesai	Unchecked = automatic from topography when digitising ends	Sin marcar = automático desde la topografía	Kosong = otomatis tina topografi sanggeus digitasi
 Sudut lereng bench	Bench face angle	Ángulo de talud de banco	Sudut lamping bench
 Lebar berm	Berm width	Ancho de berma	Lébar berm
-Berm lebar tiap N bench	Wide berm every N benches	Berma ancha cada N bancos	Berm lébar unggal N bench
-Lebar berm lebar	Wide berm width	Ancho de berma ancha	Lébar berm lébar
 Sudut lereng keseluruhan maks	Max overall slope angle	Ángulo global máx	Sudut lamping sakabéh maks
 Lebar jalan	Road width	Ancho de rampa	Lébar jalan
 Kemiringan jalan	Road grade	Pendiente de rampa	Kamiringan jalan
@@ -1895,3 +1893,86 @@ Nilai jt USD	Value M USD	Valor M USD	Niléy jt USD
 Pushback + pendalaman pit eksisting	Pushback + deepening of the existing pit	Pushback + profundización del tajo existente	Pushback + ngajeroan pit nu aya
 Nilai desain > shell: dinding desain lebih curam dari sudut lereng optimasi, sehingga waste lebih sedikit. Samakan sudut optimasi dengan sudut keseluruhan desain untuk perbandingan yang setara.	Design value > shell: the design walls are steeper than the optimisation slope angle, so there is less waste. Match the optimisation angle to the overall design angle for a fair comparison.	Valor del diseño > shell: las paredes del diseño son más empinadas que el ángulo de la optimización, por lo que hay menos desmonte. Iguale el ángulo de optimización con el ángulo global del diseño para una comparación justa.	Niléy desain > shell: témbok desain leuwih nangtung batan sudut lamping optimasi, jadi waste leuwih saeutik. Saruakeun sudut optimasi jeung sudut sakabéh desain sangkan babandinganana adil.
 ⚠ Nilai desain < 70% nilai shell: bench, berm, dan jalan memakan banyak waste. Coba sudut lereng optimasi = geoteknik desain, atau lebar lantai minimum lebih besar.	⚠ Design value < 70% of shell value: benches, berms and ramps take a lot of waste. Try an optimisation slope angle equal to the design geotechnics, or a larger minimum floor width.	⚠ Valor del diseño < 70% del valor del shell: bancos, bermas y rampas consumen mucho desmonte. Pruebe un ángulo de optimización igual a la geotecnia del diseño, o un ancho mínimo de piso mayor.	⚠ Niléy desain < 70% niléy shell: bench, berm, jeung jalan loba nyokot waste. Cobaan sudut lamping optimasi = géotéknik desain, atawa lébar lanté minimum leuwih gedé.
+Unsur	Element	Elemento	Unsur
+Filter unsur	Element filter	Filtro por elemento	Saringan unsur
+Filter unsur aktif: {} dari {} blok tambang tampil.	Element filter active: {} of {} mining blocks shown.	Filtro por elemento activo: {} de {} bloques de minado visibles.	Saringan unsur aktip: {} tina {} blok tambang témbong.
+tanpa ore	no ore	sin mineral	tanpa ore
+rata-rata tertimbang tonase blok	block tonnage-weighted average	promedio ponderado por tonelaje del bloque	rata-rata ditimbang tonase blok
+Aturan mati — lereng kerja di atas tetap dipakai untuk urutan kerucut dari titik pusat / dari tepi.	Rules off — the working slope above is still used for the cone sequence from the centre point / from the edge.	Reglas desactivadas: el talud de trabajo de arriba aún se usa para la secuencia cónica desde el punto central / desde el borde.	Aturan pareum — lamping gawé di luhur tetep dipaké pikeun runtuyan congcot ti titik puseur / ti sisi.
+Aturan mati: Otomatis hanya memakai beda bench maks.	Rules off: Automatic only uses the maximum bench difference.	Reglas desactivadas: Automático solo usa la diferencia máxima de bancos.	Aturan pareum: Otomatis ngan maké béda bench maks.
+Lereng kerja {}°: bench di atas harus sudah mundur ≥ {} m per bench ke segala arah (kerucut).	Working slope {}°: the bench above must already be set back ≥ {} m per bench in every direction (cone).	Talud de trabajo {}°: el banco superior debe haber retrocedido ≥ {} m por banco en todas las direcciones (cono).	Lamping gawé {}°: bench di luhurna kudu geus mundur ≥ {} m per bench ka sagala arah (congcot).
+Akses: satu bukaan per bench lalu melebar ke blok tetangga.	Access: one opening per bench, then it widens to neighbouring blocks.	Acceso: una apertura por banco que luego se amplía a los bloques vecinos.	Aksés: hiji bukaan per bench tuluy ngalegaan ka blok tatangga.
+Lereng ini juga dipakai untuk urutan kerucut strategi dari titik pusat / dari tepi.	This slope is also used for the cone sequence of the centre-point / from-the-edge strategies.	Este talud también se usa para la secuencia cónica de las estrategias desde el punto central / desde el borde.	Lamping ieu ogé dipaké pikeun runtuyan congcot stratégi ti titik puseur / ti sisi.
+kadar {}–{} g/t	grade {}–{} g/t	ley {}–{} g/t	kadar {}–{} g/t
+sulfida {}% ± {}	sulphide {}% ± {}	sulfuro {}% ± {}	sulfida {}% ± {}
+lebarkan rentang kadar	widen the grade range	amplíe el rango de ley	legaan rentang kadar
+lebarkan toleransi atau ubah sasaran sulfida	widen the tolerance or change the sulphide target	amplíe la tolerancia o cambie el objetivo de sulfuro	legaan toleransi atawa robah sasaran sulfida
+⚠ Jadwal otomatis dihentikan di {}: {} meleset di {} periode (jatah {}). Sisa {} blok. Saran: {}, turunkan % wajib, atau perkecil area.	⚠ Automatic schedule stopped at {}: {} missed in {} periods (allowance {}). {} blocks left. Suggestion: {}, lower the required %, or reduce the area.	⚠ Programa automático detenido en {}: {} incumplido en {} periodos (margen {}). Quedan {} bloques. Sugerencia: {}, baje el % obligatorio o reduzca el área.	⚠ Jadwal otomatis dieureunkeun di {}: {} luput di {} periode (jatah {}). Sésa {} blok. Saran: {}, turunkeun % wajib, atawa leutikan wewengkon.
+⚠ Jadwal otomatis dihentikan di {}: SR maks {} meleset di {} periode (jatah {}). Sisa {} blok: ore {} t, waste {} BCM → SR sisa {} (SR seluruh area {}).	⚠ Automatic schedule stopped at {}: max SR {} missed in {} periods (allowance {}). {} blocks left: ore {} t, waste {} BCM → remaining SR {} (whole-area SR {}).	⚠ Programa automático detenido en {}: SR máx. {} incumplida en {} periodos (margen {}). Quedan {} bloques: mineral {} t, desmonte {} BCM → SR restante {} (SR de toda el área {}).	⚠ Jadwal otomatis dieureunkeun di {}: SR maks {} luput di {} periode (jatah {}). Sésa {} blok: ore {} t, waste {} BCM → SR sésa {} (SR sakabéh wewengkon {}).
+perbesar lereng kerja (sekarang {}°)	increase the working slope (now {}°)	aumente el talud de trabajo (ahora {}°)	gedéan lamping gawé (ayeuna {}°)
+matikan aturan akses	turn off the access rule	desactive la regla de acceso	pareuman aturan aksés
+pakai periode lebih panjang	use longer periods	use periodos más largos	paké periode leuwih panjang
+turunkan % wajib	lower the required %	baje el % obligatorio	turunkeun % wajib
+Saran: SR sisa ({}) sudah di bawah SR maks {} — periode meleset karena urutan fisik (lereng / akses / beda bench) memaksa kupas waste lebih dulu. {}.	Suggestion: the remaining SR ({}) is already below the max SR {} — periods miss because the physical sequence (slope / access / bench difference) forces waste stripping first. {}.	Sugerencia: la SR restante ({}) ya está por debajo de la SR máx. {}: los periodos fallan porque la secuencia física (talud / acceso / diferencia de bancos) obliga a desbrozar primero. {}.	Saran: SR sésa ({}) geus di handapeun SR maks {} — periode luput sabab runtuyan fisik (lamping / aksés / béda bench) maksa ngupas waste heula. {}.
+Saran: naikkan SR maks ke ≥ {}, turunkan % wajib, atau perkecil area / kupas waste lebih dulu.	Suggestion: raise the max SR to ≥ {}, lower the required %, or reduce the area / strip waste first.	Sugerencia: suba la SR máx. a ≥ {}, baje el % obligatorio, o reduzca el área / desbroce primero.	Saran: naékkeun SR maks ka ≥ {}, turunkeun % wajib, atawa leutikan wewengkon / kupas waste heula.
+Pit final (Desain baru)	Final pit (New design)	Tajo final (Diseño nuevo)	Pit final (Desain anyar)
+↶ Urungkan	↶ Undo	↶ Deshacer	↶ Bolaykeun
+Urungkan perubahan catchment terakhir (Ctrl+Z)	Undo the last catchment change (Ctrl+Z)	Deshacer el último cambio de cuenca (Ctrl+Z)	Bolaykeun parobahan catchment panungtung (Ctrl+Z)
+Unsur · per kelas	Element · by class	Elemento · por clase	Unsur · per kelas
+Unsur · gradasi	Element · gradient	Elemento · gradiente	Unsur · gradasi
+SR · per selang	SR · by interval	SR · por intervalo	SR · per selang
+Ton ore · 4 selang	Ore tonnes · 4 intervals	Toneladas de mineral · 4 intervalos	Ton ore · 4 selang
+Kelas dominan (ton)	Dominant class (tonnes)	Clase dominante (toneladas)	Kelas dominan (ton)
+Gulir = zoom · seret = geser · klik ganda = pas.	Scroll = zoom · drag = pan · double-click = fit.	Rueda = zoom · arrastrar = mover · doble clic = ajustar.	Gulung = zoom · sérét = géser · klik dua kali = pas.
+Berm setiap	Berm every	Berma cada	Berm unggal
+Lebar lantai min.	Min. floor width	Ancho mín. de piso	Lébar lantai min.
+Luas lantai min.	Min. floor area	Área mín. de piso	Lega lantai min.
+Ikuti topografi, jarak tangkap	Follow topography, snap distance	Seguir topografía, distancia de ajuste	Nuturkeun topografi, jarak tangkep
+Landing awal	Initial landing	Descanso inicial	Landing awal
+Radius putar	Turning radius	Radio de giro	Radius puter
+Gabung dasar urat bila celah <	Merge vein floors if gap <	Unir pisos de veta si la separación <	Gabungkeun dasar urat lamun celah <
+RL atas galian	Top RL of excavation	RL superior de excavación	RL luhur galian
+RL bawah galian	Bottom RL of excavation	RL inferior de excavación	RL handap galian
+Kosong = sampai topografi. Galian di atas RL ini dianggap sudah tergali.	Empty = up to topography. Excavation above this RL is treated as already mined.	Vacío = hasta la topografía. La excavación sobre este RL se considera ya minada.	Kosong = nepi ka topografi. Galian di luhur RL ieu dianggap geus digali.
+Bench dibangun turun sampai RL ini (kosong = lantai minimum).	Benches are built down to this RL (empty = minimum floor).	Los bancos bajan hasta este RL (vacío = piso mínimo).	Bench diwangun turun nepi ka RL ieu (kosong = lantai minimum).
+RL bawah area ini (kosong = ikut RL bawah galian)	Bottom RL of this area (empty = use bottom RL of excavation)	RL inferior de esta área (vacío = usar RL inferior de excavación)	RL handap wewengkon ieu (kosong = nuturkeun RL handap galian)
+menggantung {} · silang {} · tidak dipatuhi {} · vol {} rb m³	dangling {} · crossing {} · not honoured {} · vol {} k m³	colgantes {} · cruces {} · no respetados {} · vol {} mil m³	ngagantung {} · silang {} · teu diturut {} · vol {} rb m³
+RL bawah galian {} → {} (dasar yang tercapai)	Bottom RL {} → {} (floor actually reached)	RL inferior {} → {} (piso alcanzado)	RL handap galian {} → {} (dasar nu kahontal)
+Kemiringan jalan {}% → {}%	Road gradient {}% → {}%	Pendiente del camino {}% → {}%	Kamiringan jalan {}% → {}%
+Pengaturan kerapian: {}	Tidiness settings: {}	Ajustes de pulcritud: {}	Setélan karapihan: {}
+Menjalankan rekomendasi otomatis…	Running automatic recommendations…	Ejecutando recomendaciones automáticas…	Ngajalankeun rekomendasi otomatis…
+Rekomendasi otomatis sudah dijalankan	Automatic recommendations applied	Recomendaciones automáticas aplicadas	Rekomendasi otomatis geus dijalankeun
+Tidak ada pengaturan yang perlu diubah; pengaturan Anda sudah yang terbaik dari yang diuji.	No settings need changing; yours are already the best of those tested.	No hay ajustes que cambiar; los suyos ya son los mejores de los probados.	Teu aya setélan nu kudu dirobah; setélan anjeun geus pangalusna tina nu diuji.
+↺ Kembalikan pengaturan sebelumnya	↺ Restore previous settings	↺ Restaurar ajustes anteriores	↺ Balikkeun setélan saméméhna
+▶ Jalankan lagi	▶ Run again	▶ Ejecutar de nuevo	▶ Jalankeun deui
+▶ Jalankan rekomendasi otomatis	▶ Run automatic recommendations	▶ Ejecutar recomendaciones automáticas	▶ Jalankeun rekomendasi otomatis
+Akan diterapkan: {}.	Will be applied: {}.	Se aplicará: {}.	Bakal diterapkeun: {}.
+Pit dirancang ulang dengan beberapa pengaturan kerapian dan yang terbaik dipakai (lantai tidak lebih dangkal, volume berubah < 2%). Pengaturan sebelumnya bisa dikembalikan.	The pit is redesigned with several tidiness settings and the best one is used (floor not shallower, volume change < 2%). Previous settings can be restored.	El tajo se rediseña con varios ajustes de pulcritud y se usa el mejor (piso no más somero, cambio de volumen < 2%). Los ajustes anteriores se pueden restaurar.	Pit dirarancang deui ku sababaraha setélan karapihan sarta nu pangalusna dipaké (lantai teu leuwih déét, volume robah < 2%). Setélan saméméhna bisa dibalikkeun.
+Desain › Lantai bertingkat + jalan tengah	Design › Stepped floor + centre road	Diseño › Piso escalonado + camino central	Desain › Lantai tingkat + jalan tengah
+Untuk pit di lereng: jalan lurus di tengah pit dari atas ke bawah, lantai turun bertingkat mengikuti jalan, badan jalan menjadi taji batuan. Pakai bersama Bentuk awal dari batas topo (atas → bawah). Tinggi bench, sudut muka, lebar & kemiringan jalan dipakai.	For pits on a slope: a straight road down the middle of the pit, the floor steps down along the road, and the road body becomes a rock spur. Use with an initial shape from the topo limit (top → bottom). Bench height, face angle, road width and gradient are used.	Para tajos en ladera: un camino recto por el centro del tajo de arriba abajo, el piso baja escalonado siguiendo el camino y el cuerpo del camino queda como espolón de roca. Use con forma inicial desde el límite topográfico (arriba → abajo). Se usan altura de banco, ángulo de cara, ancho y pendiente del camino.	Pikeun pit di lamping: jalan lempeng di tengah pit ti luhur ka handap, lantai turun tingkat nuturkeun jalan, awak jalan jadi taji batuan. Paké jeung Bentuk awal tina wates topo (luhur → handap). Jangkungna bench, sudut beungeut, lébar & kamiringan jalan dipaké.
+✎ Gambar sumbu jalan	✎ Draw road axis	✎ Dibujar eje del camino	✎ Gambar sumbu jalan
+klik dari sisi atas lereng ke bawah, klik ganda = selesai	click from the top of the slope down, double-click = finish	clic desde la parte alta de la ladera hacia abajo, doble clic = terminar	klik ti luhur lamping ka handap, klik dua kali = réngsé
+Sumbu: {} titik · panjang {} m	Axis: {} points · length {} m	Eje: {} puntos · longitud {} m	Sumbu: {} titik · panjang {} m
+Belum ada sumbu.	No axis yet.	Aún no hay eje.	Can aya sumbu.
+RL lantai teratas	Uppermost floor RL	RL del piso más alto	RL lantai pangluhurna
+landasan	landing	descanso	landasan
+aktifkan	enable	activar	aktipkeun
+✓ aktif — "Buat pit" memakai lantai bertingkat.	✓ active — "Create pit" uses the stepped floor.	✓ activo: "Crear tajo" usa el piso escalonado.	✓ aktip — "Jieun pit" maké lantai tingkat.
+Belum aktif.	Not active yet.	Aún no activo.	Can aktip.
+Tentukan batas trim dulu.	Set the trim limit first.	Defina primero el límite de recorte.	Tangtukeun heula wates trim.
+Trim selesai: {} segmen.	Trim done: {} segments.	Recorte terminado: {} segmentos.	Trim réngsé: {} ségmén.
+✂ Trim topografi	✂ Trim topography	✂ Recortar topografía	✂ Trim topografi
+✎ Gambar batas	✎ Draw limit	✎ Dibujar límite	✎ Gambar wates
+Jejak pit	Pit footprint	Huella del tajo	Tapak pit
+Belum ada batas.	No limit yet.	Aún no hay límite.	Can aya wates.
+Buang di luar	Remove outside	Quitar fuera	Piceun di luar
+Buang di dalam	Remove inside	Quitar dentro	Piceun di jero
+Kembalikan	Restore	Restaurar	Balikkeun
+.dxf garis	.dxf lines	.dxf líneas	.dxf garis
+Sebelum	Before	Antes	Saméméh
+Sesudah	After	Después	Sanggeus
+Play-Doh	Play-Doh	Play-Doh	Play-Doh
+block model	block model	modelo de bloques	block model
+Pit Schedule	Pit Schedule	Pit Schedule	Pit Schedule
+PNG…	PNG…	PNG…	PNG…
+Paskan	Fit	Ajustar	Pasken

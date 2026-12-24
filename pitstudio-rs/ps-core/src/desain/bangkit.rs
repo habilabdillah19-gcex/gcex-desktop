@@ -5,6 +5,7 @@ use super::string::{self, StrK};
 use super::{Bench, Hasil, Jejak, Konteks, Opsi, Ovr, Poli, Sektor};
 use crate::clipper::{self, ClipType, Paths};
 use crate::tin_pit::{self, Grid};
+use super::halus::densify;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::f64::consts::PI;
@@ -1293,6 +1294,64 @@ impl<'a> Mesin<'a> {
         }
         (n, air)
     }
+    /// a14 `airAdvice(true)`: bench dengan jalan terbanyak di atas topografi (tanpa itu: bench berjalan pertama) → busur dinding yang
+    /// masih berupa batuan. Teks HTML tanpa tag.
+    fn saran_udara(&self, b: &[BenchK]) -> Option<String> {
+        if !self.ada_topo() {
+            return None;
+        }
+        let (mut wb, mut wn): (Option<&BenchK>, usize) = (None, 0);
+        for q in b {
+            let (n, a) = self.road_air(std::slice::from_ref(q));
+            if a > wn || (wb.is_none() && n > 0) {
+                wn = wn.max(a);
+                wb = Some(q);
+            }
+        }
+        let wb = wb?;
+        let ring = (wb.crest.iter().map(|p| self.kl.ring_of(p)).filter(|r| r.len() > 2)).map(|r| (klip::c_area(&self.kl.to_c(&r)).abs(), r)).reduce(|a, b| if b.0 > a.0 { b } else { a })?.1;
+        let (z, (w, g)) = (wb.zc, self.ramp_wg());
+        let mut p: Vec<[f64; 3]> = ring.iter().chain(ring.first()).map(|p| [p[0], p[1], 0.0]).collect();
+        p = densify(&p, 2.0);
+        p.pop();
+        let ok: Vec<bool> = p.iter().map(|q| self.topo_z(q[0], q[1])).map(|t| t.is_finite() && t >= z - 0.5).collect();
+        let n = p.len();
+        if n == 0 {
+            return None;
+        }
+        let fr = ok.iter().filter(|x| **x).count() as f64 / n as f64;
+        let mut best: Option<(usize, usize)> = None;
+        for s in 0..n {
+            if !ok[s] || ok[(s + n - 1) % n] {
+                continue;
+            }
+            let k = (0..n).take_while(|k| ok[(s + k) % n]).count();
+            if best.is_none_or(|b| k > b.1) {
+                best = Some((s, k));
+            }
+        }
+        if best.is_none() && fr == 1.0 {
+            best = Some((0, n));
+        }
+        let h = format!("Saran (dihitung dari dinding bench RL {}–{}): ", klip::f1(wb.zt), klip::f1(z));
+        let Some((s, k)) = best.filter(|b| (b.1 * 2) as f64 >= w * 3.0) else {
+            return Some(format!(
+                "{h}hampir seluruh dinding bench ini ({}%) berada di atas topografi — bench ini terbuka ke lereng, jalan tidak diperlukan di sini. Pakai bentuk awal Batas topo (atas → bawah) di langkah 1: di sisi rendah bench dibuka ke lereng dan jalan otomatis masuk dari bibir terendah, atau mulai jalan dari bench yang lebih rendah.",
+                klip::js_round(100.0 * (1.0 - fr))
+            ));
+        };
+        let (c, pr) = (p[(s + k / 2) % n], klip::js_round(100.0 * fr));
+        Some(format!(
+            "{h}{} (tanah ≥ RL {}). Busur batuan terpanjang ±{} m berpusat di E {}, N {}. Pindahkan titik awal jalan / klik Tarik arah jalan di dinding itu supaya jalan menempel pada batuan. Bila busur itu lebih pendek dari ±{} m (panjang jalan satu bench pada {:.0}%), jalan perlu switchback di sana, atau pakai Batas topo (atas → bawah) agar sisi rendah dibuka ke lereng.",
+            if fr < 0.95 { format!("hanya {pr}% dinding bench ini yang masih berupa batuan") } else { format!("{pr}% dinding bench ini masih berupa batuan") },
+            klip::f1(z),
+            nf0((k * 2) as f64),
+            klip::f1(c[0]),
+            klip::f1(c[1]),
+            nf0(self.prm_at(z).h / g.max(0.01)),
+            g * 100.0
+        ))
+    }
     /// `runNew()` cabang `BASE.mode==='topo'` = `topoDesign0(null, z)` (tanpa staging): genDown dari proyeksi batas topo;
     /// titik masuk tarikan yang menggantung di atas topografi → pintu masuk dipindah ke bibir terendah (autoLip)
     /// `runNew()` mode topo inti: `topoDesign(CL, z)` lalu rlTrim + showResult
@@ -1838,6 +1897,7 @@ impl<'a> Mesin<'a> {
             smv,
             info: Vec::new(),
             stg: fin.map(|f| f.info()),
+            saran_udara: self.saran_udara(&b),
             jalan: b.iter().flat_map(|q| q.roads.iter()).filter(|r| !r.fin).map(|r| (r.inn.clone(), r.out.clone())).collect(),
         })
     }

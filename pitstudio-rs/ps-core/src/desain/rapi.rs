@@ -263,6 +263,27 @@ pub fn saran_peringatan(w: &str, f: f64, fa: f64) -> Option<String> {
     sempit.then(|| "Saran: bagian bench yang lebih sempit dari lantai minimum sengaja tidak dibuat. Bila bagian itu perlu digali, perluas batas pit di tempat itu; menurunkan lantai minimum tidak disarankan karena bench yang terlalu sempit cenderung membuat string saling silang.".into())
 }
 
+/// `raFixes` (a14): saran peringatan yang bisa diterapkan langsung → (isian, nilai baru). `prm` = isian sekarang.
+pub fn perbaikan(warn: &[String], prm: impl Fn(&str) -> String) -> Vec<(&'static str, String)> {
+    let angka = |s: &str| -> String { s.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect::<String>().trim_end_matches('.').into() };
+    let mut out: Vec<(&'static str, String)> = Vec::new();
+    for w in warn {
+        if w.contains("RL bawah ")
+            && let Some((_, b)) = w.split_once("tidak tercapai").and_then(|q| q.1.split_once("lantai RL "))
+            && angka(b) != prm("pZmin")
+        {
+            out.push(("pZmin", angka(b)));
+        }
+        if let Some((_, b)) = w.split_once("naikkan kemiringan jalan ke ")
+            && prm("rG").parse().unwrap_or(0.0) < angka(b).parse().unwrap_or(0.0)
+        {
+            out.push(("rG", angka(b)));
+        }
+    }
+    out.dedup();
+    out
+}
+
 /// daftar pengaturan yang diuji; pertama = pengaturan sekarang. Pengaturan yang sesudah [`psm_efektif`] kembar hanya diuji sekali.
 pub fn kandidat(k: &Konteks, op: &Opsi) -> Vec<Setelan> {
     let o0 = Setelan::kini(k, op);
@@ -366,4 +387,20 @@ pub fn cari(k: &Konteks, op: &Opsi, utas: usize, maju: &AtomicUsize, batal: &Ato
     let baris: Vec<Baris> = hasil.into_iter().map(|(i, nilai)| Baris { set: c[i].clone(), nilai }).collect();
     let terbaik = pilih(&baris, k.num("pZmin"));
     Cari { baris, terbaik }
+}
+
+#[cfg(test)]
+mod uji_perbaikan {
+    #[test]
+    fn dari_peringatan() {
+        let w = [
+            "⚠ RL bawah 200 tidak tercapai: ruang habis, lantai RL 215.5. Lanjut".to_string(),
+            "⚠ Jalan berhenti di RL 230. Saran: naikkan kemiringan jalan ke 12.5% di langkah 3".to_string(),
+            "peringatan lain".to_string(),
+        ];
+        let p = |k: &str| if k == "rG" { "10".into() } else { "200".into() };
+        assert_eq!(super::perbaikan(&w, p), [("pZmin", "215.5".to_string()), ("rG", "12.5".to_string())]);
+        let q = |k: &str| if k == "rG" { "14".into() } else { "215.5".into() };
+        assert!(super::perbaikan(&w, q).is_empty());
+    }
 }

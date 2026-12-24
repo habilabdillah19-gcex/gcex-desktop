@@ -33,6 +33,7 @@ impl App {
     pub(super) fn mj_set(&mut self, on: bool) {
         self.bt.muka = on;
         self.tampil.warna = ModeWarna::Periode;
+        self.un.warna = Default::default();
         if on {
             // blok tidak tampak: klik kunci & animasi alat tidak berlaku
             self.bt.kunci_on = false;

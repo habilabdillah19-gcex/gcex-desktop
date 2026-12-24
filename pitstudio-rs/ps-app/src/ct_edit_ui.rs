@@ -65,6 +65,7 @@ impl App {
         };
         self.ct.ed.lb = lb;
         self.ct.ed.z = z;
+        self.ct.urung.baru = true;
         self.kotor = true;
     }
 

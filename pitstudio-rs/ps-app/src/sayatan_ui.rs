@@ -30,6 +30,8 @@ pub struct SayUi {
     warna_blok: Vec<Color32>,
     /// posisi kursor di penampang dalam koordinat dunia (E, N, RL) → penanda di 3D (a81 "Kursor 3D")
     kursor: Option<[f64; 3]>,
+    /// zoom / geser penampang: [d0, d1, z0, z1] untuk garis sepanjang `.1`; None = pas
+    lihat2: Option<([f64; 4], f64)>,
     /// garis A→B dan penanda kursor digambar di 3D (a81 "Bidang 3D")
     pub di_3d: bool,
     /// peta kunci di pojok penampang (a81)
@@ -46,6 +48,16 @@ pub struct SayUi {
 }
 
 const C_TOPO: Color32 = Color32::from_rgb(0x2f, 0x9e, 0x44);
+
+/// perbesar bidang `v` = [d0, d1, z0, z1] sebesar `k` (< 1 = mendekat) dengan titik `f` (pecahan dari kiri-atas) tetap; dibatasi ½ m .. 20 × pas
+fn zoom(v: [f64; 4], f: [f64; 2], k: f64, pas: [f64; 4]) -> [f64; 4] {
+    let lebar = (v[1] - v[0]) * k;
+    if lebar < 0.5 || lebar > 20.0 * (pas[1] - pas[0]) {
+        return v;
+    }
+    let (d, z) = (v[0] + (v[1] - v[0]) * f[0], v[3] - (v[3] - v[2]) * f[1]);
+    [d - (d - v[0]) * k, d + (v[1] - d) * k, z - (z - v[2]) * k, z + (v[3] - z) * k]
+}
 
 fn hex(c: u32) -> Color32 {
     Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, c as u8)
@@ -429,7 +441,7 @@ impl App {
             return;
         };
         let tinggi = self.say_tinggi.unwrap_or_else(|| (ui.available_height() - 46.0).clamp(160.0, 340.0)).max(160.0);
-        let (resp, p) = ui.allocate_painter(Vec2::new(ui.available_width(), tinggi), egui::Sense::click());
+        let (resp, p) = ui.allocate_painter(Vec2::new(ui.available_width(), tinggi), egui::Sense::click_and_drag());
         let rect = resp.rect;
         self.say.rect_png = Some(rect);
         p.rect_filled(rect, 0.0, if crate::tema::gelap() { Color32::from_rgb(0x16, 0x16, 0x16) } else { Color32::WHITE });
@@ -453,7 +465,27 @@ impl App {
         let pad = (z1 - z0) * 0.08 + 1.0;
         let (z0, z1) = (z0 - pad, z1 + pad);
         let l = r.geo.l;
-        let x = |d: f64| rect.left() + ml + (d / l) as f32 * pw;
+        // gulir = zoom di kursor · seret = geser · klik ganda = pas (a30)
+        let pas = [0.0, l, z0, z1];
+        let mut v = self.say.lihat2.filter(|v| v.1 == l).map_or(pas, |v| v.0);
+        if let Some(h) = resp.hover_pos().filter(|h| rect.contains(*h)) {
+            let g = ui.input(|i| i.smooth_scroll_delta.y);
+            if g != 0.0 {
+                v = zoom(v, [((h.x - rect.left() - ml) / pw) as f64, ((h.y - rect.top() - mt) / ph) as f64], (-g as f64 / 250.0).exp().clamp(0.5, 2.0), pas);
+                ui.input_mut(|i| i.smooth_scroll_delta.y = 0.0);
+            }
+        }
+        if resp.dragged_by(egui::PointerButton::Primary) || resp.dragged_by(egui::PointerButton::Middle) {
+            let q = resp.drag_delta();
+            let (dx, dz) = ((q.x / pw) as f64 * (v[1] - v[0]), (q.y / ph) as f64 * (v[3] - v[2]));
+            v = [v[0] - dx, v[1] - dx, v[2] + dz, v[3] + dz];
+        }
+        if resp.double_clicked() && !self.say.ukur {
+            v = pas;
+        }
+        self.say.lihat2 = (v != pas).then_some((v, l));
+        let (d0, d1, z0, z1) = (v[0], v[1], v[2], v[3]);
+        let x = |d: f64| rect.left() + ml + ((d - d0) / (d1 - d0)) as f32 * pw;
         let y = |z: f64| rect.top() + mt + ((z1 - z) / (z1 - z0)) as f32 * ph;
         // grid & sumbu
         let langkah = |span: f64, n: f64| {
@@ -467,17 +499,20 @@ impl App {
         let teks = egui::FontId::proportional(10.5);
         let mut zz = (z0 / gz).ceil() * gz;
         while zz <= z1 {
-            p.line_segment([egui::pos2(x(0.0), y(zz)), egui::pos2(x(l), y(zz))], tipis);
+            p.line_segment([egui::pos2(rect.left() + ml, y(zz)), egui::pos2(rect.left() + ml + pw, y(zz))], tipis);
             p.text(egui::pos2(rect.left() + ml - 4.0, y(zz)), egui::Align2::RIGHT_CENTER, angka(zz, 0), teks.clone(), redup());
             zz += gz;
         }
-        let gd = langkah(l, 8.0);
-        let mut dd = 0.0;
-        while dd <= l + 1e-9 {
+        let gd = langkah(d1 - d0, 8.0);
+        let mut dd = (d0 / gd).ceil() * gd;
+        while dd <= d1 + 1e-9 {
             p.line_segment([egui::pos2(x(dd), y(z1)), egui::pos2(x(dd), y(z0))], tipis);
             p.text(egui::pos2(x(dd), rect.bottom() - mb + 4.0), egui::Align2::CENTER_TOP, angka(dd, 0), teks.clone(), redup());
             dd += gd;
         }
+        // isi penampang tidak keluar dari bidang gambar saat diperbesar
+        let luar = p.clone();
+        let p = p.with_clip_rect(egui::Rect::from_min_size(rect.min + Vec2::new(ml, mt), Vec2::new(pw, ph)).intersect(p.clip_rect()));
         p.text(egui::pos2(x(0.0), rect.top() + mt), egui::Align2::LEFT_TOP, "A", egui::FontId::proportional(13.0), tx());
         p.text(egui::pos2(x(l), rect.top() + mt), egui::Align2::RIGHT_TOP, "B", egui::FontId::proportional(13.0), tx());
         // blok model
@@ -539,7 +574,7 @@ impl App {
         }
         // ukur
         let inv = |pt: egui::Pos2| -> [f64; 2] {
-            let d = ((pt.x - rect.left() - ml) / pw) as f64 * l;
+            let d = d0 + ((pt.x - rect.left() - ml) / pw) as f64 * (d1 - d0);
             let z = z1 - ((pt.y - rect.top() - mt) / ph) as f64 * (z1 - z0);
             [d.clamp(0.0, l), z]
         };
@@ -593,7 +628,7 @@ impl App {
             p.line_segment([egui::pos2(h.x, y(z1)), egui::pos2(h.x, y(z0))], Stroke::new(1.0, if crate::tema::gelap() { Color32::from_white_alpha(70) } else { Color32::from_black_alpha(60) }));
         }
         if self.say.peta {
-            self.say_peta_kunci(&p, rect, r);
+            self.say_peta_kunci(&luar, rect, r);
         }
         let kk = self.say.kk.map(|q| (ke3(q), q[0]));
         Frame::new().inner_margin(Margin::symmetric(10, 4)).show(ui, |ui| {
@@ -622,6 +657,9 @@ impl App {
                     ));
                 }
             });
+            if self.say.lihat2.is_some() && ui.small_button(t("Paskan")).on_hover_text(t("Gulir = zoom · seret = geser · klik ganda = pas.")).clicked() {
+                self.say.lihat2 = None;
+            }
             if !info.is_empty() {
                 ui.small(RichText::new(info).color(tx()));
             }
@@ -763,5 +801,21 @@ impl App {
             p.circle_filled(pt, 5.0, BURUK);
             p.circle_stroke(pt, 5.0, Stroke::new(1.5, Color32::WHITE));
         }
+    }
+}
+
+#[cfg(test)]
+mod uji_zoom {
+    use super::zoom;
+    #[test]
+    fn titik_kursor_tetap() {
+        let pas = [0.0, 100.0, 200.0, 300.0];
+        let v = zoom(pas, [0.25, 0.4], 0.5, pas);
+        assert_eq!(v, [12.5, 62.5, 230.0, 280.0]); // d = 25 dan RL 260 tetap di 25 % / 40 %
+        let mut u = pas;
+        for _ in 0..50 {
+            u = zoom(u, [0.5, 0.5], 0.5, pas);
+        }
+        assert!(u[1] - u[0] >= 0.5);
     }
 }

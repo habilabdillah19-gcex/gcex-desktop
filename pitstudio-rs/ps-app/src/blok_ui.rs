@@ -198,6 +198,7 @@ impl App {
         (self.tampil.bench_min, self.tampil.bench_maks) = rentang_bench(&self.proyek);
         self.tampil.sampai_periode = 0;
         self.tampil.warna = if bm { ModeWarna::OreWaste } else { ModeWarna::Bench };
+        self.un.warna = Default::default();
         self.terpilih = None;
         self.kotor = true;
         self.pesan = tr!("Blok tambang: {} blok · {} BCM{}.", n, angka(vol, 0), if bm { "" } else { t(" · tanpa block model (tanpa kadar)") });
@@ -319,6 +320,7 @@ impl App {
                 }
             }
         }
+        self.un_kait();
         eprintln!("[blok] {} blok · {} periode · {}", self.proyek.blok.len(), self.proyek.periode.len(), self.pesan);
     }
 

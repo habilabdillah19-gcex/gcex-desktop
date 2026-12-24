@@ -263,6 +263,8 @@ pub struct Hasil {
     pub stg: Option<InfoStaging>,
     /// badan jalan pit (bukan pinjaman pit final) per bench: (tepi dalam, tepi luar) — titik awal Hauling Road
     pub jalan: Vec<(Vec<[f64; 3]>, Vec<[f64; 3]>)>,
+    /// a14 `airAdvice`: saran terukur untuk badan jalan di atas topografi (dipakai bila peringatannya ada)
+    pub saran_udara: Option<String>,
 }
 
 /// `stgInfo`: hubungan staging dengan batas pit final

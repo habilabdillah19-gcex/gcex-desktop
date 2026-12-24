@@ -79,6 +79,7 @@ impl App {
         let h = c.hasil.clone();
         self.pasang_hasil(h);
         self.tampil.warna = ModeWarna::Periode;
+        self.un.warna = Default::default();
         self.lini = true;
     }
 
