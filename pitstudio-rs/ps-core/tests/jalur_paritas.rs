@@ -29,6 +29,7 @@ fn jalur_gali_sama_dengan_html() {
     let topo_l = &ps_core::proyek_pit::isi(&pj).topo[0].l;
     let tz = |x: f64, y: f64| p.topo_z(x, y);
     let mut e = Vec::new();
+    let mut lihat = [0; 2];
     for (nm, k) in kunci.as_object().unwrap() {
         let s = &k["set"];
         let g = |n: &str| s[n].as_f64().unwrap_or(0.0);
@@ -137,6 +138,17 @@ fn jalur_gali_sama_dengan_html() {
                 c("DT jalur angkut", ok, format!("jam {jam} dtk {} {v:?} vs {}", d[0], d[1]));
             }
         }
+        // a31 schPaint: alat hilang satu shift sesudah armadanya selesai, bukan pada jam selesainya
+        for (ti, a) in r.ts.iter().enumerate() {
+            let Some(d) = a.done.map(|d| d as usize) else { continue };
+            for (jam, ada) in [(d, true), (d + r.jam as usize, true), (d + r.jam as usize + 1, false)] {
+                if jam < r.np && (0..=jam).any(|q| r.ps[q][ti].is_some()) {
+                    lihat[usize::from(ada)] += 1;
+                    let l = r.letak(jam, &r.permukaan(Some(jam)), &t);
+                    c("alat sesudah selesai", l.iter().any(|x| x.armada == ti) == ada, format!("armada {ti} selesai {d} jam {jam}"));
+                }
+            }
+        }
         // kontur teras: tiap ruas & urutannya (posisi f32 three.js), label RL
         let o: Vec<f64> = k["O"].as_array().unwrap().iter().map(f).collect();
         for q in k["kontur"].as_array().unwrap() {
@@ -158,6 +170,7 @@ fn jalur_gali_sama_dengan_html() {
         let (z, x) = (jum(l.iter().flatten().map(|q| q[2])), jum(l.iter().flatten().map(|q| q[0])));
         c("topografi baru", l.len() as f64 == f(&ki[0]) && n as f64 == f(&ki[1]) && dekat(z, f(&ki[2])) && dekat(x, f(&ki[3])), format!("{} {n} {z} {x} vs {ki}", l.len()));
     }
+    assert!(lihat[0] > 0 && lihat[1] > 0, "skenario alat selesai tidak tersentuh {lihat:?}");
     assert!(e.is_empty(), "\n{}", e.join("\n"));
 }
 

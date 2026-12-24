@@ -15,10 +15,14 @@ pub struct Pref {
     pub lg_min: bool,
     /// ringkasan grade × tonnage desain otomatis (a46)
     pub auto_gt: bool,
+    /// ukuran tulisan & panel (a76), 1 = 100 %
+    pub fz: f32,
+    /// kurangi gerakan (a99f): tanpa animasi panel / menu
+    pub tenang: bool,
 }
 impl Default for Pref {
     fn default() -> Pref {
-        Pref { label: true, op: 1.0, lg: None, lg_min: false, auto_gt: true }
+        Pref { label: true, op: 1.0, lg: None, lg_min: false, auto_gt: true, fz: 1.0, tenang: false }
     }
 }
 #[derive(Default, Clone)]
@@ -34,6 +38,12 @@ impl LapisUi {
     pub fn muat() -> LapisUi {
         let p = berkas().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         LapisUi { p, solo: std::env::var_os("PITSTUDIO_SOLO").is_some() }
+    }
+    /// ukuran tulisan & animasi ke antarmuka (dipanggil saat mulai dan saat diubah)
+    pub fn pasang(&self, ctx: &egui::Context) {
+        ctx.set_zoom_factor(self.p.fz.clamp(0.5, 3.0));
+        let d = if self.p.tenang { 0.0 } else { egui::Style::default().animation_time };
+        ctx.all_styles_mut(|s| s.animation_time = d);
     }
     pub fn simpan(&self) {
         if let (Some(f), Ok(t)) = (berkas(), serde_json::to_string(&self.p)) {
@@ -53,7 +63,7 @@ impl App {
 
     /// jumlah baris yang ditambahkan [`App::lx_lapisan`]
     pub(super) fn lx_baris(&self) -> f32 {
-        [self.lx_ada(), !self.proyek.blok.is_empty(), self.b3.on || !self.b3.inst.is_empty()].into_iter().filter(|b| *b).count() as f32 + if self.jl.aktif && !self.jl.tugas.is_empty() { 4.0 } else { 0.0 } + f32::from(u8::from(self.say.buka && self.say.hasil.is_some())) + if self.pf.hasil.is_some() { 1.0 } else { 0.0 }
+        [self.lx_ada(), !self.proyek.blok.is_empty(), self.b3.on || !self.b3.inst.is_empty()].into_iter().filter(|b| *b).count() as f32 + if self.jl.aktif && !self.jl.tugas.is_empty() { 4.0 } else { 0.0 } + f32::from(u8::from(self.say.buka && self.say.hasil.is_some())) + if self.pf.hasil.is_some() { 1.0 } else { 0.0 } + f32::from(u8::from(self.zn_ada()))
     }
 
     pub(super) fn tombol_solo(&mut self, ui: &mut egui::Ui, nama: &str) {

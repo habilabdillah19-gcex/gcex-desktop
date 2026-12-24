@@ -1974,4 +1974,28 @@ block model	block model	modelo de bloques	block model
 Pit Schedule	Pit Schedule	Pit Schedule	Pit Schedule
 PNG…	PNG…	PNG…	PNG…
 Paskan	Fit	Ajustar	Pasken
-⚠ Pit dibuat TANPA topografi karena lapisan Topografi dimatikan (galian 0 m³). Nyalakan lapisan Topografi, lalu Buat pit lagi.	⚠ The pit was built WITHOUT topography because the Topography layer is off (0 m³ cut). Turn the Topography layer on, then Build pit again.	⚠ El pit se creó SIN topografía porque la capa Topografía está apagada (corte 0 m³). Active la capa Topografía y vuelva a Crear pit.	⚠ Pit dijieun TANPA topografi sabab lapisan Topografi dipareuman (galian 0 m³). Hurungkeun lapisan Topografi, tuluy Jieun pit deui.
+⚠ Pit dibuat TANPA topografi karena lapisan Topografi dimatikan (galian 0 m³). Nyalakan lapisan Topografi, lalu Buat pit lagi.	⚠ The pit was built WITHOUT topography because the Topography layer is off (0 m³ cut). Turn the Topography layer on, then Create pit again.	⚠ El pit se creó SIN topografía porque la capa Topografía está apagada (corte 0 m³). Active la capa Topografía y vuelva a Crear pit.	⚠ Pit dijieun TANPA topografi sabab lapisan Topografi dipareuman (galian 0 m³). Hurungkeun lapisan Topografi, tuluy Jieun pit deui.
+Zona geoteknik	Geotechnical zones	Zonas geotécnicas	Zona geoteknik
+zona	zones	zonas	zona
+Zona geoteknik (poligon) ({})	Geotechnical zones (polygon) ({})	Zonas geotécnicas (polígono) ({})	Zona geoteknik (poligon) ({})
+{} ditambahkan. Isi sudut / berm-nya, lalu Buat pit.	{} added. Fill in its angle / berm, then Create pit.	{} añadida. Complete el ángulo / berma y luego Crear pit.	{} ditambahkeun. Eusian sudut / berm-na, tuluy Jieun pit.
+Tidak ada poligon tertutup di file ini.	No closed polygon in this file.	No hay polígonos cerrados en este archivo.	Teu aya poligon katutup dina file ieu.
+{} zona geoteknik diimpor.	{} geotechnical zones imported.	{} zonas geotécnicas importadas.	{} zona geoteknik diimpor.
+Dinding di dalam poligon memakai sudut / berm sendiri, bisa dibatasi RL. Bila bertumpuk, zona paling bawah di daftar yang dipakai.	Walls inside the polygon use their own angle / berm, optionally limited by RL. Where zones overlap, the lowest one in the list is used.	Los taludes dentro del polígono usan su propio ángulo / berma, con límite de RL opcional. Si se superponen, se usa la última zona de la lista.	Tembok di jero poligon maké sudut / berm sorangan, bisa diwatesan RL. Lamun numpuk, zona panghandapna dina daptar nu dipaké.
+✎ Gambar zona	✎ Draw zone	✎ Dibujar zona	✎ Gambar zona
+Impor zona (.str / .dxf)…	Import zones (.str / .dxf)…	Importar zonas (.str / .dxf)…	Impor zona (.str / .dxf)…
+Tiap string tertutup menjadi satu zona	Each closed string becomes one zone	Cada string cerrado se convierte en una zona	Unggal string katutup jadi hiji zona
+Profil geoteknik ({})	Geotechnical profiles ({})	Perfiles geotécnicos ({})	Profil geoteknik ({})
+Simpan parameter lereng, aturan per RL, dan zona sebagai profil agar bisa dipakai ulang di project lain.	Save slope parameters, per-RL rules and zones as a profile to reuse in other projects.	Guarde parámetros de talud, reglas por RL y zonas como perfil para reutilizarlos en otros proyectos.	Simpen parameter lamping, aturan per RL, jeung zona jadi profil sangkan bisa dipaké deui di project séjén.
+Nama profil	Profile name	Nombre del perfil	Ngaran profil
+Simpan	Save	Guardar	Simpen
+Profil {} dipakai. Tekan Buat pit untuk menerapkan.	Profile {} in use. Press Create pit to apply.	Perfil {} en uso. Pulse Crear pit para aplicarlo.	Profil {} dipaké. Pencét Jieun pit pikeun nerapkeun.
+Tidak ada string topografi datar pada RL {}.	No flat topography string at RL {}.	No hay strings topográficos planos en RL {}.	Teu aya string topografi datar dina RL {}.
+Sorot kontur RL	Highlight contour RL	Resaltar curva RL	Sorot kontur RL
+Ukuran tulisan	Text size	Tamaño del texto	Ukuran tulisan
+Kurangi gerakan	Reduce motion	Reducir movimiento	Kurangan gerakan
+Matikan animasi panel dan menu (berguna untuk mata yang mudah lelah / pusing)	Turn off panel and menu animations (helps if motion tires your eyes or makes you dizzy)	Desactiva las animaciones de paneles y menús (útil si el movimiento cansa o marea)	Pareuman animasi panel jeung menu (mangpaat pikeun panon nu gampang capé / lieur)
+⚠ Jalur ini menimpa {} yang belum dijalankan. Tekan ▶ Jalankan dulu, baru area itu bisa ditarik lagi (bench berikutnya).	⚠ This path overlaps {}, which has not been run yet. Press ▶ Run first, then that area can be drawn again (next bench).	⚠ Esta ruta se superpone a {}, que aún no se ha ejecutado. Pulse ▶ Ejecutar primero; luego podrá trazar esa área de nuevo (siguiente banco).	⚠ Jalur ieu numpuk {} nu can dijalankeun. Pencét ▶ Jalankeun heula, kakara éta area bisa ditarik deui (bench saterusna).
+Ubah bentuk area ini (seret / sisip / hapus titik)	Reshape this area (drag / insert / delete points)	Modificar esta área (arrastrar / insertar / borrar puntos)	Robah wangun area ieu (sérét / selap / hapus titik)
+✎ Ubah bentuk area	✎ Reshape area	✎ Modificar área	✎ Robah wangun area
+Ubah bentuk: seret titik putih · seret titik kecil di tengah ruas = sisip · Shift + klik titik = hapus · Esc = selesai. Lalu Buat pit.	Reshape: drag a white point · drag the small midpoint = insert · Shift + click a point = delete · Esc = done. Then Create pit.	Modificar: arrastre un punto blanco · arrastre el punto medio = insertar · Shift + clic = borrar · Esc = listo. Luego Crear pit.	Robah wangun: sérét titik bodas · sérét titik leutik di tengah ruas = selap · Shift + klik titik = hapus · Esc = bérés. Tuluy Jieun pit.

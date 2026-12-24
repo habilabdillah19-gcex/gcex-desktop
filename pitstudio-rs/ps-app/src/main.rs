@@ -54,6 +54,8 @@ mod cabang_ui;
 mod muka_ui;
 mod hauling_ui;
 mod trim_ui;
+mod zona_ui;
+mod bentuk_area_ui;
 
 use eframe::egui::{self, Color32, Frame, Margin, RichText, Stroke, Vec2};
 use glam::{Mat4, Vec3, Vec4};
@@ -426,6 +428,8 @@ struct App {
     bt: blok_ui::BlokUi,
     jl: jalur_ui::JalurUi,
     trim: trim_ui::TrimUi,
+    zn: zona_ui::ZonaUi,
+    bed: bentuk_area_ui::BedUi,
     hr: hauling_ui::HrUi,
     et: edtitik_ui::EtUi,
     man: manual_ui::ManUi,
@@ -560,6 +564,8 @@ impl App {
             bt: Default::default(),
             jl: Default::default(),
             trim: Default::default(),
+            zn: Default::default(),
+            bed: Default::default(),
             hr: Default::default(),
             et: Default::default(),
             man: Default::default(),
@@ -658,6 +664,7 @@ impl App {
             }
         }
         // demo berkursor (video): PITSTUDIO_NASKAH=jadwal, lihat naskah.rs
+        a.lx.pasang(&cc.egui_ctx);
         if let Some(z) = std::env::var("PITSTUDIO_ZOOM").ok().and_then(|v| v.parse::<f32>().ok()) {
             cc.egui_ctx.set_zoom_factor(z);
         }
@@ -808,6 +815,7 @@ impl App {
 
     /// project `.pit.json` yang sudah diperiksa menjadi project aktif
     fn pasang_pit(&mut self, pj: serde_json::Value) {
+        (self.zn.rl, self.zn.garis, self.bed) = (None, Vec::new(), Default::default());
         let isi = ps_core::proyek_pit::isi(&pj);
         self.tutup_pit();
         self.lapisan.retain(|l| l.jenis == impor::Jenis::Bm);
@@ -1370,6 +1378,7 @@ impl App {
                 for (g, nm) in [(true, t("Gelap (gaya Pit Shell Optimization)")), (false, t("Terang (gaya HTML)"))] {
                     if ui.radio(g0 == g, nm).clicked() && g0 != g {
                         tema::pasang(ui.ctx(), g);
+                        self.lx.pasang(ui.ctx());
                         tema::simpan_pref(g);
                         self.kotor = true;
                         ui.close();
@@ -1384,6 +1393,7 @@ impl App {
                             }
                             if ui.radio(!g0 && tema::palet() == i, i18n::t_opsi(nm).unwrap_or(nm)).clicked() {
                                 tema::pasang_palet(ui.ctx(), i);
+                                self.lx.pasang(ui.ctx());
                                 self.kotor = true;
                                 ui.close();
                             }
@@ -1391,6 +1401,21 @@ impl App {
                     }
                     ui.small(RichText::new(t("Palet berlaku untuk tema terang. Warna data (topografi, blok, kadar) tidak berubah.")).color(redup()));
                 });
+                ui.separator();
+                ui.menu_button(t("Ukuran tulisan"), |ui| {
+                    for z in [0.9, 1.0, 1.1, 1.25, 1.35, 1.5] {
+                        if ui.radio((self.lx.p.fz - z).abs() < 0.01, format!("{:.0} %", z * 100.0)).clicked() {
+                            self.lx.p.fz = z;
+                            self.lx.simpan();
+                            self.lx.pasang(ui.ctx());
+                            ui.close();
+                        }
+                    }
+                });
+                if ui.checkbox(&mut self.lx.p.tenang, t("Kurangi gerakan")).on_hover_text(t("Matikan animasi panel dan menu (berguna untuk mata yang mudah lelah / pusing)")).changed() {
+                    self.lx.simpan();
+                    self.lx.pasang(ui.ctx());
+                }
                 ui.separator();
                 self.menu_pandangan(ui);
                 ui.separator();
@@ -1403,6 +1428,7 @@ impl App {
                     self.b3_buka();
                     ui.close();
                 }
+                self.zn_menu(ui);
                 ui.checkbox(&mut self.legenda, t("Legenda"));
                 ui.add_enabled(self.ada_hasil, egui::Checkbox::new(&mut self.lini, t("Lini waktu periode")));
             });
@@ -1729,6 +1755,11 @@ impl App {
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
             ui.add_space(4.0);
             let mut ubah = false;
+            if self.zn_ada() {
+                let mut on = !self.zn.sembunyi;
+                Self::lapis(ui, &mut on, Color32::from_rgb(0xae, 0x3e, 0xc9), t("Zona geoteknik"), true);
+                self.zn.sembunyi = !on;
+            }
             if self.jl.aktif && !self.jl.tugas.is_empty() {
                 ubah |= Self::lapis(ui, &mut self.jl.garis, Color32::from_rgb(0xc9, 0xa7, 0x7a), t("Pit Schedule · jalur & batas"), true);
                 ubah |= Self::lapis(ui, &mut self.jl.alat, Color32::from_rgb(0xf2, 0xb7, 0x05), t("Pit Schedule · alat & DT"), self.jl.hasil.is_some());
@@ -2279,7 +2310,7 @@ impl App {
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
         self.rect_3d = rect;
         let vp0 = self.kam.vp(rect.width() / rect.height().max(1.0));
-        let et_pakai = self.kuas_masukan(ui, &resp, rect, vp0) || self.et_masukan(ui, &resp, rect, vp0) || self.pd_masukan(ui, &resp, rect, vp0) || self.ct_masukan(ui, &resp, rect, vp0);
+        let et_pakai = self.bed_masukan(ui, &resp, rect, vp0) || self.kuas_masukan(ui, &resp, rect, vp0) || self.et_masukan(ui, &resp, rect, vp0) || self.pd_masukan(ui, &resp, rect, vp0) || self.ct_masukan(ui, &resp, rect, vp0);
         if !et_pakai && resp.dragged_by(egui::PointerButton::Primary) {
             let d = resp.drag_delta();
             self.kam.yaw -= d.x * 0.008;

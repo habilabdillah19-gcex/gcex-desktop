@@ -187,7 +187,7 @@ impl App {
     }
 
     pub(super) fn dig_mulai(&mut self, kind: &'static str) {
-        if kind == "bts" || kind == "jlr" || kind == "hrl" || kind == "zona" || kind == "lnk" || kind == "ter" || kind == "trim" || kind == "man" || kind == "glb" || kind == "psw" || kind.starts_with("fr") || kind.starts_with("pd") {
+        if kind == "bts" || kind == "jlr" || kind == "hrl" || kind == "zona" || kind == "lnk" || kind == "ter" || kind == "trim" || kind == "man" || kind == "glb" || kind == "psw" || kind == "gtz" || kind.starts_with("fr") || kind.starts_with("pd") {
             self.dig = DigUi { aktif: Some(kind), topo: self.idx_topo(), ..Default::default() };
             self.pesan = t("Klik di 3D untuk titik. Enter / klik ganda = selesai · Backspace = hapus titik · Esc = batal.").into();
             return;
@@ -278,6 +278,10 @@ impl App {
             self.pesan = tr!("Batas trim: {} titik.", pts.len());
             self.trim.ring = Some(pts.iter().map(|p| [p[0], p[1]]).collect());
             self.dig = DigUi::default();
+            return;
+        }
+        if k == "gtz" {
+            self.zn_dig(&pts);
             return;
         }
         if k == "jlr" {
@@ -391,6 +395,9 @@ impl App {
         let Some(pj) = self.pit.as_ref() else { return };
         let ex: Vec<Value> = pj["base"]["extra"].as_array().cloned().unwrap_or_default();
         if ex.is_empty() {
+            if pj["base"]["src"].as_array().is_some_and(|a| a.len() > 1) {
+                self.bed_tombol(ui, 0, t("✎ Ubah bentuk area"));
+            }
             return;
         }
         let z0 = pj["base"]["z"].as_f64().unwrap_or(f64::NAN);
@@ -401,7 +408,7 @@ impl App {
         let mut jalan: Option<(usize, bool)> = None;
         let ron = pj["rOn"].as_bool().unwrap_or(true);
         let dasar = pj["base"]["mode"].as_str().or(pj["smode"].as_str()).unwrap_or("bot") == "bot";
-        egui::Grid::new("dig_area").num_columns(7).spacing([8.0, 2.0]).show(ui, |ui| {
+        egui::Grid::new("dig_area").num_columns(8).spacing([8.0, 2.0]).show(ui, |ui| {
             for (i, a) in semua.iter().enumerate() {
                 let urat = a["kind"].as_str() == Some("line");
                 let n = a["src"].as_array().map_or(0, |v| v.len());
@@ -449,12 +456,16 @@ impl App {
                         jalan = Some((i, j));
                     }
                 }
+                self.bed_tombol(ui, i, "✎");
                 if ui.small_button("✕").on_hover_text(t("Hapus area")).clicked() {
                     hapus = Some(i);
                 }
                 ui.end_row();
             }
         });
+        if hapus.is_some() {
+            self.bed = Default::default();
+        }
         let Some(pj) = self.pit.as_mut() else { return };
         if let Some((i, z)) = rl
             && let Some(a) = pj["base"]["extra"].get_mut(i - 1).and_then(Value::as_object_mut)
@@ -576,8 +587,10 @@ impl App {
         self.pd_overlay(&p, &ke);
         self.bt_overlay(&p, &ke);
         self.jl_overlay(&p, &ke);
+        self.zn_overlay(&p, &ke);
+        self.bed_overlay(&p, &ke);
         if let Some(k) = self.dig.aktif {
-            let zr = if k == "bts" || k == "jlr" || k == "hrl" || k == "zona" || k == "lnk" || k == "ter" || k == "trim" || k == "man" || k == "glb" || k == "psw" || k.starts_with("fr") || k.starts_with("pd") { None } else { zr };
+            let zr = if k == "bts" || k == "jlr" || k == "hrl" || k == "zona" || k == "lnk" || k == "ter" || k == "trim" || k == "man" || k == "glb" || k == "psw" || k == "gtz" || k.starts_with("fr") || k.starts_with("pd") { None } else { zr };
             let mut q: Vec<[f64; 3]> = self.dig.pts.clone();
             if let Some(h) = self.dig.hover {
                 q.push(h);
@@ -585,7 +598,7 @@ impl App {
             let s: Vec<egui::Pos2> = q.iter().filter_map(|v| ke(v[0], v[1], zr.unwrap_or(v[2]) + 0.3)).collect();
             if s.len() > 1 {
                 let st = Stroke::new(2.0, Color32::from_rgb(0xe8, 0x59, 0x0c));
-                if (k == "poly" || k == "bts" || k == "zona" || k == "trim" || k == "man" || k == "glb" || k == "psw" || k == "frp" || k == "pdz") && s.len() > 2 {
+                if (k == "poly" || k == "bts" || k == "zona" || k == "trim" || k == "man" || k == "glb" || k == "psw" || k == "gtz" || k == "frp" || k == "pdz") && s.len() > 2 {
                     p.add(egui::Shape::closed_line(s.clone(), st));
                 } else {
                     p.add(egui::Shape::line(s.clone(), st));

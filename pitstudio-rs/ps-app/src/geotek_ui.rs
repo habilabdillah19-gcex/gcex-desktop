@@ -6,7 +6,7 @@
 use super::*;
 use serde_json::{Map, Value, json};
 
-fn num(v: Option<&Value>) -> f64 {
+pub(super) fn num(v: Option<&Value>) -> f64 {
     match v {
         Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
         Some(Value::String(s)) => s.trim().replace(',', ".").parse().unwrap_or(f64::NAN),
@@ -189,6 +189,7 @@ impl App {
                         });
                         tambah = ui.button(t("+ rentang RL")).clicked();
                     });
+                    self.zn_panel(ui);
                     if baris.is_empty() {
                         ui.label(RichText::new(t("Belum ada daftar bench. Klik Isi daftar bench (dari lantai desain sampai puncak topografi).")).color(redup()));
                         return;
@@ -332,9 +333,9 @@ impl App {
     }
 }
 
-type Ketik = Vec<((usize, &'static str), String)>;
+pub(super) type Ketik = Vec<((usize, &'static str), String)>;
 /// satu sel angka tabel rentang RL (kosong = kunci dihapus)
-fn gt_isian(ui: &mut egui::Ui, ketik: &mut Ketik, ubah: &mut Vec<(usize, &'static str, Value)>, k: (usize, &'static str), v: f64) {
+pub(super) fn gt_isian(ui: &mut egui::Ui, ketik: &mut Ketik, ubah: &mut Vec<(usize, &'static str, Value)>, k: (usize, &'static str), v: f64) {
     let slot = ketik.iter().position(|q| q.0 == k);
     let mut s = slot.map_or_else(|| if v.is_finite() { v.to_string() } else { String::new() }, |j| ketik[j].1.clone());
     let r = ui.push_id(k, |ui| ui.add(egui::TextEdit::singleline(&mut s).desired_width(52.0))).inner;

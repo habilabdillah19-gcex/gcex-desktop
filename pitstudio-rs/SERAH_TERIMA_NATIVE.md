@@ -1,4 +1,4 @@
-# Serah terima — migrasi Pit Studio HTML → aplikasi native portabel (16 Des 2026)
+# Serah terima — migrasi Pit Studio HTML → aplikasi native portabel (24 Des 2026)
 
 Pemilik melanjutkan di sesi Claude lain (akun berbeda). Memori / riwayat sesi lama TIDAK ikut: yang tersisa hanya repo ini.
 Baca berurutan: `CLAUDE.md` (aturan repo) → berkas ini → `pitstudio-rs/MIGRASI.md` (peta tahap + bug HTML) → `pitstudio-rs/README.md`.
@@ -9,8 +9,8 @@ Lanjutkan migrasi Pit Studio HTML → aplikasi native portabel (Rust + egui 0.38
 habilabdillah19-gcex/gcex-desktop, branch claude/pitstudio-native-migrasi. Baca dulu CLAUDE.md, lalu
 pitstudio-rs/SERAH_TERIMA_NATIVE.md, pitstudio-rs/MIGRASI.md dan pitstudio-rs/README.md.
 Jawab dalam Bahasa Indonesia. Metode: port JS → Rust dengan semantik JS persis, setiap modul diuji paritas
-terhadap kunci jawaban dari HTML 0.1.39 (Playwright), lalu uji mutasi untuk membuktikan ujinya bisa gagal.
-Urutan tahap berikutnya: 9 (jalan) → 10 → 12 → 13 → 14 → 15 → 16 → 17, plus sisa tahap 8 (8e) dan a52.
+terhadap kunci jawaban dari HTML 0.1.45 (Playwright), lalu uji mutasi untuk membuktikan ujinya bisa gagal.
+Tabel tahap 1-17 sudah tuntas; kerjakan daftar "Pekerjaan berikutnya" di berkas ini dan ikuti setiap pembaruan HTML.
 Jangan push ke main / jangan menerbitkan Release sampai seluruh modul termigrasi dan siap dipakai di laptop Windows;
 commit ke branch kerja ini boleh untuk menyimpan kemajuan.
 ```
@@ -18,14 +18,14 @@ commit ke branch kerja ini boleh untuk menyimpan kemajuan.
 ## Keadaan
 - Branch `claude/pitstudio-native-migrasi` (di atas `main` 326688e). **Belum di-merge ke `main`**: CI hanya membangun `main`,
   jadi branch ini tidak memicu build / Release. Aturan pemilik: merge + Release baru setelah SEMUA tahap selesai.
-- Aplikasi native **0.8.0** (`pitstudio-rs/ps-app/Cargo.toml`). Tahap 1–7 selesai; 8 sebagian; 11 selesai (kecuali jalan luar
-  a15 & staging). Rincian per tahap di `MIGRASI.md`.
+- Aplikasi native **0.8.0** (`pitstudio-rs/ps-app/Cargo.toml`). Tahap 1–17 di `MIGRASI.md` tuntas terhadap HTML **0.1.45**, dengan
+  pengecualian yang ditulis di bagian 16 (tempel panel a44, label pembaca layar) dan bagian tahap masing-masing.
 - Perubahan di luar `pitstudio-rs/` (bagian dari migrasi, ikut commit ini): `.github/workflows/build-windows.yml` (langkah
   *Pit Studio native*: uji paritas + zip portabel), `tools/rilis/kemas_rilis.py` bagian 5 (`psrs_zip`), `.gitignore`
   (`dist-psrs/`), `README.md`, `docs/PANDUAN_INSTALL.md`. Ingat aturan `CLAUDE.md`: commit yang menyentuh workflow tidak
   bisa menjadi titik tag Release baru → saat merge ke `main` nanti susulkan commit lain.
-- Seluruh uji lulus: `cargo test --release --locked --offline --workspace` (16 berkas uji). `cargo clippy` hanya lint gaya
-  (negasi perbandingan sengaja dipakai untuk semantik NaN JS).
+- Uji: `alat/uji_paralel.sh [P] [regex]` (profil `uji`, ±15–20 menit penuh). Jangan mengubah sumber / kamus ps-app selama uji
+  berjalan: `semua_teks_ada_di_kamus` memindai sumber hidup.
 
 ## Membangun & menguji (kontainer Linux)
 ```
@@ -59,7 +59,13 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
   `jsmath_paritas`, 30 000+ sampel bit-sama); jangan memakai `libm` / `f64::sin` dkk. di ps-core.
 - Float32Array → `f32`; `Math.hypot` → `tin::js_hypot`; urutan sisipan objek/Map JS → `IndexMap`.
 
-## Pekerjaan berikutnya (urut)
+## Pekerjaan berikutnya (24 Des 2026)
+1. **Uji di Windows asli** (belum pernah untuk 0.8.0): buka project, Buat pit, simpan, ekspor, Demo terpandu, render DX12.
+2. Label pembaca layar (`accesskit` eframe, khusus Windows) dan terjemahan teks yang dihasilkan mesin (peringatan).
+3. Setiap pembaruan `web-src-ps/` di `main` diport ke sini dan dicatat di `MIGRASI.md` (permintaan pemilik).
+4. Merge ke `main` + Release hanya atas permintaan pemilik.
+
+## Riwayat pengerjaan per tahap (catatan lama; status terbaru di `MIGRASI.md`)
 1. **Sisa tahap 9 — jalan**: jalur otomatis (9a–9d) selesai dan teruji (`tests/jalan_paritas.rs`: 11 uji, kunci
    `data/jalan/*_k.json.gz`; `tests/pit_final_paritas.rs` `buat_pit_jalan_sama_dengan_html`). Sisa: a15 jalan luar
    (Dijkstra raster, potong/timbun, `xrFaces`, pembungkus cutPieces/showResult), a18 rekomendasi ramp di luar poligon
@@ -135,7 +141,7 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
    `kemas_rilis.py --cek`), Release memuat `Pit-Studio-Native-Portabel-<versi>.zip`.
 
 ## Keputusan yang menunggu pemilik
-Empat bug HTML ditemukan saat migrasi (tabel di `MIGRASI.md`): tiga terkait penghalusan `smLine` (cincin runtuh,
+Bug HTML ditemukan saat migrasi (tabel di `MIGRASI.md`): antara lain penghalusan `smLine` (cincin runtuh,
 daylight hilang dari ekspor) dan volume / garis potong basi setelah smVerify. Versi native mereplikasi perilaku HTML
 demi paritas kecuali volume & garis potong (dihitung dari permukaan akhir). Perbaikan di HTML perlu persetujuan
 pemilik + kasus regresi di `tools/uji/uji_regresi_ps.py` (GAGAL di versi lama, LULUS di versi baru).

@@ -311,12 +311,31 @@ fn js_teks(v: &Value) -> String {
 /// angka OVR/SECT: null → 0, tidak ada → NaN, teks → `+teks`
 fn ang(v: Option<&Value>) -> f64 {
     match v {
-        None => f64::NAN,
-        Some(Value::Null) => 0.0,
+        // `null` = NaN yang disimpan JSON, jadi isian kosong. (HTML: isFinite(null) = true → terbaca 0; MIGRASI.md)
+        None | Some(Value::Null) => f64::NAN,
         Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
         Some(Value::String(s)) => klip::js_num(s),
         Some(Value::Bool(b)) => f64::from(u8::from(*b)),
         Some(_) => f64::NAN,
+    }
+}
+
+#[cfg(test)]
+mod uji_kosong {
+    use super::*;
+
+    #[test]
+    fn isian_null_dari_project_html_dibaca_kosong() {
+        let mut p = crate::proyek_pit::susun(None, "x", &[], None);
+        p["base"] = serde_json::json!({"kind": "poly", "src": [[0, 0], [50, 0], [50, 50]], "z": 10, "zTop": null, "mode": "bot",
+            "extra": [{"kind": "poly", "src": [[90, 0], [99, 0], [99, 50]], "z": null}]});
+        p["sect"] = serde_json::json!([{"nm": "Z", "ring": [[0, 0], [9, 0], [9, 9]], "A": 45, "B": null, "N": null, "z0": null, "z1": null}]);
+        p["ovr"] = serde_json::json!([{"z0": 10, "z1": 20, "A": 55, "B": null, "N": null, "bench": true, "bt": "", "zn": ""}]);
+        let k = Konteks::dari_pit(&p).unwrap();
+        // berm baris bench yang dikosongkan ikut berm umum, bukan 0 m
+        assert!(k.ovr[0].b.is_nan() && k.ovr[0].a == 55.0);
+        assert!(k.base.extra[0].z.is_nan() && k.base.z_top.is_nan());
+        assert!(k.sect[0].z1.is_nan() && k.sect[0].b.is_nan() && k.sect[0].a == 45.0);
     }
 }
 

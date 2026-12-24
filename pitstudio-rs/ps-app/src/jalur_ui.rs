@@ -51,11 +51,13 @@ pub struct JalurUi {
     rl: Vec<[f64; 3]>,
     /// letak alat periode terpilih: (periode, generasi jadwal), jam, letak
     letak: Option<((u32, u64), usize, Vec<Letak>)>,
+    /// nomor tugas yang sudah dijalankan (a58): jalur baru boleh menimpanya
+    pub sudah: Vec<f64>,
 }
 
 impl Default for JalurUi {
     fn default() -> Self {
-        JalurUi { aktif: false, tugas: Vec::new(), hasil: None, lereng: 60.0, satuan: String::new(), pilih: None, salin: 3, fase: Vec::new(), ph: 0, yakin: false, muka: Default::default(), muka_pakai: false, angkut: 0, warna_kelas: false, alat: true, garis: true, tampil: true, kontur: true, rl: Vec::new(), letak: None }
+        JalurUi { aktif: false, tugas: Vec::new(), hasil: None, lereng: 60.0, satuan: String::new(), pilih: None, salin: 3, fase: Vec::new(), ph: 0, yakin: false, muka: Default::default(), muka_pakai: false, angkut: 0, warna_kelas: false, alat: true, garis: true, tampil: true, kontur: true, rl: Vec::new(), letak: None, sudah: Vec::new() }
     }
 }
 
@@ -70,6 +72,8 @@ impl App {
             self.jl.lereng = v;
         }
         self.fs_buka();
+        // tugas dari project dianggap sudah dijalankan
+        self.jl.sudah = self.jl.fase.iter().flat_map(|f| &f.tugas).chain(&self.jl.tugas).filter(|q| q.on).map(|q| q.id).collect();
     }
 
     /// ditulis ke project (dipanggil `bt_simpan` sesudah `sched` ada)
@@ -110,6 +114,15 @@ impl App {
     pub(super) fn jl_dig(&mut self, pts: &[[f64; 3]]) {
         if pts.len() < 2 {
             self.pesan = t("Jalur gali minimal 2 titik.").into();
+            return;
+        }
+        // a58: yang belum dijalankan tidak boleh ditimpa (bench berikutnya baru ditarik sesudah Jalankan)
+        let u = &self.bt.a.uk;
+        let nb = self.jl.tugas.iter().rev().find(|t| t.jenis == "line").map_or((u.strip / u.kotak.max(0.1)).round().max(1.0), |t| t.nb);
+        if !self.demo.aktif
+            && let Some(q) = ps_core::kendali::bentrok(&self.jl.tugas, &|q| self.jl.sudah.contains(&q.id), false, pts, nb, u.kotak.max(0.1)) {
+            self.pesan = tr!("⚠ Jalur ini menimpa {} yang belum dijalankan. Tekan ▶ Jalankan dulu, baru area itu bisa ditarik lagi (bench berikutnya).", q.nm);
+            self.dig = Default::default();
             return;
         }
         self.jl_baru(pts);
@@ -205,6 +218,8 @@ impl App {
             Ok(h) => {
                 self.pesan = tr!("Jalur alat: {} BCM · {} jam kerja{}.", angka(h.sim.vtot, 0), h.sim.np, if h.sim.warn.is_empty() { String::new() } else { format!(" · ⚠ {}", h.sim.warn.join(" · ")) });
                 self.jl.hasil = Some(h);
+                let on: Vec<f64> = self.jl.tugas.iter().filter(|q| q.on).map(|q| q.id).collect();
+                self.jl.sudah.extend(on);
                 self.jl_gt();
                 self.jl_periode();
                 self.lini = true;

@@ -14,6 +14,7 @@ pub mod ekspor_pit;
 pub mod jadwal;
 pub mod jalur;
 pub mod jalur_alat;
+pub mod kendali;
 pub mod js;
 pub mod jsmath;
 pub mod laporan;
