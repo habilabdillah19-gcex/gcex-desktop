@@ -34,6 +34,23 @@ fn io(e: std::io::Error) -> String {
     format!("file tidak terbaca ({e})")
 }
 
+/// Teks project di memori dibatasi; arsip kecil yang mengembang tanpa batas ditolak, bukan menghabiskan memori.
+/// HTML sendiri tidak bisa membuka teks sebesar ini (batas teks peramban ±512 MB).
+const TEKS_MAKS: usize = 1 << 30;
+struct Terbatas(Vec<u8>);
+impl Write for Terbatas {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        if self.0.len() + b.len() > TEKS_MAKS {
+            return Err(std::io::Error::other("isi proyek lebih dari 1 GB"));
+        }
+        self.0.extend_from_slice(b);
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 impl Arsip {
     pub fn buka(p: &Path) -> Result<Arsip, String> {
         let mut f = File::open(p).map_err(io)?;
@@ -110,9 +127,9 @@ impl Arsip {
     }
 
     pub fn teks(&self, nama: &str) -> Result<String, String> {
-        let mut b = vec![];
+        let mut b = Terbatas(vec![]);
         self.salin(nama, &mut b)?;
-        String::from_utf8(b).map_err(|_| format!("{nama} bukan teks UTF-8"))
+        String::from_utf8(b.0).map_err(|_| format!("{nama} bukan teks UTF-8"))
     }
 
     pub fn proyek(&self) -> Result<Proyek, String> {

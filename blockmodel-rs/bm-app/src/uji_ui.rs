@@ -95,7 +95,7 @@ impl Meja {
     /// Jalankan semua pekerjaan latar sampai habis, sambil melukis jendela di setiap langkah.
     fn selesai(&self, a: &mut App) {
         lukis(a, &self.ctx, 1280.0, 800.0);
-        while a.kerja.jalan > 0 {
+        while a.kerja.sibuk() {
             let b = a.kerja.tunggu();
             b(a);
             lukis(a, &self.ctx, 1280.0, 800.0);
@@ -126,6 +126,7 @@ fn buka_folder_ubah_simpan_otomatis_tutup() {
     let (f, _) = m.proyek_html();
     let mut a = m.app("");
     a.buka_folder(f.clone());
+    m.selesai(&mut a);
     assert!(matches!(a.dialog, Some(Dialog::Nama(_, Some(_)))), "nama ditanya dulu");
     a.dialog = None;
     a.setel_pengguna("Budi");
@@ -181,7 +182,7 @@ fn folder_terputus_lalu_kembali() {
     // menutup saat gagal: ditanya, tidak hilang diam-diam
     a.minta_tutup();
     m.selesai(&mut a);
-    assert!(!a.boleh_tutup && matches!(a.dialog, Some(Dialog::TutupGagal(_))));
+    assert!(!a.boleh_tutup && matches!(a.dialog, Some(Dialog::BelumAman(..))));
     a.dialog = None;
     fs::rename(&lain, &f).unwrap();
     tunggu_simpan(&m, &mut a);
@@ -262,7 +263,7 @@ fn json_rev(f: &Path) -> i64 {
 }
 impl App {
     fn daftar_lokal(&self) -> usize {
-        kunci(&self.lokal).daftar().len()
+        kunci(&self.lokal).daftar(&kunci(&self.pref)).len()
     }
 }
 
@@ -298,7 +299,7 @@ fn prj_dibuka_disimpan_dan_sumbernya_disalin() {
     m.selesai(&mut b);
     assert_eq!(b.sumber, LetakSumber::Berkas(f.join("sumber").join(&s.nama)));
     assert_eq!(fs::metadata(f.join("sumber").join(&s.nama)).unwrap().len(), s.ukuran);
-    assert!(!fs::read_dir(kunci(&b.lokal).akar.join("sementara")).unwrap().any(|_| true), "salinan sementara dibuang");
+    assert!(!fs::read_dir(b.akar.join("sementara")).unwrap().any(|_| true), "salinan sementara dibuang");
     // file bukan project: pesan, project yang terbuka tetap ada
     fs::write(m.d.join("x.prj"), "bukan zip").unwrap();
     b.buka_berkas(m.d.join("x.prj"));
@@ -334,7 +335,6 @@ fn pulihkan_dan_semua_jendela_terlukis() {
         Dialog::Database(Box::default()),
         Dialog::Lepas,
         Dialog::Hapus("x".into()),
-        Dialog::TutupGagal("x".into()),
         Dialog::Lisensi,
         Dialog::Syarat,
         Dialog::Tentang,
@@ -395,5 +395,211 @@ fn gerbang_syarat_lalu_aktivasi() {
     setujui_syarat(&m.d, "2026-12-01T00:00:00.000Z").unwrap();
     let mut a = App::baru(&m.d, lis());
     assert_eq!(a.gerbang, Gerbang::Aktivasi, "tanpa lisensi tidak bisa masuk");
+    // berkas dari baris perintah menunggu gerbang terbuka, dan jendela tetap bisa ditutup
+    a.nanti = Some(m.d.clone());
     m.selesai(&mut a);
+    assert!(a.nanti.is_some() && a.sibuk.is_none());
+    a.minta_tutup();
+    m.selesai(&mut a);
+    assert!(a.boleh_tutup);
+}
+
+/// Folder jaringan menggantung: simpanan berikutnya macet sampai `lepas` dijalankan.
+fn macetkan(a: &mut App) -> impl FnOnce() + use<> {
+    let (tx, rx) = std::sync::mpsc::channel::<()>();
+    let f = a.folder.clone();
+    a.kerja.antri(move || {
+        let _g = f.as_ref().map(|f| kunci(f));
+        let _ = rx.recv_timeout(Duration::from_secs(60));
+        Box::new(|_| {})
+    });
+    move || drop(tx)
+}
+/// Lukis sampai syarat terpenuhi, paling lama 5 detik.
+fn sampai(m: &Meja, a: &mut App, ok: impl Fn(&App) -> bool) {
+    let t = Instant::now();
+    while !ok(a) {
+        assert!(t.elapsed() < Duration::from_secs(5), "tidak tercapai");
+        lukis(a, &m.ctx, 1280.0, 800.0);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+fn lewati_batas(a: &mut App) {
+    a.tunda.as_mut().expect("sedang menunggu").mundurkan(Duration::from_secs(21));
+}
+fn site_lokal(m: &Meja, orang: &str) -> String {
+    let p = bm_core::lokal::Lokal::buka(&bm_core::lokal::akar(&m.d.join(format!("appdata-{orang}")))).muat("VeinA_Simulasi").unwrap();
+    p.site().to_string()
+}
+fn terbuka(m: &Meja, f: &Path) -> App {
+    let mut a = m.app("Budi");
+    a.buka_folder(f.to_path_buf());
+    m.selesai(&mut a);
+    a.dialog = None;
+    a
+}
+
+#[test]
+fn jaringan_menggantung_tidak_menahan_simpanan_lokal() {
+    let m = Meja::baru("macet");
+    let (f, _) = m.proyek_html();
+    let mut a = terbuka(&m, &f);
+    let lepas = macetkan(&mut a);
+    ganti_site(&mut a, "satu");
+    a.simpan(false, "otomatis");
+    ganti_site(&mut a, "dua");
+    assert!(a.belum_aman(), "status tidak boleh berbunyi tersimpan");
+    a.minta_tutup();
+    sampai(&m, &mut a, |a| !a.belum_lokal());
+    assert!(!a.boleh_tutup && a.dialog.is_none());
+    lewati_batas(&mut a);
+    lukis(&mut a, &m.ctx, 1280.0, 800.0);
+    let Some(Dialog::BelumAman(_, t)) = a.dialog.take() else { panic!("harus ditanya") };
+    assert_eq!(site_lokal(&m, "Budi"), "dua");
+    a.lanjut_tanpa_aman(t);
+    sampai(&m, &mut a, |a| a.boleh_tutup);
+    lepas();
+}
+
+#[test]
+fn menutup_kedua_kali_menunggu_simpanannya_sendiri() {
+    let m = Meja::baru("duakali");
+    let (f, _) = m.proyek_html();
+    let mut a = terbuka(&m, &f);
+    let lepas = macetkan(&mut a);
+    ganti_site(&mut a, "satu");
+    a.minta_tutup();
+    lewati_batas(&mut a);
+    lukis(&mut a, &m.ctx, 1280.0, 800.0);
+    assert!(matches!(a.dialog.take(), Some(Dialog::BelumAman(..))));
+    ganti_site(&mut a, "dua");
+    a.minta_tutup();
+    lepas();
+    sampai(&m, &mut a, |a| a.boleh_tutup);
+    assert_eq!(utama(&f).body["work"]["site"], "dua");
+}
+
+#[test]
+fn simpanan_lokal_gagal_ditanya_saat_menutup() {
+    let m = Meja::baru("lokalgagal");
+    let (_, p) = m.proyek_html();
+    let mut a = m.app("Budi");
+    a.buka_berkas(p);
+    m.selesai(&mut a);
+    a.dialog = None;
+    let d = a.akar.join("proyek");
+    fs::remove_dir_all(&d).unwrap();
+    fs::write(&d, "bukan folder").unwrap();
+    ganti_site(&mut a, "tidak ada di mana pun");
+    a.minta_tutup();
+    m.selesai(&mut a);
+    assert!(!a.boleh_tutup && a.belum_lokal() && matches!(a.dialog.take(), Some(Dialog::BelumAman(..))));
+    fs::remove_file(&d).unwrap();
+    a.minta_tutup();
+    m.selesai(&mut a);
+    assert!(a.boleh_tutup);
+    assert_eq!(site_lokal(&m, "Budi"), "tidak ada di mana pun");
+}
+
+#[test]
+fn meninggalkan_project_yang_gagal_tersimpan_ditanya() {
+    let m = Meja::baru("tinggal");
+    let (f, p) = m.proyek_html();
+    let mut a = terbuka(&m, &f);
+    let lain = m.d.join("pindah");
+    fs::rename(&f, &lain).unwrap();
+    ganti_site(&mut a, "belum masuk folder");
+    a.ke_layar_awal();
+    m.selesai(&mut a);
+    assert!(a.proyek.is_some() && matches!(a.dialog.take(), Some(Dialog::BelumAman(..))));
+    a.buka_berkas(p);
+    m.selesai(&mut a);
+    assert_eq!(a.proyek.as_ref().unwrap().site(), "belum masuk folder");
+    assert!(matches!(a.dialog.take(), Some(Dialog::BelumAman(..))));
+}
+
+#[test]
+fn menutup_saat_menyalin_dan_versi_folder() {
+    let m = Meja::baru("salin");
+    let (f, _) = m.proyek_html();
+    let mut a = terbuka(&m, &f);
+    a.salin = Some("Menyimpan x.prj…".into());
+    a.minta_tutup();
+    m.selesai(&mut a);
+    assert!(!a.boleh_tutup && matches!(a.dialog.take(), Some(Dialog::BelumAman(..))));
+    a.salin = None;
+    // orang lain menulis rev lebih baru → konflik → muat versi folder: tombol tertahan selama versi kita diamankan
+    let mut b = bm_core::folder::Folder::baru(&f, bm_core::folder::Saya { nama: "Ani".into(), sesi: "x".into(), perangkat: "y".into() }, std::sync::Arc::new(bm_core::waktu::sekarang));
+    let bm_core::folder::Isi::Ada(i) = b.intip().unwrap() else { panic!() };
+    let d = b.muat_data(&i).unwrap();
+    let mut q = b.pasang(i, d);
+    q.setel_site("versi Ani");
+    b.ambil_alih();
+    b.simpan(&q, true, "x").unwrap();
+    ganti_site(&mut a, "versi Budi");
+    tunggu_simpan(&m, &mut a);
+    assert!(a.tampak.konflik.is_some());
+    a.muat_versi_folder();
+    assert!(a.sibuk.is_some());
+    m.selesai(&mut a);
+    assert_eq!(a.proyek.as_ref().unwrap().site(), "versi Ani");
+    assert!(a.folder.is_some() && !a.belum_folder());
+}
+
+#[test]
+fn folder_macet_bisa_dibatalkan() {
+    let m = Meja::baru("batal");
+    let (f, p) = m.proyek_html();
+    let mut a = m.app("Budi");
+    let lepas = macetkan(&mut a);
+    a.buka_folder(f);
+    assert!(a.sibuk.is_some());
+    a.sibuk.as_mut().unwrap().1 = Instant::now().checked_sub(Duration::from_secs(9)).unwrap();
+    lukis(&mut a, &m.ctx, 1280.0, 800.0);
+    a.batalkan_sibuk();
+    a.buka_berkas(p);
+    m.selesai(&mut a);
+    assert!(a.proyek.is_some(), "aplikasi tetap bisa dipakai");
+    lepas();
+}
+
+#[test]
+fn folder_rusak_dibuka_dari_cadangan_lalu_disimpan() {
+    let m = Meja::baru("rusak");
+    let (f, _) = m.proyek_html();
+    let u = f.join("gcex_project.json");
+    let t = fs::read_to_string(&u).unwrap();
+    fs::write(&u, &t[..t.len() / 2]).unwrap();
+    let mut a = m.app("Budi");
+    a.buka_folder(f.clone());
+    m.selesai(&mut a);
+    let Some(Dialog::Rusak(b, ..)) = a.dialog.take() else { panic!("harus ditawarkan") };
+    a.buka_dari_cadangan(b);
+    m.selesai(&mut a);
+    a.dialog = None;
+    ganti_site(&mut a, "sesudah pulih");
+    tunggu_simpan(&m, &mut a);
+    assert_eq!((json_rev(&f), utama(&f).body["work"]["site"].as_str().unwrap()), (3, "sesudah pulih"));
+    // data spasial hilang sama sekali: ditanya dulu
+    a.minta_tutup();
+    m.selesai(&mut a);
+    fs::remove_file(f.join("gcex_data.json")).unwrap();
+    fs::remove_dir_all(f.join("backup/data")).unwrap();
+    let mut a = m.app("Budi");
+    a.buka_folder(f);
+    m.selesai(&mut a);
+    assert!(matches!(a.dialog, Some(Dialog::TanpaData(_))));
+}
+
+#[test]
+fn hanya_satu_jendela() {
+    use crate::titipan::Titipan;
+    let m = Meja::baru("satu");
+    let (_, p) = m.proyek_html();
+    let mut a = m.app("Budi");
+    a.titipan = Titipan::pegang(&a.akar).ok().unwrap();
+    let Err(kedua) = Titipan::pegang(&a.akar) else { panic!("jendela kedua harus ditolak") };
+    kedua.titip(Some(&p));
+    m.selesai(&mut a);
+    assert!(a.proyek.is_some() && a.fokus);
 }

@@ -71,6 +71,8 @@ pub struct Folder {
     pub hanya_baca: bool,
     pub oleh: String,
     pub base: i64,
+    /// rev yang terakhir dicoba ditulis: bila ternyata sudah masuk walau dilaporkan gagal, itu bukan konflik
+    coba: i64,
     pub konflik: Option<Value>,
     pub galat: String,
     /// salin setiap ekspor ke export/<tanggal>/
@@ -161,6 +163,7 @@ impl Folder {
             hanya_baca: false,
             oleh: String::new(),
             base: 0,
+            coba: 0,
             konflik: None,
             galat: String::new(),
             ekspor: true,
@@ -355,7 +358,7 @@ impl Folder {
             None => None,
         };
         let rev_folder = m.as_ref().map_or(0, |m| json::bulat(m, "rev"));
-        if let Some(m) = m.filter(|m| rev_folder > self.base && json::teks(m, "session") != self.saya.sesi) {
+        if let Some(m) = m.filter(|m| rev_folder > self.base && !(json::teks(m, "session") == self.saya.sesi && rev_folder == self.coba)) {
             self.amankan(p, &body, rev_folder)?;
             self.konflik = Some(m);
             return Ok(Hasil::Konflik);
@@ -383,6 +386,7 @@ impl Folder {
             tulis_aman(&self.sub(&["backup", "harian"])?.join(format!("gcex_project_{}.json", &cap[..8])), teks.as_bytes())?;
             self.pangkas();
         }
+        self.coba = rev;
         tulis_aman(&self.dir.join(UTAMA), teks.as_bytes())?;
         let baca = self.dir.join("BACA_SAYA.txt");
         if !baca.exists() {

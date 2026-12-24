@@ -44,7 +44,33 @@ fn isi(v: &Value, s: &mut String) {
 
 /// `JSON.parse(await file.text())`: BOM di depan diabaikan.
 pub fn baca(t: &str) -> Result<Value, String> {
-    serde_json::from_str(t.strip_prefix('\u{feff}').unwrap_or(t)).map_err(|e| format!("JSON tidak terbaca ({e})"))
+    let t = t.strip_prefix('\u{feff}').unwrap_or(t);
+    serde_json::from_str(t).or_else(|e| serde_json::from_str(&tanpa_surogat(t).ok_or(e)?)).map_err(|e| format!("JSON tidak terbaca ({e})"))
+}
+
+/// JS boleh menulis separuh emoji (`\ud83d` tanpa pasangannya, mis. nama yang terpotong 40 karakter); serde_json menolaknya.
+/// Separuh itu diganti U+FFFD. `None` = tidak ada yang diganti.
+fn tanpa_surogat(t: &str) -> Option<String> {
+    let b = t.as_bytes();
+    let kode = |i: usize| b.get(i..i + 6).filter(|s| s.starts_with(b"\\u")).and_then(|s| u16::from_str_radix(std::str::from_utf8(&s[2..]).ok()?, 16).ok());
+    let (mut o, mut dari, mut i) = (String::new(), 0, 0);
+    while i < b.len() {
+        if b[i] != b'\\' {
+            i += 1;
+            continue;
+        }
+        match kode(i) {
+            Some(0xD800..=0xDBFF) if matches!(kode(i + 6), Some(0xDC00..=0xDFFF)) => i += 12,
+            Some(0xD800..=0xDFFF) => {
+                o.push_str(&t[dari..i]);
+                o.push_str("\\ufffd");
+                i += 6;
+                dari = i;
+            }
+            _ => i += 2,
+        }
+    }
+    (dari > 0).then(|| o + &t[dari..])
 }
 
 /// Teks di `v[kunci]`, atau "" bila tidak ada.

@@ -1,7 +1,8 @@
 //! Aturan folder proyek: kunci, konflik, cadangan, pemulihan. Folder awal ditulis HTML asli.
 mod umum;
 use bm_core::folder::{Folder, Hasil, Isi, Saya};
-use bm_core::{json, kemas, lokal::Lokal, proyek::Proyek};
+use bm_core::lokal::{Lokal, Pref};
+use bm_core::{json, kemas, proyek::Proyek};
 use serde_json::json;
 use std::fs;
 use std::path::Path;
@@ -296,41 +297,92 @@ fn simpanan_lokal() {
     let d = Sementara::baru("lokal");
     let k = umum::json("proyek/folder_k.json");
     let mut p = Proyek::dari_dh3d(std::str::from_utf8(&umum::b64(&k["berkas"]["VeinA_Simulasi.dh3d"])).unwrap()).unwrap();
-    let mut l = Lokal::buka(&d.0);
-    let dev = l.teks("perangkat").to_string();
-    l.simpan(&p).unwrap();
+    let (mut l, mut f) = (Lokal::buka(&d.0), Pref::buka(&d.0));
+    let dev = f.teks("perangkat").to_string();
+    l.simpan(&p, 1).unwrap();
     p.setel_site("berubah");
-    l.simpan(&p).unwrap();
-    l.setel_folder(&p.nama, Some((Path::new("/x/y"), 7)));
-    let mut l = Lokal::buka(&d.0);
-    assert_eq!(l.teks("perangkat"), dev);
-    let e = l.daftar();
+    l.simpan(&p, 2).unwrap();
+    f.setel_folder(&p.nama, Some((Path::new("/x/y"), 7)));
+    let (mut l, f) = (Lokal::buka(&d.0), Pref::buka(&d.0));
+    assert_eq!(f.teks("perangkat"), dev);
+    let e = l.daftar(&f);
     assert_eq!((e.len(), e[0].nama.as_str(), e[0].folder.as_deref()), (1, "VeinA_Simulasi", Some(Path::new("/x/y"))));
     let q = l.muat("VeinA_Simulasi").unwrap();
     assert_eq!(q.site(), "berubah");
     assert_eq!((&q.data, &q.work["bx"], q.tanggal), (&p.data, &p.work["bx"], p.tanggal));
     l.hapus("VeinA_Simulasi").unwrap();
-    assert!(l.daftar().is_empty() && l.folder("VeinA_Simulasi").is_none());
+    assert!(l.daftar(&f).is_empty());
 }
 
 #[test]
 fn project_senama_yang_belum_masuk_folder_tidak_tertimpa() {
     let d = Sementara::baru("senama");
     let mut l = Lokal::buka(&d.0);
-    let mut p = Proyek::baru("A".into(), String::new(), json!({"topoData": []}), json!({"site": "lama"}));
-    assert_eq!(l.pasang(&p).unwrap(), None);
-    assert_eq!(l.pasang(&p).unwrap(), None, "isi sama: tidak digandakan");
-    p.setel_site("baru");
-    let geser = l.pasang(&p).unwrap().expect("yang lama diamankan");
+    let buka = |l: &mut Lokal, site: &str, n: u64| {
+        l.mulai();
+        l.simpan(&Proyek::baru("A".into(), String::new(), json!({"topoData": []}), json!({"site": site})), n).unwrap()
+    };
+    assert_eq!(buka(&mut l, "lama", 1), None);
+    assert_eq!(buka(&mut l, "lama", 2), None, "isi sama: tidak digandakan");
+    let geser = buka(&mut l, "baru", 3).expect("yang lama diamankan");
     assert_eq!((l.muat(&geser).unwrap().site(), l.muat("A").unwrap().site()), ("lama", "baru"));
-    assert_eq!(l.daftar().len(), 2);
-    // yang sudah ada di folder proyek boleh diganti
-    l.di_folder("A");
-    p.setel_site("dari folder");
-    assert_eq!(l.pasang(&p).unwrap(), None);
-    // berubah lagi sesudah itu: kembali dianggap belum masuk folder
-    p.setel_site("lokal lagi");
-    l.simpan(&p).unwrap();
-    p.setel_site("x");
-    assert!(l.pasang(&p).unwrap().is_some());
+    // yang sudah ada di folder proyek boleh diganti; tanda untuk perubahan yang lebih lama diabaikan
+    l.di_folder("A", 3);
+    assert_eq!(buka(&mut l, "dari folder", 4), None);
+    l.di_folder("A", 3);
+    assert!(buka(&mut l, "x", 5).is_some());
+}
+
+/// Bila project lama tidak bisa diamankan, simpanan-simpanan berikutnya tidak boleh menimpanya.
+#[test]
+fn gagal_mengamankan_tidak_menimpa() {
+    let d = Sementara::baru("gagalaman");
+    let p = |s: &str| Proyek::baru("A".into(), String::new(), json!({}), json!({"site": s}));
+    let mut l = Lokal::buka(&d.0);
+    l.simpan(&p("lama"), 1).unwrap();
+    l.mulai();
+    // rename folder digagalkan: folder "proyek" dibuat hanya-baca tidak berlaku untuk root, jadi dipakai titik kait berupa mount
+    let dir = fs::read_dir(d.0.join("proyek")).unwrap().next().unwrap().unwrap().path();
+    if !std::process::Command::new("mount").args(["--bind".as_ref(), dir.as_os_str(), dir.as_os_str()]).status().is_ok_and(|s| s.success()) {
+        eprintln!("mount tidak tersedia; kasus ini tidak diuji di sini");
+        return;
+    }
+    let r = (l.simpan(&p("baru"), 2), l.simpan(&p("baru 2"), 3), l.muat("A").unwrap().site().to_string());
+    std::process::Command::new("umount").arg(&dir).status().unwrap();
+    assert!(r.0.is_err() && r.1.is_err());
+    assert_eq!(r.2, "lama");
+    assert!(l.simpan(&p("baru 3"), 4).unwrap().is_some(), "berhasil begitu penghalangnya hilang");
+}
+
+/// Project yang dibaca sebelum simpanan sesi ini sendiri masuk: tetap konflik, bukan menimpa.
+#[test]
+fn versi_lama_dari_sesi_sendiri_tetap_konflik() {
+    let u = Uji::html("sendiri");
+    let (mut a, mut b) = (u.orang("Budi"), u.orang("Budi"));
+    let (mut p, mut q) = (buka(&mut a), buka(&mut b));
+    p.setel_site("pekerjaan saya");
+    a.simpan(&p, false, "otomatis").unwrap();
+    q.setel_site("dari isi lama");
+    assert_eq!(b.simpan(&q, false, "otomatis").unwrap(), Hasil::Konflik);
+    assert_eq!(u.utama().body["work"]["site"], "pekerjaan saya");
+}
+
+#[test]
+fn separuh_emoji_dari_js_terbaca() {
+    let u = Uji::html("surogat");
+    let f = u.d.0.join("gcex_project.json");
+    let t = fs::read_to_string(&f).unwrap();
+    let i = t.find(",\"body\":").unwrap();
+    // nama pengguna terpotong di tengah emoji, dan site juga
+    let body = t[i + 8..t.len() - 1].trim_end().replacen("\"site\":\"", "\"site\":\"\\ud83d \\ud83d\\ude00 \\\\ud83d ", 1);
+    let meta = json!({"format": "gcex-project", "version": 2, "name": "V", "rev": 9, "savedAt": "2026-12-01T00:00:00.000Z", "savedBy": "@@", "session": "z"});
+    fs::write(&f, kemas::kemas(meta, &body).replace("@@", "Ani \\ud83d")).unwrap();
+    let mut a = u.orang("Budi");
+    let p = buka(&mut a);
+    assert_eq!(a.base, 9);
+    assert!(p.site().starts_with("\u{fffd} 😀 \\ud83d "), "{}", p.site());
+    // meta seperti itu juga dikenali saat menyimpan: rev 9 tidak ditimpa oleh versi lama
+    let mut b = u.orang("Cici");
+    b.base = 2;
+    assert_eq!(b.simpan(&p, true, "x").unwrap(), Hasil::Konflik);
 }

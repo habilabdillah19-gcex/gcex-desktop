@@ -4,6 +4,7 @@ mod gerbang;
 mod kerja;
 mod pohon;
 mod sesi;
+mod titipan;
 mod tema;
 mod ui_proyek;
 #[cfg(test)]
@@ -11,14 +12,15 @@ mod uji_ui;
 
 use bm_core::folder::Folder;
 use bm_core::lisensi::{Penyimpan, folder_appdata};
-use bm_core::lokal::{Entri, Lokal};
+use bm_core::lokal::{self, Entri, Lokal, Pref};
 use bm_core::proyek::Proyek;
 use bm_core::waktu;
 use eframe::egui;
 use gerbang::{Gerbang, Lisensi};
 use serde_json::json;
-use sesi::{Bersama, Dialog, LetakSumber, Tampak, kunci};
+use sesi::{Bersama, Dialog, LetakSumber, Tampak, Tunda, kunci};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub const VERSI: &str = env!("CARGO_PKG_VERSION");
@@ -39,8 +41,13 @@ pub struct App {
     gelap: bool,
     layar_penuh: bool,
     pub gerbang: Gerbang,
+    /// layar aktivasi dibuka dari menu saat lisensi masih sah
+    pub gerbang_batal: bool,
     pub lisensi: Option<Lisensi>,
     pub kerja: kerja::Kerja,
+    pub akar: PathBuf,
+    pub pref: Bersama<Pref>,
+    /// dipegang pekerjaan latar; jendela tidak pernah mengunci ini
     pub lokal: Bersama<Lokal>,
     pub pengguna: String,
     pub perangkat: String,
@@ -53,6 +60,10 @@ pub struct App {
     pub nomor: u64,
     /// naik setiap ada perubahan
     pub ubah: u64,
+    /// perubahan sampai nomor ini sudah tersimpan di komputer ini / di folder
+    pub aman_lokal: u64,
+    pub aman_folder: u64,
+    pub lokal_galat: String,
     pub kotor_sejak: Option<Instant>,
     pub folder: Option<Bersama<Folder>>,
     pub tampak: Tampak,
@@ -66,19 +77,27 @@ pub struct App {
     pub ketik_site: Option<String>,
     pub dialog: Option<Dialog>,
     /// pekerjaan yang menahan tombol
-    pub sibuk: Option<String>,
+    pub sibuk: Option<(String, Instant)>,
+    pub sibuk_nomor: u64,
     /// salinan besar di latar; jendela tetap bisa dipakai
     pub salin: Option<String>,
     kabar: Vec<Kabar>,
-    pub tutup: Option<Instant>,
+    pub tunda: Option<Tunda>,
+    /// sudah boleh tutup, tinggal melepas kunci folder
+    pub pamit: Option<Instant>,
+    /// berkas yang menunggu dibuka
+    pub nanti: Option<PathBuf>,
+    pub titipan: Option<titipan::Titipan>,
+    pub fokus: bool,
     pub boleh_tutup: bool,
 }
 
 impl App {
     pub fn baru(appdata: &Path, lisensi: Option<Lisensi>) -> App {
-        let lokal = sesi::lokal_bersama(appdata);
+        let akar = lokal::akar(appdata);
+        let pref = Arc::new(Mutex::new(Pref::buka(&akar)));
         let (pengguna, perangkat, gelap, akhir) = {
-            let l = kunci(&lokal);
+            let l = kunci(&pref);
             (l.teks("pengguna").to_string(), l.teks("perangkat").to_string(), l.teks("tema") != "terang", l.teks("folder_terakhir").to_string())
         };
         let mut a = App {
@@ -86,9 +105,12 @@ impl App {
             gelap,
             layar_penuh: false,
             gerbang: Gerbang::Buka,
+            gerbang_batal: false,
             lisensi,
             kerja: kerja::Kerja::baru(),
-            lokal,
+            lokal: Arc::new(Mutex::new(Lokal::buka(&akar))),
+            akar,
+            pref,
             pengguna,
             perangkat,
             sesi: format!("n{:x}{:x}", waktu::sekarang(), std::process::id()),
@@ -97,6 +119,9 @@ impl App {
             proyek: None,
             nomor: 0,
             ubah: 0,
+            aman_lokal: 0,
+            aman_folder: 0,
+            lokal_galat: String::new(),
             kotor_sejak: None,
             folder: None,
             tampak: Tampak::default(),
@@ -107,9 +132,14 @@ impl App {
             ketik_site: None,
             dialog: None,
             sibuk: None,
+            sibuk_nomor: 0,
             salin: None,
             kabar: vec![],
-            tutup: None,
+            tunda: None,
+            pamit: None,
+            nanti: None,
+            titipan: None,
+            fokus: false,
             boleh_tutup: false,
         };
         a.hitung_gerbang();
@@ -127,7 +157,7 @@ impl App {
     }
     pub fn setel_pengguna(&mut self, n: &str) {
         self.pengguna = n.chars().take(40).collect();
-        kunci(&self.lokal).setel("pengguna", json!(self.pengguna));
+        kunci(&self.pref).setel("pengguna", json!(self.pengguna));
         if let Some(f) = self.folder.clone() {
             let n = self.pengguna.clone();
             self.kerja.antri(move || {
@@ -136,14 +166,6 @@ impl App {
             });
         }
     }
-    pub fn hapus_lokal(&mut self, n: String) {
-        let r = kunci(&self.lokal).hapus(&n);
-        if let Err(e) = r {
-            self.kabar(format!("Salinan \"{n}\" tidak bisa dihapus: {e}"), true);
-        }
-        self.segarkan_daftar();
-    }
-
     fn judul_node(&self) -> &'static str {
         pohon::AKAR.iter().find(|n| n.0 == self.pilih).map_or("", |n| n.1)
     }
@@ -155,10 +177,11 @@ impl App {
         self.detik();
         if self.gerbang != Gerbang::Buka {
             self.ui_gerbang(ui);
+            self.ui_dialog(&ui.ctx().clone());
             return;
         }
         self.pintasan(ui.ctx());
-        if self.sibuk.is_some() || self.tutup.is_some() {
+        if self.sibuk.is_some() || self.tunda.is_some() || self.pamit.is_some() {
             ui.disable();
         }
         egui::Panel::top("menu").show(ui, |ui| self.bilah_menu(ui));
@@ -170,7 +193,9 @@ impl App {
             self.ui_kerja(ui);
         }
         self.ui_kabar(ui.ctx());
-        self.ui_dialog(&ui.ctx().clone());
+        let ctx = ui.ctx().clone();
+        self.ui_dialog(&ctx);
+        self.ui_sibuk(&ctx);
     }
 
     fn ui_kerja(&mut self, ui: &mut egui::Ui) {
@@ -205,7 +230,7 @@ impl App {
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F11)) {
             self.setel_layar_penuh(ctx);
         }
-        if self.dialog.is_none() && self.sibuk.is_none() && ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::S)) {
+        if self.dialog.is_none() && self.sibuk.is_none() && self.tunda.is_none() && ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::S)) {
             self.simpan(true, "simpan manual");
         }
     }
@@ -227,7 +252,7 @@ impl App {
                 if ui.button(if self.gelap { "Pakai tema terang" } else { "Pakai tema gelap" }).clicked() {
                     self.gelap = !self.gelap;
                     tema::pasang(ui.ctx(), self.gelap);
-                    kunci(&self.lokal).setel("tema", json!(if self.gelap { "gelap" } else { "terang" }));
+                    kunci(&self.pref).setel("tema", json!(if self.gelap { "gelap" } else { "terang" }));
                     ui.close();
                 }
                 if ui.button("Layar penuh (F11)").clicked() {
@@ -256,7 +281,7 @@ impl App {
                 ui.colored_label(tema::redup(), HAK_CIPTA);
                 ui.separator();
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    let kerja = if self.tutup.is_some() { Some("Menyimpan sebelum menutup…") } else { self.sibuk.as_deref().or(self.salin.as_deref()) };
+                    let kerja = if self.tunda.is_some() || self.pamit.is_some() { Some("Menyimpan dulu…") } else { self.sibuk.as_ref().map(|s| s.0.as_str()).or(self.salin.as_deref()) };
                     if let Some(t) = kerja {
                         ui.spinner();
                         ui.add(egui::Label::new(t).truncate());
@@ -264,8 +289,8 @@ impl App {
                     }
                     let t = match (&self.proyek, &self.folder) {
                         (None, _) => "Prototipe: pakai GC-Ex Block Model yang biasa untuk pekerjaan nyata".to_string(),
-                        (Some(p), None) => format!("{} · hanya di komputer ini", p.nama),
-                        (Some(p), Some(_)) => format!("{} · folder {} · rev {}{}", p.nama, self.tampak.nama, self.tampak.base, if self.tampak.hanya_baca { " · hanya-baca" } else if self.belum_aman() { " · belum tersimpan" } else { " · tersimpan" }),
+                        (Some(p), None) => format!("{} · hanya di komputer ini{}", p.nama, if self.belum_lokal() { " · belum tersimpan" } else { "" }),
+                        (Some(p), Some(_)) => format!("{} · folder {} · rev {}{}", p.nama, self.tampak.nama, self.tampak.base, if self.tampak.hanya_baca { if self.belum_lokal() { " · hanya-baca · belum tersimpan" } else { " · hanya-baca" } } else if self.belum_aman() { " · belum tersimpan" } else { " · tersimpan" }),
                     };
                     ui.add(egui::Label::new(t).truncate());
                 });
@@ -318,10 +343,12 @@ impl eframe::App for App {
         if self.boleh_tutup {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
         }
-        // detak kunci, simpan otomatis, dan batas waktu menutup tetap berjalan walau tidak ada gerakan mouse
-        if self.proyek.is_some() || self.tutup.is_some() || self.kerja.jalan > 0 {
-            ui.ctx().request_repaint_after(Duration::from_secs(1));
+        if std::mem::take(&mut self.fokus) {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Focus);
         }
+        // detak kunci, simpan otomatis, batas waktu, dan titipan jendela kedua tetap berjalan walau tidak ada gerakan mouse
+        ui.ctx().request_repaint_after(Duration::from_secs(1));
     }
 }
 
@@ -346,7 +373,15 @@ fn main() {
             kotak_galat(&format!("Aplikasi berhenti tak terduga.\n\n{i}"));
         }
     }));
-    let berkas = std::env::args_os().nth(1).map(PathBuf::from);
+    let berkas = std::env::args_os().nth(1).map(|a| std::path::absolute(&a).unwrap_or(a.into()));
+    // satu jendela per komputer: dua jendela akan saling menimpa simpanan di komputer ini
+    let titipan = match titipan::Titipan::pegang(&lokal::akar(&folder_appdata())) {
+        Ok(t) => t,
+        Err(lain) => {
+            lain.titip(berkas.as_deref());
+            return;
+        }
+    };
     let opsi = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_title(judul()).with_inner_size([1480.0, 900.0]).with_min_inner_size([800.0, 500.0]),
         depth_buffer: 32,
@@ -360,11 +395,8 @@ fn main() {
         let lisensi = (!bebas).then(|| Lisensi { p: Penyimpan::baru(), appdata: d.clone(), teks: String::new(), pesan: None });
         let mut a = App::baru(&d, lisensi);
         tema::pasang(&cc.egui_ctx, a.gelap);
-        match berkas {
-            Some(p) if p.is_dir() => a.buka_folder(p),
-            Some(p) => a.buka_berkas(p),
-            None => {}
-        }
+        a.nanti = berkas;
+        a.titipan = titipan;
         Ok(Box::new(a))
     }));
     if let Err(e) = r {

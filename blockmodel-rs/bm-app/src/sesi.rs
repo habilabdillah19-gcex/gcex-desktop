@@ -3,7 +3,7 @@ use crate::App;
 use crate::kerja::Balasan;
 use bm_core::folder::{self, Cadangan, Folder, Hasil, Isi, Pemakai, Saya};
 use bm_core::kemas;
-use bm_core::lokal::{Entri, Lokal};
+use bm_core::lokal::Entri;
 use bm_core::prj::{self, Arsip};
 use bm_core::projdb;
 use bm_core::proyek::{self, Proyek, Sumber};
@@ -81,16 +81,31 @@ pub enum Dialog {
     Database(Box<projdb::Info>),
     Lepas,
     Hapus(String),
-    TutupGagal(String),
+    /// alasan, dan langkah yang menunggu jawaban
+    BelumAman(String, Tunda),
     Lisensi,
     Syarat,
     Tentang,
 }
 
+/// Langkah yang baru dijalankan sesudah semua perubahan tersimpan: menutup, atau membuka project lain.
+pub struct Tunda {
+    sejak: Instant,
+    pub tutup: bool,
+    aksi: Box<dyn FnOnce(&mut App) + Send>,
+}
+
+#[cfg(test)]
+impl Tunda {
+    pub fn mundurkan(&mut self, d: Duration) {
+        self.sejak = self.sejak.checked_sub(d).unwrap();
+    }
+}
+
 const JEDA_SIMPAN: Duration = Duration::from_secs(3);
 const JEDA_ULANG: Duration = Duration::from_secs(15);
 const JEDA_DETAK: Duration = Duration::from_secs(60);
-const BATAS_TUTUP: Duration = Duration::from_secs(20);
+const BATAS_TUNGGU: Duration = Duration::from_secs(20);
 
 impl App {
     pub fn saya(&self) -> Saya {
@@ -105,6 +120,87 @@ impl App {
         self.salin = None;
         self.kabar("Pekerjaan latar berhenti karena galat tak terduga. Pekerjaan Anda masih terbuka; coba simpan sebagai .dh3d.", true);
     }
+    /// Pekerjaan di antrean folder yang menahan tombol. Bila dibatalkan pengguna (jaringan macet), hasilnya dibuang.
+    fn kerjakan(&mut self, teks: impl Into<String>, f: impl FnOnce() -> Balasan + Send + 'static) {
+        self.sibuk = Some((teks.into(), Instant::now()));
+        self.sibuk_nomor += 1;
+        let n = self.sibuk_nomor;
+        self.kerja.antri(move || {
+            let b = f();
+            Box::new(move |a: &mut App| {
+                if a.sibuk_nomor == n {
+                    a.sibuk = None;
+                    b(a);
+                }
+            })
+        });
+    }
+    pub fn batalkan_sibuk(&mut self) {
+        self.sibuk = None;
+        self.sibuk_nomor += 1;
+        self.tinggalkan_macet();
+        self.kabar("Dibatalkan. Folder di jaringan tidak merespons.", true);
+    }
+
+    // ---------- simpan dulu, baru pindah ----------
+    pub fn belum_lokal(&self) -> bool {
+        self.proyek.is_some() && self.ubah != self.aman_lokal
+    }
+    pub fn belum_folder(&self) -> bool {
+        self.folder.is_some() && !self.tampak.hanya_baca && (self.ubah != self.aman_folder || self.tampak.konflik.is_some())
+    }
+    pub fn belum_aman(&self) -> bool {
+        self.belum_lokal() || self.belum_folder()
+    }
+    fn sesudah_aman(&mut self, tutup: bool, aksi: impl FnOnce(&mut App) + Send + 'static) {
+        if self.belum_aman() {
+            self.simpan(tutup, if tutup { "saat menutup" } else { "otomatis" });
+        }
+        self.tunda = Some(Tunda { sejak: Instant::now(), tutup, aksi: Box::new(aksi) });
+        self.cek_tunda();
+    }
+    fn cek_tunda(&mut self) {
+        let Some(t) = &self.tunda else { return };
+        let lama = t.sejak.elapsed() > BATAS_TUNGGU;
+        if self.kerja.menyimpan() && !lama {
+            return;
+        }
+        let t = self.tunda.take().unwrap();
+        let e = if self.belum_lokal() {
+            if self.lokal_galat.is_empty() { "simpanan di komputer ini belum selesai".into() } else { self.lokal_galat.clone() }
+        } else if self.belum_folder() {
+            if self.tampak.konflik.is_some() {
+                "versi di folder berbeda (konflik) dan belum dipilih".into()
+            } else if !self.tampak.galat.is_empty() {
+                self.tampak.galat.clone()
+            } else {
+                "folder proyek tidak merespons".into()
+            }
+        } else if t.tutup && self.salin.is_some() {
+            "file masih disalin; bila ditutup sekarang, file itu tidak jadi".into()
+        } else {
+            (t.aksi)(self);
+            return;
+        };
+        self.dialog = Some(Dialog::BelumAman(e, t));
+    }
+    /// Pengguna memilih tetap lanjut. Antrean folder yang mungkin macet ditinggalkan.
+    pub fn lanjut_tanpa_aman(&mut self, t: Tunda) {
+        if self.kerja.menyimpan() {
+            self.tinggalkan_macet();
+        }
+        (t.aksi)(self);
+    }
+    /// Antrean folder macet: pakai antrean baru. Folder yang masih dipegang pekerjaan macet dilepas dari jendela supaya
+    /// pekerjaan berikutnya tidak ikut menunggu; bisa dihubungkan lagi lewat bilah peringatan.
+    fn tinggalkan_macet(&mut self) {
+        self.kerja.ganti_antrean_folder();
+        if self.folder.as_ref().is_some_and(|f| f.try_lock().is_err()) {
+            self.tertunda = Some((self.tampak.dir.clone(), self.tampak.base));
+            self.folder = None;
+            self.tampak = Tampak::default();
+        }
+    }
 
     // ---------- membuka ----------
     /// Folder dari jendela pilih folder / folder terakhir.
@@ -113,15 +209,15 @@ impl App {
             self.dialog = Some(Dialog::Nama(String::new(), Some(d)));
             return;
         }
-        self.simpan_tertunda();
-        self.sibuk = Some(format!("Membuka folder {}…", d.display()));
+        self.sesudah_aman(false, move |a| a.baca_folder(d));
+    }
+    fn baca_folder(&mut self, d: PathBuf) {
         let f = self.folder_baru(&d);
         let ada = self.proyek.is_some();
-        self.kerja.antri(move || {
+        self.kerjakan(format!("Membuka folder {}…", d.display()), move || {
             let r = f.intip();
             let l = f.dipakai();
             Box::new(move |a| {
-                a.sibuk = None;
                 match r {
                     Err(e) => a.pesan("Folder tidak bisa dibuka", e),
                     Ok(Isi::Kosong) if ada => a.sambungkan(f, 0, true),
@@ -136,6 +232,13 @@ impl App {
             })
         });
     }
+    /// Berkas utama rusak: buka dari cadangan yang ditawarkan.
+    pub fn buka_dari_cadangan(&mut self, b: Buka) {
+        self.kerjakan("Memeriksa pemakai lain…", move || {
+            let l = b.folder.dipakai();
+            Box::new(move |a: &mut App| a.cek_pemakai(b, l))
+        });
+    }
     pub fn cek_pemakai(&mut self, b: Buka, l: Option<Pemakai>) {
         match l {
             Some(l) => self.dialog = Some(Dialog::Dipakai(b, l)),
@@ -143,13 +246,11 @@ impl App {
         }
     }
     pub fn baca_data(&mut self, b: Buka) {
-        self.sibuk = Some(format!("Membaca proyek dari folder {}…", b.folder.nama()));
-        self.kerja.antri(move || {
+        self.kerjakan(format!("Membaca proyek dari folder {}…", b.folder.nama()), move || {
             let d = b.folder.muat_data(&b.isi);
             let perlu = !json::teks(&b.isi.body, "dataHash").is_empty();
             match d {
                 None if perlu => Box::new(move |a: &mut App| {
-                    a.sibuk = None;
                     a.dialog = Some(Dialog::TanpaData(b));
                 }) as Balasan,
                 d => {
@@ -161,21 +262,21 @@ impl App {
     }
     pub fn buka_tanpa_data(&mut self, b: Buka) {
         let nama = json::teks(&b.isi.meta, "name").to_string();
-        self.kerja.antri(move || rakit(b, proyek::data_kosong(&nama)));
+        self.kerjakan("Membuka proyek…", move || rakit(b, proyek::data_kosong(&nama)));
     }
 
     /// Berkas `.prj` / `.dh3d`.
     pub fn buka_berkas(&mut self, p: PathBuf) {
-        self.simpan_tertunda();
-        self.sibuk = Some(format!("Membuka {}…", p.display()));
-        self.kerja.antri(move || {
+        self.sesudah_aman(false, move |a| a.baca_berkas(p));
+    }
+    fn baca_berkas(&mut self, p: PathBuf) {
+        self.kerjakan(format!("Membuka {}…", p.display()), move || {
             let r = if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("prj")) {
                 Arsip::buka(&p).and_then(|a| Ok((a.proyek()?, a.sumber(), json::teks(&a.manifest, "createdBy").to_string())))
             } else {
                 fs::read_to_string(&p).map_err(|e| format!("file tidak terbaca ({e})")).and_then(|t| Ok((Proyek::dari_dh3d(&t)?, vec![], String::new())))
             };
             Box::new(move |a: &mut App| {
-                a.sibuk = None;
                 match r {
                     Err(e) => a.pesan("File tidak bisa dibuka", format!("{}\n\n{e}", p.display())),
                     Ok((pr, s, oleh)) => {
@@ -195,26 +296,21 @@ impl App {
     /// Dari daftar proyek di komputer ini: langsung dari foldernya bila terjangkau.
     pub fn buka_lokal(&mut self, e: &Entri) {
         let (nama, dir) = (e.nama.clone(), e.folder.clone());
-        self.simpan_tertunda();
-        self.sibuk = Some(format!("Membuka {nama}…"));
+        self.sesudah_aman(false, move |a| a.baca_lokal(nama, dir));
+    }
+    fn baca_lokal(&mut self, nama: String, dir: Option<PathBuf>) {
         let l = self.lokal.clone();
-        self.kerja.antri(move || {
+        self.kerjakan(format!("Membuka {nama}…"), move || {
             if let Some(d) = dir.filter(|d| d.join(folder::UTAMA).is_file()) {
-                return Box::new(move |a: &mut App| {
-                    a.sibuk = None;
-                    a.buka_folder(d);
-                });
+                return Box::new(move |a: &mut App| a.buka_folder(d));
             }
             let r = kunci(&l).muat(&nama);
-            Box::new(move |a: &mut App| {
-                a.sibuk = None;
-                match r {
-                    Err(e) => a.pesan("Proyek tidak bisa dibuka", e),
-                    Ok(p) => {
-                        a.mulai(p, None);
-                        let rev = kunci(&a.lokal).folder(&nama).map_or(0, |f| f.1);
-                        a.cari_folder_lama(rev);
-                    }
+            Box::new(move |a: &mut App| match r {
+                Err(e) => a.pesan("Proyek tidak bisa dibuka", e),
+                Ok(p) => {
+                    a.mulai(p, None);
+                    let rev = kunci(&a.pref).folder(&nama).map_or(0, |f| f.1);
+                    a.cari_folder_lama(rev);
                 }
             })
         });
@@ -222,7 +318,7 @@ impl App {
     /// Project ini pernah tersimpan di folder: sambungkan lagi. Versi folder yang berbeda dan lebih baru dari `rev` → konflik.
     fn cari_folder_lama(&mut self, rev: i64) {
         let Some(nama) = self.proyek.as_ref().map(|p| p.nama.clone()) else { return };
-        let f = kunci(&self.lokal).folder(&nama);
+        let f = kunci(&self.pref).folder(&nama);
         if let Some((d, _)) = f {
             self.tertunda = Some((d, rev));
             self.hubungkan();
@@ -242,11 +338,9 @@ impl App {
             return;
         }
         let f = self.folder_baru(&d);
-        self.sibuk = Some(format!("Menghubungkan ke {}…", d.display()));
-        self.kerja.antri(move || {
+        self.kerjakan(format!("Menghubungkan ke {}…", d.display()), move || {
             let ada = d.is_dir();
             Box::new(move |a: &mut App| {
-                a.sibuk = None;
                 if ada {
                     a.sambungkan(f, rev, false);
                 } else {
@@ -259,10 +353,8 @@ impl App {
     pub fn sambungkan(&mut self, f: Folder, rev: i64, baru: bool) {
         let Some(p) = self.proyek.clone() else { return };
         self.lepas_folder();
-        self.sibuk = Some("Menghubungkan folder proyek…".into());
-        let l = self.lokal.clone();
         let mut f = f;
-        self.kerja.antri(move || {
+        self.kerjakan("Menghubungkan folder proyek…", move || {
             let lain = f.dipakai();
             let r = f.sambung(&p, rev);
             if let Some(o) = &lain {
@@ -274,14 +366,13 @@ impl App {
                     let _ = f.simpan(&p, true, "proyek baru di folder");
                 }
             }
-            if r.is_ok() && f.konflik.is_none() {
-                kunci(&l).setel_folder(&p.nama, Some((&f.dir, f.base)));
-            }
             Box::new(move |a: &mut App| {
-                a.sibuk = None;
                 if let Err(e) = r {
                     a.pesan("Folder tidak bisa dihubungkan", e);
                     return;
+                }
+                if f.konflik.is_none() {
+                    kunci(&a.pref).setel_folder(&p.nama, Some((&f.dir, f.base)));
                 }
                 a.pasang_folder(f);
                 a.kotor(); // perubahan yang dibuat saat terputus ikut tersimpan
@@ -301,49 +392,54 @@ impl App {
         } else if t.konflik.is_none() {
             self.kabar(format!("Terhubung ke folder proyek {}. Simpan otomatis dan backup berversi aktif.", t.nama), false);
         }
-        kunci(&self.lokal).setel("folder_terakhir", json!(t.dir.to_string_lossy()));
+        kunci(&self.pref).setel("folder_terakhir", json!(t.dir.to_string_lossy()));
         self.folder_terakhir = Some(t.dir.clone());
         self.tampak = t;
         self.folder = Some(Arc::new(Mutex::new(f)));
         self.detak_akhir = Instant::now();
     }
 
-    /// Pasang project di jendela; project sebelumnya sudah disimpan dan kuncinya dilepas.
+    /// Pasang project di jendela menggantikan yang sebelumnya (yang sudah disimpan lewat `sesudah_aman`).
     fn mulai(&mut self, p: Proyek, f: Option<Folder>) {
         self.tutup_proyek();
         self.sumber = if p.sumber().is_some() { LetakSumber::Hilang } else { LetakSumber::TidakAda };
         self.pilih = "proj";
-        let l = self.lokal.clone();
-        let q = p.clone();
-        let rev = f.as_ref().map(|f| (f.dir.clone(), f.base));
-        self.proyek = Some(p);
-        self.ketik_site = None;
+        self.proyek = Some(p.clone());
         self.nomor += 1;
-        self.kerja.antri(move || {
+        self.ubah += 1;
+        let (l, ubah, dari_folder) = (self.lokal.clone(), self.ubah, f.is_some());
+        self.kerja.simpan_lokal(move || {
             let mut l = kunci(&l);
-            let r = l.pasang(&q);
-            if let Some((d, rev)) = rev {
-                l.setel_folder(&q.nama, Some((&d, rev)));
-                l.di_folder(&q.nama);
+            l.mulai();
+            let r = l.simpan(&p, ubah);
+            if dari_folder {
+                l.di_folder(&p.nama, ubah);
             }
-            Box::new(move |a: &mut App| {
-                if let Ok(Some(n)) = &r {
-                    a.kabar(format!("Di komputer ini sudah ada project senama yang belum masuk folder proyek. Project itu diamankan sebagai \"{n}\"."), true);
-                }
-                a.catat_lokal(r.map(|_| ()));
-            })
+            Box::new(move |a: &mut App| a.catat_lokal(r, ubah))
         });
         if let Some(f) = f {
+            self.aman_folder = ubah;
+            let nama = self.proyek.as_ref().map(|p| p.nama.clone()).unwrap();
+            kunci(&self.pref).setel_folder(&nama, Some((&f.dir, f.base)));
             self.pasang_folder(f);
             let g = self.folder.clone().unwrap();
             self.kerja.antri(move || {
                 let mut g = kunci(&g);
                 g.detak();
                 let t = Tampak::dari(&g);
-                Box::new(move |a: &mut App| a.tampak = t)
+                Box::new(move |a: &mut App| {
+                    a.segarkan_tampak(t);
+                })
             });
             self.cari_sumber();
         }
+    }
+    fn segarkan_tampak(&mut self, t: Tampak) -> bool {
+        let sama = self.folder.is_some() && self.tampak.dir == t.dir;
+        if sama {
+            self.tampak = t;
+        }
+        sama
     }
 
     // ---------- menyimpan ----------
@@ -352,68 +448,80 @@ impl App {
         self.ubah += 1;
         self.kotor_sejak = Some(Instant::now());
     }
-    pub fn belum_aman(&self) -> bool {
-        self.folder.is_some() && !self.tampak.hanya_baca && (self.kotor_sejak.is_some() || !self.tampak.galat.is_empty() || self.tampak.konflik.is_some())
-    }
-    fn catat_lokal(&mut self, r: Result<(), String>) {
+    fn catat_lokal(&mut self, r: Result<Option<String>, String>, ubah: u64) {
         match r {
-            Ok(()) => self.lokal_pada = Some(waktu::sekarang()),
-            Err(e) => self.kabar(format!("Salinan di komputer ini gagal disimpan: {e}"), true),
+            Ok(geser) => {
+                self.lokal_galat.clear();
+                self.aman_lokal = self.aman_lokal.max(ubah);
+                self.lokal_pada = Some(waktu::sekarang());
+                if let Some(n) = geser {
+                    self.pesan("Project senama diamankan", format!("Di komputer ini sudah ada project senama yang belum masuk folder proyek. Project itu tidak ditimpa, melainkan disimpan sebagai \"{n}\" di daftar layar awal."));
+                }
+            }
+            Err(e) => {
+                if self.lokal_galat != e {
+                    self.kabar(format!("Salinan di komputer ini gagal disimpan: {e}"), true);
+                }
+                self.lokal_galat = e;
+                self.ulangi_nanti();
+            }
         }
+    }
+    fn ulangi_nanti(&mut self) {
+        self.kotor_sejak = self.kotor_sejak.or(Some(Instant::now() + JEDA_ULANG));
     }
     pub fn simpan(&mut self, paksa: bool, alasan: &'static str) {
         let Some(p) = self.proyek.clone() else { return };
-        let (l, f, ubah) = (self.lokal.clone(), self.folder.clone(), self.ubah);
         self.kotor_sejak = None;
-        self.kerja.antri(move || {
-            let rl = kunci(&l).simpan(&p);
-            let rf = f.map(|f| {
-                let mut f = kunci(&f);
-                let r = f.simpan(&p, paksa, alasan);
-                if matches!(r, Ok(Hasil::Tersimpan | Hasil::TidakBerubah)) {
-                    let mut l = kunci(&l);
-                    l.setel_folder(&p.nama, Some((&f.dir, f.base)));
-                    l.di_folder(&p.nama);
-                }
-                (r, Tampak::dari(&f))
-            });
+        let ubah = self.ubah;
+        let (l, q) = (self.lokal.clone(), p.clone());
+        self.kerja.simpan_lokal(move || {
+            let r = kunci(&l).simpan(&q, ubah);
+            Box::new(move |a: &mut App| a.catat_lokal(r, ubah))
+        });
+        let Some(f) = self.folder.clone().filter(|_| !self.tampak.hanya_baca) else {
+            if paksa && self.folder.is_none() {
+                self.kabar("Tersimpan di komputer ini. Hubungkan folder proyek agar aman dan bisa dipakai tim.", false);
+            }
+            return;
+        };
+        self.kerja.simpan_folder(move || {
+            let mut f = kunci(&f);
+            let r = f.simpan(&p, paksa, alasan);
+            let t = Tampak::dari(&f);
             Box::new(move |a: &mut App| {
-                let lokal_ok = rl.is_ok();
-                a.catat_lokal(rl);
-                let Some((r, t)) = rf else {
-                    if paksa && lokal_ok {
-                        a.kabar("Tersimpan di komputer ini. Hubungkan folder proyek agar aman dan bisa dipakai tim.", false);
-                    }
-                    return;
-                };
-                if a.folder.is_none() || a.tampak.dir != t.dir {
-                    return; // folder sudah diganti sejak pekerjaan ini diantrekan
-                }
                 let baru_galat = a.tampak.galat.is_empty();
-                a.tampak = t;
+                if !a.segarkan_tampak(t) {
+                    return; // folder sudah dilepas atau diganti sejak pekerjaan ini diantrekan
+                }
                 match r {
                     Err(e) => {
-                        if a.ubah == ubah {
-                            a.kotor_sejak = a.kotor_sejak.or(Some(Instant::now() + JEDA_ULANG));
-                        }
+                        a.ulangi_nanti();
                         if paksa || baru_galat {
-                            a.kabar(format!("Gagal menyimpan ke folder proyek: {e}. Pekerjaan tetap tersimpan di komputer ini."), true);
+                            a.kabar(format!("Gagal menyimpan ke folder proyek: {e}. Pekerjaan tetap disimpan di komputer ini."), true);
                         }
                     }
                     Ok(Hasil::Konflik) => {}
                     Ok(Hasil::HanyaBaca(o)) => a.kabar(format!("Proyek sekarang dipakai {o}. GC-Ex Anda beralih ke hanya-baca; perubahan Anda tetap tersimpan di komputer ini."), true),
-                    Ok(_) if paksa => a.kabar(format!("Tersimpan di folder {} (rev {}) + backup.", a.tampak.nama, a.tampak.base), false),
-                    Ok(_) => {}
+                    Ok(_) => {
+                        a.masuk_folder(&p.nama, ubah);
+                        if paksa {
+                            a.kabar(format!("Tersimpan di folder {} (rev {}) + backup.", a.tampak.nama, a.tampak.base), false);
+                        }
+                    }
                 }
             })
         });
     }
-
-    /// Perubahan 3 detik terakhir ikut tersimpan sebelum project lain dibuka (bisa jadi folder yang sama).
-    fn simpan_tertunda(&mut self) {
-        if self.proyek.is_some() && self.kotor_sejak.is_some() {
-            self.simpan(false, "otomatis");
-        }
+    /// Perubahan sampai `ubah` sudah ada di folder.
+    fn masuk_folder(&mut self, nama: &str, ubah: u64) {
+        self.aman_folder = self.aman_folder.max(ubah);
+        kunci(&self.pref).setel_folder(nama, Some((&self.tampak.dir, self.tampak.base)));
+        let (l, n) = (self.lokal.clone(), nama.to_string());
+        self.kerja.simpan_lokal(move || {
+            kunci(&l).di_folder(&n, ubah);
+            Box::new(|_| {})
+        });
     }
 
     /// Dipanggil tiap frame: simpan otomatis, detak kunci, coba ulang.
@@ -429,18 +537,30 @@ impl App {
                 let o = f.detak();
                 let t = Tampak::dari(&f);
                 Box::new(move |a: &mut App| {
-                    if a.folder.is_some() && a.tampak.dir == t.dir {
-                        a.tampak = t;
-                        if let Some(o) = o {
-                            a.kabar(format!("Proyek sekarang dipakai {o} di komputer lain. GC-Ex Anda beralih ke hanya-baca agar tidak saling menimpa."), true);
-                        }
+                    if a.segarkan_tampak(t)
+                        && let Some(o) = o
+                    {
+                        a.kabar(format!("Proyek sekarang dipakai {o} di komputer lain. GC-Ex Anda beralih ke hanya-baca agar tidak saling menimpa."), true);
                     }
                 })
             });
         }
-        if self.tutup.is_some_and(|m| t - m > BATAS_TUTUP) {
-            self.tutup = None;
-            self.dialog = Some(Dialog::TutupGagal("folder proyek tidak merespons dalam 20 detik".into()));
+        self.cek_tunda();
+        // kunci dilepas di latar; folder yang macet tidak menahan jendela lebih dari 3 detik
+        if self.pamit.is_some_and(|m| !self.kerja.sibuk() || t - m > Duration::from_secs(3)) {
+            self.boleh_tutup = true;
+        }
+        // berkas dari baris perintah atau dari jendela kedua, sesudah gerbang terbuka dan tidak ada yang menunggu jawaban
+        if self.gerbang == crate::gerbang::Gerbang::Buka && self.dialog.is_none() && self.sibuk.is_none() && self.tunda.is_none() {
+            if self.nanti.is_none() {
+                self.nanti = self.titipan.as_ref().and_then(|t| t.ambil());
+                self.fokus |= self.nanti.is_some();
+            }
+            match self.nanti.take() {
+                Some(p) if p.is_dir() => self.buka_folder(p),
+                Some(p) if !p.as_os_str().is_empty() => self.buka_berkas(p),
+                _ => {}
+            }
         }
     }
 
@@ -448,32 +568,36 @@ impl App {
     pub fn muat_versi_folder(&mut self) {
         let (Some(p), Some(f)) = (self.proyek.clone(), self.folder.clone()) else { return };
         let dir = self.tampak.dir.clone();
-        self.kerja.antri(move || {
+        self.kerjakan("Mengamankan versi Anda…", move || {
             let r = kunci(&f).amankan_untuk_muat(&p);
             Box::new(move |a: &mut App| match r {
                 Err(e) => a.pesan("Versi folder belum dimuat", format!("Versi Anda tidak bisa diamankan ke backup ({e}), jadi versi folder tidak dimuat supaya pekerjaan Anda tidak hilang.")),
                 Ok(()) => {
-                    a.kotor_sejak = None;
+                    // versi kita sudah ada di backup/KONFLIK_…; bila pembukaan batal, project ini masih bisa dihubungkan lagi
+                    let rev = a.tampak.base;
                     a.lepas_folder();
-                    a.buka_folder(dir);
+                    a.tertunda = Some((dir.clone(), rev));
+                    a.baca_folder(dir);
                 }
             })
         });
     }
     pub fn pakai_versi_saya(&mut self) {
-        let (Some(p), Some(f), l) = (self.proyek.clone(), self.folder.clone(), self.lokal.clone()) else { return };
-        self.kerja.antri(move || {
+        let (Some(p), Some(f), ubah) = (self.proyek.clone(), self.folder.clone(), self.ubah) else { return };
+        self.kerjakan("Menyimpan versi Anda…", move || {
             let mut f = kunci(&f);
             let r = f.pakai_versi_saya(&p);
             if matches!(r, Ok(Hasil::Tersimpan)) {
                 f.detak();
-                kunci(&l).setel_folder(&p.nama, Some((&f.dir, f.base)));
             }
             let t = Tampak::dari(&f);
             Box::new(move |a: &mut App| {
-                a.tampak = t;
+                a.segarkan_tampak(t);
                 match r {
-                    Ok(Hasil::Tersimpan) => a.kabar(format!("Versi Anda disimpan ke folder sebagai rev {}. Versi sebelumnya diamankan di backup/SEBELUM_TIMPA_….", a.tampak.base), false),
+                    Ok(Hasil::Tersimpan) => {
+                        a.masuk_folder(&p.nama, ubah);
+                        a.kabar(format!("Versi Anda disimpan ke folder sebagai rev {}. Versi sebelumnya diamankan di backup/SEBELUM_TIMPA_….", a.tampak.base), false);
+                    }
                     Ok(_) => a.kabar("Versi Anda belum disimpan: proyek sedang dipakai orang lain.", true),
                     Err(e) => a.kabar(format!("Gagal menyimpan: {e}"), true),
                 }
@@ -491,14 +615,12 @@ impl App {
     }
     pub fn pulihkan(&mut self, c: Cadangan) {
         let (Some(mut p), Some(f)) = (self.proyek.clone(), self.folder.clone()) else { return };
-        self.sibuk = Some("Memulihkan dari backup…".into());
-        self.kerja.antri(move || {
+        self.kerjakan("Memulihkan dari backup…", move || {
             let mut f = kunci(&f);
             let r = f.pulihkan(&mut p, &c);
             let t = Tampak::dari(&f);
             Box::new(move |a: &mut App| {
-                a.sibuk = None;
-                a.tampak = t;
+                a.segarkan_tampak(t);
                 match r {
                     Ok(Hasil::Tersimpan) => {
                         a.proyek = Some(p);
@@ -584,7 +706,9 @@ impl App {
         });
     }
     fn tmp(&self) -> PathBuf {
-        kunci(&self.lokal).akar.join("sementara").join(format!("sumber-{}", self.sesi))
+        static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.akar.join("sementara").join(format!("sumber-{}-{n}", self.sesi))
     }
 
     // ---------- menyimpan berkas ----------
@@ -658,7 +782,7 @@ impl App {
     }
 
     // ---------- menutup ----------
-    /// Simpan bila perlu, lalu lepas kunci. Berjalan di antrean, jadi tidak mendahului simpanan sebelumnya.
+    /// Lepas kunci di antrean folder, jadi tidak mendahului simpanan sebelumnya.
     fn lepas_folder(&mut self) {
         let Some(f) = self.folder.take() else { return };
         self.tampak = Tampak::default();
@@ -667,70 +791,65 @@ impl App {
             Box::new(|_| {})
         });
     }
-    /// Kembali ke layar awal. Perubahan terakhir disimpan dulu.
-    pub fn tutup_proyek(&mut self) {
-        self.simpan_tertunda();
+    fn tutup_proyek(&mut self) {
         self.lepas_folder();
         self.proyek = None;
+        self.ketik_site = None;
         self.kotor_sejak = None;
         self.tertunda = None;
+        self.lokal_galat.clear();
         self.sumber = LetakSumber::TidakAda;
     }
     pub fn ke_layar_awal(&mut self) {
-        self.tutup_proyek();
-        self.segarkan_daftar();
+        self.sesudah_aman(false, |a| {
+            a.tutup_proyek();
+            a.segarkan_daftar();
+        });
     }
     pub fn segarkan_daftar(&mut self) {
-        let l = self.lokal.clone();
-        self.kerja.antri(move || {
-            let d = kunci(&l).daftar();
+        let (l, p) = (self.lokal.clone(), kunci(&self.pref).clone());
+        self.kerja.simpan_lokal(move || {
+            let d = kunci(&l).daftar(&p);
             Box::new(move |a: &mut App| a.daftar = d)
         });
     }
-    pub fn lepas_dari_folder(&mut self) {
-        self.lepas_folder();
-        if let Some(p) = &self.proyek {
-            kunci(&self.lokal).setel_folder(&p.nama, None);
-        }
-        self.kabar("Folder proyek dilepas. Pekerjaan tetap tersimpan di komputer ini.", false);
-    }
-    /// Jendela akan ditutup: simpan, lepas kunci, baru boleh tutup.
-    pub fn minta_tutup(&mut self) {
-        if self.tutup.is_some() || matches!(self.dialog, Some(Dialog::TutupGagal(_))) {
-            return;
-        }
-        self.tutup = Some(Instant::now());
-        if self.belum_aman() || self.kotor_sejak.is_some() {
-            self.simpan(true, "saat menutup");
-        }
-        self.kerja.antri(|| {
-            Box::new(|a: &mut App| {
-                if a.tutup.take().is_none() {
-                    return; // sudah ditanyakan karena terlalu lama
-                }
-                if a.belum_aman() {
-                    let e = if a.tampak.konflik.is_some() { "versi di folder berbeda (konflik) dan belum dipilih".into() } else { a.tampak.galat.clone() };
-                    a.dialog = Some(Dialog::TutupGagal(e));
-                } else {
-                    a.tutup_sekarang();
+    pub fn hapus_lokal(&mut self, n: String) {
+        kunci(&self.pref).setel_folder(&n, None);
+        let l = self.lokal.clone();
+        self.kerja.simpan_lokal(move || {
+            let r = kunci(&l).hapus(&n);
+            Box::new(move |a: &mut App| {
+                if let Err(e) = r {
+                    a.kabar(format!("Salinan \"{n}\" tidak bisa dihapus: {e}"), true);
                 }
             })
         });
+        self.segarkan_daftar();
     }
-    pub fn tutup_sekarang(&mut self) {
-        if let Some(f) = &self.folder
-            && let Ok(f) = f.try_lock()
-        {
-            f.lepas_kunci();
+    pub fn lepas_dari_folder(&mut self) {
+        self.sesudah_aman(false, |a| {
+            a.lepas_folder();
+            if let Some(p) = &a.proyek {
+                kunci(&a.pref).setel_folder(&p.nama, None);
+            }
+            a.kabar("Folder proyek dilepas. Pekerjaan tetap tersimpan di komputer ini.", false);
+        });
+    }
+    /// Jendela akan ditutup: simpan, lepas kunci, baru boleh tutup.
+    pub fn minta_tutup(&mut self) {
+        let sedang = self.tunda.as_ref().is_some_and(|t| t.tutup) || self.pamit.is_some() || matches!(self.dialog, Some(Dialog::BelumAman(..)));
+        if !sedang {
+            self.sesudah_aman(true, |a| {
+                a.lepas_folder();
+                a.pamit = Some(Instant::now());
+            });
         }
-        self.boleh_tutup = true;
     }
 }
 
 fn rakit(mut b: Buka, data: Value) -> Balasan {
     let p = b.folder.pasang(b.isi, data);
     Box::new(move |a: &mut App| {
-        a.sibuk = None;
         a.mulai(p, Some(b.folder));
     })
 }
@@ -749,8 +868,4 @@ fn siapkan(l: &LetakSumber, tmp: &Path) -> Result<(PathBuf, bool), String> {
         }
         _ => Err("file sumber block model tidak tersedia".into()),
     }
-}
-
-pub fn lokal_bersama(appdata: &Path) -> Bersama<Lokal> {
-    Arc::new(Mutex::new(Lokal::buka(appdata)))
 }

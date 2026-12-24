@@ -271,6 +271,27 @@ impl App {
         }
     }
 
+    /// Pekerjaan folder yang lama (jaringan macet) bisa dibatalkan.
+    pub fn ui_sibuk(&mut self, ctx: &egui::Context) {
+        let Some((t, sejak)) = &self.sibuk else { return };
+        if sejak.elapsed().as_secs() < 8 {
+            return;
+        }
+        let mut batal = false;
+        egui::Modal::new(egui::Id::unique("sibuk")).show(ctx, |ui| {
+            ui.set_width(420.0);
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.add(egui::Label::new(t).wrap());
+            });
+            ui.label("Lebih lama dari biasanya. Folder di jaringan mungkin lambat atau terputus.");
+            batal = ui.button("Batalkan").clicked();
+        });
+        if batal {
+            self.batalkan_sibuk();
+        }
+    }
+
     // ---------- jendela tanya ----------
     pub fn ui_dialog(&mut self, ctx: &egui::Context) {
         let Some(mut d) = self.dialog.take() else { return };
@@ -354,8 +375,7 @@ impl App {
                     ui.horizontal(|ui| {
                         if utama(ui, "Buka dari backup") {
                             lalu!(|a, d| if let Dialog::Rusak(b, ..) = d {
-                                let l = b.folder.dipakai();
-                                a.cek_pemakai(b, l);
+                                a.buka_dari_cadangan(b);
                             });
                         }
                         if batal(ui, "Batal") {
@@ -527,16 +547,22 @@ impl App {
                         }
                     });
                 }
-                Dialog::TutupGagal(e) => {
-                    judul(ui, "Belum tersimpan ke folder proyek");
+                Dialog::BelumAman(e, t) => {
+                    judul(ui, "Perubahan terakhir belum tersimpan");
                     ui.label(format!("Penyebab: {e}."));
-                    ui.label("Pekerjaan terakhir tetap ada di komputer ini, tetapi rekan tim belum melihatnya.");
+                    if self.belum_lokal() {
+                        ui.colored_label(tema::awas(), "Perubahan terakhir belum ada di mana pun, termasuk di komputer ini. Bila dilanjutkan, perubahan itu hilang.");
+                    } else if self.belum_folder() {
+                        ui.label("Pekerjaan terakhir sudah tersimpan di komputer ini, tetapi belum masuk folder proyek, jadi rekan tim belum melihatnya.");
+                    }
                     ui.horizontal(|ui| {
-                        if utama(ui, "Batal, jangan tutup") {
+                        if utama(ui, "Batal") {
                             lalu!(|_, _| {});
                         }
-                        if ui.button("Tutup tanpa menyimpan ke folder").clicked() {
-                            lalu!(|a, _| a.tutup_sekarang());
+                        if ui.button(if t.tutup { "Tetap tutup" } else { "Tetap lanjut" }).clicked() {
+                            lalu!(|a, d| if let Dialog::BelumAman(_, t) = d {
+                                a.lanjut_tanpa_aman(t);
+                            });
                         }
                     });
                 }

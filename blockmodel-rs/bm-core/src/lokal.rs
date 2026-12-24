@@ -8,11 +8,23 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+/// Preferensi: berkas kecil, dipegang jendela. Terpisah dari `Lokal` supaya jendela tidak menunggu simpanan project.
+#[derive(Clone)]
+pub struct Pref {
+    berkas: PathBuf,
+    isi: Value,
+}
+
 pub struct Lokal {
     pub akar: PathBuf,
-    pref: Value,
     /// yang terakhir ditulis: bagian besar hanya ditulis ulang bila berubah
     akhir: Option<(String, Arc<Value>, Arc<Value>)>,
+    /// (nama, nomor perubahan) project milik sesi ini yang terakhir ditulis
+    milik: Option<(String, u64)>,
+}
+
+pub fn akar(appdata: &Path) -> PathBuf {
+    appdata.join("GC-Ex Block Model Native")
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -27,11 +39,11 @@ fn id(nama: &str) -> String {
     Sha1::digest(nama.as_bytes()).iter().take(8).map(|b| format!("{b:02x}")).collect()
 }
 
-impl Lokal {
-    pub fn buka(appdata: &Path) -> Lokal {
-        let akar = appdata.join("GC-Ex Block Model Native");
-        let pref = fs::read_to_string(akar.join("pengaturan.json")).ok().and_then(|t| json::baca(&t).ok()).filter(Value::is_object).unwrap_or(json!({}));
-        let mut l = Lokal { akar, pref, akhir: None };
+impl Pref {
+    pub fn buka(akar: &Path) -> Pref {
+        let berkas = akar.join("pengaturan.json");
+        let isi = fs::read_to_string(&berkas).ok().and_then(|t| json::baca(&t).ok()).filter(Value::is_object).unwrap_or(json!({}));
+        let mut l = Pref { berkas, isi };
         if l.teks("perangkat").is_empty() {
             let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
             l.setel("perangkat", json!(format!("n{t:x}{:x}", std::process::id())));
@@ -39,22 +51,22 @@ impl Lokal {
         l
     }
     pub fn teks(&self, k: &str) -> &str {
-        json::teks(&self.pref, k)
+        json::teks(&self.isi, k)
     }
-    /// Preferensi yang tidak bisa ditulis tidak menghentikan aplikasi.
+    /// Satu kali coba tanpa menunggu (dipanggil dari jendela); preferensi yang gagal ditulis tidak menghentikan aplikasi.
     pub fn setel(&mut self, k: &str, v: Value) {
-        self.pref[k] = v;
-        let _ = fs::create_dir_all(&self.akar);
-        let _ = tulis_aman(&self.akar.join("pengaturan.json"), serde_json::to_string_pretty(&self.pref).unwrap().as_bytes());
+        self.isi[k] = v;
+        let tmp = self.berkas.with_extension("tmp");
+        let _ = fs::create_dir_all(self.berkas.parent().unwrap());
+        let _ = fs::write(&tmp, serde_json::to_string_pretty(&self.isi).unwrap()).and_then(|_| fs::rename(&tmp, &self.berkas));
     }
-
-    // ---------- project ↔ folder ----------
+    /// Folder proyek sebuah project dan rev terakhir yang kita kenal.
     pub fn folder(&self, nama: &str) -> Option<(PathBuf, i64)> {
-        let v = self.pref.get("folder")?.get(nama)?;
+        let v = self.isi.get("folder")?.get(nama)?;
         Some((PathBuf::from(json::teks(v, "dir")), json::bulat(v, "rev")))
     }
     pub fn setel_folder(&mut self, nama: &str, dir: Option<(&Path, i64)>) {
-        let mut f = self.pref.get("folder").cloned().filter(Value::is_object).unwrap_or(json!({}));
+        let mut f = self.isi.get("folder").cloned().filter(Value::is_object).unwrap_or(json!({}));
         let lama = f.clone();
         match dir {
             Some((d, rev)) => f[nama] = json!({"dir": d.to_string_lossy(), "rev": rev}),
@@ -66,17 +78,29 @@ impl Lokal {
             self.setel("folder", f);
         }
     }
+}
+
+impl Lokal {
+    pub fn buka(akar: &Path) -> Lokal {
+        Lokal { akar: akar.into(), akhir: None, milik: None }
+    }
 
     // ---------- salinan project ----------
     fn dir(&self, nama: &str) -> PathBuf {
         self.akar.join("proyek").join(id(nama))
     }
 
-    pub fn simpan(&mut self, p: &Proyek) -> Result<(), String> {
+    /// Simpan project; `nomor` = nomor perubahan yang tersimpan. Simpanan pertama sebuah project pada sesi ini mengamankan dulu
+    /// project senama yang isinya berbeda dan belum masuk folder proyek; bila itu gagal, tidak ada yang ditimpa.
+    /// Hasil: nama baru project lama yang diamankan.
+    pub fn simpan(&mut self, p: &Proyek, nomor: u64) -> Result<Option<String>, String> {
+        let geser = if self.milik.as_ref().is_some_and(|m| m.0 == p.nama) { None } else { self.amankan(p)? };
         let d = self.dir(&p.nama);
         fs::create_dir_all(&d).map_err(|e| format!("simpanan di komputer ini gagal: {e}"))?;
+        self.milik = Some((p.nama.clone(), nomor));
         let _ = fs::remove_file(d.join("di_folder"));
-        let akhir = self.akhir.take().filter(|a| a.0 == p.nama);
+        // berkas yang hilang (folder simpanan dihapus orang) ditulis lagi
+        let akhir = self.akhir.take().filter(|a| a.0 == p.nama && d.join("data.json").exists() && (a.2.get("bx").is_none() || d.join("bm.json").exists()));
         if !akhir.as_ref().is_some_and(|a| Arc::ptr_eq(&a.1, &p.data)) {
             tulis_aman(&d.join("data.json"), json::tulis(&json!({"nama": p.nama, "tanggal": p.tanggal, "data": *p.data})).as_bytes())?;
         }
@@ -89,46 +113,51 @@ impl Lokal {
             }
         }
         let mut w = (*p.work).clone();
-        w.as_object_mut().unwrap().shift_remove("bx");
+        if let Some(o) = w.as_object_mut() {
+            o.shift_remove("bx");
+        }
         tulis_aman(&d.join("kerja.json"), json::tulis(&w).as_bytes())?;
         let ket = p.ringkasan().into_iter().filter(|(_, n)| n != "-" && n != "0").map(|(k, n)| format!("{k}: {n}")).collect::<Vec<_>>().join(" · ");
         tulis_aman(&d.join("info.json"), json::tulis(&json!({"nama": p.nama, "disimpan": waktu::sekarang(), "ket": ket})).as_bytes())?;
         self.akhir = Some((p.nama.clone(), p.data.clone(), p.work.clone()));
-        Ok(())
-    }
-
-    /// Catat bahwa salinan ini sudah ada juga di folder proyek.
-    pub fn di_folder(&self, nama: &str) {
-        let _ = fs::write(self.dir(nama).join("di_folder"), "");
-    }
-
-    /// Simpan project yang baru dibuka. Bila di komputer ini ada project senama yang isinya berbeda dan belum masuk folder
-    /// proyek, project lama itu diganti nama dulu. Hasil: nama barunya.
-    pub fn pasang(&mut self, p: &Proyek) -> Result<Option<String>, String> {
-        let d = self.dir(&p.nama);
-        let mut geser = None;
-        if d.join("kerja.json").exists() && !d.join("di_folder").exists() {
-            let sama = self.muat(&p.nama).is_ok_and(|q| q.data == p.data && q.kerja_folder() == p.kerja_folder());
-            if !sama {
-                let cap = waktu::cap(waktu::sekarang());
-                let mut baru = format!("{} (lokal {cap})", p.nama);
-                for n in 2.. {
-                    if !self.dir(&baru).exists() {
-                        break;
-                    }
-                    baru = format!("{} (lokal {cap}-{n})", p.nama);
-                }
-                fs::rename(&d, self.dir(&baru)).map_err(|e| format!("salinan lama project ini tidak bisa diamankan: {e}"))?;
-                let i = self.dir(&baru).join("info.json");
-                let mut v = fs::read_to_string(&i).ok().and_then(|t| json::baca(&t).ok()).filter(Value::is_object).unwrap_or(json!({}));
-                v["nama"] = baru.clone().into();
-                tulis_aman(&i, json::tulis(&v).as_bytes())?;
-                geser = Some(baru);
-            }
-        }
-        self.akhir = None;
-        self.simpan(p)?;
         Ok(geser)
+    }
+
+    /// Project ini baru dibuka: simpanan berikutnya memeriksa lagi project senama yang sudah ada.
+    pub fn mulai(&mut self) {
+        self.milik = None;
+        self.akhir = None;
+    }
+
+    /// Perubahan `nomor` sudah ada di folder proyek. Diabaikan bila sesudahnya ada perubahan yang lebih baru.
+    pub fn di_folder(&self, nama: &str, nomor: u64) {
+        if self.milik.as_ref().is_some_and(|m| m.0 == nama && m.1 == nomor) {
+            let _ = fs::write(self.dir(nama).join("di_folder"), "");
+        }
+    }
+
+    fn amankan(&self, p: &Proyek) -> Result<Option<String>, String> {
+        let d = self.dir(&p.nama);
+        if !d.join("kerja.json").exists() || d.join("di_folder").exists() {
+            return Ok(None);
+        }
+        if self.muat(&p.nama).is_ok_and(|q| q.data == p.data && q.kerja_folder() == p.kerja_folder()) {
+            return Ok(None);
+        }
+        let cap = waktu::cap(waktu::sekarang());
+        let mut baru = format!("{} (lokal {cap})", p.nama);
+        for n in 2.. {
+            if !self.dir(&baru).exists() {
+                break;
+            }
+            baru = format!("{} (lokal {cap}-{n})", p.nama);
+        }
+        fs::rename(&d, self.dir(&baru)).map_err(|e| format!("salinan lama project senama tidak bisa diamankan ({e}), jadi tidak ditimpa"))?;
+        let i = self.dir(&baru).join("info.json");
+        let mut v = fs::read_to_string(&i).ok().and_then(|t| json::baca(&t).ok()).filter(Value::is_object).unwrap_or(json!({}));
+        v["nama"] = baru.clone().into();
+        tulis_aman(&i, json::tulis(&v).as_bytes())?;
+        Ok(Some(baru))
     }
 
     pub fn muat(&self, nama: &str) -> Result<Proyek, String> {
@@ -143,7 +172,7 @@ impl Lokal {
     }
 
     /// Terbaru di atas.
-    pub fn daftar(&self) -> Vec<Entri> {
+    pub fn daftar(&self, pref: &Pref) -> Vec<Entri> {
         let mut l: Vec<Entri> = fs::read_dir(self.akar.join("proyek"))
             .into_iter()
             .flatten()
@@ -151,7 +180,7 @@ impl Lokal {
             .filter_map(|e| {
                 let v = json::baca(&fs::read_to_string(e.path().join("info.json")).ok()?).ok()?;
                 let nama = json::teks(&v, "nama").to_string();
-                Some(Entri { folder: self.folder(&nama).map(|f| f.0), disimpan: json::bulat(&v, "disimpan"), ket: json::teks(&v, "ket").into(), nama })
+                Some(Entri { folder: pref.folder(&nama).map(|f| f.0), disimpan: json::bulat(&v, "disimpan"), ket: json::teks(&v, "ket").into(), nama })
             })
             .collect();
         l.sort_by_key(|e| std::cmp::Reverse(e.disimpan));
@@ -161,8 +190,7 @@ impl Lokal {
     /// Hapus salinan di komputer ini; folder proyek tidak disentuh.
     pub fn hapus(&mut self, nama: &str) -> Result<(), String> {
         fs::remove_dir_all(self.dir(nama)).map_err(|e| e.to_string())?;
-        self.setel_folder(nama, None);
-        self.akhir = None;
+        self.mulai();
         Ok(())
     }
 }

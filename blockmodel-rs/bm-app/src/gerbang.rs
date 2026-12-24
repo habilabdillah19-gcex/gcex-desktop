@@ -84,6 +84,7 @@ impl App {
     }
 
     fn ui_aktivasi(&mut self, ui: &mut egui::Ui) {
+        let batal = self.gerbang_batal;
         let Some(l) = &mut self.lisensi else { return };
         ui.label(tema::tebal("Aktivasi GC-Ex Block Model").size(17.0).color(tema::pri()));
         ui.label("Kirim ID komputer ini ke penerbit GC-Ex, lalu tempel kunci lisensi yang Anda terima, atau buka file .gcexlic.");
@@ -115,6 +116,9 @@ impl App {
                     Err(e) => l.pesan = Some((format!("File tidak terbaca: {e}"), false)),
                 }
             }
+            if batal && ui.button("Batal").clicked() {
+                self.gerbang = Gerbang::Buka;
+            }
             if ui.button("Keluar").clicked() {
                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
             }
@@ -143,6 +147,7 @@ impl App {
             return false;
         };
         let r: Hasil = l.p.periksa(KODE_APP);
+        let r_ok = r.ok;
         let mut baris = vec![("ID komputer", l.p.mid.clone()), ("Status", if r.ok { "aktif".into() } else { r.alasan })];
         if let Some(i) = r.info {
             baris.push(("Dilisensikan kepada", if i.o.is_empty() { i.n } else { format!("{} ({})", i.n, i.o) }));
@@ -158,6 +163,7 @@ impl App {
         });
         let ganti = ui.button("Ganti kunci…").clicked();
         if ganti {
+            self.gerbang_batal = r_ok;
             self.gerbang = Gerbang::Aktivasi;
         }
         ganti

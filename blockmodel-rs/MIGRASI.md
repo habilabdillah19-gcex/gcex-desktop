@@ -52,6 +52,13 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 Project yang dibuka dari folder belum membawa blok (dibaca dari file sumber di tahap 2). `.prj` / `.dh3d` yang disimpan dari project seperti itu
 berisi semua pekerjaan dan, bila dicentang, file sumbernya, tetapi tidak berisi blok.
 
+## Aturan menyimpan di jendela (`sesi.rs`)
+- Simpanan di komputer ini dan simpanan ke folder berjalan di antrean terpisah; jaringan yang macet tidak menahan simpanan lokal.
+- Menutup, membuka project lain, dan melepas folder selalu lewat `sesudah_aman`: simpan dulu, tunggu, tanya bila gagal / 20 detik.
+- `ubah`, `aman_lokal`, `aman_folder` = nomor perubahan; "tersimpan" hanya bila nomornya sama.
+- Jendela tidak pernah mengunci `lokal` atau mengakses folder jaringan secara langsung.
+- Uji UI hanya untuk `--release` (egui 0.38 memeriksa tekstur di build debug dan panik tanpa GPU).
+
 ## Uji mutasi
 | Modul | Kerusakan sengaja | Hasil |
 |---|---|---|
@@ -60,6 +67,8 @@ berisi semua pekerjaan dan, bila dicentang, file sumbernya, tetapi tidak berisi 
 | `folder.rs` | batas kunci 3 menit → 0 | awalnya **lolos**; ujinya ditambah, sekarang tertangkap |
 | `folder.rs` | cadangan tidak dipangkas | tertangkap |
 | `projdb.rs` | baris terhapus tidak dicatat | tertangkap |
+| `folder.rs` | versi lama dari sesi sendiri boleh menimpa | tertangkap |
+| `sesi.rs` | tidak menunggu simpanan selesai; tidak menyimpan dulu; simpanan lokal gagal diabaikan | ketiganya tertangkap |
 
 ## Membangun
 ```
@@ -71,3 +80,4 @@ python ../tools/uji/uji_regresi_bm_native.py                      # semua uji (p
 | Tanggal | Versi | Ukuran exe | DLL | Diuji di |
 |---|---|---|---|---|
 | 24 Des 2026 | 0.1.0 | 13,5 MB | hanya bawaan Windows | Linux Xvfb; **belum** di Windows |
+| 24 Des 2026 | 0.2.0 | 18,2 MB | hanya bawaan Windows | Linux Xvfb; **belum** di Windows |

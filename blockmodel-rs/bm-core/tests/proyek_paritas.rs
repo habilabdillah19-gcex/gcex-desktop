@@ -49,8 +49,9 @@ fn berkas_folder_html_terbaca_dan_tertulis_sama() {
 fn berkas_rusak_ditolak() {
     let t = teks(&umum::json("proyek/folder_k.json")["folder"]["gcex_project.json"]);
     let galat = |t: &str| kemas::buka(t).unwrap_err();
-    assert!(galat(&t[..t.len() / 2]).contains("terpotong") || galat(&t[..t.len() / 2]).contains("hash"));
-    assert_eq!(galat(&t[..t.len() - 1000]), galat(&t[..t.len() - 1000]));
+    for potong in [t.len() / 2, t.len() - 1000] {
+        assert_eq!(galat(&t[..potong]), "file terpotong");
+    }
     assert!(galat(&t.replacen("\"cutoff\":\"\"", "\"cutoff\":\"1\"", 1)).contains("tidak cocok dengan hash"));
     assert!(galat("").contains("tidak dikenali"));
     assert!(kemas::buka(&format!("{t}\r\n")).is_ok(), "baris kosong di akhir bukan kerusakan");
