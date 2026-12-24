@@ -8,7 +8,7 @@
 #   PITSTUDIO_SAYATAN=1 / 2         buka jendela Sayatan & Ukur saat mulai (2 = + Lihat di 3D); PITSTUDIO_SAYATAN_PNG=berkas.png simpan PNG penampang
 #   PITSTUDIO_ZONA="e,n;e,n;…"      zona / sump Edit pit;  PITSTUDIO_SHELL_EKSPOR=folder, PITSTUDIO_SHELL_RF=1
 #   PITSTUDIO_SHELL=1 / 2 / 3       buka jendela Optimasi pit shell (2 = hitung setelah pit jadi, 3 = + Jadikan desain shell terbaik, 4 = + Push Back / Perdalam pit)
-#   PITSTUDIO_CATCHMENT=1 / 2       buka jendela Catchment area (2 = langsung hitung)
+#   PITSTUDIO_CATCHMENT=1 / 2 / 3   buka jendela Catchment area (2 = langsung hitung, 3 = + poligon & edit)
 #   PITSTUDIO_PERDALAM=<RL>         setelah pit jadi, Edit pit → Perdalam sampai RL itu
 #   PITSTUDIO_PUSHBACK=<m>          setelah pit jadi, Edit pit → Push Back sejauh m (negatif = Shrinkage)
 #   PITSTUDIO_FRONT="rl|target|e,n;…[|s:e,n][|terima]"  setelah pit jadi, hitung satu bulan front galian

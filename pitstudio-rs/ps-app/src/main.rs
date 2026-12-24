@@ -16,6 +16,7 @@ mod naskah_jadwal;
 mod pit_ui;
 mod pitshell_ui;
 mod catchment_ui;
+mod ct_edit_ui;
 mod cetak;
 mod lapis_ui;
 mod layout_ui;
@@ -538,8 +539,13 @@ impl App {
         // kait uji: PITSTUDIO_CATCHMENT=1 buka jendela, =2 buka + hitung
         if let Ok(v) = std::env::var("PITSTUDIO_CATCHMENT") {
             a.buka_catchment();
-            if v == "2" {
+            if v == "2" || v == "3" {
                 a.ct_hitung();
+            }
+            // =3: poligon + mode edit
+            if v == "3" {
+                a.ct_poligon();
+                a.ct_edit(true);
             }
         }
         if std::env::var_os("PITSTUDIO_LAYOUT").is_some() {
@@ -2182,7 +2188,7 @@ impl App {
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
         self.rect_3d = rect;
         let vp0 = self.kam.vp(rect.width() / rect.height().max(1.0));
-        let et_pakai = self.kuas_masukan(ui, &resp, rect, vp0) || self.et_masukan(ui, &resp, rect, vp0) || self.pd_masukan(ui, &resp, rect, vp0);
+        let et_pakai = self.kuas_masukan(ui, &resp, rect, vp0) || self.et_masukan(ui, &resp, rect, vp0) || self.pd_masukan(ui, &resp, rect, vp0) || self.ct_masukan(ui, &resp, rect, vp0);
         if !et_pakai && resp.dragged_by(egui::PointerButton::Primary) {
             let d = resp.drag_delta();
             self.kam.yaw -= d.x * 0.008;

@@ -112,7 +112,7 @@ impl App {
     }
 
     /// titik dunia di bawah posisi layar `m` (permukaan yang tampil; bila tidak kena: bidang RL tengah)
-    fn kk_titik(&self, m: egui::Pos2, rect: egui::Rect, vp: Mat4) -> Option<P3> {
+    pub(super) fn kk_titik(&self, m: egui::Pos2, rect: egui::Rect, vp: Mat4) -> Option<P3> {
         let nx = (m.x - rect.left()) / rect.width() * 2.0 - 1.0;
         let ny = 1.0 - (m.y - rect.top()) / rect.height() * 2.0;
         let inv = vp.inverse();
@@ -171,6 +171,7 @@ impl App {
             self.dig_batal();
             self.hr.ambil = None;
             self.ct.pilih = false;
+            self.ct_edit(false);
             self.say.pilih = 0;
             self.pesan = t("Ukur: klik dua titik di 3D. Klik ketiga = mulai lagi · Esc = selesai.").into();
         }

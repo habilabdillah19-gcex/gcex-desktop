@@ -154,7 +154,7 @@ fn layout_peta_sama_dengan_html() {
         }
         if let Some((h, pg)) = &ct {
             let n0 = o.len() + 1;
-            lapis::catchment_peta(&mut o, &alat, &p, fk, h, Default::default(), f(&r["ct"]["op"]), pg.as_ref());
+            lapis::catchment_peta(&mut o, &alat, &p, fk, h, Default::default(), f(&r["ct"]["op"]), pg.as_ref(), true);
             if pg.is_some() {
                 // isian poligon: native vektor (satu per catchment + garis batas), HTML raster → luas tergambar = luas catchment
                 for (c, q) in h.c.iter().zip(o.drain(n0..n0 + h.c.len() + 1)) {

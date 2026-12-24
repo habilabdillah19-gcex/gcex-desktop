@@ -101,7 +101,7 @@ impl App {
             i18n::bahasa(),
             self.wr.ke_project(),
             rb.map(|r| (r.lo, r.hi, r.nx, r.kelas.len(), r.x0, self.rb.op, r.kelas.iter().map(|c| c.rgb).collect::<Vec<_>>())),
-            ct.map(|r| (r.area, r.nx, self.ct.op, self.ct.pg.as_ref().map(|g| (g.v.len(), g.v.iter().map(|p| p[0] + p[1]).sum::<f64>())), r.c.iter().map(|c| c.nm.as_str()).collect::<String>()))
+            ct.map(|r| (r.area, r.nx, self.ct.op, self.ct.lab, self.ct.pg.as_ref().map(|g| (g.v.len(), g.v.iter().map(|p| p[0] + p[1]).sum::<f64>())), r.c.iter().map(|c| c.nm.as_str()).collect::<String>()))
         );
         if kunci == self.ly.kunci {
             return;
@@ -118,7 +118,7 @@ impl App {
                 lapis::rainbow_peta(&mut o, &p, f, r, lapis::gambar_rainbow(r, self.rb.o.step), self.rb.op as f64);
             }
             if let Some(r) = ct {
-                lapis::catchment_peta(&mut o, &a, &p, f, r, lapis::gambar_catchment(r), self.ct.op as f64, self.ct.pg.as_ref());
+                lapis::catchment_peta(&mut o, &a, &p, f, r, lapis::gambar_catchment(r), self.ct.op as f64, self.ct.pg.as_ref(), self.ct.lab);
             }
         }
         self.ly.op = o;

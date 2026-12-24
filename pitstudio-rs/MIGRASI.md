@@ -374,3 +374,14 @@ desain terpandu dan ramp luar poligon; batas yang dibuka dari berkas project tid
 - **Rainbow**: *Tempel di permukaan* bisa dimatikan = peta datar di `zt + 1`. Bawaan native tetap menempel (HTML: datar). Beda: string pit tetap
   tergambar di atas peta. Kait `PITSTUDIO_RAINBOW=3` (hitung setelah pit dibuat), `PITSTUDIO_RB_DATAR=1`.
 - Diperiksa, sudah ada: a92 garis tutup kontur (`desain/kt.rs`), a102 permukaan per periode (10l), a107 solid + animasi (10m).
+
+### 15b. Poligon catchment di 3D: edit titik, label, warna mengikuti poligon (a98)
+
+- `ps-app/src/ct_edit_ui.rs` + `catchment_poligon::{hapus_titik, sisip_titik, titik_batas, label_sel}`: *Jadikan poligon*, *Edit poligon* (seret titik kuning,
+  klik dua kali pada garis = tambah, Shift+klik / Delete = hapus, Esc selesai), label nama & luas di 3D dan Layout peta (bisa dimatikan, ikut tersimpan
+  di project). Luas, limpasan, dan warna sel di 3D mengikuti poligon.
+- Kunci `data/catchment/ctedit_k.json.gz`, uji `ctedit_paritas`: 1.802 titik dihapus satu per satu + hapus beruntun; ruas, luas, dan titik label bit-sama.
+- **Temuan HTML (tidak ditiru)**: (1) titik sambungan dua ruas (`cpDel`) baru hilang pada Delete kedua; (2) titik hasil klik dua kali (`cpIns`) memakai
+  perbandingan jarak di layar sebagai posisi di dunia, sehingga karena perspektif titiknya bisa meleset belasan piksel dari kursor.
+- Beda tampilan: label yang bertumpuk dilewati (HTML menggambarnya bertumpuk).
+- Diuji dengan tetikus sungguhan (xdotool): seret, sisip, Shift+klik, Delete, Esc. Kait `PITSTUDIO_CATCHMENT=3` (hitung + poligon + mode edit).

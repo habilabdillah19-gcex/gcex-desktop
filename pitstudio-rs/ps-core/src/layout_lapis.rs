@@ -184,7 +184,7 @@ pub fn gambar_catchment(r: &catchment::Hasil) -> Arc<Vec<u8>> {
 }
 /// raster, alur air (tebal menurut luas hulu), titik keluaran, dan label poligon bila ada
 #[allow(clippy::too_many_arguments)]
-pub fn catchment_peta(o: &mut Vec<Op>, a: &Alat, p: &Peta, f: f64, r: &catchment::Hasil, gambar: Arc<Vec<u8>>, op: f64, pg: Option<&Poligon>) {
+pub fn catchment_peta(o: &mut Vec<Op>, a: &Alat, p: &Peta, f: f64, r: &catchment::Hasil, gambar: Arc<Vec<u8>>, op: f64, pg: Option<&Poligon>, label: bool) {
     let putih = Cat(0xffffff, 1.0);
     o.push(klip(p));
     let op = op.min(0.6);
@@ -211,7 +211,7 @@ pub fn catchment_peta(o: &mut Vec<Op>, a: &Alat, p: &Peta, f: f64, r: &catchment
         o.push(Op::Cakram { c: m, r: rr, cat: Cat(if c.k == Jenis::Titik { 0xe03131 } else { 0x0b3d91 }, 1.0) });
         o.push(Op::Lingkar { c: m, r: rr, cat: putih, tebal: f });
     }
-    if let Some(g) = pg {
+    if let Some(g) = pg.filter(|_| label) {
         let halo = Some((Cat(0xffffff, 0.88), 3.2 * f));
         let mut b: Vec<[f64; 4]> = Vec::new();
         for (l, c) in r.c.iter().enumerate() {
