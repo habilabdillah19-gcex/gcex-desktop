@@ -42,3 +42,14 @@ Belum ada.
 | Modul | Kerusakan sengaja | Hasil |
 |---|---|---|
 | `satuan.rs` | aturan ppm dipindah ke bawah awalan unsur | tertangkap (363 dari 10.058 beda) |
+
+## Membangun
+```
+cd blockmodel-rs
+cargo test --release                                              # uji paritas
+cargo build --release -p bm-app --target x86_64-pc-windows-gnu    # GCEx-BlockModel.exe (perlu mingw-w64)
+python ../tools/uji/uji_regresi_bm_native.py                      # semua uji (perlu Playwright)
+```
+| Tanggal | Versi | Ukuran exe | DLL | Diuji di |
+|---|---|---|---|---|
+| 24 Des 2026 | 0.1.0 | 13,5 MB | hanya bawaan Windows | Linux Xvfb; **belum** di Windows |
