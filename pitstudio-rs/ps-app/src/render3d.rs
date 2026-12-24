@@ -219,7 +219,7 @@ impl egui_wgpu::CallbackTrait for Gambar {
         let mut u = [0f32; 24];
         u[20..24].copy_from_slice(&self.potong);
         u[..16].copy_from_slice(&self.mvp.to_cols_array());
-        u[16..19].copy_from_slice(&[0.35, -0.55, 0.76]);
+        u[16..19].copy_from_slice(&ps_core::topowarna::CAHAYA);
         q.write_buffer(&g.ubuf, 0, bytemuck::cast_slice(&u));
         Vec::new()
     }

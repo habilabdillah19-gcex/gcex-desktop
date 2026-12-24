@@ -41,8 +41,6 @@ pub struct SayUi {
 }
 
 const C_TOPO: Color32 = Color32::from_rgb(0x2f, 0x9e, 0x44);
-const C_DES: Color32 = Color32::from_rgb(0x19, 0x71, 0xc2);
-const C_FIN: Color32 = Color32::from_rgb(0x70, 0x48, 0xe8);
 
 fn hex(c: u32) -> Color32 {
     Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, c as u8)
@@ -132,7 +130,7 @@ impl App {
         let zp = |e: f64, n: f64| pit.as_ref().map_or(f64::NAN, |h| ps_core::tin_pit::grid_z(&h.surf.g, e, n));
         let mut surf = Vec::new();
         if let Some(s) = topo {
-            surf.push(Permukaan { id: "tp".into(), nm: s.nama.clone(), z: &zt, topo: true });
+            surf.push(Permukaan { id: format!("tp:{}", s.nama), nm: s.nama.clone(), z: &zt, topo: true });
         }
         if pit.is_some() {
             surf.push(Permukaan { id: "res".into(), nm: t("Pit final (Desain baru)").into(), z: &zp, topo: false });
@@ -506,7 +504,7 @@ impl App {
         }
         // profil
         for q in &r.out {
-            let c = if q.topo { C_TOPO } else if q.id == "fin" { C_FIN } else { C_DES };
+            let c = self.wr.warna_say(&q.id);
             let w = if q.topo { 2.0 } else { 2.2 };
             let mut seg: Vec<egui::Pos2> = Vec::new();
             for (i, &z) in q.z.iter().enumerate() {
@@ -591,14 +589,17 @@ impl App {
         }
         Frame::new().inner_margin(Margin::symmetric(10, 4)).show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
-                let leg: Vec<(Color32, String)> = r
+                let leg: Vec<(Color32, String, String)> = r
                     .out
                     .iter()
-                    .map(|q| (if q.topo { C_TOPO } else if q.id == "fin" { C_FIN } else { C_DES }, q.nm.clone()))
+                    .map(|q| (self.wr.warna_say(&q.id), q.nm.clone(), q.id.clone()))
                     .collect();
-                for (c, nm) in leg {
-                    let (r, p) = ui.allocate_painter(Vec2::new(18.0, 10.0), egui::Sense::hover());
+                for (c, nm, id) in leg {
+                    let (r, p) = ui.allocate_painter(Vec2::new(18.0, 10.0), egui::Sense::click());
                     p.line_segment([r.rect.left_center(), r.rect.right_center()], Stroke::new(2.5, c));
+                    if r.on_hover_text(t("Klik untuk mengganti warna")).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                        self.wr.buka("Warna garis sayatan", vec![format!("say:{id}")]);
+                    }
                     ui.small(nm);
                 }
                 if let Some(s) = self.say.sum.filter(|s| s.oa > 0.0 || s.wa > 0.0) {

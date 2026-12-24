@@ -200,11 +200,11 @@ pub fn warna(l: &Lapisan, i: usize) -> [f32; 3] {
 }
 
 /// Vertex garis berwarna pos(3) col(3), pasangan per segmen, relatif terhadap titik pusat dunia `o`.
-pub fn vertex_garis(lap: &[Lapisan], o: [f64; 3]) -> Vec<f32> {
+pub fn vertex_garis(lap: &[Lapisan], o: [f64; 3], w: &ps_core::topowarna::TopoWarna) -> Vec<f32> {
     let mut v = Vec::new();
-    for l in lap.iter().filter(|l| l.tampil) {
+    for l in lap.iter().filter(|l| l.tampil && (l.jenis != Jenis::Topo || w.kontur)) {
         for (i, g) in l.garis.iter().enumerate() {
-            let c = warna(l, i);
+            let c = if l.jenis == Jenis::Topo { ps_core::hex(w.kc) } else { warna(l, i) };
             for w in g.windows(2) {
                 for p in w {
                     v.extend_from_slice(&[(p[0] - o[0]) as f32, (p[1] - o[1]) as f32, (p[2] - o[2]) as f32]);

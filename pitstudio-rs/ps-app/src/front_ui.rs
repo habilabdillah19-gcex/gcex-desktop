@@ -297,9 +297,8 @@ impl App {
         for q in pit {
             ps_core::tambah_segitiga(m, &q.x, &q.y, &q.z, &q.t, o, &|z| ps_core::warna_pit(z, a, b));
         }
-        let (a, b) = batas(topo);
         for q in topo {
-            ps_core::tambah_segitiga(m, &q.x, &q.y, &q.z, &q.t, o, &|z| ps_core::warna_topo(z, a, b));
+            ps_core::tambah_topo(m, &q.x, &q.y, &q.z, &q.t, o);
         }
         !topo.is_empty()
     }

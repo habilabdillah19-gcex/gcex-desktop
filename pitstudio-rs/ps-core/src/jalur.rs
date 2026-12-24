@@ -1163,7 +1163,7 @@ impl Kisi {
             for q in self.topo_terpotong(gali, t.segitiga()) {
                 let z = q.iter().map(|p| p[2]).sum::<f64>() / q.len() as f64;
                 let v: Vec<glam::Vec3> = q.iter().map(|p| glam::Vec3::new((p[0] - o[0]) as f32, (p[1] - o[1]) as f32, (p[2] - o[2]) as f32)).collect();
-                m.poli(&v, crate::warna_topo(z, z0, z1), crate::PERMUKAAN);
+                m.poli(&v, crate::warna_topo(z, z0, z1), crate::TOPO);
             }
         }
         let v = |q: [f64; 2], z: f64| glam::Vec3::new((q[0] - o[0]) as f32, (q[1] - o[1]) as f32, (z - o[2]) as f32);

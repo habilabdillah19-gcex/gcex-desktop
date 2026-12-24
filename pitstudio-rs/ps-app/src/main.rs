@@ -15,6 +15,7 @@ mod naskah_jadwal;
 mod pit_ui;
 mod pitshell_ui;
 mod catchment_ui;
+mod warna_ui;
 mod geotek_ui;
 mod demo_ui;
 mod rainbow_ui;
@@ -304,6 +305,9 @@ struct App {
     say: sayatan_ui::SayUi,
     psh: pitshell_ui::PshUi,
     ct: catchment_ui::CtUi,
+    /// warna topografi (a59) & warna garis (a95)
+    wr: warna_ui::Warna,
+    lapis_string: bool,
     rb: rainbow_ui::RbUi,
     gt: geotek_ui::GtUi,
     demo: demo_ui::Demo,
@@ -378,6 +382,8 @@ impl App {
             t_putar: 0.0,
             pilih: Pilih::Tidak,
             lapis_warna: true,
+            lapis_string: true,
+            wr: warna_ui::Warna::muat(),
             lapis_garis: true,
             lapis_label: true,
             ada_hasil: false,
@@ -696,6 +702,7 @@ impl App {
         self.ct.tunda = pj.get("catch").filter(|c| c.get("V").is_some_and(|v| v.is_array())).cloned();
         let mut pj = pj;
         ps_core::proyek_pit::sesudah_buka(&mut pj);
+        self.wr.dari_project(&pj);
         self.pit = Some(pj);
         self.bt_buka();
         self.jl_buka();
@@ -731,6 +738,7 @@ impl App {
         }
         let mut pj = self.susun_pit();
         self.bt_simpan(&mut pj);
+        pj["warna"] = self.wr.ke_project();
         let nama = pj["name"].as_str().unwrap_or_default().to_string();
         // pjName: nama project tanpa karakter terlarang
         let saran: String = nama.chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
@@ -1062,6 +1070,7 @@ impl App {
         self.mesh_shell(&mut mesh, &self.proyek.pusat());
         self.mesh_catchment(&mut mesh, &self.proyek.pusat());
         self.mesh_rainbow(&mut mesh, &self.proyek.pusat());
+        ps_core::topowarna::warnai(&mut mesh, &self.wr.topo);
         self.mesh = mesh;
         let mut v = Vec::with_capacity(self.mesh.pos.len() * 9);
         if self.lapis_warna {
@@ -1077,12 +1086,14 @@ impl App {
         }
         self.verts = Arc::new(v);
         self.garis = Arc::new(if self.lapis_garis { self.mesh.garis.iter().flatten().copied().collect() } else { Vec::new() });
-        let mut gw = impor::vertex_garis(&self.lapisan, self.proyek.pusat());
+        let mut gw = impor::vertex_garis(&self.lapisan, self.proyek.pusat(), &self.wr.topo);
         if jalur {
             // kontur lama tidak melayang di atas galian; string pit tidak menutupi permukaannya
             self.jl_potong_garis(&mut gw, self.proyek.pusat());
         } else {
-            self.garis_pit(&mut gw, self.proyek.pusat());
+            if self.lapis_string {
+                self.garis_pit(&mut gw, self.proyek.pusat());
+            }
             self.mj_garis(&mut gw, self.proyek.pusat());
         }
         let o = self.proyek.pusat();
@@ -1186,6 +1197,11 @@ impl App {
                 ui.separator();
                 self.menu_pandangan(ui);
                 ui.separator();
+                ui.menu_button(t("Warna topografi"), |ui| self.menu_warna_topo(ui));
+                if ui.button(t("Warna garis…")).clicked() {
+                    self.wr.buka("Warna garis", warna_ui::STRING.iter().map(|x| x.0.to_string()).collect());
+                    ui.close();
+                }
                 ui.checkbox(&mut self.legenda, t("Legenda"));
                 ui.add_enabled(self.ada_hasil, egui::Checkbox::new(&mut self.lini, t("Lini waktu periode")));
             });
@@ -1489,6 +1505,7 @@ impl App {
             }
             if self.pf.hasil.is_some() {
                 Self::lapis(ui, &mut self.lapis_label, tx(), t("Label RL"), true);
+                ubah |= self.lapis_string(ui);
             }
             ubah |= Self::lapis(ui, &mut self.lapis_garis, tx(), t("Blok tambang · garis kerangka"), true);
             ubah |= Self::lapis(ui, &mut self.lapis_warna, Color32::from_rgb(0x7c, 0xc3, 0x5a), t("Blok tambang · warna"), true);
@@ -2106,7 +2123,7 @@ impl App {
                     self.say_klik_3d([q.x as f64 + o[0], q.y as f64 + o[1]]);
                 }
             } else {
-                self.terpilih = hit.map(|x| x.0).filter(|&i| i != ps_core::PERMUKAAN);
+                self.terpilih = hit.map(|x| x.0).filter(|&i| i < ps_core::TOPO);
                 if let Some(i) = self.terpilih {
                     self.bt_klik(i as usize, ui.input(|i| i.modifiers.shift));
                 }
@@ -3035,6 +3052,7 @@ impl eframe::App for App {
         }
         egui::CentralPanel::no_frame().show(ui, |ui| self.area_kerja(ui));
         self.jendela_legenda(&ctx);
+        self.jendela_warna(&ctx);
         self.jendela_lapbm(&ctx);
         if !matches!(self.vtab, 2 | 3) {
             self.jendela_sayatan(&ctx);

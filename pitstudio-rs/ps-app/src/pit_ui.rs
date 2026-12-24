@@ -456,15 +456,8 @@ impl App {
         let Some(p) = &self.pf.hasil else { return false };
         let s = &p.surf.tin;
         ps_core::tambah_segitiga(m, &p.mesh_pit.x, &p.mesh_pit.y, &p.mesh_pit.z, &p.mesh_pit.t, o, &|z| ps_core::warna_pit(z, s.z0, s.z1));
-        let (mut z0, mut z1) = (f64::MAX, f64::MIN);
         for q in &p.mesh_topo {
-            for &z in &q.z {
-                z0 = z0.min(z);
-                z1 = z1.max(z);
-            }
-        }
-        for q in &p.mesh_topo {
-            ps_core::tambah_segitiga(m, &q.x, &q.y, &q.z, &q.t, o, &|z| ps_core::warna_topo(z, z0, z1));
+            ps_core::tambah_topo(m, &q.x, &q.y, &q.z, &q.t, o);
         }
         !p.mesh_topo.is_empty()
     }
@@ -472,16 +465,9 @@ impl App {
     /// Garis string pit (crest / toe / lantai / garis potong topo) berwarna, format `impor::vertex_garis`.
     pub(super) fn garis_pit(&self, v: &mut Vec<f32>, o: [f64; 3]) {
         let Some(p) = &self.pf.hasil else { return };
-        let rgb = |u: u32| ps_core::hex(u);
         let bulan = self.fr_string();
         for s in p.hasil.s.iter().chain(&p.day).chain(&bulan) {
-            let c = match s.t.as_str() {
-                "crest" => rgb(0x1b2a4e),
-                "toe" => rgb(0x2f6fb5),
-                "floor" => rgb(0xc92a2a),
-                "day" => rgb(0xe8590c),
-                _ => rgb(0x555555),
-            };
+            let c = ps_core::hex(self.wr.string(&s.t));
             for w in s.pts.windows(2) {
                 for q in w {
                     v.extend_from_slice(&[(q[0] - o[0]) as f32, (q[1] - o[1]) as f32, (q[2] - o[2]) as f32]);

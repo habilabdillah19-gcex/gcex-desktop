@@ -1476,3 +1476,36 @@ Parameter pit impor dipakai.	Imported pit parameters applied.	Parámetros del ta
 Pit final dari bentuk awal: garis urat, poligon dasar / puncak, atau batas topo.	Final pit from an initial shape: vein line, floor / crest polygon, or topo limit.	Tajo final desde una forma inicial: línea de veta, polígono de piso / cresta o límite topográfico.	Pit final tina bentuk awal: garis urat, poligon dasar / puncak, atawa wates topo.
 Pilih pit untuk diedit: Pit final, Staging, atau pit impor.	Choose a pit to edit: Final pit, Staging, or an imported pit.	Elija el tajo a editar: Tajo final, Etapas o un tajo importado.	Pilih pit pikeun diédit: Pit final, Staging, atawa pit impor.
  Saran: perlebar poligon sump, kecilkan "Lantai sump min", atau pilih RL lantai baru yang lebih dangkal.	 Suggestion: widen the sump polygon, reduce "Min sump floor", or choose a shallower new floor RL.	 Sugerencia: amplíe el polígono del sumidero, reduzca "Piso mín. del sumidero" o elija un RL de piso menos profundo.	 Saran: legaan poligon sump, leutikan "Lantai sump min", atawa pilih RL lanté anyar nu leuwih déét.
+Warna topografi	Topography colours	Colores de topografía	Warna topografi
+Elevasi alami	Natural elevation	Elevación natural	Élévasi alami
+Spektrum elevasi	Elevation spectrum	Espectro de elevación	Spéktrum élévasi
+Tanah	Soil	Suelo	Taneuh
+Abu-abu	Greyscale	Escala de grises	Kulawu
+Satu warna	Single colour	Un solo color	Hiji warna
+Hillshade (bayangan lereng)	Hillshade (slope shading)	Sombreado del relieve	Hillshade (kalangkang lamping)
+Arah matahari	Sun direction	Dirección del sol	Arah panonpoé
+Tinggi matahari	Sun height	Altura del sol	Jangkung panonpoé
+Kekuatan	Strength	Intensidad	Kakuatan
+TL	NE	NE	TL
+T	E	E	T
+TG	SE	SE	TG
+S	S	S	S
+BD	SW	SO	BD
+B	W	O	B
+BL	NW	NO	BL
+Garis kontur topografi	Topography contour lines	Curvas de nivel	Garis kontur topografi
+Bawaan	Default	Predeterminado	Bawaan
+Kembali ke warna dan bayangan bawaan	Back to the default colours and shading	Volver a los colores y sombreado predeterminados	Balik deui ka warna jeung kalangkang bawaan
+Warna garis…	Line colours…	Colores de línea…	Warna garis…
+Warna garis	Line colours	Colores de línea	Warna garis
+Warna string pit	Pit string colours	Colores de strings del tajo	Warna string pit
+Warna garis sayatan	Section line colour	Color de línea de la sección	Warna garis sayatan
+Garis di sayatan	Line in the section	Línea en la sección	Garis dina sayatan
+Klik untuk mengganti warna	Click to change the colour	Clic para cambiar el color	Klik pikeun ngaganti warna
+String desain	Design strings	Strings de diseño	String desain
+Crest (puncak lereng)	Crest	Cresta	Crest (puncak lamping)
+Toe (kaki lereng)	Toe	Pie	Toe (suku lamping)
+Tepi jalan	Road edge	Borde de rampa	Sisi jalan
+Lantai pit	Pit floor	Piso del tajo	Lanté pit
+Pit impor / pit lama	Imported pit / old pit	Tajo importado / tajo antiguo	Pit impor / pit heubeul
+Bentuk awal / acuan	Initial shape / reference	Forma inicial / referencia	Bentuk awal / acuan
