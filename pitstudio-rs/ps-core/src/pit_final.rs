@@ -21,6 +21,7 @@ pub struct PitFinal {
     /// topografi aktif terpotong permukaan pit (`cutTopo` → `s.show`)
     pub mesh_topo: Vec<Potong>,
     pub topo_g: Vec<Grid>,
+    pub topo_t: Vec<TinPit>,
     /// parameter umum (H, A, B, N) untuk .csv
     pub prm: [f64; 4],
     pub nama: String,
@@ -45,6 +46,35 @@ impl PitFinal {
             }
         }
         t
+    }
+
+    /// Permukaan pit & topografi untuk 3D bila galian baru sampai RL `rl` (−∞ = pit utuh). Beda dari `mesh_pit` / `mesh_topo`
+    /// (dipakai ekspor, sama dengan HTML): segitiga di bibir pit diperhalus dulu sehingga tidak ada celah antara keduanya.
+    pub fn mesh_tampil(&self, rl: f64) -> (Potong, Vec<Potong>) {
+        let tin = &self.surf.tin;
+        let pit = Potong { x: tin.x.clone(), y: tin.y.clone(), z: tin.z.iter().map(|z| z.max(rl)).collect(), t: tin.t.clone() };
+        if self.topo_t.is_empty() {
+            return (pit, Vec::new());
+        }
+        let iris = |m: &Potong, d: &dyn Fn(f64, f64, f64) -> Option<f64>| {
+            let h = permukaan_pit::perhalus(m, 1.5, 60.0, d);
+            permukaan_pit::split_tris(&h.x, &h.y, &h.z, &h.t, &|i| d(h.x[i], h.y[i], h.z[i]).unwrap_or(-1.0))
+        };
+        let tz = |x: f64, y: f64, z: f64| Some(self.topo_z(x, y)).filter(|t| t.is_finite()).map(|t| z - t - 0.02);
+        let kt = self.hasil.foot.iter().flatten().fold([1e18f64, 1e18, -1e18, -1e18], |k, p| [k[0].min(p[0]), k[1].min(p[1]), k[2].max(p[0]), k[3].max(p[1])]);
+        let pz = |x: f64, y: f64, z: f64| {
+            if x < kt[0] - 1.0 || y < kt[1] - 1.0 || x > kt[2] + 1.0 || y > kt[3] + 1.0 {
+                return None;
+            }
+            let g = tin_pit::grid_z(&self.surf.g, x, y);
+            Some(if g.is_finite() { z - g.max(rl) - 0.02 } else { -1.0 })
+        };
+        let topo = self.topo_t.iter().map(|t| iris(&Potong { x: t.x.clone(), y: t.y.clone(), z: t.z.clone(), t: t.t.clone() }, &pz)).collect();
+        (iris(&pit, &tz), topo)
+    }
+    /// galian (m³) sampai RL `rl`
+    pub fn galian_sampai(&self, rl: f64) -> f64 {
+        self.vol.rows.iter().map(|b| b.v * ((b.hi - rl) / (b.hi - b.lo)).clamp(0.0, 1.0)).sum()
     }
 
     pub fn jalan_luar(&self) -> Option<std::sync::Arc<crate::hauling::Jalan>> {
@@ -262,7 +292,7 @@ pub fn rakit(pj: &Value, k: &Konteks, mut hasil: desain::Hasil, t0: std::time::I
     let mesh_pit = permukaan_pit::potong_topo(&surf.tin, ada_topo, &tz);
     let mesh_topo = topo_t.iter().map(|t| ekspor_pit::potong_topo_oleh_pit(t, &hasil.foot, &surf.g)).collect();
     let prm = [h, k.num("pA"), k.num("pB"), k.num("pN")];
-    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None })
+    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, topo_t, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None })
 }
 
 /// Edit pit → Perdalam: pit lama (string `l`, mis. hasil Buat pit) diperdalam sampai RL `zt`; hasil dikemas seperti Buat pit
@@ -335,7 +365,7 @@ pub fn dari_string(pj: &Value, s: &[(String, Vec<[f64; 3]>)]) -> Result<PitFinal
         q.t = t.clone();
         q.pts = pts.clone();
     }
-    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None })
+    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, topo_t, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None })
 }
 
 /// Edit pit → bentuk ulang bench di bawah string `sel` yang digeser `d` m (a6 runEdit) → PitFinal baru.
@@ -464,5 +494,5 @@ fn dari_edit(pj: &Value, e: crate::desain::edit::HasilEdit, t0: std::time::Insta
         saran_udara: None,
     };
     let prm = [h, k.num("pA"), k.num("pB"), k.num("pN")];
-    Ok((PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None }, e))
+    Ok((PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, topo_t, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None }, e))
 }

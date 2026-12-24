@@ -299,15 +299,27 @@ impl App {
             .fixed_pos(egui::pos2(r.left() + 16.0, r.bottom() - 16.0))
             .pivot(egui::Align2::LEFT_BOTTOM)
             .show(ctx, |ui| {
-                Frame::new().fill(panel()).stroke(Stroke::new(1.0, pri())).corner_radius(6).inner_margin(Margin::same(12)).show(ui, |ui| {
-                    ui.set_width((r.width() - 32.0).min(760.0));
+                // tembus pandang dan tanpa bingkai mencolok: pit di belakangnya tetap terlihat
+                let [pr, pg, pb, _] = panel().to_array();
+                let isi = Color32::from_rgba_unmultiplied(pr, pg, pb, 150);
+                Frame::new().fill(isi).stroke(Stroke::new(1.0, tx().gamma_multiply(0.12))).corner_radius(8).inner_margin(Margin::symmetric(12, 9)).show(ui, |ui| {
+                    ui.set_width((r.width() - 32.0).min(560.0));
+                    ui.spacing_mut().item_spacing.y = 4.0;
+                    let wg = &mut ui.visuals_mut().widgets;
+                    for w in [&mut wg.inactive, &mut wg.noninteractive] {
+                        (w.weak_bg_fill, w.bg_fill, w.bg_stroke) = (Color32::TRANSPARENT, Color32::TRANSPARENT, Stroke::NONE);
+                    }
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(RichText::new(s.judul).color(pri()).strong());
+                        ui.small(RichText::new(s.judul).color(redup()));
                         ui.label(RichText::new(s.sub[e]).strong());
                     });
-                    ui.label(teks);
+                    ui.label(RichText::new(teks).size(12.5));
                     if matches!(s.aksi, Aksi::Jalan(_)) && !self.pesan.is_empty() {
                         ui.small(RichText::new(if sibuk { t("Menghitung…") } else { &self.pesan }).color(redup()));
+                    }
+                    // video: tombol kendali tidak perlu tampil
+                    if self.naskah.is_some() {
+                        return;
                     }
                     ui.horizontal(|ui| {
                         mundur = ui.add_enabled(self.demo.i > 0, egui::Button::new("|◀")).on_hover_text(t("Langkah sebelumnya")).clicked();
@@ -319,7 +331,7 @@ impl App {
                         henti = ui.button("■").on_hover_text(t("Tutup demo")).clicked();
                         ui.small(RichText::new(format!("{}/{}", self.demo.i + 1, ls.len())).color(redup()));
                         let u = (el / s.dur).clamp(0.0, 1.0) as f32;
-                        ui.add(egui::ProgressBar::new(u).desired_height(4.0));
+                        ui.add(egui::ProgressBar::new(u).desired_height(3.0).fill(tx().gamma_multiply(0.35)));
                     });
                 });
             });

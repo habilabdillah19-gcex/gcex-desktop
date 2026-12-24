@@ -13,6 +13,7 @@ mod kursor;
 mod lapbm;
 mod naskah;
 mod naskah_jadwal;
+mod naskah_pit;
 mod pit_ui;
 mod pitshell_ui;
 mod shell_lanjut;
@@ -670,6 +671,9 @@ impl App {
         }
         if std::env::var("PITSTUDIO_NASKAH").is_ok_and(|v| v == "jadwal") {
             a.siapkan_naskah();
+        }
+        if std::env::var("PITSTUDIO_NASKAH").is_ok_and(|v| v == "pit") {
+            a.siapkan_naskah_pit();
         }
         a.simpan_tunda = std::env::var("PITSTUDIO_SIMPAN").ok().map(Into::into);
         // kait uji: PITSTUDIO_BUAT=1 → "Buat pit" langsung setelah project dibuka

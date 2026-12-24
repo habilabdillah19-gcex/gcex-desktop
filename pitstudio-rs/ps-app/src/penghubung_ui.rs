@@ -47,6 +47,9 @@ impl App {
         let u = self.lnk_aktif().map(|u| penghubung::Penghubung { z0: self.lnk.z0, ..u }).filter(|u| u.z0.is_finite());
         let (w, g) = (self.prm_f("rW").unwrap_or(12.0), self.prm_f("rG").unwrap_or(10.0));
         let mut l = penghubung::label_rl(&h.hasil.s, u.as_ref().map(|u| (u, w, g)));
+        if let Some(rl) = self.pf.sampai {
+            l.retain(|l| l.rl >= rl - 0.05);
+        }
         // lantai & simpang didahulukan
         l.sort_by_key(|l| l.jenis == penghubung::JenisLabel::Crest);
         let mut ada: Vec<egui::Rect> = Vec::new();

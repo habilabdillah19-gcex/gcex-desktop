@@ -1,5 +1,5 @@
 //! **Demo berkursor + perekam video** (alat pengembang, aktif hanya lewat variabel lingkungan):
-//!   PITSTUDIO_NASKAH=jadwal      jalankan naskah demo Pit Schedule (`naskah_jadwal.rs`)
+//!   PITSTUDIO_NASKAH=jadwal      jalankan naskah demo Pit Schedule (`naskah_jadwal.rs`); =pit: bentuk pit final (`naskah_pit.rs`)
 //!   PITSTUDIO_REKAM=video.mp4    rekam: tiap bingkai jam aplikasi maju tepat laju/fps detik, layar dialirkan ke ffmpeg
 //!   PITSTUDIO_REKAM_FPS=30       PITSTUDIO_REKAM_LAJU=1.5   (kecepatan putar)
 //!   PITSTUDIO_REKAM_CUPLIK=folder  simpan PNG tiap pergantian kartu (pemeriksaan)
@@ -57,6 +57,8 @@ pub enum Op {
     Tunggu(Box<dyn Fn(&App) -> bool>, f64),
     /// uji keadaan aplikasi (kasus regresi yang butuh jendela sungguhan): salah = dihitung gagal
     Periksa(&'static str, fn(&App) -> bool),
+    /// pit final ditampilkan tergali dari RL pertama ke RL kedua selama ms, tanpa menahan langkah berikutnya
+    Gali(f64, f64, f64),
     /// tunggu gerak kamera selesai
     TungguKamera,
     Jalan(FnApp),
@@ -112,6 +114,10 @@ pub struct Naskah {
     dbg: bool,
     maks_ms: f64,
     lebar: f32,
+    /// lama tampil minimum satu kartu (ms video, sesudah percepatan)
+    pub kartu_min: f64,
+    gali: Option<(f64, f64, f64, f64)>,
+    hud: Option<(String, f64)>,
     kam_lalu: Option<Kamera>,
 }
 
@@ -143,6 +149,9 @@ impl Naskah {
             dbg: std::env::var_os("PITSTUDIO_NASKAH_DBG").is_some(),
             maks_ms: env_f("PITSTUDIO_NASKAH_MAKS", 1e12),
             lebar: 1600.0,
+            kartu_min: 13_500.0,
+            gali: None,
+            hud: None,
             kam_lalu: None,
         }
     }
@@ -220,7 +229,11 @@ impl Naskah {
         if q.berkas.is_some() {
             let tiba = q.slot.lock().ok().and_then(|mut g| g.take());
             if let Some(img) = tiba {
-                q.tulis(&img, self.fps);
+                // menunggu hitungan mesin: hanya 1,5 dtk pertama yang direkam, sisanya dilewati
+                let lama = matches!(self.ops.front(), Some(Op::Tunggu(..))) && self.jl.as_ref().is_some_and(|j| self.t - j.t0 > 1500.0 * self.laju);
+                if !lama {
+                    q.tulis(&img, self.fps);
+                }
                 q.tunggu = false;
             }
             let dt = self.laju / self.fps;
@@ -404,8 +417,8 @@ impl Naskah {
                 jl.i as u32 >= *n && dt >= 60.0 * *n as f64 + 300.0
             }
             // kartu sebelumnya harus sempat terbaca dulu
-            Op::Kartu(..) => self.kartu.as_ref().is_none_or(|k| t - k.3 >= KARTU_MIN * self.laju),
-            Op::Kamera(..) | Op::Jalan(_) | Op::Rakit(_) => true,
+            Op::Kartu(..) => self.kartu.as_ref().is_none_or(|k| t - k.3 >= self.kartu_min * self.laju),
+            Op::Kamera(..) | Op::Gali(..) | Op::Jalan(_) | Op::Rakit(_) => true,
         }
     }
 }
@@ -417,8 +430,6 @@ fn t_dyn(s: &str) -> &str {
 
 /// pengali jeda antar-aksi; penonton perlu waktu melihat akibat tiap klik
 const JEDA: f64 = 2.0;
-/// lama tampil minimum satu kartu (ms video, sesudah percepatan)
-const KARTU_MIN: f64 = 13_500.0;
 
 impl Rekam {
     fn tulis(&mut self, img: &egui::ColorImage, fps: f64) {
@@ -506,6 +517,17 @@ impl App {
             }
         }
         n.kam_lalu = Some(self.kam);
+        if let Some((a, b, t0, ms)) = n.gali {
+            let u = ((n.t - t0) / ms).clamp(0.0, 1.0);
+            let rl = a + (b - a) * u;
+            (self.pf.sampai, self.kotor) = (Some(rl), true);
+            if let Some(h) = &self.pf.hasil {
+                n.hud = Some((format!("{}     {}", tr!("Galian RL {}", angka(rl, 0)), tr!("{} juta m³", angka(h.galian_sampai(rl) / 1e6, 1))), n.t));
+            }
+            if u >= 1.0 {
+                n.gali = None;
+            }
+        }
         while let Some(op) = n.ops.pop_front() {
             let mut jl = n.jl.take().unwrap_or(Jalan { t0: n.t, ..Default::default() });
             if !n.jalankan(self, &op, &mut jl) {
@@ -536,6 +558,7 @@ impl App {
                     b.yaw = self.kam.yaw + (b.yaw - self.kam.yaw + p2 / 2.0).rem_euclid(p2) - p2 / 2.0;
                     n.kam = Some((self.kam, b, n.t, ms));
                 }
+                Op::Gali(a, b, ms) => n.gali = Some((a, b, n.t, ms)),
                 Op::Jalan(f) => f(self),
                 Op::Rakit(f) => {
                     for o in f(self).into_iter().rev() {
@@ -572,7 +595,7 @@ impl Naskah {
                 return;
             }
             let w = r3.left() - 24.0;
-            let dasar = ctx.content_rect().bottom() - 22.0 - 150.0;
+            let dasar = ctx.content_rect().bottom() - 22.0 - if self.kartu_min < 10_000.0 { 178.0 } else { 150.0 };
             egui::Area::new(egui::Id::unique(id)).order(egui::Order::Foreground).interactable(false).pivot(egui::Align2::LEFT_BOTTOM).fixed_pos(Pos2::new(12.0, dasar - 8.0 + 6.0 * (1.0 - a))).show(ctx, |ui| {
                 ui.set_opacity(a);
                 Frame::new()
@@ -603,6 +626,16 @@ impl Naskah {
                 let warna = |v: f32| Color32::from_white_alpha((v * al) as u8);
                 p.text(c, egui::Align2::CENTER_CENTER, a, egui::FontId::new(40.0, egui::FontFamily::Name(TEBAL.into())), warna(240.0));
                 p.text(c + Vec2::new(0.0, 38.0), egui::Align2::CENTER_CENTER, b, egui::FontId::proportional(18.0), warna(190.0));
+            }
+        }
+        // angka galian berjalan: kecil dan tembus pandang di bawah area 3D
+        if let Some((s, t0)) = &self.hud {
+            let al = 1.0 - lerp(t0 + 1500.0, 800.0);
+            if al > 0.01 {
+                let g = p.layout_no_wrap(s.clone(), egui::FontId::proportional(14.0), Color32::from_white_alpha((215.0 * al) as u8));
+                let r = Rect::from_center_size(Pos2::new(r3.center().x, r3.bottom() - 34.0), g.size() + Vec2::new(24.0, 10.0));
+                p.rect_filled(r, 6.0, Color32::from_black_alpha((70.0 * al) as u8));
+                p.galley(r.min + Vec2::new(12.0, 5.0), g, Color32::WHITE);
             }
         }
         // kursor + riak klik

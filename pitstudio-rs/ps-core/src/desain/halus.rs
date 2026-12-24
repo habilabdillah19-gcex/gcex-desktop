@@ -262,6 +262,9 @@ struct Garis {
     r: Vec<[f64; 4]>,
 }
 
+/// Hanya untuk uji paritas: cincin tanpa titik tetap ikut runtuh menjadi 2 titik seperti `smLine` HTML (MIGRASI.md).
+pub static CINCIN_RUNTUH_SEPERTI_HTML: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// `smLine(pts,sig,pinT,closed,noCor)`
 fn sm_line(pts: &[P3], sig: f64, pin_t: &dyn Fn(f64, f64) -> Option<[f64; 2]>, closed: bool, no_cor: bool) -> Option<Garis> {
     if pts.len() < 4 {
@@ -377,6 +380,12 @@ fn sm_line(pts: &[P3], sig: f64, pin_t: &dyn Fn(f64, f64) -> Option<[f64; 2]>, c
         if r[i][3] != 0.0 && cor[i] {
             keep[i] = true;
         }
+    }
+    // cincin tanpa titik tetap: ruas awal → akhir panjangnya nol, jadi RDP perlu titik terjauh sebagai pembagi kedua
+    // (di HTML semua titik dianggap segaris dan cincinnya hilang)
+    if closed && !keep[1..m - 1].contains(&true) && !CINCIN_RUNTUH_SEPERTI_HTML.load(std::sync::atomic::Ordering::Relaxed) {
+        let d = |i: usize| hypot(r[i][0] - r[0][0], r[i][1] - r[0][1]);
+        keep[(1..m - 1).fold(1, |a, i| if d(i) > d(a) { i } else { a })] = true;
     }
     fn rdp(r: &[[f64; 4]], keep: &mut [bool], a: usize, b: usize) {
         if b - a < 2 {
@@ -1358,7 +1367,7 @@ pub(crate) fn berm_fix(_m: &Mesin, s: &mut [StrK]) {
 
 /// a16 pembungkus `dayOf`: garis potong topografi dihaluskan `smLine(pts, max(2, pss), null, true, true)`; hasil
 /// (`r.Z`) dipadatkan & diproyeksikan ulang oleh pemanggil (`ekspor_pit::day_of`). `pss` ≤ 0 / bukan angka = tanpa
-/// penghalusan (`None`). Catatan: bug HTML (cincin tanpa titik tetap runtuh, MIGRASI.md) ikut direplikasi.
+/// penghalusan (`None`). Cincin yang di HTML runtuh tetap utuh (`CINCIN_RUNTUH_SEPERTI_HTML`).
 pub fn halus_day(pts: &[P3], pss: f64) -> Option<Vec<P3>> {
     if !(pss.is_finite() && pss > 0.0) {
         return None;
