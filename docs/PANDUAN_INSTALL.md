@@ -6632,3 +6632,10 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - Coba lebih dulu **Bantuan → Demo terpandu** (23 bab, A–W, Indonesia / Inggris). Project yang sedang dibuka kembali setelah demo selesai.
 - **Status: masih uji coba.** Hitungan diuji sama dengan Pit Studio HTML 0.1.45, tetapi aplikasinya belum dicoba langsung di laptop Windows. Installer `Pit-Studio-Setup-*.exe` tetap aplikasi resmi.
 - **Beda dari HTML:** isian yang dikosongkan (mis. berm per bench atau batas RL zona) dibaca kosong saat project dibuka ulang; HTML membacanya 0. Volume pit dari project seperti itu bisa berbeda.
+
+## 391. Block Model 0.24.126 — ukuran blok CSV tanpa kolom ukuran (24 Des 2026)
+
+- **Perbaikan penting:** pada CSV block model yang tidak punya kolom ukuran blok dan berisi 100.000 baris atau lebih, ukuran blok bisa terbaca kelipatannya (mis. blok 10 m terbaca 40 m), sehingga volume dan tonase berlipat 3–10 kali. Kini ukuran ditentukan dari semua baris.
+- **Siapa yang terkena:** hanya CSV tanpa kolom ukuran. File `.mdl` dan CSV yang punya kolom ukuran tidak berubah.
+- **Yang perlu dilakukan:** buka proyek yang modelnya berasal dari CSV seperti itu dan lihat **Ukuran blok** di panel Block Model. Bila tidak sesuai, import ulang CSV-nya, lalu hitung ulang laporan volume dan tonase yang pernah dibuat.
+- Bila model dibaca ulang dari file sumber di folder proyek, ukurannya dikoreksi sendiri dan panel Block Model menampilkan pemberitahuan.

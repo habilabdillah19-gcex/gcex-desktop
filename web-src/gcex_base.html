@@ -2377,7 +2377,8 @@ async function bxDlgGo(){if(BX.mdlF){var f=BX.mdlF,H=BX.mdlH,st=SA.mdlOptGet('dm
 function bxClear(){if(!BX.m||!confirm('Hapus block model '+BX.m.name+'?'))return;BX.m=null;BX.ui=null;BX.ver++;BX.sc={};bxPanel();updatePlot();if(window.SA&&SA.dirty){SA.bxDirty=true;SA.dirty();}}
 bxPanel();
 
-function bxInfer(R,ci){var v=[],st=Math.max(1,Math.floor(R.n/50000));for(var i=0;i<R.n;i+=st){var x=parseFloat(String(R.r[i][ci]).replace(',','.'));if(isFinite(x))v.push(Math.round(x*1000)/1000);}v.sort(function(a,b){return a-b;});var d=Infinity;for(var j=1;j<v.length;j++){var q=v[j]-v[j-1];if(q>1e-6&&q<d)d=q;}return isFinite(d)?d:1;}
+/* jarak terkecil antar koordinat dari SEMUA baris (0.24.126): cuplikan tiap n/50000 baris bisa seirama dengan urutan kisi, sehingga ukuran blok terbaca kelipatannya */
+function bxInfer(R,ci){var v=new Float64Array(R.n),k=0;for(var i=0;i<R.n;i++){var x=parseFloat(String(R.r[i][ci]).replace(',','.'));if(isFinite(x))v[k++]=Math.round(x*1000)/1000;}v=v.subarray(0,k).sort();var d=Infinity;for(var j=1;j<v.length;j++){var q=v[j]-v[j-1];if(q>1e-6&&q<d)d=q;}return isFinite(d)?d:1;}
 
 function bxStatsFc(C,s){var el=$('bxStat');if(!el)return;var U=BX.ui,m=BX.m,a=U.attr,cat=!!m.cat[a],gl=cat?(m.num[U.fAttr]?U.fAttr:Object.keys(m.num).filter(function(n){return /^AU/i.test(n);})[0]||''):a,sgA=U.sgCol&&m.num[U.sgCol],tn=0,tv=0,tt=0,sw=0,sv=0,B=lyBench();
   var rows=Object.keys(C).map(Number).sort(function(p,q){return p-q;}).map(function(k){var r=C[k],ci=bxClassInfo(k);tn+=r.n;tv+=r.v;tt+=r.t;sw+=r.g;sv+=r.gt;return '<tr><td><span class=bxsw style=background:'+ci.col+'></span>'+bxE(ci.lab)+'</td><td>'+r.n.toLocaleString()+'</td><td>'+Math.round(r.v).toLocaleString()+'</td><td>'+Math.round(r.t).toLocaleString()+'</td>'+(gl?'<td>'+(r.gt?(r.g/r.gt).toFixed(3):'-')+'</td>':'')+'</tr>';}).join('');
@@ -4260,7 +4261,9 @@ FP.copySrc=async function(){var s=BX.m&&BX.m.src,f=s&&SA.srcFiles[s.name];if(!f)
 FP.loadSrc=async function(src,data,say){var r=await FP.findFile(src.name,src.size)||await FP.findFile(src.name);if(!r)return{miss:true};var f=r.f;SA.srcFiles[f.name]=f;
   if(src.kind==='mdl'){var H=await SA.mdlHead(f),st=src.st||{lo:null,hi:null,pit:false,topo:false,keep:[]};if(!st.keep||!st.keep.length)st.keep=H.attrs.map(function(a){return a.name;});SA.mdlStop=0;
     var m=await SA.mdlRun(f,H,st,data.topoData||[],data.pitData||[],say,function(){return SA.mdlStop;});return{m:m,path:r.path};}
-  var R=await SA.readBMcsv(f),cfg=src.cfg;['x','y','z'].forEach(function(a){if(cfg['s'+a]<0&&window.bxInfer)cfg['s'+a+'v']=bxInfer(R,cfg[a]);});return{m:SA.buildBM(R,cfg),path:r.path};};
+  var R=await SA.readBMcsv(f),cfg=src.cfg,lama=[],baru=[];['x','y','z'].forEach(function(a){if(cfg['s'+a]<0&&window.bxInfer){var u=bxInfer(R,cfg[a]),w=cfg['s'+a+'v'];if(w>0&&Math.abs(w-u)>1e-6){lama.push(a.toUpperCase()+' '+w);baru.push(a.toUpperCase()+' '+u);}cfg['s'+a+'v']=u;}});var m=SA.buildBM(R,cfg);
+  if(lama.length)m.warn=(m.warn?m.warn+' ':'')+'Ukuran blok dikoreksi dari '+lama.join(', ')+' m menjadi '+baru.join(', ')+' m: versi sebelum 0.24.126 salah membaca CSV tanpa kolom ukuran. Hitung ulang laporan volume dan tonase yang dibuat dari model ini.';
+  return{m:m,path:r.path};};
 /* ---------- membuka folder ---------- */
 FP.pick=async function(){if(!FP.ok()){alert('Browser ini belum mendukung folder proyek. Pakai Microsoft Edge atau Google Chrome versi terbaru di komputer (bukan HP). Sementara itu gunakan "Simpan salinan proyek (.dh3d)".');return;}
   var d;try{d=await window.showDirectoryPicker({id:'gcex-proyek',mode:'readwrite'});}catch(e){return;}await FP.use(d);};
