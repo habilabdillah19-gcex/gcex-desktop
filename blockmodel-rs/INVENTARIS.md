@@ -5,16 +5,16 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 
 | Tahap | Butir | Belum | Sebagian | Selesai |
 |---|---|---|---|---|
-| 1 | 26 | 26 | 0 | 0 |
-| 2 | 63 | 63 | 0 | 0 |
-| 3 | 50 | 50 | 0 | 0 |
-| 4 | 71 | 70 | 1 | 0 |
-| 5 | 42 | 42 | 0 | 0 |
-| 6 | 105 | 105 | 0 | 0 |
-| 7 | 33 | 33 | 0 | 0 |
-| 8 | 17 | 17 | 0 | 0 |
-| 9 | 34 | 34 | 0 | 0 |
-| luar | 30 | 30 | 0 | 0 |
+| 1 | 46 | 46 | 0 | 0 |
+| 2 | 100 | 100 | 0 | 0 |
+| 3 | 69 | 69 | 0 | 0 |
+| 4 | 131 | 130 | 1 | 0 |
+| 5 | 72 | 72 | 0 | 0 |
+| 6 | 177 | 177 | 0 | 0 |
+| 7 | 65 | 65 | 0 | 0 |
+| 8 | 93 | 93 | 0 | 0 |
+| 9 | 48 | 48 | 0 | 0 |
+| luar | 45 | 45 | 0 | 0 |
 
 ## Tahap 1
 
@@ -38,6 +38,26 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | modul | `projdb.js` | GC-Ex 0.20.3: DATABASE PROYEK (SQLite) di folder proyek | belum |
 | modul | `sambung.js` | sambung.js — "Sambungkan file": file sumber proyek yang pindah / hilang (BM 0.24.114, DH 0.24.116). | belum |
 | modul | `wm.js` | Watermark hak cipta (kedua aplikasi) | belum |
+| node | `proj.db` | hanya muncul pada keadaan tertentu (projdb.js) | belum |
+| perintah | `FP.restore` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
+| perintah | `FP.askUser` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
+| perintah | `FP.menu` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
+| perintah | `FP.confLoad` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
+| perintah | `FP.confKeep` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
+| perintah | `FP.saveNow` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
+| perintah | `FP.reconnectViewer` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
+| perintah | `FP.restoreUI` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
+| perintah | `FP.connectViewer` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
+| perintah | `FP.copySrc` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
+| perintah | `FP.detach` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
+| perintah | `FP.reconnect` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
+| perintah | `FP.connectNow` | fungsi di fp2.js | belum |
+| perintah | `FP.retryNow` | fungsi di fp2.js | belum |
+| perintah | `SA.prjSave` | fungsi di prj.js | belum |
+| perintah | `SA.prjOpen` | fungsi di prj.js | belum |
+| perintah | `SA.prjExtract` | fungsi di prj.js | belum |
+| perintah | `PDB.sync` | fungsi di projdb.js | belum |
+| perintah | `PDB.show` | fungsi di projdb.js | belum |
 | bagian | `ZIP / XLSX` | ZIP / XLSX | belum |
 | bagian | `FOLDER PROYEK` | FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
 | ekspor | `gcex_base.html : SA.downloadProj` | jendela simpan dari SA.downloadProj | belum |
@@ -98,9 +118,46 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | modul | `skala.js` | GC-Ex (Block Model 0.24.91 / Drillhole 0.24.100): SKALA DI SETIAP JENDELA 2D & 3D | belum |
 | modul | `theme_ui.js` | GC-Ex: tipografi grafik seragam (font UI sistem) | belum |
 | modul | `ukur.js` | GC-Ex (Block Model 0.24.99 / Drillhole 0.24.102): UKUR JARAK DI 3D & PENAMPANG / PETA 2D | belum |
+| pintasan | `gcex_base.html : Escape` | Escape | belum |
+| pintasan | `sec_bm.js : Escape` | Escape | belum |
+| pintasan | `sec_bm.js : Enter` | Enter | belum |
+| pintasan | `sec_bm.js : PageDown PageUp` | PageDown PageUp | belum |
+| pintasan | `ukur.js : baris lain` | lihat penangan keydown di ukur.js | belum |
+| perintah | `orthoChanged` | fungsi di gcex_base.html | belum |
+| perintah | `updatePlot` | fungsi di gcex_base.html | belum |
+| perintah | `benchChanged` | fungsi di gcex_base.html | belum |
+| perintah | `domAttrChanged` | fungsi di gcex_base.html | belum |
+| perintah | `modeChanged` | fungsi di gcex_base.html | belum |
+| perintah | `ptChanged` | fungsi di gcex_base.html | belum |
+| perintah | `dipChanged` | fungsi di gcex_base.html | belum |
+| perintah | `dUpdate` | fungsi di gcex_base.html | belum |
+| perintah | `lightChanged` | fungsi di gcex_base.html | belum |
+| perintah | `perfApply` | fungsi di gcex_base.html | belum |
+| perintah | `drawRender` | fungsi di gcex_base.html | belum |
+| perintah | `SA.preview` | fungsi di gcex_base.html § susun data viewer (sama dengan modul VBA) | belum |
+| perintah | `bxSet` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
+| kendali | `bxSet(attr)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
+| perintah | `bxCatSet` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
+| perintah | `bxCatC` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
+| perintah | `bxClsSet` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
+| kendali | `bxSet(fAttr)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
+| kendali | `bxSet(fOp)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
+| kendali | `bxSet(fVal)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
+| kendali | `bxSet(op)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
+| kendali | `bxSet(sg)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
+| kendali | `bxSet(sgCol)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
+| perintah | `bxDlgClose` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
+| perintah | `bxDlgFile` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
+| perintah | `bxDlgGo` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
+| perintah | `bxE` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
+| kendali | `bxSet(snap)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
+| perintah | `SA.mdlCacheGanti` | fungsi di mdlbig.js | belum |
+| perintah | `elToggle` | fungsi di multiel.js | belum |
+| perintah | `s3Paint` | fungsi di sec_bm.js | belum |
+| perintah | `s3Off` | fungsi di sec_bm.js | belum |
+| kendali | `bxSet(tpB)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
 | bagian | `BLOCK MODEL` | BLOCK MODEL (menu Block Model) | belum |
 | bagian | `helpers` | helpers (port dari modul VBA) | belum |
-| bagian | `database` | database: deteksi peran tabel | belum |
 | bagian | `susun data viewer` | susun data viewer (sama dengan modul VBA) | belum |
 | bagian | `block model CSV` | block model CSV | belum |
 | bagian | `jalankan viewer` | jalankan viewer | belum |
@@ -165,6 +222,25 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | modul | `ortho2d_bm.js` | ORTHOFOTO RESOLUSI TINGGI DI PENAMPANG 2D & FLITCH (GC-Ex Block Model) | belum |
 | modul | `tinhr.js` | GC-Ex — PERMUKAAN TOPOGRAFI & DESAIN PIT RESOLUSI PENUH (TIN) — Block Model & Drill Hole (0.24.50 / 0.24.57) | belum |
 | modul | `tinz.js` | GC-Ex — INTERPOLASI Z DARI TITIK DENGAN TRIANGULASI (TIN), cara Surpac DTM — Block Model 0.24.59 | belum |
+| node | `fl.ortho` | hanya muncul pada keadaan tertentu (ortho2d_bm.js) | belum |
+| perintah | `SA.openProjFile` | fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model | belum |
+| perintah | `SA.slotFile` | fungsi di gcex_base.html § database: deteksi peran tabel | belum |
+| kendali | `SA.slotFile(collar)` | isian di gcex_base.html § database: deteksi peran tabel | belum |
+| perintah | `SA.roleChanged` | fungsi di gcex_base.html § database: deteksi peran tabel | belum |
+| kendali | `SA.slotFile(survey)` | isian di gcex_base.html § database: deteksi peran tabel | belum |
+| kendali | `SA.slotFile(assay)` | isian di gcex_base.html § database: deteksi peran tabel | belum |
+| kendali | `SA.slotFile(geo)` | isian di gcex_base.html § database: deteksi peran tabel | belum |
+| perintah | `SA.bmPick` | fungsi di gcex_base.html § data spasial | belum |
+| perintah | `SA.addSp` | fungsi di gcex_base.html § data spasial | belum |
+| kendali | `SA.addSp(topo)` | isian di gcex_base.html § data spasial | belum |
+| kendali | `SA.addSp(pit)` | isian di gcex_base.html § data spasial | belum |
+| kendali | `SA.addSp(ortho)` | isian di gcex_base.html § data spasial | belum |
+| perintah | `SA.mapChanged` | fungsi di gcex_base.html § database: deteksi peran tabel | belum |
+| perintah | `SA.tog` | fungsi di gcex_base.html § database: deteksi peran tabel | belum |
+| perintah | `SA.openProj` | fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model | belum |
+| perintah | `SA.delProj` | fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model | belum |
+| perintah | `SA.dirty` | fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model | belum |
+| bagian | `database` | database: deteksi peran tabel | belum |
 | bagian | `data spasial` | data spasial | belum |
 | bagian | `model vein / solid & titik survey` | model vein / solid & titik survey | belum |
 | bagian | `Data Spasial langsung dari menu ⋯ Project Tree` | Data Spasial langsung dari menu ⋯ Project Tree (Block Model 0.24.44, permintaan pemilik 8 Nov 2026) | belum |
@@ -227,12 +303,11 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | node | `fl.<rl>.db.<id>` | fl.<rl>.db.<id> | belum |
 | menu | `fl.<rl>.db.<id> > Buka flitch & sorot` | Buka flitch & sorot | belum |
 | menu | `fl.<rl>.db.<id> > Edit bentuk…` | Edit bentuk… | belum |
-| menu | `fl.<rl>.db.<id> > Pindahkan ke As-Mined (jadikan poligon as-mined)…` | Pindahkan ke As-Mined (jadikan poligon as-mined)… | belum |
 | node | `dig.fl` | Per flitch (#) | belum |
-| node | `dig.fl.<id>` | dig.fl.<id> | belum |
-| menu | `dig.fl.<id> > Edit bentuk…` | Edit bentuk… | belum |
-| menu | `dig.fl.<id> > Pindahkan ke As-Mined (jadikan poligon as-mined)…` | Pindahkan ke As-Mined (jadikan poligon as-mined)… | belum |
-| menu | `dig.fl.<id> > Hapus dig block…` | Hapus dig block… | belum |
+| node | `dig.fl.<rl>` | dig.fl.<rl> | belum |
+| node | `dig.fl.<rl>.<id>` | dig.fl.<rl>.<id> | belum |
+| menu | `dig.fl.<rl>.<id> > Edit bentuk…` | Edit bentuk… | belum |
+| menu | `dig.fl.<rl>.<id> > Hapus dig block…` | Hapus dig block… | belum |
 | perintah | `dgGo` | Buka bidang string ini di Sayatan #D | belum |
 | perintah | `dgEditShape` | Edit bentuk: tarik titik, tarik titik tengah = tambah, Shift+klik = ha | belum |
 | perintah | `dgDel` | Hapus | belum |
@@ -243,6 +318,67 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | modul | `inner_z.js` | String ganda / flagging sejajar dengan string induknya (BM 0.24.116, pemilik 27-11-2026) | belum |
 | modul | `multiel.js` | MULTI-ELEMEN: elemen laporan yang bisa dicentang (Au, Ag, Cu, Pb, Zn, SxS, ...) | sebagian |
 | modul | `sgfix.js` | SG terpusat, metode tonase "Seperti Surpac", audit blok per poligon | belum |
+| node | `dig.pst.<…>` | hanya muncul pada keadaan tertentu (gcops_bm.js) | belum |
+| pintasan | `gcex_base.html : Backspace Enter Escape` | Backspace Enter Escape | belum |
+| pintasan | `gcex_base.html : Enter Escape z` | Enter Escape z | belum |
+| pintasan | `gcex_base.html : baris lain` | lihat penangan keydown di gcex_base.html | belum |
+| pintasan | `digman.js : baris lain` | lihat penangan keydown di digman.js | belum |
+| perintah | `dDraft` | fungsi di gcex_base.html | belum |
+| perintah | `mdSet` | fungsi di gcex_base.html | belum |
+| kendali | `mdSet(models)` | isian di gcex_base.html | belum |
+| kendali | `mdSet(pts)` | isian di gcex_base.html | belum |
+| kendali | `mdSet(str)` | isian di gcex_base.html | belum |
+| perintah | `mdStrToDig` | fungsi di gcex_base.html | belum |
+| perintah | `dbSet` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(wOn)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(wG)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(wSG)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(dbMode)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(bodyGap)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(rAttr)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `dbRSet` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `lyDestSet` | fungsi di gcex_base.html § komposit flitch: kadar tiap kolom XY | belum |
+| kendali | `dbSet(mmw)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(mmwMode)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(dbMin)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(chamf)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(sfOff)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(dbClose)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(dbFill)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(sfOn)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(sfAttr)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(sfCodes)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(sxsAttr)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(sxsThr)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(dbMat)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `dbSet(strD)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `dbPickT` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `dbStrSet` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `dbDel` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `dbEdStart` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `dbPickAll` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `dbDelSel` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `dbDelFlitch` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `dbUndoDel` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `dbPopClose` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `dbStrKelas` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `dbKelasBuka` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `dbEdUndo` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `dbEdEnd` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `bxSGset` | fungsi di sgfix.js | belum |
+| kendali | `bxSGset(_x)` | isian di sgfix.js | belum |
+| perintah | `dbPop` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `dgmSetMat` | fungsi di digman.js | belum |
+| perintah | `dbSNset` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `dgmToDb` | fungsi di digman.js | belum |
+| perintah | `afDirty2` | fungsi di flrev_bm.js | belum |
+| kendali | `dbSet(sfCol)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| perintah | `afWarnaSemua` | fungsi di flrev_bm.js | belum |
+| perintah | `afSet` | fungsi di flrev_bm.js | belum |
+| perintah | `afDel` | fungsi di flrev_bm.js | belum |
+| kendali | `bxSGset(sgZero)` | isian di sgfix.js | belum |
+| kendali | `bxSGset(sgRep)` | isian di sgfix.js | belum |
+| perintah | `dbU` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
 | bagian | `komposit flitch` | komposit flitch: kadar tiap kolom XY = rata-rata tertimbang tebal x SG dari semua blok di dalam flitch | belum |
 | bagian | `DIG BLOCK per FLITCH` | DIG BLOCK per FLITCH (otomatis + digit manual + running grade & tonnage) | belum |
 
@@ -277,11 +413,41 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | perintah | `lyPdfGo` | ⇩ PDF | belum |
 | perintah | `lyCsv` | ⇩ Ringkasan tonase (CSV) | belum |
 | node | `rep.fl` | Per flitch (#) | belum |
-| node | `rep.fl.<id>` | rep.fl.<id> | belum |
+| node | `rep.fl.<rl>` | rep.fl.<rl> | belum |
+| node | `rep.fl.<rl>.<id>` | rep.fl.<rl>.<id> | belum |
 | node | `rep.all` | Rekap semua flitch (CSV) | belum |
 | modul | `gcops_bm.js` | ALAT HARIAN GRADE CONTROL — GC-Ex Block Model | belum |
 | modul | `layx_bm.js` | BM 0.24.87: pengayaan lembar Layout & Plot PDF (layx_bm.js) | belum |
 | modul | `strwarna_bm.js` | GC-Ex Block Model 0.24.94: SATU NOMOR STRING = SATU WARNA (STR & DXF) | belum |
+| perintah | `lySet` | fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| kendali | `lySet(paper)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| kendali | `lySet(orient)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| kendali | `lySet(mode)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| kendali | `lySet(gap)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| kendali | `lySet(scale)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| kendali | `lySet(grid)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| kendali | `lySet(colMode)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| kendali | `lySet(col)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| perintah | `lyShow` | fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| kendali | `lySet(fh)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| kendali | `lySet(top)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| kendali | `lySet(bot)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| kendali | `lySet(flMode)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| kendali | `lySet(gAttr)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| kendali | `lySet(onlyPass)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| perintah | `lySel` | fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| perintah | `lyNm` | fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| perintah | `lyFmt` | fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
+| perintah | `GCO.qcClose` | fungsi di gcops_bm.js | belum |
+| perintah | `GCO.qcRun` | fungsi di gcops_bm.js | belum |
+| perintah | `GCO.qcCsv` | fungsi di gcops_bm.js | belum |
+| perintah | `GCO.dayClose` | fungsi di gcops_bm.js | belum |
+| perintah | `GCO.dayCsv` | fungsi di gcops_bm.js | belum |
+| perintah | `LX.set` | fungsi di layx_bm.js | belum |
+| kendali | `LX.set(lx)` | isian di layx_bm.js | belum |
+| perintah | `LX.noteSet` | fungsi di layx_bm.js | belum |
+| perintah | `LX.noteDel` | fungsi di layx_bm.js | belum |
+| perintah | `SWN.lupaSitus` | fungsi di strwarna_bm.js | belum |
 | bagian | `LAYOUT & PLOT PDF` | LAYOUT & PLOT PDF (dig plan / oreblock) | belum |
 | ekspor | `gcex_base.html : dgExport` | jendela simpan dari dgExport | belum |
 | ekspor | `gcex_base.html : lyPdfGo` | jendela simpan dari lyPdfGo | belum |
@@ -364,17 +530,22 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | perintah | `amRegCsv` | ⇩ Register CSV | belum |
 | menu | `fl.<rl> > Buka daftar poligon as-mined flitch ini` | Buka daftar poligon as-mined flitch ini | belum |
 | menu | `fl.<rl> > Hapus semua poligon as-mined di flitch ini…` | Hapus semua poligon as-mined di flitch ini… | belum |
+| menu | `fl.<rl>.db.<id> > Pindahkan ke As-Mined (jadikan poligon as-mined)…` | Pindahkan ke As-Mined (jadikan poligon as-mined)… | belum |
 | node | `fl.<rl>.am` | fl.<rl>.am | belum |
 | node | `fl.<rl>.am.<id>` | fl.<rl>.am.<id> | belum |
 | menu | `fl.<rl>.am.<id> > Buka di Register poligon as-mined` | Buka di Register poligon as-mined | belum |
 | menu | `fl.<rl>.am.<id> > Edit bentuk…` | Edit bentuk… | belum |
 | menu | `fl.<rl>.am.<id> > Hapus poligon as-mined…` | Hapus poligon as-mined… | belum |
+| menu | `dig.fl.<rl>.<id> > Pindahkan ke As-Mined (jadikan poligon as-mined)…` | Pindahkan ke As-Mined (jadikan poligon as-mined)… | belum |
 | node | `am.fl` | Per flitch (#) | belum |
-| node | `am.fl.<id>` | am.fl.<id> | belum |
-| menu | `am.fl.<id> > Hapus semua poligon as-mined di flitch ini…` | Hapus semua poligon as-mined di flitch ini… | belum |
-| menu | `am.fl.<id> > Buka di Register poligon as-mined` | Buka di Register poligon as-mined | belum |
-| menu | `am.fl.<id> > Edit bentuk…` | Edit bentuk… | belum |
-| menu | `am.fl.<id> > Hapus poligon as-mined…` | Hapus poligon as-mined… | belum |
+| node | `am.fl.<rl>` | am.fl.<rl> | belum |
+| node | `am.fl.<rl>.r` | am.fl.<rl>.r | belum |
+| node | `am.fl.<rl>.a` | am.fl.<rl>.a | belum |
+| menu | `am.fl.<rl>.a > Hapus semua poligon as-mined di flitch ini…` | Hapus semua poligon as-mined di flitch ini… | belum |
+| node | `am.fl.<rl>.<id>` | am.fl.<rl>.<id> | belum |
+| menu | `am.fl.<rl>.<id> > Buka di Register poligon as-mined` | Buka di Register poligon as-mined | belum |
+| menu | `am.fl.<rl>.<id> > Edit bentuk…` | Edit bentuk… | belum |
+| menu | `am.fl.<rl>.<id> > Hapus poligon as-mined…` | Hapus poligon as-mined… | belum |
 | node | `reg.fl` | Per flitch (#) | belum |
 | node | `reg.fl.<rl>` | reg.fl.<rl> | belum |
 | perintah | `amEdShape` | Edit bentuk poligon (geser / sisip / hapus titik) | belum |
@@ -391,6 +562,73 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | modul | `amups.js` | GC-Ex Block Model 0.14: sampel as-mined (channel & bor) — Ganti / Upsert / Append | belum |
 | modul | `mode_kerja.js` | mode_kerja.js — pindah mode Dig Block <-> As-Mined & tombol "Nol & simpan" (GC-Ex Block Model). | belum |
 | modul | `period_bm.js` | LAPORAN PERIODE (MINGGUAN / BULANAN) — GC-Ex Block Model | belum |
+| pintasan | `mode_kerja.js : 0 1 2` | 0 1 2 | belum |
+| perintah | `dgVis` | fungsi di gcex_base.html | belum |
+| perintah | `amSet` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
+| perintah | `amE` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
+| perintah | `amClearSet` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
+| perintah | `amFile` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
+| perintah | `amSetG` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
+| kendali | `amSet(dipNeg)` | isian di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
+| perintah | `amPanel` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
+| perintah | `amPtsClear` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
+| perintah | `amPtsFile` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
+| perintah | `amD` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
+| perintah | `amBndFile` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
+| perintah | `amBndOn` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
+| kendali | `amSet(mode)` | isian di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
+| kendali | `amSet(attr)` | isian di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
+| perintah | `amDel` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
+| kendali | `amSet(period)` | isian di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
+| perintah | `amRSet` | fungsi di am2.js | belum |
+| kendali | `amRSet(tpl)` | isian di am2.js | belum |
+| perintah | `amClsSet` | fungsi di am2.js | belum |
+| kendali | `amClsSet(ws)` | isian di am2.js | belum |
+| kendali | `amRSet(sxsThr)` | isian di am2.js | belum |
+| perintah | `amDstSet` | fungsi di am2.js | belum |
+| kendali | `amRSet(block)` | isian di am2.js | belum |
+| perintah | `AMN.vis` | fungsi di amnyata.js | belum |
+| perintah | `amPSet` | fungsi di am2.js | belum |
+| kendali | `amRSet(auto)` | isian di am2.js | belum |
+| kendali | `amRSet(lyBlk)` | isian di am2.js | belum |
+| kendali | `amRSet(lyPit)` | isian di am2.js | belum |
+| kendali | `amRSet(lyTopo)` | isian di am2.js | belum |
+| kendali | `amRSet(xlMode)` | isian di am2.js | belum |
+| perintah | `amXlPick` | fungsi di am2.js | belum |
+| perintah | `amXlPlan` | fungsi di am2.js | belum |
+| perintah | `amXlSend` | fungsi di am2.js | belum |
+| perintah | `am3Bm` | fungsi di am3d.js | belum |
+| perintah | `amColSet` | fungsi di amedit.js | belum |
+| perintah | `amDirty` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
+| kendali | `amRSet(flDn)` | isian di am2.js | belum |
+| perintah | `amAuto` | fungsi di am2.js | belum |
+| kendali | `amRSet(flUp)` | isian di am2.js | belum |
+| kendali | `amRSet(flBuf)` | isian di am2.js | belum |
+| kendali | `amRSet(flCode)` | isian di am2.js | belum |
+| perintah | `AMK.set` | fungsi di amkunci.js | belum |
+| kendali | `AMK.set(mode)` | isian di amkunci.js | belum |
+| kendali | `AMK.set(shift)` | isian di amkunci.js | belum |
+| kendali | `AMK.set(date)` | isian di amkunci.js | belum |
+| kendali | `AMK.set(date2)` | isian di amkunci.js | belum |
+| perintah | `AMK.unlock` | fungsi di amkunci.js | belum |
+| perintah | `AMK.keXl` | fungsi di amkunci.js | belum |
+| perintah | `amRoofFile` | fungsi di amroof.js | belum |
+| perintah | `amRoofClear` | fungsi di amroof.js | belum |
+| kendali | `amRSet(roof)` | isian di am2.js | belum |
+| kendali | `amRSet(rfModel)` | isian di am2.js | belum |
+| kendali | `amRSet(rfStat)` | isian di am2.js | belum |
+| perintah | `PRD.isi` | fungsi di period_bm.js | belum |
+| perintah | `PRD.set` | fungsi di period_bm.js | belum |
+| kendali | `PRD.set(from)` | isian di period_bm.js | belum |
+| kendali | `PRD.set(to)` | isian di period_bm.js | belum |
+| kendali | `PRD.set(tgt)` | isian di period_bm.js | belum |
+| kendali | `PRD.set(tgtG)` | isian di period_bm.js | belum |
+| kendali | `PRD.set(prev)` | isian di period_bm.js | belum |
+| kendali | `PRD.set(tren)` | isian di period_bm.js | belum |
+| perintah | `PRD.close` | fungsi di period_bm.js | belum |
+| perintah | `PRD.run` | fungsi di period_bm.js | belum |
+| perintah | `PRD.csv` | fungsi di period_bm.js | belum |
+| perintah | `amBndAll` | fungsi di am2.js | belum |
 | bagian | `Model AS-MINED` | Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
 | ekspor | `gcex_base.html : amCsv` | jendela simpan dari amCsv | belum |
 | ekspor | `gcex_base.html : amCells` | jendela simpan dari amCells | belum |
@@ -436,6 +674,38 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | modul | `rpsfrac.js` | REPORTING BM: PROPORSI VOLUME BLOK TERHADAP PERMUKAAN (cara GC-Ex) | belum |
 | modul | `rpsub.js` | Blok INDUK octree dipecah ke sub-blok minimum (Reporting BM & ringkasan per RL) | belum |
 | modul | `topopit_bm.js` | GC-Ex Block Model 0.24.73 — TOPO × PIT, BATAS PERMUKAAN BLOK, BUKA ATAP, LEGENDA | belum |
+| perintah | `bsClose` | fungsi di mdlsum.js | belum |
+| perintah | `bsRender` | fungsi di mdlsum.js | belum |
+| perintah | `bsRun` | fungsi di mdlsum.js | belum |
+| perintah | `bsCsv` | fungsi di mdlsum.js | belum |
+| perintah | `bsPilih` | fungsi di mdlsum.js | belum |
+| perintah | `rpPanel` | fungsi di rpbm.js | belum |
+| perintah | `rpAtt` | fungsi di rpbm.js | belum |
+| perintah | `rpFlNow` | fungsi di rpbm.js | belum |
+| perintah | `rpSx` | fungsi di rpbm.js | belum |
+| perintah | `rpImpStr` | fungsi di rpbm.js | belum |
+| perintah | `rpRun` | fungsi di rpbm.js | belum |
+| perintah | `rpCsv` | fungsi di rpbm.js | belum |
+| perintah | `rpShow` | fungsi di rpbm.js | belum |
+| perintah | `RPX.open` | fungsi di rppit.js | belum |
+| perintah | `RPM.run` | fungsi di rpmetode.js | belum |
+| perintah | `RPM.csv` | fungsi di rpmetode.js | belum |
+| perintah | `RPM.open` | fungsi di rpmetode.js | belum |
+| perintah | `RPX.set` | fungsi di rppit.js | belum |
+| perintah | `RPX.pit` | fungsi di rppit.js | belum |
+| perintah | `RPX.pilihFile` | fungsi di rppit.js | belum |
+| kendali | `RPX.set(allAtt)` | isian di rppit.js | belum |
+| perintah | `RPX.run` | fungsi di rppit.js | belum |
+| perintah | `RPX.csv` | fungsi di rppit.js | belum |
+| perintah | `RPX.panel` | fungsi di rppit.js | belum |
+| perintah | `rpSet` | fungsi di rpbm.js | belum |
+| kendali | `rpSet(sfrac)` | isian di rpbm.js | belum |
+| kendali | `rpSet(sfN)` | isian di rpbm.js | belum |
+| perintah | `TP.box` | fungsi di topopit_bm.js | belum |
+| perintah | `TP.ekspor` | fungsi di topopit_bm.js | belum |
+| perintah | `TP.vis` | fungsi di topopit_bm.js | belum |
+| perintah | `TP.setGaris` | fungsi di topopit_bm.js | belum |
+| perintah | `TP.op` | fungsi di topopit_bm.js | belum |
 | ekspor | `mdlsum.js : bsCsv` | jendela simpan dari bsCsv | belum |
 | ekspor | `rpbm.js : rpCsv` | jendela simpan dari rpCsv | belum |
 | ekspor | `rpmetode.js : tulis` | jendela simpan dari tulis | belum |
@@ -451,11 +721,87 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | menu | `sv > + Tambah periode…` | + Tambah periode… | belum |
 | panel | `SV` | SV | belum |
 | node | `sv.+` | + + Tambah periode… | belum |
+| node | `sv.p.<periode>` | sv.p.<periode> | belum |
+| menu | `sv.p.<periode> > Lihat di #D (zoom ke vein)` | Lihat di #D (zoom ke vein) | belum |
+| menu | `sv.p.<periode> > Bangun solid` | Bangun solid | belum |
+| menu | `sv.p.<periode> > Export DTM + STR Surpac` | Export DTM + STR Surpac | belum |
+| menu | `sv.p.<periode> > Export DXF #DFACE` | Export DXF #DFACE | belum |
+| menu | `sv.p.<periode> > Export CSV volume` | Export CSV volume | belum |
+| menu | `sv.p.<periode> > Ganti nama…` | Ganti nama… | belum |
+| menu | `sv.p.<periode> > Hapus periode…` | Hapus periode… | belum |
+| node | `sv.p.<periode>.pts` | sv.p.<periode>.pts | belum |
+| node | `sv.p.<periode>.poly` | sv.p.<periode>.poly | belum |
+| menu | `sv.p.<periode>.poly > + Digit poligon di flitch kerja` | + Digit poligon di flitch kerja | belum |
+| node | `sv.p.<periode>.lv.<rl>` | sv.p.<periode>.lv.<rl> | belum |
+| node | `sv.p.<periode>.poly.+` | sv.p.<periode>.poly.+ | belum |
+| node | `sv.p.<periode>.par` | sv.p.<periode>.par | belum |
+| node | `sv.p.<periode>.rep` | sv.p.<periode>.rep | belum |
+| node | `sv.p.<periode>.res` | sv.p.<periode>.res | belum |
+| perintah | `SV.addPer` | Periode baru (mingguan / bulanan) | belum |
+| perintah | `SV.renPer` | Ganti nama | belum |
+| perintah | `SV.delPer` | Hapus periode | belum |
+| perintah | `SV.flApply` | ✓ Flitch kerja RL #–# di Sayatan #D | belum |
+| perintah | `SV.dig` | Digit poligon tertutup di plan flitch kerja Solid Vein (snap ke titik | belum |
+| perintah | `SV.dariTitikAtap` | Garis luar (alpha shape) dari titik pick-up ATAP di As-Mined, untuk fl | belum |
+| perintah | `SV.dariAM` | Salin poligon As-Mined aktif di flitch aktif menjadi poligon batas Sol | belum |
+| perintah | `SV.auto` | Usulan poligon untuk SEMUA file ber-flitch: garis luar gugus titik pic | belum |
+| perintah | `SV.goLv` | Buka flitch ini | belum |
+| perintah | `SV.edit` | Edit titik: geser (snap ke titik atap), sisip di tengah sisi, hapus ti | belum |
+| perintah | `SV.delPoly` | Hapus | belum |
+| perintah | `SV.lihat` | Poligon digambar di RL atas flitchnya; kamera #D didekatkan ke sana | belum |
+| perintah | `SV.run` | Bangun solid | belum |
 | modul | `manifold.js` | manifold-3d 3.5.4 (Apache License 2.0, https://github.com/elalish/manifold) -- boolean mesh untuk menyatukan s | belum |
 | modul | `mfbool.js` | BOOLEAN MESH (MFB) -- dipakai GC-Ex Drill Hole & GC-Ex Block Model | belum |
 | modul | `svbool_bm.js` | SOLID VEIN AKTUAL: SATUKAN PULAU (boolean union) -- GC-Ex Block Model 0.24.71 | belum |
 | modul | `svein_bm.js` | SOLID VEIN AKTUAL (trial) — GC-Ex Block Model | belum |
 | modul | `svrek_bm.js` | SOLID VEIN AKTUAL: REKONSILIASI DENGAN WIREFRAME MODEL -- GC-Ex Block Model 0.24.71 | belum |
+| node | `sv.p.<…>.isl.<…>` | hanya muncul pada keadaan tertentu (svein_bm.js) | belum |
+| perintah | `SVB.set` | fungsi di svbool_bm.js | belum |
+| perintah | `SV.report` | fungsi di svein_bm.js | belum |
+| perintah | `SV.repCopy` | fungsi di svein_bm.js | belum |
+| perintah | `SV.repCsv` | fungsi di svein_bm.js | belum |
+| perintah | `SV.selPer` | fungsi di svein_bm.js | belum |
+| perintah | `SV.per` | fungsi di svein_bm.js | belum |
+| perintah | `SV.dirty` | fungsi di svein_bm.js | belum |
+| perintah | `SV.import` | fungsi di svein_bm.js | belum |
+| perintah | `SV.clearPts` | fungsi di svein_bm.js | belum |
+| perintah | `SV.fileOn` | fungsi di svein_bm.js | belum |
+| perintah | `SV.files` | fungsi di svein_bm.js | belum |
+| perintah | `SV.setFl` | fungsi di svein_bm.js | belum |
+| perintah | `SV.delFile` | fungsi di svein_bm.js | belum |
+| perintah | `SV.setFilt` | fungsi di svein_bm.js | belum |
+| kendali | `SV.setFilt(z0)` | isian di svein_bm.js | belum |
+| kendali | `SV.setFilt(z1)` | isian di svein_bm.js | belum |
+| perintah | `SV.flSet` | fungsi di svein_bm.js | belum |
+| kendali | `SV.flSet(fh)` | isian di svein_bm.js | belum |
+| kendali | `SV.flSet(top)` | isian di svein_bm.js | belum |
+| kendali | `SV.flSet(bot)` | isian di svein_bm.js | belum |
+| perintah | `SV.setPar` | fungsi di svein_bm.js | belum |
+| kendali | `SV.setPar(aEdge)` | isian di svein_bm.js | belum |
+| kendali | `SV.setPar(snap)` | isian di svein_bm.js | belum |
+| perintah | `SV.edDone` | fungsi di svein_bm.js | belum |
+| perintah | `SV.polyOn` | fungsi di svein_bm.js | belum |
+| kendali | `SV.setPar(dmax)` | isian di svein_bm.js | belum |
+| kendali | `SV.setPar(method)` | isian di svein_bm.js | belum |
+| kendali | `SV.setPar(zMode)` | isian di svein_bm.js | belum |
+| kendali | `SV.setPar(rIdw)` | isian di svein_bm.js | belum |
+| kendali | `SV.setPar(zTol)` | isian di svein_bm.js | belum |
+| kendali | `SV.setPar(capPts)` | isian di svein_bm.js | belum |
+| kendali | `SV.setPar(sg)` | isian di svein_bm.js | belum |
+| kendali | `SV.setPar(gab)` | isian di svein_bm.js | belum |
+| kendali | `SV.setPar(kum)` | isian di svein_bm.js | belum |
+| kendali | `SV.setPar(reg)` | isian di svein_bm.js | belum |
+| perintah | `SV.islVis` | fungsi di svein_bm.js | belum |
+| perintah | `SV.expDtm` | fungsi di svein_bm.js | belum |
+| perintah | `SV.expDxf` | fungsi di svein_bm.js | belum |
+| perintah | `SV.expCsv` | fungsi di svein_bm.js | belum |
+| perintah | `SVK.setMod` | fungsi di svrek_bm.js | belum |
+| perintah | `SVK.set` | fungsi di svrek_bm.js | belum |
+| kendali | `SVK.set(buf)` | isian di svrek_bm.js | belum |
+| perintah | `SVK.hitung` | fungsi di svrek_bm.js | belum |
+| perintah | `SVK.lihat` | fungsi di svrek_bm.js | belum |
+| perintah | `SVK.ekspor` | fungsi di svrek_bm.js | belum |
+| perintah | `SVK.csv` | fungsi di svrek_bm.js | belum |
 | ekspor | `svein_bm.js : SV.expDtm` | jendela simpan dari SV.expDtm | belum |
 | ekspor | `svein_bm.js : SV.expDxf` | jendela simpan dari SV.expDxf | belum |
 | ekspor | `svein_bm.js : SV.expCsv` | jendela simpan dari SV.expCsv | belum |
@@ -499,6 +845,20 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | modul | `tutup.js` | GC-Ex (BM 0.24.103 / DH 0.24.106): KOTAK MELAYANG BISA DITUTUP + TEKS PENJELAS DIRINGKAS | belum |
 | modul | `ui19.js` | GC-Ex 0.19: perbaikan UI bersama (Block Model & Drillhole Ultimate) | belum |
 | modul | `ui_layer.js` | UI SERAGAM GC-Ex (diselaraskan dengan GC-Ex Drillhole Ultimate) | belum |
+| pintasan | `gcex_base.html : ArrowLeft ArrowRight Escape Spasi` | ArrowLeft ArrowRight Escape Spasi | belum |
+| pintasan | `guide.js : Escape` | Escape | belum |
+| pintasan | `ptree.js : Enter Escape` | Enter Escape | belum |
+| pintasan | `ptree.js : ArrowDown ArrowLeft ArrowRight ArrowUp ContextMenu F10 F2 Spasi` | ArrowDown ArrowLeft ArrowRight ArrowUp ContextMenu F10 F2 Spasi | belum |
+| pintasan | `ptree.js : Escape` | Escape | belum |
+| pintasan | `shell_bm.js : Escape` | Escape | belum |
+| perintah | `dmClick` | fungsi di gcex_base.html | belum |
+| perintah | `dmSpd` | fungsi di gcex_base.html | belum |
+| perintah | `PT.select` | fungsi di popout.js | belum |
+| perintah | `DLAT.muat` | fungsi di demodata.js | belum |
+| perintah | `POP.set` | fungsi di popout.js | belum |
+| perintah | `lyrState` | fungsi di ui_layer.js | belum |
+| perintah | `lyrSet` | fungsi di ui_layer.js | belum |
+| perintah | `lyrPreset` | fungsi di ui_layer.js | belum |
 | bagian | `Demo GC-Ex Block Model` | Demo GC-Ex Block Model (tur langkah demi langkah, 5 fps, rekam video) | belum |
 | ekspor | `gcex_base.html : rec.onstop` | jendela simpan dari rec.onstop | belum |
 
@@ -530,6 +890,21 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | perintah | `gsCsvCmp` | [tombolnya disembunyikan di HTML 0.24.125] Unduh CSV | belum |
 | perintah | `gsDraw` | [tombolnya disembunyikan di HTML 0.24.125] Kosongkan | belum |
 | modul | `plotly.js` | [pustaka grafik peramban, diganti egui/wgpu] ! For license information please see plotly.min.js.LICENSE.txt | belum |
+| perintah | `geoChanged` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `plSave` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `plDef` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `plRead` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `plRefresh` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `gsEdit` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `SA.addPlotly` | [pustaka grafik peramban, diganti egui/wgpu] fungsi di gcex_base.html § Plotly | belum |
+| perintah | `SA.saveStandalone` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html § Plotly | belum |
+| perintah | `geoSet` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `domSet` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `domAll` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `knaApply` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `plEdit` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `plDel` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `plNameEx` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
 | bagian | `Plotly` | [pustaka grafik peramban, diganti egui/wgpu] Plotly | belum |
 | ekspor | `gcex_base.html : bmCsv` | [tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari bmCsv | belum |
 | ekspor | `gcex_base.html : gsTxt` | [tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsTxt | belum |

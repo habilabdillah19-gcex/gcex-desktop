@@ -57,5 +57,6 @@ else:
             lapor(f'D  {r.as_posix()} identik', lama.exists() and lama.read_bytes() == g.read_bytes())
         lapor(f'D  perekam menghasilkan kunci ({len(baru)})', len(baru) >= len(K) - 1)
 
-print(f"\n{'SEMUA LULUS' if not gagal else f'{gagal} GAGAL'}")
+lulus = 'LULUS (C, D dilewati)' if '--cepat' in sys.argv else 'SEMUA LULUS'
+print(f"\n{lulus if not gagal else f'{gagal} GAGAL'}")
 sys.exit(1 if gagal else 0)

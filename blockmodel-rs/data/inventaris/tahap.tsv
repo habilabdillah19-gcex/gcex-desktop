@@ -293,34 +293,68 @@ node	fl.<rl>.db	fl.<rl>.db	4	belum
 node	fl.<rl>.db.<id>	fl.<rl>.db.<id>	4	belum
 menu	fl.<rl>.db.<id> > Buka flitch & sorot	Buka flitch & sorot	4	belum
 menu	fl.<rl>.db.<id> > Edit bentuk…	Edit bentuk…	4	belum
-menu	fl.<rl>.db.<id> > Pindahkan ke As-Mined (jadikan poligon as-mined)…	Pindahkan ke As-Mined (jadikan poligon as-mined)…	4	belum
+menu	fl.<rl>.db.<id> > Pindahkan ke As-Mined (jadikan poligon as-mined)…	Pindahkan ke As-Mined (jadikan poligon as-mined)…	6	belum
 node	fl.<rl>.am	fl.<rl>.am	6	belum
 node	fl.<rl>.am.<id>	fl.<rl>.am.<id>	6	belum
 menu	fl.<rl>.am.<id> > Buka di Register poligon as-mined	Buka di Register poligon as-mined	6	belum
 menu	fl.<rl>.am.<id> > Edit bentuk…	Edit bentuk…	6	belum
 menu	fl.<rl>.am.<id> > Hapus poligon as-mined…	Hapus poligon as-mined…	6	belum
 node	dig.fl	Per flitch (#)	4	belum
-node	dig.fl.<id>	dig.fl.<id>	4	belum
-menu	dig.fl.<id> > Edit bentuk…	Edit bentuk…	4	belum
-menu	dig.fl.<id> > Pindahkan ke As-Mined (jadikan poligon as-mined)…	Pindahkan ke As-Mined (jadikan poligon as-mined)…	4	belum
-menu	dig.fl.<id> > Hapus dig block…	Hapus dig block…	4	belum
+node	dig.fl.<rl>	dig.fl.<rl>	4	belum
+node	dig.fl.<rl>.<id>	dig.fl.<rl>.<id>	4	belum
+menu	dig.fl.<rl>.<id> > Edit bentuk…	Edit bentuk…	4	belum
+menu	dig.fl.<rl>.<id> > Pindahkan ke As-Mined (jadikan poligon as-mined)…	Pindahkan ke As-Mined (jadikan poligon as-mined)…	6	belum
+menu	dig.fl.<rl>.<id> > Hapus dig block…	Hapus dig block…	4	belum
 node	rep.fl	Per flitch (#)	5	belum
-node	rep.fl.<id>	rep.fl.<id>	5	belum
+node	rep.fl.<rl>	rep.fl.<rl>	5	belum
+node	rep.fl.<rl>.<id>	rep.fl.<rl>.<id>	5	belum
 node	rep.all	Rekap semua flitch (CSV)	5	belum
 node	am.fl	Per flitch (#)	6	belum
-node	am.fl.<id>	am.fl.<id>	6	belum
-menu	am.fl.<id> > Hapus semua poligon as-mined di flitch ini…	Hapus semua poligon as-mined di flitch ini…	6	belum
-menu	am.fl.<id> > Buka di Register poligon as-mined	Buka di Register poligon as-mined	6	belum
-menu	am.fl.<id> > Edit bentuk…	Edit bentuk…	6	belum
-menu	am.fl.<id> > Hapus poligon as-mined…	Hapus poligon as-mined…	6	belum
+node	am.fl.<rl>	am.fl.<rl>	6	belum
+node	am.fl.<rl>.r	am.fl.<rl>.r	6	belum
+node	am.fl.<rl>.a	am.fl.<rl>.a	6	belum
+menu	am.fl.<rl>.a > Hapus semua poligon as-mined di flitch ini…	Hapus semua poligon as-mined di flitch ini…	6	belum
+node	am.fl.<rl>.<id>	am.fl.<rl>.<id>	6	belum
+menu	am.fl.<rl>.<id> > Buka di Register poligon as-mined	Buka di Register poligon as-mined	6	belum
+menu	am.fl.<rl>.<id> > Edit bentuk…	Edit bentuk…	6	belum
+menu	am.fl.<rl>.<id> > Hapus poligon as-mined…	Hapus poligon as-mined…	6	belum
 node	reg.fl	Per flitch (#)	6	belum
 node	reg.fl.<rl>	reg.fl.<rl>	6	belum
+node	sv.p.<periode>	sv.p.<periode>	8	belum
+menu	sv.p.<periode> > Lihat di #D (zoom ke vein)	Lihat di #D (zoom ke vein)	8	belum
+menu	sv.p.<periode> > Bangun solid	Bangun solid	8	belum
+menu	sv.p.<periode> > Export DTM + STR Surpac	Export DTM + STR Surpac	8	belum
+menu	sv.p.<periode> > Export DXF #DFACE	Export DXF #DFACE	8	belum
+menu	sv.p.<periode> > Export CSV volume	Export CSV volume	8	belum
+menu	sv.p.<periode> > Ganti nama…	Ganti nama…	8	belum
+menu	sv.p.<periode> > Hapus periode…	Hapus periode…	8	belum
+node	sv.p.<periode>.pts	sv.p.<periode>.pts	8	belum
+node	sv.p.<periode>.poly	sv.p.<periode>.poly	8	belum
+menu	sv.p.<periode>.poly > + Digit poligon di flitch kerja	+ Digit poligon di flitch kerja	8	belum
+node	sv.p.<periode>.lv.<rl>	sv.p.<periode>.lv.<rl>	8	belum
+node	sv.p.<periode>.poly.+	sv.p.<periode>.poly.+	8	belum
+node	sv.p.<periode>.par	sv.p.<periode>.par	8	belum
+node	sv.p.<periode>.rep	sv.p.<periode>.rep	8	belum
+node	sv.p.<periode>.res	sv.p.<periode>.res	8	belum
 perintah	dgGo	Buka bidang string ini di Sayatan #D	4	belum
 perintah	dgEditShape	Edit bentuk: tarik titik, tarik titik tengah = tambah, Shift+klik = ha	4	belum
 perintah	dgDel	Hapus	4	belum
 perintah	lyFlOff	matikan	4	belum
 perintah	amEdShape	Edit bentuk poligon (geser / sisip / hapus titik)	6	belum
 perintah	amBndDel	Hapus poligon	6	belum
+perintah	SV.addPer	Periode baru (mingguan / bulanan)	8	belum
+perintah	SV.renPer	Ganti nama	8	belum
+perintah	SV.delPer	Hapus periode	8	belum
+perintah	SV.flApply	✓ Flitch kerja RL #–# di Sayatan #D	8	belum
+perintah	SV.dig	Digit poligon tertutup di plan flitch kerja Solid Vein (snap ke titik	8	belum
+perintah	SV.dariTitikAtap	Garis luar (alpha shape) dari titik pick-up ATAP di As-Mined, untuk fl	8	belum
+perintah	SV.dariAM	Salin poligon As-Mined aktif di flitch aktif menjadi poligon batas Sol	8	belum
+perintah	SV.auto	Usulan poligon untuk SEMUA file ber-flitch: garis luar gugus titik pic	8	belum
+perintah	SV.goLv	Buka flitch ini	8	belum
+perintah	SV.edit	Edit titik: geser (snap ke titik atap), sisip di tengah sisi, hapus ti	8	belum
+perintah	SV.delPoly	Hapus	8	belum
+perintah	SV.lihat	Poligon digambar di RL atas flitchnya; kamera #D didekatkan ke sana	8	belum
+perintah	SV.run	Bangun solid	8	belum
 perintah	amPOpen	VeinA_Simulasi_#_?_#DS_LG_?	6	belum
 modul	am2.js	AS-MINED v2: REGISTER POLIGON (selaras dig block & register Excel)	6	belum
 modul	am3d.js	GC-Ex Block Model 0.14: 3D hasil kerja & model as-mined gabungan (puzzle)	6	belum
@@ -401,6 +435,347 @@ modul	ui19.js	GC-Ex 0.19: perbaikan UI bersama (Block Model & Drillhole Ultimate
 modul	ui_layer.js	UI SERAGAM GC-Ex (diselaraskan dengan GC-Ex Drillhole Ultimate)	9	belum
 modul	ukur.js	GC-Ex (Block Model 0.24.99 / Drillhole 0.24.102): UKUR JARAK DI 3D & PENAMPANG / PETA 2D	2	belum
 modul	wm.js	Watermark hak cipta (kedua aplikasi)	1	belum
+node	dig.pst.<…>	hanya muncul pada keadaan tertentu (gcops_bm.js)	4	belum
+node	fl.ortho	hanya muncul pada keadaan tertentu (ortho2d_bm.js)	3	belum
+node	proj.db	hanya muncul pada keadaan tertentu (projdb.js)	1	belum
+node	sv.p.<…>.isl.<…>	hanya muncul pada keadaan tertentu (svein_bm.js)	8	belum
+pintasan	gcex_base.html : Escape	Escape	2	belum
+pintasan	gcex_base.html : Backspace Enter Escape	Backspace Enter Escape	4	belum
+pintasan	gcex_base.html : ArrowLeft ArrowRight Escape Spasi	ArrowLeft ArrowRight Escape Spasi	9	belum
+pintasan	gcex_base.html : Enter Escape z	Enter Escape z	4	belum
+pintasan	gcex_base.html : baris lain	lihat penangan keydown di gcex_base.html	4	belum
+pintasan	digman.js : baris lain	lihat penangan keydown di digman.js	4	belum
+pintasan	guide.js : Escape	Escape	9	belum
+pintasan	mode_kerja.js : 0 1 2	0 1 2	6	belum
+pintasan	ptree.js : Enter Escape	Enter Escape	9	belum
+pintasan	ptree.js : ArrowDown ArrowLeft ArrowRight ArrowUp ContextMenu F10 F2 Spasi	ArrowDown ArrowLeft ArrowRight ArrowUp ContextMenu F10 F2 Spasi	9	belum
+pintasan	ptree.js : Escape	Escape	9	belum
+pintasan	sec_bm.js : Escape	Escape	2	belum
+pintasan	sec_bm.js : Enter	Enter	2	belum
+pintasan	sec_bm.js : PageDown PageUp	PageDown PageUp	2	belum
+pintasan	shell_bm.js : Escape	Escape	9	belum
+pintasan	ukur.js : baris lain	lihat penangan keydown di ukur.js	2	belum
+perintah	orthoChanged	fungsi di gcex_base.html	2	belum
+perintah	updatePlot	fungsi di gcex_base.html	2	belum
+perintah	benchChanged	fungsi di gcex_base.html	2	belum
+perintah	geoChanged	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
+perintah	domAttrChanged	fungsi di gcex_base.html	2	belum
+perintah	modeChanged	fungsi di gcex_base.html	2	belum
+perintah	ptChanged	fungsi di gcex_base.html	2	belum
+perintah	dipChanged	fungsi di gcex_base.html	2	belum
+perintah	dDraft	fungsi di gcex_base.html	4	belum
+perintah	plSave	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
+perintah	plDef	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
+perintah	plRead	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
+perintah	plRefresh	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
+perintah	dUpdate	fungsi di gcex_base.html	2	belum
+perintah	lightChanged	fungsi di gcex_base.html	2	belum
+perintah	perfApply	fungsi di gcex_base.html	2	belum
+perintah	drawRender	fungsi di gcex_base.html	2	belum
+perintah	gsEdit	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
+perintah	SA.openProjFile	fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model	3	belum
+perintah	SA.slotFile	fungsi di gcex_base.html § database: deteksi peran tabel	3	belum
+kendali	SA.slotFile(collar)	isian di gcex_base.html § database: deteksi peran tabel	3	belum
+perintah	SA.roleChanged	fungsi di gcex_base.html § database: deteksi peran tabel	3	belum
+kendali	SA.slotFile(survey)	isian di gcex_base.html § database: deteksi peran tabel	3	belum
+kendali	SA.slotFile(assay)	isian di gcex_base.html § database: deteksi peran tabel	3	belum
+kendali	SA.slotFile(geo)	isian di gcex_base.html § database: deteksi peran tabel	3	belum
+perintah	SA.preview	fungsi di gcex_base.html § susun data viewer (sama dengan modul VBA)	2	belum
+perintah	SA.bmPick	fungsi di gcex_base.html § data spasial	3	belum
+perintah	SA.addSp	fungsi di gcex_base.html § data spasial	3	belum
+kendali	SA.addSp(topo)	isian di gcex_base.html § data spasial	3	belum
+kendali	SA.addSp(pit)	isian di gcex_base.html § data spasial	3	belum
+kendali	SA.addSp(ortho)	isian di gcex_base.html § data spasial	3	belum
+perintah	SA.addPlotly	[pustaka grafik peramban, diganti egui/wgpu] fungsi di gcex_base.html § Plotly	luar	belum
+perintah	SA.saveStandalone	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html § Plotly	luar	belum
+perintah	geoSet	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
+perintah	domSet	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
+perintah	domAll	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
+perintah	knaApply	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
+perintah	plEdit	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
+perintah	plDel	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
+perintah	dgVis	fungsi di gcex_base.html	6	belum
+perintah	dmClick	fungsi di gcex_base.html	9	belum
+perintah	dmSpd	fungsi di gcex_base.html	9	belum
+perintah	mdSet	fungsi di gcex_base.html	4	belum
+kendali	mdSet(models)	isian di gcex_base.html	4	belum
+kendali	mdSet(pts)	isian di gcex_base.html	4	belum
+kendali	mdSet(str)	isian di gcex_base.html	4	belum
+perintah	mdStrToDig	fungsi di gcex_base.html	4	belum
+perintah	bxSet	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+kendali	bxSet(attr)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+perintah	bxCatSet	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+perintah	bxCatC	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+perintah	bxClsSet	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+kendali	bxSet(fAttr)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+kendali	bxSet(fOp)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+kendali	bxSet(fVal)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+kendali	bxSet(op)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+kendali	bxSet(sg)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+kendali	bxSet(sgCol)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+perintah	bxDlgClose	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+perintah	bxDlgFile	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+perintah	bxDlgGo	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+perintah	lySet	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+kendali	lySet(paper)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+kendali	lySet(orient)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+kendali	lySet(mode)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+kendali	lySet(gap)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+kendali	lySet(scale)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+kendali	lySet(grid)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+kendali	lySet(colMode)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+kendali	lySet(col)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+perintah	lyShow	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+kendali	lySet(fh)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+kendali	lySet(top)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+kendali	lySet(bot)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+kendali	lySet(flMode)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+kendali	lySet(gAttr)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+kendali	lySet(onlyPass)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+perintah	dbSet	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	dbSet(wOn)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	dbSet(wG)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	dbSet(wSG)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	dbSet(dbMode)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	dbSet(bodyGap)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	dbSet(rAttr)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	dbRSet	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	bxE	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+perintah	lyDestSet	fungsi di gcex_base.html § komposit flitch: kadar tiap kolom XY	4	belum
+kendali	dbSet(mmw)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	dbSet(mmwMode)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	dbSet(dbMin)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	dbSet(chamf)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	dbSet(sfOff)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	dbSet(dbClose)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	dbSet(dbFill)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	dbSet(sfOn)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	dbSet(sfAttr)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	dbSet(sfCodes)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	dbSet(sxsAttr)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	dbSet(sxsThr)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	dbSet(dbMat)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+kendali	bxSet(snap)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+kendali	dbSet(strD)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	dbPickT	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	lySel	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+perintah	dbStrSet	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	lyNm	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+perintah	dbDel	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	dbEdStart	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	dbPickAll	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	dbDelSel	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	dbDelFlitch	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	dbUndoDel	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	dbPopClose	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	dbStrKelas	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	dbKelasBuka	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	dbEdUndo	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	dbEdEnd	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	amSet	fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
+perintah	amE	fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
+perintah	amClearSet	fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
+perintah	amFile	fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
+perintah	amSetG	fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
+kendali	amSet(dipNeg)	isian di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
+perintah	amPanel	fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
+perintah	amPtsClear	fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
+perintah	amPtsFile	fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
+perintah	amD	fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
+perintah	amBndFile	fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
+perintah	amBndOn	fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
+kendali	amSet(mode)	isian di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
+kendali	amSet(attr)	isian di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
+perintah	amDel	fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
+kendali	amSet(period)	isian di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
+perintah	SA.mapChanged	fungsi di gcex_base.html § database: deteksi peran tabel	3	belum
+perintah	SA.tog	fungsi di gcex_base.html § database: deteksi peran tabel	3	belum
+perintah	SA.openProj	fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model	3	belum
+perintah	SA.delProj	fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model	3	belum
+perintah	plNameEx	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
+perintah	FP.restore	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
+perintah	FP.askUser	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
+perintah	FP.menu	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
+perintah	FP.confLoad	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
+perintah	FP.confKeep	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
+perintah	FP.saveNow	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
+perintah	FP.reconnectViewer	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
+perintah	FP.restoreUI	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
+perintah	FP.connectViewer	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
+perintah	FP.copySrc	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
+perintah	FP.detach	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
+perintah	FP.reconnect	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
+perintah	amRSet	fungsi di am2.js	6	belum
+kendali	amRSet(tpl)	isian di am2.js	6	belum
+perintah	amClsSet	fungsi di am2.js	6	belum
+kendali	amClsSet(ws)	isian di am2.js	6	belum
+kendali	amRSet(sxsThr)	isian di am2.js	6	belum
+perintah	amDstSet	fungsi di am2.js	6	belum
+kendali	amRSet(block)	isian di am2.js	6	belum
+perintah	AMN.vis	fungsi di amnyata.js	6	belum
+perintah	amPSet	fungsi di am2.js	6	belum
+perintah	bxSGset	fungsi di sgfix.js	4	belum
+kendali	bxSGset(_x)	isian di sgfix.js	4	belum
+kendali	amRSet(auto)	isian di am2.js	6	belum
+perintah	lyFmt	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+kendali	amRSet(lyBlk)	isian di am2.js	6	belum
+kendali	amRSet(lyPit)	isian di am2.js	6	belum
+kendali	amRSet(lyTopo)	isian di am2.js	6	belum
+kendali	amRSet(xlMode)	isian di am2.js	6	belum
+perintah	amXlPick	fungsi di am2.js	6	belum
+perintah	amXlPlan	fungsi di am2.js	6	belum
+perintah	amXlSend	fungsi di am2.js	6	belum
+perintah	am3Bm	fungsi di am3d.js	6	belum
+perintah	PT.select	fungsi di popout.js	9	belum
+perintah	amColSet	fungsi di amedit.js	6	belum
+perintah	amDirty	fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
+kendali	amRSet(flDn)	isian di am2.js	6	belum
+perintah	amAuto	fungsi di am2.js	6	belum
+kendali	amRSet(flUp)	isian di am2.js	6	belum
+kendali	amRSet(flBuf)	isian di am2.js	6	belum
+kendali	amRSet(flCode)	isian di am2.js	6	belum
+perintah	AMK.set	fungsi di amkunci.js	6	belum
+kendali	AMK.set(mode)	isian di amkunci.js	6	belum
+kendali	AMK.set(shift)	isian di amkunci.js	6	belum
+kendali	AMK.set(date)	isian di amkunci.js	6	belum
+kendali	AMK.set(date2)	isian di amkunci.js	6	belum
+perintah	AMK.unlock	fungsi di amkunci.js	6	belum
+perintah	AMK.keXl	fungsi di amkunci.js	6	belum
+perintah	amRoofFile	fungsi di amroof.js	6	belum
+perintah	amRoofClear	fungsi di amroof.js	6	belum
+kendali	amRSet(roof)	isian di am2.js	6	belum
+kendali	amRSet(rfModel)	isian di am2.js	6	belum
+kendali	amRSet(rfStat)	isian di am2.js	6	belum
+perintah	DLAT.muat	fungsi di demodata.js	9	belum
+perintah	dbPop	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	dgmSetMat	fungsi di digman.js	4	belum
+perintah	dbSNset	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	dgmToDb	fungsi di digman.js	4	belum
+perintah	afDirty2	fungsi di flrev_bm.js	4	belum
+kendali	dbSet(sfCol)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	afWarnaSemua	fungsi di flrev_bm.js	4	belum
+perintah	afSet	fungsi di flrev_bm.js	4	belum
+perintah	afDel	fungsi di flrev_bm.js	4	belum
+perintah	FP.connectNow	fungsi di fp2.js	1	belum
+perintah	FP.retryNow	fungsi di fp2.js	1	belum
+perintah	GCO.qcClose	fungsi di gcops_bm.js	5	belum
+perintah	GCO.qcRun	fungsi di gcops_bm.js	5	belum
+perintah	GCO.qcCsv	fungsi di gcops_bm.js	5	belum
+perintah	GCO.dayClose	fungsi di gcops_bm.js	5	belum
+perintah	GCO.dayCsv	fungsi di gcops_bm.js	5	belum
+perintah	LX.set	fungsi di layx_bm.js	5	belum
+kendali	LX.set(lx)	isian di layx_bm.js	5	belum
+perintah	LX.noteSet	fungsi di layx_bm.js	5	belum
+perintah	LX.noteDel	fungsi di layx_bm.js	5	belum
+perintah	SA.mdlCacheGanti	fungsi di mdlbig.js	2	belum
+perintah	bsClose	fungsi di mdlsum.js	7	belum
+perintah	bsRender	fungsi di mdlsum.js	7	belum
+perintah	bsRun	fungsi di mdlsum.js	7	belum
+perintah	bsCsv	fungsi di mdlsum.js	7	belum
+perintah	bsPilih	fungsi di mdlsum.js	7	belum
+perintah	elToggle	fungsi di multiel.js	2	belum
+perintah	SA.dirty	fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model	3	belum
+perintah	PRD.isi	fungsi di period_bm.js	6	belum
+perintah	PRD.set	fungsi di period_bm.js	6	belum
+kendali	PRD.set(from)	isian di period_bm.js	6	belum
+kendali	PRD.set(to)	isian di period_bm.js	6	belum
+kendali	PRD.set(tgt)	isian di period_bm.js	6	belum
+kendali	PRD.set(tgtG)	isian di period_bm.js	6	belum
+kendali	PRD.set(prev)	isian di period_bm.js	6	belum
+kendali	PRD.set(tren)	isian di period_bm.js	6	belum
+perintah	PRD.close	fungsi di period_bm.js	6	belum
+perintah	PRD.run	fungsi di period_bm.js	6	belum
+perintah	PRD.csv	fungsi di period_bm.js	6	belum
+perintah	POP.set	fungsi di popout.js	9	belum
+perintah	SA.prjSave	fungsi di prj.js	1	belum
+perintah	SA.prjOpen	fungsi di prj.js	1	belum
+perintah	SA.prjExtract	fungsi di prj.js	1	belum
+perintah	PDB.sync	fungsi di projdb.js	1	belum
+perintah	PDB.show	fungsi di projdb.js	1	belum
+perintah	rpPanel	fungsi di rpbm.js	7	belum
+perintah	rpAtt	fungsi di rpbm.js	7	belum
+perintah	rpFlNow	fungsi di rpbm.js	7	belum
+perintah	rpSx	fungsi di rpbm.js	7	belum
+perintah	rpImpStr	fungsi di rpbm.js	7	belum
+perintah	rpRun	fungsi di rpbm.js	7	belum
+perintah	rpCsv	fungsi di rpbm.js	7	belum
+perintah	rpShow	fungsi di rpbm.js	7	belum
+perintah	RPX.open	fungsi di rppit.js	7	belum
+perintah	RPM.run	fungsi di rpmetode.js	7	belum
+perintah	RPM.csv	fungsi di rpmetode.js	7	belum
+perintah	RPM.open	fungsi di rpmetode.js	7	belum
+perintah	RPX.set	fungsi di rppit.js	7	belum
+perintah	RPX.pit	fungsi di rppit.js	7	belum
+perintah	RPX.pilihFile	fungsi di rppit.js	7	belum
+kendali	RPX.set(allAtt)	isian di rppit.js	7	belum
+perintah	RPX.run	fungsi di rppit.js	7	belum
+perintah	RPX.csv	fungsi di rppit.js	7	belum
+perintah	RPX.panel	fungsi di rppit.js	7	belum
+perintah	rpSet	fungsi di rpbm.js	7	belum
+kendali	rpSet(sfrac)	isian di rpbm.js	7	belum
+kendali	rpSet(sfN)	isian di rpbm.js	7	belum
+perintah	s3Paint	fungsi di sec_bm.js	2	belum
+perintah	s3Off	fungsi di sec_bm.js	2	belum
+kendali	bxSGset(sgZero)	isian di sgfix.js	4	belum
+kendali	bxSGset(sgRep)	isian di sgfix.js	4	belum
+perintah	SWN.lupaSitus	fungsi di strwarna_bm.js	5	belum
+perintah	dbU	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
+perintah	SVB.set	fungsi di svbool_bm.js	8	belum
+perintah	SV.report	fungsi di svein_bm.js	8	belum
+perintah	SV.repCopy	fungsi di svein_bm.js	8	belum
+perintah	SV.repCsv	fungsi di svein_bm.js	8	belum
+perintah	SV.selPer	fungsi di svein_bm.js	8	belum
+perintah	SV.per	fungsi di svein_bm.js	8	belum
+perintah	SV.dirty	fungsi di svein_bm.js	8	belum
+perintah	SV.import	fungsi di svein_bm.js	8	belum
+perintah	SV.clearPts	fungsi di svein_bm.js	8	belum
+perintah	SV.fileOn	fungsi di svein_bm.js	8	belum
+perintah	SV.files	fungsi di svein_bm.js	8	belum
+perintah	SV.setFl	fungsi di svein_bm.js	8	belum
+perintah	SV.delFile	fungsi di svein_bm.js	8	belum
+perintah	SV.setFilt	fungsi di svein_bm.js	8	belum
+kendali	SV.setFilt(z0)	isian di svein_bm.js	8	belum
+kendali	SV.setFilt(z1)	isian di svein_bm.js	8	belum
+perintah	SV.flSet	fungsi di svein_bm.js	8	belum
+kendali	SV.flSet(fh)	isian di svein_bm.js	8	belum
+kendali	SV.flSet(top)	isian di svein_bm.js	8	belum
+kendali	SV.flSet(bot)	isian di svein_bm.js	8	belum
+perintah	amBndAll	fungsi di am2.js	6	belum
+perintah	SV.setPar	fungsi di svein_bm.js	8	belum
+kendali	SV.setPar(aEdge)	isian di svein_bm.js	8	belum
+kendali	SV.setPar(snap)	isian di svein_bm.js	8	belum
+perintah	SV.edDone	fungsi di svein_bm.js	8	belum
+perintah	SV.polyOn	fungsi di svein_bm.js	8	belum
+kendali	SV.setPar(dmax)	isian di svein_bm.js	8	belum
+kendali	SV.setPar(method)	isian di svein_bm.js	8	belum
+kendali	SV.setPar(zMode)	isian di svein_bm.js	8	belum
+kendali	SV.setPar(rIdw)	isian di svein_bm.js	8	belum
+kendali	SV.setPar(zTol)	isian di svein_bm.js	8	belum
+kendali	SV.setPar(capPts)	isian di svein_bm.js	8	belum
+kendali	SV.setPar(sg)	isian di svein_bm.js	8	belum
+kendali	SV.setPar(gab)	isian di svein_bm.js	8	belum
+kendali	SV.setPar(kum)	isian di svein_bm.js	8	belum
+kendali	SV.setPar(reg)	isian di svein_bm.js	8	belum
+perintah	SV.islVis	fungsi di svein_bm.js	8	belum
+perintah	SV.expDtm	fungsi di svein_bm.js	8	belum
+perintah	SV.expDxf	fungsi di svein_bm.js	8	belum
+perintah	SV.expCsv	fungsi di svein_bm.js	8	belum
+perintah	SVK.setMod	fungsi di svrek_bm.js	8	belum
+perintah	SVK.set	fungsi di svrek_bm.js	8	belum
+kendali	SVK.set(buf)	isian di svrek_bm.js	8	belum
+perintah	SVK.hitung	fungsi di svrek_bm.js	8	belum
+perintah	SVK.lihat	fungsi di svrek_bm.js	8	belum
+perintah	SVK.ekspor	fungsi di svrek_bm.js	8	belum
+perintah	SVK.csv	fungsi di svrek_bm.js	8	belum
+perintah	TP.box	fungsi di topopit_bm.js	7	belum
+perintah	TP.ekspor	fungsi di topopit_bm.js	7	belum
+perintah	TP.vis	fungsi di topopit_bm.js	7	belum
+perintah	TP.setGaris	fungsi di topopit_bm.js	7	belum
+perintah	TP.op	fungsi di topopit_bm.js	7	belum
+kendali	bxSet(tpB)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+perintah	lyrState	fungsi di ui_layer.js	9	belum
+perintah	lyrSet	fungsi di ui_layer.js	9	belum
+perintah	lyrPreset	fungsi di ui_layer.js	9	belum
 bagian	BLOCK MODEL	BLOCK MODEL (menu Block Model)	2	belum
 bagian	LAYOUT & PLOT PDF	LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
 bagian	komposit flitch	komposit flitch: kadar tiap kolom XY = rata-rata tertimbang tebal x SG dari semua blok di dalam flitch	4	belum
@@ -409,7 +784,7 @@ bagian	Demo GC-Ex Block Model	Demo GC-Ex Block Model (tur langkah demi langkah, 
 bagian	Model AS-MINED	Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
 bagian	helpers	helpers (port dari modul VBA)	2	belum
 bagian	ZIP / XLSX	ZIP / XLSX	1	belum
-bagian	database	database: deteksi peran tabel	2	belum
+bagian	database	database: deteksi peran tabel	3	belum
 bagian	susun data viewer	susun data viewer (sama dengan modul VBA)	2	belum
 bagian	data spasial	data spasial	3	belum
 bagian	model vein / solid & titik survey	model vein / solid & titik survey	3	belum

@@ -5,14 +5,16 @@
     with buka() as pg:
         tulis('satuan/satuan_k.json', pg.evaluate('(%s)(%s)' % (FUNGSI, js(masukan))))
 
-Acuan dikunci di ACUAN: bila app/index.html sudah berganti versi, perekaman DITOLAK supaya kunci jawaban tidak berubah
-diam-diam. Merekam dari versi lain: git show <commit>:app/index.html > x.html, lalu BM_HTML=x.html.
+Acuan dikunci pada satu COMMIT, bukan isi folder kerja: halaman, web-src, dan data latihan diambil dengan `git archive`, jadi
+HTML yang terus dipelihara di main tidak mengubah kunci jawaban diam-diam. Memindahkan acuan (tahap 10) = ubah ACUAN dan
+COMMIT di sini, rekam ulang, lalu tinjau bedanya.
 """
-import contextlib, functools, gzip, http.server, json, math, os, pathlib, shutil, tempfile, threading
+import contextlib, functools, gzip, http.server, io, json, math, os, pathlib, shutil, subprocess, tarfile, tempfile, threading
 
 RS = pathlib.Path(__file__).resolve().parents[1]
 REPO = RS.parent
 ACUAN = '0.24.125'
+COMMIT = 'ec70b2f4250e8b5915100aacf9ef37e1c42f8175'
 BLOK_LATIHAN = 66147
 
 
@@ -22,14 +24,33 @@ class _Diam(http.server.SimpleHTTPRequestHandler):
 
 
 @contextlib.contextmanager
-def buka():
+def sumber():
+    """Folder sementara berisi app/index.html, web-src/, dan data latihan pada COMMIT acuan."""
+    g = subprocess.run(['git', 'archive', COMMIT, 'app/index.html', 'web-src', 'docs/tutorial-gcex/data'], cwd=REPO, capture_output=True)
+    if g.returncode:
+        raise SystemExit('commit acuan %s tidak ada di klon ini (git fetch origin %s): %s' % (COMMIT, COMMIT, g.stderr.decode('utf-8', 'replace')))
+    d = pathlib.Path(tempfile.mkdtemp(prefix='bm_acuan_'))
+    try:
+        with tarfile.open(fileobj=io.BytesIO(g.stdout)) as t:
+            t.extractall(d, filter='data')
+        yield d
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+@contextlib.contextmanager
+def buka(asal=None):
+    """Halaman Playwright dengan data latihan termuat; `asal` = folder dari sumber() bila sudah ada."""
+    if asal is None:
+        with sumber() as asal, buka(asal) as pg:
+            yield pg
+        return
     from playwright.sync_api import sync_playwright
-    html = pathlib.Path(os.environ.get('BM_HTML') or REPO / 'app' / 'index.html')
     d = pathlib.Path(tempfile.mkdtemp(prefix='bm_rekam_'))
     srv = None
     try:
-        shutil.copyfile(html, d / 'index.html')
-        shutil.copytree(REPO / 'docs' / 'tutorial-gcex' / 'data', d / 'data-latihan')
+        shutil.copyfile(asal / 'app' / 'index.html', d / 'index.html')
+        shutil.copytree(asal / 'docs' / 'tutorial-gcex' / 'data', d / 'data-latihan')
         srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(_Diam, directory=str(d)))
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         with sync_playwright() as pw:

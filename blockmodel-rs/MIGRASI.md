@@ -4,6 +4,9 @@
 - **Aturan pemilik (24 Des 2026, pilihan B):** tidak ada berkas native Block Model di Release dan tidak ada merge ke `main`
   sampai semua tahap selesai. Branch kerja boleh di-push di setiap akhir tahap.
 - **Ukuran selesai:** `INVENTARIS.md` (dibuat `alat/inventaris.py`), bukan tabel di bawah.
+  Batasnya: tombol yang dipasang lewat `addEventListener` / atribut data (mis. menu Slicer dan Ukur) tidak punya butir sendiri,
+  hanya tercakup butir modulnya. Karena itu butir modul baru boleh "selesai" setelah **isi berkasnya dibaca**.
+- **Acuan dikunci pada commit** (`COMMIT` di `alat/bm_html.py`), jadi pembaruan HTML di `main` tidak mengubah kunci jawaban.
 - **Metode:** rekam kunci jawaban dari HTML (`alat/rekam_*.py`) → uji paritas → port → uji mutasi → UI.
 
 | Tahap | Isi | Status |
@@ -22,7 +25,8 @@
 
 ## Di luar cakupan
 Panel lama yang tombolnya disembunyikan (`hidden`) di HTML 0.24.125 sehingga pengguna tidak bisa membukanya: Geostatistik
-sayatan (variogram, estimasi OK, KNA), Plan bor, Warna, dan Geologi. Diperiksa di DOM aplikasi, 24 Des 2026.
+sayatan (variogram, estimasi OK, KNA), Plan bor, Warna, Geologi, dan Data (kartu impor database bor). Diperiksa di DOM aplikasi, 24 Des 2026. Pustaka Plotly juga
+bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hilang.
 
 ## Asal salinan
 | Berkas di sini | Asal | Commit asal | Perubahan |
