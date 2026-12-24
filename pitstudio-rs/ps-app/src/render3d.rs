@@ -10,7 +10,7 @@ pub const MSAA: u32 = 4;
 pub const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 const SHADER: &str = r#"
-struct U { mvp: mat4x4<f32>, cahaya: vec4<f32>, potong: vec4<f32> };
+struct U { mvp: mat4x4<f32>, cahaya: vec4<f32>, potong: vec4<f32>, blok: vec4<f32> };
 @group(0) @binding(0) var<uniform> u: U;
 struct VO { @builtin(position) p: vec4<f32>, @location(0) c: vec3<f32>, @location(1) w: vec3<f32> };
 @vertex fn vs(@location(0) pos: vec3<f32>, @location(1) n: vec3<f32>, @location(2) col: vec3<f32>) -> VO {
@@ -41,6 +41,30 @@ struct VO { @builtin(position) p: vec4<f32>, @location(0) c: vec3<f32>, @locatio
   o.p.z = o.p.z - 0.0008 * o.p.w;
   o.c = col;
   return o;
+}
+// block model: satu kotak satuan per instansi (pusat, ukuran, warna); u.blok = (skala celah, keburaman)
+struct VB { @builtin(position) p: vec4<f32>, @location(0) c: vec3<f32>, @location(1) w: vec3<f32> };
+@vertex fn vs_kotak(@builtin(vertex_index) i: u32, @location(0) pos: vec3<f32>, @location(1) uk: vec3<f32>, @location(2) col: vec3<f32>) -> VB {
+  let sisi = i / 6u;
+  var sudut = array<vec2<f32>, 6>(vec2(-0.5, -0.5), vec2(0.5, -0.5), vec2(0.5, 0.5), vec2(-0.5, -0.5), vec2(0.5, 0.5), vec2(-0.5, 0.5));
+  let q = sudut[i % 6u];
+  let t = select(-0.5, 0.5, sisi % 2u == 1u);
+  var k: vec3<f32>;
+  var n: vec3<f32>;
+  switch sisi / 2u {
+    case 0u: { k = vec3(t, q.x, q.y); n = vec3(1.0, 0.0, 0.0); }
+    case 1u: { k = vec3(q.x, t, q.y); n = vec3(0.0, 1.0, 0.0); }
+    default: { k = vec3(q.x, q.y, t); n = vec3(0.0, 0.0, 1.0); }
+  }
+  var o: VB;
+  o.w = pos + k * uk * u.blok.x;
+  o.p = u.mvp * vec4<f32>(o.w, 1.0);
+  o.c = col * (0.55 + 0.45 * abs(dot(n, normalize(u.cahaya.xyz))));
+  return o;
+}
+@fragment fn fs_kotak(i: VB) -> @location(0) vec4<f32> {
+  if (dot(u.potong.xyz, u.potong.xyz) > 0.0 && dot(u.potong.xyz, i.w) + u.potong.w < 0.0) { discard; }
+  return vec4<f32>(i.c, u.blok.y);
 }
 // ortofoto: foto × bayangan relief di atas segitiga topografi yang sama, di bawah garis kontur
 struct F { op: vec4<f32> };
@@ -99,6 +123,11 @@ pub struct Gpu {
     /// Model alat (diunggah tiap frame).
     dbuf: Option<wgpu::Buffer>,
     n_din: u32,
+    /// block model: padat (menulis kedalaman) dan tembus pandang
+    pipa_kotak: [wgpu::RenderPipeline; 2],
+    kbuf: Option<wgpu::Buffer>,
+    n_kotak: u32,
+    versi_kotak: u64,
     pipa_foto: wgpu::RenderPipeline,
     bgl_foto: wgpu::BindGroupLayout,
     smp: wgpu::Sampler,
@@ -201,9 +230,42 @@ pub fn pasang(rs: &egui_wgpu::RenderState) {
         cache: None,
     });
     let smp = dev.create_sampler(&wgpu::SamplerDescriptor { mag_filter: wgpu::FilterMode::Linear, min_filter: wgpu::FilterMode::Linear, ..Default::default() });
+    let pipa_kotak = [true, false].map(|padat| {
+        dev.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("block model"),
+            layout: Some(&pl),
+            vertex: wgpu::VertexState {
+                module: &sm,
+                entry_point: Some("vs_kotak"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout { array_stride: 36, step_mode: wgpu::VertexStepMode::Instance, attributes: &atr })],
+            },
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH,
+                depth_write_enabled: Some(padat),
+                depth_compare: Some(wgpu::CompareFunction::Less),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: wgpu::MultisampleState { count: MSAA, ..Default::default() },
+            fragment: Some(wgpu::FragmentState {
+                module: &sm,
+                entry_point: Some("fs_kotak"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: rs.target_format,
+                    blend: (!padat).then_some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        })
+    });
     let ubuf = dev.create_buffer(&wgpu::BufferDescriptor {
         label: None,
-        size: 96,
+        size: 112,
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
@@ -227,6 +289,10 @@ pub fn pasang(rs: &egui_wgpu::RenderState) {
         versi: u64::MAX,
         dbuf: None,
         n_din: 0,
+        pipa_kotak,
+        kbuf: None,
+        n_kotak: 0,
+        versi_kotak: 0,
         pipa_foto,
         bgl_foto,
         smp,
@@ -276,6 +342,10 @@ pub struct Gambar {
     pub garis_warna: Arc<Vec<f32>>,
     /// bidang potong (lokal): n·p + d ≥ 0 dipertahankan; n = 0 → tanpa potong
     pub potong: [f32; 4],
+    /// block model: pusat 3, ukuran 3, warna 3 per blok — diunggah bila `versi_kotak` berubah; `kotak` = (skala celah, keburaman)
+    pub kotak: Arc<Vec<f32>>,
+    pub versi_kotak: u64,
+    pub kotak_atur: [f32; 2],
     /// ortofoto yang tampil (tempelan ikut `versi`) dan keburamannya
     pub foto: Arc<Vec<Foto>>,
     pub foto_op: Vec<f32>,
@@ -352,6 +422,20 @@ impl egui_wgpu::CallbackTrait for Gambar {
         for (f, op) in g.foto.iter().zip(&self.foto_op) {
             q.write_buffer(&f.ubuf, 0, bytemuck::cast_slice(&[*op, 0.0, 0.0, 0.0]));
         }
+        if g.versi_kotak != self.versi_kotak {
+            g.versi_kotak = self.versi_kotak;
+            g.n_kotak = (self.kotak.len() / 9) as u32;
+            g.kbuf = (g.n_kotak > 0).then(|| {
+                let b = dev.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("block model"),
+                    size: (self.kotak.len() * 4) as u64,
+                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                q.write_buffer(&b, 0, bytemuck::cast_slice(&self.kotak));
+                b
+            });
+        }
         g.n_din = (self.dinamis.len() / 9) as u32;
         if g.n_din > 0 {
             let perlu = (self.dinamis.len() * 4) as u64;
@@ -365,7 +449,8 @@ impl egui_wgpu::CallbackTrait for Gambar {
             }
             q.write_buffer(g.dbuf.as_ref().expect("dbuf"), 0, bytemuck::cast_slice(&self.dinamis));
         }
-        let mut u = [0f32; 24];
+        let mut u = [0f32; 28];
+        u[24..26].copy_from_slice(&self.kotak_atur);
         u[20..24].copy_from_slice(&self.potong);
         u[..16].copy_from_slice(&self.mvp.to_cols_array());
         u[16..19].copy_from_slice(&ps_core::topowarna::CAHAYA);
@@ -386,7 +471,16 @@ impl egui_wgpu::CallbackTrait for Gambar {
             rp.set_vertex_buffer(0, gw.slice(..));
             rp.draw(0..g.n_gw, 0..1);
         }
-        let Some(vb) = &g.vbuf else { return };
+        let op = self.kotak_atur[1];
+        let kotak = |rp: &mut wgpu::RenderPass<'static>, padat: bool| {
+            if let Some(kb) = g.kbuf.as_ref().filter(|_| op > 0.0 && (op >= 1.0) == padat) {
+                rp.set_pipeline(&g.pipa_kotak[!padat as usize]);
+                rp.set_vertex_buffer(0, kb.slice(..));
+                rp.draw(0..36, 0..g.n_kotak);
+            }
+        };
+        kotak(rp, true);
+        let Some(vb) = &g.vbuf else { return kotak(rp, false) };
         rp.set_pipeline(&g.pipa);
         rp.set_vertex_buffer(0, vb.slice(..));
         rp.draw(0..g.n_vert, 0..1);
@@ -409,5 +503,6 @@ impl egui_wgpu::CallbackTrait for Gambar {
             rp.set_vertex_buffer(0, gb.slice(..));
             rp.draw(0..g.n_garis, 0..1);
         }
+        kotak(rp, false);
     }
 }

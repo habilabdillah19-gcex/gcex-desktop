@@ -1596,3 +1596,42 @@ potongan GeoTIFF tidak lengkap	incomplete GeoTIFF block	bloque GeoTIFF incomplet
 Bayangan relief	Relief shading	Sombreado del relieve	Kalangkang relief
 Membaca…	Reading…	Leyendo…	Maca…
 Tampilkan	Show	Mostrar	Témbongkeun
+Block model 3D di dalam desain…	Block model 3D inside the design…	Modelo de bloques 3D dentro del diseño…	Block model 3D di jero desain…
+di bawah kelas	below class	bajo clase	di handapeun kelas
+Muat block model .mdl dulu (File → Impor block model).	Load a .mdl block model first (File → Import block model).	Cargue primero un modelo de bloques .mdl (Archivo → Importar modelo de bloques).	Muat block model .mdl heula (File → Impor block model).
+Belum ada desain: buat pit, staging, atau impor desain dulu.	No design yet: build a pit, a stage, or import a design first.	Aún no hay diseño: cree un pit, una etapa o importe un diseño primero.	Can aya desain: jieun pit, staging, atawa impor desain heula.
+Muat topografi dulu.	Load topography first.	Cargue primero la topografía.	Muat topografi heula.
+Desain "{}" tidak memotong topografi.	Design "{}" does not cut the topography.	El diseño "{}" no corta la topografía.	Desain "{}" teu motong topografi.
+Tidak ada blok yang lolos filter.	No block passes the filter.	Ningún bloque pasa el filtro.	Euweuh blok nu lolos filter.
+di dalam desain, pusat blok	inside the design, block centre	dentro del diseño, centro del bloque	di jero desain, puseur blok
+semua di bawah topografi	all below topography	todos bajo la topografía	kabéh di handapeun topografi
+{} blok · {} ({})	{} blocks · {} ({})	{} bloques · {} ({})	{} blok · {} ({})
+Block model 3D · {} blok	Block model 3D · {} blocks	Modelo de bloques 3D · {} bloques	Block model 3D · {} blok
+Tampilkan block model di 3D	Show block model in 3D	Mostrar modelo de bloques en 3D	Témbongkeun block model dina 3D
+— belum ada —	— none yet —	— aún no hay —	— can aya —
+di dalam desain	inside the design	dentro del diseño	di jero desain
+kelas G×T	G×T class	clase G×T	kelas G×T
+gradasi atribut	attribute gradient	gradiente de atributo	gradasi atribut
+Skema	Scheme	Esquema	Skéma
+bawah	low	inferior	handap
+atas	high	superior	luhur
+Kelas unsur	Class element	Elemento de clase	Kelas unsur
+atur kelas	edit classes	editar clases	atur kelas
+Tampilkan / sembunyikan kelas ini	Show / hide this class	Mostrar / ocultar esta clase	Témbongkeun / sumputkeun kelas ieu
+{} blok · {} t	{} blocks · {} t	{} bloques · {} t	{} blok · {} t
+Celah	Gap	Separación	Sela
+Filter	Filter	Filtro	Filter
+rentang	range	rango	rentang
+kelas	class	clase	kelas
+Hapus filter ini	Remove this filter	Quitar este filtro	Hapus filter ieu
++ filter unsur	+ element filter	+ filtro de elemento	+ filter unsur
+belum ada filter: semua blok tampil	no filter: all blocks shown	sin filtro: se muestran todos los bloques	can aya filter: kabéh blok témbong
+semua filter berlaku bersamaan	all filters apply together	todos los filtros se aplican a la vez	kabéh filter lumaku babarengan
+RL dari	RL from	RL desde	RL ti
+Hapus filter	Clear filter	Borrar filtro	Hapus filter
+Kelas unsur utama mengikuti kelas laporan block model (Properti block model).	The main element follows the block model report classes (block model Properties).	El elemento principal sigue las clases del informe del modelo de bloques (Propiedades del modelo).	Kelas unsur utama nuturkeun kelas laporan block model (Properti block model).
+Batas bawah ≤ nilai < batas atas. Batas atas kosong = tanpa batas.	Lower limit ≤ value < upper limit. Empty upper limit = no limit.	Límite inferior ≤ valor < límite superior. Límite superior vacío = sin límite.	Wates handap ≤ nilai < wates luhur. Wates luhur kosong = tanpa wates.
++ kelas	+ class	+ clase	+ kelas
+Otomatis (kuantil)	Automatic (quantiles)	Automático (cuantiles)	Otomatis (kuantil)
+Ganti dengan kelas kuantil P50 / P75 / P90 dari blok yang dimuat	Replace with P50 / P75 / P90 quantile classes from the loaded blocks	Reemplazar con clases por cuantiles P50 / P75 / P90 de los bloques cargados	Ganti ku kelas kuantil P50 / P75 / P90 tina blok nu dimuat
+Warna	Color	Color	Warna

@@ -32,6 +32,7 @@ mod manual_ui;
 mod render3d;
 mod sayatan_ui;
 mod blok_ui;
+mod bm3d_ui;
 mod fase_ui;
 mod jalur_ui;
 mod staging_ui;
@@ -313,6 +314,7 @@ struct App {
     /// warna topografi (a59) & warna garis (a95)
     wr: warna_ui::Warna,
     lapis_string: bool,
+    b3: bm3d_ui::B3Ui,
     or: orto_ui::OrUi,
     /// tempelan ortofoto pada mesh sekarang
     foto: Arc<Vec<render3d::Foto>>,
@@ -440,6 +442,7 @@ impl App {
             say: Default::default(),
             psh: Default::default(),
             ct: Default::default(),
+            b3: bm3d_ui::B3Ui::muat(),
             or: Default::default(),
             foto: Default::default(),
             rb: Default::default(),
@@ -500,6 +503,10 @@ impl App {
         if let Ok(v) = std::env::var("PITSTUDIO_ORTO") {
             a.or.buka = true;
             a.or_impor(v.split(';').filter(|q| !q.is_empty()).map(Into::into).collect());
+        }
+        // kait uji: PITSTUDIO_BM3D=1 buka Block model 3D (bersama PITSTUDIO_IMPOR="bm:…")
+        if std::env::var_os("PITSTUDIO_BM3D").is_some() {
+            a.b3_buka();
         }
         // kait uji: PITSTUDIO_RAINBOW=1 buka jendela, =2 buka + hitung (A = permukaan 0, B = 1)
         if let Ok(v) = std::env::var("PITSTUDIO_RAINBOW") {
@@ -1232,6 +1239,10 @@ impl App {
                     self.wr.buka("Warna garis", warna_ui::STRING.iter().map(|x| x.0.to_string()).collect());
                     ui.close();
                 }
+                if ui.button(t("Block model 3D di dalam desain…")).clicked() {
+                    self.b3_buka();
+                    ui.close();
+                }
                 ui.checkbox(&mut self.legenda, t("Legenda"));
                 ui.add_enabled(self.ada_hasil, egui::Checkbox::new(&mut self.lini, t("Lini waktu periode")));
             });
@@ -1474,6 +1485,9 @@ impl App {
                 Self::item_tree(ui, &self.nama_file, t("proyek"), false, true);
                 if Self::item_tree(ui, t("Block model 3D"), t("tampilkan"), self.pilih == Pilih::BlockModel, true).clicked() {
                     self.pilih = Pilih::BlockModel;
+                    if self.lapisan.iter().any(|l| l.bm.is_some()) {
+                        self.b3_buka();
+                    }
                     self.terpilih = None;
                     self.kotor = true;
                 }
@@ -2177,6 +2191,10 @@ impl App {
         if self.kotor {
             self.bangun();
         }
+        self.b3_perbarui();
+        if !et_pakai {
+            self.b3_kursor(&resp, rect, vp);
+        }
         ui.painter().rect_filled(rect, 0.0, latar_3d());
         ui.painter().add(eframe::egui_wgpu::Callback::new_paint_callback(
             rect,
@@ -2188,6 +2206,9 @@ impl App {
                 dinamis: self.din.clone(),
                 garis_warna: self.garis_warna.clone(),
                 potong: self.potong_3d(),
+                kotak: self.b3.inst.clone(),
+                versi_kotak: self.b3.versi,
+                kotak_atur: self.b3.gpu(),
                 foto: self.foto.clone(),
                 foto_op: self.or_op(),
             },
@@ -2316,7 +2337,7 @@ impl App {
 
     fn jendela_legenda(&mut self, ctx: &egui::Context) {
         // legenda bench / kadar / periode hanya bila ada blok tambang
-        if !self.legenda || self.rect_3d == egui::Rect::NOTHING || self.proyek.blok.is_empty() {
+        if !self.legenda || self.rect_3d == egui::Rect::NOTHING || (self.proyek.blok.is_empty() && !(self.b3.on && !self.b3.inst.is_empty())) {
             return;
         }
         let pos = self.rect_3d.right_bottom() - Vec2::new(8.0, 8.0);
@@ -2341,6 +2362,10 @@ impl App {
                             ui.label(RichText::new(t).small());
                         });
                     };
+                    self.b3_legenda(ui);
+                    if self.proyek.blok.is_empty() {
+                        return;
+                    }
                     match self.tampil.warna {
                         ModeWarna::Periode if self.mj_aktif() => self.mj_legenda(&kotak, ui),
                         ModeWarna::Periode => {
@@ -3105,6 +3130,7 @@ impl eframe::App for App {
         self.jendela_pitshell(&ctx);
         self.jendela_catchment(&ctx);
         self.jendela_orto(&ctx);
+        self.jendela_bm3d(&ctx);
         self.jendela_rainbow(&ctx);
         self.jendela_geotek(&ctx);
         self.tick_demo(&ctx);

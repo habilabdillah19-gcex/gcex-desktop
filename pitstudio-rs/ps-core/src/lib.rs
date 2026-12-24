@@ -2,6 +2,7 @@
 //! Model blok di atas grid kotak-hitung, pembentuk mesh 3D, dan raycast pemilihan blok.
 
 pub mod berkas;
+pub mod bm3d;
 pub mod cadangan;
 pub mod cadangan_pit;
 pub mod digit;

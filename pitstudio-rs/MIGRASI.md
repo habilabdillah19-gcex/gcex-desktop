@@ -287,3 +287,15 @@ desain terpandu dan ramp luar poligon; batas yang dibuka dari berkas project tid
   di folder yang sama ditemukan sendiri; foto yang tidak terbaca di project tidak dibuang saat disimpan ulang; keterangan
   "di luar topografi" tidak muncul bila topografi hanya disembunyikan. GeoTIFF dirata-ratakan (HTML: bilinear).
 - Kait uji: `PITSTUDIO_ORTO=foto.jpg;foto.jgw`.
+
+### 14d. Block model 3D di dalam desain (a60), kelas & filter per unsur (a84)
+
+- `ps-core/src/bm3d.rs`: blok yang pusatnya di bawah / pada topografi dan di atas / pada desain (TIN presisi), filter RL, unsur (rentang /
+  kelas), kelas otomatis P50 / P75 / P90, enam skema gradasi. `tests/bm3d_paritas.rs` (kunci `data/bm3d/`, `ekspor_bm3d.js`): 15 varian ×
+  2 model (demo K, octree) — urutan blok, jumlah & ton per kelas, rentang, warna, kelas otomatis sama persis dengan HTML.
+- `ps-app/src/bm3d_ui.rs`: Tampilan → Block model 3D di dalam desain (juga dari Project Tree bila .mdl dimuat), bagian legenda, isi blok di
+  kursor, pengaturan di `PitStudio_bm3d.json` di samping .exe. Blok = kotak instansi GPU (`render3d.rs`), jadi jutaan blok tetap ringan;
+  transparansi dan celah tidak menghitung ulang.
+- Sengaja berbeda: kelas otomatis unsur mengikuti blok desain yang sedang tampil sampai pengguna mengubahnya (HTML membekukan hasil pertama).
+- Belum: kelas / filter unsur untuk blok tambang (strip) dari a84 → tahap 13.
+- Kait uji: `PITSTUDIO_BM3D=1` bersama `PITSTUDIO_IMPOR="bm:…"`.
