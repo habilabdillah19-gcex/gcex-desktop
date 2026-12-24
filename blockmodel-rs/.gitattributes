@@ -1,0 +1,2 @@
+# fikstur paritas (.str/.dxf/.tsv) dibandingkan per byte: jangan diubah CRLF oleh git di Windows
+* -text
