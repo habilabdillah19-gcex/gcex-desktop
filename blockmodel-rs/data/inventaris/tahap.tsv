@@ -1,0 +1,472 @@
+jenis	id	judul	tahap	status
+node	proj	Proyek	1	belum
+menu	proj > Simpan sekarang	Simpan sekarang	1	belum
+menu	proj > Simpan sebagai file .prj…	Simpan sebagai file .prj…	1	belum
+menu	proj > Buka file .prj…	Buka file .prj…	1	belum
+menu	proj > Simpan salinan proyek (.dh#d)…	Simpan salinan proyek (.dh#d)…	1	belum
+menu	proj > Import ulang (data lain dipertahankan)…	Import ulang (data lain dipertahankan)…	1	belum
+menu	proj > Menu proyek & folder…	Menu proyek & folder…	1	belum
+node	sp	Data Spasial	3	belum
+menu	sp > Topografi (STR / DXF / XYZ)…	Topografi (STR / DXF / XYZ)…	3	belum
+menu	sp > Desain pit (STR / DXF / XYZ)…	Desain pit (STR / DXF / XYZ)…	3	belum
+menu	sp > Orthofoto (GeoTIFF / JPG + world file)…	Orthofoto (GeoTIFF / JPG + world file)…	3	belum
+menu	sp > Pengaturan overlay…	Pengaturan overlay…	3	belum
+node	sp.topo	Topografi	3	belum
+menu	sp.topo > Tambah file topografi (STR / DXF / XYZ)…	Tambah file topografi (STR / DXF / XYZ)…	3	belum
+menu	sp.topo > Ganti topografi dengan file…	Ganti topografi dengan file…	3	belum
+menu	sp.topo > Surface (permukaan)	Surface (permukaan)	3	belum
+menu	sp.topo > Garis (kontur / crest-toe)	Garis (kontur / crest-toe)	3	belum
+menu	sp.topo > Surface + garis	Surface + garis	3	belum
+panel	Overlay	Overlay	3	belum
+node	sp.pit	Desain pit	3	belum
+menu	sp.pit > Import desain pit (STR / DXF / XYZ)…	Import desain pit (STR / DXF / XYZ)…	3	belum
+node	sp.tp	Topo × Pit (gabungan)	7	belum
+menu	sp.tp > Gabungkan topografi × desain pit	Gabungkan topografi × desain pit	7	belum
+menu	sp.tp > Ekspor DTM + STR	Ekspor DTM + STR	7	belum
+menu	sp.tp > Garis kontur topografi & jenjang pit	Garis kontur topografi & jenjang pit	7	belum
+menu	sp.tp > Hapus permukaan gabungan	Hapus permukaan gabungan	7	belum
+panel	TP	TP	7	belum
+node	sp.ortho	Orthofoto	3	belum
+menu	sp.ortho > Import orthofoto… (GeoTIFF / JPG + world file)	Import orthofoto… (GeoTIFF / JPG + world file)	3	belum
+node	sp.+topo	+ Import topografi…	3	belum
+node	sp.+pit	+ Import desain pit…	3	belum
+node	bm	Block Model	2	belum
+menu	bm > Import block model dari file (.mdl / CSV)…	Import block model dari file (.mdl / CSV)…	2	belum
+menu	bm > Laporan grade × tonase model (dalam constraint)	Laporan grade × tonase model (dalam constraint)	7	belum
+menu	bm > Ringkasan seluruh model per RL…	Ringkasan seluruh model per RL…	7	belum
+menu	bm > Hapus block model	Hapus block model	2	belum
+panel	BM / Block model	BM / Block model	2	belum
+node	bm.cur	SIM_BM_GC_kadar	2	belum
+node	bm.attr	Atribut	2	belum
+node	bm.a.<atribut>	bm.a.<atribut>	2	belum
+node	bm.cls	Warna & kelas kadar	2	belum
+panel	BM / Block model / Warna	BM / Block model / Warna	2	belum
+node	bm.flt	Filter & SG	2	belum
+panel	BM / Block model / Filter	BM / Block model / Filter	2	belum
+node	bm.stat	Statistik	2	belum
+panel	BM / Block model / Statistik	BM / Block model / Statistik	2	belum
+node	bm.rep	Laporan model dalam constraint	7	belum
+panel	Rep	Rep	7	belum
+node	bm.rep.1	Atribut & ringkasan per RL	7	belum
+node	bm.rep.2	Constraint	7	belum
+node	bm.rep.3	Hasil grade × tonase	7	belum
+node	rep.x	Per desain pit & progres topo-ke-topo	7	belum
+menu	rep.x > Laporan per desain pit	Laporan per desain pit	7	belum
+menu	rep.x > Progres penambangan topo-ke-topo	Progres penambangan topo-ke-topo	7	belum
+menu	rep.x > Hitung ulang	Hitung ulang	7	belum
+menu	rep.x > Export CSV hasil terakhir	Export CSV hasil terakhir	7	belum
+node	bm.rl	Ringkasan seluruh model per RL	7	belum
+node	ref	Data Referensi (DTM, titik, string)	3	belum
+menu	ref > Permukaan pit / topografi (DTM)…	Permukaan pit / topografi (DTM)…	3	belum
+menu	ref > Titik survey (CSV)…	Titik survey (CSV)…	3	belum
+menu	ref > String (.str / .dxf)…	String (.str / .dxf)…	3	belum
+panel	Model	Model	3	belum
+node	ref.models.<n>.<nama>	ref.models.<n>.<nama>	3	belum
+menu	ref.models.<n>.<nama> > Pindahkan ke Import Wireframe Geologi	Pindahkan ke Import Wireframe Geologi	3	belum
+menu	ref.models.<n>.<nama> > Hapus	Hapus	3	belum
+panel	Model / Permukaan	Model / Permukaan	3	belum
+node	ref.+	+ Tambah data referensi…	3	belum
+node	wf	Import Wireframe Geologi	3	belum
+menu	wf > Tambah wireframe geologi…	Tambah wireframe geologi…	3	belum
+panel	Wf	Wf	3	belum
+node	wf.<n>.<nama>	wf.<n>.<nama>	3	belum
+menu	wf.<n>.<nama> > Pindahkan ke Data Referensi (permukaan pit / topo)	Pindahkan ke Data Referensi (permukaan pit / topo)	3	belum
+menu	wf.<n>.<nama> > Hapus wireframe ini	Hapus wireframe ini	3	belum
+node	wf.+	+ Tambah wireframe geologi…	3	belum
+node	fl	Flitch Aktif	4	belum
+menu	fl > Terapkan flitch (buka Sayatan #D)	Terapkan flitch (buka Sayatan #D)	4	belum
+node	fl.2d	Buat Flitch Aktif	4	belum
+panel	BM / Dig block / fl	BM / Dig block / fl	4	belum
+node	dig	Dig Block	4	belum
+menu	dig > Buat dig block otomatis (flitch aktif)	Buat dig block otomatis (flitch aktif)	4	belum
+menu	dig > Hapus semua dig block di flitch aktif…	Hapus semua dig block di flitch aktif…	4	belum
+node	dig.auto	Otomatis (kelas kadar)	4	belum
+panel	BM / Dig block / auto	BM / Dig block / auto	4	belum
+node	dig.dest	Tujuan (DEST) per material	4	belum
+panel	BM / Dig block / dest	BM / Dig block / dest	4	belum
+node	dig.man	Digit manual (snap sudut blok)	4	belum
+panel	BM / Dig block / man	BM / Dig block / man	4	belum
+node	dig.str	Rekap & edit string	4	belum
+panel	Dig	Dig	4	belum
+node	dig.qc	Pemeriksaan dig block	4	belum
+menu	dig.qc > Periksa flitch aktif	Periksa flitch aktif	4	belum
+menu	dig.qc > Periksa semua flitch	Periksa semua flitch	4	belum
+menu	dig.qc > Lihat hasil terakhir	Lihat hasil terakhir	4	belum
+menu	dig.qc > ↓ Export CSV	↓ Export CSV	4	belum
+node	dig.pst	Preset kelas kadar & tujuan	4	belum
+menu	dig.pst > ➕ Simpan pengaturan sekarang sebagai preset…	➕ Simpan pengaturan sekarang sebagai preset…	4	belum
+node	rep	Laporan Grade × Tonnage	5	belum
+node	rep.run	Running grade & tonnage	5	belum
+panel	BM / Dig block / rep	BM / Dig block / rep	5	belum
+node	rep.el	Elemen laporan & kadar tonase	5	belum
+panel	BM / Dig block / el	BM / Dig block / el	5	belum
+node	rep.unit	Satuan elemen…	5	belum
+node	rep.csv	Tabel dig block flitch aktif (CSV)	5	belum
+node	rep.day	Ringkasan harian (flitch aktif)	5	belum
+menu	rep.day > Buka ringkasan harian…	Buka ringkasan harian…	5	belum
+menu	rep.day > ↓ Export CSV	↓ Export CSV	5	belum
+menu	rep.day > Export CSV	Export CSV	5	belum
+node	out	Layout & Ekspor Dig Plan	5	belum
+node	out.ly	Layout & plot PDF	5	belum
+panel	BM / Layout	BM / Layout	5	belum
+node	out.str	Export STR / DXF (Surpac)	5	belum
+panel	BM / Dig block / exp	BM / Dig block / exp	5	belum
+node	out.png	Simpan gambar PNG	5	belum
+node	am	As-Mined	6	belum
+node	am.1	Setup register, model & kelas	6	belum
+panel	AM / Setup	AM / Setup	6	belum
+node	am.2	Sampel (collar / assay)	6	belum
+panel	AM / Sampel	AM / Sampel	6	belum
+node	am.3	Flitch, poligon, lantai & atap	6	belum
+panel	AM / Poligon	AM / Poligon	6	belum
+node	am.4	Parameter estimasi	6	belum
+panel	AM / Parameter	AM / Parameter	6	belum
+node	reg	Register & Laporan As-Mined	6	belum
+menu	reg > Kirim register ke Excel…	Kirim register ke Excel…	6	belum
+menu	reg > Salin register ke Excel	Salin register ke Excel	6	belum
+menu	reg > Register (CSV)	Register (CSV)	6	belum
+menu	reg > Report rekonsiliasi (PDF)	Report rekonsiliasi (PDF)	6	belum
+menu	reg > Rekonsiliasi (CSV)	Rekonsiliasi (CSV)	6	belum
+menu	reg > Block model as-mined (.mdl)	Block model as-mined (.mdl)	6	belum
+node	reg.1	Register poligon	6	belum
+panel	AM / Register	AM / Register	6	belum
+node	reg.2	Layout as-mined	6	belum
+panel	AM / Layout	AM / Layout	6	belum
+node	reg.db	Register untuk database (report harian & kunci)	6	belum
+panel	AM / Register untuk database	AM / Register untuk database	6	belum
+node	reg.3d	#D hasil kerja (dig block → as-mined)	6	belum
+menu	reg.3d > Tampilkan / sembunyikan di #D	Tampilkan / sembunyikan di #D	6	belum
+node	reg.puz	Rekap semua flitch	6	belum
+menu	reg.puz > Hitung semua flitch	Hitung semua flitch	6	belum
+node	reg.exp	Ekspor As-Mined	6	belum
+menu	reg.exp > Report rekonsiliasi (PDF)	Report rekonsiliasi (PDF)	6	belum
+menu	reg.exp > Block model as-mined (.mdl)	Block model as-mined (.mdl)	6	belum
+menu	reg.exp > Sub-blok as-mined semua flitch (CSV)	Sub-blok as-mined semua flitch (CSV)	6	belum
+menu	reg.exp > Kirim register ke Excel…	Kirim register ke Excel…	6	belum
+node	reg.prd	Laporan periode (mingguan / bulanan)	6	belum
+menu	reg.prd > Buka laporan periode…	Buka laporan periode…	6	belum
+menu	reg.prd > Minggu ini	Minggu ini	6	belum
+menu	reg.prd > Minggu lalu	Minggu lalu	6	belum
+menu	reg.prd > Bulan ini	Bulan ini	6	belum
+menu	reg.prd > Bulan lalu	Bulan lalu	6	belum
+menu	reg.prd > Hitung flitch yang belum dihitung (#)	Hitung flitch yang belum dihitung (#)	6	belum
+menu	reg.prd > ↓ Export CSV	↓ Export CSV	6	belum
+node	sv	Solid Vein Aktual (trial)	8	belum
+menu	sv > Tambah periode…	Tambah periode…	8	belum
+menu	sv > Bangun solid periode aktif	Bangun solid periode aktif	8	belum
+menu	sv > + Tambah periode…	+ Tambah periode…	8	belum
+panel	SV	SV	8	belum
+node	sv.+	+ + Tambah periode…	8	belum
+node	set	Pengaturan tampilan	2	belum
+node	set.o	Overlay	3	belum
+node	set.v	Tampilan & performa	2	belum
+panel	View	View	2	belum
+perintah	dmMenu	Demo	9	belum
+perintah	dmStart	▶ Tur lengkap	9	belum
+perintah	dmStartRec	● Tur lengkap + rekam video	9	belum
+perintah	SA.pjMenu	Proyek ▾	1	belum
+perintah	SA.saveNow	💾 Simpan sekarang	1	belum
+perintah	SA.downloadProj	⇩ Simpan salinan proyek (.dh#d)…	1	belum
+perintah	SA.reopen	⇧ Import / ganti data	1	belum
+perintah	setCam	Tampak atas	2	belum
+perintah	viewSection	Kamera tegak lurus bidang sayatan	2	belum
+perintah	stepPos	▼ Mundur	2	belum
+perintah	lyrToggle	Layer: tampil / sembunyikan semua elemen #D & Sayatan #D	2	belum
+perintah	savePNG	Simpan gambar PNG	2	belum
+perintah	gsToggle	[tombolnya disembunyikan di HTML 0.24.125] Geostatistik	luar	belum
+perintah	uiTab	Data	9	belum
+perintah	uiSide	Sembunyikan / tampilkan panel	9	belum
+perintah	autoQ	[tombolnya disembunyikan di HTML 0.24.125] Auto kuartil	luar	belum
+perintah	trajMode	[tombolnya disembunyikan di HTML 0.24.125] Grade	luar	belum
+perintah	geoReset	[tombolnya disembunyikan di HTML 0.24.125] Reset warna	luar	belum
+perintah	drawOpen	Gambar garis sayatan	2	belum
+perintah	lineFlip	Tukar P# dan P# (arah dip berbalik)	2	belum
+perintah	setDip	#°	2	belum
+perintah	plTool	[tombolnya disembunyikan di HTML 0.24.125] Titik	luar	belum
+perintah	plImport	[tombolnya disembunyikan di HTML 0.24.125] Impor CSV	luar	belum
+perintah	plApplyAll	[tombolnya disembunyikan di HTML 0.24.125] Terapkan Azimuth, Dip, Depth dan elevasi di atas ke semua titik	luar	belum
+perintah	plRenum	[tombolnya disembunyikan di HTML 0.24.125] Nomori ulang	luar	belum
+perintah	plClear	[tombolnya disembunyikan di HTML 0.24.125] Hapus semua	luar	belum
+perintah	plExport	[tombolnya disembunyikan di HTML 0.24.125] ⇩ Export CSV plan bor	luar	belum
+perintah	dgStart	✎ Mulai	4	belum
+perintah	dgFinish	Selesai sebagai string terbuka (Enter)	4	belum
+perintah	dgUndo	Backspace	4	belum
+perintah	dgCancel	Esc	4	belum
+perintah	mdDel	Hapus	3	belum
+perintah	bxDlg	⇧ Import BM	2	belum
+perintah	bxClear	Hapus block model	2	belum
+perintah	bxClsDel	Hapus kelas	2	belum
+perintah	bxClsAdd	+ Kelas	2	belum
+perintah	bxClsQ	Kuantil	2	belum
+perintah	bxClsCut	Pakai cut-off	2	belum
+perintah	bsOpen	📊 Ringkasan seluruh model per RL…	7	belum
+perintah	lyApply	Terapkan flitch	4	belum
+perintah	lyAuditCsv	Daftar setiap blok per poligon dengan perhitungan kedua metode	5	belum
+perintah	elAll	Semua	4	belum
+perintah	elUnitDlg	Ubah satuan elemen (g/t, %, ppm)	4	belum
+perintah	dbRDel	Hapus kelas	4	belum
+perintah	dbRAdd	+ Kelas	4	belum
+perintah	dbStdSave	Simpan tabel kelas & warna material ini sebagai standar komputer ini (	4	belum
+perintah	dbStdUse	Belum ada standar tersimpan	4	belum
+perintah	SWN.imporSitusUI	Pilih berkas .ssi dari Surpac (mis. styles situs atau .ssi sebuah stri	5	belum
+perintah	lyDestDel	Hapus aturan	4	belum
+perintah	lyDestAdd	+ Aturan tujuan	4	belum
+perintah	dbAuto	▦ Buat dig block otomatis	4	belum
+perintah	afAdd	+ Aturan flag	4	belum
+perintah	dbInner	Perbarui garis ganda	4	belum
+perintah	dbPanel	Perbarui garis ganda	4	belum
+perintah	dbDig	✎ Mulai	4	belum
+perintah	dgQtImport	Baca string dig block yang dibuat penampil #D Qt (gcex_dig_qt.json di	4	belum
+perintah	dbExport	Surpac STR binary: StringId, Y, X, Z (format sama dengan contoh)	5	belum
+perintah	lyU	Kembalikan semua nama ke templat	4	belum
+perintah	lyPanel	Kembalikan semua nama ke templat	5	belum
+perintah	LX.noteAdd	+ Catatan	5	belum
+perintah	LX.posReset	Kembalikan semua posisi	5	belum
+perintah	lyPreview	👁 Pratinjau	5	belum
+perintah	lyPdfGo	⇩ PDF	5	belum
+perintah	lyCsv	⇩ Ringkasan tonase (CSV)	5	belum
+perintah	amApplyDef	Terapkan pit, tanggal & shift default ke semua poligon flitch aktif	6	belum
+perintah	amClsDel	Hapus kelas	6	belum
+perintah	amClsAdd	+ Kelas	6	belum
+perintah	amDstDel	×	6	belum
+perintah	amDstAdd	+ Aturan tujuan	6	belum
+perintah	AMN.pakaiKelas	Samakan batas kelas As-Mined dengan aturan kelas di block model	6	belum
+perintah	amUpSet	File baru menggantikan seluruh data jenis itu	6	belum
+perintah	amApply	Terapkan flitch (buka Sayatan #D)	6	belum
+perintah	amDig	✎ Digit poligon as-mined	6	belum
+perintah	amBndFromDig	Salin string tertutup dari menu Digitasi / dig block di flitch ini	6	belum
+perintah	amLyPreview	👁 Pratinjau layout	6	belum
+perintah	amLyPdf	⇩ Layout PDF	6	belum
+perintah	amAuditCsv	🔍 Audit blok per poligon as-mined (CSV)	6	belum
+perintah	amStr	⇩ String poligon (.str)	6	belum
+perintah	amDxf	Layer = String ID, warna = warna String ID	6	belum
+perintah	amPdf	⇩ Report rekonsiliasi	6	belum
+perintah	amCsv	⇩ Rekon CSV	6	belum
+perintah	amCells	⇩ Sub-blok CSV	6	belum
+perintah	amMdl	Butuh block model resmi dari file .mdl dan hasil hitung	6	belum
+perintah	TP.gabung	▲ Gabungkan topografi × desain pit	7	belum
+perintah	KIN.salin	Salin laporan kinerja	2	belum
+perintah	drawFit	Fit	2	belum
+perintah	drawClose	Batal	2	belum
+perintah	uiStats	Ringkasan ▾	9	belum
+perintah	TP.legSet	Kecilkan	7	belum
+perintah	gsRun	[tombolnya disembunyikan di HTML 0.24.125] ↻ Hitung	luar	belum
+perintah	gsTab	[tombolnya disembunyikan di HTML 0.24.125] Statistik	luar	belum
+perintah	gsCsvComp	[tombolnya disembunyikan di HTML 0.24.125] Unduh komposit (CSV)	luar	belum
+perintah	gsCsvVar	[tombolnya disembunyikan di HTML 0.24.125] Unduh variogram (CSV)	luar	belum
+perintah	gsFitAuto	[tombolnya disembunyikan di HTML 0.24.125] Auto-fit ulang	luar	belum
+perintah	gsCopy	[tombolnya disembunyikan di HTML 0.24.125] Salin teks	luar	belum
+perintah	gsTxt	[tombolnya disembunyikan di HTML 0.24.125] Unduh .txt	luar	belum
+perintah	gsSave	[tombolnya disembunyikan di HTML 0.24.125] + Simpan ke Perbandingan	luar	belum
+perintah	okRun	[tombolnya disembunyikan di HTML 0.24.125] Jalankan estimasi OK	luar	belum
+perintah	bmCsv	[tombolnya disembunyikan di HTML 0.24.125] Unduh block model (CSV)	luar	belum
+perintah	knaRun	[tombolnya disembunyikan di HTML 0.24.125] Jalankan KNA	luar	belum
+perintah	gsCsvCmp	[tombolnya disembunyikan di HTML 0.24.125] Unduh CSV	luar	belum
+perintah	gsDraw	[tombolnya disembunyikan di HTML 0.24.125] Kosongkan	luar	belum
+perintah	FP.pick	📁 Buka / pilih folder proyek	1	belum
+perintah	SA.slotClear	Hapus	3	belum
+perintah	SA.spRender	Hapus	3	belum
+perintah	SA.spDel	Hapus	3	belum
+perintah	SA.go	Buka block model →	2	belum
+perintah	dmPrev	Sebelumnya	9	belum
+perintah	dmToggle		9	belum
+perintah	dmNext	Berikutnya	9	belum
+perintah	dmStop	■ Stop	9	belum
+perintah	toggle2D	Lihat sayatan yang aktif sebagai penampang #D	2	belum
+perintah	amRun	⚙ Hitung flitch RL #–#	6	belum
+perintah	amClearRes	Buang sub-blok hasil hitung flitch aktif dari Sayatan #D / #D; poligon	6	belum
+perintah	am3RunAll	Jalankan as-mined untuk setiap flitch yang punya poligon	6	belum
+perintah	am3Toggle	◫ Lihat #D hasil kerja	6	belum
+perintah	AMN.zoom	Dekatkan tampilan ke poligon as-mined flitch aktif (#D: kamera; plan #	6	belum
+perintah	amRegCopy	Salin kolom input A–H (tanpa header) untuk ditempel ke sheet register	6	belum
+perintah	amRegCsv	⇩ Register CSV	6	belum
+node	fl.list	Semua flitch (#)	4	belum
+node	fl.<rl>	fl.<rl>	4	belum
+menu	fl.<rl> > Buka flitch ini (Sayatan #D)	Buka flitch ini (Sayatan #D)	4	belum
+menu	fl.<rl> > Buka daftar poligon as-mined flitch ini	Buka daftar poligon as-mined flitch ini	6	belum
+menu	fl.<rl> > Hapus semua dig block di flitch ini…	Hapus semua dig block di flitch ini…	4	belum
+menu	fl.<rl> > Hapus semua poligon as-mined di flitch ini…	Hapus semua poligon as-mined di flitch ini…	6	belum
+menu	fl.<rl> > Jadikan flitch aktif & buka Sayatan #D	Jadikan flitch aktif & buka Sayatan #D	4	belum
+menu	fl.<rl> > Lihat running grade & tonase flitch ini	Lihat running grade & tonase flitch ini	4	belum
+panel	BM / Dig block	BM / Dig block	4	belum
+node	fl.<rl>.db	fl.<rl>.db	4	belum
+node	fl.<rl>.db.<id>	fl.<rl>.db.<id>	4	belum
+menu	fl.<rl>.db.<id> > Buka flitch & sorot	Buka flitch & sorot	4	belum
+menu	fl.<rl>.db.<id> > Edit bentuk…	Edit bentuk…	4	belum
+menu	fl.<rl>.db.<id> > Pindahkan ke As-Mined (jadikan poligon as-mined)…	Pindahkan ke As-Mined (jadikan poligon as-mined)…	4	belum
+node	fl.<rl>.am	fl.<rl>.am	6	belum
+node	fl.<rl>.am.<id>	fl.<rl>.am.<id>	6	belum
+menu	fl.<rl>.am.<id> > Buka di Register poligon as-mined	Buka di Register poligon as-mined	6	belum
+menu	fl.<rl>.am.<id> > Edit bentuk…	Edit bentuk…	6	belum
+menu	fl.<rl>.am.<id> > Hapus poligon as-mined…	Hapus poligon as-mined…	6	belum
+node	dig.fl	Per flitch (#)	4	belum
+node	dig.fl.<id>	dig.fl.<id>	4	belum
+menu	dig.fl.<id> > Edit bentuk…	Edit bentuk…	4	belum
+menu	dig.fl.<id> > Pindahkan ke As-Mined (jadikan poligon as-mined)…	Pindahkan ke As-Mined (jadikan poligon as-mined)…	4	belum
+menu	dig.fl.<id> > Hapus dig block…	Hapus dig block…	4	belum
+node	rep.fl	Per flitch (#)	5	belum
+node	rep.fl.<id>	rep.fl.<id>	5	belum
+node	rep.all	Rekap semua flitch (CSV)	5	belum
+node	am.fl	Per flitch (#)	6	belum
+node	am.fl.<id>	am.fl.<id>	6	belum
+menu	am.fl.<id> > Hapus semua poligon as-mined di flitch ini…	Hapus semua poligon as-mined di flitch ini…	6	belum
+menu	am.fl.<id> > Buka di Register poligon as-mined	Buka di Register poligon as-mined	6	belum
+menu	am.fl.<id> > Edit bentuk…	Edit bentuk…	6	belum
+menu	am.fl.<id> > Hapus poligon as-mined…	Hapus poligon as-mined…	6	belum
+node	reg.fl	Per flitch (#)	6	belum
+node	reg.fl.<rl>	reg.fl.<rl>	6	belum
+perintah	dgGo	Buka bidang string ini di Sayatan #D	4	belum
+perintah	dgEditShape	Edit bentuk: tarik titik, tarik titik tengah = tambah, Shift+klik = ha	4	belum
+perintah	dgDel	Hapus	4	belum
+perintah	lyFlOff	matikan	4	belum
+perintah	amEdShape	Edit bentuk poligon (geser / sisip / hapus titik)	6	belum
+perintah	amBndDel	Hapus poligon	6	belum
+perintah	amPOpen	VeinA_Simulasi_#_?_#DS_LG_?	6	belum
+modul	am2.js	AS-MINED v2: REGISTER POLIGON (selaras dig block & register Excel)	6	belum
+modul	am3d.js	GC-Ex Block Model 0.14: 3D hasil kerja & model as-mined gabungan (puzzle)	6	belum
+modul	am_aman.js	AS-MINED: digitasi aman & hapus poligon dari Project Tree (BM 0.24.116, pemilik 27-11-2026)	6	belum
+modul	amedit.js	GC-Ex Block Model 0.14: poligon as-mined bisa diedit langsung	6	belum
+modul	amfloor.js	AS-MINED: elevasi pick-up / boundary yang tidak rata & tidak tepat di RL flitch	6	belum
+modul	amkunci.js	GC-Ex Block Model 0.24.58: As-Mined — KUNCI TANGGAL-SHIFT, REPORT PER TANGGAL, TAMPALAN	6	belum
+modul	amnyata.js	AS-MINED: penyesuaian sesudah diuji dengan data nyata (GC-Ex Block Model 0.24.54)	6	belum
+modul	amroof.js	AS-MINED: ATAP (ROOF) dari pick-up survey	6	belum
+modul	amups.js	GC-Ex Block Model 0.14: sampel as-mined (channel & bor) — Ganti / Upsert / Append	6	belum
+modul	bahasa.js	bahasa.js — pemilih bahasa antarmuka GC-Ex (Block Model + Drillhole), tahap 1: menu, tombol, judul panel, labe	9	belum
+modul	bahasa_kamus.js	DIBUAT OTOMATIS oleh tools/bahasa/buat_kamus.py dari web-src/bahasa/kamus.tsv - jangan diedit langsung.	9	belum
+modul	bigline.js	GC-Ex: pembaca garis berukuran jumbo (topografi / desain pit .str, .dxf, .csv/.xyz)	3	belum
+modul	bm2dimg.js	GC-Ex Block Model 0.14: blok BM di Penampang 2D sebagai SATU gambar raster	2	belum
+modul	bmrot.js	bmrot.js — block model terotasi (rotasi bearing / sumbu Z), BM 0.24.112.	2	belum
+modul	brand.css	GC-Ex 0.19: identitas visual bersama (selaras DB-Ex)	9	belum
+modul	brand.js	GC-Ex 0.19: identitas visual bersama + nama project site	1	belum
+modul	delaunator.min.js	delaunator.min.js	2	belum
+modul	demodata.js	DATA LATIHAN BAWAAN UNTUK TOMBOL DEMO	9	belum
+modul	demohalus.js	GC-Ex (BM 0.24.104 / DH 0.24.107): DEMO SEHALUS VIDEO TANGKAPAN LAYAR	9	belum
+modul	demox.js	TOMBOL DEMO: URUTAN TUTORIAL, TEKS PENDEK, TEMPO LEBIH CEPAT	9	belum
+modul	desk_dense.css	GC-Ex: jarak rapat (padding / margin) — dipakai GC-Ex Block Model & GC-Ex Drillhole	9	belum
+modul	desk_skin.css	GC-Ex: kulit desktop (dipakai GC-Ex Block Model & GC-Ex Drillhole)	9	belum
+modul	desk_text.js	GC-Ex Desktop: teks antarmuka tanpa istilah "browser"	9	belum
+modul	digman.js	GC-Ex Block Model 0.14: digitasi manual dig block setara otomatis	4	belum
+modul	digqt.js	digqt.js -- membaca string dig block yang dibuat PENAMPIL 3D Qt (`gcex_dig_qt.json`).	4	belum
+modul	flrev_bm.js	GC-Ex Block Model 0.20: ADDITIONAL FLAGGING + REVIEW FLITCH PER FLITCH	4	belum
+modul	fp2.js	FOLDER PROYEK v2: folder per proyek, bilah peringatan, perangkat sama, cek izin, retry, konflik, peringatan tu	1	belum
+modul	gcops_bm.js	ALAT HARIAN GRADE CONTROL — GC-Ex Block Model	5	belum
+modul	geotiff.js	geotiff.js 2.1.3 (MIT, https://github.com/geotiffjs/geotiff.js) -- pembaca GeoTIFF untuk ortofoto Ore Works (o	3	belum
+modul	glskip.js	3D: jangan kirim ulang lapisan yang tidak berubah (Drillhole 0.24.42; Block Model 0.24.47 — berkas bersama web	2	belum
+modul	guide.js	GC-Ex: panduan langkah (GC-Ex Block Model & GC-Ex Drillhole)	9	belum
+modul	hires.js	GC-Ex — TOPOGRAFI & ORTHOFOTO RESOLUSI SANGAT TINGGI TANPA KORBAN PERFORMA (0.24 / 0.14)	3	belum
+modul	inner_z.js	String ganda / flagging sejajar dengan string induknya (BM 0.24.116, pemilik 27-11-2026)	4	belum
+modul	keluarga_bm.css	GC-Ex Block Model 0.24.108: palet "Keluarga GC-Ex" (disetujui pemilik 17 Nov 2026)	9	belum
+modul	kinerja.js	Kinerja: diagnosa GPU + catatan jeda nyata di mesin pemakai (Block Model 0.24.47 / Drillhole 0.24.54)	2	belum
+modul	layx_bm.js	BM 0.24.87: pengayaan lembar Layout & Plot PDF (layx_bm.js)	5	belum
+modul	manifold.js	manifold-3d 3.5.4 (Apache License 2.0, https://github.com/elalish/manifold) -- boolean mesh untuk menyatukan s	8	belum
+modul	mdlattr.js	Pembaca DAFTAR ATRIBUT block model Surpac .mdl (Version 4.0) — dipakai GC-Ex Block Model & Drillhole	2	belum
+modul	mdlbig.js	GC-Ex Desktop: prompt(), alert(), confirm(), drag-drop	2	belum
+modul	mdlsum.js	ringkasan SELURUH block model per RL (dihitung backend dari cache, model besar)	7	belum
+modul	mfbool.js	BOOLEAN MESH (MFB) -- dipakai GC-Ex Drill Hole & GC-Ex Block Model	8	belum
+modul	mode_kerja.js	mode_kerja.js — pindah mode Dig Block <-> As-Mined & tombol "Nol & simpan" (GC-Ex Block Model).	6	belum
+modul	multiel.js	MULTI-ELEMEN: elemen laporan yang bisa dicentang (Au, Ag, Cu, Pb, Zn, SxS, ...)	4	sebagian
+modul	ortho2d_bm.js	ORTHOFOTO RESOLUSI TINGGI DI PENAMPANG 2D & FLITCH (GC-Ex Block Model)	3	belum
+modul	palet.js	GC-Ex Block Model 0.24.109 / Drillhole 0.24.111: GANTI PALET WARNA (10 palet)	2	belum
+modul	period_bm.js	LAPORAN PERIODE (MINGGUAN / BULANAN) — GC-Ex Block Model	6	belum
+modul	plotly.js	[pustaka grafik peramban, diganti egui/wgpu] ! For license information please see plotly.min.js.LICENSE.txt	luar	belum
+modul	popout.js	GC-Ex (Block Model 0.24.60+ / Drillhole 0.24.63+): BAGIAN PANEL → JENDELA POP-UP	9	belum
+modul	prj.js	FILE PROYEK .prj (satu file untuk dikirim ke rekan) — GC-Ex Block Model & GC-Ex Drillhole	1	belum
+modul	projdb.js	GC-Ex 0.20.3: DATABASE PROYEK (SQLite) di folder proyek	1	belum
+modul	ptree.js	GC-Ex: PROJECT TREE (dipakai GC-Ex Block Model & GC-Ex Drillhole)	9	belum
+modul	ptree_bm.js	GC-Ex Block Model: isi PROJECT TREE (urut langkah kerja grade control)	9	belum
+modul	rata_panel.js	Perataan panel PROPERTI yang adaptif (BM 0.24.116, pemilik 27-11-2026)	9	belum
+modul	rpbm.js	GC-Ex Block Model: REPORTING BLOCK MODEL (grade × tonase dengan constraint)	7	belum
+modul	rpmetode.js	REPORTING BM: BANDINGKAN METODE TONASE (Surpac vs presisi GC-Ex)	7	belum
+modul	rppit.js	REPORTING: BEBERAPA DESAIN PIT & PROGRES TOPO-KE-TOPO	7	belum
+modul	rpsfrac.js	REPORTING BM: PROPORSI VOLUME BLOK TERHADAP PERMUKAAN (cara GC-Ex)	7	belum
+modul	rpsub.js	Blok INDUK octree dipecah ke sub-blok minimum (Reporting BM & ringkasan per RL)	7	belum
+modul	sambung.js	sambung.js — "Sambungkan file": file sumber proyek yang pindah / hilang (BM 0.24.114, DH 0.24.116).	1	belum
+modul	sec_bm.js	GC-Ex Block Model 0.14: UI sayatan SAMA dengan GC-Ex Drillhole	2	belum
+modul	sgfix.js	SG terpusat, metode tonase "Seperti Surpac", audit blok per poligon	4	belum
+modul	shell_bm.js	GC-Ex Block Model 0.24.78: shell ala Ore Works (tahap 1 + 2)	9	belum
+modul	skala.js	GC-Ex (Block Model 0.24.91 / Drillhole 0.24.100): SKALA DI SETIAP JENDELA 2D & 3D	2	belum
+modul	skin_bm.js	GC-Ex Block Model 0.24.74 — TEMA "RASA SOFTWARE" TAHAP 1: PROJECT TREE & PANEL PROPERTI	9	belum
+modul	skin_bm_solid.css	GC-Ex Block Model: tampilan PADAT (tanpa transparansi / gradasi pudar)	9	belum
+modul	strwarna_bm.js	GC-Ex Block Model 0.24.94: SATU NOMOR STRING = SATU WARNA (STR & DXF)	5	belum
+modul	svbool_bm.js	SOLID VEIN AKTUAL: SATUKAN PULAU (boolean union) -- GC-Ex Block Model 0.24.71	8	belum
+modul	svein_bm.js	SOLID VEIN AKTUAL (trial) — GC-Ex Block Model	8	belum
+modul	svrek_bm.js	SOLID VEIN AKTUAL: REKONSILIASI DENGAN WIREFRAME MODEL -- GC-Ex Block Model 0.24.71	8	belum
+modul	theme_earthy.css	GC-Ex Block Model: tema EARTHY (membumi & redup) + tipografi UI sistem	9	belum
+modul	theme_ui.js	GC-Ex: tipografi grafik seragam (font UI sistem)	2	belum
+modul	tinhr.js	GC-Ex — PERMUKAAN TOPOGRAFI & DESAIN PIT RESOLUSI PENUH (TIN) — Block Model & Drill Hole (0.24.50 / 0.24.57)	3	belum
+modul	tinz.js	GC-Ex — INTERPOLASI Z DARI TITIK DENGAN TRIANGULASI (TIN), cara Surpac DTM — Block Model 0.24.59	3	belum
+modul	topopit_bm.js	GC-Ex Block Model 0.24.73 — TOPO × PIT, BATAS PERMUKAAN BLOK, BUKA ATAP, LEGENDA	7	belum
+modul	tutup.js	GC-Ex (BM 0.24.103 / DH 0.24.106): KOTAK MELAYANG BISA DITUTUP + TEKS PENJELAS DIRINGKAS	9	belum
+modul	ui19.js	GC-Ex 0.19: perbaikan UI bersama (Block Model & Drillhole Ultimate)	9	belum
+modul	ui_layer.js	UI SERAGAM GC-Ex (diselaraskan dengan GC-Ex Drillhole Ultimate)	9	belum
+modul	ukur.js	GC-Ex (Block Model 0.24.99 / Drillhole 0.24.102): UKUR JARAK DI 3D & PENAMPANG / PETA 2D	2	belum
+modul	wm.js	Watermark hak cipta (kedua aplikasi)	1	belum
+bagian	BLOCK MODEL	BLOCK MODEL (menu Block Model)	2	belum
+bagian	LAYOUT & PLOT PDF	LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
+bagian	komposit flitch	komposit flitch: kadar tiap kolom XY = rata-rata tertimbang tebal x SG dari semua blok di dalam flitch	4	belum
+bagian	DIG BLOCK per FLITCH	DIG BLOCK per FLITCH (otomatis + digit manual + running grade & tonnage)	4	belum
+bagian	Demo GC-Ex Block Model	Demo GC-Ex Block Model (tur langkah demi langkah, 5 fps, rekam video)	9	belum
+bagian	Model AS-MINED	Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
+bagian	helpers	helpers (port dari modul VBA)	2	belum
+bagian	ZIP / XLSX	ZIP / XLSX	1	belum
+bagian	database	database: deteksi peran tabel	2	belum
+bagian	susun data viewer	susun data viewer (sama dengan modul VBA)	2	belum
+bagian	data spasial	data spasial	3	belum
+bagian	model vein / solid & titik survey	model vein / solid & titik survey	3	belum
+bagian	block model CSV	block model CSV	2	belum
+bagian	Plotly	[pustaka grafik peramban, diganti egui/wgpu] Plotly	luar	belum
+bagian	jalankan viewer	jalankan viewer	2	belum
+bagian	Data Spasial langsung dari menu ⋯ Project Tree	Data Spasial langsung dari menu ⋯ Project Tree (Block Model 0.24.44, permintaan pemilik 8 Nov 2026)	3	belum
+bagian	init	init	2	belum
+bagian	Surpac block model .mdl	Surpac block model .mdl (Version 4.0, biner big-endian, octree)	2	belum
+bagian	permukaan grid dari string	permukaan grid dari string (topografi / desain pit)	3	belum
+bagian	panel pilihan import .mdl	panel pilihan import .mdl (dipakai popup awal & dialog Block Model)	2	belum
+bagian	FOLDER PROYEK	FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
+ekspor	gcex_base.html : bmCsv	[tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari bmCsv	luar	belum
+ekspor	gcex_base.html : gsTxt	[tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsTxt	luar	belum
+ekspor	gcex_base.html : gsCsvComp	[tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsCsvComp	luar	belum
+ekspor	gcex_base.html : gsCsvVar	[tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsCsvVar	luar	belum
+ekspor	gcex_base.html : gsCsvCmp	[tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsCsvCmp	luar	belum
+ekspor	gcex_base.html : dgExport	jendela simpan dari dgExport	5	belum
+ekspor	gcex_base.html : lyPdfGo	jendela simpan dari lyPdfGo	5	belum
+ekspor	gcex_base.html : lyCsv	jendela simpan dari lyCsv	5	belum
+ekspor	gcex_base.html : dbExport	jendela simpan dari dbExport	5	belum
+ekspor	gcex_base.html : rec.onstop	jendela simpan dari rec.onstop	9	belum
+ekspor	gcex_base.html : amCsv	jendela simpan dari amCsv	6	belum
+ekspor	gcex_base.html : amCells	jendela simpan dari amCells	6	belum
+ekspor	gcex_base.html : SA.downloadProj	jendela simpan dari SA.downloadProj	1	belum
+ekspor	am2.js : amLyPdf	jendela simpan dari amLyPdf	6	belum
+ekspor	am2.js : amRegCsv	jendela simpan dari amRegCsv	6	belum
+ekspor	am2.js : amStr	jendela simpan dari amStr	6	belum
+ekspor	am2.js : amAuditCsv	jendela simpan dari amAuditCsv	6	belum
+ekspor	amkunci.js : AMK.csv	jendela simpan dari AMK.csv	6	belum
+ekspor	gcops_bm.js : row	jendela simpan dari row	5	belum
+ekspor	mdlsum.js : bsCsv	jendela simpan dari bsCsv	7	belum
+ekspor	multiel.js : lyCsv	jendela simpan dari lyCsv	5	belum
+ekspor	period_bm.js : row	jendela simpan dari row	6	belum
+ekspor	prj.js : saveBlob	jendela simpan dari saveBlob	1	belum
+ekspor	prj.js : SA.prjExtract	jendela simpan dari SA.prjExtract	1	belum
+ekspor	rpbm.js : rpCsv	jendela simpan dari rpCsv	7	belum
+ekspor	rpmetode.js : tulis	jendela simpan dari tulis	7	belum
+ekspor	rppit.js : RPX.csv	jendela simpan dari RPX.csv	7	belum
+ekspor	sgfix.js : lyAuditCsv	jendela simpan dari lyAuditCsv	5	belum
+ekspor	strwarna_bm.js : amL	jendela simpan dari amL	5	belum
+ekspor	strwarna_bm.js : amDxf	jendela simpan dari amDxf	6	belum
+ekspor	strwarna_bm.js : denganSsi	jendela simpan dari denganSsi	5	belum
+ekspor	svein_bm.js : SV.expDtm	jendela simpan dari SV.expDtm	8	belum
+ekspor	svein_bm.js : SV.expDxf	jendela simpan dari SV.expDxf	8	belum
+ekspor	svein_bm.js : SV.expCsv	jendela simpan dari SV.expCsv	8	belum
+ekspor	svein_bm.js : SV.repCsv	jendela simpan dari SV.repCsv	8	belum
+ekspor	svrek_bm.js : SVK.ekspor	jendela simpan dari SVK.ekspor	8	belum
+ekspor	svrek_bm.js : SVK.csv	jendela simpan dari SVK.csv	8	belum
+rute	/excel/register-write	/excel/register-write	6	belum
+rute	/mdl/benches	/mdl/benches	2	belum
+rute	/mdl/cache	/mdl/cache	2	belum
+rute	/mdl/cache/root	/mdl/cache/root	2	belum
+rute	/mdl/cancel	/mdl/cancel	2	belum
+rute	/mdl/open	/mdl/open	2	belum
+rute	/mdl/stat	/mdl/stat	2	belum
+rute	/mdl/subset	/mdl/subset	2	belum
+rute	/proj/db/info	/proj/db/info	1	belum
+rute	/proj/db/load	/proj/db/load	1	belum
+rute	/proj/db/sync	/proj/db/sync	1	belum
