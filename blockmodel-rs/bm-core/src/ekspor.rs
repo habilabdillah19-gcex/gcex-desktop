@@ -52,13 +52,15 @@ fn f3(v: f64) -> String {
 }
 
 /// `dxfLengkap`: DXF R12 utuh. Tiap string = POLYLINE di layer bernama nomornya, berwarna ACI terdekat.
-fn dxf(l: &[&Garis], off: P2) -> Vec<u8> {
+/// `z_kepala` = elevasi string ikut ditulis di kepala POLYLINE (as-mined)
+pub(crate) fn dxf(l: &[&Garis], off: P2, z_kepala: bool) -> Vec<u8> {
     let mut e: Vec<String> = vec![];
     let (mut lapis, mut k) = (indexmap::IndexMap::<i64, i64>::new(), crate::spasial::KOTAK_KOSONG);
     for s in l {
         let (ly, w) = (s.no.to_string(), warna::aci(&s.warna));
         lapis.entry(s.no).or_insert(w);
-        e.extend(["0", "POLYLINE", "8", &ly, "62", &w.to_string(), "66", "1", "70", if s.tutup { "9" } else { "8" }, "10", "0.0", "20", "0.0", "30", "0.0"].map(String::from));
+        let z = s.titik.first().filter(|_| z_kepala).map_or("0.0".into(), |q| f3(q[2]));
+        e.extend(["0", "POLYLINE", "8", &ly, "62", &w.to_string(), "66", "1", "70", if s.tutup { "9" } else { "8" }, "10", "0.0", "20", "0.0", "30", &z].map(String::from));
         for q in &s.titik {
             let p = [q[0] + off[0], q[1] + off[1], q[2]].map(f3);
             crate::spasial::perluas(&mut k, std::array::from_fn(|i| js::number(&p[i])));
@@ -89,7 +91,7 @@ fn dxf(l: &[&Garis], off: P2) -> Vec<u8> {
     (o.join("\r\n") + "\r\n").into_bytes()
 }
 /// .ssi pasangan file .str
-fn ssi(s: &Setelan, l: &[&Garis], nama: &str) -> Option<Hasil> {
+pub(crate) fn ssi(s: &Setelan, l: &[&Garis], nama: &str) -> Option<Hasil> {
     let mut m = BTreeMap::new();
     for q in l.iter().filter(|q| q.no > 0) {
         m.entry(q.no).or_insert(q.warna.to_lowercase());
@@ -122,7 +124,7 @@ impl Bahan<'_> {
         }
         let n = nama_dig(self.zona, b);
         if x == Bentuk::Dxf {
-            return vec![(format!("{n}.dxf"), dxf(&l, self.off))];
+            return vec![(format!("{n}.dxf"), dxf(&l, self.off, false))];
         }
         let gaya = if x == Bentuk::StrTeks && self.s.ssi_ikut { n.as_str() } else { "styles" };
         let kepala = format!("{n},{},,SSI_STYLES:{gaya}.ssi\r\n0,           0.000,           0.000,           0.000,           0.000,           0.000,           0.000\r\n", waktu::surpac(ms));
@@ -167,7 +169,7 @@ impl Bahan<'_> {
         }
         let n = format!("String_{}", aman(self.zona));
         if x == Bentuk::Dxf {
-            return vec![(format!("{n}.dxf"), dxf(&l, self.off))];
+            return vec![(format!("{n}.dxf"), dxf(&l, self.off, false))];
         }
         let mut t = format!("{n},{},,SSI_STYLES:{}.ssi\r\n0, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000\r\n", waktu::surpac(ms), if self.s.ssi_ikut { &n } else { "styles" });
         for s in &l {

@@ -139,7 +139,9 @@ impl Urung {
     fn pasang(self, l: &mut Vec<Garis>) {
         let utuh: BTreeSet<&str> = self.ganti.iter().filter(|g| l.contains(g)).map(|g| g.id.as_str()).collect();
         l.retain(|g| !utuh.contains(g.id.as_str()) && g.induk.as_ref().is_none_or(|p| !utuh.contains(p.as_str())));
-        for (i, g) in self.hapus {
+        // garis ganda yang sudah dibuat ulang sesudah penghapusan tidak dikembalikan lagi
+        let berganda: BTreeSet<String> = l.iter().filter_map(|g| g.induk.clone()).collect();
+        for (i, g) in self.hapus.into_iter().filter(|(_, g)| g.induk.as_ref().is_none_or(|p| !berganda.contains(p))) {
             l.insert(i.min(l.len()), g);
         }
     }

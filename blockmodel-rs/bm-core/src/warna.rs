@@ -242,7 +242,7 @@ pub fn aci(c: &str) -> i64 {
 }
 
 impl Setelan {
-    fn situs(&self) -> Option<Gaya> {
+    pub(crate) fn situs(&self) -> Option<Gaya> {
         match baca(&self.ssi.as_ref()?.1) {
             Some(Ssi::Gaya(g)) => Some(g),
             _ => None,
@@ -385,18 +385,17 @@ pub fn bentrok(l: &[Garis], pakai: &[usize]) -> BTreeMap<i64, IndexMap<String, u
     m.retain(|_, w| w.len() > 1);
     m
 }
-/// `SWN.perbaiki`: warna yang berbeda diberi nomor sendiri. Hasil = banyaknya string yang berubah nomor.
-pub fn perbaiki(s: &mut Setelan, l: &mut [Garis], pakai: &[usize]) -> usize {
-    let k = bentrok(l, pakai);
-    let (mut reg, g) = (s.daftar_nomor(), s.gaya());
-    let asal: Vec<(usize, i64, String)> = pakai.iter().map(|&i| (i, l[i].no, l[i].warna.trim().to_lowercase())).collect();
-    let mut dipakai: BTreeSet<i64> = asal.iter().map(|a| a.1).chain(reg.keys().copied()).collect();
+/// Inti `SWN.perbaiki`: `asal` = nomor dan warna (huruf kecil) tiap string; `k` = nomor yang bentrok. Hasil: nomor baru per
+/// string, dan nomor yang harus didaftarkan bersama warnanya.
+pub(crate) fn pisahkan(asal: &[(i64, String)], k: &BTreeMap<i64, IndexMap<String, usize>>, reg: &BTreeMap<i64, String>, g: &Gaya) -> (Vec<Option<i64>>, Vec<(i64, String)>) {
+    let mut reg = reg.clone();
+    let mut dipakai: BTreeSet<i64> = asal.iter().map(|a| a.0).chain(reg.keys().copied()).collect();
     let mut balik = std::collections::HashMap::<String, i64>::new();
     for (n, c) in &reg {
         balik.entry(c.clone()).or_insert(*n);
     }
-    let (mut baru, mut ubah) = (std::collections::HashMap::<String, i64>::new(), 0);
-    for (n, w) in &k {
+    let (mut baru, mut ganti, mut daftar) = (std::collections::HashMap::<String, i64>::new(), vec![None; asal.len()], vec![]);
+    for (n, w) in k {
         let mut cs: Vec<&String> = w.keys().collect();
         let tetap = match reg.get(n).filter(|c| cs.contains(c)) {
             Some(c) => c.clone(),
@@ -417,19 +416,28 @@ pub fn perbaiki(s: &mut Setelan, l: &mut [Garis], pakai: &[usize]) -> usize {
                 }),
             };
             if !reg.contains_key(&t) {
-                s.setel_nomor(t, c);
+                daftar.push((t, c.clone()));
                 reg.insert(t, c.clone());
             }
-            for (i, _, _) in asal.iter().filter(|a| a.1 == *n && a.2 == *c) {
-                if l[*i].flag_no.is_some() {
-                    continue;
-                }
-                l[*i].no = t;
-                let id = l[*i].id.clone();
-                l.iter_mut().filter(|q| q.induk.as_ref() == Some(&id) && q.flag_no.is_none() && q.flag_warna.is_none()).for_each(|q| q.no = t);
-                ubah += 1;
+            for (o, _) in ganti.iter_mut().zip(asal).filter(|(_, a)| a.0 == *n && a.1 == *c) {
+                *o = Some(t);
             }
         }
+    }
+    (ganti, daftar)
+}
+/// `SWN.perbaiki`: warna yang berbeda diberi nomor sendiri. Hasil = banyaknya string yang berubah nomor.
+pub fn perbaiki(s: &mut Setelan, l: &mut [Garis], pakai: &[usize]) -> usize {
+    let asal: Vec<(i64, String)> = pakai.iter().map(|&i| (l[i].no, l[i].warna.trim().to_lowercase())).collect();
+    let (ganti, daftar) = pisahkan(&asal, &bentrok(l, pakai), &s.daftar_nomor(), &s.gaya());
+    daftar.iter().for_each(|(n, c)| s.setel_nomor(*n, c));
+    let mut ubah = 0;
+    for (&i, t) in pakai.iter().zip(ganti) {
+        let Some(t) = t.filter(|_| l[i].flag_no.is_none()) else { continue };
+        l[i].no = t;
+        let id = l[i].id.clone();
+        l.iter_mut().filter(|q| q.induk.as_ref() == Some(&id) && q.flag_no.is_none() && q.flag_warna.is_none()).for_each(|q| q.no = t);
+        ubah += 1;
     }
     ubah
 }

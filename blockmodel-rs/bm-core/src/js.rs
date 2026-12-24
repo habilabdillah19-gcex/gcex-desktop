@@ -116,6 +116,17 @@ pub fn ribuan(n: usize) -> String {
     }
     o
 }
+/// `toLocaleString('id-ID')` dengan `d` desimal; tak terdefinisi = "-"
+pub fn ribuan_id(v: f64, d: usize) -> String {
+    if !v.is_finite() {
+        return "-".into();
+    }
+    let t = to_fixed(v.abs(), d);
+    let (a, b) = t.split_once('.').unwrap_or((&t, ""));
+    let koma = if b.is_empty() { String::new() } else { format!(",{b}") };
+    let nol = t.chars().all(|c| "0.".contains(c));
+    format!("{}{}{koma}", if v < 0.0 && !nol { "-" } else { "" }, ribuan(a.parse().unwrap_or(0)))
+}
 /// `Number(s)`
 pub fn number(s: &str) -> f64 {
     let s = s.trim();
@@ -207,4 +218,18 @@ mod uji {
         assert!(number("1a").is_nan() && parse_float(".").is_nan() && parse_float("-").is_nan());
         assert_eq!((ribuan(1234567), ribuan(999)), ("1.234.567".into(), "999".into()));
     }
+}
+
+/// `localeCompare` untuk teks biasa (urutan ICU bawaan): tanda baca, angka, huruf; huruf kecil sebelum besar hanya bila selebihnya sama
+pub fn banding_lokal(a: &str, b: &str) -> std::cmp::Ordering {
+    const TANDA: &str = " _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$";
+    let utama = |c: char| -> u32 {
+        match TANDA.chars().position(|t| t == c) {
+            Some(i) => i as u32,
+            None if c.is_ascii_digit() => 100 + c as u32,
+            None if c.is_control() => 0,
+            None => 1000 + c.to_lowercase().next().unwrap_or(c) as u32,
+        }
+    };
+    a.chars().map(utama).cmp(b.chars().map(utama)).then_with(|| a.chars().map(char::is_uppercase).cmp(b.chars().map(char::is_uppercase)))
 }

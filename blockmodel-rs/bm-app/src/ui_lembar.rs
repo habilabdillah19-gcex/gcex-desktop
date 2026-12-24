@@ -16,11 +16,6 @@ use eframe::egui::{self, Color32, Pos2, Rect, Stroke, pos2, vec2};
 use std::sync::Arc;
 
 type Garis2 = Arc<[Vec<Vec<P2>>; 2]>;
-/// Halaman hasil susunan untuk keadaan `kunci`.
-struct Susunan {
-    kunci: Kunci,
-    lembar: Vec<Lembar>,
-}
 #[derive(Clone, PartialEq)]
 struct Kunci {
     model: (u64, u64),
@@ -34,8 +29,10 @@ pub struct Cetak {
     /// jendela pratinjau terbuka
     pub buka: bool,
     pub hal: usize,
-    susunan: Option<Arc<Susunan>>,
+    susunan: Option<Arc<Vec<Lembar>>>,
     jalan: bool,
+    /// keadaan yang terakhir disusun; bila gagal tidak dicoba lagi sampai isinya berubah
+    dicoba: Option<Kunci>,
     /// garis topografi dan pit relatif ke acuan project
     garis: Option<((u64, u64), Garis2)>,
     /// unsur yang sedang diseret dan geserannya, mm
@@ -49,10 +46,18 @@ impl Cetak {
         self.jalan = false;
     }
     pub fn lembar(&self) -> &[Lembar] {
-        self.susunan.as_ref().map_or(&[], |s| &s.lembar)
+        self.susunan.as_ref().map_or(&[], |s| s)
     }
 }
 
+fn ton_kadar(g: &Gabung) -> String {
+    crate::dig::ton_kadar(g.ton, g.kadar_ton())
+}
+/// Kunci node laporan: material → tujuan
+fn kunci_bahan(ket: &str, tujuan: &str) -> String {
+    let t = |t: &str| if t.is_empty() { "-".into() } else { t.to_string() };
+    format!("{} → {}", t(ket), t(tujuan))
+}
 fn warna32(c: [u8; 3]) -> Color32 {
     Color32::from_rgb(c[0], c[1], c[2])
 }
@@ -88,10 +93,10 @@ impl App {
                 .iter()
                 .map(|(b, l)| {
                     let (b, id) = (*b, format!("rep.fl.{}", kode(*b)));
-                    let g = kelompok(l, |q| r.l[q.i].ket.to_uppercase());
+                    let g = kelompok(l, |q| kunci_bahan(&r.l[q.i].ket, &q.tujuan));
                     let mut k: Vec<_> = g.iter().collect();
                     k.sort_by(|a, b| a.0.cmp(b.0));
-                    Simpul::baru(&id, nama_rl(b)).ket(self.ton_kadar(&Gabung::dari(l))).menu(vec![butir("Buka flitch ini (Penampang 2D)", move |a| a.buka_flitch(b))]).anak(k.into_iter().map(|(k, g)| Simpul::baru(format!("{id}.{k}"), k).ket(format!("{} DB · {}", g.n, self.ton_kadar(g)))).collect())
+                    Simpul::baru(&id, nama_rl(b)).ket(ton_kadar(&Gabung::dari(l))).menu(vec![butir("Buka flitch ini (Penampang 2D)", move |a| a.buka_flitch(b))]).anak(k.into_iter().map(|(k, g)| Simpul::baru(format!("{id}.{k}"), k).ket(format!("{} DB · {}", g.n, ton_kadar(g)))).collect())
                 })
                 .collect();
             anak.push(Simpul::baru("rep.fl", format!("Per flitch ({})", r.semua.len())).anak(kids));
@@ -105,10 +110,6 @@ impl App {
             Simpul::baru("out.str", "Export STR / DXF (Surpac)"),
             Simpul::tindakan("out.png", "Simpan gambar PNG…", |a| a.v.minta_png = true),
         ])
-    }
-    fn ton_kadar(&self, g: &Gabung) -> String {
-        let k = self.dig.rekap.as_ref().and_then(|r| r.utama.clone()).map_or(f64::NAN, |a| g.kadar(&a));
-        crate::dig::ton_kadar(g.ton, k)
     }
 
     // ---------- laporan ----------
@@ -140,11 +141,13 @@ impl App {
                 if ui.link(tema::tebal(nama_rl(*b))).clicked() {
                     self.pilih = format!("rep.fl.{}", kode(*b));
                 }
-                catatan(ui, format!("{} dig block · {}", l.len(), self.ton_kadar(&Gabung::dari(l))));
+                catatan(ui, format!("{} dig block · {}", l.len(), ton_kadar(&Gabung::dari(l))));
             }
-            let semua: Vec<&Butir> = r.semua.iter().flat_map(|x| &x.1).collect();
+            // string tertutup tanpa tanda flitch bisa muncul di dua flitch; jumlahnya sekali saja
+            let mut ada = std::collections::BTreeSet::new();
+            let semua: Vec<&Butir> = r.semua.iter().flat_map(|x| &x.1).filter(|q| ada.insert(q.i)).collect();
             ui.separator();
-            ui.label(tema::tebal(format!("Semua flitch: {} dig block · {}", semua.len(), self.ton_kadar(&Gabung::dari(semua.iter().copied())))));
+            ui.label(tema::tebal(format!("Semua flitch: {} dig block · {}", semua.len(), ton_kadar(&Gabung::dari(semua.iter().copied())))));
             return;
         }
         let b = dari("rep.fl.").unwrap_or(self.bangku());
@@ -159,7 +162,7 @@ impl App {
             catatan(ui, "Belum ada dig block di flitch ini.");
             return;
         };
-        let l: Vec<&Butir> = l.iter().filter(|q| bahan.as_ref().is_none_or(|b| r.l[q.i].ket.to_uppercase() == *b)).collect();
+        let l: Vec<&Butir> = l.iter().filter(|q| bahan.as_ref().is_none_or(|b| kunci_bahan(&r.l[q.i].ket, &q.tujuan) == *b)).collect();
         self.ui_tabel_dig(ui, &r, &l);
         self.ui_tabel_elemen(ui, &r, &l);
         ui.horizontal_wrapped(|ui| {
@@ -227,9 +230,9 @@ impl App {
         }
         let g = Gabung::dari(l.iter().copied());
         let c = Gabung::dari(l.iter().copied().filter(|q| cetak(self, q)));
-        ui.label(tema::tebal(format!("Total {} dig block · {} m² · {}", g.n, id(g.luas, 1), self.ton_kadar(&g))));
+        ui.label(tema::tebal(format!("Total {} dig block · {} m² · {}", g.n, id(g.luas, 1), ton_kadar(&g))));
         if c.n != g.n {
-            ui.label(format!("Dicentang {} dig block · {} m² · {}", c.n, id(c.luas, 1), self.ton_kadar(&c)));
+            ui.label(format!("Dicentang {} dig block · {} m² · {}", c.n, id(c.luas, 1), ton_kadar(&c)));
         }
         let mut n = std::collections::BTreeMap::<&str, Gabung>::new();
         for q in l {
@@ -238,7 +241,7 @@ impl App {
             }
         }
         for (f, g) in n {
-            catatan(ui, format!("⚑ {f}: {} dig block · {}", g.n, self.ton_kadar(&g)));
+            catatan(ui, format!("⚑ {f}: {} dig block · {}", g.n, ton_kadar(&g)));
         }
     }
     /// `elDbTbl`: kadar tiap elemen per material, per tujuan, total, dan metal
@@ -385,7 +388,7 @@ impl App {
             return;
         }
         let b = self.bangku();
-        let n = self.dengan_bahan(|h| h.string_dig(b).len()).unwrap_or(0);
+        let n = self.dig.rekap.as_ref().and_then(|r| r.semua.iter().find(|x| strdb::sama(x.0, b)).map(|x| bm_core::digblock::dicetak(&self.dig.s, &r.l, &x.1).len())).unwrap_or(0);
         catatan(ui, format!("Mencetak {n} dig block yang dicentang di Running grade & tonnage, {}.", nama_rl(b)));
         ui.horizontal(|ui| {
             if ui.add_enabled(n > 0, egui::Button::new("Pratinjau")).clicked() {
@@ -532,7 +535,7 @@ impl App {
         Kunci { model: self.v.kunci_model(), dig: self.dig.versi.max(self.dig.versi_tata), data: self.sp.versi_data, b: self.bangku() }
     }
     /// Pekerjaan menyusun halaman, bebas dari jendela.
-    fn susun_lembar(&mut self) -> Option<(impl FnOnce() -> (Susunan, Garis2) + Send + 'static, (u64, u64))> {
+    fn susun_lembar(&mut self) -> Option<(impl FnOnce() -> (Vec<Lembar>, Garis2) + Send + 'static, (u64, u64))> {
         let (m, z) = self.v.bahan()?;
         let kg = (self.nomor, self.sp.versi_data);
         let garis = self.cetak.garis.as_ref().filter(|g| g.0 == kg).map(|g| g.1.clone());
@@ -544,7 +547,7 @@ impl App {
                 let g = garis.unwrap_or_else(|| Arc::new(["topoData", "pitData"].map(|k| permukaan::garis(data.get(k)).into_iter().map(|p| p.into_iter().map(|q| [0, 1].map(|i| q[i] - off[i] + off[i])).collect()).collect())));
                 let e = BahanEkspor { m: &m, u: &u, s: &s, zix: z.as_ref().as_ref(), l: &l, off, zona: &zona };
                 let lembar = lembar::susun(&lembar::Bahan { e, t: &t, b: k.b, topo: &g[0], pit: &g[1], bor: &[], orto: orto.as_deref(), sumber: format!("BM {}", m.nama), jam: waktu::sekarang() });
-                (Susunan { kunci: k, lembar }, g)
+                (lembar, g)
             },
             kg,
         ))
@@ -556,22 +559,26 @@ impl App {
             return;
         }
         (self.cetak.buka, self.cetak.hal) = (true, 0);
+        if self.cetak.susunan.is_none() {
+            self.cetak.dicoba = None;
+        }
     }
     /// Selama pratinjau terbuka, halaman disusun ulang di latar setiap isinya berubah.
     pub fn perbarui_lembar(&mut self) {
-        if !self.cetak.buka || self.cetak.jalan || self.cetak.susunan.as_ref().is_some_and(|s| s.kunci == self.kunci_lembar()) {
+        if !self.cetak.buka || self.cetak.jalan || self.cetak.dicoba.as_ref() == Some(&self.kunci_lembar()) {
             return;
         }
         let Some((f, kg)) = self.susun_lembar() else { return };
         let nomor = self.nomor;
         self.cetak.jalan = true;
+        self.cetak.dicoba = Some(self.kunci_lembar());
         self.kerja.terpisah(move |_| {
             let (s, g) = f();
             Box::new(move |a: &mut App| {
                 if a.nomor == nomor {
                     let c = &mut a.cetak;
                     c.jalan = false;
-                    c.hal = c.hal.min(s.lembar.len().saturating_sub(1));
+                    c.hal = c.hal.min(s.len().saturating_sub(1));
                     c.garis = Some((kg, g));
                     c.susunan = Some(Arc::new(s));
                     c.tekstur = None;
@@ -584,7 +591,7 @@ impl App {
         let Some((f, _)) = self.susun_lembar() else { return self.kabar("Import block model dulu.", true) };
         let (zona, b) = (self.zona(), self.bangku());
         self.latar("Menyusun PDF…".into(), move || {
-            let l = f().0.lembar;
+            let l = f().0;
             let isi = (!l.is_empty()).then(|| (l.len(), lembar::pdf(&l, &zona)));
             Box::new(move |a: &mut App| match isi {
                 Some((n, isi)) => {
@@ -637,7 +644,7 @@ impl App {
                 }
             });
             let Some(s) = self.cetak.susunan.clone() else { return };
-            let Some(l) = s.lembar.get(self.cetak.hal) else {
+            let Some(l) = s.get(self.cetak.hal) else {
                 catatan(ui, "Belum ada dig block yang dicentang di flitch aktif.");
                 return;
             };

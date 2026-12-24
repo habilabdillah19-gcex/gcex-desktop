@@ -45,3 +45,12 @@ Permintaan: lanjutkan tahap 3 sampai selesai tanpa konfirmasi, catat selama peke
 - **Perlu keputusan Anda (ditiru dulu):**
   1. "Sumber data" di kop tidak pernah memuat nama berkas topografi / pit, padahal kodenya berniat begitu. Saran: tampilkan.
   2. Label dig block di PDF selalu bertuliskan "g/t", juga untuk elemen yang satuannya %. Saran: ikuti satuan elemennya.
+  3. Halaman ringkasan PDF A4 hanya memuat 49 dig block. Sisanya dan baris TOTAL hilang tanpa peringatan. Saran: sambung ke halaman berikutnya.
+  4. Kadar TOTAL di halaman peta dan halaman ringkasan bisa berbeda bila ada blok tanpa kadar. Saran: pakai ton berkadar di keduanya.
+  5. Rekap CSV semua flitch: material / tujuan yang memuat koma menggeser kolom, dan string tanpa tanda flitch bisa terhitung dua kali. Saran: perbaiki.
+  6. Legenda PDF menulis "≥" dan "≤" sebagai "-". Saran: tulis ">=" dan "<=".
+- Pemeriksa independen menemukan 12 masalah: lima milik HTML (butir 3–6 di atas), enam diperbaiki di native dan masing-masing punya uji yang
+  gagal di kode lama ("Urungkan hapus" menggandakan garis ganda; node laporan tanpa material kosong; jumlah dig block tercetak salah;
+  kadar flitch berbeda antar node; jumlah semua flitch terhitung dua kali; satu string rusak menggagalkan semua lembar). Node per material
+  kini juga memisahkan tujuan seperti HTML. Dua hal dibiarkan: jendela melambat pada ±3.000 dig block (87 ms per gambar), dan memori besar bila
+  ortofoto dicetak "1 lembar per dig block" untuk ratusan dig block.

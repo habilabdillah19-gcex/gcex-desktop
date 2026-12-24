@@ -328,6 +328,8 @@ pub struct Gabung {
     pub n: usize,
     pub luas: f64,
     pub vol: f64,
+    /// Σ kadar × ton dari kadar tonase
+    m: f64,
     s: indexmap::IndexMap<String, [f64; 2]>,
 }
 impl Gabung {
@@ -337,6 +339,9 @@ impl Gabung {
         let Some(t) = &b.ton else { return };
         self.vol += t.vol;
         self.ton += t.ton;
+        if t.kadar.is_finite() {
+            self.m += t.kadar * t.ton;
+        }
         for (a, g, w) in &t.el {
             let w = if t.ton != 0.0 { w.min(t.ton) } else { *w };
             if g.is_finite() && w > 0.0 {
@@ -354,6 +359,10 @@ impl Gabung {
     }
     pub fn kadar(&self, a: &str) -> f64 {
         self.s.get(a).map_or(f64::NAN, |e| e[0] / e[1])
+    }
+    /// `flCalc`: logam dibagi seluruh ton, dig block tanpa kadar ikut sebagai 0
+    pub fn kadar_ton(&self) -> f64 {
+        if self.ton > 0.0 { self.m / self.ton } else { f64::NAN }
     }
     pub fn logam(&self, a: &str, s: &crate::satuan::SatuanPengguna) -> f64 {
         self.s.get(a).map_or(f64::NAN, |e| el_met(a, e[0] / e[1], e[1], s))

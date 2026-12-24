@@ -1997,3 +1997,131 @@ fn material_boleh_berspasi() {
     bm_core::digblock::setel_kelas(&mut a.dig.l, i, None, None, Some(v));
     assert_eq!(a.dig.l[i].ket, "HG GRADE");
 }
+
+/// Semua teks yang tergambar di jendela.
+fn teks_layar(m: &Meja, a: &mut App) -> String {
+    let mut o = String::new();
+    for _ in 0..3 {
+        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1800.0, 1400.0))), ..Default::default() };
+        let f = m.ctx.run_ui(raw, |ui| a.lukis(ui));
+        o.clear();
+        fn j(s: &egui::Shape, o: &mut String) {
+            match s {
+                egui::Shape::Text(t) => { o.push_str(t.galley.text()); o.push('\n') }
+                egui::Shape::Vec(v) => v.iter().for_each(|s| j(s, o)),
+                _ => {}
+            }
+        }
+        f.shapes.iter().for_each(|s| j(&s.shape, &mut o));
+    }
+    o
+}
+fn ganda_nyala(a: &mut App) {
+    a.dig.s.ganda = true;
+    a.dig.s.flag = vec![];
+    let md = a.v.model().unwrap().clone();
+    a.dig.s.tambah_flag(&md);
+    a.dig.s.flag[0].attr = "AU".into();
+    a.dig.s.flag[0].batas = Some(0.0);
+    a.dig_berubah();
+}
+#[test]
+fn node_laporan_tanpa_material_tetap_berisi() {
+    let (m, mut a) = meja_flitch("px2");
+    let x = digit(&m, &mut a, "HG", &K1);
+    let i = a.dig.cari(&x).unwrap();
+    a.dig.l[i].ket.clear();
+    a.string_berubah();
+    m.selesai(&mut a);
+    fn id(s: &pohon::Simpul, o: &mut Vec<String>) { o.push(s.id.clone()); s.anak.iter().for_each(|x| id(x, o)); }
+    let mut l = vec![];
+    a.simpul().iter().for_each(|s| id(s, &mut l));
+    let n: Vec<_> = l.iter().filter(|i| i.starts_with("rep.fl.110_105.")).cloned().collect();
+    a.pilih = n[0].clone();
+    m.selesai(&mut a);
+    let t = teks_layar(&m, &mut a);
+    let t: Vec<_> = t.lines().filter(|l| l.contains("Total")).collect();
+    assert!(t.iter().any(|l| l.contains("Total 1 dig block")));
+}
+#[test]
+fn urungkan_hapus_tidak_menggandakan_garis_ganda() {
+    let (m, mut a) = meja_flitch("px3");
+    ganda_nyala(&mut a);
+    let x = digit(&m, &mut a, "HG", &K1);
+    let y = digit(&m, &mut a, "LG", &K2);
+    let anak = |a: &App, x: &str| a.dig.l.iter().filter(|g| g.induk.as_deref() == Some(x)).count();
+    a.dig_otomatis();
+    m.selesai(&mut a);
+    a.dig_otomatis(); // menggantikan otomatis pertama
+    m.selesai(&mut a);
+    digit(&m, &mut a, "MG", &[[32.0, 0.0], [38.0, 0.0], [38.0, 20.0], [32.0, 20.0]]);
+    a.urungkan_hapus();
+    m.selesai(&mut a);
+    assert_eq!((anak(&a, &x), anak(&a, &y)), (1, 1));
+}
+#[test]
+fn string_tanpa_titik_tidak_menggagalkan_lembar() {
+    let (m, mut a) = meja_flitch("px4");
+    digit(&m, &mut a, "HG", &K1);
+    let g = bm_core::strdb::dari_json(Some(&serde_json::json!([{"no": 3, "d": "x", "closed": true, "vis": true, "id": "k", "pts": [], "pl": {"m": "H", "pos": 107.5, "thick": 5.0}}])));
+    assert_eq!(g.len(), 1);
+    a.dig.l.extend(g);
+    a.string_berubah();
+    m.selesai(&mut a);
+    a.pratinjau_lembar();
+    for _ in 0..4 { lukis(&mut a, &m.ctx, 1280.0, 800.0); std::thread::sleep(Duration::from_millis(300)); }
+    assert!(!a.cetak.lembar().is_empty());
+}
+#[test]
+fn jumlah_semua_flitch_tidak_menghitung_dua_kali() {
+    let (m, mut a) = meja_flitch("px5");
+    digit(&m, &mut a, "HG", &K2);
+    let x = digit(&m, &mut a, "HG", &K1);
+    let i = a.dig.cari(&x).unwrap();
+    a.dig.l[i].db = None;
+    a.dig.l[i].bidang = serde_json::json!({"m": "H", "pos": 107.5, "thick": 1.0});
+    a.dig.l[i].titik.iter_mut().for_each(|q| q[2] = 107.5);
+    a.string_berubah();
+    m.selesai(&mut a);
+    a.pilih = "rep".into();
+    let t = teks_layar(&m, &mut a);
+    let s = crate::dig::jumlah(&a.dig.rekap.clone().unwrap().butir).0;
+    let jml = t.lines().find(|l| l.contains("Semua flitch: ")).unwrap().to_string();
+    assert!(jml.contains(&format!("2 dig block · {} t", bm_core::js::ribuan(s.round() as usize))), "{jml}");
+}
+#[test]
+fn panel_layout_menghitung_yang_tercetak() {
+    let (m, mut a) = meja_flitch("jumlah_cetak");
+    ganda_nyala(&mut a);
+    digit(&m, &mut a, "HG", &K1);
+    let y = digit(&m, &mut a, "LG", &K2);
+    let i = a.dig.cari(&y).unwrap();
+    a.dig.l[i].tampil = false;
+    a.string_berubah();
+    m.selesai(&mut a);
+    a.pilih = "out.ly".into();
+    let t = teks_layar(&m, &mut a);
+    assert!(t.contains("Mencetak 1 dig block"), "{t}");
+}
+#[test]
+fn kadar_flitch_sama_di_laporan_dan_dig_block() {
+    let m = Meja::baru("kadar_sama");
+    let mut a = m.app("Budi");
+    let mut t = String::from("X,Y,Z,XINC,YINC,ZINC,AU,SG\n");
+    for i in 0..24 { t += &format!("{},{},107.5,10,10,5,{},2.5\n", 500_005 + 10 * (i % 6), 9_000_005 + 10 * (i / 6), if i % 6 < 2 { "2" } else { "" }); }
+    let p = m.d.join("k.csv");
+    fs::write(&p, t).unwrap();
+    impor(&m, &mut a, p);
+    (a.dig.s.tinggi, a.dig.s.atas, a.dig.s.bawah) = (5.0, Some(110.0), None);
+    a.terapkan_flitch();
+    m.selesai(&mut a);
+    digit(&m, &mut a, "HG", &K1);
+    digit(&m, &mut a, "HG", &K2);
+    fn ket(s: &pohon::Simpul, i: &str) -> Option<String> {
+        if s.id == i { Some(s.ket.clone()) } else { s.anak.iter().find_map(|x| ket(x, i)) }
+    }
+    let s = a.simpul();
+    let k = |i: &str| s.iter().find_map(|s| ket(s, i)).unwrap();
+    let (r, d) = (k("rep.fl.110_105"), k("dig.fl.110_105"));
+    assert!(d.ends_with(&r), "{r} / {d}");
+}

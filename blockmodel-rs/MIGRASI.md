@@ -59,6 +59,11 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | kop lembar PDF | "Sumber data" otomatis tidak pernah memuat nama berkas topografi / pit (kode membaca field yang tidak ada) | ditiru, menunggu keputusan pemilik |
 | label dig block di PDF | Satuan kadar pada label selalu tertulis "g/t", juga bila elemennya % atau ppm | ditiru, menunggu keputusan pemilik |
 | profil topo / pit | Garis profil penampang dihitung dari perpotongan string, bukan dari permukaannya: string yang sejajar penampang dan titik XYZ lepas tidak menghasilkan profil | ditiru, menunggu keputusan pemilik |
+| `lySummary` | Halaman ringkasan PDF A4 hanya memuat 49 dig block; sisanya **dan baris TOTAL** hilang tanpa peringatan | ditiru, menunggu keputusan pemilik |
+| kadar total | Bila ada blok tanpa kadar: TOTAL di halaman peta membagi dengan seluruh ton, di halaman ringkasan dengan ton berkadar (contoh uji: 1,00 dan 2,00 untuk dig block yang sama) | ditiru, menunggu keputusan pemilik |
+| `flCsvAll` | Material atau tujuan yang memuat koma tidak diberi tanda kutip, sehingga kolom sesudahnya bergeser | ditiru, menunggu keputusan pemilik |
+| teks PDF | Karakter di luar ASCII menjadi "-": legenda "≥ 2,7" tercetak "- 2.7" | ditiru, menunggu keputusan pemilik |
+| `flGroups` | String tertutup tanpa tanda flitch dengan tebal berbeda dihitung di dua flitch; rekap CSV semua flitch menghitungnya dua kali | CSV ditiru; jumlah di jendela sekali saja |
 
 ## Beda yang disengaja (tahap 2)
 | Hal | HTML | Native |

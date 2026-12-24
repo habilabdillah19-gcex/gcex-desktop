@@ -17,12 +17,12 @@ use serde_json::{Map, Value, json};
 use std::sync::Arc;
 
 pub type Warna = [u8; 3];
-const fn w(h: u32) -> Warna {
+pub(crate) const fn w(h: u32) -> Warna {
     [(h >> 16) as u8, (h >> 8) as u8, h as u8]
 }
-const HITAM: Warna = [0; 3];
-const PUTIH: Warna = [255; 3];
-const BINGKAI: Warna = w(0x2c3b57);
+pub(crate) const HITAM: Warna = [0; 3];
+pub(crate) const PUTIH: Warna = [255; 3];
+pub(crate) const BINGKAI: Warna = w(0x2c3b57);
 const CATATAN: Warna = w(0xb3261e);
 
 pub const KERTAS: [(&str, [f64; 2]); 3] = [("A4", [297.0, 210.0]), ("A3", [420.0, 297.0]), ("A2", [594.0, 420.0])];
@@ -291,20 +291,20 @@ impl From<Op> for Unsur {
         Unsur { op, el: String::new(), pratinjau: false }
     }
 }
-fn garis(p: Vec<P2>, warna: Warna, tebal: f64) -> Op {
+pub(crate) fn garis(p: Vec<P2>, warna: Warna, tebal: f64) -> Op {
     Op::Garis { p, warna, tebal, putus: None, grid: 0 }
 }
-fn isi(r: [f64; 4], c: Warna) -> Op {
+pub(crate) fn isi(r: [f64; 4], c: Warna) -> Op {
     Op::Kotak { r, isi: Some(c), alfa: None, tepi: None }
 }
-fn teks(x: f64, y: f64, s: f64, t: impl Into<String>, warna: Warna, huruf: Huruf) -> Teks {
+pub(crate) fn teks(x: f64, y: f64, s: f64, t: impl Into<String>, warna: Warna, huruf: Huruf) -> Teks {
     Teks { p: [x, y], s, t: t.into(), warna, huruf, jangkar: Jangkar::Awal, putar: 0.0, halo: false }
 }
 impl Teks {
     fn tengah(self) -> Teks {
         Teks { jangkar: Jangkar::Tengah, ..self }
     }
-    fn akhir(self) -> Teks {
+    pub(crate) fn akhir(self) -> Teks {
         Teks { jangkar: Jangkar::Akhir, ..self }
     }
     fn halo(self) -> Teks {
@@ -437,7 +437,7 @@ fn jarak(a: &[P2], b: &[P2]) -> f64 {
     d
 }
 /// `lyGroups`
-fn kelompokkan(r: &[Vec<P2>], jarak_maks: f64) -> Vec<Vec<usize>> {
+pub(crate) fn kelompokkan(r: &[Vec<P2>], jarak_maks: f64) -> Vec<Vec<usize>> {
     let mut induk: Vec<usize> = (0..r.len()).collect();
     fn akar(p: &mut [usize], mut i: usize) -> usize {
         while p[i] != i {
@@ -486,7 +486,7 @@ fn warna_garis(c: &str, bila_kosong: u32) -> Warna {
 fn dua(v: f64) -> String {
     if v.is_finite() { to_fixed(v, 2) } else { "-".into() }
 }
-fn kepala(a: &str, u: &SatuanPengguna) -> String {
+pub(crate) fn kepala(a: &str, u: &SatuanPengguna) -> String {
     let s = el_unit(a, u);
     if s.is_empty() { a.into() } else { format!("{a} ({s})") }
 }
@@ -515,6 +515,8 @@ struct Susun<'a> {
     it: Vec<Butir>,
     /// nomor butir yang dicetak dan poligonnya
     cetak: Vec<(usize, Vec<P2>)>,
+    /// nomor urut dig block pertama, dikurangi satu
+    awal: usize,
 }
 
 /// `lyBuild`: semua halaman, ditambah tanda hak cipta. Kosong = belum ada dig block tercentang.
@@ -531,7 +533,7 @@ pub fn susun(a: &Bahan) -> Vec<Lembar> {
         let c = k.kelas(e.u);
         (k, c)
     });
-    let s = Susun { a, h, petak, it, cetak };
+    let s = Susun { a, h, petak, it, cetak, awal: 0 };
     let n = s.cetak.len();
     let nama = |k: usize| s.it[s.cetak[k].0].nama.clone();
     let mut o: Vec<Lembar> = match a.t.halaman {
@@ -548,6 +550,93 @@ pub fn susun(a: &Bahan) -> Vec<Lembar> {
     }
     o.iter_mut().for_each(tanda);
     o
+}
+/// Bahan khusus lembar as-mined
+pub struct AsMined<'a> {
+    pub k: crate::asmined::register::Konteks<'a>,
+    /// flitch aktif saja, atau semua flitch di register
+    pub semua: bool,
+}
+/// `amLyBuild`: peta as-mined per flitch dengan mesin lembar dig block, ditambah ringkasan register.
+/// `Err` = belum ada poligon tercentang yang sudah dihitung.
+pub fn susun_asmined(a: &Bahan, am: &AsMined) -> Result<Vec<Lembar>, String> {
+    let (e, r, attr) = (&a.e, &am.k.am.reg, &am.k.am.par.attr);
+    let info: Vec<_> = am.k.semua().into_iter().filter(|i| i.cetak() && i.st().is_some() && (am.semua || i.x.di_flitch(a.b))).collect();
+    if info.is_empty() {
+        return Err("Belum ada poligon as-mined yang dicentang dan sudah dihitung.".into());
+    }
+    let mut fl = IndexMap::<String, Vec<usize>>::new();
+    for (n, i) in info.iter().enumerate() {
+        fl.entry(format!("{}_{}", fmt(i.x.b[0]), fmt(i.x.b[1]))).or_default().push(n);
+    }
+    let mut fl: Vec<Vec<usize>> = fl.into_values().collect();
+    fl.sort_by(|p, q| info[q[0]].x.b[0].total_cmp(&info[p[0]].x.b[0]));
+    let lain = am.k.elemen_rekap();
+    let mut t = Tata { judul: format!("Peta As-Mined {} RL {{TOP}} - {{BOT}}", if r.pit.is_empty() { "{ZONE}" } else { &r.pit }), pit: r.ly_pit, topo: r.ly_topo, blok: r.ly_blok, ..a.t.clone() };
+    // elemen utama di label dan tabel adalah kadar as-mined
+    t.kaya = a.t.kaya;
+    let (mut o, mut urut) = (vec![], vec![]);
+    for f in fl {
+        let b = info[f[0]].x.b;
+        let mut l = e.l.to_vec();
+        let mut it = vec![];
+        for i in f.iter().map(|&n| &info[n]) {
+            let mut el = vec![(attr.clone(), i.ga, i.ton)];
+            el.extend(lain.iter().filter(|a| i.st().is_some_and(|s| s.n > 0 && s.el.contains_key(*a))).map(|a| (a.clone(), i.el(a), i.ton)));
+            it.push(Butir {
+                i: l.len(),
+                nama: i.kode.clone(),
+                tujuan: if i.lokasi.is_empty() { i.tujuan.clone() } else { i.lokasi.clone() },
+                luas: i.luas,
+                sarang: 0,
+                ton: Some(Tonase { ton: i.ton, vol: i.bcm, kadar: i.ga, el, ..Default::default() }),
+            });
+            let mut g = am.k.garis(std::slice::from_ref(i)).remove(0);
+            // digambar sebagai poligon lembar, bukan sebagai string lain
+            g.tampil = false;
+            l.push(g);
+        }
+        let mut h = Hitung::baru(e.m, e.u, e.s, e.zix, b);
+        h.utama = attr.clone();
+        let petak = t.blok.then(|| Komposit::baru(e.m, e.u, h.isi().clone())).flatten().map(|k| {
+            let c = k.kelas(e.u);
+            (k, c)
+        });
+        let cetak: Vec<(usize, Vec<P2>)> = f.iter().enumerate().map(|(k, &n)| (k, info[n].x.titik.clone())).collect();
+        let g: Vec<Vec<usize>> = match t.halaman {
+            Halaman::Semua => vec![(0..f.len()).collect()],
+            Halaman::Satuan => (0..f.len()).map(|k| vec![k]).collect(),
+            Halaman::Gabung => kelompokkan(&cetak.iter().map(|c| c.1.clone()).collect::<Vec<_>>(), t.jarak.max(0.0)),
+        };
+        let ba = Bahan { e: BahanEkspor { l: &l, ..*e }, t: &t, b, topo: a.topo, pit: a.pit, bor: a.bor, orto: a.orto, sumber: a.sumber.clone(), jam: a.jam };
+        let s = Susun { a: &ba, h, petak, it, cetak, awal: urut.len() };
+        for g in g {
+            let n = &s.butir(g[0]).nama;
+            let mut p = s.halaman(&g, &if g.len() > 1 { format!("{n} (+{})", g.len() - 1) } else { n.clone() }, o.len() + 1);
+            for u in &mut p.isi {
+                let Op::Teks(q) = &mut u.op else { continue };
+                if q.t == "Keterangan dig block" {
+                    q.t = "Keterangan poligon as-mined".into();
+                } else if q.t.starts_with("TOTAL (") && q.t.ends_with(" dig block)") {
+                    q.t = q.t.replace("dig block", "poligon");
+                } else if q.t.starts_with("Ton = ") {
+                    q.t = format!(
+                        "Metode: {}; {}. Ton & kadar {attr} dari sub-blok yang sama (model GC + koreksi data sampel), flitch RL {}-{}",
+                        crate::asmined::register::cara_teks(e.s.surpac), am.k.sg_teks(), fmt(b[0]), fmt(b[1])
+                    );
+                } else if q.t.starts_with("GC-Ex  BLOCK MODEL") {
+                    q.t = q.t.replacen("BLOCK MODEL", "AS-MINED", 1);
+                }
+            }
+            o.push(p);
+        }
+        urut.extend(f);
+    }
+    if t.ringkasan {
+        o.push(crate::asmined::cetak::ringkasan(&am.k, a.t, &urut.iter().map(|&n| &info[n]).collect::<Vec<_>>()));
+    }
+    o.iter_mut().for_each(tanda);
+    Ok(o)
 }
 /// Hak cipta di setiap halaman PDF
 pub fn tanda(l: &mut Lembar) {
@@ -659,7 +748,7 @@ impl Susun<'_> {
             }
         }
         if t.lain {
-            for (i, s) in e.l.iter().enumerate().filter(|s| s.1.tampil) {
+            for (i, s) in e.l.iter().enumerate().filter(|s| s.1.tampil && !s.1.titik.is_empty()) {
                 if g.iter().any(|&q| self.butir(q).i == i || s.induk.as_ref().is_some_and(|p| *p == self.garis(q).id)) {
                     continue;
                 }
@@ -699,7 +788,7 @@ impl Susun<'_> {
                 let c = d.g(titik_label(&self.cetak[q].1));
                 o.push(Op::Lingkar { p: c, r: 2.4, isi: PUTIH }.into());
                 o.push(Op::Lingkar { p: c, r: 2.0, isi: warna_garis(&s.warna, 0x222222) }.into());
-                t!(c[0], c[1] - 1.05, 3.0, (q + 1).to_string(), PUTIH, Tebal; tengah);
+                t!(c[0], c[1] - 1.05, 3.0, (self.awal + q + 1).to_string(), PUTIH, Tebal; tengah);
                 continue;
             }
             let ax = p.iter().fold(0.0, |a, q| a + q[0]) / p.len() as f64;
@@ -828,7 +917,7 @@ impl Susun<'_> {
             }
             y -= rh;
             o.push(Op::Lingkar { p: [x + 1.4, y + 0.7], r: 1.5, isi: warna_garis(&s.warna, 0x222222) }.into());
-            o.push(teks(x + 1.4, y - 0.1, 2.0, (q + 1).to_string(), PUTIH, Tebal).tengah().into());
+            o.push(teks(x + 1.4, y - 0.1, 2.0, (self.awal + q + 1).to_string(), PUTIH, Tebal).tengah().into());
             o.push(teks(x + 6.0, y, 1.85, format!("{}{}", b.nama, if n.ganda { " *" } else { "" }), HITAM, Courier).into());
             o.push(teks(x + bw - 44.0, y, 2.1, if b.tujuan.is_empty() { "-" } else { &b.tujuan }, HITAM, Tebal).into());
             o.push(teks(x + bw - 30.0, y, 2.1, if n.ton != 0.0 { fmt(n.ton) } else { "-".into() }, HITAM, Biasa).into());

@@ -1,6 +1,7 @@
 //! GC-Ex Block Model native: semua hitungan dan baca/tulis berkas, tanpa UI.
 
 pub mod area;
+pub mod asmined;
 pub mod berkas;
 pub mod bmcsv;
 pub mod digblock;
