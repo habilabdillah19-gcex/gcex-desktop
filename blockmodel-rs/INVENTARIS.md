@@ -6,15 +6,15 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | Tahap | Butir | Belum | Sebagian | Selesai |
 |---|---|---|---|---|
 | 1 | 44 | 0 | 5 | 39 |
-| 2 | 102 | 102 | 0 | 0 |
-| 3 | 69 | 69 | 0 | 0 |
-| 4 | 131 | 130 | 1 | 0 |
+| 2 | 96 | 0 | 9 | 87 |
+| 3 | 70 | 70 | 0 | 0 |
+| 4 | 132 | 131 | 1 | 0 |
 | 5 | 72 | 72 | 0 | 0 |
 | 6 | 177 | 177 | 0 | 0 |
-| 7 | 65 | 65 | 0 | 0 |
+| 7 | 66 | 66 | 0 | 0 |
 | 8 | 93 | 93 | 0 | 0 |
 | 9 | 48 | 48 | 0 | 0 |
-| luar | 45 | 45 | 0 | 0 |
+| luar | 48 | 48 | 0 | 0 |
 
 ## Tahap 1
 
@@ -69,108 +69,102 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 
 | Jenis | Id | Judul | Status |
 |---|---|---|---|
-| menu | `proj > Import ulang (data lain dipertahankan)…` | Import ulang (data lain dipertahankan)… | belum |
-| node | `bm` | Block Model | belum |
-| menu | `bm > Import block model dari file (.mdl / CSV)…` | Import block model dari file (.mdl / CSV)… | belum |
-| menu | `bm > Hapus block model` | Hapus block model | belum |
-| panel | `BM / Block model` | BM / Block model | belum |
-| node | `bm.cur` | SIM_BM_GC_kadar | belum |
-| node | `bm.attr` | Atribut | belum |
-| node | `bm.a.<atribut>` | bm.a.<atribut> | belum |
-| node | `bm.cls` | Warna & kelas kadar | belum |
-| panel | `BM / Block model / Warna` | BM / Block model / Warna | belum |
-| node | `bm.flt` | Filter & SG | belum |
-| panel | `BM / Block model / Filter` | BM / Block model / Filter | belum |
-| node | `bm.stat` | Statistik | belum |
-| panel | `BM / Block model / Statistik` | BM / Block model / Statistik | belum |
-| node | `set` | Pengaturan tampilan | belum |
-| node | `set.v` | Tampilan & performa | belum |
-| panel | `View` | View | belum |
-| perintah | `SA.reopen` | ⇧ Import / ganti data | belum |
-| perintah | `setCam` | Tampak atas | belum |
-| perintah | `viewSection` | Kamera tegak lurus bidang sayatan | belum |
-| perintah | `stepPos` | ▼ Mundur | belum |
-| perintah | `lyrToggle` | Layer: tampil / sembunyikan semua elemen #D & Sayatan #D | belum |
-| perintah | `savePNG` | Simpan gambar PNG | belum |
-| perintah | `drawOpen` | Gambar garis sayatan | belum |
-| perintah | `lineFlip` | Tukar P# dan P# (arah dip berbalik) | belum |
-| perintah | `setDip` | #° | belum |
-| perintah | `bxDlg` | ⇧ Import BM | belum |
-| perintah | `bxClear` | Hapus block model | belum |
-| perintah | `bxClsDel` | Hapus kelas | belum |
-| perintah | `bxClsAdd` | + Kelas | belum |
-| perintah | `bxClsQ` | Kuantil | belum |
-| perintah | `bxClsCut` | Pakai cut-off | belum |
-| perintah | `KIN.salin` | Salin laporan kinerja | belum |
-| perintah | `drawFit` | Fit | belum |
-| perintah | `drawClose` | Batal | belum |
-| perintah | `SA.go` | Buka block model → | belum |
-| perintah | `toggle2D` | Lihat sayatan yang aktif sebagai penampang #D | belum |
-| modul | `bm2dimg.js` | GC-Ex Block Model 0.14: blok BM di Penampang 2D sebagai SATU gambar raster | belum |
-| modul | `bmrot.js` | bmrot.js — block model terotasi (rotasi bearing / sumbu Z), BM 0.24.112. | belum |
-| modul | `delaunator.min.js` | delaunator.min.js | belum |
-| modul | `glskip.js` | 3D: jangan kirim ulang lapisan yang tidak berubah (Drillhole 0.24.42; Block Model 0.24.47 — berkas bersama web | belum |
-| modul | `kinerja.js` | Kinerja: diagnosa GPU + catatan jeda nyata di mesin pemakai (Block Model 0.24.47 / Drillhole 0.24.54) | belum |
-| modul | `mdlattr.js` | Pembaca DAFTAR ATRIBUT block model Surpac .mdl (Version 4.0) — dipakai GC-Ex Block Model & Drillhole | belum |
-| modul | `mdlbig.js` | GC-Ex Desktop: prompt(), alert(), confirm(), drag-drop | belum |
-| modul | `palet.js` | GC-Ex Block Model 0.24.109 / Drillhole 0.24.111: GANTI PALET WARNA (10 palet) | belum |
-| modul | `sec_bm.js` | GC-Ex Block Model 0.14: UI sayatan SAMA dengan GC-Ex Drillhole | belum |
-| modul | `skala.js` | GC-Ex (Block Model 0.24.91 / Drillhole 0.24.100): SKALA DI SETIAP JENDELA 2D & 3D | belum |
-| modul | `theme_ui.js` | GC-Ex: tipografi grafik seragam (font UI sistem) | belum |
-| modul | `ukur.js` | GC-Ex (Block Model 0.24.99 / Drillhole 0.24.102): UKUR JARAK DI 3D & PENAMPANG / PETA 2D | belum |
-| pintasan | `gcex_base.html : Escape` | Escape | belum |
-| pintasan | `sec_bm.js : Escape` | Escape | belum |
-| pintasan | `sec_bm.js : Enter` | Enter | belum |
-| pintasan | `sec_bm.js : PageDown PageUp` | PageDown PageUp | belum |
-| pintasan | `ukur.js : baris lain` | lihat penangan keydown di ukur.js | belum |
-| perintah | `orthoChanged` | fungsi di gcex_base.html | belum |
-| perintah | `updatePlot` | fungsi di gcex_base.html | belum |
-| perintah | `benchChanged` | fungsi di gcex_base.html | belum |
-| perintah | `domAttrChanged` | fungsi di gcex_base.html | belum |
-| perintah | `modeChanged` | fungsi di gcex_base.html | belum |
-| perintah | `ptChanged` | fungsi di gcex_base.html | belum |
-| perintah | `dipChanged` | fungsi di gcex_base.html | belum |
-| perintah | `dUpdate` | fungsi di gcex_base.html | belum |
-| perintah | `lightChanged` | fungsi di gcex_base.html | belum |
-| perintah | `perfApply` | fungsi di gcex_base.html | belum |
-| perintah | `drawRender` | fungsi di gcex_base.html | belum |
-| perintah | `SA.preview` | fungsi di gcex_base.html § susun data viewer (sama dengan modul VBA) | belum |
-| perintah | `bxSet` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| kendali | `bxSet(attr)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| perintah | `bxCatSet` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| perintah | `bxCatC` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| perintah | `bxClsSet` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| kendali | `bxSet(fAttr)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| kendali | `bxSet(fOp)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| kendali | `bxSet(fVal)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| kendali | `bxSet(op)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| kendali | `bxSet(sg)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| kendali | `bxSet(sgCol)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| perintah | `bxDlgClose` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| perintah | `bxDlgFile` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| perintah | `bxDlgGo` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| perintah | `bxE` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| kendali | `bxSet(snap)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| perintah | `SA.mdlCacheGanti` | fungsi di mdlbig.js | belum |
-| perintah | `elToggle` | fungsi di multiel.js | belum |
-| perintah | `s3Paint` | fungsi di sec_bm.js | belum |
-| perintah | `s3Off` | fungsi di sec_bm.js | belum |
-| kendali | `bxSet(tpB)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| bagian | `BLOCK MODEL` | BLOCK MODEL (menu Block Model) | belum |
-| bagian | `helpers` | helpers (port dari modul VBA) | belum |
-| bagian | `susun data viewer` | susun data viewer (sama dengan modul VBA) | belum |
-| bagian | `block model CSV` | block model CSV | belum |
-| bagian | `jalankan viewer` | jalankan viewer | belum |
-| bagian | `init` | init | belum |
-| bagian | `Surpac block model .mdl` | Surpac block model .mdl (Version 4.0, biner big-endian, octree) | belum |
-| bagian | `panel pilihan import .mdl` | panel pilihan import .mdl (dipakai popup awal & dialog Block Model) | belum |
-| rute | `/mdl/benches` | /mdl/benches | belum |
-| rute | `/mdl/cache` | /mdl/cache | belum |
-| rute | `/mdl/cache/root` | /mdl/cache/root | belum |
-| rute | `/mdl/cancel` | /mdl/cancel | belum |
-| rute | `/mdl/open` | /mdl/open | belum |
-| rute | `/mdl/stat` | /mdl/stat | belum |
-| rute | `/mdl/subset` | /mdl/subset | belum |
+| menu | `proj > Import ulang (data lain dipertahankan)…` | Import ulang (data lain dipertahankan)… | selesai |
+| node | `bm` | Block Model | selesai |
+| menu | `bm > Import block model dari file (.mdl / CSV)…` | Import block model dari file (.mdl / CSV)… | selesai |
+| menu | `bm > Hapus block model` | Hapus block model | selesai |
+| panel | `BM / Block model` | BM / Block model | selesai |
+| node | `bm.cur` | SIM_BM_GC_kadar | selesai |
+| node | `bm.attr` | Atribut | selesai |
+| node | `bm.a.<atribut>` | bm.a.<atribut> | selesai |
+| node | `bm.cls` | Warna & kelas kadar | selesai |
+| panel | `BM / Block model / Warna` | BM / Block model / Warna | selesai |
+| node | `bm.flt` | Filter & SG | selesai |
+| panel | `BM / Block model / Filter` | BM / Block model / Filter | selesai |
+| node | `bm.stat` | Statistik | selesai |
+| panel | `BM / Block model / Statistik` | BM / Block model / Statistik | selesai |
+| node | `set` | Pengaturan tampilan | selesai |
+| node | `set.v` | Tampilan & performa | selesai |
+| panel | `View` | View | selesai |
+| perintah | `SA.reopen` | ⇧ Import / ganti data | selesai |
+| perintah | `setCam` | Tampak atas | selesai |
+| perintah | `viewSection` | Kamera tegak lurus bidang sayatan | selesai |
+| perintah | `stepPos` | ▼ Mundur | selesai |
+| perintah | `savePNG` | Simpan gambar PNG | selesai |
+| perintah | `drawOpen` | Gambar garis sayatan | selesai |
+| perintah | `lineFlip` | Tukar P# dan P# (arah dip berbalik) | selesai |
+| perintah | `setDip` | #° | selesai |
+| perintah | `bxDlg` | ⇧ Import BM | selesai |
+| perintah | `bxClear` | Hapus block model | selesai |
+| perintah | `bxClsDel` | Hapus kelas | selesai |
+| perintah | `bxClsAdd` | + Kelas | selesai |
+| perintah | `bxClsQ` | Kuantil | selesai |
+| perintah | `bxClsCut` | Pakai cut-off | selesai |
+| perintah | `KIN.salin` | Salin laporan kinerja | selesai |
+| perintah | `drawFit` | Fit | selesai |
+| perintah | `drawClose` | Batal | selesai |
+| perintah | `SA.go` | Buka block model → | selesai |
+| perintah | `toggle2D` | Lihat sayatan yang aktif sebagai penampang #D | selesai |
+| modul | `bm2dimg.js` | GC-Ex Block Model 0.14: blok BM di Penampang 2D sebagai SATU gambar raster | selesai |
+| modul | `bmrot.js` | bmrot.js — block model terotasi (rotasi bearing / sumbu Z), BM 0.24.112. | selesai |
+| modul | `delaunator.min.js` | delaunator.min.js | selesai |
+| modul | `glskip.js` | 3D: jangan kirim ulang lapisan yang tidak berubah (Drillhole 0.24.42; Block Model 0.24.47 — berkas bersama web | selesai |
+| modul | `kinerja.js` | Kinerja: diagnosa GPU + catatan jeda nyata di mesin pemakai (Block Model 0.24.47 / Drillhole 0.24.54) | sebagian |
+| modul | `mdlattr.js` | Pembaca DAFTAR ATRIBUT block model Surpac .mdl (Version 4.0) — dipakai GC-Ex Block Model & Drillhole | selesai |
+| modul | `mdlbig.js` | GC-Ex Desktop: prompt(), alert(), confirm(), drag-drop | sebagian |
+| modul | `palet.js` | GC-Ex Block Model 0.24.109 / Drillhole 0.24.111: GANTI PALET WARNA (10 palet) | selesai |
+| modul | `sec_bm.js` | GC-Ex Block Model 0.14: UI sayatan SAMA dengan GC-Ex Drillhole | selesai |
+| modul | `skala.js` | GC-Ex (Block Model 0.24.91 / Drillhole 0.24.100): SKALA DI SETIAP JENDELA 2D & 3D | selesai |
+| modul | `theme_ui.js` | GC-Ex: tipografi grafik seragam (font UI sistem) | selesai |
+| modul | `ukur.js` | GC-Ex (Block Model 0.24.99 / Drillhole 0.24.102): UKUR JARAK DI 3D & PENAMPANG / PETA 2D | selesai |
+| pintasan | `gcex_base.html : Escape` | Escape | selesai |
+| pintasan | `sec_bm.js : Escape` | Escape | selesai |
+| pintasan | `sec_bm.js : Enter` | Enter | selesai |
+| pintasan | `sec_bm.js : PageDown PageUp` | PageDown PageUp | selesai |
+| pintasan | `ukur.js : baris lain` | lihat penangan keydown di ukur.js | selesai |
+| perintah | `orthoChanged` | fungsi di gcex_base.html | selesai |
+| perintah | `updatePlot` | fungsi di gcex_base.html | selesai |
+| perintah | `modeChanged` | fungsi di gcex_base.html | selesai |
+| perintah | `ptChanged` | fungsi di gcex_base.html | selesai |
+| perintah | `dipChanged` | fungsi di gcex_base.html | selesai |
+| perintah | `dUpdate` | fungsi di gcex_base.html | selesai |
+| perintah | `lightChanged` | fungsi di gcex_base.html | selesai |
+| perintah | `perfApply` | fungsi di gcex_base.html | selesai |
+| perintah | `drawRender` | fungsi di gcex_base.html | selesai |
+| perintah | `bxSet` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | selesai |
+| kendali | `bxSet(attr)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | selesai |
+| perintah | `bxCatSet` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | selesai |
+| perintah | `bxCatC` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | selesai |
+| perintah | `bxClsSet` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | selesai |
+| kendali | `bxSet(fAttr)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | selesai |
+| kendali | `bxSet(fOp)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | selesai |
+| kendali | `bxSet(fVal)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | selesai |
+| kendali | `bxSet(op)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | selesai |
+| kendali | `bxSet(sg)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | selesai |
+| kendali | `bxSet(sgCol)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | selesai |
+| perintah | `bxDlgClose` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | selesai |
+| perintah | `bxDlgFile` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | selesai |
+| perintah | `bxDlgGo` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | selesai |
+| perintah | `bxE` | fungsi di gcex_base.html § BLOCK MODEL (menu Block Model) | selesai |
+| perintah | `SA.mdlCacheGanti` | fungsi di mdlbig.js | selesai |
+| perintah | `elToggle` | fungsi di multiel.js | selesai |
+| perintah | `s3Paint` | fungsi di sec_bm.js | selesai |
+| perintah | `s3Off` | fungsi di sec_bm.js | selesai |
+| bagian | `BLOCK MODEL` | BLOCK MODEL (menu Block Model) | selesai |
+| bagian | `helpers` | helpers (port dari modul VBA) | selesai |
+| bagian | `susun data viewer` | susun data viewer (sama dengan modul VBA) | selesai |
+| bagian | `block model CSV` | block model CSV | selesai |
+| bagian | `jalankan viewer` | jalankan viewer | selesai |
+| bagian | `init` | init | selesai |
+| bagian | `Surpac block model .mdl` | Surpac block model .mdl (Version 4.0, biner big-endian, octree) | selesai |
+| bagian | `panel pilihan import .mdl` | panel pilihan import .mdl (dipakai popup awal & dialog Block Model) | selesai |
+| rute | `/mdl/benches` | /mdl/benches | sebagian |
+| rute | `/mdl/cache` | /mdl/cache | sebagian |
+| rute | `/mdl/cache/root` | /mdl/cache/root | sebagian |
+| rute | `/mdl/cancel` | /mdl/cancel | sebagian |
+| rute | `/mdl/open` | /mdl/open | sebagian |
+| rute | `/mdl/stat` | /mdl/stat | sebagian |
+| rute | `/mdl/subset` | /mdl/subset | sebagian |
 
 ## Tahap 3
 
@@ -212,6 +206,7 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | menu | `wf.<n>.<nama> > Hapus wireframe ini` | Hapus wireframe ini | belum |
 | node | `wf.+` | + Tambah wireframe geologi… | belum |
 | node | `set.o` | Overlay | belum |
+| perintah | `lyrToggle` | Layer: tampil / sembunyikan semua elemen #D & Sayatan #D | belum |
 | perintah | `mdDel` | Hapus | belum |
 | perintah | `SA.slotClear` | Hapus | belum |
 | perintah | `SA.spRender` | Hapus | belum |
@@ -351,6 +346,7 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | kendali | `dbSet(sxsAttr)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
 | kendali | `dbSet(sxsThr)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
 | kendali | `dbSet(dbMat)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
+| kendali | `bxSet(snap)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
 | kendali | `dbSet(strD)` | isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
 | perintah | `dbPickT` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
 | perintah | `dbStrSet` | fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad | belum |
@@ -706,6 +702,7 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | perintah | `TP.vis` | fungsi di topopit_bm.js | belum |
 | perintah | `TP.setGaris` | fungsi di topopit_bm.js | belum |
 | perintah | `TP.op` | fungsi di topopit_bm.js | belum |
+| kendali | `bxSet(tpB)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
 | ekspor | `mdlsum.js : bsCsv` | jendela simpan dari bsCsv | belum |
 | ekspor | `rpbm.js : rpCsv` | jendela simpan dari rpCsv | belum |
 | ekspor | `rpmetode.js : tulis` | jendela simpan dari tulis | belum |
@@ -890,12 +887,15 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | perintah | `gsCsvCmp` | [tombolnya disembunyikan di HTML 0.24.125] Unduh CSV | belum |
 | perintah | `gsDraw` | [tombolnya disembunyikan di HTML 0.24.125] Kosongkan | belum |
 | modul | `plotly.js` | [pustaka grafik peramban, diganti egui/wgpu] ! For license information please see plotly.min.js.LICENSE.txt | belum |
+| perintah | `benchChanged` | fungsi di gcex_base.html | belum |
 | perintah | `geoChanged` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `domAttrChanged` | fungsi di gcex_base.html | belum |
 | perintah | `plSave` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
 | perintah | `plDef` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
 | perintah | `plRead` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
 | perintah | `plRefresh` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
 | perintah | `gsEdit` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `SA.preview` | fungsi di gcex_base.html § susun data viewer (sama dengan modul VBA) | belum |
 | perintah | `SA.addPlotly` | [pustaka grafik peramban, diganti egui/wgpu] fungsi di gcex_base.html § Plotly | belum |
 | perintah | `SA.saveStandalone` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html § Plotly | belum |
 | perintah | `geoSet` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |

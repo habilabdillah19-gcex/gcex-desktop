@@ -8,9 +8,10 @@ base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 ed25519-dalek = "2"
 flate2 = "1.1.11"
-indexmap = "2.15.0"
+indexmap = { version = "2.15.0", features = ["serde"] }
 libm = "0.2.16"
 regex = "1"
+robust = "1.2.0"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde_json = { version = "1.0.157", features = ["float_roundtrip", "preserve_order"] }
 sha1 = "0.10"

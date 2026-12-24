@@ -4,7 +4,7 @@ menu	proj > Simpan sekarang	Simpan sekarang	1	selesai
 menu	proj > Simpan sebagai file .prj…	Simpan sebagai file .prj…	1	selesai
 menu	proj > Buka file .prj…	Buka file .prj…	1	selesai
 menu	proj > Simpan salinan proyek (.dh#d)…	Simpan salinan proyek (.dh#d)…	1	selesai
-menu	proj > Import ulang (data lain dipertahankan)…	Import ulang (data lain dipertahankan)…	2	belum
+menu	proj > Import ulang (data lain dipertahankan)…	Import ulang (data lain dipertahankan)…	2	selesai
 menu	proj > Menu proyek & folder…	Menu proyek & folder…	1	selesai
 node	sp	Data Spasial	3	belum
 menu	sp > Topografi (STR / DXF / XYZ)…	Topografi (STR / DXF / XYZ)…	3	belum
@@ -30,21 +30,21 @@ node	sp.ortho	Orthofoto	3	belum
 menu	sp.ortho > Import orthofoto… (GeoTIFF / JPG + world file)	Import orthofoto… (GeoTIFF / JPG + world file)	3	belum
 node	sp.+topo	+ Import topografi…	3	belum
 node	sp.+pit	+ Import desain pit…	3	belum
-node	bm	Block Model	2	belum
-menu	bm > Import block model dari file (.mdl / CSV)…	Import block model dari file (.mdl / CSV)…	2	belum
+node	bm	Block Model	2	selesai
+menu	bm > Import block model dari file (.mdl / CSV)…	Import block model dari file (.mdl / CSV)…	2	selesai
 menu	bm > Laporan grade × tonase model (dalam constraint)	Laporan grade × tonase model (dalam constraint)	7	belum
 menu	bm > Ringkasan seluruh model per RL…	Ringkasan seluruh model per RL…	7	belum
-menu	bm > Hapus block model	Hapus block model	2	belum
-panel	BM / Block model	BM / Block model	2	belum
-node	bm.cur	SIM_BM_GC_kadar	2	belum
-node	bm.attr	Atribut	2	belum
-node	bm.a.<atribut>	bm.a.<atribut>	2	belum
-node	bm.cls	Warna & kelas kadar	2	belum
-panel	BM / Block model / Warna	BM / Block model / Warna	2	belum
-node	bm.flt	Filter & SG	2	belum
-panel	BM / Block model / Filter	BM / Block model / Filter	2	belum
-node	bm.stat	Statistik	2	belum
-panel	BM / Block model / Statistik	BM / Block model / Statistik	2	belum
+menu	bm > Hapus block model	Hapus block model	2	selesai
+panel	BM / Block model	BM / Block model	2	selesai
+node	bm.cur	SIM_BM_GC_kadar	2	selesai
+node	bm.attr	Atribut	2	selesai
+node	bm.a.<atribut>	bm.a.<atribut>	2	selesai
+node	bm.cls	Warna & kelas kadar	2	selesai
+panel	BM / Block model / Warna	BM / Block model / Warna	2	selesai
+node	bm.flt	Filter & SG	2	selesai
+panel	BM / Block model / Filter	BM / Block model / Filter	2	selesai
+node	bm.stat	Statistik	2	selesai
+panel	BM / Block model / Statistik	BM / Block model / Statistik	2	selesai
 node	bm.rep	Laporan model dalam constraint	7	belum
 panel	Rep	Rep	7	belum
 node	bm.rep.1	Atribut & ringkasan per RL	7	belum
@@ -157,31 +157,31 @@ menu	sv > Bangun solid periode aktif	Bangun solid periode aktif	8	belum
 menu	sv > + Tambah periode…	+ Tambah periode…	8	belum
 panel	SV	SV	8	belum
 node	sv.+	+ + Tambah periode…	8	belum
-node	set	Pengaturan tampilan	2	belum
+node	set	Pengaturan tampilan	2	selesai
 node	set.o	Overlay	3	belum
-node	set.v	Tampilan & performa	2	belum
-panel	View	View	2	belum
+node	set.v	Tampilan & performa	2	selesai
+panel	View	View	2	selesai
 perintah	dmMenu	Demo	9	belum
 perintah	dmStart	▶ Tur lengkap	9	belum
 perintah	dmStartRec	● Tur lengkap + rekam video	9	belum
 perintah	SA.pjMenu	Proyek ▾	1	selesai
 perintah	SA.saveNow	💾 Simpan sekarang	1	selesai
 perintah	SA.downloadProj	⇩ Simpan salinan proyek (.dh#d)…	1	selesai
-perintah	SA.reopen	⇧ Import / ganti data	2	belum
-perintah	setCam	Tampak atas	2	belum
-perintah	viewSection	Kamera tegak lurus bidang sayatan	2	belum
-perintah	stepPos	▼ Mundur	2	belum
-perintah	lyrToggle	Layer: tampil / sembunyikan semua elemen #D & Sayatan #D	2	belum
-perintah	savePNG	Simpan gambar PNG	2	belum
+perintah	SA.reopen	⇧ Import / ganti data	2	selesai
+perintah	setCam	Tampak atas	2	selesai
+perintah	viewSection	Kamera tegak lurus bidang sayatan	2	selesai
+perintah	stepPos	▼ Mundur	2	selesai
+perintah	lyrToggle	Layer: tampil / sembunyikan semua elemen #D & Sayatan #D	3	belum
+perintah	savePNG	Simpan gambar PNG	2	selesai
 perintah	gsToggle	[tombolnya disembunyikan di HTML 0.24.125] Geostatistik	luar	belum
 perintah	uiTab	Data	9	belum
 perintah	uiSide	Sembunyikan / tampilkan panel	9	belum
 perintah	autoQ	[tombolnya disembunyikan di HTML 0.24.125] Auto kuartil	luar	belum
 perintah	trajMode	[tombolnya disembunyikan di HTML 0.24.125] Grade	luar	belum
 perintah	geoReset	[tombolnya disembunyikan di HTML 0.24.125] Reset warna	luar	belum
-perintah	drawOpen	Gambar garis sayatan	2	belum
-perintah	lineFlip	Tukar P# dan P# (arah dip berbalik)	2	belum
-perintah	setDip	#°	2	belum
+perintah	drawOpen	Gambar garis sayatan	2	selesai
+perintah	lineFlip	Tukar P# dan P# (arah dip berbalik)	2	selesai
+perintah	setDip	#°	2	selesai
 perintah	plTool	[tombolnya disembunyikan di HTML 0.24.125] Titik	luar	belum
 perintah	plImport	[tombolnya disembunyikan di HTML 0.24.125] Impor CSV	luar	belum
 perintah	plApplyAll	[tombolnya disembunyikan di HTML 0.24.125] Terapkan Azimuth, Dip, Depth dan elevasi di atas ke semua titik	luar	belum
@@ -193,12 +193,12 @@ perintah	dgFinish	Selesai sebagai string terbuka (Enter)	4	belum
 perintah	dgUndo	Backspace	4	belum
 perintah	dgCancel	Esc	4	belum
 perintah	mdDel	Hapus	3	belum
-perintah	bxDlg	⇧ Import BM	2	belum
-perintah	bxClear	Hapus block model	2	belum
-perintah	bxClsDel	Hapus kelas	2	belum
-perintah	bxClsAdd	+ Kelas	2	belum
-perintah	bxClsQ	Kuantil	2	belum
-perintah	bxClsCut	Pakai cut-off	2	belum
+perintah	bxDlg	⇧ Import BM	2	selesai
+perintah	bxClear	Hapus block model	2	selesai
+perintah	bxClsDel	Hapus kelas	2	selesai
+perintah	bxClsAdd	+ Kelas	2	selesai
+perintah	bxClsQ	Kuantil	2	selesai
+perintah	bxClsCut	Pakai cut-off	2	selesai
 perintah	bsOpen	📊 Ringkasan seluruh model per RL…	7	belum
 perintah	lyApply	Terapkan flitch	4	belum
 perintah	lyAuditCsv	Daftar setiap blok per poligon dengan perhitungan kedua metode	5	belum
@@ -245,9 +245,9 @@ perintah	amCsv	⇩ Rekon CSV	6	belum
 perintah	amCells	⇩ Sub-blok CSV	6	belum
 perintah	amMdl	Butuh block model resmi dari file .mdl dan hasil hitung	6	belum
 perintah	TP.gabung	▲ Gabungkan topografi × desain pit	7	belum
-perintah	KIN.salin	Salin laporan kinerja	2	belum
-perintah	drawFit	Fit	2	belum
-perintah	drawClose	Batal	2	belum
+perintah	KIN.salin	Salin laporan kinerja	2	selesai
+perintah	drawFit	Fit	2	selesai
+perintah	drawClose	Batal	2	selesai
 perintah	uiStats	Ringkasan ▾	9	belum
 perintah	TP.legSet	Kecilkan	7	belum
 perintah	gsRun	[tombolnya disembunyikan di HTML 0.24.125] ↻ Hitung	luar	belum
@@ -267,12 +267,12 @@ perintah	FP.pick	📁 Buka / pilih folder proyek	1	selesai
 perintah	SA.slotClear	Hapus	3	belum
 perintah	SA.spRender	Hapus	3	belum
 perintah	SA.spDel	Hapus	3	belum
-perintah	SA.go	Buka block model →	2	belum
+perintah	SA.go	Buka block model →	2	selesai
 perintah	dmPrev	Sebelumnya	9	belum
 perintah	dmToggle		9	belum
 perintah	dmNext	Berikutnya	9	belum
 perintah	dmStop	■ Stop	9	belum
-perintah	toggle2D	Lihat sayatan yang aktif sebagai penampang #D	2	belum
+perintah	toggle2D	Lihat sayatan yang aktif sebagai penampang #D	2	selesai
 perintah	amRun	⚙ Hitung flitch RL #–#	6	belum
 perintah	amClearRes	Buang sub-blok hasil hitung flitch aktif dari Sayatan #D / #D; poligon	6	belum
 perintah	am3RunAll	Jalankan as-mined untuk setiap flitch yang punya poligon	6	belum
@@ -368,11 +368,11 @@ modul	amups.js	GC-Ex Block Model 0.14: sampel as-mined (channel & bor) — Ganti
 modul	bahasa.js	bahasa.js — pemilih bahasa antarmuka GC-Ex (Block Model + Drillhole), tahap 1: menu, tombol, judul panel, labe	9	belum
 modul	bahasa_kamus.js	DIBUAT OTOMATIS oleh tools/bahasa/buat_kamus.py dari web-src/bahasa/kamus.tsv - jangan diedit langsung.	9	belum
 modul	bigline.js	GC-Ex: pembaca garis berukuran jumbo (topografi / desain pit .str, .dxf, .csv/.xyz)	3	belum
-modul	bm2dimg.js	GC-Ex Block Model 0.14: blok BM di Penampang 2D sebagai SATU gambar raster	2	belum
-modul	bmrot.js	bmrot.js — block model terotasi (rotasi bearing / sumbu Z), BM 0.24.112.	2	belum
+modul	bm2dimg.js	GC-Ex Block Model 0.14: blok BM di Penampang 2D sebagai SATU gambar raster	2	selesai
+modul	bmrot.js	bmrot.js — block model terotasi (rotasi bearing / sumbu Z), BM 0.24.112.	2	selesai
 modul	brand.css	GC-Ex 0.19: identitas visual bersama (selaras DB-Ex)	9	belum
 modul	brand.js	GC-Ex 0.19: identitas visual bersama + nama project site	1	selesai
-modul	delaunator.min.js	delaunator.min.js	2	belum
+modul	delaunator.min.js	delaunator.min.js	2	selesai
 modul	demodata.js	DATA LATIHAN BAWAAN UNTUK TOMBOL DEMO	9	belum
 modul	demohalus.js	GC-Ex (BM 0.24.104 / DH 0.24.107): DEMO SEHALUS VIDEO TANGKAPAN LAYAR	9	belum
 modul	demox.js	TOMBOL DEMO: URUTAN TUTORIAL, TEKS PENDEK, TEMPO LEBIH CEPAT	9	belum
@@ -385,22 +385,22 @@ modul	flrev_bm.js	GC-Ex Block Model 0.20: ADDITIONAL FLAGGING + REVIEW FLITCH PE
 modul	fp2.js	FOLDER PROYEK v2: folder per proyek, bilah peringatan, perangkat sama, cek izin, retry, konflik, peringatan tu	1	selesai
 modul	gcops_bm.js	ALAT HARIAN GRADE CONTROL — GC-Ex Block Model	5	belum
 modul	geotiff.js	geotiff.js 2.1.3 (MIT, https://github.com/geotiffjs/geotiff.js) -- pembaca GeoTIFF untuk ortofoto Ore Works (o	3	belum
-modul	glskip.js	3D: jangan kirim ulang lapisan yang tidak berubah (Drillhole 0.24.42; Block Model 0.24.47 — berkas bersama web	2	belum
+modul	glskip.js	3D: jangan kirim ulang lapisan yang tidak berubah (Drillhole 0.24.42; Block Model 0.24.47 — berkas bersama web	2	selesai
 modul	guide.js	GC-Ex: panduan langkah (GC-Ex Block Model & GC-Ex Drillhole)	9	belum
 modul	hires.js	GC-Ex — TOPOGRAFI & ORTHOFOTO RESOLUSI SANGAT TINGGI TANPA KORBAN PERFORMA (0.24 / 0.14)	3	belum
 modul	inner_z.js	String ganda / flagging sejajar dengan string induknya (BM 0.24.116, pemilik 27-11-2026)	4	belum
 modul	keluarga_bm.css	GC-Ex Block Model 0.24.108: palet "Keluarga GC-Ex" (disetujui pemilik 17 Nov 2026)	9	belum
-modul	kinerja.js	Kinerja: diagnosa GPU + catatan jeda nyata di mesin pemakai (Block Model 0.24.47 / Drillhole 0.24.54)	2	belum
+modul	kinerja.js	Kinerja: diagnosa GPU + catatan jeda nyata di mesin pemakai (Block Model 0.24.47 / Drillhole 0.24.54)	2	sebagian
 modul	layx_bm.js	BM 0.24.87: pengayaan lembar Layout & Plot PDF (layx_bm.js)	5	belum
 modul	manifold.js	manifold-3d 3.5.4 (Apache License 2.0, https://github.com/elalish/manifold) -- boolean mesh untuk menyatukan s	8	belum
-modul	mdlattr.js	Pembaca DAFTAR ATRIBUT block model Surpac .mdl (Version 4.0) — dipakai GC-Ex Block Model & Drillhole	2	belum
-modul	mdlbig.js	GC-Ex Desktop: prompt(), alert(), confirm(), drag-drop	2	belum
+modul	mdlattr.js	Pembaca DAFTAR ATRIBUT block model Surpac .mdl (Version 4.0) — dipakai GC-Ex Block Model & Drillhole	2	selesai
+modul	mdlbig.js	GC-Ex Desktop: prompt(), alert(), confirm(), drag-drop	2	sebagian
 modul	mdlsum.js	ringkasan SELURUH block model per RL (dihitung backend dari cache, model besar)	7	belum
 modul	mfbool.js	BOOLEAN MESH (MFB) -- dipakai GC-Ex Drill Hole & GC-Ex Block Model	8	belum
 modul	mode_kerja.js	mode_kerja.js — pindah mode Dig Block <-> As-Mined & tombol "Nol & simpan" (GC-Ex Block Model).	6	belum
 modul	multiel.js	MULTI-ELEMEN: elemen laporan yang bisa dicentang (Au, Ag, Cu, Pb, Zn, SxS, ...)	4	sebagian
 modul	ortho2d_bm.js	ORTHOFOTO RESOLUSI TINGGI DI PENAMPANG 2D & FLITCH (GC-Ex Block Model)	3	belum
-modul	palet.js	GC-Ex Block Model 0.24.109 / Drillhole 0.24.111: GANTI PALET WARNA (10 palet)	2	belum
+modul	palet.js	GC-Ex Block Model 0.24.109 / Drillhole 0.24.111: GANTI PALET WARNA (10 palet)	2	selesai
 modul	period_bm.js	LAPORAN PERIODE (MINGGUAN / BULANAN) — GC-Ex Block Model	6	belum
 modul	plotly.js	[pustaka grafik peramban, diganti egui/wgpu] ! For license information please see plotly.min.js.LICENSE.txt	luar	belum
 modul	popout.js	GC-Ex (Block Model 0.24.60+ / Drillhole 0.24.63+): BAGIAN PANEL → JENDELA POP-UP	9	belum
@@ -415,10 +415,10 @@ modul	rppit.js	REPORTING: BEBERAPA DESAIN PIT & PROGRES TOPO-KE-TOPO	7	belum
 modul	rpsfrac.js	REPORTING BM: PROPORSI VOLUME BLOK TERHADAP PERMUKAAN (cara GC-Ex)	7	belum
 modul	rpsub.js	Blok INDUK octree dipecah ke sub-blok minimum (Reporting BM & ringkasan per RL)	7	belum
 modul	sambung.js	sambung.js — "Sambungkan file": file sumber proyek yang pindah / hilang (BM 0.24.114, DH 0.24.116).	1	selesai
-modul	sec_bm.js	GC-Ex Block Model 0.14: UI sayatan SAMA dengan GC-Ex Drillhole	2	belum
+modul	sec_bm.js	GC-Ex Block Model 0.14: UI sayatan SAMA dengan GC-Ex Drillhole	2	selesai
 modul	sgfix.js	SG terpusat, metode tonase "Seperti Surpac", audit blok per poligon	4	belum
 modul	shell_bm.js	GC-Ex Block Model 0.24.78: shell ala Ore Works (tahap 1 + 2)	9	belum
-modul	skala.js	GC-Ex (Block Model 0.24.91 / Drillhole 0.24.100): SKALA DI SETIAP JENDELA 2D & 3D	2	belum
+modul	skala.js	GC-Ex (Block Model 0.24.91 / Drillhole 0.24.100): SKALA DI SETIAP JENDELA 2D & 3D	2	selesai
 modul	skin_bm.js	GC-Ex Block Model 0.24.74 — TEMA "RASA SOFTWARE" TAHAP 1: PROJECT TREE & PANEL PROPERTI	9	belum
 modul	skin_bm_solid.css	GC-Ex Block Model: tampilan PADAT (tanpa transparansi / gradasi pudar)	9	belum
 modul	strwarna_bm.js	GC-Ex Block Model 0.24.94: SATU NOMOR STRING = SATU WARNA (STR & DXF)	5	belum
@@ -426,20 +426,20 @@ modul	svbool_bm.js	SOLID VEIN AKTUAL: SATUKAN PULAU (boolean union) -- GC-Ex Blo
 modul	svein_bm.js	SOLID VEIN AKTUAL (trial) — GC-Ex Block Model	8	belum
 modul	svrek_bm.js	SOLID VEIN AKTUAL: REKONSILIASI DENGAN WIREFRAME MODEL -- GC-Ex Block Model 0.24.71	8	belum
 modul	theme_earthy.css	GC-Ex Block Model: tema EARTHY (membumi & redup) + tipografi UI sistem	9	belum
-modul	theme_ui.js	GC-Ex: tipografi grafik seragam (font UI sistem)	2	belum
+modul	theme_ui.js	GC-Ex: tipografi grafik seragam (font UI sistem)	2	selesai
 modul	tinhr.js	GC-Ex — PERMUKAAN TOPOGRAFI & DESAIN PIT RESOLUSI PENUH (TIN) — Block Model & Drill Hole (0.24.50 / 0.24.57)	3	belum
 modul	tinz.js	GC-Ex — INTERPOLASI Z DARI TITIK DENGAN TRIANGULASI (TIN), cara Surpac DTM — Block Model 0.24.59	3	belum
 modul	topopit_bm.js	GC-Ex Block Model 0.24.73 — TOPO × PIT, BATAS PERMUKAAN BLOK, BUKA ATAP, LEGENDA	7	belum
 modul	tutup.js	GC-Ex (BM 0.24.103 / DH 0.24.106): KOTAK MELAYANG BISA DITUTUP + TEKS PENJELAS DIRINGKAS	9	belum
 modul	ui19.js	GC-Ex 0.19: perbaikan UI bersama (Block Model & Drillhole Ultimate)	9	belum
 modul	ui_layer.js	UI SERAGAM GC-Ex (diselaraskan dengan GC-Ex Drillhole Ultimate)	9	belum
-modul	ukur.js	GC-Ex (Block Model 0.24.99 / Drillhole 0.24.102): UKUR JARAK DI 3D & PENAMPANG / PETA 2D	2	belum
+modul	ukur.js	GC-Ex (Block Model 0.24.99 / Drillhole 0.24.102): UKUR JARAK DI 3D & PENAMPANG / PETA 2D	2	selesai
 modul	wm.js	Watermark hak cipta (kedua aplikasi)	1	selesai
 node	dig.pst.<…>	hanya muncul pada keadaan tertentu (gcops_bm.js)	4	belum
 node	fl.ortho	hanya muncul pada keadaan tertentu (ortho2d_bm.js)	3	belum
 node	proj.db	hanya muncul pada keadaan tertentu (projdb.js)	1	sebagian
 node	sv.p.<…>.isl.<…>	hanya muncul pada keadaan tertentu (svein_bm.js)	8	belum
-pintasan	gcex_base.html : Escape	Escape	2	belum
+pintasan	gcex_base.html : Escape	Escape	2	selesai
 pintasan	gcex_base.html : Backspace Enter Escape	Backspace Enter Escape	4	belum
 pintasan	gcex_base.html : ArrowLeft ArrowRight Escape Spasi	ArrowLeft ArrowRight Escape Spasi	9	belum
 pintasan	gcex_base.html : Enter Escape z	Enter Escape z	4	belum
@@ -450,28 +450,28 @@ pintasan	mode_kerja.js : 0 1 2	0 1 2	6	belum
 pintasan	ptree.js : Enter Escape	Enter Escape	9	belum
 pintasan	ptree.js : ArrowDown ArrowLeft ArrowRight ArrowUp ContextMenu F10 F2 Spasi	ArrowDown ArrowLeft ArrowRight ArrowUp ContextMenu F10 F2 Spasi	9	belum
 pintasan	ptree.js : Escape	Escape	9	belum
-pintasan	sec_bm.js : Escape	Escape	2	belum
-pintasan	sec_bm.js : Enter	Enter	2	belum
-pintasan	sec_bm.js : PageDown PageUp	PageDown PageUp	2	belum
+pintasan	sec_bm.js : Escape	Escape	2	selesai
+pintasan	sec_bm.js : Enter	Enter	2	selesai
+pintasan	sec_bm.js : PageDown PageUp	PageDown PageUp	2	selesai
 pintasan	shell_bm.js : Escape	Escape	9	belum
-pintasan	ukur.js : baris lain	lihat penangan keydown di ukur.js	2	belum
-perintah	orthoChanged	fungsi di gcex_base.html	2	belum
-perintah	updatePlot	fungsi di gcex_base.html	2	belum
-perintah	benchChanged	fungsi di gcex_base.html	2	belum
+pintasan	ukur.js : baris lain	lihat penangan keydown di ukur.js	2	selesai
+perintah	orthoChanged	fungsi di gcex_base.html	2	selesai
+perintah	updatePlot	fungsi di gcex_base.html	2	selesai
+perintah	benchChanged	fungsi di gcex_base.html	luar	belum
 perintah	geoChanged	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
-perintah	domAttrChanged	fungsi di gcex_base.html	2	belum
-perintah	modeChanged	fungsi di gcex_base.html	2	belum
-perintah	ptChanged	fungsi di gcex_base.html	2	belum
-perintah	dipChanged	fungsi di gcex_base.html	2	belum
+perintah	domAttrChanged	fungsi di gcex_base.html	luar	belum
+perintah	modeChanged	fungsi di gcex_base.html	2	selesai
+perintah	ptChanged	fungsi di gcex_base.html	2	selesai
+perintah	dipChanged	fungsi di gcex_base.html	2	selesai
 perintah	dDraft	fungsi di gcex_base.html	4	belum
 perintah	plSave	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
 perintah	plDef	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
 perintah	plRead	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
 perintah	plRefresh	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
-perintah	dUpdate	fungsi di gcex_base.html	2	belum
-perintah	lightChanged	fungsi di gcex_base.html	2	belum
-perintah	perfApply	fungsi di gcex_base.html	2	belum
-perintah	drawRender	fungsi di gcex_base.html	2	belum
+perintah	dUpdate	fungsi di gcex_base.html	2	selesai
+perintah	lightChanged	fungsi di gcex_base.html	2	selesai
+perintah	perfApply	fungsi di gcex_base.html	2	selesai
+perintah	drawRender	fungsi di gcex_base.html	2	selesai
 perintah	gsEdit	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
 perintah	SA.openProjFile	fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model	3	belum
 perintah	SA.slotFile	fungsi di gcex_base.html § database: deteksi peran tabel	3	belum
@@ -480,7 +480,7 @@ perintah	SA.roleChanged	fungsi di gcex_base.html § database: deteksi peran tabe
 kendali	SA.slotFile(survey)	isian di gcex_base.html § database: deteksi peran tabel	3	belum
 kendali	SA.slotFile(assay)	isian di gcex_base.html § database: deteksi peran tabel	3	belum
 kendali	SA.slotFile(geo)	isian di gcex_base.html § database: deteksi peran tabel	3	belum
-perintah	SA.preview	fungsi di gcex_base.html § susun data viewer (sama dengan modul VBA)	2	belum
+perintah	SA.preview	fungsi di gcex_base.html § susun data viewer (sama dengan modul VBA)	luar	belum
 perintah	SA.bmPick	fungsi di gcex_base.html § data spasial	3	belum
 perintah	SA.addSp	fungsi di gcex_base.html § data spasial	3	belum
 kendali	SA.addSp(topo)	isian di gcex_base.html § data spasial	3	belum
@@ -502,20 +502,20 @@ kendali	mdSet(models)	isian di gcex_base.html	4	belum
 kendali	mdSet(pts)	isian di gcex_base.html	4	belum
 kendali	mdSet(str)	isian di gcex_base.html	4	belum
 perintah	mdStrToDig	fungsi di gcex_base.html	4	belum
-perintah	bxSet	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
-kendali	bxSet(attr)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
-perintah	bxCatSet	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
-perintah	bxCatC	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
-perintah	bxClsSet	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
-kendali	bxSet(fAttr)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
-kendali	bxSet(fOp)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
-kendali	bxSet(fVal)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
-kendali	bxSet(op)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
-kendali	bxSet(sg)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
-kendali	bxSet(sgCol)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
-perintah	bxDlgClose	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
-perintah	bxDlgFile	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
-perintah	bxDlgGo	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+perintah	bxSet	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
+kendali	bxSet(attr)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
+perintah	bxCatSet	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
+perintah	bxCatC	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
+perintah	bxClsSet	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
+kendali	bxSet(fAttr)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
+kendali	bxSet(fOp)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
+kendali	bxSet(fVal)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
+kendali	bxSet(op)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
+kendali	bxSet(sg)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
+kendali	bxSet(sgCol)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
+perintah	bxDlgClose	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
+perintah	bxDlgFile	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
+perintah	bxDlgGo	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
 perintah	lySet	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
 kendali	lySet(paper)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
 kendali	lySet(orient)	isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
@@ -540,7 +540,7 @@ kendali	dbSet(dbMode)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis 
 kendali	dbSet(bodyGap)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
 kendali	dbSet(rAttr)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
 perintah	dbRSet	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-perintah	bxE	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+perintah	bxE	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
 perintah	lyDestSet	fungsi di gcex_base.html § komposit flitch: kadar tiap kolom XY	4	belum
 kendali	dbSet(mmw)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
 kendali	dbSet(mmwMode)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
@@ -555,7 +555,7 @@ kendali	dbSet(sfCodes)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis
 kendali	dbSet(sxsAttr)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
 kendali	dbSet(sxsThr)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
 kendali	dbSet(dbMat)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
-kendali	bxSet(snap)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+kendali	bxSet(snap)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	4	belum
 kendali	dbSet(strD)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
 perintah	dbPickT	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	belum
 perintah	lySel	fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
@@ -667,13 +667,13 @@ perintah	LX.set	fungsi di layx_bm.js	5	belum
 kendali	LX.set(lx)	isian di layx_bm.js	5	belum
 perintah	LX.noteSet	fungsi di layx_bm.js	5	belum
 perintah	LX.noteDel	fungsi di layx_bm.js	5	belum
-perintah	SA.mdlCacheGanti	fungsi di mdlbig.js	2	belum
+perintah	SA.mdlCacheGanti	fungsi di mdlbig.js	2	selesai
 perintah	bsClose	fungsi di mdlsum.js	7	belum
 perintah	bsRender	fungsi di mdlsum.js	7	belum
 perintah	bsRun	fungsi di mdlsum.js	7	belum
 perintah	bsCsv	fungsi di mdlsum.js	7	belum
 perintah	bsPilih	fungsi di mdlsum.js	7	belum
-perintah	elToggle	fungsi di multiel.js	2	belum
+perintah	elToggle	fungsi di multiel.js	2	selesai
 perintah	SA.dirty	fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model	3	belum
 perintah	PRD.isi	fungsi di period_bm.js	6	belum
 perintah	PRD.set	fungsi di period_bm.js	6	belum
@@ -714,8 +714,8 @@ perintah	RPX.panel	fungsi di rppit.js	7	belum
 perintah	rpSet	fungsi di rpbm.js	7	belum
 kendali	rpSet(sfrac)	isian di rpbm.js	7	belum
 kendali	rpSet(sfN)	isian di rpbm.js	7	belum
-perintah	s3Paint	fungsi di sec_bm.js	2	belum
-perintah	s3Off	fungsi di sec_bm.js	2	belum
+perintah	s3Paint	fungsi di sec_bm.js	2	selesai
+perintah	s3Off	fungsi di sec_bm.js	2	selesai
 kendali	bxSGset(sgZero)	isian di sgfix.js	4	belum
 kendali	bxSGset(sgRep)	isian di sgfix.js	4	belum
 perintah	SWN.lupaSitus	fungsi di strwarna_bm.js	5	belum
@@ -772,30 +772,30 @@ perintah	TP.ekspor	fungsi di topopit_bm.js	7	belum
 perintah	TP.vis	fungsi di topopit_bm.js	7	belum
 perintah	TP.setGaris	fungsi di topopit_bm.js	7	belum
 perintah	TP.op	fungsi di topopit_bm.js	7	belum
-kendali	bxSet(tpB)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	belum
+kendali	bxSet(tpB)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	7	belum
 perintah	lyrState	fungsi di ui_layer.js	9	belum
 perintah	lyrSet	fungsi di ui_layer.js	9	belum
 perintah	lyrPreset	fungsi di ui_layer.js	9	belum
-bagian	BLOCK MODEL	BLOCK MODEL (menu Block Model)	2	belum
+bagian	BLOCK MODEL	BLOCK MODEL (menu Block Model)	2	selesai
 bagian	LAYOUT & PLOT PDF	LAYOUT & PLOT PDF (dig plan / oreblock)	5	belum
 bagian	komposit flitch	komposit flitch: kadar tiap kolom XY = rata-rata tertimbang tebal x SG dari semua blok di dalam flitch	4	belum
 bagian	DIG BLOCK per FLITCH	DIG BLOCK per FLITCH (otomatis + digit manual + running grade & tonnage)	4	belum
 bagian	Demo GC-Ex Block Model	Demo GC-Ex Block Model (tur langkah demi langkah, 5 fps, rekam video)	9	belum
 bagian	Model AS-MINED	Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
-bagian	helpers	helpers (port dari modul VBA)	2	belum
+bagian	helpers	helpers (port dari modul VBA)	2	selesai
 bagian	ZIP / XLSX	ZIP / XLSX	1	selesai
 bagian	database	database: deteksi peran tabel	3	belum
-bagian	susun data viewer	susun data viewer (sama dengan modul VBA)	2	belum
+bagian	susun data viewer	susun data viewer (sama dengan modul VBA)	2	selesai
 bagian	data spasial	data spasial	3	belum
 bagian	model vein / solid & titik survey	model vein / solid & titik survey	3	belum
-bagian	block model CSV	block model CSV	2	belum
+bagian	block model CSV	block model CSV	2	selesai
 bagian	Plotly	[pustaka grafik peramban, diganti egui/wgpu] Plotly	luar	belum
-bagian	jalankan viewer	jalankan viewer	2	belum
+bagian	jalankan viewer	jalankan viewer	2	selesai
 bagian	Data Spasial langsung dari menu ⋯ Project Tree	Data Spasial langsung dari menu ⋯ Project Tree (Block Model 0.24.44, permintaan pemilik 8 Nov 2026)	3	belum
-bagian	init	init	2	belum
-bagian	Surpac block model .mdl	Surpac block model .mdl (Version 4.0, biner big-endian, octree)	2	belum
+bagian	init	init	2	selesai
+bagian	Surpac block model .mdl	Surpac block model .mdl (Version 4.0, biner big-endian, octree)	2	selesai
 bagian	permukaan grid dari string	permukaan grid dari string (topografi / desain pit)	3	belum
-bagian	panel pilihan import .mdl	panel pilihan import .mdl (dipakai popup awal & dialog Block Model)	2	belum
+bagian	panel pilihan import .mdl	panel pilihan import .mdl (dipakai popup awal & dialog Block Model)	2	selesai
 bagian	FOLDER PROYEK	FOLDER PROYEK (penyimpanan tim, File System Access API)	1	selesai
 ekspor	gcex_base.html : bmCsv	[tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari bmCsv	luar	belum
 ekspor	gcex_base.html : gsTxt	[tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsTxt	luar	belum
@@ -835,13 +835,13 @@ ekspor	svein_bm.js : SV.repCsv	jendela simpan dari SV.repCsv	8	belum
 ekspor	svrek_bm.js : SVK.ekspor	jendela simpan dari SVK.ekspor	8	belum
 ekspor	svrek_bm.js : SVK.csv	jendela simpan dari SVK.csv	8	belum
 rute	/excel/register-write	/excel/register-write	6	belum
-rute	/mdl/benches	/mdl/benches	2	belum
-rute	/mdl/cache	/mdl/cache	2	belum
-rute	/mdl/cache/root	/mdl/cache/root	2	belum
-rute	/mdl/cancel	/mdl/cancel	2	belum
-rute	/mdl/open	/mdl/open	2	belum
-rute	/mdl/stat	/mdl/stat	2	belum
-rute	/mdl/subset	/mdl/subset	2	belum
+rute	/mdl/benches	/mdl/benches	2	sebagian
+rute	/mdl/cache	/mdl/cache	2	sebagian
+rute	/mdl/cache/root	/mdl/cache/root	2	sebagian
+rute	/mdl/cancel	/mdl/cancel	2	sebagian
+rute	/mdl/open	/mdl/open	2	sebagian
+rute	/mdl/stat	/mdl/stat	2	sebagian
+rute	/mdl/subset	/mdl/subset	2	sebagian
 rute	/proj/db/info	/proj/db/info	1	selesai
 rute	/proj/db/load	/proj/db/load	1	sebagian
 rute	/proj/db/sync	/proj/db/sync	1	sebagian

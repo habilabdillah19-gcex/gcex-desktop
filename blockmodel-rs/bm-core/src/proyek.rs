@@ -112,28 +112,17 @@ impl Proyek {
         let flitch_db = n(&self.work, "dg");
         let mut r = vec![
             ("Block model", self.work.get("bxName").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or("-").to_string()),
-            ("Titik topografi", ribuan(n(&self.data, "topoData"))),
-            ("Titik desain pit", ribuan(n(&self.data, "pitData"))),
-            ("String dig block", ribuan(flitch_db)),
+            ("Titik topografi", crate::js::ribuan(n(&self.data, "topoData"))),
+            ("Titik desain pit", crate::js::ribuan(n(&self.data, "pitData"))),
+            ("String dig block", crate::js::ribuan(flitch_db)),
         ];
         if let Some(m) = self.work.get("md") {
-            r.push(("Model referensi", ribuan(n(m, "models") + n(m, "pts") + n(m, "str"))));
+            r.push(("Model referensi", crate::js::ribuan(n(m, "models") + n(m, "pts") + n(m, "str"))));
         }
         r
     }
 }
 
-pub fn ribuan(n: usize) -> String {
-    let s = n.to_string();
-    let mut o = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i) % 3 == 0 {
-            o.push('.');
-        }
-        o.push(c);
-    }
-    o
-}
 /// Ukuran berkas gaya `uk()` sambung.js.
 pub fn ukuran(b: u64) -> String {
     let f = b as f64;

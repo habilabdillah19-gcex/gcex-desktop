@@ -1,6 +1,6 @@
 [package]
 name = "bm-app"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 
 [[bin]]
@@ -11,6 +11,9 @@ path = "src/main.rs"
 bm-core = { version = "0.1.0", path = "../bm-core" }
 eframe = { version = "0.38.0", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland"] }
 rfd = "0.18.0"
+glam = "0.30"
+bytemuck = { version = "1.25", features = ["derive"] }
+png = "0.18"
 serde_json = { version = "1.0.157", features = ["float_roundtrip", "preserve_order"] }
 
 [build-dependencies]

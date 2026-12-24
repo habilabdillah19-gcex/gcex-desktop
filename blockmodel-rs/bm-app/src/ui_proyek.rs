@@ -12,6 +12,9 @@ fn pilih_folder(judul: &str, awal: Option<&PathBuf>) -> Option<PathBuf> {
     }
     d.pick_folder()
 }
+pub fn pilih_bm() -> Option<PathBuf> {
+    rfd::FileDialog::new().set_title("Pilih file block model").add_filter("Block model", &["mdl", "csv", "txt"]).pick_file()
+}
 fn pilih_proyek(judul: &str, jenis: &[&str]) -> Option<PathBuf> {
     rfd::FileDialog::new().set_title(judul).add_filter("Proyek GC-Ex", jenis).pick_file()
 }
@@ -44,6 +47,9 @@ impl App {
                         && let Some(p) = pilih_proyek("Buka file proyek", &["prj", "dh3d"])
                     {
                         self.buka_berkas(p);
+                    }
+                    if ui.button("Proyek baru dari block model…").clicked() {
+                        self.pilih_impor();
                     }
                     if let Some(d) = self.folder_terakhir.clone() {
                         let n = d.file_name().unwrap_or_default().to_string_lossy().into_owned();
@@ -112,6 +118,9 @@ impl App {
             && let Some(p) = pilih_proyek("Buka file proyek", &["prj", "dh3d"])
         {
             self.buka_berkas(p);
+        }
+        if tekan(ui, ada, "Import ulang (data lain dipertahankan)…") {
+            self.pilih_impor();
         }
         ui.separator();
         if tekan(ui, ada && bebas, "Simpan sebagai file .prj…") {
@@ -506,7 +515,7 @@ impl App {
                     egui::ScrollArea::vertical().max_height(340.0).show(ui, |ui| {
                         egui::Grid::new("db_tabel").num_columns(2).striped(true).show(ui, |ui| {
                             for (t, n) in &i.tabel {
-                                baris(ui, t, format!("{} baris", proyek::ribuan(*n as usize)));
+                                baris(ui, t, format!("{} baris", bm_core::js::ribuan(*n as usize)));
                             }
                             for v in &i.view {
                                 baris(ui, v, "view");
@@ -540,6 +549,35 @@ impl App {
                         if utama(ui, "Hapus salinan") {
                             lalu!(|a, d| if let Dialog::Hapus(n) = d {
                                 a.hapus_lokal(n);
+                            });
+                        }
+                        if batal(ui, "Batal") {
+                            lalu!(|_, _| {});
+                        }
+                    });
+                }
+                Dialog::HapusBlok => {
+                    let n = self.v.model().map(|m| m.nama.clone()).or(self.proyek.as_ref().and_then(|p| p.work["bxName"].as_str().map(Into::into))).unwrap_or_default();
+                    judul(ui, "Hapus block model?");
+                    ui.label(format!("Block model \"{n}\" beserta kelas warnanya dilepas dari proyek ini. File sumbernya dan data proyek yang lain tidak disentuh."));
+                    ui.horizontal(|ui| {
+                        if utama(ui, "Hapus block model") {
+                            lalu!(|a, _| a.hapus_blok());
+                        }
+                        if batal(ui, "Batal") {
+                            lalu!(|_, _| {});
+                        }
+                    });
+                }
+                Dialog::ProyekBaru(f) => {
+                    judul(ui, "Folder belum berisi proyek");
+                    ui.label(format!("Folder \"{}\" belum berisi proyek GC-Ex. Buat proyek baru di sana dari file block model (.mdl atau CSV)?\n\nUntuk memindahkan proyek yang sudah ada, buka dulu proyek itu, lalu pilih folder ini lagi.", f.display()));
+                    ui.horizontal(|ui| {
+                        if utama(ui, "Pilih file block model…") {
+                            lalu!(|a, d| if let Dialog::ProyekBaru(f) = d {
+                                if let Some(b) = pilih_bm() {
+                                    a.buka_impor(b, Some(f));
+                                }
                             });
                         }
                         if batal(ui, "Batal") {

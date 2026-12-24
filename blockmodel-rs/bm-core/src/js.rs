@@ -97,9 +97,94 @@ pub fn angka(x: f64) -> String {
     if x < 0.0 { format!("-{s}") } else { s }
 }
 
+/// Angka untuk JSON seperti `JSON.stringify`: bilangan bulat tanpa pecahan, NaN dan tak hingga menjadi null.
+pub fn nilai(v: f64) -> serde_json::Value {
+    if v.fract() == 0.0 && v.abs() < 9e15 { (v as i64).into() } else { v.into() }
+}
+pub fn larik(v: &[f64]) -> Vec<serde_json::Value> {
+    v.iter().map(|&x| nilai(x)).collect()
+}
+/// Pemisah ribuan titik.
+pub fn ribuan(n: usize) -> String {
+    let s = n.to_string();
+    let mut o = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i) % 3 == 0 {
+            o.push('.');
+        }
+        o.push(c);
+    }
+    o
+}
+/// `Number(s)`
+pub fn number(s: &str) -> f64 {
+    let s = s.trim();
+    match s {
+        "" => 0.0,
+        "Infinity" | "+Infinity" => f64::INFINITY,
+        "-Infinity" => f64::NEG_INFINITY,
+        _ => awal_angka(s).filter(|&n| n == s.len()).map_or(f64::NAN, |_| s.parse().unwrap_or(f64::NAN)),
+    }
+}
+/// `parseFloat(s)`
+pub fn parse_float(s: &str) -> f64 {
+    let s = s.trim_start();
+    awal_angka(s).map_or(f64::NAN, |n| s[..n].parse().unwrap_or(f64::NAN))
+}
+/// Panjang angka desimal di awal teks: `[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?`
+pub fn awal_angka(s: &str) -> Option<usize> {
+    let b = s.as_bytes();
+    let digit = |mut i: usize| {
+        while b.get(i).is_some_and(u8::is_ascii_digit) {
+            i += 1;
+        }
+        i
+    };
+    let a = matches!(b.first(), Some(b'+' | b'-')) as usize;
+    let mut i = digit(a);
+    let mut ada = i > a;
+    if b.get(i) == Some(&b'.') {
+        let j = digit(i + 1);
+        if ada || j > i + 1 {
+            ada = true;
+            i = j;
+        }
+    }
+    if !ada {
+        return None;
+    }
+    if matches!(b.get(i), Some(b'e' | b'E')) {
+        let e = i + 1 + matches!(b.get(i + 1), Some(b'+' | b'-')) as usize;
+        let j = digit(e);
+        if j > e {
+            i = j;
+        }
+    }
+    Some(i)
+}
+/// `+x.toPrecision(p)`: nilai tepat di tengah dibulatkan menjauhi nol, seperti JS.
+pub fn r_precision(x: f64, p: usize) -> f64 {
+    if x == 0.0 || !x.is_finite() {
+        return x;
+    }
+    let a = x.abs();
+    // ekspansi desimal eksak tanpa nol di depan
+    let full = format!("{a:.1100}");
+    let (bulat, pecah) = full.split_once('.').unwrap();
+    let semua = format!("{bulat}{pecah}");
+    let nol = semua.len() - semua.trim_start_matches('0').len();
+    let mut n: u64 = semua[nol..nol + p].parse().unwrap();
+    if semua.as_bytes().get(nol + p).is_some_and(|&c| c >= b'5') {
+        n += 1;
+    }
+    let e = bulat.len() as i64 - nol as i64 - p as i64;
+    let v: f64 = format!("{n}e{e}").parse().unwrap();
+    if x < 0.0 { -v } else { v }
+}
+
 #[cfg(test)]
 mod uji {
-    use super::to_fixed;
+    use super::*;
     #[test]
     fn seperti_js() {
         assert_eq!(to_fixed(0.0625, 3), "0.063");
@@ -114,5 +199,12 @@ mod uji {
         assert_eq!(to_fixed(9100465.552480625, 3), "9100465.552");
         assert_eq!(to_fixed(240.0, 1), "240.0");
         assert_eq!(to_fixed(1e21, 2), "1e+21");
+    }
+    #[test]
+    fn angka_dari_teks() {
+        assert_eq!([0.125, 125.0, 9.96, 0.00125, 1234.0].map(|v| r_precision(v, 2)), [0.13, 130.0, 10.0, 0.0013, 1200.0]);
+        assert_eq!((parse_float("1.5abc"), parse_float(".5e"), number(""), number(" 2e1 ")), (1.5, 0.5, 0.0, 20.0));
+        assert!(number("1a").is_nan() && parse_float(".").is_nan() && parse_float("-").is_nan());
+        assert_eq!((ribuan(1234567), ribuan(999)), ("1.234.567".into(), "999".into()));
     }
 }

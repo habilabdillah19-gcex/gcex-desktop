@@ -1,11 +1,17 @@
 //! GC-Ex Block Model native: jendela, bilah menu, Project Tree, Properti. Hitungan berada di `bm-core`.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod gerbang;
+mod impor;
+mod kamera;
 mod kerja;
+mod pandang;
 mod pohon;
+mod render3d;
 mod sesi;
-mod titipan;
+mod tampil;
 mod tema;
+mod titipan;
+mod ui_blok;
 mod ui_proyek;
 #[cfg(test)]
 mod uji_ui;
@@ -55,6 +61,8 @@ pub struct App {
     pub daftar: Vec<Entri>,
     pub folder_terakhir: Option<PathBuf>,
 
+    pub v: tampil::Tampil,
+    pub impor: Option<impor::Impor>,
     pub proyek: Option<Proyek>,
     /// naik setiap project di jendela diganti
     pub nomor: u64,
@@ -100,7 +108,10 @@ impl App {
             let l = kunci(&pref);
             (l.teks("pengguna").to_string(), l.teks("perangkat").to_string(), l.teks("tema") != "terang", l.teks("folder_terakhir").to_string())
         };
+        let v = tampil::Tampil::baru(&kunci(&pref));
         let mut a = App {
+            v,
+            impor: None,
             pilih: pohon::AKAR[0].0,
             gelap,
             layar_penuh: false,
@@ -175,12 +186,17 @@ impl App {
             b(self);
         }
         self.detik();
+        self.muat_bila_perlu();
         if self.gerbang != Gerbang::Buka {
             self.ui_gerbang(ui);
             self.ui_dialog(&ui.ctx().clone());
             return;
         }
         self.pintasan(ui.ctx());
+        // file yang dijatuhkan ke jendela
+        if let Some(p) = ui.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf())) {
+            self.nanti = Some(p);
+        }
         if self.sibuk.is_some() || self.tunda.is_some() || self.pamit.is_some() {
             ui.disable();
         }
@@ -194,6 +210,7 @@ impl App {
         }
         self.ui_kabar(ui.ctx());
         let ctx = ui.ctx().clone();
+        self.ui_impor(&ctx);
         self.ui_dialog(&ctx);
         self.ui_sibuk(&ctx);
     }
@@ -213,16 +230,15 @@ impl App {
             ui.label(tema::judul_seksi("Properti"));
             ui.label(tema::tebal(self.judul_node()));
             egui::ScrollArea::vertical().show(ui, |ui| {
-                if self.pilih == "proj" {
-                    self.ui_properti_proyek(ui);
-                } else {
-                    ui.label(format!("Belum dipindahkan (tahap {}).", pohon::tahap(self.pilih)));
+                match self.pilih {
+                    "proj" => self.ui_properti_proyek(ui),
+                    "bm" => self.ui_properti_blok(ui),
+                    "set" => self.ui_properti_tampilan(ui),
+                    x => drop(ui.label(format!("Belum dipindahkan (tahap {}).", pohon::tahap(x)))),
                 }
             });
         });
-        egui::CentralPanel::default().frame(egui::Frame::new().fill(tema::latar_3d())).show(ui, |ui| {
-            ui.centered_and_justified(|ui| ui.colored_label(tema::redup(), "Tampilan 3D (tahap 2)"));
-        });
+        egui::CentralPanel::default().frame(egui::Frame::new()).show(ui, |ui| self.ui_pandang(ui));
     }
 
     fn pintasan(&mut self, ctx: &egui::Context) {
@@ -385,6 +401,7 @@ fn main() {
     let opsi = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_title(judul()).with_inner_size([1480.0, 900.0]).with_min_inner_size([800.0, 500.0]),
         depth_buffer: 32,
+        multisampling: render3d::MSAA as u16,
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };
@@ -394,7 +411,13 @@ fn main() {
         let bebas = cfg!(debug_assertions) && std::env::var_os("BM_UJI_TANPA_LISENSI").is_some();
         let lisensi = (!bebas).then(|| Lisensi { p: Penyimpan::baru(), appdata: d.clone(), teks: String::new(), pesan: None });
         let mut a = App::baru(&d, lisensi);
+        let p = kunci(&a.pref).teks("palet").to_string();
+        tema::setel_palet(tema::PALET.iter().position(|x| x.0 == p).unwrap_or(0));
         tema::pasang(&cc.egui_ctx, a.gelap);
+        if let Some(rs) = &cc.wgpu_render_state {
+            render3d::pasang(rs);
+            a.v.bingkai.gpu = rs.adapter.get_info().name;
+        }
         a.nanti = berkas;
         a.titipan = titipan;
         Ok(Box::new(a))

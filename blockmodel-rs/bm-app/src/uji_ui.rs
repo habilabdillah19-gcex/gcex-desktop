@@ -603,3 +603,437 @@ fn hanya_satu_jendela() {
     m.selesai(&mut a);
     assert!(a.proyek.is_some() && a.fokus);
 }
+
+// ---------- tahap 2: block model ----------
+use crate::impor::Isi as IsiImpor;
+use crate::tampil::Alat;
+use bm_core::sayatan::Mode;
+
+/// 6 × 4 × 3 blok 10 × 10 × 5 m; kadar naik ke timur, satu atribut teks.
+fn csv(m: &Meja, nama: &str, geser: f64) -> PathBuf {
+    let mut t = String::from("X,Y,Z,XINC,YINC,ZINC,AU,SG,DOMAIN\n");
+    for i in 0..72 {
+        let (x, y, z) = (i % 6, i / 6 % 4, i / 24);
+        t += &format!("{},{},{},10,10,5,{},2.5,{}\n", 500_005.0 + geser + 10.0 * x as f64, 9_000_005.0 + 10.0 * y as f64, 102.5 + 5.0 * z as f64, 0.2 + 0.5 * x as f64, ["OX", "FR"][z / 2]);
+    }
+    let p = m.d.join(nama);
+    fs::write(&p, t).unwrap();
+    p
+}
+fn impor(m: &Meja, a: &mut App, p: PathBuf) {
+    a.buka_berkas(p);
+    m.selesai(a);
+    assert!(a.impor.is_some(), "jendela pilihan import terbuka");
+    a.jalankan_impor();
+    m.selesai(a);
+    assert!(a.impor.is_none(), "{}", a.impor.as_ref().map_or("", |i| &i.pesan));
+}
+fn ada_kabar(a: &App, t: &str) -> bool {
+    a.kabar.iter().any(|k| k.teks.contains(t))
+}
+
+#[test]
+fn proyek_baru_dari_csv_setelan_tersimpan_dan_terbuka_lagi() {
+    let m = Meja::baru("bmcsv");
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "blok uji.csv", 0.0));
+    let p = a.proyek.as_ref().unwrap();
+    assert_eq!((p.nama.as_str(), &p.work["bxName"], &p.work["hasBx"], a.pilih), ("blok uji", &serde_json::json!("blok uji"), &serde_json::json!(true), "bm"));
+    assert_eq!(a.v.model().unwrap().n, 72);
+    let h = a.v.hasil.clone().unwrap();
+    assert_eq!((h.pilihan.idx.len(), h.stat.total.n, h.kotak.len()), (72, 72, 72));
+    assert_eq!(h.stat.total.vol, 72.0 * 500.0);
+
+    // setelan warna, filter, sayatan, dan eksagerasi
+    assert!(a.v.atur.kelas_batas("0.5; 1.5"));
+    a.v.atur.setel_warna(1, "#123456".into());
+    a.v.atur.f_attr = "AU".into();
+    a.v.atur.f_nilai = "1".into();
+    a.atur_berubah();
+    a.v.zx = 2.0;
+    a.mode_sayatan(Mode::Datar);
+    a.v.say.setel_pos(&a.v.area.clone(), 102.5);
+    a.v.say.tebal = 2.0;
+    a.v.say.potong = true;
+    a.sayatan_berubah(false);
+    m.selesai(&mut a);
+    let h = a.v.hasil.clone().unwrap();
+    // AU ≥ 1 → 4 dari 6 kolom, hanya lantai terbawah
+    assert_eq!(h.stat.total.n, 16);
+    let (atur, say) = (a.v.atur.ke_json(), a.v.say.clone());
+    tunggu_simpan(&m, &mut a);
+    assert!(!a.belum_aman());
+    let bx = a.proyek.as_ref().unwrap().work["bx"].clone();
+
+    // dari simpanan komputer ini: blok, warna, dan sayatan identik
+    let mut b = m.app("Budi");
+    let e = b.daftar[0].clone();
+    b.buka_lokal(&e);
+    m.selesai(&mut b);
+    assert_eq!(b.proyek.as_ref().unwrap().work["bx"], bx);
+    assert_eq!((b.v.atur.ke_json(), &b.v.say, b.v.zx), (atur.clone(), &say, 2.0));
+    assert_eq!(b.v.hasil.as_ref().unwrap().stat.total.n, 16);
+    assert!(!b.belum_aman(), "membuka saja tidak menandai perubahan");
+
+    // .prj membawa blok; dibuka di komputer lain
+    let f = m.d.join("kirim.prj");
+    b.simpan_prj(f.clone(), None);
+    m.selesai(&mut b);
+    let mut c = m.app("Citra");
+    c.buka_berkas(f);
+    m.selesai(&mut c);
+    assert_eq!(c.v.hasil.as_ref().unwrap().stat.total.n, 16);
+    assert_eq!(c.v.atur.ke_json(), atur);
+}
+
+#[test]
+fn import_ulang_mempertahankan_data_lain_dan_hapus() {
+    let m = Meja::baru("bmulang");
+    let (_, p) = m.proyek_html();
+    let mut a = m.app("Budi");
+    a.buka_berkas(p);
+    m.selesai(&mut a);
+    a.dialog = None;
+    let lama = a.proyek.clone().unwrap();
+    impor(&m, &mut a, csv(&m, "baru.csv", 0.0));
+    let q = a.proyek.as_ref().unwrap();
+    assert_eq!(q.nama, lama.nama);
+    assert_eq!(q.work["bxName"], "baru");
+    for (k, v) in lama.work.as_object().unwrap().iter().filter(|x| !["bx", "bxui", "bxName", "src", "hasBx", "ui"].contains(&x.0.as_str())) {
+        assert_eq!(&q.work[k], v, "{k} berubah");
+    }
+    a.hapus_blok();
+    m.selesai(&mut a);
+    let w = &a.proyek.as_ref().unwrap().work;
+    assert!(a.v.blok.is_none() && w.get("bx").is_none() && w.get("src").is_none());
+    assert!(a.v.memuat.is_none(), "blok yang dihapus tidak dimuat lagi");
+}
+
+#[test]
+fn folder_kosong_menjadi_proyek_baru() {
+    let m = Meja::baru("bmfolder");
+    let f = m.d.join("Folder Tim");
+    fs::create_dir_all(&f).unwrap();
+    let mut a = m.app("Budi");
+    a.buka_folder(f.clone());
+    m.selesai(&mut a);
+    assert!(matches!(&a.dialog, Some(Dialog::ProyekBaru(d)) if *d == f));
+    a.dialog = None;
+    a.buka_impor(csv(&m, "b.csv", 0.0), Some(f.clone()));
+    m.selesai(&mut a);
+    assert_eq!(a.impor.as_ref().unwrap().proyek.as_deref(), Some("Folder Tim"));
+    a.jalankan_impor();
+    m.selesai(&mut a);
+    assert_eq!(j::teks(&utama(&f).meta, "name"), "Folder Tim");
+    assert!(matches!(a.dialog, Some(Dialog::SalinSumber(_))), "ditawari menyalin file sumber ke folder");
+    let s = a.proyek.as_ref().unwrap().sumber().unwrap();
+    a.dialog = None;
+    let l = a.sumber.clone();
+    a.salin_sumber(s, l);
+    m.selesai(&mut a);
+    tunggu_simpan(&m, &mut a);
+
+    // rekan membuka folder itu: blok dibaca ulang dari file sumber
+    a.dialog = None;
+    a.ke_layar_awal();
+    m.selesai(&mut a);
+    let mut b = m.app("Citra");
+    b.buka_folder(f);
+    m.selesai(&mut b);
+    assert_eq!(b.v.model().unwrap().n, 72, "{}", b.v.alasan);
+    assert_eq!(b.v.hasil.as_ref().unwrap().stat.total.n, 72);
+}
+
+#[test]
+fn impor_salah_isian_dan_galat_tidak_mengganti_model() {
+    let m = Meja::baru("bmgalat");
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "a.csv", 0.0));
+    let lama = a.proyek.as_ref().unwrap().work["bx"].clone();
+    a.buka_berkas(csv(&m, "b.csv", 0.0));
+    m.selesai(&mut a);
+    let i = a.impor.as_mut().unwrap();
+    let IsiImpor::Csv { a: atur, .. } = &mut i.isi else { panic!() };
+    atur.kol[2] = None;
+    a.jalankan_impor();
+    assert_eq!(a.impor.as_ref().unwrap().pesan, "Pilih kolom X, Y, dan Z.");
+    let IsiImpor::Csv { a: atur, rot, .. } = &mut a.impor.as_mut().unwrap().isi else { panic!() };
+    atur.kol[2] = Some(8); // kolom teks: semua koordinat Z tidak valid
+    rot.on = true;
+    rot.b = "dua".into();
+    a.jalankan_impor();
+    assert_eq!(a.impor.as_ref().unwrap().pesan, "Bearing: \"dua\" bukan angka.");
+    let IsiImpor::Csv { rot, .. } = &mut a.impor.as_mut().unwrap().isi else { panic!() };
+    rot.on = false;
+    a.jalankan_impor();
+    m.selesai(&mut a);
+    let i = a.impor.as_ref().unwrap();
+    assert!(!i.jalan && i.pesan.contains("tidak valid"), "{}", i.pesan);
+    assert_eq!(a.proyek.as_ref().unwrap().work["bx"], lama);
+    // batal di tengah jalan
+    let IsiImpor::Csv { a: atur, .. } = &mut a.impor.as_mut().unwrap().isi else { panic!() };
+    atur.kol[2] = Some(2);
+    a.jalankan_impor();
+    a.batal_baca();
+    m.selesai(&mut a);
+    assert_eq!(a.proyek.as_ref().unwrap().work["bxName"], "a");
+    assert!(a.impor.as_ref().unwrap().pesan.starts_with("Dibatalkan."));
+    // tanpa atribut tidak ada yang bisa diwarnai
+    let IsiImpor::Csv { a: atur, .. } = &mut a.impor.as_mut().unwrap().isi else { panic!() };
+    atur.atribut.clear();
+    a.jalankan_impor();
+    assert_eq!(a.impor.as_ref().unwrap().pesan, "Pilih minimal satu atribut.");
+}
+
+#[test]
+fn berkas_bukan_block_model_ditolak() {
+    let m = Meja::baru("bmbukan");
+    let p = m.d.join("rusak.mdl");
+    fs::write(&p, "bukan block model").unwrap();
+    let mut a = m.app("Budi");
+    a.buka_berkas(p);
+    m.selesai(&mut a);
+    assert!(a.impor.is_none() && matches!(&a.dialog, Some(Dialog::Pesan(j, _)) if j.contains("tidak terbaca")));
+}
+
+/// Klik dan tarik di layar 3D / 2D seperti pengguna.
+#[test]
+fn ukur_dan_garis_sayatan_di_layar() {
+    let m = Meja::baru("bmalat");
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "a.csv", 0.0));
+    a.v.kam.az = 180.0;
+    a.v.kam.miring = 90.0;
+    m.selesai(&mut a);
+    let l = a.v.layar;
+    a.v.alat = Alat::Ukur(bm_core::ukur::Ukur { d3: true, p: vec![] });
+    a.klik(l.center());
+    a.klik(l.left_top() + egui::vec2(3.0, 3.0));
+    let Alat::Ukur(u) = &a.v.alat else { panic!() };
+    assert_eq!(u.p.len(), 1, "klik di luar blok bukan titik");
+    // dari atas, permukaan teratas = puncak blok z 115; sudut blok ada di tengah model
+    assert!((u.p[0][2] - 115.0).abs() < 1e-6, "{:?}", u.p);
+    assert!(!a.v.pesan_alat.is_empty());
+
+    // garis timur-barat dari atas → penampang tegak strike 90°
+    a.garis_selesai(l.center() - egui::vec2(120.0, 0.0), l.center() + egui::vec2(120.0, 0.0));
+    m.selesai(&mut a);
+    assert!(a.v.dua_d && a.v.say.mode == Mode::Garis && a.v.say.potong);
+    let g = a.v.say.geom(&a.v.area);
+    assert!((g.az - 90.0).abs() < 0.2 && g.dip == 90.0, "{} {}", g.az, g.dip);
+    assert!(a.v.hasil.as_ref().unwrap().stat.total.n > 0);
+
+    // ukur di 2D memakai sumbu penampang
+    a.v.alat = Alat::Ukur(bm_core::ukur::Ukur { d3: false, p: vec![] });
+    a.klik(a.v.layar.center());
+    a.klik(a.v.layar.center() + egui::vec2(0.0, -40.0));
+    let Alat::Ukur(u) = &a.v.alat else { panic!() };
+    assert!((u.ruas()[0].d - 40.0 * a.v.p2.mpp).abs() < 1e-6);
+    for id in ["bm", "set", "proj"] {
+        a.pilih = id;
+        a.v.slicer = true;
+        lukis(&mut a, &m.ctx, 1480.0, 900.0);
+        lukis(&mut a, &m.ctx, 800.0, 500.0);
+    }
+}
+
+#[test]
+fn blok_terlalu_jauh_dari_data_diberi_tahu() {
+    let m = Meja::baru("bmjauh");
+    let (_, p) = m.proyek_html();
+    let mut a = m.app("Budi");
+    a.buka_berkas(p);
+    m.selesai(&mut a);
+    a.dialog = None;
+    impor(&m, &mut a, csv(&m, "jauh.csv", 200_000.0));
+    let awas = a.v.model().unwrap().awas.clone();
+    assert!(awas.is_some_and(|w| w.contains("tidak overlap")) || matches!(&a.dialog, Some(Dialog::Pesan(j, _)) if j.contains("Acuan")));
+    assert!(ada_kabar(&a, "terpasang"));
+}
+
+#[test]
+fn palet_terbaca_di_kedua_tema() {
+    let ctx = egui::Context::default();
+    for g in [true, false] {
+        for i in 0..crate::tema::PALET.len() {
+            crate::tema::uji_kontras(&ctx, g, i);
+        }
+    }
+}
+
+#[test]
+fn png_bisa_dibaca_lagi() {
+    let m = Meja::baru("png");
+    let p = m.d.join("g.png");
+    let g = egui::ColorImage::filled([3, 2], egui::Color32::from_rgb(10, 20, 30));
+    crate::pandang::tulis_png(&p, &g).unwrap();
+    let mut r = png::Decoder::new(std::io::BufReader::new(fs::File::open(&p).unwrap())).read_info().unwrap();
+    let mut b = vec![0; r.output_buffer_size().unwrap()];
+    let i = r.next_frame(&mut b).unwrap();
+    assert_eq!((i.width, i.height, &b[..4]), (3, 2, &[10, 20, 30, 255][..]));
+}
+
+// ---------- temuan pemeriksa tahap 2 ----------
+/// 100 × 100 × 20 blok 10 m tanpa kolom ukuran: cuplikan HTML melihat jarak X 40 m, jadi volumenya 4 kali.
+#[test]
+fn ukuran_blok_yang_meragukan_harus_dipilih() {
+    use std::fmt::Write;
+    let m = Meja::baru("bmukuran");
+    let mut a = m.app("Budi");
+    let mut t = String::from("X,Y,Z,AU\n");
+    for i in 0..200_000 {
+        writeln!(t, "{},{},{},1", 5 + 10 * (i % 100), 5 + 10 * (i / 100 % 100), 5 + 10 * (i / 10_000)).unwrap();
+    }
+    let p = m.d.join("kisi.csv");
+    fs::write(&p, t).unwrap();
+    a.buka_berkas(p);
+    m.selesai(&mut a);
+    a.jalankan_impor();
+    assert!(a.impor.as_ref().unwrap().pesan.starts_with("Pilih ukuran blok"));
+    let IsiImpor::Csv { a: atur, uk, .. } = &mut a.impor.as_mut().unwrap().isi else { panic!() };
+    assert_eq!(uk[&0], (40.0, 10.0));
+    atur.ukuran = [Some(10.0); 3];
+    a.jalankan_impor();
+    m.selesai(&mut a);
+    assert_eq!(a.v.hasil.as_ref().unwrap().stat.total.vol, 200_000.0 * 1000.0);
+    // pilihan itu tercatat untuk pembacaan ulang dari file sumber
+    let cfg = &a.proyek.as_ref().unwrap().work["src"]["cfg"];
+    assert_eq!(bm_core::bmcsv::Atur::dari_json(cfg).ukuran, [Some(10.0); 3]);
+}
+
+#[test]
+fn berkas_kedua_menunggu_import_pertama() {
+    let m = Meja::baru("bmdua");
+    let mut a = m.app("Budi");
+    let (p, q) = (csv(&m, "satu.csv", 0.0), csv(&m, "dua.csv", 0.0));
+    a.buka_berkas(p.clone());
+    m.selesai(&mut a);
+    a.jalankan_impor();
+    a.nanti = Some(q);
+    lukis(&mut a, &m.ctx, 1280.0, 800.0);
+    m.selesai(&mut a);
+    assert_eq!(a.proyek.as_ref().unwrap().work["src"]["name"], "satu.csv");
+    assert_eq!(a.sumber, LetakSumber::Berkas(p));
+    assert!(a.impor.as_ref().is_some_and(|i| i.berkas.ends_with("dua.csv") && !i.jalan), "file kedua dibuka sesudahnya");
+}
+
+#[test]
+fn model_lebih_luas_bisa_disayat_seluruhnya() {
+    let m = Meja::baru("bmluas");
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "a.csv", 0.0));
+    let t = fs::read_to_string(m.d.join("a.csv")).unwrap() + "500005,9000005,452.5,10,10,5,3,2.5,OX\n";
+    fs::write(m.d.join("b.csv"), t).unwrap();
+    let anch = a.proyek.as_ref().unwrap().data["anch"].clone();
+    impor(&m, &mut a, m.d.join("b.csv"));
+    assert_eq!(a.proyek.as_ref().unwrap().data["anch"], anch, "acuan koordinat tetap");
+    a.mode_sayatan(Mode::Datar);
+    a.v.say.setel_pos(&a.v.area.clone(), 452.5);
+    a.v.say.tebal = 2.0;
+    a.buka_2d(true);
+    a.sayatan_berubah(false);
+    m.selesai(&mut a);
+    assert_eq!((a.v.say.pos, a.v.hasil.as_ref().unwrap().stat.total.n), (452.5, 1));
+}
+
+#[test]
+fn import_batal_saat_model_masih_dimuat() {
+    let m = Meja::baru("bmmuat");
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "a.csv", 0.0));
+    tunggu_simpan(&m, &mut a);
+    let mut b = m.app("Budi");
+    b.buka_lokal(&b.daftar[0].clone());
+    m.selesai(&mut b);
+    b.buka_berkas(m.d.join("a.csv"));
+    m.selesai(&mut b);
+    // model project seolah masih dimuat ketika import dimulai
+    b.v.blok = None;
+    b.v.hasil = None;
+    b.jalankan_impor();
+    b.batal_baca();
+    m.selesai(&mut b);
+    b.impor = None;
+    m.selesai(&mut b);
+    assert_eq!(b.v.model().map(|m| m.n), Some(72));
+}
+
+#[test]
+fn pulihkan_cadangan_mengembalikan_block_model() {
+    let m = Meja::baru("bmpulih");
+    let f = m.d.join("tim");
+    fs::create_dir_all(&f).unwrap();
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "a.csv", 0.0));
+    a.buka_folder(f.clone());
+    m.selesai(&mut a);
+    a.dialog = None;
+    let s = a.proyek.as_ref().unwrap().sumber().unwrap();
+    let l = a.sumber.clone();
+    a.salin_sumber(s, l);
+    m.selesai(&mut a);
+    a.simpan(true, "simpan manual");
+    m.selesai(&mut a);
+    a.hapus_blok();
+    a.simpan(true, "simpan manual");
+    m.selesai(&mut a);
+    a.lihat_cadangan();
+    m.selesai(&mut a);
+    let Some(Dialog::Cadangan(l, _)) = a.dialog.take() else { panic!() };
+    let c = l.into_iter().find(|c| j::bulat(&c.meta, "rev") == a.tampak.base - 1).unwrap();
+    a.pulihkan(c);
+    m.selesai(&mut a);
+    assert_eq!(a.v.model().map(|m| m.n), Some(72), "{} {:?}", a.v.alasan, a.sumber);
+}
+
+#[test]
+fn galat_latar_tidak_mengunci_jendela_import() {
+    let m = Meja::baru("bmmacet");
+    let mut a = m.app("Budi");
+    a.buka_berkas(csv(&m, "a.csv", 0.0));
+    m.selesai(&mut a);
+    a.impor.as_mut().unwrap().jalan = true;
+    a.v.memuat = Some("Membaca…".into());
+    a.galat_kerja();
+    assert!(a.v.memuat.is_none() && !a.impor.as_ref().unwrap().jalan);
+}
+
+#[test]
+fn ganti_proyek_melepas_block_model_dan_ukuran_2d_dibuang() {
+    let m = Meja::baru("bmganti");
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "a.csv", 0.0));
+    a.buka_2d(true);
+    a.v.alat = Alat::Ukur(bm_core::ukur::Ukur { d3: false, p: vec![[1.0, 2.0, 0.0]] });
+    a.mode_sayatan(Mode::Datar);
+    assert!(matches!(&a.v.alat, Alat::Ukur(u) if u.p.is_empty()));
+    a.ke_layar_awal();
+    m.selesai(&mut a);
+    assert!(a.v.blok.is_none() && a.v.hasil.is_none() && a.v.alat == Alat::Tidak);
+}
+
+#[test]
+fn angka_dengan_koma() {
+    use crate::ui_blok::baca_angka;
+    assert_eq!([baca_angka("2,65"), baca_angka("2.65 m"), baca_angka("-3"), baca_angka("abc")], [Some(2.65), Some(2.65), Some(-3.0), None]);
+}
+
+/// Satu lapis blok setinggi 25 m di plan dengan tebal 1 m: sisi atas blok harus di dalam jangkauan gambar.
+#[test]
+fn blok_tebal_tidak_terpotong_di_2d() {
+    let m = Meja::baru("bmtebal");
+    let mut a = m.app("Budi");
+    let p = m.d.join("t.csv");
+    fs::write(&p, "X,Y,Z,XINC,YINC,ZINC,AU\n5,5,50,10,10,25,1\n15,5,50,10,10,25,1\n").unwrap();
+    impor(&m, &mut a, p);
+    a.mode_sayatan(Mode::Datar);
+    a.v.say.tebal = 1.0;
+    a.buka_2d(true);
+    a.sayatan_berubah(false);
+    m.selesai(&mut a);
+    let mvp = a.mvp_2d(a.v.layar).0;
+    for z in [37.5, 62.5] {
+        let q = mvp * glam::DVec4::new(5.0, 5.0, z, 1.0);
+        assert!((0.0..=1.0).contains(&q.z), "z {z}: {}", q.z);
+    }
+}

@@ -13,7 +13,7 @@
 |---|---|---|
 | 0 | Kerangka, perekam kunci jawaban, inventaris, jendela | **selesai** |
 | 1 | Project, folder, kunci, SQLite, lisensi | **selesai**, kecuali pengisian `gcex_proyek.db`: mesinnya sudah ada (`projdb.rs`), tabelnya diisi mulai tahap 4 dan 6 |
-| 2 | Impor CSV / .mdl, 3D, 2D, sayatan, atribut, legenda, ukur | belum |
+| 2 | Impor CSV / .mdl, 3D, 2D, sayatan, atribut, legenda, ukur | **selesai**; cache .mdl di disk (backend Python) diganti pembacaan langsung |
 | 3 | Data spasial, referensi, wireframe, ortofoto | belum |
 | 4 | Flitch, dig block, flagging, tujuan, multi-elemen, SG | satuan elemen saja (`satuan.rs`) |
 | 5 | Laporan grade × tonase, ekspor, layout PDF | belum |
@@ -34,6 +34,7 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | `bm-core/src/js.rs`, `jsmath.rs` | `pitstudio-rs/ps-core/src/` | 8843bad | komentar kepala |
 | `bm-core/tests/jsmath_paritas.rs`, `data/jsmath/trig_k.json.gz` | `pitstudio-rs/` | 8843bad | nama crate |
 | `bm-core/src/lisensi.rs`, `tests/lisensi_paritas.rs`, `data/lisensi/` | `pso-rs/` | 8843bad | kode aplikasi `bm`, folder setelan `GC-Ex` |
+| `bm-app/src/render3d.rs` | `pitstudio-rs/ps-app/` | 8843bad | kotak instansi, tembus pandang, rotasi model |
 | `bm-app/src/tema.rs`, `bm-app/fonts/` | `pitstudio-rs/ps-app/` | 8843bad | nama berkas preferensi; palet periode dibuang |
 
 ## Jebakan yang sudah ditemukan
@@ -45,12 +46,21 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 |---|---|---|
 | `SA.prjOpen` | Membuka `.prj` saat project lain terbuka memuat ulang halaman di tengah pembukaan, sehingga `.prj`-nya bisa tidak jadi terbuka (terlihat saat uji silang) | langsung terbuka |
 | `SA.openProjFile`, `FP.openFolder` | Project senama di peramban tertimpa tanpa bertanya, termasuk pekerjaan yang belum masuk folder | yang lama diamankan dengan nama baru |
-| `sambung.js` | Sesudah "Lewati", file senama berukuran beda tetap dipakai | belum berlaku (tahap 2) |
+| `sambung.js` | Sesudah "Lewati", file senama berukuran beda tetap dipakai | ukuran berbeda ditolak kecuali pengguna memilihnya sendiri |
+| `bxInfer` (import CSV tanpa kolom ukuran) | Di atas 50.000 baris ukuran blok ditebak dari cuplikan baris; pada kisi teratur cuplikannya bisa seirama, mis. 100 × 100 × 20 blok 10 m terbaca 40 m di X, sehingga **volume dan tonase 4 kali** | kedua tebakan ditampilkan; bila berbeda, pengguna harus memilih |
+| `anch` / `G` (menurut kode, tidak dijalankan di HTML) | Import ulang model yang lebih luas: penggeser sayatan tetap berhenti di batas model pertama | batas penggeser mengikuti model |
+| `ukur.js` (menurut kode, tidak dijalankan di HTML) | Titik ukur 2D tidak dihapus saat bidang sayatan berganti, jaraknya mencampur dua sumbu | titik dihapus |
 | `electron/main.js` | `TERMS_VERSION` 2026-10-29, padahal teks syaratnya versi 2026-11-27: pengguna lama tidak diminta menyetujui teks baru | ditiru, menunggu keputusan pemilik |
 
-## Batas sampai tahap 2
-Project yang dibuka dari folder belum membawa blok (dibaca dari file sumber di tahap 2). `.prj` / `.dh3d` yang disimpan dari project seperti itu
-berisi semua pekerjaan dan, bila dicentang, file sumbernya, tetapi tidak berisi blok.
+## Beda yang disengaja (tahap 2)
+| Hal | HTML | Native |
+|---|---|---|
+| Posisi sayatan | kelipatan 0,5 m dari ujung bawah penggeser | persis seperti yang diketik |
+| Garis bebas sepanjang nol | pesan tentang sudut pandang | "Garis terlalu pendek." |
+| Ukur di 3D | menempel ke titik data ≤ 14 px | permukaan blok di bawah kursor; menempel ke sudut blok ≤ 14 px |
+| Kotak di 3D | sampai 60.000 | sampai 400.000 / 150.000 / 60.000 (Pengaturan tampilan) |
+| Bagian 2D | satu gambar raster | kotak 3D diproyeksikan; blok terdepan menutupi yang di belakang |
+| Mode ringan | sakelar sendiri | pilihan Kinerja "Hemat" dan sakelar keterangan blok |
 
 ## Aturan menyimpan di jendela (`sesi.rs`)
 - Simpanan di komputer ini dan simpanan ke folder berjalan di antrean terpisah; jaringan yang macet tidak menahan simpanan lokal.
@@ -68,6 +78,11 @@ berisi semua pekerjaan dan, bila dicentang, file sumbernya, tetapi tidak berisi 
 | `folder.rs` | cadangan tidak dipangkas | tertangkap |
 | `projdb.rs` | baris terhapus tidak dicatat | tertangkap |
 | `folder.rs` | versi lama dari sesi sendiri boleh menimpa | tertangkap |
+| `tampil.rs` | sumbu rotasi kotak tertukar; tampilan tidak disimpan; model tidak dilepas saat ganti project | tertangkap; yang ketiga awalnya **lolos**, ujinya ditambah |
+| `pandang.rs` | blok terjauh, bukan terdepan, di bawah kursor | tertangkap |
+| `sayatan.rs` | tebal slab dipersempit | tertangkap |
+| `pilih.rs` | SG pengganti dianggap nol | awalnya **lolos**; ujinya ditambah (angka hitung tangan) |
+| temuan pemeriksa tahap 2 | semua perbaikannya dikembalikan sekaligus | uji barunya gagal, lihat `uji_ui.rs` |
 | `sesi.rs` | tidak menunggu simpanan selesai; tidak menyimpan dulu; simpanan lokal gagal diabaikan | ketiganya tertangkap |
 
 ## Membangun
@@ -81,3 +96,4 @@ python ../tools/uji/uji_regresi_bm_native.py                      # semua uji (p
 |---|---|---|---|---|
 | 24 Des 2026 | 0.1.0 | 13,5 MB | hanya bawaan Windows | Linux Xvfb; **belum** di Windows |
 | 24 Des 2026 | 0.2.0 | 18,2 MB | hanya bawaan Windows | Linux Xvfb; **belum** di Windows |
+| 24 Des 2026 | 0.3.0 | 19,6 MB | hanya bawaan Windows | Linux Xvfb; **belum** di Windows |

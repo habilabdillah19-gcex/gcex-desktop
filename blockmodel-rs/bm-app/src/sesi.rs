@@ -81,6 +81,9 @@ pub enum Dialog {
     Database(Box<projdb::Info>),
     Lepas,
     Hapus(String),
+    HapusBlok,
+    /// folder kosong: buat project baru dari file block model
+    ProyekBaru(PathBuf),
     /// alasan, dan langkah yang menunggu jawaban
     BelumAman(String, Tunda),
     Lisensi,
@@ -118,6 +121,7 @@ impl App {
     pub fn galat_kerja(&mut self) {
         self.sibuk = None;
         self.salin = None;
+        self.bersihkan_macet();
         self.kabar("Pekerjaan latar berhenti karena galat tak terduga. Pekerjaan Anda masih terbuka; coba simpan sebagai .dh3d.", true);
     }
     /// Pekerjaan di antrean folder yang menahan tombol. Bila dibatalkan pengguna (jaringan macet), hasilnya dibuang.
@@ -221,10 +225,7 @@ impl App {
                 match r {
                     Err(e) => a.pesan("Folder tidak bisa dibuka", e),
                     Ok(Isi::Kosong) if ada => a.sambungkan(f, 0, true),
-                    Ok(Isi::Kosong) => a.pesan(
-                        "Folder belum berisi proyek",
-                        format!("Folder \"{}\" belum berisi proyek GC-Ex. Buka dulu file .prj / .dh3d atau proyek di komputer ini, lalu pilih folder ini lagi: proyeknya akan disimpan di sana.\n\nMembuat proyek baru dari file block model menyusul di tahap 2.", f.nama()),
-                    ),
+                    Ok(Isi::Kosong) => a.dialog = Some(Dialog::ProyekBaru(f.dir.clone())),
                     Ok(Isi::Rusak(e, None)) => a.pesan("File proyek rusak", format!("File proyek di folder rusak ({e}) dan tidak ada backup yang valid.")),
                     Ok(Isi::Rusak(e, Some((n, isi)))) => a.dialog = Some(Dialog::Rusak(Buka { folder: f, isi }, e, n)),
                     Ok(Isi::Ada(isi)) => a.cek_pemakai(Buka { folder: f, isi }, l),
@@ -265,8 +266,12 @@ impl App {
         self.kerjakan("Membuka proyek…", move || rakit(b, proyek::data_kosong(&nama)));
     }
 
-    /// Berkas `.prj` / `.dh3d`.
+    /// Berkas `.prj` / `.dh3d`, atau block model `.mdl` / CSV.
     pub fn buka_berkas(&mut self, p: PathBuf) {
+        if p.extension().is_some_and(|e| ["mdl", "csv", "txt"].iter().any(|x| e.eq_ignore_ascii_case(x))) {
+            self.buka_impor(p, None);
+            return;
+        }
         self.sesudah_aman(false, move |a| a.baca_berkas(p));
     }
     fn baca_berkas(&mut self, p: PathBuf) {
@@ -400,7 +405,7 @@ impl App {
     }
 
     /// Pasang project di jendela menggantikan yang sebelumnya (yang sudah disimpan lewat `sesudah_aman`).
-    fn mulai(&mut self, p: Proyek, f: Option<Folder>) {
+    pub fn mulai(&mut self, p: Proyek, f: Option<Folder>) {
         self.tutup_proyek();
         self.sumber = if p.sumber().is_some() { LetakSumber::Hilang } else { LetakSumber::TidakAda };
         self.pilih = "proj";
@@ -471,6 +476,7 @@ impl App {
         self.kotor_sejak = self.kotor_sejak.or(Some(Instant::now() + JEDA_ULANG));
     }
     pub fn simpan(&mut self, paksa: bool, alasan: &'static str) {
+        self.catat_tampilan();
         let Some(p) = self.proyek.clone() else { return };
         self.kotor_sejak = None;
         let ubah = self.ubah;
@@ -551,7 +557,7 @@ impl App {
             self.boleh_tutup = true;
         }
         // berkas dari baris perintah atau dari jendela kedua, sesudah gerbang terbuka dan tidak ada yang menunggu jawaban
-        if self.gerbang == crate::gerbang::Gerbang::Buka && self.dialog.is_none() && self.sibuk.is_none() && self.tunda.is_none() {
+        if self.gerbang == crate::gerbang::Gerbang::Buka && self.dialog.is_none() && self.sibuk.is_none() && self.tunda.is_none() && self.impor.is_none() && self.salin.is_none() {
             if self.nanti.is_none() {
                 self.nanti = self.titipan.as_ref().and_then(|t| t.ambil());
                 self.fokus |= self.nanti.is_some();
@@ -566,6 +572,7 @@ impl App {
 
     // ---------- konflik ----------
     pub fn muat_versi_folder(&mut self) {
+        self.catat_tampilan();
         let (Some(p), Some(f)) = (self.proyek.clone(), self.folder.clone()) else { return };
         let dir = self.tampak.dir.clone();
         self.kerjakan("Mengamankan versi Anda…", move || {
@@ -583,6 +590,7 @@ impl App {
         });
     }
     pub fn pakai_versi_saya(&mut self) {
+        self.catat_tampilan();
         let (Some(p), Some(f), ubah) = (self.proyek.clone(), self.folder.clone(), self.ubah) else { return };
         self.kerjakan("Menyimpan versi Anda…", move || {
             let mut f = kunci(&f);
@@ -623,9 +631,19 @@ impl App {
                 a.segarkan_tampak(t);
                 match r {
                     Ok(Hasil::Tersimpan) => {
+                        // blok yang selesai dimuat selagi memulihkan tetap ikut
+                        if let Some(bx) = a.proyek.as_ref().and_then(|q| q.work.get("bx")).filter(|_| a.v.blok.is_some() && p.work.get("bx").is_none()) {
+                            Arc::make_mut(&mut p.work)["bx"] = bx.clone();
+                        }
                         a.proyek = Some(p);
                         a.ketik_site = None;
                         a.nomor += 1;
+                        a.baca_tampilan();
+                        if a.v.blok.is_none() {
+                            a.sumber = LetakSumber::Hilang;
+                            a.v.dicoba = None;
+                            a.cari_sumber();
+                        }
                         a.kotor();
                         a.kabar(format!("Dipulihkan dari backup rev {}. Disimpan sebagai rev {}.", json::bulat(&c.meta, "rev"), a.tampak.base), false);
                     }
@@ -705,7 +723,7 @@ impl App {
             })
         });
     }
-    fn tmp(&self) -> PathBuf {
+    pub fn tmp(&self) -> PathBuf {
         static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.akar.join("sementara").join(format!("sumber-{}-{n}", self.sesi))
@@ -713,6 +731,7 @@ impl App {
 
     // ---------- menyimpan berkas ----------
     pub fn simpan_dh3d(&mut self, ke: PathBuf) {
+        self.catat_tampilan();
         let Some(p) = self.proyek.clone() else { return };
         self.simpan_ke(ke, move |w| {
             use std::io::Write;
@@ -720,6 +739,7 @@ impl App {
         });
     }
     pub fn simpan_prj(&mut self, ke: PathBuf, sumber: Option<(String, LetakSumber)>) {
+        self.catat_tampilan();
         let Some(p) = self.proyek.clone() else { return };
         let (oleh, tmp) = (self.pengguna.clone(), self.tmp());
         self.simpan_ke(ke, move |w| {
@@ -793,6 +813,7 @@ impl App {
     }
     fn tutup_proyek(&mut self) {
         self.lepas_folder();
+        self.lepas_blok();
         self.proyek = None;
         self.ketik_site = None;
         self.kotor_sejak = None;
@@ -855,7 +876,7 @@ fn rakit(mut b: Buka, data: Value) -> Balasan {
 }
 
 /// File sumber sebagai berkas biasa; `true` = salinan sementara yang harus dihapus pemanggil.
-fn siapkan(l: &LetakSumber, tmp: &Path) -> Result<(PathBuf, bool), String> {
+pub fn siapkan(l: &LetakSumber, tmp: &Path) -> Result<(PathBuf, bool), String> {
     match l {
         LetakSumber::Berkas(p) => Ok((p.clone(), false)),
         LetakSumber::Arsip(p, n) => {
