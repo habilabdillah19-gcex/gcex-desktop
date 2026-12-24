@@ -118,8 +118,32 @@ pub struct Rekap {
     /// daftar string yang dihitung; nomor di `Butir` menunjuk ke sini
     pub l: Vec<Garis>,
     pub semua: Vec<([f64; 2], Vec<Butir>)>,
+    /// elemen laporan; yang pertama = kadar tonase
+    pub elemen: Vec<String>,
+    pub utama: Option<String>,
 }
 
+/// Yang dihapus oleh satu perintah, beserta dig block otomatis yang menggantikannya.
+pub struct Urung {
+    hapus: Vec<(usize, Garis)>,
+    ganti: Vec<Garis>,
+    pub n: usize,
+}
+impl Urung {
+    fn baru(lama: Vec<Garis>, kini: &[Garis], n: usize) -> Self {
+        let id = |l: &[Garis]| l.iter().map(|g| g.id.clone()).collect::<BTreeSet<_>>();
+        let (a, b) = (id(&lama), id(kini));
+        Self { hapus: lama.into_iter().enumerate().filter(|(_, g)| !b.contains(&g.id)).collect(), ganti: kini.iter().filter(|g| !a.contains(&g.id)).cloned().collect(), n }
+    }
+    /// Pekerjaan sesudah penghapusan tetap ada; pengganti yang sudah diubah pengguna juga.
+    fn pasang(self, l: &mut Vec<Garis>) {
+        let utuh: BTreeSet<&str> = self.ganti.iter().filter(|g| l.contains(g)).map(|g| g.id.as_str()).collect();
+        l.retain(|g| !utuh.contains(g.id.as_str()) && g.induk.as_ref().is_none_or(|p| !utuh.contains(p.as_str())));
+        for (i, g) in self.hapus {
+            l.insert(i.min(l.len()), g);
+        }
+    }
+}
 /// String yang sedang didigit.
 pub struct Digit {
     /// dimulai sebagai dig block
@@ -150,6 +174,8 @@ pub struct Dig {
     /// flitch diterapkan
     pub nyala: bool,
     pub versi: u64,
+    /// tata letak lembar terakhir diubah
+    pub versi_tata: u64,
     kotor: bool,
     pub flitch: Option<Arc<Flitch>>,
     pub rekap: Option<Arc<Rekap>>,
@@ -161,7 +187,10 @@ pub struct Dig {
     pub popup: Option<Pos2>,
     pub pilih: BTreeSet<String>,
     pub kotak: Option<[Pos2; 2]>,
-    pub urung: Option<(Vec<Garis>, usize)>,
+    pub urung: Option<Urung>,
+    /// kunci lama "no|ket" → id baru untuk string dari HTML yang belum punya id
+    ganti_kunci: Vec<(String, String)>,
+    pub db_kabar: bool,
     pub pesan: String,
     /// tujuan dan hasil terakhir digitasi manual
     pub tujuan: String,
@@ -172,9 +201,11 @@ pub struct Dig {
     pub snap_titik: bool,
     pub semua_3d: bool,
     pub periksa: Option<ekspor::Periksa>,
+    /// versi string dan jam saat diperiksa
+    pub saat_periksa: (u64, i64),
     /// tersimpan ke folder; `gcex_proyek.db` diperbarui begitu rekap selesai
     pub db_perlu: bool,
-    db_akhir: Option<(PathBuf, Vec<Vec<Value>>)>,
+    pub db_akhir: Option<(PathBuf, Vec<Vec<Value>>)>,
     db_galat: String,
     pub nama_preset: String,
     ruas: (String, Vec<([P3; 2], [u8; 3], f32)>),
@@ -192,6 +223,7 @@ impl Default for Dig {
             s: Setelan::dari(&Atur::bawaan(&m), &m),
             nyala: false,
             versi: versi(),
+            versi_tata: 0,
             kotor: false,
             flitch: None,
             rekap: None,
@@ -203,6 +235,8 @@ impl Default for Dig {
             pilih: BTreeSet::new(),
             kotak: None,
             urung: None,
+            ganti_kunci: vec![],
+            db_kabar: false,
             pesan: String::new(),
             tujuan: String::new(),
             akhir: String::new(),
@@ -211,6 +245,7 @@ impl Default for Dig {
             snap_titik: true,
             semua_3d: true,
             periksa: None,
+            saat_periksa: (0, 0),
             nama_preset: String::new(),
             ruas: Default::default(),
             sudut_bebas: None,
@@ -283,13 +318,20 @@ impl App {
         let lain = self.v.atur.lain();
         let nyala = lain.get("fl").and_then(Value::as_bool).unwrap_or(false);
         if self.dig.nomor != Some(self.nomor) {
+            self.cetak = Default::default();
             self.dig = Dig { nomor: Some(self.nomor), l: strdb::dari_json(p.work.get("dg")), ..Default::default() };
-            self.dig.beri_id();
+            for g in self.dig.l.iter_mut().filter(|g| g.id.is_empty()) {
+                let lama = g.kunci();
+                g.id = id_baru();
+                self.dig.ganti_kunci.push((lama, g.id.clone()));
+            }
             strdb::samakan_elevasi(&mut self.dig.l);
             self.dig.no = self.dig.nomor_baru();
             self.dig.semua_3d = p.work["ui"]["v"]["dgAll"].as_bool().unwrap_or(true);
         }
         self.dig.s = Setelan::dari(&self.v.atur, m);
+        self.cetak.tata = bm_core::lembar::Tata::dari(lain.get("lay"));
+        self.pindah_kunci();
         self.dig.nyala = nyala && self.v.blok.is_some();
         self.dig.versi = versi();
         self.pasang_flitch();
@@ -298,6 +340,27 @@ impl App {
     pub fn catat_dig(&mut self) {
         let Some(p) = self.proyek.as_mut().filter(|_| std::mem::take(&mut self.dig.kotor)) else { return };
         Arc::make_mut(&mut p.work)["dg"] = strdb::ke_json(&self.dig.l);
+    }
+    /// Nama khusus dan tanda cetak string tanpa id memakai kunci "no|ket"; dipindah ke id barunya. Id itu ikut simpanan berikutnya.
+    fn pindah_kunci(&mut self) {
+        if self.dig.ganti_kunci.is_empty() || self.v.blok.is_none() {
+            return;
+        }
+        (self.dig.kotor, self.v.kotor) = (true, true);
+        let s = &mut self.dig.s;
+        for (lama, id) in &self.dig.ganti_kunci {
+            if let Some(v) = s.nama.get(lama).cloned() {
+                s.nama.entry(id.clone()).or_insert(v);
+            }
+            if let Some(v) = s.cetak.get(lama).copied() {
+                s.cetak.entry(id.clone()).or_insert(v);
+            }
+        }
+        for (lama, _) in &self.dig.ganti_kunci {
+            s.nama.shift_remove(lama);
+            s.cetak.shift_remove(lama);
+        }
+        self.dig.s.catat(&mut self.v.atur);
     }
     /// Daftar string berubah.
     pub fn string_berubah(&mut self) {
@@ -427,9 +490,11 @@ impl App {
             let (u, s, l, zona, nomor) = (self.v.atur.clone(), self.dig.s.clone(), self.dig.l.clone(), self.zona(), self.nomor);
             self.kerja.terpisah(move |_| {
                 let bahan = Bahan { m: &m, u: &u, s: &s, zix: z.as_ref().as_ref(), l: &l, off, zona: &zona };
-                let butir = bm_core::tonase::butir(&Hitung::baru(&m, &u, &s, z.as_ref().as_ref(), b), &l, off, &zona);
+                let h = Hitung::baru(&m, &u, &s, z.as_ref().as_ref(), b);
+                let butir = bm_core::tonase::butir(&h, &l, off, &zona);
+                let (elemen, utama) = (h.elemen.clone(), h.elemen.first().cloned());
                 let semua = bahan.flitch().into_iter().map(|(b, _)| (b, bahan.hitung_flitch(b))).collect();
-                let r = Rekap { kunci: kr, b, butir, semua, l };
+                let r = Rekap { kunci: kr, b, butir, semua, l, elemen, utama };
                 Box::new(move |a: &mut App| {
                     if a.nomor == nomor {
                         a.dig.jalan[1] = false;
@@ -455,19 +520,35 @@ impl App {
         self.dig.db_akhir = Some(isi);
         self.kerja.simpan_folder(move || {
             let g = crate::sesi::kunci(&f);
-            let r = if g.hanya_baca || g.konflik.is_some() { Ok(()) } else { projdb::ke_folder(&akar, &g.dir, &kunci_db, &nama, env!("CARGO_PKG_VERSION"), &[t, projdb::tabel_asmined_kosong()]) };
+            let r = if g.hanya_baca || g.konflik.is_some() { Ok(false) } else { projdb::ke_folder(&akar, &g.dir, &kunci_db, &nama, env!("CARGO_PKG_VERSION"), &[t, projdb::tabel_asmined_kosong()]).map(|_| true) };
             Box::new(move |a: &mut App| {
-                if let Err(e) = r
-                    && a.nomor == nomor
-                {
+                if a.nomor != nomor {
+                    return;
+                }
+                let kabar = std::mem::take(&mut a.dig.db_kabar);
+                match r {
+                    Ok(true) => {
+                        a.dig.db_galat.clear();
+                        if kabar {
+                            a.kabar("gcex_proyek.db diperbarui.", false);
+                        }
+                    }
+                    // tidak ditulis: isi yang sama dikirim lagi pada kesempatan berikutnya
+                    Ok(false) => a.dig.db_akhir = None,
+                    Err(e) => {
                     a.dig.db_akhir = None;
                     if a.dig.db_galat != e {
                         a.kabar(format!("gcex_proyek.db tidak diperbarui: {e}. Project-nya sendiri tetap tersimpan."), true);
                         a.dig.db_galat = e;
                     }
+                    }
                 }
             })
         });
+    }
+    /// Tabel di `gcex_proyek.db` masih akan ditulis (hitungan tonasenya belum selesai).
+    pub fn menunggu_db(&self) -> bool {
+        self.dig.db_perlu && self.folder.is_some() && !self.tampak.hanya_baca && self.tampak.konflik.is_none() && self.v.bahan().is_some()
     }
     /// Komposit flitch yang menggantikan gambar blok di Penampang 2D.
     pub fn komposit_2d(&self) -> Option<&Arc<Flitch>> {
@@ -481,11 +562,9 @@ impl App {
     pub fn teks_ton(&self, t: Option<&Tonase>) -> String {
         let Some(t) = t.filter(|t| t.ton > 0.0) else { return "-".into() };
         let mut o = format!("{} t @ {} g/t", fmt(t.ton), if t.kadar.is_finite() { js::to_fixed(t.kadar, 2) } else { "-".into() });
-        if let Some(m) = self.v.model() {
-            let e = Hitung::baru(m, &self.v.atur, &self.dig.s, None, [0.0, 0.0]).teks_elemen(t, " · ");
-            if !e.is_empty() {
-                o += &format!(" · {e}");
-            }
+        let e = bm_core::tonase::teks_elemen(&self.v.atur, t, " · ");
+        if !e.is_empty() {
+            o += &format!(" · {e}");
         }
         o
     }
@@ -509,7 +588,7 @@ impl App {
                 self.dig.pesan = o.pesan;
                 self.dig.pilih.clear();
                 let n = lama.iter().filter(|g| g.induk.is_none() && !self.dig.l.iter().any(|q| q.id == g.id)).count();
-                self.dig.urung = (n > 0).then_some((lama, n));
+                self.dig.urung = (n > 0).then(|| Urung::baru(lama, &self.dig.l, n));
                 self.string_berubah();
             }
             Some(Err(e)) => self.dig.pesan = e,
@@ -536,7 +615,7 @@ impl App {
         if lama.len() == self.dig.l.len() {
             return;
         }
-        self.dig.urung = Some((lama, n));
+        self.dig.urung = Some(Urung::baru(lama, &self.dig.l, n));
         self.dig.pilih.retain(|x| !id.contains(x));
         if id.contains(&self.dig.sorot) {
             self.dig.sorot.clear();
@@ -548,8 +627,8 @@ impl App {
         self.string_berubah();
     }
     pub fn urungkan_hapus(&mut self) {
-        if let Some((l, _)) = self.dig.urung.take() {
-            self.dig.l = l;
+        if let Some(u) = self.dig.urung.take() {
+            u.pasang(&mut self.dig.l);
             self.string_berubah();
         }
     }
@@ -928,7 +1007,8 @@ impl App {
         self.dig.sorot.clear();
         if !e.riwayat.is_empty() && self.dig.cari(&e.id).is_some() {
             if self.dig.l.iter().any(|g| g.induk.as_ref() == Some(&e.id)) || self.dig.s.ganda {
-                let b = self.bangku();
+                // flitch milik stringnya: RL di panel bisa sudah diganti selama bentuknya disunting
+                let b = self.dig.cari(&e.id).and_then(|i| self.dig.l[i].db).unwrap_or(self.bangku());
                 self.dengan_hitung(b, |h, l, off, zona| garis_ganda(h, l, off, zona, &mut id_baru));
             }
             self.string_berubah();
@@ -1179,6 +1259,11 @@ impl App {
         self.pilih = "dig.qc".into();
         let b = self.bangku();
         self.dig.periksa = self.dengan_bahan(|h| h.periksa((!semua).then_some(b)));
+        self.dig.saat_periksa = (self.dig.versi, waktu::sekarang());
+    }
+    /// Dig block atau setelannya berubah sesudah pemeriksaan terakhir.
+    pub fn periksa_basi(&self) -> bool {
+        self.dig.periksa.is_some() && self.dig.saat_periksa.0 != self.dig.versi
     }
     /// `imporSitus`: gaya string Surpac situs
     pub fn impor_ssi(&mut self, p: PathBuf) {

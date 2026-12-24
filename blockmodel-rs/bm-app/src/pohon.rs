@@ -165,6 +165,8 @@ impl App {
                     "wf" => self.simpul_wireframe(s),
                     "fl" => self.simpul_flitch(s),
                     "dig" => self.simpul_dig(s),
+                    "rep" => self.simpul_laporan(s),
+                    "out" => self.simpul_lembar(s),
                     "set" => s.anak(vec![Simpul::baru("set.o", "Overlay"), Simpul::baru("set.v", "Tampilan & performa")]),
                     _ => s,
                 }

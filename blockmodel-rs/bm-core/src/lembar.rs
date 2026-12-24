@@ -11,7 +11,7 @@ use crate::satuan::{SatuanPengguna, el_f, el_met, el_met_f, el_met_u, el_unit};
 use crate::strdb::Garis;
 use crate::tin::js_hypot;
 use crate::tonase::{Butir, Gabung, Hitung, Tonase, butir, fmt, rl_nama, zona_nama};
-use crate::waktu;
+use crate::{tonase, waktu};
 use indexmap::IndexMap;
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
@@ -331,6 +331,11 @@ impl Op {
     }
 }
 
+impl Default for Tata {
+    fn default() -> Tata {
+        Tata::dari(None)
+    }
+}
 /// Hubungan koordinat lapangan dengan lembar.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Bidang {
@@ -466,11 +471,7 @@ pub fn urut_kunci<V>(m: &mut IndexMap<String, V>) {
     });
 }
 fn kelompok(l: &[&Butir], kunci: impl Fn(&Butir) -> String) -> IndexMap<String, Gabung> {
-    let mut r = IndexMap::<String, Gabung>::new();
-    for b in l {
-        let k = kunci(b);
-        r.entry(if k.is_empty() { "-".into() } else { k }).or_default().tambah(b);
-    }
+    let mut r = tonase::kelompok(l.iter().copied(), kunci);
     urut_kunci(&mut r);
     r
 }
@@ -1316,23 +1317,25 @@ pub struct Harian {
 /// `None` = belum ada dig block di flitch itu
 pub fn harian(e: &BahanEkspor, b: [f64; 2]) -> Option<Harian> {
     let (b, _) = e.flitch().into_iter().find(|f| crate::strdb::sama(f.0, b))?;
-    let it = e.hitung_flitch(b);
+    Some(Harian::dari(b, Hitung::baru(e.m, e.u, e.s, None, b).elemen, &e.hitung_flitch(b), e.l))
+}
+impl Harian {
+    pub fn dari(b: [f64; 2], elemen: Vec<String>, it: &[Butir], l: &[Garis]) -> Harian {
     let it: Vec<&Butir> = it.iter().collect();
     let urut = |m: IndexMap<String, Gabung>| {
         let mut v: Vec<_> = m.into_iter().collect();
         v.sort_by(|a, b| a.0.encode_utf16().cmp(b.0.encode_utf16()));
         v
     };
-    Some(Harian {
+    Harian {
         b,
-        elemen: Hitung::baru(e.m, e.u, e.s, None, b).elemen,
-        bahan: urut(kelompok(&it, |q| e.l[q.i].ket.clone())),
+        elemen,
+        bahan: urut(kelompok(&it, |q| l[q.i].ket.clone())),
         tujuan: urut(kelompok(&it, |q| q.tujuan.clone())),
         total: Gabung::dari(it.iter().copied()),
         aktual: None,
-    })
-}
-impl Harian {
+    }
+    }
     pub fn csv(&self, ms: i64) -> Hasil {
         let q = |v: String| if v.contains(['"', ',', '\n']) { format!("\"{}\"", v.replace('"', "\"\"")) } else { v };
         let baris = |v: Vec<String>| v.into_iter().map(q).collect::<Vec<_>>().join(",");

@@ -19,17 +19,17 @@ use std::sync::Arc;
 const ORANYE: Color32 = Color32::from_rgb(0xe8, 0x59, 0x0c);
 const MERAH: Color32 = Color32::from_rgb(225, 29, 72);
 
-fn kode(b: [f64; 2]) -> String {
+pub fn kode(b: [f64; 2]) -> String {
     format!("{}_{}", fmt(b[0]), fmt(b[1])).replace('.', ",")
 }
-fn nama_rl(b: [f64; 2]) -> String {
+pub fn nama_rl(b: [f64; 2]) -> String {
     format!("RL {} – {}", fmt(b[0]), fmt(b[1]))
 }
 fn judul_string(g: &Garis) -> String {
     format!("#{} {}", g.no, if g.ket.is_empty() { "-" } else { &g.ket })
 }
 /// Isian angka yang boleh kosong; dipakai saat Enter atau pindah fokus.
-fn angka_boleh(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, v: &mut Option<f64>, petunjuk: &str, lebar: f32) -> bool {
+pub fn angka_boleh(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, v: &mut Option<f64>, petunjuk: &str, lebar: f32) -> bool {
     let id = ui.scope_id().with(id);
     let mut t = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| v.map_or(String::new(), js::angka));
     let r = ui.add(egui::TextEdit::singleline(&mut t).desired_width(lebar).hint_text(petunjuk));
@@ -45,10 +45,26 @@ fn angka_boleh(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, v:
     }
     false
 }
-fn catatan(ui: &mut egui::Ui, t: impl Into<String>) {
+/// Isian teks yang dipakai saat Enter atau pindah fokus, jadi spasi dan isian yang sedang kosong tidak langsung ditolak.
+pub fn teks_tunda(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, v: &mut String, petunjuk: &str, lebar: f32) -> bool {
+    let id = ui.scope_id().with(id);
+    let mut t = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| v.clone());
+    let r = ui.add(egui::TextEdit::singleline(&mut t).desired_width(lebar).hint_text(petunjuk));
+    if r.lost_focus() {
+        ui.data_mut(|d| d.remove::<String>(id));
+        let ubah = t.trim() != v.as_str();
+        *v = t.trim().into();
+        return ubah;
+    }
+    if r.has_focus() {
+        ui.data_mut(|d| d.insert_temp(id, t));
+    }
+    false
+}
+pub fn catatan(ui: &mut egui::Ui, t: impl Into<String>) {
     ui.add(egui::Label::new(egui::RichText::new(t).small().color(tema::redup())).wrap());
 }
-fn pilih_teks(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, v: &mut String, kosong: &str, l: &[String], lebar: f32) -> bool {
+pub fn pilih_teks(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, v: &mut String, kosong: &str, l: &[String], lebar: f32) -> bool {
     let mut ubah = false;
     egui::ComboBox::from_id_salt(id).selected_text(if v.is_empty() { kosong } else { v.as_str() }).width(lebar).show_ui(ui, |ui| {
         ubah |= ui.selectable_value(v, String::new(), kosong).changed();
@@ -122,7 +138,7 @@ impl App {
                         .ket(format!("{} DB", idx.len()))
                         .menu(vec![
                             butir("Buka flitch ini (Penampang 2D)", move |a| a.buka_flitch(b)),
-                            butir("Lihat running grade & tonase", move |a| a.pilih = format!("dig.fl.{}", kode(b))),
+                            butir("Lihat running grade & tonase", move |a| a.pilih = format!("rep.fl.{}", kode(b))),
                             Menu::Garis,
                             butir("Hapus semua dig block di flitch ini…", move |a| a.tanya_hapus_flitch(b)),
                         ])
@@ -200,7 +216,7 @@ impl App {
 
     // ---------- panel flitch ----------
     /// Ubah setelan lewat salinannya; perubahan baru dicatat bila memang berbeda.
-    fn atur_dig(&mut self, ui: &mut egui::Ui, f: impl FnOnce(&mut Self, &mut egui::Ui, &mut Setelan)) {
+    pub fn atur_dig(&mut self, ui: &mut egui::Ui, f: impl FnOnce(&mut Self, &mut egui::Ui, &mut Setelan)) {
         let mut s = self.dig.s.clone();
         f(self, ui, &mut s);
         if s != self.dig.s {
@@ -446,15 +462,8 @@ impl App {
                 if ui.add_enabled(self.standar().is_some(), egui::Button::new("Pakai standar…")).clicked() {
                     self.pakai_standar();
                 }
-                if ui.button("Import .ssi…").on_hover_text("Gaya string Surpac situs: warna mengikuti nomor string").clicked()
-                    && let Some(f) = rfd::FileDialog::new().set_title("Pilih gaya string Surpac").add_filter("Gaya Surpac", &["ssi"]).pick_file()
-                {
-                    self.impor_ssi(f);
-                }
             });
-            if let Some((n, _)) = &self.dig.s.ssi {
-                catatan(ui, format!("Gaya string: {n}"));
-            }
+            self.ui_gaya_ssi(ui);
         });
         egui::CollapsingHeader::new("Bentuk poligon").default_open(false).show(ui, |ui| {
             self.atur_dig(ui, |_, ui, s| {
@@ -715,7 +724,7 @@ impl App {
         let b = self.bangku();
         let l: Vec<String> = self.dig.l.iter().filter(|g| g.di_flitch(b)).map(|g| g.id.clone()).collect();
         ui.label(tema::judul_seksi(&format!("Dig block di flitch ini ({})", l.len())));
-        let urung = self.dig.urung.as_ref().map_or(0, |u| u.1);
+        let urung = self.dig.urung.as_ref().map_or(0, |u| u.n);
         if l.is_empty() {
             catatan(ui, "Belum ada dig block di flitch ini.");
         } else {
@@ -867,7 +876,7 @@ impl App {
             for (t, mut v, tujuan) in [("Material", g.ket.clone(), false), ("Tujuan", g.tujuan.clone(), true)] {
                 ui.label(t);
                 let aturan = if tujuan { format!("{} (otomatis)", tujuan_aturan(&self.dig.s, &g.ket, q.as_ref().and_then(|q| q.ton.as_ref()).is_some_and(|t| t.ganda))) } else { String::new() };
-                if ui.add(egui::TextEdit::singleline(&mut v).desired_width(130.0).hint_text(aturan)).changed() {
+                if teks_tunda(ui, ("isi", t, id), &mut v, &aturan, 130.0) {
                     if tujuan { self.dig.l[i].tujuan = v; } else { bm_core::digblock::setel_kelas(&mut self.dig.l, i, None, None, Some(v)); }
                     self.string_berubah();
                 }
@@ -958,7 +967,7 @@ impl App {
                             self.ubah_string(id, |s, l, i| warna_str::ubah_nomor(s, l, i, n));
                         }
                         let mut k = self.dig.l[i].ket.clone();
-                        if ui.add(egui::TextEdit::singleline(&mut k).desired_width(110.0)).changed() {
+                        if teks_tunda(ui, "ket", &mut k, "", 110.0) {
                             bm_core::digblock::setel_kelas(&mut self.dig.l, i, None, None, Some(k));
                             self.string_berubah();
                         }
@@ -998,7 +1007,7 @@ impl App {
             self.impor_qt();
         }
     }
-    fn ui_ekspor_dig(&mut self, ui: &mut egui::Ui) {
+    pub fn ui_ekspor_dig(&mut self, ui: &mut egui::Ui) {
         ui.separator();
         ui.label(tema::judul_seksi("Ekspor flitch ini"));
         ui.horizontal_wrapped(|ui| {
@@ -1021,6 +1030,22 @@ impl App {
         });
     }
 
+    pub fn ui_gaya_ssi(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Import .ssi…").on_hover_text("Gaya string Surpac situs: warna mengikuti nomor string").clicked()
+                && let Some(f) = rfd::FileDialog::new().set_title("Pilih gaya string Surpac").add_filter("Gaya Surpac", &["ssi"]).pick_file()
+            {
+                self.impor_ssi(f);
+            }
+            if self.dig.s.ssi.is_some() && ui.button("Lepas gaya situs").on_hover_text("Ekspor berikutnya memakai gaya bawaan GC-Ex; warna yang sudah disamakan tidak berubah").clicked() {
+                self.dig.s.ssi = None;
+                self.dig_berubah();
+            }
+        });
+        if let Some((n, _)) = &self.dig.s.ssi {
+            catatan(ui, format!("Gaya string: {n}"));
+        }
+    }
     fn ui_periksa(&mut self, ui: &mut egui::Ui) {
         catatan(ui, "Jalankan sebelum dig plan terbit. CEGAH = jangan terbit sebelum dibereskan; PERIKSA = lihat dulu, belum tentu salah.");
         ui.horizontal(|ui| {
@@ -1031,7 +1056,11 @@ impl App {
                 self.periksa_dig(true);
             }
         });
+        let basi = self.periksa_basi();
         let Some(q) = &self.dig.periksa else { return };
+        if basi {
+            ui.colored_label(tema::awas(), "Dig block berubah sejak pemeriksaan ini. Periksa ulang.");
+        }
         ui.label(format!("{} dig block di {} flitch{}", js::ribuan(q.dig), q.flitch, q.b.map_or(String::new(), |b| format!(" ({})", nama_rl(b)))));
         if q.temuan.is_empty() {
             ui.colored_label(tema::pri(), if q.dig == 0 { "Belum ada dig block untuk diperiksa." } else { "✓ Tidak ada temuan." });
@@ -1048,8 +1077,13 @@ impl App {
         }
     }
     pub fn ekspor_periksa(&mut self) {
+        if self.periksa_basi() {
+            let semua = self.dig.periksa.as_ref().is_some_and(|q| q.b.is_none());
+            self.periksa_dig(semua);
+            self.kabar("Dig block berubah sejak pemeriksaan terakhir, jadi diperiksa ulang sebelum diekspor.", false);
+        }
         if let Some(q) = &self.dig.periksa {
-            let h = q.csv(&self.dig.s, bm_core::waktu::sekarang());
+            let h = q.csv(&self.dig.s, self.dig.saat_periksa.1);
             self.simpan_hasil(vec![h]);
         }
     }

@@ -526,9 +526,14 @@ impl App {
                             ui.label(RichText::new(format!("{w} · {o} · {a} · {t} {k}")).small());
                         }
                     });
-                    if utama(ui, "Tutup") {
-                        lalu!(|_, _| {});
-                    }
+                    ui.horizontal(|ui| {
+                        if utama(ui, "Tutup") {
+                            lalu!(|_, _| {});
+                        }
+                        if ui.button("Sinkronkan sekarang").clicked() {
+                            lalu!(|a, _| a.sinkronkan_db());
+                        }
+                    });
                 }
                 Dialog::Lepas => {
                     judul(ui, "Lepas folder proyek?");

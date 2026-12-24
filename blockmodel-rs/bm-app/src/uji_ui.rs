@@ -366,7 +366,7 @@ fn nama_site_bisa_diketik_dengan_spasi() {
         let _ = m.ctx.run_ui(raw, |ui| a.lukis(ui));
     };
     // isian nama site ada di bawah judul panel Properti; cari dengan Tab sampai huruf masuk
-    for _ in 0..60 {
+    for _ in 0..200 {
         layar(&mut a, vec![egui::Event::Key { key: egui::Key::Tab, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }]);
         layar(&mut a, vec![egui::Event::Text("P".into())]);
         if a.proyek.as_ref().unwrap().site() == "P" {
@@ -1578,7 +1578,7 @@ fn digit_manual_menempel_ke_sudut_blok() {
     assert_eq!(a.dig.pilih.len(), 2);
     a.tanya_hapus_terpilih();
     setuju(&mut a);
-    assert!(a.dig.l.is_empty() && a.dig.urung.as_ref().unwrap().1 == 2);
+    assert!(a.dig.l.is_empty() && a.dig.urung.as_ref().unwrap().n == 2);
 }
 
 #[test]
@@ -1717,4 +1717,283 @@ fn dig_block_masuk_database_proyek() {
     tunggu_simpan(&m, &mut a);
     assert!(ada_kabar(&a, "gcex_proyek.db tidak diperbarui") && !a.belum_aman());
     assert_eq!(fs::read(f.join(projdb::NAMA)).unwrap(), b"bukan sqlite");
+}
+
+// ---------- tahap 5: laporan, layout & PDF ----------
+/// Lukis satu frame dengan masukan mouse.
+fn gerak(m: &Meja, a: &mut App, t: f64, e: Vec<egui::Event>) {
+    let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), time: Some(t), events: e, ..Default::default() };
+    let _ = m.ctx.run_ui(raw, |ui| a.lukis(ui));
+}
+fn tombol(p: egui::Pos2, pressed: bool) -> egui::Event {
+    egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }
+}
+#[test]
+fn laporan_grade_tonase_dan_ringkasan_harian() {
+    let (m, mut a) = meja_flitch("laporan");
+    a.dig_otomatis();
+    m.selesai(&mut a);
+    fn id(s: &pohon::Simpul, o: &mut Vec<String>) {
+        o.push(s.id.clone());
+        s.anak.iter().for_each(|x| id(x, o));
+    }
+    let mut l = vec![];
+    a.simpul().iter().for_each(|s| id(s, &mut l));
+    let l: Vec<String> = l.into_iter().filter(|i| i.starts_with("rep") || i.starts_with("out")).collect();
+    for k in ["rep.run", "rep.el", "rep.csv", "rep.day", "rep.fl.110_105", "rep.all", "out.ly", "out.str", "out.png"] {
+        assert!(l.iter().any(|i| i == k), "{k}: {l:?}");
+    }
+    assert!(l.iter().any(|i| i.starts_with("rep.fl.110_105.")), "node per material");
+    for i in &l {
+        a.pilih = i.clone();
+        m.selesai(&mut a);
+    }
+    let b = [110.0, 105.0];
+    let n = |a: &App| a.dengan_bahan(|h| h.string_dig(b).len()).unwrap();
+    let induk: Vec<_> = a.dig.l.iter().filter(|g| g.induk.is_none()).cloned().collect();
+    let awal = n(&a);
+    a.dig.s.cetak.insert(induk[0].kunci(), false);
+    a.dig_berubah();
+    m.selesai(&mut a);
+    assert!(n(&a) < awal);
+    let r = a.dig.rekap.clone().unwrap();
+    let h = bm_core::lembar::Harian::dari(b, r.elemen.clone(), &r.semua[0].1, &r.l);
+    assert_eq!((h.total.n, h.total.ton), (r.semua[0].1.len(), crate::dig::jumlah(&r.semua[0].1).0));
+    assert!(String::from_utf8(h.csv(0).1).unwrap().contains("Total,RENCANA"));
+}
+#[test]
+fn pratinjau_lembar_unsur_diseret_dan_tersimpan() {
+    let (m, mut a) = meja_flitch("lembar");
+    a.pratinjau_lembar();
+    assert!(!a.cetak.buka, "belum ada dig block");
+    a.dig_otomatis();
+    m.selesai(&mut a);
+    a.pilih = "out.ly".into();
+    a.pratinjau_lembar();
+    m.selesai(&mut a);
+    let n = a.cetak.lembar().len();
+    assert!(n >= 2, "halaman dan ringkasan: {n}");
+    for h in 0..n {
+        a.cetak.hal = h;
+        m.selesai(&mut a);
+    }
+    assert!(bm_core::lembar::pdf(a.cetak.lembar(), "x").starts_with(b"%PDF-1.4"));
+    // seret panah utara 40 titik ke kiri
+    a.cetak.hal = 0;
+    m.selesai(&mut a);
+    let (l, r) = (a.cetak.lembar()[0].clone(), a.cetak.layar.unwrap());
+    let k = r.width() as f64 / l.w;
+    let q = l.isi.iter().find_map(|u| if let bm_core::lembar::Op::Poli { p, .. } = &u.op { (u.el == "north").then_some([p[0][0], p[0][1] - 4.0]) } else { None }).unwrap();
+    assert_eq!(crate::ui_lembar::unsur_di(&l, q).as_deref(), Some("north"));
+    let p = egui::pos2(r.left() + (q[0] * k) as f32, r.top() + ((l.h - q[1]) * k) as f32);
+    gerak(&m, &mut a, 10.0, vec![egui::Event::PointerMoved(p)]);
+    gerak(&m, &mut a, 10.1, vec![tombol(p, true)]);
+    for i in 1..=4 {
+        gerak(&m, &mut a, 10.1 + i as f64 * 0.1, vec![egui::Event::PointerMoved(p - egui::vec2(i as f32 * 10.0, 0.0))]);
+    }
+    gerak(&m, &mut a, 11.0, vec![tombol(p - egui::vec2(40.0, 0.0), false)]);
+    m.selesai(&mut a);
+    let g = a.cetak.tata.letak["north"];
+    let f = a.cetak.lembar()[0].bidang.as_ref().unwrap().f;
+    assert!((g[0] + 40.0 / k / f[2]).abs() < 1e-3 && g[1].abs() < 1e-6, "{g:?}");
+    let q2 = a.cetak.lembar()[0].isi.iter().find_map(|u| if let bm_core::lembar::Op::Poli { p, .. } = &u.op { (u.el == "north").then_some(p[0][0]) } else { None }).unwrap();
+    assert!((q2 - q[0] + 40.0 / k).abs() < 0.1, "halaman disusun ulang di tempat barunya");
+    // tersimpan di project dan terbaca lagi
+    a.ubah_tata(|t| (t.kertas, t.skala) = ("A3".into(), Some(250.0)));
+    a.catat_tampilan();
+    a.baca_tampilan();
+    assert_eq!((a.cetak.tata.kertas.as_str(), a.cetak.tata.skala, a.cetak.tata.letak["north"]), ("A3", Some(250.0), g));
+    assert_eq!(a.dig.s.tinggi, 5.0, "setelan flitch tidak ikut hilang");
+}
+
+// ---------- temuan pemeriksa tahap 4 ----------
+const K1: [[f64; 2]; 4] = [[10.0, 0.0], [30.0, 0.0], [30.0, 20.0], [10.0, 20.0]];
+const K2: [[f64; 2]; 4] = [[40.0, 0.0], [50.0, 0.0], [50.0, 20.0], [40.0, 20.0]];
+fn baris_db(f: &std::path::Path) -> i64 {
+    rusqlite::Connection::open(f.join(bm_core::projdb::NAMA)).unwrap().query_row("SELECT COUNT(*) FROM digblock", [], |r| r.get(0)).unwrap()
+}
+fn sambung_folder(m: &Meja, a: &mut App) -> PathBuf {
+    let f = m.d.join("Folder Db");
+    fs::create_dir_all(&f).unwrap();
+    a.sambungkan(bm_core::folder::Folder::baru(&f, a.saya(), std::sync::Arc::new(bm_core::waktu::sekarang)), 0, true);
+    m.selesai(a);
+    a.dialog = None;
+    tunggu_simpan(m, a);
+    f
+}
+#[test]
+fn urungkan_hapus_tidak_membuang_kerja_sesudahnya() {
+    let (m, mut a) = meja_flitch("p4a");
+    a.dig_otomatis();
+    let lama: Vec<String> = a.dig.l.iter().map(|g| g.id.clone()).collect();
+    a.dig_otomatis();
+    m.selesai(&mut a);
+    let ganti: Vec<String> = a.dig.l.iter().map(|g| g.id.clone()).collect();
+    a.buka_flitch([115.0, 110.0]);
+    m.selesai(&mut a);
+    let (x, y) = (digit(&m, &mut a, "HG", &K1), digit(&m, &mut a, "LG", &K2));
+    a.urungkan_hapus();
+    m.selesai(&mut a);
+    assert!(a.dig.cari(&x).is_some() && a.dig.cari(&y).is_some(), "dig block baru hilang");
+    assert!(lama.iter().all(|i| a.dig.cari(i).is_some()) && ganti.iter().all(|i| a.dig.cari(i).is_none()));
+}
+#[test]
+fn acuan_tidak_bergeser_bila_string_belum_tersimpan() {
+    let m = Meja::baru("p5a");
+    let mut a = m.app("Budi");
+    kosong(&m, &mut a);
+    a.impor_garis(Peran::Topo, false, vec![str_bidang(&m, "a.str", 499_500.0, 112.0)]);
+    m.selesai(&mut a);
+    a.dialog = None;
+    impor(&m, &mut a, csv(&m, "a.csv", 0.0));
+    a.dialog = None;
+    (a.dig.s.tinggi, a.dig.s.atas, a.dig.s.bawah) = (5.0, Some(110.0), None);
+    a.terapkan_flitch();
+    m.selesai(&mut a);
+    a.dig_otomatis();
+    m.selesai(&mut a);
+    let q = |a: &App| (a.dig.l.iter().map(|g| g.titik[0][0] + a.v.area.off[0]).collect::<Vec<_>>(), a.dig.rekap.as_ref().unwrap().butir.iter().map(|b| b.ton.as_ref().map_or(0.0, |t| t.ton)).collect::<Vec<_>>());
+    let awal = q(&a);
+    assert!(awal.1[0] > 0.0);
+    hapus_topo(&mut a);
+    m.selesai(&mut a);
+    assert_eq!(q(&a), awal);
+}
+#[test]
+fn tutup_menunggu_database_proyek() {
+    let (m, mut a) = meja_flitch("p5b");
+    digit(&m, &mut a, "HG", &K1);
+    let f = sambung_folder(&m, &mut a);
+    let g0 = a.dig.l[0].clone();
+    for k in 0..1500 {
+        let mut g = g0.clone();
+        g.id = format!("z{k}");
+        a.dig.l.push(g);
+    }
+    a.string_berubah();
+    a.minta_tutup();
+    let t = Instant::now();
+    while !a.boleh_tutup && t.elapsed().as_secs() < 60 {
+        lukis(&mut a, &m.ctx, 1280.0, 800.0);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(a.boleh_tutup);
+    assert_eq!(baris_db(&f), 1501);
+}
+#[test]
+fn pakai_versi_saya_memperbarui_database() {
+    let (m, mut a) = meja_flitch("p5c");
+    digit(&m, &mut a, "HG", &K1);
+    let f = sambung_folder(&m, &mut a);
+    let i = kemas::buka(&fs::read_to_string(f.join("gcex_project.json")).unwrap()).unwrap();
+    let mut meta = i.meta.clone();
+    meta["rev"] = serde_json::json!(99);
+    meta["session"] = serde_json::json!("lain");
+    fs::write(f.join("gcex_project.json"), kemas::kemas(meta, &j::tulis(&i.body))).unwrap();
+    digit(&m, &mut a, "LG", &K2);
+    tunggu_simpan(&m, &mut a);
+    assert!(a.tampak.konflik.is_some());
+    a.pakai_versi_saya();
+    m.selesai(&mut a);
+    m.selesai(&mut a);
+    assert_eq!(baris_db(&f), 2);
+}
+#[test]
+fn string_html_tanpa_id_tetap_bernama_dan_tidak_tercetak() {
+    let (m, mut a) = meja_flitch("p4d");
+    let x = digit(&m, &mut a, "HG", &K1);
+    let i = a.dig.cari(&x).unwrap();
+    a.dig.l.truncate(i + 1);
+    a.dig.l[i].id.clear();
+    let k = a.dig.l[i].kunci();
+    a.dig.s.nama.insert(k.clone(), "NAMA-HTML".into());
+    a.dig.s.cetak.insert(k, false);
+    a.dig_berubah();
+    m.selesai(&mut a);
+    let dg = bm_core::strdb::ke_json(&a.dig.l);
+    a.catat_tampilan();
+    std::sync::Arc::make_mut(&mut a.proyek.as_mut().unwrap().work)["dg"] = dg;
+    a.kotor();
+    tunggu_simpan(&m, &mut a);
+    let mut id = vec![];
+    for s in 0..2 {
+        let mut b = m.app("Budi");
+        b.buka_lokal(&b.daftar[0].clone());
+        m.selesai(&mut b);
+        assert_eq!(b.dig.rekap.as_ref().unwrap().butir[0].nama, "NAMA-HTML", "sesi {s}");
+        assert_eq!(b.dengan_bahan(|h| h.string_dig([110.0, 105.0]).len()).unwrap(), 0);
+        id.push(b.dig.l[0].id.clone());
+        ganti_site(&mut b, &format!("S{s}"));
+        tunggu_simpan(&m, &mut b);
+    }
+    assert_eq!(id[0], id[1]);
+}
+#[test]
+fn garis_ganda_mengikuti_flitch_stringnya() {
+    let (m, mut a) = meja_flitch("p4f");
+    a.dig.s.ganda = true;
+    a.dig.s.flag = vec![];
+    let md = a.v.model().unwrap().clone();
+    a.dig.s.tambah_flag(&md);
+    a.dig.s.flag[0].attr = "AU".into();
+    a.dig.s.flag[0].batas = Some(0.0);
+    a.dig_berubah();
+    let x = digit(&m, &mut a, "HG", &K1);
+    a.edit_mulai(&x);
+    m.selesai(&mut a);
+    let (p, q) = (di(&a, 30.0, 20.0), di(&a, 30.4, 29.5));
+    assert!(a.edit_tekan(p));
+    a.edit_geser(q);
+    a.edit_lepas();
+    a.dig.s.atas = Some(115.0);
+    a.dig.s.bawah = None;
+    a.dig_berubah();
+    m.selesai(&mut a);
+    a.edit_selesai();
+    m.selesai(&mut a);
+    let luas = |g: bool| a.dig.l.iter().find(|s| s.induk.is_some() == g).unwrap().luas().unwrap();
+    assert!(luas(false) > 450.0 && luas(true) > 400.0, "{} {}", luas(false), luas(true));
+}
+#[test]
+fn hasil_pemeriksaan_basi_diketahui() {
+    let (m, mut a) = meja_flitch("p4e");
+    let x = digit(&m, &mut a, "HG", &K1);
+    a.periksa_dig(false);
+    let n = a.dig.periksa.as_ref().unwrap().temuan.len();
+    assert!(!a.periksa_basi());
+    let i = a.dig.cari(&x).unwrap();
+    a.dig.l[i].titik.iter_mut().skip(2).for_each(|q| q[1] -= 19.8);
+    a.string_berubah();
+    m.selesai(&mut a);
+    assert!(a.periksa_basi());
+    a.periksa_dig(false);
+    assert!(!a.periksa_basi() && a.dig.periksa.as_ref().unwrap().temuan.len() > n);
+}
+/// Material diketik huruf demi huruf di panel string: spasi di tengah tetap ada, dipakai saat pindah fokus.
+#[test]
+fn material_boleh_berspasi() {
+    let (m, mut a) = meja_flitch("p5d");
+    let x = digit(&m, &mut a, "HG", &K1);
+    let mut v = "HG".to_string();
+    let layar = |v: &mut String, ev: Vec<egui::Event>| {
+        let mut ubah = false;
+        let _ = m.ctx.run_ui(egui::RawInput { events: ev, focused: true, ..Default::default() }, |ui| {
+            ubah = crate::ui_dig::teks_tunda(ui, "uji", v, "", 100.0);
+        });
+        ubah
+    };
+    let tombol = |k| egui::Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
+    layar(&mut v, vec![tombol(egui::Key::Tab)]);
+    layar(&mut v, vec![tombol(egui::Key::End)]);
+    for h in " GRADE".chars() {
+        assert!(!layar(&mut v, vec![egui::Event::Text(h.to_string())]));
+        assert_eq!(v, "HG");
+    }
+    let mut ubah = layar(&mut v, vec![tombol(egui::Key::Enter)]);
+    ubah |= layar(&mut v, vec![]);
+    assert!(ubah, "Enter memakai isian");
+    assert_eq!(v, "HG GRADE");
+    let i = a.dig.cari(&x).unwrap();
+    bm_core::digblock::setel_kelas(&mut a.dig.l, i, None, None, Some(v));
+    assert_eq!(a.dig.l[i].ket, "HG GRADE");
 }

@@ -15,6 +15,7 @@ mod tema;
 mod titipan;
 mod ui_blok;
 mod ui_dig;
+mod ui_lembar;
 mod ui_proyek;
 mod ui_spasial;
 #[cfg(test)]
@@ -50,6 +51,7 @@ pub struct App {
     pub pilih: String,
     pub sp: lapis::Spasial,
     pub dig: dig::Dig,
+    pub cetak: ui_lembar::Cetak,
     gelap: bool,
     layar_penuh: bool,
     pub gerbang: Gerbang,
@@ -123,6 +125,7 @@ impl App {
             pilih: pohon::AKAR[0].0.into(),
             sp: Default::default(),
             dig: Default::default(),
+            cetak: Default::default(),
             gelap,
             layar_penuh: false,
             gerbang: Gerbang::Buka,
@@ -222,6 +225,7 @@ impl App {
         self.ui_kabar(ui.ctx());
         let ctx = ui.ctx().clone();
         self.ui_impor(&ctx);
+        self.ui_pratinjau(&ctx);
         self.ui_dialog(&ctx);
         self.ui_sibuk(&ctx);
     }
@@ -245,6 +249,8 @@ impl App {
                     "wf" => self.ui_wireframe(ui),
                     "fl" => self.ui_flitch(ui),
                     "dig" => self.ui_dig(ui),
+                    "rep" => self.ui_laporan(ui),
+                    "out" => self.ui_keluaran(ui),
                     x => drop(ui.label(format!("Belum dipindahkan (tahap {}).", pohon::tahap(x)))),
                 }
             });

@@ -114,6 +114,8 @@ pub struct Tampil {
     pub proyeksi: Option<Proyeksi>,
     pub layar: egui::Rect,
     pub gambar_png: Option<PathBuf>,
+    /// diminta dari pohon; dijalankan oleh bilah tampilan
+    pub minta_png: bool,
     /// potret layar dari eframe untuk `gambar_png`
     pub potret: Bersama<Option<Arc<egui::ColorImage>>>,
     pub isian_cutoff: String,
@@ -173,6 +175,7 @@ impl Tampil {
             proyeksi: None,
             layar: egui::Rect::NOTHING,
             gambar_png: None,
+            minta_png: false,
             potret: Arc::default(),
             isian_cutoff: "0.3, 0.5, 1, 2".into(),
             bingkai: Bingkai::default(),
@@ -342,6 +345,7 @@ impl App {
         self.v.menghitung = false;
         self.sp.bersihkan_macet();
         self.dig.bersihkan_macet();
+        self.cetak.bersihkan_macet();
         if self.v.blok.is_none() && self.proyek.is_some() && self.v.alasan.is_empty() {
             self.v.alasan = "Block model tidak selesai dimuat.".into();
         }

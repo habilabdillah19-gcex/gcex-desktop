@@ -121,6 +121,7 @@ impl App {
         self.perbarui_lapis();
         self.perbarui_potongan();
         self.perbarui_dig();
+        self.perbarui_lembar();
         self.perbarui_garis_dig();
         if self.menghitung() || self.sp.menghitung() || self.dig.menghitung() {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
@@ -168,7 +169,7 @@ impl App {
             if ui.selectable_label(garis, "Garis sayatan").on_hover_text("Tarik garis, atau klik dua titik, di tampilan 3D atau di plan").clicked() {
                 self.alat_garis();
             }
-            if ui.button("Simpan PNG…").clicked()
+            if (ui.button("Simpan PNG…").clicked() | std::mem::take(&mut self.v.minta_png))
                 && let Some(f) = rfd::FileDialog::new().set_title("Simpan gambar").add_filter("PNG", &["png"]).set_file_name(if self.v.dua_d { "penampang_2d.png" } else { "block_model_3d.png" }).save_file()
             {
                 self.minta_png(ui.ctx(), f);

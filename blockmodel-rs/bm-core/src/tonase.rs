@@ -229,12 +229,15 @@ impl<'a> Hitung<'a> {
     }
     /// `elTxt`: elemen tambahan, mis. "AG 12.6 · CU_PPM 223 ppm"
     pub fn teks_elemen(&self, t: &Tonase, pisah: &str) -> String {
-        let s = self.u.satuan();
+        teks_elemen(self.u, t, pisah)
+    }
+}
+pub fn teks_elemen(u: &Atur, t: &Tonase, pisah: &str) -> String {
+        let s = u.satuan();
         t.el.iter().skip(1).map(|(a, g, _)| {
             let u = el_unit(a, &s);
             format!("{a} {}{}", el_f(a, *g, &s), if u.is_empty() || u == "g/t" { String::new() } else { format!(" {u}") })
         }).collect::<Vec<_>>().join(pisah)
-    }
 }
 
 /// Satu dig block di flitch aktif.
@@ -357,7 +360,7 @@ impl Gabung {
     }
 }
 /// Kelompokkan menurut material atau tujuan, urut kemunculan.
-pub fn kelompok<'a>(l: &'a [Butir], kunci: impl Fn(&Butir) -> String) -> indexmap::IndexMap<String, Gabung> {
+pub fn kelompok<'a>(l: impl IntoIterator<Item = &'a Butir>, kunci: impl Fn(&Butir) -> String) -> indexmap::IndexMap<String, Gabung> {
     let mut r = indexmap::IndexMap::<String, Gabung>::new();
     for b in l {
         let k = kunci(b);

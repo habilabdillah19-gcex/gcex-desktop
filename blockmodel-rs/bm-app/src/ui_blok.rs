@@ -5,8 +5,8 @@ use crate::{App, tema};
 use bm_core::elemen;
 use bm_core::js;
 use bm_core::model::Model;
-use bm_core::pilih::{hex, rgb};
-use bm_core::ukur::id;
+use bm_core::pilih::{Atur, hex, rgb};
+pub use bm_core::ukur::id;
 use eframe::egui;
 use serde_json::json;
 
@@ -27,6 +27,60 @@ pub fn baca_angka(t: &str) -> Option<f64> {
 pub fn warna(ui: &mut egui::Ui, c: [u8; 3]) -> Option<String> {
     let mut c = c;
     ui.color_edit_button_srgb(&mut c).changed().then(|| hex(c))
+}
+
+/// Daftar centang elemen laporan beserta satuannya; `true` = ada yang berubah.
+pub fn isi_elemen(ui: &mut egui::Ui, m: &Model, u: &mut Atur) -> bool {
+    let calon: Vec<String> = elemen::calon(m, &u.sg_kol).into_iter().map(Into::into).collect();
+    let mut ubah = false;
+    let mut l = u.centang(m);
+    let mut ganti = false;
+    ui.horizontal(|ui| {
+        if ui.small_button("Semua").clicked() {
+            l = calon.clone();
+            ganti = true;
+        }
+        if ui.small_button("Hanya utama").clicked() {
+            l = vec![];
+            ganti = true;
+        }
+        if ui.small_button("Bawaan").clicked() {
+            l = elemen::bawaan(m, &u.sg_kol, if m.num.contains_key(&u.attr) { &u.attr } else { "" });
+            ganti = true;
+        }
+    });
+    egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
+        for a in &calon {
+            let mut on = l.contains(a);
+            ui.horizontal(|ui| {
+                if ui.checkbox(&mut on, a).changed() {
+                    if on {
+                        l.push(a.clone());
+                    } else {
+                        l.retain(|x| x != a);
+                    }
+                    ganti = true;
+                }
+                let kini = bm_core::satuan::el_unit(a, &u.satuan());
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.menu_button(if kini.is_empty() { "satuan?" } else { &kini }, |ui| {
+                        for s in ["g/t", "%", "ppm", "ppb"] {
+                            if ui.selectable_label(kini == s, s).clicked() {
+                                u.setel_satuan(a, s);
+                                ubah = true;
+                                ui.close();
+                            }
+                        }
+                    });
+                });
+            });
+        }
+    });
+    if ganti {
+        u.setel_centang(m, l);
+        ubah = true;
+    }
+    ubah
 }
 
 impl App {
@@ -248,55 +302,8 @@ impl App {
     fn ui_statistik(&mut self, ui: &mut egui::Ui, m: &Model) -> bool {
         let mut ubah = false;
         let u = &mut self.v.atur;
-        let calon: Vec<String> = elemen::calon(m, &u.sg_kol).into_iter().map(Into::into).collect();
         ui.menu_button("Elemen laporan ▾", |ui| {
-            let mut l = u.centang(m);
-            let mut ganti = false;
-            ui.horizontal(|ui| {
-                if ui.small_button("Semua").clicked() {
-                    l = calon.clone();
-                    ganti = true;
-                }
-                if ui.small_button("Hanya utama").clicked() {
-                    l = vec![];
-                    ganti = true;
-                }
-                if ui.small_button("Bawaan").clicked() {
-                    l = elemen::bawaan(m, &u.sg_kol, if m.num.contains_key(&u.attr) { &u.attr } else { "" });
-                    ganti = true;
-                }
-            });
-            egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
-                for a in &calon {
-                    let mut on = l.contains(a);
-                    ui.horizontal(|ui| {
-                        if ui.checkbox(&mut on, a).changed() {
-                            if on {
-                                l.push(a.clone());
-                            } else {
-                                l.retain(|x| x != a);
-                            }
-                            ganti = true;
-                        }
-                        let kini = bm_core::satuan::el_unit(a, &u.satuan());
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.menu_button(if kini.is_empty() { "satuan?" } else { &kini }, |ui| {
-                                for s in ["g/t", "%", "ppm", "ppb"] {
-                                    if ui.selectable_label(kini == s, s).clicked() {
-                                        u.setel_satuan(a, s);
-                                        ubah = true;
-                                        ui.close();
-                                    }
-                                }
-                            });
-                        });
-                    });
-                }
-            });
-            if ganti {
-                u.setel_centang(m, l);
-                ubah = true;
-            }
+            ubah |= isi_elemen(ui, m, u);
         });
         let Some(h) = self.v.hasil.clone() else {
             ui.spinner();

@@ -158,10 +158,14 @@ pub fn tabel_asmined_kosong() -> Tabel {
 
 /// Seluruh langkah `PDB.sync`: berkas di folder `dir` dipakai sebagai dasar, diperbarui di salinan kerja, lalu ditulis kembali.
 pub fn ke_folder(akar: &Path, dir: &Path, kunci: &str, pengguna: &str, versi: &str, tabel: &[Tabel]) -> Result<(), String> {
-    let (p, d) = (lokasi(&akar.join("projdb"), kunci), dir.join(NAMA));
+    let (p, d) = (lokasi(&akar.join("projdb"), &format!("{kunci}|{}", dir.display())), dir.join(NAMA));
     match fs::read(&d) {
         Ok(b) => muat(&p, &b)?,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        // folder tanpa database mulai dari kosong: salinan kerja lama bisa milik folder lain yang pernah ada di alamat ini
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => match fs::remove_file(&p) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.to_string()),
+            _ => {}
+        },
         Err(e) => return Err(format!("{NAMA} tidak terbaca: {e}")),
     }
     sinkron(&p, kunci, "bm", pengguna, versi, &crate::waktu::db(crate::waktu::sekarang()), tabel)?;

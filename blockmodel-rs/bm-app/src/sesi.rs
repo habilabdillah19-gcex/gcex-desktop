@@ -171,7 +171,7 @@ impl App {
     fn cek_tunda(&mut self) {
         let Some(t) = &self.tunda else { return };
         let lama = t.sejak.elapsed() > BATAS_TUNGGU;
-        if self.kerja.menyimpan() && !lama {
+        if (self.kerja.menyimpan() || self.menunggu_db()) && !lama {
             return;
         }
         let t = self.tunda.take().unwrap();
@@ -612,6 +612,7 @@ impl App {
                 match r {
                     Ok(Hasil::Tersimpan) => {
                         a.masuk_folder(&p.nama, ubah);
+                        a.dig.db_perlu = true;
                         a.kabar(format!("Versi Anda disimpan ke folder sebagai rev {}. Versi sebelumnya diamankan di backup/SEBELUM_TIMPA_….", a.tampak.base), false);
                     }
                     Ok(_) => a.kabar("Versi Anda belum disimpan: proyek sedang dipakai orang lain.", true),
@@ -793,6 +794,16 @@ impl App {
     }
 
     // ---------- database ----------
+    /// Tombol "Sinkronkan sekarang": ditulis walau isinya sama dengan yang terakhir dikirim.
+    pub fn sinkronkan_db(&mut self) {
+        if self.folder.is_none() || self.v.bahan().is_none() || self.tampak.hanya_baca || self.tampak.konflik.is_some() {
+            self.kabar("Database proyek ditulis hanya bila folder proyek tersambung, boleh ditulis, dan block model terbuka.", true);
+            return;
+        }
+        self.dig.db_akhir = None;
+        self.dig.db_perlu = true;
+        self.dig.db_kabar = true;
+    }
     pub fn lihat_database(&mut self) {
         if self.folder.is_none() {
             self.pesan("Database proyek", "Database proyek aktif bila proyek disimpan di folder proyek.");
