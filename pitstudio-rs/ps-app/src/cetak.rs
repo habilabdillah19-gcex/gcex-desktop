@@ -158,6 +158,24 @@ fn lukis(o: &[Op], k: &mut impl Kertas) {
     }
 }
 
+/// rata-rata kotak `b` × `b` piksel; sel tepi yang tidak penuh ikut menipis
+fn kecilkan(g: &ts::Pixmap, b: usize) -> Option<ts::Pixmap> {
+    let (w, h) = (g.width() as usize, g.height() as usize);
+    let (nw, nh) = (w.div_ceil(b), h.div_ceil(b));
+    let mut o = ts::Pixmap::new(nw as u32, nh as u32)?;
+    let (s, n) = (g.data(), (b * b) as u32);
+    for (q, d) in o.data_mut().chunks_exact_mut(4).enumerate() {
+        let (x0, y0, mut a) = (q % nw * b, q / nw * b, [0u32; 4]);
+        for y in y0..(y0 + b).min(h) {
+            for p in s[(y * w + x0) * 4..(y * w + (x0 + b).min(w)) * 4].chunks_exact(4) {
+                (0..4).for_each(|c| a[c] += p[c] as u32);
+            }
+        }
+        (0..4).for_each(|c| d[c] = ((a[c] + n / 2) / n) as u8);
+    }
+    Some(o)
+}
+
 struct Gambar {
     p: ts::Pixmap,
     k: f32,
@@ -204,8 +222,19 @@ impl Kertas for Gambar {
         for (d, s) in g.pixels_mut().iter_mut().zip(rgba.chunks_exact(4)) {
             *d = ts::ColorU8::from_rgba(s[0], s[1], s[2], s[3]).premultiply();
         }
-        let q = ts::PixmapPaint { opacity: alfa as f32, blend_mode: ts::BlendMode::SourceOver, quality: ts::FilterQuality::Nearest };
         let k = self.k as f64;
+        let mut m = *m;
+        // gambar jauh lebih rapat daripada lembar (ortofoto): dirata-ratakan dulu supaya tidak bergerigi
+        let rapat = 1.0 / (m[0].hypot(m[1]).max(m[2].hypot(m[3])) * k).max(1e-9);
+        if rapat >= 2.0 {
+            let b = (rapat as usize).min(nx.max(ny));
+            if let Some(h) = kecilkan(&g, b) {
+                g = h;
+                m[..4].iter_mut().for_each(|v| *v *= b as f64);
+            }
+        }
+        let quality = if rapat > 1.0 { ts::FilterQuality::Bilinear } else { ts::FilterQuality::Nearest };
+        let q = ts::PixmapPaint { opacity: alfa as f32, blend_mode: ts::BlendMode::SourceOver, quality };
         let f = m.map(|v| (v * k) as f32);
         self.p.draw_pixmap(0, 0, g.as_ref(), &q, ts::Transform::from_row(f[0], f[1], f[2], f[3], f[4], f[5]), self.m.as_ref());
     }
@@ -246,7 +275,8 @@ struct Pdf {
     s: String,
     /// keburaman yang dipakai (‰) → /G<n>
     alfa: Vec<u32>,
-    gambar: Vec<(usize, usize, Vec<u8>, Vec<u8>)>,
+    /// lebar, tinggi, warna, keburaman, warna berupa JPEG
+    gambar: Vec<(usize, usize, Vec<u8>, Vec<u8>, bool)>,
 }
 fn padat(b: &[u8]) -> Vec<u8> {
     let mut e = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
@@ -305,7 +335,14 @@ impl Kertas for Pdf {
             return;
         }
         let (rgb, a): (Vec<[u8; 3]>, Vec<u8>) = rgba.chunks_exact(4).map(|c| ([c[0], c[1], c[2]], c[3])).unzip();
-        self.gambar.push((nx, ny, padat(rgb.as_flattened()), padat(&a)));
+        let (mut warna, mut dct) = (padat(rgb.as_flattened()), false);
+        // foto tidak bisa dimampatkan tanpa rugi: JPEG supaya PDF tidak puluhan MB (raster kelas tetap tajam)
+        if warna.len() > 2_000_000
+            && let Ok(j) = crate::foto::jpeg(nx, ny, rgba)
+        {
+            (warna, dct) = (j, true);
+        }
+        self.gambar.push((nx, ny, warna, padat(&a), dct));
         let (w, h) = (nx as f64, ny as f64);
         self.s += "q ";
         self.alfa(alfa);
@@ -329,12 +366,13 @@ pub fn pdf(o: &[Op], kertas: [f64; 4]) -> Vec<u8> {
     lukis(o, &mut p);
     let (mut b, mut off) = (b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n".to_vec(), Vec::new());
     let mut obj = |kepala: String, isi: Option<&[u8]>| {
+        let saring = if kepala.contains("/Filter") { "" } else { "/Filter /FlateDecode" };
         off.push(b.len());
         b.extend(format!("{} 0 obj\n", off.len()).bytes());
         match isi {
             None => b.extend(kepala.bytes()),
             Some(d) => {
-                b.extend(format!("<< {kepala} /Filter /FlateDecode /Length {} >>\nstream\n", d.len()).bytes());
+                b.extend(format!("<< {kepala} {saring} /Length {} >>\nstream\n", d.len()).bytes());
                 b.extend(d);
                 b.extend(b"\nendstream");
             }
@@ -347,9 +385,9 @@ pub fn pdf(o: &[Op], kertas: [f64; 4]) -> Vec<u8> {
     let xo: String = (0..p.gambar.len()).map(|i| format!("/I{i} {} 0 R ", 5 + 2 * i)).collect();
     obj(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w:.2} {h:.2}] /Resources << /ExtGState << {gs}>> /XObject << {xo}>> >> /Contents 4 0 R >>"), None);
     obj(String::new(), Some(&padat(p.s.as_bytes())));
-    for (i, (nx, ny, rgb, a)) in p.gambar.iter().enumerate() {
+    for (i, (nx, ny, rgb, a, dct)) in p.gambar.iter().enumerate() {
         let k = format!("/Type /XObject /Subtype /Image /Width {nx} /Height {ny} /BitsPerComponent 8");
-        obj(format!("{k} /ColorSpace /DeviceRGB /SMask {} 0 R", 6 + 2 * i), Some(rgb));
+        obj(format!("{k} /ColorSpace /DeviceRGB /SMask {} 0 R{}", 6 + 2 * i, if *dct { " /Filter /DCTDecode" } else { "" }), Some(rgb));
         obj(format!("{k} /ColorSpace /DeviceGray"), Some(a));
     }
     let x = b.len();
@@ -386,6 +424,23 @@ mod uji {
         assert_eq!((px(30, 45), px(5, 45), px(70, 45)), ([0x10, 0x20, 0x30], [255; 3], [255; 3]));
         let gelap = |x0: usize, x1: usize| (75..95).any(|y| (x0..x1).any(|x| px(x, y)[0] < 90));
         assert!(gelap(90 - lebar("Uji A", 12.0, true) as usize, 90) && !gelap(91, 100));
+    }
+    /// foto rapat dirata-ratakan (kotak-kotak 1 px hitam-putih → abu rata), transform miring tetap di tempatnya; PDF memakai JPEG bila besar
+    #[test]
+    fn foto_rapat() {
+        let n = 800;
+        let r: Vec<u8> = (0..n * n).flat_map(|q| [if (q % n + q / n) % 2 == 0 { 255 } else { 0 }; 3].into_iter().chain([255])).collect();
+        let k = 50.0 / n as f64;
+        let o = [Op::Raster { m: [0.0, k, -k, 0.0, 70.0, 20.0], nx: n, ny: n, rgba: Arc::new(r), alfa: 1.0 }];
+        let (w, _, b) = super::raster(&o, 100.0, 100.0, 1.0).unwrap();
+        let px = |x: usize, y: usize| b[(y * w + x) * 4];
+        assert!([(22, 22), (45, 45), (67, 67)].iter().all(|&(x, y)| px(x, y).abs_diff(128) < 4), "{} {}", px(22, 22), px(67, 67));
+        assert_eq!([px(18, 45), px(72, 45), px(45, 18), px(45, 72)], [255; 4]);
+        let mut s = 7u32;
+        let acak: Vec<u8> = (0..1000 * 1000 * 4).map(|i| if i % 4 == 3 { 255 } else { s = s.wrapping_mul(1664525).wrapping_add(1013904223); (s >> 24) as u8 }).collect();
+        let b = pdf(&[Op::Raster { m: [k, 0.0, 0.0, k, 0.0, 0.0], nx: 1000, ny: 1000, rgba: Arc::new(acak), alfa: 1.0 }], [100.0, 100.0, 210.0, 210.0]);
+        let s: String = b.iter().map(|&c| if c < 128 { c as char } else { '?' }).collect();
+        assert!(s.contains("/Filter /DCTDecode") && b.len() < 2_000_000, "{}", b.len());
     }
     /// PDF: offset xref menunjuk awal tiap objek, ukuran halaman A4 lanskap
     #[test]

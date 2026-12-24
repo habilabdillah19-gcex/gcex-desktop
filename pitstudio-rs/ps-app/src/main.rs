@@ -20,6 +20,8 @@ mod layout_ui;
 mod warna_ui;
 mod geotek_ui;
 mod demo_ui;
+mod foto;
+mod orto_ui;
 mod rainbow_ui;
 mod digit_ui;
 mod edit_ui;
@@ -311,6 +313,9 @@ struct App {
     /// warna topografi (a59) & warna garis (a95)
     wr: warna_ui::Warna,
     lapis_string: bool,
+    or: orto_ui::OrUi,
+    /// tempelan ortofoto pada mesh sekarang
+    foto: Arc<Vec<render3d::Foto>>,
     rb: rainbow_ui::RbUi,
     gt: geotek_ui::GtUi,
     demo: demo_ui::Demo,
@@ -435,6 +440,8 @@ impl App {
             say: Default::default(),
             psh: Default::default(),
             ct: Default::default(),
+            or: Default::default(),
+            foto: Default::default(),
             rb: Default::default(),
             gt: Default::default(),
             demo: Default::default(),
@@ -488,6 +495,11 @@ impl App {
         // kait uji: PITSTUDIO_GEOTEK=1 buka jendela Geoteknik per bench / RL
         if std::env::var("PITSTUDIO_GEOTEK").is_ok() {
             a.gt.buka = true;
+        }
+        // kait uji: PITSTUDIO_ORTO=foto.jpg;foto.jgw impor ortofoto (buka jendelanya)
+        if let Ok(v) = std::env::var("PITSTUDIO_ORTO") {
+            a.or.buka = true;
+            a.or_impor(v.split(';').filter(|q| !q.is_empty()).map(Into::into).collect());
         }
         // kait uji: PITSTUDIO_RAINBOW=1 buka jendela, =2 buka + hitung (A = permukaan 0, B = 1)
         if let Ok(v) = std::env::var("PITSTUDIO_RAINBOW") {
@@ -631,6 +643,8 @@ impl App {
         self.rc = Default::default();
         self.fr = Default::default();
         self.pd = Default::default();
+        self.or = Default::default();
+        self.kotor = true;
         self.pf.galat.clear();
     }
 
@@ -706,8 +720,9 @@ impl App {
         self.ada_hasil = false;
         self.nama_file = isi.nama.clone();
         self.ct = Default::default();
-        self.ct.tunda = pj.get("catch").filter(|c| c.get("V").is_some_and(|v| v.is_array())).cloned();
         let mut pj = pj;
+        self.or_buka(&mut pj);
+        self.ct.tunda = pj.get("catch").filter(|c| c.get("V").is_some_and(|v| v.is_array())).cloned();
         ps_core::proyek_pit::sesudah_buka(&mut pj);
         self.wr.dari_project(&pj);
         self.pit = Some(pj);
@@ -721,7 +736,6 @@ impl App {
         for (kunci, nm) in [
             ("base", t("bentuk awal pit")),
             ("sched", t("Pit Schedule")),
-            ("orto", t("ortofoto")),
             ("pshell", t("pit shell")),
         ] {
             if p.get(kunci).is_some_and(|v| !v.is_null() && v != &serde_json::json!([])) {
@@ -746,6 +760,7 @@ impl App {
         let mut pj = self.susun_pit();
         self.bt_simpan(&mut pj);
         pj["warna"] = self.wr.ke_project();
+        self.or_simpan(&mut pj);
         let nama = pj["name"].as_str().unwrap_or_default().to_string();
         // pjName: nama project tanpa karakter terlarang
         let saran: String = nama.chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
@@ -767,6 +782,7 @@ impl App {
                     l.asal = Some(k);
                     k += 1;
                 }
+                pj.as_object_mut().map(|o| o.remove("orto"));
                 self.pit = Some(pj);
                 // Simpan project -> ikut dicadangkan (isi yang sama dengan berkas)
                 if let Err(e) = self.gudang().taruh(&teks, "simpan", ps_core::cadangan_pit::sekarang_ms()) {
@@ -922,9 +938,11 @@ impl App {
 
     /// Periksa pembacaan latar; pasang lapisan bila selesai.
     fn cek_muat(&mut self, ctx: &egui::Context) {
+        self.cek_orto(ctx);
         if self.muat.is_none()
             && self.antre.is_empty()
             && self.ct.tunda.is_none()
+            && self.or.rx.is_none()
             && let Some(p) = self.simpan_tunda.take()
         {
             self.simpan_pit(Some(p));
@@ -1079,6 +1097,7 @@ impl App {
         self.mesh_rainbow(&mut mesh, &self.proyek.pusat());
         ps_core::topowarna::warnai(&mut mesh, &self.wr.topo);
         self.mesh = mesh;
+        self.foto = Arc::new(self.or_mesh());
         let mut v = Vec::with_capacity(self.mesh.pos.len() * 9);
         if self.lapis_warna {
             for (i, p) in self.mesh.pos.iter().enumerate() {
@@ -1184,6 +1203,10 @@ impl App {
                         ui.close();
                         self.impor_berkas(j);
                     }
+                }
+                if ui.button(t("Ortofoto (gambar + world file / GeoTIFF)…")).clicked() {
+                    ui.close();
+                    self.or.buka = true;
                 }
                 ui.separator();
                 if ui.button(t("Keluar")).clicked() {
@@ -1541,6 +1564,7 @@ impl App {
                     ubah = true;
                 }
             }
+            self.or_lapisan(ui);
             ui.separator();
             ui.horizontal(|ui| {
                 ui.add_space(8.0);
@@ -2164,6 +2188,8 @@ impl App {
                 dinamis: self.din.clone(),
                 garis_warna: self.garis_warna.clone(),
                 potong: self.potong_3d(),
+                foto: self.foto.clone(),
+                foto_op: self.or_op(),
             },
         ));
         self.say_overlay_3d(ui, rect, vp);
@@ -3078,6 +3104,7 @@ impl eframe::App for App {
         self.jendela_pilih_edit(&ctx);
         self.jendela_pitshell(&ctx);
         self.jendela_catchment(&ctx);
+        self.jendela_orto(&ctx);
         self.jendela_rainbow(&ctx);
         self.jendela_geotek(&ctx);
         self.tick_demo(&ctx);

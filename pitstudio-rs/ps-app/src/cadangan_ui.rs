@@ -43,7 +43,9 @@ impl App {
         if self.pit_kosong() {
             return None;
         }
-        let teks = ps_core::proyek_pit::teks(&ps_core::proyek_pit::untuk_simpan(&self.susun_pit()));
+        let mut pj = self.susun_pit();
+        self.or_simpan(&mut pj);
+        let teks = ps_core::proyek_pit::teks(&ps_core::proyek_pit::untuk_simpan(&pj));
         match self.gudang().taruh(&teks, sebab, cp::sekarang_ms()) {
             Ok(b) => Some(b),
             Err(e) => {

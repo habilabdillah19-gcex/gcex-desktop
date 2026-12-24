@@ -94,7 +94,8 @@ impl App {
         let rb = self.rb.hasil.as_ref().filter(|_| self.rb.on);
         let ct = self.ct.hasil.as_ref().filter(|_| self.ct.on);
         let kunci = format!(
-            "{kd} {:?} {:?} {} {:?} {:?} {:?}",
+            "{kd} {} {:?} {:?} {} {:?} {:?} {:?}",
+            self.or_kunci(),
             self.ly.u,
             self.ly.v,
             i18n::bahasa(),
@@ -108,7 +109,8 @@ impl App {
         let warna = |k: &str| self.wr.string(k);
         let leg = rb.map(|r| lapis::LegRainbow { r, step: self.rb.o.step, nama: [&self.rb.nm.0, &self.rb.nm.1] });
         let lg = |o: &mut Vec<Op>, a: &ly::Alat, x: f64, y: f64, f: f64, w: f64| lapis::legenda(o, a, leg.as_ref(), ct, x, y, f, w);
-        let a = ly::Alat { warna: &warna, lebar: &cetak::lebar, tr: &t, latar: &[], legenda: Some(&lg) };
+        let latar = self.ly.v.map(|v| self.or_latar(&Peta::baru(self.ly.u.kertas, v))).unwrap_or_default();
+        let a = ly::Alat { warna: &warna, lebar: &cetak::lebar, tr: &t, latar: &latar, legenda: Some(&lg) };
         let mut o = ly::gambar(&self.ly.bahan.as_ref().expect("bahan").1, &self.ly.u, self.ly.v, &a);
         if let Some(v) = self.ly.v {
             let (p, f) = (Peta::baru(self.ly.u.kertas, v), self.ly.u.kertas.ukuran()[0] / 1754.0);

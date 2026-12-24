@@ -31,6 +31,7 @@ pub mod sayatan;
 pub mod shell_desain;
 pub mod shell_ekspor;
 pub mod layout;
+pub mod orto;
 pub mod layout_lapis;
 pub mod topowarna;
 pub mod trim_topo;

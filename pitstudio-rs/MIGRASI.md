@@ -272,5 +272,18 @@ desain terpandu dan ramp luar poligon; batas yang dibuka dari berkas project tid
   `ps-app/src/cetak.rs`: PNG 300 dpi (HTML 150 dpi) dan **PDF vektor** (HTML: gambar JPEG di dalam PDF); huruf sebagai garis luar.
 - Sengaja berbeda: isian catchment berpoligon digambar vektor (HTML raster 6×); garis satu titik (tidak terlihat) tidak dikeluarkan;
   subjudul mode Edit "Revisi pit yang sudah ada"; tombol Pas dan skala tetap satu sumber.
-- Belum: ortofoto (a96) di lembar; `Alat::latar` sudah menyediakan tempatnya.
+- Ortofoto di lembar: lihat 14c.
 - Kait uji: `PITSTUDIO_LAYOUT=<folder>` (tulis `layout.png` / `layout.pdf`; dengan `PITSTUDIO_RAINBOW=1` juga `rainbow.png`), `PITSTUDIO_LAYOUT_KERTAS=0..3`.
+
+### 14c. Ortofoto (a96)
+
+- `ps-core/src/orto.rs`: `orWorld`, pengecilan ≤ 4096 px, georeferensi GeoTIFF (scale + tiepoint / transformation, EPSG), `orUV`, bayangan
+  `orMesh`. `tests/orto_paritas.rs` (kunci `data/orto/`, `ekspor_orto.js`): uv + bayangan 4 × 421 titik demo K, banyaknya segitiga,
+  affine gambar 5000 × 3000 yang dikecilkan.
+- `ps-app/src/foto.rs`: JPG / PNG / WebP / GIF / BMP + world file, GeoTIFF RGB / abu-abu / palet / multiband per potongan (memori kecil,
+  overview dipakai). `orto_ui.rs`: File → Ortofoto, panel Lapisan, latar Layout peta (PDF: JPEG), simpan / buka `orto` di project.
+  Diuji bolak-balik: project native dibuka HTML 0.1.45 dan sebaliknya (gambar, letak, keburaman, bayangan sama).
+- Sengaja berbeda: tepi foto dipotong per piksel (HTML membuang segitiga yang satu sudutnya di luar foto → tepi bergerigi); world file
+  di folder yang sama ditemukan sendiri; foto yang tidak terbaca di project tidak dibuang saat disimpan ulang; keterangan
+  "di luar topografi" tidak muncul bila topografi hanya disembunyikan. GeoTIFF dirata-ratakan (HTML: bilinear).
+- Kait uji: `PITSTUDIO_ORTO=foto.jpg;foto.jgw`.

@@ -42,7 +42,44 @@ struct VO { @builtin(position) p: vec4<f32>, @location(0) c: vec3<f32>, @locatio
   o.c = col;
   return o;
 }
+// ortofoto: foto × bayangan relief di atas segitiga topografi yang sama, di bawah garis kontur
+struct F { op: vec4<f32> };
+@group(1) @binding(0) var foto: texture_2d<f32>;
+@group(1) @binding(1) var smp: sampler;
+@group(1) @binding(2) var<uniform> f: F;
+struct VF { @builtin(position) p: vec4<f32>, @location(0) uv: vec2<f32>, @location(1) c: f32, @location(2) w: vec3<f32> };
+@vertex fn vs_foto(@location(0) pos: vec3<f32>, @location(1) uv: vec2<f32>, @location(2) c: f32) -> VF {
+  var o: VF;
+  o.p = u.mvp * vec4<f32>(pos, 1.0);
+  o.p.z = o.p.z - 0.0002 * o.p.w;
+  o.uv = uv;
+  o.c = c;
+  o.w = pos;
+  return o;
+}
+@fragment fn fs_foto(i: VF) -> @location(0) vec4<f32> {
+  let q = textureSample(foto, smp, i.uv);
+  if (any(i.uv < vec2<f32>(0.0)) || any(i.uv > vec2<f32>(1.0))) { discard; }
+  if (dot(u.potong.xyz, u.potong.xyz) > 0.0 && dot(u.potong.xyz, i.w) + u.potong.w < 0.0) { discard; }
+  return vec4<f32>(q.rgb * i.c, q.a * f.op.x);
+}
 "#;
+
+/// satu ortofoto: gambar (diunggah sekali per `id`) dan segitiga tempelannya (pos 3, uv 2, cerah 1)
+pub struct Foto {
+    pub id: u64,
+    pub w: u32,
+    pub h: u32,
+    pub rgba: Arc<Vec<u8>>,
+    pub verts: Vec<f32>,
+}
+struct FotoGpu {
+    id: u64,
+    bg: wgpu::BindGroup,
+    ubuf: wgpu::Buffer,
+    vbuf: Option<wgpu::Buffer>,
+    n: u32,
+}
 
 /// Sumber daya GPU yang disimpan di `callback_resources` egui.
 pub struct Gpu {
@@ -62,6 +99,10 @@ pub struct Gpu {
     /// Model alat (diunggah tiap frame).
     dbuf: Option<wgpu::Buffer>,
     n_din: u32,
+    pipa_foto: wgpu::RenderPipeline,
+    bgl_foto: wgpu::BindGroupLayout,
+    smp: wgpu::Sampler,
+    foto: Vec<FotoGpu>,
 }
 
 pub fn pasang(rs: &egui_wgpu::RenderState) {
@@ -112,6 +153,54 @@ pub fn pasang(rs: &egui_wgpu::RenderState) {
     let pipa = buat("vs", 36, &atr, wgpu::PrimitiveTopology::TriangleList);
     let pipa_garis = buat("vs_garis", 12, &atr_g, wgpu::PrimitiveTopology::LineList);
     let pipa_gw = buat("vs_gw", 24, &atr_gw, wgpu::PrimitiveTopology::LineList);
+    let bgl_foto = dev.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("ortofoto"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry { binding: 1, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None },
+                count: None,
+            },
+        ],
+    });
+    let pl_foto = dev.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&bgl), Some(&bgl_foto)], immediate_size: 0 });
+    let atr_f = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2, 2 => Float32];
+    let pipa_foto = dev.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("ortofoto"),
+        layout: Some(&pl_foto),
+        vertex: wgpu::VertexState {
+            module: &sm,
+            entry_point: Some("vs_foto"),
+            compilation_options: Default::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout { array_stride: 24, step_mode: wgpu::VertexStepMode::Vertex, attributes: &atr_f })],
+        },
+        primitive: wgpu::PrimitiveState { topology: wgpu::PrimitiveTopology::TriangleList, cull_mode: None, ..Default::default() },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: wgpu::MultisampleState { count: MSAA, ..Default::default() },
+        fragment: Some(wgpu::FragmentState {
+            module: &sm,
+            entry_point: Some("fs_foto"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState { format: rs.target_format, blend: Some(wgpu::BlendState::ALPHA_BLENDING), write_mask: wgpu::ColorWrites::ALL })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    });
+    let smp = dev.create_sampler(&wgpu::SamplerDescriptor { mag_filter: wgpu::FilterMode::Linear, min_filter: wgpu::FilterMode::Linear, ..Default::default() });
     let ubuf = dev.create_buffer(&wgpu::BufferDescriptor {
         label: None,
         size: 96,
@@ -138,7 +227,39 @@ pub fn pasang(rs: &egui_wgpu::RenderState) {
         versi: u64::MAX,
         dbuf: None,
         n_din: 0,
+        pipa_foto,
+        bgl_foto,
+        smp,
+        foto: Vec::new(),
     });
+}
+
+impl FotoGpu {
+    fn baru(dev: &wgpu::Device, q: &wgpu::Queue, bgl: &wgpu::BindGroupLayout, smp: &wgpu::Sampler, f: &Foto) -> FotoGpu {
+        let ukuran = wgpu::Extent3d { width: f.w, height: f.h, depth_or_array_layers: 1 };
+        let tex = dev.create_texture(&wgpu::TextureDescriptor {
+            label: Some("ortofoto"),
+            size: ukuran,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        q.write_texture(tex.as_image_copy(), &f.rgba, wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(f.w * 4), rows_per_image: None }, ukuran);
+        let ubuf = dev.create_buffer(&wgpu::BufferDescriptor { label: None, size: 16, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+        let bg = dev.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: bgl,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&tex.create_view(&Default::default())) },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(smp) },
+                wgpu::BindGroupEntry { binding: 2, resource: ubuf.as_entire_binding() },
+            ],
+        });
+        FotoGpu { id: f.id, bg, ubuf, vbuf: None, n: 0 }
+    }
 }
 
 /// Data satu frame: matriks kamera + (bila berubah) isi vertex baru.
@@ -155,6 +276,9 @@ pub struct Gambar {
     pub garis_warna: Arc<Vec<f32>>,
     /// bidang potong (lokal): n·p + d ≥ 0 dipertahankan; n = 0 → tanpa potong
     pub potong: [f32; 4],
+    /// ortofoto yang tampil (tempelan ikut `versi`) dan keburamannya
+    pub foto: Arc<Vec<Foto>>,
+    pub foto_op: Vec<f32>,
 }
 
 impl egui_wgpu::CallbackTrait for Gambar {
@@ -167,7 +291,8 @@ impl egui_wgpu::CallbackTrait for Gambar {
         res: &mut egui_wgpu::CallbackResources,
     ) -> Vec<wgpu::CommandBuffer> {
         let g: &mut Gpu = res.get_mut().expect("Gpu terpasang");
-        if g.versi != self.versi {
+        let versi_baru = g.versi != self.versi;
+        if versi_baru {
             g.versi = self.versi;
             g.n_vert = (self.verts.len() / 9) as u32;
             g.vbuf = (g.n_vert > 0).then(|| {
@@ -202,6 +327,30 @@ impl egui_wgpu::CallbackTrait for Gambar {
                 q.write_buffer(&b, 0, bytemuck::cast_slice(&self.garis_warna));
                 b
             });
+        }
+        if versi_baru {
+            let mut lama = std::mem::take(&mut g.foto);
+            for f in self.foto.iter() {
+                let mut q2 = match lama.iter().position(|x| x.id == f.id) {
+                    Some(i) => lama.swap_remove(i),
+                    None => FotoGpu::baru(dev, q, &g.bgl_foto, &g.smp, f),
+                };
+                q2.n = (f.verts.len() / 6) as u32;
+                q2.vbuf = (q2.n > 0).then(|| {
+                    let b = dev.create_buffer(&wgpu::BufferDescriptor {
+                        label: Some("ortofoto"),
+                        size: (f.verts.len() * 4) as u64,
+                        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                        mapped_at_creation: false,
+                    });
+                    q.write_buffer(&b, 0, bytemuck::cast_slice(&f.verts));
+                    b
+                });
+                g.foto.push(q2);
+            }
+        }
+        for (f, op) in g.foto.iter().zip(&self.foto_op) {
+            q.write_buffer(&f.ubuf, 0, bytemuck::cast_slice(&[*op, 0.0, 0.0, 0.0]));
         }
         g.n_din = (self.dinamis.len() / 9) as u32;
         if g.n_din > 0 {
@@ -246,6 +395,14 @@ impl egui_wgpu::CallbackTrait for Gambar {
         {
             rp.set_vertex_buffer(0, db.slice(..));
             rp.draw(0..g.n_din, 0..1);
+        }
+        for (f, op) in g.foto.iter().zip(&self.foto_op) {
+            if let Some(vb) = f.vbuf.as_ref().filter(|_| *op > 0.0) {
+                rp.set_pipeline(&g.pipa_foto);
+                rp.set_bind_group(1, &f.bg, &[]);
+                rp.set_vertex_buffer(0, vb.slice(..));
+                rp.draw(0..f.n, 0..1);
+            }
         }
         if let Some(gb) = &g.gbuf {
             rp.set_pipeline(&g.pipa_garis);
