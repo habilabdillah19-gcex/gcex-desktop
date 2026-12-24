@@ -316,6 +316,12 @@ impl App {
                 self.pilih = Pilih::PitFinal;
                 self.kotor = true;
                 self.hr_pit_baru();
+                // kait uji: PITSTUDIO_RAINBOW=3 → Rainbow topografi − pit setelah pit dibuat
+                if std::env::var("PITSTUDIO_RAINBOW").is_ok_and(|v| v == "3") {
+                    self.buka_rainbow();
+                    self.rb.drape = std::env::var("PITSTUDIO_RB_DATAR").is_err();
+                    self.rb_hitung();
+                }
                 // kait uji: PITSTUDIO_HAULING="lurus;e,n" → Hauling Road dari ujung jalan pit (lihat hr_kait)
                 if let Ok(v) = std::env::var("PITSTUDIO_HAULING") {
                     self.hr_kait(&v);

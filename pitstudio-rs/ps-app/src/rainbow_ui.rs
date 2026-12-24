@@ -13,6 +13,8 @@ pub struct RbUi {
     pub o: Opsi,
     pub op: f32,
     pub on: bool,
+    /// `RB.drape`: ditempel di permukaan; false = bidang datar 1 m di atas titik tertinggi
+    pub drape: bool,
     pub hasil: Option<Hasil>,
     pub nm: (String, String),
     pub galat: String,
@@ -22,7 +24,7 @@ pub struct RbUi {
 
 impl Default for RbUi {
     fn default() -> Self {
-        RbUi { buka: false, a: 0, b: 1, o: Opsi::default(), op: 0.8, on: true, hasil: None, nm: Default::default(), galat: String::new(), cache: Vec::new() }
+        RbUi { buka: false, a: 0, b: 1, o: Opsi::default(), op: 0.8, on: true, drape: true, hasil: None, nm: Default::default(), galat: String::new(), cache: Vec::new() }
     }
 }
 
@@ -151,6 +153,10 @@ impl App {
             for i in 0..=nx {
                 let (ci, cj) = ((a0 + i * st).min(a0 + sw), (b0 + j * st).min(b0 + sh));
                 let (x, y) = (r.x0 + ci as f64 * r.cell, r.y1 - cj as f64 * r.cell);
+                if !self.rb.drape {
+                    zv[j * (nx + 1) + i] = r.zt + 1.0;
+                    continue;
+                }
                 let (p, q) = (za(x, y), zb(x, y));
                 let z = if p.is_nan() { q } else if q.is_nan() { p } else { p.max(q) };
                 zv[j * (nx + 1) + i] = if z.is_nan() { r.zt } else { z } + 0.4;
@@ -269,6 +275,7 @@ impl App {
                         png = ui.add_enabled(s.hasil.is_some(), egui::Button::new("⇩ PNG")).clicked();
                         if s.hasil.is_some() {
                             ubah |= ui.checkbox(&mut s.on, t("Tampilkan di 3D")).changed();
+                            ubah |= ui.checkbox(&mut s.drape, t("Tempel di permukaan")).on_hover_text(t("Tidak dicentang = peta datar di atas titik tertinggi, enak dibaca dari atas.")).changed();
                         }
                     });
                     if !s.galat.is_empty() {

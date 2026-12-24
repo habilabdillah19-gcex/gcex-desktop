@@ -1255,6 +1255,22 @@ impl App {
                         ui.close();
                     }
                 }
+                ui.menu_button(t("Palet warna"), |ui| {
+                    for (i, (_, nm, c)) in tema::PALET.iter().enumerate() {
+                        ui.horizontal(|ui| {
+                            for w in [c[1], c[0], c[5], c[8]] {
+                                let (r, _) = ui.allocate_exact_size(Vec2::new(10.0, 14.0), egui::Sense::hover());
+                                ui.painter().rect_filled(r, 0.0, bm3d_ui::warna32(w));
+                            }
+                            if ui.radio(!g0 && tema::palet() == i, i18n::t_opsi(nm).unwrap_or(nm)).clicked() {
+                                tema::pasang_palet(ui.ctx(), i);
+                                self.kotor = true;
+                                ui.close();
+                            }
+                        });
+                    }
+                    ui.small(RichText::new(t("Palet berlaku untuk tema terang. Warna data (topografi, blok, kadar) tidak berubah.")).color(redup()));
+                });
                 ui.separator();
                 self.menu_pandangan(ui);
                 ui.separator();
@@ -1741,10 +1757,10 @@ impl App {
                 ui.label(v);
                 ui.end_row();
             };
-            b(t("Grid"), format!("{} × {}", p.nx, p.ny));
-            b(t("Tinggi bench"), format!("{} m", angka(p.bh, 0)));
             b(t("Jumlah blok"), angka(p.blok.len() as f64, 0));
             if !p.blok.is_empty() {
+                b(t("Grid"), format!("{} × {}", p.nx, p.ny));
+                b(t("Tinggi bench"), format!("{} m", angka(p.bh, 0)));
                 b(t("Bench"), format!("{} (RL {}–{})", k1 - k0 + 1, angka(k0 as f64 * p.bh, 0), angka((k1 + 1) as f64 * p.bh, 0)));
                 b(t("Volume"), tr!("{} BCM", angka(vol, 0)));
                 b("Ore", format!("{} t @ {} g/t", angka(ore, 0), angka(if ore > 0.0 { met / ore } else { 0.0 }, 2)));
@@ -1755,18 +1771,48 @@ impl App {
         if self.lapisan.is_empty() {
             ui.label(RichText::new(t("belum ada berkas dimuat")).color(redup()).small());
         }
+        let mut buka = None;
         egui::Grid::new("dfile").num_columns(2).striped(true).spacing([14.0, 3.0]).show(ui, |ui| {
-            for l in &self.lapisan {
+            for (i, l) in self.lapisan.iter().enumerate() {
                 let jn = match l.jenis {
                     impor::Jenis::Topo => t("topografi"),
                     impor::Jenis::Desain => t("desain"),
                     impor::Jenis::Bm => "block model",
                 };
                 ui.label(RichText::new(jn).color(redup()));
-                ui.add(egui::Label::new(l.nama.as_str()).truncate());
+                // rinci: Properti lapisan itu
+                if ui.add(egui::Label::new(l.nama.as_str()).truncate().sense(egui::Sense::click())).on_hover_text(t("Klik = rincian di Properti")).clicked() {
+                    buka = Some(i);
+                }
                 ui.end_row();
             }
         });
+        let ds: Vec<(&str, Option<&Arc<ps_core::pit_final::PitFinal>>)> = if self.staging() {
+            vec![(t("Pit final"), self.sg.lain.as_ref()), ("Staging", self.pf.hasil.as_ref())]
+        } else {
+            vec![(t("Pit final"), self.pf.hasil.as_ref()), ("Staging", self.sg.lain.as_ref())]
+        };
+        if ds.iter().any(|d| d.1.is_some()) {
+            ui.add_space(8.0);
+            ui.label(tebal(t("Desain")));
+            egui::Grid::new("ddesain").num_columns(4).striped(true).spacing([14.0, 3.0]).show(ui, |ui| {
+                for h in ["", t("Bench"), t("Volume"), t("String")] {
+                    ui.label(RichText::new(h).small().color(redup()));
+                }
+                ui.end_row();
+                for (nm, p) in ds.iter().filter_map(|d| d.1.map(|p| (d.0, p))) {
+                    ui.label(nm);
+                    ui.label(p.hasil.bench.len().to_string());
+                    ui.label(tr!("{} m³", angka(p.vol.tot, 0)));
+                    ui.label(p.hasil.s.len().to_string());
+                    ui.end_row();
+                }
+            });
+        }
+        if let Some(i) = buka {
+            (self.pilih, self.ktab) = (Pilih::Lapisan(i), 0);
+            return;
+        }
         if p.blok.is_empty() {
             return;
         }
@@ -1881,6 +1927,7 @@ impl App {
                 baris(ui, "E", format!("{} – {}", angka(k[0], 1), angka(k[1], 1)));
                 baris(ui, "N", format!("{} – {}", angka(k[2], 1), angka(k[3], 1)));
                 baris(ui, "RL", format!("{} – {}", angka(k[4], 1), angka(k[5], 1)));
+                baris(ui, t("Luas bentang"), format!("{} ha", angka((k[1] - k[0]) * (k[3] - k[2]) / 1e4, 1)));
             }
         });
         if !l.per_nomor.is_empty() {
@@ -2212,6 +2259,7 @@ impl App {
     /// Kartu ringkasan di pojok kiri atas 3D (seperti #agbar HTML).
     /// Area kerja bertab (gaya Pit Shell Optimization): 3D · Level plan · Section · Split · Log.
     fn area_kerja(&mut self, ui: &mut egui::Ui) {
+        ui.painter().rect_filled(ui.max_rect(), 0.0, panel());
         Frame::new().fill(toolbar()).stroke(Stroke::new(1.0, garis())).inner_margin(Margin::symmetric(6, 2)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {

@@ -1691,3 +1691,20 @@ Mati = rincian kategori hanya di baris Total	Off = category detail only on the T
 ≥ dari	≥ from	≥ desde	≥ ti
 < sampai	< to	< hasta	< nepi ka
 tujuan	destination	destino	tujuan
+Palet warna	Colour palette	Paleta de colores	Palét warna
+Palet berlaku untuk tema terang. Warna data (topografi, blok, kadar) tidak berubah.	Palettes apply to the light theme. Data colours (topography, blocks, grades) stay the same.	Las paletas se aplican al tema claro. Los colores de datos (topografía, bloques, leyes) no cambian.	Palét pikeun téma caang. Warna data (topografi, blok, kadar) teu robah.
+Dasar (palet pertama Pit Studio)	Basic (first Pit Studio palette)	Básica (primera paleta de Pit Studio)	Dasar (palét kahiji Pit Studio)
+Industri (grafit netral + satu aksen oker)	Industrial (neutral graphite + one ochre accent)	Industrial (grafito neutro + un acento ocre)	Industri (grafit nétral + hiji aksén oker)
+Malakit	Malachite	Malaquita	Malakit
+Oksida	Oxide	Óxido	Oksida
+Kuarsa-Emas	Quartz-Gold	Cuarzo-Oro	Kuarsa-Emas
+Azurit	Azurite	Azurita	Azurit
+Garnierit	Garnierite	Garnierita	Garnierit
+Garnierit-Malakit	Garnierite-Malachite	Garnierita-Malaquita	Garnierit-Malakit
+GC-Ex (seperti Drill Hole)	GC-Ex (like Drill Hole)	GC-Ex (como Drill Hole)	GC-Ex (kawas Drill Hole)
+Keluarga GC-Ex · aksen Pit Studio (bawaan)	GC-Ex family · Pit Studio accent (default)	Familia GC-Ex · acento Pit Studio (predeterminada)	Kulawarga GC-Ex · aksén Pit Studio (bawaan)
+Hitam-putih	Black and white	Blanco y negro	Hideung-bodas
+Klik = rincian di Properti	Click = details in Properties	Clic = detalles en Propiedades	Klik = rincian di Properti
+Luas bentang	Extent area	Área de extensión	Lega bentang
+Tempel di permukaan	Drape on surface	Adaptar a la superficie	Témpélkeun dina beungeut
+Tidak dicentang = peta datar di atas titik tertinggi, enak dibaca dari atas.	Unticked = flat map above the highest point, easy to read from above.	Sin marcar = mapa plano sobre el punto más alto, fácil de leer desde arriba.	Teu dicentang = peta datar di luhur titik pangluhurna, genah dibaca ti luhur.
