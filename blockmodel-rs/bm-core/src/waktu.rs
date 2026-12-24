@@ -35,6 +35,14 @@ pub fn tampil_iso(s: &str) -> String {
 pub fn ringkas(ms: i64) -> String {
     lokal(ms).format("%y%m%d").to_string()
 }
+/// D-Mmm-YY, tanggal di lembar PDF (`lyDateTxt`)
+pub fn lembar(ms: i64) -> String {
+    lokal(ms).format("%-d-%b-%y").to_string()
+}
+/// `toLocaleString('id-ID')`
+pub fn id(ms: i64) -> String {
+    lokal(ms).format("%-d/%-m/%Y, %H.%M.%S").to_string()
+}
 /// DD-Mmm-YY, kepala file string Surpac
 pub fn surpac(ms: i64) -> String {
     lokal(ms).format("%d-%b-%y").to_string()

@@ -218,40 +218,31 @@ impl<'a> Komposit<'a> {
         }
         k
     }
-    /// `lyFcRects`: sel berkelas sama digabung jadi persegi panjang, dan ringkasan per kelas
-    pub fn petak(&self, u: &Atur) -> (Vec<Petak>, Statistik) {
-        let k = self.kelas(u);
-        let el = elemen::daftar(self.m, &u.sg_kol, &u.utama_stat(self.m), &u.centang(self.m));
-        let nilai: Vec<Vec<f32>> = el.iter().filter_map(|a| self.angka(a)).collect();
-        let mut st = vec![Baris { el: vec![[0.0; 2]; el.len()], ..Default::default() }; u.n_kelas(self.m)];
-        let (ca, mut o) = (self.s * self.s, Vec::<Petak>::new());
+    /// `lyFcRects`: sel berkelas sama (`k`) digabung jadi persegi panjang; `batas` = E min, E maks, N min, N maks.
+    /// `tiap` dipanggil dengan kelas dan rentang sel setiap potongan baris.
+    pub fn persegi(&self, k: &[i16], batas: Option<[f64; 4]>, mut tiap: impl FnMut(usize, std::ops::RangeInclusive<usize>)) -> Vec<Petak> {
+        let [mut a0, mut a1, mut b0, mut b1] = [0, self.w, 0, self.h];
+        if let Some(b) = batas {
+            let (x, y) = (|v: f64| (v - self.x0) / self.s, |v: f64| (v - self.y0) / self.s);
+            (a0, a1) = (x(b[0]).floor().max(0.0) as usize, (x(b[1]).ceil().max(0.0) as usize).min(self.w));
+            (b0, b1) = (y(b[2]).floor().max(0.0) as usize, (y(b[3]).ceil().max(0.0) as usize).min(self.h));
+        }
+        let mut o = Vec::<Petak>::new();
         let mut lama: std::collections::HashMap<(i16, usize, usize), usize> = Default::default();
-        for r in 0..self.h {
+        for r in b0..b1 {
             let mut kini = std::collections::HashMap::new();
-            let mut c = 0;
-            while c < self.w {
+            let mut c = a0;
+            while c < a1 {
                 let j = k[r * self.w + c];
                 if j < 0 {
                     c += 1;
                     continue;
                 }
                 let mut e = c;
-                while e + 1 < self.w && k[r * self.w + e + 1] == j {
+                while e + 1 < a1 && k[r * self.w + e + 1] == j {
                     e += 1;
                 }
-                let s = &mut st[j as usize];
-                for q in r * self.w + c..=r * self.w + e {
-                    s.n += 1;
-                    s.vol += self.ct[q] as f64 * ca;
-                    let t = self.cw[q] as f64 * ca;
-                    s.ton += t;
-                    for (e, v) in s.el.iter_mut().zip(&nilai) {
-                        if !v[q].is_nan() {
-                            e[0] += v[q] as f64 * t;
-                            e[1] += t;
-                        }
-                    }
-                }
+                tiap(j as usize, r * self.w + c..=r * self.w + e);
                 let kunci = (j, c, e);
                 let n = match lama.get(&kunci) {
                     Some(&n) => {
@@ -268,6 +259,30 @@ impl<'a> Komposit<'a> {
             }
             lama = kini;
         }
+        o
+    }
+    /// Persegi panjang seluruh flitch dan ringkasan per kelas
+    pub fn petak(&self, u: &Atur) -> (Vec<Petak>, Statistik) {
+        let k = self.kelas(u);
+        let el = elemen::daftar(self.m, &u.sg_kol, &u.utama_stat(self.m), &u.centang(self.m));
+        let nilai: Vec<Vec<f32>> = el.iter().filter_map(|a| self.angka(a)).collect();
+        let mut st = vec![Baris { el: vec![[0.0; 2]; el.len()], ..Default::default() }; u.n_kelas(self.m)];
+        let ca = self.s * self.s;
+        let o = self.persegi(&k, None, |j, sel| {
+            let s = &mut st[j];
+            for q in sel {
+                s.n += 1;
+                s.vol += self.ct[q] as f64 * ca;
+                let t = self.cw[q] as f64 * ca;
+                s.ton += t;
+                for (e, v) in s.el.iter_mut().zip(&nilai) {
+                    if !v[q].is_nan() {
+                        e[0] += v[q] as f64 * t;
+                        e[1] += t;
+                    }
+                }
+            }
+        });
         st.iter_mut().enumerate().for_each(|(k, r)| r.kelas = k);
         st.retain(|r| r.n > 0);
         (o, jumlah(el, st))

@@ -12,6 +12,7 @@ pub mod js;
 pub mod jsmath;
 pub mod json;
 pub mod kemas;
+pub mod lembar;
 pub mod lisensi;
 pub mod lokal;
 pub mod mdl;

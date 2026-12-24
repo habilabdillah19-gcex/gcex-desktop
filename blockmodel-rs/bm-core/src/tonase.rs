@@ -371,3 +371,17 @@ impl Hitung<'_> {
         tengah(self.b)
     }
 }
+
+#[cfg(test)]
+mod uji {
+    use super::*;
+    fn kotak(x0: f64, y0: f64, x1: f64, y1: f64) -> Cincin {
+        Cincin::baru(vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
+    }
+    #[test]
+    fn lubang_besar_tetap_lubang() {
+        // lubang 64% luas luarnya, dan kotak luar bukan lubang dari isinya
+        let r = [kotak(0., 0., 10., 10.), kotak(1., 1., 9., 9.), kotak(20., 0., 30., 10.)];
+        assert_eq!([0, 1, 2].map(|k| lubang(&r, k).len()), [1, 0, 0]);
+    }
+}
