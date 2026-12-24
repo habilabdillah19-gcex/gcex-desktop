@@ -262,6 +262,8 @@ struct App {
     pilih: Pilih,
     lapis_warna: bool,
     lapis_garis: bool,
+    /// label RL crest / lantai / simpang jalan di 3D
+    lapis_label: bool,
     ada_hasil: bool,
     rect_3d: egui::Rect,
     /// tab tampilan area kerja: 0 3D · 1 Level plan · 2 Section · 3 Split · 4 Log
@@ -376,6 +378,7 @@ impl App {
             pilih: Pilih::Tidak,
             lapis_warna: true,
             lapis_garis: true,
+            lapis_label: true,
             ada_hasil: false,
             rect_3d: egui::Rect::NOTHING,
             vtab: std::env::var("PITSTUDIO_VTAB").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
@@ -671,7 +674,7 @@ impl App {
         }
         // permukaan topografi = topografi pertama yang tampil (HTML: topoZ memakai topografi aktif)
         let tp = isi.topo.iter().find(|s| s.tampil).or(isi.topo.first());
-        self.permukaan = tp.and_then(|s| ps_core::tin::dari_string(&s.l));
+        self.permukaan = tp.and_then(|s| ps_core::tin::topografi(&s.l));
         let mut k = [f64::MAX, f64::MIN, f64::MAX, f64::MIN, f64::MAX, f64::MIN];
         for l in self.lapisan.iter().filter(|l| l.jenis != impor::Jenis::Bm) {
             if let Some(b) = l.kotak() {
@@ -1472,6 +1475,13 @@ impl App {
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
             ui.add_space(4.0);
             let mut ubah = false;
+            if self.jl.aktif && !self.jl.tugas.is_empty() {
+                ubah |= Self::lapis(ui, &mut self.jl.garis, Color32::from_rgb(0xc9, 0xa7, 0x7a), t("Pit Schedule · jalur & batas"), true);
+                ubah |= Self::lapis(ui, &mut self.jl.alat, Color32::from_rgb(0xf2, 0xb7, 0x05), t("Pit Schedule · alat & DT"), self.jl.hasil.is_some());
+            }
+            if self.pf.hasil.is_some() {
+                Self::lapis(ui, &mut self.lapis_label, tx(), t("Label RL"), true);
+            }
             ubah |= Self::lapis(ui, &mut self.lapis_garis, tx(), t("Blok tambang · garis kerangka"), true);
             ubah |= Self::lapis(ui, &mut self.lapis_warna, Color32::from_rgb(0x7c, 0xc3, 0x5a), t("Blok tambang · warna"), true);
             for (j, warna, nm) in [
@@ -2747,11 +2757,13 @@ impl App {
                 sp = sp.max(1);
             }
             ui.separator();
-            if ui
-                .add_enabled(!jalur, egui::Button::selectable(self.alat, t("Animasi alat")))
+            let klik = ui
+                .selectable_label(if jalur { self.jl.alat } else { self.alat }, t("Animasi alat"))
                 .on_hover_text(t("Loader & hauler bergerak mengikuti urutan gali periode terpilih"))
-                .clicked()
-            {
+                .clicked();
+            if klik && jalur {
+                self.jl.alat = !self.jl.alat;
+            } else if klik {
                 self.alat = !self.alat;
                 self.bt.muka = false;
                 self.alat_kunci = (0, 0);
@@ -2762,7 +2774,7 @@ impl App {
                 self.tampil.warna = ModeWarna::Periode;
                 self.kotor = true;
             }
-            if self.alat && ui.button(format!("{}×", self.alat_spd)).on_hover_text(t("Kecepatan animasi")).clicked() {
+            if (if jalur { self.jl.alat } else { self.alat }) && ui.button(format!("{}×", self.alat_spd)).on_hover_text(t("Kecepatan animasi")).clicked() {
                 self.alat_spd = if self.alat_spd >= 4.0 { 1.0 } else { self.alat_spd * 2.0 };
                 self.alat_kunci = (0, 0);
             }
@@ -2841,6 +2853,9 @@ impl App {
 
     /// Satu langkah animasi alat: susun rencana periode terpilih, hitung posisi loader & hauler, blok yang sudah digali.
     fn langkah_alat(&mut self, ctx: &egui::Context) {
+        if self.jl_animasi(ctx) {
+            return;
+        }
         if !self.alat_aktif() {
             if !self.din.is_empty() {
                 self.din = Arc::new(Vec::new());

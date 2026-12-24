@@ -113,6 +113,30 @@ fn jalur_gali_sama_dengan_html() {
         let s2 = r.str(0, Some(&rt("d")), "");
         c("str semua", k["s2"] == sid(&s2, 1), format!("{} vs {} {:?}", sid(&s2, 1), k["s2"], s2.lines().nth(2)));
         let l = r.topografi(k["pt"].as_u64().unwrap() as usize, topo_l);
+        // excavator, DT, dan DT di jalur angkut
+        let ang = |v: &Value| v.as_array().unwrap().iter().map(f).collect::<Vec<f64>>();
+        let sama = |a: &[f64], b: &Value| ang(b).len() == a.len() && a.iter().zip(ang(b)).all(|(a, b)| (a - b).abs() < 1e-5);
+        for q in k["alat"].as_array().unwrap() {
+            let jam = f(&q[0]) as usize;
+            let l = r.letak(jam, &r.permukaan(Some(jam)), &t);
+            for (i, b) in q[1].as_array().unwrap().iter().enumerate() {
+                let a = l.iter().find(|a| a.armada == i);
+                let ok = match a {
+                    None => b.is_null(),
+                    Some(a) => {
+                        let s = |a: &[[f64; 4]], b: &Value| b.as_array().is_some_and(|b| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| sama(a, b)));
+                        dekat(a.l, f(&b["L"])) && s(&a.ex, &b["ex"]) && s(&a.dt, &b["tr"])
+                    }
+                };
+                c("letak alat", ok, format!("jam {jam} {a:?} vs {b}"));
+            }
+            for d in q[2].as_array().unwrap() {
+                let v = r.dt_angkut(jam, &l, &t, f(&d[0]), &tz);
+                let b = d[1].as_array().unwrap();
+                let ok = v.len() == b.len() && v.iter().zip(b).all(|(a, b)| sama(&[a.p[0], a.p[1], a.p[2], a.sudut, f64::from(u8::from(a.isi)), a.jungkit, a.l], b));
+                c("DT jalur angkut", ok, format!("jam {jam} dtk {} {v:?} vs {}", d[0], d[1]));
+            }
+        }
         let ki = &k["topo"];
         let n = l.iter().map(|g| g.len()).sum::<usize>();
         let (z, x) = (jum(l.iter().flatten().map(|q| q[2])), jum(l.iter().flatten().map(|q| q[0])));

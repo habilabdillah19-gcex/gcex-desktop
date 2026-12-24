@@ -159,3 +159,60 @@ fn jalan_penghubung_sama_dengan_html() {
     // punggungan 137,8 m × 10 % ÷ 2 = 6,9 m → 1 bench 5 m
     assert_eq!(pas_bench(137.8, 10.0, 5.0), 7.257);
 }
+
+/// label RL di 3D, simpang jalan, dan pengecualian sambungan di jalan penghubung (`ekspor_simpang.js`)
+#[test]
+fn label_dan_simpang_jalan() {
+    use ps_core::desain::penghubung::{JenisLabel, Penghubung, label_rl, saring_celah};
+    let k = umum::json("multi_area/simpang.json");
+    let p3 = |v: &serde_json::Value| [0, 1, 2].map(|i| v[i].as_f64().unwrap());
+    let beda = paralel(k.as_object().unwrap().keys().collect(), |nm| {
+        let sk = &k[nm];
+        let mut pj = umum::json("proyek/k.pit.json");
+        pj["rOn"] = sk["rOn"].clone();
+        if !sk["base"].is_null() {
+            pj["base"] = sk["base"].clone();
+        }
+        let p2 = |v: &serde_json::Value| [v[0].as_f64().unwrap(), v[1].as_f64().unwrap()];
+        let u = &sk["lnk"];
+        let u = (!u.is_null()).then(|| Penghubung { a: p2(&u["a"]), b: p2(&u["b"]), z0: u["z"].as_f64().unwrap(), g: u["g"].as_f64().unwrap() });
+        let p = match ps_core::pit_final::buat_dgn(&pj, None, u.clone()) {
+            Ok(p) => p,
+            Err(e) => return vec![format!("{nm}: galat {e}")],
+        };
+        let mut beda = banding(nm, &p.hasil, Some(p.vol.tot), sk);
+        let b = &sk["buatan"];
+        let (w, rg) = (b["w"].as_f64().unwrap_or(12.0), b["rG"].as_f64().unwrap_or(10.0));
+        let l = label_rl(&p.hasil.s, u.as_ref().map(|u| (u, w, rg)));
+        let r: Vec<(String, [f64; 3])> = l
+            .iter()
+            .map(|l| {
+                let d = match l.jenis {
+                    JenisLabel::Crest => "",
+                    JenisLabel::Lantai => "Lantai ",
+                    JenisLabel::Simpang => "Simpang jalan ",
+                };
+                (format!("{d}RL {}", (l.rl * 10.0).round() / 10.0), l.p)
+            })
+            .collect();
+        let j: Vec<(String, [f64; 3])> = sk["label"].as_array().unwrap().iter().map(|q| (q[0].as_str().unwrap().into(), [1, 2, 3].map(|i| q[i].as_f64().unwrap()))).collect();
+        if r != j {
+            beda.push(format!("{nm}: label {r:?} ≠ {j:?}"));
+        }
+        let putus = p.rapi.as_ref().map(|r| r.putus as u64);
+        if putus != sk["brk"].as_u64() {
+            beda.push(format!("{nm}: sambungan putus {putus:?} ≠ {}", sk["brk"]));
+        }
+        if let Some(u) = u.as_ref().filter(|_| !b.is_null()) {
+            let c: Vec<Vec<[f64; 3]>> = b["c"].as_array().unwrap().iter().map(|c| c.as_array().unwrap().iter().map(p3).collect()).collect();
+            let g = |k: &str| b[k].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect::<Vec<_>>();
+            let mut m = g("mentah");
+            saring_celah(u, w, rg, &c, &mut m);
+            if m != g("gaps") {
+                beda.push(format!("{nm}: celah {m:?} ≠ {:?}", g("gaps")));
+            }
+        }
+        beda
+    });
+    assert!(beda.is_empty(), "{}", beda.join("\n"));
+}

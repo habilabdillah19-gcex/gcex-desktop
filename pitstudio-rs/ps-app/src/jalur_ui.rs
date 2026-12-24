@@ -2,6 +2,8 @@
 //! galian tiap periode, tabel armada, ekspor .csv / .str, dan "jadikan topografi baru".
 
 use super::*;
+use glam::{Mat4, Vec3};
+use ps_core::jalur_alat::Letak;
 use ps_core::jalur::{self, Baris, Desain, Rentang, Setelan, Simulasi, Tugas};
 
 const SATUAN: [(&str, &str); 7] = [("h", "jam"), ("s", "shift"), ("d", "hari"), ("w", "minggu"), ("m", "bulan"), ("f", "flitch"), ("b", "bench")];
@@ -33,11 +35,18 @@ pub struct JalurUi {
     pub yakin: bool,
     pub muka: fase_ui::MukaUi,
     pub muka_pakai: bool,
+    /// tugas yang jalur angkutnya sedang digambar
+    angkut: usize,
+    /// lapisan "alat & DT" dan "jalur & batas"
+    pub alat: bool,
+    pub garis: bool,
+    /// letak alat periode terpilih: (periode, generasi jadwal), jam, letak
+    letak: Option<((u32, u64), usize, Vec<Letak>)>,
 }
 
 impl Default for JalurUi {
     fn default() -> Self {
-        JalurUi { aktif: false, tugas: Vec::new(), hasil: None, lereng: 60.0, satuan: String::new(), pilih: None, salin: 3, fase: Vec::new(), ph: 0, yakin: false, muka: Default::default(), muka_pakai: false }
+        JalurUi { aktif: false, tugas: Vec::new(), hasil: None, lereng: 60.0, satuan: String::new(), pilih: None, salin: 3, fase: Vec::new(), ph: 0, yakin: false, muka: Default::default(), muka_pakai: false, angkut: 0, alat: true, garis: true, letak: None }
     }
 }
 
@@ -97,6 +106,79 @@ impl App {
         self.jl_baru(pts);
         self.dig = Default::default();
         self.pesan = tr!("{} ditambahkan. Atur lebar dan lantainya, lalu ▶ Jalankan.", self.jl.tugas.last().unwrap().nm);
+    }
+
+    /// jalur angkut selesai digambar: berlaku untuk semua jalur gali armada itu
+    pub(super) fn jl_angkut(&mut self, pts: &[[f64; 3]]) {
+        let mut p: Vec<[f64; 3]> = Vec::new();
+        for q in pts {
+            if p.last().is_none_or(|a| (a[0] - q[0]).hypot(a[1] - q[1]) > 0.5) {
+                p.push(*q);
+            }
+        }
+        if p.len() < 2 {
+            self.pesan = t("Jalur angkut minimal 2 titik.").into();
+            return;
+        }
+        self.dig = Default::default();
+        let Some(q) = self.jl.tugas.get(self.jl.angkut) else { return };
+        self.pesan = tr!("Jalur angkut {}: {} m. Klik ▶ Jalankan untuk menghitung ulang DT.", q.nm, angka(jalur::panjang(&p), 0));
+        self.jl_pasang_angkut(self.jl.angkut, Some(p));
+    }
+
+    fn jl_pasang_angkut(&mut self, i: usize, p: Option<Vec<[f64; 3]>>) {
+        let (grp, garis) = (self.jl.tugas[i].grp.clone(), self.jl.tugas[i].jenis == "line");
+        for (k, q) in self.jl.tugas.iter_mut().enumerate() {
+            if k == i || (garis && q.jenis == "line" && q.grp == grp) {
+                q.hr = p.clone();
+            }
+        }
+    }
+
+    fn jl_topo_z(&self, x: f64, y: f64) -> f64 {
+        match &self.pf.hasil {
+            Some(p) => p.topo_z(x, y),
+            None => self.permukaan.as_ref().and_then(|t| t.z(x, y)).unwrap_or(f64::NAN),
+        }
+    }
+
+    /// excavator & DT pada periode terpilih; false = tidak ada yang digambar
+    pub(super) fn jl_animasi(&mut self, ctx: &egui::Context) -> bool {
+        let sp = self.tampil.sampai_periode;
+        if !(self.jl.aktif && self.jl.alat && sp > 0) {
+            return false;
+        }
+        let Some(h) = &self.jl.hasil else { return false };
+        let kunci = (sp, self.gen_jadwal);
+        if self.jl.letak.as_ref().is_none_or(|l| l.0 != kunci) {
+            let Some(jam) = h.r.get(sp as usize - 1).map(|r| r.b) else { return false };
+            let l = h.sim.letak(jam, &h.sim.permukaan(Some(jam)), &h.tugas);
+            self.jl.letak = Some((kunci, jam, l));
+        }
+        let Some((_, jam, letak)) = &self.jl.letak else { return false };
+        let o = self.proyek.pusat();
+        let dtk = ctx.input(|i| i.time);
+        let m = |p: [f64; 3], a: f64| Mat4::from_translation(Vec3::new((p[0] - o[0]) as f32, (p[1] - o[1]) as f32, (p[2] - o[2]) as f32)) * Mat4::from_rotation_z(a as f32);
+        let mut v = Vec::with_capacity(40_000);
+        let ayun = if self.putar { (dtk / 0.35).sin() as f32 * 0.5 } else { 0.25 };
+        for a in letak {
+            for e in &a.ex {
+                alat::excavator(&mut v, m([e[0], e[1], e[2]], e[3]), a.l as f32, ayun, 0.0, plc_rgb(a.armada));
+            }
+            let l = ps_core::jalur_alat::panjang_dt(&h.tugas[a.tugas]) as f32;
+            for e in &a.dt {
+                alat::truk(&mut v, m([e[0], e[1], e[2]], e[3]), l, true, 0.0);
+            }
+        }
+        let dt = h.sim.dt_angkut(*jam, letak, &h.tugas, dtk * self.alat_spd as f64, &|x, y| self.jl_topo_z(x, y));
+        for d in &dt {
+            alat::truk(&mut v, m(d.p, d.sudut), d.l as f32, d.isi, d.jungkit as f32);
+        }
+        self.din = Arc::new(v);
+        if !dt.is_empty() || self.putar {
+            ctx.request_repaint();
+        }
+        true
     }
 
     pub(super) fn jl_jalankan(&mut self) {
@@ -246,7 +328,21 @@ impl App {
 
     /// garis jalur bernomor di atas 3D
     pub(super) fn jl_overlay(&self, p: &egui::Painter, ke: &dyn Fn(f64, f64, f64) -> Option<egui::Pos2>) {
-        if !(self.jl.aktif && self.ps_buka && self.langkah == 3) {
+        if !(self.jl.aktif && self.jl.garis) {
+            return;
+        }
+        // jalur angkut mengikuti permukaan topografi
+        for h in self.jl.tugas.iter().filter(|q| q.on && q.hl).filter_map(|q| q.hr.as_ref()) {
+            let l: Vec<egui::Pos2> = h
+                .iter()
+                .filter_map(|v| {
+                    let z = self.jl_topo_z(v[0], v[1]);
+                    ke(v[0], v[1], if z.is_finite() { z } else { v[2] } + 0.5)
+                })
+                .collect();
+            p.add(egui::Shape::line(l, Stroke::new(2.5, Color32::from_rgb(0x2b, 0x8a, 0x3e))));
+        }
+        if !(self.ps_buka && self.langkah == 3) {
             return;
         }
         let mut grup: Vec<&str> = Vec::new();
@@ -293,6 +389,8 @@ impl App {
             return;
         }
         let gambar = self.dig.aktif == Some("jlr");
+        let gbr_angkut = self.dig.aktif == Some("hrl");
+        let (mut angkut, mut lepas) = (None, None);
         let fleet: Vec<String> = self.bt.a.fleet.iter().map(|f| Self::jl_grup(&f.nm)).collect();
         let kotak_m = self.bt.a.uk.kotak;
         let (mut mulai, mut jalan, mut hapus, mut naik, mut salin) = (false, false, None, None, None);
@@ -375,9 +473,27 @@ impl App {
                 });
                 ui.checkbox(&mut q.hl, t("Hitung alat angkut (DT)"));
                 if q.hl {
+                    let nm = jalur::DT.iter().find(|d| d.0 == q.hk).map_or("DT", |d| d.1);
+                    egui::ComboBox::from_id_salt("jlhk").width(190.0).selected_text(nm).show_ui(ui, |ui| {
+                        for (k, n, [hp, hv, vl, ve]) in jalur::DT {
+                            if ui.selectable_label(q.hk == k, n).clicked() {
+                                (q.hk, q.hp, q.hv, q.vl, q.ve) = (k.into(), hp, hv, vl, ve);
+                            }
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        if let Some(h) = &q.hr {
+                            ui.label(tr!("Jalur angkut {} m", angka(jalur::panjang(h), 0)));
+                            if ui.small_button("×").on_hover_text(t("Hapus jalur angkut")).clicked() {
+                                lepas = Some(i);
+                            }
+                        } else if ui.selectable_label(gbr_angkut, if gbr_angkut { t("✓ Selesai menggambar") } else { t("+ Gambar jalur angkut") }).on_hover_text(t("Mulai dari mulut pit atau ramp, berakhir di titik dump. Tanpa jalur, dipakai Jarak di bawah.")).clicked() {
+                            angkut = Some(i);
+                        }
+                    });
                     ui.horizontal(|ui| {
                         ui.label(t("Jarak"));
-                        ui.add(egui::DragValue::new(&mut q.hd).range(0.0..=50000.0).suffix(" m").speed(5.0));
+                        ui.add_enabled(q.hr.is_none(), egui::DragValue::new(&mut q.hd).range(0.0..=50000.0).suffix(" m").speed(5.0));
                         ui.label(t("muatan"));
                         ui.add(egui::DragValue::new(&mut q.hp).range(1.0..=400.0).suffix(" t").speed(0.5));
                         ui.label(t("bak"));
@@ -418,6 +534,18 @@ impl App {
                 }
             });
         });
+        if let Some(i) = lepas {
+            self.jl_pasang_angkut(i, None);
+        }
+        if let Some(i) = angkut {
+            if gbr_angkut {
+                self.dig_selesai();
+            } else {
+                self.jl.angkut = i;
+                self.dig_mulai("hrl");
+            }
+        }
+        let jl = &mut self.jl;
         if let Some(i) = hapus {
             jl.tugas.remove(i);
             jl.pilih = None;
@@ -600,5 +728,22 @@ impl App {
             self.jl_baru(&pts);
         }
         self.jl_jalankan();
+    }
+
+    /// kait uji `angkut=x,y/x,y`: jalur angkut armada jalur pertama
+    pub(super) fn jl_kait_angkut(&mut self, v: &str) {
+        let p: Vec<[f64; 3]> = v
+            .split('/')
+            .filter_map(|q| q.split_once(','))
+            .filter_map(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?)))
+            .map(|(x, y)| [x, y, self.jl_topo_z(x, y)])
+            .collect();
+        if self.jl.tugas.is_empty() {
+            return;
+        }
+        (self.jl.tugas[0].hl, self.jl.pilih, self.jl.angkut) = (true, Some(0), 0);
+        self.jl_angkut(&p);
+        self.jl_jalankan();
+        self.langkah = 3;
     }
 }

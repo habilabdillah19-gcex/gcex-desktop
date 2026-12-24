@@ -89,7 +89,10 @@ pub(crate) fn nilai(m: &Mesin, r: &Akhir) -> Nilai {
     let c = super::sahkan::conn(m, &r.s, r.surf.as_ref().map(|q| &q.tin), &r.foot);
     let (g1, g2) = (super::ketat::wv_all(m, &r.s), super::ketat::st_wave(m, &r.s));
     let w = m.ramp_wg().0;
-    let q = r.surf.as_ref().and_then(|s| road_check(&r.b, &s.g, w));
+    let q = r.surf.as_ref().and_then(|s| road_check(&r.b, &s.g, w)).map(|mut q| {
+        m.lnk_saring(&r.b, &mut q.gaps);
+        q
+    });
     let tepi: Vec<P3> = c.xz.iter().filter(|x| x.3.starts_with("road×road")).map(|x| [x.0, x.1, x.2]).collect();
     Nilai {
         ujung: c.ends,

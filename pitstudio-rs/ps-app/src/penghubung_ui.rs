@@ -39,6 +39,36 @@ impl App {
         Some(penghubung::Penghubung { a, b, z0: f64::NAN, g: self.lnk.g.unwrap_or(0.0) })
     }
 
+    /// label RL pit di 3D (`labels`); label yang bertumpuk di layar dilewati
+    pub(super) fn label_rl_overlay(&self, p: &egui::Painter, ke: &dyn Fn(f64, f64, f64) -> Option<egui::Pos2>) {
+        // permukaan jadwal menggantikan pit: labelnya ikut disembunyikan
+        let jadwal = self.tampil.sampai_periode > 0 && ((self.jl.aktif && self.jl.hasil.is_some()) || self.mj_aktif());
+        let Some(h) = self.pf.hasil.as_ref().filter(|_| self.lapis_label && !jadwal) else { return };
+        let u = self.lnk_aktif().map(|u| penghubung::Penghubung { z0: self.lnk.z0, ..u }).filter(|u| u.z0.is_finite());
+        let (w, g) = (self.prm_f("rW").unwrap_or(12.0), self.prm_f("rG").unwrap_or(10.0));
+        let mut l = penghubung::label_rl(&h.hasil.s, u.as_ref().map(|u| (u, w, g)));
+        // lantai & simpang didahulukan
+        l.sort_by_key(|l| l.jenis == penghubung::JenisLabel::Crest);
+        let mut ada: Vec<egui::Rect> = Vec::new();
+        for l in l {
+            let Some(c) = ke(l.p[0], l.p[1], l.p[2]) else { continue };
+            let rl = ps_core::js::to_fixed(l.rl, 1).trim_end_matches(".0").to_string();
+            let (s, warna) = match l.jenis {
+                penghubung::JenisLabel::Crest => (format!("RL {rl}"), Color32::from_rgb(0x1b, 0x2a, 0x4e)),
+                penghubung::JenisLabel::Lantai => (tr!("Lantai RL {}", rl), Color32::from_rgb(0xc9, 0x2a, 0x2a)),
+                penghubung::JenisLabel::Simpang => (tr!("Simpang jalan RL {}", rl), Color32::from_rgb(0xb4, 0x53, 0x09)),
+            };
+            let g = p.layout_no_wrap(s, egui::FontId::proportional(11.5), warna);
+            let r = egui::Rect::from_center_size(c, g.size() + Vec2::new(8.0, 3.0));
+            if ada.iter().any(|a| a.intersects(r)) {
+                continue;
+            }
+            p.rect_filled(r, 3.0, Color32::from_rgba_unmultiplied(255, 255, 255, 225));
+            p.galley(r.min + Vec2::new(4.0, 1.5), g, warna);
+            ada.push(r);
+        }
+    }
+
     fn lnk_konteks(&self) -> Option<Konteks> {
         Konteks::dari_pit(self.pit.as_ref()?).ok()
     }

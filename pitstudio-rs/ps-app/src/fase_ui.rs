@@ -132,7 +132,7 @@ impl App {
         }
         self.lapisan.iter_mut().filter(|l| l.jenis == impor::Jenis::Topo).for_each(|l| l.tampil = nm.contains(&l.nama));
         let g: Vec<Vec<[f64; 3]>> = self.lapisan.iter().filter(|l| l.jenis == impor::Jenis::Topo && l.tampil).flat_map(|l| l.garis.iter().cloned()).collect();
-        self.permukaan = ps_core::tin::dari_string(&g);
+        self.permukaan = ps_core::tin::topografi(&g);
         if self.pf.hasil.is_some() {
             self.buat_pit();
         }

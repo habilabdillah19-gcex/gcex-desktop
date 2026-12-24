@@ -187,7 +187,7 @@ Setelah tahap 17: uji menyeluruh di Windows (CI), lalu commit + push sekali (zip
 - Paritas `tests/jalur_paritas.rs` (kunci `data/jalur/jalur_k.json.gz`, perekam `ekspor_jalur.js`, HTML 0.1.45): 4 skenario (satu jalur; dua fleet +
   batas fase + lereng 45° + alat angkut + 3 shift + jam awal; jalur demi jalur + lantai blok; area + jalur biasa): permukaan dan lokasi alat per
   jam bit-sama, volume, periode, .csv, .str, topografi baru.
-- Belum: animasi hauler di jalur angkut, jalur angkut digambar (`hr` dari project tetap dihitung).
+- Animasi hauler dan gambar jalur angkut: 10m.
 
 **Perbaikan 23 Des 2026 — sektor "ikut pit final" (a66) memakai batas yang dirapatkan 2 m (`BASE.src3`), bukan titik aslinya.** Ditemukan oleh skenario
 `stg_topo` di `tests/ramp_luar_paritas.rs`: volume 1.073.814 → 1.107.323 m³ (= HTML). Berlaku untuk Staging mode Batas topo dari front bulanan,
@@ -222,3 +222,15 @@ desain terpandu dan ramp luar poligon; batas yang dibuka dari berkas project tid
 - `js::to_fixed` diberi jalur cepat (nilai tepat di tengah hanya bila pecahan binernya persis d + 1 digit); hasil tidak berubah.
 - **Laporan CSV** kini memuat *Sisa cadangan* per bench dan *Blok terjadwal* (blok, periode, fleet, bagian %, BCM, ore, kadar, waste):
   `laporan::csv_blok`, sama per byte dengan `plCsv` (kunci `data/jadwal/csv45.json.gz`, perekam `ekspor_csv.js`).
+
+### 10m Jalur angkut, alat & DT di jalur alat, label RL (a5 labels, a26, a31 schPaint / schAnimStep, a34 Lapisan) — `ps-core/src/jalur_alat.rs`, `ps-app/src/jalur_ui.rs`, `ps-app/src/penghubung_ui.rs`
+
+- **Jalur angkut** (`hr`): *+ Gambar jalur angkut* per jalur gali, berlaku untuk semua jalur armada itu; pilihan jenis DT (`SCHH`); garis hijau di 3D.
+- **Excavator & DT** pada hasil jalur alat: letak tiap jam dan DT bolak-balik di jalur angkut (1 menit siklus = 1 detik, tombol kecepatan ikut
+  berlaku). Kunci `jalur_k.json.gz` (bagian `alat`): 4 skenario × 4 jam × 3 detik, letak, sudut, muatan, dan jungkit bak sama (≤ 1e-5).
+- **Lapisan**: *Pit Schedule · alat & DT*, *Pit Schedule · jalur & batas*, *Label RL*.
+- **Label RL** (`labels`): crest tiap bench ke-3, lantai, dan *Simpang jalan RL* (`lnkJct`). Kunci `data/multi_area/simpang.json.gz` (5 skenario):
+  teks dan titiknya sama. Beda tampilan: label yang bertumpuk di layar dilewati, label pit disembunyikan saat permukaan jadwal tampil.
+- **Sambungan jalan di jalan penghubung** (pembungkus `roadCheck` a26): jalan yang berpangkal di punggungan tidak dihitung putus (`lnk_saring`).
+- **Perbaikan**: topografi di 3D memakai Delaunay penuh seperti HTML (`tin::topografi`); sebelumnya segitiga panjang di tepi dibuang sehingga
+  tampilan jalur / Permukaan berlubang (uji `topografi_tanpa_lubang`).

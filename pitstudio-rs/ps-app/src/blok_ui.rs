@@ -238,6 +238,7 @@ impl App {
                     }
                 }
                 "jalur" => self.jl_kait(x),
+                "angkut" => self.jl_kait_angkut(x),
                 "muka_jadwal" => {
                     self.tampil.sampai_periode = x.parse().unwrap_or(1);
                     self.mj_set(true);

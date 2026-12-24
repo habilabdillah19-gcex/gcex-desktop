@@ -137,7 +137,7 @@ impl App {
     }
 
     pub(super) fn dig_mulai(&mut self, kind: &'static str) {
-        if kind == "bts" || kind == "jlr" || kind == "zona" || kind == "lnk" || kind == "ter" || kind == "trim" || kind == "man" || kind.starts_with("fr") || kind.starts_with("pd") {
+        if kind == "bts" || kind == "jlr" || kind == "hrl" || kind == "zona" || kind == "lnk" || kind == "ter" || kind == "trim" || kind == "man" || kind.starts_with("fr") || kind.starts_with("pd") {
             self.dig = DigUi { aktif: Some(kind), topo: self.idx_topo(), ..Default::default() };
             self.pesan = t("Klik di 3D untuk titik. Enter / klik ganda = selesai · Backspace = hapus titik · Esc = batal.").into();
             return;
@@ -214,6 +214,10 @@ impl App {
         }
         if k == "jlr" {
             self.jl_dig(&pts);
+            return;
+        }
+        if k == "hrl" {
+            self.jl_angkut(&pts);
             return;
         }
         if k == "bts" {
@@ -490,12 +494,13 @@ impl App {
         };
         let p = ui.painter().with_clip_rect(rect);
         let zr = self.prm_f("srl");
+        self.label_rl_overlay(&p, &ke);
         self.fr_overlay(&p, &ke);
         self.pd_overlay(&p, &ke);
         self.bt_overlay(&p, &ke);
         self.jl_overlay(&p, &ke);
         if let Some(k) = self.dig.aktif {
-            let zr = if k == "bts" || k == "jlr" || k == "zona" || k == "lnk" || k == "ter" || k == "trim" || k == "man" || k.starts_with("fr") || k.starts_with("pd") { None } else { zr };
+            let zr = if k == "bts" || k == "jlr" || k == "hrl" || k == "zona" || k == "lnk" || k == "ter" || k == "trim" || k == "man" || k.starts_with("fr") || k.starts_with("pd") { None } else { zr };
             let mut q: Vec<[f64; 3]> = self.dig.pts.clone();
             if let Some(h) = self.dig.hover {
                 q.push(h);

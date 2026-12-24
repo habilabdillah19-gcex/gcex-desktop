@@ -1869,7 +1869,7 @@ fn tf1(x: f64) -> f64 {
     crate::js::to_fixed(x, 1).parse().unwrap_or(f64::NAN)
 }
 
-/// `roadCheck(R)` a10 (dengan landasan putar; tanpa pembungkus LNK a26 — jalan penghubung mati)
+/// `roadCheck(R)` a10 (dengan landasan putar; pembungkus LNK a26 = `Mesin::lnk_saring`)
 pub(crate) fn road_check(b: &[BenchK], g: &Grid, w_: f64) -> Option<CekJalan> {
     struct Pc {
         c: Vec<[f64; 3]>,

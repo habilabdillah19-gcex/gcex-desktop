@@ -97,7 +97,7 @@ tugas! {
 fn bulat1(v: f64) -> f64 {
     if v.is_finite() { v.trunc().max(1.0) } else { 1.0 }
 }
-fn atau(v: f64, d: f64) -> f64 {
+pub(crate) fn atau(v: f64, d: f64) -> f64 {
     if v.is_nan() || v == 0.0 { d } else { v }
 }
 /// `schRL`: panjang string 3D
@@ -105,7 +105,7 @@ pub fn panjang(p: &[P3]) -> f64 {
     p.windows(2).map(|q| js_hypot3(q[1][0] - q[0][0], q[1][1] - q[0][1], q[1][2] - q[0][2])).sum()
 }
 /// `schSeg`: (jarak terdekat, panjang sampai titik terdekat)
-fn ruas(p: &[P3], x: f64, y: f64, tutup: bool) -> (f64, f64) {
+pub(crate) fn ruas(p: &[P3], x: f64, y: f64, tutup: bool) -> (f64, f64) {
     let (mut best, mut acc, mut bs) = (1e18, 0.0, 0.0);
     let n = p.len();
     for i in 0..n - usize::from(!tutup) {
@@ -271,6 +271,15 @@ impl Kisi {
         m
     }
 }
+
+/// jenis dump truck (`SCHH`): kode, nama, muatan t, bak m³, km/jam isi, km/jam kosong
+pub const DT: [(&str, &str, [f64; 4]); 5] = [
+    ("dt20", "Dump truck 6×4 (±20 t)", [20.0, 14.0, 20.0, 30.0]),
+    ("adt40", "Articulated DT 40 t", [39.0, 24.0, 22.0, 35.0]),
+    ("r60", "Rigid DT 60 t (HD465)", [55.0, 34.0, 22.0, 36.0]),
+    ("r90", "Rigid DT 90 t (HD785)", [91.0, 60.0, 22.0, 38.0]),
+    ("r100", "Rigid DT 100 t (CAT 777)", [98.0, 64.0, 22.0, 40.0]),
+];
 
 /// siklus angkut satu jam muat (`schHaul`)
 #[derive(Clone, Copy, Debug, PartialEq)]

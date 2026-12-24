@@ -1440,3 +1440,14 @@ face position	face position	posición de frentes	face position
 Garis batas galian per bench sesudah periode terpilih; tanpa periode terpilih: semua periode, satu nomor string per periode (.str Surpac)	Dig limits per bench after the selected period; with no period selected: all periods, one string number per period (Surpac .str)	Límites de excavación por banco tras el periodo elegido; sin periodo elegido: todos los periodos, un número de string por periodo (.str Surpac)	Garis wates galian per bench sabada période nu dipilih; mun euweuh nu dipilih: sadaya période, hiji nomer string per période (.str Surpac)
 Permukaan sesudah periode terpilih sebagai 3DFACE (.dxf)	Surface after the selected period as 3DFACE (.dxf)	Superficie tras el periodo elegido como 3DFACE (.dxf)	Beungeut sabada période nu dipilih minangka 3DFACE (.dxf)
 Pilih periode di lini waktu dulu.	Pick a period on the timeline first.	Elija primero un periodo en la línea de tiempo.	Pilih période dina garis waktu heula.
+Jalur angkut minimal 2 titik.	A haul route needs at least 2 points.	La ruta de acarreo necesita al menos 2 puntos.	Jalur angkut sahenteuna 2 titik.
+Jalur angkut {}: {} m. Klik ▶ Jalankan untuk menghitung ulang DT.	Haul route {}: {} m. Click ▶ Run to recalculate the trucks.	Ruta de acarreo {}: {} m. Pulse ▶ Ejecutar para recalcular los camiones.	Jalur angkut {}: {} m. Klik ▶ Jalankeun pikeun ngitung deui DT.
+Jalur angkut {} m	Haul route {} m	Ruta de acarreo {} m	Jalur angkut {} m
+Hapus jalur angkut	Delete the haul route	Eliminar la ruta de acarreo	Pupus jalur angkut
++ Gambar jalur angkut	+ Draw haul route	+ Dibujar ruta de acarreo	+ Gambar jalur angkut
+Mulai dari mulut pit atau ramp, berakhir di titik dump. Tanpa jalur, dipakai Jarak di bawah.	Start at the pit exit or ramp and end at the dump point. Without a route, the Distance below is used.	Empiece en la salida del pit o la rampa y termine en el punto de descarga. Sin ruta se usa la Distancia de abajo.	Mimitian ti sungut pit atawa ramp, réngsé di titik dump. Tanpa jalur, dipaké Jarak di handap.
+Pit Schedule · jalur & batas	Pit Schedule · routes & limits	Pit Schedule · rutas y límites	Pit Schedule · jalur & wates
+Pit Schedule · alat & DT	Pit Schedule · equipment & trucks	Pit Schedule · equipos y camiones	Pit Schedule · alat & DT
+Label RL	RL labels	Etiquetas RL	Labél RL
+Lantai RL {}	Floor RL {}	Piso RL {}	Lanté RL {}
+Simpang jalan RL {}	Road junction RL {}	Cruce de caminos RL {}	Parapatan jalan RL {}
