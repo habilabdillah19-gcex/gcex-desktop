@@ -6,7 +6,8 @@ Kasus:
   B. cargo test --release --locked: setiap uji Rust dicetak LULUS / GAGAL.
   C. Inventaris: setiap fungsi HTML acuan punya tahap (blockmodel-rs/alat/inventaris.py --cek).
   D. Kunci jawaban: setiap alat/rekam_*.py dijalankan ulang; hasilnya identik per bita dengan data/ di repo.
-C dan D membuka HTML di Chromium; dilewati dengan --cepat (dicetak LEWAT, bukan LULUS).
+  E. Uji silang: folder / .prj / .dh3d native dibuka HTML acuan, dan sebaliknya (alat/uji_silang_*.py).
+C, D, dan E membuka HTML di Chromium; dilewati dengan --cepat (dicetak LEWAT, bukan LULUS).
 
 Pakai : python tools/uji/uji_regresi_bm_native.py [--cepat]
 Keluar: 0 bila semua LULUS, 1 bila ada yang GAGAL.
@@ -15,7 +16,7 @@ import os, pathlib, re, subprocess, sys, tempfile
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 RS = REPO / 'blockmodel-rs'
-UJI_MINIMAL = 11
+UJI_MINIMAL = 46
 gagal = 0
 
 
@@ -40,13 +41,16 @@ for nama, h in uji:
 lapor(f'B  cargo test selesai ({len(uji)} uji, minimal {UJI_MINIMAL})', p.returncode == 0 and len(uji) >= UJI_MINIMAL, '' if p.returncode == 0 else o[-1500:])
 
 if '--cepat' in sys.argv:
-    print('LEWAT  C inventaris, D kunci jawaban (--cepat)')
+    print('LEWAT  C inventaris, D kunci jawaban, E uji silang (--cepat)')
 else:
     with tempfile.TemporaryDirectory(prefix='bm_kunci_') as t:
         env = {**os.environ, 'BM_KUNCI': t, 'PYTHONIOENCODING': 'utf-8'}
         K = {'C  inventaris': jalan([sys.executable, str(RS / 'alat' / 'inventaris.py'), '--cek'], env=env)}
         for f in sorted((RS / 'alat').glob('rekam_*.py')):
             K['D  ' + f.name] = jalan([sys.executable, str(f)], env=env)
+        rekam = len(K) - 1
+        for f in sorted((RS / 'alat').glob('uji_silang_*.py')):
+            K['E  ' + f.name] = jalan([sys.executable, str(f)], env=env)
         for nama, p in K.items():
             o = p.communicate()[0]
             lapor(nama + ' selesai', p.returncode == 0, '' if p.returncode == 0 else o[-800:])
@@ -55,8 +59,8 @@ else:
             r = g.relative_to(t)
             lama = RS / 'data' / r
             lapor(f'D  {r.as_posix()} identik', lama.exists() and lama.read_bytes() == g.read_bytes())
-        lapor(f'D  perekam menghasilkan kunci ({len(baru)})', len(baru) >= len(K) - 1)
+        lapor(f'D  perekam menghasilkan kunci ({len(baru)})', len(baru) >= rekam)
 
-lulus = 'LULUS (C, D dilewati)' if '--cepat' in sys.argv else 'SEMUA LULUS'
+lulus = 'LULUS (C, D, E dilewati)' if '--cepat' in sys.argv else 'SEMUA LULUS'
 print(f"\n{lulus if not gagal else f'{gagal} GAGAL'}")
 sys.exit(1 if gagal else 0)

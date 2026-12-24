@@ -62,6 +62,8 @@ pub struct App {
     pub lokal_pada: Option<i64>,
     pub detak_akhir: Instant,
 
+    /// isian nama site selama diketik; di project tersimpan tanpa spasi di ujungnya
+    pub ketik_site: Option<String>,
     pub dialog: Option<Dialog>,
     /// pekerjaan yang menahan tombol
     pub sibuk: Option<String>,
@@ -102,6 +104,7 @@ impl App {
             sumber: LetakSumber::TidakAda,
             lokal_pada: None,
             detak_akhir: Instant::now(),
+            ketik_site: None,
             dialog: None,
             sibuk: None,
             salin: None,
@@ -240,6 +243,10 @@ impl App {
                     }
                 }
             });
+            if let Some(p) = &self.proyek {
+                let (t, w) = if p.site().is_empty() { ("Nama project site belum diisi", tema::redup()) } else { (p.site(), tema::pri()) };
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.add(egui::Label::new(tema::tebal(t).color(w)).truncate()));
+            }
         });
     }
 

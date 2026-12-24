@@ -1,11 +1,11 @@
 jenis	id	judul	tahap	status
-node	proj	Proyek	1	belum
-menu	proj > Simpan sekarang	Simpan sekarang	1	belum
-menu	proj > Simpan sebagai file .prj…	Simpan sebagai file .prj…	1	belum
-menu	proj > Buka file .prj…	Buka file .prj…	1	belum
-menu	proj > Simpan salinan proyek (.dh#d)…	Simpan salinan proyek (.dh#d)…	1	belum
-menu	proj > Import ulang (data lain dipertahankan)…	Import ulang (data lain dipertahankan)…	1	belum
-menu	proj > Menu proyek & folder…	Menu proyek & folder…	1	belum
+node	proj	Proyek	1	selesai
+menu	proj > Simpan sekarang	Simpan sekarang	1	selesai
+menu	proj > Simpan sebagai file .prj…	Simpan sebagai file .prj…	1	selesai
+menu	proj > Buka file .prj…	Buka file .prj…	1	selesai
+menu	proj > Simpan salinan proyek (.dh#d)…	Simpan salinan proyek (.dh#d)…	1	selesai
+menu	proj > Import ulang (data lain dipertahankan)…	Import ulang (data lain dipertahankan)…	2	belum
+menu	proj > Menu proyek & folder…	Menu proyek & folder…	1	selesai
 node	sp	Data Spasial	3	belum
 menu	sp > Topografi (STR / DXF / XYZ)…	Topografi (STR / DXF / XYZ)…	3	belum
 menu	sp > Desain pit (STR / DXF / XYZ)…	Desain pit (STR / DXF / XYZ)…	3	belum
@@ -164,10 +164,10 @@ panel	View	View	2	belum
 perintah	dmMenu	Demo	9	belum
 perintah	dmStart	▶ Tur lengkap	9	belum
 perintah	dmStartRec	● Tur lengkap + rekam video	9	belum
-perintah	SA.pjMenu	Proyek ▾	1	belum
-perintah	SA.saveNow	💾 Simpan sekarang	1	belum
-perintah	SA.downloadProj	⇩ Simpan salinan proyek (.dh#d)…	1	belum
-perintah	SA.reopen	⇧ Import / ganti data	1	belum
+perintah	SA.pjMenu	Proyek ▾	1	selesai
+perintah	SA.saveNow	💾 Simpan sekarang	1	selesai
+perintah	SA.downloadProj	⇩ Simpan salinan proyek (.dh#d)…	1	selesai
+perintah	SA.reopen	⇧ Import / ganti data	2	belum
 perintah	setCam	Tampak atas	2	belum
 perintah	viewSection	Kamera tegak lurus bidang sayatan	2	belum
 perintah	stepPos	▼ Mundur	2	belum
@@ -263,7 +263,7 @@ perintah	bmCsv	[tombolnya disembunyikan di HTML 0.24.125] Unduh block model (CSV
 perintah	knaRun	[tombolnya disembunyikan di HTML 0.24.125] Jalankan KNA	luar	belum
 perintah	gsCsvCmp	[tombolnya disembunyikan di HTML 0.24.125] Unduh CSV	luar	belum
 perintah	gsDraw	[tombolnya disembunyikan di HTML 0.24.125] Kosongkan	luar	belum
-perintah	FP.pick	📁 Buka / pilih folder proyek	1	belum
+perintah	FP.pick	📁 Buka / pilih folder proyek	1	selesai
 perintah	SA.slotClear	Hapus	3	belum
 perintah	SA.spRender	Hapus	3	belum
 perintah	SA.spDel	Hapus	3	belum
@@ -371,7 +371,7 @@ modul	bigline.js	GC-Ex: pembaca garis berukuran jumbo (topografi / desain pit .s
 modul	bm2dimg.js	GC-Ex Block Model 0.14: blok BM di Penampang 2D sebagai SATU gambar raster	2	belum
 modul	bmrot.js	bmrot.js — block model terotasi (rotasi bearing / sumbu Z), BM 0.24.112.	2	belum
 modul	brand.css	GC-Ex 0.19: identitas visual bersama (selaras DB-Ex)	9	belum
-modul	brand.js	GC-Ex 0.19: identitas visual bersama + nama project site	1	belum
+modul	brand.js	GC-Ex 0.19: identitas visual bersama + nama project site	1	selesai
 modul	delaunator.min.js	delaunator.min.js	2	belum
 modul	demodata.js	DATA LATIHAN BAWAAN UNTUK TOMBOL DEMO	9	belum
 modul	demohalus.js	GC-Ex (BM 0.24.104 / DH 0.24.107): DEMO SEHALUS VIDEO TANGKAPAN LAYAR	9	belum
@@ -382,7 +382,7 @@ modul	desk_text.js	GC-Ex Desktop: teks antarmuka tanpa istilah "browser"	9	belum
 modul	digman.js	GC-Ex Block Model 0.14: digitasi manual dig block setara otomatis	4	belum
 modul	digqt.js	digqt.js -- membaca string dig block yang dibuat PENAMPIL 3D Qt (`gcex_dig_qt.json`).	4	belum
 modul	flrev_bm.js	GC-Ex Block Model 0.20: ADDITIONAL FLAGGING + REVIEW FLITCH PER FLITCH	4	belum
-modul	fp2.js	FOLDER PROYEK v2: folder per proyek, bilah peringatan, perangkat sama, cek izin, retry, konflik, peringatan tu	1	belum
+modul	fp2.js	FOLDER PROYEK v2: folder per proyek, bilah peringatan, perangkat sama, cek izin, retry, konflik, peringatan tu	1	selesai
 modul	gcops_bm.js	ALAT HARIAN GRADE CONTROL — GC-Ex Block Model	5	belum
 modul	geotiff.js	geotiff.js 2.1.3 (MIT, https://github.com/geotiffjs/geotiff.js) -- pembaca GeoTIFF untuk ortofoto Ore Works (o	3	belum
 modul	glskip.js	3D: jangan kirim ulang lapisan yang tidak berubah (Drillhole 0.24.42; Block Model 0.24.47 — berkas bersama web	2	belum
@@ -404,8 +404,8 @@ modul	palet.js	GC-Ex Block Model 0.24.109 / Drillhole 0.24.111: GANTI PALET WARN
 modul	period_bm.js	LAPORAN PERIODE (MINGGUAN / BULANAN) — GC-Ex Block Model	6	belum
 modul	plotly.js	[pustaka grafik peramban, diganti egui/wgpu] ! For license information please see plotly.min.js.LICENSE.txt	luar	belum
 modul	popout.js	GC-Ex (Block Model 0.24.60+ / Drillhole 0.24.63+): BAGIAN PANEL → JENDELA POP-UP	9	belum
-modul	prj.js	FILE PROYEK .prj (satu file untuk dikirim ke rekan) — GC-Ex Block Model & GC-Ex Drillhole	1	belum
-modul	projdb.js	GC-Ex 0.20.3: DATABASE PROYEK (SQLite) di folder proyek	1	belum
+modul	prj.js	FILE PROYEK .prj (satu file untuk dikirim ke rekan) — GC-Ex Block Model & GC-Ex Drillhole	1	selesai
+modul	projdb.js	GC-Ex 0.20.3: DATABASE PROYEK (SQLite) di folder proyek	1	sebagian
 modul	ptree.js	GC-Ex: PROJECT TREE (dipakai GC-Ex Block Model & GC-Ex Drillhole)	9	belum
 modul	ptree_bm.js	GC-Ex Block Model: isi PROJECT TREE (urut langkah kerja grade control)	9	belum
 modul	rata_panel.js	Perataan panel PROPERTI yang adaptif (BM 0.24.116, pemilik 27-11-2026)	9	belum
@@ -414,7 +414,7 @@ modul	rpmetode.js	REPORTING BM: BANDINGKAN METODE TONASE (Surpac vs presisi GC-E
 modul	rppit.js	REPORTING: BEBERAPA DESAIN PIT & PROGRES TOPO-KE-TOPO	7	belum
 modul	rpsfrac.js	REPORTING BM: PROPORSI VOLUME BLOK TERHADAP PERMUKAAN (cara GC-Ex)	7	belum
 modul	rpsub.js	Blok INDUK octree dipecah ke sub-blok minimum (Reporting BM & ringkasan per RL)	7	belum
-modul	sambung.js	sambung.js — "Sambungkan file": file sumber proyek yang pindah / hilang (BM 0.24.114, DH 0.24.116).	1	belum
+modul	sambung.js	sambung.js — "Sambungkan file": file sumber proyek yang pindah / hilang (BM 0.24.114, DH 0.24.116).	1	selesai
 modul	sec_bm.js	GC-Ex Block Model 0.14: UI sayatan SAMA dengan GC-Ex Drillhole	2	belum
 modul	sgfix.js	SG terpusat, metode tonase "Seperti Surpac", audit blok per poligon	4	belum
 modul	shell_bm.js	GC-Ex Block Model 0.24.78: shell ala Ore Works (tahap 1 + 2)	9	belum
@@ -434,10 +434,10 @@ modul	tutup.js	GC-Ex (BM 0.24.103 / DH 0.24.106): KOTAK MELAYANG BISA DITUTUP + 
 modul	ui19.js	GC-Ex 0.19: perbaikan UI bersama (Block Model & Drillhole Ultimate)	9	belum
 modul	ui_layer.js	UI SERAGAM GC-Ex (diselaraskan dengan GC-Ex Drillhole Ultimate)	9	belum
 modul	ukur.js	GC-Ex (Block Model 0.24.99 / Drillhole 0.24.102): UKUR JARAK DI 3D & PENAMPANG / PETA 2D	2	belum
-modul	wm.js	Watermark hak cipta (kedua aplikasi)	1	belum
+modul	wm.js	Watermark hak cipta (kedua aplikasi)	1	selesai
 node	dig.pst.<…>	hanya muncul pada keadaan tertentu (gcops_bm.js)	4	belum
 node	fl.ortho	hanya muncul pada keadaan tertentu (ortho2d_bm.js)	3	belum
-node	proj.db	hanya muncul pada keadaan tertentu (projdb.js)	1	belum
+node	proj.db	hanya muncul pada keadaan tertentu (projdb.js)	1	sebagian
 node	sv.p.<…>.isl.<…>	hanya muncul pada keadaan tertentu (svein_bm.js)	8	belum
 pintasan	gcex_base.html : Escape	Escape	2	belum
 pintasan	gcex_base.html : Backspace Enter Escape	Backspace Enter Escape	4	belum
@@ -593,18 +593,18 @@ perintah	SA.tog	fungsi di gcex_base.html § database: deteksi peran tabel	3	belu
 perintah	SA.openProj	fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model	3	belum
 perintah	SA.delProj	fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model	3	belum
 perintah	plNameEx	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
-perintah	FP.restore	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
-perintah	FP.askUser	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
-perintah	FP.menu	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
-perintah	FP.confLoad	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
-perintah	FP.confKeep	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
-perintah	FP.saveNow	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
-perintah	FP.reconnectViewer	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
-perintah	FP.restoreUI	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
-perintah	FP.connectViewer	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
-perintah	FP.copySrc	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
-perintah	FP.detach	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
-perintah	FP.reconnect	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
+perintah	FP.restore	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	selesai
+perintah	FP.askUser	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	selesai
+perintah	FP.menu	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	selesai
+perintah	FP.confLoad	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	selesai
+perintah	FP.confKeep	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	selesai
+perintah	FP.saveNow	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	selesai
+perintah	FP.reconnectViewer	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	selesai
+perintah	FP.restoreUI	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	selesai
+perintah	FP.connectViewer	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	selesai
+perintah	FP.copySrc	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	selesai
+perintah	FP.detach	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	selesai
+perintah	FP.reconnect	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	selesai
 perintah	amRSet	fungsi di am2.js	6	belum
 kendali	amRSet(tpl)	isian di am2.js	6	belum
 perintah	amClsSet	fungsi di am2.js	6	belum
@@ -656,8 +656,8 @@ kendali	dbSet(sfCol)	isian di gcex_base.html § DIG BLOCK per FLITCH (otomatis +
 perintah	afWarnaSemua	fungsi di flrev_bm.js	4	belum
 perintah	afSet	fungsi di flrev_bm.js	4	belum
 perintah	afDel	fungsi di flrev_bm.js	4	belum
-perintah	FP.connectNow	fungsi di fp2.js	1	belum
-perintah	FP.retryNow	fungsi di fp2.js	1	belum
+perintah	FP.connectNow	fungsi di fp2.js	1	selesai
+perintah	FP.retryNow	fungsi di fp2.js	1	selesai
 perintah	GCO.qcClose	fungsi di gcops_bm.js	5	belum
 perintah	GCO.qcRun	fungsi di gcops_bm.js	5	belum
 perintah	GCO.qcCsv	fungsi di gcops_bm.js	5	belum
@@ -687,11 +687,11 @@ perintah	PRD.close	fungsi di period_bm.js	6	belum
 perintah	PRD.run	fungsi di period_bm.js	6	belum
 perintah	PRD.csv	fungsi di period_bm.js	6	belum
 perintah	POP.set	fungsi di popout.js	9	belum
-perintah	SA.prjSave	fungsi di prj.js	1	belum
-perintah	SA.prjOpen	fungsi di prj.js	1	belum
-perintah	SA.prjExtract	fungsi di prj.js	1	belum
-perintah	PDB.sync	fungsi di projdb.js	1	belum
-perintah	PDB.show	fungsi di projdb.js	1	belum
+perintah	SA.prjSave	fungsi di prj.js	1	selesai
+perintah	SA.prjOpen	fungsi di prj.js	1	selesai
+perintah	SA.prjExtract	fungsi di prj.js	1	selesai
+perintah	PDB.sync	fungsi di projdb.js	1	sebagian
+perintah	PDB.show	fungsi di projdb.js	1	selesai
 perintah	rpPanel	fungsi di rpbm.js	7	belum
 perintah	rpAtt	fungsi di rpbm.js	7	belum
 perintah	rpFlNow	fungsi di rpbm.js	7	belum
@@ -783,7 +783,7 @@ bagian	DIG BLOCK per FLITCH	DIG BLOCK per FLITCH (otomatis + digit manual + runn
 bagian	Demo GC-Ex Block Model	Demo GC-Ex Block Model (tur langkah demi langkah, 5 fps, rekam video)	9	belum
 bagian	Model AS-MINED	Model AS-MINED (rekonsiliasi bulanan) — menu khusus	6	belum
 bagian	helpers	helpers (port dari modul VBA)	2	belum
-bagian	ZIP / XLSX	ZIP / XLSX	1	belum
+bagian	ZIP / XLSX	ZIP / XLSX	1	selesai
 bagian	database	database: deteksi peran tabel	3	belum
 bagian	susun data viewer	susun data viewer (sama dengan modul VBA)	2	belum
 bagian	data spasial	data spasial	3	belum
@@ -796,7 +796,7 @@ bagian	init	init	2	belum
 bagian	Surpac block model .mdl	Surpac block model .mdl (Version 4.0, biner big-endian, octree)	2	belum
 bagian	permukaan grid dari string	permukaan grid dari string (topografi / desain pit)	3	belum
 bagian	panel pilihan import .mdl	panel pilihan import .mdl (dipakai popup awal & dialog Block Model)	2	belum
-bagian	FOLDER PROYEK	FOLDER PROYEK (penyimpanan tim, File System Access API)	1	belum
+bagian	FOLDER PROYEK	FOLDER PROYEK (penyimpanan tim, File System Access API)	1	selesai
 ekspor	gcex_base.html : bmCsv	[tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari bmCsv	luar	belum
 ekspor	gcex_base.html : gsTxt	[tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsTxt	luar	belum
 ekspor	gcex_base.html : gsCsvComp	[tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsCsvComp	luar	belum
@@ -809,7 +809,7 @@ ekspor	gcex_base.html : dbExport	jendela simpan dari dbExport	5	belum
 ekspor	gcex_base.html : rec.onstop	jendela simpan dari rec.onstop	9	belum
 ekspor	gcex_base.html : amCsv	jendela simpan dari amCsv	6	belum
 ekspor	gcex_base.html : amCells	jendela simpan dari amCells	6	belum
-ekspor	gcex_base.html : SA.downloadProj	jendela simpan dari SA.downloadProj	1	belum
+ekspor	gcex_base.html : SA.downloadProj	jendela simpan dari SA.downloadProj	1	selesai
 ekspor	am2.js : amLyPdf	jendela simpan dari amLyPdf	6	belum
 ekspor	am2.js : amRegCsv	jendela simpan dari amRegCsv	6	belum
 ekspor	am2.js : amStr	jendela simpan dari amStr	6	belum
@@ -819,8 +819,8 @@ ekspor	gcops_bm.js : row	jendela simpan dari row	5	belum
 ekspor	mdlsum.js : bsCsv	jendela simpan dari bsCsv	7	belum
 ekspor	multiel.js : lyCsv	jendela simpan dari lyCsv	5	belum
 ekspor	period_bm.js : row	jendela simpan dari row	6	belum
-ekspor	prj.js : saveBlob	jendela simpan dari saveBlob	1	belum
-ekspor	prj.js : SA.prjExtract	jendela simpan dari SA.prjExtract	1	belum
+ekspor	prj.js : saveBlob	jendela simpan dari saveBlob	1	selesai
+ekspor	prj.js : SA.prjExtract	jendela simpan dari SA.prjExtract	1	selesai
 ekspor	rpbm.js : rpCsv	jendela simpan dari rpCsv	7	belum
 ekspor	rpmetode.js : tulis	jendela simpan dari tulis	7	belum
 ekspor	rppit.js : RPX.csv	jendela simpan dari RPX.csv	7	belum
@@ -842,6 +842,6 @@ rute	/mdl/cancel	/mdl/cancel	2	belum
 rute	/mdl/open	/mdl/open	2	belum
 rute	/mdl/stat	/mdl/stat	2	belum
 rute	/mdl/subset	/mdl/subset	2	belum
-rute	/proj/db/info	/proj/db/info	1	belum
-rute	/proj/db/load	/proj/db/load	1	belum
-rute	/proj/db/sync	/proj/db/sync	1	belum
+rute	/proj/db/info	/proj/db/info	1	selesai
+rute	/proj/db/load	/proj/db/load	1	sebagian
+rute	/proj/db/sync	/proj/db/sync	1	sebagian

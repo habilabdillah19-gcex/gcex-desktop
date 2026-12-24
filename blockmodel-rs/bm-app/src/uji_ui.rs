@@ -352,6 +352,34 @@ fn pulihkan_dan_semua_jendela_terlukis() {
     }
 }
 
+/// Mengetik di isian sungguhan: spasi di tengah pengetikan tidak hilang.
+#[test]
+fn nama_site_bisa_diketik_dengan_spasi() {
+    let m = Meja::baru("site");
+    let (_, p) = m.proyek_html();
+    let mut a = m.app("Budi");
+    a.buka_berkas(p);
+    m.selesai(&mut a);
+    a.proyek.as_mut().unwrap().setel_site("");
+    let layar = |a: &mut App, ev: Vec<egui::Event>| {
+        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), events: ev, focused: true, ..Default::default() };
+        let _ = m.ctx.run_ui(raw, |ui| a.lukis(ui));
+    };
+    // isian nama site ada di bawah judul panel Properti; cari dengan Tab sampai huruf masuk
+    for _ in 0..60 {
+        layar(&mut a, vec![egui::Event::Key { key: egui::Key::Tab, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }]);
+        layar(&mut a, vec![egui::Event::Text("P".into())]);
+        if a.proyek.as_ref().unwrap().site() == "P" {
+            break;
+        }
+    }
+    for h in ["i", "t", " ", "U", "t", "a", "r", "a"] {
+        layar(&mut a, vec![egui::Event::Text(h.into())]);
+    }
+    assert_eq!(a.proyek.as_ref().unwrap().site(), "Pit Utara");
+    assert!(a.kotor_sejak.is_some());
+}
+
 #[test]
 fn gerbang_syarat_lalu_aktivasi() {
     use crate::gerbang::{Gerbang, Lisensi};

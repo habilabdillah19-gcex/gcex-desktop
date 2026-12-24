@@ -12,7 +12,7 @@
 | Tahap | Isi | Status |
 |---|---|---|
 | 0 | Kerangka, perekam kunci jawaban, inventaris, jendela | **selesai** |
-| 1 | Project, folder, kunci, SQLite, lisensi | belum |
+| 1 | Project, folder, kunci, SQLite, lisensi | **selesai**, kecuali pengisian `gcex_proyek.db`: mesinnya sudah ada (`projdb.rs`), tabelnya diisi mulai tahap 4 dan 6 |
 | 2 | Impor CSV / .mdl, 3D, 2D, sayatan, atribut, legenda, ukur | belum |
 | 3 | Data spasial, referensi, wireframe, ortofoto | belum |
 | 4 | Flitch, dig block, flagging, tujuan, multi-elemen, SG | satuan elemen saja (`satuan.rs`) |
@@ -33,6 +33,7 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 |---|---|---|---|
 | `bm-core/src/js.rs`, `jsmath.rs` | `pitstudio-rs/ps-core/src/` | 8843bad | komentar kepala |
 | `bm-core/tests/jsmath_paritas.rs`, `data/jsmath/trig_k.json.gz` | `pitstudio-rs/` | 8843bad | nama crate |
+| `bm-core/src/lisensi.rs`, `tests/lisensi_paritas.rs`, `data/lisensi/` | `pso-rs/` | 8843bad | kode aplikasi `bm`, folder setelan `GC-Ex` |
 | `bm-app/src/tema.rs`, `bm-app/fonts/` | `pitstudio-rs/ps-app/` | 8843bad | nama berkas preferensi; palet periode dibuang |
 
 ## Jebakan yang sudah ditemukan
@@ -40,12 +41,25 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
   `bm_html.js()`; tanpa itu tanda nol di kunci jawaban salah.
 
 ## Bug HTML yang ditemukan
-Belum ada.
+| Tempat | Gejala | Di native |
+|---|---|---|
+| `SA.prjOpen` | Membuka `.prj` saat project lain terbuka memuat ulang halaman di tengah pembukaan, sehingga `.prj`-nya bisa tidak jadi terbuka (terlihat saat uji silang) | langsung terbuka |
+| `SA.openProjFile`, `FP.openFolder` | Project senama di peramban tertimpa tanpa bertanya, termasuk pekerjaan yang belum masuk folder | yang lama diamankan dengan nama baru |
+| `sambung.js` | Sesudah "Lewati", file senama berukuran beda tetap dipakai | belum berlaku (tahap 2) |
+| `electron/main.js` | `TERMS_VERSION` 2026-10-29, padahal teks syaratnya versi 2026-11-27: pengguna lama tidak diminta menyetujui teks baru | ditiru, menunggu keputusan pemilik |
+
+## Batas sampai tahap 2
+Project yang dibuka dari folder belum membawa blok (dibaca dari file sumber di tahap 2). `.prj` / `.dh3d` yang disimpan dari project seperti itu
+berisi semua pekerjaan dan, bila dicentang, file sumbernya, tetapi tidak berisi blok.
 
 ## Uji mutasi
 | Modul | Kerusakan sengaja | Hasil |
 |---|---|---|
 | `satuan.rs` | aturan ppm dipindah ke bawah awalan unsur | tertangkap (363 dari 10.058 beda) |
+| `folder.rs` | pemeriksaan konflik dimatikan | tertangkap |
+| `folder.rs` | batas kunci 3 menit → 0 | awalnya **lolos**; ujinya ditambah, sekarang tertangkap |
+| `folder.rs` | cadangan tidak dipangkas | tertangkap |
+| `projdb.rs` | baris terhapus tidak dicatat | tertangkap |
 
 ## Membangun
 ```

@@ -317,6 +317,7 @@ impl App {
         let q = p.clone();
         let rev = f.as_ref().map(|f| (f.dir.clone(), f.base));
         self.proyek = Some(p);
+        self.ketik_site = None;
         self.nomor += 1;
         self.kerja.antri(move || {
             let mut l = kunci(&l);
@@ -501,6 +502,7 @@ impl App {
                 match r {
                     Ok(Hasil::Tersimpan) => {
                         a.proyek = Some(p);
+                        a.ketik_site = None;
                         a.nomor += 1;
                         a.kotor();
                         a.kabar(format!("Dipulihkan dari backup rev {}. Disimpan sebagai rev {}.", json::bulat(&c.meta, "rev"), a.tampak.base), false);

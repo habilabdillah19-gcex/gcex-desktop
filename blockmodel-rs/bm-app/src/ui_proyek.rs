@@ -216,13 +216,16 @@ impl App {
             ui.colored_label(tema::redup(), "Belum ada proyek yang dibuka.");
             return;
         };
-        let (mut site, asal) = (p.site().to_string(), p.site().to_string());
+        let mut site = self.ketik_site.take().unwrap_or_else(|| p.site().to_string());
         let (nama, isi, sumber) = (p.nama.clone(), p.ringkasan(), p.sumber());
         let lb = ui.label("Nama project site");
-        ui.add(egui::TextEdit::singleline(&mut site).char_limit(80).desired_width(f32::INFINITY)).labelled_by(lb.id).on_hover_text("Tampil di layout dan laporan");
-        if site != asal {
+        let r = ui.add(egui::TextEdit::singleline(&mut site).char_limit(80).desired_width(f32::INFINITY)).labelled_by(lb.id).on_hover_text("Tampil di bilah atas, layout, dan laporan");
+        if r.changed() {
             self.proyek.as_mut().unwrap().setel_site(&site);
             self.kotor();
+        }
+        if r.has_focus() {
+            self.ketik_site = Some(site);
         }
         ui.add_space(6.0);
         egui::Grid::new("prop_proyek").num_columns(2).show(ui, |ui| {

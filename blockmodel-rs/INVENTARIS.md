@@ -5,8 +5,8 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 
 | Tahap | Butir | Belum | Sebagian | Selesai |
 |---|---|---|---|---|
-| 1 | 46 | 46 | 0 | 0 |
-| 2 | 100 | 100 | 0 | 0 |
+| 1 | 44 | 0 | 5 | 39 |
+| 2 | 102 | 102 | 0 | 0 |
 | 3 | 69 | 69 | 0 | 0 |
 | 4 | 131 | 130 | 1 | 0 |
 | 5 | 72 | 72 | 0 | 0 |
@@ -20,57 +20,56 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 
 | Jenis | Id | Judul | Status |
 |---|---|---|---|
-| node | `proj` | Proyek | belum |
-| menu | `proj > Simpan sekarang` | Simpan sekarang | belum |
-| menu | `proj > Simpan sebagai file .prj…` | Simpan sebagai file .prj… | belum |
-| menu | `proj > Buka file .prj…` | Buka file .prj… | belum |
-| menu | `proj > Simpan salinan proyek (.dh#d)…` | Simpan salinan proyek (.dh#d)… | belum |
-| menu | `proj > Import ulang (data lain dipertahankan)…` | Import ulang (data lain dipertahankan)… | belum |
-| menu | `proj > Menu proyek & folder…` | Menu proyek & folder… | belum |
-| perintah | `SA.pjMenu` | Proyek ▾ | belum |
-| perintah | `SA.saveNow` | 💾 Simpan sekarang | belum |
-| perintah | `SA.downloadProj` | ⇩ Simpan salinan proyek (.dh#d)… | belum |
-| perintah | `SA.reopen` | ⇧ Import / ganti data | belum |
-| perintah | `FP.pick` | 📁 Buka / pilih folder proyek | belum |
-| modul | `brand.js` | GC-Ex 0.19: identitas visual bersama + nama project site | belum |
-| modul | `fp2.js` | FOLDER PROYEK v2: folder per proyek, bilah peringatan, perangkat sama, cek izin, retry, konflik, peringatan tu | belum |
-| modul | `prj.js` | FILE PROYEK .prj (satu file untuk dikirim ke rekan) — GC-Ex Block Model & GC-Ex Drillhole | belum |
-| modul | `projdb.js` | GC-Ex 0.20.3: DATABASE PROYEK (SQLite) di folder proyek | belum |
-| modul | `sambung.js` | sambung.js — "Sambungkan file": file sumber proyek yang pindah / hilang (BM 0.24.114, DH 0.24.116). | belum |
-| modul | `wm.js` | Watermark hak cipta (kedua aplikasi) | belum |
-| node | `proj.db` | hanya muncul pada keadaan tertentu (projdb.js) | belum |
-| perintah | `FP.restore` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
-| perintah | `FP.askUser` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
-| perintah | `FP.menu` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
-| perintah | `FP.confLoad` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
-| perintah | `FP.confKeep` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
-| perintah | `FP.saveNow` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
-| perintah | `FP.reconnectViewer` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
-| perintah | `FP.restoreUI` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
-| perintah | `FP.connectViewer` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
-| perintah | `FP.copySrc` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
-| perintah | `FP.detach` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
-| perintah | `FP.reconnect` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
-| perintah | `FP.connectNow` | fungsi di fp2.js | belum |
-| perintah | `FP.retryNow` | fungsi di fp2.js | belum |
-| perintah | `SA.prjSave` | fungsi di prj.js | belum |
-| perintah | `SA.prjOpen` | fungsi di prj.js | belum |
-| perintah | `SA.prjExtract` | fungsi di prj.js | belum |
-| perintah | `PDB.sync` | fungsi di projdb.js | belum |
-| perintah | `PDB.show` | fungsi di projdb.js | belum |
-| bagian | `ZIP / XLSX` | ZIP / XLSX | belum |
-| bagian | `FOLDER PROYEK` | FOLDER PROYEK (penyimpanan tim, File System Access API) | belum |
-| ekspor | `gcex_base.html : SA.downloadProj` | jendela simpan dari SA.downloadProj | belum |
-| ekspor | `prj.js : saveBlob` | jendela simpan dari saveBlob | belum |
-| ekspor | `prj.js : SA.prjExtract` | jendela simpan dari SA.prjExtract | belum |
-| rute | `/proj/db/info` | /proj/db/info | belum |
-| rute | `/proj/db/load` | /proj/db/load | belum |
-| rute | `/proj/db/sync` | /proj/db/sync | belum |
+| node | `proj` | Proyek | selesai |
+| menu | `proj > Simpan sekarang` | Simpan sekarang | selesai |
+| menu | `proj > Simpan sebagai file .prj…` | Simpan sebagai file .prj… | selesai |
+| menu | `proj > Buka file .prj…` | Buka file .prj… | selesai |
+| menu | `proj > Simpan salinan proyek (.dh#d)…` | Simpan salinan proyek (.dh#d)… | selesai |
+| menu | `proj > Menu proyek & folder…` | Menu proyek & folder… | selesai |
+| perintah | `SA.pjMenu` | Proyek ▾ | selesai |
+| perintah | `SA.saveNow` | 💾 Simpan sekarang | selesai |
+| perintah | `SA.downloadProj` | ⇩ Simpan salinan proyek (.dh#d)… | selesai |
+| perintah | `FP.pick` | 📁 Buka / pilih folder proyek | selesai |
+| modul | `brand.js` | GC-Ex 0.19: identitas visual bersama + nama project site | selesai |
+| modul | `fp2.js` | FOLDER PROYEK v2: folder per proyek, bilah peringatan, perangkat sama, cek izin, retry, konflik, peringatan tu | selesai |
+| modul | `prj.js` | FILE PROYEK .prj (satu file untuk dikirim ke rekan) — GC-Ex Block Model & GC-Ex Drillhole | selesai |
+| modul | `projdb.js` | GC-Ex 0.20.3: DATABASE PROYEK (SQLite) di folder proyek | sebagian |
+| modul | `sambung.js` | sambung.js — "Sambungkan file": file sumber proyek yang pindah / hilang (BM 0.24.114, DH 0.24.116). | selesai |
+| modul | `wm.js` | Watermark hak cipta (kedua aplikasi) | selesai |
+| node | `proj.db` | hanya muncul pada keadaan tertentu (projdb.js) | sebagian |
+| perintah | `FP.restore` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | selesai |
+| perintah | `FP.askUser` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | selesai |
+| perintah | `FP.menu` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | selesai |
+| perintah | `FP.confLoad` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | selesai |
+| perintah | `FP.confKeep` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | selesai |
+| perintah | `FP.saveNow` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | selesai |
+| perintah | `FP.reconnectViewer` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | selesai |
+| perintah | `FP.restoreUI` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | selesai |
+| perintah | `FP.connectViewer` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | selesai |
+| perintah | `FP.copySrc` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | selesai |
+| perintah | `FP.detach` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | selesai |
+| perintah | `FP.reconnect` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | selesai |
+| perintah | `FP.connectNow` | fungsi di fp2.js | selesai |
+| perintah | `FP.retryNow` | fungsi di fp2.js | selesai |
+| perintah | `SA.prjSave` | fungsi di prj.js | selesai |
+| perintah | `SA.prjOpen` | fungsi di prj.js | selesai |
+| perintah | `SA.prjExtract` | fungsi di prj.js | selesai |
+| perintah | `PDB.sync` | fungsi di projdb.js | sebagian |
+| perintah | `PDB.show` | fungsi di projdb.js | selesai |
+| bagian | `ZIP / XLSX` | ZIP / XLSX | selesai |
+| bagian | `FOLDER PROYEK` | FOLDER PROYEK (penyimpanan tim, File System Access API) | selesai |
+| ekspor | `gcex_base.html : SA.downloadProj` | jendela simpan dari SA.downloadProj | selesai |
+| ekspor | `prj.js : saveBlob` | jendela simpan dari saveBlob | selesai |
+| ekspor | `prj.js : SA.prjExtract` | jendela simpan dari SA.prjExtract | selesai |
+| rute | `/proj/db/info` | /proj/db/info | selesai |
+| rute | `/proj/db/load` | /proj/db/load | sebagian |
+| rute | `/proj/db/sync` | /proj/db/sync | sebagian |
 
 ## Tahap 2
 
 | Jenis | Id | Judul | Status |
 |---|---|---|---|
+| menu | `proj > Import ulang (data lain dipertahankan)…` | Import ulang (data lain dipertahankan)… | belum |
 | node | `bm` | Block Model | belum |
 | menu | `bm > Import block model dari file (.mdl / CSV)…` | Import block model dari file (.mdl / CSV)… | belum |
 | menu | `bm > Hapus block model` | Hapus block model | belum |
@@ -87,6 +86,7 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | node | `set` | Pengaturan tampilan | belum |
 | node | `set.v` | Tampilan & performa | belum |
 | panel | `View` | View | belum |
+| perintah | `SA.reopen` | ⇧ Import / ganti data | belum |
 | perintah | `setCam` | Tampak atas | belum |
 | perintah | `viewSection` | Kamera tegak lurus bidang sayatan | belum |
 | perintah | `stepPos` | ▼ Mundur | belum |

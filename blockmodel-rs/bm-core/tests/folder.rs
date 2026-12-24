@@ -131,6 +131,12 @@ fn kunci_basi_perangkat_sama_dan_ambil_alih() {
     let u = Uji::html("kunci");
     let (mut a, mut b) = (u.orang("Ani"), u.orang("Budi"));
     a.detak();
+    // batas 3 menit: 179 detik masih dianggap dipakai, lewat 180 detik dianggap ditinggalkan
+    u.maju(179_000);
+    assert_eq!(b.dipakai().unwrap().menit, 3);
+    u.maju(2_000);
+    assert!(b.dipakai().is_none());
+    a.detak();
     b.ambil_alih();
     assert_eq!(b.detak(), None);
     // Ani kembali: mengetahui kuncinya diambil, beralih hanya-baca
