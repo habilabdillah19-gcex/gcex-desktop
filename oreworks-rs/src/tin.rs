@@ -58,8 +58,8 @@ pub fn tin(s: &Permukaan, origin: [f64; 3]) -> Result<Tin> {
             return Ok(Tin { x, y, z, t: tri.clone(), z0, z1, dimask: false });
         }
     }
-    let pts: Vec<delaunator::Point> = (0..n).map(|i| delaunator::Point { x: x[i] - origin[0], y: y[i] - origin[1] }).collect();
-    let d = delaunator::triangulate(&pts);
+    let c: Vec<f64> = (0..n).flat_map(|i| [x[i] - origin[0], y[i] - origin[1]]).collect();
+    let d = crate::delaunay::triangulasi(&c);
     let (t, he) = (&d.triangles, &d.halfedges);
     let nt = t.len() / 3;
     // sisi terpanjang tiap segitiga (bidang XY)
@@ -73,10 +73,10 @@ pub fn tin(s: &Permukaan, origin: [f64; 3]) -> Result<Tin> {
         })
         .collect();
     // batas sisi otomatis 'tepi': kupas segitiga panjang dari tepi luar ke dalam
-    let kupas = s.max_e > 0.0 && (s.max_em.as_deref() == Some("tepi") || (s.max_em.is_none() && s.kt_auto == Some(2)));
+    let kupas = s.max_e > 0.0 && (s.max_em.as_deref() == Some("tepi") || (s.max_em.is_none() && s.kt.as_ref().is_some_and(|k| k["auto"].as_f64() == Some(2.0))));
     let mut rm = vec![false; nt];
     if kupas {
-        let mut q: Vec<usize> = (0..nt).filter(|&k| (0..3).any(|j| he[3 * k + j] == delaunator::EMPTY)).collect();
+        let mut q: Vec<usize> = (0..nt).filter(|&k| (0..3).any(|j| he[3 * k + j] == crate::delaunay::EMPTY)).collect();
         while let Some(k) = q.pop() {
             if rm[k] || me[k] <= s.max_e {
                 continue;
@@ -84,7 +84,7 @@ pub fn tin(s: &Permukaan, origin: [f64; 3]) -> Result<Tin> {
             rm[k] = true;
             for j in 0..3 {
                 let h = he[3 * k + j];
-                if h != delaunator::EMPTY && !rm[h / 3] {
+                if h != crate::delaunay::EMPTY && !rm[h / 3] {
                     q.push(h / 3);
                 }
             }

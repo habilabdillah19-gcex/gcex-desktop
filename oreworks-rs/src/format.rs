@@ -26,7 +26,8 @@ pub enum V {
     Num(f64),
     Str(String),
     Arr(Vec<V>),
-    Obj(BTreeMap<String, V>),
+    /// urutan kunci seperti di berkas (mis. urutan Hole_ID)
+    Obj(indexmap::IndexMap<String, V>),
     /// larik angka (dari Float64Array, Int32Array, dll.); NaN = kosong
     Angka(Vec<f64>),
 }
@@ -41,6 +42,26 @@ impl V {
             J::String(s) => V::Str(s.clone()),
             J::Array(a) => V::Arr(a.iter().map(V::dari_json).collect()),
             J::Object(o) => V::Obj(o.iter().map(|(k, v)| (k.clone(), V::dari_json(v))).collect()),
+        }
+    }
+    /// Ke JSON polos (urutan kunci objek seperti aslinya; `Angka` menjadi larik, NaN = null).
+    pub fn ke_json(&self) -> J {
+        // seperti JSON.stringify: bilangan bulat tanpa ".0"
+        let n = |x: f64| {
+            if x.fract() == 0.0 && x.abs() < 9.0e15 {
+                J::Number((x as i64).into())
+            } else {
+                serde_json::Number::from_f64(x).map(J::Number).unwrap_or(J::Null)
+            }
+        };
+        match self {
+            V::Null => J::Null,
+            V::Bool(b) => J::Bool(*b),
+            V::Num(x) => n(*x),
+            V::Str(s) => J::String(s.clone()),
+            V::Arr(a) => J::Array(a.iter().map(V::ke_json).collect()),
+            V::Obj(o) => J::Object(o.iter().map(|(k, v)| (k.clone(), v.ke_json())).collect()),
+            V::Angka(a) => J::Array(a.iter().map(|&x| n(x)).collect()),
         }
     }
     pub fn get(&self, k: &str) -> &V {
@@ -165,18 +186,18 @@ impl Dekoder {
     /// `{$t:[[kunci],[kunci,sub]...], c:[kolom...], m:[hilang...], p:[[k, 1|indeks]], n}`
     fn tabel(&self, o: &serde_json::Map<String, J>, kol: &[J]) -> Result<V> {
         let n = o["n"].as_u64().unwrap_or(0) as usize;
-        let mut out: Vec<BTreeMap<String, V>> = vec![BTreeMap::new(); n];
+        let mut out: Vec<indexmap::IndexMap<String, V>> = vec![indexmap::IndexMap::new(); n];
         if let Some(p) = o.get("p").and_then(|x| x.as_array()) {
             for e in p {
                 let k = e[0].as_str().unwrap_or_default().to_string();
                 if e[1].as_i64() == Some(1) {
                     out.iter_mut().for_each(|r| {
-                        r.insert(k.clone(), V::Obj(BTreeMap::new()));
+                        r.insert(k.clone(), V::Obj(indexmap::IndexMap::new()));
                     });
                 } else if let Some(ix) = e[1].as_array() {
                     for i in ix.iter().filter_map(|x| x.as_u64()) {
                         if let Some(r) = out.get_mut(i as usize) {
-                            r.insert(k.clone(), V::Obj(BTreeMap::new()));
+                            r.insert(k.clone(), V::Obj(indexmap::IndexMap::new()));
                         }
                     }
                 }
@@ -207,7 +228,7 @@ impl Dekoder {
                         r.insert(k.to_string(), x);
                     }
                     [k, s, ..] => {
-                        let e = r.entry(k.to_string()).or_insert_with(|| V::Obj(BTreeMap::new()));
+                        let e = r.entry(k.to_string()).or_insert_with(|| V::Obj(indexmap::IndexMap::new()));
                         if let V::Obj(m) = e {
                             m.insert(s.to_string(), x);
                         }
@@ -273,5 +294,60 @@ pub fn baca_owproj(path: &Path) -> Result<Mentah> {
         let j: J = serde_json::from_slice(&teks).with_context(|| format!("JSON bagian '{k}' rusak"))?;
         bagian.insert(k.clone(), d.dec(&j).with_context(|| format!("bagian '{k}'"))?);
     }
+    if let Some(ds) = bagian.get_mut("dataset") {
+        isi_tabel_bor(&db, ds)?;
+    }
     Ok(Mentah { info, bagian })
+}
+
+/// Tabel bor asli dataset (`raw.t.<jenis>.tb.rows`) yang disimpan HTML sebagai tabel SQL
+/// (`{$sql:"ds1_assay", nc, real, pj}`) → larik baris teks (`bacaBor`).
+fn isi_tabel_bor(db: &Connection, ds: &mut V) -> Result<()> {
+    let V::Arr(daftar) = ds else { return Ok(()) };
+    for d in daftar.iter_mut() {
+        let V::Obj(o) = d else { continue };
+        let Some(V::Obj(raw)) = o.get_mut("raw") else { continue };
+        let Some(V::Obj(t)) = raw.get_mut("t") else { continue };
+        for x in t.values_mut() {
+            let V::Obj(x) = x else { continue };
+            let Some(V::Obj(tb)) = x.get_mut("tb") else { continue };
+            let Some(V::Obj(m)) = tb.get("rows") else { continue };
+            let Some(nama) = m.get("$sql").and_then(V::as_str).map(str::to_string) else { continue };
+            let nc = m.get("nc").and_then(V::as_f64).unwrap_or(0.0) as usize;
+            let real: Vec<bool> = m.get("real").and_then(V::angka).unwrap_or_default().iter().map(|&v| v == 1.0).collect();
+            let pj: Option<Vec<usize>> = m.get("pj").and_then(V::angka).map(|a| a.iter().map(|&v| v as usize).collect());
+            let mut q = db.prepare(&format!("SELECT * FROM \"{}\"", nama.replace('"', "\"\"")))?;
+            let nk = q.column_count();
+            let mut rows = Vec::new();
+            let mut it = q.query([])?;
+            while let Some(r) = it.next()? {
+                let l = pj.as_ref().and_then(|p| p.get(rows.len()).copied()).unwrap_or(nc);
+                let mut o = Vec::with_capacity(l);
+                for j in 0..l {
+                    let v: rusqlite::types::Value = if j < nk { r.get(j)? } else { rusqlite::types::Value::Null };
+                    use rusqlite::types::Value as S;
+                    o.push(if real.get(j).copied().unwrap_or(false) {
+                        V::Str(match v {
+                            S::Null => String::new(),
+                            S::Integer(i) => i.to_string(),
+                            S::Real(f) => crate::bor::js_angka(f),
+                            S::Text(t) => t,
+                            S::Blob(_) => String::new(),
+                        })
+                    } else {
+                        match v {
+                            S::Null => V::Null,
+                            S::Integer(i) => V::Num(i as f64),
+                            S::Real(f) => V::Num(f),
+                            S::Text(t) => V::Str(t),
+                            S::Blob(_) => V::Null,
+                        }
+                    });
+                }
+                rows.push(V::Arr(o));
+            }
+            tb.insert("rows".into(), V::Arr(rows));
+        }
+    }
+    Ok(())
 }

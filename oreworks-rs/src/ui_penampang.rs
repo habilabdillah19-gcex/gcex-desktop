@@ -4,7 +4,7 @@ use crate::tema;
 use crate::{fmt_angka, App, Kunci};
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Stroke};
 use oreworks::penampang::{arah_nama, grid_nice, kumpul, Kumpulan, Mode, Sayatan, Tampil};
-use oreworks::warna::{col_r, AU_LO};
+use oreworks::warna::col_r;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
@@ -27,11 +27,15 @@ pub struct StatePenampang {
     pub siap: bool,
     /// titik kanvas tempat menu klik-kanan dibuka
     pub menu_di: Option<[f64; 2]>,
+    /// log geologi & label kadar
+    pub lg: crate::ui_log::StateLog,
+    /// transformasi kanvas bingkai lalu (rect, VE, pandang) — kursor demo menghitung posisi layar titik kanvas
+    pub xf: Option<(egui::Rect, f64, Pandang2d)>,
 }
 
 impl StatePenampang {
     pub fn baru(simpanan: Vec<Sayatan>) -> Self {
-        StatePenampang { q: Sayatan::default(), v: None, cache: None, label: true, di_3d: true, simpanan, siap: false, menu_di: None }
+        StatePenampang { q: Sayatan::default(), v: None, cache: None, label: true, di_3d: true, simpanan, siap: false, menu_di: None, lg: Default::default(), xf: None }
     }
 }
 
@@ -39,9 +43,9 @@ fn c32(c: [u8; 3]) -> Color32 {
     Color32::from_rgb(c[0], c[1], c[2])
 }
 
-fn warna_seg(au: f64, gc: bool) -> Color32 {
-    if au >= AU_LO {
-        let c = col_r(au, AU_LO, oreworks::warna::AU_HI);
+fn warna_seg(au: f64, gc: bool, (lo, hi): (f64, f64)) -> Color32 {
+    if au >= lo {
+        let c = col_r(au, lo, hi);
         Color32::from_rgb((c[0] * 255.0) as u8, (c[1] * 255.0) as u8, (c[2] * 255.0) as u8)
     } else if gc {
         Color32::from_rgb(0xb8, 0xb8, 0xb8)
@@ -78,6 +82,7 @@ impl App {
     fn sig_penampang(&self) -> u64 {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         format!("{:?}", self.pn.q).hash(&mut h);
+        self.ue_sig().hash(&mut h);
         let mut on: Vec<(String, bool)> = self.on.iter().map(|(k, v)| (format!("{k:?}"), *v)).collect();
         on.sort();
         on.hash(&mut h);
@@ -91,7 +96,8 @@ impl App {
         h.finish()
     }
 
-    fn kumpulan(&mut self) -> Option<Arc<Kumpulan>> {
+    pub(crate) fn kumpulan(&mut self) -> Option<Arc<Kumpulan>> {
+        let _ = self.ue_peta();
         let p = self.proj.clone()?;
         let sig = self.sig_penampang();
         if let Some((s, k)) = &self.pn.cache {
@@ -118,6 +124,7 @@ impl App {
                 .collect(),
             wireframe: (0..p.wireframe.len()).filter(|i| self.tampil(Kunci::Wireframe(*i))).collect(),
             struktur: (0..p.lap.struktur.len()).filter(|i| self.tampil(Kunci::Struktur(*i))).collect(),
+            ue: self.ue_tersimpan().map(|u| u.1),
         };
         let k = Arc::new(kumpul(&p, &self.pn.q, &tp));
         self.pn.cache = Some((sig, k.clone()));
@@ -131,7 +138,7 @@ impl App {
             ui.spacing_mut().item_spacing.x = 5.0;
             ui.spacing_mut().interact_size.y = 20.0;
             let lbl = |ui: &mut egui::Ui, t: &str| {
-                ui.label(RichText::new(t).size(12.0).color(tema::REDUP));
+                ui.label(RichText::new(t).size(12.0).color(tema::redup()));
             };
             let dv = |ui: &mut egui::Ui, v: &mut f64, kec: f64, satuan: &str| {
                 ui.add(egui::DragValue::new(v).speed(kec).max_decimals(1).suffix(satuan));
@@ -179,14 +186,14 @@ impl App {
                 self.pn.v = None;
             }
             ui.checkbox(&mut self.pn.label, RichText::new("ID lubang").size(12.0));
-            ui.label(RichText::new("(?)").size(12.0).color(tema::REDUP)).on_hover_text("Seret = geser · roda = zoom · klik ganda = pas · PgUp/PgDn = langkah\nKlik-kanan / Ctrl+klik di Peta level = pusat penampang; di penampang = RL level");
+            ui.label(RichText::new("(?)").size(12.0).color(tema::redup())).on_hover_text("Seret = geser · roda = zoom · klik ganda = pas · PgUp/PgDn = langkah\nKlik-kanan / Ctrl+klik di Peta level = pusat penampang; di penampang = RL level");
             ui.checkbox(&mut self.pn.di_3d, RichText::new("Bidang di 3D").size(12.0)).on_hover_text("Tampilkan bidang sayatan di tampilan 3D");
-            tema::pemisah_v(ui, tema::GARIS);
+            tema::pemisah_v(ui, tema::garis());
             let teks = if self.pn.q.nm.is_empty() { "Tersimpan…".to_string() } else { self.pn.q.nm.clone() };
             let mut pilih: Option<usize> = None;
             egui::ComboBox::from_id_salt("pn-simpan").width(90.0).selected_text(teks).show_ui(ui, |ui| {
                 if self.pn.simpanan.is_empty() {
-                    ui.label(RichText::new("belum ada penampang tersimpan").color(tema::REDUP));
+                    ui.label(RichText::new("belum ada penampang tersimpan").color(tema::redup()));
                 }
                 for (i, s) in self.pn.simpanan.iter().enumerate() {
                     let ket = if s.m == Mode::Vertikal { format!("{} · az {}°", s.nm, fmt_angka(s.azd, 1)) } else { format!("{} · RL {}", s.nm, fmt_angka(s.rl, 0)) };
@@ -228,29 +235,60 @@ impl App {
 
     /// Tab Penampang / Peta level (atau separuh kanan pada mode Belah)
     pub(crate) fn kanvas_penampang(&mut self, ui: &mut egui::Ui, rect: Rect) {
-        let (r_bar, rect) = rect.split_top_bottom_at_y(rect.top() + 30.0);
-        ui.painter().rect_filled(r_bar, 0.0, tema::PANEL);
-        ui.painter().line_segment([r_bar.left_bottom(), r_bar.right_bottom()], Stroke::new(1.0, tema::GARIS));
+        let sk = { let s = self.ue_skala(); (s.0, s.1) };
+        // Studio: bilah sayatan / log / pemodelan diganti bilah Studio
+        let studio = self.tab_vp == crate::TabVp::Studio;
+        let (r_bar, rect) = if studio { (Rect::NOTHING, rect) } else { rect.split_top_bottom_at_y(rect.top() + 30.0) };
+        ui.painter().rect_filled(r_bar, 0.0, tema::panel());
+        ui.painter().line_segment([r_bar.left_bottom(), r_bar.right_bottom()], Stroke::new(1.0, tema::garis()));
         if self.proj.is_none() {
             ui.painter().rect_filled(rect, 0.0, Color32::WHITE);
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Buka project untuk membuat penampang", egui::FontId::proportional(14.0), tema::REDUP);
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Buka project untuk membuat penampang", egui::FontId::proportional(14.0), tema::redup());
             return;
         }
         if !self.pn.siap {
             self.pn.siap = true;
             self.pusat_dari_tampilan();
         }
-        let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(r_bar.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
-        egui::ScrollArea::horizontal().id_salt("pn-bar").show(&mut bar, |ui| self.bilah_sayatan(ui));
+        if !studio {
+            let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(r_bar.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
+            egui::ScrollArea::horizontal().id_salt("pn-bar").show(&mut bar, |ui| self.bilah_sayatan(ui));
+        }
+        // bilah Log geologi (bila ada kolom geologi / assay pada dataset tampil)
+        let rect = if !studio && self.ada_log() {
+            let r_lg = Rect::from_min_size(rect.min, egui::vec2(rect.width(), 26.0));
+            ui.painter().rect_filled(r_lg, 0.0, Color32::from_rgb(0xf6, 0xf8, 0xfb));
+            ui.painter().line_segment([r_lg.left_bottom(), r_lg.right_bottom()], Stroke::new(1.0, tema::garis()));
+            let mut blg = ui.new_child(egui::UiBuilder::new().max_rect(r_lg.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
+            egui::ScrollArea::horizontal().id_salt("pn-lg").show(&mut blg, |ui| self.bilah_log(ui));
+            Rect::from_min_max(Pos2::new(rect.left(), r_lg.bottom()), rect.max)
+        } else {
+            rect
+        };
+        // bilah pemodelan string (`msbar`)
+        let rect = if studio {
+            rect
+        } else {
+            let r_ms = Rect::from_min_size(rect.min, egui::vec2(rect.width(), 28.0));
+            ui.painter().rect_filled(r_ms, 0.0, Color32::from_rgb(0xfb, 0xf5, 0xf8));
+            ui.painter().line_segment([r_ms.left_bottom(), r_ms.right_bottom()], Stroke::new(1.0, tema::garis()));
+            let mut bms = ui.new_child(egui::UiBuilder::new().max_rect(r_ms.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
+            egui::ScrollArea::horizontal().id_salt("pn-ms").show(&mut bms, |ui| self.ms_bilah(ui));
+            Rect::from_min_max(Pos2::new(rect.left(), r_ms.bottom()), rect.max)
+        };
 
         let resp = ui.interact(rect, ui.scope_id().with("pn2d"), egui::Sense::click_and_drag());
-        if resp.hovered() || resp.has_focus() {
+        if (resp.hovered() || resp.has_focus()) && self.ms.drw.is_some() && ui.input(|i| i.key_pressed(egui::Key::PageUp) || i.key_pressed(egui::Key::PageDown)) {
+            self.pesan = "Selesaikan atau batalkan string dulu (Enter / Esc).".into();
+        } else if resp.hovered() || resp.has_focus() {
             let (atas, bawah) = ui.input(|i| (i.key_pressed(egui::Key::PageUp), i.key_pressed(egui::Key::PageDown)));
             if atas {
                 self.pn.q.langkah(-1.0);
+                self.ms.arah = -1.0;
             }
             if bawah {
                 self.pn.q.langkah(1.0);
+                self.ms.arah = 1.0;
             }
         }
         let Some(g) = self.kumpulan() else { return };
@@ -276,32 +314,54 @@ impl App {
                 v
             }
         };
+        self.pn.xf = Some((rect, ve, v));
         let (ox, oy) = (rect.left() as f64, rect.top() as f64);
         let x_ = |x: f64| (ox + w / 2.0 + 20.0 + (x - v.cx) * v.s) as f32;
         let y_ = |y: f64| (oy + h / 2.0 - 12.0 - (y - v.cy) * v.s * ve) as f32;
         let pt = |p: [f64; 2]| Pos2::new(x_(p[0]), y_(p[1]));
         let inv = |pos: Pos2| [(pos.x as f64 - ox - w / 2.0 - 20.0) / v.s + v.cx, -(pos.y as f64 - oy - h / 2.0 + 12.0) / (v.s * ve) + v.cy];
 
+        // digit string pemodelan (mode D) memakai klik / seret verteks / klik kanan lebih dulu
+        // alat Studio Implisit (flag / hapus / digit / sunting string) lebih dulu
+        // Shift + klik di penampang vertikal = penampang Level di RL itu (0.29.1), selama tidak sedang
+        // menggambar string / mem-flag (Studio Implisit mode Flag / Digit)
+        let shift_lv = resp.clicked()
+            && q.m == Mode::Vertikal
+            && ui.input(|i| i.modifiers.shift && !i.modifiers.alt && !i.modifiers.command)
+            && !(self.im.buka && self.im.mode.is_some())
+            && self.ms.drw.is_none();
+        if shift_lv {
+            if let Some(pos) = resp.interact_pointer_pos() {
+                let z = inv(pos)[1];
+                self.pn.q.m = Mode::Level;
+                self.pn.q.rl = (z * 100.0).round() / 100.0;
+                self.pn.v = None;
+                self.pesan = format!("Penampang Level RL {} (Shift + klik).", fmt_angka(z, 1));
+            }
+        }
+        let im_pakai = shift_lv || self.im_interaksi(ui, &resp, &q, &g, &pt, &inv);
+        let ms_pakai = im_pakai || self.ms_interaksi(ui, &resp, &q, &g, &pt, &inv);
+        let dig = self.ms.dig;
         // interaksi: seret = geser, roda = zoom di kursor, klik ganda = pas
-        if resp.dragged() {
+        if resp.dragged() && !ms_pakai && self.ms.drag.is_none() {
             let d = resp.drag_delta();
             if let Some(vv) = &mut self.pn.v {
                 vv.cx -= d.x as f64 / vv.s;
                 vv.cy += d.y as f64 / (vv.s * ve);
             }
         }
-        if resp.double_clicked() {
+        if resp.double_clicked() && !dig {
             self.pn.v = None;
         }
         // Ctrl+klik atau menu klik-kanan: Peta level → pusat penampang; penampang → RL level
         let mut titik: Option<[f64; 2]> = None;
-        if resp.clicked() && ui.input(|i| i.modifiers.command) {
+        if resp.clicked() && !dig && ui.input(|i| i.modifiers.command) {
             titik = resp.interact_pointer_pos().map(inv);
         }
-        if resp.secondary_clicked() {
+        if resp.secondary_clicked() && !dig {
             self.pn.menu_di = resp.interact_pointer_pos().map(inv);
         }
-        resp.context_menu(|ui| {
+        if !dig { resp.context_menu(|ui| {
             let teks = if q.m == Mode::Level { "Jadikan pusat penampang di sini" } else { "Jadikan RL Peta level di sini" };
             if ui.button(teks).clicked() {
                 titik = self.pn.menu_di;
@@ -311,7 +371,7 @@ impl App {
                 self.pn.v = None;
                 ui.close();
             }
-        });
+        }); }
         if let Some(a) = titik {
             match q.m {
                 Mode::Level => {
@@ -383,7 +443,56 @@ impl App {
         }
         // lubang bor
         for (a, b, au, gc) in &g.segs {
-            p.line_segment([pt(*a), pt(*b)], Stroke::new(if *gc { 2.4 } else { 3.0 }, warna_seg(*au, *gc)));
+            p.line_segment([pt(*a), pt(*b)], Stroke::new(if *gc { 2.4 } else { 3.0 }, warna_seg(*au, *gc, sk)));
+        }
+        // komposit: interval ore (jingga tebal) / waste (abu tipis) digeser 8 px di samping jejak lubang (`KM.seksi`)
+        if let (true, Some(s), Some(pj)) = (self.km.show, self.km.aktif(), self.proj.clone()) {
+            let ds_on: Vec<bool> = (0..pj.dataset.len()).map(|i| self.tampil(Kunci::Dataset(i))).collect();
+            let akt: std::collections::HashMap<&str, &oreworks::model::Lubang> =
+                oreworks::ekspor::lubang_aktif(&pj, &|i| ds_on[i]).into_iter().map(|(h, _)| (h.id.as_str(), h)).collect();
+            let rows: std::collections::HashMap<&str, &Vec<oreworks::komposit::Baris>> = s.rows.iter().map(|r| (r.0.as_str(), &r.1)).collect();
+            let o = pj.origin;
+            let font = egui::FontId::proportional(10.0);
+            for id in &g.slab {
+                let (Some(rr), Some(h)) = (rows.get(id.as_str()), akt.get(id.as_str())) else { continue };
+                if h.p.len() < 2 {
+                    continue;
+                }
+                let cum = oreworks::ekspor::cum_p(&h.p);
+                let mx = cum[cum.len() - 1];
+                for r in rr.iter() {
+                    if r[0] >= mx {
+                        continue;
+                    }
+                    let mut dd = vec![r[0]];
+                    dd.extend(cum.iter().copied().filter(|c| *c > r[0] + 1e-6 && *c < r[1] - 1e-6));
+                    dd.push(r[1].min(mx));
+                    let ps: Vec<Pos2> = dd
+                        .iter()
+                        .map(|d| {
+                            let t = oreworks::komposit::titik(&h.p, &cum, *d);
+                            pt(q.proj(t[0] + o[0], t[1] + o[1], t[2] + o[2]))
+                        })
+                        .collect();
+                    let (a, b) = (ps[0], ps[ps.len() - 1]);
+                    let l = (b - a).length();
+                    if !(l > 0.5) {
+                        continue;
+                    }
+                    let mut nv = egui::vec2(-(b.y - a.y) / l, (b.x - a.x) / l);
+                    if nv.x < 0.0 {
+                        nv = -nv;
+                    }
+                    let ore = r[2] != 0.0;
+                    let warna = if ore { Color32::from_rgba_unmultiplied(0xe8, 0x59, 0x3c, 242) } else { Color32::from_rgba_unmultiplied(0x9a, 0xa3, 0xad, 178) };
+                    let geser: Vec<Pos2> = ps.iter().map(|p| *p + nv * 8.0).collect();
+                    p.add(egui::Shape::line(geser, Stroke::new(if ore { 5.0 } else { 2.0 }, warna)));
+                    if ore && self.km.lab && l > 26.0 {
+                        let t = format!("{} m · {}", oreworks::komposit::angka_id(r[1] - r[0], 1), oreworks::komposit::angka_id(r[3], 2));
+                        tema::teks_halo(&p, a + (b - a) / 2.0 + nv * 15.0, egui::Align2::CENTER_CENTER, &t, font.clone(), Color32::from_rgb(0x99, 0x3c, 0x1d));
+                    }
+                }
+            }
         }
         // garis pasangan: jejak penampang di Peta level, garis RL di penampang
         let oranye = Color32::from_rgb(0xef, 0x6c, 0x00);
@@ -402,8 +511,8 @@ impl App {
             }
         }
         // label lubang
+        let mut dipakai: Vec<Rect> = Vec::new();
         if self.pn.label {
-            let mut dipakai: Vec<Rect> = Vec::new();
             let font = egui::FontId::proportional(10.5);
             for (id, a) in &g.labs {
                 let pos = pt(*a) + egui::vec2(6.0, -4.0);
@@ -416,6 +525,11 @@ impl App {
                 tema::teks_halo(&p, pos, egui::Align2::LEFT_BOTTOM, id, font.clone(), Color32::from_rgb(0x1f, 0x2d, 0x6b));
             }
         }
+        // log geologi + label kadar (sesudah label lubang: tabrakan dicek terhadapnya)
+        let mut terpakai: Vec<(f32, f32, f32)> = dipakai.iter().map(|r| (r.left(), r.bottom(), r.width())).collect();
+        let hover_log = self.gambar_log(&p, rect, &g, &pt, v.s, &mut terpakai, resp.hover_pos());
+        self.ms_overlay(&p, &q, &g, &pt);
+        self.im_overlay(&p, &q, &g, &pt, resp.hover_pos());
         // arah pandang
         let biru = Color32::from_rgb(0x1f, 0x2d, 0x6b);
         let f11 = egui::FontId::proportional(11.5);
@@ -477,20 +591,24 @@ impl App {
             }
         }
         // kaki: ringkasan
-        let kaki = format!("{} · {} segmen bor · {} lubang dalam slab", q.judul(), g.segs.len(), g.labs.len());
-        let gk = p.layout_no_wrap(kaki, f10, tema::REDUP);
+        let kaki = hover_log.unwrap_or_else(|| format!("{} · {} segmen bor · {} lubang dalam slab", q.judul(), g.segs.len(), g.labs.len()));
+        let gk = p.layout_no_wrap(kaki, f10, tema::TINTA_REDUP);
         let rk = egui::Align2::LEFT_BOTTOM.anchor_size(rect.left_bottom() + egui::vec2(6.0, -18.0), gk.size()).expand(2.0);
         p.rect_filled(rk, 2.0, Color32::from_rgba_unmultiplied(255, 255, 255, 235));
-        p.galley(rk.min + egui::vec2(2.0, 2.0), gk, tema::REDUP);
-        p.rect_stroke(rect, 0.0, Stroke::new(1.0, tema::GARIS), egui::StrokeKind::Inside);
+        p.galley(rk.min + egui::vec2(2.0, 2.0), gk, tema::TINTA_REDUP);
+        p.rect_stroke(rect, 0.0, Stroke::new(1.0, tema::garis()), egui::StrokeKind::Inside);
     }
 
     /// bidang sayatan digambar di atas tampilan 3D (garis tepi + nama)
     pub(crate) fn bidang_di_3d(&self, p: &egui::Painter, rect: Rect, jangkau: f32) {
+        self.bidang_q_3d(p, rect, jangkau, &self.pn.q, Color32::from_rgb(0xef, 0x6c, 0x00), 28);
+    }
+
+    /// bidang sebuah sayatan di 3D (aktif = oranye; tersimpan = abu-biru, Slicing "semua penampang")
+    pub(crate) fn bidang_q_3d(&self, p: &egui::Painter, rect: Rect, jangkau: f32, q: &Sayatan, warna: Color32, isi: u8) {
         let Some(pr) = &self.proj else { return };
         let Some((a, b)) = self.batas_tampil() else { return };
         let o = pr.origin;
-        let q = &self.pn.q;
         let lokal = |e: f64, n: f64, z: f64| glam::Vec3::new((e - o[0]) as f32, (n - o[1]) as f32, (z - o[2]) as f32);
         let sudut: Vec<glam::Vec3> = match q.m {
             Mode::Vertikal => {
@@ -510,9 +628,8 @@ impl App {
         };
         let pts: Option<Vec<Pos2>> = sudut.iter().map(|v| ke_layar(*v)).collect();
         let Some(pts) = pts else { return };
-        let oranye = Color32::from_rgb(0xef, 0x6c, 0x00);
-        p.add(egui::Shape::convex_polygon(pts.clone(), Color32::from_rgba_unmultiplied(0xef, 0x6c, 0x00, 28), Stroke::new(1.6, oranye)));
+        p.add(egui::Shape::convex_polygon(pts.clone(), Color32::from_rgba_unmultiplied(warna.r(), warna.g(), warna.b(), isi), Stroke::new(1.6, warna)));
         let nm = if q.nm.is_empty() { q.judul() } else { format!("{} · {}", q.nm, q.judul()) };
-        tema::teks_halo(p, pts[3] + egui::vec2(4.0, -4.0), egui::Align2::LEFT_BOTTOM, &nm, egui::FontId::proportional(11.5), oranye);
+        tema::teks_halo(p, pts[3] + egui::vec2(4.0, -4.0), egui::Align2::LEFT_BOTTOM, &nm, egui::FontId::proportional(11.5), warna);
     }
 }

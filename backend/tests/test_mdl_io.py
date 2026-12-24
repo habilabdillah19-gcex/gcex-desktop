@@ -221,3 +221,41 @@ def test_cache_root_can_be_moved_and_old_cache_removed(cache_env, tmp_path):
     assert not r["custom"] and M.cache_root() == old
     with pytest.raises(ValueError):
         M.set_cache_root(str(f / "bukan_folder"))
+
+
+def test_bench_summary_blok_induk_dibagi_per_irisan(cache_env):
+    """Bug 15 Des 2026 (blok induk octree): blok 40 m masuk SATU bench 10 m menurut pusatnya sehingga volume
+    per bench menumpuk. Sekarang blok dibagi ke irisan setinggi sub-blok minimum (10 m, level 3) dan tiap irisan
+    masuk bench menurut pusatnya; total tetap sama, jumlah blok tetap per blok."""
+    import numpy as np
+    f = cache_env / "uji.mdl"
+    make_mdl(f, n=600, seed=3)
+    st = M.open_model(f)
+    for _ in range(200):
+        if st["state"] != "building":
+            break
+        __import__("time").sleep(0.05)
+        st = M.open_model(f)
+    c, m = M.open_cache(f)
+    lv = np.asarray(c.col("lv", "u1")[:], dtype=np.int64)
+    z = np.asarray(c.col("z", "<f8")[:])
+    sz = RT[2] * 2.0 ** -lv
+    vol = RT[0] * RT[1] * RT[2] * 2.0 ** (-3 * lv)
+    mn = RT[2] * 2.0 ** -int(lv.max())
+    harap, nh = {}, {}
+    for i in range(z.size):
+        nz = int(round(sz[i] / mn))
+        for q in range(nz):
+            zc = z[i] - sz[i] / 2 + (q + .5) * sz[i] / nz
+            k = int(np.ceil((zc - 0) / 10 - 1e-9) - 1)
+            harap[k] = harap.get(k, 0.0) + vol[i] / nz
+            if q == 0:
+                nh[k] = nh.get(k, 0) + 1
+    assert lv.min() < lv.max()                        # model memang berisi blok induk
+    r = M.bench_summary(f, 10, 0, ["au"])
+    got = {int(round(row["bot"] / 10)): row for row in r["rows"]}
+    assert set(got) == set(harap)
+    for k, v in harap.items():
+        assert got[k]["vol"] == pytest.approx(v, rel=1e-12)
+        assert got[k]["n"] == nh[k]
+    assert r["total"]["n"] == z.size and r["total"]["vol"] == pytest.approx(vol.sum(), rel=1e-12)

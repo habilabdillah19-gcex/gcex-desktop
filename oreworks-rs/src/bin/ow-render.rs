@@ -43,13 +43,13 @@ fn main() -> anyhow::Result<()> {
         tex.push((m, r.unggah_tekstur(&dev, &q, &g)));
     }
     let mut hl = Vec::new();
-    for s in pr.lap.struktur.iter().filter(|s| s.on || semua) { hl.push(sl::mesh_struktur(s, pr.origin)); }
-    for f in pr.lap.pemetaan.fitur.iter().filter(|f| f.on || semua) { hl.push(sl::mesh_fitur(&pr.lap.pemetaan, f, &drape, pr.origin)); }
+    for s in pr.lap.struktur.iter().filter(|s| s.on || semua) { hl.push(sl::mesh_struktur(s, pr.origin, true)); }
+    for f in pr.lap.pemetaan.fitur.iter().filter(|f| f.on || semua) { hl.push(sl::mesh_fitur(&pr.lap.pemetaan, f, &drape, pr.origin, &Default::default())); }
     let kode = pr.lap.pemetaan.kode_titik();
     for b in pr.lap.pemetaan.titik.iter().filter(|b| b.on || semua) { hl.push(sl::mesh_titik(b, &kode, pr.origin)); }
     for t in pr.lap.gis.iter().filter(|t| t.on || ada("--gis")) {
         let t1 = Instant::now();
-        let h = sl::mesh_gis(t, &drape, pr.origin);
+        let h = sl::mesh_gis(t, &drape, pr.origin, true);
         eprintln!("gis {}: {} · {:?}", t.nm, h.info, t1.elapsed());
         hl.push(h);
     }
@@ -60,7 +60,7 @@ fn main() -> anyhow::Result<()> {
     }
     for d in pr.dataset.iter().filter(|d| (d.on || ada("--semua")) && !d.pemetaan) {
         let on: Vec<bool> = pr.lap.kampanye.list.iter().map(|c| c.on).collect();
-        cpu.push(scene::mesh_dataset(d, Default::default(), &pr.lap.kampanye, &on, &|_| true).0);
+        cpu.push(scene::mesh_dataset(d, Default::default(), &pr.lap.kampanye, &on, &|_| true, &scene::SaringSegmen { ue: None, di_atas: None, kadar: None, kadar_nilai: None, pos: None }).tabung);
     }
     let (mut mn, mut mx) = (glam::Vec3::splat(f32::MAX), glam::Vec3::splat(f32::MIN));
     for m in cpu.iter().filter(|m| !m.kosong()) {

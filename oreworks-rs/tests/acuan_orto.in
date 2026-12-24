@@ -1,0 +1,10 @@
+// dihasilkan oleh app-ow/index.html 0.40.2 (orTiff, skrip paritas scratchpad acuan_orto.js) — jangan disunting tangan
+const ACUAN_TIFF: [(&str, u32, u32, [f64; 6], &str, &str, u64, u64); 7] = [
+    ("a_rgb.tif", 640, 400, [0.5, 0.0, 0.0, -0.5, 500000.25, 9100399.75], "640×400 px", "EPSG 32750", 161378485, 244653659),
+    ("b_tile.tif", 4096, 637, [0.54931640625, 0.0, 0.0, -0.5494505494505495, 500000.2746582031, 9100399.725274725], "4500×700 px", "EPSG 32750", 1652008942, 409396896),
+    ("c_gray.tif", 300, 300, [0.2, 0.01, 0.02, -0.2, 499000.1, 9101000.1], "300×300 px", "", 57335616, 41288676),
+    ("d_ovr.tif", 4096, 256, [0.5859375, 0.0, 0.0, -0.5859375, 500000.29296875, 9100399.70703125], "4800×300 px (overview 4100×256)", "EPSG 32750", 663915260, 748158773),
+    ("e_g16.tif", 220, 110, [0.5, 0.0, 0.0, -0.5, 500000.25, 9100399.75], "220×110 px", "koordinat geografis (derajat), bukan UTM — ekspor ulang ke sistem proyeksi data", 15426588, 483441670),
+    ("f_pal.tif", 100, 80, [0.5, 0.0, 0.0, -0.5, 500000.25, 9100399.75], "100×80 px", "", 5034254, 33335278),
+    ("g_nogeo.tif", 0, 0, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "", "GeoTIFF tanpa georeferensi. Sertakan file .tfw-nya, atau ekspor ulang dengan georeferensi.", 0, 0),
+];

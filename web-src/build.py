@@ -244,13 +244,13 @@ import shutil as _sh, subprocess as _sp
 # modul tambahan 0.14.0+ (dipasang di akhir lapisan UI, berurutan)
 EXTRA = ['skala.js', 'ukur.js', 'tutup.js', 'palet.js', 'bahasa_kamus.js', 'bahasa.js', 'delaunator.min.js', 'tinz.js', 'tinhr.js', 'glskip.js', 'kinerja.js', 'theme_ui.js', 'bm2dimg.js', 'digman.js', 'amedit.js', 'amups.js', 'sec_bm.js', 'am3d.js', 'ui19.js', 'flrev_bm.js', 'ortho2d_bm.js', 'period_bm.js', 'gcops_bm.js', 'rppit.js', 'rpsfrac.js', 'rpmetode.js', 'digqt.js', 'amroof.js', 'amnyata.js', 'amkunci.js', 'demox.js', 'demohalus.js', 'manifold.js', 'mfbool.js', 'svein_bm.js', 'svbool_bm.js', 'svrek_bm.js', 'topopit_bm.js', 'skin_bm.js', 'shell_bm.js', 'layx_bm.js', 'popout.js', 'strwarna_bm.js', 'bmrot.js', 'mode_kerja.js', 'am_aman.js', 'inner_z.js', 'rata_panel.js']
 if _sh.which('node'):
-    for _m in EXTRA + ['am2.js', 'sgfix.js', 'multiel.js', 'mdlsum.js', 'rpbm.js', 'prj.js', 'wm.js', 'ui_layer.js', 'fp2.js', 'mdlbig.js', 'guide.js', 'desk_text.js', 'bigline.js', 'ptree.js', 'ptree_bm.js', 'amfloor.js']:
+    for _m in EXTRA + ['am2.js', 'sgfix.js', 'multiel.js', 'rpsub.js', 'mdlsum.js', 'rpbm.js', 'prj.js', 'wm.js', 'ui_layer.js', 'fp2.js', 'mdlbig.js', 'guide.js', 'desk_text.js', 'bigline.js', 'ptree.js', 'ptree_bm.js', 'amfloor.js']:
         _r = _sp.run(['node', '--check', W + _m], capture_output=True, text=True)
         assert _r.returncode == 0, 'Galat sintaks di ' + _m + ':\n' + _r.stderr[:800]
     print('Cek sintaks modul: OK')
 
 # ---------- 8. Lapisan UI di akhir sumber viewer ----------
-ui = open(W + 'am2.js', encoding='utf-8').read() + '\n' + open(W + 'amfloor.js', encoding='utf-8').read() + '\n' + open(W + 'sgfix.js', encoding='utf-8').read() + '\n' + open(W + 'multiel.js', encoding='utf-8').read() + '\n' + open(W + 'mdlsum.js', encoding='utf-8').read() + '\n' + open(W + 'rpbm.js', encoding='utf-8').read() + '\n' + open(W + 'ui_layer.js', encoding='utf-8').read() + '\n' + open(W + 'ptree.js', encoding='utf-8').read() + '\n' + open(W + 'ptree_bm.js', encoding='utf-8').read()
+ui = open(W + 'am2.js', encoding='utf-8').read() + '\n' + open(W + 'amfloor.js', encoding='utf-8').read() + '\n' + open(W + 'sgfix.js', encoding='utf-8').read() + '\n' + open(W + 'multiel.js', encoding='utf-8').read() + '\n' + open(W + 'rpsub.js', encoding='utf-8').read() + '\n' + open(W + 'mdlsum.js', encoding='utf-8').read() + '\n' + open(W + 'rpbm.js', encoding='utf-8').read() + '\n' + open(W + 'ui_layer.js', encoding='utf-8').read() + '\n' + open(W + 'ptree.js', encoding='utf-8').read() + '\n' + open(W + 'ptree_bm.js', encoding='utf-8').read()
 ui += ''.join('\n' + open(W + _m, encoding='utf-8').read() for _m in EXTRA)
 # data latihan bawaan: modul shell (di luar sumber viewer, karena tombolnya ada di halaman import)
 _dl = open(W + 'demodata.js', encoding='utf-8').read()

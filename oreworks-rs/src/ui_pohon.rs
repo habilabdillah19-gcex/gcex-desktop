@@ -1,5 +1,6 @@
 //! Panel PROJECT: pohon objek dengan centang tiga-keadaan, ikon berwarna, jumlah di kanan (seperti versi HTML).
 
+use crate::ui_folder::ObjPohon;
 use crate::tema::{self, Ikon};
 use crate::{App, Kunci, Pilihan, Status};
 use eframe::egui::{self, Color32, Rect, RichText, Stroke};
@@ -42,28 +43,29 @@ fn rgb(c: [u8; 3]) -> Color32 {
 pub fn kepala_panel(ui: &mut egui::Ui, judul: &str) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 26.0), egui::Sense::hover());
     let p = ui.painter();
-    p.rect_filled(r, 0.0, tema::TOOLBAR);
-    p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::GARIS));
+    p.rect_filled(r, 0.0, tema::toolbar());
+    p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::garis()));
     for dx in [0.0, 0.6] {
-        p.text(egui::pos2(r.left() + 8.0 + dx, r.center().y), egui::Align2::LEFT_CENTER, judul, egui::FontId::proportional(12.0), tema::TEKS);
+        p.text(egui::pos2(r.left() + 8.0 + dx, r.center().y), egui::Align2::LEFT_CENTER, crate::bahasa::t(judul), egui::FontId::proportional(12.0), tema::teks());
     }
 }
 
 impl App {
     /// Satu baris pohon. Kembalikan (terbuka, centang baru bila kotak centang diklik).
     #[allow(clippy::too_many_arguments)]
-    fn baris(&mut self, ui: &mut egui::Ui, id: &str, dalam: usize, anak: bool, cek: Option<Cek>, ik: Ikon, nama: &str, ket: &str, pilih: Option<Pilihan>, redup: bool) -> (bool, Option<bool>) {
+    pub(crate) fn baris(&mut self, ui: &mut egui::Ui, id: &str, dalam: usize, anak: bool, cek: Option<Cek>, ik: Ikon, nama: &str, ket: &str, pilih: Option<Pilihan>, redup: bool) -> (bool, Option<bool>) {
         let paksa = !self.cari.is_empty();
         let bawaan = dalam == 0 || id.starts_with("fm-grup:");
         let terbuka = paksa || *self.buka.get(id).unwrap_or(&bawaan);
         let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 22.0), egui::Sense::click());
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TreeItem, true, nama));
         let x0 = r.left() + 6.0 + dalam as f32 * 14.0;
         let dipilih = pilih.is_some() && pilih == Some(self.pilih);
         let p = ui.painter().with_clip_rect(r);
         if dipilih {
-            p.rect_filled(r, 0.0, tema::AKSEN_MUDA);
+            p.rect_filled(r, 0.0, tema::aksen_muda());
         } else if resp.hovered() {
-            p.rect_filled(r, 0.0, Color32::from_rgb(0xea, 0xee, 0xf0));
+            p.rect_filled(r, 0.0, tema::belang());
         }
         let mut cek_baru = None;
         if anak {
@@ -77,9 +79,9 @@ impl App {
         if let Some(c) = cek {
             let rc = Rect::from_center_size(egui::pos2(x + 7.0, r.center().y), egui::vec2(13.0, 13.0));
             if c == Cek::Tidak {
-                p.rect(rc, 2.5, Color32::WHITE, Stroke::new(1.0, Color32::from_gray(120)), egui::StrokeKind::Inside);
+                p.rect(rc, 2.5, tema::kertas(), Stroke::new(1.0, Color32::from_gray(120)), egui::StrokeKind::Inside);
             } else {
-                p.rect_filled(rc, 2.5, tema::AKSEN);
+                p.rect_filled(rc, 2.5, tema::aksen());
                 let s = Stroke::new(1.8, Color32::WHITE);
                 if c == Cek::Ya {
                     p.line(vec![rc.center() + egui::vec2(-3.5, 0.0), rc.center() + egui::vec2(-1.0, 2.8), rc.center() + egui::vec2(3.8, -2.8)], s);
@@ -87,7 +89,9 @@ impl App {
                     p.line_segment([rc.center() + egui::vec2(-3.5, 0.0), rc.center() + egui::vec2(3.5, 0.0)], s);
                 }
             }
-            if ui.interact(rc.expand(3.0), ui.scope_id().with(("cek", id)), egui::Sense::click()).clicked() {
+            let rk = ui.interact(rc.expand(3.0), ui.scope_id().with(("cek", id)), egui::Sense::click());
+            rk.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, c == Cek::Ya, format!("Tampilkan {nama}")));
+            if rk.clicked() {
                 cek_baru = Some(c != Cek::Ya);
             }
             x += 19.0;
@@ -100,19 +104,19 @@ impl App {
             Ikon::Solid | Ikon::Struktur | Ikon::Pin => Color32::from_rgb(0xd9, 0x48, 0x3b),
             Ikon::Pemetaan => Color32::from_rgb(0x2b, 0x8a, 0x3e),
             Ikon::Dunia => Color32::from_rgb(0x1e, 0x6f, 0xb5),
-            _ => tema::REDUP,
+            _ => tema::redup(),
         };
         tema::gambar(&p, Rect::from_center_size(egui::pos2(x + 7.0, r.center().y), egui::vec2(13.0, 13.0)), ik, warna_ikon);
         x += 19.0;
-        let gk = p.layout_no_wrap(ket.to_string(), egui::FontId::proportional(12.0), tema::REDUP);
+        let gk = p.layout_no_wrap(crate::bahasa::t(ket), egui::FontId::proportional(12.0), tema::redup());
         let xk = r.right() - 8.0 - gk.size().x;
         if !ket.is_empty() {
-            p.galley(egui::pos2(xk, r.center().y - gk.size().y / 2.0), gk, tema::REDUP);
+            p.galley(egui::pos2(xk, r.center().y - gk.size().y / 2.0), gk, tema::redup());
         }
-        let mut job = egui::text::LayoutJob::simple_singleline(nama.to_string(), egui::FontId::proportional(12.5), if redup { tema::REDUP } else { tema::TEKS });
+        let mut job = egui::text::LayoutJob::simple_singleline(crate::bahasa::t(nama), egui::FontId::proportional(12.5), if redup { tema::redup() } else { tema::teks() });
         job.wrap = egui::text::TextWrapping { max_width: (xk - 6.0 - x).max(10.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
         let g = ui.fonts_mut(|f| f.layout_job(job));
-        p.galley(egui::pos2(x, r.center().y - g.size().y / 2.0), g, tema::TEKS);
+        p.galley(egui::pos2(x, r.center().y - g.size().y / 2.0), g, tema::teks());
         if resp.clicked() {
             if let Some(pl) = pilih {
                 self.pilih = pl;
@@ -124,10 +128,11 @@ impl App {
         if resp.double_clicked() && anak && pilih.is_some() {
             self.buka.insert(id.to_string(), !terbuka);
         }
+        self.pf_resp = Some(resp);
         (terbuka && anak, cek_baru)
     }
 
-    fn daun(&mut self, ui: &mut egui::Ui, k: Kunci, dalam: usize, ik: Ikon, nm: &str, ket: &str) {
+    pub(crate) fn daun(&mut self, ui: &mut egui::Ui, k: Kunci, dalam: usize, ik: Ikon, nm: &str, ket: &str) {
         let ket = match self.item.get(&k).map(|i| &i.status) {
             Some(Status::Proses) => "memuat…".to_string(),
             Some(Status::Gagal(_)) => "gagal".to_string(),
@@ -185,7 +190,7 @@ impl App {
     }
 
     pub(crate) fn pohon(&mut self, ui: &mut egui::Ui) {
-        kepala_panel(ui, "PROJECT");
+        kepala_panel(ui, &crate::bahasa::t("Project").to_uppercase());
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             ui.add_space(6.0);
@@ -195,7 +200,7 @@ impl App {
         let Some(p) = self.proj.clone() else {
             ui.add_space(8.0);
             ui.vertical_centered(|ui| {
-                ui.label(RichText::new("Belum ada project.").color(tema::REDUP));
+                ui.label(RichText::new("Belum ada project.").color(tema::redup()));
                 if ui.button("Buka project…").clicked() {
                     self.dialog_buka(ui.ctx());
                 }
@@ -208,9 +213,13 @@ impl App {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             // ---------------- Data bor
-            let (b, c) = self.baris(ui, "bor", 0, true, Some(Cek::b(self.lp("bor"))), Ikon::Bor, "Data bor", "", None, false);
+            let ket = self.pf_ket("bor");
+            let (b, c) = self.baris(ui, "bor", 0, true, Some(Cek::b(self.lp("bor"))), Ikon::Bor, "Data bor", &ket, None, false);
             if let Some(v) = c {
                 self.set_lapis("bor", v);
+            }
+            if let Some(r) = self.pf_resp.take() {
+                self.menu_grup(&r, "bor");
             }
             if b {
                 let ck = Cek::dari(self.kp_on.iter().copied());
@@ -238,42 +247,60 @@ impl App {
                         self.set_lapis(if k == "gc" { "gc" } else { "pdh" }, v);
                     }
                 }
-                for (i, d) in p.dataset.iter().enumerate() {
-                    if cocok(&d.nm) {
-                        self.daun(ui, Kunci::Dataset(i), 1, Ikon::Bor, &d.nm, &format!("{} lubang", fmt_ribu(d.lubang.len())));
-                    }
-                }
+                let objs: Vec<ObjPohon> = p.dataset.iter().enumerate().map(|(i, d)| ObjPohon { kunci: format!("ds:{}", d.nm), k: Some(Kunci::Dataset(i)), ms: None, nm: d.nm.clone(), ket: format!("{} lubang", fmt_ribu(d.lubang.len())), ik: Ikon::Bor }).collect();
+                self.grup_folder(ui, "bor", 1, &objs, &cocok);
             }
             // ---------------- Permukaan
-            let kk: Vec<Kunci> = (0..p.permukaan.len()).map(Kunci::Permukaan).collect();
-            let isi_sf = |i: usize| {
-                let s = &p.permukaan[i];
-                let pit = s.jenis == JenisPermukaan::Pit;
-                let c = if pit { Color32::from_rgb(0x5b, 0x8f, 0xd9) } else { Color32::from_rgb(0x9a, 0xa8, 0x5a) };
-                (s.nm.clone(), if pit { "desain pit" } else { "topografi" }.to_string(), Ikon::Permukaan(c))
-            };
-            self.grup_daftar(ui, "sf", "Permukaan", Ikon::Permukaan(Color32::from_rgb(0x6b, 0x8e, 0x3a)), &kk, &isi_sf, &cocok);
+            let objs: Vec<ObjPohon> = p
+                .permukaan
+                .iter()
+                .enumerate()
+                .map(|(i, s)| {
+                    let pit = s.jenis == JenisPermukaan::Pit;
+                    let c = if pit { Color32::from_rgb(0x5b, 0x8f, 0xd9) } else { Color32::from_rgb(0x9a, 0xa8, 0x5a) };
+                    ObjPohon { kunci: format!("sf:{}", s.nm), k: Some(Kunci::Permukaan(i)), ms: None, nm: s.nm.clone(), ket: if pit { "desain pit" } else { "topografi" }.into(), ik: Ikon::Permukaan(c) }
+                })
+                .collect();
+            self.grup_berfolder(ui, "sf", "sf", "Permukaan", Ikon::Permukaan(Color32::from_rgb(0x6b, 0x8e, 0x3a)), &objs, &cocok);
             // ---------------- Ortofoto
-            let (b, c) = self.baris(ui, "orto", 0, true, Some(Cek::b(self.lp("orto"))), Ikon::Gambar, "Ortofoto", "", None, false);
+            let ket = self.pf_ket("or");
+            let (b, c) = self.baris(ui, "orto", 0, true, Some(Cek::b(self.lp("orto"))), Ikon::Gambar, "Ortofoto", &ket, None, false);
             if let Some(v) = c {
                 self.set_lapis("orto", v);
             }
+            if let Some(r) = self.pf_resp.take() {
+                self.menu_grup(&r, "or");
+            }
             if b {
-                if l.orto.is_empty() {
+                if l.orto.iter().all(|o| o.dihapus) && self.pf.di_grup("or").is_empty() {
                     self.baris(ui, "orto-kosong", 1, false, None, Ikon::Titik, "kosong", "", None, true);
                 }
-                for (i, o) in l.orto.iter().enumerate() {
-                    if cocok(&o.nm) {
-                        self.daun(ui, Kunci::Orto(i), 1, Ikon::Gambar, &o.nm, "");
-                    }
-                }
+                let objs: Vec<ObjPohon> = l.orto.iter().enumerate().filter(|(_, o)| !o.dihapus).map(|(i, o)| ObjPohon { kunci: format!("or:{}", o.nm), k: Some(Kunci::Orto(i)), ms: None, nm: o.nm.clone(), ket: String::new(), ik: Ikon::Gambar }).collect();
+                self.grup_folder(ui, "or", 1, &objs, &cocok);
             }
             // ---------------- Wireframe
-            let kk: Vec<Kunci> = (0..p.wireframe.len()).map(Kunci::Wireframe).collect();
-            let isi_wf = |i: usize| (p.wireframe[i].nm.clone(), "impor".to_string(), Ikon::Wireframe);
-            if self.grup_daftar(ui, "wf", "Wireframe", Ikon::Wireframe, &kk, &isi_wf, &cocok) {
-                self.baris(ui, "solid", 1, false, None, Ikon::Solid, "Solid Studio", "", None, false);
-                self.baris(ui, "solid-k", 1, false, None, Ikon::Titik, "kosong — Studio Pemodelan (F9)", "", None, true);
+            let iw: Vec<usize> = (0..p.wireframe.len()).filter(|&i| !p.wireframe[i].dihapus).collect();
+            let objs: Vec<ObjPohon> = iw
+                .iter()
+                .map(|&i| {
+                    let w = &p.wireframe[i];
+                    ObjPohon { kunci: format!("wi:{}", w.nm), k: Some(Kunci::Wireframe(i)), ms: None, nm: w.nm.clone(), ket: if w.ms.is_some() { "solid" } else { "impor" }.into(), ik: Ikon::Wireframe }
+                })
+                .collect();
+            if self.grup_berfolder(ui, "wi", "wf", "Wireframe", Ikon::Wireframe, &objs, &cocok) {
+                let n = self.ms.data.l.len();
+                let ket = format!("{n}{}", if self.pf.act.contains_key("ms") { format!(" · {}", self.pf_ket("ms")) } else { String::new() });
+                let (bs, _) = self.baris(ui, "solid", 1, n > 0 || !self.pf.di_grup("ms").is_empty(), None, Ikon::Solid, "Solid Studio", &ket, None, false);
+                if let Some(r) = self.pf_resp.take() {
+                    self.menu_grup(&r, "ms");
+                }
+                if n == 0 {
+                    self.baris(ui, "solid-k", 1, false, None, Ikon::Titik, "kosong — menu Pemodelan", "", None, true);
+                }
+                if bs {
+                    let objs: Vec<ObjPohon> = self.ms.data.l.iter().map(|m| ObjPohon { kunci: format!("ms:{}", m.id), k: None, ms: Some((m.id, m.on)), nm: m.nm.clone(), ket: if m.par.is_some() { "cabang".to_string() } else { format!("{} string", m.s.len()) }, ik: Ikon::Solid }).collect();
+                    self.grup_folder(ui, "ms", 2, &objs, &cocok);
+                }
             }
             // ---------------- Struktur
             let cs = Cek::dari([self.lp("str2"), self.lp("stp")]);
@@ -283,18 +310,19 @@ impl App {
                 self.set_lapis("stp", v);
             }
             if b {
-                let (b2, c2) = self.baris(ui, "str2", 1, !l.struktur.is_empty(), Some(Cek::b(self.lp("str2"))), Ikon::Struktur, "Bidang struktur", &l.struktur.len().to_string(), None, false);
+                let ket = format!("{}{}", l.struktur.len(), if self.pf.act.contains_key("st:b") { format!(" · {}", self.pf_ket("st:b")) } else { String::new() });
+                let (b2, c2) = self.baris(ui, "str2", 1, !l.struktur.is_empty() || !self.pf.di_grup("st:b").is_empty(), Some(Cek::b(self.lp("str2"))), Ikon::Struktur, "Bidang struktur", &ket, None, false);
                 if let Some(v) = c2 {
                     self.set_lapis("str2", v);
                 }
-                if b2 {
-                    for (i, s) in l.struktur.iter().enumerate() {
-                        if cocok(&s.nm) {
-                            self.daun(ui, Kunci::Struktur(i), 2, Ikon::Kotak(rgb(s.col)), &s.nm, if s.usulan { "usulan" } else { "" });
-                        }
-                    }
+                if let Some(r) = self.pf_resp.take() {
+                    self.menu_grup(&r, "st:b");
                 }
-                let (_, c2) = self.baris(ui, "stp", 1, false, Some(Cek::b(self.lp("stp"))), Ikon::Pin, "Titik struktur", &l.n_titik_struktur.to_string(), None, false);
+                if b2 {
+                    let objs: Vec<ObjPohon> = l.struktur.iter().enumerate().map(|(i, s)| ObjPohon { kunci: crate::ui_folder::kunci_str(s), k: Some(Kunci::Struktur(i)), ms: None, nm: s.nm.clone(), ket: if s.usulan { "usulan" } else { "" }.into(), ik: Ikon::Kotak(rgb(s.col)) }).collect();
+                    self.grup_folder(ui, "st:b", 2, &objs, &cocok);
+                }
+                let (_, c2) = self.baris(ui, "stp", 1, false, Some(Cek::b(self.lp("stp"))), Ikon::Pin, "Titik struktur", &l.titik_struktur.len().to_string(), None, false);
                 if let Some(v) = c2 {
                     self.set_lapis("stp", v);
                 }
@@ -364,12 +392,14 @@ impl App {
                 }
             }
             // ---------------- Arsip GIS
-            let kk: Vec<Kunci> = (0..l.gis.len()).map(Kunci::Gis).collect();
-            let isi_gis = |i: usize| {
-                let t = &l.gis[i];
-                (t.nm.clone(), format!("{} objek", fmt_ribu(t.jumlah_objek())), Ikon::Globe(rgb(t.col)))
-            };
-            self.grup_daftar(ui, "gis", "Arsip GIS", Ikon::Dunia, &kk, &isi_gis, &cocok);
+            let objs: Vec<ObjPohon> = l.gis.iter().enumerate().map(|(i, t)| ObjPohon { kunci: format!("gis:{}", t.nm), k: Some(Kunci::Gis(i)), ms: None, nm: t.nm.clone(), ket: format!("{} objek", fmt_ribu(t.jumlah_objek())), ik: Ikon::Globe(rgb(t.col)) }).collect();
+            self.grup_berfolder(ui, "gis", "gis", "Arsip GIS", Ikon::Dunia, &objs, &cocok);
+            // ---------------- Gambar geofisika (penampang tegak)
+            if !l.geov.is_empty() {
+                let kk: Vec<Kunci> = (0..l.geov.len()).map(Kunci::GeoV).collect();
+                let isi_gv = |i: usize| (l.geov[i].nm.clone(), "penampang".to_string(), Ikon::Gambar);
+                self.grup_daftar(ui, "geov", "Gambar geofisika", Ikon::Gambar, &kk, &isi_gv, &cocok);
+            }
             ui.add_space(10.0);
         });
     }

@@ -12,8 +12,16 @@ const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const SAMPEL: u32 = 4;
 
 const SHADER: &str = r#"
-struct U { vp: mat4x4<f32>, eye: vec4<f32>, light: vec4<f32>, layar: vec4<f32> };
+struct U { vp: mat4x4<f32>, eye: vec4<f32>, light: vec4<f32>, layar: vec4<f32>, klip: array<vec4<f32>, 4>, nklip: vec4<f32> };
 @group(0) @binding(0) var<uniform> u: U;
+// Slicing "Potong 3D": buang fragmen di luar slab (dot(n, p) + d < 0 untuk salah satu bidang)
+fn potong(wp: vec3<f32>) -> bool {
+  let n = i32(u.nklip.x);
+  for (var i = 0; i < n; i = i + 1) {
+    if (dot(u.klip[i].xyz, wp) + u.klip[i].w < 0.0) { return true; }
+  }
+  return false;
+}
 struct VO { @builtin(position) pos: vec4<f32>, @location(0) wp: vec3<f32>, @location(1) col: vec4<f32> };
 @vertex fn vs(@location(0) p: vec3<f32>, @location(1) c: vec4<f32>) -> VO {
   var o: VO; o.pos = u.vp * vec4<f32>(p, 1.0); o.wp = p; o.col = c; return o;
@@ -26,9 +34,10 @@ fn terang(wp: vec3<f32>) -> f32 {
   return 0.42 + 0.45 * max(dot(n, normalize(u.light.xyz)), 0.0) + 0.22 * max(dot(n, v), 0.0);
 }
 @fragment fn fs_tri(i: VO) -> @location(0) vec4<f32> {
+  if (potong(i.wp)) { discard; }
   return vec4<f32>(min(i.col.rgb * terang(i.wp), vec3<f32>(1.0)), i.col.a);
 }
-@fragment fn fs_garis(i: VO) -> @location(0) vec4<f32> { return i.col; }
+@fragment fn fs_garis(i: VO) -> @location(0) vec4<f32> { if (potong(i.wp)) { discard; } return i.col; }
 
 // ---- tekstur (ortofoto)
 @group(1) @binding(0) var tx: texture_2d<f32>;
@@ -39,24 +48,25 @@ struct VT { @builtin(position) pos: vec4<f32>, @location(0) wp: vec3<f32>, @loca
 }
 @fragment fn fs_tex(i: VT) -> @location(0) vec4<f32> {
   let c = textureSample(tx, sm, i.uv);
+  if (c.a * i.op < 0.02 || potong(i.wp)) { discard; }
   let d = terang(i.wp);
   let k = select(1.0, d, i.sh > 0.5);
   return vec4<f32>(min(c.rgb * k, vec3<f32>(1.0)), c.a * i.op);
 }
 
 // ---- titik layar (billboard), ukuran dalam piksel logis
-struct VP { @builtin(position) pos: vec4<f32>, @location(0) q: vec2<f32>, @location(1) col: vec4<f32>, @location(2) gaya: f32 };
+struct VP { @builtin(position) pos: vec4<f32>, @location(0) q: vec2<f32>, @location(1) col: vec4<f32>, @location(2) gaya: f32, @location(3) wp: vec3<f32> };
 @vertex fn vs_titik(@builtin(vertex_index) vi: u32, @location(0) p: vec3<f32>, @location(1) c: vec4<f32>, @location(2) uk: f32, @location(3) gaya: f32) -> VP {
   var sudut = array<vec2<f32>, 6>(vec2(-1.0,-1.0), vec2(1.0,-1.0), vec2(1.0,1.0), vec2(-1.0,-1.0), vec2(1.0,1.0), vec2(-1.0,1.0));
   let q = sudut[vi];
   var o: VP;
   var cp = u.vp * vec4<f32>(p, 1.0);
   cp = vec4<f32>(cp.xy + q * uk * 0.5 * u.layar.z * 2.0 / u.layar.xy * cp.w, cp.z, cp.w);
-  o.pos = cp; o.q = q; o.col = c; o.gaya = gaya; return o;
+  o.pos = cp; o.q = q; o.col = c; o.gaya = gaya; o.wp = p; return o;
 }
 @fragment fn fs_titik(i: VP) -> @location(0) vec4<f32> {
   let r = length(i.q);
-  if (r > 1.0) { discard; }
+  if (r > 1.0 || potong(i.wp)) { discard; }
   if (i.gaya > 0.5 && r > 0.74) { return vec4<f32>(0.13, 0.13, 0.13, i.col.a); }
   return i.col;
 }
@@ -69,6 +79,8 @@ struct Uniform {
     eye: [f32; 4],
     light: [f32; 4],
     layar: [f32; 4],
+    klip: [[f32; 4]; 4],
+    nklip: [f32; 4],
 }
 
 #[repr(C)]
@@ -131,6 +143,8 @@ pub struct Renderer {
     /// piksel per titik logis (untuk ukuran titik)
     pub ppp: f32,
     pub maks_tekstur: u32,
+    /// bidang potong (n.x, n.y, n.z, d) di koordinat lokal: fragmen dengan n·p + d < 0 dibuang (maks. 4)
+    pub klip: Vec<[f32; 4]>,
 }
 
 impl Renderer {
@@ -244,6 +258,7 @@ impl Renderer {
             latar: [0.865, 0.88, 0.895, 1.0],
             ppp: 1.0,
             maks_tekstur,
+            klip: Vec::new(),
         }
     }
 
@@ -355,6 +370,14 @@ impl Renderer {
             eye: [mata.x, mata.y, mata.z, 1.0],
             light: [cahaya.x, cahaya.y, cahaya.z, 0.0],
             layar: [w as f32, h as f32, self.ppp, 0.0],
+            klip: {
+                let mut k = [[0.0f32; 4]; 4];
+                for (i, b) in self.klip.iter().take(4).enumerate() {
+                    k[i] = *b;
+                }
+                k
+            },
+            nklip: [self.klip.len().min(4) as f32, 0.0, 0.0, 0.0],
         };
         queue.write_buffer(&self.ubuf, 0, bytemuck::bytes_of(&u));
         let mut enc = device.create_command_encoder(&Default::default());

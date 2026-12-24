@@ -73,6 +73,13 @@ pub struct Ortofoto {
     pub src: String,
     /// indeks di larik `orto` berkas (item tanpa world file dilewati saat dibaca)
     pub asal: usize,
+    /// kualitas GeoTIFF: "seimbang" / "tajam" (`mode`)
+    pub mode: Option<String>,
+    /// ukuran GeoTIFF asli (`gtW`, `gtH`)
+    pub gt: Option<(u32, u32)>,
+    pub alpha: bool,
+    /// dihapus di sesi ini (belum disimpan): tidak tampil, dibuang dari berkas saat disimpan
+    pub dihapus: bool,
 }
 
 impl Ortofoto {
@@ -93,6 +100,13 @@ impl Ortofoto {
             shade: o.get("shade").as_bool().unwrap_or(true),
             src: o.get("src").as_str().unwrap_or("").into(),
             asal,
+            mode: o.get("mode").as_str().map(String::from),
+            gt: match (o.get("gtW").as_f64(), o.get("gtH").as_f64()) {
+                (Some(w), Some(h)) => Some((w as u32, h as u32)),
+                _ => None,
+            },
+            alpha: o.get("alpha").as_bool().unwrap_or(false),
+            dihapus: false,
         })
     }
     /// (E, N) -> (kolom, baris) piksel (`orInv`)
@@ -116,8 +130,9 @@ impl Ortofoto {
 }
 
 // ------------------------------------------------------------------ struktur
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Struktur {
+    pub id: u64,
     pub nm: String,
     pub on: bool,
     pub col: [u8; 3],
@@ -131,29 +146,82 @@ pub struct Struktur {
     pub l: f64,
     pub h: f64,
     pub mesh: Option<(Vec<f64>, Vec<u32>)>,
+    /// sumber (`pemetaan`, `deck`, `usul_*`, `manual`, `impor`)
+    pub src: String,
+    /// kategori tersimpan (`kat`); kosong = menurut sumber (`stKat`)
+    pub kat: Option<String>,
+    pub note: String,
+    pub ev: String,
+    /// objek JSON asli (kunci lain dipertahankan saat disimpan)
+    pub j: serde_json::Map<String, serde_json::Value>,
 }
 
 impl Struktur {
-    fn dari(s: &V) -> Struktur {
-        let mesh = match (s.get("mesh").get("v").angka(), s.get("mesh").get("t").angka()) {
-            (Some(v), Some(t)) if !v.is_empty() => Some((v, t.iter().map(|&x| x as u32).collect())),
+    pub fn dari(s: &V) -> Struktur {
+        Struktur::dari_json(&s.ke_json())
+    }
+    pub fn dari_json(j: &serde_json::Value) -> Struktur {
+        let o = j.as_object().cloned().unwrap_or_default();
+        let g = |k: &str| o.get(k);
+        let f = |k: &str| crate::plan::angka(g(k));
+        let ts = |k: &str| g(k).map(crate::plan::teks).unwrap_or_default();
+        let mesh = match (g("mesh").and_then(|m| m.get("v")).and_then(|v| v.as_array()), g("mesh").and_then(|m| m.get("t")).and_then(|v| v.as_array())) {
+            (Some(v), Some(t)) if !v.is_empty() => Some((v.iter().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect(), t.iter().map(|x| x.as_f64().unwrap_or(0.0) as u32).collect())),
             _ => None,
         };
         Struktur {
-            nm: s.get("nm").as_str().unwrap_or("struktur").into(),
-            on: s.get("on").as_bool().unwrap_or(true),
-            col: hx(s.get("col").as_str().unwrap_or("#ad1457")),
-            usulan: s.get("st").as_str() == Some("usulan"),
-            warn: s.get("warn").as_bool().unwrap_or(false),
-            e: angka(s.get("E")),
-            n: angka(s.get("N")),
-            z: angka(s.get("Z")),
-            strike: angka(s.get("strike")),
-            dip: angka(s.get("dip")),
-            l: angka(s.get("L")),
-            h: angka(s.get("H")),
+            id: g("id").and_then(|v| v.as_f64()).unwrap_or(0.0).max(0.0) as u64,
+            nm: g("nm").and_then(|v| v.as_str()).unwrap_or("struktur").into(),
+            on: g("on").and_then(|v| v.as_bool()).unwrap_or(true),
+            col: hx(g("col").and_then(|v| v.as_str()).unwrap_or("#ad1457")),
+            usulan: g("st").and_then(|v| v.as_str()) == Some("usulan"),
+            warn: g("warn").and_then(|v| v.as_bool()).unwrap_or(false),
+            e: f("E"),
+            n: f("N"),
+            z: f("Z"),
+            strike: f("strike"),
+            dip: f("dip"),
+            l: f("L"),
+            h: f("H"),
             mesh,
+            src: ts("src"),
+            kat: g("kat").and_then(|v| v.as_str()).filter(|s| !s.is_empty()).map(String::from),
+            note: ts("note"),
+            ev: ts("ev"),
+            j: o,
         }
+    }
+    /// kategori efektif (`stKat`)
+    pub fn kat_ef(&self) -> &str {
+        match &self.kat {
+            Some(k) => k,
+            None if self.src == "usul_par" => "vein",
+            None => "geologi",
+        }
+    }
+    /// objek JSON untuk disimpan (`struktur.list[i]`)
+    pub fn json(&self) -> serde_json::Value {
+        use crate::plan::jn;
+        let mut m = self.j.clone();
+        let mut set = |k: &str, v: serde_json::Value| {
+            m.insert(k.into(), v);
+        };
+        set("id", self.id.into());
+        set("on", self.on.into());
+        set("col", format!("#{:02x}{:02x}{:02x}", self.col[0], self.col[1], self.col[2]).into());
+        if self.usulan || self.j.contains_key("st") {
+            set("st", (if self.usulan { "usulan" } else { "diterima" }).into());
+        }
+        set("note", self.note.clone().into());
+        set("warn", self.warn.into());
+        for (k, v) in [("E", self.e), ("N", self.n), ("Z", self.z), ("strike", self.strike), ("dip", self.dip), ("L", self.l), ("H", self.h)] {
+            set(k, jn(v));
+        }
+        set("nm", self.nm.clone().into());
+        if let Some(k) = &self.kat {
+            set("kat", k.clone().into());
+        }
+        serde_json::Value::Object(m)
     }
     /// arah strike (u), dip (d) (`stDirs`)
     pub fn arah(&self) -> ([f64; 3], [f64; 3]) {
@@ -232,7 +300,7 @@ impl Fitur {
     pub fn geom(&self) -> &'static str {
         fmk(&self.k).1
     }
-    fn grup(&self) -> String {
+    pub fn grup(&self) -> String {
         if self.k == "pol" {
             let t = self.attr_s("tipe");
             let k = self.attr_s("kode");
@@ -266,6 +334,8 @@ pub struct Pemetaan {
     pub unsur: Vec<String>,
     /// warna / opasitas per kode poligon
     pub pc: HashMap<String, (Option<[u8; 3]>, f64)>,
+    /// bagian `pemetaan` apa adanya (`fmSave`); disunting lalu dibaca ulang
+    pub mentah: serde_json::Value,
 }
 
 impl Pemetaan {
@@ -283,7 +353,7 @@ impl Pemetaan {
                 pts: titik_list(f.get("pts")),
                 hol: f.get("hol").items().iter().map(titik_list).collect(),
                 a: match f.get("a") {
-                    V::Obj(m) => m.clone(),
+                    V::Obj(m) => m.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
                     _ => BTreeMap::new(),
                 },
                 iv: f
@@ -330,7 +400,7 @@ impl Pemetaan {
             V::Obj(m) => m.iter().map(|(k, v)| (k.clone(), (v.get("c").as_str().and_then(hex_rgb), angka(v.get("o"))))).collect(),
             _ => HashMap::new(),
         };
-        Pemetaan { fitur, titik, unsur: p.get("els").items().iter().map(teks).collect(), pc }
+        Pemetaan { fitur, titik, unsur: p.get("els").items().iter().map(teks).collect(), pc, mentah: p.ke_json() }
     }
 
     /// kunci unsur kadar untuk 3D (`fmAuKey`)
@@ -417,6 +487,8 @@ pub struct Geom {
     /// "pt", "ln", "pg", "tx"
     pub t: String,
     pub c: Vec<Vec<[f64; 2]>>,
+    /// objek teks MapInfo: isi & warna
+    pub tx: Option<(String, [u8; 3])>,
 }
 
 #[derive(Debug, Clone)]
@@ -434,6 +506,11 @@ pub struct TabelGis {
     pub lk: String,
     pub sz: f32,
     pub isi: bool,
+    /// tampilkan teks MapInfo
+    pub tk: bool,
+    pub sumber: String,
+    /// zona UTM dari .MAP (bila ada)
+    pub utm: String,
     pub kolom: Vec<String>,
     pub baris: Vec<Vec<V>>,
     pub geom: Vec<Option<Geom>>,
@@ -456,7 +533,7 @@ fn presisi2(v: f64) -> f64 {
 }
 
 impl TabelGis {
-    fn dari(t: &V, origin_z: f64) -> TabelGis {
+    pub fn dari(t: &V, origin_z: f64, wor: &[crate::gis::Wor]) -> TabelGis {
         let kolom: Vec<String> = t.get("kolom").items().iter().map(|k| k.get("nm").as_str().unwrap_or("").to_string()).collect();
         let baris: Vec<Vec<V>> = t.get("bb").items().iter().map(|r| r.items().to_vec()).collect();
         let geom = t
@@ -471,7 +548,9 @@ impl TabelGis {
                     .iter()
                     .map(|r| r.items().iter().filter_map(|q| q.angka().filter(|a| a.len() >= 2).map(|a| [a[0], a[1]])).collect())
                     .collect();
-                Some(Geom { t: tt.into(), c })
+                let tx = g.get("tx");
+                let tx = tx.get("s").as_str().map(|s| (s.to_string(), hx(tx.get("col").as_str().unwrap_or("#111111"))));
+                Some(Geom { t: tt.into(), c, tx })
             })
             .collect();
         let kz = kolom.iter().position(|c| matches!(c.to_lowercase().as_str(), "elev" | "elevation" | "rl" | "z" | "elev_m" | "height"));
@@ -485,6 +564,9 @@ impl TabelGis {
             lk: t.get("lk").as_str().unwrap_or("").into(),
             sz: t.get("sz").as_f64().unwrap_or(6.0) as f32,
             isi: t.get("isi").as_bool().unwrap_or(true),
+            tk: t.get("tk").as_bool().unwrap_or(true),
+            sumber: t.get("sumber").as_str().unwrap_or("").into(),
+            utm: t.get("proj").get("utm").as_str().unwrap_or("").into(),
             kolom,
             baris,
             geom,
@@ -492,8 +574,24 @@ impl TabelGis {
             z0: if zs.is_empty() { origin_z } else { zs[zs.len() / 2] },
             kelas: None,
         };
-        tb.kelas = tb.hitung_kelas();
+        tb.kelas = tb.hitung_kelas(wor);
         tb
+    }
+
+    /// sidik tampilan (cache mesh)
+    pub fn tanda(&self) -> String {
+        format!("{}|{:?}|{}|{}|{}|{}|{}|{}", self.nm, self.col, self.ck, self.lk, self.sz, self.isi, self.tk, self.geom.len())
+    }
+
+    /// jumlah objek per jenis (`tipe`)
+    pub fn tipe(&self) -> [usize; 4] {
+        let mut c = [0; 4];
+        for g in self.geom.iter().flatten() {
+            if let Some(i) = ["pt", "ln", "pg", "tx"].iter().position(|t| *t == g.t) {
+                c[i] += 1;
+            }
+        }
+        c
     }
 
     pub fn nilai(&self, i: usize, kol: &str) -> Option<&V> {
@@ -501,8 +599,8 @@ impl TabelGis {
         self.baris.get(i)?.get(k)
     }
 
-    /// kelas warna (`kelas()` tanpa WOR)
-    fn hitung_kelas(&self) -> Option<Kelas> {
+    /// kelas warna (`kelas()`; kelas angka dari tema .WOR bila nama kolomnya sama)
+    fn hitung_kelas(&self, wor: &[crate::gis::Wor]) -> Option<Kelas> {
         if self.ck.is_empty() {
             return None;
         }
@@ -511,6 +609,9 @@ impl TabelGis {
         let nn: Vec<f64> = vals.iter().map(|v| angka(v)).filter(|x| x.is_finite()).collect();
         let tak_kosong = vals.iter().filter(|v| !teks(v).trim().is_empty()).count();
         if nn.len() as f64 >= (3.0f64).max(tak_kosong as f64 * 0.8) {
+            if let Some(w) = wor.iter().find(|q| q.kolom.to_lowercase() == self.ck.to_lowercase()) {
+                return Some(Kelas::Angka(w.kelas.iter().map(|q| (q.0, q.1, hx(&q.2))).collect()));
+            }
             let mut s: Vec<f64> = nn.iter().copied().filter(|v| *v > 0.0).collect();
             s.sort_by(f64::total_cmp);
             let q = |p: f64| if s.is_empty() { 0.0 } else { s[((p * (s.len() - 1) as f64).floor() as usize).min(s.len() - 1)] };
@@ -579,7 +680,7 @@ pub struct FilterKp {
     pub ore: Option<bool>,
     pub cut: Option<f64>,
     pub len: Option<f64>,
-    /// filter bench belum didukung (dianggap lolos)
+    /// bench (`rngs`, mis. "295; 300-310")
     pub bench: String,
 }
 
@@ -593,9 +694,37 @@ pub struct Kampanye {
     pub par: Vec<String>,
     pub f: Option<FilterKp>,
     pub ids: Option<HashSet<String>>,
+    /// objek JSON asli di berkas (kunci lain: `mrg`, `f` mentah, urutan `ids`) — dipertahankan saat disimpan
+    pub mentah: Option<serde_json::Value>,
 }
 
 impl Kampanye {
+    /// kampanye dasar baru (`baru`)
+    pub fn dasar_baru(id: String, nm: String, jenis: String, col: [u8; 3]) -> Kampanye {
+        Kampanye { id, nm, jenis, col, on: true, par: vec![], f: None, ids: None, mentah: None }
+    }
+
+    /// objek `kampanye.list[i]` HTML
+    pub fn json(&self, on: bool) -> serde_json::Value {
+        let mut o = match &self.mentah {
+            Some(serde_json::Value::Object(m)) => m.clone(),
+            _ => serde_json::Map::new(),
+        };
+        o.insert("id".into(), self.id.clone().into());
+        o.insert("nm".into(), self.nm.clone().into());
+        o.insert("jenis".into(), self.jenis.clone().into());
+        o.insert("col".into(), format!("#{:02x}{:02x}{:02x}", self.col[0], self.col[1], self.col[2]).into());
+        o.insert("on".into(), on.into());
+        if self.par.is_empty() {
+            for k in ["par", "f", "mrg"] {
+                o.remove(k);
+            }
+        }
+        if self.ids.is_none() {
+            o.remove("ids");
+        }
+        serde_json::Value::Object(o)
+    }
     pub fn turunan(&self) -> bool {
         !self.par.is_empty() || self.ids.is_some()
     }
@@ -614,6 +743,17 @@ pub struct SetKampanye {
     pub cw_len: f64,
     pub cw_st_avg: bool,
     pub cw_kls: Vec<f64>,
+    /// objek `cw` asli (string seperti diketik di HTML: cut, len, kls, kol, ...)
+    pub cw_json: serde_json::Value,
+    /// kolom collar untuk mode warna "kol" (`KP.cw.kol`)
+    pub cw_kol: String,
+    /// nilai unik kolom itu di semua lubang, urut alami (`kolNilai`; diisi aplikasi lewat `kol_nilai`)
+    pub kol_nilai: Vec<String>,
+}
+
+/// `CW0()` HTML
+pub fn cw_bawaan() -> serde_json::Value {
+    serde_json::json!({"m": "kp", "cut": "", "len": 1, "st": "max", "kls": "", "kol": ""})
 }
 
 fn opsi_angka(v: &V) -> Option<f64> {
@@ -625,8 +765,8 @@ impl SetKampanye {
     pub fn dari(k: &V) -> SetKampanye {
         let bawaan = || {
             vec![
-                Kampanye { id: "gc".into(), nm: "GC".into(), jenis: "GC".into(), col: hx("#1565c0"), on: true, par: vec![], f: None, ids: None },
-                Kampanye { id: "eks".into(), nm: "Eksplorasi".into(), jenis: "EKS".into(), col: hx("#222222"), on: true, par: vec![], f: None, ids: None },
+                Kampanye::dasar_baru("gc".into(), "GC".into(), "GC".into(), hx("#1565c0")),
+                Kampanye::dasar_baru("eks".into(), "Eksplorasi".into(), "EKS".into(), hx("#222222")),
             ]
         };
         let list: Vec<Kampanye> = k
@@ -653,28 +793,122 @@ impl SetKampanye {
                     }
                 }),
                 ids: (!c.get("ids").is_null()).then(|| c.get("ids").items().iter().map(teks).collect()),
+                mentah: Some(c.ke_json()),
             })
             .collect();
-        let cw = k.get("cw");
-        let kls = {
-            let mut b: Vec<f64> = teks(cw.get("kls")).split([';', ' ']).map(|s| s.replace(',', ".").parse::<f64>().unwrap_or(f64::NAN)).filter(|x| x.is_finite()).collect();
-            b.sort_by(f64::total_cmp);
-            b.truncate(6);
-            b
-        };
-        SetKampanye {
-            list: if list.is_empty() { bawaan() } else { list },
+        let mut cw_json = cw_bawaan();
+        if let (Some(o), serde_json::Value::Object(m)) = (cw_json.as_object_mut(), k.get("cw").ke_json()) {
+            o.extend(m);
+        }
+        let mut list = if list.is_empty() { bawaan() } else { list };
+        // `prjOpen`: kampanye bawaan yang hilang disisipkan di depan
+        for b in bawaan().into_iter().rev() {
+            if !list.iter().any(|c| c.id == b.id) {
+                list.insert(0, b);
+            }
+        }
+        let mut s = SetKampanye {
+            list,
             atur: k.get("atur").items().iter().map(|a| (teks(a.get("aw")), teks(a.get("kp")))).collect(),
             n: k.get("n").as_f64().filter(|x| *x != 0.0 && x.is_finite()).map(|x| x as u64).unwrap_or(1),
-            cw_m: cw.get("m").as_str().unwrap_or("kp").into(),
-            cw_cut: opsi_angka(cw.get("cut")).unwrap_or(0.5),
-            cw_len: opsi_angka(cw.get("len")).filter(|x| *x > 0.0).unwrap_or(0.0),
-            cw_st_avg: cw.get("st").as_str() == Some("avg"),
-            cw_kls: kls,
+            cw_m: String::new(),
+            cw_cut: 0.5,
+            cw_len: 0.0,
+            cw_st_avg: false,
+            cw_kls: Vec::new(),
+            cw_json,
+            cw_kol: String::new(),
+            kol_nilai: Vec::new(),
+        };
+        s.urai_cw();
+        s
+    }
+
+    /// Baca ulang parameter warna collar dari `cw_json` (dipanggil sesudah `cw_json` disunting).
+    pub fn urai_cw(&mut self) {
+        let cw = &self.cw_json;
+        let t = |k: &str| match cw.get(k) {
+            Some(serde_json::Value::String(s)) => s.clone(),
+            Some(serde_json::Value::Number(n)) => n.to_string(),
+            _ => String::new(),
+        };
+        let a = |k: &str| t(k).trim().replace(',', ".").parse::<f64>().ok().filter(|x| x.is_finite());
+        let mut kls: Vec<f64> = t("kls").split([';', ' ']).filter_map(|s| s.replace(',', ".").parse::<f64>().ok()).filter(|x| x.is_finite()).collect();
+        kls.sort_by(f64::total_cmp);
+        kls.truncate(6);
+        self.cw_m = cw.get("m").and_then(|v| v.as_str()).unwrap_or("kp").into();
+        // potong(): cut kosong → cut unsur aktif (Au 0,5)
+        self.cw_cut = a("cut").unwrap_or(0.5);
+        self.cw_len = a("len").filter(|x| *x > 0.0).unwrap_or(0.0);
+        self.cw_st_avg = t("st") == "avg";
+        self.cw_kls = kls;
+        self.cw_kol = t("kol");
+    }
+
+    /// `kolNilai`: nilai unik kolom collar `cw_kol` di lubang `hs`, urut alami.
+    pub fn hitung_kol_nilai<'a>(&self, hs: impl Iterator<Item = &'a Lubang>) -> Vec<String> {
+        let mut v: Vec<String> = Vec::new();
+        let mut ada = HashSet::new();
+        for h in hs {
+            if let Some((_, x)) = h.cx.iter().find(|(k, _)| *k == self.cw_kol) {
+                if !x.is_empty() && ada.insert(x.clone()) {
+                    v.push(x.clone());
+                }
+            }
+        }
+        v.sort_by(|a, b| crate::tabel_bor::banding_alami(a, b));
+        v
+    }
+
+    /// `legItems` untuk mode selain kampanye: (warna, label).
+    pub fn item_legenda(&self) -> Vec<([u8; 3], String)> {
+        let f = |v: f64| {
+            let s = format!("{}", format!("{:.*e}", 2, v).parse::<f64>().unwrap_or(v));
+            s.replace('.', ",")
+        };
+        match self.cw_m.as_str() {
+            "ore" => vec![(hx("#2e7d32"), "ada ore".into()), (hx("#9e9e9e"), "tanpa ore".into())],
+            "kadar" => {
+                let b = if self.cw_kls.is_empty() { vec![self.cw_cut] } else { self.cw_kls.clone() };
+                let mut r: Vec<([u8; 3], String)> = (0..=b.len())
+                    .map(|i| {
+                        let t = if i == 0 {
+                            format!("< {}", f(b[0]))
+                        } else if i == b.len() {
+                            format!("≥ {}", f(b[i - 1]))
+                        } else {
+                            format!("{} – {}", f(b[i - 1]), f(b[i]))
+                        };
+                        (hx(warna_kelas(i, b.len())), t)
+                    })
+                    .collect();
+                r.push((hx("#e0e0e0"), "tanpa data".into()));
+                r
+            }
+            "kol" => {
+                let v = &self.kol_nilai;
+                let mut r: Vec<([u8; 3], String)> = v.iter().take(12).enumerate().map(|(i, x)| (hx(PAL_KP[i % PAL_KP.len()]), x.clone())).collect();
+                if v.len() > 12 {
+                    r.push((hx("#8c8c8c"), format!("lainnya ({})", v.len() - 12)));
+                }
+                r.push((hx("#bdbdbd"), "kosong".into()));
+                r
+            }
+            _ => Vec::new(),
         }
     }
 
-    fn get(&self, id: &str) -> Option<&Kampanye> {
+    /// objek bagian `kampanye` HTML (`{list, atur, cw, n}`)
+    pub fn json(&self, on: &[bool]) -> serde_json::Value {
+        serde_json::json!({
+            "list": self.list.iter().enumerate().map(|(i, c)| c.json(on.get(i).copied().unwrap_or(c.on))).collect::<Vec<_>>(),
+            "atur": self.atur.iter().map(|(aw, kp)| serde_json::json!({"aw": aw, "kp": kp})).collect::<Vec<_>>(),
+            "cw": self.cw_json,
+            "n": self.n,
+        })
+    }
+
+    pub fn get(&self, id: &str) -> Option<&Kampanye> {
         self.list.iter().find(|c| c.id == id)
     }
 
@@ -693,6 +927,13 @@ impl SetKampanye {
         let t: Vec<String> = f.id.to_uppercase().split([';', ',']).map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
         if !t.is_empty() && !t.iter().any(|x| id.contains(x.as_str())) {
             return false;
+        }
+        if !f.bench.trim().is_empty() {
+            let r = crate::saring::rngs(&f.bench);
+            let b = crate::saring::h_bench(h);
+            if !r.is_empty() && !r.iter().any(|q| b >= q.0.min(q.1) && b <= q.0.max(q.1)) {
+                return false;
+            }
         }
         let z = h.collar_rl;
         if f.rl0.is_some_and(|r| z < r) || f.rl1.is_some_and(|r| z > r) {
@@ -734,16 +975,12 @@ impl SetKampanye {
                 }
                 let b = if self.cw_kls.is_empty() { vec![self.cw_cut] } else { self.cw_kls.clone() };
                 let i = b.iter().filter(|&&x| v >= x).count();
-                const RAMP: [&str; 7] = ["#9e9e9e", "#42a5f5", "#66bb6a", "#fdd835", "#fb8c00", "#e53935", "#ad1457"];
-                let nb = b.len();
-                hx(if i == 0 {
-                    RAMP[0]
-                } else if nb == 1 {
-                    RAMP[5]
-                } else {
-                    RAMP[1 + ((i - 1) as f64 * 5.0 / (nb - 1) as f64).round() as usize]
-                })
+                hx(warna_kelas(i, b.len()))
             }
+            "kol" => match h.cx.iter().find(|(k, _)| *k == self.cw_kol).map(|(_, v)| v).filter(|v| !v.is_empty()) {
+                None => hx("#bdbdbd"),
+                Some(v) => hx(PAL_KP[self.kol_nilai.iter().position(|x| x == v).unwrap_or(0) % PAL_KP.len()]),
+            },
             _ => {
                 for (i, c) in self.list.iter().enumerate().rev() {
                     if on.get(i).copied().unwrap_or(c.on) && c.turunan() && self.anggota(c, h, 0) {
@@ -759,9 +996,78 @@ impl SetKampanye {
         match self.cw_m.as_str() {
             "ore" => format!("Collar: intercept ore (Au ≥ {}{})", self.cw_cut, if self.cw_len > 0.0 { format!(", ≥ {} m", self.cw_len) } else { String::new() }),
             "kadar" => format!("Collar: Au {} per lubang", if self.cw_st_avg { "rata-rata" } else { "maksimum" }),
+            "kol" => format!("Collar: {}", if self.cw_kol.is_empty() { "(pilih kolom)" } else { &self.cw_kol }),
             _ => "Collar: kampanye".into(),
         }
     }
+}
+
+/// `PAL` kampanye HTML
+pub const PAL_KP: [&str; 12] = ["#1e88e5", "#e53935", "#43a047", "#fb8c00", "#8e24aa", "#00acc1", "#6d4c41", "#d81b60", "#7cb342", "#3949ab", "#f4511e", "#546e7a"];
+
+/// `wKls(i, nb)`: warna kelas kadar collar
+fn warna_kelas(i: usize, nb: usize) -> &'static str {
+    const RAMP: [&str; 7] = ["#9e9e9e", "#42a5f5", "#66bb6a", "#fdd835", "#fb8c00", "#e53935", "#ad1457"];
+    if i == 0 {
+        RAMP[0]
+    } else if nb == 1 {
+        RAMP[5]
+    } else {
+        RAMP[1 + ((i - 1) as f64 * 5.0 / (nb - 1) as f64).round() as usize]
+    }
+}
+
+/// `kolDaftar`: nama kolom collar tambahan di lubang `hs` (urutan pertama muncul).
+pub fn kolom_collar<'a>(hs: impl Iterator<Item = &'a Lubang>) -> Vec<String> {
+    let mut v: Vec<String> = Vec::new();
+    for h in hs {
+        for (k, _) in &h.cx {
+            if !v.contains(k) {
+                v.push(k.clone());
+            }
+        }
+    }
+    v
+}
+
+/// `pindah(H, c)` pada satu lubang: `kp` = (id, jenis) kampanye dasar tujuan; `None` = lepas dari
+/// kampanye (`delete h.kp`, saat kampanye dihapus). Jenis GC / EKS ikut kampanye kecuali channel (CH).
+pub fn pindah_lubang(h: &mut Lubang, kp: Option<(&str, &str)>) {
+    match kp {
+        Some((id, jenis)) => {
+            h.kp = Some(id.into());
+            if h.src != "CH" {
+                h.src = if jenis == "EKS" { "EKS" } else { "GC" }.into();
+            }
+        }
+        None => h.kp = None,
+    }
+}
+
+/// `pindah` pada objek dataset HTML (`holes[]`): mengubah lubang yang Hole_ID-nya ada di `ids`.
+/// Mengembalikan jumlah lubang yang diubah.
+pub fn pindah_json(dsj: &mut serde_json::Value, ids: &HashSet<String>, kp: Option<(&str, &str)>) -> usize {
+    let Some(hs) = dsj.get_mut("holes").and_then(|v| v.as_array_mut()) else { return 0 };
+    let mut n = 0;
+    for h in hs {
+        let Some(o) = h.as_object_mut() else { continue };
+        if !o.get("id").and_then(|v| v.as_str()).is_some_and(|id| ids.contains(id)) {
+            continue;
+        }
+        n += 1;
+        match kp {
+            Some((id, jenis)) => {
+                o.insert("kp".into(), id.into());
+                if o.get("src").and_then(|v| v.as_str()) != Some("CH") {
+                    o.insert("src".into(), (if jenis == "EKS" { "EKS" } else { "GC" }).into());
+                }
+            }
+            None => {
+                o.remove("kp");
+            }
+        }
+    }
+    n
 }
 
 pub struct StatLubang {
@@ -793,18 +1099,45 @@ pub fn stat_lubang(h: &Lubang, cut: f64, len: f64) -> StatLubang {
     StatLubang { max: if mx.is_finite() { mx } else { f64::NAN }, avg: if sl > 0.0 { sw / sl } else { f64::NAN }, ore: best > 0.0 && best >= len }
 }
 
+/// daftar tabel GIS dari bagian `gis` (`gisRestore`)
+pub fn gis_dari(g: &V, origin_z: f64) -> Vec<TabelGis> {
+    let wor: Vec<crate::gis::Wor> = g.get("wor").items().iter().filter_map(|w| crate::gis::Wor::dari(&w.ke_json())).collect();
+    g.get("t").items().iter().map(|t| TabelGis::dari(t, origin_z, &wor)).collect()
+}
+
 // ------------------------------------------------------------------ gabungan
 #[derive(Debug, Clone)]
 pub struct Lapangan {
     pub orto: Vec<Ortofoto>,
     pub struktur: Vec<Struktur>,
-    pub n_titik_struktur: usize,
+    /// kunci usulan yang ditolak (`struktur.tolak`, `STRJ`)
+    pub struktur_tolak: Vec<String>,
+    /// kode log sesar (`struktur.codes`)
+    pub struktur_codes: String,
+    /// titik struktur lapangan (`titikStruktur`)
+    pub titik_struktur: Vec<crate::struktur::Stp>,
     pub pemetaan: Pemetaan,
     pub gis: Vec<TabelGis>,
+    /// bagian `gis` utuh (JSON terurai) — sumber kebenaran saat disunting
+    pub gis_j: serde_json::Value,
+    /// penampang geofisika tegak (`geov`)
+    pub geov: Vec<crate::georef::GeoV>,
     pub kampanye: SetKampanye,
     pub ui: UiProj,
+    /// folder Project Tree (bagian `pohon` = HTML `st.pohon`)
+    pub pohon: Option<serde_json::Value>,
     /// penampang tersimpan (st.penampang)
     pub penampang: Vec<crate::penampang::Sayatan>,
+    /// isian panel Filter tersimpan (`st.filter`: flid, flbe, flr0, flr1, fltp)
+    pub filter: crate::saring::FilterBor,
+    /// filter geologi / pit / poligon (`st.filter2`)
+    pub filter2: crate::poligon::FilterPos,
+    /// komposit sampel (`st.komposit`)
+    pub komposit: crate::komposit::Komposit,
+    /// plan bor (`plan`)
+    pub plan: Vec<crate::plan::Plan>,
+    /// pemodelan string penampang (`pemodelan`)
+    pub pemodelan: crate::pemodelan::Pemodelan,
 }
 
 fn sayatan_dari(v: &V) -> Option<crate::penampang::Sayatan> {
@@ -834,6 +1167,8 @@ pub struct UiProj {
     pub lapis: HashMap<String, bool>,
     pub v: HashMap<String, String>,
     pub c: HashMap<String, bool>,
+    /// pengaturan Layout peta (`ui.fl`, `flxSave`)
+    pub fl: Option<serde_json::Value>,
 }
 
 impl UiProj {
@@ -850,19 +1185,41 @@ impl UiProj {
 
 impl Lapangan {
     pub fn dari(get: impl Fn(&str) -> V, origin_z: f64) -> Lapangan {
-        let n_ts = match get("titikStruktur") {
-            V::Arr(a) => a.len(),
-            V::Obj(m) => m.get("list").map(|l| l.items().len()).unwrap_or(0),
-            _ => 0,
+        let ts = match get("titikStruktur") {
+            V::Obj(m) => m.get("list").map(|l| l.ke_json()).unwrap_or_default(),
+            v => v.ke_json(),
         };
         Lapangan {
             orto: get("orto").items().iter().enumerate().filter_map(|(i, o)| Ortofoto::dari(i, o)).collect(),
             struktur: get("struktur").get("list").items().iter().map(Struktur::dari).collect(),
-            n_titik_struktur: n_ts,
+            struktur_tolak: get("struktur").get("tolak").items().iter().map(|v| teks_nilai(v)).collect(),
+            struktur_codes: get("struktur").get("codes").as_str().map(String::from).unwrap_or_else(|| "BFZ; SZM; FLT; FBX; GOU".into()),
+            titik_struktur: crate::struktur::daftar_dari(&ts),
             pemetaan: Pemetaan::dari(&get("pemetaan")),
-            gis: get("gis").get("t").items().iter().map(|t| TabelGis::dari(t, origin_z)).collect(),
+            gis: gis_dari(&get("gis"), origin_z),
+            gis_j: get("gis").ke_json(),
+            pohon: match get("pohon") {
+                V::Obj(_) => Some(get("pohon").ke_json()),
+                _ => None,
+            },
+            geov: crate::georef::daftar_dari(&get("geov").ke_json()),
             kampanye: SetKampanye::dari(&get("kampanye")),
             penampang: get("penampang").items().iter().filter_map(sayatan_dari).collect(),
+            filter: {
+                let f = get("filter");
+                crate::saring::FilterBor {
+                    id: teks(f.get("flid")),
+                    bench: teks(f.get("flbe")),
+                    rl0: teks(f.get("flr0")),
+                    rl1: teks(f.get("flr1")),
+                    topo: f.get("fltp").as_bool().unwrap_or(false),
+                    ..Default::default()
+                }
+            },
+            filter2: crate::poligon::FilterPos::dari(&get("filter2").ke_json()),
+            komposit: crate::komposit::Komposit::dari(&get("komposit").ke_json()),
+            plan: crate::plan::daftar_dari(&get("plan").ke_json()),
+            pemodelan: crate::pemodelan::Pemodelan::dari(&get("pemodelan").ke_json()),
             ui: {
                 let u = get("ui");
                 let peta_b = |v: &V| match v {
@@ -870,6 +1227,10 @@ impl Lapangan {
                     _ => HashMap::new(),
                 };
                 UiProj {
+                    fl: match u.get("fl") {
+                        V::Obj(_) => Some(u.get("fl").ke_json()),
+                        _ => None,
+                    },
                     lapis: peta_b(u.get("l")),
                     c: peta_b(u.get("c")),
                     v: match u.get("v") {

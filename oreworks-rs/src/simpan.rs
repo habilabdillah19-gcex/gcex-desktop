@@ -33,16 +33,31 @@ pub enum Tambal {
     Info { k: &'static str, v: String },
     /// kampanye baru hasil impor data bor: ditambahkan ke `kampanye.list`, `kampanye.n` diganti
     KampanyeBaru { list: Vec<J>, n: u64 },
+    /// channel hasil impor data bor → `pemetaan.F` (lihat `kanal::gabung_kanal`); sesudahnya dataset
+    /// "Channel sampling (pemetaan)" dibangun ulang dari semua channel (`kanal::fm_ch_ds`)
+    Kanal { fitur: Vec<J>, els: Vec<String> },
+    /// `bagian[jalur...][i][kunci] = nilai` (mis. `orto[i].tg` sesudah topografi digabung)
+    Setel { bagian: &'static str, jalur: &'static [&'static str], i: usize, kunci: &'static str, nilai: J },
+    /// hapus `bagian[jalur...][i]` (kirim berurutan dari indeks terbesar, sesudah tambalan lain)
+    Hapus { bagian: &'static str, jalur: &'static [&'static str], i: usize },
+    /// ganti `bagian[i]` seluruhnya (mis. dataset yang dibangun ulang dari editor tabel)
+    GantiItem { bagian: &'static str, i: usize, nilai: J },
+    /// `ui[grup][k] = nilai` (grup `v` = nilai isian, `c` = centang; `uiSave` HTML). Bagian / grup dibuat bila belum ada.
+    Ui { grup: &'static str, k: &'static str, nilai: J },
+    /// `ui[k] = nilai` seluruhnya (mis. `ui.fl` = pengaturan Layout peta, `flxSave`)
+    UiKunci { k: &'static str, nilai: J },
 }
 
 impl Tambal {
     fn bagian(&self) -> &'static str {
         match self {
-            Tambal::On { bagian, .. } => bagian,
+            Tambal::On { bagian, .. } | Tambal::Setel { bagian, .. } | Tambal::Hapus { bagian, .. } => bagian,
             Tambal::Penampang(_) => "penampang",
-            Tambal::Ganti { bagian, .. } | Tambal::Tambah { bagian, .. } => bagian,
+            Tambal::Ganti { bagian, .. } | Tambal::Tambah { bagian, .. } | Tambal::GantiItem { bagian, .. } => bagian,
             Tambal::Info { .. } => "",
             Tambal::KampanyeBaru { .. } => "kampanye",
+            Tambal::Kanal { .. } => "pemetaan",
+            Tambal::Ui { .. } | Tambal::UiKunci { .. } => "ui",
         }
     }
 }
@@ -97,6 +112,22 @@ fn json_penampang(lama: &J, daftar: &[Sayatan]) -> J {
 /// Terapkan satu tambalan ke JSON mentah sebuah bagian. `false` = sasaran tidak ada (dilewati).
 fn terapkan(j: &mut J, t: &Tambal) -> bool {
     match t {
+        Tambal::Setel { jalur, i, kunci, nilai, .. } => {
+            let mut x = &mut *j;
+            for k in *jalur {
+                match x.get_mut(*k) {
+                    Some(y) => x = y,
+                    None => return false,
+                }
+            }
+            match x.get_mut(*i).and_then(J::as_object_mut) {
+                Some(o) => {
+                    o.insert((*kunci).into(), nilai.clone());
+                    true
+                }
+                None => false,
+            }
+        }
         Tambal::On { jalur, i, nilai, .. } => {
             let mut x = &mut *j;
             for k in *jalur {
@@ -113,6 +144,22 @@ fn terapkan(j: &mut J, t: &Tambal) -> bool {
                 None => false,
             }
         }
+        Tambal::Hapus { jalur, i, .. } => {
+            let mut x = &mut *j;
+            for k in *jalur {
+                match x.get_mut(*k) {
+                    Some(y) => x = y,
+                    None => return false,
+                }
+            }
+            match x.as_array_mut() {
+                Some(a) if *i < a.len() => {
+                    a.remove(*i);
+                    true
+                }
+                _ => false,
+            }
+        }
         Tambal::Penampang(d) => {
             *j = json_penampang(j, d);
             true
@@ -121,6 +168,13 @@ fn terapkan(j: &mut J, t: &Tambal) -> bool {
             *j = nilai.clone();
             true
         }
+        Tambal::GantiItem { i, nilai, .. } => match j.as_array_mut().and_then(|a| a.get_mut(*i)) {
+            Some(x) => {
+                *x = nilai.clone();
+                true
+            }
+            None => false,
+        },
         Tambal::Tambah { nilai, .. } => match j.as_array_mut() {
             Some(a) => {
                 a.push(nilai.clone());
@@ -129,6 +183,29 @@ fn terapkan(j: &mut J, t: &Tambal) -> bool {
             None => false,
         },
         Tambal::Info { .. } => false,
+        Tambal::Ui { grup, k, nilai } => {
+            if !j.is_object() {
+                *j = serde_json::json!({"v": {}, "c": {}, "l": {}});
+            }
+            let o = j.as_object_mut().unwrap();
+            let g = o.entry(*grup).or_insert_with(|| J::Object(Map::new()));
+            if !g.is_object() {
+                *g = J::Object(Map::new());
+            }
+            g.as_object_mut().unwrap().insert((*k).into(), nilai.clone());
+            true
+        }
+        Tambal::UiKunci { k, nilai } => {
+            if !j.is_object() {
+                *j = serde_json::json!({"v": {}, "c": {}, "l": {}});
+            }
+            j.as_object_mut().unwrap().insert((*k).into(), nilai.clone());
+            true
+        }
+        Tambal::Kanal { fitur, els } => {
+            crate::kanal::gabung_kanal(j, fitur, els);
+            true
+        }
         Tambal::KampanyeBaru { list, n } => {
             // bagian tak ada / rusak → isi bawaan HTML (BAWAAN, CW0)
             if !j.is_object() {
@@ -163,22 +240,48 @@ pub fn tetap3(x: f64) -> f64 {
 }
 
 /// Objek permukaan seperti `prjState()` HTML (`permukaan:SF.map(...)`).
-pub fn json_permukaan(nm: &str, kind_pit: bool, on: bool, garis: &[Vec<[f64; 3]>]) -> J {
-    json!({
-        "nm": nm,
-        "kind": if kind_pit { "pit" } else { "topo" },
-        "on": on,
-        "col": if kind_pit { "#8fb0d9" } else { "#b5c98e" },
-        "op": if kind_pit { 0.85 } else { 0.7 },
-        "cm": "one",
-        "maxE": 0,
-        "L": garis.iter().map(|l| J::Array(l.iter().map(|q| J::Array(q.iter().map(|&v| n(tetap3(v))).collect())).collect())).collect::<Vec<_>>(),
-    })
+pub fn json_permukaan(s: &crate::model::Permukaan, on: bool) -> J {
+    if let Some(b) = &s.baru {
+        let mut j = (**b).clone();
+        j["on"] = json!(on);
+        return j;
+    }
+    let pit = s.jenis == crate::model::JenisPermukaan::Pit;
+    let mut o = serde_json::Map::new();
+    o.insert("nm".into(), json!(s.nm));
+    o.insert("kind".into(), json!(if pit { "pit" } else { "topo" }));
+    o.insert("on".into(), json!(on));
+    o.insert("col".into(), json!(format!("#{:02x}{:02x}{:02x}", s.warna[0], s.warna[1], s.warna[2])));
+    o.insert("op".into(), n(tetap3(s.opasitas as f64)));
+    o.insert("cm".into(), json!(if s.warna_elev { "elev" } else { "one" }));
+    o.insert("maxE".into(), n(s.max_e));
+    if let Some(m) = &s.max_em {
+        o.insert("maxEm".into(), json!(m));
+    }
+    if let Some(k) = &s.kt {
+        o.insert("kt".into(), k.clone());
+    }
+    if let Some(t) = &s.tri {
+        o.insert("tri".into(), json!(t));
+    }
+    o.insert("L".into(), json_garis(&s.garis));
+    J::Object(o)
+}
+
+/// `L` permukaan: titik dibulatkan 3 desimal seperti `prjState`.
+pub fn json_garis(garis: &[Vec<[f64; 3]>]) -> J {
+    garis.iter().map(|l| J::Array(l.iter().map(|q| J::Array(q.iter().map(|&v| n(tetap3(v))).collect())).collect())).collect::<Vec<_>>().into()
 }
 
 /// Templat project kosong: bagian yang ditulis Ore Works HTML 0.40.2 untuk "Project baru"
 /// (tanpa nama / judul / dibuat / origin, yang diisi di `buat_owproj`).
 const TEMPLAT: &str = include_str!("templat_kosong.json");
+
+/// Bagian project kosong seperti HTML (untuk "Project baru" di memori, sebelum disimpan).
+pub fn templat_bagian() -> std::collections::BTreeMap<String, crate::format::V> {
+    let t: J = serde_json::from_str(TEMPLAT).expect("templat_kosong.json");
+    t.as_object().into_iter().flatten().map(|(k, v)| (k.clone(), crate::format::V::dari_json(v))).collect()
+}
 
 /// Buat berkas `.owproj` kosong seperti versi HTML (urutan bagian & isi bawaan sama).
 pub fn buat_owproj(tujuan: &Path, nama: &str, origin: [f64; 3], dibuat: &str, aplikasi: &str) -> Result<()> {
@@ -291,6 +394,28 @@ pub fn simpan_owproj(asal: &Path, tujuan: &Path, tambal: &[Tambal]) -> Result<us
             let v = if z == 1 { kempis(&teks)? } else { teks };
             tx.execute("INSERT INTO bagian(k, z, v) VALUES(?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET z=excluded.z, v=excluded.v", params![k, z, v])?;
             jadi += ubah;
+        }
+        if tambal.iter().any(|t| matches!(t, Tambal::Kanal { .. })) {
+            // fmChDs: dataset turunan channel dibangun ulang dari pemetaan yang sudah ditambal
+            let baca = |k: &str| -> Result<Option<J>> {
+                let row: Option<(i64, Vec<u8>)> = tx.query_row("SELECT z, v FROM bagian WHERE k=?1", [k], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+                row.map(|(z, v)| -> Result<J> { Ok(serde_json::from_slice(&kembang(z, v)?)?) }).transpose()
+            };
+            let pm = baca("pemetaan")?.unwrap_or(J::Null);
+            let o = baca("origin")?.and_then(|o| o.as_array().map(|a| [0, 1, 2].map(|i| a.get(i).and_then(|x| x.as_f64()).unwrap_or(0.0)))).unwrap_or([0.0; 3]);
+            let mut ds: Vec<J> = baca("dataset")?.and_then(|d| d.as_array().cloned()).unwrap_or_default();
+            let n_baru = tambal.iter().filter(|t| matches!(t, Tambal::Tambah { bagian: "dataset", .. })).count();
+            let n_lama = ds.len().saturating_sub(n_baru);
+            let fm_lama = ds[..n_lama].iter().filter(|d| d.get("fm").is_some_and(|f| f.as_bool() != Some(false) && !f.is_null())).count();
+            ds.retain(|d| !d.get("fm").is_some_and(|f| f.as_bool() != Some(false) && !f.is_null()));
+            if let Some(f) = crate::kanal::fm_ch_ds(&pm, o) {
+                // HTML: dataset channel masuk sebelum dataset yang sedang diimpor
+                ds.insert(n_lama - fm_lama, f);
+            }
+            let teks = serde_json::to_vec(&J::Array(ds))?;
+            let z = (teks.len() >= 2048) as i64;
+            let v = if z == 1 { kempis(&teks)? } else { teks };
+            tx.execute("INSERT INTO bagian(k, z, v) VALUES(?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET z=excluded.z, v=excluded.v", params!["dataset", z, v])?;
         }
         tx.commit()?;
         if jadi > 0 {
@@ -407,7 +532,26 @@ mod uji_baru {
         }
         let g = vec![vec![[551000.0625, 9001000.12345, 250.0], [551001.0, 9001001.0, 251.5]]];
         let t = [
-            Tambal::Tambah { bagian: "permukaan", nilai: json_permukaan("topo.str", false, true, &g) },
+            Tambal::Tambah {
+                bagian: "permukaan",
+                nilai: json_permukaan(
+                    &crate::model::Permukaan {
+                        nm: "topo.str".into(),
+                        jenis: crate::model::JenisPermukaan::Topo,
+                        on: true,
+                        warna: crate::model::JenisPermukaan::Topo.warna(),
+                        opasitas: 0.7,
+                        warna_elev: false,
+                        max_e: 0.0,
+                        max_em: None,
+                        kt: None,
+                        tri: None,
+                        garis: g,
+                        baru: None,
+                    },
+                    true,
+                ),
+            },
             Tambal::Ganti { bagian: "origin", nilai: json!([551001, 9001001, 251]) },
             Tambal::Info { k: "origin", v: "[551001,9001001,251]".into() },
         ];
@@ -417,6 +561,25 @@ mod uji_baru {
         assert_eq!(p.permukaan.len(), 1);
         assert_eq!(p.permukaan[0].garis[0][0], [551000.063, 9001000.123, 250.0], "toFixed(3): seri menjauhi nol");
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn tambal_ui_gaya_lubang() {
+        let mut j = J::Null;
+        assert!(terapkan(&mut j, &Tambal::Ui { grup: "v", k: "hshp", nilai: "line".into() }));
+        assert!(terapkan(&mut j, &Tambal::Ui { grup: "c", k: "hclb", nilai: true.into() }));
+        assert_eq!(j, json!({"v": {"hshp": "line"}, "c": {"hclb": true}, "l": {}}));
+        // kunci ui lain (mis. lapis, vx) dipertahankan
+        let mut j = json!({"v": {"vx": "2"}, "l": {"gc": false}});
+        assert!(terapkan(&mut j, &Tambal::Ui { grup: "c", k: "htrj", nilai: false.into() }));
+        assert_eq!(j, json!({"v": {"vx": "2"}, "l": {"gc": false}, "c": {"htrj": false}}));
+        // ui.fl (Layout peta) diganti utuh, kunci lain tetap
+        assert!(terapkan(&mut j, &Tambal::UiKunci { k: "fl", nilai: json!({"v": {"flt": "Peta"}}) }));
+        assert_eq!(j["fl"], json!({"v": {"flt": "Peta"}}));
+        assert_eq!(j["v"], json!({"vx": "2"}));
+        let mut j0 = J::Null;
+        assert!(terapkan(&mut j0, &Tambal::UiKunci { k: "fl", nilai: json!({}) }));
+        assert_eq!(j0, json!({"v": {}, "c": {}, "l": {}, "fl": {}}));
     }
 
     #[test]

@@ -1,0 +1,264 @@
+{
+ "parse": {
+  "pu_a.csv": {
+   "P": [
+    [
+     "1",
+     400000,
+     8000000,
+     112.5,
+     "VN"
+    ],
+    [
+     "2",
+     400002,
+     8000001,
+     112.6,
+     "VN"
+    ],
+    [
+     "3",
+     400004,
+     8000002,
+     112.7,
+     "VN"
+    ],
+    [
+     "4",
+     400006,
+     8000003,
+     112.6,
+     "VN"
+    ],
+    [
+     "5",
+     400030,
+     8000015,
+     112.9,
+     "VN"
+    ],
+    [
+     "6",
+     400032,
+     8000016,
+     113,
+     "VN"
+    ],
+    [
+     "7",
+     400010,
+     8000010,
+     100.1,
+     "KT"
+    ],
+    [
+     "8",
+     400012,
+     8000011,
+     111,
+     "KT"
+    ],
+    [
+     "9",
+     400010.5,
+     8000010.2,
+     111.5,
+     "KT"
+    ],
+    [
+     "10",
+     400014,
+     8000012,
+     111.2,
+     "KT"
+    ],
+    [
+     "10",
+     400016,
+     8000013,
+     111,
+     "KT"
+    ],
+    [
+     "11",
+     400018,
+     8000014,
+     110.9,
+     ""
+    ]
+   ],
+   "topo": 1
+  },
+  "pu_b.txt": {
+   "P": [
+    [
+     "5",
+     400100.5,
+     8000100.25,
+     150.2,
+     ""
+    ],
+    [
+     "6",
+     400102.5,
+     8000101.25,
+     150.4,
+     ""
+    ],
+    [
+     "7",
+     400104.5,
+     8000102.25,
+     150.1,
+     ""
+    ],
+    [
+     "9",
+     400106,
+     8000104,
+     150.3,
+     ""
+    ]
+   ],
+   "topo": 0
+  },
+  "pu_c.csv": {
+   "P": [
+    [
+     "P1",
+     400200,
+     8000200,
+     0,
+     ""
+    ],
+    [
+     "P2",
+     400201,
+     8000201,
+     0,
+     ""
+    ]
+   ],
+   "topo": 2
+  },
+  "pu_d.csv": {
+   "err": "tidak ada baris berkoordinat"
+  }
+ },
+ "cek": {
+  "t0": [
+   {
+    "t": "rl",
+    "lv": 2,
+    "dz": 12.5,
+    "s": "RL +12.5 m dari topografi, hampir sama di 12 titik. Kemungkinan tinggi antena / RL base salah di-setting: cek ke surveyor."
+   },
+   {
+    "t": "jp",
+    "lv": 2,
+    "i": 4,
+    "s": "Lompatan 26.8 m antara titik 4 → 5 (jarak biasa 2.2 m): kemungkinan dua segmen."
+   },
+   {
+    "t": "bk",
+    "lv": 1,
+    "i": 7,
+    "s": "Titik 8 balik arah (178°), RL +5.20 m dari rata-rata tetangganya: cek urutan atau salah tembak."
+   },
+   {
+    "t": "id",
+    "lv": 1,
+    "s": "ID ganda di file ini: 10."
+   },
+   {
+    "t": "ix",
+    "lv": 0,
+    "s": "ID 5, 6, 7, 9 juga dipakai di pu_b.txt: nomor bentrok bila digabung."
+   }
+  ],
+  "t1": [
+   {
+    "t": "nt",
+    "lv": 0,
+    "s": "4 dari 4 titik di luar cakupan topografi: RL-nya tidak bisa dicek."
+   },
+   {
+    "t": "ix",
+    "lv": 0,
+    "s": "ID 5, 6, 7, 9 juga dipakai di pu_a.csv: nomor bentrok bila digabung."
+   },
+   {
+    "t": "kd",
+    "lv": 0,
+    "s": "Tanpa kolom kode (VN / KT / CH …): semua titik masuk satu kategori."
+   },
+   {
+    "t": "no",
+    "lv": 0,
+    "s": "Nomor titik mulai dari 5 (1–4 tidak ada di file ini)."
+   }
+  ],
+  "t2": [
+   {
+    "t": "nt",
+    "lv": 0,
+    "s": "2 dari 2 titik di luar cakupan topografi: RL-nya tidak bisa dicek."
+   },
+   {
+    "t": "kd",
+    "lv": 0,
+    "s": "Tanpa kolom kode (VN / KT / CH …): semua titik masuk satu kategori."
+   }
+  ],
+  "t3": [],
+  "n0": [
+   {
+    "t": "jp",
+    "lv": 2,
+    "i": 4,
+    "s": "Lompatan 26.8 m antara titik 4 → 5 (jarak biasa 2.2 m): kemungkinan dua segmen."
+   },
+   {
+    "t": "bk",
+    "lv": 1,
+    "i": 7,
+    "s": "Titik 8 balik arah (178°), RL +5.20 m dari rata-rata tetangganya: cek urutan atau salah tembak."
+   },
+   {
+    "t": "id",
+    "lv": 1,
+    "s": "ID ganda di file ini: 10."
+   },
+   {
+    "t": "ix",
+    "lv": 0,
+    "s": "ID 5, 6, 7, 9 juga dipakai di pu_b.txt: nomor bentrok bila digabung."
+   }
+  ],
+  "n1": [
+   {
+    "t": "ix",
+    "lv": 0,
+    "s": "ID 5, 6, 7, 9 juga dipakai di pu_a.csv: nomor bentrok bila digabung."
+   },
+   {
+    "t": "kd",
+    "lv": 0,
+    "s": "Tanpa kolom kode (VN / KT / CH …): semua titik masuk satu kategori."
+   },
+   {
+    "t": "no",
+    "lv": 0,
+    "s": "Nomor titik mulai dari 5 (1–4 tidak ada di file ini)."
+   }
+  ],
+  "n2": [
+   {
+    "t": "kd",
+    "lv": 0,
+    "s": "Tanpa kolom kode (VN / KT / CH …): semua titik masuk satu kategori."
+   }
+  ],
+  "n3": []
+ }
+}

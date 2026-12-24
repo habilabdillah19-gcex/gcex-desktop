@@ -1,0 +1,4 @@
+name,type,easting,northing,rl,dip,strike,thickness,polarity,notes
+F1,Fault,400100,8000100,250,70,30,,1,"a, b"
+Q1,,400110,8000110,251,85,120,1.5,,Qtz vein
+J1,Joint,400120,8000120,252,20,200,,,

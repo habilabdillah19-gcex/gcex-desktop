@@ -7,39 +7,43 @@ use oreworks::fmt_ribu;
 use oreworks::lapangan::{fmk, stat_lubang, teks_nilai, Kelas};
 use oreworks::model::Project;
 
-pub fn seksi(ui: &mut egui::Ui, judul: &str) {
+pub(crate) fn seksi(ui: &mut egui::Ui, judul: &str) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 24.0), egui::Sense::hover());
-    ui.painter().rect_filled(r, 0.0, tema::SEKSI);
+    ui.painter().rect_filled(r, 0.0, tema::seksi());
     for dx in [0.0, 0.5] {
-        ui.painter().text(egui::pos2(r.left() + 10.0 + dx, r.center().y), egui::Align2::LEFT_CENTER, judul, egui::FontId::proportional(12.5), tema::TEKS);
+        ui.painter().text(egui::pos2(r.left() + 10.0 + dx, r.center().y), egui::Align2::LEFT_CENTER, crate::bahasa::t(judul), egui::FontId::proportional(12.5), tema::teks());
     }
 }
 
-pub fn kv(ui: &mut egui::Ui, k: &str, v: &str) {
+pub(crate) fn kv(ui: &mut egui::Ui, k: &str, v: &str) {
     let w = ui.available_width();
     let kol = (w * 0.42).max(110.0);
     let font = egui::FontId::proportional(12.5);
-    let mut job = egui::text::LayoutJob::simple(v.to_string(), font.clone(), tema::TEKS, (w - kol - 12.0).max(40.0));
+    // nilai juga lewat kamus (ya / tidak / satu warna / "# segitiga · kontur …"); nama & angka data tidak cocok, tetap asli
+    let mut job = egui::text::LayoutJob::simple(crate::bahasa::t(v), font.clone(), tema::teks(), (w - kol - 12.0).max(40.0));
     job.wrap.max_rows = 4;
     let g = ui.fonts_mut(|f| f.layout_job(job));
     let h = (g.size().y + 9.0).max(25.0);
     let (r, resp) = ui.allocate_exact_size(egui::vec2(w, h), egui::Sense::hover());
+    let mut jk = egui::text::LayoutJob::simple_singleline(crate::bahasa::t(k), font, tema::teks());
+    jk.wrap = egui::text::TextWrapping { max_width: (kol - 16.0).max(20.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
+    let gk = ui.fonts_mut(|f| f.layout_job(jk));
     let p = ui.painter();
-    p.text(egui::pos2(r.left() + 10.0, r.top() + 12.5), egui::Align2::LEFT_CENTER, k, font, tema::TEKS);
-    p.galley(egui::pos2(r.left() + kol, r.top() + 4.5), g, tema::TEKS);
-    p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::GARIS_HALUS));
+    p.galley(egui::pos2(r.left() + 10.0, r.top() + 12.5 - gk.size().y / 2.0), gk, tema::teks());
+    p.galley(egui::pos2(r.left() + kol, r.top() + 4.5), g, tema::teks());
+    p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::garis_halus()));
     resp.on_hover_text(v);
 }
 
 pub fn judul_objek(ui: &mut egui::Ui, nama: &str, jenis: &str) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 28.0), egui::Sense::hover());
-    let mut job = egui::text::LayoutJob::simple_singleline(nama.to_string(), egui::FontId::proportional(13.0), tema::TEKS);
+    let mut job = egui::text::LayoutJob::simple_singleline(nama.to_string(), egui::FontId::proportional(13.0), tema::teks());
     job.wrap = egui::text::TextWrapping { max_width: (r.width() - 120.0).max(40.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
     let g = ui.fonts_mut(|x| x.layout_job(job));
     let pos = egui::pos2(r.left() + 10.0, r.center().y - g.size().y / 2.0);
-    ui.painter().galley(pos, g.clone(), tema::TEKS);
-    ui.painter().galley(pos + egui::vec2(0.5, 0.0), g, tema::TEKS);
-    ui.painter().text(egui::pos2(r.right() - 10.0, r.center().y), egui::Align2::RIGHT_CENTER, jenis, egui::FontId::proportional(12.5), tema::REDUP);
+    ui.painter().galley(pos, g.clone(), tema::teks());
+    ui.painter().galley(pos + egui::vec2(0.5, 0.0), g, tema::teks());
+    ui.painter().text(egui::pos2(r.right() - 10.0, r.center().y), egui::Align2::RIGHT_CENTER, crate::bahasa::t(jenis), egui::FontId::proportional(12.5), tema::redup());
 }
 
 pub fn swatch(ui: &mut egui::Ui, c: Color32, t: &str) {
@@ -57,18 +61,18 @@ fn ya(b: bool) -> String {
 impl App {
     fn tab_kanan(&mut self, ui: &mut egui::Ui) {
         let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 28.0), egui::Sense::hover());
-        ui.painter().rect_filled(r, 0.0, tema::TOOLBAR);
-        ui.painter().line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::GARIS));
+        ui.painter().rect_filled(r, 0.0, tema::toolbar());
+        ui.painter().line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::garis()));
         let mut x = r.left();
-        for (t, nm) in [(TabKanan::Properti, "PROPERTI"), (TabKanan::Data, "DATA")] {
+        for (t, nm) in [(TabKanan::Properti, "Properti"), (TabKanan::Data, "Data")] {
             let rt = Rect::from_min_size(egui::pos2(x, r.top()), egui::vec2(86.0, r.height()));
             let aktif = self.tab == t;
             if aktif {
-                ui.painter().rect_filled(rt, 0.0, Color32::WHITE);
-                ui.painter().line_segment([rt.right_top(), rt.right_bottom()], Stroke::new(1.0, tema::GARIS));
-                ui.painter().text(rt.center() + egui::vec2(0.5, 0.0), egui::Align2::CENTER_CENTER, nm, egui::FontId::proportional(12.0), tema::TEKS);
+                ui.painter().rect_filled(rt, 0.0, tema::kertas());
+                ui.painter().line_segment([rt.right_top(), rt.right_bottom()], Stroke::new(1.0, tema::garis()));
+                ui.painter().text(rt.center() + egui::vec2(0.5, 0.0), egui::Align2::CENTER_CENTER, crate::bahasa::t(nm).to_uppercase(), egui::FontId::proportional(12.0), tema::teks());
             }
-            ui.painter().text(rt.center(), egui::Align2::CENTER_CENTER, nm, egui::FontId::proportional(12.0), if aktif { tema::TEKS } else { tema::REDUP });
+            ui.painter().text(rt.center(), egui::Align2::CENTER_CENTER, crate::bahasa::t(nm).to_uppercase(), egui::FontId::proportional(12.0), if aktif { tema::teks() } else { tema::redup() });
             if ui.interact(rt, ui.scope_id().with(nm), egui::Sense::click()).clicked() {
                 self.tab = t;
             }
@@ -92,7 +96,7 @@ impl App {
         self.tab_kanan(ui);
         let Some(p) = self.proj.clone() else {
             ui.add_space(10.0);
-            ui.vertical_centered(|ui| ui.label(RichText::new("Buka project untuk melihat properti.").color(tema::REDUP)));
+            ui.vertical_centered(|ui| ui.label(RichText::new("Buka project untuk melihat properti.").color(tema::redup())));
             return;
         };
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -114,7 +118,7 @@ impl App {
                 let o = p.origin;
                 kv(ui, "Nama", &p.nama);
                 kv(ui, "Aplikasi", p.aplikasi.trim());
-                kv(ui, "Unsur aktif", "Au (g/t)");
+                kv(ui, "Unsur aktif", &self.ue_nama_satuan());
                 kv(ui, "Titik acuan lokal", &format!("E {} · N {} · RL {}", fmt_angka(o[0], 0), fmt_angka(o[1], 0), fmt_angka(o[2], 0)));
                 if !p.dibuat.is_empty() {
                     kv(ui, "Dibuat", &p.dibuat);
@@ -125,10 +129,10 @@ impl App {
                 kv(ui, "Dataset bor", &format!("{} ({} lubang)", p.dataset.len(), fmt_ribu(n_lubang)));
                 kv(ui, "Interval assay", &fmt_ribu(n_assay));
                 kv(ui, "Permukaan", &p.permukaan.len().to_string());
-                kv(ui, "Ortofoto / georef", &format!("{} / 0", l.orto.len()));
-                kv(ui, "Wireframe", &p.wireframe.len().to_string());
-                kv(ui, "Solid Studio", "0");
-                kv(ui, "Bidang / titik struktur", &format!("{} / {}", l.struktur.len(), l.n_titik_struktur));
+                kv(ui, "Ortofoto / georef", &format!("{} / 0", l.orto.iter().filter(|o| !o.dihapus).count()));
+                kv(ui, "Wireframe", &p.wireframe.iter().filter(|w| !w.dihapus).count().to_string());
+                kv(ui, "Solid Studio", &self.ms.data.l.len().to_string());
+                kv(ui, "Bidang / titik struktur", &format!("{} / {}", l.struktur.len(), l.titik_struktur.len()));
                 kv(ui, "Fitur pemetaan", &l.pemetaan.fitur.len().to_string());
                 kv(ui, "Tabel GIS", &l.gis.len().to_string());
             }
@@ -155,6 +159,16 @@ impl App {
                 let bangun = self.info_bangun(k);
                 let tampil = ya(self.tampil(k));
                 match k {
+                    Kunci::Stp => {
+                        let t = &l.titik_struktur;
+                        judul_objek(ui, "Titik struktur", "Pengukuran lapangan");
+                        seksi(ui, "Umum");
+                        kv(ui, "Tampil", &tampil);
+                        kv(ui, "Titik", &fmt_ribu(t.len()));
+                        kv(ui, "Geologi / vein", &format!("{} / {}", t.iter().filter(|p| p.kat == "geologi").count(), t.iter().filter(|p| p.kat == "vein").count()));
+                        seksi(ui, "Geometri");
+                        kv(ui, "Status", &bangun);
+                    }
                     Kunci::Permukaan(i) => {
                         let s = &p.permukaan[i];
                         judul_objek(ui, &s.nm, s.jenis.nama());
@@ -178,9 +192,14 @@ impl App {
                         kv(ui, "Tampil", &tampil);
                         kv(ui, "Verteks", &fmt_ribu(w.v.len() / 3));
                         kv(ui, "Segitiga", &fmt_ribu(w.t.len() / 3));
-                        kv(ui, "Opasitas", &format!("{:.2}", w.opasitas));
+                        let (z0, z1) = w.v.chunks_exact(3).fold((f64::INFINITY, f64::NEG_INFINITY), |a, q| (a.0.min(q[2]), a.1.max(q[2])));
+                        if z0.is_finite() {
+                            kv(ui, "Rentang RL", &format!("{} – {}", fmt_angka(z0, 1), fmt_angka(z1, 1)));
+                        }
+                        kv(ui, "Domain", &w.dom.clone().unwrap_or_else(|| std::path::Path::new(&w.nm).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()));
                         seksi(ui, "Geometri");
                         kv(ui, "Status", &bangun);
+                        self.properti_wf(ui, w, i);
                     }
                     Kunci::Dataset(i) => {
                         let d = &p.dataset[i];
@@ -196,8 +215,53 @@ impl App {
                         if d.pemetaan {
                             kv(ui, "Catatan", "dataset pemetaan (channel): tampil lewat Pemetaan");
                         }
+                        if !d.pemetaan && !d.lubang.is_empty() {
+                            ui.horizontal(|ui| {
+                                ui.add_space(10.0);
+                                if ui.button("Pindahkan ke kampanye…").on_hover_text("Semua lubang dataset ini dipindah ke satu kampanye dasar").clicked() {
+                                    let h = d.lubang.iter().map(|l| (i, l.id.clone())).collect();
+                                    self.buka_pindah(h, format!("Semua lubang dataset \"{}\"", d.nm));
+                                }
+                            });
+                        }
+                        if d.ada_raw {
+                            ui.horizontal(|ui| {
+                                ui.add_space(10.0);
+                                if ui.button("▦ Validasi & edit tabel").on_hover_text("Validasi & edit tabel asli dataset ini").clicked() {
+                                    self.buka_tabel_bor(crate::ui_tabel_bor::Sumber::Ds(i), None);
+                                }
+                            });
+                        }
                         seksi(ui, "Gaya lubang bor");
                         ui.add_space(4.0);
+                        ui.horizontal(|ui| {
+                            ui.add_space(10.0);
+                            ui.checkbox(&mut self.gaya.trj, "Trajektori (garis lubang)");
+                        });
+                        ui.horizontal(|ui| {
+                            ui.add_space(10.0);
+                            ui.checkbox(&mut self.gaya.col, "Collar (titik awal lubang)");
+                        });
+                        ui.horizontal(|ui| {
+                            ui.add_space(10.0);
+                            ui.checkbox(&mut self.gaya.label, "Label collar (Hole ID)");
+                        });
+                        ui.horizontal(|ui| {
+                            ui.add_space(10.0);
+                            ui.label("Bentuk lubang");
+                            egui::ComboBox::from_id_salt("hshp").selected_text(if self.gaya.garis { "Garis" } else { "Silinder" }).show_ui(ui, |ui| {
+                                ui.selectable_value(&mut self.gaya.garis, false, "Silinder");
+                                ui.selectable_value(&mut self.gaya.garis, true, "Garis");
+                            });
+                        });
+                        ui.horizontal(|ui| {
+                            ui.add_space(10.0);
+                            ui.label("Bentuk collar");
+                            egui::ComboBox::from_id_salt("cshp").selected_text(if self.gaya.collar_titik { "Titik" } else { "Bola" }).show_ui(ui, |ui| {
+                                ui.selectable_value(&mut self.gaya.collar_titik, false, "Bola");
+                                ui.selectable_value(&mut self.gaya.collar_titik, true, "Titik");
+                            });
+                        });
                         ui.horizontal(|ui| {
                             ui.add_space(10.0);
                             ui.add(egui::Slider::new(&mut self.gaya.r_lubang, 0.05..=5.0).text("radius lintasan (m)"));
@@ -217,11 +281,25 @@ impl App {
                         kv(ui, "Tampil", &tampil);
                         kv(ui, "Ukuran", &format!("{} × {} px", fmt_ribu(o.w as usize), fmt_ribu(o.h as usize)));
                         kv(ui, "Resolusi", &format!("{} m/px", fmt_angka(o.aff[0].abs(), 3)));
-                        kv(ui, "Ditempel ke", if o.target == "flat" { "datar" } else { &o.target });
-                        kv(ui, "Opasitas", &format!("{:.2}", o.op));
-                        kv(ui, "Bayangan relief", &ya(o.shade));
                         seksi(ui, "Geometri");
                         kv(ui, "Status", &bangun);
+                        let sf: Vec<(String, oreworks::model::JenisPermukaan)> = p.permukaan.iter().map(|s| (s.nm.clone(), s.jenis)).collect();
+                        self.properti_orto(ui, o, i, &sf);
+                    }
+                    Kunci::Analisis(a) => {
+                        judul_objek(ui, ["Pertemuan ≥ 2 vein", "Zona belum teruji GC", "Envelope adaptif", "Dasar oksida", "Puncak sulfida", "Potensi terbuka"][a.min(5) as usize], "Analisis");
+                        seksi(ui, "Umum");
+                        kv(ui, "Tampil", &tampil);
+                        kv(ui, "Status", &bangun);
+                    }
+                    Kunci::GeoV(i) => {
+                        let v = l.geov[i].clone();
+                        judul_objek(ui, &v.nm, "Penampang geofisika");
+                        seksi(ui, "Umum");
+                        kv(ui, "Tampil", &tampil);
+                        seksi(ui, "Geometri");
+                        kv(ui, "Status", &bangun);
+                        self.properti_geov(ui, &v, i);
                     }
                     Kunci::Struktur(i) => {
                         let s = &l.struktur[i];
@@ -314,7 +392,7 @@ impl App {
             ui.horizontal(|ui| {
                 ui.add_space(10.0);
                 let t = if total > baris.len() { format!("{} baris (ditampilkan {})", fmt_ribu(total), fmt_ribu(baris.len())) } else { format!("{} baris", fmt_ribu(total)) };
-                ui.label(RichText::new(t).color(tema::REDUP).size(12.0));
+                ui.label(RichText::new(t).color(tema::redup()).size(12.0));
             });
             ui.add_space(4.0);
             egui::ScrollArea::horizontal().id_salt(id).show(ui, |ui| {
@@ -392,7 +470,7 @@ impl App {
                 ui.add_space(10.0);
                 ui.horizontal_wrapped(|ui| {
                     ui.add_space(10.0);
-                    ui.label(RichText::new("Pilih dataset bor, tabel GIS, channel atau titik pick-up di panel Project untuk melihat datanya.").color(tema::REDUP));
+                    ui.label(RichText::new("Pilih dataset bor, tabel GIS, channel atau titik pick-up di panel Project untuk melihat datanya.").color(tema::redup()));
                 });
             }
         }

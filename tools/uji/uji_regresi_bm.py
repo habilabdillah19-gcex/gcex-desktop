@@ -68,6 +68,73 @@ SIDIK_BX = """()=>{var m=BX.m,o={};Object.keys(m).sort().forEach(function(k){
   o[k]=JSON.stringify(m[k],function(_,v){if(ArrayBuffer.isView(v))v=Array.from(v);return typeof v==='number'?Math.round(v*1e3)/1e3:v;});});
   o.__collar=collars.length;return o;}"""
 
+IMPOR_MDL = r"""async (a)=>{var f=new File([new Uint8Array(a[0])],a[1]);bxDlg();await bxDlgFile(f);
+  document.querySelectorAll('.dm_at').forEach(function(e){e.checked=true;});await bxDlgGo();
+  var m=BX.m;return {n:m.n,ox:window.offX||0,oy:window.offY||0};}"""
+
+LAPOR_BM = r"""(a)=>{var o=rpO(),U=BX.ui,O=a.O;U.sgCol='';U.sg=2.5;
+  Object.assign(o,{gr:'au',atts:['au'],cuts:'0',grp:'bench',bh:5,bref:0,z0:'',z1:a.z1==null?'':String(a.z1),poly:'',polyOut:false,fA:'',
+    dom:'all',surf:'none',sx:[],frac:false,sfrac:false,show:false});
+  var dg=null;if(a.poly){window.DG=window.DG||{};DG.S=DG.S||[];dg={closed:true,inner:false,no:9901,
+    pts:a.poly.map(function(p){return [p[0]-offX,p[1]-offY];})};DG.S.push(dg);o.poly='dg:*';}
+  RP.ovr=a.tz?{tz:function(x,y){return O[2]+60+0.1*(x+offX-O[0]);}}:null;
+  try{rpRun();}finally{RP.ovr=null;if(dg)DG.S.splice(DG.S.indexOf(dg),1);}
+  var R=RP.res,T={v:0,t:0,n:0},B={};Object.keys(R.rows[0].G).forEach(function(k){var g=R.rows[0].G[k];B[k]=g.v;T.v+=g.v;T.t+=g.t;T.n+=g.n;});
+  return {vol:T.v,ton:T.t,n:T.n,nb:R.nb,bench:B};}"""
+
+
+RINGKAS_RL = r"""async (a)=>{var O=a.O,U=BX.ui;U.sgCol='';U.sg=2.5;var S={bench:5,ref:0,cut:'',cutA:''},A=['au'];
+  var ubah=function(R){var B={};R.rows.forEach(function(r){B[Math.round(r.bot/5)]=r.vol;});return {vol:R.total.vol,n:R.total.n,bench:B};};
+  var lok=ubah(bsLocal(S,A));
+  SA.mdlFileLast=new File([new Uint8Array(a.bytes)],a.name);var z0=window.bsZf;
+  window.bsZf=function(r){return r==='topo'?function(x,y){return O[2]+60+0.1*(x+offX-O[0]);}:null;};
+  try{var arus=ubah(await bsStream(S,A,{topo:true}));}finally{window.bsZf=z0;}
+  return {lok:lok,arus:arus};}"""
+
+
+def kasus_blok_induk(pg):
+    """Bug (umpan balik Mine Design Accuracy, 15 Des 2026): Reporting BM menguji PUSAT blok induk octree 48 x 48 x 24 m,
+    sehingga blok induk yang terpotong RL / permukaan / poligon dihitung utuh atau hilang utuh. Harus dipecah ke sub-blok
+    minimum (6 x 6 x 3 m) seperti Surpac; bench ditentukan pusat sub-blok. Harapan dihitung ulang per sub-blok di Python."""
+    sys.path.insert(0, str(ROOT / 'tools' / 'uji'))
+    import mdl_induk as MI
+    oo = pg.evaluate('[window.offX||0, window.offY||0]')
+    O = (round(oo[0]) - 96.0, round(oo[1]) - 96.0, 200.0)
+    f = Path(tempfile.mkdtemp(prefix='uji_bm_mdl_')) / 'bm_induk_uji.mdl'
+    B = MI.tulis(f, O)
+    M = pg.evaluate(IMPOR_MDL, [list(f.read_bytes()), f.name])
+    cek('6a impor .mdl octree sintetis: %d blok (harus %d)' % (M['n'], len(B)), M['n'] == len(B))
+    dekat = lambda a, b: abs(a - b) <= 1e-6 * max(1.0, abs(b))
+    # RL maksimum memotong blok induk + per bench 5 m
+    z1 = O[2] + 30
+    h = MI.harapan(B, z1=z1, bh=5, sg=2.5)
+    r = pg.evaluate(LAPOR_BM, {'O': O, 'z1': z1})
+    bb = {int(k): v for k, v in r['bench'].items()}
+    ok_b = set(bb) == set(h['bench']) and all(dekat(bb[k], h['bench'][k]) for k in h['bench'])
+    cek('6b RL maks memotong blok induk: volume %.1f m3 (harus %.1f), %d blok (harus %d), per bench %s'
+        % (r['vol'], h['vol'], r['nb'], h['nb'], 'cocok' if ok_b else 'BEDA'),
+        dekat(r['vol'], h['vol']) and dekat(r['ton'], h['ton']) and r['nb'] == h['nb'] == r['n'] and ok_b,
+        '' if ok_b else {'app': dict(sorted(bb.items())), 'harap': dict(sorted(h['bench'].items()))})
+    # topografi miring (permukaan atas) + poligon area
+    EC, NC = O[0] + 96, O[1] + 96
+    poly = [[EC - 50, NC - 70], [EC + 60, NC - 70], [EC + 60, NC + 40], [EC - 50, NC + 40]]
+    h = MI.harapan(B, poly=poly, tz=lambda x, y: O[2] + 60 + 0.1 * (x - O[0]), sg=2.5)
+    r = pg.evaluate(LAPOR_BM, {'O': O, 'poly': poly, 'tz': True})
+    cek('6c permukaan miring + poligon: volume %.1f m3 (harus %.1f), %d blok (harus %d)' % (r['vol'], h['vol'], r['nb'], h['nb']),
+        dekat(r['vol'], h['vol']) and dekat(r['ton'], h['ton']) and r['nb'] == h['nb'] == r['n'])
+    # ringkasan seluruh model per RL: bsLocal (tanpa batas) dan bsStream (baca file, di bawah topografi miring)
+    h = MI.harapan(B, bh=5, sg=2.5)
+    ht = MI.harapan(B, tz=lambda x, y: O[2] + 60 + 0.1 * (x - O[0]), bh=5, sg=2.5)
+    r = pg.evaluate(RINGKAS_RL, {'O': O, 'bytes': list(f.read_bytes()), 'name': f.name})
+    for nama, got, hh in (('bsLocal', r['lok'], h), ('bsStream di bawah topografi', r['arus'], ht)):
+        gb = {int(k): v for k, v in got['bench'].items()}
+        ok = (set(gb) == set(hh['bench']) and all(dekat(gb[k], hh['bench'][k]) for k in hh['bench'])
+              and dekat(got['vol'], hh['vol']) and got['n'] == hh['nb'])
+        cek('6d ringkasan per RL (%s): volume %.1f m3 (harus %.1f), %d blok (harus %d), per bench %s'
+            % (nama, got['vol'], hh['vol'], got['n'], hh['nb'], 'cocok' if ok else 'BEDA'), ok,
+            '' if ok else {'app': dict(sorted(gb.items())), 'harap': dict(sorted(hh['bench'].items()))})
+
+
 with sync_playwright() as pw:
     br = pw.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
     srv, P = server(HTML)
@@ -130,6 +197,8 @@ with sync_playwright() as pw:
         cek('5 simpan (%.1f MB) -> buka di konteks baru: block model identik (%d blok, rot.b=%s)' % (f.stat().st_size / 1e6, json.loads(B['n']), (json.loads(B['rot']) or {}).get('b')),
             not beda and not err2, 'berbeda: %s; galat: %s' % (beda, err2[:2]) if beda or err2 else '')
         ctx2.close()
+        # 6. blok induk octree dipecah ke sub-blok minimum di Reporting BM (bug 15 Des 2026)
+        kasus_blok_induk(pg)
     except Exception as ex_:
         cek('galat tak terduga: %s' % str(ex_)[:200], False)
     finally:

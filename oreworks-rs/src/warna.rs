@@ -19,6 +19,17 @@ pub fn col_r(v: f64, lo: f64, hi: f64) -> [f32; 3] {
     [(a[0] + (b[0] - a[0]) * f) / 255., (a[1] + (b[1] - a[1]) * f) / 255., (a[2] + (b[2] - a[2]) * f) / 255.]
 }
 
+/// `colR` dalam f64 (untuk warna heksa yang harus sama persis dengan HTML).
+pub fn col_r64(v: f64, lo: f64, hi: f64) -> [f64; 3] {
+    let den = (hi.log10() - lo.log10()).abs().max(f64::MIN_POSITIVE);
+    let mut t = (v.max(lo).log10() - lo.log10()) / den;
+    t = t.clamp(0.0, 1.0) * (TUR.len() - 1) as f64;
+    let i = (t.floor() as usize).min(TUR.len() - 2);
+    let f = t - i as f64;
+    let (a, b) = (TUR[i], TUR[i + 1]);
+    std::array::from_fn(|k| (a[k] as f64 + (b[k] as f64 - a[k] as f64) * f) / 255.)
+}
+
 /// Warna segmen lubang bor menurut Au (sama dengan `UEV`/`UCOL` versi HTML).
 pub fn warna_segmen(au: f64, src: &str) -> [f32; 3] {
     if au >= AU_LO {

@@ -149,6 +149,7 @@ impl<T> JsObj<T> {
     }
 }
 
+#[derive(Debug, Clone)]
 pub struct Csv {
     pub sep: char,
     pub hd0: Vec<String>,
@@ -328,7 +329,7 @@ pub fn nama_bawaan(berkas: &str, n_dataset: usize) -> String {
 
 pub type Titik = [f64; 3];
 
-fn path_at(pts: &[Titik], cum: &[f64], d: f64) -> Titik {
+pub(crate) fn path_at(pts: &[Titik], cum: &[f64], d: f64) -> Titik {
     if d <= 0.0 {
         return pts[0];
     }
@@ -354,7 +355,7 @@ fn cum_of(pts: &[Titik]) -> Vec<f64> {
 }
 
 /// `Math.hypot` tiga argumen (V8: diskalakan dengan nilai terbesar, jumlah Kahan).
-fn hypot3(a: f64, b: f64, c: f64) -> f64 {
+pub fn hypot3(a: f64, b: f64, c: f64) -> f64 {
     let (a, b, c) = (a.abs(), b.abs(), c.abs());
     let m = a.max(b).max(c);
     if m == 0.0 {
@@ -362,6 +363,24 @@ fn hypot3(a: f64, b: f64, c: f64) -> f64 {
     }
     let (mut sum, mut comp) = (0.0f64, 0.0f64);
     for x in [a, b, c] {
+        let r = x / m;
+        let s = r * r - comp;
+        let p = sum + s;
+        comp = (p - sum) - s;
+        sum = p;
+    }
+    sum.sqrt() * m
+}
+
+/// `Math.hypot` dua argumen (V8)
+pub fn hypot2(a: f64, b: f64) -> f64 {
+    let (a, b) = (a.abs(), b.abs());
+    let m = a.max(b);
+    if m == 0.0 {
+        return 0.0;
+    }
+    let (mut sum, mut comp) = (0.0f64, 0.0f64);
+    for x in [a, b] {
         let r = x / m;
         let s = r * r - comp;
         let p = sum + s;
@@ -488,6 +507,8 @@ pub struct Berkas {
     pub txt: String,
     pub kind: String,
     pub au: Option<usize>,
+    /// tabel yang sudah diurai & dipetakan (`vgFile` → `vgMapped`); `None` = urai `txt`
+    pub tb: Option<Csv>,
 }
 
 /// Lubang yang sudah ada di project (untuk mode upsert/append): lintasan absolut & kadar per segmen.
@@ -550,7 +571,10 @@ pub fn ds_build(files: &[Berkas], nm: &str, mode: &str, kind: &str, origin: Opti
         v
     };
     for f in files {
-        let Csv { sep, hd0, hd, rows } = csv_read(&f.txt);
+        let Csv { sep, hd0, hd, rows } = match &f.tb {
+            Some(t) => t.clone(),
+            None => csv_read(&f.txt),
+        };
         let k = if f.kind.is_empty() { ds_kind(&hd).to_string() } else { f.kind.clone() };
         let iid = ci(&hd, &rx.id);
         let (true, Some(iid)) = (!k.is_empty(), iid) else {
@@ -906,23 +930,26 @@ pub struct Rapi {
     pub simpan: J,
     /// kampanye baru (objek `KP.list` HTML) dari kolom Campaign
     pub kp_baru: Vec<J>,
+    /// channel / trench → fitur Pemetaan (`dsChToFm`)
+    pub kanal: Option<crate::kanal::ChFm>,
     pub pesan: Vec<String>,
     pub peringatan: Vec<String>,
     pub n_lubang: usize,
     pub n_geo: usize,
+    /// Hole_ID yang tidak dikenali kampanyenya (`KP.akhir`) → tombol "Pindahkan ke…"
+    pub tak: Vec<String>,
 }
 
-/// Langkah sesudah `dsBuild` di tombol "Proses dataset" HTML yang dapat dilakukan versi Rust.
-/// Channel / trench (src CH) belum bisa dipindah ke Pemetaan (`dsChToFm`) → dilewati dengan
-/// pemberitahuan (aturan collar-tanpa-survey ikut seperti HTML). Kolom Campaign belum membuat
-/// kampanye (`kpImpor`): `kn` / `tk` dibuang seperti HTML, lubang masuk kampanye bawaan.
-pub fn rapikan(mut d: J, kp: &mut KpKonteks) -> Rapi {
+/// Langkah sesudah `dsBuild` di tombol "Proses dataset" HTML: kampanye (`kpImpor`), lalu
+/// channel / trench (src CH) ke Pemetaan (`dsChToFm`, hasilnya di `Rapi::kanal`; aturan
+/// collar-tanpa-survey ikut seperti HTML), lalu objek dataset dengan kunci seperti `prjState`.
+pub fn rapikan(mut d: J, kp: &mut KpKonteks, fm: &FmKonteks) -> Rapi {
     let ambil = |d: &mut J, k: &str| d.as_object_mut().and_then(|o| o.remove(k)).unwrap_or(J::Null);
     let strs = |v: J| -> Vec<String> { v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default() };
-    let pesan = strs(ambil(&mut d, "used"));
+    let mut pesan = strs(ambil(&mut d, "used"));
     let mut peringatan = strs(ambil(&mut d, "warn"));
     let vert: HashSet<String> = strs(ambil(&mut d, "_vert")).into_iter().collect();
-    ambil(&mut d, "_sid");
+    let sid = ambil(&mut d, "_sid");
     let mut holes: Vec<J> = ambil(&mut d, "holes").as_array().cloned().unwrap_or_default();
     let buang = |d: &mut J, id: &str| {
         for k in ["geo", "ael", "hi"] {
@@ -933,19 +960,24 @@ pub fn rapikan(mut d: J, kp: &mut KpKonteks) -> Rapi {
     };
     let id_of = |h: &J| h.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
     // kpImpor dijalankan HTML sebelum dsChToFm
-    let (pesan_kp, kp_baru) = kp_impor(&mut holes, kp);
+    let (pesan_kp, kp_baru, tak) = kp_impor(&mut holes, kp);
     let ch: Vec<String> = holes.iter().filter(|h| h.get("src").and_then(|v| v.as_str()) == Some("CH")).map(id_of).collect();
+    let mut kanal = None;
     if !ch.is_empty() {
+        let hch: Vec<J> = holes.iter().filter(|h| h.get("src").and_then(|v| v.as_str()) == Some("CH")).cloned().collect();
+        let c = crate::kanal::ch_ke_fm(&d, &hch, &sid, &fm.els, &fm.ada, fm.o);
+        pesan.push(format!(
+            "{} channel / trench masuk ke Pemetaan sebagai Channel sampling ({} baru{}, {} interval) dan ke Data bor sebagai sumber Channel sampling. Daftarnya ada di panel Data › Pemetaan.",
+            c.n_baru + c.n_ubah,
+            c.n_baru,
+            if c.n_ubah > 0 { format!(", {} diperbarui", c.n_ubah) } else { String::new() },
+            crate::fmt_ribu(c.n_iv)
+        ));
+        kanal = Some(c);
         for id in &ch {
             buang(&mut d, id);
         }
         holes.retain(|h| h.get("src").and_then(|v| v.as_str()) != Some("CH"));
-        peringatan.push(format!(
-            "{} channel / trench (lubang hampir datar atau Hole_Purpose channel) dilewati: impor ke Pemetaan belum ada di versi Rust, pakai Ore Works HTML: {}{}",
-            ch.len(),
-            ch.iter().take(12).cloned().collect::<Vec<_>>().join(", "),
-            if ch.len() > 12 { ", …" } else { "" }
-        ));
         let rm: Vec<String> = holes.iter().map(id_of).filter(|id| vert.contains(id)).collect();
         if !rm.is_empty() && ch.len() >= holes.len() {
             holes.retain(|h| !vert.contains(&id_of(h)));
@@ -971,11 +1003,26 @@ pub fn rapikan(mut d: J, kp: &mut KpKonteks) -> Rapi {
     for k in ["hi", "info", "geo", "gcols", "ael", "acols"] {
         o.insert(k.into(), ambil(&mut d, k));
     }
-    let mut pesan = pesan;
+    // `vgAttach`: kategori kolom geologi & tabel mentah (editor tabel) ikut disimpan bila ada
+    for k in ["gcat", "raw"] {
+        if let Some(v) = d.as_object_mut().and_then(|m| m.remove(k)) {
+            o.insert(k.into(), v);
+        }
+    }
     if n_lubang > 0 {
         pesan.push(pesan_kp);
     }
-    Rapi { simpan: J::Object(o), kp_baru, pesan, peringatan, n_lubang, n_geo }
+    Rapi { simpan: J::Object(o), kp_baru, kanal, pesan, peringatan, n_lubang, n_geo, tak }
+}
+
+/// Pemetaan project yang dipakai `dsChToFm`.
+pub struct FmKonteks {
+    /// `FM.els`
+    pub els: Vec<String>,
+    /// nama channel yang sudah ada di Pemetaan
+    pub ada: HashSet<String>,
+    /// titik acuan project (sesudah impor)
+    pub o: Titik,
 }
 
 /// Kampanye project yang dipakai `kpImpor`.
@@ -994,7 +1041,7 @@ const PAL: [&str; 12] = ["#1e88e5", "#e53935", "#43a047", "#fb8c00", "#8e24aa", 
 /// `kpImpor`: kampanye pilihan → kolom Campaign (membuat kampanye baru) → aturan awalan →
 /// kampanye lama lubang; selain itu kampanye dasar GC / Eksplorasi. `kn` / `tk` dibuang.
 /// Mengembalikan pesan (tanpa HTML) dan objek kampanye baru.
-pub fn kp_impor(holes: &mut [J], kp: &mut KpKonteks) -> (String, Vec<J>) {
+pub fn kp_impor(holes: &mut [J], kp: &mut KpKonteks) -> (String, Vec<J>, Vec<String>) {
     let mut baru_list: Vec<J> = Vec::new();
     let mut cnt: JsObj<usize> = JsObj::new();
     let mut tak: Vec<String> = Vec::new();
@@ -1058,7 +1105,7 @@ pub fn kp_impor(holes: &mut [J], kp: &mut KpKonteks) -> (String, Vec<J>) {
             tak.iter().take(3).cloned().collect::<Vec<_>>().join(", ")
         );
     }
-    (m, baru_list)
+    (m, baru_list, tak)
 }
 
 /// `Math.max` dua argumen (NaN menular).

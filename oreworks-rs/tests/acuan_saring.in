@@ -1,0 +1,18 @@
+// dihasilkan oleh app-ow/index.html 0.40.2 (holePass terbungkus kampanye; skrip scratchpad acuan_saring.js)
+const ACUAN_BENCH: u64 = 221441487;
+const ACUAN_SARING: [(&str, usize, u64); 14] = [
+    ("kosong", 80, 348294917),
+    ("id", 21, 621682521),
+    ("bench", 40, 418282929),
+    ("bench_rl", 23, 606912088),
+    ("rl", 37, 699409751),
+    ("ore_ada", 73, 702678242),
+    ("ore_tak_k1", 68, 920202145),
+    ("eks_id_gc", 53, 176279331),
+    ("eks_mati", 53, 176279331),
+    ("bench_huruf", 80, 348294917),
+    ("rl_huruf", 80, 348294917),
+    ("turunan_k2", 5, 19473487),
+    ("turunan_k3", 20, 391026250),
+    ("k3_id", 65, 963710776),
+];

@@ -14,31 +14,8 @@ def patch(s: str) -> str:
     assert s.count(a) == 1, 'rpDef tidak ditemukan tepat satu kali'
     s = s.replace(a, "cuts:'0, 0.3, 0.5, 1, 2',grp:'bench',bh:5,show:false,sx:[],polyOut:false,frac:'',sfrac:false,sfN:4};}")
 
-    # 2) fungsi proporsi per blok, disiapkan sekali di awal rpRun
-    a = ("    var z0=parseFloat(o.z0),z1=parseFloat(o.z1),PL=o.poly?rpPoly(o.poly):null,"
-         "FA=o.fA&&m.num[o.fA]?m.num[o.fA]:null,fv=parseFloat(o.fV),"
-         "SGA=o.sgMode==='a'&&m.num[o.sgAttr]?m.num[o.sgAttr]:null,sg0=+o.sg||2.6;")
-    assert s.count(a) == 1, 'awal rpRun tidak ditemukan tepat satu kali'
-    s = s.replace(a, a + (
-        "\n    /* proporsi volume blok di dalam solid (0..1): blok perbatasan ikut seadanya, tidak dibulatkan */"
-        "\n    var FRQ=o.frac&&m.num[o.frac]?m.num[o.frac]:null,"
-        "FRC=function(i){if(!FRQ)return 1;var v=FRQ[i];return isFinite(v)&&v>=0?Math.min(1,v):0;},nOutFr=0;"))
-
-    # 3) tonase per blok
-    a = "mask[i]=1;T.push(m.sx[i]*m.sy[i]*m.sz[i]*sg);I.push(i);"
-    assert s.count(a) == 1, 'baris tonase tidak ditemukan tepat satu kali'
-    s = s.replace(a, ("var fr=FRC(i);if(FRQ&&!(fr>0)){nOutFr++;continue;}if(fs<1){fr*=fs;nSf++;}"
-                      "mask[i]=1;T.push(m.sx[i]*m.sy[i]*m.sz[i]*sg*fr);I.push(i);FR.push(fr);"))
-
-    # 4) volume per blok di agregasi
-    a = "r.n++;r.t+=t;r.v+=m.sx[i2]*m.sy[i2]*m.sz[i2];"
-    assert s.count(a) == 1, 'baris volume tidak ditemukan tepat satu kali'
-    s = s.replace(a, "r.n++;r.t+=t;r.v+=m.sx[i2]*m.sy[i2]*m.sz[i2]*FR[j];")
-
-    # 5) daftar proporsi sejajar T / I
-    a = "var n=m.n,mask=new Uint8Array(n),T=[],I=[],Kg=[],nb=0,"
-    assert s.count(a) == 1, 'deklarasi T/I tidak ditemukan tepat satu kali'
-    s = s.replace(a, "var n=m.n,mask=new Uint8Array(n),T=[],I=[],FR=[],Kg=[],nb=0,")
+    # 2)-5) proporsi per blok (FRQ / FRC), tonase & volume berproporsi: sejak 0.24.132 langsung di rpRun gcex_dh_base.html
+    #       (loop ditulis ulang untuk blok induk octree yang dipecah ke sub-blok minimum).
 
     # 6) pilihan di panel, di bawah poligon area
     a = ("  h+='<label>Poligon area (string Surpac / fitur tertutup Map)</label>"

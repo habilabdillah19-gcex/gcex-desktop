@@ -807,7 +807,12 @@ def bench_summary(path: str | Path, bench: float, ref: float, attrs: list[str], 
     """Tonase & kadar (rata-rata tertimbang ton) per flitch/bench untuk SELURUH model.
     Blok masuk bench menurut titik tengahnya: bench k = (ref + k*bench, ref + (k+1)*bench], sama dengan
     metode "Seperti Surpac" di GC-Ex (titik tengah di atas RL bawah dan tidak di atas RL atas).
-    Aturan SG sama dengan GC-Ex: kolom SG bila > 0; bila <= 0 / kosong -> SG pengganti (atau 0 = seperti Surpac)."""
+    Aturan SG sama dengan GC-Ex: kolom SG bila > 0; bila <= 0 / kosong -> SG pengganti (atau 0 = seperti Surpac).
+    0.24.125 (blok induk octree): blok yang lebih besar dari sub-blok minimum (level terdalam di file) dibagi ke irisan
+    setinggi sub-blok minimum (jumlah per sumbu = laporan._sub_n, sama dengan rpSubN di web-src/rpsub.js); tiap irisan
+    masuk bench menurut pusatnya dengan bagian volume 1/nz, dan jumlah blok dihitung sekali di irisan terbawah -- padanan
+    bsLocal di web-src/mdlsum.js. Rentang RL juga dinilai per irisan."""
+    from .laporan import _sub_n
     c, m = open_cache(path)
     names = {a["name"]: k for k, a in enumerate(c.ST)}
     num = {a["name"]: k for k, a in enumerate(c.ST) if a["type"] in (1, 2, 4, 5)}
@@ -819,6 +824,8 @@ def bench_summary(path: str | Path, bench: float, ref: float, attrs: list[str], 
     RT = m["root"]
     rep = sg_rep if (sg_rep is not None and sg_rep > 0) else sg
     nb_out: dict[int, dict] = {}
+    mL = int(m.get("maxL") or 0)                        # sub-blok minimum = level terdalam di file
+    mn = [RT[a] * 2.0 ** -mL for a in range(3)]
     step = 5_000_000
     # seluruh model: baca kolom berurutan per potongan (tanpa larik indeks raksasa di RAM)
     idx_all = select(c, z_min, z_max) if (z_min is not None or z_max is not None) else None
@@ -839,30 +846,48 @@ def bench_summary(path: str | Path, bench: float, ref: float, attrs: list[str], 
         if cut_attr is not None and cut is not None:
             ca = np.asarray(c.col(f"f{names[cut_attr]}", "<f8" if c.ST[names[cut_attr]]["type"] != 1 else "<i4")[ii], dtype=np.float64)
             keep &= np.isfinite(ca) & (ca >= cut)
-        if z_min is not None:
-            keep &= z > z_min  # rentang RL dipakai menurut titik tengah blok
-        if z_max is not None:
-            keep &= z <= z_max
-        b = (np.ceil((z - ref) / bench - 1e-9) - 1).astype(np.int64)  # (bawah, atas] seperti Surpac & GC-Ex
-        b, vol, t = b[keep], vol[keep], t[keep]
-        vals = {}
+        sudah = np.zeros(len(z), bool)
+        vk = {}
         for a in attrs:
             k = names[a]
-            v = np.asarray(c.col(f"f{k}", "<f8" if c.ST[k]["type"] != 1 else "<i4")[ii], dtype=np.float64)[keep]
-            ok = np.isfinite(v) & (v > -1e20)
-            vals[a] = (np.where(ok, v * t, 0.0), np.where(ok, t, 0.0))
-        if not len(b):
-            continue
-        u, inv = np.unique(b, return_inverse=True)
-        cnt = np.bincount(inv)
-        sv = np.bincount(inv, vol)
-        st = np.bincount(inv, t)
-        sa = {a: (np.bincount(inv, vals[a][0]), np.bincount(inv, vals[a][1])) for a in attrs}
-        for j, k in enumerate(u.tolist()):
-            o = nb_out.setdefault(k, {"n": 0, "vol": 0.0, "ton": 0.0, "s": {a: 0.0 for a in attrs}, "w": {a: 0.0 for a in attrs}})
-            o["n"] += int(cnt[j]); o["vol"] += float(sv[j]); o["ton"] += float(st[j])
-            for a in attrs:
-                o["s"][a] += float(sa[a][0][j]); o["w"][a] += float(sa[a][1][j])
+            vk[a] = np.asarray(c.col(f"f{k}", "<f8" if c.ST[k]["type"] != 1 else "<i4")[ii], dtype=np.float64)
+        # irisan per blok (blok minimum = 1 irisan di pusatnya)
+        sz = RT[2] * f
+        nz = _sub_n(RT[0] * f, RT[1] * f, sz, mins=mn)[:, 2]
+        for d in np.unique(nz[keep]).tolist():
+            pilih = keep & (nz == d)
+            dz = sz[pilih] / d
+            z0 = z[pilih] - sz[pilih] / 2 + dz / 2
+            for q in range(d):
+                zc = z0 + q * dz if d > 1 else z[pilih]
+                ok_z = np.ones(zc.size, bool)
+                if z_min is not None:
+                    ok_z &= zc > z_min  # rentang RL dipakai menurut pusat irisan
+                if z_max is not None:
+                    ok_z &= zc <= z_max
+                if not ok_z.any():
+                    continue
+                b = (np.ceil((zc[ok_z] - ref) / bench - 1e-9) - 1).astype(np.int64)  # (bawah, atas] seperti Surpac & GC-Ex
+                vq = (vol[pilih] / d if d > 1 else vol[pilih])[ok_z]
+                tq = (t[pilih] / d if d > 1 else t[pilih])[ok_z]
+                # jumlah blok: sekali per blok, di irisan lolos PERTAMA (terbawah) -- sama dengan bsLocal
+                pertama = (~sudah[pilih])[ok_z]
+                idq = np.flatnonzero(pilih)[ok_z]
+                sudah[idq] = True
+                u, inv = np.unique(b, return_inverse=True)
+                cnt = np.bincount(inv, pertama.astype(np.float64))
+                sv = np.bincount(inv, vq)
+                st = np.bincount(inv, tq)
+                sa = {}
+                for a in attrs:
+                    v = vk[a][pilih][ok_z]
+                    ok = np.isfinite(v) & (v > -1e20)
+                    sa[a] = (np.bincount(inv, np.where(ok, v * tq, 0.0)), np.bincount(inv, np.where(ok, tq, 0.0)))
+                for j, k in enumerate(u.tolist()):
+                    o = nb_out.setdefault(k, {"n": 0, "vol": 0.0, "ton": 0.0, "s": {a: 0.0 for a in attrs}, "w": {a: 0.0 for a in attrs}})
+                    o["n"] += int(round(cnt[j])); o["vol"] += float(sv[j]); o["ton"] += float(st[j])
+                    for a in attrs:
+                        o["s"][a] += float(sa[a][0][j]); o["w"][a] += float(sa[a][1][j])
     rows = []
     T = {"n": 0, "vol": 0.0, "ton": 0.0, "s": {a: 0.0 for a in attrs}, "w": {a: 0.0 for a in attrs}}
     for k in sorted(nb_out, reverse=True):
