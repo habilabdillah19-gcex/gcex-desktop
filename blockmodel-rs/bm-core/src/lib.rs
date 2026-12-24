@@ -38,4 +38,6 @@ pub mod tonase;
 pub mod titik;
 pub mod ukur;
 pub mod waktu;
+pub mod xlsx;
+pub mod xml;
 pub mod warna;

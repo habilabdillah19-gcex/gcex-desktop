@@ -16,6 +16,8 @@ pub struct Berkas {
     pub ukuran: u64,
     letak: u64,
     crc: u32,
+    /// catatannya di direktori arsip, apa adanya
+    pusat: Vec<u8>,
 }
 
 pub struct Arsip {
@@ -53,6 +55,17 @@ impl Write for Terbatas {
 
 impl Arsip {
     pub fn buka(p: &Path) -> Result<Arsip, String> {
+        let mut a = Self::buka_zip(p)?;
+        let m = a.teks("gcex_prj.json").ok().and_then(|t| json::baca(&t).ok()).filter(|m| json::teks(m, "format") == "gcex-prj");
+        a.manifest = m.ok_or("bukan file proyek GC-Ex (.prj)")?;
+        let app = json::teks(&a.manifest, "app");
+        if !app.is_empty() && app != APP {
+            return Err(format!("file ini proyek {app}. Buka dengan aplikasi {app}."));
+        }
+        Ok(a)
+    }
+    /// Daftar isi zip apa saja, tanpa memeriksa manifesnya.
+    pub fn buka_zip(p: &Path) -> Result<Arsip, String> {
         let mut f = File::open(p).map_err(io)?;
         let n = f.metadata().map_err(io)?.len();
         let ekor = n.min(66_000);
@@ -81,17 +94,11 @@ impl Arsip {
                 ukuran_arsip: u32_(&c, p + 20)? as u64,
                 ukuran: u32_(&c, p + 24)? as u64,
                 letak: u32_(&c, p + 42)? as u64,
+                pusat: c.get(p..p + 46 + nl + xl + cl).ok_or("direktori arsip rusak")?.to_vec(),
             });
             p += 46 + nl + xl + cl;
         }
-        let mut a = Arsip { f, berkas, manifest: Value::Null };
-        let m = a.teks("gcex_prj.json").ok().and_then(|t| json::baca(&t).ok()).filter(|m| json::teks(m, "format") == "gcex-prj");
-        a.manifest = m.ok_or("bukan file proyek GC-Ex (.prj)")?;
-        let app = json::teks(&a.manifest, "app");
-        if !app.is_empty() && app != APP {
-            return Err(format!("file ini proyek {app}. Buka dengan aplikasi {app}."));
-        }
-        Ok(a)
+        Ok(Arsip { f, berkas, manifest: Value::Null })
     }
 
     /// Salin isi satu berkas ke `keluar`; CRC diperiksa.
@@ -124,6 +131,51 @@ impl Arsip {
             return Err(format!("isi arsip rusak: {nama}"));
         }
         Ok(())
+    }
+
+    /// Arsip yang sama dengan isi beberapa berkas diganti; berkas lain disalin tanpa dibuka.
+    pub fn ganti(&self, baru: &[(String, Vec<u8>)]) -> Result<Vec<u8>, String> {
+        let (mut o, mut cd) = (vec![], vec![]);
+        for e in &self.berkas {
+            if e.ukuran_arsip.max(e.letak) >= u32::MAX as u64 {
+                return Err("arsip lebih dari 4 GB".into());
+            }
+            let mut p = e.pusat.clone();
+            let isi = if let Some((_, b)) = baru.iter().find(|x| x.0 == e.nama) {
+                let mut z = DeflateEncoder::new(vec![], Compression::default());
+                z.write_all(b).and_then(|_| z.finish()).map(|z| {
+                    let mut c = Crc::new();
+                    c.update(b);
+                    p[10..12].copy_from_slice(&8u16.to_le_bytes());
+                    for (i, x) in [c.sum(), z.len() as u32, b.len() as u32].into_iter().enumerate() {
+                        p[16 + 4 * i..20 + 4 * i].copy_from_slice(&x.to_le_bytes());
+                    }
+                    z
+                })
+            } else {
+                let mut f = self.f.try_clone().map_err(io)?;
+                f.seek(SeekFrom::Start(e.letak)).map_err(io)?;
+                let mut h = [0; 30];
+                f.read_exact(&mut h).map_err(io)?;
+                f.seek(SeekFrom::Current(u16_(&h, 26)? as i64 + u16_(&h, 28)? as i64)).map_err(io)?;
+                let mut z = vec![];
+                f.take(e.ukuran_arsip).read_to_end(&mut z).map(|_| z)
+            }
+            .map_err(io)?;
+            p[8] &= !8; // ukuran ditulis di kepala, bukan sesudah datanya
+            p[42..46].copy_from_slice(&(o.len() as u32).to_le_bytes());
+            // versi, bendera, cara, jam, tanggal, crc, dua ukuran, panjang nama; tanpa data tambahan
+            o.extend(b"PK\x03\x04");
+            o.extend(&p[6..30]);
+            o.extend([0; 2]);
+            o.extend(&p[46..46 + u16_(&p, 28)? as usize]);
+            o.extend(isi);
+            cd.extend(p);
+        }
+        let awal = o.len() as u32;
+        o.extend(&cd);
+        penutup(&mut o, self.berkas.len() as u16, cd.len() as u32, awal);
+        Ok(o)
     }
 
     pub fn teks(&self, nama: &str) -> Result<String, String> {
@@ -232,17 +284,21 @@ pub fn tulis<W: Write + Seek>(keluar: W, p: &Proyek, oleh: &str, sumber: Option<
     }
     let awal = w.n as u32;
     w.write_all(&cd).map_err(g)?;
-    let mut z = b"PK\x05\x06\0\0\0\0".to_vec();
-    z.extend(jml.to_le_bytes());
-    z.extend(jml.to_le_bytes());
-    z.extend((cd.len() as u32).to_le_bytes());
-    z.extend(awal.to_le_bytes());
-    z.extend([0; 2]);
+    let mut z = vec![];
+    penutup(&mut z, jml, cd.len() as u32, awal);
     w.write_all(&z).map_err(g)?;
     w.flush().map_err(g)?;
     Ok(w.n)
 }
 
+fn penutup(z: &mut Vec<u8>, jml: u16, cd: u32, awal: u32) {
+    z.extend(b"PK\x05\x06\0\0\0\0");
+    z.extend(jml.to_le_bytes());
+    z.extend(jml.to_le_bytes());
+    z.extend(cd.to_le_bytes());
+    z.extend(awal.to_le_bytes());
+    z.extend([0; 2]);
+}
 /// Tanggal dan jam gaya DOS dari cap waktu setempat.
 fn dos(ms: i64) -> (u16, u16) {
     let c = waktu::cap(ms);
