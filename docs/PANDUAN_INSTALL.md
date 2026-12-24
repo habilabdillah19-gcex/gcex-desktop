@@ -6639,3 +6639,10 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Siapa yang terkena:** hanya CSV tanpa kolom ukuran. File `.mdl` dan CSV yang punya kolom ukuran tidak berubah.
 - **Yang perlu dilakukan:** buka proyek yang modelnya berasal dari CSV seperti itu dan lihat **Ukuran blok** di panel Block Model. Bila tidak sesuai, import ulang CSV-nya, lalu hitung ulang laporan volume dan tonase yang pernah dibuat.
 - Bila model dibaca ulang dari file sumber di folder proyek, ukurannya dikoreksi sendiri dan panel Block Model menampilkan pemberitahuan.
+
+## 392. Drillhole 0.24.133, Block Model 0.24.127, Pit Studio 0.1.46, Pit Shell Optimization 0.1.12 — ukuran blok CSV & syarat penggunaan (24 Des 2026)
+
+- **GC-Ex Drillhole:** perbaikan ukuran blok yang sama dengan bagian 391. Block model CSV tanpa kolom ukuran dengan 100.000 baris atau lebih bisa terbaca dengan ukuran kelipatannya. Periksa **Ukuran blok**; bila tidak sesuai, import ulang CSV-nya dan hitung ulang laporan yang pernah dibuat.
+- **Syarat penggunaan:** saat pertama dibuka sesudah pembaruan, Block Model, Drillhole, Pit Studio dan Pit Shell Optimization meminta persetujuan sekali lagi karena teks syaratnya sudah diperbarui. Klik **Baca selengkapnya** untuk teks lengkap, lalu **Setuju**. Project dan lisensi tidak terpengaruh.
+- **DB-Ex 0.46.16 dan Ore Works 0.40.3** ikut naik versi karena berkas jendela bersama (`electron/`) berubah. Teks syaratnya tetap, jadi tidak ada pertanyaan ulang dan tidak ada perubahan fitur.
+- **Pit Shell Optimization NATIVE 0.1.6:** meminta persetujuan atas teks syarat yang sama dengan versi installer; persetujuan di salah satunya berlaku untuk keduanya.

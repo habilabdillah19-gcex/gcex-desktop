@@ -83,6 +83,13 @@ fn penyimpan_aktivasi_jam_mundur_dan_hapus() {
     assert!(syarat_disetujui(&dir));
     let v: Value = serde_json::from_slice(&std::fs::read(berkas_setelan(&dir)).unwrap()).unwrap();
     assert_eq!(v["theme"], "gelap");
+    // versi mengikuti teks yang ditampilkan; persetujuan teks lama diminta ulang, yang lebih baru (dari versi Electron) berlaku
+    let teks = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../legal-pso/SYARAT_PENGGUNAAN.txt")).unwrap();
+    assert!(teks.contains(&format!("terms version: {VERSI_SYARAT}")));
+    for (t, ok) in [("2026-10-29", false), ("2027-01-05", true)] {
+        std::fs::write(berkas_setelan(&dir), format!(r#"{{"termsAccepted":"{t}"}}"#)).unwrap();
+        assert_eq!(syarat_disetujui(&dir), ok, "{t}");
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }
 

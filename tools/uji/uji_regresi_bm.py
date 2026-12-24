@@ -11,11 +11,12 @@ Kasus:
   5. Simpan project (.dh3d) -> buka di konteks browser BARU (IndexedDB kosong): block model identik
      (jumlah, pusat, ukuran blok, rotasi, kolom kadar) dan jumlah collar data latihan sama.
   6. Blok induk octree dipecah ke sub-blok minimum di Reporting BM dan ringkasan per RL.
+  9. (dijalankan pertama) Syarat penggunaan: teks yang diperbarui meminta persetujuan ulang, per aplikasi.
   7. CSV 200.000 blok tanpa kolom ukuran: ukuran blok tidak terbaca kelipatannya (7a impor, 7b buka folder proyek lama).
 Pakai : python tools/uji/uji_regresi_bm.py [--html path/ke/index.html]   (keluar 0 bila semua LULUS, 1 bila ada GAGAL)
 Tambahkan kasus setiap perbaikan bug / fitur baru Block Model.
 """
-import json, math, random, shutil, subprocess, sys, tempfile, time, urllib.request
+import json, math, random, re, shutil, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -153,6 +154,26 @@ def kasus_ukuran_csv(pg):
         benar(r['B']) and 'dikoreksi' in r['B']['warn'] and 'dikoreksi' not in r['C']['warn'], '' if benar(r['B']) else r['B'])
 
 
+def kasus_syarat():
+    """Bug (24 Des 2026): electron/main.js memakai satu tanggal tetap, sehingga pengguna lama tidak diminta menyetujui teks syarat
+    yang diperbarui 27 Nov 2026. Versi wajib dibaca dari teks syarat aplikasi itu sendiri."""
+    main = (ROOT / 'electron' / 'main.js').read_text(encoding='utf-8')
+    tetap = re.search(r"const TERMS_VERSION = '([^']+)'", main)[1]
+    js = """const y=require(process.argv[1]),fs=require('fs');console.log(JSON.stringify(process.argv.slice(2).map(function(f){
+      var v=y.versiTeks(fs.readFileSync(f,'utf8'));return [v,y.berlaku('2026-10-29',v),y.berlaku(v,v),y.berlaku(undefined,v)];})));"""
+    d = ['legal', 'legal-gcex', 'legal-ps', 'legal-pso']
+    try:
+        o = json.loads(subprocess.run(['node', '-e', js, str(ROOT / 'electron' / 'syarat.js')] + [str(ROOT / x / 'SYARAT_PENGGUNAAN.txt') for x in d],
+                                      capture_output=True, text=True, check=True).stdout)
+    except Exception as e:
+        return cek('9 syarat penggunaan', False, str(e)[:200])
+    cek('9a versi syarat dibaca dari teks tiap aplikasi %s, cadangan %s tidak lebih lama' % ([x[0] for x in o], tetap),
+        all(x[0] and x[0] <= tetap for x in o) and 'syarat.berlaku(s.termsAccepted, wajib)' in main)
+    cek('9b persetujuan 2026-10-29: tetap berlaku untuk DB-Ex / Ore Works, diminta ulang di BM / Drillhole / Pit Studio / Pit Shell',
+        [x[1] for x in o] == [True, False, False, False] and all(x[2] and not x[3] for x in o), o)
+
+
+kasus_syarat()
 with sync_playwright() as pw:
     br = pw.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
     srv, P = server(HTML)
