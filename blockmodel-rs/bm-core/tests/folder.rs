@@ -123,6 +123,7 @@ fn sambung_lagi_isi_sama_bukan_konflik() {
     let mut g = u.orang("Budi");
     g.sambung(&p, 1).unwrap();
     assert!(g.konflik.is_none() && g.base == 2);
+    assert_eq!(g.simpan(&p, false, "otomatis").unwrap(), Hasil::TidakBerubah);
 }
 
 #[test]
@@ -304,4 +305,26 @@ fn simpanan_lokal() {
     assert_eq!((&q.data, &q.work["bx"], q.tanggal), (&p.data, &p.work["bx"], p.tanggal));
     l.hapus("VeinA_Simulasi").unwrap();
     assert!(l.daftar().is_empty() && l.folder("VeinA_Simulasi").is_none());
+}
+
+#[test]
+fn project_senama_yang_belum_masuk_folder_tidak_tertimpa() {
+    let d = Sementara::baru("senama");
+    let mut l = Lokal::buka(&d.0);
+    let mut p = Proyek::baru("A".into(), String::new(), json!({"topoData": []}), json!({"site": "lama"}));
+    assert_eq!(l.pasang(&p).unwrap(), None);
+    assert_eq!(l.pasang(&p).unwrap(), None, "isi sama: tidak digandakan");
+    p.setel_site("baru");
+    let geser = l.pasang(&p).unwrap().expect("yang lama diamankan");
+    assert_eq!((l.muat(&geser).unwrap().site(), l.muat("A").unwrap().site()), ("lama", "baru"));
+    assert_eq!(l.daftar().len(), 2);
+    // yang sudah ada di folder proyek boleh diganti
+    l.di_folder("A");
+    p.setel_site("dari folder");
+    assert_eq!(l.pasang(&p).unwrap(), None);
+    // berubah lagi sesudah itu: kembali dianggap belum masuk folder
+    p.setel_site("lokal lagi");
+    l.simpan(&p).unwrap();
+    p.setel_site("x");
+    assert!(l.pasang(&p).unwrap().is_some());
 }

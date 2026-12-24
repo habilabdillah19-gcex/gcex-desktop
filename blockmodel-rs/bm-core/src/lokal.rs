@@ -75,6 +75,7 @@ impl Lokal {
     pub fn simpan(&mut self, p: &Proyek) -> Result<(), String> {
         let d = self.dir(&p.nama);
         fs::create_dir_all(&d).map_err(|e| format!("simpanan di komputer ini gagal: {e}"))?;
+        let _ = fs::remove_file(d.join("di_folder"));
         let akhir = self.akhir.take().filter(|a| a.0 == p.nama);
         if !akhir.as_ref().is_some_and(|a| Arc::ptr_eq(&a.1, &p.data)) {
             tulis_aman(&d.join("data.json"), json::tulis(&json!({"nama": p.nama, "tanggal": p.tanggal, "data": *p.data})).as_bytes())?;
@@ -94,6 +95,40 @@ impl Lokal {
         tulis_aman(&d.join("info.json"), json::tulis(&json!({"nama": p.nama, "disimpan": waktu::sekarang(), "ket": ket})).as_bytes())?;
         self.akhir = Some((p.nama.clone(), p.data.clone(), p.work.clone()));
         Ok(())
+    }
+
+    /// Catat bahwa salinan ini sudah ada juga di folder proyek.
+    pub fn di_folder(&self, nama: &str) {
+        let _ = fs::write(self.dir(nama).join("di_folder"), "");
+    }
+
+    /// Simpan project yang baru dibuka. Bila di komputer ini ada project senama yang isinya berbeda dan belum masuk folder
+    /// proyek, project lama itu diganti nama dulu. Hasil: nama barunya.
+    pub fn pasang(&mut self, p: &Proyek) -> Result<Option<String>, String> {
+        let d = self.dir(&p.nama);
+        let mut geser = None;
+        if d.join("kerja.json").exists() && !d.join("di_folder").exists() {
+            let sama = self.muat(&p.nama).is_ok_and(|q| q.data == p.data && q.kerja_folder() == p.kerja_folder());
+            if !sama {
+                let cap = waktu::cap(waktu::sekarang());
+                let mut baru = format!("{} (lokal {cap})", p.nama);
+                for n in 2.. {
+                    if !self.dir(&baru).exists() {
+                        break;
+                    }
+                    baru = format!("{} (lokal {cap}-{n})", p.nama);
+                }
+                fs::rename(&d, self.dir(&baru)).map_err(|e| format!("salinan lama project ini tidak bisa diamankan: {e}"))?;
+                let i = self.dir(&baru).join("info.json");
+                let mut v = fs::read_to_string(&i).ok().and_then(|t| json::baca(&t).ok()).filter(Value::is_object).unwrap_or(json!({}));
+                v["nama"] = baru.clone().into();
+                tulis_aman(&i, json::tulis(&v).as_bytes())?;
+                geser = Some(baru);
+            }
+        }
+        self.akhir = None;
+        self.simpan(p)?;
+        Ok(geser)
     }
 
     pub fn muat(&self, nama: &str) -> Result<Proyek, String> {

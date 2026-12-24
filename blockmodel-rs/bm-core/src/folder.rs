@@ -421,15 +421,17 @@ impl Folder {
         self.hash_akhir.clear();
         self.data_tertulis.clear();
         self.konflik = None;
-        if let Isi::Ada(i) = self.intip()?
-            && json::bulat(&i.meta, "rev") > base
-        {
+        if let Isi::Ada(i) = self.intip()? {
+            let rev = json::bulat(&i.meta, "rev");
             let dh = self.hash_data(p);
             let kita = kemas::hash(&Self::body(p, &dh));
             if kemas::hash(&json::tulis(&i.body)) == kita {
-                self.base = json::bulat(&i.meta, "rev");
+                self.base = rev;
                 self.hash_akhir = kita;
-            } else {
+                if meta_berkas(&self.dir.join(DATA)).is_some_and(|m| json::teks(&m, "hash") == dh) {
+                    self.data_tertulis = dh;
+                }
+            } else if rev > base {
                 self.konflik = Some(i.meta);
             }
         }

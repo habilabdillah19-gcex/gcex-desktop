@@ -28,18 +28,9 @@ warna! {
     latar_3d = 0xECEDEF, 0x161616;
     kotak = 0xFFFFFF, 0x1F1F1F;
     halus = 0xF7F7F8, 0x323232;
-}
-fn berkas_pref() -> Option<std::path::PathBuf> {
-    std::env::current_exe().ok().map(|p| p.with_file_name("GCEx-BlockModel_tema.txt"))
-}
-/// Tema tersimpan di `GCEx-BlockModel_tema.txt` di samping .exe (portable); bawaan gelap.
-pub fn muat_pref() -> bool {
-    berkas_pref().and_then(|f| std::fs::read_to_string(f).ok()).map_or(true, |k| k.trim() != "terang")
-}
-pub fn simpan_pref(gelap_: bool) {
-    if let Some(f) = berkas_pref() {
-        let _ = std::fs::write(f, if gelap_ { "gelap" } else { "terang" });
-    }
+    awas = 0x9A3412, 0xF2A65A;
+    awas_latar = 0xFCE9D6, 0x4A3018;
+    oke = 0x256B3C, 0x7CC48F;
 }
 pub const TEBAL: &str = "plex-600";
 pub const MONO_TEBAL: &str = "mono-600";
