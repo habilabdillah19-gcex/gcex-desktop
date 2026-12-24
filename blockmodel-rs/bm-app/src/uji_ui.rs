@@ -30,7 +30,7 @@ fn jendela_terlukis_tanpa_panik() {
     a.buka_berkas(p);
     m.selesai(&mut a);
     for (id, _) in pohon::AKAR {
-        a.pilih = id;
+        a.pilih = id.into();
         lukis(&mut a, &m.ctx, 1480.0, 900.0);
         lukis(&mut a, &m.ctx, 800.0, 500.0);
     }
@@ -638,7 +638,7 @@ fn proyek_baru_dari_csv_setelan_tersimpan_dan_terbuka_lagi() {
     let mut a = m.app("Budi");
     impor(&m, &mut a, csv(&m, "blok uji.csv", 0.0));
     let p = a.proyek.as_ref().unwrap();
-    assert_eq!((p.nama.as_str(), &p.work["bxName"], &p.work["hasBx"], a.pilih), ("blok uji", &serde_json::json!("blok uji"), &serde_json::json!(true), "bm"));
+    assert_eq!((p.nama.as_str(), &p.work["bxName"], &p.work["hasBx"], a.pilih.as_str()), ("blok uji", &serde_json::json!("blok uji"), &serde_json::json!(true), "bm"));
     assert_eq!(a.v.model().unwrap().n, 72);
     let h = a.v.hasil.clone().unwrap();
     assert_eq!((h.pilihan.idx.len(), h.stat.total.n, h.kotak.len()), (72, 72, 72));
@@ -830,7 +830,7 @@ fn ukur_dan_garis_sayatan_di_layar() {
     let Alat::Ukur(u) = &a.v.alat else { panic!() };
     assert!((u.ruas()[0].d - 40.0 * a.v.p2.mpp).abs() < 1e-6);
     for id in ["bm", "set", "proj"] {
-        a.pilih = id;
+        a.pilih = id.into();
         a.v.slicer = true;
         lukis(&mut a, &m.ctx, 1480.0, 900.0);
         lukis(&mut a, &m.ctx, 800.0, 500.0);
@@ -1036,4 +1036,264 @@ fn blok_tebal_tidak_terpotong_di_2d() {
         let q = mvp * glam::DVec4::new(5.0, 5.0, z, 1.0);
         assert!((0.0..=1.0).contains(&q.z), "z {z}: {}", q.z);
     }
+}
+
+// ---------- data spasial & data referensi ----------
+use crate::lapis::{Id, Wujud};
+use crate::ui_spasial::Peran;
+
+/// Bidang miring 6 × 5 titik di sekitar blok uji, sebagai string STR (urutan Y, X, Z).
+fn str_bidang(m: &Meja, nama: &str, x0: f64, z0: f64) -> PathBuf {
+    let mut t = String::from("fiktif,1-Jan-26,,\n0, 0.000, 0.000, 0.000,\n");
+    for j in 0..5 {
+        for i in 0..6 {
+            t += &format!("{}, {:.3}, {:.3}, {:.3},\n", j + 1, 9_000_000.0 + 10.0 * j as f64 + (i % 2) as f64, x0 + 12.0 * i as f64, z0 + i as f64 * (1.0 + 0.2 * j as f64));
+        }
+        t += "0, 0.000, 0.000, 0.000,\n";
+    }
+    t += "0, 0.000, 0.000, 0.000,END\n";
+    let p = m.d.join(nama);
+    fs::write(&p, t).unwrap();
+    p
+}
+fn berkas(m: &Meja, nama: &str, isi: &[u8]) -> PathBuf {
+    let p = m.d.join(nama);
+    fs::write(&p, isi).unwrap();
+    p
+}
+fn isi_pesan(a: &mut App) -> (String, String) {
+    match a.dialog.take() {
+        Some(Dialog::Pesan(j, t)) => (j, t),
+        _ => panic!("jendela pesan tidak terbuka"),
+    }
+}
+fn n_segitiga(a: &App, id: Id) -> usize {
+    a.muka_tampil().iter().find(|m| m.id == id).map_or(0, |m| m.isi.segitiga.len() / 3)
+}
+const OBJ: &[u8] = b"v 500010 9000010 100\nv 500050 9000010 100\nv 500030 9000030 100\nv 500030 9000020 118\nf 1 2 4\nf 2 3 4\nf 3 1 4\nf 1 3 2\n";
+
+#[test]
+fn topo_pit_diimpor_tampil_disimpan_dan_terbuka_lagi() {
+    let m = Meja::baru("spasial");
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "blok.csv", 0.0));
+    a.impor_garis(Peran::Topo, false, vec![str_bidang(&m, "topo.str", 500_000.0, 112.0)]);
+    m.selesai(&mut a);
+    let (j, t) = isi_pesan(&mut a);
+    assert_eq!(j, "Topografi ditambah");
+    assert!(t.starts_with("topo.str: ") && t.contains(" titik"), "{t}");
+    assert_eq!((a.pilih.as_str(), a.sp.atur.topo), ("sp.topo", true));
+    a.impor_garis(Peran::Pit, false, vec![str_bidang(&m, "pit.str", 500_000.0, 101.0)]);
+    m.selesai(&mut a);
+    a.dialog = None;
+    let penuh = n_segitiga(&a, Id::Topo);
+    assert!(penuh >= 30 && n_segitiga(&a, Id::Pit) >= 30);
+
+    // wujud garis: permukaannya hilang, garisnya muncul
+    a.sp.atur.topo_wujud = Wujud::Garis;
+    a.tampilan_berubah();
+    m.selesai(&mut a);
+    assert_eq!(n_segitiga(&a, Id::Topo), 0);
+    assert!(a.sp.potongan.ruas.len() >= 20);
+    // buka atap: topografi di atas blok yang tampil disembunyikan
+    a.sp.atur.topo_wujud = Wujud::Dua;
+    a.sp.atur.buka = true;
+    a.tampilan_berubah();
+    m.selesai(&mut a);
+    let sisa = n_segitiga(&a, Id::Topo);
+    assert!(sisa < penuh, "{sisa} < {penuh}");
+
+    // file jauh dari area ditolak, data lama utuh
+    let n = a.proyek.as_ref().unwrap().data["topoData"].as_array().unwrap().len();
+    a.impor_garis(Peran::Topo, true, vec![str_bidang(&m, "jauh.str", 700_000.0, 112.0), berkas(&m, "foto.tif", b"x")]);
+    m.selesai(&mut a);
+    let (j, t) = isi_pesan(&mut a);
+    assert_eq!(j, "Topografi tidak berubah");
+    assert!(t.contains("jauh.str: tidak overlap") && t.contains("foto.tif: file raster masuk ke Orthofoto"), "{t}");
+    let ada = |a: &App| a.proyek.as_ref().unwrap().data["topoData"].as_array().unwrap().len();
+    assert_eq!(ada(&a), n);
+    // ditambah: dua kali lipat (dipisah null); diganti: kembali
+    for (ganti, harap) in [(false, 2 * n + usize::from(!a.proyek.as_ref().unwrap().data["topoData"][n - 1].is_null())), (true, n)] {
+        a.impor_garis(Peran::Topo, ganti, vec![str_bidang(&m, "topo.str", 500_000.0, 112.0)]);
+        m.selesai(&mut a);
+        a.dialog = None;
+        assert_eq!(ada(&a), harap);
+    }
+
+    // penampang tegak: garis profil topografi dan pit
+    a.mode_sayatan(Mode::Slicer);
+    (a.v.say.dip, a.v.say.dip_az) = (90.0, 90.0);
+    a.v.say.setel_pos(&a.v.area.clone(), 1.0);
+    m.selesai(&mut a);
+    a.v.say.profil = false;
+    a.sayatan_berubah(false);
+    m.selesai(&mut a);
+    let tanpa = a.sp.potongan.ruas.len();
+    a.v.say.profil = true;
+    a.sayatan_berubah(false);
+    m.selesai(&mut a);
+    assert!(a.sp.potongan.ruas.len() > tanpa, "profil tampil");
+
+    tunggu_simpan(&m, &mut a);
+    let (atur, data) = (a.sp.atur.clone(), a.proyek.as_ref().unwrap().data.clone());
+    let mut b = m.app("Budi");
+    let e = b.daftar[0].clone();
+    b.buka_lokal(&e);
+    m.selesai(&mut b);
+    assert_eq!((&b.sp.atur, &b.proyek.as_ref().unwrap().data), (&atur, &data));
+    assert_eq!(n_segitiga(&b, Id::Topo), sisa);
+    assert!(!b.belum_aman(), "membuka saja tidak menandai perubahan");
+}
+
+#[test]
+fn topo_di_proyek_kosong_menjadi_acuan_koordinat() {
+    let m = Meja::baru("acuan");
+    let mut a = m.app("Budi");
+    a.mulai(bm_core::proyek::Proyek::baru("Kosong".into(), bm_core::waktu::iso(bm_core::waktu::sekarang()), serde_json::json!({}), serde_json::json!({})), None);
+    m.selesai(&mut a);
+    // ortofoto belum bisa: areanya belum diketahui
+    a.impor_orto(vec![berkas(&m, "o.png", b"x")]);
+    assert_eq!(isi_pesan(&mut a).0, "Orthofoto belum bisa diimport");
+    a.impor_garis(Peran::Topo, false, vec![str_bidang(&m, "topo.str", 500_000.0, 112.0)]);
+    m.selesai(&mut a);
+    a.dialog = None;
+    assert!(a.proyek.as_ref().unwrap().data["anch"].is_array());
+    assert!((a.v.area.g[1] + a.v.area.off[0] - 500_060.0).abs() < 100.0, "{:?}", a.v.area);
+    assert!(n_segitiga(&a, Id::Topo) > 0);
+}
+
+#[test]
+fn ortofoto_diimpor_dan_dihapus() {
+    let m = Meja::baru("orto");
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "blok.csv", 0.0));
+    let mut png = vec![];
+    {
+        let mut e = png::Encoder::new(&mut png, 40, 30);
+        e.set_color(png::ColorType::Rgb);
+        e.write_header().unwrap().write_image_data(&(0..40 * 30 * 3).map(|i| (i * 7 % 251) as u8).collect::<Vec<_>>()).unwrap();
+    }
+    a.impor_orto(vec![berkas(&m, "o.png", &png), berkas(&m, "o.pgw", b"2\n0\n0\n-2\n499991\n9000049\n")]);
+    m.selesai(&mut a);
+    assert_eq!(isi_pesan(&mut a).0, "Orthofoto diganti");
+    let tek = |a: &App| a.muka_tampil().iter().find(|m| matches!(m.id, Id::Orto | Id::Orto2d)).map_or(0, |m| m.isi.tekstur.as_ref().unwrap().1.len());
+    assert_eq!(tek(&a), 6, "tanpa topografi: bidang datar");
+    a.impor_garis(Peran::Topo, false, vec![str_bidang(&m, "topo.str", 500_000.0, 112.0)]);
+    m.selesai(&mut a);
+    a.dialog = None;
+    assert!(tek(&a) > 60, "dibentangkan di topografi");
+    a.mode_sayatan(Mode::Datar);
+    a.buka_2d(true);
+    m.selesai(&mut a);
+    assert_eq!(tek(&a), 6, "latar plan 2D");
+    // kembali dari simpanan
+    tunggu_simpan(&m, &mut a);
+    let mut b = m.app("Budi");
+    let e = b.daftar[0].clone();
+    b.buka_lokal(&e);
+    m.selesai(&mut b);
+    assert!(b.sp.orto.is_some() && b.sp.atur.orto);
+    // berkas rusak: ortofoto lama tetap
+    b.impor_orto(vec![berkas(&m, "rusak.tif", b"bukan tiff")]);
+    m.selesai(&mut b);
+    assert_eq!(isi_pesan(&mut b).0, "Orthofoto tidak berubah");
+    assert!(b.sp.orto.is_some());
+}
+
+#[test]
+fn rujukan_diimpor_dipindah_dihapus() {
+    let m = Meja::baru("rujukan");
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "blok.csv", 0.0));
+    a.impor_model(false, vec![berkas(&m, "vein.obj", OBJ)]);
+    m.selesai(&mut a);
+    let (_, t) = isi_pesan(&mut a);
+    assert_eq!((t.as_str(), a.pilih.as_str()), ("vein: 4 titik, 4 segitiga", "wf.0.vein"));
+    assert_eq!(n_segitiga(&a, Id::Model(0)), 4);
+    a.impor_titik(vec![berkas(&m, "ukur.csv", b"ID,X,Y,Z,KODE\nA1,500010,9000010,101,toe\nA2,500020,9000015,104,crest\n")]);
+    m.selesai(&mut a);
+    a.dialog = None;
+    a.impor_tali(vec![str_bidang(&m, "batas.str", 500_000.0, 103.0)]);
+    m.selesai(&mut a);
+    a.dialog = None;
+    assert_eq!((a.sp.potongan.titik.len(), a.sp.potongan.label.len(), a.sp.potongan.ruas.len()), (2, 2, 25));
+    assert_ne!(a.sp.potongan.titik[0].warna, a.sp.potongan.titik[1].warna, "warna menurut KODE");
+
+    // dipindah ke Data Referensi, ikut terlihat di pohon
+    a.sp.ruj.muka[0].permukaan = true;
+    a.rujukan_berubah();
+    a.pilih = "ref".into();
+    m.selesai(&mut a);
+    let ada = |a: &App, id: &str| a.simpul().iter().any(|s| s.cari(id).is_some());
+    assert!(ada(&a, "ref.models.0.vein") && !ada(&a, "wf.0.vein"));
+
+    // penampang memotong: hanya irisan; solid tembus bila diminta
+    a.mode_sayatan(Mode::Datar);
+    a.v.say.setel_pos(&a.v.area.clone(), 105.0);
+    a.v.say.tebal = 2.0;
+    a.v.say.potong = true;
+    a.sp.atur.solid = false;
+    a.sayatan_berubah(false);
+    m.selesai(&mut a);
+    assert_eq!(n_segitiga(&a, Id::Model(0)), 0);
+    assert!(a.sp.potongan.titik.len() == 1 && !a.sp.potongan.ruas.is_empty(), "{}", a.sp.potongan.titik.len());
+    a.sp.atur.solid = true;
+    a.tampilan_berubah();
+    m.selesai(&mut a);
+    assert!(a.muka_tampil().iter().any(|x| x.id == Id::Model(0) && x.op <= 0.25));
+
+    tunggu_simpan(&m, &mut a);
+    let mut b = m.app("Budi");
+    let e = b.daftar[0].clone();
+    b.buka_lokal(&e);
+    m.selesai(&mut b);
+    assert_eq!(b.sp.ruj.ke_json(), a.sp.ruj.ke_json());
+    assert!(b.sp.ruj.muka[0].permukaan && !b.belum_aman());
+
+    // berkas yang salah tidak menambah apa pun
+    b.impor_tali(vec![berkas(&m, "x.txt", b"halo")]);
+    m.selesai(&mut b);
+    assert_eq!(isi_pesan(&mut b), ("String tidak terbaca".into(), "x.txt: hanya .str atau .dxf".into()));
+    assert_eq!(b.sp.ruj.tali.len(), 1);
+}
+
+/// Pembuat proyek contoh untuk tangkapan layar: `CONTOH_DIR=<folder> cargo test contoh_layar -- --ignored`.
+#[test]
+#[ignore]
+fn contoh_layar() {
+    let d = PathBuf::from(std::env::var_os("CONTOH_DIR").expect("CONTOH_DIR"));
+    let m = Meja::baru("contoh");
+    let mut a = m.app("Budi");
+    let f = |n: &str| vec![d.join(n)];
+    impor(&m, &mut a, d.join("blok.csv"));
+    let simpan = |a: &mut App, n: &str| {
+        a.tampilan_berubah();
+        a.catat_tampilan();
+        a.simpan_prj(d.join(n), None);
+        m.selesai(a);
+        a.dialog = None;
+    };
+    a.impor_garis(Peran::Topo, false, f("topo.str"));
+    m.selesai(&mut a);
+    a.impor_garis(Peran::Pit, false, f("pit.str"));
+    m.selesai(&mut a);
+    a.impor_model(false, f("vein.obj"));
+    m.selesai(&mut a);
+    a.impor_titik(f("titik.csv"));
+    m.selesai(&mut a);
+    simpan(&mut a, "a.prj");
+    a.impor_orto(vec![d.join("foto.png"), d.join("foto.pgw")]);
+    m.selesai(&mut a);
+    a.sp.atur.buka = true;
+    a.sp.atur.pit_wujud = Wujud::Dua;
+    simpan(&mut a, "b.prj");
+    a.mode_sayatan(Mode::Datar);
+    a.v.say.setel_pos(&a.v.area.clone(), 107.0);
+    a.buka_2d(true);
+    simpan(&mut a, "c.prj");
+    a.v.say.mode = Mode::Slicer;
+    (a.v.say.dip, a.v.say.dip_az) = (90.0, 0.0);
+    a.v.say.pusat = [Some(500050.0), Some(9000030.0), Some(110.0)];
+    a.v.say.setel_pos(&a.v.area.clone(), 0.0);
+    simpan(&mut a, "d.prj");
 }

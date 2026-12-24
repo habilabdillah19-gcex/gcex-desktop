@@ -14,7 +14,7 @@
 | 0 | Kerangka, perekam kunci jawaban, inventaris, jendela | **selesai** |
 | 1 | Project, folder, kunci, SQLite, lisensi | **selesai**, kecuali pengisian `gcex_proyek.db`: mesinnya sudah ada (`projdb.rs`), tabelnya diisi mulai tahap 4 dan 6 |
 | 2 | Impor CSV / .mdl, 3D, 2D, sayatan, atribut, legenda, ukur | **selesai**; cache .mdl di disk (backend Python) diganti pembacaan langsung |
-| 3 | Data spasial, referensi, wireframe, ortofoto | belum |
+| 3 | Data spasial, referensi, wireframe, ortofoto | **selesai**; jadikan string referensi dig block (`mdStrToDig`) ikut tahap 4 |
 | 4 | Flitch, dig block, flagging, tujuan, multi-elemen, SG | satuan elemen saja (`satuan.rs`) |
 | 5 | Laporan grade × tonase, ekspor, layout PDF | belum |
 | 6 | As-Mined, register, Excel, laporan periode | belum |
@@ -51,6 +51,9 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | `anch` / `G` (menurut kode, tidak dijalankan di HTML) | Import ulang model yang lebih luas: penggeser sayatan tetap berhenti di batas model pertama | batas penggeser mengikuti model |
 | `ukur.js` (menurut kode, tidak dijalankan di HTML) | Titik ukur 2D tidak dihapus saat bidang sayatan berganti, jaraknya mencampur dua sumbu | titik dihapus |
 | `electron/main.js` | Satu tanggal tetap, sehingga teks syarat 2026-11-27 tidak pernah diminta persetujuannya (diperbaiki di Block Model 0.24.127) | versi mengikuti teks yang ditampilkan |
+| `SA.readSurvey` | CSV titik survey dengan dua kolom bernama sama: keduanya berisi kolom pertama | ditiru, menunggu keputusan pemilik |
+| `SA.readMeshes` | DTM biner dengan rekaman 29 bita ditolak "record DTM biner tidak dikenali" | ditiru, menunggu keputusan pemilik |
+| profil topo / pit | Garis profil penampang dihitung dari perpotongan string, bukan dari permukaannya: string yang sejajar penampang dan titik XYZ lepas tidak menghasilkan profil | ditiru, menunggu keputusan pemilik |
 
 ## Beda yang disengaja (tahap 2)
 | Hal | HTML | Native |
@@ -61,6 +64,14 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | Kotak di 3D | sampai 60.000 | sampai 400.000 / 150.000 / 60.000 (Pengaturan tampilan) |
 | Bagian 2D | satu gambar raster | kotak 3D diproyeksikan; blok terdepan menutupi yang di belakang |
 | Mode ringan | sakelar sendiri | pilihan Kinerja "Hemat" dan sakelar keterangan blok |
+
+## Beda yang disengaja (tahap 3)
+| Hal | HTML | Native |
+|---|---|---|
+| Ortofoto drape | kisi `orRes` meter di atas topografi | mengikuti segitiga topografi apa adanya; isian resolusi kisi tidak ada |
+| JPG / PNG + world file yang diperkecil | penyaring gambar peramban | penyaring sendiri; warna bisa beda tipis. GeoTIFF tanpa JPEG sama persis |
+| Hapus topografi / pit / ortofoto | lewat kartu Data | menu node masing-masing, dengan pertanyaan |
+| Berkas dan data yang gagal dibaca | tulisan di panel | jendela pesan |
 
 ## Aturan menyimpan di jendela (`sesi.rs`)
 - Simpanan di komputer ini dan simpanan ke folder berjalan di antrean terpisah; jaringan yang macet tidak menahan simpanan lokal.
@@ -84,6 +95,8 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | `pilih.rs` | SG pengganti dianggap nol | awalnya **lolos**; ujinya ditambah (angka hitung tangan) |
 | temuan pemeriksa tahap 2 | semua perbaikannya dikembalikan sekaligus | uji barunya gagal, lihat `uji_ui.rs` |
 | `sesi.rs` | tidak menunggu simpanan selesai; tidak menyimpan dulu; simpanan lokal gagal diabaikan | ketiganya tertangkap |
+| `mesh.rs` | pilihan penomoran titik DTM | awalnya **lolos**; kasus `dtm_pisah_jauh` ditambah |
+| `spasial.rs`, `orto.rs` | batas kupas TIN, LZW, penyederhanaan garis tanpa Z | ketiganya tertangkap |
 
 ## Membangun
 ```

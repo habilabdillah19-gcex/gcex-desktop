@@ -289,3 +289,34 @@ fn ortofoto_sama_html() {
     }
     assert!(persis > 45 && mirip >= 5, "{persis} {mirip}");
 }
+
+/// `work.md` tulisan HTML dibaca lalu ditulis lagi: isinya sama persis.
+#[test]
+fn rujukan_bolak_balik() {
+    let k = umum::json("spasial/rujukan_k.json");
+    let (mut r, galat) = bm_core::rujukan::Rujukan::dari_json(&k);
+    assert!(galat.is_empty(), "{galat:?}");
+    let o = r.ke_json();
+    for j in ["models", "pts", "str"] {
+        let (a, b) = (o[j].as_array().unwrap(), k[j].as_array().unwrap());
+        assert_eq!((a.len(), b.len()), (2, 2), "{j}");
+        for (a, b) in a.iter().zip(b) {
+            for (kunci, v) in b.as_object().unwrap() {
+                assert_eq!(&a[kunci], v, "{j}.{kunci}");
+            }
+            assert_eq!(a.as_object().unwrap().len(), b.as_object().unwrap().len(), "{j}");
+        }
+    }
+    assert!((!r.muka[1].tampak, r.muka[0].permukaan, r.muka[1].permukaan) == (true, true, false));
+    // bidang yang belum dikenal ikut tersimpan, bagian yang rusak dilewati dan disebut
+    let mut v = k.clone();
+    v["models"][0]["survei"] = serde_json::json!({"tgl": "2026-01-02"});
+    v["models"][1]["t"] = serde_json::json!([0, 1, 999999]);
+    let (r2, galat) = bm_core::rujukan::Rujukan::dari_json(&v);
+    assert_eq!((r2.muka.len(), galat.len()), (1, 1));
+    assert_eq!(r2.ke_json()["models"][0]["survei"]["tgl"], "2026-01-02");
+    // yang dibuat native memakai bawaan yang sama
+    let t = r.tali.remove(1);
+    let b = bm_core::rujukan::Tali::baru(&t.nama, t.g.to_vec(), 1);
+    assert_eq!((b.warna, b.tebal), (t.warna, t.tebal));
+}

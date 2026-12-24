@@ -83,7 +83,7 @@ pub struct Tampil {
     ubah_atur: u64,
     pub say: Sayatan,
     pub area: Area,
-    kotor: bool,
+    pub kotor: bool,
 
     pub dua_d: bool,
     pub zx: f64,
@@ -126,7 +126,7 @@ pub struct Bingkai {
     pub hitung_ms: f64,
 }
 
-fn versi() -> u64 {
+pub fn versi() -> u64 {
     static N: AtomicU64 = AtomicU64::new(1);
     N.fetch_add(1, Ordering::Relaxed)
 }
@@ -176,7 +176,7 @@ impl Tampil {
     pub fn model(&self) -> Option<&Arc<Model>> {
         self.blok.as_ref().map(|b| &b.m)
     }
-    fn slab(&self) -> Vec<Slab> {
+    pub fn slab(&self) -> Vec<Slab> {
         if self.dua_d || self.say.potong { self.say.slab(&self.area) } else { vec![] }
     }
     pub fn batas(&self) -> usize {
@@ -261,6 +261,7 @@ impl App {
     }
     /// Setelan yang berubah ditulis ke `work` project.
     pub fn catat_tampilan(&mut self) {
+        self.catat_rujukan();
         let v = &mut self.v;
         let Some(p) = self.proyek.as_mut().filter(|_| std::mem::take(&mut v.kotor)) else { return };
         let w = Arc::make_mut(&mut p.work);
@@ -278,6 +279,7 @@ impl App {
         u["zex"] = json!(js::angka(v.zx));
         u["hoverOn"] = json!(v.hover);
         u["bxShow"] = json!(v.tampak);
+        self.sp.atur.ke_json(u);
     }
     /// Setelan dibaca dari project (dibuka, dipulihkan, atau block model baru selesai dimuat).
     pub fn baca_tampilan(&mut self) {
@@ -305,6 +307,7 @@ impl App {
         }
         v.ubah_atur += 1;
         v.kotor = false;
+        self.baca_spasial();
     }
 
     // ---------- block model ----------
@@ -312,6 +315,7 @@ impl App {
     pub fn bersihkan_macet(&mut self) {
         self.v.memuat = None;
         self.v.menghitung = false;
+        self.sp.bersihkan_macet();
         if self.v.blok.is_none() && self.proyek.is_some() && self.v.alasan.is_empty() {
             self.v.alasan = "Block model tidak selesai dimuat.".into();
         }
@@ -505,7 +509,7 @@ impl App {
             self.v.say = Sayatan::default();
             self.v.say.sesuaikan(&self.v.area, true);
         }
-        self.pilih = "bm";
+        self.pilih = "bm".into();
         self.tampilan_berubah();
         self.kabar(format!("{nama}: {} blok terpasang.", js::ribuan(n)), false);
         if pindah {

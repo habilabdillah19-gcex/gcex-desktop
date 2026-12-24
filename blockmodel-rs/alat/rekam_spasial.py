@@ -143,6 +143,8 @@ MESH = {
     'dtm_cacat_banyak': [('kisi.dtm', dtm('kisi.str', PISAH, 40)), ('kisi.str', str_kisi(True))], 'dtm_tanpa_str': [('kisi.dtm', dtm('kisi.str', POLOS))],
     'dtm_salah_str': [('kisi.dtm', dtm('kisi.str', POLOS)), ('lain.str', str_kisi(True))], 'dtm_kosong': [('kisi.dtm', 'kisi.str,\nx\n'), ('kisi.str', str_kisi(True))], 'dtm_tanpa_nama': [('k.dtm', dtm('', POLOS)), ('q.str', str_kisi(False))],
     'dtm_biner': [('kisi.dtm', dtm_biner(False)), ('kisi.str', str_biner([v0]))], 'dtm_biner_tetangga': [('kisi.dtm', dtm_biner(True, 6000)), ('kisi.str', str_kisi(False))], 'dtm_biner_29': [('kisi.dtm', dtm_biner(False, 0, 29)), ('kisi.str', str_kisi(False))],
+    'dtm_pisah_jauh': [('kisi.dtm', dtm('kisi.str', POLOS).split('TRISOLATION')[0] + 'TRISOLATION, 1, neighbours=no\n' + ''.join('%d, 8, %d, 17, 0, 0, 0,\n' % (i + 1, 10 + i) for i in range(7)) + 'END\n'),
+                       ('kisi.str', str_teks([[[E0 + i, N0 + i % 2, 100 + i] for i in range(8)], [[E0 + 107 - i, N0 + i % 3, 90 + i] for i in range(8)]]))],
     'obj': [('QV lensa.1.obj', OBJ)], 'obj_kosong': [('a.obj', 'v 1 2 3\n')], 'dxf': [('m.dxf', dxf(dxf_campur()))], 'dxf_garis': [('m.dxf', dxf([[0, 'POINT', 10, 1]]))],
     'gabung': [('m.dxf', dxf(muka3d(2, 2))), ('a.obj', OBJ), ('baca.txt', 'x')], 'str_saja': [('kisi.str', str_kisi(True))], 'lain': [('baca.txt', 'x')],
 }
@@ -312,14 +314,25 @@ JS_ORTO = """async ([T,A])=>{var o={},s0=SA.sp.ortho;for(const n in T){o[n]=[];f
   try{if(!r)throw new Error('pilih file GeoTIFF / JPG / PNG (boleh bersama world file-nya)');var x=__k(r.f.name),O=(x==='tif'||x==='tiff')?await readGeoTiff(r,a.slice(0,4),a[4],a[5],function(){}):await readImgWorld(r,a.slice(0,4),a[4],a[5]);O.px=JSON.parse(JSON.stringify(O.px,encTA));o[n].push(O);}catch(e){o[n].push(e.message);}}}SA.sp.ortho=s0;return o;}"""
 
 
+JS_RUJUK = """async ([M,P,S])=>{var f=function(L){return {files:L.map(function(x){return __f(x[0],x[1])}),value:''}};MD.models=[];MD.pts=[];MD.str=[];
+  await mdImport(f(M[0]),'surf');await mdImport(f(M[1]),'geo');await mdPts(f(P));await mdStr(f(S));MD.models[1].vis=false;MD.models[1].op=0.8;MD.models[0].survei={tgl:'2026-01-02'};MD.pts[0].by='';MD.str[0].col='#112233';
+  if(MD.models.length!==2||MD.pts.length!==2||MD.str.length!==2)throw new Error('data rujukan tidak masuk: '+$('mdMsg').textContent);MD.models.forEach(mdLocal);
+  return JSON.stringify(SA.mdPack(),_fpH.encTA);}"""
+
+
 if __name__ == '__main__':
     B = lambda T: {k: [[n, b64(x)] for n, x in v] if isinstance(v, list) else b64(v) for k, v in T.items()}
-    pilih = sys.argv[1:] or ['garis', 'mesh', 'titik', 'muka', 'orto']
+    pilih = sys.argv[1:] or ['garis', 'mesh', 'titik', 'muka', 'orto', 'rujukan']
     with sumber() as asal, buka(asal) as pg:
         ev = lambda f, a: pg.evaluate('(%s)(%s)' % (f, js(a)))
         pg.evaluate(JS_AWAL); pg.evaluate(JS_SET)
         if 'garis' in pilih: tulis('spasial/garis_k.json', {'f': B(GARIS), 'k': ev(JS_GARIS, B(GARIS))})
         if 'mesh' in pilih: tulis('spasial/mesh_k.json', {'f': B(MESH), 'k': ev(JS_MESH, B(MESH))})
+        if 'rujukan' in pilih:
+            import json
+            L = lambda *n: [[x, b64(dict(TITIK)[x])] for x in n]
+            tulis('spasial/rujukan_k.json', json.loads(ev(JS_RUJUK, [[[[n, b64(x)] for n, x in MESH[k]] for k in ('dtm_pisah', 'le')], L('judul.csv', 'polos_id.txt'),
+                  [['kontur.str', b64(str_teks(kontur()))], ['pit.str', b64(str_teks(pit()))]]])))
         T = datar(kontur(9, 22))
         if 'titik' in pilih: tulis('spasial/titik_k.json', {'f': B(TITIK), 'topo': T, 'k': ev(JS_TITIK, [B(TITIK), T])})
         if 'muka' in pilih:

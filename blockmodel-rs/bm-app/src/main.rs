@@ -4,6 +4,7 @@ mod gerbang;
 mod impor;
 mod kamera;
 mod kerja;
+mod lapis;
 mod pandang;
 mod pohon;
 mod render3d;
@@ -13,6 +14,7 @@ mod tema;
 mod titipan;
 mod ui_blok;
 mod ui_proyek;
+mod ui_spasial;
 #[cfg(test)]
 mod uji_ui;
 
@@ -43,7 +45,8 @@ struct Kabar {
 }
 
 pub struct App {
-    pilih: &'static str,
+    pub pilih: String,
+    pub sp: lapis::Spasial,
     gelap: bool,
     layar_penuh: bool,
     pub gerbang: Gerbang,
@@ -112,7 +115,8 @@ impl App {
         let mut a = App {
             v,
             impor: None,
-            pilih: pohon::AKAR[0].0,
+            pilih: pohon::AKAR[0].0.into(),
+            sp: Default::default(),
             gelap,
             layar_penuh: false,
             gerbang: Gerbang::Buka,
@@ -177,8 +181,8 @@ impl App {
             });
         }
     }
-    fn judul_node(&self) -> &'static str {
-        pohon::AKAR.iter().find(|n| n.0 == self.pilih).map_or("", |n| n.1)
+    fn judul_node(&self) -> String {
+        self.simpul().iter().find_map(|s| s.cari(&self.pilih)).map_or(String::new(), |s| s.teks.clone())
     }
 
     pub fn lukis(&mut self, ui: &mut egui::Ui) {
@@ -218,22 +222,20 @@ impl App {
     fn ui_kerja(&mut self, ui: &mut egui::Ui) {
         egui::Panel::left("pohon").default_size(270.0).show(ui, |ui| {
             ui.label(tema::judul_seksi("Project tree"));
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                for (id, t) in pohon::AKAR {
-                    if ui.selectable_label(self.pilih == id, t).clicked() {
-                        self.pilih = id;
-                    }
-                }
-            });
+            egui::ScrollArea::vertical().show(ui, |ui| self.ui_pohon(ui));
         });
         egui::Panel::right("properti").default_size(300.0).show(ui, |ui| {
             ui.label(tema::judul_seksi("Properti"));
             ui.label(tema::tebal(self.judul_node()));
             egui::ScrollArea::vertical().show(ui, |ui| {
-                match self.pilih {
+                let id = self.pilih.clone();
+                match id.split('.').next().unwrap_or("") {
                     "proj" => self.ui_properti_proyek(ui),
                     "bm" => self.ui_properti_blok(ui),
-                    "set" => self.ui_properti_tampilan(ui),
+                    "set" if id != "set.o" => self.ui_properti_tampilan(ui),
+                    "sp" | "set" => self.ui_overlay(ui),
+                    "ref" => self.ui_rujukan(ui),
+                    "wf" => self.ui_wireframe(ui),
                     x => drop(ui.label(format!("Belum dipindahkan (tahap {}).", pohon::tahap(x)))),
                 }
             });

@@ -43,7 +43,7 @@ pub fn kontras(a: Color32, b: Color32) -> f64 {
     (x.max(y) + 0.05) / (x.min(y) + 0.05)
 }
 /// Geser `c` ke arah `ke` sampai terbaca di atas `latar`.
-fn terbaca(mut c: Color32, latar: Color32, ke: Color32) -> Color32 {
+pub fn terbaca(mut c: Color32, latar: Color32, ke: Color32) -> Color32 {
     for _ in 0..30 {
         if kontras(c, latar) >= 4.9 {
             break;

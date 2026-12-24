@@ -1,6 +1,6 @@
 //! Tampilan 3D dan Penampang 2D: gambar, mouse, sayatan, ukur, legenda, skala, simpan PNG.
 use crate::kamera::{Kamera, P3, Proyeksi};
-use crate::render3d::{Gambar, Titik};
+use crate::render3d::{Gambar, Lapis, Ruas, Titik};
 use crate::sesi::kunci;
 use crate::tampil::Alat;
 use crate::ui_blok::{angka, baca_angka};
@@ -118,7 +118,9 @@ impl App {
         egui::Panel::top("alat").show(ui, |ui| self.bilah_alat(ui));
         egui::Panel::bottom("sayatan").show(ui, |ui| self.bilah_sayatan(ui));
         self.perbarui_pilihan();
-        if self.menghitung() {
+        self.perbarui_lapis();
+        self.perbarui_potongan();
+        if self.menghitung() || self.sp.menghitung() {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
         }
         egui::CentralPanel::default().frame(egui::Frame::new().fill(tema::latar_3d())).show(ui, |ui| {
@@ -231,6 +233,7 @@ impl App {
             let mut ubah = angka(ui, &mut self.v.say.tebal, 0.1, 0.1..=10000.0);
             ubah |= ui.checkbox(&mut self.v.say.potong, "Potong data").on_hover_text("Tampilan 3D hanya memuat blok di dalam sayatan").changed();
             ubah |= ui.checkbox(&mut self.v.say.bidang, "Bidang potong").changed();
+            ubah |= ui.checkbox(&mut self.v.say.profil, "Profil topo / pit").on_hover_text("Garis potongan topografi dan desain pit pada sayatan tegak atau miring").changed();
             ui.checkbox(&mut self.v.slicer, "Rincian");
             if ubah {
                 self.sayatan_berubah(false);
@@ -522,24 +525,52 @@ impl App {
     }
 
     // ---------- gambar ----------
-    fn kirim(&self, p: &egui::Painter, l: Rect, mvp: DMat4, cahaya: bool, garis: Vec<([P3; 2], Color32)>, isi: Vec<([P3; 3], Color32)>) {
+    fn kirim(&self, p: &egui::Painter, l: Rect, mvp: DMat4, garis: Vec<([P3; 2], Color32)>, isi: Vec<([P3; 3], Color32)>) {
         let kosong = std::sync::Arc::default();
         let (kotak, versi, asal) = self.v.hasil.as_ref().filter(|_| self.v.tampak).map_or((kosong, 0, [0.0; 3]), |h| (h.kotak.clone(), h.versi, h.asal));
         let t = |q: P3, w: Color32| Titik { pos: std::array::from_fn(|k| (q[k] - asal[k]) as f32), warna: w.to_srgba_unmultiplied() };
         let s = self.v.model().and_then(|m| m.rot.as_ref()).map_or([1.0, 0.0, 0.0, 1.0], |r| [r.ex[0], r.ex[1], r.ey[0], r.ey[1]].map(|v| v as f32));
+        let geser = |a: P3| (mvp * DMat4::from_translation(DVec3::from(a))).as_mat4();
+        let titik = |q: P3| -> [f32; 3] { std::array::from_fn(|k| (q[k] - asal[k]) as f32) };
+        let ruas = garis.into_iter().map(|(g, w)| Ruas { a: titik(g[0]), b: titik(g[1]), warna: w.to_srgba_unmultiplied(), tebal: 1.2 });
         p.add(egui_wgpu::Callback::new_paint_callback(
             l,
             Gambar {
-                mvp: (mvp * DMat4::from_translation(DVec3::from(asal))).as_mat4(),
+                mvp: geser(asal),
                 sumbu: s,
-                cahaya,
+                cahaya: !self.v.dua_d,
+                dua_d: self.v.dua_d,
+                layar: [l.width(), l.height()],
                 op: self.v.atur.op as f32,
                 kotak,
                 versi,
-                garis: garis.into_iter().flat_map(|(g, w)| g.map(|q| t(q, w))).collect(),
+                ruas: ruas.chain(self.sp.potongan.gpu(asal)).collect(),
+                lapis: self.muka_tampil().into_iter().map(|m| Lapis { versi: m.versi, mvp: geser(if self.v.dua_d { [m.isi.asal[0], m.isi.asal[1], self.v.say.pos] } else { m.isi.asal }), isi: m.isi, op: m.op, latar: self.v.dua_d }).collect(),
                 segitiga: isi.into_iter().flat_map(|(g, w)| g.map(|q| t(q, w))).collect(),
             },
         ));
+    }
+
+    /// ID titik survey
+    fn lukis_label(&self, p: &egui::Painter, l: Rect, ke: impl Fn(P3) -> Option<Pos2>) {
+        for (q, t, w) in &self.sp.potongan.label {
+            if let Some(s) = ke(*q).filter(|s| l.contains(*s)) {
+                tulis(p, s - vec2(0.0, 5.0), Align2::CENTER_BOTTOM, t, tema::terbaca(Color32::from_rgb(w[0], w[1], w[2]), tema::latar_3d(), tema::tx()));
+            }
+        }
+    }
+    /// Titik survey di bawah kursor (8 poin): keterangannya.
+    fn cari_titik(&self, k: Pos2) -> Option<String> {
+        let (l, off) = (self.v.layar, self.v.area.off);
+        let (pr, g) = (self.proyeksi(), self.v.say.geom(&self.v.area));
+        let ke = |q: P3| if self.v.dua_d { Some(self.v.p2.ke_layar(g.ke_2d(off, q), l, self.v.zx)) } else { pr.titik(q) };
+        let (d, q) = self.sp.potongan.titik.iter().filter_map(|q| Some(((ke(q.p)? - k).length(), q))).min_by(|a, b| a.0.total_cmp(&b.0))?;
+        let s = self.sp.ruj.titik.get(q.dari.0).filter(|_| d <= 8.0)?;
+        let (t, i) = (&s.t, q.dari.1);
+        let n = |v: f64| js::to_fixed(v, 2);
+        let mut o = format!("{} · {}\nE {} · N {} · Z {}", t.nama, if t.id[i].is_empty() { format!("titik {}", i + 1) } else { t.id[i].clone() }, n(t.x[i]), n(t.y[i]), n(t.z[i]));
+        t.kategori.iter().for_each(|(c, v)| o += &format!("\n{c}: {}", v[i]));
+        Some(o)
     }
 
     fn lukis_3d(&mut self, p: &egui::Painter, l: Rect) {
@@ -579,7 +610,8 @@ impl App {
                 isi.push(([b[0], b[i], b[i + 1]], w.gamma_multiply(0.18)));
             }
         }
-        self.kirim(p, l, pr.mvp, true, garis, isi);
+        self.kirim(p, l, pr.mvp, garis, isi);
+        self.lukis_label(p, l, |q| pr.titik(q));
         let mut terisi: Vec<Rect> = vec![];
         for (q, a, t) in label {
             if let Some(s) = pr.titik(q).filter(|s| l.contains(*s)) {
@@ -619,7 +651,9 @@ impl App {
             p.hline(l.x_range(), v.p2.ke_layar([0.0, *y], l, zx).y, gr);
         }
         let (mvp, g) = self.mvp_2d(l);
-        self.kirim(p, l, mvp, false, vec![], vec![]);
+        self.kirim(p, l, mvp, vec![], vec![]);
+        let (v, off) = (&self.v, self.v.area.off);
+        self.lukis_label(p, l, |q| Some(v.p2.ke_layar(g.ke_2d(off, q), l, zx)));
         let w = tema::redup();
         for x in &tx {
             tulis(p, pos2(v.p2.ke_layar([*x, 0.0], l, zx).x, l.bottom() - 18.0), Align2::CENTER_BOTTOM, js::angka(*x), w);
@@ -661,10 +695,21 @@ impl App {
             }
             _ => {}
         }
-        if !self.v.hover || !self.v.tampak || self.v.alat != Alat::Tidak || r.dragged() {
+        if !self.v.hover || self.v.alat != Alat::Tidak || r.dragged() {
             return;
         }
-        let (Some(k), Some(m), Some(h)) = (kursor, self.v.model(), &self.v.hasil) else { return };
+        let kotak = |k: Pos2, t: String| {
+            let g = ui.painter().layout_no_wrap(t, FontId::proportional(11.5), tema::tx());
+            let mut q = Rect::from_min_size(k + vec2(16.0, 12.0), g.size() + vec2(12.0, 8.0));
+            q = q.translate(vec2((l.right() - q.right()).min(0.0), (l.bottom() - q.bottom()).min(0.0)));
+            p.rect(q, 3.0, tema::panel(), Stroke::new(1.0, tema::garis()), egui::StrokeKind::Inside);
+            p.galley(q.min + vec2(6.0, 4.0), g, tema::tx());
+        };
+        if let Some((k, t)) = kursor.and_then(|k| Some((k, self.cari_titik(k)?))) {
+            kotak(k, t);
+            return;
+        }
+        let (Some(k), Some(m), Some(h)) = (kursor, self.v.model(), self.v.hasil.as_ref().filter(|_| self.v.tampak)) else { return };
         if h.pilihan.idx.len() > BATAS_HOVER && ui.input(|i| !i.pointer.is_still()) {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
             return;
@@ -672,42 +717,44 @@ impl App {
         let off = self.v.area.off;
         let kena = if self.v.dua_d { cari_2d(m, off, &h.pilihan.idx, &self.v.say.geom(&self.v.area), self.v.p2.dari_layar(k, l, self.v.zx)) } else { cari_3d(m, off, &h.pilihan.idx, &self.proyeksi().sinar(k)).map(|x| x.0) };
         if let Some(i) = kena {
-            let g = ui.painter().layout_no_wrap(keterangan(m, &self.v.atur.attr, i), FontId::proportional(11.5), tema::tx());
-            let mut q = Rect::from_min_size(k + vec2(16.0, 12.0), g.size() + vec2(12.0, 8.0));
-            q = q.translate(vec2((l.right() - q.right()).min(0.0), (l.bottom() - q.bottom()).min(0.0)));
-            p.rect(q, 3.0, tema::panel(), Stroke::new(1.0, tema::garis()), egui::StrokeKind::Inside);
-            p.galley(q.min + vec2(6.0, 4.0), g, tema::tx());
+            kotak(k, keterangan(m, &self.v.atur.attr, i));
         }
     }
 
     fn ui_legenda(&mut self, ui: &mut egui::Ui, l: Rect) {
-        if !self.v.tampak {
+        let (blok, lain) = (self.v.model().cloned().zip(self.v.hasil.clone()).filter(|_| self.v.tampak), self.legenda_lapis());
+        if blok.is_none() && lain.is_empty() {
             return;
         }
-        let (Some(m), Some(h)) = (self.v.model().cloned(), self.v.hasil.clone()) else { return };
         let u = &self.v.atur;
-        let n = u.n_kelas(&m);
+        let baris = |ui: &mut egui::Ui, t: &str, c: [u8; 3]| {
+            ui.horizontal(|ui| {
+                let (q, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
+                ui.painter().rect_filled(q, 2.0, Color32::from_rgb(c[0], c[1], c[2]));
+                ui.add(egui::Label::new(if t.is_empty() { "(kosong)" } else { t }).truncate());
+            });
+        };
         // teks terpanjang menentukan lebar; kategori yang banyak digulir
         let r = Rect::from_min_max(pos2((l.right() - 210.0).max(l.left()), l.top() + 8.0), pos2(l.right() - 8.0, l.bottom() - 60.0));
         ui.scope_builder(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::top_down(egui::Align::Max)), |ui| {
             egui::Frame::new().fill(tema::panel().gamma_multiply(0.92)).stroke(Stroke::new(1.0, tema::garis())).inner_margin(6).corner_radius(3).show(ui, |ui| {
                 ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.set_max_width(186.0);
-                    ui.label(tema::tebal(&u.attr));
                     ui.spacing_mut().interact_size.y = 15.0;
-                    egui::ScrollArea::vertical().id_salt("legenda").max_height((r.height() - 90.0).clamp(40.0, 320.0)).show_rows(ui, 15.0, n, |ui, b| {
-                        for k in b {
-                            let (t, c) = u.info(&m, k);
-                            ui.horizontal(|ui| {
-                                let (q, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
-                                ui.painter().rect_filled(q, 2.0, Color32::from_rgb(c[0], c[1], c[2]));
-                                ui.add(egui::Label::new(if t.is_empty() { "(kosong)" } else { &t }).truncate());
-                            });
+                    if let Some((m, h)) = &blok {
+                        ui.label(tema::tebal(&u.attr));
+                        egui::ScrollArea::vertical().id_salt("legenda").max_height((r.height() - 90.0).clamp(40.0, 320.0)).show_rows(ui, 15.0, u.n_kelas(m), |ui, b| {
+                            for (t, c) in b.map(|k| u.info(m, k)) {
+                                baris(ui, &t, c);
+                            }
+                        });
+                        ui.colored_label(tema::redup(), format!("{} blok tampil", js::ribuan(h.pilihan.idx.len())));
+                        if let Some(s) = &h.sederhana {
+                            ui.add(egui::Label::new(egui::RichText::new(format!("Disederhanakan menjadi {} kotak {} × {} × {} m supaya lancar. Laporan tetap memakai semua blok.", js::ribuan(s.tampil), js::angka(s.sel[0]), js::angka(s.sel[1]), js::angka(s.sel[2]))).small().color(tema::redup())).wrap());
                         }
-                    });
-                    ui.colored_label(tema::redup(), format!("{} blok tampil", js::ribuan(h.pilihan.idx.len())));
-                    if let Some(s) = &h.sederhana {
-                        ui.add(egui::Label::new(egui::RichText::new(format!("Disederhanakan menjadi {} kotak {} × {} × {} m supaya lancar. Laporan tetap memakai semua blok.", js::ribuan(s.tampil), js::angka(s.sel[0]), js::angka(s.sel[1]), js::angka(s.sel[2]))).small().color(tema::redup())).wrap());
+                    }
+                    for (t, c) in lain.iter().take(12) {
+                        baris(ui, t, *c);
                     }
                 });
             });

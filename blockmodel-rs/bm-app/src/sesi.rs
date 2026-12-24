@@ -82,6 +82,8 @@ pub enum Dialog {
     Lepas,
     Hapus(String),
     HapusBlok,
+    /// judul, isi, tombol tindakan, tindakannya
+    Tanya(String, String, String, Box<dyn FnOnce(&mut App) + Send>),
     /// folder kosong: buat project baru dari file block model
     ProyekBaru(PathBuf),
     /// alasan, dan langkah yang menunggu jawaban
@@ -408,7 +410,7 @@ impl App {
     pub fn mulai(&mut self, p: Proyek, f: Option<Folder>) {
         self.tutup_proyek();
         self.sumber = if p.sumber().is_some() { LetakSumber::Hilang } else { LetakSumber::TidakAda };
-        self.pilih = "proj";
+        self.pilih = "proj".into();
         self.proyek = Some(p.clone());
         self.nomor += 1;
         self.ubah += 1;

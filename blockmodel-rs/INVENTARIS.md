@@ -7,14 +7,14 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 |---|---|---|---|---|
 | 1 | 44 | 0 | 5 | 39 |
 | 2 | 96 | 0 | 9 | 87 |
-| 3 | 70 | 70 | 0 | 0 |
-| 4 | 132 | 131 | 1 | 0 |
+| 3 | 56 | 0 | 1 | 55 |
+| 4 | 133 | 132 | 1 | 0 |
 | 5 | 72 | 72 | 0 | 0 |
 | 6 | 177 | 177 | 0 | 0 |
 | 7 | 66 | 66 | 0 | 0 |
 | 8 | 93 | 93 | 0 | 0 |
 | 9 | 48 | 48 | 0 | 0 |
-| luar | 48 | 48 | 0 | 0 |
+| luar | 61 | 61 | 0 | 0 |
 
 ## Tahap 1
 
@@ -170,76 +170,62 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 
 | Jenis | Id | Judul | Status |
 |---|---|---|---|
-| node | `sp` | Data Spasial | belum |
-| menu | `sp > Topografi (STR / DXF / XYZ)…` | Topografi (STR / DXF / XYZ)… | belum |
-| menu | `sp > Desain pit (STR / DXF / XYZ)…` | Desain pit (STR / DXF / XYZ)… | belum |
-| menu | `sp > Orthofoto (GeoTIFF / JPG + world file)…` | Orthofoto (GeoTIFF / JPG + world file)… | belum |
-| menu | `sp > Pengaturan overlay…` | Pengaturan overlay… | belum |
-| node | `sp.topo` | Topografi | belum |
-| menu | `sp.topo > Tambah file topografi (STR / DXF / XYZ)…` | Tambah file topografi (STR / DXF / XYZ)… | belum |
-| menu | `sp.topo > Ganti topografi dengan file…` | Ganti topografi dengan file… | belum |
-| menu | `sp.topo > Surface (permukaan)` | Surface (permukaan) | belum |
-| menu | `sp.topo > Garis (kontur / crest-toe)` | Garis (kontur / crest-toe) | belum |
-| menu | `sp.topo > Surface + garis` | Surface + garis | belum |
-| panel | `Overlay` | Overlay | belum |
-| node | `sp.pit` | Desain pit | belum |
-| menu | `sp.pit > Import desain pit (STR / DXF / XYZ)…` | Import desain pit (STR / DXF / XYZ)… | belum |
-| node | `sp.ortho` | Orthofoto | belum |
-| menu | `sp.ortho > Import orthofoto… (GeoTIFF / JPG + world file)` | Import orthofoto… (GeoTIFF / JPG + world file) | belum |
-| node | `sp.+topo` | + Import topografi… | belum |
-| node | `sp.+pit` | + Import desain pit… | belum |
-| node | `ref` | Data Referensi (DTM, titik, string) | belum |
-| menu | `ref > Permukaan pit / topografi (DTM)…` | Permukaan pit / topografi (DTM)… | belum |
-| menu | `ref > Titik survey (CSV)…` | Titik survey (CSV)… | belum |
-| menu | `ref > String (.str / .dxf)…` | String (.str / .dxf)… | belum |
-| panel | `Model` | Model | belum |
-| node | `ref.models.<n>.<nama>` | ref.models.<n>.<nama> | belum |
-| menu | `ref.models.<n>.<nama> > Pindahkan ke Import Wireframe Geologi` | Pindahkan ke Import Wireframe Geologi | belum |
-| menu | `ref.models.<n>.<nama> > Hapus` | Hapus | belum |
-| panel | `Model / Permukaan` | Model / Permukaan | belum |
-| node | `ref.+` | + Tambah data referensi… | belum |
-| node | `wf` | Import Wireframe Geologi | belum |
-| menu | `wf > Tambah wireframe geologi…` | Tambah wireframe geologi… | belum |
-| panel | `Wf` | Wf | belum |
-| node | `wf.<n>.<nama>` | wf.<n>.<nama> | belum |
-| menu | `wf.<n>.<nama> > Pindahkan ke Data Referensi (permukaan pit / topo)` | Pindahkan ke Data Referensi (permukaan pit / topo) | belum |
-| menu | `wf.<n>.<nama> > Hapus wireframe ini` | Hapus wireframe ini | belum |
-| node | `wf.+` | + Tambah wireframe geologi… | belum |
-| node | `set.o` | Overlay | belum |
-| perintah | `lyrToggle` | Layer: tampil / sembunyikan semua elemen #D & Sayatan #D | belum |
-| perintah | `mdDel` | Hapus | belum |
-| perintah | `SA.slotClear` | Hapus | belum |
-| perintah | `SA.spRender` | Hapus | belum |
-| perintah | `SA.spDel` | Hapus | belum |
-| modul | `bigline.js` | GC-Ex: pembaca garis berukuran jumbo (topografi / desain pit .str, .dxf, .csv/.xyz) | belum |
-| modul | `geotiff.js` | geotiff.js 2.1.3 (MIT, https://github.com/geotiffjs/geotiff.js) -- pembaca GeoTIFF untuk ortofoto Ore Works (o | belum |
-| modul | `hires.js` | GC-Ex — TOPOGRAFI & ORTHOFOTO RESOLUSI SANGAT TINGGI TANPA KORBAN PERFORMA (0.24 / 0.14) | belum |
-| modul | `ortho2d_bm.js` | ORTHOFOTO RESOLUSI TINGGI DI PENAMPANG 2D & FLITCH (GC-Ex Block Model) | belum |
-| modul | `tinhr.js` | GC-Ex — PERMUKAAN TOPOGRAFI & DESAIN PIT RESOLUSI PENUH (TIN) — Block Model & Drill Hole (0.24.50 / 0.24.57) | belum |
-| modul | `tinz.js` | GC-Ex — INTERPOLASI Z DARI TITIK DENGAN TRIANGULASI (TIN), cara Surpac DTM — Block Model 0.24.59 | belum |
-| node | `fl.ortho` | hanya muncul pada keadaan tertentu (ortho2d_bm.js) | belum |
-| perintah | `SA.openProjFile` | fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model | belum |
-| perintah | `SA.slotFile` | fungsi di gcex_base.html § database: deteksi peran tabel | belum |
-| kendali | `SA.slotFile(collar)` | isian di gcex_base.html § database: deteksi peran tabel | belum |
-| perintah | `SA.roleChanged` | fungsi di gcex_base.html § database: deteksi peran tabel | belum |
-| kendali | `SA.slotFile(survey)` | isian di gcex_base.html § database: deteksi peran tabel | belum |
-| kendali | `SA.slotFile(assay)` | isian di gcex_base.html § database: deteksi peran tabel | belum |
-| kendali | `SA.slotFile(geo)` | isian di gcex_base.html § database: deteksi peran tabel | belum |
-| perintah | `SA.bmPick` | fungsi di gcex_base.html § data spasial | belum |
-| perintah | `SA.addSp` | fungsi di gcex_base.html § data spasial | belum |
-| kendali | `SA.addSp(topo)` | isian di gcex_base.html § data spasial | belum |
-| kendali | `SA.addSp(pit)` | isian di gcex_base.html § data spasial | belum |
-| kendali | `SA.addSp(ortho)` | isian di gcex_base.html § data spasial | belum |
-| perintah | `SA.mapChanged` | fungsi di gcex_base.html § database: deteksi peran tabel | belum |
-| perintah | `SA.tog` | fungsi di gcex_base.html § database: deteksi peran tabel | belum |
-| perintah | `SA.openProj` | fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model | belum |
-| perintah | `SA.delProj` | fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model | belum |
-| perintah | `SA.dirty` | fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model | belum |
-| bagian | `database` | database: deteksi peran tabel | belum |
-| bagian | `data spasial` | data spasial | belum |
-| bagian | `model vein / solid & titik survey` | model vein / solid & titik survey | belum |
-| bagian | `Data Spasial langsung dari menu ⋯ Project Tree` | Data Spasial langsung dari menu ⋯ Project Tree (Block Model 0.24.44, permintaan pemilik 8 Nov 2026) | belum |
-| bagian | `permukaan grid dari string` | permukaan grid dari string (topografi / desain pit) | belum |
+| node | `sp` | Data Spasial | selesai |
+| menu | `sp > Topografi (STR / DXF / XYZ)…` | Topografi (STR / DXF / XYZ)… | selesai |
+| menu | `sp > Desain pit (STR / DXF / XYZ)…` | Desain pit (STR / DXF / XYZ)… | selesai |
+| menu | `sp > Orthofoto (GeoTIFF / JPG + world file)…` | Orthofoto (GeoTIFF / JPG + world file)… | selesai |
+| menu | `sp > Pengaturan overlay…` | Pengaturan overlay… | selesai |
+| node | `sp.topo` | Topografi | selesai |
+| menu | `sp.topo > Tambah file topografi (STR / DXF / XYZ)…` | Tambah file topografi (STR / DXF / XYZ)… | selesai |
+| menu | `sp.topo > Ganti topografi dengan file…` | Ganti topografi dengan file… | selesai |
+| menu | `sp.topo > Surface (permukaan)` | Surface (permukaan) | selesai |
+| menu | `sp.topo > Garis (kontur / crest-toe)` | Garis (kontur / crest-toe) | selesai |
+| menu | `sp.topo > Surface + garis` | Surface + garis | selesai |
+| panel | `Overlay` | Overlay | selesai |
+| node | `sp.pit` | Desain pit | selesai |
+| menu | `sp.pit > Import desain pit (STR / DXF / XYZ)…` | Import desain pit (STR / DXF / XYZ)… | selesai |
+| node | `sp.ortho` | Orthofoto | selesai |
+| menu | `sp.ortho > Import orthofoto… (GeoTIFF / JPG + world file)` | Import orthofoto… (GeoTIFF / JPG + world file) | selesai |
+| node | `sp.+topo` | + Import topografi… | selesai |
+| node | `sp.+pit` | + Import desain pit… | selesai |
+| node | `ref` | Data Referensi (DTM, titik, string) | selesai |
+| menu | `ref > Permukaan pit / topografi (DTM)…` | Permukaan pit / topografi (DTM)… | selesai |
+| menu | `ref > String (.str / .dxf)…` | String (.str / .dxf)… | selesai |
+| panel | `Model` | Model | selesai |
+| node | `ref.models.<n>.<nama>` | ref.models.<n>.<nama> | selesai |
+| menu | `ref.models.<n>.<nama> > Pindahkan ke Import Wireframe Geologi` | Pindahkan ke Import Wireframe Geologi | selesai |
+| menu | `ref.models.<n>.<nama> > Hapus` | Hapus | selesai |
+| panel | `Model / Permukaan` | Model / Permukaan | selesai |
+| node | `ref.+` | + Tambah data referensi… | selesai |
+| node | `wf` | Import Wireframe Geologi | selesai |
+| menu | `wf > Tambah wireframe geologi…` | Tambah wireframe geologi… | selesai |
+| panel | `Wf` | Wf | selesai |
+| node | `wf.<n>.<nama>` | wf.<n>.<nama> | selesai |
+| menu | `wf.<n>.<nama> > Pindahkan ke Data Referensi (permukaan pit / topo)` | Pindahkan ke Data Referensi (permukaan pit / topo) | selesai |
+| menu | `wf.<n>.<nama> > Hapus wireframe ini` | Hapus wireframe ini | selesai |
+| node | `wf.+` | + Tambah wireframe geologi… | selesai |
+| node | `set.o` | Overlay | selesai |
+| perintah | `lyrToggle` | Layer: tampil / sembunyikan semua elemen #D & Sayatan #D | sebagian |
+| perintah | `mdDel` | Hapus | selesai |
+| perintah | `SA.spRender` | Hapus | selesai |
+| perintah | `SA.spDel` | Hapus | selesai |
+| modul | `bigline.js` | GC-Ex: pembaca garis berukuran jumbo (topografi / desain pit .str, .dxf, .csv/.xyz) | selesai |
+| modul | `geotiff.js` | geotiff.js 2.1.3 (MIT, https://github.com/geotiffjs/geotiff.js) -- pembaca GeoTIFF untuk ortofoto Ore Works (o | selesai |
+| modul | `hires.js` | GC-Ex — TOPOGRAFI & ORTHOFOTO RESOLUSI SANGAT TINGGI TANPA KORBAN PERFORMA (0.24 / 0.14) | selesai |
+| modul | `ortho2d_bm.js` | ORTHOFOTO RESOLUSI TINGGI DI PENAMPANG 2D & FLITCH (GC-Ex Block Model) | selesai |
+| modul | `tinhr.js` | GC-Ex — PERMUKAAN TOPOGRAFI & DESAIN PIT RESOLUSI PENUH (TIN) — Block Model & Drill Hole (0.24.50 / 0.24.57) | selesai |
+| modul | `tinz.js` | GC-Ex — INTERPOLASI Z DARI TITIK DENGAN TRIANGULASI (TIN), cara Surpac DTM — Block Model 0.24.59 | selesai |
+| perintah | `SA.openProjFile` | fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model | selesai |
+| perintah | `SA.addSp` | fungsi di gcex_base.html § data spasial | selesai |
+| kendali | `SA.addSp(topo)` | isian di gcex_base.html § data spasial | selesai |
+| kendali | `SA.addSp(pit)` | isian di gcex_base.html § data spasial | selesai |
+| kendali | `SA.addSp(ortho)` | isian di gcex_base.html § data spasial | selesai |
+| perintah | `SA.openProj` | fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model | selesai |
+| perintah | `SA.delProj` | fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model | selesai |
+| perintah | `SA.dirty` | fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model | selesai |
+| bagian | `data spasial` | data spasial | selesai |
+| bagian | `Data Spasial langsung dari menu ⋯ Project Tree` | Data Spasial langsung dari menu ⋯ Project Tree (Block Model 0.24.44, permintaan pemilik 8 Nov 2026) | selesai |
+| bagian | `permukaan grid dari string` | permukaan grid dari string (topografi / desain pit) | selesai |
 
 ## Tahap 4
 
@@ -314,6 +300,7 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | modul | `multiel.js` | MULTI-ELEMEN: elemen laporan yang bisa dicentang (Au, Ag, Cu, Pb, Zn, SxS, ...) | sebagian |
 | modul | `sgfix.js` | SG terpusat, metode tonase "Seperti Surpac", audit blok per poligon | belum |
 | node | `dig.pst.<…>` | hanya muncul pada keadaan tertentu (gcops_bm.js) | belum |
+| node | `fl.ortho` | hanya muncul pada keadaan tertentu (ortho2d_bm.js) | belum |
 | pintasan | `gcex_base.html : Backspace Enter Escape` | Backspace Enter Escape | belum |
 | pintasan | `gcex_base.html : Enter Escape z` | Enter Escape z | belum |
 | pintasan | `gcex_base.html : baris lain` | lihat penangan keydown di gcex_base.html | belum |
@@ -863,6 +850,7 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 
 | Jenis | Id | Judul | Status |
 |---|---|---|---|
+| menu | `ref > Titik survey (CSV)…` | [impor database bor, di luar cakupan] Titik survey (CSV)… | belum |
 | perintah | `gsToggle` | [tombolnya disembunyikan di HTML 0.24.125] Geostatistik | belum |
 | perintah | `autoQ` | [tombolnya disembunyikan di HTML 0.24.125] Auto kuartil | belum |
 | perintah | `trajMode` | [tombolnya disembunyikan di HTML 0.24.125] Grade | belum |
@@ -886,6 +874,7 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | perintah | `knaRun` | [tombolnya disembunyikan di HTML 0.24.125] Jalankan KNA | belum |
 | perintah | `gsCsvCmp` | [tombolnya disembunyikan di HTML 0.24.125] Unduh CSV | belum |
 | perintah | `gsDraw` | [tombolnya disembunyikan di HTML 0.24.125] Kosongkan | belum |
+| perintah | `SA.slotClear` | [impor database bor, di luar cakupan] Hapus | belum |
 | modul | `plotly.js` | [pustaka grafik peramban, diganti egui/wgpu] ! For license information please see plotly.min.js.LICENSE.txt | belum |
 | perintah | `benchChanged` | fungsi di gcex_base.html | belum |
 | perintah | `geoChanged` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
@@ -895,7 +884,14 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | perintah | `plRead` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
 | perintah | `plRefresh` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
 | perintah | `gsEdit` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `SA.slotFile` | [impor database bor, di luar cakupan] fungsi di gcex_base.html § database: deteksi peran tabel | belum |
+| kendali | `SA.slotFile(collar)` | [impor database bor, di luar cakupan] isian di gcex_base.html § database: deteksi peran tabel | belum |
+| perintah | `SA.roleChanged` | [impor database bor, di luar cakupan] fungsi di gcex_base.html § database: deteksi peran tabel | belum |
+| kendali | `SA.slotFile(survey)` | [impor database bor, di luar cakupan] isian di gcex_base.html § database: deteksi peran tabel | belum |
+| kendali | `SA.slotFile(assay)` | [impor database bor, di luar cakupan] isian di gcex_base.html § database: deteksi peran tabel | belum |
+| kendali | `SA.slotFile(geo)` | [impor database bor, di luar cakupan] isian di gcex_base.html § database: deteksi peran tabel | belum |
 | perintah | `SA.preview` | fungsi di gcex_base.html § susun data viewer (sama dengan modul VBA) | belum |
+| perintah | `SA.bmPick` | [impor database bor, di luar cakupan] fungsi di gcex_base.html § data spasial | belum |
 | perintah | `SA.addPlotly` | [pustaka grafik peramban, diganti egui/wgpu] fungsi di gcex_base.html § Plotly | belum |
 | perintah | `SA.saveStandalone` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html § Plotly | belum |
 | perintah | `geoSet` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
@@ -904,7 +900,11 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | perintah | `knaApply` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
 | perintah | `plEdit` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
 | perintah | `plDel` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `SA.mapChanged` | [impor database bor, di luar cakupan] fungsi di gcex_base.html § database: deteksi peran tabel | belum |
+| perintah | `SA.tog` | [impor database bor, di luar cakupan] fungsi di gcex_base.html § database: deteksi peran tabel | belum |
 | perintah | `plNameEx` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| bagian | `database` | [impor database bor, di luar cakupan] database: deteksi peran tabel | belum |
+| bagian | `model vein / solid & titik survey` | [impor database bor, di luar cakupan] model vein / solid & titik survey | belum |
 | bagian | `Plotly` | [pustaka grafik peramban, diganti egui/wgpu] Plotly | belum |
 | ekspor | `gcex_base.html : bmCsv` | [tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari bmCsv | belum |
 | ekspor | `gcex_base.html : gsTxt` | [tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsTxt | belum |

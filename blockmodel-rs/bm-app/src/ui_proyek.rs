@@ -19,7 +19,7 @@ fn pilih_proyek(judul: &str, jenis: &[&str]) -> Option<PathBuf> {
     rfd::FileDialog::new().set_title(judul).add_filter("Proyek GC-Ex", jenis).pick_file()
 }
 /// `true` bila tombol tebal (tindakan utama) ditekan.
-fn utama(ui: &mut egui::Ui, t: &str) -> bool {
+pub fn utama(ui: &mut egui::Ui, t: &str) -> bool {
     ui.button(tema::tebal(t)).clicked()
 }
 fn baris(ui: &mut egui::Ui, k: &str, v: impl Into<egui::WidgetText>) {
@@ -549,6 +549,20 @@ impl App {
                         if utama(ui, "Hapus salinan") {
                             lalu!(|a, d| if let Dialog::Hapus(n) = d {
                                 a.hapus_lokal(n);
+                            });
+                        }
+                        if batal(ui, "Batal") {
+                            lalu!(|_, _| {});
+                        }
+                    });
+                }
+                Dialog::Tanya(j, t, ya, _) => {
+                    judul(ui, j);
+                    ui.label(&*t);
+                    ui.horizontal(|ui| {
+                        if utama(ui, ya) {
+                            lalu!(|a, d| if let Dialog::Tanya(.., f) = d {
+                                f(a)
                             });
                         }
                         if batal(ui, "Batal") {
