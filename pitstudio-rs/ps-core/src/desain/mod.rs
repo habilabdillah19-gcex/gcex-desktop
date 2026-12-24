@@ -308,7 +308,7 @@ fn js_teks(v: &Value) -> String {
     }
 }
 
-/// angka OVR/SECT: null → 0, tidak ada → NaN, teks → `+teks`
+/// angka OVR/SECT: null & tidak ada → NaN, teks → `+teks`
 fn ang(v: Option<&Value>) -> f64 {
     match v {
         // `null` = NaN yang disimpan JSON, jadi isian kosong. (HTML: isFinite(null) = true → terbaca 0; MIGRASI.md)

@@ -449,3 +449,13 @@ Yang belum ada di native, kini ditambahkan:
 
 Padanan yang sudah ada: alur 4 langkah Pit Schedule (a41), menu dan label adaptif (a61), daftar pintasan F1 (a91), tema industri (a99e), panel yang
 bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar (a44) karena panel native sudah menempel tetap di kiri dan kanan.
+
+## Audit akhir terhadap HTML 0.1.45 (24 Des 2026)
+- Uji penuh: 70 biner, semua lulus. Kompilasi untuk Windows (`cargo check --target x86_64-pc-windows-gnu`) tanpa galat;
+  menjalankan di Windows asli belum dilakukan.
+- Uji mutasi 19 perubahan pada modul yang belum pernah dimutasi: 12 tertangkap, 7 lolos. Dari yang lolos, satu kini diuji
+  (`nb` pecahan, `tests/batas_mutasi.rs`), satu setara (`null` jatuh ke cabang NaN lain), lima tidak tersentuh data kunci dan
+  dicocokkan langsung dengan sumber HTML: strip bawaan 20 m (a40), jarak angka legenda `sp*0.6` (a93), opasitas catchment
+  ≤ 0,6 (a97), bantalan blok akar `/2 ≤ 64 m` dan sisa volume > 0,5 (a36).
+- Mutasi tahap sebelumnya yang lolos (front, ib, rancang, rapi, hauling) belum punya kasus uji sendiri: ambang yang tidak
+  tersentuh data latihan. Nilainya disalin dari HTML.
