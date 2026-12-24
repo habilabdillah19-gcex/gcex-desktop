@@ -78,7 +78,7 @@ fn gali(a: &mut App) -> Vec<Op> {
         kam([0.0, 0.0, 110.0], -1.5, 0.98, 820.0, 13_000.0),
         Op::TungguKamera,
         f(|a| (a.pf.sampai, a.kotor) = (None, true)),
-        k("4 · Jalan angkut", "Enam titik balik", "Jalan 10 % selebar 12 m tetap di dinding barat–selatan–timur; dinding utara yang tinggi bersih dari jalan.".into()),
+        k("4 · Jalan angkut", "Enam titik balik", "Jalan 10 % selebar 12 m menyusuri dinding barat–selatan–timur; dinding utara di atas RL 150 bersih dari jalan.".into()),
         kam([0.0, 10.0, 60.0], -1.15, 0.85, 430.0, 7_000.0),
         Op::TungguKamera,
         kam([-20.0, 60.0, 130.0], -0.75, 0.8, 560.0, 9_000.0),
