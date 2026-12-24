@@ -1,7 +1,7 @@
 //! Paritas grade × tonnage per periode jadwal jalur alat (a36) dan *Turun per bench* (a39) dengan Pit Studio HTML 0.1.45.
 //! Kunci `data/gt_jalur/*.json.gz` dari `ekspor_gt_jalur.js` (demo_k.mdl dan octree rekaan).
 mod umum;
-use ps_core::cadangan::{Aturan, Kelas};
+use ps_core::cadangan::{Aturan, Kategori, Kelas, Rinci};
 use ps_core::jalur::{self, Desain, Setelan, Tugas};
 use ps_core::{gt_jalur, laporan_bm as lb, mdl};
 use serde_json::Value;
@@ -47,6 +47,12 @@ fn cek(kunci: &str, berkas: &str) {
             proporsional: k["rule"] == "prop",
             kelas: k["rules"].as_array().unwrap().iter().map(|r| Kelas { nama: r["m"].as_str().unwrap().into(), lo: f(&r["lo"]), hi: r["hi"].as_f64() }).collect(),
             sg_vol: 2.5,
+            rinci: Rinci {
+                atribut: k["sx"].as_str().filter(|s| !s.is_empty()).map(Into::into),
+                kategori: k["kat"].as_array().into_iter().flatten().map(|c| Kategori { nama: c["nm"].as_str().unwrap().into(), lo: c["lo"].as_f64(), hi: c["hi"].as_f64() }).collect(),
+                unsur: serde_json::from_value(k["ex"].clone()).unwrap(),
+                ..Default::default()
+            },
         };
         let h = gt_jalur::hitung(&m, &r, &topo, &at).unwrap();
         assert_eq!([h.n_jendela, h.n_in, h.rek.len()].map(|v| v as f64), [f(&k["mn"]), f(&k["nIn"]), f(&k["nrek"])], "{nm}: jumlah blok");
@@ -58,13 +64,23 @@ fn cek(kunci: &str, berkas: &str) {
         let nk = at.kelas.len();
         for (u, q) in k["un"].as_object().unwrap() {
             let rt = r.rentang(u, f(&k["hb"]));
+            let dl = lb::tujuan(&h.rek, &h.isi, &at);
+            // HTML menyimpan ton; waste ditulis BCM hanya di CSV
+            let e = q["dl"].as_array().unwrap();
+            assert!(dl.len() == e.len() && dl.iter().zip(e).all(|(a, b)| a.0 == b[0].as_str().unwrap() && (a.2 == "BCM" || dekat(a.1, f(&b[1])))), "{nm} {u}: tujuan {dl:?}");
             assert_eq!(rt.iter().map(|r| r.lab.as_str()).collect::<Vec<_>>(), q["lab"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect::<Vec<_>>(), "{nm} {u}");
             let (rows, tot) = h.agregasi(&rt, r.np, nk, r.ts.len().max(2));
             let fl: Vec<&str> = r.ts.iter().map(|s| s.nm.as_str()).collect();
             let baris: Vec<_> = rt.iter().zip(&rows).flat_map(|(r, j)| fl.iter().zip(j).map(|(f, j)| ([r.lab.as_str(), *f], j))).collect();
-            let csv = lb::csv_kolom(["Periode", "Fleet"], &baris, (["Total Fase 1", ""], &tot), &at.kelas, "");
+            let csv = lb::csv_kolom(["Periode", "Fleet"], &baris, (["Total Fase 1", ""], &tot), &at.kelas, &h.isi, &dl, "");
             assert_eq!(csv.split("\r\n\r\n").next(), q["csv"][1].as_str(), "{nm} {u} csv per fleet");
-            let sama = |j: &lb::Jumlah, v: &Value| j.t.iter().chain(&j.gt).chain(&j.v).zip(v.as_array().unwrap()).all(|(a, b)| dekat(*a, f(b)));
+            fn rata(j: &lb::Jumlah) -> Vec<f64> {
+                [&j.t, &j.gt, &j.v, &j.xm, &j.xt].into_iter().flatten().copied().chain(j.kat.iter().flat_map(rata)).collect()
+            }
+            let sama = |j: &lb::Jumlah, v: &Value| {
+                let (a, b) = (rata(j), v.as_array().unwrap());
+                a.len() == b.len() && a.iter().zip(b).all(|(a, b)| dekat(*a, f(b)))
+            };
             for (i, (a, b)) in rows.iter().zip(q["r"].as_array().unwrap()).enumerate() {
                 for (a, b) in a.iter().zip(b.as_array().unwrap()) {
                     assert!(sama(a, b), "{nm} {u} periode {i}: {a:?} vs {b}");
@@ -73,8 +89,8 @@ fn cek(kunci: &str, berkas: &str) {
             assert!(sama(&tot, &q["tot"]), "{nm} {u} total {tot:?} vs {}", q["tot"]);
             // CSV tanpa rincian fleet
             let (rows, tot) = h.agregasi(&rt, r.np, nk, 1);
-            let baris: Vec<_> = rt.iter().zip(&rows).map(|(r, j)| (r.lab.clone(), &j[0])).collect();
-            let csv = lb::csv_tabel("Periode", &baris, ("Total Fase 1", &tot), &at.kelas, "");
+            let baris: Vec<_> = rt.iter().zip(&rows).map(|(r, j)| ([r.lab.as_str()], &j[0])).collect();
+            let csv = lb::csv_kolom(["Periode"], &baris, (["Total Fase 1"], &tot), &at.kelas, &h.isi, &dl, "");
             assert_eq!(csv.split("\r\n\r\n").next(), q["csv"][0].as_str(), "{nm} {u} csv");
         }
         println!("{nm}: {} blok, {} rekaman", h.n_in, h.rek.len());

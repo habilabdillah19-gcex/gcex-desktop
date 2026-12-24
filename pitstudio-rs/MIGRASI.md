@@ -321,6 +321,17 @@ desain terpandu dan ramp luar poligon; batas yang dibuka dari berkas project tid
   diwarnai menurut kelas material blok terakhir yang tergali.
 - *↓ Turun per bench* (langkah 3): seluruh isi Batas fase digali lapis demi lapis sampai desain; bila ada jalur gali aktif, jalur itu yang
   diikuti dan hanya laporannya per bench.
-- **Belum ada di native:** kategori ore (`GT.cats`, mis. Oxide / Sulfide), unsur lain di tabel (`GT.ex`), dan tujuan material (`GT.dest`),
-  baik di laporan ini maupun di laporan per bench.
+- Mutasi `gt_jalur.rs`: 15 dari 16 tertangkap; yang lolos (`g.bx.min(g.by)` → `max`) hanya menggeser tepi jendela baca paling jauh satu kotak.
 - Kait uji: `PITSTUDIO_BLOK="…;turun=x,y/x,y/…"` dan `gt=fleet,kelas,ringkas`, bersama `PITSTUDIO_IMPOR="bm:…"`.
+
+### 14g. Aturan kadar: kelas & tujuan, kategori ore, unsur lain, preset GC-Ex (a36 `gtRules`, `gtCats`, `gtExList`, `gtPreset`)
+
+- `cadangan::Rinci` (di `Aturan`) + `laporan_bm::{Ambil, Isi, tujuan, preset_gcex, csv_kolom}`; `ps-app/src/aturan_ui.rs` = *Properti block model →
+  Aturan kadar*: kelas (nama, ≥ dari, < sampai) kini bisa diedit, ditambah, dan dihapus, dengan tujuan tiap kelas; kategori ore dari satu
+  atribut (mis. Oxide / Sulfide); unsur lain; preset dari `gcex_project.json`. Dipakai laporan per bench, per periode jalur, dan CSV-nya.
+- Aturan kadar kini juga bisa diatur pada project tanpa data hitung cadangan. Laporan per bench dihitung ulang bila aturan berubah.
+- Kunci `data/gt_rinci/` (4 skenario × 2 block model + preset), uji `gt_rinci_paritas`; jadwal jalur berkategori di `gt_jalur_paritas`.
+- Kategori dan unsur lain **tidak** ada di laporan per periode jadwal *Klik blok / Otomatis* (sama dengan HTML: cadangan per blok tambang hanya
+  menyimpan ton per kelas).
+- Atribut kategori tidak tersimpan di preset GC-Ex; bila preset menyalakan sulfida dan belum ada atribut terpilih, native memakai `sxs`.
+- Kait uji: `PITSTUDIO_BLOK="…;rinci=sxs:1.28:sxs"`.

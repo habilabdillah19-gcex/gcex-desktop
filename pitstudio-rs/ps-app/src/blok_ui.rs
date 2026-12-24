@@ -247,6 +247,18 @@ impl App {
                     self.langkah = 3;
                     self.jl_turun();
                 }
+                // `rinci=sxs:1.28:unsur,…`: kategori Oxide / Sulfide + unsur lain, Properti block model terbuka
+                "rinci" => {
+                    if let Some(i) = self.lapisan.iter().position(|l| l.bm.is_some()) {
+                        self.pilih = Pilih::Lapisan(i);
+                        let mut a = self.b3_aturan(self.lapisan[i].bm.as_ref().expect("bm"));
+                        let q: Vec<&str> = x.split(':').collect();
+                        a.rinci.atribut = Some(q[0].into());
+                        a.rinci.kategori = ps_core::cadangan::Rinci::oksida(q.get(1).and_then(|v| v.parse().ok()).unwrap_or(0.8));
+                        a.rinci.unsur = q.get(2).map_or(Vec::new(), |u| u.split(',').map(Into::into).collect());
+                        self.aturan_ui = Some(a);
+                    }
+                }
                 // `gt=fleet|kelas|ringkas|tutup`: laporan grade × tonnage jadwal jalur
                 "gt" => {
                     (self.lap_bm.per_periode, self.lap_bm.buka) = (true, !x.contains("tutup"));

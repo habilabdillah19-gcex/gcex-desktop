@@ -102,6 +102,7 @@ impl App {
             proporsional: false,
             kelas: vec![k("LG", 0.4, Some(1.0)), k("HG", 1.0, None)],
             sg_vol: 2.5,
+            rinci: Default::default(),
         }
     }
     /// `schDes`: hasil jenis desain aktif, jenis lainnya, desain impor

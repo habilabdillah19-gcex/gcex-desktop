@@ -33,6 +33,7 @@ mod manual_ui;
 mod render3d;
 mod sayatan_ui;
 mod blok_ui;
+mod aturan_ui;
 mod bm3d_ui;
 mod fase_ui;
 mod jalur_ui;
@@ -309,6 +310,8 @@ struct App {
     /// Hitung cadangan (tahap 5): masukan siap (TIN dibangun sekali per proyek), aturan pilihan, ringkasan hasil.
     siap: Option<ps_core::cadangan::Siap>,
     aturan_ui: Option<ps_core::cadangan::Aturan>,
+    /// preset kelas kadar GC-Ex yang terakhir dibaca
+    preset_gc: Vec<ps_core::laporan_bm::Preset>,
     cadangan: Option<RingkasCadangan>,
     /// Laporan block model per bench (tahap 6).
     lap_bm: lapbm::LapBm,
@@ -444,6 +447,7 @@ impl App {
             garis_warna: Arc::new(Vec::new()),
             siap: None,
             aturan_ui: None,
+            preset_gc: Vec::new(),
             cadangan: None,
             lap_bm: Default::default(),
             say: Default::default(),
@@ -1920,6 +1924,7 @@ impl App {
             ui.small(t("Ditampilkan sebagai kotak batas."));
         }
         if l.bm.is_some() {
+            self.properti_aturan(ui, i);
             self.properti_cadangan(ui, i);
             self.properti_lapbm(ui, i);
         }
@@ -1939,55 +1944,10 @@ impl App {
         ui.add_space(8.0);
         ui.separator();
         ui.label(tebal(t("Cadangan per blok tambang")));
-        let Some(dh) = self.proyek.hitung.as_ref() else {
+        if self.proyek.hitung.is_none() {
             ui.small(RichText::new(t("Proyek ini belum membawa data hitung cadangan (ekspor ulang dari Pit Studio HTML 0.1.39+).")).color(redup()));
             return;
-        };
-        let Some(m) = self.lapisan[i].bm.as_ref() else {
-            return;
-        };
-        let num: Vec<String> = m.num.keys().cloned().collect();
-        let a = self.aturan_ui.get_or_insert_with(|| {
-            let d = &dh.aturan;
-            ps_core::cadangan::Aturan {
-                attr: if num.contains(&d.attr) { d.attr.clone() } else { num.first().cloned().unwrap_or_default() },
-                sg: (!d.sg.is_empty() && num.contains(&d.sg)).then(|| d.sg.clone()),
-                sgc: d.sgc,
-                proporsional: d.prop,
-                kelas: d.kelas.iter().map(|k| ps_core::cadangan::Kelas { nama: k.nama.clone(), lo: k.lo, hi: k.hi }).collect(),
-                sg_vol: d.sg_vol,
-            }
-        });
-        egui::Grid::new("atur_cad").num_columns(2).spacing([10.0, 5.0]).show(ui, |ui| {
-            ui.label(RichText::new(t("Atribut kadar")).color(redup()));
-            egui::ComboBox::from_id_salt("cad_attr").selected_text(a.attr.as_str()).show_ui(ui, |ui| {
-                for n in &num {
-                    ui.selectable_value(&mut a.attr, n.clone(), n);
-                }
-            });
-            ui.end_row();
-            ui.label(RichText::new(t("Atribut SG")).color(redup()));
-            let lab = a.sg.clone().unwrap_or_else(|| t("(konstanta)").into());
-            egui::ComboBox::from_id_salt("cad_sg").selected_text(lab).show_ui(ui, |ui| {
-                ui.selectable_value(&mut a.sg, None, t("(konstanta)"));
-                for n in &num {
-                    ui.selectable_value(&mut a.sg, Some(n.clone()), n);
-                }
-            });
-            ui.end_row();
-            ui.label(RichText::new(t("SG konstanta")).color(redup()));
-            ui.add(egui::DragValue::new(&mut a.sgc).speed(0.01).range(0.5..=6.0));
-            ui.end_row();
-            ui.label(RichText::new(t("Kelas kadar")).color(redup()));
-            ui.label(
-                a.kelas.iter().map(|k| format!("{} ≥ {}{}", k.nama, k.lo, k.hi.map_or(String::new(), |h| format!(" < {h}")))).collect::<Vec<_>>().join(" · "),
-            );
-            ui.end_row();
-        });
-        ui.horizontal(|ui| {
-            ui.radio_value(&mut a.proporsional, false, t("Cara pusat (Surpac)"));
-            ui.radio_value(&mut a.proporsional, true, t("Proporsional"));
-        });
+        }
         if ui
             .button(tebal(t("▶ Hitung cadangan")))
             .on_hover_text(t("Ore, kadar dan waste tiap blok tambang dari block model ini; jadwal otomatis dijalankan ulang."))

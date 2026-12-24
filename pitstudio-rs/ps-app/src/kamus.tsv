@@ -1667,3 +1667,27 @@ Ringkas: hanya grafik (agar 3D terlihat) / lengkap	Compact: chart only (keeps th
 selesai	finished	fin	réngsé
 — kadar ore (sumbu kanan)	— ore grade (right axis)	— ley del mineral (eje derecho)	— kadar ore (sumbu katuhu)
 klik batang / baris = lihat periode itu di 3D	click a bar / row = show that period in 3D	clic en barra / fila = ver ese periodo en 3D	klik batang / baris = tingali période éta di 3D
+Aturan kadar	Grade rules	Reglas de ley	Aturan kadar
+Kelas kadar & tujuan	Grade classes & destinations	Clases de ley y destinos	Kelas kadar & tujuan
+Tujuan (mis. ROM / stockpile); aturan sulfida dari preset GC-Ex tetap dipakai	Destination (e.g. ROM / stockpile); sulfide rules from the GC-Ex preset still apply	Destino (p. ej. ROM / acopio); las reglas de sulfuros del preset GC-Ex se mantienen	Tujuan (misalna ROM / stockpile); aturan sulfida ti preset GC-Ex tetep dipaké
+di luar kelas = waste	outside classes = waste	fuera de clases = estéril	di luar kelas = waste
+Preset GC-Ex…	GC-Ex preset…	Preset GC-Ex…	Preset GC-Ex…
+Ambil kelas kadar dan tujuan dari gcex_project.json GC-Ex Block Model	Take grade classes and destinations from a GC-Ex Block Model gcex_project.json	Toma clases de ley y destinos del gcex_project.json de GC-Ex Block Model	Cokot kelas kadar jeung tujuan tina gcex_project.json GC-Ex Block Model
+Kelas pertama yang memenuhi ≥ dari dan < sampai dipakai.	The first class that satisfies ≥ from and < to is used.	Se usa la primera clase que cumple ≥ desde y < hasta.	Kelas kahiji nu nyumponan ≥ ti jeung < nepi ka nu dipaké.
+Kategori ore & unsur lain	Ore categories & other elements	Categorías de mineral y otros elementos	Kategori ore & unsur séjén
+Kategori dari	Category from	Categoría desde	Kategori tina
+(tanpa kategori)	(no categories)	(sin categorías)	(tanpa kategori)
++ kategori	+ category	+ categoría	+ kategori
+Kategori {}	Category {}	Categoría {}	Kategori {}
+Unsur lain di laporan	Other elements in the report	Otros elementos en el informe	Unsur séjén dina laporan
+Kadar rata-rata tertimbang tonase, seluruh kelas ore	Tonnage-weighted average grade, all ore classes	Ley media ponderada por tonelaje, todas las clases de mineral	Kadar rata-rata katimbang tonase, sakabéh kelas ore
+Preset:	Presets:	Presets:	Preset:
+{} — {} kelas	{} — {} classes	{} — {} clases	{} — {} kelas
+Preset GC-Ex dipasang: {}	GC-Ex preset applied: {}	Preset GC-Ex aplicado: {}	Preset GC-Ex dipasang: {}
+Preset GC-Ex gagal dibaca	GC-Ex preset could not be read	No se pudo leer el preset GC-Ex	Preset GC-Ex gagal dibaca
+Tujuan:	Destinations:	Destinos:	Tujuan:
+rinci kategori	category detail	detalle por categoría	rinci kategori
+Mati = rincian kategori hanya di baris Total	Off = category detail only on the Total row	Apagado = detalle por categoría solo en la fila Total	Pareum = rincian kategori ngan dina baris Total
+≥ dari	≥ from	≥ desde	≥ ti
+< sampai	< to	< hasta	< nepi ka
+tujuan	destination	destino	tujuan

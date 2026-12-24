@@ -2,7 +2,7 @@
 //! Tiap blok (atau sub-blok minimumnya) masuk ke periode saat kotak jadwal di atasnya digali melewati pusatnya; ruang galian tanpa blok = waste.
 use crate::cadangan::{Aturan, Cakupan, each_sub, sub_min, sub_n};
 use crate::jalur::{Rentang, Simulasi, Tugas};
-use crate::laporan_bm::{Jumlah, Raster, Rekaman, jendela};
+use crate::laporan_bm::{Ambil, Isi, Jumlah, Raster, Rekaman, jendela};
 use crate::mdl::ModelBlok;
 
 pub struct Laporan {
@@ -11,6 +11,7 @@ pub struct Laporan {
     pub fleet: Vec<u8>,
     /// kotak jadwal tiap rekaman
     pub kotak: Vec<u32>,
+    pub isi: Isi,
     pub n_in: usize,
     /// ruang galian di luar block model (BCM, dihitung waste)
     pub unc: f64,
@@ -59,8 +60,10 @@ pub fn hitung(m: &ModelBlok, s: &Simulasi, topo: &Raster, a: &Aturan) -> Result<
     }
     let gr = &m.num[&a.attr];
     let sga = a.sg.as_ref().and_then(|s| m.num.get(s));
-    let mut o = Laporan { rek: Vec::new(), fleet: Vec::new(), kotak: Vec::new(), n_in: 0, unc: 0.0, n_jendela: m.n };
+    let mut o = Laporan { rek: Vec::new(), fleet: Vec::new(), kotak: Vec::new(), isi: Isi::default(), n_in: 0, unc: 0.0, n_jendela: m.n };
     let smin = sub_min(m);
+    let am = Ambil::baru(m, a);
+    o.isi = am.isi.clone();
     let kotak = |x: f64, y: f64| g.kotak(x, y).filter(|&c| !riw[c].is_empty() && !g.z0[c].is_nan());
     for b in 0..m.n {
         let vol = m.sx[b] as f64 * m.sy[b] as f64 * m.sz[b] as f64;
@@ -70,7 +73,8 @@ pub fn hitung(m: &ModelBlok, s: &Simulasi, topo: &Raster, a: &Aturan) -> Result<
         let kc = a.kelas_dari(kd);
         let mut catat = |c: usize, h: &(usize, f64, u8), f: f64| {
             o.kotak.push(c as u32);
-            o.rek.push(Rekaman { bi: h.0, kc, t: vol * sg * f, g: kd, vol: vol * f });
+            let (kat, x) = am.blok(b);
+            o.rek.push(Rekaman { bi: h.0, kc, t: vol * sg * f, g: kd, vol: vol * f, kat, x });
             o.fleet.push(h.2);
         };
         let ns = sub_n(m, &smin, b);
@@ -123,7 +127,8 @@ pub fn hitung(m: &ModelBlok, s: &Simulasi, topo: &Raster, a: &Aturan) -> Result<
         for (i, h) in riw[c].iter().enumerate() {
             let u = cov.unc(m, p[0], p[1], h.1, zp, i == 0) * g.bx * g.by;
             if u > 1e-3 {
-                o.rek.push(Rekaman { bi: h.0, kc: -1, t: u * sgc, g: f64::NAN, vol: u });
+                let (kat, x) = am.kosong();
+                o.rek.push(Rekaman { bi: h.0, kc: -1, t: u * sgc, g: f64::NAN, vol: u, kat, x });
                 o.fleet.push(h.2);
                 o.kotak.push(c as u32);
                 o.unc += u;
@@ -152,8 +157,8 @@ impl Laporan {
         for (i, q) in r.iter().enumerate() {
             pita[q.a..=q.b].fill(i);
         }
-        let mut rows = vec![vec![Jumlah::baru(k); nf.max(1)]; r.len()];
-        let mut tot = Jumlah::baru(k);
+        let mut rows = vec![vec![Jumlah::rinci(k, &self.isi); nf.max(1)]; r.len()];
+        let mut tot = Jumlah::rinci(k, &self.isi);
         for (q, f) in self.rek.iter().zip(&self.fleet) {
             let Some(b) = rows.get_mut(pita[q.bi]) else { continue };
             let kk = if q.kc < 0 { k } else { q.kc as usize };

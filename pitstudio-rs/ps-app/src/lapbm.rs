@@ -34,6 +34,10 @@ pub struct LapBm {
     pub per_fleet: bool,
     /// hanya grafik
     pub ringkas: bool,
+    /// kategori ore hanya di baris Total
+    pub kat_total: bool,
+    /// aturan laporan per bench terakhir (hitung ulang bila berubah)
+    pub aturan: String,
     /// blok tambang hasil cadangan block model terakhir (untuk grade × tonase per periode)
     pub blok: Vec<ps_core::cadangan::BlokCadangan>,
     pub kelas: Vec<ps_core::cadangan::Kelas>,
@@ -46,6 +50,8 @@ pub struct Hasil {
     pub kelas: Vec<ps_core::cadangan::Kelas>,
     pub r: Ringkasan,
     pub catatan: Vec<String>,
+    pub isi: lb::Isi,
+    pub tujuan: Vec<(String, f64, &'static str)>,
 }
 
 fn garis_opsi(l: &[Vec<[Option<f64>; 3]>]) -> Vec<Vec<[f64; 3]>> {
@@ -172,6 +178,16 @@ impl App {
         });
     }
 
+    /// `gtRedo`: laporan per bench yang sudah ada dihitung ulang bila aturan kadar berubah
+    pub(super) fn lap_bm_ulang(&mut self, i: usize) {
+        if self.lap_bm.hasil.is_none() || self.lap_bm.aturan == format!("{:?}", self.aturan_ui) {
+            return;
+        }
+        let (b, p) = (self.lap_bm.buka, self.lap_bm.per_periode);
+        self.hitung_lapbm(i);
+        (self.lap_bm.buka, self.lap_bm.per_periode) = (b, p);
+    }
+
     fn hitung_lapbm(&mut self, i: usize) {
         let t0 = std::time::Instant::now();
         self.lapbm_permukaan();
@@ -259,7 +275,9 @@ impl App {
             r.total.sr().map_or("–".into(), |v| angka(v, 2)),
             ms
         );
-        self.lap_bm.hasil = Some(Hasil { judul, ket, kelas: a.kelas.clone(), r, catatan });
+        self.lap_bm.aturan = format!("{:?}", self.aturan_ui);
+        let tujuan = lb::tujuan(&h.rek, &h.isi, &a);
+        self.lap_bm.hasil = Some(Hasil { judul, ket, kelas: a.kelas.clone(), r, catatan, isi: h.isi, tujuan });
         self.lap_bm.buka = true;
         self.lap_bm.per_periode = false;
     }
@@ -315,6 +333,8 @@ impl App {
             total_lab: format!("Total {}", h.judul),
             total: h.r.total.clone(),
             kelas: h.kelas.clone(),
+            isi: h.isi.clone(),
+            tujuan: h.tujuan.clone(),
             ..Default::default()
         })
     }
@@ -355,6 +375,8 @@ impl App {
             baris: h.r.iter().zip(rows).map(|(r, mut j)| (r.lab.clone(), j.remove(0))).collect(),
             total_lab: format!("Total {fase}"),
             total,
+            isi: g.isi.clone(),
+            tujuan: lb::tujuan(&g.rek, &g.isi, &a),
             kelas: a.kelas,
             n_lompat: h.r.len(),
             selesai: h.r.iter().map(|r| ps_core::jalur::label(&h.sim.a, r.b, false)).collect(),
@@ -363,12 +385,12 @@ impl App {
     }
 
     fn simpan_lapbm_csv(&mut self, tb: &Tabel) {
-        let rows: Vec<(String, &lb::Jumlah)> = tb.baris.iter().map(|(l, j)| (l.clone(), j)).collect();
         let csv = if tb.fleet.is_empty() {
-            lb::csv_tabel(tb.kol0_csv, &rows, (&tb.total_lab, &tb.total), &tb.kelas, &tb.ket)
+            let r: Vec<([&str; 1], &lb::Jumlah)> = tb.baris.iter().map(|(l, j)| ([l.as_str()], j)).collect();
+            lb::csv_kolom([tb.kol0_csv], &r, ([&tb.total_lab], &tb.total), &tb.kelas, &tb.isi, &tb.tujuan, &tb.ket)
         } else {
             let f: Vec<([&str; 2], &lb::Jumlah)> = tb.fleet.iter().map(|(i, n, j)| ([tb.baris[*i].0.as_str(), n.as_str()], j)).collect();
-            lb::csv_kolom([tb.kol0_csv, "Fleet"], &f, ([&tb.total_lab, ""], &tb.total), &tb.kelas, &tb.ket)
+            lb::csv_kolom([tb.kol0_csv, "Fleet"], &f, ([&tb.total_lab, ""], &tb.total), &tb.kelas, &tb.isi, &tb.tujuan, &tb.ket)
         };
         let nama: String = tb.judul.chars().filter(|c| c.is_alphanumeric() || *c == '_' || *c == '-').collect();
         let Some(path) = rfd::FileDialog::new().add_filter("CSV", &["csv"]).set_file_name(format!("laporan_{nama}.csv")).save_file() else {
@@ -404,7 +426,8 @@ impl App {
             return;
         };
         let mut buka = true;
-        let mut csv = false;
+        let kat_total = self.lap_bm.kat_total;
+        let (mut csv, mut rinci) = (false, false);
         let mut per = self.lap_bm.per_periode;
         let ada_bench = self.lap_bm.hasil.is_some();
         let (mut fl, mut ringkas) = (self.lap_bm.per_fleet, self.lap_bm.ringkas);
@@ -415,7 +438,7 @@ impl App {
             .id(egui::Id::unique("lapbm"))
             .title_bar(false)
             .default_pos(pos)
-            .default_width(880.0)
+            .default_size([880.0, 720.0])
             .resizable(true)
             .frame(Frame::window(&ctx.global_style()).inner_margin(0).fill(panel()))
             .show(ctx, |ui| {
@@ -466,6 +489,19 @@ impl App {
                             return;
                         }
                     }
+                    if !tb.tujuan.is_empty() {
+                        let l: Vec<String> = tb.tujuan.iter().map(|(d, v, s)| format!("{d} {} {s}", angka(*v, 0))).collect();
+                        ui.add(egui::Label::new(RichText::new(format!("{} {}", t("Tujuan:"), l.join(" · "))).small()).wrap());
+                    }
+                    ui.horizontal(|ui| {
+                        if ui.button(t("⇩ CSV")).on_hover_text(t("Tabel dan total (.csv), format sama dengan Pit Studio HTML.")).clicked() {
+                            csv = true;
+                        }
+                        if !tb.isi.kat.is_empty() {
+                            rinci = ui.selectable_label(!kat_total, t("rinci kategori")).on_hover_text(t("Mati = rincian kategori hanya di baris Total")).clicked();
+                        }
+                        ui.add(egui::Label::new(RichText::new(&tb.ket).small().color(redup())).truncate()).on_hover_text(&tb.ket);
+                    });
                     ui.add_space(4.0);
                     let tg = |t: f64, gt: f64| if t > 0.0 { format!("{} @ {}", angka(t, 0), angka(gt / t, 2)) } else { String::new() };
                     let k = tb.kelas.len();
@@ -479,9 +515,26 @@ impl App {
                         ui.label(tx(j.sr().map_or("–".into(), |v| angka(v, 2))));
                         ui.label(tx(angka(j.logam(), 0)));
                         ui.label(tx(angka(j.logam() / 31.1035, 0)));
+                        for (e, n) in tb.isi.unsur.iter().enumerate() {
+                            let r = ui.label(tx(unsur(j.unsur(e, None))));
+                            let per: Vec<String> = tb.kelas.iter().enumerate().map(|(c, q)| format!("{} {}", q.nama, unsur(j.unsur(e, Some(c))))).collect();
+                            r.on_hover_text(format!("{n}: {}", per.join(", ")));
+                        }
                     };
-                    egui::ScrollArea::both().max_height(360.0).auto_shrink([false, true]).show(ui, |ui| {
-                        egui::Grid::new("tab_lapbm").striped(true).num_columns(k + 6 + usize::from(!tb.fleet.is_empty()) + if tb.n_lompat > 0 { 4 } else { 0 }).spacing([16.0, 4.0]).show(ui, |ui| {
+                    // baris anak per kategori ore yang berisi
+                    let kolom2 = !tb.fleet.is_empty();
+                    let anak = |ui: &mut egui::Ui, j: &lb::Jumlah| {
+                        for (n, q) in tb.isi.kat.iter().zip(&j.kat).filter(|q| q.1.ore() + q.1.t[k] > 0.0) {
+                            ui.label(RichText::new(format!("    → {n}")).color(redup()));
+                            if kolom2 {
+                                ui.label("");
+                            }
+                            sel(ui, q, false);
+                            ui.end_row();
+                        }
+                    };
+                    egui::ScrollArea::both().auto_shrink([false, true]).show(ui, |ui| {
+                        egui::Grid::new("tab_lapbm").striped(true).num_columns(k + 6 + tb.isi.unsur.len() + usize::from(!tb.fleet.is_empty()) + if tb.n_lompat > 0 { 4 } else { 0 }).spacing([16.0, 4.0]).show(ui, |ui| {
                             ui.label(tebal(&tb.kol0));
                             if !tb.fleet.is_empty() {
                                 ui.label(tebal("Fleet"));
@@ -494,6 +547,9 @@ impl App {
                             ui.label(tebal("SR (BCM/t)"));
                             ui.label(tebal(t("Logam g")));
                             ui.label(tebal("oz"));
+                            for n in &tb.isi.unsur {
+                                ui.label(tebal(format!("{n} ore"))).on_hover_text(t("Kadar rata-rata tertimbang tonase, seluruh kelas ore"));
+                            }
                             let kum = tb.fleet.is_empty() && tb.n_lompat > 0;
                             if kum {
                                 for h in ["Σ ore t", "Σ g/t", "Σ SR"] {
@@ -525,6 +581,9 @@ impl App {
                                         ui.label(n.as_str());
                                         sel(ui, j, false);
                                         ui.end_row();
+                                        if !kat_total {
+                                            anak(ui, j);
+                                        }
                                     }
                                     continue;
                                 }
@@ -540,6 +599,9 @@ impl App {
                                     }
                                 }
                                 ui.end_row();
+                                if !kat_total {
+                                    anak(ui, j);
+                                }
                             }
                             ui.label(tebal(&tb.total_lab));
                             if !tb.fleet.is_empty() {
@@ -547,14 +609,8 @@ impl App {
                             }
                             sel(ui, tot, true);
                             ui.end_row();
+                            anak(ui, tot);
                         });
-                    });
-                    ui.add_space(4.0);
-                    ui.horizontal(|ui| {
-                        if ui.button(t("⇩ CSV")).on_hover_text(t("Tabel dan total (.csv), format sama dengan Pit Studio HTML.")).clicked() {
-                            csv = true;
-                        }
-                        ui.add(egui::Label::new(RichText::new(&tb.ket).small().color(redup())).truncate()).on_hover_text(&tb.ket);
                     });
                 });
             });
@@ -565,12 +621,22 @@ impl App {
             self.tampil.sampai_periode = i as u32 + 1;
             (self.putar, self.kotor) = (false, true);
         }
+        self.lap_bm.kat_total ^= rinci;
         if csv {
             self.simpan_lapbm_csv(&tb);
         }
     }
 }
 
+/// `gtExFmt`: desimal menurut besarnya nilai
+fn unsur(v: Option<f64>) -> String {
+    v.map_or("–".into(), |v| angka(v, match v.abs() {
+        x if x >= 100.0 => 0,
+        x if x >= 10.0 => 1,
+        x if x >= 0.1 => 2,
+        _ => 3,
+    }))
+}
 /// batas sumbu yang bulat (`gtNice`)
 fn bulat(v: f64) -> f64 {
     if !(v > 0.0) {
@@ -685,6 +751,10 @@ pub struct Tabel {
     pub selesai: Vec<String>,
     /// rincian armada: (baris, armada, jumlah)
     pub fleet: Vec<(usize, String, lb::Jumlah)>,
+    /// unsur lain & kategori ore
+    pub isi: lb::Isi,
+    /// jumlah per tujuan material
+    pub tujuan: Vec<(String, f64, &'static str)>,
     pub kol0: String,
     pub kol0_csv: &'static str,
     pub judul: String,
