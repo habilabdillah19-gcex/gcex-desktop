@@ -6653,3 +6653,9 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - Lisensi GC-Ex yang sudah aktif di komputer itu dipakai langsung. Aplikasi resmi tetap `GC-Ex-Setup-*.exe`; keduanya bisa ada berdampingan.
 - Folder project, `.prj`, dan `.dh3d` dari versi HTML bisa dibuka. Project yang hanya tersimpan di dalam versi HTML harus disimpan dulu dari sana sebagai `.prj` atau ke folder.
 - Masih uji coba: pakai **salinan** project, dan bandingkan tonase serta kadarnya dengan versi HTML sebelum dipakai untuk laporan.
+
+## 394. Block Model NATIVE 0.12.0 — tiga hitungan berbeda dari versi HTML (26 Des 2026)
+
+- **Block model berotasi:** tonase dig block dan dig block otomatis sekarang dihitung mengikuti arah blok. As-Mined pada model berotasi ditolak, sama seperti versi HTML. Hasil As-Mined dari native 0.11.0 pada model berotasi jangan dipakai.
+- **As-Mined bervolume nol** ditulis 0 t, bukan luas × tebal flitch. Periksa lantai, atap, dan letak poligonnya. Bila poligonnya sudah pernah dikirim ke Excel, angka lama di Excel perlu dibetulkan sendiri.
+- **Solid vein yang tidak tertutup** tidak ikut dijumlahkan. Betulkan poligonnya, lalu bangun solid lagi.

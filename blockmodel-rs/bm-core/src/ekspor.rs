@@ -267,15 +267,19 @@ impl Bahan<'_> {
         let blok = calon(m, self.zix, b);
         for (k, q) in it.iter().enumerate() {
             let (p, ex) = (&r[k], lubang(&r, k));
+            let pm = p.di_model(m);
+            let xm: Vec<Cincin> = ex.iter().map(|q| q.di_model(m)).collect();
+            let xm: Vec<&Cincin> = xm.iter().collect();
             // vp tp mp vs ts ms luas
             let (mut j, mut n0) = ([0.0f64; 7], 0);
             for i in blok.iter().map(|i| *i as usize) {
                 let (hx, hy, x, y, z) = (m.sx[i] as f64 / 2.0, m.sy[i] as f64 / 2.0, m.x[i], m.y[i], m.z[i]);
-                if x + hx < p.b[0] || x - hx > p.b[1] || y + hy < p.b[2] || y - hy > p.b[3] {
+                let [mx, my] = m.pusat(i);
+                if mx + hx < pm.b[0] || mx - hx > pm.b[1] || my + hy < pm.b[2] || my - hy > pm.b[3] {
                     continue;
                 }
                 let ov = tebal(m, i, b, s.komposit);
-                let ar = if ov > 0.0 { h.luas_potong(i, p, &ex) } else { 0.0 };
+                let ar = if ov > 0.0 { h.luas_potong(i, &pm, &xm) } else { 0.0 };
                 let masuk = z > b[1] + 1e-9 && z <= b[0] + 1e-9 && (di_garis(&p.p, x, y) || dalam(&p.p, x, y)) && !ex.iter().any(|q| dalam(&q.p, x, y) && !di_garis(&q.p, x, y));
                 if ar == 0.0 && !masuk {
                     continue;

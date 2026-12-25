@@ -202,8 +202,9 @@ impl Hasil {
         json!({"date": self.waktu, "nTri": self.n_tri, "warn": self.awas, "info": self.info, "ovl": self.tampal.iter().map(Tampal::ke).collect::<Vec<_>>(),
             "IS": self.pulau.iter().map(Pulau::ke).collect::<Vec<_>>(), "uni": self.uni.as_ref().map(Uni::ke)})
     }
+    /// Volume pulau yang tertutup; volume pulau terbuka tidak berarti (HTML ikut menjumlahkannya)
     pub fn volume(&self) -> f64 {
-        self.pulau.iter().fold(0.0, |s, p| s + p.vol)
+        self.pulau.iter().filter(|p| p.tertutup).fold(0.0, |s, p| s + p.vol)
     }
 }
 

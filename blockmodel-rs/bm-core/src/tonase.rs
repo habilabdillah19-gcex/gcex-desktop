@@ -69,6 +69,10 @@ impl Cincin {
     pub fn baru(p: Vec<P2>) -> Cincin {
         Cincin { b: batas(&p), a: luas(&p), p }
     }
+    /// Cincin yang sama di kerangka model
+    pub fn di_model(&self, m: &Model) -> Cincin {
+        Cincin { a: self.a, ..Cincin::baru(self.p.iter().map(|p| m.ke_model(*p)).collect()) }
+    }
 }
 
 impl<'a> Hitung<'a> {
@@ -93,11 +97,12 @@ impl<'a> Hitung<'a> {
                 && !lubang.iter().any(|q| dalam(&q.p, x, y) && !di_garis(&q.p, x, y))
         })
     }
-    /// luas blok di dalam poligon dikurangi lubangnya
+    /// luas blok di dalam poligon dikurangi lubangnya; cincinnya di kerangka model (`Cincin::di_model`)
     pub fn luas_potong(&self, i: usize, p: &Cincin, lubang: &[&Cincin]) -> f64 {
         let m = self.m;
         let (hx, hy) = (m.sx[i] as f64 / 2.0, m.sy[i] as f64 / 2.0);
-        let r = [m.x[i] - hx, m.x[i] + hx, m.y[i] - hy, m.y[i] + hy];
+        let [x, y] = m.pusat(i);
+        let r = [x - hx, x + hx, y - hy, y + hy];
         let mut a = potong(&p.p, r);
         if a <= 1e-6 {
             return 0.0;
@@ -109,12 +114,9 @@ impl<'a> Hitung<'a> {
         }
         if a <= 1e-6 { 0.0 } else { a }
     }
-    /// `lyTon`; model terotasi belum didukung (sama dengan HTML)
+    /// `lyTon`. Model terotasi dihitung di kerangka model; HTML tidak menghitungnya.
     pub fn poligon(&self, p: &Cincin, lubang: &[&Cincin]) -> Option<Tonase> {
         let (m, s) = (self.m, self.s);
-        if m.rot.is_some() {
-            return None;
-        }
         let tinggi = self.b[0] - self.b[1];
         let nilai: Vec<Option<&Vec<f32>>> = self.elemen.iter().map(|a| m.num.get(a)).collect();
         let g = m.num.get(&self.utama);
@@ -144,13 +146,17 @@ impl<'a> Hitung<'a> {
                 catat(i, v, v / tinggi);
             }
         } else {
+            let q = p.di_model(m);
+            let lubang: Vec<Cincin> = lubang.iter().map(|q| q.di_model(m)).collect();
+            let lubang: Vec<&Cincin> = lubang.iter().collect();
             for (&i, &ov) in self.isi.idx.iter().zip(&self.isi.tebal) {
                 let (i, ov) = (i as usize, ov as f64);
                 let (hx, hy) = (m.sx[i] as f64 / 2.0, m.sy[i] as f64 / 2.0);
-                if m.x[i] + hx < p.b[0] || m.x[i] - hx > p.b[1] || m.y[i] + hy < p.b[2] || m.y[i] - hy > p.b[3] || (s.lolos_saja && !(self.lolos)(i)) {
+                let [x, y] = m.pusat(i);
+                if x + hx < q.b[0] || x - hx > q.b[1] || y + hy < q.b[2] || y - hy > q.b[3] || (s.lolos_saja && !(self.lolos)(i)) {
                     continue;
                 }
-                let a = self.luas_potong(i, p, lubang);
+                let a = self.luas_potong(i, &q, &lubang);
                 if a > 0.0 {
                     catat(i, a * ov, a * ov / tinggi);
                 }
