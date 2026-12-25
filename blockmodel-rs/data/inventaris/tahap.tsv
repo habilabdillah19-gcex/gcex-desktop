@@ -20,20 +20,20 @@ menu	sp.topo > Surface + garis	Surface + garis	3	selesai
 panel	Overlay	Overlay	3	selesai
 node	sp.pit	Desain pit	3	selesai
 menu	sp.pit > Import desain pit (STR / DXF / XYZ)…	Import desain pit (STR / DXF / XYZ)…	3	selesai
-node	sp.tp	Topo × Pit (gabungan)	7	belum
-menu	sp.tp > Gabungkan topografi × desain pit	Gabungkan topografi × desain pit	7	belum
-menu	sp.tp > Ekspor DTM + STR	Ekspor DTM + STR	7	belum
-menu	sp.tp > Garis kontur topografi & jenjang pit	Garis kontur topografi & jenjang pit	7	belum
-menu	sp.tp > Hapus permukaan gabungan	Hapus permukaan gabungan	7	belum
-panel	TP	TP	7	belum
+node	sp.tp	Topo × Pit (gabungan)	7	selesai
+menu	sp.tp > Gabungkan topografi × desain pit	Gabungkan topografi × desain pit	7	selesai
+menu	sp.tp > Ekspor DTM + STR	Ekspor DTM + STR	7	selesai
+menu	sp.tp > Garis kontur topografi & jenjang pit	Garis kontur topografi & jenjang pit	7	selesai
+menu	sp.tp > Hapus permukaan gabungan	Hapus permukaan gabungan	7	selesai
+panel	TP	TP	7	selesai
 node	sp.ortho	Orthofoto	3	selesai
 menu	sp.ortho > Import orthofoto… (GeoTIFF / JPG + world file)	Import orthofoto… (GeoTIFF / JPG + world file)	3	selesai
 node	sp.+topo	+ Import topografi…	3	selesai
 node	sp.+pit	+ Import desain pit…	3	selesai
 node	bm	Block Model	2	selesai
 menu	bm > Import block model dari file (.mdl / CSV)…	Import block model dari file (.mdl / CSV)…	2	selesai
-menu	bm > Laporan grade × tonase model (dalam constraint)	Laporan grade × tonase model (dalam constraint)	7	belum
-menu	bm > Ringkasan seluruh model per RL…	Ringkasan seluruh model per RL…	7	belum
+menu	bm > Laporan grade × tonase model (dalam constraint)	Laporan grade × tonase model (dalam constraint)	7	selesai
+menu	bm > Ringkasan seluruh model per RL…	Ringkasan seluruh model per RL…	7	selesai
 menu	bm > Hapus block model	Hapus block model	2	selesai
 panel	BM / Block model	BM / Block model	2	selesai
 node	bm.cur	SIM_BM_GC_kadar	2	selesai
@@ -45,17 +45,17 @@ node	bm.flt	Filter & SG	2	selesai
 panel	BM / Block model / Filter	BM / Block model / Filter	2	selesai
 node	bm.stat	Statistik	2	selesai
 panel	BM / Block model / Statistik	BM / Block model / Statistik	2	selesai
-node	bm.rep	Laporan model dalam constraint	7	belum
-panel	Rep	Rep	7	belum
-node	bm.rep.1	Atribut & ringkasan per RL	7	belum
-node	bm.rep.2	Constraint	7	belum
-node	bm.rep.3	Hasil grade × tonase	7	belum
-node	rep.x	Per desain pit & progres topo-ke-topo	7	belum
-menu	rep.x > Laporan per desain pit	Laporan per desain pit	7	belum
-menu	rep.x > Progres penambangan topo-ke-topo	Progres penambangan topo-ke-topo	7	belum
-menu	rep.x > Hitung ulang	Hitung ulang	7	belum
-menu	rep.x > Export CSV hasil terakhir	Export CSV hasil terakhir	7	belum
-node	bm.rl	Ringkasan seluruh model per RL	7	belum
+node	bm.rep	Laporan model dalam constraint	7	selesai
+panel	Rep	Rep	7	selesai
+node	bm.rep.1	Atribut & ringkasan per RL	7	selesai
+node	bm.rep.2	Constraint	7	selesai
+node	bm.rep.3	Hasil grade × tonase	7	selesai
+node	rep.x	Per desain pit & progres topo-ke-topo	7	selesai
+menu	rep.x > Laporan per desain pit	Laporan per desain pit	7	selesai
+menu	rep.x > Progres penambangan topo-ke-topo	Progres penambangan topo-ke-topo	7	selesai
+menu	rep.x > Hitung ulang	Hitung ulang	7	selesai
+menu	rep.x > Export CSV hasil terakhir	Export CSV hasil terakhir	7	selesai
+node	bm.rl	Ringkasan seluruh model per RL	7	selesai
 node	ref	Data Referensi (DTM, titik, string)	3	selesai
 menu	ref > Permukaan pit / topografi (DTM)…	Permukaan pit / topografi (DTM)…	3	selesai
 menu	ref > Titik survey (CSV)…	[impor database bor, di luar cakupan] Titik survey (CSV)…	luar	belum
@@ -199,7 +199,7 @@ perintah	bxClsDel	Hapus kelas	2	selesai
 perintah	bxClsAdd	+ Kelas	2	selesai
 perintah	bxClsQ	Kuantil	2	selesai
 perintah	bxClsCut	Pakai cut-off	2	selesai
-perintah	bsOpen	📊 Ringkasan seluruh model per RL…	7	belum
+perintah	bsOpen	📊 Ringkasan seluruh model per RL…	7	selesai
 perintah	lyApply	Terapkan flitch	4	selesai
 perintah	lyAuditCsv	Daftar setiap blok per poligon dengan perhitungan kedua metode	5	selesai
 perintah	elAll	Semua	4	selesai
@@ -244,12 +244,12 @@ perintah	amPdf	⇩ Report rekonsiliasi	6	selesai
 perintah	amCsv	⇩ Rekon CSV	6	selesai
 perintah	amCells	⇩ Sub-blok CSV	6	selesai
 perintah	amMdl	Butuh block model resmi dari file .mdl dan hasil hitung	6	selesai
-perintah	TP.gabung	▲ Gabungkan topografi × desain pit	7	belum
+perintah	TP.gabung	▲ Gabungkan topografi × desain pit	7	selesai
 perintah	KIN.salin	Salin laporan kinerja	2	selesai
 perintah	drawFit	Fit	2	selesai
 perintah	drawClose	Batal	2	selesai
 perintah	uiStats	Ringkasan ▾	9	belum
-perintah	TP.legSet	Kecilkan	7	belum
+perintah	TP.legSet	Kecilkan	7	selesai
 perintah	gsRun	[tombolnya disembunyikan di HTML 0.24.125] ↻ Hitung	luar	belum
 perintah	gsTab	[tombolnya disembunyikan di HTML 0.24.125] Statistik	luar	belum
 perintah	gsCsvComp	[tombolnya disembunyikan di HTML 0.24.125] Unduh komposit (CSV)	luar	belum
@@ -395,7 +395,7 @@ modul	layx_bm.js	BM 0.24.87: pengayaan lembar Layout & Plot PDF (layx_bm.js)	5	s
 modul	manifold.js	manifold-3d 3.5.4 (Apache License 2.0, https://github.com/elalish/manifold) -- boolean mesh untuk menyatukan s	8	belum
 modul	mdlattr.js	Pembaca DAFTAR ATRIBUT block model Surpac .mdl (Version 4.0) — dipakai GC-Ex Block Model & Drillhole	2	selesai
 modul	mdlbig.js	GC-Ex Desktop: prompt(), alert(), confirm(), drag-drop	2	sebagian
-modul	mdlsum.js	ringkasan SELURUH block model per RL (dihitung backend dari cache, model besar)	7	belum
+modul	mdlsum.js	ringkasan SELURUH block model per RL (dihitung backend dari cache, model besar)	7	selesai
 modul	mfbool.js	BOOLEAN MESH (MFB) -- dipakai GC-Ex Drill Hole & GC-Ex Block Model	8	belum
 modul	mode_kerja.js	mode_kerja.js — pindah mode Dig Block <-> As-Mined & tombol "Nol & simpan" (GC-Ex Block Model).	6	selesai
 modul	multiel.js	MULTI-ELEMEN: elemen laporan yang bisa dicentang (Au, Ag, Cu, Pb, Zn, SxS, ...)	4	selesai
@@ -409,11 +409,11 @@ modul	projdb.js	GC-Ex 0.20.3: DATABASE PROYEK (SQLite) di folder proyek	1	selesa
 modul	ptree.js	GC-Ex: PROJECT TREE (dipakai GC-Ex Block Model & GC-Ex Drillhole)	9	belum
 modul	ptree_bm.js	GC-Ex Block Model: isi PROJECT TREE (urut langkah kerja grade control)	9	belum
 modul	rata_panel.js	Perataan panel PROPERTI yang adaptif (BM 0.24.116, pemilik 27-11-2026)	9	belum
-modul	rpbm.js	GC-Ex Block Model: REPORTING BLOCK MODEL (grade × tonase dengan constraint)	7	belum
-modul	rpmetode.js	REPORTING BM: BANDINGKAN METODE TONASE (Surpac vs presisi GC-Ex)	7	belum
-modul	rppit.js	REPORTING: BEBERAPA DESAIN PIT & PROGRES TOPO-KE-TOPO	7	belum
-modul	rpsfrac.js	REPORTING BM: PROPORSI VOLUME BLOK TERHADAP PERMUKAAN (cara GC-Ex)	7	belum
-modul	rpsub.js	Blok INDUK octree dipecah ke sub-blok minimum (Reporting BM & ringkasan per RL)	7	belum
+modul	rpbm.js	GC-Ex Block Model: REPORTING BLOCK MODEL (grade × tonase dengan constraint)	7	selesai
+modul	rpmetode.js	REPORTING BM: BANDINGKAN METODE TONASE (Surpac vs presisi GC-Ex)	7	selesai
+modul	rppit.js	REPORTING: BEBERAPA DESAIN PIT & PROGRES TOPO-KE-TOPO	7	selesai
+modul	rpsfrac.js	REPORTING BM: PROPORSI VOLUME BLOK TERHADAP PERMUKAAN (cara GC-Ex)	7	selesai
+modul	rpsub.js	Blok INDUK octree dipecah ke sub-blok minimum (Reporting BM & ringkasan per RL)	7	selesai
 modul	sambung.js	sambung.js — "Sambungkan file": file sumber proyek yang pindah / hilang (BM 0.24.114, DH 0.24.116).	1	selesai
 modul	sec_bm.js	GC-Ex Block Model 0.14: UI sayatan SAMA dengan GC-Ex Drillhole	2	selesai
 modul	sgfix.js	SG terpusat, metode tonase "Seperti Surpac", audit blok per poligon	4	selesai
@@ -429,7 +429,7 @@ modul	theme_earthy.css	GC-Ex Block Model: tema EARTHY (membumi & redup) + tipogr
 modul	theme_ui.js	GC-Ex: tipografi grafik seragam (font UI sistem)	2	selesai
 modul	tinhr.js	GC-Ex — PERMUKAAN TOPOGRAFI & DESAIN PIT RESOLUSI PENUH (TIN) — Block Model & Drill Hole (0.24.50 / 0.24.57)	3	selesai
 modul	tinz.js	GC-Ex — INTERPOLASI Z DARI TITIK DENGAN TRIANGULASI (TIN), cara Surpac DTM — Block Model 0.24.59	3	selesai
-modul	topopit_bm.js	GC-Ex Block Model 0.24.73 — TOPO × PIT, BATAS PERMUKAAN BLOK, BUKA ATAP, LEGENDA	7	belum
+modul	topopit_bm.js	GC-Ex Block Model 0.24.73 — TOPO × PIT, BATAS PERMUKAAN BLOK, BUKA ATAP, LEGENDA	7	selesai
 modul	tutup.js	GC-Ex (BM 0.24.103 / DH 0.24.106): KOTAK MELAYANG BISA DITUTUP + TEKS PENJELAS DIRINGKAS	9	belum
 modul	ui19.js	GC-Ex 0.19: perbaikan UI bersama (Block Model & Drillhole Ultimate)	9	belum
 modul	ui_layer.js	UI SERAGAM GC-Ex (diselaraskan dengan GC-Ex Drillhole Ultimate)	9	belum
@@ -668,11 +668,11 @@ kendali	LX.set(lx)	isian di layx_bm.js	5	selesai
 perintah	LX.noteSet	fungsi di layx_bm.js	5	selesai
 perintah	LX.noteDel	fungsi di layx_bm.js	5	selesai
 perintah	SA.mdlCacheGanti	fungsi di mdlbig.js	2	selesai
-perintah	bsClose	fungsi di mdlsum.js	7	belum
-perintah	bsRender	fungsi di mdlsum.js	7	belum
-perintah	bsRun	fungsi di mdlsum.js	7	belum
-perintah	bsCsv	fungsi di mdlsum.js	7	belum
-perintah	bsPilih	fungsi di mdlsum.js	7	belum
+perintah	bsClose	fungsi di mdlsum.js	7	selesai
+perintah	bsRender	fungsi di mdlsum.js	7	selesai
+perintah	bsRun	fungsi di mdlsum.js	7	selesai
+perintah	bsCsv	fungsi di mdlsum.js	7	selesai
+perintah	bsPilih	fungsi di mdlsum.js	7	selesai
 perintah	elToggle	fungsi di multiel.js	2	selesai
 perintah	SA.dirty	fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model	3	selesai
 perintah	PRD.isi	fungsi di period_bm.js	6	selesai
@@ -692,28 +692,28 @@ perintah	SA.prjOpen	fungsi di prj.js	1	selesai
 perintah	SA.prjExtract	fungsi di prj.js	1	selesai
 perintah	PDB.sync	fungsi di projdb.js	1	selesai
 perintah	PDB.show	fungsi di projdb.js	1	selesai
-perintah	rpPanel	fungsi di rpbm.js	7	belum
-perintah	rpAtt	fungsi di rpbm.js	7	belum
-perintah	rpFlNow	fungsi di rpbm.js	7	belum
-perintah	rpSx	fungsi di rpbm.js	7	belum
-perintah	rpImpStr	fungsi di rpbm.js	7	belum
-perintah	rpRun	fungsi di rpbm.js	7	belum
-perintah	rpCsv	fungsi di rpbm.js	7	belum
-perintah	rpShow	fungsi di rpbm.js	7	belum
-perintah	RPX.open	fungsi di rppit.js	7	belum
-perintah	RPM.run	fungsi di rpmetode.js	7	belum
-perintah	RPM.csv	fungsi di rpmetode.js	7	belum
-perintah	RPM.open	fungsi di rpmetode.js	7	belum
-perintah	RPX.set	fungsi di rppit.js	7	belum
-perintah	RPX.pit	fungsi di rppit.js	7	belum
-perintah	RPX.pilihFile	fungsi di rppit.js	7	belum
-kendali	RPX.set(allAtt)	isian di rppit.js	7	belum
-perintah	RPX.run	fungsi di rppit.js	7	belum
-perintah	RPX.csv	fungsi di rppit.js	7	belum
-perintah	RPX.panel	fungsi di rppit.js	7	belum
-perintah	rpSet	fungsi di rpbm.js	7	belum
-kendali	rpSet(sfrac)	isian di rpbm.js	7	belum
-kendali	rpSet(sfN)	isian di rpbm.js	7	belum
+perintah	rpPanel	fungsi di rpbm.js	7	selesai
+perintah	rpAtt	fungsi di rpbm.js	7	selesai
+perintah	rpFlNow	fungsi di rpbm.js	7	selesai
+perintah	rpSx	fungsi di rpbm.js	7	selesai
+perintah	rpImpStr	fungsi di rpbm.js	7	selesai
+perintah	rpRun	fungsi di rpbm.js	7	selesai
+perintah	rpCsv	fungsi di rpbm.js	7	selesai
+perintah	rpShow	fungsi di rpbm.js	7	selesai
+perintah	RPX.open	fungsi di rppit.js	7	selesai
+perintah	RPM.run	fungsi di rpmetode.js	7	selesai
+perintah	RPM.csv	fungsi di rpmetode.js	7	selesai
+perintah	RPM.open	fungsi di rpmetode.js	7	selesai
+perintah	RPX.set	fungsi di rppit.js	7	selesai
+perintah	RPX.pit	fungsi di rppit.js	7	selesai
+perintah	RPX.pilihFile	fungsi di rppit.js	7	selesai
+kendali	RPX.set(allAtt)	isian di rppit.js	7	selesai
+perintah	RPX.run	fungsi di rppit.js	7	selesai
+perintah	RPX.csv	fungsi di rppit.js	7	selesai
+perintah	RPX.panel	fungsi di rppit.js	7	selesai
+perintah	rpSet	fungsi di rpbm.js	7	selesai
+kendali	rpSet(sfrac)	isian di rpbm.js	7	selesai
+kendali	rpSet(sfN)	isian di rpbm.js	7	selesai
 perintah	s3Paint	fungsi di sec_bm.js	2	selesai
 perintah	s3Off	fungsi di sec_bm.js	2	selesai
 kendali	bxSGset(sgZero)	isian di sgfix.js	4	selesai
@@ -767,12 +767,12 @@ perintah	SVK.hitung	fungsi di svrek_bm.js	8	belum
 perintah	SVK.lihat	fungsi di svrek_bm.js	8	belum
 perintah	SVK.ekspor	fungsi di svrek_bm.js	8	belum
 perintah	SVK.csv	fungsi di svrek_bm.js	8	belum
-perintah	TP.box	fungsi di topopit_bm.js	7	belum
-perintah	TP.ekspor	fungsi di topopit_bm.js	7	belum
-perintah	TP.vis	fungsi di topopit_bm.js	7	belum
-perintah	TP.setGaris	fungsi di topopit_bm.js	7	belum
-perintah	TP.op	fungsi di topopit_bm.js	7	belum
-kendali	bxSet(tpB)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	7	belum
+perintah	TP.box	fungsi di topopit_bm.js	7	selesai
+perintah	TP.ekspor	fungsi di topopit_bm.js	7	selesai
+perintah	TP.vis	fungsi di topopit_bm.js	7	selesai
+perintah	TP.setGaris	fungsi di topopit_bm.js	7	selesai
+perintah	TP.op	fungsi di topopit_bm.js	7	selesai
+kendali	bxSet(tpB)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	7	selesai
 perintah	lyrState	fungsi di ui_layer.js	9	belum
 perintah	lyrSet	fungsi di ui_layer.js	9	belum
 perintah	lyrPreset	fungsi di ui_layer.js	9	belum
@@ -816,14 +816,14 @@ ekspor	am2.js : amStr	jendela simpan dari amStr	6	selesai
 ekspor	am2.js : amAuditCsv	jendela simpan dari amAuditCsv	6	selesai
 ekspor	amkunci.js : AMK.csv	jendela simpan dari AMK.csv	6	selesai
 ekspor	gcops_bm.js : row	jendela simpan dari row	5	selesai
-ekspor	mdlsum.js : bsCsv	jendela simpan dari bsCsv	7	belum
+ekspor	mdlsum.js : bsCsv	jendela simpan dari bsCsv	7	selesai
 ekspor	multiel.js : lyCsv	jendela simpan dari lyCsv	5	selesai
 ekspor	period_bm.js : row	jendela simpan dari row	6	selesai
 ekspor	prj.js : saveBlob	jendela simpan dari saveBlob	1	selesai
 ekspor	prj.js : SA.prjExtract	jendela simpan dari SA.prjExtract	1	selesai
-ekspor	rpbm.js : rpCsv	jendela simpan dari rpCsv	7	belum
-ekspor	rpmetode.js : tulis	jendela simpan dari tulis	7	belum
-ekspor	rppit.js : RPX.csv	jendela simpan dari RPX.csv	7	belum
+ekspor	rpbm.js : rpCsv	jendela simpan dari rpCsv	7	selesai
+ekspor	rpmetode.js : tulis	jendela simpan dari tulis	7	selesai
+ekspor	rppit.js : RPX.csv	jendela simpan dari RPX.csv	7	selesai
 ekspor	sgfix.js : lyAuditCsv	jendela simpan dari lyAuditCsv	5	selesai
 ekspor	strwarna_bm.js : amL	jendela simpan dari amL	6	selesai
 ekspor	strwarna_bm.js : amDxf	jendela simpan dari amDxf	6	selesai

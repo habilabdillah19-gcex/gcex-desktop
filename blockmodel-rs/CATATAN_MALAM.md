@@ -80,3 +80,14 @@ Permintaan: lanjutkan tahap 3 sampai selesai tanpa konfirmasi, catat selama peke
      Saran: hanya baris yang benar-benar ditulis yang dikunci.
 - Uji regresi tahap 6 sempat 4 GAGAL. Tiga karena kunci jawaban memuat tanggal hari ini, jadi berganti tiap hari (jamnya sekarang
   dibekukan); satu karena Chromium berhenti mendadak saat merekam, dan rekaman ulangnya identik.
+
+### Tahap 7 — Reporting, ringkasan per RL, Topo × Pit: selesai
+- Laporan grade × tonase dengan semua batasnya, perbandingan metode tonase, per desain pit, progres antar survei topografi, ringkasan per
+  RL (dari model yang dimuat atau langsung dari file .mdl besar), permukaan gabungan Topo × Pit dengan ekspor DTM + STR, dan batas
+  permukaan blok sudah ada. Angkanya dicocokkan dengan HTML pada data buatan; hasilnya sama.
+- **Perlu diketahui (ditiru dari HTML):** "Tampilkan hanya blok terlapor" dan "Batas permukaan" tidak hanya menyembunyikan blok, tetapi juga
+  mengurangi tonase dig block dan as-mined. Di native ada keterangannya di Filter & SG. Bila menurut Anda seharusnya hanya tampilan, beri tahu saya.
+- Bila .mdl dimuat sebagian lalu ringkasan per RL dibatasi pit / topografi, HTML memecah blok menurut blok terkecil yang kebetulan dimuat.
+  Native memakai blok terkecil di file, jadi hasilnya tidak bergantung pada saringan saat import.
+- Bug saya sendiri yang tertangkap uji sebelum commit: batas permukaan tidak berlaku pada blok yang tampil; file survei STR dibaca dengan
+  kolom X-Y tertukar; daftar elemen kosong di ringkasan per RL. Yang ketiga baru terlihat dari tangkapan layar.

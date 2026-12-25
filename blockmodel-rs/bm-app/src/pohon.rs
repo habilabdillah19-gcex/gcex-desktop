@@ -165,6 +165,7 @@ impl App {
                 let s = Simpul::baru(id, t);
                 match id {
                     "sp" => self.simpul_spasial(s),
+                    "bm" => self.simpul_blok(s),
                     "ref" => self.simpul_rujukan(s),
                     "wf" => self.simpul_wireframe(s),
                     "fl" => self.simpul_flitch(s),

@@ -229,7 +229,7 @@ impl TopoZ {
     pub fn z(&self, x: f64, y: f64) -> Option<f64> {
         self.tin.as_ref().and_then(|t| t.z(x, y)).filter(|z| z.is_finite()).or_else(|| self.idw(x, y))
     }
-    fn idw(&self, x: f64, y: f64) -> Option<f64> {
+    pub fn idw(&self, x: f64, y: f64) -> Option<f64> {
         let (cx, cy) = ((x / SEL).floor() as i64, (y / SEL).floor() as i64);
         for r in 1..=3i64 {
             let (mut sw, mut sz, mut n, rm) = (0.0, 0.0, 0, (r as f64 * SEL).powi(2));
@@ -324,6 +324,9 @@ pub enum Bayang {
 }
 pub type Skala = &'static [(f64, [f64; 3])];
 pub const BUMI: Skala = &[(0.0, [0.0, 0.0, 130.0]), (0.1, [0.0, 180.0, 180.0]), (0.2, [40.0, 210.0, 40.0]), (0.4, [230.0, 230.0, 50.0]), (0.6, [120.0, 70.0, 20.0]), (1.0, [255.0; 3])];
+/// gradasi permukaan gabungan Topo × Pit
+pub const GAB_TOPO: Skala = &[(0.0, [158.0, 179.0, 133.0]), (0.33, [184.0, 199.0, 148.0]), (0.67, [214.0, 209.0, 168.0]), (1.0, [237.0, 232.0, 214.0])];
+pub const GAB_PIT: Skala = &[(0.0, [115.0, 140.0, 199.0]), (1.0, [204.0, 217.0, 237.0])];
 pub const TANAH: Skala = &[(0.0, [107.0, 79.0, 51.0]), (0.5, [184.0, 147.0, 106.0]), (1.0, [236.0, 217.0, 184.0])];
 #[derive(Debug, Clone, Copy)]
 pub enum Warna {

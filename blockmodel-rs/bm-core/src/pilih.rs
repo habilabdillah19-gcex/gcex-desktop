@@ -73,6 +73,8 @@ pub struct Atur {
     pub op: f64,
     pub sg: f64,
     pub sg_kol: String,
+    /// blok yang boleh tampil dan dihitung menurut batas permukaan / hasil reporting; tidak disimpan di project
+    pub topeng: Option<std::sync::Arc<Vec<bool>>>,
     lain: Map<String, Value>,
 }
 
@@ -109,6 +111,7 @@ impl Atur {
             op: 0.85,
             sg: 2.6,
             sg_kol,
+            topeng: None,
             lain: lain.as_object().unwrap().clone(),
         }
     }
@@ -294,7 +297,11 @@ impl Atur {
         let saring = m.num.get(&self.f_attr).filter(|_| !self.f_nilai.is_empty() && self.f_op != "none");
         let (lt, ge) = (self.f_op == "lt", self.f_op == "ge");
         let kat = m.kat.get(&self.attr).map(|c| (c, c.kamus.iter().map(|d| self.kategori_tampil(d)).collect::<Vec<bool>>()));
+        let topeng = self.topeng.clone().filter(|t| t.len() == m.n);
         move |i| {
+            if topeng.as_ref().is_some_and(|t| !t[i]) {
+                return false;
+            }
             let v = saring.map(|a| a[i] as f64);
             !v.is_some_and(|v| !v.is_finite() || (ge && !(v >= ambang)) || (lt && !(v < ambang))) && kat.as_ref().is_none_or(|(c, t)| t.get(c.kode[i] as usize).copied().unwrap_or(false))
         }
@@ -422,7 +429,11 @@ pub fn pilih(m: &Model, u: &Atur, zix: Option<&IndeksZ>, off: [f64; 2], k: &[Sla
             !((if q.lo == q.hi { d + r <= q.lo + 1e-9 } else { d + r < q.lo }) || d - r > q.hi)
         })
     };
+    let topeng = u.topeng.as_deref().filter(|t| t.len() == m.n);
     let kelas = |i: usize| -> Option<u32> {
+        if topeng.is_some_and(|t| !t[i]) {
+            return None;
+        }
         if let Some(a) = saring {
             let v = a[i] as f64;
             if !v.is_finite() || (ge && !(v >= ambang)) || (lt && !(v < ambang)) {

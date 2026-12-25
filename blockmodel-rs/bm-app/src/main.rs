@@ -6,6 +6,7 @@ mod impor;
 mod kamera;
 mod kerja;
 mod lapis;
+mod lapor;
 mod pandang;
 mod pohon;
 mod render3d;
@@ -16,6 +17,7 @@ mod tema;
 mod titipan;
 mod ui_blok;
 mod ui_dig;
+mod ui_lapor;
 mod ui_lembar;
 mod ui_proyek;
 mod ui_spasial;
@@ -56,6 +58,7 @@ pub struct App {
     pub cetak: ui_lembar::Cetak,
     /// As-Mined
     pub tb: tambang::Tambang,
+    pub lp: lapor::Lapor,
     gelap: bool,
     layar_penuh: bool,
     pub gerbang: Gerbang,
@@ -131,6 +134,7 @@ impl App {
             dig: Default::default(),
             cetak: Default::default(),
             tb: Default::default(),
+            lp: Default::default(),
             gelap,
             layar_penuh: false,
             gerbang: Gerbang::Buka,
@@ -248,7 +252,9 @@ impl App {
                 let id = self.pilih.clone();
                 match id.split('.').next().unwrap_or("") {
                     "proj" => self.ui_properti_proyek(ui),
-                    "bm" => self.ui_properti_blok(ui),
+                    "bm" if id == "bm" => self.ui_properti_blok(ui),
+                    "bm" | "rep" if id.starts_with("bm.") || id == "rep.x" => self.ui_reporting(ui),
+                    "sp" if id == "sp.tp" => self.ui_topopit(ui),
                     "set" if id != "set.o" => self.ui_properti_tampilan(ui),
                     "sp" | "set" => self.ui_overlay(ui),
                     "ref" => self.ui_rujukan(ui),

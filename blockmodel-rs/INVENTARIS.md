@@ -11,7 +11,7 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | 4 | 133 | 0 | 0 | 133 |
 | 5 | 71 | 0 | 0 | 71 |
 | 6 | 178 | 0 | 0 | 178 |
-| 7 | 66 | 66 | 0 | 0 |
+| 7 | 66 | 0 | 0 | 66 |
 | 8 | 93 | 93 | 0 | 0 |
 | 9 | 48 | 48 | 0 | 0 |
 | luar | 61 | 61 | 0 | 0 |
@@ -628,72 +628,72 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 
 | Jenis | Id | Judul | Status |
 |---|---|---|---|
-| node | `sp.tp` | Topo × Pit (gabungan) | belum |
-| menu | `sp.tp > Gabungkan topografi × desain pit` | Gabungkan topografi × desain pit | belum |
-| menu | `sp.tp > Ekspor DTM + STR` | Ekspor DTM + STR | belum |
-| menu | `sp.tp > Garis kontur topografi & jenjang pit` | Garis kontur topografi & jenjang pit | belum |
-| menu | `sp.tp > Hapus permukaan gabungan` | Hapus permukaan gabungan | belum |
-| panel | `TP` | TP | belum |
-| menu | `bm > Laporan grade × tonase model (dalam constraint)` | Laporan grade × tonase model (dalam constraint) | belum |
-| menu | `bm > Ringkasan seluruh model per RL…` | Ringkasan seluruh model per RL… | belum |
-| node | `bm.rep` | Laporan model dalam constraint | belum |
-| panel | `Rep` | Rep | belum |
-| node | `bm.rep.1` | Atribut & ringkasan per RL | belum |
-| node | `bm.rep.2` | Constraint | belum |
-| node | `bm.rep.3` | Hasil grade × tonase | belum |
-| node | `rep.x` | Per desain pit & progres topo-ke-topo | belum |
-| menu | `rep.x > Laporan per desain pit` | Laporan per desain pit | belum |
-| menu | `rep.x > Progres penambangan topo-ke-topo` | Progres penambangan topo-ke-topo | belum |
-| menu | `rep.x > Hitung ulang` | Hitung ulang | belum |
-| menu | `rep.x > Export CSV hasil terakhir` | Export CSV hasil terakhir | belum |
-| node | `bm.rl` | Ringkasan seluruh model per RL | belum |
-| perintah | `bsOpen` | 📊 Ringkasan seluruh model per RL… | belum |
-| perintah | `TP.gabung` | ▲ Gabungkan topografi × desain pit | belum |
-| perintah | `TP.legSet` | Kecilkan | belum |
-| modul | `mdlsum.js` | ringkasan SELURUH block model per RL (dihitung backend dari cache, model besar) | belum |
-| modul | `rpbm.js` | GC-Ex Block Model: REPORTING BLOCK MODEL (grade × tonase dengan constraint) | belum |
-| modul | `rpmetode.js` | REPORTING BM: BANDINGKAN METODE TONASE (Surpac vs presisi GC-Ex) | belum |
-| modul | `rppit.js` | REPORTING: BEBERAPA DESAIN PIT & PROGRES TOPO-KE-TOPO | belum |
-| modul | `rpsfrac.js` | REPORTING BM: PROPORSI VOLUME BLOK TERHADAP PERMUKAAN (cara GC-Ex) | belum |
-| modul | `rpsub.js` | Blok INDUK octree dipecah ke sub-blok minimum (Reporting BM & ringkasan per RL) | belum |
-| modul | `topopit_bm.js` | GC-Ex Block Model 0.24.73 — TOPO × PIT, BATAS PERMUKAAN BLOK, BUKA ATAP, LEGENDA | belum |
-| perintah | `bsClose` | fungsi di mdlsum.js | belum |
-| perintah | `bsRender` | fungsi di mdlsum.js | belum |
-| perintah | `bsRun` | fungsi di mdlsum.js | belum |
-| perintah | `bsCsv` | fungsi di mdlsum.js | belum |
-| perintah | `bsPilih` | fungsi di mdlsum.js | belum |
-| perintah | `rpPanel` | fungsi di rpbm.js | belum |
-| perintah | `rpAtt` | fungsi di rpbm.js | belum |
-| perintah | `rpFlNow` | fungsi di rpbm.js | belum |
-| perintah | `rpSx` | fungsi di rpbm.js | belum |
-| perintah | `rpImpStr` | fungsi di rpbm.js | belum |
-| perintah | `rpRun` | fungsi di rpbm.js | belum |
-| perintah | `rpCsv` | fungsi di rpbm.js | belum |
-| perintah | `rpShow` | fungsi di rpbm.js | belum |
-| perintah | `RPX.open` | fungsi di rppit.js | belum |
-| perintah | `RPM.run` | fungsi di rpmetode.js | belum |
-| perintah | `RPM.csv` | fungsi di rpmetode.js | belum |
-| perintah | `RPM.open` | fungsi di rpmetode.js | belum |
-| perintah | `RPX.set` | fungsi di rppit.js | belum |
-| perintah | `RPX.pit` | fungsi di rppit.js | belum |
-| perintah | `RPX.pilihFile` | fungsi di rppit.js | belum |
-| kendali | `RPX.set(allAtt)` | isian di rppit.js | belum |
-| perintah | `RPX.run` | fungsi di rppit.js | belum |
-| perintah | `RPX.csv` | fungsi di rppit.js | belum |
-| perintah | `RPX.panel` | fungsi di rppit.js | belum |
-| perintah | `rpSet` | fungsi di rpbm.js | belum |
-| kendali | `rpSet(sfrac)` | isian di rpbm.js | belum |
-| kendali | `rpSet(sfN)` | isian di rpbm.js | belum |
-| perintah | `TP.box` | fungsi di topopit_bm.js | belum |
-| perintah | `TP.ekspor` | fungsi di topopit_bm.js | belum |
-| perintah | `TP.vis` | fungsi di topopit_bm.js | belum |
-| perintah | `TP.setGaris` | fungsi di topopit_bm.js | belum |
-| perintah | `TP.op` | fungsi di topopit_bm.js | belum |
-| kendali | `bxSet(tpB)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | belum |
-| ekspor | `mdlsum.js : bsCsv` | jendela simpan dari bsCsv | belum |
-| ekspor | `rpbm.js : rpCsv` | jendela simpan dari rpCsv | belum |
-| ekspor | `rpmetode.js : tulis` | jendela simpan dari tulis | belum |
-| ekspor | `rppit.js : RPX.csv` | jendela simpan dari RPX.csv | belum |
+| node | `sp.tp` | Topo × Pit (gabungan) | selesai |
+| menu | `sp.tp > Gabungkan topografi × desain pit` | Gabungkan topografi × desain pit | selesai |
+| menu | `sp.tp > Ekspor DTM + STR` | Ekspor DTM + STR | selesai |
+| menu | `sp.tp > Garis kontur topografi & jenjang pit` | Garis kontur topografi & jenjang pit | selesai |
+| menu | `sp.tp > Hapus permukaan gabungan` | Hapus permukaan gabungan | selesai |
+| panel | `TP` | TP | selesai |
+| menu | `bm > Laporan grade × tonase model (dalam constraint)` | Laporan grade × tonase model (dalam constraint) | selesai |
+| menu | `bm > Ringkasan seluruh model per RL…` | Ringkasan seluruh model per RL… | selesai |
+| node | `bm.rep` | Laporan model dalam constraint | selesai |
+| panel | `Rep` | Rep | selesai |
+| node | `bm.rep.1` | Atribut & ringkasan per RL | selesai |
+| node | `bm.rep.2` | Constraint | selesai |
+| node | `bm.rep.3` | Hasil grade × tonase | selesai |
+| node | `rep.x` | Per desain pit & progres topo-ke-topo | selesai |
+| menu | `rep.x > Laporan per desain pit` | Laporan per desain pit | selesai |
+| menu | `rep.x > Progres penambangan topo-ke-topo` | Progres penambangan topo-ke-topo | selesai |
+| menu | `rep.x > Hitung ulang` | Hitung ulang | selesai |
+| menu | `rep.x > Export CSV hasil terakhir` | Export CSV hasil terakhir | selesai |
+| node | `bm.rl` | Ringkasan seluruh model per RL | selesai |
+| perintah | `bsOpen` | 📊 Ringkasan seluruh model per RL… | selesai |
+| perintah | `TP.gabung` | ▲ Gabungkan topografi × desain pit | selesai |
+| perintah | `TP.legSet` | Kecilkan | selesai |
+| modul | `mdlsum.js` | ringkasan SELURUH block model per RL (dihitung backend dari cache, model besar) | selesai |
+| modul | `rpbm.js` | GC-Ex Block Model: REPORTING BLOCK MODEL (grade × tonase dengan constraint) | selesai |
+| modul | `rpmetode.js` | REPORTING BM: BANDINGKAN METODE TONASE (Surpac vs presisi GC-Ex) | selesai |
+| modul | `rppit.js` | REPORTING: BEBERAPA DESAIN PIT & PROGRES TOPO-KE-TOPO | selesai |
+| modul | `rpsfrac.js` | REPORTING BM: PROPORSI VOLUME BLOK TERHADAP PERMUKAAN (cara GC-Ex) | selesai |
+| modul | `rpsub.js` | Blok INDUK octree dipecah ke sub-blok minimum (Reporting BM & ringkasan per RL) | selesai |
+| modul | `topopit_bm.js` | GC-Ex Block Model 0.24.73 — TOPO × PIT, BATAS PERMUKAAN BLOK, BUKA ATAP, LEGENDA | selesai |
+| perintah | `bsClose` | fungsi di mdlsum.js | selesai |
+| perintah | `bsRender` | fungsi di mdlsum.js | selesai |
+| perintah | `bsRun` | fungsi di mdlsum.js | selesai |
+| perintah | `bsCsv` | fungsi di mdlsum.js | selesai |
+| perintah | `bsPilih` | fungsi di mdlsum.js | selesai |
+| perintah | `rpPanel` | fungsi di rpbm.js | selesai |
+| perintah | `rpAtt` | fungsi di rpbm.js | selesai |
+| perintah | `rpFlNow` | fungsi di rpbm.js | selesai |
+| perintah | `rpSx` | fungsi di rpbm.js | selesai |
+| perintah | `rpImpStr` | fungsi di rpbm.js | selesai |
+| perintah | `rpRun` | fungsi di rpbm.js | selesai |
+| perintah | `rpCsv` | fungsi di rpbm.js | selesai |
+| perintah | `rpShow` | fungsi di rpbm.js | selesai |
+| perintah | `RPX.open` | fungsi di rppit.js | selesai |
+| perintah | `RPM.run` | fungsi di rpmetode.js | selesai |
+| perintah | `RPM.csv` | fungsi di rpmetode.js | selesai |
+| perintah | `RPM.open` | fungsi di rpmetode.js | selesai |
+| perintah | `RPX.set` | fungsi di rppit.js | selesai |
+| perintah | `RPX.pit` | fungsi di rppit.js | selesai |
+| perintah | `RPX.pilihFile` | fungsi di rppit.js | selesai |
+| kendali | `RPX.set(allAtt)` | isian di rppit.js | selesai |
+| perintah | `RPX.run` | fungsi di rppit.js | selesai |
+| perintah | `RPX.csv` | fungsi di rppit.js | selesai |
+| perintah | `RPX.panel` | fungsi di rppit.js | selesai |
+| perintah | `rpSet` | fungsi di rpbm.js | selesai |
+| kendali | `rpSet(sfrac)` | isian di rpbm.js | selesai |
+| kendali | `rpSet(sfN)` | isian di rpbm.js | selesai |
+| perintah | `TP.box` | fungsi di topopit_bm.js | selesai |
+| perintah | `TP.ekspor` | fungsi di topopit_bm.js | selesai |
+| perintah | `TP.vis` | fungsi di topopit_bm.js | selesai |
+| perintah | `TP.setGaris` | fungsi di topopit_bm.js | selesai |
+| perintah | `TP.op` | fungsi di topopit_bm.js | selesai |
+| kendali | `bxSet(tpB)` | isian di gcex_base.html § BLOCK MODEL (menu Block Model) | selesai |
+| ekspor | `mdlsum.js : bsCsv` | jendela simpan dari bsCsv | selesai |
+| ekspor | `rpbm.js : rpCsv` | jendela simpan dari rpCsv | selesai |
+| ekspor | `rpmetode.js : tulis` | jendela simpan dari tulis | selesai |
+| ekspor | `rppit.js : RPX.csv` | jendela simpan dari RPX.csv | selesai |
 
 ## Tahap 8
 

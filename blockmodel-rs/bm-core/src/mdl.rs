@@ -719,7 +719,11 @@ fn hitung(e: &Eks, r: &dyn Fn(&str) -> Nilai) -> Nilai {
 
 // ---------------------------------------------------------------- isi
 impl KepalaMdl {
-    fn tersimpan(&self) -> impl Iterator<Item = &AtributMdl> {
+    /// ukuran sisi blok per level: x, y, z
+    pub fn sisi(&self) -> [[f64; 32]; 3] {
+        self.root.map(|r| std::array::from_fn(|l| r * 2f64.powi(-(l as i32))))
+    }
+    pub fn tersimpan(&self) -> impl Iterator<Item = &AtributMdl> {
         self.atribut.iter().filter(|a| !a.kalkulasi)
     }
     /// perkiraan jumlah blok dari ukuran berkas
@@ -778,34 +782,20 @@ fn ram_bebas() -> Option<u64> {
 
 pub const BATAL: &str = "Pembacaan dibatalkan.";
 
-/// Baca block model. `maju(persen, blok disimpan, blok dibaca)`; `false` = batalkan.
-pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiMdl, maju: &mut dyn FnMut(u32, usize, usize) -> bool) -> Result<Model, String> {
-    let t0 = waktu::sekarang();
+/// Baca seluruh rekaman blok satu per satu tanpa menyimpannya: `blok(level, titik pusat, nilai per atribut tersimpan)`. Nilai teks
+/// berupa nomor kamus. `maju(persen, blok dibaca)`; `false` = batalkan. Hasil: jumlah blok.
+pub fn pindai(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, kamus: &mut std::collections::HashMap<i32, String>, maju: &mut dyn FnMut(u32, usize) -> bool, blok: &mut dyn FnMut(usize, [f64; 3], &[(f32, i32)])) -> Result<usize, String> {
     let io = |e: std::io::Error| e.to_string();
     let n_berkas = f.seek(std::io::SeekFrom::End(0)).map_err(io)?;
     let st: Vec<&AtributMdl> = k.tersimpan().collect();
-    let mau = opsi.atribut.as_ref().map(|a| k.kebutuhan(a));
-    let pakai = |n: &str| mau.as_ref().is_none_or(|m| m.iter().any(|x| x == n));
-    let isi: Vec<bool> = st.iter().map(|a| pakai(&a.nama)).collect();
-    let (o, rt) = (k.origin, k.root);
-    let sk = |r: f64| -> [f64; 32] { std::array::from_fn(|l| r * 2f64.powi(-(l as i32))) };
-    let (lx, ly, lz) = (sk(rt[0]), sk(rt[1]), sk(rt[2]));
-    let (z_lo, z_hi) = (opsi.z_min.unwrap_or(f64::NEG_INFINITY), opsi.z_maks.unwrap_or(f64::INFINITY));
-    let (mut x, mut y, mut z, mut lv) = (Vec::new(), Vec::new(), Vec::new(), Vec::<u8>::new());
-    let mut val: Vec<Vec<f32>> = vec![Vec::new(); st.len()];
-    let mut kode: Vec<Vec<i32>> = vec![Vec::new(); st.len()];
-    let mut kamus: std::collections::HashMap<i32, String> = Default::default();
-    let (mut n_baca, mut n_z, mut n_pit, mut n_topo, mut luar_topo) = (0usize, 0usize, 0usize, 0usize, 0usize);
-    // batas memori: di atasnya tidak ada yang disimpan, hanya dihitung per 0,25 m supaya pengguna diberi rentang RL yang muat
-    let muat = opsi.maks_blok.unwrap_or(batas_memori() / (37 + 4 * isi.iter().filter(|i| **i).count()));
-    let mut hist: Vec<usize> = vec![];
-    let mut n_lolos = 0usize;
-    let mut selesai = false;
+    let o = k.origin;
+    let [lx, ly, lz] = k.sisi();
+    let (mut n_baca, mut selesai) = (0usize, false);
     let (mut off, mut ch) = (k.data as u64, POTONG as u64);
     let mut nilai: Vec<(f32, i32)> = Vec::with_capacity(st.len());
     let mut buf = Vec::new();
     while off < n_berkas && !selesai {
-        if !maju((off as f64 / n_berkas as f64 * 100.0).round() as u32, x.len(), n_baca) {
+        if !maju((off as f64 / n_berkas as f64 * 100.0).round() as u32, n_baca) {
             return Err(BATAL.into());
         }
         let end = n_berkas.min(off + ch);
@@ -873,49 +863,7 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiM
             }
             p = q;
             n_baca += 1;
-            if cz + hz <= z_lo || cz - hz >= z_hi {
-                n_z += 1;
-                continue;
-            }
-            if let Some(g) = opsi.pit
-                && !(g.z(cx, cy) < cz + hz)
-            {
-                n_pit += 1;
-                continue;
-            }
-            if let Some(g) = opsi.topo {
-                let zt = g.z(cx, cy);
-                if zt.is_nan() {
-                    luar_topo += 1;
-                } else if cz - hz >= zt {
-                    n_topo += 1;
-                    continue;
-                }
-            }
-            n_lolos += 1;
-            // blok ikut bila sisi atasnya di atas RL bawah, jadi dihitung menurut sisi atas
-            let h = (((cz + hz - o[2]) / 0.25).ceil() - 1.0).max(0.0) as usize;
-            if h < 1 << 20 {
-                if hist.len() <= h {
-                    hist.resize(h + 1, 0);
-                }
-                hist[h] += 1;
-            }
-            if n_lolos > muat {
-                (x, y, z, lv) = Default::default();
-                val.iter_mut().for_each(|v| *v = vec![]);
-                kode.iter_mut().for_each(|v| *v = vec![]);
-                continue;
-            }
-            x.push(cx);
-            y.push(cy);
-            z.push(cz);
-            lv.push(lvl as u8);
-            for (kk, &(v, c)) in nilai.iter().enumerate() {
-                if isi[kk] {
-                    if st[kk].tipe == 3 { kode[kk].push(c) } else { val[kk].push(v) }
-                }
-            }
+            blok(lvl, [cx, cy, cz], &nilai);
         }
         if !selesai && end >= n_berkas {
             if l - p >= 8 {
@@ -929,6 +877,80 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiM
         }
         off += p as u64;
     }
+    Ok(n_baca)
+}
+
+/// Baca block model. `maju(persen, blok disimpan, blok dibaca)`; `false` = batalkan.
+pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiMdl, maju: &mut dyn FnMut(u32, usize, usize) -> bool) -> Result<Model, String> {
+    let t0 = waktu::sekarang();
+    let io = |e: std::io::Error| e.to_string();
+    let n_berkas = f.seek(std::io::SeekFrom::End(0)).map_err(io)?;
+    let st: Vec<&AtributMdl> = k.tersimpan().collect();
+    let mau = opsi.atribut.as_ref().map(|a| k.kebutuhan(a));
+    let pakai = |n: &str| mau.as_ref().is_none_or(|m| m.iter().any(|x| x == n));
+    let isi: Vec<bool> = st.iter().map(|a| pakai(&a.nama)).collect();
+    let (o, rt) = (k.origin, k.root);
+    let [lx, ly, lz] = k.sisi();
+    let (z_lo, z_hi) = (opsi.z_min.unwrap_or(f64::NEG_INFINITY), opsi.z_maks.unwrap_or(f64::INFINITY));
+    let (mut x, mut y, mut z, mut lv) = (Vec::new(), Vec::new(), Vec::new(), Vec::<u8>::new());
+    let mut val: Vec<Vec<f32>> = vec![Vec::new(); st.len()];
+    let mut kode: Vec<Vec<i32>> = vec![Vec::new(); st.len()];
+    let mut kamus: std::collections::HashMap<i32, String> = Default::default();
+    let (mut n_z, mut n_pit, mut n_topo, mut luar_topo) = (0usize, 0usize, 0usize, 0usize);
+    // batas memori: di atasnya tidak ada yang disimpan, hanya dihitung per 0,25 m supaya pengguna diberi rentang RL yang muat
+    let muat = opsi.maks_blok.unwrap_or(batas_memori() / (37 + 4 * isi.iter().filter(|i| **i).count()));
+    let mut hist: Vec<usize> = vec![];
+    let mut n_lolos = 0usize;
+    let disimpan = std::cell::Cell::new(0);
+    let mut simpan = |lvl: usize, [cx, cy, cz]: [f64; 3], nilai: &[(f32, i32)]| {
+        let hz = lz[lvl] / 2.0;
+        if cz + hz <= z_lo || cz - hz >= z_hi {
+            n_z += 1;
+            return;
+        }
+        if let Some(g) = opsi.pit
+            && !(g.z(cx, cy) < cz + hz)
+        {
+            n_pit += 1;
+            return;
+        }
+        if let Some(g) = opsi.topo {
+            let zt = g.z(cx, cy);
+            if zt.is_nan() {
+                luar_topo += 1;
+            } else if cz - hz >= zt {
+                n_topo += 1;
+                return;
+            }
+        }
+        n_lolos += 1;
+        // blok ikut bila sisi atasnya di atas RL bawah, jadi dihitung menurut sisi atas
+        let h = (((cz + hz - o[2]) / 0.25).ceil() - 1.0).max(0.0) as usize;
+        if h < 1 << 20 {
+            if hist.len() <= h {
+                hist.resize(h + 1, 0);
+            }
+            hist[h] += 1;
+        }
+        if n_lolos > muat {
+            disimpan.set(0);
+            (x, y, z, lv) = Default::default();
+            val.iter_mut().for_each(|v| *v = vec![]);
+            kode.iter_mut().for_each(|v| *v = vec![]);
+            return;
+        }
+        x.push(cx);
+        y.push(cy);
+        z.push(cz);
+        lv.push(lvl as u8);
+        disimpan.set(lv.len());
+        for (kk, &(v, c)) in nilai.iter().enumerate() {
+            if isi[kk] {
+                if st[kk].tipe == 3 { kode[kk].push(c) } else { val[kk].push(v) }
+            }
+        }
+    };
+    let n_baca = pindai(f, k, &mut kamus, &mut |p, n| maju(p, disimpan.get(), n), &mut simpan)?;
     maju(100, n_lolos, n_baca);
     if n_lolos > muat {
         let (mut ada, mut b) = (0, hist.len());

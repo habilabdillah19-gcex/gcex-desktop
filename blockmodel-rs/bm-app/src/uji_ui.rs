@@ -1322,6 +1322,16 @@ fn contoh_layar() {
     a.tb.sorot = a.tb.am.data.poligon[0].id.clone();
     a.pilih = "am.3".into();
     simpan(&mut a, "f.prj");
+    // permukaan gabungan Topo × Pit dengan blok yang akan ditambang
+    let mut a = m.app("Budi");
+    a.buka_berkas(d.join("a.prj"));
+    m.selesai(&mut a);
+    a.sp.ruj.muka.iter_mut().for_each(|m| m.tampak = false);
+    a.sp.atur.orto = false;
+    a.gabungkan();
+    m.selesai(&mut a);
+    a.setel_batas_blok("pit");
+    simpan(&mut a, "g.prj");
 }
 
 // ---------- temuan pemeriksa tahap 3 ----------
@@ -2780,12 +2790,16 @@ fn panel_register_tetap_lancar_dengan_ribuan_poligon() {
     a.tambang_berubah();
     a.pilih = "reg.db".into();
     m.selesai(&mut a);
-    let t = Instant::now();
+    // waktu CPU utas ini, supaya proses lain tidak ikut terukur; tanpa /proc memakai jam dinding
+    let mulai = Instant::now();
+    let cpu = || std::fs::read_to_string("/proc/thread-self/schedstat").ok().and_then(|t| t.split(' ').next()?.parse::<f64>().ok()).map_or(mulai.elapsed().as_secs_f64(), |n| n / 1e9);
+    let t = cpu();
     for _ in 0..3 {
         lukis(&mut a, &m.ctx, 1280.0, 800.0);
     }
     // build debug: batasnya longgar, dulu 20× di atasnya
-    assert!(t.elapsed().as_secs_f64() < 1.5, "{:?} untuk 3 frame", t.elapsed());
+    let t = cpu() - t;
+    assert!(t < 1.5, "{t} detik untuk 3 frame");
 }
 #[test]
 fn titik_nyasar_tidak_menggantung_hitungan() {
@@ -2797,4 +2811,296 @@ fn titik_nyasar_tidak_menggantung_hitungan() {
     m.selesai(&mut a);
     assert!(a.tb.hitung_jalan().is_none() && a.tb.pesan_awas && a.tb.pesan.contains("titik"), "{}", a.tb.pesan);
     assert!(!id.is_empty());
+}
+
+// ---------- tahap 7: reporting, ringkasan per RL, Topo × Pit ----------
+use crate::lapor::Slot;
+use bm_core::reporting::{Asal, Batas, Domain, Grup, Kelompok};
+
+/// Permukaan datar yang melewati tepi block model
+fn str_rata(m: &Meja, nama: &str, x0: f64, z: f64) -> PathBuf {
+    let mut t = String::from("fiktif,1-Jan-26,,\n0, 0.000, 0.000, 0.000,\n");
+    for j in 0..7 {
+        for i in 0..9 {
+            t += &format!("{}, {:.3}, {:.3}, {z:.3},\n", j + 1, 8_999_990.0 + 10.0 * j as f64, x0 - 10.0 + 10.0 * i as f64);
+        }
+        t += "0, 0.000, 0.000, 0.000,\n";
+    }
+    berkas(m, nama, (t + "0, 0.000, 0.000, 0.000,END\n").as_bytes())
+}
+/// Model 72 blok (pusat RL 102,5 / 107,5 / 112,5), topografi RL 112, desain pit RL 105
+fn meja_lapor(nama: &str) -> (Meja, App) {
+    let m = Meja::baru(nama);
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "a.csv", 0.0));
+    a.v.atur.sg_kol = "SG".into();
+    a.atur_berubah();
+    a.impor_garis(Peran::Topo, false, vec![str_rata(&m, "topo.str", 500_000.0, 112.0)]);
+    m.selesai(&mut a);
+    a.impor_garis(Peran::Pit, false, vec![str_rata(&m, "pit.str", 500_000.0, 105.0)]);
+    m.selesai(&mut a);
+    a.dialog = None;
+    a.siapkan_lapor();
+    (m, a)
+}
+fn tampil_blok(a: &App) -> usize {
+    a.v.hasil.as_ref().unwrap().pilihan.idx.len()
+}
+#[test]
+fn reporting_dihitung_disembunyikan_dan_basi() {
+    let (m, mut a) = meja_lapor("rep1");
+    let o = a.lp.atur.as_mut().unwrap();
+    assert_eq!((o.batas, o.grup, o.kadar.as_str()), (Batas::Topo, Kelompok::Bench, "AU"));
+    o.cutoff = "0, 1".into();
+    a.pilih = "bm.rep.2".into();
+    a.jalankan_reporting(true);
+    m.selesai(&mut a);
+    m.selesai(&mut a);
+    let h = a.lp.hasil.as_ref().expect(&a.lp.galat).h.clone();
+    // 48 blok di bawah topografi, 500 m³ × 2,5
+    let t = bm_core::reporting::total(&h.baris[0]);
+    assert_eq!((h.n, t.n, t.ton), ([48, 72], 48, 48.0 * 1250.0));
+    assert!(h.baris[0].keys().all(|k| matches!(k, Grup::Bench(_))) && h.baris[0].len() == 2);
+    assert_eq!((a.pilih.as_str(), tampil_blok(&a)), ("bm.rep.3", 48));
+    assert_eq!(a.basi()[0], false);
+    // setelan yang berubah menandai hasilnya basi, bukan menghapusnya
+    a.lp.atur.as_mut().unwrap().z0 = "105".into();
+    assert!(a.basi()[0]);
+    a.tampilkan_terlapor(false);
+    m.selesai(&mut a);
+    assert_eq!(tampil_blok(&a), 72);
+    // galat disebut, hasil lama tetap ada
+    a.lp.atur.as_mut().unwrap().kadar = "TIDAK".into();
+    a.jalankan_reporting(false);
+    m.selesai(&mut a);
+    assert!(!a.lp.galat.is_empty() && a.lp.hasil.is_some());
+    // metode tonase, dan block model lain: setelan dan hasil lama tidak terbawa
+    a.lp.atur = None;
+    a.siapkan_lapor();
+    a.jalankan_metode();
+    m.selesai(&mut a);
+    assert!(a.lp.metode.as_ref().unwrap().h.gcex.is_some());
+    a.jalankan_reporting(true);
+    m.selesai(&mut a);
+    impor(&m, &mut a, csv(&m, "b.csv", 0.0));
+    a.siapkan_lapor();
+    m.selesai(&mut a);
+    assert!(a.lp.hasil.is_none() && a.v.atur.topeng.is_none() && !a.lp.hanya);
+    assert_eq!(tampil_blok(&a), 72);
+}
+#[test]
+fn batas_permukaan_menyaring_blok_dan_ikut_tersimpan() {
+    let (m, mut a) = meja_lapor("tpb");
+    a.v.atur.f_attr = String::new();
+    for (t, n) in [("bawah", 24), ("pit", 24), ("", 72)] {
+        a.setel_batas_blok(t);
+        m.selesai(&mut a);
+        m.selesai(&mut a);
+        assert_eq!(tampil_blok(&a), n, "{t}");
+    }
+    a.setel_batas_blok("pit");
+    m.selesai(&mut a);
+    m.selesai(&mut a);
+    let z: Vec<f64> = a.v.hasil.as_ref().unwrap().pilihan.idx.iter().map(|&i| a.v.model().unwrap().z[i as usize]).collect();
+    assert!(z.iter().all(|z| *z == 107.5));
+    // bekerja bersama blok terlapor: RL 105 ke atas di dalam laporan, di antara topo & pit
+    let o = a.lp.atur.as_mut().unwrap();
+    (o.batas, o.z1) = (Batas::Tidak, "105".into());
+    a.jalankan_reporting(true);
+    m.selesai(&mut a);
+    m.selesai(&mut a);
+    assert_eq!(tampil_blok(&a), 0);
+    a.tampilkan_terlapor(false);
+    a.catat_tampilan();
+    let f = m.d.join("x.prj");
+    a.simpan_prj(f.clone(), None);
+    m.selesai(&mut a);
+    let mut b = m.app("Sari");
+    b.buka_berkas(f);
+    m.selesai(&mut b);
+    m.selesai(&mut b);
+    assert_eq!((b.batas_blok(), tampil_blok(&b)), ("pit", 24));
+    // pit diganti: batasnya dihitung ulang
+    b.impor_garis(Peran::Pit, true, vec![str_rata(&m, "pit2.str", 500_000.0, 101.0)]);
+    m.selesai(&mut b);
+    m.selesai(&mut b);
+    assert_eq!(tampil_blok(&b), 48);
+}
+#[test]
+fn topo_pit_digabung_diekspor_tersimpan_dan_dihapus() {
+    let (m, mut a) = meja_lapor("tp");
+    a.gabungkan();
+    m.selesai(&mut a);
+    m.selesai(&mut a);
+    assert!(!a.lp.pesan_tp.1, "{}", a.lp.pesan_tp.0);
+    assert_eq!((a.sp.atur.topo, a.sp.atur.pit, a.sp.ruj.muka.len()), (false, false, 1));
+    let l: Vec<String> = a.legenda_lapis().into_iter().map(|l| l.0).collect();
+    assert!(l.contains(&"Desain pit (gabungan)".to_string()) && l.contains(&"Garis jenjang pit".to_string()), "{l:?}");
+    let ruas = a.sp.potongan.ruas.len();
+    assert!(ruas > 0);
+    a.setel_garis_gabungan(false);
+    m.selesai(&mut a);
+    assert_eq!(a.sp.potongan.ruas.len(), 0);
+    // digabung lagi: satu permukaan saja, setelannya tetap
+    a.sp.ruj.muka[0].op = 0.5;
+    a.gabungkan();
+    m.selesai(&mut a);
+    assert_eq!((a.sp.ruj.muka.len(), a.sp.ruj.muka[0].op), (1, 0.5));
+    let f = m.d.join("x.prj");
+    a.catat_tampilan();
+    a.simpan_prj(f.clone(), None);
+    m.selesai(&mut a);
+    let mut b = m.app("Sari");
+    b.buka_berkas(f);
+    m.selesai(&mut b);
+    m.selesai(&mut b);
+    let ket = |a: &App| a.simpul().iter().find_map(|s| s.cari("sp.tp").map(|s| s.ket.clone())).unwrap();
+    assert!(ket(&b).ends_with(" segitiga"), "{}", ket(&b));
+    b.impor_garis(Peran::Pit, true, vec![str_rata(&m, "pit2.str", 500_000.0, 101.0)]);
+    m.selesai(&mut b);
+    m.selesai(&mut b);
+    assert_eq!(ket(&b), "usang");
+    b.dialog = None;
+    b.tanya_hapus_gabungan();
+    setuju(&mut b);
+    assert!(b.sp.ruj.muka.is_empty());
+}
+#[test]
+fn survei_diimpor_untuk_progres_dan_pilihan_bergeser_saat_permukaan_dihapus() {
+    let (m, mut a) = meja_lapor("prog");
+    for (n, z, s) in [("juni.str", 111.0, Slot::Atas), ("juli.str", 106.0, Slot::Bawah), ("fase.str", 104.0, Slot::Pit)] {
+        a.impor_survei(s, str_rata(&m, n, 500_000.0, z));
+        m.selesai(&mut a);
+    }
+    assert_eq!((a.lp.prog.atas, a.lp.prog.bawah, a.lp.prog.pit.clone()), (Some(Asal::Muka(0)), Some(Asal::Muka(1)), vec![Asal::Muka(2)]));
+    a.lp.prog.topo_mode = true;
+    a.jalankan_progres();
+    m.selesai(&mut a);
+    let n = |a: &App| a.lp.pit.as_ref().expect(&a.lp.galat).h.baris.iter().map(|b| b.1.n[0]).collect::<Vec<_>>();
+    assert_eq!(n(&a), [24]);
+    // survei yang sama diimpor lagi mengganti yang lama
+    a.impor_survei(Slot::Atas, str_rata(&m, "juni.str", 500_000.0, 118.0));
+    m.selesai(&mut a);
+    assert_eq!(a.sp.ruj.muka.len(), 3);
+    assert!(a.basi()[2]);
+    a.jalankan_progres();
+    m.selesai(&mut a);
+    assert_eq!(n(&a), [48]);
+    a.lp.atur.as_mut().unwrap().dtm = vec![(0, false), (2, true)];
+    a.lp.atur.as_mut().unwrap().domain = Domain::Solid(0);
+    a.tanya_hapus_rujukan(crate::ui_spasial::Jenis::Muka, 0);
+    setuju(&mut a);
+    let o = a.lp.atur.as_ref().unwrap();
+    assert_eq!((a.lp.prog.atas, a.lp.prog.bawah, a.lp.prog.pit.clone(), o.dtm.clone(), o.domain.clone()), (None, Some(Asal::Muka(0)), vec![Asal::Muka(1)], vec![(1, true)], Domain::Semua));
+    a.lp.atur.as_mut().unwrap().dtm.clear();
+    // per pit: fase 104 lalu pit aktif 105
+    a.lp.prog.topo_mode = false;
+    a.lp.prog.topo = Some(Asal::Topo);
+    a.lp.prog.pit.push(Asal::Pit);
+    a.jalankan_progres();
+    m.selesai(&mut a);
+    assert_eq!(n(&a), [24, 24]);
+}
+#[test]
+fn ringkasan_per_rl_dari_model_dan_dari_file() {
+    let (m, mut a) = meja_lapor("rl");
+    // daftar Elemen laporan kosong: memakai atribut yang tampil
+    let b = a.v.model().unwrap().clone();
+    a.v.atur.setel_centang(&b, vec![]);
+    assert_eq!(a.elemen_rl(), ["AU"]);
+    a.lp.rl.as_mut().unwrap().tinggi = 5.0;
+    a.lp.rl.as_mut().unwrap().acuan = 100.0;
+    a.jalankan_ringkas();
+    m.selesai(&mut a);
+    let h = a.lp.ringkas.as_ref().expect(&a.lp.galat).h.clone();
+    assert_eq!((h.baris.len(), h.total.n, h.total.ton, h.berkas), (3, 72, 90_000.0, false));
+    a.lp.rl.as_mut().unwrap().topo = true;
+    assert!(a.basi()[3]);
+    a.jalankan_ringkas();
+    m.selesai(&mut a);
+    assert_eq!(a.lp.ringkas.as_ref().unwrap().h.total.n, 48);
+
+    // .mdl yang dimuat sebagian: dihitung dari filenya, dan bisa dibatalkan
+    use base64::Engine;
+    use std::io::Read;
+    let mut t = String::new();
+    flate2::read::GzDecoder::new(&include_bytes!("../../data/reporting/lapor_k.json.gz")[..]).read_to_string(&mut t).unwrap();
+    let k: serde_json::Value = serde_json::from_str(&t).unwrap();
+    let f = m.d.join("fiktif.mdl");
+    fs::write(&f, base64::engine::general_purpose::STANDARD.decode(k["d"]["mdl"].as_str().unwrap()).unwrap()).unwrap();
+    let mut b = m.app("Sari");
+    impor(&m, &mut b, f.clone());
+    let penuh = b.v.model().unwrap().n;
+    std::sync::Arc::make_mut(&mut b.v.blok.as_mut().unwrap().m).mdl["flt"] = "RL 100 – 105".into();
+    b.siapkan_lapor();
+    b.jalankan_ringkas();
+    m.selesai(&mut b);
+    let h = b.lp.ringkas.as_ref().expect(&b.lp.galat).h.clone();
+    assert_eq!((h.berkas, h.n), (true, penuh));
+    b.lp.ringkas = None;
+    fs::remove_file(&f).unwrap();
+    b.jalankan_ringkas();
+    m.selesai(&mut b);
+    assert!(b.lp.ringkas.is_none() && !b.lp.galat.is_empty() && b.lp.jalan.is_none());
+}
+#[test]
+fn semua_panel_reporting_terlukis() {
+    let (m, mut a) = meja_lapor("lukis7");
+    let node = ["sp.tp", "bm", "bm.rep", "bm.rep.1", "bm.rep.2", "bm.rep.3", "bm.rep.m", "rep.x", "bm.rl"];
+    let semua = |a: &mut App| {
+        for id in node {
+            a.pilih = id.into();
+            lukis(a, &m.ctx, 1480.0, 900.0);
+            lukis(a, &m.ctx, 800.0, 500.0);
+        }
+    };
+    semua(&mut a);
+    a.gabungkan();
+    m.selesai(&mut a);
+    a.jalankan_reporting(true);
+    m.selesai(&mut a);
+    a.jalankan_metode();
+    m.selesai(&mut a);
+    a.lp.prog.pit = vec![Asal::Pit];
+    a.lp.prog.topo = Some(Asal::Topo);
+    a.jalankan_progres();
+    m.selesai(&mut a);
+    a.jalankan_ringkas();
+    m.selesai(&mut a);
+    assert!(a.lp.hasil.is_some() && a.lp.metode.is_some() && a.lp.pit.is_some() && a.lp.ringkas.is_some(), "{}", a.lp.galat);
+    let o = a.lp.atur.as_mut().unwrap();
+    (o.grup, o.proporsi, o.batas) = (Kelompok::Kategori, true, Batas::Pit);
+    (o.domain, o.f_attr) = (Domain::Kategori("DOMAIN".into()), "AU".into());
+    o.dtm.push((0, true));
+    a.lp.prog.topo_mode = true;
+    a.v.legenda_kecil = true;
+    semua(&mut a);
+    a.lepas_blok();
+    semua(&mut a);
+    let tsv = include_str!("../../data/inventaris/tahap.tsv");
+    for id in ["bm.rep", "bm.rep.1", "bm.rep.2", "bm.rep.3", "bm.rl", "rep.x", "sp.tp"] {
+        assert!(tsv.lines().any(|l| l.starts_with(&format!("node\t{id}\t"))), "{id}");
+    }
+}
+/// Aturan di tepat batasnya: titik pusat blok yang persis di permukaan ikut, dan DTM yang bertumpuk dinilai dari permukaan terluarnya.
+#[test]
+fn blok_tepat_di_permukaan_dan_dtm_bertumpuk() {
+    let (m, mut a) = meja_lapor("tepat");
+    a.impor_garis(Peran::Topo, true, vec![str_rata(&m, "t.str", 500_000.0, 107.5)]);
+    m.selesai(&mut a);
+    a.jalankan_reporting(false);
+    m.selesai(&mut a);
+    let n = |a: &App| a.lp.hasil.as_ref().expect(&a.lp.galat).h.n[0];
+    assert_eq!(n(&a), 48);
+    let kotak = |z: f64| [[499_000.0, 8_999_000.0, z], [502_000.0, 8_999_000.0, z], [499_000.0, 9_003_000.0, z], [502_000.0, 9_003_000.0, z]];
+    let dtm = bm_core::mesh::Mesh { nama: "lipat".into(), v: [kotak(105.0), kotak(110.0)].concat(), t: vec![[0, 1, 2], [1, 3, 2], [4, 5, 6], [5, 7, 6]], ..Default::default() };
+    a.sp.ruj.muka.push(bm_core::rujukan::Muka::baru(dtm, true, 0));
+    a.rujukan_berubah();
+    a.lp.atur.as_mut().unwrap().batas = Batas::Tidak;
+    for (atas, harap) in [(false, 48), (true, 48)] {
+        a.lp.atur.as_mut().unwrap().dtm = vec![(0, atas)];
+        a.jalankan_reporting(false);
+        m.selesai(&mut a);
+        assert_eq!(n(&a), harap, "di atas: {atas}");
+    }
 }

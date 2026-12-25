@@ -116,6 +116,17 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | Hitungan | jendela berhenti selama menghitung | di latar; bila poligon atau setelan berubah selagi menghitung, hasil basinya dibuang dan dihitung lagi |
 | Tanggal | pemilih tanggal peramban | teks TTTT-BB-HH; tanggal yang tidak ada di kalender ditolak |
 
+## Beda yang disengaja (tahap 7)
+| Hal | HTML | Native |
+|---|---|---|
+| Hasil yang basi | hilang atau tetap tampil tanpa tanda, tergantung setelannya | tetap tampil, disertai peringatan bahwa setelan atau datanya sudah berubah |
+| Batas pit / topo di ringkasan per RL, model termuat sebagian | blok induk dipecah ke blok terkecil yang **dimuat** | dipecah ke blok terkecil di **file** (sama dengan hitungan backend tanpa batas) |
+| Ringkasan per RL dari file | lewat cache backend | file .mdl dibaca dua kali, blok tidak disimpan di memori; bisa dibatalkan |
+| Grafik per cut-off | dua sumbu dalam satu gambar | dua baris (tonase, kadar) dengan sumbu cut-off yang sama |
+| Hanya blok terlapor / batas permukaan | juga memengaruhi tonase dig block dan as-mined, tanpa keterangan | sama, disertai keterangan di Filter & SG |
+| Legenda | Kecilkan dan Tutup | satu tombol Kecilkan / Buka, diingat aplikasi |
+| Permukaan referensi dihapus | pilihan di Reporting menunjuk permukaan lain | pilihannya dilepas, urutan sesudahnya digeser |
+
 ## Aturan menyimpan di jendela (`sesi.rs`)
 - Simpanan di komputer ini dan simpanan ke folder berjalan di antrean terpisah; jaringan yang macet tidak menahan simpanan lokal.
 - Menutup, membuka project lain, dan melepas folder selalu lewat `sesudah_aman`: simpan dulu, tunggu, tanya bila gagal / 20 detik.
@@ -147,6 +158,8 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | `asmined/`: `hitung`, `atap`, `sampel`, `kunci`, `periode`, dan `xlsx` | 18 kerusakan (radius, sampel minimum, komposit, top-cut, arah poligon, capaian target, baris judul, rumus Excel, dll.) | 14 tertangkap (2 di antaranya sesudah ditambah uji), 1 tidak terkompilasi, 3 setara (tidak mengubah hasil) |
 | `asmined/hitung.rs`, `atap.rs` | atap di bawah lantai; jarak bawaan titik lantai | awalnya **lolos**; dua uji UI ditambah |
 | `asmined/hitung.rs`, `blok3d.rs`, `register.rs` | tiga penjaga ganda dimatikan | lolos karena penjaga lain memberi hasil yang sama |
+| `reporting.rs`, `ringkas.rs`, `topopit.rs` | 14 kerusakan (batas tepat, sb_frac, kadar kosong, sub-blok, SG, level terdalam) | 11 tertangkap; 3 awalnya **lolos**, ujinya ditambah |
+| `lapor.rs`, `pandang.rs`, `ui_spasial.rs` | 8 kerusakan (urutan permukaan, batas tertukar, kolom Y-X, topeng gabungan, urutan hitung) | 7 tertangkap; 1 setara (keadaannya dikosongkan lagi oleh panel) |
 
 ## Membangun
 ```

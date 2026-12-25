@@ -16,7 +16,7 @@ import os, pathlib, re, subprocess, sys, tempfile
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 RS = REPO / 'blockmodel-rs'
-UJI_MINIMAL = 177
+UJI_MINIMAL = 198
 gagal = 0
 
 

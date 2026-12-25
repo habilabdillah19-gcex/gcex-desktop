@@ -93,6 +93,7 @@ pub struct Tampil {
     /// block model digambar
     pub tampak: bool,
     pub skala: bool,
+    pub legenda_kecil: bool,
     pub kinerja: Kinerja,
     pub saat_lepas: bool,
     /// flitch aktif: blok yang dipakai, dan RL atas–bawahnya
@@ -157,6 +158,7 @@ impl Tampil {
             hover: true,
             tampak: true,
             skala: pref.teks("skala") != "tidak",
+            legenda_kecil: pref.teks("legenda") == "kecil",
             kinerja: k,
             saat_lepas: false,
             flitch: None,
@@ -191,6 +193,10 @@ impl Tampil {
     /// Berubah bila block model atau setelannya berubah.
     pub fn kunci_model(&self) -> (u64, u64) {
         (self.nomor, self.ubah_atur)
+    }
+    /// Blok yang boleh tampil berganti; setelan project tidak berubah.
+    pub fn topeng_berubah(&mut self) {
+        self.ubah_atur += 1;
     }
     pub fn slab(&self) -> Vec<Slab> {
         if let Some((s, _)) = self.flitch.filter(|_| self.dua_d || self.say.potong) {
@@ -355,6 +361,7 @@ impl App {
         self.dig.bersihkan_macet();
         self.tb.bersihkan_macet();
         self.cetak.bersihkan_macet();
+        self.lp.bersihkan_macet();
         if self.v.blok.is_none() && self.proyek.is_some() && self.v.alasan.is_empty() {
             self.v.alasan = "Block model tidak selesai dimuat.".into();
         }

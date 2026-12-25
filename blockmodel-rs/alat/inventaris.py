@@ -136,6 +136,8 @@ def kumpul(asal):
     buang = sorted({g for g, _, _ in CALON if g in DEF and g not in ADA and not re.match(r'[A-Z]{2}\w*\.', g)})
     print('pembantu lokal, tidak dicatat: ' + ' '.join(buang))
     for g, arg, di in CALON:
+        if g in ('setTimeout', 'Date.now'):  # jam beku perekam membuatnya tampak seperti fungsi aplikasi
+            continue
         if g in ADA or (g in DEF and g not in buang):
             tambah('perintah', g, 'fungsi di ' + di)
             if arg:

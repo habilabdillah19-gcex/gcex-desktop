@@ -1176,7 +1176,7 @@ impl App {
     }
     /// `true` = tonase masih dihitung, jadi laporan belum boleh keluar
     fn tolak_selagi_hitung(&mut self) -> bool {
-        let ya = self.tb.jalan.is_some() || !self.tb.antre.is_empty();
+        let ya = self.tb.jalan.is_some() || !self.tb.antre.is_empty() || self.lp.menunggu_batas();
         if ya {
             self.kabar("Tonase poligon masih dihitung. Tunggu selesai, lalu ulangi laporannya.", true);
         }

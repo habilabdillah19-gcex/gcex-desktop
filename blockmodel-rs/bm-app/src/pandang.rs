@@ -121,6 +121,7 @@ impl App {
         }
         egui::Panel::top("alat").show(ui, |ui| self.bilah_alat(ui));
         egui::Panel::bottom("sayatan").show(ui, |ui| self.bilah_sayatan(ui));
+        self.perbarui_lapor();
         self.perbarui_pilihan();
         self.perbarui_lapis();
         self.perbarui_potongan();
@@ -784,6 +785,9 @@ impl App {
         if blok.is_none() && lain.is_empty() {
             return;
         }
+        let kecil = self.v.legenda_kecil;
+        let mut ganti = false;
+        let batas = crate::ui_lapor::BATAS_BLOK.iter().find(|x| x.0 == self.batas_blok()).filter(|x| !x.0.is_empty()).map(|x| x.1);
         let u = &self.v.atur;
         let baris = |ui: &mut egui::Ui, t: &str, c: [u8; 3]| {
             ui.horizontal(|ui| {
@@ -799,6 +803,13 @@ impl App {
                 ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.set_max_width(186.0);
                     ui.spacing_mut().interact_size.y = 15.0;
+                    ui.horizontal(|ui| {
+                        ui.label(tema::tebal("Legenda"));
+                        ganti = ui.small_button(if kecil { "Buka" } else { "Kecilkan" }).clicked();
+                    });
+                    if kecil {
+                        return;
+                    }
                     if let Some((m, h)) = &blok {
                         ui.label(tema::tebal(&u.attr));
                         egui::ScrollArea::vertical().id_salt("legenda").max_height((r.height() - 90.0).clamp(40.0, 320.0)).show_rows(ui, 15.0, u.n_kelas(m), |ui, b| {
@@ -806,6 +817,9 @@ impl App {
                                 baris(ui, &t, c);
                             }
                         });
+                        if let Some(b) = batas {
+                            ui.add(egui::Label::new(egui::RichText::new(b).small().color(tema::redup())).wrap());
+                        }
                         ui.colored_label(tema::redup(), format!("{} blok tampil", js::ribuan(h.pilihan.idx.len())));
                         if let Some(s) = &h.sederhana {
                             ui.add(egui::Label::new(egui::RichText::new(format!("Disederhanakan menjadi {} kotak {} × {} × {} m supaya lancar. Laporan tetap memakai semua blok.", js::ribuan(s.tampil), js::angka(s.sel[0]), js::angka(s.sel[1]), js::angka(s.sel[2]))).small().color(tema::redup())).wrap());
@@ -817,6 +831,10 @@ impl App {
                 });
             });
         });
+        if ganti {
+            self.v.legenda_kecil = !kecil;
+            kunci(&self.pref).setel("legenda", serde_json::json!(if kecil { "buka" } else { "kecil" }));
+        }
     }
 
     fn lukis_skala(&self, p: &egui::Painter, l: Rect) {

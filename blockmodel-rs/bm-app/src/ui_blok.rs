@@ -124,7 +124,10 @@ impl App {
         }
         ui.separator();
         egui::CollapsingHeader::new("Warna & kelas").default_open(true).show(ui, |ui| ubah |= self.ui_kelas(ui, &m));
-        egui::CollapsingHeader::new("Filter & SG").default_open(true).show(ui, |ui| ubah |= self.ui_filter(ui, &m));
+        egui::CollapsingHeader::new("Filter & SG").default_open(true).show(ui, |ui| {
+            ubah |= self.ui_filter(ui, &m);
+            self.ui_batas_blok(ui);
+        });
         egui::CollapsingHeader::new("Statistik").default_open(true).show(ui, |ui| ubah |= self.ui_statistik(ui, &m));
         if ubah {
             self.atur_berubah();

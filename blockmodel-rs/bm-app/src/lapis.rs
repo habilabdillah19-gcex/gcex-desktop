@@ -148,6 +148,8 @@ pub struct Dasar {
     pub tin_topo: Option<Arc<Mesh>>,
     pub tin_pit: Option<Arc<Mesh>>,
     pub topoz: TopoZ,
+    /// topografi dan pit seutuhnya, tanpa dibatasi area data
+    pub penuh: [Arc<Garis>; 2],
     versi: u64,
 }
 
@@ -223,6 +225,10 @@ impl Spasial {
     }
 }
 
+/// Garis kontur topografi dan jenjang pit di permukaan gabungan
+fn warna_lin(pit: bool) -> ([u8; 3], f32) {
+    if pit { ([0x1b, 0x2a, 0x4e], 2.0) } else { ([0x5a, 0x46, 0x30], 1.5) }
+}
 fn susun(m: &Mesh, w: &[[u8; 3]], off: [f64; 2], asal: P3, atap: Option<&Atap>) -> Isi {
     let l = |i: u32| -> P3 { let p = m.v[i as usize]; [p[0] - off[0], p[1] - off[1], p[2]] };
     let mut o = Vec::with_capacity(m.t.len() * 3);
@@ -296,6 +302,10 @@ impl App {
     fn kunci_dasar(&self) -> String {
         format!("{}|{}|{:?}|{}", self.nomor, self.sp.versi_data, self.v.area, self.sp.atur.batas)
     }
+    /// Tanda data yang menyusun permukaan; berubah bila topografi, pit, atau acuan koordinatnya berganti.
+    pub fn tanda_dasar(&self) -> u64 {
+        self.sp.dasar.as_ref().map_or(0, |d| d.versi)
+    }
     /// Permukaan topografi untuk data yang sekarang; `None` = belum selesai disusun.
     pub fn dasar_kini(&self) -> Option<Arc<Dasar>> {
         self.sp.dasar.clone().filter(|_| !self.sp.menghitung_dasar && self.sp.kunci_dasar == self.kunci_dasar())
@@ -309,9 +319,10 @@ impl App {
             let kerja = move || {
                 let g = |k: &str| bm_core::permukaan::garis(data.get(k));
                 let (topo, pit) = (g("topoData"), g("pitData"));
-                let topoz = TopoZ::dari(&sp::lokal(&topo, &ar, false));
+                let penuh = [&topo, &pit].map(|g| sp::lokal(g, &ar, false));
+                let topoz = TopoZ::dari(&penuh[0]);
                 let (topo, pit) = (sp::lokal(&topo, &ar, batas), sp::lokal(&pit, &ar, batas));
-                Dasar { tin_topo: sp::tin_tampil(&topo).map(Arc::new), tin_pit: sp::tin_tampil(&sp::rapat(&pit, 2.0)).map(Arc::new), topoz, topo, pit, versi: versi() }
+                Dasar { tin_topo: sp::tin_tampil(&topo).map(Arc::new), tin_pit: sp::tin_tampil(&sp::rapat(&pit, 2.0)).map(Arc::new), topoz, topo, pit, penuh: penuh.map(Arc::new), versi: versi() }
             };
             self.sp.kunci_dasar = k;
             self.sp.menghitung_dasar = true;
@@ -383,6 +394,20 @@ impl App {
             }
         }
         for (i, m) in s.ruj.muka.iter().enumerate().filter(|m| m.1.tampak && (!self.v.say.potong || u.solid)) {
+            // permukaan gabungan Topo × Pit: dua warna menurut asal segitiganya
+            if let Some(asal_t) = m.lain.contains_key("gab").then(|| bm_core::topopit::asal(m)).flatten() {
+                let g = |c, s| if u.gradasi { Warna::Gradasi(s) } else { Warna::Satu(c) };
+                let (wt, wp) = (g(u.topo_warna, sp::GAB_TOPO), g(u.pit_warna, sp::GAB_PIT));
+                let (t, atap) = (m.m.clone(), atap.clone());
+                let k = format!("gab|{:p}|{wt:?}|{wp:?}|{bayang:?}|{:?}|{ka}", Arc::as_ptr(&t), ar.off);
+                let warna = move || {
+                    let (a, b) = (sp::bayangan(&t, wt, bayang), sp::bayangan(&t, wp, bayang));
+                    let w: Vec<_> = asal_t.iter().zip(a.into_iter().zip(b)).map(|(pit, (a, b))| if *pit { b } else { a }).collect();
+                    susun(&t, &w, ar.off, asal, buat_atap(atap).as_ref())
+                };
+                o.push((Id::Model(i), k, Box::new(warna)));
+                continue;
+            }
             let (t, w, atap) = (m.m.clone(), Warna::Satu(m.warna), atap.clone().filter(|_| m.permukaan));
             let b = if m.permukaan { bayang } else { Bayang::Lembut };
             let k = format!("{:p}|{w:?}|{b:?}|{:?}|{}", Arc::as_ptr(&t), ar.off, if atap.is_some() { &ka } else { "" });
@@ -431,7 +456,16 @@ impl App {
                 o.push((n.to_string(), if w.muka() { c } else { garis }));
             }
         }
-        o.extend(r.muka.iter().filter(|m| m.tampak).map(|m| (m.m.nama.clone(), m.warna)));
+        for m in r.muka.iter().filter(|m| m.tampak) {
+            if m.lain.contains_key("gab") {
+                o.extend([("Topografi (gabungan)".into(), u.topo_warna), ("Desain pit (gabungan)".into(), u.pit_warna)]);
+            } else {
+                o.push((m.m.nama.clone(), m.warna));
+            }
+        }
+        if !self.v.dua_d {
+            o.extend(self.garis_gabungan().into_iter().flatten().filter(|l| !l.g.is_empty()).map(|l| (l.nama.to_string(), warna_lin(l.pit).0)));
+        }
         o.extend(r.tali.iter().filter(|m| m.tampak).map(|m| (m.nama.clone(), m.warna)));
         o
     }
@@ -444,6 +478,13 @@ impl App {
         let k = format!("{slab:?}|{g:?}|{}|{}|{}|{:?}|{:?}|{}|{:?}", v.dua_d, v.say.profil, s.versi_ruj, s.atur, s.dasar.as_ref().map(|d| d.versi), v.say.pos, v.area.off);
         if s.potongan.kunci != k {
             let p = potong(&v.area, &s.atur, &s.ruj, s.dasar.as_deref(), v.dua_d, &slab, &v.say.slab(&v.area), v.say.profil, &g, v.say.pos);
+            let mut p = p;
+            if !v.dua_d {
+                for l in self.garis_gabungan().into_iter().flatten() {
+                    let (w, tebal) = warna_lin(l.pit);
+                    p.ruas.extend(l.g.iter().flat_map(|g| g.windows(2)).map(|q| ([q[0], q[1]], w, tebal)));
+                }
+            }
             self.sp.potongan = Potongan { kunci: k, ..p };
         }
     }

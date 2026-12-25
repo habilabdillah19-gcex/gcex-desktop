@@ -320,7 +320,7 @@ impl App {
             })
         });
     }
-    fn tanya_hapus_rujukan(&mut self, j: Jenis, i: usize) {
+    pub fn tanya_hapus_rujukan(&mut self, j: Jenis, i: usize) {
         let r = &self.sp.ruj;
         let n = match j {
             Jenis::Muka => r.muka.get(i).map(|m| m.m.nama.clone()),
@@ -335,7 +335,10 @@ impl App {
             Box::new(move |a| {
                 let r = &mut a.sp.ruj;
                 match j {
-                    Jenis::Muka => drop(r.muka.remove(i)),
+                    Jenis::Muka => {
+                        r.muka.remove(i);
+                        a.lp.hapus_muka(i);
+                    }
                     Jenis::Titik => drop(r.titik.remove(i)),
                     Jenis::Tali => drop(r.tali.remove(i)),
                 }
@@ -436,7 +439,7 @@ impl App {
             }
             mo.extend([Menu::Garis, butir("Hapus orthofoto…", |a| a.tanya_hapus_spasial("orthoImg", "orthofoto"))]);
         }
-        let mut anak = vec![t, d, o.menu(mo)];
+        let mut anak = vec![t, d, self.simpul_topopit(), o.menu(mo)];
         if !topo {
             anak.push(Simpul::tindakan("sp.+topo", "+ Import topografi…", |a| a.pilih_garis(Peran::Topo, false)));
         }
