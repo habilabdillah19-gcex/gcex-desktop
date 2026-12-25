@@ -196,10 +196,10 @@ impl App {
                 awas(ui, "Tanpa topografi tidak ada blok yang lolos batas ini.");
             }
         } else {
-            catatan(ui, format!("Titik pusat blok terhadap {} × {}. Bekerja bersama cut-off dan kelas di atas, juga untuk tonase dig block dan as-mined.", tp::nama(t.as_deref()), tp::nama(p.as_deref())));
+            catatan(ui, format!("Titik pusat blok terhadap {} × {}. Bekerja bersama cut-off dan kelas di atas. Tonase dig block ikut hanya bila \"Hanya blok yang lolos filter\" menyala; tonase as-mined tidak pernah ikut.", tp::nama(t.as_deref()), tp::nama(p.as_deref())));
         }
         if self.lp.hanya {
-            awas(ui, "Hanya blok terlapor yang tampil dan dihitung, termasuk di dig block dan as-mined.");
+            awas(ui, "Hanya blok terlapor yang tampil. Tonase dig block ikut hanya bila \"Hanya blok yang lolos filter\" menyala; tonase as-mined tidak pernah ikut.");
             if ui.button("Tampilkan semua blok").clicked() {
                 self.tampilkan_terlapor(false);
             }

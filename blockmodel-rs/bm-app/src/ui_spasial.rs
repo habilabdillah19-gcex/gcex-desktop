@@ -340,7 +340,10 @@ impl App {
                         a.lp.hapus_muka(i);
                     }
                     Jenis::Titik => drop(r.titik.remove(i)),
-                    Jenis::Tali => drop(r.tali.remove(i)),
+                    Jenis::Tali => {
+                        r.tali.remove(i);
+                        a.lp.hapus_tali(i);
+                    }
                 }
                 a.pilih = a.pilih.split('.').next().unwrap_or("ref").into();
                 a.rujukan_berubah();

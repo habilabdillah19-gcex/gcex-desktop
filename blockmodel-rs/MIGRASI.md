@@ -123,7 +123,7 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | Batas pit / topo di ringkasan per RL, model termuat sebagian | blok induk dipecah ke blok terkecil yang **dimuat** | dipecah ke blok terkecil di **file** (sama dengan hitungan backend tanpa batas) |
 | Ringkasan per RL dari file | lewat cache backend | file .mdl dibaca dua kali, blok tidak disimpan di memori; bisa dibatalkan |
 | Grafik per cut-off | dua sumbu dalam satu gambar | dua baris (tonase, kadar) dengan sumbu cut-off yang sama |
-| Hanya blok terlapor / batas permukaan | juga memengaruhi tonase dig block dan as-mined, tanpa keterangan | sama, disertai keterangan di Filter & SG |
+| Hanya blok terlapor / batas permukaan | ikut mengurangi tonase dig block hanya bila "Hanya blok yang lolos filter" menyala; as-mined tidak pernah ikut; tanpa keterangan | sama, disertai keterangan di Filter & SG |
 | Legenda | Kecilkan dan Tutup | satu tombol Kecilkan / Buka, diingat aplikasi |
 | Permukaan referensi dihapus | pilihan di Reporting menunjuk permukaan lain | pilihannya dilepas, urutan sesudahnya digeser |
 

@@ -617,7 +617,7 @@ impl App {
     }
     /// Selama pratinjau terbuka, halaman disusun ulang di latar setiap isinya berubah.
     pub fn perbarui_lembar(&mut self) {
-        if !self.cetak.buka || self.cetak.jalan || self.cetak.dicoba.as_ref() == Some(&self.kunci_lembar()) {
+        if !self.cetak.buka || self.cetak.jalan || self.lp.menunggu_batas() || self.cetak.dicoba.as_ref() == Some(&self.kunci_lembar()) {
             return;
         }
         let Some((f, kg)) = self.susun_lembar(self.cetak.am) else { return };
@@ -642,6 +642,9 @@ impl App {
         });
     }
     pub fn simpan_pdf(&mut self, am: bool) {
+        if self.tolak_selagi_menyaring() {
+            return;
+        }
         let Some((f, _)) = self.susun_lembar(am) else { return self.kabar("Import block model dulu.", true) };
         let zona = self.zona();
         let nama = if am { self.nama_layout_tambang() } else { lembar::nama_pdf(&zona, self.bangku()) };

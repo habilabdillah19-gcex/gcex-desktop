@@ -44,6 +44,7 @@ impl Default for AturProgres {
 pub struct Lapor {
     /// block model yang disetel; berganti nama = setelan kembali ke bawaan
     model: String,
+    versi_model: u64,
     nomor: Option<u64>,
     pub atur: Option<Atur>,
     pub hasil: Option<Jadi<Hasil>>,
@@ -70,6 +71,7 @@ pub struct Lapor {
     pub pesan_tp: (String, bool),
     batas: Option<(String, Arc<Vec<bool>>)>,
     batas_jalan: Option<String>,
+    tunggu: bool,
     garis: Option<(String, Arc<Vec<tp::Lin>>)>,
     garis_jalan: Option<String>,
     /// batas dan blok terlapor yang sedang terpasang di setelan block model
@@ -94,12 +96,19 @@ impl Lapor {
         }
         p.pit = p.pit.iter().filter_map(|&a| geser(a)).collect();
     }
+    /// String ke-`i` dilepas dari Data Referensi: poligon laporan yang memakainya ikut lepas, urutan sesudahnya bergeser.
+    pub fn hapus_tali(&mut self, i: usize) {
+        if let Some(o) = &mut self.atur {
+            o.hapus_tali(i);
+        }
+    }
     /// Sumber yang sudah disusun, tanpa menyusun ulang
     pub fn sumber_siap(&self) -> Option<&Sumber> {
         self.sumber.as_ref().map(|s| &s.1)
     }
+    /// Batas permukaan dipilih tetapi topengnya belum mengikuti data: angka yang memakai saringan blok belum boleh keluar.
     pub fn menunggu_batas(&self) -> bool {
-        self.batas_jalan.is_some()
+        self.tunggu
     }
     pub fn bersihkan_macet(&mut self) {
         if self.jalan.take().is_some() {
@@ -144,16 +153,35 @@ impl App {
         }
         self.lp.poligon.as_ref().unwrap().1.clone()
     }
+    /// Setelan dan hasil laporan milik satu project dan satu block model. Project berganti = semuanya kosong, termasuk hitungan yang
+    /// balasannya tidak akan datang lagi. Model bernama lain = setelan dan hasil kosong. Model yang sama diimpor ulang atau bloknya
+    /// berubah = setelan tetap, blok terlapor dan hitungan yang berjalan dilepas karena nomor bloknya sudah lain.
+    fn ganti_lapor(&mut self) {
+        let model = self.v.kunci_model().0;
+        if self.lp.nomor != Some(self.nomor) {
+            self.lp.batal.store(true, Ordering::Relaxed);
+            self.lp = Lapor { nomor: Some(self.nomor), pasang: std::mem::take(&mut self.lp.pasang), ..Default::default() };
+        }
+        if self.lp.versi_model == model {
+            return;
+        }
+        let l = &mut self.lp;
+        l.versi_model = model;
+        l.batal.store(true, Ordering::Relaxed);
+        (l.jalan, l.maju, l.hanya, l.terlapor) = (None, None, false, None);
+        if let Some(m) = self.v.model().map(|m| m.nama.clone()).filter(|m| *m != l.model) {
+            l.model = m;
+            (l.atur, l.rl, l.hasil, l.metode, l.pit, l.ringkas) = Default::default();
+            (l.prog, l.ci, l.ci_pit, l.galat) = Default::default();
+        }
+    }
     /// Setelan laporan untuk block model yang sekarang (`rpO`)
     pub fn siapkan_lapor(&mut self) {
+        self.ganti_lapor();
         let Some(m) = self.v.model().cloned() else {
             self.lp.atur = None;
             return;
         };
-        if self.lp.nomor != Some(self.nomor) || self.lp.model != m.nama {
-            // `hanya` sudah dilepas oleh `perbarui_lapor`
-            self.lp = Lapor { model: m.nama.clone(), nomor: Some(self.nomor), sumber: self.lp.sumber.take(), batas: self.lp.batas.take(), batas_jalan: self.lp.batas_jalan.take(), garis: self.lp.garis.take(), garis_jalan: self.lp.garis_jalan.take(), sumber_tp: if self.lp.nomor == Some(self.nomor) { std::mem::take(&mut self.lp.sumber_tp) } else { Default::default() }, gabung_jalan: self.lp.gabung_jalan, pasang: std::mem::take(&mut self.lp.pasang), ..Default::default() };
-        }
         if self.lp.atur.is_none() {
             let topo = self.proyek.as_ref().is_some_and(|p| crate::lapis::Spasial::ada_topo(&p.data));
             self.lp.atur = Some(Atur::bawaan(&m, &self.v.atur, self.v.flitch.map(|f| f.1), topo));
@@ -173,7 +201,9 @@ impl App {
         let mut o = self.lp.atur.clone();
         // satuan disimpan di HashMap: urutannya tidak tetap
         let s: std::collections::BTreeMap<_, _> = o.as_mut().map(|o| std::mem::take(&mut o.satuan)).into_iter().flatten().collect();
-        let poli = o.as_ref().is_some_and(|o| !o.poligon.is_empty()).then_some((self.dig.versi, self.tb.versi));
+        // string dikenali dari isinya, bukan urutannya: isinya bisa berganti di tempat yang sama
+        let tali = |p: &str| p.strip_prefix("st:").and_then(|p| p.split(':').next()?.parse::<usize>().ok()).and_then(|i| self.sp.ruj.tali.get(i)).map(|t| (t.nama.clone(), Arc::as_ptr(&t.g)));
+        let poli = o.as_ref().filter(|o| !o.poligon.is_empty()).map(|o| (self.dig.versi, self.tb.versi, tali(&o.poligon)));
         format!("{}|{o:?}|{s:?}|{poli:?}", self.tanda_bahan())
     }
     fn kunci_pit(&self) -> String {
@@ -206,10 +236,13 @@ impl App {
                 }))
             });
             Box::new(move |a: &mut App| {
-                if a.lp.jalan.is_none_or(|j| j.0 != id) || a.v.kunci_model().0 != model {
+                if a.lp.jalan.is_none_or(|j| j.0 != id) {
                     return;
                 }
                 (a.lp.jalan, a.lp.maju) = (None, None);
+                if a.v.kunci_model().0 != model {
+                    return;
+                }
                 match r {
                     Ok(t) => jadi(a, t),
                     Err(e) => a.lp.galat = e,
@@ -273,7 +306,9 @@ impl App {
     /// Atribut ringkasan per RL (`bsAttrs`): elemen laporan yang nilainya tersimpan
     pub fn elemen_rl(&self) -> Vec<String> {
         let Some(m) = self.v.model() else { return vec![] };
-        let ada = |a: &String| m.num.contains_key(a);
+        // dari file hanya atribut angka yang tersimpan; atribut kalkulasi tidak ada di sana
+        let st = m.mdl["st"].as_array().filter(|_| self.rl_dari_berkas());
+        let ada = |a: &String| m.num.contains_key(a) && st.is_none_or(|l| l.iter().any(|s| s["name"] == a.as_str() && s["type"] != 3));
         let mut l: Vec<_> = self.v.atur.centang(m).into_iter().filter(ada).collect();
         if l.is_empty() {
             l.extend(Some(self.v.atur.attr.clone()).filter(ada));
@@ -291,7 +326,10 @@ impl App {
             self.lp.galat = "Permukaan topografi / pit masih disusun. Coba lagi sebentar.".into();
             return;
         };
-        let (u, a, k, r) = (self.v.atur.clone(), self.elemen_rl(), self.kunci_rl(), s.ruj.clone());
+        let a = self.elemen_rl();
+        let o = ringkas::Atur { cut_attr: if a.contains(&o.cut_attr) { o.cut_attr } else { a.first().cloned().unwrap_or_default() }, ..o };
+        self.lp.rl = Some(o.clone());
+        let (u, k, r) = (self.v.atur.clone(), self.kunci_rl(), s.ruj.clone());
         let letak = self.rl_dari_berkas().then(|| self.sumber.clone());
         let batal = Arc::new(AtomicBool::new(false));
         self.lp.batal = batal.clone();
@@ -476,24 +514,23 @@ impl App {
     // ---------- tiap frame ----------
     /// Batas permukaan blok, blok terlapor, dan garis gabungan mengikuti datanya.
     pub fn perbarui_lapor(&mut self) {
+        self.ganti_lapor();
         let model = self.v.kunci_model().0;
-        let baru = self.lp.nomor != Some(self.nomor) || self.v.model().is_none_or(|m| m.nama != self.lp.model);
-        if baru && (self.lp.hanya || self.lp.terlapor.is_some()) {
-            (self.lp.hanya, self.lp.terlapor) = (false, None);
-        }
         let b = self.batas_blok().to_string();
         let ada_gab = tp::letak(&self.sp.ruj).is_some();
         let s = if self.v.blok.is_some() && !b.is_empty() || ada_gab { self.sumber_lapor() } else { None };
+        self.lp.tunggu = !b.is_empty() && self.v.blok.is_some() && s.is_none();
         if !b.is_empty()
             && let (Some(s), Some(m)) = (&s, self.v.model().cloned())
         {
             let [t, p] = self.kunci_tp(s);
             let k = format!("{model}|{b}|{}|{}", tp::tanda(s, t.as_deref()), tp::tanda(s, p.as_deref()));
-            if self.lp.batas_jalan.is_none() && self.lp.batas.as_ref().is_none_or(|x| x.0 != k) {
+            self.lp.tunggu = self.lp.batas.as_ref().is_none_or(|x| x.0 != k);
+            if self.lp.batas_jalan.is_none() && self.lp.tunggu {
                 self.lp.batas_jalan = Some(k.clone());
                 let s = s.clone();
                 self.latar("Menghitung batas permukaan blok…".into(), move || {
-                    // tanpa topografi tidak ada batas, sama dengan pilihan yang dimatikan
+                    // tanpa topografi atau pit tidak ada blok yang lolos, sama dengan HTML
                     let bit = if b == "pit" { tp::ANTARA } else { tp::BAWAH };
                     let v: Vec<bool> = tp::topeng(&s, &m, t.as_deref(), p.as_deref()).into_iter().map(|q| q & bit != 0).collect();
                     Box::new(move |a: &mut App| {

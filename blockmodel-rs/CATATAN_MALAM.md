@@ -85,9 +85,16 @@ Permintaan: lanjutkan tahap 3 sampai selesai tanpa konfirmasi, catat selama peke
 - Laporan grade × tonase dengan semua batasnya, perbandingan metode tonase, per desain pit, progres antar survei topografi, ringkasan per
   RL (dari model yang dimuat atau langsung dari file .mdl besar), permukaan gabungan Topo × Pit dengan ekspor DTM + STR, dan batas
   permukaan blok sudah ada. Angkanya dicocokkan dengan HTML pada data buatan; hasilnya sama.
-- **Perlu diketahui (ditiru dari HTML):** "Tampilkan hanya blok terlapor" dan "Batas permukaan" tidak hanya menyembunyikan blok, tetapi juga
-  mengurangi tonase dig block dan as-mined. Di native ada keterangannya di Filter & SG. Bila menurut Anda seharusnya hanya tampilan, beri tahu saya.
+- **Perlu diketahui (sama dengan HTML):** "Tampilkan hanya blok terlapor" dan "Batas permukaan" ikut mengurangi tonase dig block hanya bila
+  "Hanya blok yang lolos filter" dicentang (bawaannya mati). Tonase as-mined tidak pernah ikut. Keterangan pertama saya di layar salah
+  (tertulis selalu ikut); sudah dibetulkan.
 - Bila .mdl dimuat sebagian lalu ringkasan per RL dibatasi pit / topografi, HTML memecah blok menurut blok terkecil yang kebetulan dimuat.
   Native memakai blok terkecil di file, jadi hasilnya tidak bergantung pada saringan saat import.
 - Bug saya sendiri yang tertangkap uji sebelum commit: batas permukaan tidak berlaku pada blok yang tampil; file survei STR dibaca dengan
   kolom X-Y tertukar; daftar elemen kosong di ringkasan per RL. Yang ketiga baru terlihat dari tangkapan layar.
+- Pemeriksa independen menemukan 9 masalah, semuanya diperbaiki. Delapan punya uji yang gagal di kode lama dan lulus sekarang; yang kesembilan
+  tulisan di layar (butir di atas). Yang terpenting: batas permukaan, tombol gabung, dan tombol Hitung bisa macet bila project atau block
+  model diganti selagi menghitung; menghapus string membuat pilihan poligon laporan menunjuk string lain (di HTML juga begitu); tonase
+  dengan saringan lama sempat tertulis ke `gcex_proyek.db`; hasil project lama masih bisa diekspor dari project baru.
+- Uji regresi tahap 6 + 7 berakhir 2 GAGAL, keduanya di langkah merekam ulang kunci dari HTML, bukan di aplikasi. Sebabnya semua peramban
+  perekam berjalan serentak sampai memori komputer habis. Sekarang dibatasi tiga sekaligus. Kedua perekam itu diulang dan hasilnya identik.

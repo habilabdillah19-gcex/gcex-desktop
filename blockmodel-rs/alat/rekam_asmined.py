@@ -25,8 +25,8 @@ JS = """async (K)=>{var H=[];for(const k of K){
   Object.assign(amU(),k.am||{});Object.assign(amR(),{auto:false},k.reg||{});amD();var h={awal:__c({am:BX.ui.am,amData:BX.ui.amData})},o=h.impor=[];
   for(const s of k.set||[]){if(s[4])amUpSet(s[0],s[4]);AM.msg='';AMUP={};amFile(s[0],s[1],new File([s[3]],s[2]));for(var t=0;t<400&&!AMUP[s[0]]&&!/kosong/.test(AM.msg);t++)await __tidur(2);await __tidur(2);o.push(__c(amD().sets[s[0]]));}
   if(k.set)h.sampel=__c({holes:AM.holes.map(function(q){return [q.id,q.path&&q.path.map(function(p){return [p.x,p.y,p.z]})]}),comps:AM.comps.map(function(q){return [q.x,q.y,q.z,q.g]}),msg:AM.msg});
-  h.bnd=[];for(const s of k.bnd||[]){var n0=amBndAll().length;amBndFile([new File([s[1]],s[0])]);for(var t=0;t<400&&(t<3||/Membaca/.test(AM.bmsg));t++)await __tidur(2);h.bnd.push([amBndAll().length-n0,AM.bmsg]);}
-  for(const s of k.pts||[]){amPtsFile([new File([s[1]],s[0])],s[2]);for(var t=0;t<400&&(t<3||/Membaca/.test(AM.pmsg));t++)await __tidur(2);}
+  h.bnd=[];for(const s of k.bnd||[]){var n0=amBndAll().length;amBndFile([new File([s[1]],s[0])]);for(var t=0;t<400&&(t<12||/Membaca/.test(AM.bmsg));t++)await __tidur(2);h.bnd.push([amBndAll().length-n0,AM.bmsg]);}
+  for(const s of k.pts||[]){amPtsFile([new File([s[1]],s[0])],s[2]);for(var t=0;t<400&&(t<12||/Membaca/.test(AM.pmsg));t++)await __tidur(2);}
   amBndAll().forEach(function(x,i){x.id='p'+i});(k.pol||[]).forEach(function(p,i){amBndAdd(p.p,p.n||('P'+i),p.o||undefined);amBndAll()[amBndAll().length-1].id='q'+i});
   (k.ed||[]).forEach(function(e){Object.assign(amBndAll()[e[0]],e[1])});if(k.kelas)h.kelas=[__c(AMN.kelasModel()),AMN.pakaiKelas(true)];
   h.sblm=__c({am:BX.ui.am,amData:BX.ui.amData});h.run=[];
@@ -39,7 +39,7 @@ JS = """async (K)=>{var H=[];for(const k of K){
   if(k.ek){h.ek={};var E={reg:amRegCsv,str:amStr,dxf:amDxf,audit:amAuditCsv,rekon:amCsv,sel:amCells,gab:am3Csv,pdf:amPdf,mdl:amMdl,lapor:AMK.csv};AMK.f=Object.assign({shift:''},k.f||{});
     for(const e of k.ek){if(e==='lay'){var P=amLyBuild();h.ek.lay=P?[[amLyName(),await __b64(lyPdf(P))]]:[];continue;}
       if(e==='tempel'){var t=null,_c=navigator.clipboard,cf=amCopyFb;amCopyFb=window.amCopyFb=function(x){t=x;return true};var w=[];try{Object.defineProperty(navigator,'clipboard',{value:{writeText:function(x){t=x;return Promise.resolve()}},configurable:true});}catch(q){}amRegCopy();await __tidur(2);amCopyFb=window.amCopyFb=cf;h.ek.tempel=t;continue;}
-      h.ek[e]=await __ambil(async function(){await E[e]();await __tidur(e==='mdl'?20:e==='str'?340:2);});}}
+      h.ek[e]=await __ambil(async function(){await E[e]();await __tidur(e==='mdl'?150:e==='str'?600:15);});}}
   if(k.prd){h.prd=[];for(const p of k.prd){Object.assign(PRD.o,{kind:'bulan',from:'',to:'',grp:'tgl',prev:true,tgt:'',tgtG:'',tren:true},p);PRD.run();h.prd.push((await __ambil(PRD.csv))[0]);}}
   H.push(h);}return H;}"""
 

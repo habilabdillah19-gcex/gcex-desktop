@@ -12,7 +12,7 @@ C, D, dan E membuka HTML di Chromium; dilewati dengan --cepat (dicetak LEWAT, bu
 Pakai : python tools/uji/uji_regresi_bm_native.py [--cepat]
 Keluar: 0 bila semua LULUS, 1 bila ada yang GAGAL.
 """
-import os, pathlib, re, subprocess, sys, tempfile
+import os, pathlib, re, subprocess, sys, tempfile, time
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 RS = REPO / 'blockmodel-rs'
@@ -47,6 +47,9 @@ else:
         env = {**os.environ, 'BM_KUNCI': t, 'PYTHONIOENCODING': 'utf-8'}
         K = {'C  inventaris': jalan([sys.executable, str(RS / 'alat' / 'inventaris.py'), '--cek'], env=env)}
         for f in sorted((RS / 'alat').glob('rekam_*.py')):
+            # Chromium boros memori: paling banyak tiga perekam sekaligus, supaya halamannya tidak mati di tengah jalan
+            while sum(p.poll() is None for p in K.values()) >= 3:
+                time.sleep(0.2)
             K['D  ' + f.name] = jalan([sys.executable, str(f)], env=env)
         rekam = len(K) - 1
         for f in sorted((RS / 'alat').glob('uji_silang_*.py')):

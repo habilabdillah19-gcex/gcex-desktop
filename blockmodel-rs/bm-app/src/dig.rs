@@ -475,6 +475,10 @@ impl App {
         let Some((m, z)) = self.v.bahan() else { return };
         let model = self.v.kunci_model();
         let (b, off) = (self.bangku(), self.v.area.off);
+        // batas permukaan masih dihitung: menunggu, supaya angka dengan saringan lama tidak tampil atau tertulis ke database
+        if self.lp.menunggu_batas() {
+            return;
+        }
         let perlu = self.flitch_aktif() || self.dig.digit.is_some() || self.dig.edit.is_some() || ["fl", "dig", "am", "reg"].contains(&self.pilih.split('.').next().unwrap_or(""));
         let kf = KunciFlitch { model, b, komposit: self.dig.s.komposit, off };
         if perlu && !self.dig.jalan[0] && self.dig.flitch.as_ref().is_none_or(|f| f.kunci != kf) {
@@ -1215,6 +1219,9 @@ impl App {
     }
     /// `dbExport` / `dgExport`: nomor string yang dipakai lebih dari satu warna ditanyakan dulu.
     pub fn ekspor_string(&mut self, x: Bentuk, dig: bool) {
+        if dig && self.tolak_selagi_menyaring() {
+            return;
+        }
         strdb::samakan_elevasi(&mut self.dig.l);
         let b = self.bangku();
         let pakai: Vec<usize> = if dig { self.dengan_bahan(|h| h.string_dig(b)).unwrap_or_default() } else { (0..self.dig.l.len()).filter(|&i| self.dig.l[i].tampil).collect() };
@@ -1300,7 +1307,18 @@ impl App {
             })
         });
     }
+    /// `true` = saringan blok masih dihitung, jadi angka dig block belum boleh keluar
+    pub fn tolak_selagi_menyaring(&mut self) -> bool {
+        let ya = self.lp.menunggu_batas();
+        if ya {
+            self.kabar("Batas permukaan blok masih dihitung. Tunggu selesai, lalu ulangi.", true);
+        }
+        ya
+    }
     pub fn ekspor_csv(&mut self, f: impl FnOnce(&Bahan) -> Option<Hasil>) {
+        if self.tolak_selagi_menyaring() {
+            return;
+        }
         match self.dengan_bahan(f).flatten() {
             Some(h) => self.simpan_hasil(vec![h]),
             None => self.kabar("Belum ada dig block untuk diekspor.", true),

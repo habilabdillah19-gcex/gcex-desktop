@@ -433,6 +433,15 @@ impl Atur {
         }
     }
     /// Permukaan ke-`i` dihapus dari Data Referensi: batas yang memakainya ikut lepas, urutan sesudahnya bergeser.
+    /// String ke-`i` dilepas: poligon `st:<urutan>:<nomor>` yang memakainya ikut lepas, urutan sesudahnya bergeser.
+    pub fn hapus_tali(&mut self, i: usize) {
+        let Some((k, no)) = self.poligon.strip_prefix("st:").and_then(|p| p.split_once(':')) else { return };
+        match k.parse::<usize>() {
+            Ok(k) if k == i => self.poligon.clear(),
+            Ok(k) if k > i => self.poligon = format!("st:{}:{no}", k - 1),
+            _ => {}
+        }
+    }
     pub fn hapus_muka(&mut self, i: usize) {
         self.dtm.retain(|d| d.0 != i);
         self.dtm.iter_mut().filter(|d| d.0 > i).for_each(|d| d.0 -= 1);
