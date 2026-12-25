@@ -165,6 +165,21 @@ impl Model {
         self.s0 = s0;
         self.ext = e;
     }
+    /// Titik lapangan di kerangka model, tempat semua blok sejajar sumbu; tanpa rotasi titiknya tidak berubah
+    pub fn ke_model(&self, p: [f64; 2]) -> [f64; 2] {
+        let Some(r) = &self.rot else { return p };
+        let (x, y) = (p[0] - self.ext[0], p[1] - self.ext[2]);
+        [x * r.ex[0] + y * r.ex[1], x * r.ey[0] + y * r.ey[1]]
+    }
+    /// Kebalikan `ke_model`
+    pub fn ke_lapangan(&self, p: [f64; 2]) -> [f64; 2] {
+        let Some(r) = &self.rot else { return p };
+        [self.ext[0] + p[0] * r.ex[0] + p[1] * r.ey[0], self.ext[2] + p[0] * r.ex[1] + p[1] * r.ey[1]]
+    }
+    /// Pusat blok di kerangka model
+    pub fn pusat(&self, i: usize) -> [f64; 2] {
+        self.ke_model([self.x[i], self.y[i]])
+    }
     pub fn volume(&self, i: usize) -> f64 {
         self.sx[i] as f64 * self.sy[i] as f64 * self.sz[i] as f64
     }

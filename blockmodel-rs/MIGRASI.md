@@ -55,7 +55,7 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | `SA.readMeshes` | DTM biner dengan rekaman 29 bita ditolak "record DTM biner tidak dikenali" | ditiru, menunggu keputusan pemilik |
 | dig block otomatis berlubang | Lubang disambung ke garis luar dengan celah selebar nol; pemeriksaan dig block lalu melaporkan "garis saling memotong" pada poligon buatan sendiri | ditiru, menunggu keputusan pemilik |
 | `lyCsv` / `flCsvAll` | Kolom metal memakai ton total di ringkasan satu flitch, tetapi ton berkadar di rekap semua flitch: dua angka untuk dig block yang sama bila ada blok tanpa kadar | ditiru, menunggu keputusan pemilik |
-| model terotasi | Tonase poligon dan dig block otomatis menganggap blok sejajar E–N | ditiru, menunggu keputusan pemilik |
+| model terotasi | HTML menghentikan dig block otomatis, tonase flitch, dan as-mined. | dig block **dihitung di kerangka model** (0.12.0, disetujui pemilik); as-mined ditolak seperti HTML (0.11.0 keliru menghitungnya) |
 | kop lembar PDF | "Sumber data" otomatis tidak pernah memuat nama berkas topografi / pit (kode membaca field yang tidak ada) | ditiru, menunggu keputusan pemilik |
 | label dig block di PDF | Satuan kadar pada label selalu tertulis "g/t", juga bila elemennya % atau ppm | ditiru, menunggu keputusan pemilik |
 | profil topo / pit | Garis profil penampang dihitung dari perpotongan string, bukan dari permukaannya: string yang sejajar penampang dan titik XYZ lepas tidak menghasilkan profil | ditiru, menunggu keputusan pemilik |
@@ -64,7 +64,7 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | `flCsvAll` | Material atau tujuan yang memuat koma tidak diberi tanda kutip, sehingga kolom sesudahnya bergeser | ditiru, menunggu keputusan pemilik |
 | teks PDF | Karakter di luar ASCII menjadi "-": legenda "≥ 2,7" tercetak "- 2.7" | ditiru, menunggu keputusan pemilik |
 | `flGroups` | String tertutup tanpa tanda flitch dengan tebal berbeda dihitung di dua flitch; rekap CSV semua flitch menghitungnya dua kali | CSV ditiru; jumlah di jendela sekali saja |
-| `amInfo` | Poligon as-mined yang volume hitungnya **nol** (mis. atap di bawah lantai) tetap mendapat tonase luas × tebal flitch di register, tanpa pemberitahuan. Contoh uji: 5.200 t untuk volume 0 | angka ditiru **dengan peringatan** di register, menunggu keputusan pemilik |
+| `amInfo` | Poligon as-mined yang volume hitungnya **nol** (mis. atap di bawah lantai) tetap mendapat tonase luas × tebal flitch di register, tanpa pemberitahuan. Contoh uji: 5.200 t untuk volume 0 | **0 t** sejak 0.12.0 (disetujui pemilik), dengan peringatan di register |
 | `amMdl` | Atribut sel di luar sebaran block model ditulis sebagai teks "undefined" di .mdl as-mined (menurut kode dan kunci jawaban) | ditiru, menunggu keputusan pemilik |
 
 ## Beda yang disengaja (tahap 2)

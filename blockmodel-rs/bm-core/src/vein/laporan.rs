@@ -100,7 +100,7 @@ pub fn csv(p: &Periode, h: &super::Hasil) -> Hasil {
     let mut o = vec!["Periode,Pulau,RL atas,RL bawah,Jumlah flitch,Jumlah poligon,Segitiga,Tertutup,Luas permukaan (m2),Volume (m3),SG,Tonase (t)".to_string()];
     o.extend(h.pulau.iter().map(|s| {
         let tutup = if s.tertutup { "ya".into() } else { format!("TIDAK ({} sisi terbuka)", s.terbuka) };
-        kutip(&[p.nama.clone(), s.n.to_string(), f3(s.top), f3(s.bot), s.n_flitch.to_string(), s.n_poligon.to_string(), s.n_tri.to_string(), tutup, to_fixed(s.luas, 2), f3(s.vol), js::angka(sg), to_fixed(s.vol * sg, 1)])
+        kutip(&[p.nama.clone(), s.n.to_string(), f3(s.top), f3(s.bot), s.n_flitch.to_string(), s.n_poligon.to_string(), s.n_tri.to_string(), tutup, to_fixed(s.luas, 2), if s.tertutup { f3(s.vol) } else { String::new() }, js::angka(sg), if s.tertutup { to_fixed(s.vol * sg, 1) } else { String::new() }])
     }));
     (nama_periode(p, "VeinAktual_") + ".csv", teks_crlf(o))
 }
@@ -198,7 +198,7 @@ pub fn cutoff(t: &str) -> Vec<f64> {
 }
 static PISAH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[;,\s]+").unwrap());
 
-/// `SV.repHitung`: blok utuh yang titik pusatnya di dalam solid periode `i`
+/// `SV.repHitung`: blok utuh yang titik pusatnya di dalam solid periode `i`; pulau yang tidak tertutup tidak ikut
 pub fn report(d: &Vein, i: usize, r: &Bangun, m: &Model, u: &Atur, off: P2, cuts: &str, attr: &str) -> Report {
     let p = &d.periode[i];
     let mut el = elemen_laporan(m, u);
@@ -206,7 +206,7 @@ pub fn report(d: &Vein, i: usize, r: &Bangun, m: &Model, u: &Atur, off: P2, cuts
     if !el.contains(&gr) && m.num.contains_key(&gr) {
         el.insert(0, gr.clone());
     }
-    let solid: Vec<Dalam> = r.pulau.iter().map(|s| Dalam::baru(&r.v, &s.tri)).collect();
+    let solid: Vec<(usize, Dalam)> = r.pulau.iter().filter(|s| s.tertutup).map(|s| (s.n, Dalam::baru(&r.v, &s.tri))).collect();
     let tingkat = d.tingkat(i);
     let sg = u.sg_blok(m);
     struct Blok {
@@ -219,10 +219,10 @@ pub fn report(d: &Vein, i: usize, r: &Bangun, m: &Model, u: &Atur, off: P2, cuts
     let mut b: Vec<Blok> = vec![];
     for i in 0..m.n {
         let q = [m.x[i] - off[0], m.y[i] - off[1], m.z[i]];
-        let Some(k) = solid.iter().position(|s| s.memuat(q)) else { continue };
+        let Some((n, _)) = solid.iter().find(|s| s.1.memuat(q)) else { continue };
         let vol = m.sx[i] as f64 * m.sy[i] as f64 * m.sz[i] as f64;
         let lv = tingkat.iter().position(|(b, _)| q[2] <= b[0] + 1e-9 && q[2] > b[1] - 1e-9);
-        b.push(Blok { i, pulau: r.pulau[k].n, lv, vol, ton: vol * sg(i) });
+        b.push(Blok { i, pulau: *n, lv, vol, ton: vol * sg(i) });
     }
     let isi = |l: &mut dyn Iterator<Item = &Blok>| {
         let mut o = Isi { kadar: vec![0.0; el.len()], ..Default::default() };
@@ -392,6 +392,10 @@ impl Rekon {
 #[allow(clippy::too_many_arguments)]
 pub fn rekonsiliasi(d: &Vein, i: usize, r: &Bangun, model: &[&Mesh], m: &Model, u: &Atur, off: P2, attr: &str, ms: i64) -> Result<(Rekon, [Tubuh; 3]), String> {
     let p = &d.periode[i];
+    let terbuka = r.pulau.iter().filter(|s| !s.tertutup).count();
+    if terbuka > 0 {
+        return Err(format!("{terbuka} pulau tidak tertutup. Betulkan poligonnya, lalu bangun solid lagi."));
+    }
     let aktual: Vec<Mesh> = r.pulau.iter().map(|s| r.mesh(&s.tri, off, String::new())).collect();
     let lapis: Vec<Lapis> = d
         .tingkat(i)

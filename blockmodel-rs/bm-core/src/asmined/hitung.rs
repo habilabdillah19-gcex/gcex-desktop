@@ -306,6 +306,7 @@ pub struct Bahan<'a> {
     pub mesh: &'a [Arc<Mesh>],
 }
 
+pub const TEROTASI: &str = "Block model ini terotasi. As-mined belum mendukung block model terotasi: hasilnya akan salah, jadi tidak dihitung.";
 pub const TANPA_POLIGON: &str = "Belum ada poligon as-mined aktif di flitch ini. Digit atau impor boundary dulu.";
 pub const TANPA_SAMPEL: &str = "Estimasi ulang penuh butuh data sampel. Impor collar dan assay dulu, atau pakai cara Perbarui model GC.";
 
@@ -313,6 +314,10 @@ pub const TANPA_SAMPEL: &str = "Estimasi ulang penuh butuh data sampel. Impor co
 /// `lama` = hasil flitch ini sebelumnya, untuk mempertahankan sub-blok poligon terkunci.
 pub fn hitung(am: &mut AsMined, h: &Bahan, b: [f64; 2], lama: Option<&Hasil>, ms: i64) -> Result<Hasil, String> {
     let (m, u) = (h.m, am.par.clone());
+    // `bmrot.js`: kisi as-mined sejajar sumbu lapangan
+    if m.rot.is_some() {
+        return Err(TEROTASI.into());
+    }
     let pol: Vec<Poligon> = am.data.di_flitch(b).filter(|x| x.aktif).cloned().collect();
     if pol.is_empty() {
         return Err(TANPA_POLIGON.into());

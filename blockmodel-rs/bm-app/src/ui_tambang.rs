@@ -895,7 +895,7 @@ impl App {
             }
             catatan(ui, t);
             if r.ada && r.n == 0 {
-                awas(ui, "Volume hasil hitung nol. Tonase ini hanya perkiraan luas × tebal flitch: periksa lantai, atap, dan letak poligonnya.");
+                awas(ui, "Volume hasil hitung nol, jadi tonasenya 0 t. Periksa lantai, atap, dan letak poligonnya.");
             }
             if r.kembar {
                 awas(ui, "Kode kembar dengan poligon lain.");
