@@ -31,7 +31,7 @@ pub struct Lapisan {
     pub sn: Vec<i64>,
     pub per_nomor: Vec<PerNomor>,
     pub bad: usize,
-    pub bm: Option<mdl::ModelBlok>,
+    pub bm: Option<std::sync::Arc<mdl::ModelBlok>>,
     /// ringkasan atribut block model (dihitung sekali saat baca)
     pub atribut: Vec<(String, String)>,
     pub ms: u128,
@@ -109,22 +109,47 @@ pub fn mulai(jenis: Jenis, path: std::path::PathBuf) -> Muat {
     Muat { jenis, nama, prog, hasil }
 }
 
+/// data bawaan (demo): `isi` menghasilkan bita berkas di utas latar
+pub fn mulai_data(jenis: Jenis, nama: String, isi: fn() -> Vec<u8>) -> Muat {
+    let (prog, hasil) = (Arc::new(AtomicU32::new(0)), Arc::new(Mutex::new(None)));
+    let (p2, h2, nm) = (prog.clone(), hasil.clone(), nama.clone());
+    std::thread::spawn(move || {
+        let t0 = std::time::Instant::now();
+        let b = isi();
+        let mut l = kosong(jenis, &nm, b.len() as u64);
+        let r = isi_bm(&mut l, &mut std::io::Cursor::new(b), &nm, &p2).map(|()| {
+            l.ms = t0.elapsed().as_millis();
+            l
+        });
+        if let Ok(mut h) = h2.lock() {
+            *h = Some(r);
+        }
+    });
+    Muat { jenis, nama, prog, hasil }
+}
+
+fn kosong(jenis: Jenis, nama: &str, ukuran: u64) -> Lapisan {
+    Lapisan { jenis, nama: nama.into(), ukuran, garis: vec![], sn: vec![], per_nomor: vec![], bad: 0, bm: None, atribut: vec![], ms: 0, tampil: true, asal: None }
+}
+
+fn isi_bm(l: &mut Lapisan, f: &mut (impl std::io::Read + std::io::Seek), nama: &str, prog: &AtomicU32) -> Result<(), String> {
+    let m = mdl::baca_mdl(f, nama, &mdl::OpsiMdl::default(), &mut |p, _, _| prog.store(p, Ordering::Relaxed))?;
+    let mut k = [f64::MAX, f64::MIN, f64::MAX, f64::MIN, f64::MAX, f64::MIN];
+    for j in 0..m.n {
+        for (a, (c, s)) in [(m.x[j], m.sx[j]), (m.y[j], m.sy[j]), (m.z[j], m.sz[j])].into_iter().enumerate() {
+            k[2 * a] = k[2 * a].min(c - s as f64 / 2.0);
+            k[2 * a + 1] = k[2 * a + 1].max(c + s as f64 / 2.0);
+        }
+    }
+    l.garis = kotak_garis(k);
+    l.atribut = ringkas_atribut(&m);
+    l.bm = Some(std::sync::Arc::new(m));
+    Ok(())
+}
+
 fn baca(jenis: Jenis, path: &std::path::Path, nama: &str, prog: &AtomicU32) -> Result<Lapisan, String> {
     let ukuran = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-    let mut l = Lapisan {
-        jenis,
-        nama: nama.into(),
-        ukuran,
-        garis: vec![],
-        sn: vec![],
-        per_nomor: vec![],
-        bad: 0,
-        bm: None,
-        atribut: vec![],
-        ms: 0,
-        tampil: true,
-        asal: None,
-    };
+    let mut l = kosong(jenis, nama, ukuran);
     match jenis {
         Jenis::Topo => {
             let buf = std::fs::read(path).map_err(|e| format!("{nama}: {e}"))?;
@@ -163,17 +188,7 @@ fn baca(jenis: Jenis, path: &std::path::Path, nama: &str, prog: &AtomicU32) -> R
         }
         Jenis::Bm => {
             let mut f = std::fs::File::open(path).map_err(|e| format!("{nama}: {e}"))?;
-            let m = mdl::baca_mdl(&mut f, nama, &mdl::OpsiMdl::default(), &mut |p, _, _| prog.store(p, Ordering::Relaxed))?;
-            let mut k = [f64::MAX, f64::MIN, f64::MAX, f64::MIN, f64::MAX, f64::MIN];
-            for j in 0..m.n {
-                for (a, (c, s)) in [(m.x[j], m.sx[j]), (m.y[j], m.sy[j]), (m.z[j], m.sz[j])].into_iter().enumerate() {
-                    k[2 * a] = k[2 * a].min(c - s as f64 / 2.0);
-                    k[2 * a + 1] = k[2 * a + 1].max(c + s as f64 / 2.0);
-                }
-            }
-            l.garis = kotak_garis(k);
-            l.atribut = ringkas_atribut(&m);
-            l.bm = Some(m);
+            isi_bm(&mut l, &mut f, nama, prog)?;
         }
     }
     prog.store(100, Ordering::Relaxed);
@@ -200,12 +215,16 @@ pub fn warna(l: &Lapisan, i: usize) -> [f32; 3] {
 }
 
 /// Vertex garis berwarna pos(3) col(3), pasangan per segmen, relatif terhadap titik pusat dunia `o`.
-pub fn vertex_garis(lap: &[Lapisan], o: [f64; 3]) -> Vec<f32> {
+/// `tergali(titik)`: ruas topografi di atas galian tidak digambar (kontur lama tidak melayang di atas pit)
+pub fn vertex_garis(lap: &[Lapisan], o: [f64; 3], w: &ps_core::topowarna::TopoWarna, tergali: &dyn Fn([f64; 3]) -> bool) -> Vec<f32> {
     let mut v = Vec::new();
-    for l in lap.iter().filter(|l| l.tampil) {
+    for l in lap.iter().filter(|l| l.tampil && (l.jenis != Jenis::Topo || w.kontur)) {
         for (i, g) in l.garis.iter().enumerate() {
-            let c = warna(l, i);
+            let c = if l.jenis == Jenis::Topo { ps_core::hex(w.kc) } else { warna(l, i) };
             for w in g.windows(2) {
+                if l.jenis == Jenis::Topo && tergali([0, 1, 2].map(|k| (w[0][k] + w[1][k]) / 2.0)) {
+                    continue;
+                }
                 for p in w {
                     v.extend_from_slice(&[(p[0] - o[0]) as f32, (p[1] - o[1]) as f32, (p[2] - o[2]) as f32]);
                     v.extend_from_slice(&c);
@@ -214,6 +233,19 @@ pub fn vertex_garis(lap: &[Lapisan], o: [f64; 3]) -> Vec<f32> {
         }
     }
     v
+}
+
+/// buang segitiga topografi dari mesh (lapisan Topografi dimatikan)
+pub fn buang_topo(m: &mut ps_core::Mesh) {
+    let simpan: Vec<bool> = m.tri_blok.iter().map(|&b| b != ps_core::TOPO).collect();
+    for v in [&mut m.pos, &mut m.nrm, &mut m.col] {
+        let mut i = 0;
+        v.retain(|_| {
+            i += 1;
+            simpan[(i - 1) / 3]
+        });
+    }
+    m.tri_blok.retain(|&b| b != ps_core::TOPO);
 }
 
 /// Ringkasan atribut block model: (nama, teks)
@@ -257,4 +289,37 @@ pub fn ukuran_blok(m: &mdl::ModelBlok) -> String {
     let rt = m.kepala.root;
     let s = |l: u8, a: usize| rt[a] * 2f64.powi(-(l as i32));
     v.iter().take(3).map(|&(l, _)| format!("{}×{}×{}", s(l, 0), s(l, 1), s(l, 2))).collect::<Vec<_>>().join(", ") + &format!(" m ({} ukuran)", v.len())
+}
+
+#[cfg(test)]
+mod uji_topo {
+    use super::*;
+
+    fn lap() -> Lapisan {
+        let mut l = kosong(Jenis::Topo, "t", 0);
+        l.garis = vec![vec![[0.0, 0.0, 10.0], [2.0, 0.0, 10.0], [4.0, 0.0, 10.0]]];
+        l
+    }
+
+    #[test]
+    fn kontur_di_atas_galian_dibuang() {
+        let w = ps_core::topowarna::TopoWarna::default();
+        let n = |f: &dyn Fn([f64; 3]) -> bool| vertex_garis(&[lap()], [0.0; 3], &w, f).len() / 12;
+        assert_eq!(n(&|_| false), 2);
+        assert_eq!(n(&|p| p[0] < 2.0), 1);
+    }
+
+    #[test]
+    fn permukaan_topo_disembunyikan() {
+        let mut m = ps_core::Mesh::default();
+        for b in [ps_core::TOPO, 3] {
+            m.pos.extend([[b as f32; 3]; 3]);
+            m.nrm.extend([[0.0; 3]; 3]);
+            m.col.extend([[0.0; 3]; 3]);
+            m.tri_blok.push(b);
+        }
+        buang_topo(&mut m);
+        assert_eq!((m.pos.len(), m.nrm.len(), m.col.len(), m.tri_blok), (3, 3, 3, vec![3]));
+        assert_eq!(m.pos[0], [3.0; 3]);
+    }
 }

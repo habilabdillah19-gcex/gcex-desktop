@@ -58,6 +58,17 @@ pub fn t(s: &'static str) -> &'static str {
     }
 }
 
+/// Seperti `t` untuk teks yang bukan 'static (naskah demo): None = tanpa terjemahan / bahasa Indonesia.
+pub fn t_opsi(s: &str) -> Option<&'static str> {
+    let b = bahasa();
+    (b > 0).then(|| kamus().get(s).map(|v| v[b - 1])).flatten().filter(|v| !v.is_empty())
+}
+
+#[cfg(test)]
+pub fn ada(s: &str) -> bool {
+    kamus().get(s).is_some_and(|v| v.iter().all(|x| !x.is_empty()))
+}
+
 /// Isi `{}` berurutan dengan argumen (pasangan `tr!`).
 pub fn isi(tmpl: &str, args: &[String]) -> String {
     let mut o = String::with_capacity(tmpl.len() + 16);
@@ -85,6 +96,47 @@ pub(crate) use tr;
 #[cfg(test)]
 mod uji {
     use super::*;
+
+    /// setiap teks literal di `t("…")` dan `tr!("…")` harus ada di kamus (kecuali tanpa huruf, atau contoh di berkas ini)
+    #[test]
+    fn semua_teks_ada_di_kamus() {
+        let k = kamus();
+        let mut hilang = Vec::new();
+        for f in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src")).unwrap() {
+            let f = f.unwrap().path();
+            let nama = f.file_name().unwrap().to_string_lossy().to_string();
+            if !nama.ends_with(".rs") || nama == "i18n.rs" {
+                continue;
+            }
+            let s = std::fs::read_to_string(&f).unwrap();
+            for awal in ["t(", "tr!("] {
+                for (i, _) in s.match_indices(awal) {
+                    if s[..i].ends_with(|c: char| c.is_alphanumeric() || c == '_') {
+                        continue;
+                    }
+                    let Some(r) = s[i + awal.len()..].trim_start().strip_prefix('"') else { continue };
+                    let mut teks = String::new();
+                    let mut c = r.chars();
+                    while let Some(q) = c.next() {
+                        match q {
+                            '"' => break,
+                            '\\' => match c.next() {
+                                Some('n') => teks.push('\n'),
+                                Some(x) => teks.push(x),
+                                None => break,
+                            },
+                            _ => teks.push(q),
+                        }
+                    }
+                    if teks.chars().filter(|c| c.is_alphabetic()).count() > 2 && !k.contains_key(teks.as_str()) {
+                        hilang.push(format!("{nama}: {teks}"));
+                    }
+                }
+            }
+        }
+        assert!(hilang.is_empty(), "belum ada di kamus.tsv:\n{}", hilang.join("\n"));
+    }
+
     #[test]
     fn kamus_lengkap_dan_templat() {
         let k = kamus();

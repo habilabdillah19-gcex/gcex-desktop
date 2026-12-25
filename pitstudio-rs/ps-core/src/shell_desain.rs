@@ -5,7 +5,6 @@
 //! Komponen mesin (runDeepen + sump, runResize + zona, kisi shell) diuji paritas masing-masing; perekat ini mengikuti JS baris demi baris.
 
 use crate::clipper::{ClipType, Paths};
-use crate::desain::batas::old_s;
 use crate::desain::bangkit::Mesin;
 use crate::desain::edit::{HasilEdit, ed_floor};
 use crate::desain::klip::{self, c_area};
@@ -107,7 +106,7 @@ pub fn desain_push(
     // 1. pendalaman
     let kb = cells.iter().map(|&c| c / a).min().unwrap_or(usize::MAX);
     let zs = g.zb + kb as f64 * h;
-    let s0 = old_s(&l);
+    let s0 = m.old_s(&l);
     if let Some((fz, fl)) = ed_floor(&s0) {
         if zs < fz - h / 2.0 {
             let hb0 = m.prm_at(fz - 0.01).h;
@@ -239,4 +238,81 @@ pub fn desain_push(
     };
     let ev = psh_eval(v, g, p, mk, &|e, n| pf.surf_zf(e, n));
     Ok(HasilShellDesain { pf, pesan: msg, eval: ev, deep, push })
+}
+
+// ------------------------------------------------------------ kaji ulang pit final (a99c, a100)
+
+/// `pshSudutRL(z)`: sudut keseluruhan antar-jalan dari geoteknik desain (aturan per RL & per bench ikut dihitung)
+pub fn sudut_geo(k: &Konteks) -> impl Fn(f64) -> f64 + use<> {
+    // satu nilai per potong RL: aturan hanya berganti di batas z0 / z1
+    let op = Opsi::default();
+    let m = Mesin::new(k, &op);
+    let nilai = |z: f64| {
+        let p = m.prm_at(z);
+        crate::pitshell::sudut_rl(p.h, p.a, p.b, p.n)
+    };
+    let mut bt: Vec<f64> = k.ovr.iter().flat_map(|o| [o.z0 - 1e-6, o.z1 - 1e-6]).filter(|z| z.is_finite()).collect();
+    bt.sort_by(f64::total_cmp);
+    bt.dedup();
+    let mut v = vec![nilai(bt.first().map_or(0.0, |z| z - 1.0))];
+    v.extend(bt.iter().map(|&z| nilai(z)));
+    move |z| v[bt.partition_point(|&b| b <= z)]
+}
+
+/// tombol *Gambar poligon area* (`pshpg`): cincin baru digabung ke wilayah yang sudah ada
+pub fn wilayah_tambah(kl: &klip::Kl, wil: &[Vec<[f64; 2]>], ring: &[[f64; 2]]) -> Vec<Vec<[f64; 2]>> {
+    let p = klip::c_clean(&kl.simplify(&vec![kl.to_c(ring)]), 0.0);
+    let p = if wil.is_empty() { p } else { kl.c_union(&wil.iter().map(|r| kl.to_c(r)).collect(), &p) };
+    p.iter().map(|r| kl.ring_of(r)).collect()
+}
+
+/// `g.pitD`: permukaan pit final per kolom (min topografi / desain; NaN = di luar data)
+pub fn kolom_final(g: &Kisi, pit_z: &dyn Fn(f64, f64) -> f64) -> Vec<f64> {
+    (0..g.nx * g.ny)
+        .map(|c| {
+            let t = g.topo[c];
+            let s = pit_z(g.x0 + ((c % g.nx) as f64 + 0.5) * g.b, g.y0 + ((c / g.nx) as f64 + 0.5) * g.b);
+            if t > -1e29 && !s.is_nan() { t.min(s) } else { f64::NAN }
+        })
+        .collect()
+}
+
+/// `pshDalamFinal`: sel calon di dalam sisa pit final (di bawah as-built, di atas permukaan desain)
+pub fn dalam_final(g: &Kisi, v: &Voxel, pit_d: &[f64]) -> Vec<bool> {
+    let a = g.nx * g.ny;
+    (0..a * g.nz).map(|q| v.st[q] == 1 && g.zb + ((q / a) as f64 + 0.5) * g.b > pit_d[q % a]).collect()
+}
+
+/// `pshBanding`: sisa pit final, shell terpilih, yang dipangkas (final − shell), yang ditambah (shell − final)
+pub fn banding(g: &Kisi, v: &Voxel, p: &Isian, mk: Option<&[f64]>, dalam: &[bool], cells: &[usize]) -> [(usize, NilaiA); 4] {
+    let mut s = vec![false; dalam.len()];
+    cells.iter().for_each(|&c| s[c] = true);
+    let hit = |f: &dyn Fn(usize) -> bool| {
+        let l: Vec<usize> = (0..s.len()).filter(|&q| f(q)).collect();
+        (l.len(), crate::pitshell::nilai_a(v, g, p, mk, &l))
+    };
+    [hit(&|q| dalam[q]), hit(&|q| s[q]), hit(&|q| dalam[q] && !s[q]), hit(&|q| s[q] && !dalam[q])]
+}
+
+/// `pshRek`: sebab tidak ada shell terbaik
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum SebabKosong {
+    TanpaLantai,
+    SemuaRugi,
+    /// SR terkecil dan SR maksimum yang disarankan (dibulatkan ke atas 0,1)
+    LewatSr(f64, f64),
+}
+
+pub fn sebab_kosong(r: &crate::pitshell::HasilRun) -> Option<SebabKosong> {
+    if r.best >= 0 {
+        return None;
+    }
+    if r.kand.is_empty() {
+        return Some(SebabKosong::TanpaLantai);
+    }
+    if r.kand.iter().all(|k| !(k.ore > 0.0) || k.val <= 0.0) {
+        return Some(SebabKosong::SemuaRugi);
+    }
+    let m = r.kand.iter().filter(|k| k.ore > 0.0).fold(f64::INFINITY, |m, k| m.min(k.sr));
+    Some(SebabKosong::LewatSr(m, (m * 10.0).ceil() / 10.0))
 }

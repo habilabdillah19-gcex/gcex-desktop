@@ -12,6 +12,60 @@ fn f(v: f64, d: usize) -> String {
     if v.is_finite() { format!("{v:.d$}") } else { String::new() }
 }
 
+/// Bagian "SISA CADANGAN" per bench dan "BLOK TERJADWAL" laporan HTML (a54 `plCsv`), teksnya sama per byte.
+pub fn csv_blok(h: &HasilJadwal, inp: &InputJadwal, nama_fleet: &[String]) -> String {
+    use crate::js::to_fixed;
+    use crate::sayatan::uk_fmt;
+    use std::collections::BTreeMap;
+    let b = &inp.blok;
+    let mut l = vec![q("SISA CADANGAN (belum terjadwal)"), ["Bench RL", "Blok", "BCM", "Ore t", "Kadar g/t", "Waste BCM", "SR"].map(q).join(",")];
+    // per bench: jumlah blok, BCM, ore, logam, waste
+    let mut per: BTreeMap<i32, (usize, [f64; 4])> = BTreeMap::new();
+    for &i in &h.sisa {
+        let a = per.entry(b[i].k).or_default();
+        a.0 += 1;
+        for (s, v) in a.1.iter_mut().zip([b[i].vol, b[i].ore, b[i].met, b[i].wv.unwrap_or(b[i].vol)]) {
+            *s += v;
+        }
+    }
+    for (&k, &(n, [vol, ore, met, wv])) in per.iter().rev() {
+        let rl = |k: i32| uk_fmt(k as f64 * inp.bh, 1);
+        let r = |v: f64| if ore > 0.0 { to_fixed(v / ore, 3) } else { String::new() };
+        l.push(format!("{},{n},{},{},{},{},{}", q(&format!("{}–{}", rl(k), rl(k + 1))), to_fixed(vol, 1), to_fixed(ore, 1), r(met), to_fixed(wv, 1), r(wv)));
+    }
+    l.push(String::new());
+    l.push(q("BLOK TERJADWAL"));
+    l.push(["Blok", "Periode", "Label", "Fleet", "Bagian %", "BCM", "Ore t", "Kadar g/t", "Waste BCM"].map(q).join(","));
+    // urut pertama kali digali; tiap potongan satu baris
+    let mut bagian: indexmap::IndexMap<usize, Vec<(usize, f64, usize)>> = Default::default();
+    for (n, p) in h.periode.iter().enumerate() {
+        for (&(i, f), &fi) in p.frac.iter().zip(&p.frac_fleet) {
+            bagian.entry(i).or_default().push((n, f, fi));
+        }
+    }
+    let des = if inp.bh % 1.0 != 0.0 { 1 } else { 0 };
+    for (i, pp) in bagian {
+        let o = &b[i];
+        let nm = format!("B{}-S{}-{:02}", uk_fmt((o.k + 1) as f64 * inp.bh, des).replace('.', ""), o.s, o.b);
+        for (n, f, fi) in pp {
+            let p = &h.periode[n];
+            let g = if o.ore > 0.0 { to_fixed(o.g.unwrap_or(0.0), 3) } else { String::new() };
+            l.push(format!(
+                "{},{},{},{},{},{},{},{g},{}",
+                q(&nm),
+                p.p + 1,
+                q(&p.lab),
+                q(nama_fleet.get(fi).map_or("", |s| s)),
+                to_fixed(f * 100.0, 0),
+                to_fixed(o.vol * f, 1),
+                to_fixed(o.ore * f, 1),
+                to_fixed(o.wv.unwrap_or(o.vol) * f, 1)
+            ));
+        }
+    }
+    l.join("\r\n")
+}
+
 /// Susun CSV lengkap hasil rencana. `nama` = judul rencana (fase / proyek).
 pub fn csv_rencana(nama: &str, h: &HasilJadwal, inp: &InputJadwal, fleet: &[Fleet]) -> String {
     let mut o = String::new();

@@ -1,5 +1,5 @@
 //! Mode Batas topo (`BASE.mode = "topo"`, tahap 8e-2): proyeksi batas mengikuti topografi (a9 `makeProj` / `topoStart`).
-//! Cabang `window.__BOXY` (rencana pushback a12) belum diport; `BASE.src3` (hanya dari digitasi di sesi, tidak tersimpan di
+//! `BASE.src3` (hanya dari digitasi di sesi, tidak tersimpan di
 //! .pit.json) tidak dipakai — batas di-drape dari `BASE.src`.
 use super::Poli;
 use super::bangkit::Mesin;
@@ -19,6 +19,8 @@ pub(crate) struct Proyeksi {
     ring: Vec<P3>,
     bp: Paths,
     cache: RefCell<HashMap<i64, Poli>>,
+    /// `__BOXY`: RL acuan tunggal (titik batas tertinggi)
+    acuan: Option<f64>,
 }
 
 /// `topoStart()`
@@ -47,7 +49,7 @@ impl Mesin<'_> {
             })
             .collect();
         let bp = c_clean(&clipper::simplify_polygons(&vec![self.kl.to_c(src3)], PolyFillType::NonZero).unwrap_or_default(), 0.0);
-        Proyeksi { ring, bp, cache: RefCell::new(HashMap::new()) }
+        Proyeksi { ring, bp, cache: RefCell::new(HashMap::new()), acuan: self.k.kotak.then_some(zmx) }
     }
     /// `proj(z)`
     pub(crate) fn proj_at(&self, pr: &Proyeksi, z: f64) -> Poli {
@@ -56,6 +58,17 @@ impl Mesin<'_> {
             return v.clone();
         }
         let p = self.prm_at(z);
+        if let Some(zmx) = pr.acuan {
+            // runcing: semua dinding diproyeksikan dari satu RL acuan → garis bench lurus dan sejajar
+            let dd = proj_dist(zmx - z, &p);
+            let k0 = self.kl.cor.get();
+            self.kl.cor.set(klip::Sudut::Miter);
+            let s = if dd > 0.05 { self.kl.c_off(&pr.bp, -dd) } else { pr.bp.clone() };
+            self.kl.cor.set(k0);
+            let s = Rc::new(c_clean(&s, 2.0));
+            pr.cache.borrow_mut().insert(k, s.clone());
+            return s;
+        }
         let st = 0.5;
         let rr: Vec<f64> = pr.ring.iter().map(|q| proj_dist(q[2] - z, &p)).collect();
         let mut grp: IndexMap<i64, Vec<Vec<P3>>> = IndexMap::new();
@@ -92,7 +105,7 @@ impl Mesin<'_> {
     /// `topoStart()`: RL teratas = kelipatan tinggi bench di bawah elevasi tertinggi batas (dibatasi RL atas isian)
     pub(crate) fn topo_start(&self) -> AwalTopo {
         let b = &self.k.base;
-        let src: Vec<P3> = b.src.iter().map(|p| [p[0], p[1], self.topo_z(p[0], p[1])]).collect();
+        let src: Vec<P3> = b.batas_topo().iter().map(|p| [p[0], p[1], self.topo_z(p[0], p[1])]).collect();
         let mut zmx = -1e9f64;
         for p in &src {
             if p[2].is_finite() {

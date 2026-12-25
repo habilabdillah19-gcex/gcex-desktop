@@ -6610,7 +6610,7 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - Bahasa Inggris lengkap: label tombol bilah alat, tab tampilan, pilih berkas, status "Ready.", lencana sumber data, "Loaded:", kolom "Metal", menu "Blocks: …", keterangan lapisan peta dan tabel kandidat pushback (Floor RL, infeasible) kini ikut diterjemahkan; angka memakai format bahasa aktif (Inggris 1,296,000 / 195.0) (uji `label_inggris_lengkap`: GAGAL sebelum perbaikan, LULUS sesudahnya).
 - Digitasi poligon: klik ganda menutup poligon walau titik sebelumnya diklik cepat (dulu tidak tertutup), tanpa ikut mereset zoom peta atau memindah garis penampang (uji `digitasi_klik_cepat_bukan_klik_ganda`).
 
-## 387. Pit Studio NATIVE portabel (prototipe 0.8.0) — tanpa instalasi
+## 387. Pit Studio NATIVE portabel (prototipe 0.9.0) — tanpa instalasi
 
 - Di halaman Release, unduh **`Pit-Studio-Native-Portabel-<versi>.zip`**, ekstrak ke folder yang boleh ditulisi (mis. `D:\PitStudio\`), lalu klik dua kali **`PitStudio.exe`**. Tidak perlu hak administrator, tidak ada instalasi.
 - Bila Windows SmartScreen muncul ("Windows protected your PC"): **More info → Run anyway** (exe belum bertanda tangan penerbit).
@@ -6625,3 +6625,24 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - Block model yang blok-bloknya sudah seukuran sub-blok minimum memberi hasil yang sama persis dengan versi sebelumnya.
 - **Saran:** cocokkan satu bulan (mis. Oktober) dengan laporan Surpac sebelum memakai angka baru untuk rekonsiliasi.
 - DB-Ex 0.46.15 dan Pit Studio 0.1.45 ikut naik versi karena backend bersama berubah; tidak ada perubahan fitur di keduanya.
+
+## 390. Pit Studio NATIVE 0.9.0 — seluruh modul termigrasi (24 Des 2026)
+
+- Unduh `Pit-Studio-Native-Portabel-0.9.0.zip` dari Release, ekstrak, klik dua kali `PitStudio.exe`. Folder versi lama boleh dibiarkan; project `.pit.json` lama tetap terbuka.
+- Coba lebih dulu **Bantuan → Demo terpandu** (23 bab, A–W, Indonesia / Inggris). Project yang sedang dibuka kembali setelah demo selesai.
+- **Status: masih uji coba.** Hitungan diuji sama dengan Pit Studio HTML 0.1.45, tetapi aplikasinya belum dicoba langsung di laptop Windows. Installer `Pit-Studio-Setup-*.exe` tetap aplikasi resmi.
+- **Beda dari HTML:** isian yang dikosongkan (mis. berm per bench atau batas RL zona) dibaca kosong saat project dibuka ulang; HTML membacanya 0. Volume pit dari project seperti itu bisa berbeda.
+
+## 391. Block Model 0.24.126 — ukuran blok CSV tanpa kolom ukuran (24 Des 2026)
+
+- **Perbaikan penting:** pada CSV block model yang tidak punya kolom ukuran blok dan berisi 100.000 baris atau lebih, ukuran blok bisa terbaca kelipatannya (mis. blok 10 m terbaca 40 m), sehingga volume dan tonase berlipat 3–10 kali. Kini ukuran ditentukan dari semua baris.
+- **Siapa yang terkena:** hanya CSV tanpa kolom ukuran. File `.mdl` dan CSV yang punya kolom ukuran tidak berubah.
+- **Yang perlu dilakukan:** buka proyek yang modelnya berasal dari CSV seperti itu dan lihat **Ukuran blok** di panel Block Model. Bila tidak sesuai, import ulang CSV-nya, lalu hitung ulang laporan volume dan tonase yang pernah dibuat.
+- Bila model dibaca ulang dari file sumber di folder proyek, ukurannya dikoreksi sendiri dan panel Block Model menampilkan pemberitahuan.
+
+## 392. Drillhole 0.24.133, Block Model 0.24.127, Pit Studio 0.1.46, Pit Shell Optimization 0.1.12 — ukuran blok CSV & syarat penggunaan (24 Des 2026)
+
+- **GC-Ex Drillhole:** perbaikan ukuran blok yang sama dengan bagian 391. Block model CSV tanpa kolom ukuran dengan 100.000 baris atau lebih bisa terbaca dengan ukuran kelipatannya. Periksa **Ukuran blok**; bila tidak sesuai, import ulang CSV-nya dan hitung ulang laporan yang pernah dibuat.
+- **Syarat penggunaan:** saat pertama dibuka sesudah pembaruan, Block Model, Drillhole, Pit Studio dan Pit Shell Optimization meminta persetujuan sekali lagi karena teks syaratnya sudah diperbarui. Klik **Baca selengkapnya** untuk teks lengkap, lalu **Setuju**. Project dan lisensi tidak terpengaruh.
+- **DB-Ex 0.46.16 dan Ore Works 0.40.3** ikut naik versi karena berkas jendela bersama (`electron/`) berubah. Teks syaratnya tetap, jadi tidak ada pertanyaan ulang dan tidak ada perubahan fitur.
+- **Pit Shell Optimization NATIVE 0.1.6:** meminta persetujuan atas teks syarat yang sama dengan versi installer; persetujuan di salah satunya berlaku untuk keduanya.

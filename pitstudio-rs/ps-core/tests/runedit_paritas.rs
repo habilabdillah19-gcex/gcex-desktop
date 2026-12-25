@@ -9,8 +9,20 @@ fn p3s(v: &Value) -> Vec<[f64; 3]> {
 
 #[test]
 fn bentuk_ulang_sama_dengan_html() {
+    cocokkan("edit/runedit_k.json");
+}
+
+/// Jalan lama mulai di bawah string terpilih (edRoadBelow; HTML 0.1.45, `ekspor_runedit.js … bawah`)
+#[test]
+fn jalan_di_bawah_string_sama_dengan_html() {
+    let d = umum::json("edit/runedit_b.json");
+    assert!(d.as_array().unwrap().iter().any(|c| !c["low"].is_null()), "kunci tidak memicu edRoadBelow");
+    cocokkan("edit/runedit_b.json");
+}
+
+fn cocokkan(kunci: &str) {
     let pj0 = umum::json("proyek/k.pit.json");
-    let d = umum::json("edit/runedit_k.json");
+    let d = umum::json(kunci);
     let mut e = Vec::new();
     for c in d.as_array().unwrap() {
         let nm = c["nm"].as_str().unwrap();

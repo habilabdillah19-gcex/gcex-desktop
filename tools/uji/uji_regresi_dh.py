@@ -119,6 +119,22 @@ def kasus_blok_induk(pg):
 
 tulis_data()
 srv, P = server(HTML)
+def kasus_ukuran_csv(pg):
+    """Bug (24 Des 2026): ukuran blok CSV tanpa kolom ukuran ditebak dari cuplikan tiap n/50.000 baris. Pada kisi 100 x 100 x 20
+    cuplikannya seirama dengan urutan baris: blok 10 m terbaca 40 m di X, sehingga volume dan tonase 4 kali."""
+    r = pg.evaluate("""async ()=>{var L=['XC,YC,ZC,AU'],x0=Math.round(offX)+5,y0=Math.round(offY)+5;
+      for(var i=0;i<200000;i++)L.push((x0+10*(i%100))+','+(y0+10*(Math.floor(i/100)%100))+','+(205+10*Math.floor(i/10000))+',1');
+      var f=new File([L.join('\\n')],'kisi_uji.csv',{type:'text/csv'});bxDlg();await bxDlgFile(f);
+      ['bxsx','bxsy','bxsz'].forEach(function(q){var e=document.getElementById(q);e.value='-1';e.dispatchEvent(new Event('change'));});await bxDlgGo();
+      var v=function(m){var s=0;for(var i=0;i<m.n;i++)s+=m.sx[i]*m.sy[i]*m.sz[i];return {n:m.n,vol:s,uk:[m.sx[0],m.sy[0],m.sz[0]],warn:m.warn||''};},A=v(BX.m);
+      var src=JSON.parse(JSON.stringify(BX.m.src));src.cfg.sxv=40;src.cfg.syv=src.cfg.szv=10;var ff=FP.findFile;FP.findFile=async function(){return {f:f,path:'sumber/kisi_uji.csv'};};
+      try{var B=v((await FP.loadSrc(src,{},function(){})).m),C=v((await FP.loadSrc(BX.m.src,{},function(){})).m);}finally{FP.findFile=ff;}return {A:A,B:B,C:C};}""")
+    benar = lambda m: m['n'] == 200000 and m['uk'] == [10, 10, 10] and abs(m['vol'] - 2e8) < 1
+    cek('7a CSV %d blok tanpa kolom ukuran: ukuran %s (harus 10 x 10 x 10), volume %.0f m3' % (r['A']['n'], r['A']['uk'], r['A']['vol']), benar(r['A']))
+    cek('7b folder proyek lama (ukuran tersimpan 40 m): terkoreksi %s dan diberitahukan; tanpa pemberitahuan bila sudah benar' % r['B']['uk'],
+        benar(r['B']) and 'dikoreksi' in r['B']['warn'] and 'dikoreksi' not in r['C']['warn'], '' if benar(r['B']) else r['B'])
+
+
 with sync_playwright() as pw:
     ctx, pg, err = konteks(pw); ctx2 = None
     try:
@@ -179,6 +195,8 @@ with sync_playwright() as pw:
             ok5, hasil5)
         # 6. blok induk octree dipecah ke sub-blok minimum di Reporting BM (bug 15 Des 2026)
         kasus_blok_induk(pg)
+        # 7. ukuran blok CSV tanpa kolom ukuran (bug 24 Des 2026)
+        kasus_ukuran_csv(pg)
     except Exception as ex_:
         cek('galat tak terduga: %s' % str(ex_)[:300], False)
     finally:

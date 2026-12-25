@@ -98,6 +98,7 @@ fn uji(berkas: &str) {
     let mut gagal = Vec::new();
     for (nm, prop, px) in [("pusat_tin", false, true), ("pusat_raster", false, false), ("prop_tin", true, true)] {
         let aturan = Aturan {
+            rinci: Default::default(),
             attr: gt["attr"].as_str().unwrap().into(),
             sg: gt["sg"].as_str().filter(|s| !s.is_empty()).map(Into::into),
             sgc: gt["sgc"].as_f64().unwrap(),

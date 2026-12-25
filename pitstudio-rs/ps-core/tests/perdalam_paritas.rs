@@ -17,7 +17,16 @@ fn sama(a: f64, b: &Value) -> bool {
 
 #[test]
 fn perdalam_sama_dengan_html() {
-    let k = umum::json("edit/perdalam_k.json");
+    banding("edit/perdalam_k.json", false);
+}
+/// a52: kedalaman bukan kelipatan tinggi bench (12, 4, 18 m pada bench 5 m) → tinggi bench dibagi rata sampai tepat RL target
+#[test]
+fn perdalam_bukan_kelipatan() {
+    banding("edit/perdalam_h2.json", true);
+}
+
+fn banding(kunci: &str, h2: bool) {
+    let k = umum::json(kunci);
     let mut pj = umum::json("proyek/k.pit.json");
     let mut beda: Vec<String> = Vec::new();
     for sk in k.as_array().unwrap() {
@@ -58,6 +67,9 @@ fn perdalam_sama_dengan_html() {
         match edit::perdalam(&pj, &l, zt) {
             Err(g) => beda.push(format!("{nm}: galat {g}")),
             Ok(h) => {
+                if h.h2.is_some() != h2 || (h2 && (h.zmin - zt).abs() > 1e-6) {
+                    beda.push(format!("{nm}: tinggi bench {:?}, lantai {} target {zt}", h.h2, h.zmin));
+                }
                 let o = &sk["out"];
                 let os = o["S"].as_array().unwrap();
                 println!("{nm}: S {} vs {} · n {} vs {} · zmin {} vs {} · up {} delta {}", h.s.len(), os.len(), h.n, o["n"], h.zmin, o["zmin"], h.up, h.delta);

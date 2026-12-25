@@ -7,3 +7,9 @@ opt-level = 3
 lto = "thin"
 codegen-units = 4
 strip = true
+
+# Uji: sama dengan release tetapi tanpa LTO — ±50 biner uji tidak menautkan ulang ps-core masing-masing (alat/uji_paralel.sh)
+[profile.uji]
+inherits = "release"
+lto = "off"
+strip = false

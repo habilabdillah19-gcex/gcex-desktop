@@ -241,6 +241,102 @@ pub fn terapkan(r: &mut Hasil, g: &Poligon, rain: f64, c: f64) {
     }
 }
 
+/// `cpDel` (dengan penyatuan arc): titik tengah arc dibuang; titik sambungan dua arc dibuang dengan menyatukan keduanya.
+/// `false` = titik simpul tiga catchment atau poligon akan runtuh.
+pub fn hapus_titik(g: &mut Poligon, vi: usize) -> bool {
+    for a in g.a.iter_mut() {
+        let n = a.v.len();
+        let Some(k) = a.v.iter().position(|&v| v == vi).filter(|&k| k > 0 && k + 1 < n) else { continue };
+        if n <= if a.v[0] == a.v[n - 1] { 4 } else { 2 } {
+            return false;
+        }
+        a.v.remove(k);
+        return true;
+    }
+    let mut e: Vec<(usize, bool)> = Vec::new();
+    for (i, a) in g.a.iter().enumerate() {
+        if a.v[0] == vi {
+            e.push((i, false));
+        }
+        if a.v[a.v.len() - 1] == vi {
+            e.push((i, true));
+        }
+    }
+    let &[(i, ujung_i), (j, ujung_j)] = &e[..] else { return false };
+    if i == j {
+        let a = &mut g.a[i];
+        if a.v.len() < 5 {
+            return false;
+        }
+        // cincin diputar satu langkah: titik itu menjadi titik tengah
+        a.v.remove(0);
+        a.v.push(a.v[0]);
+        return hapus_titik(g, vi);
+    }
+    let balik = |a: &mut Arc| {
+        a.v.reverse();
+        std::mem::swap(&mut a.l, &mut a.r);
+    };
+    if !ujung_i {
+        balik(&mut g.a[i]);
+    }
+    if ujung_j {
+        balik(&mut g.a[j]);
+    }
+    if g.a[i].l != g.a[j].l || g.a[i].r != g.a[j].r {
+        return false;
+    }
+    let b = g.a[j].v.split_off(1);
+    g.a[i].v.extend(b);
+    g.a.remove(j);
+    // titik sambungan kini titik tengah arc gabungan (HTML berhenti di sini: titiknya baru hilang pada hapus kedua)
+    hapus_titik(g, vi)
+}
+
+/// `cpIns`: titik baru pada ruas `k` arc `a` di posisi `t` (0,05–0,95)
+pub fn sisip_titik(g: &mut Poligon, a: usize, k: usize, t: f64) {
+    let t = t.clamp(0.05, 0.95);
+    let (p, q) = (g.v[g.a[a].v[k]], g.v[g.a[a].v[k + 1]]);
+    g.v.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+    let n = g.v.len() - 1;
+    g.a[a].v.insert(k + 1, n);
+}
+
+/// titik yang dipakai batas catchment (bukan batas luar–luar)
+pub fn titik_batas(g: &Poligon) -> Vec<usize> {
+    let mut u = vec![false; g.v.len()];
+    g.a.iter().filter(|a| a.l >= 0 || a.r >= 0).flat_map(|a| &a.v).for_each(|&v| u[v] = true);
+    (0..u.len()).filter(|&i| u[i]).collect()
+}
+
+/// label sel (−1 = luar) menurut poligon: warna 3D mengikuti poligon yang diedit (`cpRaster`)
+pub fn label_sel(r: &Hasil, g: &Poligon) -> Vec<i32> {
+    let mut lb = vec![-1; r.nx * r.ny];
+    for l in 0..r.c.len() as i32 {
+        let ring = cincin(g, l);
+        for j in 0..r.ny {
+            let y = r.y1 - (j as f64 + 0.5) * r.cell;
+            let mut x: Vec<f64> = Vec::new();
+            for q in &ring {
+                for k in 0..q.len() {
+                    let (a, b) = (g.v[q[k]], g.v[q[(k + 1) % q.len()]]);
+                    if (a[1] > y) != (b[1] > y) {
+                        x.push((b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]);
+                    }
+                }
+            }
+            x.sort_by(f64::total_cmp);
+            for w in x.chunks_exact(2) {
+                let i = |v: f64| ((v - r.x0) / r.cell - 0.5).ceil().clamp(0.0, r.nx as f64) as usize;
+                for c in i(w[0])..i(w[1]) {
+                    lb[j * r.nx + c] = l;
+                }
+            }
+        }
+    }
+    lb
+}
+
 /// `cpZ`: titik di tepi data tanpa elevasi mengambil sel terdekat di dalam.
 pub fn z_titik(r: &Hasil, fz: &dyn Fn(f64, f64) -> f64, p: [f64; 2]) -> f64 {
     let z = fz(p[0], p[1]);
@@ -338,4 +434,42 @@ pub fn str_surpac(r: &Hasil, g: &Poligon, fz: &dyn Fn(f64, f64) -> f64, nama: &s
     }
     l.push("0, 0.000, 0.000, 0.000, END".into());
     l.join("\r\n") + "\r\n"
+}
+
+/// titik di dalam cincin catchment `l` (`cpIn`, genap-ganjil)
+fn di_dalam(g: &Poligon, r: &[Vec<usize>], p: [f64; 2]) -> bool {
+    let mut c = false;
+    for ring in r {
+        let mut j = ring.len().wrapping_sub(1);
+        for k in 0..ring.len() {
+            let (a, b) = (g.v[ring[k]], g.v[ring[j]]);
+            if (a[1] > p[1]) != (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0] {
+                c = !c;
+            }
+            j = k;
+        }
+    }
+    c
+}
+/// letak label catchment `l` (`cpLabPos`): titik berat poligon bila di dalam, selain itu titik keluarannya
+pub fn titik_label(g: &Poligon, l: usize, xy: [f64; 3]) -> [f64; 2] {
+    let r = cincin(g, l as i32);
+    let (mut a, mut cx, mut cy) = (0.0, 0.0, 0.0);
+    for ring in &r {
+        let (mut s, mut x, mut y) = (0.0, 0.0, 0.0);
+        for k in 0..ring.len() {
+            let (p, q) = (g.v[ring[k]], g.v[ring[(k + 1) % ring.len()]]);
+            let f = p[0] * q[1] - q[0] * p[1];
+            s += f;
+            x += (p[0] + q[0]) * f;
+            y += (p[1] + q[1]) * f;
+        }
+        if f64::abs(s) >= 1e-9 {
+            a += s / 2.0;
+            cx += x / 6.0;
+            cy += y / 6.0;
+        }
+    }
+    let p = [cx / a, cy / a];
+    if a.abs() >= 1e-9 && di_dalam(g, &r, p) { p } else { [xy[0], xy[1]] }
 }

@@ -1,9 +1,12 @@
 //! a92 Pit Studio HTML 0.1.39 — garis tutup kontur pada pit impor / pit hasil Edit pit: `ktDeep`, `ktTopoLine`, `ktRuns`,
 //! `ktMouthSegs` (tali mulut jalan), `KTM` (tali mulut jalan yang sudah digeser runResize) dan `ktMake` (predikat: titik
-//! string `old` pada garis tutup tidak ikut triangulasi permukaan). String tidak diubah.
+//! string `old` pada garis tutup tidak ikut triangulasi permukaan), `ktRestore` (cincin dipulihkan saat impor) dan
+//! `ktFootRings` (tapak bench terbuka).
 
+use super::batas::OldS;
 use super::halus::densify;
-use super::klip::{hypot, js_round};
+use super::klip::{Kl, hypot, in_poly, js_round};
+use crate::ekspor_pit::{Lingkungan, xc_topo_path};
 use std::collections::{HashMap, HashSet};
 
 type P3 = [f64; 3];
@@ -343,4 +346,346 @@ pub fn kt_make(s: &[KtS], ada_topo: bool, tz: &dyn Fn(f64, f64) -> f64, ktm: &[K
         }
     }
     if any { Some(Kt { g }) } else { None }
+}
+
+// ---------- pemulihan garis tutup saat impor (`ktIdx`, `ktRestore`) & tapak bench terbuka (`ktFootRings`) ----------
+
+/// `ktIdx(s)`: rentang indeks titik [i, j] garis tutup (titik temu cincin dengan topo)
+fn kt_idx(s: &OldS, tz: &dyn Fn(f64, f64) -> f64) -> Vec<(usize, usize)> {
+    if !s.flat || !s.closed || s.pts.len() < 8 {
+        return Vec::new();
+    }
+    let p = &s.pts;
+    let n = p.len();
+    let e: Vec<f64> = p
+        .iter()
+        .map(|q| {
+            let z = tz(q[0], q[1]);
+            if z.is_finite() { q[2] - z } else { f64::NAN }
+        })
+        .collect();
+    let deep = e.iter().filter(|e| !(e.abs() < 0.3) && **e < -1.0).count();
+    if (deep as f64) < 0.15 * n as f64 {
+        return Vec::new();
+    }
+    let g = |k: usize| e[k].abs() < 0.3;
+    let sp = |m: usize| hypot(p[m][0] - p[m - 1][0], p[m][1] - p[m - 1][1]);
+    let mut o: Vec<(usize, usize)> = Vec::new();
+    let mut k = 0;
+    while k < n {
+        if !g(k) {
+            k += 1;
+            continue;
+        }
+        let mut a = k;
+        while a + 1 < n && g(a + 1) {
+            a += 1;
+        }
+        if a > k {
+            let mut l = 0.0;
+            for m in k + 1..=a {
+                l += sp(m);
+            }
+            if l >= 8.0 {
+                o.push((k, a));
+            }
+        }
+        k = a + 1;
+    }
+    let og = |k: usize| e[k] <= 0.25 && e[k] >= -2.0;
+    for i in 1..n {
+        if sp(i) < 6.0 || !og(i - 1) || !og(i) {
+            continue;
+        }
+        if !o.iter().any(|q| q.0 <= i - 1 && q.1 >= i) {
+            o.push((i - 1, i));
+        }
+    }
+    o.sort_by_key(|q| q.0);
+    o
+}
+
+/// `prep(s)`: cincin 2D + panjang kumulatif
+struct Cincin {
+    r: Vec<[f64; 2]>,
+    c: Vec<f64>,
+    l: f64,
+}
+impl Cincin {
+    fn dari(r: Vec<[f64; 2]>) -> Self {
+        let mut c = vec![0.0];
+        for i in 0..r.len() {
+            let (p, q) = (r[i], r[(i + 1) % r.len()]);
+            c.push(c[i] + hypot(q[0] - p[0], q[1] - p[1]));
+        }
+        Cincin { l: c[r.len()], r, c }
+    }
+    fn dari_pts(p: &[P3]) -> Self {
+        Self::dari(p[..p.len() - 1].iter().map(|q| [q[0], q[1]]).collect())
+    }
+    /// jarak dan panjang busur titik terdekat
+    fn proj(&self, p: P3) -> (f64, f64) {
+        let (mut bd, mut bt) = (1e18, 0.0);
+        let m = self.r.len();
+        for i in 0..m {
+            let (a, b) = (self.r[i], self.r[(i + 1) % m]);
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            let l2 = dx * dx + dy * dy;
+            let l2 = if l2 == 0.0 { 1e-9 } else { l2 };
+            let t = 0f64.max(1f64.min(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2));
+            let d = hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t);
+            if d < bd {
+                bd = d;
+                bt = self.c[i] + l2.sqrt() * t;
+            }
+        }
+        (bd, bt)
+    }
+    fn at(&self, t: f64) -> [f64; 2] {
+        let t = ((t % self.l) + self.l) % self.l;
+        let m = self.r.len();
+        let (mut lo, mut hi) = (0, m);
+        while hi - lo > 1 {
+            let mid = (lo + hi) >> 1;
+            if self.c[mid] <= t { lo = mid } else { hi = mid }
+        }
+        let (a, b) = (self.r[lo], self.r[(lo + 1) % m]);
+        let l = self.c[lo + 1] - self.c[lo];
+        let l = if l == 0.0 { 1e-9 } else { l };
+        let u = (t - self.c[lo]) / l;
+        [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]
+    }
+}
+
+/// `ktRestore(S)`: bagian cincin bench yang hilang di udara (ditutup kontur / tali lurus saat diekspor) digambar lagi sejajar
+/// cincin utuh tepat di bawahnya. Dijalankan setiap `oldS` di HTML. → jumlah garis tutup yang dipulihkan.
+pub(crate) fn kt_restore(kl: &Kl, s: &mut [OldS], tz: &dyn Fn(f64, f64) -> f64) -> usize {
+    let mut f: Vec<usize> = (0..s.len()).filter(|&i| s[i].flat && s[i].closed && s[i].pts.len() >= 8).collect();
+    f.sort_by(|&a, &b| s[a].z.partial_cmp(&s[b].z).unwrap().then(s[a].area.partial_cmp(&s[b].area).unwrap()));
+    let mut nfix = 0;
+    let mut done: Vec<usize> = Vec::new();
+    for si in f {
+        let ii = kt_idx(&s[si], tz);
+        if ii.is_empty() {
+            done.push(si);
+            continue;
+        }
+        let q = &s[si];
+        let refi = done.iter().rev().copied().find(|&k| {
+            let r = &s[k];
+            !(r.z > q.z + 0.05 || ((r.z - q.z).abs() < 0.05 && r.area >= q.area) || q.z - r.z > 30.0)
+                && kt_idx(r, tz).is_empty()
+                && Cincin::dari_pts(&r.pts).proj(q.pts[ii[0].0]).0 <= 40.0
+        });
+        done.push(si);
+        let Some(refi) = refi else { continue };
+        let rp = &s[refi].pts;
+        let rr = Cincin::dari_pts(rp);
+        let p = &q.pts;
+        let sd = |v: P3| {
+            let d = rr.proj(v).0;
+            if in_poly([v[0], v[1]], rp) { -d } else { d }
+        };
+        let mut np: Vec<P3> = Vec::new();
+        let (mut pos, mut fixed) = (0, 0);
+        for (i, j) in ii {
+            for k in pos..=i {
+                np.push(p[k]);
+            }
+            pos = j;
+            let (a, b) = (sd(p[i]), sd(p[j]));
+            let dm = (a + b) / 2.0;
+            let mut r2: Option<Cincin> = None;
+            if (a - b).abs() <= 6.0 {
+                let rc = vec![kl.to_c(&rp[..rp.len() - 1])];
+                let o = if dm.abs() < 0.05 { rc } else { kl.c_off(&rc, dm) };
+                let mut bd = 1e18;
+                for r in o.iter().map(|r| kl.ring_of(r)).filter(|r| r.len() >= 3) {
+                    let q = Cincin::dari(r);
+                    let e = q.proj(p[i]).0 + q.proj(p[j]).0;
+                    if e < bd {
+                        bd = e;
+                        r2 = Some(q);
+                    }
+                }
+                if bd > 12.0 {
+                    r2 = None;
+                }
+            }
+            let (mut seg, mut air): (Vec<P3>, usize) = (Vec::new(), 0);
+            if let Some(r2) = &r2 {
+                let (ta, tb) = (r2.proj(p[i]).1, r2.proj(p[j]).1);
+                let fw = ((tb - ta) % r2.l + r2.l) % r2.l;
+                let mut lc = 0.0;
+                for m in i + 1..=j {
+                    lc += hypot(p[m][0] - p[m - 1][0], p[m][1] - p[m - 1][1]);
+                }
+                let build = |len: f64| {
+                    let n = 2f64.max((len.abs() / 2.0).ceil());
+                    let (a0, b0) = (r2.at(ta), r2.at(tb));
+                    let ea = [p[i][0] - a0[0], p[i][1] - a0[1]];
+                    let eb = [p[j][0] - b0[0], p[j][1] - b0[1]];
+                    let bl = 12f64.min(len.abs() / 2.0);
+                    let (mut seg, mut air) = (Vec::new(), 0usize);
+                    let mut m = 1.0;
+                    while m < n {
+                        let u = m / n;
+                        let c = r2.at(ta + len * u);
+                        let (la, lb) = (len.abs() * u, len.abs() * (1.0 - u));
+                        let wa = if la < bl { 1.0 - la / bl } else { 0.0 };
+                        let wb = if lb < bl { 1.0 - lb / bl } else { 0.0 };
+                        let x = [c[0] + ea[0] * wa + eb[0] * wb, c[1] + ea[1] * wa + eb[1] * wb, q.z];
+                        let z = tz(x[0], x[1]);
+                        if !z.is_finite() || x[2] > z + 0.05 {
+                            air += 1;
+                        }
+                        seg.push(x);
+                        m += 1.0;
+                    }
+                    let f = if seg.is_empty() { 0.0 } else { air as f64 / seg.len() as f64 };
+                    (seg, air, len, f)
+                };
+                let mut c: Vec<_> = [build(fw), build(fw - r2.l)].into_iter().filter(|c| c.2.abs() <= 3.0 * lc + 20.0).collect();
+                c.sort_by(|x, y| y.3.partial_cmp(&x.3).unwrap());
+                if let Some(c) = c.into_iter().next() {
+                    seg = c.0;
+                    air = c.1;
+                }
+            }
+            if seg.len() < 2 || (air as f64) < 0.7 * seg.len() as f64 || a.abs() > 80.0 || b.abs() > 80.0 {
+                for k in i + 1..j {
+                    np.push(p[k]);
+                }
+                continue;
+            }
+            np.extend(seg);
+            fixed += 1;
+        }
+        np.extend_from_slice(&p[pos..]);
+        if fixed > 0 && np.len() >= 8 {
+            let n = np.len();
+            np[n - 1] = np[0];
+            let mut a = 0.0;
+            for i in 0..n - 1 {
+                a += np[i][0] * np[i + 1][1] - np[i + 1][0] * np[i][1];
+            }
+            s[si].area = (a / 2.0).abs();
+            s[si].pts = np;
+            nfix += fixed;
+        }
+    }
+    nfix
+}
+
+/// `ktFootRings(S)`: potongan bench datar terbuka (≥ 8 m) pada RL yang sama dirangkai dan celahnya ditutup mengikuti kontur topo
+/// → poligon tapak tambahan. `s` = (RL, titik) string `old` datar.
+pub(crate) fn kt_foot_rings(s: &[(f64, &[P3])], tz: &dyn Fn(f64, f64) -> f64) -> Vec<Vec<[f64; 2]>> {
+    let mut g: Vec<(i64, Vec<Vec<[f64; 2]>>)> = Vec::new();
+    for &(z, p) in s {
+        if p.len() < 3 {
+            continue;
+        }
+        let (a, b) = (p[0], p[p.len() - 1]);
+        if hypot(a[0] - b[0], a[1] - b[1]) <= 0.5 {
+            continue;
+        }
+        let mut l = 0.0;
+        for i in 1..p.len() {
+            l += hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+        }
+        if l < 8.0 {
+            continue;
+        }
+        let k = js_round(z * 10.0) as i64;
+        let v = p.iter().map(|q| [q[0], q[1]]).collect();
+        match g.iter_mut().find(|e| e.0 == k) {
+            Some(e) => e.1.push(v),
+            None => g.push((k, vec![v])),
+        }
+    }
+    let lk = Lingkungan { topo_z: Some(tz), potong: true, tutup: true, kait: true };
+    let join = |a: [f64; 2], b: [f64; 2], z: f64| -> Vec<[f64; 2]> {
+        xc_topo_path([a[0], a[1], z], [b[0], b[1], z], z, &lk).unwrap_or_default().iter().map(|q| [q[0], q[1]]).collect()
+    };
+    let dd = |a: [f64; 2], b: [f64; 2]| hypot(a[0] - b[0], a[1] - b[1]);
+    let mut out = Vec::new();
+    for (k, p) in &g {
+        let z = *k as f64 / 10.0;
+        let mut used = vec![false; p.len()];
+        for i in 0..p.len() {
+            if used[i] {
+                continue;
+            }
+            used[i] = true;
+            let mut r = p[i].clone();
+            // potongan yang menempel di kepala rantai (< 1 m) disambung dulu
+            for _ in 0..p.len() {
+                let mut hit: Option<(usize, bool)> = None;
+                for (j, q) in p.iter().enumerate() {
+                    if used[j] {
+                        continue;
+                    }
+                    if dd(r[0], q[q.len() - 1]) < 1.0 {
+                        hit = Some((j, false));
+                        break;
+                    }
+                    if dd(r[0], q[0]) < 1.0 {
+                        hit = Some((j, true));
+                        break;
+                    }
+                }
+                let Some((j, rev)) = hit else { break };
+                used[j] = true;
+                let mut n = p[j].clone();
+                if rev {
+                    n.reverse();
+                }
+                n.pop();
+                n.extend(r);
+                r = n;
+            }
+            for _ in 0..p.len() + 1 {
+                let e = r[r.len() - 1];
+                let mut bj: Option<(usize, bool)> = None;
+                let mut bd = dd(e, r[0]);
+                for (j, q) in p.iter().enumerate() {
+                    if used[j] {
+                        continue;
+                    }
+                    let (d0, d1) = (dd(e, q[0]), dd(e, q[q.len() - 1]));
+                    if d0 < bd {
+                        bd = d0;
+                        bj = Some((j, false));
+                    }
+                    if d1 < bd {
+                        bd = d1;
+                        bj = Some((j, true));
+                    }
+                }
+                let Some((j, rev)) = bj else {
+                    let q = join(e, r[0], z);
+                    r.extend(q);
+                    break;
+                };
+                used[j] = true;
+                let mut n = p[j].clone();
+                if rev {
+                    n.reverse();
+                }
+                r.extend(join(e, n[0], z));
+                r.extend(n);
+            }
+            if r.len() >= 4 {
+                let mut a = 0.0;
+                for m in 0..r.len() {
+                    let (p, q) = (r[m], r[(m + 1) % r.len()]);
+                    a += p[0] * q[1] - q[0] * p[1];
+                }
+                if a.abs() / 2.0 > 20.0 {
+                    out.push(r);
+                }
+            }
+        }
+    }
+    out
 }

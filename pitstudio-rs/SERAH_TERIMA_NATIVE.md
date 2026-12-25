@@ -1,4 +1,4 @@
-# Serah terima — migrasi Pit Studio HTML → aplikasi native portabel (16 Des 2026)
+# Serah terima — migrasi Pit Studio HTML → aplikasi native portabel (24 Des 2026)
 
 Pemilik melanjutkan di sesi Claude lain (akun berbeda). Memori / riwayat sesi lama TIDAK ikut: yang tersisa hanya repo ini.
 Baca berurutan: `CLAUDE.md` (aturan repo) → berkas ini → `pitstudio-rs/MIGRASI.md` (peta tahap + bug HTML) → `pitstudio-rs/README.md`.
@@ -9,23 +9,22 @@ Lanjutkan migrasi Pit Studio HTML → aplikasi native portabel (Rust + egui 0.38
 habilabdillah19-gcex/gcex-desktop, branch claude/pitstudio-native-migrasi. Baca dulu CLAUDE.md, lalu
 pitstudio-rs/SERAH_TERIMA_NATIVE.md, pitstudio-rs/MIGRASI.md dan pitstudio-rs/README.md.
 Jawab dalam Bahasa Indonesia. Metode: port JS → Rust dengan semantik JS persis, setiap modul diuji paritas
-terhadap kunci jawaban dari HTML 0.1.39 (Playwright), lalu uji mutasi untuk membuktikan ujinya bisa gagal.
-Urutan tahap berikutnya: 9 (jalan) → 10 → 12 → 13 → 14 → 15 → 16 → 17, plus sisa tahap 8 (8e) dan a52.
-Jangan push ke main / jangan menerbitkan Release sampai seluruh modul termigrasi dan siap dipakai di laptop Windows;
+terhadap kunci jawaban dari HTML 0.1.45 (Playwright), lalu uji mutasi untuk membuktikan ujinya bisa gagal.
+Tabel tahap 1-17 sudah tuntas; kerjakan daftar "Pekerjaan berikutnya" di berkas ini dan ikuti setiap pembaruan HTML.
+Jangan push ke main tanpa permintaan pemilik;
 commit ke branch kerja ini boleh untuk menyimpan kemajuan.
 ```
 
 ## Keadaan
-- Branch `claude/pitstudio-native-migrasi` (di atas `main` 326688e). **Belum di-merge ke `main`**: CI hanya membangun `main`,
-  jadi branch ini tidak memicu build / Release. Aturan pemilik: merge + Release baru setelah SEMUA tahap selesai.
-- Aplikasi native **0.8.0** (`pitstudio-rs/ps-app/Cargo.toml`). Tahap 1–7 selesai; 8 sebagian; 11 selesai (kecuali jalan luar
-  a15 & staging). Rincian per tahap di `MIGRASI.md`.
+- Digabung ke `main` 24 Des 2026 (persetujuan pemilik); CI menerbitkan `Pit-Studio-Native-Portabel-<versi>.zip` di Release.
+- Aplikasi native **0.9.0** (`pitstudio-rs/ps-app/Cargo.toml`). Tahap 1–17 di `MIGRASI.md` tuntas terhadap HTML **0.1.45**, dengan
+  pengecualian yang ditulis di bagian 16 (tempel panel a44, label pembaca layar) dan bagian tahap masing-masing.
 - Perubahan di luar `pitstudio-rs/` (bagian dari migrasi, ikut commit ini): `.github/workflows/build-windows.yml` (langkah
   *Pit Studio native*: uji paritas + zip portabel), `tools/rilis/kemas_rilis.py` bagian 5 (`psrs_zip`), `.gitignore`
   (`dist-psrs/`), `README.md`, `docs/PANDUAN_INSTALL.md`. Ingat aturan `CLAUDE.md`: commit yang menyentuh workflow tidak
   bisa menjadi titik tag Release baru → saat merge ke `main` nanti susulkan commit lain.
-- Seluruh uji lulus: `cargo test --release --locked --offline --workspace` (16 berkas uji). `cargo clippy` hanya lint gaya
-  (negasi perbandingan sengaja dipakai untuk semantik NaN JS).
+- Uji: `alat/uji_paralel.sh [P] [regex]` (profil `uji`, ±15–20 menit penuh). Jangan mengubah sumber / kamus ps-app selama uji
+  berjalan: `semua_teks_ada_di_kamus` memindai sumber hidup.
 
 ## Membangun & menguji (kontainer Linux)
 ```
@@ -59,7 +58,13 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
   `jsmath_paritas`, 30 000+ sampel bit-sama); jangan memakai `libm` / `f64::sin` dkk. di ps-core.
 - Float32Array → `f32`; `Math.hypot` → `tin::js_hypot`; urutan sisipan objek/Map JS → `IndexMap`.
 
-## Pekerjaan berikutnya (urut)
+## Pekerjaan berikutnya (24 Des 2026)
+1. **Uji di Windows asli** (belum pernah): buka project, Buat pit, simpan, ekspor, Demo terpandu, render DX12.
+2. Label pembaca layar (`accesskit` eframe, khusus Windows) dan terjemahan teks yang dihasilkan mesin (peringatan).
+3. Setiap pembaruan `web-src-ps/` di `main` diport ke sini dan dicatat di `MIGRASI.md` (permintaan pemilik).
+4. Push berikutnya ke `main` hanya atas permintaan pemilik.
+
+## Riwayat pengerjaan per tahap (catatan lama; status terbaru di `MIGRASI.md`)
 1. **Sisa tahap 9 — jalan**: jalur otomatis (9a–9d) selesai dan teruji (`tests/jalan_paritas.rs`: 11 uji, kunci
    `data/jalan/*_k.json.gz`; `tests/pit_final_paritas.rs` `buat_pit_jalan_sama_dengan_html`). Sisa: a15 jalan luar
    (Dijkstra raster, potong/timbun, `xrFaces`, pembungkus cutPieces/showResult), a18 rekomendasi ramp di luar poligon
@@ -121,7 +126,7 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
    jalan) selesai: blok "jalan naik bertemu jalan final" (a9 ±670-685), `b.join`, joinRoads + `__SMX`. Catatan: okf/LIM/
    canJoin di legsFor hanya jalur `o.oldRamp` (Desain baru memakai downRamp) → tidak diport. Berikutnya: mode top/topo
    staging (genDown dengan adopsi saat turun, planToFinRoad — menunggu mode top/topo 8e, karena run_new native belum punya
-   mode itu sama sekali), a11 auto, a12 plan (`__BOXY`), a13, a14, a54/a55. Jalur yang belum diport
+   mode itu sama sekali), a34 (a11, a12, a13, a14, a53, a54, a55, jalur alat, fase ganda dan face position a31 selesai; lihat MIGRASI.md 10f sampai 14h, termasuk kunci blok, cabang rencana, Permukaan dan face position jadwal blok). Jalur yang belum diport
    mengembalikan `Err("belum diport: …")`, bukan hasil yang salah. Mutan setara yang lolos (data tak menyentuhnya): okp/cap
    untuk jalan final (out selalu kosong), `q.fin` di roadStubs (sg_0 tanpa jalan non-final), batas 60 m startSet,
    jarak sambung 2W→W (ujung jalan staging jauh di dalam badan jalan final), filter lubang crest joinRoads.
@@ -135,7 +140,7 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
    `kemas_rilis.py --cek`), Release memuat `Pit-Studio-Native-Portabel-<versi>.zip`.
 
 ## Keputusan yang menunggu pemilik
-Empat bug HTML ditemukan saat migrasi (tabel di `MIGRASI.md`): tiga terkait penghalusan `smLine` (cincin runtuh,
+Bug HTML ditemukan saat migrasi (tabel di `MIGRASI.md`): antara lain penghalusan `smLine` (cincin runtuh,
 daylight hilang dari ekspor) dan volume / garis potong basi setelah smVerify. Versi native mereplikasi perilaku HTML
 demi paritas kecuali volume & garis potong (dihitung dari permukaan akhir). Perbaikan di HTML perlu persetujuan
 pemilik + kasus regresi di `tools/uji/uji_regresi_ps.py` (GAGAL di versi lama, LULUS di versi baru).
@@ -166,3 +171,67 @@ pemilik + kasus regresi di `tools/uji/uji_regresi_ps.py` (GAGAL di versi lama, L
   `ekspor_jadwal_tambang.js` + `data/laporan_bm/sch.js`); mutasi: ramp / lead2 / lackG masing-masing dimatikan → GAGAL.
 - App: titik jalan diambil dari string `road` pit final aktif setiap jadwal dijalankan; konfigurasi demo mendapat
   `ramp:true, lead2:3` bila belum ada (setara `plCfgDef` 0.1.42); dua pilihan baru di Aturan penggalian.
+
+## Geoteknik per bench / RL (22 Des 2026)
+- Mesin a62 (`prm_at` / `p_b` / `off_s` di `desain/bangkit.rs`) kini punya paritas sendiri: `tests/geotek_paritas.rs`
+  (4 skenario: isi daftar, Catch / Tanpa, Muka ° + Berm m, Zona tanpa poligon) — string & volume identik dengan HTML 0.1.44;
+  kunci `data/geotek/` dibuat `ekspor_geotek.js`.
+- `ps-app/src/geotek_ui.rs`: Desain → ⛰ Geoteknik per bench / RL… (isi daftar = gbFill, tabel tipe berm / zona / muka / berm,
+  kolom Hasil). Mengubah `ovr` project langsung (kosong = kunci dihapus = NaN di mesin); diterapkan saat Buat pit.
+  Kait `PITSTUDIO_GEOTEK=1`. Lebar Standar / Catch = bawaan HTML (berm umum, maks(2×, 8 m)); isian lebar sendiri belum.
+
+## Demo terpandu bab J & L (22 Des 2026; padanan HTML 0.1.43 / 0.1.44)
+- `ps-app/src/demo_ui.rs`, menu Bantuan → Demo terpandu. Langkah = aksi nyata ke mesin jadwal (bukan rekaman), keterangan
+  Inggris bila bahasa aplikasi English (seperti a114), selain itu Indonesia. Kontrol |◀ ❚❚ ▶| ■, kait `PITSTUDIO_DEMO=J` / `L:5`.
+- Data: demo K + titik jalan angkut pit final (`data/jadwal_tambang/input.json`, ditanam). `jalankan_jadwal` tidak lagi
+  menimpa jalan masukan dengan daftar kosong bila pit final tidak punya jalan.
+- Bab J: blok tambang → aturan tambang (drop cut + lantai kerja 3 blok) → Jalankan → drop cut → putar + animasi alat → tabel.
+- Bab L: jadwal tanpa aturan vs dengan aturan; urutan pembukaan bench + jumlah bench yang dibuka dengan < 3 blok atas tergali
+  (demo K: 4 → 0). Uji `demo_ui::uji::bab_l_aturan_menghapus_sumur`.
+- Belum: bab lain (demo HTML punya ±25 bab), keterangan ES/SU.
+
+## Impor bentuk awal dari berkas (22 Des 2026)
+- Panel Bentuk awal & parameter → ⇧ Impor batas (.str / .dxf)… (padanan `#plf` HTML): string tertutup terbesar (luas) atau
+  terpanjang (× 0,001) dipilih; RL = isian RL, bila kosong rata-rata RL string dibulatkan. `ps_core::digit::pilih_batas`,
+  kait `PITSTUDIO_BATAS=berkas`. Paritas `tests/batas_paritas.rs` (kunci `data/batas/` dari HTML 0.1.44, berkas sintetis).
+
+## Multi-area tahap 1 (22 Des 2026)
+- `desain::Base.extra` (BASE.extra) + `Mesin::areas / area_p / area_z_of / start_set / gen_up_pend / run_multi`: area tambahan
+  dari dasar tanpa jalan; lantai per RL area digabung saat bench mencapai RL itu (benchStep `pend`).
+- Perbaikan bersama: `topo_above` memakai kotak batas src SEMUA area (a9:292) — dengan satu area hasilnya tidak berubah.
+  Ditemukan lewat varian kunci DEBUG=1 di `data/multi_area/ekspor_multi.js` (mentah / hanya satu tahap / tanpa satu tahap):
+  selisih hanya muncul bila nestFix aktif.
+- `run_multi` menolak dengan pesan jelas: mode selain Dasar pit, staging, jalan, urat tambahan (veinMerge), RL atas per area
+  (capBuild / areaRegions), lantai bertingkat — tahap berikutnya.
+- UI: Bentuk awal → ✚ Tambah area pit lain (gambar / impor berikutnya masuk extra), daftar area (RL lantai, RL atas, hapus).
+- Tahap 2 (RL atas per area): a14 `capBuild` → `desain/cap.rs` `CapG` (grid 2 m Float32, bilinear), `Mesin::topo_z` dijepit,
+  `Hasil.cap` dipakai `pit_final` untuk permukaan / volume; `rl_trim` hanya keterangan; rlCap tidak dipakai bila ≥ 2 area.
+  Paritas skenario atas_satu / atas_dua (CAPG t & k, keterangan, string, volume). `areaRegions` (__CAPOLD) tidak diport.
+- Tahap 3 (urat berikutnya, a3 ADDV + `veinMerge`): `Mesin::area_pa` = areaP tiap area lalu penggabungan dasar urat per RL
+  (closing bulat selebar `vgap` — isian HTML tidak tersimpan di project, jadi selalu 20 m; `Konteks::num` mengembalikan 0 untuk
+  isian yang tidak ada, karena itu vgap dibaca terpisah). Lantai terpisah dimiliki urat berjalan. Dipakai `start_set` & `cap_build`;
+  BASE.P tetap gabungan areaP sebelum veinMerge (seperti baseApply). Paritas urat_dekat / urat_jauh / urat_rl_lain.
+  UI: ✚ Tambah urat lain (garis urat berikutnya → extra {vein, noRamp, w = Lebar dasar urat}).
+- Tahap 4 (jalan per area): `ramps_init` membuat jalan A, B, C … untuk tiap area tanpa noRamp (`area_start` memakai
+  geometri area itu sendiri: titik awal & jurus urat), `St.pend` + `Mesin::pend0` = o.pend genUp berjalan / rampInward,
+  a19 pembungkus 2 di `bench_step_j` (st.P sebelum pend digabung). PENTING: P harus tetap objek (Rc) yang sama bila tidak
+  ada lantai yang digabung — nestFix membandingkan identitas `B[i-1].crest === B[i].toe` (selisih 1–2 cm bila putus).
+  Paritas *_jalan 5 skenario. UI: centang "jalan" per area di daftar area.
+- Tahap 5 (staging & mode lain): `run_stage` = startSet(CL) per area (topoFit → batas pit final → mundur lereng → gabung per RL),
+  sisanya `pend0`; tanpa rampInward. Puncak pit = gabungan area pada RL dasar; Batas topo hanya memakai BASE.src (area tambahan
+  tidak menambah galian, sama dengan HTML — tombol ✚ disembunyikan di mode ini). Kunci: `ekspor_multi_stage.js`, `ekspor_multi_mode.js`.
+- Bug lama diperbaiki: lantai bertingkat pada mode dari dasar memakai `ter_z0` NaN (string jalan RL NaN, volume −19 %) → diisi
+  `ter_z0_awal()` di run_new (bot_ter / bot_ter1).
+- Uji penuh cepat: `alat/uji_paralel.sh` (biner uji dijalankan bersamaan; keluar ≠ 0 bila ada yang gagal).
+
+## Video demonstrasi dan tolok ukur jadwal (23 Des 2026)
+- **Naskah berkursor** `ps-app/src/naskah.rs` (mesin: kursor, klik, seret, ketik, kartu tembus pandang di panel kiri, kamera halus) +
+  `naskah_jadwal.rs` (bab Scheduling, English). Masukan disuntik sebagai kejadian egui asli; letak tombol dari pohon AccessKit, kunci = teks Indonesia.
+  Angka di kartu dihitung dari hasil jadwal, bukan ditulis tangan. Rekam: `PITSTUDIO_NASKAH=jadwal PITSTUDIO_REKAM=out.mp4
+  PITSTUDIO_REKAM_FPS=30 PITSTUDIO_UKURAN=1920x1080 PITSTUDIO_ZOOM=1.1` (kecepatan `PITSTUDIO_REKAM_LAJU`, bawaan 1,5; `PitStudio_bahasa.txt` = `en`).
+  Akhir log harus "0 gagal" (termasuk `Op::Periksa` = kasus regresi UI). Coba cepat dengan FPS 4, tetapi durasi baru benar di FPS 30
+  (4:22 per 23 Des 2026). Sesudahnya `python alat/haluskan_video.py masuk.mp4 keluar.mp4`. `ffmpeg` wajib ada.
+- **Tolok ukur** JS vs Rust: `alat/bench_jadwal.js` lalu `cargo run --release -p ps-core --example bench_jadwal -- <folder>` (gagal bila ada blok yang beda).
+  Dipakai `docs/tutorial-ps/src/tentang/bangun_tentang_jadwal.py` → `Tentang_Pit_Studio.pdf` / `About_Pit_Studio.pdf`.
+- Perbaikan app yang ikut: MSAA 4x, format angka English, legenda mengikuti pojok 3D, sayatan dari tab Split tertutup saat pindah tab,
+  ringkasan jadwal lama terhapus bersama hasilnya, garis karet A → kursor saat memilih B.

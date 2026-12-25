@@ -21,7 +21,35 @@ pub fn byte(rel: &str) -> Vec<u8> {
 }
 
 pub fn json(rel: &str) -> serde_json::Value {
-    serde_json::from_slice(&byte(rel)).unwrap()
+    let mut v = serde_json::from_slice(&byte(rel)).unwrap();
+    null_seperti_html(&mut v);
+    v
+}
+
+/// Kunci direkam dari project yang dibuka ulang di HTML, yang membaca isian kosong (`null`) sebagai 0 (`isFinite(null)`); mesin
+/// native membacanya sebagai kosong (MIGRASI.md). Supaya keduanya dibandingkan pada masukan yang sama, `null` pada aturan RL,
+/// zona, dan RL area ditulis 0 di sini.
+pub fn null_seperti_html(v: &mut serde_json::Value) {
+    use serde_json::Value;
+    match v {
+        Value::Array(a) => a.iter_mut().for_each(null_seperti_html),
+        Value::Object(o) => {
+            let kunci: &[&str] = if o.contains_key("z0") && o.contains_key("z1") {
+                &["z0", "z1", "A", "B", "N", "_B"]
+            } else if o.contains_key("src") {
+                &["z", "zTop", "zBot", "w"]
+            } else {
+                &[]
+            };
+            for k in kunci {
+                if let Some(q) = o.get_mut(*k).filter(|q| q.is_null()) {
+                    *q = 0.into();
+                }
+            }
+            o.values_mut().for_each(null_seperti_html);
+        }
+        _ => {}
+    }
 }
 
 /// berkas .mdl siap dibaca `mdl::baca_mdl` (Read + Seek)

@@ -289,3 +289,110 @@ pub fn susun(dok: Option<&Value>, nama: &str, topo: &[Simpan], fin: Option<&Simp
     }
     pj
 }
+
+// ---------------------------------------------------------------- jenis desain Pit final / Staging
+
+/// Jenis desain yang aktif di project terbuka: `true` = Staging. Selama Staging aktif, `base` dan isian RL (`srl`, `pZmax`)
+/// berisi milik Staging dan milik Pit final disimpan di `_final` (HTML: `MST`), sehingga semua alat desain bekerja pada
+/// bentuk awal yang aktif seperti `BASE` di HTML. Kunci `_…` tidak pernah masuk berkas (lihat [`untuk_simpan`]).
+pub fn staging_aktif(pj: &Value) -> bool {
+    pj["_final"].is_object()
+}
+
+fn isian_mode(pj: &mut Value) -> Value {
+    let mut o = serde_json::Map::new();
+    o.insert("base".into(), pj["base"].take());
+    o.insert("rstart".into(), pj["rstart"].take());
+    for (k, p) in [("srl", "srl"), ("zmax", "pZmax")] {
+        o.insert(k.into(), Value::String(pj["prm"].get(p).filter(|v| !v.is_null()).map_or(String::new(), js_str)));
+    }
+    Value::Object(o)
+}
+
+fn pasang_mode(pj: &mut Value, m: &Value) {
+    pj["base"] = m["base"].clone();
+    pj["rstart"] = m["rstart"].clone();
+    if !pj["prm"].is_object() {
+        pj["prm"] = Value::Object(Default::default());
+    }
+    for (k, p) in [("srl", "srl"), ("zmax", "pZmax")] {
+        pj["prm"][p] = Value::String(m.get(k).filter(|v| !v.is_null()).map_or(String::new(), js_str));
+    }
+    // jenis bentuk awal (Dasar / Puncak / Batas topo) mengikuti bentuk yang aktif
+    if let Some(o) = pj.as_object_mut() {
+        o.remove("smode");
+    }
+}
+
+/// Tukar jenis desain (`modeSave` + `modeLoad` a2). Tidak berbuat apa-apa bila sudah aktif.
+pub fn pilih_staging(pj: &mut Value, stg: bool) {
+    if !pj.is_object() || staging_aktif(pj) == stg {
+        return;
+    }
+    let kini = isian_mode(pj);
+    if stg {
+        let s = pj["stg"].take();
+        pj["_final"] = kini;
+        pasang_mode(pj, &s);
+        pj["mode"] = "stage".into();
+    } else {
+        let f = pj["_final"].take();
+        pj["stg"] = if kini["base"].is_object() { kini } else { Value::Null };
+        pasang_mode(pj, &f);
+        pj["mode"] = "new".into();
+        if let Some(o) = pj.as_object_mut() {
+            o.remove("_final");
+        }
+    }
+}
+
+/// Bentuk berkas: `base` = Pit final, `stg` = Staging. HTML menulis isian RL jenis desain yang sedang tampil ke `prm`, sehingga
+/// Pit final di berkas yang disimpan dari Staging memakai RL atas milik Staging; di sini `prm` selalu milik Pit final.
+pub fn untuk_simpan(pj: &Value) -> Value {
+    let mut q = pj.clone();
+    if staging_aktif(&q) {
+        pilih_staging(&mut q, false);
+        q["mode"] = "stage".into();
+        let mut f = Value::Null;
+        if q["base"].is_object() {
+            f = serde_json::json!({});
+            for k in ["kind", "src", "z", "mode"] {
+                f[k] = q["base"][k].clone();
+            }
+            f["rstart"] = q["rstart"].clone();
+            f["srl"] = q["prm"]["srl"].clone();
+            f["zmax"] = q["prm"]["pZmax"].clone();
+        }
+        q["fbase"] = f;
+    }
+    q
+}
+
+/// Sesudah membuka berkas: isian RL Pit final dipulihkan dari `fbase` (ditulis HTML tetapi tidak pernah dibacanya lagi) dan
+/// jenis desain terakhir dipilih kembali.
+pub fn sesudah_buka(pj: &mut Value) {
+    if pj["mode"] != "stage" {
+        return;
+    }
+    if pj["fbase"].is_object() && pj["base"].is_object() && pj["prm"].is_object() {
+        for (k, p) in [("srl", "srl"), ("zmax", "pZmax")] {
+            if pj["fbase"][k].is_string() {
+                pj["prm"][p] = pj["fbase"][k].clone();
+            }
+        }
+    }
+    pilih_staging(pj, true);
+}
+
+/// Project untuk Edit pit (`MODE = "edit"`): bentuk awal aktif, tanpa jepitan batas pit final.
+pub fn untuk_edit(pj: &Value) -> Value {
+    let mut q = pj.clone();
+    if let Some(o) = q.as_object_mut() {
+        o.remove("_final");
+        // pit impor bisa diedit di project tanpa bentuk awal: bentuk pengganti hanya supaya topografi & parameter terbaca
+        if !o.get("base").is_some_and(|b| b.is_object()) {
+            o.insert("base".into(), serde_json::json!({"kind": "poly", "mode": "bot", "z": 0, "src": [[0, 0, 0], [1, 0, 0], [0, 1, 0]]}));
+        }
+    }
+    q
+}

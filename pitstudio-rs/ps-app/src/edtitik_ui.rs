@@ -20,9 +20,13 @@ pub struct EtUi {
     pub ubah: bool,
     /// Sambung: ujung A menunggu klik ujung B
     pub smb: Option<(usize, usize)>,
+    /// Sambung dengan celah > 50 m menunggu klik kedua di ujung yang sama (`confirm` a56)
+    pub jauh: Option<(usize, usize)>,
+    /// indeks string topografi untuk snap saat menyeret
+    pub topo: Vec<ps_core::digit::IdxTopo>,
 }
 
-fn tertutup(s: &[P3]) -> bool {
+pub(crate) fn tertutup(s: &[P3]) -> bool {
     s.len() > 3 && s[0] == s[s.len() - 1]
 }
 
@@ -44,6 +48,16 @@ pub(crate) fn snap_l(s: &[Vec<P3>], si: usize, vi: usize) -> Option<(P3, f64)> {
         }
     }
     best.map(|b| (b, bd))
+}
+
+/// jarak datar dua titik (string, titik)
+fn celah(s: &[Vec<P3>], a: (usize, usize), b: (usize, usize)) -> f64 {
+    let (p, q) = (s[a.0][a.1], s[b.0][b.1]);
+    (p[0] - q[0]).hypot(p[1] - q[1])
+}
+/// Sambung lewat celah > 50 m hampir pasti salah klik: minta klik kedua di ujung yang sama.
+fn perlu_yakin(g: f64, a: (usize, usize), b: (usize, usize), sudah: Option<(usize, usize)>) -> bool {
+    g > 50.0 && a != b && sudah != Some(b)
 }
 
 /// `smbJoin(a,b)` untuk dua string berbeda: ujung yang dipilih disambung (A berakhir di ujung a, B mulai di ujung b),
@@ -77,12 +91,14 @@ pub(crate) fn sambung_l(s: &mut Vec<Vec<P3>>, a: (usize, usize), b: (usize, usiz
 impl App {
     pub(super) fn et_mulai(&mut self) {
         let Some(h) = &self.pf.hasil else { return };
-        self.et = EtUi { aktif: true, s: h.hasil.s.iter().map(|q| q.pts.clone()).collect(), t: h.hasil.s.iter().map(|q| q.t.clone()).collect(), ..Default::default() };
+        self.et = EtUi { aktif: true, s: h.hasil.s.iter().map(|q| q.pts.clone()).collect(), t: h.hasil.s.iter().map(|q| q.t.clone()).collect(), topo: self.idx_topo(), ..Default::default() };
+        self.man_lepas();
+        self.man.kuas = false;
         self.dig_batal();
         self.pesan = t("Edit titik: klik titik string · seret = pindah · Delete = hapus · I = sisip · B = putus · S = snap · J = sambung · Ctrl+Z / Ctrl+Y · Esc = lepas.").into();
     }
 
-    fn et_simpan_undo(&mut self) {
+    pub(super) fn et_simpan_undo(&mut self) {
         self.et.undo.push((self.et.s.clone(), self.et.t.clone()));
         if self.et.undo.len() > 100 {
             self.et.undo.remove(0);
@@ -104,7 +120,7 @@ impl App {
 
     /// Masukan 3D saat Edit titik aktif; `true` = kejadian dipakai (kamera tidak diputar).
     pub(super) fn et_masukan(&mut self, ui: &egui::Ui, resp: &egui::Response, rect: egui::Rect, vp: Mat4) -> bool {
-        if !self.et.aktif {
+        if !self.et.aktif || self.dig.aktif.is_some() {
             return false;
         }
         let m = resp.interact_pointer_pos().or(resp.hover_pos());
@@ -149,7 +165,16 @@ impl App {
                     let tt = (zl - a.z) / d.z;
                     if tt > 0.0 {
                         let q = a + d * tt;
-                        let p = [q.x as f64 + o[0], q.y as f64 + o[1], z];
+                        let mut p = [q.x as f64 + o[0], q.y as f64 + o[1], z];
+                        // snap ke string pit lain (a20 mvSnap), selain itu ke string topografi; Alt = tanpa snap
+                        if self.man.snap != manual_ui::Snap::Mati && !ui.input(|i| i.modifiers.alt) {
+                            let ke = self.et_proyeksi(rect, vp);
+                            if let Some(c) = manual_ui::snap_seret(&self.et.s, (si, vi), m, self.man.snap, &ke) {
+                                p = [c[0], c[1], if self.man.snap_rl { c[2] } else { z }];
+                            } else if let Some(c) = self.dga.st.then(|| ps_core::digit::topo_snap(&self.et.topo, p[0], p[1], 3.0)).flatten() {
+                                p = [c.0, c.1, z];
+                            }
+                        }
                         let s = &mut self.et.s[si];
                         let tutup = tertutup(s);
                         let n = s.len();
@@ -170,8 +195,22 @@ impl App {
         if resp.clicked() {
             if let Some(m) = m {
                 let h = dekat(self, m);
+                let tambah = ui.input(|i| i.modifiers.shift || i.modifiers.command);
+                if self.et.smb.is_none() {
+                    let ruas = manual_ui::ruas_terdekat(&self.et.s, m, 10.0, &self.et_proyeksi(rect, vp), None);
+                    if self.man_klik(resp.double_clicked(), tambah, h, ruas) {
+                        return true;
+                    }
+                }
                 if let (Some(a), Some(b)) = (self.et.smb, h) {
+                    let g = celah(&self.et.s, a, b);
+                    if perlu_yakin(g, a, b, self.et.jauh) {
+                        self.et.jauh = Some(b);
+                        self.pesan = tr!("Kedua ujung berjarak {} m, kemungkinan salah klik. Klik ujung itu sekali lagi untuk tetap menyambung, Esc = batal.", angka(g, 1));
+                        return true;
+                    }
                     self.et.smb = None;
+                    self.et.jauh = None;
                     self.et_sambung(a, b);
                 } else {
                     self.et.sel = h;
@@ -182,8 +221,18 @@ impl App {
         false
     }
 
+    /// Batalkan (`false`) / ulangi (`true`) satu langkah.
+    pub(super) fn et_urung(&mut self, ulang: bool) {
+        let Some(l) = (if ulang { self.et.redo.pop() } else { self.et.undo.pop() }) else { return };
+        let kini = (std::mem::replace(&mut self.et.s, l.0), std::mem::replace(&mut self.et.t, l.1));
+        if ulang { self.et.undo.push(kini) } else { self.et.redo.push(kini) }
+        self.et.sel = None;
+        self.et.ubah = true;
+        self.man_lepas();
+    }
+
     pub(super) fn et_kunci(&mut self, ctx: &egui::Context) {
-        if !self.et.aktif || ctx.egui_wants_keyboard_input() {
+        if !self.et.aktif || self.dig.aktif.is_some() || ctx.egui_wants_keyboard_input() {
             return;
         }
         let (del, ins, brk, z, y, esc, sn, jn) = ctx.input(|i| {
@@ -202,6 +251,8 @@ impl App {
         if esc {
             self.et.sel = None;
             self.et.smb = None;
+            self.et.jauh = None;
+            self.man_lepas();
         }
         if sn {
             self.et_snap();
@@ -210,24 +261,12 @@ impl App {
             self.et_sambung_mulai();
         }
         if z {
-            if let Some(s) = self.et.undo.pop() {
-                {
-                    let t0 = std::mem::replace(&mut self.et.t, s.1);
-                    self.et.redo.push((std::mem::replace(&mut self.et.s, s.0), t0));
-                }
-                self.et.sel = None;
-            }
+            self.et_urung(false);
         }
         if y {
-            if let Some(s) = self.et.redo.pop() {
-                {
-                    let t0 = std::mem::replace(&mut self.et.t, s.1);
-                    self.et.undo.push((std::mem::replace(&mut self.et.s, s.0), t0));
-                }
-                self.et.sel = None;
-            }
+            self.et_urung(true);
         }
-        if del {
+        if del && !self.man_delete() {
             self.et_hapus();
         }
         if ins {
@@ -273,6 +312,7 @@ impl App {
             return;
         }
         self.et.smb = Some((si, vi));
+        self.et.jauh = None;
         self.pesan = t("Sambung: klik ujung string B (ujung lain string yang sama = tutup menjadi poligon).").into();
     }
 
@@ -299,12 +339,15 @@ impl App {
         }
         self.et_simpan_undo();
         let (gap, tutup) = sambung_l(&mut self.et.s, a, b);
-        let cl = if tutup { " dan ditutup menjadi poligon" } else { "" };
         if b.0 < self.et.t.len() {
             self.et.t.remove(b.0);
         }
         self.et.sel = None;
-        self.pesan = tr!("Sambung 2 string (celah {} m){}.", angka(gap, 1), cl);
+        self.pesan = if tutup {
+            tr!("Sambung 2 string (celah {} m) dan ditutup menjadi poligon.", angka(gap, 1))
+        } else {
+            tr!("Sambung 2 string (celah {} m).", angka(gap, 1))
+        };
     }
 
     pub(super) fn et_hapus(&mut self) {
@@ -365,7 +408,7 @@ impl App {
     }
 
     pub(super) fn et_perbarui(&mut self) {
-        let Some(pj) = self.pit.clone() else { return };
+        let Some(pj) = self.pit_edit() else { return };
         if self.pf.jalan.is_some() {
             return;
         }
@@ -444,26 +487,17 @@ impl App {
                     self.et_putus();
                 }
                 if ui.add_enabled(!self.et.undo.is_empty(), egui::Button::new("↶")).clicked() {
-                    if let Some(s) = self.et.undo.pop() {
-                        {
-                    let t0 = std::mem::replace(&mut self.et.t, s.1);
-                    self.et.redo.push((std::mem::replace(&mut self.et.s, s.0), t0));
-                }
-                    }
+                    self.et_urung(false);
                 }
                 if ui.add_enabled(!self.et.redo.is_empty(), egui::Button::new("↷")).clicked() {
-                    if let Some(s) = self.et.redo.pop() {
-                        {
-                    let t0 = std::mem::replace(&mut self.et.t, s.1);
-                    self.et.undo.push((std::mem::replace(&mut self.et.s, s.0), t0));
-                }
-                    }
+                    self.et_urung(true);
                 }
                 if ui.add_enabled(self.et.ubah && self.pf.jalan.is_none(), egui::Button::new(t("Perbarui permukaan"))).clicked() {
                     self.et_perbarui();
                 }
                 if ui.button(t("Selesai")).clicked() {
                     self.et = EtUi::default();
+                    self.man_lepas();
                 }
             }
         });
@@ -472,6 +506,7 @@ impl App {
                 ui.small(RichText::new(tr!("Titik {} · string {} · E {} N {} RL {}", vi + 1, si + 1, angka(v[0], 2), angka(v[1], 2), angka(v[2], 1))).color(redup()));
             }
         }
+        self.man_panel(ui);
     }
 }
 
@@ -490,6 +525,17 @@ mod uji {
         assert!((d - 13f64.sqrt()).abs() < 1e-12);
         // > 15 m → tidak ada
         assert_eq!(snap_l(&[vec![[0.0, 0.0, 0.0]], vec![[20.0, 0.0, 0.0]]], 0, 0), None);
+    }
+
+    #[test]
+    fn celah_jauh_minta_konfirmasi() {
+        let s = vec![vec![[0.0, 0.0, 1.0], [5.0, 0.0, 1.0]], vec![[56.0, 0.0, 1.0], [54.0, 0.0, 1.0]]];
+        let g = |b| celah(&s, (0, 1), (1, b));
+        assert_eq!((g(0), g(1)), (51.0, 49.0));
+        assert!(perlu_yakin(g(0), (0, 1), (1, 0), None));
+        assert!(!perlu_yakin(g(0), (0, 1), (1, 0), Some((1, 0))), "klik kedua di ujung yang sama = lanjut");
+        assert!(perlu_yakin(g(0), (0, 1), (1, 0), Some((1, 1))));
+        assert!(!perlu_yakin(g(1), (0, 1), (1, 1), None));
     }
 
     #[test]

@@ -3,9 +3,7 @@
 //! permukaan final (`rasSec`), batas per RL (`limAt`, termasuk level bertambal `cum`) dan penjepit `finClamp`.
 //! Cache JS (`FIN.rc`, `FIN.rs`, `FIN.cum`) direplikasi dengan kunci yang sama: hasil bergantung urutan panggilan
 //! (dua RL yang membulat ke kunci sama memakai hasil pertama), persis seperti HTML.
-//! Belum diport (dicatat, bukan diam-diam): `ktRestore` (a92, cincin string bench yang ditutup lurus di udara dipulihkan
-//! mengikuti cincin acuan) dan `ktFootRings` (string bench terbuka ditutup mengikuti kontur topo) — keduanya tidak
-//! mengubah apa pun bila string pit final berasal dari *Buat pit* (fixture `data/stage`); mode kotak `__BOXY` (a12 plan).
+//! `oldS` memakai `ktRestore` (a92) dan tapak memakai `ktFootRings` (`kt.rs`).
 //! Catatan uji: `footP` hanya dipakai `limAt` bila raster final tidak ada (tidak terjadi lewat `finFromL`), sehingga
 //! mutasi koridor tepi jalan di `foot_old` tidak terlihat oleh uji paritas.
 use super::bangkit::Mesin;
@@ -35,7 +33,7 @@ fn ring_area(p: &[[f64; 3]]) -> f64 {
     (a / 2.0).abs()
 }
 
-/// `oldS(L)` a6 (tanpa pembungkus ktRestore a92)
+/// `oldS(L)` a6 mentah; dengan topografi pakai `Mesin::old_s` (+ ktRestore a92)
 pub(crate) fn old_s(l: &[Vec<[f64; 3]>]) -> Vec<OldS> {
     l.iter()
         .map(|l| {
@@ -77,8 +75,36 @@ pub(crate) fn old_s(l: &[Vec<[f64; 3]>]) -> Vec<OldS> {
         .collect()
 }
 
+impl Mesin<'_> {
+    /// `oldS(L)` lengkap dengan pembungkus a92: `ktRestore` bila ada topografi
+    pub(crate) fn old_s(&self, l: &[Vec<[f64; 3]>]) -> Vec<OldS> {
+        let mut s = old_s(l);
+        if self.ada_topo() {
+            super::kt::kt_restore(&self.kl, &mut s, &|e, n| self.topo_z(e, n));
+        }
+        s
+    }
+    /// bagian `footOf` a92: tapak + poligon bench terbuka (`ktFootRings`, dilonggarkan 2 m)
+    pub(crate) fn foot_terbuka(&self, mut u: Paths, s: &[(f64, &[[f64; 3]])]) -> Paths {
+        if !self.ada_topo() {
+            return u;
+        }
+        let kl = &self.kl;
+        for r in super::kt::kt_foot_rings(s, &|e, n| self.topo_z(e, n)) {
+            let q = c_clean(&kl.simplify(&vec![kl.to_c(&r)]), 0.0);
+            let k0 = kl.cor.get();
+            kl.cor.set(Sudut::Miter);
+            let q2 = kl.c_off(&q, 2.0);
+            kl.cor.set(k0);
+            if !q2.is_empty() {
+                u = if u.is_empty() { q2 } else { kl.c_union(&u, &q2) };
+            }
+        }
+        u
+    }
+}
+
 /// `footOf(S)` untuk string lama: cincin tertutup + koridor 6 m tepi jalan terbuka (+ badan jalan berbentuk U).
-/// `ktFootRings` tidak diport (lihat kepala modul).
 pub(crate) fn foot_old(m: &Mesin, s: &[OldS]) -> Paths {
     let kl = &m.kl;
     let mut u: Paths = Vec::new();
@@ -93,6 +119,8 @@ pub(crate) fn foot_old(m: &Mesin, s: &[OldS]) -> Paths {
         let c = vec![kl.to_c(&q.pts)];
         u = if !u.is_empty() { kl.c_union(&u, &c) } else { c_clean(&kl.simplify(&c), 0.0) };
     }
+    let tb: Vec<(f64, &[[f64; 3]])> = s.iter().filter(|q| q.flat).map(|q| (q.z, &q.pts[..])).collect();
+    u = m.foot_terbuka(u, &tb);
     if !u.is_empty() {
         for q in s {
             if q.flat || q.pts.len() < 2 {
@@ -128,6 +156,62 @@ pub struct Lv {
     pub z: f64,
     pub p: Paths,
     pub c: Paths,
+}
+
+/// `rdpC(r, tol)`: penyederhanaan Douglas–Peucker cincin tertutup (dibelah di titik 0 dan titik terjauhnya)
+pub(crate) fn rdp_c(r: &crate::clipper::Path, tol: f64) -> crate::clipper::Path {
+    let n = r.len();
+    if n < 5 {
+        return r.clone();
+    }
+    let t = tol * super::klip::CS;
+    let xy = |p: &crate::clipper::IntPoint| (p.x as f64, p.y as f64);
+    let (x0, y0) = xy(&r[0]);
+    let (mut ib, mut bd) = (0, -1.0);
+    for (i, p) in r.iter().enumerate().skip(1) {
+        let (x, y) = xy(p);
+        let d = (x - x0) * (x - x0) + (y - y0) * (y - y0);
+        if d > bd {
+            bd = d;
+            ib = i;
+        }
+    }
+    let ruas = |pts: Vec<crate::clipper::IntPoint>| -> crate::clipper::Path {
+        let mut keep = vec![false; pts.len()];
+        keep[0] = true;
+        keep[pts.len() - 1] = true;
+        let mut st = vec![(0, pts.len() - 1)];
+        while let Some((i0, i1)) = st.pop() {
+            if i1 - i0 < 2 {
+                continue;
+            }
+            let ((ax, ay), (bx, by)) = (xy(&pts[i0]), xy(&pts[i1]));
+            let (dx, dy) = (bx - ax, by - ay);
+            let l2 = dx * dx + dy * dy;
+            let l2 = if l2 == 0.0 { 1.0 } else { l2 };
+            let (mut m, mut mi) = (-1.0, i0);
+            for i in i0 + 1..i1 {
+                let (x, y) = xy(&pts[i]);
+                let u = (((x - ax) * dx + (y - ay) * dy) / l2).clamp(0.0, 1.0);
+                let (ex, ey) = (x - ax - u * dx, y - ay - u * dy);
+                let d = ex * ex + ey * ey;
+                if d > m {
+                    m = d;
+                    mi = i;
+                }
+            }
+            if m > t * t {
+                keep[mi] = true;
+                st.push((i0, mi));
+                st.push((mi, i1));
+            }
+        }
+        // titik terakhir = titik pertama ruas berikutnya
+        pts[..pts.len() - 1].iter().zip(&keep).filter(|q| *q.1).map(|q| *q.0).collect()
+    };
+    let mut a = ruas(r[..=ib].to_vec());
+    a.extend(ruas(r[ib..].iter().chain(&r[..1]).copied().collect()));
+    a
 }
 
 /// objek `FIN`
@@ -180,7 +264,7 @@ impl Fin {
     /// `finFromL(L, nm)` → `finBuild`
     pub(crate) fn dari_l(m: &Mesin, l: &[Vec<[f64; 3]>]) -> Fin {
         let kl = &m.kl;
-        let s = old_s(l);
+        let s = m.old_s(l);
         let mut mp: Vec<(i64, Paths, Paths)> = Vec::new();
         let fl: Vec<&OldS> = s.iter().filter(|q| q.flat && q.pure && q.closed && q.area > 5.0).collect();
         for (si, q) in fl.iter().enumerate() {
@@ -264,6 +348,14 @@ impl Fin {
         p = kl.c_off(&kl.c_off(&p, -2.0), 2.0);
         kl.cor.set(k0);
         p = c_clean(&clipper::clean_polygons(&p, 0.15 * super::klip::CS), 4.0);
+        if m.k.kotak {
+            // dinding runcing (`__BOXY`): garis lurus, digeser masuk setengah sel agar tetap di dalam pit final
+            let q: Paths = p.iter().map(|r| rdp_c(r, gd.cell)).filter(|r| r.len() >= 3).collect();
+            kl.cor.set(Sudut::Miter);
+            p = kl.c_off(&q, -0.5 * gd.cell);
+            kl.cor.set(k0);
+            p = c_clean(&p, 4.0);
+        }
         self.rc.borrow_mut().insert(k, p.clone());
         p
     }
@@ -375,6 +467,13 @@ impl Fin {
         if d > 0.0 && self.sec_off.is_none() {
             self.sec = self.sektor(m, d, top);
         }
+    }
+
+    /// `stgInfo` a8 + a66 (angka saja, teksnya di antarmuka)
+    pub(crate) fn info(&self) -> super::InfoStaging {
+        let mut kena = self.hits.borrow().clone();
+        kena.sort_by(f64::total_cmp);
+        super::InfoStaging { kena, sektor: self.sec.as_ref().map(|s| (s.0, s.1)).filter(|s| s.0 > 0), tak_utuh: self.sec_off.clone().unwrap_or_default() }
     }
 
     /// `stgSector(d)`
@@ -890,6 +989,15 @@ pub fn uji_fin(k: &super::Konteks, l: &[Vec<[f64; 3]>], lim: &[(f64, &str)], ras
     FinUji { grid: f.g.as_ref().map(|g| (g.nx, g.ny, g.x0, g.y0, g.cell, g.z.clone())), lv: f.lv, foot_p: f.foot_p, zmin: f.zmin, zmax: f.zmax, lim, ras }
 }
 
+
+/// Batas pit final untuk keterangan antarmuka (`finBuild`): (jumlah level RL, RL terbawah, RL teratas); None = tidak ada
+/// string bench tertutup. Level tidak bergantung pada topografi & bentuk awal project.
+pub fn ringkas_fin(pj: &serde_json::Value) -> Option<(usize, f64, f64)> {
+    let q = serde_json::json!({"O": pj["O"], "prm": pj["prm"], "fin": pj["fin"], "base": {"kind": "poly", "mode": "bot", "z": 0, "src": [[0, 0], [1, 0], [0, 1]]}});
+    let k = super::Konteks::dari_pit(&q).ok()?;
+    let f = uji_fin(&k, &k.fin_l, &[], &[]);
+    (!f.lv.is_empty()).then_some((f.lv.len(), f.zmin, f.zmax))
+}
 
 /// uji: `finRoadAdopt` per panggilan rekaman (P, z0, z1, prevC) dengan FIN dari L (cache segar, urutan sama)
 pub fn uji_adopsi(k: &super::Konteks, l: &[Vec<[f64; 3]>], calls: &[(Paths, f64, f64, Option<Paths>)]) -> Vec<Option<Adopsi>> {

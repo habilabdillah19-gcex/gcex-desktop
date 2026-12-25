@@ -279,7 +279,7 @@ pub struct Ukur {
 
 /// `toLocaleString('id-ID', {min/maxFractionDigits: d})`: pembulatan setengah-ke-atas (halfExpand, = toFixed), ribuan '.',
 /// desimal ','; tanda minus tetap ditulis bila nilai negatif membulat ke nol ("-0,0").
-fn uk_fmt(n: f64, d: usize) -> String {
+pub(crate) fn uk_fmt(n: f64, d: usize) -> String {
     let s = to_fixed(n.abs(), d);
     let (ip, fp) = s.split_once('.').unwrap_or((s.as_str(), ""));
     let mut r = String::new();

@@ -95,15 +95,20 @@ function legalDir() { return app.isPackaged ? path.join(process.resourcesPath, '
 function openLegal(name) { const d = legalDir(), f = path.join(d, name || 'LISENSI_PIHAK_KETIGA.txt'); shell.openPath(fs.existsSync(f) ? f : d); }
 
 // ---------- syarat penggunaan & penafian: wajib disetujui sekali per versi syarat (juga ditampilkan di installer) ----------
-const TERMS_VERSION = '2026-10-29';
+// Versi terbaru di antara semua aplikasi: dipakai bila berkas syarat tidak terbaca, dan oleh CI untuk melewati dialog ini.
+const TERMS_VERSION = '2026-12-12';
+const syarat = require('./syarat');
+function termsRequired() {
+  try { return syarat.versiTeks(fs.readFileSync(path.join(legalDir(), 'SYARAT_PENGGUNAAN.txt'), 'utf8')) || TERMS_VERSION; } catch (e) { return TERMS_VERSION; }
+}
 function ensureTerms() {
-  const s = readSet();
-  if (s.termsAccepted === TERMS_VERSION) return true;
+  const s = readSet(), wajib = termsRequired();
+  if (syarat.berlaku(s.termsAccepted, wajib)) return true;
   for (;;) {
     const r = dialog.showMessageBoxSync({
       type: 'info', title: APP_NAME + ' - Syarat Penggunaan', noLink: true, defaultId: 0, cancelId: 2,
       buttons: ['Setuju', 'Baca selengkapnya', 'Tidak setuju (keluar)'],
-      message: 'Syarat Penggunaan & Penafian GC-Ex',
+      message: s.termsAccepted ? 'Syarat Penggunaan diperbarui (versi ' + wajib + ')' : 'Syarat Penggunaan & Penafian GC-Ex',
       detail: 'Copyright \u00a9 2026 Habil Abdillah. GC-Ex dilindungi UU No. 28 Tahun 2014 tentang Hak Cipta dan dilisensikan, bukan dijual.\n\n' +
         '\u2022 Dilarang menjual, membagikan ke pihak lain, membongkar, atau menghapus tanda hak cipta tanpa izin tertulis.\n' +
         '\u2022 Disediakan "apa adanya" tanpa jaminan. Hasil pemodelan, estimasi dan nilai geoteknik dari AI adalah alat bantu / perkiraan, wajib diperiksa orang yang kompeten, dan tidak boleh menjadi satu-satunya dasar keputusan keselamatan.\n' +
@@ -113,8 +118,8 @@ function ensureTerms() {
     });
     if (r === 1) { openLegal('SYARAT_PENGGUNAAN.txt'); continue; }
     if (r !== 0) { log('[syarat] tidak disetujui, keluar'); return false; }
-    writeSet({ termsAccepted: TERMS_VERSION, termsAcceptedAt: new Date().toISOString() });
-    log('[syarat] disetujui versi', TERMS_VERSION);
+    writeSet({ termsAccepted: wajib, termsAcceptedAt: new Date().toISOString() });
+    log('[syarat] disetujui versi', wajib);
     return true;
   }
 }

@@ -6,7 +6,7 @@
 //! Aturan blok sama dengan `cadangan`: cara pusat (Surpac; blok induk octree dipecah ke sub-blok minimum, bench dari pusat
 //! sub-blok) atau proporsional (4 × 4 kolom, `pxFrac`). Ruang galian desain tanpa blok = waste (SG konstanta).
 
-use crate::cadangan::{Aturan, Cakupan, each_sub, px_frac, sub_min, sub_n};
+use crate::cadangan::{Aturan, Rinci, Cakupan, each_sub, px_frac, sub_min, sub_n};
 use crate::mdl::ModelBlok;
 use crate::tin::{Tin, delaunay, js_hypot};
 use std::collections::HashMap;
@@ -183,11 +183,48 @@ pub struct Rekaman {
     pub t: f64,
     pub g: f64,
     pub vol: f64,
+    /// indeks kategori ore (0 bila kategori mati)
+    pub kat: usize,
+    /// nilai unsur lain, urut `Isi::unsur` (NaN = kosong)
+    pub x: Box<[f64]>,
+}
+
+/// Unsur lain & kategori ore saat laporan dihitung (tabel lama tetap berlabel benar bila aturan diganti).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Isi {
+    pub unsur: Vec<String>,
+    /// nama kategori termasuk "tanpa kategori"; kosong = mati
+    pub kat: Vec<String>,
+}
+
+/// Pembaca kategori dan unsur lain satu blok (`gtExCols`, `gtCat`).
+pub(crate) struct Ambil<'a> {
+    pub isi: Isi,
+    r: &'a Rinci,
+    sx: Option<&'a Vec<f32>>,
+    v: Vec<&'a Vec<f32>>,
+}
+
+impl<'a> Ambil<'a> {
+    pub(crate) fn baru(m: &'a ModelBlok, a: &'a Aturan) -> Ambil<'a> {
+        let unsur: Vec<String> = a.rinci.unsur.iter().filter(|n| m.num.contains_key(*n) && **n != a.attr).cloned().collect();
+        let v = unsur.iter().map(|n| &m.num[n]).collect();
+        Ambil { isi: Isi { unsur, kat: a.rinci.nama() }, r: &a.rinci, sx: a.rinci.atribut.as_ref().and_then(|n| m.num.get(n)), v }
+    }
+    pub(crate) fn blok(&self, b: usize) -> (usize, Box<[f64]>) {
+        let x = self.v.iter().map(|c| c[b] as f64).map(|v| if v > -1e29 && v < 1e29 { v } else { f64::NAN }).collect();
+        (self.r.cari(self.sx.map_or(f64::NAN, |c| c[b] as f64)), x)
+    }
+    /// galian tanpa blok
+    pub(crate) fn kosong(&self) -> (usize, Box<[f64]>) {
+        (self.r.aktif().len(), vec![f64::NAN; self.v.len()].into())
+    }
 }
 
 #[derive(Clone, Debug)]
 pub struct HasilLaporan {
     pub rek: Vec<Rekaman>,
+    pub isi: Isi,
     /// jumlah bench; bench `i` dari RL `atas[i]` ke `atas[i] - hb`
     pub np: usize,
     pub atas: Vec<f64>,
@@ -320,6 +357,7 @@ pub fn laporan_desain(m: &ModelBlok, topo: Permukaan, des: Permukaan, a: &Aturan
     let mut rek = Vec::new();
     let mut n_in = 0;
     let smin = sub_min(m);
+    let am = Ambil::baru(m, a);
     for b in 0..m.n {
         let (x, y, cz) = (m.x[b], m.y[b], m.z[b]);
         let (sx, sy, sz) = (m.sx[b] as f64, m.sy[b] as f64, m.sz[b] as f64);
@@ -356,7 +394,8 @@ pub fn laporan_desain(m: &ModelBlok, topo: Permukaan, des: Permukaan, a: &Aturan
                 let v = sx * sy * sz;
                 let kc = a.kelas_dari(gb);
                 for (bi, fw) in w {
-                    rek.push(Rekaman { bi: bi as usize, kc, t: v * sg * fw, g: gb, vol: v * fw });
+                    let (kat, x) = am.blok(b);
+                    rek.push(Rekaman { bi: bi as usize, kc, t: v * sg * fw, g: gb, vol: v * fw, kat, x });
                 }
                 n_in += 1;
             }
@@ -406,7 +445,8 @@ pub fn laporan_desain(m: &ModelBlok, topo: Permukaan, des: Permukaan, a: &Aturan
         }
         let sg = sg_dari(a, sga, b);
         let gb = gr[b] as f64;
-        rek.push(Rekaman { bi: bi_dari(cz), kc: a.kelas_dari(gb), t: sx * sy * sz * sg * f, g: gb, vol: sx * sy * sz * f });
+        let (kat, ex) = am.blok(b);
+        rek.push(Rekaman { bi: bi_dari(cz), kc: a.kelas_dari(gb), t: sx * sy * sz * sg * f, g: gb, vol: sx * sy * sz * f, kat, x: ex });
         n_in += 1;
     }
     // ruang galian desain tanpa blok → waste (volume × SG konstanta)
@@ -459,12 +499,13 @@ pub fn laporan_desain(m: &ModelBlok, topo: Permukaan, des: Permukaan, a: &Aturan
     let mut unc = 0.0;
     for (bi, &u) in uv.iter().enumerate() {
         if u > 0.5 {
-            rek.push(Rekaman { bi, kc: -1, t: u * sgc, g: f64::NAN, vol: u });
+            let (kat, x) = am.kosong();
+            rek.push(Rekaman { bi, kc: -1, t: u * sgc, g: f64::NAN, vol: u, kat, x });
             unc += u;
         }
     }
     let atas = (0..nb).map(|i| (kt - i as i64) as f64 * hb).collect();
-    Ok(HasilLaporan { rek, np: nb, atas, hb, n_in, unc, n_ext: 0, presisi: px_on, tanpa_desain: false })
+    Ok(HasilLaporan { rek, isi: am.isi, np: nb, atas, hb, n_in, unc, n_ext: 0, presisi: px_on, tanpa_desain: false })
 }
 
 /// `gtTopo`: tanpa desain — semua blok di bawah topografi (bisa dibatasi poligon).
@@ -614,16 +655,18 @@ pub fn laporan_topo(m: &ModelBlok, topo: Permukaan, a: &Aturan, o: &OpsiLaporan)
     let kt = (zhi / hb).ceil() as i64;
     let nb = (kt - (bmin / hb).floor() as i64 + 1) as usize;
     let mut rek = Vec::with_capacity(l.len());
+    let am = Ambil::baru(m, a);
     for (b, f, cz) in l {
         let sg = sg_dari(a, sga, b);
         let gb = gr[b] as f64;
         let bi = (kt - 1 - (cz / hb).floor() as i64).clamp(0, nb as i64 - 1) as usize;
         let v = m.sx[b] as f64 * m.sy[b] as f64 * m.sz[b] as f64;
-        rek.push(Rekaman { bi, kc: a.kelas_dari(gb), t: v * sg * f, g: gb, vol: v * f });
+        let (kat, x) = am.blok(b);
+        rek.push(Rekaman { bi, kc: a.kelas_dari(gb), t: v * sg * f, g: gb, vol: v * f, kat, x });
     }
     let n_in = rek.len();
     let atas = (0..nb).map(|i| (kt - i as i64) as f64 * hb).collect();
-    Ok(HasilLaporan { rek, np: nb, atas, hb, n_in, unc: 0.0, n_ext, presisi: ft.is_some(), tanpa_desain: true })
+    Ok(HasilLaporan { rek, isi: am.isi, np: nb, atas, hb, n_in, unc: 0.0, n_ext, presisi: ft.is_some(), tanpa_desain: true })
 }
 
 // ---------------------------------------------------------------- agregasi (gtAgg)
@@ -634,19 +677,47 @@ pub struct Jumlah {
     pub t: Vec<f64>,
     pub gt: Vec<f64>,
     pub v: Vec<f64>,
+    /// unsur lain × kelas: Σ ton × nilai, dan Σ ton yang nilainya ada
+    pub xm: Vec<f64>,
+    pub xt: Vec<f64>,
+    /// jumlah per kategori ore (urut `Isi::kat`)
+    pub kat: Vec<Jumlah>,
 }
 
 impl Jumlah {
-    fn baru(k: usize) -> Jumlah {
-        Jumlah { t: vec![0.0; k + 1], gt: vec![0.0; k + 1], v: vec![0.0; k + 1] }
+    pub(crate) fn baru(k: usize) -> Jumlah {
+        Jumlah { t: vec![0.0; k + 1], gt: vec![0.0; k + 1], v: vec![0.0; k + 1], ..Default::default() }
     }
-    fn tambah(&mut self, kk: usize, r: &Rekaman) {
+    /// dengan unsur lain & kategori `i`
+    pub(crate) fn rinci(k: usize, i: &Isi) -> Jumlah {
+        let n = i.unsur.len() * (k + 1);
+        let j = Jumlah { xm: vec![0.0; n], xt: vec![0.0; n], ..Jumlah::baru(k) };
+        Jumlah { kat: vec![j.clone(); i.kat.len()], ..j }
+    }
+    pub(crate) fn tambah(&mut self, kk: usize, r: &Rekaman) {
         self.t[kk] += r.t;
         self.gt[kk] += r.t * if r.g.is_nan() { 0.0 } else { r.g };
         self.v[kk] += r.vol;
+        let n = self.t.len();
+        for (e, &v) in r.x.iter().enumerate().filter(|(_, v)| !v.is_nan()) {
+            if let Some(m) = self.xm.get_mut(e * n + kk) {
+                *m += r.t * v;
+                self.xt[e * n + kk] += r.t;
+            }
+        }
+        if let Some(j) = self.kat.get_mut(r.kat) {
+            j.tambah(kk, r);
+        }
     }
     fn k(&self) -> usize {
         self.t.len() - 1
+    }
+    /// `gtExAvg`: rata-rata tertimbang tonase unsur `e` pada kelas `k` (None = seluruh ore)
+    pub fn unsur(&self, e: usize, k: Option<usize>) -> Option<f64> {
+        let (n, r) = (self.t.len(), k.map_or(0..self.k(), |k| k..k + 1));
+        let j = |v: &[f64]| r.clone().fold(0.0, |s, k| s + v[e * n + k]);
+        let t = j(&self.xt);
+        (t > 0.0).then(|| j(&self.xm) / t)
     }
     /// ton ore (semua kelas kadar)
     pub fn ore(&self) -> f64 {
@@ -687,8 +758,8 @@ pub struct Ringkasan {
 
 /// `gtAgg` + saringan baris kosong.
 pub fn agregasi(h: &HasilLaporan, k: usize) -> Ringkasan {
-    let mut rows: Vec<Jumlah> = (0..h.np).map(|_| Jumlah::baru(k)).collect();
-    let mut total = Jumlah::baru(k);
+    let mut rows: Vec<Jumlah> = (0..h.np).map(|_| Jumlah::rinci(k, &h.isi)).collect();
+    let mut total = Jumlah::rinci(k, &h.isi);
     for r in &h.rek {
         let kk = if r.kc < 0 { k } else { r.kc as usize };
         rows[r.bi].tambah(kk, r);
@@ -701,6 +772,91 @@ pub fn agregasi(h: &HasilLaporan, k: usize) -> Ringkasan {
         .map(|(i, j)| BarisBench { atas: h.atas[i], bawah: h.atas[i] - h.hb, j })
         .collect();
     Ringkasan { baris, total }
+}
+
+/// Jumlah per tujuan material (`gtAgg` `dl`): (tujuan, jumlah, satuan) — ton, atau BCM untuk waste; urut kemunculan.
+pub fn tujuan(rek: &[Rekaman], isi: &Isi, a: &Aturan) -> Vec<(String, f64, &'static str)> {
+    let w = if a.rinci.waste.is_empty() { "Waste dump" } else { &a.rinci.waste };
+    // kelas × kategori → tujuan
+    let nk = isi.kat.len().max(1);
+    let sulf = |c: usize| {
+        let s = isi.kat.get(c).map_or(String::new(), |s| s.to_lowercase());
+        s.contains("sulf") || s.contains("sulp")
+    };
+    let peta: Vec<&str> = a.kelas.iter().flat_map(|k| (0..nk).map(move |c| (k, c))).map(|(k, c)| a.rinci.tujuan_dari(&k.nama, sulf(c))).collect();
+    let mut o: Vec<(String, f64, &'static str)> = Vec::new();
+    let mut bcm = 0.0;
+    for r in rek {
+        let d = if r.kc < 0 { w } else { peta[r.kc as usize * nk + r.kat.min(nk - 1)] };
+        bcm += if r.kc < 0 { r.vol } else { 0.0 };
+        match o.iter_mut().find(|q| q.0 == d) {
+            Some(q) => q.1 += r.t,
+            None => o.push((d.into(), r.t, "t")),
+        }
+    }
+    if let Some(q) = o.iter_mut().find(|q| q.0 == w && bcm > 0.0) {
+        (q.1, q.2) = (bcm, "BCM");
+    }
+    o
+}
+
+/// Preset kelas kadar GC-Ex Block Model (`gtPreset`, gcex_project.json): kelas, tujuan, kategori, atribut kadar.
+pub struct Preset {
+    pub nama: String,
+    /// kosong = kelas tidak diganti
+    pub kelas: Vec<crate::cadangan::Kelas>,
+    pub tujuan: Vec<crate::cadangan::Tujuan>,
+    pub umum: String,
+    /// batas Oxide / Sulfide
+    pub batas: Option<f64>,
+    /// kategori dinyalakan
+    pub kategori: Option<bool>,
+    pub atribut: Option<String>,
+}
+
+/// Semua preset dalam berkas project GC-Ex Block Model; yang pertama = pengaturan aktif.
+pub fn preset_gcex(j: &serde_json::Value) -> Result<Vec<Preset>, String> {
+    use serde_json::Value;
+    fn cari(o: &Value, d: usize) -> Option<&Value> {
+        if d > 8 {
+            return None;
+        }
+        if let Some(b) = o.get("bxui").filter(|b| b.is_object() || b.is_array()) {
+            return Some(b);
+        }
+        if o["rules"].is_array() && (o.get("rAttr").is_some() || o.get("pst").is_some()) {
+            return Some(o);
+        }
+        match o {
+            Value::Object(m) => m.values().find_map(|v| cari(v, d + 1)),
+            Value::Array(m) => m.iter().find_map(|v| cari(v, d + 1)),
+            _ => None,
+        }
+    }
+    let u = cari(j, 0).ok_or("Tidak ada pengaturan kelas kadar di file ini (bukan gcex_project.json GC-Ex Block Model?).")?;
+    let num = |v: &Value| v.as_f64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()));
+    let teks = |v: &Value, b: &str| v.as_str().filter(|s| !s.is_empty()).unwrap_or(b).to_string();
+    let baca = |nama: String, p: &Value, d: &Value| Preset {
+        nama,
+        kelas: p["rules"].as_array().into_iter().flatten().map(|r| crate::cadangan::Kelas { nama: teks(&r["m"], "ORE"), lo: num(&r["lo"]).unwrap_or(0.0), hi: num(&r["hi"]) }).collect(),
+        tujuan: d
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|r| crate::cadangan::Tujuan { kelas: teks(&r["m"], ""), sulfida: [("yes", true), ("no", false)].iter().find(|q| r["sf"] == q.0).map(|q| q.1), ke: teks(&r["d"], "") })
+            .collect(),
+        umum: teks(&p["dest"], ""),
+        batas: p.get("sxsThr").map(|v| num(v).unwrap_or(0.0)),
+        kategori: p.get("sfOn").map(|v| v.as_bool().unwrap_or(num(v).is_some_and(|v| v != 0.0))),
+        atribut: p["rAttr"].as_str().filter(|s| !s.is_empty()).map(Into::into),
+    };
+    let mut l = Vec::new();
+    if u["rules"].is_array() {
+        let d = &j["work"]["ly"]["destR"];
+        l.push(baca("(aktif di proyek)".into(), u, if d.is_null() { &u["destR"] } else { d }));
+    }
+    l.extend(u["pst"].as_array().into_iter().flatten().map(|x| baca(teks(&x["name"], ""), &x["p"], &x["p"]["destR"])));
+    Ok(l)
 }
 
 // ---------------------------------------------------------------- dari proyek
@@ -757,9 +913,19 @@ pub fn csv(r: &Ringkasan, kelas: &[crate::cadangan::Kelas], total: &str, keteran
 
 /// CSV tabel umum: kolom pertama `kol0` (Bench / Periode), baris (label, jumlah), baris total, keterangan.
 pub fn csv_tabel(kol0: &str, rows: &[(String, &Jumlah)], total: (&str, &Jumlah), kelas: &[crate::cadangan::Kelas], keterangan: &str) -> String {
+    let baris: Vec<([&str; 1], &Jumlah)> = rows.iter().map(|(l, j)| ([l.as_str()], *j)).collect();
+    csv_kolom([kol0], &baris, ([total.0], total.1), kelas, &Isi::default(), &[], keterangan)
+}
+
+/// `gtCsvX` dengan `N` kolom label (mis. Periode, Fleet), kategori ore, unsur lain, dan tabel tujuan.
+pub fn csv_kolom<const N: usize>(kol: [&str; N], rows: &[([&str; N], &Jumlah)], total: ([&str; N], &Jumlah), kelas: &[crate::cadangan::Kelas], isi: &Isi, tujuan: &[(String, f64, &str)], keterangan: &str) -> String {
     let q = |s: &str| format!("\"{}\"", s.replace('"', "\"\""));
     let mut l = Vec::new();
-    let mut h = vec![q(kol0)];
+    let mut h: Vec<String> = kol.iter().map(|s| q(s)).collect();
+    let kat = !isi.kat.is_empty();
+    if kat {
+        h.insert(1, q("Kategori"));
+    }
     for k in kelas {
         h.push(q(&format!("{} t", k.nama)));
         h.push(q(&format!("{} g/t", k.nama)));
@@ -767,13 +933,20 @@ pub fn csv_tabel(kol0: &str, rows: &[(String, &Jumlah)], total: (&str, &Jumlah),
     for s in ["Total ore t", "Total ore g/t", "Waste BCM", "SR (BCM waste / t ore)", "Logam g", "Logam oz"] {
         h.push(q(s));
     }
+    for u in &isi.unsur {
+        h.extend(kelas.iter().map(|k| q(&format!("{} {u}", k.nama))));
+        h.push(q(&format!("{u} ore")));
+    }
     l.push(h.join(","));
-    let baris = |lab: &str, j: &Jumlah, l: &mut Vec<String>| {
+    let satu = |lab: &[&str; N], ka: &str, j: &Jumlah, l: &mut Vec<String>| {
         let (ot, om, kk) = (j.ore(), j.logam(), j.k());
         if !(ot + j.t[kk] > 0.0) {
             return;
         }
-        let mut c = vec![q(lab)];
+        let mut c: Vec<String> = lab.iter().map(|s| q(s)).collect();
+        if kat {
+            c.insert(1, q(ka));
+        }
         for k in 0..kk {
             c.push(format!("{:.1}", j.t[k]));
             c.push(if j.t[k] > 0.0 { format!("{:.3}", j.gt[k] / j.t[k]) } else { String::new() });
@@ -784,14 +957,30 @@ pub fn csv_tabel(kol0: &str, rows: &[(String, &Jumlah)], total: (&str, &Jumlah),
         c.push(if ot > 0.0 { format!("{:.3}", j.v[kk] / ot) } else { String::new() });
         c.push(format!("{om:.1}"));
         c.push(format!("{:.2}", om / 31.1035));
+        for e in 0..isi.unsur.len() {
+            for k in (0..kk).map(Some).chain([None]) {
+                // gtExCsv: 4 desimal tanpa nol di ekor
+                c.push(j.unsur(e, k).map_or(String::new(), |v| crate::js::to_fixed(v, 4).parse::<f64>().map_or(String::new(), |v| v.to_string())));
+            }
+        }
         l.push(c.join(","));
+    };
+    let baris = |lab: &[&str; N], j: &Jumlah, l: &mut Vec<String>| {
+        satu(lab, "Semua", j, l);
+        if j.ore() + j.t[j.k()] > 0.0 {
+            isi.kat.iter().zip(&j.kat).for_each(|(n, j)| satu(lab, n, j, l));
+        }
     };
     for (lab, j) in rows {
         baris(lab, j, &mut l);
     }
-    baris(total.0, total.1, &mut l);
+    baris(&total.0, total.1, &mut l);
     l.push(String::new());
     l.push(q(keterangan));
+    if !tujuan.is_empty() {
+        l.push([q("Tujuan"), q("Jumlah"), q("Satuan")].join(","));
+        l.extend(tujuan.iter().map(|(d, v, s)| format!("{},{v:.1},{s}", q(d))));
+    }
     format!("\u{feff}{}", l.join("\r\n"))
 }
 
@@ -829,4 +1018,50 @@ pub fn per_periode(blok: &[crate::cadangan::BlokCadangan], k: usize, alok: &[Vec
         }
     }
     (rows, sisa, total)
+}
+
+// ---------------------------------------------------------------- ringkasan otomatis per desain (a46)
+
+impl From<&crate::tin_pit::Grid> for Raster {
+    fn from(g: &crate::tin_pit::Grid) -> Raster {
+        Raster { x0: g.x0, y0: g.y0, cell: g.cell, nx: g.nx, ny: g.ny, z: g.z.clone() }
+    }
+}
+
+/// `agSum`: satu baris ringkasan grade × tonnage sebuah desain
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RingkasDesain {
+    pub ore: f64,
+    pub kadar: f64,
+    /// waste ton dan BCM
+    pub waste_t: f64,
+    pub waste: f64,
+    /// ruang galian di luar block model (BCM)
+    pub luar: f64,
+    pub sr: Option<f64>,
+    pub oz: f64,
+    pub n: usize,
+}
+
+impl RingkasDesain {
+    pub fn baru(h: &HasilLaporan, k: usize) -> RingkasDesain {
+        let t = agregasi(h, k).total;
+        RingkasDesain { ore: t.ore(), kadar: t.kadar().unwrap_or(0.0), waste_t: t.t[k], waste: t.waste(), luar: h.unc, sr: t.sr(), oz: t.logam() / 31.1035, n: h.n_in }
+    }
+    /// angka berubah cukup besar untuk diberitahukan
+    pub fn beda(&self, o: &RingkasDesain) -> bool {
+        [(self.ore, o.ore), (self.waste_t, o.waste_t), (self.waste, o.waste)].iter().any(|(a, b)| (a - b).abs() > 0.5)
+    }
+}
+
+/// Ringkasan seluruh desain hasil *Buat pit* / Staging / Edit pit (tanpa batas poligon).
+pub fn ringkas_pit(m: &ModelBlok, topo: Permukaan, p: &crate::permukaan_pit::Permukaan, a: &Aturan, hb: f64) -> Result<RingkasDesain, String> {
+    let (r, q) = (Raster::from(&p.g), &p.tin);
+    let tin = crate::tin::tinz_tri(&q.x, &q.y, &q.z, &q.t);
+    ringkas_desain(m, topo, Permukaan { raster: &r, tin: tin.as_ref() }, a, hb)
+}
+
+pub fn ringkas_desain(m: &ModelBlok, topo: Permukaan, des: Permukaan, a: &Aturan, hb: f64) -> Result<RingkasDesain, String> {
+    let h = laporan_desain(m, topo, des, a, &OpsiLaporan { hb, presisi: true, ..Default::default() })?;
+    Ok(RingkasDesain::baru(&h, a.kelas.len()))
 }

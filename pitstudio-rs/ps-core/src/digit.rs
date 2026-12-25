@@ -196,3 +196,59 @@ pub fn dga_snap(l: &[[f64; 4]], e: f64, n: f64, tol: f64) -> Option<[f64; 2]> {
     }
     best
 }
+
+/// Impor bentuk awal dari berkas (`#plf` a3 HTML): dari semua string berkas dipilih yang terbesar — string tertutup
+/// (> 3 titik, ujung ≤ 0,5 m) dinilai luasnya, string terbuka panjangnya × 0,001. Tertutup → `poly` (titik penutup dibuang),
+/// terbuka → `line` (garis urat). Hasil: (jenis, titik EN, RL rata-rata titik).
+pub fn pilih_batas(l: &[Vec<[f64; 3]>]) -> Option<(&'static str, Vec<[f64; 2]>, f64)> {
+    let mut best: Option<(&Vec<[f64; 3]>, bool)> = None;
+    let mut ba = -1.0;
+    for s in l {
+        if s.len() < 2 {
+            continue;
+        }
+        let n = s.len();
+        let cl = n > 3 && crate::tin::js_hypot(s[0][0] - s[n - 1][0], s[0][1] - s[n - 1][1]) < 0.5;
+        let mut a = 0.0;
+        if cl {
+            for i in 0..n {
+                let (p, q) = (s[i], s[(i + 1) % n]);
+                a += p[0] * q[1] - q[0] * p[1];
+            }
+            a = (a / 2.0).abs();
+        } else {
+            for i in 1..n {
+                a += crate::tin::js_hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]);
+            }
+            a *= 0.001;
+        }
+        if a > ba {
+            ba = a;
+            best = Some((s, cl));
+        }
+    }
+    let (s, cl) = best?;
+    let zm = s.iter().map(|p| p[2]).sum::<f64>() / s.len() as f64;
+    let src = if cl { &s[..s.len() - 1] } else { &s[..] };
+    Some((if cl { "poly" } else { "line" }, src.iter().map(|p| [p[0], p[1]]).collect(), zm))
+}
+
+#[cfg(test)]
+mod uji_batas {
+    use super::pilih_batas;
+
+    #[test]
+    fn poligon_terbesar_menang_dari_garis() {
+        let kotak = |d: f64, z: f64| vec![[0.0, 0.0, z], [d, 0.0, z], [d, d, z], [0.0, d, z], [0.0, 0.0, z]];
+        let garis = vec![[0.0, 0.0, 300.0], [5000.0, 0.0, 300.0]]; // 5 km × 0,001 = 5 < luas 100
+        let (k, src, zm) = pilih_batas(&[garis.clone(), kotak(5.0, 200.0), kotak(10.0, 250.0)]).unwrap();
+        assert_eq!((k, src.len(), zm), ("poly", 4, 250.0));
+        // garis panjang mengalahkan poligon kecil (luas 1 < 200 km × 0,001)
+        let jauh = vec![[0.0, 0.0, 100.0], [200_000.0, 0.0, 100.0]];
+        assert_eq!(pilih_batas(&[kotak(1.0, 0.0), jauh]).unwrap().0, "line");
+        // string 3 titik dengan ujung bertemu tetap terbuka (HTML: tertutup butuh > 3 titik)
+        let seg = vec![[0.0, 0.0, 0.0], [9.0, 9.0, 0.0], [0.0, 0.1, 0.0]];
+        assert_eq!(pilih_batas(&[seg]).unwrap().0, "line");
+        assert!(pilih_batas(&[vec![[1.0, 1.0, 1.0]]]).is_none());
+    }
+}

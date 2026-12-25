@@ -34,6 +34,7 @@ fn b(v: &Value) -> bool {
 fn ramp(v: &Value) -> Ramp {
     let opt_paths = |x: &Value| if x.is_null() { None } else { Some(paths(x)) };
     Ramp {
+        sbs: Vec::new(),
         ai: v["ai"].as_u64().unwrap_or(0) as usize,
         ex: v["ex"].as_u64().unwrap_or(0) as usize,
         z0: f(&v["z0"]),
@@ -53,6 +54,10 @@ fn ramp(v: &Value) -> Ramp {
         zs: f(&v["zs"]),
         done: b(&v["done"]),
         straight: b(&v["straight"]),
+        spur: b(&v["spur"]),
+        zmin_r: v["zminR"].as_f64().unwrap_or(f64::NAN),
+        zmax_r: v["zmaxR"].as_f64().unwrap_or(f64::NAN),
+        pref: None,
         run: f(&v["run"]),
         ref_: p2(&v["ref"]),
         band_all: opt_paths(&v["bandAll"]),

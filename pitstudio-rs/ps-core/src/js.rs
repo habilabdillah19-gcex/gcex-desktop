@@ -18,6 +18,10 @@ pub fn to_fixed(x: f64, d: usize) -> String {
     }
     let neg = x < 0.0;
     let a = x.abs();
+    // nilai tepat di tengah hanya mungkin bila punya persis d + 1 digit biner pecahan; selain itu pembulatan Rust sama
+    if d < 60 && (a * (1u64 << (d + 1)) as f64).fract() != 0.0 {
+        return format!("{x:.d$}");
+    }
     // ekspansi desimal eksak (f64 berhingga punya ekspansi desimal berhingga ≤ 1074 digit pecahan)
     let full = format!("{a:.1100}");
     let dot = full.find('.').unwrap();

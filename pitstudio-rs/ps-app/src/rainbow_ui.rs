@@ -13,6 +13,8 @@ pub struct RbUi {
     pub o: Opsi,
     pub op: f32,
     pub on: bool,
+    /// `RB.drape`: ditempel di permukaan; false = bidang datar 1 m di atas titik tertinggi
+    pub drape: bool,
     pub hasil: Option<Hasil>,
     pub nm: (String, String),
     pub galat: String,
@@ -22,7 +24,7 @@ pub struct RbUi {
 
 impl Default for RbUi {
     fn default() -> Self {
-        RbUi { buka: false, a: 0, b: 1, o: Opsi::default(), op: 0.8, on: true, hasil: None, nm: Default::default(), galat: String::new(), cache: Vec::new() }
+        RbUi { buka: false, a: 0, b: 1, o: Opsi::default(), op: 0.8, on: true, drape: true, hasil: None, nm: Default::default(), galat: String::new(), cache: Vec::new() }
     }
 }
 
@@ -151,6 +153,10 @@ impl App {
             for i in 0..=nx {
                 let (ci, cj) = ((a0 + i * st).min(a0 + sw), (b0 + j * st).min(b0 + sh));
                 let (x, y) = (r.x0 + ci as f64 * r.cell, r.y1 - cj as f64 * r.cell);
+                if !self.rb.drape {
+                    zv[j * (nx + 1) + i] = r.zt + 1.0;
+                    continue;
+                }
                 let (p, q) = (za(x, y), zb(x, y));
                 let z = if p.is_nan() { q } else if q.is_nan() { p } else { p.max(q) };
                 zv[j * (nx + 1) + i] = if z.is_nan() { r.zt } else { z } + 0.4;
@@ -195,7 +201,7 @@ impl App {
         self.rb_cache();
         let daftar: Vec<String> = self.rb_daftar().into_iter().map(|p| p.nama).collect();
         let mut buka = true;
-        let (mut hitung, mut hapus, mut ubah, mut csv) = (false, false, false, false);
+        let (mut hitung, mut hapus, mut ubah, mut csv, mut png) = (false, false, false, false, false);
         let pos = if self.rect_3d == egui::Rect::NOTHING { egui::pos2(300.0, 120.0) } else { self.rect_3d.right_top() + Vec2::new(-420.0, 72.0) };
         egui::Window::new(t("Rainbow Contour"))
             .id(egui::Id::unique("rainbow"))
@@ -266,8 +272,10 @@ impl App {
                         hitung |= ui.add(egui::Button::new(RichText::new(format!("▶ {}", t("Hitung & tampilkan"))).color(Color32::WHITE)).fill(pri())).clicked();
                         hapus = ui.add_enabled(s.hasil.is_some(), egui::Button::new(t("Hapus"))).clicked();
                         csv = ui.add_enabled(s.hasil.is_some(), egui::Button::new("⇩ CSV")).clicked();
+                        png = ui.add_enabled(s.hasil.is_some(), egui::Button::new("⇩ PNG")).clicked();
                         if s.hasil.is_some() {
                             ubah |= ui.checkbox(&mut s.on, t("Tampilkan di 3D")).changed();
+                            ubah |= ui.checkbox(&mut s.drape, t("Tempel di permukaan")).on_hover_text(t("Tidak dicentang = peta datar di atas titik tertinggi, enak dibaca dari atas.")).changed();
                         }
                     });
                     if !s.galat.is_empty() {
@@ -317,6 +325,9 @@ impl App {
         if ubah {
             self.kotor = true;
         }
+        if png && let Some(path) = rfd::FileDialog::new().add_filter("PNG", &["png"]).set_file_name("rainbow_contour.png").save_file() {
+            self.rb_png(&path);
+        }
         if csv && let Some(r) = &self.rb.hasil {
             let mut s = String::from("lo,hi,luas_m2,volume_m3\n");
             for c in &r.kelas {
@@ -330,5 +341,20 @@ impl App {
                 };
             }
         }
+    }
+
+    /// `rbPng`: peta selisih + legenda sebagai gambar
+    pub(super) fn rb_png(&mut self, path: &std::path::Path) {
+        use ps_core::{layout as ly, layout_lapis as lapis};
+        let Some(r) = &self.rb.hasil else { return };
+        let warna = |k: &str| self.wr.string(k);
+        let a = ly::Alat { warna: &warna, lebar: &cetak::lebar, tr: &t, latar: &[], legenda: None };
+        let l = lapis::LegRainbow { r, step: self.rb.o.step, nama: [&self.rb.nm.0, &self.rb.nm.1] };
+        let (w, h, o) = lapis::rainbow_lembar(&a, &l, &lapis::gambar_rainbow(r, self.rb.o.step));
+        let isi = cetak::raster(&o, w, h, 1.0).ok_or_else(|| "raster".to_string()).and_then(|(w, h, b)| cetak::png(w, h, &b, 96.0));
+        self.pesan = match isi.and_then(|b| std::fs::write(path, b).map_err(|e| e.to_string())) {
+            Ok(()) => tr!("Rainbow disimpan: {}", path.display()),
+            Err(e) => tr!("⚠ Gagal menyimpan: {}", e),
+        };
     }
 }

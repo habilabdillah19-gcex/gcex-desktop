@@ -6,7 +6,7 @@
 //! - `Math.hypot` V8 (penjumlahan Kahan) → [`js_hypot`];
 //! - trigonometri fdlibm (V8) → crate `libm` (juga menjamin hasil sama di Windows/Linux);
 //! - konversi angka JS (`+x`, `x||0`, `x|0`) → [`js_num`] dkk.
-//! Belum diport: blok terkunci manual (PL.lock) dan pembuatan kalender (kalender diberikan sebagai input).
+//! Kalender diberikan sebagai input.
 
 use indexmap::IndexMap;
 use serde::Deserialize;
@@ -174,6 +174,8 @@ pub struct Pengaturan {
 
 #[derive(Debug, Clone, Default)]
 pub struct PeriodeHasil {
+    /// blok terkunci yang digali melanggar urutan
+    pub viol: usize,
     pub p: usize,
     pub lab: String,
     pub cap: f64,
@@ -204,7 +206,9 @@ pub struct PeriodeHasil {
     pub pos: Vec<Vec<usize>>,
     /// Fraksi volume tiap blok yang digali di periode ini (indeks blok, fraksi), urut langkah gali.
     pub frac: Vec<(usize, f64)>,
-    ada: HashSet<usize>,
+    /// fleet penggali tiap potongan `frac`
+    pub frac_fleet: Vec<usize>,
+    pub(crate) ada: HashSet<usize>,
 }
 
 #[derive(Debug, Clone)]
@@ -235,6 +239,25 @@ pub struct HasilJadwal {
     pub buka: Vec<Buka>,
     pub lock: String,
     pub lock_on: bool,
+}
+
+impl HasilJadwal {
+    /// Jumlah periode yang tidak memenuhi target (`plRep` okO / okS / okG). `pintar` = hasil `apRun`: rentang ore & kadar
+    /// (min–maks), selain itu hanya batas bawah.
+    pub fn meleset(&self, tg: &serde_json::Map<String, Value>, pintar: bool) -> usize {
+        let v = |k: &str| js_num(tg.get(k));
+        let (ore, oremax, gmin, gmax, srmax) = (v("ore"), v("oremax"), v("gmin"), v("gmax"), v("srmax"));
+        self.periode
+            .iter()
+            .filter(|q| {
+                let o = (!(ore > 0.0) || q.ore >= ore * 0.98) && (!pintar || !(oremax > 0.0) || q.ore <= oremax * 1.02);
+                let s = !(srmax > 0.0) || !(q.ore > 0.0) || q.wv / q.ore <= srmax * 1.02;
+                let g = q.met / q.ore;
+                let g = !(q.ore > 0.0) || ((!(gmin > 0.0) || g >= gmin) && (!pintar || !(gmax > 0.0) || g <= gmax));
+                !(o && s && g)
+            })
+            .count()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -592,8 +615,21 @@ struct Sisa {
     fi: usize,
 }
 
+/// kolom sulfur: pilihan pengguna bila ada di block model, selain itu kolom pertama bernama sulfur ("" = tidak ada)
+pub fn kolom_sulfur(pilihan: &str, xn: &[String]) -> String {
+    if !pilihan.is_empty() && xn.iter().any(|x| x == pilihan) { pilihan.into() } else { xn.iter().find(|n| sulfur_nama(n)).cloned().unwrap_or_default() }
+}
+
 /// Jalankan jadwal otomatis (setara `apRun` pada mode otomatis pintar).
 pub fn jalankan(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[PeriodeKal]) -> Result<HasilJadwal, String> {
+    jalankan_kunci(inp, cfg, fleet, kal, &[])
+}
+
+/// [`jalankan`] dengan blok yang dikunci ke periode (`PL.lock`: kunci blok → indeks periode, urut sisipan). Blok terkunci tidak
+/// dipilih mesin; pada akhir periodenya digali utuh oleh fleet pertama dan dihitung sebagai pelanggaran urutan (`viol`).
+/// Beda dengan HTML: bench di atas blok terkunci tetap bisa digali sesudahnya, dan blok terkunci tidak pernah digali dua kali
+/// (HTML memajukan puncak kolom walau yang digali bukan bench teratas).
+pub fn jalankan_kunci(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[PeriodeKal], kunci: &[(String, usize)]) -> Result<HasilJadwal, String> {
     let (tg, sq) = (&cfg.tg, &cfg.sq);
     let b = &inp.blok;
     let nbk = b.len();
@@ -611,10 +647,17 @@ pub fn jalankan(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[Per
         _ => "sr",
     }
     .to_string();
+    // Map JS: kunci yang sama ditimpa tanpa memindah posisi; kunci yang bukan blok diabaikan
+    let mut kunci_b: IndexMap<usize, usize> = IndexMap::new();
+    for (key, p) in kunci {
+        if let Some(i) = b.iter().position(|o| &o.key == key) {
+            kunci_b.insert(i, *p);
+        }
+    }
     // kolom sulfur (apSattr)
     let sa: String = if lock == "oks" {
         let st = teks(tg.get("sattr"));
-        if !st.is_empty() && inp.xn.contains(&st) { st } else { inp.xn.iter().find(|n| sulfur_nama(n)).cloned().unwrap_or_default() }
+        kolom_sulfur(&st, &inp.xn)
     } else {
         String::new()
     };
@@ -938,6 +981,58 @@ pub fn jalankan(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[Per
     let mut idle = 0;
     let mut ore_ada = false;
 
+    // take(o, P0, f, fi)
+    macro_rules! ambil {
+        ($pi:expr, $o:expr, $ob:expr, $r:expr, $f:expr, $fi:expr) => {{
+            let (o, ob, r, f, fi) = ($o, $ob, $r, $f, $fi);
+            if !st_b.contains(&ob.k) {
+                buka.push(Buka {
+                    k: ob.k,
+                    ramp: ra.as_ref().map(|v| v[o]),
+                    atas: n_bk.get(&(ob.k + 1)).copied().unwrap_or(0),
+                    ada_atas: left_bk.get(&(ob.k + 1)).copied().unwrap_or(0),
+                    relax: false,
+                });
+            }
+            if !st_a[o] {
+                *n_bk.entry(ob.k).or_insert(0) += 1;
+            }
+            st_a[o] = true;
+            st_b.insert(ob.k);
+            let r = r - f;
+            rem.insert(o, Sisa { r, fi });
+            let p0 = &mut pp[$pi];
+            if p0.ada.insert(o) {
+                p0.blok.push(o);
+            }
+            p0.vol += ob.vol * f;
+            p0.ore += ob.ore * f;
+            p0.met += ob.met * f;
+            if is_ore_b(ob) {
+                p0.ore_l += ob.ore * f;
+            }
+            if !sa.is_empty() && is_su(ob) {
+                p0.su += ob.ore * f;
+            }
+            p0.wv += ob.wv_() * f;
+            p0.wt += ob.waste * f;
+            p0.fu[fi] += ob.vol * f;
+            p0.pos[fi].push(o);
+            p0.frac.push((o, f));
+            p0.frac_fleet.push(fi);
+            last[fi] = Some(o);
+            if r <= 1e-6 {
+                done[o] = Some(p0.p);
+                n_done += 1;
+                rem.shift_remove(&o);
+                let a = &kol[kol_blok[o]];
+                let t = &mut top[kol_blok[o]];
+                while a.get(*t).is_some_and(|&x| done[x].is_some()) {
+                    *t += 1;
+                }
+            }
+        }};
+    }
     for pi in 0..pp.len() {
         if n_done >= nbk && rem.is_empty() {
             break;
@@ -1012,7 +1107,7 @@ pub fn jalankan(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[Per
                             continue;
                         }
                         let q = a[i];
-                        if (ore_s || !rem.contains_key(&q)) && avail(q, &top, &st_a, &st_b, &n_bk, relax) {
+                        if (ore_s || !rem.contains_key(&q)) && !kunci_b.contains_key(&q) && avail(q, &top, &st_a, &st_b, &n_bk, relax) {
                             e.push(q);
                         }
                     }
@@ -1230,46 +1325,15 @@ pub fn jalankan(inp: &InputJadwal, cfg: &Pengaturan, fleet: &[Fleet], kal: &[Per
             if !(f > 1e-6) {
                 break;
             }
-            if !st_b.contains(&ob.k) {
-                buka.push(Buka {
-                    k: ob.k,
-                    ramp: ra.as_ref().map(|v| v[o]),
-                    atas: n_bk.get(&(ob.k + 1)).copied().unwrap_or(0),
-                    ada_atas: left_bk.get(&(ob.k + 1)).copied().unwrap_or(0),
-                    relax: false,
-                });
-            }
-            if !st_a[o] {
-                *n_bk.entry(ob.k).or_insert(0) += 1;
-            }
-            st_a[o] = true;
-            st_b.insert(ob.k);
-            let r = r - f;
-            rem.insert(o, Sisa { r, fi });
-            let p0 = &mut pp[pi];
-            if p0.ada.insert(o) {
-                p0.blok.push(o);
-            }
-            p0.vol += ob.vol * f;
-            p0.ore += ob.ore * f;
-            p0.met += ob.met * f;
-            if is_ore_b(ob) {
-                p0.ore_l += ob.ore * f;
-            }
-            if !sa.is_empty() && is_su(ob) {
-                p0.su += ob.ore * f;
-            }
-            p0.wv += ob.wv_() * f;
-            p0.wt += ob.waste * f;
-            p0.fu[fi] += ob.vol * f;
-            p0.pos[fi].push(o);
-            p0.frac.push((o, f));
-            last[fi] = Some(o);
-            if r <= 1e-6 {
-                done[o] = Some(p0.p);
-                n_done += 1;
-                rem.shift_remove(&o);
-                top[kol_blok[o]] += 1;
+            ambil!(pi, o, ob, r, f, fi);
+        }
+        // blok terkunci ke periode ini
+        for (&o, &p) in &kunci_b {
+            if p == pp[pi].p && done[o].is_none() {
+                let ob = &b[o];
+                let r = rem.get(&o).map_or(1.0, |v| v.r);
+                pp[pi].viol += 1;
+                ambil!(pi, o, ob, r, r, 0);
             }
         }
         let p0 = &mut pp[pi];

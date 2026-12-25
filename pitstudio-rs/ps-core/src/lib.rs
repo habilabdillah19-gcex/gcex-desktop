@@ -2,13 +2,19 @@
 //! Model blok di atas grid kotak-hitung, pembentuk mesh 3D, dan raycast pemilihan blok.
 
 pub mod berkas;
+pub mod bm3d;
 pub mod cadangan;
 pub mod cadangan_pit;
 pub mod digit;
+pub mod gt_jalur;
+pub mod hauling;
 pub mod clipper;
 pub mod desain;
 pub mod ekspor_pit;
 pub mod jadwal;
+pub mod jalur;
+pub mod jalur_alat;
+pub mod kendali;
 pub mod js;
 pub mod jsmath;
 pub mod laporan;
@@ -16,15 +22,21 @@ pub mod laporan_bm;
 pub mod mdl;
 pub mod permukaan_pit;
 pub mod pitshell;
+pub mod bentuk_blok;
 pub mod catchment;
 pub mod catchment_poligon;
 pub mod pit_final;
 pub mod proyek_pit;
 pub mod rencana;
+pub mod muka_jadwal;
 pub mod rainbow;
 pub mod sayatan;
 pub mod shell_desain;
 pub mod shell_ekspor;
+pub mod layout;
+pub mod orto;
+pub mod layout_lapis;
+pub mod topowarna;
 pub mod trim_topo;
 pub mod tin;
 pub mod tin_pit;
@@ -90,6 +102,8 @@ pub struct Proyek {
 
 /// Penanda segitiga permukaan (bukan blok) di `Mesh::tri_blok`: klik tidak memilih blok.
 pub const PERMUKAAN: u32 = u32::MAX;
+/// `tri_blok` segitiga topografi asli: bukan blok, warnanya diatur [`topowarna::warnai`]
+pub const TOPO: u32 = u32::MAX - 1;
 
 impl Proyek {
     /// Proyek tanpa grid hitung & blok, hanya menentukan pusat / kamera untuk data berkas (project `.pit.json`
@@ -265,12 +279,19 @@ pub fn tambah_permukaan(m: &mut Mesh, tin: &tin::Tin, o: &[f64; 3]) {
             m.nrm.push(n.to_array());
             m.col.push(rgb);
         }
-        m.tri_blok.push(PERMUKAAN);
+        m.tri_blok.push(TOPO);
     }
 }
 
-/// Tambahkan segitiga terindeks (permukaan pit / topografi terpotong) ke mesh, id [`PERMUKAAN`]; `warna(z)` per
-/// segitiga dari rata-rata elevasi. Normal diarahkan ke atas seperti [`tambah_permukaan`].
+/// `tambah_segitiga` untuk topografi (id [`TOPO`], warna dari [`topowarna::warnai`])
+pub fn tambah_topo(m: &mut Mesh, x: &[f64], y: &[f64], z: &[f64], t: &[u32], o: &[f64; 3]) {
+    let n = m.tri_blok.len();
+    tambah_segitiga(m, x, y, z, t, o, &|_| [0.7; 3]);
+    m.tri_blok[n..].fill(TOPO);
+}
+
+/// Tambahkan segitiga terindeks (permukaan pit) ke mesh, id [`PERMUKAAN`]; `warna(z)` per segitiga dari rata-rata elevasi.
+/// Normal diarahkan ke atas seperti [`tambah_permukaan`].
 pub fn tambah_segitiga(m: &mut Mesh, x: &[f64], y: &[f64], z: &[f64], t: &[u32], o: &[f64; 3], warna: &dyn Fn(f64) -> [f32; 3]) {
     for q in t.chunks_exact(3) {
         let s = [q[0], q[1], q[2]].map(|i| i as usize);
@@ -419,6 +440,11 @@ pub fn bangun_mesh(p: &Proyek, t: &Tampilan) -> Mesh {
 /// Sama dengan [`bangun_mesh`], tetapi blok dengan indeks di `sembunyi` ikut disembunyikan
 /// (dipakai animasi alat: blok hilang begitu selesai digali).
 pub fn bangun_mesh_sembunyi(p: &Proyek, t: &Tampilan, sembunyi: &std::collections::HashSet<usize>) -> Mesh {
+    bangun_mesh_warna(p, t, sembunyi, None)
+}
+
+/// Sama dengan [`bangun_mesh_sembunyi`] dengan warna per blok (indeks blok proyek) menggantikan `t.warna`.
+pub fn bangun_mesh_warna(p: &Proyek, t: &Tampilan, sembunyi: &std::collections::HashSet<usize>, khusus: Option<&[[f32; 3]]>) -> Mesh {
     let o = p.pusat();
     let idx = p.indeks_blok();
     let kr = rentang_bench(p);
@@ -488,7 +514,7 @@ pub fn bangun_mesh_sembunyi(p: &Proyek, t: &Tampilan, sembunyi: &std::collection
                 if (0..4).all(|n| zt[n] - zb[n] < eps) {
                     continue;
                 }
-                let rgb = warna_blok(p, &p.blok[bi], t, kr, gmaks);
+                let rgb = khusus.and_then(|w| w.get(bi).copied()).unwrap_or_else(|| warna_blok(p, &p.blok[bi], t, kr, gmaks));
                 let v = |n: usize, h: f64| Vec3::new(q[n].x, q[n].y, z(h));
                 // permukaan atas: bagian topografi di dalam rentang bench (dipotong tepat di kontur
                 // elevasi bench → batas bench lurus, tidak bergerigi), plus bagian datar di elevasi

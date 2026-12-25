@@ -32,6 +32,11 @@ pub struct PitUi {
     pub be_sel: Option<usize>,
     pub be_d: f64,
     pub be_up: bool,
+    /// a52: jendela "Pilih pit untuk diedit", bagian Properti yang dibuka sekali ("awal" / "edit"), parameter pit impor terbaca
+    pub pilih_edit: bool,
+    pub buka_bagian: Option<&'static str>,
+    pub terbaca: Option<super::edit_ui::Terbaca>,
+    pub terbaca_tunda: Option<Arc<Mutex<Option<super::edit_ui::Terbaca>>>>,
 }
 
 impl Default for PitUi {
@@ -54,6 +59,11 @@ impl Default for PitUi {
             be_sel: None,
             be_d: 5.0,
             be_up: false,
+            pilih_edit: false,
+            // kait uji PITSTUDIO_BAGIAN=awal: bagian parameter terbuka sejak awal
+            buka_bagian: std::env::var_os("PITSTUDIO_BAGIAN").map(|_| "awal"),
+            terbaca: None,
+            terbaca_tunda: None,
         }
     }
 }
@@ -108,15 +118,17 @@ fn chrono_lokal() -> (i64, u32, u32) {
 impl App {
     /// Mulai "Buat pit" di thread latar.
     pub(super) fn buat_pit(&mut self) {
-        let Some(pj) = self.pit.clone() else { return };
-        if self.pf.jalan.is_some() {
+        let Some(pj) = self.pit_kini() else { return };
+        if self.pf.jalan.is_some() || !self.sg_boleh_buat() {
             return;
         }
+        self.pd_lepas();
         let ter = self.ter_aktif();
+        let lnk = self.lnk_aktif();
         let k: Kerja = Arc::new(Mutex::new(None));
         let k2 = k.clone();
         std::thread::spawn(move || {
-            let r = std::panic::catch_unwind(|| ps_core::pit_final::buat_ter(&pj, ter)).unwrap_or_else(|_| Err(t("galat internal saat membuat pit").into()));
+            let r = std::panic::catch_unwind(|| ps_core::pit_final::buat_dgn(&pj, ter, lnk)).unwrap_or_else(|_| Err(t("galat internal saat membuat pit").into()));
             if let Ok(mut g) = k2.lock() {
                 *g = Some(r);
             }
@@ -125,7 +137,7 @@ impl App {
         self.pf.galat.clear();
         self.pf.edit_jalan = false;
         self.pf.sebelum = None;
-        self.pesan = t("Membuat pit…").into();
+        self.pesan = if self.staging() { t("Membuat staging…") } else { t("Membuat pit…") }.into();
     }
 
     /// Poligon zona (x,y) untuk mesin edit.
@@ -135,7 +147,7 @@ impl App {
 
     /// Edit pit → Push Back (`push`) / Shrinkage (a6 runResize) seluruh pit sejauh `d` m.
     pub(super) fn ubah_ukuran_pit(&mut self, push: bool, d: f64) {
-        let (Some(pj), Some(cur)) = (self.pit.clone(), self.pf.hasil.clone()) else { return };
+        let (Some(pj), Some(cur)) = (self.pit_edit(), self.pf.hasil.clone()) else { return };
         if self.pf.jalan.is_some() {
             return;
         }
@@ -185,7 +197,7 @@ impl App {
 
     /// Edit pit → bentuk ulang bench di bawah string terpilih yang digeser (a6 runEdit, tanpa jalan).
     pub(super) fn bentuk_ulang_pit(&mut self) {
-        let (Some(pj), Some(cur), Some(sel)) = (self.pit.clone(), self.pf.hasil.clone(), self.pf.be_sel) else { return };
+        let (Some(pj), Some(cur), Some(sel)) = (self.pit_edit(), self.pf.hasil.clone(), self.pf.be_sel) else { return };
         if self.pf.jalan.is_some() {
             return;
         }
@@ -220,7 +232,7 @@ impl App {
 
     /// Edit pit → Perdalam (a6 runDeepen): pit sekarang = pit lama, bench baru sampai RL `zt`.
     pub(super) fn perdalam_pit(&mut self, zt: f64) {
-        let (Some(pj), Some(cur)) = (self.pit.clone(), self.pf.hasil.clone()) else { return };
+        let (Some(pj), Some(cur)) = (self.pit_edit(), self.pf.hasil.clone()) else { return };
         if self.pf.jalan.is_some() {
             return;
         }
@@ -235,7 +247,8 @@ impl App {
                 let r = match &zona {
                     Some(z) => ps_core::pit_final::perdalam_sump(&pj, &l, zt, z, sj, sl),
                     None => ps_core::pit_final::perdalam(&pj, &l, zt),
-                };
+                }
+                .map_err(|e| e.replace(" atau sudah di luar batas pit final", "") + t(" Saran: perlebar poligon sump, kecilkan \"Lantai sump min\", atau pilih RL lantai baru yang lebih dangkal."));
                 r.map(|(mut p, e)| {
                     let mut info = vec![tr!(
                         "Lantai RL {} → {} · {} bench baru di bawah · +{} m³",
@@ -244,6 +257,9 @@ impl App {
                         e.n_baru,
                         angka(p.vol.tot - vol0, 0)
                     )];
+                    if let Some(h) = e.h2 {
+                        info.push(tr!("Tinggi bench di bawah lantai lama disesuaikan {} m agar tepat sampai RL {}.", angka(h, 1), angka(zt, 1)));
+                    }
                     if e.up > 0 {
                         info.push(tr!("Pushback: lantai lama dilebarkan {} m agar muat; {} bench dinding lama disesuaikan sampai RL {}.", angka(e.delta, 1), e.up, angka(e.zstop, 1)));
                     }
@@ -289,14 +305,63 @@ impl App {
                 self.pf.hasil = Some(Arc::new(p));
                 self.pilih = Pilih::PitFinal;
                 self.kotor = true;
+                self.hr_pit_baru();
             }
             Ok(p) => {
                 // kait uji: PITSTUDIO_PERDALAM=<RL> → perdalam otomatis setelah pit dibuat
                 let zt_uji = std::env::var("PITSTUDIO_PERDALAM").ok().and_then(|v| v.parse::<f64>().ok());
                 self.pesan = tr!("Pit dibuat: {} bench · {} m³ galian · {} ms", p.hasil.bench.len(), angka(p.vol.tot, 0), p.ms);
+                if self.topo_mati() {
+                    self.pesan = t("⚠ Pit dibuat TANPA topografi karena lapisan Topografi dimatikan (galian 0 m³). Nyalakan lapisan Topografi, lalu Buat pit lagi.").into();
+                }
+                self.ra_pit_baru(&p);
+                self.pf.terbaca = None;
                 self.pf.hasil = Some(Arc::new(p));
                 self.pilih = Pilih::PitFinal;
                 self.kotor = true;
+                self.hr_pit_baru();
+                // kait uji: PITSTUDIO_RAINBOW=3 → Rainbow topografi − pit setelah pit dibuat
+                if std::env::var("PITSTUDIO_RAINBOW").is_ok_and(|v| v == "3") {
+                    self.buka_rainbow();
+                    self.rb.drape = std::env::var("PITSTUDIO_RB_DATAR").is_err();
+                    self.rb_hitung();
+                }
+                // kait uji: PITSTUDIO_HAULING="lurus;e,n" → Hauling Road dari ujung jalan pit (lihat hr_kait)
+                if let Ok(v) = std::env::var("PITSTUDIO_HAULING") {
+                    self.hr_kait(&v);
+                }
+                // kait uji: PITSTUDIO_STAGING → pindah ke Staging, pakai hasil ini sebagai batas, buat staging (lihat sg_kait)
+                if let Ok(v) = std::env::var("PITSTUDIO_STAGING")
+                    && !self.staging()
+                    && self.sg.lain.is_none()
+                {
+                    self.sg_kait(&v);
+                    return;
+                }
+                // kait uji: PITSTUDIO_RANCANG=1 bandingkan pola jalan, =2 lalu pakai yang terbaik
+                if std::env::var_os("PITSTUDIO_RANCANG").is_some() && !self.rc.buka {
+                    self.rc.buka = true;
+                    self.rc_mulai();
+                }
+                // kait uji: PITSTUDIO_BLOK → blok tambang & jadwal dari pit ini (lihat bt_kait)
+                if let Ok(v) = std::env::var("PITSTUDIO_BLOK") {
+                    self.bt_kait(&v);
+                }
+                // kait uji: PITSTUDIO_FRONT → satu bulan front galian (lihat fr_kait)
+                if let Ok(v) = std::env::var("PITSTUDIO_FRONT") {
+                    self.fr_kait(&v);
+                }
+                // kait uji: PITSTUDIO_PANDU → desain terpandu / bench demi bench (lihat pd_kait)
+                if let Ok(v) = std::env::var("PITSTUDIO_PANDU") {
+                    self.pd_kait(&v, ctx);
+                }
+                // kait uji: PITSTUDIO_RAMPLUAR=1 banding, =2 banding lalu pakai
+                if let Ok(v) = std::env::var("PITSTUDIO_RAMPLUAR")
+                    && self.ro.awal()
+                {
+                    self.ro_buka();
+                    self.ro.pakai_nanti = v == "2";
+                }
                 if let Some(dir) = self.pf.ekspor_tunda.take() {
                     self.ekspor_semua(&dir);
                 }
@@ -331,6 +396,11 @@ impl App {
                         }
                     }
                 }
+                // kait uji: PITSTUDIO_MANUAL="pilih:3;offset:5,0,1;perbarui" → Edit Manual / Play-Doh (lihat man_kait)
+                if let Ok(v) = std::env::var("PITSTUDIO_MANUAL") {
+                    self.man_kait(&v);
+                    return;
+                }
                 // kait uji: PITSTUDIO_BENTUK="urutan,jarak[,up]" → bentuk ulang string ke-urutan daftar bench
                 if let Ok(v) = std::env::var("PITSTUDIO_BENTUK") {
                     let a: Vec<&str> = v.split(',').collect();
@@ -344,6 +414,17 @@ impl App {
                             return;
                         }
                     }
+                }
+                // kait uji: PITSTUDIO_EDIT_IMPOR=berkas | - → Pilih pit untuk diedit (lihat edit_kait)
+                if let Ok(v) = std::env::var("PITSTUDIO_EDIT_IMPOR") {
+                    self.edit_kait(&v);
+                    return;
+                }
+                // kait uji: PITSTUDIO_SAYAT=RL → digit poligon dasar dengan tampilan disayat di RL itu
+                if let Some(z) = std::env::var("PITSTUDIO_SAYAT").ok().and_then(|v| v.parse().ok()) {
+                    self.prm_set("srl", Some(z));
+                    self.dga.sayat = true;
+                    self.dig_mulai("poly");
                 }
                 // kait uji: PITSTUDIO_ZONA="e,n;e,n;..." → zona / sump Edit pit
                 let zb = self.pf.hasil.as_ref().map_or(0.0, |h| h.hasil.zmin);
@@ -374,9 +455,10 @@ impl App {
 
     /// Hapus hasil pit (tombol "Hapus hasil").
     pub(super) fn hapus_pit(&mut self) {
+        self.pd_lepas();
         self.pf.hasil = None;
         self.pf.galat.clear();
-        self.kotor = true;
+        self.hr_pit_baru();
     }
 
     /// Tambahkan pit (permukaan, topografi terpotong) ke mesh; `true` bila topografi sudah digambar dari hasil pit.
@@ -384,32 +466,26 @@ impl App {
         let Some(p) = &self.pf.hasil else { return false };
         let s = &p.surf.tin;
         ps_core::tambah_segitiga(m, &p.mesh_pit.x, &p.mesh_pit.y, &p.mesh_pit.z, &p.mesh_pit.t, o, &|z| ps_core::warna_pit(z, s.z0, s.z1));
-        let (mut z0, mut z1) = (f64::MAX, f64::MIN);
         for q in &p.mesh_topo {
-            for &z in &q.z {
-                z0 = z0.min(z);
-                z1 = z1.max(z);
-            }
-        }
-        for q in &p.mesh_topo {
-            ps_core::tambah_segitiga(m, &q.x, &q.y, &q.z, &q.t, o, &|z| ps_core::warna_topo(z, z0, z1));
+            ps_core::tambah_topo(m, &q.x, &q.y, &q.z, &q.t, o);
         }
         !p.mesh_topo.is_empty()
+    }
+
+    /// titik topografi yang sudah tergali pit yang tampil
+    pub(super) fn pit_tergali(&self, p: [f64; 3]) -> bool {
+        self.pf.hasil.as_ref().filter(|h| !h.mesh_topo.is_empty()).is_some_and(|h| ps_core::tin_pit::grid_z(&h.surf.g, p[0], p[1]) < p[2] - 0.3)
     }
 
     /// Garis string pit (crest / toe / lantai / garis potong topo) berwarna, format `impor::vertex_garis`.
     pub(super) fn garis_pit(&self, v: &mut Vec<f32>, o: [f64; 3]) {
         let Some(p) = &self.pf.hasil else { return };
-        let rgb = |u: u32| ps_core::hex(u);
-        for s in p.hasil.s.iter().chain(&p.day) {
-            let c = match s.t.as_str() {
-                "crest" => rgb(0x1b2a4e),
-                "toe" => rgb(0x2f6fb5),
-                "floor" => rgb(0xc92a2a),
-                "day" => rgb(0xe8590c),
-                _ => rgb(0x555555),
-            };
-            for w in s.pts.windows(2) {
+        let bulan = self.fr_string();
+        // string bench dipotong di topografi seperti HTML; garis potong topografi (`day`) dan jalan luar utuh
+        let potong = p.hasil.s.iter().chain(&bulan).flat_map(|s| p.potongan_tampil(s).into_iter().map(move |q| (s, q)));
+        for (s, pts) in potong.chain(p.day.iter().map(|s| (s, s.pts.clone()))) {
+            let c = ps_core::hex(self.wr.string(&s.t));
+            for w in pts.windows(2) {
                 for q in w {
                     v.extend_from_slice(&[(q[0] - o[0]) as f32, (q[1] - o[1]) as f32, (q[2] - o[2]) as f32]);
                     v.extend_from_slice(&c);
@@ -420,8 +496,9 @@ impl App {
 
     /// Panel Properti → Pit final.
     pub(super) fn properti_pit_final(&mut self, ui: &mut egui::Ui) {
-        ui.label(tebal(t("Pit final")));
+        ui.label(tebal(self.nama_jenis()));
         ui.add_space(4.0);
+        self.sg_panel_batas(ui);
         self.properti_bentuk_awal(ui);
         ui.add_space(4.0);
         let ada_base = self.pit.as_ref().is_some_and(|p| p.get("base").is_some_and(|b| !b.is_null()));
@@ -436,11 +513,14 @@ impl App {
         ui.horizontal(|ui| {
             let sibuk = self.pf.jalan.is_some();
             if ui
-                .add_enabled(!sibuk, egui::Button::new(t("Buat pit")))
+                .add_enabled(!sibuk, egui::Button::new(if self.staging() { t("Buat staging") } else { t("Buat pit") }))
                 .on_hover_text(t("Bentuk awal → bench-bench → permukaan pit & volume (mode dari dasar, tanpa jalan)"))
                 .clicked()
             {
                 self.buat_pit();
+            }
+            if ui.add_enabled(!sibuk, egui::Button::new(t("▤ Bench demi bench"))).on_hover_text(t("Pratinjau satu bench dan jalannya, atur arah / switchback / zona turun, terima, lalu lanjut ke bench berikutnya")).clicked() {
+                if self.pd.jalan() { self.pd.buka = true } else { self.pd_mulai(false, ui.ctx()) }
             }
             if sibuk {
                 ui.spinner();
@@ -467,18 +547,24 @@ impl App {
             baris(t("Lantai"), format!("RL {}", angka(p.hasil.zmin, 1)));
             baris(t("Crest teratas"), format!("RL {}", angka(ztop, 1)));
         });
+        self.sg_info(ui, &p);
         for w in &p.hasil.warn {
             let w = w.trim_start_matches(['⚠', ' ']);
             let (c, w) = if let Some(x) = w.strip_prefix('ℹ') { (redup(), x.trim()) } else { (Color32::from_rgb(0xb3, 0x5c, 0x00), w) };
             ui.label(RichText::new(w).color(c).small());
+        }
+        if let Some(n) = &p.rapi {
+            self.baris_rapi(ui, n);
         }
         // info panel hasil (perbaikan otomatis jalan terlipat a11)
         for w in &p.hasil.info {
             let c = if w.starts_with('⚠') { Color32::from_rgb(0xb3, 0x5c, 0x00) } else { redup() };
             ui.label(RichText::new(w.trim_start_matches(['⚠', 'ℹ', ' '])).color(c).small());
         }
+        self.tombol_terbaca(ui);
         ui.add_space(6.0);
-        egui::CollapsingHeader::new(t("Edit pit")).default_open(false).show(ui, |ui| {
+        let buka = self.pf.buka_bagian.take_if(|b| *b == "edit").is_some();
+        egui::CollapsingHeader::new(t("Edit pit")).default_open(false).open((buka || self.et.aktif || self.man.kuas).then_some(true)).show(ui, |ui| {
             ui.small(RichText::new(t("Bench baru di bawah lantai pit sekarang. Bila lantai baru tidak muat, dinding lama didorong (pushback) sampai menyatu dengan desain lama; jalan meniru jalan lama.")).color(redup()));
             let h = if p.prm[0] > 0.0 { p.prm[0] } else { 10.0 };
             let mut zt = self.pf.zt.unwrap_or(p.hasil.zmin - 2.0 * h);

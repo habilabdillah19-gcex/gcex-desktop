@@ -47,7 +47,7 @@ impl App {
         }
     }
 
-    fn trim_kembalikan(&mut self) {
+    pub(super) fn trim_kembalikan(&mut self) {
         if let Some((h, a)) = self.trim.hasil.take() {
             if h < self.lapisan.len() {
                 self.lapisan.remove(h);

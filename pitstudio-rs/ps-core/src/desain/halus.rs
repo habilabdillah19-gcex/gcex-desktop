@@ -478,7 +478,7 @@ fn sm_seg_x(a: P3, b: P3, c: P3, d: P3, strict: bool) -> bool {
     }
     true
 }
-fn sm_dist(p: [f64; 2], a: P3, b: P3) -> f64 {
+pub(crate) fn sm_dist(p: [f64; 2], a: P3, b: P3) -> f64 {
     let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
     let l = dx * dx + dy * dy;
     let t = if l > 0.0 { ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l } else { 0.0 };
@@ -603,6 +603,24 @@ fn is_open(p: &[P3]) -> bool {
 fn sm_sig(m: &Mesin) -> f64 {
     let v = m.k.num("pss");
     if v.is_finite() && v > 0.0 { v } else { 0.0 }
+}
+
+/// a16 pembungkus `xrBuild1`: crest potongan / kaki timbunan Hauling Road dihaluskan (ujung tetap), z ke topografi
+pub(crate) fn halus_hauling(m: &Mesin, p: &[P3]) -> Option<Vec<P3>> {
+    let sig = sm_sig(m);
+    if sig == 0.0 {
+        return None;
+    }
+    let r = sm_line(p, 6f64.max(2.0 * sig), &|_, _| None, false, true)?;
+    Some(
+        densify(&r.z, 1.0)
+            .into_iter()
+            .map(|p| {
+                let t = m.topo_z(p[0], p[1]);
+                [p[0], p[1], if t.is_finite() { t } else { p[2] }]
+            })
+            .collect(),
+    )
 }
 
 /// a16 `strSmooth(S0)` (tanpa EX: Desain baru tidak meminjam jalan final)

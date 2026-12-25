@@ -290,7 +290,7 @@ fn kotak(v: &mut Vec<f32>, m: Mat4, c: Vec3, s: Vec3, rgb: [f32; 3]) {
 }
 
 /// Excavator backhoe (sumbu lokal x = maju, z = atas), meniru schExc HTML.
-fn excavator(v: &mut Vec<f32>, m: Mat4, l: f32, ayun: f32, angguk: f32, warna: [f32; 3]) {
+pub fn excavator(v: &mut Vec<f32>, m: Mat4, l: f32, ayun: f32, angguk: f32, warna: [f32; 3]) {
     let b = |v: &mut Vec<f32>, m: Mat4, c: [f32; 3], s: [f32; 3], rgb| kotak(v, m, Vec3::from(c) * l, Vec3::from(s) * l, rgb);
     b(v, m, [0.0, 0.3, 0.11], [1.0, 0.22, 0.22], GELAP);
     b(v, m, [0.0, -0.3, 0.11], [1.0, 0.22, 0.22], GELAP);
@@ -309,7 +309,7 @@ fn excavator(v: &mut Vec<f32>, m: Mat4, l: f32, ayun: f32, angguk: f32, warna: [
 }
 
 /// Dump truck (sumbu lokal x = maju), meniru schTruck HTML; `jungkit` = sudut bak saat dump.
-fn truk(v: &mut Vec<f32>, m: Mat4, l: f32, muat: bool, jungkit: f32) {
+pub fn truk(v: &mut Vec<f32>, m: Mat4, l: f32, muat: bool, jungkit: f32) {
     let b = |v: &mut Vec<f32>, m: Mat4, c: [f32; 3], s: [f32; 3], rgb| kotak(v, m, Vec3::from(c) * l, Vec3::from(s) * l, rgb);
     b(v, m, [0.0, 0.0, 0.2], [1.0, 0.42, 0.14], GELAP);
     for x in [0.33, -0.12, -0.32] {

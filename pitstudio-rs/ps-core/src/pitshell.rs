@@ -1139,20 +1139,21 @@ pub struct Isian {
     pub rf: Option<(f64, f64, f64)>,
 }
 
+/// isian bawaan = formulir Pit Studio HTML
 impl Default for Isian {
     fn default() -> Self {
         Isian {
-            price: 1800.0,
-            rec: 0.9,
+            price: 3000.0,
+            rec: 0.8,
             cut: 0.5,
-            proc_: 12.0,
-            mine: 2.5,
-            sgc: 2.6,
+            proc_: 25.0,
+            mine: 3.0,
+            sgc: 2.7,
             ang: 45.0,
-            w: 20.0,
-            sr: 8.0,
-            b: 10.0,
-            d: 30.0,
+            w: 25.0,
+            sr: 4.0,
+            b: 5.0,
+            d: 60.0,
             level: 1.0,
             ulang: false,
             mo: 0.0,
@@ -1390,6 +1391,63 @@ pub fn permukaan_shell(g: &Kisi, cells: &[usize]) -> (Vec<f64>, Vec<bool>) {
         })
         .collect();
     (z, tg)
+}
+
+/// Permukaan pit shell berwarna nilai kolom (a100 `pshSurf`): titik di pusat kolom (dunia, sudah + 0,3 m), warna per titik,
+/// segitiga, dan skala warna `sk` = persentil 95 |nilai kolom| (USD/m²).
+pub struct PermukaanNilai {
+    pub sk: f64,
+    pub pos: Vec<[f64; 3]>,
+    pub col: Vec<[f64; 3]>,
+    pub idx: Vec<u32>,
+}
+
+pub fn permukaan_nilai(v: &Voxel, g: &Kisi, p: &Isian, mk: Option<&[f64]>, cells: &[usize]) -> PermukaanNilai {
+    let (nx, ny, b) = (g.nx, g.ny, g.b);
+    let a = nx * ny;
+    let (z, tg) = permukaan_shell(g, cells);
+    let (rv, po) = (p.rec * p.price / 31.1035, p.proc_ + p.mo);
+    let mut vc = vec![0.0; a];
+    for &q in cells.iter().filter(|_| !v.ton.is_empty()) {
+        vc[q % a] += v.met[q] * rv - v.ore[q] * po - v.ton[q] * mk.map_or(p.mine, |k| k[q / a]);
+    }
+    let mut ab: Vec<f64> = (0..a).filter(|&c| tg[c]).map(|c| (vc[c] / (b * b)).abs()).collect();
+    ab.sort_by(f64::total_cmp);
+    let sk = if ab.is_empty() { 1.0 } else { ab[(ab.len() - 1).min((ab.len() as f64 * 0.95).floor() as usize)].max(1e-9) };
+    // kolom shell + kolom yang sudah tergali (pit eksisting)
+    let ex: Vec<bool> = (0..a).map(|c| tg[c] || (z[c].is_finite() && g.topo[c] > -1e29 && z[c] < g.topo[c] - 0.1)).collect();
+    const C0: [f64; 3] = [239.0, 239.0, 239.0];
+    const CP: [f64; 3] = [37.0, 125.0, 224.0];
+    const CN: [f64; 3] = [236.0, 70.0, 71.0];
+    let mut vid = vec![u32::MAX; a];
+    let mut o = PermukaanNilai { sk, pos: Vec::new(), col: Vec::new(), idx: Vec::new() };
+    for j in 0..ny.saturating_sub(1) {
+        for i in 0..nx.saturating_sub(1) {
+            let k = [j * nx + i, j * nx + i + 1, (j + 1) * nx + i, (j + 1) * nx + i + 1];
+            if !k.iter().any(|&c| ex[c]) || !k.iter().all(|&c| z[c].is_finite()) {
+                continue;
+            }
+            let id = k.map(|c| {
+                if vid[c] == u32::MAX {
+                    vid[c] = o.pos.len() as u32;
+                    let (ci, cj) = (c % nx, c / nx);
+                    o.pos.push([g.x0 + (ci as f64 + 0.5) * b, g.y0 + (cj as f64 + 0.5) * b, z[c] + 0.3]);
+                    let t = if tg[c] { (vc[c] / (b * b) / sk).clamp(-1.0, 1.0) } else { 0.0 };
+                    let (e, u) = (if t >= 0.0 { CP } else { CN }, t.abs());
+                    o.col.push([0, 1, 2].map(|d| (C0[d] + (e[d] - C0[d]) * u) / 255.0));
+                }
+                vid[c]
+            });
+            o.idx.extend_from_slice(&[id[0], id[1], id[3], id[0], id[3], id[2]]);
+        }
+    }
+    o
+}
+
+/// Warna garis crest shell bersarang (`pshRamp`): oranye muda (RF terkecil) → tua.
+pub fn warna_rf(t: f64) -> [u8; 3] {
+    let (a, b) = ([248.0, 185.0, 143.0], [166.0, 64.0, 12.0]);
+    [0, 1, 2].map(|d| (a[d] + (b[d] - a[d]) * t + 0.5f64).floor() as u8)
 }
 
 /// `pshCellsPoly(list,g,grow)`: gabungan bujur sangkar kolom (i, j), diperbesar `grow`

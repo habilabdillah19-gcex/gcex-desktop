@@ -43,7 +43,12 @@ impl App {
         if self.pit_kosong() {
             return None;
         }
-        let teks = ps_core::proyek_pit::teks(&self.susun_pit());
+        let mut pj = self.susun_pit();
+        self.or_simpan(&mut pj);
+        if let Some(q) = self.psh_simpan() {
+            pj["pshell"] = q;
+        }
+        let teks = ps_core::proyek_pit::teks(&ps_core::proyek_pit::untuk_simpan(&pj));
         match self.gudang().taruh(&teks, sebab, cp::sekarang_ms()) {
             Ok(b) => Some(b),
             Err(e) => {
@@ -167,7 +172,7 @@ impl App {
                 || rfd::MessageDialog::new()
                     .set_level(rfd::MessageLevel::Warning)
                     .set_title("Pit Studio")
-                    .set_description(tr!("Pulihkan cadangan {}?\\nKeadaan sekarang dicadangkan dulu.", umur(e.t)))
+                    .set_description(tr!("Pulihkan cadangan {}?\nKeadaan sekarang dicadangkan dulu.", umur(e.t)))
                     .set_buttons(rfd::MessageButtons::OkCancel)
                     .show()
                     == rfd::MessageDialogResult::Ok;

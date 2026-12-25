@@ -138,6 +138,8 @@ pub fn f1(v: f64) -> String {
 pub struct Kl {
     pub o: [f64; 3],
     pub cor: Cell<Sudut>,
+    /// ujung garis urat dibulatkan (`#vrnd`)
+    pub ujung_bulat: bool,
 }
 
 fn ok(r: Result<Paths, clipper::ClipperError>) -> Paths {
@@ -211,7 +213,7 @@ impl Kl {
         let m = self.cor.get() == Sudut::Miter;
         co.add_path(&self.to_c(pts), if m { JoinType::Miter } else { JoinType::Round }, if m { EndType::OpenSquare } else { EndType::OpenRound });
         let p = c_clean(&ok(co.execute(w / 2.0 * CS)), 0.0);
-        if !m || p.is_empty() {
+        if !m || p.is_empty() || !self.ujung_bulat {
             return p;
         }
         let r = (w / 2.0 - 0.05).min(w / 2.0);

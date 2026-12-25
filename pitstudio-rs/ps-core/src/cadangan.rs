@@ -140,6 +140,7 @@ pub fn siapkan(p: &crate::Proyek) -> Result<Siap, String> {
         sgc: a.sgc,
         proporsional: a.prop,
         kelas: a.kelas.iter().map(|k| Kelas { nama: k.nama.clone(), lo: k.lo, hi: k.hi }).collect(),
+        rinci: Rinci::default(),
         sg_vol: a.sg_vol,
     };
     Ok(Siap { grid, lantai, topo, desain, aturan })
@@ -190,6 +191,80 @@ pub struct Kelas {
     pub hi: Option<f64>,
 }
 
+/// Satu kategori ore: nilai atribut dalam [lo, hi); None = tanpa batas (`GT.cats`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Kategori {
+    pub nama: String,
+    pub lo: Option<f64>,
+    pub hi: Option<f64>,
+}
+
+/// Tujuan satu kelas; `sulfida` None = berlaku untuk kategori apa pun (`GT.destR`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tujuan {
+    pub kelas: String,
+    pub sulfida: Option<bool>,
+    pub ke: String,
+}
+
+/// Rincian laporan grade × tonnage: kategori ore dari satu atribut, unsur lain, dan tujuan material.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rinci {
+    /// atribut kategori; None = tanpa kategori
+    pub atribut: Option<String>,
+    pub kategori: Vec<Kategori>,
+    pub unsur: Vec<String>,
+    pub tujuan: Vec<Tujuan>,
+    /// tujuan kelas yang tidak punya aturan
+    pub umum: String,
+    pub waste: String,
+}
+
+impl Default for Rinci {
+    fn default() -> Rinci {
+        let t = |k: &str, d: &str| Tujuan { kelas: k.into(), sulfida: None, ke: d.into() };
+        Rinci {
+            atribut: None,
+            kategori: Rinci::oksida(0.8),
+            unsur: Vec::new(),
+            tujuan: vec![t("LG", "Stockpile LG"), t("HG", "ROM")],
+            umum: String::new(),
+            waste: "Waste dump".into(),
+        }
+    }
+}
+
+impl Rinci {
+    /// Oxide < `b` ≤ Sulfide
+    pub fn oksida(b: f64) -> Vec<Kategori> {
+        vec![Kategori { nama: "Oxide".into(), lo: None, hi: Some(b) }, Kategori { nama: "Sulfide".into(), lo: Some(b), hi: None }]
+    }
+    /// kategori aktif
+    pub fn aktif(&self) -> &[Kategori] {
+        if self.atribut.is_some() { &self.kategori } else { &[] }
+    }
+    /// `gtCatNames`: nama kategori + "tanpa kategori"; kosong bila mati
+    pub fn nama(&self) -> Vec<String> {
+        let k = self.aktif();
+        if k.is_empty() {
+            return Vec::new();
+        }
+        k.iter().map(|k| if k.nama.is_empty() { "?".into() } else { k.nama.clone() }).chain(["tanpa kategori".to_string()]).collect()
+    }
+    /// `gtCat`: indeks kategori; di luar semua rentang / kosong = jumlah kategori
+    pub fn cari(&self, v: f64) -> usize {
+        let k = self.aktif();
+        let ada = v > -1e29 && v < 1e29;
+        k.iter().position(|k| ada && k.lo.is_none_or(|l| v >= l) && k.hi.is_none_or(|h| v < h)).unwrap_or(k.len())
+    }
+    /// `gtDestOf`
+    pub fn tujuan_dari(&self, kelas: &str, sulfida: bool) -> &str {
+        let cari = |s: Option<bool>| self.tujuan.iter().find(|t| t.kelas == kelas && t.sulfida == s);
+        let r = cari(Some(sulfida)).or_else(|| cari(None)).map_or(self.umum.as_str(), |t| &t.ke);
+        if r.is_empty() { "—" } else { r }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Aturan {
     pub attr: String,
@@ -200,6 +275,8 @@ pub struct Aturan {
     pub kelas: Vec<Kelas>,
     /// SG volume bila tanpa block model (#schsg)
     pub sg_vol: f64,
+    /// kategori ore, unsur lain, tujuan material (laporan)
+    pub rinci: Rinci,
 }
 
 impl Aturan {
@@ -377,7 +454,7 @@ impl Cakupan {
     }
 
     /// `gtUnc`: panjang selang [za, zb] di (x, y) yang tidak berisi blok.
-    fn unc(&self, m: &ModelBlok, x: f64, y: f64, za: f64, zb: f64, is_top: bool) -> f64 {
+    pub(crate) fn unc(&self, m: &ModelBlok, x: f64, y: f64, za: f64, zb: f64, is_top: bool) -> f64 {
         if !(zb > za + 1e-6) {
             return 0.0;
         }

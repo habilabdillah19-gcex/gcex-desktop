@@ -66,3 +66,35 @@ fn buat_pit_jalan_sama_dengan_html() {
         }
     }
 }
+
+/// Tombol Ekspor untuk Staging (`data/ekspor/staging.json.gz`): .str / .dxf tiga varian opsi, .csv, dan nama berkas.
+fn staging_ekspor(nm: &str) {
+    let h = umum::json("ekspor/staging.json");
+    let k = &h[nm];
+    let mut pj = umum::json(&format!("stage/{nm}.pit.json"));
+    ps_core::proyek_pit::pilih_staging(&mut pj, true);
+    let p = ps_core::pit_final::buat(&pj).unwrap();
+    assert!(p.staging);
+    assert_eq!(p.vol.tot, k["vol"].as_f64().unwrap(), "volume");
+    let tgl = k["tgl"].as_str().unwrap();
+    let sama = |s: &str, q: &serde_json::Value, ket: &str| {
+        assert!(s.starts_with(q["awal"].as_str().unwrap()), "{ket}: {}", &s[..300.min(s.len())]);
+        assert_eq!((s.encode_utf16().count() as u64, fnv(s)), (q["n"].as_u64().unwrap(), q["fnv"].as_u64().unwrap()), "{ket}");
+        assert!(q["nm"].as_str().unwrap().starts_with(&p.awalan()), "{ket}: {} vs {}", q["nm"], p.awalan());
+    };
+    for (var, potong, tutup) in [("biasa", true, true), ("tanpa_potong", false, true), ("tanpa_tutup", true, false)] {
+        sama(&p.teks_str(tgl, potong, tutup), &k[var]["str"], &format!("{var} .str"));
+        sama(&p.teks_dxf(potong, tutup), &k[var]["dxf"], &format!("{var} .dxf"));
+    }
+    sama(&p.teks_csv(), &k["csv"], ".csv");
+}
+
+#[test]
+fn ekspor_staging_sama_dengan_html() {
+    staging_ekspor("stg");
+}
+
+#[test]
+fn ekspor_staging_sektor_sama_dengan_html() {
+    staging_ekspor("stg_sec");
+}

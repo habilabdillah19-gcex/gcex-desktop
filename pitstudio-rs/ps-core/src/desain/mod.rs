@@ -22,9 +22,10 @@ use serde_json::Value;
 use std::rc::Rc;
 
 pub(crate) mod bangkit;
+pub mod cap;
 pub mod batas;
 pub mod jalan;
-mod halus;
+pub(crate) mod halus;
 pub mod ketat;
 pub mod klip;
 mod string;
@@ -33,7 +34,15 @@ pub mod sahkan;
 pub mod edit;
 pub mod edit_resize;
 pub mod kt;
+pub mod manual;
 pub mod teras;
+pub mod penghubung;
+pub mod ramp_luar;
+pub mod front;
+pub mod ib;
+pub mod muka;
+pub mod rancang;
+pub mod rapi;
 pub use halus::halus_day;
 
 pub use klip::{CS, Sudut};
@@ -72,6 +81,8 @@ pub struct Base {
     /// `line` (garis urat, dibuffer selebar `vw`) atau `poly`
     pub kind: String,
     pub src: Vec<[f64; 2]>,
+    /// batas topo yang dirapatkan (`BASE.src3`; kosong = titik `src`)
+    pub src3: Vec<[f64; 2]>,
     pub z: f64,
     pub mode: String,
     pub vein: bool,
@@ -83,9 +94,26 @@ pub struct Base {
     pub rv: Option<[f64; 2]>,
     /// jalan berikutnya (a85, maks 2 dipakai): titik awal, vektor, `flip` (putar berlawanan)
     pub rx: Vec<([f64; 2], [f64; 2], bool)>,
+    /// pintu masuk jalan terkunci di `rs` (`BASE.lockEntry`, dari a18 ramp di luar poligon cara B)
+    pub lock_entry: bool,
+    /// titik sambung jalan utama (`BASE.pref`) dan RL berhenti drop cut (`BASE.rzmax`): hanya front bulanan a12
+    pub pref: Option<[f64; 2]>,
+    pub rzmax: f64,
+    /// `noRamp` (area / urat tanpa jalan sendiri)
+    pub no_ramp: bool,
+    /// area tambahan (`BASE.extra`, a3 "Tambah area pit lain" / "Tambah urat lain"); kosong = satu area
+    pub extra: Vec<Base>,
+}
+
+impl Base {
+    /// titik batas yang ditempel ke topografi (mode Batas topo)
+    pub fn batas_topo(&self) -> &[[f64; 2]] {
+        if self.src3.is_empty() { &self.src } else { &self.src3 }
+    }
 }
 
 /// Isian project yang dipakai generator (setara keadaan HTML sesudah `$('pjo').onchange`, a7_out.js:108-112).
+#[derive(Clone)]
 pub struct Konteks {
     pub o: [f64; 3],
     /// nilai isian teks (`prm` + psm psb pss ptf rL rR), dibaca seperti `+$(id).value`
@@ -93,9 +121,17 @@ pub struct Konteks {
     pub ron: bool,
     /// pola jalan (`rpat()`, tombol a9 — tidak tersimpan di .pit.json): "zig" (lurus + switchback, bawaan), "spiral", "free"
     pub rpat: String,
+    /// "Tolak lipatan jalan di ujung pit yang sempit" (`#rFold`)
+    pub lipatan: bool,
+    /// ujung garis urat dibulatkan (`#vrnd`, a21; bawaan tercentang)
+    pub ujung_bulat: bool,
     /// arah jalan (`rdir()`, tombol ⟲/⟳ dari `pj.dir`): 1 atau −1
     pub rdir: f64,
+    /// arah jalan dibalik (`RFLIP` = −1, hasil Rancang Otomatis; hanya mode Batas topo; kunci native `rFlip`)
+    pub balik: bool,
     pub ovr: Vec<Ovr>,
+    /// lebar berm tipe Standar / Catch yang diisi sendiri (kunci native `gbh: [m, m]`; di HTML tersimpan per komputer)
+    pub gbh: Option<[f64; 2]>,
     pub sect: Vec<Sektor>,
     pub corner: Sudut,
     /// sudut (`CORNER`) saat cache `topoMask` (TMK) & `topoAbove` (BASE._ta) pertama dihitung di sesi HTML;
@@ -106,7 +142,7 @@ pub struct Konteks {
     pub topo: Vec<Grid>,
     /// string pit final tersimpan (`pj.fin.L`) → batas staging `FIN` (a8 `finFromL`)
     pub fin_l: Vec<Vec<[f64; 3]>>,
-    /// jarak tangkap ke final (`+$("sfsnap").value||0`, bawaan isian 10)
+    /// jarak tangkap ke final (`+$("sfsnap").value||0`, bawaan isian 12)
     pub snap: f64,
     /// teks isian jarak tangkap (`$("sfsnap").value`, dipakai apa adanya di peringatan)
     pub snap_teks: String,
@@ -114,8 +150,16 @@ pub struct Konteks {
     pub stg: Option<(Base, String)>,
     /// mode Staging (MODE === "stage"): bentuk awal = `stg`, dijepit pit final
     pub stage: bool,
+    /// kotak "Jalan staging menuju jalan pit final" (`#sfroad`); HTML tidak menyimpannya, native menambah kunci `sfroad`
+    pub sfroad: bool,
     /// a23 Lantai bertingkat + jalan tengah (aktif); jalan biasa (rOn) dimatikan pemanggil saat aktif
     pub ter: Option<teras::Teras>,
+    /// a26 jalan penghubung dua lantai (keadaan sesi, tidak tersimpan di .pit.json)
+    pub lnk: Option<penghubung::Penghubung>,
+    /// permukaan kerja (`WS`, front bulanan a12): grid galian yang sudah ada; `topoZ` = terendah dari topografi dan semuanya
+    pub ws: Vec<std::sync::Arc<Grid>>,
+    /// `window.__BOXY` (a12 dinding runcing): proyeksi batas topo dari satu RL acuan (garis bench lurus & sejajar)
+    pub kotak: bool,
 }
 
 /// Flag uji HTML (`window.__NO...`). Bawaan: semua perapian aktif.
@@ -211,8 +255,27 @@ pub struct Hasil {
     pub surf: Option<crate::permukaan_pit::Permukaan>,
     /// keluaran tiap panggilan `conn()` selama smVerify (untuk uji paritas)
     pub smv: Vec<sahkan::Conn>,
+    /// a14 CAPG (≥ 2 area dengan RL atas): `topoZ` dijepit ke permukaan ini (juga untuk volume / garis potong)
+    pub cap: Option<cap::CapG>,
     /// pesan informasi panel hasil (bukan peringatan), mis. perbaikan otomatis jalan terlipat (a11 FOLD)
     pub info: Vec<String>,
+    /// Staging dengan batas pit final (a8/a66 `stgInfo`)
+    pub stg: Option<InfoStaging>,
+    /// badan jalan pit (bukan pinjaman pit final) per bench: (tepi dalam, tepi luar) — titik awal Hauling Road
+    pub jalan: Vec<(Vec<[f64; 3]>, Vec<[f64; 3]>)>,
+    /// a14 `airAdvice`: saran terukur untuk badan jalan di atas topografi (dipakai bila peringatannya ada)
+    pub saran_udara: Option<String>,
+}
+
+/// `stgInfo`: hubungan staging dengan batas pit final
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct InfoStaging {
+    /// RL yang menempel / dipotong pit final (`FIN.hits`, urut naik)
+    pub kena: Vec<f64>,
+    /// titik batas staging yang ikut string pit final: (n, dari N)
+    pub sektor: Option<(usize, usize)>,
+    /// RL cincin pit final yang tidak utuh (`FIN.secOff`): ikut per sektor dimatikan
+    pub tak_utuh: Vec<f64>,
 }
 
 /// Masukan & keluaran satu panggilan `benchStep` (untuk jejak paritas).
@@ -245,15 +308,34 @@ fn js_teks(v: &Value) -> String {
     }
 }
 
-/// angka OVR/SECT: null → 0, tidak ada → NaN, teks → `+teks`
+/// angka OVR/SECT: null & tidak ada → NaN, teks → `+teks`
 fn ang(v: Option<&Value>) -> f64 {
     match v {
-        None => f64::NAN,
-        Some(Value::Null) => 0.0,
+        // `null` = NaN yang disimpan JSON, jadi isian kosong. (HTML: isFinite(null) = true → terbaca 0; MIGRASI.md)
+        None | Some(Value::Null) => f64::NAN,
         Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
         Some(Value::String(s)) => klip::js_num(s),
         Some(Value::Bool(b)) => f64::from(u8::from(*b)),
         Some(_) => f64::NAN,
+    }
+}
+
+#[cfg(test)]
+mod uji_kosong {
+    use super::*;
+
+    #[test]
+    fn isian_null_dari_project_html_dibaca_kosong() {
+        let mut p = crate::proyek_pit::susun(None, "x", &[], None);
+        p["base"] = serde_json::json!({"kind": "poly", "src": [[0, 0], [50, 0], [50, 50]], "z": 10, "zTop": null, "mode": "bot",
+            "extra": [{"kind": "poly", "src": [[90, 0], [99, 0], [99, 50]], "z": null}]});
+        p["sect"] = serde_json::json!([{"nm": "Z", "ring": [[0, 0], [9, 0], [9, 9]], "A": 45, "B": null, "N": null, "z0": null, "z1": null}]);
+        p["ovr"] = serde_json::json!([{"z0": 10, "z1": 20, "A": 55, "B": null, "N": null, "bench": true, "bt": "", "zn": ""}]);
+        let k = Konteks::dari_pit(&p).unwrap();
+        // berm baris bench yang dikosongkan ikut berm umum, bukan 0 m
+        assert!(k.ovr[0].b.is_nan() && k.ovr[0].a == 55.0);
+        assert!(k.base.extra[0].z.is_nan() && k.base.z_top.is_nan());
+        assert!(k.sect[0].z1.is_nan() && k.sect[0].b.is_nan() && k.sect[0].a == 45.0);
     }
 }
 
@@ -321,6 +403,7 @@ impl Konteks {
                     .collect()
             })
             .unwrap_or_default();
+        let gbh = pj["gbh"].as_array().map(|a| [ang(a.first()), ang(a.get(1))]).filter(|g| g.iter().all(|v| *v >= 0.0));
         let sect = pj["sect"]
             .as_array()
             .map(|a| {
@@ -356,6 +439,11 @@ impl Konteks {
                 isian.push(("psm".into(), g.into()));
             }
         }
+        // pola jalan / tolak lipatan / ujung urat: HTML tidak menyimpannya; aplikasi native menambah kunci rpat, rFold, vrnd, rFlip
+        let rpat = match pj.get("rpat").and_then(Value::as_str) {
+            Some(p @ ("spiral" | "free")) => p.to_string(),
+            _ => "zig".into(),
+        };
         let base = base_dari(pj.get("base").filter(|v| v.is_object()).ok_or("project tanpa bentuk awal (base)")?)?;
         let mut topo = Vec::new();
         for t in &isi.topo {
@@ -372,7 +460,7 @@ impl Konteks {
             .unwrap_or_default();
         let snap_teks = match pj.get("snap") {
             Some(v) if !v.is_null() => js_teks(v),
-            _ => "10".to_string(),
+            _ => "12".to_string(), // a66: isian bawaan 10 diganti 12
         };
         let snap = klip::js_num(&snap_teks);
         let snap = if snap.is_nan() { 0.0 } else { snap };
@@ -383,7 +471,9 @@ impl Konteks {
             },
             None => None,
         };
-        Ok(Konteks { o: isi.o, isian, ron, rpat: "zig".into(), rdir, ovr, sect, corner, sudut_cache: corner, base, topo, fin_l, snap, snap_teks, stg, stage: false, ter: None })
+        // tanpa batas pit final Staging sama dengan desain baru (finClamp → null)
+        let stage = crate::proyek_pit::staging_aktif(pj) && !fin_l.is_empty();
+        Ok(Konteks { o: isi.o, isian, ron, rpat, lipatan: truthy(pj.get("rFold")), ujung_bulat: pj.get("vrnd") != Some(&Value::Bool(false)), rdir, balik: truthy(pj.get("rFlip")), ovr, gbh, sect, corner, sudut_cache: corner, base, topo, fin_l, snap, snap_teks, stg, stage, sfroad: pj.get("sfroad") != Some(&Value::Bool(false)), ter: None, lnk: None, ws: Vec::new(), kotak: false })
     }
 
     /// Konteks mode Staging (`MODE = "stage"`, modeLoad): bentuk awal = `pj.stg.base`, isian RL atas = `pj.stg.zmax`;
@@ -420,14 +510,22 @@ impl Konteks {
 
 /// `pj.base` / `pj.stg.base` → [`Base`] (satu area, mode dari dasar)
 fn base_dari(b: &Value) -> Result<Base, String> {
-    if b.get("extra").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
-        return Err("lebih dari satu area belum didukung generator native".into());
+    let mut base = area_dari(b, None);
+    base.extra = b.get("extra").and_then(Value::as_array).map_or(Vec::new(), |a| a.iter().map(|x| area_dari(x, Some(&base))).collect());
+    if !matches!(base.mode.as_str(), "bot" | "top" | "topo") {
+        return Err(format!("mode bentuk awal '{}' belum didukung (hanya dari dasar / puncak pit / batas topo)", base.mode));
     }
-    let base = Base {
+    Ok(base)
+}
+
+/// Satu area `BASE` / `BASE.extra[i]` (area tambahan mewarisi mode BASE; z kosong = NaN → `areaZ` memakai BASE.z).
+fn area_dari(b: &Value, induk: Option<&Base>) -> Base {
+    Base {
         kind: teks_opt(b.get("kind")),
         src: b.get("src").map(titik2).unwrap_or_default(),
+        src3: b.get("src3").map(titik2).unwrap_or_default(),
         z: ang(b.get("z")),
-        mode: b.get("mode").and_then(Value::as_str).unwrap_or("bot").to_string(),
+        mode: induk.map_or_else(|| b.get("mode").and_then(Value::as_str).unwrap_or("bot").to_string(), |i| i.mode.clone()),
         vein: truthy(b.get("vein")),
         w: ang(b.get("w")),
         z_top: ang(b.get("zTop")),
@@ -442,11 +540,12 @@ fn base_dari(b: &Value) -> Result<Base, String> {
                 a.iter().take(2).filter_map(|x| Some((x.get("rs").and_then(p2_opt)?, x.get("rv").and_then(p2_opt)?, truthy(x.get("flip"))))).collect()
             })
             .unwrap_or_default(),
-    };
-    if !matches!(base.mode.as_str(), "bot" | "top" | "topo") {
-        return Err(format!("mode bentuk awal '{}' belum didukung (hanya dari dasar / puncak pit / batas topo)", base.mode));
+        lock_entry: truthy(b.get("lockEntry")),
+        pref: None,
+        rzmax: f64::NAN,
+        no_ramp: truthy(b.get("noRamp")),
+        extra: Vec::new(),
     }
-    Ok(base)
 }
 
 pub(crate) type Poli = Rc<Paths>;

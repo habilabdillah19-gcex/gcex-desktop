@@ -699,3 +699,19 @@ pub fn dari_string(l: &[Vec<[f64; 3]>]) -> Option<Tin> {
     }
     tinz(&rapat(l, 2.0), 8.0, true)
 }
+
+/// topografi untuk tampilan & RL di 3D: Delaunay penuh seperti `tinFrom(L,0)` HTML, segitiga panjang tidak dibuang
+pub fn topografi(l: &[Vec<[f64; 3]>]) -> Option<Tin> {
+    let a = l.iter().flatten().next()?;
+    let t = crate::tin_pit::tin_from(l, 0.0, false, *a).ok()?;
+    tinz_tri(&t.x, &t.y, &t.z, &t.t)
+}
+
+#[test]
+fn topografi_tanpa_lubang() {
+    // kontur berbentuk L: lekukannya hanya tertutup segitiga panjang
+    let l = vec![vec![[0.0, 0.0, 10.0], [200.0, 0.0, 10.0], [200.0, 10.0, 12.0], [10.0, 10.0, 12.0], [10.0, 200.0, 14.0], [0.0, 200.0, 14.0], [0.0, 0.0, 10.0]]];
+    assert!(dari_string(&l).unwrap().z(90.0, 90.0).is_none_or(f64::is_nan));
+    let z = topografi(&l).unwrap().z(90.0, 90.0).unwrap();
+    assert!((12.0..14.0).contains(&z), "{z}");
+}

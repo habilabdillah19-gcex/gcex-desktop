@@ -20,11 +20,17 @@ pub struct PitFinal {
     pub mesh_pit: Potong,
     /// topografi aktif terpotong permukaan pit (`cutTopo` → `s.show`)
     pub mesh_topo: Vec<Potong>,
-    topo_g: Vec<Grid>,
+    pub topo_g: Vec<Grid>,
     /// parameter umum (H, A, B, N) untuk .csv
     pub prm: [f64; 4],
     pub nama: String,
+    /// hasil jenis desain Staging (akhiran `_staging` di nama berkas ekspor)
+    pub staging: bool,
     pub ms: u128,
+    /// Hauling Road yang dipakai (a15 `XR.res`): ikut di string & permukaan ekspor
+    pub luar: std::sync::RwLock<Option<std::sync::Arc<crate::hauling::Jalan>>>,
+    /// kerapian string & permukaan (a11 tidyGet); None untuk hasil edit / pit dari string
+    pub rapi: Option<desain::rapi::Nilai>,
 }
 
 impl PitFinal {
@@ -41,6 +47,15 @@ impl PitFinal {
         t
     }
 
+    pub fn jalan_luar(&self) -> Option<std::sync::Arc<crate::hauling::Jalan>> {
+        self.luar.read().ok()?.clone()
+    }
+    pub fn pasang_jalan(&self, j: Option<std::sync::Arc<crate::hauling::Jalan>>) {
+        if let Ok(mut g) = self.luar.write() {
+            *g = j;
+        }
+    }
+
     pub fn topo_z(&self, e: f64, n: f64) -> f64 {
         let g: Vec<&Grid> = self.topo_g.iter().collect();
         tin_pit::topo_z(&g, e, n)
@@ -48,28 +63,75 @@ impl PitFinal {
     fn lk<'a>(&'a self, tz: &'a dyn Fn(f64, f64) -> f64, potong: bool, tutup: bool) -> Lingkungan<'a> {
         Lingkungan { topo_z: if self.topo_g.is_empty() { None } else { Some(tz) }, potong, tutup, kait: true }
     }
+    /// potongan string di bawah topografi untuk 3D (`drawStrings` → `cutPieces(s, true)`)
+    pub fn potongan_tampil(&self, s: &Str) -> Vec<Vec<[f64; 3]>> {
+        let tz = |e: f64, n: f64| self.topo_z(e, n);
+        ekspor_pit::cut_pieces(s, true, &self.lk(&tz, true, true)).pcs
+    }
     /// string ekspor (`xcStrings`) sesuai opsi "Potong string di topografi" / "Tutup string"
     pub fn string_ekspor(&self, potong: bool, tutup: bool) -> Vec<ekspor_pit::StrX> {
         let tz = |e: f64, n: f64| self.topo_z(e, n);
-        ekspor_pit::xc_strings(&self.hasil.s, &self.day, &self.lk(&tz, potong, tutup))
+        let mut s = self.hasil.s.clone();
+        if let Some(j) = self.jalan_luar() {
+            s.extend(j.s.iter().map(|q| Str { t: q.0.into(), z: q.1, pts: q.2.clone() }));
+        }
+        ekspor_pit::xc_strings(&s, &self.day, &self.lk(&tz, potong, tutup))
     }
     pub fn teks_str(&self, tgl: &str, potong: bool, tutup: bool) -> String {
-        ekspor_pit::tulis_str(&ekspor_pit::pj_name(&self.nama, false), tgl, &self.string_ekspor(potong, tutup))
+        ekspor_pit::tulis_str(&ekspor_pit::pj_name(&self.nama, self.staging), tgl, &self.string_ekspor(potong, tutup))
     }
     pub fn teks_dxf(&self, potong: bool, tutup: bool) -> String {
         ekspor_pit::tulis_dxf(&self.string_ekspor(potong, tutup))
     }
     pub fn teks_dxf_permukaan(&self) -> String {
         let t: Vec<&Potong> = self.mesh_topo.iter().collect();
-        ekspor_pit::tulis_dxf_permukaan(&self.mesh_pit, &t)
+        let mut d = ekspor_pit::tulis_dxf_permukaan(&self.mesh_pit, &t);
+        if let Some(s) = self.jalan_luar().as_ref().and_then(|j| j.surf.as_ref()) {
+            let akhir = "0\nENDSEC\n0\nEOF\n";
+            d.truncate(d.len() - akhir.len());
+            d += &crate::hauling::dxf_wajah(s);
+            d += akhir;
+        }
+        d
     }
     pub fn teks_csv(&self) -> String {
         let [h, a, b, n] = self.prm;
         ekspor_pit::tulis_csv(&self.vol.rows, self.vol.tot, h, a, b, n)
     }
+    /// Mesh rangkaian front bulanan di atas pit dasar ini: (permukaan pit + bulan, topografi), masing-masing hanya bagian
+    /// yang masih ada setelah semua bulan digali.
+    pub fn mesh_bulan(&self, bulan: &[&desain::front::Bulan]) -> (Vec<Potong>, Vec<Potong>) {
+        let mut pit = vec![self.mesh_pit.clone()];
+        let mut topo = self.mesh_topo.clone();
+        for (k, b) in bulan.iter().enumerate() {
+            let g = &b.permukaan.g;
+            for q in pit.iter_mut().chain(&mut topo) {
+                *q = ekspor_pit::potong_mesh_oleh_pit(&q.x, &q.y, &q.z, &q.t, &b.foot, g);
+            }
+            // bagian bulan ini di bawah permukaan kerja (topografi, pit dasar, bulan sebelumnya)
+            pit.push(permukaan_pit::potong_topo(&b.permukaan.tin, true, &|x, y| {
+                bulan[..k].iter().map(|q| &q.permukaan.g).chain([&self.surf.g]).map(|g| tin_pit::grid_z(g, x, y)).fold(self.topo_z(x, y), f64::min)
+            }));
+        }
+        (pit, topo)
+    }
+    /// `.str` satu bulan front (`planExport`): (awalan nama berkas, isi). String dipotong di permukaan kerja sebelum bulan
+    /// itu (topografi, pit ini, `lama` = bulan-bulan sebelumnya).
+    pub fn bulan_str(&self, pj: &Value, lama: &[desain::front::Bulan], b: &desain::front::Bulan, tgl: &str, potong: bool, tutup: bool) -> Result<(String, String), String> {
+        let n = lama.len() + 1;
+        let g: Vec<&Grid> = self.topo_g.iter().chain([&self.surf.g]).chain(lama.iter().map(|q| &q.permukaan.g)).collect();
+        let tz = |e: f64, n: f64| tin_pit::topo_z(&g, e, n);
+        let pss = Konteks::dari_pit(pj)?.num("pss");
+        let hl = |p: &[[f64; 3]]| desain::halus_day(p, pss);
+        let day = ekspor_pit::day_of(&b.foot, &b.permukaan.g, self.o, &self.lk(&tz, true, true), Some(&hl));
+        let nm = ekspor_pit::pj_name(&format!("{}_bulan{n}_RL{}", self.nama, crate::desain::klip::js_round(b.zbase)), false);
+        let xs = ekspor_pit::xc_strings(&b.string(), &day, &self.lk(&tz, potong, tutup));
+        let teks = ekspor_pit::tulis_str(&nm, tgl, &xs);
+        Ok((nm, teks))
+    }
     /// awalan nama berkas ekspor (`pjName()`)
     pub fn awalan(&self) -> String {
-        ekspor_pit::pj_name(&self.nama, false)
+        ekspor_pit::pj_name(&self.nama, self.staging)
     }
 }
 
@@ -80,15 +142,83 @@ pub fn buat(pj: &Value) -> Result<PitFinal, String> {
 
 /// *Buat pit* dengan a23 Lantai bertingkat + jalan tengah (`ter` aktif: jalan biasa dimatikan seperti pembungkus runNew HTML).
 pub fn buat_ter(pj: &Value, ter: Option<desain::teras::Teras>) -> Result<PitFinal, String> {
+    buat_dgn(pj, ter, None)
+}
+
+/// *Buat pit* dengan lantai bertingkat (a23) dan / atau jalan penghubung dua lantai (a26).
+pub fn buat_dgn(pj: &Value, ter: Option<desain::teras::Teras>, lnk: Option<desain::penghubung::Penghubung>) -> Result<PitFinal, String> {
     let t0 = std::time::Instant::now();
+    let k = konteks(pj, ter, lnk)?;
+    let (hasil, rapi) = desain::rapi::buat_dinilai(&k, &Opsi::default())?;
+    let mut p = rakit(pj, &k, hasil, t0)?;
+    p.rapi = rapi;
+    Ok(p)
+}
+
+/// *Buat staging*: bentuk awal `pj.stg` dijepit batas pit final `pj.fin` (a8/a9 mode Staging).
+pub fn staging(pj: &Value) -> Result<PitFinal, String> {
+    let t0 = std::time::Instant::now();
+    let k = Konteks::dari_pit(pj)?.staging()?;
+    let (hasil, rapi) = desain::rapi::buat_dinilai(&k, &Opsi::default())?;
+    let mut p = rakit(pj, &k, hasil, t0)?;
+    p.rapi = rapi;
+    Ok(p)
+}
+
+/// konteks *Buat pit* pit final: lantai bertingkat (a23) mematikan jalan biasa, RL jalan penghubung (a26) dari lantai pertamanya
+pub fn konteks(pj: &Value, ter: Option<desain::teras::Teras>, lnk: Option<desain::penghubung::Penghubung>) -> Result<Konteks, String> {
     let mut k = Konteks::dari_pit(pj)?;
+    k.lnk = lnk.map(|mut u| {
+        if !u.z0.is_finite() {
+            u.z0 = desain::penghubung::rl_lantai(&k, u.a);
+        }
+        u
+    });
     if ter.is_some() {
         k.ron = false;
         k.ter = ter;
     }
+    Ok(k)
+}
+
+/// a18 Bandingkan ramp di luar poligon: angka pembanding + (cara A) pit siap pakai; cara B membawa batas baru untuk *Buat pit*.
+pub fn ramp_luar(pj: &Value) -> Result<(desain::ramp_luar::Banding, Option<PitFinal>), String> {
+    let t0 = std::time::Instant::now();
+    let mut k = Konteks::dari_pit(pj)?;
+    let mut b = desain::ramp_luar::banding(&k)?;
+    // permukaan & batas RL atas mengikuti dasar desain naik (BASE sementara di roApply)
+    k.base.mode = "bot".into();
+    k.base.z_top = f64::NAN;
+    let p = b.hasil.take().map(|h| rakit(pj, &k, h, t0)).transpose()?;
+    Ok((b, p))
+}
+
+/// a11 Rancang Otomatis → *Pakai*: kandidat terpilih menjadi pit final
+pub fn rancang(pj: &Value, c: &desain::rancang::Kandidat) -> Result<PitFinal, String> {
+    let t0 = std::time::Instant::now();
+    let k = Konteks::dari_pit(pj)?;
+    rakit(pj, &k, desain::rancang::pakai(&k, c)?, t0)
+}
+
+/// a31 Desain dari face position → *Pakai sebagai desain*: simulasi terpilih menjadi pit final (bentuk awal `pj` diganti batasnya)
+pub fn muka(pj: &Value, m: &desain::muka::Muka) -> Result<PitFinal, String> {
+    let t0 = std::time::Instant::now();
+    let mut pj = pj.clone();
+    m.ke_project(&mut pj);
+    let mut k = Konteks::dari_pit(&pj)?;
+    k.kotak = true;
+    rakit(&pj, &k, desain::rancang::pakai(&k, &m.kandidat())?, t0)
+}
+
+/// grid topografi yang tampil (Layout peta tanpa pit)
+pub fn grid_topo(isi: &crate::proyek_pit::Isi) -> Vec<Grid> {
+    isi.topo.iter().filter(|t| t.tampil).filter_map(|t| tin_pit::tin_from(&t.l, 0.0, false, isi.o).ok()).map(|t| tin_pit::grid_of(&t, None)).collect()
+}
+
+/// Kemas hasil desain menjadi `PitFinal`: permukaan, garis potong topografi, volume, mesh.
+pub fn rakit(pj: &Value, k: &Konteks, mut hasil: desain::Hasil, t0: std::time::Instant) -> Result<PitFinal, String> {
     let isi = crate::proyek_pit::isi(pj);
     let o = isi.o;
-    let mut hasil = desain::buat_pit(&k, &Opsi::default())?;
     // topografi aktif: TIN (untuk dipotong pit) & grid (topoZ)
     let mut topo_t: Vec<TinPit> = Vec::new();
     for t in isi.topo.iter().filter(|t| t.tampil) {
@@ -97,7 +227,15 @@ pub fn buat_ter(pj: &Value, ter: Option<desain::teras::Teras>) -> Result<PitFina
     let topo_g: Vec<Grid> = topo_t.iter().map(|t| tin_pit::grid_of(t, None)).collect();
     let ada_topo = !topo_g.is_empty();
     let gref: Vec<&Grid> = topo_g.iter().collect();
-    let tz = |e: f64, n: f64| tin_pit::topo_z(&gref, e, n);
+    // a14 CAPG (≥ 2 area dengan RL atas): topoZ dijepit ke permukaan batas atas gabungan
+    let capg = hasil.cap.clone();
+    let tz = |e: f64, n: f64| {
+        let t = tin_pit::topo_z(&gref, e, n);
+        match &capg {
+            Some(g) if t.is_finite() => t.min(g.z(e, n)),
+            _ => t,
+        }
+    };
     // permukaan dari smVerify bila ada (string akhir sesudah jaring pengaman penghalusan); garis potong & volume dihitung
     // dari permukaan akhir ini (MIGRASI.md bug 4: HTML memakai r.vol / r.day basi dari sebelum smVerify)
     let surf = match hasil.surf.take() {
@@ -110,14 +248,21 @@ pub fn buat_ter(pj: &Value, ter: Option<desain::teras::Teras>) -> Result<PitFina
     let day = ekspor_pit::day_of(&hasil.foot, &surf.g, o, &lk, Some(&hl));
     let h = k.num("pH");
     // rlCap (a5): satu area → RL atas galian `aTop` = zTop area atau isian pZmax; volume dibatasi RL itu
-    let zt = if k.base.z_top.is_finite() { k.base.z_top } else { k.pfloat("pZmax") };
+    // ≥ 2 area: rlCap tidak dipakai (CAPG) atau RL atas tak berhingga; batas per wilayah (__CAPOLD) tidak diport
+    let zt = if !k.base.extra.is_empty() {
+        f64::NAN
+    } else if k.base.z_top.is_finite() {
+        k.base.z_top
+    } else {
+        k.pfloat("pZmax")
+    };
     let cap = move |_: f64, _: f64| zt;
     let capr: Option<&dyn Fn(f64, f64) -> f64> = if zt.is_finite() { Some(&cap) } else { None };
     let vol = if ada_topo { permukaan_pit::vol_of(&hasil.foot, &surf.g, hasil.zmin, h, &tz, capr) } else { Volume::default() };
     let mesh_pit = permukaan_pit::potong_topo(&surf.tin, ada_topo, &tz);
     let mesh_topo = topo_t.iter().map(|t| ekspor_pit::potong_topo_oleh_pit(t, &hasil.foot, &surf.g)).collect();
     let prm = [h, k.num("pA"), k.num("pB"), k.num("pN")];
-    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis() })
+    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None })
 }
 
 /// Edit pit → Perdalam: pit lama (string `l`, mis. hasil Buat pit) diperdalam sampai RL `zt`; hasil dikemas seperti Buat pit
@@ -126,6 +271,32 @@ pub fn perdalam(pj: &Value, l: &[Vec<[f64; 3]>], zt: f64) -> Result<(PitFinal, c
     let t0 = std::time::Instant::now();
     let e = crate::desain::edit::perdalam(pj, l, zt)?;
     dari_edit(pj, e, t0, &[])
+}
+
+/// Edit pit → muat pit jadi (a6 `edLoad` / a52 pilih pit): string impor `l` menjadi pit yang bisa diedit, beserta parameter terbaca.
+pub fn muat(pj: &Value, l: &[Vec<[f64; 3]>]) -> Result<(PitFinal, crate::desain::edit::HasilEdit), String> {
+    let t0 = std::time::Instant::now();
+    let e = crate::desain::edit::dari_l(pj, l)?;
+    dari_edit(pj, e, t0, &[])
+}
+
+/// Hauling Road (a15 `xrBuild`): varian + indeks rekomendasi. `pit` = pit final yang tampil (boleh kosong bila titik awal
+/// diklik sendiri); tapaknya tidak dilewati bila `u.hindari`.
+pub fn hauling(pj: &Value, pit: Option<&PitFinal>, u: &crate::hauling::Masukan) -> Result<(Vec<crate::hauling::Jalan>, usize), String> {
+    use crate::hauling::{Acuan, Hauling, titik_awal};
+    // jalan bebas tidak butuh bentuk awal: bentuk pengganti hanya untuk memuat topografi & parameter
+    let mut ganti = Value::Null;
+    if !pj["base"].is_object() {
+        ganti = pj.clone();
+        ganti["base"] = serde_json::json!({"kind": "poly", "mode": "bot", "z": 0, "src": [[0, 0, 0], [1, 0, 0], [0, 1, 0]]});
+    }
+    let k = Konteks::dari_pit(if ganti.is_null() { pj } else { &ganti })?;
+    let op = Opsi::default();
+    let m = desain::bangkit::Mesin::new(&k, &op);
+    let tz = |e: f64, n: f64| m.topo_z(e, n);
+    let r = pit.map(|p| Acuan { awal: titik_awal(&p.hasil.jalan, &p.hasil.s, &tz), foot: &p.hasil.foot, grid: Some(&p.surf.g), s: p.hasil.s.iter().map(|q| q.pts.as_slice()).collect() });
+    let hindar = pit.map(|p| ("pit final".to_string(), p.hasil.foot.as_slice(), true)).into_iter().collect();
+    Hauling { m: &m, r, pit: hindar }.buat(u)
 }
 
 /// Edit titik → Perbarui permukaan: pit dari string bertipe `s` (t, titik) apa adanya → PitFinal baru. Tapak dari string
@@ -164,7 +335,7 @@ pub fn dari_string(pj: &Value, s: &[(String, Vec<[f64; 3]>)]) -> Result<PitFinal
         q.t = t.clone();
         q.pts = pts.clone();
     }
-    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis() })
+    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None })
 }
 
 /// Edit pit → bentuk ulang bench di bawah string `sel` yang digeser `d` m (a6 runEdit) → PitFinal baru.
@@ -173,6 +344,7 @@ pub fn bentuk_ulang(pj: &Value, l: &[Vec<[f64; 3]>], sel: usize, d: f64, toe: bo
     let b = crate::desain::edit::bentuk_ulang_geser(pj, l, sel, d, toe, eup)?;
     let est = crate::desain::edit::est_old(&crate::desain::batas::old_s(l));
     let e = crate::desain::edit::HasilEdit {
+        h2: None,
         s: b.s.clone(), foot: b.foot.clone(), zmin: b.zmin, n: b.n, n_baru: b.n - b.up, up: b.up, delta: 0.0, zstop: b.zmin, ms: None,
         mode: String::new(), rp: (0.0, 0.0), warn: b.warn.clone(), est, rl: 0.0, a_f: 0.0, a_f0: 0.0, sump_sb: String::new(),
     };
@@ -200,6 +372,50 @@ pub fn ubah_ukuran(
     let t0 = std::time::Instant::now();
     let e = crate::desain::edit_resize::ubah_ukuran(pj, l, push, d, zona, ktm)?;
     dari_edit(pj, e, t0, ktm)
+}
+
+/// Play-Doh: sapuan kuas (`titik`, jari-jari `r` m) mendorong / menarik dinding sejauh `d` m → PitFinal baru.
+pub fn sapu_kuas(
+    pj: &Value,
+    l: &[Vec<[f64; 3]>],
+    push: bool,
+    d: f64,
+    r: f64,
+    titik: &[[f64; 2]],
+    ktm: &mut Vec<crate::desain::kt::KtM>,
+) -> Result<(PitFinal, crate::desain::edit::HasilEdit), String> {
+    let t0 = std::time::Instant::now();
+    let e = crate::desain::edit_resize::sapu_kuas(pj, l, push, d, r, titik, ktm)?;
+    dari_edit(pj, e, t0, ktm)
+}
+
+/// Edit Manual (`desain::manual`) pada string `l`: menyiapkan topografi aktif dan — hanya bila perlu — permukaan pit `l`.
+/// `tol` = batas celah ujung lepas (`mwtol`, bawaan 1 m).
+pub fn edit_manual(pj: &Value, l: &[Vec<[f64; 3]>], sel: &[usize], op: &desain::manual::Op, tol: f64, ktm: &[crate::desain::kt::KtM]) -> Result<desain::manual::HasilManual, String> {
+    use desain::manual::{Lingkup, Op, Proyeksi, jalankan};
+    let butuh_pit = matches!(op, Op::Overcut { .. } | Op::Proyeksi(Proyeksi::Pit));
+    let butuh_topo = butuh_pit || matches!(op, Op::Proyeksi(Proyeksi::Topo));
+    let isi = crate::proyek_pit::isi(pj);
+    let mut topo_g: Vec<Grid> = Vec::new();
+    for t in isi.topo.iter().filter(|t| butuh_topo && t.tampil) {
+        topo_g.push(tin_pit::grid_of(&tin_pit::tin_from(&t.l, 0.0, false, isi.o)?, None));
+    }
+    let gref: Vec<&Grid> = topo_g.iter().collect();
+    let tz = |x: f64, y: f64| tin_pit::topo_z(&gref, x, y);
+    let mut foot = Vec::new();
+    let mut surf: Option<Permukaan> = None;
+    if butuh_pit {
+        let e = crate::desain::edit::dari_l(pj, l)?;
+        let ks: Vec<crate::desain::kt::KtS> = e.s.iter().map(|q| crate::desain::kt::KtS { t: q.0.as_str(), flat: q.3, closed: q.4, z: q.1, pts: &q.2 }).collect();
+        let ada = !topo_g.is_empty();
+        let kt = crate::desain::kt::kt_make(&ks, ada, &tz, ktm);
+        let ktf = kt.as_ref().map(|k| move |p: [f64; 3]| k.kena(p));
+        surf = Some(permukaan_pit::surf_of_kt(e.s.iter().map(|q| (q.0.as_str(), q.2.as_slice())), &e.foot, 0.0, false, ada, &tz, isi.o, ktf.as_ref().map(|f| f as &dyn Fn([f64; 3]) -> bool))?);
+        foot = e.foot;
+    }
+    let pz = |x: f64, y: f64| surf.as_ref().map_or(f64::NAN, |s| tin_pit::grid_z(&s.g, x, y));
+    let lk = Lingkup { topo: if topo_g.is_empty() { None } else { Some(&tz) }, pit: if surf.is_some() { Some(&pz) } else { None }, foot: &foot, ktm, tol };
+    jalankan(pj, l, sel, op, &lk)
 }
 
 /// PitFinal (permukaan, garis hari, volume, mesh) dari hasil Edit pit
@@ -233,6 +449,7 @@ fn dari_edit(pj: &Value, e: crate::desain::edit::HasilEdit, t0: std::time::Insta
     zc.dedup_by(|a, b| (*a - *b).abs() < 0.05);
     let bench = zc.iter().filter(|&&z| z > e.zmin + 0.05).map(|&z| desain::Bench { zt: z - h, zc: z, berm: false, a: f64::NAN, toe: Vec::new(), crest: Vec::new() }).collect();
     let hasil = desain::Hasil {
+        cap: None,
         base_p: Vec::new(),
         bench,
         s: e.s.iter().map(|q| Str { t: q.0.clone(), z: q.1, pts: q.2.clone() }).collect(),
@@ -242,7 +459,10 @@ fn dari_edit(pj: &Value, e: crate::desain::edit::HasilEdit, t0: std::time::Insta
         surf: None,
         smv: Vec::new(),
         info: Vec::new(),
+        stg: None,
+        jalan: Vec::new(),
+        saran_udara: None,
     };
     let prm = [h, k.num("pA"), k.num("pB"), k.num("pN")];
-    Ok((PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), ms: t0.elapsed().as_millis() }, e))
+    Ok((PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None }, e))
 }
