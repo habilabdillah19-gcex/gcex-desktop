@@ -103,7 +103,7 @@ impl App {
         ui.add(egui::TextEdit::multiline(&mut l.teks).desired_rows(4).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace).hint_text(tr("GCEX1.…"))).labelled_by(lb.id);
         let mut aktifkan = false;
         ui.horizontal(|ui| {
-            if ui.add_enabled(!l.teks.trim().is_empty(), egui::Button::new(tema::tebal("Aktifkan"))).clicked() {
+            if ui.add_enabled(!l.teks.trim().is_empty(), egui::Button::new(tema::tebal("Aktifkan"))).on_disabled_hover_text(tr("Tempel kunci lisensi dulu")).clicked() {
                 aktifkan = true;
             }
             if ui.button(tr("Buka file lisensi…")).clicked()

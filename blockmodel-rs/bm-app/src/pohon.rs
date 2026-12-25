@@ -22,6 +22,7 @@ pub const AKAR: [(&str, &str); 13] = [
 ];
 
 /// Tahap migrasi yang mengisi node ini (sama dengan data/inventaris/tahap.tsv).
+#[cfg(test)]
 pub fn tahap(id: &str) -> &'static str {
     match id {
         "proj" => "1",

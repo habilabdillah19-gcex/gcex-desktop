@@ -113,3 +113,23 @@ Permintaan: lanjutkan tahap 3 sampai selesai tanpa konfirmasi, catat selama peke
 - Bug saya sendiri yang tertangkap uji sebelum commit: digit yang belum selesai terbawa ke periode baru.
 - Uji kecepatan panel register sempat 1 kali GAGAL (1,53 detik, batas 1,5). Diukur ulang terhadap versi tahap 7: sama cepatnya, jadi
   penyebabnya beban mesin. Batasnya tetap; yang diukur sekarang frame tercepat dari lima.
+- Pemeriksa independen menemukan 11 masalah (10 terbukti dengan uji, 1 dugaan yang ternyata benar). Semuanya diperbaiki; sepuluh uji baru
+  gagal di kode lama dan lulus sekarang. Yang terpenting: poligon bergeser ikut acuan bila topografi dihapus sebelum simpan otomatis;
+  Export DXF bisa memuat periode lain bila periode diganti saat solid sedang disusun; poligon jatuh ke flitch lain bila RL diubah selagi
+  mendigit; solid yang perlu dibangun lagi memberi volume tabel dan volume DTM yang berbeda sesudah project dibuka ulang; tonase blok di
+  rekonsiliasi memakai SG lama tanpa tanda. Dua yang terakhir juga ada di HTML.
+- Kecepatan dengan 200.000 titik atap dan 12 periode: satu gambar 267 → 55 ms, satu centang 1.543 → 46 ms (versi uji, bukan rilis).
+  Yang belum disentuh: menyimpan project sebesar itu masih menahan jendela (2,4 detik di versi uji; belum diukur di versi rilis).
+
+### Tahap 9 — kerapian, bahasa, demo, panduan: selesai
+- Project tree: pencarian, papan tik (panah, Enter, F2, Shift+F10), buka / tutup semua cabang, sembunyikan pohon, dan titik status 11 langkah
+  kerja. Panel Properti bisa di kanan, di bawah pohon, atau jadi jendela lepas; tiap panel bisa dijadikan jendela pop-up.
+- Panel Layer dengan susunan siap pakai (semua, tambang, referensi, kosong); legenda, kompas, skala, dan bilah sayatan bisa ditutup; tiga latar 3D;
+  koordinat kursor dan eksagerasi vertikal di bilah status.
+- Lima bahasa seperti HTML (Indonesia, Inggris UK / US, Spanyol, Sunda). **Mohon diperiksa:** ± 1.450 teks khusus native saya terjemahkan sendiri;
+  Bahasa Sunda dan istilah tambang Spanyol belum dibaca penutur aslinya.
+- Demo terpandu 14 bagian, dengan jeda, maju / mundur, empat laju, dan rekam video. Data latihan simulasi ikut di dalam exe.
+  Uji menjalankan seluruh demo pada data latihan: setiap sasaran terlihat, dan project kembali sama persis sesudahnya.
+- Beda dengan HTML: video demo berformat AVI, bukan WebM / MP4. Biaya bila salah: berkasnya lebih besar dan perlu dikonversi untuk WhatsApp.
+- Bug saya sendiri yang tertangkap uji sebelum commit: sesudah demo, laporan pengguna dianggap basi.
+

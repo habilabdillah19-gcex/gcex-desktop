@@ -206,6 +206,7 @@ dependencies = [
  "glam",
  "image",
  "png",
+ "regex",
  "rfd",
  "rusqlite",
  "serde_json",

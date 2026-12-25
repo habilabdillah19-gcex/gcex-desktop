@@ -334,7 +334,7 @@ fn ui_csv(ui: &mut egui::Ui, t: &Tabel, a: &mut bmcsv::Atur, rot: &mut Rot, uk: 
             let pil = a.kol[k].map_or(kosong.to_string(), judul);
             egui::ComboBox::from_id_salt(("csv_kol", k)).selected_text(pil).width(170.0).show_ui(ui, |ui| {
                 let lama = a.kol[k];
-                ui.selectable_value(&mut a.kol[k], None, kosong);
+                ui.selectable_value(&mut a.kol[k], None, tr(kosong));
                 for c in (0..t.judul.len()).filter(|c| t.info[*c].angka) {
                     if ui.selectable_value(&mut a.kol[k], Some(c), judul(c)).clicked() {
                         a.atribut.retain(|x| *x != c);

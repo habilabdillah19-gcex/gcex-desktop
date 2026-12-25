@@ -105,7 +105,7 @@ fn terjemah(t: &str, b: usize) -> String {
     if let Some(r) = cari(t, b) {
         return r;
     }
-    for p in ["\n", ". ", " · "] {
+    for p in ["\n", ". ", " · ", ": "] {
         if t.contains(p) {
             return t.split(p).map(|t| terjemah(t, b)).collect::<Vec<_>>().join(p);
         }
@@ -132,6 +132,8 @@ mod uji {
     fn terjemahan() {
         assert_eq!(tr("Simpan sekarang"), "Simpan sekarang");
         setel("en-GB");
+        assert_eq!(tr("Langkah 3 / 11 · selesai"), "Step 3 / 11 · done");
+        assert_eq!(tr("1.234 blok tampil"), "1.234 blocks shown");
         assert_eq!(tr("(warna kelas kadar)"), "(grade class colour)");
         assert_eq!(tr("Nama barang tidak dikenal"), "Nama barang tidak dikenal");
         assert_eq!(tr("⚠ Simpan sekarang…"), "⚠ Save now…");
@@ -141,5 +143,30 @@ mod uji {
         assert_eq!((kini(), tr("Proyek").as_str()), (0, "Proyek"));
         assert_eq!(pola("RL 100,5 – 99 (3.200 blok)"), ("RL # – # (# blok)".into(), vec!["100,5", "99", "3.200"]));
         assert_eq!(isi("# / #", &["1", "2,5"]), "1 / 2,5");
+    }
+    /// Setiap teks tetap yang dikirim ke penerjemah ada di kamus; yang memuat isian program tidak diperiksa.
+    #[test]
+    fn semua_teks_tetap_diterjemahkan() {
+        let r = regex::Regex::new(r#"\b(?:tr|butir|tebal|judul_seksi|penjelas|catatan|awas|utama)\((?:ui, )?"((?:[^"\\]|\\.)*)""#).unwrap();
+        let mut kurang = vec![];
+        for e in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src")).unwrap().flatten() {
+            let n = e.file_name().into_string().unwrap();
+            if !n.ends_with(".rs") || ["uji_ui.rs", "bahasa.rs"].contains(&&*n) {
+                continue;
+            }
+            for c in r.captures_iter(&std::fs::read_to_string(e.path()).unwrap()) {
+                let t = c[1].replace("\\\"", "\"").replace("\\n", "\n");
+                if t.contains('{') {
+                    continue;
+                }
+                fn ada(t: &str) -> bool {
+                    cari(t, 1).is_some() || t.chars().filter(|c| c.is_alphabetic()).count() < 2 || ["\n", ". ", " · "].iter().any(|p| t.contains(p) && t.split(p).all(ada))
+                }
+                if !ada(&t) {
+                    kurang.push(format!("{n}: {t}"));
+                }
+            }
+        }
+        assert!(kurang.is_empty(), "{} teks\n{}", kurang.len(), kurang.join("\n"));
     }
 }

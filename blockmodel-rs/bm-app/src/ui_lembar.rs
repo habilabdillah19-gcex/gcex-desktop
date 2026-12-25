@@ -77,7 +77,7 @@ fn isian(ui: &mut egui::Ui, judul: &str, v: &mut String, petunjuk: &str) {
 }
 fn combo<T: PartialEq + Copy>(ui: &mut egui::Ui, judul: &str, v: &mut T, l: &[(T, &str)]) {
     ui.label(tr(judul));
-    egui::ComboBox::from_id_salt(judul).selected_text(l.iter().find(|x| x.0 == *v).map_or("", |x| x.1)).width(170.0).show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt(judul).selected_text(tr(l.iter().find(|x| x.0 == *v).map_or("", |x| x.1))).width(170.0).show_ui(ui, |ui| {
         for (k, t) in l {
             ui.selectable_value(v, *k, tr(*t));
         }
@@ -431,13 +431,13 @@ impl App {
         let n = self.dig.rekap.as_ref().and_then(|r| r.semua.iter().find(|x| strdb::sama(x.0, b)).map(|x| bm_core::digblock::dicetak(&self.dig.s, &r.l, &x.1).len())).unwrap_or(0);
         catatan(ui, format!("Mencetak {n} dig block yang dicentang di Running grade & tonnage, {}.", nama_rl(b)));
         ui.horizontal(|ui| {
-            if ui.add_enabled(n > 0, egui::Button::new(tr("Pratinjau"))).clicked() {
+            if ui.add_enabled(n > 0, egui::Button::new(tr("Pratinjau"))).on_disabled_hover_text(tr("Belum ada dig block yang dicentang di flitch ini")).clicked() {
                 self.pratinjau_lembar();
             }
-            if ui.add_enabled(n > 0, egui::Button::new(tema::tebal("Simpan PDF…"))).clicked() {
+            if ui.add_enabled(n > 0, egui::Button::new(tema::tebal("Simpan PDF…"))).on_disabled_hover_text(tr("Belum ada dig block yang dicentang di flitch ini")).clicked() {
                 self.simpan_pdf(false);
             }
-            if ui.add_enabled(n > 0, egui::Button::new(tr("Ringkasan CSV…"))).clicked() {
+            if ui.add_enabled(n > 0, egui::Button::new(tr("Ringkasan CSV…"))).on_disabled_hover_text(tr("Belum ada dig block yang dicentang di flitch ini")).clicked() {
                 self.ekspor_csv(move |h| Some(h.ringkasan_csv(b)));
             }
         });
@@ -686,10 +686,10 @@ impl App {
         egui::Window::new(tr("Pratinjau PDF")).id(egui::Id::unique("pratinjau")).open(&mut buka).default_size([(layar.x * 0.72).max(500.0), (layar.y * 0.8).max(400.0)]).max_size(layar).collapsible(false).show(ctx, |ui| {
             let n = self.cetak.lembar().len();
             ui.horizontal(|ui| {
-                if ui.add_enabled(self.cetak.hal > 0, egui::Button::new("◀")).on_hover_text(tr("Halaman sebelumnya")).clicked() {
+                if ui.add_enabled(self.cetak.hal > 0, egui::Button::new("◀")).on_disabled_hover_text(tr("Ini halaman pertama")).on_hover_text(tr("Halaman sebelumnya")).clicked() {
                     self.cetak.hal -= 1;
                 }
-                if ui.add_enabled(self.cetak.hal + 1 < n, egui::Button::new("▶")).on_hover_text(tr("Halaman berikutnya")).clicked() {
+                if ui.add_enabled(self.cetak.hal + 1 < n, egui::Button::new("▶")).on_disabled_hover_text(tr("Ini halaman terakhir")).on_hover_text(tr("Halaman berikutnya")).clicked() {
                     self.cetak.hal += 1;
                 }
                 if n > 0 {

@@ -28,5 +28,6 @@ winresource = "0.1"
 flate2 = "1.1.11"
 
 [dev-dependencies]
+regex = "1"
 rusqlite = "0.44.0"
 base64 = "0.22"

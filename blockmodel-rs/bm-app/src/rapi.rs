@@ -387,7 +387,7 @@ impl App {
         for (k, id) in self.rapi.buka.clone() {
             let judul = l.iter().find_map(|s| s.cari(&id)).map_or(String::new(), |s| tr(&s.teks));
             let mut buka = true;
-            egui::Window::new(tr(judul)).id(egui::Id::unique("pop").with(&k)).open(&mut buka).default_size([620.0, 460.0]).min_width(260.0).vscroll(true).hscroll(true).show(ctx, |ui| {
+            egui::Window::new(judul).id(egui::Id::unique("pop").with(&k)).open(&mut buka).default_size([620.0, 460.0]).default_pos([300.0, 150.0]).min_width(260.0).vscroll(true).hscroll(true).show(ctx, |ui| {
                 let lama = std::mem::replace(&mut self.pilih, id.clone());
                 self.ui_isi(ui, &id);
                 if self.pilih == id {
@@ -407,12 +407,12 @@ impl App {
         let nama = |i: usize| crate::pohon::AKAR.iter().find(|a| a.0 == l[i].0).unwrap().1;
         let mut ke = None;
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(tr(format!("Langkah {} / {} · {}", i + 1, l.len(), l[i].1.nama()))).small().color(tema::redup()));
+            ui.label(egui::RichText::new(tr(format!("Langkah {} / {}", i + 1, l.len()))).small().color(tema::redup())).on_hover_text(tr(l[i].1.nama()));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if i + 1 < l.len() && ui.small_button(tr("Berikutnya ▶")).on_hover_text(nama(i + 1)).clicked() {
+                if i + 1 < l.len() && ui.small_button(tr("Berikutnya ▶")).on_hover_text(tr(nama(i + 1))).clicked() {
                     ke = Some(i + 1);
                 }
-                if i > 0 && ui.small_button(tr("◀ Sebelumnya")).on_hover_text(nama(i - 1)).clicked() {
+                if i > 0 && ui.small_button(tr("◀ Sebelumnya")).on_hover_text(tr(nama(i - 1))).clicked() {
                     ke = Some(i - 1);
                 }
             });
@@ -539,7 +539,7 @@ impl App {
             ui.separator();
             ui.colored_label(tema::redup(), tr("Latar 3D"));
             for (i, l) in LATAR.iter().enumerate() {
-                ubah |= ui.radio_value(&mut self.rapi.latar, i, l.1).changed();
+                ubah |= ui.radio_value(&mut self.rapi.latar, i, tr(l.1)).changed();
             }
         })
         .response

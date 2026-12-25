@@ -6,14 +6,14 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | Tahap | Butir | Belum | Sebagian | Selesai |
 |---|---|---|---|---|
 | 1 | 44 | 0 | 0 | 44 |
-| 2 | 96 | 0 | 9 | 87 |
-| 3 | 56 | 0 | 1 | 55 |
+| 2 | 96 | 0 | 0 | 96 |
+| 3 | 56 | 0 | 0 | 56 |
 | 4 | 133 | 0 | 0 | 133 |
 | 5 | 71 | 0 | 0 | 71 |
 | 6 | 178 | 0 | 0 | 178 |
 | 7 | 66 | 0 | 0 | 66 |
 | 8 | 93 | 0 | 0 | 93 |
-| 9 | 48 | 48 | 0 | 0 |
+| 9 | 48 | 0 | 0 | 48 |
 | luar | 61 | 61 | 0 | 0 |
 
 ## Tahap 1
@@ -109,9 +109,9 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | modul | `bmrot.js` | bmrot.js — block model terotasi (rotasi bearing / sumbu Z), BM 0.24.112. | selesai |
 | modul | `delaunator.min.js` | delaunator.min.js | selesai |
 | modul | `glskip.js` | 3D: jangan kirim ulang lapisan yang tidak berubah (Drillhole 0.24.42; Block Model 0.24.47 — berkas bersama web | selesai |
-| modul | `kinerja.js` | Kinerja: diagnosa GPU + catatan jeda nyata di mesin pemakai (Block Model 0.24.47 / Drillhole 0.24.54) | sebagian |
+| modul | `kinerja.js` | Kinerja: diagnosa GPU + catatan jeda nyata di mesin pemakai (Block Model 0.24.47 / Drillhole 0.24.54) | selesai |
 | modul | `mdlattr.js` | Pembaca DAFTAR ATRIBUT block model Surpac .mdl (Version 4.0) — dipakai GC-Ex Block Model & Drillhole | selesai |
-| modul | `mdlbig.js` | GC-Ex Desktop: prompt(), alert(), confirm(), drag-drop | sebagian |
+| modul | `mdlbig.js` | GC-Ex Desktop: prompt(), alert(), confirm(), drag-drop | selesai |
 | modul | `palet.js` | GC-Ex Block Model 0.24.109 / Drillhole 0.24.111: GANTI PALET WARNA (10 palet) | selesai |
 | modul | `sec_bm.js` | GC-Ex Block Model 0.14: UI sayatan SAMA dengan GC-Ex Drillhole | selesai |
 | modul | `skala.js` | GC-Ex (Block Model 0.24.91 / Drillhole 0.24.100): SKALA DI SETIAP JENDELA 2D & 3D | selesai |
@@ -158,13 +158,13 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | bagian | `init` | init | selesai |
 | bagian | `Surpac block model .mdl` | Surpac block model .mdl (Version 4.0, biner big-endian, octree) | selesai |
 | bagian | `panel pilihan import .mdl` | panel pilihan import .mdl (dipakai popup awal & dialog Block Model) | selesai |
-| rute | `/mdl/benches` | /mdl/benches | sebagian |
-| rute | `/mdl/cache` | /mdl/cache | sebagian |
-| rute | `/mdl/cache/root` | /mdl/cache/root | sebagian |
-| rute | `/mdl/cancel` | /mdl/cancel | sebagian |
-| rute | `/mdl/open` | /mdl/open | sebagian |
-| rute | `/mdl/stat` | /mdl/stat | sebagian |
-| rute | `/mdl/subset` | /mdl/subset | sebagian |
+| rute | `/mdl/benches` | /mdl/benches | selesai |
+| rute | `/mdl/cache` | /mdl/cache | selesai |
+| rute | `/mdl/cache/root` | /mdl/cache/root | selesai |
+| rute | `/mdl/cancel` | /mdl/cancel | selesai |
+| rute | `/mdl/open` | /mdl/open | selesai |
+| rute | `/mdl/stat` | /mdl/stat | selesai |
+| rute | `/mdl/subset` | /mdl/subset | selesai |
 
 ## Tahap 3
 
@@ -205,7 +205,7 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | menu | `wf.<n>.<nama> > Hapus wireframe ini` | Hapus wireframe ini | selesai |
 | node | `wf.+` | + Tambah wireframe geologi… | selesai |
 | node | `set.o` | Overlay | selesai |
-| perintah | `lyrToggle` | Layer: tampil / sembunyikan semua elemen #D & Sayatan #D | sebagian |
+| perintah | `lyrToggle` | Layer: tampil / sembunyikan semua elemen #D & Sayatan #D | selesai |
 | perintah | `mdDel` | Hapus | selesai |
 | perintah | `SA.spRender` | Hapus | selesai |
 | perintah | `SA.spDel` | Hapus | selesai |
@@ -797,54 +797,54 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 
 | Jenis | Id | Judul | Status |
 |---|---|---|---|
-| perintah | `dmMenu` | Demo | belum |
-| perintah | `dmStart` | ▶ Tur lengkap | belum |
-| perintah | `dmStartRec` | ● Tur lengkap + rekam video | belum |
-| perintah | `uiTab` | Data | belum |
-| perintah | `uiSide` | Sembunyikan / tampilkan panel | belum |
-| perintah | `uiStats` | Ringkasan ▾ | belum |
-| perintah | `dmPrev` | Sebelumnya | belum |
-| perintah | `dmToggle` |  | belum |
-| perintah | `dmNext` | Berikutnya | belum |
-| perintah | `dmStop` | ■ Stop | belum |
-| modul | `bahasa.js` | bahasa.js — pemilih bahasa antarmuka GC-Ex (Block Model + Drillhole), tahap 1: menu, tombol, judul panel, labe | belum |
-| modul | `bahasa_kamus.js` | DIBUAT OTOMATIS oleh tools/bahasa/buat_kamus.py dari web-src/bahasa/kamus.tsv - jangan diedit langsung. | belum |
-| modul | `brand.css` | GC-Ex 0.19: identitas visual bersama (selaras DB-Ex) | belum |
-| modul | `demodata.js` | DATA LATIHAN BAWAAN UNTUK TOMBOL DEMO | belum |
-| modul | `demohalus.js` | GC-Ex (BM 0.24.104 / DH 0.24.107): DEMO SEHALUS VIDEO TANGKAPAN LAYAR | belum |
-| modul | `demox.js` | TOMBOL DEMO: URUTAN TUTORIAL, TEKS PENDEK, TEMPO LEBIH CEPAT | belum |
-| modul | `desk_dense.css` | GC-Ex: jarak rapat (padding / margin) — dipakai GC-Ex Block Model & GC-Ex Drillhole | belum |
-| modul | `desk_skin.css` | GC-Ex: kulit desktop (dipakai GC-Ex Block Model & GC-Ex Drillhole) | belum |
-| modul | `desk_text.js` | GC-Ex Desktop: teks antarmuka tanpa istilah "browser" | belum |
-| modul | `guide.js` | GC-Ex: panduan langkah (GC-Ex Block Model & GC-Ex Drillhole) | belum |
-| modul | `keluarga_bm.css` | GC-Ex Block Model 0.24.108: palet "Keluarga GC-Ex" (disetujui pemilik 17 Nov 2026) | belum |
-| modul | `popout.js` | GC-Ex (Block Model 0.24.60+ / Drillhole 0.24.63+): BAGIAN PANEL → JENDELA POP-UP | belum |
-| modul | `ptree.js` | GC-Ex: PROJECT TREE (dipakai GC-Ex Block Model & GC-Ex Drillhole) | belum |
-| modul | `ptree_bm.js` | GC-Ex Block Model: isi PROJECT TREE (urut langkah kerja grade control) | belum |
-| modul | `rata_panel.js` | Perataan panel PROPERTI yang adaptif (BM 0.24.116, pemilik 27-11-2026) | belum |
-| modul | `shell_bm.js` | GC-Ex Block Model 0.24.78: shell ala Ore Works (tahap 1 + 2) | belum |
-| modul | `skin_bm.js` | GC-Ex Block Model 0.24.74 — TEMA "RASA SOFTWARE" TAHAP 1: PROJECT TREE & PANEL PROPERTI | belum |
-| modul | `skin_bm_solid.css` | GC-Ex Block Model: tampilan PADAT (tanpa transparansi / gradasi pudar) | belum |
-| modul | `theme_earthy.css` | GC-Ex Block Model: tema EARTHY (membumi & redup) + tipografi UI sistem | belum |
-| modul | `tutup.js` | GC-Ex (BM 0.24.103 / DH 0.24.106): KOTAK MELAYANG BISA DITUTUP + TEKS PENJELAS DIRINGKAS | belum |
-| modul | `ui19.js` | GC-Ex 0.19: perbaikan UI bersama (Block Model & Drillhole Ultimate) | belum |
-| modul | `ui_layer.js` | UI SERAGAM GC-Ex (diselaraskan dengan GC-Ex Drillhole Ultimate) | belum |
-| pintasan | `gcex_base.html : ArrowLeft ArrowRight Escape Spasi` | ArrowLeft ArrowRight Escape Spasi | belum |
-| pintasan | `guide.js : Escape` | Escape | belum |
-| pintasan | `ptree.js : Enter Escape` | Enter Escape | belum |
-| pintasan | `ptree.js : ArrowDown ArrowLeft ArrowRight ArrowUp ContextMenu F10 F2 Spasi` | ArrowDown ArrowLeft ArrowRight ArrowUp ContextMenu F10 F2 Spasi | belum |
-| pintasan | `ptree.js : Escape` | Escape | belum |
-| pintasan | `shell_bm.js : Escape` | Escape | belum |
-| perintah | `dmClick` | fungsi di gcex_base.html | belum |
-| perintah | `dmSpd` | fungsi di gcex_base.html | belum |
-| perintah | `PT.select` | fungsi di popout.js | belum |
-| perintah | `DLAT.muat` | fungsi di demodata.js | belum |
-| perintah | `POP.set` | fungsi di popout.js | belum |
-| perintah | `lyrState` | fungsi di ui_layer.js | belum |
-| perintah | `lyrSet` | fungsi di ui_layer.js | belum |
-| perintah | `lyrPreset` | fungsi di ui_layer.js | belum |
-| bagian | `Demo GC-Ex Block Model` | Demo GC-Ex Block Model (tur langkah demi langkah, 5 fps, rekam video) | belum |
-| ekspor | `gcex_base.html : rec.onstop` | jendela simpan dari rec.onstop | belum |
+| perintah | `dmMenu` | Demo | selesai |
+| perintah | `dmStart` | ▶ Tur lengkap | selesai |
+| perintah | `dmStartRec` | ● Tur lengkap + rekam video | selesai |
+| perintah | `uiTab` | Data | selesai |
+| perintah | `uiSide` | Sembunyikan / tampilkan panel | selesai |
+| perintah | `uiStats` | Ringkasan ▾ | selesai |
+| perintah | `dmPrev` | Sebelumnya | selesai |
+| perintah | `dmToggle` |  | selesai |
+| perintah | `dmNext` | Berikutnya | selesai |
+| perintah | `dmStop` | ■ Stop | selesai |
+| modul | `bahasa.js` | bahasa.js — pemilih bahasa antarmuka GC-Ex (Block Model + Drillhole), tahap 1: menu, tombol, judul panel, labe | selesai |
+| modul | `bahasa_kamus.js` | DIBUAT OTOMATIS oleh tools/bahasa/buat_kamus.py dari web-src/bahasa/kamus.tsv - jangan diedit langsung. | selesai |
+| modul | `brand.css` | GC-Ex 0.19: identitas visual bersama (selaras DB-Ex) | selesai |
+| modul | `demodata.js` | DATA LATIHAN BAWAAN UNTUK TOMBOL DEMO | selesai |
+| modul | `demohalus.js` | GC-Ex (BM 0.24.104 / DH 0.24.107): DEMO SEHALUS VIDEO TANGKAPAN LAYAR | selesai |
+| modul | `demox.js` | TOMBOL DEMO: URUTAN TUTORIAL, TEKS PENDEK, TEMPO LEBIH CEPAT | selesai |
+| modul | `desk_dense.css` | GC-Ex: jarak rapat (padding / margin) — dipakai GC-Ex Block Model & GC-Ex Drillhole | selesai |
+| modul | `desk_skin.css` | GC-Ex: kulit desktop (dipakai GC-Ex Block Model & GC-Ex Drillhole) | selesai |
+| modul | `desk_text.js` | GC-Ex Desktop: teks antarmuka tanpa istilah "browser" | selesai |
+| modul | `guide.js` | GC-Ex: panduan langkah (GC-Ex Block Model & GC-Ex Drillhole) | selesai |
+| modul | `keluarga_bm.css` | GC-Ex Block Model 0.24.108: palet "Keluarga GC-Ex" (disetujui pemilik 17 Nov 2026) | selesai |
+| modul | `popout.js` | GC-Ex (Block Model 0.24.60+ / Drillhole 0.24.63+): BAGIAN PANEL → JENDELA POP-UP | selesai |
+| modul | `ptree.js` | GC-Ex: PROJECT TREE (dipakai GC-Ex Block Model & GC-Ex Drillhole) | selesai |
+| modul | `ptree_bm.js` | GC-Ex Block Model: isi PROJECT TREE (urut langkah kerja grade control) | selesai |
+| modul | `rata_panel.js` | Perataan panel PROPERTI yang adaptif (BM 0.24.116, pemilik 27-11-2026) | selesai |
+| modul | `shell_bm.js` | GC-Ex Block Model 0.24.78: shell ala Ore Works (tahap 1 + 2) | selesai |
+| modul | `skin_bm.js` | GC-Ex Block Model 0.24.74 — TEMA "RASA SOFTWARE" TAHAP 1: PROJECT TREE & PANEL PROPERTI | selesai |
+| modul | `skin_bm_solid.css` | GC-Ex Block Model: tampilan PADAT (tanpa transparansi / gradasi pudar) | selesai |
+| modul | `theme_earthy.css` | GC-Ex Block Model: tema EARTHY (membumi & redup) + tipografi UI sistem | selesai |
+| modul | `tutup.js` | GC-Ex (BM 0.24.103 / DH 0.24.106): KOTAK MELAYANG BISA DITUTUP + TEKS PENJELAS DIRINGKAS | selesai |
+| modul | `ui19.js` | GC-Ex 0.19: perbaikan UI bersama (Block Model & Drillhole Ultimate) | selesai |
+| modul | `ui_layer.js` | UI SERAGAM GC-Ex (diselaraskan dengan GC-Ex Drillhole Ultimate) | selesai |
+| pintasan | `gcex_base.html : ArrowLeft ArrowRight Escape Spasi` | ArrowLeft ArrowRight Escape Spasi | selesai |
+| pintasan | `guide.js : Escape` | Escape | selesai |
+| pintasan | `ptree.js : Enter Escape` | Enter Escape | selesai |
+| pintasan | `ptree.js : ArrowDown ArrowLeft ArrowRight ArrowUp ContextMenu F10 F2 Spasi` | ArrowDown ArrowLeft ArrowRight ArrowUp ContextMenu F10 F2 Spasi | selesai |
+| pintasan | `ptree.js : Escape` | Escape | selesai |
+| pintasan | `shell_bm.js : Escape` | Escape | selesai |
+| perintah | `dmClick` | fungsi di gcex_base.html | selesai |
+| perintah | `dmSpd` | fungsi di gcex_base.html | selesai |
+| perintah | `PT.select` | fungsi di popout.js | selesai |
+| perintah | `DLAT.muat` | fungsi di demodata.js | selesai |
+| perintah | `POP.set` | fungsi di popout.js | selesai |
+| perintah | `lyrState` | fungsi di ui_layer.js | selesai |
+| perintah | `lyrSet` | fungsi di ui_layer.js | selesai |
+| perintah | `lyrPreset` | fungsi di ui_layer.js | selesai |
+| bagian | `Demo GC-Ex Block Model` | Demo GC-Ex Block Model (tur langkah demi langkah, 5 fps, rekam video) | selesai |
+| ekspor | `gcex_base.html : rec.onstop` | jendela simpan dari rec.onstop | selesai |
 
 ## Di luar cakupan
 

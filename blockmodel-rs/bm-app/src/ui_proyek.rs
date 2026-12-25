@@ -79,7 +79,7 @@ impl App {
                                     buka = Some(e.clone());
                                 }
                                 ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                                    ui.add(egui::Label::new(tema::tebal(&e.nama)).truncate());
+                                    ui.add(egui::Label::new(tema::tebal_data(&e.nama)).truncate());
                                     let f = e.folder.as_ref().map_or("hanya di komputer ini".into(), |f| format!("folder {}", f.display()));
                                     ui.add(egui::Label::new(RichText::new(format!("{} · {f}", waktu::tampil(e.disimpan))).small().color(tema::redup())).truncate());
                                     if !e.ket.is_empty() {
@@ -104,7 +104,7 @@ impl App {
         let bebas = self.salin.is_none();
         let nama = self.proyek.as_ref().map(|p| p.nama.clone()).unwrap_or_default();
         let tekan = |ui: &mut egui::Ui, on: bool, t: &str| {
-            let k = ui.add_enabled(on, egui::Button::new(tr(t))).clicked();
+            let k = ui.add_enabled(on, egui::Button::new(tr(t))).on_disabled_hover_text(tr("Buka proyek dulu, atau tunggu salinan yang sedang berjalan")).clicked();
             if k {
                 ui.close();
             }
@@ -203,9 +203,9 @@ impl App {
         egui::Panel::top("peringatan").frame(egui::Frame::new().fill(tema::awas_latar()).inner_margin(6)).show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.colored_label(tema::awas(), "⚠");
-                ui.label(isi);
+                ui.label(tr(isi));
                 for x in tombol {
-                    if ui.button(*x).clicked() {
+                    if ui.button(tr(*x)).clicked() {
                         match *x {
                             "Muat versi folder" => self.muat_versi_folder(),
                             "Pakai versi saya" => self.pakai_versi_saya(),
@@ -242,7 +242,7 @@ impl App {
         }
         ui.add_space(6.0);
         egui::Grid::new("prop_proyek").num_columns(2).show(ui, |ui| {
-            baris(ui, "Nama proyek", tema::tebal(nama));
+            baris(ui, "Nama proyek", tema::tebal_data(nama));
             for (k, v) in isi {
                 baris(ui, k, v);
             }
@@ -343,7 +343,7 @@ impl App {
                     let _ = &f;
                     ui.horizontal(|ui| {
                         let bisa = !n.trim().is_empty();
-                        if (ui.add_enabled(bisa, egui::Button::new(tema::tebal("Simpan nama"))).clicked() || enter) && bisa {
+                        if (ui.add_enabled(bisa, egui::Button::new(tema::tebal("Simpan nama"))).on_disabled_hover_text(tr("Isi nama proyek dulu")).clicked() || enter) && bisa {
                             lalu!(|a, d| if let Dialog::Nama(n, f) = d {
                                 a.setel_pengguna(n.trim());
                                 match f {
@@ -426,7 +426,7 @@ impl App {
                         }
                     });
                     ui.horizontal(|ui| {
-                        if ui.add_enabled(pilih.is_some(), egui::Button::new(tema::tebal("Pulihkan versi ini"))).clicked() {
+                        if ui.add_enabled(pilih.is_some(), egui::Button::new(tema::tebal("Pulihkan versi ini"))).on_disabled_hover_text(tr("Pilih versi dulu")).clicked() {
                             lalu!(|a, d| if let Dialog::Cadangan(mut l, Some(i)) = d {
                                 a.pulihkan(l.swap_remove(i));
                             });
@@ -439,12 +439,12 @@ impl App {
                 Dialog::Sambungkan { s, salin, pesan, beda } => {
                     judul(ui, "Sambungkan file");
                     ui.label(tr("File sumber block model tidak ditemukan di folder proyek. Dig block dan data lain tetap ada; block model perlu file ini."));
-                    ui.label(tema::tebal(format!("{} ({})", s.nama, if s.ukuran > 0 { proyek::ukuran(s.ukuran) } else { "ukuran tidak tercatat".into() })));
+                    ui.label(tema::tebal_data(format!("{} ({})", s.nama, if s.ukuran > 0 { proyek::ukuran(s.ukuran) } else { "ukuran tidak tercatat".into() })));
                     if let Some(b) = beda {
                         ui.colored_label(tema::awas(), tr(format!("Ada file senama dengan ukuran berbeda: {}", b.display())));
                     }
                     let boleh = !self.tampak.hanya_baca;
-                    ui.add_enabled(boleh, egui::Checkbox::new(salin, tr("Salin ke folder proyek (sumber/) agar rekan tim juga bisa membukanya")));
+                    ui.add_enabled(boleh, egui::Checkbox::new(salin, tr("Salin ke folder proyek (sumber/) agar rekan tim juga bisa membukanya"))).on_disabled_hover_text(tr("Folder proyek hanya bisa dibaca"));
                     if !pesan.is_empty() {
                         ui.colored_label(tema::awas(), &*pesan);
                     }
@@ -494,7 +494,7 @@ impl App {
                     judul(ui, "Simpan sebagai file .prj");
                     ui.label(tr("Satu file berisi seluruh pekerjaan, untuk dikirim ke rekan."));
                     let punya = matches!(self.sumber, LetakSumber::Berkas(_) | LetakSumber::Arsip(..));
-                    ui.add_enabled(punya, egui::Checkbox::new(sertakan, tr(format!("Sertakan file block model {} ({})", s.nama, proyek::ukuran(s.ukuran)))));
+                    ui.add_enabled(punya, egui::Checkbox::new(sertakan, tr(format!("Sertakan file block model {} ({})", s.nama, proyek::ukuran(s.ukuran))))).on_disabled_hover_text(tr("File sumbernya tidak ada di komputer ini"));
                     if !punya {
                         ui.colored_label(tema::awas(), tr("File block model belum ditemukan, jadi tidak bisa disertakan."));
                     }

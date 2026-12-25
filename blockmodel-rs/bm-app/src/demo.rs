@@ -556,7 +556,9 @@ impl App {
         let mut aksi = None;
         let mut laju = d.laju;
         let lebar = (layar.width() - 40.0).min(860.0);
-        egui::Area::new(egui::Id::unique("demo_bilah")).order(egui::Order::Tooltip).anchor(Align2::CENTER_BOTTOM, [0.0, -34.0]).show(ctx, |ui| {
+        // naik bila sasarannya berada di tempat bilah ini
+        let naik = d.tuju.map_or(0.0, |(_, r, _)| if r.bottom() > layar.bottom() - 125.0 { layar.bottom() - r.top() + 8.0 } else { 0.0 });
+        egui::Area::new(egui::Id::unique("demo_bilah")).order(egui::Order::Tooltip).anchor(Align2::CENTER_BOTTOM, [0.0, -naik.max(34.0)]).show(ctx, |ui| {
             egui::Frame::new().fill(tema::panel()).stroke(Stroke::new(1.5, tema::pri())).inner_margin(10).corner_radius(6).show(ui, |ui| {
                 ui.set_width(lebar);
                 ui.horizontal(|ui| {

@@ -382,8 +382,8 @@ impl App {
                 }
             });
             if let Some(p) = &self.proyek {
-                let (t, w) = if p.site().is_empty() { ("Nama project site belum diisi", tema::redup()) } else { (p.site(), tema::pri()) };
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.add(egui::Label::new(tema::tebal(t).color(w)).truncate()));
+                let (t, w) = if p.site().is_empty() { (tr("Nama project site belum diisi"), tema::redup()) } else { (p.site().to_string(), tema::pri()) };
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.add(egui::Label::new(tema::tebal_data(t).color(w)).truncate()));
             }
         });
     }

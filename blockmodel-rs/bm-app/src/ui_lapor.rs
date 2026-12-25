@@ -28,7 +28,7 @@ pub fn daftar<T: PartialEq + Clone>(ui: &mut egui::Ui, id: &str, v: &mut T, l: &
     let mut ubah = false;
     egui::ComboBox::from_id_salt(id).selected_text(tr(t)).width(lebar).truncate().show_ui(ui, |ui| {
         for (x, n) in l {
-            ubah |= ui.selectable_value(v, x.clone(), n).changed();
+            ubah |= ui.selectable_value(v, x.clone(), tr(n)).changed();
         }
     });
     ubah
@@ -231,7 +231,7 @@ impl App {
         let i = tp::letak(&self.sp.ruj);
         let siap = k.iter().all(Option::is_some) && !self.lp.gabung_jalan;
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(siap, egui::Button::new(tr(if i.is_some() { "Hitung ulang" } else { "Gabungkan topografi × desain pit" }))).clicked() {
+            if ui.add_enabled(siap, egui::Button::new(tr(if i.is_some() { "Hitung ulang" } else { "Gabungkan topografi × desain pit" }))).on_disabled_hover_text(tr("Pilih topografi dan desain pit dulu")).clicked() {
                 self.gabungkan();
             }
             if i.is_some() && ui.button(tr("Ekspor DTM + STR…")).clicked() {
@@ -502,7 +502,7 @@ impl App {
         if string {
             self.pilih_tali();
         }
-        if ui.add_enabled(self.lp.jalan.is_none(), egui::Button::new(tr("Hitung reporting"))).clicked() {
+        if ui.add_enabled(self.lp.jalan.is_none(), egui::Button::new(tr("Hitung reporting"))).on_disabled_hover_text(tr("Tunggu hitungan yang sedang berjalan")).clicked() {
             self.jalankan_reporting(hanya);
         }
     }
@@ -557,7 +557,7 @@ impl App {
         } else {
             catatan(ui, format!("Cara GC-Ex: blok perbatasan ditimbang proporsi volumenya {}.", l.join(" dan ")));
         }
-        if ui.add_enabled(self.lp.jalan.is_none(), egui::Button::new(tr("Hitung kedua metode"))).clicked() {
+        if ui.add_enabled(self.lp.jalan.is_none(), egui::Button::new(tr("Hitung kedua metode"))).on_disabled_hover_text(tr("Tunggu hitungan yang sedang berjalan")).clicked() {
             self.jalankan_metode();
         }
         let Some(Jadi { h, jam, .. }) = &self.lp.metode else { return };
@@ -625,7 +625,7 @@ impl App {
         {
             self.impor_survei(sl, f);
         }
-        if ui.add_enabled(self.lp.jalan.is_none(), egui::Button::new(tr(if self.lp.prog.topo_mode { "Hitung progres" } else { "Hitung per pit" }))).clicked() {
+        if ui.add_enabled(self.lp.jalan.is_none(), egui::Button::new(tr(if self.lp.prog.topo_mode { "Hitung progres" } else { "Hitung per pit" }))).on_disabled_hover_text(tr("Tunggu hitungan yang sedang berjalan")).clicked() {
             self.jalankan_progres();
         }
         let Some(Jadi { h, jam, .. }) = &self.lp.pit else { return };
@@ -678,7 +678,7 @@ impl App {
         let nol = o.sembunyi_nol;
         catatan(ui, format!("Elemen: {} (daftar Elemen laporan). Blok masuk bench menurut titik tengahnya; blok induk octree dipecah dulu ke ukuran sub-blok minimum.", el.join(", ")));
         ui.horizontal(|ui| {
-            if ui.add_enabled(self.lp.jalan.is_none(), egui::Button::new(tr("Hitung"))).clicked() {
+            if ui.add_enabled(self.lp.jalan.is_none(), egui::Button::new(tr("Hitung"))).on_disabled_hover_text(tr("Tunggu hitungan yang sedang berjalan")).clicked() {
                 self.jalankan_ringkas();
             }
             if self.lp.jalan.is_some() && berkas && ui.button(tr("Batalkan")).clicked() {

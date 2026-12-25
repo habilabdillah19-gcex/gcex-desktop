@@ -174,7 +174,7 @@ impl App {
         }
         ui.horizontal_wrapped(|ui| {
             self.tombol_bangun(ui);
-            if ui.add_enabled(ada, egui::Button::new(tr("Lihat di 3D"))).clicked() {
+            if ui.add_enabled(ada, egui::Button::new(tr("Lihat di 3D"))).on_disabled_hover_text(tr("Belum ada poligon di periode ini")).clicked() {
                 self.lihat_vein();
             }
             if ui.button(tr("Hapus periode…")).clicked() {
@@ -267,7 +267,7 @@ impl App {
             let mut u = angka_boleh(ui, "z0", &mut z[0], &f2(pita[0]), 60.0);
             ui.label(tr("maks"));
             u |= angka_boleh(ui, "z1", &mut z[1], &f2(pita[1]), 60.0);
-            if ui.add_enabled(self.sv.d.pita_manual(), egui::Button::new(tr("Kosongkan"))).on_hover_text(tr("Kosong = titik milik flitch kerja menurut filenya")).clicked() {
+            if ui.add_enabled(self.sv.d.pita_manual(), egui::Button::new(tr("Kosongkan"))).on_disabled_hover_text(tr("Saringan sudah kosong")).on_hover_text(tr("Kosong = titik milik flitch kerja menurut filenya")).clicked() {
                 (z, u) = ([None; 2], true);
             }
             if u {

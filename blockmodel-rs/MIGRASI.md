@@ -18,9 +18,9 @@
 | 4 | Flitch, dig block, flagging, tujuan, multi-elemen, SG | **selesai** |
 | 5 | Laporan grade × tonase, ekspor, layout PDF | **selesai** |
 | 6 | As-Mined, register, Excel, laporan periode | **selesai** |
-| 7 | Reporting BM, ringkasan per RL, pit & progres, Topo × Pit | belum |
-| 8 | Solid vein aktual | belum |
-| 9 | Kerapian UI, bahasa, demo, panduan | belum |
+| 7 | Reporting BM, ringkasan per RL, pit & progres, Topo × Pit | **selesai** |
+| 8 | Solid vein aktual | **selesai** |
+| 9 | Kerapian UI, bahasa, demo, panduan | **selesai** |
 | 10 | Kejar selisih HTML, uji Windows, CI, rilis | belum |
 
 ## Di luar cakupan
@@ -141,6 +141,26 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 Bug HTML yang ditiru: di CSV titik atap berpemisah koma, Z berkutip dengan koma desimal (`"236,2"`) terbaca 236; pertemuan banyak poligon
 atas dan bawah yang tidak bisa dipasangkan rapi dapat menghasilkan solid **tidak tertutup** yang volumenya salah (lihat CATATAN_MALAM.md).
 
+## Beda yang disengaja (tahap 8, sesudah pemeriksaan)
+| Hal | HTML | Native |
+|---|---|---|
+| Project disimpan saat solid perlu dibangun lagi, lalu dibuka ulang | solid disusun dari poligon baru, tabelnya tetap angka lama | solid tidak disusun; ekspor dan report meminta Bangun solid dulu |
+| Solid terdaftar yang dihapus dari Import Wireframe Geologi | tidak tampil di mana pun | tetap tampil di 3D lewat Solid Vein |
+| Titik atap yang sama diimpor ulang | | tidak menandai solid basi; urutan berkas tidak berpengaruh |
+
+## Beda yang disengaja (tahap 9)
+| Hal | HTML | Native |
+|---|---|---|
+| Data demo | data yang terbuka, atau data latihan bawaan | sama; data latihan dimuat sebagai project `Latihan_BM` sendiri, project lain tidak tersentuh |
+| Selama demo | tampilan dikembalikan satu per satu | project, tampilan, dan hitungan disisihkan utuh; demo memakai salinan; tidak ada yang tersimpan ke disk |
+| Rekam demo | WebM / MP4 dari peramban | AVI (MJPEG), 5 gambar per detik, tanpa pustaka tambahan |
+| Kamus bahasa | 953 baris | baris yang sama + teks khusus native; teks yang memuat nama atau isian yang belum ada di kamus tetap Indonesia |
+| Kotak yang ditutup | diingat | diingat, kecuali bilah sayatan yang selalu kembali saat aplikasi dibuka |
+| Panel pop-up | potongan panel dipindah ke jendela | panel node yang sama di jendela mengambang; daftar yang dibuka diingat |
+| Tombol yang belum bisa dipakai | sebagian tanpa keterangan | menyebutkan alasannya saat ditunjuk |
+| Kartu "Kinerja" | GPU dan 40 aksi terakhir | GPU, waktu gambar, dan hitungan terakhir; tetap ada tombol salin |
+| .mdl besar | backend Python + cache disk | dibaca langsung berpotongan; bisa dibatalkan; tidak ada cache |
+
 ## Aturan menyimpan di jendela (`sesi.rs`)
 - Simpanan di komputer ini dan simpanan ke folder berjalan di antrean terpisah; jaringan yang macet tidak menahan simpanan lokal.
 - Menutup, membuka project lain, dan melepas folder selalu lewat `sesudah_aman`: simpan dulu, tunggu, tanya bila gagal / 20 detik.
@@ -176,6 +196,7 @@ atas dan bawah yang tidak bisa dipasangkan rapi dapat menghasilkan solid **tidak
 | `lapor.rs`, `pandang.rs`, `ui_spasial.rs` | 8 kerusakan (urutan permukaan, batas tertukar, kolom Y-X, topeng gabungan, urutan hitung) | 7 tertangkap; 1 setara (keadaannya dikosongkan lagi oleh panel) |
 | `vein/`: `bangun`, `boolean`, `laporan`, `mod` | 18 kerusakan (jarak sambung, arah volume, kumulatif, saringan flitch, toleransi, koma desimal, dll.) | 14 tertangkap; 4 awalnya **lolos**, tiga uji hitung tangan dan kasus `jembatan` ditambah, sekarang tertangkap |
 | `vein.rs`, `tambang.rs` | 8 kerusakan (tanda basi, digit ditinggalkan, kunci rekonsiliasi, hapus periode, tempel, dll.) | 7 tertangkap; 1 awalnya **lolos** (daftar ulang solid), ujinya ditambah |
+| `rapi.rs`, `demo.rs`, `rekam.rs`, `bahasa.rs`, `tampil.rs` | 11 kerusakan (gulir ke node, pop-up, pencarian, pulihkan sesudah demo, ukuran AVI, ejaan AS, dll.) | 8 tertangkap; 3 awalnya **lolos** (nama dan nomor project sesudah demo, status basi, gulir lewat tombol langkah), ujinya ditambah |
 
 ## Membangun
 ```

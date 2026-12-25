@@ -3635,6 +3635,17 @@ fn pohon_dengan_papan_tik_dan_pencarian() {
     assert_eq!(b.rapi.tutup, tutup);
     a.semua_cabang(true);
     assert!(a.rapi.tutup.is_empty());
+    // node yang dituju papan tik selalu digulir ke layar
+    klik_teks(&mut a, &m.ctx, "Block Model");
+    for _ in 0..60 {
+        t(&mut a, Key::ArrowDown);
+    }
+    for _ in 0..30 {
+        teks(&mut a, &m.ctx);
+    }
+    let baris = a.simpul().iter().find_map(|s| s.cari(&a.pilih)).unwrap().teks.clone();
+    let l = teks(&mut a, &m.ctx);
+    assert!(l.iter().any(|x| x.0 == baris && x.1.left() < 300.0), "\"{baris}\" ({}) tidak terlihat", a.pilih);
 }
 
 #[test]
@@ -3653,6 +3664,14 @@ fn status_langkah_mengikuti_pekerjaan() {
     assert_eq!(a.pilih, "ref");
     klik_teks(&mut a, &m.ctx, "◀ Sebelumnya");
     assert_eq!(a.pilih, "bm");
+    // langkah terakhir ada di luar layar bila semua cabang terbuka: pohon ikut bergulir ke sana
+    a.semua_cabang(true);
+    let akhir = crate::pohon::AKAR.iter().find(|x| x.0 == a.status_langkah()[10].0).unwrap().1;
+    a.pilih = a.status_langkah()[9].0.into();
+    let di_pohon = |a: &mut App| teks(a, &m.ctx).iter().any(|x| x.0 == akhir && x.1.left() < 300.0);
+    assert!(!di_pohon(&mut a), "uji ini butuh pohon yang lebih panjang dari layar");
+    klik_teks(&mut a, &m.ctx, "Berikutnya ▶");
+    assert!((0..30).any(|_| di_pohon(&mut a)), "\"{akhir}\" tidak terlihat di pohon");
 }
 
 #[test]
@@ -3761,6 +3780,7 @@ fn demo_penuh_dengan_data_latihan_lalu_project_kembali_persis() {
     a.catat_tampilan();
     let foto = |a: &App| (a.proyek.as_ref().unwrap().work.clone(), a.v.kam.clone(), a.v.p2.clone(), a.v.dua_d, a.pilih.clone(), a.rapi.cari.clone(), a.rapi.tutup.clone(), a.ubah, a.kotor_sejak, a.v.say.clone(), a.v.atur.ke_json());
     let semula = foto(&a);
+    let kunci = a.v.kunci_model();
     // semua berkas di folder data aplikasi beserta jam tulisnya
     let isi_lokal = || {
         fn jalan(d: &Path, o: &mut Vec<(PathBuf, u64, std::time::SystemTime)>) {
@@ -3781,6 +3801,7 @@ fn demo_penuh_dengan_data_latihan_lalu_project_kembali_persis() {
     let mut perlu: Vec<(&str, String)> = n.iter().flat_map(|l| l.sasaran.iter().map(|s| (s.1, l.judul.clone()))).collect();
     let langkah = n.len();
     assert!(a.demo_mulai(None));
+    a.proyek.as_mut().unwrap().nama = "diubah selama demo".into();
     let mut hasil = std::collections::BTreeMap::new();
     let mut lewat = std::collections::BTreeSet::new();
     let mulai = Instant::now();
@@ -3812,6 +3833,7 @@ fn demo_penuh_dengan_data_latihan_lalu_project_kembali_persis() {
     println!("{hasil:#?}");
     assert_eq!(isi_lokal(), lokal, "tidak ada yang tersimpan selama demo");
     let akhir = foto(&a);
+    assert_eq!((a.proyek.as_ref().unwrap().nama.as_str(), a.v.kunci_model()), ("Latihan_BM", kunci));
     assert_eq!((&akhir.0, &akhir.4, &akhir.5, &akhir.6, akhir.7, akhir.8, akhir.3), (&semula.0, &semula.4, &semula.5, &semula.6, semula.7, semula.8, semula.3));
     assert_eq!((akhir.1, akhir.2, akhir.9, akhir.10), (semula.1, semula.2, semula.9, semula.10));
     a.v.kotor = true;

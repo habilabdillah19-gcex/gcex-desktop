@@ -535,7 +535,7 @@ impl App {
                     ui.checkbox(on, tr(t));
                     egui::ComboBox::from_id_salt(id).selected_text(tr(["Surface", "Garis", "Surface + garis"][*w as usize])).width(110.0).show_ui(ui, |ui| {
                         for x in WUJUD {
-                            ui.selectable_value(w, x.0, x.2);
+                            ui.selectable_value(w, x.0, tr(x.2));
                         }
                     });
                 });
@@ -555,9 +555,9 @@ impl App {
         });
         ui.horizontal(|ui| {
             ui.label(tr("Bayangan"));
-            egui::ComboBox::from_id_salt("bayangan").selected_text(BAYANG.iter().find(|x| x.0 == u.bayang).unwrap().2).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("bayangan").selected_text(tr(BAYANG.iter().find(|x| x.0 == u.bayang).unwrap().2)).show_ui(ui, |ui| {
                 for x in BAYANG {
-                    ui.selectable_value(&mut u.bayang, x.0, x.2);
+                    ui.selectable_value(&mut u.bayang, x.0, tr(x.2));
                 }
             });
         });

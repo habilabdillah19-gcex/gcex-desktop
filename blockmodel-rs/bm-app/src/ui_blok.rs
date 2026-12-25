@@ -91,7 +91,7 @@ impl App {
                 self.pilih_impor();
             }
             let ada = self.v.blok.is_some() || self.proyek.as_ref().is_some_and(|p| p.work["hasBx"] == true);
-            if ui.add_enabled(ada, egui::Button::new(tr("Hapus block model…"))).clicked() {
+            if ui.add_enabled(ada, egui::Button::new(tr("Hapus block model…"))).on_disabled_hover_text(tr("Belum ada block model")).clicked() {
                 self.dialog = Some(Dialog::HapusBlok);
             }
         });
@@ -104,7 +104,7 @@ impl App {
             self.tampilan_berubah();
         }
         egui::Grid::new("bm_info").num_columns(2).show(ui, |ui| {
-            info(ui, "Nama", tema::tebal(&m.nama));
+            info(ui, "Nama", tema::tebal_data(&m.nama));
             info(ui, "Jumlah blok", js::ribuan(m.n));
             info(ui, "Ukuran blok", &m.ukuran);
             if let Some(r) = &m.rot {
@@ -201,7 +201,7 @@ impl App {
                     }
                     None => drop(ui.label("≥")),
                 }
-                if ui.add_enabled(l.len() > 1, egui::Button::new("✕").small()).on_hover_text(tr("Hapus kelas ini")).clicked() {
+                if ui.add_enabled(l.len() > 1, egui::Button::new("✕").small()).on_disabled_hover_text(tr("Minimal satu kelas harus ada")).on_hover_text(tr("Hapus kelas ini")).clicked() {
                     hapus = Some(k);
                 }
                 ui.end_row();

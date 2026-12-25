@@ -68,8 +68,8 @@ pub fn catatan(ui: &mut egui::Ui, t: impl Into<String>) {
 }
 pub fn pilih_teks(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, v: &mut String, kosong: &str, l: &[String], lebar: f32) -> bool {
     let mut ubah = false;
-    egui::ComboBox::from_id_salt(id).selected_text(if v.is_empty() { kosong } else { v.as_str() }).width(lebar).show_ui(ui, |ui| {
-        ubah |= ui.selectable_value(v, String::new(), kosong).changed();
+    egui::ComboBox::from_id_salt(id).selected_text(if v.is_empty() { tr(kosong) } else { v.clone() }).width(lebar).show_ui(ui, |ui| {
+        ubah |= ui.selectable_value(v, String::new(), tr(kosong)).changed();
         for x in l {
             ubah |= ui.selectable_value(v, x.clone(), x).changed();
         }
@@ -466,7 +466,7 @@ impl App {
                 if ui.button(tr("Simpan sebagai standar")).on_hover_text(tr("Tabel kelas dan warna material disimpan di komputer ini untuk project lain")).clicked() {
                     self.simpan_standar();
                 }
-                if ui.add_enabled(self.standar().is_some(), egui::Button::new(tr("Pakai standar…"))).clicked() {
+                if ui.add_enabled(self.standar().is_some(), egui::Button::new(tr("Pakai standar…"))).on_disabled_hover_text(tr("Belum ada standar yang disimpan di komputer ini")).clicked() {
                     self.pakai_standar();
                 }
             });
@@ -494,9 +494,9 @@ impl App {
                         Sempit::Buang => "Buang",
                         Sempit::Biarkan => "Biarkan",
                     };
-                    egui::ComboBox::from_id_salt("db_s").selected_text(n(s.sempit)).show_ui(ui, |ui| {
+                    egui::ComboBox::from_id_salt("db_s").selected_text(tr(n(s.sempit))).show_ui(ui, |ui| {
                         for x in [Sempit::Perlebar, Sempit::Buang, Sempit::Biarkan] {
-                            ui.selectable_value(&mut s.sempit, x, n(x));
+                            ui.selectable_value(&mut s.sempit, x, tr(n(x)));
                         }
                     });
                     ui.end_row();
@@ -566,7 +566,7 @@ impl App {
                     s.tambah_flag(m);
                 }
             });
-            if ui.add_enabled(self.flitch_aktif(), egui::Button::new(tr("Perbarui garis ganda"))).clicked() {
+            if ui.add_enabled(self.flitch_aktif(), egui::Button::new(tr("Perbarui garis ganda"))).on_disabled_hover_text(tr("Terapkan flitch dulu")).clicked() {
                 self.perbarui_ganda();
             }
         });
@@ -588,9 +588,9 @@ impl App {
                         Sulfida::Ya => "Ya",
                         Sulfida::Tidak => "Tidak",
                     };
-                    egui::ComboBox::from_id_salt(("df", i)).selected_text(n(t.flag)).width(58.0).show_ui(ui, |ui| {
+                    egui::ComboBox::from_id_salt(("df", i)).selected_text(tr(n(t.flag))).width(58.0).show_ui(ui, |ui| {
                         for x in [Sulfida::Semua, Sulfida::Ya, Sulfida::Tidak] {
-                            ui.selectable_value(&mut t.flag, x, n(x));
+                            ui.selectable_value(&mut t.flag, x, tr(n(x)));
                         }
                     });
                     ui.add(egui::TextEdit::singleline(&mut t.tujuan).id_salt(("dt", i)).desired_width(80.0));
@@ -712,13 +712,13 @@ impl App {
         let (n, db) = (d.titik.len(), d.db);
         let (db, batal) = (db || d.am || d.vein.is_some(), d.am);
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(n >= 3, egui::Button::new(tr("Tutup & simpan (Enter)"))).clicked() {
+            if ui.add_enabled(n >= 3, egui::Button::new(tr("Tutup & simpan (Enter)"))).on_disabled_hover_text(tr("Butuh minimal 3 titik")).clicked() {
                 self.digit_selesai(true);
             }
-            if !db && ui.add_enabled(n >= 2, egui::Button::new(tr("Simpan terbuka"))).clicked() {
+            if !db && ui.add_enabled(n >= 2, egui::Button::new(tr("Simpan terbuka"))).on_disabled_hover_text(tr("Butuh minimal 2 titik")).clicked() {
                 self.digit_selesai(false);
             }
-            if ui.add_enabled(n > 0, egui::Button::new(tr("Hapus titik terakhir"))).clicked() {
+            if ui.add_enabled(n > 0, egui::Button::new(tr("Hapus titik terakhir"))).on_disabled_hover_text(tr("Belum ada titik")).clicked() {
                 self.digit_undo();
             }
             if batal && self.pilih.starts_with("dig") && ui.button(tr("Kembali ke As-Mined")).clicked() {
@@ -744,10 +744,10 @@ impl App {
                 if ui.small_button(tr("Pilih semua")).clicked() {
                     self.dig.pilih = l.iter().cloned().collect();
                 }
-                if ui.add_enabled(n > 0, egui::Button::new(tr("Kosongkan")).small()).clicked() {
+                if ui.add_enabled(n > 0, egui::Button::new(tr("Kosongkan")).small()).on_disabled_hover_text(tr("Belum ada yang dipilih")).clicked() {
                     self.dig.pilih.clear();
                 }
-                if ui.add_enabled(n > 0, egui::Button::new(tr(format!("Hapus terpilih ({n})…"))).small()).clicked() {
+                if ui.add_enabled(n > 0, egui::Button::new(tr(format!("Hapus terpilih ({n})…"))).small()).on_disabled_hover_text(tr("Belum ada yang dipilih")).clicked() {
                     self.tanya_hapus_terpilih();
                 }
                 if ui.small_button(tr(format!("Hapus semua ({})…", l.len()))).clicked() {
@@ -913,7 +913,7 @@ impl App {
             catatan(ui, format!("Surpac mewarnai per nomor: warna di sini berlaku untuk semua string nomor {}.", g.no));
         }
         ui.horizontal(|ui| {
-            if ui.add_enabled(g.datar(), egui::Button::new(tr("Edit bentuk"))).clicked() {
+            if ui.add_enabled(g.datar(), egui::Button::new(tr("Edit bentuk"))).on_disabled_hover_text(tr("Bentuk hanya bisa diedit untuk string mendatar")).clicked() {
                 self.edit_mulai(id);
             }
             if ui.button(tr("Hapus…")).clicked() {
@@ -1103,7 +1103,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.label(tr("Nama"));
             ui.add(egui::TextEdit::singleline(&mut self.dig.nama_preset).desired_width(130.0));
-            if ui.add_enabled(!self.dig.nama_preset.trim().is_empty() && self.v.blok.is_some(), egui::Button::new(tr("Simpan preset"))).clicked() {
+            if ui.add_enabled(!self.dig.nama_preset.trim().is_empty() && self.v.blok.is_some(), egui::Button::new(tr("Simpan preset"))).on_disabled_hover_text(tr("Isi nama preset dulu")).clicked() {
                 self.simpan_preset();
             }
         });
@@ -1250,7 +1250,7 @@ impl App {
                 }
                 catatan(ui, "Tarik titik. Tarik bulatan di tengah garis untuk menambah titik. Shift+klik menghapus titik.");
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(n > 0, egui::Button::new(tr("Urungkan (Ctrl+Z)"))).clicked() {
+                    if ui.add_enabled(n > 0, egui::Button::new(tr("Urungkan (Ctrl+Z)"))).on_disabled_hover_text(tr("Belum ada perubahan")).clicked() {
                         self.edit_undo();
                     }
                     if ui.button(tr("Selesai (Enter)")).clicked() {

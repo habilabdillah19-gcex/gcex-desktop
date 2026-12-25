@@ -175,6 +175,11 @@ pub fn tebal(t: impl Into<String>) -> RichText {
     RichText::new(tr(t)).family(FontFamily::Name(TEBAL.into()))
 }
 
+/// Tebal tanpa diterjemahkan: nama dan isian pemakai
+pub fn tebal_data(t: impl Into<String>) -> RichText {
+    RichText::new(t).family(FontFamily::Name(TEBAL.into()))
+}
+
 /// Judul seksi gaya HTML: huruf kapital kecil, tebal, renggang.
 pub fn judul_seksi(t: &str) -> RichText {
     let s: String = crate::bahasa::tr(t).to_uppercase().chars().flat_map(|c| [c, '\u{2009}']).collect();

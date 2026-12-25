@@ -864,7 +864,7 @@ impl App {
                         return;
                     }
                     if let Some((m, h)) = &blok {
-                        ui.label(tema::tebal(&u.attr));
+                        ui.label(tema::tebal_data(&u.attr));
                         egui::ScrollArea::vertical().id_salt("legenda").max_height((r.height() - 90.0).clamp(40.0, 320.0)).show_rows(ui, 15.0, u.n_kelas(m), |ui, b| {
                             for (t, c) in b.map(|k| u.info(m, k)) {
                                 baris(ui, &t, c);
@@ -900,12 +900,12 @@ impl App {
         let w = (m / mpp) as f32;
         let kiri = !v.dua_d && !v.kam.orto;
         let o = l.left_bottom() + vec2(10.0, -36.0);
-        let mut t = format!("Skala {}1 : {}", if kiri { "≈ " } else { "" }, js::ribuan(r as usize));
+        let mut t = tr(format!("Skala {}1 : {}", if kiri { "≈ " } else { "" }, js::ribuan(r as usize)));
         if v.zx != 1.0 {
             t += &format!(" · VE {}×", js::angka(v.zx));
         }
         if kiri {
-            t += " (di pusat pandangan)";
+            t += &format!(" {}", tr("(di pusat pandangan)"));
         }
         let tx = self.tx_3d();
         tulis(p, o - vec2(0.0, 16.0), Align2::LEFT_BOTTOM, t, tx);
@@ -928,10 +928,10 @@ impl App {
                     ui.add(egui::Label::new(tr(t)).wrap());
                 }
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(n > 0, egui::Button::new(tr("Salin"))).clicked() {
+                    if ui.add_enabled(n > 0, egui::Button::new(tr("Salin"))).on_disabled_hover_text(tr("Belum ada titik ukur")).clicked() {
                         ui.ctx().copy_text(salin);
                     }
-                    hapus = ui.add_enabled(n > 0, egui::Button::new(tr("Hapus titik terakhir"))).clicked();
+                    hapus = ui.add_enabled(n > 0, egui::Button::new(tr("Hapus titik terakhir"))).on_disabled_hover_text(tr("Belum ada titik ukur")).clicked();
                     selesai = ui.button(tr("Selesai")).clicked();
                 });
             });

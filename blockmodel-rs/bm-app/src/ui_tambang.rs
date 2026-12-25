@@ -29,7 +29,7 @@ pub fn pilihan<T: PartialEq + Copy>(ui: &mut egui::Ui, id: &str, v: &mut T, l: &
     let t = l.iter().find(|x| x.0 == *v).map_or("", |x| x.1);
     egui::ComboBox::from_id_salt(id).selected_text(tr(t)).width(lebar).show_ui(ui, |ui| {
         for (x, n) in l {
-            ui.selectable_value(v, *x, *n);
+            ui.selectable_value(v, *x, tr(*n));
         }
     });
 }
@@ -285,7 +285,7 @@ impl App {
             return;
         };
         if let Some(p) = self.rinci_di(b).into_iter().find(|p| r.ends_with(&format!(".a.{}", p.id))).cloned() {
-            ui.label(tema::tebal(&p.kode));
+            ui.label(tema::tebal_data(&p.kode));
             self.ui_rincian(ui, &p);
             return;
         }
@@ -837,17 +837,17 @@ impl App {
         let b = self.bangku();
         let ada = self.tb.am.data.di_flitch(b).any(|x| x.aktif);
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(ada, egui::Button::new(tema::tebal(format!("Hitung flitch {}", nama_rl(b))))).clicked() {
+            if ui.add_enabled(ada, egui::Button::new(tema::tebal(format!("Hitung flitch {}", nama_rl(b))))).on_disabled_hover_text(tr("Belum ada poligon as-mined aktif di flitch ini")).clicked() {
                 self.hitung_flitch(b);
             }
         });
         self.atur_tambang(ui, |_, ui, r, _| drop(ui.checkbox(&mut r.otomatis, tr("Hitung otomatis bila poligon atau lantai / atap berubah"))));
         ui.checkbox(&mut self.tb.tampil, tr("Tampilkan poligon, label & sub-blok di Penampang 2D"));
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(self.tb.hasil_di(b).is_some(), egui::Button::new(tr("Hapus hasil hitung flitch ini"))).on_hover_text(tr("Buang sub-blok hasil hitung; poligon tetap")).clicked() {
+            if ui.add_enabled(self.tb.hasil_di(b).is_some(), egui::Button::new(tr("Hapus hasil hitung flitch ini"))).on_disabled_hover_text(tr("Flitch ini belum punya hasil hitung")).on_hover_text(tr("Buang sub-blok hasil hitung; poligon tetap")).clicked() {
                 self.tanya_buang_hasil(Some(b));
             }
-            if ui.add_enabled(!self.tb.hasil.is_empty(), egui::Button::new(tr("Semua flitch"))).clicked() {
+            if ui.add_enabled(!self.tb.hasil.is_empty(), egui::Button::new(tr("Semua flitch"))).on_disabled_hover_text(tr("Belum ada flitch yang dihitung")).clicked() {
                 self.tanya_buang_hasil(None);
             }
         });
@@ -1021,10 +1021,10 @@ impl App {
         catatan(ui, format!("{n} poligon tercentang dan sudah dihitung. Kertas, skala, dan kop mengikuti Output, bagian Layout PDF."));
         self.ui_basi(ui);
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(n > 0, egui::Button::new(tr("Pratinjau"))).clicked() {
+            if ui.add_enabled(n > 0, egui::Button::new(tr("Pratinjau"))).on_disabled_hover_text(tr("Belum ada poligon tercentang yang sudah dihitung")).clicked() {
                 self.buka_pratinjau(true);
             }
-            if ui.add_enabled(n > 0, egui::Button::new(tema::tebal("Simpan PDF…"))).clicked() {
+            if ui.add_enabled(n > 0, egui::Button::new(tema::tebal("Simpan PDF…"))).on_disabled_hover_text(tr("Belum ada poligon tercentang yang sudah dihitung")).clicked() {
                 self.simpan_pdf(true);
             }
         });
@@ -1062,32 +1062,32 @@ impl App {
         ui.label(tema::judul_seksi("Poligon"));
         ui.horizontal_wrapped(|ui| {
             for (n, dxf) in [("String (.str)…", false), ("String (.dxf)…", true)] {
-                if ui.add_enabled(ada, egui::Button::new(n)).clicked() {
+                if ui.add_enabled(ada, egui::Button::new(tr(n))).on_disabled_hover_text(tr("Belum ada poligon as-mined")).clicked() {
                     self.ekspor_garis_tambang(dxf);
                 }
             }
-            if ui.add_enabled(ada, egui::Button::new(tr("Audit blok per poligon (CSV)…"))).clicked() {
+            if ui.add_enabled(ada, egui::Button::new(tr("Audit blok per poligon (CSV)…"))).on_disabled_hover_text(tr("Belum ada poligon as-mined")).clicked() {
                 self.ekspor_tambang(|h| h.audit_csv().map(|c| vec![c]));
             }
         });
         ui.label(tema::judul_seksi("Rekonsiliasi"));
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(hasil, egui::Button::new(tr("Report (PDF)…"))).clicked() {
+            if ui.add_enabled(hasil, egui::Button::new(tr("Report (PDF)…"))).on_disabled_hover_text(tr("Hitung flitch dulu")).clicked() {
                 self.ekspor_rekon();
             }
-            if ui.add_enabled(hasil, egui::Button::new(tr("Rekonsiliasi (CSV)…"))).clicked() {
+            if ui.add_enabled(hasil, egui::Button::new(tr("Rekonsiliasi (CSV)…"))).on_disabled_hover_text(tr("Hitung flitch dulu")).clicked() {
                 self.ekspor_tambang(|h| Some(vec![h.rekon_csv()]));
             }
         });
         ui.label(tema::judul_seksi("Block model as-mined"));
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(hasil, egui::Button::new(tr("Block model (.mdl)…"))).clicked() {
+            if ui.add_enabled(hasil, egui::Button::new(tr("Block model (.mdl)…"))).on_disabled_hover_text(tr("Hitung flitch dulu")).clicked() {
                 self.ekspor_mdl();
             }
-            if ui.add_enabled(hasil, egui::Button::new(tr("Sub-blok (CSV)…"))).clicked() {
+            if ui.add_enabled(hasil, egui::Button::new(tr("Sub-blok (CSV)…"))).on_disabled_hover_text(tr("Hitung flitch dulu")).clicked() {
                 self.ekspor_tambang(|h| Some(vec![h.sel_csv()]));
             }
-            if ui.add_enabled(hasil, egui::Button::new(tr("Sub-blok semua flitch (CSV)…"))).clicked() {
+            if ui.add_enabled(hasil, egui::Button::new(tr("Sub-blok semua flitch (CSV)…"))).on_disabled_hover_text(tr("Hitung flitch dulu")).clicked() {
                 self.ekspor_tambang(|h| h.gabungan_csv().map(|c| vec![c]));
             }
         });
@@ -1182,10 +1182,10 @@ impl App {
             pilihan(ui, "sep", &mut r.sep_id, &[(true, "Indonesia ( ; dan desimal koma)"), (false, "Internasional ( , dan desimal titik)")], 220.0);
         });
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(n > 0, egui::Button::new(tema::tebal("Salin ke Excel"))).on_hover_text(tr("Kolom isian A–H tanpa judul, untuk ditempel ke sheet register")).clicked() {
+            if ui.add_enabled(n > 0, egui::Button::new(tema::tebal("Salin ke Excel"))).on_disabled_hover_text(tr("Belum ada baris untuk disalin")).on_hover_text(tr("Kolom isian A–H tanpa judul, untuk ditempel ke sheet register")).clicked() {
                 self.tb.papan = self.salin_register();
             }
-            if ui.add_enabled(n > 0, egui::Button::new(tr("Register CSV…"))).clicked() {
+            if ui.add_enabled(n > 0, egui::Button::new(tr("Register CSV…"))).on_disabled_hover_text(tr("Belum ada baris untuk disalin")).clicked() {
                 self.register_csv();
             }
         });
@@ -1308,7 +1308,7 @@ impl App {
             if ui.button(tr("Pilih workbook…")).clicked() {
                 self.pilih_workbook();
             }
-            if ui.add_enabled(n > 0 && !nama.is_empty() && !self.tb.xl.sibuk, egui::Button::new(tr("Periksa"))).on_hover_text(tr("Membaca saja, workbook tidak diubah")).clicked() {
+            if ui.add_enabled(n > 0 && !nama.is_empty() && !self.tb.xl.sibuk, egui::Button::new(tr("Periksa"))).on_disabled_hover_text(tr("Pilih workbook dulu, dan harus ada baris untuk dikirim")).on_hover_text(tr("Membaca saja, workbook tidak diubah")).clicked() {
                 self.kirim_excel(false);
             }
         });
@@ -1449,7 +1449,7 @@ impl App {
                 });
             }
             ui.horizontal(|ui| {
-                if ui.add_enabled(l.total.n > 0, egui::Button::new(tr("Export CSV…"))).clicked() {
+                if ui.add_enabled(l.total.n > 0, egui::Button::new(tr("Export CSV…"))).on_disabled_hover_text(tr("Laporan ini kosong")).clicked() {
                     self.ekspor_periode();
                 }
                 if self.tb.menghitung() {
