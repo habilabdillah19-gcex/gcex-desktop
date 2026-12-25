@@ -16,8 +16,8 @@
 | 2 | Impor CSV / .mdl, 3D, 2D, sayatan, atribut, legenda, ukur | **selesai**; cache .mdl di disk (backend Python) diganti pembacaan langsung |
 | 3 | Data spasial, referensi, wireframe, ortofoto | **selesai** |
 | 4 | Flitch, dig block, flagging, tujuan, multi-elemen, SG | **selesai** |
-| 5 | Laporan grade × tonase, ekspor, layout PDF | **selesai**; lubang bor di lembar dan "aktual" di ringkasan harian menyusul bersama As-Mined (tahap 6) |
-| 6 | As-Mined, register, Excel, laporan periode | belum |
+| 5 | Laporan grade × tonase, ekspor, layout PDF | **selesai** |
+| 6 | As-Mined, register, Excel, laporan periode | **selesai** |
 | 7 | Reporting BM, ringkasan per RL, pit & progres, Topo × Pit | belum |
 | 8 | Solid vein aktual | belum |
 | 9 | Kerapian UI, bahasa, demo, panduan | belum |
@@ -64,6 +64,8 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | `flCsvAll` | Material atau tujuan yang memuat koma tidak diberi tanda kutip, sehingga kolom sesudahnya bergeser | ditiru, menunggu keputusan pemilik |
 | teks PDF | Karakter di luar ASCII menjadi "-": legenda "≥ 2,7" tercetak "- 2.7" | ditiru, menunggu keputusan pemilik |
 | `flGroups` | String tertutup tanpa tanda flitch dengan tebal berbeda dihitung di dua flitch; rekap CSV semua flitch menghitungnya dua kali | CSV ditiru; jumlah di jendela sekali saja |
+| `amInfo` | Poligon as-mined yang volume hitungnya **nol** (mis. atap di bawah lantai) tetap mendapat tonase luas × tebal flitch di register, tanpa pemberitahuan. Contoh uji: 5.200 t untuk volume 0 | angka ditiru **dengan peringatan** di register, menunggu keputusan pemilik |
+| `amMdl` | Atribut sel di luar sebaran block model ditulis sebagai teks "undefined" di .mdl as-mined (menurut kode dan kunci jawaban) | ditiru, menunggu keputusan pemilik |
 
 ## Beda yang disengaja (tahap 2)
 | Hal | HTML | Native |
@@ -104,12 +106,22 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | Satuan elemen | node sendiri | satu node dengan Elemen laporan |
 | Urutan kolom running grade | nama, material, tujuan, luas, volume, ton, kadar | nama, ton, kadar dahulu supaya terlihat tanpa menggeser |
 
+## Beda yang disengaja (tahap 6)
+| Hal | HTML | Native |
+|---|---|---|
+| Kirim ke Excel | `xlsx_patch.py` | isi sel, rumus, dan peta kolom sama; `calcPr` ditaruh di urutan skema yang benar; cadangan lama yang dibersihkan hanya milik workbook yang sama; peringatan bila baris tujuan sudah berisi; tabel ber-Total Row ditolak |
+| Mengganti block model | poligon tetap, setup register kembali bawaan | poligon **dan** setup register tetap, disertai peringatan bahwa angka lama perlu dihitung ulang |
+| Menghapus block model | data as-mined ikut hilang dari project | data as-mined tetap di project |
+| 3D hasil kerja | keadaan terbuka bisa tersimpan sebagai "block model disembunyikan" | ditutup sendiri saat Penampang 2D dibuka; yang tersimpan adalah keadaan sebelumnya |
+| Hitungan | jendela berhenti selama menghitung | di latar; bila poligon atau setelan berubah selagi menghitung, hasil basinya dibuang dan dihitung lagi |
+| Tanggal | pemilih tanggal peramban | teks TTTT-BB-HH; tanggal yang tidak ada di kalender ditolak |
+
 ## Aturan menyimpan di jendela (`sesi.rs`)
 - Simpanan di komputer ini dan simpanan ke folder berjalan di antrean terpisah; jaringan yang macet tidak menahan simpanan lokal.
 - Menutup, membuka project lain, dan melepas folder selalu lewat `sesudah_aman`: simpan dulu, tunggu, tanya bila gagal / 20 detik.
 - `ubah`, `aman_lokal`, `aman_folder` = nomor perubahan; "tersimpan" hanya bila nomornya sama.
 - Jendela tidak pernah mengunci `lokal` atau mengakses folder jaringan secara langsung.
-- Uji UI hanya untuk `--release` (egui 0.38 memeriksa tekstur di build debug dan panik tanpa GPU).
+- Uji UI membuang `textures_delta` sesudah melukis: egui 0.38 memeriksanya di build debug dan panik tanpa GPU.
 
 ## Uji mutasi
 | Modul | Kerusakan sengaja | Hasil |
@@ -132,6 +144,9 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | `tonase.rs` | dig block besar di dalam dig block lain tidak dianggap lubang | awalnya **lolos**; uji lubang besar ditambah |
 | `lembar.rs` | warna teks, jarak gabung halaman, titik label, lebar huruf | keempatnya tertangkap |
 | `lembar.rs` | urutan kelompok bernama angka | awalnya **lolos**; `urutan_kunci_seperti_javascript` ditambah |
+| `asmined/`: `hitung`, `atap`, `sampel`, `kunci`, `periode`, dan `xlsx` | 13 kerusakan (radius, sampel minimum, komposit, top-cut, arah poligon, capaian target, baris judul, rumus Excel, dll.) | semuanya tertangkap |
+| `asmined/hitung.rs`, `atap.rs` | atap di bawah lantai; jarak bawaan titik lantai | awalnya **lolos**; dua uji UI ditambah |
+| `asmined/hitung.rs`, `blok3d.rs`, `register.rs` | tiga penjaga ganda dimatikan | lolos karena penjaga lain memberi hasil yang sama |
 
 ## Membangun
 ```

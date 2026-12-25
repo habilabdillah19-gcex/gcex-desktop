@@ -54,3 +54,17 @@ Permintaan: lanjutkan tahap 3 sampai selesai tanpa konfirmasi, catat selama peke
   kadar flitch berbeda antar node; jumlah semua flitch terhitung dua kali; satu string rusak menggagalkan semua lembar). Node per material
   kini juga memisahkan tujuan seperti HTML. Dua hal dibiarkan: jendela melambat pada ±3.000 dig block (87 ms per gambar), dan memori besar bila
   ortofoto dicetak "1 lembar per dig block" untuk ratusan dig block.
+
+### Tahap 6 — As-Mined, register, Excel, laporan periode: selesai
+- Setup register dan kelas, sampel channel / bor, pick-up lantai dan atap, digitasi dan impor boundary, hitungan as-mined, register,
+  kunci laporan harian, layout PDF, rekonsiliasi, .mdl as-mined, 3D hasil kerja, kirim ke Excel, laporan mingguan / bulanan, dan tombol
+  Dig Block / As-Mined / Nol & simpan sudah ada. Angkanya dicocokkan dengan HTML pada data buatan; hasilnya sama.
+- Ringkasan harian kini berisi Rencana, Aktual, dan Selisih. `gcex_proyek.db` juga memuat tabel as-mined.
+- **Perlu keputusan Anda (ditiru dari HTML dulu):**
+  1. Poligon as-mined yang volume hitungnya **nol** tetap dicatat luas × tebal flitch. Contoh uji: atap pick-up di bawah lantai, volume 0,
+     tetapi register menulis 5.200 t. Di native angkanya sama, tetapi ada peringatan di barisnya. Saran saya: tulis 0 t.
+  2. Block model as-mined (.mdl): atribut sel di luar sebaran model GC berisi teks "undefined". Saran: tulis nilai kosong.
+- Keputusan saya: mengganti block model membawa seluruh setup register dan poligon (HTML mengembalikan setup register ke bawaan), dan
+  menghapus block model tidak lagi menghapus poligon as-mined. Biaya bila salah: poligon lama perlu Anda hapus sendiri.
+- Kirim ke Excel baru dicoba pada workbook buatan. **Belum dibuktikan** di Excel sungguhan dan di workbook register Anda. Salinan
+  cadangan selalu dibuat dulu di folder `_backup_gcex`.

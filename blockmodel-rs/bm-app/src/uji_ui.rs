@@ -1303,6 +1303,25 @@ fn contoh_layar() {
     m.selesai(&mut a);
     a.pilih = "dig.auto".into();
     simpan(&mut a, "e.prj");
+    // as-mined: tiga poligon di dua flitch, pick-up lantai, dan satu channel
+    a.tb.am.reg.tanggal = "2025-12-01".into();
+    (a.tb.am.reg.pit, a.tb.am.reg.blok) = ("P1".into(), "15".into());
+    let mut t = String::from("ID,X,Y,Z,KODE\n");
+    for i in 0..30 {
+        t += &format!("T{i},{},{},{:.2},TOE\n", 500_004.0 + 9.0 * (i % 6) as f64, 9_000_004.0 + 8.0 * (i / 6) as f64, 105.0 + 0.2 * (i % 5) as f64);
+    }
+    fs::write(m.d.join("lantai.csv"), t).unwrap();
+    a.impor_pickup(vec![m.d.join("lantai.csv")], false);
+    m.selesai(&mut a);
+    for p in [[[3.0, 2.0], [28.0, 4.0], [26.0, 22.0], [5.0, 20.0]], [[28.0, 4.0], [52.0, 3.0], [50.0, 24.0], [26.0, 22.0]]] {
+        digit_am(&m, &mut a, &p);
+        a.tb.am.reg.blok = "16".into();
+        a.tb.am.reg.shift = "NS".into();
+    }
+    a.tb.saring.tanggal = "2025-12-01".into();
+    a.tb.sorot = a.tb.am.data.poligon[0].id.clone();
+    a.pilih = "am.3".into();
+    simpan(&mut a, "f.prj");
 }
 
 // ---------- temuan pemeriksa tahap 3 ----------
@@ -2538,4 +2557,105 @@ fn tanggal_yang_tidak_ada_ditolak() {
     for t in ["2025-02-29", "2025-13-01", "2025-00-10", "2025-1-1", "31-12-2025", "2025-12-01-1", ""] {
         assert!(!ya(t), "{t}");
     }
+}
+/// Workbook register buatan penguji (kolom input + satu kolom rumus)
+fn workbook(m: &Meja) -> PathBuf {
+    use base64::Engine;
+    use std::io::Read;
+    let mut t = String::new();
+    flate2::read::GzDecoder::new(&include_bytes!("../../data/asmined/xlsx_k.json.gz")[..]).read_to_string(&mut t).unwrap();
+    let k: serde_json::Value = serde_json::from_str(&t).unwrap();
+    let p = m.d.join("register.xlsx");
+    fs::write(&p, base64::engine::general_purpose::STANDARD.decode(k[0]["file"].as_str().unwrap()).unwrap()).unwrap();
+    p
+}
+#[test]
+fn register_dikirim_ke_workbook_lalu_terkunci() {
+    let (m, mut a) = meja_tambang("am17");
+    let id = digit_am(&m, &mut a, &K1);
+    let p = workbook(&m);
+    let awal = fs::read(&p).unwrap();
+    a.pakai_workbook(p.clone());
+    m.selesai(&mut a);
+    let r = a.tb.xl.rencana.as_ref().unwrap_or_else(|| panic!("{}", a.tb.xl.galat));
+    assert_eq!((r.baru(), r.diperbarui()), (1, 0));
+    assert!(fs::read(&p).unwrap() == awal && a.tb.am.data.kunci.is_empty(), "memeriksa saja");
+    a.pilih = "reg.db".into();
+    assert!(teks_layar(&m, &mut a).contains("1 baris baru, 0 diperbarui, 0 dilewati"));
+    a.tanya_kirim_excel();
+    setuju(&mut a);
+    m.selesai(&mut a);
+    assert!(a.tb.xl.selesai && fs::read(&p).unwrap() != awal && a.tb.rinci(&id).unwrap().terkunci);
+    assert!(m.d.join("_backup_gcex").is_dir());
+    // sekali lagi: kodenya sudah ada, dilewati
+    a.kirim_excel(false);
+    m.selesai(&mut a);
+    let r = a.tb.xl.rencana.as_ref().unwrap();
+    assert_eq!((r.baru(), r.lewat.len(), a.tb.xl.selesai), (0, 1, false));
+    // gagal tulis: tidak ada yang terkunci
+    a.tb.am.buka_kunci("2025-12-01|DS", 0);
+    fs::write(&p, b"bukan xlsx").unwrap();
+    a.kirim_excel(true);
+    m.selesai(&mut a);
+    assert!(!a.tb.xl.galat.is_empty() && a.tb.am.data.kunci.is_empty());
+}
+#[test]
+fn register_csv_mengunci_hanya_bila_tersimpan() {
+    let (m, mut a) = meja_tambang("am18");
+    digit_am(&m, &mut a, &K1);
+    let kunci = |a: &mut App| {
+        let h = ("Register.csv".to_string(), b"x".to_vec());
+        let l = a.dengan_am(|h| h.register(&a.tb.saring).len()).unwrap();
+        assert_eq!(l, 1);
+        h
+    };
+    let h = kunci(&mut a);
+    // folder tujuan tidak ada: berkas gagal ditulis, tindakan sesudahnya tidak jalan
+    a.tulis_hasil(m.d.join("tidak/ada/r.csv"), vec![h.clone()], Box::new(|a| a.tb.pesan = "jalan".into()));
+    m.selesai(&mut a);
+    assert_ne!(a.tb.pesan, "jalan");
+    a.tulis_hasil(m.d.join("r.csv"), vec![h], Box::new(|a| a.tb.pesan = "jalan".into()));
+    m.selesai(&mut a);
+    assert_eq!(a.tb.pesan, "jalan");
+}
+/// Titik pick-up kisi 5 × 5 di atas K1 pada elevasi `z`
+fn pickup(m: &Meja, a: &mut App, z: f64, atap: bool) {
+    let mut t = String::from("ID,X,Y,Z\n");
+    for i in 0..25 {
+        t += &format!("T{i},{},{},{z}\n", 500_010.0 + 5.0 * (i % 5) as f64, 9_000_000.0 + 5.0 * (i / 5) as f64);
+    }
+    let f = m.d.join(format!("p{z}{atap}.csv"));
+    fs::write(&f, t).unwrap();
+    a.impor_pickup(vec![f], atap);
+    m.selesai(a);
+}
+#[test]
+fn jarak_bawaan_titik_lantai_dua_meter() {
+    // overdig 1,8 m ikut terhitung (6,8 m), 2,1 m di luar pita sehingga lantainya nominal (5 m)
+    for (z, ton) in [(103.2, 6800.0), (102.9, 5000.0)] {
+        let (m, mut a) = meja_tambang(&format!("am19{ton}"));
+        a.dig.s.surpac = false;
+        pickup(&m, &mut a, z, false);
+        let id = digit_am(&m, &mut a, &K1);
+        assert!((ton_am(&a, &id) - ton).abs() < 1e-3, "{z}: {}", ton_am(&a, &id));
+        assert_eq!(a.tb.rinci(&id).unwrap().nominal, ton == 5000.0);
+    }
+}
+#[test]
+fn atap_di_bawah_lantai_dilaporkan() {
+    let (m, mut a) = meja_tambang("am20");
+    a.dig.s.surpac = false;
+    a.tb.am.reg.atap = bm_core::asmined::Atap::PickUp;
+    a.tb.am.reg.rf_bawah = Some(10.0);
+    pickup(&m, &mut a, 106.0, false);
+    pickup(&m, &mut a, 105.5, true);
+    let id = digit_am(&m, &mut a, &K1);
+    let h = a.tb.hasil_di(B0).unwrap();
+    assert!((h.jepit - 400.0).abs() < 1e-3, "{}", h.jepit);
+    // seperti HTML: register jatuh ke luas × tebal flitch, tetapi di sini diberi tahu
+    assert_eq!((h.jum.t, h.sel.len(), ton_am(&a, &id)), (0.0, 0, 5200.0));
+    a.pilih = "am.3".into();
+    assert!(teks_layar(&m, &mut a).contains("400.0 m² luas yang atapnya"));
+    a.pilih = "reg.1".into();
+    assert!(teks_layar(&m, &mut a).contains("Volume hasil hitung nol"));
 }

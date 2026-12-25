@@ -141,6 +141,10 @@ impl App {
                             butir("Lihat running grade & tonase", move |a| a.pilih = format!("rep.fl.{}", kode(b))),
                             Menu::Garis,
                             butir("Hapus semua dig block di flitch ini…", move |a| a.tanya_hapus_flitch(b)),
+                            butir("Buka daftar poligon as-mined flitch ini", move |a| {
+                                a.buka_flitch(b);
+                                a.pilih = "am.3".into();
+                            }),
                             butir("Hapus semua poligon as-mined di flitch ini…", move |a| a.tanya_hapus_poligon_flitch(b)),
                         ])
                         .anak(std::iter::once(Simpul::baru(format!("{id}.db"), format!("Dig block ({})", idx.len())).anak(db)).chain(crate::ui_tambang::simpul_flitch_am(self, b, &id)).collect())

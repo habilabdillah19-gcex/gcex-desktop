@@ -197,6 +197,8 @@ pub struct Tambang {
     pub ingat_tampil: bool,
     /// tampilan dikosongkan ("Nol & simpan")
     pub nol: bool,
+    /// Teks yang menunggu ditaruh di papan klip (dari menu, yang tidak memegang jendela)
+    pub papan: Option<String>,
 }
 impl Default for Tambang {
     fn default() -> Self {
@@ -233,6 +235,7 @@ impl Default for Tambang {
             ingat: Default::default(),
             ingat_tampil: true,
             nol: false,
+            papan: None,
         }
     }
 }

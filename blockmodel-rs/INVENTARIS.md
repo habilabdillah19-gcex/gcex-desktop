@@ -5,12 +5,12 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 
 | Tahap | Butir | Belum | Sebagian | Selesai |
 |---|---|---|---|---|
-| 1 | 44 | 0 | 5 | 39 |
+| 1 | 44 | 0 | 0 | 44 |
 | 2 | 96 | 0 | 9 | 87 |
 | 3 | 56 | 0 | 1 | 55 |
 | 4 | 133 | 0 | 0 | 133 |
-| 5 | 71 | 0 | 3 | 68 |
-| 6 | 178 | 178 | 0 | 0 |
+| 5 | 71 | 0 | 0 | 71 |
+| 6 | 178 | 0 | 0 | 178 |
 | 7 | 66 | 66 | 0 | 0 |
 | 8 | 93 | 93 | 0 | 0 |
 | 9 | 48 | 48 | 0 | 0 |
@@ -33,10 +33,10 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | modul | `brand.js` | GC-Ex 0.19: identitas visual bersama + nama project site | selesai |
 | modul | `fp2.js` | FOLDER PROYEK v2: folder per proyek, bilah peringatan, perangkat sama, cek izin, retry, konflik, peringatan tu | selesai |
 | modul | `prj.js` | FILE PROYEK .prj (satu file untuk dikirim ke rekan) — GC-Ex Block Model & GC-Ex Drillhole | selesai |
-| modul | `projdb.js` | GC-Ex 0.20.3: DATABASE PROYEK (SQLite) di folder proyek | sebagian |
+| modul | `projdb.js` | GC-Ex 0.20.3: DATABASE PROYEK (SQLite) di folder proyek | selesai |
 | modul | `sambung.js` | sambung.js — "Sambungkan file": file sumber proyek yang pindah / hilang (BM 0.24.114, DH 0.24.116). | selesai |
 | modul | `wm.js` | Watermark hak cipta (kedua aplikasi) | selesai |
-| node | `proj.db` | hanya muncul pada keadaan tertentu (projdb.js) | sebagian |
+| node | `proj.db` | hanya muncul pada keadaan tertentu (projdb.js) | selesai |
 | perintah | `FP.restore` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | selesai |
 | perintah | `FP.askUser` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | selesai |
 | perintah | `FP.menu` | fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API) | selesai |
@@ -54,7 +54,7 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | perintah | `SA.prjSave` | fungsi di prj.js | selesai |
 | perintah | `SA.prjOpen` | fungsi di prj.js | selesai |
 | perintah | `SA.prjExtract` | fungsi di prj.js | selesai |
-| perintah | `PDB.sync` | fungsi di projdb.js | sebagian |
+| perintah | `PDB.sync` | fungsi di projdb.js | selesai |
 | perintah | `PDB.show` | fungsi di projdb.js | selesai |
 | bagian | `ZIP / XLSX` | ZIP / XLSX | selesai |
 | bagian | `FOLDER PROYEK` | FOLDER PROYEK (penyimpanan tim, File System Access API) | selesai |
@@ -62,8 +62,8 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | ekspor | `prj.js : saveBlob` | jendela simpan dari saveBlob | selesai |
 | ekspor | `prj.js : SA.prjExtract` | jendela simpan dari SA.prjExtract | selesai |
 | rute | `/proj/db/info` | /proj/db/info | selesai |
-| rute | `/proj/db/load` | /proj/db/load | sebagian |
-| rute | `/proj/db/sync` | /proj/db/sync | sebagian |
+| rute | `/proj/db/load` | /proj/db/load | selesai |
+| rute | `/proj/db/sync` | /proj/db/sync | selesai |
 
 ## Tahap 2
 
@@ -376,7 +376,7 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | panel | `BM / Dig block / el` | BM / Dig block / el | selesai |
 | node | `rep.unit` | Satuan elemen… | selesai |
 | node | `rep.csv` | Tabel dig block flitch aktif (CSV) | selesai |
-| node | `rep.day` | Ringkasan harian (flitch aktif) | sebagian |
+| node | `rep.day` | Ringkasan harian (flitch aktif) | selesai |
 | menu | `rep.day > Buka ringkasan harian…` | Buka ringkasan harian… | selesai |
 | menu | `rep.day > ↓ Export CSV` | ↓ Export CSV | selesai |
 | menu | `rep.day > Export CSV` | Export CSV | selesai |
@@ -399,8 +399,8 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | node | `rep.fl.<rl>` | rep.fl.<rl> | selesai |
 | node | `rep.fl.<rl>.<id>` | rep.fl.<rl>.<id> | selesai |
 | node | `rep.all` | Rekap semua flitch (CSV) | selesai |
-| modul | `gcops_bm.js` | ALAT HARIAN GRADE CONTROL — GC-Ex Block Model | sebagian |
-| modul | `layx_bm.js` | BM 0.24.87: pengayaan lembar Layout & Plot PDF (layx_bm.js) | sebagian |
+| modul | `gcops_bm.js` | ALAT HARIAN GRADE CONTROL — GC-Ex Block Model | selesai |
+| modul | `layx_bm.js` | BM 0.24.87: pengayaan lembar Layout & Plot PDF (layx_bm.js) | selesai |
 | modul | `strwarna_bm.js` | GC-Ex Block Model 0.24.94: SATU NOMOR STRING = SATU WARNA (STR & DXF) | selesai |
 | perintah | `lySet` | fungsi di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
 | kendali | `lySet(paper)` | isian di gcex_base.html § LAYOUT & PLOT PDF (dig plan / oreblock) | selesai |
@@ -445,184 +445,184 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 
 | Jenis | Id | Judul | Status |
 |---|---|---|---|
-| node | `am` | As-Mined | belum |
-| node | `am.1` | Setup register, model & kelas | belum |
-| panel | `AM / Setup` | AM / Setup | belum |
-| node | `am.2` | Sampel (collar / assay) | belum |
-| panel | `AM / Sampel` | AM / Sampel | belum |
-| node | `am.3` | Flitch, poligon, lantai & atap | belum |
-| panel | `AM / Poligon` | AM / Poligon | belum |
-| node | `am.4` | Parameter estimasi | belum |
-| panel | `AM / Parameter` | AM / Parameter | belum |
-| node | `reg` | Register & Laporan As-Mined | belum |
-| menu | `reg > Kirim register ke Excel…` | Kirim register ke Excel… | belum |
-| menu | `reg > Salin register ke Excel` | Salin register ke Excel | belum |
-| menu | `reg > Register (CSV)` | Register (CSV) | belum |
-| menu | `reg > Report rekonsiliasi (PDF)` | Report rekonsiliasi (PDF) | belum |
-| menu | `reg > Rekonsiliasi (CSV)` | Rekonsiliasi (CSV) | belum |
-| menu | `reg > Block model as-mined (.mdl)` | Block model as-mined (.mdl) | belum |
-| node | `reg.1` | Register poligon | belum |
-| panel | `AM / Register` | AM / Register | belum |
-| node | `reg.2` | Layout as-mined | belum |
-| panel | `AM / Layout` | AM / Layout | belum |
-| node | `reg.db` | Register untuk database (report harian & kunci) | belum |
-| panel | `AM / Register untuk database` | AM / Register untuk database | belum |
-| node | `reg.3d` | #D hasil kerja (dig block → as-mined) | belum |
-| menu | `reg.3d > Tampilkan / sembunyikan di #D` | Tampilkan / sembunyikan di #D | belum |
-| node | `reg.puz` | Rekap semua flitch | belum |
-| menu | `reg.puz > Hitung semua flitch` | Hitung semua flitch | belum |
-| node | `reg.exp` | Ekspor As-Mined | belum |
-| menu | `reg.exp > Report rekonsiliasi (PDF)` | Report rekonsiliasi (PDF) | belum |
-| menu | `reg.exp > Block model as-mined (.mdl)` | Block model as-mined (.mdl) | belum |
-| menu | `reg.exp > Sub-blok as-mined semua flitch (CSV)` | Sub-blok as-mined semua flitch (CSV) | belum |
-| menu | `reg.exp > Kirim register ke Excel…` | Kirim register ke Excel… | belum |
-| node | `reg.prd` | Laporan periode (mingguan / bulanan) | belum |
-| menu | `reg.prd > Buka laporan periode…` | Buka laporan periode… | belum |
-| menu | `reg.prd > Minggu ini` | Minggu ini | belum |
-| menu | `reg.prd > Minggu lalu` | Minggu lalu | belum |
-| menu | `reg.prd > Bulan ini` | Bulan ini | belum |
-| menu | `reg.prd > Bulan lalu` | Bulan lalu | belum |
-| menu | `reg.prd > Hitung flitch yang belum dihitung (#)` | Hitung flitch yang belum dihitung (#) | belum |
-| menu | `reg.prd > ↓ Export CSV` | ↓ Export CSV | belum |
-| perintah | `amApplyDef` | Terapkan pit, tanggal & shift default ke semua poligon flitch aktif | belum |
-| perintah | `amClsDel` | Hapus kelas | belum |
-| perintah | `amClsAdd` | + Kelas | belum |
-| perintah | `amDstDel` | × | belum |
-| perintah | `amDstAdd` | + Aturan tujuan | belum |
-| perintah | `AMN.pakaiKelas` | Samakan batas kelas As-Mined dengan aturan kelas di block model | belum |
-| perintah | `amUpSet` | File baru menggantikan seluruh data jenis itu | belum |
-| perintah | `amApply` | Terapkan flitch (buka Sayatan #D) | belum |
-| perintah | `amDig` | ✎ Digit poligon as-mined | belum |
-| perintah | `amBndFromDig` | Salin string tertutup dari menu Digitasi / dig block di flitch ini | belum |
-| perintah | `amLyPreview` | 👁 Pratinjau layout | belum |
-| perintah | `amLyPdf` | ⇩ Layout PDF | belum |
-| perintah | `amAuditCsv` | 🔍 Audit blok per poligon as-mined (CSV) | belum |
-| perintah | `amStr` | ⇩ String poligon (.str) | belum |
-| perintah | `amDxf` | Layer = String ID, warna = warna String ID | belum |
-| perintah | `amPdf` | ⇩ Report rekonsiliasi | belum |
-| perintah | `amCsv` | ⇩ Rekon CSV | belum |
-| perintah | `amCells` | ⇩ Sub-blok CSV | belum |
-| perintah | `amMdl` | Butuh block model resmi dari file .mdl dan hasil hitung | belum |
-| perintah | `amRun` | ⚙ Hitung flitch RL #–# | belum |
-| perintah | `amClearRes` | Buang sub-blok hasil hitung flitch aktif dari Sayatan #D / #D; poligon | belum |
-| perintah | `am3RunAll` | Jalankan as-mined untuk setiap flitch yang punya poligon | belum |
-| perintah | `am3Toggle` | ◫ Lihat #D hasil kerja | belum |
-| perintah | `AMN.zoom` | Dekatkan tampilan ke poligon as-mined flitch aktif (#D: kamera; plan # | belum |
-| perintah | `amRegCopy` | Salin kolom input A–H (tanpa header) untuk ditempel ke sheet register | belum |
-| perintah | `amRegCsv` | ⇩ Register CSV | belum |
-| menu | `fl.<rl> > Buka daftar poligon as-mined flitch ini` | Buka daftar poligon as-mined flitch ini | belum |
-| menu | `fl.<rl> > Hapus semua poligon as-mined di flitch ini…` | Hapus semua poligon as-mined di flitch ini… | belum |
-| menu | `fl.<rl>.db.<id> > Pindahkan ke As-Mined (jadikan poligon as-mined)…` | Pindahkan ke As-Mined (jadikan poligon as-mined)… | belum |
-| node | `fl.<rl>.am` | fl.<rl>.am | belum |
-| node | `fl.<rl>.am.<id>` | fl.<rl>.am.<id> | belum |
-| menu | `fl.<rl>.am.<id> > Buka di Register poligon as-mined` | Buka di Register poligon as-mined | belum |
-| menu | `fl.<rl>.am.<id> > Edit bentuk…` | Edit bentuk… | belum |
-| menu | `fl.<rl>.am.<id> > Hapus poligon as-mined…` | Hapus poligon as-mined… | belum |
-| menu | `dig.fl.<rl>.<id> > Pindahkan ke As-Mined (jadikan poligon as-mined)…` | Pindahkan ke As-Mined (jadikan poligon as-mined)… | belum |
-| node | `am.fl` | Per flitch (#) | belum |
-| node | `am.fl.<rl>` | am.fl.<rl> | belum |
-| node | `am.fl.<rl>.r` | am.fl.<rl>.r | belum |
-| node | `am.fl.<rl>.a` | am.fl.<rl>.a | belum |
-| menu | `am.fl.<rl>.a > Hapus semua poligon as-mined di flitch ini…` | Hapus semua poligon as-mined di flitch ini… | belum |
-| node | `am.fl.<rl>.<id>` | am.fl.<rl>.<id> | belum |
-| menu | `am.fl.<rl>.<id> > Buka di Register poligon as-mined` | Buka di Register poligon as-mined | belum |
-| menu | `am.fl.<rl>.<id> > Edit bentuk…` | Edit bentuk… | belum |
-| menu | `am.fl.<rl>.<id> > Hapus poligon as-mined…` | Hapus poligon as-mined… | belum |
-| node | `reg.fl` | Per flitch (#) | belum |
-| node | `reg.fl.<rl>` | reg.fl.<rl> | belum |
-| perintah | `amEdShape` | Edit bentuk poligon (geser / sisip / hapus titik) | belum |
-| perintah | `amBndDel` | Hapus poligon | belum |
-| perintah | `amPOpen` | VeinA_Simulasi_#_?_#DS_LG_? | belum |
-| modul | `am2.js` | AS-MINED v2: REGISTER POLIGON (selaras dig block & register Excel) | belum |
-| modul | `am3d.js` | GC-Ex Block Model 0.14: 3D hasil kerja & model as-mined gabungan (puzzle) | belum |
-| modul | `am_aman.js` | AS-MINED: digitasi aman & hapus poligon dari Project Tree (BM 0.24.116, pemilik 27-11-2026) | belum |
-| modul | `amedit.js` | GC-Ex Block Model 0.14: poligon as-mined bisa diedit langsung | belum |
-| modul | `amfloor.js` | AS-MINED: elevasi pick-up / boundary yang tidak rata & tidak tepat di RL flitch | belum |
-| modul | `amkunci.js` | GC-Ex Block Model 0.24.58: As-Mined — KUNCI TANGGAL-SHIFT, REPORT PER TANGGAL, TAMPALAN | belum |
-| modul | `amnyata.js` | AS-MINED: penyesuaian sesudah diuji dengan data nyata (GC-Ex Block Model 0.24.54) | belum |
-| modul | `amroof.js` | AS-MINED: ATAP (ROOF) dari pick-up survey | belum |
-| modul | `amups.js` | GC-Ex Block Model 0.14: sampel as-mined (channel & bor) — Ganti / Upsert / Append | belum |
-| modul | `mode_kerja.js` | mode_kerja.js — pindah mode Dig Block <-> As-Mined & tombol "Nol & simpan" (GC-Ex Block Model). | belum |
-| modul | `period_bm.js` | LAPORAN PERIODE (MINGGUAN / BULANAN) — GC-Ex Block Model | belum |
-| pintasan | `mode_kerja.js : 0 1 2` | 0 1 2 | belum |
-| perintah | `dgVis` | fungsi di gcex_base.html | belum |
-| perintah | `amSet` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
-| perintah | `amE` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
-| perintah | `amClearSet` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
-| perintah | `amFile` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
-| perintah | `amSetG` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
-| kendali | `amSet(dipNeg)` | isian di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
-| perintah | `amPanel` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
-| perintah | `amPtsClear` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
-| perintah | `amPtsFile` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
-| perintah | `amD` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
-| perintah | `amBndFile` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
-| perintah | `amBndOn` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
-| kendali | `amSet(mode)` | isian di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
-| kendali | `amSet(attr)` | isian di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
-| perintah | `amDel` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
-| kendali | `amSet(period)` | isian di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
-| perintah | `amRSet` | fungsi di am2.js | belum |
-| kendali | `amRSet(tpl)` | isian di am2.js | belum |
-| perintah | `amClsSet` | fungsi di am2.js | belum |
-| kendali | `amClsSet(ws)` | isian di am2.js | belum |
-| kendali | `amRSet(sxsThr)` | isian di am2.js | belum |
-| perintah | `amDstSet` | fungsi di am2.js | belum |
-| kendali | `amRSet(block)` | isian di am2.js | belum |
-| perintah | `AMN.vis` | fungsi di amnyata.js | belum |
-| perintah | `amPSet` | fungsi di am2.js | belum |
-| kendali | `amRSet(auto)` | isian di am2.js | belum |
-| kendali | `amRSet(lyBlk)` | isian di am2.js | belum |
-| kendali | `amRSet(lyPit)` | isian di am2.js | belum |
-| kendali | `amRSet(lyTopo)` | isian di am2.js | belum |
-| kendali | `amRSet(xlMode)` | isian di am2.js | belum |
-| perintah | `amXlPick` | fungsi di am2.js | belum |
-| perintah | `amXlPlan` | fungsi di am2.js | belum |
-| perintah | `amXlSend` | fungsi di am2.js | belum |
-| perintah | `am3Bm` | fungsi di am3d.js | belum |
-| perintah | `amColSet` | fungsi di amedit.js | belum |
-| perintah | `amDirty` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
-| kendali | `amRSet(flDn)` | isian di am2.js | belum |
-| perintah | `amAuto` | fungsi di am2.js | belum |
-| kendali | `amRSet(flUp)` | isian di am2.js | belum |
-| kendali | `amRSet(flBuf)` | isian di am2.js | belum |
-| kendali | `amRSet(flCode)` | isian di am2.js | belum |
-| perintah | `AMK.set` | fungsi di amkunci.js | belum |
-| kendali | `AMK.set(mode)` | isian di amkunci.js | belum |
-| kendali | `AMK.set(shift)` | isian di amkunci.js | belum |
-| kendali | `AMK.set(date)` | isian di amkunci.js | belum |
-| kendali | `AMK.set(date2)` | isian di amkunci.js | belum |
-| perintah | `AMK.unlock` | fungsi di amkunci.js | belum |
-| perintah | `AMK.keXl` | fungsi di amkunci.js | belum |
-| perintah | `amRoofFile` | fungsi di amroof.js | belum |
-| perintah | `amRoofClear` | fungsi di amroof.js | belum |
-| kendali | `amRSet(roof)` | isian di am2.js | belum |
-| kendali | `amRSet(rfModel)` | isian di am2.js | belum |
-| kendali | `amRSet(rfStat)` | isian di am2.js | belum |
-| perintah | `PRD.isi` | fungsi di period_bm.js | belum |
-| perintah | `PRD.set` | fungsi di period_bm.js | belum |
-| kendali | `PRD.set(from)` | isian di period_bm.js | belum |
-| kendali | `PRD.set(to)` | isian di period_bm.js | belum |
-| kendali | `PRD.set(tgt)` | isian di period_bm.js | belum |
-| kendali | `PRD.set(tgtG)` | isian di period_bm.js | belum |
-| kendali | `PRD.set(prev)` | isian di period_bm.js | belum |
-| kendali | `PRD.set(tren)` | isian di period_bm.js | belum |
-| perintah | `PRD.close` | fungsi di period_bm.js | belum |
-| perintah | `PRD.run` | fungsi di period_bm.js | belum |
-| perintah | `PRD.csv` | fungsi di period_bm.js | belum |
-| perintah | `amBndAll` | fungsi di am2.js | belum |
-| bagian | `Model AS-MINED` | Model AS-MINED (rekonsiliasi bulanan) — menu khusus | belum |
-| ekspor | `gcex_base.html : amCsv` | jendela simpan dari amCsv | belum |
-| ekspor | `gcex_base.html : amCells` | jendela simpan dari amCells | belum |
-| ekspor | `am2.js : amLyPdf` | jendela simpan dari amLyPdf | belum |
-| ekspor | `am2.js : amRegCsv` | jendela simpan dari amRegCsv | belum |
-| ekspor | `am2.js : amStr` | jendela simpan dari amStr | belum |
-| ekspor | `am2.js : amAuditCsv` | jendela simpan dari amAuditCsv | belum |
-| ekspor | `amkunci.js : AMK.csv` | jendela simpan dari AMK.csv | belum |
-| ekspor | `period_bm.js : row` | jendela simpan dari row | belum |
-| ekspor | `strwarna_bm.js : amL` | jendela simpan dari amL | belum |
-| ekspor | `strwarna_bm.js : amDxf` | jendela simpan dari amDxf | belum |
-| rute | `/excel/register-write` | /excel/register-write | belum |
+| node | `am` | As-Mined | selesai |
+| node | `am.1` | Setup register, model & kelas | selesai |
+| panel | `AM / Setup` | AM / Setup | selesai |
+| node | `am.2` | Sampel (collar / assay) | selesai |
+| panel | `AM / Sampel` | AM / Sampel | selesai |
+| node | `am.3` | Flitch, poligon, lantai & atap | selesai |
+| panel | `AM / Poligon` | AM / Poligon | selesai |
+| node | `am.4` | Parameter estimasi | selesai |
+| panel | `AM / Parameter` | AM / Parameter | selesai |
+| node | `reg` | Register & Laporan As-Mined | selesai |
+| menu | `reg > Kirim register ke Excel…` | Kirim register ke Excel… | selesai |
+| menu | `reg > Salin register ke Excel` | Salin register ke Excel | selesai |
+| menu | `reg > Register (CSV)` | Register (CSV) | selesai |
+| menu | `reg > Report rekonsiliasi (PDF)` | Report rekonsiliasi (PDF) | selesai |
+| menu | `reg > Rekonsiliasi (CSV)` | Rekonsiliasi (CSV) | selesai |
+| menu | `reg > Block model as-mined (.mdl)` | Block model as-mined (.mdl) | selesai |
+| node | `reg.1` | Register poligon | selesai |
+| panel | `AM / Register` | AM / Register | selesai |
+| node | `reg.2` | Layout as-mined | selesai |
+| panel | `AM / Layout` | AM / Layout | selesai |
+| node | `reg.db` | Register untuk database (report harian & kunci) | selesai |
+| panel | `AM / Register untuk database` | AM / Register untuk database | selesai |
+| node | `reg.3d` | #D hasil kerja (dig block → as-mined) | selesai |
+| menu | `reg.3d > Tampilkan / sembunyikan di #D` | Tampilkan / sembunyikan di #D | selesai |
+| node | `reg.puz` | Rekap semua flitch | selesai |
+| menu | `reg.puz > Hitung semua flitch` | Hitung semua flitch | selesai |
+| node | `reg.exp` | Ekspor As-Mined | selesai |
+| menu | `reg.exp > Report rekonsiliasi (PDF)` | Report rekonsiliasi (PDF) | selesai |
+| menu | `reg.exp > Block model as-mined (.mdl)` | Block model as-mined (.mdl) | selesai |
+| menu | `reg.exp > Sub-blok as-mined semua flitch (CSV)` | Sub-blok as-mined semua flitch (CSV) | selesai |
+| menu | `reg.exp > Kirim register ke Excel…` | Kirim register ke Excel… | selesai |
+| node | `reg.prd` | Laporan periode (mingguan / bulanan) | selesai |
+| menu | `reg.prd > Buka laporan periode…` | Buka laporan periode… | selesai |
+| menu | `reg.prd > Minggu ini` | Minggu ini | selesai |
+| menu | `reg.prd > Minggu lalu` | Minggu lalu | selesai |
+| menu | `reg.prd > Bulan ini` | Bulan ini | selesai |
+| menu | `reg.prd > Bulan lalu` | Bulan lalu | selesai |
+| menu | `reg.prd > Hitung flitch yang belum dihitung (#)` | Hitung flitch yang belum dihitung (#) | selesai |
+| menu | `reg.prd > ↓ Export CSV` | ↓ Export CSV | selesai |
+| perintah | `amApplyDef` | Terapkan pit, tanggal & shift default ke semua poligon flitch aktif | selesai |
+| perintah | `amClsDel` | Hapus kelas | selesai |
+| perintah | `amClsAdd` | + Kelas | selesai |
+| perintah | `amDstDel` | × | selesai |
+| perintah | `amDstAdd` | + Aturan tujuan | selesai |
+| perintah | `AMN.pakaiKelas` | Samakan batas kelas As-Mined dengan aturan kelas di block model | selesai |
+| perintah | `amUpSet` | File baru menggantikan seluruh data jenis itu | selesai |
+| perintah | `amApply` | Terapkan flitch (buka Sayatan #D) | selesai |
+| perintah | `amDig` | ✎ Digit poligon as-mined | selesai |
+| perintah | `amBndFromDig` | Salin string tertutup dari menu Digitasi / dig block di flitch ini | selesai |
+| perintah | `amLyPreview` | 👁 Pratinjau layout | selesai |
+| perintah | `amLyPdf` | ⇩ Layout PDF | selesai |
+| perintah | `amAuditCsv` | 🔍 Audit blok per poligon as-mined (CSV) | selesai |
+| perintah | `amStr` | ⇩ String poligon (.str) | selesai |
+| perintah | `amDxf` | Layer = String ID, warna = warna String ID | selesai |
+| perintah | `amPdf` | ⇩ Report rekonsiliasi | selesai |
+| perintah | `amCsv` | ⇩ Rekon CSV | selesai |
+| perintah | `amCells` | ⇩ Sub-blok CSV | selesai |
+| perintah | `amMdl` | Butuh block model resmi dari file .mdl dan hasil hitung | selesai |
+| perintah | `amRun` | ⚙ Hitung flitch RL #–# | selesai |
+| perintah | `amClearRes` | Buang sub-blok hasil hitung flitch aktif dari Sayatan #D / #D; poligon | selesai |
+| perintah | `am3RunAll` | Jalankan as-mined untuk setiap flitch yang punya poligon | selesai |
+| perintah | `am3Toggle` | ◫ Lihat #D hasil kerja | selesai |
+| perintah | `AMN.zoom` | Dekatkan tampilan ke poligon as-mined flitch aktif (#D: kamera; plan # | selesai |
+| perintah | `amRegCopy` | Salin kolom input A–H (tanpa header) untuk ditempel ke sheet register | selesai |
+| perintah | `amRegCsv` | ⇩ Register CSV | selesai |
+| menu | `fl.<rl> > Buka daftar poligon as-mined flitch ini` | Buka daftar poligon as-mined flitch ini | selesai |
+| menu | `fl.<rl> > Hapus semua poligon as-mined di flitch ini…` | Hapus semua poligon as-mined di flitch ini… | selesai |
+| menu | `fl.<rl>.db.<id> > Pindahkan ke As-Mined (jadikan poligon as-mined)…` | Pindahkan ke As-Mined (jadikan poligon as-mined)… | selesai |
+| node | `fl.<rl>.am` | fl.<rl>.am | selesai |
+| node | `fl.<rl>.am.<id>` | fl.<rl>.am.<id> | selesai |
+| menu | `fl.<rl>.am.<id> > Buka di Register poligon as-mined` | Buka di Register poligon as-mined | selesai |
+| menu | `fl.<rl>.am.<id> > Edit bentuk…` | Edit bentuk… | selesai |
+| menu | `fl.<rl>.am.<id> > Hapus poligon as-mined…` | Hapus poligon as-mined… | selesai |
+| menu | `dig.fl.<rl>.<id> > Pindahkan ke As-Mined (jadikan poligon as-mined)…` | Pindahkan ke As-Mined (jadikan poligon as-mined)… | selesai |
+| node | `am.fl` | Per flitch (#) | selesai |
+| node | `am.fl.<rl>` | am.fl.<rl> | selesai |
+| node | `am.fl.<rl>.r` | am.fl.<rl>.r | selesai |
+| node | `am.fl.<rl>.a` | am.fl.<rl>.a | selesai |
+| menu | `am.fl.<rl>.a > Hapus semua poligon as-mined di flitch ini…` | Hapus semua poligon as-mined di flitch ini… | selesai |
+| node | `am.fl.<rl>.<id>` | am.fl.<rl>.<id> | selesai |
+| menu | `am.fl.<rl>.<id> > Buka di Register poligon as-mined` | Buka di Register poligon as-mined | selesai |
+| menu | `am.fl.<rl>.<id> > Edit bentuk…` | Edit bentuk… | selesai |
+| menu | `am.fl.<rl>.<id> > Hapus poligon as-mined…` | Hapus poligon as-mined… | selesai |
+| node | `reg.fl` | Per flitch (#) | selesai |
+| node | `reg.fl.<rl>` | reg.fl.<rl> | selesai |
+| perintah | `amEdShape` | Edit bentuk poligon (geser / sisip / hapus titik) | selesai |
+| perintah | `amBndDel` | Hapus poligon | selesai |
+| perintah | `amPOpen` | VeinA_Simulasi_#_?_#DS_LG_? | selesai |
+| modul | `am2.js` | AS-MINED v2: REGISTER POLIGON (selaras dig block & register Excel) | selesai |
+| modul | `am3d.js` | GC-Ex Block Model 0.14: 3D hasil kerja & model as-mined gabungan (puzzle) | selesai |
+| modul | `am_aman.js` | AS-MINED: digitasi aman & hapus poligon dari Project Tree (BM 0.24.116, pemilik 27-11-2026) | selesai |
+| modul | `amedit.js` | GC-Ex Block Model 0.14: poligon as-mined bisa diedit langsung | selesai |
+| modul | `amfloor.js` | AS-MINED: elevasi pick-up / boundary yang tidak rata & tidak tepat di RL flitch | selesai |
+| modul | `amkunci.js` | GC-Ex Block Model 0.24.58: As-Mined — KUNCI TANGGAL-SHIFT, REPORT PER TANGGAL, TAMPALAN | selesai |
+| modul | `amnyata.js` | AS-MINED: penyesuaian sesudah diuji dengan data nyata (GC-Ex Block Model 0.24.54) | selesai |
+| modul | `amroof.js` | AS-MINED: ATAP (ROOF) dari pick-up survey | selesai |
+| modul | `amups.js` | GC-Ex Block Model 0.14: sampel as-mined (channel & bor) — Ganti / Upsert / Append | selesai |
+| modul | `mode_kerja.js` | mode_kerja.js — pindah mode Dig Block <-> As-Mined & tombol "Nol & simpan" (GC-Ex Block Model). | selesai |
+| modul | `period_bm.js` | LAPORAN PERIODE (MINGGUAN / BULANAN) — GC-Ex Block Model | selesai |
+| pintasan | `mode_kerja.js : 0 1 2` | 0 1 2 | selesai |
+| perintah | `dgVis` | fungsi di gcex_base.html | selesai |
+| perintah | `amSet` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | selesai |
+| perintah | `amE` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | selesai |
+| perintah | `amClearSet` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | selesai |
+| perintah | `amFile` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | selesai |
+| perintah | `amSetG` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | selesai |
+| kendali | `amSet(dipNeg)` | isian di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | selesai |
+| perintah | `amPanel` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | selesai |
+| perintah | `amPtsClear` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | selesai |
+| perintah | `amPtsFile` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | selesai |
+| perintah | `amD` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | selesai |
+| perintah | `amBndFile` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | selesai |
+| perintah | `amBndOn` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | selesai |
+| kendali | `amSet(mode)` | isian di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | selesai |
+| kendali | `amSet(attr)` | isian di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | selesai |
+| perintah | `amDel` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | selesai |
+| kendali | `amSet(period)` | isian di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | selesai |
+| perintah | `amRSet` | fungsi di am2.js | selesai |
+| kendali | `amRSet(tpl)` | isian di am2.js | selesai |
+| perintah | `amClsSet` | fungsi di am2.js | selesai |
+| kendali | `amClsSet(ws)` | isian di am2.js | selesai |
+| kendali | `amRSet(sxsThr)` | isian di am2.js | selesai |
+| perintah | `amDstSet` | fungsi di am2.js | selesai |
+| kendali | `amRSet(block)` | isian di am2.js | selesai |
+| perintah | `AMN.vis` | fungsi di amnyata.js | selesai |
+| perintah | `amPSet` | fungsi di am2.js | selesai |
+| kendali | `amRSet(auto)` | isian di am2.js | selesai |
+| kendali | `amRSet(lyBlk)` | isian di am2.js | selesai |
+| kendali | `amRSet(lyPit)` | isian di am2.js | selesai |
+| kendali | `amRSet(lyTopo)` | isian di am2.js | selesai |
+| kendali | `amRSet(xlMode)` | isian di am2.js | selesai |
+| perintah | `amXlPick` | fungsi di am2.js | selesai |
+| perintah | `amXlPlan` | fungsi di am2.js | selesai |
+| perintah | `amXlSend` | fungsi di am2.js | selesai |
+| perintah | `am3Bm` | fungsi di am3d.js | selesai |
+| perintah | `amColSet` | fungsi di amedit.js | selesai |
+| perintah | `amDirty` | fungsi di gcex_base.html § Model AS-MINED (rekonsiliasi bulanan) — menu khusus | selesai |
+| kendali | `amRSet(flDn)` | isian di am2.js | selesai |
+| perintah | `amAuto` | fungsi di am2.js | selesai |
+| kendali | `amRSet(flUp)` | isian di am2.js | selesai |
+| kendali | `amRSet(flBuf)` | isian di am2.js | selesai |
+| kendali | `amRSet(flCode)` | isian di am2.js | selesai |
+| perintah | `AMK.set` | fungsi di amkunci.js | selesai |
+| kendali | `AMK.set(mode)` | isian di amkunci.js | selesai |
+| kendali | `AMK.set(shift)` | isian di amkunci.js | selesai |
+| kendali | `AMK.set(date)` | isian di amkunci.js | selesai |
+| kendali | `AMK.set(date2)` | isian di amkunci.js | selesai |
+| perintah | `AMK.unlock` | fungsi di amkunci.js | selesai |
+| perintah | `AMK.keXl` | fungsi di amkunci.js | selesai |
+| perintah | `amRoofFile` | fungsi di amroof.js | selesai |
+| perintah | `amRoofClear` | fungsi di amroof.js | selesai |
+| kendali | `amRSet(roof)` | isian di am2.js | selesai |
+| kendali | `amRSet(rfModel)` | isian di am2.js | selesai |
+| kendali | `amRSet(rfStat)` | isian di am2.js | selesai |
+| perintah | `PRD.isi` | fungsi di period_bm.js | selesai |
+| perintah | `PRD.set` | fungsi di period_bm.js | selesai |
+| kendali | `PRD.set(from)` | isian di period_bm.js | selesai |
+| kendali | `PRD.set(to)` | isian di period_bm.js | selesai |
+| kendali | `PRD.set(tgt)` | isian di period_bm.js | selesai |
+| kendali | `PRD.set(tgtG)` | isian di period_bm.js | selesai |
+| kendali | `PRD.set(prev)` | isian di period_bm.js | selesai |
+| kendali | `PRD.set(tren)` | isian di period_bm.js | selesai |
+| perintah | `PRD.close` | fungsi di period_bm.js | selesai |
+| perintah | `PRD.run` | fungsi di period_bm.js | selesai |
+| perintah | `PRD.csv` | fungsi di period_bm.js | selesai |
+| perintah | `amBndAll` | fungsi di am2.js | selesai |
+| bagian | `Model AS-MINED` | Model AS-MINED (rekonsiliasi bulanan) — menu khusus | selesai |
+| ekspor | `gcex_base.html : amCsv` | jendela simpan dari amCsv | selesai |
+| ekspor | `gcex_base.html : amCells` | jendela simpan dari amCells | selesai |
+| ekspor | `am2.js : amLyPdf` | jendela simpan dari amLyPdf | selesai |
+| ekspor | `am2.js : amRegCsv` | jendela simpan dari amRegCsv | selesai |
+| ekspor | `am2.js : amStr` | jendela simpan dari amStr | selesai |
+| ekspor | `am2.js : amAuditCsv` | jendela simpan dari amAuditCsv | selesai |
+| ekspor | `amkunci.js : AMK.csv` | jendela simpan dari AMK.csv | selesai |
+| ekspor | `period_bm.js : row` | jendela simpan dari row | selesai |
+| ekspor | `strwarna_bm.js : amL` | jendela simpan dari amL | selesai |
+| ekspor | `strwarna_bm.js : amDxf` | jendela simpan dari amDxf | selesai |
+| rute | `/excel/register-write` | /excel/register-write | selesai |
 
 ## Tahap 7
 

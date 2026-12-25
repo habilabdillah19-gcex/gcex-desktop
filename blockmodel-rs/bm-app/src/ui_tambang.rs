@@ -135,13 +135,13 @@ impl App {
                     let (id, p) = (format!("am.fl.{}", kode(b)), self.rinci_di(b));
                     let (nh, ton, kadar) = jumlah(p.iter().copied());
                     let beda = self.beda_rencana(b);
-                    let r = self.ton_rencana(b).map_or("belum ada dig block".into(), |(n, t, g)| format!("{n} DB · {}", ton_kadar(t, g)));
+                    let r = self.ton_rencana(b).map_or("belum ada dig block".into(), |(_, t, g)| ton_kadar(t, g));
                     let a = if p.is_empty() {
                         "belum ada poligon".into()
                     } else if nh == 0 {
-                        format!("{} pol (belum dihitung)", p.len())
+                        "belum dihitung".into()
                     } else {
-                        format!("{} pol · {}{}", p.len(), ton_kadar(ton, kadar), beda.as_ref().map_or(String::new(), |d| format!(" · {d}")))
+                        ton_kadar(ton, kadar)
                     };
                     let mut m = vec![butir("Buka flitch ini (Penampang 2D)", move |a| a.buka_flitch(b))];
                     if !p.is_empty() {
@@ -203,6 +203,7 @@ impl App {
         ]);
         s.menu(vec![
             butir("Kirim register ke Excel…", |a| a.pilih = "reg.db".into()),
+            butir("Salin register ke Excel", |a| a.tb.papan = a.salin_register()),
             butir("Register (CSV)…", |a| a.register_csv()),
             Menu::Garis,
             butir("Report rekonsiliasi (PDF)…", |a| a.ekspor_rekon()),
@@ -560,6 +561,9 @@ impl App {
         if l.is_empty() {
             catatan(ui, format!("Belum ada poligon di {}. Isi Block, lalu klik Digit poligon atau Import boundary.", nama_rl(b)));
         }
+        if !l.is_empty() && ui.button("Dekatkan ke poligon flitch ini").clicked() {
+            self.zoom_poligon(false);
+        }
         for r in &l {
             ui.horizontal(|ui| {
                 let mut on = r.aktif;
@@ -864,7 +868,7 @@ impl App {
         }
         let (n, t, g) = jumlah(&self.tb.rinci);
         ui.separator();
-        ui.label(tema::tebal(format!("Total register ({n} poligon): {} t @ {} g/t", fmt(js::r_fixed(t, 1)), f(g, 3))));
+        ui.label(tema::tebal(format!("Total register ({n} poligon): {} t @ {} g/t", angka_id(t, 0), f(g, 3))));
     }
     fn ui_daftar_register(&mut self, ui: &mut egui::Ui, b: [f64; 2]) {
         let l: Vec<Rinci> = self.rinci_di(b).into_iter().cloned().collect();
@@ -880,7 +884,7 @@ impl App {
                     self.tb.sorot = if self.tb.sorot == r.id { String::new() } else { r.id.clone() };
                 }
             });
-            let mut t = if r.ada { format!("{} t @ {} g/t · {} → {}", fmt(js::r_fixed(r.ton, 1)), f(r.ga, 2), r.ore, [&r.lokasi, &r.tujuan].into_iter().find(|t| !t.is_empty()).map_or("?", |t| t)) } else { "belum dihitung".into() };
+            let mut t = if r.ada { format!("{} t @ {} g/t · {} → {}", angka_id(r.ton, 0), f(r.ga, 2), r.ore, [&r.lokasi, &r.tujuan].into_iter().find(|t| !t.is_empty()).map_or("?", |t| t)) } else { "belum dihitung".into() };
             if r.terkunci {
                 t += " · terkunci";
             }
@@ -888,6 +892,9 @@ impl App {
                 t += " · tidak dipakai";
             }
             catatan(ui, t);
+            if r.ada && r.n == 0 {
+                awas(ui, "Volume hasil hitung nol. Tonase ini hanya perkiraan luas × tebal flitch: periksa lantai, atap, dan letak poligonnya.");
+            }
             if r.kembar {
                 awas(ui, "Kode kembar dengan poligon lain.");
             }
@@ -899,7 +906,7 @@ impl App {
             }
         }
         let (_, t, g) = jumlah(&l);
-        ui.label(format!("Total flitch: {} t @ {} g/t", fmt(js::r_fixed(t, 1)), f(g, 2)));
+        ui.label(format!("Total flitch: {} t @ {} g/t", angka_id(t, 0), f(g, 2)));
     }
     /// Isian register dan hasil satu poligon
     fn ui_rincian(&mut self, ui: &mut egui::Ui, r: &Rinci) {
@@ -1149,7 +1156,7 @@ impl App {
             if ui.checkbox(&mut gc, "Block model GC (konteks)").changed() {
                 self.setel_konteks_gc(gc);
             }
-            if ui.button("Zoom ke semua poligon").clicked() {
+            if ui.button("Dekatkan ke semua poligon").clicked() {
                 self.zoom_poligon(true);
             }
         });
@@ -1173,10 +1180,8 @@ impl App {
             pilihan(ui, "sep", &mut r.sep_id, &[(true, "Indonesia ( ; dan desimal koma)"), (false, "Internasional ( , dan desimal titik)")], 220.0);
         });
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(n > 0, egui::Button::new(tema::tebal("Salin ke Excel"))).on_hover_text("Kolom isian A–H tanpa judul, untuk ditempel ke sheet register").clicked()
-                && let Some(t) = self.salin_register()
-            {
-                ui.ctx().copy_text(t);
+            if ui.add_enabled(n > 0, egui::Button::new(tema::tebal("Salin ke Excel"))).on_hover_text("Kolom isian A–H tanpa judul, untuk ditempel ke sheet register").clicked() {
+                self.tb.papan = self.salin_register();
             }
             if ui.add_enabled(n > 0, egui::Button::new("Register CSV…")).clicked() {
                 self.register_csv();
@@ -1344,12 +1349,15 @@ impl App {
 
     // ---------- laporan periode ----------
     pub fn ui_periode(&mut self, ctx: &egui::Context) {
+        if let Some(t) = self.tb.papan.take() {
+            ctx.copy_text(t);
+        }
         if !self.tb.jendela_periode || self.v.blok.is_none() {
             return;
         }
         let mut buka = true;
         let layar = ctx.content_rect().size();
-        egui::Window::new("Laporan periode").id(egui::Id::unique("periode")).open(&mut buka).default_size([(layar.x * 0.5).max(480.0), (layar.y * 0.7).max(360.0)]).max_size(layar).collapsible(false).show(ctx, |ui| {
+        egui::Window::new("Laporan periode").id(egui::Id::unique("periode")).open(&mut buka).default_pos([layar.x * 0.22, 110.0]).default_size([(layar.x * 0.5).max(480.0), (layar.y * 0.7).max(360.0)]).max_size(layar).collapsible(false).show(ctx, |ui| {
             let a = &mut self.tb.periode;
             ui.horizontal_wrapped(|ui| {
                 ui.label("Periode");
