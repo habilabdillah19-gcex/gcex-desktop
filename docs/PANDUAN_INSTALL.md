@@ -6646,3 +6646,10 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Syarat penggunaan:** saat pertama dibuka sesudah pembaruan, Block Model, Drillhole, Pit Studio dan Pit Shell Optimization meminta persetujuan sekali lagi karena teks syaratnya sudah diperbarui. Klik **Baca selengkapnya** untuk teks lengkap, lalu **Setuju**. Project dan lisensi tidak terpengaruh.
 - **DB-Ex 0.46.16 dan Ore Works 0.40.3** ikut naik versi karena berkas jendela bersama (`electron/`) berubah. Teks syaratnya tetap, jadi tidak ada pertanyaan ulang dan tidak ada perubahan fitur.
 - **Pit Shell Optimization NATIVE 0.1.6:** meminta persetujuan atas teks syarat yang sama dengan versi installer; persetujuan di salah satunya berlaku untuk keduanya.
+
+## 393. Block Model NATIVE 0.11.0 — portabel, uji coba (26 Des 2026)
+
+- `GC-Ex-Block-Model-Native-Portabel-<versi>.zip`: ekstrak ke folder yang boleh ditulisi, lalu jalankan `GCEx-BlockModel.exe`. Tanpa instalasi, hak administrator, atau internet. Bila SmartScreen bertanya: **More info → Run anyway**.
+- Lisensi GC-Ex yang sudah aktif di komputer itu dipakai langsung. Aplikasi resmi tetap `GC-Ex-Setup-*.exe`; keduanya bisa ada berdampingan.
+- Folder project, `.prj`, dan `.dh3d` dari versi HTML bisa dibuka. Project yang hanya tersimpan di dalam versi HTML harus disimpan dulu dari sana sebagai `.prj` atau ke folder.
+- Masih uji coba: pakai **salinan** project, dan bandingkan tonase serta kadarnya dengan versi HTML sebelum dipakai untuk laporan.
