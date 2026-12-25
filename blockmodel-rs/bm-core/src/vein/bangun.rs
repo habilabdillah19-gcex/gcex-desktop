@@ -233,7 +233,7 @@ pub fn bangun(d: &Vein, i: usize, off: P2) -> Result<Bangun, String> {
     let tingkat = d.tingkat(i);
     let mut k = Kerja { v: vec![], rings: vec![], n: vec![], hidup: vec![], lv: vec![], awas: vec![], info: vec![] };
     // 1. ring tiap poligon (berlawanan jarum jam, Z atap)
-    let tol = if par.tol != 0.0 { par.tol } else { 0.75 };
+    let tol = par.tol_pakai();
     for (li, (b, l)) in tingkat.iter().enumerate() {
         let q: Vec<P3> = d.titik_flitch(b[0], tol).iter().map(|q| [q.p[0] - off[0], q.p[1] - off[1], q.p[2]]).collect();
         let atap = Atap::baru(par, b[0], &q);

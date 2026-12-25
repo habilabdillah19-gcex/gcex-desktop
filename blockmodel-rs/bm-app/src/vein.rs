@@ -22,8 +22,10 @@ use bm_core::vein::{self, Bangun, PALET, Periode, Vein, f2};
 use bm_core::{js, waktu};
 use eframe::egui::Pos2;
 use serde_json::{Value, json};
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 
 const TITIK: [u8; 3] = [0xc2, 0x18, 0x5b];
@@ -55,7 +57,13 @@ pub struct Urat {
     gagal: HashSet<String>,
     /// periode yang solidnya sedang dibangun; `true` = diminta lewat Bangun solid
     pub jalan: Option<(String, bool)>,
-    lalu: Option<(String, Aksi)>,
+    /// menunggu geometri solid periode itu
+    lalu: Vec<(String, Aksi)>,
+    /// sidik jari masukan semua periode sekarang
+    kini: HashMap<String, u64>,
+    /// hitungan titik atap yang dipakai tiap frame, per `versi`
+    berkas: RefCell<(u64, Rc<Vec<vein::Berkas>>)>,
+    jumlah: Cell<(u64, [f64; 2], usize)>,
     pub pesan: (String, bool),
     pub pesan_titik: Vec<(String, bool)>,
     pub cuts: String,
@@ -83,7 +91,10 @@ impl Default for Urat {
             pulih: vec![],
             gagal: HashSet::new(),
             jalan: None,
-            lalu: None,
+            lalu: vec![],
+            kini: HashMap::new(),
+            berkas: Default::default(),
+            jumlah: Default::default(),
             pesan: Default::default(),
             pesan_titik: vec![],
             cuts: "0".into(),
@@ -112,7 +123,8 @@ impl Urat {
         if std::mem::take(&mut self.rek_jalan) {
             self.rek_galat = "Rekonsiliasi berhenti karena galat tak terduga.".into();
         }
-        (self.rep_jalan, self.lalu) = (None, None);
+        self.rep_jalan = None;
+        self.lalu.clear();
     }
     pub fn muka(&self) -> &[Tubuh3] {
         &self.muka.1
@@ -127,11 +139,24 @@ impl Urat {
     pub fn geo(&self, id: &str) -> Option<&Geo> {
         self.geo.get(id)
     }
+    /// Keadaan sesudah project dibuka: geometri solid belum disusun
+    #[cfg(test)]
+    pub fn lupakan_geo(&mut self) {
+        self.geo.clear();
+    }
+    /// `daftar_berkas` data yang sekarang
+    pub fn berkas(&self) -> Rc<Vec<vein::Berkas>> {
+        let mut b = self.berkas.borrow_mut();
+        if b.0 != self.versi {
+            *b = (self.versi, Rc::new(self.d.daftar_berkas()));
+        }
+        b.1.clone()
+    }
     fn cocokkan_basi(&mut self) {
-        for i in 0..self.d.periode.len() {
-            if self.d.periode[i].hasil.is_some() {
-                let c = self.d.cap(i);
-                let p = &mut self.d.periode[i];
+        let cap = self.d.cap_semua();
+        self.kini = self.d.periode.iter().map(|p| p.id.clone()).zip(cap.iter().copied()).collect();
+        for (p, c) in self.d.periode.iter_mut().zip(cap) {
+            if p.hasil.is_some() {
                 let lama = *self.cap.entry(p.id.clone()).or_insert((c, p.basi));
                 p.basi = lama.1 || lama.0 != c;
             }
@@ -215,11 +240,16 @@ impl App {
             format!("{} poligon dan solidnya ikut terhapus, juga solid yang terdaftar di Import Wireframe Geologi. Titik atap tetap ada.", p.poligon.len()),
             "Hapus periode".into(),
             Box::new(move |a| {
-                a.lepas_vein();
+                if a.sv.d.per().is_some_and(|p| p.id == id) {
+                    a.lepas_vein();
+                } else if a.dig.edit.as_ref().is_some_and(|e| e.vein.is_some()) {
+                    a.edit_selesai();
+                }
                 a.lepas_muka_vein(&id);
                 a.sv.d.hapus_periode(&id);
                 let s = &mut a.sv;
                 (s.geo.remove(&id), s.cap.remove(&id), s.rek.remove(&id));
+                s.lalu.retain(|l| l.0 != id);
                 if periode_node(&a.pilih) == Some(&id) {
                     a.pilih = "sv".into();
                 }
@@ -300,6 +330,10 @@ impl App {
             self.kabar("RL atas harus di atas RL bawah.", true);
             return;
         }
+        // poligon yang sedang didigit milik plan flitch yang lama
+        if self.dig.digit.take_if(|d| d.vein.is_some()).is_some() {
+            self.kabar("Flitch kerja diganti, jadi poligon yang belum ditutup dibatalkan.", true);
+        }
         self.sv.d.flitch = Some([t, b].map(|v| js::r_fixed(v, 3)));
         self.vein_berubah();
     }
@@ -377,6 +411,17 @@ impl App {
             self.kabar(if self.v.blok.is_none() { "Import block model dulu." } else { "Tambah periode dulu." }, true);
         }
         ada
+    }
+    /// Titik atap yang tampil di flitch kerja
+    pub fn jumlah_titik_vein(&self) -> usize {
+        let (s, b) = (&self.sv, self.flitch_vein());
+        let j = s.jumlah.get();
+        if (j.0, j.1) == (s.versi, b) {
+            return j.2;
+        }
+        let n = s.d.titik_layar(Some(b)).len();
+        s.jumlah.set((s.versi, b, n));
+        n
     }
     pub fn digit_vein(&mut self) {
         if !self.perlu_periode() {
@@ -502,7 +547,14 @@ impl App {
         ));
     }
     fn buat_garis_luar(&mut self) {
-        self.lepas_vein();
+        // hanya garis luar otomatis yang diganti; suntingan poligon lain disimpan
+        if let Some(id) = self.dig.edit.as_ref().and_then(|e| e.vein.clone()) {
+            if self.sv.d.per().is_some_and(|p| p.poligon.iter().any(|x| x.id == id && x.sumber == "auto")) {
+                self.edit_batal();
+            } else {
+                self.edit_selesai();
+            }
+        }
         let off = self.v.area.off;
         let (n, f, lewat) = self.sv.d.garis_luar_otomatis(off, &mut id_baru);
         let l = if lewat > 0 { format!(" ({lewat} file dilewati: RL flitch belum diisi atau dimatikan)") } else { String::new() };
@@ -551,7 +603,11 @@ impl App {
 
     // ---------- solid ----------
     pub fn bangun_vein(&mut self) {
-        if !self.perlu_periode() || self.sv.jalan.is_some() {
+        if !self.perlu_periode() {
+            return;
+        }
+        if self.sv.jalan.is_some() {
+            self.kabar("Solid lain sedang disusun. Tunggu sebentar, lalu tekan Bangun solid lagi.", true);
             return;
         }
         if self.dig.edit.as_ref().is_some_and(|e| e.vein.is_some()) {
@@ -593,7 +649,7 @@ impl App {
             Err(e) => {
                 s.gagal.insert(id.clone());
                 s.geo.remove(&id);
-                s.lalu.take_if(|l| l.0 == id);
+                s.lalu.retain(|l| l.0 != id);
                 if cap.is_some() {
                     p.hasil = None;
                     s.pesan = (e, true);
@@ -623,16 +679,20 @@ impl App {
             self.sv.versi = versi();
         }
     }
-    /// Jalankan `f` begitu geometri solid periode aktif siap.
-    pub fn dengan_solid(&mut self, f: impl FnOnce(&mut App) + 'static) {
+    /// Jalankan `f` begitu geometri solid periode aktif siap. `f` menerima id periode itu: yang aktif bisa sudah berganti.
+    pub fn dengan_solid(&mut self, f: impl FnOnce(&mut App, &str) + 'static) {
         let Some(p) = self.sv.d.per() else { return };
         let id = p.id.clone();
         if p.hasil.is_none() || self.sv.gagal(&id) {
             self.kabar("Bangun solid dulu.", true);
         } else if self.sv.geo.contains_key(&id) {
-            f(self);
+            f(self, &id);
+        } else if p.basi {
+            // bentuk saat dibangun tidak tersimpan; menyusunnya dari poligon sekarang tidak cocok dengan volumenya
+            self.kabar("Poligon, titik, atau parameter berubah sesudah solid ini dibangun. Bangun solid lagi dulu.", true);
         } else {
-            self.sv.lalu = Some((id, Box::new(f)));
+            let k = id.clone();
+            self.sv.lalu.push((id, Box::new(move |a: &mut App| f(a, &k))));
         }
     }
     fn muka_baru(&self, p: &Periode, g: &Bangun) -> Vec<Muka> {
@@ -664,6 +724,9 @@ impl App {
         self.sp.ruj.muka.extend(sisa);
         self.rujukan_berubah();
     }
+    fn terdaftar_vein(&self, id: &str) -> bool {
+        self.sp.ruj.muka.iter().any(|m| m.lain.get("sv").is_some_and(|v| v == id))
+    }
     fn letak_muka_vein(&self, id: &str) -> Vec<usize> {
         self.sp.ruj.muka.iter().enumerate().filter(|m| m.1.lain.get("sv").is_some_and(|v| v == id)).map(|m| m.0).collect()
     }
@@ -682,7 +745,11 @@ impl App {
         let Some(p) = self.sv.d.per() else { return };
         let (id, on) = (p.id.clone(), p.par.daftar && p.hasil.is_some());
         if on {
-            self.dengan_solid(move |a| a.daftarkan_vein(&id));
+            self.dengan_solid(|a, id| {
+                if a.sv.cari(id).is_some_and(|i| a.sv.d.periode[i].par.daftar) {
+                    a.daftarkan_vein(id);
+                }
+            });
         } else {
             self.lepas_muka_vein(&id);
         }
@@ -749,13 +816,13 @@ impl App {
             }
             return;
         }
-        self.dengan_solid(move |a| {
-            let l = a.isi_ekspor_vein(k);
+        self.dengan_solid(move |a, id| {
+            let l = a.isi_ekspor_vein(id, k);
             a.simpan_hasil(l);
         });
     }
-    pub fn isi_ekspor_vein(&self, k: usize) -> Vec<bm_core::ekspor::Hasil> {
-        let Some((p, g)) = self.sv.d.per().and_then(|p| Some((p, self.sv.geo.get(&p.id)?))) else { return vec![] };
+    pub fn isi_ekspor_vein(&self, id: &str, k: usize) -> Vec<bm_core::ekspor::Hasil> {
+        let Some((p, g)) = self.sv.cari(id).and_then(|i| Some((&self.sv.d.periode[i], self.sv.geo.get(id)?))) else { return vec![] };
         let off = self.v.area.off;
         if k == 0 { laporan::dtm(p, &g.b, off, waktu::sekarang()).into() } else { vec![laporan::dxf(p, &g.b, off)] }
     }
@@ -796,7 +863,9 @@ impl App {
         let p = &self.sv.d.periode[i];
         let g = self.sv.geo.get(&p.id)?;
         let m: Vec<_> = self.model_vein().into_iter().filter(|m| p.rek.model.contains(&m.nama)).map(|m| format!("{}{:p}", m.nama, Arc::as_ptr(m))).collect();
-        Some(format!("{}|{}|{}|{}|{}|{m:?}", g.versi, self.sv.d.cap(i), p.rek.lebar, p.par.sg, self.sv.attr))
+        let u = &self.v.atur;
+        let sg = (&u.sg_kol, u.sg, self.v.model().map(|m| u.sg_kosong(m)));
+        Some(format!("{}|{:?}|{}|{}|{sg:?}|{}|{m:?}", g.versi, self.sv.kini.get(&p.id), p.rek.lebar, p.par.sg, self.sv.attr))
     }
     /// Bagian rekonsiliasi yang masih sesuai solid, model, dan pilihannya
     pub fn rek_kini(&self) -> Option<&Arc<[Tubuh; 3]>> {
@@ -808,8 +877,8 @@ impl App {
         if self.sv.rek_jalan {
             return;
         }
-        self.dengan_solid(|a| {
-            let (Some(i), Some(m)) = (a.sv.d.i_aktif(), a.v.model().cloned()) else { return };
+        self.dengan_solid(|a, id| {
+            let (Some(i), Some(m), false) = (a.sv.cari(id), a.v.model().cloned(), a.sv.rek_jalan) else { return };
             let Some(k) = a.kunci_rek(i) else { return };
             let p = &a.sv.d.periode[i];
             let w: Vec<Arc<Mesh>> = a.model_vein().into_iter().filter(|m| p.rek.model.contains(&m.nama)).cloned().collect();
@@ -867,7 +936,9 @@ impl App {
             }
         }
         self.pulihkan_vein();
-        if let Some((_, f)) = self.sv.lalu.take_if(|l| self.sv.geo.contains_key(&l.0)) {
+        let (siap, tunda) = std::mem::take(&mut self.sv.lalu).into_iter().partition(|l| self.sv.geo.contains_key(&l.0));
+        self.sv.lalu = tunda;
+        for (_, f) in siap as Vec<(String, Aksi)> {
             f(self);
         }
         self.perbarui_report();
@@ -879,9 +950,9 @@ impl App {
         if s.jalan.is_some() {
             return;
         }
-        let aktif = s.d.per().filter(|p| (s.tampil && !p.par.daftar && !self.v.dua_d) || self.panel_vein(".rep") || self.panel_vein(".res")).map(|p| &p.id);
-        let l = s.pulih.iter().chain(s.lalu.as_ref().map(|l| &l.0)).chain(aktif);
-        let i = l.filter(|id| !s.geo.contains_key(*id) && !s.gagal(id)).filter_map(|id| s.cari(id)).find(|&i| s.d.periode[i].hasil.is_some());
+        let aktif = s.d.per().filter(|p| (s.tampil && !self.terdaftar_vein(&p.id) && !self.v.dua_d) || self.panel_vein(".rep") || self.panel_vein(".res")).map(|p| &p.id);
+        let l = s.pulih.iter().chain(s.lalu.iter().map(|l| &l.0)).chain(aktif);
+        let i = l.filter(|id| !s.geo.contains_key(*id) && !s.gagal(id)).filter_map(|id| s.cari(id)).find(|&i| s.d.periode[i].hasil.is_some() && !s.d.periode[i].basi);
         if let Some(i) = i {
             self.susun_vein(i, false);
         }
@@ -931,7 +1002,7 @@ impl App {
     fn muka_vein(&mut self) {
         let s = &self.sv;
         let i = s.d.i_aktif().filter(|_| s.tampil && !self.v.dua_d);
-        let g = i.and_then(|i| s.geo.get(&s.d.periode[i].id).filter(|_| !s.d.periode[i].par.daftar));
+        let g = i.and_then(|i| s.geo.get(&s.d.periode[i].id).filter(|_| !self.terdaftar_vein(&s.d.periode[i].id)));
         let rek = i.and_then(|_| self.rek_kini());
         let k = i.map_or(String::new(), |i| {
             let p = &s.d.periode[i];

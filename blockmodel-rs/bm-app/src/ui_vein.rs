@@ -67,7 +67,7 @@ impl App {
         let (n, h) = (p.id.clone(), p.id.clone());
         menu.push(butir("Ganti nama…", move |a| a.pilih = format!("sv.p.{n}")));
         menu.push(butir("Hapus periode…", move |a| a.tanya_hapus_periode(&h)));
-        let titik = d.titik_layar(Some(self.flitch_vein())).len();
+        let titik = self.jumlah_titik_vein();
         let mut flitch: Vec<Simpul> = lv.iter().map(|(b, l)| Simpul::baru(format!("{id0}.lv.{}", js::to_fixed(b[0], 3)), nama_rl(*b)).ket(format!("{} pol", l.len()))).collect();
         flitch.push(Simpul::tindakan(&format!("{id0}.poly.+"), "+ Digit poligon di flitch kerja", di(|a| a.digit_vein())));
         let pulau = p.hasil.iter().flat_map(|h| &h.pulau).map(|s| {
@@ -212,7 +212,7 @@ impl App {
             return;
         }
         let mut aksi: Option<Box<dyn FnOnce(&mut App)>> = None;
-        for f in self.sv.d.daftar_berkas() {
+        for f in self.sv.berkas().iter() {
             let n = f.nama.clone();
             ui.push_id(&n, |ui| {
                 ui.horizontal(|ui| {
@@ -275,7 +275,7 @@ impl App {
                 self.vein_berubah();
             }
         });
-        let n = self.sv.d.titik_layar(Some(kerja)).len();
+        let n = self.jumlah_titik_vein();
         let apa = if self.sv.d.pita_manual() { format!("pita RL {}–{}", f2(pita[0]), f2(pita[1])) } else { format!("flitch kerja RL {}–{}", f2(kerja[0]), f2(kerja[1])) };
         catatan(ui, format!("{} dari {} titik dipakai untuk {apa}. Titik ini ditempeli saat mendigit. Saringan ini hanya mengatur titik yang tampil, tidak mengubah solid.", js::ribuan(n), js::ribuan(self.sv.d.titik.len())));
         if let Some(f) = aksi {
@@ -297,7 +297,7 @@ impl App {
             }
         });
         let mut l: Vec<[f64; 2]> = vec![];
-        for f in self.sv.d.daftar_berkas().into_iter().filter(|f| !self.sv.d.saring.mati.contains(&f.nama)) {
+        for f in self.sv.berkas().iter().filter(|f| !self.sv.d.saring.mati.contains(&f.nama)) {
             l.extend(f.b.filter(|b| !l.iter().any(|x| sama(*x, *b))));
         }
         l.sort_by(|a, b| b[0].total_cmp(&a[0]));
@@ -612,6 +612,9 @@ impl App {
             return;
         }
         let Some(r) = r else {
+            if p.basi && self.sv.geo(&p.id).is_none() {
+                return;
+            }
             ui.horizontal(|ui| {
                 ui.spinner();
                 ui.label(tr("Menghitung…"));

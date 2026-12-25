@@ -106,7 +106,7 @@ impl App {
         let p = self.proyek.as_ref()?;
         let isi = |v: &Value| v.as_array().is_some_and(|l| !l.is_empty());
         let model = p.work["hasBx"] == true && self.v.blok.is_none();
-        (!isi(&p.data["collars"]) && !isi(&p.work["dg"]) && self.dig.l.is_empty() && !isi(&p.work["bxui"]["sv"]["per"]) && self.dig.digit.is_none() && !model).then(|| kotak_data(&p.data, self.v.blok.as_ref().map(|b| &*b.m), k))
+        (!isi(&p.data["collars"]) && !isi(&p.work["dg"]) && self.dig.l.is_empty() && !isi(&p.work["bxui"]["sv"]["per"]) && self.sv.d.periode.is_empty() && self.dig.digit.is_none() && !model).then(|| kotak_data(&p.data, self.v.blok.as_ref().map(|b| &*b.m), k))
     }
     pub fn pilih_garis(&mut self, r: Peran, ganti: bool) {
         let f = pilih(&format!("Pilih file {}", r.nama().to_lowercase()), "Garis / titik (STR, DXF, XYZ)", GARIS);

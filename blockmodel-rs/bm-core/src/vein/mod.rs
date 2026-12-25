@@ -7,6 +7,7 @@ pub mod geometri;
 pub mod laporan;
 pub use bangun::{Bangun, Pulau, Tampal, Uni, bangun};
 
+use crate::berkas::P3;
 use crate::asmined::{Titik, impor, teks};
 use crate::berkas::{ekstensi, teks_utf8};
 use crate::js::{self, to_fixed};
@@ -118,6 +119,9 @@ impl Param {
         gabung(o, &self.lain)
     }
     /// Sisi terpanjang yang dipakai: isian kosong / nol = 12 m
+    pub fn tol_pakai(&self) -> f64 {
+        if self.tol.is_finite() && self.tol != 0.0 { self.tol } else { 0.75 }
+    }
     pub fn sisi_pakai(&self) -> f64 {
         if self.sisi != 0.0 { self.sisi } else { 12.0 }
     }
@@ -407,17 +411,55 @@ impl Vein {
 
     /// Sidik jari semua masukan solid periode ke-`i`: berubah = solidnya harus dibangun lagi
     pub fn cap(&self, i: usize) -> u64 {
+        self.cap_dari(i, &self.sidik_titik())
+    }
+    /// `cap` semua periode; titik atap cukup dibaca sekali
+    pub fn cap_semua(&self) -> Vec<u64> {
+        let s = self.sidik_titik();
+        (0..self.periode.len()).map(|i| self.cap_dari(i, &s)).collect()
+    }
+    /// Per berkas menurut nama: urutan impor tidak mengubah solid. Berkas tanpa flitch disaring per titik.
+    fn sidik_titik(&self) -> Vec<(Option<[f64; 2]>, u64, Vec<P3>)> {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut o: std::collections::BTreeMap<&str, (Option<[f64; 2]>, DefaultHasher, Vec<P3>)> = Default::default();
+        let mut akhir = None;
+        for q in self.titik_pakai() {
+            // titik satu berkas berurutan, jadi namanya cukup dicari saat berganti
+            let n = berkas(q);
+            if akhir.as_ref().is_none_or(|(a, _): &(&str, _)| *a != n) {
+                if let Some((a, r)) = akhir.take() {
+                    o.insert(a, r);
+                }
+                akhir = Some((n, o.remove(n).unwrap_or_else(|| (self.flitch_berkas(n), DefaultHasher::new(), vec![]))));
+            }
+            let r = &mut akhir.as_mut().unwrap().1;
+            match r.0 {
+                Some(_) => q.p.iter().for_each(|v| v.to_bits().hash(&mut r.1)),
+                None => r.2.push(q.p),
+            }
+        }
+        o.extend(akhir);
+        o.into_values().map(|(b, h, p)| (b, h.finish(), p)).collect()
+    }
+    fn cap_dari(&self, i: usize, titik: &[(Option<[f64; 2]>, u64, Vec<P3>)]) -> u64 {
         use std::hash::{DefaultHasher, Hash, Hasher};
         let mut h = DefaultHasher::new();
         let mut n = |v: f64| v.to_bits().hash(&mut h);
         let q = &self.periode[i].par;
-        [q.jarak, q.z as u8 as f64, q.radius, q.tol, q.cara as u8 as f64].into_iter().for_each(&mut n);
+        let tol = q.tol_pakai();
+        [q.jarak, q.z as u8 as f64, q.radius, tol, q.cara as u8 as f64].into_iter().for_each(&mut n);
         [q.atap_titik, q.gabung, q.kumulatif, q.satukan].into_iter().for_each(|v| n(f64::from(v)));
         for (b, l) in self.tingkat(i) {
             for x in l.into_iter().filter(|x| x.aktif) {
                 x.b.into_iter().chain(x.p.iter().flatten().copied()).for_each(&mut n);
             }
-            self.titik_flitch(b[0], q.tol).iter().flat_map(|t| t.p).for_each(&mut n);
+            for (f, s, p) in titik {
+                match f {
+                    Some(f) if (f[0] - b[0]).abs() < 1e-3 => n(f64::from_bits(*s)),
+                    None => p.iter().filter(|p| (p[2] - b[0]).abs() <= tol).flatten().copied().for_each(&mut n),
+                    _ => {}
+                }
+            }
         }
         h.finish()
     }

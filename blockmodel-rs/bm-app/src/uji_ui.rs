@@ -3881,3 +3881,197 @@ fn bahasa_diganti_dan_diingat() {
     crate::bahasa::setel("id");
     assert!(ada(&l, "Project") && ada(&l, "View") && !ada(&l, "Tampilan"), "{:?}", l.iter().map(|x| &x.0).take(12).collect::<Vec<_>>());
 }
+
+// ---------- pemeriksaan tahap 8 ----------
+#[test]
+fn vein_flitch_diganti_membatalkan_digit() {
+    let (m, mut a) = meja_urat("p81");
+    a.digit_vein();
+    m.selesai(&mut a);
+    a.atur_flitch_vein(1, 120.0);
+    assert!(a.dig.digit.is_none() && a.flitch_vein() == [120.0, 115.0], "poligon tidak jatuh ke flitch lain");
+}
+fn meja_rek(n: &str) -> (Meja, App) {
+    let (m, mut a) = meja_urat(n);
+    let f = str_kubus(&m, "ore.obj", [20.0, 40.0, 0.0, 20.0, 105.0, 110.0]);
+    a.impor_model(false, vec![f]);
+    m.selesai(&mut a);
+    a.dialog = None;
+    let n: Vec<String> = a.model_vein().iter().map(|m| m.nama.clone()).collect();
+    a.sv.d.per_mut().unwrap().rek.model = n;
+    a.vein_berubah();
+    a.hitung_rek();
+    m.selesai(&mut a);
+    (m, a)
+}
+#[test]
+fn vein_rekonsiliasi_basi_saat_sg_block_model_berubah() {
+    let (m, mut a) = meja_rek("p82");
+    assert!(a.rek_kini().is_some());
+    a.v.atur.sg_kol = String::new();
+    a.v.atur.sg = 1.0;
+    a.atur_berubah();
+    m.selesai(&mut a);
+    assert!(a.rek_kini().is_none(), "tonase blok memakai SG lama");
+    a.hitung_rek();
+    m.selesai(&mut a);
+    assert!(a.rek_kini().is_some());
+}
+/// Project disimpan sebagai .prj lalu dibuka di aplikasi baru
+fn buka_lagi(m: &Meja, a: &mut App, n: &str) -> App {
+    let f = m.d.join(n);
+    a.simpan_prj(f.clone(), None);
+    m.selesai(a);
+    let mut b = m.app("Budi");
+    b.buka_berkas(f);
+    m.selesai(&mut b);
+    b.dialog = None;
+    b
+}
+/// Periode aktif (tanpa terdaftar) dan satu periode kedua yang juga bersolid; geometrinya belum disusun
+fn dua_periode(n: &str) -> (Meja, App, String, String) {
+    let (m, mut a) = meja_urat(n);
+    let p1 = a.sv.d.per().unwrap().id.clone();
+    a.sv.d.per_mut().unwrap().par.daftar = false;
+    a.daftar_vein_berubah();
+    a.tambah_periode();
+    let p2 = a.sv.d.per().unwrap().id.clone();
+    a.sv.d.per_mut().unwrap().par.daftar = false;
+    a.buka_flitch_vein([110.0, 105.0]);
+    digit_urat(&m, &mut a, &[[50.0, 0.0], [70.0, 0.0], [70.0, 20.0], [50.0, 20.0]]);
+    a.bangun_vein();
+    m.selesai(&mut a);
+    let mut b = buka_lagi(&m, &mut a, "dua.prj");
+    b.v.dua_d = true;
+    b.sv.lupakan_geo();
+    (m, b, p1, p2)
+}
+#[test]
+fn vein_ekspor_tetap_periode_yang_diklik() {
+    let (m, mut b, p1, p2) = dua_periode("p84");
+    b.pilih_periode(&p1);
+    let hasil = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    let h = hasil.clone();
+    b.dengan_solid(move |a, id| *h.borrow_mut() = a.isi_ekspor_vein(id, 1));
+    b.pilih_periode(&p2);
+    m.selesai(&mut b);
+    let n = b.sv.d.periode[0].nama.replace(' ', "_");
+    let l: Vec<String> = hasil.borrow().iter().map(|h| h.0.clone()).collect();
+    assert!(l.len() == 1 && l[0].contains(&n), "{l:?} bukan {n}");
+}
+#[test]
+fn vein_daftar_dinyalakan_lalu_dimatikan() {
+    let (m, mut b, p1, _) = dua_periode("p89");
+    b.pilih_periode(&p1);
+    for on in [true, false] {
+        b.sv.d.per_mut().unwrap().par.daftar = on;
+        b.vein_berubah();
+        b.daftar_vein_berubah();
+    }
+    m.selesai(&mut b);
+    assert!(b.sv.geo(&p1).is_some() && terdaftar(&b).is_empty(), "{:?}", terdaftar(&b));
+}
+#[test]
+fn vein_basi_dibuka_lagi_tidak_disusun_dari_poligon_baru() {
+    let (m, mut a) = meja_urat("p86");
+    a.sv.d.per_mut().unwrap().par.daftar = false;
+    a.daftar_vein_berubah();
+    digit_urat(&m, &mut a, &[[50.0, 0.0], [70.0, 0.0], [70.0, 20.0], [50.0, 20.0]]);
+    let id = a.sv.d.per().unwrap().id.clone();
+    let vol = hasil_urat(&a).volume();
+    let mut b = buka_lagi(&m, &mut a, "z.prj");
+    b.v.dua_d = false;
+    b.pilih = format!("sv.p.{id}.rep");
+    m.selesai(&mut b);
+    assert!(b.sv.d.per().unwrap().basi && hasil_urat(&b).volume() == vol);
+    assert!(b.sv.geo(&id).is_none(), "bentuk baru dengan angka lama");
+    let n = b.kabar.len();
+    b.ekspor_vein(0);
+    assert!(b.kabar.len() == n + 1 && b.kabar[n].teks.contains("Bangun solid lagi"));
+    b.bangun_vein();
+    m.selesai(&mut b);
+    assert!(hasil_urat(&b).volume() > vol && b.sv.geo(&id).is_some());
+}
+#[test]
+fn vein_wireframe_terdaftar_dihapus_tetap_tampil() {
+    let (m, mut a) = meja_urat("p87");
+    let k = a.sp.ruj.muka.iter().position(|m| m.lain.contains_key("sv")).unwrap();
+    a.sp.ruj.muka.remove(k);
+    a.lp.hapus_muka(k);
+    a.rujukan_berubah();
+    a.lihat_vein();
+    m.selesai(&mut a);
+    assert!(terdaftar(&a).is_empty() && a.sv.muka().len() == 1);
+}
+#[test]
+fn vein_bangun_selagi_sibuk_diberi_tahu() {
+    let (m, mut b, p1, _) = dua_periode("p91");
+    b.pilih_periode(&p1);
+    b.dengan_solid(|_, _| {});
+    b.perbarui_vein();
+    assert!(b.sv.jalan.is_some());
+    let n = b.kabar.len();
+    b.bangun_vein();
+    assert_eq!(b.kabar.len(), n + 1);
+    m.selesai(&mut b);
+}
+#[test]
+fn vein_hapus_periode_lain_menyimpan_suntingan() {
+    let (m, mut a) = meja_urat("p92");
+    let p1 = a.sv.d.per().unwrap().id.clone();
+    a.tambah_periode();
+    let p2 = a.sv.d.per().unwrap().id.clone();
+    m.selesai(&mut a);
+    a.pilih = format!("sv.p.{p1}");
+    m.selesai(&mut a);
+    let x = a.sv.d.per().unwrap().poligon[0].id.clone();
+    a.edit_vein(&x);
+    m.selesai(&mut a);
+    let (p, q) = (di(&a, K1[2][0], K1[2][1]), di(&a, K1[2][0] + 4.0, K1[2][1] + 4.0));
+    assert!(a.edit_tekan(p));
+    a.edit_geser(q);
+    a.edit_lepas();
+    let l0 = a.sv.d.per().unwrap().poligon[0].luas();
+    a.tanya_hapus_periode(&p2);
+    setuju(&mut a);
+    m.selesai(&mut a);
+    assert!(a.sv.d.periode.len() == 1 && a.sv.d.per().unwrap().poligon[0].luas() != l0, "suntingan periode lain tidak dibuang");
+}
+#[test]
+fn vein_titik_diimpor_ulang_tidak_membuat_basi() {
+    let (m, mut a) = meja_urat("p93");
+    let isi = |z: &str| format!("ID,X,Y,Z,KODE\n1,500012,9000002,111,A\n2,500025,9000003,111.5,A\n3,500018,9000015,{z},A\n");
+    let f = berkas(&m, "a_110_105.csv", isi("110.5").as_bytes());
+    let g = berkas(&m, "b_110_105.csv", b"ID,X,Y,Z,KODE\n1,500014,9000004,111,A\n");
+    a.impor_titik_vein(vec![f.clone(), g]);
+    m.selesai(&mut a);
+    a.bangun_vein();
+    m.selesai(&mut a);
+    a.impor_titik_vein(vec![f.clone()]);
+    m.selesai(&mut a);
+    assert!(!a.sv.d.per().unwrap().basi, "isinya sama");
+    fs::write(&f, isi("110.6")).unwrap();
+    a.impor_titik_vein(vec![f]);
+    m.selesai(&mut a);
+    assert!(a.sv.d.per().unwrap().basi, "satu titik berubah");
+}
+#[test]
+fn vein_poligon_belum_tersimpan_menahan_acuan() {
+    let m = Meja::baru("p94");
+    let mut a = m.app("Budi");
+    kosong(&m, &mut a);
+    a.impor_garis(Peran::Topo, false, vec![str_rata(&m, "topo.str", 499_900.0, 120.0)]);
+    m.selesai(&mut a);
+    a.dialog = None;
+    impor(&m, &mut a, csv(&m, "a.csv", 0.0));
+    a.dialog = None;
+    tunggu_simpan(&m, &mut a);
+    a.tambah_periode();
+    a.buka_flitch_vein([110.0, 105.0]);
+    digit_urat(&m, &mut a, &K1);
+    let dunia = |a: &App| { let q = a.sv.d.per().unwrap().poligon[0].p[0]; [q[0] + a.v.area.off[0], q[1] + a.v.area.off[1]] };
+    let x = dunia(&a);
+    hapus_topo(&mut a);
+    m.selesai(&mut a);
+    assert_eq!(dunia(&a), x);
+}
