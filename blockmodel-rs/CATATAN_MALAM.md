@@ -133,3 +133,16 @@ Permintaan: lanjutkan tahap 3 sampai selesai tanpa konfirmasi, catat selama peke
 - Beda dengan HTML: video demo berformat AVI, bukan WebM / MP4. Biaya bila salah: berkasnya lebih besar dan perlu dikonversi untuk WhatsApp.
 - Bug saya sendiri yang tertangkap uji sebelum commit: sesudah demo, laporan pengguna dianggap basi.
 
+
+### Tahap 10 — kejar selisih HTML, paket, CI: bagian saya selesai
+- Selama migrasi, HTML naik dari 0.24.125 ke 0.24.127. Hanya dua perubahan yang menyangkut Block Model: ukuran blok CSV dihitung dari semua
+  baris, dan syarat penggunaan yang diperbarui meminta persetujuan ulang (native sudah begitu). Yang pertama sudah saya samakan.
+- Project lama yang ukuran bloknya keliru dikoreksi saat CSV-nya dibaca ulang, dengan peringatan, sama seperti HTML. Tambahan native: ukuran
+  yang Anda ketik sendiri saat import tetap dipakai.
+- Semua kunci jawaban direkam ulang dari HTML 0.24.127. Hasilnya identik; satu berkas berbeda hanya karena memuat nomor versi.
+- Paket portabel: satu exe 30,6 MB, BACA_SAYA, syarat, dan teks lengkap lisensi 228 komponen. Pembuatnya menolak exe yang membutuhkan DLL
+  di luar Windows bawaan.
+- Langkah CI: `blockmodel-rs.yml` menguji dan membangun di Windows pada setiap perubahan PR, lalu membuka exe-nya. Langkah untuk Release ada di
+  `build-windows.yml` dan baru bekerja sesudah merge.
+- **Menunggu Anda:** percobaan exe di laptop kantor, persetujuan merge ke `main`, dan Release. Commit merge mengubah workflow, jadi
+  Release bertag baru perlu satu commit susulan (aturan di CLAUDE.md).
