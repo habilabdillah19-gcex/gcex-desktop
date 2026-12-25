@@ -460,7 +460,7 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
 - Mutasi tahap sebelumnya yang lolos (front, ib, rancang, rapi, hauling) belum punya kasus uji sendiri: ambang yang tidak
   tersentuh data latihan. Nilainya disalin dari HTML.
 
-### Sesudah 0.9.0 (24 Des 2026, belum masuk Release)
+### 0.9.1 (25 Des 2026)
 
 - **Bibir pit rapat di 3D** (`PitFinal::mesh_tampil`): segitiga di garis potong pit × topografi dibelah sampai ≤ 1,5 m sebelum dipotong, jadi
   tidak ada celah hitam lagi (demo K: 1.015 → 58 m² denah). Hanya mesh tampilan; ekspor `.dxf` permukaan tetap sama dengan HTML.
@@ -468,3 +468,6 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
 - **Video pembentukan pit** `PITSTUDIO_NASKAH=pit` (`naskah_pit.rs`) dengan `PITSTUDIO_PIT` = isi `data/proyek/switchback.pit.json.gz`:
   satu pit dalam, 70 bench, jalan switchback 6 titik balik. Waktu menunggu hitungan mesin tidak ikut direkam.
 - Kartu Demo terpandu dibuat tembus pandang dan lebih tipis.
+- **HTML 0.1.46 diperiksa (25 Des 2026):** `app-ps/index.html` hanya berubah cap versinya, jadi tidak ada logika yang perlu diport. Persetujuan
+  ulang syarat penggunaan ada di `electron/` (`syarat.js`); aplikasi native belum punya gerbang syarat / lisensi (padanannya di `pso-rs`:
+  `lisensi.rs`). Wajib dibuat sebelum native menggantikan installer.

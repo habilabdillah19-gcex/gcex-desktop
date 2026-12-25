@@ -6646,3 +6646,12 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Syarat penggunaan:** saat pertama dibuka sesudah pembaruan, Block Model, Drillhole, Pit Studio dan Pit Shell Optimization meminta persetujuan sekali lagi karena teks syaratnya sudah diperbarui. Klik **Baca selengkapnya** untuk teks lengkap, lalu **Setuju**. Project dan lisensi tidak terpengaruh.
 - **DB-Ex 0.46.16 dan Ore Works 0.40.3** ikut naik versi karena berkas jendela bersama (`electron/`) berubah. Teks syaratnya tetap, jadi tidak ada pertanyaan ulang dan tidak ada perubahan fitur.
 - **Pit Shell Optimization NATIVE 0.1.6:** meminta persetujuan atas teks syarat yang sama dengan versi installer; persetujuan di salah satunya berlaku untuk keduanya.
+
+## 393. Pit Studio NATIVE 0.9.1 — bibir pit rapat, bench melingkar utuh (25 Des 2026)
+
+- Unduh `Pit-Studio-Native-Portabel-0.9.1.zip` dari Release, ekstrak, klik dua kali `PitStudio.exe`. Project `.pit.json` lama tetap terbuka.
+- **Perbaikan bentuk pit:** bench yang melingkar penuh (tanpa sudut dan tanpa jalan) bisa hilang saat stringnya dihaluskan. Kini bench itu utuh.
+- **Yang perlu dilakukan:** buka project yang dibuat dengan native 0.9.0 atau sebelumnya, klik **Buat pit** lagi, lalu bandingkan volumenya. Selisihnya biasanya kecil (contoh demo: 0,2 %).
+- **Tampilan 3D:** celah hitam di antara bibir pit dan topografi ditutup. Berkas ekspor permukaan tidak berubah.
+- Kartu penjelas di **Bantuan → Demo terpandu** kini tembus pandang.
+- **Status: masih uji coba.** Installer `Pit-Studio-Setup-*.exe` tetap aplikasi resmi; perbaikan bentuk pit di atas belum ada di versi installer.
