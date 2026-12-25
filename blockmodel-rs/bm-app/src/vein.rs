@@ -829,7 +829,7 @@ impl App {
 
     // ---------- report block model ----------
     fn panel_vein(&self, akhir: &str) -> bool {
-        self.pilih.starts_with("sv.p.") && self.pilih.ends_with(akhir)
+        self.node_terbuka(|n| n.starts_with("sv.p.") && n.ends_with(akhir))
     }
     fn perbarui_report(&mut self) {
         if !self.panel_vein(".rep") || self.sv.rep_jalan.is_some() {
@@ -968,7 +968,7 @@ impl App {
         let slab = if v.dua_d { v.say.slab(&v.area) } else { vec![] };
         let off = v.area.off;
         let sunting = self.dig.edit.as_ref().and_then(|e| e.vein.clone());
-        let pakai = self.pilih.starts_with("sv") || sunting.is_some() || self.dig.digit.as_ref().is_some_and(|d| d.vein.is_some());
+        let pakai = self.node_terbuka(|n| n.starts_with("sv")) || sunting.is_some() || self.dig.digit.as_ref().is_some_and(|d| d.vein.is_some());
         let k = format!("{}|{}|{}|{slab:?}|{off:?}|{sunting:?}|{:?}", s.versi, s.tampil, pakai, self.flitch_vein());
         if s.garis.0 != k {
             let di = |p: P3| slab.iter().all(|s| (s.lo..=s.hi).contains(&s.jarak(p)));

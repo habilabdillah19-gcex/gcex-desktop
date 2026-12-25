@@ -234,10 +234,24 @@ impl App {
     }
     /// Proyek latihan yang sudah ada di komputer ini dibuka lagi; bila belum ada, disusun dari data di dalam exe.
     pub fn muat_latihan(&mut self) {
-        if let Some(e) = self.daftar.iter().find(|e| e.nama == LATIHAN).cloned() {
-            self.kabar("Proyek Latihan_BM yang sudah ada di komputer ini dibuka lagi.", false);
-            return self.buka_lokal(&e);
+        if self.proyek.as_ref().is_some_and(|p| p.nama == LATIHAN) {
+            return self.kabar("Proyek Latihan_BM sudah terbuka.", false);
         }
+        let (l, p) = (self.lokal.clone(), kunci(&self.pref).clone());
+        self.kerja.simpan_lokal(move || {
+            let d = kunci(&l).daftar(&p);
+            Box::new(move |a: &mut App| {
+                a.daftar = d;
+                if let Some(e) = a.daftar.iter().find(|e| e.nama == LATIHAN).cloned() {
+                    a.kabar("Proyek Latihan_BM yang sudah ada di komputer ini dibuka lagi.", false);
+                    a.buka_lokal(&e);
+                } else {
+                    a.susun_latihan();
+                }
+            })
+        });
+    }
+    fn susun_latihan(&mut self) {
         let d = self.akar.join("latihan");
         self.latar("Menyiapkan data latihan…".into(), move || {
             let r = (|| -> Result<_, String> {
@@ -289,8 +303,10 @@ impl App {
             self.kabar("Selesaikan atau batalkan digitasi dulu, lalu mulai demo.", true);
             return false;
         }
-        if self.demo_menunggu() || self.sv.menghitung() || self.kerja.menyimpan() {
-            self.kabar("Tunggu hitungan atau simpanan yang sedang berjalan selesai dulu, lalu mulai demo.", true);
+        // yang selesai selagi demo berjalan tidak sampai ke project aslinya
+        let membaca = !self.membaca.is_empty() || self.salin.is_some() || self.sumber == crate::sesi::LetakSumber::Dicari;
+        if membaca || self.demo_menunggu() || self.sv.menghitung() || self.kerja.menyimpan() {
+            self.kabar("Tunggu berkas, hitungan, atau simpanan yang sedang berjalan selesai dulu, lalu mulai demo.", true);
             return false;
         }
         self.catat_tampilan();
@@ -341,7 +357,12 @@ impl App {
             self.kerja.terpisah(move |_| {
                 let r = r.selesai();
                 Box::new(move |a: &mut App| match r {
-                    Ok((f, n)) => a.kabar(format!("Video demo disimpan: {} ({} detik)", f.display(), n as u32 / FPS), false),
+                    Ok((f, n, beda)) => {
+                        a.kabar(format!("Video demo disimpan: {} ({} detik)", f.display(), n as u32 / FPS), false);
+                        if beda {
+                            a.kabar("Ukuran jendela berubah selagi merekam: bagian dengan ukuran lain tidak ada di video.", true);
+                        }
+                    }
                     Err(e) => a.pesan("Video demo tidak tersimpan", e),
                 })
             });
@@ -609,7 +630,7 @@ impl App {
         r.minta = Some(Instant::now());
         let (tx, mulai) = (r.pengirim(), r.mulai);
         ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |g| {
-            let _ = tx.send((mulai.elapsed(), g));
+            let _ = tx.try_send((mulai.elapsed(), g)); // antrean penuh: bingkai ini dilewati
         })));
     }
 

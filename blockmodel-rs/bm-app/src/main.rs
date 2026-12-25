@@ -61,6 +61,8 @@ struct Kabar {
 pub struct App {
     pub pilih: String,
     pub rapi: rapi::Rapi,
+    /// kotak isian memegang papan tik di akhir gambar sebelumnya
+    pub ketik: bool,
     pub demo: Option<demo::Demo>,
     pub sp: lapis::Spasial,
     pub dig: dig::Dig,
@@ -183,6 +185,7 @@ impl App {
             sibuk_nomor: 0,
             salin: None,
             membaca: vec![],
+            ketik: false,
             kabar: vec![],
             tunda: None,
             pamit: None,
@@ -258,6 +261,7 @@ impl App {
         self.ui_dialog(&ctx);
         self.ui_sibuk(&ctx);
         self.ui_demo(&ctx);
+        self.ketik = ctx.egui_wants_keyboard_input();
     }
 
     fn ui_kerja(&mut self, ui: &mut egui::Ui) {
@@ -326,7 +330,7 @@ impl App {
         if self.dialog.is_none() && self.sibuk.is_none() && self.tunda.is_none() && ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::S)) {
             self.simpan(true, "simpan manual");
         }
-        if self.dialog.is_none() && self.sibuk.is_none() && self.tunda.is_none() && self.impor.is_none() && !ctx.egui_wants_keyboard_input() {
+        if self.dialog.is_none() && self.sibuk.is_none() && self.tunda.is_none() && self.impor.is_none() && !self.mengetik(ctx) {
             let alt = |k| ctx.input_mut(|i| i.consume_key(Modifiers::ALT, k));
             if alt(Key::Num1) {
                 self.ke_mode(0);
@@ -493,7 +497,7 @@ pub fn pesan_grafis(galat: &str) -> String {
 fn kotak_galat(isi: &str) {
     // rilis Windows tidak punya konsol; di Linux (uji) pesan juga terbaca di stderr
     eprintln!("{isi}");
-    rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title(judul()).set_description(isi).show();
+    rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("GC-Ex Block Model - galat").set_description(isi).show();
 }
 
 fn main() {

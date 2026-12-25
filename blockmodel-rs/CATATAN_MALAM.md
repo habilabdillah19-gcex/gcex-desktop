@@ -146,3 +146,16 @@ Permintaan: lanjutkan tahap 3 sampai selesai tanpa konfirmasi, catat selama peke
   `build-windows.yml` dan baru bekerja sesudah merge.
 - **Menunggu Anda:** percobaan exe di laptop kantor, persetujuan merge ke `main`, dan Release. Commit merge mengubah workflow, jadi
   Release bertag baru perlu satu commit susulan (aturan di CLAUDE.md).
+
+### Pemeriksa independen tahap 9 dan 10: 11 temuan
+- Sepuluh diperbaiki. Tujuh di antaranya punya uji yang gagal di kode lama dan lulus sekarang (delapan uji). Yang terpenting:
+  - CSV / .mdl yang dibuka selagi demo mengganti block model project Anda diam-diam, sehingga tonase dihitung dari model yang salah.
+    Sekarang demo berhenti dulu.
+  - Demo yang dimulai saat register sedang ditulis ke Excel: angkanya masuk workbook, tetapi poligonnya tidak terkunci. Import yang masih
+    dibaca juga hilang tanpa kabar. Sekarang demo meminta ditunggu.
+  - Enter / Escape di kotak pencarian atau isian menutup atau membuang poligon yang sedang didigit. HTML tidak begitu.
+  - Panel di jendela pop-up (report vein, Flitch Aktif) menampilkan angka lama sesudah SG atau RL diganti.
+  - "Muat data latihan" kedua kali membuat project kedua yang kosong.
+- Tiga lagi diperbaiki tanpa uji yang gagal dulu: paket tanpa daftar lisensi bisa ikut terbit; langkah CI bisa lulus padahal yang terbuka kotak
+  galat; rekaman demo di layar 4K bisa menghabiskan memori.
+- Satu temuan (akhir baris Windows) tidak berlaku: pengaturan repo sudah mencegahnya.

@@ -4116,3 +4116,174 @@ fn vein_poligon_belum_tersimpan_menahan_acuan() {
     m.selesai(&mut a);
     assert_eq!(dunia(&a), x);
 }
+
+// ---------- temuan pemeriksa tahap 9 dan 10 ----------
+#[test]
+fn periksa_csv_dijatuhkan_selagi_demo() {
+    let (m, mut a) = meja_flitch("pk1");
+    a.catat_tampilan();
+    a.simpan(true, "uji");
+    m.selesai(&mut a);
+    let (work, n0) = (a.proyek.as_ref().unwrap().work.clone(), a.v.model().unwrap().ext);
+    assert!(a.demo_mulai(None));
+    a.demo.as_mut().unwrap().jeda = true;
+    a.nanti = Some(csv(&m, "lain.csv", 1000.0));
+    m.selesai(&mut a);
+    assert!(a.demo.is_none(), "demo berhenti sebelum berkas dibuka");
+    klik_teks(&mut a, &m.ctx, "Import");
+    m.selesai(&mut a);
+    let w = &a.proyek.as_ref().unwrap().work;
+    assert_eq!((a.v.model().unwrap().nama.as_str(), &w["bxName"], &w["src"]["name"]), ("lain", &serde_json::json!("lain"), &serde_json::json!("lain.csv")));
+    assert_ne!(a.v.model().unwrap().ext, n0);
+    assert_ne!(*w, work);
+}
+#[test]
+fn periksa_excel_ditulis_selagi_demo() {
+    let (m, mut a) = meja_tambang("pk2");
+    let id = digit_am(&m, &mut a, &K1);
+    let p = workbook(&m);
+    let awal = fs::read(&p).unwrap();
+    a.pakai_workbook(p.clone());
+    m.selesai(&mut a);
+    a.tanya_kirim_excel();
+    setuju(&mut a);
+    assert!(!a.membaca.is_empty() && !a.demo_mulai(None) && ada_kabar(&a, "Tunggu berkas"));
+    m.selesai(&mut a);
+    assert!(fs::read(&p).unwrap() != awal);
+    assert!(a.tb.rinci(&id).unwrap().terkunci, "angka sudah di Excel tetapi poligon tidak terkunci");
+}
+#[test]
+fn periksa_import_rujukan_selagi_demo() {
+    let (m, mut a) = meja_flitch("pk3");
+    let p = csv(&m, "b.csv", 0.0);
+    a.buka_impor(p, None);
+    assert!(!a.demo_mulai(None));
+    m.selesai(&mut a);
+    assert!(a.impor.is_some(), "hasil baca berkas hilang tanpa kabar");
+}
+#[test]
+fn periksa_latihan_dua_kali() {
+    let m = Meja::baru("pk4");
+    let mut a = m.app("Budi");
+    a.muat_latihan();
+    m.selesai(&mut a);
+    a.simpan(true, "uji");
+    m.selesai(&mut a);
+    ganti_site(&mut a, "KERJA SAYA");
+    a.muat_latihan();
+    m.selesai(&mut a);
+    assert!(ada_kabar(&a, "sudah terbuka") && a.dialog.is_none());
+    // project lain dibuka, daftar di layar awal belum disegarkan
+    a.simpan(true, "uji");
+    m.selesai(&mut a);
+    a.daftar.clear();
+    a.proyek.as_mut().unwrap().nama = "Lain".into();
+    a.muat_latihan();
+    m.selesai(&mut a);
+    let p = a.proyek.as_ref().unwrap();
+    assert_eq!((p.nama.as_str(), p.site().to_string().as_str()), ("Latihan_BM", "KERJA SAYA"), "yang ada dibuka lagi");
+}
+fn periksa_digit(nama: &str, k: egui::Key) -> (usize, Option<usize>) {
+    let (m, mut a) = meja_flitch(nama);
+    a.pilih = "dig.man".into();
+    a.digit_mulai(true);
+    m.selesai(&mut a);
+    for q in [[10.0, 10.0], [30.0, 10.0], [30.0, 30.0]] {
+        let q = di(&a, q[0], q[1]);
+        assert!(a.klik_dig(q, false, false));
+    }
+    teks(&mut a, &m.ctx);
+    m.ctx.memory_mut(|q| q.request_focus(egui::Id::unique("cari_pohon")));
+    bingkai(&mut a, &m.ctx, vec![]);
+    bingkai(&mut a, &m.ctx, vec![egui::Event::Text("tujuan".into())]);
+    assert_eq!(a.rapi.cari, "tujuan");
+    tekan(&mut a, &m.ctx, k, Default::default());
+    (a.dig.l.len(), a.dig.digit.as_ref().map(|d| d.titik.len()))
+}
+#[test]
+fn periksa_enter_di_pencarian_selagi_digit() {
+    let r = periksa_digit("pk5", egui::Key::Enter);
+    assert_eq!(r, (0, Some(3)), "Enter di kotak cari menutup poligon");
+}
+#[test]
+fn periksa_escape_di_pencarian_selagi_digit() {
+    let r = periksa_digit("pk6", egui::Key::Escape);
+    assert_eq!(r, (0, Some(3)), "Escape di kotak cari membuang digit");
+}
+#[test]
+fn periksa_id_bentrok_pop() {
+    let (m, mut a) = meja_flitch("pk7");
+    a.dig_otomatis();
+    m.selesai(&mut a);
+    fn semua(l: &[crate::pohon::Simpul], o: &mut Vec<String>) {
+        for s in l.iter().filter(|s| s.klik.is_none()) {
+            o.push(s.id.clone());
+            semua(&s.anak, o);
+        }
+    }
+    let mut id = vec![];
+    semua(&a.simpul(), &mut id);
+    let akar = |s: &str| s.split('.').next().unwrap().to_string();
+    let mut buruk = std::collections::BTreeSet::new();
+    for x in id.clone() {
+        a.rapi.pop.clear();
+        a.rapi.buka.clear();
+        a.rapi.pop.insert("reg".into(), false.into());
+        a.rapi.pop.insert("reg.db".into(), false.into());
+        a.rapi.pop.insert(crate::rapi::kelompok(&x), true.into());
+        a.pilih = x.clone();
+        teks(&mut a, &m.ctx);
+        for y in id.iter().filter(|y| akar(y) == akar(&x) && crate::rapi::kelompok(y) != crate::rapi::kelompok(&x)) {
+            a.pilih = y.clone();
+            let l = teks(&mut a, &m.ctx);
+            if a.pilih != *y {
+                buruk.insert(format!("PILIH {y} -> {} (pop {x})", a.pilih));
+            }
+            if l.iter().any(|t| t.0.contains(" use of ") || t.0.contains("Double use")) {
+                buruk.insert(format!("ID pop {x} panel {y}"));
+            }
+        }
+    }
+    assert!(buruk.is_empty());
+}
+#[test]
+fn periksa_report_vein_di_pop() {
+    for pop in [false, true] {
+        let (m, mut a) = meja_urat(if pop { "pk8b" } else { "pk8a" });
+        let id = a.sv.d.per().unwrap().id.clone();
+        a.pilih = format!("sv.p.{id}.rep");
+        if pop {
+            a.rapi.pop.insert("sv.rep".into(), true.into());
+        }
+        m.selesai(&mut a);
+        assert!(a.sv.rep.is_some());
+        let t0 = a.sv.rep.as_ref().unwrap().1.semua.ton;
+        if pop {
+            a.pilih = "bm".into();
+        }
+        a.v.atur.sg_kol = String::new();
+        a.v.atur.sg = 5.0;
+        a.atur_berubah();
+        m.selesai(&mut a);
+        teks(&mut a, &m.ctx);
+        m.selesai(&mut a);
+        assert!((a.sv.rep.as_ref().unwrap().1.semua.ton - 2.0 * t0).abs() < 1.0, "report di layar memakai SG lama");
+    }
+}
+#[test]
+fn periksa_flitch_di_pop() {
+    let (m, mut a) = meja_flitch("pk9");
+    a.matikan_flitch();
+    a.rapi.pop.insert("fl".into(), true.into());
+    a.pilih = "fl".into();
+    m.selesai(&mut a);
+    teks(&mut a, &m.ctx);
+    a.pilih = "bm".into();
+    (a.dig.s.atas, a.dig.s.bawah) = (Some(200.0), None);
+    a.dig_berubah();
+    let lama = |a: &mut App| teks(a, &m.ctx).iter().any(|x| x.0.contains("blok menyentuh flitch ini"));
+    assert!(!lama(&mut a), "jumlah milik flitch sebelumnya tidak dipasang di flitch baru");
+    m.selesai(&mut a);
+    let l = teks(&mut a, &m.ctx);
+    assert!(l.iter().any(|x| x.0.starts_with("Tidak ada blok BM di RL 200")), "{:?}", l.iter().map(|x| &x.0).collect::<Vec<_>>());
+}

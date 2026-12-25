@@ -975,7 +975,6 @@ Data latihan tidak bisa disiapkan	Training data could not be prepared	No se pudi
 Data latihan simulasi termuat di proyek Latihan_BM	Simulated training data loaded into the Latihan_BM project	Datos de práctica simulados cargados en el proyecto Latihan_BM	Data latihan simulasi tos dimuat dina proyék Latihan_BM
 Demo bisa dimulai dari menu Demo	The demo can be started from the Demo menu	La demo puede iniciarse desde el menú Demo	Demo tiasa dimimitian tina ménu Demo
 Selesaikan atau batalkan digitasi dulu, lalu mulai demo	Finish or cancel digitising first, then start the demo	Termine o cancele primero la digitalización y luego inicie la demo	Réngsékeun atanapi bolaykeun heula digitasi, teras mimitian demo
-Tunggu hitungan atau simpanan yang sedang berjalan selesai dulu, lalu mulai demo	Wait for the running calculation or save to finish, then start the demo	Espere a que termine el cálculo o guardado en curso y luego inicie la demo	Antosan heula itungan atanapi nyimpen nu keur jalan réngsé, teras mimitian demo
 Menyusun video demo	Building demo video	Generando vídeo de la demo	Nyusun vidéo demo
 Video demo tidak tersimpan	Demo video was not saved	El vídeo de la demo no se guardó	Vidéo demo teu kasimpen
 Stop (Esc)	Stop (Esc)	Detener (Esc)	Eureunkeun (Esc)
@@ -2432,3 +2431,6 @@ Penyebab	Cause	Causa	Sabab
 Dikeluarkan	Excluded	Excluidos	Dikaluarkeun
 Folder terakhir	Last folder	Última carpeta	Polder pamungkas
 Metode aktif	Active method	Método activo	Métode aktip
+Tunggu berkas, hitungan, atau simpanan yang sedang berjalan selesai dulu, lalu mulai demo	Wait for the running file, calculation or save to finish, then start the demo	Espere a que termine el archivo, cálculo o guardado en curso y luego inicie la demo	Antosan heula berkas, itungan, atanapi nyimpen nu keur jalan réngsé, teras mimitian demo
+Proyek Latihan_BM sudah terbuka	Project Latihan_BM is already open	El proyecto Latihan_BM ya está abierto	Proyék Latihan_BM parantos dibuka
+Ukuran jendela berubah selagi merekam: bagian dengan ukuran lain tidak ada di video	The window size changed while recording: parts with another size are not in the video	El tamaño de la ventana cambió durante la grabación: las partes con otro tamaño no están en el video	Ukuran jandéla robah nalika ngarekam: bagian nu ukuranana béda teu aya dina vidéo

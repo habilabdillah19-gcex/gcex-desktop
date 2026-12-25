@@ -111,6 +111,11 @@ pub struct Flitch {
     sudut: Sudut,
     nilai: Option<Nilai>,
 }
+impl Flitch {
+    pub fn untuk(&self, b: [f64; 2]) -> bool {
+        self.kunci.b == b
+    }
+}
 /// Tonase semua dig block.
 pub struct Rekap {
     kunci: ((u64, u64), u64, [f64; 2]),
@@ -490,7 +495,7 @@ impl App {
         if self.lp.menunggu_batas() {
             return;
         }
-        let perlu = self.flitch_aktif() || self.dig.digit.is_some() || self.dig.edit.is_some() || ["fl", "dig", "am", "reg"].contains(&self.pilih.split('.').next().unwrap_or(""));
+        let perlu = self.flitch_aktif() || self.dig.digit.is_some() || self.dig.edit.is_some() || self.node_terbuka(|n| ["fl", "dig", "am", "reg"].contains(&n.split('.').next().unwrap_or("")));
         let kf = KunciFlitch { model, b, komposit: self.dig.s.komposit, off };
         if perlu && !self.dig.jalan[0] && self.dig.flitch.as_ref().is_none_or(|f| f.kunci != kf) {
             self.dig.jalan[0] = true;

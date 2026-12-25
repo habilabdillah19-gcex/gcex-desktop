@@ -79,6 +79,8 @@ impl App {
     }
     /// Baca kepala .mdl, atau seluruh CSV, lalu buka jendela pilihan import.
     pub fn buka_impor(&mut self, f: PathBuf, folder: Option<PathBuf>) {
+        // demo memakai salinan project: hasil import harus masuk ke project yang sebenarnya
+        self.demo_henti();
         let nama = f.file_name().unwrap_or_default().to_string_lossy().into_owned();
         self.latar(format!("Membaca {nama}…"), move || {
             let r = (|| {

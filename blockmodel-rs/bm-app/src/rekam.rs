@@ -5,7 +5,7 @@ use std::fs::File;
 use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::{SyncSender, sync_channel};
 use std::time::{Duration, Instant};
 
 pub const FPS: u32 = 5;
@@ -98,18 +98,20 @@ fn jpeg(g: &ColorImage, [l, t]: [u32; 2]) -> Result<Vec<u8>, String> {
 /// Rekaman berjalan. Penyandian dan penulisan berkas di thread sendiri.
 pub struct Rekam {
     pub berkas: PathBuf,
-    kirim: Option<Sender<(Duration, Arc<ColorImage>)>>,
-    kerja: Option<std::thread::JoinHandle<Result<usize, String>>>,
+    kirim: Option<SyncSender<(Duration, Arc<ColorImage>)>>,
+    kerja: Option<std::thread::JoinHandle<Result<(usize, bool), String>>>,
     pub mulai: Instant,
     pub minta: Option<Instant>,
 }
 impl Rekam {
     pub fn mulai(berkas: PathBuf) -> Rekam {
-        let (tx, rx) = channel::<(Duration, Arc<ColorImage>)>();
+        // gambar mentah 4K = 33 MB: antreannya dibatasi
+        let (tx, rx) = sync_channel::<(Duration, Arc<ColorImage>)>(3);
         let f = berkas.clone();
         let kerja = std::thread::spawn(move || {
             let galat = |e: std::io::Error| bm_core::folder::galat_io(&e);
             let mut a: Option<Avi> = None;
+            let mut beda = false;
             for (t, g) in rx {
                 let ukuran = g.resolution().map(|v| v as u32 & !1);
                 if a.is_none() {
@@ -118,6 +120,7 @@ impl Rekam {
                 let a = a.as_mut().unwrap();
                 // ukuran jendela berubah di tengah rekaman: bingkai itu dilewati
                 if ukuran != a.ukuran {
+                    beda = true;
                     continue;
                 }
                 let ke = (t.as_secs_f64() * FPS as f64) as usize;
@@ -133,18 +136,18 @@ impl Rekam {
             let a = a.ok_or("Tidak ada gambar yang terekam.")?;
             let n = a.daftar.len();
             a.tutup().map_err(galat)?;
-            Ok(n)
+            Ok((n, beda))
         });
         Rekam { berkas, kirim: Some(tx), kerja: Some(kerja), mulai: Instant::now(), minta: None }
     }
-    pub fn pengirim(&self) -> Sender<(Duration, Arc<ColorImage>)> {
+    pub fn pengirim(&self) -> SyncSender<(Duration, Arc<ColorImage>)> {
         self.kirim.clone().unwrap()
     }
-    /// Tutup berkas; dijalankan di thread latar karena menunggu penyandian selesai.
-    pub fn selesai(mut self) -> Result<(PathBuf, usize), String> {
+    /// (berkas, jumlah bingkai, ada bingkai yang dilewati karena ukuran jendela berubah). Tutup berkas; dijalankan di thread latar karena menunggu penyandian selesai.
+    pub fn selesai(mut self) -> Result<(PathBuf, usize, bool), String> {
         self.kirim = None;
         let r = self.kerja.take().unwrap().join().map_err(|_| "Rekaman terhenti karena galat.".to_string())?;
-        r.map(|n| (self.berkas, n))
+        r.map(|(n, beda)| (self.berkas, n, beda))
     }
 }
 
@@ -161,7 +164,9 @@ mod uji {
         for (ms, c) in [(0, Color32::RED), (210, Color32::GREEN), (1010, Color32::BLUE)] {
             r.pengirim().send((Duration::from_millis(ms), g(c))).unwrap();
         }
-        let (p, n) = r.selesai().unwrap();
+        r.pengirim().send((Duration::from_millis(1400), Arc::new(ColorImage::filled([80, 48], Color32::RED)))).unwrap();
+        let (p, n, beda) = r.selesai().unwrap();
+        assert!(beda, "ukuran lain dilewati dan dilaporkan");
         let b = std::fs::read(&p).unwrap();
         assert_eq!(n, 6, "1 detik lebih = 6 bingkai, 3 di antaranya kosong");
         let u = |i: usize| u32::from_le_bytes(b[i..i + 4].try_into().unwrap()) as usize;

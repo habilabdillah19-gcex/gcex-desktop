@@ -319,7 +319,7 @@ impl App {
                 self.terapkan_flitch();
             }
         });
-        if let Some(p) = self.dig.flitch.as_ref().map(|f| f.periksa.clone()) {
+        if let Some(p) = self.dig.flitch.as_ref().filter(|f| f.untuk(b)).map(|f| f.periksa.clone()) {
             if p.kena > 0 {
                 let c = if p.lolos == p.kena { String::new() } else { format!(", {} lolos filter ({} tersaring cut-off, {} tersaring kategori)", js::ribuan(p.lolos), js::ribuan(p.cutoff), js::ribuan(p.kategori)) };
                 catatan(ui, format!("{} blok menyentuh flitch ini{c}.", js::ribuan(p.kena)));

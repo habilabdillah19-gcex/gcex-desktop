@@ -74,11 +74,12 @@ if __name__ == '__main__':
     asing = [x for x in d if re.search(r'vcruntime|msvcp|ucrtbase\.dll|libgcc|libstdc|libwinpthread', x)]
     if asing:
         sys.exit('DITOLAK: exe membutuhkan ' + ', '.join(asing))
+    # daftar lisensi dulu: bila gagal, tidak ada folder yang bisa ikut terbit tanpanya
+    t, n, k = lisensi()
     (ke / 'Legal').mkdir(parents=True, exist_ok=True)
     shutil.copyfile(exe, ke / 'GCEx-BlockModel.exe')
     tulis(ke / 'BACA_SAYA.txt', (RS / 'BACA_SAYA_PORTABEL.txt').read_text(encoding='utf-8'))
     for f in ('legal-gcex/SYARAT_PENGGUNAAN.txt', 'legal-gcex/PENAFIAN_MEREK.txt', 'legal/LISENSI_FONT_OFL.txt', 'legal/LISENSI_MANIFOLD_APACHE2.txt'):
         shutil.copyfile(REPO / f, ke / 'Legal' / pathlib.Path(f).name)
-    t, n, k = lisensi()
     tulis(ke / 'Legal' / 'LISENSI_PIHAK_KETIGA.txt', t)
     print('%s: exe %.1f MB, %d crate, %d teks lisensi' % (ke, exe.stat().st_size / 1e6, n, k))

@@ -302,7 +302,7 @@ def main():
     # ---- 5b Block Model native portabel (Rust; langkah CI "Block Model native" menyiapkan dist-bmrs/<nama zip>/)
     bmrs_zip = None
     bmrs = sorted((ROOT / "dist-bmrs").glob("GC-Ex-Block-Model-Native-Portabel-*"))
-    if bmrs and (bmrs[-1] / "GCEx-BlockModel.exe").exists():
+    if bmrs and all((bmrs[-1] / f).exists() for f in ("GCEx-BlockModel.exe", "Legal/LISENSI_PIHAK_KETIGA.txt")):
         bmrs_zip = outd / f"{bmrs[-1].name}.zip"
         zip_dir(bmrs_zip, [(bmrs[-1], bmrs[-1].name)])
 

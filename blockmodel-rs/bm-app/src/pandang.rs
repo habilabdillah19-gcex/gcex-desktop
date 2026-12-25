@@ -353,7 +353,7 @@ impl App {
 
     fn pintasan_pandang(&mut self, ctx: &egui::Context) {
         use egui::{Key, Modifiers};
-        if self.dialog.is_some() || self.impor.is_some() || self.sibuk.is_some() || self.tunda.is_some() || ctx.egui_wants_keyboard_input() {
+        if self.dialog.is_some() || self.impor.is_some() || self.sibuk.is_some() || self.tunda.is_some() || self.mengetik(ctx) {
             return;
         }
         let tekan = |k| ctx.input_mut(|i| i.consume_key(Modifiers::NONE, k));

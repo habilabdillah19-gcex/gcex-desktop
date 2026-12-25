@@ -285,7 +285,7 @@ impl App {
             let di = ctx.input(|i| i.pointer.interact_pos()).is_some_and(|p| self.rapi.kotak_pohon.contains(p));
             self.rapi.fokus = di;
         }
-        if !self.rapi.fokus || self.dialog.is_some() || self.demo.is_some() || ctx.egui_wants_keyboard_input() {
+        if !self.rapi.fokus || self.dialog.is_some() || self.demo.is_some() || self.mengetik(ctx) {
             return None;
         }
         let tekan = |m, k| ctx.input_mut(|i| i.consume_key(m, k));
@@ -398,6 +398,14 @@ impl App {
                 self.tutup_pop(&k);
             }
         }
+    }
+    /// Node yang panelnya sedang terlihat: di Properti atau di jendela pop-up.
+    pub fn node_terbuka(&self, f: impl Fn(&str) -> bool) -> bool {
+        f(&self.pilih) || self.rapi.buka.iter().any(|b| f(&b.1))
+    }
+    /// Kotak isian memegang papan tik, termasuk pada Enter / Escape yang baru saja melepasnya.
+    pub fn mengetik(&self, ctx: &egui::Context) -> bool {
+        self.ketik || ctx.egui_wants_keyboard_input()
     }
     /// "Langkah i / n" dan pindah ke langkah sebelumnya / berikutnya.
     fn ui_langkah(&mut self, ui: &mut egui::Ui) {
