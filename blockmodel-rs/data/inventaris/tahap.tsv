@@ -173,21 +173,21 @@ perintah	viewSection	Kamera tegak lurus bidang sayatan	2	selesai
 perintah	stepPos	▼ Mundur	2	selesai
 perintah	lyrToggle	Layer: tampil / sembunyikan semua elemen #D & Sayatan #D	3	selesai
 perintah	savePNG	Simpan gambar PNG	2	selesai
-perintah	gsToggle	[tombolnya disembunyikan di HTML 0.24.125] Geostatistik	luar	belum
+perintah	gsToggle	[tombolnya disembunyikan di HTML 0.24.127] Geostatistik	luar	belum
 perintah	uiTab	Data	9	selesai
 perintah	uiSide	Sembunyikan / tampilkan panel	9	selesai
-perintah	autoQ	[tombolnya disembunyikan di HTML 0.24.125] Auto kuartil	luar	belum
-perintah	trajMode	[tombolnya disembunyikan di HTML 0.24.125] Grade	luar	belum
-perintah	geoReset	[tombolnya disembunyikan di HTML 0.24.125] Reset warna	luar	belum
+perintah	autoQ	[tombolnya disembunyikan di HTML 0.24.127] Auto kuartil	luar	belum
+perintah	trajMode	[tombolnya disembunyikan di HTML 0.24.127] Grade	luar	belum
+perintah	geoReset	[tombolnya disembunyikan di HTML 0.24.127] Reset warna	luar	belum
 perintah	drawOpen	Gambar garis sayatan	2	selesai
 perintah	lineFlip	Tukar P# dan P# (arah dip berbalik)	2	selesai
 perintah	setDip	#°	2	selesai
-perintah	plTool	[tombolnya disembunyikan di HTML 0.24.125] Titik	luar	belum
-perintah	plImport	[tombolnya disembunyikan di HTML 0.24.125] Impor CSV	luar	belum
-perintah	plApplyAll	[tombolnya disembunyikan di HTML 0.24.125] Terapkan Azimuth, Dip, Depth dan elevasi di atas ke semua titik	luar	belum
-perintah	plRenum	[tombolnya disembunyikan di HTML 0.24.125] Nomori ulang	luar	belum
-perintah	plClear	[tombolnya disembunyikan di HTML 0.24.125] Hapus semua	luar	belum
-perintah	plExport	[tombolnya disembunyikan di HTML 0.24.125] ⇩ Export CSV plan bor	luar	belum
+perintah	plTool	[tombolnya disembunyikan di HTML 0.24.127] Titik	luar	belum
+perintah	plImport	[tombolnya disembunyikan di HTML 0.24.127] Impor CSV	luar	belum
+perintah	plApplyAll	[tombolnya disembunyikan di HTML 0.24.127] Terapkan Azimuth, Dip, Depth dan elevasi di atas ke semua titik	luar	belum
+perintah	plRenum	[tombolnya disembunyikan di HTML 0.24.127] Nomori ulang	luar	belum
+perintah	plClear	[tombolnya disembunyikan di HTML 0.24.127] Hapus semua	luar	belum
+perintah	plExport	[tombolnya disembunyikan di HTML 0.24.127] ⇩ Export CSV plan bor	luar	belum
 perintah	dgStart	✎ Mulai	4	selesai
 perintah	dgFinish	Selesai sebagai string terbuka (Enter)	4	selesai
 perintah	dgUndo	Backspace	4	selesai
@@ -250,19 +250,19 @@ perintah	drawFit	Fit	2	selesai
 perintah	drawClose	Batal	2	selesai
 perintah	uiStats	Ringkasan ▾	9	selesai
 perintah	TP.legSet	Kecilkan	7	selesai
-perintah	gsRun	[tombolnya disembunyikan di HTML 0.24.125] ↻ Hitung	luar	belum
-perintah	gsTab	[tombolnya disembunyikan di HTML 0.24.125] Statistik	luar	belum
-perintah	gsCsvComp	[tombolnya disembunyikan di HTML 0.24.125] Unduh komposit (CSV)	luar	belum
-perintah	gsCsvVar	[tombolnya disembunyikan di HTML 0.24.125] Unduh variogram (CSV)	luar	belum
-perintah	gsFitAuto	[tombolnya disembunyikan di HTML 0.24.125] Auto-fit ulang	luar	belum
-perintah	gsCopy	[tombolnya disembunyikan di HTML 0.24.125] Salin teks	luar	belum
-perintah	gsTxt	[tombolnya disembunyikan di HTML 0.24.125] Unduh .txt	luar	belum
-perintah	gsSave	[tombolnya disembunyikan di HTML 0.24.125] + Simpan ke Perbandingan	luar	belum
-perintah	okRun	[tombolnya disembunyikan di HTML 0.24.125] Jalankan estimasi OK	luar	belum
-perintah	bmCsv	[tombolnya disembunyikan di HTML 0.24.125] Unduh block model (CSV)	luar	belum
-perintah	knaRun	[tombolnya disembunyikan di HTML 0.24.125] Jalankan KNA	luar	belum
-perintah	gsCsvCmp	[tombolnya disembunyikan di HTML 0.24.125] Unduh CSV	luar	belum
-perintah	gsDraw	[tombolnya disembunyikan di HTML 0.24.125] Kosongkan	luar	belum
+perintah	gsRun	[tombolnya disembunyikan di HTML 0.24.127] ↻ Hitung	luar	belum
+perintah	gsTab	[tombolnya disembunyikan di HTML 0.24.127] Statistik	luar	belum
+perintah	gsCsvComp	[tombolnya disembunyikan di HTML 0.24.127] Unduh komposit (CSV)	luar	belum
+perintah	gsCsvVar	[tombolnya disembunyikan di HTML 0.24.127] Unduh variogram (CSV)	luar	belum
+perintah	gsFitAuto	[tombolnya disembunyikan di HTML 0.24.127] Auto-fit ulang	luar	belum
+perintah	gsCopy	[tombolnya disembunyikan di HTML 0.24.127] Salin teks	luar	belum
+perintah	gsTxt	[tombolnya disembunyikan di HTML 0.24.127] Unduh .txt	luar	belum
+perintah	gsSave	[tombolnya disembunyikan di HTML 0.24.127] + Simpan ke Perbandingan	luar	belum
+perintah	okRun	[tombolnya disembunyikan di HTML 0.24.127] Jalankan estimasi OK	luar	belum
+perintah	bmCsv	[tombolnya disembunyikan di HTML 0.24.127] Unduh block model (CSV)	luar	belum
+perintah	knaRun	[tombolnya disembunyikan di HTML 0.24.127] Jalankan KNA	luar	belum
+perintah	gsCsvCmp	[tombolnya disembunyikan di HTML 0.24.127] Unduh CSV	luar	belum
+perintah	gsDraw	[tombolnya disembunyikan di HTML 0.24.127] Kosongkan	luar	belum
 perintah	FP.pick	📁 Buka / pilih folder proyek	1	selesai
 perintah	SA.slotClear	[impor database bor, di luar cakupan] Hapus	luar	belum
 perintah	SA.spRender	Hapus	3	selesai
@@ -458,21 +458,21 @@ pintasan	ukur.js : baris lain	lihat penangan keydown di ukur.js	2	selesai
 perintah	orthoChanged	fungsi di gcex_base.html	2	selesai
 perintah	updatePlot	fungsi di gcex_base.html	2	selesai
 perintah	benchChanged	fungsi di gcex_base.html	luar	belum
-perintah	geoChanged	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
+perintah	geoChanged	[tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html	luar	belum
 perintah	domAttrChanged	fungsi di gcex_base.html	luar	belum
 perintah	modeChanged	fungsi di gcex_base.html	2	selesai
 perintah	ptChanged	fungsi di gcex_base.html	2	selesai
 perintah	dipChanged	fungsi di gcex_base.html	2	selesai
 perintah	dDraft	fungsi di gcex_base.html	4	selesai
-perintah	plSave	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
-perintah	plDef	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
-perintah	plRead	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
-perintah	plRefresh	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
+perintah	plSave	[tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html	luar	belum
+perintah	plDef	[tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html	luar	belum
+perintah	plRead	[tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html	luar	belum
+perintah	plRefresh	[tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html	luar	belum
 perintah	dUpdate	fungsi di gcex_base.html	2	selesai
 perintah	lightChanged	fungsi di gcex_base.html	2	selesai
 perintah	perfApply	fungsi di gcex_base.html	2	selesai
 perintah	drawRender	fungsi di gcex_base.html	2	selesai
-perintah	gsEdit	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
+perintah	gsEdit	[tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html	luar	belum
 perintah	SA.openProjFile	fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model	3	selesai
 perintah	SA.slotFile	[impor database bor, di luar cakupan] fungsi di gcex_base.html § database: deteksi peran tabel	luar	belum
 kendali	SA.slotFile(collar)	[impor database bor, di luar cakupan] isian di gcex_base.html § database: deteksi peran tabel	luar	belum
@@ -487,13 +487,13 @@ kendali	SA.addSp(topo)	isian di gcex_base.html § data spasial	3	selesai
 kendali	SA.addSp(pit)	isian di gcex_base.html § data spasial	3	selesai
 kendali	SA.addSp(ortho)	isian di gcex_base.html § data spasial	3	selesai
 perintah	SA.addPlotly	[pustaka grafik peramban, diganti egui/wgpu] fungsi di gcex_base.html § Plotly	luar	belum
-perintah	SA.saveStandalone	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html § Plotly	luar	belum
-perintah	geoSet	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
-perintah	domSet	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
-perintah	domAll	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
-perintah	knaApply	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
-perintah	plEdit	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
-perintah	plDel	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
+perintah	SA.saveStandalone	[tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html § Plotly	luar	belum
+perintah	geoSet	[tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html	luar	belum
+perintah	domSet	[tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html	luar	belum
+perintah	domAll	[tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html	luar	belum
+perintah	knaApply	[tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html	luar	belum
+perintah	plEdit	[tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html	luar	belum
+perintah	plDel	[tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html	luar	belum
 perintah	dgVis	fungsi di gcex_base.html	6	selesai
 perintah	dmClick	fungsi di gcex_base.html	9	selesai
 perintah	dmSpd	fungsi di gcex_base.html	9	selesai
@@ -592,7 +592,7 @@ perintah	SA.mapChanged	[impor database bor, di luar cakupan] fungsi di gcex_base
 perintah	SA.tog	[impor database bor, di luar cakupan] fungsi di gcex_base.html § database: deteksi peran tabel	luar	belum
 perintah	SA.openProj	fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model	3	selesai
 perintah	SA.delProj	fungsi di gcex_base.html § Data Spasial langsung dari menu ⋯ Project Tree (Block Model	3	selesai
-perintah	plNameEx	[tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html	luar	belum
+perintah	plNameEx	[tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html	luar	belum
 perintah	FP.restore	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	selesai
 perintah	FP.askUser	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	selesai
 perintah	FP.menu	fungsi di gcex_base.html § FOLDER PROYEK (penyimpanan tim, File System Access API)	1	selesai
@@ -797,11 +797,11 @@ bagian	Surpac block model .mdl	Surpac block model .mdl (Version 4.0, biner big-e
 bagian	permukaan grid dari string	permukaan grid dari string (topografi / desain pit)	3	selesai
 bagian	panel pilihan import .mdl	panel pilihan import .mdl (dipakai popup awal & dialog Block Model)	2	selesai
 bagian	FOLDER PROYEK	FOLDER PROYEK (penyimpanan tim, File System Access API)	1	selesai
-ekspor	gcex_base.html : bmCsv	[tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari bmCsv	luar	belum
-ekspor	gcex_base.html : gsTxt	[tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsTxt	luar	belum
-ekspor	gcex_base.html : gsCsvComp	[tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsCsvComp	luar	belum
-ekspor	gcex_base.html : gsCsvVar	[tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsCsvVar	luar	belum
-ekspor	gcex_base.html : gsCsvCmp	[tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsCsvCmp	luar	belum
+ekspor	gcex_base.html : bmCsv	[tombolnya disembunyikan di HTML 0.24.127] jendela simpan dari bmCsv	luar	belum
+ekspor	gcex_base.html : gsTxt	[tombolnya disembunyikan di HTML 0.24.127] jendela simpan dari gsTxt	luar	belum
+ekspor	gcex_base.html : gsCsvComp	[tombolnya disembunyikan di HTML 0.24.127] jendela simpan dari gsCsvComp	luar	belum
+ekspor	gcex_base.html : gsCsvVar	[tombolnya disembunyikan di HTML 0.24.127] jendela simpan dari gsCsvVar	luar	belum
+ekspor	gcex_base.html : gsCsvCmp	[tombolnya disembunyikan di HTML 0.24.127] jendela simpan dari gsCsvCmp	luar	belum
 ekspor	gcex_base.html : dgExport	jendela simpan dari dgExport	5	selesai
 ekspor	gcex_base.html : lyPdfGo	jendela simpan dari lyPdfGo	5	selesai
 ekspor	gcex_base.html : lyCsv	jendela simpan dari lyCsv	5	selesai

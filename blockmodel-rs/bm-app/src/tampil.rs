@@ -552,7 +552,12 @@ impl App {
                     let _ = std::fs::remove_file(&f2);
                 }
                 let mut m = r?;
+                // pilihan tercatat, dengan ukuran blok yang mungkin baru dikoreksi
+                let cfg = std::mem::take(&mut m.src["cfg"]);
                 m.src = src;
+                if cfg.is_object() {
+                    m.src["cfg"] = cfg;
+                }
                 let j = m.ke_json();
                 Ok((m, j))
             },
@@ -560,7 +565,9 @@ impl App {
                 Ok((m, j, z)) => {
                     // blok ikut tersimpan di komputer ini dan di .prj; folder proyek tetap hanya mencatat file sumbernya
                     if let Some(p) = a.proyek.as_mut() {
-                        Arc::make_mut(&mut p.work)["bx"] = j;
+                        let w = Arc::make_mut(&mut p.work);
+                        w["bx"] = j;
+                        w["src"] = m.src.clone();
                     }
                     terpasang(a, m, z);
                 }

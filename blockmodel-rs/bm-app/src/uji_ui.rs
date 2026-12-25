@@ -874,9 +874,9 @@ fn png_bisa_dibaca_lagi() {
 }
 
 // ---------- temuan pemeriksa tahap 2 ----------
-/// 100 × 100 × 20 blok 10 m tanpa kolom ukuran: cuplikan HTML melihat jarak X 40 m, jadi volumenya 4 kali.
+/// 100 × 100 × 20 blok 10 m tanpa kolom ukuran: HTML sebelum 0.24.126 melihat jarak X 40 m dari cuplikannya, jadi volumenya 4 kali.
 #[test]
-fn ukuran_blok_yang_meragukan_harus_dipilih() {
+fn ukuran_blok_dari_semua_baris_dan_project_lama_dikoreksi() {
     use std::fmt::Write;
     let m = Meja::baru("bmukuran");
     let mut a = m.app("Budi");
@@ -889,16 +889,35 @@ fn ukuran_blok_yang_meragukan_harus_dipilih() {
     a.buka_berkas(p);
     m.selesai(&mut a);
     a.jalankan_impor();
-    assert!(a.impor.as_ref().unwrap().pesan.starts_with("Pilih ukuran blok"));
-    let IsiImpor::Csv { a: atur, uk, .. } = &mut a.impor.as_mut().unwrap().isi else { panic!() };
-    assert_eq!(uk[&0], (40.0, 10.0));
-    atur.ukuran = [Some(10.0); 3];
-    a.jalankan_impor();
     m.selesai(&mut a);
-    assert_eq!(a.v.hasil.as_ref().unwrap().stat.total.vol, 200_000.0 * 1000.0);
-    // pilihan itu tercatat untuk pembacaan ulang dari file sumber
-    let cfg = &a.proyek.as_ref().unwrap().work["src"]["cfg"];
-    assert_eq!(bm_core::bmcsv::Atur::dari_json(cfg).ukuran, [Some(10.0); 3]);
+    assert!(a.impor.is_none(), "{}", a.impor.as_ref().unwrap().pesan);
+    let vol = |a: &App| a.v.hasil.as_ref().unwrap_or_else(|| panic!("{}", a.v.alasan)).stat.total.vol;
+    assert_eq!(vol(&a), 200_000.0 * 1000.0);
+    a.catat_tampilan();
+    // project tanpa blok tersimpan, dibaca ulang dari CSV; `isian` = ukuran yang diketik pengguna
+    let buka = |a: &mut App, nama: &str, isian: Option<serde_json::Value>| {
+        let w = std::sync::Arc::make_mut(&mut a.proyek.as_mut().unwrap().work);
+        w.as_object_mut().unwrap().shift_remove("bx");
+        w["src"]["cfg"]["sxv"] = serde_json::json!(40);
+        if let Some(i) = isian {
+            w["src"]["cfg"]["isian"] = i;
+        }
+        let f = m.d.join(nama);
+        a.simpan_prj(f.clone(), Some(("kisi.csv".into(), a.sumber.clone())));
+        m.selesai(a);
+        let mut b = m.app(nama);
+        b.buka_berkas(f);
+        m.selesai(&mut b);
+        b
+    };
+    let b = buka(&mut a, "lama.prj", None);
+    assert_eq!(vol(&b), 200_000.0 * 1000.0);
+    let awas = b.v.blok.as_ref().unwrap().m.awas.clone().unwrap();
+    assert!(awas.starts_with("Ukuran blok dikoreksi dari X 40 m menjadi X 10 m: "), "{awas}");
+    let w = &b.proyek.as_ref().unwrap().work;
+    assert_eq!((&w["src"]["cfg"]["sxv"], &w["src"]["name"]), (&serde_json::json!(10), &serde_json::json!("kisi.csv")), "tercatat benar, jadi tidak diperingatkan lagi");
+    let c = buka(&mut a, "isian.prj", Some(serde_json::json!([true, false, false])));
+    assert_eq!((vol(&c), c.v.blok.as_ref().unwrap().m.awas.clone()), (200_000.0 * 4000.0, None), "ukuran isian pengguna dipakai apa adanya");
 }
 
 #[test]

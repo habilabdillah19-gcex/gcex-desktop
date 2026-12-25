@@ -1,6 +1,6 @@
 # Peta migrasi GC-Ex Block Model HTML → native (Rust)
 
-- **Acuan:** `app/index.html` 0.24.125. **Desain:** `docs/superpowers/specs/2026-12-24-blockmodel-native-design.md`.
+- **Acuan:** `app/index.html` 0.24.127 (tahap 0–9 dikerjakan terhadap 0.24.125; semua kunci jawaban direkam ulang di tahap 10). **Desain:** `docs/superpowers/specs/2026-12-24-blockmodel-native-design.md`.
 - **Aturan pemilik (24 Des 2026, pilihan B):** tidak ada berkas native Block Model di Release dan tidak ada merge ke `main`
   sampai semua tahap selesai. Branch kerja boleh di-push di setiap akhir tahap.
 - **Ukuran selesai:** `INVENTARIS.md` (dibuat `alat/inventaris.py`), bukan tabel di bawah.
@@ -21,7 +21,7 @@
 | 7 | Reporting BM, ringkasan per RL, pit & progres, Topo × Pit | **selesai** |
 | 8 | Solid vein aktual | **selesai** |
 | 9 | Kerapian UI, bahasa, demo, panduan | **selesai** |
-| 10 | Kejar selisih HTML, uji Windows, CI, rilis | belum |
+| 10 | Kejar selisih HTML, uji Windows, CI, rilis | selisih HTML 0.24.127, lisensi, paket, dan langkah CI **selesai**; percobaan pemilik, merge, dan Release menunggu |
 
 ## Di luar cakupan
 Panel lama yang tombolnya disembunyikan (`hidden`) di HTML 0.24.125 sehingga pengguna tidak bisa membukanya: Geostatistik
@@ -157,6 +157,7 @@ atas dan bawah yang tidak bisa dipasangkan rapi dapat menghasilkan solid **tidak
 | Kamus bahasa | 953 baris | baris yang sama + teks khusus native; teks yang memuat nama atau isian yang belum ada di kamus tetap Indonesia |
 | Kotak yang ditutup | diingat | diingat, kecuali bilah sayatan yang selalu kembali saat aplikasi dibuka |
 | Panel pop-up | potongan panel dipindah ke jendela | panel node yang sama di jendela mengambang; daftar yang dibuka diingat |
+| Ukuran blok CSV tanpa kolom ukuran | selalu dihitung dari jarak antar blok (0.24.126: semua baris) | sama, dan bisa diketik sendiri; ukuran yang diketik tetap dipakai saat file dibaca ulang |
 | Tombol yang belum bisa dipakai | sebagian tanpa keterangan | menyebutkan alasannya saat ditunjuk |
 | Kartu "Kinerja" | GPU dan 40 aksi terakhir | GPU, waktu gambar, dan hitungan terakhir; tetap ada tombol salin |
 | .mdl besar | backend Python + cache disk | dibaca langsung berpotongan; bisa dibatalkan; tidak ada cache |
@@ -211,3 +212,4 @@ python ../tools/uji/uji_regresi_bm_native.py                      # semua uji (p
 | 24 Des 2026 | 0.2.0 | 18,2 MB | hanya bawaan Windows | Linux Xvfb; **belum** di Windows |
 | 24 Des 2026 | 0.3.0 | 19,6 MB | hanya bawaan Windows | Linux Xvfb; **belum** di Windows |
 | 24 Des 2026 | 0.6.0 | 23,4 MB | hanya bawaan Windows | Linux Xvfb; **belum** di Windows |
+| 25 Des 2026 | 0.11.0 | 30,6 MB | hanya bawaan Windows (`alat/kemas.py` menolak yang lain) | Linux Xvfb; Windows: `blockmodel-rs.yml` |

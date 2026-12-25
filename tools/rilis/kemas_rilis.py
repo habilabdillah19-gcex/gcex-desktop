@@ -10,6 +10,7 @@ Isi folder keluaran (semua diunggah ke Release v<versi>):
   GC-Ex-<v>_3_Lisensi-dan-Tentang.zip  TENTANG.txt, Tentang_GCEx_BlockModel.pdf, Tentang_GCEx_Drillhole.pdf, syarat penggunaan, lisensi pihak ketiga, penafian merek,
                                      alat pembuat lisensi untuk admin (TANPA kunci privat)
   GC-Ex-<v>_CATATAN_RILIS.md         isi rilis, daftar perubahan (commit) sejak rilis sebelumnya, SHA-256 tiap file
+  GC-Ex-Block-Model-Native-Portabel-<v>.zip GC-Ex Block Model native (Rust) tanpa instalasi, bila CI berhasil membangunnya
   Pit-Studio-Native-Portabel-<v>.zip PROTOTIPE Pit Studio native (Rust) tanpa instalasi, bila CI berhasil membangunnya
                                      (dist-psrs/, versi = pitstudio-rs/ps-app/Cargo.toml)
   SHA256SUMS.txt                     sidik jari semua file rilis
@@ -298,6 +299,13 @@ def main():
         psrs_zip = outd / f"{psrs[-1].name}.zip"
         zip_dir(psrs_zip, [(psrs[-1], psrs[-1].name)])
 
+    # ---- 5b Block Model native portabel (Rust; langkah CI "Block Model native" menyiapkan dist-bmrs/<nama zip>/)
+    bmrs_zip = None
+    bmrs = sorted((ROOT / "dist-bmrs").glob("GC-Ex-Block-Model-Native-Portabel-*"))
+    if bmrs and (bmrs[-1] / "GCEx-BlockModel.exe").exists():
+        bmrs_zip = outd / f"{bmrs[-1].name}.zip"
+        zip_dir(bmrs_zip, [(bmrs[-1], bmrs[-1].name)])
+
     # ---- 5 Pit Shell Optimization NATIVE (PROTOTIPE Rust): zip portabel + installer NSIS per-pengguna, hanya bila CI berhasil
     # membangun & mengujinya (langkah CI "Pit Shell Optimization native" menyiapkan dist-psonat/). Versi = pso-rs/pso-app/Cargo.toml.
     pson_zip = pson_inst = None
@@ -349,6 +357,9 @@ def main():
     if psrs_zip is not None:
         desc[psrs_zip.name] = ("Pit Studio NATIVE portabel (PROTOTIPE " + psrs_zip.stem.rsplit("-", 1)[-1] + ") - TANPA instalasi: "
                                "ekstrak lalu jalankan PitStudio.exe. Hasil hitungan diuji identik dengan Pit Studio HTML")
+    if bmrs_zip is not None:
+        desc[bmrs_zip.name] = ("GC-Ex Block Model NATIVE portabel (" + bmrs_zip.stem.rsplit("-", 1)[-1] + ") - TANPA instalasi: "
+                               "ekstrak lalu jalankan GCEx-BlockModel.exe. Hasil hitungan diuji terhadap versi HTML")
     if pson_zip is not None:
         desc[pson_zip.name] = ("Pit Shell Optimization NATIVE portabel (PROTOTIPE " + pson_zip.stem.rsplit("-", 1)[-1] + ") - TANPA instalasi: "
                                "ekstrak lalu jalankan pso.exe. Mesin, NPV dan berkas .owproj diuji identik dengan versi HTML/Electron")

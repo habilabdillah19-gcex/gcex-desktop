@@ -1144,7 +1144,6 @@ Isi nama proyek dulu	Enter a project name first	Introduzca primero un nombre de 
 Pilih minimal satu atribut	Select at least one attribute	Elija al menos un atributo	Pilih sahenteuna hiji atribut
 RL bawah harus lebih kecil dari RL atas	The bottom RL must be lower than the top RL	El RL inferior debe ser menor que el superior	RL handap kedah langkung alit ti RL luhur
 Pilih kolom X, Y, dan Z	Choose the X, Y and Z columns	Elija las columnas X, Y y Z	Pilih kolom X, Y, sareng Z
-Pilih ukuran blok yang benar dulu: volume dan tonase bergantung padanya	Choose the correct block size first: volume and tonnage depend on it	Elija primero el tamaño de bloque correcto: volumen y tonelaje dependen de él	Pilih heula ukuran blok nu leres: volume sareng tonase gumantung kana éta
 Bearing	Bearing	Rumbo	Bearing
 Isi bearing dulu	Enter the bearing first	Introduzca primero el rumbo	Eusian heula bearing
 Titik putar E	Pivot point E	Punto de giro E	Titik puter E
@@ -1174,8 +1173,6 @@ Ukuran Z	Z size	Tamaño Z	Ukuran Z
 (pilih kolom)	(choose column)	(elegir columna)	(pilih kolom)
 dari jarak antar blok	from block spacing	de la separación entre bloques	tina jarak antar blok
 Ukuran blok (dari jarak antar blok)	Block size (from block spacing)	Tamaño de bloque (según separación entre bloques)	Ukuran blok (tina jarak antar blok)
-Ukuran blok perlu dipastikan	Block size needs confirming	Hay que confirmar el tamaño de bloque	Ukuran blok kedah dipastikeun
-Tebakan GC-Ex Block Model versi HTML berbeda dari jarak antar blok di semua baris; volume dan tonase bergantung padanya	The HTML GC-Ex Block Model guess differs from the block spacing on all rows; volume and tonnage depend on it	La estimación de GC-Ex Block Model HTML difiere de la separación entre bloques en todas las filas; volumen y tonelaje dependen de ella	Tebakan GC-Ex Block Model vérsi HTML béda ti jarak antar blok dina sadaya baris; volume sareng tonase gumantung kana éta
 Koordinat file =	File coordinates =	Coordenadas del archivo =	Koordinat file =
 titik pusat blok	block centroid	centro del bloque	titik puseur blok
 sudut minimum blok	block minimum corner	esquina mínima del bloque	juru minimum blok

@@ -39,18 +39,14 @@ pub struct Rot {
     pub py: String,
 }
 
-/// Ukuran blok yang ditebak dari jarak antar blok, per kolom koordinat: (cuplikan baris seperti HTML, semua baris).
-pub type Tebakan = HashMap<usize, (f64, f64)>;
+/// Ukuran blok dari jarak antar blok, per kolom koordinat.
+pub type Tebakan = HashMap<usize, f64>;
 fn tebak(t: &Tabel, a: &bmcsv::Atur, uk: &mut Tebakan) {
     for k in (0..3).filter(|k| a.kol[3 + k].is_none()) {
         if let Some(c) = a.kol[k] {
-            uk.entry(c).or_insert_with(|| (t.jarak(c), t.jarak_penuh(c)));
+            uk.entry(c).or_insert_with(|| t.jarak(c));
         }
     }
-}
-/// Sumbu yang kedua tebakannya berbeda dan belum dipilih pengguna.
-fn ragu(a: &bmcsv::Atur, uk: &Tebakan) -> bool {
-    (0..3).any(|k| a.kol[3 + k].is_none() && a.ukuran[k].is_none() && a.kol[k].and_then(|c| uk.get(&c)).is_some_and(|u| u.0 != u.1))
 }
 
 /// Isian angka: koma atau titik desimal; kosong = `None`.
@@ -163,9 +159,6 @@ impl App {
                     }
                     if a.atribut.is_empty() {
                         return Err("Pilih minimal satu atribut.".into());
-                    }
-                    if ragu(&a, uk) {
-                        return Err("Pilih ukuran blok yang benar dulu: volume dan tonase bergantung padanya.".into());
                     }
                     a.nama = if nama.is_empty() { "Block model".into() } else { nama.clone() };
                     if rot.on {
@@ -351,30 +344,17 @@ fn ui_csv(ui: &mut egui::Ui, t: &Tabel, a: &mut bmcsv::Atur, rot: &mut Rot, uk: 
     });
     if a.kol[..3].iter().all(|k| k.is_some()) && a.kol[3..].contains(&None) {
         tebak(t, a, uk);
-        let bimbang = ragu(a, uk);
-        let u: [(f64, f64); 3] = std::array::from_fn(|k| if a.kol[3 + k].is_some() { (0.0, 0.0) } else { uk[&a.kol[k].unwrap()] });
+        let u: [f64; 3] = std::array::from_fn(|k| if a.kol[3 + k].is_some() { 0.0 } else { uk[&a.kol[k].unwrap()] });
         ui.horizontal_wrapped(|ui| {
             ui.label(tr("Ukuran blok (dari jarak antar blok)"));
             for k in (0..3).filter(|k| a.kol[3 + k].is_none()) {
                 ui.label(["X", "Y", "Z"][k]);
-                let mut v = a.ukuran[k].unwrap_or(u[k].1);
+                let mut v = a.ukuran[k].unwrap_or(u[k]);
                 if crate::ui_blok::angka(ui, &mut v, 0.1, 0.001..=100000.0) {
                     a.ukuran[k] = Some(v);
                 }
             }
         });
-        if bimbang {
-            let tulis = |f: fn(&(f64, f64)) -> f64| (0..3).map(|k| if a.kol[3 + k].is_some() { "kolom".into() } else { js::angka(f(&u[k])) }).collect::<Vec<_>>().join(" × ");
-            let (penuh, cuplik) = (tulis(|x| x.1), tulis(|x| x.0));
-            ui.colored_label(tema::awas(), tr("⚠ Ukuran blok perlu dipastikan. Tebakan GC-Ex Block Model versi HTML berbeda dari jarak antar blok di semua baris; volume dan tonase bergantung padanya."));
-            for (t, semua) in [(format!("{penuh} m (dari semua baris)"), true), (format!("{cuplik} m (sama dengan versi HTML)"), false)] {
-                if ui.button(tr(t)).clicked() {
-                    for k in (0..3).filter(|k| a.kol[3 + k].is_none()) {
-                        a.ukuran[k] = Some(if semua { u[k].1 } else { u[k].0 });
-                    }
-                }
-            }
-        }
     }
     ui.horizontal(|ui| {
         ui.label(tr("Koordinat file ="));

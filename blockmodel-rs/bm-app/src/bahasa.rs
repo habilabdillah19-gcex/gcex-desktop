@@ -1,5 +1,5 @@
 //! Bahasa antarmuka: Indonesia (teks sumber), English (UK), English (US), Español, Basa Sunda.
-//! `kamus.tsv` = kamus HTML 0.24.125 ditambah teks khusus versi native; kolom ID, EN-UK, ES, SU (EN-US diturunkan dari EN-UK).
+//! `kamus.tsv` = kamus HTML 0.24.127 ditambah teks khusus versi native; kolom ID, EN-UK, ES, SU (EN-US diturunkan dari EN-UK).
 //! Teks yang tidak ada di kamus tampil dalam bahasa Indonesia, seperti di HTML.
 use std::cell::Cell;
 use std::collections::HashMap;

@@ -13,8 +13,8 @@ import contextlib, functools, gzip, http.server, io, json, math, os, pathlib, sh
 
 RS = pathlib.Path(__file__).resolve().parents[1]
 REPO = RS.parent
-ACUAN = '0.24.125'
-COMMIT = 'ec70b2f4250e8b5915100aacf9ef37e1c42f8175'
+ACUAN = '0.24.127'
+COMMIT = 'c5434bdf71d2639696dbe28e417bd670d4a9129a'
 BLOK_LATIHAN = 66147
 
 

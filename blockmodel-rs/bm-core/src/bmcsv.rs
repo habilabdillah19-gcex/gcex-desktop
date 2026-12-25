@@ -183,18 +183,9 @@ impl Tabel {
         Ok(r)
     }
 
-    /// `bxInfer`: jarak terkecil antar nilai koordinat, dari cuplikan baris seperti HTML. Pada kisi teratur mulai 100.000 baris
-    /// cuplikannya bisa seirama dengan urutan baris sehingga ukurannya kelipatan yang salah; bandingkan dengan `jarak_penuh`.
+    /// `bxInfer`: jarak terkecil antar nilai koordinat, dari semua baris.
     pub fn jarak(&self, kol: usize) -> f64 {
-        self.jarak_tiap(kol, (self.n / 50000).max(1))
-    }
-    /// Sama, tetapi dari semua baris.
-    pub fn jarak_penuh(&self, kol: usize) -> f64 {
-        self.jarak_tiap(kol, 1)
-    }
-    fn jarak_tiap(&self, kol: usize, tiap: usize) -> f64 {
         let mut v: Vec<f64> = (0..self.n)
-            .step_by(tiap)
             .map(|i| js::parse_float(&self.sel(i, kol).replacen(',', ".", 1)))
             .filter(|x| x.is_finite())
             .map(|x| (x * 1000.0 + 0.5).floor() / 1000.0)
@@ -218,6 +209,7 @@ pub struct IsianRotasi {
     pub py: Option<f64>,
 }
 
+const SUMBU: [&str; 3] = ["sxv", "syv", "szv"];
 #[derive(Debug, Clone, PartialEq)]
 pub struct Atur {
     pub nama: String,
@@ -239,21 +231,42 @@ impl Atur {
         let k = |i: usize| self.kol[i].map_or(-1, |c| c as i64);
         let u = |i: usize| if self.kol[3 + i].is_some() { Value::Null } else { js::nilai(ukuran[i]) };
         let rot = self.rot.as_ref().map(|r| json!({"b": js::nilai(r.b), "mode": if r.lokal { "lokal" } else { "dunia" }, "px": r.px.map(js::nilai), "py": r.py.map(js::nilai)}));
-        json!({"x": k(0), "y": k(1), "z": k(2), "sx": k(3), "sy": k(4), "sz": k(5), "sxv": u(0), "syv": u(1), "szv": u(2),
-            "org": if self.sudut_minimum { "m" } else { "c" }, "rot": rot, "att": self.atribut, "name": self.nama})
+        let mut v = json!({"x": k(0), "y": k(1), "z": k(2), "sx": k(3), "sy": k(4), "sz": k(5), "sxv": u(0), "syv": u(1), "szv": u(2),
+            "org": if self.sudut_minimum { "m" } else { "c" }, "rot": rot, "att": self.atribut, "name": self.nama});
+        // ukuran isian pengguna dibedakan dari hasil hitungan (kunci ini tidak ada di HTML)
+        if self.ukuran != [None; 3] {
+            v["isian"] = json!(self.ukuran.map(|u| u.is_some()));
+        }
+        v
     }
+    /// Ukuran hasil hitungan tidak dibaca: `bangun` menghitungnya lagi dari file.
     pub fn dari_json(v: &Value) -> Atur {
         let k = |n: &str| v[n].as_i64().filter(|c| *c >= 0).map(|c| c as usize);
         let r = &v["rot"];
         Atur {
             nama: v["name"].as_str().unwrap_or("Block model").into(),
             kol: ["x", "y", "z", "sx", "sy", "sz"].map(k),
-            ukuran: ["sxv", "syv", "szv"].map(|n| v[n].as_f64().filter(|u| *u > 0.0)),
+            ukuran: std::array::from_fn(|i| (v["isian"][i] == true).then(|| v[SUMBU[i]].as_f64()).flatten().filter(|u| *u > 0.0)),
             sudut_minimum: v["org"] == "m",
             atribut: v["att"].as_array().into_iter().flatten().filter_map(|c| c.as_u64().map(|c| c as usize)).collect(),
             rot: r["b"].as_f64().map(|b| IsianRotasi { b, lokal: r["mode"] == "lokal", px: r["px"].as_f64(), py: r["py"].as_f64() }),
         }
     }
+}
+
+/// Baca ulang dengan pilihan tercatat. Ukuran tercatat yang berbeda dari hasil hitungan sekarang disebut di peringatan model.
+pub fn bangun_ulang(t: &Tabel, cfg: &Value) -> Result<Model, String> {
+    let mut m = bangun(t, &Atur::dari_json(cfg))?;
+    let beda: Vec<(f64, f64, usize)> = (0..3).filter_map(|i| Some((cfg[SUMBU[i]].as_f64().filter(|u| *u > 0.0)?, m.src["cfg"][SUMBU[i]].as_f64()?, i))).filter(|(l, b, _)| (l - b).abs() > 1e-6).collect();
+    if !beda.is_empty() {
+        let tulis = |f: fn(&(f64, f64, usize)) -> f64| beda.iter().map(|x| format!("{} {}", ["X", "Y", "Z"][x.2], js::angka(f(x)))).collect::<Vec<_>>().join(", ");
+        m.tambah_awas(&format!(
+            "Ukuran blok dikoreksi dari {} m menjadi {} m: versi sebelum 0.24.126 salah membaca CSV tanpa kolom ukuran. Hitung ulang laporan volume dan tonase yang dibuat dari model ini.",
+            tulis(|x| x.0),
+            tulis(|x| x.1)
+        ));
+    }
+    Ok(m)
 }
 
 /// `SA.buildBM`

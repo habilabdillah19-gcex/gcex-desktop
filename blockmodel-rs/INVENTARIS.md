@@ -1,4 +1,4 @@
-# Inventaris fungsi GC-Ex Block Model (acuan HTML 0.24.125)
+# Inventaris fungsi GC-Ex Block Model (acuan HTML 0.24.127)
 
 Dibuat `alat/inventaris.py`; jangan disunting. Tahap dan status diubah di `data/inventaris/tahap.tsv`.
 Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
@@ -851,39 +851,39 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | Jenis | Id | Judul | Status |
 |---|---|---|---|
 | menu | `ref > Titik survey (CSV)…` | [impor database bor, di luar cakupan] Titik survey (CSV)… | belum |
-| perintah | `gsToggle` | [tombolnya disembunyikan di HTML 0.24.125] Geostatistik | belum |
-| perintah | `autoQ` | [tombolnya disembunyikan di HTML 0.24.125] Auto kuartil | belum |
-| perintah | `trajMode` | [tombolnya disembunyikan di HTML 0.24.125] Grade | belum |
-| perintah | `geoReset` | [tombolnya disembunyikan di HTML 0.24.125] Reset warna | belum |
-| perintah | `plTool` | [tombolnya disembunyikan di HTML 0.24.125] Titik | belum |
-| perintah | `plImport` | [tombolnya disembunyikan di HTML 0.24.125] Impor CSV | belum |
-| perintah | `plApplyAll` | [tombolnya disembunyikan di HTML 0.24.125] Terapkan Azimuth, Dip, Depth dan elevasi di atas ke semua titik | belum |
-| perintah | `plRenum` | [tombolnya disembunyikan di HTML 0.24.125] Nomori ulang | belum |
-| perintah | `plClear` | [tombolnya disembunyikan di HTML 0.24.125] Hapus semua | belum |
-| perintah | `plExport` | [tombolnya disembunyikan di HTML 0.24.125] ⇩ Export CSV plan bor | belum |
-| perintah | `gsRun` | [tombolnya disembunyikan di HTML 0.24.125] ↻ Hitung | belum |
-| perintah | `gsTab` | [tombolnya disembunyikan di HTML 0.24.125] Statistik | belum |
-| perintah | `gsCsvComp` | [tombolnya disembunyikan di HTML 0.24.125] Unduh komposit (CSV) | belum |
-| perintah | `gsCsvVar` | [tombolnya disembunyikan di HTML 0.24.125] Unduh variogram (CSV) | belum |
-| perintah | `gsFitAuto` | [tombolnya disembunyikan di HTML 0.24.125] Auto-fit ulang | belum |
-| perintah | `gsCopy` | [tombolnya disembunyikan di HTML 0.24.125] Salin teks | belum |
-| perintah | `gsTxt` | [tombolnya disembunyikan di HTML 0.24.125] Unduh .txt | belum |
-| perintah | `gsSave` | [tombolnya disembunyikan di HTML 0.24.125] + Simpan ke Perbandingan | belum |
-| perintah | `okRun` | [tombolnya disembunyikan di HTML 0.24.125] Jalankan estimasi OK | belum |
-| perintah | `bmCsv` | [tombolnya disembunyikan di HTML 0.24.125] Unduh block model (CSV) | belum |
-| perintah | `knaRun` | [tombolnya disembunyikan di HTML 0.24.125] Jalankan KNA | belum |
-| perintah | `gsCsvCmp` | [tombolnya disembunyikan di HTML 0.24.125] Unduh CSV | belum |
-| perintah | `gsDraw` | [tombolnya disembunyikan di HTML 0.24.125] Kosongkan | belum |
+| perintah | `gsToggle` | [tombolnya disembunyikan di HTML 0.24.127] Geostatistik | belum |
+| perintah | `autoQ` | [tombolnya disembunyikan di HTML 0.24.127] Auto kuartil | belum |
+| perintah | `trajMode` | [tombolnya disembunyikan di HTML 0.24.127] Grade | belum |
+| perintah | `geoReset` | [tombolnya disembunyikan di HTML 0.24.127] Reset warna | belum |
+| perintah | `plTool` | [tombolnya disembunyikan di HTML 0.24.127] Titik | belum |
+| perintah | `plImport` | [tombolnya disembunyikan di HTML 0.24.127] Impor CSV | belum |
+| perintah | `plApplyAll` | [tombolnya disembunyikan di HTML 0.24.127] Terapkan Azimuth, Dip, Depth dan elevasi di atas ke semua titik | belum |
+| perintah | `plRenum` | [tombolnya disembunyikan di HTML 0.24.127] Nomori ulang | belum |
+| perintah | `plClear` | [tombolnya disembunyikan di HTML 0.24.127] Hapus semua | belum |
+| perintah | `plExport` | [tombolnya disembunyikan di HTML 0.24.127] ⇩ Export CSV plan bor | belum |
+| perintah | `gsRun` | [tombolnya disembunyikan di HTML 0.24.127] ↻ Hitung | belum |
+| perintah | `gsTab` | [tombolnya disembunyikan di HTML 0.24.127] Statistik | belum |
+| perintah | `gsCsvComp` | [tombolnya disembunyikan di HTML 0.24.127] Unduh komposit (CSV) | belum |
+| perintah | `gsCsvVar` | [tombolnya disembunyikan di HTML 0.24.127] Unduh variogram (CSV) | belum |
+| perintah | `gsFitAuto` | [tombolnya disembunyikan di HTML 0.24.127] Auto-fit ulang | belum |
+| perintah | `gsCopy` | [tombolnya disembunyikan di HTML 0.24.127] Salin teks | belum |
+| perintah | `gsTxt` | [tombolnya disembunyikan di HTML 0.24.127] Unduh .txt | belum |
+| perintah | `gsSave` | [tombolnya disembunyikan di HTML 0.24.127] + Simpan ke Perbandingan | belum |
+| perintah | `okRun` | [tombolnya disembunyikan di HTML 0.24.127] Jalankan estimasi OK | belum |
+| perintah | `bmCsv` | [tombolnya disembunyikan di HTML 0.24.127] Unduh block model (CSV) | belum |
+| perintah | `knaRun` | [tombolnya disembunyikan di HTML 0.24.127] Jalankan KNA | belum |
+| perintah | `gsCsvCmp` | [tombolnya disembunyikan di HTML 0.24.127] Unduh CSV | belum |
+| perintah | `gsDraw` | [tombolnya disembunyikan di HTML 0.24.127] Kosongkan | belum |
 | perintah | `SA.slotClear` | [impor database bor, di luar cakupan] Hapus | belum |
 | modul | `plotly.js` | [pustaka grafik peramban, diganti egui/wgpu] ! For license information please see plotly.min.js.LICENSE.txt | belum |
 | perintah | `benchChanged` | fungsi di gcex_base.html | belum |
-| perintah | `geoChanged` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `geoChanged` | [tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html | belum |
 | perintah | `domAttrChanged` | fungsi di gcex_base.html | belum |
-| perintah | `plSave` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
-| perintah | `plDef` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
-| perintah | `plRead` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
-| perintah | `plRefresh` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
-| perintah | `gsEdit` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `plSave` | [tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html | belum |
+| perintah | `plDef` | [tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html | belum |
+| perintah | `plRead` | [tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html | belum |
+| perintah | `plRefresh` | [tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html | belum |
+| perintah | `gsEdit` | [tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html | belum |
 | perintah | `SA.slotFile` | [impor database bor, di luar cakupan] fungsi di gcex_base.html § database: deteksi peran tabel | belum |
 | kendali | `SA.slotFile(collar)` | [impor database bor, di luar cakupan] isian di gcex_base.html § database: deteksi peran tabel | belum |
 | perintah | `SA.roleChanged` | [impor database bor, di luar cakupan] fungsi di gcex_base.html § database: deteksi peran tabel | belum |
@@ -893,21 +893,21 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | perintah | `SA.preview` | fungsi di gcex_base.html § susun data viewer (sama dengan modul VBA) | belum |
 | perintah | `SA.bmPick` | [impor database bor, di luar cakupan] fungsi di gcex_base.html § data spasial | belum |
 | perintah | `SA.addPlotly` | [pustaka grafik peramban, diganti egui/wgpu] fungsi di gcex_base.html § Plotly | belum |
-| perintah | `SA.saveStandalone` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html § Plotly | belum |
-| perintah | `geoSet` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
-| perintah | `domSet` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
-| perintah | `domAll` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
-| perintah | `knaApply` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
-| perintah | `plEdit` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
-| perintah | `plDel` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `SA.saveStandalone` | [tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html § Plotly | belum |
+| perintah | `geoSet` | [tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html | belum |
+| perintah | `domSet` | [tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html | belum |
+| perintah | `domAll` | [tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html | belum |
+| perintah | `knaApply` | [tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html | belum |
+| perintah | `plEdit` | [tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html | belum |
+| perintah | `plDel` | [tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html | belum |
 | perintah | `SA.mapChanged` | [impor database bor, di luar cakupan] fungsi di gcex_base.html § database: deteksi peran tabel | belum |
 | perintah | `SA.tog` | [impor database bor, di luar cakupan] fungsi di gcex_base.html § database: deteksi peran tabel | belum |
-| perintah | `plNameEx` | [tombolnya disembunyikan di HTML 0.24.125] fungsi di gcex_base.html | belum |
+| perintah | `plNameEx` | [tombolnya disembunyikan di HTML 0.24.127] fungsi di gcex_base.html | belum |
 | bagian | `database` | [impor database bor, di luar cakupan] database: deteksi peran tabel | belum |
 | bagian | `model vein / solid & titik survey` | [impor database bor, di luar cakupan] model vein / solid & titik survey | belum |
 | bagian | `Plotly` | [pustaka grafik peramban, diganti egui/wgpu] Plotly | belum |
-| ekspor | `gcex_base.html : bmCsv` | [tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari bmCsv | belum |
-| ekspor | `gcex_base.html : gsTxt` | [tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsTxt | belum |
-| ekspor | `gcex_base.html : gsCsvComp` | [tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsCsvComp | belum |
-| ekspor | `gcex_base.html : gsCsvVar` | [tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsCsvVar | belum |
-| ekspor | `gcex_base.html : gsCsvCmp` | [tombolnya disembunyikan di HTML 0.24.125] jendela simpan dari gsCsvCmp | belum |
+| ekspor | `gcex_base.html : bmCsv` | [tombolnya disembunyikan di HTML 0.24.127] jendela simpan dari bmCsv | belum |
+| ekspor | `gcex_base.html : gsTxt` | [tombolnya disembunyikan di HTML 0.24.127] jendela simpan dari gsTxt | belum |
+| ekspor | `gcex_base.html : gsCsvComp` | [tombolnya disembunyikan di HTML 0.24.127] jendela simpan dari gsCsvComp | belum |
+| ekspor | `gcex_base.html : gsCsvVar` | [tombolnya disembunyikan di HTML 0.24.127] jendela simpan dari gsCsvVar | belum |
+| ekspor | `gcex_base.html : gsCsvCmp` | [tombolnya disembunyikan di HTML 0.24.127] jendela simpan dari gsCsvCmp | belum |

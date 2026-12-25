@@ -74,5 +74,5 @@ pub fn muat(p: &Path, src: &Value, data: &Value, lapor: Lapor) -> Result<Model, 
     }
     lapor(format!("Membaca {}…", p.file_name().unwrap_or_default().to_string_lossy()));
     let t = baca_csv(p)?;
-    bmcsv::bangun(&t, &bmcsv::Atur::dari_json(&src["cfg"]))
+    bmcsv::bangun_ulang(&t, &src["cfg"])
 }
