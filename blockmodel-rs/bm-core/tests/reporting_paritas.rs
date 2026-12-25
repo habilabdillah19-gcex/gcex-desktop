@@ -29,22 +29,8 @@ fn data() -> Data {
     let k = umum::json("reporting/lapor_k.json");
     let d = &k["d"];
     let mdl = umum::b64(&d["mdl"]);
-    let h = baca_kepala(&mut Cursor::new(&mdl), "fiktif.mdl").unwrap();
-    let mut m = baca_mdl(&mut Cursor::new(&mdl), &h, &OpsiMdl::default(), &mut |_, _, _| true).unwrap();
+    let m = umum::model_fiktif(&mdl);
     assert_eq!(m.n as u64, k["n"].as_u64().unwrap());
-    m.nama = "fiktif".into();
-    let n = m.n;
-    let au = m.num.get_mut("au").unwrap();
-    for i in 0..n {
-        if i % 17 == 0 {
-            au[i] = -99.0;
-        }
-        if i % 23 == 0 {
-            au[i] = f32::NAN;
-        }
-    }
-    m.num.insert("sb_frac".into(), (0..n).map(|i| if i % 29 == 0 { f32::NAN } else { ((i * 37) % 11) as f32 / 10.0 }).collect());
-    m.num.insert("cu_pct".into(), (0..n).map(|i| if i % 31 == 0 { f32::NAN } else { ((i * 53) % 97) as f32 / 40.0 }).collect());
     let off = [d["off"][0].as_f64().unwrap(), d["off"][1].as_f64().unwrap()];
     let mut ruj = Rujukan::default();
     for (i, q) in d["muka"].as_array().unwrap().iter().enumerate() {

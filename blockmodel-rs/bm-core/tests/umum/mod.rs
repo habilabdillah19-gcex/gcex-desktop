@@ -52,3 +52,24 @@ pub fn folder_html(d: &std::path::Path) -> Value {
     }
     k
 }
+/// Block model rekam_reporting.py beserta atribut yang dipasang `__pasang`
+pub fn model_fiktif(mdl: &[u8]) -> bm_core::model::Model {
+    use bm_core::mdl::{OpsiMdl, baca_kepala, baca_mdl};
+    use std::io::Cursor;
+    let h = baca_kepala(&mut Cursor::new(mdl), "fiktif.mdl").unwrap();
+    let mut m = baca_mdl(&mut Cursor::new(mdl), &h, &OpsiMdl::default(), &mut |_, _, _| true).unwrap();
+    m.nama = "fiktif".into();
+    let n = m.n;
+    let au = m.num.get_mut("au").unwrap();
+    for i in 0..n {
+        if i % 17 == 0 {
+            au[i] = -99.0;
+        }
+        if i % 23 == 0 {
+            au[i] = f32::NAN;
+        }
+    }
+    m.num.insert("sb_frac".into(), (0..n).map(|i| if i % 29 == 0 { f32::NAN } else { ((i * 37) % 11) as f32 / 10.0 }).collect());
+    m.num.insert("cu_pct".into(), (0..n).map(|i| if i % 31 == 0 { f32::NAN } else { ((i * 53) % 97) as f32 / 40.0 }).collect());
+    m
+}

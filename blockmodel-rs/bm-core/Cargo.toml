@@ -12,6 +12,7 @@ flate2 = "1.1.11"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 indexmap = { version = "2.15.0", features = ["serde"] }
 libm = "0.2.16"
+manifold-rust = "0.19.10"
 regex = "1"
 robust = "1.2.0"
 rusqlite = { version = "0.44.0", features = ["bundled"] }

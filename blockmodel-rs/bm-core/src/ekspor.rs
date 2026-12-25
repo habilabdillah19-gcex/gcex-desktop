@@ -68,6 +68,10 @@ pub(crate) fn dxf(l: &[&Garis], off: P2, z_kepala: bool) -> Vec<u8> {
         }
         e.extend(["0", "SEQEND", "8", &ly].map(String::from));
     }
+    dxf_bungkus(lapis.iter().map(|(n, w)| (n.to_string(), *w)), k, e)
+}
+/// `dxfLengkap`: kepala, tabel lapisan (nama, warna ACI), dan penutup di sekeliling entitas `e`
+pub(crate) fn dxf_bungkus(lapis: impl ExactSizeIterator<Item = (String, i64)>, mut k: [f64; 6], e: Vec<String>) -> Vec<u8> {
     if k[1] < k[0] {
         k = [0.0; 6];
     }
@@ -79,8 +83,8 @@ pub(crate) fn dxf(l: &[&Garis], off: P2, z_kepala: bool) -> Vec<u8> {
     ]
     .map(String::from)
     .into();
-    for (n, w) in lapis.iter().filter(|x| *x.0 != 0) {
-        o.extend(["0", "LAYER", "2", &n.to_string(), "70", "0", "62", &w.to_string(), "6", "CONTINUOUS"].map(String::from));
+    for (n, w) in lapis.filter(|x| x.0 != "0") {
+        o.extend(["0", "LAYER", "2", &n, "70", "0", "62", &w.to_string(), "6", "CONTINUOUS"].map(String::from));
     }
     o.extend(
         ["0", "ENDTAB", "0", "TABLE", "2", "STYLE", "70", "1", "0", "STYLE", "2", "STANDARD", "70", "0", "40", "0.0", "41", "1.0", "50", "0.0", "71", "0", "42", "0.2", "3", "txt", "4", "", "0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "BLOCKS", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES"]

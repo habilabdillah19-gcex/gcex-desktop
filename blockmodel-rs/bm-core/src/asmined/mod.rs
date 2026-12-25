@@ -568,10 +568,10 @@ pub struct Titik {
     pub berkas: String,
 }
 impl Titik {
-    fn dari(v: &Value) -> Option<Titik> {
+    pub(crate) fn dari(v: &Value) -> Option<Titik> {
         Some(Titik { p: [angka(v.get("x"))?, angka(v.get("y"))?, nan(v.get("z"))], id: teks(v.get("id")), kode: teks(v.get("c")), berkas: teks(v.get("f")) })
     }
-    fn ke(&self) -> Value {
+    pub(crate) fn ke(&self) -> Value {
         json!({"x": self.p[0], "y": self.p[1], "z": js::nilai(self.p[2]), "id": self.id, "c": self.kode, "f": self.berkas})
     }
 }
