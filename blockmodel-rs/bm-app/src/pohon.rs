@@ -1,4 +1,6 @@
 //! Project Tree: node akar dengan urutan dan judul yang sama dengan HTML (web-src/ptree_bm.js), dan pelukis node bertingkat.
+use crate::bahasa::tr;
+use crate::rapi::{Status, ganti_nama, saring};
 use crate::{App, tema};
 use eframe::egui;
 
@@ -58,6 +60,10 @@ pub struct Simpul {
     /// baris tindakan ("+ Import topografi…"): diklik langsung menjalankannya
     pub klik: Option<Aksi>,
     pub anak: Vec<Simpul>,
+    /// titik status langkah
+    pub status: Option<Status>,
+    /// cocok dengan pencarian
+    pub kena: bool,
 }
 impl Simpul {
     pub fn baru(id: impl Into<String>, teks: impl Into<String>) -> Simpul {
@@ -95,10 +101,10 @@ impl Simpul {
 fn isi_menu(ui: &mut egui::Ui, m: Vec<Menu>, lalu: &mut Option<Aksi>) {
     for b in m {
         match b {
-            Menu::Judul(t) => drop(ui.colored_label(tema::redup(), t)),
+            Menu::Judul(t) => drop(ui.colored_label(tema::redup(), tr(t))),
             Menu::Garis => drop(ui.separator()),
             Menu::Butir(t, on, f) => {
-                if ui.add(egui::Button::selectable(on == Some(true), t)).clicked() {
+                if ui.add(egui::Button::selectable(on == Some(true), tr(t))).clicked() {
                     *lalu = Some(f);
                     ui.close();
                 }
@@ -106,63 +112,90 @@ fn isi_menu(ui: &mut egui::Ui, m: Vec<Menu>, lalu: &mut Option<Aksi>) {
         }
     }
 }
-/// Kunci keadaan buka / tutup cabang `id`
-pub fn kunci_cabang(id: &str) -> egui::Id {
-    egui::Id::unique("pohon").with(id)
+struct Pena<'a> {
+    pilih: &'a mut String,
+    /// tindakan yang dijalankan sesudah pohon selesai dilukis
+    lalu: &'a mut Option<Aksi>,
+    tutup: &'a mut std::collections::BTreeSet<String>,
+    ubah: bool,
+    /// pencarian: semua cabang terbuka
+    paksa: bool,
+    ke_node: bool,
+    buka_menu: bool,
+    letak: Vec<(String, egui::Rect)>,
 }
-/// Satu node beserta anaknya. `lalu` = tindakan yang dijalankan sesudah pohon selesai dilukis.
-fn lukis(ui: &mut egui::Ui, s: Simpul, dalam: usize, pilih: &mut String, lalu: &mut Option<Aksi>) {
-    let kunci = kunci_cabang(&s.id);
-    let mut buka = ui.data_mut(|d| *d.get_persisted_mut_or(kunci, true));
-    ui.horizontal(|ui| {
+/// Satu node beserta anaknya.
+fn lukis(ui: &mut egui::Ui, mut s: Simpul, dalam: usize, p: &mut Pena) {
+    let buka = p.paksa || !p.tutup.contains(&s.id);
+    let r = ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 3.0;
         ui.add_space(dalam as f32 * 14.0);
         if s.anak.is_empty() {
             ui.add_space(17.0);
-        } else if ui.add(egui::Button::new(if buka { "▾" } else { "▸" }).frame(false).min_size(egui::vec2(14.0, 14.0))).on_hover_text(if buka { "Tutup cabang" } else { "Buka cabang" }).clicked() {
-            buka = !buka;
-            ui.data_mut(|d| d.insert_persisted(kunci, buka));
+        } else if ui.add(egui::Button::new(if buka { "▾" } else { "▸" }).frame(false).min_size(egui::vec2(14.0, 14.0))).on_hover_text(tr(if buka { "Tutup cabang" } else { "Buka cabang" })).clicked() {
+            if buka { p.tutup.insert(s.id.clone()) } else { p.tutup.remove(&s.id) };
+            p.ubah = true;
         }
-        if let Some((mut on, f)) = s.centang
-            && ui.checkbox(&mut on, "").on_hover_text("Tampilkan").changed()
+        if let Some(st) = s.status {
+            let (r, q) = ui.allocate_exact_size(egui::vec2(9.0, 14.0), egui::Sense::hover());
+            if st == Status::Opsional { ui.painter().circle_stroke(r.center(), 3.0, egui::Stroke::new(1.0, st.warna())) } else { ui.painter().circle_filled(r.center(), 3.5, st.warna()) };
+            q.on_hover_text(st.nama());
+        }
+        if let Some((mut on, f)) = s.centang.take()
+            && ui.checkbox(&mut on, "").on_hover_text(tr("Tampilkan")).changed()
         {
-            *lalu = Some(f);
+            *p.lalu = Some(f);
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let mut m = Some(s.menu);
+            let ini = *p.pilih == s.id;
+            let mut m = Some(std::mem::take(&mut s.menu));
             if !m.as_ref().unwrap().is_empty() {
-                ui.menu_button("…", |ui| isi_menu(ui, m.take().unwrap_or_default(), lalu)).response.on_hover_text("Menu");
+                let r = ui.menu_button("…", |ui| isi_menu(ui, m.take().unwrap_or_default(), p.lalu)).response;
+                if ini && std::mem::take(&mut p.buka_menu) {
+                    egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&r));
+                }
+                r.on_hover_text(tr("Menu (Shift+F10)"));
             }
             if !s.ket.is_empty() {
-                ui.label(egui::RichText::new(&s.ket).small().color(tema::redup()));
+                ui.label(egui::RichText::new(tr(&s.ket)).small().color(tema::redup()));
             }
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                let t = egui::RichText::new(&s.teks);
+                let t = if s.kena { tema::tebal(&s.teks).color(tema::pri()) } else { egui::RichText::new(tr(&s.teks)) };
                 let t = if s.redup || s.klik.is_some() { t.color(tema::redup()) } else { t };
-                let r = ui.add(egui::Button::selectable(*pilih == s.id, t).truncate());
-                if r.clicked() {
-                    match s.klik {
-                        Some(f) => *lalu = Some(f),
-                        None => *pilih = s.id,
+                let r = ui.add(egui::Button::selectable(ini, t).truncate());
+                if ini && std::mem::take(&mut p.ke_node) {
+                    r.scroll_to_me(None);
+                }
+                if r.double_clicked()
+                    && let Some(f) = m.as_mut().and_then(ganti_nama)
+                {
+                    *p.lalu = Some(f);
+                } else if r.clicked() {
+                    match s.klik.take() {
+                        Some(f) => *p.lalu = Some(f),
+                        None => *p.pilih = s.id.clone(),
                     }
                 }
                 if let Some(m) = m.filter(|m| !m.is_empty()) {
-                    r.context_menu(|ui| isi_menu(ui, m, lalu));
+                    r.context_menu(|ui| isi_menu(ui, m, p.lalu));
                 }
             });
         });
     });
+    p.letak.push((s.id.clone(), r.response.rect));
     if buka {
-        s.anak.into_iter().for_each(|a| lukis(ui, a, dalam + 1, pilih, lalu));
+        s.anak.into_iter().for_each(|a| lukis(ui, a, dalam + 1, p));
     }
 }
 
 impl App {
     /// Isi pohon menurut keadaan project sekarang.
     pub fn simpul(&self) -> Vec<Simpul> {
+        let st = self.status_langkah();
         AKAR.iter()
             .map(|&(id, t)| {
-                let s = Simpul::baru(id, t);
+                let mut s = Simpul::baru(id, t);
+                s.status = st.iter().find(|x| x.0 == id).map(|x| x.1);
                 match id {
                     "sp" => self.simpul_spasial(s),
                     "bm" => self.simpul_blok(s),
@@ -182,10 +215,28 @@ impl App {
             .collect()
     }
     pub fn ui_pohon(&mut self, ui: &mut egui::Ui) {
-        let mut lalu = None;
+        let q = self.rapi.cari.trim().to_lowercase();
+        let mut l = self.simpul();
+        if !q.is_empty() {
+            l = saring(l, &q);
+        }
+        let mut lalu = self.papan_tik_pohon(&ui.ctx().clone(), &mut l);
+        if l.is_empty() {
+            ui.colored_label(tema::redup(), tr("Tidak ada yang cocok."));
+        }
         let mut pilih = std::mem::take(&mut self.pilih);
-        self.simpul().into_iter().for_each(|s| lukis(ui, s, 0, &mut pilih, &mut lalu));
+        let mut tutup = std::mem::take(&mut self.rapi.tutup);
+        let mut p = Pena { pilih: &mut pilih, lalu: &mut lalu, tutup: &mut tutup, ubah: false, paksa: !q.is_empty(), ke_node: std::mem::take(&mut self.rapi.ke_node), buka_menu: std::mem::take(&mut self.rapi.buka_menu), letak: vec![] };
+        l.into_iter().for_each(|s| lukis(ui, s, 0, &mut p));
+        let (ubah, letak) = (p.ubah, p.letak);
         self.pilih = pilih;
+        self.rapi.tutup = tutup;
+        if ubah {
+            self.simpan_rapi();
+        }
+        if let Some(d) = &mut self.demo {
+            d.letak.extend(letak.into_iter().map(|(id, r)| (format!("n:{id}"), r)));
+        }
         if let Some(f) = lalu {
             f(self);
         }

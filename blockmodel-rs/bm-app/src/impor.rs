@@ -1,4 +1,5 @@
 //! Import block model: .mdl Surpac atau CSV. Kepala file dibaca dulu, pengguna memilih, lalu blok dibaca di latar.
+use crate::bahasa::tr;
 use crate::{App, tema};
 use bm_core::bmcsv::{self, IsianRotasi, Tabel};
 use bm_core::mdl::{BATAL, KepalaMdl};
@@ -239,18 +240,18 @@ impl App {
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.add(egui::Label::new(self.v.memuat.as_deref().unwrap_or("Menyelesaikan…")).wrap());
+                    ui.add(egui::Label::new(tr(self.v.memuat.as_deref().unwrap_or("Menyelesaikan…"))).wrap());
                 });
-                henti = ui.button("Batalkan").clicked();
+                henti = ui.button(tr("Batalkan")).clicked();
                 return;
             }
             ui.separator();
             egui::ScrollArea::vertical().max_height(tinggi - 210.0).show(ui, |ui| {
                 if let Some(n) = &mut i.proyek {
-                    let l = ui.label("Nama proyek baru");
+                    let l = ui.label(tr("Nama proyek baru"));
                     ui.add(egui::TextEdit::singleline(n).char_limit(80).desired_width(f32::INFINITY)).labelled_by(l.id);
                 }
-                let l = ui.label("Nama block model");
+                let l = ui.label(tr("Nama block model"));
                 ui.add(egui::TextEdit::singleline(&mut i.nama).char_limit(80).desired_width(f32::INFINITY)).labelled_by(l.id);
                 ui.add_space(6.0);
                 match &mut i.isi {
@@ -263,11 +264,11 @@ impl App {
                 ui.colored_label(tema::awas(), &i.pesan);
             }
             if self.v.blok.is_some() {
-                ui.colored_label(tema::redup(), "Block model yang sekarang diganti; data proyek yang lain dipertahankan.");
+                ui.colored_label(tema::redup(), tr("Block model yang sekarang diganti; data proyek yang lain dipertahankan."));
             }
             ui.horizontal(|ui| {
                 mulai = ui.button(tema::tebal("Import")).clicked();
-                tutup = ui.button("Batal").clicked() || (!daftar && ui.input(|i| i.key_pressed(egui::Key::Escape)));
+                tutup = ui.button(tr("Batal")).clicked() || (!daftar && ui.input(|i| i.key_pressed(egui::Key::Escape)));
             });
         });
         if mulai {
@@ -297,18 +298,18 @@ fn ui_mdl(ui: &mut egui::Ui, k: &KepalaMdl, lo: &mut String, hi: &mut String, sa
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         for (t, v, h) in [("RL bawah", lo, z[0]), ("RL atas", hi, z[1])] {
-            let l = ui.label(t);
+            let l = ui.label(tr(t));
             ui.add(egui::TextEdit::singleline(v).desired_width(80.0).hint_text(js::angka(h))).labelled_by(l.id);
         }
     });
     for ((v, ada), t, kurang) in saring.into_iter().zip([("Hanya di dalam desain pit", "Desain pit belum diimpor ke proyek ini."), ("Hanya di bawah topografi asbuilt", "Topografi belum diimpor ke proyek ini.")]).map(|(a, b)| (a, b.0, b.1)) {
-        ui.add_enabled(ada, egui::Checkbox::new(v, t)).on_disabled_hover_text(kurang);
+        ui.add_enabled(ada, egui::Checkbox::new(v, tr(t))).on_disabled_hover_text(kurang);
     }
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         ui.label(tema::judul_seksi(&format!("Atribut ({} dari {})", pakai.iter().filter(|p| **p).count(), pakai.len())));
         for (t, on) in [("Semua", true), ("Kosongkan", false)] {
-            if ui.small_button(t).clicked() {
+            if ui.small_button(tr(t)).clicked() {
                 pakai.fill(on);
             }
         }
@@ -318,17 +319,17 @@ fn ui_mdl(ui: &mut egui::Ui, k: &KepalaMdl, lo: &mut String, hi: &mut String, sa
         let r = ui.checkbox(p, format!("{} ({j})", a.nama));
         let h = [a.deskripsi.as_str(), a.ekspresi.as_str()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n");
         if !h.is_empty() {
-            r.on_hover_text(h);
+            r.on_hover_text(tr(h));
         }
     }
 }
 
 fn ui_csv(ui: &mut egui::Ui, t: &Tabel, a: &mut bmcsv::Atur, rot: &mut Rot, uk: &mut Tebakan) {
-    ui.colored_label(tema::redup(), format!("{} baris · {} kolom · {}", js::ribuan(t.n), t.judul.len(), proyek::ukuran(t.ukuran)));
+    ui.colored_label(tema::redup(), tr(format!("{} baris · {} kolom · {}", js::ribuan(t.n), t.judul.len(), proyek::ukuran(t.ukuran))));
     let judul = |c: usize| if t.judul[c].is_empty() { format!("Kolom {}", c + 1) } else { t.judul[c].clone() };
     egui::Grid::new("csv_kolom").num_columns(4).show(ui, |ui| {
         for k in 0..6 {
-            ui.label(["X / Easting", "Y / Northing", "Z / RL", "Ukuran X", "Ukuran Y", "Ukuran Z"][k]);
+            ui.label(tr(["X / Easting", "Y / Northing", "Z / RL", "Ukuran X", "Ukuran Y", "Ukuran Z"][k]));
             let kosong = if k < 3 { "(pilih kolom)" } else { "dari jarak antar blok" };
             let pil = a.kol[k].map_or(kosong.to_string(), judul);
             egui::ComboBox::from_id_salt(("csv_kol", k)).selected_text(pil).width(170.0).show_ui(ui, |ui| {
@@ -353,7 +354,7 @@ fn ui_csv(ui: &mut egui::Ui, t: &Tabel, a: &mut bmcsv::Atur, rot: &mut Rot, uk: 
         let bimbang = ragu(a, uk);
         let u: [(f64, f64); 3] = std::array::from_fn(|k| if a.kol[3 + k].is_some() { (0.0, 0.0) } else { uk[&a.kol[k].unwrap()] });
         ui.horizontal_wrapped(|ui| {
-            ui.label("Ukuran blok (dari jarak antar blok)");
+            ui.label(tr("Ukuran blok (dari jarak antar blok)"));
             for k in (0..3).filter(|k| a.kol[3 + k].is_none()) {
                 ui.label(["X", "Y", "Z"][k]);
                 let mut v = a.ukuran[k].unwrap_or(u[k].1);
@@ -365,9 +366,9 @@ fn ui_csv(ui: &mut egui::Ui, t: &Tabel, a: &mut bmcsv::Atur, rot: &mut Rot, uk: 
         if bimbang {
             let tulis = |f: fn(&(f64, f64)) -> f64| (0..3).map(|k| if a.kol[3 + k].is_some() { "kolom".into() } else { js::angka(f(&u[k])) }).collect::<Vec<_>>().join(" × ");
             let (penuh, cuplik) = (tulis(|x| x.1), tulis(|x| x.0));
-            ui.colored_label(tema::awas(), "⚠ Ukuran blok perlu dipastikan. Tebakan GC-Ex Block Model versi HTML berbeda dari jarak antar blok di semua baris; volume dan tonase bergantung padanya.");
+            ui.colored_label(tema::awas(), tr("⚠ Ukuran blok perlu dipastikan. Tebakan GC-Ex Block Model versi HTML berbeda dari jarak antar blok di semua baris; volume dan tonase bergantung padanya."));
             for (t, semua) in [(format!("{penuh} m (dari semua baris)"), true), (format!("{cuplik} m (sama dengan versi HTML)"), false)] {
-                if ui.button(t).clicked() {
+                if ui.button(tr(t)).clicked() {
                     for k in (0..3).filter(|k| a.kol[3 + k].is_none()) {
                         a.ukuran[k] = Some(if semua { u[k].1 } else { u[k].0 });
                     }
@@ -376,24 +377,24 @@ fn ui_csv(ui: &mut egui::Ui, t: &Tabel, a: &mut bmcsv::Atur, rot: &mut Rot, uk: 
         }
     }
     ui.horizontal(|ui| {
-        ui.label("Koordinat file =");
-        ui.radio_value(&mut a.sudut_minimum, false, "titik pusat blok");
-        ui.radio_value(&mut a.sudut_minimum, true, "sudut minimum blok");
+        ui.label(tr("Koordinat file ="));
+        ui.radio_value(&mut a.sudut_minimum, false, tr("titik pusat blok"));
+        ui.radio_value(&mut a.sudut_minimum, true, tr("sudut minimum blok"));
     });
-    ui.checkbox(&mut rot.on, "Block model terotasi");
+    ui.checkbox(&mut rot.on, tr("Block model terotasi"));
     if rot.on {
         ui.indent("rot", |ui| {
             ui.horizontal(|ui| {
-                let l = ui.label("Bearing sumbu X (°)");
-                ui.add(egui::TextEdit::singleline(&mut rot.b).desired_width(60.0)).labelled_by(l.id).on_hover_text("90 = sumbu X blok ke timur (tidak terotasi)");
+                let l = ui.label(tr("Bearing sumbu X (°)"));
+                ui.add(egui::TextEdit::singleline(&mut rot.b).desired_width(60.0)).labelled_by(l.id).on_hover_text(tr("90 = sumbu X blok ke timur (tidak terotasi)"));
             });
-            ui.radio_value(&mut rot.lokal, false, "Koordinat di file sudah koordinat lapangan");
-            ui.radio_value(&mut rot.lokal, true, "Koordinat di file belum diputar");
+            ui.radio_value(&mut rot.lokal, false, tr("Koordinat di file sudah koordinat lapangan"));
+            ui.radio_value(&mut rot.lokal, true, tr("Koordinat di file belum diputar"));
             if rot.lokal {
                 ui.horizontal(|ui| {
                     for (t, v) in [("Titik putar E", &mut rot.px), ("N", &mut rot.py)] {
-                        let l = ui.label(t);
-                        ui.add(egui::TextEdit::singleline(v).desired_width(90.0).hint_text("otomatis")).labelled_by(l.id);
+                        let l = ui.label(tr(t));
+                        ui.add(egui::TextEdit::singleline(v).desired_width(90.0).hint_text(tr("otomatis"))).labelled_by(l.id);
                     }
                 });
             }
@@ -403,7 +404,7 @@ fn ui_csv(ui: &mut egui::Ui, t: &Tabel, a: &mut bmcsv::Atur, rot: &mut Rot, uk: 
     ui.label(tema::judul_seksi("Atribut"));
     for c in (0..t.judul.len()).filter(|c| !a.kol.contains(&Some(*c))) {
         let mut on = a.atribut.contains(&c);
-        if ui.checkbox(&mut on, format!("{} ({})", judul(c), if t.info[c].angka { "angka" } else { "teks" })).changed() {
+        if ui.checkbox(&mut on, tr(format!("{} ({})", judul(c), if t.info[c].angka { "angka" } else { "teks" }))).changed() {
             if on {
                 a.atribut.push(c);
                 a.atribut.sort();

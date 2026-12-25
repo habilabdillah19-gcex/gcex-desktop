@@ -1158,7 +1158,7 @@ impl HasilPit {
     fn r0(&self) -> &Hasil {
         &self.baris[0].1
     }
-    fn total(&self, r: &Hasil, ci: usize) -> Isi {
+    pub fn total(&self, r: &Hasil, ci: usize) -> Isi {
         let mut t = r.baris.get(ci).or(r.baris.first()).map(total).unwrap_or_default();
         t.s.resize(r.atribut.len(), [0.0; 2]);
         t

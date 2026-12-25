@@ -2458,21 +2458,21 @@ fn tiga_d_hasil_kerja_menyembunyikan_block_model_sementara() {
 fn mode_kerja_mengingat_panel() {
     let (m, mut a) = meja_tambang("am10");
     a.pilih = "dig.str".into();
-    a.ke_mode(1, &m.ctx);
+    a.ke_mode(1);
     assert_eq!((a.pilih.as_str(), a.tb.tampil), ("am.3", true));
     a.pilih = "reg.puz".into();
-    a.ke_mode(0, &m.ctx);
+    a.ke_mode(0);
     assert_eq!((a.pilih.as_str(), a.tb.tampil), ("dig.str", false));
-    a.ke_mode(1, &m.ctx);
+    a.ke_mode(1);
     assert_eq!((a.pilih.as_str(), a.tb.tampil), ("reg.puz", true));
     // panel yang sudah tidak ada kembali ke bawaan
     a.tb.ingat[0] = "dig.fl.x.hilang".into();
-    a.ke_mode(0, &m.ctx);
+    a.ke_mode(0);
     assert_eq!(a.pilih, "dig.auto");
     a.nol_dan_simpan();
     m.selesai(&mut a);
     assert!(a.tb.nol && teks_layar(&m, &mut a).contains("Tampilkan lagi"));
-    a.ke_mode(1, &m.ctx);
+    a.ke_mode(1);
     assert!(!a.tb.nol);
 }
 #[test]
@@ -2621,6 +2621,7 @@ fn register_dikirim_ke_workbook_lalu_terkunci() {
     assert_eq!((r.baru(), r.diperbarui()), (1, 0));
     assert!(fs::read(&p).unwrap() == awal && a.tb.am.data.kunci.is_empty(), "memeriksa saja");
     a.pilih = "reg.db".into();
+    a.tutup_pop("reg.db"); // di panel seluruh isinya terlihat
     assert!(teks_layar(&m, &mut a).contains("1 baris baru, 0 diperbarui, 0 dilewati"));
     a.tanya_kirim_excel();
     setuju(&mut a);
@@ -3542,4 +3543,341 @@ fn vein_hapus_periode_melepas_solidnya() {
     setuju(&mut a);
     m.selesai(&mut a);
     assert!(a.sv.d.periode.is_empty() && terdaftar(&a).is_empty());
+}
+
+// ---------- tahap 9: pohon, pop-up, layer, bahasa, demo ----------
+/// Satu bingkai dengan kejadian tertentu; hasilnya semua teks yang terlukis beserta letaknya.
+fn bingkai(a: &mut App, ctx: &egui::Context, ev: Vec<egui::Event>) -> Vec<(String, egui::Rect)> {
+    let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1480.0, 900.0))), events: ev, ..Default::default() };
+    let mut o = ctx.run_ui(raw, |ui| a.lukis(ui));
+    o.textures_delta.clear();
+    fn kumpul(s: &egui::Shape, o: &mut Vec<(String, egui::Rect)>) {
+        match s {
+            egui::Shape::Text(t) => o.push((t.galley.text().into(), egui::Rect::from_min_size(t.pos, t.galley.size()))),
+            egui::Shape::Vec(l) => l.iter().for_each(|s| kumpul(s, o)),
+            _ => {}
+        }
+    }
+    let mut l = vec![];
+    o.shapes.iter().for_each(|s| kumpul(&s.shape, &mut l));
+    l
+}
+fn teks(a: &mut App, ctx: &egui::Context) -> Vec<(String, egui::Rect)> {
+    bingkai(a, ctx, vec![]);
+    bingkai(a, ctx, vec![])
+}
+fn ada(l: &[(String, egui::Rect)], t: &str) -> bool {
+    l.iter().any(|x| x.0 == t)
+}
+fn klik_teks(a: &mut App, ctx: &egui::Context, t: &str) {
+    let l = teks(a, ctx);
+    let p = l.iter().find(|x| x.0 == t).unwrap_or_else(|| panic!("\"{t}\" tidak terlihat: {:?}", l.iter().map(|x| &x.0).collect::<Vec<_>>())).1.center();
+    klik_di(a, ctx, p);
+}
+fn klik_di(a: &mut App, ctx: &egui::Context, p: egui::Pos2) {
+    for ditekan in [true, false] {
+        bingkai(a, ctx, vec![egui::Event::PointerMoved(p), egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: ditekan, modifiers: Default::default() }]);
+    }
+    bingkai(a, ctx, vec![]);
+}
+fn tekan(a: &mut App, ctx: &egui::Context, k: egui::Key, m: egui::Modifiers) {
+    let e = |pressed| egui::Event::Key { key: k, physical_key: None, pressed, repeat: false, modifiers: m };
+    bingkai(a, ctx, vec![egui::Event::ModifiersChanged(m), e(true), e(false)]);
+    bingkai(a, ctx, vec![egui::Event::ModifiersChanged(Default::default())]);
+}
+
+#[test]
+fn pohon_dengan_papan_tik_dan_pencarian() {
+    use egui::{Key, Modifiers};
+    let (m, mut a) = meja_flitch("pohon9");
+    let t = |a: &mut App, k| tekan(a, &m.ctx, k, Modifiers::NONE);
+    a.pilih = "proj".into();
+    t(&mut a, Key::ArrowDown);
+    assert_eq!(a.pilih, "proj", "pohon belum diklik: panah bukan untuk pohon");
+    klik_teks(&mut a, &m.ctx, "Block Model");
+    assert_eq!((a.pilih.as_str(), a.rapi.fokus), ("bm", true));
+    // kiri menutup cabang, kanan membuka lalu masuk ke anak pertama, kiri kembali ke induk
+    t(&mut a, Key::ArrowLeft);
+    assert!(a.rapi.tutup.contains("bm"));
+    t(&mut a, Key::ArrowRight);
+    assert!(!a.rapi.tutup.contains("bm") && a.pilih == "bm");
+    t(&mut a, Key::ArrowRight);
+    let anak = a.pilih.clone();
+    assert!(anak.starts_with("bm."), "{anak}");
+    t(&mut a, Key::ArrowLeft);
+    if a.pilih == anak {
+        t(&mut a, Key::ArrowLeft); // anak itu sendiri punya cabang yang tertutup dulu
+    }
+    assert_eq!(a.pilih, "bm");
+    t(&mut a, Key::ArrowUp);
+    t(&mut a, Key::ArrowDown);
+    assert_eq!(a.pilih, "bm");
+    let v = a.v.tampak;
+    t(&mut a, Key::Space);
+    assert_eq!(a.v.tampak, !v, "Spasi = centang tampil");
+    t(&mut a, Key::Space);
+    tekan(&mut a, &m.ctx, Key::F10, Modifiers::SHIFT);
+    assert!(ada(&teks(&mut a, &m.ctx), "Import ulang…") && egui::Popup::is_any_open(&m.ctx), "Shift+F10 membuka menu node");
+    t(&mut a, Key::Escape);
+    // pencarian: cocok beserta induknya, cabang yang tertutup ikut tampil, keadaan cabang tidak berubah
+    a.semua_cabang(false);
+    let tutup = a.rapi.tutup.clone();
+    assert!(tutup.contains("dig") && !ada(&teks(&mut a, &m.ctx), "Pemeriksaan dig block"));
+    a.rapi.cari = "PRESET".into();
+    let l = teks(&mut a, &m.ctx);
+    assert!(ada(&l, "Preset kelas kadar & tujuan") && ada(&l, "Dig Block") && !ada(&l, "Data Spasial"), "{:?}", l.iter().map(|x| &x.0).collect::<Vec<_>>());
+    a.rapi.cari = "tidak ada yang begini".into();
+    assert!(ada(&teks(&mut a, &m.ctx), "Tidak ada yang cocok."));
+    a.rapi.cari.clear();
+    assert_eq!(a.rapi.tutup, tutup);
+    // keadaan cabang diingat di komputer ini
+    let b = m.app("Budi");
+    assert_eq!(b.rapi.tutup, tutup);
+    a.semua_cabang(true);
+    assert!(a.rapi.tutup.is_empty());
+}
+
+#[test]
+fn status_langkah_mengikuti_pekerjaan() {
+    use crate::rapi::Status::*;
+    let (m, mut a) = meja_flitch("langkah9");
+    let s = |a: &App, id: &str| a.status_langkah().iter().find(|x| x.0 == id).unwrap().1;
+    assert_eq!((s(&a, "proj"), s(&a, "bm"), s(&a, "fl"), s(&a, "dig"), s(&a, "am"), s(&a, "wf")), (Opsional, Selesai, Selesai, Berikutnya, Belum, Opsional));
+    a.dig_otomatis();
+    m.selesai(&mut a);
+    assert_eq!((s(&a, "dig"), s(&a, "rep")), (Selesai, Selesai));
+    a.matikan_flitch();
+    assert_eq!(s(&a, "fl"), Berikutnya);
+    a.pilih = "bm".into();
+    klik_teks(&mut a, &m.ctx, "Berikutnya ▶");
+    assert_eq!(a.pilih, "ref");
+    klik_teks(&mut a, &m.ctx, "◀ Sebelumnya");
+    assert_eq!(a.pilih, "bm");
+}
+
+#[test]
+fn panel_pop_up_dan_letak_properti() {
+    let (m, mut a) = meja_flitch("pop9");
+    a.pilih = "dig.dest".into();
+    assert!(!ada(&teks(&mut a, &m.ctx), "Panel ini tampil di jendela pop-up."));
+    klik_teks(&mut a, &m.ctx, "Pop-up");
+    let l = teks(&mut a, &m.ctx);
+    assert!(ada(&l, "Panel ini tampil di jendela pop-up.") && ada(&l, "+ Aturan tujuan"));
+    // jendela tetap terbuka saat node lain dipilih, dan memilih node lain tidak mengganti isinya
+    a.pilih = "bm".into();
+    let l = teks(&mut a, &m.ctx);
+    assert!(ada(&l, "+ Aturan tujuan") && ada(&l, "Jumlah blok") && a.pilih == "bm");
+    let b = m.app("Budi");
+    assert!(b.rapi.pop("dig.dest") && b.rapi.pop("reg") && !b.rapi.pop("bm"), "pilihan diingat; register pop-up bawaan");
+    a.pilih = "dig.dest".into();
+    klik_teks(&mut a, &m.ctx, "Kembalikan ke panel");
+    let l = teks(&mut a, &m.ctx);
+    assert!(a.rapi.buka.is_empty() && ada(&l, "+ Aturan tujuan") && !ada(&l, "Panel ini tampil di jendela pop-up."));
+    // register: isi jendela mengikuti flitch yang dipilih
+    a.pilih = "reg".into();
+    teks(&mut a, &m.ctx);
+    assert_eq!(a.rapi.buka, [("reg".to_string(), "reg".to_string())]);
+    for p in [crate::rapi::Posisi::Kiri, crate::rapi::Posisi::Lepas, crate::rapi::Posisi::Kanan] {
+        a.rapi.posisi = p;
+        a.simpan_rapi();
+        a.pilih = "bm".into();
+        let l = teks(&mut a, &m.ctx);
+        let x = l.iter().find(|x| x.0.replace('\u{2009}', "") == "PROPERTI").unwrap().1.left();
+        assert!(if p == crate::rapi::Posisi::Kiri { x < 200.0 } else if p == crate::rapi::Posisi::Kanan { x > 1000.0 } else { (250.0..1000.0).contains(&x) }, "{p:?} {x}");
+        assert_eq!(m.app("Budi").rapi.posisi, p);
+    }
+    a.rapi.pohon = false;
+    assert!(!ada(&teks(&mut a, &m.ctx), "Data Spasial"));
+}
+
+#[test]
+fn panel_layer_dan_susunannya() {
+    let (m, mut a) = meja_flitch("layer9");
+    a.dig_otomatis();
+    m.selesai(&mut a);
+    let v = |a: &App, k: &str| a.layer().iter().find(|x| x.0 == k).unwrap().2;
+    assert_eq!((v(&a, "bx"), v(&a, "dg"), v(&a, "tp"), v(&a, "or")), (Some(true), Some(true), None, None));
+    klik_teks(&mut a, &m.ctx, "Layer");
+    assert!(a.rapi.layer);
+    klik_teks(&mut a, &m.ctx, "Kosongkan");
+    assert!(a.layer().iter().all(|x| x.2 != Some(true)), "{:?}", a.layer());
+    assert!(a.dig.l.iter().all(|g| !g.tampil));
+    klik_teks(&mut a, &m.ctx, "Referensi");
+    assert_eq!((v(&a, "bx"), v(&a, "dg"), v(&a, "am")), (Some(true), Some(true), Some(false)));
+    klik_teks(&mut a, &m.ctx, "Tambang");
+    assert_eq!((v(&a, "am"), v(&a, "pf"), v(&a, "sp")), (Some(true), Some(true), Some(false)));
+    klik_teks(&mut a, &m.ctx, "Semua");
+    assert_eq!(v(&a, "sp"), Some(false), "bidang sayatan tidak dipaksa menyala");
+}
+
+#[test]
+fn kabar_belum_diberi_tombol_pintas() {
+    use crate::rapi::pintas;
+    assert_eq!(pintas("Import block model dulu.").unwrap().1, "bm");
+    assert_eq!(pintas("Belum ada dig block yang dicentang di flitch aktif.").unwrap().1, "dig.auto");
+    assert_eq!(pintas("Gagal menyimpan: block model belum terbaca"), None);
+    assert_eq!(pintas("Tersimpan di folder A"), None);
+    let (m, mut a) = meja_flitch("pintas9");
+    a.pilih = "proj".into();
+    a.kabar("Belum ada dig block di flitch ini.", true);
+    klik_teks(&mut a, &m.ctx, "Buka Dig Block");
+    assert_eq!(a.pilih, "dig.auto");
+    assert!(!ada_kabar(&a, "Belum ada dig block"));
+}
+
+#[test]
+fn penjelas_dan_kotak_yang_ditutup_diingat() {
+    let (m, mut a) = meja_flitch("jelas9");
+    a.pilih = "fl".into();
+    let t = "SG blok yang ≤ 0 diatur di Block Model.";
+    assert!(!ada(&teks(&mut a, &m.ctx), t));
+    klik_teks(&mut a, &m.ctx, " i ");
+    assert!(ada(&teks(&mut a, &m.ctx), t));
+    assert!(ada(&teks(&mut a, &m.ctx), "Legenda"));
+    a.rapi.sembunyi = ["legenda", "slab"].map(String::from).into();
+    a.rapi.latar = 2;
+    a.simpan_rapi();
+    a.buka_2d(false);
+    let l = teks(&mut a, &m.ctx);
+    assert!(!ada(&l, "Legenda") && !ada(&l, "Potong data"));
+    let b = m.app("Budi");
+    assert!(b.rapi.penjelas && !b.rapi.tampak("legenda") && b.rapi.tampak("slab") && b.rapi.latar == 2, "bilah sayatan muncul lagi di sesi berikutnya");
+    crate::rapi::setel_penjelas(false);
+}
+
+/// Seluruh demo di atas data latihan yang ditanam di dalam exe.
+#[test]
+fn demo_penuh_dengan_data_latihan_lalu_project_kembali_persis() {
+    let m = Meja::baru("demo9");
+    let mut a = m.app("Budi");
+    a.muat_latihan();
+    m.selesai(&mut a);
+    assert!(a.dialog.is_none(), "{}", isi_pesan(&mut a).1);
+    assert_eq!((a.proyek.as_ref().unwrap().nama.as_str(), a.sp.ruj.muka.len()), ("Latihan_BM", 4));
+    a.simpan(true, "uji");
+    m.selesai(&mut a);
+    a.pilih = "dig.dest".into();
+    a.rapi.cari = "tujuan".into();
+    a.catat_tampilan();
+    let foto = |a: &App| (a.proyek.as_ref().unwrap().work.clone(), a.v.kam.clone(), a.v.p2.clone(), a.v.dua_d, a.pilih.clone(), a.rapi.cari.clone(), a.rapi.tutup.clone(), a.ubah, a.kotor_sejak, a.v.say.clone(), a.v.atur.ke_json());
+    let semula = foto(&a);
+    // semua berkas di folder data aplikasi beserta jam tulisnya
+    let isi_lokal = || {
+        fn jalan(d: &Path, o: &mut Vec<(PathBuf, u64, std::time::SystemTime)>) {
+            for e in fs::read_dir(d).unwrap().flatten() {
+                let x = e.metadata().unwrap();
+                if x.is_dir() { jalan(&e.path(), o) } else { o.push((e.path(), x.len(), x.modified().unwrap())) }
+            }
+        }
+        let mut o = vec![];
+        jalan(&m.d, &mut o);
+        o.sort();
+        o
+    };
+    let lokal = isi_lokal();
+    let n = a.susun_demo();
+    assert!(n.len() >= 34, "{}", n.len());
+    assert!(crate::demo::BAGIAN.iter().all(|b| n.iter().any(|l| l.bagian == *b)), "setiap bagian punya langkah");
+    let mut perlu: Vec<(&str, String)> = n.iter().flat_map(|l| l.sasaran.iter().map(|s| (s.1, l.judul.clone()))).collect();
+    let langkah = n.len();
+    assert!(a.demo_mulai(None));
+    let mut hasil = std::collections::BTreeMap::new();
+    let mut lewat = std::collections::BTreeSet::new();
+    let mulai = Instant::now();
+    while a.demo.is_some() {
+        lukis(&mut a, &m.ctx, 1480.0, 900.0);
+        // seolah tidak ada jeda simpan: tetap tidak boleh ada yang tersimpan
+        a.kotor_sejak = a.kotor_sejak.and(Instant::now().checked_sub(Duration::from_secs(9)));
+        let Some(d) = &a.demo else { break };
+        lewat.insert(d.ke);
+        perlu.retain(|p| !(d.tampak.contains(p.0)));
+        let l = &d.langkah[d.ke];
+        if !d.teks_hasil.is_empty() {
+            hasil.insert(l.judul.clone(), d.teks_hasil.clone());
+        }
+        assert!(a.dialog.is_none(), "{}", isi_pesan(&mut a).1);
+        assert!(mulai.elapsed() < Duration::from_secs(300), "demo macet di {}", a.demo.as_ref().map_or(0, |d| d.ke));
+        if a.kerja.sibuk() {
+            let b = a.kerja.tunggu();
+            b(&mut a);
+        } else {
+            a.demo_maju(0.1);
+        }
+    }
+    assert_eq!(lewat.len(), langkah, "setiap langkah pernah tampil");
+    assert_eq!(perlu, vec![], "sasaran yang tidak pernah terlihat");
+    for (j, awal) in [("Dig block otomatis", "dig block"), ("Reporting block model", "blok"), ("Beberapa desain pit sekaligus", "fase1"), ("Progres topo ke topo", " t")] {
+        assert!(hasil.get(j).is_some_and(|h| h.contains(awal)), "{j}: {hasil:?}");
+    }
+    println!("{hasil:#?}");
+    assert_eq!(isi_lokal(), lokal, "tidak ada yang tersimpan selama demo");
+    let akhir = foto(&a);
+    assert_eq!((&akhir.0, &akhir.4, &akhir.5, &akhir.6, akhir.7, akhir.8, akhir.3), (&semula.0, &semula.4, &semula.5, &semula.6, semula.7, semula.8, semula.3));
+    assert_eq!((akhir.1, akhir.2, akhir.9, akhir.10), (semula.1, semula.2, semula.9, semula.10));
+    a.v.kotor = true;
+    a.catat_tampilan();
+    assert_eq!(a.proyek.as_ref().unwrap().work, semula.0, "setelan yang terpasang juga kembali");
+    // data latihan dimuat lagi = proyek yang sama dibuka, bukan salinan kedua
+    a.segarkan_daftar();
+    m.selesai(&mut a);
+    let k = a.daftar.len();
+    a.muat_latihan();
+    m.selesai(&mut a);
+    a.segarkan_daftar();
+    m.selesai(&mut a);
+    assert_eq!((a.daftar.len(), a.dialog.is_none()), (k, true));
+}
+
+#[test]
+fn demo_dihentikan_pekerjaan_lain_dan_tombolnya() {
+    use egui::{Key, Modifiers};
+    let (m, mut a) = meja_flitch("henti9");
+    a.dig_otomatis();
+    m.selesai(&mut a);
+    a.jalankan_reporting(false);
+    m.selesai(&mut a);
+    a.catat_tampilan();
+    let semula = a.proyek.as_ref().unwrap().work.clone();
+    let lap = a.lp.hasil.as_ref().map(|h| std::sync::Arc::as_ptr(&h.h));
+    assert!(lap.is_some() && a.demo_mulai(Some("Dig block")));
+    let ke = a.demo.as_ref().unwrap().ke;
+    assert_eq!(a.demo.as_ref().unwrap().langkah[ke].bagian, "Dig block");
+    let t = |a: &mut App, k| tekan(a, &m.ctx, k, Modifiers::NONE);
+    t(&mut a, Key::ArrowRight);
+    assert_eq!(a.demo.as_ref().unwrap().ke, ke + 1);
+    t(&mut a, Key::ArrowLeft);
+    assert_eq!(a.demo.as_ref().unwrap().ke, ke);
+    t(&mut a, Key::Space);
+    assert!(a.demo.as_ref().unwrap().jeda);
+    let w = a.demo.as_ref().unwrap().t;
+    a.demo_maju(5.0);
+    assert_eq!(a.demo.as_ref().unwrap().t, w, "jeda");
+    // klik di luar bilah demo tidak sampai ke aplikasi, tombol lain juga tidak
+    let p = teks(&mut a, &m.ctx).iter().find(|x| x.0 == "As-Mined").unwrap().1.center();
+    let pilih = a.pilih.clone();
+    klik_di(&mut a, &m.ctx, p);
+    assert_eq!(a.pilih, pilih);
+    a.demo_lompat(3);
+    t(&mut a, Key::Escape);
+    assert!(a.demo.is_none());
+    m.selesai(&mut a);
+    assert_eq!(a.proyek.as_ref().unwrap().work, semula);
+    assert_eq!((a.lp.hasil.as_ref().map(|h| std::sync::Arc::as_ptr(&h.h)), a.basi()[0]), (lap, false), "laporan pengguna tidak hilang dan tidak dianggap basi");
+    // menyimpan atau menutup: demo berhenti dulu, yang tersimpan adalah pekerjaan pengguna
+    assert!(a.demo_mulai(Some("Dig block")));
+    a.demo_lompat(5);
+    a.minta_tutup();
+    m.selesai(&mut a);
+    assert!(a.demo.is_none() && a.boleh_tutup);
+    assert_eq!(a.proyek.as_ref().unwrap().work, semula);
+}
+
+#[test]
+fn bahasa_diganti_dan_diingat() {
+    let (m, mut a) = meja_flitch("bahasa9");
+    kunci(&a.pref).setel("bahasa", serde_json::json!("en-GB"));
+    let _b = m.app("Budi");
+    let l = teks(&mut a, &m.ctx);
+    crate::bahasa::setel("id");
+    assert!(ada(&l, "Project") && ada(&l, "View") && !ada(&l, "Tampilan"), "{:?}", l.iter().map(|x| &x.0).take(12).collect::<Vec<_>>());
 }

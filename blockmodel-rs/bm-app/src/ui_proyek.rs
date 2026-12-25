@@ -1,4 +1,5 @@
 //! Tampilan project: layar awal, menu Proyek, panel Properti, bilah peringatan, jendela tanya.
+use crate::bahasa::tr;
 use crate::sesi::{Dialog, LetakSumber};
 use crate::{App, tema};
 use bm_core::{json, kemas, proyek, waktu};
@@ -6,24 +7,24 @@ use eframe::egui::{self, RichText};
 use std::path::PathBuf;
 
 fn pilih_folder(judul: &str, awal: Option<&PathBuf>) -> Option<PathBuf> {
-    let mut d = rfd::FileDialog::new().set_title(judul);
+    let mut d = rfd::FileDialog::new().set_title(tr(judul));
     if let Some(p) = awal {
         d = d.set_directory(p);
     }
     d.pick_folder()
 }
 pub fn pilih_bm() -> Option<PathBuf> {
-    rfd::FileDialog::new().set_title("Pilih file block model").add_filter("Block model", &["mdl", "csv", "txt"]).pick_file()
+    rfd::FileDialog::new().set_title(tr("Pilih file block model")).add_filter("Block model", &["mdl", "csv", "txt"]).pick_file()
 }
 fn pilih_proyek(judul: &str, jenis: &[&str]) -> Option<PathBuf> {
-    rfd::FileDialog::new().set_title(judul).add_filter("Proyek GC-Ex", jenis).pick_file()
+    rfd::FileDialog::new().set_title(tr(judul)).add_filter("Proyek GC-Ex", jenis).pick_file()
 }
 /// `true` bila tombol tebal (tindakan utama) ditekan.
 pub fn utama(ui: &mut egui::Ui, t: &str) -> bool {
     ui.button(tema::tebal(t)).clicked()
 }
 fn baris(ui: &mut egui::Ui, k: &str, v: impl Into<egui::WidgetText>) {
-    ui.colored_label(tema::redup(), k);
+    ui.colored_label(tema::redup(), tr(k));
     ui.add(egui::Label::new(v).wrap());
     ui.end_row();
 }
@@ -35,7 +36,7 @@ impl App {
             egui::Frame::new().inner_margin(24).show(ui, |ui| {
                 ui.set_max_width(760.0);
                 ui.label(tema::tebal("GC-Ex Block Model").size(20.0).color(tema::pri()));
-                ui.label("Buka folder proyek tim, file .prj dari rekan, atau proyek yang tersimpan di komputer ini.");
+                ui.label(tr("Buka folder proyek tim, file .prj dari rekan, atau proyek yang tersimpan di komputer ini."));
                 ui.add_space(10.0);
                 ui.horizontal_wrapped(|ui| {
                     if utama(ui, "Buka folder proyek…")
@@ -43,17 +44,20 @@ impl App {
                     {
                         self.buka_folder(d);
                     }
-                    if ui.button("Buka file .prj / .dh3d…").clicked()
+                    if ui.button(tr("Buka file .prj / .dh3d…")).clicked()
                         && let Some(p) = pilih_proyek("Buka file proyek", &["prj", "dh3d"])
                     {
                         self.buka_berkas(p);
                     }
-                    if ui.button("Proyek baru dari block model…").clicked() {
+                    if ui.button(tr("Proyek baru dari block model…")).clicked() {
                         self.pilih_impor();
+                    }
+                    if ui.button(tr("Muat data latihan simulasi")).on_hover_text(tr("Block model, dua desain pit, dan dua survei topografi fiktif, sama dengan data buku tutorial")).clicked() {
+                        self.muat_latihan();
                     }
                     if let Some(d) = self.folder_terakhir.clone() {
                         let n = d.file_name().unwrap_or_default().to_string_lossy().into_owned();
-                        if ui.button(format!("Folder terakhir: {n}")).on_hover_text(d.display().to_string()).clicked() {
+                        if ui.button(tr(format!("Folder terakhir: {n}"))).on_hover_text(d.display().to_string()).clicked() {
                             self.buka_folder(d);
                         }
                     }
@@ -61,17 +65,17 @@ impl App {
                 ui.add_space(16.0);
                 ui.label(tema::judul_seksi("Proyek di komputer ini"));
                 if self.daftar.is_empty() {
-                    ui.colored_label(tema::redup(), "Belum ada. Setiap proyek yang dibuka otomatis disalin ke sini.");
+                    ui.colored_label(tema::redup(), tr("Belum ada. Setiap proyek yang dibuka otomatis disalin ke sini."));
                 }
                 let mut buka = None;
                 for e in &self.daftar {
                     egui::Frame::new().fill(tema::panel()).stroke(egui::Stroke::new(1.0, tema::garis())).inner_margin(8).corner_radius(4).show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                if ui.button("Hapus…").on_hover_text("Hapus salinan di komputer ini").clicked() {
+                                if ui.button(tr("Hapus…")).on_hover_text(tr("Hapus salinan di komputer ini")).clicked() {
                                     self.dialog = Some(Dialog::Hapus(e.nama.clone()));
                                 }
-                                if ui.button("Buka").clicked() {
+                                if ui.button(tr("Buka")).clicked() {
                                     buka = Some(e.clone());
                                 }
                                 ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
@@ -100,7 +104,7 @@ impl App {
         let bebas = self.salin.is_none();
         let nama = self.proyek.as_ref().map(|p| p.nama.clone()).unwrap_or_default();
         let tekan = |ui: &mut egui::Ui, on: bool, t: &str| {
-            let k = ui.add_enabled(on, egui::Button::new(t)).clicked();
+            let k = ui.add_enabled(on, egui::Button::new(tr(t))).clicked();
             if k {
                 ui.close();
             }
@@ -133,14 +137,14 @@ impl App {
             }
         }
         if tekan(ui, ada && bebas, "Simpan salinan proyek (.dh3d)…")
-            && let Some(f) = rfd::FileDialog::new().set_title("Simpan salinan proyek").add_filter("Proyek GC-Ex", &["dh3d"]).set_file_name(format!("{}.dh3d", kemas::slug_dh3d(&nama))).save_file()
+            && let Some(f) = rfd::FileDialog::new().set_title(tr("Simpan salinan proyek")).add_filter("Proyek GC-Ex", &["dh3d"]).set_file_name(format!("{}.dh3d", kemas::slug_dh3d(&nama))).save_file()
         {
             self.simpan_dh3d(f);
         }
         if let LetakSumber::Arsip(_, n) = &self.sumber {
             let n = n.clone();
             if tekan(ui, bebas, "Ambil file sumber dari .prj…")
-                && let Some(f) = rfd::FileDialog::new().set_title("Simpan file sumber").set_file_name(&n).save_file()
+                && let Some(f) = rfd::FileDialog::new().set_title(tr("Simpan file sumber")).set_file_name(&n).save_file()
             {
                 self.ekstrak_sumber(f);
             }
@@ -170,7 +174,7 @@ impl App {
     }
     fn pilih_simpan_prj(&mut self, sumber: Option<(String, LetakSumber)>) {
         let nama = self.proyek.as_ref().map(|p| kemas::slug_prj(&p.nama)).unwrap_or_default();
-        if let Some(f) = rfd::FileDialog::new().set_title("Simpan sebagai file .prj").add_filter("Proyek GC-Ex", &["prj"]).set_file_name(format!("{nama}.prj")).save_file() {
+        if let Some(f) = rfd::FileDialog::new().set_title(tr("Simpan sebagai file .prj")).add_filter("Proyek GC-Ex", &["prj"]).set_file_name(format!("{nama}.prj")).save_file() {
             self.simpan_prj(f, sumber);
         }
     }
@@ -222,13 +226,13 @@ impl App {
     // ---------- properti ----------
     pub fn ui_properti_proyek(&mut self, ui: &mut egui::Ui) {
         let Some(p) = &self.proyek else {
-            ui.colored_label(tema::redup(), "Belum ada proyek yang dibuka.");
+            ui.colored_label(tema::redup(), tr("Belum ada proyek yang dibuka."));
             return;
         };
         let mut site = self.ketik_site.take().unwrap_or_else(|| p.site().to_string());
         let (nama, isi, sumber) = (p.nama.clone(), p.ringkasan(), p.sumber());
-        let lb = ui.label("Nama project site");
-        let r = ui.add(egui::TextEdit::singleline(&mut site).char_limit(80).desired_width(f32::INFINITY)).labelled_by(lb.id).on_hover_text("Tampil di bilah atas, layout, dan laporan");
+        let lb = ui.label(tr("Nama project site"));
+        let r = ui.add(egui::TextEdit::singleline(&mut site).char_limit(80).desired_width(f32::INFINITY)).labelled_by(lb.id).on_hover_text(tr("Tampil di bilah atas, layout, dan laporan"));
         if r.changed() {
             self.proyek.as_mut().unwrap().setel_site(&site);
             self.kotor();
@@ -274,7 +278,7 @@ impl App {
                 };
                 baris(ui, "Lokasi", l);
             });
-            if self.folder.is_some() && self.sumber == LetakSumber::Hilang && ui.button("Cari file sumber…").clicked() {
+            if self.folder.is_some() && self.sumber == LetakSumber::Hilang && ui.button(tr("Cari file sumber…")).clicked() {
                 self.cari_sumber();
             }
         }
@@ -291,10 +295,10 @@ impl App {
             ui.set_width(420.0);
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.add(egui::Label::new(t).wrap());
+                ui.add(egui::Label::new(tr(t)).wrap());
             });
-            ui.label("Lebih lama dari biasanya. Folder di jaringan mungkin lambat atau terputus.");
-            batal = ui.button("Batalkan").clicked();
+            ui.label(tr("Lebih lama dari biasanya. Folder di jaringan mungkin lambat atau terputus."));
+            batal = ui.button(tr("Batalkan")).clicked();
         });
         if batal {
             self.batalkan_sibuk();
@@ -318,19 +322,19 @@ impl App {
                 ui.label(tema::tebal(t).size(15.0).color(tema::pri()));
                 ui.add_space(4.0);
             };
-            let batal = |ui: &mut egui::Ui, t: &str| ui.button(t).clicked();
+            let batal = |ui: &mut egui::Ui, t: &str| ui.button(tr(t)).clicked();
             match &mut d {
                 Dialog::Pesan(j, t) => {
                     judul(ui, j);
-                    ui.label(&*t);
+                    ui.label(tr(&*t));
                     if utama(ui, "Tutup") {
                         lalu!(|_, _| {});
                     }
                 }
                 Dialog::Nama(n, f) => {
                     judul(ui, "Nama Anda");
-                    ui.label("Dicatat pada setiap simpanan dan dilihat rekan yang membuka proyek yang sama.");
-                    let lb = ui.label("Nama pengguna");
+                    ui.label(tr("Dicatat pada setiap simpanan dan dilihat rekan yang membuka proyek yang sama."));
+                    let lb = ui.label(tr("Nama pengguna"));
                     let r = ui.add(egui::TextEdit::singleline(n).char_limit(40).desired_width(f32::INFINITY)).labelled_by(lb.id);
                     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                     if ui.memory(|m| m.focused().is_none()) && !enter {
@@ -356,8 +360,8 @@ impl App {
                 }
                 Dialog::Dipakai(b, l) => {
                     judul(ui, "Proyek sedang dipakai");
-                    ui.label(format!("{} sedang membuka proyek di folder \"{}\" (aktif {} menit lalu).", l.nama, b.folder.nama(), l.menit));
-                    ui.label("Buka hanya-baca untuk melihat dan mengekspor. Ambil alih hanya bila Anda yakin orang itu sudah selesai.");
+                    ui.label(tr(format!("{} sedang membuka proyek di folder \"{}\" (aktif {} menit lalu).", l.nama, b.folder.nama(), l.menit)));
+                    ui.label(tr("Buka hanya-baca untuk melihat dan mengekspor. Ambil alih hanya bila Anda yakin orang itu sudah selesai."));
                     ui.horizontal(|ui| {
                         if utama(ui, "Buka hanya-baca") {
                             lalu!(|a, d| if let Dialog::Dipakai(mut b, l) = d {
@@ -366,7 +370,7 @@ impl App {
                                 a.baca_data(b);
                             });
                         }
-                        if ui.button("Ambil alih").clicked() {
+                        if ui.button(tr("Ambil alih")).clicked() {
                             lalu!(|a, d| if let Dialog::Dipakai(mut b, _) = d {
                                 b.folder.ambil_alih();
                                 a.baca_data(b);
@@ -379,8 +383,8 @@ impl App {
                 }
                 Dialog::Rusak(b, e, n) => {
                     judul(ui, "File proyek rusak");
-                    ui.label(format!("gcex_project.json di folder ini rusak: {e}."));
-                    ui.label(format!("Backup valid terbaru: {n}, rev {}, disimpan {} oleh {}.", json::bulat(&b.isi.meta, "rev"), waktu::tampil_iso(json::teks(&b.isi.meta, "savedAt")), json::teks(&b.isi.meta, "savedBy")));
+                    ui.label(tr(format!("gcex_project.json di folder ini rusak: {e}.")));
+                    ui.label(tr(format!("Backup valid terbaru: {n}, rev {}, disimpan {} oleh {}.", json::bulat(&b.isi.meta, "rev"), waktu::tampil_iso(json::teks(&b.isi.meta, "savedAt")), json::teks(&b.isi.meta, "savedBy"))));
                     ui.horizontal(|ui| {
                         if utama(ui, "Buka dari backup") {
                             lalu!(|a, d| if let Dialog::Rusak(b, ..) = d {
@@ -394,13 +398,13 @@ impl App {
                 }
                 Dialog::TanpaData(_) => {
                     judul(ui, "Data spasial tidak ditemukan");
-                    ui.label("gcex_data.json hilang atau tidak cocok dengan versi proyek ini, dan salinannya tidak ada di backup/data. Dig block, as-mined, dan laporan tetap bisa dibuka, tetapi topografi dan desain pit kosong.");
-                    ui.colored_label(tema::awas(), "Bila dibuka lalu disimpan, versi tanpa data spasial itu yang masuk ke folder.");
+                    ui.label(tr("gcex_data.json hilang atau tidak cocok dengan versi proyek ini, dan salinannya tidak ada di backup/data. Dig block, as-mined, dan laporan tetap bisa dibuka, tetapi topografi dan desain pit kosong."));
+                    ui.colored_label(tema::awas(), tr("Bila dibuka lalu disimpan, versi tanpa data spasial itu yang masuk ke folder."));
                     ui.horizontal(|ui| {
                         if utama(ui, "Batal") {
                             lalu!(|_, _| {});
                         }
-                        if ui.button("Buka tanpa data spasial").clicked() {
+                        if ui.button(tr("Buka tanpa data spasial")).clicked() {
                             lalu!(|a, d| if let Dialog::TanpaData(b) = d {
                                 a.buka_tanpa_data(b);
                             });
@@ -409,14 +413,14 @@ impl App {
                 }
                 Dialog::Cadangan(l, pilih) => {
                     judul(ui, "Pulihkan dari backup");
-                    ui.label("Pilih versi. Keadaan sekarang disimpan dulu sebagai versi tersendiri, jadi bisa dikembalikan.");
+                    ui.label(tr("Pilih versi. Keadaan sekarang disimpan dulu sebagai versi tersendiri, jadi bisa dikembalikan."));
                     if l.is_empty() {
-                        ui.colored_label(tema::redup(), "Belum ada backup di folder ini.");
+                        ui.colored_label(tema::redup(), tr("Belum ada backup di folder ini."));
                     }
                     egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
                         for (i, c) in l.iter().enumerate() {
                             let t = format!("rev {} · {} · {} · {} · {}", json::bulat(&c.meta, "rev"), waktu::tampil_iso(json::teks(&c.meta, "savedAt")), json::teks(&c.meta, "savedBy"), c.jenis, proyek::ukuran(c.ukuran));
-                            if ui.selectable_label(*pilih == Some(i), t).on_hover_text(format!("{}\n{}", c.nama, json::teks(&c.meta, "why"))).clicked() {
+                            if ui.selectable_label(*pilih == Some(i), tr(t)).on_hover_text(tr(format!("{}\n{}", c.nama, json::teks(&c.meta, "why")))).clicked() {
                                 *pilih = Some(i);
                             }
                         }
@@ -434,19 +438,19 @@ impl App {
                 }
                 Dialog::Sambungkan { s, salin, pesan, beda } => {
                     judul(ui, "Sambungkan file");
-                    ui.label("File sumber block model tidak ditemukan di folder proyek. Dig block dan data lain tetap ada; block model perlu file ini.");
+                    ui.label(tr("File sumber block model tidak ditemukan di folder proyek. Dig block dan data lain tetap ada; block model perlu file ini."));
                     ui.label(tema::tebal(format!("{} ({})", s.nama, if s.ukuran > 0 { proyek::ukuran(s.ukuran) } else { "ukuran tidak tercatat".into() })));
                     if let Some(b) = beda {
-                        ui.colored_label(tema::awas(), format!("Ada file senama dengan ukuran berbeda: {}", b.display()));
+                        ui.colored_label(tema::awas(), tr(format!("Ada file senama dengan ukuran berbeda: {}", b.display())));
                     }
                     let boleh = !self.tampak.hanya_baca;
-                    ui.add_enabled(boleh, egui::Checkbox::new(salin, "Salin ke folder proyek (sumber/) agar rekan tim juga bisa membukanya"));
+                    ui.add_enabled(boleh, egui::Checkbox::new(salin, tr("Salin ke folder proyek (sumber/) agar rekan tim juga bisa membukanya")));
                     if !pesan.is_empty() {
                         ui.colored_label(tema::awas(), &*pesan);
                     }
                     ui.horizontal(|ui| {
                         if utama(ui, "Cari file…")
-                            && let Some(f) = rfd::FileDialog::new().set_title(format!("Cari {}", s.nama)).pick_file()
+                            && let Some(f) = rfd::FileDialog::new().set_title(tr(format!("Cari {}", s.nama))).pick_file()
                         {
                             let n = f.file_name().unwrap_or_default().to_string_lossy().into_owned();
                             let u = f.metadata().map_or(0, |m| m.len());
@@ -463,7 +467,7 @@ impl App {
                                 lalu!(App::pakai_sumber);
                             }
                         }
-                        if beda.is_some() && ui.button("Tetap pakai file itu").clicked() {
+                        if beda.is_some() && ui.button(tr("Tetap pakai file itu")).clicked() {
                             lalu!(App::pakai_sumber);
                         }
                         if batal(ui, "Lewati") {
@@ -473,7 +477,7 @@ impl App {
                 }
                 Dialog::SalinSumber(s) => {
                     judul(ui, "Salin file sumber ke folder proyek?");
-                    ui.label(format!("{} ({}) disalin ke sumber/ di folder proyek, sehingga rekan tim bisa membuka block model yang sama.", s.nama, proyek::ukuran(s.ukuran)));
+                    ui.label(tr(format!("{} ({}) disalin ke sumber/ di folder proyek, sehingga rekan tim bisa membuka block model yang sama.", s.nama, proyek::ukuran(s.ukuran))));
                     ui.horizontal(|ui| {
                         if utama(ui, "Salin file") {
                             lalu!(|a, d| if let Dialog::SalinSumber(s) = d {
@@ -488,11 +492,11 @@ impl App {
                 }
                 Dialog::PrjSumber(s, sertakan) => {
                     judul(ui, "Simpan sebagai file .prj");
-                    ui.label("Satu file berisi seluruh pekerjaan, untuk dikirim ke rekan.");
+                    ui.label(tr("Satu file berisi seluruh pekerjaan, untuk dikirim ke rekan."));
                     let punya = matches!(self.sumber, LetakSumber::Berkas(_) | LetakSumber::Arsip(..));
-                    ui.add_enabled(punya, egui::Checkbox::new(sertakan, format!("Sertakan file block model {} ({})", s.nama, proyek::ukuran(s.ukuran))));
+                    ui.add_enabled(punya, egui::Checkbox::new(sertakan, tr(format!("Sertakan file block model {} ({})", s.nama, proyek::ukuran(s.ukuran)))));
                     if !punya {
-                        ui.colored_label(tema::awas(), "File block model belum ditemukan, jadi tidak bisa disertakan.");
+                        ui.colored_label(tema::awas(), tr("File block model belum ditemukan, jadi tidak bisa disertakan."));
                     }
                     ui.horizontal(|ui| {
                         if utama(ui, "Pilih lokasi…") {
@@ -508,9 +512,9 @@ impl App {
                 }
                 Dialog::Database(i) => {
                     judul(ui, "Database proyek (gcex_proyek.db)");
-                    ui.label(format!("Ukuran {}. Bisa dibuka dengan aplikasi SQLite apa pun.", proyek::ukuran(i.ukuran)));
+                    ui.label(tr(format!("Ukuran {}. Bisa dibuka dengan aplikasi SQLite apa pun.", proyek::ukuran(i.ukuran))));
                     if let Some([w, o, ap, v]) = &i.sinkron {
-                        ui.label(format!("Sinkron terakhir {w} oleh {o} ({ap} {v})."));
+                        ui.label(tr(format!("Sinkron terakhir {w} oleh {o} ({ap} {v}).")));
                     }
                     egui::ScrollArea::vertical().max_height(340.0).show(ui, |ui| {
                         egui::Grid::new("db_tabel").num_columns(2).striped(true).show(ui, |ui| {
@@ -530,14 +534,14 @@ impl App {
                         if utama(ui, "Tutup") {
                             lalu!(|_, _| {});
                         }
-                        if ui.button("Sinkronkan sekarang").clicked() {
+                        if ui.button(tr("Sinkronkan sekarang")).clicked() {
                             lalu!(|a, _| a.sinkronkan_db());
                         }
                     });
                 }
                 Dialog::Lepas => {
                     judul(ui, "Lepas folder proyek?");
-                    ui.label("Pekerjaan berikutnya hanya tersimpan di komputer ini. Isi folder tidak dihapus.");
+                    ui.label(tr("Pekerjaan berikutnya hanya tersimpan di komputer ini. Isi folder tidak dihapus."));
                     ui.horizontal(|ui| {
                         if utama(ui, "Lepas folder") {
                             lalu!(|a, _| a.lepas_dari_folder());
@@ -549,7 +553,7 @@ impl App {
                 }
                 Dialog::Hapus(n) => {
                     judul(ui, "Hapus salinan di komputer ini?");
-                    ui.label(format!("Salinan \"{n}\" di komputer ini dihapus dan tidak bisa dikembalikan. Folder proyek, bila ada, tidak disentuh."));
+                    ui.label(tr(format!("Salinan \"{n}\" di komputer ini dihapus dan tidak bisa dikembalikan. Folder proyek, bila ada, tidak disentuh.")));
                     ui.horizontal(|ui| {
                         if utama(ui, "Hapus salinan") {
                             lalu!(|a, d| if let Dialog::Hapus(n) = d {
@@ -563,7 +567,7 @@ impl App {
                 }
                 Dialog::Tanya(j, t, ya, _) => {
                     judul(ui, j);
-                    ui.label(&*t);
+                    ui.label(tr(&*t));
                     ui.horizontal(|ui| {
                         if utama(ui, ya) {
                             lalu!(|a, d| if let Dialog::Tanya(.., f) = d {
@@ -577,7 +581,7 @@ impl App {
                 }
                 Dialog::Pilih(j, t, l) => {
                     judul(ui, j);
-                    ui.label(&*t);
+                    ui.label(tr(&*t));
                     ui.horizontal_wrapped(|ui| {
                         for (i, (n, _)) in l.iter().enumerate() {
                             if if i == 0 { utama(ui, n) } else { batal(ui, n) } {
@@ -594,7 +598,7 @@ impl App {
                 Dialog::HapusBlok => {
                     let n = self.v.model().map(|m| m.nama.clone()).or(self.proyek.as_ref().and_then(|p| p.work["bxName"].as_str().map(Into::into))).unwrap_or_default();
                     judul(ui, "Hapus block model?");
-                    ui.label(format!("Block model \"{n}\" beserta kelas warnanya dilepas dari proyek ini. File sumbernya dan data proyek yang lain tidak disentuh."));
+                    ui.label(tr(format!("Block model \"{n}\" beserta kelas warnanya dilepas dari proyek ini. File sumbernya dan data proyek yang lain tidak disentuh.")));
                     ui.horizontal(|ui| {
                         if utama(ui, "Hapus block model") {
                             lalu!(|a, _| a.hapus_blok());
@@ -606,7 +610,7 @@ impl App {
                 }
                 Dialog::ProyekBaru(f) => {
                     judul(ui, "Folder belum berisi proyek");
-                    ui.label(format!("Folder \"{}\" belum berisi proyek GC-Ex. Buat proyek baru di sana dari file block model (.mdl atau CSV)?\n\nUntuk memindahkan proyek yang sudah ada, buka dulu proyek itu, lalu pilih folder ini lagi.", f.display()));
+                    ui.label(tr(format!("Folder \"{}\" belum berisi proyek GC-Ex. Buat proyek baru di sana dari file block model (.mdl atau CSV)?\n\nUntuk memindahkan proyek yang sudah ada, buka dulu proyek itu, lalu pilih folder ini lagi.", f.display())));
                     ui.horizontal(|ui| {
                         if utama(ui, "Pilih file block model…") {
                             lalu!(|a, d| if let Dialog::ProyekBaru(f) = d {
@@ -622,17 +626,17 @@ impl App {
                 }
                 Dialog::BelumAman(e, t) => {
                     judul(ui, "Perubahan terakhir belum tersimpan");
-                    ui.label(format!("Penyebab: {e}."));
+                    ui.label(tr(format!("Penyebab: {e}.")));
                     if self.belum_lokal() {
-                        ui.colored_label(tema::awas(), "Perubahan terakhir belum ada di mana pun, termasuk di komputer ini. Bila dilanjutkan, perubahan itu hilang.");
+                        ui.colored_label(tema::awas(), tr("Perubahan terakhir belum ada di mana pun, termasuk di komputer ini. Bila dilanjutkan, perubahan itu hilang."));
                     } else if self.belum_folder() {
-                        ui.label("Pekerjaan terakhir sudah tersimpan di komputer ini, tetapi belum masuk folder proyek, jadi rekan tim belum melihatnya.");
+                        ui.label(tr("Pekerjaan terakhir sudah tersimpan di komputer ini, tetapi belum masuk folder proyek, jadi rekan tim belum melihatnya."));
                     }
                     ui.horizontal(|ui| {
                         if utama(ui, "Batal") {
                             lalu!(|_, _| {});
                         }
-                        if ui.button(if t.tutup { "Tetap tutup" } else { "Tetap lanjut" }).clicked() {
+                        if ui.button(tr(if t.tutup { "Tetap tutup" } else { "Tetap lanjut" })).clicked() {
                             lalu!(|a, d| if let Dialog::BelumAman(_, t) = d {
                                 a.lanjut_tanpa_aman(t);
                             });
@@ -655,7 +659,7 @@ impl App {
                 Dialog::Tentang => {
                     judul(ui, &crate::judul());
                     ui.label(crate::HAK_CIPTA);
-                    ui.label("Prototipe native. Pakai GC-Ex Block Model yang biasa untuk pekerjaan nyata.");
+                    ui.label(tr("Prototipe native. Pakai GC-Ex Block Model yang biasa untuk pekerjaan nyata."));
                     if utama(ui, "Tutup") {
                         lalu!(|_, _| {});
                     }

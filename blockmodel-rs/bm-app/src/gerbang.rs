@@ -1,5 +1,6 @@
 //! Gerbang aplikasi, sama dengan versi Electron: syarat penggunaan disetujui sekali per versi, lalu lisensi GC-Ex terikat
 //! komputer. Kedua berkasnya dipakai bersama GC-Ex Block Model yang terpasang.
+use crate::bahasa::tr;
 use crate::{App, tema};
 use bm_core::lisensi::{self, Hasil, KODE_APP, Penyimpan};
 use bm_core::waktu;
@@ -77,7 +78,7 @@ impl App {
                     }
                 }
             }
-            if ui.button("Tidak setuju (keluar)").clicked() {
+            if ui.button(tr("Tidak setuju (keluar)")).clicked() {
                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
             }
         });
@@ -87,26 +88,26 @@ impl App {
         let batal = self.gerbang_batal;
         let Some(l) = &mut self.lisensi else { return };
         ui.label(tema::tebal("Aktivasi GC-Ex Block Model").size(17.0).color(tema::pri()));
-        ui.label("Kirim ID komputer ini ke penerbit GC-Ex, lalu tempel kunci lisensi yang Anda terima, atau buka file .gcexlic.");
+        ui.label(tr("Kirim ID komputer ini ke penerbit GC-Ex, lalu tempel kunci lisensi yang Anda terima, atau buka file .gcexlic."));
         ui.add_space(8.0);
         ui.label(tema::tebal("ID komputer"));
         ui.horizontal(|ui| {
             ui.label(RichText::new(&l.p.mid).monospace().size(20.0).color(tema::pri()));
-            if ui.button("Salin").clicked() {
+            if ui.button(tr("Salin")).clicked() {
                 ui.ctx().copy_text(l.p.mid.clone());
                 l.pesan = Some(("ID komputer disalin.".into(), true));
             }
         });
         ui.add_space(8.0);
         let lb = ui.label(tema::tebal("Kunci lisensi"));
-        ui.add(egui::TextEdit::multiline(&mut l.teks).desired_rows(4).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace).hint_text("GCEX1.…")).labelled_by(lb.id);
+        ui.add(egui::TextEdit::multiline(&mut l.teks).desired_rows(4).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace).hint_text(tr("GCEX1.…"))).labelled_by(lb.id);
         let mut aktifkan = false;
         ui.horizontal(|ui| {
             if ui.add_enabled(!l.teks.trim().is_empty(), egui::Button::new(tema::tebal("Aktifkan"))).clicked() {
                 aktifkan = true;
             }
-            if ui.button("Buka file lisensi…").clicked()
-                && let Some(f) = rfd::FileDialog::new().set_title("Buka file lisensi GC-Ex").add_filter("Lisensi GC-Ex", &["gcexlic", "txt"]).pick_file()
+            if ui.button(tr("Buka file lisensi…")).clicked()
+                && let Some(f) = rfd::FileDialog::new().set_title(tr("Buka file lisensi GC-Ex")).add_filter("Lisensi GC-Ex", &["gcexlic", "txt"]).pick_file()
             {
                 match std::fs::read_to_string(&f) {
                     Ok(t) => {
@@ -116,10 +117,10 @@ impl App {
                     Err(e) => l.pesan = Some((format!("File tidak terbaca: {e}"), false)),
                 }
             }
-            if batal && ui.button("Batal").clicked() {
+            if batal && ui.button(tr("Batal")).clicked() {
                 self.gerbang = Gerbang::Buka;
             }
-            if ui.button("Keluar").clicked() {
+            if ui.button(tr("Keluar")).clicked() {
                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
             }
         });
@@ -137,13 +138,13 @@ impl App {
         if let Some((m, baik)) = &l.pesan {
             ui.colored_label(if *baik { tema::oke() } else { tema::awas() }, m);
         }
-        ui.label(RichText::new(format!("Berkas lisensi: {}", l.p.berkas.display())).small().color(tema::redup()));
+        ui.label(RichText::new(tr(format!("Berkas lisensi: {}", l.p.berkas.display()))).small().color(tema::redup()));
     }
 
     /// Isi jendela Bantuan > Lisensi GC-Ex. `true` = tutup jendelanya.
     pub fn ui_info_lisensi(&mut self, ui: &mut egui::Ui) -> bool {
         let Some(l) = &self.lisensi else {
-            ui.label("Lisensi tidak diperiksa pada sesi ini.");
+            ui.label(tr("Lisensi tidak diperiksa pada sesi ini."));
             return false;
         };
         let r: Hasil = l.p.periksa(KODE_APP);
@@ -161,7 +162,7 @@ impl App {
                 ui.end_row();
             }
         });
-        let ganti = ui.button("Ganti kunci…").clicked();
+        let ganti = ui.button(tr("Ganti kunci…")).clicked();
         if ganti {
             self.gerbang_batal = r_ok;
             self.gerbang = Gerbang::Aktivasi;

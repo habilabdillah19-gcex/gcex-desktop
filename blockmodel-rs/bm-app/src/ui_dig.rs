@@ -1,4 +1,6 @@
 //! Node Flitch Aktif dan Dig Block: isi pohon, panel Properti, gambar di Penampang 2D, dan jendela kecil string.
+use crate::bahasa::tr;
+use crate::rapi::penjelas;
 use crate::dig::{Dig, jumlah, ton_kadar};
 use crate::pohon::{Menu, Simpul, butir};
 use crate::tampil::Alat;
@@ -62,7 +64,7 @@ pub fn teks_tunda(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug,
     false
 }
 pub fn catatan(ui: &mut egui::Ui, t: impl Into<String>) {
-    ui.add(egui::Label::new(egui::RichText::new(t).small().color(tema::redup())).wrap());
+    ui.add(egui::Label::new(egui::RichText::new(tr(t)).small().color(tema::redup())).wrap());
 }
 pub fn pilih_teks(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, v: &mut String, kosong: &str, l: &[String], lebar: f32) -> bool {
     let mut ubah = false;
@@ -246,9 +248,9 @@ impl App {
     pub fn ui_flitch(&mut self, ui: &mut egui::Ui) {
         let id = self.pilih.clone();
         if id == "fl.list" {
-            catatan(ui, "Pilih flitch di bawah. Tinggi dan RL diatur di Flitch Aktif, dig block dibuat di Dig Block.");
+            penjelas(ui, "Pilih flitch di bawah. Tinggi dan RL diatur di Flitch Aktif, dig block dibuat di Dig Block.");
             for (b, i) in self.flitch_semua() {
-                if ui.button(format!("{} · {} dig block", nama_rl(b), i.len())).clicked() {
+                if ui.button(tr(format!("{} · {} dig block", nama_rl(b), i.len()))).clicked() {
                     self.pilih = format!("fl.{}", kode(b));
                 }
             }
@@ -260,10 +262,10 @@ impl App {
                 return;
             }
             ui.horizontal_wrapped(|ui| {
-                if ui.button("Buka flitch ini").clicked() {
+                if ui.button(tr("Buka flitch ini")).clicked() {
                     self.buka_flitch(b);
                 }
-                if ui.button("Hapus semua dig block…").clicked() {
+                if ui.button(tr("Hapus semua dig block…")).clicked() {
                     self.tanya_hapus_flitch(b);
                 }
             });
@@ -278,21 +280,21 @@ impl App {
         self.atur_dig(ui, |a, ui, s| {
             let b = a.bangku();
             egui::Grid::new("fl").num_columns(2).show(ui, |ui| {
-                ui.label("Tinggi flitch (m)");
+                ui.label(tr("Tinggi flitch (m)"));
                 angka(ui, &mut s.tinggi, 0.1, 0.1..=100.0);
                 ui.end_row();
-                ui.label("RL atas");
+                ui.label(tr("RL atas"));
                 if angka_boleh(ui, "atas", &mut s.atas, &fmt(b[0]), 90.0) {
                     s.bawah = None;
                 }
                 ui.end_row();
-                ui.label("RL bawah");
+                ui.label(tr("RL bawah"));
                 angka_boleh(ui, "bawah", &mut s.bawah, &fmt(b[1]), 90.0);
                 ui.end_row();
-                ui.label("Sayatan BM");
-                egui::ComboBox::from_id_salt("fl_k").selected_text(if s.komposit { "Komposit seluruh tebal" } else { "Bidang tengah" }).show_ui(ui, |ui| {
-                    ui.selectable_value(&mut s.komposit, true, "Komposit seluruh tebal");
-                    ui.selectable_value(&mut s.komposit, false, "Bidang tengah");
+                ui.label(tr("Sayatan BM"));
+                egui::ComboBox::from_id_salt("fl_k").selected_text(tr(if s.komposit { "Komposit seluruh tebal" } else { "Bidang tengah" })).show_ui(ui, |ui| {
+                    ui.selectable_value(&mut s.komposit, true, tr("Komposit seluruh tebal"));
+                    ui.selectable_value(&mut s.komposit, false, tr("Bidang tengah"));
                 });
                 ui.end_row();
             });
@@ -300,7 +302,7 @@ impl App {
         let b = self.bangku();
         ui.horizontal_wrapped(|ui| {
             for (t, d, h) in [("▲ Flitch atas", 1.0, "Pindah ke flitch di atasnya"), ("▼ Flitch bawah", -1.0, "Pindah ke flitch di bawahnya")] {
-                if ui.button(t).on_hover_text(h).clicked() {
+                if ui.button(tr(t)).on_hover_text(tr(h)).clicked() {
                     let g = (b[0] - b[1]) * d;
                     self.buka_flitch([b[0] + g, b[1] + g]);
                 }
@@ -309,11 +311,11 @@ impl App {
         let b = self.bangku();
         ui.horizontal(|ui| {
             if self.flitch_aktif() {
-                ui.colored_label(tema::pri(), format!("✓ Flitch aktif {}", nama_rl(b)));
-                if ui.small_button("Matikan").clicked() {
+                ui.colored_label(tema::pri(), tr(format!("✓ Flitch aktif {}", nama_rl(b))));
+                if ui.small_button(tr("Matikan")).clicked() {
                     self.matikan_flitch();
                 }
-            } else if ui.button(tema::tebal(format!("Terapkan flitch {}", nama_rl(b)))).on_hover_text("Buka Penampang 2D tepat di flitch ini").clicked() {
+            } else if ui.button(tema::tebal(format!("Terapkan flitch {}", nama_rl(b)))).on_hover_text(tr("Buka Penampang 2D tepat di flitch ini")).clicked() {
                 self.terapkan_flitch();
             }
         });
@@ -322,25 +324,25 @@ impl App {
                 let c = if p.lolos == p.kena { String::new() } else { format!(", {} lolos filter ({} tersaring cut-off, {} tersaring kategori)", js::ribuan(p.lolos), js::ribuan(p.cutoff), js::ribuan(p.kategori)) };
                 catatan(ui, format!("{} blok menyentuh flitch ini{c}.", js::ribuan(p.kena)));
             } else {
-                ui.colored_label(tema::awas(), format!("Tidak ada blok BM di {} (rentang block model RL {} – {}{}).", nama_rl(b), fmt(p.lo), fmt(p.hi), p.dekat.map_or(String::new(), |d| format!("; terdekat RL {}", fmt(d)))));
+                ui.colored_label(tema::awas(), tr(format!("Tidak ada blok BM di {} (rentang block model RL {} – {}{}).", nama_rl(b), fmt(p.lo), fmt(p.hi), p.dekat.map_or(String::new(), |d| format!("; terdekat RL {}", fmt(d))))));
             }
         }
         ui.separator();
         ui.label(tema::judul_seksi("Tonase"));
         self.atur_dig(ui, |_, ui, s| {
             ui.horizontal(|ui| {
-                ui.label("Kadar untuk tonase");
+                ui.label(tr("Kadar untuk tonase"));
                 pilih_teks(ui, "fl_g", &mut s.kadar, "otomatis", &nums, 110.0);
             });
-            ui.checkbox(&mut s.lolos_saja, "Hanya blok yang lolos filter");
-            ui.radio_value(&mut s.surpac, false, "Presisi: blok dipotong tepat di garis poligon");
-            ui.radio_value(&mut s.surpac, true, "Seperti Surpac: blok utuh bila titik tengahnya di dalam");
-            ui.checkbox(&mut s.waste, "Area poligon tanpa blok BM dihitung sebagai waste");
+            ui.checkbox(&mut s.lolos_saja, tr("Hanya blok yang lolos filter"));
+            ui.radio_value(&mut s.surpac, false, tr("Presisi: blok dipotong tepat di garis poligon"));
+            ui.radio_value(&mut s.surpac, true, tr("Seperti Surpac: blok utuh bila titik tengahnya di dalam"));
+            ui.checkbox(&mut s.waste, tr("Area poligon tanpa blok BM dihitung sebagai waste"));
             if s.waste {
                 ui.horizontal(|ui| {
-                    ui.label("Kadar waste");
+                    ui.label(tr("Kadar waste"));
                     angka(ui, &mut s.waste_kadar, 0.01, 0.0..=1000.0);
-                    ui.label("SG");
+                    ui.label(tr("SG"));
                     angka_boleh(ui, "wsg", &mut s.waste_sg, "SG BM", 60.0);
                 });
                 if s.surpac {
@@ -348,7 +350,7 @@ impl App {
                 }
             }
         });
-        catatan(ui, "SG blok yang ≤ 0 diatur di Block Model.");
+        penjelas(ui, "SG blok yang ≤ 0 diatur di Block Model.");
     }
 
     // ---------- panel dig block ----------
@@ -365,7 +367,7 @@ impl App {
                     self.ui_butir_flitch(ui, b);
                     ui.separator();
                 }
-                if ui.button("Rekap semua flitch (CSV)…").clicked() {
+                if ui.button(tr("Rekap semua flitch (CSV)…")).clicked() {
                     self.ekspor_csv(|h| Some(h.rekap_csv()));
                 }
                 return;
@@ -375,10 +377,10 @@ impl App {
         if let Some(n) = id.strip_prefix("dig.pst.") {
             let n = n.to_string();
             ui.horizontal(|ui| {
-                if ui.button("Pakai preset ini…").clicked() {
+                if ui.button(tr("Pakai preset ini…")).clicked() {
                     self.pakai_preset(&n);
                 }
-                if ui.button("Hapus preset ini…").clicked() {
+                if ui.button(tr("Hapus preset ini…")).clicked() {
                     self.hapus_preset(&n);
                 }
             });
@@ -388,7 +390,7 @@ impl App {
             if let Some(g) = idx.iter().map(|&i| self.dig.l[i].id.clone()).find(|g| id.ends_with(&format!(".{g}"))) {
                 return self.ui_string(ui, &g);
             }
-            if ui.button("Buka flitch ini").clicked() {
+            if ui.button(tr("Buka flitch ini")).clicked() {
                 self.buka_flitch(b);
             }
             return self.ui_butir_flitch(ui, b);
@@ -400,7 +402,7 @@ impl App {
         if !self.flitch_aktif() {
             catatan(ui, "Flitch belum diterapkan. Tombol di bawah menerapkannya lebih dulu.");
         } else {
-            ui.colored_label(tema::pri(), format!("Flitch aktif {}", nama_rl(self.bangku())));
+            ui.colored_label(tema::pri(), tr(format!("Flitch aktif {}", nama_rl(self.bangku()))));
         }
         if id == "dig.man" {
             self.ui_manual(ui);
@@ -412,7 +414,7 @@ impl App {
     }
 
     fn ui_otomatis(&mut self, ui: &mut egui::Ui) {
-        if ui.button(tema::tebal("Buat dig block otomatis")).on_hover_text("Dig block otomatis yang lama di flitch ini diganti; yang didigit tangan tetap").clicked() {
+        if ui.button(tema::tebal("Buat dig block otomatis")).on_hover_text(tr("Dig block otomatis yang lama di flitch ini diganti; yang didigit tangan tetap")).clicked() {
             self.dig_otomatis();
         }
         if !self.dig.pesan.is_empty() {
@@ -421,10 +423,10 @@ impl App {
         let m = self.v.model().cloned();
         let nums: Vec<String> = m.as_ref().map(|m| m.num.keys().cloned().collect()).unwrap_or_default();
         let kats: Vec<String> = m.as_ref().map(|m| m.kat.keys().cloned().collect()).unwrap_or_default();
-        egui::CollapsingHeader::new("Kelas kadar").default_open(true).show(ui, |ui| {
+        egui::CollapsingHeader::new(tr("Kelas kadar")).default_open(true).show(ui, |ui| {
             self.atur_dig(ui, |_, ui, s| {
                 ui.horizontal(|ui| {
-                    ui.label("Berdasarkan");
+                    ui.label(tr("Berdasarkan"));
                     pilih_teks(ui, "db_ra", &mut s.attr_kelas, "atribut kadar", &nums, 110.0);
                 });
                 let mut hapus = None;
@@ -445,7 +447,7 @@ impl App {
                                 s.warna_kelas(i, &c);
                             }
                             ui.add(egui::TextEdit::singleline(&mut s.kelas[i].bahan).desired_width(60.0));
-                            if ui.small_button("✕").on_hover_text("Hapus kelas ini").clicked() {
+                            if ui.small_button("✕").on_hover_text(tr("Hapus kelas ini")).clicked() {
                                 hapus = Some(i);
                             }
                             ui.end_row();
@@ -455,28 +457,28 @@ impl App {
                 if let Some(i) = hapus {
                     s.hapus_kelas(i);
                 }
-                if ui.button("+ Kelas").clicked() {
+                if ui.button(tr("+ Kelas")).clicked() {
                     s.tambah_kelas();
                 }
-                catatan(ui, "Kelas tanpa batas bawah hanya menjadi pilihan material, tidak dipakai dig block otomatis.");
+                penjelas(ui, "Kelas tanpa batas bawah hanya menjadi pilihan material, tidak dipakai dig block otomatis.");
             });
             ui.horizontal_wrapped(|ui| {
-                if ui.button("Simpan sebagai standar").on_hover_text("Tabel kelas dan warna material disimpan di komputer ini untuk project lain").clicked() {
+                if ui.button(tr("Simpan sebagai standar")).on_hover_text(tr("Tabel kelas dan warna material disimpan di komputer ini untuk project lain")).clicked() {
                     self.simpan_standar();
                 }
-                if ui.add_enabled(self.standar().is_some(), egui::Button::new("Pakai standar…")).clicked() {
+                if ui.add_enabled(self.standar().is_some(), egui::Button::new(tr("Pakai standar…"))).clicked() {
                     self.pakai_standar();
                 }
             });
             self.ui_gaya_ssi(ui);
         });
-        egui::CollapsingHeader::new("Bentuk poligon").default_open(false).show(ui, |ui| {
+        egui::CollapsingHeader::new(tr("Bentuk poligon")).default_open(false).show(ui, |ui| {
             self.atur_dig(ui, |_, ui, s| {
-                ui.radio_value(&mut s.satu_tubuh, true, "Satu tubuh: blok berdekatan digabung, kelas dari kadar gabungannya");
-                ui.radio_value(&mut s.satu_tubuh, false, "Dipisah per kelas");
+                ui.radio_value(&mut s.satu_tubuh, true, tr("Satu tubuh: blok berdekatan digabung, kelas dari kadar gabungannya"));
+                ui.radio_value(&mut s.satu_tubuh, false, tr("Dipisah per kelas"));
                 egui::Grid::new("db_bentuk").num_columns(2).show(ui, |ui| {
                     let b = |ui: &mut egui::Ui, t: &str, v: &mut f64, m: f64| {
-                        ui.label(t);
+                        ui.label(tr(t));
                         angka(ui, v, 0.1, 0.0..=m);
                         ui.end_row();
                     };
@@ -486,7 +488,7 @@ impl App {
                     b(ui, "Lebar minimum alat (m)", &mut s.lebar, 100.0);
                     b(ui, "Luas minimum (m²)", &mut s.luas_min, 100_000.0);
                     b(ui, "Haluskan sudut (m)", &mut s.halus, 50.0);
-                    ui.label("Bagian yang lebih sempit");
+                    ui.label(tr("Bagian yang lebih sempit"));
                     let n = |x: Sempit| match x {
                         Sempit::Perlebar => "Perlebar",
                         Sempit::Buang => "Buang",
@@ -499,27 +501,27 @@ impl App {
                     });
                     ui.end_row();
                 });
-                ui.checkbox(&mut s.tutup_celah, "Satukan celah satu blok");
-                ui.checkbox(&mut s.isi_lubang, "Isi blok bolong di dalam poligon");
+                ui.checkbox(&mut s.tutup_celah, tr("Satukan celah satu blok"));
+                ui.checkbox(&mut s.isi_lubang, tr("Isi blok bolong di dalam poligon"));
             });
         });
-        egui::CollapsingHeader::new("Flag dan garis ganda").default_open(false).show(ui, |ui| {
+        egui::CollapsingHeader::new(tr("Flag dan garis ganda")).default_open(false).show(ui, |ui| {
             self.atur_dig(ui, |a, ui, s| {
-                ui.checkbox(&mut s.ganda, "Buat garis ganda untuk poligon berflag");
+                ui.checkbox(&mut s.ganda, tr("Buat garis ganda untuk poligon berflag"));
                 ui.horizontal(|ui| {
-                    ui.label("Geser ke dalam (m)");
+                    ui.label(tr("Geser ke dalam (m)"));
                     angka(ui, &mut s.geser, 0.05, 0.05..=20.0);
                 });
-                ui.radio_value(&mut s.ganda_kadar, false, "Warna menurut flag");
-                ui.radio_value(&mut s.ganda_kadar, true, "Warna sama dengan garis asli");
+                ui.radio_value(&mut s.ganda_kadar, false, tr("Warna menurut flag"));
+                ui.radio_value(&mut s.ganda_kadar, true, tr("Warna sama dengan garis asli"));
                 let mut hapus = None;
                 for i in 0..s.flag.len() {
                     ui.push_id(("flag", i), |ui| {
                         egui::Frame::group(ui.style()).show(ui, |ui| {
                             ui.horizontal(|ui| {
-                                ui.checkbox(&mut s.flag[i].aktif, "").on_hover_text("Aturan aktif");
-                                ui.add(egui::TextEdit::singleline(&mut s.flag[i].nama).desired_width(120.0).hint_text("Nama flag"));
-                                if ui.small_button("✕").on_hover_text("Hapus aturan ini").clicked() {
+                                ui.checkbox(&mut s.flag[i].aktif, "").on_hover_text(tr("Aturan aktif"));
+                                ui.add(egui::TextEdit::singleline(&mut s.flag[i].nama).desired_width(120.0).hint_text(tr("Nama flag")));
+                                if ui.small_button("✕").on_hover_text(tr("Hapus aturan ini")).clicked() {
                                     hapus = Some(i);
                                 }
                             });
@@ -531,7 +533,7 @@ impl App {
                                     f.attr = at;
                                 }
                                 if f.kategori {
-                                    ui.add(egui::TextEdit::singleline(&mut f.kode).desired_width(100.0).hint_text("kode, dipisah koma"));
+                                    ui.add(egui::TextEdit::singleline(&mut f.kode).desired_width(100.0).hint_text(tr("kode, dipisah koma")));
                                 } else {
                                     egui::ComboBox::from_id_salt("op").selected_text(&f.op).width(44.0).show_ui(ui, |ui| {
                                         for o in [">", ">="] {
@@ -546,7 +548,7 @@ impl App {
                                 if let Some(c) = warna(ui, rgb(w)) {
                                     s.warna_flag(i, &c);
                                 }
-                                ui.label("String");
+                                ui.label(tr("String"));
                                 let mut n = s.flag[i].no.map(|n| n as f64);
                                 if angka_boleh(ui, "n", &mut n, "ikut asli", 60.0) {
                                     s.nomor_flag(i, n.map(|n| n as i64));
@@ -558,20 +560,20 @@ impl App {
                 if let Some(i) = hapus {
                     s.flag.remove(i);
                 }
-                if ui.button("+ Aturan flag").clicked()
+                if ui.button(tr("+ Aturan flag")).clicked()
                     && let Some(m) = a.v.model()
                 {
                     s.tambah_flag(m);
                 }
             });
-            if ui.add_enabled(self.flitch_aktif(), egui::Button::new("Perbarui garis ganda")).clicked() {
+            if ui.add_enabled(self.flitch_aktif(), egui::Button::new(tr("Perbarui garis ganda"))).clicked() {
                 self.perbarui_ganda();
             }
         });
     }
 
     fn ui_tujuan(&mut self, ui: &mut egui::Ui) {
-        catatan(ui, "Aturan dibaca dari atas; yang cocok pertama dipakai. Material * = semua.");
+        penjelas(ui, "Aturan dibaca dari atas; yang cocok pertama dipakai. Material * = semua.");
         self.atur_dig(ui, |_, ui, s| {
             let mut hapus = None;
             egui::Grid::new("dest").striped(true).show(ui, |ui| {
@@ -592,7 +594,7 @@ impl App {
                         }
                     });
                     ui.add(egui::TextEdit::singleline(&mut t.tujuan).id_salt(("dt", i)).desired_width(80.0));
-                    if ui.small_button("✕").on_hover_text("Hapus aturan ini").clicked() {
+                    if ui.small_button("✕").on_hover_text(tr("Hapus aturan ini")).clicked() {
                         hapus = Some(i);
                     }
                     ui.end_row();
@@ -601,11 +603,11 @@ impl App {
             if let Some(i) = hapus {
                 s.aturan.remove(i);
             }
-            if ui.button("+ Aturan tujuan").clicked() {
+            if ui.button(tr("+ Aturan tujuan")).clicked() {
                 s.aturan.push(Tujuan { bahan: String::new(), flag: Sulfida::Semua, tujuan: String::new() });
             }
             ui.horizontal(|ui| {
-                ui.label("Tujuan bila tidak ada yang cocok");
+                ui.label(tr("Tujuan bila tidak ada yang cocok"));
                 ui.add(egui::TextEdit::singleline(&mut s.tujuan).desired_width(80.0));
             });
         });
@@ -621,7 +623,7 @@ impl App {
                 for (k, v) in m {
                     let (t, g) = jumlah(&v);
                     ui.label(if k.is_empty() { "-" } else { &k });
-                    ui.label(format!("{} blok", v.len()));
+                    ui.label(tr(format!("{} blok", v.len())));
                     ui.label(ton_kadar(t, g));
                     ui.end_row();
                 }
@@ -637,12 +639,12 @@ impl App {
         let (bahan, tujuan) = (self.nama_bahan(), self.nama_tujuan());
         let mut ganti = None;
         egui::Grid::new("man").num_columns(2).show(ui, |ui| {
-            ui.label("Material");
+            ui.label(tr("Material"));
             ui.horizontal(|ui| {
                 let kini = if self.dig.s.bahan.is_empty() { "ORE".to_string() } else { self.dig.s.bahan.clone() };
-                egui::ComboBox::from_id_salt("man_b").selected_text(format!("{kini} · string {}", self.dig.s.nomor_warna(&kini).0)).show_ui(ui, |ui| {
+                egui::ComboBox::from_id_salt("man_b").selected_text(tr(format!("{kini} · string {}", self.dig.s.nomor_warna(&kini).0))).show_ui(ui, |ui| {
                     for b in &bahan {
-                        if ui.selectable_label(*b == kini, format!("{b} · string {}", self.dig.s.nomor_warna(b).0)).clicked() {
+                        if ui.selectable_label(*b == kini, tr(format!("{b} · string {}", self.dig.s.nomor_warna(b).0))).clicked() {
                             ganti = Some(b.clone());
                         }
                     }
@@ -656,17 +658,17 @@ impl App {
                 }
             });
             ui.end_row();
-            ui.label("Material lain");
+            ui.label(tr("Material lain"));
             let id = ui.scope_id().with("lain");
             let mut t = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_default();
-            let r = ui.add(egui::TextEdit::singleline(&mut t).desired_width(90.0).hint_text("ketik, Enter"));
+            let r = ui.add(egui::TextEdit::singleline(&mut t).desired_width(90.0).hint_text(tr("ketik, Enter")));
             if r.lost_focus() && !t.trim().is_empty() {
                 ganti = Some(t.trim().to_uppercase());
                 t.clear();
             }
             ui.data_mut(|d| d.insert_temp(id, t));
             ui.end_row();
-            ui.label("Tujuan");
+            ui.label(tr("Tujuan"));
             pilih_teks(ui, "man_t", &mut self.dig.tujuan, "ikut aturan", &tujuan, 110.0);
             ui.end_row();
         });
@@ -675,7 +677,7 @@ impl App {
             self.dig_berubah();
         }
         self.atur_dig(ui, |_, ui, s| {
-            ui.checkbox(&mut s.snap, "Tempel ke sudut blok");
+            ui.checkbox(&mut s.snap, tr("Tempel ke sudut blok"));
         });
         if self.dig.digit.is_none() {
             if ui.button(tema::tebal("Mulai digit")).clicked() {
@@ -687,21 +689,21 @@ impl App {
         let akhir = self.dig.akhir.clone();
         if let Some(i) = self.dig.cari(&akhir).filter(|_| self.dig.digit.is_none()) {
             ui.separator();
-            ui.colored_label(tema::pri(), format!("✓ Dig block tersimpan: {}", judul_string(&self.dig.l[i])));
+            ui.colored_label(tema::pri(), tr(format!("✓ Dig block tersimpan: {}", judul_string(&self.dig.l[i]))));
             ui.label(self.teks_ton(self.butir(&akhir).and_then(|b| b.ton.as_ref())));
             ui.horizontal(|ui| {
-                if ui.button("Edit bentuk").clicked() {
+                if ui.button(tr("Edit bentuk")).clicked() {
                     self.edit_mulai(&akhir);
                 }
-                if ui.button("Properti").clicked() {
+                if ui.button(tr("Properti")).clicked() {
                     self.pilih = format!("fl.{}.db.{akhir}", kode(self.bangku()));
                 }
-                if ui.button("Hapus…").clicked() {
+                if ui.button(tr("Hapus…")).clicked() {
                     self.tanya_hapus_string(&akhir);
                 }
             });
         }
-        if self.folder.is_some() && ui.button("Ambil string dari penampil 3D Qt").on_hover_text("Membaca gcex_dig_qt.json di folder proyek. Menambah, tidak mengganti.").clicked() {
+        if self.folder.is_some() && ui.button(tr("Ambil string dari penampil 3D Qt")).on_hover_text(tr("Membaca gcex_dig_qt.json di folder proyek. Menambah, tidak mengganti.")).clicked() {
             self.impor_qt();
         }
     }
@@ -710,19 +712,19 @@ impl App {
         let (n, db) = (d.titik.len(), d.db);
         let (db, batal) = (db || d.am || d.vein.is_some(), d.am);
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(n >= 3, egui::Button::new("Tutup & simpan (Enter)")).clicked() {
+            if ui.add_enabled(n >= 3, egui::Button::new(tr("Tutup & simpan (Enter)"))).clicked() {
                 self.digit_selesai(true);
             }
-            if !db && ui.add_enabled(n >= 2, egui::Button::new("Simpan terbuka")).clicked() {
+            if !db && ui.add_enabled(n >= 2, egui::Button::new(tr("Simpan terbuka"))).clicked() {
                 self.digit_selesai(false);
             }
-            if ui.add_enabled(n > 0, egui::Button::new("Hapus titik terakhir")).clicked() {
+            if ui.add_enabled(n > 0, egui::Button::new(tr("Hapus titik terakhir"))).clicked() {
                 self.digit_undo();
             }
-            if batal && self.pilih.starts_with("dig") && ui.button("Kembali ke As-Mined").clicked() {
+            if batal && self.pilih.starts_with("dig") && ui.button(tr("Kembali ke As-Mined")).clicked() {
                 self.pilih = "am.3".into();
             }
-            if ui.button("Batal").clicked() {
+            if ui.button(tr("Batal")).clicked() {
                 self.dig.digit = None;
             }
         });
@@ -739,21 +741,21 @@ impl App {
         } else {
             let n = l.iter().filter(|g| self.dig.pilih.contains(*g)).count();
             ui.horizontal_wrapped(|ui| {
-                if ui.small_button("Pilih semua").clicked() {
+                if ui.small_button(tr("Pilih semua")).clicked() {
                     self.dig.pilih = l.iter().cloned().collect();
                 }
-                if ui.add_enabled(n > 0, egui::Button::new("Kosongkan").small()).clicked() {
+                if ui.add_enabled(n > 0, egui::Button::new(tr("Kosongkan")).small()).clicked() {
                     self.dig.pilih.clear();
                 }
-                if ui.add_enabled(n > 0, egui::Button::new(format!("Hapus terpilih ({n})…")).small()).clicked() {
+                if ui.add_enabled(n > 0, egui::Button::new(tr(format!("Hapus terpilih ({n})…"))).small()).clicked() {
                     self.tanya_hapus_terpilih();
                 }
-                if ui.small_button(format!("Hapus semua ({})…", l.len())).clicked() {
+                if ui.small_button(tr(format!("Hapus semua ({})…", l.len()))).clicked() {
                     self.tanya_hapus_flitch(b);
                 }
             });
         }
-        if urung > 0 && ui.small_button(format!("Urungkan hapus ({urung})")).clicked() {
+        if urung > 0 && ui.small_button(tr(format!("Urungkan hapus ({urung})"))).clicked() {
             self.urungkan_hapus();
         }
         if l.is_empty() {
@@ -762,7 +764,7 @@ impl App {
         if self.dig.menghitung() {
             ui.spinner();
         }
-        if !self.dig.s.nama.is_empty() && ui.small_button("Kembalikan semua nama ke templat").clicked() {
+        if !self.dig.s.nama.is_empty() && ui.small_button(tr("Kembalikan semua nama ke templat")).clicked() {
             self.dig.s.nama.clear();
             self.dig_berubah();
         }
@@ -773,7 +775,7 @@ impl App {
                     ui.set_height(38.0);
                     ui.horizontal(|ui| {
                         let mut on = self.dig.pilih.contains(id);
-                        if ui.checkbox(&mut on, "").on_hover_text("Pilih").changed() && !self.dig.pilih.remove(id) {
+                        if ui.checkbox(&mut on, "").on_hover_text(tr("Pilih")).changed() && !self.dig.pilih.remove(id) {
                             self.dig.pilih.insert(id.clone());
                         }
                         if let Some(c) = warna(ui, rgb(&self.dig.l[i].warna)) {
@@ -781,7 +783,7 @@ impl App {
                         }
                         let q = self.butir(id);
                         let nama = q.map_or_else(|| judul_string(&self.dig.l[i]), |q| q.nama.clone());
-                        if ui.add(egui::Button::selectable(self.dig.sorot == *id, nama).truncate()).on_hover_text("Sorot dan ubah").clicked() {
+                        if ui.add(egui::Button::selectable(self.dig.sorot == *id, nama).truncate()).on_hover_text(tr("Sorot dan ubah")).clicked() {
                             self.dig.sorot = id.clone();
                             self.pilih = format!("dig.fl.{}.{id}", kode(b));
                         }
@@ -845,7 +847,7 @@ impl App {
         if let (Some(q), Some(k)) = (&q, &k) {
             let tid = ui.scope_id().with(("nama", id));
             ui.horizontal(|ui| {
-                ui.label("Nama");
+                ui.label(tr("Nama"));
                 let mut t = ui.data(|d| d.get_temp::<String>(tid)).unwrap_or_else(|| q.nama.clone());
                 let r = ui.add(egui::TextEdit::singleline(&mut t).desired_width(170.0));
                 if r.has_focus() {
@@ -859,31 +861,31 @@ impl App {
                     }
                 }
             });
-            if self.dig.s.nama.contains_key(k) && ui.small_button("Kembalikan nama ke templat").clicked() {
+            if self.dig.s.nama.contains_key(k) && ui.small_button(tr("Kembalikan nama ke templat")).clicked() {
                 self.dig.s.nama.shift_remove(k);
                 self.dig_berubah();
             }
             let mut on = self.dig.s.cetak.get(k) != Some(&false);
-            if ui.checkbox(&mut on, "Ikut cetak dan ekspor").changed() {
+            if ui.checkbox(&mut on, tr("Ikut cetak dan ekspor")).changed() {
                 self.dig.s.cetak.insert(k.clone(), on);
                 self.dig_berubah();
             }
             catatan(ui, self.rincian(id));
         }
         egui::Grid::new(("str", id)).num_columns(2).show(ui, |ui| {
-            ui.label("Nomor string");
+            ui.label(tr("Nomor string"));
             let mut n = g.no;
             if ui.add(egui::DragValue::new(&mut n).range(1..=32000).update_while_editing(false)).changed() {
                 self.ubah_string(id, |s, l, i| warna_str::ubah_nomor(s, l, i, n));
             }
             ui.end_row();
-            ui.label("Warna");
+            ui.label(tr("Warna"));
             if let Some(c) = warna(ui, rgb(&g.warna)) {
                 self.ubah_string(id, |s, l, i| warna_str::ubah_warna(s, l, i, &c));
             }
             ui.end_row();
             for (t, mut v, tujuan) in [("Material", g.ket.clone(), false), ("Tujuan", g.tujuan.clone(), true)] {
-                ui.label(t);
+                ui.label(tr(t));
                 let aturan = if tujuan { format!("{} (otomatis)", tujuan_aturan(&self.dig.s, &g.ket, q.as_ref().and_then(|q| q.ton.as_ref()).is_some_and(|t| t.ganda))) } else { String::new() };
                 if teks_tunda(ui, ("isi", t, id), &mut v, &aturan, 130.0) {
                     if tujuan { self.dig.l[i].tujuan = v; } else { bm_core::digblock::setel_kelas(&mut self.dig.l, i, None, None, Some(v)); }
@@ -898,12 +900,12 @@ impl App {
                     let c = rgb(&k.warna);
                     let on = k.no == g.no && k.warna.eq_ignore_ascii_case(&g.warna);
                     let t = egui::RichText::new(format!("{} · {}", k.bahan, k.no)).color(tema::terbaca(Color32::from_rgb(c[0], c[1], c[2]), tema::panel(), tema::tx()));
-                    if ui.add(egui::Button::selectable(on, t)).on_hover_text("Pakai nomor, warna, dan material kelas ini").clicked() {
+                    if ui.add(egui::Button::selectable(on, t)).on_hover_text(tr("Pakai nomor, warna, dan material kelas ini")).clicked() {
                         bm_core::digblock::setel_kelas(&mut self.dig.l, i, Some(k.no), Some(k.warna), Some(k.bahan));
                         self.string_berubah();
                     }
                 }
-                if ui.button("Kelas…").on_hover_text("Tambah atau ubah kelas material").clicked() {
+                if ui.button(tr("Kelas…")).on_hover_text(tr("Tambah atau ubah kelas material")).clicked() {
                     self.dig.popup = None;
                     self.pilih = "dig.auto".into();
                 }
@@ -911,10 +913,10 @@ impl App {
             catatan(ui, format!("Surpac mewarnai per nomor: warna di sini berlaku untuk semua string nomor {}.", g.no));
         }
         ui.horizontal(|ui| {
-            if ui.add_enabled(g.datar(), egui::Button::new("Edit bentuk")).clicked() {
+            if ui.add_enabled(g.datar(), egui::Button::new(tr("Edit bentuk"))).clicked() {
                 self.edit_mulai(id);
             }
-            if ui.button("Hapus…").clicked() {
+            if ui.button(tr("Hapus…")).clicked() {
                 self.dig.popup = None;
                 self.tanya_hapus_string(id);
             }
@@ -927,17 +929,17 @@ impl App {
             self.ui_digit_tombol(ui);
         } else {
             ui.horizontal(|ui| {
-                ui.label("Nomor");
+                ui.label(tr("Nomor"));
                 ui.add(egui::DragValue::new(&mut self.dig.no).range(1..=32000));
-                ui.add(egui::TextEdit::singleline(&mut self.dig.ket).desired_width(110.0).hint_text("keterangan"));
+                ui.add(egui::TextEdit::singleline(&mut self.dig.ket).desired_width(110.0).hint_text(tr("keterangan")));
             });
-            if ui.button("Mulai digit string").on_hover_text("Di bidang sayatan yang sedang tampil: plan, slicer, atau garis").clicked() {
+            if ui.button(tr("Mulai digit string")).on_hover_text(tr("Di bidang sayatan yang sedang tampil: plan, slicer, atau garis")).clicked() {
                 self.digit_mulai(false);
             }
-            catatan(ui, "Poligon tertutup yang didigit selagi flitch aktif langsung menjadi dig block.");
+            penjelas(ui, "Poligon tertutup yang didigit selagi flitch aktif langsung menjadi dig block.");
         }
-        ui.checkbox(&mut self.dig.snap_titik, "Tempel ke titik string yang ada");
-        let r = ui.checkbox(&mut self.dig.semua_3d, "Tampilkan semua string di 3D");
+        ui.checkbox(&mut self.dig.snap_titik, tr("Tempel ke titik string yang ada"));
+        let r = ui.checkbox(&mut self.dig.semua_3d, tr("Tampilkan semua string di 3D"));
         if r.changed() {
             self.tampilan_berubah();
         }
@@ -965,7 +967,7 @@ impl App {
                 ui.push_id(id, |ui| {
                     ui.set_height(58.0);
                     ui.horizontal(|ui| {
-                        if ui.checkbox(&mut self.dig.l[i].tampil, "").on_hover_text("Tampilkan").changed() {
+                        if ui.checkbox(&mut self.dig.l[i].tampil, "").on_hover_text(tr("Tampilkan")).changed() {
                             self.string_berubah();
                         }
                         if let Some(c) = warna(ui, rgb(&self.dig.l[i].warna)) {
@@ -983,15 +985,15 @@ impl App {
                     });
                     catatan(ui, ket.as_str());
                     ui.horizontal(|ui| {
-                        if ui.small_button("Buka bidang").on_hover_text("Buka sayatan tempat string ini berada").clicked() {
+                        if ui.small_button(tr("Buka bidang")).on_hover_text(tr("Buka sayatan tempat string ini berada")).clicked() {
                             self.buka_bidang(id);
                         }
                         let g = &self.dig.l[i];
                         let (tutup, ganda, db) = (g.tutup && g.datar(), g.induk.is_some(), g.db.is_some());
-                        if tutup && !ganda && !db && ui.small_button("Jadikan dig block").clicked() {
+                        if tutup && !ganda && !db && ui.small_button(tr("Jadikan dig block")).clicked() {
                             self.string_ke_db(id);
                         }
-                        if ui.small_button("Hapus…").clicked() {
+                        if ui.small_button(tr("Hapus…")).clicked() {
                             self.tanya_hapus_string(id);
                         }
                     });
@@ -1000,19 +1002,19 @@ impl App {
         });
         if !l.is_empty() {
             ui.horizontal(|ui| {
-                ui.label("Ekspor yang tampil:");
-                if ui.button("STR…").clicked() {
+                ui.label(tr("Ekspor yang tampil:"));
+                if ui.button(tr("STR…")).clicked() {
                     self.ekspor_string(Bentuk::StrTeks, false);
                 }
-                if ui.button("DXF…").clicked() {
+                if ui.button(tr("DXF…")).clicked() {
                     self.ekspor_string(Bentuk::Dxf, false);
                 }
             });
         }
-        if self.dig.urung.is_some() && ui.button("Urungkan hapus terakhir").clicked() {
+        if self.dig.urung.is_some() && ui.button(tr("Urungkan hapus terakhir")).clicked() {
             self.urungkan_hapus();
         }
-        if self.folder.is_some() && ui.button("Ambil string dari penampil 3D Qt").clicked() {
+        if self.folder.is_some() && ui.button(tr("Ambil string dari penampil 3D Qt")).clicked() {
             self.impor_qt();
         }
     }
@@ -1021,32 +1023,32 @@ impl App {
         ui.label(tema::judul_seksi("Ekspor flitch ini"));
         ui.horizontal_wrapped(|ui| {
             for (t, x, h) in [("STR teks…", Bentuk::StrTeks, "Surpac, bisa dibaca di editor teks"), ("STR biner…", Bentuk::StrBiner, "Surpac, koordinat tanpa pembulatan"), ("DXF…", Bentuk::Dxf, "Tiap nomor string satu layer")] {
-                if ui.button(t).on_hover_text(h).clicked() {
+                if ui.button(tr(t)).on_hover_text(tr(h)).clicked() {
                     self.ekspor_string(x, true);
                 }
             }
             let b = self.bangku();
-            if ui.button("Ringkasan CSV…").clicked() {
+            if ui.button(tr("Ringkasan CSV…")).clicked() {
                 self.ekspor_csv(move |h| Some(h.ringkasan_csv(b)));
             }
-            if ui.button("Audit per blok…").on_hover_text("Tiap blok di dalam poligon, cara presisi dan cara Surpac berdampingan").clicked() {
+            if ui.button(tr("Audit per blok…")).on_hover_text(tr("Tiap blok di dalam poligon, cara presisi dan cara Surpac berdampingan")).clicked() {
                 self.ekspor_csv(move |h| h.audit_csv(b));
             }
         });
         self.atur_dig(ui, |_, ui, s| {
-            ui.checkbox(&mut s.keterangan_str, "STR teks: sertakan material (D1) dan tujuan (D2)");
-            ui.checkbox(&mut s.ssi_ikut, "Sertakan gaya warna .ssi");
+            ui.checkbox(&mut s.keterangan_str, tr("STR teks: sertakan material (D1) dan tujuan (D2)"));
+            ui.checkbox(&mut s.ssi_ikut, tr("Sertakan gaya warna .ssi"));
         });
     }
 
     pub fn ui_gaya_ssi(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Import .ssi…").on_hover_text("Gaya string Surpac situs: warna mengikuti nomor string").clicked()
-                && let Some(f) = rfd::FileDialog::new().set_title("Pilih gaya string Surpac").add_filter("Gaya Surpac", &["ssi"]).pick_file()
+            if ui.button(tr("Import .ssi…")).on_hover_text(tr("Gaya string Surpac situs: warna mengikuti nomor string")).clicked()
+                && let Some(f) = rfd::FileDialog::new().set_title(tr("Pilih gaya string Surpac")).add_filter("Gaya Surpac", &["ssi"]).pick_file()
             {
                 self.impor_ssi(f);
             }
-            if self.dig.s.ssi.is_some() && ui.button("Lepas gaya situs").on_hover_text("Ekspor berikutnya memakai gaya bawaan GC-Ex; warna yang sudah disamakan tidak berubah").clicked() {
+            if self.dig.s.ssi.is_some() && ui.button(tr("Lepas gaya situs")).on_hover_text(tr("Ekspor berikutnya memakai gaya bawaan GC-Ex; warna yang sudah disamakan tidak berubah")).clicked() {
                 self.dig.s.ssi = None;
                 self.dig_berubah();
             }
@@ -1056,23 +1058,23 @@ impl App {
         }
     }
     fn ui_periksa(&mut self, ui: &mut egui::Ui) {
-        catatan(ui, "Jalankan sebelum dig plan terbit. CEGAH = jangan terbit sebelum dibereskan; PERIKSA = lihat dulu, belum tentu salah.");
+        penjelas(ui, "Jalankan sebelum dig plan terbit. CEGAH = jangan terbit sebelum dibereskan; PERIKSA = lihat dulu, belum tentu salah.");
         ui.horizontal(|ui| {
-            if ui.button("Periksa flitch aktif").clicked() {
+            if ui.button(tr("Periksa flitch aktif")).clicked() {
                 self.periksa_dig(false);
             }
-            if ui.button("Periksa semua flitch").clicked() {
+            if ui.button(tr("Periksa semua flitch")).clicked() {
                 self.periksa_dig(true);
             }
         });
         let basi = self.periksa_basi();
         let Some(q) = &self.dig.periksa else { return };
         if basi {
-            ui.colored_label(tema::awas(), "Dig block berubah sejak pemeriksaan ini. Periksa ulang.");
+            ui.colored_label(tema::awas(), tr("Dig block berubah sejak pemeriksaan ini. Periksa ulang."));
         }
-        ui.label(format!("{} dig block di {} flitch{}", js::ribuan(q.dig), q.flitch, q.b.map_or(String::new(), |b| format!(" ({})", nama_rl(b)))));
+        ui.label(tr(format!("{} dig block di {} flitch{}", js::ribuan(q.dig), q.flitch, q.b.map_or(String::new(), |b| format!(" ({})", nama_rl(b))))));
         if q.temuan.is_empty() {
-            ui.colored_label(tema::pri(), if q.dig == 0 { "Belum ada dig block untuk diperiksa." } else { "✓ Tidak ada temuan." });
+            ui.colored_label(tema::pri(), tr(if q.dig == 0 { "Belum ada dig block untuk diperiksa." } else { "✓ Tidak ada temuan." }));
         }
         for t in &q.temuan {
             ui.separator();
@@ -1081,7 +1083,7 @@ impl App {
             ui.add(egui::Label::new(&t.apa).wrap());
             catatan(ui, t.saran);
         }
-        if ui.button("Export CSV…").clicked() {
+        if ui.button(tr("Export CSV…")).clicked() {
             self.ekspor_periksa();
         }
     }
@@ -1097,20 +1099,20 @@ impl App {
         }
     }
     fn ui_preset(&mut self, ui: &mut egui::Ui) {
-        catatan(ui, "Simpan batas kelas kadar dan aturan tujuan yang sedang dipakai, supaya setiap shift memakai batas yang sama.");
+        penjelas(ui, "Simpan batas kelas kadar dan aturan tujuan yang sedang dipakai, supaya setiap shift memakai batas yang sama.");
         ui.horizontal(|ui| {
-            ui.label("Nama");
+            ui.label(tr("Nama"));
             ui.add(egui::TextEdit::singleline(&mut self.dig.nama_preset).desired_width(130.0));
-            if ui.add_enabled(!self.dig.nama_preset.trim().is_empty() && self.v.blok.is_some(), egui::Button::new("Simpan preset")).clicked() {
+            if ui.add_enabled(!self.dig.nama_preset.trim().is_empty() && self.v.blok.is_some(), egui::Button::new(tr("Simpan preset"))).clicked() {
                 self.simpan_preset();
             }
         });
         for (n, t, _) in self.preset() {
             ui.horizontal(|ui| {
-                if ui.button(&n).on_hover_text(format!("Disimpan {t}. Klik untuk memakai.")).clicked() {
+                if ui.button(&n).on_hover_text(tr(format!("Disimpan {t}. Klik untuk memakai."))).clicked() {
                     self.pakai_preset(&n);
                 }
-                if ui.small_button("✕").on_hover_text("Hapus preset ini").clicked() {
+                if ui.small_button("✕").on_hover_text(tr("Hapus preset ini")).clicked() {
                     self.hapus_preset(&n);
                 }
             });
@@ -1244,17 +1246,17 @@ impl App {
             bilah(ui, &mut |ui| {
                 ui.label(tema::tebal(&j));
                 if let Some(t) = &t {
-                    ui.add(egui::Label::new(t).wrap());
+                    ui.add(egui::Label::new(tr(t)).wrap());
                 }
                 catatan(ui, "Tarik titik. Tarik bulatan di tengah garis untuk menambah titik. Shift+klik menghapus titik.");
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(n > 0, egui::Button::new("Urungkan (Ctrl+Z)")).clicked() {
+                    if ui.add_enabled(n > 0, egui::Button::new(tr("Urungkan (Ctrl+Z)"))).clicked() {
                         self.edit_undo();
                     }
-                    if ui.button("Selesai (Enter)").clicked() {
+                    if ui.button(tr("Selesai (Enter)")).clicked() {
                         self.edit_selesai();
                     }
-                    if vein && ui.button("Batal").on_hover_text("Buang perubahan bentuk ini").clicked() {
+                    if vein && ui.button(tr("Batal")).on_hover_text(tr("Buang perubahan bentuk ini")).clicked() {
                         self.edit_batal();
                     }
                 });
@@ -1269,7 +1271,7 @@ impl App {
         }
         let mut buka = true;
         let di = pos2((p.x + 12.0).min(l.right() - 290.0).max(l.left()), (p.y + 12.0).min(l.bottom() - 330.0).max(l.top()));
-        egui::Window::new("Dig block").id(egui::Id::unique("db_popup").with(&id)).open(&mut buka).default_pos(di).resizable(false).collapsible(false).default_width(270.0).show(ui.ctx(), |ui| {
+        egui::Window::new(tr("Dig block")).id(egui::Id::unique("db_popup").with(&id)).open(&mut buka).default_pos(di).resizable(false).collapsible(false).default_width(270.0).show(ui.ctx(), |ui| {
             ui.set_max_width(270.0);
             self.ui_string(ui, &id);
         });

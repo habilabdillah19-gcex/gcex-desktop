@@ -1,4 +1,6 @@
 //! Panel Reporting block model, Per desain pit & progres, Ringkasan per RL, dan Topo × Pit.
+use crate::bahasa::tr;
+use crate::rapi::penjelas;
 use crate::lapor::{Jadi, Slot};
 use crate::pohon::{Menu, Simpul, butir};
 use crate::ui_blok::angka;
@@ -15,7 +17,7 @@ const BIRU: Color32 = Color32::from_rgb(0x4a, 0x6f, 0xc4);
 const JINGGA: Color32 = Color32::from_rgb(0xe8, 0x59, 0x0c);
 
 fn awas(ui: &mut egui::Ui, t: impl Into<String>) {
-    ui.add(egui::Label::new(egui::RichText::new(t).small().color(tema::awas())).wrap());
+    ui.add(egui::Label::new(egui::RichText::new(tr(t)).small().color(tema::awas())).wrap());
 }
 fn judul(ui: &mut egui::Ui, t: &str) {
     ui.label(tema::judul_seksi(t));
@@ -24,7 +26,7 @@ fn judul(ui: &mut egui::Ui, t: &str) {
 pub fn daftar<T: PartialEq + Clone>(ui: &mut egui::Ui, id: &str, v: &mut T, l: &[(T, String)], kosong: &str, lebar: f32) -> bool {
     let t = l.iter().find(|x| x.0 == *v).map_or(kosong, |x| &x.1);
     let mut ubah = false;
-    egui::ComboBox::from_id_salt(id).selected_text(t).width(lebar).truncate().show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt(id).selected_text(tr(t)).width(lebar).truncate().show_ui(ui, |ui| {
         for (x, n) in l {
             ubah |= ui.selectable_value(v, x.clone(), n).changed();
         }
@@ -108,7 +110,7 @@ fn grafik(ui: &mut egui::Ui, h: &Hasil) {
         }
     }
     if let Some(q) = resp.hover_pos().and_then(|q| d.get(((q.x - r.left()) / lebar) as usize)) {
-        resp.on_hover_text(format!("≥ {}: {} t · kadar {}", js::angka(q.0), js::ribuan_id(q.1, 0), js::ribuan_id(q.2, 3)));
+        resp.on_hover_text(tr(format!("≥ {}: {} t · kadar {}", js::angka(q.0), js::ribuan_id(q.1, 0), js::ribuan_id(q.2, 3))));
     }
 }
 
@@ -182,7 +184,7 @@ impl App {
         let p = p.filter(|p| t.as_ref() != Some(p));
         let mut v = self.batas_blok().to_string();
         let lama = v.clone();
-        ui.label("Batas permukaan");
+        ui.label(tr("Batas permukaan"));
         ui.add_enabled_ui(t.is_some() || !v.is_empty(), |ui| {
             let l: Vec<_> = BATAS_BLOK.iter().filter(|x| x.0 != "pit" || p.is_some() || v == "pit").map(|x| (x.0.to_string(), x.1.to_string())).collect();
             daftar(ui, "tpb", &mut v, &l, "", 250.0);
@@ -200,7 +202,7 @@ impl App {
         }
         if self.lp.hanya {
             awas(ui, "Hanya blok terlapor yang tampil. Tonase dig block ikut hanya bila \"Hanya blok yang lolos filter\" menyala; tonase as-mined tidak pernah ikut.");
-            if ui.button("Tampilkan semua blok").clicked() {
+            if ui.button(tr("Tampilkan semua blok")).clicked() {
                 self.tampilkan_terlapor(false);
             }
         }
@@ -229,26 +231,26 @@ impl App {
         let i = tp::letak(&self.sp.ruj);
         let siap = k.iter().all(Option::is_some) && !self.lp.gabung_jalan;
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(siap, egui::Button::new(if i.is_some() { "Hitung ulang" } else { "Gabungkan topografi × desain pit" })).clicked() {
+            if ui.add_enabled(siap, egui::Button::new(tr(if i.is_some() { "Hitung ulang" } else { "Gabungkan topografi × desain pit" }))).clicked() {
                 self.gabungkan();
             }
-            if i.is_some() && ui.button("Ekspor DTM + STR…").clicked() {
+            if i.is_some() && ui.button(tr("Ekspor DTM + STR…")).clicked() {
                 self.ekspor_gabungan();
             }
         });
         if self.lp.gabung_jalan {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label("Menggabungkan…");
+                ui.label(tr("Menggabungkan…"));
             });
         }
         if let Some(i) = i {
             let m = &mut self.sp.ruj.muka[i];
             let mut garis = tp::garis_tampil(m);
-            let mut ubah = ui.checkbox(&mut m.tampak, "Tampilkan permukaan gabungan").changed();
-            let g = ui.checkbox(&mut garis, "Garis kontur topografi & jenjang pit").changed();
+            let mut ubah = ui.checkbox(&mut m.tampak, tr("Tampilkan permukaan gabungan")).changed();
+            let g = ui.checkbox(&mut garis, tr("Garis kontur topografi & jenjang pit")).changed();
             ui.horizontal(|ui| {
-                ui.label("Opasitas");
+                ui.label(tr("Opasitas"));
                 ubah |= ui.add(egui::Slider::new(&mut m.op, 0.1..=1.0).step_by(0.05)).changed();
             });
             if g {
@@ -257,7 +259,7 @@ impl App {
                 self.rujukan_berubah();
             }
         }
-        catatan(ui, "Permukaan yang lebih rendah antara topografi dan desain pit; garis potongnya dihitung tepat. Bawaannya Data Spasial, sama dengan Reporting. Permukaan DTM atau survei di Data Referensi juga bisa dipilih.");
+        penjelas(ui, "Permukaan yang lebih rendah antara topografi dan desain pit; garis potongnya dihitung tepat. Bawaannya Data Spasial, sama dengan Reporting. Permukaan DTM atau survei di Data Referensi juga bisa dipilih.");
         let kurang: Vec<&str> = [(&k[0], "topografi"), (&k[1], "desain pit")].iter().filter(|x| x.0.is_none()).map(|x| x.1).collect();
         if !kurang.is_empty() {
             awas(ui, format!("Belum ada {}.", kurang.join(" dan ")));
@@ -304,7 +306,7 @@ impl App {
         };
         ui.horizontal_wrapped(|ui| {
             for (n, t) in [("bm.rep.1", "Atribut"), ("bm.rep.2", "Constraint"), ("bm.rep.3", "Hasil"), ("rep.x", "Pit & progres"), ("bm.rep.m", "Metode tonase")] {
-                if ui.selectable_label(kini == n, t).clicked() {
+                if ui.selectable_label(kini == n, tr(t)).clicked() {
                     self.pilih = n.into();
                 }
             }
@@ -330,7 +332,7 @@ impl App {
         let u = &self.v.atur;
         let Some(o) = self.lp.atur.as_mut() else { return };
         judul(ui, "Atribut yang dilaporkan");
-        catatan(ui, "Logam: g/t dan ppm menjadi gram, % menjadi ton logam.");
+        penjelas(ui, "Logam: g/t dan ppm menjadi gram, % menjadi ton logam.");
         for a in m.num.keys() {
             let mut on = o.atribut.contains(a);
             ui.horizontal(|ui| {
@@ -349,10 +351,10 @@ impl App {
         }
         let num: Vec<String> = m.num.keys().cloned().collect();
         egui::Grid::new("rep1").num_columns(2).show(ui, |ui| {
-            ui.label("Atribut untuk cut-off");
+            ui.label(tr("Atribut untuk cut-off"));
             daftar(ui, "rep_gr", &mut o.kadar, &num.iter().map(|a| (a.clone(), a.clone())).collect::<Vec<_>>(), "", 130.0);
             ui.end_row();
-            ui.label("Cut-off");
+            ui.label(tr("Cut-off"));
             teks_tunda(ui, "rep_cut", &mut o.cutoff, "0, 0.3, 0.5, 1, 2", 130.0);
             ui.end_row();
         });
@@ -372,23 +374,23 @@ impl App {
         }
         if o.grup == Kelompok::Bench {
             ui.horizontal_wrapped(|ui| {
-                ui.label("Tinggi (m)");
+                ui.label(tr("Tinggi (m)"));
                 angka(ui, &mut o.tinggi, 0.5, 0.0..=1000.0);
-                ui.label("RL acuan");
+                ui.label(tr("RL acuan"));
                 angka(ui, &mut o.acuan, 1.0, -10000.0..=10000.0);
-                if ui.add_enabled(flitch.is_some(), egui::Button::new("Samakan dengan flitch aktif")).on_disabled_hover_text("Belum ada flitch aktif").clicked()
+                if ui.add_enabled(flitch.is_some(), egui::Button::new(tr("Samakan dengan flitch aktif"))).on_disabled_hover_text(tr("Belum ada flitch aktif")).clicked()
                     && let Some(f) = flitch
                 {
                     (o.tinggi, o.acuan) = (js::r_fixed(f[0] - f[1], 3), f[0]);
                 }
             });
-            catatan(ui, "Batas RL = RL acuan ± kelipatan tinggi. Blok masuk RL menurut titik pusatnya.");
+            penjelas(ui, "Batas RL = RL acuan ± kelipatan tinggi. Blok masuk RL menurut titik pusatnya.");
         }
         if m.num.contains_key("sb_frac") {
-            ui.checkbox(&mut o.frac, "Timbang volume dan tonase dengan proporsi sub-blok (sb_frac)");
-            catatan(ui, "Dinyalakan: blok di perbatasan solid dihitung sebagian, sama dengan laporan di GC-Ex Drill Hole. Dimatikan (bawaan): dihitung utuh menurut titik pusatnya, cara Surpac.");
+            ui.checkbox(&mut o.frac, tr("Timbang volume dan tonase dengan proporsi sub-blok (sb_frac)"));
+            penjelas(ui, "Dinyalakan: blok di perbatasan solid dihitung sebagian, sama dengan laporan di GC-Ex Drill Hole. Dimatikan (bawaan): dihitung utuh menurut titik pusatnya, cara Surpac.");
         }
-        if ui.button("Lanjut ke constraint").clicked() {
+        if ui.button(tr("Lanjut ke constraint")).clicked() {
             self.pilih = "bm.rep.2".into();
         }
     }
@@ -416,7 +418,7 @@ impl App {
                 for i in r {
                     let d = &c.kamus[i];
                     let mut on = !o.kat_mati.contains(d);
-                    if ui.checkbox(&mut on, format!("{} ({})", if d.is_empty() { "(kosong)" } else { d }, js::ribuan(c.jumlah[i]))).changed() {
+                    if ui.checkbox(&mut on, tr(format!("{} ({})", if d.is_empty() { "(kosong)" } else { d }, js::ribuan(c.jumlah[i])))).changed() {
                         if on { o.kat_mati.retain(|x| x != d) } else { o.kat_mati.push(d.clone()) }
                     }
                 }
@@ -430,21 +432,21 @@ impl App {
         } else if o.batas != Batas::Tidak {
             let l: Vec<&str> = [(Asal::Topo, "topografi"), (Asal::Pit, "desain pit")].iter().filter(|x| (x.0 == Asal::Topo || o.batas == Batas::Pit) && s.bukan_dtm(x.0)).map(|x| x.1).collect();
             if l.is_empty() {
-                catatan(ui, "Permukaannya berupa segitiga DTM, sama dengan yang dipakai Surpac. Blok di luar jangkauannya tidak dilaporkan.");
+                penjelas(ui, "Permukaannya berupa segitiga DTM, sama dengan yang dipakai Surpac. Blok di luar jangkauannya tidak dilaporkan.");
             } else {
                 awas(ui, format!("Untuk rekonsiliasi: {} berasal dari string / titik, bukan DTM. Segitiganya dibuat sendiri (string dirapatkan 2 m), jadi di tepi pit dan breakline hasilnya bisa sedikit berbeda dari report Surpac. Untuk angka yang sama persis, import DTM Surpac yang sama.", l.join(" dan ")));
             }
         }
         judul(ui, "Batas DTM tambahan");
         if o.dtm.is_empty() {
-            catatan(ui, "Misalnya di bawah batas oksidasi, atau di atas survei akhir bulan (DTM di Data Referensi).");
+            penjelas(ui, "Misalnya di bawah batas oksidasi, atau di atas survei akhir bulan (DTM di Data Referensi).");
         }
         let mut hapus = None;
         for (i, (k, di_atas)) in o.dtm.iter_mut().enumerate() {
             ui.horizontal(|ui| {
                 daftar(ui, &format!("sx{i}"), k, &muka, "(tidak ada)", 140.0);
                 daftar(ui, &format!("sy{i}"), di_atas, &[(false, "di bawah".into()), (true, "di atas".into())], "", 70.0);
-                if ui.small_button("✕").on_hover_text("Hapus batas ini").clicked() {
+                if ui.small_button("✕").on_hover_text(tr("Hapus batas ini")).clicked() {
                     hapus = Some(i);
                 }
             });
@@ -452,7 +454,7 @@ impl App {
         if let Some(i) = hapus {
             o.dtm.remove(i);
         }
-        if ui.add_enabled(!muka.is_empty(), egui::Button::new("Tambah batas DTM")).on_disabled_hover_text("Belum ada permukaan di Data Referensi").clicked() {
+        if ui.add_enabled(!muka.is_empty(), egui::Button::new(tr("Tambah batas DTM"))).on_disabled_hover_text(tr("Belum ada permukaan di Data Referensi")).clicked() {
             o.dtm.push((muka[0].0, false));
         }
         if o.batas != Batas::Tidak || !o.dtm.is_empty() {
@@ -465,9 +467,9 @@ impl App {
         }
         judul(ui, "Elevasi & area");
         ui.horizontal_wrapped(|ui| {
-            ui.label("RL min");
+            ui.label(tr("RL min"));
             rl_boleh(ui, "z0", &mut o.z0);
-            ui.label("RL maks");
+            ui.label(tr("RL maks"));
             rl_boleh(ui, "z1", &mut o.z1);
         });
         let mut l = vec![(String::new(), "Tanpa poligon".to_string())];
@@ -489,25 +491,25 @@ impl App {
         });
         let mut string = false;
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Import string…").on_hover_text("String Surpac / DXF untuk poligon area").clicked() {
+            if ui.button(tr("Import string…")).on_hover_text(tr("String Surpac / DXF untuk poligon area")).clicked() {
                 string = true;
             }
         });
         let mut hanya = self.lp.hanya;
-        if ui.checkbox(&mut hanya, "Tampilkan hanya blok terlapor").changed() {
+        if ui.checkbox(&mut hanya, tr("Tampilkan hanya blok terlapor")).changed() {
             self.tampilkan_terlapor(hanya);
         }
         if string {
             self.pilih_tali();
         }
-        if ui.add_enabled(self.lp.jalan.is_none(), egui::Button::new("Hitung reporting")).clicked() {
+        if ui.add_enabled(self.lp.jalan.is_none(), egui::Button::new(tr("Hitung reporting"))).clicked() {
             self.jalankan_reporting(hanya);
         }
     }
     fn ui_cutoff(ui: &mut egui::Ui, id: &str, h: &Hasil, ci: &mut usize) {
         if h.cut.len() > 1 {
             ui.horizontal(|ui| {
-                ui.label(format!("Cut-off {}", h.kadar));
+                ui.label(tr(format!("Cut-off {}", h.kadar)));
                 daftar(ui, id, ci, &h.cut.iter().enumerate().map(|(i, c)| (i, format!("≥ {}", js::angka(*c)))).collect::<Vec<_>>(), "", 90.0);
             });
         }
@@ -515,7 +517,7 @@ impl App {
     fn ui_rep_hasil(&mut self, ui: &mut egui::Ui) {
         let Some(Jadi { h, jam, .. }) = &self.lp.hasil else {
             catatan(ui, "Belum ada hasil. Atur atribut dan constraint, lalu klik Hitung reporting.");
-            if ui.button("Buka constraint").clicked() {
+            if ui.button(tr("Buka constraint")).clicked() {
                 self.pilih = "bm.rep.2".into();
             }
             return;
@@ -534,19 +536,19 @@ impl App {
             tabel(ui, "rep_g", &h.tabel_grup(self.lp.ci), 1);
         }
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Export CSV…").clicked() {
+            if ui.button(tr("Export CSV…")).clicked() {
                 self.lapor_csv(0);
             }
             let on = self.lp.hanya;
-            if ui.button(if on { "Tampilkan semua blok" } else { "Tampilkan hanya blok terlapor" }).clicked() {
+            if ui.button(tr(if on { "Tampilkan semua blok" } else { "Tampilkan hanya blok terlapor" })).clicked() {
                 self.tampilkan_terlapor(!on);
             }
         });
     }
     fn ui_metode(&mut self, ui: &mut egui::Ui, m: &bm_core::model::Model) {
         let Some(o) = &self.lp.atur else { return };
-        catatan(ui, "Atribut, cut-off, domain, poligon, permukaan, dan SG diambil dari Atribut dan Constraint. Yang dibandingkan hanya aturan blok perbatasan.");
-        catatan(ui, "Cara Surpac (bawaan, untuk audit): blok dihitung utuh menurut titik pusatnya.");
+        penjelas(ui, "Atribut, cut-off, domain, poligon, permukaan, dan SG diambil dari Atribut dan Constraint. Yang dibandingkan hanya aturan blok perbatasan.");
+        penjelas(ui, "Cara Surpac (bawaan, untuk audit): blok dihitung utuh menurut titik pusatnya.");
         let a = rp::attr_frac(m);
         let batas = o.batas != Batas::Tidak || !o.dtm.is_empty();
         let l: Vec<String> = a.map(|a| format!("di dalam solid (atribut {a})")).into_iter().chain(batas.then(|| format!("terhadap permukaan ({0} × {0} kolom)", o.kolom))).collect();
@@ -555,7 +557,7 @@ impl App {
         } else {
             catatan(ui, format!("Cara GC-Ex: blok perbatasan ditimbang proporsi volumenya {}.", l.join(" dan ")));
         }
-        if ui.add_enabled(self.lp.jalan.is_none(), egui::Button::new("Hitung kedua metode")).clicked() {
+        if ui.add_enabled(self.lp.jalan.is_none(), egui::Button::new(tr("Hitung kedua metode"))).clicked() {
             self.jalankan_metode();
         }
         let Some(Jadi { h, jam, .. }) = &self.lp.metode else { return };
@@ -570,7 +572,7 @@ impl App {
             catatan(ui, format!("Atribut {} di {} blok: {} seluruhnya di dalam solid, {} di perbatasan, {} seluruhnya di luar{}.", r.attr, js::ribuan(r.n), js::ribuan(r.penuh), js::ribuan(r.tepi), js::ribuan(r.nol), if r.lain > 0 { format!(", {} tanpa nilai", js::ribuan(r.lain)) } else { String::new() }));
         }
         tabel(ui, "met_t", &h.tabel(), 2);
-        if ui.button("Export CSV…").clicked() {
+        if ui.button(tr("Export CSV…")).clicked() {
             self.lapor_csv(1);
         }
     }
@@ -579,12 +581,12 @@ impl App {
             catatan(ui, "Menyusun permukaan…");
             return;
         };
-        catatan(ui, "Atribut, cut-off, pengelompokan, domain, poligon, dan SG diambil dari Atribut dan Constraint. Yang diganti di sini hanya permukaan atas dan bawah.");
+        penjelas(ui, "Atribut, cut-off, pengelompokan, domain, poligon, dan SG diambil dari Atribut dan Constraint. Yang diganti di sini hanya permukaan atas dan bawah.");
         let l: Vec<(Option<Asal>, String)> = s.daftar().into_iter().map(|a| (Some(a), s.label(a))).collect();
         let p = &mut self.lp.prog;
         ui.horizontal(|ui| {
-            ui.selectable_value(&mut p.topo_mode, false, "Per desain pit");
-            ui.selectable_value(&mut p.topo_mode, true, "Progres topo-ke-topo");
+            ui.selectable_value(&mut p.topo_mode, false, tr("Per desain pit"));
+            ui.selectable_value(&mut p.topo_mode, true, tr("Progres topo-ke-topo"));
         });
         p.topo = p.topo.or(l.first().and_then(|x| x.0));
         p.atas = p.atas.or(l.first().and_then(|x| x.0));
@@ -599,8 +601,8 @@ impl App {
                     file = Some(sl);
                 }
             }
-            ui.checkbox(&mut p.semua, "Laporkan semua atribut kadar, bukan hanya yang dicentang di Atribut");
-            catatan(ui, "Material tergali di antara dua survei = blok di bawah topografi atas dan di atas topografi bawah. Untuk rekonsiliasi bulanan: atas = akhir bulan lalu, bawah = akhir bulan ini.");
+            ui.checkbox(&mut p.semua, tr("Laporkan semua atribut kadar, bukan hanya yang dicentang di Atribut"));
+            penjelas(ui, "Material tergali di antara dua survei = blok di bawah topografi atas dan di atas topografi bawah. Untuk rekonsiliasi bulanan: atas = akhir bulan lalu, bawah = akhir bulan ini.");
         } else {
             judul(ui, "Topografi (sama untuk semua pit)");
             daftar(ui, "ptopo", &mut p.topo, &l, "(belum ada)", 260.0);
@@ -616,14 +618,14 @@ impl App {
             if ui.button(TOMBOL).clicked() {
                 file = Some(Slot::Pit);
             }
-            catatan(ui, "Tiap pit dihitung dari blok di bawah topografi dan di atas desain pit itu. Centang dari pit terkecil ke terbesar supaya baris tambahan bermakna; hanya benar untuk pit bersarang.");
+            penjelas(ui, "Tiap pit dihitung dari blok di bawah topografi dan di atas desain pit itu. Centang dari pit terkecil ke terbesar supaya baris tambahan bermakna; hanya benar untuk pit bersarang.");
         }
         if let Some(sl) = file
             && let Some(f) = pilih("Pilih file permukaan", "Permukaan", &["str", "dxf", "csv", "txt", "xyz", "dtm"]).into_iter().next()
         {
             self.impor_survei(sl, f);
         }
-        if ui.add_enabled(self.lp.jalan.is_none(), egui::Button::new(if self.lp.prog.topo_mode { "Hitung progres" } else { "Hitung per pit" })).clicked() {
+        if ui.add_enabled(self.lp.jalan.is_none(), egui::Button::new(tr(if self.lp.prog.topo_mode { "Hitung progres" } else { "Hitung per pit" }))).clicked() {
             self.jalankan_progres();
         }
         let Some(Jadi { h, jam, .. }) = &self.lp.pit else { return };
@@ -638,7 +640,7 @@ impl App {
         if let Some(t) = h.tabel_grup(self.lp.ci_pit) {
             tabel(ui, "pit_g", &t, 1);
         }
-        if ui.button("Export CSV…").clicked() {
+        if ui.button(tr("Export CSV…")).clicked() {
             self.lapor_csv(2);
         }
     }
@@ -651,13 +653,13 @@ impl App {
         catatan(ui, if berkas { "Dihitung dari seluruh file .mdl, bukan hanya blok yang dimuat." } else { "Dihitung dari seluruh blok yang dimuat." });
         let Some(o) = self.lp.rl.as_mut() else { return };
         egui::Grid::new("rl_atur").num_columns(2).show(ui, |ui| {
-            ui.label("Tinggi bench (m)");
+            ui.label(tr("Tinggi bench (m)"));
             angka(ui, &mut o.tinggi, 0.5, 0.0..=1000.0);
             ui.end_row();
-            ui.label("RL acuan (batas bench)");
+            ui.label(tr("RL acuan (batas bench)"));
             angka(ui, &mut o.acuan, 1.0, -10000.0..=10000.0);
             ui.end_row();
-            ui.label("Cut-off");
+            ui.label(tr("Cut-off"));
             ui.horizontal(|ui| {
                 daftar(ui, "rl_a", &mut o.cut_attr, &el.iter().map(|a| (a.clone(), a.clone())).collect::<Vec<_>>(), "", 80.0);
                 ui.label("≥");
@@ -668,18 +670,18 @@ impl App {
             });
             ui.end_row();
         });
-        ui.checkbox(&mut o.sembunyi_nol, "Sembunyikan bench 0 ton");
+        ui.checkbox(&mut o.sembunyi_nol, tr("Sembunyikan bench 0 ton"));
         for (v, a, t, n) in [(&mut o.pit, ada[0], "Hanya di dalam desain pit", "desain pit"), (&mut o.topo, ada[1], "Hanya di bawah topografi", "topografi")] {
             *v &= a;
-            ui.add_enabled(a, egui::Checkbox::new(v, t)).on_disabled_hover_text(format!("Belum ada {n}"));
+            ui.add_enabled(a, egui::Checkbox::new(v, tr(t))).on_disabled_hover_text(tr(format!("Belum ada {n}")));
         }
         let nol = o.sembunyi_nol;
         catatan(ui, format!("Elemen: {} (daftar Elemen laporan). Blok masuk bench menurut titik tengahnya; blok induk octree dipecah dulu ke ukuran sub-blok minimum.", el.join(", ")));
         ui.horizontal(|ui| {
-            if ui.add_enabled(self.lp.jalan.is_none(), egui::Button::new("Hitung")).clicked() {
+            if ui.add_enabled(self.lp.jalan.is_none(), egui::Button::new(tr("Hitung"))).clicked() {
                 self.jalankan_ringkas();
             }
-            if self.lp.jalan.is_some() && berkas && ui.button("Batalkan").clicked() {
+            if self.lp.jalan.is_some() && berkas && ui.button(tr("Batalkan")).clicked() {
                 self.lp.batal.store(true, std::sync::atomic::Ordering::Relaxed);
             }
         });
@@ -697,7 +699,7 @@ impl App {
         isi.push((Gaya::Jumlah, b(["Total".into(), String::new()], &h.total)));
         let kepala = ["RL atas", "RL bawah", "Blok", "Volume (m³)", "Ton"].map(String::from).into_iter().chain(h.atribut.clone()).collect();
         tabel(ui, "rl_t", &Tabel { kepala, isi }, 0);
-        if ui.button("Export CSV…").clicked() {
+        if ui.button(tr("Export CSV…")).clicked() {
             self.lapor_csv(3);
         }
     }

@@ -1,4 +1,6 @@
 //! Node dan panel Solid Vein Aktual (trial).
+use crate::bahasa::tr;
+use crate::rapi::penjelas;
 use crate::pohon::{Menu, Simpul, butir};
 use crate::ui_blok::angka;
 use crate::ui_dig::{angka_boleh, catatan, nama_rl, teks_tunda};
@@ -16,7 +18,7 @@ use bm_core::{js, waktu};
 use eframe::egui::{self, Color32};
 
 fn awas(ui: &mut egui::Ui, t: impl Into<String>) {
-    ui.add(egui::Label::new(egui::RichText::new(t).small().color(tema::awas())).wrap());
+    ui.add(egui::Label::new(egui::RichText::new(tr(t)).small().color(tema::awas())).wrap());
 }
 fn id(v: f64, d: usize) -> String {
     js::ribuan_id(v, d)
@@ -102,7 +104,7 @@ impl App {
         };
         ui.horizontal_wrapped(|ui| {
             for (k, t) in [("", "Periode"), ("pts", "Titik atap"), ("poly", "Poligon"), ("par", "Parameter"), ("res", "Solid"), ("rep", "Report")] {
-                if ui.selectable_label(kini == k, t).clicked() {
+                if ui.selectable_label(kini == k, tr(t)).clicked() {
                     self.pilih = if k.is_empty() { dasar.clone() } else { format!("{dasar}.{k}") };
                 }
             }
@@ -120,7 +122,7 @@ impl App {
     fn ui_periode_vein(&mut self, ui: &mut egui::Ui) {
         let l: Vec<(String, String)> = self.sv.d.periode.iter().map(|p| (p.id.clone(), p.nama.clone())).collect();
         if l.is_empty() {
-            catatan(ui, "Tubuh vein yang benar-benar tergali: poligon per flitch dan titik atap hasil pick-up disambung menjadi solid tertutup, seperti di Surpac. Poligon dan solid dikelompokkan per periode.");
+            penjelas(ui, "Tubuh vein yang benar-benar tergali: poligon per flitch dan titik atap hasil pick-up disambung menjadi solid tertutup, seperti di Surpac. Poligon dan solid dikelompokkan per periode.");
             if ui.button(tema::tebal("Tambah periode")).clicked() {
                 self.tambah_periode();
             }
@@ -128,14 +130,14 @@ impl App {
         }
         let mut k = self.sv.d.per().map_or(String::new(), |p| p.id.clone());
         ui.horizontal(|ui| {
-            ui.label("Periode");
+            ui.label(tr("Periode"));
             if daftar(ui, "sv_per", &mut k, &l, "", 130.0) {
                 // panel yang sama untuk periode yang dipilih
                 let s = periode_node(&self.pilih).and_then(|_| self.pilih.splitn(4, '.').nth(3)).filter(|s| ["pts", "poly", "par", "res", "rep"].contains(s)).map_or(String::new(), |s| format!(".{s}"));
                 self.pilih = format!("sv.p.{k}{s}");
                 self.pilih_periode(&k);
             }
-            if ui.button("+ Periode").on_hover_text("Periode baru, misalnya mingguan atau bulanan").clicked() {
+            if ui.button(tr("+ Periode")).on_hover_text(tr("Periode baru, misalnya mingguan atau bulanan")).clicked() {
                 self.tambah_periode();
             }
         });
@@ -145,13 +147,13 @@ impl App {
         let (k, mut nama, mut dari, mut sampai) = (p.id.clone(), p.nama.clone(), p.dari.clone(), p.sampai.clone());
         let mut ubah = [false; 2];
         egui::Grid::new(("sv_per", &k)).num_columns(2).show(ui, |ui| {
-            ui.label("Nama");
+            ui.label(tr("Nama"));
             ubah[0] = teks_tunda(ui, "nama", &mut nama, "mis. Nov-2026 W1", 150.0);
             ui.end_row();
-            ui.label("Dari tanggal");
+            ui.label(tr("Dari tanggal"));
             ubah[1] |= tanggal(ui, "dari", &mut dari);
             ui.end_row();
-            ui.label("Sampai");
+            ui.label(tr("Sampai"));
             ubah[1] |= tanggal(ui, "sampai", &mut sampai);
             ui.end_row();
         });
@@ -162,7 +164,7 @@ impl App {
             (p.dari, p.sampai) = (dari, sampai);
             self.vein_berubah();
         }
-        catatan(ui, "Tanggal hanya catatan. Data panel ini berdiri sendiri: tidak mengambil apa pun dari Dig Block atau As-Mined, kecuali saat disalin dengan tombolnya.");
+        penjelas(ui, "Tanggal hanya catatan. Data panel ini berdiri sendiri: tidak mengambil apa pun dari Dig Block atau As-Mined, kecuali saat disalin dengan tombolnya.");
         let Some(p) = self.sv.d.per() else { return };
         let t = [format!("{} titik atap", js::ribuan(self.sv.d.titik.len())), format!("{} poligon", p.poligon.len()), p.hasil.as_ref().map_or("solid belum dibangun".into(), |h| format!("{} solid, {} m³", h.pulau.len(), id(h.volume(), 1)))];
         ui.label(t.join(" · "));
@@ -172,10 +174,10 @@ impl App {
         }
         ui.horizontal_wrapped(|ui| {
             self.tombol_bangun(ui);
-            if ui.add_enabled(ada, egui::Button::new("Lihat di 3D")).clicked() {
+            if ui.add_enabled(ada, egui::Button::new(tr("Lihat di 3D"))).clicked() {
                 self.lihat_vein();
             }
-            if ui.button("Hapus periode…").clicked() {
+            if ui.button(tr("Hapus periode…")).clicked() {
                 self.tanya_hapus_periode(&k);
             }
         });
@@ -185,7 +187,7 @@ impl App {
         let bangun = self.sv.jalan.as_ref().is_some_and(|j| j.1);
         let ada = self.sv.d.i_aktif().is_some_and(|i| !self.sv.d.poligon(i).is_empty());
         let t = if bangun { "Membangun…" } else { "Bangun solid" };
-        if ui.add_enabled(self.sv.jalan.is_none() && ada, egui::Button::new(tema::tebal(t))).on_disabled_hover_text(if ada { "Solid sedang disusun" } else { "Belum ada poligon di periode ini" }).clicked() {
+        if ui.add_enabled(self.sv.jalan.is_none() && ada, egui::Button::new(tema::tebal(t))).on_disabled_hover_text(tr(if ada { "Solid sedang disusun" } else { "Belum ada poligon di periode ini" })).clicked() {
             self.bangun_vein();
         }
         if bangun {
@@ -197,10 +199,10 @@ impl App {
         let (kerja, tampil) = (self.flitch_vein(), self.flitch_vein_tampil());
         let ada = !self.sv.d.titik.is_empty();
         ui.horizontal_wrapped(|ui| {
-            if ui.button(tema::tebal("Import titik atap…")).on_hover_text(".csv / .txt / .str / .dxf").clicked() {
+            if ui.button(tema::tebal("Import titik atap…")).on_hover_text(tr(".csv / .txt / .str / .dxf")).clicked() {
                 self.pilih_titik_vein();
             }
-            if ada && ui.button("Hapus semua titik…").clicked() {
+            if ada && ui.button(tr("Hapus semua titik…")).clicked() {
                 self.tanya_hapus_titik_vein(None);
             }
         });
@@ -215,17 +217,17 @@ impl App {
             ui.push_id(&n, |ui| {
                 ui.horizontal(|ui| {
                     let mut on = !self.sv.d.saring.mati.contains(&n);
-                    if ui.checkbox(&mut on, "").on_hover_text("Pakai titik file ini").changed() {
+                    if ui.checkbox(&mut on, "").on_hover_text(tr("Pakai titik file ini")).changed() {
                         let n = n.clone();
                         aksi = Some(Box::new(move |a| a.nyalakan_berkas(&n, on)));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.small_button("✕").on_hover_text("Hapus titik file ini").clicked() {
+                        if ui.small_button("✕").on_hover_text(tr("Hapus titik file ini")).clicked() {
                             let n = n.clone();
                             aksi = Some(Box::new(move |a| a.tanya_hapus_titik_vein(Some(n))));
                         }
                         if let Some(b) = f.b
-                            && ui.selectable_label(tampil && sama(b, kerja), "Buka").on_hover_text("Jadikan flitch kerja dan buka plan-nya").clicked()
+                            && ui.selectable_label(tampil && sama(b, kerja), tr("Buka")).on_hover_text(tr("Jadikan flitch kerja dan buka plan-nya")).clicked()
                         {
                             aksi = Some(Box::new(move |a| a.buka_flitch_vein(b)));
                         }
@@ -234,7 +236,7 @@ impl App {
                 });
                 ui.horizontal(|ui| {
                     ui.add_space(20.0);
-                    ui.label("RL");
+                    ui.label(tr("RL"));
                     let isian = self.sv.d.saring.flitch.get(&n).copied();
                     let lama = isian.unwrap_or(f.b.map_or([None; 2], |b| b.map(Some)));
                     let mut b = lama;
@@ -256,16 +258,16 @@ impl App {
                 }
             });
         }
-        catatan(ui, "Import ulang file bernama sama mengganti titik file itu. RL flitch dibaca dari nama file (mis. …_235-5_234_… = RL 235,5–234), bukan dari Z titiknya, karena atap galian naik turun melewati batas flitch.");
+        penjelas(ui, "Import ulang file bernama sama mengganti titik file itu. RL flitch dibaca dari nama file (mis. …_235-5_234_… = RL 235,5–234), bukan dari Z titiknya, karena atap galian naik turun melewati batas flitch.");
         ui.label(tema::judul_seksi("Saring manual menurut Z"));
         let mut z = self.sv.d.saring.z;
         let pita = self.sv.d.pita(Some(kerja));
         ui.horizontal(|ui| {
-            ui.label("RL min");
+            ui.label(tr("RL min"));
             let mut u = angka_boleh(ui, "z0", &mut z[0], &f2(pita[0]), 60.0);
-            ui.label("maks");
+            ui.label(tr("maks"));
             u |= angka_boleh(ui, "z1", &mut z[1], &f2(pita[1]), 60.0);
-            if ui.add_enabled(self.sv.d.pita_manual(), egui::Button::new("Kosongkan")).on_hover_text("Kosong = titik milik flitch kerja menurut filenya").clicked() {
+            if ui.add_enabled(self.sv.d.pita_manual(), egui::Button::new(tr("Kosongkan"))).on_hover_text(tr("Kosong = titik milik flitch kerja menurut filenya")).clicked() {
                 (z, u) = ([None; 2], true);
             }
             if u {
@@ -286,7 +288,7 @@ impl App {
         ui.label(tema::judul_seksi("Flitch kerja Solid Vein"));
         egui::Grid::new("sv_fl").num_columns(2).show(ui, |ui| {
             for (k, t, v) in [(0, "Tinggi flitch", b[0] - b[1]), (1, "RL atas", b[0]), (2, "RL bawah", b[1])] {
-                ui.label(t);
+                ui.label(tr(t));
                 let mut x = Some(js::r_fixed(v, 3));
                 if angka_boleh(ui, k, &mut x, "", 80.0) && let Some(x) = x {
                     self.atur_flitch_vein(k, x);
@@ -301,9 +303,9 @@ impl App {
         l.sort_by(|a, b| b[0].total_cmp(&a[0]));
         if !l.is_empty() {
             ui.horizontal_wrapped(|ui| {
-                ui.label("Dari file titik:");
+                ui.label(tr("Dari file titik:"));
                 for x in l {
-                    if ui.selectable_label(tampil && sama(x, b), format!("RL {}–{}", f2(x[0]), f2(x[1]))).clicked() {
+                    if ui.selectable_label(tampil && sama(x, b), tr(format!("RL {}–{}", f2(x[0]), f2(x[1])))).clicked() {
                         self.buka_flitch_vein(x);
                     }
                 }
@@ -311,46 +313,46 @@ impl App {
         }
         if tampil {
             catatan(ui, format!("Flitch kerja RL {}–{} sedang tampil di Penampang 2D.", f2(b[0]), f2(b[1])));
-        } else if ui.button("Buka plan flitch kerja (2D)").clicked() {
+        } else if ui.button(tr("Buka plan flitch kerja (2D)")).clicked() {
             self.buka_flitch_vein(b);
         }
-        catatan(ui, "Flitch ini milik panel Solid Vein saja, tidak mengubah flitch Dig Block atau As-Mined.");
+        penjelas(ui, "Flitch ini milik panel Solid Vein saja, tidak mengubah flitch Dig Block atau As-Mined.");
         ui.label(tema::judul_seksi("Buat poligon"));
         if self.dig.digit.as_ref().is_some_and(|d| d.vein.is_some()) {
-            ui.colored_label(tema::pri(), "Sedang mendigit poligon. Klik di Penampang 2D, klik titik pertama untuk menutup.");
-        } else if ui.button(tema::tebal("Digit poligon vein")).on_hover_text("Poligon tertutup di plan flitch kerja. Satu poligon per pulau per flitch.").clicked() {
+            ui.colored_label(tema::pri(), tr("Sedang mendigit poligon. Klik di Penampang 2D, klik titik pertama untuk menutup."));
+        } else if ui.button(tema::tebal("Digit poligon vein")).on_hover_text(tr("Poligon tertutup di plan flitch kerja. Satu poligon per pulau per flitch.")).clicked() {
             self.digit_vein();
         }
         let ada = [!self.sv.d.titik.is_empty(), !self.tb.am.data.atap.is_empty(), !self.tb.am.data.poligon.is_empty()];
         let mut par = self.sv.d.per().map(|p| p.par.clone());
         if let Some(p) = &mut par {
-            let mut ubah = ui.checkbox(&mut p.snap, "Tempel ke titik atap saat mendigit").changed();
+            let mut ubah = ui.checkbox(&mut p.snap, tr("Tempel ke titik atap saat mendigit")).changed();
             ui.horizontal(|ui| {
-                ui.label("Sisi terpanjang garis luar (m)");
+                ui.label(tr("Sisi terpanjang garis luar (m)"));
                 ubah |= angka(ui, &mut p.sisi, 0.5, 0.0..=1000.0);
             })
             .response
-            .on_hover_text("Dua titik dianggap satu tubuh bila bisa dihubungkan segitiga dengan sisi sependek ini. Kecil mengikuti lekuk dan memisah pulau, besar lebih membulat dan menyatukan.");
+            .on_hover_text(tr("Dua titik dianggap satu tubuh bila bisa dihubungkan segitiga dengan sisi sependek ini. Kecil mengikuti lekuk dan memisah pulau, besar lebih membulat dan menyatukan."));
             if ubah {
                 self.sv.d.per_mut().unwrap().par = p.clone();
                 self.vein_berubah();
             }
         }
-        if ui.add_enabled(ada[0], egui::Button::new("Garis luar otomatis (semua file)")).on_disabled_hover_text("Belum ada titik atap").on_hover_text("Usulan poligon dari gugus titik atap tiap file yang RL flitchnya diketahui").clicked() {
+        if ui.add_enabled(ada[0], egui::Button::new(tr("Garis luar otomatis (semua file)"))).on_disabled_hover_text(tr("Belum ada titik atap")).on_hover_text(tr("Usulan poligon dari gugus titik atap tiap file yang RL flitchnya diketahui")).clicked() {
             self.garis_luar_vein();
         }
-        ui.label("Dari titik atap As-Mined:");
+        ui.label(tr("Dari titik atap As-Mined:"));
         ui.horizontal(|ui| {
             for (s, t) in [(false, "Flitch aktif"), (true, "Semua flitch")] {
-                if ui.push_id("atap", |ui| ui.add_enabled(ada[1], egui::Button::new(t)).on_disabled_hover_text("Belum ada titik atap di As-Mined").clicked()).inner {
+                if ui.push_id("atap", |ui| ui.add_enabled(ada[1], egui::Button::new(tr(t))).on_disabled_hover_text(tr("Belum ada titik atap di As-Mined")).clicked()).inner {
                     self.vein_dari_atap(s);
                 }
             }
         });
-        ui.label("Salin poligon As-Mined:");
+        ui.label(tr("Salin poligon As-Mined:"));
         ui.horizontal(|ui| {
             for (s, t) in [(false, "Flitch aktif"), (true, "Semua flitch")] {
-                if ui.push_id("am", |ui| ui.add_enabled(ada[2], egui::Button::new(t)).on_disabled_hover_text("Belum ada poligon As-Mined").clicked()).inner {
+                if ui.push_id("am", |ui| ui.add_enabled(ada[2], egui::Button::new(tr(t))).on_disabled_hover_text(tr("Belum ada poligon As-Mined")).clicked()).inner {
                     self.vein_dari_poligon(s);
                 }
             }
@@ -372,21 +374,21 @@ impl App {
             if akhir != Some(b) {
                 akhir = Some(b);
                 let t = nama_rl(b);
-                if ui.selectable_label(tampil && sama(b, kerja), tema::tebal(&t)).on_hover_text("Buka flitch ini").clicked() {
+                if ui.selectable_label(tampil && sama(b, kerja), tema::tebal(&t)).on_hover_text(tr("Buka flitch ini")).clicked() {
                     self.buka_flitch_vein(b);
                 }
             }
             ui.push_id(&k, |ui| {
                 ui.horizontal(|ui| {
-                    if ui.checkbox(&mut on, "").on_hover_text("Ikut dibangun").changed() {
+                    if ui.checkbox(&mut on, "").on_hover_text(tr("Ikut dibangun")).changed() {
                         self.aktifkan_vein(&k, on);
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.small_button("✕").on_hover_text("Hapus poligon").clicked() {
+                        if ui.small_button("✕").on_hover_text(tr("Hapus poligon")).clicked() {
                             self.tanya_hapus_vein(&k);
                         }
                         let sedang = self.dig.edit.as_ref().is_some_and(|e| e.vein.as_ref() == Some(&k));
-                        if ui.selectable_label(sedang, "Edit").on_hover_text("Geser, sisipkan, atau hapus titik di Penampang 2D").clicked() && !sedang {
+                        if ui.selectable_label(sedang, tr("Edit")).on_hover_text(tr("Geser, sisipkan, atau hapus titik di Penampang 2D")).clicked() && !sedang {
                             self.edit_vein(&k);
                         }
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| ui.add(egui::Label::new(&n).truncate()).on_hover_text(&n));
@@ -395,7 +397,7 @@ impl App {
                 catatan(ui, ket);
             });
         }
-        if ui.button("Lihat poligon di 3D").clicked() {
+        if ui.button(tr("Lihat poligon di 3D")).clicked() {
             self.lihat_vein();
         }
     }
@@ -404,30 +406,30 @@ impl App {
         let Some(lama) = self.sv.d.per().map(|p| p.par.clone()) else { return };
         let mut p = lama.clone();
         egui::Grid::new("sv_par").num_columns(2).show(ui, |ui| {
-            ui.label("Jarak sambung maks (m)").on_hover_text("Poligon dua flitch berurutan disambung bila jarak datarnya tidak lebih dari ini. Yang lebih jauh menjadi pulau terpisah.");
+            ui.label(tr("Jarak sambung maks (m)")).on_hover_text(tr("Poligon dua flitch berurutan disambung bila jarak datarnya tidak lebih dari ini. Yang lebih jauh menjadi pulau terpisah."));
             angka(ui, &mut p.jarak, 0.5, 0.0..=10000.0);
             ui.end_row();
-            ui.label("Cara menyambung");
+            ui.label(tr("Cara menyambung"));
             pilihan(ui, "cara", &mut p.cara, &[(Cara::Min, "Luas permukaan minimum"), (Cara::Equi, "Equi-angular"), (Cara::Prop, "Proporsional keliling")], 150.0);
             ui.end_row();
-            ui.label("Z atap poligon");
+            ui.label(tr("Z atap poligon"));
             pilihan(ui, "zatap", &mut p.z, &[(ZAtap::Tin, "Triangulasi titik atap (Surpac)"), (ZAtap::Idw, "IDW radius (cara lama)"), (ZAtap::Datar, "Datar = RL atas flitch")], 150.0);
             ui.end_row();
-            ui.label("Radius IDW (m)").on_hover_text("Untuk IDW, dan cadangan triangulasi di luar jangkauan titik");
+            ui.label(tr("Radius IDW (m)")).on_hover_text(tr("Untuk IDW, dan cadangan triangulasi di luar jangkauan titik"));
             angka(ui, &mut p.radius, 0.5, 0.1..=10000.0);
             ui.end_row();
-            ui.label("Pita RL titik ± (m)").on_hover_text("Untuk file yang RL flitchnya tidak diketahui: titik yang Z-nya sedekat ini dari RL atas flitch dipakai");
+            ui.label(tr("Pita RL titik ± (m)")).on_hover_text(tr("Untuk file yang RL flitchnya tidak diketahui: titik yang Z-nya sedekat ini dari RL atas flitch dipakai"));
             angka(ui, &mut p.tol, 0.05, 0.0..=1000.0);
             ui.end_row();
-            ui.label("SG (t/m³)");
+            ui.label(tr("SG (t/m³)"));
             angka(ui, &mut p.sg, 0.01, 0.0..=20.0);
             ui.end_row();
         });
-        ui.checkbox(&mut p.atap_titik, "Atap pulau teratas mengikuti titik atap di dalam poligon");
-        ui.checkbox(&mut p.gabung, "Gabung poligon bertampalan").on_hover_text("Poligon yang bertampalan di flitch yang sama menjadi satu tubuh dengan atap tertinggi, supaya tampalannya tidak terhitung dua kali");
-        ui.checkbox(&mut p.satukan, "Satukan pulau yang bertampalan").on_hover_text("Seperti Solid > Boolean > Union di Surpac");
-        ui.checkbox(&mut p.kumulatif, "Kumulatif: ikutkan poligon periode sebelumnya");
-        ui.checkbox(&mut p.daftar, "Daftarkan ke Import Wireframe Geologi").on_hover_text("Solidnya tampil juga di penampang dan bisa menjadi batas domain Reporting");
+        ui.checkbox(&mut p.atap_titik, tr("Atap pulau teratas mengikuti titik atap di dalam poligon"));
+        ui.checkbox(&mut p.gabung, tr("Gabung poligon bertampalan")).on_hover_text(tr("Poligon yang bertampalan di flitch yang sama menjadi satu tubuh dengan atap tertinggi, supaya tampalannya tidak terhitung dua kali"));
+        ui.checkbox(&mut p.satukan, tr("Satukan pulau yang bertampalan")).on_hover_text(tr("Seperti Solid > Boolean > Union di Surpac"));
+        ui.checkbox(&mut p.kumulatif, tr("Kumulatif: ikutkan poligon periode sebelumnya"));
+        ui.checkbox(&mut p.daftar, tr("Daftarkan ke Import Wireframe Geologi")).on_hover_text(tr("Solidnya tampil juga di penampang dan bisa menjadi batas domain Reporting"));
         if p != lama {
             let daftar = p.daftar != lama.daftar;
             self.sv.d.per_mut().unwrap().par = p;
@@ -469,15 +471,15 @@ impl App {
             ui.end_row();
             for s in &h.pulau {
                 let mut on = s.tampak;
-                if ui.checkbox(&mut on, "").on_hover_text("Tampilkan").changed() {
+                if ui.checkbox(&mut on, "").on_hover_text(tr("Tampilkan")).changed() {
                     self.tampilkan_pulau(&p.id, s.n, on);
                 }
                 ui.label(s.n.to_string());
-                ui.label(format!("{}–{}", f2(s.top), f2(s.bot))).on_hover_text(format!("{} flitch, {} poligon", s.n_flitch, s.n_poligon));
+                ui.label(format!("{}–{}", f2(s.top), f2(s.bot))).on_hover_text(tr(format!("{} flitch, {} poligon", s.n_flitch, s.n_poligon)));
                 if s.tertutup {
-                    ui.label("ya");
+                    ui.label(tr("ya"));
                 } else {
-                    ui.colored_label(tema::awas(), format!("tidak ({})", s.terbuka)).on_hover_text(format!("{} sisi terbuka, {} sisi ganda", s.terbuka, s.ganda));
+                    ui.colored_label(tema::awas(), tr(format!("tidak ({})", s.terbuka))).on_hover_text(tr(format!("{} sisi terbuka, {} sisi ganda", s.terbuka, s.ganda)));
                 }
                 ui.monospace(id(s.vol, 1));
                 ui.monospace(id(s.vol * p.par.sg, 0));
@@ -492,11 +494,11 @@ impl App {
             ui.end_row();
         });
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Lihat di 3D").on_hover_text("Kamera didekatkan ke vein periode ini").clicked() {
+            if ui.button(tr("Lihat di 3D")).on_hover_text(tr("Kamera didekatkan ke vein periode ini")).clicked() {
                 self.lihat_vein();
             }
             for (k, t) in ["DTM + STR", "DXF 3DFACE", "CSV volume"].into_iter().enumerate() {
-                if ui.button(t).clicked() {
+                if ui.button(tr(t)).clicked() {
                     self.ekspor_vein(k);
                 }
             }
@@ -507,7 +509,7 @@ impl App {
         ui.label(tema::judul_seksi("Rekonsiliasi dengan wireframe model"));
         let l: Vec<(String, usize)> = self.model_vein().into_iter().map(|m| (m.nama.clone(), m.t.len())).collect();
         if l.is_empty() {
-            catatan(ui, "Import wireframe model ore di node Import Wireframe Geologi untuk membandingkan solid aktual dengan model: ore tergali, dilusi, dan ore loss.");
+            penjelas(ui, "Import wireframe model ore di node Import Wireframe Geologi untuk membandingkan solid aktual dengan model: ore tergali, dilusi, dan ore loss.");
             return;
         }
         let lama = p.rek.clone();
@@ -515,17 +517,17 @@ impl App {
         catatan(ui, "Wireframe model yang dibandingkan:");
         for (n, t) in l {
             let mut on = r.model.contains(&n);
-            if ui.checkbox(&mut on, format!("{n} ({} segitiga)", js::ribuan(t))).changed() {
+            if ui.checkbox(&mut on, tr(format!("{n} ({} segitiga)", js::ribuan(t)))).changed() {
                 if on { r.model.push(n) } else { r.model.retain(|x| *x != n) }
             }
         }
         ui.horizontal(|ui| {
-            ui.label("Lebar zona penilaian (m)").on_hover_text("Ore loss hanya dihitung di dalam poligon aktual tiap flitch yang diperlebar sejauh ini. Ore model di luar zona dianggap belum ditambang, bukan hilang.");
+            ui.label(tr("Lebar zona penilaian (m)")).on_hover_text(tr("Ore loss hanya dihitung di dalam poligon aktual tiap flitch yang diperlebar sejauh ini. Ore model di luar zona dianggap belum ditambang, bukan hilang."));
             angka(ui, &mut r.lebar, 0.5, 0.0..=1000.0);
         });
         let kini = self.rek_kini().is_some();
         ui.horizontal(|ui| {
-            if ui.add_enabled(!self.sv.rek_jalan && !r.model.is_empty(), egui::Button::new(if self.sv.rek_jalan { "Menghitung…" } else { "Hitung rekonsiliasi" })).on_disabled_hover_text("Centang wireframe model dulu").clicked() {
+            if ui.add_enabled(!self.sv.rek_jalan && !r.model.is_empty(), egui::Button::new(tr(if self.sv.rek_jalan { "Menghitung…" } else { "Hitung rekonsiliasi" }))).on_disabled_hover_text(tr("Centang wireframe model dulu")).clicked() {
                 self.hitung_rek();
             }
             if self.sv.rek_jalan {
@@ -547,7 +549,7 @@ impl App {
                 ui.end_row();
                 for ((b, q), on) in BAGIAN.iter().zip(&h.bagian).zip(&mut r.tampak) {
                     if kini {
-                        ui.checkbox(on, "").on_hover_text("Tampilkan di 3D");
+                        ui.checkbox(on, "").on_hover_text(tr("Tampilkan di 3D"));
                     } else {
                         ui.label("");
                     }
@@ -565,14 +567,14 @@ impl App {
             catatan(ui, format!("Dilusi {}% dari volume aktual, ore loss {}% dari model di zona penilaian (lebar {} m). Kolom Blok: blok utuh yang titik pusatnya di dalam bagian itu, cara Surpac.", f(dil), f(loss), js::angka(h.lebar)));
             if kini {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label("DTM + STR:");
+                    ui.label(tr("DTM + STR:"));
                     for (k, b) in BAGIAN.iter().enumerate() {
                         if ui.button(b.nama).clicked() {
                             self.ekspor_bagian(k);
                         }
                     }
                 });
-                if ui.button("CSV rekonsiliasi").clicked() {
+                if ui.button(tr("CSV rekonsiliasi")).clicked() {
                     self.simpan_hasil(vec![h.csv(p)]);
                 }
             }
@@ -596,12 +598,12 @@ impl App {
         let r = self.sv.rep.as_ref().filter(|r| r.1.id == p.id).map(|r| r.1.clone());
         let mut a = r.as_ref().map_or(self.sv.attr.clone(), |r| r.attr.clone());
         egui::Grid::new("sv_rep").num_columns(2).show(ui, |ui| {
-            ui.label("Atribut cut-off");
+            ui.label(tr("Atribut cut-off"));
             if daftar(ui, "sv_attr", &mut a, &kol, "", 130.0) {
                 self.sv.attr = a;
             }
             ui.end_row();
-            ui.label("Cut-off");
+            ui.label(tr("Cut-off"));
             teks_tunda(ui, "sv_cut", &mut self.sv.cuts, "0, 0.5, 1", 130.0);
             ui.end_row();
         });
@@ -612,7 +614,7 @@ impl App {
         let Some(r) = r else {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label("Menghitung…");
+                ui.label(tr("Menghitung…"));
             });
             return;
         };
@@ -625,11 +627,11 @@ impl App {
         }
         catatan(ui, format!("{t}. {} blok di dalam solid.", js::ribuan(r.semua.n)));
         ui.horizontal(|ui| {
-            if ui.button("Salin ke Excel").on_hover_text("Tempel di Excel dengan Ctrl+V").clicked() {
+            if ui.button(tr("Salin ke Excel")).on_hover_text(tr("Tempel di Excel dengan Ctrl+V")).clicked() {
                 ui.ctx().copy_text(r.tsv());
                 self.kabar("Report tersalin. Tempel di Excel dengan Ctrl+V.", false);
             }
-            if ui.button("CSV").clicked() {
+            if ui.button(tr("CSV")).clicked() {
                 self.simpan_hasil(vec![r.csv()]);
             }
         });

@@ -1,5 +1,7 @@
 //! GC-Ex Block Model native: jendela, bilah menu, Project Tree, Properti. Hitungan berada di `bm-core`.
 #![cfg_attr(windows, windows_subsystem = "windows")]
+mod bahasa;
+mod demo;
 mod dig;
 mod gerbang;
 mod impor;
@@ -9,6 +11,8 @@ mod lapis;
 mod lapor;
 mod pandang;
 mod pohon;
+mod rapi;
+mod rekam;
 mod render3d;
 mod sesi;
 mod tambang;
@@ -27,6 +31,7 @@ mod vein;
 #[cfg(test)]
 mod uji_ui;
 
+use crate::bahasa::tr;
 use bm_core::folder::Folder;
 use bm_core::lisensi::{Penyimpan, folder_appdata};
 use bm_core::lokal::{self, Entri, Lokal, Pref};
@@ -55,6 +60,8 @@ struct Kabar {
 
 pub struct App {
     pub pilih: String,
+    pub rapi: rapi::Rapi,
+    pub demo: Option<demo::Demo>,
     pub sp: lapis::Spasial,
     pub dig: dig::Dig,
     pub cetak: ui_lembar::Cetak,
@@ -129,8 +136,12 @@ impl App {
             (l.teks("pengguna").to_string(), l.teks("perangkat").to_string(), l.teks("tema") != "terang", l.teks("folder_terakhir").to_string())
         };
         let v = tampil::Tampil::baru(&kunci(&pref));
+        let rapi = rapi::Rapi::baca(kunci(&pref).teks("rapi"));
+        bahasa::setel(kunci(&pref).teks("bahasa"));
         let mut a = App {
             v,
+            rapi,
+            demo: None,
             impor: None,
             pilih: pohon::AKAR[0].0.into(),
             sp: Default::default(),
@@ -219,7 +230,11 @@ impl App {
             self.ui_dialog(&ui.ctx().clone());
             return;
         }
-        self.pintasan(ui.ctx());
+        if self.demo.is_some() {
+            self.demo_detak(ui.ctx());
+        } else {
+            self.pintasan(ui.ctx());
+        }
         // file yang dijatuhkan ke jendela
         if let Some(p) = ui.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf())) {
             self.nanti = Some(p);
@@ -242,39 +257,65 @@ impl App {
         self.ui_periode(&ctx);
         self.ui_dialog(&ctx);
         self.ui_sibuk(&ctx);
+        self.ui_demo(&ctx);
     }
 
     fn ui_kerja(&mut self, ui: &mut egui::Ui) {
-        egui::Panel::left("pohon").default_size(270.0).show(ui, |ui| {
-            ui.label(tema::judul_seksi("Project tree"));
-            egui::ScrollArea::vertical().show(ui, |ui| self.ui_pohon(ui));
-        });
-        egui::Panel::right("properti").default_size(300.0).show(ui, |ui| {
-            ui.label(tema::judul_seksi("Properti"));
-            ui.label(tema::tebal(self.judul_node()));
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                let id = self.pilih.clone();
-                match id.split('.').next().unwrap_or("") {
-                    "proj" => self.ui_properti_proyek(ui),
-                    "bm" if id == "bm" => self.ui_properti_blok(ui),
-                    "bm" | "rep" if id.starts_with("bm.") || id == "rep.x" => self.ui_reporting(ui),
-                    "sp" if id == "sp.tp" => self.ui_topopit(ui),
-                    "set" if id != "set.o" => self.ui_properti_tampilan(ui),
-                    "sp" | "set" => self.ui_overlay(ui),
-                    "ref" => self.ui_rujukan(ui),
-                    "wf" => self.ui_wireframe(ui),
-                    "fl" => self.ui_flitch(ui),
-                    "dig" => self.ui_dig(ui),
-                    "am" => self.ui_tambang(ui),
-                    "reg" => self.ui_register(ui),
-                    "rep" => self.ui_laporan(ui),
-                    "out" => self.ui_keluaran(ui),
-                    "sv" => self.ui_vein(ui),
-                    x => drop(ui.label(format!("Belum dipindahkan (tahap {}).", pohon::tahap(x)))),
+        use rapi::Posisi;
+        let pos = self.rapi.posisi;
+        if self.rapi.pohon {
+            egui::Panel::left("pohon").default_size(270.0).show(ui, |ui| {
+                if pos == Posisi::Kiri {
+                    egui::Panel::bottom("properti_kiri").resizable(true).default_size(380.0).show(ui, |ui| self.ui_properti(ui));
+                }
+                self.ui_kepala_pohon(ui);
+                self.rapi.kotak_pohon = ui.available_rect_before_wrap();
+                egui::ScrollArea::vertical().show(ui, |ui| self.ui_pohon(ui));
+            });
+        } else {
+            egui::Panel::left("pohon_kecil").exact_size(24.0).show(ui, |ui| {
+                if ui.small_button("▶").on_hover_text(tr("Tampilkan Project tree")).clicked() {
+                    self.rapi.pohon = true;
+                    self.simpan_rapi();
                 }
             });
-        });
+            if pos == Posisi::Kiri {
+                egui::Panel::left("properti_saja").default_size(300.0).show(ui, |ui| self.ui_properti(ui));
+            }
+        }
+        match pos {
+            Posisi::Kiri => {}
+            Posisi::Kanan => drop(egui::Panel::right("properti").default_size(300.0).show(ui, |ui| self.ui_properti(ui))),
+            Posisi::Lepas => {
+                let ctx = ui.ctx().clone();
+                egui::Window::new(tr("Properti")).id(egui::Id::unique("properti_lepas")).default_size([330.0, 520.0]).default_pos([300.0, 120.0]).show(&ctx, |ui| self.ui_properti(ui));
+            }
+        }
         egui::CentralPanel::default().frame(egui::Frame::new()).show(ui, |ui| self.ui_pandang(ui));
+        let ctx = ui.ctx().clone();
+        self.ui_pop(&ctx);
+        self.ui_layer(&ctx);
+    }
+    /// Panel node `id`.
+    pub fn ui_isi(&mut self, ui: &mut egui::Ui, id: &str) {
+        match id.split('.').next().unwrap_or("") {
+            "proj" => self.ui_properti_proyek(ui),
+            "bm" if id == "bm" => self.ui_properti_blok(ui),
+            "bm" | "rep" if id.starts_with("bm.") || id == "rep.x" => self.ui_reporting(ui),
+            "sp" if id == "sp.tp" => self.ui_topopit(ui),
+            "set" if id != "set.o" => self.ui_properti_tampilan(ui),
+            "sp" | "set" => self.ui_overlay(ui),
+            "ref" => self.ui_rujukan(ui),
+            "wf" => self.ui_wireframe(ui),
+            "fl" => self.ui_flitch(ui),
+            "dig" => self.ui_dig(ui),
+            "am" => self.ui_tambang(ui),
+            "reg" => self.ui_register(ui),
+            "rep" => self.ui_laporan(ui),
+            "out" => self.ui_keluaran(ui),
+            "sv" => self.ui_vein(ui),
+            _ => {}
+        }
     }
 
     fn pintasan(&mut self, ctx: &egui::Context) {
@@ -288,9 +329,9 @@ impl App {
         if self.dialog.is_none() && self.sibuk.is_none() && self.tunda.is_none() && self.impor.is_none() && !ctx.egui_wants_keyboard_input() {
             let alt = |k| ctx.input_mut(|i| i.consume_key(Modifiers::ALT, k));
             if alt(Key::Num1) {
-                self.ke_mode(0, ctx);
+                self.ke_mode(0);
             } else if alt(Key::Num2) {
-                self.ke_mode(1, ctx);
+                self.ke_mode(1);
             } else if alt(Key::Num0) {
                 self.nol_dan_simpan();
             }
@@ -303,28 +344,38 @@ impl App {
 
     fn bilah_menu(&mut self, ui: &mut egui::Ui) {
         egui::MenuBar::new().ui(ui, |ui| {
-            ui.menu_button("Proyek", |ui| {
+            ui.menu_button(tr("Proyek"), |ui| {
                 self.menu_proyek(ui);
                 ui.separator();
-                if ui.button("Keluar").clicked() {
+                if ui.button(tr("Keluar")).clicked() {
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             });
-            ui.menu_button("Tampilan", |ui| {
-                if ui.button(if self.gelap { "Pakai tema terang" } else { "Pakai tema gelap" }).clicked() {
+            ui.menu_button(tr("Tampilan"), |ui| {
+                if ui.button(tr(if self.gelap { "Pakai tema terang" } else { "Pakai tema gelap" })).clicked() {
                     self.gelap = !self.gelap;
                     tema::pasang(ui.ctx(), self.gelap);
                     kunci(&self.pref).setel("tema", json!(if self.gelap { "gelap" } else { "terang" }));
                     ui.close();
                 }
-                if ui.button("Layar penuh (F11)").clicked() {
+                ui.menu_button(tr("Bahasa / Language"), |ui| {
+                    for (i, (k, t)) in bahasa::BAHASA.iter().enumerate() {
+                        if ui.selectable_label(bahasa::kini() == i, *t).clicked() {
+                            bahasa::setel(k);
+                            kunci(&self.pref).setel("bahasa", json!(k));
+                            ui.close();
+                        }
+                    }
+                });
+                if ui.button(tr("Layar penuh (F11)")).clicked() {
                     self.setel_layar_penuh(&ui.ctx().clone());
                     ui.close();
                 }
             });
-            ui.menu_button("Bantuan", |ui| {
+            ui.menu_button(tr("Demo"), |ui| self.menu_demo(ui));
+            ui.menu_button(tr("Bantuan"), |ui| {
                 for (t, d) in [("Lisensi GC-Ex…", Dialog::Lisensi), ("Syarat penggunaan…", Dialog::Syarat), ("Tentang…", Dialog::Tentang)] {
-                    if ui.button(t).clicked() {
+                    if ui.button(tr(t)).clicked() {
                         self.dialog = Some(d);
                         ui.close();
                     }
@@ -342,11 +393,18 @@ impl App {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.colored_label(tema::redup(), HAK_CIPTA);
                 ui.separator();
+                if self.proyek.is_some() {
+                    ui.label(tr(format!("VE {}×", bm_core::js::angka(self.v.zx).replace('.', ",")))).on_hover_text(tr("Eksagerasi vertikal"));
+                    ui.separator();
+                    let a = |v: f64| bm_core::ukur::id(v, 1);
+                    ui.label(tr(self.rapi.kursor.map_or("E — · N — · RL —".into(), |p| format!("E {} · N {} · RL {}", a(p[0]), a(p[1]), a(p[2]))))).on_hover_text(tr("Koordinat titik di bawah kursor"));
+                    ui.separator();
+                }
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     let kerja = if self.tunda.is_some() || self.pamit.is_some() { Some("Menyimpan dulu…") } else { self.sibuk.as_ref().map(|s| s.0.as_str()).or(self.salin.as_deref()).or(self.membaca.first().map(|m| m.1.as_str())) };
                     if let Some(t) = kerja {
                         ui.spinner();
-                        ui.add(egui::Label::new(t).truncate());
+                        ui.add(egui::Label::new(tr(t)).truncate());
                         return;
                     }
                     let t = match (&self.proyek, &self.folder) {
@@ -354,7 +412,7 @@ impl App {
                         (Some(p), None) => format!("{} · hanya di komputer ini{}", p.nama, if self.belum_lokal() { " · belum tersimpan" } else { "" }),
                         (Some(p), Some(_)) => format!("{} · folder {} · rev {}{}", p.nama, self.tampak.nama, self.tampak.base, if self.tampak.hanya_baca { if self.belum_lokal() { " · hanya-baca · belum tersimpan" } else { " · hanya-baca" } } else if self.belum_aman() { " · belum tersimpan" } else { " · tersimpan" }),
                     };
-                    ui.add(egui::Label::new(t).truncate());
+                    ui.add(egui::Label::new(tr(t)).truncate());
                 });
             });
         });
@@ -368,6 +426,7 @@ impl App {
         }
         ctx.request_repaint_after(Duration::from_millis(500));
         let mut tutup = None;
+        let mut ke = None;
         egui::Area::new(egui::Id::unique("kabar")).anchor(egui::Align2::RIGHT_BOTTOM, [-12.0, -36.0]).order(egui::Order::Foreground).show(ctx, |ui| {
             for (i, k) in self.kabar.iter().enumerate() {
                 let (latar, tepi) = if k.awas { (tema::awas_latar(), tema::awas()) } else { (tema::panel(), tema::garis()) };
@@ -375,8 +434,15 @@ impl App {
                     ui.set_width(360.0);
                     ui.horizontal_top(|ui| {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                            let x = ui.small_button("✕").on_hover_text("Tutup kabar ini").clicked();
-                            ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| ui.add(egui::Label::new(&k.teks).wrap()));
+                            let x = ui.small_button("✕").on_hover_text(tr("Tutup kabar ini")).clicked();
+                            ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                                ui.add(egui::Label::new(tr(&k.teks)).wrap());
+                                if let Some((t, n)) = rapi::pintas(&k.teks).filter(|_| self.proyek.is_some())
+                                    && ui.button(tr(t)).clicked()
+                                {
+                                    ke = Some((i, n));
+                                }
+                            });
                             x
                         })
                         .inner
@@ -388,6 +454,11 @@ impl App {
                 }
             }
         });
+        if let Some((i, n)) = ke {
+            self.pilih = n.into();
+            self.rapi.ke_node = true;
+            tutup = Some(i);
+        }
         if let Some(i) = tutup {
             self.kabar.remove(i);
         }

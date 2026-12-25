@@ -1,4 +1,5 @@
 //! Data Spasial, Data Referensi, dan Import Wireframe Geologi: node Project Tree, panel Properti, dan import berkasnya.
+use crate::bahasa::tr;
 use crate::lapis::{BAYANG, Spasial, WUJUD, Wujud};
 use crate::pohon::{Menu, Simpul, butir};
 use crate::sesi::Dialog;
@@ -37,7 +38,7 @@ const GARIS: &[&str] = &["str", "dxf", "csv", "txt", "xyz"];
 const MODEL: &[&str] = &["dtm", "str", "dxf", "msh", "obj"];
 
 pub fn pilih(judul: &str, nama: &str, jenis: &[&str]) -> Vec<PathBuf> {
-    rfd::FileDialog::new().set_title(judul).add_filter(nama, jenis).pick_files().unwrap_or_default()
+    rfd::FileDialog::new().set_title(tr(judul)).add_filter(nama, jenis).pick_files().unwrap_or_default()
 }
 pub fn nama(p: &std::path::Path) -> String {
     p.file_name().unwrap_or_default().to_string_lossy().into_owned()
@@ -45,7 +46,7 @@ pub fn nama(p: &std::path::Path) -> String {
 pub fn baca(p: &std::path::Path) -> Result<Vec<u8>, String> {
     std::fs::read(p).map_err(|e| bm_core::folder::galat_io(&e))
 }
-fn baca_semua(f: &[PathBuf]) -> Result<Vec<mesh::Berkas>, String> {
+pub fn baca_semua(f: &[PathBuf]) -> Result<Vec<mesh::Berkas>, String> {
     f.iter().map(|p| Ok((nama(p), baca(p).map_err(|e| format!("{}: {e}", nama(p)))?))).collect()
 }
 /// Baca tiap file; yang gagal dilaporkan tanpa membatalkan yang lain.
@@ -518,12 +519,12 @@ impl App {
         let orto = self.sp.orto.clone();
         let (mut a_topo, mut a_pit, mut a_orto) = (false, false, false);
         ui.horizontal_wrapped(|ui| {
-            a_topo = ui.button("Import topografi…").clicked();
-            a_pit = ui.button("Import desain pit…").clicked();
-            a_orto = ui.button("Import orthofoto…").clicked();
+            a_topo = ui.button(tr("Import topografi…")).clicked();
+            a_pit = ui.button(tr("Import desain pit…")).clicked();
+            a_orto = ui.button(tr("Import orthofoto…")).clicked();
         });
         if topo && self.sp.dasar.as_ref().is_some_and(|d| d.topo.is_empty()) {
-            ui.colored_label(tema::awas(), "Topografi seluruhnya di luar area data. Matikan \"Batasi ke sekitar data\" untuk melihatnya.");
+            ui.colored_label(tema::awas(), tr("Topografi seluruhnya di luar area data. Matikan \"Batasi ke sekitar data\" untuk melihatnya."));
         }
         let u = &mut self.sp.atur;
         let lama = u.clone();
@@ -531,15 +532,15 @@ impl App {
             ui.add_enabled_ui(ada, |ui| {
                 ui.horizontal(|ui| {
                     ui.color_edit_button_srgb(c);
-                    ui.checkbox(on, t);
-                    egui::ComboBox::from_id_salt(id).selected_text(["Surface", "Garis", "Surface + garis"][*w as usize]).width(110.0).show_ui(ui, |ui| {
+                    ui.checkbox(on, tr(t));
+                    egui::ComboBox::from_id_salt(id).selected_text(tr(["Surface", "Garis", "Surface + garis"][*w as usize])).width(110.0).show_ui(ui, |ui| {
                         for x in WUJUD {
                             ui.selectable_value(w, x.0, x.2);
                         }
                     });
                 });
                 ui.horizontal(|ui| {
-                    ui.label("Opasitas");
+                    ui.label(tr("Opasitas"));
                     ui.add(egui::Slider::new(op, 0.1..=1.0).step_by(0.05).custom_parser(baca_angka));
                 });
             });
@@ -548,55 +549,55 @@ impl App {
         baris(ui, "wujud_pit", pit, "Desain pit", &mut u.pit, &mut u.pit_wujud, &mut u.pit_warna, &mut u.pit_op);
         ui.separator();
         ui.horizontal(|ui| {
-            ui.label("Warna permukaan");
-            ui.radio_value(&mut u.gradasi, false, "seragam");
-            ui.radio_value(&mut u.gradasi, true, "menurut elevasi");
+            ui.label(tr("Warna permukaan"));
+            ui.radio_value(&mut u.gradasi, false, tr("seragam"));
+            ui.radio_value(&mut u.gradasi, true, tr("menurut elevasi"));
         });
         ui.horizontal(|ui| {
-            ui.label("Bayangan");
+            ui.label(tr("Bayangan"));
             egui::ComboBox::from_id_salt("bayangan").selected_text(BAYANG.iter().find(|x| x.0 == u.bayang).unwrap().2).show_ui(ui, |ui| {
                 for x in BAYANG {
                     ui.selectable_value(&mut u.bayang, x.0, x.2);
                 }
             });
         });
-        ui.checkbox(&mut u.batas, "Batasi ke sekitar data").on_hover_text("Hanya bagian dalam 150 m dari data proyek");
-        ui.checkbox(&mut u.buka, "Buka atap di atas blok yang tampil").on_hover_text("Permukaan yang berada di atas blok yang sedang tampil disembunyikan supaya bloknya terlihat. Hanya tampilan.");
+        ui.checkbox(&mut u.batas, tr("Batasi ke sekitar data")).on_hover_text(tr("Hanya bagian dalam 150 m dari data proyek"));
+        ui.checkbox(&mut u.buka, tr("Buka atap di atas blok yang tampil")).on_hover_text(tr("Permukaan yang berada di atas blok yang sedang tampil disembunyikan supaya bloknya terlihat. Hanya tampilan."));
         if u.buka {
             ui.horizontal(|ui| {
-                ui.label("Jarak tepi (m)");
+                ui.label(tr("Jarak tepi (m)"));
                 angka(ui, &mut u.buka_m, 0.5, 0.0..=1000.0);
             });
         }
         ui.separator();
         ui.add_enabled_ui(orto.is_some(), |ui| {
-            ui.checkbox(&mut u.orto, "Orthofoto");
+            ui.checkbox(&mut u.orto, tr("Orthofoto"));
             ui.horizontal(|ui| {
-                ui.radio_value(&mut u.orto_datar, false, "Drape ke topografi");
-                ui.radio_value(&mut u.orto_datar, true, "Bidang datar");
+                ui.radio_value(&mut u.orto_datar, false, tr("Drape ke topografi"));
+                ui.radio_value(&mut u.orto_datar, true, tr("Bidang datar"));
             });
             ui.horizontal(|ui| {
-                ui.label("Opasitas");
+                ui.label(tr("Opasitas"));
                 ui.add(egui::Slider::new(&mut u.orto_op, 0.2..=1.0).step_by(0.05).custom_parser(baca_angka));
             });
             if let Some(o) = &orto {
-                ui.colored_label(tema::redup(), format!("{} · {} × {} px · {} m/piksel", o.nama, js::ribuan(o.w), js::ribuan(o.h), js::angka(js::r_fixed(o.dx, 2))));
+                ui.colored_label(tema::redup(), tr(format!("{} · {} × {} px · {} m/piksel", o.nama, js::ribuan(o.w), js::ribuan(o.h), js::angka(js::r_fixed(o.dx, 2)))));
                 if !u.orto_datar && !topo {
-                    ui.colored_label(tema::redup(), "Belum ada topografi, jadi orthofoto tampil sebagai bidang datar.");
+                    ui.colored_label(tema::redup(), tr("Belum ada topografi, jadi orthofoto tampil sebagai bidang datar."));
                 }
             }
         });
         let ubah = *u != lama;
         ui.separator();
-        egui::CollapsingHeader::new("Pilihan import").show(ui, |ui| {
+        egui::CollapsingHeader::new(tr("Pilihan import")).show(ui, |ui| {
             egui::Grid::new("pilihan_import").num_columns(2).show(ui, |ui| {
-                ui.label("Penyederhanaan garis (m)").on_hover_text("Titik STR / DXF yang menyimpang kurang dari jarak ini dibuang. 0 = semua titik disimpan.");
+                ui.label(tr("Penyederhanaan garis (m)")).on_hover_text(tr("Titik STR / DXF yang menyimpang kurang dari jarak ini dibuang. 0 = semua titik disimpan."));
                 angka(ui, &mut self.sp.tol, 0.05, 0.0..=50.0);
                 ui.end_row();
-                ui.label("Tepi orthofoto (m)");
+                ui.label(tr("Tepi orthofoto (m)"));
                 angka(ui, &mut self.sp.margin, 10.0, 0.0..=10000.0);
                 ui.end_row();
-                ui.label("Resolusi orthofoto (m/piksel)");
+                ui.label(tr("Resolusi orthofoto (m/piksel)"));
                 angka(ui, &mut self.sp.res, 0.1, 0.05..=100.0);
                 ui.end_row();
             });
@@ -618,20 +619,20 @@ impl App {
         let (mut ubah, mut hapus) = (false, None);
         for (i, m) in self.sp.ruj.muka.iter_mut().enumerate().filter(|m| m.1.permukaan == surf) {
             ui.horizontal(|ui| {
-                ubah |= ui.checkbox(&mut m.tampak, "").on_hover_text("Tampilkan").changed();
+                ubah |= ui.checkbox(&mut m.tampak, "").on_hover_text(tr("Tampilkan")).changed();
                 ubah |= ui.color_edit_button_srgb(&mut m.warna).changed();
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("✕").on_hover_text("Hapus dari proyek").clicked() {
+                    if ui.small_button("✕").on_hover_text(tr("Hapus dari proyek")).clicked() {
                         hapus = Some(i);
                     }
                     ui.add(egui::Label::new(&m.m.nama).truncate()).on_hover_text(&m.m.nama);
                 });
             });
             ui.horizontal(|ui| {
-                ui.label("Opasitas");
+                ui.label(tr("Opasitas"));
                 ubah |= ui.add(egui::Slider::new(&mut m.op, 0.1..=1.0).step_by(0.05).custom_parser(baca_angka)).changed();
             });
-            ui.colored_label(tema::redup(), format!("{} titik · {} segitiga", js::ribuan(m.m.v.len()), js::ribuan(m.m.t.len())));
+            ui.colored_label(tema::redup(), tr(format!("{} titik · {} segitiga", js::ribuan(m.m.v.len()), js::ribuan(m.m.t.len()))));
             ui.add_space(4.0);
         }
         if ubah {
@@ -642,18 +643,18 @@ impl App {
         }
     }
     fn ui_solid(&mut self, ui: &mut egui::Ui) {
-        if ui.checkbox(&mut self.sp.atur.solid, "Solid tetap terlihat (tembus) saat data dipotong").changed() {
+        if ui.checkbox(&mut self.sp.atur.solid, tr("Solid tetap terlihat (tembus) saat data dipotong")).changed() {
             self.tampilan_berubah();
         }
     }
     pub fn ui_wireframe(&mut self, ui: &mut egui::Ui) {
-        if ui.button("Tambah wireframe geologi…").on_hover_text("Leapfrog .msh / .obj, Surpac .dtm + .str, DXF 3DFACE").clicked() {
+        if ui.button(tr("Tambah wireframe geologi…")).on_hover_text(tr("Leapfrog .msh / .obj, Surpac .dtm + .str, DXF 3DFACE")).clicked() {
             self.pilih_model(false);
         }
         self.ui_solid(ui);
         ui.separator();
         if self.sp.ruj.muka.iter().all(|m| m.permukaan) {
-            ui.colored_label(tema::redup(), "Belum ada wireframe geologi.");
+            ui.colored_label(tema::redup(), tr("Belum ada wireframe geologi."));
         }
         self.ui_daftar_muka(ui, false);
     }
@@ -662,46 +663,46 @@ impl App {
         let mut aksi = 0;
         ui.horizontal_wrapped(|ui| {
             for (i, (t, h)) in [("Permukaan (DTM)…", "Surpac .dtm bersama .str-nya, DXF, .msh, .obj"), ("Titik survey…", "CSV / TXT berkolom X, Y, Z"), ("String…", "STR atau DXF")].into_iter().enumerate() {
-                if ui.button(t).on_hover_text(h).clicked() {
+                if ui.button(tr(t)).on_hover_text(tr(h)).clicked() {
                     aksi = i + 1;
                 }
             }
         });
         self.ui_solid(ui);
-        if ui.checkbox(&mut self.sp.atur.proyeksi, "Proyeksikan semua string ke sayatan aktif").changed() {
+        if ui.checkbox(&mut self.sp.atur.proyeksi, tr("Proyeksikan semua string ke sayatan aktif")).changed() {
             self.tampilan_berubah();
         }
         ui.separator();
         ui.label(tema::judul_seksi("Permukaan"));
         if !self.sp.ruj.muka.iter().any(|m| m.permukaan) {
-            ui.colored_label(tema::redup(), "Belum ada permukaan DTM.");
+            ui.colored_label(tema::redup(), tr("Belum ada permukaan DTM."));
         }
         self.ui_daftar_muka(ui, true);
         let (mut ubah, mut hapus) = (false, None);
         ui.label(tema::judul_seksi("Titik survey"));
         if self.sp.ruj.titik.is_empty() {
-            ui.colored_label(tema::redup(), "Belum ada titik.");
+            ui.colored_label(tema::redup(), tr("Belum ada titik."));
         }
         for (i, t) in self.sp.ruj.titik.iter_mut().enumerate() {
             ui.horizontal(|ui| {
-                ubah |= ui.checkbox(&mut t.tampak, "").on_hover_text("Tampilkan").changed();
+                ubah |= ui.checkbox(&mut t.tampak, "").on_hover_text(tr("Tampilkan")).changed();
                 ubah |= ui.color_edit_button_srgb(&mut t.warna).changed();
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("✕").on_hover_text("Hapus dari proyek").clicked() {
+                    if ui.small_button("✕").on_hover_text(tr("Hapus dari proyek")).clicked() {
                         hapus = Some((Jenis::Titik, i));
                     }
-                    ui.add(egui::Label::new(format!("{} · {} titik", t.t.nama, js::ribuan(t.t.x.len()))).truncate());
+                    ui.add(egui::Label::new(tr(format!("{} · {} titik", t.t.nama, js::ribuan(t.t.x.len())))).truncate());
                 });
             });
             ui.horizontal(|ui| {
-                ui.label("Warna");
-                egui::ComboBox::from_id_salt(("warna_titik", i)).selected_text(if t.menurut.is_empty() { "1 warna" } else { &t.menurut }).width(110.0).show_ui(ui, |ui| {
-                    ubah |= ui.selectable_value(&mut t.menurut, String::new(), "1 warna").changed();
+                ui.label(tr("Warna"));
+                egui::ComboBox::from_id_salt(("warna_titik", i)).selected_text(tr(if t.menurut.is_empty() { "1 warna" } else { &t.menurut })).width(110.0).show_ui(ui, |ui| {
+                    ubah |= ui.selectable_value(&mut t.menurut, String::new(), tr("1 warna")).changed();
                     for c in t.t.kategori.keys() {
                         ubah |= ui.selectable_value(&mut t.menurut, c.clone(), c).changed();
                     }
                 });
-                ubah |= ui.checkbox(&mut t.label, "Label ID").on_hover_text("Tampil bila titiknya tidak lebih dari 600").changed();
+                ubah |= ui.checkbox(&mut t.label, tr("Label ID")).on_hover_text(tr("Tampil bila titiknya tidak lebih dari 600")).changed();
             });
             if !t.t.catatan.is_empty() {
                 ui.colored_label(tema::awas(), &t.t.catatan);
@@ -709,20 +710,20 @@ impl App {
         }
         ui.label(tema::judul_seksi("String"));
         if self.sp.ruj.tali.is_empty() {
-            ui.colored_label(tema::redup(), "Belum ada string.");
+            ui.colored_label(tema::redup(), tr("Belum ada string."));
         }
         for (i, t) in self.sp.ruj.tali.iter_mut().enumerate() {
             ui.horizontal(|ui| {
-                ubah |= ui.checkbox(&mut t.tampak, "").on_hover_text("Tampilkan").changed();
+                ubah |= ui.checkbox(&mut t.tampak, "").on_hover_text(tr("Tampilkan")).changed();
                 ubah |= ui.color_edit_button_srgb(&mut t.warna).changed();
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("✕").on_hover_text("Hapus dari proyek").clicked() {
+                    if ui.small_button("✕").on_hover_text(tr("Hapus dari proyek")).clicked() {
                         hapus = Some((Jenis::Tali, i));
                     }
-                    if ui.small_button("→ Dig").on_hover_text("Salin ke daftar string Dig Block; yang tertutup dan berada di flitch aktif menjadi dig block").clicked() {
+                    if ui.small_button(tr("→ Dig")).on_hover_text(tr("Salin ke daftar string Dig Block; yang tertutup dan berada di flitch aktif menjadi dig block")).clicked() {
                         ke_dig = Some(i);
                     }
-                    ui.add(egui::Label::new(format!("{} · {} string", pangkal(&t.nama), js::ribuan(t.g.len()))).truncate()).on_hover_text(format!("{} titik", js::ribuan(t.n_titik())));
+                    ui.add(egui::Label::new(tr(format!("{} · {} string", pangkal(&t.nama), js::ribuan(t.g.len())))).truncate()).on_hover_text(tr(format!("{} titik", js::ribuan(t.n_titik()))));
                 });
             });
         }

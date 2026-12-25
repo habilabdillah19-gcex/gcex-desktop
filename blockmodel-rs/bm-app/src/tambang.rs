@@ -1,4 +1,5 @@
 //! As-Mined: poligon aktual, titik pick-up, hitungan di latar, gambar 2D / 3D, kunci laporan, dan ekspor. Panelnya di `ui_tambang.rs`.
+use crate::bahasa::tr;
 use crate::App;
 use crate::dig::{Digit, Edit, id_baru};
 use crate::kamera::P3;
@@ -893,7 +894,7 @@ impl App {
         ));
     }
     pub fn pilih_sampel(&mut self, channel: bool, k: Isi) {
-        if let Some(p) = rfd::FileDialog::new().set_title(format!("Pilih {} {}", k.label().to_lowercase(), if channel { "channel" } else { "bor grade control" })).add_filter("CSV / teks", &["csv", "txt", "tsv"]).pick_file() {
+        if let Some(p) = rfd::FileDialog::new().set_title(tr(format!("Pilih {} {}", k.label().to_lowercase(), if channel { "channel" } else { "bor grade control" }))).add_filter("CSV / teks", &["csv", "txt", "tsv"]).pick_file() {
             self.impor_sampel(channel, k, p);
         }
     }
@@ -1250,7 +1251,7 @@ impl App {
     }
     pub fn pilih_workbook(&mut self) {
         let lama = PathBuf::from(&self.tb.am.reg.xl_berkas);
-        let mut d = rfd::FileDialog::new().set_title("Pilih workbook register as-mined").add_filter("Workbook Excel", &["xlsx", "xlsm"]);
+        let mut d = rfd::FileDialog::new().set_title(tr("Pilih workbook register as-mined")).add_filter("Workbook Excel", &["xlsx", "xlsm"]);
         if let Some(p) = lama.parent().filter(|p| p.is_dir()) {
             d = d.set_directory(p);
         }
@@ -1328,7 +1329,7 @@ impl App {
 
     // ---------- mode kerja ----------
     /// `keMode`: 0 = dig block, 1 = as-mined
-    pub fn ke_mode(&mut self, k: usize, ctx: &eframe::egui::Context) {
+    pub fn ke_mode(&mut self, k: usize) {
         if self.proyek.is_none() {
             return;
         }
@@ -1349,7 +1350,7 @@ impl App {
         }
         for (i, n) in [(0, "dig"), (1, "am"), (1, "reg")] {
             let buka = i == k && n != "reg";
-            ctx.data_mut(|d| d.insert_persisted(crate::pohon::kunci_cabang(n), buka));
+            self.setel_cabang(n, buka);
         }
         self.tb.nol = false;
         let t = self.tb.ingat[k].clone();

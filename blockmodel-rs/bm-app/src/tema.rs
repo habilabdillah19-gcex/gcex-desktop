@@ -1,5 +1,6 @@
 //! Tema visual: gelap (bawaan) atau terang, sama dengan Pit Studio native. Font IBM Plex.
 
+use crate::bahasa::tr;
 use eframe::egui::{self, Color32, FontData, FontDefinitions, FontFamily, FontId, RichText, Stroke, TextStyle};
 use std::sync::Arc;
 
@@ -171,12 +172,12 @@ pub fn pasang(ctx: &egui::Context, gelap_: bool) {
 
 /// Teks tebal (IBM Plex Sans 600).
 pub fn tebal(t: impl Into<String>) -> RichText {
-    RichText::new(t).family(FontFamily::Name(TEBAL.into()))
+    RichText::new(tr(t)).family(FontFamily::Name(TEBAL.into()))
 }
 
 /// Judul seksi gaya HTML: huruf kapital kecil, tebal, renggang.
 pub fn judul_seksi(t: &str) -> RichText {
-    let s: String = t.to_uppercase().chars().flat_map(|c| [c, '\u{2009}']).collect();
+    let s: String = crate::bahasa::tr(t).to_uppercase().chars().flat_map(|c| [c, '\u{2009}']).collect();
     RichText::new(s.trim_end()).family(FontFamily::Name(TEBAL.into())).size(10.5).color(redup())
 }
 

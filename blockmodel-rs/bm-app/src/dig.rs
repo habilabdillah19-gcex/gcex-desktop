@@ -1,4 +1,5 @@
 //! Flitch aktif dan dig block: data project, hitungan di latar, digitasi, edit bentuk, dan ekspor. Panelnya di `ui_dig.rs`.
+use crate::bahasa::tr;
 use crate::App;
 use crate::kamera::P3;
 use crate::render3d::Kotak;
@@ -505,7 +506,7 @@ impl App {
             });
         }
         let kr = (model, self.dig.versi, b);
-        if self.dig.db_perlu && (self.dig.l.is_empty() || self.dig.rekap.as_ref().is_some_and(|r| r.kunci == kr)) {
+        if self.dig.db_perlu && self.demo.is_none() && (self.dig.l.is_empty() || self.dig.rekap.as_ref().is_some_and(|r| r.kunci == kr)) {
             self.dig.db_perlu = false;
             self.sinkron_db();
         }
@@ -1288,7 +1289,7 @@ impl App {
     pub fn simpan_hasil_lalu(&mut self, h: Vec<Hasil>, lalu: Lalu) {
         let Some((n, _)) = h.first() else { return };
         let ext = n.rsplit('.').next().unwrap_or("").to_string();
-        let mut d = rfd::FileDialog::new().set_title("Simpan hasil ekspor").add_filter(ext.to_uppercase(), &[&ext]).set_file_name(n);
+        let mut d = rfd::FileDialog::new().set_title(tr("Simpan hasil ekspor")).add_filter(ext.to_uppercase(), &[&ext]).set_file_name(n);
         let akhir = kunci(&self.pref).teks("folder_ekspor").to_string();
         if !akhir.is_empty() {
             d = d.set_directory(akhir);

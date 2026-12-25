@@ -1,4 +1,6 @@
 //! Node As-Mined dan Register: isi pohon, panel Properti, gambar di plan, jendela laporan periode, dan bilah mode kerja.
+use crate::bahasa::tr;
+use crate::rapi::penjelas;
 use crate::pohon::{Menu, Simpul, butir};
 use crate::tambang::{LETAK, Rinci, UNGU, jumlah, letak_z, mode_dari};
 use crate::ui_blok::{angka, id as angka_id, isi_elemen, warna};
@@ -21,11 +23,11 @@ const SHIFT: [(&str, &str); 2] = [("DS", "DS · Siang"), ("NS", "NS · Malam")];
 const HIJAU: Color32 = Color32::from_rgb(0x2f, 0x9e, 0x44);
 
 fn awas(ui: &mut egui::Ui, t: impl Into<String>) {
-    ui.add(egui::Label::new(egui::RichText::new(t).small().color(tema::awas())).wrap());
+    ui.add(egui::Label::new(egui::RichText::new(tr(t)).small().color(tema::awas())).wrap());
 }
 pub fn pilihan<T: PartialEq + Copy>(ui: &mut egui::Ui, id: &str, v: &mut T, l: &[(T, &str)], lebar: f32) {
     let t = l.iter().find(|x| x.0 == *v).map_or("", |x| x.1);
-    egui::ComboBox::from_id_salt(id).selected_text(t).width(lebar).show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt(id).selected_text(tr(t)).width(lebar).show_ui(ui, |ui| {
         for (x, n) in l {
             ui.selectable_value(v, *x, *n);
         }
@@ -240,7 +242,7 @@ impl App {
         if let Some(b) = self.tb.hitung_jalan() {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(format!("Menghitung {}…", nama_rl(b)));
+                ui.label(tr(format!("Menghitung {}…", nama_rl(b))));
             });
         }
         if !self.tb.pesan.is_empty() {
@@ -261,9 +263,9 @@ impl App {
             "am.3" => self.ui_poligon(ui),
             "am.4" => self.ui_parameter(ui),
             _ => {
-                catatan(ui, "Urutannya: atur register dan kelas, muat sampel bila ada, buat poligon aktual, periksa parameter, lalu hitung di Register.");
+                penjelas(ui, "Urutannya: atur register dan kelas, muat sampel bila ada, buat poligon aktual, periksa parameter, lalu hitung di Register.");
                 for (n, t) in [("am.1", "1. Setup register & kelas"), ("am.2", "2. Sampel (boleh dilewati)"), ("am.3", "3. Flitch & poligon aktual"), ("am.4", "4. Parameter estimasi"), ("reg.1", "5. Hitung & register"), ("reg.2", "6. Layout & ekspor"), ("reg.db", "7. Register untuk database")] {
-                    if ui.button(t).clicked() {
+                    if ui.button(tr(t)).clicked() {
                         self.pilih = n.into();
                     }
                 }
@@ -273,7 +275,7 @@ impl App {
     fn ui_am_flitch(&mut self, ui: &mut egui::Ui, r: &str) {
         let l = self.flitch_tambang();
         let Some(b) = l.iter().copied().find(|b| r.strip_prefix('.').and_then(|r| r.strip_prefix(&kode(*b))).is_some_and(|s| s.is_empty() || s.starts_with('.'))) else {
-            catatan(ui, "Rencana (dig block) dan aktual (as-mined) tiap flitch.");
+            penjelas(ui, "Rencana (dig block) dan aktual (as-mined) tiap flitch.");
             for b in l {
                 let t = self.beda_rencana(b).map_or(String::new(), |d| format!(" · {d}"));
                 if ui.button(format!("{}{t}", nama_rl(b))).clicked() {
@@ -288,10 +290,10 @@ impl App {
             return;
         }
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Buka flitch ini").clicked() {
+            if ui.button(tr("Buka flitch ini")).clicked() {
                 self.buka_flitch(b);
             }
-            if ui.button("Hitung flitch ini").clicked() {
+            if ui.button(tr("Hitung flitch ini")).clicked() {
                 self.hitung_flitch(b);
             }
         });
@@ -309,7 +311,7 @@ impl App {
                         ui.monospace(angka_id(t, 0));
                         ui.monospace(f(g, 2));
                     }
-                    None => drop(ui.colored_label(tema::redup(), "belum ada")),
+                    None => drop(ui.colored_label(tema::redup(), tr("belum ada"))),
                 }
                 ui.end_row();
             }
@@ -332,11 +334,11 @@ impl App {
         let contoh = self.tb.contoh.clone();
         self.atur_tambang(ui, |_, ui, r, _| {
             ui_bawaan(ui, r);
-            ui.label("Templat kode poligon");
+            ui.label(tr("Templat kode poligon"));
             teks_tunda(ui, "templat", &mut r.templat, "", ui.available_width());
             catatan(ui, format!("Token: {{PIT}} {{RL}} {{BLOCK}} {{DDMM}} {{SHIFT}} {{ORE}} {{DEST}}, juga {{TOP}} {{BOT}} {{DATE}} {{SID}}. Contoh: {contoh}"));
         });
-        if ui.button("Terapkan ke flitch ini").on_hover_text("Pit, tanggal, dan shift default dipakai semua poligon flitch aktif").clicked() {
+        if ui.button(tr("Terapkan ke flitch ini")).on_hover_text(tr("Pit, tanggal, dan shift default dipakai semua poligon flitch aktif")).clicked() {
             self.terapkan_bawaan();
         }
         ui.label(tema::judul_seksi("Kelas ore"));
@@ -349,7 +351,7 @@ impl App {
             let mut hapus = None;
             egui::Grid::new("kelas").num_columns(6).show(ui, |ui| {
                 for t in ["Kode", "Dari", "s/d <", "Str", "", ""] {
-                    ui.colored_label(tema::redup(), t);
+                    ui.colored_label(tema::redup(), tr(t));
                 }
                 ui.end_row();
                 let n = r.kelas.len();
@@ -361,7 +363,7 @@ impl App {
                         angka_boleh(ui, ("lo", i), &mut k.lo, "", 44.0);
                         angka_boleh(ui, ("hi", i), &mut k.hi, "maks", 44.0);
                     } else {
-                        ui.colored_label(tema::redup(), "waste");
+                        ui.colored_label(tema::redup(), tr("waste"));
                         ui.label("");
                     }
                     let mut no = k.no as f64;
@@ -371,7 +373,7 @@ impl App {
                     if let Some(w) = warna(ui, rgb(&k.warna)) {
                         k.warna = w;
                     }
-                    if i < n && ui.small_button("✕").on_hover_text("Hapus kelas ini").clicked() {
+                    if i < n && ui.small_button("✕").on_hover_text(tr("Hapus kelas ini")).clicked() {
                         hapus = Some(i);
                     }
                     ui.end_row();
@@ -380,32 +382,32 @@ impl App {
             if let Some(i) = hapus {
                 r.kelas.remove(i);
             }
-            if ui.button("+ Kelas").clicked() {
+            if ui.button(tr("+ Kelas")).clicked() {
                 r.kelas.push(Kelas { kode: "MG".into(), lo: Some(15.0), hi: None, no: 15, warna: "#f08c00".into() });
             }
         });
-        if ui.button("Samakan batas kelas dengan aturan block model").clicked() {
+        if ui.button(tr("Samakan batas kelas dengan aturan block model")).clicked() {
             self.samakan_kelas();
         }
         ui.label(tema::judul_seksi("Oksidasi & tujuan"));
         self.atur_tambang(ui, |_, ui, r, _| {
             egui::Grid::new("oks").num_columns(2).show(ui, |ui| {
-                ui.label("Kolom Ag");
+                ui.label(tr("Kolom Ag"));
                 pilih_teks(ui, "ag", &mut r.ag, "(tidak ada)", &kolom, 130.0);
                 ui.end_row();
-                ui.label("Kolom SxS");
+                ui.label(tr("Kolom SxS"));
                 pilih_teks(ui, "sxs", &mut r.sulfida, "(tidak ada)", &kolom, 130.0);
                 ui.end_row();
-                ui.label("SF bila SxS >");
+                ui.label(tr("SF bila SxS >"));
                 angka(ui, &mut r.batas_sulfida, 0.05, 0.0..=100.0);
                 ui.end_row();
             });
-            catatan(ui, "Kode ore = kelas + oksidasi, mis. LG + SF = LGSF. Tanpa kolom SxS, akhiran oksidasi dikosongkan.");
-            catatan(ui, "Tujuan dumping per kode ore, dibaca dari atas. * = bebas.");
+            penjelas(ui, "Kode ore = kelas + oksidasi, mis. LG + SF = LGSF. Tanpa kolom SxS, akhiran oksidasi dikosongkan.");
+            penjelas(ui, "Tujuan dumping per kode ore, dibaca dari atas. * = bebas.");
             let mut hapus = None;
             egui::Grid::new("tujuan").num_columns(5).show(ui, |ui| {
                 for t in ["Kode ore", "Kode", "Lokasi", "Jenis", ""] {
-                    ui.colored_label(tema::redup(), t);
+                    ui.colored_label(tema::redup(), tr(t));
                 }
                 ui.end_row();
                 for (i, q) in r.tujuan.iter_mut().enumerate() {
@@ -415,7 +417,7 @@ impl App {
                     teks_tunda(ui, ("d", i), &mut q.kode, "", 40.0);
                     teks_tunda(ui, ("l", i), &mut q.lokasi, "", 74.0);
                     teks_tunda(ui, ("j", i), &mut q.jenis, "", 54.0);
-                    if ui.small_button("✕").on_hover_text("Hapus aturan ini").clicked() {
+                    if ui.small_button("✕").on_hover_text(tr("Hapus aturan ini")).clicked() {
                         hapus = Some(i);
                     }
                     ui.end_row();
@@ -424,7 +426,7 @@ impl App {
             if let Some(i) = hapus {
                 r.tujuan.remove(i);
             }
-            if ui.button("+ Aturan tujuan").clicked() {
+            if ui.button(tr("+ Aturan tujuan")).clicked() {
                 r.tujuan.push(Tujuan::default());
             }
         });
@@ -444,18 +446,18 @@ impl App {
                     for j in Isi::SEMUA {
                         let ada = !s.berkas[j as usize].is_empty();
                         let n = if j == Isi::Survey { "Survey (opsional)" } else { j.label() };
-                        let r = ui.button(format!("{n}{}", if ada { " (ada)" } else { "…" })).on_hover_text(if ada { s.berkas[j as usize].as_str() } else { "Pilih berkas .csv / .txt / .tsv" });
+                        let r = ui.button(tr(format!("{n}{}", if ada { " (ada)" } else { "…" }))).on_hover_text(tr(if ada { s.berkas[j as usize].as_str() } else { "Pilih berkas .csv / .txt / .tsv" }));
                         if r.clicked() {
                             impor = Some(j);
                         }
                     }
-                    if s.tabel.iter().any(Option::is_some) && ui.button("Hapus data").clicked() {
+                    if s.tabel.iter().any(Option::is_some) && ui.button(tr("Hapus data")).clicked() {
                         hapus = true;
                     }
                 });
                 egui::Grid::new(("sampel", k)).num_columns(2).show(ui, |ui| {
                     let mut c = s.cara();
-                    ui.label("Cara impor");
+                    ui.label(tr("Cara impor"));
                     pilihan(ui, &format!("cara{k}"), &mut c, &Cara::SEMUA.map(|c| (c.0, c.1)), 130.0);
                     ui.end_row();
                     if c != s.cara() {
@@ -463,7 +465,7 @@ impl App {
                         ubah = true;
                     }
                     if let Some(a) = &s.tabel[Isi::Assay as usize] {
-                        ui.label("Kolom kadar");
+                        ui.label(tr("Kolom kadar"));
                         ubah |= pilih_teks(ui, ("kadar", k), &mut s.kadar, "(dicari otomatis)", &a.h, 130.0);
                         ui.end_row();
                     }
@@ -495,10 +497,10 @@ impl App {
         ui.label(tema::judul_seksi("Komposit"));
         let ubah = self.atur_tambang(ui, |_, ui, _, p| {
             egui::Grid::new("komp").num_columns(2).show(ui, |ui| {
-                ui.label("Panjang komposit (m)");
+                ui.label(tr("Panjang komposit (m)"));
                 angka(ui, &mut p.komposit, 0.1, 0.05..=100.0);
                 ui.end_row();
-                ui.label("Konvensi dip");
+                ui.label(tr("Konvensi dip"));
                 pilihan(ui, "dip", &mut p.dip_neg, &[(true, "Negatif = ke bawah (Surpac)"), (false, "Positif = ke bawah")], 150.0);
                 ui.end_row();
             });
@@ -508,29 +510,29 @@ impl App {
         }
         let s = &self.tb.sampel;
         catatan(ui, format!("Total: {} lubang / channel, {} komposit. Tanpa data sampel, kadar poligon = model GC.", js::ribuan(s.lubang.len()), js::ribuan(s.komposit.len())));
-        catatan(ui, "Collar: HoleID, East, North, RL, Azimuth, Dip, Depth. Assay: HoleID, From, To, kadar. Channel = lubang dengan dip 0.");
+        penjelas(ui, "Collar: HoleID, East, North, RL, Azimuth, Dip, Depth. Assay: HoleID, From, To, kadar. Channel = lubang dengan dip 0.");
     }
     fn ui_poligon(&mut self, ui: &mut egui::Ui) {
         let b = self.bangku();
         ui.label(tema::judul_seksi("Flitch"));
         self.atur_dig(ui, |_, ui, s| {
             egui::Grid::new("amfl").num_columns(2).show(ui, |ui| {
-                ui.label("Tinggi flitch (m)");
+                ui.label(tr("Tinggi flitch (m)"));
                 angka(ui, &mut s.tinggi, 0.1, 0.1..=100.0);
                 ui.end_row();
-                ui.label("RL atas");
+                ui.label(tr("RL atas"));
                 if angka_boleh(ui, "atas", &mut s.atas, &fmt(b[0]), 90.0) {
                     s.bawah = None;
                 }
                 ui.end_row();
-                ui.label("RL bawah");
+                ui.label(tr("RL bawah"));
                 angka_boleh(ui, "bawah", &mut s.bawah, &fmt(b[1]), 90.0);
                 ui.end_row();
             });
         });
         if self.flitch_aktif() && self.v.dua_d {
             catatan(ui, "Flitch aktif di Penampang 2D.");
-        } else if ui.button("Terapkan flitch (buka Penampang 2D)").clicked() {
+        } else if ui.button(tr("Terapkan flitch (buka Penampang 2D)")).clicked() {
             self.terapkan_flitch();
         }
         self.ui_titik(ui, false);
@@ -540,16 +542,16 @@ impl App {
         ui.label(tema::judul_seksi("Poligon aktual"));
         self.atur_tambang(ui, |_, ui, r, _| ui_bawaan(ui, r));
         if self.dig.digit.as_ref().is_some_and(|d| d.am) {
-            ui.colored_label(tema::pri(), "Sedang mendigit poligon. Klik di Penampang 2D, klik titik pertama untuk menutup.");
+            ui.colored_label(tema::pri(), tr("Sedang mendigit poligon. Klik di Penampang 2D, klik titik pertama untuk menutup."));
         } else {
             ui.horizontal_wrapped(|ui| {
                 if ui.button(tema::tebal("Digit poligon as-mined")).clicked() {
                     self.digit_poligon();
                 }
-                if ui.button("Import boundary…").on_hover_text(".str / .dxf / .csv pick-up").clicked() {
+                if ui.button(tr("Import boundary…")).on_hover_text(tr(".str / .dxf / .csv pick-up")).clicked() {
                     self.pilih_boundary();
                 }
-                if ui.button("Ambil dari Digitasi").on_hover_text("Salin string tertutup dan dig block di flitch ini").clicked() {
+                if ui.button(tr("Ambil dari Digitasi")).on_hover_text(tr("Salin string tertutup dan dig block di flitch ini")).clicked() {
                     self.ambil_dari_digitasi();
                 }
             });
@@ -561,21 +563,21 @@ impl App {
         if l.is_empty() {
             catatan(ui, format!("Belum ada poligon di {}. Isi Block, lalu klik Digit poligon atau Import boundary.", nama_rl(b)));
         }
-        if !l.is_empty() && ui.button("Dekatkan ke poligon flitch ini").clicked() {
+        if !l.is_empty() && ui.button(tr("Dekatkan ke poligon flitch ini")).clicked() {
             self.zoom_poligon(false);
         }
         for r in &l {
             ui.horizontal(|ui| {
                 let mut on = r.aktif;
-                if ui.checkbox(&mut on, "").on_hover_text("Dipakai dalam hitungan").changed() {
+                if ui.checkbox(&mut on, "").on_hover_text(tr("Dipakai dalam hitungan")).changed() {
                     self.aktifkan_poligon(&r.id, on);
                 }
                 kotak_nomor(ui, r);
-                if ui.link(&r.kode).on_hover_text("Buka di register").clicked() {
+                if ui.link(&r.kode).on_hover_text(tr("Buka di register")).clicked() {
                     self.buka_poligon(&r.id);
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("✕").on_hover_text("Hapus poligon").clicked() {
+                    if ui.small_button("✕").on_hover_text(tr("Hapus poligon")).clicked() {
                         self.tanya_hapus_poligon(&r.id);
                     }
                 });
@@ -601,10 +603,10 @@ impl App {
         let d = &self.tb.am.data;
         let n = if atap { d.atap.len() } else { d.lantai.len() };
         ui.horizontal_wrapped(|ui| {
-            if ui.button(format!("Import pick-up {apa}…")).on_hover_text(".csv / .txt / .str / .dxf").clicked() {
+            if ui.button(tr(format!("Import pick-up {apa}…"))).on_hover_text(tr(".csv / .txt / .str / .dxf")).clicked() {
                 self.pilih_pickup(atap);
             }
-            if n > 0 && ui.button(format!("Hapus titik {apa}")).clicked() {
+            if n > 0 && ui.button(tr(format!("Hapus titik {apa}"))).clicked() {
                 self.hapus_titik_pickup(atap);
             }
         });
@@ -615,14 +617,14 @@ impl App {
         let d = &mut self.tb.am.data;
         let mut ubah = false;
         ui.horizontal_wrapped(|ui| {
-            ubah |= ui.checkbox(if atap { &mut d.tampil_atap } else { &mut d.tampil_lantai }, "Tampil").on_hover_text("Titik yang disembunyikan juga tidak ditempeli saat digitasi. Hitungan tidak berubah.").changed();
-            ubah |= ui.checkbox(&mut d.label, "Label ID").changed();
-            ubah |= ui.checkbox(&mut d.semua_rl, "Semua RL").changed();
-            ubah |= ui.checkbox(&mut d.snap, "Tempel saat digitasi").changed();
+            ubah |= ui.checkbox(if atap { &mut d.tampil_atap } else { &mut d.tampil_lantai }, tr("Tampil")).on_hover_text(tr("Titik yang disembunyikan juga tidak ditempeli saat digitasi. Hitungan tidak berubah.")).changed();
+            ubah |= ui.checkbox(&mut d.label, tr("Label ID")).changed();
+            ubah |= ui.checkbox(&mut d.semua_rl, tr("Semua RL")).changed();
+            ubah |= ui.checkbox(&mut d.snap, tr("Tempel saat digitasi")).changed();
         });
         if !atap && !d.semua_rl {
             ui.horizontal(|ui| {
-                ui.label("Tampilkan ± m dari flitch");
+                ui.label(tr("Tampilkan ± m dari flitch"));
                 ubah |= angka_boleh(ui, "tol", &mut d.toleransi, "3", 50.0);
             });
         }
@@ -638,7 +640,7 @@ impl App {
             catatan(ui, format!("{} titik lantai, {} tampil di flitch ini.", js::ribuan(self.tb.am.data.lantai.len()), js::ribuan(l.len())));
             if !z.is_empty() {
                 let m = if z.len() % 2 == 1 { z[z.len() / 2] } else { (z[z.len() / 2 - 1] + z[z.len() / 2]) / 2.0 };
-                ui.label(format!("Median Z {} ({}{} m dari RL bawah)", js::to_fixed(m, 2), if m >= b[1] { "+" } else { "" }, js::to_fixed(m - b[1], 2)));
+                ui.label(tr(format!("Median Z {} ({}{} m dari RL bawah)", js::to_fixed(m, 2), if m >= b[1] { "+" } else { "" }, js::to_fixed(m - b[1], 2))));
             }
             ui.horizontal_wrapped(|ui| {
                 for (w, t) in LETAK {
@@ -655,29 +657,29 @@ impl App {
         self.atur_tambang(ui, |a, ui, r, _| {
             let lama = (r.lantai_pickup, r.fl_bawah, r.fl_atas, r.fl_jarak, r.fl_kode.clone());
             egui::Grid::new("lantai").num_columns(2).show(ui, |ui| {
-                ui.label("Volume as-mined");
+                ui.label(tr("Volume as-mined"));
                 pilihan(ui, "floor", &mut r.lantai_pickup, &[(true, "Lantai pick-up (TIN, Surpac)"), (false, "Tebal flitch penuh (lama)")], 150.0);
                 ui.end_row();
-                ui.label("Boundary impor ke");
+                ui.label(tr("Boundary impor ke"));
                 pilihan(ui, "bndz", &mut r.flitch_dari_z, &[(true, "Menurut elevasi string"), (false, "Flitch aktif (abaikan Z)")], 150.0);
                 ui.end_row();
             });
             if r.lantai_pickup {
                 let p = a.tb.am.pita_lantai(b);
-                egui::CollapsingHeader::new("Setelan lanjutan lantai").show(ui, |ui| {
+                egui::CollapsingHeader::new(tr("Setelan lanjutan lantai")).show(ui, |ui| {
                     egui::Grid::new("pl").num_columns(2).show(ui, |ui| {
                         // pita bawaan ditampilkan sebagai petunjuk
                         let d = |x: f64| fmt(js::r_fixed(x, 2));
-                        ui.label("Di bawah RL bawah (m)");
+                        ui.label(tr("Di bawah RL bawah (m)"));
                         angka_boleh(ui, "fb", &mut r.fl_bawah, &d(b[1] - p.lo), 60.0);
                         ui.end_row();
-                        ui.label("Di atas RL bawah (m)");
+                        ui.label(tr("Di atas RL bawah (m)"));
                         angka_boleh(ui, "fa", &mut r.fl_atas, &d(p.hi - b[1]), 60.0);
                         ui.end_row();
-                        ui.label("Jarak dari poligon (m)");
+                        ui.label(tr("Jarak dari poligon (m)"));
                         angka_boleh(ui, "fj", &mut r.fl_jarak, &d(p.jarak), 60.0);
                         ui.end_row();
-                        ui.label("Hanya kode / ID");
+                        ui.label(tr("Hanya kode / ID"));
                         teks_tunda(ui, "fk", &mut r.fl_kode, "mis. TOE|FLOOR", 110.0);
                         ui.end_row();
                     });
@@ -710,11 +712,11 @@ impl App {
                 }
             }
             egui::Grid::new("atap").num_columns(2).show(ui, |ui| {
-                ui.label("Batas atas");
+                ui.label(tr("Batas atas"));
                 pilihan(ui, "roof", &mut r.atap, &Atap::SEMUA.map(|a| (a.0, a.2)), 150.0);
                 ui.end_row();
                 if r.atap == Atap::Dtm {
-                    ui.label("Permukaan");
+                    ui.label(tr("Permukaan"));
                     pilih_teks(ui, "rfm", &mut r.rf_model, "(pilih)", &permukaan, 150.0);
                     ui.end_row();
                 }
@@ -724,24 +726,24 @@ impl App {
             }
             if matches!(r.atap, Atap::PickUp | Atap::Rata) {
                 let p = a.tb.am.pita_atap(b);
-                egui::CollapsingHeader::new("Setelan lanjutan atap").show(ui, |ui| {
+                egui::CollapsingHeader::new(tr("Setelan lanjutan atap")).show(ui, |ui| {
                     egui::Grid::new("pa").num_columns(2).show(ui, |ui| {
                         let d = |x: f64| fmt(js::r_fixed(x, 2));
-                        ui.label("Di bawah RL atas (m)");
+                        ui.label(tr("Di bawah RL atas (m)"));
                         angka_boleh(ui, "rb", &mut r.rf_bawah, &d(b[0] - p.lo), 60.0);
                         ui.end_row();
-                        ui.label("Di atas RL atas (m)");
+                        ui.label(tr("Di atas RL atas (m)"));
                         angka_boleh(ui, "ra", &mut r.rf_atas, &d(p.hi - b[0]), 60.0);
                         ui.end_row();
-                        ui.label("Jarak dari poligon (m)");
+                        ui.label(tr("Jarak dari poligon (m)"));
                         angka_boleh(ui, "rj", &mut r.rf_jarak, &d(p.jarak), 60.0);
                         ui.end_row();
-                        ui.label("Hanya kode / ID");
+                        ui.label(tr("Hanya kode / ID"));
                         teks_tunda(ui, "rk", &mut r.rf_kode, "mis. CREST", 110.0);
                         ui.end_row();
                     });
                     if r.atap == Atap::Rata {
-                        ui.checkbox(&mut r.rf_rerata, "Pakai rata-rata, bukan median");
+                        ui.checkbox(&mut r.rf_rerata, tr("Pakai rata-rata, bukan median"));
                     }
                 });
             }
@@ -756,23 +758,23 @@ impl App {
     }
     fn ui_parameter(&mut self, ui: &mut egui::Ui) {
         let Some(m) = self.v.model().cloned() else { return };
-        ui.label("Metode tonase (sama dengan dig block)");
+        ui.label(tr("Metode tonase (sama dengan dig block)"));
         self.atur_dig(ui, |_, ui, s| pilihan(ui, "surpac", &mut s.surpac, &[(true, "Seperti Surpac (blok utuh)"), (false, "Presisi GC-Ex (dipotong di boundary)")], 230.0));
         catatan(ui, format!("{}. Diubah di Block Model, bagian Filter & SG.", sg_teks(&self.v.atur, &m)));
         let kolom = self.kolom_angka();
         self.atur_tambang(ui, |_, ui, _, p| {
-            ui.label("Metode as-mined");
+            ui.label(tr("Metode as-mined"));
             pilihan(ui, "metode", &mut p.penuh, &[(false, "Perbarui model GC dengan data baru"), (true, "Estimasi ulang penuh (OK)")], 230.0);
             catatan(ui, if p.penuh { "Kadar sub-blok diestimasi ulang dengan Ordinary Kriging hanya dari data yang diimpor. Yang tidak terjangkau mewarisi model GC." } else { "Sub-blok mewarisi kadar model GC. Di sekitar data baru, selisih (data baru − model GC) dikriging lalu ditambahkan." });
             egui::Grid::new("par").num_columns(2).show(ui, |ui| {
-                ui.label("Atribut kadar");
+                ui.label(tr("Atribut kadar"));
                 egui::ComboBox::from_id_salt("attr").selected_text(p.attr.as_str()).width(110.0).show_ui(ui, |ui| {
                     for k in &kolom {
                         ui.selectable_value(&mut p.attr, k.clone(), k);
                     }
                 });
                 ui.end_row();
-                ui.label("Top-cut");
+                ui.label(tr("Top-cut"));
                 angka_boleh(ui, "tc", &mut p.top_cut, "tidak", 70.0);
                 ui.end_row();
                 let bulat = |ui: &mut egui::Ui, n: &str, v: &mut f64, maks: f64| {
@@ -783,7 +785,7 @@ impl App {
                     ui.end_row();
                 };
                 bulat(ui, "Diskretisasi / sumbu", &mut p.nd, 10.0);
-                ui.label("Radius search (m)");
+                ui.label(tr("Radius search (m)"));
                 angka(ui, &mut p.radius, 0.5, 0.1..=10000.0);
                 ui.end_row();
                 bulat(ui, "Min sampel", &mut p.min, 100.0);
@@ -795,7 +797,7 @@ impl App {
                 }
             });
         });
-        catatan(ui, "Variogram isotropik satu zona. Ag dan SxS poligon diambil dari model GC. Perubahan di sini baru dipakai setelah flitch dihitung ulang di Register.");
+        penjelas(ui, "Variogram isotropik satu zona. Ag dan SxS poligon diambil dari model GC. Perubahan di sini baru dipakai setelah flitch dihitung ulang di Register.");
     }
 
     // ---------- register ----------
@@ -806,10 +808,10 @@ impl App {
         let id = self.pilih.clone();
         if let Some(b) = id.strip_prefix("reg.fl.").and_then(|k| self.tb.am.data.flitch().into_iter().find(|b| kode(*b) == k)) {
             ui.horizontal_wrapped(|ui| {
-                if ui.button("Buka flitch ini").clicked() {
+                if ui.button(tr("Buka flitch ini")).clicked() {
                     self.buka_flitch(b);
                 }
-                if ui.button("Hitung flitch ini").clicked() {
+                if ui.button(tr("Hitung flitch ini")).clicked() {
                     self.hitung_flitch(b);
                 }
             });
@@ -823,8 +825,8 @@ impl App {
             "reg.3d" => self.ui_3d(ui),
             "reg.puz" => self.ui_rekap(ui),
             "reg.prd" => {
-                catatan(ui, "Rekap as-mined mingguan atau bulanan menurut tanggal poligon, dengan target dan perbandingan periode sebelumnya.");
-                if ui.button("Buka laporan periode").clicked() {
+                penjelas(ui, "Rekap as-mined mingguan atau bulanan menurut tanggal poligon, dengan target dan perbandingan periode sebelumnya.");
+                if ui.button(tr("Buka laporan periode")).clicked() {
                     self.buka_periode(None);
                 }
             }
@@ -839,13 +841,13 @@ impl App {
                 self.hitung_flitch(b);
             }
         });
-        self.atur_tambang(ui, |_, ui, r, _| drop(ui.checkbox(&mut r.otomatis, "Hitung otomatis bila poligon atau lantai / atap berubah")));
-        ui.checkbox(&mut self.tb.tampil, "Tampilkan poligon, label & sub-blok di Penampang 2D");
+        self.atur_tambang(ui, |_, ui, r, _| drop(ui.checkbox(&mut r.otomatis, tr("Hitung otomatis bila poligon atau lantai / atap berubah"))));
+        ui.checkbox(&mut self.tb.tampil, tr("Tampilkan poligon, label & sub-blok di Penampang 2D"));
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(self.tb.hasil_di(b).is_some(), egui::Button::new("Hapus hasil hitung flitch ini")).on_hover_text("Buang sub-blok hasil hitung; poligon tetap").clicked() {
+            if ui.add_enabled(self.tb.hasil_di(b).is_some(), egui::Button::new(tr("Hapus hasil hitung flitch ini"))).on_hover_text(tr("Buang sub-blok hasil hitung; poligon tetap")).clicked() {
                 self.tanya_buang_hasil(Some(b));
             }
-            if ui.add_enabled(!self.tb.hasil.is_empty(), egui::Button::new("Semua flitch")).clicked() {
+            if ui.add_enabled(!self.tb.hasil.is_empty(), egui::Button::new(tr("Semua flitch"))).clicked() {
                 self.tanya_buang_hasil(None);
             }
         });
@@ -860,7 +862,7 @@ impl App {
                 ui.label(tema::judul_seksi(&format!("Flitch {}", nama_rl(q))));
                 if sama(q, b) {
                     ui.small("(aktif)");
-                } else if ui.small_button("Buka").clicked() {
+                } else if ui.small_button(tr("Buka")).clicked() {
                     self.buka_flitch(q);
                 }
             });
@@ -876,11 +878,11 @@ impl App {
             let cetak = self.tb.cari(&r.id).is_some_and(|i| self.tb.am.data.poligon[i].cetak);
             ui.horizontal(|ui| {
                 let mut on = cetak;
-                if ui.checkbox(&mut on, "").on_hover_text("Ikut layout & ekspor").changed() {
+                if ui.checkbox(&mut on, "").on_hover_text(tr("Ikut layout & ekspor")).changed() {
                     self.ubah_poligon(&r.id, true, |x| x.cetak = on);
                 }
                 kotak_nomor(ui, r);
-                if ui.selectable_label(self.tb.sorot == r.id, egui::RichText::new(&r.kode).strong()).on_hover_text("Buka / tutup rincian").clicked() {
+                if ui.selectable_label(self.tb.sorot == r.id, egui::RichText::new(&r.kode).strong()).on_hover_text(tr("Buka / tutup rincian")).clicked() {
                     self.tb.sorot = if self.tb.sorot == r.id { String::new() } else { r.id.clone() };
                 }
             });
@@ -906,7 +908,7 @@ impl App {
             }
         }
         let (_, t, g) = jumlah(&l);
-        ui.label(format!("Total flitch: {} t @ {} g/t", angka_id(t, 0), f(g, 2)));
+        ui.label(tr(format!("Total flitch: {} t @ {} g/t", angka_id(t, 0), f(g, 2))));
     }
     /// Isian register dan hasil satu poligon
     fn ui_rincian(&mut self, ui: &mut egui::Ui, r: &Rinci) {
@@ -955,7 +957,7 @@ impl App {
                         x.warna = w;
                         u = true;
                     }
-                    if !x.warna.is_empty() && ui.small_button("Otomatis").on_hover_text("Kembali ke warna kode ore").clicked() {
+                    if !x.warna.is_empty() && ui.small_button(tr("Otomatis")).on_hover_text(tr("Kembali ke warna kode ore")).clicked() {
                         x.warna.clear();
                         u = true;
                     }
@@ -1000,10 +1002,10 @@ impl App {
             });
         }
         ui.horizontal(|ui| {
-            if ui.button("Edit bentuk…").clicked() {
+            if ui.button(tr("Edit bentuk…")).clicked() {
                 self.edit_poligon(&r.id);
             }
-            if ui.button("Hapus poligon…").clicked() {
+            if ui.button(tr("Hapus poligon…")).clicked() {
                 self.tanya_hapus_poligon(&r.id);
             }
         });
@@ -1012,14 +1014,14 @@ impl App {
         let n = self.siap_cetak();
         self.atur_tambang(ui, |_, ui, r, _| {
             pilihan(ui, "cakupan", &mut r.ly_semua, &[(false, "Flitch aktif saja"), (true, "Semua flitch di register")], 200.0);
-            ui.checkbox(&mut r.ly_blok, "Blok BM (warna kadar)");
-            ui.checkbox(&mut r.ly_pit, "Garis desain pit");
-            ui.checkbox(&mut r.ly_topo, "Kontur topografi");
+            ui.checkbox(&mut r.ly_blok, tr("Blok BM (warna kadar)"));
+            ui.checkbox(&mut r.ly_pit, tr("Garis desain pit"));
+            ui.checkbox(&mut r.ly_topo, tr("Kontur topografi"));
         });
         catatan(ui, format!("{n} poligon tercentang dan sudah dihitung. Kertas, skala, dan kop mengikuti Output, bagian Layout PDF."));
         self.ui_basi(ui);
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(n > 0, egui::Button::new("Pratinjau")).clicked() {
+            if ui.add_enabled(n > 0, egui::Button::new(tr("Pratinjau"))).clicked() {
                 self.buka_pratinjau(true);
             }
             if ui.add_enabled(n > 0, egui::Button::new(tema::tebal("Simpan PDF…"))).clicked() {
@@ -1053,7 +1055,7 @@ impl App {
         catatan(ui, format!("Metode aktif: {} · {}", cara_teks(self.dig.s.surpac), sg_teks(&self.v.atur, &m)));
         self.atur_tambang(ui, |_, ui, _, p| {
             ui.horizontal(|ui| {
-                ui.label("Periode / nama");
+                ui.label(tr("Periode / nama"));
                 teks_tunda(ui, "periode", &mut p.periode, "mis. 2026-10", 110.0);
             });
         });
@@ -1064,34 +1066,34 @@ impl App {
                     self.ekspor_garis_tambang(dxf);
                 }
             }
-            if ui.add_enabled(ada, egui::Button::new("Audit blok per poligon (CSV)…")).clicked() {
+            if ui.add_enabled(ada, egui::Button::new(tr("Audit blok per poligon (CSV)…"))).clicked() {
                 self.ekspor_tambang(|h| h.audit_csv().map(|c| vec![c]));
             }
         });
         ui.label(tema::judul_seksi("Rekonsiliasi"));
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(hasil, egui::Button::new("Report (PDF)…")).clicked() {
+            if ui.add_enabled(hasil, egui::Button::new(tr("Report (PDF)…"))).clicked() {
                 self.ekspor_rekon();
             }
-            if ui.add_enabled(hasil, egui::Button::new("Rekonsiliasi (CSV)…")).clicked() {
+            if ui.add_enabled(hasil, egui::Button::new(tr("Rekonsiliasi (CSV)…"))).clicked() {
                 self.ekspor_tambang(|h| Some(vec![h.rekon_csv()]));
             }
         });
         ui.label(tema::judul_seksi("Block model as-mined"));
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(hasil, egui::Button::new("Block model (.mdl)…")).clicked() {
+            if ui.add_enabled(hasil, egui::Button::new(tr("Block model (.mdl)…"))).clicked() {
                 self.ekspor_mdl();
             }
-            if ui.add_enabled(hasil, egui::Button::new("Sub-blok (CSV)…")).clicked() {
+            if ui.add_enabled(hasil, egui::Button::new(tr("Sub-blok (CSV)…"))).clicked() {
                 self.ekspor_tambang(|h| Some(vec![h.sel_csv()]));
             }
-            if ui.add_enabled(hasil, egui::Button::new("Sub-blok semua flitch (CSV)…")).clicked() {
+            if ui.add_enabled(hasil, egui::Button::new(tr("Sub-blok semua flitch (CSV)…"))).clicked() {
                 self.ekspor_tambang(|h| h.gabungan_csv().map(|c| vec![c]));
             }
         });
         if !hasil {
-            catatan(ui, "Rekonsiliasi dan block model butuh sub-blok hasil hitung. Sub-blok tidak disimpan di project: pakai Hitung semua flitch sesudah project dibuka.");
-            if ui.button("Hitung semua flitch").clicked() {
+            penjelas(ui, "Rekonsiliasi dan block model butuh sub-blok hasil hitung. Sub-blok tidak disimpan di project: pakai Hitung semua flitch sesudah project dibuka.");
+            if ui.button(tr("Hitung semua flitch")).clicked() {
                 self.hitung_semua();
             }
         }
@@ -1103,7 +1105,7 @@ impl App {
                 self.hitung_semua();
             }
             let on = self.tb.tiga_d.on;
-            if ui.button(if on { "Sembunyikan 3D" } else { "Lihat 3D hasil kerja" }).clicked() {
+            if ui.button(tr(if on { "Sembunyikan 3D" } else { "Lihat 3D hasil kerja" })).clicked() {
                 self.setel_3d_hasil(!on);
             }
         });
@@ -1129,7 +1131,7 @@ impl App {
                         ui.monospace(angka_id(r.t, 0));
                         ui.monospace(bm_core::satuan::el_f(&attr, r.ga, &u));
                     }
-                    None => drop(ui.colored_label(tema::redup(), "belum")),
+                    None => drop(ui.colored_label(tema::redup(), tr("belum"))),
                 }
                 ui.end_row();
             };
@@ -1143,27 +1145,27 @@ impl App {
     }
     fn ui_3d(&mut self, ui: &mut egui::Ui) {
         let mut on = self.tb.tiga_d.on;
-        if ui.checkbox(&mut on, "Tampilkan di 3D").changed() {
+        if ui.checkbox(&mut on, tr("Tampilkan di 3D")).changed() {
             self.setel_3d_hasil(on);
         }
         ui.add_enabled_ui(on, |ui| {
             let t = &mut self.tb.tiga_d;
-            ui.checkbox(&mut t.db, "Dig block (rencana), garis putus");
-            ui.checkbox(&mut t.am, "Poligon as-mined");
-            ui.checkbox(&mut t.dalam, "Block model as-mined (kelas register)");
-            ui.checkbox(&mut t.sel, "Sub-blok utuh (kelas block model)");
+            ui.checkbox(&mut t.db, tr("Dig block (rencana), garis putus"));
+            ui.checkbox(&mut t.am, tr("Poligon as-mined"));
+            ui.checkbox(&mut t.dalam, tr("Block model as-mined (kelas register)"));
+            ui.checkbox(&mut t.sel, tr("Sub-blok utuh (kelas block model)"));
             let mut gc = t.gc;
-            if ui.checkbox(&mut gc, "Block model GC (konteks)").changed() {
+            if ui.checkbox(&mut gc, tr("Block model GC (konteks)")).changed() {
                 self.setel_konteks_gc(gc);
             }
-            if ui.button("Dekatkan ke semua poligon").clicked() {
+            if ui.button(tr("Dekatkan ke semua poligon")).clicked() {
                 self.zoom_poligon(true);
             }
         });
-        catatan(ui, "Block model as-mined dipotong di garis poligon, lantai, dan atapnya, sesuai volume yang dihitung.");
+        penjelas(ui, "Block model as-mined dipotong di garis poligon, lantai, dan atapnya, sesuai volume yang dihitung.");
         if self.tb.hasil.is_empty() {
             catatan(ui, "Belum ada hasil as-mined. Klik Hitung semua flitch.");
-            if ui.button("Hitung semua flitch").clicked() {
+            if ui.button(tr("Hitung semua flitch")).clicked() {
                 self.hitung_semua();
             }
         }
@@ -1176,14 +1178,14 @@ impl App {
         let n = self.tabel_harian().map_or(0, |h| h.1);
         ui.label(tema::judul_seksi("Salin / simpan register"));
         self.atur_tambang(ui, |_, ui, r, _| {
-            ui.label("Format angka");
+            ui.label(tr("Format angka"));
             pilihan(ui, "sep", &mut r.sep_id, &[(true, "Indonesia ( ; dan desimal koma)"), (false, "Internasional ( , dan desimal titik)")], 220.0);
         });
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(n > 0, egui::Button::new(tema::tebal("Salin ke Excel"))).on_hover_text("Kolom isian A–H tanpa judul, untuk ditempel ke sheet register").clicked() {
+            if ui.add_enabled(n > 0, egui::Button::new(tema::tebal("Salin ke Excel"))).on_hover_text(tr("Kolom isian A–H tanpa judul, untuk ditempel ke sheet register")).clicked() {
                 self.tb.papan = self.salin_register();
             }
-            if ui.add_enabled(n > 0, egui::Button::new("Register CSV…")).clicked() {
+            if ui.add_enabled(n > 0, egui::Button::new(tr("Register CSV…"))).clicked() {
                 self.register_csv();
             }
         });
@@ -1206,10 +1208,10 @@ impl App {
         tgl.sort_by(|a, b| b.cmp(a));
         tgl.dedup();
         egui::Grid::new("saring").num_columns(2).show(ui, |ui| {
-            ui.label("Periode");
+            ui.label(tr("Periode"));
             pilihan(ui, "per", &mut s.periode, &Periode::SEMUA, 140.0);
             ui.end_row();
-            ui.label("Shift");
+            ui.label(tr("Shift"));
             let mut k = match s.shift.as_str() {
                 "DS" => 1,
                 "NS" => 2,
@@ -1218,14 +1220,14 @@ impl App {
             pilihan(ui, "sh", &mut k, &[(0, "DS + NS"), (1, "DS"), (2, "NS")], 140.0);
             s.shift = ["", "DS", "NS"][k].into();
             ui.end_row();
-            ui.label(if s.periode == Periode::Rentang { "Dari" } else { "Tanggal" });
+            ui.label(tr(if s.periode == Periode::Rentang { "Dari" } else { "Tanggal" }));
             ui.horizontal(|ui| {
                 tanggal(ui, "tg", &mut s.tanggal);
                 pilih_teks(ui, "tgp", &mut s.tanggal, "Semua", &tgl, 90.0);
             });
             ui.end_row();
             if s.periode == Periode::Rentang {
-                ui.label("Sampai");
+                ui.label(tr("Sampai"));
                 tanggal(ui, "tg2", &mut s.sampai);
                 ui.end_row();
             }
@@ -1237,7 +1239,7 @@ impl App {
         }
         let s = self.tb.saring.clone();
         if s.tanggal.is_empty() {
-            catatan(ui, "Semua tanggal: salin dan kirim memakai seluruh register dan tidak mengunci. Pilih tanggal untuk laporan harian yang mengunci poligonnya.");
+            penjelas(ui, "Semua tanggal: salin dan kirim memakai seluruh register dan tidak mengunci. Pilih tanggal untuk laporan harian yang mengunci poligonnya.");
             return;
         }
         let Some((t, _)) = self.tabel_harian() else { return };
@@ -1247,7 +1249,7 @@ impl App {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(&k.teks);
                     if let Some(x) = &k.kunci
-                        && ui.small_button("Buka kunci…").clicked()
+                        && ui.small_button(tr("Buka kunci…")).clicked()
                     {
                         buka = Some(x.clone());
                     }
@@ -1286,7 +1288,7 @@ impl App {
             awas(ui, a);
         }
         catatan(ui, format!("{} poligon ({} terkunci). Kadar tertimbang tonase.", t.n, t.terkunci));
-        if ui.button("Simpan tabel ini (CSV)…").clicked() {
+        if ui.button(tr("Simpan tabel ini (CSV)…")).clicked() {
             self.laporan_csv();
         }
     }
@@ -1294,7 +1296,7 @@ impl App {
         ui.label(tema::judul_seksi("Kirim langsung ke workbook"));
         let lama = self.tb.am.reg.xl_perbarui;
         self.atur_tambang(ui, |_, ui, r, _| {
-            ui.label("Kode yang sudah ada di workbook");
+            ui.label(tr("Kode yang sudah ada di workbook"));
             pilihan(ui, "xlu", &mut r.xl_perbarui, &[(false, "Lewati (tidak diubah)"), (true, "Perbarui kolom isiannya")], 200.0);
         });
         if lama != self.tb.am.reg.xl_perbarui {
@@ -1303,10 +1305,10 @@ impl App {
         let p = std::path::PathBuf::from(&self.tb.am.reg.xl_berkas);
         let nama = p.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Pilih workbook…").clicked() {
+            if ui.button(tr("Pilih workbook…")).clicked() {
                 self.pilih_workbook();
             }
-            if ui.add_enabled(n > 0 && !nama.is_empty() && !self.tb.xl.sibuk, egui::Button::new("Periksa")).on_hover_text("Membaca saja, workbook tidak diubah").clicked() {
+            if ui.add_enabled(n > 0 && !nama.is_empty() && !self.tb.xl.sibuk, egui::Button::new(tr("Periksa"))).on_hover_text(tr("Membaca saja, workbook tidak diubah")).clicked() {
                 self.kirim_excel(false);
             }
         });
@@ -1318,18 +1320,18 @@ impl App {
             awas(ui, x.galat.clone());
         }
         let Some(r) = &x.rencana else {
-            catatan(ui, "Barisnya ditambahkan di bawah data terakhir pada sheet yang punya kolom Kode Poligon GC. Kolom rumus tidak disentuh.");
+            penjelas(ui, "Barisnya ditambahkan di bawah data terakhir pada sheet yang punya kolom Kode Poligon GC. Kolom rumus tidak disentuh.");
             return;
         };
         let (b, u) = (r.baru(), r.diperbarui());
         if x.selesai {
-            ui.colored_label(HIJAU, format!("{b} baris baru dan {u} diperbarui ditulis ke {}{}.", r.sheet, r.baris.iter().map(|q| q.baris).min().zip(r.baris.iter().map(|q| q.baris).max()).map_or(String::new(), |(a, z)| format!(" baris {a} – {z}"))));
+            ui.colored_label(HIJAU, tr(format!("{b} baris baru dan {u} diperbarui ditulis ke {}{}.", r.sheet, r.baris.iter().map(|q| q.baris).min().zip(r.baris.iter().map(|q| q.baris).max()).map_or(String::new(), |(a, z)| format!(" baris {a} – {z}")))));
             if let Some(c) = &r.cadangan {
                 catatan(ui, format!("Cadangan: {}. Buka workbook di Excel, rumusnya dihitung ulang saat dibuka.", c.display()));
             }
             return;
         }
-        ui.label(format!("Sheet {} · judul di baris {} · kunci kolom {}", r.sheet, r.baris_header, r.kolom_kunci));
+        ui.label(tr(format!("Sheet {} · judul di baris {} · kunci kolom {}", r.sheet, r.baris_header, r.kolom_kunci)));
         ui.label(tema::tebal(format!("{b} baris baru, {u} diperbarui, {} dilewati", r.lewat.len())));
         for (s, judul) in [(Status::Ditulis, "Diisi"), (Status::Rumus, "Kolom rumus, tidak ditimpa"), (Status::TidakAda, "Tidak ada di sheet, dilewati")] {
             let l: Vec<String> = r.peta.iter().filter(|q| q.2 == s).map(|q| if q.1.is_empty() { q.0.clone() } else { format!("{} → {}", q.0, q.1) }).collect();
@@ -1337,7 +1339,7 @@ impl App {
                 catatan(ui, format!("{judul}: {}", l.join(", ")));
             }
         }
-        egui::CollapsingHeader::new(format!("Baris yang ditulis ({})", r.baris.len())).show(ui, |ui| {
+        egui::CollapsingHeader::new(tr(format!("Baris yang ditulis ({})", r.baris.len()))).show(ui, |ui| {
             for q in r.baris.iter().take(40) {
                 ui.small(format!("baris {} · {} · {}", q.baris, q.kode, if q.baru { "baru" } else { "diperbarui" }));
             }
@@ -1366,27 +1368,27 @@ impl App {
         }
         let mut buka = true;
         let layar = ctx.content_rect().size();
-        egui::Window::new("Laporan periode").id(egui::Id::unique("periode")).open(&mut buka).default_pos([layar.x * 0.22, 110.0]).default_size([(layar.x * 0.5).max(480.0), (layar.y * 0.7).max(360.0)]).max_size(layar).collapsible(false).show(ctx, |ui| {
+        egui::Window::new(tr("Laporan periode")).id(egui::Id::unique("periode")).open(&mut buka).default_pos([layar.x * 0.22, 110.0]).default_size([(layar.x * 0.5).max(480.0), (layar.y * 0.7).max(360.0)]).max_size(layar).collapsible(false).show(ctx, |ui| {
             let a = &mut self.tb.periode;
             ui.horizontal_wrapped(|ui| {
-                ui.label("Periode");
+                ui.label(tr("Periode"));
                 pilihan(ui, "rp", &mut a.rentang, &Rentang::SEMUA, 110.0);
-                ui.label("Kelompokkan");
+                ui.label(tr("Kelompokkan"));
                 pilihan(ui, "rg", &mut a.grup, &Grup::SEMUA.map(|g| (g.0, g.2)), 150.0);
                 if a.rentang == Rentang::Kustom {
-                    ui.label("Dari");
+                    ui.label(tr("Dari"));
                     tanggal(ui, "d1", &mut a.dari);
-                    ui.label("Sampai");
+                    ui.label(tr("Sampai"));
                     tanggal(ui, "d2", &mut a.sampai);
                 }
             });
             ui.horizontal_wrapped(|ui| {
-                ui.label("Target ton");
+                ui.label(tr("Target ton"));
                 angka_boleh(ui, "tt", &mut a.target, "tidak ada", 80.0);
-                ui.label("Target kadar");
+                ui.label(tr("Target kadar"));
                 angka_boleh(ui, "tk", &mut a.target_kadar, "tidak ada", 80.0);
-                ui.checkbox(&mut a.banding, "Bandingkan periode sebelumnya");
-                ui.checkbox(&mut a.tren, "Grafik tren");
+                ui.checkbox(&mut a.banding, tr("Bandingkan periode sebelumnya"));
+                ui.checkbox(&mut a.tren, tr("Grafik tren"));
             });
             ui.separator();
             let (target_kadar, tren) = (a.target_kadar, a.tren);
@@ -1399,8 +1401,8 @@ impl App {
             if l.belum[0] > 0 {
                 egui::Frame::new().fill(tema::awas_latar()).inner_margin(6).corner_radius(3).show(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(format!("{} poligon di {} flitch belum punya tonase, jadi belum ikut dijumlahkan.", l.belum[0], l.belum[1]));
-                        hitung = ui.button("Hitung sekarang").clicked();
+                        ui.label(tr(format!("{} poligon di {} flitch belum punya tonase, jadi belum ikut dijumlahkan.", l.belum[0], l.belum[1])));
+                        hitung = ui.button(tr("Hitung sekarang")).clicked();
                     });
                 });
             }
@@ -1428,16 +1430,16 @@ impl App {
                     if let Some((r, j)) = &l.banding {
                         let d = l.total.ton - j.ton;
                         let p = if j.ton > 0.0 { format!(" ({}{}%)", if d >= 0.0 { "+" } else { "" }, angka_id(100.0 * d / j.ton, 1)) } else { String::new() };
-                        ui.label(format!("Periode sebelumnya {} s/d {}: {} t, {} poligon. Selisih {}{} t{p}.", tanggal_teks(&r[0]), tanggal_teks(&r[1]), angka_id(j.ton, 0), j.n, if d >= 0.0 { "+" } else { "" }, angka_id(d, 0)));
+                        ui.label(tr(format!("Periode sebelumnya {} s/d {}: {} t, {} poligon. Selisih {}{} t{p}.", tanggal_teks(&r[0]), tanggal_teks(&r[1]), angka_id(j.ton, 0), j.n, if d >= 0.0 { "+" } else { "" }, angka_id(d, 0))));
                     }
                     if let Some([t, p, d]) = l.capai {
                         let w = if p >= 100.0 { HIJAU } else if p >= 90.0 { Color32::from_rgb(0xe8, 0x59, 0x0c) } else { tema::awas() };
-                        ui.colored_label(w, format!("Target {} t: tercapai {}%, {} {} t.", angka_id(t, 0), angka_id(p, 1), if d >= 0.0 { "lebih" } else { "kurang" }, angka_id(d.abs(), 0)));
+                        ui.colored_label(w, tr(format!("Target {} t: tercapai {}%, {} {} t.", angka_id(t, 0), angka_id(p, 1), if d >= 0.0 { "lebih" } else { "kurang" }, angka_id(d.abs(), 0))));
                     }
                     if let Some(t) = target_kadar.filter(|t| *t > 0.0) {
                         let g = l.total.kadar(&self.tb.am.par.attr);
                         if g.is_finite() {
-                            ui.colored_label(if g >= t { HIJAU } else { tema::awas() }, format!("Target kadar {}: aktual {}.", fmt(t), js::to_fixed(g, 2)));
+                            ui.colored_label(if g >= t { HIJAU } else { tema::awas() }, tr(format!("Target kadar {}: aktual {}.", fmt(t), js::to_fixed(g, 2))));
                         }
                     }
                     if tren && l.tren.len() > 1 {
@@ -1447,7 +1449,7 @@ impl App {
                 });
             }
             ui.horizontal(|ui| {
-                if ui.add_enabled(l.total.n > 0, egui::Button::new("Export CSV…")).clicked() {
+                if ui.add_enabled(l.total.n > 0, egui::Button::new(tr("Export CSV…"))).clicked() {
                     self.ekspor_periode();
                 }
                 if self.tb.menghitung() {
@@ -1523,11 +1525,11 @@ impl App {
             let kini = mode_dari(&self.pilih);
             for (k, n, ket) in [(0, "Dig Block", "Alt+1: buka panel dig block terakhir, sembunyikan poligon as-mined"), (1, "As-Mined", "Alt+2: buka panel as-mined terakhir, tampilkan poligon as-mined")] {
                 if ui.selectable_label(kini == Some(k), n).on_hover_text(ket).clicked() {
-                    self.ke_mode(k, &ui.ctx().clone());
+                    self.ke_mode(k);
                 }
             }
             ui.separator();
-            if ui.button("Nol & simpan").on_hover_text("Alt+0: simpan project, lepas alat, kosongkan tampilan").clicked() {
+            if ui.button(tr("Nol & simpan")).on_hover_text(tr("Alt+0: simpan project, lepas alat, kosongkan tampilan")).clicked() {
                 self.nol_dan_simpan();
             }
         });
@@ -1538,8 +1540,8 @@ impl App {
             ui.vertical_centered(|ui| {
                 ui.add_space(ui.available_height() * 0.4);
                 ui.label(tema::tebal("Tampilan dikosongkan"));
-                ui.label(if self.v.kotor { "Project belum tersimpan." } else { "Project sudah disimpan." });
-                if ui.button("Tampilkan lagi").clicked() {
+                ui.label(tr(if self.v.kotor { "Project belum tersimpan." } else { "Project sudah disimpan." }));
+                if ui.button(tr("Tampilkan lagi")).clicked() {
                     self.tb.nol = false;
                 }
             });
@@ -1549,16 +1551,16 @@ impl App {
 
 fn ui_bawaan(ui: &mut egui::Ui, r: &mut Register) {
     egui::Grid::new("bawaan").num_columns(2).show(ui, |ui| {
-        ui.label("Pit / zona");
+        ui.label(tr("Pit / zona"));
         teks_tunda(ui, "pit", &mut r.pit, "mis. Z4", 110.0);
         ui.end_row();
-        ui.label("Tanggal");
+        ui.label(tr("Tanggal"));
         tanggal(ui, "tgl", &mut r.tanggal);
         ui.end_row();
-        ui.label("Shift");
+        ui.label(tr("Shift"));
         shift(ui, "shift", &mut r.shift);
         ui.end_row();
-        ui.label("Block");
+        ui.label(tr("Block"));
         teks_tunda(ui, "blok", &mut r.blok, "mis. 15", 110.0);
         ui.end_row();
     });

@@ -1,4 +1,5 @@
 //! Tampilan 3D dan Penampang 2D: gambar, mouse, sayatan, ukur, legenda, skala, simpan PNG.
+use crate::bahasa::tr;
 use crate::kamera::{Kamera, P3, Proyeksi};
 use crate::render3d::{Gambar, Lapis, Ruas, Titik};
 use crate::sesi::kunci;
@@ -120,7 +121,9 @@ impl App {
             return self.ui_nol(ui);
         }
         egui::Panel::top("alat").show(ui, |ui| self.bilah_alat(ui));
-        egui::Panel::bottom("sayatan").show(ui, |ui| self.bilah_sayatan(ui));
+        if self.rapi.tampak("slab") {
+            egui::Panel::bottom("sayatan").show(ui, |ui| self.bilah_sayatan(ui));
+        }
         self.perbarui_lapor();
         self.perbarui_pilihan();
         self.perbarui_lapis();
@@ -149,44 +152,46 @@ impl App {
     fn bilah_alat(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
             for (t, on) in [("3D", false), ("Penampang 2D", true)] {
-                if ui.selectable_label(self.v.dua_d == on, t).clicked() && self.v.dua_d != on {
+                if ui.selectable_label(self.v.dua_d == on, tr(t)).clicked() && self.v.dua_d != on {
                     self.buka_2d(on);
                 }
             }
             ui.separator();
-            if ui.button("Muat semua").on_hover_text("Paskan tampilan ke semua data").clicked() {
+            if ui.button(tr("Muat semua")).on_hover_text(tr("Paskan tampilan ke semua data")).clicked() {
                 self.v.paskan[self.v.dua_d as usize] = true;
             }
             if !self.v.dua_d {
                 for (t, az, m, h) in [("Atas", 180.0, 90.0, "Lihat dari atas, utara di atas"), ("Selatan", 180.0, 0.0, "Lihat dari selatan ke utara"), ("Barat", 270.0, 0.0, "Lihat dari barat ke timur"), ("Miring", 215.0, 32.0, "Pandangan perspektif awal")] {
-                    if ui.button(t).on_hover_text(h).clicked() {
+                    if ui.button(tr(t)).on_hover_text(tr(h)).clicked() {
                         (self.v.kam.az, self.v.kam.miring) = (az, m);
                     }
                 }
-                if ui.button("Tegak lurus sayatan").clicked() {
+                if ui.button(tr("Tegak lurus sayatan")).clicked() {
                     self.kamera_ke_sayatan();
                 }
             }
             ui.separator();
             let ukur = matches!(self.v.alat, Alat::Ukur(_));
-            if ui.selectable_label(ukur, "Ukur (U)").on_hover_text("Klik titik demi titik. Klik kanan atau Backspace menghapus titik terakhir, Esc selesai.").clicked() {
+            if ui.selectable_label(ukur, tr("Ukur (U)")).on_hover_text(tr("Klik titik demi titik. Klik kanan atau Backspace menghapus titik terakhir, Esc selesai.")).clicked() {
                 self.alat_ukur();
             }
             let garis = matches!(self.v.alat, Alat::Garis(_));
-            if ui.selectable_label(garis, "Garis sayatan").on_hover_text("Tarik garis, atau klik dua titik, di tampilan 3D atau di plan").clicked() {
+            if ui.selectable_label(garis, tr("Garis sayatan")).on_hover_text(tr("Tarik garis, atau klik dua titik, di tampilan 3D atau di plan")).clicked() {
                 self.alat_garis();
             }
-            if (ui.button("Simpan PNG…").clicked() | std::mem::take(&mut self.v.minta_png))
-                && let Some(f) = rfd::FileDialog::new().set_title("Simpan gambar").add_filter("PNG", &["png"]).set_file_name(if self.v.dua_d { "penampang_2d.png" } else { "block_model_3d.png" }).save_file()
+            if (ui.button(tr("Simpan PNG…")).clicked() | std::mem::take(&mut self.v.minta_png))
+                && let Some(f) = rfd::FileDialog::new().set_title(tr("Simpan gambar")).add_filter("PNG", &["png"]).set_file_name(if self.v.dua_d { "penampang_2d.png" } else { "block_model_3d.png" }).save_file()
             {
                 self.minta_png(ui.ctx(), f);
             }
+            ui.separator();
+            self.alat_rapi(ui);
         });
         if matches!(self.v.alat, Alat::Garis(_)) {
             ui.horizontal_wrapped(|ui| {
-                ui.colored_label(tema::pri(), "Tarik garis sayatan, atau klik dua titik. Esc batal.");
-                ui.checkbox(&mut self.v.garis_tegak, "Bidang tegak (dip 90°)");
-                ui.checkbox(&mut self.v.garis_ke_2d, "Buka Penampang 2D");
+                ui.colored_label(tema::pri(), tr("Tarik garis sayatan, atau klik dua titik. Esc batal."));
+                ui.checkbox(&mut self.v.garis_tegak, tr("Bidang tegak (dip 90°)"));
+                ui.checkbox(&mut self.v.garis_ke_2d, tr("Buka Penampang 2D"));
             });
         }
         if !self.v.pesan_alat.is_empty() {
@@ -214,7 +219,7 @@ impl App {
     fn bilah_sayatan(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
             for (m, t, h) in [(Mode::Datar, "Plan", "Sayatan mendatar per elevasi"), (Mode::Slicer, "Slicer", "Dip dan dip azimuth bebas"), (Mode::Garis, "Garis", "Lewat garis P1 → P2")] {
-                if ui.selectable_label(self.v.say.mode == m, t).on_hover_text(h).clicked() && self.v.say.mode != m {
+                if ui.selectable_label(self.v.say.mode == m, tr(t)).on_hover_text(tr(h)).clicked() && self.v.say.mode != m {
                     if m == Mode::Garis && self.v.say.garis.is_none() {
                         self.v.alat = Alat::Tidak;
                         self.alat_garis();
@@ -224,7 +229,7 @@ impl App {
                 }
             }
             ui.separator();
-            if ui.button("▼").on_hover_text("Mundur satu langkah (PageDown)").clicked() {
+            if ui.button("▼").on_hover_text(tr("Mundur satu langkah (PageDown)")).clicked() {
                 self.geser_sayatan(-1.0);
             }
             let [lo, hi] = self.v.say.rentang(&self.v.area);
@@ -238,15 +243,15 @@ impl App {
                 self.v.say.setel_pos(&self.v.area, p);
                 self.sayatan_berubah(false);
             }
-            if ui.button("▲").on_hover_text("Maju satu langkah (PageUp)").clicked() {
+            if ui.button("▲").on_hover_text(tr("Maju satu langkah (PageUp)")).clicked() {
                 self.geser_sayatan(1.0);
             }
-            ui.label("Tebal");
+            ui.label(tr("Tebal"));
             let mut ubah = angka(ui, &mut self.v.say.tebal, 0.1, 0.1..=10000.0);
-            ubah |= ui.checkbox(&mut self.v.say.potong, "Potong data").on_hover_text("Tampilan 3D hanya memuat blok di dalam sayatan").changed();
-            ubah |= ui.checkbox(&mut self.v.say.bidang, "Bidang potong").changed();
-            ubah |= ui.checkbox(&mut self.v.say.profil, "Profil topo / pit").on_hover_text("Garis potongan topografi dan desain pit pada sayatan tegak atau miring").changed();
-            ui.checkbox(&mut self.v.slicer, "Rincian");
+            ubah |= ui.checkbox(&mut self.v.say.potong, tr("Potong data")).on_hover_text(tr("Tampilan 3D hanya memuat blok di dalam sayatan")).changed();
+            ubah |= ui.checkbox(&mut self.v.say.bidang, tr("Bidang potong")).changed();
+            ubah |= ui.checkbox(&mut self.v.say.profil, tr("Profil topo / pit")).on_hover_text(tr("Garis potongan topografi dan desain pit pada sayatan tegak atau miring")).changed();
+            ui.checkbox(&mut self.v.slicer, tr("Rincian"));
             if ubah {
                 self.sayatan_berubah(false);
             }
@@ -261,7 +266,7 @@ impl App {
         let mut arah = false;
         ui.horizontal_wrapped(|ui| {
             for (t, d, z) in [("Plan", 0.0, 0.0), ("E-W", 90.0, 0.0), ("N-S", 90.0, 90.0)] {
-                if ui.button(t).on_hover_text("Arah siap pakai").clicked() {
+                if ui.button(tr(t)).on_hover_text(tr("Arah siap pakai")).clicked() {
                     self.v.say.setel_arah(&a, Some(d), Some(z));
                     arah = true;
                 }
@@ -272,30 +277,30 @@ impl App {
                     if let Some(mut g) = self.v.say.garis {
                         let mut ubah = false;
                         for (k, t) in ["P1 E", "N", "P2 E", "N"].iter().enumerate() {
-                            ui.label(*t);
+                            ui.label(tr(*t));
                             ubah |= angka(ui, &mut g[k], 1.0, f64::MIN..=f64::MAX);
                         }
-                        ui.label("Dip");
+                        ui.label(tr("Dip"));
                         let mut d = self.v.say.dip_garis;
                         ubah |= angka(ui, &mut d, 1.0, 0.0..=90.0);
                         if ubah {
                             self.v.say.setel_garis(&a, g, d);
                             arah = true;
                         }
-                        if ui.button("Tukar P1 dan P2").on_hover_text("Arah dip berbalik").clicked() {
+                        if ui.button(tr("Tukar P1 dan P2")).on_hover_text(tr("Arah dip berbalik")).clicked() {
                             self.v.say.balik_garis();
                             arah = true;
                         }
-                        if ui.checkbox(&mut self.v.say.sepanjang_garis, "Hanya sepanjang garis").changed() {
+                        if ui.checkbox(&mut self.v.say.sepanjang_garis, tr("Hanya sepanjang garis")).changed() {
                             arah = true;
                         }
                     }
                 }
                 _ => {
                     let (mut d, mut z) = (self.v.say.dip, self.v.say.dip_az);
-                    ui.label("Dip");
+                    ui.label(tr("Dip"));
                     let x = angka(ui, &mut d, 1.0, 0.0..=90.0);
-                    ui.label("Dip azimuth");
+                    ui.label(tr("Dip azimuth"));
                     let y = angka(ui, &mut z, 1.0, 0.0..=360.0);
                     if x || y {
                         self.v.say.setel_arah(&a, x.then_some(d), y.then_some(z));
@@ -306,7 +311,7 @@ impl App {
         });
         ui.horizontal_wrapped(|ui| {
             if self.v.say.mode == Mode::Slicer {
-                ui.label("Langkah");
+                ui.label(tr("Langkah"));
                 let mut l = self.v.say.jarak_langkah();
                 if angka(ui, &mut l, 0.1, 0.1..=10000.0) {
                     self.v.say.langkah = Some(l);
@@ -315,14 +320,14 @@ impl App {
                 let mut p = [self.v.say.pusat[0].unwrap_or((a.g[0] + a.g[1]) / 2.0 + a.off[0]), self.v.say.pusat[1].unwrap_or((a.g[2] + a.g[3]) / 2.0 + a.off[1]), self.v.say.pusat[2].unwrap_or((a.g[4] + a.g[5]) / 2.0)];
                 let mut ubah = false;
                 for (k, t) in ["Pusat E", "N", "RL"].iter().enumerate() {
-                    ui.label(*t);
+                    ui.label(tr(*t));
                     ubah |= angka(ui, &mut p[k], 1.0, f64::MIN..=f64::MAX);
                 }
-                if ui.button("Pusat data").clicked() {
+                if ui.button(tr("Pusat data")).clicked() {
                     p = [(a.g[0] + a.g[1]) / 2.0 + a.off[0], (a.g[2] + a.g[3]) / 2.0 + a.off[1], (a.g[4] + a.g[5]) / 2.0];
                     ubah = true;
                 }
-                if !self.v.dua_d && ui.button("Pusat pandangan").clicked() {
+                if !self.v.dua_d && ui.button(tr("Pusat pandangan")).clicked() {
                     let c = self.v.kam.pusat;
                     p = [c[0] + a.off[0], c[1] + a.off[1], c[2]];
                     ubah = true;
@@ -334,12 +339,12 @@ impl App {
                     self.sayatan_berubah(false);
                 }
             }
-            if ui.button("Kembalikan ke awal").clicked() {
+            if ui.button(tr("Kembalikan ke awal")).clicked() {
                 self.v.say = Default::default();
                 self.v.say.sesuaikan(&a, true);
                 arah = true;
             }
-            ui.checkbox(&mut self.v.kamera_ikut, "Kamera ikut sayatan");
+            ui.checkbox(&mut self.v.kamera_ikut, tr("Kamera ikut sayatan"));
         });
         if arah {
             self.sayatan_berubah(true);
@@ -422,8 +427,12 @@ impl App {
         self.lukis_alat(ui, &p, &r);
         self.lukis_tambang(&p);
         self.lukis_dig(ui, &p, &r);
-        self.ui_legenda(ui, l);
-        self.lukis_skala(&p, l);
+        if self.rapi.tampak("legenda") {
+            self.ui_legenda(ui, l);
+        }
+        if self.rapi.tampak("skala") {
+            self.lukis_skala(&p, l);
+        }
         self.ui_ukur(ui, l);
         self.ui_dig_layar(ui, l);
         self.ui_kosong(ui, l);
@@ -621,11 +630,34 @@ impl App {
         Some(o)
     }
 
+    /// Teks di atas latar 3D
+    fn tx_3d(&self) -> Color32 {
+        if self.rapi.latar == 2 && !self.v.dua_d { Color32::from_rgb(0xDB, 0xE3, 0xEC) } else { tema::tx() }
+    }
+    /// Latar gradasi, dari atas ke bawah
+    fn lukis_latar(&self, p: &egui::Painter, l: Rect) {
+        let c = |v: u32| Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8);
+        let [a, b] = match (self.rapi.latar, tema::gelap()) {
+            (0, _) => return,
+            (1, false) => [c(0xFFFFFF), c(0xD5DDE8)],
+            (1, true) => [c(0x2B3340), c(0x12151A)],
+            _ => [c(0x1D2B5E), c(0x0B1230)],
+        };
+        let mut m = egui::Mesh::default();
+        for (q, w) in [(l.left_top(), a), (l.right_top(), a), (l.right_bottom(), b), (l.left_bottom(), b)] {
+            m.colored_vertex(q, w);
+        }
+        m.add_triangle(0, 1, 2);
+        m.add_triangle(0, 2, 3);
+        p.add(m);
+    }
     fn lukis_3d(&mut self, p: &egui::Painter, l: Rect) {
         let pr = self.proyeksi();
         let k = self.v.kotak_data();
         let off = self.v.area.off;
-        let (redup, gr) = (tema::redup(), tema::garis());
+        self.lukis_latar(p, l);
+        let navy = self.rapi.latar == 2;
+        let (redup, gr) = if navy { (Color32::from_rgb(0xC9, 0xD2, 0xE3), Color32::from_rgb(0x4A, 0x5D, 0x86)) } else { (tema::redup(), tema::garis()) };
         let mut garis: Vec<_> = rusuk(k).map(|g| (g, gr)).collect();
         // tanda koordinat di sisi bawah kotak dan di satu rusuk tegak
         let lk: [f64; 3] = std::array::from_fn(|i| langkah((k[2 * i + 1] - k[2 * i]) / 6.0));
@@ -672,7 +704,9 @@ impl App {
             }
         }
         self.v.proyeksi = Some(pr);
-        lukis_kompas(p, l, &self.v.kam);
+        if self.rapi.tampak("kompas") {
+            lukis_kompas(p, l, &self.v.kam, self.tx_3d());
+        }
     }
 
     /// Proyeksi penampang; kedalamannya memuat seluruh blok, juga yang lebih tebal dari sayatannya.
@@ -721,6 +755,21 @@ impl App {
     fn lukis_alat(&mut self, ui: &egui::Ui, p: &egui::Painter, r: &egui::Response) {
         let l = self.v.layar;
         let kursor = r.hover_pos();
+        // blok terdepan di bawah kursor; pada model besar baru dicari saat kursor berhenti
+        let tunda = self.v.hasil.as_ref().is_some_and(|h| h.pilihan.idx.len() > BATAS_HOVER) && ui.input(|i| !i.pointer.is_still());
+        let off = self.v.area.off;
+        let kena_3d = kursor.filter(|_| !self.v.dua_d && !tunda && self.v.tampak && !r.dragged()).and_then(|k| {
+            let (m, h) = (self.v.model()?, self.v.hasil.as_ref()?);
+            cari_3d(m, off, &h.pilihan.idx, &self.proyeksi().sinar(k))
+        });
+        if !tunda && !r.dragged() {
+            let q = if self.v.dua_d { kursor.map(|k| self.v.say.geom(&self.v.area).dari_2d(off, self.v.p2.dari_layar(k, l, self.v.zx), self.v.say.pos)) } else { kena_3d.map(|x| x.1) };
+            let baru = q.map(|q| [q[0] + off[0], q[1] + off[1], q[2]]);
+            if baru != self.rapi.kursor {
+                self.rapi.kursor = baru;
+                ui.ctx().request_repaint();
+            }
+        }
         match &self.v.alat {
             Alat::Ukur(u) => {
                 let pr = self.proyeksi();
@@ -774,12 +823,11 @@ impl App {
             return;
         }
         let (Some(k), Some(m), Some(h)) = (kursor, self.v.model(), self.v.hasil.as_ref().filter(|_| self.v.tampak)) else { return };
-        if h.pilihan.idx.len() > BATAS_HOVER && ui.input(|i| !i.pointer.is_still()) {
+        if tunda {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
             return;
         }
-        let off = self.v.area.off;
-        let kena = if self.v.dua_d { cari_2d(m, off, &h.pilihan.idx, &self.v.say.geom(&self.v.area), self.v.p2.dari_layar(k, l, self.v.zx)) } else { cari_3d(m, off, &h.pilihan.idx, &self.proyeksi().sinar(k)).map(|x| x.0) };
+        let kena = if self.v.dua_d { cari_2d(m, off, &h.pilihan.idx, &self.v.say.geom(&self.v.area), self.v.p2.dari_layar(k, l, self.v.zx)) } else { kena_3d.map(|x| x.0) };
         if let Some(i) = kena {
             kotak(k, keterangan(m, &self.v.atur.attr, i));
         }
@@ -798,7 +846,7 @@ impl App {
             ui.horizontal(|ui| {
                 let (q, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
                 ui.painter().rect_filled(q, 2.0, Color32::from_rgb(c[0], c[1], c[2]));
-                ui.add(egui::Label::new(if t.is_empty() { "(kosong)" } else { t }).truncate());
+                ui.add(egui::Label::new(tr(if t.is_empty() { "(kosong)" } else { t })).truncate());
             });
         };
         // teks terpanjang menentukan lebar; kategori yang banyak digulir
@@ -810,7 +858,7 @@ impl App {
                     ui.spacing_mut().interact_size.y = 15.0;
                     ui.horizontal(|ui| {
                         ui.label(tema::tebal("Legenda"));
-                        ganti = ui.small_button(if kecil { "Buka" } else { "Kecilkan" }).clicked();
+                        ganti = ui.small_button(tr(if kecil { "Buka" } else { "Kecilkan" })).clicked();
                     });
                     if kecil {
                         return;
@@ -825,9 +873,9 @@ impl App {
                         if let Some(b) = batas {
                             ui.add(egui::Label::new(egui::RichText::new(b).small().color(tema::redup())).wrap());
                         }
-                        ui.colored_label(tema::redup(), format!("{} blok tampil", js::ribuan(h.pilihan.idx.len())));
+                        ui.colored_label(tema::redup(), tr(format!("{} blok tampil", js::ribuan(h.pilihan.idx.len()))));
                         if let Some(s) = &h.sederhana {
-                            ui.add(egui::Label::new(egui::RichText::new(format!("Disederhanakan menjadi {} kotak {} × {} × {} m supaya lancar. Laporan tetap memakai semua blok.", js::ribuan(s.tampil), js::angka(s.sel[0]), js::angka(s.sel[1]), js::angka(s.sel[2]))).small().color(tema::redup())).wrap());
+                            ui.add(egui::Label::new(egui::RichText::new(tr(format!("Disederhanakan menjadi {} kotak {} × {} × {} m supaya lancar. Laporan tetap memakai semua blok.", js::ribuan(s.tampil), js::angka(s.sel[0]), js::angka(s.sel[1]), js::angka(s.sel[2])))).small().color(tema::redup())).wrap());
                         }
                     }
                     for (t, c) in lain.iter().take(12) {
@@ -859,12 +907,13 @@ impl App {
         if kiri {
             t += " (di pusat pandangan)";
         }
-        tulis(p, o - vec2(0.0, 16.0), Align2::LEFT_BOTTOM, t, tema::tx());
+        let tx = self.tx_3d();
+        tulis(p, o - vec2(0.0, 16.0), Align2::LEFT_BOTTOM, t, tx);
         for i in 0..4 {
             let q = Rect::from_min_size(o + vec2(w / 4.0 * i as f32, -12.0), vec2(w / 4.0, 6.0));
             p.rect(q, 0.0, if i % 2 == 0 { tema::tx() } else { tema::kotak() }, Stroke::new(1.0, tema::tx()), egui::StrokeKind::Inside);
         }
-        tulis(p, o + vec2(w + 6.0, -4.0), Align2::LEFT_BOTTOM, format!("{} m", js::angka(m)), tema::tx());
+        tulis(p, o + vec2(w + 6.0, -4.0), Align2::LEFT_BOTTOM, format!("{} m", js::angka(m)), tx);
     }
 
     fn ui_ukur(&mut self, ui: &mut egui::Ui, l: Rect) {
@@ -876,14 +925,14 @@ impl App {
         ui.scope_builder(egui::UiBuilder::new().max_rect(Rect::from_min_size(l.left_top() + vec2(8.0, 26.0), vec2(360.0_f32.min(l.width() - 16.0), 200.0))), |ui| {
             egui::Frame::new().fill(tema::panel()).stroke(Stroke::new(1.0, KUNING)).inner_margin(8).corner_radius(3).show(ui, |ui| {
                 for t in teks {
-                    ui.add(egui::Label::new(t).wrap());
+                    ui.add(egui::Label::new(tr(t)).wrap());
                 }
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(n > 0, egui::Button::new("Salin")).clicked() {
+                    if ui.add_enabled(n > 0, egui::Button::new(tr("Salin"))).clicked() {
                         ui.ctx().copy_text(salin);
                     }
-                    hapus = ui.add_enabled(n > 0, egui::Button::new("Hapus titik terakhir")).clicked();
-                    selesai = ui.button("Selesai").clicked();
+                    hapus = ui.add_enabled(n > 0, egui::Button::new(tr("Hapus titik terakhir"))).clicked();
+                    selesai = ui.button(tr("Selesai")).clicked();
                 });
             });
         });
@@ -907,14 +956,14 @@ impl App {
                 if let Some(t) = &self.v.memuat {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.add(egui::Label::new(t).wrap());
+                        ui.add(egui::Label::new(tr(t)).wrap());
                     });
-                    henti = ui.button("Batalkan").clicked();
+                    henti = ui.button(tr("Batalkan")).clicked();
                     return;
                 }
-                ui.add(egui::Label::new(if self.v.alasan.is_empty() { "Proyek ini belum punya block model." } else { &self.v.alasan }).wrap());
+                ui.add(egui::Label::new(tr(if self.v.alasan.is_empty() { "Proyek ini belum punya block model." } else { &self.v.alasan })).wrap());
                 ui.horizontal(|ui| {
-                    ulang = !self.v.alasan.is_empty() && ui.button("Coba lagi").clicked();
+                    ulang = !self.v.alasan.is_empty() && ui.button(tr("Coba lagi")).clicked();
                     impor = ui.button(tema::tebal("Import block model…")).clicked();
                 });
             });
@@ -958,13 +1007,13 @@ pub fn tulis_png(f: &std::path::Path, g: &egui::ColorImage) -> Result<(), String
     e.write_header().and_then(|mut w| w.write_image_data(&b)).map_err(|e| e.to_string())
 }
 
-fn lukis_kompas(p: &egui::Painter, l: Rect, k: &Kamera) {
+fn lukis_kompas(p: &egui::Painter, l: Rect, k: &Kamera, tx: Color32) {
     let [r, u, _] = k.basis();
     let o = l.right_bottom() - vec2(42.0, 42.0);
     for (a, t) in [(DVec3::X, "E"), (DVec3::Y, "N"), (DVec3::Z, "Z")] {
         let d = vec2(a.dot(r) as f32, -a.dot(u) as f32) * 26.0;
         p.line_segment([o, o + d], Stroke::new(2.0, tema::pri()));
-        tulis(p, o + d * 1.3, Align2::CENTER_CENTER, t, tema::tx());
+        tulis(p, o + d * 1.3, Align2::CENTER_CENTER, t, tx);
     }
 }
 

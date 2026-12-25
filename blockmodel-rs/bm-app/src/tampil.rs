@@ -133,6 +133,62 @@ pub struct Bingkai {
     pub hitung_ms: f64,
 }
 
+/// Keadaan tampilan yang disisihkan selama demo.
+pub struct Sisih {
+    nomor: u64,
+    ubah_atur: u64,
+    atur: Atur,
+    say: Sayatan,
+    area: Area,
+    kotor: bool,
+    dua_d: bool,
+    zx: f64,
+    hover: bool,
+    tampak: bool,
+    legenda_kecil: bool,
+    slicer: bool,
+    flitch: Option<(Slab, [f64; 2])>,
+    kam: Kamera,
+    p2: Pandang2,
+    paskan: [bool; 2],
+    hasil: Option<Arc<Hasil>>,
+}
+impl Tampil {
+    pub fn sisihkan(&mut self) -> Sisih {
+        let s = Sisih {
+            nomor: self.nomor,
+            ubah_atur: self.ubah_atur,
+            atur: self.atur.clone(),
+            say: self.say.clone(),
+            area: self.area,
+            kotor: self.kotor,
+            dua_d: self.dua_d,
+            zx: self.zx,
+            hover: self.hover,
+            tampak: self.tampak,
+            legenda_kecil: self.legenda_kecil,
+            slicer: self.slicer,
+            flitch: self.flitch.clone(),
+            kam: self.kam.clone(),
+            p2: self.p2.clone(),
+            paskan: self.paskan,
+            hasil: self.hasil.clone(),
+        };
+        // nomor lain: hitungan dari keadaan yang satu tidak pernah terpasang di yang lain
+        self.nomor = versi() << 32;
+        s
+    }
+    pub fn pulihkan(&mut self, s: Sisih) {
+        (self.nomor, self.ubah_atur, self.atur, self.say, self.area, self.kotor) = (s.nomor, s.ubah_atur, s.atur, s.say, s.area, s.kotor);
+        (self.dua_d, self.zx, self.hover, self.tampak, self.legenda_kecil, self.slicer) = (s.dua_d, s.zx, s.hover, s.tampak, s.legenda_kecil, s.slicer);
+        (self.flitch, self.kam, self.p2, self.paskan, self.hasil) = (s.flitch, s.kam, s.p2, s.paskan, s.hasil);
+        self.menghitung = false;
+        self.draf_pos = None;
+        self.alat = Alat::Tidak;
+        self.pesan_alat.clear();
+    }
+}
+
 pub fn versi() -> u64 {
     static N: AtomicU64 = AtomicU64::new(1);
     N.fetch_add(1, Ordering::Relaxed)

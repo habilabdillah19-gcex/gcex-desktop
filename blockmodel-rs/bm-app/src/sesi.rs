@@ -161,7 +161,8 @@ impl App {
     pub fn belum_aman(&self) -> bool {
         self.belum_lokal() || self.belum_folder()
     }
-    fn sesudah_aman(&mut self, tutup: bool, aksi: impl FnOnce(&mut App) + Send + 'static) {
+    pub fn sesudah_aman(&mut self, tutup: bool, aksi: impl FnOnce(&mut App) + Send + 'static) {
+        self.demo_henti();
         if self.belum_aman() {
             self.simpan(tutup, if tutup { "saat menutup" } else { "otomatis" });
         }
@@ -413,6 +414,7 @@ impl App {
 
     /// Pasang project di jendela menggantikan yang sebelumnya (yang sudah disimpan lewat `sesudah_aman`).
     pub fn mulai(&mut self, p: Proyek, f: Option<Folder>) {
+        self.demo_henti();
         self.tutup_proyek();
         self.sumber = if p.sumber().is_some() { LetakSumber::Hilang } else { LetakSumber::TidakAda };
         self.pilih = "proj".into();
@@ -483,6 +485,7 @@ impl App {
         self.kotor_sejak = self.kotor_sejak.or(Some(Instant::now() + JEDA_ULANG));
     }
     pub fn simpan(&mut self, paksa: bool, alasan: &'static str) {
+        self.demo_henti(); // isi demo tidak pernah tersimpan
         self.catat_tampilan();
         let Some(p) = self.proyek.clone() else { return };
         self.kotor_sejak = None;
@@ -541,7 +544,7 @@ impl App {
     /// Dipanggil tiap frame: simpan otomatis, detak kunci, coba ulang.
     pub fn detik(&mut self) {
         let t = Instant::now();
-        if self.proyek.is_some() && self.kotor_sejak.is_some_and(|k| t.checked_duration_since(k).is_some_and(|d| d > JEDA_SIMPAN)) {
+        if self.demo.is_none() && self.proyek.is_some() && self.kotor_sejak.is_some_and(|k| t.checked_duration_since(k).is_some_and(|d| d > JEDA_SIMPAN)) {
             self.simpan(false, "otomatis");
         }
         if let Some(f) = self.folder.clone().filter(|_| t - self.detak_akhir > JEDA_DETAK) {

@@ -1,4 +1,5 @@
 //! Panel Properti untuk node Block Model dan Pengaturan tampilan.
+use crate::bahasa::tr;
 use crate::sesi::{Dialog, kunci};
 use crate::tampil::KINERJA;
 use crate::{App, tema};
@@ -11,7 +12,7 @@ use eframe::egui;
 use serde_json::json;
 
 fn info(ui: &mut egui::Ui, k: &str, v: impl Into<egui::WidgetText>) {
-    ui.colored_label(tema::redup(), k);
+    ui.colored_label(tema::redup(), tr(k));
     ui.add(egui::Label::new(v).wrap());
     ui.end_row();
 }
@@ -36,15 +37,15 @@ pub fn isi_elemen(ui: &mut egui::Ui, m: &Model, u: &mut Atur) -> bool {
     let mut l = u.centang(m);
     let mut ganti = false;
     ui.horizontal(|ui| {
-        if ui.small_button("Semua").clicked() {
+        if ui.small_button(tr("Semua")).clicked() {
             l = calon.clone();
             ganti = true;
         }
-        if ui.small_button("Hanya utama").clicked() {
+        if ui.small_button(tr("Hanya utama")).clicked() {
             l = vec![];
             ganti = true;
         }
-        if ui.small_button("Bawaan").clicked() {
+        if ui.small_button(tr("Bawaan")).clicked() {
             l = elemen::bawaan(m, &u.sg_kol, if m.num.contains_key(&u.attr) { &u.attr } else { "" });
             ganti = true;
         }
@@ -63,7 +64,7 @@ pub fn isi_elemen(ui: &mut egui::Ui, m: &Model, u: &mut Atur) -> bool {
                 }
                 let kini = bm_core::satuan::el_unit(a, &u.satuan());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.menu_button(if kini.is_empty() { "satuan?" } else { &kini }, |ui| {
+                    ui.menu_button(tr(if kini.is_empty() { "satuan?" } else { &kini }), |ui| {
                         for s in ["g/t", "%", "ppm", "ppb"] {
                             if ui.selectable_label(kini == s, s).clicked() {
                                 u.setel_satuan(a, s);
@@ -86,20 +87,20 @@ pub fn isi_elemen(ui: &mut egui::Ui, m: &Model, u: &mut Atur) -> bool {
 impl App {
     pub fn ui_properti_blok(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
-            if ui.button(if self.v.blok.is_some() { "Import ulang…" } else { "Import dari file (.mdl / CSV)…" }).clicked() {
+            if ui.button(tr(if self.v.blok.is_some() { "Import ulang…" } else { "Import dari file (.mdl / CSV)…" })).clicked() {
                 self.pilih_impor();
             }
             let ada = self.v.blok.is_some() || self.proyek.as_ref().is_some_and(|p| p.work["hasBx"] == true);
-            if ui.add_enabled(ada, egui::Button::new("Hapus block model…")).clicked() {
+            if ui.add_enabled(ada, egui::Button::new(tr("Hapus block model…"))).clicked() {
                 self.dialog = Some(Dialog::HapusBlok);
             }
         });
         let Some(m) = self.v.model().cloned() else {
-            ui.colored_label(tema::redup(), "Belum ada block model yang tampil.");
+            ui.colored_label(tema::redup(), tr("Belum ada block model yang tampil."));
             return;
         };
         let mut ubah = false;
-        if ui.checkbox(&mut self.v.tampak, "Tampilkan block model").changed() {
+        if ui.checkbox(&mut self.v.tampak, tr("Tampilkan block model")).changed() {
             self.tampilan_berubah();
         }
         egui::Grid::new("bm_info").num_columns(2).show(ui, |ui| {
@@ -123,12 +124,12 @@ impl App {
             ui.colored_label(tema::awas(), format!("⚠ {w}"));
         }
         ui.separator();
-        egui::CollapsingHeader::new("Warna & kelas").default_open(true).show(ui, |ui| ubah |= self.ui_kelas(ui, &m));
-        egui::CollapsingHeader::new("Filter & SG").default_open(true).show(ui, |ui| {
+        egui::CollapsingHeader::new(tr("Warna & kelas")).default_open(true).show(ui, |ui| ubah |= self.ui_kelas(ui, &m));
+        egui::CollapsingHeader::new(tr("Filter & SG")).default_open(true).show(ui, |ui| {
             ubah |= self.ui_filter(ui, &m);
             self.ui_batas_blok(ui);
         });
-        egui::CollapsingHeader::new("Statistik").default_open(true).show(ui, |ui| ubah |= self.ui_statistik(ui, &m));
+        egui::CollapsingHeader::new(tr("Statistik")).default_open(true).show(ui, |ui| ubah |= self.ui_statistik(ui, &m));
         if ubah {
             self.atur_berubah();
         }
@@ -139,7 +140,7 @@ impl App {
         let u = &mut v.atur;
         let mut ubah = false;
         ui.horizontal(|ui| {
-            ui.label("Atribut");
+            ui.label(tr("Atribut"));
             egui::ComboBox::from_id_salt("bm_attr").selected_text(&u.attr).width(170.0).show_ui(ui, |ui| {
                 for a in m.atribut() {
                     ubah |= ui.selectable_value(&mut u.attr, a.clone(), a).changed();
@@ -150,7 +151,7 @@ impl App {
             let n = c.kamus.len();
             ui.horizontal(|ui| {
                 for (t, on) in [("Semua", true), ("Kosongkan", false)] {
-                    if ui.small_button(t).clicked() {
+                    if ui.small_button(tr(t)).clicked() {
                         c.kamus.iter().for_each(|d| u.setel_kategori(d, on));
                         ubah = true;
                     }
@@ -165,7 +166,7 @@ impl App {
                             ubah = true;
                         }
                         let mut on = u.kategori_tampil(d);
-                        if ui.checkbox(&mut on, format!("{} ({})", if d.is_empty() { "(kosong)" } else { d }, js::ribuan(c.jumlah[k]))).changed() {
+                        if ui.checkbox(&mut on, tr(format!("{} ({})", if d.is_empty() { "(kosong)" } else { d }, js::ribuan(c.jumlah[k])))).changed() {
                             u.setel_kategori(d, on);
                             ubah = true;
                         }
@@ -200,7 +201,7 @@ impl App {
                     }
                     None => drop(ui.label("≥")),
                 }
-                if ui.add_enabled(l.len() > 1, egui::Button::new("✕").small()).on_hover_text("Hapus kelas ini").clicked() {
+                if ui.add_enabled(l.len() > 1, egui::Button::new("✕").small()).on_hover_text(tr("Hapus kelas ini")).clicked() {
                     hapus = Some(k);
                 }
                 ui.end_row();
@@ -211,20 +212,20 @@ impl App {
             ubah = true;
         }
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Tambah kelas").clicked() {
+            if ui.button(tr("Tambah kelas")).clicked() {
                 u.tambah_kelas();
                 ubah = true;
             }
-            if ui.button("Kuantil").on_hover_text("Bagi kelas dari sebaran nilainya").clicked() {
+            if ui.button(tr("Kuantil")).on_hover_text(tr("Bagi kelas dari sebaran nilainya")).clicked() {
                 u.kelas_kuantil(m);
                 ubah = true;
             }
         });
         let mut salah = false;
         ui.horizontal(|ui| {
-            let l = ui.label("Cut-off");
+            let l = ui.label(tr("Cut-off"));
             ui.add(egui::TextEdit::singleline(&mut v.isian_cutoff).desired_width(110.0)).labelled_by(l.id);
-            if ui.button("Pakai cut-off").clicked() {
+            if ui.button(tr("Pakai cut-off")).clicked() {
                 salah = !u.kelas_batas(&v.isian_cutoff);
                 ubah |= !salah;
             }
@@ -238,39 +239,39 @@ impl App {
     fn ui_filter(&mut self, ui: &mut egui::Ui, m: &Model) -> bool {
         let u = &mut self.v.atur;
         let mut ubah = false;
-        ui.label("Tampilkan bila");
+        ui.label(tr("Tampilkan bila"));
         ui.horizontal(|ui| {
             let t = if u.f_attr.is_empty() { "(semua blok)" } else { &u.f_attr }.to_string();
-            egui::ComboBox::from_id_salt("bm_flt").selected_text(t).width(120.0).show_ui(ui, |ui| {
-                ubah |= ui.selectable_value(&mut u.f_attr, String::new(), "(semua blok)").changed();
+            egui::ComboBox::from_id_salt("bm_flt").selected_text(tr(t)).width(120.0).show_ui(ui, |ui| {
+                ubah |= ui.selectable_value(&mut u.f_attr, String::new(), tr("(semua blok)")).changed();
                 for a in m.num.keys() {
                     ubah |= ui.selectable_value(&mut u.f_attr, a.clone(), a).changed();
                 }
             });
             if !u.f_attr.is_empty() {
                 let lt = u.f_op == "lt";
-                if ui.button(if lt { "<" } else { "≥" }).on_hover_text("Ganti ≥ atau <").clicked() {
+                if ui.button(if lt { "<" } else { "≥" }).on_hover_text(tr("Ganti ≥ atau <")).clicked() {
                     u.f_op = if lt { "ge" } else { "lt" }.into();
                     ubah = true;
                 }
-                if ui.add(egui::TextEdit::singleline(&mut u.f_nilai).desired_width(60.0).hint_text("cut-off")).changed() {
+                if ui.add(egui::TextEdit::singleline(&mut u.f_nilai).desired_width(60.0).hint_text(tr("cut-off"))).changed() {
                     u.f_nilai = u.f_nilai.replacen(',', ".", 1);
                     ubah = true;
                 }
             }
         });
         if !u.f_attr.is_empty() && !u.f_nilai.trim().is_empty() && !js::number(&u.f_nilai).is_finite() {
-            ui.colored_label(tema::awas(), format!("\"{}\" bukan angka, jadi tidak ada blok yang tampil.", u.f_nilai));
+            ui.colored_label(tema::awas(), tr(format!("\"{}\" bukan angka, jadi tidak ada blok yang tampil.", u.f_nilai)));
         }
         ui.horizontal(|ui| {
-            ui.label("Opasitas");
+            ui.label(tr("Opasitas"));
             ubah |= ui.add(egui::Slider::new(&mut u.op, 0.1..=1.0).step_by(0.05).custom_parser(baca_angka)).changed();
         });
         ui.horizontal(|ui| {
-            ui.label("SG");
+            ui.label(tr("SG"));
             let t = if u.sg_kol.is_empty() { "nilai tetap" } else { &u.sg_kol }.to_string();
-            egui::ComboBox::from_id_salt("bm_sg").selected_text(t).width(120.0).show_ui(ui, |ui| {
-                ubah |= ui.selectable_value(&mut u.sg_kol, String::new(), "nilai tetap").changed();
+            egui::ComboBox::from_id_salt("bm_sg").selected_text(tr(t)).width(120.0).show_ui(ui, |ui| {
+                ubah |= ui.selectable_value(&mut u.sg_kol, String::new(), tr("nilai tetap")).changed();
                 for a in m.num.keys() {
                     ubah |= ui.selectable_value(&mut u.sg_kol, a.clone(), a).changed();
                 }
@@ -282,10 +283,10 @@ impl App {
         if let Some(k) = m.num.get(&u.sg_kol) {
             let n = k.iter().filter(|s| s.is_nan() || **s <= 0.0).count();
             if n > 0 {
-                ui.label(format!("{} blok tanpa SG (≤ 0):", js::ribuan(n)));
+                ui.label(tr(format!("{} blok tanpa SG (≤ 0):", js::ribuan(n))));
                 let mut c = u.sg_cara().to_string();
                 for (k, t) in [("mdl", "bawaan atribut di file, seperti Surpac"), ("zero", "SG 0 (tidak ikut tonase)"), ("rep", "pakai SG pengganti")] {
-                    if ui.radio_value(&mut c, k.to_string(), t).changed() {
+                    if ui.radio_value(&mut c, k.to_string(), tr(t)).changed() {
                         u.setel_sg_cara(k);
                         ubah = true;
                     }
@@ -305,7 +306,7 @@ impl App {
     fn ui_statistik(&mut self, ui: &mut egui::Ui, m: &Model) -> bool {
         let mut ubah = false;
         let u = &mut self.v.atur;
-        ui.menu_button("Elemen laporan ▾", |ui| {
+        ui.menu_button(tr("Elemen laporan ▾"), |ui| {
             ubah |= isi_elemen(ui, m, u);
         });
         let Some(h) = self.v.hasil.clone() else {
@@ -313,7 +314,7 @@ impl App {
             return ubah;
         };
         let sayat = self.v.dua_d || self.v.say.potong;
-        ui.colored_label(tema::redup(), if sayat { format!("Blok di dalam sayatan: {}", self.v.say.label(&self.v.area)) } else { "Seluruh block model".into() });
+        ui.colored_label(tema::redup(), tr(if sayat { format!("Blok di dalam sayatan: {}", self.v.say.label(&self.v.area)) } else { "Seluruh block model".into() }));
         let (s, u) = (&h.stat, &self.v.atur);
         egui::ScrollArea::horizontal().id_salt("stat").show(ui, |ui| {
             egui::Grid::new("stat").striped(true).show(ui, |ui| {
@@ -322,7 +323,7 @@ impl App {
                 }
                 ui.end_row();
                 let mut baris = |t: String, b: &bm_core::pilih::Baris| {
-                    ui.label(t);
+                    ui.label(tr(t));
                     ui.monospace(js::ribuan(b.n));
                     ui.monospace(id(b.vol, 0));
                     ui.monospace(id(b.ton, 0));
@@ -347,26 +348,26 @@ impl App {
     pub fn ui_properti_tampilan(&mut self, ui: &mut egui::Ui) {
         let mut ubah = false;
         ui.horizontal(|ui| {
-            ui.label("Eksagerasi Z");
+            ui.label(tr("Eksagerasi Z"));
             ubah |= ui.add(egui::Slider::new(&mut self.v.zx, 1.0..=5.0).step_by(0.5).suffix("×").custom_parser(baca_angka)).changed();
         });
-        ubah |= ui.checkbox(&mut self.v.hover, "Keterangan blok di bawah kursor").changed();
+        ubah |= ui.checkbox(&mut self.v.hover, tr("Keterangan blok di bawah kursor")).changed();
         if ubah {
             self.tampilan_berubah();
         }
-        ui.checkbox(&mut self.v.kam.orto, "Proyeksi ortografik (tanpa perspektif)");
-        if ui.checkbox(&mut self.v.skala, "Skala di tampilan 2D dan 3D").changed() {
+        ui.checkbox(&mut self.v.kam.orto, tr("Proyeksi ortografik (tanpa perspektif)"));
+        if ui.checkbox(&mut self.v.skala, tr("Skala di tampilan 2D dan 3D")).changed() {
             kunci(&self.pref).setel("skala", json!(if self.v.skala { "ya" } else { "tidak" }));
         }
         ui.add_space(6.0);
         ui.label(tema::judul_seksi("Kinerja"));
         for (k, kode, t, n) in KINERJA {
-            if ui.radio_value(&mut self.v.kinerja, k, format!("{t} (sampai {} kotak di 3D)", js::ribuan(n))).changed() {
+            if ui.radio_value(&mut self.v.kinerja, k, tr(format!("{t} (sampai {} kotak di 3D)", js::ribuan(n)))).changed() {
                 kunci(&self.pref).setel("kinerja", json!(kode));
             }
         }
-        ui.checkbox(&mut self.v.saat_lepas, "Hitung sayatan setelah penggeser dilepas");
-        if ui.button("Salin laporan kinerja").clicked() {
+        ui.checkbox(&mut self.v.saat_lepas, tr("Hitung sayatan setelah penggeser dilepas"));
+        if ui.button(tr("Salin laporan kinerja")).clicked() {
             ui.ctx().copy_text(self.laporan_kinerja());
             self.kabar("Laporan kinerja disalin.", false);
         }
