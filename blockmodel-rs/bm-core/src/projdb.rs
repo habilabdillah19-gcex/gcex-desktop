@@ -150,10 +150,20 @@ pub fn tabel_digblock(l: &[crate::strdb::Garis], semua: &[([f64; 2], Vec<crate::
     Tabel { nama: "digblock".into(), kunci: vec!["id".into()], kolom: kolom.map(String::from).into(), baris, penuh: true }
 }
 
-/// `asmined` tanpa baris dan tanpa menghapus yang sudah ada: view `rekap_flitch` membutuhkan tabelnya.
-pub fn tabel_asmined_kosong() -> Tabel {
+/// Baris tabel `asmined`: satu baris per poligon as-mined di semua flitch.
+pub fn tabel_asmined(l: &[crate::asmined::register::Info]) -> Tabel {
+    let r3 = |v: f64| if v.is_finite() { js::nilai((v * 1000.0 + 0.5).floor() / 1000.0) } else { Value::Null };
+    let baris = l
+        .iter()
+        .map(|i| {
+            let x = i.x;
+            let xy: Vec<Value> = x.titik.iter().map(|t| json!([r3(t[0]), r3(t[1])])).collect();
+            let ada = i.st().is_some();
+            vec![json!(x.id), js::nilai(x.b[0]), js::nilai(x.b[1]), json!(i.kode), json!(x.nama), json!(x.aktif as i64), json!(ada as i64), r3(i.bcm), r3(i.ton), r3(i.ga), Value::Array(xy)]
+        })
+        .collect();
     let kolom = ["id", "rl_atas", "rl_bawah", "kode", "nama", "aktif", "dihitung", "bcm", "ton", "kadar", "titik_xy"];
-    Tabel { nama: "asmined".into(), kunci: vec!["id".into()], kolom: kolom.map(String::from).into(), baris: vec![], penuh: false }
+    Tabel { nama: "asmined".into(), kunci: vec!["id".into()], kolom: kolom.map(String::from).into(), baris, penuh: true }
 }
 
 /// Seluruh langkah `PDB.sync`: berkas di folder `dir` dipakai sebagai dasar, diperbarui di salinan kerja, lalu ditulis kembali.

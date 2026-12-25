@@ -5,7 +5,7 @@ use bm_core::asmined::kunci::{self, Periode, Saring};
 use bm_core::asmined::periode::{Atur as AturPeriode, Grup, Rentang};
 use bm_core::asmined::register::Konteks;
 use bm_core::asmined::sampel::{self, Cara, Isi};
-use bm_core::asmined::{AsMined, Bawaan, cetak, impor};
+use bm_core::asmined::{AsMined, Bawaan, blok3d, cetak, impor};
 use bm_core::ekspor::Bahan as BahanEkspor;
 use bm_core::lembar::{self, Bahan as BahanLembar, Tata};
 use bm_core::mesh::Mesh;
@@ -238,14 +238,14 @@ fn asmined_sama_html() {
 
         // ---- hitung
         let kisi = Kisi::baru(m);
-        let mesh: Vec<Mesh> = q["dtm"]
+        let mesh: Vec<std::sync::Arc<Mesh>> = q["dtm"]
             .as_array()
             .into_iter()
             .flatten()
             .map(|d| {
                 let v: Vec<f64> = d["v"].as_array().unwrap().iter().map(angka).collect();
                 let t: Vec<u32> = d["t"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap() as u32).collect();
-                Mesh { nama: d["n"].as_str().unwrap().into(), v: v.chunks(3).map(|c| [c[0], c[1], c[2]]).collect(), t: t.chunks(3).map(|c| [c[0], c[1], c[2]]).collect(), buang: 0 }
+                std::sync::Arc::new(Mesh { nama: d["n"].as_str().unwrap().into(), v: v.chunks(3).map(|c| [c[0], c[1], c[2]]).collect(), t: t.chunks(3).map(|c| [c[0], c[1], c[2]]).collect(), buang: 0 })
             })
             .collect();
         let bahan = Bahan { m, u: &u, zix: ks.zix.as_ref(), kisi, sampel: &sampel, surpac: s.surpac, mesh: &mesh };
@@ -262,6 +262,12 @@ fn asmined_sama_html() {
             }
         };
         h["run"].as_array().unwrap().iter().for_each(|k| jalan(&mut am, &mut hasil, k));
+        // benda 3D memuat tepat volume yang dihitung
+        for r in &hasil {
+            let l = blok3d::prisma(&am, kisi, std::slice::from_ref(r), s.surpac, &mesh);
+            let v: f64 = l.iter().map(|p| bm_core::poligon::luas(&p.q) * (p.atas - p.bawah)).sum();
+            assert!((v - r.jum.vol).abs() <= 1e-6 * v.max(1.0), "{ket} {:?}: volume 3D {v}, hitungan {}", r.b, r.jum.vol);
+        }
 
         // ---- perubahan sesudahnya
         ubah(&mut am, "ed2");

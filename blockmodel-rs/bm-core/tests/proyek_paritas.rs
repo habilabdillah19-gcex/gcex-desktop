@@ -198,17 +198,17 @@ fn folder_senama_tidak_mewarisi_database() {
     for x in [&a, &b] {
         std::fs::create_dir_all(x).unwrap();
     }
-    let mut t = tabel_asmined_kosong();
+    let mut t = tabel_asmined(&[]);
     t.baris = vec![t.kolom.iter().map(|k| if k == "ton" { serde_json::json!(9999) } else { serde_json::json!(k) }).collect()];
     ke_folder(&akar, &a, "Pit|Z", "Budi", "1", &[t]).unwrap();
-    ke_folder(&akar, &b, "Pit|Z", "Budi", "1", &[tabel_asmined_kosong()]).unwrap();
+    ke_folder(&akar, &b, "Pit|Z", "Budi", "1", &[tabel_asmined(&[])]).unwrap();
     let n = |f: &std::path::Path| info(&f.join(NAMA), 9).unwrap();
     assert_eq!(n(&a).riwayat.len(), 1);
     assert!(n(&b).riwayat.is_empty());
     assert_eq!(n(&b).tabel.iter().find(|t| t.0 == "asmined").unwrap().1, 0);
     // berkas yang dihapus dari folder juga mulai dari kosong
     std::fs::remove_file(a.join(NAMA)).unwrap();
-    ke_folder(&akar, &a, "Pit|Z", "Budi", "1", &[tabel_asmined_kosong()]).unwrap();
+    ke_folder(&akar, &a, "Pit|Z", "Budi", "1", &[tabel_asmined(&[])]).unwrap();
     assert!(n(&a).riwayat.is_empty());
     let _ = std::fs::remove_dir_all(&d);
 }

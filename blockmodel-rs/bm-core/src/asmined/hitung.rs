@@ -13,6 +13,7 @@ use crate::tin::js_hypot3;
 use crate::waktu;
 use indexmap::IndexMap;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 /// Kisi sub-blok terkecil (`amGrid`)
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -302,7 +303,7 @@ pub struct Bahan<'a> {
     /// `true` = blok utuh bila titik tengahnya di dalam (cara Surpac)
     pub surpac: bool,
     /// permukaan yang dimuat, untuk atap dari DTM
-    pub mesh: &'a [Mesh],
+    pub mesh: &'a [Arc<Mesh>],
 }
 
 pub const TANPA_POLIGON: &str = "Belum ada poligon as-mined aktif di flitch ini. Digit atau impor boundary dulu.";
@@ -319,7 +320,7 @@ pub fn hitung(am: &mut AsMined, h: &Bahan, b: [f64; 2], lama: Option<&Hasil>, ms
     if u.penuh && h.sampel.komposit.is_empty() {
         return Err(TANPA_SAMPEL.into());
     }
-    let mesh = h.mesh.iter().find(|x| x.nama == am.reg.rf_model && am.reg.atap == super::Atap::Dtm);
+    let mesh = h.mesh.iter().find(|x| x.nama == am.reg.rf_model && am.reg.atap == super::Atap::Dtm).map(|x| &**x);
     let im = mesh.map(IndeksMesh::baru);
     let Kisi { d: [dx, dy, dz], o, .. } = h.kisi;
     let ca = dx * dy;

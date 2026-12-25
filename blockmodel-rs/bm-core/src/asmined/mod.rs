@@ -2,6 +2,7 @@
 //! Di project letaknya sama dengan HTML: `bx.ui.am` (setelan), `bx.ui.am.reg` (register), `bx.ui.amData` (data).
 //! Hasil hitungan per flitch tidak ikut disimpan, hanya ringkasan per poligon (`st`).
 pub mod atap;
+pub mod blok3d;
 pub mod cetak;
 pub mod hitung;
 pub mod impor;
@@ -184,6 +185,10 @@ pub struct Register {
     pub warna_nomor: IndexMap<i64, String>,
     // ---- kirim ke Excel
     pub xl_perbarui: bool,
+    pub xl_berkas: String,
+    pub xl_sheet: String,
+    /// layout memuat semua flitch
+    pub ly_semua: bool,
     lain: Map<String, Value>,
 }
 fn kelas_bawaan() -> Vec<Kelas> {
@@ -196,9 +201,9 @@ fn tujuan_bawaan() -> Vec<Tujuan> {
         .map(|(p, k, l, j)| Tujuan { pola: p.into(), kode: k.into(), lokasi: l.into(), jenis: j.into() })
         .into()
 }
-const KUNCI_REG: [&str; 34] = [
+const KUNCI_REG: [&str; 37] = [
     "pit", "date", "shift", "block", "tpl", "auto", "sep", "lyPit", "lyTopo", "lyBlk", "cls", "ws", "sxsThr", "dst", "sxs", "ag", "clsSrc", "clsCek", "floor", "roof", "bndZ", "sdef", "flDn", "flUp", "flBuf", "flCode", "rfUp", "rfDn", "rfBuf",
-    "rfCode", "rfStat", "rfModel", "snc", "xlMode",
+    "rfCode", "rfStat", "rfModel", "snc", "xlMode", "xlPath", "xlSheet", "lyAll",
 ];
 impl Register {
     /// `ada_poligon` = project sudah punya poligon as-mined: yang belum pernah menyimpan pilihan lantai / atap tetap memakai rumus lama
@@ -247,6 +252,9 @@ impl Register {
             rf_model: t("rfModel", ""),
             warna_nomor: v["snc"].as_object().into_iter().flatten().filter_map(|(k, c)| Some((k.parse().ok()?, teks(Some(c))))).collect(),
             xl_perbarui: t("xlMode", "") == "update",
+            xl_berkas: t("xlPath", ""),
+            xl_sheet: t("xlSheet", ""),
+            ly_semua: v["lyAll"] == true,
             lain: v.as_object().into_iter().flatten().filter(|(k, _)| !KUNCI_REG.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect(),
         }
     }
@@ -291,6 +299,14 @@ impl Register {
         }
         if self.xl_perbarui {
             p("xlMode", json!("update"));
+        }
+        for (k, v) in [("xlPath", &self.xl_berkas), ("xlSheet", &self.xl_sheet)] {
+            if !v.is_empty() {
+                p(k, json!(v));
+            }
+        }
+        if self.ly_semua {
+            p("lyAll", json!(true));
         }
         Value::Object(o)
     }

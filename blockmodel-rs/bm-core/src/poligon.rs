@@ -40,6 +40,11 @@ pub fn batas(p: &[P2]) -> [f64; 4] {
 }
 /// `lyClip`: luas poligon di dalam persegi x0 x1 y0 y1
 pub fn potong(p: &[P2], r: [f64; 4]) -> f64 {
+    let o = potongan(p, r);
+    if o.len() > 2 { luas(&o) } else { 0.0 }
+}
+/// Bagian poligon di dalam persegi x0 x1 y0 y1
+pub fn potongan(p: &[P2], r: [f64; 4]) -> Vec<P2> {
     let mut o = p.to_vec();
     let mut n = Vec::with_capacity(p.len() + 4);
     for (a, v, s) in [(0, r[0], 1.0), (0, r[1], -1.0), (1, r[2], 1.0), (1, r[3], -1.0)] {
@@ -60,7 +65,7 @@ pub fn potong(p: &[P2], r: [f64; 4]) -> f64 {
             break;
         }
     }
-    if o.len() > 2 { luas(&o) } else { 0.0 }
+    o
 }
 /// `dbSegX`: dua ruas berpotongan di dalam
 fn silang(a: P2, b: P2, c: P2, d: P2) -> bool {

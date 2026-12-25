@@ -15,6 +15,7 @@ use crate::tonase::{fmt, rl_nama, zona_nama};
 use crate::{elemen, waktu, warna};
 use indexmap::IndexMap;
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 const BULAN: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /// `amF`
@@ -230,7 +231,7 @@ pub struct Konteks<'a> {
     pub u: &'a Atur,
     pub s: &'a Setelan,
     pub zona: &'a str,
-    pub mesh: &'a [Mesh],
+    pub mesh: &'a [Arc<Mesh>],
     pub hasil: &'a [Hasil],
     pub sampel: &'a Sampel,
     pub kisi: Kisi,
@@ -243,7 +244,7 @@ impl<'a> Konteks<'a> {
     /// setelan SG, lantai, dan atap saat ini
     pub fn kunci_kini(&self) -> String {
         let r = &self.am.reg;
-        self.am.kunci_hitung(self.s.surpac, self.u, self.m, self.mesh.iter().find(|x| r.atap == super::Atap::Dtm && x.nama == r.rf_model))
+        self.am.kunci_hitung(self.s.surpac, self.u, self.m, self.mesh.iter().find(|x| r.atap == super::Atap::Dtm && x.nama == r.rf_model).map(|x| &**x))
     }
     fn info(&self, x: &'a Poligon, kini: &str, nomor: &BTreeMap<i64, String>) -> Info<'a> {
         let (r, s) = (&self.am.reg, x.st.as_ref());
