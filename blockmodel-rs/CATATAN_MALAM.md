@@ -68,3 +68,15 @@ Permintaan: lanjutkan tahap 3 sampai selesai tanpa konfirmasi, catat selama peke
   menghapus block model tidak lagi menghapus poligon as-mined. Biaya bila salah: poligon lama perlu Anda hapus sendiri.
 - Kirim ke Excel baru dicoba pada workbook buatan. **Belum dibuktikan** di Excel sungguhan dan di workbook register Anda. Salinan
   cadangan selalu dibuat dulu di folder `_backup_gcex`.
+- Pemeriksa independen menemukan 9 masalah. Tujuh diperbaiki dan masing-masing punya uji yang gagal di kode lama: laporan bisa memuat
+  dan mengunci tonase lama selagi hitungan berjalan; menghapus block model yang belum termuat ikut menghapus poligon as-mined; bentuk
+  poligon masih bisa berubah bila terkunci selagi diedit (HTML juga begitu, saya perbaiki); tampalan yang gagal dikurangkan tidak
+  ditandai; mengedit poligon masuk ke poligon terkunci menghapusnya; panel register macet pada ribuan poligon; satu titik nyasar
+  menggantung hitungan (HTML juga begitu).
+- **Dua sisanya sama dengan HTML dan perlu keputusan Anda:**
+  3. Kode poligon terkunci masih berubah bila templat kode, kelas, atau aturan tujuan diganti. Akibatnya kirim Excel berikutnya
+     menambah baris kedua untuk poligon yang sama. Saran: kode, ore, dan tujuan dibekukan saat dikunci.
+  4. Baris yang dilewati saat kirim Excel (kode sudah ada, pilihan "Lewati") tetap ikut dikunci, walau angka di Excel bisa angka lama.
+     Saran: hanya baris yang benar-benar ditulis yang dikunci.
+- Uji regresi tahap 6 sempat 4 GAGAL. Tiga karena kunci jawaban memuat tanggal hari ini, jadi berganti tiap hari (jamnya sekarang
+  dibekukan); satu karena Chromium berhenti mendadak saat merekam, dan rekaman ulangnya identik.

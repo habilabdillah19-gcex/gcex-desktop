@@ -144,7 +144,7 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | `tonase.rs` | dig block besar di dalam dig block lain tidak dianggap lubang | awalnya **lolos**; uji lubang besar ditambah |
 | `lembar.rs` | warna teks, jarak gabung halaman, titik label, lebar huruf | keempatnya tertangkap |
 | `lembar.rs` | urutan kelompok bernama angka | awalnya **lolos**; `urutan_kunci_seperti_javascript` ditambah |
-| `asmined/`: `hitung`, `atap`, `sampel`, `kunci`, `periode`, dan `xlsx` | 13 kerusakan (radius, sampel minimum, komposit, top-cut, arah poligon, capaian target, baris judul, rumus Excel, dll.) | semuanya tertangkap |
+| `asmined/`: `hitung`, `atap`, `sampel`, `kunci`, `periode`, dan `xlsx` | 18 kerusakan (radius, sampel minimum, komposit, top-cut, arah poligon, capaian target, baris judul, rumus Excel, dll.) | 14 tertangkap (2 di antaranya sesudah ditambah uji), 1 tidak terkompilasi, 3 setara (tidak mengubah hasil) |
 | `asmined/hitung.rs`, `atap.rs` | atap di bawah lantai; jarak bawaan titik lantai | awalnya **lolos**; dua uji UI ditambah |
 | `asmined/hitung.rs`, `blok3d.rs`, `register.rs` | tiga penjaga ganda dimatikan | lolos karena penjaga lain memberi hasil yang sama |
 

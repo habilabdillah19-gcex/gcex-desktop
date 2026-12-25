@@ -2659,3 +2659,142 @@ fn atap_di_bawah_lantai_dilaporkan() {
     a.pilih = "reg.1".into();
     assert!(teks_layar(&m, &mut a).contains("Volume hasil hitung nol"));
 }
+
+// ---------- temuan pemeriksa tahap 6 ----------
+/// Poligon `id` diperlebar 10 m ke timur (400 → 600 m²) selagi modus edit terbuka
+fn perlebar(m: &Meja, a: &mut App, id: &str) {
+    a.edit_poligon(id);
+    m.selesai(a);
+    for n in [0.0, 20.0] {
+        let (p, q) = (di(a, 30.0, n), di(a, 40.0, n));
+        assert!(a.edit_tekan(p));
+        a.edit_geser(q);
+        a.edit_lepas();
+    }
+}
+#[test]
+fn laporan_ditolak_selagi_tonase_dihitung() {
+    let (m, mut a) = meja_tambang("amp1");
+    let id = digit_am(&m, &mut a, &K1);
+    perlebar(&m, &mut a, &id);
+    a.edit_selesai();
+    lukis(&mut a, &m.ctx, 1280.0, 800.0);
+    assert!(a.salin_register().is_none(), "angka lama tidak boleh dilaporkan");
+    a.register_csv();
+    m.selesai(&mut a);
+    let r = a.tb.rinci(&id).unwrap();
+    assert_eq!((r.ton, r.terkunci), (7500.0, false));
+    assert!(a.salin_register().is_some());
+}
+#[test]
+fn angka_yang_berubah_sesudah_dilaporkan_tidak_dikunci() {
+    let (m, mut a) = meja_tambang("amp1b");
+    let id = digit_am(&m, &mut a, &K1);
+    let hari = a.tb.am.data.poligon[0].hari_shift();
+    let s = a.tb.saring.clone();
+    a.kunci_sesudah(&[(hari.clone(), id.clone(), 4999.0)], &s, "dikirim ke workbook");
+    assert!(a.tb.am.data.kunci.is_empty());
+    a.kunci_sesudah(&[(hari, id, 5000.0)], &s, "dikirim ke workbook");
+    assert_eq!(a.tb.am.data.kunci.len(), 1);
+}
+#[test]
+fn hapus_model_yang_belum_termuat_menyimpan_data_asmined() {
+    let (m, mut a) = meja_tambang("amp2");
+    digit_am(&m, &mut a, &K1);
+    a.catat_tampilan();
+    let p = a.proyek.as_mut().unwrap();
+    std::sync::Arc::make_mut(&mut p.work).as_object_mut().unwrap().shift_remove("bx");
+    let f = m.d.join("x.prj");
+    a.simpan_prj(f.clone(), None);
+    m.selesai(&mut a);
+    for e in fs::read_dir(&m.d).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "csv")) {
+        fs::remove_file(e.path()).unwrap();
+    }
+    let mut b = m.app("Sari");
+    b.buka_berkas(f);
+    m.selesai(&mut b);
+    assert!(b.v.blok.is_none());
+    b.hapus_blok();
+    let w = &b.proyek.as_ref().unwrap().work;
+    assert_eq!(w["bxui"]["amData"]["bnd"].as_array().map(Vec::len), Some(1));
+}
+#[test]
+fn poligon_yang_terkunci_selagi_diedit_tidak_berubah() {
+    let (m, mut a) = meja_tambang("amp3");
+    let id = digit_am(&m, &mut a, &K1);
+    perlebar(&m, &mut a, &id);
+    a.salin_register();
+    m.selesai(&mut a);
+    assert!(a.tb.rinci(&id).unwrap().terkunci);
+    a.edit_selesai();
+    m.selesai(&mut a);
+    let r = a.tb.rinci(&id).unwrap();
+    assert_eq!((r.ton, r.luas), (5000.0, 400.0));
+}
+#[test]
+fn tampalan_yang_tidak_bisa_dikurangkan_ditandai() {
+    let (m, mut a) = meja_tambang("amp4");
+    a.dig.s.snap = false;
+    digit_am(&m, &mut a, &[[20.0, 5.0], [30.0, 5.0], [30.0, 15.0], [20.0, 15.0]]);
+    a.salin_register();
+    m.selesai(&mut a);
+    let b = digit_am(&m, &mut a, &[[10.0, 0.0], [50.0, 0.0], [50.0, 20.0], [10.0, 20.0]]);
+    jawab(&mut a, 0);
+    m.selesai(&mut a);
+    let i = a.tb.cari(&b).unwrap();
+    assert!(a.tb.am.data.poligon[i].tampal.contains("m² dengan poligon terkunci"), "{:?}", a.tb.am.data.poligon[i].tampal);
+}
+#[test]
+fn edit_ke_dalam_poligon_terkunci_mengembalikan_bentuk_lama() {
+    let (m, mut a) = meja_tambang("amp5");
+    digit_am(&m, &mut a, &K1);
+    a.salin_register();
+    m.selesai(&mut a);
+    let b = digit_am(&m, &mut a, &K2);
+    let ton = ton_am(&a, &b);
+    a.edit_poligon(&b);
+    m.selesai(&mut a);
+    for (x, n, y) in [(40.0, 0.0, 12.0), (40.0, 20.0, 12.0), (50.0, 0.0, 28.0), (50.0, 20.0, 28.0)] {
+        let (p, q) = (di(&a, x, n), di(&a, y, n));
+        assert!(a.edit_tekan(p));
+        a.edit_geser(q);
+        a.edit_lepas();
+    }
+    a.edit_selesai();
+    jawab(&mut a, 0);
+    m.selesai(&mut a);
+    assert_eq!(ton_am(&a, &b), ton, "{}", a.tb.pesan_poligon);
+}
+#[test]
+fn panel_register_tetap_lancar_dengan_ribuan_poligon() {
+    let (m, mut a) = meja_tambang("amp6");
+    digit_am(&m, &mut a, &K1);
+    let x = a.tb.am.data.poligon[0].clone();
+    a.tb.am.data.poligon.extend((0..3000).map(|k| {
+        let z = (k % 30) as f64 * 5.0;
+        let mut y = x.clone();
+        (y.id, y.blok, y.b, y.tanggal) = (format!("p{k}"), k.to_string(), [110.0 + z, 105.0 + z], format!("2025-11-{:02}", k % 28 + 1));
+        y
+    }));
+    a.tb.am.reg.otomatis = false;
+    a.tambang_berubah();
+    a.pilih = "reg.db".into();
+    m.selesai(&mut a);
+    let t = Instant::now();
+    for _ in 0..3 {
+        lukis(&mut a, &m.ctx, 1280.0, 800.0);
+    }
+    // build debug: batasnya longgar, dulu 20× di atasnya
+    assert!(t.elapsed().as_secs_f64() < 1.5, "{:?} untuk 3 frame", t.elapsed());
+}
+#[test]
+fn titik_nyasar_tidak_menggantung_hitungan() {
+    let (m, mut a) = meja_tambang("amp7");
+    let id = digit_am(&m, &mut a, &K1);
+    a.tb.am.data.poligon[0].titik.push([0.0, 0.0]);
+    a.tambang_berubah();
+    a.hitung_flitch(B0);
+    m.selesai(&mut a);
+    assert!(a.tb.hitung_jalan().is_none() && a.tb.pesan_awas && a.tb.pesan.contains("titik"), "{}", a.tb.pesan);
+    assert!(!id.is_empty());
+}

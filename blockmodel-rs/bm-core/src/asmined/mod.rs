@@ -333,8 +333,27 @@ impl Register {
 }
 /// `amPat`: `*` = apa saja
 fn cocok(pola: &str, s: &str) -> bool {
-    let re = regex::escape(&pola.to_uppercase()).replace("\\*", ".*");
-    regex::Regex::new(&format!("^{re}$")).is_ok_and(|r| r.is_match(&s.to_uppercase()))
+    let (pola, s) = (pola.to_uppercase(), s.to_uppercase());
+    let mut l: Vec<&str> = pola.split('*').collect();
+    let akhir = l.pop().unwrap();
+    if l.is_empty() {
+        return s == akhir;
+    }
+    let mut sisa = s.as_str();
+    for (i, p) in l.into_iter().enumerate() {
+        match sisa.find(p) {
+            Some(k) if i > 0 || k == 0 => sisa = &sisa[k + p.len()..],
+            _ => return false,
+        }
+    }
+    sisa.ends_with(akhir)
+}
+
+#[test]
+fn pola_tujuan() {
+    for (p, s, ya) in [("HG*", "HGSF", true), ("HG*", "LHGSF", false), ("*OX", "LGOX", true), ("*OX", "OXSF", false), ("lgsf", "LGSF", true), ("LGSF", "LGSFX", false), ("H*S*F", "HGSOF", true), ("*", "", true), ("AB*BA", "ABA", false), ("", "", true)] {
+        assert_eq!(cocok(p, s), ya, "{p} {s}");
+    }
 }
 
 // ---------------------------------------------------------------- poligon

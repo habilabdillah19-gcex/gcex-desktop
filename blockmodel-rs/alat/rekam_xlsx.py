@@ -1,6 +1,7 @@
 """Kunci jawaban kirim register ke workbook: `backend/gcex_backend/xlsx_patch.py` dijalankan pada workbook buatan (openpyxl).
 Keluaran: data/asmined/xlsx_k.json.gz = [{n, file (b64), arg, galat | rencana, bagian {nama: xml hasil}}]"""
-import base64, io, pathlib, sys, tempfile, zipfile
+import base64, datetime, io, pathlib, sys, tempfile, types, zipfile
+import openpyxl.packaging.core, openpyxl.writer.excel
 from openpyxl import Workbook, load_workbook
 from openpyxl.chart import BarChart
 from openpyxl.styles import Font
@@ -9,6 +10,12 @@ from bm_html import tulis
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "backend"))
 from gcex_backend import xlsx_patch  # noqa: E402
+
+# jam dibekukan: tanggal di properti dokumen dan di ZIP tidak boleh membuat kunci berganti tiap hari
+JAM = datetime.datetime(2026, 12, 24, 3, 4, 5, tzinfo=datetime.timezone.utc)
+_beku = types.SimpleNamespace(datetime=type("Beku", (datetime.datetime,), {"now": staticmethod(lambda tz=None: JAM)}), timezone=datetime.timezone)
+openpyxl.packaging.core.datetime = openpyxl.writer.excel.datetime = _beku
+zipfile.time = types.SimpleNamespace(time=JAM.timestamp, localtime=lambda *a: JAM.timetuple())
 
 K = "Kode Poligon GC"
 H = [K, "Volume As-mined (BCM)", "GC Au (g/t)", "Pit", "Shift", "Kolom Lain"]

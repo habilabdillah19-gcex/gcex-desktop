@@ -317,6 +317,14 @@ pub fn hitung(am: &mut AsMined, h: &Bahan, b: [f64; 2], lama: Option<&Hasil>, ms
     if pol.is_empty() {
         return Err(TANPA_POLIGON.into());
     }
+    // satu titik nyasar membuat kisinya milyaran sel
+    const BATAS_KOLOM: f64 = 5e6;
+    if let Some(x) = pol.iter().find(|x| {
+        let g = x.batas();
+        (g[1] - g[0]) / h.kisi.d[0] * ((g[3] - g[2]) / h.kisi.d[1]) > BATAS_KOLOM
+    }) {
+        return Err(format!("Poligon {} terlalu luas untuk ukuran sel block model ini; kemungkinan ada titik yang letaknya salah. Periksa lewat Edit bentuk.", if x.nama.is_empty() { &x.id } else { &x.nama }));
+    }
     if u.penuh && h.sampel.komposit.is_empty() {
         return Err(TANPA_SAMPEL.into());
     }

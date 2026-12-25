@@ -57,6 +57,8 @@ def buka(asal=None):
             br = pw.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
             try:
                 pg = br.new_page(timezone_id='UTC')
+                # jam dibekukan: HTML menulis tanggal hari ini ke setelan, kunci jawaban tidak boleh ikut berganti hari
+                pg.clock.set_fixed_time('2026-12-24T03:04:05Z')
                 pg.goto('http://127.0.0.1:%d/index.html' % srv.server_address[1])
                 v = pg.evaluate('window.GCEX_VER')
                 if v != ACUAN:

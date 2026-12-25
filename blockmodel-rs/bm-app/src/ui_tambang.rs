@@ -1173,7 +1173,7 @@ impl App {
     // ---------- register untuk database ----------
     fn ui_database(&mut self, ui: &mut egui::Ui) {
         self.ui_laporan_harian(ui);
-        let n = self.dengan_am(|h| h.register(&self.tb.saring).len()).unwrap_or(0);
+        let n = self.tabel_harian().map_or(0, |h| h.1);
         ui.label(tema::judul_seksi("Salin / simpan register"));
         self.atur_tambang(ui, |_, ui, r, _| {
             ui.label("Format angka");
@@ -1189,6 +1189,15 @@ impl App {
         });
         catatan(ui, format!("{n} poligon siap. Salin ke Excel memuat kolom isian A–H saja, supaya kolom rumus tidak tertimpa. Register CSV memuat semua kolom."));
         self.ui_excel(ui, n);
+    }
+    /// Tabel laporan harian dan banyak poligon yang siap dilaporkan; disusun ulang hanya bila isinya berubah
+    fn tabel_harian(&mut self) -> Option<(std::sync::Arc<Tabel>, usize)> {
+        let k = format!("{}|{:?}", self.tb.kunci_rinci, self.tb.saring);
+        if self.tb.harian.as_ref().is_none_or(|h| h.0 != k) {
+            let s = &self.tb.saring;
+            self.tb.harian = self.dengan_am(|h| (Tabel::dari(h, s).into(), h.register(s).len())).map(|(t, n)| (k, t, n));
+        }
+        self.tb.harian.as_ref().map(|h| (h.1.clone(), h.2))
     }
     fn ui_laporan_harian(&mut self, ui: &mut egui::Ui) {
         ui.label(tema::judul_seksi("Laporan as-mined"));
@@ -1231,7 +1240,7 @@ impl App {
             catatan(ui, "Semua tanggal: salin dan kirim memakai seluruh register dan tidak mengunci. Pilih tanggal untuk laporan harian yang mengunci poligonnya.");
             return;
         }
-        let Some(t) = self.dengan_am(|h| Tabel::dari(h, &s)) else { return };
+        let Some((t, _)) = self.tabel_harian() else { return };
         let mut buka = None;
         if self.harian_saja() {
             for k in &t.shift {

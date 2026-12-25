@@ -22,7 +22,7 @@ use bm_core::tonase::{Gabung, fmt, rl_nama};
 use bm_core::{js, lembar, waktu, xlsx};
 use eframe::egui::{Color32, Pos2};
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -168,7 +168,7 @@ pub struct Tambang {
     pub hasil: Vec<Hasil>,
     pub versi: u64,
     versi_hasil: u64,
-    kunci_rinci: String,
+    pub kunci_rinci: String,
     pub rinci: Vec<Rinci>,
     pub rekap: Vec<Rekap>,
     pub contoh: String,
@@ -191,6 +191,8 @@ pub struct Tambang {
     pub jendela_periode: bool,
     pub periode: periode::Atur,
     pub laporan: Option<(String, periode::Laporan)>,
+    /// isi panel register: kunci, tabel laporan harian, dan banyak poligon yang siap dilaporkan
+    pub harian: Option<(String, Arc<crate::ui_tambang::Tabel>, usize)>,
     pub xl: Excel,
     /// panel terakhir tiap mode kerja: dig block, as-mined
     pub ingat: [String; 2],
@@ -231,6 +233,7 @@ impl Default for Tambang {
             jendela_periode: false,
             periode: Default::default(),
             laporan: None,
+            harian: None,
             xl: Excel::default(),
             ingat: Default::default(),
             ingat_tampil: true,
@@ -325,7 +328,12 @@ impl App {
         let ada = !(d.poligon.is_empty() && d.lantai.is_empty() && d.atap.is_empty() && self.tb.sampel.lubang.is_empty());
         let mut u = self.v.atur.clone();
         self.tb.am.catat(&mut u);
-        (ada && self.tb.kunci.is_some()).then(|| json!({"am": u.lain()["am"], "amData": u.lain()["amData"]}))
+        if self.tb.kunci.is_none() {
+            // block model belum / tidak termuat: datanya masih di isi project
+            let w = &self.proyek.as_ref()?.work["bxui"];
+            return w["amData"].is_object().then(|| json!({"am": w["am"], "amData": w["amData"]}));
+        }
+        ada.then(|| json!({"am": u.lain()["am"], "amData": u.lain()["amData"]}))
     }
     pub fn tambang_berubah(&mut self) {
         self.tb.versi = versi();
@@ -510,10 +518,11 @@ impl App {
         self.tb.tampil = true;
         self.tambang_berubah();
         l.into_iter().for_each(|b| self.hitung_otomatis(b));
-        self.periksa_tampal(id);
+        self.periksa_tampal(id, None);
     }
-    /// `AMK.cekTampal`: satu per satu, poligon yang menimpa poligon terkunci ditanyakan
-    fn periksa_tampal(&mut self, mut id: Vec<String>) {
+    /// `AMK.cekTampal`: satu per satu, poligon yang menimpa poligon terkunci ditanyakan. `lama` = poligon sebelum
+    /// bentuknya diedit; `None` = poligon baru.
+    fn periksa_tampal(&mut self, mut id: Vec<String>, lama: Option<Poligon>) {
         while !id.is_empty() {
             let x = id.remove(0);
             let Some(i) = self.tb.cari(&x) else { continue };
@@ -521,36 +530,46 @@ impl App {
             if l.is_empty() {
                 continue;
             }
-            let a: f64 = l.iter().map(|q| q.1).sum();
+            let luas: f64 = l.iter().map(|q| q.1).sum();
             let nama: Vec<String> = l.iter().map(|q| self.tb.rinci(&self.tb.am.data.poligon[q.0].id).map_or_else(|| self.tb.am.data.poligon[q.0].nama.clone(), |r| r.kode.clone())).collect();
             let oleh: Vec<String> = l.iter().map(|q| self.tb.am.data.poligon[q.0].id.clone()).collect();
             let (x1, id1, id2) = (x.clone(), id.clone(), id);
             self.dialog = Some(Dialog::Pilih(
-                "Poligon baru bertampalan dengan poligon terkunci".into(),
-                format!("Poligon ini menimpa {} m² milik poligon yang sudah dilaporkan: {}. Bila dibiarkan, tonase di area itu terhitung dua kali.", js::to_fixed(a, 1), nama.join(", ")),
+                if lama.is_some() { "Poligon ini bertampalan dengan poligon terkunci" } else { "Poligon baru bertampalan dengan poligon terkunci" }.into(),
+                format!("Poligon ini menimpa {} m² milik poligon yang sudah dilaporkan: {}. Bila dibiarkan, tonase di area itu terhitung dua kali.", js::to_fixed(luas, 1), nama.join(", ")),
                 vec![
                     ("Kurangi area tampalan".into(), Box::new(move |a: &mut App| {
-                        a.kurangi_tampal(&x1, &oleh);
-                        a.periksa_tampal(id1);
+                        a.kurangi_tampal(&x1, &oleh, luas, lama);
+                        a.periksa_tampal(id1, None);
                     })),
                     ("Biarkan".into(), Box::new(move |b: &mut App| {
-                        if let Some(i) = b.tb.cari(&x) {
-                            b.tb.am.data.poligon[i].tampal = format!("{} m² dengan poligon terkunci", js::to_fixed(a, 1));
-                            b.tambang_berubah();
-                        }
-                        b.periksa_tampal(id2);
+                        b.tandai_tampal(&x, luas);
+                        b.periksa_tampal(id2, None);
                     })),
                 ],
             ));
             return;
         }
     }
-    fn kurangi_tampal(&mut self, id: &str, oleh: &[String]) {
+    fn tandai_tampal(&mut self, id: &str, luas: f64) {
+        if let Some(i) = self.tb.cari(id) {
+            self.tb.am.data.poligon[i].tampal = format!("{} m² dengan poligon terkunci", js::to_fixed(luas, 1));
+            self.tambang_berubah();
+        }
+    }
+    fn kurangi_tampal(&mut self, id: &str, oleh: &[String], luas: f64, lama: Option<Poligon>) {
         let Some(i) = self.tb.cari(id) else { return };
         let b = self.tb.am.data.poligon[i].b;
         let oleh: Vec<usize> = oleh.iter().filter_map(|q| self.tb.cari(q)).collect();
         let (t, awas) = match self.tb.am.kurangi(i, &oleh, &mut id_baru) {
-            None => ("Tampalan tidak bisa dikurangkan otomatis (bentuknya akan berlubang atau rumit). Poligon dibiarkan; perbaiki dengan edit titik.".to_string(), true),
+            None => {
+                self.tandai_tampal(id, luas);
+                ("Tampalan tidak bisa dikurangkan otomatis (bentuknya akan berlubang atau rumit). Poligon dibiarkan; perbaiki dengan edit titik.".to_string(), true)
+            }
+            Some(0) if lama.is_some() => {
+                self.tb.am.data.poligon.insert(i, lama.unwrap());
+                ("Bentuk baru seluruhnya berada di dalam poligon terkunci, jadi dikembalikan ke bentuk semula.".into(), true)
+            }
             Some(0) => ("Poligon baru seluruhnya berada di dalam poligon terkunci, jadi tidak ditambahkan.".into(), true),
             Some(n) => (format!("Area tampalan dikurangkan{}.", if n > 1 { format!(", poligon terbagi menjadi {n} bagian") } else { String::new() }), false),
         };
@@ -710,16 +729,18 @@ impl App {
     /// Bentuk selesai disunting
     pub fn simpan_bentuk(&mut self, id: &str, g: &Garis) {
         let (Some(i), off) = (self.tb.cari(id), self.v.area.off) else { return };
-        if g.titik.len() < 3 {
+        // kuncinya bisa datang selagi bentuknya disunting
+        if g.titik.len() < 3 || self.tolak_terkunci(id) {
             return;
         }
+        let lama = self.tb.am.data.poligon[i].clone();
         let x = &mut self.tb.am.data.poligon[i];
         x.titik = g.titik.iter().map(|q| [js::r_fixed(q[0] + off[0], 3), js::r_fixed(q[1] + off[1], 3)]).collect();
         let b = x.b;
         (self.tb.pesan_poligon, self.tb.pesan_awas) = (format!("Bentuk poligon diperbarui{}.", if self.tb.am.reg.otomatis { "; tonase dan kadarnya dihitung ulang" } else { ". Tekan Hitung untuk memperbarui tonasenya" }), false);
         self.tambang_berubah();
         self.hitung_otomatis(b);
-        self.periksa_tampal(vec![id.into()]);
+        self.periksa_tampal(vec![id.into()], Some(lama));
     }
     /// `amBndFromDig`: string tertutup flitch aktif disalin menjadi poligon as-mined
     pub fn ambil_dari_digitasi(&mut self) {
@@ -1140,15 +1161,32 @@ impl App {
     fn dilaporkan(&self) -> Vec<(String, String, f64)> {
         self.dengan_am(|h| h.register(&self.tb.saring).iter().map(|i| (i.x.hari_shift(), i.x.id.clone(), i.ton)).collect()).unwrap_or_default()
     }
-    fn kunci_sesudah(&mut self, l: &[(String, String, f64)], s: &Saring, lewat: &str) {
-        let n = self.tb.am.kunci_laporan(s, l, lewat, waktu::sekarang());
+    pub(crate) fn kunci_sesudah(&mut self, l: &[(String, String, f64)], s: &Saring, lewat: &str) {
+        // angka yang dikunci harus angka yang dilaporkan: berkasnya ditulis di latar, tonasenya bisa berganti di tengahnya
+        let kini: HashMap<String, f64> = self.dilaporkan().into_iter().map(|q| (q.1, q.2)).collect();
+        let (tetap, beda): (Vec<_>, Vec<_>) = l.iter().cloned().partition(|q| kini.get(&q.1) == Some(&q.2));
+        if !beda.is_empty() {
+            self.kabar(format!("{} poligon berubah tonasenya selagi laporan ditulis, jadi tidak dikunci. Kirim ulang laporannya.", beda.len()), true);
+        }
+        let n = self.tb.am.kunci_laporan(s, &tetap, lewat, waktu::sekarang());
         if n > 0 {
             self.tambang_berubah();
             self.kabar(format!("{n} poligon terkunci: laporannya sudah {lewat}, jadi tidak dihitung ulang dan tidak bisa diedit sampai kuncinya dibuka."), false);
         }
     }
+    /// `true` = tonase masih dihitung, jadi laporan belum boleh keluar
+    fn tolak_selagi_hitung(&mut self) -> bool {
+        let ya = self.tb.jalan.is_some() || !self.tb.antre.is_empty();
+        if ya {
+            self.kabar("Tonase poligon masih dihitung. Tunggu selesai, lalu ulangi laporannya.", true);
+        }
+        ya
+    }
     /// Teks untuk ditempel ke Excel; `None` = tidak ada baris
     pub fn salin_register(&mut self) -> Option<String> {
+        if self.tolak_selagi_hitung() {
+            return None;
+        }
         let s = self.tb.saring.clone();
         let t = self.dengan_am(|h| {
             let l = h.register(&s);
@@ -1164,6 +1202,9 @@ impl App {
         Some(t)
     }
     pub fn register_csv(&mut self) {
+        if self.tolak_selagi_hitung() {
+            return;
+        }
         let s = self.tb.saring.clone();
         let h = self.dengan_am(|h| {
             let l = h.register(&s);
@@ -1224,6 +1265,9 @@ impl App {
     }
     /// `tulis` = false: hanya memeriksa, berkas tidak diubah
     pub fn kirim_excel(&mut self, tulis: bool) {
+        if tulis && self.tolak_selagi_hitung() {
+            return;
+        }
         let s = self.tb.saring.clone();
         let Some((kepala, baris)) = self.dengan_am(|h| (h.judul(), h.baris(&h.register(&s)))) else { return };
         let r = &self.tb.am.reg;
