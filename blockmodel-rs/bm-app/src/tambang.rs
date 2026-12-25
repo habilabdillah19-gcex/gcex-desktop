@@ -320,20 +320,33 @@ impl App {
         if self.tb.kunci.is_some() {
             self.tb.am.catat(&mut u);
         }
+        self.catat_vein(&mut u);
         u.ke_json()
     }
     /// Block model dihapus: poligon, titik, dan data sampel tetap tersimpan di project
     pub fn sisa_tambang(&self) -> Option<Value> {
         let d = &self.tb.am.data;
         let ada = !(d.poligon.is_empty() && d.lantai.is_empty() && d.atap.is_empty() && self.tb.sampel.lubang.is_empty());
-        let mut u = self.v.atur.clone();
-        self.tb.am.catat(&mut u);
+        let mut o = serde_json::Map::new();
+        let mut ambil = |v: &Value, l: &[&str]| l.iter().filter(|k| !v[**k].is_null()).for_each(|k| drop(o.insert((*k).into(), v[*k].clone())));
         if self.tb.kunci.is_none() {
             // block model belum / tidak termuat: datanya masih di isi project
             let w = &self.proyek.as_ref()?.work["bxui"];
-            return w["amData"].is_object().then(|| json!({"am": w["am"], "amData": w["amData"]}));
+            if w["amData"].is_object() {
+                ambil(w, &["am", "amData"]);
+            }
+            ambil(w, &["sv"]);
+        } else {
+            let mut u = self.v.atur.clone();
+            self.tb.am.catat(&mut u);
+            self.catat_vein(&mut u);
+            let l = Value::Object(u.lain().clone());
+            if ada {
+                ambil(&l, &["am", "amData"]);
+            }
+            ambil(&l, &["sv"]);
         }
-        ada.then(|| json!({"am": u.lain()["am"], "amData": u.lain()["amData"]}))
+        (!o.is_empty()).then_some(Value::Object(o))
     }
     pub fn tambang_berubah(&mut self) {
         self.tb.versi = versi();

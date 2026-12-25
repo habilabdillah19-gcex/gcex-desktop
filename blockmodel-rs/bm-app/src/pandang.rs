@@ -127,9 +127,10 @@ impl App {
         self.perbarui_potongan();
         self.perbarui_dig();
         self.perbarui_tambang();
+        self.perbarui_vein();
         self.perbarui_lembar();
         self.perbarui_garis_dig();
-        if self.menghitung() || self.sp.menghitung() || self.dig.menghitung() || self.tb.menghitung() {
+        if self.menghitung() || self.sp.menghitung() || self.dig.menghitung() || self.tb.menghitung() || self.sv.menghitung() {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
         }
         egui::CentralPanel::default().frame(egui::Frame::new().fill(tema::latar_3d())).show(ui, |ui| {
@@ -591,7 +592,7 @@ impl App {
                 op: if komposit.is_some() { self.v.atur.op.max(0.35) } else { self.v.atur.op } as f32,
                 kotak,
                 versi,
-                ruas: ruas.chain(self.sp.potongan.gpu(asal)).chain(self.ruas_tambang(asal)).chain(self.ruas_dig(asal)).collect(),
+                ruas: ruas.chain(self.sp.potongan.gpu(asal)).chain(self.ruas_tambang(asal)).chain(self.ruas_vein(asal)).chain(self.ruas_dig(asal)).collect(),
                 lapis: self.muka_tampil().into_iter().map(|m| Lapis { versi: m.versi, mvp: geser(if self.v.dua_d { [m.isi.asal[0], m.isi.asal[1], self.v.say.pos] } else { m.isi.asal }), isi: m.isi, op: m.op, latar: self.v.dua_d }).collect(),
                 segitiga: isi.into_iter().flat_map(|(g, w)| g.map(|q| t(q, w))).collect(),
             },
@@ -753,6 +754,10 @@ impl App {
             p.galley(q.min + vec2(6.0, 4.0), g, tema::tx());
         };
         if let Some((k, t)) = kursor.and_then(|k| Some((k, self.cari_titik(k)?))) {
+            kotak(k, t);
+            return;
+        }
+        if let Some((k, t)) = kursor.and_then(|k| Some((k, self.keterangan_vein(k)?))) {
             kotak(k, t);
             return;
         }

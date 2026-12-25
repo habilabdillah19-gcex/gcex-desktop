@@ -152,6 +152,8 @@ pub struct Digit {
     pub db: bool,
     /// dimulai sebagai poligon as-mined
     pub am: bool,
+    /// dimulai sebagai poligon Solid Vein periode ini
+    pub vein: Option<String>,
     pub titik: Vec<P3>,
     /// titik di sumbu Penampang 2D
     pub t2: Vec<[f64; 2]>,
@@ -168,10 +170,18 @@ pub struct Edit {
     pub id: String,
     /// poligon as-mined yang disunting; garisnya ada di `Dig::sementara`
     pub am: Option<String>,
+    /// poligon Solid Vein yang disunting; garisnya juga di `Dig::sementara`
+    pub vein: Option<String>,
     /// titik yang sedang ditarik
     pub k: Option<usize>,
     pub riwayat: Vec<Vec<P3>>,
     pub tempel: Option<[f64; 2]>,
+}
+impl Edit {
+    /// Garisnya bukan string dig block
+    fn luar(&self) -> bool {
+        self.am.is_some() || self.vein.is_some()
+    }
 }
 
 pub struct Dig {
@@ -696,7 +706,7 @@ impl App {
         self.dig.popup = None;
         self.dig.pesan.clear();
         let geom = self.v.say.geom(&self.v.area);
-        self.dig.digit = Some(Digit { db, am: false, titik: vec![], t2: vec![], bidang: self.bidang(), label: self.v.say.label(&self.v.area), pos: self.v.say.pos, geom, jalan: None });
+        self.dig.digit = Some(Digit { db, am: false, vein: None, titik: vec![], t2: vec![], bidang: self.bidang(), label: self.v.say.label(&self.v.area), pos: self.v.say.pos, geom, jalan: None });
     }
     /// Titik terdekat untuk ditempeli: sudut blok, lalu titik string yang ada.
     fn tempel(&mut self, p: Pos2, blok: f64) -> Option<[f64; 2]> {
@@ -706,6 +716,13 @@ impl App {
         let am = self.dig.digit.as_ref().is_some_and(|d| d.am) || self.dig.edit.as_ref().is_some_and(|e| e.am.is_some());
         if let Some(t) = Some(p).filter(|_| am && g.datar).and_then(|p| self.tempel_pickup(p)) {
             return Some(t);
+        }
+        let (vd, ve) = (self.dig.digit.as_ref().is_some_and(|d| d.vein.is_some()), self.dig.edit.as_ref().is_some_and(|e| e.vein.is_some()));
+        if vd || ve {
+            let t = Some(p).filter(|_| g.datar).and_then(|p| self.tempel_atap_vein(p));
+            if t.is_some() || ve {
+                return t;
+            }
         }
         if g.datar && self.dig.s.snap {
             let s0 = self.v.model().map_or(1.0, |m| m.s0);
@@ -772,9 +789,10 @@ impl App {
     pub fn digit_selesai(&mut self, tutup: bool) {
         let Some(d) = &self.dig.digit else { return };
         // poligon as-mined selalu tertutup
-        let tutup = tutup || (d.am && d.titik.len() >= 3);
-        if d.am && !tutup {
-            self.kabar("Poligon as-mined butuh minimal 3 titik.", true);
+        let poligon = d.am || d.vein.is_some();
+        let tutup = tutup || (poligon && d.titik.len() >= 3);
+        if poligon && !tutup {
+            self.kabar(if d.am { "Poligon as-mined butuh minimal 3 titik." } else { "Poligon vein butuh minimal 3 titik." }, true);
             return;
         }
         if d.titik.len() < if tutup { 3 } else { 2 } {
@@ -784,6 +802,9 @@ impl App {
         let d = self.dig.digit.take().unwrap();
         if d.am {
             return self.simpan_digit(d);
+        }
+        if d.vein.is_some() {
+            return self.simpan_digit_vein(d);
         }
         let ket = if d.db { self.dig.s.bahan.clone() } else { self.dig.ket.trim().to_string() };
         let warna = PALET[self.dig.l.len() % PALET.len()].to_string();
@@ -955,14 +976,14 @@ impl App {
     }
     pub fn garis_edit(&self) -> Option<&Garis> {
         let e = self.dig.edit.as_ref()?;
-        if e.am.is_some() { self.dig.sementara.as_ref() } else { self.dig.cari(&e.id).map(|i| &self.dig.l[i]) }
+        if e.luar() { self.dig.sementara.as_ref() } else { self.dig.cari(&e.id).map(|i| &self.dig.l[i]) }
     }
     fn garis_edit_mut(&mut self) -> Option<&mut Garis> {
         let e = self.dig.edit.as_ref()?;
-        if e.am.is_some() { self.dig.sementara.as_mut() } else { self.dig.cari(&e.id).map(|i| &mut self.dig.l[i]) }
+        if e.luar() { self.dig.sementara.as_mut() } else { self.dig.cari(&e.id).map(|i| &mut self.dig.l[i]) }
     }
     fn edit_berubah(&mut self) {
-        if self.dig.edit.as_ref().is_some_and(|e| e.am.is_none()) {
+        if self.dig.edit.as_ref().is_some_and(|e| !e.luar()) {
             self.string_berubah();
         }
     }
@@ -1046,6 +1067,12 @@ impl App {
         self.edit_lepas();
         let Some(e) = self.dig.edit.take() else { return };
         self.dig.sorot.clear();
+        if let Some(id) = &e.vein {
+            if let Some(g) = self.dig.sementara.take().filter(|_| !e.riwayat.is_empty()) {
+                self.simpan_bentuk_vein(id, &g);
+            }
+            return;
+        }
         if let Some(id) = &e.am {
             if let Some(g) = self.dig.sementara.take().filter(|_| !e.riwayat.is_empty()) {
                 self.simpan_bentuk(id, &g);

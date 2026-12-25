@@ -708,7 +708,7 @@ impl App {
     fn ui_digit_tombol(&mut self, ui: &mut egui::Ui) {
         let Some(d) = &self.dig.digit else { return };
         let (n, db) = (d.titik.len(), d.db);
-        let (db, batal) = (db || d.am, d.am);
+        let (db, batal) = (db || d.am || d.vein.is_some(), d.am);
         ui.horizontal_wrapped(|ui| {
             if ui.add_enabled(n >= 3, egui::Button::new("Tutup & simpan (Enter)")).clicked() {
                 self.digit_selesai(true);
@@ -1222,7 +1222,7 @@ impl App {
                 Some((a, t)) => format!("{} titik · {} m² · {}", d.titik.len(), js::to_fixed(*a, 1), self.teks_ton(t.as_ref())),
                 None => format!("{} titik{}", d.titik.len(), if d.titik.len() < 3 { " · klik minimal 3 titik untuk poligon" } else { "" }),
             };
-            let j = format!("Digit {} di {}", if d.am { "poligon AS-MINED".into() } else if d.db { self.dig.s.bahan.clone() } else { "string".into() }, d.label);
+            let j = format!("Digit {} di {}", if d.am { "poligon AS-MINED".into() } else if d.vein.is_some() { "poligon SOLID VEIN".into() } else if d.db { self.dig.s.bahan.clone() } else { "string".into() }, d.label);
             bilah(ui, &mut |ui| {
                 ui.label(tema::tebal(&j));
                 ui.add(egui::Label::new(&t).wrap());
@@ -1233,7 +1233,9 @@ impl App {
         if let Some(e) = &self.dig.edit {
             let (id, n) = (e.id.clone(), e.riwayat.len());
             let Some(g) = self.garis_edit() else { return };
+            let vein = e.vein.is_some();
             let nama = match &e.am {
+                _ if vein => format!("poligon vein {}", e.vein.as_ref().and_then(|v| self.sv.d.per()?.poligon.iter().find(|x| x.id == *v)).map_or("", |x| x.label())),
                 Some(a) => format!("poligon {}", self.tb.rinci(a).map_or("as-mined", |r| &r.kode)),
                 None => judul_string(g),
             };
@@ -1251,6 +1253,9 @@ impl App {
                     }
                     if ui.button("Selesai (Enter)").clicked() {
                         self.edit_selesai();
+                    }
+                    if vein && ui.button("Batal").on_hover_text("Buang perubahan bentuk ini").clicked() {
+                        self.edit_batal();
                     }
                 });
             });

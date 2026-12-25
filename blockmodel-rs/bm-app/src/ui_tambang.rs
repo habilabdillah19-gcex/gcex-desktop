@@ -23,7 +23,7 @@ const HIJAU: Color32 = Color32::from_rgb(0x2f, 0x9e, 0x44);
 fn awas(ui: &mut egui::Ui, t: impl Into<String>) {
     ui.add(egui::Label::new(egui::RichText::new(t).small().color(tema::awas())).wrap());
 }
-fn pilihan<T: PartialEq + Copy>(ui: &mut egui::Ui, id: &str, v: &mut T, l: &[(T, &str)], lebar: f32) {
+pub fn pilihan<T: PartialEq + Copy>(ui: &mut egui::Ui, id: &str, v: &mut T, l: &[(T, &str)], lebar: f32) {
     let t = l.iter().find(|x| x.0 == *v).map_or("", |x| x.1);
     egui::ComboBox::from_id_salt(id).selected_text(t).width(lebar).show_ui(ui, |ui| {
         for (x, n) in l {

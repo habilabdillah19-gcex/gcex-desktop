@@ -98,3 +98,18 @@ Permintaan: lanjutkan tahap 3 sampai selesai tanpa konfirmasi, catat selama peke
   dengan saringan lama sempat tertulis ke `gcex_proyek.db`; hasil project lama masih bisa diekspor dari project baru.
 - Uji regresi tahap 6 + 7 berakhir 2 GAGAL, keduanya di langkah merekam ulang kunci dari HTML, bukan di aplikasi. Sebabnya semua peramban
   perekam berjalan serentak sampai memori komputer habis. Sekarang dibatasi tiga sekaligus. Kedua perekam itu diulang dan hasilnya identik.
+
+### Tahap 8 — Solid Vein Aktual (trial): selesai
+- Periode, titik atap (CSV / TXT / STR / DXF), digit dan edit poligon, garis luar otomatis, salin dari As-Mined, parameter, bangun solid,
+  penyatuan pulau, ekspor DTM + STR / DXF / CSV, report block model dalam solid, dan rekonsiliasi (ore tergali, dilusi, ore loss) sudah ada.
+- Angkanya dicocokkan dengan HTML pada data buatan: solid sebelum disatukan sama persis, solid hasil penyatuan dan irisan dalam 0,01 %.
+  Satu pengecualian yang disengaja: solid aktual yang menembus dirinya sendiri. HTML kehilangan sebagian volumenya (869,557 m³), native
+  menjaga supaya tergali + dilusi = aktual (870,148 m³).
+- **Perlu keputusan Anda (ditiru dari HTML dulu):** bila beberapa poligon di satu flitch bertemu beberapa poligon di flitch bawahnya dan
+  tidak bisa dipasangkan rapi, solidnya bisa tidak tertutup dan volumenya jauh salah. Contoh uji 4 poligon di atas 2 poligon: satu pulau
+  yang mestinya ± 560 m³ dilaporkan 10.337 m³. Aplikasi menandainya "tidak tertutup" dan memberi peringatan, tetapi angkanya tetap masuk total.
+  Saran saya: pulau yang tidak tertutup tidak ikut dijumlahkan sampai poligonnya dibetulkan.
+- Titik atap CSV berpemisah koma dengan Z berkutip berkoma desimal (`"236,2"`) terbaca 236, sama seperti HTML. Saran: perbaiki di native.
+- Bug saya sendiri yang tertangkap uji sebelum commit: digit yang belum selesai terbawa ke periode baru.
+- Uji kecepatan panel register sempat 1 kali GAGAL (1,53 detik, batas 1,5). Diukur ulang terhadap versi tahap 7: sama cepatnya, jadi
+  penyebabnya beban mesin. Batasnya tetap; yang diukur sekarang frame tercepat dari lima.

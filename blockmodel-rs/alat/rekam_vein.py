@@ -41,6 +41,8 @@ C = cincin(61, 60, 22, 8, 11, putar=0.2)
 KECIL = [cincin(42, 55, 7, 5, 8), cincin(61, 62, 6, 5, 7), cincin(80, 70, 8, 5, 9)]
 TAMPAL = cincin(78, 68, 12, 8, 12)
 CEKUNG = [[round(x - OFF[0] + O[0], 3), round(y - OFF[1] + O[1], 3)] for x, y in [(30, 40), (50, 40), (50, 46), (37, 46), (37, 58), (50, 58), (50, 64), (30, 64)]]
+# empat poligon atas, dua bawah: poligon ketiga menjembatani dua kelompok tetapi tidak mendapat pasangan
+KOTAK = lambda x, l: [[round(q[0] + O[0] - OFF[0], 3), round(q[1] + O[1] - OFF[1], 3)] for q in [(30 + x, 50), (30 + x + l, 50), (30 + x + l, 60), (30 + x, 60)]]
 KASUS = [
     ('satu', [[pol('a', 236, A)]], {}),
     ('cekung', [[pol('a', 236, CEKUNG), pol('b', 232, list(reversed(CEKUNG)))]], {}),
@@ -62,6 +64,7 @@ KASUS = [
     ('kosong', [[pol('a', 236, A, on=False)]], {}),
     ('dobel', [[pol('a', 236, A), pol('t', 236, TAMPAL)]], {'gab': False}),
     ('dobel_bertingkat', [[pol('a', 236, A), pol('a2', 232, C), pol('t', 236, TAMPAL), pol('t2', 234, TAMPAL, bot=230), pol('jauh', 236, [[x + 200, y] for x, y in A])]], {'gab': False, 'dmax': 0}),
+    ('jembatan', [[pol('u%d' % i, 236, KOTAK(x, l)) for i, (x, l) in enumerate([(0, 10), (12, 6), (20, 10), (35, 10)])] + [pol('d1', 232, KOTAK(8, 14)), pol('d2', 232, KOTAK(28, 14))]], {'dmax': 1}),
 ]
 CSV = ['ID,X,Y,Z,CODE\nP1,305010.5,9107020.25,236.1,OB\nP2,305011,9107021,"236,2",OB\n', '204;305010.5;9107020.25;236.1;OB\n205;305011;9107021;236.2;OB\n', '1001,305010.5,9107020.2,236.1\n1002,305011.5,9107021.2,236.3\n',
        '305010.5,9107020.2,236.1\n305011.5,9107021.2,236.3\n', 'Point\tEasting\tNorthing\tRL\tKet\n1\t305010.5\t9107020.2\t236.1\tcrest\n2\t305012.5\t9107022.2\t\ttoe\n', '10,20,5\n11,21,6\n', 'a,1,2,3\nb,4,5,6\n', '\n\n', 'nama,utara\nx,y\n',

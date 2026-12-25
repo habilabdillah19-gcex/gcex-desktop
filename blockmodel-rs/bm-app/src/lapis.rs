@@ -163,6 +163,8 @@ pub enum Id {
     Model(usize),
     /// sub-blok as-mined
     Tambang,
+    /// solid vein yang tidak didaftarkan dan bagian rekonsiliasi
+    Vein(usize),
 }
 #[derive(Clone)]
 pub struct Muka {
@@ -229,7 +231,7 @@ impl Spasial {
 fn warna_lin(pit: bool) -> ([u8; 3], f32) {
     if pit { ([0x1b, 0x2a, 0x4e], 2.0) } else { ([0x5a, 0x46, 0x30], 1.5) }
 }
-fn susun(m: &Mesh, w: &[[u8; 3]], off: [f64; 2], asal: P3, atap: Option<&Atap>) -> Isi {
+pub fn susun(m: &Mesh, w: &[[u8; 3]], off: [f64; 2], asal: P3, atap: Option<&Atap>) -> Isi {
     let l = |i: u32| -> P3 { let p = m.v[i as usize]; [p[0] - off[0], p[1] - off[1], p[2]] };
     let mut o = Vec::with_capacity(m.t.len() * 3);
     for (t, w) in m.t.iter().zip(w) {
@@ -428,7 +430,7 @@ impl App {
                 let op = match id {
                     Id::Topo => u.topo_op,
                     Id::Pit => u.pit_op,
-                    Id::Orto | Id::Orto2d | Id::Tambang => u.orto_op,
+                    Id::Orto | Id::Orto2d | Id::Tambang | Id::Vein(_) => u.orto_op,
                     Id::Model(i) => self.sp.ruj.muka.get(i).map_or(0.0, |m| if self.v.say.potong { m.op.min(0.25) } else { m.op }),
                 };
                 Muka { id, versi: *v, isi: isi.clone(), op: op as f32 }
@@ -436,7 +438,11 @@ impl App {
             .collect();
         // sub-blok as-mined di atas orthofoto (2D) dan sebelum permukaan tembus pandang (3D)
         o.extend(self.tb.gambar.muka.iter().map(|(v, isi, op)| Muka { id: Id::Tambang, versi: *v, isi: isi.clone(), op: *op }));
+        if !self.v.dua_d {
+            o.extend(self.sv.muka().iter().enumerate().map(|(i, m)| Muka { id: Id::Vein(i), versi: m.versi, isi: m.isi.clone(), op: m.op }));
+        }
         o.sort_by_key(|m| match m.id {
+            Id::Vein(i) => i as i64 - 1_000_000,
             Id::Model(i) => i as i64,
             Id::Pit => i64::MAX - 3,
             Id::Topo => i64::MAX - 2,
@@ -465,6 +471,9 @@ impl App {
         }
         if !self.v.dua_d {
             o.extend(self.garis_gabungan().into_iter().flatten().filter(|l| !l.g.is_empty()).map(|l| (l.nama.to_string(), warna_lin(l.pit).0)));
+        }
+        if !self.v.dua_d {
+            o.extend(self.sv.muka().iter().map(|m| (m.nama.clone(), m.warna)));
         }
         o.extend(r.tali.iter().filter(|m| m.tampak).map(|m| (m.nama.clone(), m.warna)));
         o

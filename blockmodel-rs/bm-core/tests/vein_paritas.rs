@@ -95,11 +95,11 @@ fn solid_sama_dengan_html() {
         let u = vein::bangun(&d, i, OFF).unwrap();
         let (a, b) = (u.uni.as_ref().unwrap(), &h["uni"]);
         let n = |k: &str| b[k].as_u64().unwrap() as usize;
-        assert_eq!((a.masuk, a.keluar, a.gabung, a.serpih, a.gagal.len()), (n("nIn"), n("nOut"), n("nGab"), n("nSerpih"), 0), "{nama}: penyatuan");
+        assert_eq!((a.masuk, a.keluar, a.gabung, a.serpih, a.gagal.len()), (n("nIn"), n("nOut"), n("nGab"), n("nSerpih"), b["gagal"].as_array().map_or(0, Vec::len)), "{nama}: penyatuan");
         dekat(a.vol_masuk, angka(&b["volIn"]), 1e-11, nama);
         dekat(a.vol, angka(&b["vol"]), 1e-4, nama);
         pulau(&u.pulau, &h["gab"], a.gabung > 0, &format!("{nama} disatukan"));
-        assert!(u.pulau.iter().all(|p| p.tertutup), "{nama}: solid hasil penyatuan harus tertutup");
+        assert!(!a.gagal.is_empty() || u.pulau.iter().all(|p| p.tertutup), "{nama}: solid hasil penyatuan harus tertutup");
         assert_eq!(u.awas, teks(&h["gabWarn"]), "{nama}");
         n_gabung += usize::from(a.vol < a.vol_masuk * 0.95);
     }
@@ -352,4 +352,55 @@ fn project_html_dibaca_dan_ditulis_utuh() {
         }
     }
     assert!(Vein::dari(None, 4.0, 2.6).kosong());
+}
+
+// ---------- kasus yang nilainya diketahui tanpa HTML ----------
+fn kotak(x: f64, y: f64, s: f64) -> Vec<P2> {
+    vec![[x, y], [x + s, y], [x + s, y + s], [x, y + s]]
+}
+/// Poligon (bentuk, [atas, bawah]) dan titik atap dari berkas ber-RL 110–105
+fn buat(l: &[(Vec<P2>, [f64; 2])], titik: &[[f64; 3]]) -> Vein {
+    let mut v = Vein::default();
+    v.tambah_periode("Uji", "u".into(), 5.0, 2.5);
+    for (i, (p, b)) in l.iter().enumerate() {
+        assert!(v.periode[0].tambah(p, *b, "digit", format!("V{i}"), format!("p{i}")));
+    }
+    if !titik.is_empty() {
+        let t: String = titik.iter().enumerate().map(|(i, q)| format!("{i},{},{},{},A\n", q[0], q[1], q[2])).collect();
+        v.impor(format!("ID,X,Y,Z,KODE\n{t}").as_bytes(), "atap_110_105.csv", false).unwrap();
+        assert_eq!(v.flitch_berkas("atap_110_105.csv"), Some([110.0, 105.0]));
+    }
+    let q = &mut v.periode[0].par;
+    (q.jarak, q.atap_titik) = (5.0, false);
+    v
+}
+#[test]
+fn sudut_di_titik_pickup_memakai_z_titik_itu() {
+    let z = [110.5, 111.0, 109.0, 112.25];
+    let k = kotak(0.0, 0.0, 4.0);
+    let t: Vec<[f64; 3]> = k.iter().zip(z).map(|(p, z)| [p[0], p[1], z]).collect();
+    let mut v = buat(&[(k.clone(), [110.0, 105.0])], &t);
+    v.periode[0].par.z = vein::ZAtap::Idw;
+    let g = vein::bangun(&v, 0, [0.0, 0.0]).unwrap();
+    for q in &t {
+        assert!(g.v.iter().any(|p| (p[0] - q[0]).abs() < 1e-9 && (p[1] - q[1]).abs() < 1e-9 && p[2] == q[2]), "{q:?} {:?}", g.v);
+    }
+}
+#[test]
+fn atap_di_bawah_lantai_tetap_bervolume_positif() {
+    let k = kotak(0.0, 0.0, 10.0);
+    let t: Vec<[f64; 3]> = k.iter().map(|p| [p[0], p[1], 103.0]).collect();
+    let v = buat(&[(k, [110.0, 105.0])], &t);
+    let g = vein::bangun(&v, 0, [0.0, 0.0]).unwrap();
+    dekat(g.volume(), 200.0, 1e-6, "volume");
+    // segitiganya ikut dibalik: normal keluar, volume bertandanya positif
+    let s: f64 = g.pulau[0].tri.iter().map(|t| t.map(|i| g.v[i as usize])).map(|[a, b, c]| (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6.0).sum();
+    dekat(s, 200.0, 1e-6, "volume bertanda");
+}
+#[test]
+fn jarak_sambung_membatasi_pasangan_flitch() {
+    for (geser, n) in [(4.0, 1), (6.0, 2)] {
+        let v = buat(&[(kotak(0.0, 0.0, 10.0), [110.0, 105.0]), (kotak(10.0 + geser, 0.0, 10.0), [105.0, 100.0])], &[]);
+        assert_eq!(vein::bangun(&v, 0, [0.0, 0.0]).unwrap().pulau.len(), n, "celah {geser} m, batas 5 m");
+    }
 }

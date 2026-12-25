@@ -151,12 +151,12 @@ menu	reg.prd > Bulan ini	Bulan ini	6	selesai
 menu	reg.prd > Bulan lalu	Bulan lalu	6	selesai
 menu	reg.prd > Hitung flitch yang belum dihitung (#)	Hitung flitch yang belum dihitung (#)	6	selesai
 menu	reg.prd > ↓ Export CSV	↓ Export CSV	6	selesai
-node	sv	Solid Vein Aktual (trial)	8	belum
-menu	sv > Tambah periode…	Tambah periode…	8	belum
-menu	sv > Bangun solid periode aktif	Bangun solid periode aktif	8	belum
-menu	sv > + Tambah periode…	+ Tambah periode…	8	belum
-panel	SV	SV	8	belum
-node	sv.+	+ + Tambah periode…	8	belum
+node	sv	Solid Vein Aktual (trial)	8	selesai
+menu	sv > Tambah periode…	Tambah periode…	8	selesai
+menu	sv > Bangun solid periode aktif	Bangun solid periode aktif	8	selesai
+menu	sv > + Tambah periode…	+ Tambah periode…	8	selesai
+panel	SV	SV	8	selesai
+node	sv.+	+ + Tambah periode…	8	selesai
 node	set	Pengaturan tampilan	2	selesai
 node	set.o	Overlay	3	selesai
 node	set.v	Tampilan & performa	2	selesai
@@ -320,41 +320,41 @@ menu	am.fl.<rl>.<id> > Edit bentuk…	Edit bentuk…	6	selesai
 menu	am.fl.<rl>.<id> > Hapus poligon as-mined…	Hapus poligon as-mined…	6	selesai
 node	reg.fl	Per flitch (#)	6	selesai
 node	reg.fl.<rl>	reg.fl.<rl>	6	selesai
-node	sv.p.<periode>	sv.p.<periode>	8	belum
-menu	sv.p.<periode> > Lihat di #D (zoom ke vein)	Lihat di #D (zoom ke vein)	8	belum
-menu	sv.p.<periode> > Bangun solid	Bangun solid	8	belum
-menu	sv.p.<periode> > Export DTM + STR Surpac	Export DTM + STR Surpac	8	belum
-menu	sv.p.<periode> > Export DXF #DFACE	Export DXF #DFACE	8	belum
-menu	sv.p.<periode> > Export CSV volume	Export CSV volume	8	belum
-menu	sv.p.<periode> > Ganti nama…	Ganti nama…	8	belum
-menu	sv.p.<periode> > Hapus periode…	Hapus periode…	8	belum
-node	sv.p.<periode>.pts	sv.p.<periode>.pts	8	belum
-node	sv.p.<periode>.poly	sv.p.<periode>.poly	8	belum
-menu	sv.p.<periode>.poly > + Digit poligon di flitch kerja	+ Digit poligon di flitch kerja	8	belum
-node	sv.p.<periode>.lv.<rl>	sv.p.<periode>.lv.<rl>	8	belum
-node	sv.p.<periode>.poly.+	sv.p.<periode>.poly.+	8	belum
-node	sv.p.<periode>.par	sv.p.<periode>.par	8	belum
-node	sv.p.<periode>.rep	sv.p.<periode>.rep	8	belum
-node	sv.p.<periode>.res	sv.p.<periode>.res	8	belum
+node	sv.p.<periode>	sv.p.<periode>	8	selesai
+menu	sv.p.<periode> > Lihat di #D (zoom ke vein)	Lihat di #D (zoom ke vein)	8	selesai
+menu	sv.p.<periode> > Bangun solid	Bangun solid	8	selesai
+menu	sv.p.<periode> > Export DTM + STR Surpac	Export DTM + STR Surpac	8	selesai
+menu	sv.p.<periode> > Export DXF #DFACE	Export DXF #DFACE	8	selesai
+menu	sv.p.<periode> > Export CSV volume	Export CSV volume	8	selesai
+menu	sv.p.<periode> > Ganti nama…	Ganti nama…	8	selesai
+menu	sv.p.<periode> > Hapus periode…	Hapus periode…	8	selesai
+node	sv.p.<periode>.pts	sv.p.<periode>.pts	8	selesai
+node	sv.p.<periode>.poly	sv.p.<periode>.poly	8	selesai
+menu	sv.p.<periode>.poly > + Digit poligon di flitch kerja	+ Digit poligon di flitch kerja	8	selesai
+node	sv.p.<periode>.lv.<rl>	sv.p.<periode>.lv.<rl>	8	selesai
+node	sv.p.<periode>.poly.+	sv.p.<periode>.poly.+	8	selesai
+node	sv.p.<periode>.par	sv.p.<periode>.par	8	selesai
+node	sv.p.<periode>.rep	sv.p.<periode>.rep	8	selesai
+node	sv.p.<periode>.res	sv.p.<periode>.res	8	selesai
 perintah	dgGo	Buka bidang string ini di Sayatan #D	4	selesai
 perintah	dgEditShape	Edit bentuk: tarik titik, tarik titik tengah = tambah, Shift+klik = ha	4	selesai
 perintah	dgDel	Hapus	4	selesai
 perintah	lyFlOff	matikan	4	selesai
 perintah	amEdShape	Edit bentuk poligon (geser / sisip / hapus titik)	6	selesai
 perintah	amBndDel	Hapus poligon	6	selesai
-perintah	SV.addPer	Periode baru (mingguan / bulanan)	8	belum
-perintah	SV.renPer	Ganti nama	8	belum
-perintah	SV.delPer	Hapus periode	8	belum
-perintah	SV.flApply	✓ Flitch kerja RL #–# di Sayatan #D	8	belum
-perintah	SV.dig	Digit poligon tertutup di plan flitch kerja Solid Vein (snap ke titik	8	belum
-perintah	SV.dariTitikAtap	Garis luar (alpha shape) dari titik pick-up ATAP di As-Mined, untuk fl	8	belum
-perintah	SV.dariAM	Salin poligon As-Mined aktif di flitch aktif menjadi poligon batas Sol	8	belum
-perintah	SV.auto	Usulan poligon untuk SEMUA file ber-flitch: garis luar gugus titik pic	8	belum
-perintah	SV.goLv	Buka flitch ini	8	belum
-perintah	SV.edit	Edit titik: geser (snap ke titik atap), sisip di tengah sisi, hapus ti	8	belum
-perintah	SV.delPoly	Hapus	8	belum
-perintah	SV.lihat	Poligon digambar di RL atas flitchnya; kamera #D didekatkan ke sana	8	belum
-perintah	SV.run	Bangun solid	8	belum
+perintah	SV.addPer	Periode baru (mingguan / bulanan)	8	selesai
+perintah	SV.renPer	Ganti nama	8	selesai
+perintah	SV.delPer	Hapus periode	8	selesai
+perintah	SV.flApply	✓ Flitch kerja RL #–# di Sayatan #D	8	selesai
+perintah	SV.dig	Digit poligon tertutup di plan flitch kerja Solid Vein (snap ke titik	8	selesai
+perintah	SV.dariTitikAtap	Garis luar (alpha shape) dari titik pick-up ATAP di As-Mined, untuk fl	8	selesai
+perintah	SV.dariAM	Salin poligon As-Mined aktif di flitch aktif menjadi poligon batas Sol	8	selesai
+perintah	SV.auto	Usulan poligon untuk SEMUA file ber-flitch: garis luar gugus titik pic	8	selesai
+perintah	SV.goLv	Buka flitch ini	8	selesai
+perintah	SV.edit	Edit titik: geser (snap ke titik atap), sisip di tengah sisi, hapus ti	8	selesai
+perintah	SV.delPoly	Hapus	8	selesai
+perintah	SV.lihat	Poligon digambar di RL atas flitchnya; kamera #D didekatkan ke sana	8	selesai
+perintah	SV.run	Bangun solid	8	selesai
 perintah	amPOpen	VeinA_Simulasi_#_?_#DS_LG_?	6	selesai
 modul	am2.js	AS-MINED v2: REGISTER POLIGON (selaras dig block & register Excel)	6	selesai
 modul	am3d.js	GC-Ex Block Model 0.14: 3D hasil kerja & model as-mined gabungan (puzzle)	6	selesai
@@ -392,11 +392,11 @@ modul	inner_z.js	String ganda / flagging sejajar dengan string induknya (BM 0.24
 modul	keluarga_bm.css	GC-Ex Block Model 0.24.108: palet "Keluarga GC-Ex" (disetujui pemilik 17 Nov 2026)	9	belum
 modul	kinerja.js	Kinerja: diagnosa GPU + catatan jeda nyata di mesin pemakai (Block Model 0.24.47 / Drillhole 0.24.54)	2	sebagian
 modul	layx_bm.js	BM 0.24.87: pengayaan lembar Layout & Plot PDF (layx_bm.js)	5	selesai
-modul	manifold.js	manifold-3d 3.5.4 (Apache License 2.0, https://github.com/elalish/manifold) -- boolean mesh untuk menyatukan s	8	belum
+modul	manifold.js	manifold-3d 3.5.4 (Apache License 2.0, https://github.com/elalish/manifold) -- boolean mesh untuk menyatukan s	8	selesai
 modul	mdlattr.js	Pembaca DAFTAR ATRIBUT block model Surpac .mdl (Version 4.0) — dipakai GC-Ex Block Model & Drillhole	2	selesai
 modul	mdlbig.js	GC-Ex Desktop: prompt(), alert(), confirm(), drag-drop	2	sebagian
 modul	mdlsum.js	ringkasan SELURUH block model per RL (dihitung backend dari cache, model besar)	7	selesai
-modul	mfbool.js	BOOLEAN MESH (MFB) -- dipakai GC-Ex Drill Hole & GC-Ex Block Model	8	belum
+modul	mfbool.js	BOOLEAN MESH (MFB) -- dipakai GC-Ex Drill Hole & GC-Ex Block Model	8	selesai
 modul	mode_kerja.js	mode_kerja.js — pindah mode Dig Block <-> As-Mined & tombol "Nol & simpan" (GC-Ex Block Model).	6	selesai
 modul	multiel.js	MULTI-ELEMEN: elemen laporan yang bisa dicentang (Au, Ag, Cu, Pb, Zn, SxS, ...)	4	selesai
 modul	ortho2d_bm.js	ORTHOFOTO RESOLUSI TINGGI DI PENAMPANG 2D & FLITCH (GC-Ex Block Model)	3	selesai
@@ -422,9 +422,9 @@ modul	skala.js	GC-Ex (Block Model 0.24.91 / Drillhole 0.24.100): SKALA DI SETIAP
 modul	skin_bm.js	GC-Ex Block Model 0.24.74 — TEMA "RASA SOFTWARE" TAHAP 1: PROJECT TREE & PANEL PROPERTI	9	belum
 modul	skin_bm_solid.css	GC-Ex Block Model: tampilan PADAT (tanpa transparansi / gradasi pudar)	9	belum
 modul	strwarna_bm.js	GC-Ex Block Model 0.24.94: SATU NOMOR STRING = SATU WARNA (STR & DXF)	5	selesai
-modul	svbool_bm.js	SOLID VEIN AKTUAL: SATUKAN PULAU (boolean union) -- GC-Ex Block Model 0.24.71	8	belum
-modul	svein_bm.js	SOLID VEIN AKTUAL (trial) — GC-Ex Block Model	8	belum
-modul	svrek_bm.js	SOLID VEIN AKTUAL: REKONSILIASI DENGAN WIREFRAME MODEL -- GC-Ex Block Model 0.24.71	8	belum
+modul	svbool_bm.js	SOLID VEIN AKTUAL: SATUKAN PULAU (boolean union) -- GC-Ex Block Model 0.24.71	8	selesai
+modul	svein_bm.js	SOLID VEIN AKTUAL (trial) — GC-Ex Block Model	8	selesai
+modul	svrek_bm.js	SOLID VEIN AKTUAL: REKONSILIASI DENGAN WIREFRAME MODEL -- GC-Ex Block Model 0.24.71	8	selesai
 modul	theme_earthy.css	GC-Ex Block Model: tema EARTHY (membumi & redup) + tipografi UI sistem	9	belum
 modul	theme_ui.js	GC-Ex: tipografi grafik seragam (font UI sistem)	2	selesai
 modul	tinhr.js	GC-Ex — PERMUKAAN TOPOGRAFI & DESAIN PIT RESOLUSI PENUH (TIN) — Block Model & Drill Hole (0.24.50 / 0.24.57)	3	selesai
@@ -438,7 +438,7 @@ modul	wm.js	Watermark hak cipta (kedua aplikasi)	1	selesai
 node	dig.pst.<…>	hanya muncul pada keadaan tertentu (gcops_bm.js)	4	selesai
 node	fl.ortho	hanya muncul pada keadaan tertentu (ortho2d_bm.js)	4	selesai
 node	proj.db	hanya muncul pada keadaan tertentu (projdb.js)	1	selesai
-node	sv.p.<…>.isl.<…>	hanya muncul pada keadaan tertentu (svein_bm.js)	8	belum
+node	sv.p.<…>.isl.<…>	hanya muncul pada keadaan tertentu (svein_bm.js)	8	selesai
 pintasan	gcex_base.html : Escape	Escape	2	selesai
 pintasan	gcex_base.html : Backspace Enter Escape	Backspace Enter Escape	4	selesai
 pintasan	gcex_base.html : ArrowLeft ArrowRight Escape Spasi	ArrowLeft ArrowRight Escape Spasi	9	belum
@@ -720,53 +720,53 @@ kendali	bxSGset(sgZero)	isian di sgfix.js	4	selesai
 kendali	bxSGset(sgRep)	isian di sgfix.js	4	selesai
 perintah	SWN.lupaSitus	fungsi di strwarna_bm.js	5	selesai
 perintah	dbU	fungsi di gcex_base.html § DIG BLOCK per FLITCH (otomatis + digit manual + running grad	4	selesai
-perintah	SVB.set	fungsi di svbool_bm.js	8	belum
-perintah	SV.report	fungsi di svein_bm.js	8	belum
-perintah	SV.repCopy	fungsi di svein_bm.js	8	belum
-perintah	SV.repCsv	fungsi di svein_bm.js	8	belum
-perintah	SV.selPer	fungsi di svein_bm.js	8	belum
-perintah	SV.per	fungsi di svein_bm.js	8	belum
-perintah	SV.dirty	fungsi di svein_bm.js	8	belum
-perintah	SV.import	fungsi di svein_bm.js	8	belum
-perintah	SV.clearPts	fungsi di svein_bm.js	8	belum
-perintah	SV.fileOn	fungsi di svein_bm.js	8	belum
-perintah	SV.files	fungsi di svein_bm.js	8	belum
-perintah	SV.setFl	fungsi di svein_bm.js	8	belum
-perintah	SV.delFile	fungsi di svein_bm.js	8	belum
-perintah	SV.setFilt	fungsi di svein_bm.js	8	belum
-kendali	SV.setFilt(z0)	isian di svein_bm.js	8	belum
-kendali	SV.setFilt(z1)	isian di svein_bm.js	8	belum
-perintah	SV.flSet	fungsi di svein_bm.js	8	belum
-kendali	SV.flSet(fh)	isian di svein_bm.js	8	belum
-kendali	SV.flSet(top)	isian di svein_bm.js	8	belum
-kendali	SV.flSet(bot)	isian di svein_bm.js	8	belum
+perintah	SVB.set	fungsi di svbool_bm.js	8	selesai
+perintah	SV.report	fungsi di svein_bm.js	8	selesai
+perintah	SV.repCopy	fungsi di svein_bm.js	8	selesai
+perintah	SV.repCsv	fungsi di svein_bm.js	8	selesai
+perintah	SV.selPer	fungsi di svein_bm.js	8	selesai
+perintah	SV.per	fungsi di svein_bm.js	8	selesai
+perintah	SV.dirty	fungsi di svein_bm.js	8	selesai
+perintah	SV.import	fungsi di svein_bm.js	8	selesai
+perintah	SV.clearPts	fungsi di svein_bm.js	8	selesai
+perintah	SV.fileOn	fungsi di svein_bm.js	8	selesai
+perintah	SV.files	fungsi di svein_bm.js	8	selesai
+perintah	SV.setFl	fungsi di svein_bm.js	8	selesai
+perintah	SV.delFile	fungsi di svein_bm.js	8	selesai
+perintah	SV.setFilt	fungsi di svein_bm.js	8	selesai
+kendali	SV.setFilt(z0)	isian di svein_bm.js	8	selesai
+kendali	SV.setFilt(z1)	isian di svein_bm.js	8	selesai
+perintah	SV.flSet	fungsi di svein_bm.js	8	selesai
+kendali	SV.flSet(fh)	isian di svein_bm.js	8	selesai
+kendali	SV.flSet(top)	isian di svein_bm.js	8	selesai
+kendali	SV.flSet(bot)	isian di svein_bm.js	8	selesai
 perintah	amBndAll	fungsi di am2.js	6	selesai
-perintah	SV.setPar	fungsi di svein_bm.js	8	belum
-kendali	SV.setPar(aEdge)	isian di svein_bm.js	8	belum
-kendali	SV.setPar(snap)	isian di svein_bm.js	8	belum
-perintah	SV.edDone	fungsi di svein_bm.js	8	belum
-perintah	SV.polyOn	fungsi di svein_bm.js	8	belum
-kendali	SV.setPar(dmax)	isian di svein_bm.js	8	belum
-kendali	SV.setPar(method)	isian di svein_bm.js	8	belum
-kendali	SV.setPar(zMode)	isian di svein_bm.js	8	belum
-kendali	SV.setPar(rIdw)	isian di svein_bm.js	8	belum
-kendali	SV.setPar(zTol)	isian di svein_bm.js	8	belum
-kendali	SV.setPar(capPts)	isian di svein_bm.js	8	belum
-kendali	SV.setPar(sg)	isian di svein_bm.js	8	belum
-kendali	SV.setPar(gab)	isian di svein_bm.js	8	belum
-kendali	SV.setPar(kum)	isian di svein_bm.js	8	belum
-kendali	SV.setPar(reg)	isian di svein_bm.js	8	belum
-perintah	SV.islVis	fungsi di svein_bm.js	8	belum
-perintah	SV.expDtm	fungsi di svein_bm.js	8	belum
-perintah	SV.expDxf	fungsi di svein_bm.js	8	belum
-perintah	SV.expCsv	fungsi di svein_bm.js	8	belum
-perintah	SVK.setMod	fungsi di svrek_bm.js	8	belum
-perintah	SVK.set	fungsi di svrek_bm.js	8	belum
-kendali	SVK.set(buf)	isian di svrek_bm.js	8	belum
-perintah	SVK.hitung	fungsi di svrek_bm.js	8	belum
-perintah	SVK.lihat	fungsi di svrek_bm.js	8	belum
-perintah	SVK.ekspor	fungsi di svrek_bm.js	8	belum
-perintah	SVK.csv	fungsi di svrek_bm.js	8	belum
+perintah	SV.setPar	fungsi di svein_bm.js	8	selesai
+kendali	SV.setPar(aEdge)	isian di svein_bm.js	8	selesai
+kendali	SV.setPar(snap)	isian di svein_bm.js	8	selesai
+perintah	SV.edDone	fungsi di svein_bm.js	8	selesai
+perintah	SV.polyOn	fungsi di svein_bm.js	8	selesai
+kendali	SV.setPar(dmax)	isian di svein_bm.js	8	selesai
+kendali	SV.setPar(method)	isian di svein_bm.js	8	selesai
+kendali	SV.setPar(zMode)	isian di svein_bm.js	8	selesai
+kendali	SV.setPar(rIdw)	isian di svein_bm.js	8	selesai
+kendali	SV.setPar(zTol)	isian di svein_bm.js	8	selesai
+kendali	SV.setPar(capPts)	isian di svein_bm.js	8	selesai
+kendali	SV.setPar(sg)	isian di svein_bm.js	8	selesai
+kendali	SV.setPar(gab)	isian di svein_bm.js	8	selesai
+kendali	SV.setPar(kum)	isian di svein_bm.js	8	selesai
+kendali	SV.setPar(reg)	isian di svein_bm.js	8	selesai
+perintah	SV.islVis	fungsi di svein_bm.js	8	selesai
+perintah	SV.expDtm	fungsi di svein_bm.js	8	selesai
+perintah	SV.expDxf	fungsi di svein_bm.js	8	selesai
+perintah	SV.expCsv	fungsi di svein_bm.js	8	selesai
+perintah	SVK.setMod	fungsi di svrek_bm.js	8	selesai
+perintah	SVK.set	fungsi di svrek_bm.js	8	selesai
+kendali	SVK.set(buf)	isian di svrek_bm.js	8	selesai
+perintah	SVK.hitung	fungsi di svrek_bm.js	8	selesai
+perintah	SVK.lihat	fungsi di svrek_bm.js	8	selesai
+perintah	SVK.ekspor	fungsi di svrek_bm.js	8	selesai
+perintah	SVK.csv	fungsi di svrek_bm.js	8	selesai
 perintah	TP.box	fungsi di topopit_bm.js	7	selesai
 perintah	TP.ekspor	fungsi di topopit_bm.js	7	selesai
 perintah	TP.vis	fungsi di topopit_bm.js	7	selesai
@@ -828,12 +828,12 @@ ekspor	sgfix.js : lyAuditCsv	jendela simpan dari lyAuditCsv	5	selesai
 ekspor	strwarna_bm.js : amL	jendela simpan dari amL	6	selesai
 ekspor	strwarna_bm.js : amDxf	jendela simpan dari amDxf	6	selesai
 ekspor	strwarna_bm.js : denganSsi	jendela simpan dari denganSsi	5	selesai
-ekspor	svein_bm.js : SV.expDtm	jendela simpan dari SV.expDtm	8	belum
-ekspor	svein_bm.js : SV.expDxf	jendela simpan dari SV.expDxf	8	belum
-ekspor	svein_bm.js : SV.expCsv	jendela simpan dari SV.expCsv	8	belum
-ekspor	svein_bm.js : SV.repCsv	jendela simpan dari SV.repCsv	8	belum
-ekspor	svrek_bm.js : SVK.ekspor	jendela simpan dari SVK.ekspor	8	belum
-ekspor	svrek_bm.js : SVK.csv	jendela simpan dari SVK.csv	8	belum
+ekspor	svein_bm.js : SV.expDtm	jendela simpan dari SV.expDtm	8	selesai
+ekspor	svein_bm.js : SV.expDxf	jendela simpan dari SV.expDxf	8	selesai
+ekspor	svein_bm.js : SV.expCsv	jendela simpan dari SV.expCsv	8	selesai
+ekspor	svein_bm.js : SV.repCsv	jendela simpan dari SV.repCsv	8	selesai
+ekspor	svrek_bm.js : SVK.ekspor	jendela simpan dari SVK.ekspor	8	selesai
+ekspor	svrek_bm.js : SVK.csv	jendela simpan dari SVK.csv	8	selesai
 rute	/excel/register-write	/excel/register-write	6	selesai
 rute	/mdl/benches	/mdl/benches	2	sebagian
 rute	/mdl/cache	/mdl/cache	2	sebagian

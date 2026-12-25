@@ -22,6 +22,8 @@ mod ui_lembar;
 mod ui_proyek;
 mod ui_spasial;
 mod ui_tambang;
+mod ui_vein;
+mod vein;
 #[cfg(test)]
 mod uji_ui;
 
@@ -59,6 +61,7 @@ pub struct App {
     /// As-Mined
     pub tb: tambang::Tambang,
     pub lp: lapor::Lapor,
+    pub sv: vein::Urat,
     gelap: bool,
     layar_penuh: bool,
     pub gerbang: Gerbang,
@@ -135,6 +138,7 @@ impl App {
             cetak: Default::default(),
             tb: Default::default(),
             lp: Default::default(),
+            sv: Default::default(),
             gelap,
             layar_penuh: false,
             gerbang: Gerbang::Buka,
@@ -265,6 +269,7 @@ impl App {
                     "reg" => self.ui_register(ui),
                     "rep" => self.ui_laporan(ui),
                     "out" => self.ui_keluaran(ui),
+                    "sv" => self.ui_vein(ui),
                     x => drop(ui.label(format!("Belum dipindahkan (tahap {}).", pohon::tahap(x)))),
                 }
             });

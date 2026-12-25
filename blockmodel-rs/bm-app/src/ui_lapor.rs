@@ -21,7 +21,7 @@ fn judul(ui: &mut egui::Ui, t: &str) {
     ui.label(tema::judul_seksi(t));
 }
 /// Pilihan dari daftar (nilai, teks); `true` = berganti
-fn daftar<T: PartialEq + Clone>(ui: &mut egui::Ui, id: &str, v: &mut T, l: &[(T, String)], kosong: &str, lebar: f32) -> bool {
+pub fn daftar<T: PartialEq + Clone>(ui: &mut egui::Ui, id: &str, v: &mut T, l: &[(T, String)], kosong: &str, lebar: f32) -> bool {
     let t = l.iter().find(|x| x.0 == *v).map_or(kosong, |x| &x.1);
     let mut ubah = false;
     egui::ComboBox::from_id_salt(id).selected_text(t).width(lebar).truncate().show_ui(ui, |ui| {

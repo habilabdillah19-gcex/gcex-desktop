@@ -12,7 +12,7 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | 5 | 71 | 0 | 0 | 71 |
 | 6 | 178 | 0 | 0 | 178 |
 | 7 | 66 | 0 | 0 | 66 |
-| 8 | 93 | 93 | 0 | 0 |
+| 8 | 93 | 0 | 0 | 93 |
 | 9 | 48 | 48 | 0 | 0 |
 | luar | 61 | 61 | 0 | 0 |
 
@@ -699,99 +699,99 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 
 | Jenis | Id | Judul | Status |
 |---|---|---|---|
-| node | `sv` | Solid Vein Aktual (trial) | belum |
-| menu | `sv > Tambah periode…` | Tambah periode… | belum |
-| menu | `sv > Bangun solid periode aktif` | Bangun solid periode aktif | belum |
-| menu | `sv > + Tambah periode…` | + Tambah periode… | belum |
-| panel | `SV` | SV | belum |
-| node | `sv.+` | + + Tambah periode… | belum |
-| node | `sv.p.<periode>` | sv.p.<periode> | belum |
-| menu | `sv.p.<periode> > Lihat di #D (zoom ke vein)` | Lihat di #D (zoom ke vein) | belum |
-| menu | `sv.p.<periode> > Bangun solid` | Bangun solid | belum |
-| menu | `sv.p.<periode> > Export DTM + STR Surpac` | Export DTM + STR Surpac | belum |
-| menu | `sv.p.<periode> > Export DXF #DFACE` | Export DXF #DFACE | belum |
-| menu | `sv.p.<periode> > Export CSV volume` | Export CSV volume | belum |
-| menu | `sv.p.<periode> > Ganti nama…` | Ganti nama… | belum |
-| menu | `sv.p.<periode> > Hapus periode…` | Hapus periode… | belum |
-| node | `sv.p.<periode>.pts` | sv.p.<periode>.pts | belum |
-| node | `sv.p.<periode>.poly` | sv.p.<periode>.poly | belum |
-| menu | `sv.p.<periode>.poly > + Digit poligon di flitch kerja` | + Digit poligon di flitch kerja | belum |
-| node | `sv.p.<periode>.lv.<rl>` | sv.p.<periode>.lv.<rl> | belum |
-| node | `sv.p.<periode>.poly.+` | sv.p.<periode>.poly.+ | belum |
-| node | `sv.p.<periode>.par` | sv.p.<periode>.par | belum |
-| node | `sv.p.<periode>.rep` | sv.p.<periode>.rep | belum |
-| node | `sv.p.<periode>.res` | sv.p.<periode>.res | belum |
-| perintah | `SV.addPer` | Periode baru (mingguan / bulanan) | belum |
-| perintah | `SV.renPer` | Ganti nama | belum |
-| perintah | `SV.delPer` | Hapus periode | belum |
-| perintah | `SV.flApply` | ✓ Flitch kerja RL #–# di Sayatan #D | belum |
-| perintah | `SV.dig` | Digit poligon tertutup di plan flitch kerja Solid Vein (snap ke titik | belum |
-| perintah | `SV.dariTitikAtap` | Garis luar (alpha shape) dari titik pick-up ATAP di As-Mined, untuk fl | belum |
-| perintah | `SV.dariAM` | Salin poligon As-Mined aktif di flitch aktif menjadi poligon batas Sol | belum |
-| perintah | `SV.auto` | Usulan poligon untuk SEMUA file ber-flitch: garis luar gugus titik pic | belum |
-| perintah | `SV.goLv` | Buka flitch ini | belum |
-| perintah | `SV.edit` | Edit titik: geser (snap ke titik atap), sisip di tengah sisi, hapus ti | belum |
-| perintah | `SV.delPoly` | Hapus | belum |
-| perintah | `SV.lihat` | Poligon digambar di RL atas flitchnya; kamera #D didekatkan ke sana | belum |
-| perintah | `SV.run` | Bangun solid | belum |
-| modul | `manifold.js` | manifold-3d 3.5.4 (Apache License 2.0, https://github.com/elalish/manifold) -- boolean mesh untuk menyatukan s | belum |
-| modul | `mfbool.js` | BOOLEAN MESH (MFB) -- dipakai GC-Ex Drill Hole & GC-Ex Block Model | belum |
-| modul | `svbool_bm.js` | SOLID VEIN AKTUAL: SATUKAN PULAU (boolean union) -- GC-Ex Block Model 0.24.71 | belum |
-| modul | `svein_bm.js` | SOLID VEIN AKTUAL (trial) — GC-Ex Block Model | belum |
-| modul | `svrek_bm.js` | SOLID VEIN AKTUAL: REKONSILIASI DENGAN WIREFRAME MODEL -- GC-Ex Block Model 0.24.71 | belum |
-| node | `sv.p.<…>.isl.<…>` | hanya muncul pada keadaan tertentu (svein_bm.js) | belum |
-| perintah | `SVB.set` | fungsi di svbool_bm.js | belum |
-| perintah | `SV.report` | fungsi di svein_bm.js | belum |
-| perintah | `SV.repCopy` | fungsi di svein_bm.js | belum |
-| perintah | `SV.repCsv` | fungsi di svein_bm.js | belum |
-| perintah | `SV.selPer` | fungsi di svein_bm.js | belum |
-| perintah | `SV.per` | fungsi di svein_bm.js | belum |
-| perintah | `SV.dirty` | fungsi di svein_bm.js | belum |
-| perintah | `SV.import` | fungsi di svein_bm.js | belum |
-| perintah | `SV.clearPts` | fungsi di svein_bm.js | belum |
-| perintah | `SV.fileOn` | fungsi di svein_bm.js | belum |
-| perintah | `SV.files` | fungsi di svein_bm.js | belum |
-| perintah | `SV.setFl` | fungsi di svein_bm.js | belum |
-| perintah | `SV.delFile` | fungsi di svein_bm.js | belum |
-| perintah | `SV.setFilt` | fungsi di svein_bm.js | belum |
-| kendali | `SV.setFilt(z0)` | isian di svein_bm.js | belum |
-| kendali | `SV.setFilt(z1)` | isian di svein_bm.js | belum |
-| perintah | `SV.flSet` | fungsi di svein_bm.js | belum |
-| kendali | `SV.flSet(fh)` | isian di svein_bm.js | belum |
-| kendali | `SV.flSet(top)` | isian di svein_bm.js | belum |
-| kendali | `SV.flSet(bot)` | isian di svein_bm.js | belum |
-| perintah | `SV.setPar` | fungsi di svein_bm.js | belum |
-| kendali | `SV.setPar(aEdge)` | isian di svein_bm.js | belum |
-| kendali | `SV.setPar(snap)` | isian di svein_bm.js | belum |
-| perintah | `SV.edDone` | fungsi di svein_bm.js | belum |
-| perintah | `SV.polyOn` | fungsi di svein_bm.js | belum |
-| kendali | `SV.setPar(dmax)` | isian di svein_bm.js | belum |
-| kendali | `SV.setPar(method)` | isian di svein_bm.js | belum |
-| kendali | `SV.setPar(zMode)` | isian di svein_bm.js | belum |
-| kendali | `SV.setPar(rIdw)` | isian di svein_bm.js | belum |
-| kendali | `SV.setPar(zTol)` | isian di svein_bm.js | belum |
-| kendali | `SV.setPar(capPts)` | isian di svein_bm.js | belum |
-| kendali | `SV.setPar(sg)` | isian di svein_bm.js | belum |
-| kendali | `SV.setPar(gab)` | isian di svein_bm.js | belum |
-| kendali | `SV.setPar(kum)` | isian di svein_bm.js | belum |
-| kendali | `SV.setPar(reg)` | isian di svein_bm.js | belum |
-| perintah | `SV.islVis` | fungsi di svein_bm.js | belum |
-| perintah | `SV.expDtm` | fungsi di svein_bm.js | belum |
-| perintah | `SV.expDxf` | fungsi di svein_bm.js | belum |
-| perintah | `SV.expCsv` | fungsi di svein_bm.js | belum |
-| perintah | `SVK.setMod` | fungsi di svrek_bm.js | belum |
-| perintah | `SVK.set` | fungsi di svrek_bm.js | belum |
-| kendali | `SVK.set(buf)` | isian di svrek_bm.js | belum |
-| perintah | `SVK.hitung` | fungsi di svrek_bm.js | belum |
-| perintah | `SVK.lihat` | fungsi di svrek_bm.js | belum |
-| perintah | `SVK.ekspor` | fungsi di svrek_bm.js | belum |
-| perintah | `SVK.csv` | fungsi di svrek_bm.js | belum |
-| ekspor | `svein_bm.js : SV.expDtm` | jendela simpan dari SV.expDtm | belum |
-| ekspor | `svein_bm.js : SV.expDxf` | jendela simpan dari SV.expDxf | belum |
-| ekspor | `svein_bm.js : SV.expCsv` | jendela simpan dari SV.expCsv | belum |
-| ekspor | `svein_bm.js : SV.repCsv` | jendela simpan dari SV.repCsv | belum |
-| ekspor | `svrek_bm.js : SVK.ekspor` | jendela simpan dari SVK.ekspor | belum |
-| ekspor | `svrek_bm.js : SVK.csv` | jendela simpan dari SVK.csv | belum |
+| node | `sv` | Solid Vein Aktual (trial) | selesai |
+| menu | `sv > Tambah periode…` | Tambah periode… | selesai |
+| menu | `sv > Bangun solid periode aktif` | Bangun solid periode aktif | selesai |
+| menu | `sv > + Tambah periode…` | + Tambah periode… | selesai |
+| panel | `SV` | SV | selesai |
+| node | `sv.+` | + + Tambah periode… | selesai |
+| node | `sv.p.<periode>` | sv.p.<periode> | selesai |
+| menu | `sv.p.<periode> > Lihat di #D (zoom ke vein)` | Lihat di #D (zoom ke vein) | selesai |
+| menu | `sv.p.<periode> > Bangun solid` | Bangun solid | selesai |
+| menu | `sv.p.<periode> > Export DTM + STR Surpac` | Export DTM + STR Surpac | selesai |
+| menu | `sv.p.<periode> > Export DXF #DFACE` | Export DXF #DFACE | selesai |
+| menu | `sv.p.<periode> > Export CSV volume` | Export CSV volume | selesai |
+| menu | `sv.p.<periode> > Ganti nama…` | Ganti nama… | selesai |
+| menu | `sv.p.<periode> > Hapus periode…` | Hapus periode… | selesai |
+| node | `sv.p.<periode>.pts` | sv.p.<periode>.pts | selesai |
+| node | `sv.p.<periode>.poly` | sv.p.<periode>.poly | selesai |
+| menu | `sv.p.<periode>.poly > + Digit poligon di flitch kerja` | + Digit poligon di flitch kerja | selesai |
+| node | `sv.p.<periode>.lv.<rl>` | sv.p.<periode>.lv.<rl> | selesai |
+| node | `sv.p.<periode>.poly.+` | sv.p.<periode>.poly.+ | selesai |
+| node | `sv.p.<periode>.par` | sv.p.<periode>.par | selesai |
+| node | `sv.p.<periode>.rep` | sv.p.<periode>.rep | selesai |
+| node | `sv.p.<periode>.res` | sv.p.<periode>.res | selesai |
+| perintah | `SV.addPer` | Periode baru (mingguan / bulanan) | selesai |
+| perintah | `SV.renPer` | Ganti nama | selesai |
+| perintah | `SV.delPer` | Hapus periode | selesai |
+| perintah | `SV.flApply` | ✓ Flitch kerja RL #–# di Sayatan #D | selesai |
+| perintah | `SV.dig` | Digit poligon tertutup di plan flitch kerja Solid Vein (snap ke titik | selesai |
+| perintah | `SV.dariTitikAtap` | Garis luar (alpha shape) dari titik pick-up ATAP di As-Mined, untuk fl | selesai |
+| perintah | `SV.dariAM` | Salin poligon As-Mined aktif di flitch aktif menjadi poligon batas Sol | selesai |
+| perintah | `SV.auto` | Usulan poligon untuk SEMUA file ber-flitch: garis luar gugus titik pic | selesai |
+| perintah | `SV.goLv` | Buka flitch ini | selesai |
+| perintah | `SV.edit` | Edit titik: geser (snap ke titik atap), sisip di tengah sisi, hapus ti | selesai |
+| perintah | `SV.delPoly` | Hapus | selesai |
+| perintah | `SV.lihat` | Poligon digambar di RL atas flitchnya; kamera #D didekatkan ke sana | selesai |
+| perintah | `SV.run` | Bangun solid | selesai |
+| modul | `manifold.js` | manifold-3d 3.5.4 (Apache License 2.0, https://github.com/elalish/manifold) -- boolean mesh untuk menyatukan s | selesai |
+| modul | `mfbool.js` | BOOLEAN MESH (MFB) -- dipakai GC-Ex Drill Hole & GC-Ex Block Model | selesai |
+| modul | `svbool_bm.js` | SOLID VEIN AKTUAL: SATUKAN PULAU (boolean union) -- GC-Ex Block Model 0.24.71 | selesai |
+| modul | `svein_bm.js` | SOLID VEIN AKTUAL (trial) — GC-Ex Block Model | selesai |
+| modul | `svrek_bm.js` | SOLID VEIN AKTUAL: REKONSILIASI DENGAN WIREFRAME MODEL -- GC-Ex Block Model 0.24.71 | selesai |
+| node | `sv.p.<…>.isl.<…>` | hanya muncul pada keadaan tertentu (svein_bm.js) | selesai |
+| perintah | `SVB.set` | fungsi di svbool_bm.js | selesai |
+| perintah | `SV.report` | fungsi di svein_bm.js | selesai |
+| perintah | `SV.repCopy` | fungsi di svein_bm.js | selesai |
+| perintah | `SV.repCsv` | fungsi di svein_bm.js | selesai |
+| perintah | `SV.selPer` | fungsi di svein_bm.js | selesai |
+| perintah | `SV.per` | fungsi di svein_bm.js | selesai |
+| perintah | `SV.dirty` | fungsi di svein_bm.js | selesai |
+| perintah | `SV.import` | fungsi di svein_bm.js | selesai |
+| perintah | `SV.clearPts` | fungsi di svein_bm.js | selesai |
+| perintah | `SV.fileOn` | fungsi di svein_bm.js | selesai |
+| perintah | `SV.files` | fungsi di svein_bm.js | selesai |
+| perintah | `SV.setFl` | fungsi di svein_bm.js | selesai |
+| perintah | `SV.delFile` | fungsi di svein_bm.js | selesai |
+| perintah | `SV.setFilt` | fungsi di svein_bm.js | selesai |
+| kendali | `SV.setFilt(z0)` | isian di svein_bm.js | selesai |
+| kendali | `SV.setFilt(z1)` | isian di svein_bm.js | selesai |
+| perintah | `SV.flSet` | fungsi di svein_bm.js | selesai |
+| kendali | `SV.flSet(fh)` | isian di svein_bm.js | selesai |
+| kendali | `SV.flSet(top)` | isian di svein_bm.js | selesai |
+| kendali | `SV.flSet(bot)` | isian di svein_bm.js | selesai |
+| perintah | `SV.setPar` | fungsi di svein_bm.js | selesai |
+| kendali | `SV.setPar(aEdge)` | isian di svein_bm.js | selesai |
+| kendali | `SV.setPar(snap)` | isian di svein_bm.js | selesai |
+| perintah | `SV.edDone` | fungsi di svein_bm.js | selesai |
+| perintah | `SV.polyOn` | fungsi di svein_bm.js | selesai |
+| kendali | `SV.setPar(dmax)` | isian di svein_bm.js | selesai |
+| kendali | `SV.setPar(method)` | isian di svein_bm.js | selesai |
+| kendali | `SV.setPar(zMode)` | isian di svein_bm.js | selesai |
+| kendali | `SV.setPar(rIdw)` | isian di svein_bm.js | selesai |
+| kendali | `SV.setPar(zTol)` | isian di svein_bm.js | selesai |
+| kendali | `SV.setPar(capPts)` | isian di svein_bm.js | selesai |
+| kendali | `SV.setPar(sg)` | isian di svein_bm.js | selesai |
+| kendali | `SV.setPar(gab)` | isian di svein_bm.js | selesai |
+| kendali | `SV.setPar(kum)` | isian di svein_bm.js | selesai |
+| kendali | `SV.setPar(reg)` | isian di svein_bm.js | selesai |
+| perintah | `SV.islVis` | fungsi di svein_bm.js | selesai |
+| perintah | `SV.expDtm` | fungsi di svein_bm.js | selesai |
+| perintah | `SV.expDxf` | fungsi di svein_bm.js | selesai |
+| perintah | `SV.expCsv` | fungsi di svein_bm.js | selesai |
+| perintah | `SVK.setMod` | fungsi di svrek_bm.js | selesai |
+| perintah | `SVK.set` | fungsi di svrek_bm.js | selesai |
+| kendali | `SVK.set(buf)` | isian di svrek_bm.js | selesai |
+| perintah | `SVK.hitung` | fungsi di svrek_bm.js | selesai |
+| perintah | `SVK.lihat` | fungsi di svrek_bm.js | selesai |
+| perintah | `SVK.ekspor` | fungsi di svrek_bm.js | selesai |
+| perintah | `SVK.csv` | fungsi di svrek_bm.js | selesai |
+| ekspor | `svein_bm.js : SV.expDtm` | jendela simpan dari SV.expDtm | selesai |
+| ekspor | `svein_bm.js : SV.expDxf` | jendela simpan dari SV.expDxf | selesai |
+| ekspor | `svein_bm.js : SV.expCsv` | jendela simpan dari SV.expCsv | selesai |
+| ekspor | `svein_bm.js : SV.repCsv` | jendela simpan dari SV.repCsv | selesai |
+| ekspor | `svrek_bm.js : SVK.ekspor` | jendela simpan dari SVK.ekspor | selesai |
+| ekspor | `svrek_bm.js : SVK.csv` | jendela simpan dari SVK.csv | selesai |
 
 ## Tahap 9
 

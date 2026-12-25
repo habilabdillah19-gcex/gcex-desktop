@@ -405,6 +405,23 @@ impl Vein {
         o.into_iter().map(|(_, v)| v).collect()
     }
 
+    /// Sidik jari semua masukan solid periode ke-`i`: berubah = solidnya harus dibangun lagi
+    pub fn cap(&self, i: usize) -> u64 {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut h = DefaultHasher::new();
+        let mut n = |v: f64| v.to_bits().hash(&mut h);
+        let q = &self.periode[i].par;
+        [q.jarak, q.z as u8 as f64, q.radius, q.tol, q.cara as u8 as f64].into_iter().for_each(&mut n);
+        [q.atap_titik, q.gabung, q.kumulatif, q.satukan].into_iter().for_each(|v| n(f64::from(v)));
+        for (b, l) in self.tingkat(i) {
+            for x in l.into_iter().filter(|x| x.aktif) {
+                x.b.into_iter().chain(x.p.iter().flatten().copied()).for_each(&mut n);
+            }
+            self.titik_flitch(b[0], q.tol).iter().flat_map(|t| t.p).for_each(&mut n);
+        }
+        h.finish()
+    }
+
     // ---------- titik atap ----------
     /// `fileFl`: isian tangan yang lengkap, atau RL dari nama berkas
     pub fn flitch_berkas(&self, n: &str) -> Option<[f64; 2]> {

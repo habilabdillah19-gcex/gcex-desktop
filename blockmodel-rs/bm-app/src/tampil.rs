@@ -350,6 +350,7 @@ impl App {
         self.baca_spasial();
         self.baca_dig();
         self.baca_tambang();
+        self.baca_vein();
     }
 
     // ---------- block model ----------
@@ -362,6 +363,7 @@ impl App {
         self.tb.bersihkan_macet();
         self.cetak.bersihkan_macet();
         self.lp.bersihkan_macet();
+        self.sv.bersihkan_macet();
         if self.v.blok.is_none() && self.proyek.is_some() && self.v.alasan.is_empty() {
             self.v.alasan = "Block model tidak selesai dimuat.".into();
         }
@@ -538,8 +540,8 @@ impl App {
         let mut u = Atur::bawaan(&m);
         u.siapkan(&m);
         let w = Arc::make_mut(&mut p.work);
-        // data as-mined project ikut ke block model yang baru
-        for k in ["am", "amData"] {
+        // data as-mined dan solid vein project ikut ke block model yang baru
+        for k in ["am", "amData", "sv"] {
             if let Some(v) = w["bxui"].get(k) {
                 u.lain_mut().insert(k.into(), v.clone());
             }

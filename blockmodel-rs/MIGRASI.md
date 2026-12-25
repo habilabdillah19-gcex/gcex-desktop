@@ -127,6 +127,20 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | Legenda | Kecilkan dan Tutup | satu tombol Kecilkan / Buka, diingat aplikasi |
 | Permukaan referensi dihapus | pilihan di Reporting menunjuk permukaan lain | pilihannya dilepas, urutan sesudahnya digeser |
 
+## Beda yang disengaja (tahap 8, Solid Vein Aktual)
+| Hal | HTML | Native |
+|---|---|---|
+| Pustaka boolean | manifold-3d 3.5.4 (WASM) | `manifold-rust` 0.19 (port Rust Manifold 3.5.4, Apache-2.0); volume dalam 0,01 % |
+| Irisan rekonsiliasi, solid aktual yang menembus dirinya sendiri | sebagian volume hilang (contoh uji: 869,557 m³) | neraca dijaga: tergali + dilusi = aktual (870,148 m³) |
+| Tanda "bangun solid lagi" | tidak muncul bila titik atap berubah, atau poligon periode sebelumnya berubah pada mode kumulatif | muncul; hilang lagi bila masukannya kembali seperti saat dibangun |
+| Ganti flitch selagi mendigit | poligonnya tersimpan di flitch yang baru | digitnya dibatalkan |
+| Poligon memotong dirinya sendiri | bertanya sebelum menyimpan | disimpan dengan peringatan |
+| SG berubah sesudah rekonsiliasi | ton lama tetap tampil tanpa tanda | hasilnya ditandai hitungan lama |
+| Edit bentuk | tidak bisa dibatalkan | ada tombol Batal |
+
+Bug HTML yang ditiru: di CSV titik atap berpemisah koma, Z berkutip dengan koma desimal (`"236,2"`) terbaca 236; pertemuan banyak poligon
+atas dan bawah yang tidak bisa dipasangkan rapi dapat menghasilkan solid **tidak tertutup** yang volumenya salah (lihat CATATAN_MALAM.md).
+
 ## Aturan menyimpan di jendela (`sesi.rs`)
 - Simpanan di komputer ini dan simpanan ke folder berjalan di antrean terpisah; jaringan yang macet tidak menahan simpanan lokal.
 - Menutup, membuka project lain, dan melepas folder selalu lewat `sesudah_aman`: simpan dulu, tunggu, tanya bila gagal / 20 detik.
@@ -160,6 +174,8 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | `asmined/hitung.rs`, `blok3d.rs`, `register.rs` | tiga penjaga ganda dimatikan | lolos karena penjaga lain memberi hasil yang sama |
 | `reporting.rs`, `ringkas.rs`, `topopit.rs` | 14 kerusakan (batas tepat, sb_frac, kadar kosong, sub-blok, SG, level terdalam) | 11 tertangkap; 3 awalnya **lolos**, ujinya ditambah |
 | `lapor.rs`, `pandang.rs`, `ui_spasial.rs` | 8 kerusakan (urutan permukaan, batas tertukar, kolom Y-X, topeng gabungan, urutan hitung) | 7 tertangkap; 1 setara (keadaannya dikosongkan lagi oleh panel) |
+| `vein/`: `bangun`, `boolean`, `laporan`, `mod` | 18 kerusakan (jarak sambung, arah volume, kumulatif, saringan flitch, toleransi, koma desimal, dll.) | 14 tertangkap; 4 awalnya **lolos**, tiga uji hitung tangan dan kasus `jembatan` ditambah, sekarang tertangkap |
+| `vein.rs`, `tambang.rs` | 8 kerusakan (tanda basi, digit ditinggalkan, kunci rekonsiliasi, hapus periode, tempel, dll.) | 7 tertangkap; 1 awalnya **lolos** (daftar ulang solid), ujinya ditambah |
 
 ## Membangun
 ```

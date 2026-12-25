@@ -174,6 +174,7 @@ impl App {
                     "reg" => self.simpul_reg(s),
                     "rep" => self.simpul_laporan(s),
                     "out" => self.simpul_lembar(s),
+                    "sv" => self.simpul_vein(s),
                     "set" => s.anak(vec![Simpul::baru("set.o", "Overlay"), Simpul::baru("set.v", "Tampilan & performa")]),
                     _ => s,
                 }
