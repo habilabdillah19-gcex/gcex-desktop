@@ -4,7 +4,7 @@ use eframe::egui;
 
 fn lukis(a: &mut App, ctx: &egui::Context, w: f32, h: f32) {
     let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w, h))), ..Default::default() };
-    let _ = ctx.run_ui(raw, |ui| a.lukis(ui));
+    ctx.run_ui(raw, |ui| a.lukis(ui)).textures_delta.clear();
 }
 
 /// Urutan node akar = Project Tree HTML (INVENTARIS.md); judulnya dicocokkan dengan data/inventaris/tahap.tsv.
@@ -347,7 +347,7 @@ fn pulihkan_dan_semua_jendela_terlukis() {
         // Esc membatalkan jendela apa pun
         let mut raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), ..Default::default() };
         raw.events.push(egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() });
-        let _ = m.ctx.run_ui(raw, |ui| a.lukis(ui));
+        m.ctx.run_ui(raw, |ui| a.lukis(ui)).textures_delta.clear();
         assert!(a.dialog.is_none());
     }
 }
@@ -363,7 +363,7 @@ fn nama_site_bisa_diketik_dengan_spasi() {
     a.proyek.as_mut().unwrap().setel_site("");
     let layar = |a: &mut App, ev: Vec<egui::Event>| {
         let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), events: ev, focused: true, ..Default::default() };
-        let _ = m.ctx.run_ui(raw, |ui| a.lukis(ui));
+        m.ctx.run_ui(raw, |ui| a.lukis(ui)).textures_delta.clear();
     };
     // isian nama site ada di bawah judul panel Properti; cari dengan Tab sampai huruf masuk
     for _ in 0..200 {
@@ -1620,7 +1620,7 @@ fn ekspor_dig_block_dan_nomor_bentrok() {
     assert!(h[0].0.starts_with("DigPlan_a_110-105") && h[0].0.ends_with(".str"), "{}", h[0].0);
     let f = m.d.join("hasil.str");
     let n = h.len();
-    a.tulis_hasil(f.clone(), h);
+    a.tulis_hasil(f.clone(), h, Box::new(|_| ()));
     m.selesai(&mut a);
     assert!(fs::read_to_string(&f).unwrap().contains("500010.000"));
     assert!(n == 1 || m.d.join("DigPlan_a_110-105.ssi").exists());
@@ -1723,7 +1723,7 @@ fn dig_block_masuk_database_proyek() {
 /// Lukis satu frame dengan masukan mouse.
 fn gerak(m: &Meja, a: &mut App, t: f64, e: Vec<egui::Event>) {
     let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), time: Some(t), events: e, ..Default::default() };
-    let _ = m.ctx.run_ui(raw, |ui| a.lukis(ui));
+    m.ctx.run_ui(raw, |ui| a.lukis(ui)).textures_delta.clear();
 }
 fn tombol(p: egui::Pos2, pressed: bool) -> egui::Event {
     egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }
@@ -1977,9 +1977,9 @@ fn material_boleh_berspasi() {
     let mut v = "HG".to_string();
     let layar = |v: &mut String, ev: Vec<egui::Event>| {
         let mut ubah = false;
-        let _ = m.ctx.run_ui(egui::RawInput { events: ev, focused: true, ..Default::default() }, |ui| {
+        m.ctx.run_ui(egui::RawInput { events: ev, focused: true, ..Default::default() }, |ui| {
             ubah = crate::ui_dig::teks_tunda(ui, "uji", v, "", 100.0);
-        });
+        }).textures_delta.clear();
         ubah
     };
     let tombol = |k| egui::Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
@@ -2003,7 +2003,8 @@ fn teks_layar(m: &Meja, a: &mut App) -> String {
     let mut o = String::new();
     for _ in 0..3 {
         let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1800.0, 1400.0))), ..Default::default() };
-        let f = m.ctx.run_ui(raw, |ui| a.lukis(ui));
+        let mut f = m.ctx.run_ui(raw, |ui| a.lukis(ui));
+        f.textures_delta.clear();
         o.clear();
         fn j(s: &egui::Shape, o: &mut String) {
             match s {
@@ -2124,4 +2125,417 @@ fn kadar_flitch_sama_di_laporan_dan_dig_block() {
     let k = |i: &str| s.iter().find_map(|s| ket(s, i)).unwrap();
     let (r, d) = (k("rep.fl.110_105"), k("dig.fl.110_105"));
     assert!(d.ends_with(&r), "{r} / {d}");
+}
+
+// ---------- tahap 6: As-Mined ----------
+use bm_core::asmined::sampel::Isi as IsiSampel;
+/// Flitch 110 – 105, tanggal 1 Des 2025 shift DS
+fn meja_tambang(nama: &str) -> (Meja, App) {
+    let (m, mut a) = meja_flitch(nama);
+    let r = &mut a.tb.am.reg;
+    (r.tanggal, r.shift, r.blok, r.pit) = ("2025-12-01".into(), "DS".into(), "15".into(), "P1".into());
+    a.tb.saring.tanggal = "2025-12-01".into();
+    a.tambang_berubah();
+    (m, a)
+}
+fn digit_am(m: &Meja, a: &mut App, p: &[[f64; 2]]) -> String {
+    let lama = a.tb.am.data.poligon.len();
+    a.digit_poligon();
+    m.selesai(a);
+    for q in p {
+        let q = di(a, q[0], q[1]);
+        assert!(a.klik_dig(q, false, false));
+    }
+    a.digit_selesai(false);
+    m.selesai(a);
+    a.tb.am.data.poligon.get(lama).map_or(String::new(), |x| x.id.clone())
+}
+fn ton_am(a: &App, id: &str) -> f64 {
+    a.tb.rinci(id).filter(|r| r.ada).map_or(f64::NAN, |r| r.ton)
+}
+/// Pilihan ke-`i` pada dialog yang terbuka
+fn jawab(a: &mut App, i: usize) {
+    let Some(Dialog::Pilih(_, _, mut l)) = a.dialog.take() else { panic!("tidak ada pilihan") };
+    (l.remove(i).1)(a);
+}
+const B0: [f64; 2] = [110.0, 105.0];
+
+#[test]
+fn poligon_asmined_didigit_dihitung_dan_tersimpan() {
+    let (m, mut a) = meja_tambang("am1");
+    let id = digit_am(&m, &mut a, &K1);
+    assert!(a.dig.l.is_empty(), "bukan dig block");
+    let r = a.tb.rinci(&id).expect("ada di register").clone();
+    // 4 blok 10 × 10 × 5 m, SG 2,5; kadar 0,7 dan 1,2
+    assert_eq!((r.ada, r.ton, r.bcm, r.luas), (true, 5000.0, 2000.0, 400.0));
+    assert!((r.ga - 0.95).abs() < 1e-6, "{}", r.ga);
+    assert!(r.kode.starts_with("P1_") && r.kode.contains("0112DS"), "{}", r.kode);
+    assert!(a.tb.pesan.starts_with("1 poligon dihitung"), "{}", a.tb.pesan);
+    assert!(!a.tb.gambar.muka.is_empty() && a.legenda_lapis().iter().any(|l| l.0.contains("Sub-blok")));
+    // bentuk yang sama persis ditolak
+    assert_eq!(digit_am(&m, &mut a, &K1), "");
+    assert_eq!(a.tb.am.data.poligon.len(), 1);
+    assert!(ada_kabar(&a, "tidak ditambahkan dua kali"));
+    let data = a.tb.am.data.clone();
+    let f = m.d.join("am1.prj");
+    a.catat_tampilan();
+    a.simpan_prj(f.clone(), None);
+    m.selesai(&mut a);
+    let mut b = m.app("Sari");
+    b.buka_berkas(f);
+    m.selesai(&mut b);
+    // NaN tidak sama dengan dirinya sendiri, jadi dibandingkan sebagai teks
+    assert_eq!(format!("{:?}", b.tb.am.data), format!("{data:?}"));
+    assert_eq!(b.tb.am.reg, a.tb.am.reg);
+    assert_eq!(b.tb.saring.tanggal, "2025-12-01");
+    // sub-blok tidak disimpan: angka register tetap, hasilnya dihitung lagi
+    assert!(b.tb.hasil.is_empty() && ton_am(&b, &id) == 5000.0);
+    b.hitung_semua();
+    m.selesai(&mut b);
+    assert!(b.tb.hasil_di(B0).is_some() && b.tb.pesan.starts_with("1 flitch dihitung ulang"), "{}", b.tb.pesan);
+}
+#[test]
+fn hitungan_basi_tidak_menimpa_perubahan() {
+    let (m, mut a) = meja_tambang("am2");
+    let id = digit_am(&m, &mut a, &K1);
+    a.hitung_flitch(B0);
+    lukis(&mut a, &m.ctx, 1280.0, 800.0);
+    assert!(a.tb.hitung_jalan().is_some());
+    // densitas diubah selagi flitch-nya dihitung
+    a.ubah_poligon(&id, false, |x| x.dens = Some(3.0));
+    m.selesai(&mut a);
+    assert_eq!((ton_am(&a, &id), a.tb.am.data.poligon[0].dens), (6000.0, Some(3.0)));
+    assert!(!a.tb.menghitung());
+}
+#[test]
+fn poligon_terkunci_tidak_bisa_diubah_sampai_dibuka() {
+    let (m, mut a) = meja_tambang("am3");
+    let id = digit_am(&m, &mut a, &K1);
+    // tanggal kosong: disalin tanpa mengunci
+    a.tb.saring.tanggal.clear();
+    assert!(a.salin_register().is_some());
+    assert!(a.tb.am.data.kunci.is_empty());
+    a.tb.saring.tanggal = "2025-12-01".into();
+    let t = a.salin_register().expect("ada baris");
+    assert!(t.contains(&a.tb.rinci(&id).unwrap().kode));
+    m.selesai(&mut a);
+    assert!(a.tb.rinci(&id).unwrap().terkunci);
+    let asli = format!("{:?}", a.tb.am.data.poligon);
+    a.ubah_poligon(&id, false, |x| x.blok = "99".into());
+    a.aktifkan_poligon(&id, false);
+    a.edit_poligon(&id);
+    a.tanya_hapus_poligon(&id);
+    a.hapus_poligon(&std::collections::BTreeSet::from([id.clone()]));
+    assert!(a.dig.edit.is_none() && a.dialog.is_none());
+    a.terapkan_bawaan();
+    assert_eq!(format!("{:?}", a.tb.am.data.poligon), asli);
+    // warna dan centang cetak tidak mengubah angka yang dilaporkan
+    a.ubah_poligon(&id, true, |x| x.warna = "#112233".into());
+    assert_eq!(a.tb.am.data.poligon[0].warna, "#112233");
+    // metode berubah: angka terkunci tetap
+    a.dig.s.surpac = false;
+    a.tb.am.reg.lantai_pickup = false;
+    a.hitung_flitch(B0);
+    m.selesai(&mut a);
+    assert_eq!(ton_am(&a, &id), 5000.0);
+    assert!(a.tb.pesan.contains("terkunci tidak dihitung ulang"), "{}", a.tb.pesan);
+    a.tanya_buka_kunci("2025-12-01|DS");
+    setuju(&mut a);
+    m.selesai(&mut a);
+    a.ubah_poligon(&id, false, |x| x.blok = "99".into());
+    assert_eq!(a.tb.am.data.poligon[0].blok, "99");
+}
+#[test]
+fn bentuk_poligon_asmined_disunting() {
+    let (m, mut a) = meja_tambang("am4");
+    let id = digit_am(&m, &mut a, &K1);
+    a.edit_poligon(&id);
+    m.selesai(&mut a);
+    let v = a.dig.versi;
+    // dua titik kanan (E 30) ditarik ke E 40
+    for n in [0.0, 20.0] {
+        let p = di(&a, 30.0, n);
+        assert!(a.edit_tekan(p));
+        let q = di(&a, 40.0, n);
+        a.edit_geser(q);
+        a.edit_lepas();
+    }
+    assert_eq!(ton_am(&a, &id), 5000.0, "belum disimpan");
+    a.edit_undo();
+    assert_eq!(a.garis_edit().unwrap().titik.iter().filter(|t| (t[0] - a.dig.sementara.as_ref().unwrap().titik[0][0]).abs() > 25.0).count(), 1);
+    let (p, q) = (di(&a, 30.0, 20.0), di(&a, 40.0, 20.0));
+    assert!(a.edit_tekan(p));
+    a.edit_geser(q);
+    a.edit_selesai();
+    m.selesai(&mut a);
+    assert_eq!(ton_am(&a, &id), 7500.0);
+    assert_eq!((a.tb.am.data.poligon.len(), a.dig.versi, a.dig.sementara.is_none()), (1, v, true));
+    // selesai tanpa mengubah apa pun: tidak dihitung ulang
+    a.edit_poligon(&id);
+    let v = a.tb.versi;
+    a.edit_selesai();
+    assert_eq!(a.tb.versi, v);
+}
+#[test]
+fn tampalan_dengan_poligon_terkunci_ditanyakan() {
+    let (m, mut a) = meja_tambang("am5");
+    digit_am(&m, &mut a, &K1);
+    a.salin_register();
+    a.tb.am.reg.shift = "NS".into();
+    let geser = |p: [[f64; 2]; 4], x: f64| p.map(|q| [q[0] + x, q[1]]);
+    let b = digit_am(&m, &mut a, &geser(K1, 10.0));
+    jawab(&mut a, 0);
+    m.selesai(&mut a);
+    assert_eq!(ton_am(&a, &b), 2500.0, "{}", a.tb.pesan_poligon);
+    a.hapus_poligon(&std::collections::BTreeSet::from([b]));
+    let b = digit_am(&m, &mut a, &geser(K1, 10.0));
+    jawab(&mut a, 1);
+    m.selesai(&mut a);
+    assert_eq!(ton_am(&a, &b), 5000.0);
+    assert!(a.tb.am.data.poligon[1].tampal.starts_with("200.0 m²"), "{}", a.tb.am.data.poligon[1].tampal);
+}
+#[test]
+fn dig_block_dipindah_dan_disalin_ke_asmined() {
+    let (m, mut a) = meja_tambang("am6");
+    let x = digit(&m, &mut a, "HG", &K1);
+    digit(&m, &mut a, "LG", &K2);
+    a.pindahkan_ke_asmined(&x);
+    setuju(&mut a);
+    m.selesai(&mut a);
+    assert!(a.dig.cari(&x).is_none() && a.dig.l.len() == 1);
+    assert_eq!((a.tb.am.data.poligon[0].sumber.as_str(), a.tb.am.data.poligon[0].b), ("dig block #17", B0));
+    a.ambil_dari_digitasi();
+    m.selesai(&mut a);
+    assert_eq!((a.tb.am.data.poligon.len(), a.dig.l.len()), (2, 1));
+    a.ambil_dari_digitasi();
+    assert!(a.tb.pesan_awas && a.tb.am.data.poligon.len() == 2);
+    // yang sudah ada di as-mined: dig block tidak dihapus
+    let y = a.dig.l[0].id.clone();
+    a.pindahkan_ke_asmined(&y);
+    setuju(&mut a);
+    assert_eq!(a.dig.l.len(), 1);
+}
+#[test]
+fn titik_lantai_dipakai_volume_dan_ditempeli() {
+    let (m, mut a) = meja_tambang("am7");
+    a.dig.s.surpac = false; // dipotong tepat di lantai, bukan blok utuh
+    let mut t = String::from("ID,X,Y,Z,KODE\n");
+    for (i, (x, y)) in [(15.0, 5.0), (25.0, 5.0), (25.0, 15.0), (15.0, 15.0), (21.3, 9.7)].iter().enumerate() {
+        t += &format!("T{i},{},{},106.0,TOE\n", 500_000.0 + x, 9_000_000.0 + y);
+    }
+    let f = m.d.join("lantai.csv");
+    fs::write(&f, t).unwrap();
+    a.impor_pickup(vec![f], false);
+    m.selesai(&mut a);
+    assert_eq!(a.tb.titik_tampil().len(), 5);
+    let id = digit_am(&m, &mut a, &K1);
+    // tebal 110 – 106 = 4 m
+    assert_eq!(ton_am(&a, &id), 4000.0);
+    // klik 8 poin dari titik pick-up menempel ke titiknya
+    a.digit_poligon();
+    let p = di(&a, 21.3, 9.7) + egui::vec2(6.0, 5.0);
+    a.klik_dig(p, false, false);
+    let q = a.dig.digit.as_ref().unwrap().titik[0];
+    assert!((q[0] + a.v.area.off[0] - 500_021.3).abs() < 1e-6 && (q[1] + a.v.area.off[1] - 9_000_009.7).abs() < 1e-6, "{q:?}");
+    a.dig.digit = None;
+    // titik yang disembunyikan tidak ditempeli
+    a.tb.am.data.tampil_lantai = false;
+    a.tambang_berubah();
+    m.selesai(&mut a);
+    assert!(a.tempel_pickup(p).is_none() && a.tb.titik_tampil().is_empty());
+    assert_eq!(ton_am(&a, &id), 4000.0);
+    a.hapus_titik_pickup(false);
+    setuju(&mut a);
+    m.selesai(&mut a);
+    assert_eq!(ton_am(&a, &id), 5000.0);
+}
+#[test]
+fn sampel_channel_memperbarui_kadar() {
+    let (m, mut a) = meja_tambang("am8");
+    let id = digit_am(&m, &mut a, &K1);
+    fs::write(m.d.join("c.csv"), format!("HoleID,East,North,RL,Azimuth,Dip,Depth\nC1,{},{},107.5,90,0,10\n", 500_012.0, 9_000_005.0)).unwrap();
+    fs::write(m.d.join("s.csv"), "HoleID,From,To,AU\nC1,0,5,9\nC1,5,10,9\n").unwrap();
+    a.impor_sampel(true, IsiSampel::Collar, m.d.join("c.csv"));
+    m.selesai(&mut a);
+    a.impor_sampel(true, IsiSampel::Assay, m.d.join("s.csv"));
+    m.selesai(&mut a);
+    assert_eq!((a.tb.sampel.lubang.len(), a.tb.sampel.komposit.len()), (1, 10));
+    let lama = a.tb.rinci(&id).unwrap().ga;
+    assert!((lama - 0.95).abs() < 1e-6, "sampel tidak menghitung sendiri");
+    a.hitung_flitch(B0);
+    m.selesai(&mut a);
+    let r = a.tb.rinci(&id).unwrap();
+    assert!(r.ga > 2.0 && r.pct > 0.0 && (r.go - 0.95).abs() < 1e-6, "{} {}", r.ga, r.pct);
+    a.impor_sampel(false, IsiSampel::Assay, m.d.join("tidak-ada.csv"));
+    m.selesai(&mut a);
+    assert!(a.kabar.iter().any(|k| k.awas));
+}
+#[test]
+fn tiga_d_hasil_kerja_menyembunyikan_block_model_sementara() {
+    let (m, mut a) = meja_tambang("am9");
+    digit(&m, &mut a, "HG", &K2);
+    let id = digit_am(&m, &mut a, &K1);
+    a.setel_3d_hasil(true);
+    m.selesai(&mut a);
+    assert!(!a.v.dua_d && !a.v.tampak && !a.v.say.potong);
+    let l = a.legenda_lapis();
+    assert!(l.iter().any(|l| l.0.starts_with("Dig block, rencana")) && l.iter().any(|l| l.0.starts_with("Block model as-mined")), "{l:?}");
+    assert!(!a.tb.gambar.muka.is_empty() && !a.tb.gambar.ruas.is_empty());
+    // tersimpan seperti sebelum tampilan ini dibuka
+    a.tampilan_berubah();
+    a.catat_tampilan();
+    let u = &a.proyek.as_ref().unwrap().work["ui"]["v"];
+    assert_eq!((u["bxShow"].as_bool(), u["sliceClip"].as_bool()), (Some(true), Some(true)));
+    a.setel_konteks_gc(true);
+    assert!(a.v.tampak);
+    a.setel_konteks_gc(false);
+    // kembali ke 2D: block model tampil lagi
+    a.buka_2d(true);
+    m.selesai(&mut a);
+    assert!(a.v.tampak && a.v.say.potong && !a.tb.tiga_d.on);
+    assert!(a.tb.gambar.legenda.iter().any(|l| l.0.contains("As-mined")) && ton_am(&a, &id) == 5000.0);
+}
+#[test]
+fn mode_kerja_mengingat_panel() {
+    let (m, mut a) = meja_tambang("am10");
+    a.pilih = "dig.str".into();
+    a.ke_mode(1, &m.ctx);
+    assert_eq!((a.pilih.as_str(), a.tb.tampil), ("am.3", true));
+    a.pilih = "reg.puz".into();
+    a.ke_mode(0, &m.ctx);
+    assert_eq!((a.pilih.as_str(), a.tb.tampil), ("dig.str", false));
+    a.ke_mode(1, &m.ctx);
+    assert_eq!((a.pilih.as_str(), a.tb.tampil), ("reg.puz", true));
+    // panel yang sudah tidak ada kembali ke bawaan
+    a.tb.ingat[0] = "dig.fl.x.hilang".into();
+    a.ke_mode(0, &m.ctx);
+    assert_eq!(a.pilih, "dig.auto");
+    a.nol_dan_simpan();
+    m.selesai(&mut a);
+    assert!(a.tb.nol && teks_layar(&m, &mut a).contains("Tampilkan lagi"));
+    a.ke_mode(1, &m.ctx);
+    assert!(!a.tb.nol);
+}
+#[test]
+fn block_model_diganti_atau_dihapus_data_asmined_tetap() {
+    let (m, mut a) = meja_tambang("am11");
+    let id = digit_am(&m, &mut a, &K1);
+    a.v.atur.sg_kol.clear();
+    a.v.atur.sg = 9.0;
+    a.atur_berubah();
+    impor(&m, &mut a, csv(&m, "b.csv", 0.0));
+    // setelan block model lama tidak terbawa, seperti di HTML
+    assert!(a.v.atur.sg != 9.0);
+    assert_eq!((a.tb.am.data.poligon.len(), a.tb.am.reg.pit.as_str()), (1, "P1"));
+    assert!(ada_kabar(&a, "Block model diganti") && a.tb.hasil.is_empty());
+    a.hapus_blok();
+    m.selesai(&mut a);
+    let f = m.d.join("tanpa.prj");
+    a.simpan_prj(f.clone(), None);
+    m.selesai(&mut a);
+    let mut b = m.app("Sari");
+    b.buka_berkas(f);
+    m.selesai(&mut b);
+    impor(&m, &mut b, csv(&m, "c.csv", 0.0));
+    assert_eq!(ton_am(&b, &id), 5000.0);
+}
+#[test]
+fn layout_dan_perbandingan_harian() {
+    let (m, mut a) = meja_tambang("am12");
+    digit(&m, &mut a, "HG", &K1);
+    assert_eq!(a.siap_cetak(), 0);
+    a.simpan_pdf(true);
+    m.selesai(&mut a);
+    assert!(a.kabar.iter().any(|k| k.awas), "layout kosong diberi tahu");
+    digit_am(&m, &mut a, &[[10.0, 0.0], [40.0, 0.0], [40.0, 20.0], [10.0, 20.0]]);
+    assert_eq!(a.siap_cetak(), 1);
+    let g = a.aktual(B0).unwrap();
+    assert_eq!((g.n, g.ton), (1, 7500.0));
+    assert!((g.kadar_ton() - 1.2).abs() < 1e-6 && (g.kadar("AU") - 1.2).abs() < 1e-6);
+    a.pilih = "rep.day".into();
+    let t = teks_layar(&m, &mut a);
+    assert!(t.contains("Aktual (as-mined)") && t.contains("+50"), "{t}");
+    a.buka_pratinjau(true);
+    m.selesai(&mut a);
+    assert!(!a.cetak.lembar().is_empty());
+    let n = a.cetak.lembar().len();
+    // pratinjau dig block menggantikannya
+    a.pratinjau_lembar();
+    m.selesai(&mut a);
+    assert!(!a.cetak.am && !a.cetak.lembar().is_empty(), "{n}");
+    assert!(a.nama_layout_tambang().ends_with(".pdf"));
+}
+#[test]
+fn laporan_periode_dan_flitch_belum_dihitung() {
+    let (m, mut a) = meja_tambang("am13");
+    a.tb.am.reg.otomatis = false;
+    digit_am(&m, &mut a, &K1);
+    a.tb.periode.rentang = bm_core::asmined::periode::Rentang::Kustom;
+    (a.tb.periode.dari, a.tb.periode.sampai) = ("2025-12-01".into(), "2025-12-07".into());
+    a.tb.periode.target = Some(4000.0);
+    a.buka_periode(None);
+    m.selesai(&mut a);
+    assert_eq!(a.tb.laporan.as_ref().unwrap().1.belum, [1, 1]);
+    a.hitung_belum();
+    m.selesai(&mut a);
+    lukis(&mut a, &m.ctx, 1280.0, 800.0);
+    let l = &a.tb.laporan.as_ref().unwrap().1;
+    assert_eq!((l.total.ton, l.belum, l.capai.unwrap()[1]), (5000.0, [0, 0], 125.0));
+    assert!(teks_layar(&m, &mut a).contains("tercapai 125"));
+}
+#[test]
+fn hasil_dihapus_poligon_tetap() {
+    let (m, mut a) = meja_tambang("am14");
+    let id = digit_am(&m, &mut a, &K1);
+    a.tanya_buang_hasil(Some(B0));
+    setuju(&mut a);
+    m.selesai(&mut a);
+    assert!(a.tb.hasil.is_empty() && a.tb.am.data.poligon.len() == 1, "{}", a.tb.pesan);
+    assert!(a.tb.pesan.contains("sub-blok). Poligon tetap ada"), "{}", a.tb.pesan);
+    // dihapus dari daftar: hasil flitch-nya ikut dibuang
+    a.hitung_flitch(B0);
+    m.selesai(&mut a);
+    a.tanya_hapus_poligon_flitch(B0);
+    setuju(&mut a);
+    m.selesai(&mut a);
+    assert!(a.tb.cari(&id).is_none() && a.tb.hasil.is_empty());
+}
+#[test]
+fn tabel_asmined_ikut_ke_database_proyek() {
+    let (m, mut a) = meja_tambang("am15");
+    digit_am(&m, &mut a, &K1);
+    let f = sambung_folder(&m, &mut a);
+    let baca = || rusqlite::Connection::open(f.join(bm_core::projdb::NAMA)).unwrap().query_row("SELECT COUNT(*), TOTAL(ton) FROM asmined", [], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?))).unwrap();
+    assert_eq!(baca(), (1, 5000.0));
+    digit_am(&m, &mut a, &K2);
+    tunggu_simpan(&m, &mut a);
+    assert_eq!(baca(), (2, 7500.0));
+}
+#[test]
+fn semua_panel_asmined_terlukis() {
+    let (m, mut a) = meja_tambang("am16");
+    digit(&m, &mut a, "HG", &K1);
+    let id = digit_am(&m, &mut a, &K1);
+    a.tb.sorot = id.clone();
+    a.tb.am.reg.atap = bm_core::asmined::Atap::Rata;
+    let mut l = vec![];
+    fn kumpul(s: &pohon::Simpul, l: &mut Vec<String>) {
+        l.push(s.id.clone());
+        s.anak.iter().for_each(|a| kumpul(a, l));
+    }
+    a.simpul().iter().filter(|s| ["am", "reg", "fl"].contains(&s.id.as_str())).for_each(|s| kumpul(s, &mut l));
+    assert!(l.contains(&format!("am.fl.110_105.a.{id}")) && l.contains(&format!("fl.110_105.am.{id}")), "{l:?}");
+    for n in l {
+        a.pilih = n.clone();
+        let t = teks_layar(&m, &mut a);
+        assert!(!t.contains("Belum dipindahkan"), "{n}");
+    }
+}
+#[test]
+fn tanggal_yang_tidak_ada_ditolak() {
+    let ya = crate::ui_tambang::tanggal_sah;
+    assert!(ya("2024-02-29") && ya("2025-12-31"));
+    for t in ["2025-02-29", "2025-13-01", "2025-00-10", "2025-1-1", "31-12-2025", "2025-12-01-1", ""] {
+        assert!(!ya(t), "{t}");
+    }
 }

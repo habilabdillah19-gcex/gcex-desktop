@@ -106,9 +106,13 @@ fn isi_menu(ui: &mut egui::Ui, m: Vec<Menu>, lalu: &mut Option<Aksi>) {
         }
     }
 }
+/// Kunci keadaan buka / tutup cabang `id`
+pub fn kunci_cabang(id: &str) -> egui::Id {
+    egui::Id::unique("pohon").with(id)
+}
 /// Satu node beserta anaknya. `lalu` = tindakan yang dijalankan sesudah pohon selesai dilukis.
 fn lukis(ui: &mut egui::Ui, s: Simpul, dalam: usize, pilih: &mut String, lalu: &mut Option<Aksi>) {
-    let kunci = egui::Id::unique("pohon").with(&s.id);
+    let kunci = kunci_cabang(&s.id);
     let mut buka = ui.data_mut(|d| *d.get_persisted_mut_or(kunci, true));
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 3.0;
@@ -165,6 +169,8 @@ impl App {
                     "wf" => self.simpul_wireframe(s),
                     "fl" => self.simpul_flitch(s),
                     "dig" => self.simpul_dig(s),
+                    "am" => self.simpul_am(s),
+                    "reg" => self.simpul_reg(s),
                     "rep" => self.simpul_laporan(s),
                     "out" => self.simpul_lembar(s),
                     "set" => s.anak(vec![Simpul::baru("set.o", "Overlay"), Simpul::baru("set.v", "Tampilan & performa")]),

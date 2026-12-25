@@ -351,6 +351,24 @@ impl Gabung {
             }
         }
     }
+    /// Poligon as-mined; kadar elemen ditimbang ton yang punya nilai (`amFl`)
+    pub fn tambah_aktual<'a>(&mut self, ton: f64, kadar: f64, luas: f64, vol: f64, el: impl IntoIterator<Item = (&'a str, f64, f64)>) {
+        self.n += 1;
+        self.ton += ton;
+        self.luas += luas;
+        self.vol += vol;
+        if kadar.is_finite() {
+            self.m += kadar * ton;
+        }
+        for (a, g, w) in el {
+            let w = if ton != 0.0 { w.min(ton) } else { w };
+            if g.is_finite() && w > 0.0 {
+                let e = self.s.entry(a.to_string()).or_default();
+                e[0] += g * w;
+                e[1] += w;
+            }
+        }
+    }
     pub fn dari<'a>(l: impl IntoIterator<Item = &'a Butir>) -> Gabung {
         l.into_iter().fold(Gabung::default(), |mut g, b| {
             g.tambah(b);

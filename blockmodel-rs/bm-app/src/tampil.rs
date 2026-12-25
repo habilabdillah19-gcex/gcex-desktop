@@ -288,11 +288,17 @@ impl App {
     pub fn catat_tampilan(&mut self) {
         self.catat_rujukan();
         self.catat_dig();
+        if !self.v.kotor {
+            return;
+        }
+        let bxui = self.atur_lengkap();
+        // block model yang disembunyikan sementara oleh 3D hasil kerja tetap tercatat tampil
+        let [tampak, potong] = self.tb.tiga_d.semula.unwrap_or([self.v.tampak, self.v.say.potong]);
         let v = &mut self.v;
         let Some(p) = self.proyek.as_mut().filter(|_| std::mem::take(&mut v.kotor)) else { return };
         let w = Arc::make_mut(&mut p.work);
         if v.blok.is_some() {
-            w["bxui"] = v.atur.ke_json();
+            w["bxui"] = bxui;
         }
         if !w["ui"].is_object() {
             w["ui"] = json!({});
@@ -302,9 +308,10 @@ impl App {
         }
         let u = &mut w["ui"]["v"];
         v.say.ke_json(u);
+        u["sliceClip"] = json!(potong);
         u["zex"] = json!(js::angka(v.zx));
         u["hoverOn"] = json!(v.hover);
-        u["bxShow"] = json!(v.tampak);
+        u["bxShow"] = json!(tampak);
         self.sp.atur.ke_json(u);
         u["dgAll"] = json!(self.dig.semua_3d);
     }
@@ -336,6 +343,7 @@ impl App {
         v.kotor = false;
         self.baca_spasial();
         self.baca_dig();
+        self.baca_tambang();
     }
 
     // ---------- block model ----------
@@ -345,6 +353,7 @@ impl App {
         self.v.menghitung = false;
         self.sp.bersihkan_macet();
         self.dig.bersihkan_macet();
+        self.tb.bersihkan_macet();
         self.cetak.bersihkan_macet();
         if self.v.blok.is_none() && self.proyek.is_some() && self.v.alasan.is_empty() {
             self.v.alasan = "Block model tidak selesai dimuat.".into();
@@ -522,11 +531,18 @@ impl App {
         let mut u = Atur::bawaan(&m);
         u.siapkan(&m);
         let w = Arc::make_mut(&mut p.work);
+        // data as-mined project ikut ke block model yang baru
+        for k in ["am", "amData"] {
+            if let Some(v) = w["bxui"].get(k) {
+                u.lain_mut().insert(k.into(), v.clone());
+            }
+        }
         w["bxName"] = json!(m.nama);
         w["hasBx"] = json!(true);
         w["src"] = m.src.clone();
         w["bx"] = j;
         w["bxui"] = u.ke_json();
+        self.v.atur = u;
         self.sumber = LetakSumber::Berkas(dari);
         let (nama, n) = (m.nama.clone(), m.n);
         self.pasang_blok(m, zix);
@@ -555,12 +571,17 @@ impl App {
         }
     }
     pub fn hapus_blok(&mut self) {
+        let am = self.sisa_tambang();
         let Some(p) = self.proyek.as_mut() else { return };
         if let Some(w) = Arc::make_mut(&mut p.work).as_object_mut() {
             for k in ["bx", "bxui", "bxName", "src", "hasBx"] {
                 w.shift_remove(k);
             }
+            if let Some(a) = am {
+                w.insert("bxui".into(), a);
+            }
         }
+        self.setel_3d_hasil(false);
         self.v.batal.store(true, Ordering::Relaxed);
         self.v.memuat = None;
         self.v.blok = None;
@@ -639,6 +660,10 @@ impl App {
         v.kam.arah(if g.datar { [0.0, 0.0, 1.0] } else { m });
     }
     pub fn buka_2d(&mut self, on: bool) {
+        if on {
+            // 3D hasil kerja menyembunyikan block model; di 2D block model dibutuhkan lagi
+            self.setel_3d_hasil(false);
+        }
         self.v.dua_d = on;
         self.v.alat = Alat::Tidak;
         self.v.paskan[1] |= on;

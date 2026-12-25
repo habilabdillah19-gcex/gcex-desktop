@@ -131,7 +131,7 @@ impl App {
                             let g = &self.dig.l[i];
                             let tujuan = self.cari_butir(b, &g.id).map_or(String::new(), |q| format!(" → {}", q.tujuan));
                             let (x, y) = (g.id.clone(), g.id.clone());
-                            Simpul::baru(format!("{id}.db.{}", g.id), judul_string(g) + &tujuan).menu(vec![butir("Buka flitch & sorot", move |a| a.buka_bidang(&x)), butir("Edit bentuk…", move |a| a.edit_mulai(&y))])
+                            Simpul::baru(format!("{id}.db.{}", g.id), judul_string(g) + &tujuan).menu(vec![butir("Buka flitch & sorot", move |a| a.buka_bidang(&x)), butir("Edit bentuk…", move |a| a.edit_mulai(&y)), crate::ui_tambang::butir_pindah(&g.id)])
                         })
                         .collect();
                     Simpul::baru(&id, nama_rl(b) + if aktif && strdb::sama(b, kini) { " (aktif)" } else { "" })
@@ -141,8 +141,9 @@ impl App {
                             butir("Lihat running grade & tonase", move |a| a.pilih = format!("rep.fl.{}", kode(b))),
                             Menu::Garis,
                             butir("Hapus semua dig block di flitch ini…", move |a| a.tanya_hapus_flitch(b)),
+                            butir("Hapus semua poligon as-mined di flitch ini…", move |a| a.tanya_hapus_poligon_flitch(b)),
                         ])
-                        .anak(vec![Simpul::baru(format!("{id}.db"), format!("Dig block ({})", idx.len())).anak(db)])
+                        .anak(std::iter::once(Simpul::baru(format!("{id}.db"), format!("Dig block ({})", idx.len())).anak(db)).chain(crate::ui_tambang::simpul_flitch_am(self, b, &id)).collect())
                 })
                 .collect();
             anak.push(Simpul::baru("fl.list", format!("Semua flitch ({})", l.len())).anak(kids));
@@ -703,6 +704,7 @@ impl App {
     fn ui_digit_tombol(&mut self, ui: &mut egui::Ui) {
         let Some(d) = &self.dig.digit else { return };
         let (n, db) = (d.titik.len(), d.db);
+        let (db, batal) = (db || d.am, d.am);
         ui.horizontal_wrapped(|ui| {
             if ui.add_enabled(n >= 3, egui::Button::new("Tutup & simpan (Enter)")).clicked() {
                 self.digit_selesai(true);
@@ -712,6 +714,9 @@ impl App {
             }
             if ui.add_enabled(n > 0, egui::Button::new("Hapus titik terakhir")).clicked() {
                 self.digit_undo();
+            }
+            if batal && self.pilih.starts_with("dig") && ui.button("Kembali ke As-Mined").clicked() {
+                self.pilih = "am.3".into();
             }
             if ui.button("Batal").clicked() {
                 self.dig.digit = None;
@@ -804,7 +809,7 @@ impl App {
         }
         t
     }
-    fn ui_butir_flitch(&mut self, ui: &mut egui::Ui, b: [f64; 2]) {
+    pub fn ui_butir_flitch(&mut self, ui: &mut egui::Ui, b: [f64; 2]) {
         let Some(l) = self.dig.rekap.as_ref().and_then(|r| r.semua.iter().find(|x| strdb::sama(x.0, b)).map(|x| x.1.iter().map(|q| (r.l[q.i].id.clone(), q.nama.clone())).collect::<Vec<_>>())) else {
             ui.spinner();
             return;
@@ -1180,7 +1185,7 @@ impl App {
             }
             ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
         }
-        if let Some(g) = self.dig.edit.as_ref().and_then(|e| self.dig.cari(&e.id)).map(|i| &self.dig.l[i]).filter(|_| datar) {
+        if let Some(g) = self.garis_edit().filter(|_| datar) {
             let t = self.titik_layar(g);
             garis(&t, g.tutup, Stroke::new(3.0, ORANYE));
             let n = if g.tutup { t.len() } else { t.len().saturating_sub(1) };
@@ -1213,7 +1218,7 @@ impl App {
                 Some((a, t)) => format!("{} titik · {} m² · {}", d.titik.len(), js::to_fixed(*a, 1), self.teks_ton(t.as_ref())),
                 None => format!("{} titik{}", d.titik.len(), if d.titik.len() < 3 { " · klik minimal 3 titik untuk poligon" } else { "" }),
             };
-            let j = format!("Digit {} di {}", if d.db { self.dig.s.bahan.clone() } else { "string".into() }, d.label);
+            let j = format!("Digit {} di {}", if d.am { "poligon AS-MINED".into() } else if d.db { self.dig.s.bahan.clone() } else { "string".into() }, d.label);
             bilah(ui, &mut |ui| {
                 ui.label(tema::tebal(&j));
                 ui.add(egui::Label::new(&t).wrap());
@@ -1223,9 +1228,12 @@ impl App {
         }
         if let Some(e) = &self.dig.edit {
             let (id, n) = (e.id.clone(), e.riwayat.len());
-            let Some(i) = self.dig.cari(&id) else { return };
-            let g = &self.dig.l[i];
-            let j = format!("Edit bentuk {} · {} m²", judul_string(g), g.luas().map_or("-".into(), |a| js::to_fixed(a, 1)));
+            let Some(g) = self.garis_edit() else { return };
+            let nama = match &e.am {
+                Some(a) => format!("poligon {}", self.tb.rinci(a).map_or("as-mined", |r| &r.kode)),
+                None => judul_string(g),
+            };
+            let j = format!("Edit bentuk {nama} · {} m²", g.luas().map_or("-".into(), |a| js::to_fixed(a, 1)));
             let t = self.butir(&id).map(|b| self.teks_ton(b.ton.as_ref()));
             bilah(ui, &mut |ui| {
                 ui.label(tema::tebal(&j));

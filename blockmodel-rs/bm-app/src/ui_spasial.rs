@@ -36,20 +36,20 @@ pub enum Jenis {
 const GARIS: &[&str] = &["str", "dxf", "csv", "txt", "xyz"];
 const MODEL: &[&str] = &["dtm", "str", "dxf", "msh", "obj"];
 
-fn pilih(judul: &str, nama: &str, jenis: &[&str]) -> Vec<PathBuf> {
+pub fn pilih(judul: &str, nama: &str, jenis: &[&str]) -> Vec<PathBuf> {
     rfd::FileDialog::new().set_title(judul).add_filter(nama, jenis).pick_files().unwrap_or_default()
 }
-fn nama(p: &std::path::Path) -> String {
+pub fn nama(p: &std::path::Path) -> String {
     p.file_name().unwrap_or_default().to_string_lossy().into_owned()
 }
-fn baca(p: &std::path::Path) -> Result<Vec<u8>, String> {
+pub fn baca(p: &std::path::Path) -> Result<Vec<u8>, String> {
     std::fs::read(p).map_err(|e| bm_core::folder::galat_io(&e))
 }
 fn baca_semua(f: &[PathBuf]) -> Result<Vec<mesh::Berkas>, String> {
     f.iter().map(|p| Ok((nama(p), baca(p).map_err(|e| format!("{}: {e}", nama(p)))?))).collect()
 }
 /// Baca tiap file; yang gagal dilaporkan tanpa membatalkan yang lain.
-fn tiap<T>(f: &[PathBuf], baca_isi: impl Fn(&str, &[u8]) -> Result<T, String>) -> (Vec<T>, Vec<String>) {
+pub fn tiap<T>(f: &[PathBuf], baca_isi: impl Fn(&str, &[u8]) -> Result<T, String>) -> (Vec<T>, Vec<String>) {
     let (mut o, mut gagal) = (vec![], vec![]);
     for p in f {
         let n = nama(p);

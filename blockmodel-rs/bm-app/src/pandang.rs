@@ -115,15 +115,20 @@ fn bidang(g: &Geom, pos: f64, k: [f64; 6]) -> Vec<P3> {
 
 impl App {
     pub fn ui_pandang(&mut self, ui: &mut egui::Ui) {
+        egui::Panel::top("mode").show(ui, |ui| self.bilah_mode(ui));
+        if self.tb.nol {
+            return self.ui_nol(ui);
+        }
         egui::Panel::top("alat").show(ui, |ui| self.bilah_alat(ui));
         egui::Panel::bottom("sayatan").show(ui, |ui| self.bilah_sayatan(ui));
         self.perbarui_pilihan();
         self.perbarui_lapis();
         self.perbarui_potongan();
         self.perbarui_dig();
+        self.perbarui_tambang();
         self.perbarui_lembar();
         self.perbarui_garis_dig();
-        if self.menghitung() || self.sp.menghitung() || self.dig.menghitung() {
+        if self.menghitung() || self.sp.menghitung() || self.dig.menghitung() || self.tb.menghitung() {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
         }
         egui::CentralPanel::default().frame(egui::Frame::new().fill(tema::latar_3d())).show(ui, |ui| {
@@ -413,6 +418,7 @@ impl App {
         let p = ui.painter_at(l);
         if self.v.dua_d { self.lukis_2d(&p, l) } else { self.lukis_3d(&p, l) }
         self.lukis_alat(ui, &p, &r);
+        self.lukis_tambang(&p);
         self.lukis_dig(ui, &p, &r);
         self.ui_legenda(ui, l);
         self.lukis_skala(&p, l);
@@ -584,7 +590,7 @@ impl App {
                 op: if komposit.is_some() { self.v.atur.op.max(0.35) } else { self.v.atur.op } as f32,
                 kotak,
                 versi,
-                ruas: ruas.chain(self.sp.potongan.gpu(asal)).chain(self.ruas_dig(asal)).collect(),
+                ruas: ruas.chain(self.sp.potongan.gpu(asal)).chain(self.ruas_tambang(asal)).chain(self.ruas_dig(asal)).collect(),
                 lapis: self.muka_tampil().into_iter().map(|m| Lapis { versi: m.versi, mvp: geser(if self.v.dua_d { [m.isi.asal[0], m.isi.asal[1], self.v.say.pos] } else { m.isi.asal }), isi: m.isi, op: m.op, latar: self.v.dua_d }).collect(),
                 segitiga: isi.into_iter().flat_map(|(g, w)| g.map(|q| t(q, w))).collect(),
             },
@@ -746,6 +752,10 @@ impl App {
             p.galley(q.min + vec2(6.0, 4.0), g, tema::tx());
         };
         if let Some((k, t)) = kursor.and_then(|k| Some((k, self.cari_titik(k)?))) {
+            kotak(k, t);
+            return;
+        }
+        if let Some((k, t)) = kursor.and_then(|k| Some((k, self.keterangan_tambang(k)?))) {
             kotak(k, t);
             return;
         }

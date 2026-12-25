@@ -150,6 +150,8 @@ impl Urung {
 pub struct Digit {
     /// dimulai sebagai dig block
     pub db: bool,
+    /// dimulai sebagai poligon as-mined
+    pub am: bool,
     pub titik: Vec<P3>,
     /// titik di sumbu Penampang 2D
     pub t2: Vec<[f64; 2]>,
@@ -160,9 +162,12 @@ pub struct Digit {
     /// luas dan tonase selama mendigit
     pub jalan: Option<(f64, Option<Tonase>)>,
 }
+pub type Lalu = Box<dyn FnOnce(&mut App) + Send>;
 #[derive(Default)]
 pub struct Edit {
     pub id: String,
+    /// poligon as-mined yang disunting; garisnya ada di `Dig::sementara`
+    pub am: Option<String>,
     /// titik yang sedang ditarik
     pub k: Option<usize>,
     pub riwayat: Vec<Vec<P3>>,
@@ -183,6 +188,8 @@ pub struct Dig {
     pub rekap: Option<Arc<Rekap>>,
     jalan: [bool; 2],
     pub digit: Option<Digit>,
+    /// bentuk poligon as-mined selama disunting
+    pub sementara: Option<Garis>,
     pub edit: Option<Edit>,
     /// string yang disorot
     pub sorot: String,
@@ -231,6 +238,7 @@ impl Default for Dig {
             rekap: None,
             jalan: [false; 2],
             digit: None,
+            sementara: None,
             edit: None,
             sorot: String::new(),
             popup: None,
@@ -467,7 +475,7 @@ impl App {
         let Some((m, z)) = self.v.bahan() else { return };
         let model = self.v.kunci_model();
         let (b, off) = (self.bangku(), self.v.area.off);
-        let perlu = self.flitch_aktif() || self.dig.digit.is_some() || self.dig.edit.is_some() || self.pilih.starts_with("fl") || self.pilih.starts_with("dig");
+        let perlu = self.flitch_aktif() || self.dig.digit.is_some() || self.dig.edit.is_some() || ["fl", "dig", "am", "reg"].contains(&self.pilih.split('.').next().unwrap_or(""));
         let kf = KunciFlitch { model, b, komposit: self.dig.s.komposit, off };
         if perlu && !self.dig.jalan[0] && self.dig.flitch.as_ref().is_none_or(|f| f.kunci != kf) {
             self.dig.jalan[0] = true;
@@ -506,14 +514,15 @@ impl App {
             });
         }
     }
-    /// `PDB.sync`: tabel dig block ke `gcex_proyek.db`, sesudah project tersimpan ke folder. Tabel `asmined` diisi tahap 6.
+    /// `PDB.sync`: tabel dig block ke `gcex_proyek.db`, sesudah project tersimpan ke folder.
     fn sinkron_db(&mut self) {
         let Some(f) = self.folder.clone().filter(|_| !self.tampak.hanya_baca && self.tampak.konflik.is_none()) else { return };
         let t = match &self.dig.rekap {
             Some(r) if !self.dig.l.is_empty() => projdb::tabel_digblock(&r.l, &r.semua, self.v.area.off),
             _ => projdb::tabel_digblock(&[], &[], [0.0; 2]),
         };
-        let isi = (self.tampak.dir.clone(), t.baris.clone());
+        let am = self.dengan_am(|h| projdb::tabel_asmined(&h.semua())).unwrap_or_else(|| projdb::tabel_asmined(&[]));
+        let isi = (self.tampak.dir.clone(), t.baris.iter().chain(&am.baris).cloned().collect());
         if self.dig.db_akhir.as_ref() == Some(&isi) {
             return;
         }
@@ -522,7 +531,7 @@ impl App {
         self.dig.db_akhir = Some(isi);
         self.kerja.simpan_folder(move || {
             let g = crate::sesi::kunci(&f);
-            let r = if g.hanya_baca || g.konflik.is_some() { Ok(false) } else { projdb::ke_folder(&akar, &g.dir, &kunci_db, &nama, env!("CARGO_PKG_VERSION"), &[t, projdb::tabel_asmined_kosong()]).map(|_| true) };
+            let r = if g.hanya_baca || g.konflik.is_some() { Ok(false) } else { projdb::ke_folder(&akar, &g.dir, &kunci_db, &nama, env!("CARGO_PKG_VERSION"), &[t, am]).map(|_| true) };
             Box::new(move |a: &mut App| {
                 if a.nomor != nomor {
                     return;
@@ -683,13 +692,17 @@ impl App {
         self.dig.popup = None;
         self.dig.pesan.clear();
         let geom = self.v.say.geom(&self.v.area);
-        self.dig.digit = Some(Digit { db, titik: vec![], t2: vec![], bidang: self.bidang(), label: self.v.say.label(&self.v.area), pos: self.v.say.pos, geom, jalan: None });
+        self.dig.digit = Some(Digit { db, am: false, titik: vec![], t2: vec![], bidang: self.bidang(), label: self.v.say.label(&self.v.area), pos: self.v.say.pos, geom, jalan: None });
     }
     /// Titik terdekat untuk ditempeli: sudut blok, lalu titik string yang ada.
     fn tempel(&mut self, p: Pos2, blok: f64) -> Option<[f64; 2]> {
         let (l, zx, off) = (self.v.layar, self.v.zx, self.v.area.off);
         let g = self.v.say.geom(&self.v.area);
         let q = self.v.p2.dari_layar(p, l, zx);
+        let am = self.dig.digit.as_ref().is_some_and(|d| d.am) || self.dig.edit.as_ref().is_some_and(|e| e.am.is_some());
+        if let Some(t) = Some(p).filter(|_| am && g.datar).and_then(|p| self.tempel_pickup(p)) {
+            return Some(t);
+        }
         if g.datar && self.dig.s.snap {
             let s0 = self.v.model().map_or(1.0, |m| m.s0);
             let tol = (blok * self.v.p2.mpp).max(if self.flitch_aktif() { s0 * 0.75 } else { 0.0 });
@@ -754,11 +767,20 @@ impl App {
     /// `dgFinish`: string disimpan. Poligon tertutup selagi flitch aktif langsung menjadi dig block.
     pub fn digit_selesai(&mut self, tutup: bool) {
         let Some(d) = &self.dig.digit else { return };
+        // poligon as-mined selalu tertutup
+        let tutup = tutup || (d.am && d.titik.len() >= 3);
+        if d.am && !tutup {
+            self.kabar("Poligon as-mined butuh minimal 3 titik.", true);
+            return;
+        }
         if d.titik.len() < if tutup { 3 } else { 2 } {
             self.kabar(if tutup { "String tertutup butuh minimal 3 titik." } else { "String butuh minimal 2 titik." }, true);
             return;
         }
         let d = self.dig.digit.take().unwrap();
+        if d.am {
+            return self.simpan_digit(d);
+        }
         let ket = if d.db { self.dig.s.bahan.clone() } else { self.dig.ket.trim().to_string() };
         let warna = PALET[self.dig.l.len() % PALET.len()].to_string();
         let datar = d.geom.datar;
@@ -927,23 +949,35 @@ impl App {
         self.dig.sorot = id.into();
         self.dig.edit = Some(Edit { id: id.into(), ..Default::default() });
     }
-    fn titik_edit(&self) -> Option<(usize, Vec<Pos2>)> {
-        let i = self.dig.cari(&self.dig.edit.as_ref()?.id)?;
+    pub fn garis_edit(&self) -> Option<&Garis> {
+        let e = self.dig.edit.as_ref()?;
+        if e.am.is_some() { self.dig.sementara.as_ref() } else { self.dig.cari(&e.id).map(|i| &self.dig.l[i]) }
+    }
+    fn garis_edit_mut(&mut self) -> Option<&mut Garis> {
+        let e = self.dig.edit.as_ref()?;
+        if e.am.is_some() { self.dig.sementara.as_mut() } else { self.dig.cari(&e.id).map(|i| &mut self.dig.l[i]) }
+    }
+    fn edit_berubah(&mut self) {
+        if self.dig.edit.as_ref().is_some_and(|e| e.am.is_none()) {
+            self.string_berubah();
+        }
+    }
+    fn titik_edit(&self) -> Option<Vec<Pos2>> {
         let off = self.v.area.off;
-        Some((i, self.dig.l[i].titik.iter().map(|q| self.v.p2.ke_layar([q[0] + off[0], q[1] + off[1]], self.v.layar, self.v.zx)).collect()))
+        Some(self.garis_edit()?.titik.iter().map(|q| self.v.p2.ke_layar([q[0] + off[0], q[1] + off[1]], self.v.layar, self.v.zx)).collect())
     }
     /// Titik (`Ok`) atau titik tengah garis (`Err`) di bawah kursor
     pub fn kena_edit(&self, p: Pos2) -> Option<Result<usize, usize>> {
-        let (i, t) = self.titik_edit()?;
+        let t = self.titik_edit()?;
         let d = |q: Pos2| (q - p).length();
         if let Some(k) = (0..t.len()).filter(|&k| d(t[k]) < 9.0).min_by(|a, b| d(t[*a]).total_cmp(&d(t[*b]))) {
             return Some(Ok(k));
         }
-        let n = if self.dig.l[i].tutup { t.len() } else { t.len().saturating_sub(1) };
+        let n = if self.garis_edit()?.tutup { t.len() } else { t.len().saturating_sub(1) };
         (0..n).find(|&k| d(t[k] + (t[(k + 1) % t.len()] - t[k]) / 2.0) < 8.0).map(Err)
     }
-    fn catat_riwayat(&mut self, i: usize) {
-        let t = self.dig.l[i].titik.clone();
+    fn catat_riwayat(&mut self) {
+        let Some(t) = self.garis_edit().map(|g| g.titik.clone()) else { return };
         let e = self.dig.edit.as_mut().unwrap();
         e.riwayat.push(t);
         if e.riwayat.len() > 50 {
@@ -952,12 +986,13 @@ impl App {
     }
     /// Mulai menarik titik; `true` = kursor memegang titik.
     pub fn edit_tekan(&mut self, p: Pos2) -> bool {
-        let (Some(k), Some((i, _))) = (self.kena_edit(p), self.titik_edit()) else { return false };
-        self.catat_riwayat(i);
+        let Some(k) = self.kena_edit(p) else { return false };
+        self.catat_riwayat();
         let k = match k {
             Ok(k) => k,
             Err(k) => {
-                let t = &mut self.dig.l[i].titik;
+                let Some(g) = self.garis_edit_mut() else { return false };
+                let t = &mut g.titik;
                 let (a, b) = (t[k], t[(k + 1) % t.len()]);
                 t.insert(k + 1, [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, a[2]]);
                 k + 1
@@ -967,46 +1002,52 @@ impl App {
         true
     }
     pub fn edit_geser(&mut self, p: Pos2) {
-        let (Some(k), Some((i, _))) = (self.dig.edit.as_ref().and_then(|e| e.k), self.titik_edit()) else { return };
+        let Some(k) = self.dig.edit.as_ref().and_then(|e| e.k) else { return };
         let s = self.tempel(p, 14.0);
         let q = s.unwrap_or_else(|| self.v.p2.dari_layar(p, self.v.layar, self.v.zx));
         let off = self.v.area.off;
         let f = |v: f64| (v * 1000.0).round() / 1000.0;
-        let t = &mut self.dig.l[i].titik[k];
+        let Some(t) = self.garis_edit_mut().and_then(|g| g.titik.get_mut(k)) else { return };
         (t[0], t[1]) = (f(q[0] - off[0]), f(q[1] - off[1]));
         self.dig.edit.as_mut().unwrap().tempel = s;
     }
     pub fn edit_lepas(&mut self) {
         let Some(e) = self.dig.edit.as_mut().filter(|e| e.k.is_some()) else { return };
         (e.k, e.tempel) = (None, None);
-        let id = e.id.clone();
-        if let Some(i) = self.dig.cari(&id) {
-            self.dig.l[i].rapikan();
+        if let Some(g) = self.garis_edit_mut() {
+            g.rapikan();
         }
-        self.string_berubah();
+        self.edit_berubah();
     }
     /// Shift+klik pada titik: titik dihapus (minimal tersisa 3)
     pub fn edit_hapus_titik(&mut self, p: Pos2) {
-        if let (Some(Ok(k)), Some((i, t))) = (self.kena_edit(p), self.titik_edit())
-            && t.len() > if self.dig.l[i].tutup { 3 } else { 2 }
+        if let (Some(Ok(k)), Some((n, tutup))) = (self.kena_edit(p), self.garis_edit().map(|g| (g.titik.len(), g.tutup)))
+            && n > if tutup { 3 } else { 2 }
         {
-            self.catat_riwayat(i);
-            self.dig.l[i].titik.remove(k);
-            self.string_berubah();
+            self.catat_riwayat();
+            if let Some(g) = self.garis_edit_mut() {
+                g.titik.remove(k);
+            }
+            self.edit_berubah();
         }
     }
     pub fn edit_undo(&mut self) {
-        if let Some((i, _)) = self.titik_edit()
-            && let Some(t) = self.dig.edit.as_mut().and_then(|e| e.riwayat.pop())
-        {
-            self.dig.l[i].titik = t;
-            self.string_berubah();
+        let Some(t) = self.dig.edit.as_mut().and_then(|e| e.riwayat.pop()) else { return };
+        if let Some(g) = self.garis_edit_mut() {
+            g.titik = t;
         }
+        self.edit_berubah();
     }
     pub fn edit_selesai(&mut self) {
         self.edit_lepas();
         let Some(e) = self.dig.edit.take() else { return };
         self.dig.sorot.clear();
+        if let Some(id) = &e.am {
+            if let Some(g) = self.dig.sementara.take().filter(|_| !e.riwayat.is_empty()) {
+                self.simpan_bentuk(id, &g);
+            }
+            return;
+        }
         if !e.riwayat.is_empty() && self.dig.cari(&e.id).is_some() {
             if self.dig.l.iter().any(|g| g.induk.as_ref() == Some(&e.id)) || self.dig.s.ganda {
                 // flitch milik stringnya: RL di panel bisa sudah diganti selama bentuknya disunting
@@ -1207,6 +1248,10 @@ impl App {
     }
     /// Pilih letak file, lalu tulis semua hasil di folder itu.
     pub fn simpan_hasil(&mut self, h: Vec<Hasil>) {
+        self.simpan_hasil_lalu(h, Box::new(|_| ()));
+    }
+    /// `lalu` dijalankan hanya bila berkasnya benar tersimpan.
+    pub fn simpan_hasil_lalu(&mut self, h: Vec<Hasil>, lalu: Lalu) {
         let Some((n, _)) = h.first() else { return };
         let ext = n.rsplit('.').next().unwrap_or("").to_string();
         let mut d = rfd::FileDialog::new().set_title("Simpan hasil ekspor").add_filter(ext.to_uppercase(), &[&ext]).set_file_name(n);
@@ -1215,11 +1260,11 @@ impl App {
             d = d.set_directory(akhir);
         }
         if let Some(f) = d.save_file() {
-            self.tulis_hasil(f, h);
+            self.tulis_hasil(f, h, lalu);
         }
     }
     /// File kedua dan seterusnya (mis. `.ssi`) ditulis di sebelah file pertama dengan namanya sendiri.
-    pub fn tulis_hasil(&mut self, f: PathBuf, h: Vec<Hasil>) {
+    pub fn tulis_hasil(&mut self, f: PathBuf, h: Vec<Hasil>, lalu: Lalu) {
         let dir = f.parent().map(PathBuf::from).unwrap_or_default();
         kunci(&self.pref).setel("folder_ekspor", json!(dir.to_string_lossy()));
         let folder = self.folder.clone();
@@ -1232,7 +1277,8 @@ impl App {
                     Err(e) => galat = Some(format!("{}: {e}", p.display())),
                 }
             }
-            if let Some(f) = folder.filter(|_| galat.is_none()) {
+            let utuh = galat.is_none();
+            if let Some(f) = folder.filter(|_| utuh) {
                 let f = kunci(&f);
                 for (n, isi) in &h {
                     match f.salin_ekspor(n, isi) {
@@ -1247,6 +1293,9 @@ impl App {
                 }
                 if let Some(e) = galat {
                     a.kabar(e, true);
+                }
+                if utuh {
+                    lalu(a);
                 }
             })
         });

@@ -10,6 +10,7 @@ mod pandang;
 mod pohon;
 mod render3d;
 mod sesi;
+mod tambang;
 mod tampil;
 mod tema;
 mod titipan;
@@ -18,6 +19,7 @@ mod ui_dig;
 mod ui_lembar;
 mod ui_proyek;
 mod ui_spasial;
+mod ui_tambang;
 #[cfg(test)]
 mod uji_ui;
 
@@ -52,6 +54,8 @@ pub struct App {
     pub sp: lapis::Spasial,
     pub dig: dig::Dig,
     pub cetak: ui_lembar::Cetak,
+    /// As-Mined
+    pub tb: tambang::Tambang,
     gelap: bool,
     layar_penuh: bool,
     pub gerbang: Gerbang,
@@ -126,6 +130,7 @@ impl App {
             sp: Default::default(),
             dig: Default::default(),
             cetak: Default::default(),
+            tb: Default::default(),
             gelap,
             layar_penuh: false,
             gerbang: Gerbang::Buka,
@@ -226,6 +231,7 @@ impl App {
         let ctx = ui.ctx().clone();
         self.ui_impor(&ctx);
         self.ui_pratinjau(&ctx);
+        self.ui_periode(&ctx);
         self.ui_dialog(&ctx);
         self.ui_sibuk(&ctx);
     }
@@ -249,6 +255,8 @@ impl App {
                     "wf" => self.ui_wireframe(ui),
                     "fl" => self.ui_flitch(ui),
                     "dig" => self.ui_dig(ui),
+                    "am" => self.ui_tambang(ui),
+                    "reg" => self.ui_register(ui),
                     "rep" => self.ui_laporan(ui),
                     "out" => self.ui_keluaran(ui),
                     x => drop(ui.label(format!("Belum dipindahkan (tahap {}).", pohon::tahap(x)))),
@@ -265,6 +273,16 @@ impl App {
         }
         if self.dialog.is_none() && self.sibuk.is_none() && self.tunda.is_none() && ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::S)) {
             self.simpan(true, "simpan manual");
+        }
+        if self.dialog.is_none() && self.sibuk.is_none() && self.tunda.is_none() && self.impor.is_none() && !ctx.egui_wants_keyboard_input() {
+            let alt = |k| ctx.input_mut(|i| i.consume_key(Modifiers::ALT, k));
+            if alt(Key::Num1) {
+                self.ke_mode(0, ctx);
+            } else if alt(Key::Num2) {
+                self.ke_mode(1, ctx);
+            } else if alt(Key::Num0) {
+                self.nol_dan_simpan();
+            }
         }
     }
     fn setel_layar_penuh(&mut self, ctx: &egui::Context) {

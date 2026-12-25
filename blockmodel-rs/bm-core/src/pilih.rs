@@ -41,6 +41,10 @@ impl Kelas {
 fn susun(batas: &[f64]) -> Vec<Kelas> {
     (0..=batas.len()).map(|k| Kelas { lo: (k > 0).then(|| batas[k - 1]), hi: batas.get(k).copied(), col: WARNA_KELAS[k % 10].into() }).collect()
 }
+/// `bxCls(a)`: kelas milik atribut `a`, atau kuantilnya bila belum pernah diatur
+pub fn kelas_atribut(m: &Model, u: &Atur, a: &str) -> Vec<Kelas> {
+    u.kelas.get(a).cloned().unwrap_or_else(|| m.num.get(a).map_or(vec![], |v| kuantil(v)))
+}
 /// `bxCls`: batas = kuantil 50 / 75 / 90 / 97 %, dua angka penting
 fn kuantil(a: &[f32]) -> Vec<Kelas> {
     let mut v: Vec<f64> = a.iter().step_by((a.len() / 20000).max(1)).filter(|v| v.is_finite()).map(|&v| v as f64).collect();

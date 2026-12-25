@@ -159,6 +159,8 @@ pub enum Id {
     /// ortofoto di plan 2D
     Orto2d,
     Model(usize),
+    /// sub-blok as-mined
+    Tambang,
 }
 #[derive(Clone)]
 pub struct Muka {
@@ -401,17 +403,20 @@ impl App {
                 let op = match id {
                     Id::Topo => u.topo_op,
                     Id::Pit => u.pit_op,
-                    Id::Orto | Id::Orto2d => u.orto_op,
+                    Id::Orto | Id::Orto2d | Id::Tambang => u.orto_op,
                     Id::Model(i) => self.sp.ruj.muka.get(i).map_or(0.0, |m| if self.v.say.potong { m.op.min(0.25) } else { m.op }),
                 };
                 Muka { id, versi: *v, isi: isi.clone(), op: op as f32 }
             })
             .collect();
+        // sub-blok as-mined di atas orthofoto (2D) dan sebelum permukaan tembus pandang (3D)
+        o.extend(self.tb.gambar.muka.iter().map(|(v, isi, op)| Muka { id: Id::Tambang, versi: *v, isi: isi.clone(), op: *op }));
         o.sort_by_key(|m| match m.id {
             Id::Model(i) => i as i64,
             Id::Pit => i64::MAX - 3,
             Id::Topo => i64::MAX - 2,
             Id::Orto | Id::Orto2d => i64::MAX - 1,
+            Id::Tambang => i64::MIN,
         });
         o
     }
@@ -420,7 +425,7 @@ impl App {
     pub fn legenda_lapis(&self) -> Vec<(String, [u8; 3])> {
         let (u, r) = (&self.sp.atur, &self.sp.ruj);
         let Some(p) = &self.proyek else { return vec![] };
-        let mut o = vec![];
+        let mut o = self.tb.gambar.legenda.clone();
         for (on, w, n, c, garis) in [(u.topo && Spasial::ada_topo(&p.data), u.topo_wujud, "Topografi", u.topo_warna, GARIS_TOPO), (u.pit && Spasial::ada_pit(&p.data), u.pit_wujud, "Desain pit", u.pit_warna, GARIS_PIT)] {
             if on && !self.v.dua_d {
                 o.push((n.to_string(), if w.muka() { c } else { garis }));

@@ -22,6 +22,8 @@ struct Kunci {
     dig: u64,
     data: u64,
     b: [f64; 2],
+    /// isi as-mined; None = lembar dig block
+    am: Option<u64>,
 }
 #[derive(Default)]
 pub struct Cetak {
@@ -29,6 +31,10 @@ pub struct Cetak {
     /// jendela pratinjau terbuka
     pub buka: bool,
     pub hal: usize,
+    /// yang dipratinjau layout as-mined, bukan dig block
+    pub am: bool,
+    /// alasan halaman kosong
+    galat: String,
     susunan: Option<Arc<Vec<Lembar>>>,
     jalan: bool,
     /// keadaan yang terakhir disusun; bila gagal tidak dicoba lagi sampai isinya berubah
@@ -50,6 +56,7 @@ impl Cetak {
     }
 }
 
+const TANPA_DIG: &str = "Belum ada dig block yang dicentang di flitch aktif.";
 fn ton_kadar(g: &Gabung) -> String {
     crate::dig::ton_kadar(g.ton, g.kadar_ton())
 }
@@ -106,7 +113,7 @@ impl App {
     }
     pub fn simpul_lembar(&self, s: Simpul) -> Simpul {
         s.anak(vec![
-            Simpul::baru("out.ly", "Layout & plot PDF").menu(vec![butir("Pratinjau", |a| a.pratinjau_lembar()), butir("Simpan PDF…", |a| a.simpan_pdf()), Menu::Garis, butir("Kembalikan semua posisi unsur", |a| a.ubah_tata(|t| t.letak.clear()))]),
+            Simpul::baru("out.ly", "Layout & plot PDF").menu(vec![butir("Pratinjau", |a| a.pratinjau_lembar()), butir("Simpan PDF…", |a| a.simpan_pdf(false)), Menu::Garis, butir("Kembalikan semua posisi unsur", |a| a.ubah_tata(|t| t.letak.clear()))]),
             Simpul::baru("out.str", "Export STR / DXF (Surpac)"),
             Simpul::tindakan("out.png", "Simpan gambar PNG…", |a| a.v.minta_png = true),
         ])
@@ -302,7 +309,7 @@ impl App {
     fn harian(&self) -> Option<Harian> {
         let (r, b) = (self.dig.rekap.as_ref()?, self.bangku());
         let (b, l) = r.semua.iter().find(|x| strdb::sama(x.0, b))?;
-        Some(Harian::dari(*b, r.elemen.clone(), l, &r.l))
+        Some(Harian { aktual: self.aktual(*b), ..Harian::dari(*b, r.elemen.clone(), l, &r.l) })
     }
     pub fn ekspor_harian(&mut self) {
         match self.harian() {
@@ -338,7 +345,38 @@ impl App {
                 });
             });
         }
-        catatan(ui, "Perbandingan rencana dengan aktual muncul di sini sesudah as-mined flitch ini dihitung.");
+        match &h.aktual {
+            None => catatan(ui, "Perbandingan rencana dengan aktual muncul di sini sesudah as-mined flitch ini dihitung."),
+            Some(a) => {
+                ui.label(tema::tebal("Rencana dan aktual (as-mined)"));
+                let beda = a.ton - h.total.ton;
+                let tanda = if beda >= 0.0 { "+" } else { "" };
+                egui::ScrollArea::horizontal().id_salt("aktual").show(ui, |ui| {
+                    egui::Grid::new("aktual").striped(true).show(ui, |ui| {
+                        for t in ["", "Blok", "Ton"].into_iter().chain(h.elemen.iter().map(String::as_str)) {
+                            ui.label(tema::tebal(t));
+                        }
+                        ui.end_row();
+                        for (n, g) in [("Rencana (dig block)", &h.total), ("Aktual (as-mined)", a)] {
+                            ui.label(n);
+                            ui.monospace(g.n.to_string());
+                            ui.monospace(id(g.ton, 0));
+                            for e in &h.elemen {
+                                ui.monospace(el_f(e, g.kadar(e), &u));
+                            }
+                            ui.end_row();
+                        }
+                        ui.label("Selisih");
+                        ui.monospace((a.n as i64 - h.total.n as i64).to_string());
+                        ui.monospace(format!("{tanda}{}", id(beda, 0)));
+                        ui.end_row();
+                    });
+                });
+                if h.total.ton > 0.0 {
+                    catatan(ui, format!("Selisih tonase {tanda}{}% dari rencana.", id(100.0 * beda / h.total.ton, 1)));
+                }
+            }
+        }
         if ui.button("Export CSV…").clicked() {
             self.ekspor_harian();
         }
@@ -395,7 +433,7 @@ impl App {
                 self.pratinjau_lembar();
             }
             if ui.add_enabled(n > 0, egui::Button::new(tema::tebal("Simpan PDF…"))).clicked() {
-                self.simpan_pdf();
+                self.simpan_pdf(false);
             }
             if ui.add_enabled(n > 0, egui::Button::new("Ringkasan CSV…")).clicked() {
                 self.ekspor_csv(move |h| Some(h.ringkasan_csv(b)));
@@ -457,6 +495,7 @@ impl App {
                 (&mut t.pit, "Desain pit"),
                 (&mut t.topo, "Kontur topografi"),
                 (&mut t.orto, "Ortofoto"),
+                (&mut t.bor, "Collar bor"),
                 (&mut t.lain, "String lain"),
                 (&mut t.legenda, "Legenda"),
                 (&mut t.utara, "Panah utara"),
@@ -532,21 +571,27 @@ impl App {
         (!p.is_empty()).then(|| bm_core::poligon::batas(&p))
     }
     fn kunci_lembar(&self) -> Kunci {
-        Kunci { model: self.v.kunci_model(), dig: self.dig.versi.max(self.dig.versi_tata), data: self.sp.versi_data, b: self.bangku() }
+        Kunci { model: self.v.kunci_model(), dig: self.dig.versi.max(self.dig.versi_tata), data: self.sp.versi_data, b: self.bangku(), am: self.cetak.am.then_some(self.tb.versi) }
     }
     /// Pekerjaan menyusun halaman, bebas dari jendela.
-    fn susun_lembar(&mut self) -> Option<(impl FnOnce() -> (Vec<Lembar>, Garis2) + Send + 'static, (u64, u64))> {
+    fn susun_lembar(&mut self, am: bool) -> Option<(impl FnOnce() -> (Result<Vec<Lembar>, String>, Garis2) + Send + 'static, (u64, u64))> {
         let (m, z) = self.v.bahan()?;
         let kg = (self.nomor, self.sp.versi_data);
         let garis = self.cetak.garis.as_ref().filter(|g| g.0 == kg).map(|g| g.1.clone());
         let data = self.proyek.as_ref()?.data.clone();
         let (u, s, l, t, zona, off) = (self.v.atur.clone(), self.dig.s.clone(), self.dig.l.clone(), self.cetak.tata.clone(), self.zona(), self.v.area.off);
         let (orto, k) = (self.sp.orto.clone().filter(|_| self.cetak.tata.orto), self.kunci_lembar());
+        let am = am.then(|| self.bahan_lembar_tambang());
         Some((
             move || {
                 let g = garis.unwrap_or_else(|| Arc::new(["topoData", "pitData"].map(|k| permukaan::garis(data.get(k)).into_iter().map(|p| p.into_iter().map(|q| [0, 1].map(|i| q[i] - off[i] + off[i])).collect()).collect())));
                 let e = BahanEkspor { m: &m, u: &u, s: &s, zix: z.as_ref().as_ref(), l: &l, off, zona: &zona };
-                let lembar = lembar::susun(&lembar::Bahan { e, t: &t, b: k.b, topo: &g[0], pit: &g[1], bor: &[], orto: orto.as_deref(), sumber: format!("BM {}", m.nama), jam: waktu::sekarang() });
+                let bor = if t.bor { crate::tambang::collar(&data) } else { vec![] };
+                let a = lembar::Bahan { e, t: &t, b: k.b, topo: &g[0], pit: &g[1], bor: &bor, orto: orto.as_deref(), sumber: format!("BM {}", m.nama), jam: waktu::sekarang() };
+                let lembar = match am {
+                    Some(q) => q.susun(&a, &m, &u, &s, &zona),
+                    None => Some(lembar::susun(&a)).filter(|l| !l.is_empty()).ok_or(TANPA_DIG.to_string()),
+                };
                 (lembar, g)
             },
             kg,
@@ -558,9 +603,16 @@ impl App {
             self.kabar("Belum ada dig block yang dicentang di flitch aktif.", true);
             return;
         }
-        (self.cetak.buka, self.cetak.hal) = (true, 0);
-        if self.cetak.susunan.is_none() {
-            self.cetak.dicoba = None;
+        self.buka_pratinjau(false);
+    }
+    pub fn buka_pratinjau(&mut self, am: bool) {
+        let c = &mut self.cetak;
+        if c.am != am {
+            (c.susunan, c.tekstur) = (None, None);
+        }
+        (c.buka, c.hal, c.am) = (true, 0, am);
+        if c.susunan.is_none() {
+            c.dicoba = None;
         }
     }
     /// Selama pratinjau terbuka, halaman disusun ulang di latar setiap isinya berubah.
@@ -568,7 +620,7 @@ impl App {
         if !self.cetak.buka || self.cetak.jalan || self.cetak.dicoba.as_ref() == Some(&self.kunci_lembar()) {
             return;
         }
-        let Some((f, kg)) = self.susun_lembar() else { return };
+        let Some((f, kg)) = self.susun_lembar(self.cetak.am) else { return };
         let nomor = self.nomor;
         self.cetak.jalan = true;
         self.cetak.dicoba = Some(self.kunci_lembar());
@@ -578,6 +630,8 @@ impl App {
                 if a.nomor == nomor {
                     let c = &mut a.cetak;
                     c.jalan = false;
+                    c.galat = s.as_ref().err().cloned().unwrap_or_default();
+                    let s = s.unwrap_or_default();
                     c.hal = c.hal.min(s.len().saturating_sub(1));
                     c.garis = Some((kg, g));
                     c.susunan = Some(Arc::new(s));
@@ -587,18 +641,19 @@ impl App {
             })
         });
     }
-    pub fn simpan_pdf(&mut self) {
-        let Some((f, _)) = self.susun_lembar() else { return self.kabar("Import block model dulu.", true) };
-        let (zona, b) = (self.zona(), self.bangku());
+    pub fn simpan_pdf(&mut self, am: bool) {
+        let Some((f, _)) = self.susun_lembar(am) else { return self.kabar("Import block model dulu.", true) };
+        let zona = self.zona();
+        let nama = if am { self.nama_layout_tambang() } else { lembar::nama_pdf(&zona, self.bangku()) };
         self.latar("Menyusun PDF…".into(), move || {
             let l = f().0;
-            let isi = (!l.is_empty()).then(|| (l.len(), lembar::pdf(&l, &zona)));
+            let isi = l.map(|l| (l.len(), lembar::pdf(&l, &zona)));
             Box::new(move |a: &mut App| match isi {
-                Some((n, isi)) => {
+                Ok((n, isi)) => {
                     a.kabar(format!("{n} halaman PDF siap disimpan ({} KB).", js::ribuan(isi.len() / 1024)), false);
-                    a.simpan_hasil(vec![(lembar::nama_pdf(&zona, b), isi)]);
+                    a.simpan_hasil(vec![(nama, isi)]);
                 }
-                None => a.kabar("Belum ada dig block yang dicentang di flitch aktif.", true),
+                Err(e) => a.kabar(e, true),
             })
         });
     }
@@ -637,7 +692,7 @@ impl App {
                     ui.label(format!("Halaman {} / {n}{}", self.cetak.hal + 1, if s > 0.0 { format!(" · skala 1 : {}", js::angka(s)) } else { String::new() }));
                 }
                 if ui.button(tema::tebal("Simpan PDF…")).clicked() {
-                    self.simpan_pdf();
+                    self.simpan_pdf(self.cetak.am);
                 }
                 if self.cetak.jalan {
                     ui.spinner();
@@ -645,7 +700,7 @@ impl App {
             });
             let Some(s) = self.cetak.susunan.clone() else { return };
             let Some(l) = s.get(self.cetak.hal) else {
-                catatan(ui, "Belum ada dig block yang dicentang di flitch aktif.");
+                catatan(ui, self.cetak.galat.clone());
                 return;
             };
             let geser = self.cetak.tata.kaya && self.cetak.tata.geser && l.bidang.is_some();
