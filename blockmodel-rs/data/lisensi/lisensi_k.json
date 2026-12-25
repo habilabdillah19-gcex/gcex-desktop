@@ -1,0 +1,1059 @@
+{
+ "pub_spki": "MCowBQYDK2VwAyEA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+ "mid": "BAQ2-JERA-VQCM-2FSF",
+ "hari": "2026-12-21",
+ "id_mentah": [
+  [
+   "guid:00000000-1111-2222-3333-444455556666",
+   "F036-7KJY-G2K1-A32K"
+  ],
+  [
+   "guid:abcdef01-2345-6789-abcd-ef0123456789",
+   "57X1-66VG-FQYH-95SG"
+  ],
+  [
+   "host:pc-fiktif|cpu x|aa:bb:cc:dd:ee:ff",
+   "2C51-B2YP-RZAN-R943"
+  ]
+ ],
+ "kunci": {
+  "sah": "GCEX1.eyJ2IjoxLCJpZCI6IkwtVUpJLTEiLCJtIjoiQkFRMi1KRVJBLVZRQ00tMkZTRiIsImEiOlsicHNvIl0sIm4iOiJQZW5nZ3VuYSBGaWt0aWYiLCJvIjoiT3JnYW5pc2FzaSBGaWt0aWYiLCJpIjoiMjAyNi0wMS0wMSIsImUiOiIifQ.zz_8ATUwKOlOAsnFXiMqWmvnfdXWHYMRDtUx_3UZDrPdnXdIC7XWnwKnUdaOje793ebo2fZW9we1x71HOlwYCA",
+  "semua": "GCEX1.eyJ2IjoxLCJpZCI6IkwtVUpJLTEiLCJtIjoiQkFRMi1KRVJBLVZRQ00tMkZTRiIsImEiOlsiKiJdLCJuIjoiUGVuZ2d1bmEgRmlrdGlmIiwibyI6Ik9yZ2FuaXNhc2kgRmlrdGlmIiwiaSI6IjIwMjYtMDEtMDEiLCJlIjoiIn0.X_lM8ur0R1w6ms4QTAApwggKSVZvrEhbU7NJBkGB0Nbyi-TXKmeyyTp1fnAT_ovi2Cx4qGMpG0vCGuBUSN_uBw",
+  "lain_app": "GCEX1.eyJ2IjoxLCJpZCI6IkwtVUpJLTEiLCJtIjoiQkFRMi1KRVJBLVZRQ00tMkZTRiIsImEiOlsiYm0iLCJkaCJdLCJuIjoiUGVuZ2d1bmEgRmlrdGlmIiwibyI6Ik9yZ2FuaXNhc2kgRmlrdGlmIiwiaSI6IjIwMjYtMDEtMDEiLCJlIjoiIn0.wop6oQh-rRzXA1RbR7yiZoxx8xaPqfcCM4crOtt1nb5hsjHE2GamCgyuhAKVgwzL2xaw0GJqn-2SdyZXUz1UCQ",
+  "lain_pc": "GCEX1.eyJ2IjoxLCJpZCI6IkwtVUpJLTEiLCJtIjoiQUFBQS1CQkJCLUNDQ0MtRERERCIsImEiOlsicHNvIl0sIm4iOiJQZW5nZ3VuYSBGaWt0aWYiLCJvIjoiT3JnYW5pc2FzaSBGaWt0aWYiLCJpIjoiMjAyNi0wMS0wMSIsImUiOiIifQ.dCKMXZ6YNwxnk5wMTZD-A8c3x1wnR_ztKW1vPda75_qg5HmVJg3aQl4u3g9iYeZudMy7o5Fbsq-QJPBmwcF-DQ",
+  "exp": "GCEX1.eyJ2IjoxLCJpZCI6IkwtVUpJLTEiLCJtIjoiQkFRMi1KRVJBLVZRQ00tMkZTRiIsImEiOlsicHNvIl0sIm4iOiJQZW5nZ3VuYSBGaWt0aWYiLCJvIjoiT3JnYW5pc2FzaSBGaWt0aWYiLCJpIjoiMjAyNi0wMS0wMSIsImUiOiIyMDI2LTA2LTMwIn0.h2cSYeayPaA3YgRDfZYgiw_BQ5spurGwwzeVW6_nifLqzbjJjepAkAIsaPcIu86VT_vUDlnfQmdYiFq59gviDg",
+  "exp_jauh": "GCEX1.eyJ2IjoxLCJpZCI6IkwtVUpJLTEiLCJtIjoiQkFRMi1KRVJBLVZRQ00tMkZTRiIsImEiOlsicHNvIl0sIm4iOiJQZW5nZ3VuYSBGaWt0aWYiLCJvIjoiT3JnYW5pc2FzaSBGaWt0aWYiLCJpIjoiMjAyNi0wMS0wMSIsImUiOiIyMDk5LTEyLTMxIn0.OVcX8RlCWbGwmlDvA4zzy-rVwLulmYblmckBi3HgRSrXYgUqWKsrfXPp0yHIUT5DXG-3H5ARVkwqIKmKkXVqAw",
+  "ubah": "GCEX1.eyJ2IjoxLCJpZCA6IkwtVUpJLTEiLCJtIjoiQkFRMi1KRVJBLVZRQ00tMkZTRiIsImEiOlsicHNvIl0sIm4iOiJQZW5nZ3VuYSBGaWt0aWYiLCJvIjoiT3JnYW5pc2FzaSBGaWt0aWYiLCJpIjoiMjAyNi0wMS0wMSIsImUiOiIifQ.zz_8ATUwKOlOAsnFXiMqWmvnfdXWHYMRDtUx_3UZDrPdnXdIC7XWnwKnUdaOje793ebo2fZW9we1x71HOlwYCA",
+  "format": "GCEX2.eyJ2IjoxLCJpZCI6IkwtVUpJLTEiLCJtIjoiQkFRMi1KRVJBLVZRQ00tMkZTRiIsImEiOlsicHNvIl0sIm4iOiJQZW5nZ3VuYSBGaWt0aWYiLCJvIjoiT3JnYW5pc2FzaSBGaWt0aWYiLCJpIjoiMjAyNi0wMS0wMSIsImUiOiIifQ.zz_8ATUwKOlOAsnFXiMqWmvnfdXWHYMRDtUx_3UZDrPdnXdIC7XWnwKnUdaOje793ebo2fZW9we1x71HOlwYCA",
+  "rusak": "GCEX1.!!!.zz_8ATUwKOlOAsnFXiMqWmvnfdXWHYMRDtUx_3UZDrPdnXdIC7XWnwKnUdaOje793ebo2fZW9we1x71HOlwYCA",
+  "spasi": "GCEX1.eyJ2IjoxLCJpZCI6IkwtVUpJ\n  LTEiLCJtIjoiQkFRMi1KRVJBLVZRQ00tMkZTRiIsImEiOlsicHNvIl0sIm4iOiJQZW5nZ3VuYSBGaWt0aWYiLCJvIjoiT3JnYW5pc2FzaSBGaWt0aWYiLCJpIjoiMjAyNi0wMS0wMSIsImUiOiIifQ.zz_8ATUwKOlOAsnFXiMqWmvnfdXWHYMRDtUx_3UZDrPdnXdIC7XWnwKnUdaOje793ebo2fZW9we1x71HOlwYCA"
+ },
+ "kasus": [
+  {
+   "nama": "sah",
+   "app": "pso",
+   "last": null,
+   "ok": true,
+   "reason": "",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "sah",
+   "app": "pso",
+   "last": "2026-07-15",
+   "ok": true,
+   "reason": "",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "sah",
+   "app": "pso",
+   "last": "2999-01-01",
+   "ok": true,
+   "reason": "",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "sah",
+   "app": "ow",
+   "last": null,
+   "ok": false,
+   "reason": "Kunci ini tidak berlaku untuk Ore Works (berlaku: Pit Shell Optimization).",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "sah",
+   "app": "ow",
+   "last": "2026-07-15",
+   "ok": false,
+   "reason": "Kunci ini tidak berlaku untuk Ore Works (berlaku: Pit Shell Optimization).",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "sah",
+   "app": "ow",
+   "last": "2999-01-01",
+   "ok": false,
+   "reason": "Kunci ini tidak berlaku untuk Ore Works (berlaku: Pit Shell Optimization).",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "semua",
+   "app": "pso",
+   "last": null,
+   "ok": true,
+   "reason": "",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "*"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "semua",
+   "app": "pso",
+   "last": "2026-07-15",
+   "ok": true,
+   "reason": "",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "*"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "semua",
+   "app": "pso",
+   "last": "2999-01-01",
+   "ok": true,
+   "reason": "",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "*"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "semua",
+   "app": "ow",
+   "last": null,
+   "ok": true,
+   "reason": "",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "*"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "semua",
+   "app": "ow",
+   "last": "2026-07-15",
+   "ok": true,
+   "reason": "",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "*"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "semua",
+   "app": "ow",
+   "last": "2999-01-01",
+   "ok": true,
+   "reason": "",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "*"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "lain_app",
+   "app": "pso",
+   "last": null,
+   "ok": false,
+   "reason": "Kunci ini tidak berlaku untuk Pit Shell Optimization (berlaku: GC-Ex Block Model, GC-Ex Drillhole).",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "bm",
+     "dh"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "lain_app",
+   "app": "pso",
+   "last": "2026-07-15",
+   "ok": false,
+   "reason": "Kunci ini tidak berlaku untuk Pit Shell Optimization (berlaku: GC-Ex Block Model, GC-Ex Drillhole).",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "bm",
+     "dh"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "lain_app",
+   "app": "pso",
+   "last": "2999-01-01",
+   "ok": false,
+   "reason": "Kunci ini tidak berlaku untuk Pit Shell Optimization (berlaku: GC-Ex Block Model, GC-Ex Drillhole).",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "bm",
+     "dh"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "lain_app",
+   "app": "ow",
+   "last": null,
+   "ok": false,
+   "reason": "Kunci ini tidak berlaku untuk Ore Works (berlaku: GC-Ex Block Model, GC-Ex Drillhole).",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "bm",
+     "dh"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "lain_app",
+   "app": "ow",
+   "last": "2026-07-15",
+   "ok": false,
+   "reason": "Kunci ini tidak berlaku untuk Ore Works (berlaku: GC-Ex Block Model, GC-Ex Drillhole).",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "bm",
+     "dh"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "lain_app",
+   "app": "ow",
+   "last": "2999-01-01",
+   "ok": false,
+   "reason": "Kunci ini tidak berlaku untuk Ore Works (berlaku: GC-Ex Block Model, GC-Ex Drillhole).",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "bm",
+     "dh"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "lain_pc",
+   "app": "pso",
+   "last": null,
+   "ok": false,
+   "reason": "Kunci ini untuk komputer lain (ID AAAA-BBBB-CCCC-DDDD). ID komputer ini: BAQ2-JERA-VQCM-2FSF.",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "AAAA-BBBB-CCCC-DDDD"
+   }
+  },
+  {
+   "nama": "lain_pc",
+   "app": "pso",
+   "last": "2026-07-15",
+   "ok": false,
+   "reason": "Kunci ini untuk komputer lain (ID AAAA-BBBB-CCCC-DDDD). ID komputer ini: BAQ2-JERA-VQCM-2FSF.",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "AAAA-BBBB-CCCC-DDDD"
+   }
+  },
+  {
+   "nama": "lain_pc",
+   "app": "pso",
+   "last": "2999-01-01",
+   "ok": false,
+   "reason": "Kunci ini untuk komputer lain (ID AAAA-BBBB-CCCC-DDDD). ID komputer ini: BAQ2-JERA-VQCM-2FSF.",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "AAAA-BBBB-CCCC-DDDD"
+   }
+  },
+  {
+   "nama": "lain_pc",
+   "app": "ow",
+   "last": null,
+   "ok": false,
+   "reason": "Kunci ini untuk komputer lain (ID AAAA-BBBB-CCCC-DDDD). ID komputer ini: BAQ2-JERA-VQCM-2FSF.",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "AAAA-BBBB-CCCC-DDDD"
+   }
+  },
+  {
+   "nama": "lain_pc",
+   "app": "ow",
+   "last": "2026-07-15",
+   "ok": false,
+   "reason": "Kunci ini untuk komputer lain (ID AAAA-BBBB-CCCC-DDDD). ID komputer ini: BAQ2-JERA-VQCM-2FSF.",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "AAAA-BBBB-CCCC-DDDD"
+   }
+  },
+  {
+   "nama": "lain_pc",
+   "app": "ow",
+   "last": "2999-01-01",
+   "ok": false,
+   "reason": "Kunci ini untuk komputer lain (ID AAAA-BBBB-CCCC-DDDD). ID komputer ini: BAQ2-JERA-VQCM-2FSF.",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "AAAA-BBBB-CCCC-DDDD"
+   }
+  },
+  {
+   "nama": "exp",
+   "app": "pso",
+   "last": null,
+   "ok": false,
+   "reason": "Lisensi kedaluwarsa sejak 2026-06-30. Minta kunci baru ke penerbit GC-Ex.",
+   "expired": true,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "2026-06-30",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "exp",
+   "app": "pso",
+   "last": "2026-07-15",
+   "ok": false,
+   "reason": "Lisensi kedaluwarsa sejak 2026-06-30. Minta kunci baru ke penerbit GC-Ex.",
+   "expired": true,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "2026-06-30",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "exp",
+   "app": "pso",
+   "last": "2999-01-01",
+   "ok": false,
+   "reason": "Lisensi kedaluwarsa (2026-06-30); tanggal komputer lebih awal dari pemakaian terakhir (2999-01-01). Minta kunci baru ke penerbit GC-Ex.",
+   "expired": true,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "2026-06-30",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "exp",
+   "app": "ow",
+   "last": null,
+   "ok": false,
+   "reason": "Kunci ini tidak berlaku untuk Ore Works (berlaku: Pit Shell Optimization).",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "2026-06-30",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "exp",
+   "app": "ow",
+   "last": "2026-07-15",
+   "ok": false,
+   "reason": "Kunci ini tidak berlaku untuk Ore Works (berlaku: Pit Shell Optimization).",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "2026-06-30",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "exp",
+   "app": "ow",
+   "last": "2999-01-01",
+   "ok": false,
+   "reason": "Kunci ini tidak berlaku untuk Ore Works (berlaku: Pit Shell Optimization).",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "2026-06-30",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "exp_jauh",
+   "app": "pso",
+   "last": null,
+   "ok": true,
+   "reason": "",
+   "expired": false,
+   "days": 26673,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "2099-12-31",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "exp_jauh",
+   "app": "pso",
+   "last": "2026-07-15",
+   "ok": true,
+   "reason": "",
+   "expired": false,
+   "days": 26673,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "2099-12-31",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "exp_jauh",
+   "app": "pso",
+   "last": "2999-01-01",
+   "ok": false,
+   "reason": "Lisensi kedaluwarsa (2099-12-31); tanggal komputer lebih awal dari pemakaian terakhir (2999-01-01). Minta kunci baru ke penerbit GC-Ex.",
+   "expired": true,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "2099-12-31",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "exp_jauh",
+   "app": "ow",
+   "last": null,
+   "ok": false,
+   "reason": "Kunci ini tidak berlaku untuk Ore Works (berlaku: Pit Shell Optimization).",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "2099-12-31",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "exp_jauh",
+   "app": "ow",
+   "last": "2026-07-15",
+   "ok": false,
+   "reason": "Kunci ini tidak berlaku untuk Ore Works (berlaku: Pit Shell Optimization).",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "2099-12-31",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "exp_jauh",
+   "app": "ow",
+   "last": "2999-01-01",
+   "ok": false,
+   "reason": "Kunci ini tidak berlaku untuk Ore Works (berlaku: Pit Shell Optimization).",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "2099-12-31",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "ubah",
+   "app": "pso",
+   "last": null,
+   "ok": false,
+   "reason": "Isi kunci rusak (salah salin?).",
+   "expired": false,
+   "days": null,
+   "info": null
+  },
+  {
+   "nama": "ubah",
+   "app": "pso",
+   "last": "2026-07-15",
+   "ok": false,
+   "reason": "Isi kunci rusak (salah salin?).",
+   "expired": false,
+   "days": null,
+   "info": null
+  },
+  {
+   "nama": "ubah",
+   "app": "pso",
+   "last": "2999-01-01",
+   "ok": false,
+   "reason": "Isi kunci rusak (salah salin?).",
+   "expired": false,
+   "days": null,
+   "info": null
+  },
+  {
+   "nama": "ubah",
+   "app": "ow",
+   "last": null,
+   "ok": false,
+   "reason": "Isi kunci rusak (salah salin?).",
+   "expired": false,
+   "days": null,
+   "info": null
+  },
+  {
+   "nama": "ubah",
+   "app": "ow",
+   "last": "2026-07-15",
+   "ok": false,
+   "reason": "Isi kunci rusak (salah salin?).",
+   "expired": false,
+   "days": null,
+   "info": null
+  },
+  {
+   "nama": "ubah",
+   "app": "ow",
+   "last": "2999-01-01",
+   "ok": false,
+   "reason": "Isi kunci rusak (salah salin?).",
+   "expired": false,
+   "days": null,
+   "info": null
+  },
+  {
+   "nama": "format",
+   "app": "pso",
+   "last": null,
+   "ok": false,
+   "reason": "Format kunci tidak dikenal. Kunci GC-Ex diawali \"GCEX1.\"",
+   "expired": false,
+   "days": null,
+   "info": null
+  },
+  {
+   "nama": "format",
+   "app": "pso",
+   "last": "2026-07-15",
+   "ok": false,
+   "reason": "Format kunci tidak dikenal. Kunci GC-Ex diawali \"GCEX1.\"",
+   "expired": false,
+   "days": null,
+   "info": null
+  },
+  {
+   "nama": "format",
+   "app": "pso",
+   "last": "2999-01-01",
+   "ok": false,
+   "reason": "Format kunci tidak dikenal. Kunci GC-Ex diawali \"GCEX1.\"",
+   "expired": false,
+   "days": null,
+   "info": null
+  },
+  {
+   "nama": "format",
+   "app": "ow",
+   "last": null,
+   "ok": false,
+   "reason": "Format kunci tidak dikenal. Kunci GC-Ex diawali \"GCEX1.\"",
+   "expired": false,
+   "days": null,
+   "info": null
+  },
+  {
+   "nama": "format",
+   "app": "ow",
+   "last": "2026-07-15",
+   "ok": false,
+   "reason": "Format kunci tidak dikenal. Kunci GC-Ex diawali \"GCEX1.\"",
+   "expired": false,
+   "days": null,
+   "info": null
+  },
+  {
+   "nama": "format",
+   "app": "ow",
+   "last": "2999-01-01",
+   "ok": false,
+   "reason": "Format kunci tidak dikenal. Kunci GC-Ex diawali \"GCEX1.\"",
+   "expired": false,
+   "days": null,
+   "info": null
+  },
+  {
+   "nama": "rusak",
+   "app": "pso",
+   "last": null,
+   "ok": false,
+   "reason": "Isi kunci rusak (salah salin?).",
+   "expired": false,
+   "days": null,
+   "info": null
+  },
+  {
+   "nama": "rusak",
+   "app": "pso",
+   "last": "2026-07-15",
+   "ok": false,
+   "reason": "Isi kunci rusak (salah salin?).",
+   "expired": false,
+   "days": null,
+   "info": null
+  },
+  {
+   "nama": "rusak",
+   "app": "pso",
+   "last": "2999-01-01",
+   "ok": false,
+   "reason": "Isi kunci rusak (salah salin?).",
+   "expired": false,
+   "days": null,
+   "info": null
+  },
+  {
+   "nama": "rusak",
+   "app": "ow",
+   "last": null,
+   "ok": false,
+   "reason": "Isi kunci rusak (salah salin?).",
+   "expired": false,
+   "days": null,
+   "info": null
+  },
+  {
+   "nama": "rusak",
+   "app": "ow",
+   "last": "2026-07-15",
+   "ok": false,
+   "reason": "Isi kunci rusak (salah salin?).",
+   "expired": false,
+   "days": null,
+   "info": null
+  },
+  {
+   "nama": "rusak",
+   "app": "ow",
+   "last": "2999-01-01",
+   "ok": false,
+   "reason": "Isi kunci rusak (salah salin?).",
+   "expired": false,
+   "days": null,
+   "info": null
+  },
+  {
+   "nama": "spasi",
+   "app": "pso",
+   "last": null,
+   "ok": true,
+   "reason": "",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "spasi",
+   "app": "pso",
+   "last": "2026-07-15",
+   "ok": true,
+   "reason": "",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "spasi",
+   "app": "pso",
+   "last": "2999-01-01",
+   "ok": true,
+   "reason": "",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "spasi",
+   "app": "ow",
+   "last": null,
+   "ok": false,
+   "reason": "Kunci ini tidak berlaku untuk Ore Works (berlaku: Pit Shell Optimization).",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "spasi",
+   "app": "ow",
+   "last": "2026-07-15",
+   "ok": false,
+   "reason": "Kunci ini tidak berlaku untuk Ore Works (berlaku: Pit Shell Optimization).",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  },
+  {
+   "nama": "spasi",
+   "app": "ow",
+   "last": "2999-01-01",
+   "ok": false,
+   "reason": "Kunci ini tidak berlaku untuk Ore Works (berlaku: Pit Shell Optimization).",
+   "expired": false,
+   "days": null,
+   "info": {
+    "id": "L-UJI-1",
+    "n": "Pengguna Fiktif",
+    "o": "Organisasi Fiktif",
+    "e": "",
+    "i": "2026-01-01",
+    "a": [
+     "pso"
+    ],
+    "m": "BAQ2-JERA-VQCM-2FSF"
+   }
+  }
+ ]
+}

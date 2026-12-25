@@ -6647,7 +6647,20 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **DB-Ex 0.46.16 dan Ore Works 0.40.3** ikut naik versi karena berkas jendela bersama (`electron/`) berubah. Teks syaratnya tetap, jadi tidak ada pertanyaan ulang dan tidak ada perubahan fitur.
 - **Pit Shell Optimization NATIVE 0.1.6:** meminta persetujuan atas teks syarat yang sama dengan versi installer; persetujuan di salah satunya berlaku untuk keduanya.
 
-## 393. Pit Studio NATIVE 0.9.1 — bibir pit rapat, bench melingkar utuh (25 Des 2026)
+## 393. Block Model NATIVE 0.11.0 — portabel, uji coba (26 Des 2026)
+
+- `GC-Ex-Block-Model-Native-Portabel-<versi>.zip`: ekstrak ke folder yang boleh ditulisi, lalu jalankan `GCEx-BlockModel.exe`. Tanpa instalasi, hak administrator, atau internet. Bila SmartScreen bertanya: **More info → Run anyway**.
+- Lisensi GC-Ex yang sudah aktif di komputer itu dipakai langsung. Aplikasi resmi tetap `GC-Ex-Setup-*.exe`; keduanya bisa ada berdampingan.
+- Folder project, `.prj`, dan `.dh3d` dari versi HTML bisa dibuka. Project yang hanya tersimpan di dalam versi HTML harus disimpan dulu dari sana sebagai `.prj` atau ke folder.
+- Masih uji coba: pakai **salinan** project, dan bandingkan tonase serta kadarnya dengan versi HTML sebelum dipakai untuk laporan.
+
+## 394. Block Model NATIVE 0.12.0 — tiga hitungan berbeda dari versi HTML (26 Des 2026)
+
+- **Block model berotasi:** tonase dig block dan dig block otomatis sekarang dihitung mengikuti arah blok. As-Mined pada model berotasi ditolak, sama seperti versi HTML. Hasil As-Mined dari native 0.11.0 pada model berotasi jangan dipakai.
+- **As-Mined bervolume nol** ditulis 0 t, bukan luas × tebal flitch. Periksa lantai, atap, dan letak poligonnya. Bila poligonnya sudah pernah dikirim ke Excel, angka lama di Excel perlu dibetulkan sendiri.
+- **Solid vein yang tidak tertutup** tidak ikut dijumlahkan. Betulkan poligonnya, lalu bangun solid lagi.
+
+## 395. Pit Studio NATIVE 0.9.1 — bibir pit rapat, bench melingkar utuh (25 Des 2026)
 
 - Unduh `Pit-Studio-Native-Portabel-0.9.1.zip` dari Release, ekstrak, klik dua kali `PitStudio.exe`. Project `.pit.json` lama tetap terbuka.
 - **Perbaikan bentuk pit:** bench yang melingkar penuh (tanpa sudut dan tanpa jalan) bisa hilang saat stringnya dihaluskan. Kini bench itu utuh.

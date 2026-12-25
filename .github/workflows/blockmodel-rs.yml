@@ -1,0 +1,63 @@
+name: Block Model native (Windows 64-bit)
+
+# Menguji dan membangun GCEx-BlockModel.exe (folder blockmodel-rs/) di Windows sebagai ARTEFAK run
+# (Actions -> run ini -> Artifacts). Tidak menerbitkan Release: itu tugas build-windows.yml di main.
+on:
+  pull_request:
+    paths: ["blockmodel-rs/**", ".github/workflows/blockmodel-rs.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: blockmodel-rs-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - name: Toolchain Rust
+        run: rustup toolchain install stable --profile minimal; rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            blockmodel-rs/target
+          key: bmrs-${{ runner.os }}-${{ hashFiles('blockmodel-rs/Cargo.lock') }}
+          restore-keys: bmrs-${{ runner.os }}-
+      - name: Uji regresi
+        run: python tools/uji/uji_regresi_bm_native.py --cepat
+      - name: Bangun dan kemas
+        shell: pwsh
+        working-directory: blockmodel-rs
+        run: |
+          cargo build -p bm-app --release --locked
+          if ($LASTEXITCODE -ne 0) { throw "cargo build gagal" }
+          $v = (Select-String -Path bm-app/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          python alat/kemas.py target/release/GCEx-BlockModel.exe "../dist-bmrs/GC-Ex-Block-Model-Native-Portabel-$v"
+          if ($LASTEXITCODE -ne 0) { throw "kemas gagal" }
+          "BMRS_VER=$v" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Exe terbuka dan jendelanya muncul
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Get-ChildItem dist-bmrs/*/GCEx-BlockModel.exe).FullName -PassThru
+          $judul = ""
+          for ($i = 0; $i -lt 60 -and -not $judul; $i++) { Start-Sleep 1; $p.Refresh(); if ($p.HasExited) { throw "exe berhenti sendiri, kode $($p.ExitCode)" }; $judul = $p.MainWindowTitle }
+          Start-Sleep 5; $p.Refresh()
+          if ($p.HasExited) { throw "exe berhenti sendiri, kode $($p.ExitCode)" }
+          Write-Host "Judul jendela: $judul"
+          $p.Kill()
+          if ($judul -notlike "*GC-Ex Block Model*$env:BMRS_VER*") { throw "jendela tidak muncul atau judulnya lain" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GC-Ex-Block-Model-Native-${{ env.BMRS_VER }}
+          path: dist-bmrs/*
+          retention-days: 30

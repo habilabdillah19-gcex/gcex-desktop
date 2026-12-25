@@ -1,0 +1,15 @@
+GC-Ex - FOLDER PROYEK
+=====================
+
+Folder ini adalah tempat penyimpanan proyek GC-Ex (Grade Control Excellence). GC-Ex (file HTML) hanya pemanggil & pengolah.
+
+gcex_project.json   : pekerjaan (dig block, string, pengaturan, data & boundary as-mined, sumber block model + filter import)
+gcex_data.json      : data spasial (topografi, desain pit, orthofoto)
+gcex.lock           : siapa yang sedang membuka proyek (jangan dihapus saat proyek dipakai)
+backup/             : 40 versi terakhir; backup/harian: 1 per hari (90 hari); backup/data: versi gcex_data; KONFLIK_*: versi yang tidak tertimpa
+sumber/             : file block model sumber (.mdl / .csv)
+export/<tanggal>/   : salinan semua export (STR, DXF, PDF, CSV, MDL)
+
+Membuka: GC-Ex > jendela awal > "Buka / pilih folder proyek" > pilih folder ini.
+Memulihkan versi lama: GC-Ex > Proyek > "Pulihkan dari backup".
+Jangan mengedit file .json secara manual: setiap file berisi hash isi, file yang berubah akan dianggap rusak.

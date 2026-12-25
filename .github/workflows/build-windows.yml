@@ -940,6 +940,37 @@ jobs:
           "{0} {1:N1} MB" -f "PitStudio.exe", ((Get-Item "$d/PitStudio.exe").Length / 1MB)
           exit 0
 
+      # ---------- Block Model NATIVE (Rust): uji, bangun, siapkan zip portabel untuk Release ----------
+      # Satu GCEx-BlockModel.exe tanpa instalasi (blockmodel-rs/). Uji Rust WAJIB lulus sebelum exe dikemas; kegagalan di
+      # sini tidak menahan Release aplikasi lain, zip-nya saja yang tidak terbit (::warning::).
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            blockmodel-rs/target
+          key: bmrs-${{ runner.os }}-${{ hashFiles('blockmodel-rs/Cargo.lock') }}
+          restore-keys: bmrs-${{ runner.os }}-
+      - name: Block Model native - uji & bangun exe portabel
+        shell: pwsh
+        working-directory: blockmodel-rs
+        run: |
+          trap {
+            Write-Host ("::warning::Block Model native gagal, zip portabel tidak terbit: " + $_.Exception.Message)
+            exit 0
+          }
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          $env:PYTHONIOENCODING = "utf-8"; $env:PYTHONUTF8 = "1"
+          python ../tools/uji/uji_regresi_bm_native.py --cepat
+          if ($LASTEXITCODE -ne 0) { throw "uji regresi native GAGAL (tools/uji/uji_regresi_bm_native.py) - lihat baris GAGAL di atas" }
+          cargo build -p bm-app --release --locked
+          if ($LASTEXITCODE -ne 0) { throw "cargo build gagal" }
+          $v = (Select-String -Path bm-app/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          python alat/kemas.py target/release/GCEx-BlockModel.exe "../dist-bmrs/GC-Ex-Block-Model-Native-Portabel-$v"
+          if ($LASTEXITCODE -ne 0) { throw "kemas gagal" }
+          exit 0
+
       - name: Kemas & terbitkan GitHub Release
         if: github.ref == 'refs/heads/main'
         shell: pwsh
