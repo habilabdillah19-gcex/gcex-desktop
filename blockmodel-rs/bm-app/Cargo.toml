@@ -1,0 +1,33 @@
+[package]
+name = "bm-app"
+version = "0.11.0"
+edition = "2024"
+
+[[bin]]
+name = "GCEx-BlockModel"
+path = "src/main.rs"
+
+[features]
+# pembuat proyek contoh untuk tangkapan layar, bukan uji
+contoh = []
+
+[dependencies]
+bm-core = { version = "0.1.0", path = "../bm-core" }
+eframe = { version = "0.38.0", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland"] }
+rfd = "0.18.0"
+glam = "0.30"
+bytemuck = { version = "1.25", features = ["derive"] }
+png = "0.18"
+serde_json = { version = "1.0.157", features = ["float_roundtrip", "preserve_order"] }
+
+flate2 = "1.1.11"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+
+[build-dependencies]
+winresource = "0.1"
+flate2 = "1.1.11"
+
+[dev-dependencies]
+regex = "1"
+rusqlite = "0.44.0"
+base64 = "0.22"

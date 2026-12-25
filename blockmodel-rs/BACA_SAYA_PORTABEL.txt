@@ -1,0 +1,21 @@
+GC-Ex Block Model NATIVE - PORTABEL (tanpa instalasi)
+=====================================================
+
+Isi folder ini
+  GCEx-BlockModel.exe   satu-satunya program; tidak ada yang dipasang ke Windows
+  Legal\                syarat penggunaan, penafian merek, lisensi pihak ketiga
+
+Cara pakai
+1. Ekstrak ZIP ini ke folder yang boleh Anda tulisi, misalnya D:\GC-Ex\. Jangan dijalankan dari dalam ZIP.
+2. Klik dua kali GCEx-BlockModel.exe. Tidak perlu hak administrator dan tidak perlu internet.
+   Bila muncul "Windows protected your PC": klik More info, lalu Run anyway (exe ini belum ditandatangani penerbit).
+3. Setujui syarat penggunaan. Lisensi GC-Ex yang sudah aktif di komputer itu dipakai langsung.
+4. Menu Demo memutar panduan dengan data latihan simulasi.
+
+Memindahkan project dari versi HTML
+- Folder project, .prj, dan .dh3d dari versi HTML bisa dibuka langsung.
+- Project yang hanya tersimpan di dalam versi HTML: buka di versi HTML, simpan sebagai .prj atau ke folder, lalu buka di sini.
+- Jangan membuka folder project yang sama di kedua versi pada saat yang sama.
+
+Persyaratan: Windows 10 / 11 64-bit dengan driver grafis DirectX 12 atau Vulkan.
+Project yang belum disimpan ke folder ada di %APPDATA%\GC-Ex Block Model Native.
