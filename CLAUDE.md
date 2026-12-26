@@ -77,6 +77,8 @@ tertunda). Perbarui bagian 6 di sana bila ada pekerjaan yang selesai atau diting
 - Skrip uji dan langkah CI-nya tidak menaikkan versi aplikasi mana pun.
 
 ## Lain-lain
+- **Ore Works (Rust, `oreworks-rs/`):** catatan serah terima (keadaan, cara uji GUI headless, demo berkursor & rekam video,
+  bahasa, pekerjaan berikutnya) di `oreworks-rs/SERAH_TERIMA.md`.
 - **Pit Studio:** catatan serah terima (keadaan, modul, skrip uji, pekerjaan tertunda) di `tools/uji-ps/SERAH_TERIMA_PIT_STUDIO.md`.
 - Aplikasi offline: tanpa auto-update / pemeriksaan pembaruan online (`publish: null`); pembaruan didistribusikan admin dari Release.
 - Kunci privat lisensi TIDAK PERNAH masuk repo / Release.
