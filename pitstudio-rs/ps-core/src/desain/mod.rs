@@ -26,6 +26,7 @@ pub mod cap;
 pub mod batas;
 pub mod jalan;
 pub(crate) mod halus;
+pub use halus::CINCIN_RUNTUH_SEPERTI_HTML;
 pub mod ketat;
 pub mod klip;
 mod string;

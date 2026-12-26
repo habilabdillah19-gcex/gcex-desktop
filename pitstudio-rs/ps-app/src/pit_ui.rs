@@ -11,6 +11,8 @@ pub(super) type Kerja = Arc<Mutex<Option<Result<PitFinal, String>>>>;
 pub struct PitUi {
     pub hasil: Option<Arc<PitFinal>>,
     pub jalan: Option<Kerja>,
+    /// galian baru ditampilkan sampai RL ini (naskah video); None = pit utuh
+    pub sampai: Option<f64>,
     pub galat: String,
     /// opsi ekspor `#xcut` / `#xclose` (bawaan menyala)
     pub potong: bool,
@@ -44,6 +46,7 @@ impl Default for PitUi {
         PitUi {
             hasil: None,
             jalan: None,
+            sampai: None,
             galat: String::new(),
             potong: true,
             tutup: true,
@@ -465,8 +468,9 @@ impl App {
     pub(super) fn mesh_pit(&self, m: &mut Mesh, o: &[f64; 3]) -> bool {
         let Some(p) = &self.pf.hasil else { return false };
         let s = &p.surf.tin;
-        ps_core::tambah_segitiga(m, &p.mesh_pit.x, &p.mesh_pit.y, &p.mesh_pit.z, &p.mesh_pit.t, o, &|z| ps_core::warna_pit(z, s.z0, s.z1));
-        for q in &p.mesh_topo {
+        let (pit, topo) = p.mesh_tampil(self.pf.sampai.unwrap_or(f64::NEG_INFINITY));
+        ps_core::tambah_segitiga(m, &pit.x, &pit.y, &pit.z, &pit.t, o, &|z| ps_core::warna_pit(z, s.z0, s.z1));
+        for q in &topo {
             ps_core::tambah_topo(m, &q.x, &q.y, &q.z, &q.t, o);
         }
         !p.mesh_topo.is_empty()
@@ -474,7 +478,10 @@ impl App {
 
     /// titik topografi yang sudah tergali pit yang tampil
     pub(super) fn pit_tergali(&self, p: [f64; 3]) -> bool {
-        self.pf.hasil.as_ref().filter(|h| !h.mesh_topo.is_empty()).is_some_and(|h| ps_core::tin_pit::grid_z(&h.surf.g, p[0], p[1]) < p[2] - 0.3)
+        self.pf.hasil.as_ref().filter(|h| !h.mesh_topo.is_empty()).is_some_and(|h| {
+            // di luar grid pit = NaN: tidak tergali
+            ps_core::tin_pit::grid_z(&h.surf.g, p[0], p[1]) < p[2] - 0.3 && self.pf.sampai.is_none_or(|rl| rl < p[2] - 0.3)
+        })
     }
 
     /// Garis string pit (crest / toe / lantai / garis potong topo) berwarna, format `impor::vertex_garis`.
@@ -485,7 +492,7 @@ impl App {
         let potong = p.hasil.s.iter().chain(&bulan).flat_map(|s| p.potongan_tampil(s).into_iter().map(move |q| (s, q)));
         for (s, pts) in potong.chain(p.day.iter().map(|s| (s, s.pts.clone()))) {
             let c = ps_core::hex(self.wr.string(&s.t));
-            for w in pts.windows(2) {
+            for w in pts.windows(2).filter(|w| self.pf.sampai.is_none_or(|rl| w[0][2].min(w[1][2]) >= rl - 0.05)) {
                 for q in w {
                     v.extend_from_slice(&[(q[0] - o[0]) as f32, (q[1] - o[1]) as f32, (q[2] - o[2]) as f32]);
                     v.extend_from_slice(&c);

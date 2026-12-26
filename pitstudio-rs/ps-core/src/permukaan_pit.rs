@@ -268,6 +268,40 @@ pub fn split_tris(x: &[f64], y: &[f64], z: &[f64], t: &[u32], dfn: &dyn Fn(usize
     Potong { x: cat(x, &nxs), y: cat(y, &nys), z: cat(z, &nzs), t: out }
 }
 
+/// Segitiga yang mungkin dipotong `dfn = 0` dibelah sampai sisi ≤ `sisi` m, supaya garis potongnya tepat: `split_tris`
+/// menganggap jarak ke permukaan lain linear, padahal di bibir pit bisa puluhan meter dalam satu segitiga topografi.
+pub fn perhalus(m: &Potong, sisi: f64, maks: f64, dfn: &dyn Fn(f64, f64, f64) -> Option<f64>) -> Potong {
+    let (mut x, mut y, mut z) = (m.x.clone(), m.y.clone(), m.z.clone());
+    let mut tengah: HashMap<(u32, u32), u32> = HashMap::new();
+    let mut out = Vec::with_capacity(m.t.len());
+    let mut st: Vec<[u32; 3]> = m.t.chunks_exact(3).rev().map(|q| [q[0], q[1], q[2]]).collect();
+    while let Some(q) = st.pop() {
+        let p = q.map(|i| [x[i as usize], y[i as usize], z[i as usize]]);
+        let l = |a: usize, b: usize| (p[a][0] - p[b][0]).hypot(p[a][1] - p[b][1]);
+        let k = (0..3).max_by(|&a, &b| l(a, (a + 1) % 3).total_cmp(&l(b, (b + 1) % 3))).unwrap_or(0);
+        let c = |a: usize, b: usize| [0, 1, 2].map(|j| (p[a][j] + p[b][j]) / 2.0);
+        // None = di luar daerah yang mungkin terpotong
+        let v: Vec<Option<bool>> = p.into_iter().chain([c(0, 1), c(1, 2), c(2, 0)]).map(|w| dfn(w[0], w[1], w[2]).map(|d| d <= 0.0)).collect();
+        let pj = l(k, (k + 1) % 3);
+        let campur = v.iter().any(|w| *w != v[0]);
+        if pj <= sisi || v.iter().all(Option::is_none) || (!campur && pj <= maks) {
+            out.extend_from_slice(&q);
+            continue;
+        }
+        let (a, b, o) = (q[k], q[(k + 1) % 3], q[(k + 2) % 3]);
+        let t = *tengah.entry((a.min(b), a.max(b))).or_insert_with(|| {
+            let g = c(k, (k + 1) % 3);
+            x.push(g[0]);
+            y.push(g[1]);
+            z.push(g[2]);
+            x.len() as u32 - 1
+        });
+        st.push([t, b, o]);
+        st.push([a, t, o]);
+    }
+    Potong { x, y, z, t: out }
+}
+
 /// Bagian pit di bawah topografi (`pitMesh`): tanpa topografi permukaan dipakai utuh.
 pub fn potong_topo(tin: &TinPit, ada_topo: bool, topo_z: &dyn Fn(f64, f64) -> f64) -> Potong {
     if !ada_topo {

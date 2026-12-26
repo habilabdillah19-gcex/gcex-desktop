@@ -6659,3 +6659,12 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Block model berotasi:** tonase dig block dan dig block otomatis sekarang dihitung mengikuti arah blok. As-Mined pada model berotasi ditolak, sama seperti versi HTML. Hasil As-Mined dari native 0.11.0 pada model berotasi jangan dipakai.
 - **As-Mined bervolume nol** ditulis 0 t, bukan luas × tebal flitch. Periksa lantai, atap, dan letak poligonnya. Bila poligonnya sudah pernah dikirim ke Excel, angka lama di Excel perlu dibetulkan sendiri.
 - **Solid vein yang tidak tertutup** tidak ikut dijumlahkan. Betulkan poligonnya, lalu bangun solid lagi.
+
+## 395. Pit Studio NATIVE 0.9.1 — bibir pit rapat, bench melingkar utuh (25 Des 2026)
+
+- Unduh `Pit-Studio-Native-Portabel-0.9.1.zip` dari Release, ekstrak, klik dua kali `PitStudio.exe`. Project `.pit.json` lama tetap terbuka.
+- **Perbaikan bentuk pit:** bench yang melingkar penuh (tanpa sudut dan tanpa jalan) bisa hilang saat stringnya dihaluskan. Kini bench itu utuh.
+- **Yang perlu dilakukan:** buka project yang dibuat dengan native 0.9.0 atau sebelumnya, klik **Buat pit** lagi, lalu bandingkan volumenya. Selisihnya biasanya kecil (contoh demo: 0,2 %).
+- **Tampilan 3D:** celah hitam di antara bibir pit dan topografi ditutup. Berkas ekspor permukaan tidak berubah.
+- Kartu penjelas di **Bantuan → Demo terpandu** kini tembus pandang.
+- **Status: masih uji coba.** Installer `Pit-Studio-Setup-*.exe` tetap aplikasi resmi; perbaikan bentuk pit di atas belum ada di versi installer.

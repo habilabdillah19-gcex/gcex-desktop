@@ -17,7 +17,7 @@ commit ke branch kerja ini boleh untuk menyimpan kemajuan.
 
 ## Keadaan
 - Digabung ke `main` 24 Des 2026 (persetujuan pemilik); CI menerbitkan `Pit-Studio-Native-Portabel-<versi>.zip` di Release.
-- Aplikasi native **0.9.0** (`pitstudio-rs/ps-app/Cargo.toml`). Tahap 1–17 di `MIGRASI.md` tuntas terhadap HTML **0.1.45**, dengan
+- Aplikasi native **0.9.1** (`pitstudio-rs/ps-app/Cargo.toml`). Tahap 1–17 di `MIGRASI.md` tuntas terhadap HTML **0.1.45**, dengan
   pengecualian yang ditulis di bagian 16 (tempel panel a44, label pembaca layar) dan bagian tahap masing-masing.
 - Perubahan di luar `pitstudio-rs/` (bagian dari migrasi, ikut commit ini): `.github/workflows/build-windows.yml` (langkah
   *Pit Studio native*: uji paritas + zip portabel), `tools/rilis/kemas_rilis.py` bagian 5 (`psrs_zip`), `.gitignore`

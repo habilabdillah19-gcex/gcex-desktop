@@ -20,7 +20,9 @@ pub fn byte(rel: &str) -> Vec<u8> {
     v
 }
 
+/// Kunci paritas (rekaman HTML): cincin string tanpa titik tetap juga runtuh seperti di HTML selama uji ini.
 pub fn json(rel: &str) -> serde_json::Value {
+    ps_core::desain::CINCIN_RUNTUH_SEPERTI_HTML.store(true, std::sync::atomic::Ordering::Relaxed);
     let mut v = serde_json::from_slice(&byte(rel)).unwrap();
     null_seperti_html(&mut v);
     v
