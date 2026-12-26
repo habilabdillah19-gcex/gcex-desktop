@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import secrets
 import traceback
 from typing import Any, Optional
 
@@ -17,6 +18,27 @@ from . import __version__, access_io, core_dh, core_forms, core_io, core_transkr
 
 log = logging.getLogger("gcex")
 app = FastAPI(title="GC-Ex Backend", version=__version__)
+
+
+class TokenWajib:
+    """Tolak permintaan tanpa token (header X-GCEX-Token = GCEX_TOKEN). 127.0.0.1 saja tidak cukup: program lain dan halaman
+    web di browser pada komputer yang sama juga bisa menjangkaunya. Token dibuat baru setiap aplikasi dibuka (electron/main.js).
+    /health tetap terbuka untuk memeriksa apakah backend sudah siap; tidak memuat data pengguna."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        token = os.environ.get("GCEX_TOKEN", "")
+        if token and scope["type"] == "http" and scope["path"] != "/health":
+            kirim = next((v for k, v in scope["headers"] if k == b"x-gcex-token"), b"")
+            if not secrets.compare_digest(kirim, token.encode()):
+                res = JSONResponse(status_code=401, content={"ok": False, "error": "Permintaan ditolak: token backend GC-Ex tidak cocok."})
+                return await res(scope, receive, send)
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(TokenWajib)  # dipasang sebelum CORS, jadi preflight & pesan 401 tetap berheader CORS
 # halaman GC-Ex dibuka dari file:// (origin "null") di dalam Electron
 app.add_middleware(CORSMiddleware, allow_origins=["null", "http://127.0.0.1", "http://localhost"], allow_origin_regex=r"^(file://.*|null)$",
                    allow_methods=["*"], allow_headers=["*"])

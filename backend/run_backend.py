@@ -4,6 +4,7 @@ Contoh: python run_backend.py --port 8765
 import argparse
 import logging
 import os
+import secrets
 import sys
 from pathlib import Path
 
@@ -24,6 +25,9 @@ def main() -> None:
         Path(log_dir).mkdir(parents=True, exist_ok=True)
         handlers.append(logging.FileHandler(Path(log_dir) / "backend.log", encoding="utf-8"))
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=handlers)
+    if not os.environ.get("GCEX_TOKEN"):  # dijalankan tanpa Electron: tetap terkunci (hanya /health), bukan terbuka
+        os.environ["GCEX_TOKEN"] = secrets.token_hex(32)
+        logging.warning("GCEX_TOKEN tidak diisi: hanya /health yang bisa dipanggil")
     import uvicorn
     from gcex_backend.server import app
     # hanya 127.0.0.1: backend tidak bisa diakses dari komputer lain

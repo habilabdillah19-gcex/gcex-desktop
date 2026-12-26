@@ -9,6 +9,7 @@ const path = require('path');
 const fs = require('fs');
 const net = require('net');
 const http = require('http');
+const crypto = require('crypto');
 const { spawn } = require('child_process');
 const watermark = require('./watermark');
 
@@ -54,7 +55,7 @@ const LIC_ON = app.isPackaged || process.env.GCEX_LIC === '1';
 // DevTools & lihat sumber hanya untuk pengembangan (tidak di aplikasi terpasang)
 const DEVTOOLS = !app.isPackaged && process.env.GCEX_DEVTOOLS !== '0';
 let mainWin = null;
-let backend = { proc: null, port: 0, url: '', ok: false, err: '' };
+let backend = { proc: null, port: 0, url: '', ok: false, err: '', token: '' };
 
 // ---------- log sederhana di %APPDATA%/GC-Ex/logs ----------
 const logDir = path.join(app.getPath('userData'), 'logs');
@@ -167,9 +168,18 @@ function freePort() {
 function ping(url, ms) {
   return new Promise(res => { const r = http.get(url + '/health', { timeout: ms }, x => { res(x.statusCode === 200); x.resume(); }); r.on('error', () => res(false)); r.on('timeout', () => { r.destroy(); res(false); }); });
 }
+// Token backend: acak setiap aplikasi dibuka, sehingga program lain / halaman web di komputer ini tidak bisa memanggil backend.
+// Disisipkan di sini ke setiap permintaan jendela GC-Ex (termasuk <img>); halaman sendiri tidak pernah menerima tokennya.
+function pasangToken() {
+  backend.token = crypto.randomBytes(32).toString('hex');
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [backend.url + '/*'] }, (d, cb) => cb({ requestHeaders: Object.assign({}, d.requestHeaders, { 'X-GCEX-Token': backend.token }) }));
+}
+// panggilan dari proses utama (menu)
+function backendFetch(p, opt) { return fetch(backend.url + p, Object.assign({ headers: { 'X-GCEX-Token': backend.token } }, opt)); }
 async function startBackend() {
   backend.port = await freePort();
   backend.url = 'http://127.0.0.1:' + backend.port;
+  pasangToken();
   let cmd, args, cwd;
   if (app.isPackaged) {
     // backend hasil PyInstaller: resources/backend/gcex-backend.exe
@@ -185,7 +195,7 @@ async function startBackend() {
   if (app.isPackaged && !fs.existsSync(cmd)) { backend.err = 'backend tidak ditemukan: ' + cmd; log(backend.err); return; }
   log('[backend] start', cmd, args.join(' '));
   try {
-    backend.proc = spawn(cmd, args, { cwd, windowsHide: true, env: Object.assign({}, process.env, { GCEX_LOG_DIR: logDir, GCEX_CACHE: path.join(app.getPath('userData'), 'cache') }) });
+    backend.proc = spawn(cmd, args, { cwd, windowsHide: true, env: Object.assign({}, process.env, { GCEX_TOKEN: backend.token, GCEX_LOG_DIR: logDir, GCEX_CACHE: path.join(app.getPath('userData'), 'cache') }) });
   } catch (e) { backend.err = String(e); log('[backend] gagal start', backend.err); return; }
   backend.proc.stdout.on('data', d => log('[backend]', String(d).trim()));
   backend.proc.stderr.on('data', d => log('[backend]', String(d).trim()));
@@ -572,12 +582,12 @@ function buildMenu() {
       { label: 'Hapus cache block model besar', visible: G.theme !== 'core' && G.theme !== 'ow' && G.theme !== 'pso', click: async () => {
           // 0.24.82: folder cache bisa dipindah (Import block model > file besar) -> tampilkan folder & ukuran yang sebenarnya
           let info = { root: path.join(app.getPath('userData'), 'cache', 'mdl'), used: null };
-          try { info = await (await fetch(backend.url + '/mdl/cache')).json(); } catch (e) { /* backend belum siap: pakai folder bawaan */ }
+          try { info = await (await backendFetch('/mdl/cache')).json(); } catch (e) { /* backend belum siap: pakai folder bawaan */ }
           const gb = info.used == null ? '' : ' (' + (info.used / 1073741824).toFixed(1).replace('.', ',') + ' GB)';
           const r = await dialog.showMessageBox(mainWin, { type: 'question', buttons: ['Hapus', 'Batal'], defaultId: 1, title: 'Cache block model',
             message: 'Hapus cache block model .mdl besar' + gb + '?', detail: 'Cache dibuat ulang otomatis saat model dibuka lagi (pembacaan pertama lebih lama). Folder: ' + info.root });
           if (r.response !== 0) return;
-          try { const res = await fetch(backend.url + '/mdl/cache/clear', { method: 'POST' }); const j = await res.json(); dialog.showMessageBox(mainWin, { type: 'info', message: (j.removed || 0) + ' cache dihapus.' }); }
+          try { const res = await backendFetch('/mdl/cache/clear', { method: 'POST' }); const j = await res.json(); dialog.showMessageBox(mainWin, { type: 'info', message: (j.removed || 0) + ' cache dihapus.' }); }
           catch (e) { dialog.showMessageBox(mainWin, { type: 'error', message: 'Gagal menghapus cache: ' + e.message }); }
         } },
       { type: 'separator' },

@@ -104,21 +104,25 @@ jobs:
       - name: Cek backend hasil build
         shell: pwsh
         run: |
+          # token backend: exe hanya menjawab permintaan bertoken (kecuali /health)
+          $env:GCEX_TOKEN = [guid]::NewGuid().ToString("N"); $h = @{ "X-GCEX-Token" = $env:GCEX_TOKEN }
           $p = Start-Process -FilePath dist-backend/gcex-backend/gcex-backend.exe -ArgumentList "--port","8799" -PassThru -WindowStyle Hidden
           $ok = $false
           for ($i=0; $i -lt 40; $i++) { try { $r = Invoke-RestMethod http://127.0.0.1:8799/health; if ($r.ok) { $ok = $true; break } } catch {}; Start-Sleep -Milliseconds 500 }
           if (-not $ok) { Stop-Process -Id $p.Id -Force; throw "backend.exe tidak merespons /health" }
+          $st = (Invoke-WebRequest -UseBasicParsing -SkipHttpErrorCheck http://127.0.0.1:8799/info).StatusCode
+          if ($st -ne 401) { Stop-Process -Id $p.Id -Force; throw "backend.exe menjawab $st untuk permintaan tanpa token (seharusnya 401)" }
           # DB-Ex: proyek foto + thumbnail (Pillow ikut terbundel) + cek Ollama (tidak ada di server: harus tetap menjawab)
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP/foto_core/LTH-1" | Out-Null
           python -c "from PIL import Image; Image.new('RGB',(1200,500),(120,100,80)).save(r'$env:RUNNER_TEMP/foto_core/LTH-1/LTH-1_Box1_0.0-3.5.jpg')"
           $body = @{ folder = "$env:RUNNER_TEMP/foto_core"; by = "CI" } | ConvertTo-Json
-          $o = Invoke-RestMethod -Method Post -ContentType "application/json" -Body $body http://127.0.0.1:8799/core/open
+          $o = Invoke-RestMethod -Method Post -Headers $h -ContentType "application/json" -Body $body http://127.0.0.1:8799/core/open
           if ($o.scan.total -ne 1) { Stop-Process -Id $p.Id -Force; throw "core/open: foto tidak terbaca" }
-          $rows = Invoke-RestMethod -Method Post -ContentType "application/json" -Body $body http://127.0.0.1:8799/core/rows
+          $rows = Invoke-RestMethod -Method Post -Headers $h -ContentType "application/json" -Body $body http://127.0.0.1:8799/core/rows
           $id = $rows.rows[0].id
-          $img = Invoke-WebRequest -UseBasicParsing ("http://127.0.0.1:8799/core/img?w=200&id=" + $id + "&folder=" + [uri]::EscapeDataString("$env:RUNNER_TEMP/foto_core"))
+          $img = Invoke-WebRequest -UseBasicParsing -Headers $h ("http://127.0.0.1:8799/core/img?w=200&id=" + $id + "&folder=" + [uri]::EscapeDataString("$env:RUNNER_TEMP/foto_core"))
           if ($img.Headers["Content-Type"] -notlike "image/jpeg*") { Stop-Process -Id $p.Id -Force; throw "core/img: thumbnail gagal (Pillow?)" }
-          $ol = Invoke-RestMethod -Method Post -ContentType "application/json" -Body '{"host":"http://127.0.0.1:11434"}' http://127.0.0.1:8799/core/ollama
+          $ol = Invoke-RestMethod -Method Post -Headers $h -ContentType "application/json" -Body '{"host":"http://127.0.0.1:11434"}' http://127.0.0.1:8799/core/ollama
           Write-Host ("core OK: hole " + $rows.rows[0].hole_id + ", thumbnail " + $img.RawContentLength + " byte, ollama running=" + $ol.running)
           Stop-Process -Id $p.Id -Force
           Write-Host "backend.exe OK"
@@ -176,6 +180,14 @@ jobs:
           python -m playwright install chromium
           python tools/uji/uji_regresi_bm.py
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji regresi Block Model gagal - lihat baris GAGAL di atas"; exit 1 }
+      - name: Uji token backend pada Electron (Block Model, Drillhole, DB-Ex, Pit Studio)
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        run: |
+          python tools/uji/uji_token_backend.py
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji token backend gagal - lihat baris GAGAL di atas"; exit 1 }
       - name: Bangun installer GC-Ex Block Model
         shell: pwsh
         # unduhan electron-builder (winCodeSign / NSIS dari GitHub) kadang 504 sesaat: coba sampai 3 kali
@@ -270,6 +282,14 @@ jobs:
           }
       - name: Panduan DB-Ex (HTML)
         run: python docs/md2html.py docs/PANDUAN_CORE.md docs/PANDUAN_CORE.html
+      - name: Uji regresi DB-Ex HTML (tools/uji/uji_regresi_dbex.py)
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        run: |
+          python tools/uji/uji_regresi_dbex.py
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji regresi DB-Ex gagal - lihat baris GAGAL di atas"; exit 1 }
       - name: Bangun installer DB-Ex
         shell: pwsh
         # unduhan electron-builder (winCodeSign / NSIS dari GitHub) kadang 504 sesaat: coba sampai 3 kali
