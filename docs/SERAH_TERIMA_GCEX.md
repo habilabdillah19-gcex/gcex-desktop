@@ -1,7 +1,7 @@
 # Serah terima keluarga GC-Ex (dokumen induk)
 
 Untuk sesi atau akun Claude baru yang melanjutkan aplikasi mana pun di repo ini. Memori, riwayat obrolan, dan Project claude.ai
-akun lama **tidak ikut**; yang tersisa hanya repo ini. Disusun 26 Des 2026 dari `main` `4a1bf30`.
+akun lama **tidak ikut**; yang tersisa hanya repo ini. Disusun 26 Des 2026 dari `main` `a0b678f`.
 
 Urutan baca: `CLAUDE.md` (aturan wajib) → berkas ini → catatan aplikasi yang dikerjakan (tabel bagian 2) →
 `docs/KEPUTUSAN_BERLAKU.md` (keputusan rancangan Block Model / Drillhole).
@@ -100,7 +100,7 @@ Sebelum push: uji regresi aplikasi yang diubah, `python tools/rilis/kemas_rilis.
 
 - **Block Model & Drillhole**: cocokkan Reporting BM satu bulan dengan Surpac sesudah blok induk octree dipecah
   (`PANDUAN_INSTALL.md` bagian 389). Filter AOI saat membaca `.mdl` masih menilai blok induk dari pusatnya.
-- **Block Model native**: uji di laptop kantor dengan salinan project nyata; jawab butir "Perlu keputusan Anda" di
+- **Block Model native**: uji di laptop kantor dengan salinan project nyata; tiga keputusan utama sudah masuk 0.12.0, sisa butir "Perlu keputusan Anda" di
   `blockmodel-rs/CATATAN_MALAM.md`.
 - **Pit Studio native**: cabang `claude/pitstudio-native-migrasi` memuat 0.9.1 yang belum masuk `main`; uji di Windows asli belum
   dilakukan. Daftar lengkap di `pitstudio-rs/SERAH_TERIMA_NATIVE.md`.
