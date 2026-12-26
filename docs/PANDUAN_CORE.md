@@ -15,6 +15,8 @@ Pembaruan terakhir: 1 November 2026 (versi 0.36.0: tutorial & penjelasan teknis 
 | Ollama + model vision | "Melihat" foto lalu menulis deskripsi (litologi, warna, pelapukan, oksidasi, alterasi, RQD, GSI, RMR, catatan) | komputer ini, `127.0.0.1:11434` |
 
 Backend dan Ollama hanya mendengar di `127.0.0.1`, jadi tidak bisa diakses dari komputer lain di jaringan.
+Sejak 0.46.17 backend juga menolak program dan halaman web lain di komputer yang sama: setiap permintaan wajib membawa token
+yang dibuat baru setiap DB-Ex dibuka. Ollama adalah program terpisah dan tidak memakai token ini.
 
 ## 2. Memasang
 

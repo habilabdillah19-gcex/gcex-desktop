@@ -24,7 +24,7 @@ Jangan push sebelum saya minta.
 |---|---|---|---|---|---|
 | Block Model | `web-src/` | `app/index.html` ← `python web-src/build.py` | `package.json` | `tools/uji/uji_regresi_bm.py` | `web-src/README.md` |
 | Drillhole | `web-src-dh/` | `app-dh/index.html` ← `python web-src-dh/build_dh.py` | `builder-dh.json` | `tools/uji/uji_regresi_dh.py` | belum ada; mulai dari `build_dh.py` |
-| DB-Ex (HTML) | `app-core/index.html` | diedit langsung | `builder-core.json` | **belum ada** (wajib dibuat saat diubah) | `docs/PANDUAN_CORE.md` |
+| DB-Ex (HTML) | `app-core/index.html` | diedit langsung | `builder-core.json` | `tools/uji/uji_regresi_dbex.py` | `docs/PANDUAN_CORE.md` |
 | DB-Ex Qt | `app_core_qt/` | PyInstaller + `tools/corex_qt/installer.nsi`, di CI | `builder-core.json` | `app_core_qt/tests/` (pytest-qt) | `docs/PANDUAN_CORE.md` |
 | Ore Works | `app-ow/index.html` | diedit langsung; cap versi `python web-src-ow/cap_versi_ow.py` | `builder-ow.json` | `tools/uji/uji_regresi_ow.py` | `web-src-ow/BACA_SAYA.md` |
 | Pit Studio | `web-src-ps/` (memakai sebagian `web-src/`) | `app-ps/index.html` ← `python web-src-ps/bangun_ps.py` | `builder-ps.json` | `tools/uji/uji_regresi_ps.py` | `tools/uji-ps/SERAH_TERIMA_PIT_STUDIO.md` |
@@ -48,7 +48,7 @@ native-nya tidak terbit. Sesudah build, periksa daftar aset Release.
 
 | Bagian | Isi | Hati-hati |
 |---|---|---|
-| `backend/` | Backend Python (FastAPI); uji `python backend/ci_test.py` | Dikemas di Block Model, Drillhole, DB-Ex, dan Pit Studio: perubahan menaikkan versi keempatnya |
+| `backend/` | Backend Python (FastAPI); uji `python backend/ci_test.py`. Wajib token `GCEX_TOKEN` (dibuat `electron/main.js`), uji `tools/uji/uji_token_backend.py` | Dikemas di Block Model, Drillhole, DB-Ex, dan Pit Studio: perubahan menaikkan versi keempatnya |
 | `electron/` | Jendela, menu, lisensi | Dikemas di semua installer: perubahan menaikkan semua versi |
 | `qtbm/` | Penampil 3D Qt untuk Block Model (`qtbm/README.md`), uji `uji-qt.yml` | Angkanya wajib sama dengan HTML: `tools/uji/paritas_*.py` |
 | `web-src-gp/` | Geo Pocket, satu HTML tanpa installer: `python web-src-gp/bangun_gp.py` → `docs/geo-pocket/Geo_Pocket.html` | Uji di `web-src-gp/uji/` |
@@ -106,7 +106,6 @@ Sebelum push: uji regresi aplikasi yang diubah, `python tools/rilis/kemas_rilis.
   `pitstudio-rs/SERAH_TERIMA_NATIVE.md`.
 - **Pit Studio HTML**: bug yang ditemukan saat migrasi tercatat di `pitstudio-rs/MIGRASI.md`.
 - **Ore Works native**: ikut Release sejak 0.28.2. Pekerjaan berikutnya di `oreworks-rs/SERAH_TERIMA.md`.
-- **DB-Ex (HTML)**: belum punya skrip uji regresi.
 
 Perbarui bagian ini bila sebuah butir selesai atau ada pekerjaan yang ditinggalkan di tengah jalan.
 

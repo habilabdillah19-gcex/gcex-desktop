@@ -6675,3 +6675,11 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - Mulai versi ini exe tidak membutuhkan VC++ Redistributable. Bila exe dari zip lama gagal dibuka dengan pesan `VCRUNTIME140.dll` tidak ditemukan, pakai zip ini.
 - Berkas `.owproj` bisa dipakai bergantian dengan Ore Works HTML/Electron; jangan membuka berkas yang sama di kedua versi pada saat yang sama.
 - Masih uji coba: aplikasi resmi tetap `Ore-Works-Setup-*.exe`. Pakai **salinan** project.
+
+## 397. Block Model 0.24.128, Drillhole 0.24.134, DB-Ex 0.46.17, Pit Studio 0.1.47 — token backend (26 Des 2026)
+
+- **Perbaikan keamanan, pasang pembaruan ini.** Sebelumnya, selama aplikasi terbuka, program lain atau halaman web di komputer yang sama bisa meminta backend membaca atau menulis berkas (Excel, Access, block model). Kini backend hanya menjawab aplikasinya sendiri.
+- **Tidak ada yang perlu diatur.** Cara pakai, project, dan format berkas tetap sama. Token dibuat otomatis setiap aplikasi dibuka dan hilang saat aplikasi ditutup.
+- **Untuk IT:** backend hanya mendengar di `127.0.0.1` pada port acak. Setiap permintaan wajib membawa token acak 256 bit; tanpa token dijawab 401. Hanya `/health` yang terbuka, berisi nama, versi, dan nomor proses. Token tidak ditulis ke log. Program yang berjalan dengan akun Windows yang sama dan sengaja membaca memori aplikasi tidak bisa dicegah dengan cara ini.
+- Bila muncul pesan "token backend GC-Ex tidak cocok", tutup aplikasi lalu buka lagi. Bila tetap muncul, kirim isi **Bantuan → Buka folder log**.
+- **Ore Works 0.40.4 dan Pit Shell Optimization 0.1.13** ikut naik versi karena berkas jendela bersama (`electron/`) berubah. Tidak ada perubahan fitur.

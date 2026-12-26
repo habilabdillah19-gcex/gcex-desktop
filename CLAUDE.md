@@ -72,9 +72,9 @@ tertunda). Perbarui bagian 6 di sana bila ada pekerjaan yang selesai atau diting
   Pit Shell Optimization NATIVE (`tools/uji/uji_regresi_pso_native.py`: versi, berkas paket, setiap `cargo test` LULUS / GAGAL, paritas HTML vs native pada studi kasus sama; `--cepat` melewati paritas; GAGAL = paket native tidak terbit),
   Block Model NATIVE (`tools/uji/uji_regresi_bm_native.py`, `--cepat`), Pit Studio NATIVE (`cargo test` di `pitstudio-rs/`), Ore Works NATIVE (`cargo test` di `oreworks-rs/`),
   Drillhole (`tools/uji/uji_regresi_dh.py`, 6 kasus: cap versi, impor collar/survey/assay sintetis, desurvey tegak & miring,
-  simpan → buka project identik, export .mdl AOI, blok induk octree di Reporting BM; data octree sintetis bersama di `tools/uji/mdl_induk.py`). Belum punya: DB-Ex (HTML) —
-  sesi yang berikutnya mengubah aplikasi tersebut membuat skrip regresinya (kasus dasar: terbuka tanpa galat, impor data
-  sintetis, simpan → buka project identik) **sebelum / bersama** perubahannya.
+  simpan → buka project identik, export .mdl AOI, blok induk octree di Reporting BM; data octree sintetis bersama di `tools/uji/mdl_induk.py`).
+  DB-Ex HTML (`tools/uji/uji_regresi_dbex.py`: buka, foto sintetis, simpan → buka identik, tanpa token ditolak), token backend pada
+  Electron sungguhan (`tools/uji/uji_token_backend.py`, `--app bm,dh,core,ps`; panggilan baru ke backend dari proses utama wajib lewat `backendFetch`).
 - Skrip uji dan langkah CI-nya tidak menaikkan versi aplikasi mana pun.
 
 ## Lain-lain
