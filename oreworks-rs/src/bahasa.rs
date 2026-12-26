@@ -403,8 +403,16 @@ mod uji {
     }
 
     /// regresi: `Label` menata teks lewat `WidgetText::into_layout_job` yang dulu tidak lewat kait terjemahan
+    /// Bahasa aktif bersifat global: uji yang memanggil `pasang` dijalankan bergantian, bukan paralel
+    /// (dulu kadang GAGAL karena uji lain mengembalikan "id" di tengah uji ini).
+    fn kunci_bahasa() -> std::sync::MutexGuard<'static, ()> {
+        static K: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        K.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     #[test]
     fn label_dan_painter_ikut_diterjemahkan() {
+        let _k = kunci_bahasa();
         pasang("en");
         let ctx = eframe::egui::Context::default();
         let mut teks = Vec::new();
@@ -461,6 +469,7 @@ mod uji {
             });
             o
         };
+        let _k = kunci_bahasa();
         pasang("en");
         assert_eq!(teks("Kontras tinggi".into()), "High contrast");
         assert_eq!(teks(egui::RichText::new("Garis penampang").strong().into()), "Section line");

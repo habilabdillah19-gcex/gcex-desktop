@@ -14,10 +14,13 @@ Tugas pertama: <tulis tugas Anda di sini>
 ```
 
 ## Keadaan
-- Versi **0.28.1** (`oreworks-rs/Cargo.toml`, baris 1 `README.md`), di `main` (commit ec70b2f). Workflow sendiri:
-  `.github/workflows/oreworks-rs.yml` (*Ore Works Rust (prototipe, Windows 64-bit)*) → artefak
-  `oreworks-rs-<versi>-windows-x64` (`oreworks.exe`, `ow-render.exe`, `README.md`). Build terakhir sukses.
-  Belum masuk installer / Release GC-Ex; dibagikan sebagai zip portabel dari artefak CI.
+- Versi **0.28.2** (`oreworks-rs/Cargo.toml`, baris 1 `README.md`). **Ikut Release GC-Ex** sebagai
+  `Ore-Works-Native-Portabel-<versi>.zip`: langkah CI *Ore Works native* di `build-windows.yml` menjalankan
+  `tools/uji/uji_regresi_ow_native.py`, membangun exe, lalu `alat/kemas.py` mengemas exe + README + BACA_SAYA + Legal
+  (daftar lisensi crate); `tools/rilis/kemas_rilis.py` bagian 5c memasukkannya ke Release. Runtime C statis
+  (`.cargo/config.toml`), jadi tanpa VC++ Redistributable. Naikkan versi di `Cargo.toml` (+ `Cargo.lock`, baris 1
+  README, baris `README.md` akar, bagian `docs/PANDUAN_INSTALL.md`) setiap exe berubah.
+  Workflow `oreworks-rs.yml` tetap ada untuk uji PR dan artefak run `oreworks-rs-<versi>-windows-x64`.
 - Semua modul Ore Works HTML 0.40.2 sudah dimigrasikan (`MIGRASI.md`: tidak ada butir terbuka). HTML belum naik
   versi sejak itu; bila `app-ow/index.html` diperbarui, ikuti perubahannya ke Rust.
 - 0.28.x menambah: demo berkursor dengan kursor manusia + perekam video, antarmuka Inggris yang lebih lengkap, dan dokumen

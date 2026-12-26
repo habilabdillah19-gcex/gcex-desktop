@@ -6668,3 +6668,10 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Tampilan 3D:** celah hitam di antara bibir pit dan topografi ditutup. Berkas ekspor permukaan tidak berubah.
 - Kartu penjelas di **Bantuan → Demo terpandu** kini tembus pandang.
 - **Status: masih uji coba.** Installer `Pit-Studio-Setup-*.exe` tetap aplikasi resmi; perbaikan bentuk pit di atas belum ada di versi installer.
+
+## 396. Ore Works NATIVE 0.28.2 — portabel, uji coba (26 Des 2026)
+
+- Di halaman Release, unduh **`Ore-Works-Native-Portabel-<versi>.zip`**, ekstrak ke folder yang boleh ditulisi (mis. `D:\OreWorks\`), lalu klik dua kali **`oreworks.exe`**. Tanpa instalasi, hak administrator, atau internet. Bila SmartScreen bertanya: **More info → Run anyway**.
+- Mulai versi ini exe tidak membutuhkan VC++ Redistributable. Bila exe dari zip lama gagal dibuka dengan pesan `VCRUNTIME140.dll` tidak ditemukan, pakai zip ini.
+- Berkas `.owproj` bisa dipakai bergantian dengan Ore Works HTML/Electron; jangan membuka berkas yang sama di kedua versi pada saat yang sama.
+- Masih uji coba: aplikasi resmi tetap `Ore-Works-Setup-*.exe`. Pakai **salinan** project.

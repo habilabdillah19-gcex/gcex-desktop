@@ -11,6 +11,7 @@ Isi folder keluaran (semua diunggah ke Release v<versi>):
                                      alat pembuat lisensi untuk admin (TANPA kunci privat)
   GC-Ex-<v>_CATATAN_RILIS.md         isi rilis, daftar perubahan (commit) sejak rilis sebelumnya, SHA-256 tiap file
   GC-Ex-Block-Model-Native-Portabel-<v>.zip GC-Ex Block Model native (Rust) tanpa instalasi, bila CI berhasil membangunnya
+  Ore-Works-Native-Portabel-<v>.zip  Ore Works native (Rust) tanpa instalasi, bila CI berhasil membangunnya
   Pit-Studio-Native-Portabel-<v>.zip PROTOTIPE Pit Studio native (Rust) tanpa instalasi, bila CI berhasil membangunnya
                                      (dist-psrs/, versi = pitstudio-rs/ps-app/Cargo.toml)
   SHA256SUMS.txt                     sidik jari semua file rilis
@@ -306,6 +307,13 @@ def main():
         bmrs_zip = outd / f"{bmrs[-1].name}.zip"
         zip_dir(bmrs_zip, [(bmrs[-1], bmrs[-1].name)])
 
+    # ---- 5c Ore Works native portabel (Rust; langkah CI "Ore Works native" menyiapkan dist-owrs/<nama zip>/)
+    owrs_zip = None
+    owrs = sorted((ROOT / "dist-owrs").glob("Ore-Works-Native-Portabel-*"))
+    if owrs and all((owrs[-1] / f).exists() for f in ("oreworks.exe", "Legal/LISENSI_PIHAK_KETIGA.txt")):
+        owrs_zip = outd / f"{owrs[-1].name}.zip"
+        zip_dir(owrs_zip, [(owrs[-1], owrs[-1].name)])
+
     # ---- 5 Pit Shell Optimization NATIVE (PROTOTIPE Rust): zip portabel + installer NSIS per-pengguna, hanya bila CI berhasil
     # membangun & mengujinya (langkah CI "Pit Shell Optimization native" menyiapkan dist-psonat/). Versi = pso-rs/pso-app/Cargo.toml.
     pson_zip = pson_inst = None
@@ -360,6 +368,9 @@ def main():
     if bmrs_zip is not None:
         desc[bmrs_zip.name] = ("GC-Ex Block Model NATIVE portabel (" + bmrs_zip.stem.rsplit("-", 1)[-1] + ") - TANPA instalasi: "
                                "ekstrak lalu jalankan GCEx-BlockModel.exe. Hasil hitungan diuji terhadap versi HTML")
+    if owrs_zip is not None:
+        desc[owrs_zip.name] = ("Ore Works NATIVE portabel (" + owrs_zip.stem.rsplit("-", 1)[-1] + ") - TANPA instalasi: "
+                               "ekstrak lalu jalankan oreworks.exe. Membuka & menyimpan .owproj yang sama dengan Ore Works HTML/Electron")
     if pson_zip is not None:
         desc[pson_zip.name] = ("Pit Shell Optimization NATIVE portabel (PROTOTIPE " + pson_zip.stem.rsplit("-", 1)[-1] + ") - TANPA instalasi: "
                                "ekstrak lalu jalankan pso.exe. Mesin, NPV dan berkas .owproj diuji identik dengan versi HTML/Electron")
