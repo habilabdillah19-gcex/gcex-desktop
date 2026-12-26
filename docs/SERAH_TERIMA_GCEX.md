@@ -1,0 +1,117 @@
+# Serah terima keluarga GC-Ex (dokumen induk)
+
+Untuk sesi atau akun Claude baru yang melanjutkan aplikasi mana pun di repo ini. Memori, riwayat obrolan, dan Project claude.ai
+akun lama **tidak ikut**; yang tersisa hanya repo ini. Disusun 26 Des 2026 dari `main` `e428697`.
+
+Urutan baca: `CLAUDE.md` (aturan wajib) → berkas ini → catatan aplikasi yang dikerjakan (tabel bagian 2) →
+`docs/KEPUTUSAN_BERLAKU.md` (keputusan rancangan Block Model / Drillhole).
+
+## 1. Prompt pembuka untuk sesi baru
+
+```
+Lanjutkan pengembangan <nama aplikasi> di repo habilabdillah19-gcex/gcex-desktop.
+Baca dulu CLAUDE.md, docs/SERAH_TERIMA_GCEX.md, lalu catatan aplikasi itu yang disebut di sana.
+Periksa keadaan terbaru dengan git fetch, versi, dan PR yang terbuka; jangan mengandalkan angka di dokumen.
+Pekerjaan: <tujuan>. Saya geolog, bukan programmer: jawab dalam Bahasa Indonesia, singkat.
+Jangan push sebelum saya minta.
+```
+
+## 2. Peta aplikasi
+
+### Versi resmi (Electron / Qt)
+
+| Aplikasi | Sumber yang diedit | Hasil & cara membangun | Versi di | Uji regresi | Catatan |
+|---|---|---|---|---|---|
+| Block Model | `web-src/` | `app/index.html` ← `python web-src/build.py` | `package.json` | `tools/uji/uji_regresi_bm.py` | `web-src/README.md` |
+| Drillhole | `web-src-dh/` | `app-dh/index.html` ← `python web-src-dh/build_dh.py` | `builder-dh.json` | `tools/uji/uji_regresi_dh.py` | belum ada; mulai dari `build_dh.py` |
+| DB-Ex (HTML) | `app-core/index.html` | diedit langsung | `builder-core.json` | **belum ada** (wajib dibuat saat diubah) | `docs/PANDUAN_CORE.md` |
+| DB-Ex Qt | `app_core_qt/` | PyInstaller + `tools/corex_qt/installer.nsi`, di CI | `builder-core.json` | `app_core_qt/tests/` (pytest-qt) | `docs/PANDUAN_CORE.md` |
+| Ore Works | `app-ow/index.html` | diedit langsung; cap versi `python web-src-ow/cap_versi_ow.py` | `builder-ow.json` | `tools/uji/uji_regresi_ow.py` | `web-src-ow/BACA_SAYA.md` |
+| Pit Studio | `web-src-ps/` (memakai sebagian `web-src/`) | `app-ps/index.html` ← `python web-src-ps/bangun_ps.py` | `builder-ps.json` | `tools/uji/uji_regresi_ps.py` | `tools/uji-ps/SERAH_TERIMA_PIT_STUDIO.md` |
+| Pit Shell Optimization | `prototipe-pso/Pit_Shell_Optimization.html` | `app-pso/index.html` ← `python web-src-pso/bangun_pso.py` | `builder-pso.json` | `tools/uji/uji_regresi_pso.py` | `tools/pitshell/README.md` (mesin Python) |
+
+Berkas di kolom "hasil" ikut di-commit, tetapi jangan diedit bila punya sumber: bangun ulang, karena CI menolak selisih.
+
+### Versi native (Rust + egui + wgpu) — uji coba, berdampingan dengan versi resmi
+
+| Aplikasi | Folder | Versi di | Uji | Terbit | Catatan |
+|---|---|---|---|---|---|
+| Block Model | `blockmodel-rs/` | `bm-app/Cargo.toml` | `tools/uji/uji_regresi_bm_native.py` | zip portabel di Release | `MIGRASI.md`, `CATATAN_MALAM.md`, `INVENTARIS.md` |
+| Pit Studio | `pitstudio-rs/` | `ps-app/Cargo.toml` | `alat/uji_paralel.sh`, `cargo test` | zip portabel di Release | `SERAH_TERIMA_NATIVE.md`, `MIGRASI.md` |
+| Pit Shell Optimization | `pso-rs/` | `pso-app/Cargo.toml` | `tools/uji/uji_regresi_pso_native.py` | zip portabel + installer di Release | `MIGRASI.md` |
+| Ore Works | `oreworks-rs/` | `Cargo.toml` | `tools/uji/uji_regresi_ow_native.py` | zip portabel di Release | `SERAH_TERIMA.md`, `README.md`, `MIGRASI.md` |
+
+Kegagalan langkah native di `build-windows.yml` dapat tampil hanya sebagai peringatan: build tetap hijau, tetapi berkas
+native-nya tidak terbit. Sesudah build, periksa daftar aset Release.
+
+### Bagian bersama dan pendukung
+
+| Bagian | Isi | Hati-hati |
+|---|---|---|
+| `backend/` | Backend Python (FastAPI); uji `python backend/ci_test.py` | Dikemas di Block Model, Drillhole, DB-Ex, dan Pit Studio: perubahan menaikkan versi keempatnya |
+| `electron/` | Jendela, menu, lisensi | Dikemas di semua installer: perubahan menaikkan semua versi |
+| `qtbm/` | Penampil 3D Qt untuk Block Model (`qtbm/README.md`), uji `uji-qt.yml` | Angkanya wajib sama dengan HTML: `tools/uji/paritas_*.py` |
+| `web-src-gp/` | Geo Pocket, satu HTML tanpa installer: `python web-src-gp/bangun_gp.py` → `docs/geo-pocket/Geo_Pocket.html` | Uji di `web-src-gp/uji/` |
+| `tools/rilis/` | Pemeriksa versi dan pengemas Release | Berkas rilis baru didaftarkan di `kemas_rilis.py` |
+| `tools/lisensi/` | Pembuat lisensi untuk admin (`BACA_SAYA.md`) | Perlu kunci privat yang tidak ada di repo |
+
+## 3. Memeriksa keadaan terbaru
+
+Angka versi sengaja tidak dicatat di sini supaya tidak basi. Jalankan:
+
+```
+git fetch origin
+git log --oneline -15 origin/main
+git branch -r --no-merged origin/main          # pekerjaan yang belum masuk main
+grep -m1 '"version"' package.json builder-*.json
+grep -m1 '^version' oreworks-rs/Cargo.toml blockmodel-rs/bm-app/Cargo.toml pitstudio-rs/ps-app/Cargo.toml pso-rs/pso-app/Cargo.toml
+```
+
+PR yang terbuka dan build yang berjalan dilihat di GitHub (tab *Pull requests* dan *Actions*). Riwayat setiap perubahan beserta
+alasannya: tabel di `README.md`; penjelasan untuk pengguna: `docs/PANDUAN_INSTALL.md`.
+
+## 4. Menyiapkan kontainer
+
+```
+pip install -r backend/requirements.txt pytest
+pip install playwright==1.63.0        # versi yang dipakai CI
+pip install PySide6-Essentials==6.8.1.1 pytest-qt==4.4.0 -r backend/requirements-vision.txt   # hanya untuk DB-Ex Qt
+```
+
+- Bila browser Playwright tidak ditemukan di kontainer cloud Claude: `export PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers`.
+- Tanpa PySide6, sebagian uji `qtbm/tests` gagal di kontainer; `uji-qt.yml` di CI yang memastikan.
+- Aplikasi native memakai toolchain Rust `stable`; `Cargo.lock` ada di setiap proyek.
+- Installer Windows hanya dibangun CI. CI tidak memerlukan rahasia tambahan selain `GITHUB_TOKEN` bawaan.
+
+Sebelum push: uji regresi aplikasi yang diubah, `python tools/rilis/kemas_rilis.py --cek`, dan
+`python tools/rilis/cek_cap_versi.py`. Aturan push selengkapnya di `CLAUDE.md`.
+
+## 5. Yang tidak ada di repo (diserahkan pemilik)
+
+1. **Kunci privat lisensi** `GCEx_KUNCI_PRIVAT_LISENSI.json`: serahkan offline, jangan lewat obrolan atau repo. Pengembangan tidak
+   memerlukannya; hanya pembuatan lisensi. Bila hilang, perlu pasangan kunci baru dan rilis baru.
+2. **Akses GitHub**: akun Claude baru dihubungkan ke akun GitHub yang boleh menulis ke repo ini.
+3. **Skill akun** `karpathy-guidelines`, `effective-and-efficient`, dan `pit-shell-optimasi`: dipasang ulang di akun baru.
+   `.claude/settings.json` hanya memuat `superpowers`.
+4. **Preferensi akun**: jawaban dalam Bahasa Indonesia dan pengaktifan kedua skill pertama di setiap sesi.
+5. **Data proyek nyata** untuk pembanding: tetap di komputer pemilik. Repo ini **publik**, jadi hanya data fiktif yang boleh masuk.
+
+## 6. Pekerjaan tertunda (26 Des 2026)
+
+- **Block Model & Drillhole**: cocokkan Reporting BM satu bulan dengan Surpac sesudah blok induk octree dipecah
+  (`PANDUAN_INSTALL.md` bagian 389). Filter AOI saat membaca `.mdl` masih menilai blok induk dari pusatnya.
+- **Block Model native**: uji di laptop kantor dengan salinan project nyata; tiga keputusan utama sudah masuk 0.12.0, sisa butir "Perlu keputusan Anda" di
+  `blockmodel-rs/CATATAN_MALAM.md`.
+- **Pit Studio native**: 0.9.1 sudah di `main`; uji di Windows asli belum dilakukan. Daftar lengkap di
+  `pitstudio-rs/SERAH_TERIMA_NATIVE.md`.
+- **Pit Studio HTML**: bug yang ditemukan saat migrasi tercatat di `pitstudio-rs/MIGRASI.md`.
+- **Ore Works native**: ikut Release sejak 0.28.2. Pekerjaan berikutnya di `oreworks-rs/SERAH_TERIMA.md`.
+- **DB-Ex (HTML)**: belum punya skrip uji regresi.
+
+Perbarui bagian ini bila sebuah butir selesai atau ada pekerjaan yang ditinggalkan di tengah jalan.
+
+## 7. Skrip lama dengan jalur tetap
+
+Skrip di `tools/uji-ps/` dan pembuat tutorial Ore Works di `docs/tutorial-ow/src/` memuat jalur kontainer lama
+(`/home/claude/…`, `/mnt/user-data/outputs/…`, `/tmp/tut`). Sesuaikan jalurnya sebelum dipakai. Uji regresi CI dan pembangunan
+aplikasi tidak memakainya.

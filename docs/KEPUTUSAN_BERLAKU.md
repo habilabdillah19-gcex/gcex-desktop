@@ -4,26 +4,21 @@ Dokumen ini hanya memuat **keputusan yang masih berlaku**. Kebijakan yang sudah 
 kebijakan baru tidak dicatat di sini — jejak lengkapnya ada di `README.md` (baris 5a…) dan
 `docs/PANDUAN_INSTALL.md` (bagian bernomor).
 
-Tanggal: 7 November 2026.
+Keputusan rancangan (bagian 3–9) dicatat 7 November 2026 untuk **Block Model dan Drillhole**. Bagian 0–2 dan 10 diperbarui
+26 Desember 2026. Bila berbeda dengan `CLAUDE.md`, yang berlaku `CLAUDE.md`.
 
 ## 0. Keadaan terkini
 
-| Aplikasi | Versi | Sumber versi |
-|---|---|---|
-| GC-Ex Block Model | 0.24.36 | `package.json` |
-| GC-Ex Drillhole | 0.24.38 | `builder-dh.json` → `extraMetadata.version` |
-| DB-Ex | 0.42.8 | `builder-core.json` → `extraMetadata.version` |
-
-Commit terakhir: `25e44b0`. Release aktif: `v0.42.8`, memuat installer ketiga aplikasi pada
-versinya masing-masing.
+Versi tidak dicatat di sini supaya tidak basi. Peta semua aplikasi, sumber versinya, dan cara memeriksa keadaan terbaru ada di
+`docs/SERAH_TERIMA_GCEX.md`.
 
 ## 1. Cara kerja (berlaku untuk setiap sesi)
 
 - Pemilik adalah **geolog, bukan programmer**. Jawab dalam **Bahasa Indonesia**, dan jelaskan
   sebab-akibatnya, bukan nama fungsinya saja.
-- **Fokus ke versi HTML.** Pekerjaan Qt ditunda sampai pemilik menyatakan sebaliknya.
-- **DB-Ex tidak disentuh** dari sesi ini — sumbernya tidak ada di pohon kerja ini dan sesi lain
-  memegangnya.
+- **Versi HTML tetap rilis resmi.** Pemindahan Block Model / Drillhole ke Qt ditunda (7 Nov 2026). Sejak Desember 2026 versi
+  native dikerjakan dengan Rust sebagai uji coba yang berdampingan.
+- Beberapa sesi bekerja paralel: jangan mengubah aplikasi yang sedang dipegang sesi lain tanpa persetujuan pemilik.
 - Perubahan dikirim **bertahap / patch**, bukan menulis ulang berkas besar.
 
 ## 2. Aturan rilis & versi
@@ -38,8 +33,7 @@ versinya masing-masing.
   `python tools/rilis/kemas_rilis.py --cek` dan `python tools/rilis/cek_cap_versi.py`.
 - **Jangan pernah** memakai `[skip ci]`.
 - Kunci privat lisensi tidak pernah masuk repo/Release. Data contoh harus fiktif.
-- Bila beberapa versi menumpuk: **batalkan build lama, langsung terbitkan versi tertinggi**
-  (permintaan pemilik, 7 Nov 2026).
+- Build yang menumpuk dan pemakaian `[lompat]`: ikuti aturan push di `CLAUDE.md` (30 Nov 2026).
 
 ## 3. Kontrak UI: satu node, satu fungsi
 
@@ -129,8 +123,9 @@ Ini aturan induk yang melahirkan sebagian besar perbaikan UI sesi ini.
 
 ## 10. Yang belum selesai
 
-- Pola jendela simpan belum diterapkan ke **DB-Ex** (sengaja — sesi lain memegang sumbernya).
-- Pekerjaan **Qt ditunda**.
+Butir di bawah berasal dari 7 November 2026 dan belum diperiksa ulang. Daftar terbaru: `docs/SERAH_TERIMA_GCEX.md` bagian 6.
+
+- Pola jendela simpan belum diterapkan ke **DB-Ex**.
 - Laporan poligon bertumpang-tindih saat proyek dibuka kembali **belum tuntas**: jalur
   `SA.collectWork` → `SA.applyWork` terbukti tidak menggandakan (68 → 68 string, nol kembar), dan
   geometrinya cocok dengan fitur **string ganda (sulfida)** yang menyala secara bawaan
