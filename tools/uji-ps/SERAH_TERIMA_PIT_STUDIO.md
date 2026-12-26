@@ -110,7 +110,7 @@ dan video (`rec2.py`, `runrec30.sh`).
 - a107/a108 disisipkan tepat sebelum `a37_desktop.js` (12 baris pertama a37 hanya dialog Electron; urutan setara HTML v25).
 - SG: `if(!(sg>=0))sg=GT.sgc` (SG 0 tetap 0, seperti GC-Ex BM).
 - a68 kuncian Grade: periode tanpa ore umpan (`P0.oreL`, hanya serpihan `!isOreB`) tidak dihitung meleset; sasaran kadar = rata-rata sisa
-  cadangan, dijepit [min+15 %, maks−5 %] rentang (dulu tengah rentang → ore kaya menumpuk di akhir). **Port ke `jadwal.rs` versi native belum.**
+  cadangan, dijepit [min+15 %, maks−5 %] rentang (dulu tengah rentang → ore kaya menumpuk di akhir). Sudah diport ke `jadwal.rs` versi native (`g_tg`).
 - Kait uji: `__PS3.solid` (`vw`, `pick`, `stat`, `titik`, `klik`, `keys`), `__PS3.bmTopo` (`run`, `cek`, `topo`, `file`, `open`).
 
 ## 0.1.29 (14 Des 2026): tampilan "Industri", aksesibilitas, kartu demo ringkas, viridis
