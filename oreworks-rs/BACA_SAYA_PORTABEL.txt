@@ -1,0 +1,21 @@
+Ore Works NATIVE - PORTABEL (tanpa instalasi)
+=============================================
+
+Isi folder ini
+  oreworks.exe     program utama; tidak ada yang dipasang ke Windows
+  ow-render.exe    alat bantu render gambar dari baris perintah (opsional)
+  README.md        catatan versi dan fitur
+  Legal\           syarat penggunaan, penafian merek, lisensi pihak ketiga
+
+Cara pakai
+1. Ekstrak ZIP ini ke folder yang boleh Anda tulisi, misalnya D:\OreWorks\. Jangan dijalankan dari dalam ZIP.
+2. Klik dua kali oreworks.exe. Tidak perlu hak administrator dan tidak perlu internet.
+   Bila muncul "Windows protected your PC": klik More info, lalu Run anyway (exe ini belum ditandatangani penerbit).
+3. Buka project .owproj dari versi HTML/Electron, atau mulai Project baru. Menu Demo memutar panduan dengan data simulasi.
+
+Catatan
+- Berkas .owproj bisa dipakai bergantian dengan Ore Works HTML/Electron. Jangan membuka berkas yang sama di kedua versi
+  pada saat yang sama.
+- Aplikasi resmi tetap Ore-Works-Setup (HTML/Electron); versi native ini tahap migrasi.
+
+Persyaratan: Windows 10 / 11 64-bit dengan driver grafis DirectX 12 atau Vulkan.

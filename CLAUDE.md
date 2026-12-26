@@ -46,6 +46,7 @@ tertunda). Perbarui bagian 6 di sana bila ada pekerjaan yang selesai atau diting
 - Isi Release: 6 installer terpisah (GC-Ex Block Model, GC-Ex Drillhole, DB-Ex, Ore Works, Pit Studio, Pit Shell Optimization — tidak dibundel, masing-masing pada versinya sendiri) + `DB-Ex-Qt-Setup` (DB-Ex versi Qt, versi = builder-core.json; satu-satunya yang memuat Singkapan / Borang / QAQC), `_1_Dokumen.zip`,
   `_2_Data-Latihan.zip`, `_3_Lisensi-dan-Tentang.zip`, `_CATATAN_RILIS.md` (commit sejak rilis sebelumnya), `SHA256SUMS.txt`,
   plus kode sumber otomatis dari tag. File baru yang perlu ikut rilis didaftarkan di `tools/rilis/kemas_rilis.py`.
+- **Ore Works native:** bila CI berhasil, Release memuat `Ore-Works-Native-Portabel-<v>.zip` (Rust, `oreworks-rs/`, versi `oreworks-rs/Cargo.toml`; langkah "Ore Works native" di CI, uji `tools/uji/uji_regresi_ow_native.py`, `kemas_rilis.py` bagian 5c). Block Model native (5b) dan Pit Studio native (5a) dikemas dengan pola yang sama.
 - **Native (prototipe):** bila CI berhasil, Release juga memuat `Pit-Shell-Optimization-Native-Portabel-<v>.zip` + `Pit-Shell-Optimization-Native-Setup-<v>.exe` (Rust, `pso-rs/`, versi `pso-rs/pso-app/Cargo.toml`; langkah "Pit Shell Optimization native" di CI, `kemas_rilis.py` bagian 5). Tidak menaikkan versi aplikasi Electron mana pun.
   Dengan pola yang sama: `GC-Ex-Block-Model-Native-Portabel-<v>.zip` (`blockmodel-rs/`, versi `bm-app/Cargo.toml`) dan
   `Pit-Studio-Native-Portabel-<v>.zip` (`pitstudio-rs/`, versi `ps-app/Cargo.toml`). Ore Works native (`oreworks-rs/`, versi `Cargo.toml`)
@@ -64,7 +65,7 @@ tertunda). Perbarui bagian 6 di sana bila ada pekerjaan yang selesai atau diting
 - **Setiap perbaikan bug** menambah kasus yang mereproduksi bug itu; buktikan kasusnya **GAGAL pada versi lama** dan
   **LULUS pada versi baru** (laporkan keduanya). **Setiap fitur baru** menambah kasus untuk fitur itu.
 - Uji yang ada: backend Python (`backend/ci_test.py`), DB-Ex Qt (pytest-qt), penampil Qt (`uji-qt.yml`),
-  Ore Works (`tools/uji/uji_regresi_ow.py`, contoh pola), Pit Shell Optimization (`tools/uji/uji_regresi_pso.py`: cap versi, halaman
+  Ore Works (`tools/uji/uji_regresi_ow.py`, contoh pola), Ore Works NATIVE (`tools/uji/uji_regresi_ow_native.py`: versi, runtime C statis, berkas paket, setiap `cargo test` LULUS / GAGAL; `--cepat` melewati cargo test; GAGAL = zip native tidak terbit), Pit Shell Optimization (`tools/uji/uji_regresi_pso.py`: cap versi, halaman
   aplikasi, lalu menjalankan skrip uji `prototipe-pso/uji_*.py` (termasuk `uji_demo.py` Demo terpandu dan `uji_wilayah_digitasi.py`) pada `app-pso/index.html`; kasus baru ditambahkan di skrip itu; `--cepat`), Pit Studio (`tools/uji/uji_regresi_ps.py`, 30 kasus; `--cepat` melewati
   jadwal otomatis ±2,5 menit), Block Model (`tools/uji/uji_regresi_bm.py`, 7 kasus: cap versi, data latihan, impor CSV
   sintetis, bearing 120, grid kubus 3D, simpan → buka project identik, blok induk octree di Reporting BM & ringkasan per RL; viewer `#vsrc` baru aktif sesudah impor),

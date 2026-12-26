@@ -1,7 +1,7 @@
 name: Ore Works Rust (prototipe, Windows 64-bit)
 
-# Migrasi Ore Works ke Rust + egui + wgpu (folder oreworks-rs/). Belum ikut Release resmi:
-# workflow ini hanya menguji dan membangun oreworks.exe + ow-render.exe sebagai ARTEFAK run
+# Migrasi Ore Works ke Rust + egui + wgpu (folder oreworks-rs/). Zip portabel untuk Release dibangun langkah
+# "Ore Works native" di build-windows.yml; workflow ini menguji dan membangun oreworks.exe + ow-render.exe sebagai ARTEFAK run
 # (Actions -> run ini -> Artifacts). Terpisah dari build-windows.yml supaya tidak memperlambat
 # build installer, dan hanya jalan bila oreworks-rs/ berubah.
 on:
