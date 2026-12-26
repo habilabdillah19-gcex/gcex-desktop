@@ -1,7 +1,7 @@
 # Serah terima keluarga GC-Ex (dokumen induk)
 
 Untuk sesi atau akun Claude baru yang melanjutkan aplikasi mana pun di repo ini. Memori, riwayat obrolan, dan Project claude.ai
-akun lama **tidak ikut**; yang tersisa hanya repo ini. Disusun 26 Des 2026 dari `main` `088e125`.
+akun lama **tidak ikut**; yang tersisa hanya repo ini. Disusun 26 Des 2026 dari `main` `e428697`.
 
 Urutan baca: `CLAUDE.md` (aturan wajib) → berkas ini → catatan aplikasi yang dikerjakan (tabel bagian 2) →
 `docs/KEPUTUSAN_BERLAKU.md` (keputusan rancangan Block Model / Drillhole).
@@ -39,7 +39,7 @@ Berkas di kolom "hasil" ikut di-commit, tetapi jangan diedit bila punya sumber: 
 | Block Model | `blockmodel-rs/` | `bm-app/Cargo.toml` | `tools/uji/uji_regresi_bm_native.py` | zip portabel di Release | `MIGRASI.md`, `CATATAN_MALAM.md`, `INVENTARIS.md` |
 | Pit Studio | `pitstudio-rs/` | `ps-app/Cargo.toml` | `alat/uji_paralel.sh`, `cargo test` | zip portabel di Release | `SERAH_TERIMA_NATIVE.md`, `MIGRASI.md` |
 | Pit Shell Optimization | `pso-rs/` | `pso-app/Cargo.toml` | `tools/uji/uji_regresi_pso_native.py` | zip portabel + installer di Release | `MIGRASI.md` |
-| Ore Works | `oreworks-rs/` | `Cargo.toml` | `cargo test --release` | hanya artefak run `oreworks-rs.yml`, **belum** di Release | `SERAH_TERIMA.md`, `README.md`, `MIGRASI.md` |
+| Ore Works | `oreworks-rs/` | `Cargo.toml` | `tools/uji/uji_regresi_ow_native.py` | zip portabel di Release | `SERAH_TERIMA.md`, `README.md`, `MIGRASI.md` |
 
 Kegagalan langkah native di `build-windows.yml` dapat tampil hanya sebagai peringatan: build tetap hijau, tetapi berkas
 native-nya tidak terbit. Sesudah build, periksa daftar aset Release.
@@ -105,7 +105,7 @@ Sebelum push: uji regresi aplikasi yang diubah, `python tools/rilis/kemas_rilis.
 - **Pit Studio native**: 0.9.1 sudah di `main`; uji di Windows asli belum dilakukan. Daftar lengkap di
   `pitstudio-rs/SERAH_TERIMA_NATIVE.md`.
 - **Pit Studio HTML**: bug yang ditemukan saat migrasi tercatat di `pitstudio-rs/MIGRASI.md`.
-- **Ore Works native**: belum masuk Release. Pekerjaan berikutnya di `oreworks-rs/SERAH_TERIMA.md`.
+- **Ore Works native**: ikut Release sejak 0.28.2. Pekerjaan berikutnya di `oreworks-rs/SERAH_TERIMA.md`.
 - **DB-Ex (HTML)**: belum punya skrip uji regresi.
 
 Perbarui bagian ini bila sebuah butir selesai atau ada pekerjaan yang ditinggalkan di tengah jalan.
