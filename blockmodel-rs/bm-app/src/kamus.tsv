@@ -2052,8 +2052,8 @@ Digit atau impor boundary di As-Mined, bagian Flitch, poligon, lantai & atap	Dig
 Ikut layout & ekspor	Include in layout & export	Incluir en diseño y exportación	Milu layout & ékspor
 Buka / tutup rincian	Expand / collapse details	Abrir / cerrar detalles	Buka / tutup rincian
 tidak dipakai	not used	sin usar	teu dianggo
-Volume hasil hitung nol	Computed volume is zero	El volumen calculado es cero	Volume hasil itungan nol
-Tonase ini hanya perkiraan luas × tebal flitch: periksa lantai, atap, dan letak poligonnya	This tonnage is only an estimate of area × flitch thickness: check floor, roof and polygon position	Este tonelaje es solo una estimación área × espesor del flitch: revise piso, techo y posición del polígono	Tonase ieu ngan kira-kira lega × kandel flitch: pariksa lantai, hateup, sareng perenah poligonna
+Volume hasil hitung nol, jadi tonasenya 0 t	Computed volume is zero, so the tonnage is 0 t	El volumen calculado es cero, por lo que el tonelaje es 0 t	Volume hasil itungan nol, jadi tonasena 0 t
+Periksa lantai, atap, dan letak poligonnya	Check the floor, roof and polygon position	Revise el piso, el techo y la posición del polígono	Pariksa lantai, hateup, sareng perenah poligonna
 Kode kembar dengan poligon lain	Code duplicates another polygon	Código repetido con otro polígono	Kode kembar sareng poligon séjén
 Metode tonase atau SG sudah berubah: hitung ulang	Tonnage method or SG changed: recalculate	Cambió el método de tonelaje o el SG: recalcule	Métode tonase atanapi SG tos robah: itung deui
 Terkunci: laporan tanggal dan shift ini sudah keluar	Locked: the report for this date and shift has been issued	Bloqueado: ya se emitió el informe de esta fecha y turno	Dikonci: laporan tanggal sareng shift ieu tos kaluar
@@ -2412,7 +2412,10 @@ Solid terakhir: # pulau, # m³	Last solid: # islands, # m³	Último sólido: # i
 Grade × tonase per cut-off (#)	Grade × tonnage per cut-off (#)	Ley × tonelaje por cut-off (#)	Grade × tonase per cut-off (#)
 Per pulau solid (cut-off #)	Per solid island (cut-off #)	Por isla del sólido (cut-off #)	Per pulo solid (cut-off #)
 Per flitch RL (cut-off #)	Per flitch RL (cut-off #)	Por RL de flitch (cut-off #)	Per RL flitch (cut-off #)
-# pulau tidak tertutup: hasil untuk pulau itu tidak andal	# islands are not closed: results for them are unreliable	# islas no están cerradas: sus resultados no son fiables	# pulo teu katutup: hasil kanggo pulo éta teu andel
+# pulau tidak tertutup, jadi tidak ikut dihitung	# islands are not closed, so they are not counted	# islas no están cerradas, por lo que no se cuentan	# pulo teu katutup, jadi teu dietang
+Betulkan poligonnya, lalu bangun solid lagi	Fix the polygons, then build the solid again	Corrija los polígonos y vuelva a construir el sólido	Lereskeun poligonna, teras wangun deui solidna
+As-mined belum mendukung block model terotasi: hasilnya akan salah, jadi tidak dihitung	As-mined does not support rotated block models yet: the result would be wrong, so it is not calculated	As-mined aún no admite modelos de bloques rotados: el resultado sería erróneo, por lo que no se calcula	As-mined can ngarojong block model anu dirotasi: hasilna bakal salah, jadi teu dietang
+Block model ini terotasi	This block model is rotated	Este modelo de bloques está rotado	Block model ieu dirotasi
 # serpihan tanpa volume dibuang	# slivers without volume dropped	# fragmentos sin volumen descartados	# serpihan tanpa volume dipiceun
 # kelompok gagal disatukan dan tetap terpisah	# groups could not be merged and stay separate	# grupos no se pudieron unir y siguen separados	# kelompok gagal dihijikeun sareng tetep misah
 Hapus semua # titik atap Solid Vein?	Delete all # Vein Solid roof points?	¿Eliminar los # puntos de techo del Sólido de veta?	Hapus sadaya # titik hateup Solid Vein?

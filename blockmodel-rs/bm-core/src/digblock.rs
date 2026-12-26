@@ -118,12 +118,9 @@ pub struct Otomatis {
     pub n: usize,
     pub pesan: String,
 }
-/// `dbAuto`. Galat = tidak ada yang berubah.
+/// `dbAuto`; model terotasi dikerjakan di kerangka model (HTML menolaknya). Galat = tidak ada yang berubah.
 pub fn otomatis(h: &Hitung, l: &mut Vec<Garis>, off: P2, zona: &str, bidang: Value, id: &mut dyn FnMut() -> String) -> Result<Otomatis, String> {
     let (m, s, s0) = (h.m, h.s, h.m.s0);
-    if m.rot.is_some() {
-        return Err("Block model ini terotasi. Dig block otomatis belum mendukung block model terotasi.".into());
-    }
     let ra_nama = Some(s.attr_kelas.as_str()).filter(|a| m.num.contains_key(*a)).unwrap_or(&h.utama);
     let ra = m.num.get(ra_nama).filter(|_| !s.kelas.is_empty()).ok_or("Atur kelas kadar (unsur & batas) dulu.")?;
     let k = bulat(s.lebar / s0).max(1.0) as usize;
@@ -137,11 +134,11 @@ pub fn otomatis(h: &Hitung, l: &mut Vec<Garis>, off: P2, zona: &str, bidang: Val
         let i = i as usize;
         let v = ra[i] as f64;
         if v.is_finite() && v >= lo0 && (!s.saring || lolos(i)) {
-            let (a, b) = setengah(i);
-            x0 = x0.min(m.x[i] - a);
-            y0 = y0.min(m.y[i] - b);
-            x1 = x1.max(m.x[i] + a);
-            y1 = y1.max(m.y[i] + b);
+            let ((a, b), [x, y]) = (setengah(i), m.pusat(i));
+            x0 = x0.min(x - a);
+            y0 = y0.min(y - b);
+            x1 = x1.max(x + a);
+            y1 = y1.max(y + b);
             ada += 1;
         }
     }
@@ -162,9 +159,9 @@ pub fn otomatis(h: &Hitung, l: &mut Vec<Garis>, off: P2, zona: &str, bidang: Val
     let sg = h.u.sg_blok(m);
     for (&i, &ov) in isi.idx.iter().zip(&isi.tebal) {
         let i = i as usize;
-        let (a, b) = setengah(i);
+        let ((a, b), [x, y]) = (setengah(i), m.pusat(i));
         let mut v = ra[i] as f64;
-        if m.x[i] + a <= x0 || m.x[i] - a >= xa || m.y[i] + b <= y0 || m.y[i] - b >= ya || !v.is_finite() {
+        if x + a <= x0 || x - a >= xa || y + b <= y0 || y - b >= ya || !v.is_finite() {
             continue;
         }
         if s.saring && !lolos(i) {
@@ -172,8 +169,8 @@ pub fn otomatis(h: &Hitung, l: &mut Vec<Garis>, off: P2, zona: &str, bidang: Val
         }
         let bw = ov as f64 * sg(i);
         let rentang = |lo: f64, hi: f64, n: f64| (bulat(lo).max(0.0) as usize, bulat(hi).min(n).max(0.0) as usize);
-        let (c0, c1) = rentang((m.x[i] - a - x0) / s0, (m.x[i] + a - x0) / s0, wf);
-        let (r0, r1) = rentang((m.y[i] - b - y0) / s0, (m.y[i] + b - y0) / s0, hf);
+        let (c0, c1) = rentang((x - a - x0) / s0, (x + a - x0) / s0, wf);
+        let (r0, r1) = rentang((y - b - y0) / s0, (y + b - y0) / s0, hf);
         for r in r0..r1 {
             for q in r * w + c0..(r * w + c1).max(r * w + c0) {
                 cg[q] = (cg[q] as f64 + v * bw) as f32;
@@ -237,7 +234,7 @@ pub fn otomatis(h: &Hitung, l: &mut Vec<Garis>, off: P2, zona: &str, bidang: Val
     let diganti = sebelum - l.len();
     let (mut n, mut buang, mut pindah, mut total) = (0, 0, 0, 0.0);
     for o in &bentuk {
-        let p: Vec<P2> = o.p.iter().map(|q| [x0 + q[0] * s0, y0 + q[1] * s0]).collect();
+        let p: Vec<P2> = o.p.iter().map(|q| m.ke_lapangan([x0 + q[0] * s0, y0 + q[1] * s0])).collect();
         let kadar = h.poligon(&Cincin::baru(p.clone()), &[]).map_or(f64::NAN, |t: Tonase| t.kadar);
         let Some(c) = Some(kadar).filter(|g| g.is_finite()).and_then(|g| s.kelas_untuk(g)) else {
             buang += 1;

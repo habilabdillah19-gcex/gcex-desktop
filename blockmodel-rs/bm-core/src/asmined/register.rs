@@ -273,7 +273,8 @@ impl<'a> Konteks<'a> {
         let dr = dr.unwrap_or_default();
         let luas = x.luas();
         let sv = s.filter(|s| s.v > 0.0);
-        let bcm = sv.map_or(luas * (x.b[0] - x.b[1]), |s| s.v);
+        // sudah dihitung dan volumenya nol = 0 t; HTML memakai luas × tebal flitch. Yang belum dihitung tetap perkiraan.
+        let bcm = s.map_or(luas * (x.b[0] - x.b[1]), |s| if s.v > 0.0 { s.v } else { 0.0 });
         let sg = sv.map(|s| s.t / s.v).or(s.map(|s| s.sg).filter(|v| *v >= 0.0)).unwrap_or(self.u.sg_pengganti());
         let ton_model = sv.map_or(bcm * sg, |s| s.t);
         let no = x.no.unwrap_or(cc.no);

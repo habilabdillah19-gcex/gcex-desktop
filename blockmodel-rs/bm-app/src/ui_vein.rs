@@ -464,6 +464,10 @@ impl App {
         h.awas.iter().for_each(|t| awas(ui, t));
         h.info.iter().for_each(|t| catatan(ui, t));
         satuan(ui, &p, h);
+        let terbuka = h.pulau.iter().filter(|s| !s.tertutup).count();
+        if terbuka > 0 {
+            awas(ui, format!("{terbuka} pulau tidak tertutup, jadi tidak ikut dihitung. Betulkan poligonnya, lalu bangun solid lagi."));
+        }
         egui::Grid::new("sv_pulau").striped(true).num_columns(6).show(ui, |ui| {
             for t in ["", "#", "RL", "Tertutup", "Volume m³", "Ton"] {
                 ui.label(tema::tebal(t));
@@ -481,8 +485,9 @@ impl App {
                 } else {
                     ui.colored_label(tema::awas(), tr(format!("tidak ({})", s.terbuka))).on_hover_text(tr(format!("{} sisi terbuka, {} sisi ganda", s.terbuka, s.ganda)));
                 }
-                ui.monospace(id(s.vol, 1));
-                ui.monospace(id(s.vol * p.par.sg, 0));
+                for v in [id(s.vol, 1), id(s.vol * p.par.sg, 0)] {
+                    ui.monospace(if s.tertutup { v } else { "-".into() });
+                }
                 ui.end_row();
             }
             for _ in 0..3 {
@@ -662,7 +667,7 @@ impl App {
             ),
         );
         if r.terbuka > 0 {
-            awas(ui, format!("{} pulau tidak tertutup: hasil untuk pulau itu tidak andal.", r.terbuka));
+            awas(ui, format!("{} pulau tidak tertutup, jadi tidak ikut dihitung. Betulkan poligonnya, lalu bangun solid lagi.", r.terbuka));
         }
     }
 }

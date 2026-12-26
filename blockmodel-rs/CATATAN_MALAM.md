@@ -4,16 +4,26 @@ Permintaan: lanjutkan tahap 3 sampai selesai tanpa konfirmasi, catat selama peke
 **Yang sengaja tidak dilakukan tanpa Anda:** merge ke `main`, menerbitkan Release, menghapus versi HTML.
 
 ## Ringkas
-- Tahap 3 sampai 9 selesai; tahap 10 selesai kecuali yang memang menunggu Anda. Versi native sekarang **0.11.0**.
+- Tahap 3 sampai 9 selesai; tahap 10 selesai kecuali yang memang menunggu Anda. Versi native sekarang **0.12.0**.
 - Uji regresi terakhir: semua lulus (254 uji Rust, 32 berkas kunci jawaban dari HTML 0.24.127, inventaris 846 fungsi, buka-silang project
   native ↔ HTML). Semuanya memakai data buatan.
 - **Yang belum terbukti:** pemakaian di laptop kantor, kirim register ke Excel sungguhan, dan angka pada model Anda yang sebenarnya.
 - **Yang saya minta dari Anda:**
-  1. Coba `GCEx-BlockModel.exe` 0.11.0 pada salinan project nyata, bandingkan tonase dan kadarnya dengan versi HTML.
-  2. Jawab butir "Perlu keputusan Anda" di tahap 3, 4, 5, 6, dan 8. Semuanya sekarang meniru HTML, jadi tidak menghalangi percobaan.
-     Yang paling berpengaruh ke angka: tahap 4 butir 2 (model berotasi), tahap 6 butir 1 (volume nol tetap ditulis tonase), dan tahap 8
-     (pulau vein tidak tertutup ikut dijumlahkan).
-  3. Bila cocok, setujui merge ke `main` dan Release.
+  1. Coba `GCEx-BlockModel.exe` 0.12.0 pada salinan project nyata, bandingkan tonase dan kadarnya dengan versi HTML.
+  2. Jawab sisa butir "Perlu keputusan Anda" di tahap 3, 4, 5, 6, dan 8. Tiga yang paling berpengaruh ke angka sudah dijawab dan dikerjakan
+     (bagian berikut); sisanya masih meniru HTML.
+
+## Keputusan pemilik 26 Des 2026 — dikerjakan di 0.12.0 (native sengaja berbeda dari HTML)
+1. **Model berotasi (tahap 4 butir 2):** tonase, kadar, dan dig block otomatis mengikuti arah blok. *Koreksi catatan saya:* sebelumnya
+   tonasenya kosong dan dig block otomatis ditolak (HTML juga), bukan salah angka seperti yang tertulis di bawah.
+2. **Volume as-mined nol (tahap 6 butir 1):** ditulis 0 t. Berlaku juga untuk poligon yang sudah terkunci, jadi Excel yang terlanjur dikirim bisa
+   masih memuat angka lama.
+3. **Pulau vein tidak tertutup (tahap 8):** tidak ikut total, report, maupun kolom volume dan tonase di CSV. Rekonsiliasi berhenti sampai
+   poligonnya dibetulkan.
+- **Bug migrasi saya, ditemukan saat mengerjakan butir 1:** As-Mined di 0.11.0 menghitung model berotasi seolah sejajar utara, tanpa peringatan.
+  HTML menolaknya. Mulai 0.12.0 native juga menolak. Hasil As-Mined dari native 0.11.0 pada model berotasi jangan dipakai.
+- Masih kurang pada model berotasi: komposit warna flitch dan statistik per kelas belum ada, sehingga blok tidak tergambar di PDF (HTML sama).
+- Butir keputusan lain di bawah masih meniru HTML.
 
 ## Kemajuan
 ### Tahap 3 — data spasial, data referensi, wireframe, ortofoto: selesai

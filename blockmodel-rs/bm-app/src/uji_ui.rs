@@ -2712,8 +2712,9 @@ fn atap_di_bawah_lantai_dilaporkan() {
     let id = digit_am(&m, &mut a, &K1);
     let h = a.tb.hasil_di(B0).unwrap();
     assert!((h.jepit - 400.0).abs() < 1e-3, "{}", h.jepit);
-    // seperti HTML: register jatuh ke luas × tebal flitch, tetapi di sini diberi tahu
-    assert_eq!((h.jum.t, h.sel.len(), ton_am(&a, &id)), (0.0, 0, 5200.0));
+    // HTML menulis luas × tebal flitch (5.200 t); pemilik memutuskan volume nol = 0 t
+    assert_eq!((h.jum.t, h.sel.len(), ton_am(&a, &id)), (0.0, 0, 0.0));
+    assert_eq!(a.tb.rinci(&id).unwrap().bcm, 0.0);
     a.pilih = "am.3".into();
     assert!(teks_layar(&m, &mut a).contains("400.0 m² luas yang atapnya"));
     a.pilih = "reg.1".into();

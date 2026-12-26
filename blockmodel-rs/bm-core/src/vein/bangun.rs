@@ -109,8 +109,9 @@ pub struct Bangun {
     pub uni: Option<Uni>,
 }
 impl Bangun {
+    /// Volume pulau yang tertutup, seperti `Hasil::volume`
     pub fn volume(&self) -> f64 {
-        self.pulau.iter().fold(0.0, |s, p| s + p.vol)
+        self.pulau.iter().filter(|p| p.tertutup).fold(0.0, |s, p| s + p.vol)
     }
     /// Satu himpunan segitiga menjadi mesh koordinat dunia; titik bernomor menurut kemunculannya
     pub fn mesh(&self, t: &[Tri], off: P2, nama: String) -> Mesh {
