@@ -469,5 +469,6 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
   satu pit dalam, 70 bench, jalan switchback 6 titik balik. Waktu menunggu hitungan mesin tidak ikut direkam.
 - Kartu Demo terpandu dibuat tembus pandang dan lebih tipis.
 - **HTML 0.1.46 diperiksa (25 Des 2026):** `app-ps/index.html` hanya berubah cap versinya, jadi tidak ada logika yang perlu diport. Persetujuan
-  ulang syarat penggunaan ada di `electron/` (`syarat.js`); aplikasi native belum punya gerbang syarat / lisensi (padanannya di `pso-rs`:
-  `lisensi.rs`). Wajib dibuat sebelum native menggantikan installer.
+  ulang syarat penggunaan ada di `electron/` (`syarat.js`); aplikasi native belum punya gerbang syarat / lisensi (padanannya:
+  `pso-rs/pso-core/src/lisensi.rs` + `pso-rs/pso-app/src/gerbang.rs`). Wajib dibuat sebelum native menggantikan installer.
+- **Daftar pekerjaan tersisa** (urut prioritas, 26 Des 2026): `SERAH_TERIMA_NATIVE.md`, bagian "Pekerjaan berikutnya".
