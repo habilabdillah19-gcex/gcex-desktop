@@ -102,6 +102,16 @@ Sebelum push: uji regresi aplikasi yang diubah, `python tools/rilis/kemas_rilis.
   (`PANDUAN_INSTALL.md` bagian 389). Filter AOI saat membaca `.mdl` masih menilai blok induk dari pusatnya.
 - **Block Model native**: uji di laptop kantor dengan salinan project nyata; tiga keputusan utama sudah masuk 0.12.0, sisa butir "Perlu keputusan Anda" di
   `blockmodel-rs/CATATAN_MALAM.md`.
+- **Block Model native vs Surpac (menunggu hasil Surpac dari pemilik, 27 Des 2026)**: acuan uji native selama ini HTML, bukan Surpac.
+  Paket uji rekaan `Uji_Surpac_GCEx.zip` (model sejajar utara, versi octree-nya, centroid model berotasi, satu poligon, petunjuk + isian)
+  dan `ANGKA_PEMBANDING_buka_belakangan.xlsx` sudah dikirim ke pemilik; keduanya tidak ada di repo, minta pemilik mengunggahnya.
+  - *Temuan, belum diperbaiki:* pada model octree yang sama (dalam poligon, RL 105–115) Reporting BM memberi 73.250 m³ (blok besar
+    dipecah ke sub-blok terkecil), sedangkan tonase flitch "cara Surpac" 74.750 m³ (`bm-core/src/tonase.rs`, `di_dalam`: blok besar dinilai
+    utuh dari pusatnya). Cara potong: 72.380,5 m³. Laporan L3 Surpac untuk `uji_a_octree.mdl` menentukan mana yang benar; jangan
+    mengubah hitungan sebelum hasil itu ada.
+  - *Bearing:* GC-Ex menganggap 90 = tidak diputar, "sama dengan Surpac" (`web-src/bmrot.js`), tetapi itu belum pernah dibuktikan. Pemilik
+    diminta mencatat Bearing bawaan di formulir model baru Surpac.
+  - *Rotasi di `.mdl`:* belum dibaca GC-Ex. `uji_b.mdl` yang disimpan Surpac dipakai untuk mempelajari cara penulisannya.
 - **Pit Studio native**: 0.9.1 sudah di `main`; gerbang syarat + lisensi belum ada dan uji di Windows asli belum dilakukan. Daftar lengkap di
   `pitstudio-rs/SERAH_TERIMA_NATIVE.md`.
 - **Pit Studio (HTML + native)**: BACKLOG resmi 7 butir (27 Des 2026) di `tools/uji-ps/SERAH_TERIMA_PIT_STUDIO.md` bagian
