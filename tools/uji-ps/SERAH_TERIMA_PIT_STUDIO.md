@@ -172,12 +172,40 @@ setelah project dibuka ulang — bug yang memang dilaporkan pemilik saat itu.
 | `ot.py`, `ot2.py` | ortofoto |
 | `ly.py`, `kk.py`, `drg.py`, `clip.py`, `t_ij.py`, `sheet.py`, `mktopo.py` | Layout, klik-kanan, geser jendela, potongan, transisi bab I→J, lembar kontak, topo uji |
 
-## Belum selesai / keputusan yang ditunggu
-- Tutorial PDF (`docs/tutorial-ps/…Penggunaan.pdf`, ±61 MB, peringatan GitHub > 50 MB) dan video belum memuat bab T dan kuncian / arah jadwal otomatis. Tawaran mengecilkan PDF belum dijawab.
-- Bab E: tetap sebagai contoh desain atau dihapus — belum dijawab.
-- Teks fitur Rainbow / ortofoto / warna / catchment / kuncian baru Bahasa Indonesia (EN/ES/SU belum). Klik kotak warna lapisan hanya dikenali di UI Bahasa Indonesia.
-- Ortofoto belum di inset "Peta kunci" sayatan.
-- Catchment: tanpa urung (undo); "Hitung catchment" / "Jadikan poligon" ulang membuang editan poligon.
-- Jadwal otomatis: kuncian Grade / oks perlu periode mingguan atau bulanan (per shift 1–2 blok); penggolongan sulfida per blok tambang, bukan per sel block model.
-- Metrik demo bab F–H tidak nol pada pit satu mangkok — pemilik: "Cukup" (tidak dikejar).
-- Build CI terjadwal 2 Des 2026 gagal (penyebab tidak ditelusuri); build terjadwal 3 Des 2026 dan build 0.1.22 sukses.
+## BACKLOG (diperbarui 27 Des 2026 — daftar resmi pekerjaan tertunda Pit Studio)
+
+Untuk sesi / akun Claude berikutnya. Kerjakan per butir, tanya pemilik bila ragu. Aturan yang selalu berlaku (lihat `CLAUDE.md`):
+- Push ke `main` hanya atas permintaan pemilik, setelah `git fetch` + `gh run list --limit 5` menunjukkan tidak ada build sesi lain.
+- Setiap perbaikan bug = kasus baru di `tools/uji/uji_regresi_ps.py` yang **GAGAL di versi lama dan LULUS di versi baru** (laporkan keduanya).
+- HTML: ubah sumber di `web-src-ps/`, lalu `python web-src-ps/bangun_ps.py`; naikkan `builder-ps.json` bila isi installer berubah;
+  tambah baris `README.md` + bagian `docs/PANDUAN_INSTALL.md`. Kirim HTML hasil ke pemilik setiap ada perubahan.
+- Setiap perubahan `web-src-ps/` di `main` diport ke native (`pitstudio-rs/`) dan dicatat di `pitstudio-rs/MIGRASI.md`.
+- Balas pemilik dalam Bahasa Indonesia, ringkas. Pemilik seorang geolog, bukan programmer.
+
+### A. Pit Studio HTML (`web-src-ps/`)
+1. **Dua bug yang ditemukan saat migrasi ke native** (native sudah benar; perbaikan HTML perlu persetujuan pemilik dulu).
+   - **1a. Bench melingkar penuh bisa hilang.** Penyederhanaan garis cincin tertutup runtuh di `smLine` (`web-src-ps/a16_smooth.js`).
+     Rujukan perbaikan: `sm_line` di `pitstudio-rs/ps-core/src/desain/halus.rs` (titik terjauh dipakai sebagai pembagi kedua).
+     Sesudah HTML diperbaiki: rekam ulang kunci paritas native dan hapus `CINCIN_RUNTUH_SEPERTI_HTML` (hanya dipakai uji;
+     dirujuk di `halus.rs`, `MIGRASI.md`, `SERAH_TERIMA_NATIVE.md`).
+   - **1b. Mengunci bench yang bukan teratas membuat satu bench di atasnya tidak pernah terjadwal** (jadwal Pit Schedule).
+     Contoh di `pitstudio-rs/MIGRASI.md` ("Beda yang disengaja"): kunci 24|6|2 ke periode 4 → 34|6|2 tidak pernah terjadwal.
+     Perilaku benar = uji native `kunci_bench_dalam` (`pitstudio-rs/ps-core/tests/jadwal_v24.rs`).
+2. **Ortofoto belum tampil di inset "Peta kunci" sayatan.** Inset dibuat di `web-src-ps/a81_sayx.js` (butir 2 "Peta kunci");
+   ortofoto di `web-src-ps/a96_orto.js`.
+3. **Jadwal otomatis** (`web-src-ps/a68_autosched.js`):
+   - kuncian Grade / oksida masih bekerja per shift (1–2 blok per periode) → perlu bekerja per periode mingguan atau bulanan;
+   - penggolongan sulfida masih per sel block model → perlu per blok tambang.
+
+### B. Pit Studio native (Rust, `pitstudio-rs/`) — rincian & urutan prioritas di `pitstudio-rs/SERAH_TERIMA_NATIVE.md`
+4. **Gerbang syarat penggunaan + lisensi belum ada** (wajib sebelum native menggantikan installer HTML). Rujukan: `electron/license.js`,
+   `electron/syarat.js`, `electron/main.js`; padanan Rust di `pso-rs/pso-core/src/lisensi.rs` + `pso-rs/pso-app/src/gerbang.rs`.
+   Hanya kunci PUBLIK di repo.
+5. **Belum pernah diuji di Windows asli** (butuh komputer pemilik): buka project, Buat pit, simpan, ekspor, Demo terpandu, render 3D.
+6. **Push Back / Shrinkage desain terbuka (tanpa lantai tertutup) belum diport**: `ps-core/src/desain/edit_resize.rs` `run_resize`
+   masih `Err("belum diport: … (tinSec)")`. Sumber: `tinSec` di `web-src-ps/a6_edit.js`. Perlu kunci paritas HTML baru.
+7. **Terjemahan peringatan mesin** (teks dari `ps-core`) dan **pembaca layar** (`accesskit` di eframe, khusus Windows) belum ada.
+
+Sudah selesai (jangan dikerjakan ulang): kaji ulang pit final / shrinkage di Optimasi pit shell (0.1.41, uji 25, demo bab W langkah 13),
+catchment bisa diurungkan (0.1.41), terjemahan EN/ES/SU 81 teks (0.1.41), aturan tambang jadwal otomatis (0.1.42), demo Inggris (0.1.44),
+sasaran kadar jadwal diport ke native.

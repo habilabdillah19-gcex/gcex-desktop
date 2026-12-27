@@ -96,7 +96,7 @@ Sebelum push: uji regresi aplikasi yang diubah, `python tools/rilis/kemas_rilis.
 4. **Preferensi akun**: jawaban dalam Bahasa Indonesia dan pengaktifan kedua skill pertama di setiap sesi.
 5. **Data proyek nyata** untuk pembanding: tetap di komputer pemilik. Repo ini **publik**, jadi hanya data fiktif yang boleh masuk.
 
-## 6. Pekerjaan tertunda (26 Des 2026)
+## 6. Pekerjaan tertunda (27 Des 2026)
 
 - **Block Model & Drillhole**: cocokkan Reporting BM satu bulan dengan Surpac sesudah blok induk octree dipecah
   (`PANDUAN_INSTALL.md` bagian 389). Filter AOI saat membaca `.mdl` masih menilai blok induk dari pusatnya.
@@ -104,7 +104,9 @@ Sebelum push: uji regresi aplikasi yang diubah, `python tools/rilis/kemas_rilis.
   `blockmodel-rs/CATATAN_MALAM.md`.
 - **Pit Studio native**: 0.9.1 sudah di `main`; gerbang syarat + lisensi belum ada dan uji di Windows asli belum dilakukan. Daftar lengkap di
   `pitstudio-rs/SERAH_TERIMA_NATIVE.md`.
-- **Pit Studio HTML**: bug yang ditemukan saat migrasi tercatat di `pitstudio-rs/MIGRASI.md`.
+- **Pit Studio (HTML + native)**: BACKLOG resmi 7 butir (27 Des 2026) di `tools/uji-ps/SERAH_TERIMA_PIT_STUDIO.md` bagian
+  **BACKLOG** — dua bug HTML (smLine, kunci bench), ortofoto di Peta kunci, kuncian jadwal per periode, lalu native: gerbang lisensi,
+  uji Windows, Push Back/Shrinkage desain terbuka, terjemahan mesin & pembaca layar.
 - **Ore Works native**: ikut Release sejak 0.28.2. Pekerjaan berikutnya di `oreworks-rs/SERAH_TERIMA.md`.
 
 Perbarui bagian ini bila sebuah butir selesai atau ada pekerjaan yang ditinggalkan di tengah jalan.
