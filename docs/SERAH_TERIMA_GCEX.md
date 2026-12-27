@@ -102,7 +102,7 @@ Sebelum push: uji regresi aplikasi yang diubah, `python tools/rilis/kemas_rilis.
   (`PANDUAN_INSTALL.md` bagian 389). Filter AOI saat membaca `.mdl` masih menilai blok induk dari pusatnya.
 - **Block Model native**: uji di laptop kantor dengan salinan project nyata; tiga keputusan utama sudah masuk 0.12.0, sisa butir "Perlu keputusan Anda" di
   `blockmodel-rs/CATATAN_MALAM.md`.
-- **Pit Studio native**: 0.9.1 sudah di `main`; uji di Windows asli belum dilakukan. Daftar lengkap di
+- **Pit Studio native**: 0.9.1 sudah di `main`; gerbang syarat + lisensi belum ada dan uji di Windows asli belum dilakukan. Daftar lengkap di
   `pitstudio-rs/SERAH_TERIMA_NATIVE.md`.
 - **Pit Studio HTML**: bug yang ditemukan saat migrasi tercatat di `pitstudio-rs/MIGRASI.md`.
 - **Ore Works native**: ikut Release sejak 0.28.2. Pekerjaan berikutnya di `oreworks-rs/SERAH_TERIMA.md`.

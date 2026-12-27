@@ -1,4 +1,4 @@
-# Serah terima — migrasi Pit Studio HTML → aplikasi native portabel (24 Des 2026)
+# Serah terima — migrasi Pit Studio HTML → aplikasi native portabel (diperbarui 26 Des 2026)
 
 Pemilik melanjutkan di sesi Claude lain (akun berbeda). Memori / riwayat sesi lama TIDAK ikut: yang tersisa hanya repo ini.
 Baca berurutan: `CLAUDE.md` (aturan repo) → berkas ini → `pitstudio-rs/MIGRASI.md` (peta tahap + bug HTML) → `pitstudio-rs/README.md`.
@@ -9,15 +9,17 @@ Lanjutkan migrasi Pit Studio HTML → aplikasi native portabel (Rust + egui 0.38
 habilabdillah19-gcex/gcex-desktop, branch claude/pitstudio-native-migrasi. Baca dulu CLAUDE.md, lalu
 pitstudio-rs/SERAH_TERIMA_NATIVE.md, pitstudio-rs/MIGRASI.md dan pitstudio-rs/README.md.
 Jawab dalam Bahasa Indonesia. Metode: port JS → Rust dengan semantik JS persis, setiap modul diuji paritas
-terhadap kunci jawaban dari HTML 0.1.45 (Playwright), lalu uji mutasi untuk membuktikan ujinya bisa gagal.
-Tabel tahap 1-17 sudah tuntas; kerjakan daftar "Pekerjaan berikutnya" di berkas ini dan ikuti setiap pembaruan HTML.
+terhadap kunci jawaban dari HTML (Playwright; terakhir 0.1.46), lalu uji mutasi untuk membuktikan ujinya bisa gagal.
+Tabel tahap 1-17 sudah tuntas; kerjakan "Pekerjaan berikutnya" di berkas ini
+mulai dari nomor 1 (syarat penggunaan + lisensi), dan ikuti setiap pembaruan HTML.
 Jangan push ke main tanpa permintaan pemilik;
 commit ke branch kerja ini boleh untuk menyimpan kemajuan.
 ```
 
 ## Keadaan
-- Digabung ke `main` 24 Des 2026 (persetujuan pemilik); CI menerbitkan `Pit-Studio-Native-Portabel-<versi>.zip` di Release.
-- Aplikasi native **0.9.1** (`pitstudio-rs/ps-app/Cargo.toml`). Tahap 1–17 di `MIGRASI.md` tuntas terhadap HTML **0.1.45**, dengan
+- **0.9.1 sudah di `main`** (`088e125`, 26 Des 2026) dan terbit di Release `v0.46.16` sebagai `Pit-Studio-Native-Portabel-0.9.1.zip`
+  (CI run 51893176791 sukses). Tidak ada kode Pit Studio yang tertinggal di branch; HTML 0.1.46 sudah diperiksa.
+- Aplikasi native **0.9.1** (`pitstudio-rs/ps-app/Cargo.toml`). Tahap 1–17 di `MIGRASI.md` tuntas terhadap HTML **0.1.46**, dengan
   pengecualian yang ditulis di bagian 16 (tempel panel a44, label pembaca layar) dan bagian tahap masing-masing.
 - Perubahan di luar `pitstudio-rs/` (bagian dari migrasi, ikut commit ini): `.github/workflows/build-windows.yml` (langkah
   *Pit Studio native*: uji paritas + zip portabel), `tools/rilis/kemas_rilis.py` bagian 5 (`psrs_zip`), `.gitignore`
@@ -58,11 +60,44 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
   `jsmath_paritas`, 30 000+ sampel bit-sama); jangan memakai `libm` / `f64::sin` dkk. di ps-core.
 - Float32Array → `f32`; `Math.hypot` → `tin::js_hypot`; urutan sisipan objek/Map JS → `IndexMap`.
 
-## Pekerjaan berikutnya (24 Des 2026)
-1. **Uji di Windows asli** (belum pernah): buka project, Buat pit, simpan, ekspor, Demo terpandu, render DX12.
-2. Label pembaca layar (`accesskit` eframe, khusus Windows) dan terjemahan teks yang dihasilkan mesin (peringatan).
-3. Setiap pembaruan `web-src-ps/` di `main` diport ke sini dan dicatat di `MIGRASI.md` (permintaan pemilik).
-4. Push berikutnya ke `main` hanya atas permintaan pemilik.
+## Pekerjaan berikutnya (26 Des 2026, urut prioritas)
+
+**A. Wajib sebelum native menggantikan installer HTML**
+1. **Gerbang syarat penggunaan + lisensi (belum dimulai).** Sekarang siapa pun yang memegang ZIP bisa menjalankannya.
+   - Rujukan perilaku: `electron/license.js`, `electron/syarat.js`, `electron/main.js` (syarat dulu, baru aktivasi).
+   - Padanan Rust: `pso-rs/pso-core/src/lisensi.rs` (inti), `pso-rs/pso-app/src/gerbang.rs` (layar), uji
+     `pso-rs/pso-core/tests/lisensi_paritas.rs` + kunci `pso-rs/data/mesin/lisensi_k.json`, perekam `pso-rs/tools/ekspor_lisensi.js`.
+     Versi Block Model: `blockmodel-rs/bm-core/src/lisensi.rs`.
+   - Yang harus disesuaikan: kode aplikasi `ps`; teks `legal-ps/SYARAT_PENGGUNAAN.txt`; folder setelan Pit Studio (PSO memakai
+     `Pit Shell Optimization/settings.json`; cocokkan dengan folder versi Electron). Versi syarat dibaca dari teksnya ("Terms version"),
+     jangan ditulis tetap. Berkas lisensi dipakai bersama aplikasi GC-Ex lain di komputer yang sama.
+   - Crate baru: `ed25519-dalek` 2, `sha2` 0.10, `base64` 0.22 (perbarui `Cargo.lock`, `LISENSI_PIHAK_KETIGA`). Teks baru wajib masuk `kamus.tsv`.
+   - Kait uji headless, demo dan perekam (`PITSTUDIO_*`) serta uji exe di CI harus tetap jalan, tanpa menjadi jalan pintas lisensi di exe rilis.
+   - Hanya kunci PUBLIK di repo; kunci privat tidak pernah masuk. Naikkan versi `ps-app/Cargo.toml`.
+2. **Uji di Windows asli** (belum pernah; perlu komputer pemilik): buka project, Buat pit, simpan, ekspor, Demo terpandu, render 3D DX12.
+
+**B. Pelengkap native**
+3. **Push Back / Shrinkage desain terbuka tanpa lantai tertutup**: `ps-core/src/desain/edit_resize.rs` `run_resize` masih
+   `Err("belum diport: … (tinSec)")`. Sumber: `tinSec` di `web-src-ps/a6_edit.js` (irisan TIN per RL). Perlu kunci HTML baru.
+4. **Terjemahan peringatan mesin** (teks yang dibentuk `ps-core`; kamus baru mencakup teks `ps-app`).
+5. **Pembaca layar** (`accesskit` eframe, khusus Windows).
+
+**C. Bug yang masih ada di HTML (native sudah benar)** — bila HTML diperbaiki: naikkan versi `builder-ps.json`, tambah kasus di `uji_regresi_ps.py`.
+6. Bench melingkar penuh bisa hilang: penyederhanaan garis cincin tertutup runtuh. Perbaikan native: `sm_line` di
+   `ps-core/src/desain/halus.rs` (titik terjauh sebagai pembagi kedua); HTML: `smLine` di `web-src-ps/a16_smooth.js`. Setelah HTML
+   diperbaiki, rekam ulang kunci paritas dan hapus `CINCIN_RUNTUH_SEPERTI_HTML` (hanya dipakai uji).
+7. Mengunci bench yang bukan teratas membuat satu bench di atasnya tidak pernah terjadwal (`MIGRASI.md`, "Beda yang disengaja";
+   uji native `kunci_bench_dalam`).
+
+**D. Menunggu keputusan pemilik**
+8. **Rekam ulang video pit final?** Teks kartu "dinding utara bersih" di video yang sudah dikirim hanya benar di atas ±RL 125; naskah sudah
+   diperbaiki. Perintah: `alat/rekam_pit.sh keluaran.mp4` (±25 menit pada 1080p). Video tidak disimpan di repo.
+9. **Tutorial PDF HTML** (±61 MB) dikecilkan? Belum memuat bab T dan kuncian / arah jadwal otomatis.
+10. **Demo bab E** HTML: tetap sebagai contoh desain atau dihapus?
+
+**Aturan tetap:** setiap pembaruan `web-src-ps/` di `main` diport ke sini dan dicatat di `MIGRASI.md` (permintaan pemilik). Push ke `main`
+hanya atas permintaan pemilik, saat tidak ada build sesi lain yang berjalan (`CLAUDE.md`). DB-Ex ditunda pemilik: jangan dikerjakan atau
+ditawarkan tanpa diminta. Satu build CI ±2 jam.
 
 ## Riwayat pengerjaan per tahap (catatan lama; status terbaru di `MIGRASI.md`)
 1. **Sisa tahap 9 — jalan**: jalur otomatis (9a–9d) selesai dan teruji (`tests/jalan_paritas.rs`: 11 uji, kunci
