@@ -149,7 +149,7 @@ fn proyek_galat() {
 fn skema_dan_tampil() {
     use pso_core::skema::*;
     let sk = muat();
-    assert_eq!(sk.len(), 11);
+    assert_eq!(sk.len(), 13); // 0.1.7: Permukaan → Topografi + Pit eksisting, + Block model (CSV / .mdl)
     let n = nilai_bawaan(&sk);
     assert_eq!(n["sumber"], "sintetis");
     let butir = |id: &str| sk.iter().flat_map(|g| g.item.iter()).find(|b| b.id == id).unwrap();

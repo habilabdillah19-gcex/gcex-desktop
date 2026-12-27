@@ -6684,7 +6684,7 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - Bila muncul pesan "token backend GC-Ex tidak cocok", tutup aplikasi lalu buka lagi. Bila tetap muncul, kirim isi **Bantuan → Buka folder log**.
 - **Ore Works 0.40.4 dan Pit Shell Optimization 0.1.13** ikut naik versi karena berkas jendela bersama (`electron/`) berubah. Tidak ada perubahan fitur.
 
-## 398. Pit Shell Optimization 0.1.14 (native 0.1.7) — menu dan project tree dirapikan (27 Des 2026)
+## 398. Pit Shell Optimization 0.1.14 dan NATIVE 0.1.7 — menu dan project tree dirapikan (27 Des 2026)
 
 - **Impor dari menu Data sekarang selalu jalan.** Sebelumnya, misalnya, **Data → Bor GC → Collar** saat sumber data masih *Model sintetis* hanya memberi pesan "Berkas ini tidak dipakai pada pilihan sekarang". Kini aplikasi menyesuaikan pilihan yang dibutuhkan lalu membuka dialog berkas. Bila berkas itu milik sumber data lain, aplikasi bertanya dulu karena block model akan dibangun ulang.
 - **Project tree baru:** *Data masukan* (berkas), *Pemodelan*, *Optimasi*, *Hasil*. Setiap konsep hanya satu simpul. Simpul yang tidak berlaku untuk sumber data sekarang disembunyikan (Bor dan Wireframe hanya untuk data proyek, *Block model (CSV / .mdl)* hanya untuk sumber CSV).
