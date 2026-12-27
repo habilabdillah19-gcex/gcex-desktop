@@ -64,13 +64,13 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     salah = tmp / 'bukan_demo.owproj'; salah.write_bytes(b'bukan sqlite')
 
     pg = halaman()
-    hasil('tombol Demo, menu Demo terpandu & Ganti berkas demo ada', pg.is_visible('#bDemo') and pg.locator('[data-aksi="demo"]').count() == 1
+    hasil('menu Demo terpandu & Ganti berkas demo ada; tombol Demo tidak lagi di bilah alat', pg.locator('#bDemo').count() == 0 and pg.locator('[data-aksi="demo"]').count() == 1
           and pg.locator('[data-aksi="demoGanti"]').count() == 1)
     # 1. belum ada berkas demo -> dialog meminta berkas, lalu pemilih berkas
     # perekam: setiap ketikan (event input) dan zoom kamera per frame
     pg.evaluate("""()=>{window.__ketik=[];document.addEventListener('input',e=>{if(e.target.id)__ketik.push([e.target.id,e.target.value]);},true);
       window.__kam=[];(function f(){__kam.push([__pso.kamera.peta.z,__pso.kamera.pen.z]);requestAnimationFrame(f);})();}""")
-    pg.evaluate('__pso.demo.skala=0.05'); pg.click('#bDemo'); pg.wait_for_timeout(300)
+    pg.evaluate('__pso.demo.skala=0.05'); pg.click('#menubar .mn:has(li[data-aksi=demo])>button'); pg.click('li[data-aksi=demo]'); pg.wait_for_timeout(300)
     hasil('tanpa berkas demo: dialog meminta proyek demo', pg.is_visible('#dlg') and pg.is_visible('#dlgPilihDemo'), pg.inner_text('#dlgJudul'))
     with pg.expect_file_chooser() as fc:
         pg.click('#dlgPilihDemo')
@@ -138,7 +138,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     # 2. halaman baru: berkas demo diingat (IndexedDB) -> langsung jalan tanpa pemilih; Esc menghentikan
     pg = halaman(); pg.evaluate('__pso.demo.skala=0.05')
     pilih = []; pg.on('filechooser', lambda f: pilih.append(f))
-    pg.click('#bDemo'); pg.wait_for_function('__pso.demo.status().langkah>=3', timeout=60000)
+    pg.click('#menubar .mn:has(li[data-aksi=demo])>button'); pg.click('li[data-aksi=demo]'); pg.wait_for_function('__pso.demo.status().langkah>=3', timeout=60000)
     hasil('berkas demo diingat: Demo langsung berjalan', not pilih and not pg.is_visible('#dlg') and pg.inner_text('#namaPrj') == 'Proyek Demo Fiktif')
     pg.keyboard.press('Escape'); pg.wait_for_function('!__pso.demo.status().jalan', timeout=60000)
     hasil('Esc menghentikan demo dan membersihkan layar', pg.locator('#demoKartu').count() == 0 and pg.locator('#demoTirai').count() == 0)

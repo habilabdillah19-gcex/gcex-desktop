@@ -6683,3 +6683,13 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Untuk IT:** backend hanya mendengar di `127.0.0.1` pada port acak. Setiap permintaan wajib membawa token acak 256 bit; tanpa token dijawab 401. Hanya `/health` yang terbuka, berisi nama, versi, dan nomor proses. Token tidak ditulis ke log. Program yang berjalan dengan akun Windows yang sama dan sengaja membaca memori aplikasi tidak bisa dicegah dengan cara ini.
 - Bila muncul pesan "token backend GC-Ex tidak cocok", tutup aplikasi lalu buka lagi. Bila tetap muncul, kirim isi **Bantuan → Buka folder log**.
 - **Ore Works 0.40.4 dan Pit Shell Optimization 0.1.13** ikut naik versi karena berkas jendela bersama (`electron/`) berubah. Tidak ada perubahan fitur.
+
+## 398. Pit Shell Optimization 0.1.14 (native 0.1.7) — menu dan project tree dirapikan (27 Des 2026)
+
+- **Impor dari menu Data sekarang selalu jalan.** Sebelumnya, misalnya, **Data → Bor GC → Collar** saat sumber data masih *Model sintetis* hanya memberi pesan "Berkas ini tidak dipakai pada pilihan sekarang". Kini aplikasi menyesuaikan pilihan yang dibutuhkan lalu membuka dialog berkas. Bila berkas itu milik sumber data lain, aplikasi bertanya dulu karena block model akan dibangun ulang.
+- **Project tree baru:** *Data masukan* (berkas), *Pemodelan*, *Optimasi*, *Hasil*. Setiap konsep hanya satu simpul. Simpul yang tidak berlaku untuk sumber data sekarang disembunyikan (Bor dan Wireframe hanya untuk data proyek, *Block model (CSV / .mdl)* hanya untuk sumber CSV).
+- **Nama yang berubah:** *Block model* → *Sumber & grid block model*; isian CSV / .mdl dan *Lengkapi grid* → grup *Block model (CSV / .mdl)*; *Permukaan* → *Topografi* dan *Pit eksisting*; *Pit final* → *Pit eksisting*; *Mode optimasi* / *Parameter optimasi* → *Jenis optimasi*; *Block model* di Hasil → *Model terbangun*.
+- **Pindah tempat:** muat / simpan parameter JSON → **Berkas → Parameter (JSON)**; ekspor poligon wilayah → **Berkas → Ekspor**; Demo → **Bantuan → Demo terpandu** (tombol Demo dan dua tombol Parameter di bilah alat dihapus); jenis optimasi dan sumber data dipilih di panel Properti.
+- Menu ekspor, **Hapus wilayah**, **Jalankan optimasi**, dan grup yang tidak berlaku tampil abu-abu bila belum bisa dipakai.
+- Tidak ada yang perlu diatur: proyek `.owproj` lama terbuka seperti biasa dan hasil optimasi tidak berubah.
+

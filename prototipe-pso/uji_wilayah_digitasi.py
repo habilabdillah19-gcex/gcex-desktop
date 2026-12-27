@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
           and all(abs(a - c) < 1e-3 and abs(bb - dd) < 1e-3 for (a, bb), (c, dd) in zip(pts, w['P'])) and t.rstrip().endswith('END'), f'{len(pts)} titik')
     # STR hasil ekspor bisa diimpor kembali sebagai wilayah
     f = tmp / 'PSO_wilayah.str'; f.write_text(t)
-    pg.evaluate("()=>{__pso.wilayah=null;}"); pg.evaluate("()=>__pso.pilihGrup('Mode optimasi')")
+    pg.evaluate("()=>{__pso.wilayah=null;}"); pg.evaluate("()=>__pso.pilihGrup('Jenis optimasi')")
     pg.set_input_files('#p_strWilayah', str(f)); pg.wait_for_timeout(300)
     w2 = pg.evaluate('__pso.wilayah')
     hasil('STR ekspor terbaca ulang sebagai poligon yang sama', w2 and len(w2['P']) >= 5 and all(abs(a - c) < 1e-3 and abs(bb - dd) < 1e-3 for (a, bb), (c, dd) in zip(w2['P'][:5], w['P'])), w2 and len(w2['P']))

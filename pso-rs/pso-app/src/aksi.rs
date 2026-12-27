@@ -95,7 +95,7 @@ impl App {
     pub fn baru_proyek(&mut self) {
         self.s.reset();
         self.s.catat("Pit Shell Optimization siap.");
-        self.path_proyek = None; self.digit = None; self.belum_simpan = false; self.grup = "Block model".into();
+        self.path_proyek = None; self.digit = None; self.belum_simpan = false; self.grup = "Sumber & grid block model".into();
         self.s.model = None; self.cache3 = None; self.sesuaikan_posisi();
     }
     pub fn buka_proyek_dialog(&mut self) {
@@ -152,6 +152,34 @@ impl App {
     }
 
     // ---------- impor berkas ----------
+    /// Pilihan yang dibutuhkan berkas `id` (sama dengan `PRASYARAT_IMPOR` HTML): sumber data, mode topografi / pit, vein.
+    pub fn prasyarat_impor(id: &str) -> Vec<(&'static str, &'static str)> {
+        match id {
+            "csvBM" => vec![("sumber", "csv")],
+            "dtmTopo" => vec![("modeTopo", "dtm")],
+            "dtmPit" => vec![("modePit", "dtm")],
+            "strKoridor" => vec![("sumber", "proyek"), ("veinAktif", "ya")],
+            _ if ["collar", "survey", "assay", "wf"].iter().any(|a| id.strip_prefix(a).is_some_and(|r| r == "GC" || r == "EXP")) => vec![("sumber", "proyek")],
+            _ => vec![],
+        }
+    }
+    /// Impor dari menu Data: pilihan yang dibutuhkan disesuaikan dulu, lalu dialog berkas dibuka. Ganti sumber data meminta
+    /// konfirmasi karena block model dibangun ulang (dulu: galat "Berkas ini tidak dipakai pada pilihan sekarang").
+    pub fn impor_menu(&mut self, id: &str) {
+        let butuh = Self::prasyarat_impor(id);
+        if butuh.iter().any(|(k, v)| *k == "sumber" && self.s.s("sumber") != *v) { self.dialog = Some(Dialog::Konfirmasi(Tunda::Impor(id.into()))); return; }
+        self.impor_lanjut(id);
+    }
+    pub fn impor_lanjut(&mut self, id: &str) {
+        let beda: Vec<(&str, &str)> = Self::prasyarat_impor(id).into_iter().filter(|(k, v)| self.s.s(k) != *v).collect();
+        if !beda.is_empty() {
+            for (k, v) in &beda { self.s.nilai.insert((*k).into(), (*v).into()); }
+            self.s.rapikan_pilihan(); self.s.model_kotor(); self.belum_simpan = true;
+            self.s.catat(format!("Pengaturan disesuaikan untuk impor: {}.", beda.iter().map(|(k, v)| format!("{k} = {v}")).collect::<Vec<_>>().join(", ")));
+        }
+        if let Some(g) = self.s.skema.iter().find(|g| g.item.iter().any(|i| i.id == id)).map(|g| g.grup.clone()) { self.pilih_grup(&g, Some(id)); }
+        self.impor(id);
+    }
     pub fn impor(&mut self, id: &str) {
         let Some(b) = self.s.skema.iter().flat_map(|g| g.item.iter().map(move |i| (g, i))).find(|(_, i)| i.id == id).map(|(g, i)| (g.grup.clone(), i.clone())) else { return };
         let (grup, it) = b;
@@ -207,6 +235,8 @@ impl App {
     pub fn e_mdl(&mut self) { let r = self.s.ekspor_mdl(); self.simpan_hasil_ekspor(r); }
     pub fn e_ringkas(&mut self) { let r = self.s.ekspor_ringkas(); self.simpan_hasil_ekspor(r); }
     pub fn e_wilayah(&mut self) { let t = tanggal_sekarang(); let r = self.s.ekspor_wilayah(&t); if r.is_err() { self.catat_status("Belum ada wilayah untuk diekspor.", Jenis::Galat); } else { self.simpan_hasil_ekspor(r); } }
+    /// Grup tampil bila punya isian pada pilihan sekarang (Proyek selalu).
+    pub fn grup_tampil(&self, g: &str) -> bool { g == "Proyek" || self.s.skema.iter().any(|x| x.grup == g && x.item.iter().any(|b| b.terlihat(&self.s.nilai))) }
     pub fn ada_hasil(&self) -> bool { self.s.hasil.as_ref().is_some_and(|h| !h.k.shell.is_empty()) }
 
     // ---------- wilayah ----------

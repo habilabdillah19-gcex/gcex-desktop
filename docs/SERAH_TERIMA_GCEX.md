@@ -118,6 +118,9 @@ Sebelum push: uji regresi aplikasi yang diubah, `python tools/rilis/kemas_rilis.
   **BACKLOG** — dua bug HTML (smLine, kunci bench), ortofoto di Peta kunci, kuncian jadwal per periode, lalu native: gerbang lisensi,
   uji Windows, Push Back/Shrinkage desain terbuka, terjemahan mesin & pembaca layar.
 - **Ore Works native**: ikut Release sejak 0.28.2. Pekerjaan berikutnya di `oreworks-rs/SERAH_TERIMA.md`.
+- **Pit Shell Optimization**: audit menu & project tree selesai di HTML 0.1.14 + native 0.1.7 (README 5lr), di branch `claude/pso-audit-menu`,
+  menunggu keputusan pemilik untuk digabung ke `main`. Struktur menu / tree HTML dan native harus tetap sama (uji `prototipe-pso/uji_menu.py`
+  dan `uji_ui.rs`); skema native diekspor ulang dari HTML dengan `python pso-rs/tools/ekspor_skema.py` setiap `SKEMA` berubah.
 
 Perbarui bagian ini bila sebuah butir selesai atau ada pekerjaan yang ditinggalkan di tengah jalan.
 

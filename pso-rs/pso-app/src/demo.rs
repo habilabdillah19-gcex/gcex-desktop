@@ -43,7 +43,7 @@ pub const LANGKAH: [Langkah; 21] = [
     Langkah { id: "Ekonomi", en: "Economics", detik: 5.0 },
     Langkah { id: "Lereng", en: "Slopes", detik: 4.5 },
     Langkah { id: "Wilayah", en: "Area", detik: 6.0 },
-    Langkah { id: "Mode optimasi", en: "Optimization mode", detik: 4.5 },
+    Langkah { id: "Jenis optimasi", en: "Optimization type", detik: 4.5 },
     Langkah { id: "Jalankan optimasi", en: "Run optimization", detik: 4.5 },
     Langkah { id: "Tabel hasil", en: "Results table", detik: 4.5 },
     Langkah { id: "Kandidat lantai", en: "Floor candidates", detik: 4.5 },
@@ -155,7 +155,7 @@ impl App {
                     "The project name appears in the title bar and the project tree, and becomes the .owproj file name when saved. A project stores parameters, the original input files, the area and the results.".into());
             }
             2 => {
-                self.pilih_grup_demo("Block model", Some("sumber"));
+                self.pilih_grup_demo("Sumber & grid block model", Some("sumber"));
                 let _ = self.s.bangun_model(&|_, _| {}); self.cache3 = None;
                 let Some(m) = self.s.model.as_ref() else { self.dk("Model tidak terbentuk.".into(), "The model was not built.".into()); return true };
                 let isi = (0..m.nx * m.ny * m.nz).filter(|&q| if m.dom.is_empty() { m.frac.as_ref().map_or(m.grade[q] > 0.0, |f| f[q] > 0.0) } else { m.dom.iter().any(|d| d.frac.as_ref().map_or(d.grade[q] > 0.0, |f| f[q] > 0.0)) }).count();
@@ -166,9 +166,9 @@ impl App {
                     format!("Source: {}. Model built: {nx} × {ny} × {nz} blocks {} × {} × {} m, {} blocks contain ore.", src.1, fmt_id(dx, 1), fmt_id(dy, 1), fmt_id(dz, 1), fmt_id(isi as f64, 0)));
             }
             3 => {
-                self.pilih_grup_demo("Permukaan", Some("modeTopo"));
-                self.dk(format!("Topografi: {}. Pit eksisting / pit final acuan: {}. Blok di atas topografi tidak dihitung; blok di dalam pit eksisting dianggap sudah tergali.", n.s("modeTopo"), n.s("modePit")),
-                    format!("Topography: {}. Existing pit / reference final pit: {}. Blocks above the topography are ignored; blocks inside the existing pit count as already mined.", n.s("modeTopo"), n.s("modePit")));
+                self.pilih_grup_demo("Topografi", Some("modeTopo"));
+                self.dk(format!("Topografi: {}. Pit eksisting: {}. Blok di atas topografi tidak dihitung; blok di dalam pit eksisting dianggap sudah tergali.", n.s("modeTopo"), n.s("modePit")),
+                    format!("Topography: {}. Existing pit: {}. Blocks above the topography are ignored; blocks inside the existing pit count as already mined.", n.s("modeTopo"), n.s("modePit")));
             }
             4 => {
                 self.pilih_grup_demo("Ekonomi", Some("harga"));
@@ -198,7 +198,7 @@ impl App {
                     "Expansion is limited to the polygon area (purple line). An area is made with the Polygon button (digitize points on the map), Area (drag a rectangle), or by importing an STR polygon. The demo draws a fictitious hexagon in the middle of the model.".into());
             }
             7 => {
-                self.vp = Vp::Bagi; self.pilih_grup_demo("Mode optimasi", Some("mode"));
+                self.vp = Vp::Bagi; self.pilih_grup_demo("Jenis optimasi", Some("mode"));
                 let (id, en) = match n.s("mode").as_str() {
                     "pushback" => (format!("Pushback dengan lantai minimum: pit eksisting dianggap sudah tergali; setiap RL dicoba sebagai lantai baru selebar minimal {} m dengan stripping ratio di bawah {} {}.", fmt_id(n.f("lebarLantai"), 0), fmt_id(n.f("srMaks"), 1), sr_sat(&n.s("srSatuan"))),
                         format!("Pushback with minimum floor: the existing pit counts as mined; every RL is tried as a new floor at least {} m wide with a stripping ratio below {} {}.", fmt_id(n.f("lebarLantai"), 0), fmt_id(n.f("srMaks"), 1), sr_sat(&n.s("srSatuan")))),
@@ -273,7 +273,7 @@ impl App {
                 }
             }
             17 => {
-                self.pilih_grup_demo("Block model", Some("lengkapi"));
+                self.pilih_grup_demo("Block model (CSV / .mdl)", Some("lengkapi"));
                 let teks = self.demo.as_ref().and_then(|d| d.hasil.get("_mdl_teks")).and_then(|v| v.as_str()).map(String::from).unwrap_or_default();
                 let (_, baris) = baca_csv(&teks);
                 let pk = PetaKolom { x: 0, y: 1, z: 2, kadar: 3, dens: Some(4), frac: None };

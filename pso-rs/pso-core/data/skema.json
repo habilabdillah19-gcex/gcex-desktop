@@ -17,7 +17,7 @@
 ]
 },
 {
-"grup": "Block model",
+"grup": "Sumber & grid block model",
 "buka": true,
 "item": [
 {
@@ -36,7 +36,7 @@
 ],
 [
 "csv",
-"Impor block model (CSV / .mdl Surpac)"
+"Block model (CSV / .mdl)"
 ]
 ]
 },
@@ -65,70 +65,6 @@
 "min": 0,
 "satuan": "m",
 "tampil": "p.sumber==='proyek'&&p.modeGrid==='otomatis'"
-},
-{
-"id": "csvBM",
-"label": "Berkas block model (.csv / .mdl)",
-"tipe": "berkas",
-"terima": ".csv,.txt,.tsv,.mdl",
-"tampil": "p.sumber==='csv'"
-},
-{
-"id": "peta",
-"tipe": "petaKolom",
-"tampil": "p.sumber==='csv'"
-},
-{
-"id": "lengkapi",
-"label": "Lengkapi grid di luar data",
-"tipe": "pilih",
-"def": "tidak",
-"opsi": [
-[
-"tidak",
-"Tidak (grid = sebaran data)"
-],
-[
-"ya",
-"Ya (perluas grid, blok kosong = limbah)"
-]
-],
-"tampil": "p.sumber==='csv'"
-},
-{
-"id": "lengkapiBuffer",
-"label": "Perluasan horizontal",
-"tipe": "angka",
-"def": 100,
-"min": 0,
-"satuan": "m",
-"tampil": "p.sumber==='csv'&&p.lengkapi==='ya'"
-},
-{
-"id": "lengkapiBawah",
-"label": "Perluasan ke bawah",
-"tipe": "angka",
-"def": 0,
-"min": 0,
-"langkah": 1,
-"satuan": "blok",
-"tampil": "p.sumber==='csv'&&p.lengkapi==='ya'"
-},
-{
-"id": "lengkapiAtas",
-"label": "Perluasan ke atas",
-"tipe": "angka",
-"def": 0,
-"min": 0,
-"langkah": 1,
-"satuan": "blok",
-"tampil": "p.sumber==='csv'&&p.lengkapi==='ya'"
-},
-{
-"id": "bantuLengkapi",
-"tipe": "teks",
-"isi": "Model CSV / .mdl biasanya hanya memuat selubung bijih, sehingga shell terpotong di tepi model. Perluasan menambah blok kosong (kadar 0 = limbah) di sekeliling data dan di sekitar wilayah, supaya dinding pit dapat terbentuk. Area di luar data tidak diestimasi: kadarnya 0.",
-"tampil": "p.sumber==='csv'&&p.lengkapi==='ya'"
 },
 {
 "id": "nx",
@@ -284,6 +220,76 @@
 "min": 0,
 "satuan": "sat. kadar",
 "tampil": "p.sumber==='sintetis'"
+}
+]
+},
+{
+"grup": "Block model (CSV / .mdl)",
+"buka": false,
+"item": [
+{
+"id": "csvBM",
+"label": "Berkas block model (.csv / .mdl)",
+"tipe": "berkas",
+"terima": ".csv,.txt,.tsv,.mdl",
+"tampil": "p.sumber==='csv'"
+},
+{
+"id": "peta",
+"tipe": "petaKolom",
+"tampil": "p.sumber==='csv'"
+},
+{
+"id": "lengkapi",
+"label": "Lengkapi grid di luar data",
+"tipe": "pilih",
+"def": "tidak",
+"opsi": [
+[
+"tidak",
+"Tidak (grid = sebaran data)"
+],
+[
+"ya",
+"Ya (perluas grid, blok kosong = limbah)"
+]
+],
+"tampil": "p.sumber==='csv'"
+},
+{
+"id": "lengkapiBuffer",
+"label": "Perluasan horizontal",
+"tipe": "angka",
+"def": 100,
+"min": 0,
+"satuan": "m",
+"tampil": "p.sumber==='csv'&&p.lengkapi==='ya'"
+},
+{
+"id": "lengkapiBawah",
+"label": "Perluasan ke bawah",
+"tipe": "angka",
+"def": 0,
+"min": 0,
+"langkah": 1,
+"satuan": "blok",
+"tampil": "p.sumber==='csv'&&p.lengkapi==='ya'"
+},
+{
+"id": "lengkapiAtas",
+"label": "Perluasan ke atas",
+"tipe": "angka",
+"def": 0,
+"min": 0,
+"langkah": 1,
+"satuan": "blok",
+"tampil": "p.sumber==='csv'&&p.lengkapi==='ya'"
+},
+{
+"id": "bantuLengkapi",
+"tipe": "teks",
+"isi": "Model CSV / .mdl biasanya hanya memuat selubung bijih, sehingga shell terpotong di tepi model. Perluasan menambah blok kosong (kadar 0 = limbah) di sekeliling data dan di sekitar wilayah, supaya dinding pit dapat terbentuk. Area di luar data tidak diestimasi: kadarnya 0.",
+"tampil": "p.sumber==='csv'&&p.lengkapi==='ya'"
 }
 ]
 },
@@ -749,12 +755,12 @@
 ]
 },
 {
-"grup": "Permukaan",
+"grup": "Topografi",
 "buka": false,
 "item": [
 {
 "id": "modeTopo",
-"label": "Topografi",
+"label": "Sumber topografi",
 "tipe": "pilih",
 "def": "sintetis",
 "opsiPer": {
@@ -839,10 +845,16 @@
 "label": "Berkas titik topografi",
 "tipe": "berkas",
 "tampil": "p.modeTopo==='csv'"
+}
+]
 },
 {
+"grup": "Pit eksisting",
+"buka": false,
+"item": [
+{
 "id": "modePit",
-"label": "Pit eksisting / pit final acuan",
+"label": "Sumber pit eksisting",
 "tipe": "pilih",
 "def": "tidak",
 "opsi": [
@@ -1195,7 +1207,7 @@
 ]
 },
 {
-"grup": "Mode optimasi",
+"grup": "Jenis optimasi",
 "buka": true,
 "item": [
 {
