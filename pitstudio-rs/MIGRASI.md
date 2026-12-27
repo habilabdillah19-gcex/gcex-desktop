@@ -471,4 +471,6 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
 - **HTML 0.1.46 diperiksa (25 Des 2026):** `app-ps/index.html` hanya berubah cap versinya, jadi tidak ada logika yang perlu diport. Persetujuan
   ulang syarat penggunaan ada di `electron/` (`syarat.js`); aplikasi native belum punya gerbang syarat / lisensi (padanannya:
   `pso-rs/pso-core/src/lisensi.rs` + `pso-rs/pso-app/src/gerbang.rs`). Wajib dibuat sebelum native menggantikan installer.
+- **HTML 0.1.47 diperiksa (27 Des 2026):** `app-ps/index.html` hanya berubah cap versinya; isinya token backend Python di `electron/`.
+  Aplikasi native tidak memakai backend itu, jadi tidak ada yang perlu diport.
 - **Daftar pekerjaan tersisa** (urut prioritas, 26 Des 2026): `SERAH_TERIMA_NATIVE.md`, bagian "Pekerjaan berikutnya".
