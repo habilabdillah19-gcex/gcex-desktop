@@ -49,8 +49,7 @@ tertunda). Perbarui bagian 6 di sana bila ada pekerjaan yang selesai atau diting
 - **Ore Works native:** bila CI berhasil, Release memuat `Ore-Works-Native-Portabel-<v>.zip` (Rust, `oreworks-rs/`, versi `oreworks-rs/Cargo.toml`; langkah "Ore Works native" di CI, uji `tools/uji/uji_regresi_ow_native.py`, `kemas_rilis.py` bagian 5c). Block Model native (5b) dan Pit Studio native (5a) dikemas dengan pola yang sama.
 - **Native (prototipe):** bila CI berhasil, Release juga memuat `Pit-Shell-Optimization-Native-Portabel-<v>.zip` + `Pit-Shell-Optimization-Native-Setup-<v>.exe` (Rust, `pso-rs/`, versi `pso-rs/pso-app/Cargo.toml`; langkah "Pit Shell Optimization native" di CI, `kemas_rilis.py` bagian 5). Tidak menaikkan versi aplikasi Electron mana pun.
   Dengan pola yang sama: `GC-Ex-Block-Model-Native-Portabel-<v>.zip` (`blockmodel-rs/`, versi `bm-app/Cargo.toml`) dan
-  `Pit-Studio-Native-Portabel-<v>.zip` (`pitstudio-rs/`, versi `ps-app/Cargo.toml`). Ore Works native (`oreworks-rs/`, versi `Cargo.toml`)
-  belum ikut Release: hanya artefak run `oreworks-rs.yml`.
+  `Pit-Studio-Native-Portabel-<v>.zip` (`pitstudio-rs/`, versi `ps-app/Cargo.toml`).
 - **Bagian lain:** DB-Ex Qt = `app_core_qt/`; penampil 3D Qt = `qtbm/`; Geo Pocket = `web-src-gp/` → `docs/geo-pocket/Geo_Pocket.html`
   (`python web-src-gp/bangun_gp.py`, tanpa installer).
 - Lokasi: tutorial & data simulasi GC-Ex di `docs/tutorial-gcex/`, DB-Ex di `docs/tutorial-core/`, Pit Studio di `docs/tutorial-ps/`, Tentang / About Pit Shell Optimization di `docs/tutorial-pso/` (`python docs/tutorial-pso/src/tentang/bangun_tentang_pso.py`), panduan di `docs/`,
@@ -70,7 +69,7 @@ tertunda). Perbarui bagian 6 di sana bila ada pekerjaan yang selesai atau diting
   jadwal otomatis ±2,5 menit), Block Model (`tools/uji/uji_regresi_bm.py`, 7 kasus: cap versi, data latihan, impor CSV
   sintetis, bearing 120, grid kubus 3D, simpan → buka project identik, blok induk octree di Reporting BM & ringkasan per RL; viewer `#vsrc` baru aktif sesudah impor),
   Pit Shell Optimization NATIVE (`tools/uji/uji_regresi_pso_native.py`: versi, berkas paket, setiap `cargo test` LULUS / GAGAL, paritas HTML vs native pada studi kasus sama; `--cepat` melewati paritas; GAGAL = paket native tidak terbit),
-  Block Model NATIVE (`tools/uji/uji_regresi_bm_native.py`, `--cepat`), Pit Studio NATIVE (`cargo test` di `pitstudio-rs/`), Ore Works NATIVE (`cargo test` di `oreworks-rs/`),
+  Block Model NATIVE (`tools/uji/uji_regresi_bm_native.py`, `--cepat`), Pit Studio NATIVE (`cargo test` di `pitstudio-rs/`),
   Drillhole (`tools/uji/uji_regresi_dh.py`, 6 kasus: cap versi, impor collar/survey/assay sintetis, desurvey tegak & miring,
   simpan → buka project identik, export .mdl AOI, blok induk octree di Reporting BM; data octree sintetis bersama di `tools/uji/mdl_induk.py`).
   DB-Ex HTML (`tools/uji/uji_regresi_dbex.py`: buka, foto sintetis, simpan → buka identik, tanpa token ditolak), token backend pada
