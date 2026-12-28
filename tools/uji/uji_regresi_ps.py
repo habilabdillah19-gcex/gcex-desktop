@@ -951,6 +951,9 @@ async def k33_lini_waktu_gulir(ctx):
     if not await tunggu(pg, "()=>!!document.getElementById('apsum')&&!!(window.__PS3.ap&&__PS3.ap.res())", 600):
         await pg.close(); return False, {'alasan': 'panel jadwal otomatis demo bab O tidak siap', 'galat': er[:3]}
     await pg.evaluate('()=>{try{__PS3.demo.spd(0);}catch(_){}}'); await pg.wait_for_timeout(1500)
+    # jadwal harian disusun di sini: di mesin lambat (CI) demo bisa baru sampai jadwal mingguan 15 periode, lini waktunya terlalu pendek
+    n = await pg.evaluate("()=>{const A=__PS3.ap;A.set({cal:{t:'hari'},tg:{lock:'sr',srmax:0,gmin:0,gmax:0,ore:0,oremax:0,bcm:0}});A.kunci([]);A.run();return A.res().n;}")
+    await pg.evaluate("()=>{document.getElementById('pltl').lastElementChild.scrollLeft=0}"); await pg.wait_for_timeout(200)
     S = """()=>{const d=document.getElementById('pltl').lastElementChild,r=d.getBoundingClientRect(),t=[...d.children],c=t.find(x=>x.style.borderTopWidth&&x.style.borderLeftWidth==='2px'),q=c&&c.getBoundingClientRect();
       return {sl:d.scrollLeft,maks:d.scrollWidth-d.clientWidth,x:r.left+200,y:r.top+20,pilih:c?+c.dataset.tp:-1,tampak:!!q&&q.left>=r.left-1&&q.right<=r.right+1};}"""
     a = await pg.evaluate(S)
@@ -960,10 +963,10 @@ async def k33_lini_waktu_gulir(ctx):
     for _ in range(12):
         await pg.click('#pltl [data-tk="next"]')
     await pg.wait_for_timeout(300); d = await pg.evaluate(S)
-    ok = (a['maks'] > 1000 and b['sl'] - a['sl'] > 300 and abs(c['sl'] - 600) < 2 and c['pilih'] > 3 and c['tampak']
+    ok = (n > 40 and a['maks'] > 1000 and b['sl'] - a['sl'] > 300 and abs(c['sl'] - 600) < 2 and c['pilih'] > 3 and c['tampak']
           and d['pilih'] == c['pilih'] + 12 and d['tampak'] and not er)
     await pg.close()
-    return ok, {'awal': a, 'roda': b, 'klik': c, 'maju_12': d, 'galat': er[:2]}
+    return ok, {'periode': n, 'awal': a, 'roda': b, 'klik': c, 'maju_12': d, 'galat': er[:2]}
 
 
 async def main():
