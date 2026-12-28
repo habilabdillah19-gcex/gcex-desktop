@@ -17,7 +17,22 @@ fn sama(a: f64, b: &Value) -> bool {
 
 #[test]
 fn resize_sama_dengan_html() {
-    let k = umum::json("edit/resize_k.json");
+    banding("edit/resize_k.json");
+}
+
+/// Pit terbuka (tanpa lantai tertutup, mis. staging yang menempel pit lain): cincin acuan dari penampang permukaan (`tinSec`).
+/// Dulu ditolak native; di HTML sampai 0.1.48 permukaannya hilang (volume 0). Kunci: `ekspor_resize_buka.js` (HTML 0.1.49).
+#[test]
+fn resize_pit_terbuka_sama_dengan_html() {
+    banding("edit/resize_buka.json");
+    for sk in umum::json("edit/resize_buka.json").as_array().unwrap() {
+        assert!(sk["terbuka"] == true && f(&sk["out"]["vol"]) > 1e5, "{}", sk["nm"]);
+        assert_eq!(f(&sk["out"]["vol"]) > f(&sk["v0"]), sk["kind"] == "push", "{}", sk["nm"]);
+    }
+}
+
+fn banding(berkas: &str) {
+    let k = umum::json(berkas);
     let mut pj = umum::json("proyek/k.pit.json");
     let mut beda: Vec<String> = Vec::new();
     // KTM a92 global di halaman HTML: bertambah sepanjang skenario (urutan kunci)

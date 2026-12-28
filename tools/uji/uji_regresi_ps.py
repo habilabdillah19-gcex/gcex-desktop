@@ -969,6 +969,35 @@ async def k33_lini_waktu_gulir(ctx):
     return ok, {'periode': n, 'awal': a, 'roda': b, 'klik': c, 'maju_12': d, 'galat': er[:2]}
 
 
+async def k34_volume_pit_impor(ctx):
+    """0.1.49: volume pit impor sejak pertama dibuka. Dulu segitiga bersisi > 40 m dibuang saat impor, sehingga lantai lebar
+    (80 x 80 m) hilang dari volume sampai pit diedit atau project dibuka ulang."""
+    pg, er = await buka(ctx)
+    await impor_topo(pg, tulis_str('topo_volimp', lambda e, n: 300.0))
+    await pg.set_input_files('#epf', tulis_pit_kotak('pit_volimp')); await tunggu(pg, '()=>__PS3.shell.floor()===260', 30)
+    vol = await pg.evaluate('()=>__PS3.ed().base.vol.tot')
+    # volume pasti: lantai RL 260 selebar 80 m, 8 bench 5 m muka 70 derajat (limas terpancung), berm 4 m, topografi rata RL 300
+    hw, pasti = 40.0, 0.0
+    for _ in range(8):
+        hc = hw + 5 / math.tan(math.radians(70)); a, b = (2 * hw) ** 2, (2 * hc) ** 2
+        pasti += 5 / 3 * (a + b + math.sqrt(a * b)); hw = hc + 4
+    await pg.close()
+    return abs(vol / pasti - 1) < 0.01 and not er, {'volume': vol, 'pasti': pasti, 'galat': er[:2]}
+
+
+async def k35_rl_penghubung(ctx):
+    """0.1.49: jalan penghubung dua lantai yang digambar mengambil RL lantai dari area terdekat. Dulu RL-nya kosong dan jalan tidak berpengaruh."""
+    pg, er = await buka(ctx)
+    kotak = lambda e, n: [[e - 30, n - 30], [e + 30, n - 30], [e + 30, n + 30], [e - 30, n + 30]]
+    pj = {'app': 'pit-studio', 'v': 1, 'name': 'uji penghubung', 'O': [EC, NC, 250], 'topo': [], 'prm': {}, 'rOn': True, 'dir': '1', 'ovr': [], 'sect': [], 'mode': 'new',
+          'base': {'kind': 'poly', 'mode': 'bot', 'z': 200, 'src': kotak(EC - 80, NC), 'extra': [{'kind': 'poly', 'z': 230, 'src': kotak(EC + 80, NC)}]}}
+    f = TMP / 'penghubung.pit.json'; f.write_text(json.dumps(pj), encoding='utf-8')
+    await pg.set_input_files('#pjo', str(f)); await pg.wait_for_timeout(1500)
+    z = await pg.evaluate("([a,b])=>{const o=[];for(const [p,q] of [[a,b],[b,a]]){__PS3.lnk.set(p,q);o.push(__PS3.lnk.st().z0);}return o;}", [[EC - 50, NC + 7], [EC + 50, NC + 7]])
+    await pg.close()
+    return z == [200, 230] and not er, {'rl': z, 'galat': er[:2]}
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
     TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
@@ -1006,7 +1035,9 @@ async def main():
                   ('30 demo berbahasa Inggris: keterangan & antarmuka EN', lambda: k30_demo_bahasa_inggris(ctx)),
                   ('31 string tertutup (bench melingkar) tidak runtuh saat dihaluskan', lambda: k31_cincin_halus(ctx)),
                   ('32 kunci bench yang bukan teratas: semua blok terjadwal tepat sekali', lambda: k32_kunci_bench_dalam(ctx)),
-                  ('33 lini waktu jadwal: roda tetikus, tidak melompat, periode terpilih terlihat', lambda: k33_lini_waktu_gulir(ctx))]
+                  ('33 lini waktu jadwal: roda tetikus, tidak melompat, periode terpilih terlihat', lambda: k33_lini_waktu_gulir(ctx)),
+                  ('34 volume pit impor benar sejak dibuka (lantai lebar ikut dihitung)', lambda: k34_volume_pit_impor(ctx)),
+                  ('35 jalan penghubung mengambil RL lantai area terdekat', lambda: k35_rl_penghubung(ctx))]
         if HANYA:
             jalur = [j for j in jalur if j[0].split()[0] in HANYA]
         for nm, fn in jalur:

@@ -88,6 +88,20 @@ pub(crate) fn sambung_l(s: &mut Vec<Vec<P3>>, a: (usize, usize), b: (usize, usiz
     (gap, tutup)
 }
 
+/// Indeks satu-satunya string bench (datar, tertutup, RL tetap) yang berubah dari `l` ke `s`.
+fn satu_bench_berubah(l: &[Vec<P3>], s: &[Vec<P3>], bench: &[usize]) -> Result<usize, &'static str> {
+    if l.len() != s.len() {
+        return Err("String sudah diputus atau disambung: tekan Perbarui permukaan dulu, lalu seret titik satu string bench.");
+    }
+    let ubah: Vec<usize> = (0..l.len()).filter(|&i| l[i] != s[i]).collect();
+    match ubah[..] {
+        [] => Err("Seret titik pada satu string bench dulu."),
+        [i] if bench.contains(&i) && tertutup(&s[i]) && s[i].iter().all(|p| (p[2] - s[i][0][2]).abs() < 0.25) => Ok(i),
+        [_] => Err("Bangun ulang hanya untuk string crest / toe tertutup yang datar. Untuk string lain pakai Perbarui permukaan."),
+        _ => Err("Lebih dari satu string berubah: bangun ulang satu string bench dalam satu langkah, atau pakai Perbarui permukaan."),
+    }
+}
+
 impl App {
     pub(super) fn et_mulai(&mut self) {
         let Some(h) = &self.pf.hasil else { return };
@@ -437,6 +451,21 @@ impl App {
         self.pesan = t("Memperbarui permukaan…").into();
     }
 
+    /// Edit titik → bangun ulang bench dari string yang diseret (a6 runEdit dengan titik bebas).
+    pub(super) fn et_bangun_ulang(&mut self) {
+        let Some(h) = self.pf.hasil.clone() else { return };
+        let l: Vec<Vec<P3>> = h.hasil.s.iter().map(|q| q.pts.clone()).collect();
+        let bench: Vec<usize> = ps_core::desain::edit::daftar_bench(&l).iter().map(|x| x.0).collect();
+        match satu_bench_berubah(&l, &self.et.s, &bench) {
+            Ok(i) => {
+                let q = self.et.s[i].clone();
+                self.bentuk_ulang_dari(i, Some(q));
+                self.et.ubah = false;
+            }
+            Err(e) => self.pesan = t(e).into(),
+        }
+    }
+
     /// String yang diedit, titik, dan titik terpilih di atas 3D.
     pub(super) fn et_overlay_3d(&self, ui: &egui::Ui, rect: egui::Rect, vp: Mat4) {
         if !self.et.aktif {
@@ -496,6 +525,13 @@ impl App {
                 if ui.add_enabled(self.et.ubah && self.pf.jalan.is_none(), egui::Button::new(t("Perbarui permukaan"))).clicked() {
                     self.et_perbarui();
                 }
+                if ui
+                    .add_enabled(self.et.ubah && self.pf.jalan.is_none(), egui::Button::new(t("Bangun ulang bench")))
+                    .on_hover_text(t("Bentuk baru satu string bench tertutup diteruskan ke bench di bawahnya sampai lantai; jalan lama diteruskan"))
+                    .clicked()
+                {
+                    self.et_bangun_ulang();
+                }
                 if ui.button(t("Selesai")).clicked() {
                     self.et = EtUi::default();
                     self.man_lepas();
@@ -526,6 +562,24 @@ mod uji {
         assert!((d - 13f64.sqrt()).abs() < 1e-12);
         // > 15 m → tidak ada
         assert_eq!(snap_l(&[vec![[0.0, 0.0, 0.0]], vec![[20.0, 0.0, 0.0]]], 0, 0), None);
+    }
+
+    #[test]
+    fn bangun_ulang_hanya_satu_string_bench() {
+        let r = |z: f64, a: f64| vec![[0.0, 0.0, z], [a, 0.0, z], [a, a, z], [0.0, a, z], [0.0, 0.0, z]];
+        let l = vec![r(100.0, 50.0), r(110.0, 60.0), vec![[0.0, 0.0, 100.0], [5.0, 0.0, 110.0]]];
+        let b = [0, 1];
+        assert!(satu_bench_berubah(&l, &l, &b).is_err());
+        let mut s = l.clone();
+        s[1][1][0] = 72.0;
+        assert_eq!(satu_bench_berubah(&l, &s, &b), Ok(1));
+        s[0][1][0] = 55.0;
+        assert!(satu_bench_berubah(&l, &s, &b).is_err(), "dua string");
+        let mut s = l.clone();
+        s[2][1][0] = 9.0;
+        assert!(satu_bench_berubah(&l, &s, &b).is_err(), "string jalan");
+        s.pop();
+        assert!(satu_bench_berubah(&l, &s, &b).is_err(), "jumlah string berubah");
     }
 
     #[test]

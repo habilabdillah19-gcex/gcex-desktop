@@ -456,12 +456,13 @@ impl App {
                 self.pesan = t("Poligon minimal 3 titik.").into();
                 return;
             }
-            "pda" | "pdj" if (b[0] - a[0]).hypot(b[1] - a[1]) < 2.0 => {
+            "pda" | "pdj" | "pdx" if (b[0] - a[0]).hypot(b[1] - a[1]) < 2.0 => {
                 self.pesan = t("Tarik garis lebih panjang (titik 2 terlalu dekat).").into();
                 return;
             }
             "pdz" => self.pd_kirim(Perintah::Zona(p)),
             "pdj" => self.pd_kirim(Perintah::Arah(a, b)),
+            "pdx" => self.jalan_tambah(a, b),
             "pds" => {
                 // tetap siap mengeklik titik berikutnya (Esc = selesai)
                 self.pd_kirim(Perintah::Sb(a));

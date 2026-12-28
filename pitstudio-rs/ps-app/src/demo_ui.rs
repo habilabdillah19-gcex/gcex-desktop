@@ -50,7 +50,7 @@ pub const BAB: [(&str, [&str; 2]); 23] = [
     ("D", ["Hauling Road di luar pit", "Hauling road outside the pit"]),
     ("E", ["Lantai bertingkat + jalan tengah", "Stepped floor + centre road"]),
     ("F", ["Edit pit: bentuk ulang, push back, perdalam", "Edit pit: reshape, pushback, deepen"]),
-    ("G", ["Edit Manual & Play-Doh", "Manual edit & Play-Doh"]),
+    ("G", ["Edit Manual & Kuas Dinding", "Manual edit & Wall Brush"]),
     ("H", ["Layout peta", "Map layout"]),
     ("I", ["Pit dua lantai + jalan penghubung", "Two-floor pit + connecting road"]),
     ("J", ["Pit Schedule — jadwal per fleet dengan logika tambang", "Pit Schedule — fleet schedule with mine planning logic"]),

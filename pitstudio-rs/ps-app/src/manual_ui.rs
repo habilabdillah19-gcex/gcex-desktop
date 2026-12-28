@@ -1,4 +1,4 @@
-//! Edit Manual (a14 `MWOP`, a56 Putus / Sambung, a65 mouse & keyboard, a20 Move Vertex / Trim / Overcut) dan kuas Play-Doh
+//! Edit Manual (a14 `MWOP`, a56 Putus / Sambung, a65 mouse & keyboard, a20 Move Vertex / Trim / Overcut) dan kuas Kuas Dinding
 //! (a14 PD) pada mode *Edit titik*. Mesin: `ps_core::desain::manual` lewat `pit_final::edit_manual`, `pit_final::sapu_kuas`.
 //! Mode String: klik = pilih, Shift / Ctrl = tambah / kurangi, klik ganda = ruas, Delete = hapus ruas atau string, Esc = lepas.
 use super::*;
@@ -50,7 +50,7 @@ pub struct ManUi {
     pub poligon: Option<Vec<[f64; 2]>>,
     pub oc_tol: f64,
     pub oc_batas: bool,
-    /// Play-Doh: aktif, tarik (keluar) / dorong, jarak, jari-jari, sapuan berjalan
+    /// Kuas Dinding: aktif, tarik (keluar) / dorong, jarak, jari-jari, sapuan berjalan
     pub kuas: bool,
     pub kuas_masuk: bool,
     pub kuas_d: f64,
@@ -280,7 +280,7 @@ impl App {
         false
     }
 
-    /// Kuas Play-Doh: titik sapuan (minimal berjarak 1,5 m) dikumpulkan selama tombol kiri ditekan. `true` = dipakai.
+    /// Kuas Kuas Dinding: titik sapuan (minimal berjarak 1,5 m) dikumpulkan selama tombol kiri ditekan. `true` = dipakai.
     pub(super) fn kuas_masukan(&mut self, ui: &egui::Ui, resp: &egui::Response, rect: egui::Rect, vp: Mat4) -> bool {
         if !self.man.kuas || self.pf.jalan.is_some() || self.dig.aktif.is_some() {
             return false;
@@ -331,7 +331,7 @@ impl App {
                         *g = km;
                     }
                     let dv = p.vol.tot - vol0;
-                    p.hasil.info = vec![tr!("Play-Doh: {} {} m · jari-jari {} m · {}{} m³", if push { t("keluar") } else { t("ke dalam") }, angka(d, 1), angka(r, 0), if dv >= 0.0 { "+" } else { "" }, angka(dv, 0))];
+                    p.hasil.info = vec![tr!("Kuas Dinding: {} {} m · jari-jari {} m · {}{} m³", if push { t("keluar") } else { t("ke dalam") }, angka(d, 1), angka(r, 0), if dv >= 0.0 { "+" } else { "" }, angka(dv, 0))];
                     p
                 })
             }))
@@ -423,7 +423,7 @@ impl App {
         }
     }
 
-    /// Bagian panel Edit pit → Edit Manual (hanya saat Edit titik aktif) dan kuas Play-Doh.
+    /// Bagian panel Edit pit → Edit Manual (hanya saat Edit titik aktif) dan kuas Kuas Dinding.
     pub(super) fn man_panel(&mut self, ui: &mut egui::Ui) {
         let mut op: Option<Op> = None;
         if self.et.aktif {
@@ -573,14 +573,14 @@ impl App {
         }
         ui.horizontal_wrapped(|ui| {
             let bisa = self.pf.hasil.is_some() && !self.et.ubah;
-            if ui.add_enabled(bisa, egui::Button::selectable(self.man.kuas, t("Play-Doh"))).on_hover_text(t("Sapukan kuas di dinding pit: dinding di bawah kuas digeser, bench & jalan dibangun ulang sejajar.")).clicked() {
+            if ui.add_enabled(bisa, egui::Button::selectable(self.man.kuas, t("Kuas Dinding"))).on_hover_text(t("Sapukan kuas di dinding pit: dinding di bawah kuas digeser, bench & jalan dibangun ulang sejajar.")).clicked() {
                 self.man.kuas = !self.man.kuas;
                 self.man.sapuan.clear();
                 if self.man.kuas {
                     self.et = Default::default();
                     self.man_lepas();
                     self.dig_batal();
-                    self.pesan = t("Play-Doh: tahan tombol kiri dan sapukan di dinding pit; lepas = terapkan. Kamera: tombol kanan / roda.").into();
+                    self.pesan = t("Kuas Dinding: tahan tombol kiri dan sapukan di dinding pit; lepas = terapkan. Kamera: tombol kanan / roda.").into();
                 }
             }
             if self.man.kuas {

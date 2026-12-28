@@ -74,7 +74,7 @@ save(f, "d2_arsitektur.png")
 # 3. Alur kerja
 f, ax = canvas(7.2, 2.6)
 st = [("1", "Data", "topografi\n.str / .dxf\nblock model .mdl"), ("2", "Pit final", "otomatis,\nterpandu, manual\n+ geoteknik"),
-      ("3", "Jalan", "spiral,\nswitchback,\njalan luar"), ("4", "Staging &\nEdit", "fase bulanan,\nPlay-Doh, trim,\nperdalam"),
+      ("3", "Jalan", "spiral,\nswitchback,\njalan luar"), ("4", "Staging &\nEdit", "fase bulanan,\nKuas Dinding, trim,\nperdalam"),
       ("5", "Grade ×\nTonnage", "otomatis tiap\ndesain berubah\n+ notifikasi"), ("6", "Pit\nSchedule", "bench × strip\n× blok, fleet,\nperiode, SR"),
       ("7", "Keluaran", "sayatan,\nlayout peta,\nstr/dxf/csv/png")]
 w = 0.128

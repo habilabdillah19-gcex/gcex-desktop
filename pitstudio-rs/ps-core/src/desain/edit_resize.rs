@@ -1,10 +1,10 @@
-//! Edit pit → Push Back / Shrinkage (tahap 8f) — port a6 `runResize(kind,d)` Pit Studio HTML 0.1.39 + kuas Play-Doh (a14 pdApply, `ED.brush`):
+//! Edit pit → Push Back / Shrinkage (tahap 8f) — port a6 `runResize(kind,d)` Pit Studio HTML 0.1.39 + kuas Kuas Dinding (a14 pdApply, `ED.brush`):
 //! semua string pit lama digeser horizontal oleh SATU medan geser (normal keluar dari lantai yang dibulatkan, dihaluskan di ruang),
 //! opsional dibatasi poligon zona (transisi max(2d, 20) m). Push Back menambah bench ke atas bila crest teratas masuk ke batuan.
 //! Tali mulut jalan yang ikut digeser dicatat ke `ktm` (a92 KTM) → dikecualikan dari triangulasi permukaan (`kt::kt_make`).
 
 use super::bangkit::Mesin;
-use super::batas::OldS;
+use super::batas::{OldS, foot_old};
 use super::edit::{HasilEdit, est_old, ed_floor, ramp_measure};
 use super::halus::{densify, wv_string_x};
 use super::kt::{self, KtM, KtS};
@@ -14,6 +14,7 @@ use super::string::{self, StrK};
 use super::{Konteks, Opsi};
 use crate::clipper::{ClipType, Paths};
 use crate::jsmath;
+use crate::permukaan_pit::surf_of_kt;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -100,16 +101,51 @@ fn lkk(p: P3) -> (i64, i64) {
 }
 
 impl<'a> Mesin<'a> {
+    /// `tinSec(ED.base.tin,z)`: penampang permukaan pit lama pada RL z (sel grid dengan Z ≤ z) — untuk desain bertali terbuka
+    fn penampang(&self, s: &[OldS], z: f64, ktm: &[KtM]) -> Result<Paths, String> {
+        let kl = &self.kl;
+        let tz = |e: f64, n: f64| self.topo_z(e, n);
+        let foot: Vec<Vec<P2>> = foot_old(self, s).iter().map(|r| kl.ring_of(r)).collect();
+        let ks: Vec<KtS> = s.iter().map(|q| KtS { t: "old", flat: q.flat, closed: q.closed, z: q.z, pts: &q.pts }).collect();
+        let kt = kt::kt_make(&ks, self.ada_topo(), &tz, ktm);
+        let ktf = kt.as_ref().map(|k| move |p: P3| k.kena(p));
+        let g = surf_of_kt(s.iter().map(|q| ("old", q.pts.as_slice())), &foot, 0.0, false, self.ada_topo(), &tz, self.k.o, ktf.as_ref().map(|f| f as &dyn Fn(P3) -> bool))?.g;
+        let mut r: Paths = Vec::new();
+        for j in 0..g.ny {
+            let mut i0: Option<usize> = None;
+            for i in 0..=g.nx {
+                let ok = i < g.nx && (g.z[j * g.nx + i] as f64) <= z + 0.1;
+                match i0 {
+                    None if ok => i0 = Some(i),
+                    Some(a) if !ok => {
+                        let (x0, x1) = (g.x0 + (a as f64 - 0.5) * g.cell, g.x0 + (i as f64 - 0.5) * g.cell);
+                        let y0 = g.y0 + (j as f64 - 0.5) * g.cell;
+                        r.push(kl.to_c(&[[x0, y0], [x1, y0], [x1, y0 + g.cell], [x0, y0 + g.cell]]));
+                        i0 = None;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if r.is_empty() {
+            return Ok(r);
+        }
+        let u = kl.c_bool(&r, &Vec::new(), ClipType::Union);
+        Ok(kl.c_off(&kl.c_off(&u, 1.0), -1.0).into_iter().filter(|r| c_area(r).abs() > 20.0).collect())
+    }
+
     /// `runResize(kind,d)`: `push` true = Push Back, false = Shrinkage; `zona` = poligon batas (ED.dzone) atau None (seluruh pit)
     pub(crate) fn run_resize(&self, s: &[OldS], push: bool, d: f64, zona: Option<&[Vec<P2>]>, kuas: Option<(&[P2], f64)>, ktm: &mut Vec<KtM>) -> Result<HasilEdit, String> {
         let kl = &self.kl;
-        let (fz, fl) = match ed_floor(s) {
-            Some(x) => x,
+        let (fz, fl, terbuka) = match ed_floor(s) {
+            Some((z, f)) => (z, f, false),
             None => {
-                if s.iter().any(|q| q.flat) {
-                    return Err("belum diport: Push Back / Shrinkage desain terbuka tanpa lantai tertutup (tinSec)".into());
+                // desain terbuka (mis. staging Surpac): lantai = string datar terendah, cincin acuan = penampang permukaan
+                let zf = s.iter().filter(|q| q.flat).fold(1e9f64, |a, q| a.min(q.z));
+                if zf > 1e8 {
+                    return Err("Tidak ada string bench datar.".into());
                 }
-                return Err("Tidak ada string bench datar.".into());
+                (zf, Vec::new(), true)
             }
         };
         let est = est_old(s);
@@ -127,7 +163,10 @@ impl<'a> Mesin<'a> {
             let q = &s[i];
             ref_p.push(kl.to_c(&q.pts[..q.pts.len() - 1]));
         }
-        ref_p = kl.c_bool(&ref_p, &Vec::new(), ClipType::Union);
+        ref_p = if terbuka { self.penampang(s, fz + 0.5, ktm)? } else { kl.c_bool(&ref_p, &Vec::new(), ClipType::Union) };
+        if terbuka && ref_p.is_empty() {
+            return Err(format!("Permukaan pit terbuka tidak punya bidang pada RL {} — periksa string lantai (RL terendah).", klip::f1(fz)));
+        }
         {
             let c0 = kl.cor.get();
             kl.cor.set(Sudut::Round);
@@ -143,7 +182,7 @@ impl<'a> Mesin<'a> {
         let rf: Vec<Vec<P2>> = ref_p.iter().filter(|r| c_area(r) > 0.0).map(|r| kl.ring_of(r)).collect();
         let mut zr: Option<Vec<Vec<P2>>> = zona.filter(|z| !z.is_empty()).map(|z| z.iter().map(|r| kl.ring_of(&kl.to_c(r))).collect());
         let mut tt = (2.0 * d).max(20.0);
-        // kuas Play-Doh: lingkaran di titik sapuan yang diproyeksikan ke tepi lantai (acuan kolom), transisi ½ jari-jari
+        // kuas Kuas Dinding: lingkaran di titik sapuan yang diproyeksikan ke tepi lantai (acuan kolom), transisi ½ jari-jari
         if let Some((titik, r)) = kuas.filter(|_| !rf.is_empty()) {
             let c: Paths = titik
                 .iter()
@@ -359,10 +398,10 @@ impl<'a> Mesin<'a> {
         }
         // lantai minimum
         let fl_ns: Vec<usize> = (0..ns.len()).filter(|&i| (ns[i].z - fz).abs() < 0.05).collect();
-        if fl_ns.is_empty() {
+        if fl_ns.is_empty() && !terbuka {
             return Err("Lantai habis — jarak terlalu besar.".into());
         }
-        if !push && f_min > 0.0 {
+        if !push && f_min > 0.0 && !fl_ns.is_empty() {
             let fp: Paths = fl_ns.iter().map(|&i| kl.to_c(&ns[i].pts[..ns[i].pts.len() - 1])).collect();
             if kl.c_off(&fp, -f_min / 2.0 + 0.01).is_empty() {
                 return Err(format!("Lantai baru lebih sempit dari lantai minimum {} m — kurangi jarak.", f_min));
@@ -721,7 +760,7 @@ impl<'a> Mesin<'a> {
         }
         let fs: Vec<StrK> = ns
             .iter()
-            .filter(|q| q.closed)
+            .filter(|q| terbuka || q.closed)
             .map(|q| {
                 let mut k = StrK::new(q.t, q.z, q.pts.clone());
                 k.old_flat = Some(q.flat);
@@ -749,7 +788,7 @@ impl<'a> Mesin<'a> {
             ms,
             mode,
             rp: (rw, rg),
-            warn: Vec::new(),
+            warn: if terbuka && push { vec!["Pit terbuka: bench tambahan di atas crest lama tidak dibuat otomatis. Periksa crest teratas terhadap topografi.".into()] } else { Vec::new() },
             est,
             rl,
             a_f,
@@ -769,7 +808,7 @@ pub fn ubah_ukuran(pj: &serde_json::Value, l: &[Vec<P3>], push: bool, d: f64, zo
     m.run_resize(&s, push, d, zona, None, ktm)
 }
 
-/// Play-Doh (a14 `pdApply`): sapuan kuas `titik` berjari-jari `r` m mendorong (`push`) / menarik dinding sejauh `d` m.
+/// Kuas Dinding (a14 `pdApply`): sapuan kuas `titik` berjari-jari `r` m mendorong (`push`) / menarik dinding sejauh `d` m.
 /// Batas bawah nilai seperti HTML: d ≥ 0,5 m, r ≥ 3 m; sapuan dirapatkan 2 m.
 pub fn sapu_kuas(pj: &serde_json::Value, l: &[Vec<P3>], push: bool, d: f64, r: f64, titik: &[P2], ktm: &mut Vec<KtM>) -> Result<HasilEdit, String> {
     let k = Konteks::dari_pit(pj)?;

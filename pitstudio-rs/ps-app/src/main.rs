@@ -59,6 +59,7 @@ mod hauling_ui;
 mod trim_ui;
 mod zona_ui;
 mod bentuk_area_ui;
+mod jalan_area_ui;
 
 use eframe::egui::{self, Color32, Frame, Margin, RichText, Stroke, Vec2};
 use glam::{Mat4, Vec3, Vec4};

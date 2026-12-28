@@ -1,7 +1,7 @@
 /* a71 · Menu & bilah alat CASCADE + panel Properti ala Ore Works (24 Nov 2026, pemilik:
    "Toolbar dan menu Pit Studio dibuat Cascade… panel kanan properti dibuat seperti Ore Works agar lebih mirip software tambang")
-   1) Bar menu: tanda ▾; butir yang punya anak (Desain baru, Edit Otomatis, Edit Manual, Play-Doh) terbuka ke SAMPING (▸) saat kursor lewat.
-   2) Bilah alat: ikon dikelompokkan jadi tombol tarik — Pandangan ▾ · String ▾ · Play-Doh ▾ (alat utama tetap satu klik).
+   1) Bar menu: tanda ▾; butir yang punya anak (Desain baru, Edit Otomatis, Edit Manual, Kuas Dinding) terbuka ke SAMPING (▸) saat kursor lewat.
+   2) Bilah alat: ikon dikelompokkan jadi tombol tarik — Pandangan ▾ · String ▾ · Kuas Dinding ▾ (alat utama tetap satu klik).
    3) Properti: kepala bertab, judul objek + jenis, kisi "Umum" label | nilai, bagian datar bergaris (bukan kartu membulat). */
 (function(){const st=document.createElement('style');st.textContent=`
 body.shx .shmt::after{content:"▾";font-size:8px;margin-left:4px;opacity:.65}
@@ -62,7 +62,7 @@ function tbGroup(){const T=$('ptb');if(!T||T.querySelector('.tbg'))return;
  const E=$('ptbe');if(E){const PRI=/^(Pilih|Sambung|Putus|Perbaiki|Offset|Dorong|Tarik)$/;let sec='',gS=null,gP=null;
   for(const n of [...E.children]){if(n.classList.contains('tl')){sec=n.textContent.trim();continue;}if(n.tagName!=='BUTTON'||!n.classList.contains('tb')||!sec)continue;const s=n.querySelector('span');if(s&&PRI.test(s.textContent.trim()))continue;
    if(sec==='Manual'){if(!gS){gS=tbgMake('String','&#8767;','Alat string lain: lepas pilihan, snap, poligon, kurangi titik, luruskan, geser, hapus, sorot ujung lepas');n.before(gS);}tbgPut(gS,n);}
-   else{if(!gP){gP=tbgMake('Play-Doh','&#128396;','Alat Play-Doh lain: kuas, potong, perapat, haluskan, proyeksi RL / topo / pit, salin, balik, pindah titik, trim, overcut');n.before(gP);}tbgPut(gP,n);}}
+   else{if(!gP){gP=tbgMake('Kuas Dinding','&#128396;','Alat Kuas Dinding lain: kuas, potong, perapat, haluskan, proyeksi RL / topo / pit, salin, balik, pindah titik, trim, overcut');n.before(gP);}tbgPut(gP,n);}}
   /* kelompok diletakkan setelah alat utama bagiannya */
   const lastPri=(from)=>{let x=from,l=null;while(x&&!(x.classList&&x.classList.contains('ts'))){if(x.tagName==='BUTTON')l=x;x=x.nextElementSibling;}return l;};
   for(const g of [gS,gP])if(g){const l=lastPri(g.nextElementSibling);if(l)l.after(g);}}

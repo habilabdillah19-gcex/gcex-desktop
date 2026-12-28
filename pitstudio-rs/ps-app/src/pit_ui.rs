@@ -200,7 +200,13 @@ impl App {
 
     /// Edit pit → bentuk ulang bench di bawah string terpilih yang digeser (a6 runEdit, tanpa jalan).
     pub(super) fn bentuk_ulang_pit(&mut self) {
-        let (Some(pj), Some(cur), Some(sel)) = (self.pit_edit(), self.pf.hasil.clone(), self.pf.be_sel) else { return };
+        let Some(sel) = self.pf.be_sel else { return };
+        self.bentuk_ulang_dari(sel, None);
+    }
+
+    /// `titik` = bentuk baru string `sel` dari Edit titik; None = digeser seragam `be_d` m.
+    pub(super) fn bentuk_ulang_dari(&mut self, sel: usize, titik: Option<Vec<[f64; 3]>>) {
+        let (Some(pj), Some(cur)) = (self.pit_edit(), self.pf.hasil.clone()) else { return };
         if self.pf.jalan.is_some() {
             return;
         }
@@ -211,11 +217,15 @@ impl App {
         let k2 = k.clone();
         std::thread::spawn(move || {
             let r = std::panic::catch_unwind(|| {
-                ps_core::pit_final::bentuk_ulang(&pj, &l, sel, d, toe, up).map(|(mut p, b)| {
+                match &titik {
+                    Some(q) => ps_core::pit_final::bentuk_ulang_titik(&pj, &l, sel, q, toe, up),
+                    None => ps_core::pit_final::bentuk_ulang(&pj, &l, sel, d, toe, up),
+                }
+                .map(|(mut p, b)| {
                     let z = l[sel].first().map_or(0.0, |q| q[2]);
                     let dv = p.vol.tot - vol0;
                     p.hasil.info = vec![
-                        tr!("Bentuk ulang dari {} RL {} (geser {} m) · {} bench baru · {}{} m³", if toe { "toe" } else { "crest" }, angka(z, 1), angka(d, 1), b.n, if dv >= 0.0 { "+" } else { "" }, angka(dv, 0)),
+                        if titik.is_some() { tr!("Bentuk ulang dari {} RL {} (titik diseret) · {} bench baru · {}{} m³", if toe { "toe" } else { "crest" }, angka(z, 1), b.n, if dv >= 0.0 { "+" } else { "" }, angka(dv, 0)) } else { tr!("Bentuk ulang dari {} RL {} (geser {} m) · {} bench baru · {}{} m³", if toe { "toe" } else { "crest" }, angka(z, 1), angka(d, 1), b.n, if dv >= 0.0 { "+" } else { "" }, angka(dv, 0)) },
                         if up { tr!("Bench di atas RL {} ikut dibangun ulang ({} bench).", angka(z, 1), b.up) } else { tr!("Bench di atas RL {} tidak diubah.", angka(z, 1)) },
                     ];
                     p.hasil.warn.extend(b.warn.iter().map(|w| format!("⚠ {w}")));
@@ -399,7 +409,7 @@ impl App {
                         }
                     }
                 }
-                // kait uji: PITSTUDIO_MANUAL="pilih:3;offset:5,0,1;perbarui" → Edit Manual / Play-Doh (lihat man_kait)
+                // kait uji: PITSTUDIO_MANUAL="pilih:3;offset:5,0,1;perbarui" → Edit Manual / Kuas Dinding (lihat man_kait)
                 if let Ok(v) = std::env::var("PITSTUDIO_MANUAL") {
                     self.man_kait(&v);
                     return;
@@ -554,6 +564,17 @@ impl App {
             baris(t("Lantai"), format!("RL {}", angka(p.hasil.zmin, 1)));
             baris(t("Crest teratas"), format!("RL {}", angka(ztop, 1)));
         });
+        if let Some(l) = p.lereng_total() {
+            // overall slope aktual (termasuk jalan) vs batas pO; geometri tidak diubah, hanya ditandai
+            let batas = self.prm_f("pO");
+            let lewat = batas.is_some_and(|b| l.curam > b + 0.5);
+            let mut s = tr!("Overall slope aktual: rata-rata {}°, paling curam {}°", angka(l.rata, 1), angka(l.curam, 1));
+            if let Some(b) = batas {
+                s += &format!(" ({} {}°)", if lewat { t("melebihi batas") } else { t("dalam batas") }, angka(b, 1));
+            }
+            ui.label(RichText::new(s).small().color(if lewat { Color32::from_rgb(0xc9, 0x2a, 0x2a) } else { redup() }))
+                .on_hover_text(t("Dari crest teratas yang masih di dalam tanah ke lantai terdekat. Paling curam = persentil 95. Pemeriksaan ini tidak mengubah desain dan bukan pengganti analisis geoteknik."));
+        }
         self.sg_info(ui, &p);
         for w in &p.hasil.warn {
             let w = w.trim_start_matches(['⚠', ' ']);

@@ -54,7 +54,7 @@ impl App {
         let mut buka = true;
         let (mut jenis, mut sumber) = (None, None);
         egui::Window::new(t("Pilih pit untuk diedit")).open(&mut buka).collapsible(false).default_width(340.0).anchor(egui::Align2::CENTER_CENTER, [0.0, -60.0]).show(ctx, |ui| {
-            ui.small(RichText::new(t("Pilih desain yang mau diubah: perdalam / sump, push back, Play-Doh, edit titik. Batalkan edit mengembalikan desain sebelumnya.")).color(redup()));
+            ui.small(RichText::new(t("Pilih desain yang mau diubah: perdalam / sump, push back, Kuas Dinding, edit titik. Batalkan edit mengembalikan desain sebelumnya.")).color(redup()));
             ui.add_space(4.0);
             let mut b = |ui: &mut egui::Ui, nm: &str| ui.add_sized([ui.available_width(), 26.0], egui::Button::new(nm)).clicked();
             if f && b(ui, t("▲ Pit final (Desain baru)")) {

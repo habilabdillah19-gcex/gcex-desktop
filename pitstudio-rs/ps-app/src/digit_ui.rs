@@ -175,7 +175,7 @@ impl App {
             let q = self.dga_terapkan(p, shift);
             self.dig.pts.push(q);
             // titik sambung jalan (front bulanan) cukup satu klik
-            if self.dig.aktif == Some("frs") || self.dig.aktif == Some("pds") || (matches!(self.dig.aktif, Some("pda" | "pdj")) && self.dig.pts.len() == 2) {
+            if self.dig.aktif == Some("frs") || self.dig.aktif == Some("pds") || (matches!(self.dig.aktif, Some("pda" | "pdj" | "pdx")) && self.dig.pts.len() == 2) {
                 self.dig_selesai();
             }
         }
@@ -634,6 +634,7 @@ impl App {
                 p.add(egui::Shape::closed_line(s, Stroke::new(2.0, Color32::from_rgb(0x7b, 0x2f, 0xbf))));
             }
         }
+        self.jalan_panah(&p, &ke);
         // bentuk awal tersimpan (bila pit belum dibuat)
         if self.pf.hasil.is_some() {
             return;
@@ -781,6 +782,7 @@ impl App {
                 }
             });
             self.daftar_area(ui);
+            self.panel_jalan_area(ui);
             egui::CollapsingHeader::new(t("Alat bantu digitasi")).show(ui, |ui| {
                 let d = &mut self.dga;
                 ui.horizontal(|ui| {

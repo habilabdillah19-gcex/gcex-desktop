@@ -1,4 +1,4 @@
-//! Paritas kuas Play-Doh (a14 pdApply → a6 runResize dengan ED.brush, Pit Studio HTML 0.1.45) pada demo K: sapuan dorong /
+//! Paritas kuas Kuas Dinding (a14 pdApply → a6 runResize dengan ED.brush, Pit Studio HTML 0.1.45) pada demo K: sapuan dorong /
 //! tarik di dinding, satu titik, batas bawah jari-jari, dan galat "tarik terlalu kuat".
 //! Kunci `data/edit/kuas_k.json.gz` dibuat `ekspor_kuas.js` (Chromium).
 mod umum;

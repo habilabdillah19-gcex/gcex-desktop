@@ -32,9 +32,78 @@ pub struct PitFinal {
     pub luar: std::sync::RwLock<Option<std::sync::Arc<crate::hauling::Jalan>>>,
     /// kerapian string & permukaan (a11 tidyGet); None untuk hasil edit / pit dari string
     pub rapi: Option<desain::rapi::Nilai>,
+    /// overall slope aktual (dihitung saat pertama ditampilkan, lihat `lereng_total`)
+    pub lereng: std::sync::OnceLock<Option<Lereng>>,
+}
+
+/// `slopeStat` a5: overall slope aktual (derajat) dari crest teratas yang masih di dalam tanah ke lantai terdekat
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lereng {
+    pub rata: f64,
+    /// persentil 95 (dibandingkan dengan batas `pO`)
+    pub curam: f64,
+    pub landai: f64,
 }
 
 impl PitFinal {
+    /// Overall slope aktual pit (termasuk jalan). Pit impor tidak bertipe crest / lantai: string datar dianggap crest dan
+    /// string datar tertutup di RL terendah dianggap lantai. None = tidak ada dinding setinggi ≥ 10 m.
+    pub fn lereng_total(&self) -> Option<Lereng> {
+        *self.lereng.get_or_init(|| {
+            use desain::klip::{js_round, ring_cum, ring_near};
+            let s = &self.hasil.s;
+            let datar = |q: &Str| q.t == "old" && q.pts.len() > 2 && q.pts.iter().all(|p| (p[2] - q.z).abs() < 0.25);
+            let mut fl: Vec<&Str> = s.iter().filter(|q| q.t == "floor").collect();
+            if fl.is_empty() {
+                let l: Vec<&Str> = s.iter().filter(|q| datar(q) && (q.pts[0][0] - q.pts[q.pts.len() - 1][0]).hypot(q.pts[0][1] - q.pts[q.pts.len() - 1][1]) < 0.5).collect();
+                let z = l.iter().fold(f64::INFINITY, |a, q| a.min(q.z));
+                fl = l.into_iter().filter(|q| q.z < z + 0.05).collect();
+            }
+            let fl: Vec<(Vec<[f64; 2]>, Vec<f64>, f64)> = fl
+                .iter()
+                .map(|q| {
+                    let r: Vec<[f64; 2]> = q.pts.iter().map(|p| [p[0], p[1]]).collect();
+                    let c = ring_cum(&r);
+                    (r, c, q.z)
+                })
+                .collect();
+            // crest tertinggi per petak 10 m
+            let mut puncak: Vec<[f64; 3]> = Vec::new();
+            let mut letak: std::collections::HashMap<(i64, i64), usize> = Default::default();
+            for q in s.iter().filter(|q| q.t == "crest" || datar(q)) {
+                for p in q.pts.iter().step_by((q.pts.len() / 80).max(1)) {
+                    if self.topo_z(p[0], p[1]) < q.z - 0.5 {
+                        continue;
+                    }
+                    let k = (js_round(p[0] / 10.0) as i64, js_round(p[1] / 10.0) as i64);
+                    let i = *letak.entry(k).or_insert_with(|| {
+                        puncak.push([p[0], p[1], q.z]);
+                        puncak.len() - 1
+                    });
+                    if q.z > puncak[i][2] {
+                        puncak[i] = [p[0], p[1], q.z];
+                    }
+                }
+            }
+            let mut a: Vec<f64> = Vec::new();
+            for p in &puncak {
+                let (mut d, mut z) = (1e18, 0.0);
+                for (r, c, zf) in fl.iter().filter(|f| f.2 <= p[2] - 1.0) {
+                    let e = ring_near(r, c, [p[0], p[1]]).1;
+                    if e < d {
+                        (d, z) = (e, *zf);
+                    }
+                }
+                if d < 1e17 && d > 0.5 && p[2] - z >= 10.0 {
+                    a.push((p[2] - z).atan2(d).to_degrees());
+                }
+            }
+            a.sort_by(f64::total_cmp);
+            let n = a.len();
+            (n > 0).then(|| Lereng { rata: a.iter().sum::<f64>() / n as f64, curam: a[(n as f64 * 0.95).floor() as usize], landai: a[0] })
+        })
+    }
+
     /// `surfZf(r)` a7: RL permukaan akhir = min(topo, permukaan pit di dalam tapak)
     pub fn surf_zf(&self, e: f64, n: f64) -> f64 {
         let g: Vec<&Grid> = self.topo_g.iter().collect();
@@ -292,7 +361,7 @@ pub fn rakit(pj: &Value, k: &Konteks, mut hasil: desain::Hasil, t0: std::time::I
     let mesh_pit = permukaan_pit::potong_topo(&surf.tin, ada_topo, &tz);
     let mesh_topo = topo_t.iter().map(|t| ekspor_pit::potong_topo_oleh_pit(t, &hasil.foot, &surf.g)).collect();
     let prm = [h, k.num("pA"), k.num("pB"), k.num("pN")];
-    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, topo_t, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None })
+    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, topo_t, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), lereng: Default::default(), rapi: None })
 }
 
 /// Edit pit → Perdalam: pit lama (string `l`, mis. hasil Buat pit) diperdalam sampai RL `zt`; hasil dikemas seperti Buat pit
@@ -365,13 +434,22 @@ pub fn dari_string(pj: &Value, s: &[(String, Vec<[f64; 3]>)]) -> Result<PitFinal
         q.t = t.clone();
         q.pts = pts.clone();
     }
-    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, topo_t, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None })
+    Ok(PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, topo_t, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), lereng: Default::default(), rapi: None })
 }
 
 /// Edit pit → bentuk ulang bench di bawah string `sel` yang digeser `d` m (a6 runEdit) → PitFinal baru.
 pub fn bentuk_ulang(pj: &Value, l: &[Vec<[f64; 3]>], sel: usize, d: f64, toe: bool, eup: bool) -> Result<(PitFinal, crate::desain::edit::HasilBentuk), String> {
     let t0 = std::time::Instant::now();
-    let b = crate::desain::edit::bentuk_ulang_geser(pj, l, sel, d, toe, eup)?;
+    dari_bentuk(pj, l, crate::desain::edit::bentuk_ulang_geser(pj, l, sel, d, toe, eup)?, t0)
+}
+
+/// Seperti `bentuk_ulang`, tetapi bentuk baru string `sel` diberikan titik demi titik (`pts`, hasil Edit titik).
+pub fn bentuk_ulang_titik(pj: &Value, l: &[Vec<[f64; 3]>], sel: usize, pts: &[[f64; 3]], toe: bool, eup: bool) -> Result<(PitFinal, crate::desain::edit::HasilBentuk), String> {
+    let t0 = std::time::Instant::now();
+    dari_bentuk(pj, l, crate::desain::edit::bentuk_ulang(pj, l, sel, pts, toe, eup, true, true)?, t0)
+}
+
+fn dari_bentuk(pj: &Value, l: &[Vec<[f64; 3]>], b: crate::desain::edit::HasilBentuk, t0: std::time::Instant) -> Result<(PitFinal, crate::desain::edit::HasilBentuk), String> {
     let est = crate::desain::edit::est_old(&crate::desain::batas::old_s(l));
     let e = crate::desain::edit::HasilEdit {
         h2: None,
@@ -404,7 +482,7 @@ pub fn ubah_ukuran(
     dari_edit(pj, e, t0, ktm)
 }
 
-/// Play-Doh: sapuan kuas (`titik`, jari-jari `r` m) mendorong / menarik dinding sejauh `d` m → PitFinal baru.
+/// Kuas Dinding: sapuan kuas (`titik`, jari-jari `r` m) mendorong / menarik dinding sejauh `d` m → PitFinal baru.
 pub fn sapu_kuas(
     pj: &Value,
     l: &[Vec<[f64; 3]>],
@@ -494,5 +572,5 @@ fn dari_edit(pj: &Value, e: crate::desain::edit::HasilEdit, t0: std::time::Insta
         saran_udara: None,
     };
     let prm = [h, k.num("pA"), k.num("pB"), k.num("pN")];
-    Ok((PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, topo_t, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), rapi: None }, e))
+    Ok((PitFinal { o, hasil, surf, day, vol, mesh_pit, mesh_topo, topo_g, topo_t, prm, nama: isi.nama.clone(), staging: crate::proyek_pit::staging_aktif(pj), ms: t0.elapsed().as_millis(), luar: Default::default(), lereng: Default::default(), rapi: None }, e))
 }

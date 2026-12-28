@@ -1,4 +1,4 @@
-/* ===== a14: pengaman hasil edit (riwayat + simpan otomatis), Edit Manual (freehand), Play-Doh (kuas sapuan) — 16 Nov 2026 ===== */
+/* ===== a14: pengaman hasil edit (riwayat + simpan otomatis), Edit Manual (freehand), Kuas Dinding (kuas sapuan) — 16 Nov 2026 ===== */
 
 /* ---------- 1. riwayat & simpan otomatis ---------- */
 const EH={st:[],i:-1,busy:false,next:null};
@@ -13,7 +13,7 @@ async function kvDel(k){const d=await idb();return new Promise(res=>{const t=d.t
 let EH_SAVED=null;
 function ehSave(){clearTimeout(ehSave.t);ehSave.t=setTimeout(()=>{const h=EH.st[EH.i];if(!h)return;kvSet('edit',{label:h.label,nm:h.nm,t:h.t,L:h.L}).then(()=>{EH_SAVED=Date.now();ehUI();}).catch(e=>{console.warn('simpan otomatis',e);EH_SAVED=-1;ehUI();});},400);}
 const tFmt=t=>{const d=new Date(t);return d.toLocaleDateString('id-ID')+' '+d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});};
-function ehUI(){const el=$('ehbar');if(!el)return;if(!ED||!EH.st.length){el.innerHTML='<span class="hint">Riwayat edit kosong. Setiap hasil yang diterima, alat Edit Manual, dan sapuan Play-Doh tersimpan otomatis di peramban ini.</span>';return;}
+function ehUI(){const el=$('ehbar');if(!el)return;if(!ED||!EH.st.length){el.innerHTML='<span class="hint">Riwayat edit kosong. Setiap hasil yang diterima, alat Edit Manual, dan sapuan Kuas Dinding tersimpan otomatis di peramban ini.</span>';return;}
  const h=EH.st[EH.i];el.innerHTML='<div class="fl" style="margin:0;gap:4px"><button id="ehun" class="sm"'+(EH.i<=0?' disabled':'')+' title="Kembali satu langkah (Ctrl+Z)">&#8630; Batalkan</button><button id="ehre" class="sm"'+(EH.i>=EH.st.length-1?' disabled':'')+' title="Ulangi (Ctrl+Y)">&#8631; Ulangi</button><select id="ehsel" style="flex:1">'+EH.st.map((x,k)=>'<option value="'+k+'"'+(k===EH.i?' selected':'')+'>'+(k+1)+'. '+esc(x.label)+' · '+new Date(x.t).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+'</option>').join('')+'</select><button id="ehpj" class="sm" title="Simpan project (.pit.json) berisi hasil edit yang tampil sekarang">&#128190;</button></div>'
   +'<div class="hint">Langkah '+(EH.i+1)+'/'+EH.st.length+': <b>'+esc(h.label)+'</b>'+(EH_SAVED>0?' · &#10003; tersimpan otomatis '+new Date(EH_SAVED).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):EH_SAVED===-1?' · <span class="warn">simpan otomatis gagal — pakai &#128190;</span>':'')+(ED.out?' · <span class="warn">ada hasil yang belum diterima</span>':'')+'</div>';
  $('ehun').onclick=()=>ehGo(EH.i-1);$('ehre').onclick=()=>ehGo(EH.i+1);$('ehsel').onchange=e=>ehGo(+e.target.value);$('ehpj').onclick=()=>{const b=$('pjs');if(b)b.click();};}
@@ -158,7 +158,7 @@ function mwInit(){const b=$('mwb');if(!b)return;
  $('mbmw').onclick=()=>cmOpen($('mbmw'),mwMenu());$('mbpd').onclick=()=>cmOpen($('mbpd'),pdMenu());}
 mwInit();
 
-/* ---------- 3. Play-Doh: kuas sapuan dorong / tarik dinding ---------- */
+/* ---------- 3. Kuas Dinding: kuas sapuan dorong / tarik dinding ---------- */
 G.pd=new THREE.Group();W.add(G.pd);
 const PD={arm:false,drag:null,pts:[]};
 function pdInfo(h,cls){$('pdinf').innerHTML=h?'<div class="'+(cls||'')+'">'+h+'</div>':'';}
@@ -173,7 +173,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&PD.arm&&!PD.drag){pdArm(fals
 /* titik kuas: di permukaan pit / topografi di bawah kursor (dulu bidang RL lantai → sapuan bergeser dari dinding pada tampilan miring) */function pdHit(e){let p=null;try{p=hitTopo(e);}catch(_){}return p?[p[0],p[1]]:hitPlane(e,pdZ());}
 function pdApply(){if(!ED||PD.pts.length<1)return;const kind=$('pdm').value,d=Math.max(0.5,+$('pds').value||5),r=Math.max(3,+$('pdr').value||25);const v0=ED.base.vol?ED.base.vol.tot:0;
  const dz0=ED.dzone,zu=ED.zoneUsed;let res=null;try{if(ED.out){EH.next='Hasil diterima';edAccept();}ED.dzone=null;ED.lastResize=null;ED.brush={pts:densify(PD.pts.map(p=>[p[0],p[1],0]),2).map(p=>[p[0],p[1]]),r};res=runResize(kind,d);}catch(err){ED.brush=null;ED.dzone=dz0;clr(G.pd);pdInfo('&#9888; '+esc(err.message).replace(/\n/g,'<br>'),'warn');return;}
- ED.brush=null;ED.dzone=dz0;ED.zoneUsed=zu;EH.next='Play-Doh: '+(kind==='push'?'dorong':'tarik')+' '+f1(d)+' m (kuas '+f1(r)+' m)';edAccept();ED.lastResize=null;clr(G.pd);
+ ED.brush=null;ED.dzone=dz0;ED.zoneUsed=zu;EH.next='Kuas Dinding: '+(kind==='push'?'dorong':'tarik')+' '+f1(d)+' m (kuas '+f1(r)+' m)';edAccept();ED.lastResize=null;clr(G.pd);
  const v1=ED.base.vol?ED.base.vol.tot:0,LE=looseEnds(ED.base.S,1);pdInfo('&#10003; Sapuan diterapkan: '+(kind==='push'?'dorong keluar':'tarik ke dalam')+' '+f1(d)+' m · volume '+(v1-v0>=0?'+':'')+nf(v1-v0)+' m³ · ujung lepas '+LE.length+'. <span class="hint">Batalkan dengan &#8630; di panel Edit atau Ctrl+Z.</span>','ok');try{pitRedraw();}catch(_){}}
 function pdInit(){if(!$('pdgo'))return;$('pdgo').onclick=()=>{if(!ED){pdInfo('Impor pit atau pakai hasil Desain baru di tab Edit dulu.','warn');return;}if(MODE!=='edit')try{$('mode').querySelector('[data-m="edit"]').click();}catch(_){}pdArm(!PD.arm);};
  document.querySelectorAll('#pdmb [data-v]').forEach(b=>b.onclick=()=>{$('pdm').value=b.dataset.v;document.querySelectorAll('#pdmb [data-v]').forEach(x=>x.classList.toggle('on',x===b));});}
@@ -191,7 +191,7 @@ function eaMenu(){const nm=t=>{const d=document.createElement('div');d.innerHTML
  {t:'Impor pit (.str / .dxf)…',ic:'&#8679;',fn:()=>{$('epf').click();}},
  '-'].concat(EDW.map((x,k)=>({t:(k+1)+'. '+nm(x.title),ic:['&#128194;','&#9998;','&#8615;','&#9660;','&#8596;','&#128197;','&#9733;'][k]||'',kb:x.stEl?x.stEl.textContent:'',fn:()=>edOpen(k)})));}
 function edSum(){const el=$('edsum');if(!el)return;if(!ED){el.innerHTML='<span class="hint">Belum ada pit. Buka <b>&#9881; Edit Otomatis &#9662; → Impor pit</b> atau <b>1. Sumber</b> untuk memakai hasil Desain baru.</span>';return;}
- const v=ED.base&&ED.base.vol?ED.base.vol.tot:null;el.innerHTML='<b>'+esc(ED.nm||'pit')+'</b> · '+ED.base.S.length+' string'+(v?' · volume '+nf(v)+' m³':'')+(ED.out?'<br><span class="warn">Ada hasil yang belum diterima — buka langkahnya di menu &#9881; Edit Otomatis.</span>':'')+'<div class="hint" style="margin-top:3px">Langkah edit ada di menu <b>&#9881; Edit Otomatis &#9662;</b>, alat string di <b>&#9998; Edit Manual &#9662;</b>, kuas di <b>&#128396; Play-Doh &#9662;</b>.</div>';}
+ const v=ED.base&&ED.base.vol?ED.base.vol.tot:null;el.innerHTML='<b>'+esc(ED.nm||'pit')+'</b> · '+ED.base.S.length+' string'+(v?' · volume '+nf(v)+' m³':'')+(ED.out?'<br><span class="warn">Ada hasil yang belum diterima — buka langkahnya di menu &#9881; Edit Otomatis.</span>':'')+'<div class="hint" style="margin-top:3px">Langkah edit ada di menu <b>&#9881; Edit Otomatis &#9662;</b>, alat string di <b>&#9998; Edit Manual &#9662;</b>, kuas di <b>&#128396; Kuas Dinding &#9662;</b>.</div>';}
 {const _u=ehUI;ehUI=function(){_u();try{edSum();}catch(_){}};}
 edCascade();
 
@@ -214,7 +214,7 @@ function tbBuild(){let T=$('ptb');if(!T){T=document.createElement('div');T.id='p
  const r=document.createElement('button');r.className='tb';r.id='tbrep';r.innerHTML='<i>&#8635;</i>';r.onclick=()=>{if(LASTT)tbDo(LASTT);};E.appendChild(r);
  /* langkah Edit Otomatis hanya di menu (pemilik 16 Nov 13:52) */
  esep();elab('Manual');const TBW=['Pilih string','Lepas pilihan','Snap titik ke titik','Sambung A + B','Putus di titik','Jadikan poligon','Perbaiki sambungan otomatis…','Kurangi titik (filter)…','Luruskan antara 2 titik','Offset…','Geser…','Hapus string','Sorot ujung lepas'];const MI=tbFlat(mwMenu(),[]);TBW.forEach(t=>{const it=MI.find(x=>x.t===t);if(it)add(it,TBL[t]||'');});
- esep();elab('Play-Doh');pdMenu().filter(it=>it!=='-'&&!TBX.has(it.t)).forEach(it=>add(it,TBL[it.t]||''));
+ esep();elab('Kuas Dinding');pdMenu().filter(it=>it!=='-'&&!TBX.has(it.t)).forEach(it=>add(it,TBL[it.t]||''));
  tbLast();tbState();}
 function tbFit(){const T=$('ptb');if(!T)return;T.classList.remove('tbc','tb1');if(T.scrollWidth>T.clientWidth+2)T.classList.add('tb1');if(T.scrollWidth>T.clientWidth+2)T.classList.add('tbc');}
 function tbState(){const T=$('ptb');if(!T)return;const ed=MODE==='edit';$('ptbe').style.display=ed?'contents':'none';for(const b of T.querySelectorAll('button.tb')){const it=b._it;if(!it)continue;b.classList.toggle('on',!!(it.on&&it.on()));b.disabled=!!(it.dis&&it.dis());}
@@ -228,7 +228,7 @@ document.querySelectorAll('#tabs button,#mode button').forEach(b=>b.addEventList
 
 /* ---------- 6. tempel ⇤ / lepas ⇱ (pola Ore Works); panel kiri mode Edit hanya muncul bila ada jendela tertempel ---------- */
 const DOCKX=new Set(['lgw','lay','lyw']);
-const CRUMB={mw:'Edit Manual',pdw:'Play-Doh',tdw:'Rekomendasi sistem'};
+const CRUMB={mw:'Edit Manual',pdw:'Kuas Dinding',tdw:'Rekomendasi sistem'};
 function dockInit(){const side=$('side');if(!side)return;let D=$('dock');if(!D){D=document.createElement('div');D.id='dock';side.insertBefore(D,side.firstChild);}
  let saved={};try{saved=JSON.parse(localStorage.getItem('ps_dock')||'{}');}catch(_){}
  document.querySelectorAll('.flw.win').forEach(w=>{if(!w.id||DOCKX.has(w.id)||w.querySelector('.pin'))return;const h=w.querySelector('.flh'),x=h&&h.querySelector('.x');if(!h)return;const p=document.createElement('button');p.className='pin';p.innerHTML='&#8676;';p.title='Tempel ke panel Properti';h.insertBefore(p,x||null);w._home=w.parentNode;

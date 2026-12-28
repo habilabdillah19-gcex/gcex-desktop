@@ -1,5 +1,5 @@
 /* a75 · (24 Nov 2026, pemilik)
-   1) "Mengapa ada dua 'Play-Doh' di bilah alat?" → label bagian (.tl: Manual / Play-Doh / Edit+) disembunyikan; tinggal tombol tarik.
+   1) "Mengapa ada dua 'Kuas Dinding' di bilah alat?" → label bagian (.tl: Manual / Kuas Dinding / Edit+) disembunyikan; tinggal tombol tarik.
    2) "Kotak kuning itu mengatur apa?" → dijadikan tiga baris kisi berjudul "Jalur baru (yang ditarik berikutnya)":
       Lebar jalur (kotak) · Dalam gali (lapis per lintasan) · Jumlah lintasan.
    3) "Perlakukan Legenda seperti di Ore Works" → jendela kecil di pojok 3D: bisa diseret, – perkecil jadi strip, ✕ tutup,

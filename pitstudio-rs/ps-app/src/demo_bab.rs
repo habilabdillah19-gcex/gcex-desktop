@@ -375,11 +375,11 @@ for (k, v) in [("pH", 10.0), ("pN", 1.0), ("rG", 12.0), ("pZmin", 290.0)] {
               ["Satu string digeser 5 m. Bench lain belum mengikuti: dipakai untuk penyesuaian lokal, mis. menghindari zona lemah.",
                "One string is offset by 5 m. Other benches do not follow yet: meant for local adjustments, e.g. avoiding a weak zone."], 7.0, Jalan(|a, _| a.man_kait("pilih:5;offset:5,0,0"))),
             l("G · Batalkan", ["Ctrl+Z", "Ctrl+Z"], ["Offset tadi hanya peragaan; string kembali ke bentuk semula.", "The offset was only a demonstration; the string returns to its original shape."], 5.0, Jalan(|a, _| a.et_urung(false))),
-            l("G · Play-Doh", ["Dorong dinding dengan kuas", "Push the wall with a brush"],
+            l("G · Kuas Dinding", ["Dorong dinding dengan kuas", "Push the wall with a brush"],
               ["Sapuan kuas mendorong dinding 5 m dengan jari-jari 25 m; bench di sekitarnya menyesuaikan sehingga lereng tetap sah.",
                "A brush stroke pushes the wall 5 m within a 25 m radius; neighbouring benches adjust so the slope stays valid."], 9.0,
               Jalan(|a, _| { a.et = Default::default(); a.man_kait("kuas:5,25,0,500650,9100465,500700,9100500"); a.dm_kam(-1.6, 0.8, 700.0); })),
-            akhir("Offset untuk satu string, Play-Doh untuk dinding, Perbarui untuk menyusun ulang permukaan.", "Offset for one string, Play-Doh for a wall, Update to rebuild the surface."),
+            akhir("Offset untuk satu string, Kuas Dinding untuk dinding, Perbarui untuk menyusun ulang permukaan.", "Offset for one string, the Wall Brush for a wall, Update to rebuild the surface."),
         ],
         "H" => vec![
             siap("H · Layout peta", false),

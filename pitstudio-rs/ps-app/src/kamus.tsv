@@ -675,8 +675,8 @@ Pilih satu string poligon (tertutup) sebagai pemotong, atau gambar poligon dulu.
 Pilih titik UJUNG string.	Pick an END point of the string.	Elija un punto EXTREMO de la línea.	Pilih titik TUNGTUNG string.
 Pilih ujung string A dulu.	Pick the end of string A first.	Primero elija el extremo de la línea A.	Pilih heula tungtung string A.
 Pit final…	Final pit…	Pit final…	Pit final…
-Play-Doh: tahan tombol kiri dan sapukan di dinding pit; lepas = terapkan. Kamera: tombol kanan / roda.	Play-Doh: hold the left button and brush the pit wall; release = apply. Camera: right button / wheel.	Play-Doh: mantenga el botón izquierdo y pase el pincel por el talud; soltar = aplicar. Cámara: botón derecho / rueda.	Play-Doh: tahan tombol kénca sarta sapukeun dina dinding pit; leupas = terapkeun. Kaméra: tombol katuhu / roda.
-Play-Doh: {} {} m · jari-jari {} m · {}{} m³	Play-Doh: {} {} m · radius {} m · {}{} m³	Play-Doh: {} {} m · radio {} m · {}{} m³	Play-Doh: {} {} m · jari-jari {} m · {}{} m³
+Kuas Dinding: tahan tombol kiri dan sapukan di dinding pit; lepas = terapkan. Kamera: tombol kanan / roda.	Wall Brush: hold the left button and brush the pit wall; release = apply. Camera: right button / wheel.	Pincel de pared: mantenga el botón izquierdo y pase el pincel por el talud; soltar = aplicar. Cámara: botón derecho / rueda.	Kuas Dinding: tahan tombol kénca sarta sapukeun dina dinding pit; leupas = terapkeun. Kaméra: tombol katuhu / roda.
+Kuas Dinding: {} {} m · jari-jari {} m · {}{} m³	Wall Brush: {} {} m · radius {} m · {}{} m³	Pincel de pared: {} {} m · radio {} m · {}{} m³	Kuas Dinding: {} {} m · jari-jari {} m · {}{} m³
 Potong antara 2 titik	Cut between 2 points	Cortar entre 2 puntos	Potong antara 2 titik
 Proyeksi RL	Project RL	Proyectar RL	Proyéksi RL
 Putus	Break	Romper	Pegatkeun
@@ -1453,7 +1453,7 @@ Potong tampilan mendatar di RL ini: semua yang di atasnya disembunyikan dan titi
 Tinggi bench di bawah lantai lama disesuaikan {} m agar tepat sampai RL {}.	Bench height below the old floor adjusted to {} m to reach RL {} exactly.	Altura de banco bajo el piso antiguo ajustada a {} m para llegar exactamente a RL {}.	Jangkung bench di handapeun lanté heubeul disaluyukeun {} m sangkan pas nepi ka RL {}.
 □ Pit impor: {}	□ Imported pit: {}	□ Tajo importado: {}	□ Pit impor: {}
 Pilih pit untuk diedit	Choose a pit to edit	Elija el tajo a editar	Pilih pit pikeun diédit
-Pilih desain yang mau diubah: perdalam / sump, push back, Play-Doh, edit titik. Batalkan edit mengembalikan desain sebelumnya.	Choose the design to change: deepen / sump, push back, Play-Doh, point edit. Undo edit restores the previous design.	Elija el diseño a modificar: profundizar / sumidero, push back, Play-Doh, edición de puntos. Deshacer edición restaura el diseño anterior.	Pilih desain nu rék dirobah: perdalam / sump, push back, Play-Doh, édit titik. Batalkeun édit mulangkeun desain saméméhna.
+Pilih desain yang mau diubah: perdalam / sump, push back, Kuas Dinding, edit titik. Batalkan edit mengembalikan desain sebelumnya.	Choose the design to change: deepen / sump, push back, Wall Brush, point edit. Undo edit restores the previous design.	Elija el diseño a modificar: profundizar / sumidero, push back, Pincel de pared, edición de puntos. Deshacer edición restaura el diseño anterior.	Pilih desain nu rék dirobah: perdalam / sump, push back, Kuas Dinding, édit titik. Batalkeun édit mulangkeun desain saméméhna.
 ▲ Pit final (Desain baru)	▲ Final pit (New design)	▲ Tajo final (Nuevo diseño)	▲ Pit final (Desain anyar)
 ▤ Staging	▤ Staging	▤ Etapas	▤ Staging
 Belum ada desain di project ini.	No design in this project yet.	Aún no hay diseño en este proyecto.	Can aya desain dina project ieu.
@@ -1969,7 +1969,7 @@ Kembalikan	Restore	Restaurar	Balikkeun
 .dxf garis	.dxf lines	.dxf líneas	.dxf garis
 Sebelum	Before	Antes	Saméméh
 Sesudah	After	Después	Sanggeus
-Play-Doh	Play-Doh	Play-Doh	Play-Doh
+Kuas Dinding	Wall Brush	Pincel de pared	Kuas Dinding
 block model	block model	modelo de bloques	block model
 Pit Schedule	Pit Schedule	Pit Schedule	Pit Schedule
 PNG…	PNG…	PNG…	PNG…
@@ -2026,3 +2026,28 @@ Yang akan dimuat: ± {} blok · ± {} GB (perkiraan, blok dianggap merata)	To be
 Kemungkinan tidak muat di memori komputer ini. Persempit area atau rentang RL.	This probably will not fit in this computer’s memory. Narrow the area or RL range.	Probablemente no quepa en la memoria de este equipo. Reduzca el área o el rango de RL.	Sigana moal cukup dina mémori komputer ieu. Heureutan wewengkon atawa rentang RL.
 Muat	Load	Cargar	Muka
 Hanya sebagian dimuat	Partially loaded	Cargado parcialmente	Dimuat sabagian
+↗ Tarik arah jalan utama	↗ Draw main ramp direction	↗ Trazar dirección de la rampa principal	↗ Tarik arah jalan utama
+Klik titik 1 (pintu masuk) lalu titik 2 (arah turun jalan)	Click point 1 (entrance), then point 2 (downhill direction)	Haga clic en el punto 1 (entrada) y luego en el punto 2 (dirección de bajada)	Klik titik 1 (panto asup) tuluy titik 2 (arah turun jalan)
+✚ Jalan berikutnya	✚ Another ramp	✚ Otra rampa	✚ Jalan saterusna
+Jalan keluar lain dari area terdekat: klik titik 1 lalu titik 2. Maksimal 3 jalan per area; jalan utama tidak berubah.	Another exit ramp from the nearest area: click point 1, then point 2. At most 3 ramps per area; the main ramp does not change.	Otra rampa de salida del área más cercana: haga clic en el punto 1 y luego en el 2. Máximo 3 rampas por área; la principal no cambia.	Jalan kaluar séjén ti wewengkon pangdeukeutna: klik titik 1 tuluy titik 2. Pangréana 3 jalan per wewengkon; jalan utama henteu robah.
+Jalan {} ditambahkan. Tekan Buat pit untuk membangunnya.	Ramp {} added. Press Create pit to build it.	Rampa {} añadida. Pulse Crear tajo para construirla.	Jalan {} geus ditambahkeun. Pencét Jieun pit pikeun ngawangunna.
+Gambar bentuk awal pit dulu.	Draw the pit starting shape first.	Dibuje primero la forma inicial del tajo.	Gambar heula wangun awal pit.
+Maksimal 3 jalan per area (1 utama + 2 berikutnya). Hapus salah satu dulu.	At most 3 ramps per area (1 main + 2 more). Delete one first.	Máximo 3 rampas por área (1 principal + 2 más). Elimine una primero.	Pangréana 3 jalan per wewengkon (1 utama + 2 saterusna). Pupus heula salah sahiji.
+Balik arah putar jalan ini	Reverse this ramp’s turning direction	Invertir el sentido de giro de esta rampa	Balikkeun arah puter jalan ieu
+Hapus jalan ini	Delete this ramp	Eliminar esta rampa	Pupus jalan ieu
+⚠ berlawanan arah	⚠ opposite direction	⚠ sentido contrario	⚠ patukang arah
+Jalan ini berputar berlawanan dengan jalan utama, jadi keduanya bersilangan di lereng. Simpang jalan belum dibuat otomatis.	This ramp turns against the main ramp, so the two cross on the wall. Road intersections are not built automatically yet.	Esta rampa gira en sentido contrario a la principal, por lo que se cruzan en el talud. Las intersecciones aún no se crean automáticamente.	Jalan ieu muter patukang jeung jalan utama, jadi duanana papalingpang dina lamping. Simpang jalan can dijieun otomatis.
+Hapus arah jalan utama	Clear main ramp direction	Borrar dirección de la rampa principal	Pupus arah jalan utama
+Pintu masuk jalan utama kembali dipilih otomatis	The main ramp entrance is chosen automatically again	La entrada de la rampa principal vuelve a elegirse automáticamente	Panto asup jalan utama dipilih deui sacara otomatis
+Overall slope aktual: rata-rata {}°, paling curam {}°	Actual overall slope: mean {}°, steepest {}°	Talud global real: medio {}°, más empinado {}°	Overall slope aktual: rata-rata {}°, pangnetegna {}°
+melebihi batas	exceeds limit	supera el límite	ngaleuwihan wates
+dalam batas	within limit	dentro del límite	dina wates
+Dari crest teratas yang masih di dalam tanah ke lantai terdekat. Paling curam = persentil 95. Pemeriksaan ini tidak mengubah desain dan bukan pengganti analisis geoteknik.	From the highest crest still in the ground to the nearest floor. Steepest = 95th percentile. This check does not change the design and does not replace geotechnical analysis.	Desde la cresta más alta aún en terreno hasta el piso más cercano. Más empinado = percentil 95. Esta revisión no cambia el diseño ni sustituye el análisis geotécnico.	Ti crest pangluhurna nu masih di jero taneuh ka lantai pangdeukeutna. Pangnetegna = persentil 95. Pamariksaan ieu henteu ngarobah desain jeung lain gaganti analisis geoteknik.
+Bentuk ulang dari {} RL {} (titik diseret) · {} bench baru · {}{} m³	Reshaped from {} RL {} (points dragged) · {} new benches · {}{} m³	Remodelado desde {} RL {} (puntos arrastrados) · {} bancos nuevos · {}{} m³	Dibentuk deui ti {} RL {} (titik disérét) · {} bench anyar · {}{} m³
+Bangun ulang bench	Rebuild benches	Reconstruir bancos	Wangun deui bench
+Bentuk baru satu string bench tertutup diteruskan ke bench di bawahnya sampai lantai; jalan lama diteruskan	The new shape of one closed bench string is carried to the benches below down to the floor; the old ramp is continued	La nueva forma de una línea de banco cerrada se transmite a los bancos inferiores hasta el piso; la rampa anterior continúa	Wangun anyar hiji string bench nu katutup diteruskeun ka bench di handapna nepi ka lantai; jalan heubeul diteruskeun
+String sudah diputus atau disambung: tekan Perbarui permukaan dulu, lalu seret titik satu string bench.	Strings were broken or joined: press Update surface first, then drag points of one bench string.	Se cortaron o unieron líneas: pulse primero Actualizar superficie y luego arrastre puntos de una línea de banco.	String geus dipegatkeun atawa disambungkeun: pencét heula Perbarui permukaan, tuluy sérét titik hiji string bench.
+Seret titik pada satu string bench dulu.	Drag points on one bench string first.	Arrastre primero puntos de una línea de banco.	Sérét heula titik dina hiji string bench.
+Bangun ulang hanya untuk string crest / toe tertutup yang datar. Untuk string lain pakai Perbarui permukaan.	Rebuild works only on flat, closed crest / toe strings. For other strings use Update surface.	La reconstrucción solo funciona con líneas de cresta / pie planas y cerradas. Para otras use Actualizar superficie.	Wangun deui ngan pikeun string crest / toe katutup nu datar. Pikeun string séjén paké Perbarui permukaan.
+Lebih dari satu string berubah: bangun ulang satu string bench dalam satu langkah, atau pakai Perbarui permukaan.	More than one string changed: rebuild one bench string per step, or use Update surface.	Cambió más de una línea: reconstruya una línea de banco por paso o use Actualizar superficie.	Leuwih ti hiji string robah: wangun deui hiji string bench dina hiji léngkah, atawa paké Perbarui permukaan.
+Pit terbuka: bench tambahan di atas crest lama tidak dibuat otomatis. Periksa crest teratas terhadap topografi.	Open pit shape: extra benches above the old crest are not created automatically. Check the top crest against the topography.	Tajo abierto: los bancos adicionales sobre la cresta anterior no se crean automáticamente. Revise la cresta superior con la topografía.	Pit kabuka: bench tambahan di luhur crest heubeul henteu dijieun otomatis. Pariksa crest pangluhurna kana topografi.
