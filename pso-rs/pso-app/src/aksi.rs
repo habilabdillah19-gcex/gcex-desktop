@@ -189,6 +189,8 @@ impl App {
             self.grup = grup.clone(); self.simpul = format!("grup:{grup}"); self.tab_kanan = TabKanan::Prop;
             return;
         }
+        // demo langsung: berkas latihan tertanam, dialog sistem tidak dibuka
+        if self.naskah.is_some() { if let Some(f) = self.berkas_demo.pop_front() { self.pasang_berkas(id, f); } return; }
         let ext: Vec<String> = if it.terima.is_empty() { vec!["csv".into(), "txt".into()] } else { it.terima.split(',').map(|e| e.trim_start_matches('.').to_string()).collect() };
         let ext: Vec<&str> = if id == "wfGC" || id == "wfEXP" || id == "dtmTopo" || id == "dtmPit" { vec!["str", "dtm"] } else if id == "strKoridor" || id == "strWilayah" { vec!["str"] } else { ext.iter().map(|s| s.as_str()).collect() };
         let mut d = rfd::FileDialog::new().set_title(self.t(&it.label)).add_filter("Berkas", &ext);
@@ -206,6 +208,9 @@ impl App {
                 Err(e) => { self.catat_status(format!("{}: {e}", p.display()), Jenis::Galat); return; }
             }
         }
+        self.pasang_berkas(id, files);
+    }
+    fn pasang_berkas(&mut self, id: &str, files: Vec<(String, Vec<u8>)>) {
         match self.s.set_berkas(id, files) {
             Ok(()) => { self.belum_simpan = true; self.cache3 = None; }
             Err(e) => { self.catat_status(e.clone(), Jenis::Galat); self.s.catat(format!("Galat: {e}")); }
@@ -217,6 +222,12 @@ impl App {
         match r {
             Err(e) => self.catat_status(e, Jenis::Galat),
             Ok(files) if files.is_empty() => {}
+            // demo langsung: berkas disiapkan di memori saja, tidak ada yang ditulis
+            Ok(files) if self.naskah.is_some() => {
+                let nm = files.iter().map(|f| f.0.as_str()).collect::<Vec<_>>().join(" + ");
+                let kb = files.iter().map(|f| f.1.len()).sum::<usize>() / 1024;
+                self.catat_status(self.dwi(&format!("Siap diekspor: {nm} ({kb} KB)."), &format!("Ready to export: {nm} ({kb} KB).")), Jenis::Info);
+            }
             Ok(files) => {
                 let tulis = |dir: &std::path::Path, files: &[(String, Vec<u8>)]| -> Result<(), String> { for (n, u) in files { std::fs::write(dir.join(n), u).map_err(|e| format!("{n}: {e}"))?; } Ok(()) };
                 if files.len() == 1 {

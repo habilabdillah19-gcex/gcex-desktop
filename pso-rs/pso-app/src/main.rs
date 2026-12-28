@@ -5,6 +5,10 @@
 mod aksi;
 mod demo;
 mod gerbang;
+mod kursor;
+mod naskah;
+mod naskah_pushback;
+mod raster3d;
 mod tema;
 mod ui_3d;
 mod ui_atas;
@@ -47,6 +51,7 @@ pub enum Tunda { Baru, Buka, Impor(String) }
 
 pub struct KamPeta { pub z: f64, pub cx: Option<f64>, pub cy: Option<f64> }
 pub struct KamPen { pub z: f64, pub u: f64, pub v: f64 }
+#[derive(Clone, Copy)]
 pub struct Kam3 { pub yaw: f64, pub pitch: f64, pub jarak: f64, pub t: [f64; 3] }
 pub const KAM3_AWAL: Kam3 = Kam3 { yaw: 0.6, pitch: 0.5, jarak: 1.9, t: [0.0, 0.0, 0.0] };
 
@@ -98,6 +103,20 @@ pub struct App {
     /// catatan hasil demo terakhir (diuji)
     pub demo_terakhir: Option<std::collections::BTreeMap<String, serde_json::Value>>,
     pub lis: Option<gerbang::Lis>,
+    /// demo berkursor (Bantuan > Demo langsung / perekam video) dan keadaan pengguna yang dikembalikan sesudahnya
+    pub naskah: Option<naskah::Naskah>,
+    pub pamer: Option<&'static str>,
+    pub lama: Option<Box<App>>,
+    /// demo langsung: berkas latihan yang "dipilih" pengguna berikutnya (dialog sistem tidak dibuka)
+    pub berkas_demo: std::collections::VecDeque<Vec<(String, Vec<u8>)>>,
+    /// hasil tiap kandidat wilayah pada demo langsung (kartu perbandingan)
+    pub demo_ringkas: Vec<naskah_pushback::Ringkas>,
+    /// pratinjau berkas termuat sebelum block model dibangun: (kunci berkas, grid tampilan)
+    pub prat: (u64, Option<pso_core::model::Grid>),
+    /// (jam asli, percepatan yang sudah ditambahkan) untuk demo langsung
+    pub jam: (f64, f64),
+    /// area viewport terakhir
+    pub vp_rect: egui::Rect,
 }
 
 impl App {
@@ -110,7 +129,7 @@ impl App {
             lap: Lapisan::Shell, arah_ew: true, posisi: 0, vex: 1.0, vex3: 1.0, kam_peta: KamPeta { z: 1.0, cx: None, cy: None }, kam_pen: KamPen { z: 1.0, u: 0.5, v: 0.5 },
             kam3: KAM3_AWAL, l3_topo: true, l3_pit: true, l3_shell: true, l3_sampel: true, l3_wf: true, blok3: Blok3::Shell, alat: AlatPeta::Geser, digit: None, seret_rect: None, kerja: None,
             path_proyek: None, dialog: None, nama_baru: String::new(), kursor: None, demo: None, fokus_butir: None, cache3: None, layar_penuh: false, belum_simpan: false,
-            gerbang: gerbang::Gerbang::Buka, lis: None, tema_kotor: false, demo_terakhir: None,
+            gerbang: gerbang::Gerbang::Buka, lis: None, tema_kotor: false, demo_terakhir: None, naskah: None, pamer: None, lama: None, berkas_demo: Default::default(), jam: (0.0, 0.0), prat: (0, None), demo_ringkas: vec![], vp_rect: egui::Rect::NOTHING,
         };
         // jendela tampilan kosong saat mulai: block model baru dibangun dari data pengguna saat optimasi dijalankan
         a
@@ -121,6 +140,13 @@ impl App {
         tema::pasang_fon(&cc.egui_ctx);
         a.lis = Some(gerbang::Lis::baru());
         a.hitung_gerbang();
+        // alat pengembang: perekam video (PSO_NASKAH + PSO_REKAM). Masukan pengguna diabaikan dan aplikasi menutup sendiri sesudahnya.
+        if let (Ok(v), Ok(_)) = (std::env::var("PSO_NASKAH"), std::env::var("PSO_REKAM")) {
+            if let Some(z) = std::env::var("PSO_ZOOM").ok().and_then(|v| v.parse::<f32>().ok()) { cc.egui_ctx.set_zoom_factor(z); }
+            a.gerbang = gerbang::Gerbang::Buka;
+            if std::env::var("PSO_BAHASA").is_ok_and(|b| b == "en") { a.bhs = Bahasa::En; }
+            a.siapkan_pamer(&cc.egui_ctx, &v);
+        }
         a
     }
     /// Terjemahkan teks tampilan (UI dan log) menurut bahasa aktif.
@@ -146,6 +172,22 @@ impl App {
         self.kam_pen = KamPen { z: 1.0, u: 0.5, v: 0.5 };
         self.cache3 = None;
     }
+    /// Grid yang ditampilkan: block model bila sudah ada, selain itu pratinjau berkas yang sudah dimuat (dulu viewport kosong
+    /// sampai optimasi dijalankan, padahal topografi dan pit sudah terbaca).
+    pub fn model_tampil(&mut self) -> Option<pso_core::model::Grid> {
+        if self.s.model.is_some() { return self.s.model.clone(); }
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        for (id, b) in &self.s.berkas { id.hash(&mut h); for f in &b.files { (&f.0, f.1.len()).hash(&mut h); } }
+        for k in ["sumber", "modeTopo", "modePit", "kolomKadar", "konvensiDip"] { self.s.s(k).hash(&mut h); }
+        let k = h.finish();
+        if self.prat.0 != k {
+            let r = if self.s.berkas.is_empty() { None } else { self.s.pratinjau() };
+            (self.s.lubang, self.s.sampel) = r.as_ref().map(|r| (r.1.clone(), r.2.clone())).unwrap_or_default();
+            self.prat = (k, r.map(|r| r.0));
+        }
+        self.prat.1.clone()
+    }
     pub fn maks_posisi(&self) -> usize {
         self.s.model.as_ref().map_or(0, |m| if self.arah_ew { m.ny } else { m.nx }.saturating_sub(1))
     }
@@ -158,6 +200,16 @@ impl App {
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) { self.tampil(ui); }
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        // demo langsung berjalan 2×: jam aplikasi dipercepat, tidak pernah mundur
+        if let Some(j) = raw.time.as_mut() {
+            if let Some(n) = self.naskah.as_ref().filter(|n| n.langsung) { self.jam.1 += (*j - self.jam.0).clamp(0.0, 0.1) * (n.laju - 1.0); }
+            self.jam.0 = *j;
+            *j += self.jam.1;
+        }
+        if let Some(n) = &mut self.naskah { n.masukan(raw); }
+    }
+    fn output_hook(&mut self, _ctx: &egui::Context, o: &mut egui::FullOutput) { if let Some(n) = &mut self.naskah { n.terima_pohon(o); } }
 }
 
 impl App {
@@ -178,7 +230,7 @@ impl App {
         }
         egui::Panel::bottom("status").frame(egui::Frame::new().fill(w.status).inner_margin(egui::Margin::symmetric(8, 2)).stroke(egui::Stroke::new(1.0, w.garis))).exact_size(24.0).show(ui, |ui| self.bilah_status(ui));
         if self.kiri && !self.presentasi {
-            egui::Panel::left("pohon").frame(egui::Frame::new().fill(w.panel).stroke(egui::Stroke::new(1.0, w.garis))).resizable(true).default_size(240.0).size_range(170.0..=620.0).show(ui, |ui| self.pohon(ui));
+            egui::Panel::left("pohon").frame(egui::Frame::new().fill(w.panel).stroke(egui::Stroke::new(1.0, w.garis))).resizable(true).default_size(if self.naskah.is_some() { 300.0 } else { 240.0 }).size_range(170.0..=620.0).show(ui, |ui| self.pohon(ui));
         }
         if self.kanan && !self.presentasi {
             egui::Panel::right("properti").frame(egui::Frame::new().fill(w.panel).stroke(egui::Stroke::new(1.0, w.garis))).resizable(true).default_size(330.0).size_range(240.0..=620.0).show(ui, |ui| self.properti(ui));
@@ -186,6 +238,8 @@ impl App {
         egui::CentralPanel::no_frame().show(ui, |ui| self.viewport(ui));
         self.dialog_aktif(&ctx);
         self.kartu_demo(&ctx);
+        if let Some(v) = self.pamer.take() { self.mulai_pamer(&ctx, v); }
+        self.tick_naskah(&ctx);
         if self.sibuk() || self.demo.is_some() { ctx.request_repaint_after(std::time::Duration::from_millis(50)); }
     }
 }
@@ -204,7 +258,7 @@ fn main() -> eframe::Result {
         eprintln!("{t}");
     }));
     let opsi = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1480.0, 900.0]).with_min_inner_size([980.0, 600.0]).with_drag_and_drop(true).with_title("Pit Shell Optimization").with_icon(std::sync::Arc::new(ikon_jendela())),
+        viewport: egui::ViewportBuilder::default().with_inner_size(std::env::var("PSO_UKURAN").ok().and_then(|v| v.split_once('x').and_then(|(a, b)| Some([a.parse().ok()?, b.parse().ok()?]))).unwrap_or([1480.0f32, 900.0])).with_min_inner_size([980.0, 600.0]).with_drag_and_drop(true).with_title("Pit Shell Optimization").with_icon(std::sync::Arc::new(ikon_jendela())),
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };

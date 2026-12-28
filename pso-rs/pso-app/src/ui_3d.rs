@@ -1,28 +1,18 @@
-//! Tampilan 3D perangkat-lunak (proyeksi CPU, algoritme pelukis): topografi, pit, permukaan shell, sampel, blok.
+//! Tampilan 3D perangkat-lunak: TIN ber-hillshade (topografi, pit, shell) + vein tembus pandang + blok kadar (`raster3d.rs`), sampel bor.
+//! Topografi berlubang di tapak pit dan shell, sehingga galian terlihat dari atas. Peta denah memakai pemandangan yang sama dari atas.
+use crate::raster3d::*;
 use crate::tema::*;
 use crate::*;
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Vec2};
 use pso_core::ekspor::permukaan_shell;
+use pso_core::permukaan::{raster_permukaan, GridXY};
+use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
-pub struct Cache3;
-
-/// Rusuk wireframe: (GC?, pasangan titik [a,b,a,b,...]).
-pub type Rusuk = std::sync::Arc<Vec<(bool, Vec<[f64; 3]>)>>;
-/// Batas rusuk per jenis agar 3D tetap ringan (wireframe besar ditipiskan merata).
-pub const RUSUK_MAKS: usize = 60_000;
-
-/// Rusuk unik dari segitiga solid.
-pub fn rusuk_solid(v: &[f64], t: &[u32]) -> Vec<[f64; 3]> {
-    let mut lihat = std::collections::HashSet::new();
-    let mut o = vec![];
-    for tr in t.chunks_exact(3) {
-        for (a, b) in [(tr[0], tr[1]), (tr[1], tr[2]), (tr[2], tr[0])] {
-            let k = (a.min(b), a.max(b));
-            if lihat.insert(k) { let (a, b) = (a as usize * 3, b as usize * 3); if b + 2 < v.len() && a + 2 < v.len() { o.push([v[a], v[a + 1], v[a + 2]]); o.push([v[b], v[b + 1], v[b + 2]]); } }
-        }
-    }
-    o
-}
+/// Geometri 3D siap lukis; dibangun ulang hanya bila data, shell atau pilihan bloknya berubah.
+pub struct Cache3 { kunci_tetap: u64, kunci: u64, tetap: Arc<Tetap>, shell: Option<(Tin, Bidang)>, blok: Tin }
+/// Bagian yang hanya bergantung pada berkas masukan & model (membaca DTM besar butuh waktu).
+struct Tetap { topo: Tin, pit: Option<(Tin, Bidang)>, wf: Tin, /** permukaan sekarang: pit bila ada, selain itu topografi */ dasar: Bidang }
 
 pub struct Kamera { pub kanan: [f64; 3], pub atas: [f64; 3], pub maju: [f64; 3], pub pusat: [f64; 3], pub skala: f64, pub c: Pos2 }
 impl Kamera {
@@ -43,26 +33,10 @@ pub fn buat_kamera(k: &Kam3, c: Pos2, ukuran: f32, skala_model: f64) -> Kamera {
 }
 
 impl App {
-    /// Rusuk wireframe GC / EXP dari berkas termuat (di-cache menurut nama & ukuran berkas).
-    pub fn rusuk_wireframe(&self, ctx: &egui::Context) -> Rusuk {
-        use std::hash::{Hash, Hasher};
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        for id in ["wfGC", "wfEXP"] { if let Some(b) = self.s.berkas.get(id) { for f in &b.files { (id, &f.0, f.1.len()).hash(&mut h); } } }
-        let kunci = h.finish();
-        let id = egui::Id::unique("rusuk_wf");
-        if let Some((k, r)) = ctx.data_mut(|d| d.get_temp::<(u64, Rusuk)>(id)) { if k == kunci { return r; } }
-        let mut gc = vec![]; let mut ex = vec![];
-        for (j, s) in self.s.wireframe() { let r = rusuk_solid(&s.v, &s.t); if j == "GC" { gc.extend(r); } else { ex.extend(r); } }
-        let tipis = |v: Vec<[f64; 3]>| -> Vec<[f64; 3]> { let n = v.len() / 2; if n <= RUSUK_MAKS { return v; } let st = n.div_ceil(RUSUK_MAKS); v.chunks_exact(2).step_by(st).flatten().copied().collect() };
-        let r: Rusuk = std::sync::Arc::new([(true, tipis(gc)), (false, tipis(ex))].into_iter().filter(|x| !x.1.is_empty()).collect());
-        ctx.data_mut(|d| d.insert_temp(id, (kunci, r.clone())));
-        r
-    }
-
     pub fn tampil_3d(&mut self, ui: &mut egui::Ui, rect: Rect) {
         let kv_ = self.kv();
         ui.painter().rect_filled(rect, 0.0, kv_.latar);
-        let Some(m) = self.s.model.clone() else { let _ = &kv_; return }; // tanpa model: jendela kosong
+        let Some(m) = self.model_tampil() else { return }; // tanpa data: jendela kosong
         let resp = ui.interact(rect, egui::Id::unique("v3d"), Sense::click_and_drag());
         if resp.dragged_by(egui::PointerButton::Primary) { let d = resp.drag_delta(); self.kam3.yaw -= d.x as f64 * 0.008; self.kam3.pitch = (self.kam3.pitch + d.y as f64 * 0.008).clamp(-1.5, 1.5); }
         let (lx, ly, lz) = (m.nx as f64 * m.dx, m.ny as f64 * m.dy, m.nz as f64 * m.dz);
@@ -81,102 +55,60 @@ impl App {
         let kam = buat_kamera(&kk, rect.center(), rect.height().min(rect.width()), ukuran);
         let p = ui.painter().with_clip_rect(rect);
         let pdw = |x: f64, y: f64, z: f64| kam.proy([x, y, z * ve]);
-        let kol = |cc: usize| m.topo[cc];
-        let langkah = ((m.nx.max(m.ny)) / 70).max(1);
-        // bidang yang akan dilukis: (kedalaman, 4 titik, warna)
-        let mut poli: Vec<(f64, [Pos2; 4], Color32)> = vec![];
-        let (mut tlo, mut thi) = (f64::INFINITY, f64::NEG_INFINITY);
-        for v in &m.topo { if v.is_finite() { tlo = tlo.min(*v); thi = thi.max(*v); } }
-        let ada_shell = self.l3_shell && self.s.hasil.as_ref().is_some_and(|h| (self.s.shell_pilih as usize) < h.k.shell.len());
-        let shell_perm = if ada_shell { Some(permukaan_shell(&m, &self.s.hasil.as_ref().unwrap().k.shell[self.s.shell_pilih as usize].mask)) } else { None };
-        let mut i = 0;
-        while i + langkah <= m.nx {
-            let mut j = 0;
-            while j + langkah <= m.ny {
-                let idx = [(i, j), (i + langkah, j), (i + langkah, j + langkah), (i, j + langkah)];
-                let ok = idx.iter().all(|&(a, b)| { let a = a.min(m.nx - 1); let b = b.min(m.ny - 1); kol(a + m.nx * b).is_finite() });
-                if ok {
-                    let zs = |f: &dyn Fn(usize) -> f64| -> Option<([Pos2; 4], f64, f64)> {
-                        let mut ps = [Pos2::ZERO; 4]; let mut d = 0.0; let mut zr = 0.0;
-                        for (n, &(a, b)) in idx.iter().enumerate() {
-                            let (a, b) = (a.min(m.nx - 1), b.min(m.ny - 1));
-                            let z = f(a + m.nx * b); if !z.is_finite() { return None; }
-                            let (q, dd) = pdw(m.x0 + (a as f64 + 0.5) * m.dx, m.y0 + (b as f64 + 0.5) * m.dy, z);
-                            ps[n] = q; d += dd; zr += z;
-                        }
-                        Some((ps, d / 4.0, zr / 4.0))
-                    };
-                    if self.l3_topo {
-                        if let Some((ps, d, zr)) = zs(&|c| kol(c)) { let sh = 0.65 + 0.35 * (((zr - tlo) / (thi - tlo).max(1e-9)) as f32); let c = ramp_topo(&kv_, ((zr - tlo) / (thi - tlo).max(1e-9)).clamp(0.0, 1.0)); poli.push((d, ps, c.gamma_multiply(sh.min(1.0)))); }
-                    }
-                    if self.l3_pit {
-                        if let Some(pit) = &m.pit { if let Some((ps, d, _)) = zs(&|c| pit[c]) { poli.push((d - 1e-3, ps, kv_.pit.gamma_multiply(0.6))); } }
-                    }
-                    if let Some(sp) = &shell_perm {
-                        if let Some((ps, d, zr)) = zs(&|c| sp[c]) { poli.push((d - 2e-3, ps, ramp_shell(((thi - zr) / m.dz).max(0.0) as usize % 24, 24))); }
-                    }
-                }
-                j += langkah;
+        self.siapkan_3d(&m);
+        let ppp = ui.ctx().pixels_per_point();
+        // pemandangan dilukis ulang bila berubah; selama bergerak 1×, begitu diam 2× (halus). Rekaman selalu 2×.
+        let kunci = |ss: usize| { let mut h = std::collections::hash_map::DefaultHasher::new(); (self.cache3.as_ref().map(|c| c.kunci), ss, self.l3_topo, self.l3_pit, self.l3_shell, self.l3_wf, self.latar as u8, self.tema as u8).hash(&mut h);
+            for v in [kk.yaw, kk.pitch, kk.jarak, pusat[0], pusat[1], pusat[2], ve, rect.left() as f64, rect.top() as f64, rect.width() as f64, rect.height() as f64, ppp as f64] { v.to_bits().hash(&mut h); } h.finish() };
+        let id = egui::Id::unique("tin3d");
+        let lalu = ui.ctx().data_mut(|d| d.get_temp::<(u64, egui::TextureHandle, Arc<Vec<f32>>)>(id));
+        let halus = kunci(2);
+        let (tex, dalam) = match lalu {
+            Some((k, t, z)) if k == halus => (t, z),
+            l => {
+                let ss = if self.rekam_halus() || l.as_ref().is_some_and(|l| l.0 == kunci(1)) { 2 } else { ui.ctx().request_repaint(); 1 };
+                let f = (ppp * ss as f32) as f64;
+                let (w, h) = ((rect.width() * ppp).ceil() as usize * ss, (rect.height() * ppp).ceil() as usize * ss);
+                let baris = |v: [f64; 3], s: f64, g: f64| -> [f32; 4] {
+                    let g0 = v[0] * (m.x0 - pusat[0]) + v[1] * (m.y0 - pusat[1]) + v[2] * (m.z0 * ve - pusat[2]);
+                    [(v[0] * s) as f32, (v[1] * s) as f32, (v[2] * ve * s) as f32, (g0 * s + g) as f32]
+                };
+                let c = rect.center() - rect.min;
+                let mx = [baris(kam.kanan, kam.skala * f, c.x as f64 * f - 0.5), baris(kam.atas, -kam.skala * f, c.y as f64 * f - 0.5), baris(kam.maju, 1.0, 0.0)];
+                let kv = self.pemandangan(&m, &mx, w, h, true);
+                let z: Vec<f32> = (0..h / ss).flat_map(|y| { let kv = &kv; (0..w / ss).map(move |x| kv.z[y * ss * w + x * ss]) }).collect();
+                let (t, z) = (ui.ctx().load_texture("tin3d", kv.gambar(ss), egui::TextureOptions::LINEAR), Arc::new(z));
+                ui.ctx().data_mut(|d| d.insert_temp(id, (kunci(ss), t.clone(), z.clone())));
+                (t, z)
             }
-            i += langkah;
-        }
-        poli.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-        let mut mesh = egui::Mesh::default();
-        for (_, ps, c) in &poli {
-            let o = mesh.vertices.len() as u32;
-            for q in ps { mesh.vertices.push(egui::epaint::Vertex { pos: *q, uv: egui::epaint::WHITE_UV, color: *c }); }
-            mesh.indices.extend_from_slice(&[o, o + 1, o + 2, o, o + 2, o + 3]);
-        }
-        p.add(egui::Shape::mesh(mesh));
-        // blok (titik berwarna kadar)
-        if self.blok3 != Blok3::Tidak {
-            let pil = self.s.shell_pilih.max(0) as usize;
-            let sh = self.s.hasil.as_ref().and_then(|h| h.k.shell.get(pil));
-            let c_all = m.nx * m.ny;
-            let gmaks = self.kolom_ore_maks() as f64;
-            let st = ((m.nx * m.ny * m.nz) as f64 / 6000.0).cbrt().ceil().max(1.0) as usize;
-            let mut pts: Vec<(f64, Pos2, Color32)> = vec![];
-            for kz in (0..m.nz).step_by(st) { for j in (0..m.ny).step_by(st) { for i in (0..m.nx).step_by(st) {
-                let cc = i + m.nx * j; let q = cc + c_all * kz;
-                let g = m.grade[q] as f64;
-                if g <= 0.0 { continue; }
-                let dalam = sh.is_some_and(|s| s.mask[q] != 0);
-                if self.blok3 == Blok3::Shell && !dalam { continue; }
-                let z = m.z0 + (kz as f64 + 0.5) * m.dz;
-                if !(z <= m.topo[cc]) { continue; }
-                let (pp, d) = pdw(m.x0 + (i as f64 + 0.5) * m.dx, m.y0 + (j as f64 + 0.5) * m.dy, z);
-                pts.push((d, pp, ramp_kadar(g / gmaks)));
-            } } }
-            pts.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-            for (_, q, c) in pts { p.circle_filled(q, 2.2, c); }
-        }
-        // wireframe GC / EXP (rusuk segitiga, tanpa duplikat), digambar transparan di atas permukaan
-        if self.l3_wf {
-            for (gc, seg) in self.rusuk_wireframe(ui.ctx()).iter() {
-                let c = if *gc { kv_.gc } else { kv_.exp }.gamma_multiply(0.55);
-                for s in seg.chunks_exact(2) { p.line_segment([pdw(s[0][0], s[0][1], s[0][2]).0, pdw(s[1][0], s[1][1], s[1][2]).0], Stroke::new(0.8, c)); }
-            }
-        }
+        };
+        p.image(tex.id(), rect, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+        // titik di belakang permukaan digambar samar
+        let lebar = (rect.width() * ppp).ceil() as usize;
+        let tampak = |q: Pos2, d: f64| { let (x, y) = (((q.x - rect.left()) * ppp) as usize, ((q.y - rect.top()) * ppp) as usize); x >= lebar || dalam.get(y * lebar + x).is_none_or(|z| d as f32 >= z - 2.0) };
         // sampel bor (warna kadar) + collar
         if self.l3_sampel {
             let sm = &self.s.sampel;
             let n = sm.len() / 4;
             let st = (n / 12_000).max(1);
             let gm = (0..n).map(|i| sm[i * 4 + 3]).filter(|g| g.is_finite()).fold(0.0f64, f64::max).max(1e-9);
-            for i in (0..n).step_by(st) { let (q, _) = pdw(sm[i * 4], sm[i * 4 + 1], sm[i * 4 + 2]); p.circle_filled(q, 1.6, ramp_kadar(sm[i * 4 + 3] / gm)); }
+            for i in (0..n).step_by(st) { let (q, d) = pdw(sm[i * 4], sm[i * 4 + 1], sm[i * 4 + 2]); p.circle_filled(q, 1.4, ramp_kadar(sm[i * 4 + 3] / gm).gamma_multiply(if tampak(q, d) { 1.0 } else { 0.4 })); }
             for lb in &self.s.lubang { let (q, _) = pdw(lb.x, lb.y, lb.z); p.rect_filled(Rect::from_center_size(q, Vec2::splat(4.0)), 0.0, kv_.sampel); }
         }
         // kotak & sumbu
         let sudut = |x: f64, y: f64, z: f64| pdw(x, y, z).0;
         let (x1, y1, z1) = (m.x0 + lx, m.y0 + ly, m.z0 + lz);
-        let st = Stroke::new(1.0, kv_.garis_p);
+        let st = Stroke::new(1.0, kv_.garis_p.gamma_multiply(0.35));
         for (a, b) in [((m.x0, m.y0), (x1, m.y0)), ((x1, m.y0), (x1, y1)), ((x1, y1), (m.x0, y1)), ((m.x0, y1), (m.x0, m.y0))] {
             p.line_segment([sudut(a.0, a.1, m.z0), sudut(b.0, b.1, m.z0)], st);
             p.line_segment([sudut(a.0, a.1, z1), sudut(b.0, b.1, z1)], st);
             p.line_segment([sudut(a.0, a.1, m.z0), sudut(a.0, a.1, z1)], st);
         }
-        p.text(rect.left_top() + Vec2::new(8.0, 6.0), Align2::LEFT_TOP, format!("3D · VE ×{:.1}", ve), FontId::proportional(12.0), kv_.teks2);
-        // kontrol
+        if !self.presentasi { p.text(rect.left_top() + Vec2::new(8.0, 6.0), Align2::LEFT_TOP, format!("3D · VE ×{:.1}", ve), FontId::proportional(12.0), kv_.teks2); }
+        if self.presentasi { return; }
+        // kontrol, di atas alas tembus pandang supaya terbaca di permukaan terang
+        let w = self.w();
+        p.rect_filled(Rect::from_min_size(rect.right_top() + Vec2::new(-566.0, 2.0), Vec2::new(562.0, 25.0)), 4.0, w.panel.gamma_multiply(0.82));
         let mut c2 = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(rect.right_top() + Vec2::new(-560.0, 4.0), Vec2::new(552.0, 22.0))));
         c2.horizontal(|ui| {
             let tl = [self.t("Topo"), self.t("Pit"), self.t("Shell"), self.t("Wireframe"), self.dwi("Bor", "Drillholes")]; ui.checkbox(&mut self.l3_topo, tl[0].as_str()); ui.checkbox(&mut self.l3_pit, tl[1].as_str()); ui.checkbox(&mut self.l3_shell, tl[2].as_str()); ui.checkbox(&mut self.l3_wf, tl[3].as_str()); ui.checkbox(&mut self.l3_sampel, tl[4].as_str());
@@ -185,4 +117,95 @@ impl App {
             ui.add(egui::DragValue::new(&mut self.vex3).speed(0.1).range(1.0..=10.0).prefix("VE ×"));
         });
     }
+
+    /// Bangun geometri 3D bila perlu (`cache3`).
+    pub fn siapkan_3d(&mut self, m: &pso_core::model::Grid) {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        for id in ["wfGC", "wfEXP", "dtmTopo", "dtmPit"] { if let Some(b) = self.s.berkas.get(id) { for f in &b.files { (id, &f.0, f.1.len()).hash(&mut h); } } }
+        (m.nx, m.ny, m.nz, self.s.s("modeTopo"), self.s.s("modePit"), self.tema as u8, self.latar as u8).hash(&mut h);
+        for v in [m.x0, m.y0, m.z0, m.dx, m.dy, m.dz].iter().chain(m.topo.iter().step_by((m.topo.len() / 64).max(1))) { v.to_bits().hash(&mut h); }
+        if let Some(p) = &m.pit { for v in p.iter().step_by((p.len() / 64).max(1)) { v.to_bits().hash(&mut h); } }
+        let kunci_tetap = h.finish();
+        let pil = self.s.shell_pilih.max(0) as usize;
+        let sh = self.s.hasil.as_ref().and_then(|x| x.k.shell.get(pil));
+        (pil, self.s.hasil.as_ref().map(|x| x.detik.to_bits()), sh.map(|s| s.st.tot.to_bits()), self.blok3 as u8).hash(&mut h);
+        let kunci = h.finish();
+        if self.cache3.as_ref().is_some_and(|c| c.kunci == kunci) { return; }
+        let o = [m.x0, m.y0, m.z0];
+        let (lx, ly) = (m.nx as f64 * m.dx, m.ny as f64 * m.dy);
+        // kisi pusat kolom → TIN (dipakai bila permukaannya bukan DTM)
+        let kisi = |f: &dyn Fn(usize) -> f64, warna: &dyn Fn(f64) -> [f32; 3]| {
+            let v: Vec<f64> = (0..m.nx * m.ny).flat_map(|c| [m.x0 + ((c % m.nx) as f64 + 0.5) * m.dx, m.y0 + ((c / m.nx) as f64 + 0.5) * m.dy, f(c)]).collect();
+            let t: Vec<u32> = (0..m.ny.saturating_sub(1)).flat_map(|j| (0..m.nx.saturating_sub(1)).flat_map(move |i| { let a = (i + m.nx * j) as u32; let n = m.nx as u32; [a, a + 1, a + n + 1, a, a + n + 1, a + n] })).collect();
+            Tin::dari(&v, &t, o, |_, _| true, warna)
+        };
+        let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+        for v in &m.topo { if v.is_finite() { lo = lo.min(*v); hi = hi.max(*v); } }
+        let ada_shell = sh.is_some();
+        let tetap = match self.cache3.take() { Some(c) if c.kunci_tetap == kunci_tetap => c.tetap, _ => {
+            let dtm = |id: &str, mode: &str| if self.s.s(mode) == "dtm" { self.s.permukaan(id) } else { vec![] };
+            let dari = |ss: &[pso_core::strdtm::Solid], warna: &dyn Fn(f64) -> [f32; 3]| { let mut r = Tin::default(); for s in ss { let q = Tin::dari(&s.v, &s.t, o, |x, y| x >= 0.0 && y >= 0.0 && x <= lx && y <= ly, warna); r.p.extend(q.p); r.w.extend(q.w); } r };
+            let wt = |z: f64| elevasi((z - lo) / (hi - lo).max(1e-9));
+            let wp = |z: f64| { let t = ((hi - z) / (hi - lo).max(1.0)).clamp(0.0, 1.0) as f32; [0.80 - 0.16 * t, 0.77 - 0.13 * t, 0.72 - 0.06 * t] };
+            let st = dtm("dtmTopo", "modeTopo");
+            let topo = if st.is_empty() { kisi(&|c| m.topo[c], &wt) } else { dari(&st, &wt) };
+            let pit = m.pit.as_ref().map(|p| {
+                let sp = dtm("dtmPit", "modePit");
+                if sp.is_empty() { return (kisi(&|c| if p[c] < m.topo[c] - 0.05 { p[c] } else { f64::NAN }, &wp), Bidang { nx: m.nx, ny: m.ny, dx: m.dx as f32, dy: m.dy as f32, v: p.iter().map(|z| (z - m.z0) as f32).collect() }); }
+                let g = GridXY { nx: m.nx * 2, ny: m.ny * 2, x0: m.x0, y0: m.y0, dx: m.dx / 2.0, dy: m.dy / 2.0 };
+                let r = raster_permukaan(&g, &sp.iter().map(|s| (&s.v[..], &s.t[..])).collect::<Vec<_>>());
+                (dari(&sp, &wp), Bidang { nx: g.nx, ny: g.ny, dx: g.dx as f32, dy: g.dy as f32, v: r.iter().map(|z| (z - m.z0) as f32).collect() })
+            });
+            let mut wf = Tin::default();
+            for (j, s) in self.s.wireframe() { let c = if j == "GC" { [0.84, 0.24, 0.30] } else { [0.22, 0.78, 0.42] }; let q = Tin::dari(&s.v, &s.t, o, |_, _| true, |_| c); wf.p.extend(q.p); wf.w.extend(q.w); }
+            let dasar = Bidang { nx: m.nx, ny: m.ny, dx: m.dx as f32, dy: m.dy as f32, v: m.pit.as_ref().unwrap_or(&m.topo).iter().map(|z| (z - m.z0) as f32).collect() };
+            Arc::new(Tetap { topo, pit, wf, dasar })
+        } };
+        let mut blok = Tin::default();
+        if self.blok3 != Blok3::Tidak {
+            let (gm, ca) = (self.kolom_ore_maks() as f64, m.nx * m.ny);
+            let co = if self.s.s("modeCutoff") == "manual" { self.s.f("cutoff").max(0.0) } else { 0.0 };
+            for (q, g) in m.grade.iter().enumerate() {
+                let (cc, kz) = (q % ca, q / ca);
+                if *g as f64 <= co || (self.blok3 == Blok3::Shell && !sh.is_some_and(|s| s.mask[q] != 0)) { continue; }
+                let z = (kz as f64 + 0.5) * m.dz;
+                if m.z0 + z > m.pit.as_ref().map_or(m.topo[cc], |p| p[cc]) { continue; }
+                blok.kubus([((cc % m.nx) as f64 + 0.5) * m.dx, ((cc / m.nx) as f64 + 0.5) * m.dy, z], [m.dx * 0.46, m.dy * 0.46, m.dz * 0.46], rgbf(ramp_kadar(*g as f64 / gm)));
+            }
+        }
+        let shell = sh.filter(|_| ada_shell).map(|s| {
+            let z = permukaan_shell(m, &s.mask);
+            let d: Vec<f32> = (0..z.len()).map(|c| { let b = m.pit.as_ref().map_or(m.topo[c], |p| p[c]); let v = (b - z[c]) as f32; if v.is_finite() { v } else { 0.0 } }).collect();
+            let zmin = z.iter().zip(&d).filter(|x| *x.1 > 0.0).map(|x| *x.0).fold(f64::INFINITY, f64::min);
+            (kisi(&|c| z[c], &|r| rgbf(ramp_shell((((hi - r) / (hi - zmin).max(1.0)).clamp(0.0, 1.0) * 23.0) as usize, 24))), Bidang { nx: m.nx, ny: m.ny, dx: m.dx as f32, dy: m.dy as f32, v: d })
+        });
+        self.cache3 = Some(Cache3 { kunci_tetap, kunci, tetap, shell, blok });
+    }
+
+    #[cfg(test)]
+    pub fn segitiga_vein(&self) -> usize { self.cache3.as_ref().map_or(0, |c| c.tetap.wf.p.len() / 3) }
+
+    /// Lukis seluruh pemandangan menurut proyeksi `mx`. `tiga_d` = vein & blok ikut (peta denah hanya permukaan).
+    pub fn pemandangan(&self, m: &pso_core::model::Grid, mx: &Proy, w: usize, h: usize, tiga_d: bool) -> Kanvas {
+        let mut k = Kanvas::baru(w, h, rgbf(self.kv().latar));
+        let Some(c) = &self.cache3 else { return k };
+        let (lx, ly) = ((m.nx as f64 * m.dx) as f32, (m.ny as f64 * m.dy) as f32);
+        let (topo, pit) = (!tiga_d || self.l3_topo, !tiga_d || self.l3_pit);
+        let shell = c.shell.as_ref().filter(|_| if tiga_d { self.l3_shell } else { self.lap == Lapisan::Shell });
+        let ambang = m.dz as f32 * 0.5;
+        let galian = |x: f32, y: f32| shell.is_some_and(|s| s.1.di(x, y) > ambang);
+        let dalam = |x: f32, y: f32| x >= 0.0 && y >= 0.0 && x <= lx && y <= ly;
+        let bp = c.tetap.pit.as_ref().filter(|_| pit).map(|p| &p.1);
+        if topo { k.lukis(mx, &c.tetap.topo, 0.0, Some(&|x, y, z| dalam(x, y) && !galian(x, y) && !bp.is_some_and(|b| b.di(x, y) < z - 0.05))); }
+        if let (Some(p), true) = (&c.tetap.pit, pit) { k.lukis(mx, &p.0, 0.0, Some(&|x, y, _| dalam(x, y) && !galian(x, y))); }
+        // tepi shell dilebihkan sedikit di belakang permukaan supaya tidak ada celah di garis crest
+        if let Some(s) = shell { k.lukis(mx, &s.0, -1.5, Some(&|x, y, _| s.1.di(x, y) > 0.05)); }
+        if tiga_d {
+            k.lukis(mx, &c.blok, 0.0, None);
+            if self.l3_wf && !c.tetap.wf.p.is_empty() { let mut v = Kanvas::baru(w, h, [0.0; 3]); v.lukis(mx, &c.tetap.wf, 0.0, Some(&|x, y, z| !(z > c.tetap.dasar.di(x, y)))); k.tumpuk(&v, 0.3); }
+        }
+        k
+    }
+    /// Rekaman video selalu dilukis halus.
+    pub fn rekam_halus(&self) -> bool { self.naskah.as_ref().is_some_and(|n| !n.langsung) }
 }

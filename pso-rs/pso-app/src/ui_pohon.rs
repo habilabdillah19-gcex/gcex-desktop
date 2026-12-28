@@ -16,6 +16,7 @@ impl App {
         let pilih = self.simpul == id;
         let tinggi = 19.0;
         let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), tinggi), egui::Sense::click());
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, pilih, label)); // pembaca layar & naskah demo
         if pilih { ui.painter().rect_filled(r, 0.0, w.pilih); } else if resp.hovered() { ui.painter().rect_filled(r, 0.0, w.panel2); }
         let x0 = r.left() + 6.0 + dalam as f32 * 14.0;
         let c = if pilih { w.pilih_teks } else { w.teks };

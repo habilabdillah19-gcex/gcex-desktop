@@ -19,7 +19,7 @@ pub struct Warna {
 pub struct Kv {
     pub latar: Color32, pub kosong: Color32, pub teks: Color32, pub teks2: Color32, pub topo: Color32, pub pit: Color32, pub garis_p: Color32,
     pub gc: Color32, pub exp: Color32, pub wilayah: Color32, pub limbah: Color32, pub tergali: Color32, pub sampel: Color32,
-    pub topo_a: [u8; 3], pub topo_b: [u8; 3], pub shell: Color32,
+    pub shell: Color32,
     pub g_ore: Color32, pub g_waste: Color32, pub g_teks: Color32, pub g_pilih: Color32, pub g_nilai: Color32,
 }
 
@@ -38,13 +38,13 @@ pub fn warna(t: Tema) -> Warna {
 
 pub fn kv(t: Tema, l: Latar) -> Kv {
     let putih = Kv { latar: rgb(0xFFFFFF), kosong: rgb(0xEBEBEB), teks: rgb(0x1E1E1E), teks2: rgb(0x555A60), topo: rgb(0x3A3A3A), pit: rgb(0x0077AA), garis_p: Color32::from_rgba_unmultiplied(200, 30, 30, 217),
-        gc: rgb(0x000000), exp: rgb(0x0050C8), wilayah: rgb(0xB000B0), limbah: rgb(0xC9C9C9), tergali: rgb(0xF2F2F2), sampel: rgb(0x8A8A8A), topo_a: [110, 110, 110], topo_b: [238, 238, 238], shell: rgb(0xD08A00),
+        gc: rgb(0x000000), exp: rgb(0x0050C8), wilayah: rgb(0xB000B0), limbah: rgb(0xC9C9C9), tergali: rgb(0xF2F2F2), sampel: rgb(0x8A8A8A), shell: rgb(0xD08A00),
         g_ore: rgb(0x2A5A96), g_waste: rgb(0xB9BCC0), g_teks: rgb(0x4C5157), g_pilih: rgb(0x141414), g_nilai: rgb(0x8A5A00) };
     let hitam = Kv { latar: rgb(0x000000), kosong: rgb(0x141414), teks: rgb(0xE6E6E6), teks2: rgb(0xA8A8A8), topo: rgb(0xFFFFFF), pit: rgb(0x00D8FF), garis_p: Color32::from_rgba_unmultiplied(255, 235, 0, 217),
-        gc: rgb(0xFFFFFF), exp: rgb(0x00FF66), wilayah: rgb(0xFF40FF), limbah: rgb(0x333333), tergali: rgb(0x0E0E0E), sampel: rgb(0x7A7A7A), topo_a: [28, 28, 28], topo_b: [165, 165, 165], shell: rgb(0xFFD000),
+        gc: rgb(0xFFFFFF), exp: rgb(0x00FF66), wilayah: rgb(0xFF40FF), limbah: rgb(0x333333), tergali: rgb(0x0E0E0E), sampel: rgb(0x7A7A7A), shell: rgb(0xFFD000),
         g_ore: rgb(0x4F8FE0), g_waste: rgb(0x4A4A4A), g_teks: rgb(0xB0B0B0), g_pilih: rgb(0xFFFFFF), g_nilai: rgb(0xFFC233) };
     let gelap = Kv { latar: rgb(0x161616), kosong: rgb(0x242424), teks: rgb(0xD6D6D6), teks2: rgb(0x9A9A9A), topo: rgb(0xE0E0E0), pit: rgb(0x33CCFF), garis_p: Color32::from_rgba_unmultiplied(255, 230, 0, 204),
-        gc: rgb(0xFFFFFF), exp: rgb(0x33FF66), wilayah: rgb(0xFF44FF), limbah: rgb(0x3A3A3A), tergali: rgb(0x1E1E1E), sampel: rgb(0x8C8C8C), topo_a: [40, 40, 40], topo_b: [175, 175, 175], shell: rgb(0xFFD000),
+        gc: rgb(0xFFFFFF), exp: rgb(0x33FF66), wilayah: rgb(0xFF44FF), limbah: rgb(0x3A3A3A), tergali: rgb(0x1E1E1E), sampel: rgb(0x8C8C8C), shell: rgb(0xFFD000),
         g_ore: rgb(0x6E9FD9), g_waste: rgb(0x555555), g_teks: rgb(0xA4A8AD), g_pilih: rgb(0xF0F0F0), g_nilai: rgb(0xE0AA30) };
     match (l, t) { (Latar::Hitam, _) => hitam, (Latar::Putih, _) => putih, (Latar::Tema, Tema::Terang) => putih, (Latar::Tema, Tema::Gelap) => gelap }
 }
@@ -62,7 +62,6 @@ pub fn ramp_kadar(t: f64) -> Color32 {
     }
     Color32::from_rgb(246, 232, 140)
 }
-pub fn ramp_topo(k: &Kv, t: f64) -> Color32 { let f = |x: usize| (k.topo_a[x] as f64 + (k.topo_b[x] as f64 - k.topo_a[x] as f64) * t).round() as u8; Color32::from_rgb(f(0), f(1), f(2)) }
 /// `rampShell`: kuning survei → jingga.
 pub fn ramp_shell(t: usize, n: usize) -> Color32 {
     let (a, b) = ([242.0, 194.0, 48.0], [232.0, 112.0, 40.0]);

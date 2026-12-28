@@ -1,6 +1,6 @@
 [package]
 name = "pso-app"
-version = "0.1.7"
+version = "0.1.8"
 edition = "2024"
 
 [[bin]]
@@ -15,6 +15,7 @@ epaint_default_fonts = { version = "0.38", features = ["monochrome_emoji_fonts"]
 rfd = "0.18.0"
 serde_json = { version = "1.0.157", features = ["float_roundtrip", "preserve_order"] }
 regex = "1"
+serde = { version = "1", features = ["derive"] }
 flate2 = "1.1.11"
 glam = "0.34.3"
 image = { version = "0.25", default-features = false, features = ["png"] }
