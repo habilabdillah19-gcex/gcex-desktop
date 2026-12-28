@@ -6721,5 +6721,7 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
   data latihan fiktif. **Esc** menghentikannya; proyek Anda kembali seperti semula.
 - **Tampilan 3D dan peta denah** kini berbayang (hillshade) dari DTM asli, sehingga bench, jalan dan relief terbaca. Vein di bawah permukaan
   tampil tembus pandang. Topografi, pit, bor dan vein langsung tampil saat dimuat, sebelum optimasi dijalankan.
+- **Bor di 3D**: semua interval assay tampil sebagai jejak lubang berwarna kadar (dulu paling banyak ±12.000 titik), collar GC putih dan collar
+  eksplorasi merah muda. Interval yang sudah tergali di pit eksisting tidak digambar.
 - Diperbaiki: di 3D, bidang yang jauh dulu menimpa yang dekat. Di penampang, ore yang sudah tergali di pit eksisting tidak lagi diwarnai.
 - Tidak ada yang perlu diatur: `.owproj` lama terbuka seperti biasa dan hasil optimasi tidak berubah.

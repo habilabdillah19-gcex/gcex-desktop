@@ -432,3 +432,23 @@ fn demo_langsung_memuat_data_dan_mengembalikan_proyek() {
     assert!(a.naskah.is_none() && a.lama.is_none());
     assert_eq!((a.s.nama_proyek().as_str(), a.s.f("harga"), a.s.berkas.len()), ("Milik pengguna", 1234.0, 0));
 }
+
+/// Bor di 3D: semua interval assay digambar (≤ 0.1.7 hanya ±12.000), collar GC dan eksplorasi dibedakan, yang sudah tergali tidak digambar.
+#[test]
+fn bor_gc_dan_exp_tampil_semua() {
+    let mut a = App::baru();
+    let baris = |x: f64| (0..200).map(|h| format!("H{x}_{h},{},{},100,100\n", x + (h % 20) as f64, 1000 + h)).collect::<String>();
+    for (set, x) in [("GC", 500.0), ("EXP", 540.0)] {
+        a.s.set_berkas(&format!("collar{set}"), vec![("c.csv".into(), format!("HOLE_ID,EAST,NORTH,RL,EOH\n{}", baris(x)).into_bytes())]).unwrap();
+        let t: String = (0..200).flat_map(|h| (0..100).map(move |i| format!("H{x}_{h},{i},{},1.0\n", i + 1))).collect();
+        a.s.set_berkas(&format!("assay{set}"), vec![("a.csv".into(), format!("HOLE_ID,FROM,TO,Au\n{t}").into_bytes())]).unwrap();
+    }
+    a.s.nilai.insert("sumber".into(), "proyek".into());
+    let mut m = a.model_tampil().unwrap();
+    a.siapkan_3d(&m);
+    assert_eq!(a.titik_bor(), (40_000, 200, 200));
+    m.topo = vec![50.0; m.nx * m.ny];   // permukaan sekarang RL 50: separuh atas lubang sudah tergali
+    a.siapkan_3d(&m);
+    let (n, gc, exp) = a.titik_bor();
+    assert!((20_000..24_000).contains(&n) && gc == 0 && exp == 0, "{n} {gc} {exp}");
+}

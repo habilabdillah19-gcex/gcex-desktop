@@ -19,6 +19,8 @@ type Dwi2 = [String; 2];
 #[derive(Clone, Deserialize)]
 pub struct Wilayah { pub nama: Dwi2, pub p: Vec<[f64; 2]>, /** pusat pandangan (E, N, RL) */ pub pusat: [f64; 3], /** yaw awal & akhir */ pub yaw: [f64; 2], pub jarak: f64 }
 #[derive(Clone, Deserialize)]
+pub struct Bor2 { pub set: String, pub collar: String, pub survey: String, pub assay: String }
+#[derive(Clone, Deserialize)]
 pub struct Skenario {
     pub judul: Dwi2, pub sub: Dwi2,
     /// kalimat kartu pertama tentang asal data, dan penutup
@@ -27,11 +29,13 @@ pub struct Skenario {
     pub set: String,
     pub topo: Vec<String>, pub pit: Vec<String>, pub collar: String, pub survey: String, pub assay: String, pub wf: Vec<String>,
     #[serde(default)] pub koridor: Vec<String>,
+    /// set bor kedua (mis. eksplorasi di samping GC)
+    #[serde(default)] pub bor2: Option<Bor2>,
     /// lubang bor ditampilkan (false: dipakai estimasi saja)
     pub bor_tampil: bool,
     /// langkah pengisian per bab: ["grup", nama] · ["isi" | "teks" | "pilih", label, nilai]
     pub bor: Vec<Vec<String>>, pub grid: Vec<Vec<String>>, pub ekonomi: Vec<Vec<String>>, pub aturan: Vec<Vec<String>>,
-    pub kalimat_grid: Dwi2, pub kalimat_ekonomi: Dwi2, pub kalimat_vein: Dwi2,
+    pub kalimat_grid: Dwi2, pub kalimat_ekonomi: Dwi2, pub kalimat_bor: Dwi2, pub kalimat_vein: Dwi2,
     /// pusat pandangan seluruh pit dan jarak kamera
     pub pusat: [f64; 3], pub jarak: f64,
     /// diurutkan dari yang ditampilkan pertama; yang terakhir dipakai untuk penampang & ekspor
@@ -149,7 +153,9 @@ impl App {
     /// Berkas skenario yang "dipilih" setiap kali tombol impor diklik, berurutan.
     fn antre_berkas(&mut self, sk: &Skenario, b: &BTreeMap<String, Vec<u8>>) {
         let satu = |n: &String| vec![n.clone()];
-        let mut l = vec![sk.topo.clone(), sk.pit.clone(), satu(&sk.collar), satu(&sk.survey), satu(&sk.assay), sk.wf.clone()];
+        let mut l = vec![sk.topo.clone(), sk.pit.clone(), satu(&sk.collar), satu(&sk.survey), satu(&sk.assay)];
+        if let Some(q) = &sk.bor2 { l.extend([&q.collar, &q.survey, &q.assay].map(satu)); }
+        l.push(sk.wf.clone());
         if !sk.koridor.is_empty() { l.push(sk.koridor.clone()); }
         self.berkas_demo = l.iter().map(|l| l.iter().map(|n| (n.clone(), b.get(n).unwrap_or_else(|| panic!("berkas skenario tidak ada: {n}")).clone())).collect()).collect();
     }
@@ -183,14 +189,18 @@ fn naskah(sk: &Skenario, b: BTreeMap<String, Vec<u8>>) -> Vec<Op> {
     v.extend([Op::Periksa("topografi tampil sebelum model dibangun", |a| a.prat.1.is_some()), kam(pusat, -0.45, 0.8, jarak * 0.95, 50.0), Op::TungguKamera, kam(pusat, -0.85, 0.6, jarak * 0.85, 9000.0), Op::Diam(700.0)]);
     v.extend(menu("Data", &["Pit eksisting (.str + .dtm)…"]));
     v.push(Op::TungguKamera);
-    let kv = sk.kalimat_vein.clone();
-    v.push(kh(("1 · DATA", "1 · DATA"), ("Then the drillholes and the veins", "Lalu data bor dan vein"), move |a| dw(a, &kv)));
+    let kb = sk.kalimat_bor.clone();
+    v.push(kh(("1 · DATA", "1 · DATA"), ("Then the drillholes", "Lalu data bor"), move |a| dw(a, &kb)));
     v.extend(menu("Data", &[&format!("Bor {set}"), "Collar (CSV)…"]));
     v.extend([klik("Ya"), Op::Diam(300.0), Op::Rakit(Box::new(move |a| if a.s.berkas.contains_key(&c) { vec![] } else { vec![Op::Periksa("collar termuat", |_| false)] }))]);
     v.extend([bawah(&format!("Bor {set}: survey (CSV)")), Op::Diam(150.0), bawah(&format!("Bor {set}: assay (CSV)")), Op::Diam(150.0)]);
     v.extend(langkah(&sk.bor));
-    v.push(Op::Periksa("sampel bor terbaca", |a| { let k = a.model_ada(); k && !a.s.sampel.is_empty() }));
-    v.extend([kam(pusat, 0.15, 0.5, jarak * 0.8, 7000.0), bawah(&format!("Wireframe {set} (pasangan .str + .dtm, boleh banyak)")), Op::TungguKamera, Op::Diam(900.0)]);
+    v.push(Op::Periksa("sampel bor terbaca", |a| a.model_ada() && !a.s.sampel.is_empty()));
+    if let Some(b) = &sk.bor2 { for j in ["collar", "survey", "assay"] { v.extend([bawah(&format!("Bor {}: {j} (CSV)", b.set)), Op::Diam(250.0)]); } }
+    v.extend([kam(pusat, 0.15, 0.5, jarak * 0.8, 8000.0), Op::TungguKamera]);
+    let kv = sk.kalimat_vein.clone();
+    v.push(kh(("1 · DATA", "1 · DATA"), ("And the veins", "Dan vein-nya"), move |a| dw(a, &kv)));
+    v.extend([bawah(&format!("Wireframe {set} (pasangan .str + .dtm, boleh banyak)")), Op::Diam(500.0), kam(pusat, -0.35, 0.6, jarak * 0.8, 6000.0), Op::Diam(900.0)]);
     if !sk.koridor.is_empty() { v.extend(menu("Data", &["Koridor vein (polyline STR)…"])); v.push(Op::Diam(300.0)); }
     v.push(Op::Rakit(Box::new(move |a| if a.s.berkas.contains_key(&w) && a.berkas_demo.is_empty() { vec![] } else { vec![Op::Periksa("semua berkas termuat", |_| false)] })));
     // ------------------------------------------------------------ parameter

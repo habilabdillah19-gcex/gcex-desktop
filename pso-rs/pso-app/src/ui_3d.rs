@@ -10,10 +10,14 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 /// Geometri 3D siap lukis; dibangun ulang hanya bila data, shell atau pilihan bloknya berubah.
-pub struct Cache3 { kunci_tetap: u64, kunci: u64, tetap: Arc<Tetap>, shell: Option<(Tin, Bidang)>, blok: Tin }
+pub struct Cache3 { kunci_tetap: u64, kunci: u64, tetap: Arc<Tetap>, shell: Option<(Tin, Bidang)>, blok: Tin,
+    /// (sampel berwarna kadar, collar), relatif origin model
+    bor: [Vec<([f32; 3], [f32; 3])>; 2] }
 /// Bagian yang hanya bergantung pada berkas masukan & model (membaca DTM besar butuh waktu).
 struct Tetap { topo: Tin, pit: Option<(Tin, Bidang)>, wf: Tin, /** permukaan sekarang: pit bila ada, selain itu topografi */ dasar: Bidang }
 
+/// collar eksplorasi (merah muda, tidak tenggelam di topografi hijau); collar GC putih
+const COLLAR_EXP: [f32; 3] = [1.0, 0.25, 0.85];
 pub struct Kamera { pub kanan: [f64; 3], pub atas: [f64; 3], pub maju: [f64; 3], pub pusat: [f64; 3], pub skala: f64, pub c: Pos2 }
 impl Kamera {
     /// Titik dunia (sudah dinormalisasi) → (x layar, y layar, kedalaman).
@@ -58,13 +62,13 @@ impl App {
         self.siapkan_3d(&m);
         let ppp = ui.ctx().pixels_per_point();
         // pemandangan dilukis ulang bila berubah; selama bergerak 1×, begitu diam 2× (halus). Rekaman selalu 2×.
-        let kunci = |ss: usize| { let mut h = std::collections::hash_map::DefaultHasher::new(); (self.cache3.as_ref().map(|c| c.kunci), ss, self.l3_topo, self.l3_pit, self.l3_shell, self.l3_wf, self.latar as u8, self.tema as u8).hash(&mut h);
+        let kunci = |ss: usize| { let mut h = std::collections::hash_map::DefaultHasher::new(); (self.cache3.as_ref().map(|c| c.kunci), ss, self.l3_topo, self.l3_pit, self.l3_shell, self.l3_wf, self.l3_sampel, self.latar as u8, self.tema as u8).hash(&mut h);
             for v in [kk.yaw, kk.pitch, kk.jarak, pusat[0], pusat[1], pusat[2], ve, rect.left() as f64, rect.top() as f64, rect.width() as f64, rect.height() as f64, ppp as f64] { v.to_bits().hash(&mut h); } h.finish() };
         let id = egui::Id::unique("tin3d");
-        let lalu = ui.ctx().data_mut(|d| d.get_temp::<(u64, egui::TextureHandle, Arc<Vec<f32>>)>(id));
+        let lalu = ui.ctx().data_mut(|d| d.get_temp::<(u64, egui::TextureHandle)>(id));
         let halus = kunci(2);
-        let (tex, dalam) = match lalu {
-            Some((k, t, z)) if k == halus => (t, z),
+        let tex = match lalu {
+            Some((k, t)) if k == halus => t,
             l => {
                 let ss = if self.rekam_halus() || l.as_ref().is_some_and(|l| l.0 == kunci(1)) { 2 } else { ui.ctx().request_repaint(); 1 };
                 let f = (ppp * ss as f32) as f64;
@@ -75,26 +79,12 @@ impl App {
                 };
                 let c = rect.center() - rect.min;
                 let mx = [baris(kam.kanan, kam.skala * f, c.x as f64 * f - 0.5), baris(kam.atas, -kam.skala * f, c.y as f64 * f - 0.5), baris(kam.maju, 1.0, 0.0)];
-                let kv = self.pemandangan(&m, &mx, w, h, true);
-                let z: Vec<f32> = (0..h / ss).flat_map(|y| { let kv = &kv; (0..w / ss).map(move |x| kv.z[y * ss * w + x * ss]) }).collect();
-                let (t, z) = (ui.ctx().load_texture("tin3d", kv.gambar(ss), egui::TextureOptions::LINEAR), Arc::new(z));
-                ui.ctx().data_mut(|d| d.insert_temp(id, (kunci(ss), t.clone(), z.clone())));
-                (t, z)
+                let t = ui.ctx().load_texture("tin3d", self.pemandangan(&m, &mx, w, h, true).gambar(ss), egui::TextureOptions::LINEAR);
+                ui.ctx().data_mut(|d| d.insert_temp(id, (kunci(ss), t.clone())));
+                t
             }
         };
         p.image(tex.id(), rect, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
-        // titik di belakang permukaan digambar samar
-        let lebar = (rect.width() * ppp).ceil() as usize;
-        let tampak = |q: Pos2, d: f64| { let (x, y) = (((q.x - rect.left()) * ppp) as usize, ((q.y - rect.top()) * ppp) as usize); x >= lebar || dalam.get(y * lebar + x).is_none_or(|z| d as f32 >= z - 2.0) };
-        // sampel bor (warna kadar) + collar
-        if self.l3_sampel {
-            let sm = &self.s.sampel;
-            let n = sm.len() / 4;
-            let st = (n / 12_000).max(1);
-            let gm = (0..n).map(|i| sm[i * 4 + 3]).filter(|g| g.is_finite()).fold(0.0f64, f64::max).max(1e-9);
-            for i in (0..n).step_by(st) { let (q, d) = pdw(sm[i * 4], sm[i * 4 + 1], sm[i * 4 + 2]); p.circle_filled(q, 1.4, ramp_kadar(sm[i * 4 + 3] / gm).gamma_multiply(if tampak(q, d) { 1.0 } else { 0.4 })); }
-            for lb in &self.s.lubang { let (q, _) = pdw(lb.x, lb.y, lb.z); p.rect_filled(Rect::from_center_size(q, Vec2::splat(4.0)), 0.0, kv_.sampel); }
-        }
         // kotak & sumbu
         let sudut = |x: f64, y: f64, z: f64| pdw(x, y, z).0;
         let (x1, y1, z1) = (m.x0 + lx, m.y0 + ly, m.z0 + lz);
@@ -128,7 +118,8 @@ impl App {
         let kunci_tetap = h.finish();
         let pil = self.s.shell_pilih.max(0) as usize;
         let sh = self.s.hasil.as_ref().and_then(|x| x.k.shell.get(pil));
-        (pil, self.s.hasil.as_ref().map(|x| x.detik.to_bits()), sh.map(|s| s.st.tot.to_bits()), self.blok3 as u8).hash(&mut h);
+        (pil, self.s.hasil.as_ref().map(|x| x.detik.to_bits()), sh.map(|s| s.st.tot.to_bits()), self.blok3 as u8, self.s.sampel.len(), self.s.lubang.len()).hash(&mut h);
+        for v in self.s.sampel.iter().step_by((self.s.sampel.len() / 256).max(1)) { v.to_bits().hash(&mut h); }
         let kunci = h.finish();
         if self.cache3.as_ref().is_some_and(|c| c.kunci == kunci) { return; }
         let o = [m.x0, m.y0, m.z0];
@@ -179,11 +170,27 @@ impl App {
             let zmin = z.iter().zip(&d).filter(|x| *x.1 > 0.0).map(|x| *x.0).fold(f64::INFINITY, f64::min);
             (kisi(&|c| z[c], &|r| rgbf(ramp_shell((((hi - r) / (hi - zmin).max(1.0)).clamp(0.0, 1.0) * 23.0) as usize, 24))), Bidang { nx: m.nx, ny: m.ny, dx: m.dx as f32, dy: m.dy as f32, v: d })
         });
-        self.cache3 = Some(Cache3 { kunci_tetap, kunci, tetap, shell, blok });
+        // bor: semua interval assay yang belum tergali (sama dengan vein: di atas pit eksisting tidak digambar); warna menurut kadar sampai persentil 98 (satu bonanza tidak membuat yang lain tampak sama)
+        let mut g: Vec<f64> = self.s.sampel.chunks_exact(4).map(|s| s[3]).filter(|g| g.is_finite()).collect();
+        g.sort_by(f64::total_cmp);
+        let gm = g.get(g.len() * 98 / 100).copied().unwrap_or(1.0).max(1e-9);
+        let di = |x: f64, y: f64, z: f64| { let p = [x - o[0], y - o[1], z - o[2]]; let q = p.map(|v| v as f32); (p[0] >= 0.0 && p[1] >= 0.0 && p[0] <= lx && p[1] <= ly && !(q[2] > tetap.dasar.di(q[0], q[1]) + 5.0)).then_some(q) };
+        let bor = [
+            self.s.sampel.chunks_exact(4).filter_map(|s| Some((di(s[0], s[1], s[2])?, rgbf(ramp_kadar(if s[3].is_finite() { s[3] / gm } else { 0.0 }))))).collect(),
+            self.s.lubang.iter().filter_map(|l| Some((di(l.x, l.y, l.z)?, if l.exp { COLLAR_EXP } else { [0.97, 0.97, 0.94] }))).collect(),
+        ];
+        self.cache3 = Some(Cache3 { kunci_tetap, kunci, tetap, shell, blok, bor });
     }
 
     #[cfg(test)]
     pub fn segitiga_vein(&self) -> usize { self.cache3.as_ref().map_or(0, |c| c.tetap.wf.p.len() / 3) }
+
+    /// Collar yang digambar (di dalam model, belum tergali): (posisi relatif origin model, eksplorasi?)
+    pub fn collar_tampil(&self) -> impl Iterator<Item = ([f32; 3], bool)> + '_ { self.cache3.iter().flat_map(|c| c.bor[1].iter().map(|t| (t.0, t.1 == COLLAR_EXP))) }
+    pub fn kunci_3d(&self) -> u64 { self.cache3.as_ref().map_or(0, |c| c.kunci) }
+    /// (interval assay, collar GC, collar eksplorasi) yang digambar
+    #[cfg(test)]
+    pub fn titik_bor(&self) -> (usize, usize, usize) { self.cache3.as_ref().map_or((0, 0, 0), |c| { let e = self.collar_tampil().filter(|t| t.1).count(); (c.bor[0].len(), c.bor[1].len() - e, e) }) }
 
     /// Lukis seluruh pemandangan menurut proyeksi `mx`. `tiga_d` = vein & blok ikut (peta denah hanya permukaan).
     pub fn pemandangan(&self, m: &pso_core::model::Grid, mx: &Proy, w: usize, h: usize, tiga_d: bool) -> Kanvas {
@@ -203,6 +210,7 @@ impl App {
         if tiga_d {
             k.lukis(mx, &c.blok, 0.0, None);
             if self.l3_wf && !c.tetap.wf.p.is_empty() { let mut v = Kanvas::baru(w, h, [0.0; 3]); v.lukis(mx, &c.tetap.wf, 0.0, Some(&|x, y, z| !(z > c.tetap.dasar.di(x, y)))); k.tumpuk(&v, 0.3); }
+            if self.l3_sampel && !c.bor[0].is_empty() { let mut v = Kanvas::baru(w, h, [0.0; 3]); let r = w as f32 / 1300.0; v.titik(mx, &c.bor[0], r * 1.1); let (gc, exp): (Vec<_>, Vec<_>) = c.bor[1].iter().partition(|t| t.1 != COLLAR_EXP); v.titik(mx, &gc, r * 1.8); v.titik(mx, &exp, r * 3.0); k.tumpuk(&v, 0.55); }
         }
         k
     }
