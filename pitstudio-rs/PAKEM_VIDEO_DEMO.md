@@ -51,3 +51,6 @@ alat/rekam_pamer.sh /tmp/final semua en 30
   aplikasi diganti, langkah itu gagal dengan `"…" tidak ditemukan`: samakan teksnya di naskah.
 - Fitur baru yang layak dipamerkan: tambah kartu + langkah + satu `Op::Periksa` yang membuktikan hasilnya.
 - Sesudah mengubah, uji juga layar laptop: `PITSTUDIO_UKURAN=1366x768 PITSTUDIO_ZOOM=1 alat/rekam_pamer.sh /tmp/kecil semua id 10`.
+
+**Topografi video 1 (permintaan pemilik 28 Des 2026):** hillshade TIN ditonjolkan (kekuatan 100 %, tinggi matahari 40°) dengan kontur 5 m tipis, supaya
+bentuk lereng terbaca. Diatur di `siapkan_naskah_pamer`; video 2 dan 3 memakai warna bawaan.

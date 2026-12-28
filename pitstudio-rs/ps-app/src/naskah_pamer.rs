@@ -168,6 +168,10 @@ impl App {
         (self.legenda, self.vtab, self.lapis_label) = (false, 0, false);
         self.kam = Kamera { yaw: -2.2, pitch: 0.5, jarak: 1500.0, target: Vec3::ZERO };
         self.bt.a.kal.start = "2027-01-04".into();
+        if v == "pamer1" {
+            // hillshade TIN topografi ditonjolkan, kontur 5 m tipis; warna pengguna kembali saat demo ditutup (`Simpanan.wr`)
+            self.wr.topo = ps_core::topowarna::TopoWarna { k: 1.0, alt: 40.0, kc: 0x7f8763, ..Default::default() };
+        }
         if buat {
             self.buat_pit();
         }
@@ -196,7 +200,7 @@ fn video1() -> Vec<Op> {
         kw(TENGAH, -2.2, 0.55, 1250.0, 50.0),
         Op::Diam(100.0),
         Op::Judul(d("Final Pit Design & Pit Edit", "Desain Pit Final & Edit Pit").into(), d("From block model to a pit that trucks can reach", "Dari block model sampai pit yang bisa dilalui truk").into(), 6000.0),
-        k(b, d("Start from the ground", "Mulai dari permukaan tanah"), d("Topography and block model are loaded. All data in this demo is fictitious.", "Topografi dan block model sudah dimuat. Semua data di demo ini fiktif.")),
+        k(b, d("Start from the ground", "Mulai dari permukaan tanah"), d("The topography TIN is hillshaded, so every slope reads at a glance. All data in this demo is fictitious.", "TIN topografi diberi hillshade, jadi setiap lereng langsung terbaca. Semua data di demo ini fiktif.")),
         kw(TENGAH, -1.5, 0.75, 1150.0, 9000.0),
         Op::TungguKamera,
         // ------------------------------------------------------------ ore
