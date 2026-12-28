@@ -6,6 +6,7 @@
 
 mod alat;
 mod cadangan_ui;
+mod bm_muat;
 mod i18n;
 mod impor;
 mod klik_ui;
@@ -389,6 +390,7 @@ struct App {
     /// Lapisan impor (tahap 4) dan pembacaan yang sedang berjalan.
     lapisan: Vec<impor::Lapisan>,
     muat: Option<impor::Muat>,
+    bm_pilih: Option<bm_muat::Pilihan>,
     /// antrean impor (kait uji `PITSTUDIO_IMPOR="topo:a.str;desain:b.str;bm:c.mdl"`)
     antre: Vec<(impor::Jenis, std::path::PathBuf)>,
     buat_tunda: bool,
@@ -523,6 +525,7 @@ impl App {
             gen_jadwal: 0,
             lapisan: Vec::new(),
             muat: None,
+            bm_pilih: std::env::var_os("PITSTUDIO_BM_JENDELA").and_then(|p| bm_muat::siapkan(p.into()).ok().flatten()),
             buat_tunda: false,
             antre: std::env::var("PITSTUDIO_IMPOR")
                 .unwrap_or_default()
@@ -1063,6 +1066,9 @@ impl App {
         let Some(path) = d.add_filter(t("Semua berkas"), &["*"]).pick_file() else {
             return;
         };
+        if jenis == impor::Jenis::Bm && self.tahan_bm_besar(&path) {
+            return;
+        }
         let m = impor::mulai(jenis, path);
         self.pesan = tr!("Membaca {} …", m.nama);
         self.muat = Some(m);
@@ -1071,6 +1077,7 @@ impl App {
     /// Periksa pembacaan latar; pasang lapisan bila selesai.
     fn cek_muat(&mut self, ctx: &egui::Context) {
         self.cek_orto(ctx);
+        self.jendela_bm(ctx);
         if self.muat.is_none()
             && self.antre.is_empty()
             && self.ct.tunda.is_none()
@@ -1106,6 +1113,9 @@ impl App {
                     Some(b) => tr!("Diimpor: {} · {} blok · {} ms", l.nama, angka(b.n as f64, 0), l.ms),
                     None => tr!("Diimpor: {} · {} string · {} titik · {} ms", l.nama, l.garis.len(), angka(l.n_titik() as f64, 0), l.ms),
                 };
+                if let Some(j) = &l.jendela {
+                    self.pesan += &format!(" · {}: {j}", t("Hanya sebagian dimuat"));
+                }
                 if l.bad > 0 {
                     self.pesan += &tr!(" · {} titik tidak wajar dilewati", l.bad);
                 }
@@ -2103,6 +2113,11 @@ impl App {
             baris(ui, t("Jenis"), jenis.into());
             baris(ui, t("Ukuran berkas"), format!("{} KB", angka(l.ukuran as f64 / 1024.0, 0)));
             baris(ui, t("Waktu baca"), format!("{} ms", l.ms));
+            if let Some(j) = &l.jendela {
+                ui.label(RichText::new(t("Hanya sebagian dimuat")).color(egui::Color32::from_rgb(0xf0, 0x8c, 0x00)));
+                ui.add(egui::Label::new(RichText::new(j).color(egui::Color32::from_rgb(0xf0, 0x8c, 0x00))).wrap());
+                ui.end_row();
+            }
             if let Some(m) = &l.bm {
                 let k = &m.kepala;
                 baris(ui, t("Nama model"), k.nama.clone());

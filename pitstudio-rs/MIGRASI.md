@@ -474,6 +474,14 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
 - **HTML 0.1.47 diperiksa (27 Des 2026):** `app-ps/index.html` hanya berubah cap versinya; isinya token backend Python di `electron/`.
   Aplikasi native tidak memakai backend itu, jadi tidak ada yang perlu diport.
 
+### 0.9.4 (28 Des 2026) — block model besar
+
+- **Impor per jendela**: .mdl yang perkiraan memorinya > 1 GB menampilkan jendela "Muat block model besar" (`ps-app/src/bm_muat.rs`): perkiraan blok &
+  GB, memori bebas komputer, batas XY dan rentang RL, tombol "Pakai batas desain / topografi". Model yang dimuat sebagian ditandai di Properti dan
+  bilah status (laporan hanya menghitung blok di dalam jendela). Perkiraan jendela = terhadap ruang model di header, blok dianggap merata (bisa terlalu rendah).
+- **Memori** (`ps-core/src/mdl.rs`): larik dipesan sekali di awal (`perkiraan`), atribut kalkulasi tidak lagi lewat larik `Nilai` antara, dan gagal alokasi saat
+  membaca menjadi pesan galat (bukan aplikasi tertutup). Uji: `ps-core/tests/mdl_memori.rs`. Ambang uji: `PITSTUDIO_BM_AMBANG_MB`, `PITSTUDIO_BM_JENDELA`.
+
 ### 0.9.3 (28 Des 2026)
 
 - Demo langsung / video 1 (`pamer1`): hillshade TIN topografi ditonjolkan (kekuatan 100 %, matahari 40°), kontur 5 m tipis. Tidak ada perubahan mesin.

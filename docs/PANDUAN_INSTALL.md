@@ -6714,3 +6714,9 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 
 - Unduh `Pit-Studio-Native-Portabel-0.9.3.zip` dari Release. **Bantuan → Demo langsung → Pit final & Edit pit** kini menampilkan topografi dengan
   hillshade yang jelas. Pengaturan yang sama untuk project Anda: **Tampilan → Warna topografi**. Hitungan tidak berubah.
+
+## 402. Pit Studio NATIVE 0.9.4 — block model besar (28 Des 2026)
+
+- **Impor .mdl besar** (perkiraan > 1 GB memori) membuka jendela pilihan: centang **Batasi area XY** / **Batasi rentang RL**, atau tekan
+  **Pakai batas desain / topografi** (impor topografi / desain lebih dulu), lalu **Muat**. Properti menandai **Hanya sebagian dimuat**: laporan dan
+  cadangan hanya menghitung blok di dalam jendela itu.

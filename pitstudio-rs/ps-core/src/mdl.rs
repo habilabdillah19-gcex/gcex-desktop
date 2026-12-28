@@ -363,6 +363,24 @@ pub fn baca_kepala(f: &mut (impl Read + std::io::Seek), nama_berkas: &str) -> Re
     }
 }
 
+/// Perkiraan dari header + ukuran berkas: (jumlah blok paling banyak, byte memori hasil baca tanpa saringan).
+pub fn perkiraan(k: &KepalaMdl, ukuran: u64) -> (usize, u64) {
+    let rekam = panjang_rekam(k);
+    let n = (ukuran as usize).saturating_sub(k.data) / rekam;
+    // x,y,z f64 + lv + sx,sy,sz f32, lalu per atribut: angka 4 byte, kategori 4 (kode baca) + 2, kalkulasi 4
+    let per: usize = 37 + k.atribut.iter().map(|a| if !a.kalkulasi && a.tipe == 3 { 6 } else { 4 }).sum::<usize>();
+    (n, n as u64 * per as u64)
+}
+
+/// panjang record blok terpendek (teks kategori pertama kali muncul menambah sedikit)
+fn panjang_rekam(k: &KepalaMdl) -> usize {
+    8 + k.atribut.iter().filter(|a| !a.kalkulasi).map(|a| if a.tipe == 3 || a.tipe == 1 { 4 } else { 8 }).sum::<usize>()
+}
+
+fn cukup<T>(v: &mut Vec<T>, tambah: usize) -> Result<(), String> {
+    v.try_reserve(tambah).map_err(|_| "Memori komputer tidak cukup untuk block model ini. Muat per jendela (batasi area XY / rentang RL).".to_string())
+}
+
 // ---------------------------------------------------------------- ekspresi IIF (SA.mdlExpr)
 #[derive(Debug, Clone, PartialEq)]
 pub enum Nilai {
@@ -771,9 +789,24 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), nama_berkas: &str, opsi: &O
     let mut kamus: std::collections::HashMap<i32, String> = Default::default();
     let (mut n_baca, mut level_maks, mut selesai) = (0usize, 0u8, false);
     let (mut off, mut ch) = (k.data, AKHIR_PIAS);
+    let rekam = panjang_rekam(&k);
+    let penuh = opsi.kotak.is_none() && opsi.z_min.is_none() && opsi.z_maks.is_none();
     while off < n_berkas && !selesai {
         let end = n_berkas.min(off + ch);
         f.seek(std::io::SeekFrom::Start(off as u64)).map_err(|e| e.to_string())?;
+        // tanpa saringan: sekali pesan untuk seluruh berkas (tanpa gandakan-salin); tersaring: per pias
+        let tambah = if penuh { (n_berkas - off) / rekam } else { (end - off) / rekam };
+        cukup(&mut x, tambah)?;
+        cukup(&mut y, tambah)?;
+        cukup(&mut z, tambah)?;
+        cukup(&mut lv, tambah)?;
+        for (kk, a) in st.iter().enumerate() {
+            if a.tipe == 3 {
+                cukup(&mut kode[kk], tambah)?;
+            } else {
+                cukup(&mut val[kk], tambah)?;
+            }
+        }
         let mut buf = vec![0u8; end - off];
         f.read_exact(&mut buf).map_err(|e| e.to_string())?;
         let u = &buf[..];
@@ -921,25 +954,25 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), nama_berkas: &str, opsi: &O
         match Ekspresi::parse(&a.ekspresi, &k.atribut) {
             Err(e) => m.catatan.push(format!("{}: {e}", a.nama)),
             Ok(ex) => {
-                let vals: Vec<Nilai> = (0..n)
-                    .map(|j| {
-                        ex.hitung(&|v: &str| {
-                            if let Some(c) = m.num.get(v) {
-                                Nilai::Angka(c[j] as f64)
-                            } else if let Some(kt) = m.kat.get(v) {
-                                let c = kt.kode[j];
-                                if c == 65535 { Nilai::Kosong } else { Nilai::Teks(kt.kamus[c as usize].clone()) }
-                            } else {
-                                // JS: r[vn] = null
-                                Nilai::Null
-                            }
-                        })
+                // dihitung per blok langsung ke larik hasil (tanpa larik `Nilai` antara: ±32 byte per blok)
+                let hitung = |j: usize| {
+                    ex.hitung(&|v: &str| {
+                        if let Some(c) = m.num.get(v) {
+                            Nilai::Angka(c[j] as f64)
+                        } else if let Some(kt) = m.kat.get(v) {
+                            let c = kt.kode[j];
+                            if c == 65535 { Nilai::Kosong } else { Nilai::Teks(kt.kamus[c as usize].clone()) }
+                        } else {
+                            // JS: r[vn] = null
+                            Nilai::Null
+                        }
                     })
-                    .collect();
-                if vals.iter().all(|v| matches!(v, Nilai::Angka(_))) {
-                    m.num.insert(a.nama.clone(), vals.iter().map(|v| v.angka() as f32).collect());
+                };
+                if (0..n).all(|j| matches!(hitung(j), Nilai::Angka(_))) {
+                    let v: Vec<f32> = (0..n).map(|j| hitung(j).angka() as f32).collect();
+                    m.num.insert(a.nama.clone(), v);
                 } else {
-                    let kat = buat_kategori(n, |j| match &vals[j] {
+                    let kat = buat_kategori(n, |j| match hitung(j) {
                         Nilai::Kosong | Nilai::Null => None,
                         v => Some(v.teks()),
                     });

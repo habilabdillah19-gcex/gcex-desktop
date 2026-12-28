@@ -2010,3 +2010,19 @@ Esc = tutup demo	Esc = close demo	Esc = cerrar demo	Esc = tutup démo
 Menyiapkan demo… (Esc = batal)	Preparing the demo… (Esc = cancel)	Preparando la demo… (Esc = cancelar)	Nyiapkeun démo… (Esc = batal)
 Demo langsung (kursor bekerja sendiri)	Live demo (the cursor does the work)	Demo en vivo (el cursor trabaja solo)	Démo langsung (kursor digawé sorangan)
 ±2–3 menit dengan data latihan fiktif. Project Anda kembali seperti semula sesudahnya; Esc = berhenti.	About 2–3 minutes with fictitious practice data. Your project comes back as it was; Esc = stop.	Unos 2–3 minutos con datos ficticios. Su proyecto vuelve a quedar como estaba; Esc = detener.	±2–3 menit ku data latihan fiktif. Project anjeun balik deui sakumaha asalna; Esc = eureun.
+Muat block model besar	Load large block model	Cargar modelo de bloques grande	Muka block model badag
+Perkiraan seluruh model: {} blok · {} GB memori	Whole model estimate: {} blocks · {} GB of memory	Modelo completo estimado: {} bloques · {} GB de memoria	Perkiraan sakabéh model: {} blok · {} GB mémori
+Memori bebas komputer ini: {} GB	Free memory on this computer: {} GB	Memoria libre en este equipo: {} GB	Mémori bébas komputer ieu: {} GB
+Batasi area XY	Limit XY area	Limitar área XY	Watesan wewengkon XY
+Batasi rentang RL	Limit RL range	Limitar rango de RL	Watesan rentang RL
+X min	X min	X mín	X min
+X maks	X max	X máx	X maks
+Y min	Y min	Y mín	Y min
+Y maks	Y max	Y máx	Y maks
+RL min	RL min	RL mín	RL min
+RL maks	RL max	RL máx	RL maks
+Pakai batas desain / topografi	Use design / topography limits	Usar límites del diseño / topografía	Anggo wates desain / topografi
+Yang akan dimuat: ± {} blok · ± {} GB (perkiraan, blok dianggap merata)	To be loaded: ± {} blocks · ± {} GB (estimate, assumes evenly spread blocks)	Se cargarán: ± {} bloques · ± {} GB (estimación, bloques repartidos por igual)	Anu bakal dimuat: ± {} blok · ± {} GB (perkiraan, blok dianggap rata)
+Kemungkinan tidak muat di memori komputer ini. Persempit area atau rentang RL.	This probably will not fit in this computer’s memory. Narrow the area or RL range.	Probablemente no quepa en la memoria de este equipo. Reduzca el área o el rango de RL.	Sigana moal cukup dina mémori komputer ieu. Heureutan wewengkon atawa rentang RL.
+Muat	Load	Cargar	Muka
+Hanya sebagian dimuat	Partially loaded	Cargado parcialmente	Dimuat sabagian

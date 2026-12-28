@@ -36,6 +36,8 @@ pub struct Lapisan {
     pub atribut: Vec<(String, String)>,
     pub ms: u128,
     pub tampil: bool,
+    /// block model yang hanya dimuat sebagian: jendela XY / RL yang dipakai
+    pub jendela: Option<String>,
     /// asal di project `.pit.json`: indeks `topo` (objek aslinya disimpan ulang utuh); `usize::MAX` = pit final / pit
     /// diedit dari project (tidak ditulis ulang sebagai `fin`)
     pub asal: Option<usize>,
@@ -58,6 +60,7 @@ impl Lapisan {
             ms: 0,
             tampil: s.tampil,
             asal,
+            jendela: None,
         }
     }
     pub fn n_titik(&self) -> usize {
@@ -93,12 +96,17 @@ impl Muat {
 }
 
 pub fn mulai(jenis: Jenis, path: std::path::PathBuf) -> Muat {
+    mulai_opsi(jenis, path, mdl::OpsiMdl::default())
+}
+
+/// `opsi` hanya dipakai block model: jendela XY / RL yang dimuat.
+pub fn mulai_opsi(jenis: Jenis, path: std::path::PathBuf, opsi: mdl::OpsiMdl) -> Muat {
     let nama = path.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let (prog, hasil) = (Arc::new(AtomicU32::new(0)), Arc::new(Mutex::new(None)));
     let (p2, h2, nm) = (prog.clone(), hasil.clone(), nama.clone());
     std::thread::spawn(move || {
         let t0 = std::time::Instant::now();
-        let r = baca(jenis, &path, &nm, &p2).map(|mut l| {
+        let r = baca(jenis, &path, &nm, &opsi, &p2).map(|mut l| {
             l.ms = t0.elapsed().as_millis();
             l
         });
@@ -117,7 +125,7 @@ pub fn mulai_data(jenis: Jenis, nama: String, isi: fn() -> Vec<u8>) -> Muat {
         let t0 = std::time::Instant::now();
         let b = isi();
         let mut l = kosong(jenis, &nm, b.len() as u64);
-        let r = isi_bm(&mut l, &mut std::io::Cursor::new(b), &nm, &p2).map(|()| {
+        let r = isi_bm(&mut l, &mut std::io::Cursor::new(b), &nm, &mdl::OpsiMdl::default(), &p2).map(|()| {
             l.ms = t0.elapsed().as_millis();
             l
         });
@@ -129,11 +137,11 @@ pub fn mulai_data(jenis: Jenis, nama: String, isi: fn() -> Vec<u8>) -> Muat {
 }
 
 fn kosong(jenis: Jenis, nama: &str, ukuran: u64) -> Lapisan {
-    Lapisan { jenis, nama: nama.into(), ukuran, garis: vec![], sn: vec![], per_nomor: vec![], bad: 0, bm: None, atribut: vec![], ms: 0, tampil: true, asal: None }
+    Lapisan { jenis, nama: nama.into(), ukuran, garis: vec![], sn: vec![], per_nomor: vec![], bad: 0, bm: None, atribut: vec![], ms: 0, tampil: true, asal: None, jendela: None }
 }
 
-fn isi_bm(l: &mut Lapisan, f: &mut (impl std::io::Read + std::io::Seek), nama: &str, prog: &AtomicU32) -> Result<(), String> {
-    let m = mdl::baca_mdl(f, nama, &mdl::OpsiMdl::default(), &mut |p, _, _| prog.store(p, Ordering::Relaxed))?;
+fn isi_bm(l: &mut Lapisan, f: &mut (impl std::io::Read + std::io::Seek), nama: &str, opsi: &mdl::OpsiMdl, prog: &AtomicU32) -> Result<(), String> {
+    let m = mdl::baca_mdl(f, nama, opsi, &mut |p, _, _| prog.store(p, Ordering::Relaxed))?;
     let mut k = [f64::MAX, f64::MIN, f64::MAX, f64::MIN, f64::MAX, f64::MIN];
     for j in 0..m.n {
         for (a, (c, s)) in [(m.x[j], m.sx[j]), (m.y[j], m.sy[j]), (m.z[j], m.sz[j])].into_iter().enumerate() {
@@ -143,11 +151,21 @@ fn isi_bm(l: &mut Lapisan, f: &mut (impl std::io::Read + std::io::Seek), nama: &
     }
     l.garis = kotak_garis(k);
     l.atribut = ringkas_atribut(&m);
+    // model yang dimuat sebagian harus terlihat: laporan & cadangan hanya menghitung blok di dalam jendela
+    let a = |v: f64| crate::tema::angka(v, 0);
+    let mut j = Vec::new();
+    if let Some(k) = opsi.kotak {
+        j.push(format!("X {} – {} · Y {} – {}", a(k[0]), a(k[1]), a(k[2]), a(k[3])));
+    }
+    if let (Some(z0), Some(z1)) = (opsi.z_min, opsi.z_maks) {
+        j.push(format!("RL {} – {}", a(z0), a(z1)));
+    }
+    l.jendela = (!j.is_empty()).then(|| j.join(" · "));
     l.bm = Some(std::sync::Arc::new(m));
     Ok(())
 }
 
-fn baca(jenis: Jenis, path: &std::path::Path, nama: &str, prog: &AtomicU32) -> Result<Lapisan, String> {
+fn baca(jenis: Jenis, path: &std::path::Path, nama: &str, opsi: &mdl::OpsiMdl, prog: &AtomicU32) -> Result<Lapisan, String> {
     let ukuran = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     let mut l = kosong(jenis, nama, ukuran);
     match jenis {
@@ -188,7 +206,7 @@ fn baca(jenis: Jenis, path: &std::path::Path, nama: &str, prog: &AtomicU32) -> R
         }
         Jenis::Bm => {
             let mut f = std::fs::File::open(path).map_err(|e| format!("{nama}: {e}"))?;
-            isi_bm(&mut l, &mut f, nama, prog)?;
+            isi_bm(&mut l, &mut f, nama, opsi, prog)?;
         }
     }
     prog.store(100, Ordering::Relaxed);
