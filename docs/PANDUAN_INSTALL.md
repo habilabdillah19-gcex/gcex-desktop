@@ -6700,3 +6700,11 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
   layar Anda dengan data fiktif, ±2–3 menit. **Esc** menghentikannya; project Anda kembali seperti semula.
 - Diperbaiki: garis digitasi yang melebar di belokan, titik yang tidak ikut saat diseret cepat di Edit titik, dan roda tetikus yang tidak
   menggulir lini waktu jadwal.
+
+## 400. Pit Studio 0.1.48 — bench melingkar dan kunci blok (28 Des 2026)
+
+- **Bench yang melingkar penuh tidak hilang lagi** saat garisnya dihaluskan. Buka project lama lalu klik **Buat pit** sekali lagi: bila pit Anda
+  punya bench seperti itu, bentuk dan volumenya sedikit berubah karena benchnya kini utuh.
+- **Pit Schedule → Kunci blok ke periode** pada bench yang bukan teratas: blok di atasnya kini tetap terjadwal. Jadwal lama yang memakai kunci
+  seperti itu sebaiknya dijalankan ulang (**Jalankan**).
+- Tidak ada yang perlu diatur; project lama terbuka seperti biasa.

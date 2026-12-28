@@ -38,6 +38,7 @@ function smLine(pts,sig,pinT,closed,noCor){if(pts.length<4)return null;let P=den
  /* batas pergeseran = σ (titik bersasaran tidak dibatasi) */let moved=0;const R=[];for(let i=0;i<m;i++){let dx=out[i][0]-P[i][0],dy=out[i][1]-P[i][1];const d=Math.hypot(dx,dy);if(!tg[i]&&d>sig){dx*=sig/d;dy*=sig/d;}moved=Math.max(moved,Math.hypot(dx,dy));R.push([P[i][0]+dx,P[i][1]+dy,P[i][2],tg[i]?1:0]);}
  if(moved<0.05)return null;
  /* buang titik segaris (RDP 5 cm), titik tetap dipertahankan */const keep=new Uint8Array(m);keep[0]=keep[m-1]=1;for(let i=0;i<m;i++)if(R[i][3]&&cor[i])keep[i]=1;
+ /* 0.1.48: cincin tanpa titik tetap — ruas awal → akhir panjangnya nol (semua titik dianggap segaris dan cincin hilang); titik terjauh jadi pembagi kedua */if(closed&&m>2&&!keep.subarray(1,m-1).includes(1)){let k=1,dk=-1;for(let i=1;i<m-1;i++){const d=Math.hypot(R[i][0]-R[0][0],R[i][1]-R[0][1]);if(d>dk){dk=d;k=i;}}keep[k]=1;}
  const rdp=(a,b)=>{if(b-a<2)return;const ax=R[a][0],ay=R[a][1],bx=R[b][0],by=R[b][1],L=Math.hypot(bx-ax,by-ay)||1e-9;let dm=0,k=-1;for(let i=a+1;i<b;i++){const d=Math.abs((bx-ax)*(ay-R[i][1])-(ax-R[i][0])*(by-ay))/L;if(d>dm){dm=d;k=i;}}if(dm>0.03){keep[k]=1;rdp(a,k);rdp(k,b);}};
  let a=0;for(let i=1;i<m;i++)if(keep[i]){rdp(a,i);a=i;}const Z=[];for(let i=0;i<m;i++)if(keep[i])Z.push([R[i][0],R[i][1],R[i][2]]);if(closed){Z[Z.length-1]=Z[0].slice();}return {Z,P,R};}
 /* indeks ruas semua string (grid 4 m) untuk uji silang & uji berimpit */

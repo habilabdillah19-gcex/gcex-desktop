@@ -115,7 +115,7 @@ Sebelum push: uji regresi aplikasi yang diubah, `python tools/rilis/kemas_rilis.
 - **Pit Studio native**: 0.9.2 sudah di `main`; gerbang syarat + lisensi belum ada dan uji di Windows asli belum dilakukan. Daftar lengkap di
   `pitstudio-rs/SERAH_TERIMA_NATIVE.md`.
 - **Pit Studio (HTML + native)**: BACKLOG resmi 7 butir (27 Des 2026) di `tools/uji-ps/SERAH_TERIMA_PIT_STUDIO.md` bagian
-  **BACKLOG** — dua bug HTML (smLine, kunci bench), ortofoto di Peta kunci, kuncian jadwal per periode, lalu native: gerbang lisensi,
+  **BACKLOG** — rekam ulang kunci paritas native (dua bug HTML selesai di 0.1.48), ortofoto di Peta kunci, kuncian jadwal per periode, lalu native: gerbang lisensi,
   uji Windows, Push Back/Shrinkage desain terbuka, terjemahan mesin & pembaca layar.
 - **Ore Works native**: ikut Release sejak 0.28.2. Pekerjaan berikutnya di `oreworks-rs/SERAH_TERIMA.md`.
 - **Pit Shell Optimization**: audit menu & project tree selesai di HTML 0.1.14 + native 0.1.7 (README 5lr), di branch `claude/pso-audit-menu`,

@@ -33,7 +33,9 @@ Kasus:
  23. Blok induk octree 48 x 48 x 24 m dipecah ke sub-blok minimum: laporan di bawah topografi, desain, poligon = hitung ulang
      per sub-blok (bug 0.1.38: pusat blok induk diuji langsung, desain -33 %)                 (perbaikan 0.1.39).
  24. Pembaca .str rinci: nomor string + deskripsi, teks & biner; pembaca lama tetap           (fitur 0.1.39).
-Pakai : python tools/uji/uji_regresi_ps.py [--html path/ke/index.html] [--cepat]   (--cepat = lewati kasus 7)
+ 31. String tertutup tanpa titik tetap tidak runtuh saat dihaluskan (bench melingkar hilang)   (perbaikan 0.1.48).
+ 32. Kunci bench yang bukan teratas: semua blok terjadwal tepat satu kali                     (perbaikan 0.1.48).
+Pakai : python tools/uji/uji_regresi_ps.py [--html path/ke/index.html] [--cepat]   (--cepat = lewati kasus 7; --hanya 31,32 = kasus itu saja)
 Keluar: 0 bila semua LULUS, 1 bila ada yang GAGAL. Tambahkan kasus setiap perbaikan bug / fitur baru Pit Studio.
 """
 import re
@@ -43,6 +45,7 @@ from playwright.async_api import async_playwright
 REPO = pathlib.Path(__file__).resolve().parents[2]
 HTML = pathlib.Path(sys.argv[sys.argv.index('--html') + 1] if '--html' in sys.argv else REPO / 'app-ps' / 'index.html').resolve()
 CEPAT = '--cepat' in sys.argv
+HANYA = sys.argv[sys.argv.index('--hanya') + 1].split(',') if '--hanya' in sys.argv else None
 ARGS = ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 TMP = pathlib.Path(tempfile.mkdtemp(prefix='uji_ps_'))
 VER = json.loads((REPO / 'builder-ps.json').read_text(encoding='utf-8'))['extraMetadata']['version']
@@ -905,6 +908,40 @@ async def k30_demo_bahasa_inggris(ctx):
     return (ok_ti and ui and 'mined volume' in tx and lang == 'en' and not er), {'judul_en': ok_ti, 'ui_en': ui, 'teks': tx[:90], 'lang_akhir': lang, 'galat': er[:2]}
 
 
+async def k31_cincin_halus(ctx):
+    """0.1.48: penghalusan string tertutup tanpa titik tetap (bench melingkar penuh, garis potong topografi). Dulu penyederhanaan
+    garis mengukur jarak ke ruas titik awal -> titik akhir yang panjangnya nol: semua titik dibuang dan cincin tinggal satu garis."""
+    pg, er = await buka(ctx)
+    d = await pg.evaluate("""()=>{const L=P=>{let a=0;for(let i=1;i<P.length;i++)a+=P[i-1][0]*P[i][1]-P[i][0]*P[i-1][1];return Math.abs(a/2);};
+      return [[10,45,35],[24,80,80],[6,60,40]].map(([n,a,b])=>{const P=[];for(let i=0;i<=n;i++){const w=(i%n)*2*Math.PI/n;P.push([500000+a*Math.cos(w),9100000+b*Math.sin(w),260]);}
+        const Q=P.map(p=>[p[0]-500000,p[1]-9100000]),r=__PS3.sm.line(P,3,null,true,true);if(!r)return {n:0,rasio:1,geser:0,tutup:true};
+        const Z=r.Z.map(p=>[p[0]-500000,p[1]-9100000]);let g=0;for(const p of r.P){let m=1e9;for(let i=1;i<Z.length;i++){const u=Z[i-1],v=Z[i],dx=v[0]-u[0],dy=v[1]-u[1],q=[p[0]-500000,p[1]-9100000];
+          const t=Math.max(0,Math.min(1,((q[0]-u[0])*dx+(q[1]-u[1])*dy)/((dx*dx+dy*dy)||1)));m=Math.min(m,Math.hypot(u[0]+dx*t-q[0],u[1]+dy*t-q[1]));}g=Math.max(g,m);}
+        return {n:Z.length,rasio:L(Z)/L(Q),geser:g,tutup:Math.hypot(Z[0][0]-Z[Z.length-1][0],Z[0][1]-Z[Z.length-1][1])<1e-9};});}""")
+    ok = all(q['n'] > 5 and 0.95 < q['rasio'] < 1.01 and q['geser'] < 3.1 and q['tutup'] for q in d) and not er
+    await pg.close()
+    return ok, {'cincin': d, 'galat': er[:2]}
+
+
+async def k32_kunci_bench_dalam(ctx):
+    """0.1.48: mengunci bench yang bukan teratas ke satu periode. Dulu bench teratas kolom itu tidak pernah terjadwal dan blok yang
+    dikunci bisa tergali dua kali. Kini semua blok terjadwal tepat satu kali dan blok terkunci selesai pada periodenya."""
+    pg, er = await buka(ctx)
+    await pg.evaluate('()=>{__PS3.demo.spd(8);void __PS3.demo.play(14,15);}')
+    if not await tunggu(pg, "()=>!!document.getElementById('apsum')&&!!(window.__PS3.ap&&__PS3.ap.res())", 600):
+        await pg.close(); return False, {'alasan': 'panel jadwal otomatis demo bab O tidak siap', 'galat': er[:3]}
+    await pg.evaluate('()=>{try{__PS3.demo.spd(0);}catch(_){}}'); await pg.wait_for_timeout(1500)
+    d = await pg.evaluate("""()=>{const A=__PS3.ap,hit=()=>{const B=A.blok(),r=A.res();return {n:B.length,sisa:B.filter(q=>q.p==null).map(q=>q.key),bukan1:B.filter(q=>Math.abs(q.f-1)>1e-4).map(q=>[q.key,+q.f.toFixed(3)]),stop:r.stop||null};};
+      A.set({tg:{lock:'sr',srmax:0,gmin:0,gmax:0,ore:0,oremax:0,bcm:0}});A.kunci([]);A.run();const dasar=hit(),B=A.blok(),K=new Map();for(const q of B){const c=q.s+'|'+q.b;(K.get(c)||K.set(c,[]).get(c)).push(q);}
+      const kol=[...K.values()].sort((a,b)=>b.length-a.length)[0].sort((a,b)=>a.k-b.k),uji=[];
+      for(const [nm,q] of [['terbawah',kol[0]],['kedua dari atas',kol[kol.length-2]]]){A.kunci([[q.key,3]]);A.run();const h=hit();h.nm=nm;h.kunci=q.key;h.p=A.blok().find(x=>x.key===q.key).p;uji.push(h);}
+      A.kunci([]);return {tinggi:kol.length,dasar,uji};}""")
+    baik = lambda h: not h['sisa'] and not h['bukan1'] and not h['stop']
+    ok = d['tinggi'] > 2 and baik(d['dasar']) and all(baik(h) and h['p'] == 3 for h in d['uji']) and not er
+    await pg.close()
+    return ok, {**d, 'galat': er[:2]}
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
     TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
@@ -939,7 +976,11 @@ async def main():
                   ('27 demo bab W memperagakan kaji ulang pit final', lambda: k27_demo_w_kaji_ulang(ctx)),
                   ('28 aturan tambang jadwal otomatis: drop cut dari jalan, lantai kerja, tanpa lubang', lambda: k28_aturan_tambang(ctx)),
                   ('29 demo J Klik blok: bench demi bench dari atas, tanpa parit tangga', lambda: k29_demo_j_atas_ke_bawah(ctx)),
-                  ('30 demo berbahasa Inggris: keterangan & antarmuka EN', lambda: k30_demo_bahasa_inggris(ctx))]
+                  ('30 demo berbahasa Inggris: keterangan & antarmuka EN', lambda: k30_demo_bahasa_inggris(ctx)),
+                  ('31 string tertutup (bench melingkar) tidak runtuh saat dihaluskan', lambda: k31_cincin_halus(ctx)),
+                  ('32 kunci bench yang bukan teratas: semua blok terjadwal tepat sekali', lambda: k32_kunci_bench_dalam(ctx))]
+        if HANYA:
+            jalur = [j for j in jalur if j[0].split()[0] in HANYA]
         for nm, fn in jalur:
             try:
                 r = await fn()

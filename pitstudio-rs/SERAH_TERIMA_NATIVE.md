@@ -82,12 +82,10 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
 4. **Terjemahan peringatan mesin** (teks yang dibentuk `ps-core`; kamus baru mencakup teks `ps-app`).
 5. **Pembaca layar** (`accesskit` eframe, khusus Windows).
 
-**C. Bug yang masih ada di HTML (native sudah benar)** — bila HTML diperbaiki: naikkan versi `builder-ps.json`, tambah kasus di `uji_regresi_ps.py`.
-6. Bench melingkar penuh bisa hilang: penyederhanaan garis cincin tertutup runtuh. Perbaikan native: `sm_line` di
-   `ps-core/src/desain/halus.rs` (titik terjauh sebagai pembagi kedua); HTML: `smLine` di `web-src-ps/a16_smooth.js`. Setelah HTML
-   diperbaiki, rekam ulang kunci paritas dan hapus `CINCIN_RUNTUH_SEPERTI_HTML` (hanya dipakai uji).
-7. Mengunci bench yang bukan teratas membuat satu bench di atasnya tidak pernah terjadwal (`MIGRASI.md`, "Beda yang disengaja";
-   uji native `kunci_bench_dalam`).
+**C. Bug HTML yang sudah benar di native** — kedua butir diperbaiki di HTML 0.1.48 (28 Des 2026, uji regresi 31 dan 32).
+6. Bench melingkar penuh hilang (`smLine`): tersisa rekam ulang kunci paritas dengan HTML 0.1.48, lalu hapus `CINCIN_RUNTUH_SEPERTI_HTML`
+   (hanya dipakai uji; kunci sekarang masih rekaman HTML lama).
+7. Kunci bench yang bukan teratas (`apRun`): selesai.
 
 **D. Menunggu keputusan pemilik**
 8. **Rekam ulang video pit final?** Teks kartu "dinding utara bersih" di video yang sudah dikirim hanya benar di atas ±RL 125; naskah sudah

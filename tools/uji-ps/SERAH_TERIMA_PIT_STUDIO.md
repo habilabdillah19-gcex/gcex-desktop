@@ -1,8 +1,8 @@
 # Serah terima Pit Studio — 4 Des 2026
 
 > **16 Des 2026 — migrasi ke aplikasi native portabel (Rust):** lihat `pitstudio-rs/SERAH_TERIMA_NATIVE.md`
-> (sudah di `main` sejak 24 Des 2026; native 0.9.1 terbit di Release). Daftar pekerjaan tersisa, termasuk dua bug HTML yang belum
-> diperbaiki, ada di bagian "Pekerjaan berikutnya" berkas itu.
+> (sudah di `main` sejak 24 Des 2026; native 0.9.2 terbit di Release). Daftar pekerjaan tersisa
+> ada di bagian "Pekerjaan berikutnya" berkas itu.
 
 Pemilik pindah ke akun Claude lain (bukan migrasi akun). **Project claude.ai "GC-EX" (catatan `claude/*.md`) dan memori Claude
 TIDAK ikut**; yang tersisa untuk sesi baru hanya repo ini. Baca `CLAUDE.md` (aturan rilis & push) lalu catatan ini.
@@ -153,7 +153,7 @@ dan video (`rec2.py`, `runrec30.sh`).
 - Belum: poligon area & hasil shell belum disimpan di project; ekspor shell ke STR/DTM belum ada (desain hasil sudah bisa diekspor).
 
 ## Uji regresi CI (aturan 5 Des 2026)
-`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 30 kasus (30 sejak 0.1.44: demo bahasa Inggris; 29 sejak 0.1.43: demo J bench demi bench; 28 sejak 0.1.42: aturan tambang jadwal otomatis; 25–27 sejak 0.1.41: kaji ulang pit final — shrinkage → desain baru lebih kecil, label tombol; urungkan catchment; demo bab W kaji ulang; 23–24 sejak 0.1.39: blok induk octree dipecah ke sub-blok minimum, pembaca .str rinci; 21–22 sejak 0.1.38: klik blok tampilan Solid tidak terhalang topografi, laporan BM di bawah topografi + poligon; kasus 7 arah memakai strategi Titik muat dinamis, kasus 15 memeriksa garis hitam dan desain ulang/pushback; 18–20 sejak 0.1.29: tampilan Industri + aksesibilitas, kartu demo + kamus, skala warna kadar; 17 sejak 0.1.27: ekspor shell + simpan/buka; 15–16 sejak 0.1.26: optimasi pit shell rugi / untung → desain; kuncian Grade di 4 tanggal mulai; 13–14 sejak 0.1.25: tombol Demo semua bab; demo video bab V tidak mengubah data pengguna; 9–12 sejak 0.1.23: berkas masukan aneh, project rusak, log galat, cadangan otomatis): aplikasi
+`tools/uji/uji_regresi_ps.py` — dijalankan CI sebelum installer Pit Studio dibangun; GAGAL = build berhenti. 32 kasus (31–32 sejak 0.1.48: string tertutup, kunci bench dalam; 30 sejak 0.1.44: demo bahasa Inggris; 29 sejak 0.1.43: demo J bench demi bench; 28 sejak 0.1.42: aturan tambang jadwal otomatis; 25–27 sejak 0.1.41: kaji ulang pit final — shrinkage → desain baru lebih kecil, label tombol; urungkan catchment; demo bab W kaji ulang; 23–24 sejak 0.1.39: blok induk octree dipecah ke sub-blok minimum, pembaca .str rinci; 21–22 sejak 0.1.38: klik blok tampilan Solid tidak terhalang topografi, laporan BM di bawah topografi + poligon; kasus 7 arah memakai strategi Titik muat dinamis, kasus 15 memeriksa garis hitam dan desain ulang/pushback; 18–20 sejak 0.1.29: tampilan Industri + aksesibilitas, kartu demo + kamus, skala warna kadar; 17 sejak 0.1.27: ekspor shell + simpan/buka; 15–16 sejak 0.1.26: optimasi pit shell rugi / untung → desain; kuncian Grade di 4 tanggal mulai; 13–14 sejak 0.1.25: tombol Demo semua bab; demo video bab V tidak mengubah data pengguna; 9–12 sejak 0.1.23: berkas masukan aneh, project rusak, log galat, cadangan otomatis): aplikasi
 kosong + cap versi, impor 2 topografi sintetis, Rainbow (volume galian silinder), catchment 2 cekungan + poligon + DXF + hapus titik,
 ortofoto + world file, simpan → buka project identik, jadwal otomatis (kuncian Grade / oks, arah Utara vs Selatan; memakai demo bab O),
 jendela di dalam area 3D. Setiap perbaikan bug / fitur baru Pit Studio WAJIB menambah kasus di skrip itu.
@@ -183,14 +183,9 @@ Untuk sesi / akun Claude berikutnya. Kerjakan per butir, tanya pemilik bila ragu
 - Balas pemilik dalam Bahasa Indonesia, ringkas. Pemilik seorang geolog, bukan programmer.
 
 ### A. Pit Studio HTML (`web-src-ps/`)
-1. **Dua bug yang ditemukan saat migrasi ke native** (native sudah benar; perbaikan HTML perlu persetujuan pemilik dulu).
-   - **1a. Bench melingkar penuh bisa hilang.** Penyederhanaan garis cincin tertutup runtuh di `smLine` (`web-src-ps/a16_smooth.js`).
-     Rujukan perbaikan: `sm_line` di `pitstudio-rs/ps-core/src/desain/halus.rs` (titik terjauh dipakai sebagai pembagi kedua).
-     Sesudah HTML diperbaiki: rekam ulang kunci paritas native dan hapus `CINCIN_RUNTUH_SEPERTI_HTML` (hanya dipakai uji;
-     dirujuk di `halus.rs`, `MIGRASI.md`, `SERAH_TERIMA_NATIVE.md`).
-   - **1b. Mengunci bench yang bukan teratas membuat satu bench di atasnya tidak pernah terjadwal** (jadwal Pit Schedule).
-     Contoh di `pitstudio-rs/MIGRASI.md` ("Beda yang disengaja"): kunci 24|6|2 ke periode 4 → 34|6|2 tidak pernah terjadwal.
-     Perilaku benar = uji native `kunci_bench_dalam` (`pitstudio-rs/ps-core/tests/jadwal_v24.rs`).
+1. **Selesai di 0.1.48 (28 Des 2026):** bench melingkar hilang (`smLine`) dan kunci bench yang bukan teratas (`apRun`), uji regresi 31 dan 32.
+   Sisa pekerjaan native: rekam ulang kunci paritas dengan HTML 0.1.48, lalu hapus `CINCIN_RUNTUH_SEPERTI_HTML` (hanya dipakai uji;
+   dirujuk di `halus.rs`, `MIGRASI.md`, `SERAH_TERIMA_NATIVE.md`).
 2. **Ortofoto belum tampil di inset "Peta kunci" sayatan.** Inset dibuat di `web-src-ps/a81_sayx.js` (butir 2 "Peta kunci");
    ortofoto di `web-src-ps/a96_orto.js`.
 3. **Jadwal otomatis** (`web-src-ps/a68_autosched.js`):
