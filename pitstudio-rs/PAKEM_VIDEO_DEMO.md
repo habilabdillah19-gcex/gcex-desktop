@@ -1,6 +1,6 @@
 # Pakem video demo Pit Studio (native)
 
-Tiga video pamer dan tombol **Bantuan → Demo langsung** memakai **naskah yang sama** (`ps-app/src/naskah_pamer.rs`).
+Empat video pamer dan tombol **Bantuan → Demo langsung** memakai **naskah yang sama** (`ps-app/src/naskah_pamer.rs`).
 Ada pembaruan aplikasi → rekam ulang dengan satu perintah; konsep videonya tetap.
 
 | Naskah | Isi | Langkah |
@@ -8,6 +8,7 @@ Ada pembaruan aplikasi → rekam ulang dengan satu perintah; konsep videonya tet
 | `pamer1` | Pit final & Edit pit | baca ore → kriteria desain → gambar lantai → bangun pit → periksa akses → push back → sump → edit satu titik |
 | `pamer2` | Pit Schedule | batas fase → blok tambang → fleet → coba tanpa aturan → aturan tambang → strip ratio → putar → alat → hasil |
 | `pamer3` | Penampang & Rainbow Contour | garis A–B → ukur lereng → geser penampang → belah 3D → rainbow → kelas sendiri |
+| `pamer4` | Edit pit lama & pilihan ramp | string .str → parameter terbaca → perdalam (jalan diteruskan) → push back → sump → garis urat jadi pit → batas topo → ramp dalam vs luar |
 
 ## Merekam ulang
 
@@ -52,5 +53,8 @@ alat/rekam_pamer.sh /tmp/final semua en 30
 - Fitur baru yang layak dipamerkan: tambah kartu + langkah + satu `Op::Periksa` yang membuktikan hasilnya.
 - Sesudah mengubah, uji juga layar laptop: `PITSTUDIO_UKURAN=1366x768 PITSTUDIO_ZOOM=1 alat/rekam_pamer.sh /tmp/kecil semua id 10`.
 
-**Topografi video 1 (permintaan pemilik 28 Des 2026):** hillshade TIN ditonjolkan (kekuatan 100 %, tinggi matahari 40°) dengan kontur 5 m tipis, supaya
+**Topografi video 1 dan 4 (permintaan pemilik 28 Des 2026):** hillshade TIN ditonjolkan (kekuatan 100 %, tinggi matahari 40°) dengan kontur 5 m tipis, supaya
 bentuk lereng terbaca. Diatur di `siapkan_naskah_pamer`; video 2 dan 3 memakai warna bawaan.
+
+**Pit lama video 4** ada di `data/pamer/pit_lama.str.gz` (fiktif; hasil *Buat pit* demo K: lantai RL 270, bench 5 m, muka 60°, berm 5 m tiap 2 bench,
+diekspor sebagai .str biasa). Overall slope tiap edit diperiksa terhadap batas 55° di naskah. Jangan menyebut fiturnya "optimal" atau "satu-satunya".

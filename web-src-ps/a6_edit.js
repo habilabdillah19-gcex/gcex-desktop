@@ -13,7 +13,17 @@ function estOld(S){const fl=S.filter(s=>s.flat&&s.closed&&s.area>20),by=new Map(
  const fa=[];for(let i=1;i<lv.length;i++){const lo=by.get(lv[i-1]),hi=by.get(lv[i]);const cr=hi.slice().sort((a,b)=>a.area-b.area)[0],to=lo.slice().sort((a,b)=>b.area-a.area)[0];const r=to.pts.map(p=>[p[0],p[1]]),c=ringCum(r),ds=[];for(let k=0;k<cr.pts.length;k+=4)ds.push(ringNear(r,c,cr.pts[k]).d);const a=median(ds);if(a>0.05)fa.push(Math.atan2(lv[i]-lv[i-1],a)*180/Math.PI);}
  const bd=[];for(let i=1;i<berms.length;i++)bd.push(berms[i]-berms[i-1]);const N=isFinite(H)&&bd.length?Math.max(1,Math.round(median(bd)/H)):NaN;
  return {H,A:median(fa),B:median(bw),N,berms,zref:berms.length?berms[0]:(lv.length?lv[0]:NaN),lv};}
-function edLoad(L,fname,R0){const f={name:fname};const S=oldS(L);const foot=footOf(S);if(!foot.length)throw new Error('tidak ada string tertutup (crest/toe) di file ini');
+/* Jalan yang disimpan sebagai pita tertutup (ekspor "Tutup string") dibelah kembali menjadi dua tepi jalan, supaya jalan lama terbaca.
+   Pasangan sisi ujung (terendah, tertinggi) dengan lebar paling seragam; bukan pita (cincin datar / lebar berubah-ubah) = tidak diubah. */
+function belahPita(l){const n=l.length-1;if(n<6||Math.hypot(l[0][0]-l[n][0],l[0][1]-l[n][1])>.01||Math.abs(l[0][2]-l[n][2])>.01)return [l];
+  let a=1e9,b=-1e9;const c=[0],by=new Map();for(let i=0;i<n;i++){const p=l[i],q=l[i+1],k=Math.round(p[2]*10);a=Math.min(a,p[2]);b=Math.max(b,p[2]);by.set(k,(by.get(k)||0)+1);c.push(c[i]+Math.hypot(q[0]-p[0],q[1]-p[1]));}
+  if(b-a<2||Math.max(...by.values())>n/2)return [l];
+  const L=c[n],t=Math.min(3,(b-a)/4),lo=[],hi=[];for(let i=0;i<n;i++){const z=(l[i][2]+l[i+1][2])/2;if(z<a+t)lo.push(i);if(z>b-t)hi.push(i);}
+  const at=s=>{s=((s%L)+L)%L;let u=0,v=n;while(v-u>1){const m=(u+v)>>1;if(c[m]<=s)u=m;else v=m;}const d=c[u+1]-c[u],f=d>0?(s-c[u])/d:0;return [l[u][0]+f*(l[u+1][0]-l[u][0]),l[u][1]+f*(l[u+1][1]-l[u][1])];};
+  let bd=1e18,bi=-1,bj=-1;for(const i of lo)for(const j of hi){const na=(j-i+n)%n,nb=n-na;if(na<3||nb<3)continue;const a0=c[i+1],la=((c[j]-a0)%L+L)%L,b0=c[i],lb=((b0-c[j+1])%L+L)%L;
+    let d=0,d2=0;for(let k=0;k<=16;k++){const p=at(a0+la*k/16),q=at(b0-lb*k/16),h=Math.hypot(p[0]-q[0],p[1]-q[1]);d+=h;d2+=h*h;}d/=17;const s=Math.sqrt(Math.max(0,d2/17-d*d));if(s<bd&&s<.3*d&&d<40&&d<1.5*Math.min(la,lb)){bd=s;bi=i;bj=j;}}
+  if(bi<0)return [l];const A=[],B=[];for(let k=(bi+1)%n;;k=(k+1)%n){A.push(l[k]);if(k===bj)break;}for(let k=bi;;k=(k-1+n)%n){B.push(l[k]);if(k===(bj+1)%n)break;}return [A,B];}
+function edLoad(L,fname,R0){const f={name:fname};L=L.flatMap(belahPita);const S=oldS(L);const foot=footOf(S);if(!foot.length)throw new Error('tidak ada string tertutup (crest/toe) di file ini');
   const tin=R0&&R0.tin?R0.tin:surfOf(S,foot);let zmin=1e9;for(const s of S)for(const p of s.pts)zmin=Math.min(zmin,p[2]);const est=estOld(S);
   ED={nm:f.name,base:{S,foot,tin,zmin,day:null},zmin,zref:est.zref,est,sel:-1,out:null};ED.base.vol=volOf(ED.base);
   let h='<b>'+esc(f.name)+'</b>: '+S.length+' string ('+S.filter(s=>s.flat).length+' string bench, '+S.filter(s=>!s.flat).length+' jalan/miring). Lantai RL '+f1(zmin)+'.';
@@ -228,7 +238,7 @@ function runResize(kind,d){/* berantai: hasil push back / shrinkage sebelumnya y
    yang sama bergeser sama → string tidak pernah saling memotong, bench & jalan tetap sejajar seperti desain lama */
  let RefP=f.S.length?cBool(f.S.map(q=>toC(q.pts.slice(0,-1))),[],ClipperLib.ClipType.ctUnion):tinSec(ED.base.tin,f.z+0.5);{const c0=CORNER;CORNER='round';const rr=Math.max(W0,d+5);let A0=cOff(cOff(RefP,rr),-rr);const ro=window.__ROPEN0?rr*0.5:Math.min(rr*0.5,7.5);/* opening tidak ikut membesar dengan d: dulu shrinkage 35 m membuang ujung lantai sempit dari acuan → bobot geser 0 di dalam poligon */A0=cOff(cOff(A0,-ro),ro);CORNER=c0;if(A0.length)RefP=A0;}
  const REF=RefP.filter(r=>cArea(r)>0).map(ringOf);
- /* kuas Kuas Dinding: wilayah pengaruh = lingkaran kuas di titik-titik sapuan yang diproyeksikan ke tepi lantai (acuan kolom), transisi ½ jari-jari */
+ /* Kuas Dinding: wilayah pengaruh = lingkaran kuas di titik-titik sapuan yang diproyeksikan ke tepi lantai (acuan kolom), transisi ½ jari-jari */
  if(ED.brush&&REF.length){const r=ED.brush.r,C=[];for(const p of ED.brush.pts){const q=near(REF,p);if(!q)continue;const c=[];for(let k=0;k<24;k++){const t=k/24*2*Math.PI;c.push([q[0]+r*Math.cos(t),q[1]+r*Math.sin(t)]);}C.push(toC(c));}if(!C.length)throw new Error('Sapuan kuas tidak mengenai dinding pit.');ZR=cBool(C,[],ClipperLib.ClipType.ctUnion).filter(r=>cArea(r)>0).map(ringOf);T=Math.max(8,0.5*r);}
  const vec=p=>{if(!REF.length)return [0,0];const q=near(REF,p);let dx=p[0]-q[0],dy=p[1]-q[1],L=Math.hypot(dx,dy);const inside=REF.some(r=>inPoly(p,r));
   if(L<0.5){/* di atas cincin: pakai normal tepi terdekat */let bd=1e18,nn=[0,0];for(const r of REF)for(let k=0;k<r.length;k++){const a=r[k],b=r[(k+1)%r.length],ex=b[0]-a[0],ey=b[1]-a[1],l2=ex*ex+ey*ey||1e-9,t=Math.max(0,Math.min(1,((p[0]-a[0])*ex+(p[1]-a[1])*ey)/l2)),e=Math.hypot(p[0]-a[0]-ex*t,p[1]-a[1]-ey*t);if(e<bd){bd=e;const l=Math.sqrt(l2);nn=[ey/l,-ex/l];}}

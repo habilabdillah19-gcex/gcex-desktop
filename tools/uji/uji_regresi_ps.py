@@ -998,6 +998,48 @@ async def k35_rl_penghubung(ctx):
     return z == [200, 230] and not er, {'rl': z, 'galat': er[:2]}
 
 
+async def edit_pit(ctx, nama, baris, klik):
+    """Pit impor dari `baris` (.str) di topografi rata RL 300 -> tombol edit ditekan -> hasil edit."""
+    pg, er = await buka(ctx)
+    await impor_topo(pg, tulis_str('topo_' + nama, lambda e, n: 300.0))
+    p = TMP / f'{nama}.str'; p.write_text('\r\n'.join(baris) + '\r\n', encoding='ascii')
+    await pg.set_input_files('#epf', str(p)); await pg.wait_for_function('()=>__PS3.dbg.ed()?.base', timeout=30000)
+    r = await pg.evaluate("""async klik=>{const v0=__PS3.dbg.ed().base.vol.tot,n0=__PS3.dbg.ed().base.S.length;for(const [id,v] of klik){const e=document.getElementById(id);if(v===null)e.click();else e.value=v;}
+      for(let i=0;i<300&&!__PS3.dbg.ed().out;i++)await new Promise(r=>setTimeout(r,100));const o=__PS3.dbg.ed().out;
+      return {v0,n0,vol:o?o.vol.tot:null,zmin:o?o.zmin:null,jalan:o?o.S.filter(s=>s.t==='road').length:0};}""", klik)
+    await pg.close()
+    r['galat'] = er[:2]; return r
+
+
+async def k36_pita_jalan(ctx):
+    """0.1.49: jalan pit impor yang disimpan sebagai pita tertutup (ekspor "Tutup string") terbaca sebagai jalan lama dan diteruskan
+    saat pit diperdalam. Dulu dilewati, sehingga bench baru tanpa jalan."""
+    L = pathlib.Path(tulis_pit_kotak('pit_pita')).read_text(encoding='ascii').splitlines()[:-1]
+    # ramp 10%, lebar 12 m, dari lantai RL 260 menyusuri dinding utara ke timur 40 m
+    a = [(EC - 30 + 5 * i, NC + 40, 260 + .5 * i) for i in range(13)]; b = [(e, n - 12, z) for e, n, z in a]
+    L += [f'2, {n:.3f}, {e:.3f}, {z:.3f},' for e, n, z in a + b[::-1] + a[:1]] + ['0, 0.000, 0.000, 0.000,', '0, 0.000, 0.000, 0.000, END']
+    r = await edit_pit(ctx, 'pit_pita', L, [['edz', '250'], ['edgo', None]])
+    return r['zmin'] == 250 and r['jalan'] >= 2 and not r['galat'], r
+
+
+async def k37_pushback_terbuka(ctx):
+    """0.1.49: Push Back pit yang semua string-nya terbuka (sisi timurnya disambung pit lain). Dulu permukaannya kosong, volume 0."""
+    L = pathlib.Path(tulis_pit_kotak('pit_buka')).read_text(encoding='ascii').splitlines()[:2]; hw, z = 40.0, 260.0
+    def busur(h, zz):
+        for i in range(25):
+            s = i / 24 * 6 * h  # sisi atas -> kiri -> bawah, terbuka di timur
+            e, n = (h - s, h) if s <= 2 * h else (-h, 3 * h - s) if s <= 4 * h else (s - 5 * h, -h)
+            L.append(f'1, {NC + n:.3f}, {EC + e:.3f}, {zz:.3f},')
+        L.append('0, 0.000, 0.000, 0.000,')
+    busur(hw, z)
+    for k in range(8):
+        hc = hw + 5 / math.tan(math.radians(70)); busur(hc, z + 5); hw = hc + 4; z += 5
+        if k < 7:
+            busur(hw, z)
+    r = await edit_pit(ctx, 'pit_buka', L + ['0, 0.000, 0.000, 0.000, END'], [['erd', '10'], ['epush', None]])
+    return bool(r['vol']) and r['vol'] > r['v0'] > 0 and not r['galat'], r
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
     TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
@@ -1037,7 +1079,9 @@ async def main():
                   ('32 kunci bench yang bukan teratas: semua blok terjadwal tepat sekali', lambda: k32_kunci_bench_dalam(ctx)),
                   ('33 lini waktu jadwal: roda tetikus, tidak melompat, periode terpilih terlihat', lambda: k33_lini_waktu_gulir(ctx)),
                   ('34 volume pit impor benar sejak dibuka (lantai lebar ikut dihitung)', lambda: k34_volume_pit_impor(ctx)),
-                  ('35 jalan penghubung mengambil RL lantai area terdekat', lambda: k35_rl_penghubung(ctx))]
+                  ('35 jalan penghubung mengambil RL lantai area terdekat', lambda: k35_rl_penghubung(ctx)),
+                  ('36 jalan pit impor berbentuk pita tertutup diteruskan saat diperdalam', lambda: k36_pita_jalan(ctx)),
+                  ('37 Push Back pit yang string-nya terbuka', lambda: k37_pushback_terbuka(ctx))]
         if HANYA:
             jalur = [j for j in jalur if j[0].split()[0] in HANYA]
         for nm, fn in jalur:

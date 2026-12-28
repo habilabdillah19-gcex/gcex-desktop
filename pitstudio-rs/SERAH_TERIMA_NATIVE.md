@@ -77,8 +77,7 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
 2. **Uji di Windows asli** (belum pernah; perlu komputer pemilik): buka project, Buat pit, simpan, ekspor, Demo terpandu, render 3D DX12.
 
 **B. Pelengkap native**
-3. **Push Back / Shrinkage desain terbuka tanpa lantai tertutup**: `ps-core/src/desain/edit_resize.rs` `run_resize` masih
-   `Err("belum diport: … (tinSec)")`. Sumber: `tinSec` di `web-src-ps/a6_edit.js` (irisan TIN per RL). Perlu kunci HTML baru.
+3. Push Back / Shrinkage desain terbuka: selesai di 0.9.5 (kunci HTML 0.1.49).
 4. **Terjemahan peringatan mesin** (teks yang dibentuk `ps-core`; kamus baru mencakup teks `ps-app`).
 5. **Pembaca layar** (`accesskit` eframe, khusus Windows).
 

@@ -1,4 +1,4 @@
-//! Edit Manual (a14 `MWOP`, a56 Putus / Sambung, a65 mouse & keyboard, a20 Move Vertex / Trim / Overcut) dan kuas Kuas Dinding
+//! Edit Manual (a14 `MWOP`, a56 Putus / Sambung, a65 mouse & keyboard, a20 Move Vertex / Trim / Overcut) dan Kuas Dinding
 //! (a14 PD) pada mode *Edit titik*. Mesin: `ps_core::desain::manual` lewat `pit_final::edit_manual`, `pit_final::sapu_kuas`.
 //! Mode String: klik = pilih, Shift / Ctrl = tambah / kurangi, klik ganda = ruas, Delete = hapus ruas atau string, Esc = lepas.
 use super::*;
@@ -280,7 +280,7 @@ impl App {
         false
     }
 
-    /// Kuas Kuas Dinding: titik sapuan (minimal berjarak 1,5 m) dikumpulkan selama tombol kiri ditekan. `true` = dipakai.
+    /// Kuas Dinding: titik sapuan (minimal berjarak 1,5 m) dikumpulkan selama tombol kiri ditekan. `true` = dipakai.
     pub(super) fn kuas_masukan(&mut self, ui: &egui::Ui, resp: &egui::Response, rect: egui::Rect, vp: Mat4) -> bool {
         if !self.man.kuas || self.pf.jalan.is_some() || self.dig.aktif.is_some() {
             return false;
@@ -423,7 +423,7 @@ impl App {
         }
     }
 
-    /// Bagian panel Edit pit → Edit Manual (hanya saat Edit titik aktif) dan kuas Kuas Dinding.
+    /// Bagian panel Edit pit → Edit Manual (hanya saat Edit titik aktif) dan Kuas Dinding.
     pub(super) fn man_panel(&mut self, ui: &mut egui::Ui) {
         let mut op: Option<Op> = None;
         if self.et.aktif {

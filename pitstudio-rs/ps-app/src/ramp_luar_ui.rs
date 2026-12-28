@@ -9,7 +9,7 @@ type Kerja = Arc<Mutex<Option<Result<(Banding, Option<PitFinal>), String>>>>;
 
 #[derive(Default)]
 pub struct RoUi {
-    buka: bool,
+    pub(super) buka: bool,
     pub(super) jalan: Option<Kerja>,
     hasil: Option<(Banding, Option<Arc<PitFinal>>)>,
     pub(super) galat: String,
@@ -24,6 +24,10 @@ pub struct RoUi {
 impl RoUi {
     pub fn awal(&self) -> bool {
         self.jalan.is_none() && self.hasil.is_none() && self.semula.is_none()
+    }
+    /// pembanding yang sudah selesai dihitung
+    pub fn banding(&self) -> Option<&Banding> {
+        self.hasil.as_ref().map(|h| &h.0)
     }
 }
 

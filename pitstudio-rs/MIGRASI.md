@@ -29,7 +29,7 @@ Setelah tahap 17: uji menyeluruh di Windows (CI), lalu commit + push sekali (zip
 
 | Temuan | Gejala | Lokasi | Status |
 |---|---|---|---|
-| Volume pit impor terlalu kecil | `edLoad` memakai `surfOf(S,foot,40)`: segitiga bersisi > 40 m dibuang, lantai / dinding lebar hilang dari volume "Volume galian pit lama" (contoh: 358.604 m³, seharusnya 3.600.418 m³). Setelah diedit atau project dibuka ulang angkanya benar | a6_edit.js:17, :100, :102 | HTML belum diperbaiki; native benar |
+| Volume pit impor terlalu kecil | `edLoad` memakai `surfOf(S,foot,40)`: segitiga bersisi > 40 m dibuang, lantai / dinding lebar hilang dari volume "Volume galian pit lama" (contoh: 358.604 m³, seharusnya 3.600.418 m³). Setelah diedit atau project dibuka ulang angkanya benar | a6_edit.js:17, :100, :102 | diperbaiki di HTML 0.1.49 (uji regresi 34) |
 | `strSmooth` meruntuhkan cincin bench bila project tanpa topografi | Penghalusan string (pss > 0) + tidak ada topo → tiap string crest/toe tinggal 2 titik; *Buat pit* gagal "titik terlalu sedikit" (tanpa jalan) / volume 0 | `web-src-ps/a16_smooth.js` `strSmooth` | dicatat 15 Des 2026; paritas native memakai pss = 0 untuk skenario tanpa topo |
 | Garis potong topografi (daylight) hilang dari ekspor | Dengan penghalusan bawaan (pss = 3) string `potong_topo` tinggal 1 titik → tidak ditulis ke .str / .dxf (xcStrings butuh ≥ 3 titik) dan di 3D hanya sebuah titik. Varian "Tutup string" mati menulis 1 titik | `a16_smooth.js` pembungkus `dayOf` → `smLine` | dicatat 16 Des 2026 |
 | Akar kedua bug di atas | `smLine` pada cincin tertutup tanpa titik tetap: RDP mulai dari ruas titik 0 → titik m−1 yang panjangnya nol (titik sama), jarak semua titik ke "garis" = 0 → semua titik dibuang | `a16_smooth.js` `smLine` (bagian RDP) | usul perbaikan: untuk cincin, RDP dimulai dari titik terjauh dari titik 0; perlu kasus regresi di `tools/uji/uji_regresi_ps.py`. **Native diperbaiki 24 Des 2026** (`halus.rs sm_line`; perilaku HTML hanya dipakai uji paritas lewat `CINCIN_RUNTUH_SEPERTI_HTML`): pada demo bab I area 2, 11 string bench tinggal garis sehingga bench & jalannya hilang (galian 3.402.128 → 3.394.555 m³). Uji: `tests/bibir_pit.rs`; HTML diperbaiki di 0.1.48, kunci paritas belum direkam ulang |
@@ -473,6 +473,19 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
   `pso-rs/pso-core/src/lisensi.rs` + `pso-rs/pso-app/src/gerbang.rs`). Wajib dibuat sebelum native menggantikan installer.
 - **HTML 0.1.47 diperiksa (27 Des 2026):** `app-ps/index.html` hanya berubah cap versinya; isinya token backend Python di `electron/`.
   Aplikasi native tidak memakai backend itu, jadi tidak ada yang perlu diport.
+
+### 0.9.5 (29 Des 2026) — celah terhadap HTML ditutup
+
+- **Push Back / Shrinkage pit terbuka** (`edit_resize.rs`, `penampang` = `tinSec`): pit yang string lantainya tidak tertutup. HTML sendiri memberi
+  volume 0 untuk kasus ini, jadi diperbaiki dulu di 0.1.49 (tapak dari semua string), lalu dikunci: `resize_paritas`, kunci `data/edit/resize_buka.json.gz`.
+- **Jalan ke-2 dan ke-3 per area** (`jalan_area_ui.rs`, padanan a9 *Tarik arah jalan* dan a85 *Jalan berikutnya*): tarik arah, balik, hapus, panah di 3D.
+- **Overall slope aktual** (`PitFinal::lereng_total` = a5 `slopeStat`) di panel hasil, merah bila melewati batas `pO`. Paritas: `lereng_paritas`.
+- **Bangun ulang bench dari titik yang diseret** (Edit titik → *Bangun ulang bench*): `pit_final::bentuk_ulang_titik` + `edtitik_ui::satu_bench_berubah`.
+- **Jalan berbentuk pita tertutup di pit impor** (`belah_pita` / a6 `belahPita`, HTML 0.1.49): ekspor bawaan "Tutup string" menyimpan jalan sebagai
+  pita; dulu tidak terbaca sebagai jalan lama, jadi Perdalam membuat bench tanpa jalan. Uji: `pita_jalan.rs`, regresi HTML 36.
+- **Nama Kuas Dinding** (EN *Wall Brush*) menggantikan nama lama yang memakai merek dagang mainan.
+- **Demo langsung ke-4 / video 4** (`pamer4`): pit lama dari string saja → perdalam, push back, sump; garis urat → pit; ramp di dalam vs di luar batas.
+- HTML 0.1.49 lainnya (native sudah benar): RL jalan penghubung dua lantai dari area terdekat (`lnkSet`, regresi 35).
 
 ### 0.9.4 (28 Des 2026) — block model besar
 

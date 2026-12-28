@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Rekam ulang tiga video pamer (naskah pamer1–3, ps-app/src/naskah_pamer.rs) tanpa layar. Pakem isi video: PAKEM_VIDEO_DEMO.md
-# Pakai: alat/rekam_pamer.sh <folder hasil> [1|2|3|semua] [en|id|es|su] [fps=30]
+# Rekam ulang empat video pamer (naskah pamer1–4, ps-app/src/naskah_pamer.rs) tanpa layar. Pakem isi video: PAKEM_VIDEO_DEMO.md
+# Pakai: alat/rekam_pamer.sh <folder hasil> [1|2|3|4|semua] [en|id|es|su] [fps=30]
 #   Draf cepat: fps 10. PS_APP=<jalur ps-app release>, PITSTUDIO_UKURAN=1920x1080.
 # Perlu xvfb-run, ffmpeg, python3 + numpy. Keluar dengan kode 1 bila ada langkah naskah yang gagal; videonya tidak dipakai.
 set -uo pipefail
@@ -9,9 +9,9 @@ akar=$(cd "$(dirname "$0")/.." && pwd)
 app=${PS_APP:-${CARGO_TARGET_DIR:-$akar/target}/release/ps-app}
 [ -x "$app" ] || { echo "ps-app tidak ditemukan: $app (cargo build --release --locked -p ps-app)" >&2; exit 1; }
 hasil=$(realpath -m "$1"); mkdir -p "$hasil"
-no=${2:-semua}; [ "$no" = semua ] && no="1 2 3"
+no=${2:-semua}; [ "$no" = semua ] && no="1 2 3 4"
 bhs=${3:-en}; fps=${4:-30}; uk=${PITSTUDIO_UKURAN:-1920x1080}
-nama=(- Pit_Final_dan_Pit_Edit Pit_Schedule Penampang_dan_Rainbow_Contour)
+nama=(- Pit_Final_dan_Pit_Edit Pit_Schedule Penampang_dan_Rainbow_Contour Desain_Otomatis_Pit_Lama_dan_Ramp)
 satu() {
     local d o=$hasil/$1_${nama[$1]}_$bhs
     d=$(mktemp -d); mkdir "$d/cad"; cp "$app" "$d/ps-app"; echo "$bhs" > "$d/PitStudio_bahasa.txt"

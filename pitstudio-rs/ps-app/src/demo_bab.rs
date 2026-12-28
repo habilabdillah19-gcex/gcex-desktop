@@ -10,7 +10,7 @@ use std::io::Read;
 const LATIHAN: &[u8] = include_bytes!("../../data/proyek/k.pit.json.gz");
 const BM: &[u8] = include_bytes!("../../data/demo_k.mdl.gz");
 
-fn buka_gz(b: &[u8]) -> Vec<u8> {
+pub(super) fn buka_gz(b: &[u8]) -> Vec<u8> {
     let mut o = Vec::new();
     flate2::read::GzDecoder::new(b).read_to_end(&mut o).expect("data latihan utuh");
     o

@@ -1,5 +1,6 @@
-//! Naskah tiga video pamer (Inggris), semuanya pada satu tambang latihan fiktif:
-//!   pamer1 = pit final + edit pit · pamer2 = Pit Schedule dari pit itu · pamer3 = penampang + rainbow contour.
+//! Naskah empat video pamer (Inggris), semuanya pada satu tambang latihan fiktif:
+//!   pamer1 = pit final + edit pit · pamer2 = Pit Schedule dari pit itu · pamer3 = penampang + rainbow contour ·
+//!   pamer4 = pit lama dari string saja (perdalam, push back, sump) lalu garis urat → pit dan ramp dalam / luar.
 //! Garis digambar titik demi titik dan angka diketik lewat masukan asli; angka di kartu dibaca dari hasil hitungan saat itu.
 
 use super::*;
@@ -10,6 +11,9 @@ use egui::{Key, PointerButton, Pos2};
 /// sumbu urat di RL 240 (E, N): garis lantai pit
 const URAT: [[f64; 2]; 5] = [[500_650.50, 9_100_465.32], [500_739.45, 9_100_533.24], [500_853.31, 9_100_574.17], [500_929.01, 9_100_634.25], [501_002.58, 9_100_662.70]];
 const LANTAI: f64 = 240.0;
+/// pit lama pamer4 (fiktif): lantai RL 270, bench 5 m, muka 60°, berm 5 m tiap 2 bench, jalan 12 m switchback
+const PIT_LAMA: &[u8] = include_bytes!("../../data/pamer/pit_lama.str.gz");
+const BERKAS_LAMA: &str = "OLD_PIT.str";
 const TENGAH: [f64; 3] = [500_830.0, 9_100_575.0, 290.0];
 
 /// teks kartu: Inggris bila antarmuka English, selain itu Indonesia (sama dengan demo terpandu)
@@ -24,10 +28,11 @@ macro_rules! dw {
 }
 
 /// Bantuan → Demo langsung: (naskah, [Indonesia, English])
-pub const PAMER: [(&str, [&str; 2]); 3] = [
+pub const PAMER: [(&str, [&str; 2]); 4] = [
     ("pamer1", ["Pit final & Edit pit", "Final pit & Pit edit"]),
     ("pamer2", ["Pit Schedule", "Pit Schedule"]),
     ("pamer3", ["Penampang & Rainbow Contour", "Cross-section & Rainbow contour"]),
+    ("pamer4", ["Edit pit lama & pilihan ramp", "Old pit edit & ramp options"]),
 ];
 
 fn di(f: impl Fn(&App) -> Option<Pos2> + 'static) -> Sasaran {
@@ -149,6 +154,7 @@ impl App {
             "pamer1" => (video1(), false),
             "pamer2" => (video2(), true),
             "pamer3" => (video3(), true),
+            "pamer4" => (video4(), false),
             _ => return,
         };
         self.dm_siap(true, false);
@@ -168,7 +174,17 @@ impl App {
         (self.legenda, self.vtab, self.lapis_label) = (false, 0, false);
         self.kam = Kamera { yaw: -2.2, pitch: 0.5, jarak: 1500.0, target: Vec3::ZERO };
         self.bt.a.kal.start = "2027-01-04".into();
-        if v == "pamer1" {
+        if v == "pamer4" {
+            // pit lama = berkas .str biasa: hanya garis, tanpa jenis string dan tanpa parameter
+            let l = ps_core::berkas::baca_garis(&demo_bab::buka_gz(PIT_LAMA), BERKAS_LAMA).expect("pit lama").0;
+            self.lapisan.push(impor::Lapisan::dari_string(impor::Jenis::Desain, &ps_core::proyek_pit::SetString { nama: BERKAS_LAMA.into(), tampil: true, l }, None));
+            if let Some(p) = self.pit.as_mut() {
+                for (k, v) in [("rW", "12"), ("rG", "10"), ("vw", "20"), ("pO", "55")] {
+                    p["prm"][k] = json!(v);
+                }
+            }
+        }
+        if v == "pamer1" || v == "pamer4" {
             // hillshade TIN topografi ditonjolkan, kontur 5 m tipis; warna pengguna kembali saat demo ditutup (`Simpanan.wr`)
             self.wr.topo = ps_core::topowarna::TopoWarna { k: 1.0, alt: 40.0, kc: 0x7f8763, ..Default::default() };
         }
@@ -825,4 +841,282 @@ fn video3() -> Vec<Op> {
         Op::Diam(500.0),
     ]);
     v
+}
+
+// ==================================================================== 4 · pit lama + pilihan ramp
+
+const B4: [&str; 2] = ["PIT STUDIO · AUTOMATED DESIGN", "PIT STUDIO · DESAIN OTOMATIS"];
+/// garis batas di permukaan untuk pembanding ramp
+fn batas4() -> [[f64; 2]; 4] {
+    persegi(500_826.0, 9_100_575.0, 120.0, 70.0)
+}
+fn tunggu_edit() -> Op {
+    Op::Tunggu(Box::new(|a| a.pf.jalan.is_none()), 900_000.0)
+}
+/// overall slope paling curam masih dalam batas pO
+fn lereng_aman(a: &App) -> bool {
+    let b = a.prm_f("pO").unwrap_or(0.0);
+    a.pf.hasil.as_ref().and_then(|h| h.lereng_total()).is_some_and(|l| l.curam <= b + 0.5)
+}
+
+fn video4() -> Vec<Op> {
+    vec![
+        kw(TENGAH, -2.2, 0.6, 1200.0, 50.0),
+        Op::Diam(100.0),
+        Op::Judul(d("Automated Pit Design", "Desain Pit Otomatis").into(), d("Edit an old pit from its strings, then compare ramp options", "Edit pit lama dari string-nya, lalu bandingkan pilihan ramp").into(), 6000.0),
+        k(d(B4[0], B4[1]), d("All you have is an old .str file", "Yang tersisa hanya berkas .str lama"), d("Crest, toe and road lines on a hillshaded topography TIN. No parameters, no design history. All data in this demo is fictitious.", "Garis crest, toe dan jalan di atas TIN topografi dengan hillshade. Tanpa parameter, tanpa riwayat desain. Semua data di demo ini fiktif.")),
+        kw(TENGAH, -1.4, 0.85, 900.0, 9000.0),
+        Op::TungguKamera,
+        // ------------------------------------------------------------ baca pit lama
+        k(d("1 · READ THE OLD PIT", "1 · BACA PIT LAMA"), d("Strings become an editable pit", "String menjadi pit yang bisa diedit"), d("Pick the imported strings. Pit Studio rebuilds the surface and measures the old design.", "Pilih string impornya. Pit Studio membangun permukaannya dan mengukur desain lamanya.")),
+        klik("✎ Edit pit"),
+        Op::Diam(700.0),
+        rakit(|_| vec![klik(&tr!("□ Pit impor: {}", BERKAS_LAMA))]),
+        tunggu_pit(),
+        Op::Klik(Sasaran::Lapis(BERKAS_LAMA.into())),
+        Op::Tunggu(Box::new(|a| a.pf.terbaca.is_some()), 10_000.0),
+        rakit(lama_terbaca),
+    ]
+}
+
+fn lama_terbaca(a: &mut App) -> Vec<Op> {
+    let (Some(h), Some(x)) = (a.pf.hasil.clone(), a.pf.terbaca) else { return vec![Op::Periksa("pit lama terbaca", |_| false)] };
+    let l = h.lereng_total();
+    eprintln!("pit lama: {:.0} m³ · lantai {} · H {} A {} B {} N {} · lereng {l:?}", h.vol.tot, h.hasil.zmin, x.h, x.a, x.b, x.n);
+    vec![
+        Op::Periksa("parameter pit lama terbaca benar", |a| a.pf.terbaca.is_some_and(|x| (x.h - 5.0).abs() < 0.1 && (x.a - 60.0).abs() < 1.0 && (x.b - 5.0).abs() < 0.2 && x.n == 2.0)),
+        Op::Periksa("overall slope pit lama dalam batas", lereng_aman),
+        k(
+            d("1 · READ THE OLD PIT", "1 · BACA PIT LAMA"),
+            d("Bench parameters, estimated", "Parameter bench, diperkirakan"),
+            &dw!("Read from the lines alone: benches {} m high, face about {}°, a {} m berm every {} benches. Floor at RL {}.", "Dibaca dari garisnya saja: bench {} m, muka sekitar {}°, berm {} m tiap {} bench. Lantai di RL {}.", angka(x.h, 1), angka(x.a, 0), angka(x.b, 1), angka(x.n, 0), angka(h.hasil.zmin, 0)),
+        ),
+        kw([TENGAH[0], TENGAH[1], 300.0], -2.3, 0.8, 760.0, 6500.0),
+        Op::TungguKamera,
+        klik("Pakai parameter ini"),
+        Op::Periksa("parameter dipakai", |a| a.prm_f("pH") == Some(5.0) && a.prm_f("pA") == Some(60.0) && a.prm_f("pN") == Some(2.0)),
+        Op::Diam(700.0),
+        rakit(dalam4),
+    ]
+}
+
+fn dalam4(a: &mut App) -> Vec<Op> {
+    let Some(h) = a.pf.hasil.clone() else { return Vec::new() };
+    let v0 = h.vol.tot;
+    let mut v = vec![
+        k(d("2 · DEEPEN", "2 · PERDALAM"), d("15 m deeper, one command", "15 m lebih dalam, satu perintah"), d("Type the new floor, RL 255. New benches follow the old geometry, the wall is pushed back where they need room, and the old road is measured and continued.", "Ketik lantai baru, RL 255. Bench baru mengikuti geometri lama, dinding didorong bila kurang tempat, dan jalan lama diukur lalu diteruskan.")),
+        kw([500_850.0, 9_100_590.0, 270.0], -2.2, 0.9, 480.0, 5000.0),
+        Op::TungguKamera,
+    ];
+    v.extend(isi("RL lantai baru", "255"));
+    v.extend([
+        klik("Perdalam"),
+        tunggu_edit(),
+        Op::Periksa("lantai RL 255 dan jalan lama diteruskan", |a| a.pf.galat.is_empty() && a.pf.hasil.as_ref().is_some_and(|h| (h.hasil.zmin - 255.0).abs() < 0.1 && h.hasil.s.iter().any(|s| s.t == "road" && s.pts.iter().any(|p| p[2] < 256.0)))),
+        Op::Periksa("overall slope sesudah diperdalam dalam batas", lereng_aman),
+        rakit(move |a| {
+            let h = a.pf.hasil.clone().expect("pit");
+            eprintln!("perdalam: {:+.0} m³ · {:?} · {:?}", h.vol.tot - v0, h.hasil.info, h.hasil.warn);
+            let c = h.lereng_total().map_or(0.0, |l| l.curam);
+            vec![k(
+                d("2 · DEEPEN", "2 · PERDALAM"),
+                d("The old road carries on", "Jalan lama berlanjut"),
+                &dw!("Same width, same grade, down to the new floor. {} m³ of digging, steepest overall slope {}° against a 55° limit.", "Lebar sama, kemiringan sama, sampai ke lantai baru. Galian {} m³, overall slope paling curam {}° dari batas 55°.", ribu(h.vol.tot - v0), angka(c, 0)),
+            )]
+        }),
+        kw([500_850.0, 9_100_590.0, 262.0], -0.9, 0.85, 420.0, 9000.0),
+        Op::TungguKamera,
+        rakit(dorong4),
+    ]);
+    v
+}
+
+fn dorong4(a: &mut App) -> Vec<Op> {
+    let v0 = a.pf.hasil.as_ref().map_or(0.0, |h| h.vol.tot);
+    let mut v = vec![
+        k(d("3 · PUSH BACK ONE WALL", "3 · PUSH BACK SATU DINDING"), d("Draw a zone, type 10 m", "Gambar zona, ketik 10 m"), d("Only the wall inside the zone moves. The rest of the pit stays exactly where it is.", "Hanya dinding di dalam zona yang bergeser. Bagian pit lainnya tetap di tempatnya.")),
+        kw([500_870.0, 9_100_640.0, 290.0], -std::f32::consts::FRAC_PI_2, 1.5, 800.0, 4500.0),
+        Op::TungguKamera,
+    ];
+    v.extend(zona(persegi(500_870.0, 9_100_680.0, 90.0, 80.0)));
+    v.extend(isi("Jarak", "10"));
+    v.extend([
+        kw([500_880.0, 9_100_640.0, 285.0], -2.1, 0.8, 620.0, 3500.0),
+        Op::TungguKamera,
+        klik("Push Back"),
+        tunggu_edit(),
+        Op::Periksa("push back zona", |a| a.pf.galat.is_empty() && lereng_aman(a)),
+        rakit(move |a| {
+            let h = a.pf.hasil.clone().expect("pit");
+            eprintln!("push back: {:+.0} m³ · {:?} · {:?}", h.vol.tot - v0, h.hasil.info, h.hasil.warn);
+            vec![k(d("3 · PUSH BACK ONE WALL", "3 · PUSH BACK SATU DINDING"), d("Benches and road move together", "Bench dan jalan bergeser bersama"), &dw!("{} m³. Crests, toes and berms in the zone shift as one, so the design stays connected.", "{} m³. Crest, toe dan berm di zona bergeser bersama, jadi desainnya tetap menyambung.", ribu(h.vol.tot - v0)))]
+        }),
+        kw([500_880.0, 9_100_640.0, 285.0], -1.3, 0.9, 560.0, 7000.0),
+        Op::TungguKamera,
+        klik("Hapus zona"),
+        rakit(sump4),
+    ]);
+    v
+}
+
+fn sump4(a: &mut App) -> Vec<Op> {
+    let v0 = a.pf.hasil.as_ref().map_or(0.0, |h| h.vol.tot);
+    let mut v = vec![
+        k(d("4 · ADD A SUMP", "4 · TAMBAH SUMP"), d("Same command, inside a zone", "Perintah yang sama, di dalam zona"), d("Outline part of the floor and deepen again: 5 m lower, with its own ramp for the pump.", "Gambar sebagian lantai lalu perdalam lagi: 5 m lebih rendah, dengan ramp sendiri untuk pompa.")),
+        kw([500_900.0, 9_100_615.0, 256.0], -std::f32::consts::FRAC_PI_2, 1.5, 420.0, 4500.0),
+        Op::TungguKamera,
+    ];
+    v.extend(zona(persegi(500_900.0, 9_100_615.0, 60.0, 40.0)));
+    v.extend(isi("Lantai sump min", "6"));
+    v.push(rakit(|a| if a.pf.sump_jalan { Vec::new() } else { vec![klik("Jalan ke sump")] }));
+    v.extend(isi("RL lantai baru", "250"));
+    v.extend([
+        klik("Perdalam"),
+        tunggu_edit(),
+        Op::Periksa("sump RL 250", |a| a.pf.galat.is_empty() && a.pf.hasil.as_ref().is_some_and(|h| (h.hasil.zmin - 250.0).abs() < 0.1)),
+        rakit(move |a| {
+            let h = a.pf.hasil.clone().expect("pit");
+            eprintln!("sump: {:+.0} m³ · {:?} · {:?}", h.vol.tot - v0, h.hasil.info, h.hasil.warn);
+            vec![k(d("4 · ADD A SUMP", "4 · TAMBAH SUMP"), d("From old lines to a new plan", "Dari garis lama ke rencana baru"), &dw!("Sump at RL 250, {} m³. Three edits, and every wall still follows the old bench geometry.", "Sump di RL 250, {} m³. Tiga kali edit, dan semua dinding tetap mengikuti geometri bench lama.", ribu(h.vol.tot - v0)))]
+        }),
+        kw([500_900.0, 9_100_615.0, 253.0], -1.0, 0.95, 330.0, 5500.0),
+        Op::TungguKamera,
+        kw(TENGAH, -1.7, 0.75, 850.0, 6000.0),
+        Op::TungguKamera,
+        klik("Hapus zona"),
+        rakit(urat4),
+    ]);
+    v
+}
+
+/// garis urat → pit dari lantai ke atas
+fn urat4(_: &mut App) -> Vec<Op> {
+    let mut v = vec![
+        k(d("5 · VEIN LINE TO PIT", "5 · GARIS URAT JADI PIT"), d("Bottom-up: start from the ore", "Bawah ke atas: mulai dari ore"), d("A new design this time. Hide the ground, slice at RL 270 and trace the vein. That line is the only shape you draw.", "Kali ini desain baru. Sembunyikan topografi, sayat di RL 270, lalu ikuti uratnya. Hanya garis itu yang digambar.")),
+        klik("Hapus hasil"),
+        Op::Periksa("hasil lama dihapus", |a| a.pf.hasil.is_none()),
+        klik("+ Desain baru"),
+        Op::Diam(500.0),
+    ];
+    v.extend(gulir(14));
+    v.extend([
+        jalan(|a| {
+            a.b3.on = true;
+            a.kotor = true;
+        }),
+        Op::Klik(Sasaran::Lapis("Topografi".into())),
+        kw([TENGAH[0], TENGAH[1], 270.0], -std::f32::consts::FRAC_PI_2, 1.5, 820.0, 4200.0),
+        Op::Klik(Sasaran::IsianKe("RL dasar".into(), 0, 16.0)),
+        Op::Diam(200.0),
+    ]);
+    v.extend(isi("RL dasar", "270"));
+    v.extend([
+        klik("Gambar garis urat"),
+        Op::Diam(300.0),
+        klik_di(|a| Some(a.rect_3d.min + Vec2::new(25.0, 67.0))),
+        Op::Periksa("tampilan disayat di RL dasar", |a| a.dga.sayat),
+        Op::TungguKamera,
+        Op::Diam(700.0),
+    ]);
+    for q in URAT {
+        v.push(klik_di(move |a| a.layar3(q[0], q[1], 270.0)));
+        v.push(Op::Diam(200.0));
+    }
+    v.extend([
+        Op::Diam(300.0),
+        Op::Tombol(Key::Enter),
+        Op::Periksa("garis urat 5 titik di RL 270", |a| a.pit.as_ref().is_some_and(|p| p["base"]["src"].as_array().is_some_and(|s| s.len() == 5) && p["base"]["z"] == json!(270.0))),
+        jalan(|a| (a.b3.on, a.kotor) = (false, true)),
+        Op::Klik(Sasaran::Lapis("Topografi".into())),
+        kw(TENGAH, 1.9, 0.8, 1000.0, 3500.0),
+        jalan(|a| a.pf.sampai = Some(1e9)),
+        klik("Buat pit"),
+        tunggu_pit(),
+        jalan(|a| a.ra.buka = false),
+        rakit(gali4),
+    ]);
+    v
+}
+
+fn gali4(a: &mut App) -> Vec<Op> {
+    let (Some((lo, hi)), Some(m), Some(h)) = (a.bibir(), a.mulut_jalan(), a.pf.hasil.clone()) else { return vec![Op::Periksa("pit tidak jadi", |_| false)] };
+    eprintln!("urat: {:.0} m³ · bibir {:.1}–{:.1} · mulut jalan {m:?} · {:?}", h.vol.tot, lo[2], hi[2], h.hasil.warn);
+    vec![
+        Op::Periksa("pit urat tanpa peringatan", |a| a.peringatan() == 0 && lereng_aman(a)),
+        Op::Periksa("ramp keluar di seperempat terendah bibir pit", |a| a.bibir().zip(a.mulut_jalan()).is_some_and(|((lo, hi), m)| m[2] < lo[2] + 0.25 * (hi[2] - lo[2]))),
+        Op::Gali(hi[2], 270.0, 9000.0),
+        kw([TENGAH[0], TENGAH[1], 295.0], 1.3, 0.9, 900.0, 9000.0),
+        Op::TungguKamera,
+        jalan(|a| (a.pf.sampai, a.kotor) = (None, true)),
+        k(
+            d("5 · VEIN LINE TO PIT", "5 · GARIS URAT JADI PIT"),
+            d("The ramp finds the low side", "Ramp memilih sisi rendah"),
+            &dw!("The rim runs from RL {:.0} to RL {:.0}. The ramp exits at RL {:.0}, on the low side of the topography, so loaded trucks climb less.", "Bibir pit ada di RL {:.0} sampai RL {:.0}. Ramp keluar di RL {:.0}, di sisi rendah topografi, supaya tanjakan truk bermuatan lebih pendek.", lo[2], hi[2], m[2]),
+        ),
+        kw([m[0], m[1], m[2] - 15.0], 1.35, 0.75, 450.0, 6500.0),
+        Op::TungguKamera,
+        Op::Ke(di(move |a| a.layar3(m[0], m[1], m[2]))),
+        Op::Diam(1500.0),
+        rakit(batas_topo4),
+    ]
+}
+
+/// batas di permukaan → pit dari atas ke bawah → ramp di dalam vs di luar batas
+fn batas_topo4(_: &mut App) -> Vec<Op> {
+    let mut v = vec![
+        k(d("6 · RAMP INSIDE OR OUTSIDE?", "6 · RAMP DI DALAM ATAU DI LUAR?"), d("Top-down: start from a surface limit", "Atas ke bawah: mulai dari batas permukaan"), d("Now the limit is on the surface. Click its corners on the topography and the pit is built downward from there.", "Sekarang batasnya ada di permukaan. Klik sudut-sudutnya di topografi, lalu pit dibangun turun dari situ.")),
+        klik("+ Desain baru"),
+        Op::Diam(400.0),
+    ];
+    v.extend(gulir(14));
+    v.extend([klik("Batas topo"), kw(TENGAH, -std::f32::consts::FRAC_PI_2, 1.5, 720.0, 4000.0), Op::TungguKamera, klik("Gambar poligon"), Op::Diam(300.0)]);
+    for p in batas4() {
+        v.push(klik_di(move |a| a.layar_muka(p[0], p[1])));
+        v.push(Op::Diam(200.0));
+    }
+    v.extend([
+        Op::Diam(300.0),
+        Op::Tombol(Key::Enter),
+        Op::Periksa("batas topo 4 titik", |a| a.pit.as_ref().is_some_and(|p| p["base"]["mode"] == "topo" && p["base"]["src"].as_array().is_some_and(|s| s.len() == 4))),
+        klik("Buat pit"),
+        tunggu_pit(),
+        jalan(|a| a.ra.buka = false),
+        kw([TENGAH[0], TENGAH[1], 310.0], -2.1, 0.85, 560.0, 6000.0),
+        Op::TungguKamera,
+        k(d("6 · RAMP INSIDE OR OUTSIDE?", "6 · RAMP DI DALAM ATAU DI LUAR?"), d("The ramp takes floor space", "Ramp memakan ruang lantai"), d("Cut inside the limit, the ramp narrows the floor. Ask for a comparison with the ramp pushed outside.", "Bila dipotong ke dalam batas, ramp menyempitkan lantai. Minta pembanding dengan ramp didorong ke luar.")),
+        rakit(|_| vec![klik(&format!("{} ▾", t("Desain")))]),
+        Op::Diam(500.0),
+        klik("↝ Bandingkan ramp di luar poligon…"),
+        Op::Tunggu(Box::new(|a| a.ro.banding().is_some() || !a.ro.galat.is_empty()), 900_000.0),
+        rakit(ramp4),
+    ]);
+    v
+}
+
+fn ramp4(a: &mut App) -> Vec<Op> {
+    let Some(b) = a.ro.banding() else { return vec![Op::Periksa("pembanding ramp", |_| false)] };
+    let (i, o, out) = (b.dalam, b.luar, b.keluar);
+    eprintln!("ramp: dalam {i:?} luar {o:?} keluar {out:.1} saran {:?}", b.saran());
+    vec![
+        Op::Periksa("ramp luar disarankan", |a| a.ro.banding().is_some_and(|b| b.saran() == ps_core::desain::ramp_luar::Saran::Pakai)),
+        k(
+            d("6 · RAMP INSIDE OR OUTSIDE?", "6 · RAMP DI DALAM ATAU DI LUAR?"),
+            d("Both designs, side by side", "Dua desain, berdampingan"),
+            &dw!("Ramp outside: floor {} → {} m² and RL {} → {}. The price: {} m³ more digging and up to {} m beyond the limit.", "Ramp di luar: lantai {} → {} m² dan RL {} → {}. Harganya: galian bertambah {} m³ dan keluar batas sampai {} m.", angka(i.luas_lantai, 0), angka(o.luas_lantai, 0), angka(i.z_lantai, 0), angka(o.z_lantai, 0), angka(o.vol - i.vol, 0), angka(out, 0)),
+        ),
+        Op::Ke(crate::naskah::teks("Luas lantai")),
+        Op::Diam(2500.0),
+        Op::Ke(crate::naskah::teks("Volume galian")),
+        Op::Diam(2500.0),
+        klik("✓ Pakai ramp di luar"),
+        Op::Tunggu(Box::new(|a| a.pf.hasil.is_some() && a.pf.jalan.is_none()), 900_000.0),
+        jalan(|a| (a.ro.buka, a.ra.buka) = (false, false)),
+        Op::Periksa("ramp luar dipakai", |a| a.pf.galat.is_empty() && a.pf.hasil.is_some()),
+        kw([TENGAH[0], TENGAH[1], 310.0], -1.2, 0.85, 560.0, 7000.0),
+        Op::TungguKamera,
+        k(d(B4[0], B4[1]), d("The engineer decides, the software drafts", "Engineer memutuskan, software menggambar"), d("Bottom-up, top-down, or from an old pit: each edit takes one input and shows its cost. Final checks on geotechnics and permits stay with you.", "Dari bawah, dari atas, atau dari pit lama: tiap edit cukup satu masukan dan langsung terlihat biayanya. Pemeriksaan akhir geoteknik dan izin tetap di tangan Anda.")),
+        kw(TENGAH, -0.6, 0.7, 850.0, 9000.0),
+        Op::TungguKamera,
+        Op::Diam(500.0),
+    ]
 }

@@ -1227,8 +1227,66 @@ pub fn uji_auto(l: &[Vec<P3>], sel: usize) -> Option<([f64; 2], f64)> {
     auto_ramp(&s, sel, &s[sel].pts)
 }
 
+/// `belahPita(l)`: jalan yang disimpan sebagai pita tertutup (ekspor "Tutup string") dibelah kembali menjadi dua tepi jalan.
+/// Dipilih pasangan sisi ujung (terendah, tertinggi) dengan lebar paling seragam; bukan pita = tidak diubah.
+fn belah_pita(l: &[P3]) -> Vec<Vec<P3>> {
+    let utuh = || vec![l.to_vec()];
+    let Some(n) = l.len().checked_sub(1).filter(|n| *n >= 6) else { return utuh() };
+    if hypot(l[0][0] - l[n][0], l[0][1] - l[n][1]) > 0.01 || (l[0][2] - l[n][2]).abs() > 0.01 {
+        return utuh();
+    }
+    let (mut a, mut b) = (1e9f64, -1e9f64);
+    let mut c = vec![0.0];
+    let mut by: std::collections::HashMap<i64, usize> = Default::default();
+    for i in 0..n {
+        let (p, q) = (l[i], l[i + 1]);
+        (a, b) = (a.min(p[2]), b.max(p[2]));
+        *by.entry(super::klip::js_round(p[2] * 10.0) as i64).or_default() += 1;
+        c.push(c[i] + hypot(q[0] - p[0], q[1] - p[1]));
+    }
+    if b - a < 2.0 || by.values().max().is_some_and(|m| 2 * m > n) {
+        return utuh();
+    }
+    let (pj, t) = (c[n], ((b - a) / 4.0).min(3.0));
+    let z = |i: usize| (l[i][2] + l[i + 1][2]) / 2.0;
+    let di = |s: f64| {
+        let s = s.rem_euclid(pj);
+        let u = c.partition_point(|x| *x <= s).clamp(1, n) - 1;
+        let d = c[u + 1] - c[u];
+        let f = if d > 0.0 { (s - c[u]) / d } else { 0.0 };
+        [l[u][0] + f * (l[u + 1][0] - l[u][0]), l[u][1] + f * (l[u + 1][1] - l[u][1])]
+    };
+    let mut best: Option<(f64, usize, usize)> = None;
+    for i in (0..n).filter(|&i| z(i) < a + t) {
+        for j in (0..n).filter(|&j| z(j) > b - t) {
+            let na = (j + n - i) % n;
+            if na < 3 || n - na < 3 {
+                continue;
+            }
+            let (la, lb) = ((c[j] - c[i + 1]).rem_euclid(pj), (c[i] - c[j + 1]).rem_euclid(pj));
+            let (mut d, mut d2) = (0.0, 0.0);
+            for k in 0..=16 {
+                let f = k as f64 / 16.0;
+                let (p, q) = (di(c[i + 1] + la * f), di(c[i] - lb * f));
+                let h = hypot(p[0] - q[0], p[1] - q[1]);
+                d += h;
+                d2 += h * h;
+            }
+            d /= 17.0;
+            let s = (d2 / 17.0 - d * d).max(0.0).sqrt();
+            if s < 0.3 * d && d < 40.0 && d < 1.5 * la.min(lb) && best.is_none_or(|b| s < b.0) {
+                best = Some((s, i, j));
+            }
+        }
+    }
+    let Some((_, i, j)) = best else { return utuh() };
+    let na = (j + n - i) % n;
+    vec![(1..=na).map(|k| l[(i + k) % n]).collect(), (0..n - na).map(|k| l[(i + n - k) % n]).collect()]
+}
+
 /// Pit dari string hasil Edit titik (seperti `edLoad` + Perbarui permukaan): string `l` dibaca `oldS`, tapak `footOf`.
 pub fn dari_l(pj: &serde_json::Value, l: &[Vec<P3>]) -> Result<HasilEdit, String> {
+    let l = &l.iter().flat_map(|q| belah_pita(q)).collect::<Vec<_>>()[..];
     let k = Konteks::dari_pit(pj)?;
     let op = Opsi::default();
     let m = Mesin::new(&k, &op);

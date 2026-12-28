@@ -1,4 +1,4 @@
-//! Edit pit → Push Back / Shrinkage (tahap 8f) — port a6 `runResize(kind,d)` Pit Studio HTML 0.1.39 + kuas Kuas Dinding (a14 pdApply, `ED.brush`):
+//! Edit pit → Push Back / Shrinkage (tahap 8f) — port a6 `runResize(kind,d)` Pit Studio HTML 0.1.39 + Kuas Dinding (a14 pdApply, `ED.brush`):
 //! semua string pit lama digeser horizontal oleh SATU medan geser (normal keluar dari lantai yang dibulatkan, dihaluskan di ruang),
 //! opsional dibatasi poligon zona (transisi max(2d, 20) m). Push Back menambah bench ke atas bila crest teratas masuk ke batuan.
 //! Tali mulut jalan yang ikut digeser dicatat ke `ktm` (a92 KTM) → dikecualikan dari triangulasi permukaan (`kt::kt_make`).
@@ -182,7 +182,7 @@ impl<'a> Mesin<'a> {
         let rf: Vec<Vec<P2>> = ref_p.iter().filter(|r| c_area(r) > 0.0).map(|r| kl.ring_of(r)).collect();
         let mut zr: Option<Vec<Vec<P2>>> = zona.filter(|z| !z.is_empty()).map(|z| z.iter().map(|r| kl.ring_of(&kl.to_c(r))).collect());
         let mut tt = (2.0 * d).max(20.0);
-        // kuas Kuas Dinding: lingkaran di titik sapuan yang diproyeksikan ke tepi lantai (acuan kolom), transisi ½ jari-jari
+        // Kuas Dinding: lingkaran di titik sapuan yang diproyeksikan ke tepi lantai (acuan kolom), transisi ½ jari-jari
         if let Some((titik, r)) = kuas.filter(|_| !rf.is_empty()) {
             let c: Paths = titik
                 .iter()
