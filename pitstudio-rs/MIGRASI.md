@@ -478,6 +478,7 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
 
 - **Tiga naskah pamer** `naskah_pamer.rs` (`PITSTUDIO_NASKAH=pamer1|2|3`, rekam: `alat/rekam_pamer.sh`) dan **Bantuan → Demo langsung** memakai
   naskah yang sama (`App::mulai_pamer`, kait uji `PITSTUDIO_PAMER`). Pakem: `PAKEM_VIDEO_DEMO.md`. Hanya native; tidak ada di HTML.
+- Naskah `pamer2` memeriksa batas SR benar-benar berlaku dan putaran tampil sebagai permukaan.
 - Mesin naskah: tangkapan layar berantai, kartu di atas LAPISAN, tombol panel kanan di luar layar digulir otomatis, teks dua bahasa.
 - **Bug: garis pratinjau digitasi melebar** (`Shape::closed_line` pada belokan tajam / titik kembar, vertex NaN) → digambar per ruas
   (`digit_ui::ruas_garis`, uji `garis_digitasi_tidak_melebar`).

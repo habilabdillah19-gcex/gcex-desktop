@@ -625,6 +625,7 @@ fn video2() -> Vec<Op> {
         kr(d("6 · STRIP RATIO", "6 · STRIP RATIO"), d("Ore and waste move together", "Ore dan waste bergerak bersama"), |x| {
             dw!("Highest weekly strip ratio is now {}, and the target is met in {} % of the weeks. Waste is stripped before it blocks the ore.", "SR mingguan tertinggi kini {}, dan target tercapai di {} % minggu. Waste dikupas sebelum menghalangi ore.", angka(x.sr, 1), x.kena)
         }),
+        Op::Periksa("batas SR 2 berlaku", |a| ringkas(a).sr < 2.05),
         Op::Ke(di(|a| a.kartu0.map(|p| p + Vec2::new(300.0, 0.0)))),
         Op::Roda(-55.0, 26),
         Op::Diam(1200.0),
@@ -633,9 +634,12 @@ fn video2() -> Vec<Op> {
         // ------------------------------------------------------------ putar
         k(d("7 · PLAY THE PLAN", "7 · PUTAR RENCANA"), d("Down to the lowest point", "Turun ke titik terendah"), d("Week by week the pit steps down along the ramp. The floor at RL 240 comes last, with the upper benches already clear.", "Minggu demi minggu pit turun mengikuti ramp. Lantai RL 240 digali terakhir, saat bench di atasnya sudah bersih.")),
         Op::Klik(Sasaran::Di("×".into(), 0.5, 0.98)),
+        // tunggu panel jadwal benar-benar tertutup: tombol "Permukaan" juga ada di sana
+        Op::Diam(300.0),
         klik("Permukaan"),
         kw(TENGAH, 1.9, 0.8, 900.0, 3500.0),
         Op::TungguKamera,
+        Op::Periksa("diputar sebagai permukaan, tanpa alat", |a| a.bt.muka && !a.alat),
         klik("▶"),
         kw([TENGAH[0], TENGAH[1], 270.0], 1.35, 0.95, 960.0, 24_000.0),
         Op::Ke(di(|a| Some(a.rect_3d.min + Vec2::new(a.rect_3d.width() * 0.93, a.rect_3d.height() * 0.8)))),
@@ -672,6 +676,8 @@ fn video2() -> Vec<Op> {
             dw!("{} weeks from first cut to final floor. Three rules a mine planner checks on every bench, now built into the run.", "{} minggu dari galian pertama sampai lantai akhir. Tiga hal yang selalu diperiksa mine planner di tiap bench, kini ikut dihitung.", x.minggu)
         }),
         Op::Klik(Sasaran::Di("×".into(), 0.5, 0.98)),
+        // tunggu panel jadwal benar-benar tertutup: tombol "Permukaan" juga ada di sana
+        Op::Diam(300.0),
         jalan(|a| a.tampil.sampai_periode = a.proyek.periode.len() as _),
         klik("Permukaan"),
         kw([TENGAH[0], TENGAH[1], 270.0], 1.7, 0.85, 900.0, 8000.0),

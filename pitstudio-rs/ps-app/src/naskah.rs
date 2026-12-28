@@ -235,6 +235,25 @@ impl Naskah {
         Some((c, r.width().min(r.height()) as f64))
     }
 
+    /// titik `p` di panel kanan tersembunyi di luar bagian yang terlihat → (tempat memutar roda, langkah roda).
+    /// Panel Pit Schedule berakhir di atas lini waktu; panel Properti sampai bilah status.
+    fn gulir_ke(&self, app: &App, p: Pos2, sela: f32) -> Option<(Pos2, f32)> {
+        let r = app.rect_3d;
+        let properti = self.lebar - 300.0;
+        let jadwal = app.ps_buka && p.x < properti;
+        let (x, bawah) = if jadwal { (r.right() + 150.0, r.bottom()) } else { (properti.max(r.right()) + 150.0, self.tinggi - 24.0) };
+        let d = if p.x <= r.right() {
+            return None;
+        } else if p.y > bawah - sela {
+            -60.0
+        } else if jadwal && p.y < r.top() {
+            60.0
+        } else {
+            return None;
+        };
+        Some((Pos2::new(x, r.center().y), d))
+    }
+
     fn pindah(&mut self, p: Pos2) {
         if (p - self.pos).length() > 0.01 {
             self.pos = p;
@@ -318,11 +337,8 @@ impl Naskah {
                     11 if dt >= 60.0 => {
                         jl.t0 = t;
                         jl.i += 1;
-                        let r = app.rect_3d;
-                        match self.posisi(app, s) {
-                            Some((p, _)) if jl.i < 120 && (p.y < r.top() + 20.0 || p.y > r.bottom() - 24.0) => {
-                                self.keluar.push(roda(if p.y > r.center().y { -60.0 } else { 60.0 }));
-                            }
+                        match self.posisi(app, s).map(|q| (q.0, self.gulir_ke(app, q.0, 24.0))) {
+                            Some((_, Some((_, d)))) if jl.i < 120 => self.keluar.push(roda(d)),
                             _ => {
                                 jl.fase = 0;
                                 // cukup sekali: bila tetap di luar, klik apa adanya
@@ -331,8 +347,8 @@ impl Naskah {
                         }
                     }
                     0 => match self.posisi(app, s) {
-                        Some((p, _)) if jl.tahan >= 0.0 && !matches!(s, Sasaran::Hitung(_)) && p.x > app.rect_3d.right() && p.y > self.tinggi - 24.0 => {
-                            jl.p = Pos2::new(app.rect_3d.right() + 150.0, app.rect_3d.center().y);
+                        Some((p, _)) if jl.tahan >= 0.0 && !matches!(s, Sasaran::Hitung(_)) && self.gulir_ke(app, p, 14.0).is_some() => {
+                            jl.p = self.gulir_ke(app, p, 14.0).expect("arah gulir").0;
                             jl.lin = Some(rencana([self.pos.x as f64, self.pos.y as f64], [jl.p.x as f64, jl.p.y as f64], 20.0, &mut self.acak));
                             jl.fase = 10;
                             jl.t0 = t;
