@@ -20,6 +20,10 @@ Menjalankan uji: `cd pso-rs && cargo test --release`. Kunci jawaban baru: `pytho
 | 5 | Demo terpandu 21 langkah (port `DEMO_LANGKAH` HTML: kamera, putar 3D, .mdl, Lengkapi grid, KBM, tampilan), wireframe & bor di 3D, gerbang lisensi GC-Ex, ikon | **selesai** — `demo.rs`, `ui_3d.rs`, `gerbang.rs`, `pso-core/src/lisensi.rs` (identik `electron/license.js`). Demo native memakai model sintetis bawaan, bukan `.owproj` pengguna |
 | 6 | CI + installer NSIS + Release | **selesai (prototipe, berdampingan dengan HTML)** — langkah "Pit Shell Optimization native" di `build-windows.yml`: `cargo test` wajib lulus, bangun `pso.exe` (runtime C statis), zip portabel + installer NSIS per-pengguna tanpa admin (`installer/pso.nsi`, diuji pasang senyap), daftar lisensi crate; `kemas_rilis.py` bagian 5 memasukkannya ke Release. Gagal = hanya berkas native yang tidak terbit. HTML/Electron TETAP rilis resmi; pensiun HTML menunggu keputusan pemilik setelah tampilan diperiksa di Windows nyata |
 
+Audit menu (native 0.1.7 = HTML 0.1.14, 27 Des 2026): menu, bilah alat dan project tree disamakan dengan HTML yang sudah dirapikan
+(Data masukan / Pemodelan / Optimasi / Hasil; impor menu Data menyesuaikan prasyarat lewat `App::prasyarat_impor`, sama dengan
+`PRASYARAT_IMPOR` HTML). Skema (`pso-core/data/skema.json`, `kamus.json`, `data/mesin/tampil_k.json.gz`) diekspor ulang dari HTML.
+
 Catatan teknis tahap 1a: Dinic memakai struktur graf/urutan busur identik dengan HTML (hasil bit-sama); trig/hypot Rust vs V8
 berbeda ≤ 1 ulp, aman karena kerucut lereng memakai toleransi 1e-6 (sama dengan HTML). Data golden ≈ 0,5 MB (`data/mesin/`).
 

@@ -2,6 +2,7 @@
 use crate::*;
 use eframe::egui::{self, RichText};
 use pso_core::sesi::{fmt_id, Jenis};
+use crate::ui_pohon::{TREE_OPTIMASI, TREE_PEMODELAN};
 
 impl App {
     fn mi(&mut self, ui: &mut egui::Ui, teks: &str, kbd: &str, aktif: bool) -> bool {
@@ -18,7 +19,7 @@ impl App {
         r
     }
     fn mi_impor(&mut self, ui: &mut egui::Ui, teks: &str, id: &str) {
-        if self.mi(ui, teks, "", true) { self.impor(id); }
+        if self.mi(ui, teks, "", true) { self.impor_menu(id); }
     }
     pub fn pilih_grup(&mut self, g: &str, fokus: Option<&str>) {
         self.grup = g.to_string();
@@ -40,40 +41,40 @@ impl App {
                 if self.mi(ui, "Simpan proyek sebagai…", "Ctrl+Shift+S", true) { self.simpan_sebagai(); }
                 if self.mi(ui, "Properti proyek…", "", true) { self.pilih_grup("Proyek", Some("namaProyek")); }
                 ui.separator();
-                if self.mi(ui, "Muat parameter (JSON)…", "", true) { self.muat_parameter(); }
-                if self.mi(ui, "Simpan parameter (JSON)", "", true) { self.simpan_parameter(); }
+                ui.menu_button(self.t("Parameter (JSON)"), |ui| {
+                    if self.mi(ui, "Impor parameter…", "", true) { self.muat_parameter(); }
+                    if self.mi(ui, "Ekspor parameter", "", true) { self.simpan_parameter(); }
+                });
                 ui.separator();
-                let ada = self.ada_hasil();
-                ui.add_enabled_ui(ada, |ui| ui.menu_button(self.t("Ekspor shell terpilih"), |ui| {
-                    if self.mi(ui, "Permukaan shell (STR + DTM Surpac)", "", true) { self.e_str(); }
-                    if self.mi(ui, "Outline crest & lantai (STR)", "", true) { self.e_outline(); }
+                let (ada, wil) = (self.ada_hasil(), self.s.wilayah.is_some());
+                ui.menu_button(self.t("Ekspor"), |ui| {
+                    if self.mi(ui, "Permukaan shell (STR + DTM Surpac)", "", ada) { self.e_str(); }
+                    if self.mi(ui, "Outline crest & lantai (STR)", "", ada) { self.e_outline(); }
                     ui.separator();
-                    if self.mi(ui, "Blok tergali (CSV)", "", true) { self.e_blok(); }
-                    if self.mi(ui, "Block model + shell (.mdl Surpac)", "", true) { self.e_mdl(); }
-                    if self.mi(ui, "Ringkasan shell (CSV)", "", true) { self.e_ringkas(); }
-                }));
+                    if self.mi(ui, "Blok tergali (CSV)", "", ada) { self.e_blok(); }
+                    if self.mi(ui, "Block model + shell (.mdl Surpac)", "", ada) { self.e_mdl(); }
+                    if self.mi(ui, "Ringkasan shell (CSV)", "", ada) { self.e_ringkas(); }
+                    ui.separator();
+                    if self.mi(ui, "Poligon wilayah (STR)…", "", wil) { self.e_wilayah(); }
+                });
                 ui.separator();
                 if self.mi(ui, "Keluar", "", true) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
             });
             ui.menu_button(self.t("Data"), |ui| {
-                ui.menu_button(self.t("Sumber data"), |ui| {
-                    for (v, t) in [("proyek", "Data proyek (bor + wireframe)"), ("sintetis", "Model sintetis (fiktif)"), ("csv", "Impor CSV block model")] {
-                        let aktif = self.s.s("sumber") == v;
-                        if self.mi_cek(ui, t, aktif) { self.set_nilai_teks("sumber", v); self.pilih_grup("Block model", None); self.s.catat(format!("Sumber data: {t}.")); }
-                    }
-                });
-                ui.separator();
                 ui.menu_button(self.t("Bor GC"), |ui| { for (t, id) in [("Collar (CSV)…", "collarGC"), ("Survey (CSV)…", "surveyGC"), ("Assay (CSV)…", "assayGC")] { self.mi_impor(ui, t, id); } });
                 ui.menu_button(self.t("Bor EXP"), |ui| { for (t, id) in [("Collar (CSV)…", "collarEXP"), ("Survey (CSV)…", "surveyEXP"), ("Assay (CSV)…", "assayEXP")] { self.mi_impor(ui, t, id); } });
                 ui.menu_button(self.t("Wireframe"), |ui| { for (t, id) in [("Wireframe GC (.str + .dtm)…", "wfGC"), ("Wireframe EXP (.str + .dtm)…", "wfEXP")] { self.mi_impor(ui, t, id); } });
-                ui.menu_button(self.t("Permukaan"), |ui| { for (t, id) in [("Topografi (.str + .dtm)…", "dtmTopo"), ("Pit final / eksisting (.str + .dtm)…", "dtmPit")] { self.mi_impor(ui, t, id); } });
-                self.mi_impor(ui, "Koridor vein (polyline STR)…", "strKoridor");
-                self.mi_impor(ui, "Poligon wilayah (STR)…", "strWilayah");
                 self.mi_impor(ui, "Block model (CSV / .mdl)…", "csvBM");
+                ui.separator();
+                self.mi_impor(ui, "Topografi (.str + .dtm)…", "dtmTopo");
+                self.mi_impor(ui, "Pit eksisting (.str + .dtm)…", "dtmPit");
+                self.mi_impor(ui, "Koridor vein (polyline STR)…", "strKoridor");
             });
             ui.menu_button(self.t("Model"), |ui| {
-                for g in ["Block model", "Data bor & wireframe", "Estimasi kadar", "Vein konseptual", "Block model konseptual", "Permukaan"] {
-                    if self.mi(ui, &format!("{g}…"), "", true) { self.pilih_grup(g, None); }
+                // grup yang tidak punya isian pada pilihan sekarang (mis. Estimasi kadar saat sumber bukan data proyek) nonaktif
+                for g in TREE_PEMODELAN {
+                    let a = self.grup_tampil(g);
+                    if self.mi(ui, &format!("{g}…"), "", a) { self.pilih_grup(g, None); }
                 }
                 ui.separator();
                 if self.mi(ui, "Semua parameter", "", true) { self.pilih_grup("*", None); }
@@ -81,22 +82,16 @@ impl App {
             ui.menu_button(self.t("Optimasi"), |ui| {
                 if self.mi(ui, "Jalankan optimasi", "F5", !self.sibuk()) { self.jalankan(&ctx); }
                 ui.separator();
-                ui.menu_button(self.t("Jenis optimasi"), |ui| {
-                    for (v, t) in [("ultimate", "Ultimate pit (satu harga)"), ("bersarang", "Shell bersarang (revenue factor)"), ("pushback", "Pushback dengan lantai minimum")] {
-                        let aktif = self.s.s("mode") == v;
-                        if self.mi_cek(ui, t, aktif) { self.set_nilai_teks("mode", v); self.pilih_grup("Mode optimasi", None); self.s.catat(format!("Jenis optimasi: {t}.")); }
-                    }
-                });
-                for (t, g) in [("Parameter optimasi…", "Mode optimasi"), ("Ekonomi…", "Ekonomi"), ("Lereng…", "Lereng"), ("Jadwal & NPV…", "Jadwal & NPV")] {
-                    if self.mi(ui, t, "", true) { self.pilih_grup(g, None); }
+                for g in TREE_OPTIMASI {
+                    if self.mi(ui, &format!("{g}…"), "", true) { self.pilih_grup(g, None); }
                 }
                 ui.separator();
                 ui.menu_button(self.t("Wilayah"), |ui| {
                     if self.mi(ui, "Gambar persegi di peta", "", true) { self.alat_wilayah(AlatPeta::Persegi); }
                     if self.mi(ui, "Digitasi poligon di peta", "", true) { self.alat_wilayah(AlatPeta::Poligon); }
                     self.mi_impor(ui, "Impor poligon STR…", "strWilayah");
-                    if self.mi(ui, "Hapus wilayah", "", true) { self.s.hapus_wilayah(); self.cache3 = None; }
-                    if self.mi(ui, "Ekspor poligon wilayah (STR)…", "", true) { self.e_wilayah(); }
+                    let wil = self.s.wilayah.is_some();
+                    if self.mi(ui, "Hapus wilayah", "", wil) { self.s.hapus_wilayah(); self.cache3 = None; }
                 });
             });
             ui.menu_button(self.t("Tampilan"), |ui| {
@@ -162,9 +157,6 @@ impl App {
             if self.tombol(ui, "Buka", "Buka proyek .owproj (Ctrl+O)", true, false) { self.buka_proyek_dialog(); }
             if self.tombol(ui, "Simpan", "Simpan proyek .owproj (Ctrl+S)", true, false) { self.simpan_proyek(); }
             ui.separator();
-            if self.tombol(ui, "Muat parameter", "Muat parameter (JSON)", true, false) { self.muat_parameter(); }
-            if self.tombol(ui, "Simpan parameter", "Simpan parameter (JSON)", true, false) { self.simpan_parameter(); }
-            ui.separator();
             let sibuk = self.sibuk();
             let j = egui::Button::new(RichText::new(format!("▶ {}", self.t("Jalankan optimasi"))).strong().color(egui::Color32::WHITE)).fill(self.w().oke);
             if ui.add_enabled(!sibuk, j).on_hover_text(self.t("Jalankan optimasi (F5)")).clicked() { self.jalankan(&ctx); }
@@ -173,8 +165,6 @@ impl App {
             if self.tombol(ui, "Wilayah", "Gambar persegi wilayah: seret di peta", true, a == AlatPeta::Persegi) { self.alat_wilayah(AlatPeta::Persegi); }
             if self.tombol(ui, "Poligon", "Digitasi poligon wilayah: klik titik di peta; klik ganda atau Enter menutup, Backspace hapus titik terakhir, Esc batal", true, a == AlatPeta::Poligon) { self.alat_wilayah(AlatPeta::Poligon); }
             if self.tombol(ui, "Hapus wilayah", "Hapus wilayah", self.s.wilayah.is_some(), false) { self.s.hapus_wilayah(); self.cache3 = None; }
-            ui.separator();
-            if self.tombol(ui, "▶ Demo", "Demo terpandu: simulasi lengkap dengan proyek demo (.owproj)", true, false) { self.mulai_demo(&ctx); }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let k = self.kanan;
                 if self.tombol(ui, "◨", "Tampilkan / sembunyikan panel properti & data (Ctrl+Shift+B)", true, k) { self.kanan = !k; }
@@ -236,9 +226,16 @@ impl App {
                     });
                 }
                 Dialog::Konfirmasi(t) => {
-                    ui.label(self.dwi("Mulai proyek baru? Parameter, berkas, dan hasil yang belum disimpan akan hilang.", "Start a new project? Unsaved parameters, files and results will be lost."));
+                    if let Tunda::Impor(id) = t {
+                        let v = App::prasyarat_impor(id).into_iter().find(|(k, _)| *k == "sumber").map_or("", |(_, v)| v);
+                        let lbl = self.s.skema.iter().flat_map(|g| g.item.iter()).find(|i| i.id == "sumber").and_then(|i| i.opsi.iter().find(|o| o[0] == v).map(|o| o[1].clone())).unwrap_or_default();
+                        ui.label(self.dwi(&format!("Berkas ini dipakai pada sumber data \"{lbl}\". Ganti sumber data sekarang? Block model akan dibangun ulang."),
+                            &format!("This file is used with the data source \"{}\". Switch the data source now? The block model will be rebuilt.", self.t(&lbl))));
+                    } else {
+                        ui.label(self.dwi("Mulai proyek baru? Parameter, berkas, dan hasil yang belum disimpan akan hilang.", "Start a new project? Unsaved parameters, files and results will be lost."));
+                    }
                     ui.horizontal(|ui| {
-                        if ui.button(self.dwi("Ya", "Yes")).clicked() { if *t == Tunda::Baru { self.baru_proyek(); } tutup = true; }
+                        if ui.button(self.dwi("Ya", "Yes")).clicked() { match t { Tunda::Baru => self.baru_proyek(), Tunda::Impor(id) => { let id = id.clone(); self.dialog = None; self.impor_lanjut(&id); } Tunda::Buka => {} } tutup = true; }
                         if ui.button(self.dwi("Batal", "Cancel")).clicked() { tutup = true; }
                     });
                 }

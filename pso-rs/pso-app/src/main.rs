@@ -43,7 +43,7 @@ pub struct Kerja { pub rx: Receiver<Pesan>, pub teks: String, pub f: f64 }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Dialog { Lisensi, Panduan, Tentang, Pintasan, Konfirmasi(Tunda), Galat(String), Nama }
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub enum Tunda { Baru, Buka }
+pub enum Tunda { Baru, Buka, Impor(String) }
 
 pub struct KamPeta { pub z: f64, pub cx: Option<f64>, pub cy: Option<f64> }
 pub struct KamPen { pub z: f64, pub u: f64, pub v: f64 }
@@ -106,7 +106,7 @@ impl App {
         s.catat("Pit Shell Optimization siap.");
         let a = App {
             s, bhs: Bahasa::Id, tema: Tema::Terang, latar: Latar::Hitam, kiri: true, kanan: true, presentasi: false, vp: Vp::Bagi, peta_layar: None, tab_kanan: TabKanan::Prop,
-            grup: "Block model".into(), simpul: "grup:Block model".into(), tree_buka: ["proyek", "data", "param", "hasil", "shell"].iter().map(|x| x.to_string()).collect(),
+            grup: "Sumber & grid block model".into(), simpul: "grup:Sumber & grid block model".into(), tree_buka: ["proyek", "data", "model", "optim", "hasil", "shell"].iter().map(|x| x.to_string()).collect(),
             lap: Lapisan::Shell, arah_ew: true, posisi: 0, vex: 1.0, vex3: 1.0, kam_peta: KamPeta { z: 1.0, cx: None, cy: None }, kam_pen: KamPen { z: 1.0, u: 0.5, v: 0.5 },
             kam3: KAM3_AWAL, l3_topo: true, l3_pit: true, l3_shell: true, l3_sampel: true, l3_wf: true, blok3: Blok3::Shell, alat: AlatPeta::Geser, digit: None, seret_rect: None, kerja: None,
             path_proyek: None, dialog: None, nama_baru: String::new(), kursor: None, demo: None, fokus_butir: None, cache3: None, layar_penuh: false, belum_simpan: false,

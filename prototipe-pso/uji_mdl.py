@@ -154,7 +154,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     hasil('proyek tersimpan memuat model dari .mdl (nama asli, tabel CSV di dalam proyek)', ok6 == 'model_fiktif_A.mdl' and pg6.evaluate("__pso.berkas.csvBM.teks.startsWith('x,y,z,au,sg')"), str(ok6))
 
     # ---- 6. antarmuka
-    pg7 = halaman(); pg7.evaluate("Object.assign(__pso.nilai,{sumber:'csv',lengkapi:'tidak'});__pso.bangunFormulir();")
+    pg7 = halaman(); pg7.evaluate("Object.assign(__pso.nilai,{sumber:'csv',lengkapi:'tidak'});__pso.bangunFormulir();__pso.pilihGrup('Block model (CSV / .mdl)');")  # isian Lengkapi grid di grup Block model (CSV / .mdl) sejak 0.1.14
     ada = lambda: pg7.evaluate("[...document.querySelectorAll('#panelProp label,#panelProp .baris,.pgrup,[id^=p_]')].some(e=>/Perluasan horizontal/.test(e.textContent))")
     teks = pg7.evaluate("document.body.innerText")
     t0 = '.mdl' in teks and 'Perluasan horizontal' not in teks

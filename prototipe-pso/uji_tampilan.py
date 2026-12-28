@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             pg.evaluate(f"Object.assign(__pso.nilai,{{mode:'{mode}',sumber:'{sumber}'}});__pso.bangunFormulir();__pso.pilihGrup('*')")
             sisa |= set(sisa_indo(pg))
     hasil('EN: tidak ada teks Indonesia di formulir (9 kombinasi mode × sumber)', not sisa, '; '.join(list(sisa)[:6]))
-    pg.evaluate("Object.assign(__pso.nilai,{mode:'bersarang',sumber:'sintetis',modeTopo:'sintetis'});__pso.bangunFormulir();__pso.pilihGrup('Block model')")  # sumber proyek/csv memaksa modeTopo=dtm; kembalikan topografi sintetis
+    pg.evaluate("Object.assign(__pso.nilai,{mode:'bersarang',sumber:'sintetis',modeTopo:'sintetis'});__pso.bangunFormulir();__pso.pilihGrup('Sumber & grid block model')")  # sumber proyek/csv memaksa modeTopo=dtm; kembalikan topografi sintetis
     pg.evaluate('__pso.jalankan()'); pg.wait_for_function('__pso.hasil&&__pso.hasil.shell.length', timeout=120000); pg.wait_for_timeout(300)
     pg.click('#pProp .tab[data-tab=data]')
     sisa = sisa_indo(pg)
@@ -77,7 +77,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     hasil('EN: catatan proses baru berbahasa Inggris', 'Start: nested mode' in log and 'Finished ' in log and 'Mulai' not in log, log[-160:])
     hasil('EN: angka berformat en-US', re.search(r'\d,\d{3}', pg.inner_text('#tShell')) is not None, pg.inner_text('#tShell')[:60])
     # kembali ke Indonesia: teks asli pulih persis
-    pg.click('#pProp .tab[data-tab=prop]'); pg.evaluate("__pso.pilihGrup('Block model')")
+    pg.click('#pProp .tab[data-tab=prop]'); pg.evaluate("__pso.pilihGrup('Sumber & grid block model')")
     pg.reload(); pg.wait_for_timeout(500)
     hasil('bahasa tersimpan setelah muat ulang', pg.evaluate('document.documentElement.lang') == 'en' and pg.inner_text('#bJalan').strip() == 'Run optimization')
     pg.click('#bBahasa'); pg.wait_for_timeout(200)

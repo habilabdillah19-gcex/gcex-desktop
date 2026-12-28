@@ -6684,9 +6684,19 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - Bila muncul pesan "token backend GC-Ex tidak cocok", tutup aplikasi lalu buka lagi. Bila tetap muncul, kirim isi **Bantuan → Buka folder log**.
 - **Ore Works 0.40.4 dan Pit Shell Optimization 0.1.13** ikut naik versi karena berkas jendela bersama (`electron/`) berubah. Tidak ada perubahan fitur.
 
-## 398. Pit Studio NATIVE 0.9.2 — Demo langsung (28 Des 2026)
+## 398. Pit Shell Optimization 0.1.14 dan NATIVE 0.1.7 — menu dan project tree dirapikan (27 Des 2026)
+
+- **Impor dari menu Data sekarang selalu jalan.** Sebelumnya, misalnya, **Data → Bor GC → Collar** saat sumber data masih *Model sintetis* hanya memberi pesan "Berkas ini tidak dipakai pada pilihan sekarang". Kini aplikasi menyesuaikan pilihan yang dibutuhkan lalu membuka dialog berkas. Bila berkas itu milik sumber data lain, aplikasi bertanya dulu karena block model akan dibangun ulang.
+- **Project tree baru:** *Data masukan* (berkas), *Pemodelan*, *Optimasi*, *Hasil*. Setiap konsep hanya satu simpul. Simpul yang tidak berlaku untuk sumber data sekarang disembunyikan (Bor dan Wireframe hanya untuk data proyek, *Block model (CSV / .mdl)* hanya untuk sumber CSV).
+- **Nama yang berubah:** *Block model* → *Sumber & grid block model*; isian CSV / .mdl dan *Lengkapi grid* → grup *Block model (CSV / .mdl)*; *Permukaan* → *Topografi* dan *Pit eksisting*; *Pit final* → *Pit eksisting*; *Mode optimasi* / *Parameter optimasi* → *Jenis optimasi*; *Block model* di Hasil → *Model terbangun*.
+- **Pindah tempat:** muat / simpan parameter JSON → **Berkas → Parameter (JSON)**; ekspor poligon wilayah → **Berkas → Ekspor**; Demo → **Bantuan → Demo terpandu** (tombol Demo dan dua tombol Parameter di bilah alat dihapus); jenis optimasi dan sumber data dipilih di panel Properti.
+- Menu ekspor, **Hapus wilayah**, **Jalankan optimasi**, dan grup yang tidak berlaku tampil abu-abu bila belum bisa dipakai.
+- Tidak ada yang perlu diatur: proyek `.owproj` lama terbuka seperti biasa dan hasil optimasi tidak berubah.
+
+## 399. Pit Studio NATIVE 0.9.2 — Demo langsung (28 Des 2026)
 
 - Unduh `Pit-Studio-Native-Portabel-0.9.2.zip` dari Release, ekstrak, klik dua kali `PitStudio.exe`. Project `.pit.json` lama tetap terbuka.
 - **Bantuan → Demo langsung**: tiga alur kerja (Pit final & Edit pit, Pit Schedule, Penampang & Rainbow Contour) dijalankan oleh kursor di
   layar Anda dengan data fiktif, ±2–3 menit. **Esc** menghentikannya; project Anda kembali seperti semula.
-- Diperbaiki: garis digitasi yang melebar di belokan, dan titik yang tidak ikut saat diseret cepat di Edit titik.
+- Diperbaiki: garis digitasi yang melebar di belokan, titik yang tidak ikut saat diseret cepat di Edit titik, dan roda tetikus yang tidak
+  menggulir lini waktu jadwal.

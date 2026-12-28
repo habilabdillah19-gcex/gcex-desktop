@@ -29,42 +29,49 @@ Aplikasi resmi tetap versi Electron; berkas proyek `.owproj` dapat dipertukarkan
 
 ```
 ┌ Menu: Berkas · Data · Model · Optimasi · Tampilan · Bantuan ───────────────────────┐
-├ Toolbar: ◧ Baru Buka Simpan | parameter | Jalankan | Wilayah Poligon | ▶ Demo  ◨ ⛶ ◐ EN ┤
+├ Toolbar: ◧ Baru Buka Simpan | Jalankan | Wilayah Poligon Hapus wilayah      ◨ ⛶ ◐ EN ┤
 ├ Project tree ┬ Viewport (tab)                              ┬ Panel Properti / Data ┤
 │ (Ctrl+B)     │ Peta+penampang · Peta · Penampang · Grafik · │ (Ctrl+Shift+B)        │
 │              │ Catatan · 3D · Sensitivitas  (Ctrl+1 … 7)   │                       │
 └──────────────┴─────────────────────────────────────────────┴───────────────────────┘
 ```
 
-- **Project tree**: daftar data dan parameter; tanda ✔ = sudah terisi. Klik butir untuk membuka grupnya di panel Properti.
-- **Panel Properti**: formulir parameter per grup (Proyek, Block model, Data bor & wireframe, Estimasi kadar, Vein konseptual,
-  Block model konseptual, Permukaan, Ekonomi, Jadwal & NPV, Lereng, Mode optimasi).
+- **Project tree**: *Data masukan* (berkas; titik hijau = sudah dimuat), *Pemodelan*, *Optimasi*, *Hasil*. Setiap konsep
+  hanya satu simpul; simpul yang tidak berlaku untuk sumber data sekarang disembunyikan (mis. Bor GC / EXP hanya untuk
+  data proyek, *Block model (CSV / .mdl)* hanya untuk sumber CSV). Klik butir untuk membuka grupnya di panel Properti.
+- **Panel Properti**: formulir parameter per grup (Proyek, Sumber & grid block model, Block model (CSV / .mdl), Data bor &
+  wireframe, Estimasi kadar, Vein konseptual, Block model konseptual, Topografi, Pit eksisting, Ekonomi, Jadwal & NPV,
+  Lereng, Jenis optimasi).
 - **Panel Data**: ringkasan model, berkas termuat, tabel shell, kandidat pushback, sensitivitas, tombol ekspor.
 
 ## 4. Alur kerja
 
-### 4.1 Pilih sumber data — **Data > Sumber data**
+### 4.1 Pilih sumber data — **Model > Sumber & grid block model…**
 
 | Sumber | Isi yang diperlukan |
 |---|---|
-| **Model sintetis (fiktif)** | Tidak ada; untuk latihan. Ukuran diatur di grup *Block model*. |
-| **Impor CSV block model** | **Data > Block model (CSV / .mdl)…** — CSV X/Y/Z/kadar atau `.mdl` Surpac. Opsi *Lengkapi grid* mengisi blok kosong (udara/waste). |
+| **Model sintetis (fiktif)** | Tidak ada; untuk latihan. Ukuran diatur di grup *Sumber & grid block model*. |
+| **Block model (CSV / .mdl)** | **Data > Block model (CSV / .mdl)…** — CSV X/Y/Z/kadar atau `.mdl` Surpac. Opsi *Lengkapi grid* mengisi blok kosong (udara/waste). |
 | **Data proyek (bor + wireframe)** | Bor GC / EXP (collar, survey, assay CSV), wireframe GC / EXP (`.str` + `.dtm`), topografi dan pit eksisting (`.str` + `.dtm`). Block model dibangun otomatis: subcell di dalam solid + IDW (grup *Estimasi kadar*). Tanpa wireframe: *Vein konseptual* (koridor polyline STR) atau *Block model konseptual* (KBM). |
+
+Setiap item di menu **Data** menyesuaikan pilihan yang dibutuhkan berkasnya sebelum membuka dialog berkas (mis. *Pit
+eksisting (.str + .dtm)…* menyetel sumber pit ke STR + DTM). Bila berkas itu milik sumber data lain, aplikasi bertanya
+dulu karena block model akan dibangun ulang.
 
 ### 4.2 Atur parameter — menu **Model** dan **Optimasi**
 
 - **Ekonomi**: harga logam, recovery proses & tambang, royalti, biaya proses, biaya tambang ore / waste (+ tambahan per kedalaman), cut-off, densitas, dilusi, aturan blok yang masuk wireframe GC dan EXP sekaligus.
 - **Lereng**: sudut lereng keseluruhan, atau per sektor (`azimut:sudut, ...`), dan kedalaman pola precedence.
-- **Mode optimasi** (**Optimasi > Jenis optimasi**):
+- **Jenis optimasi** (**Optimasi > Jenis optimasi…**):
   *Ultimate pit* (satu harga) · *Shell bersarang* (revenue factor) · *Pushback dengan lantai minimum* (lebar lantai minimum, SR maksimum, minimum sel ore di lantai).
 - **Jadwal & NPV**: kapasitas tambang & proses, tingkat diskonto, biaya modal awal — dipakai tabel shell dan tornado sensitivitas.
-- **Simpan / Muat parameter (JSON)** di toolbar untuk memakai ulang setelan.
+- **Berkas > Parameter (JSON) > Impor / Ekspor parameter** untuk memakai ulang setelan.
 
 ### 4.3 Batasi wilayah (opsional) — **Optimasi > Wilayah**
 
 - **Wilayah** (toolbar): seret persegi di peta.
 - **Poligon**: klik titik di peta; klik ganda / **Enter** menutup, **Backspace** hapus titik terakhir, **Esc** batal.
-- Impor / ekspor poligon sebagai STR; **Hapus wilayah** untuk kembali ke seluruh model.
+- **Optimasi > Wilayah > Impor poligon STR…**, ekspor lewat **Berkas > Ekspor > Poligon wilayah (STR)…**; **Hapus wilayah** untuk kembali ke seluruh model (nonaktif bila belum ada wilayah).
 
 ### 4.4 Jalankan — **F5** atau **Optimasi > Jalankan optimasi**
 
@@ -82,7 +89,7 @@ Kemajuan dan pesan tampil di tab **Catatan proses** (Ctrl+5). Mesin max-closure 
 
 Tab **Data** di panel kanan memuat tabel shell, kandidat pushback, dan sensitivitas.
 
-### 4.6 Ekspor — **Berkas > Ekspor shell terpilih**
+### 4.6 Ekspor — **Berkas > Ekspor**
 
 Permukaan shell (STR + DTM Surpac) · Outline crest & lantai (STR) · Blok tergali (CSV) ·
 Block model + shell (`.mdl` Surpac) · Ringkasan shell (CSV). Hasil identik byte-per-byte dengan versi HTML.
@@ -93,7 +100,7 @@ Satu berkas SQLite berisi parameter, berkas masukan, dan hasil. Dapat dibuka di 
 
 ## 5. Demo terpandu
 
-**▶ Demo** di toolbar menjalankan 21 langkah dengan model sintetis bawaan (tidak menyentuh proyek Anda):
+**Bantuan > Demo terpandu** menjalankan 21 langkah dengan model sintetis bawaan (tidak menyentuh proyek Anda):
 data → parameter → wilayah → optimasi → hasil → ekspor → `.mdl` → Lengkapi grid → KBM → tampilan.
 Kartu demo: **Jeda**, **Lewati**, **Laju** (+ / −), **Berhenti** (Esc). Tema, bahasa, dan latar dikembalikan setelah selesai.
 

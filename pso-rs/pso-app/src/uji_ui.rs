@@ -196,7 +196,7 @@ fn panel_properti_tidak_melebar() {
     use egui_kittest::{Harness, kittest::Queryable};
     let mut h = Harness::builder().with_size(egui::vec2(1480.0, 900.0)).with_context_setup(crate::tema::pasang_fon).build_ui_state(|ui, app: &mut App| app.tampil(ui), App::baru());
     let mut kiri = Vec::new();
-    for g in ["Ekonomi", "Permukaan", "Jadwal & NPV", "Mode optimasi", "*"] {
+    for g in ["Ekonomi", "Topografi", "Jadwal & NPV", "Jenis optimasi", "*"] {
         h.state_mut().pilih_grup(g, None);
         h.run_steps(30);
         let l = h.query_all_by_label("Properti").map(|n| n.rect().left()).fold(f32::MAX, f32::min);
@@ -310,4 +310,51 @@ fn digitasi_klik_cepat_bukan_klik_ganda() {
     assert_eq!(w["P"].as_array().map(|p| p.len()), Some(5), "{w}");
     assert_eq!(h.state().kam_peta.z, 2.0, "klik ganda penutup poligon ikut mereset zoom peta");
     assert_eq!(h.state().posisi, pos0, "klik penutup poligon ikut memindah garis penampang");
+}
+
+/// Audit menu 0.1.7 (= HTML 0.1.14): impor dari menu Data bekerja di setiap sumber data. Dulu item yang isiannya tersembunyi
+/// (mis. Collar GC saat sumber sintetis, Pit eksisting saat mode pit "Tidak ada") hanya memberi galat "Berkas ini tidak
+/// dipakai pada pilihan sekarang". Sekarang pilihan yang dibutuhkan disesuaikan; ganti sumber data meminta konfirmasi dulu.
+#[test]
+fn impor_menu_data_setiap_sumber() {
+    let ids = ["collarGC", "surveyGC", "assayGC", "collarEXP", "surveyEXP", "assayEXP", "wfGC", "wfEXP", "csvBM", "dtmTopo", "dtmPit", "strKoridor", "strWilayah"];
+    let mut gagal = vec![];
+    for sumber in ["sintetis", "proyek", "csv"] {
+        for id in ids {
+            let mut a = App::baru();
+            a.set_nilai_teks("sumber", sumber); a.set_nilai_teks("modePit", "tidak"); a.set_nilai_teks("veinAktif", "tidak");
+            a.impor_menu(id);
+            // ganti sumber data: konfirmasi diminta, lalu dijawab "Ya"
+            if let Some(Dialog::Konfirmasi(Tunda::Impor(t))) = a.dialog.clone() { assert_eq!(t, id); a.dialog = None; a.impor_lanjut(id); }
+            let terlihat = a.s.skema.iter().flat_map(|g| g.item.iter()).find(|i| i.id == id).is_some_and(|i| i.terlihat(&a.s.nilai));
+            if !terlihat || a.s.status.0.contains("tidak dipakai") { gagal.push(format!("{sumber}:{id}")); }
+        }
+    }
+    assert!(gagal.is_empty(), "impor menu gagal: {gagal:?}");
+    // sumber sudah sesuai: tanpa konfirmasi; mode pit disetel ke STR + DTM dan grup Pit eksisting terbuka
+    let mut a = App::baru(); a.set_nilai_teks("modePit", "tidak");
+    a.impor_menu("dtmPit");
+    assert!(a.dialog.is_none() && a.s.s("modePit") == "dtm" && a.grup == "Pit eksisting", "{:?} {} {}", a.dialog, a.s.s("modePit"), a.grup);
+    let mut a = App::baru(); a.set_nilai_teks("sumber", "sintetis");
+    a.impor_menu("collarGC");
+    assert!(matches!(a.dialog, Some(Dialog::Konfirmasi(Tunda::Impor(_)))) && a.s.s("sumber") == "sintetis", "sumber diganti tanpa konfirmasi");
+}
+
+/// Grup yang tidak punya isian pada pilihan sekarang disembunyikan dari tree dan nonaktif di menu Model; grup data
+/// (bor & wireframe, topografi, pit, CSV) tidak lagi ganda di cabang parameter.
+#[test]
+fn grup_tree_sesuai_sumber() {
+    let mut a = App::baru();
+    a.set_nilai_teks("sumber", "sintetis");
+    assert!(a.grup_tampil("Sumber & grid block model") && !a.grup_tampil("Estimasi kadar") && !a.grup_tampil("Vein konseptual"));
+    a.set_nilai_teks("sumber", "proyek");
+    assert!(a.grup_tampil("Estimasi kadar") && a.grup_tampil("Vein konseptual") && a.grup_tampil("Data bor & wireframe"));
+    for g in crate::ui_pohon::TREE_PEMODELAN.iter().chain(crate::ui_pohon::TREE_OPTIMASI.iter()) {
+        assert!(a.s.skema.iter().any(|x| x.grup == *g), "grup {g} tidak ada di skema");
+        assert!(!["Data bor & wireframe", "Topografi", "Pit eksisting", "Block model (CSV / .mdl)"].contains(g), "grup data {g} ganda di cabang parameter");
+    }
+    // dialog konfirmasi impor terlukis tanpa galat (ID / EN)
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1480.0, 900.0)).with_context_setup(crate::tema::pasang_fon).build_ui_state(|ui, app: &mut App| app.tampil(ui), App::baru());
+    h.state_mut().dialog = Some(Dialog::Konfirmasi(Tunda::Impor("csvBM".into()))); h.run_steps(2);
+    h.state_mut().bhs = pso_core::i18n::Bahasa::En; h.run_steps(2);
 }

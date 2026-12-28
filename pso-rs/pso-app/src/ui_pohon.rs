@@ -1,9 +1,14 @@
-//! Project tree (kiri): Proyek ▸ Data / Parameter / Hasil ▸ Shell.
+//! Project tree (kiri): Proyek ▸ Data masukan / Pemodelan / Optimasi / Hasil ▸ Shell. Satu simpul per konsep; simpul yang tidak
+//! berlaku pada sumber data / pilihan sekarang disembunyikan (sama dengan HTML 0.1.14).
 use crate::*;
 use eframe::egui::{self, RichText};
 use pso_core::sesi::fmt_id;
 
-struct Daun { id: &'static str, label: &'static str, ok: bool, lencana: Option<String>, grup: &'static str, fokus: Option<&'static str> }
+struct Daun { id: &'static str, label: &'static str, ok: bool, lencana: Option<String>, grup: &'static str, fokus: Option<&'static str>, tampil: bool }
+
+/// Grup di cabang Pemodelan / Optimasi (urutan sama dengan menu Model / Optimasi).
+pub const TREE_PEMODELAN: [&str; 4] = ["Sumber & grid block model", "Estimasi kadar", "Vein konseptual", "Block model konseptual"];
+pub const TREE_OPTIMASI: [&str; 4] = ["Ekonomi", "Lereng", "Jadwal & NPV", "Jenis optimasi"];
 
 impl App {
     fn baris_tree(&mut self, ui: &mut egui::Ui, dalam: usize, id: &str, label: &str, panah: Option<bool>, lencana: Option<&str>, titik: Option<bool>) -> egui::Response {
@@ -54,18 +59,19 @@ impl App {
         let sumber = self.s.s("sumber");
         let ada = |k: &str| self.s.berkas.contains_key(k);
         let bor = |set: &str| ["collar", "survey", "assay"].iter().filter(|j| ada(&format!("{j}{set}"))).count();
-        let mut data = vec![
-            Daun { id: "bGC", label: "Bor GC", ok: bor("GC") >= 2, lencana: Some(format!("{}/3", bor("GC"))), grup: "Data bor & wireframe", fokus: Some("collarGC") },
-            Daun { id: "bEXP", label: "Bor EXP", ok: bor("EXP") >= 2, lencana: Some(format!("{}/3", bor("EXP"))), grup: "Data bor & wireframe", fokus: Some("collarEXP") },
-            Daun { id: "wGC", label: "Wireframe GC", ok: ada("wfGC"), lencana: None, grup: "Data bor & wireframe", fokus: Some("wfGC") },
-            Daun { id: "wEXP", label: "Wireframe EXP", ok: ada("wfEXP"), lencana: None, grup: "Data bor & wireframe", fokus: Some("wfEXP") },
-            Daun { id: "topo", label: "Topografi", ok: ada("dtmTopo") || ada("csvTopo"), lencana: None, grup: "Permukaan", fokus: None },
-            Daun { id: "pit", label: "Pit final", ok: ada("dtmPit") || ada("csvPit"), lencana: None, grup: "Permukaan", fokus: None },
-            Daun { id: "kor", label: "Koridor vein", ok: ada("strKoridor"), lencana: None, grup: "Vein konseptual", fokus: Some("strKoridor") },
-            Daun { id: "wil", label: "Wilayah", ok: self.s.wilayah.is_some(), lencana: None, grup: "Mode optimasi", fokus: Some("strWilayah") },
-        ];
-        if sumber == "csv" { data.insert(0, Daun { id: "csv", label: "Block model CSV", ok: ada("csvBM"), lencana: None, grup: "Block model", fokus: Some("csvBM") }); }
-        let grup_param: Vec<String> = self.s.skema.iter().filter(|g| g.grup != "Proyek").map(|g| g.grup.clone()).collect();
+        let (pr, vein) = (sumber == "proyek", self.s.s("veinAktif") == "ya");
+        let data: Vec<Daun> = vec![
+            Daun { id: "csv", label: "Block model (CSV / .mdl)", ok: ada("csvBM"), lencana: None, grup: "Block model (CSV / .mdl)", fokus: Some("csvBM"), tampil: sumber == "csv" },
+            Daun { id: "bGC", label: "Bor GC", ok: bor("GC") >= 2, lencana: Some(format!("{}/3", bor("GC"))), grup: "Data bor & wireframe", fokus: Some("collarGC"), tampil: pr },
+            Daun { id: "bEXP", label: "Bor EXP", ok: bor("EXP") >= 2, lencana: Some(format!("{}/3", bor("EXP"))), grup: "Data bor & wireframe", fokus: Some("collarEXP"), tampil: pr },
+            Daun { id: "wGC", label: "Wireframe GC", ok: ada("wfGC"), lencana: None, grup: "Data bor & wireframe", fokus: Some("wfGC"), tampil: pr },
+            Daun { id: "wEXP", label: "Wireframe EXP", ok: ada("wfEXP"), lencana: None, grup: "Data bor & wireframe", fokus: Some("wfEXP"), tampil: pr },
+            Daun { id: "topo", label: "Topografi", ok: ada("dtmTopo") || ada("csvTopo"), lencana: None, grup: "Topografi", fokus: None, tampil: true },
+            Daun { id: "pit", label: "Pit eksisting", ok: ada("dtmPit") || ada("csvPit"), lencana: None, grup: "Pit eksisting", fokus: None, tampil: true },
+            Daun { id: "kor", label: "Koridor vein", ok: ada("strKoridor"), lencana: None, grup: "Vein konseptual", fokus: Some("strKoridor"), tampil: pr && vein },
+            Daun { id: "wil", label: "Wilayah", ok: self.s.wilayah.is_some(), lencana: None, grup: "Jenis optimasi", fokus: Some("strWilayah"), tampil: true },
+        ].into_iter().filter(|d| d.tampil).collect();
+        let grup_model: Vec<&str> = TREE_PEMODELAN.into_iter().filter(|g| self.grup_tampil(g)).collect();
         let shells: Vec<(String, f64)> = self.s.hasil.as_ref().map(|h| h.k.shell.iter().map(|s| (s.label.clone(), s.st.ore)).collect()).unwrap_or_default();
         let n_kand = self.s.hasil.as_ref().map_or(0, |h| h.k.kandidat.len());
         let model_l = self.s.model.as_ref().map(|m| format!("{}×{}×{}", m.nx, m.ny, m.nz)).unwrap_or_else(|| "–".into());
@@ -76,22 +82,24 @@ impl App {
             let r = self.baris_tree(ui, 0, "proyek", &nama, Some(self.tree_buka.contains("proyek")), None, None);
             if r.clicked() { self.pilih_grup("Proyek", Some("namaProyek")); self.simpul = "proyek".into(); if !self.tree_buka.remove("proyek") { self.tree_buka.insert("proyek".into()); } }
             if !self.tree_buka.contains("proyek") { return; }
-            let lb = match sumber.as_str() { "proyek" => "proyek", "sintetis" => "sintetis", "csv" => "CSV", _ => "" };
+            let lb = match sumber.as_str() { "proyek" => "proyek", "sintetis" => "sintetis", "csv" => "CSV / .mdl", _ => "" };
             let lb = self.t(lb);
-            if self.cabang(ui, 1, "data", &self.t("Data"), Some(&lb)) {
+            if self.cabang(ui, 1, "data", &self.t("Data masukan"), Some(&lb)) {
                 for d in &data {
                     let r = self.baris_tree(ui, 2, &format!("data:{}", d.id), &self.t(d.label), None, d.lencana.as_deref(), Some(d.ok));
                     if r.clicked() { self.pilih_grup(d.grup, d.fokus); self.simpul = format!("data:{}", d.id); }
                 }
             }
-            if self.cabang(ui, 1, "param", &self.t("Parameter"), None) {
-                for g in &grup_param {
-                    let r = self.baris_tree(ui, 2, &format!("grup:{g}"), &self.t(g), None, None, None);
-                    if r.clicked() { self.pilih_grup(g, None); }
+            for (cab, judul, daftar) in [("model", "Pemodelan", grup_model), ("optim", "Optimasi", TREE_OPTIMASI.to_vec())] {
+                if self.cabang(ui, 1, cab, &self.t(judul), None) {
+                    for g in daftar {
+                        let r = self.baris_tree(ui, 2, &format!("grup:{g}"), &self.t(g), None, None, None);
+                        if r.clicked() { self.pilih_grup(g, None); }
+                    }
                 }
             }
             if self.cabang(ui, 1, "hasil", &self.t("Hasil"), None) {
-                let r = self.baris_tree(ui, 2, "hasil:model", &self.t("Block model"), None, Some(&model_l), None);
+                let r = self.baris_tree(ui, 2, "hasil:model", &self.t("Model terbangun"), None, Some(&model_l), None);
                 if r.clicked() { self.simpul = "hasil:model".into(); self.tab_kanan = TabKanan::Data; }
                 if self.cabang(ui, 2, "shell", &self.t("Shell"), Some(&shells.len().to_string())) {
                     for (x, (lab, ore)) in shells.iter().enumerate() {

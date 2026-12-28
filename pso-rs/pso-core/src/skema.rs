@@ -38,7 +38,7 @@ pub struct Grup {
 pub fn muat() -> Vec<Grup> { serde_json::from_str(include_str!("../data/skema.json")).expect("skema.json") }
 
 /// Grup yang membuat model kotor bila berubah (`GRUP_MODEL`).
-pub const GRUP_MODEL: [&str; 6] = ["Block model", "Data bor & wireframe", "Estimasi kadar", "Vein konseptual", "Block model konseptual", "Permukaan"];
+pub const GRUP_MODEL: [&str; 8] = ["Sumber & grid block model", "Block model (CSV / .mdl)", "Data bor & wireframe", "Estimasi kadar", "Vein konseptual", "Block model konseptual", "Topografi", "Pit eksisting"];
 
 impl Butir {
     /// Opsi efektif (menurut `p.sumber` bila opsi bergantung pada sumber data).
