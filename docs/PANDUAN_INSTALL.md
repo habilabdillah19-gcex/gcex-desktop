@@ -6707,4 +6707,5 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
   punya bench seperti itu, bentuk dan volumenya sedikit berubah karena benchnya kini utuh.
 - **Pit Schedule → Kunci blok ke periode** pada bench yang bukan teratas: blok di atasnya kini tetap terjadwal. Jadwal lama yang memakai kunci
   seperti itu sebaiknya dijalankan ulang (**Jalankan**).
+- **Lini waktu jadwal** bisa digulir dengan roda tetikus dan tidak melompat ke awal saat periode diklik; saat diputar, periodenya selalu terlihat.
 - Tidak ada yang perlu diatur; project lama terbuka seperti biasa.

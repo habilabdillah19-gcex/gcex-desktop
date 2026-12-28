@@ -35,6 +35,7 @@ Kasus:
  24. Pembaca .str rinci: nomor string + deskripsi, teks & biner; pembaca lama tetap           (fitur 0.1.39).
  31. String tertutup tanpa titik tetap tidak runtuh saat dihaluskan (bench melingkar hilang)   (perbaikan 0.1.48).
  32. Kunci bench yang bukan teratas: semua blok terjadwal tepat satu kali                     (perbaikan 0.1.48).
+ 33. Lini waktu jadwal: roda tetikus menggulir, klik periode tidak melompat ke awal            (perbaikan 0.1.48).
 Pakai : python tools/uji/uji_regresi_ps.py [--html path/ke/index.html] [--cepat]   (--cepat = lewati kasus 7; --hanya 31,32 = kasus itu saja)
 Keluar: 0 bila semua LULUS, 1 bila ada yang GAGAL. Tambahkan kasus setiap perbaikan bug / fitur baru Pit Studio.
 """
@@ -942,6 +943,29 @@ async def k32_kunci_bench_dalam(ctx):
     return ok, {**d, 'galat': er[:2]}
 
 
+async def k33_lini_waktu_gulir(ctx):
+    """0.1.48: lini waktu jadwal bisa digulir dengan roda tetikus, tidak melompat ke awal saat periode diklik, dan periode terpilih
+    selalu terlihat (tombol ▶| / putar). Dulu roda tidak berpengaruh dan setiap klik mengembalikan guliran ke 0."""
+    pg, er = await buka(ctx)
+    await pg.evaluate('()=>{__PS3.demo.spd(8);void __PS3.demo.play(14,15);}')
+    if not await tunggu(pg, "()=>!!document.getElementById('apsum')&&!!(window.__PS3.ap&&__PS3.ap.res())", 600):
+        await pg.close(); return False, {'alasan': 'panel jadwal otomatis demo bab O tidak siap', 'galat': er[:3]}
+    await pg.evaluate('()=>{try{__PS3.demo.spd(0);}catch(_){}}'); await pg.wait_for_timeout(1500)
+    S = """()=>{const d=document.getElementById('pltl').lastElementChild,r=d.getBoundingClientRect(),t=[...d.children],c=t.find(x=>x.style.borderTopWidth&&x.style.borderLeftWidth==='2px'),q=c&&c.getBoundingClientRect();
+      return {sl:d.scrollLeft,maks:d.scrollWidth-d.clientWidth,x:r.left+200,y:r.top+20,pilih:c?+c.dataset.tp:-1,tampak:!!q&&q.left>=r.left-1&&q.right<=r.right+1};}"""
+    a = await pg.evaluate(S)
+    await pg.mouse.move(a['x'], a['y']); await pg.mouse.wheel(0, 600); await pg.wait_for_timeout(400); b = await pg.evaluate(S)
+    await pg.evaluate("()=>{document.getElementById('pltl').lastElementChild.scrollLeft=600}"); await pg.wait_for_timeout(200)
+    await pg.mouse.click(a['x'], a['y']); await pg.wait_for_timeout(400); c = await pg.evaluate(S)
+    for _ in range(12):
+        await pg.click('#pltl [data-tk="next"]')
+    await pg.wait_for_timeout(300); d = await pg.evaluate(S)
+    ok = (a['maks'] > 1000 and b['sl'] - a['sl'] > 300 and abs(c['sl'] - 600) < 2 and c['pilih'] > 3 and c['tampak']
+          and d['pilih'] == c['pilih'] + 12 and d['tampak'] and not er)
+    await pg.close()
+    return ok, {'awal': a, 'roda': b, 'klik': c, 'maju_12': d, 'galat': er[:2]}
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
     TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
@@ -978,7 +1002,8 @@ async def main():
                   ('29 demo J Klik blok: bench demi bench dari atas, tanpa parit tangga', lambda: k29_demo_j_atas_ke_bawah(ctx)),
                   ('30 demo berbahasa Inggris: keterangan & antarmuka EN', lambda: k30_demo_bahasa_inggris(ctx)),
                   ('31 string tertutup (bench melingkar) tidak runtuh saat dihaluskan', lambda: k31_cincin_halus(ctx)),
-                  ('32 kunci bench yang bukan teratas: semua blok terjadwal tepat sekali', lambda: k32_kunci_bench_dalam(ctx))]
+                  ('32 kunci bench yang bukan teratas: semua blok terjadwal tepat sekali', lambda: k32_kunci_bench_dalam(ctx)),
+                  ('33 lini waktu jadwal: roda tetikus, tidak melompat, periode terpilih terlihat', lambda: k33_lini_waktu_gulir(ctx))]
         if HANYA:
             jalur = [j for j in jalur if j[0].split()[0] in HANYA]
         for nm, fn in jalur:
