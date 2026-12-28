@@ -142,20 +142,11 @@ fn wireframe_dan_bor_di_3d() {
     let berkas = a.s.ekspor_str("21-Dec-26").expect("ekspor STR+DTM");
     assert_eq!(berkas.len(), 2);
     a.s.set_berkas("wfGC", berkas.clone()).expect("wireframe GC termuat");
-    let r = a.rusuk_wireframe(&ctx);
-    assert_eq!(r.len(), 1, "satu jenis wireframe (GC)");
-    assert!(r[0].0 && r[0].1.len() >= 6 && r[0].1.len() % 2 == 0, "rusuk GC: {}", r[0].1.len());
-    // rusuk unik: segitiga bersebelahan berbagi rusuk → jumlah rusuk < 3 × segitiga
-    let s = &a.s.wireframe()[0].1;
-    assert!(r[0].1.len() / 2 < s.t.len(), "rusuk tidak berduplikat");
-    // cache: panggilan kedua mengembalikan Arc yang sama
-    assert!(std::sync::Arc::ptr_eq(&r, &a.rusuk_wireframe(&ctx)));
     a.s.sampel = vec![1000.0, 2000.0, 150.0, 1.2, 1010.0, 2010.0, 140.0, 0.3];
     a.vp = Vp::D3;
     for wf in [true, false] { a.l3_wf = wf; lukis(&mut a, &ctx); }
-    // rusuk_solid: dua segitiga berbagi satu rusuk → 5 rusuk
-    let v = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0];
-    assert_eq!(crate::ui_3d::rusuk_solid(&v, &[0, 1, 2, 0, 2, 3]).len(), 10);
+    let n = a.s.wireframe()[0].1.t.len() / 3;
+    assert!(n > 0 && a.segitiga_vein() == n, "semua segitiga wireframe GC ikut dilukis");
 }
 
 /// Panduan pengguna tertanam di exe dan tampil lewat F1 / Bantuan > Panduan pengguna (0.1.3).
@@ -357,4 +348,87 @@ fn grup_tree_sesuai_sumber() {
     let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1480.0, 900.0)).with_context_setup(crate::tema::pasang_fon).build_ui_state(|ui, app: &mut App| app.tampil(ui), App::baru());
     h.state_mut().dialog = Some(Dialog::Konfirmasi(Tunda::Impor("csvBM".into()))); h.run_steps(2);
     h.state_mut().bhs = pso_core::i18n::Bahasa::En; h.run_steps(2);
+}
+
+/// Kedalaman kamera 3D: titik yang lebih dekat ke pengamat bernilai lebih BESAR (dipakai uji z-buffer).
+#[test]
+fn kamera_3d_dekat_lebih_besar() {
+    let k = ui_3d::buat_kamera(&Kam3 { yaw: 0.0, pitch: 0.5, jarak: 1.0, t: [0.0; 3] }, egui::Pos2::ZERO, 100.0, 100.0);
+    // yaw 0 = melihat ke utara dari selatan-atas: titik selatan & titik tinggi lebih dekat
+    assert!(k.proy([0.0, -10.0, 0.0]).1 > k.proy([0.0, 10.0, 0.0]).1);
+    assert!(k.proy([0.0, 0.0, 10.0]).1 > k.proy([0.0, 0.0, -10.0]).1);
+}
+
+/// Berkas latihan demo langsung: skenario terbaca, semua berkasnya ada, dan isinya fiktif (tanpa data perusahaan di repo publik).
+#[test]
+fn skenario_demo_lengkap_dan_fiktif() {
+    let (sk, b) = naskah_pushback::skenario_uji();
+    for n in sk.topo.iter().chain(&sk.pit).chain(&sk.wf).chain(&sk.koridor).chain([&sk.collar, &sk.survey, &sk.assay]) { assert!(b.contains_key(n), "{n}"); }
+    assert!(sk.asal[0].contains("fictitious") && sk.asal[1].contains("fiktif"));
+    let c = String::from_utf8(b[&sk.collar].clone()).unwrap();
+    assert!(c.lines().skip(1).all(|l| l.starts_with("LT") && l.split(',').nth(1).unwrap().starts_with("50")), "Hole ID & koordinat latihan");
+}
+
+/// Topografi, pit dan bor tampil begitu dimuat (≤ 0.1.7: viewport kosong sampai optimasi dijalankan); lepas berkas = kosong lagi.
+#[test]
+fn berkas_termuat_langsung_tampil() {
+    let (sk, b) = naskah_pushback::skenario_uji();
+    let f = |l: &[String]| l.iter().map(|n| (n.clone(), b[n].clone())).collect::<Vec<_>>();
+    let ctx = egui::Context::default();
+    let mut a = App::baru();
+    assert!(a.model_tampil().is_none());
+    for (k, v) in [("sumber", "proyek"), ("modeTopo", "dtm"), ("modePit", "dtm"), ("kolomKadar", "AU_PPM")] { a.s.nilai.insert(k.into(), v.into()); }
+    a.s.set_berkas("dtmTopo", f(&sk.topo)).unwrap();
+    let m = a.model_tampil().expect("topografi tampil");
+    assert!(m.topo.iter().filter(|z| z.is_finite()).count() > m.topo.len() * 9 / 10 && m.pit.is_none());
+    a.s.set_berkas("dtmPit", f(&sk.pit)).unwrap();
+    let m = a.model_tampil().unwrap();
+    assert!(m.pit.as_ref().unwrap().iter().zip(&m.topo).any(|(p, t)| p < &(t - 50.0)), "pit terlihat di bawah topografi");
+    a.s.set_berkas("collarEXP", f(&[sk.collar.clone()])).unwrap(); a.s.set_berkas("assayEXP", f(&[sk.assay.clone()])).unwrap();
+    a.model_tampil(); assert!(!a.s.sampel.is_empty() && !a.s.lubang.is_empty(), "bor tampil");
+    for vp in [Vp::D3, Vp::Peta] { a.vp = vp; lukis(&mut a, &ctx); }
+    for id in ["dtmTopo", "dtmPit", "collarEXP", "assayEXP"] { a.s.hapus_berkas(id); }
+    assert!(a.model_tampil().is_none());
+}
+
+/// Baris project tree punya nama & peran di pohon aksesibilitas (pembaca layar dan naskah demo mencarinya dari teksnya).
+#[test]
+fn project_tree_terbaca_aksesibilitas() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1480.0, 900.0)).with_context_setup(crate::tema::pasang_fon).build_ui_state(|ui, app: &mut App| app.tampil(ui), App::baru());
+    h.run_steps(3);
+    h.get_by_label("Lereng").click();
+    h.run_steps(3);
+    assert_eq!(h.state().grup, "Lereng");
+}
+
+/// Demo langsung dijalankan dengan jam buatan sampai data termuat, lalu Esc: tanpa langkah gagal, dan proyek pengguna kembali utuh.
+#[test]
+fn demo_langsung_memuat_data_dan_mengembalikan_proyek() {
+    let mut a = App::baru();
+    a.s.nilai.insert("namaProyek".into(), "Milik pengguna".into());
+    a.s.nilai.insert("harga".into(), serde_json::json!(1234.0));
+    a.pamer = Some("pushback");
+    let ctx = egui::Context::default();
+    tema::pasang_fon(&ctx);
+    let mut jam = 0.0;
+    let mut langkah = |a: &mut App, esc: bool| {
+        jam += 0.05;
+        let mut raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1536.0, 864.0))), time: Some(jam), ..Default::default() };
+        if esc { raw.events.push(egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }); }
+        eframe::App::raw_input_hook(a, &ctx, &mut raw);
+        let mut o = ctx.run_ui(raw, |ui| a.tampil(ui));
+        eframe::App::output_hook(a, &ctx, &mut o);
+    };
+    for _ in 0..4000 {
+        langkah(&mut a, false);
+        if a.s.f("harga") == 3000.0 { break; }
+    }
+    assert_eq!(a.s.f("harga"), 3000.0, "kursor mengetik harga sesudah semua berkas dimuat");
+    assert_eq!(a.s.berkas.len(), 6);
+    assert!(a.naskah.as_ref().unwrap().gagal.is_empty(), "{:?}", a.naskah.as_ref().unwrap().gagal);
+    langkah(&mut a, true);
+    for _ in 0..5 { langkah(&mut a, false); }
+    assert!(a.naskah.is_none() && a.lama.is_none());
+    assert_eq!((a.s.nama_proyek().as_str(), a.s.f("harga"), a.s.berkas.len()), ("Milik pengguna", 1234.0, 0));
 }

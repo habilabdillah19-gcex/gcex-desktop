@@ -122,6 +122,10 @@ Sebelum push: uji regresi aplikasi yang diubah, `python tools/rilis/kemas_rilis.
   menunggu keputusan pemilik untuk digabung ke `main`. Struktur menu / tree HTML dan native harus tetap sama (uji `prototipe-pso/uji_menu.py`
   dan `uji_ui.rs`); skema native diekspor ulang dari HTML dengan `python pso-rs/tools/ekspor_skema.py` setiap `SKEMA` berubah.
 
+- **Pit Shell Optimization native 0.1.8** (29 Des 2026): Demo langsung pushback, hillshade TIN, pakem video. Belum dibawa ke HTML; belum
+  diperiksa di Windows nyata. Usulan pengembangan dari pembuatan videonya: perbandingan wilayah dalam satu proyek, daftar wilayah bernama,
+  shell terbaik per lantai, isian koordinat wilayah.
+
 Perbarui bagian ini bila sebuah butir selesai atau ada pekerjaan yang ditinggalkan di tengah jalan.
 
 ## 7. Skrip lama dengan jalur tetap

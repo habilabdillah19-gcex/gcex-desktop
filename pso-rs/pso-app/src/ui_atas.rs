@@ -58,7 +58,8 @@ impl App {
                     if self.mi(ui, "Poligon wilayah (STR)…", "", wil) { self.e_wilayah(); }
                 });
                 ui.separator();
-                if self.mi(ui, "Keluar", "", true) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
+                let keluar = self.dwi("Keluar", "Exit");
+                if self.mi(ui, &keluar, "", true) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
             });
             ui.menu_button(self.t("Data"), |ui| {
                 ui.menu_button(self.t("Bor GC"), |ui| { for (t, id) in [("Collar (CSV)…", "collarGC"), ("Survey (CSV)…", "surveyGC"), ("Assay (CSV)…", "assayGC")] { self.mi_impor(ui, t, id); } });
@@ -121,6 +122,12 @@ impl App {
                 if self.mi(ui, "Mode presentasi", "Ctrl+Shift+F", true) { self.presentasi = !self.presentasi; }
             });
             ui.menu_button(self.t("Bantuan"), |ui| {
+                ui.menu_button(self.dwi("Demo langsung (kursor bekerja sendiri)", "Live demo (the cursor works by itself)"), |ui| {
+                    for (v, nm) in naskah_pushback::PAMER {
+                        let tip = self.dwi("±3 menit dengan data latihan fiktif. Proyek Anda kembali seperti semula sesudahnya; Esc = berhenti.", "About 3 minutes with fictitious training data. Your project is restored afterwards; Esc = stop.");
+                        if ui.button(format!("▶ {}", nm[usize::from(self.bhs == Bahasa::En)])).on_hover_text(tip).clicked() { self.pamer = Some(v); ui.close(); }
+                    }
+                });
                 if self.mi(ui, "Demo terpandu", "", true) { self.mulai_demo(&ctx); }
                 if self.mi(ui, "Panduan pengguna", "F1", true) { self.dialog = Some(Dialog::Panduan); }
                 if self.mi(ui, "Pintasan papan ketik", "", true) { self.dialog = Some(Dialog::Pintasan); }

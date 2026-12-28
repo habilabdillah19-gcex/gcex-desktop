@@ -9,6 +9,7 @@ use crate::npv::*;
 use crate::optim::{self, Keluaran};
 use crate::owproj::*;
 use crate::param::Param;
+use crate::permukaan::{raster_permukaan, GridXY};
 use crate::skema::{self, Grup};
 use crate::strdtm::{read_dtm, read_str, Solid};
 use crate::tabel::baca_csv;
@@ -220,6 +221,41 @@ impl Sesi {
         dtms.iter().map(|d| read_dtm(&d.1, &d.0, &strs, true)).collect()
     }
 
+    /// Pratinjau berkas yang sudah dimuat sebelum block model dibangun: grid tampilan (tanpa kadar) seluas data + bor.
+    pub fn pratinjau(&self) -> Option<(Grid, Vec<Lubang>, Vec<f64>)> {
+        let topo = if self.s("modeTopo") == "dtm" { self.permukaan("dtmTopo") } else { vec![] };
+        let pit = if self.s("modePit") == "dtm" { self.permukaan("dtmPit") } else { vec![] };
+        let (mut lubang, mut sampel) = (vec![], vec![]);
+        if self.s("sumber") == "proyek" {
+            for set in ["GC", "EXP"] {
+                let t = |j: &str| self.berkas.get(&format!("{j}{set}")).and_then(|b| b.teks.clone());
+                if let Ok(Some(b)) = muat_bor(set, t("collar").as_deref(), t("survey").as_deref(), t("assay").as_deref(), &self.bor_par()) { lubang.extend(b.lubang); sampel.extend(b.sampel); }
+            }
+        }
+        let wf = self.wireframe();
+        let (mut a, mut b) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+        // topografi sudah menutup area kerja: bor / vein di luarnya tidak melebarkan tampilan
+        if !topo.is_empty() { for p in topo.iter().flat_map(|s| s.v.chunks_exact(3)) { for i in 0..3 { a[i] = a[i].min(p[i]); b[i] = b[i].max(p[i]); } } }
+        let batas = (!topo.is_empty()).then_some((a, b));
+        for p in topo.iter().chain(&pit).chain(wf.iter().map(|w| &w.1)).flat_map(|s| s.v.chunks_exact(3)).chain(sampel.chunks_exact(4)) { for i in 0..3 { if p[i].is_finite() { a[i] = a[i].min(p[i]); b[i] = b[i].max(p[i]); } } }
+        if let Some((p, q)) = batas { for i in 0..2 { (a[i], b[i]) = (p[i], q[i]); } }
+        if !(b[0] > a[0] && b[1] > a[1]) { return None; }
+        let d = (b[0] - a[0]).max(b[1] - a[1]) / 200.0;
+        let (nx, ny) = (((b[0] - a[0]) / d).ceil() as usize, ((b[1] - a[1]) / d).ceil() as usize);
+        let g = GridXY { nx, ny, x0: a[0], y0: a[1], dx: d, dy: d };
+        let raster = |s: &[Solid]| raster_permukaan(&g, &s.iter().map(|x| (&x.v[..], &x.t[..])).collect::<Vec<_>>());
+        let t = if topo.is_empty() { vec![f64::NAN; nx * ny] } else { raster(&topo) };
+        let p = (!pit.is_empty()).then(|| raster(&pit).iter().zip(&t).map(|(p, t)| if p.is_nan() { *t } else { p.min(*t) }).collect());
+        Some((Grid { nx, ny, nz: 1, dx: d, dy: d, dz: (b[2] - a[2]).max(1.0), x0: a[0], y0: a[1], z0: a[2], grade: vec![0.0; nx * ny], topo: t, pit: p, ..Default::default() }, lubang, sampel))
+    }
+    fn bor_par(&self) -> BorPar {
+        let p = self.n();
+        BorPar { kolom_kadar: p.s("kolomKadar"), konvensi_dip: p.s("konvensiDip"), komposit: p.s("komposit"), panjang_komposit: p.f("panjangKomposit"), sisa_komposit: p.f("sisaKomposit"), vein_aktif: p.s("veinAktif") == "ya", cutoff_vein: p.f("cutoffVein") }
+    }
+
+    /// Permukaan DTM termuat (`dtmTopo` / `dtmPit`) untuk tampilan; kosong bila tidak terbaca.
+    pub fn permukaan(&self, id: &str) -> Vec<Solid> { self.muat_solid(id, id).unwrap_or_default() }
+
     /// Wireframe GC / EXP termuat (untuk tampilan 3D): (jenis, solid). Berkas yang tidak terbaca dilewati.
     pub fn wireframe(&self) -> Vec<(&'static str, Solid)> {
         let mut o = vec![];
@@ -244,7 +280,7 @@ impl Sesi {
                 (m, false)
             }
             _ => {
-                let bp = BorPar { kolom_kadar: p.s("kolomKadar"), konvensi_dip: p.s("konvensiDip"), komposit: p.s("komposit"), panjang_komposit: p.f("panjangKomposit"), sisa_komposit: p.f("sisaKomposit"), vein_aktif: p.s("veinAktif") == "ya", cutoff_vein: p.f("cutoffVein") };
+                let bp = self.bor_par();
                 let bor = |set: &str| -> Result<Option<BorHasil>, String> {
                     let t = |j: &str| self.berkas.get(&format!("{j}{set}")).and_then(|b| b.teks.clone());
                     let (c, s, a) = (t("collar"), t("survey"), t("assay"));

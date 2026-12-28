@@ -24,6 +24,10 @@ Audit menu (native 0.1.7 = HTML 0.1.14, 27 Des 2026): menu, bilah alat dan proje
 (Data masukan / Pemodelan / Optimasi / Hasil; impor menu Data menyesuaikan prasyarat lewat `App::prasyarat_impor`, sama dengan
 `PRASYARAT_IMPOR` HTML). Skema (`pso-core/data/skema.json`, `kamus.json`, `data/mesin/tampil_k.json.gz`) diekspor ulang dari HTML.
 
+Native 0.1.8 (29 Des 2026) lebih dulu dari HTML: hillshade TIN dengan z-buffer CPU (`pso-app/src/raster3d.rs`, dapat diuji tanpa GPU),
+pratinjau berkas sebelum model dibangun (`Sesi::pratinjau`), Demo langsung + perekam (`naskah.rs`, `naskah_pushback.rs`,
+`PAKEM_VIDEO_DEMO.md`). Mesin naskah disalin dari Pit Studio native: perbaikan di salah satu dibawa ke yang lain.
+
 Catatan teknis tahap 1a: Dinic memakai struktur graf/urutan busur identik dengan HTML (hasil bit-sama); trig/hypot Rust vs V8
 berbeda ≤ 1 ulp, aman karena kerucut lereng memakai toleransi 1e-6 (sama dengan HTML). Data golden ≈ 0,5 MB (`data/mesin/`).
 

@@ -6700,3 +6700,12 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
   layar Anda dengan data fiktif, ±2–3 menit. **Esc** menghentikannya; project Anda kembali seperti semula.
 - Diperbaiki: garis digitasi yang melebar di belokan, titik yang tidak ikut saat diseret cepat di Edit titik, dan roda tetikus yang tidak
   menggulir lini waktu jadwal.
+
+## 400. Pit Shell Optimization NATIVE 0.1.8 — Demo langsung pushback & hillshade TIN (29 Des 2026)
+
+- **Bantuan → Demo langsung → Pushback pit**: kursor menjalankan kajian pushback lengkap di layar Anda (±3 menit ditambah waktu hitung) dengan
+  data latihan fiktif. **Esc** menghentikannya; proyek Anda kembali seperti semula.
+- **Tampilan 3D dan peta denah** kini berbayang (hillshade) dari DTM asli, sehingga bench, jalan dan relief terbaca. Vein di bawah permukaan
+  tampil tembus pandang. Topografi, pit, bor dan vein langsung tampil saat dimuat, sebelum optimasi dijalankan.
+- Diperbaiki: di 3D, bidang yang jauh dulu menimpa yang dekat. Di penampang, ore yang sudah tergali di pit eksisting tidak lagi diwarnai.
+- Tidak ada yang perlu diatur: `.owproj` lama terbuka seperti biasa dan hasil optimasi tidak berubah.
