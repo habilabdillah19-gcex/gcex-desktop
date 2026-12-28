@@ -3184,6 +3184,8 @@ impl App {
                 ui.label(RichText::new(t("garis merah = target tidak tercapai · klik periode = lihat di 3D")).small().color(redup()));
             });
         });
+        // roda tetikus biasa menggulir lini waktu ke samping
+        ui.style_mut().always_scroll_the_only_direction = true;
         egui::ScrollArea::horizontal().id_salt("kartu").auto_shrink([false, true]).show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;

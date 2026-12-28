@@ -106,7 +106,6 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
 15. Selisih volume nol tertulis "−0 BCM".
 16. **Batas SR melemahkan akses**: dengan SR maks 2, bench yang dibuka > 100 m dari jalan naik lagi dari 1 menjadi 2 dari 8 (demo K). Aturan drop cut
     hanya memilih blok *terdekat* yang tersedia; pertimbangkan jarak maksimum ke jalan sebagai batas keras, atau peringatan per bench.
-17. **Lini masa** tetap tergulir di periode terakhir sesudah diputar; tombol kembali ke awal akan membantu.
 
 **Video & Demo langsung:** pakem dan cara rekam ulang di `PAKEM_VIDEO_DEMO.md`.
 

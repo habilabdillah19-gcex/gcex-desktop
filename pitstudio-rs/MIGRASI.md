@@ -483,5 +483,6 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
   (`digit_ui::ruas_garis`, uji `garis_digitasi_tidak_melebar`).
 - **Bug: Edit titik, seretan cepat tidak menggerakkan titik**: jarak ke titik diukur sesudah kursor bergerak → memakai letak saat ditekan
   (`press_origin`). Uji: naskah `pamer1` 10 fps, langkah "titik benar-benar pindah" (GAGAL sebelum, LULUS sesudah).
+- **Bug: roda tetikus tidak menggulir lini waktu** (hanya bisa lewat bilah gulir) → diperbaiki. Uji: naskah `pamer2`, langkah "minggu 2 terpilih" (GAGAL sebelum).
 - Block model 3D bisa tampil sebelum ada desain; empat catatan mesin dan label periode mingguan diterjemahkan (`i18n::catatan`, `label_periode`).
 - **Daftar pekerjaan tersisa** (urut prioritas, 26 Des 2026): `SERAH_TERIMA_NATIVE.md`, bagian "Pekerjaan berikutnya".
