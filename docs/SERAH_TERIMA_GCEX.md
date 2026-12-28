@@ -112,7 +112,7 @@ Sebelum push: uji regresi aplikasi yang diubah, `python tools/rilis/kemas_rilis.
   - *Bearing:* GC-Ex menganggap 90 = tidak diputar, "sama dengan Surpac" (`web-src/bmrot.js`), tetapi itu belum pernah dibuktikan. Pemilik
     diminta mencatat Bearing bawaan di formulir model baru Surpac.
   - *Rotasi di `.mdl`:* belum dibaca GC-Ex. `uji_b.mdl` yang disimpan Surpac dipakai untuk mempelajari cara penulisannya.
-- **Pit Studio native**: 0.9.2 sudah di `main`; gerbang syarat + lisensi belum ada dan uji di Windows asli belum dilakukan. Daftar lengkap di
+- **Pit Studio native**: 0.9.3 sudah di `main`; gerbang syarat + lisensi belum ada dan uji di Windows asli belum dilakukan. Daftar lengkap di
   `pitstudio-rs/SERAH_TERIMA_NATIVE.md`.
 - **Pit Studio (HTML + native)**: BACKLOG resmi 7 butir (27 Des 2026) di `tools/uji-ps/SERAH_TERIMA_PIT_STUDIO.md` bagian
   **BACKLOG** — rekam ulang kunci paritas native (dua bug HTML selesai di 0.1.48), ortofoto di Peta kunci, kuncian jadwal per periode, lalu native: gerbang lisensi,

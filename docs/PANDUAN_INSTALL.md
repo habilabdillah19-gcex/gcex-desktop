@@ -6709,3 +6709,8 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
   seperti itu sebaiknya dijalankan ulang (**Jalankan**).
 - **Lini waktu jadwal** bisa digulir dengan roda tetikus dan tidak melompat ke awal saat periode diklik; saat diputar, periodenya selalu terlihat.
 - Tidak ada yang perlu diatur; project lama terbuka seperti biasa.
+
+## 401. Pit Studio NATIVE 0.9.3 — hillshade di Demo langsung (28 Des 2026)
+
+- Unduh `Pit-Studio-Native-Portabel-0.9.3.zip` dari Release. **Bantuan → Demo langsung → Pit final & Edit pit** kini menampilkan topografi dengan
+  hillshade yang jelas. Pengaturan yang sama untuk project Anda: **Tampilan → Warna topografi**. Hitungan tidak berubah.

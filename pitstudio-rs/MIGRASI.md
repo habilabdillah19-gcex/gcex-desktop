@@ -474,6 +474,10 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
 - **HTML 0.1.47 diperiksa (27 Des 2026):** `app-ps/index.html` hanya berubah cap versinya; isinya token backend Python di `electron/`.
   Aplikasi native tidak memakai backend itu, jadi tidak ada yang perlu diport.
 
+### 0.9.3 (28 Des 2026)
+
+- Demo langsung / video 1 (`pamer1`): hillshade TIN topografi ditonjolkan (kekuatan 100 %, matahari 40°), kontur 5 m tipis. Tidak ada perubahan mesin.
+
 ### 0.9.2 (28 Des 2026)
 
 - **Tiga naskah pamer** `naskah_pamer.rs` (`PITSTUDIO_NASKAH=pamer1|2|3`, rekam: `alat/rekam_pamer.sh`) dan **Bantuan → Demo langsung** memakai
