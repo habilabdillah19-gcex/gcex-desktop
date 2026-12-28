@@ -84,7 +84,7 @@ Kemajuan dan pesan tampil di tab **Catatan proses** (Ctrl+5). Mesin max-closure 
 | Peta denah (Ctrl+2) | Lapisan: topografi, kadar tertinggi per kolom, atau dasar shell terpilih + kontur crest. Gulir = zoom, seret = geser (tombol tengah selalu menggeser). |
 | Penampang (Ctrl+3) | Irisan E–W / N–S, penggeser posisi, pembesaran vertikal (VE). |
 | Grafik shell (Ctrl+4) | Tonase / NPV per shell; klik batang = pilih shell. |
-| Tampilan 3D (Ctrl+6) | Seret kiri = putar, seret kanan / tengah = geser, gulir = zoom. Kotak centang: Topo, Pit, Shell, Wireframe (GC / EXP), Bor (sampel berwarna kadar + collar). |
+| Tampilan 3D (Ctrl+6) | Permukaan DTM ber-hillshade; vein di bawah permukaan tembus pandang. Seret kiri = putar, seret kanan / tengah = geser, gulir = zoom. Kotak centang: Topo, Pit, Shell, Wireframe (GC / EXP), Bor (sampel berwarna kadar + collar). |
 | Sensitivitas NPV (Ctrl+7) | Tornado: pengaruh harga, biaya, recovery terhadap NPV. |
 
 Tab **Data** di panel kanan memuat tabel shell, kandidat pushback, dan sensitivitas.
@@ -98,7 +98,12 @@ Block model + shell (`.mdl` Surpac) · Ringkasan shell (CSV). Hasil identik byte
 
 Satu berkas SQLite berisi parameter, berkas masukan, dan hasil. Dapat dibuka di versi Electron dan sebaliknya.
 
-## 5. Demo terpandu
+## 5. Demo
+
+**Bantuan > Demo langsung > Pushback pit**: kursor bekerja sendiri dari memuat data, mengetik parameter, menggambar dua wilayah
+pushback, sampai ekspor Surpac. Datanya fiktif dan tidak ada berkas yang ditulis. **Esc** = berhenti; proyek Anda kembali seperti semula.
+
+### Demo terpandu
 
 **Bantuan > Demo terpandu** menjalankan 21 langkah dengan model sintetis bawaan (tidak menyentuh proyek Anda):
 data → parameter → wilayah → optimasi → hasil → ekspor → `.mdl` → Lengkapi grid → KBM → tampilan.

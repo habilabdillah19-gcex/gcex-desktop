@@ -13,14 +13,13 @@ impl App {
         if let Some(m) = &self.s.model {
             (m.nx, m.ny, m.nz).hash(&mut h);
             for v in [m.dx, m.dy, m.dz, m.x0, m.y0, m.z0] { v.to_bits().hash(&mut h); }
-            let st = (m.topo.len() / 16).max(1);
+            let st = (m.topo.len() / 4096).max(1);
             for v in m.topo.iter().step_by(st) { v.to_bits().hash(&mut h); }
-            let st = (m.grade.len() / 16).max(1);
+            let st = (m.grade.len() / 4096).max(1);
             for v in m.grade.iter().step_by(st) { v.to_bits().hash(&mut h); }
         }
         self.s.hasil.as_ref().map(|x| x.detik.to_bits()).hash(&mut h);
         self.s.shell_pilih.hash(&mut h);
-        self.s.log.len().hash(&mut h);
         (self.tema as u8, self.latar as u8, self.lap as u8, self.s.wilayah.is_some()).hash(&mut h);
         h.finish()
     }
@@ -36,6 +35,7 @@ impl App {
             ui.painter().hline(ui.max_rect().x_range(), ui.cursor().top(), Stroke::new(1.0, w.garis));
         }
         let rect = ui.available_rect_before_wrap();
+        self.vp_rect = rect;
         match self.vp {
             Vp::Bagi => {
                 let (a, b) = rect.split_top_bottom_at_fraction(0.55);
@@ -69,7 +69,7 @@ impl App {
     fn tekstur(&self, ctx: &egui::Context, nama: &str, kunci: u64, bangun: impl FnOnce() -> egui::ColorImage) -> egui::TextureHandle {
         let id = egui::Id::unique(("tex", nama));
         if let Some((k, t)) = ctx.data_mut(|d| d.get_temp::<(u64, egui::TextureHandle)>(id)) { if k == kunci { return t; } }
-        let t = ctx.load_texture(nama, bangun(), egui::TextureOptions::NEAREST);
+        let t = ctx.load_texture(nama, bangun(), if nama == "peta" { egui::TextureOptions::LINEAR } else { egui::TextureOptions::NEAREST });
         ctx.data_mut(|d| d.insert_temp(id, (kunci, t.clone())));
         t
     }
@@ -81,7 +81,7 @@ impl App {
     // ---------------- peta level ----------------
     fn peta(&mut self, ui: &mut egui::Ui, rect: Rect) {
         let k = self.kv();
-        let Some(m) = self.s.model.clone() else { return self.kosong(ui, rect) };
+        let Some(m) = self.model_tampil() else { return self.kosong(ui, rect) };
         let resp = ui.interact(rect, egui::Id::unique("peta"), Sense::click_and_drag());
         ui.painter().rect_filled(rect, 0.0, k.latar);
         let p = ui.painter().with_clip_rect(rect);
@@ -115,34 +115,31 @@ impl App {
             self.kam_peta.cy = Some(cy + d.y as f64 / sc);
         }
         // tekstur lapisan
-        let kunci = self.kunci_model();
+        self.siapkan_3d(&m);
+        let kunci = self.kunci_model() ^ self.kunci_3d(); // berkas baru dimuat = peta dilukis ulang
         let (nx, ny, nz_) = (m.nx, m.ny, m.nz);
         let pil = self.s.shell_pilih;
         let lap = self.lap;
         let gmaks = self.kolom_ore_maks() as f64;
         let hasil = self.s.hasil.clone();
+        // Topografi & shell: TIN ber-hillshade yang sama dengan 3D, dilihat tepat dari atas. Kadar: warna per kolom blok.
         let tex = self.tekstur(ui.ctx(), "peta", kunci, || {
-            let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
-            for v in &m.topo { if v.is_finite() { lo = lo.min(*v); hi = hi.max(*v); } }
+            if lap != Lapisan::Kadar {
+                let u = (2000 / nx.max(ny).max(1)).clamp(1, 16);
+                let (ww, hh) = (nx * u * 2, ny * u * 2);
+                let (sx, sy) = ((ww as f64 / lx) as f32, (hh as f64 / ly) as f32);
+                return self.pemandangan(&m, &[[sx, 0.0, 0.0, -0.5], [0.0, -sy, 0.0, hh as f32 - 0.5], [0.0, 0.0, 1.0, 0.0]], ww, hh, false).gambar(2);
+            }
+            let lo = m.topo.iter().copied().filter(|v| v.is_finite()).fold(f64::INFINITY, f64::min);
             let sh = hasil.as_ref().and_then(|h| h.k.shell.get(pil.max(0) as usize));
             let c_all = nx * ny;
             // warna dasar per kolom blok
             let dasar: Vec<Option<Color32>> = (0..c_all).map(|cc| {
                 let t = m.topo[cc];
                 if !t.is_finite() { return None; }
-                Some(match lap {
-                    Lapisan::Topo => ramp_topo(&k, ((t - lo) / (hi - lo).max(1e-9)).clamp(0.0, 1.0)),
-                    Lapisan::Kadar => {
-                        let mut g = 0.0f32;
-                        for kk in 0..nz_ { let q = cc + c_all * kk; if sh.is_none_or(|s| s.mask[q] == 0) { g = g.max(m.grade[q]); } }
-                        ramp_kadar(g as f64 / gmaks)
-                    }
-                    Lapisan::Shell => {
-                        let mut dsr = f64::NAN;
-                        if let Some(s) = sh { for kk in 0..nz_ { if s.mask[cc + c_all * kk] != 0 { dsr = m.z0 + kk as f64 * m.dz; break; } } }
-                        if dsr.is_nan() { ramp_topo(&k, ((t - lo) / (hi - lo).max(1e-9)).clamp(0.0, 1.0)) } else { ramp_shell(((t - dsr) / m.dz).round().max(0.0) as usize % 24, 24) }
-                    }
-                })
+                let mut g = 0.0f32;
+                for kk in 0..nz_ { let q = cc + c_all * kk; if sh.is_none_or(|s| s.mask[q] == 0) { g = g.max(m.grade[q]); } }
+                Some(ramp_kadar(g as f64 / gmaks))
             }).collect();
             // hillshade topografi (seperti tampilan DTM): topo diperhalus bilinear ke u× resolusi blok
             let u = (720 / nx.max(ny).max(1)).clamp(1, 4);
@@ -167,7 +164,7 @@ impl App {
                 let dzdx = (tinggi(gx + d, gy) - tinggi(gx - d, gy)) / (2.0 * hx);
                 let dzdy = (tinggi(gx, gy + d) - tinggi(gx, gy - d)) / (2.0 * hy);
                 let teduh = hillshade(dzdx, dzdy, az, alt);
-                let f = if lap == Lapisan::Kadar { 0.75 + 0.25 * teduh } else { 0.38 + 0.8 * teduh };
+                let f = 0.75 + 0.25 * teduh;
                 let g = |v: u8| (v as f64 * f).round().clamp(0.0, 255.0) as u8;
                 img[(px, wy - 1 - py)] = Color32::from_rgb(g(c.r()), g(c.g()), g(c.b()));
             } }
@@ -199,8 +196,8 @@ impl App {
             if let Some(f) = pts.first().cloned() { pts.push(f); }
             p.add(egui::Shape::line(pts, Stroke::new(2.0, k.wilayah)));
         }
-        if self.l3_sampel || true {
-            for lb in &self.s.lubang { p.circle_filled(ke_layar(lb.x, lb.y), 2.0, k.sampel); }
+        if self.l3_sampel {
+            for (q, exp) in self.collar_tampil() { p.circle_filled(ke_layar(m.x0 + q[0] as f64, m.y0 + q[1] as f64), if exp { 2.4 } else { 1.3 }, if exp { Color32::from_rgb(255, 64, 217) } else { k.sampel }); }
         }
         p.rect_stroke(r, 0.0, Stroke::new(1.0, k.garis_p), egui::StrokeKind::Outside);
         // garis penampang
@@ -302,6 +299,7 @@ impl App {
                 let z = m.z0 + (kk as f64 + 0.5) * m.dz;
                 let col = if !(z <= m.topo[cc]) { Color32::TRANSPARENT }
                     else if sh.is_some_and(|s| s.mask[q] != 0) { k.tergali }
+                    else if m.pit.as_ref().is_some_and(|p| z > p[cc]) { Color32::TRANSPARENT } // sudah tergali di pit eksisting
                     else if m.grade[q] > 0.0 { ramp_kadar(m.grade[q] as f64 / gmaks) } else { k.limbah };
                 img[(h, nz - 1 - kk)] = col;
             } }
@@ -313,6 +311,10 @@ impl App {
         let mut tp = vec![];
         for h in 0..n { let (i, j) = if ew { (h, pos) } else { (pos, h) }; let t = m.topo[i + m.nx * j]; if t.is_finite() { tp.push(ke((h as f64 + 0.5) * dh, t)); } }
         p.add(egui::Shape::line(tp, Stroke::new(1.5, k.topo)));
+        if let Some(pit) = &m.pit {
+            let pp: Vec<Pos2> = (0..n).filter_map(|h| { let (i, j) = if ew { (h, pos) } else { (pos, h) }; let z = pit[i + m.nx * j]; z.is_finite().then(|| ke((h as f64 + 0.5) * dh, z)) }).collect();
+            p.add(egui::Shape::line(pp, Stroke::new(1.5, k.pit)));
+        }
         p.rect_stroke(r, 0.0, Stroke::new(1.0, k.garis_p), egui::StrokeKind::Outside);
         let ket = format!("{} {} = {}   VE ×{:.1}", self.t("Penampang"), if ew { "E–W, Y" } else { "N–S, X" }, pos, self.vex);
         p.text(rect.left_top() + Vec2::new(8.0, 6.0), egui::Align2::LEFT_TOP, ket, egui::FontId::proportional(12.0), k.teks2);

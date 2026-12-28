@@ -20,7 +20,7 @@ impl App {
         let (mut vlo, mut vhi) = (0.0f64, 1.0f64);
         for s in &h.k.shell { vlo = vlo.min(s.st.nilai_dasar); vhi = vhi.max(s.st.nilai_dasar); }
         let bw = area.width() / n as f32;
-        p.text(rect.left_top() + Vec2::new(10.0, 8.0), Align2::LEFT_TOP, format!("{} — {} (kt)  ·  {} (juta USD)", self.t("Shell"), self.t("Ore / Waste"), self.t("Nilai")), FontId::proportional(12.0), k.g_teks);
+        p.text(rect.left_top() + Vec2::new(10.0, 8.0), Align2::LEFT_TOP, format!("{} — {} (kt)  ·  {} ({})", self.t("Shell"), self.t("Ore / Waste"), self.t("Nilai"), self.dwi("juta USD", "million USD")), FontId::proportional(12.0), k.g_teks);
         p.hline(area.x_range(), area.bottom(), Stroke::new(1.0, k.garis_p));
         let mut klik = None;
         for (i, s) in h.k.shell.iter().enumerate() {
@@ -39,7 +39,7 @@ impl App {
             let rr = Rect::from_min_max(Pos2::new(x0, area.top()), Pos2::new(x0 + bw, rect.bottom()));
             let rsp = ui.interact(rr, egui::Id::unique(("gs", i)), Sense::click());
             if rsp.clicked() { klik = Some(i); }
-            rsp.on_hover_text(format!("{}\nTotal {} kt · Ore {} kt\nSR {} · {} juta USD", self.t(&s.label), fmt_id(s.st.tot / 1e3, 0), fmt_id(s.st.ore / 1e3, 1), fmt_id(s.st.sr, 2), fmt_id(s.st.nilai_dasar / 1e6, 2)));
+            rsp.on_hover_text(format!("{}\nTotal {} kt · Ore {} kt\nSR {} · {} {}", self.t(&s.label), fmt_id(s.st.tot / 1e3, 0), fmt_id(s.st.ore / 1e3, 1), fmt_id(s.st.sr, 2), fmt_id(s.st.nilai_dasar / 1e6, 2), self.dwi("juta USD", "million USD")));
         }
         p.text(rect.left_bottom() + Vec2::new(10.0, -8.0), Align2::LEFT_BOTTOM, format!("■ {}   ■ {}   ● {}", self.t("Ore"), self.t("Waste"), self.t("Nilai dasar")), FontId::proportional(11.0), k.g_teks);
         if let Some(i) = klik { self.pilih_shell(i); }
@@ -60,7 +60,7 @@ impl App {
         let pad = (hi - lo).max(1.0) * 0.08; lo -= pad; hi += pad;
         let xp = |v: f64| area.left() + ((v - lo) / (hi - lo)) as f32 * area.width();
         let lab = self.s.hasil.as_ref().and_then(|h| h.k.shell.get(sn.shell)).map(|s| s.label.clone()).unwrap_or_default();
-        p.text(rect.left_top() + Vec2::new(10.0, 8.0), Align2::LEFT_TOP, format!("{} — {} · {} (juta USD)", self.t("Sensitivitas NPV"), self.t(&lab), self.dwi(if sn.terbaik { "kasus terbaik" } else { "kasus terburuk" }, if sn.terbaik { "best case" } else { "worst case" })), FontId::proportional(12.0), k.g_teks);
+        p.text(rect.left_top() + Vec2::new(10.0, 8.0), Align2::LEFT_TOP, format!("{} — {} · {} ({})", self.t("Sensitivitas NPV"), self.t(&lab), self.dwi(if sn.terbaik { "kasus terbaik" } else { "kasus terburuk" }, if sn.terbaik { "best case" } else { "worst case" }), self.dwi("juta USD", "million USD")), FontId::proportional(12.0), k.g_teks);
         let bh = (area.height() / baris.len().max(1) as f32).min(48.0);
         for (i, (id, a, b)) in baris.iter().enumerate() {
             let y = area.top() + i as f32 * bh;
