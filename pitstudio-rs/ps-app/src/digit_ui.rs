@@ -598,11 +598,8 @@ impl App {
             let s: Vec<egui::Pos2> = q.iter().filter_map(|v| ke(v[0], v[1], zr.unwrap_or(v[2]) + 0.3)).collect();
             if s.len() > 1 {
                 let st = Stroke::new(2.0, Color32::from_rgb(0xe8, 0x59, 0x0c));
-                if (k == "poly" || k == "bts" || k == "zona" || k == "trim" || k == "man" || k == "glb" || k == "psw" || k == "gtz" || k == "frp" || k == "pdz") && s.len() > 2 {
-                    p.add(egui::Shape::closed_line(s.clone(), st));
-                } else {
-                    p.add(egui::Shape::line(s.clone(), st));
-                }
+                let tutup = (k == "poly" || k == "bts" || k == "zona" || k == "trim" || k == "man" || k == "glb" || k == "psw" || k == "gtz" || k == "frp" || k == "pdz") && s.len() > 2;
+                p.extend(ruas_garis(&s, tutup, st));
             }
             for v in &self.dig.pts {
                 if let Some(c) = ke(v[0], v[1], zr.unwrap_or(v[2]) + 0.3) {
@@ -808,5 +805,33 @@ impl App {
                 ui.small(RichText::new(tr!("{} titik · Enter = selesai · Backspace = hapus titik · Esc = batal", self.dig.pts.len())).color(redup()));
             }
         });
+    }
+}
+
+/// Garis yang sedang digambar, ruas demi ruas. `Shape::closed_line` membuat sambungan runcing sepanjang layar (layar tertutup
+/// oranye) saat kursor berbalik di atas ruas terakhir.
+fn ruas_garis(s: &[egui::Pos2], tutup: bool, st: Stroke) -> Vec<egui::Shape> {
+    let n = if tutup { s.len() } else { s.len().saturating_sub(1) };
+    (0..n).map(|i| egui::Shape::line_segment([s[i], s[(i + 1) % s.len()]], st)).collect()
+}
+
+#[cfg(test)]
+mod uji_ruas_garis {
+    use super::*;
+
+    /// kursor berada di dekat titik terakhir / berbalik di atas ruasnya: garis tidak keluar dari kotak titiknya
+    #[test]
+    fn garis_digitasi_tidak_melebar() {
+        let q = |x: f32, y: f32| egui::pos2(x, y);
+        for h in [q(700.0, 420.0), q(700.01, 420.0), q(699.0, 419.6), q(560.0, 361.0), q(400.2, 300.1)] {
+            let s = [q(400.0, 300.0), q(550.0, 360.0), q(700.0, 420.0), h];
+            for bentuk in ruas_garis(&s, true, Stroke::new(2.0, Color32::RED)) {
+                let mut m = egui::epaint::Mesh::default();
+                egui::epaint::Tessellator::new(1.0, Default::default(), [1, 1], vec![]).tessellate_shape(bentuk, &mut m);
+                for v in &m.vertices {
+                    assert!(egui::Rect::from_two_pos(s[0], s[2]).expand(6.0).contains(v.pos), "kursor {h:?}: {:?}", v.pos);
+                }
+            }
+        }
     }
 }

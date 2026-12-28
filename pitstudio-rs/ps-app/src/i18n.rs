@@ -64,6 +64,40 @@ pub fn t_opsi(s: &str) -> Option<&'static str> {
     (b > 0).then(|| kamus().get(s).map(|v| v[b - 1])).flatten().filter(|v| !v.is_empty())
 }
 
+/// Catatan mesin (teks jadi dari ps-core) yang cocok dengan templat `{}` di kamus → terjemahannya; selain itu apa adanya.
+pub fn catatan(s: &str) -> String {
+    const POLA: [&str; 4] = [
+        "RL {}: sebagian lantai lebih sempit dari {} m / luas < {} m² dihentikan.",
+        "Jalan {} keluar ke permukaan di RL {} (ujung atas jalan bertemu topografi).",
+        "Tangga jalan RL {} → {} diratakan: dua ruas jalan diberi kemiringan menerus {}%.",
+        "Jalan ke dalam gagal dibuat di bentuk ini (lantai RL {} tidak tercapai (berhenti di RL {})) — dipakai jalan ke luar (lantai tetap).",
+    ];
+    for p in POLA {
+        let Some(en) = t_opsi(p) else { continue };
+        let b: Vec<&str> = p.split("{}").collect();
+        let Some(mut sisa) = s.strip_prefix(b[0]) else { continue };
+        let mut arg = Vec::new();
+        for q in &b[1..] {
+            let Some(i) = (if q.is_empty() { Some(sisa.len()) } else { sisa.find(q) }) else { break };
+            arg.push(sisa[..i].to_string());
+            sisa = &sisa[i + q.len()..];
+        }
+        if arg.len() == b.len() - 1 && sisa.is_empty() {
+            return isi(en, &arg);
+        }
+    }
+    s.to_string()
+}
+
+/// Label periode kalender ("Mg 5 (1 Mei)") kata demi kata dalam bahasa antarmuka.
+pub fn label_periode(s: &str) -> String {
+    let kata = |w: &str| {
+        let k = w.trim_matches(['(', ')']);
+        if k.is_empty() { w.to_string() } else { w.replace(k, t_opsi(k).unwrap_or(k)) }
+    };
+    s.split(' ').map(kata).collect::<Vec<_>>().join(" ")
+}
+
 #[cfg(test)]
 pub fn ada(s: &str) -> bool {
     kamus().get(s).is_some_and(|v| v.iter().all(|x| !x.is_empty()))
@@ -153,5 +187,24 @@ mod uji {
         assert_eq!(t("teks tanpa kamus"), "teks tanpa kamus");
         BHS.store(0, Ordering::Relaxed);
         assert_eq!(tr!("{} blok", 2), "2 blok");
+    }
+}
+
+#[cfg(test)]
+mod uji_catatan {
+    /// catatan mesin berbahasa Indonesia diterjemahkan; yang tidak dikenal tetap apa adanya
+    #[test]
+    fn catatan_mesin_diterjemahkan() {
+        super::BHS.store(1, super::Ordering::Relaxed);
+        let a = super::catatan("Jalan A keluar ke permukaan di RL 318.0 (ujung atas jalan bertemu topografi).");
+        let b = super::catatan("Tangga jalan RL 279.4 → 279.7 diratakan: dua ruas jalan diberi kemiringan menerus 9.4%.");
+        let c = super::catatan("lain");
+        let d = super::label_periode("Mg 18 (3 Mei)");
+        super::BHS.store(0, super::Ordering::Relaxed);
+        assert_eq!(a, "Road A daylights at RL 318.0 (top of the road meets the topography).");
+        assert_eq!(b, "Road step RL 279.4 → 279.7 smoothed: two road segments share a continuous 9.4% grade.");
+        assert_eq!(c, "lain");
+        assert_eq!(d, "Wk 18 (3 May)");
+        assert_eq!(super::label_periode("Mg 18 (3 Mei)"), "Mg 18 (3 Mei)");
     }
 }

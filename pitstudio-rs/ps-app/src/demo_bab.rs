@@ -96,7 +96,7 @@ impl App {
     }
 
     /// project latihan (topografi + garis urat fiktif); `bm` = block model fiktif juga dimuat, `buat` = Buat pit langsung
-    fn dm_siap(&mut self, bm: bool, buat: bool) {
+    pub(super) fn dm_siap(&mut self, bm: bool, buat: bool) {
         self.dm_tutup();
         self.lapisan.clear();
         self.aturan_ui = None;

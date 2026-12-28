@@ -1,0 +1,53 @@
+# Pakem video demo Pit Studio (native)
+
+Tiga video pamer dan tombol **Bantuan → Demo langsung** memakai **naskah yang sama** (`ps-app/src/naskah_pamer.rs`).
+Ada pembaruan aplikasi → rekam ulang dengan satu perintah; konsep videonya tetap.
+
+| Naskah | Isi | Langkah |
+|---|---|---|
+| `pamer1` | Pit final & Edit pit | baca ore → kriteria desain → gambar lantai → bangun pit → periksa akses → push back → sump → edit satu titik |
+| `pamer2` | Pit Schedule | batas fase → blok tambang → fleet → coba tanpa aturan → aturan tambang → strip ratio → putar → alat → hasil |
+| `pamer3` | Penampang & Rainbow Contour | garis A–B → ukur lereng → geser penampang → belah 3D → rainbow → kelas sendiri |
+
+## Merekam ulang
+
+Di Linux (kontainer Claude), dari folder `pitstudio-rs/`:
+
+```bash
+cargo build --release --locked -p ps-app
+```
+
+```bash
+alat/rekam_pamer.sh /tmp/draf semua en 10
+```
+
+```bash
+alat/rekam_pamer.sh /tmp/final semua en 30
+```
+
+- Draf 10 fps dulu (±5 menit per video), baru final 30 fps (±15 menit per video). Bahasa: `en`, `id`, `es`, `su` (kartu: `en` = Inggris, lainnya Indonesia).
+- Skrip menulis `LULUS` bila **0 langkah gagal**. `GAGAL` = videonya tidak dipakai; baris `NASKAH GAGAL` di berkas `.log` menyebut langkahnya.
+- Tanpa merekam, di jendela: `PITSTUDIO_PAMER=pamer1` (sama dengan tombol Demo langsung).
+
+## Yang tidak boleh berubah
+
+1. **Laju 2×**, 1920×1080, 30 fps, pudar silang 0,3 detik di pergantian mendadak (`alat/haluskan_video.py`).
+2. **Semua lewat masukan asli.** Kursor bergerak seperti tangan, garis diklik titik demi titik, angka diketik. `jalan(…)` hanya untuk
+   persiapan yang tidak dilihat penonton (menutup jendela, mengatur tampilan), bukan untuk memalsukan hasil.
+3. **Kartu keterangan** tembus pandang di panel kiri, tidak pernah di atas area 3D; satu gagasan per kartu, minimal 6,5 detik.
+4. **Angka di kartu dibaca dari hasil hitungan** saat itu, tidak ditulis tetap.
+5. **Data fiktif** (tambang latihan demo K). Repo publik: tanpa nama perusahaan, koordinat atau Hole ID nyata.
+6. **Logika mine planner** (pemilik, Des 2026), dijaga oleh `Op::Periksa`:
+   - lantai pit duduk di ore; jalan angkut ikut didesain sejak bench pertama dan keluar di bibir terendah;
+   - push back di dinding yang tidak memuat ramp, sebelum sump digali;
+   - sump di titik terendah, jauh dari kaki ramp utama, punya akses sendiri;
+   - bench baru dibuka dari jalan angkut (drop cut) setelah bench atas memberi lantai kerja; titik terendah digali terakhir;
+   - lereng keseluruhan di bawah batas geoteknik; volume rainbow = volume pit.
+
+## Mengubah naskah
+
+- Teks kartu: `d("English", "Indonesia")`; teks berangka: `dw!("… {}", "… {}", nilai)`.
+- Tombol dan isian dicari dari **teks Indonesia**-nya (`klik("Buat pit")`, `isi("RL dasar", "240")`), jadi jalan di semua bahasa. Bila label di
+  aplikasi diganti, langkah itu gagal dengan `"…" tidak ditemukan`: samakan teksnya di naskah.
+- Fitur baru yang layak dipamerkan: tambah kartu + langkah + satu `Op::Periksa` yang membuktikan hasilnya.
+- Sesudah mengubah, uji juga layar laptop: `PITSTUDIO_UKURAN=1366x768 PITSTUDIO_ZOOM=1 alat/rekam_pamer.sh /tmp/kecil semua id 10`.

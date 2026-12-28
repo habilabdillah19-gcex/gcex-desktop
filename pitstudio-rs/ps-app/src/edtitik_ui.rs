@@ -142,7 +142,8 @@ impl App {
             best
         };
         if resp.drag_started_by(egui::PointerButton::Primary) {
-            if let (Some(m), Some(sel)) = (m, self.et.sel) {
+            // letak saat ditekan: seretan cepat sudah menjauh dari titik ketika egui mengenalinya sebagai seret
+            if let (Some(m), Some(sel)) = (ui.input(|i| i.pointer.press_origin()).or(m), self.et.sel) {
                 if dekat(self, m) == Some(sel) {
                     self.et_simpan_undo();
                     self.et.seret = true;

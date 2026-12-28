@@ -142,6 +142,8 @@ pub struct Demo {
     el: f64,
     /// keadaan aplikasi pengguna, kembali saat demo ditutup
     pub simpan: Option<Box<super::demo_bab::Simpanan>>,
+    /// demo langsung yang dipilih di menu; dimulai sebelum panel bingkai berikutnya digambar
+    pub pamer: Option<&'static str>,
 }
 
 fn en() -> usize {

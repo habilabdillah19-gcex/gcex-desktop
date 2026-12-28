@@ -6683,3 +6683,10 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Untuk IT:** backend hanya mendengar di `127.0.0.1` pada port acak. Setiap permintaan wajib membawa token acak 256 bit; tanpa token dijawab 401. Hanya `/health` yang terbuka, berisi nama, versi, dan nomor proses. Token tidak ditulis ke log. Program yang berjalan dengan akun Windows yang sama dan sengaja membaca memori aplikasi tidak bisa dicegah dengan cara ini.
 - Bila muncul pesan "token backend GC-Ex tidak cocok", tutup aplikasi lalu buka lagi. Bila tetap muncul, kirim isi **Bantuan → Buka folder log**.
 - **Ore Works 0.40.4 dan Pit Shell Optimization 0.1.13** ikut naik versi karena berkas jendela bersama (`electron/`) berubah. Tidak ada perubahan fitur.
+
+## 398. Pit Studio NATIVE 0.9.2 — Demo langsung (28 Des 2026)
+
+- Unduh `Pit-Studio-Native-Portabel-0.9.2.zip` dari Release, ekstrak, klik dua kali `PitStudio.exe`. Project `.pit.json` lama tetap terbuka.
+- **Bantuan → Demo langsung**: tiga alur kerja (Pit final & Edit pit, Pit Schedule, Penampang & Rainbow Contour) dijalankan oleh kursor di
+  layar Anda dengan data fiktif, ±2–3 menit. **Esc** menghentikannya; project Anda kembali seperti semula.
+- Diperbaiki: garis digitasi yang melebar di belokan, dan titik yang tidak ikut saat diseret cepat di Edit titik.

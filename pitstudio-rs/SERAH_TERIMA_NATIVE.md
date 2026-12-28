@@ -95,6 +95,18 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
 9. **Tutorial PDF HTML** (±61 MB) dikecilkan? Belum memuat bab T dan kuncian / arah jadwal otomatis.
 10. **Demo bab E** HTML: tetap sebagai contoh desain atau dihapus?
 
+**E. Temuan saat merekam video demo (28 Des 2026, belum dikerjakan)**
+11. **Peringatan sudut lantai sempit** di sump muncul atau tidak karena selisih milimeter pada zona, dan berbunyi "luas < 0 m²" saat batas luas 0.
+    Sebaiknya: potongan yang sangat kecil jadi catatan biasa, bagian luas tidak ditulis bila 0.
+12. **Pemeriksaan akses jadwal**: berapa bench dibuka jauh dari jalan (kini hanya dihitung naskah video, `naskah_pamer.rs::ringkas`) layak jadi baris di
+    Hasil rencana.
+13. **Jendela Rainbow Contour** menutupi pit saat dibuka; letak awal lebih baik di tepi panel Properti.
+14. **Layar 1366×768**: tombol Buat pit ada di bawah layar pada panel parameter (tombol di bilah alat tetap terlihat); label Geser pada Section terpisah
+    dari isiannya bila baris terlipat.
+15. Selisih volume nol tertulis "−0 BCM".
+
+**Video & Demo langsung:** pakem dan cara rekam ulang di `PAKEM_VIDEO_DEMO.md`.
+
 **Aturan tetap:** setiap pembaruan `web-src-ps/` di `main` diport ke sini dan dicatat di `MIGRASI.md` (permintaan pemilik). Push ke `main`
 hanya atas permintaan pemilik, saat tidak ada build sesi lain yang berjalan (`CLAUDE.md`). DB-Ex ditunda pemilik: jangan dikerjakan atau
 ditawarkan tanpa diminta. Satu build CI ±2 jam.

@@ -473,4 +473,15 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
   `pso-rs/pso-core/src/lisensi.rs` + `pso-rs/pso-app/src/gerbang.rs`). Wajib dibuat sebelum native menggantikan installer.
 - **HTML 0.1.47 diperiksa (27 Des 2026):** `app-ps/index.html` hanya berubah cap versinya; isinya token backend Python di `electron/`.
   Aplikasi native tidak memakai backend itu, jadi tidak ada yang perlu diport.
+
+### 0.9.2 (28 Des 2026)
+
+- **Tiga naskah pamer** `naskah_pamer.rs` (`PITSTUDIO_NASKAH=pamer1|2|3`, rekam: `alat/rekam_pamer.sh`) dan **Bantuan → Demo langsung** memakai
+  naskah yang sama (`App::mulai_pamer`, kait uji `PITSTUDIO_PAMER`). Pakem: `PAKEM_VIDEO_DEMO.md`. Hanya native; tidak ada di HTML.
+- Mesin naskah: tangkapan layar berantai, kartu di atas LAPISAN, tombol panel kanan di luar layar digulir otomatis, teks dua bahasa.
+- **Bug: garis pratinjau digitasi melebar** (`Shape::closed_line` pada belokan tajam / titik kembar, vertex NaN) → digambar per ruas
+  (`digit_ui::ruas_garis`, uji `garis_digitasi_tidak_melebar`).
+- **Bug: Edit titik, seretan cepat tidak menggerakkan titik**: jarak ke titik diukur sesudah kursor bergerak → memakai letak saat ditekan
+  (`press_origin`). Uji: naskah `pamer1` 10 fps, langkah "titik benar-benar pindah" (GAGAL sebelum, LULUS sesudah).
+- Block model 3D bisa tampil sebelum ada desain; empat catatan mesin dan label periode mingguan diterjemahkan (`i18n::catatan`, `label_periode`).
 - **Daftar pekerjaan tersisa** (urut prioritas, 26 Des 2026): `SERAH_TERIMA_NATIVE.md`, bagian "Pekerjaan berikutnya".

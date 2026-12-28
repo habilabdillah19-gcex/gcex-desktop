@@ -25,7 +25,7 @@ pub struct SayUi {
     pub ms: Vec<[f64; 2]>,
     kunci: String,
     pub(super) hasil: Option<Sayatan>,
-    blok: Vec<BlokSayat>,
+    pub blok: Vec<BlokSayat>,
     sum: Option<RingkasSayat>,
     warna_blok: Vec<Color32>,
     /// posisi kursor di penampang dalam koordinat dunia (E, N, RL) → penanda di 3D (a81 "Kursor 3D")
@@ -42,7 +42,7 @@ pub struct SayUi {
     dari_tab: bool,
     pub potong: [f32; 4],
     /// PNG: kotak gambar penampang terakhir dan permintaan tangkapan layar
-    rect_png: Option<egui::Rect>,
+    pub rect_png: Option<egui::Rect>,
     uji: bool,
     png: Option<std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<egui::ColorImage>>>>>,
 }

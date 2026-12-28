@@ -1,5 +1,6 @@
 //! **Demo berkursor + perekam video** (alat pengembang, aktif hanya lewat variabel lingkungan):
 //!   PITSTUDIO_NASKAH=jadwal      jalankan naskah demo Pit Schedule (`naskah_jadwal.rs`); =pit: bentuk pit final (`naskah_pit.rs`)
+//!                                =pamer1|pamer2|pamer3: tiga video pamer (`naskah_pamer.rs`)
 //!   PITSTUDIO_REKAM=video.mp4    rekam: tiap bingkai jam aplikasi maju tepat laju/fps detik, layar dialirkan ke ffmpeg
 //!   PITSTUDIO_REKAM_FPS=30       PITSTUDIO_REKAM_LAJU=1.5   (kecepatan putar)
 //!   PITSTUDIO_REKAM_CUPLIK=folder  simpan PNG tiap pergantian kartu (pemeriksaan)
@@ -33,6 +34,10 @@ pub enum Sasaran {
     Di(String, f32, f32),
     /// isian angka / pilihan pertama di kanan label yang sebaris
     Isian(String),
+    /// isian ke-n di kanan label sebaris; geser x > 0 = sekian px di kiri isian itu (kotak centangnya)
+    IsianKe(String, usize, f32),
+    /// kotak centang di kiri nama lapisan (panel kiri bawah)
+    Lapis(String),
     Hitung(FnPos),
 }
 pub fn teks(s: &str) -> Sasaran {
@@ -82,10 +87,11 @@ pub struct Rekam {
     berkas: Option<String>,
     ff: Option<Child>,
     ukuran: Option<[usize; 2]>,
-    tunggu: bool,
+    /// bingkai yang sudah diminta (jam rekaman); tangkapannya tiba berurutan satu-dua bingkai kemudian
+    minta: u64,
     bingkai: u64,
     selesai: bool,
-    slot: Arc<Mutex<Option<Arc<egui::ColorImage>>>>,
+    slot: Arc<Mutex<VecDeque<Arc<egui::ColorImage>>>>,
     cuplik: Option<String>,
     cuplik_no: usize,
     cuplik_pada: Vec<(u64, String)>,
@@ -110,10 +116,16 @@ pub struct Naskah {
     akhir: Option<f64>,
     rekam: Rekam,
     fps: f64,
-    laju: f64,
+    pub laju: f64,
+    /// diputar di jendela pengguna (Bantuan → Demo langsung), bukan direkam; Esc = berhenti
+    pub langsung: bool,
+    berhenti: bool,
+    /// keadaan panel / gulir pengguna, dipasang lagi saat demo selesai
+    pub ingat: Option<egui::util::IdTypeMap>,
     dbg: bool,
     maks_ms: f64,
     lebar: f32,
+    tinggi: f32,
     /// lama tampil minimum satu kartu (ms video, sesudah percepatan)
     pub kartu_min: f64,
     gali: Option<(f64, f64, f64, f64)>,
@@ -146,9 +158,13 @@ impl Naskah {
             rekam: Rekam { berkas: std::env::var("PITSTUDIO_REKAM").ok().filter(|s| !s.is_empty()), cuplik: std::env::var("PITSTUDIO_REKAM_CUPLIK").ok(), ..Default::default() },
             fps: env_f("PITSTUDIO_REKAM_FPS", 30.0),
             laju: env_f("PITSTUDIO_REKAM_LAJU", 1.5),
+            langsung: false,
+            berhenti: false,
+            ingat: None,
             dbg: std::env::var_os("PITSTUDIO_NASKAH_DBG").is_some(),
             maks_ms: env_f("PITSTUDIO_NASKAH_MAKS", 1e12),
             lebar: 1600.0,
+            tinggi: 900.0,
             kartu_min: 13_500.0,
             gali: None,
             hud: None,
@@ -188,14 +204,24 @@ impl Naskah {
                 let l = self.lebar;
                 self.cari(x).iter().find(|w| w.r.center().x >= a * l && w.r.center().x <= b * l).map(|w| (w.r, w.centang))?
             }
-            Sasaran::Isian(x) => {
+            Sasaran::Lapis(x) => {
+                let r = self.cari(x).iter().filter(|w| w.r.center().x < 0.2 * self.lebar).last()?.r;
+                return Some((Pos2::new(r.left() - 33.0, r.center().y), 14.0));
+            }
+            Sasaran::Isian(x) | Sasaran::IsianKe(x, ..) => {
                 let l = self.cari(x).first()?.r;
                 let y = l.center().y;
-                self.w
-                    .iter()
-                    .filter(|w| w.isian && (w.r.center().y - y).abs() < 14.0 && w.r.left() > l.right() - 4.0)
-                    .min_by(|a, b| a.r.left().total_cmp(&b.r.left()))
-                    .map(|w| (w.r, false))?
+                let mut v: Vec<Rect> = self.w.iter().filter(|w| w.isian && (w.r.center().y - y).abs() < 14.0 && w.r.left() > l.right() - 4.0).map(|w| w.r).collect();
+                v.sort_by(|a, b| a.left().total_cmp(&b.left()));
+                // baris terlipat di jendela sempit: isiannya pindah ke awal baris berikutnya
+                if v.is_empty() {
+                    v.extend(self.w.iter().filter(|w| w.isian && (14.0..34.0).contains(&(w.r.center().y - y))).map(|w| w.r).min_by(|a, b| a.left().total_cmp(&b.left())));
+                }
+                match s {
+                    Sasaran::IsianKe(_, n, dx) if *dx > 0.0 => return v.get(*n).map(|r| (Pos2::new(r.left() - dx, r.center().y), 14.0)),
+                    Sasaran::IsianKe(_, n, _) => (*v.get(*n)?, false),
+                    _ => (*v.first()?, false),
+                }
             }
         };
         let (r, centang) = r;
@@ -227,27 +253,24 @@ impl Naskah {
     pub fn masukan(&mut self, raw: &mut egui::RawInput) {
         let q = &mut self.rekam;
         if q.berkas.is_some() {
-            let tiba = q.slot.lock().ok().and_then(|mut g| g.take());
-            if let Some(img) = tiba {
-                // menunggu hitungan mesin: hanya 1,5 dtk pertama yang direkam, sisanya dilewati
-                let lama = matches!(self.ops.front(), Some(Op::Tunggu(..))) && self.jl.as_ref().is_some_and(|j| self.t - j.t0 > 1500.0 * self.laju);
-                if !lama {
-                    q.tulis(&img, self.fps);
-                }
-                q.tunggu = false;
+            let tiba: Vec<_> = q.slot.lock().map(|mut g| g.drain(..).collect()).unwrap_or_default();
+            for img in &tiba {
+                q.tulis(img, self.fps);
             }
             let dt = self.laju / self.fps;
-            raw.time = Some(q.bingkai as f64 * dt);
+            raw.time = Some(q.minta as f64 * dt);
             raw.predicted_dt = dt as f32;
         }
         raw.focused = true;
+        if self.langsung {
+            self.berhenti |= raw.events.iter().any(|e| matches!(e, Event::Key { key: Key::Escape, pressed: true, .. }));
+            raw.dropped_files.clear();
+            raw.events.retain(|e| !matches!(e, Event::Key { .. } | Event::Text(_) | Event::Paste(_) | Event::Copy | Event::Cut | Event::Ime(_) | Event::Zoom(_)));
+        }
         raw.events.retain(|e| {
             !matches!(e, Event::PointerMoved(_) | Event::PointerButton { .. } | Event::MouseWheel { .. } | Event::PointerGone | Event::MouseMoved(_) | Event::Touch { .. } | Event::WindowFocused(_))
         });
-        // saat menunggu tangkapan, masukan ditahan sampai bingkai berikutnya benar-benar maju
-        if !q.tunggu {
-            raw.events.append(&mut self.keluar);
-        }
+        raw.events.append(&mut self.keluar);
     }
 
     fn gagal_catat(&mut self, s: String) {
@@ -279,7 +302,41 @@ impl Naskah {
             Op::Ke(s) | Op::Klik(s) => {
                 match jl.fase {
                     // tunggu letak widget tenang (dua bingkai sama) lalu berangkat
+                    // tombol di panel kanan yang tergulir keluar layar: kursor ke panel, roda diputar sampai tombolnya terlihat
+                    10 => {
+                        let l = jl.lin.as_ref().expect("lintasan");
+                        if dt >= l.lama() {
+                            self.pindah(jl.p);
+                            jl.fase = 11;
+                            jl.t0 = t;
+                            jl.i = 0;
+                        } else {
+                            let p = l.at(dt);
+                            self.pindah(Pos2::new(p[0] as f32, p[1] as f32));
+                        }
+                    }
+                    11 if dt >= 60.0 => {
+                        jl.t0 = t;
+                        jl.i += 1;
+                        let r = app.rect_3d;
+                        match self.posisi(app, s) {
+                            Some((p, _)) if jl.i < 120 && (p.y < r.top() + 20.0 || p.y > r.bottom() - 24.0) => {
+                                self.keluar.push(roda(if p.y > r.center().y { -60.0 } else { 60.0 }));
+                            }
+                            _ => {
+                                jl.fase = 0;
+                                // cukup sekali: bila tetap di luar, klik apa adanya
+                                (jl.i, jl.tahan) = (0, -1.0);
+                            }
+                        }
+                    }
                     0 => match self.posisi(app, s) {
+                        Some((p, _)) if jl.tahan >= 0.0 && !matches!(s, Sasaran::Hitung(_)) && p.x > app.rect_3d.right() && p.y > self.tinggi - 24.0 => {
+                            jl.p = Pos2::new(app.rect_3d.right() + 150.0, app.rect_3d.center().y);
+                            jl.lin = Some(rencana([self.pos.x as f64, self.pos.y as f64], [jl.p.x as f64, jl.p.y as f64], 20.0, &mut self.acak));
+                            jl.fase = 10;
+                            jl.t0 = t;
+                        }
                         Some((p, w)) => {
                             let seb = std::mem::replace(&mut jl.p, p);
                             jl.i += 1;
@@ -291,7 +348,7 @@ impl Naskah {
                         }
                         None if dt > 4000.0 => {
                             let nm = match s {
-                                Sasaran::Teks(x, _) | Sasaran::Di(x, ..) | Sasaran::Isian(x) => x.clone(),
+                                Sasaran::Teks(x, _) | Sasaran::Di(x, ..) | Sasaran::Isian(x) | Sasaran::IsianKe(x, ..) | Sasaran::Lapis(x) => x.clone(),
                                 _ => "posisi".into(),
                             };
                             self.gagal_catat(format!("\"{nm}\" tidak ditemukan"));
@@ -405,13 +462,7 @@ impl Naskah {
             Op::Roda(d, n) => {
                 let k = ((dt / 60.0) as u32).min(*n);
                 while (jl.i as u32) < k {
-                    self.keluar.push(Event::MouseWheel {
-                        unit: egui::MouseWheelUnit::Point,
-                        delta: Vec2::new(0.0, *d),
-                        phase: egui::TouchPhase::Move,
-                        modifiers: Modifiers::NONE,
-                        source: egui::MouseWheelSource::Wheel,
-                    });
+                    self.keluar.push(roda(*d));
                     jl.i += 1;
                 }
                 jl.i as u32 >= *n && dt >= 60.0 * *n as f64 + 300.0
@@ -421,6 +472,10 @@ impl Naskah {
             Op::Kamera(..) | Op::Gali(..) | Op::Jalan(_) | Op::Rakit(_) => true,
         }
     }
+}
+
+fn roda(d: f32) -> Event {
+    Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: Vec2::new(0.0, d), phase: egui::TouchPhase::Move, modifiers: Modifiers::NONE, source: egui::MouseWheelSource::Wheel }
 }
 
 /// terjemahan teks naskah (kunci Indonesia) ke bahasa antarmuka
@@ -483,22 +538,29 @@ impl App {
         ctx.enable_accesskit();
         ctx.request_repaint();
         if n.rekam.berkas.is_some() {
-            if n.rekam.tunggu {
-                // bingkai pengisi selama menunggu tangkapan: isi layar sama, jam tidak maju
+            // persiapan sebelum kartu / judul pertama tidak direkam; menunggu hitungan mesin: hanya 1,5 dtk pertama direkam
+            // pemutaran lini masa memakai jam rekaman: jangan ditahan
+            let tahan = match n.ops.front() {
+                Some(Op::Tunggu(f, _)) if !self.putar && !f(self) => (n.kartu.is_none() && n.judul.is_none()) || n.jl.as_ref().is_some_and(|j| n.t - j.t0 > 1500.0 * n.laju),
+                _ => false,
+            };
+            if tahan {
+                std::thread::sleep(std::time::Duration::from_millis(30));
                 n.gambar(ctx, self.rect_3d);
                 self.naskah = Some(n);
                 return;
             }
-            n.rekam.tunggu = true;
+            n.rekam.minta += 1;
             let slot = n.rekam.slot.clone();
             ctx.request_screenshot(move |img| {
                 if let Ok(mut g) = slot.lock() {
-                    *g = Some(img);
+                    g.push_back(img);
                 }
             });
         }
         n.t = ctx.input(|i| i.time) * 1000.0;
         n.lebar = ctx.content_rect().width();
+        n.tinggi = ctx.content_rect().height();
         // lompatan kamera dari aplikasi (mis. "Lihat di 3D") dijadikan gerak halus
         if let (Some(l), None) = (n.kam_lalu, n.kam) {
             let q = self.kam;
@@ -545,7 +607,7 @@ impl App {
                         k.3 = n.t;
                     }
                     n.rekam.cuplik_no += 1;
-                    let (no, f) = (n.rekam.cuplik_no, n.rekam.bingkai);
+                    let (no, f) = (n.rekam.cuplik_no, n.rekam.minta);
                     let d = (n.fps / n.laju) as u64;
                     n.rekam.cuplik_pada.push((f + d * 2, format!("{no:02}a")));
                     n.rekam.cuplik_pada.push((f + d * 6, format!("{no:02}b")));
@@ -572,6 +634,16 @@ impl App {
         if (n.ops.is_empty() || n.t > n.maks_ms) && n.akhir.is_none() {
             n.akhir = Some(n.t);
         }
+        if n.langsung && (n.berhenti || n.akhir.is_some_and(|a| n.t > a + 900.0)) {
+            if n.dbg {
+                eprintln!("demo langsung selesai: {} gagal", n.gagal.len());
+            }
+            if let Some(d) = n.ingat.take() {
+                ctx.data_mut(|q| *q = d);
+            }
+            self.tutup_demo();
+            return;
+        }
         if n.akhir.is_some_and(|a| n.t > a + 900.0) || n.rekam.selesai {
             if let Some(mut c) = n.rekam.ff.take() {
                 drop(c.stdin.take());
@@ -590,16 +662,19 @@ impl Naskah {
         let t = self.t;
         let lerp = |t0: f64, ms: f64| jerk(((t - t0) / ms).clamp(0.0, 1.0)) as f32;
         // kartu keterangan tembus pandang di ruang kosong panel kiri (Project Tree) → area 3D tidak tertutup
-        let mut kartu = |k: &(String, String, String, f64), a: f32, id: &str| {
+        let dasar = self.cari(&t_dyn("Lapisan").to_uppercase()).first().map_or(ctx.content_rect().bottom() - 180.0, |w| w.r.top() - 14.0);
+        // layar pendek: kartu menimpa daftar Project Tree, jadi dasarnya dibuat pekat supaya terbaca
+        let [pr, pg, pb, _] = panel().to_array();
+        let isi = if self.tinggi < 900.0 { Color32::from_rgb(pr, pg, pb) } else { Color32::from_rgba_unmultiplied(120, 150, 190, 22) };
+        let kartu = |k: &(String, String, String, f64), a: f32, id: &str| {
             if a <= 0.01 {
                 return;
             }
             let w = r3.left() - 24.0;
-            let dasar = ctx.content_rect().bottom() - 22.0 - if self.kartu_min < 10_000.0 { 178.0 } else { 150.0 };
             egui::Area::new(egui::Id::unique(id)).order(egui::Order::Foreground).interactable(false).pivot(egui::Align2::LEFT_BOTTOM).fixed_pos(Pos2::new(12.0, dasar - 8.0 + 6.0 * (1.0 - a))).show(ctx, |ui| {
                 ui.set_opacity(a);
                 Frame::new()
-                    .fill(Color32::from_rgba_unmultiplied(120, 150, 190, 22))
+                    .fill(isi)
                     .stroke(Stroke::new(1.0, Color32::from_rgba_unmultiplied(150, 180, 220, 46)))
                     .corner_radius(8)
                     .inner_margin(Margin::same(10))
@@ -609,6 +684,9 @@ impl Naskah {
                         ui.label(RichText::new(&k.0).size(10.5).color(redup()));
                         ui.label(tebal(&k.1).size(14.5).color(pri()));
                         ui.label(RichText::new(&k.2).size(12.8).color(tx().gamma_multiply(0.92)));
+                        if self.langsung {
+                            ui.label(RichText::new(i18n::t("Esc = tutup demo")).size(10.5).color(redup()));
+                        }
                     });
             });
         };
@@ -627,6 +705,10 @@ impl Naskah {
                 p.text(c, egui::Align2::CENTER_CENTER, a, egui::FontId::new(40.0, egui::FontFamily::Name(TEBAL.into())), warna(240.0));
                 p.text(c + Vec2::new(0.0, 38.0), egui::Align2::CENTER_CENTER, b, egui::FontId::proportional(18.0), warna(190.0));
             }
+        }
+        // data dimuat dan pit dihitung sebelum kartu pertama
+        if self.langsung && self.kartu.is_none() && self.judul.is_none() {
+            p.text(r3.center(), egui::Align2::CENTER_CENTER, i18n::t("Menyiapkan demo… (Esc = batal)"), egui::FontId::proportional(18.0), Color32::from_white_alpha(200));
         }
         // angka galian berjalan: kecil dan tembus pandang di bawah area 3D
         if let Some((s, t0)) = &self.hud {
@@ -655,6 +737,9 @@ impl Naskah {
         p.add(isi(vec![b[2], b[3], b[4], b[5]], Color32::WHITE));
         p.add(egui::Shape::closed_line(b, Stroke::new(1.3, Color32::from_rgb(20, 24, 32))));
         ctx.set_cursor_icon(egui::CursorIcon::None);
+        if self.langsung {
+            return;
+        }
         // buka / tutup dengan pudar dari hitam
         let g = (1.0 - lerp(0.0, 900.0)).max(self.akhir.map_or(0.0, |a| lerp(a, 800.0)));
         if g > 0.0 {

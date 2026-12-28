@@ -190,6 +190,11 @@ impl App {
         (a.gradasi, a.attr, a.zhi) = (true, unsur.into(), zhi);
     }
 
+    /// naskah video: blok di bawah kelas (waste) disembunyikan
+    pub(super) fn b3_hanya_ore(&mut self, unsur: &str) {
+        self.b3.p.atur.tutup.entry(unsur.into()).or_default().insert(-1);
+    }
+
     /// `b3Run`: siapkan ulang bila model / permukaan berganti, pilih ulang bila pengaturan berubah
     pub(super) fn b3_perbarui(&mut self) {
         if !self.b3.on {
@@ -214,7 +219,10 @@ impl App {
         let m = l.bm.as_ref().expect("bm");
         let daftar = self.b3_desain();
         b.des = b.des.min(daftar.len().saturating_sub(1));
-        let (nama, pf) = daftar.get(b.des).ok_or_else(|| t("Belum ada desain: buat pit, staging, atau impor desain dulu.").to_string())?;
+        // sebelum ada desain: semua blok di bawah topografi (melihat ore dulu, baru menggambar lantai pit)
+        let tanpa = (t("Topografi").to_string(), None);
+        let datar = daftar.is_empty() && !b.p.atur.dalam;
+        let (nama, pf) = if datar { &tanpa } else { daftar.get(b.des).ok_or_else(|| t("Belum ada desain: buat pit, staging, atau impor desain dulu.").to_string())? };
         let tp = self.lap_bm.topo.as_ref().ok_or_else(|| t("Muat topografi dulu.").to_string())?;
         let o = self.proyek.pusat();
         let kunci = format!("{}|{}|{}|{nama}|{:?}|{o:?}", self.lap_bm.kunci_pub(), l.nama, m.n, pf.map(Arc::as_ptr));
@@ -225,6 +233,11 @@ impl App {
                     let (g, q) = (&p.surf.g, &p.surf.tin);
                     let r = Raster { x0: g.x0, y0: g.y0, cell: g.cell, nx: g.nx, ny: g.ny, z: g.z.clone() };
                     b3::siapkan(m, topo, Permukaan { raster: &r, tin: ps_core::tin::tinz_tri(&q.x, &q.y, &q.z, &q.t).as_ref() })
+                }
+                None if datar => {
+                    let dasar = (0..m.n).map(|i| m.z[i] - m.sz[i] as f64).fold(f64::MAX, f64::min);
+                    let r = Raster { z: tp.raster.z.iter().map(|z| if z.is_finite() { dasar as _ } else { *z }).collect(), ..tp.raster.clone() };
+                    b3::siapkan(m, topo, Permukaan { raster: &r, tin: None })
                 }
                 None => {
                     let d = self.lap_bm.des.as_ref().expect("desain impor");

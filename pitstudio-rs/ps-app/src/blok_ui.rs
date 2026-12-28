@@ -330,7 +330,7 @@ impl App {
 
     /// kapasitas fleet, kalender dan titik jalan terbaru ke mesin jadwal
     pub(super) fn bt_siapkan_jalan(&mut self) -> Result<(), String> {
-        let kal: Vec<PeriodeKal> = self.bt.a.kal.susun(self.bt.a.kal.sediaan())?.into_iter().map(|q| q.0).collect();
+        let kal: Vec<PeriodeKal> = self.bt.a.kal.susun(self.bt.a.kal.sediaan())?.into_iter().map(|q| PeriodeKal { lab: i18n::label_periode(&q.0.lab), ..q.0 }).collect();
         let fleet = self.bt.a.fleet.iter().map(|f| Fleet { cap: self.bt.kap(f), role: None }).collect();
         if let Some(j) = &mut self.jadwal {
             (j.kal, j.fleet) = (kal, fleet);

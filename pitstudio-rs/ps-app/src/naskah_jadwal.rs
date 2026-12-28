@@ -5,13 +5,13 @@ use super::*;
 use crate::naskah::{Op, Sasaran, teks};
 use egui::{Key, PointerButton, Pos2};
 
-fn k(b: &str, j: &str, c: &str) -> Op {
+pub(super) fn k(b: &str, j: &str, c: &str) -> Op {
     Op::Kartu(b.into(), j.into(), c.into())
 }
-fn klik(s: &str) -> Op {
+pub(super) fn klik(s: &str) -> Op {
     Op::Klik(teks(s))
 }
-fn isi(label: &str, v: &str) -> Vec<Op> {
+pub(super) fn isi(label: &str, v: &str) -> Vec<Op> {
     vec![Op::Klik(Sasaran::Isian(label.into())), Op::Ketik(v.into()), Op::Tombol(Key::Enter)]
 }
 fn kam(y: f32, p: f32, f: f32, ms: f64) -> Op {
@@ -22,13 +22,13 @@ fn seret3(app: &App, l: &[[f32; 2]], v: f64, b: PointerButton) -> Op {
     let r = app.rect_3d;
     Op::Seret(l.iter().map(|q| Pos2::new(r.left() + q[0] * r.width(), r.top() + q[1] * r.height())).collect(), v, b)
 }
-fn seret(l: &'static [[f32; 2]], v: f64) -> Op {
+pub(super) fn seret(l: &'static [[f32; 2]], v: f64) -> Op {
     Op::Rakit(Box::new(move |a| vec![seret3(a, l, v, PointerButton::Primary)]))
 }
 fn ke3(x: f32, y: f32) -> Op {
     Op::Ke(Sasaran::Hitung(Box::new(move |a| Some(Pos2::new(a.rect_3d.left() + x * a.rect_3d.width(), a.rect_3d.top() + y * a.rect_3d.height())))))
 }
-fn periode(n: usize) -> Op {
+pub(super) fn periode(n: usize) -> Op {
     Op::Klik(Sasaran::Hitung(Box::new(move |a| a.kartu0.map(|p| p + Vec2::new(70.0 * (n - 1) as f32, 0.0)))))
 }
 
@@ -60,14 +60,14 @@ fn kh(b: &'static str, j: &'static str, f: impl Fn(&Angka) -> String + 'static) 
 
 impl App {
     /// titik dunia → layar area 3D
-    fn layar3(&self, e: f64, n: f64, z: f64) -> Option<Pos2> {
+    pub(super) fn layar3(&self, e: f64, n: f64, z: f64) -> Option<Pos2> {
         let r = self.rect_3d;
         let o = self.proyek.pusat();
         let c = self.kam.vp(r.width() / r.height()) * Vec4::new((e - o[0]) as f32, (n - o[1]) as f32, (z - o[2]) as f32, 1.0);
         (c.w > 0.0).then(|| Pos2::new(r.left() + (c.x / c.w + 1.0) / 2.0 * r.width(), r.top() + (1.0 - c.y / c.w) / 2.0 * r.height()))
     }
     /// blok ore berkadar tertinggi yang benar-benar tampak di layar
-    fn blok_tampak(&self) -> Option<Pos2> {
+    pub(super) fn blok_tampak(&self) -> Option<Pos2> {
         let r = self.rect_3d;
         let inv = self.kam.vp(r.width() / r.height()).inverse();
         let mut b: Option<(f64, Pos2)> = None;

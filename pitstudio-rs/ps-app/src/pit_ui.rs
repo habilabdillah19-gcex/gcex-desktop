@@ -558,7 +558,7 @@ impl App {
         for w in &p.hasil.warn {
             let w = w.trim_start_matches(['⚠', ' ']);
             let (c, w) = if let Some(x) = w.strip_prefix('ℹ') { (redup(), x.trim()) } else { (Color32::from_rgb(0xb3, 0x5c, 0x00), w) };
-            ui.label(RichText::new(w).color(c).small());
+            ui.label(RichText::new(i18n::catatan(w)).color(c).small());
         }
         if let Some(n) = &p.rapi {
             self.baris_rapi(ui, n);

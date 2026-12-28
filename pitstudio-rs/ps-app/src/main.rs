@@ -14,6 +14,7 @@ mod lapbm;
 mod naskah;
 mod naskah_jadwal;
 mod naskah_pit;
+mod naskah_pamer;
 mod pit_ui;
 mod pitshell_ui;
 mod shell_lanjut;
@@ -365,6 +366,8 @@ struct App {
     /// demo berkursor / perekam video (PITSTUDIO_NASKAH) dan letak kartu periode pertama di lini waktu
     naskah: Option<naskah::Naskah>,
     kartu0: Option<egui::Pos2>,
+    /// jam bingkai lalu dan tambahan jam karena demo langsung dipercepat (dtk)
+    jam: (f64, f64),
     /// tab panel kanan: 0 Properti · 1 Data
     ktab: u8,
     /// mode ambil titik frame lalu: digitasi, hauling, catchment, sayatan
@@ -504,6 +507,7 @@ impl App {
             ktab: std::env::var("PITSTUDIO_KTAB").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
             naskah: None,
             kartu0: None,
+            jam: (0.0, 0.0),
             say_tinggi: None,
             plan_awal: false,
             log: Vec::new(),
@@ -671,6 +675,13 @@ impl App {
         }
         if std::env::var("PITSTUDIO_NASKAH").is_ok_and(|v| v == "jadwal") {
             a.siapkan_naskah();
+        }
+        // kait uji: PITSTUDIO_PAMER=pamer1 → Bantuan → Demo langsung
+        if let Ok(v) = std::env::var("PITSTUDIO_PAMER") {
+            a.demo.pamer = naskah_pamer::PAMER.iter().map(|q| q.0).find(|q| *q == v);
+        }
+        if let Ok(v) = std::env::var("PITSTUDIO_NASKAH") {
+            a.siapkan_naskah_pamer(&v);
         }
         if std::env::var("PITSTUDIO_NASKAH").is_ok_and(|v| v == "pit") {
             a.siapkan_naskah_pit();
@@ -1579,6 +1590,14 @@ impl App {
                 if ui.add(egui::Button::new(t("Pintasan keyboard & tetikus")).shortcut_text("F1")).clicked() {
                     ui.close();
                     self.kk.pintasan = true;
+                }
+                ui.separator();
+                ui.label(tebal(t("Demo langsung (kursor bekerja sendiri)")));
+                for (v, nm) in naskah_pamer::PAMER {
+                    if ui.button(format!("▶ {}", nm[usize::from(i18n::bahasa() == 1)])).on_hover_text(t("±2–3 menit dengan data latihan fiktif. Project Anda kembali seperti semula sesudahnya; Esc = berhenti.")).clicked() {
+                        ui.close();
+                        self.demo.pamer = Some(v);
+                    }
                 }
                 ui.separator();
                 ui.label(tebal(t("Demo terpandu")));
@@ -3329,6 +3348,14 @@ impl App {
 
 impl eframe::App for App {
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        // demo langsung berjalan 2×: jam aplikasi dipercepat, tidak pernah mundur
+        if let Some(j) = raw.time.as_mut() {
+            if let Some(n) = self.naskah.as_ref().filter(|n| n.langsung) {
+                self.jam.1 += (*j - self.jam.0).clamp(0.0, 0.1) * (n.laju - 1.0);
+            }
+            self.jam.0 = *j;
+            *j += self.jam.1;
+        }
         if let Some(n) = &mut self.naskah {
             n.masukan(raw);
         }
@@ -3342,6 +3369,9 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        if let Some(v) = self.demo.pamer.take() {
+            self.mulai_pamer(v, &ctx);
+        }
         self.tick_putar(&ctx);
         self.cek_muat(&ctx);
         self.cek_pit(&ctx);
