@@ -584,7 +584,7 @@ fn video2() -> Vec<Op> {
         seret(&[[0.35, 0.45], [0.5, 0.5], [0.64, 0.47]], 260.0),
         Op::Diam(700.0),
         // ------------------------------------------------------------ aturan
-        k(d("5 · MINING RULES", "5 · ATURAN TAMBANG"), d("Road first, then the lowest point", "Jalan dulu, baru titik terendah"), d("Drop cut on: each new bench starts beside the haul road at its own RL. And 6 blocks above must be gone first, so there is room to load and turn.", "Drop cut menyala: tiap bench baru dimulai di tepi jalan angkut pada RL-nya. Enam blok di atasnya harus habis dulu, supaya ada ruang memuat dan berputar.")),
+        k(d("5 · MINING RULES", "5 · ATURAN TAMBANG"), d("Road first, then the lowest point", "Jalan dulu, baru titik terendah"), d("Drop cut on: each new bench starts as close to the haul road as it can, at its own RL. And 6 blocks above must be gone first, so there is room to load and turn.", "Drop cut menyala: tiap bench baru dimulai sedekat mungkin dengan jalan angkut pada RL-nya. Enam blok di atasnya harus habis dulu, supaya ada ruang memuat dan berputar.")),
         klik("Urutan gali"),
         Op::Diam(400.0),
     ]);
@@ -595,7 +595,7 @@ fn video2() -> Vec<Op> {
         Op::Periksa("aturan menyala", |a| a.jadwal.as_ref().is_some_and(|j| cfg_bool(&j.cfg.sq, "ramp") && cfg_num(&j.cfg.sq, "lead2") == 6.0)),
         klik("▶ Jalankan"),
         Op::Diam(900.0),
-        kr(d("5 · MINING RULES", "5 · ATURAN TAMBANG"), d("Every bench has a way out", "Setiap bench punya jalan keluar"), |x| {
+        kr(d("5 · MINING RULES", "5 · ATURAN TAMBANG"), d("Benches now open next to the road", "Bench kini dibuka di dekat jalan"), |x| {
             dw!(
                 "Same fleet, still {} weeks. Openings far from the road drop to {} of {}, and {} benches are opened too early.",
                 "Fleet sama, tetap {} minggu. Bukaan yang jauh dari jalan turun menjadi {} dari {}, dan {} bench yang dibuka terlalu cepat.",
@@ -645,7 +645,11 @@ fn video2() -> Vec<Op> {
         // ------------------------------------------------------------ alat
         k(d("8 · EQUIPMENT", "8 · ALAT"), d("One week at the face", "Satu minggu di muka gali"), d("The excavator follows the digging order and trucks haul out. Useful to explain a plan to the crew, not just to the office.", "Excavator mengikuti urutan gali dan truk mengangkut ke luar. Berguna untuk menjelaskan rencana ke kru lapangan, bukan hanya ke kantor.")),
         klik("Blok"),
+        // lini masa masih di minggu terakhir: gulir kembali ke awal
+        Op::Ke(di(|a| a.kartu0.map(|p| Pos2::new(a.rect_3d.center().x, p.y)))),
+        Op::Roda(150.0, 28),
         periode(2),
+        Op::Periksa("minggu 2 terpilih", |a| a.tampil.sampai_periode == 2),
         kw([500_800.0, 9_100_630.0, 345.0], -0.9, 0.65, 360.0, 3500.0),
         klik("Animasi alat"),
         Op::Diam(500.0),
