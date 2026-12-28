@@ -115,14 +115,14 @@ impl App {
             self.kam_peta.cy = Some(cy + d.y as f64 / sc);
         }
         // tekstur lapisan
-        let kunci = self.kunci_model();
+        self.siapkan_3d(&m);
+        let kunci = self.kunci_model() ^ self.kunci_3d(); // berkas baru dimuat = peta dilukis ulang
         let (nx, ny, nz_) = (m.nx, m.ny, m.nz);
         let pil = self.s.shell_pilih;
         let lap = self.lap;
         let gmaks = self.kolom_ore_maks() as f64;
         let hasil = self.s.hasil.clone();
         // Topografi & shell: TIN ber-hillshade yang sama dengan 3D, dilihat tepat dari atas. Kadar: warna per kolom blok.
-        self.siapkan_3d(&m);
         let tex = self.tekstur(ui.ctx(), "peta", kunci, || {
             if lap != Lapisan::Kadar {
                 let u = (2000 / nx.max(ny).max(1)).clamp(1, 16);
@@ -197,7 +197,7 @@ impl App {
             p.add(egui::Shape::line(pts, Stroke::new(2.0, k.wilayah)));
         }
         if self.l3_sampel {
-            for lb in &self.s.lubang { p.circle_filled(ke_layar(lb.x, lb.y), 2.0, k.sampel); }
+            for (q, exp) in self.collar_tampil() { p.circle_filled(ke_layar(m.x0 + q[0] as f64, m.y0 + q[1] as f64), if exp { 2.4 } else { 1.3 }, if exp { Color32::from_rgb(255, 64, 217) } else { k.sampel }); }
         }
         p.rect_stroke(r, 0.0, Stroke::new(1.0, k.garis_p), egui::StrokeKind::Outside);
         // garis penampang

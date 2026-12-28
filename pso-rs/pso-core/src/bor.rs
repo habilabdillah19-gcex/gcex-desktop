@@ -19,6 +19,8 @@ pub struct Lubang {
     pub x: f64,
     pub y: f64,
     pub z: f64,
+    /// lubang eksplorasi (set "EXP"), selain itu grade control
+    pub exp: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -225,7 +227,7 @@ pub fn muat_bor(nama: &str, collar: Option<&str>, survey: Option<&str>, assay: O
             st.insert(0, Stasiun { md: 0.0, v });
         }
         lubang.insert(r[ci].clone(), desurvey(st, x, y, z));
-        daftar.push(Lubang { id: r[ci].clone(), x, y, z });
+        daftar.push(Lubang { id: r[ci].clone(), x, y, z, exp: nama == "EXP" });
     }
     let mut per_kunci: Vec<String> = Vec::new();
     let mut per: HashMap<String, Vec<Iv>> = HashMap::new();

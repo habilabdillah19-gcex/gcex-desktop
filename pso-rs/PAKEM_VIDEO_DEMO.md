@@ -51,7 +51,9 @@ diunggah ke publik, pemilik memastikan izinnya: koordinat, nama berkas, kadar da
 6. **Logika mine planner**, dijaga `Op::Periksa`: harga, cut-off, ukuran blok, lebar lantai dan SR yang terketik benar; setiap pushback
    lantainya cukup lebar, SR di bawah batas dan bernilai positif; semua wilayah dihitung dengan aturan yang sama; penampang memotong shell.
 7. Kartu penutup menyebut hasilnya **konseptual, bukan Cadangan Bijih**.
-8. Lubang bor GC dan sisa ore di pit aktif tidak ditampilkan (`"bor_tampil": false`).
+8. **Bor GC dan bor eksplorasi ditampilkan** (permintaan pemilik 29 Des 2026): semua interval assay berwarna kadar, collar GC putih, collar
+   eksplorasi merah muda (`"bor2"` = set kedua). Interval yang sudah tergali tidak digambar. Bila satu database memuat kedua jenis lubang,
+   pecah dulu; jangan memuat lubang yang sama dua kali karena sampelnya terhitung ganda.
 
 ## Mengubah naskah
 

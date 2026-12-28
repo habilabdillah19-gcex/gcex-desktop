@@ -139,6 +139,17 @@ impl Kanvas {
             }
         });
     }
+    /// Titik persegi (sampel bor, collar) berukuran `r` piksel ke tiap sisi, ikut z-buffer.
+    pub fn titik(&mut self, m: &Proy, t: &[([f32; 3], [f32; 3])], r: f32) {
+        for (p, c) in t {
+            let q = kena(m, p);
+            if q[0] + r < 0.0 || q[1] + r < 0.0 { continue; }
+            for y in (q[1] - r).max(0.0).round() as usize..((q[1] + r).round() as usize).min(self.h) { for x in (q[0] - r).max(0.0).round() as usize..((q[0] + r).round() as usize).min(self.w) {
+                let i = y * self.w + x;
+                if q[2] > self.z[i] { self.z[i] = q[2]; self.c[i] = *c; }
+            } }
+        }
+    }
     /// Gabungkan kanvas lain: bagian yang di depan digambar penuh, yang tersembunyi dibayangkan `samar`.
     pub fn tumpuk(&mut self, b: &Kanvas, samar: f32) {
         for i in 0..self.c.len() {
@@ -188,6 +199,12 @@ mod uji {
         k.tumpuk(&v, 0.25);
         assert_eq!(k.c[8 * 3 + 1], [0.0, 1.0, 0.0], "tanpa penutup: penuh");
         assert_eq!(k.c[8 * 3 + 6], [0.75, 1.0, 0.75], "di bawah permukaan: samar");
+    }
+    #[test]
+    fn titik_bor_ikut_kedalaman() {
+        let mut k = Kanvas::baru(8, 8, [0.0; 3]);
+        k.titik(&M, &[([4.0, 4.0, 5.0], [1.0; 3]), ([4.0, 4.0, 1.0], [0.5; 3]), ([-50.0, 4.0, 9.0], [0.5; 3])], 1.0);
+        assert_eq!((k.c[8 * 4 + 4], k.c[8 * 7 + 7]), ([1.0; 3], [0.0; 3]));
     }
     /// Hillshade TIN: lereng menghadap barat laut terang, tenggara gelap; crest tetap tegas.
     #[test]
