@@ -466,11 +466,14 @@ impl<'a> Mesin<'a> {
         let f = self.pn_f();
         let rpw = self.ramp_wg().0;
         let want_r = sz.is_none() || edzr;
-        let need = f + 2.0 * n * p0.a + if want_r { rpw } else { 0.0 } + (n / 1f64.max(p0.n)).floor() * 2.0 * p0.b;
+        // lantai lama tepat di RL berm (irama berm pit lama): sisakan berm di sana, dinding baru tidak menyambung ke dinding lama
+        let b0 = sz.is_none() && self.is_berm(z, zref, &self.p_b(&p0, z));
+        let need = f + 2.0 * n * p0.a + if want_r { rpw } else { 0.0 } + (n / 1f64.max(p0.n)).floor() * 2.0 * p0.b + if b0 { 2.0 * p0.b } else { 0.0 };
         let wd = kl.c_width(&c);
         let delta = if sz.is_some() { 0.0 } else { 0f64.max((need - wd) / 2.0) };
         let cn: Paths = if delta > 0.05 { kl.c_off(&c, delta) } else { c.clone() };
         let cn_p: Poli = Rc::new(cn.clone());
+        let cd_p: Poli = if b0 { self.off_s(&cn_p, -1.0, z, false, &p0) } else { cn_p.clone() };
         let mut up_b: Vec<BenchK> = Vec::new();
         let mut zstop = z;
         // ujung bawah jalan lama
@@ -504,8 +507,8 @@ impl<'a> Mesin<'a> {
         }
         self.rp_o.set(Some((w, g)));
         *self.mode_o.borrow_mut() = Some(mode.unwrap_or(self.k.rpat.as_str()).to_string());
-        let mk = |pt: [f64; 2], vv: [f64; 2], zs: f64| -> Ramp {
-            let (p, d) = self.dir_from_vec(&cn, pt, vv);
+        let mk = |c: &Paths, pt: [f64; 2], vv: [f64; 2], zs: f64| -> Ramp {
+            let (p, d) = self.dir_from_vec(c, pt, vv);
             let mut r = Ramp::baru("A");
             r.ai = 0;
             r.pt = Some(p);
@@ -526,7 +529,7 @@ impl<'a> Mesin<'a> {
             if delta > 0.05 {
                 let mut st = St { up: true, p: cn_p.clone(), z, k: None, fc: None, pend: Default::default() };
                 let mut rr: Vec<Ramp> = match (best, v) {
-                    (Some(b), Some(vv)) => vec![mk([b[0], b[1]], [-vv[0], -vv[1]], z)],
+                    (Some(b), Some(vv)) => vec![mk(&cn, [b[0], b[1]], [-vv[0], -vv[1]], z)],
                     _ => Vec::new(),
                 };
                 let o = OpsiBs { zref, zmax: f64::NAN, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None, proj: None };
@@ -561,7 +564,7 @@ impl<'a> Mesin<'a> {
                 }
             }
             let mut ramps: Vec<Ramp> = match (want_r, best, v) {
-                (true, Some(b), Some(vv)) => vec![mk([b[0], b[1]], vv, z)],
+                (true, Some(b), Some(vv)) => vec![mk(&cd_p, [b[0], b[1]], vv, z)],
                 _ => Vec::new(),
             };
             if let (Some(_), true, Some(b)) = (sz, want_r, best) {
@@ -583,7 +586,7 @@ impl<'a> Mesin<'a> {
                         let r0 = &rings[0];
                         let n = r0.len() as f64;
                         let cx = r0.iter().fold([0.0, 0.0], |a, p| [a[0] + p[0] / n, a[1] + p[1] / n]);
-                        ramps = vec![mk(q, [cx[0] - q[0], cx[1] - q[1]], z)];
+                        ramps = vec![mk(&cn, q, [cx[0] - q[0], cx[1] - q[1]], z)];
                     }
                 }
             }
@@ -606,7 +609,7 @@ impl<'a> Mesin<'a> {
                 }
                 let k0 = self.rdtmp.get();
                 self.rdtmp.set(true);
-                let d = self.gen_down_dn(cn_p.clone(), z, rr, &o, &mut |_, _, _| {});
+                let d = self.gen_down_dn(cd_p.clone(), z, rr, &o, &mut |_, _, _| {});
                 self.rdtmp.set(k0);
                 self.f_o.set(None);
                 d
@@ -646,7 +649,14 @@ impl<'a> Mesin<'a> {
             let mut ns: Vec<StrK> = string::bench_strings(self, &mut b, &floors);
             if !up_b.is_empty() {
                 let us = string::bench_strings(self, &mut up_b, &[]);
-                ns.extend(us.into_iter().filter(|q| !(q.t == "toe" && (q.z - z).abs() < 0.01)));
+                ns.extend(us.into_iter().filter(|q| b0 || !(q.t == "toe" && (q.z - z).abs() < 0.01)));
+            } else if b0 {
+                // lantai lama menjadi kaki dinding lama (tepi luar berm)
+                for q in cn.iter() {
+                    let mut r: Vec<P3> = kl.ring_of(q).iter().map(|p| [p[0], p[1], z]).collect();
+                    r.push(r[0]);
+                    ns.push(StrK::new("toe", z, r));
+                }
             }
             // string lama: buang lantai lama & string datar di zona pushback; jalan lama di zona pushback dipotong
             let mut keep: Vec<StrK> = Vec::new();
@@ -736,6 +746,7 @@ pub fn perdalam(pj: &serde_json::Value, l: &[Vec<P3>], zt: f64) -> Result<HasilE
     let m = Mesin::new(&k, &op);
     let s = m.old_s(l);
     let est = est_old(&s);
+    m.berm0.set(!est.berms.is_empty());
     m.run_deepen(&s, est.zref, zt, None, false, 0.0)
 }
 
@@ -747,6 +758,7 @@ pub fn perdalam_sump(pj: &serde_json::Value, l: &[Vec<P3>], zt: f64, zona: &[Vec
     let m = Mesin::new(&k, &op);
     let s = m.old_s(l);
     let est = est_old(&s);
+    m.berm0.set(!est.berms.is_empty());
     let sz: Paths = zona.iter().map(|r| m.kl.to_c(r)).collect();
     m.run_deepen(&s, est.zref, zt, Some(&sz), jalan, lantai_min)
 }
@@ -1057,7 +1069,7 @@ impl<'a> Mesin<'a> {
         if eup {
             let pu = self.prm_at(z + 0.01);
             let mut t0: Poli = Rc::new(c0());
-            if !toe && Mesin::is_berm(z, zref, &self.p_b(&pu, z)) {
+            if !toe && self.is_berm(z, zref, &self.p_b(&pu, z)) {
                 t0 = self.off_s(&t0, 1.0, z, false, &pu);
             }
             let mut ztop = -1e9f64;
@@ -1175,6 +1187,7 @@ pub fn bentuk_ulang(pj: &serde_json::Value, l: &[Vec<P3>], sel: usize, pts: &[P3
     let m = Mesin::new(&k, &op);
     let s = m.old_s(l);
     let est = est_old(&s);
+    m.berm0.set(!est.berms.is_empty());
     let orig = s.get(sel).ok_or("indeks string di luar jangkauan")?.pts.clone();
     let mut zmin = 1e9f64;
     for q in &s {
@@ -1215,6 +1228,7 @@ pub fn bentuk_ulang_geser(pj: &serde_json::Value, l: &[Vec<P3>], sel: usize, d: 
     let mut pts: Vec<P3> = kl.ring_of(r).iter().map(|p| [p[0], p[1], q.z]).collect();
     pts.push(pts[0]);
     let est = est_old(&s);
+    m.berm0.set(!est.berms.is_empty());
     let zmin = s.iter().flat_map(|q| q.pts.iter()).fold(1e9f64, |a, p| a.min(p[2]));
     let au = auto_ramp(&s, sel, &q.pts);
     let j = JalanEd { auto: au, er_on: au.is_some(), keep: true, adp: true };

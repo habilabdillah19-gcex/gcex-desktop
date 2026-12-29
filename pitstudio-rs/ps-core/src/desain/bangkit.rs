@@ -115,6 +115,8 @@ pub(crate) struct Mesin<'a> {
     pub rp_o: std::cell::Cell<Option<(f64, f64)>>,
     /// a52: (RL lantai lama, tinggi bench di bawahnya) saat Perdalam bukan kelipatan tinggi bench
     pub(crate) h_bawah: std::cell::Cell<Option<(f64, f64)>>,
+    /// RL acuan bench sendiri ber-berm: Edit pit (acuan = berm terbawah pit lama). Desain baru: acuan = lantai / bibir, tanpa berm.
+    pub(crate) berm0: std::cell::Cell<bool>,
     pub mode_o: RefCell<Option<String>>,
     /// `o.F` / `o.FA` genDown (Perdalam sump: lantai minimum = isian edzf, FA 0); None = PN().F / pFA
     pub f_o: std::cell::Cell<Option<(f64, f64)>>,
@@ -162,6 +164,7 @@ impl<'a> Mesin<'a> {
             cek_j: RefCell::new((None, None)),
             rp_o: std::cell::Cell::new(None),
             h_bawah: std::cell::Cell::new(None),
+            berm0: std::cell::Cell::new(false),
             mode_o: RefCell::new(None),
             f_o: std::cell::Cell::new(None),
             brk: RefCell::new(None),
@@ -444,9 +447,9 @@ impl<'a> Mesin<'a> {
         q
     }
     /// `isBerm(zc,zref,p)`
-    pub fn is_berm(zc: f64, zref: f64, p: &Prm) -> bool {
+    pub fn is_berm(&self, zc: f64, zref: f64, p: &Prm) -> bool {
         let k = klip::js_round((zc - zref) / p.h);
-        p.b > 0.0 && k != 0.0 && k % p.n == 0.0
+        p.b > 0.0 && (k != 0.0 || self.berm0.get()) && k % p.n == 0.0
     }
 
     // ------------------------------------------------------------ operasi poligon (a9)
@@ -884,7 +887,7 @@ impl<'a> Mesin<'a> {
         if crest.is_empty() {
             return Langkah { bench: None, next: None, warn, stop: Some("topo") };
         }
-        let berm = Self::is_berm(z1, zref, &self.p_b(&p, z1));
+        let berm = self.is_berm(z1, zref, &self.p_b(&p, z1));
         let bench = BenchK { zt: z0, zc: z1, toe: p0.clone(), crest: crest.clone(), berm, a: p.aa, toe0: None, sp0: None, roads: Vec::new(), join: f64::NAN, fa: None };
         let nt = if berm { self.off_s(&crest, 1.0, z1, false, &p) } else { crest };
         Langkah { bench: Some(bench), next: Some((nt, z1)), warn, stop: None }
@@ -1263,7 +1266,7 @@ impl<'a> Mesin<'a> {
         }
         if need {
             let p = self.prm_at(z + 0.01);
-            let toe0 = if Mesin::is_berm(z, z, &p) { Rc::new(self.kl.c_off(&base_p, p.b)) } else { base_p.clone() };
+            let toe0 = if self.is_berm(z, z, &p) { Rc::new(self.kl.c_off(&base_p, p.b)) } else { base_p.clone() };
             let ou = OpsiBs { zref: z, zmax, zmin: f64::NAN, clamp: jp, inward: false, no_k: false, fin: fin.as_ref(), proj: None };
             let (u, _) = self.gen_up_a92(toe0, z, Vec::new(), &ou, &mut |st, _, r| kait(&jejak_bs(st, r)))?;
             b.extend(u.b);

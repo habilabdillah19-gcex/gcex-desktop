@@ -1,4 +1,4 @@
-//! Paritas Edit pit → Perdalam (a6 runDeepen Pit Studio HTML 0.1.39) pada demo K: pit Desain baru (dengan / tanpa jalan)
+//! Paritas Edit pit → Perdalam (a6 runDeepen Pit Studio HTML 0.1.50) pada demo K: pit Desain baru (dengan / tanpa jalan)
 //! dimuat sebagai pit lama (oldS, estOld), jalan lama diukur (rampMeasure), lalu diperdalam 10 / 25 / 15 m (dua dengan
 //! pushback). Kunci `data/edit/perdalam_k.json.gz` dibuat `ekspor_perdalam.js` (Chromium).
 mod umum;
@@ -17,11 +17,13 @@ fn sama(a: f64, b: &Value) -> bool {
 
 #[test]
 fn perdalam_sama_dengan_html() {
+    umum::kunci_baru();
     banding("edit/perdalam_k.json", false);
 }
 /// a52: kedalaman bukan kelipatan tinggi bench (12, 4, 18 m pada bench 5 m) → tinggi bench dibagi rata sampai tepat RL target
 #[test]
 fn perdalam_bukan_kelipatan() {
+    umum::kunci_baru();
     banding("edit/perdalam_h2.json", true);
 }
 
@@ -109,4 +111,20 @@ fn banding(kunci: &str, h2: bool) {
         }
     }
     assert!(beda.is_empty(), "{} beda:\n{}", beda.len(), beda.join("\n"));
+}
+
+/// 0.9.6: berm terbawah pit impor (RL acuan) dan berm di RL lantai lama tetap ada saat diperdalam; dinding tanpa berm ≤ 3 bench.
+#[test]
+fn berm_pit_impor_tidak_hilang() {
+    umum::kunci_baru();
+    let mut pj = umum::json("proyek/k.pit.json");
+    pj["rOn"] = Value::Bool(false);
+    let l: Vec<Vec<[f64; 3]>> = ps_core::pit_final::buat(&pj).unwrap().hasil.s.iter().map(|q| q.pts.clone()).collect();
+    let h = edit::perdalam(&pj, &l, 225.0).unwrap();
+    let luas = |p: &[[f64; 3]]| p.windows(2).map(|w| (w[0][0] - p[0][0]) * (w[1][1] - p[0][1]) - (w[1][0] - p[0][0]) * (w[0][1] - p[0][1])).sum::<f64>().abs() / 2.0;
+    for rl in [240.0, 255.0, 270.0, 285.0] {
+        let a: Vec<f64> = h.s.iter().filter(|q| q.0 != "floor" && q.2.iter().all(|p| (p[2] - rl).abs() < 0.02)).map(|q| luas(&q.2)).collect();
+        let (lo, hi) = a.iter().fold((f64::MAX, 0f64), |(l, h), &x| (l.min(x), h.max(x)));
+        assert!(hi - lo > 1000.0, "RL {rl}: tidak ada berm ({a:?})");
+    }
 }

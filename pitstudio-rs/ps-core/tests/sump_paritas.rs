@@ -1,4 +1,4 @@
-//! Paritas Edit pit → Perdalam dengan poligon sump (a6 runDeepen + ED.dzone Pit Studio HTML 0.1.39) pada demo K: pit Desain baru (dengan / tanpa jalan)
+//! Paritas Edit pit → Perdalam dengan poligon sump (a6 runDeepen + ED.dzone Pit Studio HTML 0.1.50) pada demo K: pit Desain baru (dengan / tanpa jalan)
 //! dimuat sebagai pit lama (oldS, estOld), jalan lama diukur (rampMeasure), lalu diperdalam 10 / 25 / 15 m (dua dengan
 //! pushback). Kunci `data/edit/sump_k.json.gz` dibuat `ekspor_sump.js` (Chromium).
 mod umum;
@@ -17,6 +17,7 @@ fn sama(a: f64, b: &Value) -> bool {
 
 #[test]
 fn sump_sama_dengan_html() {
+    umum::kunci_baru();
     let k = umum::json("edit/sump_k.json");
     let mut pj = umum::json("proyek/k.pit.json");
     let mut beda: Vec<String> = Vec::new();

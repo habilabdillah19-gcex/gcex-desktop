@@ -1,4 +1,4 @@
-//! Paritas Kuas Dinding (a14 pdApply → a6 runResize dengan ED.brush, Pit Studio HTML 0.1.45) pada demo K: sapuan dorong /
+//! Paritas Kuas Dinding (a14 pdApply → a6 runResize dengan ED.brush, Pit Studio HTML 0.1.50) pada demo K: sapuan dorong /
 //! tarik di dinding, satu titik, batas bawah jari-jari, dan galat "tarik terlalu kuat".
 //! Kunci `data/edit/kuas_k.json.gz` dibuat `ekspor_kuas.js` (Chromium).
 mod umum;
@@ -17,6 +17,7 @@ fn sama(a: f64, b: &Value) -> bool {
 
 #[test]
 fn kuas_sama_dengan_html() {
+    umum::kunci_baru();
     let k = umum::json("edit/kuas_k.json");
     let mut pj = umum::json("proyek/k.pit.json");
     let mut beda: Vec<String> = Vec::new();

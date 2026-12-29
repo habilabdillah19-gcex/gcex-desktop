@@ -1007,7 +1007,8 @@ async def edit_pit(ctx, nama, baris, klik):
     await pg.set_input_files('#epf', str(p)); await pg.wait_for_function('()=>__PS3.dbg.ed()?.base', timeout=30000)
     r = await pg.evaluate("""async klik=>{const v0=__PS3.dbg.ed().base.vol.tot,n0=__PS3.dbg.ed().base.S.length;for(const [id,v] of klik){const e=document.getElementById(id);if(v===null)e.click();else e.value=v;}
       for(let i=0;i<300&&!__PS3.dbg.ed().out;i++)await new Promise(r=>setTimeout(r,100));const o=__PS3.dbg.ed().out;
-      return {v0,n0,vol:o?o.vol.tot:null,zmin:o?o.zmin:null,jalan:o?o.S.filter(s=>s.t==='road').length:0};}""", klik)
+      return {v0,n0,vol:o?o.vol.tot:null,zmin:o?o.zmin:null,jalan:o?o.S.filter(s=>s.t==='road').length:0,
+        berm:o?(()=>{const L=s=>Math.abs(s.pts.reduce((a,p,i)=>{const q=s.pts[(i+1)%s.pts.length],c=s.pts[0];return a+(p[0]-c[0])*(q[1]-c[1])-(q[0]-c[0])*(p[1]-c[1]);},0)/2),m={};for(const s of o.S)if(s.t!=='floor'&&s.pts.length>3&&s.pts.every(p=>Math.abs(p[2]-s.pts[0][2])<.02))(m[Math.round(s.pts[0][2])]??=[]).push(L(s));return Object.keys(m).filter(z=>Math.max(...m[z])-Math.min(...m[z])>200).map(Number);})():[]};}""", klik)
     await pg.close()
     r['galat'] = er[:2]; return r
 
@@ -1039,6 +1040,21 @@ async def k37_pushback_terbuka(ctx):
             busur(hw, z)
     r = await edit_pit(ctx, 'pit_buka', L + ['0, 0.000, 0.000, 0.000, END'], [['erd', '10'], ['epush', None]])
     return bool(r['vol']) and r['vol'] > r['v0'] > 0 and not r['galat'], r
+
+
+async def k39_berm_pit_impor(ctx):
+    """0.1.50: berm terbawah pit impor hilang saat pit diperdalam (RL-nya menjadi RL acuan, yang dikecualikan isBerm), dan lantai lama
+    di RL berm tersambung langsung ke dinding baru: dinding 45 m tanpa berm padahal rencana 15 m."""
+    L = [f'pit_berm3,01-Dec-26,pit sintetis,', '0, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000']; hw, z = 40.0, 240.0
+    def ring(h, zz):
+        L.extend(f'1, {NC + b:.3f}, {EC + a:.3f}, {zz:.3f},' for a, b in [(-h, -h), (h, -h), (h, h), (-h, h), (-h, -h)]); L.append('0, 0.000, 0.000, 0.000,')
+    ring(hw, z)
+    for k in range(1, 13):  # bench 5 m, muka 65 derajat, berm 4 m tiap 3 bench: RL 255, 270, 285
+        z += 5; hw += 5 / math.tan(math.radians(65)); ring(hw, z)
+        if k % 3 == 0 and k < 12:
+            hw += 4; ring(hw, z)
+    r = await edit_pit(ctx, 'pit_berm3', L + ['0, 0.000, 0.000, 0.000, END'], [['pH', '5'], ['pA', '65'], ['pB', '4'], ['pN', '3'], ['edz', '225'], ['edgo', None]])
+    return r['zmin'] == 225 and {240, 255, 270, 285} <= set(r['berm']) and not r['galat'], r
 
 
 async def k38_ramp_luar_buntu(ctx):
@@ -1101,7 +1117,8 @@ async def main():
                   ('35 jalan penghubung mengambil RL lantai area terdekat', lambda: k35_rl_penghubung(ctx)),
                   ('36 jalan pit impor berbentuk pita tertutup diteruskan saat diperdalam', lambda: k36_pita_jalan(ctx)),
                   ('37 Push Back pit yang string-nya terbuka', lambda: k37_pushback_terbuka(ctx)),
-                  ('38 ramp di luar tidak direkomendasikan bila jalannya tidak sampai lantai', lambda: k38_ramp_luar_buntu(ctx))]
+                  ('38 ramp di luar tidak direkomendasikan bila jalannya tidak sampai lantai', lambda: k38_ramp_luar_buntu(ctx)),
+                  ('39 berm pit impor tetap ada saat diperdalam', lambda: k39_berm_pit_impor(ctx))]
         if HANYA:
             jalur = [j for j in jalur if j[0].split()[0] in HANYA]
         for nm, fn in jalur:

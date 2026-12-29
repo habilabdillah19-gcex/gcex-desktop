@@ -6745,3 +6745,9 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - Pit impor: volume lengkap sejak dibuka; jalan lama dari ekspor "Tutup string" diteruskan saat **Perdalam**.
 - Alat penggeser dinding dengan tetikus kini bernama **Kuas Dinding** (EN: Wall Brush). Cara pakainya sama.
 - **Bandingkan ramp di luar poligon** punya baris baru **Jalan sampai lantai**. Ramp luar yang jalannya berhenti di atas lantai tidak lagi disarankan.
+
+## 405. Pit Studio 0.1.50 dan NATIVE 0.9.6 — berm pit impor (29 Des 2026)
+
+- **Edit pit → Perdalam / Push Back / Shrinkage / bentuk ulang bench** pada pit impor: berm terbawah pit lama tidak lagi hilang. Bila lantai lama
+  tepat di RL berm, berm disisakan di sana dan lantai dilebarkan secukupnya. Volume galian karena itu lebih besar daripada versi sebelumnya.
+- Pit impor yang pernah diperdalam dengan versi lama sebaiknya dibuat ulang, lalu periksa jarak antar berm di penampang.

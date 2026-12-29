@@ -474,6 +474,14 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
 - **HTML 0.1.47 diperiksa (27 Des 2026):** `app-ps/index.html` hanya berubah cap versinya; isinya token backend Python di `electron/`.
   Aplikasi native tidak memakai backend itu, jadi tidak ada yang perlu diport.
 
+### 0.9.6 (29 Des 2026) — validasi rekayasa
+
+- **Berm pit impor** (`Mesin::berm0` = a4 `BERM0`, `run_deepen`, HTML 0.1.50): RL acuan Edit pit adalah berm terbawah pit lama, sedangkan `isBerm`
+  mengecualikan RL acuan; lantai lama di RL berm juga tersambung langsung ke dinding baru. Rincian dan temuan lain: `VALIDASI.md`.
+- Kunci `perdalam`, `resize`, `runedit`, `sump`, `kuas` direkam ulang dari HTML 0.1.50; uji-uji itu memanggil `umum::kunci_baru()`, jadi tidak lagi
+  memakai `CINCIN_RUNTUH_SEPERTI_HTML`.
+- **Jendela diuji di Windows**: `.github/workflows/uji-ps-windows.yml` (jalan di cabang kerja saat versi `ps-app` naik; tidak menerbitkan apa pun).
+
 ### 0.9.5 (29 Des 2026) — celah terhadap HTML ditutup
 
 - **Push Back / Shrinkage pit terbuka** (`edit_resize.rs`, `penampang` = `tinSec`): pit yang string lantainya tidak tertutup. HTML sendiri memberi

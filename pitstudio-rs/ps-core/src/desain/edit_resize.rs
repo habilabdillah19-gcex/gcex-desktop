@@ -150,6 +150,7 @@ impl<'a> Mesin<'a> {
         };
         let est = est_old(s);
         let zref = est.zref;
+        self.berm0.set(!est.berms.is_empty());
         let sg = if push { 1.0 } else { -1.0 };
         let f_min = self.pn_f();
         let flat_c: Vec<usize> = (0..s.len()).filter(|&i| s[i].flat && s[i].closed && s[i].pts.len() > 3).collect();

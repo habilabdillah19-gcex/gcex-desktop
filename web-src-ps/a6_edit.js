@@ -173,23 +173,23 @@ function oldSec(S,z,kind){let T=[],Cc=[];const L=S.filter(s=>s.flat&&s.pure&&s.c
 function runDeepen(f,zt){const S=ED.base.S,z=f.z;let C=[];for(const s of f.S){const P=cClean(ClipperLib.Clipper.SimplifyPolygons([toC(s.pts.slice(0,-1))],ClipperLib.PolyFillType.pftNonZero));C=C.length?cUnion(C,P):P;}
  /* sump: perdalam hanya di dalam poligon; lantai lama tetap, tanpa pushback */const SZ=ED.dzone&&ED.dzone.length?ED.dzone:null;if(SZ){C=cInter(C,SZ).filter(r=>Math.abs(cArea(r))>1);if(!C.length)throw new Error('Poligon sump tidak memotong lantai RL '+f1(z)+'.');}
  /* lebar yang dibutuhkan agar lantai baru >= lantai minimum: dorong dinding lama bila perlu (pushback) */
- const p0=prmAt(z-0.01),n=Math.ceil((z-zt)/p0.H-1e-6),F=PN().F,rpw=RAMP().W;const wantR=!SZ||$('edzr').checked;let need=F+2*n*p0.a+(wantR?rpw:0)+Math.floor(n/Math.max(1,p0.N))*2*p0.B,wd=cWidth(C),delta=SZ?0:Math.max(0,(need-wd)/2);
- let Cn=delta>0.05?cOff(C,delta):C,UP=[],zstop=z;
+ const p0=prmAt(z-0.01),n=Math.ceil((z-zt)/p0.H-1e-6),F=PN().F,rpw=RAMP().W;const wantR=!SZ||$('edzr').checked;let need=F+2*n*p0.a+(wantR?rpw:0)+Math.floor(n/Math.max(1,p0.N))*2*p0.B;/* lantai lama tepat di RL berm (irama berm pit lama): sisakan berm di sana, dinding baru tidak menyambung ke dinding lama */const b0=!SZ&&isBerm(z,ED.zref,pB(p0,z));if(b0)need+=2*p0.B;const wd=cWidth(C),delta=SZ?0:Math.max(0,(need-wd)/2);
+ let Cn=delta>0.05?cOff(C,delta):C,UP=[],zstop=z;const Cd=b0?offS(Cn,-1,z,'B',p0):Cn;
  /* baca jalan lama dari ujung bawahnya */let best=null;for(const s of S){if(s.pure||s.closed)continue;for(const p of s.pts)if(Math.abs(p[2]-z)<2){if(!best||p[2]<best[2])best=p;}}
  const rp=RAMP();let ms=null,mode,v=null;if(best){ms=rampMeasure({z:z+80,pts:[]},{p:[best[0],best[1]]});if(ms){if(isFinite(ms.g)&&ms.g>0.02&&ms.g<0.3)rp.g=ms.g;if(isFinite(ms.W)&&ms.W>4&&ms.W<40)rp.W=ms.W;mode=ms.mode;v=ms.v;}}
- const mk=(pt,vv,zs)=>{const d=dirFromVec(Cn,pt,vv);const R0={ai:0,nm:'A',pt:d.pt,strike:vv,dir:d.dir,sbs:[],sbEnd:false,on:true,first:false};if(mode==='free')Object.assign(R0,{free:true,p0:d.pt,v:vv,zs});return R0;};
+ const mk=(pt,vv,zs,P)=>{const d=dirFromVec(P||Cn,pt,vv);const R0={ai:0,nm:'A',pt:d.pt,strike:vv,dir:d.dir,sbs:[],sbEnd:false,on:true,first:false};if(mode==='free')Object.assign(R0,{free:true,p0:d.pt,v:vv,zs});return R0;};
  if(delta>0.05){/* pushback: bangun ke atas dari lantai yang dilebarkan, jalan dibuat ulang meniru jalan lama, sampai menyatu dengan desain lama */
   let st={up:true,P:Cn,z,pend:[]},rr=best&&v?[mk([best[0],best[1]],[-v[0],-v[1]],z)]:[];
   for(let i=0;i<120;i++){const r=benchStep(st,rr,{zref:ED.zref,rp,mode});if(r.stop||!r.bench)break;const zc=r.bench.zc,oc=oldSec(S,zc,'C');let cr=oc.length?cUnion(r.bench.crest,oc):r.bench.crest;
    let a0=0,a1=0;for(const q of cr)a0+=Math.abs(cArea(q));for(const q of oc)a1+=Math.abs(cArea(q));r.bench.crest=cr;UP.push(r.bench);zstop=zc;if(oc.length&&a0-a1<3)break;if(!oc.length&&crestOut(cr,zc))break;
    const ot=oldSec(S,zc,'T');let nt=r.next.P;if(ot.length)nt=cUnion(nt,ot);st={up:true,P:nt,z:zc,pend:[]};rr=r.ramps;}}
- let ramps=wantR&&best&&v?[mk([best[0],best[1]],v,z)]:[];if(SZ&&wantR&&best&&!C.some(r=>inPoly([best[0],best[1]],ringOf(r)))){/* jalan sump mulai dari titik dinding sump terdekat ke ujung jalan lama */let q=null,dq=1e18;for(const r of C)for(const p of ringOf(r)){const d=Math.hypot(p[0]-best[0],p[1]-best[1]);if(d<dq){dq=d;q=p;}}if(q){const cx=C.map(ringOf)[0].reduce((a,p,_,A)=>[a[0]+p[0]/A.length,a[1]+p[1]/A.length],[0,0]);ramps=[mk(q,[cx[0]-q[0],cx[1]-q[1]],z)];}}
+ let ramps=wantR&&best&&v?[mk([best[0],best[1]],v,z,Cd)]:[];if(SZ&&wantR&&best&&!C.some(r=>inPoly([best[0],best[1]],ringOf(r)))){/* jalan sump mulai dari titik dinding sump terdekat ke ujung jalan lama */let q=null,dq=1e18;for(const r of C)for(const p of ringOf(r)){const d=Math.hypot(p[0]-best[0],p[1]-best[1]);if(d<dq){dq=d;q=p;}}if(q){const cx=C.map(ringOf)[0].reduce((a,p,_,A)=>[a[0]+p[0]/A.length,a[1]+p[1]/A.length],[0,0]);ramps=[mk(q,[cx[0]-q[0],cx[1]-q[1]],z)];}}
  if(SZ&&ramps.length&&!window.__SUMPOLD){/* jalan sump mengitari dinding sump (spiral), bukan lurus menyeberangi lantai menuju titik tengah (pemilik 16 Nov) */mode='spiral';const R0=ramps[0];delete R0.free;delete R0.p0;delete R0.v;delete R0.zs;}
- const gd_=(m,rr)=>genDown(Cn,z,Object.assign({ramps:rr,zref:ED.zref,zmin:zt,rp,mode:m,roundRoad:true},SZ?{F:+$('edzf').value||0,FA:0}:{}));let d=gd_(mode,ramps),sumpSB='';
+ const gd_=(m,rr)=>genDown(Cd,z,Object.assign({ramps:rr,zref:ED.zref,zmin:zt,rp,mode:m,roundRoad:true},SZ?{F:+$('edzf').value||0,FA:0}:{}));let d=gd_(mode,ramps),sumpSB='';
  if(SZ&&ramps.length&&mode==='spiral'&&!window.__SUMPOLD){/* spiral mentok (tidak sampai lantai target / jalan tidak sampai dasar) → coba switchback, ambil yang lebih dalam */
   const ok=x=>{if(!x||!x.B.length)return {z:1e9,road:false};const Bs=x.B.slice().sort((a,b)=>a.zt-b.zt),zf=Bs[0].zt;const zr=Math.min(...Bs.filter(b=>(b.roads||[]).length).map(b=>b.zt));return {z:zf,road:isFinite(zr)&&zr<=zf+0.1};};
   const a=ok(d);if(a.z>zt+0.01||!a.road){try{const R1=Object.assign({},ramps[0],{sbs:[],sbEnd:false});const d2=gd_('zig',[R1]),b=ok(d2);if(b.z<a.z-0.01||(Math.abs(b.z-a.z)<0.01&&b.road&&!a.road)){d=d2;mode='zig';sumpSB='Jalan sump mengitari dinding tidak muat sampai RL '+f1(zt)+' — dipakai switchback (menyusuri dinding lalu berbalik). ';}}catch(e){console.warn(e);}}}const B=d.B.slice().reverse();if(!B.length)throw new Error(d.warn[0]||'tidak ada bench yang bisa dibuat');
- const NS=benchStrings(B,d.floor).concat(UP.length?benchStrings(UP,null).filter(q=>!(q.t==='toe'&&Math.abs(q.z-z)<0.01)):[]);
+ const NS=benchStrings(B,d.floor).concat(UP.length?benchStrings(UP,null).filter(q=>b0||!(q.t==='toe'&&Math.abs(q.z-z)<0.01)):b0?/* lantai lama menjadi kaki dinding lama (tepi luar berm) */Cn.map(r=>({t:'toe',z,pts:ringPts(r,z)})):[]);
  /* string lama: buang lantai lama & string datar di zona pushback; jalan lama di zona pushback dipotong */
  const keep=[];for(const s of S){if(f.S.includes(s)&&!SZ)continue;if(s.flat&&s.pure){if(UP.length&&s.z<zstop-0.05)continue;if(UP.length&&Math.abs(s.z-zstop)<0.05){const crs=UP[UP.length-1].crest;let inside=true;for(const p of s.pts)if(!crs.some(r=>inPoly(p,ringOf(r)))){inside=false;break;}if(inside&&s.area<1e9)continue;}keep.push(s);}else keep.push(...(UP.length?cutBelow(s,zstop):[s]));}
  const all=keep.concat(NS),foot=footOf(all.filter(q=>q.t!=='old'||q.closed)),tin=surfOf(all,foot);
@@ -318,3 +318,8 @@ $('eshr').onclick=()=>{if(!ED){alert('Impor pit atau pakai hasil Desain baru dul
 /* penampang permukaan desain pada RL z (sel grid dengan Z ≤ z) — untuk desain bertali terbuka */
 function tinSec(tin,z){if(!tin||!tin.G)return [];const Gd=tin.G,c=Gd.cell,R=[];for(let j=0;j<Gd.ny;j++){let i0=-1;for(let i=0;i<=Gd.nx;i++){const v=i<Gd.nx?Gd.Z[j*Gd.nx+i]:NaN;const ok=v<=z+0.1;if(ok&&i0<0)i0=i;else if(!ok&&i0>=0){const x0=Gd.x0+(i0-0.5)*c,x1=Gd.x0+(i-0.5)*c,y0=Gd.y0+(j-0.5)*c;R.push(toC([[x0,y0],[x1,y0],[x1,y0+c],[x0,y0+c]]));i0=-1;}}}
  let U=R.length?cBool(R,[],ClipperLib.ClipType.ctUnion):[];if(U.length)U=cOff(cOff(U,1),-1).filter(r=>Math.abs(cArea(r))>20);return U;}
+
+/* 0.1.50: berm di RL acuan. RL acuan Edit pit = berm terbawah pit lama; isBerm mengecualikan RL acuan (untuk lantai / bibir desain baru),
+   sehingga berm itu hilang saat dinding dibangun ulang dan dindingnya dua kali lebih tinggi tanpa berm. */
+{const pakai=f=>function(){const o=BERM0;BERM0=!!(ED&&ED.est&&ED.est.berms.length);try{return f.apply(this,arguments);}finally{BERM0=o;}};
+ runEdit=pakai(runEdit);runDeepen=pakai(runDeepen);runResize=pakai(runResize);}

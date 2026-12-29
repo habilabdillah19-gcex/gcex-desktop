@@ -1038,7 +1038,7 @@ impl<'a> Mesin<'a> {
             && rm_in.act
         {
             let pb = self.p_b(p, z);
-            if Mesin::is_berm(z, zref, &pb) {
+            if self.is_berm(z, zref, &pb) {
                 bku = or(pb.b, 0.0);
             }
         }
@@ -1997,7 +1997,7 @@ impl<'a> Mesin<'a> {
                     return Ok(HasilBs { bench: None, next: None, ramps: nr, warn, stop: Some("final") });
                 }
             }
-            let berm = Mesin::is_berm(z1, o.zref, &self.p_b(&p, z1));
+            let berm = self.is_berm(z1, o.zref, &self.p_b(&p, z1));
             let rd = self.clip_roads(&roads, &kl.c_off(&crest, jmax(1.0, psm) + 1.0));
             let mut nt = if berm { self.off_s(&crest, 1.0, z1, false, &p) } else { crest.clone() };
             if let Some(cl) = o.clamp
@@ -2049,7 +2049,7 @@ impl<'a> Mesin<'a> {
                 warn.push(format!("RL {}: sebagian lantai lebih sempit dari {} m / luas < {} m² dihentikan.", klip::js_angka(z0), klip::js_angka(f), klip::js_angka(fa)));
             }
             let toe: Poli = Rc::new(keep);
-            let berm = Mesin::is_berm(z0, o.zref, &self.p_b(&p, z0));
+            let berm = self.is_berm(z0, o.zref, &self.p_b(&p, z0));
             let mut kn: Paths = match st.k.as_ref().filter(|x| !x.is_empty()) {
                 Some(kk) => kl.c_off(kk, a + if berm { self.p_b(&p, z0).b } else { 0.0 }),
                 None => Vec::new(),

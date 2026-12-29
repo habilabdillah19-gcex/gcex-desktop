@@ -1,4 +1,4 @@
-//! Paritas Edit pit → Push Back / Shrinkage (a6 runResize Pit Studio HTML 0.1.39) pada demo K: pit Desain baru (dengan /
+//! Paritas Edit pit → Push Back / Shrinkage (a6 runResize Pit Studio HTML 0.1.50) pada demo K: pit Desain baru (dengan /
 //! tanpa jalan) digeser seluruhnya atau di dalam poligon zona; termasuk galat lantai minimum dan bench tambahan ke atas.
 //! Kunci `data/edit/resize_k.json.gz` dibuat `ekspor_resize.js` (Chromium).
 mod umum;
@@ -17,13 +17,15 @@ fn sama(a: f64, b: &Value) -> bool {
 
 #[test]
 fn resize_sama_dengan_html() {
+    umum::kunci_baru();
     banding("edit/resize_k.json");
 }
 
 /// Pit terbuka (tanpa lantai tertutup, mis. staging yang menempel pit lain): cincin acuan dari penampang permukaan (`tinSec`).
-/// Dulu ditolak native; di HTML sampai 0.1.48 permukaannya hilang (volume 0). Kunci: `ekspor_resize_buka.js` (HTML 0.1.49).
+/// Dulu ditolak native; di HTML sampai 0.1.48 permukaannya hilang (volume 0). Kunci: `ekspor_resize_buka.js` (HTML 0.1.50).
 #[test]
 fn resize_pit_terbuka_sama_dengan_html() {
+    umum::kunci_baru();
     banding("edit/resize_buka.json");
     for sk in umum::json("edit/resize_buka.json").as_array().unwrap() {
         assert!(sk["terbuka"] == true && f(&sk["out"]["vol"]) > 1e5, "{}", sk["nm"]);

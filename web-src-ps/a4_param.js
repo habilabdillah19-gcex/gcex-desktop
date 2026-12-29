@@ -23,7 +23,7 @@ function prmUpd(){const p=prmAt(-1e9),ov=sketch(),rw=+$('rW').value||0,nb=p.N,ir
 ['pH','pA','pB','pN','pF','pO','rW'].forEach(id=>$(id).addEventListener('input',prmUpd));
 ovrDraw();prmUpd();stepSt('s4',$('rW').value+' m · '+$('rG').value+'%',true);
 /* berm: bench yang crest-nya pada level ini diberi berm */
-function isBerm(zc,zref,p){const k=Math.round((zc-zref)/p.H);return p.B>0&&k!==0&&k%p.N===0;}
+/* RL acuan sendiri ber-berm hanya di Edit pit (BERM0: acuan = berm terbawah pit lama); desain baru: acuan = lantai / bibir, tanpa berm */let BERM0=false;function isBerm(zc,zref,p){const k=Math.round((zc-zref)/p.H);return p.B>0&&(k!==0||BERM0)&&k%p.N===0;}
 
 $('ovr').onclick=()=>winShow($('ovw'));
 

@@ -353,7 +353,7 @@ fn cara_a(k: &Konteks, op: &Opsi, m: &Mesin) -> Result<(DesainA, LantaiBesar, us
         let mut b = d.b;
         // bagian di atas RL poligon sampai topografi (sama seperti Buat pit)
         let p = mn.prm_at(z + 0.01);
-        let toe0 = if Mesin::is_berm(z, z, &p) { Rc::new(mn.kl.c_off(&base_p, p.b)) } else { base_p.clone() };
+        let toe0 = if mn.is_berm(z, z, &p) { Rc::new(mn.kl.c_off(&base_p, p.b)) } else { base_p.clone() };
         if let Ok((u, _)) = mn.gen_up_a92(toe0, z, Vec::new(), &OpsiBs { zmin: f64::NAN, ..o }, &mut |_, _, _| {}) {
             b.extend(u.b);
         }

@@ -48,6 +48,8 @@ jobs:
             $g = New-Object System.Drawing.Bitmap $b.Width, $b.Height
             [System.Drawing.Graphics]::FromImage($g).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $g.Save($f)
           }
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Continue   # bawaan 1024x768: jendela terpotong
+          Start-Sleep 3; Write-Host "layar: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
           $gagal = @()
           # 1. buka project -> Buat pit -> ekspor empat berkas
           foreach ($n in "k", "switchback") {

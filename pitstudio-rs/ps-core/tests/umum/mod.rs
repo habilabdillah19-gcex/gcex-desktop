@@ -20,9 +20,16 @@ pub fn byte(rel: &str) -> Vec<u8> {
     v
 }
 
+static KUNCI_BARU: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Kunci direkam dari HTML ≥ 0.1.48 (cincin tidak lagi runtuh). Dipanggil di awal SETIAP uji pada berkas uji itu, sebelum `json`.
+#[allow(dead_code)]
+pub fn kunci_baru() {
+    KUNCI_BARU.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Kunci paritas (rekaman HTML): cincin string tanpa titik tetap juga runtuh seperti di HTML selama uji ini.
 pub fn json(rel: &str) -> serde_json::Value {
-    ps_core::desain::CINCIN_RUNTUH_SEPERTI_HTML.store(true, std::sync::atomic::Ordering::Relaxed);
+    ps_core::desain::CINCIN_RUNTUH_SEPERTI_HTML.store(!KUNCI_BARU.load(std::sync::atomic::Ordering::Relaxed), std::sync::atomic::Ordering::Relaxed);
     let mut v = serde_json::from_slice(&byte(rel)).unwrap();
     null_seperti_html(&mut v);
     v
