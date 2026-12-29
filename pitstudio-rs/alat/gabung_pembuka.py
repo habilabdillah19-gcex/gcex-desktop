@@ -1,6 +1,6 @@
 """Sambung adegan pembuka desktop Windows (hasil rekam_desktop.ps1) ke depan video pamer.
     python alat/gabung_pembuka.py <folder pembuka> <video.mp4> <keluar.mp4>
-Kursor digambar di posisi asli yang dicatat perekam (mesin uji tanpa mouse tidak menampilkannya); waktu tunggu memuat dipotong;
+Kursor digambar di posisi asli yang dicatat perekam (mesin uji tanpa mouse tidak menampilkannya); waktu tunggu (memuat, jendela kosong, ganti ukuran) dipotong;
 tulisan "Test Mode / Windows Server" di pojok kanan bawah desktop disamarkan.
 """
 import sys, subprocess as sp, numpy as np
@@ -30,21 +30,26 @@ def gambar(b, t):
 # sidik kecil tiap bingkai untuk mencari saat jendela muncul, siap, dan layar penuh
 kc = np.frombuffer(baca(D+"/desktop.mp4", "scale=192:108").stdout.read(), np.uint8).reshape(-1,108,192,3).astype(np.int16)
 beda = lambda a, b: np.abs(a-b).mean()
-akhir = kc[-1]; penuh = next(i for i in range(len(kc)) if beda(kc[i][:3,:60], akhir[:3,:60]) < 3 and beda(kc[i], akhir) < 12)
+akhir = kc[-1]; k3 = int(klik[-1]*F)
+penuh = next(i for i in range(k3, len(kc)) if beda(kc[i][:3], kc[k3-3][:3]) > 25)            # jendela mulai menutup desktop
+jadi = next(i for i in range(penuh, len(kc)) if beda(kc[i], akhir) < 1.5)                    # tampilan layar penuh sudah digambar ulang
+putih = {i for i in range(int(klik[1]*F), k3) if (kc[i][30:60,40:100] > 250).mean() > .9}      # jendela kosong sebelum gambar pertama
 a0 = int((g[0,0]-0.9)*F); tk = klik[1]; gerak = g[:,0]; lompat = np.argmax(np.diff(gerak) * (gerak[:-1] > tk))      # jeda terpanjang = menunggu memuat
 t1, t2 = gerak[lompat], gerak[lompat+1]; tetap = kc[int((t2-.4)*F)]
 siap = next(i for i in range(int(tk*F), len(kc)) if beda(kc[i], tetap) < 0.35)
-c1, c2 = max(siap+int(1.0*F), int((t1+.2)*F)), int((t2-.1)*F)
-z = min(len(kc)-1, max(penuh+int(1.0*F), int((g[-1,0]+.3)*F)))
-print(f"mulai {a0/F:.1f} · klik {tk:.1f} · jendela siap {siap/F:.1f} · potong {c1/F:.1f}-{c2/F:.1f} · layar penuh {penuh/F:.1f} · habis {z/F:.1f}")
-assert a0 >= 0 and siap/F > tk and penuh/F > klik[-1] - .1 and c2 < penuh
+c1, c2 = int(max(siap/F+1, t1+.2+len(putih)/F)*F), int((t2-.1)*F)
+z = min(len(kc)-1, jadi+int((g[-1,0]+.3)*F)-penuh)
+buang = putih | set(range(c1, c2)) | set(range(penuh, jadi))
+print(f"mulai {a0/F:.1f} · klik {tk:.1f} · jendela siap {siap/F:.1f} · potong {c1/F:.1f}-{c2/F:.1f} · layar penuh {penuh/F:.1f}-{jadi/F:.1f} · putih {len(putih)} · habis {z/F:.1f}")
+assert a0 >= 0 and siap/F > tk and c1 < c2 < penuh
 w = sp.Popen(f"ffmpeg -loglevel error -y -f rawvideo -pix_fmt rgb24 -s {W}x{H} -r {F} -i - -vf scale=out_color_matrix=bt709:out_range=tv -c:v libx264 -preset medium -crf 17 -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart".split()+[K], stdin=sp.PIPE)
 r = baca(D+"/desktop.mp4", f"delogo=x=1722:y=978:w=196:h=52:enable='lt(n,{penuh})'")
-m = 12; ekor = []; n = -1; k = 0
+m = 12; ekor = []; n = -1; k = 0; tc = a0/F        # tc = jam kursor: tetap mulus saat bingkai dibuang, disamakan lagi sesudah menunggu
 while len(b := r.stdout.read(S)) == S and n < z:
     n += 1
-    if n < a0 or (c1 <= n < c2 and c2-c1 > 0): continue
-    b = np.frombuffer(b, np.uint8).reshape(H,W,3).copy(); gambar(b, n/F)
+    if n == c2: tc = n/F
+    if n < a0 or n in buang: continue
+    b = np.frombuffer(b, np.uint8).reshape(H,W,3).copy(); gambar(b, tc); tc += 1/F
     if n > z-m: ekor.append(b)
     else: w.stdin.write(b.tobytes()); k += 1
 r.kill()
