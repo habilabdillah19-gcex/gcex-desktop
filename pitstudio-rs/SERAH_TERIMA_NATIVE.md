@@ -39,8 +39,8 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
 - Uji app sungguhan tanpa layar: `xvfb-run -a -s "-screen 0 1600x900x24" alat/jalankan_headless.sh <ps-app> layar.png 25`
   dengan `PITSTUDIO_PIT=…/k.pit.json PITSTUDIO_BUAT=1 PITSTUDIO_EKSPOR=folder` (berkas ekspor lalu dibandingkan dengan
   `data/ekspor/keluaran_k.json`). Jangan set `WGPU_BACKEND=gl` di Xvfb (surface gagal); Vulkan lavapipe jalan.
-- Wine di kontainer crash (double free) saat menjalankan exe 0.8.0 — masalah lingkungan; **uji di Windows asli belum
-  dilakukan untuk 0.8.0** (FFI tanggal `GetLocalTime` di `ps-app/src/pit_ui.rs`, dialog simpan, render DX12).
+- Wine di kontainer crash (double free) saat menjalankan exe 0.8.0 — masalah lingkungan; jendela diuji di Windows lewat
+  `.github/workflows/uji-ps-windows.yml` (0.9.6). Dialog simpan dan GPU sungguhan belum tersentuh uji itu.
 
 ## Membuat kunci jawaban baru dari HTML
 1. `python pitstudio-rs/alat/buat_html_uji.py app-ps/index.html /tmp/ps_T.html` (menambah `window.__T(s)` = eval di
@@ -74,7 +74,8 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
    - Crate baru: `ed25519-dalek` 2, `sha2` 0.10, `base64` 0.22 (perbarui `Cargo.lock`, `LISENSI_PIHAK_KETIGA`). Teks baru wajib masuk `kamus.tsv`.
    - Kait uji headless, demo dan perekam (`PITSTUDIO_*`) serta uji exe di CI harus tetap jalan, tanpa menjadi jalan pintas lisensi di exe rilis.
    - Hanya kunci PUBLIK di repo; kunci privat tidak pernah masuk. Naikkan versi `ps-app/Cargo.toml`.
-2. **Uji di Windows asli** (belum pernah; perlu komputer pemilik): buka project, Buat pit, simpan, ekspor, Demo terpandu, render 3D DX12.
+2. **Uji di Windows asli**: buka project, Buat pit, ekspor dan naskah klik lulus di mesin uji Windows (0.9.6, `VALIDASI.md`). Tersisa di komputer
+   pemilik: dialog simpan / buka, GPU sungguhan, Demo terpandu.
 
 **B. Pelengkap native**
 3. Push Back / Shrinkage desain terbuka: selesai di 0.9.5 (kunci HTML 0.1.49).
@@ -82,7 +83,8 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
 5. **Pembaca layar** (`accesskit` eframe, khusus Windows).
 
 **C. Bug HTML yang sudah benar di native** — kedua butir diperbaiki di HTML 0.1.48 (28 Des 2026, uji regresi 31 dan 32).
-6. Bench melingkar penuh hilang (`smLine`): tersisa rekam ulang kunci paritas dengan HTML 0.1.48, lalu hapus `CINCIN_RUNTUH_SEPERTI_HTML`
+6. Bench melingkar penuh hilang (`smLine`): kunci perdalam / resize / runedit / sump / kuas sudah direkam ulang dari HTML 0.1.50 (`umum::kunci_baru()`);
+   sisanya masih rekaman lama. Sesudah semua direkam ulang, hapus `CINCIN_RUNTUH_SEPERTI_HTML`
    (hanya dipakai uji; kunci sekarang masih rekaman HTML lama).
 7. Kunci bench yang bukan teratas (`apRun`): selesai.
 

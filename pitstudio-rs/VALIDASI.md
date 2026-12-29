@@ -120,3 +120,13 @@ Kasus 8 hanya satu bentuk pit (200 × 160 m, lereng curam); seberapa sering temu
 
 - Perbandingan dengan software komersial: berkas dan lembar isian sudah disiapkan, pengukurannya perlu pengguna berlisensi.
 - Pit nyata: semua kasus di atas fiktif.
+
+## Jendela aplikasi di Windows (29 Des 2026, 0.9.6)
+Mesin uji Windows Server 2025 (GitHub Actions, `.github/workflows/uji-ps-windows.yml`), exe portabel di folder berspasi, layar 1920x1080:
+
+| Uji | Hasil |
+|---|---|
+| Buka project `k` dan `switchback`, Buat pit, ekspor | 8 berkas, isinya identik byte demi byte dengan hasil di Linux |
+| Naskah klik `uji_celah` dan `pamer4` (tombol, isian, gambar di 3D) | 0 langkah gagal |
+
+Belum terbukti: GPU sungguhan (mesin uji memakai render perangkat lunak), dialog simpan / buka berkas, dan komputer kantor dengan pembatasan IT.

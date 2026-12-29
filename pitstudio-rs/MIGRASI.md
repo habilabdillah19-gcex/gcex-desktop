@@ -452,7 +452,7 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
 
 ## Audit akhir terhadap HTML 0.1.45 (24 Des 2026)
 - Uji penuh: 70 biner, semua lulus. Kompilasi untuk Windows (`cargo check --target x86_64-pc-windows-gnu`) tanpa galat;
-  menjalankan di Windows asli belum dilakukan.
+  jendela dijalankan di Windows sejak 0.9.6 (lihat `VALIDASI.md`).
 - Uji mutasi 19 perubahan pada modul yang belum pernah dimutasi: 12 tertangkap, 7 lolos. Dari yang lolos, satu kini diuji
   (`nb` pecahan, `tests/batas_mutasi.rs`), satu setara (`null` jatuh ke cabang NaN lain), lima tidak tersentuh data kunci dan
   dicocokkan langsung dengan sumber HTML: strip bawaan 20 m (a40), jarak angka legenda `sp*0.6` (a93), opasitas catchment
@@ -481,6 +481,8 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
 - Kunci `perdalam`, `resize`, `runedit`, `sump`, `kuas` direkam ulang dari HTML 0.1.50; uji-uji itu memanggil `umum::kunci_baru()`, jadi tidak lagi
   memakai `CINCIN_RUNTUH_SEPERTI_HTML`.
 - **Jendela diuji di Windows**: `.github/workflows/uji-ps-windows.yml` (jalan di cabang kerja saat versi `ps-app` naik; tidak menerbitkan apa pun).
+- **Layar penuh**: Tampilan → Layar penuh, atau F11. Exe dan jendela kini memakai ikon Pit Studio (`ps-app/build.rs`).
+- **Pembuka video di desktop Windows**: `alat/rekam_desktop.ps1` + `.github/workflows/rekam-desktop-ps.yml`, disambung `alat/gabung_pembuka.sh`.
 
 ### 0.9.5 (29 Des 2026) — celah terhadap HTML ditutup
 

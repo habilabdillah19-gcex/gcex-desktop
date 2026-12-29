@@ -6750,4 +6750,5 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 
 - **Edit pit → Perdalam / Push Back / Shrinkage / bentuk ulang bench** pada pit impor: berm terbawah pit lama tidak lagi hilang. Bila lantai lama
   tepat di RL berm, berm disisakan di sana dan lantai dilebarkan secukupnya. Volume galian karena itu lebih besar daripada versi sebelumnya.
+- NATIVE: **Tampilan → Layar penuh** atau tombol **F11**; tekan F11 lagi untuk kembali.
 - Pit impor yang pernah diperdalam dengan versi lama sebaiknya dibuat ulang, lalu periksa jarak antar berm di penampang.
