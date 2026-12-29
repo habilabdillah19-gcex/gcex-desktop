@@ -30,6 +30,20 @@ alat/rekam_pamer.sh /tmp/final semua en 30
 - Skrip menulis `LULUS` bila **0 langkah gagal**. `GAGAL` = videonya tidak dipakai; baris `NASKAH GAGAL` di berkas `.log` menyebut langkahnya.
 - Tanpa merekam, di jendela: `PITSTUDIO_PAMER=pamer1` (sama dengan tombol Demo langsung).
 
+### Pembuka di desktop Windows (video 4)
+
+Permintaan pemilik 29 Des 2026: desktop Windows → klik ganda ikon → Pit Studio terbuka → View → Full screen → isi video.
+
+1. Jalankan workflow `rekam-desktop-ps.yml` (otomatis bila `alat/rekam_desktop.ps1` berubah di cabang kerja), unduh artefak `pembuka-desktop`.
+2. Sambung ke video 1080p 30 fps:
+
+```bash
+python3 alat/gabung_pembuka.py pembuka-desktop video.mp4 hasil.mp4
+```
+
+Klik dan jendelanya asli. Yang diolah: kursor digambar di posisi yang dicatat, waktu tunggu dipotong, tulisan mesin uji di pojok disamarkan.
+Naskah `pamer4_awal` menyiapkan keadaan yang sama dengan bingkai pertama `pamer4`; ubah keduanya bersama.
+
 ## Yang tidak boleh berubah
 
 1. **Laju 2×**, 1920×1080, 30 fps, pudar silang 0,3 detik di pergantian mendadak (`alat/haluskan_video.py`).

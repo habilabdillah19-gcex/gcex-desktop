@@ -28,7 +28,7 @@ def gambar(b, t):
     if xa < xb and ya < yb:
         c = im[ya-y0:yb-y0, xa-x0:xb-x0]; al = c[...,3:]/255; b[ya:yb, xa:xb] = np.rint(b[ya:yb, xa:xb]*(1-al)+c[...,:3]*al)
 # sidik kecil tiap bingkai untuk mencari saat jendela muncul, siap, dan layar penuh
-kc = np.frombuffer(baca(D+"/desktop.mp4", "scale=192:108").stdout.read(), np.uint8).reshape(-1,108,192,3).astype(np.int16)
+kc = np.frombuffer(baca(D+"/desktop.mp4", f"fps={F},scale=192:108").stdout.read(), np.uint8).reshape(-1,108,192,3).astype(np.int16)
 beda = lambda a, b: np.abs(a-b).mean()
 akhir = kc[-1]; k3 = int(klik[-1]*F)
 penuh = next(i for i in range(k3, len(kc)) if beda(kc[i][:3], kc[k3-3][:3]) > 25)            # jendela mulai menutup desktop
@@ -43,7 +43,7 @@ buang = putih | set(range(c1, c2)) | set(range(penuh, jadi))
 print(f"mulai {a0/F:.1f} · klik {tk:.1f} · jendela siap {siap/F:.1f} · potong {c1/F:.1f}-{c2/F:.1f} · layar penuh {penuh/F:.1f}-{jadi/F:.1f} · putih {len(putih)} · habis {z/F:.1f}")
 assert a0 >= 0 and siap/F > tk and c1 < c2 < penuh
 w = sp.Popen(f"ffmpeg -loglevel error -y -f rawvideo -pix_fmt rgb24 -s {W}x{H} -r {F} -i - -vf scale=out_color_matrix=bt709:out_range=tv -c:v libx264 -preset medium -crf 17 -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart".split()+[K], stdin=sp.PIPE)
-r = baca(D+"/desktop.mp4", f"delogo=x=1722:y=978:w=196:h=52:enable='lt(n,{penuh})'")
+r = baca(D+"/desktop.mp4", f"fps={F},delogo=x=1722:y=978:w=196:h=52:enable='lt(n,{penuh})'")
 m = 12; ekor = []; n = -1; k = 0; tc = a0/F        # tc = jam kursor: tetap mulus saat bingkai dibuang, disamakan lagi sesudah menunggu
 while len(b := r.stdout.read(S)) == S and n < z:
     n += 1

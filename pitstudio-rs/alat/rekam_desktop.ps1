@@ -21,12 +21,8 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string k, string n);
-  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
-  // pesan sistem mesin uji: ditutup (WM_CLOSE = OK); true bila sudah tidak ada
-  public static bool Tutup(string judul) {
-    for (int i = 0; i < 20; i++) { IntPtr h = FindWindow(null, judul); if (h == IntPtr.Zero) return true; PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); Thread.Sleep(250); }
-    return false;
-  }
+  // pesan sistem mesin uji disembunyikan; jangan ditutup, karena menutupnya membuka jendela Performance Options
+  public static void Sembunyi(string judul) { IntPtr h = FindWindow(null, judul); if (h != IntPtr.Zero) ShowWindow(h, 0); }
   [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint p);
   // gerak tangan: percepatan halus + sedikit lengkung
   public static void Gerak(double x, double y, double ms) {
@@ -59,7 +55,7 @@ function Bersihkan { Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and
 Bersihkan
 Start-Sleep 20   # pesan sistem mesin uji (mis. paging file) kadang baru muncul belakangan
 Bersihkan
-if (-not [W]::Tutup("System Properties")) { throw "pesan System Properties tidak mau tertutup" }
+[W]::Sembunyi("System Properties")
 Start-Sleep 1
 # kisi ikon desktop: baris 1 Recycle Bin, baris 2 = ikon pertama yang ditambahkan
 $ix = 38; $iy = 128
