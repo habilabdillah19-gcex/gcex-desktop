@@ -3,7 +3,6 @@
 # Pakai: rekam_desktop.ps1 <ps-app.exe> <folder hasil>. Hasil: desktop.mp4 + waktu.txt (detik tiap kejadian, untuk gabung_pembuka.sh)
 param([string]$Exe, [string]$Hasil)
 $ErrorActionPreference = "Stop"
-Add-Type -AssemblyName System.Windows.Forms, UIAutomationClient, UIAutomationTypes
 Add-Type @"
 using System; using System.Diagnostics; using System.Threading; using System.Runtime.InteropServices;
 public static class W {
@@ -43,10 +42,11 @@ $kait.GetEnumerator() | ForEach-Object { [Environment]::SetEnvironmentVariable($
 # jendela lain (terminal mesin uji) disembunyikan, bukan ditutup
 Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -ne "explorer" } | ForEach-Object { Write-Host "sembunyikan $($_.ProcessName)"; [W]::ShowWindow($_.MainWindowHandle, 0) | Out-Null }
 Start-Sleep 8
-$c = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), "Pit Studio"
-$i = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $c)
-if (-not $i) { throw "ikon Pit Studio tidak ada di desktop" }
-$r = $i.Current.BoundingRectangle; Write-Host "ikon: $r"
+# kisi ikon desktop: baris 1 Recycle Bin, baris 2 = ikon pertama yang ditambahkan
+$ix = 38; $iy = 128
+Get-ChildItem $dt, "$env:PUBLIC\Desktop" -Force | ForEach-Object { Write-Host "desktop: $($_.FullName)" }
+Add-Type -AssemblyName System.Drawing
+$g = New-Object System.Drawing.Bitmap 1920, 1080; [System.Drawing.Graphics]::FromImage($g).CopyFromScreen(0, 0, 0, 0, $g.Size); $g.Save("$Hasil\desktop.png")
 [W]::SetCursorPos(1180, 640) | Out-Null
 $f = New-Object Diagnostics.ProcessStartInfo "ffmpeg", "-y -loglevel error -f gdigrab -framerate 30 -draw_mouse 1 -video_size 1920x1080 -i desktop -c:v libx264 -preset ultrafast -crf 10 -pix_fmt yuv420p `"$Hasil\desktop.mp4`""
 $f.RedirectStandardInput = $true; $f.UseShellExecute = $false; $f.CreateNoWindow = $true
@@ -54,11 +54,11 @@ $ff = [Diagnostics.Process]::Start($f); $t = [Diagnostics.Stopwatch]::StartNew()
 function Catat($n) { "$n $($t.Elapsed.TotalSeconds.ToString('0.00', [cultureinfo]::InvariantCulture))" | Tee-Object -Append "$Hasil\waktu.txt" }
 Remove-Item "$Hasil\waktu.txt" -ErrorAction SilentlyContinue
 Start-Sleep 3; Catat gerak
-[W]::Gerak($r.X + $r.Width / 2, $r.Y + $r.Height * 0.4, 1300); Start-Sleep -Milliseconds 350
+[W]::Gerak($ix, $iy, 1300); Start-Sleep -Milliseconds 350
 Catat klik; [W]::Klik(); Start-Sleep -Milliseconds 110; [W]::Klik()
 $p = $null
 while ($t.Elapsed.TotalSeconds -lt 60 -and -not ($p -and $p.MainWindowHandle -ne 0)) { Start-Sleep -Milliseconds 100; $p = Get-Process PitStudio -ErrorAction SilentlyContinue }
-if (-not $p) { throw "Pit Studio tidak terbuka" }
+if (-not $p) { $ff.StandardInput.Write("q"); $ff.WaitForExit(30000) | Out-Null; throw "Pit Studio tidak terbuka" }
 Catat terbuka
 Start-Sleep 1; [W]::Gerak(1000, 620, 900)
 Start-Sleep 25; Catat siap
