@@ -486,6 +486,7 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
 - **Edit pit impor tanpa bentuk awal**: panel hasil dan bagian Edit pit dulu tidak muncul bila project belum punya bentuk awal, jadi pit .str yang baru
   diimpor tidak bisa diedit. Dijaga oleh naskah `pamer4` (mulai dari project tanpa bentuk awal).
 - **Nama Kuas Dinding** (EN *Wall Brush*) menggantikan nama lama yang memakai merek dagang mainan.
+- **Uji klik** fitur di atas di jendela sungguhan: `PITSTUDIO_NASKAH=uji_celah` (harus "0 gagal").
 - **Demo langsung ke-4 / video 4** (`pamer4`): pit lama dari string saja → perdalam, push back, sump; garis urat → pit; ramp di dalam vs di luar batas.
 - HTML 0.1.49 lainnya (native sudah benar): RL jalan penghubung dua lantai dari area terdekat (`lnkSet`, regresi 35).
 

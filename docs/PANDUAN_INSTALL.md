@@ -6734,7 +6734,7 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Jalan ke-2 / ke-3**: Properti → Bentuk awal & parameter → **✚ Jalan berikutnya**, klik titik 1 lalu titik 2 di 3D. **⇄ Balik** membalik arah,
   **✕** menghapus. Lalu **Buat pit**.
 - **Overall slope aktual** tertulis di panel hasil; merah berarti melewati **Sudut lereng keseluruhan maks**. Desain tidak diubah otomatis.
-- **Bangun ulang bench**: ✎ Edit titik → seret titik satu string crest / toe → **Bangun ulang bench**.
+- **Bangun ulang bench**: ✎ Edit titik → *Klik memilih* **Titik** → seret titik satu string crest / toe → **Bangun ulang bench**.
 - **Push Back / Shrinkage** juga berlaku untuk pit yang string lantainya terbuka.
 - **Edit pit** langsung bisa dipakai pada pit .str yang baru diimpor, tanpa membuat bentuk awal dulu.
 - **Bantuan → Demo langsung → Edit pit lama & pilihan ramp**: contoh memperdalam pit dari berkas .str dan membandingkan ramp dalam / luar batas.

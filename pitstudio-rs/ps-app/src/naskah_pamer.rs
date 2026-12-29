@@ -155,6 +155,7 @@ impl App {
             "pamer2" => (video2(), true),
             "pamer3" => (video3(), true),
             "pamer4" => (video4(), false),
+            "uji_celah" => (uji_celah(), true),
             _ => return,
         };
         self.dm_siap(true, false);
@@ -1152,6 +1153,96 @@ fn ramp4(a: &mut App) -> Vec<Op> {
         kw(TENGAH, -0.6, 0.7, 850.0, 9000.0),
         Op::TungguKamera,
         Op::Diam(500.0),
+    ]);
+    v
+}
+
+/// Uji klik (bukan video) fitur 0.9.5: `PITSTUDIO_NASKAH=uji_celah` → jalan ke-2/ke-3 per area, overall slope, Bangun ulang bench.
+fn uji_celah() -> Vec<Op> {
+    fn rx(a: &App) -> usize {
+        a.pit.as_ref().and_then(|p| p["base"]["rx"].as_array().map(Vec::len)).unwrap_or(0)
+    }
+    let tarik = |p: [f64; 2], q: [f64; 2]| {
+        vec![
+            klik("✚ Jalan berikutnya"),
+            Op::Diam(300.0),
+            klik_di(move |a| a.layar_muka(p[0], p[1])),
+            Op::Diam(700.0),
+            klik_di(move |a| a.layar_muka(q[0], q[1])),
+            Op::Diam(700.0),
+        ]
+    };
+    let mut v = vec![klik("Pit final"), Op::Diam(300.0), Op::Klik(Sasaran::Teks("Hapus hasil".into(), 0)), Op::Diam(300.0), kw(TENGAH, -std::f32::consts::FRAC_PI_2, 1.5, 1000.0, 300.0), Op::TungguKamera];
+    v.extend(tarik([500_700.0, 9_100_700.0], [500_780.0, 9_100_740.0]));
+    v.push(Op::Periksa("jalan A2 tersimpan", |a| rx(a) == 1));
+    v.extend(tarik([500_960.0, 9_100_480.0], [500_900.0, 9_100_450.0]));
+    v.push(Op::Periksa("jalan A3 tersimpan", |a| rx(a) == 2));
+    v.extend([
+        klik("⇄ Balik"),
+        Op::Diam(300.0),
+        Op::Periksa("jalan A2 dibalik", |a| a.pit.as_ref().is_some_and(|p| p["base"]["rx"][0]["flip"] == true)),
+        klik("⇄ Balik"),
+        Op::Diam(300.0),
+        Op::Klik(Sasaran::Teks("✕".into(), 1)),
+        Op::Diam(300.0),
+        Op::Periksa("jalan A3 terhapus", |a| rx(a) == 1),
+        klik("Buat pit"),
+        Op::Diam(300.0),
+        tunggu_pit(),
+        jalan(|a| eprintln!("dua jalan: {:?}", a.pf.hasil.as_ref().map(|h| h.hasil.warn.clone()))),
+        // dua mulut jalan di bibir pit yang berjauhan
+        Op::Periksa("pit punya dua jalan", |a| {
+            let Some(h) = a.pf.hasil.as_ref() else { return false };
+            let atas = |s: &ps_core::desain::Str| s.pts.iter().copied().max_by(|a, b| a[2].total_cmp(&b[2]));
+            let m: Vec<[f64; 3]> = h.hasil.s.iter().filter(|s| s.t == "road").filter_map(atas).filter(|p| p[2] > 300.0).collect();
+            m.iter().any(|p| m.iter().any(|q| (p[0] - q[0]).hypot(p[1] - q[1]) > 100.0))
+        }),
+        Op::Periksa("overall slope dihitung", |a| a.pf.hasil.as_ref().is_some_and(|h| h.lereng_total().is_some())),
+        // sisanya diuji pada pit satu jalan yang rapi
+        jalan(|a| a.ra.buka = false),
+        Op::Klik(Sasaran::Teks("✕".into(), 0)),
+        Op::Diam(300.0),
+        Op::Periksa("jalan A2 terhapus", |a| rx(a) == 0),
+        klik("Buat pit"),
+        Op::Diam(300.0),
+        tunggu_pit(),
+        rakit(uji_bench),
+    ]);
+    v
+}
+fn uji_bench(a: &mut App) -> Vec<Op> {
+    let Some(h) = a.pf.hasil.clone() else { return Vec::new() };
+    let l: Vec<Vec<[f64; 3]>> = h.hasil.s.iter().map(|q| q.pts.clone()).collect();
+    let b = ps_core::desain::edit::daftar_bench(&l);
+    // titik paling utara dari string bench tertutup di tengah tinggi pit
+    let Some(p) = b.get(b.len() / 2).and_then(|x| l[x.0].iter().copied().max_by(|a, b| a[1].total_cmp(&b[1]))) else { return vec![Op::Periksa("string bench ada", |_| false)] };
+    let v0 = h.vol.tot;
+    let mut v = vec![kw(p, -std::f32::consts::FRAC_PI_2, 1.5, 160.0, 300.0), Op::TungguKamera];
+    v.push(jalan(|a| a.ra.buka = false));
+    v.extend(gulir(-40));
+    v.extend([
+        klik("Edit pit"),
+        Op::Diam(500.0),
+        klik("✎ Edit titik"),
+        Op::Diam(400.0),
+        klik("Titik"),
+        Op::Diam(300.0),
+        klik_di(move |a| a.layar3(p[0], p[1], p[2])),
+        Op::Diam(400.0),
+        rakit(move |a| {
+            let (Some(q), Some(r)) = (a.layar3(p[0], p[1], p[2]), a.layar3(p[0], p[1] + 8.0, p[2])) else { return vec![Op::Periksa("titik tampak", |_| false)] };
+            vec![Op::Seret(vec![q, r], 200.0, PointerButton::Primary)]
+        }),
+        Op::Diam(400.0),
+        Op::Periksa("titik bergeser", |a| a.et.ubah),
+        klik("Bangun ulang bench"),
+        Op::Diam(400.0),
+        tunggu_pit(),
+        rakit(move |a| {
+            let v1 = a.pf.hasil.as_ref().map_or(0.0, |h| h.vol.tot);
+            eprintln!("bangun ulang bench: {v0:.0} → {v1:.0} m³ · {:?} · {}", a.pf.hasil.as_ref().map(|h| h.hasil.info.clone()), a.pesan);
+            vec![if (v1 - v0).abs() > 50.0 { Op::Periksa("volume berubah", |a| a.pf.galat.is_empty()) } else { Op::Periksa("volume berubah", |_| false) }]
+        }),
     ]);
     v
 }
