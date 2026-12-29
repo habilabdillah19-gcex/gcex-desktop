@@ -6769,3 +6769,11 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Pit yang pernah diperdalam dengan versi lama perlu dibuat ulang.** Volumenya sedikit berubah karena dinding di dekat sambungan ikut menyesuaikan.
 - Bila di depan ujung jalan lama tidak ada ruang (lantai meruncing buntu), jalan berhenti dan muncul peringatan **Jalan … berakhir di RL …**.
   Perlebar lantai atau pindahkan jalannya lebih dulu.
+
+## 408. Pit Shell Optimization NATIVE 0.1.9 — Demo langsung langkah demi langkah (29 Des 2026)
+
+- **Bantuan → Demo langsung → Pushback pit** (±4,5 menit ditambah waktu hitung) kini memperlihatkan setiap langkah: nama proyek diketik, berkas
+  dipilih lewat popup, parameter diisi satu per satu, shell bersarang, wilayah pushback, lapisan 3D, ekspor, dan simpan proyek.
+- Popup pilih berkas itu hanya muncul saat demo dan berisi data latihan fiktif; tidak ada berkas yang ditulis. Impor dan ekspor Anda tetap
+  memakai dialog Windows.
+- Tidak ada yang perlu diatur; `.owproj` lama terbuka seperti biasa dan hasil optimasi tidak berubah.

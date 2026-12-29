@@ -60,6 +60,7 @@ fn pola() -> &'static Vec<(Regex, Rep)> {
             (rs(r"^Mesin optimasi berhenti karena galat: (.+)$"), Fn(|c, t| format!("The optimization engine stopped with an error: {}", t(g(c, 1))))),
             (rs(r"^Demo berhenti: (.+)$"), Fn(|c, t| format!("Demo stopped: {}", t(g(c, 1))))),
             (r(r"^Demo terpandu dimulai \(proyek demo (.+)\)\.$"), Teks("Guided demo started (demo project $1).")),
+            (r(r"^Pengaturan disesuaikan untuk impor: (.+)\.$"), Teks("Settings adjusted for import: $1.")),
             (r(r"^Berkas demo diingat: (.+)$"), Teks("Demo file remembered: $1")),
             (r(r"^(Jenis optimasi|Sumber data): (.+)\.$"), Fn(|c, t| format!("{}: {}.", t(g(c, 1)), t(g(c, 2))))),
             (r(r"^Tidak ada kandidat lantai dengan SR di bawah (\S+)\. SR terendah yang ditemukan (\S+); naikkan SR maksimum atau ubah wilayah dan lebar lantai\.$"), Teks("No floor candidate with SR below $1. Lowest SR found $2; raise the maximum SR or change the area and floor width.")),
@@ -85,7 +86,7 @@ fn ke_rust_templat(s: &str) -> String {
 
 /// Label yang hanya ada di aplikasi native (tidak ada di kamus HTML).
 const KHUSUS_NATIVE: &[(&str, &str)] = &[("Baru", "New"), ("Buka", "Open"), ("Simpan", "Save"), ("Muat parameter", "Load parameters"),
-    ("Simpan parameter", "Save parameters"), ("Bagi", "Split"), ("Peta level", "Level plan"), ("Pilih berkas…", "Choose files…"), ("Siap.", "Ready."),
+    ("Simpan parameter", "Save parameters"), ("Bagi", "Split"), ("Peta level", "Level plan"), ("Pilih berkas…", "Choose files…"), ("Siap.", "Ready."), ("Pit Shell Optimization siap.", "Pit Shell Optimization ready."),
     ("proyek", "project"), ("sintetis", "synthetic"), ("Termuat:", "Loaded:"), ("Logam", "Metal"),
     ("Blok: shell", "Blocks: in shell"), ("Blok: semua", "Blocks: all"), ("Blok: tidak", "Blocks: hidden"),
     ("Kedalaman shell", "Shell depth"), ("tak layak", "infeasible"), ("Kadar maks. kolom", "Max. column grade")];

@@ -113,6 +113,7 @@ impl App {
         }
     }
     pub fn simpan_proyek(&mut self) {
+        if self.naskah.is_some() { self.dialog_simpan(); return; }
         let p = match self.path_proyek.clone() { Some(p) => p, None => {
             let Some(p) = (match dialog_uji() { Some(v) => v.into_iter().next(), None => rfd::FileDialog::new().set_title(self.dwi("Simpan proyek", "Save project")).add_filter("Pit Shell Optimization (.owproj)", &["owproj"]).set_file_name(self.s.nama_berkas_proyek()).save_file() }) else { return };
             p } };
@@ -189,8 +190,8 @@ impl App {
             self.grup = grup.clone(); self.simpul = format!("grup:{grup}"); self.tab_kanan = TabKanan::Prop;
             return;
         }
-        // demo langsung: berkas latihan tertanam, dialog sistem tidak dibuka
-        if self.naskah.is_some() { if let Some(f) = self.berkas_demo.pop_front() { self.pasang_berkas(id, f); } return; }
+        // demo berkursor: popup di dalam aplikasi berisi berkas latihan, dialog sistem tidak dibuka
+        if self.naskah.is_some() { self.dialog_impor(id, self.t(&it.label), it.tipe == "berkas-multi"); return; }
         let ext: Vec<String> = if it.terima.is_empty() { vec!["csv".into(), "txt".into()] } else { it.terima.split(',').map(|e| e.trim_start_matches('.').to_string()).collect() };
         let ext: Vec<&str> = if id == "wfGC" || id == "wfEXP" || id == "dtmTopo" || id == "dtmPit" { vec!["str", "dtm"] } else if id == "strKoridor" || id == "strWilayah" { vec!["str"] } else { ext.iter().map(|s| s.as_str()).collect() };
         let mut d = rfd::FileDialog::new().set_title(self.t(&it.label)).add_filter("Berkas", &ext);
@@ -210,7 +211,7 @@ impl App {
         }
         self.pasang_berkas(id, files);
     }
-    fn pasang_berkas(&mut self, id: &str, files: Vec<(String, Vec<u8>)>) {
+    pub fn pasang_berkas(&mut self, id: &str, files: Vec<(String, Vec<u8>)>) {
         match self.s.set_berkas(id, files) {
             Ok(()) => { self.belum_simpan = true; self.cache3 = None; }
             Err(e) => { self.catat_status(e.clone(), Jenis::Galat); self.s.catat(format!("Galat: {e}")); }
@@ -226,7 +227,7 @@ impl App {
             Ok(files) if self.naskah.is_some() => {
                 let nm = files.iter().map(|f| f.0.as_str()).collect::<Vec<_>>().join(" + ");
                 let kb = files.iter().map(|f| f.1.len()).sum::<usize>() / 1024;
-                self.catat_status(self.dwi(&format!("Siap diekspor: {nm} ({kb} KB)."), &format!("Ready to export: {nm} ({kb} KB).")), Jenis::Info);
+                self.dialog_ekspor(format!("{nm} ({kb} KB)"));
             }
             Ok(files) => {
                 let tulis = |dir: &std::path::Path, files: &[(String, Vec<u8>)]| -> Result<(), String> { for (n, u) in files { std::fs::write(dir.join(n), u).map_err(|e| format!("{n}: {e}"))?; } Ok(()) };

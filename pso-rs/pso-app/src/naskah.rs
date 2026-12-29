@@ -37,6 +37,10 @@ pub enum Sasaran {
     Isian(String),
     /// isian ke-n di kanan label sebaris; geser x > 0 = sekian px di kiri isian itu (kotak centangnya)
     IsianKe(String, usize, f32),
+    /// mendatar ke kolom widget itu, tinggi kursor tetap: masuk submenu tanpa melintasi butir lain (yang akan membuka submenunya)
+    Sebaris(String),
+    /// tegak lurus ke baris widget itu, kolom kursor tetap: turun dari judul menu tanpa menyentuh judul menu di sebelahnya
+    Setinggi(String),
     Hitung(FnPos),
 }
 pub fn teks(s: &str) -> Sasaran {
@@ -196,6 +200,8 @@ impl Naskah {
     fn posisi(&mut self, app: &App, s: &Sasaran) -> Option<(Pos2, f64)> {
         let r = match s {
             Sasaran::Hitung(f) => return f(app).map(|p| (p, 14.0)),
+            Sasaran::Sebaris(x) => return self.cari(x).first().map(|w| (Pos2::new(w.r.center().x, self.pos.y), 30.0)),
+            Sasaran::Setinggi(x) => return self.cari(x).first().map(|w| (Pos2::new(self.pos.x, w.r.center().y), 30.0)),
             Sasaran::Teks(x, n) => self.cari(x).get(*n).map(|w| (w.r, w.centang))?,
             Sasaran::Di(x, a, b) => {
                 let l = self.lebar;
@@ -360,7 +366,7 @@ impl Naskah {
                         }
                         None if dt > 4000.0 => {
                             let nm = match s {
-                                Sasaran::Teks(x, _) | Sasaran::Di(x, ..) | Sasaran::Bawah(x) | Sasaran::Isian(x) | Sasaran::IsianKe(x, ..) => x.clone(),
+                                Sasaran::Teks(x, _) | Sasaran::Di(x, ..) | Sasaran::Bawah(x) | Sasaran::Sebaris(x) | Sasaran::Setinggi(x) | Sasaran::Isian(x) | Sasaran::IsianKe(x, ..) => x.clone(),
                                 _ => "posisi".into(),
                             };
                             self.gagal_catat(format!("\"{nm}\" tidak ditemukan"));
@@ -610,6 +616,8 @@ impl App {
                 _ => {}
             }
         }
+        // merekam: satu langkah gagal = video tidak dipakai, jadi langsung selesai
+        if n.rekam.berkas.is_some() && !n.gagal.is_empty() { n.ops.clear(); }
         n.gambar(ctx, self.vp_rect, self.w());
         if (n.ops.is_empty() || n.t > n.maks_ms) && n.akhir.is_none() {
             n.akhir = Some(n.t);

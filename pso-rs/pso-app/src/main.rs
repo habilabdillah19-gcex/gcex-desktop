@@ -4,6 +4,7 @@
 
 mod aksi;
 mod demo;
+mod dialog_demo;
 mod gerbang;
 mod kursor;
 mod naskah;
@@ -107,8 +108,10 @@ pub struct App {
     pub naskah: Option<naskah::Naskah>,
     pub pamer: Option<&'static str>,
     pub lama: Option<Box<App>>,
-    /// demo langsung: berkas latihan yang "dipilih" pengguna berikutnya (dialog sistem tidak dibuka)
-    pub berkas_demo: std::collections::VecDeque<Vec<(String, Vec<u8>)>>,
+    /// demo berkursor: "disk" latihan (folder\\berkas → isi), nama folder proyeknya, dan popup pilih berkas (dialog sistem tidak dibuka)
+    pub disk_demo: std::collections::BTreeMap<String, Vec<u8>>,
+    pub folder_demo: String,
+    pub dialog_demo: Option<dialog_demo::DialogDemo>,
     /// hasil tiap kandidat wilayah pada demo langsung (kartu perbandingan)
     pub demo_ringkas: Vec<naskah_pushback::Ringkas>,
     /// pratinjau berkas termuat sebelum block model dibangun: (kunci berkas, grid tampilan)
@@ -129,7 +132,7 @@ impl App {
             lap: Lapisan::Shell, arah_ew: true, posisi: 0, vex: 1.0, vex3: 1.0, kam_peta: KamPeta { z: 1.0, cx: None, cy: None }, kam_pen: KamPen { z: 1.0, u: 0.5, v: 0.5 },
             kam3: KAM3_AWAL, l3_topo: true, l3_pit: true, l3_shell: true, l3_sampel: true, l3_wf: true, blok3: Blok3::Shell, alat: AlatPeta::Geser, digit: None, seret_rect: None, kerja: None,
             path_proyek: None, dialog: None, nama_baru: String::new(), kursor: None, demo: None, fokus_butir: None, cache3: None, layar_penuh: false, belum_simpan: false,
-            gerbang: gerbang::Gerbang::Buka, lis: None, tema_kotor: false, demo_terakhir: None, naskah: None, pamer: None, lama: None, berkas_demo: Default::default(), jam: (0.0, 0.0), prat: (0, None), demo_ringkas: vec![], vp_rect: egui::Rect::NOTHING,
+            gerbang: gerbang::Gerbang::Buka, lis: None, tema_kotor: false, demo_terakhir: None, naskah: None, pamer: None, lama: None, disk_demo: Default::default(), folder_demo: String::new(), dialog_demo: None, jam: (0.0, 0.0), prat: (0, None), demo_ringkas: vec![], vp_rect: egui::Rect::NOTHING,
         };
         // jendela tampilan kosong saat mulai: block model baru dibangun dari data pengguna saat optimasi dijalankan
         a
@@ -237,6 +240,7 @@ impl App {
         }
         egui::CentralPanel::no_frame().show(ui, |ui| self.viewport(ui));
         self.dialog_aktif(&ctx);
+        self.tampil_dialog_demo(&ctx);
         self.kartu_demo(&ctx);
         if let Some(v) = self.pamer.take() { self.mulai_pamer(&ctx, v); }
         self.tick_naskah(&ctx);

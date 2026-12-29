@@ -124,7 +124,7 @@ impl App {
             ui.menu_button(self.t("Bantuan"), |ui| {
                 ui.menu_button(self.dwi("Demo langsung (kursor bekerja sendiri)", "Live demo (the cursor works by itself)"), |ui| {
                     for (v, nm) in naskah_pushback::PAMER {
-                        let tip = self.dwi("±3 menit dengan data latihan fiktif. Proyek Anda kembali seperti semula sesudahnya; Esc = berhenti.", "About 3 minutes with fictitious training data. Your project is restored afterwards; Esc = stop.");
+                        let tip = self.dwi("±4,5 menit dengan data latihan fiktif. Proyek Anda kembali seperti semula sesudahnya; Esc = berhenti.", "About 4.5 minutes with fictitious training data. Your project is restored afterwards; Esc = stop.");
                         if ui.button(format!("▶ {}", nm[usize::from(self.bhs == Bahasa::En)])).on_hover_text(tip).clicked() { self.pamer = Some(v); ui.close(); }
                     }
                 });
