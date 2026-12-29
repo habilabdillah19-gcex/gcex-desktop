@@ -1007,7 +1007,10 @@ async def edit_pit(ctx, nama, baris, klik):
     await pg.set_input_files('#epf', str(p)); await pg.wait_for_function('()=>__PS3.dbg.ed()?.base', timeout=30000)
     r = await pg.evaluate("""async klik=>{const v0=__PS3.dbg.ed().base.vol.tot,n0=__PS3.dbg.ed().base.S.length;for(const [id,v] of klik){const e=document.getElementById(id);if(v===null)e.click();else e.value=v;}
       for(let i=0;i<300&&!__PS3.dbg.ed().out;i++)await new Promise(r=>setTimeout(r,100));const o=__PS3.dbg.ed().out;
-      return {v0,n0,vol:o?o.vol.tot:null,zmin:o?o.zmin:null,jalan:o?o.S.filter(s=>s.t==='road').length:0,
+      const zf=Math.min(...__PS3.dbg.ed().base.S.map(s=>s.z)),A=[],B=[];/* celah = ujung tepi jalan bawah ke ujung tepi jalan atas di RL lantai lama */
+      for(const s of o?o.S:[]){const p=s.pts[0],q=s.pts[s.pts.length-1];if(s.closed||(s.t!=='road'&&s.t!=='old')||Math.abs(p[2]-q[2])<.5)continue;for(const [u,w] of [[p,q],[q,p]])if(Math.abs(u[2]-zf)<.05)(w[2]>zf?A:B).push(u);}
+      const celah=A.length&&B.length?Math.max(...B.map(p=>Math.min(...A.map(q=>Math.hypot(p[0]-q[0],p[1]-q[1]))))):null;
+      return {celah,v0,n0,vol:o?o.vol.tot:null,zmin:o?o.zmin:null,jalan:o?o.S.filter(s=>s.t==='road').length:0,
         berm:o?(()=>{const L=s=>Math.abs(s.pts.reduce((a,p,i)=>{const q=s.pts[(i+1)%s.pts.length],c=s.pts[0];return a+(p[0]-c[0])*(q[1]-c[1])-(q[0]-c[0])*(p[1]-c[1]);},0)/2),m={};for(const s of o.S)if(s.t!=='floor'&&s.pts.length>3&&s.pts.every(p=>Math.abs(p[2]-s.pts[0][2])<.02))(m[Math.round(s.pts[0][2])]??=[]).push(L(s));return Object.keys(m).filter(z=>Math.max(...m[z])-Math.min(...m[z])>200).map(Number);})():[]};}""", klik)
     await pg.close()
     r['galat'] = er[:2]; return r
@@ -1118,6 +1121,17 @@ async def k41_ramp_luar_tepi_pendek(ctx):
     return r['n'] > 0 and r.get('ring') and not err, {**r, 'halaman': err[:2]}
 
 
+async def k42_jalan_perdalam_menyambung(ctx):
+    """0.1.52: ujung bawah jalan lama dan ujung atas jalan baru bertemu di RL lantai lama saat pit diperdalam. Dulu bergeser satu lebar jalan (+ berm)."""
+    L = pathlib.Path(tulis_pit_kotak('pit_sambung')).read_text(encoding='ascii').splitlines()[:-1]
+    a = [(EC - 30 + 5 * i, NC + 40, 260 + .5 * i) for i in range(13)]; b = [(e, n - 12, z) for e, n, z in a]
+    for q in (a, b):
+        L += [f'2, {n:.3f}, {e:.3f}, {z:.3f},' for e, n, z in q] + ['0, 0.000, 0.000, 0.000,']
+    L += ['0, 0.000, 0.000, 0.000, END']
+    r = await edit_pit(ctx, 'pit_sambung', L, [['edz', '250'], ['edgo', None]])
+    return r['zmin'] == 250 and r['celah'] is not None and r['celah'] < 1 and not r['galat'], r
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
     TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
@@ -1163,7 +1177,8 @@ async def main():
                   ('38 ramp di luar tidak direkomendasikan bila jalannya tidak sampai lantai', lambda: k38_ramp_luar_buntu(ctx)),
                   ('39 berm pit impor tetap ada saat diperdalam', lambda: k39_berm_pit_impor(ctx)),
                   ('40 Batas topo di topografi miring: berm per RL dan sudut muka sesuai rencana', lambda: k40_batas_topo_lereng(ctx)),
-                  ('41 ramp di luar poligon: tepi luar jalan lebih pendek dari tepi dalam', lambda: k41_ramp_luar_tepi_pendek(ctx))]
+                  ('41 ramp di luar poligon: tepi luar jalan lebih pendek dari tepi dalam', lambda: k41_ramp_luar_tepi_pendek(ctx)),
+                  ('42 jalan baru menyambung ujung jalan lama saat pit diperdalam', lambda: k42_jalan_perdalam_menyambung(ctx))]
         if HANYA:
             jalur = [j for j in jalur if j[0].split()[0] in HANYA]
         for nm, fn in jalur:

@@ -415,6 +415,50 @@ pub struct HasilEdit {
     pub h2: Option<f64>,
 }
 
+/// Jarak terjauh ujung tepi jalan bawah ke ujung tepi jalan atas di RL `z` (m), dari string (jenis, titik); None = salah satunya tidak ada.
+/// 0 = jalan menyambung penuh.
+pub fn celah_jalan<'b>(s: impl Iterator<Item = (&'b str, &'b [P3])>, z: f64) -> Option<f64> {
+    let (mut a, mut b): (Vec<P3>, Vec<P3>) = Default::default();
+    for (t, p) in s {
+        let (p0, p1) = (p[0], p[p.len() - 1]);
+        if (t != "road" && t != "old") || (p0[2] - p1[2]).abs() < 0.5 {
+            continue;
+        }
+        for (u, v) in [(p0, p1), (p1, p0)] {
+            if (u[2] - z).abs() < 0.05 {
+                if v[2] > z { a.push(u) } else { b.push(u) }
+            }
+        }
+    }
+    let d = |p: &P3, l: &[P3]| l.iter().map(|q| hypot(p[0] - q[0], p[1] - q[1])).fold(f64::MAX, f64::min);
+    (!a.is_empty() && !b.is_empty()).then(|| b.iter().map(|p| d(p, &a)).fold(0.0, f64::max))
+}
+/// ujung tepi satunya dari jalan lama yang ujung bawahnya `b` (jarak ± lebar jalan, RL sama)
+fn ujung2(s: &[OldS], b: P3, w: f64) -> Option<[f64; 2]> {
+    let mut best: Option<(f64, [f64; 2])> = None;
+    for q in s.iter().filter(|q| !q.pure && !q.closed) {
+        for p in &q.pts {
+            let d = (hypot(p[0] - b[0], p[1] - b[1]) - w).abs();
+            if (p[2] - b[2]).abs() < 0.05 && d < 0.25 * w && best.is_none_or(|x| d < x.0) {
+                best = Some((d, [p[0], p[1]]));
+            }
+        }
+    }
+    best.map(|x| x.1)
+}
+/// ruas pertama mulai tepat dari dua ujung tepi `p` (menempel dinding) dan `q`
+fn sambung(mut r: Ramp, p: Option<[f64; 2]>, q: Option<[f64; 2]>, naik: bool) -> Ramp {
+    if let (Some(p), Some(q)) = (p, q) {
+        if r.free {
+            // jalan lurus bebas: naik = koridor dari titik tengah; turun = dibuat menempel dinding dari `p0`
+            r.p0 = Some(if naik { [(p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0] } else { p });
+        }
+        r.pt = Some(p);
+        r.pt2 = Some(q.to_vec());
+    }
+    r
+}
+
 impl<'a> Mesin<'a> {
     /// `oldSec(S,z,kind)`
     fn old_sec(&self, s: &[OldS], z: f64, toe: bool) -> Paths {
@@ -437,6 +481,84 @@ impl<'a> Mesin<'a> {
             cc = t.clone();
         }
         if toe { t } else { cc }
+    }
+
+    /// Sambungan jalan lama → jalan baru di RL lantai lama. `cn` = lantai lama (sudah dilebarkan), `cd` = garis dinding bawah,
+    /// `b`, `b2` = ujung bawah kedua tepi jalan lama, `v` = arah turun, `w` = lebar jalan, `dl` = lebar pendorongan. Jalan atas berada di luar garis `cn`,
+    /// jalan bawah di dalam garis `cd`: garis di depan ujung jalan atas digeser ke tepi luarnya, lalu kembali halus.
+    /// Hasil: (cn, cd, titik awal jalan atas, titik awal jalan bawah, dinding ikut berubah).
+    fn sambung_jalan(&self, cn: &Paths, cd: &Paths, b: [f64; 2], b2: Option<[f64; 2]>, v: [f64; 2], w: f64, dl: f64, bm: f64) -> Option<(Paths, Paths, [f64; 2], [f64; 2], bool)> {
+        let kl = &self.kl;
+        let rr = self.ring_for(cn, b)?;
+        let (r, c) = (&rr.r, &rr.c);
+        let pj = c[c.len() - 1];
+        // titik awal jalan atas: titik garis lantai terdekat; sudut undakan (lantai sudah melebar di depan ujung jalan) didahulukan
+        let mut best: Option<(f64, f64, f64, [f64; 2], [f64; 2], f64, f64)> = None;
+        if let (true, Some(x)) = (dl <= 0.05, b2) {
+            // dinding tetap: ujung jalan lama yang asli; tepi luar = yang lebih jauh dari dalam lantai
+            let ke = |p: [f64; 2]| {
+                let (s, d) = klip::ring_near(r, c, p);
+                (s, if in_poly(p, r) { -d } else { d })
+            };
+            let (p, x) = if ke(x).1 + 0.5 < ke(b).1 { (x, b) } else { (b, x) };
+            let (sx, w0) = ke(x);
+            let t = super::jalan::tan_at(r, c, sx, 3.0);
+            if w0 <= 0.5 {
+                best = Some((0.0, if t[0] * v[0] + t[1] * v[1] >= 0.0 { 1.0 } else { -1.0 }, w0, p, x, sx, 0.0));
+            }
+        }
+        let m = if best.is_some() { -1 } else { (dl * 1.5 + w).ceil() as i64 };
+        for i in -m..=m {
+            let s = rr.s + i as f64;
+            let p = klip::ring_at(r, c, s).0;
+            for dd in [1.0, -1.0] {
+                // dd = arah turun sepanjang garis; jalan atas menyusuri arah sebaliknya
+                let q = klip::ring_at(r, c, s - dd * 3.0).0;
+                let l = hypot(q[0] - p[0], q[1] - p[1]);
+                if l < 2.0 {
+                    continue;
+                }
+                let u = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
+                if -(u[0] * v[0] + u[1] * v[1]) < 0.7 {
+                    continue;
+                }
+                let n = [-dd * u[1], dd * u[0]];
+                let x = [p[0] + n[0] * w, p[1] + n[1] * w];
+                let (sx, nd) = klip::ring_near(r, c, x);
+                let w0 = if in_poly(x, r) { -nd } else { nd };
+                let k = hypot(p[0] - b[0], p[1] - b[1]) + 2.0 * w0.abs();
+                if best.as_ref().is_none_or(|q| k < q.0 - 1e-6) {
+                    best = Some((k, dd, w0, p, x, sx, s));
+                }
+            }
+        }
+        let (_, dd, w0, p0, x, s1, _) = best?;
+        let a = w0 + bm;
+        let lt = (4.0 * a.abs()).max(2.0 * w).min(pj / 3.0);
+        let n = (lt / 1.5).ceil() as usize;
+        let (mut o1, mut o2, mut i1, mut i2) = (vec![x], vec![x], Vec::new(), Vec::new());
+        for i in 0..=n {
+            let s = s1 + dd * lt * i as f64 / n as f64;
+            let p = klip::ring_at(r, c, s).0;
+            let t = super::jalan::tan_at(r, c, s, 3.0);
+            let nn = [t[1], -t[0]];
+            let k = -bm + a * (1.0 + crate::jsmath::cos(std::f64::consts::PI * i as f64 / n as f64)) / 2.0;
+            let g = |d: f64| [p[0] + nn[0] * d, p[1] + nn[1] * d];
+            if i > 0 {
+                o1.push(g(k.max(0.0)));
+                o2.push(g(k));
+            }
+            i1.push(g(-2.0));
+            i2.push(g(-bm - 2.0));
+        }
+        let pita = |mut o: Vec<[f64; 2]>, i: Vec<[f64; 2]>| {
+            o.extend(i.into_iter().rev());
+            kl.simplify(&vec![kl.to_c(&o)])
+        };
+        let ubah = w0 > 0.5;
+        let cn2 = if ubah { kl.c_union(cn, &pita(o1, i1)) } else { cn.clone() };
+        let cd2 = kl.c_union(cd, &pita(o2, i2));
+        Some((cn2, cd2, p0, x, ubah))
     }
 
     /// `runDeepen(f, zt)`; `sz` = poligon sump (`ED.dzone`), `edzr` = jalan ke sump, `edzf` = lantai minimum sump
@@ -507,6 +629,25 @@ impl<'a> Mesin<'a> {
         }
         self.rp_o.set(Some((w, g)));
         *self.mode_o.borrow_mut() = Some(mode.unwrap_or(self.k.rpat.as_str()).to_string());
+        // jalan lama dan jalan baru bertemu di RL lantai lama
+        let sb = match (sz, best, v) {
+            (None, Some(b), Some(vv)) => self.sambung_jalan(&cn, &cd_p, [b[0], b[1]], ujung2(s, b, w), vv, w, delta, if b0 { p0.b } else { 0.0 }),
+            _ => None,
+        };
+        let naik = delta > 0.05 || sb.as_ref().is_some_and(|q| q.4);
+        let (cn, cn_p, cd_p, p_atas, p_bawah) = match sb {
+            Some((a, b, p, q, _)) => (a.clone(), Rc::new(a) as Poli, Rc::new(b) as Poli, Some(p), Some(q)),
+            None => (cn, cn_p, cd_p, None, None),
+        };
+        let (p_atas, p_bawah) = match (p_atas, p_bawah, v) {
+            (Some(p), Some(q), Some(vv)) if naik && mode == Some("free") => {
+                // muka ujung jalan lurus tegak lurus arahnya
+                let c = [(p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0];
+                let sg = if (p[0] - q[0]) * vv[1] - (p[1] - q[1]) * vv[0] >= 0.0 { w / 2.0 } else { -w / 2.0 };
+                (Some([c[0] + vv[1] * sg, c[1] - vv[0] * sg]), Some([c[0] - vv[1] * sg, c[1] + vv[0] * sg]))
+            }
+            _ => (p_atas, p_bawah),
+        };
         let mk = |c: &Paths, pt: [f64; 2], vv: [f64; 2], zs: f64| -> Ramp {
             let (p, d) = self.dir_from_vec(c, pt, vv);
             let mut r = Ramp::baru("A");
@@ -526,10 +667,10 @@ impl<'a> Mesin<'a> {
             r
         };
         let hasil = (|| -> Result<HasilEdit, String> {
-            if delta > 0.05 {
+            if naik {
                 let mut st = St { up: true, p: cn_p.clone(), z, k: None, fc: None, pend: Default::default() };
                 let mut rr: Vec<Ramp> = match (best, v) {
-                    (Some(b), Some(vv)) => vec![mk(&cn, [b[0], b[1]], [-vv[0], -vv[1]], z)],
+                    (Some(b), Some(vv)) => vec![sambung(mk(&cn, p_atas.unwrap_or([b[0], b[1]]), [-vv[0], -vv[1]], z), p_atas, p_bawah, true)],
                     _ => Vec::new(),
                 };
                 let o = OpsiBs { zref, zmax: f64::NAN, zmin: f64::NAN, clamp: None, inward: false, no_k: false, fin: None, proj: None };
@@ -564,7 +705,7 @@ impl<'a> Mesin<'a> {
                 }
             }
             let mut ramps: Vec<Ramp> = match (want_r, best, v) {
-                (true, Some(b), Some(vv)) => vec![mk(&cd_p, [b[0], b[1]], vv, z)],
+                (true, Some(b), Some(vv)) => vec![sambung(mk(&cd_p, p_bawah.unwrap_or([b[0], b[1]]), vv, z), p_bawah, p_atas, false)],
                 _ => Vec::new(),
             };
             if let (Some(_), true, Some(b)) = (sz, want_r, best) {

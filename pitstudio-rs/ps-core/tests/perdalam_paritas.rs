@@ -27,6 +27,14 @@ fn perdalam_bukan_kelipatan() {
     banding("edit/perdalam_h2.json", true);
 }
 
+/// 0.9.8: sambungan jalan lama → baru pada dinding tetap (vw90), dinding didorong (z270), dan jalan lurus bebas (z300).
+/// Rekaman: `ekspor_perdalam.js` dengan project k yang `vw` = 90, `base.z` = 270, `base.z` = 300.
+#[test]
+fn perdalam_sambungan_jalan() {
+    umum::kunci_baru();
+    banding("edit/perdalam_sambung.json", false);
+}
+
 fn banding(kunci: &str, h2: bool) {
     let k = umum::json(kunci);
     let mut pj = umum::json("proyek/k.pit.json");

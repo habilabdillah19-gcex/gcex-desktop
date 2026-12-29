@@ -474,6 +474,15 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
 - **HTML 0.1.47 diperiksa (27 Des 2026):** `app-ps/index.html` hanya berubah cap versinya; isinya token backend Python di `electron/`.
   Aplikasi native tidak memakai backend itu, jadi tidak ada yang perlu diport.
 
+### 0.9.8 (29 Des 2026) — jalan menyambung saat Perdalam
+- **Penyebab**: `run_deepen` membuat jalan atas (di luar garis lantai) dan jalan bawah (di dalam garis itu) terpisah; ujungnya bergeser satu lebar jalan, ditambah berm bila
+  lantai lama tepat di RL berm.
+- **Perbaikan** (`desain/edit.rs` `sambung_jalan` = a6 `sambungJalan`, HTML 0.1.52): jalan bawah mulai dari tepi luar ujung jalan atas; garis lantai / dinding di depannya
+  digeser ke sana lalu kembali halus (kosinus). Kedua ujung tepi diberikan ke generator lewat `pt` / `pt2`. Dinding tetap: titik ujung jalan lama yang asli dipakai.
+- Uji: `perdalam_sambung` (celah < 1 m di 10 kasus), `perdalam_paritas` + kunci baru `edit/perdalam_sambung.json.gz`; `perdalam_k` dan `perdalam_h2` direkam ulang dari 0.1.52.
+  Regresi HTML kasus 42.
+- **Batas yang diketahui**: lantai lama yang meruncing buntu di depan ujung jalan (demo K, lebar 60 m) membuat jalan berhenti setelah 16 m, dengan peringatan.
+
 ### 0.9.7 (29 Des 2026) — Batas topo mengikuti RL
 
 - **Proyeksi dinding Batas topo** (`desain/topo.rs`: `batuan`, `pita`, `lebar_berm` = a9 `makeProj`, HTML 0.1.51): offset berulang per bench dari

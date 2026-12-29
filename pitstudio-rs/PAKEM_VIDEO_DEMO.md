@@ -72,6 +72,7 @@ bentuk lereng terbaca. Diatur di `siapkan_naskah_pamer`; video 2 dan 3 memakai w
 Video 4 memakai satu warna tanah terang dengan matahari 27° (permintaan pemilik 29 Des 2026): di sini topografi sering jadi latar penuh, dan pada bukit landai
 warna elevasi menutupi bayangannya.
 
-**Pembukaan video 4 tanpa string** (permintaan pemilik 29 Des 2026): garis oranye di pembukaan adalah string pit lama; lapisannya disembunyikan sejak
+**Jalan harus menyambung** (temuan pemilik 29 Des 2026): sesudah Perdalam, naskah memeriksa ujung jalan baru bertemu ujung jalan lama; tonton juga sambungannya dari dekat
+sebelum video dikirim. **Pembukaan video 4 tanpa string** (permintaan pemilik 29 Des 2026): garis oranye di pembukaan adalah string pit lama; lapisannya disembunyikan sejak
 bingkai pertama supaya yang terlihat hanya topografi. **Pit lama video 4** ada di `data/pamer/pit_lama.str.gz` (fiktif; hasil *Buat pit* demo K: lantai RL 270, bench 5 m, muka 60°, berm 5 m tiap 2 bench,
 diekspor sebagai .str biasa). Overall slope tiap edit diperiksa terhadap batas 55° di naskah. Jangan menyebut fiturnya "optimal" atau "satu-satunya".

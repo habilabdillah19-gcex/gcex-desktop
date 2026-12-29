@@ -929,6 +929,9 @@ fn dalam4(a: &mut App) -> Vec<Op> {
         klik("Perdalam"),
         tunggu_edit(),
         Op::Periksa("lantai RL 255 dan jalan lama diteruskan", |a| a.pf.galat.is_empty() && a.pf.hasil.as_ref().is_some_and(|h| (h.hasil.zmin - 255.0).abs() < 0.1 && h.hasil.s.iter().any(|s| s.t == "road" && s.pts.iter().any(|p| p[2] < 256.0)))),
+        Op::Periksa("jalan baru menyambung ujung jalan lama di RL 270", |a| {
+            a.pf.hasil.as_ref().and_then(|h| ps_core::desain::edit::celah_jalan(h.hasil.s.iter().map(|q| (q.t.as_str(), &q.pts[..])), 270.0)).is_some_and(|c| c < 0.5)
+        }),
         Op::Periksa("overall slope sesudah diperdalam dalam batas", lereng_aman),
         rakit(move |a| {
             let h = a.pf.hasil.clone().expect("pit");

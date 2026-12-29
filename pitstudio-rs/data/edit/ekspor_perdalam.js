@@ -2,7 +2,7 @@
 // (efrom → edLoad) → runDeepen ke beberapa RL target (dengan/tanpa jalan). Disimpan: masukan L, S (oldS + ktRestore), est,
 // rampMeasure, keluaran ED.out (S, foot, zmin), peringatan.  Pakai: node ekspor_perdalam.js <ps_T.html> <k.pit.json> <out.json.gz>
 const {chromium}=require('playwright'),fs=require('fs'),zlib=require('zlib');
-(async()=>{const [html,pj,out,sel]=process.argv.slice(2);/* sel='h2': kedalaman bukan kelipatan tinggi bench (a52, HTML 0.1.45) */const SK=sel==='h2'?[['h2_jalan_12',true,12],['h2_jalan_4',true,4],['h2_tanpa_jalan_18',false,18]]:[['jalan_10',true,10],['jalan_25',true,25],['tanpa_jalan_15',false,15]];const b=await chromium.launch();const p=await b.newPage({viewport:{width:1600,height:900}});const errs=[];
+(async()=>{const [html,pj,out,sel]=process.argv.slice(2);/* sel='h2': kedalaman bukan kelipatan tinggi bench (a52, HTML 0.1.45) */const SK=sel&&sel!=='h2'?[[sel,true,15]]:/* nama lain: satu skenario 15 m dari project yang diberikan */sel==='h2'?[['h2_jalan_12',true,12],['h2_jalan_4',true,4],['h2_tanpa_jalan_18',false,18]]:[['jalan_10',true,10],['jalan_25',true,25],['tanpa_jalan_15',false,15]];const b=await chromium.launch();const p=await b.newPage({viewport:{width:1600,height:900}});const errs=[];
  p.on('pageerror',e=>errs.push('PAGEERR '+e.message));p.on('dialog',d=>{errs.push('DIALOG '+d.message().slice(0,200));d.accept();});
  await p.goto('file://'+html);await p.waitForTimeout(2000);await p.setInputFiles('#pjo',pj);await p.waitForTimeout(2500);
  const T=s=>p.evaluate(s=>window.__T(s),s);const R=[];

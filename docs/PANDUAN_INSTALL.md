@@ -6761,3 +6761,11 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - Kemiringan garis tengah jalan sesuai isian. Di tikungan sempit pada pit kecil, tepi dalam jalan masih bisa lebih curam: periksa dengan **Cek jalan**
   dan beri ruang tikungan lebih besar bila perlu.
 - **Bandingkan ramp di luar poligon** tidak lagi berhenti dengan galat pada jalan tertentu (HTML).
+
+## 407. Pit Studio 0.1.52 dan NATIVE 0.9.8 — jalan menyambung saat Perdalam (29 Des 2026)
+
+- **Edit pit → Perdalam**: jalan baru kini mulai tepat dari ujung bawah jalan lama, selebar jalannya. Pada versi sebelumnya kedua jalan berdampingan
+  dengan jarak antar-sumbu 12–17 m, sehingga tidak bisa dilalui truk.
+- **Pit yang pernah diperdalam dengan versi lama perlu dibuat ulang.** Volumenya sedikit berubah karena dinding di dekat sambungan ikut menyesuaikan.
+- Bila di depan ujung jalan lama tidak ada ruang (lantai meruncing buntu), jalan berhenti dan muncul peringatan **Jalan … berakhir di RL …**.
+  Perlebar lantai atau pindahkan jalannya lebih dulu.

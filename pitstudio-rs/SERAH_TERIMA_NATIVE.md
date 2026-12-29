@@ -83,7 +83,7 @@ cargo build --release --locked --offline -p ps-app --target x86_64-pc-windows-gn
 5. **Pembaca layar** (`accesskit` eframe, khusus Windows).
 
 **C. Bug HTML yang sudah benar di native** — kedua butir diperbaiki di HTML 0.1.48 (28 Des 2026, uji regresi 31 dan 32).
-6. Bench melingkar penuh hilang (`smLine`): kunci perdalam / resize / runedit / sump / kuas sudah direkam ulang dari HTML 0.1.50 (`umum::kunci_baru()`),
+6. Bench melingkar penuh hilang (`smLine`): kunci perdalam / resize / runedit / sump / kuas sudah direkam ulang dari HTML 0.1.50 (perdalam dari 0.1.52; `umum::kunci_baru()`),
    topo / stg_topo / teras / multi-area / ramp_luar / ib / rancang / rapi / udara / muka / front dari 0.1.51;
    sisanya masih rekaman lama. Sesudah semua direkam ulang, hapus `CINCIN_RUNTUH_SEPERTI_HTML`
    (hanya dipakai uji; kunci sekarang masih rekaman HTML lama).
