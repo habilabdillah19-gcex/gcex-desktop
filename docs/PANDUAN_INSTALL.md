@@ -6736,6 +6736,7 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Overall slope aktual** tertulis di panel hasil; merah berarti melewati **Sudut lereng keseluruhan maks**. Desain tidak diubah otomatis.
 - **Bangun ulang bench**: ✎ Edit titik → *Klik memilih* **Titik** → seret titik satu string crest / toe → **Bangun ulang bench**.
 - **Push Back / Shrinkage** juga berlaku untuk pit yang string lantainya terbuka.
+- **Bandingkan ramp di luar poligon** punya baris baru **Jalan sampai lantai**. Ramp luar yang jalannya berhenti di atas lantai tidak lagi disarankan.
 - **Edit pit** langsung bisa dipakai pada pit .str yang baru diimpor, tanpa membuat bentuk awal dulu.
 - **Bantuan → Demo langsung → Edit pit lama & pilihan ramp**: contoh memperdalam pit dari berkas .str dan membandingkan ramp dalam / luar batas.
 
@@ -6743,3 +6744,4 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 
 - Pit impor: volume lengkap sejak dibuka; jalan lama dari ekspor "Tutup string" diteruskan saat **Perdalam**.
 - Alat penggeser dinding dengan tetikus kini bernama **Kuas Dinding** (EN: Wall Brush). Cara pakainya sama.
+- **Bandingkan ramp di luar poligon** punya baris baru **Jalan sampai lantai**. Ramp luar yang jalannya berhenti di atas lantai tidak lagi disarankan.

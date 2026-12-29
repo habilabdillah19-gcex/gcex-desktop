@@ -36,11 +36,12 @@ Kasus:
  31. String tertutup tanpa titik tetap tidak runtuh saat dihaluskan (bench melingkar hilang)   (perbaikan 0.1.48).
  32. Kunci bench yang bukan teratas: semua blok terjadwal tepat satu kali                     (perbaikan 0.1.48).
  33. Lini waktu jadwal: roda tetikus menggulir, klik periode tidak melompat ke awal            (perbaikan 0.1.48).
+ 38. Ramp di luar poligon tidak direkomendasikan bila jalannya berhenti di atas lantai       (perbaikan 0.1.49).
 Pakai : python tools/uji/uji_regresi_ps.py [--html path/ke/index.html] [--cepat]   (--cepat = lewati kasus 7; --hanya 31,32 = kasus itu saja)
 Keluar: 0 bila semua LULUS, 1 bila ada yang GAGAL. Tambahkan kasus setiap perbaikan bug / fitur baru Pit Studio.
 """
-import re
-import asyncio, json, math, os, pathlib, struct, sys, tempfile, time, traceback, zlib
+import gzip, re
+import asyncio, json, math, os, pathlib, struct, subprocess, sys, tempfile, time, traceback, zlib
 from playwright.async_api import async_playwright
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -1040,6 +1041,24 @@ async def k37_pushback_terbuka(ctx):
     return bool(r['vol']) and r['vol'] > r['v0'] > 0 and not r['galat'], r
 
 
+async def k38_ramp_luar_buntu(ctx):
+    """0.1.49: "ramp di luar" direkomendasikan padahal jalannya berhenti jauh di atas lantai (yang diperiksa hanya bibir pit).
+    Desain dibandingkan sungguhan; lalu hasil yang sama dengan jalan yang diputus di atas lantai."""
+    h = TMP / 'ps_kait.html'; subprocess.run([sys.executable, str(REPO / 'pitstudio-rs/alat/buat_html_uji.py'), str(HTML), str(h)], check=True, stdout=subprocess.DEVNULL)
+    d = json.loads(gzip.decompress((REPO / 'pitstudio-rs/data/proyek/k.pit.json.gz').read_bytes()))
+    src = [[500820, 9100560], [500990, 9100540], [501010, 9100650], [500900, 9100700], [500810, 9100660]]
+    d.update(rOn=True, base={'kind': 'poly', 'src': src, 'z': 330, 'zBot': 290, 'mode': 'top', 'extra': []})
+    f = TMP / 'ramp_luar.pit.json'; f.write_text(json.dumps(d), encoding='utf-8')
+    p, err = await ctx.new_page(), []
+    p.on('pageerror', lambda e: err.append(str(e))); p.on('dialog', lambda x: asyncio.ensure_future(x.accept()))
+    await p.goto(h.as_uri()); await p.wait_for_timeout(1500); await p.set_input_files('#pjo', str(f)); await p.wait_for_timeout(3500)
+    r = await p.evaluate("""()=>window.__T(`(()=>{runNew();const c=roRun(),s=/Rekomendasi:/.test(roHtml(c)),B=curR().B,zs=[...new Set(B.map(b=>b.zt))].sort((a,b)=>a-b);
+      const P=B.map(b=>b.zt<zs[3]?Object.assign({},b,{roads:[]}):b),ada=typeof roBuntu==='function',z=ada?roBuntu(P):null;
+      const c2=Object.assign({},c,{bO:z,warn:['Lantai belum punya akses jalan']});return {ada,utuh:ada&&roBuntu(B)===null,putus:z===zs[3],saran:s,saranPutus:/Rekomendasi:/.test(roHtml(c2))};})()`)""")
+    await p.close()
+    return r['saran'] and not r['saranPutus'] and r['utuh'] and r['putus'] and not err, {**r, 'galat': err[:2]}
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
     TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
@@ -1081,7 +1100,8 @@ async def main():
                   ('34 volume pit impor benar sejak dibuka (lantai lebar ikut dihitung)', lambda: k34_volume_pit_impor(ctx)),
                   ('35 jalan penghubung mengambil RL lantai area terdekat', lambda: k35_rl_penghubung(ctx)),
                   ('36 jalan pit impor berbentuk pita tertutup diteruskan saat diperdalam', lambda: k36_pita_jalan(ctx)),
-                  ('37 Push Back pit yang string-nya terbuka', lambda: k37_pushback_terbuka(ctx))]
+                  ('37 Push Back pit yang string-nya terbuka', lambda: k37_pushback_terbuka(ctx)),
+                  ('38 ramp di luar tidak direkomendasikan bila jalannya tidak sampai lantai', lambda: k38_ramp_luar_buntu(ctx))]
         if HANYA:
             jalur = [j for j in jalur if j[0].split()[0] in HANYA]
         for nm, fn in jalur:

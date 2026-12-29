@@ -106,7 +106,7 @@ impl App {
             None => {}
         }
         let bersih = p.rapi.as_ref().is_none_or(|n| n.rapi()) && !p.hasil.warn.iter().any(|w| rapi::perlu_saran(w));
-        self.ra.buka = !bersih && !self.demo.aktif && std::env::var_os("PITSTUDIO_BUAT").is_none();
+        self.ra.buka = !bersih && !self.demo.aktif && self.naskah.is_none() && std::env::var_os("PITSTUDIO_BUAT").is_none();
     }
 
     /// baris ringkas di panel hasil + tombol jendela

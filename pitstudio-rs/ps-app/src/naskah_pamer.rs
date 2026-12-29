@@ -78,6 +78,11 @@ fn persegi(x: f64, y: f64, a: f64, b: f64) -> [[f64; 2]; 4] {
     [[-a, -b], [a, -b], [a, b], [-a, b]].map(|[u, v]| [x + u * c - v * s, y + u * s + v * c])
 }
 
+/// ringkasan "Cek jalan: … tersambung" tanpa catatan ⚠ = jalan baik, bukan peringatan
+fn jalan_baik(w: &str) -> bool {
+    w.starts_with("Cek jalan:") && w.contains("tersambung") && !w.contains('⚠')
+}
+
 impl App {
     /// RL permukaan yang tampak di (E, N): pit bila di bawah topografi
     fn z_muka(&self, e: f64, n: f64) -> f64 {
@@ -123,7 +128,7 @@ impl App {
     }
     /// catatan mesin yang bukan sekadar informasi
     fn peringatan(&self) -> usize {
-        self.pf.hasil.as_ref().map_or(9, |h| h.hasil.warn.iter().filter(|w| !w.trim_start_matches(['⚠', ' ']).starts_with('ℹ')).count() + h.hasil.info.iter().filter(|w| w.starts_with('⚠')).count())
+        self.pf.hasil.as_ref().map_or(9, |h| h.hasil.warn.iter().filter(|w| !w.trim_start_matches(['⚠', ' ']).starts_with('ℹ') && !jalan_baik(w)).count() + h.hasil.info.iter().filter(|w| w.starts_with('⚠')).count())
     }
 
     /// mesin membuang sudut lantai yang lebih sempit dari lantai minimum (aturan yang diketik, bukan kesalahan desain)
@@ -855,7 +860,7 @@ fn video3() -> Vec<Op> {
 const B4: [&str; 2] = ["PIT STUDIO · AUTOMATED DESIGN", "PIT STUDIO · DESAIN OTOMATIS"];
 /// garis batas di permukaan untuk pembanding ramp
 fn batas4() -> [[f64; 2]; 4] {
-    let [a, b, c, e] = persegi(500_826.0, 9_100_575.0, 120.0, 70.0);
+    let [a, b, c, e] = persegi(500_826.0, 9_100_575.0, 100.0, 80.0);
     [[a[0] + 0.4, a[1] - 0.4], [b[0] - 0.3, b[1] + 0.3], [c[0] + 0.35, c[1] - 0.35], [e[0] - 0.25, e[1] + 0.25]]
 }
 fn tunggu_edit() -> Op {
@@ -1096,6 +1101,9 @@ fn batas_topo4(_: &mut App) -> Vec<Op> {
     v.extend(gulir(14));
     v.extend([klik("Batas topo"), Op::Diam(300.0)]);
     v.extend(isi("RL acuan bench", "330"));
+    v.extend([Op::Klik(Sasaran::IsianKe("RL bawah galian".into(), 0, 16.0)), Op::Diam(200.0)]);
+    v.extend(isi("RL bawah galian", "310"));
+    v.push(Op::Periksa("RL bawah galian 310", |a| a.prm_f("pZmin") == Some(310.0)));
     v.extend([kw(TENGAH, -std::f32::consts::FRAC_PI_2, 1.5, 720.0, 4000.0), Op::TungguKamera, klik("Gambar poligon"), Op::Diam(300.0)]);
     for p in batas4() {
         v.push(klik_di(move |a| a.layar_muka(p[0], p[1])));
@@ -1128,10 +1136,11 @@ fn ramp4(a: &mut App) -> Vec<Op> {
     // sarannya peka pada bentuk batas: naskah mengikuti kata aplikasi, bukan memaksakan satu jawaban
     let pakai = b.saran() == ps_core::desain::ramp_luar::Saran::Pakai;
     let mut v = vec![
+        Op::Periksa("kedua ramp sampai ke lantai", |a| a.ro.banding().is_some_and(|b| b.dalam.buntu.is_none() && b.luar.buntu.is_none())),
         k(
             d("6 · RAMP INSIDE OR OUTSIDE?", "6 · RAMP DI DALAM ATAU DI LUAR?"),
             d("Both designs, side by side", "Dua desain, berdampingan"),
-            &dw!("Ramp outside: floor {} → {} m² and RL {} → {}. The price: {} m³ more digging and up to {} m beyond the limit.", "Ramp di luar: lantai {} → {} m² dan RL {} → {}. Harganya: galian bertambah {} m³ dan keluar batas sampai {} m.", angka(i.luas_lantai, 0), angka(o.luas_lantai, 0), angka(i.z_lantai, 0), angka(o.z_lantai, 0), angka(o.vol - i.vol, 0), angka(out, 0)),
+            &dw!("Ramp outside: floor {} → {} m² at RL {}. The price: {} m³ more digging and up to {} m beyond the limit.", "Ramp di luar: lantai {} → {} m² di RL {}. Harganya: galian bertambah {} m³ dan keluar batas sampai {} m.", angka(i.luas_lantai, 0), angka(o.luas_lantai, 0), angka(o.z_lantai, 0), angka(o.vol - i.vol, 0), angka(out, 0)),
         ),
         Op::Ke(crate::naskah::teks("Luas lantai")),
         Op::Diam(2500.0),
@@ -1142,7 +1151,7 @@ fn ramp4(a: &mut App) -> Vec<Op> {
         v.extend([
             klik("✓ Pakai ramp di luar"),
             Op::Tunggu(Box::new(|a| a.pf.hasil.is_some() && a.pf.jalan.is_none()), 900_000.0),
-            Op::Periksa("ramp luar dipakai", |a| a.pf.galat.is_empty() && a.pf.hasil.is_some()),
+            Op::Periksa("ramp luar dipakai tanpa peringatan", |a| a.pf.galat.is_empty() && a.pf.hasil.is_some() && a.peringatan() == 0),
         ]);
     }
     v.extend([

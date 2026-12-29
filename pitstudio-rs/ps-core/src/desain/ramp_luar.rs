@@ -40,6 +40,8 @@ pub struct Sisi {
     pub panjang: f64,
     pub z_atas: f64,
     pub rapi: Option<Rapi>,
+    /// jalan tidak sampai ke lantai: RL terendah yang punya jalan (tak hingga = tanpa jalan); None = sampai
+    pub buntu: Option<f64>,
 }
 
 /// batas baru cara B: cincin poligon + pintu masuk jalan terkunci (None = otomatis)
@@ -71,6 +73,8 @@ pub enum Saran {
     Pakai,
     KurangRapi,
     JalanPutus,
+    /// jalan sampai bibir tetapi tidak sampai lantai
+    JalanBuntu,
     CukupDalam,
 }
 
@@ -83,12 +87,14 @@ impl Banding {
     pub fn saran(&self) -> Saran {
         let (i, o) = (&self.dalam, &self.luar);
         let buruk = matches!((i.rapi, o.rapi), (Some(a), Some(b)) if b.lebih_buruk(&a));
-        if (o.luas_lantai > i.luas_lantai * 1.1 || o.z_lantai < i.z_lantai - 0.1) && !buruk && self.ok_atas && !self.belum_sebanding() {
+        if (o.luas_lantai > i.luas_lantai * 1.1 || o.z_lantai < i.z_lantai - 0.1) && !buruk && self.ok_atas && o.buntu.is_none() && !self.belum_sebanding() {
             Saran::Pakai
         } else if buruk {
             Saran::KurangRapi
         } else if !self.ok_atas {
             Saran::JalanPutus
+        } else if o.buntu.is_some() {
+            Saran::JalanBuntu
         } else {
             Saran::CukupDalam
         }
@@ -176,6 +182,13 @@ fn sampai_atas(m: &Mesin, b: &[BenchK]) -> bool {
     let zt = z_atas(b);
     let t = m.topo_z(q[0], q[1]);
     q[2] >= zt - tinggi(m, zt) - 0.1 || (t.is_finite() && q[2] >= t - 1.5)
+}
+
+/// `roBuntu(B)`: RL bench terendah yang punya jalan bila lebih dari satu bench di atas lantai (aturan peringatan "belum punya akses jalan")
+fn buntu(m: &Mesin, b: &[BenchK]) -> Option<f64> {
+    let zf = b.iter().map(|q| q.zt).fold(f64::INFINITY, f64::min);
+    let zr = b.iter().filter(|q| !q.roads.is_empty()).map(|q| q.zt).fold(f64::INFINITY, f64::min);
+    (zr > zf + m.pn().h + 0.1).then_some(zr)
 }
 
 /// `prmAt(z).H || 5`
@@ -376,7 +389,7 @@ fn cara_a(k: &Konteks, op: &Opsi, m: &Mesin) -> Result<(DesainA, LantaiBesar, us
             coba += 1;
             let t = rapi(m, &r);
             let ok = sampai_atas(m, &r.b);
-            let v = Rapi::skor(t) + if ok { 0.0 } else { 50.0 };
+            let v = Rapi::skor(t) + if ok { 0.0 } else { 50.0 } + if buntu(m, &r.b).is_none() { 0.0 } else { 50.0 };
             if v < sb {
                 sb = v;
                 let label = format!(
@@ -403,8 +416,8 @@ struct DesainB {
     ke: usize,
 }
 
-fn sisi(r: &Akhir, luas: f64, t: Option<Rapi>) -> Sisi {
-    Sisi { vol: r.vol, luas_lantai: luas, z_lantai: r.zmin, panjang: panjang_jalan(&r.b), z_atas: z_atas(&r.b), rapi: t }
+fn sisi(m: &Mesin, r: &Akhir, luas: f64, t: Option<Rapi>) -> Sisi {
+    Sisi { vol: r.vol, luas_lantai: luas, z_lantai: r.zmin, panjang: panjang_jalan(&r.b), z_atas: z_atas(&r.b), rapi: t, buntu: buntu(m, &r.b) }
 }
 
 /// batas dirapatkan 2 m (`BASE.src3` tanpa RL)
@@ -516,7 +529,7 @@ fn cara_b(k: &Konteks, op: &Opsi, r0: &Akhir, pintu: Option<[f64; 2]>) -> Option
         let m = Mesin::new(&ki, op);
         let (t, f) = (rapi(&m, &r), lantai_besar(&m, &r.floors));
         let keluar = keluar(&m0, std::slice::from_ref(&ring), std::slice::from_ref(src0));
-        hasil.push(DesainB { ring, sisi: sisi(&r, f.map_or(0.0, |f| f.luas), t), pintu, keluar, ke });
+        hasil.push(DesainB { ring, sisi: sisi(&m, &r, f.map_or(0.0, |f| f.luas), t), pintu, keluar, ke });
         akhir = Some(r);
     }
     let mut best: Option<(f64, usize)> = None;
@@ -559,7 +572,9 @@ pub fn banding(k: &Konteks) -> Result<Banding, String> {
     }
     let ent = ent.map(|e| [e[0], e[1]]);
     let lulus = |t: Option<Rapi>| matches!((t, t0), (Some(t), Some(a)) if !t.lebih_buruk(&a));
-    let ok_b = |b: &Option<DesainB>| b.as_ref().is_some_and(|b| lulus(b.sisi.rapi) && ada_lantai && b.sisi.luas_lantai > luas0 * 1.03);
+    // ramp luar tidak boleh kehilangan akses ke lantai yang sekarang dimiliki
+    let akses0 = buntu(&m, &r0.b).is_none();
+    let ok_b = |b: &Option<DesainB>| b.as_ref().is_some_and(|b| lulus(b.sisi.rapi) && (b.sisi.buntu.is_none() || !akses0) && ada_lantai && b.sisi.luas_lantai > luas0 * 1.03);
     let (a, b) = std::thread::scope(|s| {
         // geometri kerja memakai Rc (tidak bisa pindah utas): cara B menghitung ulang desain sekarang di utasnya sendiri
         let hb = s.spawn(|| {
@@ -573,10 +588,10 @@ pub fn banding(k: &Konteks) -> Result<Banding, String> {
         });
         (cara_a(k, &op, &m), hb.join().unwrap_or(None))
     });
-    let dalam = sisi(&r0, luas0, t0);
+    let dalam = sisi(&m, &r0, luas0, t0);
     let luas_b = b.as_ref().map_or(0.0, |b| b.sisi.luas_lantai);
     let pass_b = ok_b(&b);
-    let pass_a = a.as_ref().is_ok_and(|(d, f, _)| lulus(d.rapi) && d.ok && z_atas(&d.r.b) >= dalam.z_atas - 0.1 && f.luas > luas0 * 1.03);
+    let pass_a = a.as_ref().is_ok_and(|(d, f, _)| lulus(d.rapi) && d.ok && (buntu(&m, &d.r.b).is_none() || !akses0) && z_atas(&d.r.b) >= dalam.z_atas - 0.1 && f.luas > luas0 * 1.03);
     let pakai_b = (pass_b && (!pass_a || luas_b * 1.05 >= a.as_ref().map_or(0.0, |x| x.1.luas))) || (a.is_err() && b.is_some());
     if pakai_b {
         let b = b.unwrap();
@@ -597,7 +612,7 @@ pub fn banding(k: &Konteks) -> Result<Banding, String> {
     let (d, f, coba) = a?;
     let jauh = keluar(&m, &d.r.foot, &r0.foot);
     let z_jalan = d.r.b.iter().filter(|q| !q.roads.is_empty()).map(|q| q.zc).fold(f64::NEG_INFINITY, f64::max);
-    let luar = sisi(&d.r, f.luas, d.rapi);
+    let luar = sisi(&m, &d.r, f.luas, d.rapi);
     // roApply: showResult pada dasar desain naik
     let ma = Mesin::new(&d.k, &op);
     let mut w = d.warn.clone();

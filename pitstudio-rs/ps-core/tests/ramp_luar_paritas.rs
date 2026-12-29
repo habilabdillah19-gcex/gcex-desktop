@@ -1,12 +1,14 @@
 //! a18 "Bandingkan ramp di luar poligon": angka pembanding, cara yang dipilih, batas baru & kerapian sama dengan HTML.
 //! Kunci `data/jalan/ramp_luar.json.gz` (`ekspor_ramp_luar.js`).
 mod umum;
-use ps_core::desain::{Konteks, ramp_luar::{Rapi, banding}};
+use ps_core::desain::{Konteks, ramp_luar::{Rapi, Saran, banding}};
 use serde_json::Value;
 
 fn uji(nm: &str, sk: &Value) -> Vec<String> {
     let stg = sk["stg"].is_number();
     let mut pj = umum::json(if stg { "stage/stg.pit.json" } else { "proyek/k.pit.json" });
+    // kunci dibuat dari HTML 0.1.49: bench melingkar tidak lagi dibuang (0.1.48)
+    ps_core::desain::CINCIN_RUNTUH_SEPERTI_HTML.store(false, std::sync::atomic::Ordering::Relaxed);
     pj["rOn"] = true.into();
     pj["base"] = sk["base"].clone();
     if stg {
@@ -24,7 +26,7 @@ fn uji(nm: &str, sk: &Value) -> Vec<String> {
     let mut e = Vec::new();
     let mut f = |n: &str, a: f64, b: &Value| {
         let b = b.as_f64().unwrap_or(f64::NAN);
-        if !((a - b).abs() <= 1e-6 * b.abs().max(1.0)) {
+        if !(a.is_nan() && b.is_nan()) && !((a - b).abs() <= 1e-6 * b.abs().max(1.0)) {
             e.push(format!("{nm}.{n}: {a} ≠ {b}"));
         }
     };
@@ -34,6 +36,8 @@ fn uji(nm: &str, sk: &Value) -> Vec<String> {
             f(k, v, &c[k]);
         }
     }
+    f("bI", r.dalam.buntu.unwrap_or(f64::NAN), &c["bI"]);
+    f("bO", r.luar.buntu.unwrap_or(f64::NAN), &c["bO"]);
     f("oD", r.keluar, &c["oD"]);
     f("tried", r.coba as f64, &c["tried"]);
     if let Some((ring, ent)) = &r.batas {
@@ -68,4 +72,23 @@ fn ramp_luar_sama_dengan_html() {
         h.into_iter().flat_map(|h| h.join().unwrap()).collect()
     });
     assert!(l.is_empty(), "\n{}", l.join("\n"));
+}
+
+/// Ramp luar tidak boleh direkomendasikan bila jalannya berhenti di atas lantai. Dulu poligon ini dijawab "Pakai" padahal
+/// jalan berhenti di RL 315 dan lantai di RL 270 (hanya bibir pit yang diperiksa).
+#[test]
+fn ramp_luar_buntu_tidak_disarankan() {
+    ps_core::desain::CINCIN_RUNTUH_SEPERTI_HTML.store(false, std::sync::atomic::Ordering::Relaxed);
+    let mut pj = umum::json("proyek/k.pit.json");
+    pj["rOn"] = true.into();
+    pj["ovr"] = serde_json::json!([]);
+    for (k, v) in [("pH", "5"), ("pA", "60"), ("pB", "5"), ("pN", "2"), ("rW", "12"), ("rG", "10"), ("vw", "20"), ("srl", "330"), ("pZmin", "")] {
+        pj["prm"][k] = v.into();
+    }
+    let q = [[500_711.0, 9_100_510.0], [500_941.0, 9_100_510.0], [500_941.0, 9_100_640.0], [500_711.0, 9_100_640.0]];
+    pj["base"] = serde_json::json!({"kind": "poly", "src": ps_core::desain::ramp_luar::rapat(&q), "z": 330.0, "mode": "topo", "extra": []});
+    let r = banding(&Konteks::dari_pit(&pj).unwrap()).unwrap();
+    println!("lantai RL {} buntu {:?} {:?}", r.luar.z_lantai, r.luar.buntu, r.saran());
+    assert!(r.dalam.buntu.is_none());
+    assert!(r.saran() != Saran::Pakai || r.luar.buntu.is_none());
 }

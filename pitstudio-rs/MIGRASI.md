@@ -488,6 +488,9 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
 - **Nama Kuas Dinding** (EN *Wall Brush*) menggantikan nama lama yang memakai merek dagang mainan.
 - **Uji klik** fitur di atas di jendela sungguhan: `PITSTUDIO_NASKAH=uji_celah` (harus "0 gagal").
 - **Demo langsung ke-4 / video 4** (`pamer4`): pit lama dari string saja → perdalam, push back, sump; garis urat → pit; ramp di dalam vs di luar batas.
+- **Ramp luar buntu** (`Sisi::buntu` = a18 `roBuntu`): saran "ramp di luar" dulu hanya memeriksa bibir pit, jadi desain yang jalannya berhenti di RL 315
+  dengan lantai RL 270 tetap disarankan. Kini akses sampai lantai ikut menentukan cara A / B, saran, dan tabel. Uji: `ramp_luar_buntu_tidak_disarankan`,
+  regresi HTML 38. Kunci `ramp_luar.json.gz` direkam ulang dari HTML 0.1.49 (volume ikut perbaikan bench melingkar 0.1.48).
 - HTML 0.1.49 lainnya (native sudah benar): RL jalan penghubung dua lantai dari area terdekat (`lnkSet`, regresi 35).
 
 ### 0.9.4 (28 Des 2026) — block model besar

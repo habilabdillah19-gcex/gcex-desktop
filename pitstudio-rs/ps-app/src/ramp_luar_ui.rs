@@ -165,11 +165,16 @@ impl App {
                     ui.label(tebal(t("Ramp di dalam")));
                     ui.label(tebal(t("Ramp di luar")));
                     ui.end_row();
-                    let baris: [(&str, fn(&Sisi) -> String); 6] = [
+                    let baris: [(&str, fn(&Sisi) -> String); 7] = [
                         ("Volume galian", |s| format!("{} m³", angka(s.vol, 0))),
                         ("Luas lantai", |s| format!("{} m²", angka(s.luas_lantai, 0))),
                         ("RL lantai", |s| angka(s.z_lantai, 1)),
                         ("RL crest teratas", |s| angka(s.z_atas, 1)),
+                        ("Jalan sampai lantai", |s| match s.buntu {
+                            None => t("ya").into(),
+                            Some(z) if z.is_finite() => tr!("tidak, berhenti RL {}", angka(z, 1)),
+                            Some(_) => t("tidak ada jalan").into(),
+                        }),
                         ("Panjang jalan", |s| format!("{} m", angka(s.panjang, 0))),
                         ("Kerapian (gantung / silang / tak dipatuhi)", |s| teks_rapi(s.rapi)),
                     ];
@@ -200,6 +205,7 @@ impl App {
                     Saran::Pakai => (t("Rekomendasi: ramp di luar poligon. Pastikan lahan di luar poligon boleh digali (batas IUP, infrastruktur).").to_string(), Color32::from_rgb(0x2b, 0x8a, 0x3e)),
                     Saran::KurangRapi => (t("Belum disarankan: desain ramp di luar kurang rapi. Saran: ubah arah, titik awal, atau pola jalan, lalu bandingkan lagi.").to_string(), merah),
                     Saran::JalanPutus => (tr!("Belum disarankan: jalan tidak sampai ke bibir pit (berhenti RL {}, bibir RL {}). Saran: ubah arah / titik awal jalan.", angka(b.z_jalan, 1), angka(o.z_atas, 1)), merah),
+                    Saran::JalanBuntu => (tr!("Belum disarankan: jalan tidak sampai ke lantai (berhenti RL {}, lantai RL {}). Saran: naikkan RL lantai, atau ubah arah / pola jalan.", angka(o.buntu.unwrap_or(f64::NAN), 1), angka(o.z_lantai, 1)), merah),
                     Saran::CukupDalam => (t("Perbedaan lantai kecil — ramp di dalam poligon sudah memadai.").to_string(), tx()),
                 };
                 ui.label(RichText::new(s).color(c));
