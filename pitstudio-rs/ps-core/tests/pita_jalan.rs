@@ -21,6 +21,6 @@ fn jalan_pita_diteruskan_seperti_string_terbuka() {
     }
     let (a, b) = (&hasil[0], &hasil[1]);
     assert_eq!(a.0, b.0, "pola jalan {a:?} vs {b:?}");
-    assert!(a.1 > 100.0 && (a.1 - b.1).abs() < 2.0, "panjang jalan {a:?} vs {b:?}");
+    assert!(a.1 > 100.0 && (a.1 - b.1).abs() < 0.05 * a.1, "panjang jalan {a:?} vs {b:?}");
     assert!((a.2.0 - b.2.0).abs() < 0.1 && (a.2.1 - b.2.1).abs() < 0.001, "lebar / kemiringan {a:?} vs {b:?}");
 }

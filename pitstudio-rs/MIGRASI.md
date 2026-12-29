@@ -483,6 +483,8 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
 - **Bangun ulang bench dari titik yang diseret** (Edit titik → *Bangun ulang bench*): `pit_final::bentuk_ulang_titik` + `edtitik_ui::satu_bench_berubah`.
 - **Jalan berbentuk pita tertutup di pit impor** (`belah_pita` / a6 `belahPita`, HTML 0.1.49): ekspor bawaan "Tutup string" menyimpan jalan sebagai
   pita; dulu tidak terbaca sebagai jalan lama, jadi Perdalam membuat bench tanpa jalan. Uji: `pita_jalan.rs`, regresi HTML 36.
+- **Edit pit impor tanpa bentuk awal**: panel hasil dan bagian Edit pit dulu tidak muncul bila project belum punya bentuk awal, jadi pit .str yang baru
+  diimpor tidak bisa diedit. Dijaga oleh naskah `pamer4` (mulai dari project tanpa bentuk awal).
 - **Nama Kuas Dinding** (EN *Wall Brush*) menggantikan nama lama yang memakai merek dagang mainan.
 - **Demo langsung ke-4 / video 4** (`pamer4`): pit lama dari string saja → perdalam, push back, sump; garis urat → pit; ramp di dalam vs di luar batas.
 - HTML 0.1.49 lainnya (native sudah benar): RL jalan penghubung dua lantai dari area terdekat (`lnkSet`, regresi 35).

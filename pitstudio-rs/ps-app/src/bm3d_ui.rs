@@ -195,6 +195,11 @@ impl App {
         self.b3.p.atur.tutup.entry(unsur.into()).or_default().insert(-1);
     }
 
+    /// ore di bawah topografi juga tampil sebelum ada desain
+    pub(super) fn b3_semua(&mut self) {
+        (self.b3.on, self.b3.p.atur.dalam) = (true, false);
+    }
+
     /// `b3Run`: siapkan ulang bila model / permukaan berganti, pilih ulang bila pengaturan berubah
     pub(super) fn b3_perbarui(&mut self) {
         if !self.b3.on {

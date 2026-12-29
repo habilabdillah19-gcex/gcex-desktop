@@ -519,7 +519,9 @@ impl App {
         self.properti_bentuk_awal(ui);
         ui.add_space(4.0);
         let ada_base = self.pit.as_ref().is_some_and(|p| p.get("base").is_some_and(|b| !b.is_null()));
-        if !ada_base {
+        // pit impor (Edit pit) tetap punya hasil dan bagian edit walau project belum punya bentuk awal
+        let ada_pit = self.pf.hasil.is_some() || self.pf.jalan.is_some() || !self.pf.galat.is_empty();
+        if !ada_base && !ada_pit {
             ui.label(
                 RichText::new(t("Project ini belum punya bentuk awal pit: gambar garis urat / poligon di atas."))
                     .color(redup())
@@ -530,13 +532,13 @@ impl App {
         ui.horizontal(|ui| {
             let sibuk = self.pf.jalan.is_some();
             if ui
-                .add_enabled(!sibuk, egui::Button::new(if self.staging() { t("Buat staging") } else { t("Buat pit") }))
+                .add_enabled(!sibuk && ada_base, egui::Button::new(if self.staging() { t("Buat staging") } else { t("Buat pit") }))
                 .on_hover_text(t("Bentuk awal → bench-bench → permukaan pit & volume (mode dari dasar, tanpa jalan)"))
                 .clicked()
             {
                 self.buat_pit();
             }
-            if ui.add_enabled(!sibuk, egui::Button::new(t("▤ Bench demi bench"))).on_hover_text(t("Pratinjau satu bench dan jalannya, atur arah / switchback / zona turun, terima, lalu lanjut ke bench berikutnya")).clicked() {
+            if ui.add_enabled(!sibuk && ada_base, egui::Button::new(t("▤ Bench demi bench"))).on_hover_text(t("Pratinjau satu bench dan jalannya, atur arah / switchback / zona turun, terima, lalu lanjut ke bench berikutnya")).clicked() {
                 if self.pd.jalan() { self.pd.buka = true } else { self.pd_mulai(false, ui.ctx()) }
             }
             if sibuk {

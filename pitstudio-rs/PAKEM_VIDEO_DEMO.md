@@ -55,6 +55,8 @@ alat/rekam_pamer.sh /tmp/final semua en 30
 
 **Topografi video 1 dan 4 (permintaan pemilik 28 Des 2026):** hillshade TIN ditonjolkan (kekuatan 100 %, tinggi matahari 40°) dengan kontur 5 m tipis, supaya
 bentuk lereng terbaca. Diatur di `siapkan_naskah_pamer`; video 2 dan 3 memakai warna bawaan.
+Video 4 memakai satu warna tanah terang dengan matahari 27° (permintaan pemilik 29 Des 2026): di sini topografi sering jadi latar penuh, dan pada bukit landai
+warna elevasi menutupi bayangannya.
 
 **Pit lama video 4** ada di `data/pamer/pit_lama.str.gz` (fiktif; hasil *Buat pit* demo K: lantai RL 270, bench 5 m, muka 60°, berm 5 m tiap 2 bench,
 diekspor sebagai .str biasa). Overall slope tiap edit diperiksa terhadap batas 55° di naskah. Jangan menyebut fiturnya "optimal" atau "satu-satunya".

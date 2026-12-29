@@ -202,7 +202,10 @@ impl Naskah {
             Sasaran::Teks(x, n) => self.cari(x).get(*n).map(|w| (w.r, w.centang))?,
             Sasaran::Di(x, a, b) => {
                 let l = self.lebar;
-                self.cari(x).iter().find(|w| w.r.center().x >= a * l && w.r.center().x <= b * l).map(|w| (w.r, w.centang))?
+                let di = |w: &&Widget| w.r.center().x >= a * l && w.r.center().x <= b * l;
+                // teks persis di luar wilayah tidak boleh menutupi yang berawalan sama di dalamnya
+                let (v, s) = (self.cari(x), t_dyn(x).trim());
+                v.iter().copied().find(di).or_else(|| self.w.iter().filter(di).find(|w| w.teks.starts_with(s))).map(|w| (w.r, w.centang))?
             }
             Sasaran::Lapis(x) => {
                 let r = self.cari(x).iter().filter(|w| w.r.center().x < 0.2 * self.lebar).last()?.r;
