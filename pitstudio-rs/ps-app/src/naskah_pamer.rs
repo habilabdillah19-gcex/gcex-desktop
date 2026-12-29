@@ -160,6 +160,8 @@ impl App {
             "pamer2" => (video2(), true),
             "pamer3" => (video3(), true),
             "pamer4" => (video4(), false),
+            // adegan pembuka di desktop Windows (alat/rekam_desktop.ps1): keadaan yang sama dengan bingkai pertama video 4
+            "pamer4_awal" => (vec![kw(TENGAH, -2.2, 0.6, 1200.0, 50.0), Op::TungguKamera], false),
             "uji_celah" => (uji_celah(), true),
             _ => return,
         };
@@ -182,7 +184,7 @@ impl App {
         (self.legenda, self.vtab, self.lapis_label) = (false, 0, false);
         self.kam = Kamera { yaw: -2.2, pitch: 0.5, jarak: 1500.0, target: Vec3::ZERO };
         self.bt.a.kal.start = "2027-01-04".into();
-        if v == "pamer4" {
+        if v.starts_with("pamer4") {
             // pit lama = berkas .str biasa: hanya garis, tanpa jenis string dan tanpa parameter
             let l = ps_core::berkas::baca_garis(&demo_bab::buka_gz(PIT_LAMA), BERKAS_LAMA).expect("pit lama").0;
             self.lapisan.push(impor::Lapisan::dari_string(impor::Jenis::Desain, &ps_core::proyek_pit::SetString { nama: BERKAS_LAMA.into(), tampil: true, l }, None));
@@ -196,7 +198,7 @@ impl App {
             // hillshade TIN topografi ditonjolkan, kontur 5 m tipis; warna pengguna kembali saat demo ditutup (`Simpanan.wr`)
             self.wr.topo = ps_core::topowarna::TopoWarna { k: 1.0, alt: 40.0, kc: 0x7f8763, ..Default::default() };
         }
-        if v == "pamer4" {
+        if v.starts_with("pamer4") {
             // permintaan pemilik 29 Des 2026: hillshade harus jelas; bukitnya landai, jadi matahari rendah dan satu warna tanah terang
             self.wr.topo = ps_core::topowarna::TopoWarna { sk: ps_core::topowarna::Skema::Satu, satu: 0xfff4dc, k: 1.0, alt: 27.0, kc: 0x6e6450, ..Default::default() };
         }
@@ -216,6 +218,7 @@ impl App {
         awal.extend(ops);
         let mut n = naskah::Naskah::baru(awal);
         n.kartu_min = 6_500.0;
+        n.lepas = v == "pamer4_awal";
         self.naskah = Some(n);
     }
 }

@@ -2056,3 +2056,4 @@ tidak, berhenti RL {}	no, stops at RL {}	no, termina en RL {}	henteu, eureun di 
 tidak ada jalan	no road	sin rampa	euweuh jalan
 Belum disarankan: jalan tidak sampai ke lantai (berhenti RL {}, lantai RL {}). Saran: naikkan RL lantai, atau ubah arah / pola jalan.	Not recommended yet: the road does not reach the floor (stops at RL {}, floor RL {}). Suggestion: raise the floor RL, or change the road direction / pattern.	Aún no recomendado: la rampa no llega al fondo (termina en RL {}, fondo RL {}). Sugerencia: suba la RL del fondo o cambie la dirección / el patrón de la rampa.	Can disarankeun: jalan teu nepi ka lantai (eureun RL {}, lantai RL {}). Saran: naékkeun RL lantai, atawa robah arah / pola jalan.
 ya	yes	sí	enya
+Layar penuh (F11)	Full screen (F11)	Pantalla completa (F11)	Layar pinuh (F11)

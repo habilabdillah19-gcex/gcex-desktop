@@ -100,12 +100,18 @@ fn main() {
     }
 }
 
+/// F11 / menu Tampilan: masuk atau keluar layar penuh (tanpa bilah judul & taskbar)
+fn layar_penuh(ctx: &egui::Context) {
+    let f = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
+    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!f));
+}
+
 fn jalankan() -> eframe::Result<()> {
     let opsi = eframe::NativeOptions {
         // PITSTUDIO_UKURAN="1920x1080" (kait video / tangkapan layar)
         viewport: egui::ViewportBuilder::default().with_title("Pit Studio").with_inner_size(
             std::env::var("PITSTUDIO_UKURAN").ok().and_then(|v| v.split_once('x').and_then(|(a, b)| Some([a.parse().ok()?, b.parse().ok()?]))).unwrap_or([1600.0f32, 900.0]),
-        ),
+        ).with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../../../build/ps-icon.png")).expect("ikon")),
         depth_buffer: 32,
         // tepi blok, garis & alat halus (MSAA); harus sama dengan pipeline di render3d.rs
         multisampling: render3d::MSAA as u16,
@@ -1399,6 +1405,11 @@ impl App {
                 }
             });
             ui.menu_button(m(t("Tampilan")), |ui| {
+                if ui.button(t("Layar penuh (F11)")).clicked() {
+                    layar_penuh(ui.ctx());
+                    ui.close();
+                }
+                ui.separator();
                 ui.label(tebal(t("Tema")));
                 let g0 = tema::gelap();
                 for (g, nm) in [(true, t("Gelap (gaya Pit Shell Optimization)")), (false, t("Terang (gaya HTML)"))] {
@@ -3490,6 +3501,9 @@ impl eframe::App for App {
         self.jendela_pintasan(&ctx);
         self.et_kunci(&ctx);
         self.jendela_cadangan(&ctx);
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F11)) {
+            layar_penuh(&ctx);
+        }
         self.tick_naskah(&ctx);
     }
 }

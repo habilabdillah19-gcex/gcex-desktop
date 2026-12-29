@@ -119,6 +119,8 @@ pub struct Naskah {
     pub laju: f64,
     /// diputar di jendela pengguna (Bantuan → Demo langsung), bukan direkam; Esc = berhenti
     pub langsung: bool,
+    /// hanya menyiapkan keadaan awal video (tanpa kursor & kartu buatan), lalu aplikasi dilepas ke pengguna
+    pub lepas: bool,
     berhenti: bool,
     /// keadaan panel / gulir pengguna, dipasang lagi saat demo selesai
     pub ingat: Option<egui::util::IdTypeMap>,
@@ -159,6 +161,7 @@ impl Naskah {
             fps: env_f("PITSTUDIO_REKAM_FPS", 30.0),
             laju: env_f("PITSTUDIO_REKAM_LAJU", 1.5),
             langsung: false,
+            lepas: false,
             berhenti: false,
             ingat: None,
             dbg: std::env::var_os("PITSTUDIO_NASKAH_DBG").is_some(),
@@ -648,6 +651,12 @@ impl App {
                 }
                 _ => {}
             }
+        }
+        if n.lepas {
+            if !n.ops.is_empty() {
+                self.naskah = Some(n);
+            }
+            return;
         }
         n.gambar(ctx, self.rect_3d);
         if (n.ops.is_empty() || n.t > n.maks_ms) && n.akhir.is_none() {

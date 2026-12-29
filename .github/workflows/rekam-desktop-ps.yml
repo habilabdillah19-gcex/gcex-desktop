@@ -1,0 +1,45 @@
+name: Rekam pembuka video Pit Studio di desktop Windows
+
+# Adegan pembuka video 4: ikon di desktop -> klik ganda -> Pit Studio -> layar penuh. Tidak menerbitkan apa pun.
+on:
+  push:
+    branches: [claude/pitstudio-native-migrasi]
+    paths: [.github/workflows/rekam-desktop-ps.yml, pitstudio-rs/alat/rekam_desktop.ps1]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rekam:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            pitstudio-rs/target
+          key: psrs-rekam-${{ runner.os }}-${{ hashFiles('pitstudio-rs/Cargo.lock', 'pitstudio-rs/ps-*/src/**') }}
+          restore-keys: |
+            psrs-rekam-${{ runner.os }}-
+            psrs-${{ runner.os }}-
+      - name: Bangun
+        working-directory: pitstudio-rs
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo build -p ps-app --release --locked
+          if ($LASTEXITCODE -ne 0) { throw "cargo build gagal" }
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Select-Object -Last 3 }
+      - name: Rekam
+        shell: pwsh
+        run: ./pitstudio-rs/alat/rekam_desktop.ps1 pitstudio-rs\target\release\ps-app.exe hasil
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pembuka-desktop
+          path: hasil
+          retention-days: 14
