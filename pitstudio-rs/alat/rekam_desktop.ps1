@@ -1,6 +1,6 @@
 # Rekam adegan pembuka video di desktop Windows: klik ganda ikon -> Pit Studio terbuka -> View -> Full screen (F11).
 # Dijalankan di mesin uji sekali pakai (.github/workflows/rekam-desktop-ps.yml), JANGAN di komputer kerja: pintasan desktop lain dihapus.
-# Pakai: rekam_desktop.ps1 <ps-app.exe> <folder hasil>. Hasil: desktop.mp4 + waktu.txt (detik tiap kejadian, untuk gabung_pembuka.sh)
+# Pakai: rekam_desktop.ps1 <ps-app.exe> <folder hasil>. Hasil: desktop.mp4 + waktu.txt (detik tiap kejadian, untuk gabung_pembuka.py)
 param([string]$Exe, [string]$Hasil)
 $ErrorActionPreference = "Stop"
 Add-Type @"

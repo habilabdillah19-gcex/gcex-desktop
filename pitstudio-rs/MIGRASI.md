@@ -482,7 +482,7 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
   memakai `CINCIN_RUNTUH_SEPERTI_HTML`.
 - **Jendela diuji di Windows**: `.github/workflows/uji-ps-windows.yml` (jalan di cabang kerja saat versi `ps-app` naik; tidak menerbitkan apa pun).
 - **Layar penuh**: Tampilan → Layar penuh, atau F11. Exe dan jendela kini memakai ikon Pit Studio (`ps-app/build.rs`).
-- **Pembuka video di desktop Windows**: `alat/rekam_desktop.ps1` + `.github/workflows/rekam-desktop-ps.yml`, disambung `alat/gabung_pembuka.sh`.
+- **Pembuka video di desktop Windows**: `alat/rekam_desktop.ps1` + `.github/workflows/rekam-desktop-ps.yml`, disambung `alat/gabung_pembuka.py`.
 
 ### 0.9.5 (29 Des 2026) — celah terhadap HTML ditutup
 
