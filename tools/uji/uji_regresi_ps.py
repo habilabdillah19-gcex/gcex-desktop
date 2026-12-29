@@ -1075,6 +1075,49 @@ async def k38_ramp_luar_buntu(ctx):
     return r['saran'] and not r['saranPutus'] and r['utuh'] and r['putus'] and not err, {**r, 'galat': err[:2]}
 
 
+async def k40_batas_topo_lereng(ctx):
+    """0.1.51: mode Batas topo di topografi miring — berm mengikuti RL (dulu mengikuti jarak dari batas, hilang/pindah di sisi yang
+    permukaannya berbeda) dan sudut muka bench di batuan sama dengan rencana di semua sisi (dulu menyimpang belasan derajat)."""
+    h = TMP / 'ps_kait.html'; subprocess.run([sys.executable, str(REPO / 'pitstudio-rs/alat/buat_html_uji.py'), str(HTML), str(h)], check=True, stdout=subprocess.DEVNULL)
+    d = json.loads(gzip.decompress((REPO / 'pitstudio-rs/data/proyek/k.pit.json.gz').read_bytes()))
+    src = [[500830, 9100560], [500990, 9100560], [500990, 9100680], [500830, 9100680]]
+    d.update(rOn=False, ovr=[], base={'kind': 'poly', 'src': src, 'z': 300, 'zBot': 325, 'mode': 'topo', 'extra': []})
+    f = TMP / 'topo_miring.pit.json'; f.write_text(json.dumps(d), encoding='utf-8')
+    p, err = await ctx.new_page(), []
+    p.on('pageerror', lambda e: err.append(str(e))); p.on('dialog', lambda x: asyncio.ensure_future(x.accept()))
+    await p.goto(h.as_uri()); await p.wait_for_timeout(1500); await p.set_input_files('#pjo', str(f)); await p.wait_for_timeout(3500)
+    r = await p.evaluate("""()=>window.__T(`(()=>{for(const [k,v] of [['pH',5],['pA',65],['pB',4],['pN',3],['pss',0]])if($(k))$(k).value=v;
+      topoZ=(x,y)=>345+0.15*(x-500910)+0.1*(y-9100620);BASE._ta=null;runNew();const B=curR().B.slice().sort((a,b)=>a.zt-b.zt);
+      const toW=q=>[q.X/CS+O[0],q.Y/CS+O[1]],J=(q,R)=>{let d=1e9;for(const r of R)for(let i=0;i<r.length;i++){const a=toW(r[i]),b=toW(r[(i+1)%r.length]),u=[b[0]-a[0],b[1]-a[1]],l=u[0]*u[0]+u[1]*u[1]||1,t=Math.max(0,Math.min(1,((q[0]-a[0])*u[0]+(q[1]-a[1])*u[1])/l));d=Math.min(d,Math.hypot(a[0]+t*u[0]-q[0],a[1]+t*u[1]-q[1]));}return d;};
+      /* 8 titik tengah sisi lurus tiap ring, hanya yang batuannya masih >= 1 m di atas RL yang diukur */
+      const T=R=>{const o=[];for(const r of R)for(let i=0;i<r.length;i++){const a=toW(r[i]),b=toW(r[(i+1)%r.length]),l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l>8)for(const t of [.35,.5,.65])o.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]);}return o;};
+      const sudut=[],berm={};for(let i=0;i<B.length;i++){for(const q of T(B[i].toe))if(topoZ(q[0],q[1])>B[i].zc+3)sudut.push(Math.atan2(B[i].zc-B[i].zt,J(q,B[i].crest))*180/Math.PI);
+       if(B[i+1])for(const q of T(B[i].crest))if(topoZ(q[0],q[1])>B[i].zc+3)(berm[B[i].zc]=berm[B[i].zc]||[]).push(J(q,B[i+1].toe));}
+      return {n:sudut.length,dari:Math.min(...sudut),sampai:Math.max(...sudut),berm:Object.fromEntries(Object.entries(berm).map(([z,v])=>[z,[Math.min(...v),Math.max(...v)].map(x=>+x.toFixed(2))]))};})()`)""")
+    await p.close()
+    ok = r['n'] > 20 and r['dari'] > 63 and r['sampai'] < 67 and len(r['berm']) >= 4 and not err
+    for z, (a, b) in r['berm'].items():
+        w = 4 if (float(z) - 300) % 15 == 0 else 0  # berm hanya di RL 330, 345, … di semua sisi
+        ok = ok and abs(a - w) < 0.3 and abs(b - w) < 0.3
+    return ok, {**r, 'galat': err[:2]}
+
+
+async def k41_ramp_luar_tepi_pendek(ctx):
+    """0.1.51: "Bandingkan ramp di luar poligon" berhenti dengan galat bila tepi luar jalan punya titik lebih sedikit dari tepi dalam."""
+    h = TMP / 'ps_kait.html'; subprocess.run([sys.executable, str(REPO / 'pitstudio-rs/alat/buat_html_uji.py'), str(HTML), str(h)], check=True, stdout=subprocess.DEVNULL)
+    d = json.loads(gzip.decompress((REPO / 'pitstudio-rs/data/proyek/k.pit.json.gz').read_bytes()))
+    src = [[500820, 9100560], [500990, 9100540], [501010, 9100650], [500900, 9100700], [500810, 9100660]]
+    d.update(rOn=True, base={'kind': 'poly', 'src': src, 'z': 330, 'zBot': 305, 'mode': 'top', 'extra': []})
+    f = TMP / 'tepi_pendek.pit.json'; f.write_text(json.dumps(d), encoding='utf-8')
+    p, err = await ctx.new_page(), []
+    p.on('pageerror', lambda e: err.append(str(e))); p.on('dialog', lambda x: asyncio.ensure_future(x.accept()))
+    await p.goto(h.as_uri()); await p.wait_for_timeout(1500); await p.set_input_files('#pjo', str(f)); await p.wait_for_timeout(3500)
+    r = await p.evaluate("""()=>window.__T(`(()=>{runNew();let n=0;for(const b of curR().B)for(const r of b.roads||[])if(r.in&&r.out&&r.out.length>3){r.out.pop();n++;}
+      try{const x=roRunB();return {n,ring:!!(x&&x.ring)};}catch(e){return {n,galat:e.message};}})()`)""")
+    await p.close()
+    return r['n'] > 0 and r.get('ring') and not err, {**r, 'halaman': err[:2]}
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
     TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
@@ -1118,7 +1161,9 @@ async def main():
                   ('36 jalan pit impor berbentuk pita tertutup diteruskan saat diperdalam', lambda: k36_pita_jalan(ctx)),
                   ('37 Push Back pit yang string-nya terbuka', lambda: k37_pushback_terbuka(ctx)),
                   ('38 ramp di luar tidak direkomendasikan bila jalannya tidak sampai lantai', lambda: k38_ramp_luar_buntu(ctx)),
-                  ('39 berm pit impor tetap ada saat diperdalam', lambda: k39_berm_pit_impor(ctx))]
+                  ('39 berm pit impor tetap ada saat diperdalam', lambda: k39_berm_pit_impor(ctx)),
+                  ('40 Batas topo di topografi miring: berm per RL dan sudut muka sesuai rencana', lambda: k40_batas_topo_lereng(ctx)),
+                  ('41 ramp di luar poligon: tepi luar jalan lebih pendek dari tepi dalam', lambda: k41_ramp_luar_tepi_pendek(ctx))]
         if HANYA:
             jalur = [j for j in jalur if j[0].split()[0] in HANYA]
         for nm, fn in jalur:

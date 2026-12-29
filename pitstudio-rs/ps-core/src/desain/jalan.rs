@@ -825,8 +825,8 @@ impl<'a> Mesin<'a> {
                     }
                     let c: Vec<P2> = e1.iter().enumerate().map(|(i2, e)| [(e[0] + e2[i2][0]) / 2.0, (e[1] + e2[i2][1]) / 2.0]).collect();
                     let mut cl = vec![0.0];
-                    if rm_in.pref.is_some() {
-                        // panjang BERSIH pusat jalan: titik bergerigi / mundur tidak menambah panjang (hanya front bulanan)
+                    if rm_in.pref.is_some() || (!up && self.k.base.mode == "topo") {
+                        // panjang BERSIH pusat jalan: titik bergerigi / mundur tidak menambah panjang (front bulanan & batas topo)
                         let (mut kx, mut ky, mut bs) = (c[0][0], c[0][1], 0.0);
                         for i2 in 1..c.len() {
                             let d = hypot(c[i2][0] - kx, c[i2][1] - ky);
@@ -943,9 +943,9 @@ impl<'a> Mesin<'a> {
                         }
                     }
                     rev += jmin(sp, sn);
-                    // tight (hanya front bulanan): berbalik > 150° dalam ≤ 10 m pusat jalan
+                    // tight (front bulanan; batas topo hanya saat lipatan ditolak): berbalik > 150° dalam ≤ 10 m pusat jalan
                     let mut tight = false;
-                    if rm_in.pref.is_some() {
+                    if rm_in.pref.is_some() || (!up && self.k.base.mode == "topo" && (self.fold_on.get() || self.k.lipatan)) {
                         for q in 0..ta.len() {
                             let (mut sa, mut sl) = (0.0f64, 0.0);
                             for w in &ta[q..] {
@@ -1578,6 +1578,16 @@ impl<'a> Mesin<'a> {
     /// `benchStep` dengan pembungkus a19 (jalan bertemu). Pembungkus kedua a19 (lubang area tambahan menyatu) hanya
     /// berlaku antar-area; di satu area semua jalan ber-`ai` sama dan jalan berikutnya ber-`ex` > 0 → selalu dilewati.
     pub(crate) fn bench_step_j(&self, st: &St, ramps: &[Ramp], o: &OpsiBs) -> Result<HasilBs, String> {
+        // batas topo: tonjolan batuan membulat seperti proyeksinya; sudut tajam memanjang jadi taji di tiap bench
+        let k0 = self.kl.cor.get();
+        if o.proj.is_some_and(|p| !p.kotak) {
+            self.kl.cor.set(klip::Sudut::Round);
+        }
+        let r = self.bench_step_j3(st, ramps, o);
+        self.kl.cor.set(k0);
+        r
+    }
+    fn bench_step_j3(&self, st: &St, ramps: &[Ramp], o: &OpsiBs) -> Result<HasilBs, String> {
         // a19 pembungkus 2 (terluar, memakai st.P sebelum pend digabung): jalan area yang lubangnya sudah menyatu dengan
         // pit area lain berhenti; yang diteruskan jalan area lebih dulu (bawaan, tanpa __JTOP)
         let mut rjw: Vec<String> = Vec::new();
@@ -2015,12 +2025,30 @@ impl<'a> Mesin<'a> {
                 None => (self.pn_f(), jmax(0.0, or(self.k.num("pFA"), 0.0))),
             };
             let mut toe: Poli = if !add.is_empty() { self.tidy(&Rc::new(kl.c_diff(&main, &orient_all(&add)))) } else { main };
+            if let Some(pr) = o.proj
+                && self.ada_topo()
+            {
+                // bibir di bawah RL crest: galian di sana kurang dari satu bench, jadi kaki mengikuti proyeksi batas, bukan satu bench penuh
+                let ta = self.topo_above(z1);
+                let mut b = kl.c_inter(&kl.c_diff(&self.proj_at(pr, z0, true), &ta), &st.p);
+                if !add.is_empty() {
+                    b = kl.c_diff(&b, &orient_all(&add));
+                }
+                if let Some(kk) = st.k.as_ref().filter(|x| !x.is_empty()) {
+                    b = kl.c_diff(&b, &kl.c_off(kk, a));
+                }
+                if !b.is_empty() {
+                    toe = self.tidy(&Rc::new(kl.c_union(&toe, &b)));
+                }
+            }
             let brk = self.brk.borrow();
             let brk = brk.as_ref().filter(|b| !b.is_empty());
             if let Some(b) = brk {
                 toe = Rc::new(kl.c_inter(&toe, b));
             }
-            toe = self.topo_fit(&toe, z0);
+            if o.proj.is_none() {
+                toe = self.topo_fit(&toe, z0); // batas topo: proyeksinya sendiri yang mengikuti topografi
+            }
             if let Some(cl) = o.clamp {
                 toe = cl(&toe, z0, true);
                 if !add.is_empty() {
@@ -2065,18 +2093,18 @@ impl<'a> Mesin<'a> {
                 nc = cl(&nc, z0, false);
             }
             if let Some(pr) = o.proj {
-                // proyeksi dari batas topo: bagian yang di RL crest masih udara (topo < RL) mengikuti proyeksi batas
-                let sx = self.proj_at(pr, z0);
+                // proyeksi dari batas topo; bagian yang masih udara di RL ini (topo < RL) tidak punya berm: hanya mengikuti proyeksinya
+                let sx = self.proj_at(pr, z0, false);
                 if !sx.is_empty() {
-                    let ta = if self.ada_topo() { self.topo_above(z1) } else { Vec::new() };
-                    let mut add2 = if !ta.is_empty() { kl.c_diff(&sx, &ta) } else { Vec::new() };
+                    let ta = self.topo_above(z0);
+                    let mut udara = if ta.is_empty() { Vec::new() } else { kl.c_diff(&sx, &ta) };
                     if !kn.is_empty() {
-                        add2 = kl.c_diff(&add2, &kn);
+                        udara = kl.c_diff(&udara, &kn);
                     }
                     if let Some(b) = brk {
-                        add2 = kl.c_inter(&add2, b);
+                        udara = kl.c_inter(&udara, b);
                     }
-                    nc = Rc::new(kl.c_union(&kl.c_inter(&sx, &nc), &add2));
+                    nc = Rc::new(kl.c_union(&kl.c_inter(&sx, &nc), &udara));
                     if let Some(cl) = o.clamp {
                         nc = cl(&nc, z0, false);
                     }

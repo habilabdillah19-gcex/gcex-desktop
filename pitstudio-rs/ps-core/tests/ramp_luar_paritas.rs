@@ -63,6 +63,7 @@ fn uji(nm: &str, sk: &Value) -> Vec<String> {
 
 #[test]
 fn ramp_luar_sama_dengan_html() {
+    umum::kunci_baru();
     let k = umum::json("jalan/ramp_luar.json");
     let pilih = std::env::var("ONLY").unwrap_or_default();
     // dua skenario sekaligus (tiap skenario memakai 2 utas)
@@ -78,6 +79,7 @@ fn ramp_luar_sama_dengan_html() {
 /// jalan berhenti di RL 315 dan lantai di RL 270 (hanya bibir pit yang diperiksa).
 #[test]
 fn ramp_luar_buntu_tidak_disarankan() {
+    umum::kunci_baru();
     ps_core::desain::CINCIN_RUNTUH_SEPERTI_HTML.store(false, std::sync::atomic::Ordering::Relaxed);
     let mut pj = umum::json("proyek/k.pit.json");
     pj["rOn"] = true.into();

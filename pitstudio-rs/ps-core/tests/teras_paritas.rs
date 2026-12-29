@@ -120,6 +120,7 @@ fn uji(nm: &str, d: &Value) -> Vec<String> {
 
 #[test]
 fn lantai_bertingkat_sama_dengan_html() {
+    umum::kunci_baru();
     let d = umum::json("desain/teras_k.json");
     let mut e = Vec::new();
     for nm in ["ter_bs_ns", "ter_bs_sn", "ter_bs_land0", "ter_bs_z0", "ter_pl"] {

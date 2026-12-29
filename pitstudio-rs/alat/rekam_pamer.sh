@@ -13,9 +13,10 @@ no=${2:-semua}; [ "$no" = semua ] && no="1 2 3 4"
 bhs=${3:-en}; fps=${4:-30}; uk=${PITSTUDIO_UKURAN:-1920x1080}
 nama=(- Pit_Final_dan_Pit_Edit Pit_Schedule Penampang_dan_Rainbow_Contour Desain_Otomatis_Pit_Lama_dan_Ramp)
 satu() {
-    local d o=$hasil/$1_${nama[$1]}_$bhs
+    local d laju=2 o=$hasil/$1_${nama[$1]}_$bhs
+    [ "$1" = 4 ] && laju=3  # video 4 paling panjang
     d=$(mktemp -d); mkdir "$d/cad"; cp "$app" "$d/ps-app"; echo "$bhs" > "$d/PitStudio_bahasa.txt"
-    (cd "$d" && PITSTUDIO_NASKAH=pamer$1 PITSTUDIO_REKAM="$d/a.mp4" PITSTUDIO_REKAM_FPS=$fps PITSTUDIO_REKAM_LAJU=2 PITSTUDIO_UKURAN=$uk \
+    (cd "$d" && PITSTUDIO_NASKAH=pamer$1 PITSTUDIO_REKAM="$d/a.mp4" PITSTUDIO_REKAM_FPS=$fps PITSTUDIO_REKAM_LAJU=$laju PITSTUDIO_UKURAN=$uk \
         PITSTUDIO_ZOOM=${PITSTUDIO_ZOOM:-1.1} PITSTUDIO_NASKAH_DBG=1 PITSTUDIO_CADANGAN_DIR="$d/cad" \
         xvfb-run -a -s "-screen 0 ${uk}x24" ./ps-app > "$o.log" 2>&1)
     local r=1

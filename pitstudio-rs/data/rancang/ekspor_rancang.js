@@ -15,6 +15,7 @@ const SK={
  lurus_pl:{base:B(240,PL,{zBot:310}),free:1},
  lurus_tarik:{base:B(240,PL,{zBot:320,rs:[500900,9100552],rv:[-1,-0.2]}),free:1},
  stg:{stage:1},
+ stg_c2:{stage:1,sb:[[500879,9100472],[501099,9100511],[501077,9100641],[500857,9100602]],sz:250},
  // sepanjang jalan pit final: searchFinEntry (pintu masuk menuju ujung atas jalan final) benar-benar dijalankan
  stg_fin:{stage:1,sb:[[500760,9100450],[500980,9100480],[500960,9100610],[500740,9100580]],sz:250},
 };

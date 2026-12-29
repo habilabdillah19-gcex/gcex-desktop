@@ -162,6 +162,10 @@ fn skenario(nm: &str, c: &Value, pj: &Value, e: &mut Vec<String>) {
             // .str satu bulan (planExport); tanggal di baris pertama diambil dari kunci
             let tgl = hs.lines().next().unwrap().split(',').nth(1).unwrap();
             let (_, t) = p0.bulan_str(pj, &r.bulan, &b, tgl, true, true).unwrap();
+            // native juga menulis garis potong topografi (dan pemisah sesudahnya); .str bulanan HTML tidak memuatnya
+            let mut day = false;
+            let t: Vec<&str> = t.lines().filter(|x| { let d = std::mem::replace(&mut day, x.contains(", potong_topo,")); !(d || day) }).collect();
+            let t = t.join("\n");
             if let Some((k, (x, y))) = t.lines().zip(hs.lines()).enumerate().find(|(_, (x, y))| x != y) {
                 e.push(format!("{nm}: .str baris {k}: {x} vs {y} ({} vs {} baris)", t.lines().count(), hs.lines().count()));
             }
@@ -172,6 +176,7 @@ fn skenario(nm: &str, c: &Value, pj: &Value, e: &mut Vec<String>) {
 
 #[test]
 fn front_bulanan_sama_dengan_html() {
+    umum::kunci_baru();
     let d = std::env::var("KUNCI").map_or_else(|_| umum::json("front/front.json"), |p| {
         use std::io::Read;
         let mut s = String::new();

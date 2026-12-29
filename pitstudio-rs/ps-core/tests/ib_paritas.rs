@@ -230,6 +230,7 @@ fn uji(nm: &str, d: &Value) -> Vec<String> {
 
 #[test]
 fn bench_demi_bench_sama_dengan_html() {
+    umum::kunci_baru();
     let d = umum::json(&std::env::var("KUNCI").unwrap_or("ib/ib.json".into()));
     let only = std::env::var("ONLY").ok();
     let q: Vec<(&String, &Value)> = d.as_object().unwrap().iter().filter(|(k, _)| only.as_ref().is_none_or(|o| o.split(',').any(|x| x == *k))).collect();

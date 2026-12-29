@@ -185,9 +185,9 @@ impl App {
         self.kam = Kamera { yaw: -2.2, pitch: 0.5, jarak: 1500.0, target: Vec3::ZERO };
         self.bt.a.kal.start = "2027-01-04".into();
         if v.starts_with("pamer4") {
-            // pit lama = berkas .str biasa: hanya garis, tanpa jenis string dan tanpa parameter
+            // pit lama = berkas .str biasa: hanya garis, tanpa jenis string dan tanpa parameter; garisnya disembunyikan supaya pembukaan bersih
             let l = ps_core::berkas::baca_garis(&demo_bab::buka_gz(PIT_LAMA), BERKAS_LAMA).expect("pit lama").0;
-            self.lapisan.push(impor::Lapisan::dari_string(impor::Jenis::Desain, &ps_core::proyek_pit::SetString { nama: BERKAS_LAMA.into(), tampil: true, l }, None));
+            self.lapisan.push(impor::Lapisan::dari_string(impor::Jenis::Desain, &ps_core::proyek_pit::SetString { nama: BERKAS_LAMA.into(), tampil: false, l }, None));
             if let Some(p) = self.pit.as_mut() {
                 for (k, v) in [("rW", "12"), ("rG", "10"), ("vw", "20"), ("pO", "55")] {
                     p["prm"][k] = json!(v);
@@ -217,7 +217,7 @@ impl App {
         ];
         awal.extend(ops);
         let mut n = naskah::Naskah::baru(awal);
-        n.kartu_min = 6_500.0;
+        n.kartu_min = if v == "pamer4" { 4_200.0 } else { 6_500.0 };
         n.lepas = v == "pamer4_awal";
         self.naskah = Some(n);
     }
@@ -861,10 +861,9 @@ fn video3() -> Vec<Op> {
 // ==================================================================== 4 · pit lama + pilihan ramp
 
 const B4: [&str; 2] = ["PIT STUDIO · AUTOMATED DESIGN", "PIT STUDIO · DESAIN OTOMATIS"];
-/// garis batas di permukaan untuk pembanding ramp
+/// garis batas di permukaan untuk pembanding ramp: 240 × 180 m, ramp luar menambah lantai ±21 % dengan galian ±2 % (stabil terhadap geseran klik)
 fn batas4() -> [[f64; 2]; 4] {
-    let [a, b, c, e] = persegi(500_826.0, 9_100_575.0, 100.0, 80.0);
-    [[a[0] + 0.4, a[1] - 0.4], [b[0] - 0.3, b[1] + 0.3], [c[0] + 0.35, c[1] - 0.35], [e[0] - 0.25, e[1] + 0.25]]
+    [[500_706.4, 9_100_484.6], [500_945.7, 9_100_485.3], [500_946.35, 9_100_664.65], [500_705.75, 9_100_665.25]]
 }
 fn tunggu_edit() -> Op {
     Op::Tunggu(Box::new(|a| a.pf.jalan.is_none()), 900_000.0)
@@ -880,7 +879,7 @@ fn video4() -> Vec<Op> {
         kw(TENGAH, -2.2, 0.6, 1200.0, 50.0),
         Op::Diam(100.0),
         Op::Judul(d("Automated Pit Design", "Desain Pit Otomatis").into(), d("Edit an old pit from its strings, then compare ramp options", "Edit pit lama dari string-nya, lalu bandingkan pilihan ramp").into(), 6000.0),
-        k(d(B4[0], B4[1]), d("All you have is an old .str file", "Yang tersisa hanya berkas .str lama"), d("Crest, toe and road lines on a hillshaded topography TIN. No parameters, no design history. All data in this demo is fictitious.", "Garis crest, toe dan jalan di atas TIN topografi dengan hillshade. Tanpa parameter, tanpa riwayat desain. Semua data di demo ini fiktif.")),
+        k(d(B4[0], B4[1]), d("Start from an old pit file", "Mulai dari berkas pit lama"), d("A hillshaded topography TIN and one .str file: old crest, toe and road lines. No parameters, no design history. All data is fictitious.", "TIN topografi dengan hillshade dan satu berkas .str: garis crest, toe dan jalan lama. Tanpa parameter, tanpa riwayat desain. Semua data fiktif.")),
         kw(TENGAH, -1.4, 0.85, 900.0, 9000.0),
         Op::TungguKamera,
         // ------------------------------------------------------------ baca pit lama
@@ -890,8 +889,6 @@ fn video4() -> Vec<Op> {
         rakit(|_| vec![klik(&tr!("□ Pit impor: {}", BERKAS_LAMA))]),
         tunggu_pit(),
         Op::Diam(600.0),
-        Op::Klik(Sasaran::Lapis("Desain / string".into())),
-        Op::Diam(300.0),
         Op::Periksa("lapisan string pit lama tersembunyi", |a| a.lapisan.iter().all(|l| l.jenis != impor::Jenis::Desain || !l.tampil)),
         Op::Tunggu(Box::new(|a| a.pf.terbaca.is_some()), 10_000.0),
         rakit(lama_terbaca),
@@ -1107,7 +1104,7 @@ fn batas_topo4(_: &mut App) -> Vec<Op> {
     v.extend([Op::Klik(Sasaran::IsianKe("RL bawah galian".into(), 0, 16.0)), Op::Diam(200.0)]);
     v.extend(isi("RL bawah galian", "310"));
     v.push(Op::Periksa("RL bawah galian 310", |a| a.prm_f("pZmin") == Some(310.0)));
-    v.extend([kw(TENGAH, -std::f32::consts::FRAC_PI_2, 1.5, 720.0, 4000.0), Op::TungguKamera, klik("Gambar poligon"), Op::Diam(300.0)]);
+    v.extend([kw(TENGAH, -std::f32::consts::FRAC_PI_2, 1.5, 800.0, 4000.0), Op::TungguKamera, klik("Gambar poligon"), Op::Diam(300.0)]);
     for p in batas4() {
         v.push(klik_di(move |a| a.layar_muka(p[0], p[1])));
         v.push(Op::Diam(200.0));

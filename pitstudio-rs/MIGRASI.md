@@ -474,6 +474,17 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
 - **HTML 0.1.47 diperiksa (27 Des 2026):** `app-ps/index.html` hanya berubah cap versinya; isinya token backend Python di `electron/`.
   Aplikasi native tidak memakai backend itu, jadi tidak ada yang perlu diport.
 
+### 0.9.7 (29 Des 2026) — Batas topo mengikuti RL
+
+- **Proyeksi dinding Batas topo** (`desain/topo.rs`: `batuan`, `pita`, `lebar_berm` = a9 `makeProj`, HTML 0.1.51): offset berulang per bench dari
+  bibir pit, bukan lagi jarak × kedalaman setempat. RL acuan diberi berm (`is_berm` = a4). `topo_fit` tidak dipakai di mode ini. Sudut luar dibulatkan
+  selama `benchStep` (pembungkus terluar a19); cache `topoAbove` tetap memakai sudut desain (`sudut_cache` = a9 `SUDUT_LUAR`).
+- **Panjang jalan** mode ini dihitung dari garis tengah bersih; pemeriksaan tikungan sempit hanya bila lipatan tidak diterima.
+- Kunci direkam ulang dari HTML 0.1.51: `topo`, `stg_topo`, `teras`, `multi_*`, `simpang`, `ramp_luar`, `ib`, `rancang`, `rapi`, `udara`, `muka_k`, `front`; uji-ujinya memanggil
+  `umum::kunci_baru()`. Kunci `topo` ditambah dinding runcing (`topo_*kotak*`). `.str` front bulanan native memuat garis potong topografi yang tidak ditulis
+  HTML; dulu tersamarkan rekaman lama, sekarang dikecualikan di `front_paritas`. Perekam `ekspor_topo.js` / `ekspor_stg_topo.js` menerima `BAGIAN=i/n` untuk dibagi ke beberapa proses.
+- `validasi.rs`: empat bentuk Batas topo baru (8b–8e); argumen kedua = awalan nama kasus.
+
 ### 0.9.6 (29 Des 2026) — validasi rekayasa
 
 - **Berm pit impor** (`Mesin::berm0` = a4 `BERM0`, `run_deepen`, HTML 0.1.50): RL acuan Edit pit adalah berm terbawah pit lama, sedangkan `isBerm`

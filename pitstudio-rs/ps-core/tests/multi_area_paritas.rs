@@ -67,6 +67,7 @@ fn banding(nm: &str, hasil: &ps_core::desain::Hasil, vol: Option<f64>, sk: &serd
 
 #[test]
 fn multi_area_sama_dengan_html() {
+    umum::kunci_baru();
     let k = umum::json("multi_area/multi_k.json");
     let beda = paralel(k.as_object().unwrap().keys().collect(), |nm| {
         let sk = &k[nm];
@@ -87,6 +88,7 @@ fn multi_area_sama_dengan_html() {
 /// staging multi-area (startSet dengan batas pit final per area): kunci `multi_stage.json.gz` (`ekspor_multi_stage.js`)
 #[test]
 fn multi_area_staging_sama_dengan_html() {
+    umum::kunci_baru();
     let k = umum::json("multi_area/multi_stage.json");
     let beda = paralel(k.as_object().unwrap().keys().collect(), |nm| {
         let sk = &k[nm];
@@ -108,6 +110,7 @@ fn multi_area_staging_sama_dengan_html() {
 /// (`ekspor_multi_mode.js`)
 #[test]
 fn multi_area_mode_sama_dengan_html() {
+    umum::kunci_baru();
     let k = umum::json("multi_area/multi_mode.json");
     let beda = paralel(k.as_object().unwrap().keys().collect(), |nm| {
         let sk = &k[nm];
@@ -138,6 +141,7 @@ fn multi_area_mode_sama_dengan_html() {
 /// a26 jalan penghubung dua lantai: kunci `penghubung.json.gz` (`ekspor_penghubung.js`)
 #[test]
 fn jalan_penghubung_sama_dengan_html() {
+    umum::kunci_baru();
     use ps_core::desain::penghubung::{Penghubung, pas_bench, rl_lantai};
     let k = umum::json("multi_area/penghubung.json");
     let beda = paralel(k.as_object().unwrap().keys().collect(), |nm| {
@@ -163,6 +167,7 @@ fn jalan_penghubung_sama_dengan_html() {
 /// label RL di 3D, simpang jalan, dan pengecualian sambungan di jalan penghubung (`ekspor_simpang.js`)
 #[test]
 fn label_dan_simpang_jalan() {
+    umum::kunci_baru();
     use ps_core::desain::penghubung::{JenisLabel, Penghubung, label_rl, saring_celah};
     let k = umum::json("multi_area/simpang.json");
     let p3 = |v: &serde_json::Value| [0, 1, 2].map(|i| v[i].as_f64().unwrap());

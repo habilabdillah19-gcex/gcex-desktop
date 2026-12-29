@@ -32,11 +32,15 @@ const SKEN=[
  // jalan tarikan rs/rv
  ['topo_besar_tarik',``,topo(240,BS,pj=>{pj.rOn=true;pj.base.rs=[501060,9100600];pj.base.rv=[-1,0];})],
  ['topo_besar_tarik2',``,topo(240,BS,pj=>{pj.rOn=true;pj.base.rs=[500710,9100600];pj.base.rv=[1,0];})],
+ // dinding runcing (Desain dari face position, front bulanan): semua dinding dari satu RL acuan
+ ['topo_kotak',`window.__BOXY=1;`,topo(240,PL)],
+ ['topo_kotak_jalan',`window.__BOXY=1;`,topo(240,PL,pj=>{pj.rOn=true;})],
+ ['topo_besar_kotak_jalan',`window.__BOXY=1;`,topo(240,BS,pj=>{pj.rOn=true;})],
 ];
 (async()=>{const [html,pj,out]=process.argv.slice(2);const b=await chromium.launch();const p=await b.newPage({viewport:{width:1600,height:900}});const errs=[];
  p.on('pageerror',e=>errs.push('PAGEERR '+e.message));p.on('dialog',d=>{errs.push('DIALOG '+d.message().slice(0,200));d.accept();});
  await p.goto('file://'+html);await p.waitForTimeout(2000);const T=s=>p.evaluate(s=>window.__T(s),s);const R={};
- for(const [nm,mod,ubah] of SKEN){let f=pj;if(ubah){f=out+'.'+nm+'.pit.json';fs.writeFileSync(f,JSON.stringify(ubah(JSON.parse(fs.readFileSync(pj,'utf8')))));}await p.goto('file://'+html);await p.waitForTimeout(1500);await p.setInputFiles('#pjo',f);await p.waitForTimeout(100);await p.waitForTimeout(2500);if(ubah)fs.unlinkSync(f);
+ for(const [nm,mod,ubah] of SKEN.filter((_,i)=>{const [a,n]=(process.env.BAGIAN||"0/1").split("/");return i%n==a;})){let f=pj;if(ubah){f=out+'.'+nm+'.pit.json';fs.writeFileSync(f,JSON.stringify(ubah(JSON.parse(fs.readFileSync(pj,'utf8')))));}await p.goto('file://'+html);await p.waitForTimeout(1500);await p.setInputFiles('#pjo',f);await p.waitForTimeout(100);await p.waitForTimeout(2500);if(ubah)fs.unlinkSync(f);
   R[nm]=await T(`(()=>{${mod}
    const C=P=>P.map(r=>r.map(q=>[q.X,q.Y]));const jejak=[];const _bs=benchStep;benchStep=function(st,ramps,o){const r=_bs.apply(this,arguments);
     jejak.push({up:st.up,z:st.z,P:C(st.P),pend:(st.pend||[]).length,stop:r.stop||null,toe:r.bench?C(r.bench.toe):null,crest:r.bench?C(r.bench.crest):null,berm:r.bench?r.bench.berm:null,next:r.next?C(r.next.P):null,warn:r.warn});return r;};

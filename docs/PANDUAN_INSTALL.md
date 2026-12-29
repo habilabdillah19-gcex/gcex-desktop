@@ -6752,3 +6752,12 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
   tepat di RL berm, berm disisakan di sana dan lantai dilebarkan secukupnya. Volume galian karena itu lebih besar daripada versi sebelumnya.
 - NATIVE: **Tampilan → Layar penuh** atau tombol **F11**; tekan F11 lagi untuk kembali.
 - Pit impor yang pernah diperdalam dengan versi lama sebaiknya dibuat ulang, lalu periksa jarak antar berm di penampang.
+
+## 406. Pit Studio 0.1.51 dan NATIVE 0.9.7 — Batas topo mengikuti RL (29 Des 2026)
+
+- Mode **Batas topo**: bench dan berm kini berada di RL yang sama di semua sisi pit, dihitung dari **RL acuan bench**. Sudut muka bench sesuai isian
+  sampai ke bibir pit, juga di topografi yang miring.
+- **Volume berubah** untuk semua desain Batas topo. Project lama tetap terbuka; tekan **Buat pit** untuk memakai aturan baru, lalu bandingkan volumenya.
+- Kemiringan garis tengah jalan sesuai isian. Di tikungan sempit pada pit kecil, tepi dalam jalan masih bisa lebih curam: periksa dengan **Cek jalan**
+  dan beri ruang tikungan lebih besar bila perlu.
+- **Bandingkan ramp di luar poligon** tidak lagi berhenti dengan galat pada jalan tertentu (HTML).

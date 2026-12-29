@@ -13,6 +13,7 @@ fn dekat(a: f64, b: f64) -> bool {
 }
 
 fn uji(nm: &str) {
+    umum::kunci_baru();
     let kunci = &umum::json("jalur/muka_k.json")[nm];
     let mut pj = umum::json("proyek/k.pit.json");
     for (k, v) in kunci["prm"].as_object().into_iter().flatten() {

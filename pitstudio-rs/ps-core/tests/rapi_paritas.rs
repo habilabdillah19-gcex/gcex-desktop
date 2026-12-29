@@ -56,6 +56,7 @@ fn beda(n: &Nilai, c: &Value) -> Vec<String> {
 
 #[test]
 fn kerapian_dan_saran_sama_dengan_html() {
+    umum::kunci_baru();
     let kunci = umum::json("rapi/rapi.json");
     let pilih = std::env::var("ONLY").unwrap_or_default();
     let mut e: Vec<String> = Vec::new();

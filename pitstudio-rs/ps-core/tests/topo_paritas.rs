@@ -45,7 +45,9 @@ fn skenario(nm: &str) -> Konteks {
         }
         _ => {}
     }
-    Konteks::dari_pit(&pj).expect("konteks")
+    let mut k = Konteks::dari_pit(&pj).expect("konteks");
+    k.kotak = nm.contains("kotak");
+    k
 }
 
 fn uji(nm: &str, d: &Value) -> Vec<String> {
@@ -125,6 +127,7 @@ fn uji(nm: &str, d: &Value) -> Vec<String> {
 
 #[test]
 fn mode_batas_topo_sama_dengan_html() {
+    umum::kunci_baru();
     let d = umum::json("desain/topo_k.json");
     let mut e = Vec::new();
     for nm in ["topo_poli", "topo_takik", "topo_besar", "topo_zmin", "topo_zmax", "topo_z243", "topo_luar", "topo_kecil", "topo_poli_jalan", "topo_besar_jalan", "topo_U_jalan", "topo_U2_jalan", "topo_U3_balik", "topo_takik_jalan", "topo_besar_tarik", "topo_besar_tarik2"] {

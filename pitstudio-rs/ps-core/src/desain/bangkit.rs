@@ -449,7 +449,7 @@ impl<'a> Mesin<'a> {
     /// `isBerm(zc,zref,p)`
     pub fn is_berm(&self, zc: f64, zref: f64, p: &Prm) -> bool {
         let k = klip::js_round((zc - zref) / p.h);
-        p.b > 0.0 && (k != 0.0 || self.berm0.get()) && k % p.n == 0.0
+        p.b > 0.0 && (k != 0.0 || self.berm0.get() || self.k.base.mode == "topo") && k % p.n == 0.0
     }
 
     // ------------------------------------------------------------ operasi poligon (a9)

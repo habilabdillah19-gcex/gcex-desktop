@@ -122,6 +122,7 @@ fn uji(nm: &str, d: &Value) -> Vec<String> {
 
 #[test]
 fn staging_batas_topo_sama_dengan_html() {
+    umum::kunci_baru();
     let d = umum::json("stage/stg_topo_k.json");
     let mut e = Vec::new();
     for nm in ["stg_topo_a", "stg_topo_t", "stg_topo_s", "stg_topo_w", "stg_topo_n", "stg_topo_a_jalan", "stg_topo_t_jalan", "stg_topo_s_jalan", "stg_topo_w_jalan", "stg_topo_n_jalan", "stg_topo_sw_jalan", "stg_topo_se_jalan", "stg_topo_c0_jalan", "stg_topo_c2_jalan", "stg_topo_c3_jalan", "stg_topo_c5_jalan", "stg_topo_c2_balik", "stg_topo_se_tsf", "stg_topo_c0_tsf", "stg_topo_s_tsf"] {

@@ -147,6 +147,7 @@ fn uji(nm: &str, sk: &Value) -> Vec<String> {
 
 #[test]
 fn rancang_otomatis_sama_dengan_html() {
+    umum::kunci_baru();
     let k = umum::json("rancang/rancang.json");
     let pilih = std::env::var("ONLY").unwrap_or_default();
     let e: Vec<String> = k.as_object().unwrap().iter().filter(|q| pilih.is_empty() || pilih == *q.0).flat_map(|(n, s)| uji(n, s)).collect();

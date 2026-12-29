@@ -210,7 +210,10 @@ impl App {
                 };
                 ui.label(RichText::new(s).color(c));
                 for w in b.warn.iter().take(3) {
-                    ui.small(RichText::new(format!("⚠ {}", w.trim_start_matches(['⚠', ' ']))).color(merah));
+                    let w = w.trim_start_matches(['⚠', ' ']);
+                    // catatan biasa (ℹ) bukan peringatan
+                    let (tanda, isi, c) = w.strip_prefix('ℹ').map_or(("⚠", w, merah), |x| ("ℹ", x.trim(), crate::redup()));
+                    ui.small(RichText::new(format!("{tanda} {}", crate::i18n::catatan(isi))).color(c));
                 }
             }
             ui.add_space(4.0);

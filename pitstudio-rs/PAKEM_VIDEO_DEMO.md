@@ -34,7 +34,7 @@ alat/rekam_pamer.sh /tmp/final semua en 30
 
 Permintaan pemilik 29 Des 2026: desktop Windows → klik ganda ikon → Pit Studio terbuka → View → Full screen → isi video.
 
-1. Jalankan workflow `rekam-desktop-ps.yml` (otomatis bila `alat/rekam_desktop.ps1` berubah di cabang kerja), unduh artefak `pembuka-desktop`.
+1. Jalankan workflow `rekam-desktop-ps.yml` (Run workflow, pilih cabangnya; otomatis bila `alat/rekam_desktop.ps1` berubah di cabang kerja), unduh artefak `pembuka-desktop`.
 2. Sambung ke video 1080p 30 fps:
 
 ```bash
@@ -46,7 +46,7 @@ Naskah `pamer4_awal` menyiapkan keadaan yang sama dengan bingkai pertama `pamer4
 
 ## Yang tidak boleh berubah
 
-1. **Laju 2×**, 1920×1080, 30 fps, pudar silang 0,3 detik di pergantian mendadak (`alat/haluskan_video.py`).
+1. **Laju 2×** (video 4: **3×** dan kartu lebih singkat, permintaan pemilik 29 Des 2026), 1920×1080, 30 fps, pudar silang 0,3 detik di pergantian mendadak (`alat/haluskan_video.py`).
 2. **Semua lewat masukan asli.** Kursor bergerak seperti tangan, garis diklik titik demi titik, angka diketik. `jalan(…)` hanya untuk
    persiapan yang tidak dilihat penonton (menutup jendela, mengatur tampilan), bukan untuk memalsukan hasil.
 3. **Kartu keterangan** tembus pandang di panel kiri, tidak pernah di atas area 3D; satu gagasan per kartu, minimal 6,5 detik.
@@ -72,5 +72,6 @@ bentuk lereng terbaca. Diatur di `siapkan_naskah_pamer`; video 2 dan 3 memakai w
 Video 4 memakai satu warna tanah terang dengan matahari 27° (permintaan pemilik 29 Des 2026): di sini topografi sering jadi latar penuh, dan pada bukit landai
 warna elevasi menutupi bayangannya.
 
-**Pit lama video 4** ada di `data/pamer/pit_lama.str.gz` (fiktif; hasil *Buat pit* demo K: lantai RL 270, bench 5 m, muka 60°, berm 5 m tiap 2 bench,
+**Pembukaan video 4 tanpa string** (permintaan pemilik 29 Des 2026): garis oranye di pembukaan adalah string pit lama; lapisannya disembunyikan sejak
+bingkai pertama supaya yang terlihat hanya topografi. **Pit lama video 4** ada di `data/pamer/pit_lama.str.gz` (fiktif; hasil *Buat pit* demo K: lantai RL 270, bench 5 m, muka 60°, berm 5 m tiap 2 bench,
 diekspor sebagai .str biasa). Overall slope tiap edit diperiksa terhadap batas 55° di naskah. Jangan menyebut fiturnya "optimal" atau "satu-satunya".

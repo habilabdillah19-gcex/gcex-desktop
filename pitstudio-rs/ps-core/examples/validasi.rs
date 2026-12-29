@@ -44,10 +44,18 @@ fn tulis(dir: &str, nm: &str, pj: &Value, p: &PitFinal, x: Value) {
 fn main() {
     let dir = std::env::args().nth(1).expect("folder keluaran");
     let k = pit("k");
+    // argumen ke-2: hanya kasus dengan awalan ini
+    let hanya = std::env::args().nth(2).unwrap_or_default();
     let buat = |nm: &str, pj: Value, x: Value| {
+        if !nm.starts_with(&hanya) {
+            return None;
+        }
         let p = pit_final::buat(&pj).unwrap_or_else(|e| panic!("{nm}: {e}"));
+        if let Some(r) = &p.rapi {
+            println!("{nm}: menggantung {} · silang {} · tidak dipatuhi {} · bergelombang {} · tepi jalan {} · melompat {} · putus {}", r.gantung, r.silang, r.tak_patuh, r.gelombang, r.tepi, r.lompat, r.putus);
+        }
         tulis(&dir, nm, &pj, &p, x);
-        p
+        Some(p)
     };
     let datar = |n: usize, r: f64, z: f64, mode: &str, l: &[(&str, &str)], t: Value| {
         let mut pj = k.clone();
@@ -76,14 +84,26 @@ fn main() {
     let sw = pit("switchback");
     buat("7_switchback", sw, Value::Null);
     // batas topografi 200 x 160 m, turun sampai RL 310 (adegan video)
-    let mut pt = k.clone();
-    prm(&mut pt, &[("pA", "60"), ("pB", "5"), ("pN", "2"), ("srl", "330"), ("pZmin", "310")]);
-    pt["rOn"] = json!(true);
-    let (s, c) = 0.5f64.sin_cos();
-    let q: Vec<[f64; 2]> = [[-100.0, -80.0], [100.0, -80.0], [100.0, 80.0], [-100.0, 80.0]].iter().map(|[u, v]| [500_826.0 + u * c - v * s, 9_100_575.0 + u * s + v * c]).collect();
-    pt["base"] = json!({"kind": "poly", "src": ps_core::desain::ramp_luar::rapat(&q), "z": 330.0, "mode": "topo", "extra": []});
-    buat("8_batas_topo", pt, Value::Null);
+    let bt = |u0: f64, v0: f64, rot: f64, zb: &str, jalan: bool, l: &[(&str, &str)]| {
+        let mut pt = k.clone();
+        prm(&mut pt, &[("pA", "60"), ("pB", "5"), ("pN", "2"), ("srl", "330"), ("pZmin", zb)]);
+        prm(&mut pt, l);
+        pt["rOn"] = json!(jalan);
+        let (s, c) = rot.sin_cos();
+        let q: Vec<[f64; 2]> = [[-u0, -v0], [u0, -v0], [u0, v0], [-u0, v0]].iter().map(|[u, v]| [500_826.0 + u * c - v * s, 9_100_575.0 + u * s + v * c]).collect();
+        pt["base"] = json!({"kind": "poly", "src": ps_core::desain::ramp_luar::rapat(&q), "z": 330.0, "mode": "topo", "extra": []});
+        pt
+    };
+    buat("8_batas_topo", bt(100.0, 80.0, 0.5, "310", true, &[]), Value::Null);
+    buat("8b_batas_topo_tanpa_jalan", bt(100.0, 80.0, 0.5, "310", false, &[]), Value::Null);
+    buat("8c_batas_topo_besar", bt(170.0, 120.0, 0.2, "290", true, &[]), Value::Null);
+    buat("8d_batas_topo_bench_10", bt(150.0, 110.0, 1.1, "290", false, &[("pH", "10"), ("pA", "65"), ("pB", "6"), ("pN", "1")]), Value::Null);
+    // bidang miring: batas segi enam, tanpa jalan
+    let mut pt = datar(6, 90.0, 300.0, "topo", &p1, topo(|e, n| 300.0 + 0.12 * (e - 500_300.0) + 0.05 * (n - 9_100_300.0)));
+    prm(&mut pt, &[("pB", "4"), ("pN", "2"), ("srl", "300"), ("pZmin", "270")]);
+    buat("8e_batas_topo_bidang_miring", pt, Value::Null);
     // pit 6 dibaca ulang sebagai string tanpa tipe lalu diperdalam 15 m
+    let Some(p6) = p6 else { return };
     let l: Vec<Vec<[f64; 3]>> = p6.hasil.s.iter().map(|q| q.pts.clone()).collect();
     let z = p6.hasil.zmin - 15.0;
     let (p, _) = pit_final::perdalam(&pj, &l, z).unwrap();
