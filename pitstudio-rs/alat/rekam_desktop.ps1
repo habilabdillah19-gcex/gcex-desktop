@@ -8,6 +8,13 @@ using System; using System.Diagnostics; using System.Threading; using System.Run
 public static class W {
   [StructLayout(LayoutKind.Sequential)] public struct P { public int X, Y; }
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  // mesin uji tanpa mouse fisik: Windows tidak menggambar kursor, jadi posisi asli dicatat dan digambar oleh gabung_pembuka.py
+  public static System.Text.StringBuilder Jejak = new System.Text.StringBuilder();
+  public static double Kini() { return (DateTime.UtcNow - new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc)).TotalSeconds; }
+  static void Tulis(string n, int x, int y) { Jejak.Append(FormattableString.Invariant($"{n} {Kini():F4} {x} {y}\n")); }
+  public static bool KeJendela(IntPtr h, double x, double y, double ms) {
+    P q; q.X = (int)x; q.Y = (int)y; bool ok = ClientToScreen(h, ref q); Gerak(q.X, q.Y, ms); return ok;
+  }
   [DllImport("user32.dll")] public static extern bool GetCursorPos(out P p);
   [DllImport("user32.dll")] static extern void mouse_event(uint f, int x, int y, int d, IntPtr e);
   [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref P p);
@@ -19,11 +26,12 @@ public static class W {
     timeBeginPeriod(1); P a; GetCursorPos(out a); double dx = x - a.X, dy = y - a.Y; var s = Stopwatch.StartNew();
     while (true) {
       double u = Math.Min(s.Elapsed.TotalMilliseconds / ms, 1), e = u*u*u*(10 - 15*u + 6*u*u), k = 0.06*Math.Sin(Math.PI*e);
-      SetCursorPos((int)Math.Round(a.X + dx*e - dy*k), (int)Math.Round(a.Y + dy*e + dx*k));
+      int cx = (int)Math.Round(a.X + dx*e - dy*k), cy = (int)Math.Round(a.Y + dy*e + dx*k);
+      SetCursorPos(cx, cy); Tulis("gerak", cx, cy);
       if (u >= 1) return; Thread.Sleep(5);
     }
   }
-  public static void Klik() { mouse_event(2,0,0,0,IntPtr.Zero); Thread.Sleep(70); mouse_event(4,0,0,0,IntPtr.Zero); }
+  public static void Klik() { P a; GetCursorPos(out a); Tulis("klik", a.X, a.Y); mouse_event(2,0,0,0,IntPtr.Zero); Thread.Sleep(70); mouse_event(4,0,0,0,IntPtr.Zero); }
 }
 "@
 [W]::SetProcessDPIAware() | Out-Null
@@ -48,26 +56,28 @@ Get-ChildItem $dt, "$env:PUBLIC\Desktop" -Force | ForEach-Object { Write-Host "d
 Add-Type -AssemblyName System.Drawing
 $g = New-Object System.Drawing.Bitmap 1920, 1080; [System.Drawing.Graphics]::FromImage($g).CopyFromScreen(0, 0, 0, 0, $g.Size); $g.Save("$Hasil\desktop.png")
 [W]::SetCursorPos(1180, 640) | Out-Null
-$f = New-Object Diagnostics.ProcessStartInfo "ffmpeg", "-y -loglevel error -f gdigrab -framerate 30 -draw_mouse 1 -video_size 1920x1080 -i desktop -c:v libx264 -preset ultrafast -crf 10 -pix_fmt yuv420p `"$Hasil\desktop.mp4`""
-$f.RedirectStandardInput = $true; $f.UseShellExecute = $false; $f.CreateNoWindow = $true
-$ff = [Diagnostics.Process]::Start($f); $t = [Diagnostics.Stopwatch]::StartNew()
+$f = New-Object Diagnostics.ProcessStartInfo "ffmpeg", "-y -nostats -f gdigrab -framerate 30 -draw_mouse 0 -video_size 1920x1080 -i desktop -c:v libx264 -preset ultrafast -crf 10 -pix_fmt yuv420p `"$Hasil\desktop.mp4`""
+$f.RedirectStandardInput = $true; $f.RedirectStandardError = $true; $f.UseShellExecute = $false; $f.CreateNoWindow = $true
+$ff = [Diagnostics.Process]::Start($f); $log = $ff.StandardError.ReadToEndAsync(); $t = [Diagnostics.Stopwatch]::StartNew()
 function Catat($n) { "$n $($t.Elapsed.TotalSeconds.ToString('0.00', [cultureinfo]::InvariantCulture))" | Tee-Object -Append "$Hasil\waktu.txt" }
 Remove-Item "$Hasil\waktu.txt" -ErrorAction SilentlyContinue
 Start-Sleep 3; Catat gerak
-[W]::Gerak($ix, $iy, 1300); Start-Sleep -Milliseconds 350
-Catat klik; [W]::Klik(); Start-Sleep -Milliseconds 110; [W]::Klik()
+[W]::Gerak($ix, $iy, 1300); Start-Sleep -Milliseconds 100
+Catat klik; [W]::Klik(); Start-Sleep -Milliseconds 110; [W]::Klik(); Start-Sleep -Milliseconds 120; [W]::Gerak(1000, 620, 1100)
 $p = $null
 while ($t.Elapsed.TotalSeconds -lt 60 -and -not ($p -and $p.MainWindowHandle -ne 0)) { Start-Sleep -Milliseconds 100; $p = Get-Process PitStudio -ErrorAction SilentlyContinue }
 if (-not $p) { $ff.StandardInput.Write("q"); $ff.WaitForExit(30000) | Out-Null; throw "Pit Studio tidak terbuka" }
 Catat terbuka
-Start-Sleep 1; [W]::Gerak(1000, 620, 900)
-Start-Sleep 25; Catat siap
+Start-Sleep 12; $p = Get-Process PitStudio; Catat siap
 # letak tombol di dalam jendela (titik antarmuka x zoom 1,1); sama dengan tangkapan layar penuh
-function Tuju($x, $y, $ms) { $q = New-Object W+P; $q.X = $x; $q.Y = $y; [W]::ClientToScreen($p.MainWindowHandle, [ref]$q) | Out-Null; [W]::Gerak($q.X, $q.Y, $ms) }
+function Tuju($x, $y, $ms) { if (-not [W]::KeJendela($p.MainWindowHandle, $x, $y, $ms)) { throw "jendela Pit Studio tidak ditemukan" } }
 Tuju 527 17 1000; Start-Sleep -Milliseconds 250; [W]::Klik(); Start-Sleep -Milliseconds 900
 Tuju 562 49 450; Start-Sleep -Milliseconds 350; Catat penuh; [W]::Klik()
 Start-Sleep 2; [W]::Gerak(836, 704, 1000)
 Start-Sleep 5; Catat selesai
 $ff.StandardInput.Write("q"); $ff.WaitForExit(30000) | Out-Null
+[IO.File]::WriteAllText("$Hasil\jejak.txt", [W]::Jejak.ToString())
+# jam bingkai pertama (detik epoch) dari baris "start:" ffmpeg
+if ($log.Result -match "start: ([\d.]+)") { Set-Content "$Hasil\mulai.txt" $Matches[1] } else { Write-Host $log.Result; throw "jam mulai rekaman tidak terbaca" }
 $p.Refresh(); Write-Host "menjawab: $($p.Responding)"; $p.Kill()
 $kait.Keys | ForEach-Object { [Environment]::SetEnvironmentVariable($_, $null, "User") }
