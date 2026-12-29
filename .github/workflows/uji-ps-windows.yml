@@ -1,0 +1,84 @@
+name: Uji Pit Studio native di Windows
+
+# Menjalankan JENDELA PitStudio.exe di Windows (bukan hanya cargo test): buka project, Buat pit, ekspor, lalu naskah klik
+# otomatis. Tidak menerbitkan apa pun. Hasil: artefak berisi tangkapan layar, berkas ekspor dan log (dipakai VALIDASI.md).
+on:
+  push:
+    branches: [claude/pitstudio-native-migrasi]
+    paths: [.github/workflows/uji-ps-windows.yml, pitstudio-rs/ps-app/Cargo.toml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  uji:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            pitstudio-rs/target
+          key: psrs-${{ runner.os }}-${{ hashFiles('pitstudio-rs/Cargo.lock') }}
+          restore-keys: psrs-${{ runner.os }}-
+      - name: Bangun
+        working-directory: pitstudio-rs
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo build -p ps-app --release --locked
+          if ($LASTEXITCODE -ne 0) { throw "cargo build gagal" }
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Select-Object -Last 3 }
+      - name: Jalankan jendela
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+          $h = "$pwd\hasil"; New-Item -ItemType Directory -Force $h | Out-Null
+          # folder berspasi, tanpa instalasi: seperti pengguna membuka zip portabel
+          $d = "$env:RUNNER_TEMP\Pit Studio Uji"; New-Item -ItemType Directory -Force $d, "$d\cad" | Out-Null
+          Copy-Item pitstudio-rs\target\release\ps-app.exe "$d\PitStudio.exe"
+          Set-Content "$d\PitStudio_bahasa.txt" "id"
+          $env:PITSTUDIO_CADANGAN_DIR = "$d\cad"
+          function Layar($f) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $g = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($g).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $g.Save($f)
+          }
+          $gagal = @()
+          # 1. buka project -> Buat pit -> ekspor empat berkas
+          foreach ($n in "k", "switchback") {
+            $gz = [IO.File]::OpenRead("$pwd\pitstudio-rs\data\proyek\$n.pit.json.gz"); $pj = "$d\$n.pit.json"; $o = [IO.File]::Create($pj)
+            (New-Object IO.Compression.GZipStream $gz, ([IO.Compression.CompressionMode]::Decompress)).CopyTo($o); $o.Close(); $gz.Close()
+            New-Item -ItemType Directory -Force "$h\$n" | Out-Null
+            $env:PITSTUDIO_PIT = $pj; $env:PITSTUDIO_BUAT = "1"; $env:PITSTUDIO_EKSPOR = "$h\$n"
+            $w = [Diagnostics.Stopwatch]::StartNew()
+            $p = Start-Process "$d\PitStudio.exe" -WorkingDirectory $d -PassThru -RedirectStandardError "$h\$n.log"
+            while ($w.Elapsed.TotalSeconds -lt 240 -and -not $p.HasExited -and (Get-ChildItem "$h\$n").Count -lt 4) { Start-Sleep 1 }
+            Start-Sleep 6; $p.Refresh()
+            Write-Host "$n : $((Get-ChildItem "$h\$n").Count) berkas, $([int]$w.Elapsed.TotalSeconds) dtk, memori $([int]($p.WorkingSet64/1MB)) MB, judul '$($p.MainWindowTitle)', menjawab $($p.Responding)"
+            Layar "$h\$n.png"
+            if ((Get-ChildItem "$h\$n").Count -lt 4 -or $p.HasExited -or -not $p.Responding) { $gagal += $n }
+            if (-not $p.HasExited) { $p.CloseMainWindow() | Out-Null; if (-not $p.WaitForExit(8000)) { $p.Kill() } }
+          }
+          Remove-Item Env:PITSTUDIO_PIT, Env:PITSTUDIO_BUAT, Env:PITSTUDIO_EKSPOR
+          # 2. naskah klik: tombol, isian dan gambar di area 3D ditekan lewat antarmuka, hasilnya diperiksa naskah
+          foreach ($s in "uji_celah", "pamer4") {
+            New-Item -ItemType Directory -Force "$h\$s" | Out-Null
+            $env:PITSTUDIO_NASKAH = $s; $env:PITSTUDIO_NASKAH_DBG = "1"; $env:PITSTUDIO_UKURAN = "1366x768"
+            $env:PITSTUDIO_REKAM = "$d\$s.mp4"; $env:PITSTUDIO_REKAM_FPS = "4"; $env:PITSTUDIO_REKAM_CUPLIK = "$h\$s"
+            $p = Start-Process "$d\PitStudio.exe" -WorkingDirectory $d -PassThru -RedirectStandardError "$h\$s.log"
+            if (-not $p.WaitForExit(900000)) { Layar "$h\$s-macet.png"; $p.Kill() }
+            Select-String -Path "$h\$s.log" -Pattern "GAGAL|selesai|panicked" | ForEach-Object { Write-Host $_.Line }
+            if (-not (Select-String -Path "$h\$s.log" -Pattern "naskah selesai: .* 0 gagal" -Quiet)) { $gagal += $s }
+          }
+          if ($gagal) { throw "gagal: $($gagal -join ', ')" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uji-ps-windows
+          path: hasil
+          retention-days: 14
