@@ -824,6 +824,33 @@ async def k46_shell_blok_gabungan(ctx):
     return ok, {'kandidat': K[:3], 'terbaik': s['best'], 'galat': er[:2]}
 
 
+async def k47_topo_rapat_lantai_lebar(ctx):
+    """Bug 0.1.53 (audit data MDA nyata, 30 Des 2026): (1) topografi yang sebagian titiknya sangat rapat kehilangan hampir seluruh permukaan
+    presisinya, karena batas buang segitiga = 8 x median sisi; laporan kurang 98 % tanpa peringatan. (2) raster desain impor membuang SEMUA
+    segitiga > 30 m, jadi lantai lebar dan ruas string panjang berlubang. Acuan: bidang topografi dan pit kotak yang rumusnya diketahui."""
+    ft = lambda e, n: 290 + 0.04 * (e - E0 - 200)
+    p = pathlib.Path(tulis_str('topo_rapat', ft)); s = p.read_text(encoding='ascii').splitlines(); ujung = s.index('0, 0.000, 0.000, 0.000, END')
+    rapat = []
+    for j in range(200):
+        rapat += [f'1, {N0 + 2 + j * .2:.3f}, {E0 + 2 + i * .2:.3f}, {ft(E0 + 2 + i * .2, 0):.3f},' for i in range(200)] + ['0, 0.000, 0.000, 0.000,']
+    p.write_text('\n'.join(s[:ujung] + rapat + s[ujung:]), encoding='ascii')
+    pit = tulis_pit_kotak('pit_rapat'); mdl, _ = tulis_mdl_gabungan('bm_rapat', True); galat = []
+    m = 5 / math.tan(math.radians(70))
+
+    def fd(e, n):  # RL pit kotak: lantai 80 x 80 m, 8 bench 5 m
+        h = max(abs(e - EC), abs(n - NC)) - 40; k, r = divmod(max(h, 0), m + 4)
+        return 260 + 5 * k + min(5, r / m * 5) if h > 0 else 260
+    harap = sum(max(0, ft(x, 0) - fd(x, y)) for x in (EC - 100 + i + .5 for i in range(200)) for y in (NC - 100 + j + .5 for j in range(200)))
+    h = {}
+    for nm, masuk, on in (('presisi', '#epf', True), ('raster pit final', '#sff', False)):
+        pg, er = await buka(ctx); await impor_topo(pg, str(p)); await pg.set_input_files(masuk, pit); await pg.wait_for_timeout(2500)
+        await pg.evaluate('()=>__PS3.bmTopo.open()'); await pg.set_input_files('#gtf', mdl); await tunggu(pg, '()=>__PS3.bmTopo.file()', 30)
+        await pg.evaluate('v=>{__PS3.px.S.on=v}', on); d = await pg.evaluate("()=>__PS3.bmTopo.run({md:'des'})"); h[nm] = d.get('vol') or d.get('err'); galat += er
+        await pg.close()
+    ok = all(isinstance(v, (int, float)) and abs(v / harap - 1) < 0.02 for v in h.values()) and not galat
+    return ok, {'harap': harap, **h, 'galat': galat[:2]}
+
+
 def tulis_str_rinci():
     """Desain bulanan sintetis: string 1 (crest, deskripsi 2 kolom), dua string 8 (batas desain, satu berdeskripsi, satu tanpa),
     lalu string 3 yang langsung menyusul string 8 tanpa record pemisah. Versi teks dan biner (record panjang berubah-ubah)."""
@@ -1316,7 +1343,8 @@ async def main():
                   ('43 lereng menurut azimut: sudut muka dan berm tiap arah dinding sesuai sektornya', lambda: k43_lereng_azimut(ctx)),
                   ('44 isian geoteknik kosong tetap kosong setelah project dibuka ulang', lambda: k44_isian_kosong_dibuka_ulang(ctx)),
                   ('45 blok gabungan ratusan meter: volume laporan = hitung ulang per sub-blok minimum model', lambda: k45_blok_gabungan(ctx)),
-                  ('46 optimasi pit shell: blok gabungan dibagi ke semua sel yang diisinya', lambda: k46_shell_blok_gabungan(ctx))]
+                  ('46 optimasi pit shell: blok gabungan dibagi ke semua sel yang diisinya', lambda: k46_shell_blok_gabungan(ctx)),
+                  ('47 topografi bertitik rapat dan lantai pit lebar: permukaan laporan utuh', lambda: k47_topo_rapat_lantai_lebar(ctx))]
         if HANYA:
             jalur = [j for j in jalur if j[0].split()[0] in HANYA]
         for nm, fn in jalur:

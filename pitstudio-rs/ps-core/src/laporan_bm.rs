@@ -105,11 +105,13 @@ impl Raster {
     }
 }
 
-/// TIN HTML (`tinFrom(L, maxE)` tanpa garis patah): titik kembar (dibulatkan 1 cm) disatukan, Delaunay dari koordinat
-/// dikurangi origin `o`, segitiga bersisi > `max_e` (bila > 0) dibuang. Hasil: (X, Y, Z, T).
+/// TIN HTML tanpa garis patah: topografi `tinFrom(L, 0)`; desain impor (`max_e` > 0) `tinFrom(strRapat(L, 10), maxE, false, true)`. Titik kembar (dibulatkan 1 cm) disatukan, Delaunay dari koordinat
+/// dikurangi origin `o`, segitiga bersisi > `max_e` yang tersambung ke tepi luar dibuang. Hasil: (X, Y, Z, T).
 pub fn tin_html(l: &[Vec<[f64; 3]>], o: [f64; 2], max_e: f64) -> Option<(Vec<f64>, Vec<f64>, Vec<f64>, Vec<u32>)> {
     let mut key: HashMap<(i64, i64), usize> = HashMap::new();
     let (mut x, mut y, mut z) = (Vec::new(), Vec::new(), Vec::new());
+    let rapat = if max_e > 0.0 { crate::tin::str_rapat(l, 10.0) } else { Vec::new() };
+    let l = if max_e > 0.0 { &rapat[..] } else { l };
     for g in l {
         for q in g {
             if !(q[0].is_finite() && q[1].is_finite()) {
@@ -134,18 +136,10 @@ pub fn tin_html(l: &[Vec<[f64; 3]>], o: [f64; 2], max_e: f64) -> Option<(Vec<f64
         c[i * 2 + 1] = y[i] - o[1];
     }
     let d = delaunay(&c)?;
-    let mut t = Vec::with_capacity(d.triangles.len());
-    for q in d.triangles.chunks_exact(3) {
-        if max_e > 0.0 {
-            let mut m = 0f64;
-            for (a, b) in [(q[0], q[1]), (q[1], q[2]), (q[2], q[0])] {
-                m = m.max(js_hypot(x[a as usize] - x[b as usize], y[a as usize] - y[b as usize]));
-            }
-            if m > max_e {
-                continue;
-            }
-        }
-        t.extend_from_slice(q);
+    let mut t = d.triangles;
+    if max_e > 0.0 {
+        let b = crate::tin::tepi_panjang(&t, &d.halfedges, &x, &y, max_e);
+        t = t.chunks_exact(3).zip(b).filter(|q| !q.1).flat_map(|q| q.0.iter().copied()).collect();
     }
     Some((x, y, z, t))
 }

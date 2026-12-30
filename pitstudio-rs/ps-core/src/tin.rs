@@ -565,8 +565,8 @@ fn indeks(ox: f64, oy: f64, c: Vec<f64>, z: Vec<f64>, t: Vec<u32>, skip: Option<
     Some(Tin { ox, oy, c, z, t, x0, y0, cs, gx, gy, cnt, lst, nt, n, buang: skip.unwrap_or_default() })
 }
 
-/// `TINZ(P, {faktor, tepi})`: titik ditriangulasi Delaunay (titik < 1 mm disatukan, Z rata-rata).
-pub fn tinz(p: &[[f64; 3]], faktor: f64, tepi: bool) -> Option<Tin> {
+/// `TINZ(P, {faktor, tepi, lantai})`: `lantai` = batas panjang sisi paling kecil (m). Titik ditriangulasi Delaunay (titik < 1 mm disatukan, Z rata-rata).
+pub fn tinz(p: &[[f64; 3]], faktor: f64, tepi: bool, lantai: f64) -> Option<Tin> {
     let (mut x, mut y, mut z, mut k) = (Vec::<f64>::new(), Vec::<f64>::new(), Vec::<f64>::new(), Vec::<f64>::new());
     let mut m: HashMap<(i64, i64), usize> = HashMap::new();
     let bulat = |v: f64| (v * 1000.0 + 0.5).floor() as i64; // Math.round
@@ -617,7 +617,7 @@ pub fn tinz(p: &[[f64; 3]], faktor: f64, tepi: bool) -> Option<Tin> {
         }
         let mut srt = mx.clone();
         srt.sort_by(|a, b| a.total_cmp(b));
-        let lim = faktor * srt[srt.len() >> 1];
+        let lim = (faktor * srt[srt.len() >> 1]).max(lantai);
         let mut sk: Vec<bool> = mx.iter().map(|&v| v > lim).collect();
         if tepi {
             let h = &d.halfedges;
@@ -668,6 +668,44 @@ pub fn tinz_tri(x: &[f64], y: &[f64], z: &[f64], tri: &[u32]) -> Option<Tin> {
     indeks(ox, oy, c, z.to_vec(), tri[..3 * nt].to_vec(), None)
 }
 
+/// `tinTepi`: segitiga bersisi > `mx` yang tersambung ke tepi luar TIN lewat segitiga panjang lain (lantai pit lebar di tengah tidak ikut).
+pub fn tepi_panjang(t: &[u32], h: &[i32], x: &[f64], y: &[f64], mx: f64) -> Vec<bool> {
+    let panjang = |q: usize| {
+        let d = |a: usize, b: usize| js_hypot(x[t[3 * q + a] as usize] - x[t[3 * q + b] as usize], y[t[3 * q + a] as usize] - y[t[3 * q + b] as usize]);
+        d(0, 1).max(d(1, 2)).max(d(2, 0)) > mx
+    };
+    let mut b = vec![false; t.len() / 3];
+    let mut antre: Vec<usize> = (0..h.len()).filter(|&e| h[e] < 0).map(|e| e / 3).collect();
+    while let Some(q) = antre.pop() {
+        if !b[q] && panjang(q) {
+            b[q] = true;
+            antre.extend((0..3).filter_map(|k| (h[3 * q + k] >= 0).then_some(h[3 * q + k] as usize / 3)));
+        }
+    }
+    b
+}
+
+/// `strRapat`: ruas string > `step` m dipecah; titik asli tetap.
+pub fn str_rapat(l: &[Vec<[f64; 3]>], step: f64) -> Vec<Vec<[f64; 3]>> {
+    l.iter()
+        .map(|g| {
+            let mut o: Vec<[f64; 3]> = Vec::with_capacity(g.len());
+            for (i, q) in g.iter().enumerate() {
+                if i > 0 {
+                    let p = g[i - 1];
+                    let m = (js_hypot(q[0] - p[0], q[1] - p[1]) / step).ceil() as i64;
+                    for k in 1..m {
+                        let t = k as f64 / m as f64;
+                        o.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]);
+                    }
+                }
+                o.push(*q);
+            }
+            o
+        })
+        .collect()
+}
+
 /// `pxRapat`: titik string dirapatkan tiap `step` m sepanjang string (titik ber-NaN dilewati).
 pub fn rapat(l: &[Vec<[f64; 3]>], step: f64) -> Vec<[f64; 3]> {
     let mut out = Vec::new();
@@ -692,12 +730,13 @@ pub fn rapat(l: &[Vec<[f64; 3]>], step: f64) -> Vec<[f64; 3]> {
     out
 }
 
-/// `pxOfStrings`: permukaan dari string (topografi / pit final impor) — dirapatkan 2 m, segitiga panjang di tepi dibuang.
+/// `pxOfStrings`: permukaan dari string (topografi / pit final impor) — dirapatkan 2 m, segitiga panjang (> 8 × median, paling sedikit 30 m)
+/// di tepi dibuang. Tanpa batas 30 m, kontur as-built yang titiknya sangat rapat kehilangan hampir seluruh permukaannya.
 pub fn dari_string(l: &[Vec<[f64; 3]>]) -> Option<Tin> {
     if l.is_empty() {
         return None;
     }
-    tinz(&rapat(l, 2.0), 8.0, true)
+    tinz(&rapat(l, 2.0), 8.0, true, 30.0)
 }
 
 /// topografi untuk tampilan & RL di 3D: Delaunay penuh seperti `tinFrom(L,0)` HTML, segitiga panjang tidak dibuang

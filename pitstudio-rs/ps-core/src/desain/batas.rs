@@ -277,7 +277,7 @@ impl Fin {
                 e.1 = e.2.clone();
             }
         }
-        let g = tin_pit::tin_from(l, 30.0, false, m.k.o).ok().map(|t| tin_pit::grid_of(&t, Some(1.0)));
+        let g = tin_pit::tin_desain_impor(l, m.k.o).ok().map(|t| tin_pit::grid_of(&t, Some(1.0)));
         // finBuild
         let mut lv: Vec<Lv> = mp.into_iter().map(|(k, t, c)| Lv { z: k as f64 / 100.0, c: if !c.is_empty() { c } else { t.clone() }, p: t }).collect();
         lv.sort_by(|a, b| a.z.partial_cmp(&b.z).unwrap());

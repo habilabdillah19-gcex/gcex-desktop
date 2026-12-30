@@ -52,8 +52,12 @@ def mdl() -> str:
 
 
 def tinz() -> str:
-    return ("/* a42: TIN presisi GC-Ex Block Model (Delaunay + interpolasi linear dalam segitiga) — disalin APA ADANYA dari web-src/tinz.js */\n"
-            + baca(ROOT / "web-src" / "tinz.js"))
+    kode, a = baca(ROOT / "web-src" / "tinz.js"), "lim = opt.faktor * med;"
+    if kode.count(a) != 1:
+        raise SystemExit("bangun_ps: tinz.js GC-Ex berubah, opsi `lantai` Pit Studio tidak cocok lagi")
+    return ("/* a42: TIN presisi GC-Ex Block Model (Delaunay + interpolasi linear dalam segitiga) — disalin dari web-src/tinz.js + opsi\n"
+            "   `lantai` (batas panjang sisi paling kecil, m) khusus Pit Studio 0.1.54 */\n"
+            + kode.replace(a, "lim = Math.max(opt.faktor * med, opt.lantai || 0);"))
 
 
 def bangun() -> str:

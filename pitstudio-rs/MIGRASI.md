@@ -485,6 +485,10 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
 - **Optimasi pit shell**: `pitshell::agg` (= `PSCF.isi` + `tutup`) membagi volume blok ke voxel menurut irisannya dan memotongnya di topografi kolom (`BlokIn.uk`; `None` = titik pusat,
   aturan lama). Ruang kosong voxel puncak kini hanya bagian di bawah topografi. Di HTML desktop, `/pitshell/run` tidak dipakai lagi: blok diambil lewat `/mdl/subset` per lapisan RL, mesin = JS.
   `backend/gcex_backend/pitshell.py` tidak diubah (masih menurut pusat). Kunci baru `pitshell/pitshell_campur.json.gz` (perekam `ekspor_pitshell.js … campur`), regresi HTML 46.
+- **Permukaan string** (audit as-built nyata, tidak disertakan di repo): `tin::dari_string` (= `pxOfStrings`) membuang segitiga > 8 × median yang tersambung ke tepi; pada kontur bertitik
+  sangat rapat batas itu hanya ± 1 m dan pembuangan merambat ke seluruh permukaan. Kini batasnya paling sedikit 30 m (`lantai`). Raster desain impor (`tin_html` dengan `max_e`,
+  `tin_pit::tin_desain_impor` = `finFromL`) merapatkan string 10 m (`str_rapat`) dan hanya membuang segitiga > 30 m yang tersambung ke tepi (`tepi_panjang` = `tinTepi`); dulu semua dibuang.
+  Di HTML opsi `lantai` dipasang ke salinan `tinz.js` oleh `bangun_ps.py`; **GC-Ex tidak diubah** dan memakai resep lama. Regresi HTML 47, native `permukaan_rapat`.
 - **Belum**: aturan proporsional menguji poligon dan bench dari pusat blok utuh; tampilan 3D memilih blok menurut pusatnya.
 
 ### 0.9.9 (30 Des 2026) — lereng menurut azimut + transisi antarzona

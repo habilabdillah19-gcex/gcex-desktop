@@ -1,7 +1,8 @@
 /* a43: PERMUKAAN HITUNG PRESISI untuk laporan block model — resep GC-Ex Block Model (rpbm.js / tinz.js / tinhr.js), yang
    sudah dicocokkan pemilik dengan DTM Surpac (pit_z3south_r4: rata |dz| 0,86 → 0,05 m):
    1) sumber STRING (topografi, pit final impor) dirapatkan tiap 2 m sepanjang string, lalu ditriangulasi Delaunay;
-      segitiga bersisi > 8 × median dibuang hanya bila tersambung ke tepi luar (kipas di cekungan tepi);
+      segitiga bersisi > 8 × median (paling sedikit 30 m, 0.1.54) dibuang hanya bila tersambung ke tepi luar (kipas di cekungan tepi). Tanpa batas 30 m, kontur
+      as-built yang titiknya sangat rapat (median sisi 0,1 m) kehilangan hampir seluruh permukaannya;
    2) desain buatan Pit Studio memakai SEGITIGA TIN desainnya sendiri apa adanya (string = garis patah), tanpa triangulasi ulang;
    3) Z di (x,y) = interpolasi LINEAR di dalam segitiga yang memuat titik itu; di luar segitiga = di luar permukaan (blok tidak dihitung);
    4) cara Surpac: blok utuh masuk bila TITIK PUSATNYA di bawah / pada topografi dan di atas / pada desain;
@@ -9,7 +10,7 @@
    Sebelumnya Pit Studio membaca Z dari raster TIN (sel 1 m atau lebih) dengan interpolasi bilinear. */
 const PX={wm:new WeakMap(),on:true,n:4};
 function pxRapat(L,step){const P=[];for(const l of L){let p=null;for(const q of l){if(!(q[0]===q[0]&&q[1]===q[1]&&q[2]===q[2]))continue;if(p){const d=Math.hypot(q[0]-p[0],q[1]-p[1]),m=Math.ceil(d/step);for(let k=1;k<m;k++){const t=k/m;P.push({x:p[0]+(q[0]-p[0])*t,y:p[1]+(q[1]-p[1])*t,z:p[2]+(q[2]-p[2])*t});}}P.push({x:q[0],y:q[1],z:q[2]});p=q;}}return P;}
-function pxOfStrings(L){if(!L||!L.length||!window.TINZ)return null;let c=PX.wm.get(L);if(c&&c.n===L.length)return c.t;let t=null;try{t=window.TINZ(pxRapat(L,2),{faktor:8,tepi:true});}catch(e){console.warn('px',e);}PX.wm.set(L,{n:L.length,t});return t;}
+function pxOfStrings(L){if(!L||!L.length||!window.TINZ)return null;let c=PX.wm.get(L);if(c&&c.n===L.length)return c.t;let t=null;try{t=window.TINZ(pxRapat(L,2),{faktor:8,tepi:true,lantai:30});}catch(e){console.warn('px',e);}PX.wm.set(L,{n:L.length,t});return t;}
 function pxOfTin(tin){if(!tin||!tin.T||!tin.X||!window.TINZ)return null;let c=PX.wm.get(tin);if(c&&c.n===tin.T.length)return c.t;const nt=tin.T.length/3|0,I=new Uint32Array(nt),J=new Uint32Array(nt),K=new Uint32Array(nt);for(let q=0;q<nt;q++){I[q]=tin.T[3*q];J[q]=tin.T[3*q+1];K[q]=tin.T[3*q+2];}
  let t=null;try{t=window.TINZ(null,{tri:{x:tin.X,y:tin.Y,z:tin.Z,i:I,j:J,k:K}});}catch(e){console.warn('px',e);}PX.wm.set(tin,{n:tin.T.length,t});return t;}
 /* fungsi z(x,y) → angka atau NaN; null bila sumber presisi tidak tersedia (pemanggil kembali ke raster) */

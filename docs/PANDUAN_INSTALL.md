@@ -6799,6 +6799,9 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Hitung ulang** laporan block model, blok tambang, dan Pit Schedule lama bila model Anda punya blok gabungan. Model yang semua bloknya berukuran seragam hampir tidak berubah.
 - **Optimasi pit shell** juga diperbaiki: volume tiap blok dibagi ke semua sel hitung yang diisinya dan dipotong tepat di topografi (dulu satu blok utuh masuk ke satu sel).
   Jalankan ulang optimasi lama, termasuk untuk model yang bloknya seragam, karena sel di tepi topografi ikut berubah sedikit.
+- **Permukaan as-built dan desain impor:** as-built yang titik konturnya sangat rapat dulu bisa kehilangan hampir seluruh permukaan hitungnya, dan volumenya jauh terlalu
+  kecil **tanpa peringatan**. Pit final impor berlubang di lantai yang lebarnya lebih dari 30 m atau di ruas string yang panjang, sehingga volume Pit Schedule dan staging kurang.
+  **Hitung ulang** laporan yang memakai as-built hasil survei atau pit final impor.
 - Ukuran sub-blok minimum kini mengikuti model, jadi hasil untuk pit atau poligon kecil tidak lagi bergantung pada blok mana yang kebetulan termuat.
 - **Batas yang diketahui:** aturan **proporsional** masih menilai batas poligon dan nomor bench dari pusat blok utuh. Untuk model dengan blok gabungan, pakai aturan bawaan
   (**pusat blok**).

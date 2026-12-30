@@ -38,6 +38,15 @@ fn js_round(v: f64) -> f64 {
 /// `tinFrom(L, maxE, brk)`. `o` = titik acuan project (`O`): Delaunay dihitung pada koordinat relatif O.
 /// Galat "titik terlalu sedikit" bila < 3 titik unik (sama dengan HTML).
 pub fn tin_from(l: &[Vec<[f64; 3]>], max_e: f64, brk: bool, o: [f64; 3]) -> Result<TinPit, String> {
+    tin_from_tepi(l, max_e, brk, o, false)
+}
+
+/// Permukaan desain impor (`finFromL` 0.1.54): `tinFrom(strRapat(L, 10), 30, false, true)`.
+pub fn tin_desain_impor(l: &[Vec<[f64; 3]>], o: [f64; 3]) -> Result<TinPit, String> {
+    tin_from_tepi(&crate::tin::str_rapat(l, 10.0), 30.0, false, o, true)
+}
+
+fn tin_from_tepi(l: &[Vec<[f64; 3]>], max_e: f64, brk: bool, o: [f64; 3], tepi: bool) -> Result<TinPit, String> {
     let mut key: HashMap<(i64, i64), u32> = HashMap::new();
     let (mut x, mut y, mut z, mut ce) = (Vec::new(), Vec::new(), Vec::new(), Vec::<u32>::new());
     for s in l {
@@ -75,8 +84,13 @@ pub fn tin_from(l: &[Vec<[f64; 3]>], max_e: f64, brk: bool, o: [f64; 3]) -> Resu
         tin_constrain(&mut tri, &mut he, &c, &ce);
     }
     let mut t = Vec::with_capacity(tri.len());
-    for q in tri.chunks_exact(3) {
-        if max_e > 0.0 {
+    let buang = if tepi { crate::tin::tepi_panjang(&tri, &he, &x, &y, max_e) } else { Vec::new() };
+    for (qi, q) in tri.chunks_exact(3).enumerate() {
+        if tepi {
+            if buang[qi] {
+                continue;
+            }
+        } else if max_e > 0.0 {
             let mut m = 0f64;
             for (a, b) in [(q[0], q[1]), (q[1], q[2]), (q[2], q[0])] {
                 let (a, b) = (a as usize, b as usize);
