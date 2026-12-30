@@ -6882,3 +6882,10 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 **Kadar × Ton bisa lebih besar daripada metal** bila sebagian ton tidak berkadar: kolom Ton tetap seluruh tonase, metal hanya dari ton berkadar.
 
 Menunggu contoh berkas dari pemilik: DTM biner berekaman 29 bita (masih ditolak). Drillhole belum memuat perubahan di bagian ini.
+
+## 415. Pit Shell Optimization 0.1.15 — pembaca `.mdl` disamakan dengan GC-Ex Block Model (30 Des 2026)
+
+- Salinan pembaca block model `.mdl` diperbarui dari sumber bersama (Block Model 0.24.132 / Pit Studio 0.1.55).
+- **Tidak ada angka yang berubah**: Pit Shell Optimization memuat seluruh model, tanpa saringan pit / topografi. Tidak perlu menghitung ulang.
+- Untuk pengembang: setiap perubahan `web-src/mdlattr.js`, pembaca `.mdl` di `web-src/gcex_base.html`, atau `mdl()` di `web-src-ps/bangun_ps.py`
+  harus diikuti `python web-src-pso/sisip_mdl.py` lalu `python web-src-pso/bangun_pso.py`, dan versi `builder-pso.json` naik.
