@@ -734,6 +734,75 @@ async def k23_blok_induk(ctx):
                 'cara_lama_pusat_induk': lama and lama.get('vol'), 'galat': er[:3] or [a.get('err'), d.get('err'), p.get('err')], 'panggilan_beruntun': [x.get('err') or x.get('vol') for x in ganda]}
 
 
+def tulis_mdl_gabungan(nama, kepala):
+    """Block model .mdl sintetis berisi blok GABUNGAN 384 x 384 x 192 m (level 2 dari kotak 1536 x 1536 x 768 m); sub-blok minimum model
+    1,5 x 1,5 x 0,75 m (level 10). Empat blok bertemu di (EC - 20, NC - 20), jadi pusatnya > 170 m dari tengah area. Ukuran minimum
+    diketahui dari header (kepala=True) atau dari satu blok minimum di sudut terjauh model (kepala=False)."""
+    RT, O = (1536.0, 1536.0, 768.0), (EC - 788.0, NC - 788.0, 212.0)
+    i32, f64 = (lambda v: struct.pack('>i', v)), (lambda v: struct.pack('>d', v))
+    H = [b'### Block Model ###\nVersion 4.0\n', b'\0', nama.encode() + b'.mdl', b'\0', b'\0', i32(1) + i32(9) + i32(10) if kepala else bytes(12)]
+    H += [f64(v) for v in O + RT + RT] + [i32(0), i32(2)]
+    for n, d in (('au', 0.0), ('sg', 2.6)):
+        H += [n.encode(), b'\0', i32(0), i32(2), i32(2), f64(d), b'\0']
+    H.append(i32(0)); out = bytearray(b''.join(H))
+
+    def rec(lv, ix, iy, iz):
+        dg = ixb = lo = 0
+        for l in range(1, lv + 1):
+            b = lv - l; d = (((ix >> b) & 1) << 2) | (((iy >> b) & 1) << 1) | ((iz >> b) & 1)
+            if l <= 3:
+                dg |= d << (3 * (l - 1))
+            elif l <= 9:
+                ixb |= d << (3 * (l - 4))
+            else:
+                lo |= d << (3 * (l - 10))
+        out.extend(struct.pack('>II', (ixb << 14) | (dg << 5) | lv, lo) + f64(1.5) + f64(2.5))
+    for q in range(64):
+        if kepala or q != 63:
+            rec(2, q >> 4, (q >> 2) & 3, q & 3)
+    if not kepala:
+        rec(10, 1023, 1023, 1023)
+    out += b'\xff' * 8 + bytes(16)
+    p = TMP / f'{nama}.mdl'; p.write_bytes(bytes(out)); return str(p), O
+
+
+async def k45_blok_gabungan(ctx):
+    """Bug 0.1.53 (audit dengan block model nyata, 30 Des 2026): blok gabungan ratusan meter dibuang bila PUSATNYA di luar jendela baca,
+    ukuran sub-blok minimum diambil dari blok terkecil yang kebetulan termuat, dan satu blok dipecah paling banyak 65.536 bagian.
+    Volume laporan harus sama dengan hitung ulang per sub-blok minimum model (1,5 x 1,5 x 0,75 m)."""
+    info, ok = {}, True
+    for kepala in (True, False):
+        pg, er = await buka(ctx)
+        await impor_topo(pg, tulis_str('topo_gabungan', lambda e, n: 290 + 0.04 * (e - E0 - 200)))
+        await pg.set_input_files('#epf', tulis_pit_kotak('pit_gabungan')); await tunggu(pg, '()=>__PS3.shell.floor()===260', 30)
+        mdl, O = tulis_mdl_gabungan('bm_gabungan', kepala)
+        await pg.evaluate('()=>__PS3.bmTopo.open()'); await pg.set_input_files('#gtf', mdl); await tunggu(pg, '()=>__PS3.bmTopo.file()', 30)
+        poly = [[EC - 31, NC - 33], [EC + 29, NC - 30], [EC + 30, NC + 31], [EC - 32, NC + 28]]
+        K = [(O[0] + (i + .5) * 1.5, O[1] + (j + .5) * 1.5) for i in range(1024) for j in range(1024)
+             if abs(O[0] + (i + .5) * 1.5 - EC) < 120 and abs(O[1] + (j + .5) * 1.5 - NC) < 120]
+        Z = await pg.evaluate('(p)=>__PS3.bmTopo.zz(p)', K)
+
+        def dalam(x, y):
+            c = False
+            for a in range(4):
+                (x1, y1), (x2, y2) = poly[a], poly[(a + 1) % 4]
+                if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+                    c = not c
+            return c
+        n = lambda z: max(0, math.floor((z - O[2]) / .75 - .5) + 1)  # jumlah pusat sub-blok di bawah / pada z
+        hP = sum(n(zt) for k, (zt, zd) in zip(K, Z) if zt is not None and dalam(*k)) * 1.6875
+        hD = sum(n(zt) - n(zd - 1e-9) for k, (zt, zd) in zip(K, Z) if zt is not None and zd is not None and zd < zt) * 1.6875
+        p = await pg.evaluate("(p)=>__PS3.bmTopo.run({md:'topo',poly:p})", poly)
+        d = await pg.evaluate("()=>__PS3.bmTopo.run({md:'des'})")
+        vd = d['vol'] - d['unc'] if not d.get('err') else None
+        dekat = lambda x, y: x is not None and y > 0 and abs(x - y) <= 1e-6 * y
+        ok = ok and dekat(p.get('vol'), hP) and dekat(vd, hD) and d.get('unc') == 0 and not er
+        info['header' if kepala else 'blok terjauh'] = {'poligon_app_harap': [p.get('vol') or p.get('err'), hP], 'desain_app_harap': [vd or d.get('err'), hD],
+                                                        'tanpa_blok': d.get('unc'), 'galat': er[:3]}
+        await pg.close()
+    return ok, info
+
+
 def tulis_str_rinci():
     """Desain bulanan sintetis: string 1 (crest, deskripsi 2 kolom), dua string 8 (batas desain, satu berdeskripsi, satu tanpa),
     lalu string 3 yang langsung menyusul string 8 tanpa record pemisah. Versi teks dan biner (record panjang berubah-ubah)."""
@@ -1224,7 +1293,8 @@ async def main():
                   ('41 ramp di luar poligon: tepi luar jalan lebih pendek dari tepi dalam', lambda: k41_ramp_luar_tepi_pendek(ctx)),
                   ('42 jalan baru menyambung ujung jalan lama saat pit diperdalam', lambda: k42_jalan_perdalam_menyambung(ctx)),
                   ('43 lereng menurut azimut: sudut muka dan berm tiap arah dinding sesuai sektornya', lambda: k43_lereng_azimut(ctx)),
-                  ('44 isian geoteknik kosong tetap kosong setelah project dibuka ulang', lambda: k44_isian_kosong_dibuka_ulang(ctx))]
+                  ('44 isian geoteknik kosong tetap kosong setelah project dibuka ulang', lambda: k44_isian_kosong_dibuka_ulang(ctx)),
+                  ('45 blok gabungan ratusan meter: volume laporan = hitung ulang per sub-blok minimum model', lambda: k45_blok_gabungan(ctx))]
         if HANYA:
             jalur = [j for j in jalur if j[0].split()[0] in HANYA]
         for nm, fn in jalur:

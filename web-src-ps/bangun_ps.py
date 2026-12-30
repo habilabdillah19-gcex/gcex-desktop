@@ -31,8 +31,23 @@ def mdl() -> str:
     kode = src[a:b].replace("/* @@MDLATTR@@ */", "")
     c = src.index("SA.surfAt=function")
     kode += src[c:src.index("\n", c)] + "\n"
-    return ("/* a35: pembaca block model Surpac .mdl (Version 4.0) — dirakit APA ADANYA dari GC-Ex Block Model oleh bangun_ps.py\n"
-            "   (web-src/mdlattr.js + web-src/gcex_base.html: SA.mdlHead / mdlParseHead / mdlDeps / readMDL / mdlExpr / surfAt). */\n"
+    # khusus Pit Studio (0.1.54), GC-Ex tidak berubah: (1) opsi `kotak` = saringan menurut LUAS blok, bukan pusatnya;
+    # (2) m.mdl.lvSub = level sub-blok minimum model (header, atau blok terkecil di seluruh berkas)
+    for a, b in (("else if(PG){var zp=", "else if(opt.kotak&&!(cx+hx>opt.kotak[0]&&cx-hx<opt.kotak[1]&&cy+hy>opt.kotak[2]&&cy-hy<opt.kotak[3])){keep=false;nPit++;}\n      else if(PG){var zp="),
+                 ("if(keep&&TG){var zt=", "if(keep&&TG&&opt.kotak){if(!SA.adaTopo(TG,cz-hz,cx-hx,cx+hx,cy-hy,cy+hy)){keep=false;nTopo++;}}\n      else if(keep&&TG){var zt="),
+                 ("p=q;nRead++;", "p=q;nRead++;if(Lv>lvS)lvS=Lv;"),
+                 ("var nRead=0,", "var lvS=SA.lvHead(H),nRead=0,"),
+                 ("m.mdl={expr:", "m.mdl={lvSub:lvS,expr:")):
+        if kode.count(a) != 1:
+            raise SystemExit(f"bangun_ps: pembaca .mdl GC-Ex berubah, penyesuaian Pit Studio tidak cocok lagi: {a!r}")
+        kode = kode.replace(a, b)
+    kode += ("/* ada simpul raster di sekitar tapak blok (+ 1 sel) yang lebih tinggi dari z? Simpul kosong / di luar raster = ya */\n"
+             "SA.adaTopo=function(g,z,xa,xb,ya,yb){var i0=Math.floor((xa-g.x0)/g.c)-1,i1=Math.floor((xb-g.x0)/g.c)+2,j0=Math.floor((ya-g.y0)/g.c)-1,j1=Math.floor((yb-g.y0)/g.c)+2;"
+             "if(i0<0||j0<0||i1>=g.nx||j1>=g.ny)return true;for(var j=j0;j<=j1;j++)for(var i=i0;i<=i1;i++)if(!(g.z[j*g.nx+i]<=z))return true;return false;};\n"
+             "/* tiga bilangan bulat sesudah nama model: 1, level blok pengguna, level sub-blok minimum (model nyata: 1, 11, 12); 0 = tidak diketahui */\n"
+             "SA.lvHead=function(H){try{var u=H.hraw,p=H.nmB+2,d=new DataView(u.buffer,u.byteOffset,u.length),a=d.getInt32(p+4),b=d.getInt32(p+8);return a>=1&&a<=b&&b<=24?b:0;}catch(e){return 0;}};\n")
+    return ("/* a35: pembaca block model Surpac .mdl (Version 4.0) — dirakit dari GC-Ex Block Model oleh bangun_ps.py\n"
+            "   (web-src/mdlattr.js + web-src/gcex_base.html: SA.mdlHead / mdlParseHead / mdlDeps / readMDL / mdlExpr / surfAt) + dua penyesuaian Pit Studio. */\n"
             "const MDLSA=(function(){const SA={};\n" + baca(ROOT / "web-src" / "mdlattr.js") + "\n" + kode + "\nreturn SA;})();\n")
 
 

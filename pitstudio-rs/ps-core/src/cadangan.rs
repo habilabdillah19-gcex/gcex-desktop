@@ -346,52 +346,73 @@ pub struct HasilCadangan {
 
 // ---------------------------------------------------------------- sub-blok & cakupan
 
-/// `gtSubMin`: ukuran sub-blok terkecil per sumbu.
-pub(crate) fn sub_min(m: &ModelBlok) -> [f64; 3] {
-    let (mut a, mut b, mut c) = (1e9f32, 1e9f32, 1e9f32);
-    for q in 0..m.n {
-        if m.sx[q] < a {
-            a = m.sx[q];
-        }
-        if m.sy[q] < b {
-            b = m.sy[q];
-        }
-        if m.sz[q] < c {
-            c = m.sz[q];
-        }
-    }
-    [a as f64, b as f64, c as f64]
-}
-
-/// `gtSubN`: jumlah sub-blok per sumbu (paling banyak 65 536 per blok).
+/// `gtSubN`: jumlah sub-blok per sumbu; kolom (x, y) paling banyak 4 juta per blok.
 pub(crate) fn sub_n(m: &ModelBlok, s: &[f64; 3], q: usize) -> [i64; 3] {
     let r = |v: f32, mn: f64| ((v as f64 / mn + 0.5).floor() as i64).max(1); // Math.round
-    let (mut nx, mut ny, mut nz) = (r(m.sx[q], s[0]), r(m.sy[q], s[1]), r(m.sz[q], s[2]));
-    while nx * ny * nz > 65536 {
+    let (mut nx, mut ny, nz) = (r(m.sx[q], s[0]), r(m.sy[q], s[1]), r(m.sz[q], s[2]));
+    while nx * ny > 1 << 22 {
         nx = (nx + 1) / 2;
         ny = (ny + 1) / 2;
-        nz = (nz + 1) / 2;
     }
     [nx, ny, nz]
 }
 
-/// `gtEachSub`: kolom (x, y) berurutan, lalu z.
-pub(crate) fn each_sub(m: &ModelBlok, n: [i64; 3], q: usize, mut f: impl FnMut(f64, f64, f64, f64)) {
+/// Satu kolom sub-blok: pusat ke-k di `z0 + k × dz`, tiap sub-blok = `w` bagian volume bloknya.
+pub(crate) struct Kolom {
+    z0: f64,
+    dz: f64,
+    nz: i64,
+    pub(crate) w: f64,
+}
+
+impl Kolom {
+    fn z(&self, k: i64) -> f64 {
+        self.z0 + k as f64 * self.dz
+    }
+
+    /// `gtKolRentang`: indeks sub-blok pertama dan terakhir yang pusatnya di [za, zb] (`tegas`: di antara, tanpa batasnya).
+    pub(crate) fn rentang(&self, za: f64, zb: f64, tegas: bool) -> (i64, i64) {
+        let n = self.nz as f64;
+        let mut a = (((za - self.z0) / self.dz).floor() - 1.0).max(0.0).min(n) as i64;
+        while a < self.nz && !(if tegas { self.z(a) > za } else { self.z(a) >= za }) {
+            a += 1;
+        }
+        let mut e = (((zb - self.z0) / self.dz).ceil() + 1.0).min(n - 1.0).max(-1.0) as i64;
+        while e >= 0 && !(if tegas { self.z(e) < zb } else { self.z(e) <= zb }) {
+            e -= 1;
+        }
+        (a, e)
+    }
+
+    /// `gtKolBench`: sub-blok a … e dibagi per bench setinggi `hb` menurut pusatnya → f(nomor bench, bagian volume).
+    pub(crate) fn per_bench(&self, a: i64, e: i64, hb: f64, mut f: impl FnMut(i64, f64)) {
+        let bench = |k: i64| (self.z(k) / hb).floor();
+        let mut k = a;
+        while k <= e {
+            let b = bench(k);
+            let mut q = (((b + 1.0) * hb - self.z0) / self.dz).ceil().min(e as f64).max(k as f64) as i64;
+            while q > k && bench(q) > b {
+                q -= 1;
+            }
+            while q < e && bench(q + 1) == b {
+                q += 1;
+            }
+            f(b as i64, (q - k + 1) as f64 * self.w);
+            k = q + 1;
+        }
+    }
+}
+
+/// `gtEachKol`: blok dipecah ke sub-blok minimum, dipanggil per kolom (x, y).
+pub(crate) fn each_kol(m: &ModelBlok, n: [i64; 3], q: usize, mut f: impl FnMut(f64, f64, &Kolom)) {
     let [nx, ny, nz] = n;
     let (sx, sy, sz) = (m.sx[q] as f64, m.sy[q] as f64, m.sz[q] as f64);
-    if nx * ny * nz == 1 {
-        f(m.x[q], m.y[q], m.z[q], 1.0);
-        return;
-    }
     let (dx, dy, dz) = (sx / nx as f64, sy / ny as f64, sz / nz as f64);
     let (x0, y0, z0) = (m.x[q] - sx / 2.0 + dx / 2.0, m.y[q] - sy / 2.0 + dy / 2.0, m.z[q] - sz / 2.0 + dz / 2.0);
-    let w = 1.0 / (nx * ny * nz) as f64;
+    let k = Kolom { z0, dz, nz, w: 1.0 / (nx * ny * nz) as f64 };
     for i in 0..nx {
         for j in 0..ny {
-            let (x, y) = (x0 + i as f64 * dx, y0 + j as f64 * dy);
-            for k in 0..nz {
-                f(x, y, z0 + k as f64 * dz, w);
-            }
+            f(x0 + i as f64 * dx, y0 + j as f64 * dy, &k);
         }
     }
 }
@@ -408,17 +429,19 @@ pub(crate) struct Cakupan {
 
 impl Cakupan {
     pub(crate) fn baru(m: &ModelBlok) -> Cakupan {
-        let (mut hs, mut mz, mut x0, mut y0, mut x1, mut y1) = (1e9f64, 0f64, 1e18f64, 1e18f64, -1e18f64, -1e18f64);
+        let (mut hs, mut x0, mut y0, mut x1, mut y1) = (1e9f64, 1e18f64, 1e18f64, -1e18f64, -1e18f64);
         for b in 0..m.n {
-            let (sx, sy, sz) = (m.sx[b] as f64, m.sy[b] as f64, m.sz[b] as f64);
+            let (sx, sy) = (m.sx[b] as f64, m.sy[b] as f64);
             hs = hs.min(sx).min(sy);
-            mz = mz.max(sz);
             x0 = x0.min(m.x[b] - sx / 2.0);
             y0 = y0.min(m.y[b] - sy / 2.0);
             x1 = x1.max(m.x[b] + sx / 2.0);
             y1 = y1.max(m.y[b] + sy / 2.0);
         }
-        hs = (if hs < 1e8 { hs } else { 5.0 }).max(0.5);
+        // sel indeks minimal 5 m: blok gabungan ratusan meter tidak didaftarkan ke ratusan ribu sel
+        hs = (if hs < 1e8 { hs } else { 5.0 }).max(5.0);
+        // semua blok yang menyentuh kolom di bawah topografi termuat: hanya celah setipis satu sub-blok yang dianggap tertutup
+        let mz = if m.n > 0 { m.sub_min()[2] } else { 0.0 };
         let i0 = (x0 / hs).floor() as i64 - 1;
         let j0 = (y0 / hs).floor() as i64 - 1;
         let nj = (y1 / hs).floor() as i64 - j0 + 2;
@@ -570,7 +593,7 @@ pub fn hitung(g: &GridHitung, l: &Lantai, bm: Option<(&ModelBlok, Option<&Tin>, 
         xn = m.num.keys().cloned().collect();
         let xa_: Vec<&Vec<f32>> = m.num.values().collect();
         let px = if let (Some(t), Some(d)) = (ft, fd) { Some((t, d)) } else { None };
-        let smin = sub_min(m);
+        let smin = m.sub_min();
         let sel = |x: f64, y: f64| -> Option<usize> {
             let i = ((x * g.ux + y * g.uy - g.s0) / g.bx).floor();
             let j = ((x * g.vx + y * g.vy - g.t0) / g.by).floor();
@@ -612,38 +635,28 @@ pub fn hitung(g: &GridHitung, l: &Lantai, bm: Option<(&ModelBlok, Option<&Tin>, 
             if !a.proporsional && n[0] * n[1] * n[2] > 1 {
                 // blok induk octree → sub-blok minimum; bobot per blok tambang (urutan sisip Map JS)
                 let mut w: IndexMap<(i32, i32, i32), f64> = IndexMap::new();
-                let (mut lx, mut ly, mut cc, mut zd, mut zz) = (f64::NAN, f64::NAN, None::<usize>, f64::NAN, f64::NAN);
-                each_sub(m, n, q, |sx, sy, sz, wt| {
-                    if sx != lx || sy != ly {
-                        lx = sx;
-                        ly = sy;
-                        cc = None;
-                        if let Some(c2) = sel(sx, sy).filter(|&c2| !luar(c2)) {
-                            if let Some((t, d)) = px {
-                                zd = d.z(sx, sy).unwrap_or(f64::NAN);
-                                zz = if zd.is_nan() { f64::NAN } else { t.z(sx, sy).unwrap_or(f64::NAN) };
-                                if !zd.is_nan() && !zz.is_nan() {
-                                    cc = Some(c2);
-                                }
-                            } else {
-                                zd = l.fl[c2] as f64;
-                                zz = g.z0[c2] as f64;
-                                cc = Some(c2);
-                            }
+                each_kol(m, n, q, |sx, sy, kol| {
+                    let Some(c) = sel(sx, sy).filter(|&c| !luar(c)) else { return };
+                    let (zd, zz) = match px {
+                        Some((t, d)) => match (d.z(sx, sy), t.z(sx, sy)) {
+                            (Some(zd), Some(zz)) => (zd, zz),
+                            _ => return,
+                        },
+                        None => (l.fl[c] as f64, g.z0[c] as f64),
+                    };
+                    if zd.is_nan() || zz.is_nan() {
+                        return;
+                    }
+                    let (a, e) = kol.rentang(zd, zz, px.is_none());
+                    kol.per_bench(a, e, bh, |k, f| {
+                        let key = (k as i32, l.cs[c] - l.smin + 1, l.cb[c] - l.bmin + 1);
+                        if px.is_some() {
+                            mm.entry(key).or_insert_with(|| baru(key.0, key.1, key.2));
+                        } else if !mm.contains_key(&key) {
+                            return;
                         }
-                    }
-                    let Some(c) = cc else { return };
-                    let lolos = if px.is_some() { !(sz > zz || sz < zd) } else { sz > zd && sz < zz };
-                    if !lolos {
-                        return;
-                    }
-                    let key = ((sz / bh).floor() as i32, l.cs[c] - l.smin + 1, l.cb[c] - l.bmin + 1);
-                    if px.is_some() {
-                        mm.entry(key).or_insert_with(|| baru(key.0, key.1, key.2));
-                    } else if !mm.contains_key(&key) {
-                        return;
-                    }
-                    *w.entry(key).or_insert(0.0) += wt;
+                        *w.entry(key).or_insert(0.0) += f;
+                    });
                 });
                 for (key, fw) in w {
                     tambah(mm.get_mut(&key).expect("blok ada"), q, fw);

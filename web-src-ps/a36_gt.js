@@ -87,13 +87,10 @@ function gtNeed(F){const Sm=F.sim,Gd=F.grid,S=schSurf(Sm.np-1),n=Gd.nx*Gd.ny;let
  for(let c=0;c<n;c++){if(!isFinite(Gd.z0[c]))continue;if(Gd.z0[c]>zhi)zhi=Gd.z0[c];if(Sm.first[c]>=0&&S[c]<zlo)zlo=S[c];}if(!(zlo<1e17))zlo=zhi;
  const tp=TP.find(q=>q.on&&q.G)||TP.find(q=>q.G);return {x0,x1,y0,y1,zlo,zhi,tp,c:Math.min(Gd.bx,Gd.by)};}
 async function gtEnsure(N){const f=GT.file,H=GT.H,W=GT.win,st=$('gtst');
- /* 0.1.39: pembaca menyaring blok menurut PUSATNYA terhadap kotak AOI → blok induk octree yang hanya sebagian di dalam AOI ikut terbuang.
-    Kotak diperlebar setengah ukuran blok induk terbesar yang mungkin (setengah blok akar, paling banyak 64 m). */
- {const R=H&&H.root,pd=R?Math.min(64,Math.max(R[0],R[1])/2):0;if(pd>0)N=Object.assign({},N,{x0:N.x0-pd,x1:N.x1+pd,y0:N.y0-pd,y1:N.y1+pd});}
+ /* 0.1.54: blok disaring menurut LUASNYA terhadap kotak AOI dan topografi (opsi `kotak` pembaca, bangun_ps.py mdl). Dulu menurut pusatnya dengan
+    kelonggaran 64 m: blok gabungan ratusan meter terbuang walaupun mengenai pit. */
  if(GT.m&&W&&W.f===f&&W.tp===N.tp&&N.x0>=W.x0-1e-6&&N.x1<=W.x1+1e-6&&N.y0>=W.y0-1e-6&&N.y1<=W.y1+1e-6&&N.zlo>=W.zlo-1e-6&&N.zhi<=W.zhi+1e-6)return;
- if(!f)throw new Error('Muat block model .mdl dulu.');const t0=performance.now(),zlo=N.zlo-GT.ZMARG,zhi=N.zhi+0.01,c=Math.max(1,N.c||2.5);
- /* filter pembaca GC-Ex: pit = grid datar di RL dasar jendela (NaN di luar kotak AOI → dibuang), topo = grid topografi aktif */
- const nx=Math.ceil((N.x1-N.x0)/c),ny=Math.ceil((N.y1-N.y0)/c),PG={x0:N.x0,y0:N.y0,c,nx,ny,z:new Float32Array(nx*ny).fill(zlo-1)};
+ if(!f)throw new Error('Muat block model .mdl dulu.');const t0=performance.now(),zlo=N.zlo-GT.ZMARG,zhi=N.zhi+0.01,kotak=[N.x0,N.x1,N.y0,N.y1];
  const TG=N.tp&&GT.topoF!==false?{x0:N.tp.G.x0,y0:N.tp.G.y0,c:N.tp.G.cell,nx:N.tp.G.nx,ny:N.tp.G.ny,z:N.tp.G.Z}:null,maxN=gtMaxN(),prog=(pc,n)=>{st.textContent='membaca '+pc+'% · '+(n||0).toLocaleString('id-ID')+' blok';};
  const D=window.gcexDesktop;let m=null,via='langsung',note='';
  if(D&&D.apiBin&&D.api&&f.size>=gtBigMB()*1048576){try{let path=D.pathOf?D.pathOf(f):'';if(!path)throw new Error('lokasi file tidak diketahui');
@@ -101,9 +98,9 @@ async function gtEnsure(N){const f=GT.file,H=GT.H,W=GT.win,st=$('gtst');
    st.textContent='backend: mengambil potongan area…';const r=await D.apiBin('/mdl/subset',{path,z_min:zlo,z_max:zhi,bbox:[N.x0,N.x1,N.y0,N.y1],max_n:maxN}),nSub=+(r.headers['x-gcex-n']||0);
    if(!nSub)throw Object.assign(new Error('Tidak ada blok model di jendela AOI (RL '+schF(zlo,1)+'–'+schF(zhi,1)+').'),{keras:1});
    if(r.headers['x-gcex-capped']==='1')note=' · <span style="color:#c92a2a">melebihi batas '+maxN.toLocaleString('id-ID')+' blok: hanya RL ≥ '+esc(r.headers['x-gcex-zmin'])+' yang dimuat — perkecil AOI / fase</span>';
-   m=await MDLSA.readMDL(new File([r.buf],f.name),null,{pit:PG,topo:TG,zMin:zlo,zMax:zhi});via='backend GC-Ex (cache disk, '+nSub.toLocaleString('id-ID')+' blok dikirim)';}
+   m=await MDLSA.readMDL(new File([r.buf],f.name),null,{kotak,topo:TG,zMin:zlo,zMax:zhi});via='backend GC-Ex (cache disk, '+nSub.toLocaleString('id-ID')+' blok dikirim)';}
   catch(e){if(e.keras)throw e;console.warn('[Pit Studio] backend .mdl gagal, baca langsung:',e);note=' · backend tidak dipakai: '+esc(e.message);m=null;}}
- if(!m){m=await MDLSA.readMDL(f,prog,{head:H,pit:PG,topo:TG,zMin:zlo,zMax:zhi,maxN});if(m.mdl&&m.mdl.over)note+=' · <span style="color:#c92a2a">'+m.mdl.over.toLocaleString('id-ID')+' blok melebihi batas memori — perkecil AOI / fase</span>';}
+ if(!m){m=await MDLSA.readMDL(f,prog,{head:H,kotak,topo:TG,zMin:zlo,zMax:zhi,maxN});if(m.mdl&&m.mdl.over)note+=' · <span style="color:#c92a2a">'+m.mdl.over.toLocaleString('id-ID')+' blok melebihi batas memori — perkecil AOI / fase</span>';}
  GT.m=m;GT.win={f,tp:N.tp,x0:N.x0,x1:N.x1,y0:N.y0,y1:N.y1,zlo,zhi};GT.via=via;try{gtExList();}catch(_){}
  st.innerHTML='<b>'+esc(H.name)+'</b> · '+m.n.toLocaleString('id-ID')+' blok di jendela kerja'+(GT.topoF!==false?', di bawah topografi':'')+' (RL '+schF(zlo,1)+'–'+schF(zhi,1)+') · '+esc(via)+' · '+Math.round(performance.now()-t0)+' ms'+(m.warn?' · <span style="color:#c92a2a">'+esc(m.warn)+'</span>':'')+note;}
 async function gtPreset(f){try{const J=JSON.parse(await f.text());const fd=(o,d)=>{if(!o||typeof o!=='object'||d>8)return null;if(o.bxui&&typeof o.bxui==='object')return o.bxui;if(Array.isArray(o.rules)&&('rAttr' in o||'pst' in o))return o;for(const k of Object.keys(o)){const r=fd(o[k],d+1);if(r)return r;}return null;};
@@ -119,9 +116,10 @@ function gtPhase(F){const Sm=F.sim,Gd=F.grid,m=GT.m,{nx,ny,z0}=Gd,n=nx*ny,NP=Sm.
  const HP=new Int32Array(cnt[n]),HZ=new Float32Array(cnt[n]),HO=new Int8Array(cnt[n]),w=cnt.slice(0,n);for(let p=0;p<NP;p++){const C=Sm.DC[p],Z=Sm.DZ[p],Ow=Sm.DO?Sm.DO[p]:null;for(let i=0;i<C.length;i++){const k=w[C[i]]++;HP[k]=p;HZ[k]=Z[i];HO[k]=Ow?Ow[i]:0;}}
  const G=m.num[GT.attr],SGa=GT.sg?m.num[GT.sg]:null,SX=GT.sx?m.num[GT.sx]:null,prop=GT.rule==='prop',out=[],VO=[],EX=gtExCols(m),XV=[];let nIn=0;
  for(let b=0;b<m.n;b++){
-  if(!prop&&gtSubBesar(m,b)){/* 0.1.39: blok induk → sub-blok minimum; tiap sub-blok ke kotak jadwal & periode menurut pusatnya */const vol=m.sx[b]*m.sy[b]*m.sz[b];let sg=SGa?SGa[b]:GT.sgc;if(!(sg>=0))sg=GT.sgc;const g=G?G[b]:NaN,k=gtCls(g),sul=gtCat(SX?SX[b]:NaN),W=new Map();let lx=NaN,ly=NaN,cc=-1;
-   gtEachSub(m,b,(sx,sy,sz,w)=>{if(sx!==lx||sy!==ly){lx=sx;ly=sy;cc=-1;const s2=sx*Gd.ux+sy*Gd.uy,q2=sx*Gd.vx+sy*Gd.vy,i2=Math.floor((s2-Gd.s0)/Gd.bx),j2=Math.floor((q2-Gd.t0)/Gd.by);if(i2>=0&&j2>=0&&i2<nx&&j2<ny){const c2=j2*nx+i2;if(cnt[c2]!==cnt[c2+1]&&z0[c2]===z0[c2])cc=c2;}}
-    if(cc<0||!(sz<z0[cc]))return;for(let h=cnt[cc];h<cnt[cc+1];h++)if(HZ[h]<sz){const e=W.get(h);if(e)e[0]+=w;else W.set(h,[w,cc]);break;}});
+  if(!prop&&gtSubBesar(m,b)){/* 0.1.39: blok induk → sub-blok minimum; tiap sub-blok ke kotak jadwal & periode menurut pusatnya */const vol=m.sx[b]*m.sy[b]*m.sz[b];let sg=SGa?SGa[b]:GT.sgc;if(!(sg>=0))sg=GT.sgc;const g=G?G[b]:NaN,k=gtCls(g),sul=gtCat(SX?SX[b]:NaN),W=new Map();
+   gtEachKol(m,b,(sx,sy,Q)=>{const s2=sx*Gd.ux+sy*Gd.uy,q2=sx*Gd.vx+sy*Gd.vy,i2=Math.floor((s2-Gd.s0)/Gd.bx),j2=Math.floor((q2-Gd.t0)/Gd.by);if(!(i2>=0&&j2>=0&&i2<nx&&j2<ny))return;const c2=j2*nx+i2;if(cnt[c2]===cnt[c2+1]||!(z0[c2]===z0[c2]))return;
+    /* sub-blok masuk ke penggalian pertama yang melewati pusatnya; dicatat dari bawah ke atas */let e=gtKolRentang(Q,-Infinity,z0[c2],true)[1];const L=[];for(let h=cnt[c2];h<cnt[c2+1];h++){const a=gtKolRentang(Q,HZ[h],Infinity,true)[0];if(a<=e){L.push([h,(e-a+1)*Q.w]);e=a-1;}}
+    for(let i=L.length-1;i>=0;i--){const [h,f]=L[i],o=W.get(h);if(o)o[0]+=f;else W.set(h,[f,c2]);}});
    for(const [h,[fw,c2]] of W){out.push(HP[h],HO[h],k,vol*sg*fw,g,sul,c2);VO.push(vol*fw);gtExPush(XV,EX,b);}if(W.size)nIn++;continue;}
   const x=m.x[b],y=m.y[b],s=x*Gd.ux+y*Gd.uy,q=x*Gd.vx+y*Gd.vy,i=Math.floor((s-Gd.s0)/Gd.bx),j=Math.floor((q-Gd.t0)/Gd.by);if(i<0||j<0||i>=nx||j>=ny)continue;const c=j*nx+i;if(cnt[c]===cnt[c+1])continue;
   const zt=z0[c],cz=m.z[b],hz=m.sz[b]/2;if(!(zt===zt))continue;const vol=m.sx[b]*m.sy[b]*m.sz[b];let sg=SGa?SGa[b]:GT.sgc;if(!(sg>=0))sg=GT.sgc;const g=G?G[b]:NaN,k=gtCls(g),sul=gtCat(SX?SX[b]:NaN);
@@ -164,21 +162,30 @@ function gtExList(){const el=$('gtexl');if(!el)return;const mn=GT.m&&GT.m.num,L=
  el.innerHTML=L.map(n=>'<label><input type="checkbox" data-gx="'+esc(n)+'"'+(GT.ex.includes(n)?' checked':'')+'> '+esc(n)+'</label>').join('');
  el.querySelectorAll('[data-gx]').forEach(c=>c.onchange=()=>{GT.ex=[...el.querySelectorAll('[data-gx]:checked')].map(x=>x.dataset.gx);gtRedo();});}
 /* 0.1.39 (umpan balik Mine Design Accuracy): blok INDUK octree (mis. 48 × 48 × 24 m) tidak boleh dinilai dari pusatnya saja — blok yang
-   terpotong permukaan / desain / poligon dihitung utuh atau hilang utuh. Seperti Surpac, blok dipecah ke ukuran sub-blok MINIMUM
-   (terkecil di jendela yang dibaca) dan tiap sub-blok dinilai dari pusatnya; bagian volume = jumlah sub-blok yang lolos. Blok yang sudah
-   berukuran minimum tetap satu titik (hasil identik dengan cara lama). Kolom (x,y) dipanggil berurutan: permukaan cukup dihitung sekali per kolom. */
-function gtSubMin(m){if(m._smin)return m._smin;let a=1e9,b=1e9,c=1e9;for(let q=0;q<m.n;q++){if(m.sx[q]<a)a=m.sx[q];if(m.sy[q]<b)b=m.sy[q];if(m.sz[q]<c)c=m.sz[q];}return m._smin={x:a,y:b,z:c};}
-function gtSubN(m,b){const S=gtSubMin(m);let nx=Math.max(1,Math.round(m.sx[b]/S.x)),ny=Math.max(1,Math.round(m.sy[b]/S.y)),nz=Math.max(1,Math.round(m.sz[b]/S.z));while(nx*ny*nz>65536){nx=Math.ceil(nx/2);ny=Math.ceil(ny/2);nz=Math.ceil(nz/2);}return [nx,ny,nz];}
+   terpotong permukaan / desain / poligon dihitung utuh atau hilang utuh. Seperti Surpac, blok dipecah ke ukuran sub-blok MINIMUM dan tiap
+   sub-blok dinilai dari pusatnya; bagian volume = jumlah sub-blok yang lolos. Blok yang sudah berukuran minimum tetap satu titik.
+   0.1.54: ukuran minimum = ketetapan MODEL (header .mdl, atau blok terkecil di seluruh berkas), bukan blok terkecil yang kebetulan termuat;
+   dihitung per KOLOM (x,y) dengan rumus, sehingga blok gabungan ratusan meter pun dipecah penuh (dulu paling banyak 65.536 sub-blok). */
+function gtSubMin(m){if(m._smin)return m._smin;const L=m.mdl&&m.mdl.lvSub,R=m.mdl&&m.mdl.root;if(L>0&&R){const s=Math.pow(2,-L);return m._smin={x:Math.fround(R[0]*s),y:Math.fround(R[1]*s),z:Math.fround(R[2]*s)};}
+ let a=1e9,b=1e9,c=1e9;for(let q=0;q<m.n;q++){if(m.sx[q]<a)a=m.sx[q];if(m.sy[q]<b)b=m.sy[q];if(m.sz[q]<c)c=m.sz[q];}return m._smin={x:a,y:b,z:c};}
+function gtSubN(m,b){const S=gtSubMin(m);let nx=Math.max(1,Math.round(m.sx[b]/S.x)),ny=Math.max(1,Math.round(m.sy[b]/S.y)),nz=Math.max(1,Math.round(m.sz[b]/S.z));while(nx*ny>4194304){nx=Math.ceil(nx/2);ny=Math.ceil(ny/2);}return [nx,ny,nz];}
 function gtSubBesar(m,b){const n=gtSubN(m,b);return n[0]*n[1]*n[2]>1;}
-function gtEachSub(m,b,fn){const [nx,ny,nz]=gtSubN(m,b);if(nx*ny*nz===1){fn(m.x[b],m.y[b],m.z[b],1);return;}const dx=m.sx[b]/nx,dy=m.sy[b]/ny,dz=m.sz[b]/nz,x0=m.x[b]-m.sx[b]/2+dx/2,y0=m.y[b]-m.sy[b]/2+dy/2,z0=m.z[b]-m.sz[b]/2+dz/2,w=1/(nx*ny*nz);
- for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const x=x0+i*dx,y=y0+j*dy;for(let k=0;k<nz;k++)fn(x,y,z0+k*dz,w);}}
-function gtCov(m){if(m._cov)return m._cov;let hs=1e9,mz=0,x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;for(let b=0;b<m.n;b++){hs=Math.min(hs,m.sx[b],m.sy[b]);mz=Math.max(mz,m.sz[b]);x0=Math.min(x0,m.x[b]-m.sx[b]/2);y0=Math.min(y0,m.y[b]-m.sy[b]/2);x1=Math.max(x1,m.x[b]+m.sx[b]/2);y1=Math.max(y1,m.y[b]+m.sy[b]/2);}
- hs=Math.max(0.5,hs<1e8?hs:5);const I0=Math.floor(x0/hs)-1,J0=Math.floor(y0/hs)-1,NJ=Math.floor(y1/hs)-J0+2,H=new Map(),K=(i,j)=>(i-I0)*NJ+(j-J0);
+/* fn(x,y,K) per kolom sub-blok; pusat ke-k = K.z0 + k × K.dz, tiap sub-blok = K.w bagian volume blok */
+function gtEachKol(m,b,fn){const [nx,ny,nz]=gtSubN(m,b),dx=m.sx[b]/nx,dy=m.sy[b]/ny,dz=m.sz[b]/nz,x0=m.x[b]-m.sx[b]/2+dx/2,y0=m.y[b]-m.sy[b]/2+dy/2,K={z0:m.z[b]-m.sz[b]/2+dz/2,dz,nz,w:1/(nx*ny*nz)};
+ for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)fn(x0+i*dx,y0+j*dy,K);}
+/* sub-blok pertama & terakhir yang pusatnya di [za,zb] (tegas = di antara, tanpa batasnya) */
+function gtKolRentang(K,za,zb,tegas){const {z0,dz,nz}=K;let a=Math.min(nz,Math.max(0,Math.floor((za-z0)/dz)-1));while(a<nz&&!(tegas?z0+a*dz>za:z0+a*dz>=za))a++;
+ let e=Math.max(-1,Math.min(nz-1,Math.ceil((zb-z0)/dz)+1));while(e>=0&&!(tegas?z0+e*dz<zb:z0+e*dz<=zb))e--;return [a,e];}
+/* sub-blok a…e dibagi per bench setinggi hb menurut pusatnya → fn(nomor bench, bagian volume) */
+function gtKolBench(K,a,e,hb,fn){const {z0,dz,w}=K,B=k=>Math.floor((z0+k*dz)/hb);let k=a;while(k<=e){const b=B(k);let q=Math.max(k,Math.min(e,Math.ceil(((b+1)*hb-z0)/dz)));while(q>k&&B(q)>b)q--;while(q<e&&B(q+1)===b)q++;fn(b,(q-k+1)*w);k=q+1;}}
+/* indeks kolom blok; sel minimal 5 m supaya blok gabungan ratusan meter tidak didaftarkan ke ratusan ribu sel. mz: semua blok yang menyentuh
+   kolom di bawah topografi termuat, jadi hanya celah setipis satu sub-blok minimum yang dianggap tertutup (dulu: setinggi blok terbesar) */
+function gtCov(m){if(m._cov)return m._cov;let hs=1e9,x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;for(let b=0;b<m.n;b++){hs=Math.min(hs,m.sx[b],m.sy[b]);x0=Math.min(x0,m.x[b]-m.sx[b]/2);y0=Math.min(y0,m.y[b]-m.sy[b]/2);x1=Math.max(x1,m.x[b]+m.sx[b]/2);y1=Math.max(y1,m.y[b]+m.sy[b]/2);}
+ const mz=m.n?gtSubMin(m).z:0;hs=Math.max(5,hs<1e8?hs:5);const I0=Math.floor(x0/hs)-1,J0=Math.floor(y0/hs)-1,NJ=Math.floor(y1/hs)-J0+2,H=new Map(),K=(i,j)=>(i-I0)*NJ+(j-J0);
  for(let b=0;b<m.n;b++){const i0=Math.floor((m.x[b]-m.sx[b]/2)/hs+1e-6),i1=Math.floor((m.x[b]+m.sx[b]/2)/hs-1e-6),j0=Math.floor((m.y[b]-m.sy[b]/2)/hs+1e-6),j1=Math.floor((m.y[b]+m.sy[b]/2)/hs-1e-6);
   for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const k=K(i,j);let a=H.get(k);if(!a)H.set(k,a=[]);a.push(b);}}
  return m._cov={H,hs,mz,K};}
-/* panjang selang [za,zb] di titik (x,y) yang tidak berisi blok. Bila zb = topografi dan kolom itu punya blok, celah teratas yang lebih
-   pendek dari tinggi blok terbesar dianggap tertutup: blok di atas topografi memang tidak dimuat (saringan GC-Ex). */
+/* panjang selang [za,zb] di titik (x,y) yang tidak berisi blok. Bila zb = topografi, celah teratas setipis satu sub-blok dianggap tertutup. */
 function gtUnc(m,x,y,za,zb,isTop){if(!(zb>za+1e-6))return 0;const C=gtCov(m),a=C.H.get(C.K(Math.floor(x/C.hs),Math.floor(y/C.hs)));const I=[];
  if(a)for(const b of a)if(Math.abs(x-m.x[b])<=m.sx[b]/2+1e-6&&Math.abs(y-m.y[b])<=m.sy[b]/2+1e-6)I.push([m.z[b]-m.sz[b]/2,m.z[b]+m.sz[b]/2]);
  if(!I.length)return zb-za;I.sort((p,q)=>p[0]-q[0]);let cur=za,u=0,last=0;for(const [lo,hi] of I){if(lo>cur&&cur<zb){const g=Math.min(lo,zb)-cur;u+=g;last=0;}cur=Math.max(cur,hi);if(cur>=zb)break;}
@@ -215,9 +222,9 @@ async function gtDesign(){if(!GT.file)throw new Error('Muat block model .mdl dul
   const Gr=m.num[GT.attr],SGa=GT.sg?m.num[GT.sg]:null,SX=GT.sx?m.num[GT.sx]:null,prop=GT.rule==='prop',out=[],VO=[],EX=gtExCols(m),XV=[],kT=Math.ceil(zhi/Hb),NB=kT-Math.floor(zlo/Hb)+1;let nIn=0;
   const fT=pxTopoFn(tp),fD=pxDesFn(d),PXon=!!(fT&&fD);GT.pxNote=pxInfo(tp,d);
   for(let b=0;b<m.n;b++){const x=m.x[b],y=m.y[b],cz=m.z[b],hz=m.sz[b]/2;let f=1;
-   if(!prop&&gtSubBesar(m,b)){/* 0.1.39: blok induk → sub-blok minimum, aturan pusat yang sama per sub-blok; bench dari pusat sub-blok */const W=new Map();let lx=NaN,ly=NaN,ok=false,zd=NaN,zt=NaN;
-    gtEachSub(m,b,(sx,sy,sz,w)=>{if(sx!==lx||sy!==ly){lx=sx;ly=sy;ok=!PG||inPG(sx,sy);if(ok){if(PXon){zd=fD(sx,sy);zt=zd===zd?fT(sx,sy):NaN;ok=zd===zd&&zt===zt;}else{zd=gridZ(G,sx,sy);zt=gridZ(tp.G,sx,sy);ok=zd===zd&&zt===zt&&zd<zt-0.05;}}}
-     if(!ok||(PXon?(sz>zt||sz<zd):!(sz>zd&&sz<zt)))return;const bi=Math.max(0,Math.min(NB-1,kT-1-Math.floor(sz/Hb)));W.set(bi,(W.get(bi)||0)+w);});
+   if(!prop&&gtSubBesar(m,b)){/* 0.1.39: blok induk → sub-blok minimum, aturan pusat yang sama per sub-blok; bench dari pusat sub-blok */const W=new Map();
+    gtEachKol(m,b,(sx,sy,Q)=>{if(PG&&!inPG(sx,sy))return;let zd,zt;if(PXon){zd=fD(sx,sy);zt=zd===zd?fT(sx,sy):NaN;}else{zd=gridZ(G,sx,sy);zt=gridZ(tp.G,sx,sy);}if(!(zd===zd)||!(zt===zt)||(!PXon&&!(zd<zt-0.05)))return;
+     const [a,e]=gtKolRentang(Q,zd,zt,!PXon);gtKolBench(Q,a,e,Hb,(k,f)=>{const bi=Math.max(0,Math.min(NB-1,kT-1-k));W.set(bi,(W.get(bi)||0)+f);});});
     if(W.size){let sg=SGa?SGa[b]:GT.sgc;if(!(sg>=0))sg=GT.sgc;const g=Gr[b],v=m.sx[b]*m.sy[b]*m.sz[b],kc=gtCls(g),ct=gtCat(SX?SX[b]:NaN);for(const [bi,fw] of W){out.push(bi,0,kc,v*sg*fw,g,ct,0);VO.push(v*fw);gtExPush(XV,EX,b);}nIn++;}continue;}
    if(PG&&!inPG(x,y))continue;
    if(PXon){/* resep GC-Ex: TIN presisi; pusat blok di bawah/pada topografi dan di atas/pada desain */if(!prop){const zd=fD(x,y);if(!(zd===zd))continue;const zt=fT(x,y);if(!(zt===zt)||cz>zt||cz<zd)continue;}else{f=pxFrac(fT,fD,x,y,cz,m.sx[b],m.sy[b],m.sz[b]);if(!(f>0))continue;}}

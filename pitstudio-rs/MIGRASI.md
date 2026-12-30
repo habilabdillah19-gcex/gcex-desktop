@@ -474,6 +474,16 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
 - **HTML 0.1.47 diperiksa (27 Des 2026):** `app-ps/index.html` hanya berubah cap versinya; isinya token backend Python di `electron/`.
   Aplikasi native tidak memakai backend itu, jadi tidak ada yang perlu diport.
 
+### 0.9.10 (30 Des 2026) — blok gabungan besar di laporan block model
+- **Penyebab** (diaudit dengan model octree nyata, tidak disertakan di repo): (1) `jendela` / `gtEnsure` menyaring blok menurut pusatnya dengan kelonggaran paling banyak 64 m;
+  (2) `sub_min` memakai blok terkecil yang termuat; (3) `sub_n` membatasi 65.536 bagian per blok; (4) `Cakupan.mz` = tinggi blok terbesar, sehingga celah di bawah topografi tersembunyi.
+- **Perbaikan**: `jendela` menguji tapak blok terhadap kotak dan raster topografi (`Raster::di_atas` = `SA.adaTopo`); `KepalaMdl::level_sub` dari kepala .mdl (tiga bilangan bulat
+  sesudah nama model: 1, level blok pengguna, level minimum) atau level terdalam seluruh berkas; `each_kol` + `Kolom` menghitung sub-blok per kolom dengan rumus; `mz` = tinggi sub-blok minimum.
+- Di HTML, pembaca .mdl disalin dari GC-Ex; dua penyesuaian Pit Studio dipasang oleh `bangun_ps.py` `mdl()`. **GC-Ex sendiri tidak diubah.**
+- Kunci `cadangan`, `laporan_bm`, `gt_rinci`, `gt_jalur`, `gt_desain`, `bm3d` direkam ulang dari HTML 0.1.47 (pit masukan sama dengan kunci lama) yang modul block modelnya diganti versi 0.1.54.
+- Uji: `blok_gabungan` (GAGAL di 0.9.9), regresi HTML 45 (GAGAL di 0.1.53).
+- **Belum**: aturan proporsional menguji poligon dan bench dari pusat blok utuh; agregasi pit shell (`PSCF.agg`) menaruh blok utuh ke satu voxel; tampilan 3D memilih blok menurut pusatnya.
+
 ### 0.9.9 (30 Des 2026) — lereng menurut azimut + transisi antarzona
 - **Mesin** (`desain/azimut.rs` = a115, HTML 0.1.53): kunci project `saz` (`nm, az0, az1, A, B, z0, z1`) dan `sazl` (transisi, m). `off_s` memanggil `off_var` hanya bila
   `az_aktif()`; tanpa sektor dan tanpa transisi, jalur lama dipakai dan hasilnya identik.

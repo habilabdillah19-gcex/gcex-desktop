@@ -98,7 +98,7 @@ pub fn siapkan(m: &ModelBlok, topo: Permukaan, des: Permukaan) -> Result<Siap, S
     let w = galian(topo.raster, des.raster).ok_or("Desain tidak memotong topografi aktif.")?;
     let c = des.raster.cell;
     let (x0, x1, y0, y1) = (w[0] - c, w[1] + c, w[2] - c, w[3] + c);
-    let m = jendela(m, [x0, x1, y0, y1], w[4], w[5], c.max(1.0), topo.raster);
+    let m = jendela(m, [x0, x1, y0, y1], w[4], w[5], topo.raster);
     // jendela baca diperlebar setengah blok akar; yang tampil hanya kotak galian (+1 sel)
     let di = |b: usize| m.x[b] >= x0 && m.x[b] <= x1 && m.y[b] >= y0 && m.y[b] <= y1;
     let z = |p: &Permukaan, b: usize| match p.tin {

@@ -631,7 +631,7 @@ input,select{border-color:#b8c4d6!important}input:focus,select:focus{outline:1px
  </div>
 </div>
 
-<script>window.GCEX_VER='0.1.53';</script>
+<script>window.GCEX_VER='0.1.54';</script>
 <script>/**
  * @license
  * Copyright 2010-2021 Three.js Authors
@@ -13930,8 +13930,8 @@ try{const _sl=sayLine3D;sayLine3D=function(){const r=_sl.apply(this,arguments);t
 /* 5) project baru / muat project: jadwal direset */
 try{const _r=pjReset;pjReset=function(){const r=_r.apply(this,arguments);try{schReset();$('schw').style.display='none';$('mbsch').classList.remove('sch-on');}catch(_){}return r;};}catch(_){}
 
-/* a35: pembaca block model Surpac .mdl (Version 4.0) — dirakit APA ADANYA dari GC-Ex Block Model oleh bangun_ps.py
-   (web-src/mdlattr.js + web-src/gcex_base.html: SA.mdlHead / mdlParseHead / mdlDeps / readMDL / mdlExpr / surfAt). */
+/* a35: pembaca block model Surpac .mdl (Version 4.0) — dirakit dari GC-Ex Block Model oleh bangun_ps.py
+   (web-src/mdlattr.js + web-src/gcex_base.html: SA.mdlHead / mdlParseHead / mdlDeps / readMDL / mdlExpr / surfAt) + dua penyesuaian Pit Studio. */
 const MDLSA=(function(){const SA={};
 /* ============ Pembaca DAFTAR ATRIBUT block model Surpac .mdl (Version 4.0) — dipakai GC-Ex Block Model & Drillhole ============
    mdlAttrs(u, p, na) -> {A:[{name, calc, expr | type, def, w, rawType?}], p: posisi sesudah atribut terakhir}
@@ -14004,7 +14004,7 @@ SA.readMDL=async function(f,prog,opt){opt=opt||{};var H=opt.head||await SA.mdlHe
   var alloc=function(c){var nx=new Float64Array(c),ny=new Float64Array(c),nz=new Float64Array(c),nl=new Uint8Array(c);if(X){nx.set(X.subarray(0,n));ny.set(Y.subarray(0,n));nz.set(Z.subarray(0,n));nl.set(LV.subarray(0,n));}X=nx;Y=ny;Z=nz;LV=nl;
     ST.forEach(function(a,k){if(!useA[k]){VAL[k]=null;return;}var o=VAL[k],q=a.type===3?new Int32Array(c):new Float32Array(c);if(o)q.set(o.subarray(0,n));VAL[k]=q;});cap=c;};
   alloc(cap);
-  var nRead=0,nZ=0,nPit=0,nTopo=0,nTopoOut=0,maxL=0,off=H.data,CH=SA.MDL_CH,done=false,lastY=Date.now();
+  var lvS=SA.lvHead(H),nRead=0,nZ=0,nPit=0,nTopo=0,nTopoOut=0,maxL=0,off=H.data,CH=SA.MDL_CH,done=false,lastY=Date.now();
   /* 0.24.83: opt.maxN = batas blok yang disimpan; kelebihannya hanya dihitung per RL puncak blok (HB, pias 0,25 m) supaya memori tidak habis */
   /* 0.24.84: opt.scan(cx,cy,cz,level,VAL) = pindai saja; blok TIDAK disimpan (nilai atribut blok itu di VAL[k][0]). Dipakai
      Ringkasan seluruh model per RL dengan batas pit / topografi atas seluruh file (mdlsum.js bsStream). */
@@ -14019,14 +14019,16 @@ SA.readMDL=async function(f,prog,opt){opt=opt||{};var H=opt.head||await SA.mdlHe
       for(l=1;l<=Lv;l++){var dd=l<=3?(dg>>(3*(l-1)))&7:l<=9?(ix>>>(3*(l-4)))&7:(lo>>>(3*(l-10)))&7;if(dd&4)x+=LX[l];if(dd&2)y+=LY[l];if(dd&1)z+=LZ[l];}
       var hx=LX[Lv]/2,hy=LY[Lv]/2,hz=LZ[Lv]/2,cx=O[0]+x+hx,cy=O[1]+y+hy,cz=O[2]+z+hz,keep=true;
       if(cz+hz<=zLo||cz-hz>=zHi){keep=false;nZ++;}
+      else if(opt.kotak&&!(cx+hx>opt.kotak[0]&&cx-hx<opt.kotak[1]&&cy+hy>opt.kotak[2]&&cy-hy<opt.kotak[3])){keep=false;nPit++;}
       else if(PG){var zp=SA.surfAt(PG,cx,cy);if(!(zp<cz+hz)){keep=false;nPit++;}}
-      if(keep&&TG){var zt=SA.surfAt(TG,cx,cy);if(zt===zt){if(!(cz-hz<zt)){keep=false;nTopo++;}}else nTopoOut++;}
+      if(keep&&TG&&opt.kotak){if(!SA.adaTopo(TG,cz-hz,cx-hx,cx+hx,cy-hy,cy+hy)){keep=false;nTopo++;}}
+      else if(keep&&TG){var zt=SA.surfAt(TG,cx,cy);if(zt===zt){if(!(cz-hz<zt)){keep=false;nTopo++;}}else nTopoOut++;}
       if(keep&&HB){var hb=Math.ceil((cz+hz-O[2])/0.25-1e-9)-1;/* pias menurut PUNCAK blok: sama dengan syarat RL bawah (puncak > RL) */if(hb<0)hb=0;if(hb<HB.length)HB[hb]++;if(n>=maxN){keep=false;nOver++;}}
       if(keep&&n>=cap)alloc(Math.min(Math.ceil(cap*1.6),isFinite(maxN)?Math.max(maxN,65536):Infinity));
       for(var k=0;k<cnt;k++){if(isC[k]){if(q+4>L){p=st;break rec;}var c=dv.getInt32(q);q+=4;if(c<0){var e=q;while(e<L&&u[e]!==0)e++;if(e>=L){p=st;break rec;}dict[-c]=td.decode(u.subarray(q,e));q=e+1;c=-c;}if(keep&&VAL[k])VAL[k][n]=c;}
         else if(isI[k]){if(q+4>L){p=st;break rec;}if(keep&&VAL[k])VAL[k][n]=dv.getInt32(q);q+=4;}
         else{if(q+8>L){p=st;break rec;}if(keep&&VAL[k])VAL[k][n]=dv.getFloat64(q);q+=8;}}
-      p=q;nRead++;
+      p=q;nRead++;if(Lv>lvS)lvS=Lv;
       if(keep){if(SC)SC(cx,cy,cz,Lv,VAL);else{X[n]=cx;Y[n]=cy;Z[n]=cz;LV[n]=Lv;if(Lv>maxL)maxL=Lv;n++;}}}
     if(end>=N&&p<L&&!done){if(L-p>=8)throw new Error('File .mdl terpotong atau rusak di akhir file.');break;}
     if(!p&&!done){CH*=2;continue;}off+=p;u=null;
@@ -14049,7 +14051,7 @@ SA.readMDL=async function(f,prog,opt){opt=opt||{};var H=opt.head||await SA.mdlHe
   m.s0=n?s0:1;m.ext=n?[x0,x1,y0,y1,z0,z1]:[O[0],O[0]+H.extent[0],O[1],O[1]+H.extent[1],O[2],O[2]+H.extent[2]];
   var ks2=Object.keys(szs).sort(function(a,b){return szs[b]-szs[a];});m.sizes=ks2.slice(0,3).map(function(v){return LX[v]+'×'+LY[v]+'×'+LZ[v];}).join(', ')+' m (sub-blok, '+ks2.length+' ukuran)';
   var fd=[];if(isFinite(zLo)||isFinite(zHi))fd.push('RL '+(isFinite(zLo)?zLo:'min')+'–'+(isFinite(zHi)?zHi:'max'));if(PG)fd.push('di dalam desain pit');if(TG)fd.push('di bawah topografi');
-  m.mdl={expr:(function(){var o={};A.forEach(function(a){if(a.calc&&a.expr)o[a.name]=String(a.expr);});return o;})(),origin:O,root:RT,extent:H.extent,levels:maxL,rot:rot,attrs:A.map(function(a){return a.name+(a.calc?' (kalkulasi)':'');}),notes:notes,ms:Date.now()-t0,
+  m.mdl={lvSub:lvS,expr:(function(){var o={};A.forEach(function(a){if(a.calc&&a.expr)o[a.name]=String(a.expr);});return o;})(),origin:O,root:RT,extent:H.extent,levels:maxL,rot:rot,attrs:A.map(function(a){return a.name+(a.calc?' (kalkulasi)':'');}),notes:notes,ms:Date.now()-t0,
     nRead:nRead,flt:fd.join(' · '),hraw:H.hraw,nmA:H.nmA,nmB:H.nmB,st:ST.map(function(a){return{name:a.name,type:a.type,def:a.def};}),maxL:maxL,drop:{rl:nZ,pit:nPit,topo:nTopo},topoOut:nTopoOut,file:H.fname,size:N,over:nOver,hist:nOver?HB:null};
   if(TG&&nTopoOut)notes.push(nTopoOut.toLocaleString()+' blok di luar cakupan topografi tetap dimuat');
   if(rot)m.warn='Model .mdl ini memakai rotasi; rotasi dari file .mdl belum dibaca (posisi blok belum diputar). Sementara: ekspor model dari Surpac ke CSV lalu import CSV dengan isian Rotasi model.';
@@ -14067,6 +14069,10 @@ SA.mdlExpr=function(ex,A){var names={};A.forEach(function(a){names[a.name.toLowe
   var f=new Function('r','IIF','return ('+t.join(' ')+');'),IIF=function(c,a,b){return c?a:b;};return{vars:Object.keys(vars),f:function(r){return f(r,IIF);}};};
 
 SA.surfAt=function(g,x,y){var i=Math.floor((x-g.x0)/g.c),j=Math.floor((y-g.y0)/g.c);if(i<0||j<0||i>=g.nx||j>=g.ny)return NaN;return g.z[j*g.nx+i];};
+/* ada simpul raster di sekitar tapak blok (+ 1 sel) yang lebih tinggi dari z? Simpul kosong / di luar raster = ya */
+SA.adaTopo=function(g,z,xa,xb,ya,yb){var i0=Math.floor((xa-g.x0)/g.c)-1,i1=Math.floor((xb-g.x0)/g.c)+2,j0=Math.floor((ya-g.y0)/g.c)-1,j1=Math.floor((yb-g.y0)/g.c)+2;if(i0<0||j0<0||i1>=g.nx||j1>=g.ny)return true;for(var j=j0;j<=j1;j++)for(var i=i0;i<=i1;i++)if(!(g.z[j*g.nx+i]<=z))return true;return false;};
+/* tiga bilangan bulat sesudah nama model: 1, level blok pengguna, level sub-blok minimum (model nyata: 1, 11, 12); 0 = tidak diketahui */
+SA.lvHead=function(H){try{var u=H.hraw,p=H.nmB+2,d=new DataView(u.buffer,u.byteOffset,u.length),a=d.getInt32(p+4),b=d.getInt32(p+8);return a>=1&&a<=b&&b<=24?b:0;}catch(e){return 0;}};
 
 return SA;})();
 
@@ -14159,13 +14165,10 @@ function gtNeed(F){const Sm=F.sim,Gd=F.grid,S=schSurf(Sm.np-1),n=Gd.nx*Gd.ny;let
  for(let c=0;c<n;c++){if(!isFinite(Gd.z0[c]))continue;if(Gd.z0[c]>zhi)zhi=Gd.z0[c];if(Sm.first[c]>=0&&S[c]<zlo)zlo=S[c];}if(!(zlo<1e17))zlo=zhi;
  const tp=TP.find(q=>q.on&&q.G)||TP.find(q=>q.G);return {x0,x1,y0,y1,zlo,zhi,tp,c:Math.min(Gd.bx,Gd.by)};}
 async function gtEnsure(N){const f=GT.file,H=GT.H,W=GT.win,st=$('gtst');
- /* 0.1.39: pembaca menyaring blok menurut PUSATNYA terhadap kotak AOI → blok induk octree yang hanya sebagian di dalam AOI ikut terbuang.
-    Kotak diperlebar setengah ukuran blok induk terbesar yang mungkin (setengah blok akar, paling banyak 64 m). */
- {const R=H&&H.root,pd=R?Math.min(64,Math.max(R[0],R[1])/2):0;if(pd>0)N=Object.assign({},N,{x0:N.x0-pd,x1:N.x1+pd,y0:N.y0-pd,y1:N.y1+pd});}
+ /* 0.1.54: blok disaring menurut LUASNYA terhadap kotak AOI dan topografi (opsi `kotak` pembaca, bangun_ps.py mdl). Dulu menurut pusatnya dengan
+    kelonggaran 64 m: blok gabungan ratusan meter terbuang walaupun mengenai pit. */
  if(GT.m&&W&&W.f===f&&W.tp===N.tp&&N.x0>=W.x0-1e-6&&N.x1<=W.x1+1e-6&&N.y0>=W.y0-1e-6&&N.y1<=W.y1+1e-6&&N.zlo>=W.zlo-1e-6&&N.zhi<=W.zhi+1e-6)return;
- if(!f)throw new Error('Muat block model .mdl dulu.');const t0=performance.now(),zlo=N.zlo-GT.ZMARG,zhi=N.zhi+0.01,c=Math.max(1,N.c||2.5);
- /* filter pembaca GC-Ex: pit = grid datar di RL dasar jendela (NaN di luar kotak AOI → dibuang), topo = grid topografi aktif */
- const nx=Math.ceil((N.x1-N.x0)/c),ny=Math.ceil((N.y1-N.y0)/c),PG={x0:N.x0,y0:N.y0,c,nx,ny,z:new Float32Array(nx*ny).fill(zlo-1)};
+ if(!f)throw new Error('Muat block model .mdl dulu.');const t0=performance.now(),zlo=N.zlo-GT.ZMARG,zhi=N.zhi+0.01,kotak=[N.x0,N.x1,N.y0,N.y1];
  const TG=N.tp&&GT.topoF!==false?{x0:N.tp.G.x0,y0:N.tp.G.y0,c:N.tp.G.cell,nx:N.tp.G.nx,ny:N.tp.G.ny,z:N.tp.G.Z}:null,maxN=gtMaxN(),prog=(pc,n)=>{st.textContent='membaca '+pc+'% · '+(n||0).toLocaleString('id-ID')+' blok';};
  const D=window.gcexDesktop;let m=null,via='langsung',note='';
  if(D&&D.apiBin&&D.api&&f.size>=gtBigMB()*1048576){try{let path=D.pathOf?D.pathOf(f):'';if(!path)throw new Error('lokasi file tidak diketahui');
@@ -14173,9 +14176,9 @@ async function gtEnsure(N){const f=GT.file,H=GT.H,W=GT.win,st=$('gtst');
    st.textContent='backend: mengambil potongan area…';const r=await D.apiBin('/mdl/subset',{path,z_min:zlo,z_max:zhi,bbox:[N.x0,N.x1,N.y0,N.y1],max_n:maxN}),nSub=+(r.headers['x-gcex-n']||0);
    if(!nSub)throw Object.assign(new Error('Tidak ada blok model di jendela AOI (RL '+schF(zlo,1)+'–'+schF(zhi,1)+').'),{keras:1});
    if(r.headers['x-gcex-capped']==='1')note=' · <span style="color:#c92a2a">melebihi batas '+maxN.toLocaleString('id-ID')+' blok: hanya RL ≥ '+esc(r.headers['x-gcex-zmin'])+' yang dimuat — perkecil AOI / fase</span>';
-   m=await MDLSA.readMDL(new File([r.buf],f.name),null,{pit:PG,topo:TG,zMin:zlo,zMax:zhi});via='backend GC-Ex (cache disk, '+nSub.toLocaleString('id-ID')+' blok dikirim)';}
+   m=await MDLSA.readMDL(new File([r.buf],f.name),null,{kotak,topo:TG,zMin:zlo,zMax:zhi});via='backend GC-Ex (cache disk, '+nSub.toLocaleString('id-ID')+' blok dikirim)';}
   catch(e){if(e.keras)throw e;console.warn('[Pit Studio] backend .mdl gagal, baca langsung:',e);note=' · backend tidak dipakai: '+esc(e.message);m=null;}}
- if(!m){m=await MDLSA.readMDL(f,prog,{head:H,pit:PG,topo:TG,zMin:zlo,zMax:zhi,maxN});if(m.mdl&&m.mdl.over)note+=' · <span style="color:#c92a2a">'+m.mdl.over.toLocaleString('id-ID')+' blok melebihi batas memori — perkecil AOI / fase</span>';}
+ if(!m){m=await MDLSA.readMDL(f,prog,{head:H,kotak,topo:TG,zMin:zlo,zMax:zhi,maxN});if(m.mdl&&m.mdl.over)note+=' · <span style="color:#c92a2a">'+m.mdl.over.toLocaleString('id-ID')+' blok melebihi batas memori — perkecil AOI / fase</span>';}
  GT.m=m;GT.win={f,tp:N.tp,x0:N.x0,x1:N.x1,y0:N.y0,y1:N.y1,zlo,zhi};GT.via=via;try{gtExList();}catch(_){}
  st.innerHTML='<b>'+esc(H.name)+'</b> · '+m.n.toLocaleString('id-ID')+' blok di jendela kerja'+(GT.topoF!==false?', di bawah topografi':'')+' (RL '+schF(zlo,1)+'–'+schF(zhi,1)+') · '+esc(via)+' · '+Math.round(performance.now()-t0)+' ms'+(m.warn?' · <span style="color:#c92a2a">'+esc(m.warn)+'</span>':'')+note;}
 async function gtPreset(f){try{const J=JSON.parse(await f.text());const fd=(o,d)=>{if(!o||typeof o!=='object'||d>8)return null;if(o.bxui&&typeof o.bxui==='object')return o.bxui;if(Array.isArray(o.rules)&&('rAttr' in o||'pst' in o))return o;for(const k of Object.keys(o)){const r=fd(o[k],d+1);if(r)return r;}return null;};
@@ -14191,9 +14194,10 @@ function gtPhase(F){const Sm=F.sim,Gd=F.grid,m=GT.m,{nx,ny,z0}=Gd,n=nx*ny,NP=Sm.
  const HP=new Int32Array(cnt[n]),HZ=new Float32Array(cnt[n]),HO=new Int8Array(cnt[n]),w=cnt.slice(0,n);for(let p=0;p<NP;p++){const C=Sm.DC[p],Z=Sm.DZ[p],Ow=Sm.DO?Sm.DO[p]:null;for(let i=0;i<C.length;i++){const k=w[C[i]]++;HP[k]=p;HZ[k]=Z[i];HO[k]=Ow?Ow[i]:0;}}
  const G=m.num[GT.attr],SGa=GT.sg?m.num[GT.sg]:null,SX=GT.sx?m.num[GT.sx]:null,prop=GT.rule==='prop',out=[],VO=[],EX=gtExCols(m),XV=[];let nIn=0;
  for(let b=0;b<m.n;b++){
-  if(!prop&&gtSubBesar(m,b)){/* 0.1.39: blok induk → sub-blok minimum; tiap sub-blok ke kotak jadwal & periode menurut pusatnya */const vol=m.sx[b]*m.sy[b]*m.sz[b];let sg=SGa?SGa[b]:GT.sgc;if(!(sg>=0))sg=GT.sgc;const g=G?G[b]:NaN,k=gtCls(g),sul=gtCat(SX?SX[b]:NaN),W=new Map();let lx=NaN,ly=NaN,cc=-1;
-   gtEachSub(m,b,(sx,sy,sz,w)=>{if(sx!==lx||sy!==ly){lx=sx;ly=sy;cc=-1;const s2=sx*Gd.ux+sy*Gd.uy,q2=sx*Gd.vx+sy*Gd.vy,i2=Math.floor((s2-Gd.s0)/Gd.bx),j2=Math.floor((q2-Gd.t0)/Gd.by);if(i2>=0&&j2>=0&&i2<nx&&j2<ny){const c2=j2*nx+i2;if(cnt[c2]!==cnt[c2+1]&&z0[c2]===z0[c2])cc=c2;}}
-    if(cc<0||!(sz<z0[cc]))return;for(let h=cnt[cc];h<cnt[cc+1];h++)if(HZ[h]<sz){const e=W.get(h);if(e)e[0]+=w;else W.set(h,[w,cc]);break;}});
+  if(!prop&&gtSubBesar(m,b)){/* 0.1.39: blok induk → sub-blok minimum; tiap sub-blok ke kotak jadwal & periode menurut pusatnya */const vol=m.sx[b]*m.sy[b]*m.sz[b];let sg=SGa?SGa[b]:GT.sgc;if(!(sg>=0))sg=GT.sgc;const g=G?G[b]:NaN,k=gtCls(g),sul=gtCat(SX?SX[b]:NaN),W=new Map();
+   gtEachKol(m,b,(sx,sy,Q)=>{const s2=sx*Gd.ux+sy*Gd.uy,q2=sx*Gd.vx+sy*Gd.vy,i2=Math.floor((s2-Gd.s0)/Gd.bx),j2=Math.floor((q2-Gd.t0)/Gd.by);if(!(i2>=0&&j2>=0&&i2<nx&&j2<ny))return;const c2=j2*nx+i2;if(cnt[c2]===cnt[c2+1]||!(z0[c2]===z0[c2]))return;
+    /* sub-blok masuk ke penggalian pertama yang melewati pusatnya; dicatat dari bawah ke atas */let e=gtKolRentang(Q,-Infinity,z0[c2],true)[1];const L=[];for(let h=cnt[c2];h<cnt[c2+1];h++){const a=gtKolRentang(Q,HZ[h],Infinity,true)[0];if(a<=e){L.push([h,(e-a+1)*Q.w]);e=a-1;}}
+    for(let i=L.length-1;i>=0;i--){const [h,f]=L[i],o=W.get(h);if(o)o[0]+=f;else W.set(h,[f,c2]);}});
    for(const [h,[fw,c2]] of W){out.push(HP[h],HO[h],k,vol*sg*fw,g,sul,c2);VO.push(vol*fw);gtExPush(XV,EX,b);}if(W.size)nIn++;continue;}
   const x=m.x[b],y=m.y[b],s=x*Gd.ux+y*Gd.uy,q=x*Gd.vx+y*Gd.vy,i=Math.floor((s-Gd.s0)/Gd.bx),j=Math.floor((q-Gd.t0)/Gd.by);if(i<0||j<0||i>=nx||j>=ny)continue;const c=j*nx+i;if(cnt[c]===cnt[c+1])continue;
   const zt=z0[c],cz=m.z[b],hz=m.sz[b]/2;if(!(zt===zt))continue;const vol=m.sx[b]*m.sy[b]*m.sz[b];let sg=SGa?SGa[b]:GT.sgc;if(!(sg>=0))sg=GT.sgc;const g=G?G[b]:NaN,k=gtCls(g),sul=gtCat(SX?SX[b]:NaN);
@@ -14236,21 +14240,30 @@ function gtExList(){const el=$('gtexl');if(!el)return;const mn=GT.m&&GT.m.num,L=
  el.innerHTML=L.map(n=>'<label><input type="checkbox" data-gx="'+esc(n)+'"'+(GT.ex.includes(n)?' checked':'')+'> '+esc(n)+'</label>').join('');
  el.querySelectorAll('[data-gx]').forEach(c=>c.onchange=()=>{GT.ex=[...el.querySelectorAll('[data-gx]:checked')].map(x=>x.dataset.gx);gtRedo();});}
 /* 0.1.39 (umpan balik Mine Design Accuracy): blok INDUK octree (mis. 48 × 48 × 24 m) tidak boleh dinilai dari pusatnya saja — blok yang
-   terpotong permukaan / desain / poligon dihitung utuh atau hilang utuh. Seperti Surpac, blok dipecah ke ukuran sub-blok MINIMUM
-   (terkecil di jendela yang dibaca) dan tiap sub-blok dinilai dari pusatnya; bagian volume = jumlah sub-blok yang lolos. Blok yang sudah
-   berukuran minimum tetap satu titik (hasil identik dengan cara lama). Kolom (x,y) dipanggil berurutan: permukaan cukup dihitung sekali per kolom. */
-function gtSubMin(m){if(m._smin)return m._smin;let a=1e9,b=1e9,c=1e9;for(let q=0;q<m.n;q++){if(m.sx[q]<a)a=m.sx[q];if(m.sy[q]<b)b=m.sy[q];if(m.sz[q]<c)c=m.sz[q];}return m._smin={x:a,y:b,z:c};}
-function gtSubN(m,b){const S=gtSubMin(m);let nx=Math.max(1,Math.round(m.sx[b]/S.x)),ny=Math.max(1,Math.round(m.sy[b]/S.y)),nz=Math.max(1,Math.round(m.sz[b]/S.z));while(nx*ny*nz>65536){nx=Math.ceil(nx/2);ny=Math.ceil(ny/2);nz=Math.ceil(nz/2);}return [nx,ny,nz];}
+   terpotong permukaan / desain / poligon dihitung utuh atau hilang utuh. Seperti Surpac, blok dipecah ke ukuran sub-blok MINIMUM dan tiap
+   sub-blok dinilai dari pusatnya; bagian volume = jumlah sub-blok yang lolos. Blok yang sudah berukuran minimum tetap satu titik.
+   0.1.54: ukuran minimum = ketetapan MODEL (header .mdl, atau blok terkecil di seluruh berkas), bukan blok terkecil yang kebetulan termuat;
+   dihitung per KOLOM (x,y) dengan rumus, sehingga blok gabungan ratusan meter pun dipecah penuh (dulu paling banyak 65.536 sub-blok). */
+function gtSubMin(m){if(m._smin)return m._smin;const L=m.mdl&&m.mdl.lvSub,R=m.mdl&&m.mdl.root;if(L>0&&R){const s=Math.pow(2,-L);return m._smin={x:Math.fround(R[0]*s),y:Math.fround(R[1]*s),z:Math.fround(R[2]*s)};}
+ let a=1e9,b=1e9,c=1e9;for(let q=0;q<m.n;q++){if(m.sx[q]<a)a=m.sx[q];if(m.sy[q]<b)b=m.sy[q];if(m.sz[q]<c)c=m.sz[q];}return m._smin={x:a,y:b,z:c};}
+function gtSubN(m,b){const S=gtSubMin(m);let nx=Math.max(1,Math.round(m.sx[b]/S.x)),ny=Math.max(1,Math.round(m.sy[b]/S.y)),nz=Math.max(1,Math.round(m.sz[b]/S.z));while(nx*ny>4194304){nx=Math.ceil(nx/2);ny=Math.ceil(ny/2);}return [nx,ny,nz];}
 function gtSubBesar(m,b){const n=gtSubN(m,b);return n[0]*n[1]*n[2]>1;}
-function gtEachSub(m,b,fn){const [nx,ny,nz]=gtSubN(m,b);if(nx*ny*nz===1){fn(m.x[b],m.y[b],m.z[b],1);return;}const dx=m.sx[b]/nx,dy=m.sy[b]/ny,dz=m.sz[b]/nz,x0=m.x[b]-m.sx[b]/2+dx/2,y0=m.y[b]-m.sy[b]/2+dy/2,z0=m.z[b]-m.sz[b]/2+dz/2,w=1/(nx*ny*nz);
- for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const x=x0+i*dx,y=y0+j*dy;for(let k=0;k<nz;k++)fn(x,y,z0+k*dz,w);}}
-function gtCov(m){if(m._cov)return m._cov;let hs=1e9,mz=0,x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;for(let b=0;b<m.n;b++){hs=Math.min(hs,m.sx[b],m.sy[b]);mz=Math.max(mz,m.sz[b]);x0=Math.min(x0,m.x[b]-m.sx[b]/2);y0=Math.min(y0,m.y[b]-m.sy[b]/2);x1=Math.max(x1,m.x[b]+m.sx[b]/2);y1=Math.max(y1,m.y[b]+m.sy[b]/2);}
- hs=Math.max(0.5,hs<1e8?hs:5);const I0=Math.floor(x0/hs)-1,J0=Math.floor(y0/hs)-1,NJ=Math.floor(y1/hs)-J0+2,H=new Map(),K=(i,j)=>(i-I0)*NJ+(j-J0);
+/* fn(x,y,K) per kolom sub-blok; pusat ke-k = K.z0 + k × K.dz, tiap sub-blok = K.w bagian volume blok */
+function gtEachKol(m,b,fn){const [nx,ny,nz]=gtSubN(m,b),dx=m.sx[b]/nx,dy=m.sy[b]/ny,dz=m.sz[b]/nz,x0=m.x[b]-m.sx[b]/2+dx/2,y0=m.y[b]-m.sy[b]/2+dy/2,K={z0:m.z[b]-m.sz[b]/2+dz/2,dz,nz,w:1/(nx*ny*nz)};
+ for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)fn(x0+i*dx,y0+j*dy,K);}
+/* sub-blok pertama & terakhir yang pusatnya di [za,zb] (tegas = di antara, tanpa batasnya) */
+function gtKolRentang(K,za,zb,tegas){const {z0,dz,nz}=K;let a=Math.min(nz,Math.max(0,Math.floor((za-z0)/dz)-1));while(a<nz&&!(tegas?z0+a*dz>za:z0+a*dz>=za))a++;
+ let e=Math.max(-1,Math.min(nz-1,Math.ceil((zb-z0)/dz)+1));while(e>=0&&!(tegas?z0+e*dz<zb:z0+e*dz<=zb))e--;return [a,e];}
+/* sub-blok a…e dibagi per bench setinggi hb menurut pusatnya → fn(nomor bench, bagian volume) */
+function gtKolBench(K,a,e,hb,fn){const {z0,dz,w}=K,B=k=>Math.floor((z0+k*dz)/hb);let k=a;while(k<=e){const b=B(k);let q=Math.max(k,Math.min(e,Math.ceil(((b+1)*hb-z0)/dz)));while(q>k&&B(q)>b)q--;while(q<e&&B(q+1)===b)q++;fn(b,(q-k+1)*w);k=q+1;}}
+/* indeks kolom blok; sel minimal 5 m supaya blok gabungan ratusan meter tidak didaftarkan ke ratusan ribu sel. mz: semua blok yang menyentuh
+   kolom di bawah topografi termuat, jadi hanya celah setipis satu sub-blok minimum yang dianggap tertutup (dulu: setinggi blok terbesar) */
+function gtCov(m){if(m._cov)return m._cov;let hs=1e9,x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;for(let b=0;b<m.n;b++){hs=Math.min(hs,m.sx[b],m.sy[b]);x0=Math.min(x0,m.x[b]-m.sx[b]/2);y0=Math.min(y0,m.y[b]-m.sy[b]/2);x1=Math.max(x1,m.x[b]+m.sx[b]/2);y1=Math.max(y1,m.y[b]+m.sy[b]/2);}
+ const mz=m.n?gtSubMin(m).z:0;hs=Math.max(5,hs<1e8?hs:5);const I0=Math.floor(x0/hs)-1,J0=Math.floor(y0/hs)-1,NJ=Math.floor(y1/hs)-J0+2,H=new Map(),K=(i,j)=>(i-I0)*NJ+(j-J0);
  for(let b=0;b<m.n;b++){const i0=Math.floor((m.x[b]-m.sx[b]/2)/hs+1e-6),i1=Math.floor((m.x[b]+m.sx[b]/2)/hs-1e-6),j0=Math.floor((m.y[b]-m.sy[b]/2)/hs+1e-6),j1=Math.floor((m.y[b]+m.sy[b]/2)/hs-1e-6);
   for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const k=K(i,j);let a=H.get(k);if(!a)H.set(k,a=[]);a.push(b);}}
  return m._cov={H,hs,mz,K};}
-/* panjang selang [za,zb] di titik (x,y) yang tidak berisi blok. Bila zb = topografi dan kolom itu punya blok, celah teratas yang lebih
-   pendek dari tinggi blok terbesar dianggap tertutup: blok di atas topografi memang tidak dimuat (saringan GC-Ex). */
+/* panjang selang [za,zb] di titik (x,y) yang tidak berisi blok. Bila zb = topografi, celah teratas setipis satu sub-blok dianggap tertutup. */
 function gtUnc(m,x,y,za,zb,isTop){if(!(zb>za+1e-6))return 0;const C=gtCov(m),a=C.H.get(C.K(Math.floor(x/C.hs),Math.floor(y/C.hs)));const I=[];
  if(a)for(const b of a)if(Math.abs(x-m.x[b])<=m.sx[b]/2+1e-6&&Math.abs(y-m.y[b])<=m.sy[b]/2+1e-6)I.push([m.z[b]-m.sz[b]/2,m.z[b]+m.sz[b]/2]);
  if(!I.length)return zb-za;I.sort((p,q)=>p[0]-q[0]);let cur=za,u=0,last=0;for(const [lo,hi] of I){if(lo>cur&&cur<zb){const g=Math.min(lo,zb)-cur;u+=g;last=0;}cur=Math.max(cur,hi);if(cur>=zb)break;}
@@ -14287,9 +14300,9 @@ async function gtDesign(){if(!GT.file)throw new Error('Muat block model .mdl dul
   const Gr=m.num[GT.attr],SGa=GT.sg?m.num[GT.sg]:null,SX=GT.sx?m.num[GT.sx]:null,prop=GT.rule==='prop',out=[],VO=[],EX=gtExCols(m),XV=[],kT=Math.ceil(zhi/Hb),NB=kT-Math.floor(zlo/Hb)+1;let nIn=0;
   const fT=pxTopoFn(tp),fD=pxDesFn(d),PXon=!!(fT&&fD);GT.pxNote=pxInfo(tp,d);
   for(let b=0;b<m.n;b++){const x=m.x[b],y=m.y[b],cz=m.z[b],hz=m.sz[b]/2;let f=1;
-   if(!prop&&gtSubBesar(m,b)){/* 0.1.39: blok induk → sub-blok minimum, aturan pusat yang sama per sub-blok; bench dari pusat sub-blok */const W=new Map();let lx=NaN,ly=NaN,ok=false,zd=NaN,zt=NaN;
-    gtEachSub(m,b,(sx,sy,sz,w)=>{if(sx!==lx||sy!==ly){lx=sx;ly=sy;ok=!PG||inPG(sx,sy);if(ok){if(PXon){zd=fD(sx,sy);zt=zd===zd?fT(sx,sy):NaN;ok=zd===zd&&zt===zt;}else{zd=gridZ(G,sx,sy);zt=gridZ(tp.G,sx,sy);ok=zd===zd&&zt===zt&&zd<zt-0.05;}}}
-     if(!ok||(PXon?(sz>zt||sz<zd):!(sz>zd&&sz<zt)))return;const bi=Math.max(0,Math.min(NB-1,kT-1-Math.floor(sz/Hb)));W.set(bi,(W.get(bi)||0)+w);});
+   if(!prop&&gtSubBesar(m,b)){/* 0.1.39: blok induk → sub-blok minimum, aturan pusat yang sama per sub-blok; bench dari pusat sub-blok */const W=new Map();
+    gtEachKol(m,b,(sx,sy,Q)=>{if(PG&&!inPG(sx,sy))return;let zd,zt;if(PXon){zd=fD(sx,sy);zt=zd===zd?fT(sx,sy):NaN;}else{zd=gridZ(G,sx,sy);zt=gridZ(tp.G,sx,sy);}if(!(zd===zd)||!(zt===zt)||(!PXon&&!(zd<zt-0.05)))return;
+     const [a,e]=gtKolRentang(Q,zd,zt,!PXon);gtKolBench(Q,a,e,Hb,(k,f)=>{const bi=Math.max(0,Math.min(NB-1,kT-1-k));W.set(bi,(W.get(bi)||0)+f);});});
     if(W.size){let sg=SGa?SGa[b]:GT.sgc;if(!(sg>=0))sg=GT.sgc;const g=Gr[b],v=m.sx[b]*m.sy[b]*m.sz[b],kc=gtCls(g),ct=gtCat(SX?SX[b]:NaN);for(const [bi,fw] of W){out.push(bi,0,kc,v*sg*fw,g,ct,0);VO.push(v*fw);gtExPush(XV,EX,b);}nIn++;}continue;}
    if(PG&&!inPG(x,y))continue;
    if(PXon){/* resep GC-Ex: TIN presisi; pusat blok di bawah/pada topografi dan di atas/pada desain */if(!prop){const zd=fD(x,y);if(!(zd===zd))continue;const zt=fT(x,y);if(!(zt===zt)||cz>zt||cz<zd)continue;}else{f=pxFrac(fT,fD,x,y,cz,m.sx[b],m.sy[b],m.sz[b]);if(!(f>0))continue;}}
@@ -14486,9 +14499,9 @@ async function mbCalc(quiet){const ph=schPh();mbAuto();if(!ph.bnd||ph.bnd.length
   if(!m.num[GT.attr])throw new Error('Atribut kadar "'+GT.attr+'" tidak ada di block model.');const Gr=m.num[GT.attr],SGa=GT.sg?m.num[GT.sg]:null,prop=GT.rule==='prop',XN=Object.keys(m.num),XA=XN.map(n=>m.num[n]);XNs=XN;bm=true;const fT=pxTopoFn(tp),fD=F.d?pxDesFn(F.d):null,PXon=!!(fT&&fD);
   const tambah=(q,o,f)=>{let sg=SGa?SGa[q]:GT.sgc;if(!(sg>=0))sg=GT.sgc;const g=Gr[q],kc=gtCls(g),t=m.sx[q]*m.sy[q]*m.sz[q]*sg*f,kk=kc<0?K:kc;o.t[kk]+=t;o.gt[kk]+=t*(g===g?g:0);if(kk===K)o.bw+=m.sx[q]*m.sy[q]*m.sz[q]*f;o.nb++;if(!o.xs){o.xs=new Float64Array(XN.length);o.xw=new Float64Array(XN.length);}for(let e=0;e<XA.length;e++){const xv=XA[e][q];if(xv===xv&&xv>-1e29&&xv<1e29){o.xs[e]+=t*xv;o.xw[e]+=t;}}};
   for(let q=0;q<m.n;q++){
-   if(!prop&&gtSubBesar(m,q)){/* 0.1.39: blok induk octree → sub-blok minimum (a36 gtEachSub): tiap sub-blok ke kotak & bench menurut pusatnya */const W=new Map();let lx=NaN,ly=NaN,cc=-1,zd=NaN,zz=NaN;
-    gtEachSub(m,q,(sx,sy,sz,w)=>{if(sx!==lx||sy!==ly){lx=sx;ly=sy;cc=-1;const i2=Math.floor((sx*Gd.ux+sy*Gd.uy-Gd.s0)/bx),j2=Math.floor((sx*Gd.vx+sy*Gd.vy-Gd.t0)/by);if(i2>=0&&j2>=0&&i2<nx&&j2<ny&&!(cs[j2*nx+i2]<-1e8)){const c2=j2*nx+i2;if(PXon){zd=fD(sx,sy);zz=zd===zd?fT(sx,sy):NaN;if(zd===zd&&zz===zz)cc=c2;}else{zd=fl[c2];zz=z0[c2];cc=c2;}}}
-     if(cc<0||(PXon?(sz>zz||sz<zd):!(sz>zd&&sz<zz)))return;const key=mbKey(Math.floor(sz/bhE),cs[cc]-smin+1,cb[cc]-bmin+1),o=PXon?get(Math.floor(sz/bhE),cs[cc]-smin+1,cb[cc]-bmin+1):M.get(key);if(!o)return;W.set(o,(W.get(o)||0)+w);});
+   if(!prop&&gtSubBesar(m,q)){/* 0.1.39: blok induk octree → sub-blok minimum (a36 gtEachSub): tiap sub-blok ke kotak & bench menurut pusatnya */const W=new Map();
+    gtEachKol(m,q,(sx,sy,Q)=>{const i2=Math.floor((sx*Gd.ux+sy*Gd.uy-Gd.s0)/bx),j2=Math.floor((sx*Gd.vx+sy*Gd.vy-Gd.t0)/by);if(!(i2>=0&&j2>=0&&i2<nx&&j2<ny))return;const cc=j2*nx+i2;if(cs[cc]<-1e8)return;let zd,zz;if(PXon){zd=fD(sx,sy);zz=zd===zd?fT(sx,sy):NaN;}else{zd=fl[cc];zz=z0[cc];}if(!(zd===zd)||!(zz===zz))return;
+     const [a,e]=gtKolRentang(Q,zd,zz,!PXon);gtKolBench(Q,a,e,bhE,(k,f)=>{const o=PXon?get(k,cs[cc]-smin+1,cb[cc]-bmin+1):M.get(mbKey(k,cs[cc]-smin+1,cb[cc]-bmin+1));if(o)W.set(o,(W.get(o)||0)+f);});});
     for(const [o,fw] of W)tambah(q,o,fw);continue;}
    const x=m.x[q],y=m.y[q],i=Math.floor((x*Gd.ux+y*Gd.uy-Gd.s0)/bx),j=Math.floor((x*Gd.vx+y*Gd.vy-Gd.t0)/by);if(i<0||j<0||i>=nx||j>=ny)continue;const c=j*nx+i;if(cs[c]<-1e8)continue;const cz=m.z[q],hz=m.sz[q]/2,zt=z0[c],zf=fl[c];let f=1;
    if(PXon){if(!prop){const zd=fD(x,y);if(!(zd===zd))continue;const zz=fT(x,y);if(!(zz===zz)||cz>zz||cz<zd)continue;}else{f=pxFrac(fT,fD,x,y,cz,m.sx[q],m.sy[q],m.sz[q]);if(!(f>0))continue;}}
@@ -20327,8 +20340,8 @@ async function gtTopo(){if(!GT.file)throw new Error('Muat block model .mdl dulu.
   /* lolos: pusat di poligon (INSIDE / OUTSIDE), lalu pusat ≤ topografi (pusat blok: utuh) atau proporsi volume di bawah topografi (n × n kolom, rpsfrac.js) */
   const L=[];let bmin=1e18;
   for(let b=0;b<m.n;b++){const x=m.x[b],y=m.y[b],cz=m.z[b],hz=m.sz[b]/2,ex=m.sx[b]/2,ey=m.sy[b]/2;if(x+ex<x0-1e-6||x-ex>x1+1e-6||y+ey<y0-1e-6||y-ey>y1+1e-6)continue;/* 0.1.39: tumpang-tindih menurut LUAS blok (blok induk) */
-   if(!prop&&gtSubBesar(m,b)){/* 0.1.39: blok induk octree → sub-blok minimum (a36 gtEachSub); bench dari pusat sub-blok */const W=new Map();let lx=NaN,ly=NaN,ok=false,z=NaN,inP=false,inD=false;
-    gtEachSub(m,b,(sx,sy,sz,w)=>{if(sx!==lx||sy!==ly){lx=sx;ly=sy;ok=!PG||inPG(sx,sy);if(ok){inP=true;z=zt(sx,sy);if(z===z)inD=true;else ok=false;}}if(!ok||sz>z)return;const kb=Math.floor(sz/Hb);W.set(kb,(W.get(kb)||0)+w);});
+   if(!prop&&gtSubBesar(m,b)){/* 0.1.39: blok induk octree → sub-blok minimum (a36 gtEachSub); bench dari pusat sub-blok */const W=new Map();let inP=false,inD=false;
+    gtEachKol(m,b,(sx,sy,Q)=>{if(PG&&!inPG(sx,sy))return;inP=true;const z=zt(sx,sy);if(!(z===z))return;inD=true;const [a,e]=gtKolRentang(Q,-Infinity,z,false);gtKolBench(Q,a,e,Hb,(k,f)=>W.set(k,(W.get(k)||0)+f));});
     if(inP&&!inD)nExt++;for(const [kb,fw] of W){const zc=(kb+0.5)*Hb;L.push(b,fw,zc);if(zc<bmin)bmin=zc;}continue;}
    if(PG&&!inPG(x,y))continue;let f=1;
    if(!prop){const z=zt(x,y);if(!(z===z)){nExt++;continue;}if(cz>z)continue;}
@@ -20423,4 +20436,4 @@ try{var _v=window.GCEX_VER,_sb=document.querySelector('.cpy');if(_v&&_sb&&_sb.te
 
 })();
 </script>
-<script>window.PS_SRCMAP=[[635,"three.min.js"],[642,"OrbitControls.js"],[1688,"delaunator.min.js"],[1690,"clipper.js"],[9320,"geotiff.js"],[9353,"a0_galat.js"],[9374,"a1_core.js"],[9495,"a2_ui.js"],[9549,"a3_digit.js"],[9653,"a4_param.js"],[9687,"a5_gen.js"],[9928,"a6_edit.js"],[10270,"a7_out.js"],[10393,"a8_stage.js"],[10477,"a9_ramp.js"],[10922,"a10_ui2.js"],[11017,"a11_auto.js"],[11228,"a12_plan.js"],[11430,"a13_guide.js"],[11498,"a14_manual.js"],[11859,"a15_xroad.js"],[12094,"a16_smooth.js"],[12188,"a17_openedit.js"],[12271,"a18_rampout.js"],[12363,"a19_rampjoin.js"],[12391,"a20_tools.js"],[12485,"a21_fix.js"],[12554,"a22_toptrim.js"],[12598,"a23_terrace.js"],[12648,"a24_data.js"],[12651,"a24_demo.js"],[12855,"a26_link.js"],[12925,"a27_strict.js"],[13004,"a28_demo2.js"],[13052,"a30_sayatan.js"],[13148,"a31_sched.js"],[13625,"a32_demo3.js"],[13892,"a34_review.js"],[13933,"a35_mdl (web-src/gcex_base.html + mdlattr.js)"],[14073,"a36_gt.js"],[14335,"a38_gtrep.js"],[14389,"a39_elev.js"],[14409,"a40_blok.js"],[14610,"a41_ux.js"],[14698,"a42_tinz (web-src/tinz.js)"],[14775,"a43_presisi.js"],[14802,"a44_dock.js"],[14834,"a45_shell.js"],[14952,"a46_autogt.js"],[14986,"a47_dmhuman.js"],[15009,"a47b_dmvideo.js"],[15096,"a48_say2.js"],[15196,"a49_ukur.js"],[15225,"a51_xclose.js"],[15286,"a52_fix23.js"],[15326,"a53_unit.js"],[15368,"a54_plan.js"],[15568,"a55_plangab.js"],[15627,"a56_putus.js"],[15723,"a57_mulus.js"],[15734,"a58_kendali.js"],[15758,"a59_topowarna.js"],[15815,"a60_bm3d.js"],[15936,"a61_menu.js"],[15974,"a62_geobench.js"],[16045,"a63_demo4.js"],[16121,"a64_ux24.js"],[16186,"a65_editkb.js"],[16230,"a66_stgsnap.js"],[16258,"a67_kalender.js"],[16281,"a68_autosched.js"],[16429,"a112_akses_jalan.js"],[16449,"a69_reset.js"],[16489,"a70_fleet.js"],[16500,"a71_owlook.js"],[16605,"a72_grid.js"],[16670,"a73_palet.js"],[16726,"a75_legenda.js"],[16784,"a76_ukuran.js"],[16820,"a77_rapi.js"],[16856,"a78_lapis.js"],[16888,"a79_rapi2.js"],[16911,"a80_adaptif.js"],[16950,"a81_sayx.js"],[17014,"a82_demo25.js"],[17104,"a83_rapi_aksen.js"],[17126,"a84_unsur.js"],[17182,"a85_jalan_berikut.js"],[17200,"a86_buangpit.js"],[17217,"a87_gtpoli.js"],[17327,"a88_sayatrl.js"],[17351,"a89_demo26.js"],[17428,"a90_klikkanan.js"],[17500,"a91_pintasan.js"],[17520,"a92_tutupkontur.js"],[17617,"a93_rainbow.js"],[17743,"a94_winfit.js"],[17761,"a95_warna.js"],[17817,"a96_orto.js"],[17914,"a97_catchment.js"],[18063,"a98_ctpoly.js"],[18192,"a111_ctundo.js"],[18214,"a99a_demo_jadwal.js"],[18252,"a99_galat.js"],[18273,"a99_cadangan.js"],[18353,"a99b_shellcore.js"],[18480,"a99c_pitshell.js"],[18678,"a99d_demo_shell.js"],[18729,"a99e_industri.js"],[18770,"a99f_akses.js"],[18828,"a99h_dmkartu.js"],[18868,"a100_shell2.js"],[18981,"a101_kejar_ore.js"],[19015,"a102_popup_permukaan.js"],[19159,"a103_pusat.js"],[19238,"a104_lereng_kerucut.js"],[19271,"a105_rapi_halus.js"],[19347,"a106_audit.js"],[19365,"a29_i18n.js"],[19393,"a33_i18n_sched.js"],[19455,"a50_i18n3.js"],[19549,"a74_i18n4.js"],[19555,"a99g_i18n5.js"],[19664,"a100b_i18n6.js"],[19699,"a101b_i18n7.js"],[19708,"a102b_i18n8.js"],[19724,"a103b_i18n9.js"],[19746,"a104b_i18n10.js"],[19753,"a105b_i18n11.js"],[19762,"a106b_i18n12.js"],[19774,"a110b_i18n13.js"],[19862,"a113_i18n14.js"],[19917,"a114_demo_en.js"],[20021,"a115_azimut.js"],[20113,"a116_i18n15.js"],[20127,"a107_solid_alat.js"],[20305,"a108_bm_topo.js"],[20379,"a109_str_rinci.js"],[20409,"a37_desktop.js"]];</script></body></html>
+<script>window.PS_SRCMAP=[[635,"three.min.js"],[642,"OrbitControls.js"],[1688,"delaunator.min.js"],[1690,"clipper.js"],[9320,"geotiff.js"],[9353,"a0_galat.js"],[9374,"a1_core.js"],[9495,"a2_ui.js"],[9549,"a3_digit.js"],[9653,"a4_param.js"],[9687,"a5_gen.js"],[9928,"a6_edit.js"],[10270,"a7_out.js"],[10393,"a8_stage.js"],[10477,"a9_ramp.js"],[10922,"a10_ui2.js"],[11017,"a11_auto.js"],[11228,"a12_plan.js"],[11430,"a13_guide.js"],[11498,"a14_manual.js"],[11859,"a15_xroad.js"],[12094,"a16_smooth.js"],[12188,"a17_openedit.js"],[12271,"a18_rampout.js"],[12363,"a19_rampjoin.js"],[12391,"a20_tools.js"],[12485,"a21_fix.js"],[12554,"a22_toptrim.js"],[12598,"a23_terrace.js"],[12648,"a24_data.js"],[12651,"a24_demo.js"],[12855,"a26_link.js"],[12925,"a27_strict.js"],[13004,"a28_demo2.js"],[13052,"a30_sayatan.js"],[13148,"a31_sched.js"],[13625,"a32_demo3.js"],[13892,"a34_review.js"],[13933,"a35_mdl (web-src/gcex_base.html + mdlattr.js)"],[14079,"a36_gt.js"],[14348,"a38_gtrep.js"],[14402,"a39_elev.js"],[14422,"a40_blok.js"],[14623,"a41_ux.js"],[14711,"a42_tinz (web-src/tinz.js)"],[14788,"a43_presisi.js"],[14815,"a44_dock.js"],[14847,"a45_shell.js"],[14965,"a46_autogt.js"],[14999,"a47_dmhuman.js"],[15022,"a47b_dmvideo.js"],[15109,"a48_say2.js"],[15209,"a49_ukur.js"],[15238,"a51_xclose.js"],[15299,"a52_fix23.js"],[15339,"a53_unit.js"],[15381,"a54_plan.js"],[15581,"a55_plangab.js"],[15640,"a56_putus.js"],[15736,"a57_mulus.js"],[15747,"a58_kendali.js"],[15771,"a59_topowarna.js"],[15828,"a60_bm3d.js"],[15949,"a61_menu.js"],[15987,"a62_geobench.js"],[16058,"a63_demo4.js"],[16134,"a64_ux24.js"],[16199,"a65_editkb.js"],[16243,"a66_stgsnap.js"],[16271,"a67_kalender.js"],[16294,"a68_autosched.js"],[16442,"a112_akses_jalan.js"],[16462,"a69_reset.js"],[16502,"a70_fleet.js"],[16513,"a71_owlook.js"],[16618,"a72_grid.js"],[16683,"a73_palet.js"],[16739,"a75_legenda.js"],[16797,"a76_ukuran.js"],[16833,"a77_rapi.js"],[16869,"a78_lapis.js"],[16901,"a79_rapi2.js"],[16924,"a80_adaptif.js"],[16963,"a81_sayx.js"],[17027,"a82_demo25.js"],[17117,"a83_rapi_aksen.js"],[17139,"a84_unsur.js"],[17195,"a85_jalan_berikut.js"],[17213,"a86_buangpit.js"],[17230,"a87_gtpoli.js"],[17340,"a88_sayatrl.js"],[17364,"a89_demo26.js"],[17441,"a90_klikkanan.js"],[17513,"a91_pintasan.js"],[17533,"a92_tutupkontur.js"],[17630,"a93_rainbow.js"],[17756,"a94_winfit.js"],[17774,"a95_warna.js"],[17830,"a96_orto.js"],[17927,"a97_catchment.js"],[18076,"a98_ctpoly.js"],[18205,"a111_ctundo.js"],[18227,"a99a_demo_jadwal.js"],[18265,"a99_galat.js"],[18286,"a99_cadangan.js"],[18366,"a99b_shellcore.js"],[18493,"a99c_pitshell.js"],[18691,"a99d_demo_shell.js"],[18742,"a99e_industri.js"],[18783,"a99f_akses.js"],[18841,"a99h_dmkartu.js"],[18881,"a100_shell2.js"],[18994,"a101_kejar_ore.js"],[19028,"a102_popup_permukaan.js"],[19172,"a103_pusat.js"],[19251,"a104_lereng_kerucut.js"],[19284,"a105_rapi_halus.js"],[19360,"a106_audit.js"],[19378,"a29_i18n.js"],[19406,"a33_i18n_sched.js"],[19468,"a50_i18n3.js"],[19562,"a74_i18n4.js"],[19568,"a99g_i18n5.js"],[19677,"a100b_i18n6.js"],[19712,"a101b_i18n7.js"],[19721,"a102b_i18n8.js"],[19737,"a103b_i18n9.js"],[19759,"a104b_i18n10.js"],[19766,"a105b_i18n11.js"],[19775,"a106b_i18n12.js"],[19787,"a110b_i18n13.js"],[19875,"a113_i18n14.js"],[19930,"a114_demo_en.js"],[20034,"a115_azimut.js"],[20126,"a116_i18n15.js"],[20140,"a107_solid_alat.js"],[20318,"a108_bm_topo.js"],[20392,"a109_str_rinci.js"],[20422,"a37_desktop.js"]];</script></body></html>

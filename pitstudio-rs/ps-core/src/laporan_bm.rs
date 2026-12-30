@@ -6,7 +6,7 @@
 //! Aturan blok sama dengan `cadangan`: cara pusat (Surpac; blok induk octree dipecah ke sub-blok minimum, bench dari pusat
 //! sub-blok) atau proporsional (4 × 4 kolom, `pxFrac`). Ruang galian desain tanpa blok = waste (SG konstanta).
 
-use crate::cadangan::{Aturan, Rinci, Cakupan, each_sub, px_frac, sub_min, sub_n};
+use crate::cadangan::{Aturan, Rinci, Cakupan, each_kol, px_frac, sub_n};
 use crate::mdl::ModelBlok;
 use crate::tin::{Tin, delaunay, js_hypot};
 use std::collections::HashMap;
@@ -43,6 +43,17 @@ impl Raster {
             }
         }
         if w > 1e-9 { s / w } else { f64::NAN }
+    }
+
+    /// `SA.adaTopo`: ada simpul raster di sekitar tapak `k` (+ 1 sel) yang lebih tinggi dari `z`? Simpul kosong / di luar raster = ya.
+    fn di_atas(&self, z: f64, k: [f64; 4]) -> bool {
+        let r = |v: f64, o: f64, n: usize| ((v - o) / self.cell).floor().clamp(-2.0, n as f64 + 2.0) as i64;
+        let (i0, i1) = (r(k[0], self.x0, self.nx) - 1, r(k[1], self.x0, self.nx) + 2);
+        let (j0, j1) = (r(k[2], self.y0, self.ny) - 1, r(k[3], self.y0, self.ny) + 2);
+        if i0 < 0 || j0 < 0 || i1 >= self.nx as i64 || j1 >= self.ny as i64 {
+            return true;
+        }
+        (j0..=j1).any(|j| (i0..=i1).any(|i| !(self.z[j as usize * self.nx + i as usize] as f64 <= z)))
     }
 
     /// `gridOf`: raster dari TIN; `cell` kosong = max(1, ⌈lebar terbesar / 800⌉).
@@ -271,37 +282,18 @@ fn kolom_atribut<'a>(m: &'a ModelBlok, a: &Aturan) -> Result<(&'a Vec<f32>, Opti
     Ok((gr, a.sg.as_ref().and_then(|s| m.num.get(s))))
 }
 
-/// Jendela baca HTML (`gtEnsure` + saringan pembaca GC-Ex `SA.readMDL`): kotak AOI `k` = [x0, x1, y0, y1] diperlebar
-/// setengah blok akar (≤ 64 m); blok dibuang bila di luar rentang RL [zlo − 10, zhi + 0,01], pusatnya di luar kotak
-/// (grid `c` m), atau dasarnya tidak di bawah raster topografi di pusatnya (`SA.surfAt`, sel terdekat-bawah).
-pub fn jendela(m: &ModelBlok, k: [f64; 4], zlo: f64, zhi: f64, c: f64, topo: &Raster) -> ModelBlok {
-    let r = m.kepala.root;
-    let pd = if r[0] > 0.0 || r[1] > 0.0 { (r[0].max(r[1]) / 2.0).min(64.0) } else { 0.0 };
-    let (x0, x1, y0, y1) = if pd > 0.0 { (k[0] - pd, k[1] + pd, k[2] - pd, k[3] + pd) } else { (k[0], k[1], k[2], k[3]) };
+/// Jendela baca HTML (`gtEnsure` + saringan pembaca `SA.readMDL` opsi `kotak`): blok dipakai bila LUASNYA mengenai kotak AOI
+/// `k` = [x0, x1, y0, y1], tingginya mengenai rentang RL [zlo − 10, zhi + 0,01], dan dasarnya di bawah topografi di suatu tempat
+/// di tapaknya. (Sampai 0.9.9 dinilai dari pusat blok: blok gabungan ratusan meter terbuang.)
+pub fn jendela(m: &ModelBlok, k: [f64; 4], zlo: f64, zhi: f64, topo: &Raster) -> ModelBlok {
     let (zl, zh) = (zlo - 10.0, zhi + 0.01);
-    let (nx, ny) = (((x1 - x0) / c).ceil() as i64, ((y1 - y0) / c).ceil() as i64);
-    let zp = (zl - 1.0) as f32 as f64;
-    let surf = |x0: f64, y0: f64, c: f64, nx: i64, ny: i64, x: f64, y: f64| {
-        let (i, j) = (((x - x0) / c).floor(), ((y - y0) / c).floor());
-        (i >= 0.0 && j >= 0.0 && i < nx as f64 && j < ny as f64).then_some((i as usize, j as usize))
-    };
-    let mut idx = Vec::new();
-    for b in 0..m.n {
-        let (cx, cy, cz, hz) = (m.x[b], m.y[b], m.z[b], m.sz[b] as f64 / 2.0);
-        if cz + hz <= zl || cz - hz >= zh {
-            continue;
-        }
-        if surf(x0, y0, c, nx, ny, cx, cy).is_none() || !(zp < cz + hz) {
-            continue;
-        }
-        if let Some((i, j)) = surf(topo.x0, topo.y0, topo.cell, topo.nx as i64, topo.ny as i64, cx, cy) {
-            let zt = topo.z[j * topo.nx + i] as f64;
-            if !zt.is_nan() && !(cz - hz < zt) {
-                continue;
-            }
-        }
-        idx.push(b);
-    }
+    let idx: Vec<usize> = (0..m.n)
+        .filter(|&b| {
+            let (x, y, z) = (m.x[b], m.y[b], m.z[b]);
+            let (hx, hy, hz) = (m.sx[b] as f64 / 2.0, m.sy[b] as f64 / 2.0, m.sz[b] as f64 / 2.0);
+            z + hz > zl && z - hz < zh && x + hx > k[0] && x - hx < k[1] && y + hy > k[2] && y - hy < k[3] && topo.di_atas(z - hz, [x - hx, x + hx, y - hy, y + hy])
+        })
+        .collect();
     m.pilih(&idx)
 }
 
@@ -341,7 +333,7 @@ pub fn laporan_desain(m: &ModelBlok, topo: Permukaan, des: Permukaan, a: &Aturan
         });
     }
     let c = g.cell;
-    let mw = jendela(m, [w[0] - c, w[1] + c, w[2] - c, w[3] + c], w[4], w[5], c.max(1.0), topo.raster);
+    let mw = jendela(m, [w[0] - c, w[1] + c, w[2] - c, w[3] + c], w[4], w[5], topo.raster);
     let m = &mw;
     let (gr, sga) = kolom_atribut(m, a)?;
     let prop = a.proporsional;
@@ -356,7 +348,7 @@ pub fn laporan_desain(m: &ModelBlok, topo: Permukaan, des: Permukaan, a: &Aturan
     let nan = |v: Option<f64>| v.unwrap_or(f64::NAN);
     let mut rek = Vec::new();
     let mut n_in = 0;
-    let smin = sub_min(m);
+    let smin = m.sub_min();
     let am = Ambil::baru(m, a);
     for b in 0..m.n {
         let (x, y, cz) = (m.x[b], m.y[b], m.z[b]);
@@ -365,28 +357,16 @@ pub fn laporan_desain(m: &ModelBlok, topo: Permukaan, des: Permukaan, a: &Aturan
         let n = sub_n(m, &smin, b);
         if !prop && n[0] * n[1] * n[2] > 1 {
             let mut w: Vec<(i64, f64)> = Vec::new();
-            let (mut lx, mut ly, mut ok, mut zd, mut zt) = (f64::NAN, f64::NAN, false, f64::NAN, f64::NAN);
-            each_sub(m, n, b, |ssx, ssy, ssz, wt| {
-                if ssx != lx || ssy != ly {
-                    lx = ssx;
-                    ly = ssy;
-                    ok = masuk(ssx, ssy);
-                    if ok {
-                        if px_on {
-                            zd = nan(fd.unwrap().z(ssx, ssy));
-                            zt = if zd.is_nan() { f64::NAN } else { nan(ft.unwrap().z(ssx, ssy)) };
-                            ok = !zd.is_nan() && !zt.is_nan();
-                        } else {
-                            zd = g.z(ssx, ssy);
-                            zt = topo.raster.z(ssx, ssy);
-                            ok = !zd.is_nan() && !zt.is_nan() && zd < zt - 0.05;
-                        }
-                    }
-                }
-                if !ok || (if px_on { ssz > zt || ssz < zd } else { !(ssz > zd && ssz < zt) }) {
+            each_kol(m, n, b, |x, y, kol| {
+                if !masuk(x, y) {
                     return;
                 }
-                tambah(&mut w, bi_dari(ssz) as i64, wt);
+                let (zd, zt) = if px_on { (nan(fd.unwrap().z(x, y)), nan(ft.unwrap().z(x, y))) } else { (g.z(x, y), topo.raster.z(x, y)) };
+                if zd.is_nan() || zt.is_nan() || (!px_on && !(zd < zt - 0.05)) {
+                    return;
+                }
+                let (a, e) = kol.rentang(zd, zt, !px_on);
+                kol.per_bench(a, e, hb, |k, f| tambah(&mut w, (kt - 1 - k).clamp(0, nb as i64 - 1), f));
             });
             if !w.is_empty() {
                 let sg = sg_dari(a, sga, b);
@@ -557,7 +537,7 @@ pub fn laporan_topo(m: &ModelBlok, topo: Permukaan, a: &Aturan, o: &OpsiLaporan)
     }
     if whi > -1e17 {
         let c = tg.cell;
-        mw = jendela(m, [w0 - c, w1 + c, v0 - c, v1 + c], wlo - 2000.0, whi, c.max(1.0), tg);
+        mw = jendela(m, [w0 - c, w1 + c, v0 - c, v1 + c], wlo - 2000.0, whi, tg);
         m = &mw;
     }
     let (gr, sga) = kolom_atribut(m, a)?;
@@ -567,7 +547,7 @@ pub fn laporan_topo(m: &ModelBlok, topo: Permukaan, a: &Aturan, o: &OpsiLaporan)
         Some(t) => t.z(x, y).unwrap_or(f64::NAN),
         None => tg.z(x, y),
     };
-    let smin = sub_min(m);
+    let smin = m.sub_min();
     let mut l: Vec<(usize, f64, f64)> = Vec::new();
     let mut bmin = 1e18f64;
     let mut n_ext = 0;
@@ -581,26 +561,19 @@ pub fn laporan_topo(m: &ModelBlok, topo: Permukaan, a: &Aturan, o: &OpsiLaporan)
         let n = sub_n(m, &smin, b);
         if !prop && n[0] * n[1] * n[2] > 1 {
             let mut w: Vec<(i64, f64)> = Vec::new();
-            let (mut lx, mut ly, mut ok, mut z, mut in_p, mut in_d) = (f64::NAN, f64::NAN, false, f64::NAN, false, false);
-            each_sub(m, n, b, |ssx, ssy, ssz, wt| {
-                if ssx != lx || ssy != ly {
-                    lx = ssx;
-                    ly = ssy;
-                    ok = masuk(ssx, ssy);
-                    if ok {
-                        in_p = true;
-                        z = zt(ssx, ssy);
-                        if !z.is_nan() {
-                            in_d = true;
-                        } else {
-                            ok = false;
-                        }
-                    }
-                }
-                if !ok || ssz > z {
+            let (mut in_p, mut in_d) = (false, false);
+            each_kol(m, n, b, |x, y, kol| {
+                if !masuk(x, y) {
                     return;
                 }
-                tambah(&mut w, (ssz / hb).floor() as i64, wt);
+                in_p = true;
+                let z = zt(x, y);
+                if z.is_nan() {
+                    return;
+                }
+                in_d = true;
+                let (a, e) = kol.rentang(f64::NEG_INFINITY, z, false);
+                kol.per_bench(a, e, hb, |k, f| tambah(&mut w, k, f));
             });
             if in_p && !in_d {
                 n_ext += 1;

@@ -38,6 +38,8 @@ pub struct KepalaMdl {
     pub atribut: Vec<AtributMdl>,
     /// posisi byte record blok pertama
     pub data: usize,
+    /// level sub-blok minimum yang ditetapkan di header (0 = tidak diketahui)
+    pub level_sub: u8,
 }
 
 #[derive(Debug, Clone)]
@@ -70,6 +72,8 @@ pub struct ModelBlok {
     pub num: IndexMap<String, Vec<f32>>,
     pub kat: IndexMap<String, Kategori>,
     pub level_maks: u8,
+    /// level sub-blok minimum model: header, atau blok terkecil di SELURUH berkas (juga yang tidak lolos saringan); 0 = tanpa kepala berkas
+    pub level_sub: u8,
     pub n_baca: usize,
     pub catatan: Vec<String>,
     pub peringatan: Option<String>,
@@ -326,6 +330,9 @@ fn parse_kepala(u: &[u8], nama_berkas: &str) -> Result<KepalaMdl, Gagal> {
     if p + 12 + 72 + 8 > l {
         return Err(Gagal::Kurang);
     }
+    // tiga bilangan bulat: 1, level blok pengguna, level sub-blok minimum (terbaca di model nyata: 1, 11, 12)
+    let (l1, l2) = (b.i32(p + 4), b.i32(p + 8));
+    let level_sub = if (1..=l2).contains(&l1) && l2 <= 24 { l2 as u8 } else { 0 };
     p += 12;
     let d: Vec<f64> = (0..9).map(|i| b.f64(p + i * 8)).collect();
     p += 72;
@@ -343,7 +350,7 @@ fn parse_kepala(u: &[u8], nama_berkas: &str) -> Result<KepalaMdl, Gagal> {
         return Err(Gagal::Kurang);
     }
     let nama = if nm.to_ascii_lowercase().ends_with(".mdl") { nm[..nm.len() - 4].to_string() } else { nm };
-    Ok(KepalaMdl { nama, origin: [d[0], d[1], d[2]], root: [d[3], d[4], d[5]], extent: [d[6], d[7], d[8]], rot, atribut, data: p })
+    Ok(KepalaMdl { nama, origin: [d[0], d[1], d[2]], root: [d[3], d[4], d[5]], extent: [d[6], d[7], d[8]], rot, atribut, data: p, level_sub })
 }
 
 /// Baca kepala dari awal berkas (1 MB, diperbesar × 8 bila belum cukup), seperti `SA.mdlHead`.
@@ -787,7 +794,7 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), nama_berkas: &str, opsi: &O
     let mut val: Vec<Vec<f32>> = vec![Vec::new(); st.len()];
     let mut kode: Vec<Vec<i32>> = vec![Vec::new(); st.len()];
     let mut kamus: std::collections::HashMap<i32, String> = Default::default();
-    let (mut n_baca, mut level_maks, mut selesai) = (0usize, 0u8, false);
+    let (mut n_baca, mut level_maks, mut level_sub, mut selesai) = (0usize, 0u8, k.level_sub, false);
     let (mut off, mut ch) = (k.data, AKHIR_PIAS);
     let rekam = panjang_rekam(&k);
     let penuh = opsi.kotak.is_none() && opsi.z_min.is_none() && opsi.z_maks.is_none();
@@ -890,6 +897,7 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), nama_berkas: &str, opsi: &O
             }
             p = q;
             n_baca += 1;
+            level_sub = level_sub.max(lvl as u8);
             if simpan {
                 x.push(cx);
                 y.push(cy);
@@ -933,6 +941,7 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), nama_berkas: &str, opsi: &O
         num: IndexMap::new(),
         kat: IndexMap::new(),
         level_maks,
+        level_sub,
         n_baca,
         catatan: Vec::new(),
         peringatan: None,
@@ -1028,7 +1037,7 @@ impl ModelBlok {
     pub fn dari_larik(x: Vec<f64>, y: Vec<f64>, z: Vec<f64>, sx: Vec<f32>, sy: Vec<f32>, sz: Vec<f32>, num: IndexMap<String, Vec<f32>>) -> ModelBlok {
         let n = x.len();
         ModelBlok {
-            kepala: KepalaMdl { nama: String::new(), origin: [0.0; 3], root: [0.0; 3], extent: [0.0; 3], rot: 0, atribut: Vec::new(), data: 0 },
+            kepala: KepalaMdl { nama: String::new(), origin: [0.0; 3], root: [0.0; 3], extent: [0.0; 3], rot: 0, atribut: Vec::new(), data: 0, level_sub: 0 },
             n,
             x,
             y,
@@ -1040,6 +1049,7 @@ impl ModelBlok {
             num,
             kat: IndexMap::new(),
             level_maks: 0,
+            level_sub: 0,
             n_baca: n,
             catatan: Vec::new(),
             peringatan: None,
@@ -1063,14 +1073,18 @@ impl ModelBlok {
             num: self.num.iter().map(|(k, v)| (k.clone(), f32v(v))).collect(),
             kat: self.kat.clone(),
             level_maks: self.level_maks,
+            level_sub: self.level_sub,
             n_baca: self.n_baca,
             catatan: self.catatan.clone(),
             peringatan: self.peringatan.clone(),
         }
     }
 
-    /// ukuran sub-blok terkecil per sumbu di model yang dimuat (dasar pemecahan blok induk, tahap 5)
+    /// `gtSubMin`: ukuran sub-blok minimum per sumbu (dasar pemecahan blok induk) — dari model, bukan dari blok yang kebetulan termuat
     pub fn sub_min(&self) -> [f64; 3] {
+        if self.level_sub > 0 && self.kepala.root[0] > 0.0 {
+            return self.kepala.root.map(|r| (r * 2f64.powi(-(self.level_sub as i32))) as f32 as f64);
+        }
         let f = |v: &[f32]| v.iter().fold(f32::INFINITY, |a, &b| a.min(b)) as f64;
         [f(&self.sx), f(&self.sy), f(&self.sz)]
     }

@@ -1,6 +1,6 @@
 //! Grade × tonnage per periode jadwal *Tarik jalur alat* (a36 `gtNeed` / `gtPhase` / `gtAgg`) dan jadwal *Turun per bench* (a39 `schElev`).
 //! Tiap blok (atau sub-blok minimumnya) masuk ke periode saat kotak jadwal di atasnya digali melewati pusatnya; ruang galian tanpa blok = waste.
-use crate::cadangan::{Aturan, Cakupan, each_sub, sub_min, sub_n};
+use crate::cadangan::{Aturan, Cakupan, each_kol, sub_n};
 use crate::jalur::{Rentang, Simulasi, Tugas};
 use crate::laporan_bm::{Ambil, Isi, Jumlah, Raster, Rekaman, jendela};
 use crate::mdl::ModelBlok;
@@ -49,7 +49,7 @@ pub fn hitung(m: &ModelBlok, s: &Simulasi, topo: &Raster, a: &Aturan) -> Result<
     if !(zlo < 1e17) {
         zlo = zhi;
     }
-    let mw = jendela(m, k, zlo, zhi, g.bx.min(g.by).max(1.0), topo);
+    let mw = jendela(m, k, zlo, zhi, topo);
     let m = &mw;
     // riwayat penggalian per kotak: (jam, RL sesudah digali, armada), jam naik
     let mut riw: Vec<Vec<(usize, f64, u8)>> = vec![Vec::new(); n];
@@ -61,7 +61,7 @@ pub fn hitung(m: &ModelBlok, s: &Simulasi, topo: &Raster, a: &Aturan) -> Result<
     let gr = &m.num[&a.attr];
     let sga = a.sg.as_ref().and_then(|s| m.num.get(s));
     let mut o = Laporan { rek: Vec::new(), fleet: Vec::new(), kotak: Vec::new(), isi: Isi::default(), n_in: 0, unc: 0.0, n_jendela: m.n };
-    let smin = sub_min(m);
+    let smin = m.sub_min();
     let am = Ambil::baru(m, a);
     o.isi = am.isi.clone();
     let kotak = |x: f64, y: f64| g.kotak(x, y).filter(|&c| !riw[c].is_empty() && !g.z0[c].is_nan());
@@ -81,14 +81,20 @@ pub fn hitung(m: &ModelBlok, s: &Simulasi, topo: &Raster, a: &Aturan) -> Result<
         if !a.proporsional && ns[0] * ns[1] * ns[2] > 1 {
             // blok induk octree: tiap sub-blok ke kotak & periodenya sendiri
             let mut w: Vec<((usize, usize), f64)> = Vec::new();
-            let (mut lx, mut ly, mut cc) = (f64::NAN, f64::NAN, None);
-            each_sub(m, ns, b, |x, y, z, f| {
-                if x != lx || y != ly {
-                    (lx, ly) = (x, y);
-                    cc = kotak(x, y);
+            each_kol(m, ns, b, |x, y, kol| {
+                let Some(c) = kotak(x, y) else { return };
+                // sub-blok masuk ke penggalian pertama yang melewati pusatnya; dicatat dari bawah ke atas
+                let mut e = kol.rentang(f64::NEG_INFINITY, g.z0[c] as f64, true).1;
+                let mut l: Vec<(usize, i64)> = Vec::new();
+                for (h, q) in riw[c].iter().enumerate() {
+                    let a = kol.rentang(q.1, f64::INFINITY, true).0;
+                    if a <= e {
+                        l.push((h, e - a + 1));
+                        e = a - 1;
+                    }
                 }
-                let Some(c) = cc.filter(|&c| z < g.z0[c] as f64) else { return };
-                if let Some(h) = riw[c].iter().position(|h| h.1 < z) {
+                for (h, jml) in l.into_iter().rev() {
+                    let f = jml as f64 * kol.w;
                     match w.iter_mut().find(|q| q.0 == (c, h)) {
                         Some(q) => q.1 += f,
                         None => w.push(((c, h), f)),
