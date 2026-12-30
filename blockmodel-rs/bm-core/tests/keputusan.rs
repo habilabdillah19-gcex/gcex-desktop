@@ -1,15 +1,16 @@
-//! Tiga hitungan yang sengaja berbeda dari HTML (disetujui pemilik 26 Des 2026): dig block pada model terotasi,
-//! poligon as-mined bervolume nol, dan pulau vein yang tidak tertutup.
+//! Hitungan yang sengaja berbeda dari HTML. Disetujui pemilik 26 Des 2026: dig block pada model terotasi, poligon as-mined
+//! bervolume nol, dan pulau vein yang tidak tertutup. Disetujui 30 Des 2026: luas minimum dig block otomatis ditegakkan dan
+//! kantong kadar tinggi yang terlalu kecil turun ke kelas di bawahnya.
 mod umum;
 use bm_core::asmined::hitung::{self, Bahan as BahanAm, Kisi};
 use bm_core::asmined::{AsMined, Bawaan, sampel};
 use bm_core::bmcsv::{self, Tabel};
-use bm_core::digblock::otomatis;
+use bm_core::digblock::{otomatis, rentang};
 use bm_core::ekspor::Bahan;
 use bm_core::model::{Model, Rotasi};
 use bm_core::pilih::{Atur, IndeksZ};
 use bm_core::poligon::P2;
-use bm_core::setelan::Setelan;
+use bm_core::setelan::{Kelas, Setelan};
 use bm_core::strdb::Garis;
 use bm_core::tonase::{Butir, Cincin, Hitung, Tonase, butir};
 use bm_core::vein::{self, Vein, laporan as l};
@@ -229,4 +230,217 @@ fn pulau_tidak_tertutup_tidak_dijumlahkan() {
         assert!(e.is_err_and(|e| e.contains("tidak tertutup")), "{nama}: rekonsiliasi harus ditolak");
     }
     assert!(n > 0, "tidak ada kasus pulau terbuka");
+}
+
+/// Satu lapis blok 1 × 1 × 1,5 m, SG 2,5, dari peta huruf: H = 2 g/t, L = 0,6 g/t, titik = 0. Baris pertama = utara.
+fn peta(b: &[&str]) -> Model {
+    let mut m = model("tanpa_sg");
+    let sel: Vec<(usize, usize, f32)> = b.iter().rev().enumerate().flat_map(|(y, r)| r.chars().enumerate().map(move |(x, c)| (x, y, match c { 'H' => 2.0, 'L' => 0.6, _ => 0.0 }))).collect();
+    m.n = sel.len();
+    (m.x, m.y) = (sel.iter().map(|s| s.0 as f64 + 0.5).collect(), sel.iter().map(|s| s.1 as f64 + 0.5).collect());
+    m.z = vec![100.75; m.n];
+    (m.sx, m.sy, m.sz) = (vec![1.0; m.n], vec![1.0; m.n], vec![1.5; m.n]);
+    m.num.clear();
+    m.num.insert("AU".into(), sel.iter().map(|s| s.2).collect());
+    m.num.insert("SG".into(), vec![2.5; m.n]);
+    m.kat.clear();
+    m.hitung_batas();
+    m
+}
+fn setelan_peta(m: &Model) -> (Atur, Setelan) {
+    let mut u = Atur::bawaan(m);
+    u.sg_kol = "SG".into();
+    let mut s = Setelan::dari(&u, m);
+    (s.satu_tubuh, s.ganda, s.waste, s.lebar) = (false, false, false, 1.0);
+    (u, s)
+}
+fn dig_peta(m: &Model, u: &Atur, s: &Setelan) -> (Vec<(String, f64, f64)>, String) {
+    let h = Hitung::baru(m, u, s, None, [101.5, 100.0]);
+    let (mut l, mut n) = (vec![], 0);
+    let r = otomatis(&h, &mut l, [0.0, 0.0], ZONA, Value::Null, &mut || {
+        n += 1;
+        format!("g{n}")
+    });
+    let b = butir(&h, &l, [0.0, 0.0], ZONA).into_iter().map(|q| (l[q.i].ket.clone(), q.luas, q.ton.unwrap().ton)).collect();
+    (b, r.map_or_else(|e| e, |r| r.pesan))
+}
+
+#[test]
+fn penghalusan_tidak_mengecilkan_poligon_di_bawah_luas_minimum() {
+    // undakan 6 m² ≥ 5,5 m²: semua sisinya < 3 m, jadi penghalusan 3 m memangkasnya menjadi 5 m²
+    let m = peta(&["......", ".LL...", "..LL..", "...LL.", "......"]);
+    let (u, mut s) = setelan_peta(&m);
+    s.luas_min = 5.5;
+    for tubuh in [false, true] {
+        s.satu_tubuh = tubuh;
+        let (b, p) = dig_peta(&m, &u, &s);
+        assert_eq!(b, [("LG".to_string(), 6.0, 6.0 * 1.5 * 2.5)], "satu tubuh {tubuh}: {p}");
+    }
+}
+
+#[test]
+fn kantong_kadar_tinggi_terlalu_kecil_masuk_kelas_di_sebelahnya() {
+    // HG 2 m² di tepi LG: terlalu kecil untuk digali sendiri, tetapi tetap ore
+    let m = peta(&["........", ".LLLLHH.", ".LLLLLL.", ".LLLLLL.", ".LLLLLL.", "........"]);
+    let (u, mut s) = setelan_peta(&m);
+    s.halus = 0.0;
+    let (b, p) = dig_peta(&m, &u, &s);
+    assert_eq!(b, [("LG".to_string(), 24.0, 24.0 * 1.5 * 2.5)], "{p}");
+}
+
+#[test]
+fn potongan_di_bawah_luas_minimum_digabung_ke_tetangganya() {
+    // HG memotong LG; sisa LG di timur 3 m² terlalu kecil untuk berdiri sendiri
+    let m = peta(&["...........", ".LLLLHHHL..", ".LLLLHHHL..", ".LLLLHHHL..", "..........."]);
+    let (u, mut s) = setelan_peta(&m);
+    s.halus = 0.0;
+    let (b, p) = dig_peta(&m, &u, &s);
+    assert_eq!(b.iter().map(|q| (q.0.as_str(), q.1)).collect::<Vec<_>>(), [("HG", 12.0), ("LG", 12.0)], "{p}");
+}
+
+#[test]
+fn pesan_dig_block_menyebut_ore_tanpa_sg() {
+    let mut m = peta(&["......", ".LLLL.", ".LLLL.", "......"]);
+    let (u, s) = setelan_peta(&m);
+    assert!(!dig_peta(&m, &u, &s).1.contains("SG"));
+    let i = (0..m.n).find(|&i| m.num["AU"][i] > 0.4).unwrap();
+    m.num["SG"][i] = 0.0;
+    let p = dig_peta(&m, &u, &s).1;
+    assert!(p.contains("1.5 m³ blok ≥ 0.4 ber-SG 0"), "{p}");
+}
+
+#[test]
+fn data_block_model_yang_tidak_wajar_diperingatkan() {
+    let mut m = peta(&["LLLL", "LLLL"]);
+    m.mdl = json!({"st": []});
+    m.num.insert("znpct".into(), vec![0.4, 0.5, 0.3, 0.2, 0.6, 0.1, 0.4, 0.3]);
+    m.num.insert("cu_ppm".into(), vec![900.0; 8]);
+    assert_eq!(m.periksa_data(), Vec::<String>::new(), "data wajar");
+    m.num["znpct"][1] = 2050.0;
+    m.num["znpct"][2] = 88.0;
+    m.num["SG"][0] = 0.0;
+    let p = m.periksa_data();
+    assert_eq!(p.len(), 2, "{p:?}");
+    assert!(p[0].contains("znpct") && p[0].contains("1 blok") && p[0].contains("2050") && p[0].contains("ppm"), "{p:?}");
+    assert!(p[1].contains("1 blok") && p[1].contains("1.5 m³") && p[1].contains("SG"), "{p:?}");
+}
+
+/// Au × Zn: HGHZ, HG, LGHZ, LG (batas Au 0,4 dan 1; Zn 0,5)
+fn kelas_au_zn(s: &mut Setelan) {
+    s.attr_kelas2 = "ZN".into();
+    let k = |lo: f64, hi: Option<f64>, lo2: Option<f64>, hi2: Option<f64>, no: i64, b: &str| Kelas { lo: Some(lo), hi, lo2, hi2, no, warna: "#123456".into(), bahan: b.into() };
+    s.kelas = vec![k(0.4, Some(1.0), None, Some(0.5), 14, "LG"), k(1.0, None, None, Some(0.5), 17, "HG"), k(0.4, Some(1.0), Some(0.5), None, 11, "LGHZ"), k(1.0, None, Some(0.5), None, 16, "HGHZ")];
+}
+/// `peta` dengan kadar Zn dari peta huruf kedua: Z = 0,9 %, titik = 0,1 %, ? = tidak dianalisis
+fn peta_zn(b: &[&str], zn: &[&str]) -> Model {
+    let mut m = peta(b);
+    m.num.insert("ZN".into(), zn.iter().rev().flat_map(|r| r.chars()).map(|c| match c { 'Z' => 0.9, '?' => f32::NAN, _ => 0.1 }).collect());
+    m
+}
+
+#[test]
+fn kelas_dua_unsur_memisahkan_dig_block() {
+    let m = peta_zn(&["HHHHHHHH", "HHHHHHHH", "HHHHHHHH", "LLLLLLLL", "LLLLLLLL", "LLLLLLLL"], &["ZZZZ....", "ZZZZ....", "ZZZZ....", "ZZZZ????", "ZZZZ????", "ZZZZ????"]);
+    let (u, mut s) = setelan_peta(&m);
+    s.halus = 0.0;
+    kelas_au_zn(&mut s);
+    let (mut b, p) = dig_peta(&m, &u, &s);
+    b.sort_by(|a, b| a.0.cmp(&b.0));
+    // blok tanpa analisis Zn tidak dianggap High Zinc
+    assert_eq!(b.iter().map(|q| (q.0.as_str(), q.1)).collect::<Vec<_>>(), [("HG", 12.0), ("HGHZ", 12.0), ("LG", 12.0), ("LGHZ", 12.0)], "{p}");
+    // unsur kedua dilepas: batasnya tidak dipakai, kembali ke dua kelas
+    s.attr_kelas2.clear();
+    let (b, p) = dig_peta(&m, &u, &s);
+    assert_eq!(b.iter().map(|q| q.1).collect::<Vec<_>>(), [24.0, 24.0], "{p}");
+    s.attr_kelas2 = "AS".into();
+    let (b, p) = dig_peta(&m, &u, &s);
+    assert!(b.is_empty() && p.contains("AS"), "{p}");
+}
+
+#[test]
+fn kelas_akhir_dua_unsur_mengikuti_rata_rata_poligon() {
+    // satu tubuh: Au 2 g/t, separuh Zn 0,9 % dan separuh 0,1 % → rata-rata 0,5 % = High Zinc
+    let m = peta_zn(&["HHHH", "HHHH"], &["ZZ..", "ZZ.."]);
+    let (u, mut s) = setelan_peta(&m);
+    s.satu_tubuh = true;
+    s.halus = 0.0;
+    kelas_au_zn(&mut s);
+    s.kelas.iter_mut().for_each(|k| (k.lo2, k.hi2) = (k.lo2.map(|_| 0.49), k.hi2.map(|_| 0.49)));
+    let (b, p) = dig_peta(&m, &u, &s);
+    assert_eq!(b.iter().map(|q| q.0.as_str()).collect::<Vec<_>>(), ["HGHZ"], "{p}");
+}
+
+#[test]
+fn kelas_dua_unsur_tersimpan_dan_setelan_lama_tidak_berubah() {
+    let m = peta_zn(&["HH"], &["Z."]);
+    let (mut u, mut s) = setelan_peta(&m);
+    s.catat(&mut u);
+    let t = u.ke_json().to_string();
+    assert!(!t.contains("rAttr2") && !t.contains("lo2"), "project tanpa unsur kedua tetap sama dengan HTML");
+    kelas_au_zn(&mut s);
+    s.catat(&mut u);
+    let u2 = Atur::dari_json(&u.ke_json(), &m);
+    let s2 = Setelan::dari(&u2, &m);
+    assert_eq!((&s2.attr_kelas2, &s2.kelas), (&s.attr_kelas2, &s.kelas));
+    // standar komputer dan preset ikut membawa unsur kedua
+    let mut a = Setelan::dari(&Atur::bawaan(&m), &m);
+    let mut b = a.clone();
+    assert!(a.pakai_standar(&s.ke_standar("")));
+    b.pakai_preset(&Atur::bawaan(&m), &m, &s.ke_preset());
+    for x in [&a, &b] {
+        assert_eq!((&x.attr_kelas2, &x.kelas), (&s.attr_kelas2, &s.kelas));
+    }
+    // preset tanpa unsur kedua melepasnya lagi
+    a.pakai_preset(&Atur::bawaan(&m), &m, &Setelan::dari(&Atur::bawaan(&m), &m).ke_preset());
+    assert_eq!(a.attr_kelas2, "");
+}
+
+#[test]
+fn dig_block_rentang_rl_sama_dengan_per_flitch() {
+    // tiga lapis 1,5 m: ore, kosong, ore; di bawahnya waste
+    let p = ["......", ".HHHH.", ".HHHH.", ".LLLL.", ".LLLL.", "......"];
+    let (a, k) = (peta(&p), peta(&["......"; 6]));
+    let mut m = peta(&p);
+    (m.x, m.y, m.z) = Default::default();
+    m.num.values_mut().for_each(|v| v.clear());
+    for (j, q) in [&a, &k, &a, &k].iter().enumerate() {
+        m.x.extend(&q.x);
+        m.y.extend(&q.y);
+        m.z.extend(q.z.iter().map(|z| z - 1.5 * j as f64));
+        m.num.iter_mut().for_each(|(n, v)| v.extend(&q.num[n]));
+    }
+    m.n = m.x.len();
+    (m.sx, m.sy, m.sz) = (vec![1.0; m.n], vec![1.0; m.n], vec![1.5; m.n]);
+    m.hitung_batas();
+    let (u, mut s) = setelan_peta(&m);
+    s.tinggi = 1.5;
+    let z = IndeksZ::baru(&m);
+    let jalan = |bawah: Option<f64>, l: &mut Vec<Garis>| {
+        let (mut n, mut maju) = (0, vec![]);
+        let r = rentang(&m, &u, &s, z.as_ref(), l, [0.0, 0.0], ZONA, 101.5, bawah, &|_| Value::Null, &mut || { n += 1; format!("g{n}") }, &mut |i, n| maju.push((i, n))).unwrap();
+        (r, maju)
+    };
+    let mut l = vec![];
+    // RL bawah kosong: sampai ore habis (RL 97), bukan sampai dasar model (95,5)
+    let (r, maju) = jalan(None, &mut l);
+    assert_eq!((r.flitch, r.isi, r.n, r.bawah), (3, 2, 4, 97.0));
+    assert_eq!(maju, [(1, 3), (2, 3), (3, 3)]);
+    let mut satu = vec![];
+    for b in [[101.5, 100.0], [98.5, 97.0]] {
+        otomatis(&Hitung::baru(&m, &u, &s, z.as_ref(), b), &mut satu, [0.0, 0.0], ZONA, Value::Null, &mut || "x".into()).unwrap();
+    }
+    assert_eq!(l.iter().map(|g| (g.db, g.no, &g.titik)).collect::<Vec<_>>(), satu.iter().map(|g| (g.db, g.no, &g.titik)).collect::<Vec<_>>());
+    // dijalankan lagi: yang otomatis diganti, bukan ditambah; yang didigit tangan tetap
+    l[0].otomatis = false;
+    let tangan = l[0].clone();
+    let (r, _) = jalan(Some(98.5), &mut l);
+    assert_eq!((r.flitch, r.isi, r.n), (2, 1, 2));
+    assert_eq!(l.len(), 5);
+    assert!(l.contains(&tangan));
+    // dig block otomatis lama di flitch yang kini tidak punya ore ikut dibersihkan
+    let mut g = tangan.clone();
+    (g.otomatis, g.db) = (true, Some([100.0, 98.5]));
+    l.push(g);
+    jalan(Some(98.5), &mut l);
+    assert!(!l.iter().any(|g| g.db == Some([100.0, 98.5])));
 }

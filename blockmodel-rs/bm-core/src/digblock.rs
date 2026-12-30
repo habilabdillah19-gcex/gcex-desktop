@@ -1,6 +1,8 @@
 //! Dig block: pembentukan otomatis dari kadar komposit flitch, garis ganda ber-flag, dan warna / nomor string.
 use crate::flitch::{bulat, periksa, tengah};
 use crate::poligon::{Label, P2, Topeng, geser, topologi};
+use crate::model::Model;
+use crate::pilih::{Atur, IndeksZ};
 use crate::setelan::{Sempit, Setelan};
 use crate::strdb::{Garis, samakan_elevasi};
 use crate::tonase::{Butir, Cincin, Hitung, Tonase, butir, fmt};
@@ -116,6 +118,8 @@ fn sebab(h: &Hitung) -> String {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Otomatis {
     pub n: usize,
+    /// volume blok di atas batas kelas terendah yang SG-nya 0 (m³)
+    pub tanpa_sg: f64,
     pub pesan: String,
 }
 /// `dbAuto`; model terotasi dikerjakan di kerangka model (HTML menolaknya). Galat = tidak ada yang berubah.
@@ -123,6 +127,7 @@ pub fn otomatis(h: &Hitung, l: &mut Vec<Garis>, off: P2, zona: &str, bidang: Val
     let (m, s, s0) = (h.m, h.s, h.m.s0);
     let ra_nama = Some(s.attr_kelas.as_str()).filter(|a| m.num.contains_key(*a)).unwrap_or(&h.utama);
     let ra = m.num.get(ra_nama).filter(|_| !s.kelas.is_empty()).ok_or("Atur kelas kadar (unsur & batas) dulu.")?;
+    let rb = if s.attr_kelas2.is_empty() { None } else { Some(m.num.get(&s.attr_kelas2).ok_or_else(|| format!("Unsur kedua {} tidak ada di block model ini. Pilih unsur lain, atau kosongkan.", s.attr_kelas2))?) };
     let k = bulat(s.lebar / s0).max(1.0) as usize;
     let lo0 = s.kelas.iter().filter_map(|k| k.lo).fold(f64::INFINITY, f64::min);
     let lo0 = if lo0.is_finite() { lo0 } else { f64::NEG_INFINITY };
@@ -155,8 +160,11 @@ pub fn otomatis(h: &Hitung, l: &mut Vec<Garis>, off: P2, zona: &str, bidang: Val
     let (w, t) = (wf as usize, hf as usize);
     // kadar komposit per kolom XY
     let (mut cg, mut cw) = (vec![0f32; w * t], vec![0f32; w * t]);
+    // unsur kedua: berat sendiri, karena bloknya bisa tidak punya nilai
+    let (mut cg2, mut cw2) = if rb.is_some() { (cg.clone(), cg.clone()) } else { (vec![], vec![]) };
     let (xa, ya) = (x0 + wf * s0, y0 + hf * s0);
     let sg = h.u.sg_blok(m);
+    let mut tanpa_sg = 0.0;
     for (&i, &ov) in isi.idx.iter().zip(&isi.tebal) {
         let i = i as usize;
         let ((a, b), [x, y]) = (setengah(i), m.pusat(i));
@@ -167,7 +175,11 @@ pub fn otomatis(h: &Hitung, l: &mut Vec<Garis>, off: P2, zona: &str, bidang: Val
         if s.saring && !lolos(i) {
             v = 0.0;
         }
+        let v2 = rb.map(|a| if s.saring && !lolos(i) { 0.0 } else { a[i] as f64 }).filter(|v| v.is_finite());
         let bw = ov as f64 * sg(i);
+        if v >= lo0 && bw <= 0.0 {
+            tanpa_sg += 4.0 * a * b * ov as f64;
+        }
         let rentang = |lo: f64, hi: f64, n: f64| (bulat(lo).max(0.0) as usize, bulat(hi).min(n).max(0.0) as usize);
         let (c0, c1) = rentang((x - a - x0) / s0, (x + a - x0) / s0, wf);
         let (r0, r1) = rentang((y - b - y0) / s0, (y + b - y0) / s0, hf);
@@ -175,6 +187,10 @@ pub fn otomatis(h: &Hitung, l: &mut Vec<Garis>, off: P2, zona: &str, bidang: Val
             for q in r * w + c0..(r * w + c1).max(r * w + c0) {
                 cg[q] = (cg[q] as f64 + v * bw) as f32;
                 cw[q] = (cw[q] as f64 + bw) as f32;
+                if let Some(v2) = v2 {
+                    cg2[q] = (cg2[q] as f64 + v2 * bw) as f32;
+                    cw2[q] = (cw2[q] as f64 + bw) as f32;
+                }
             }
         }
     }
@@ -182,7 +198,7 @@ pub fn otomatis(h: &Hitung, l: &mut Vec<Garis>, off: P2, zona: &str, bidang: Val
     let mut urut: Vec<usize> = vec![];
     for q in 0..w * t {
         if cw[q] > 0.0
-            && let Some(c) = s.kelas_untuk(cg[q] as f64 / cw[q] as f64)
+            && let Some(c) = s.kelas_untuk(cg[q] as f64 / cw[q] as f64, if cw2.get(q).is_some_and(|w| *w > 0.0) { cg2[q] as f64 / cw2[q] as f64 } else { f64::NAN })
         {
             let c = if s.satu_tubuh { 0 } else { c };
             kelas[q] = c;
@@ -191,19 +207,25 @@ pub fn otomatis(h: &Hitung, l: &mut Vec<Garis>, off: P2, zona: &str, bidang: Val
             }
         }
     }
+    let teks_sg = pesan_sg(tanpa_sg, lo0);
+    let lo0 = js::angka(lo0);
     if urut.is_empty() {
-        let lo0 = js::angka(lo0);
-        return Err(format!("Tidak ada kolom dengan kadar komposit flitch ≥ {lo0} (ada {ada} blok ≥ {lo0} di dalam flitch, tetapi terdilusi blok lain di kolom yang sama)."));
+        return Err(format!("Tidak ada kolom dengan kadar komposit flitch ≥ {lo0} (ada {ada} blok ≥ {lo0} di dalam flitch, tetapi terdilusi blok lain di kolom yang sama).{teks_sg}"));
     }
     urut.sort_unstable();
     let lo = |c: usize| s.kelas[c].lo.unwrap_or(0.0);
-    urut.sort_by(|&a, &b| lo(b).total_cmp(&lo(a)));
+    let lo2 = |c: usize| s.kelas[c].lo2.filter(|_| rb.is_some()).unwrap_or(f64::NEG_INFINITY);
+    urut.sort_by(|&a, &b| lo(b).total_cmp(&lo(a)).then(lo2(b).total_cmp(&lo2(a))));
     let mut label = Label::baru(w, t);
     let mut terpakai = vec![false; w * t];
     let (mut diisi, mut sempit, mut kecil) = (0, 0, 0);
     let luas_sel = s0 * s0;
+    let sel_min = (s.luas_min / luas_sel - 1e-9).ceil();
+    // kantong yang terlalu kecil untuk kelasnya turun ke kelas berikutnya
+    let mut sisa = vec![0u8; w * t];
+    let terendah = urut[urut.len() - 1];
     for c in urut {
-        let asal = Topeng { w, h: t, m: kelas.iter().map(|k| (*k == c) as u8).collect() };
+        let asal = Topeng { w, h: t, m: (0..w * t).map(|q| (kelas[q] == c || (sisa[q] != 0 && !terpakai[q])) as u8).collect() };
         let mut g = asal.clone();
         let kc = if s.satu_tubuh { k.max(bulat(s.gabung / s0) as usize) } else { k };
         if (s.tutup_celah || s.satu_tubuh) && kc > 1 {
@@ -213,7 +235,9 @@ pub fn otomatis(h: &Hitung, l: &mut Vec<Garis>, off: P2, zona: &str, bidang: Val
             g = g.isi_lubang().0;
         }
         diisi += g.m.iter().zip(&asal.m).filter(|(a, b)| **a != 0 && **b == 0).count();
-        kecil += g.buang_kecil(bulat(s.luas_min / luas_sel - 1e-9));
+        let utuh = g.m.clone();
+        g.buang_kecil(sel_min);
+        sisa = utuh.iter().zip(&g.m).map(|(a, b)| (*a != 0 && *b == 0) as u8).collect();
         if k > 1 && s.sempit != Sempit::Biarkan {
             let (b, n) = g.lebar_min(k, s.sempit == Sempit::Perlebar);
             sempit += n;
@@ -226,17 +250,20 @@ pub fn otomatis(h: &Hitung, l: &mut Vec<Garis>, off: P2, zona: &str, bidang: Val
                 *p = true;
             }
         }
-        label.tambah(&g, c, bulat(s.luas_min * 0.5 / luas_sel));
+        label.tambah(&g, c, 0.0);
     }
-    let bentuk = topologi(&label, s0, s.halus);
+    sisa.iter_mut().zip(&terpakai).filter(|q| *q.1).for_each(|q| *q.0 = 0);
+    label.tambah(&Topeng { w, h: t, m: sisa }, terendah, 0.0);
+    kecil += label.gabung_kecil(sel_min);
+    let bentuk = topologi(&label, s0, s.halus, s.luas_min / luas_sel);
     let sebelum = l.len();
     l.retain(|g| !((g.otomatis || g.induk.is_some()) && g.milik(h.b)));
     let diganti = sebelum - l.len();
     let (mut n, mut buang, mut pindah, mut total) = (0, 0, 0, 0.0);
     for o in &bentuk {
         let p: Vec<P2> = o.p.iter().map(|q| m.ke_lapangan([x0 + q[0] * s0, y0 + q[1] * s0])).collect();
-        let kadar = h.poligon(&Cincin::baru(p.clone()), &[]).map_or(f64::NAN, |t: Tonase| t.kadar);
-        let Some(c) = Some(kadar).filter(|g| g.is_finite()).and_then(|g| s.kelas_untuk(g)) else {
+        let (kadar, kedua) = h.poligon(&Cincin::baru(p.clone()), &[]).map_or((f64::NAN, f64::NAN), |t: Tonase| (t.kadar, t.kadar_el(&s.attr_kelas2)));
+        let Some(c) = Some(kadar).filter(|g| g.is_finite()).and_then(|g| s.kelas_untuk(g, kedua)) else {
             buang += 1;
             continue;
         };
@@ -252,7 +279,7 @@ pub fn otomatis(h: &Hitung, l: &mut Vec<Garis>, off: P2, zona: &str, bidang: Val
     }
     let g = garis_ganda(h, l, off, zona, id);
     if n == 0 {
-        return Ok(Otomatis { n, pesan: "Tidak ada dig block di atas luas minimum.".into() });
+        return Ok(Otomatis { n, tanpa_sg, pesan: "Tidak ada dig block di atas luas minimum.".into() });
     }
     let m2 = |n: usize| js::to_fixed(n as f64 * s0 * s0, 1);
     let lebar = js::angka(k as f64 * s0);
@@ -285,7 +312,55 @@ pub fn otomatis(h: &Hitung, l: &mut Vec<Garis>, off: P2, zona: &str, bidang: Val
     if kecil > 0 {
         p += &format!(" · {} m² kantong < luas min. diabaikan", m2(kecil));
     }
-    Ok(Otomatis { n, pesan: p + "." })
+    Ok(Otomatis { n, tanpa_sg, pesan: p + &teks_sg + "." })
+}
+
+/// Hasil dig block otomatis untuk serentang RL.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Rentang {
+    pub flitch: usize,
+    /// flitch yang mendapat dig block
+    pub isi: usize,
+    pub n: usize,
+    /// RL bawah flitch terakhir
+    pub bawah: f64,
+    pub pesan: String,
+}
+/// `otomatis` untuk setiap flitch dari RL `atas` ke bawah. `bawah` kosong = sampai tidak ada lagi blok di atas batas kelas terendah.
+/// Dig block otomatis lama di rentang itu diganti; `maju(flitch selesai, semua)`.
+#[allow(clippy::too_many_arguments)]
+pub fn rentang(m: &Model, u: &Atur, s: &Setelan, zix: Option<&IndeksZ>, l: &mut Vec<Garis>, off: P2, zona: &str, atas: f64, bawah: Option<f64>, bidang: &dyn Fn([f64; 2]) -> Value, id: &mut dyn FnMut() -> String, maju: &mut dyn FnMut(usize, usize)) -> Result<Rentang, String> {
+    let a = m.num.get(&s.attr_kelas).or_else(|| m.num.get(u.utama(m))).ok_or("Atur kelas kadar (unsur & batas) dulu.")?;
+    let lo0 = s.kelas.iter().filter_map(|k| k.lo).fold(f64::INFINITY, f64::min);
+    let dasar = (0..m.n).filter(|&i| a[i] as f64 >= lo0).map(|i| m.z[i] - m.sz[i] as f64 / 2.0).fold(f64::INFINITY, f64::min);
+    let bawah = bawah.unwrap_or(dasar);
+    if !(bawah < atas) {
+        return Err(format!("Tidak ada blok ≥ {} di bawah RL {}.", js::angka(lo0), fmt(atas)));
+    }
+    let h = s.tinggi.max(0.01);
+    let n = ((atas - bawah) / h - 1e-6).ceil() as usize;
+    let mut r = Rentang { flitch: n, ..Default::default() };
+    let mut tanpa_sg = 0.0;
+    for j in 0..n {
+        let b = [js::r_fixed(atas - h * j as f64, 3), js::r_fixed(atas - h * (j + 1) as f64, 3)];
+        match otomatis(&Hitung::baru(m, u, s, zix, b), l, off, zona, bidang(b), id) {
+            Ok(o) => {
+                r.n += o.n;
+                r.isi += (o.n > 0) as usize;
+                tanpa_sg += o.tanpa_sg;
+            }
+            // flitch tanpa ore: yang otomatis dari hitungan lama tidak berlaku lagi
+            Err(e) if e.starts_with("Tidak ada") => l.retain(|g| !((g.otomatis || g.induk.is_some()) && g.milik(b))),
+            Err(e) => return Err(e),
+        }
+        r.bawah = b[1];
+        maju(j + 1, n);
+    }
+    r.pesan = format!("{} dig block di {} dari {n} flitch, RL {} – {}{}.", r.n, r.isi, fmt(atas), fmt(r.bawah), pesan_sg(tanpa_sg, lo0));
+    Ok(r)
+}
+fn pesan_sg(vol: f64, lo0: f64) -> String {
+    if vol > 0.0 { format!(" · {} m³ blok ≥ {} ber-SG 0: tonasenya nol", js::to_fixed(vol, 1), js::angka(lo0)) } else { String::new() }
 }
 
 /// Baris yang ikut dicetak / diekspor (`lyItems()` tanpa `all`)

@@ -233,6 +233,10 @@ pub struct Dig {
     pub db_akhir: Option<(PathBuf, Vec<Vec<Value>>)>,
     db_galat: String,
     pub nama_preset: String,
+    /// RL atas dan RL bawah untuk dig block serentang RL; kosong = flitch aktif dan sampai ore habis
+    pub rentang: [Option<f64>; 2],
+    /// kemajuan dig block serentang RL yang sedang dihitung
+    pub maju: Option<String>,
     ruas: (String, Vec<([P3; 2], [u8; 3], f32)>),
     sudut_bebas: Option<(u64, Sudut)>,
 }
@@ -264,6 +268,8 @@ impl Default for Dig {
             ganti_kunci: vec![],
             db_kabar: false,
             pesan: String::new(),
+            rentang: [None; 2],
+            maju: None,
             tujuan: String::new(),
             akhir: String::new(),
             no: 1,
@@ -625,6 +631,60 @@ impl App {
             Some(Err(e)) => self.dig.pesan = e,
             None => {}
         }
+    }
+    /// Dig block otomatis untuk `dig.rentang`, dihitung di latar. Bila ada dig block otomatis yang akan diganti, tanya dulu.
+    pub fn dig_rentang(&mut self) {
+        if self.dig.maju.is_some() || !self.pastikan_flitch() {
+            return;
+        }
+        if self.lp.menunggu_batas() {
+            self.kabar("Batas topografi / pit masih dihitung. Coba lagi sesudah selesai.", true);
+            return;
+        }
+        let (atas, bawah) = (self.dig.rentang[0].unwrap_or(self.bangku()[0]), self.dig.rentang[1]);
+        let n = self.dig.l.iter().filter(|g| g.otomatis && g.induk.is_none() && g.db.is_some_and(|d| d[0] <= atas + 1e-6 && bawah.is_none_or(|b| d[0] > b + 1e-6))).count();
+        if n == 0 {
+            self.hitung_rentang(atas, bawah);
+            return;
+        }
+        let isi = "Yang didigit tangan tetap. Bisa diurungkan sekali dari daftar dig block.";
+        self.dialog = Some(Dialog::Tanya(format!("Ganti {n} dig block otomatis di rentang ini?"), isi.into(), "Ganti".into(), Box::new(move |a| a.hitung_rentang(atas, bawah))));
+    }
+    fn hitung_rentang(&mut self, atas: f64, bawah: Option<f64>) {
+        let Some((m, z)) = self.v.bahan() else { return };
+        let (u, s, off, zona) = (self.v.atur.clone(), self.dig.s.clone(), self.v.area.off, self.zona());
+        let (lama, dasar, model, setelan) = (self.dig.l.clone(), self.bidang(), self.v.kunci_model(), self.dig.s.clone());
+        // bidang digitasi tiap poligon = tengah flitchnya sendiri
+        let bidang = move |b: [f64; 2]| {
+            let (mut v, z) = (dasar.clone(), js::nilai(flitch::tengah(b)));
+            (v["pos"], v["c"][2]) = (z.clone(), z);
+            v
+        };
+        self.dig.pesan.clear();
+        self.dig.maju = Some("Menghitung dig block…".into());
+        self.kerja.terpisah(move |lapor| {
+            let mut l = lama.clone();
+            let r = digblock::rentang(&m, &u, &s, z.as_ref().as_ref(), &mut l, off, &zona, atas, bawah, &bidang, &mut id_baru, &mut |i, n| {
+                lapor(Box::new(move |a: &mut App| a.dig.maju = Some(format!("Menghitung dig block: flitch {i} dari {n}"))));
+            });
+            Box::new(move |a: &mut App| {
+                a.dig.maju = None;
+                match r {
+                    Err(e) => a.dig.pesan = e,
+                    Ok(_) if a.dig.l != lama || a.v.kunci_model() != model || a.dig.s != setelan => {
+                        a.kabar("Dig block, setelan, atau block model berubah selama dihitung, jadi hasilnya tidak dipakai. Jalankan lagi.", true);
+                    }
+                    Ok(r) => {
+                        a.dig.pesan = r.pesan;
+                        a.dig.pilih.clear();
+                        let n = lama.iter().filter(|g| g.induk.is_none() && !l.iter().any(|q| q.id == g.id)).count();
+                        a.dig.l = l;
+                        a.dig.urung = (n > 0).then(|| Urung::baru(lama, &a.dig.l, n));
+                        a.string_berubah();
+                    }
+                }
+            })
+        });
     }
     /// `dbInner`: garis ganda flitch aktif dibuat ulang
     pub fn perbarui_ganda(&mut self) {

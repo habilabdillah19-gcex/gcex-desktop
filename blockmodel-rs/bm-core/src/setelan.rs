@@ -30,6 +30,9 @@ fn isian(v: Option<f64>) -> Value {
 pub struct Kelas {
     pub lo: Option<f64>,
     pub hi: Option<f64>,
+    /// batas unsur kedua (`Setelan::attr_kelas2`); kosong = tidak dibatasi
+    pub lo2: Option<f64>,
+    pub hi2: Option<f64>,
     pub no: i64,
     pub warna: String,
     pub bahan: String,
@@ -133,6 +136,8 @@ pub struct Setelan {
     pub kelas: Vec<Kelas>,
     /// atribut penentu kelas; kosong = sama dengan atribut kadar
     pub attr_kelas: String,
+    /// unsur kedua untuk kelas, mis. Zn; kosong = tidak dipakai. Hanya ada di native.
+    pub attr_kelas2: String,
     pub satu_tubuh: bool,
     pub gabung: f64,
     pub waste: bool,
@@ -161,13 +166,19 @@ fn kelas(v: &Value) -> Kelas {
     Kelas {
         lo: angka(v.get("lo")),
         hi: angka(v.get("hi")),
+        lo2: angka(v.get("lo2")),
+        hi2: angka(v.get("hi2")),
         no: angka(v.get("n")).map_or(1, |n| (n as i64).max(1)),
         warna: teks(v.get("c")).filter(|c| !c.is_empty()).unwrap_or("#ffd400".into()),
         bahan: teks(v.get("m")).unwrap_or_default(),
     }
 }
 fn kelas_json(k: &Kelas) -> Value {
-    json!({"lo": isian(k.lo), "hi": isian(k.hi), "n": k.no, "c": k.warna, "m": k.bahan})
+    let mut o = json!({"lo": isian(k.lo), "hi": isian(k.hi), "n": k.no, "c": k.warna, "m": k.bahan});
+    for (n, v) in [("lo2", k.lo2), ("hi2", k.hi2)].into_iter().filter(|q| q.1.is_some()) {
+        o[n] = isian(v);
+    }
+    o
 }
 fn nomor(v: &Value) -> IndexMap<String, (i64, String)> {
     v.as_object().into_iter().flatten().map(|(k, o)| (k.clone(), (angka(o.get("n")).map_or(1, |n| (n as i64).max(1)), teks(o.get("c")).unwrap_or("#ffd400".into())))).collect()
@@ -254,6 +265,7 @@ impl Setelan {
             luas_min: f("dbMin", 5.0),
             kelas: daftar(o.get("rules"), kelas).unwrap_or_else(|| vec![kelas(&json!({"lo": 0.4, "hi": 1, "n": 14, "c": "#7ee04a", "m": "LG"})), kelas(&json!({"lo": 1, "n": 17, "c": "#ff1a1a", "m": "HG"}))]),
             attr_kelas: t(o, "rAttr", ""),
+            attr_kelas2: t(o, "rAttr2", ""),
             satu_tubuh: o.get("dbMode").is_none_or(|v| v == "body"),
             gabung: f("bodyGap", 3.0),
             waste: ya(o, "wOn", true),
@@ -324,6 +336,7 @@ impl Setelan {
             o.insert(k.into(), v);
         }
         for (k, v) in [
+            ("rAttr2", (!self.attr_kelas2.is_empty()).then(|| json!(self.attr_kelas2))),
             ("snc", (!self.warna_nomor.is_empty()).then(|| self.warna_nomor.iter().map(|(n, c)| (n.to_string(), json!(c))).collect::<Map<_, _>>().into())),
             ("ssiNama", self.ssi.as_ref().map(|s| json!(s.0))),
             ("ssiTxt", self.ssi.as_ref().map(|s| json!(s.1))),
@@ -342,14 +355,18 @@ impl Setelan {
         let b = self.bawah.unwrap_or(a - h);
         [a.max(b), a.min(b)]
     }
-    /// Kelas dengan batas bawah tertinggi yang memuat `v` (`dbRule`)
-    pub fn kelas_untuk(&self, v: f64) -> Option<usize> {
+    /// Kelas dengan batas bawah tertinggi yang memuat `v` (`dbRule`) dan, bila unsur kedua dipakai, `v2`. Tanpa nilai unsur kedua
+    /// dianggap di bawah batasnya.
+    pub fn kelas_untuk(&self, v: f64, v2: f64) -> Option<usize> {
+        let dua = !self.attr_kelas2.is_empty();
+        let urut = |k: &Kelas| (k.lo.unwrap(), k.lo2.filter(|_| dua).unwrap_or(f64::NEG_INFINITY));
         let mut r: Option<usize> = None;
         for (i, k) in self.kelas.iter().enumerate() {
             if let Some(lo) = k.lo
                 && v >= lo
                 && k.hi.is_none_or(|h| v < h)
-                && r.is_none_or(|j| lo > self.kelas[j].lo.unwrap())
+                && (!dua || k.lo2.is_none_or(|l| v2 >= l) && !k.hi2.is_some_and(|h| v2 >= h))
+                && r.is_none_or(|j| urut(k) > urut(&self.kelas[j]))
             {
                 r = Some(i);
             }
@@ -393,7 +410,7 @@ impl Setelan {
     pub fn tambah_kelas(&mut self) {
         let a = self.kelas.last();
         let lo = a.map_or(0.4, |a| a.hi.unwrap_or(a.lo.unwrap_or(0.0) + 1.0));
-        self.kelas.push(Kelas { lo: Some(lo), hi: None, no: a.map_or(1, |a| a.no + 1), warna: "#9c36b5".into(), bahan: format!("K{}", self.kelas.len() + 1) });
+        self.kelas.push(Kelas { lo: Some(lo), hi: None, lo2: None, hi2: None, no: a.map_or(1, |a| a.no + 1), warna: "#9c36b5".into(), bahan: format!("K{}", self.kelas.len() + 1) });
     }
     /// `afAdd`
     pub fn tambah_flag(&mut self, m: &Model) {
@@ -405,25 +422,35 @@ impl Setelan {
 
     /// Standar kelas komputer ini (`gcex_bm_kelas_std`)
     pub fn ke_standar(&self, tanggal: &str) -> Value {
-        json!({"rules": self.kelas.iter().map(kelas_json).collect::<Vec<_>>(), "sn": nomor_json(&self.nomor), "t": tanggal})
+        self.dengan_kedua(json!({"rules": self.kelas.iter().map(kelas_json).collect::<Vec<_>>(), "sn": nomor_json(&self.nomor), "t": tanggal}))
+    }
+    fn dengan_kedua(&self, mut v: Value) -> Value {
+        if !self.attr_kelas2.is_empty() {
+            v["rAttr2"] = json!(self.attr_kelas2);
+        }
+        v
     }
     pub fn pakai_standar(&mut self, v: &Value) -> bool {
         let Some(k) = daftar(v.get("rules"), kelas).filter(|k| !k.is_empty()) else { return false };
         self.kelas = k;
+        self.attr_kelas2 = teks(v.get("rAttr2")).unwrap_or_default();
         self.nomor = nomor(&v["sn"]);
         true
     }
     /// Isi preset (`gcops_bm.js` ambil)
     pub fn ke_preset(&self) -> Value {
-        json!({"rules": self.kelas.iter().map(kelas_json).collect::<Vec<_>>(), "rAttr": self.attr_kelas, "mmw": js::nilai(self.lebar),
+        self.dengan_kedua(json!({"rules": self.kelas.iter().map(kelas_json).collect::<Vec<_>>(), "rAttr": self.attr_kelas, "mmw": js::nilai(self.lebar),
             "mmwMode": match self.sempit { Sempit::Perlebar => "grow", Sempit::Buang => "drop", Sempit::Biarkan => "off" },
             "dbMin": js::nilai(self.luas_min), "dbMat": self.bahan, "sfOn": self.ganda, "sfOff": js::nilai(self.geser),
-            "destR": self.aturan.iter().map(tujuan_json).collect::<Vec<_>>(), "dest": self.tujuan})
+            "destR": self.aturan.iter().map(tujuan_json).collect::<Vec<_>>(), "dest": self.tujuan}))
     }
     pub fn pakai_preset(&mut self, u: &Atur, m: &Model, p: &Value) {
         let mut v = u.clone();
         self.catat(&mut v);
-        for k in ["rules", "rAttr", "mmw", "mmwMode", "dbMin", "dbMat", "sfOn", "sfOff"] {
+        if p.get("rules").is_some() {
+            v.lain_mut().shift_remove("rAttr2");
+        }
+        for k in ["rules", "rAttr", "rAttr2", "mmw", "mmwMode", "dbMin", "dbMat", "sfOn", "sfOff"] {
             if let Some(x) = p.get(k) {
                 v.lain_mut().insert(k.into(), x.clone());
             }

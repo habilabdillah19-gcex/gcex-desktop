@@ -552,6 +552,7 @@ impl App {
                     let _ = std::fs::remove_file(&f2);
                 }
                 let mut m = r?;
+                m.periksa_data().iter().for_each(|t| m.tambah_awas(t));
                 // pilihan tercatat, dengan ukuran blok yang mungkin baru dikoreksi
                 let cfg = std::mem::take(&mut m.src["cfg"]);
                 m.src = src;
@@ -616,7 +617,7 @@ impl App {
         w["bxui"] = u.ke_json();
         self.v.atur = u;
         self.sumber = LetakSumber::Berkas(dari);
-        let (nama, n) = (m.nama.clone(), m.n);
+        let (nama, n, awas) = (m.nama.clone(), m.n, m.awas.clone());
         self.pasang_blok(m, zix);
         // tampilan pengguna (sayatan, eksagerasi) dipertahankan, posisinya disesuaikan dengan area yang baru
         self.v.tampak = true;
@@ -630,6 +631,9 @@ impl App {
         self.pilih = "bm".into();
         self.tampilan_berubah();
         self.kabar(format!("{nama}: {} blok terpasang.", js::ribuan(n)), false);
+        if let Some(t) = awas {
+            self.kabar(t, true);
+        }
         if pindah {
             let b = if buang > 0 { format!(" {} titik topografi / pit yang jauh dibuang.", js::ribuan(buang)) } else { String::new() };
             self.pesan("Acuan koordinat disesuaikan", format!("Acuan koordinat proyek ini jauh dari block model, biasanya sisa file yang dulu salah terbaca. Acuan dihitung ulang dari block model.{b}"));

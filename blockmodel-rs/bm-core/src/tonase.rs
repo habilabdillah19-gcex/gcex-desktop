@@ -78,7 +78,11 @@ impl Cincin {
 impl<'a> Hitung<'a> {
     pub fn baru(m: &'a Model, u: &'a Atur, s: &'a Setelan, zix: Option<&IndeksZ>, b: [f64; 2]) -> Hitung<'a> {
         let utama = u.utama(m).to_string();
-        let elemen = elemen::daftar(m, &u.sg_kol, &utama, &u.centang(m));
+        let mut elemen = elemen::daftar(m, &u.sg_kol, &utama, &u.centang(m));
+        // unsur kedua kelas ikut dihitung dan tampil walaupun tidak dicentang
+        if m.num.contains_key(&s.attr_kelas2) && !elemen.contains(&s.attr_kelas2) {
+            elemen.push(s.attr_kelas2.clone());
+        }
         let titik = calon(m, zix, b).into_iter().filter(|&i| m.z[i as usize] > b[1] + 1e-9 && m.z[i as usize] <= b[0] + 1e-9).collect();
         let isi = Isi::baru(m, zix, b, s.komposit);
         Hitung { m, u, s, b, utama, elemen, titik, isi, lolos: Box::new(u.lolos(m)), sg: Box::new(u.sg_blok(m)) }
