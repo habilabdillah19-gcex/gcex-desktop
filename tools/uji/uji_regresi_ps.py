@@ -1132,6 +1132,50 @@ async def k42_jalan_perdalam_menyambung(ctx):
     return r['zmin'] == 250 and r['celah'] is not None and r['celah'] < 1 and not r['galat'], r
 
 
+async def buka_kait(ctx, nama, ubah):
+    """demo K + `ubah` dibuka di HTML berkait `__T`; mengembalikan (halaman, galat)"""
+    h = TMP / f'ps_kait_{nama}.html'; subprocess.run([sys.executable, str(REPO / 'pitstudio-rs/alat/buat_html_uji.py'), str(HTML), str(h)], check=True, stdout=subprocess.DEVNULL)
+    d = json.loads(gzip.decompress((REPO / 'pitstudio-rs/data/proyek/k.pit.json.gz').read_bytes())); d.update(ubah)
+    f = TMP / f'{nama}.pit.json'; f.write_text(json.dumps(d), encoding='utf-8')
+    p, err = await ctx.new_page(), []
+    p.on('pageerror', lambda e: err.append(str(e))); p.on('dialog', lambda x: asyncio.ensure_future(x.accept()))
+    await p.goto(h.as_uri()); await p.wait_for_timeout(1500); await p.set_input_files('#pjo', str(f)); await p.wait_for_timeout(3500)
+    return p, err
+
+
+async def k43_lereng_azimut(ctx):
+    """0.1.53: sudut muka dan berm tiap dinding mengikuti sektor azimutnya (dari dasar dan Batas topo), dengan dan tanpa transisi."""
+    src = [[500780, 9100540], [500980, 9100540], [500980, 9100680], [500780, 9100680]]
+    # sisi utara menghadap selatan (180°), timur menghadap barat (270°), barat menghadap timur (90°); sisi selatan ikut umum
+    saz = [dict(nm='Utara', az0=135, az1=225, A=45, B=8, z0=None, z1=None), dict(nm='Timur', az0=225, az1=315, A=70, B=5), dict(nm='Barat', az0=45, az1=135, A=55)]
+    p, err = await buka_kait(ctx, 'azimut', dict(rOn=False, ovr=[], sect=[], saz=saz, sazl=20))
+    r = await p.evaluate("""s=>window.__T(`(()=>{for(const [k,v] of [['pH',5],['pA',65],['pB',4],['pN',3],['pss',0],['psb',0],['ptf',0],['pZmax','']])if($(k))$(k).value=v;
+      const S=${JSON.stringify(s)},out={};topoZ=()=>340;topoMask=()=>[toC([[0,0],[1e6,0],[1e6,1e7],[0,1e7]])];topoAbove=()=>[];
+      const ukur=()=>{const B=curR().B.slice().sort((a,b)=>a.zt-b.zt),W=q=>[q.X/CS+O[0],q.Y/CS+O[1]],J=(q,R)=>{let d=1e9;for(const r of R)for(let i=0;i<r.length;i++){const a=W(r[i]),b=W(r[(i+1)%r.length]),u=[b[0]-a[0],b[1]-a[1]],l=u[0]*u[0]+u[1]*u[1]||1,t=Math.max(0,Math.min(1,((q[0]-a[0])*u[0]+(q[1]-a[1])*u[1])/l));d=Math.min(d,Math.hypot(a[0]+t*u[0]-q[0],a[1]+t*u[1]-q[1]));}return d;};
+       const m={u:[[],[]],t:[[],[]],s:[[],[]],b:[[],[]]};
+       B.forEach((b,i)=>{for(const r of b.crest){for(let k=0;k<r.length;k++){const a=W(r[k]),c=W(r[(k+1)%r.length]),dx=c[0]-a[0],dy=c[1]-a[1],l=Math.hypot(dx,dy);if(l<20||Math.min(Math.abs(dx),Math.abs(dy))>0.02*l)continue;
+         const q=[(a[0]+c[0])/2,(a[1]+c[1])/2],K=Math.abs(dx)>Math.abs(dy)?(q[1]>9100610?'u':'s'):(q[0]>500880?'t':'b');m[K][0].push(Math.atan2(b.zc-b.zt,J(q,b.toe))*180/Math.PI);if(B[i+1]){const e=J(q,B[i+1].toe);if(e>0.5)m[K][1].push(e);}}}});
+       const md=v=>{v.sort((x,y)=>x-y);return v.length?+v[v.length>>1].toFixed(2):null;};return Object.fromEntries(Object.entries(m).map(([k,v])=>[k,v.map(md)]));};
+      for(const [nm,mode,z] of [['dasar','bot',300],['topo','topo',300]])for(const L of [0,20]){BASE={kind:'poly',src:S,z,mode,extra:[]};BASE._ta=null;baseApply();if(typeof AZL!=='undefined')AZL=L;runNew();out[nm+L]=ukur();}
+      out.baris=document.querySelectorAll('#azl .lrow').length;out.csv=typeof azCSV==='function'?azCSV(curR()).split(String.fromCharCode(13,10)).filter(x=>/^Azimut;[UTB]/.test(x)):[];return out;})()`)""", src)
+    await p.close()
+    ok = r['baris'] == 3 and len(r['csv']) == 3 and not err
+    for k in ('dasar0', 'dasar20', 'topo0', 'topo20'):
+        for s, (a, b) in dict(u=(45, 8), t=(70, 5), s=(65, 4), b=(55, 4)).items():
+            x = r[k][s]; ok = ok and x[0] is not None and x[1] is not None and abs(x[0] - a) < 0.7 and abs(x[1] - b) < 0.2
+    return ok, {**r, 'galat': err[:2]}
+
+
+async def k44_isian_kosong_dibuka_ulang(ctx):
+    """0.1.53: isian kosong tersimpan sebagai `null` dan dulu terbaca 0 saat project dibuka lagi — zona tanpa batas RL tidak berlaku,
+    aturan per bench yang hanya mengisi sudut mendapat berm 0 m."""
+    zona = [dict(nm='Zona A', ring=[[500000, 9100000], [501600, 9100000], [501600, 9101200], [500000, 9101200]], A=45, B=None, N=None, z0=None, z1=None)]
+    p, err = await buka_kait(ctx, 'isian_kosong', dict(rOn=False, sect=zona, ovr=[dict(z0=300, z1=305, A=55, B=None, N=None, bench=True, bt='', zn='')]))
+    r = await p.evaluate("""()=>window.__T(`(()=>({zona:secAt(320).length,berm:prmAt(302).B,umum:+$('pB').value}))()`)""")
+    await p.close()
+    return r['zona'] == 1 and r['berm'] == r['umum'] and not err, {**r, 'galat': err[:2]}
+
+
 async def main():
     print(f'Uji regresi Pit Studio {VER}: {HTML}')
     TA = tulis_str('topo_a', z_dua_cekungan); TB = tulis_str('topo_b', z_galian); ORT = tulis_png('orto_uji'); AN = tulis_aneh()
@@ -1178,7 +1222,9 @@ async def main():
                   ('39 berm pit impor tetap ada saat diperdalam', lambda: k39_berm_pit_impor(ctx)),
                   ('40 Batas topo di topografi miring: berm per RL dan sudut muka sesuai rencana', lambda: k40_batas_topo_lereng(ctx)),
                   ('41 ramp di luar poligon: tepi luar jalan lebih pendek dari tepi dalam', lambda: k41_ramp_luar_tepi_pendek(ctx)),
-                  ('42 jalan baru menyambung ujung jalan lama saat pit diperdalam', lambda: k42_jalan_perdalam_menyambung(ctx))]
+                  ('42 jalan baru menyambung ujung jalan lama saat pit diperdalam', lambda: k42_jalan_perdalam_menyambung(ctx)),
+                  ('43 lereng menurut azimut: sudut muka dan berm tiap arah dinding sesuai sektornya', lambda: k43_lereng_azimut(ctx)),
+                  ('44 isian geoteknik kosong tetap kosong setelah project dibuka ulang', lambda: k44_isian_kosong_dibuka_ulang(ctx))]
         if HANYA:
             jalur = [j for j in jalur if j[0].split()[0] in HANYA]
         for nm, fn in jalur:

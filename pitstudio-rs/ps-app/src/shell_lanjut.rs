@@ -24,7 +24,7 @@ fn tanda(v: f64) -> String {
 
 impl App {
     /// project tanpa bagian besar (topografi, ortofoto, jadwal): cukup untuk parameter geoteknik
-    fn psh_konteks(&self) -> Result<Konteks, String> {
+    pub(super) fn psh_konteks(&self) -> Result<Konteks, String> {
         let o = self.pit.as_ref().and_then(|p| p.as_object()).ok_or_else(|| t("Buat pit dulu.").to_string())?;
         let q: serde_json::Map<String, Value> = o.iter().filter(|(k, _)| !matches!(k.as_str(), "topo" | "orto" | "sched" | "fin" | "catch")).map(|(k, v)| (k.clone(), v.clone())).collect();
         Konteks::dari_pit(&ps_core::proyek_pit::untuk_edit(&Value::Object(q)))
@@ -46,8 +46,8 @@ impl App {
         let s = if b - a > 0.05 { format!("{}–{}", angka(a, 1), angka(b, 1)) } else { angka(a, 1) };
         let ovr = |k: &str| self.pit.as_ref().and_then(|p| p[k].as_array()).map_or(0, Vec::len);
         let mut o = tr!("Sudut keseluruhan dari geoteknik: {}° ({} aturan per RL). Jalan tidak dihitung.", s, ovr("ovr"));
-        if ovr("sect") > 0 {
-            o += t(" Zona sektor belum dipakai.");
+        if ovr("sect") + ovr("saz") > 0 {
+            o += t(" Sektor azimut dan zona belum dipakai.");
         }
         o
     }

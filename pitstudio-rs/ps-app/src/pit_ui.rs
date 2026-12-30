@@ -742,5 +742,6 @@ impl App {
         for i in 0..4 {
             self.ekspor(i, Some(dir));
         }
+        self.az_ekspor(Some(dir));
     }
 }

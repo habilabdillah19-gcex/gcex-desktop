@@ -17,6 +17,8 @@ type P3 = [f64; 3];
 /// `makeProj(src3)` → fungsi `proj(z, toe)` dengan cache per cm
 pub(crate) struct Proyeksi {
     ring: Vec<P3>,
+    /// azimut / zona: titik `ring` tanpa z dan acuan arah dinding (batas)
+    az: Option<(Vec<[f64; 2]>, Vec<Vec<[f64; 2]>>)>,
     bp: Paths,
     cache: RefCell<HashMap<(i64, bool), Poli>>,
     /// `batuan` per RL
@@ -51,22 +53,38 @@ impl Mesin<'_> {
                 let t = self.topo_z(p[0], p[1]);
                 [p[0], p[1], if t.is_finite() { t } else { zmx }]
             })
-            .collect();
+            .collect::<Vec<P3>>();
         let bp = c_clean(&clipper::simplify_polygons(&vec![self.kl.to_c(src3)], PolyFillType::NonZero).unwrap_or_default(), 0.0);
-        Proyeksi { ring, bp, cache: Default::default(), batu: Default::default(), zmx, kotak: self.k.kotak }
+        let az = (self.az_aktif() && !self.k.kotak).then(|| (ring.iter().map(|p: &P3| [p[0], p[1]]).collect(), self.kl.cincin_luar(&bp)));
+        Proyeksi { ring, az, bp, cache: Default::default(), batu: Default::default(), zmx, kotak: self.k.kotak }
     }
     /// lebar berm di RL `z` (0 bila bukan RL berm)
     fn lebar_berm(&self, z: f64) -> f64 {
         let p = self.p_b(&self.prm_at(z + 0.01), z);
         if self.is_berm(z, self.k.base.z, &p) { p.b } else { 0.0 }
     }
+    /// jarak muka / berm per ruas batas; None = seragam
+    fn az_batas(&self, pr: &Proyeksi, zz: f64, which_a: bool, h: f64, dflt: f64) -> Option<Vec<f64>> {
+        pr.az.as_ref().map(|(t, acu)| self.az_cincin(t, acu, zz, which_a, h, dflt))
+    }
+    /// batuan digeser ke dalam pit dengan jarak per arah dinding
+    fn off_batu(&self, p: &Paths, acu: &[Vec<[f64; 2]>], zz: f64, which_a: bool, h: f64, dflt: f64) -> Paths {
+        let pf = self.az_profil(p, acu, zz, which_a, h, dflt);
+        let k0 = self.kl.cor.get();
+        self.kl.cor.set(klip::Sudut::Round);
+        let mut u = self.az_pita(&pf, 0.0);
+        self.kl.cor.set(k0);
+        u.extend(p.iter().cloned());
+        clipper::execute(clipper::ClipType::Union, &u, &Vec::new(), PolyFillType::NonZero, PolyFillType::NonZero).unwrap_or_default()
+    }
     /// pita selebar `r(RL bibir)` di kedua sisi batas; ruas dengan `r` ≤ 0,05 m dilewati. RL bibir tiap ruas dibulatkan 0,1 m
     /// (bukan jaraknya): selisih jarak antar-RL tetap persis = sudut muka rencana
-    fn pita(&self, pr: &Proyeksi, r: &dyn Fn(f64) -> f64) -> Paths {
+    /// `r(RL bibir, indeks ruas)`
+    fn pita(&self, pr: &Proyeksi, r: &dyn Fn(f64, usize) -> f64) -> Paths {
         let mut grp: IndexMap<i64, (f64, Vec<Vec<P3>>)> = IndexMap::new();
         let mut cur = None;
-        for w in pr.ring.windows(2) {
-            let d = r(klip::js_round((w[0][2] + w[1][2]) * 5.0) / 10.0);
+        for (i, w) in pr.ring.windows(2).enumerate() {
+            let d = r(klip::js_round((w[0][2] + w[1][2]) * 5.0) / 10.0, i);
             if d <= 0.05 {
                 cur = None;
                 continue;
@@ -103,11 +121,21 @@ impl Mesin<'_> {
         let (h, a) = (self.prm_at(z - 0.01).h, self.prm_at(z + 0.01).a);
         let b = if toe { 0.0 } else { self.lebar_berm(z) };
         let atas = self.batuan(pr, z + h, false);
-        let mut u = self.pita(pr, &|zt| {
+        // lereng menurut azimut / zona: muka dan berm per ruas batas
+        let bd = self.prm_at(z + 0.01).b;
+        let (va, vb) = (self.az_batas(pr, z + 0.01, true, h, a), self.az_batas(pr, z - 0.01, false, h, bd));
+        let ada_b = b > 0.0;
+        let mut u = self.pita(pr, &|zt, i| {
             let n = (zt - z) / h;
-            if n > 1e-6 && n <= 1.0 + 1e-6 { b + n * a } else { 0.0 }
+            if n > 1e-6 && n <= 1.0 + 1e-6 { (if ada_b { vb.as_ref().map_or(b, |v| v[i]) } else { 0.0 }) + n * va.as_ref().map_or(a, |v| v[i]) } else { 0.0 }
         });
-        if !atas.is_empty() {
+        if let (false, Some((_, acu))) = (atas.is_empty(), &pr.az) {
+            let mut q = self.off_batu(&atas, acu, z + 0.01, true, h, a);
+            if ada_b {
+                q = self.off_batu(&q, acu, z - 0.01, false, h, bd);
+            }
+            u.extend(q);
+        } else if !atas.is_empty() {
             let mut co = ClipperOffset::new(2.0, 0.02 * CS);
             co.add_paths(&atas, JoinType::Round, EndType::ClosedPolygon);
             u.extend(co.execute((a + b) * CS).unwrap_or_default());
@@ -140,7 +168,8 @@ impl Mesin<'_> {
             Rc::new(c_clean(&s, 2.0))
         } else {
             let u = self.batuan(pr, z, toe);
-            let l = self.pita(pr, &|zt| ((z - zt) / p.h).min(1.0) * p.a);
+            let va = self.az_batas(pr, z - 0.01, true, p.h, p.a);
+            let l = self.pita(pr, &|zt, i| ((z - zt) / p.h).min(1.0) * va.as_ref().map_or(p.a, |v| v[i]));
             let mut s = if !u.is_empty() { self.kl.c_diff(&pr.bp, &u) } else { pr.bp.clone() };
             if !l.is_empty() {
                 s = self.kl.c_union(&s, &self.kl.c_diff(&l, &pr.bp));

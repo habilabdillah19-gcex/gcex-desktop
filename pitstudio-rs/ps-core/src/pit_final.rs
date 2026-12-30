@@ -50,58 +50,64 @@ impl PitFinal {
     /// string datar tertutup di RL terendah dianggap lantai. None = tidak ada dinding setinggi ≥ 10 m.
     pub fn lereng_total(&self) -> Option<Lereng> {
         *self.lereng.get_or_init(|| {
-            use desain::klip::{js_round, ring_cum, ring_near};
-            let s = &self.hasil.s;
-            let datar = |q: &Str| q.t == "old" && q.pts.len() > 2 && q.pts.iter().all(|p| (p[2] - q.z).abs() < 0.25);
-            let mut fl: Vec<&Str> = s.iter().filter(|q| q.t == "floor").collect();
-            if fl.is_empty() {
-                let l: Vec<&Str> = s.iter().filter(|q| datar(q) && (q.pts[0][0] - q.pts[q.pts.len() - 1][0]).hypot(q.pts[0][1] - q.pts[q.pts.len() - 1][1]) < 0.5).collect();
-                let z = l.iter().fold(f64::INFINITY, |a, q| a.min(q.z));
-                fl = l.into_iter().filter(|q| q.z < z + 0.05).collect();
-            }
-            let fl: Vec<(Vec<[f64; 2]>, Vec<f64>, f64)> = fl
-                .iter()
-                .map(|q| {
-                    let r: Vec<[f64; 2]> = q.pts.iter().map(|p| [p[0], p[1]]).collect();
-                    let c = ring_cum(&r);
-                    (r, c, q.z)
-                })
-                .collect();
-            // crest tertinggi per petak 10 m
-            let mut puncak: Vec<[f64; 3]> = Vec::new();
-            let mut letak: std::collections::HashMap<(i64, i64), usize> = Default::default();
-            for q in s.iter().filter(|q| q.t == "crest" || datar(q)) {
-                for p in q.pts.iter().step_by((q.pts.len() / 80).max(1)) {
-                    if self.topo_z(p[0], p[1]) < q.z - 0.5 {
-                        continue;
-                    }
-                    let k = (js_round(p[0] / 10.0) as i64, js_round(p[1] / 10.0) as i64);
-                    let i = *letak.entry(k).or_insert_with(|| {
-                        puncak.push([p[0], p[1], q.z]);
-                        puncak.len() - 1
-                    });
-                    if q.z > puncak[i][2] {
-                        puncak[i] = [p[0], p[1], q.z];
-                    }
-                }
-            }
-            let mut a: Vec<f64> = Vec::new();
-            for p in &puncak {
-                let (mut d, mut z) = (1e18, 0.0);
-                for (r, c, zf) in fl.iter().filter(|f| f.2 <= p[2] - 1.0) {
-                    let e = ring_near(r, c, [p[0], p[1]]).1;
-                    if e < d {
-                        (d, z) = (e, *zf);
-                    }
-                }
-                if d < 1e17 && d > 0.5 && p[2] - z >= 10.0 {
-                    a.push((p[2] - z).atan2(d).to_degrees());
-                }
-            }
+            let mut a: Vec<f64> = self.lereng_titik().iter().map(|p| p[3]).collect();
             a.sort_by(f64::total_cmp);
             let n = a.len();
             (n > 0).then(|| Lereng { rata: a.iter().sum::<f64>() / n as f64, curam: a[(n as f64 * 0.95).floor() as usize], landai: a[0] })
         })
+    }
+
+    /// `slopePts` a5: titik crest teratas per petak 10 m [E, N, RL, sudut ke lantai terdekat]
+    pub fn lereng_titik(&self) -> Vec<[f64; 4]> {
+        use desain::klip::{js_round, ring_cum, ring_near};
+        let s = &self.hasil.s;
+        let datar = |q: &Str| q.t == "old" && q.pts.len() > 2 && q.pts.iter().all(|p| (p[2] - q.z).abs() < 0.25);
+        let mut fl: Vec<&Str> = s.iter().filter(|q| q.t == "floor").collect();
+        if fl.is_empty() {
+            let l: Vec<&Str> = s.iter().filter(|q| datar(q) && (q.pts[0][0] - q.pts[q.pts.len() - 1][0]).hypot(q.pts[0][1] - q.pts[q.pts.len() - 1][1]) < 0.5).collect();
+            let z = l.iter().fold(f64::INFINITY, |a, q| a.min(q.z));
+            fl = l.into_iter().filter(|q| q.z < z + 0.05).collect();
+        }
+        let fl: Vec<(Vec<[f64; 2]>, Vec<f64>, f64)> = fl
+            .iter()
+            .map(|q| {
+                let r: Vec<[f64; 2]> = q.pts.iter().map(|p| [p[0], p[1]]).collect();
+                let c = ring_cum(&r);
+                (r, c, q.z)
+            })
+            .collect();
+        // crest tertinggi per petak 10 m
+        let mut puncak: Vec<[f64; 3]> = Vec::new();
+        let mut letak: std::collections::HashMap<(i64, i64), usize> = Default::default();
+        for q in s.iter().filter(|q| q.t == "crest" || datar(q)) {
+            for p in q.pts.iter().step_by((q.pts.len() / 80).max(1)) {
+                if self.topo_z(p[0], p[1]) < q.z - 0.5 {
+                    continue;
+                }
+                let k = (js_round(p[0] / 10.0) as i64, js_round(p[1] / 10.0) as i64);
+                let i = *letak.entry(k).or_insert_with(|| {
+                    puncak.push([p[0], p[1], q.z]);
+                    puncak.len() - 1
+                });
+                if q.z > puncak[i][2] {
+                    puncak[i] = [p[0], p[1], q.z];
+                }
+            }
+        }
+        let mut a: Vec<[f64; 4]> = Vec::new();
+        for p in &puncak {
+            let (mut d, mut z) = (1e18, 0.0);
+            for (r, c, zf) in fl.iter().filter(|f| f.2 <= p[2] - 1.0) {
+                let e = ring_near(r, c, [p[0], p[1]]).1;
+                if e < d {
+                    (d, z) = (e, *zf);
+                }
+            }
+            if d < 1e17 && d > 0.5 && p[2] - z >= 10.0 {
+                a.push([p[0], p[1], p[2], (p[2] - z).atan2(d).to_degrees()]);
+            }
+        }
+        a
     }
 
     /// `surfZf(r)` a7: RL permukaan akhir = min(topo, permukaan pit di dalam tapak)

@@ -706,6 +706,7 @@ impl<'a> Mesin<'a> {
                     }
                 }
                 let tcp: super::Poli = Rc::new(tc);
+                self.az_pasang(&tcp);
                 let mut rk: Vec<Ramp> = Vec::new();
                 if let (Some(b), Some(vv)) = (best, v) {
                     if (b[2] - zt).abs() < 1.5 {

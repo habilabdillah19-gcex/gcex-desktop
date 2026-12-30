@@ -23,6 +23,7 @@ use std::rc::Rc;
 
 pub(crate) mod bangkit;
 pub mod cap;
+pub mod azimut;
 pub mod batas;
 pub mod jalan;
 pub(crate) mod halus;
@@ -74,6 +75,18 @@ pub struct Sektor {
     pub a: f64,
     pub b: f64,
     pub n: f64,
+}
+
+/// Lereng menurut azimut hadap dinding (`SAZ`, kunci project `saz`), lihat `azimut.rs`.
+#[derive(Clone, Debug)]
+pub struct SektorAz {
+    pub nm: String,
+    pub az0: f64,
+    pub az1: f64,
+    pub z0: f64,
+    pub z1: f64,
+    pub a: f64,
+    pub b: f64,
 }
 
 /// Bentuk awal (`BASE`) — satu area.
@@ -134,6 +147,9 @@ pub struct Konteks {
     /// lebar berm tipe Standar / Catch yang diisi sendiri (kunci native `gbh: [m, m]`; di HTML tersimpan per komputer)
     pub gbh: Option<[f64; 2]>,
     pub sect: Vec<Sektor>,
+    pub saz: Vec<SektorAz>,
+    /// panjang transisi antarzona / antarsektor di sepanjang dinding (kunci project `sazl`; 0 = batas tegas seperti versi lama)
+    pub transisi: f64,
     pub corner: Sudut,
     /// sudut (`CORNER`) saat cache `topoMask` (TMK) & `topoAbove` (BASE._ta) pertama dihitung di sesi HTML;
     /// bawaan = `corner`. Cache itu tidak pernah dikosongkan di HTML, jadi pada sesi yang sama nilainya dari hitungan pertama.
@@ -421,6 +437,15 @@ impl Konteks {
                     .collect()
             })
             .unwrap_or_default();
+        let saz = pj["saz"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .map(|s| SektorAz { nm: teks_opt(s.get("nm")), az0: ang(s.get("az0")), az1: ang(s.get("az1")), z0: ang(s.get("z0")), z1: ang(s.get("z1")), a: ang(s.get("A")), b: ang(s.get("B")) })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let transisi = Some(ang(pj.get("sazl"))).filter(|v| *v > 0.0).unwrap_or(0.0);
         let corner = match pj.get("cor").and_then(Value::as_str) {
             Some("round") => Sudut::Round,
             _ => Sudut::Miter,
@@ -474,7 +499,7 @@ impl Konteks {
         };
         // tanpa batas pit final Staging sama dengan desain baru (finClamp → null)
         let stage = crate::proyek_pit::staging_aktif(pj) && !fin_l.is_empty();
-        Ok(Konteks { o: isi.o, isian, ron, rpat, lipatan: truthy(pj.get("rFold")), ujung_bulat: pj.get("vrnd") != Some(&Value::Bool(false)), rdir, balik: truthy(pj.get("rFlip")), ovr, gbh, sect, corner, sudut_cache: corner, base, topo, fin_l, snap, snap_teks, stg, stage, sfroad: pj.get("sfroad") != Some(&Value::Bool(false)), ter: None, lnk: None, ws: Vec::new(), kotak: false })
+        Ok(Konteks { o: isi.o, isian, ron, rpat, lipatan: truthy(pj.get("rFold")), ujung_bulat: pj.get("vrnd") != Some(&Value::Bool(false)), rdir, balik: truthy(pj.get("rFlip")), ovr, gbh, sect, saz, transisi, corner, sudut_cache: corner, base, topo, fin_l, snap, snap_teks, stg, stage, sfroad: pj.get("sfroad") != Some(&Value::Bool(false)), ter: None, lnk: None, ws: Vec::new(), kotak: false })
     }
 
     /// Konteks mode Staging (`MODE = "stage"`, modeLoad): bentuk awal = `pj.stg.base`, isian RL atas = `pj.stg.zmax`;

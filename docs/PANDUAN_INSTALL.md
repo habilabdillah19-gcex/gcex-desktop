@@ -6769,3 +6769,17 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Pit yang pernah diperdalam dengan versi lama perlu dibuat ulang.** Volumenya sedikit berubah karena dinding di dekat sambungan ikut menyesuaikan.
 - Bila di depan ujung jalan lama tidak ada ruang (lantai meruncing buntu), jalan berhenti dan muncul peringatan **Jalan … berakhir di RL …**.
   Perlebar lantai atau pindahkan jalannya lebih dulu.
+
+## 408. Pit Studio 0.1.53 dan NATIVE 0.9.9 — lereng menurut azimut dan transisi antarzona (30 Des 2026)
+
+- **Letak:** HTML di langkah Geoteknik, bagian **Lereng menurut azimut**; native di **Desain → Geoteknik per bench / RL**.
+- **Azimut = arah hadap dinding**, searah jarum jam dari utara. Dinding sisi utara pit menghadap selatan, jadi azimutnya 180°. Sektor 315 sampai 45 melewati utara.
+  Kolom yang kosong ikut nilai umum.
+- **Urutan nilai:** umum → rentang RL → azimut → zona geoteknik → per bench. Yang lebih kanan menang; dalam satu daftar, baris paling bawah menang.
+- **Transisi** mengatur panjang peralihan di sepanjang dinding antara dua sektor / zona. Peralihannya berada di sisi yang lebih curam, sehingga sektor yang landai
+  selalu memakai sudutnya sendiri. Isi 0 untuk batas tegas. Project lama tetap berbatas tegas sampai isian ini diubah.
+- **Tabel lereng per sektor (.csv)** berisi nilai rencana, sudut antar-ramp rencana, dan overall slope terukur (termasuk jalan) dari pit yang tampil.
+- **Perbaikan (HTML):** zona tanpa batas RL dan aturan per bench dengan berm kosong kini tetap berlaku setelah project dibuka ulang. **Pit dari project semacam itu bisa
+  berubah saat dibuat ulang**; hasil yang baru sama dengan sebelum project disimpan.
+- **Batas yang diketahui:** optimasi pit shell dan front bulanan belum memakai sektor azimut. Pit besar dengan Batas topo dan jalan butuh waktu hitung sekitar dua kali lebih lama.
+  Pada Puncak pit dengan jalan, dinding di sekitar jalan bisa lebih landai dari rencana karena penghalusan bench di bawah poligon (sama seperti sebelumnya).

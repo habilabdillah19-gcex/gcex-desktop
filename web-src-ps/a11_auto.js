@@ -7,7 +7,7 @@
 const AU={res:[],busy:false};
 function auCheck(){const it=[];const ok=(b,t)=>it.push('<span class="'+(b?'ok':'no')+'">'+(b?'&#10003;':'&#10007;')+'</span><span>'+t+'</span>');
  ok(TP.length>0,'Topografi dimuat');ok(!!(BASE&&BASE.mode==='topo'&&BASE.src3),'Batas terluar mode <b>Batas topo (atas → bawah)</b> sudah digambar (langkah 1)');
- const p=PN();ok(p&&p.H>0,'Geoteknik: tinggi bench '+p.H+' m, muka '+p.A+'°, berm '+p.B+' m tiap '+p.N+' bench'+((window.SECT||[]).length?' + '+SECT.length+' zona':''));
+ const p=PN();ok(p&&p.H>0,'Geoteknik: tinggi bench '+p.H+' m, muka '+p.A+'°, berm '+p.B+' m tiap '+p.N+' bench'+(SAZ.length?' + '+SAZ.length+' sektor azimut':'')+((window.SECT||[]).length?' + '+SECT.length+' zona':''));
  const a=BASE&&areas()[0];ok(!!(a&&a.rv),'Pintu masuk ramp ditarik (titik 1 di luar → titik 2 di dalam) di langkah 3'+(a&&!a.rv?' — <i>belum: dipakai titik otomatis</i>':''));
  const zt=aBot(BASE);ok(true,'Berhenti: lantai min '+(PN().F||0)+' m · luas min '+($('pFA').value||0)+' m²'+(isFinite(zt)?' · RL target '+zt:''));
  ok(true,'Jalan: lebar '+RAMP().W+' m · kemiringan '+(RAMP().g*100).toFixed(1)+'% · radius putar '+rRad()+' m');

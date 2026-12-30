@@ -39,7 +39,7 @@ Setelah tahap 17: uji menyeluruh di Windows (CI), lalu commit + push sekali (zip
 | RL atas / RL dasar Pit final tertukar milik Staging setelah project dibuka ulang | Project yang disimpan saat Staging aktif menulis isian RL Staging ke `prm.srl` / `prm.pZmax`; isian Pit final ditulis ke `fbase` tetapi `fbase` tidak pernah dibaca. Rekaman: `prm.pZmax` = 262 padahal `fbase.zmax` kosong | `a7_out.js` simpan / buka project (`fbase`) | dicatat 23 Des 2026; native menyimpan `prm` milik Pit final dan memulihkannya dari `fbase` saat membuka berkas HTML |
 | *Bench demi bench* staging + jalan lurus bebas: pilihan "tanpa adopsi jalan final" tidak konsisten | Pratinjau meneruskan `noAdopt`, tetapi *Otomatis* (`ibauto`) dan pandangan ke depan (`gdOpts`) tidak, sehingga hasil otomatis bisa berbeda dari pratinjaunya | `a9_ramp.js` `ibauto`, `a13_guide.js` `gdOpts` | dicatat 23 Des 2026; native konsisten memakai `noAdopt` |
 | *Desain terpandu*: *Selesai* mengubah hasil | `gdHook('end')` memulihkan mode garis lurus (`__BOXY`, sudut) SEBELUM `ibCommit` terakhir, jadi hasil akhir dihaluskan dengan setelan lain dari yang terlihat selama mendesain | `a9_ramp.js` `ibend` | dicatat 23 Des 2026; native memakai satu setelan sampai selesai |
-| Zona geoteknik dan RL area kedua rusak setelah project dibuka ulang | Isian kosong (`NaN`) ditulis JSON sebagai `null`, lalu `isFinite(null)` = true sehingga dibaca 0: zona tanpa batas RL tidak berlaku lagi (RL 300: 1 zona sebelum disimpan, 0 sesudah dibuka), berm zona 0 m, lantai area tambahan tanpa RL sendiri jatuh ke RL 0, dan aturan per bench yang hanya mengisi sudut mendapat berm 0 m (demo K: RL 285–290 dan 330–340) | `a7_out.js` (pemuatan project), `a9_ramp.js` `secAt`, `areaZ` | ditemukan 24 Des 2026; usul: `null` → `NaN` saat project dibuka. Native membaca `null` sebagai kosong (`desain::ang`, uji `isian_null_dari_project_html_dibaca_kosong`) dan tidak menulis kunci kosong. **Akibatnya pit native dari project semacam itu berbeda dari HTML yang membukanya ulang, dan sama dengan HTML sebelum disimpan.** Kunci paritas direkam dari project yang dibuka ulang, jadi `umum::null_seperti_html` menulis 0 pada masukan uji agar kedua mesin dibandingkan pada masukan yang sama |
+| Zona geoteknik dan RL area kedua rusak setelah project dibuka ulang | Isian kosong (`NaN`) ditulis JSON sebagai `null`, lalu `isFinite(null)` = true sehingga dibaca 0: zona tanpa batas RL tidak berlaku lagi (RL 300: 1 zona sebelum disimpan, 0 sesudah dibuka), berm zona 0 m, lantai area tambahan tanpa RL sendiri jatuh ke RL 0, dan aturan per bench yang hanya mengisi sudut mendapat berm 0 m (demo K: RL 285–290 dan 330–340) | `a7_out.js` (pemuatan project), `a9_ramp.js` `secAt`, `areaZ` | ditemukan 24 Des 2026; **diperbaiki di HTML 0.1.53** (`pjIsi` a115: `null` → `NaN` saat project dibuka, kasus 44). Native membaca `null` sebagai kosong (`desain::ang`, uji `isian_null_dari_project_html_dibaca_kosong`) dan tidak menulis kunci kosong. Kunci paritas lama (sebelum 0.1.53) direkam dari project yang dibuka ulang, jadi `umum::null_seperti_html` menulis 0 pada masukan uji agar kedua mesin dibandingkan pada masukan yang sama |
 
 ### 12a-1 Sayatan (a30: sayGeo / sayX / sayProfiles / sayCsv) — `ps-core/src/sayatan.rs`
 - Paritas `tests/sayatan_paritas.rs` (kunci `data/sayatan/sayatan_k.json.gz`, perekam `ekspor_sayatan.js`): demo K tanpa/dengan jalan,
@@ -473,6 +473,17 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
   `pso-rs/pso-core/src/lisensi.rs` + `pso-rs/pso-app/src/gerbang.rs`). Wajib dibuat sebelum native menggantikan installer.
 - **HTML 0.1.47 diperiksa (27 Des 2026):** `app-ps/index.html` hanya berubah cap versinya; isinya token backend Python di `electron/`.
   Aplikasi native tidak memakai backend itu, jadi tidak ada yang perlu diport.
+
+### 0.9.9 (30 Des 2026) — lereng menurut azimut + transisi antarzona
+- **Mesin** (`desain/azimut.rs` = a115, HTML 0.1.53): kunci project `saz` (`nm, az0, az1, A, B, z0, z1`) dan `sazl` (transisi, m). `off_s` memanggil `off_var` hanya bila
+  `az_aktif()`; tanpa sektor dan tanpa transisi, jalur lama dipakai dan hasilnya identik.
+- **Arah dinding** diukur terhadap acuan tetap (`az_acu`: bentuk awal; Edit pit: `az_pasang` string / lantai yang dibentuk ulang), bukan bench sebelumnya.
+- **Transisi** (`haluskan`): maksimum dalam ± L/2 lalu rata-rata dalam ± L/2 sepanjang cincin, sehingga seluruhnya di sisi yang lebih curam.
+- **Pemakai lain**: `down_ramp` (jarak muka di titik jalan), `free_road` (dinding kiri dan kanan koridor), `make_proj` Batas topo (`az_batas`, `off_batu`), lebar lantai Perdalam (`az_maks`).
+- **Tabel** `azimut::tabel` / `teks_csv` = `azTabel` / `azCSV`; titik ukur dari `PitFinal::lereng_titik` (`slopePts` a5).
+- Uji: `azimut` (sudut muka dan berm tiap arah di 3 bentuk awal, dengan / tanpa jalan dan transisi, Perdalam; 7 skenario paritas `data/azimut/azimut_k.json.gz`, perekam
+  `ekspor_azimut.js`) dan `perdalam_paritas` (`edit/perdalam_azimut.json.gz`). Regresi HTML kasus 43.
+- **Belum**: sudut optimasi pit shell dan front bulanan (`kotak`) tidak memakai sektor azimut.
 
 ### 0.9.8 (29 Des 2026) — jalan menyambung saat Perdalam
 - **Penyebab**: `run_deepen` membuat jalan atas (di luar garis lantai) dan jalan bawah (di dalam garis itu) terpisah; ujungnya bergeser satu lebar jalan, ditambah berm bila

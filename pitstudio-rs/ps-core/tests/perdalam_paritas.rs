@@ -35,16 +35,29 @@ fn perdalam_sambungan_jalan() {
     banding("edit/perdalam_sambung.json", false);
 }
 
-fn banding(kunci: &str, h2: bool) {
-    let k = umum::json(kunci);
+/// 0.9.9: Perdalam dengan sektor azimut dan transisi 20 m. Rekaman: `ekspor_perdalam.js … azimut` dengan project k + `saz` / `sazl` di bawah.
+#[test]
+fn perdalam_dengan_azimut() {
+    umum::kunci_baru();
     let mut pj = umum::json("proyek/k.pit.json");
+    pj["saz"] = serde_json::json!([{"nm": "Utara", "az0": 135, "az1": 225, "A": 50, "B": 6}, {"nm": "Timur", "az0": 225, "az1": 315, "A": 70, "B": 5}, {"nm": "Barat", "az0": 45, "az1": 135, "A": 55}]);
+    pj["sazl"] = serde_json::json!(20);
+    banding_pj("edit/perdalam_azimut.json", false, pj);
+}
+
+fn banding(kunci: &str, h2: bool) {
+    banding_pj(kunci, h2, umum::json("proyek/k.pit.json"));
+}
+
+fn banding_pj(kunci: &str, h2: bool, mut pj: Value) {
+    let k = umum::json(kunci);
     let mut beda: Vec<String> = Vec::new();
     for sk in k.as_array().unwrap() {
         let nm = sk["nm"].as_str().unwrap();
         pj["rOn"] = sk["ron"].clone();
         let l: Vec<Vec<[f64; 3]>> = sk["L"].as_array().unwrap().iter().map(pts3).collect();
         // 1. oldS + estOld
-        let (s, e) = edit::uji_old(&l);
+        let (s, e) = edit::uji_old(&pj, &l).unwrap();
         let ks = sk["S"].as_array().unwrap();
         let mut n_s = 0;
         for (a, b) in s.iter().zip(ks) {

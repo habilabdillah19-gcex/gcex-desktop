@@ -47,7 +47,7 @@ fn dasar(pj: &serde_json::Value) -> serde_json::Value {
             x.remove("noRamp");
         }
     }
-    serde_json::json!([b, pj["prm"], pj["rOn"], pj["psb"], pj["pss"], pj["ovr"], pj["sect"]])
+    serde_json::json!([b, pj["prm"], pj["rOn"], pj["psb"], pj["pss"], pj["ovr"], pj["sect"], pj["saz"], pj["sazl"]])
 }
 
 /// `tidyNm`

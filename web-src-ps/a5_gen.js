@@ -107,9 +107,11 @@ function volOf(R0){const out={tot:0,area:0,rows:[],cell:1};if(!R0||!R0.tin)retur
   let k=Math.floor((zp-zb)/H);for(;;k++){const lo=zb+k*H,hi=lo+H;if(lo>=zt)break;const ov=Math.min(hi,zt)-Math.max(lo,zp);if(ov>0)bins.set(k,(bins.get(k)||0)+ov*cell*cell);}}
  out.rows=[...bins.entries()].sort((a,b)=>a[0]-b[0]).map(([k,v])=>({lo:zb+k*H,hi:zb+(k+1)*H,v}));return out;}
 /* overall slope: dari tiap titik crest yang masih di dalam tanah (crest tertinggi per lokasi) ke lantai terdekat */
-function slopeStat(R0){const cr=R0.S.filter(s=>s.t==='crest'||s.t==='old');if(!cr.length||!R0.floorS||!R0.floorS.length)return null;const fl=R0.floorS.map(s=>{const r=s.pts.map(p=>[p[0],p[1]]);return {r,c:ringCum(r),z:s.z};});
+/* titik crest teratas per petak 10 m: [E, N, RL, sudut ke lantai terdekat] */
+function slopePts(R0){const cr=R0.S.filter(s=>s.t==='crest'||s.t==='old');if(!cr.length||!R0.floorS||!R0.floorS.length)return [];const fl=R0.floorS.map(s=>{const r=s.pts.map(p=>[p[0],p[1]]);return {r,c:ringCum(r),z:s.z};});
  const best=new Map();for(const s of cr){const st=Math.max(1,Math.floor(s.pts.length/80));for(let i=0;i<s.pts.length;i+=st){const q=s.pts[i],tq=topoZ(q[0],q[1]);if(isFinite(tq)&&tq<s.z-0.5)continue;const k=Math.round(q[0]/10)+'_'+Math.round(q[1]/10);const o=best.get(k);if(!o||s.z>o[2])best.set(k,[q[0],q[1],s.z]);}}
- const ang=[];for(const q of best.values()){let bd=1e18,bz=0;for(const f of fl){if(f.z>q[2]-1)continue;const n=ringNear(f.r,f.c,q);if(n.d<bd){bd=n.d;bz=f.z;}}if(bd<1e17&&bd>0.5&&q[2]-bz>=10)ang.push(Math.atan2(q[2]-bz,bd)*180/Math.PI);}
+ const ang=[];for(const q of best.values()){let bd=1e18,bz=0;for(const f of fl){if(f.z>q[2]-1)continue;const n=ringNear(f.r,f.c,q);if(n.d<bd){bd=n.d;bz=f.z;}}if(bd<1e17&&bd>0.5&&q[2]-bz>=10)ang.push([q[0],q[1],q[2],Math.atan2(q[2]-bz,bd)*180/Math.PI]);}return ang;}
+function slopeStat(R0){const ang=slopePts(R0).map(p=>p[3]);
  if(!ang.length)return null;ang.sort((a,b)=>a-b);const p95=ang[Math.floor(ang.length*0.95)];return {mean:ang.reduce((a,b)=>a+b,0)/ang.length,max:p95,min:ang[0]};}
 /* ---------- tombol Buat pit ---------- */
 $('go').onclick=()=>{if(!BASE){alert('Langkah 1 · Bentuk awal pit: gambar dulu garis urat atau poligon dasar pit.');openStep('s2');return;}if(gmode()==='bench'){try{ibStart();}catch(err){alert(err.message);}return;}const t0=performance.now();$('res').innerHTML='Menghitung…';

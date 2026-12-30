@@ -14,8 +14,8 @@ $('chT').onclick=()=>winShow($('iw'),true);$('chF').onclick=()=>winShow($('fbw')
 const GPK=['pH','pA','pB','pN','pF','pO','psm','psb','ptf'];
 function gpAll(){try{return JSON.parse(localStorage.getItem('pitGeo')||'{}');}catch(_){return {};}}
 function gpSave(o){try{localStorage.setItem('pitGeo',JSON.stringify(o));}catch(_){alert('Browser tidak mengizinkan penyimpanan lokal; simpan lewat File → Simpan project.');}}
-function gpCur(){return {p:Object.fromEntries(GPK.map(k=>[k,$(k).value])),ovr:OVR,sec:window.SECT?SECT.map(s=>({nm:s.nm,ring:s.ring,A:s.A,B:s.B,N:s.N,z0:s.z0,z1:s.z1})):[],cor:CORNER};}
-function gpApply(g,nm){for(const k of GPK)if(g.p[k]!=null)$(k).value=g.p[k];OVR=(g.ovr||[]).map(o=>Object.assign({},o));ovrDraw();if(window.SECT&&g.sec){SECT.length=0;g.sec.forEach(s=>SECT.push(Object.assign({},s)));secRender();}
+function gpCur(){return {p:Object.fromEntries(GPK.map(k=>[k,$(k).value])),ovr:OVR,sec:window.SECT?SECT.map(s=>({nm:s.nm,ring:s.ring,A:s.A,B:s.B,N:s.N,z0:s.z0,z1:s.z1})):[],saz:SAZ.map(s=>Object.assign({},s)),sazl:AZL,cor:CORNER};}
+function gpApply(g,nm){for(const k of GPK)if(g.p[k]!=null)$(k).value=g.p[k];OVR=(g.ovr||[]).map(azIsi);ovrDraw();if(window.SECT&&g.sec){SECT.length=0;g.sec.forEach(s=>SECT.push(azIsi(s)));}SAZ=(g.saz||[]).map(azIsi);AZL=Math.max(0,+g.sazl||0);secRender();
  if(g.cor)$('pcor').querySelector('[data-v='+g.cor+']').click();prmUpd();GPN=nm;chipUpd();}
 function gpRender(){const o=gpAll(),el=$('gpl');const ks=Object.keys(o);el.innerHTML=ks.length?ks.map(k=>'<div class="lrow"><span class="t"><b>'+esc(k)+'</b><br><span class="hint">'+esc(o[k].p.pH+' m · '+o[k].p.pA+'° · berm '+o[k].p.pB+'/'+o[k].p.pN+((o[k].ovr||[]).length?' · +'+o[k].ovr.length+' RL':'')+((o[k].sec||[]).length?' · '+o[k].sec.length+' zona':''))+'</span></span><button data-ga="'+esc(k)+'">Pakai</button><button data-gd="'+esc(k)+'">&#10005;</button></div>').join(''):'<div class="hint">Belum ada profil tersimpan.</div>';
  el.querySelectorAll('[data-ga]').forEach(b=>b.onclick=()=>{gpApply(o[b.dataset.ga],b.dataset.ga);});el.querySelectorAll('[data-gd]').forEach(b=>b.onclick=()=>{delete o[b.dataset.gd];gpSave(o);gpRender();});}

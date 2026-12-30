@@ -183,6 +183,9 @@ impl Kl {
         }
         r
     }
+    pub(crate) fn cincin_luar(&self, p: &Paths) -> Vec<Vec<[f64; 2]>> {
+        p.iter().filter(|r| c_area(r) > 0.0).map(|r| self.ring_of(r)).collect()
+    }
     /// `cOff(P,d)`: offset poligon (jtMiter / jtRound menurut CORNER), CleanPolygons 2 cm, buang luas ≤ 1 m²
     pub fn c_off(&self, p: &Paths, d: f64) -> Paths {
         if p.is_empty() {

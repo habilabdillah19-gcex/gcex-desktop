@@ -38,7 +38,7 @@ $('pshbt').onclick=()=>pshBatal();
 /* ---------- 2. info sudut geoteknik ---------- */
 function pshAngInfo(){const geo=$('pshas').value==='geo',el=$('pshai');$('pshang').disabled=geo;if(!geo){el.innerHTML='';return;}
  const zf=ED?pshFloorZ():NaN,z0=isFinite(zf)?zf-(+$('pshd').value||0):NaN,a=isFinite(z0)?pshAngGeo(z0,z0+400):{min:pshSudutRL(-1e9),max:pshSudutRL(-1e9)},p=prmAt(isFinite(z0)?z0:-1e9),f=v=>v.toLocaleString('id-ID',{maximumFractionDigits:1});
- el.innerHTML='Sudut keseluruhan dari geoteknik: <b>'+f(a.min)+(a.max-a.min>0.05?'–'+f(a.max):'')+'°</b> (bench '+f(p.H)+' m · muka '+f(p.A)+'° · berm '+f(p.B)+' m tiap '+p.N+' bench'+(OVR.length?' · '+OVR.length+' aturan per RL':'')+'). Jalan tidak dihitung'+(window.SECT&&SECT.length?'; zona sektor belum dipakai':'')+'.';}
+ el.innerHTML='Sudut keseluruhan dari geoteknik: <b>'+f(a.min)+(a.max-a.min>0.05?'–'+f(a.max):'')+'°</b> (bench '+f(p.H)+' m · muka '+f(p.A)+'° · berm '+f(p.B)+' m tiap '+p.N+' bench'+(OVR.length?' · '+OVR.length+' aturan per RL':'')+'). Jalan tidak dihitung'+(SAZ.length||(window.SECT&&SECT.length)?'; sektor azimut dan zona belum dipakai':'')+'.';}
 $('pshas').onchange=pshAngInfo;
 
 /* ---------- 1. grafik & tabel shell bersarang ---------- */

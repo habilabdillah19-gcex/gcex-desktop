@@ -452,7 +452,11 @@ impl<'a> Mesin<'a> {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn down_ramp(&self, p_st: &Paths, rm0: &Ramp, p: &Prm, zig0: bool, z: f64, z0: f64, up: bool, oo: Option<(f64, bool)>) -> Result<HasilDr, String> {
         let mut out = HasilDr { add: Vec::new(), roads: Vec::new(), warn: Vec::new(), rm: rm0.clone() };
-        let (h, a) = (p.h, p.a);
+        let h = p.h;
+        // lereng menurut azimut / zona dengan transisi: jarak muka bench berbeda di sepanjang dinding (`a` = terbesar, `af(q)` = di titik cincin)
+        let az = self.az_aktif().then(|| self.az_profil(p_st, &self.az_acu(p_st), if up { z + 0.01 } else { z - 0.01 }, true, h, p.a));
+        let a = az.as_ref().map_or(p.a, |f| f.iter().flat_map(|q| &q.v).fold(0.0, |m: f64, v| m.max(*v)));
+        let af = |q: P2| az.as_ref().map_or(p.a, |f| super::azimut::nilai_di(f, q));
         let (w, g) = self.ramp_o();
         let sg = if up { 1.0 } else { -1.0 };
         let rm_in = rm0;
@@ -711,7 +715,7 @@ impl<'a> Mesin<'a> {
                         .iter()
                         .map(|q| {
                             let u = jmin(1.0, jmax(0.0, (lg.d0 + lg.len * q.t - l0) / lring));
-                            let m = dl + a * (1.0 - hs / h + (hs / h) * u) + k * w;
+                            let m = dl + af(q.p) * (1.0 - hs / h + (hs / h) * u) + k * w;
                             [q.p[0] + sg * q.n[0] * m, q.p[1] + sg * q.n[1] * m]
                         })
                         .collect();
@@ -722,7 +726,7 @@ impl<'a> Mesin<'a> {
                         let ext = 2.5 * w + a + 4.0;
                         let post: Vec<ArcP> = if !zig { ring_arc(&rr.r, &rr.c, lg.s0 + lg.dir * lg.len, ext, lg.dir, 1.5).into_iter().skip(1).collect() } else { Vec::new() };
                         let ue = jmin(1.0, jmax(0.0, (lg.d0 + lg.len - l0) / lring));
-                        let me = dl + a * (1.0 - hs / h + (hs / h) * ue) + k * w;
+                        let me = dl + af(arc[arc.len() - 1].p) * (1.0 - hs / h + (hs / h) * ue) + k * w;
                         let mut f1: Vec<P2> = e1.clone();
                         f1.extend(post.iter().map(|q| [q.p[0] + sg * q.n[0] * me, q.p[1] + sg * q.n[1] * me]));
                         let mut f2: Vec<P2> = e2.clone();
@@ -1137,15 +1141,19 @@ impl<'a> Mesin<'a> {
             let e2: Vec<P3> = o.e2.iter().enumerate().map(|(i2, e)| [e[0], e[1], zz(i2)]).collect();
             if bku > 0.0 {
                 let (q, e) = (o.arc[0], o.e2[0]);
-                o.s0x = (e[0] - q.p[0]) * sg * q.n[0] + (e[1] - q.p[1]) * sg * q.n[1] + bku + a + 0.3;
+                o.s0x = (e[0] - q.p[0]) * sg * q.n[0] + (e[1] - q.p[1]) * sg * q.n[1] + bku + af(q.p) + 0.3;
             }
             let arc = &o.arc;
-            let inn: Vec<P2> = o.e1.iter().enumerate().map(|(i2, e)| [e[0] - sg * arc[i2].n[0] * a * 0.6, e[1] - sg * arc[i2].n[1] * a * 0.6]).collect();
+            let inn: Vec<P2> = o.e1.iter().enumerate().map(|(i2, e)| {
+                let a = af(arc[i2].p);
+                [e[0] - sg * arc[i2].n[0] * a * 0.6, e[1] - sg * arc[i2].n[1] * a * 0.6]
+            }).collect();
             let mut outr: Vec<P2> = e2
                 .iter()
                 .enumerate()
                 .map(|(i2, e)| {
                     let u = (z - zz(i2)).abs() / h;
+                    let a = af(arc[i2].p);
                     let d = a * (1.0 - u) + 0.3;
                     if bku > 0.0 && o.s0x.is_finite() {
                         let q = arc[i2];
@@ -1169,7 +1177,7 @@ impl<'a> Mesin<'a> {
                 let j = (e1.len() - 1).min(4);
                 let (mut tx, mut ty) = (e1[j][0] - e1[0][0], e1[j][1] - e1[0][1]);
                 let l = or(hypot(tx, ty), 1.0);
-                let bk = a + 0.3;
+                let bk = af(o.arc[0].p) + 0.3;
                 tx *= bk / l;
                 ty *= bk / l;
                 let (f, gq) = (bq[0], bq[bq.len() - 1]);
@@ -1704,9 +1712,11 @@ impl<'a> Mesin<'a> {
     fn free_road(&self, rm: &Ramp, up: bool, z0: f64, z1: f64, h: f64, add: &mut Paths, roads: &mut Vec<Road>, nr: &mut Vec<Ramp>, warn: &mut Vec<String>) {
         let (w, g) = self.ramp_o();
         let p = self.prm_at(if up { z0 + 0.01 } else { z1 - 0.01 });
-        let ta = crate::jsmath::tan(jmin(p.aa, 88.9) * std::f64::consts::PI / 180.0);
         let v = rm.v.unwrap_or([1.0, 0.0]);
         let nv = [v[1], -v[0]];
+        // dinding di sisi +nv menghadap −nv dan sebaliknya
+        let zz = if up { z0 + 0.01 } else { z1 - 0.01 };
+        let ta = [-1.0, 1.0].map(|s| crate::jsmath::tan(jmin(self.az_sudut(super::azimut::azimut([s * nv[0], s * nv[1]]), zz, p.aa), 88.9) * std::f64::consts::PI / 180.0));
         let p0 = rm.p0.unwrap_or([0.0, 0.0]);
         let lf = if rm.first == Some(false) { 0.0 } else { jmax(0.0, or(self.k.num("rL"), 0.0)) };
         let zs = rm.zs;
@@ -1738,9 +1748,9 @@ impl<'a> Mesin<'a> {
             for k in 0..=n {
                 let s = sa + ((s1 - sa) * k as f64) / n as f64;
                 let c = at(s);
-                let ww = w / 2.0 + jmax(0.0, if up { z1 - zr(s) } else { zr(s) - z0 }) / ta;
-                l.push([c[0] + nv[0] * ww, c[1] + nv[1] * ww]);
-                rr.push([c[0] - nv[0] * ww, c[1] - nv[1] * ww]);
+                let ww = ta.map(|t| w / 2.0 + jmax(0.0, if up { z1 - zr(s) } else { zr(s) - z0 }) / t);
+                l.push([c[0] + nv[0] * ww[0], c[1] + nv[1] * ww[0]]);
+                rr.push([c[0] - nv[0] * ww[1], c[1] - nv[1] * ww[1]]);
             }
             rr.reverse();
             l.extend(rr);
@@ -1851,7 +1861,7 @@ impl<'a> Mesin<'a> {
         let kl = &self.kl;
         let (up, z) = (st.up, st.z);
         let p = self.prm_at(if up { z + 0.01 } else { z - 0.01 });
-        let (a, h) = (p.a, p.h);
+        let (a, h) = (self.az_maks(if up { z + 0.01 } else { z - 0.01 }, &p).0, p.h);
         let (w, _) = self.ramp_o();
         let zig = self.mode_o.borrow().as_deref().unwrap_or(self.k.rpat.as_str()) == "zig"; // rpat: lurus + switchback (bawaan) / spiral
         let mut warn: Vec<String> = Vec::new();
@@ -2085,7 +2095,7 @@ impl<'a> Mesin<'a> {
             if !add.is_empty() {
                 kn = if !kn.is_empty() { kl.c_union(&kn, &orient_all(&add)) } else { kl.c_bool(&orient_all(&add), &Vec::new(), ClipType::Union) };
             }
-            let rd = self.clip_roads(&roads, &kl.c_off(&st.p, or(self.p_b(&p, z1 + 0.01).b, 0.0) + p.a + 3.0));
+            let rd = self.clip_roads(&roads, &kl.c_off(&st.p, or(self.p_b(&p, z1 + 0.01).b, 0.0) + a + 3.0));
             let mut nc: Poli = if berm { self.off_s(&toe, -1.0, z0, false, &p) } else { toe.clone() };
             if let Some(cl) = o.clamp
                 && berm

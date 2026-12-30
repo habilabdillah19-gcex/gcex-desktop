@@ -30,7 +30,7 @@ pub struct RcUi {
 }
 
 fn dasar(pj: &serde_json::Value) -> serde_json::Value {
-    serde_json::json!([pj["base"], pj["prm"], pj["dir"], pj["psm"], pj["cor"], pj["psb"], pj["rL"], pj["rR"], pj["ovr"], pj["sect"], pj["rFold"]])
+    serde_json::json!([pj["base"], pj["prm"], pj["dir"], pj["psm"], pj["cor"], pj["psb"], pj["rL"], pj["rR"], pj["ovr"], pj["sect"], pj["saz"], pj["sazl"], pj["rFold"]])
 }
 
 /// nama kandidat diterjemahkan per bagian

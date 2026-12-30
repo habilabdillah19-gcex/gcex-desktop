@@ -1,3 +1,4 @@
+let SAZ=[],AZL=0,AZPIN=null;/* lereng menurut azimut + transisi antarzona: a115_azimut.js */
 /* ================= Langkah 3: parameter geoteknik ================= */
 const PN=()=>({H:+$('pH').value||5,A:+$('pA').value||68,B:Math.max(0,+$('pB').value||0),N:Math.max(1,Math.round(+$('pN').value||1)),F:+$('pF').value||0,O:+$('pO').value||90});
 let OVR=[];/* {z0,z1,A,B,N} */
@@ -19,7 +20,7 @@ function sketch(){const p=prmAt(-1e9),a=p.a,sv=$('sk'),nb=Math.max(4,p.N+2),Wt=n
 function prmUpd(){const p=prmAt(-1e9),ov=sketch(),rw=+$('rW').value||0,nb=p.N,ir=Math.atan2(nb*p.H,nb*p.a+p.B+rw)*180/Math.PI;
  let h='Overall slope (tanpa jalan): <b>'+ov.toFixed(1)+'°</b>'+(ov>p.O+0.05?' <span class="bad">&gt; batas '+p.O+'°</span>':' <span class="ok">≤ '+p.O+'°</span>')+'<br>Bila jalan memotong '+nb+' bench: '+ir.toFixed(1)+'° · offset horizontal per bench '+f1(p.a)+' m';
  if(p.A>80)h+='<br><span class="warn">Muka bench &gt; 80° jarang aman di batuan teralterasi.</span>';if(p.B>0&&p.B<3)h+='<br><span class="warn">Berm &lt; 3 m kurang efektif menahan runtuhan.</span>';
- $('slopeinfo').innerHTML=h;stepSt('s3',p.H+' m · '+p.A+'° · berm '+p.B+'/'+p.N+(OVR.length?' · +'+OVR.length+' RL':'')+(window.SECT&&SECT.length?' · '+SECT.length+' zona':''),true);if(RES)RES.stale=true;if(BASE&&BASE.kind==='line')baseApply();}
+ $('slopeinfo').innerHTML=h;stepSt('s3',p.H+' m · '+p.A+'° · berm '+p.B+'/'+p.N+(OVR.length?' · +'+OVR.length+' RL':'')+(SAZ.length?' · '+SAZ.length+' azimut':'')+(window.SECT&&SECT.length?' · '+SECT.length+' zona':''),true);if(RES)RES.stale=true;if(BASE&&BASE.kind==='line')baseApply();}
 ['pH','pA','pB','pN','pF','pO','rW'].forEach(id=>$(id).addEventListener('input',prmUpd));
 ovrDraw();prmUpd();stepSt('s4',$('rW').value+' m · '+$('rG').value+'%',true);
 /* berm: bench yang crest-nya pada level ini diberi berm */

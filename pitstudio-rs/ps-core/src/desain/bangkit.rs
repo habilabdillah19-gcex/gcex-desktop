@@ -113,6 +113,8 @@ pub(crate) struct Mesin<'a> {
     pub cek_j: RefCell<(Option<[f64; 3]>, Option<[f64; 4]>)>,
     /// `o.rp` / `o.mode` benchStep · downRamp (Edit pit meniru jalan lama: rampMeasure); None = `RAMP()` / `rpat()`
     pub rp_o: std::cell::Cell<Option<(f64, f64)>>,
+    /// acuan arah dinding untuk lereng menurut azimut (`azimut.rs`)
+    pub(crate) az_acuan: RefCell<Option<Rc<Vec<Vec<[f64; 2]>>>>>,
     /// a52: (RL lantai lama, tinggi bench di bawahnya) saat Perdalam bukan kelipatan tinggi bench
     pub(crate) h_bawah: std::cell::Cell<Option<(f64, f64)>>,
     /// RL acuan bench sendiri ber-berm: Edit pit (acuan = berm terbawah pit lama). Desain baru: acuan = lantai / bibir, tanpa berm.
@@ -163,6 +165,7 @@ impl<'a> Mesin<'a> {
             cek_putus: std::cell::Cell::new(0),
             cek_j: RefCell::new((None, None)),
             rp_o: std::cell::Cell::new(None),
+            az_acuan: RefCell::new(None),
             h_bawah: std::cell::Cell::new(None),
             berm0: std::cell::Cell::new(false),
             mode_o: RefCell::new(None),
@@ -279,7 +282,7 @@ impl<'a> Mesin<'a> {
         let v = self.k.num("pF");
         if v.is_nan() { 0.0 } else { v }
     }
-    fn proj(h: f64, aa: f64) -> f64 {
+    pub(crate) fn proj(h: f64, aa: f64) -> f64 {
         h / crate::jsmath::tan(jmin(aa, 88.9) * PI / 180.0)
     }
     fn sect_nm(&self, nm: &str) -> Option<&Sektor> {
@@ -367,10 +370,10 @@ impl<'a> Mesin<'a> {
         let h2 = d / (d / h - 1e-6).ceil().max(1.0);
         (h2.is_finite() && (h2 - h).abs() >= 0.01).then_some(h2)
     }
-    fn gb_row_at(&self, z: f64) -> Option<&Ovr> {
+    pub(crate) fn gb_row_at(&self, z: f64) -> Option<&Ovr> {
         self.k.ovr.iter().find(|o| o.bench && z >= o.z0 - 1e-6 && z < o.z1 - 1e-6)
     }
-    fn gb_row_a(&self, o: Option<&Ovr>) -> f64 {
+    pub(crate) fn gb_row_a(&self, o: Option<&Ovr>) -> f64 {
         let Some(o) = o else { return f64::NAN };
         if o.a.is_finite() && o.a > 0.0 {
             return o.a;
@@ -384,7 +387,7 @@ impl<'a> Mesin<'a> {
         }
         f64::NAN
     }
-    fn gb_row_b(&self, o: Option<&Ovr>) -> f64 {
+    pub(crate) fn gb_row_b(&self, o: Option<&Ovr>) -> f64 {
         let Some(o) = o else { return f64::NAN };
         if !o.bt.is_empty() {
             return if o.bt == "none" {
@@ -405,7 +408,7 @@ impl<'a> Mesin<'a> {
         f64::NAN
     }
     /// `secAt(z)`
-    fn sec_at(&self, z: f64) -> Vec<&Sektor> {
+    pub(crate) fn sec_at(&self, z: f64) -> Vec<&Sektor> {
         self.k.sect.iter().filter(|s| !(s.z0.is_finite() && z < s.z0 - 1e-6) && !(s.z1.is_finite() && z >= s.z1 - 1e-6)).collect()
     }
     /// `pB(p,z)` = a9 pB dibungkus a62
@@ -434,6 +437,9 @@ impl<'a> Mesin<'a> {
         let s = self.sec_at(z);
         let mut m = p.b;
         for x in &s {
+            m = jmax(m, if x.b.is_finite() { x.b } else { 0.0 });
+        }
+        for x in self.k.saz.iter().filter(|x| x.di_rl(z - 0.01)) {
             m = jmax(m, if x.b.is_finite() { x.b } else { 0.0 });
         }
         let n: Vec<f64> = s.iter().map(|x| x.n).filter(|v| v.is_finite() && *v >= 1.0).collect();
@@ -487,6 +493,10 @@ impl<'a> Mesin<'a> {
                 let x = if a > 0.0 { Rc::new(kl.c_off(p, sg * a)) } else { Rc::new((**p).clone()) };
                 return self.tidy(&x);
             }
+        }
+        if self.az_aktif() {
+            let zz = if which_a && sg > 0.0 { z + 0.01 } else { z - 0.01 };
+            return self.off_var(p, sg, zz, which_a, pr.h, if which_a { pr.a } else { pr.b });
         }
         // a9 offS
         let dflt = if which_a { pr.a } else { pr.b };

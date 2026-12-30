@@ -583,14 +583,16 @@ impl<'a> Mesin<'a> {
                 return Err(format!("Poligon sump tidak memotong lantai RL {}.", klip::f1(z)));
             }
         }
+        self.az_pasang(&c);
         let p0 = self.prm_at(z - 0.01);
+        let (a0, bm0) = self.az_maks(z - 0.01, &p0);
         let n = ((z - zt) / p0.h - 1e-6).ceil();
         let f = self.pn_f();
         let rpw = self.ramp_wg().0;
         let want_r = sz.is_none() || edzr;
         // lantai lama tepat di RL berm (irama berm pit lama): sisakan berm di sana, dinding baru tidak menyambung ke dinding lama
         let b0 = sz.is_none() && self.is_berm(z, zref, &self.p_b(&p0, z));
-        let need = f + 2.0 * n * p0.a + if want_r { rpw } else { 0.0 } + (n / 1f64.max(p0.n)).floor() * 2.0 * p0.b + if b0 { 2.0 * p0.b } else { 0.0 };
+        let need = f + 2.0 * n * a0 + if want_r { rpw } else { 0.0 } + (n / 1f64.max(p0.n)).floor() * 2.0 * bm0 + if b0 { 2.0 * bm0 } else { 0.0 };
         let wd = kl.c_width(&c);
         let delta = if sz.is_some() { 0.0 } else { 0f64.max((need - wd) / 2.0) };
         let cn: Paths = if delta > 0.05 { kl.c_off(&c, delta) } else { c.clone() };
@@ -905,10 +907,12 @@ pub fn perdalam_sump(pj: &serde_json::Value, l: &[Vec<P3>], zt: f64, zona: &[Vec
 }
 
 /// Uji paritas: S (oldS) dan estOld dari L.
-pub fn uji_old(l: &[Vec<P3>]) -> (Vec<(f64, bool, bool, bool, f64, Vec<P3>)>, Est) {
-    let s = old_s(l);
+pub fn uji_old(pj: &serde_json::Value, l: &[Vec<P3>]) -> Result<(Vec<(f64, bool, bool, bool, f64, Vec<P3>)>, Est), String> {
+    let k = Konteks::dari_pit(pj)?;
+    let op = Opsi::default();
+    let s = Mesin::new(&k, &op).old_s(l);
     let e = est_old(&s);
-    (s.into_iter().map(|q| (q.z, q.flat, q.pure, q.closed, q.area, q.pts)).collect(), e)
+    Ok((s.into_iter().map(|q| (q.z, q.flat, q.pure, q.closed, q.area, q.pts)).collect(), e))
 }
 
 /// Uji paritas: `ktFootRings(oldS(l))`.
@@ -1130,6 +1134,7 @@ impl<'a> Mesin<'a> {
         let u = &pts[..pts.len() - 1];
         let c0 = || c_clean(&kl.simplify(&vec![kl.to_c(u)]), 0.0);
         let mut c = c0();
+        self.az_pasang(&c);
         if toe {
             c = kl.c_off(&c, -p.b);
         }
