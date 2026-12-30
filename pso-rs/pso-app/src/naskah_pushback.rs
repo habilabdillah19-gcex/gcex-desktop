@@ -1,5 +1,6 @@
-//! Naskah demo langsung & video **Pushback pit**: topografi + pit eksisting + bor + vein → parameter → wilayah pushback didigitasi tangan
-//! satu per satu dengan aturan yang sama → peringkat → penampang → kepekaan → ekspor Surpac. Setiap angka di kartu dibaca dari hasil
+//! Naskah demo langsung & video **Pushback pit**, menekankan UI/UX langkah demi langkah: nama proyek → grid → impor permukaan, bor dan
+//! wireframe lewat menu + popup pilih berkas (`dialog_demo.rs`) → estimasi, ekonomi, lereng, jadwal → shell bersarang seluruh area →
+//! wilayah pushback didigitasi tangan → peringkat → lapisan 3D → penampang → kepekaan → popup ekspor Surpac → simpan proyek. Setiap angka di kartu dibaca dari hasil
 //! hitungan saat itu. Isinya digerakkan **skenario** (JSON): yang tertanam FIKTIF (`tools/buat_data_demo.py`); saat merekam, skenario lain
 //! dapat dipakai dari luar repo lewat `PSO_SKENARIO=<folder berisi skenario.json + berkasnya>` (data perusahaan tidak pernah di-commit).
 use crate::naskah::{teks, Naskah, Op, Sasaran};
@@ -25,17 +26,21 @@ pub struct Skenario {
     pub judul: Dwi2, pub sub: Dwi2,
     /// kalimat kartu pertama tentang asal data, dan penutup
     pub asal: Dwi2, pub tutup: Dwi2,
+    /// nama proyek yang diketik, dan nama folder proyek di popup pilih berkas
+    pub nama_proyek: Dwi2, pub folder: String,
     /// "GC" / "EXP": menu bor & wireframe yang dipakai
     pub set: String,
     pub topo: Vec<String>, pub pit: Vec<String>, pub collar: String, pub survey: String, pub assay: String, pub wf: Vec<String>,
     #[serde(default)] pub koridor: Vec<String>,
     /// set bor kedua (mis. eksplorasi di samping GC)
     #[serde(default)] pub bor2: Option<Bor2>,
+    /// wireframe set kedua
+    #[serde(default)] pub wf2: Vec<String>,
     /// lubang bor ditampilkan (false: dipakai estimasi saja)
     pub bor_tampil: bool,
     /// langkah pengisian per bab: ["grup", nama] · ["isi" | "teks" | "pilih", label, nilai]
-    pub bor: Vec<Vec<String>>, pub grid: Vec<Vec<String>>, pub ekonomi: Vec<Vec<String>>, pub aturan: Vec<Vec<String>>,
-    pub kalimat_grid: Dwi2, pub kalimat_ekonomi: Dwi2, pub kalimat_bor: Dwi2, pub kalimat_vein: Dwi2,
+    pub bor: Vec<Vec<String>>, pub grid: Vec<Vec<String>>, pub estimasi: Vec<Vec<String>>, pub ekonomi: Vec<Vec<String>>, pub lereng: Vec<Vec<String>>, pub penuh: Vec<Vec<String>>, pub aturan: Vec<Vec<String>>,
+    pub kalimat_estimasi: Dwi2, #[serde(default)] pub kalimat_bor2: Dwi2, #[serde(default)] pub kalimat_vein2: Dwi2, pub kalimat_grid: Dwi2, pub kalimat_ekonomi: Dwi2, pub kalimat_bor: Dwi2, pub kalimat_vein: Dwi2,
     /// pusat pandangan seluruh pit dan jarak kamera
     pub pusat: [f64; 3], pub jarak: f64,
     /// diurutkan dari yang ditampilkan pertama; yang terakhir dipakai untuk penampang & ekspor
@@ -75,7 +80,10 @@ fn klik_di(s: &str, a: f32, b: f32) -> Op { Op::Klik(Sasaran::Di(s.into(), a, b)
 fn bawah(s: &str) -> Op { Op::Klik(Sasaran::Bawah(s.into())) }
 fn menu(m: &str, l: &[&str]) -> Vec<Op> {
     let mut v = vec![klik_di(m, 0.0, 0.45), Op::Diam(160.0)];
-    for s in l { v.push(klik(s)); v.push(Op::Diam(120.0)); }
+    for (i, s) in l.iter().enumerate() {
+        v.push(Op::Ke(if i > 0 { Sasaran::Sebaris((*s).into()) } else { Sasaran::Setinggi((*s).into()) }));
+        v.extend([klik(s), Op::Diam(120.0)]);
+    }
     v
 }
 /// isian angka di bawah label panel properti: klik, ketik, Enter
@@ -150,73 +158,136 @@ impl App {
         ctx.memory_mut(|m| m.reset_areas());
         ctx.set_cursor_icon(egui::CursorIcon::Default);
     }
-    /// Berkas skenario yang "dipilih" setiap kali tombol impor diklik, berurutan.
-    fn antre_berkas(&mut self, sk: &Skenario, b: &BTreeMap<String, Vec<u8>>) {
-        let satu = |n: &String| vec![n.clone()];
-        let mut l = vec![sk.topo.clone(), sk.pit.clone(), satu(&sk.collar), satu(&sk.survey), satu(&sk.assay)];
-        if let Some(q) = &sk.bor2 { l.extend([&q.collar, &q.survey, &q.assay].map(satu)); }
-        l.push(sk.wf.clone());
-        if !sk.koridor.is_empty() { l.push(sk.koridor.clone()); }
-        self.berkas_demo = l.iter().map(|l| l.iter().map(|n| (n.clone(), b.get(n).unwrap_or_else(|| panic!("berkas skenario tidak ada: {n}")).clone())).collect()).collect();
+    /// Isi disk latihan untuk popup pilih berkas: folder\\berkas → byte.
+    pub fn isi_disk(&mut self, sk: &Skenario, b: &BTreeMap<String, Vec<u8>>) {
+        let set2 = sk.bor2.as_ref().map_or("", |q| q.set.as_str());
+        let mut l: Vec<(String, &String)> = vec![];
+        for (id, v) in [("dtmTopo".to_string(), &sk.topo), ("dtmPit".into(), &sk.pit), ("strKoridor".into(), &sk.koridor), (format!("wf{}", sk.set), &sk.wf), (format!("wf{set2}"), &sk.wf2)] { l.extend(v.iter().map(|n| (id.clone(), n))); }
+        for n in [&sk.collar, &sk.survey, &sk.assay].into_iter().chain(sk.bor2.iter().flat_map(|q| [&q.collar, &q.survey, &q.assay])) { l.push(("bor".into(), n)); }
+        self.folder_demo = sk.folder.clone();
+        self.disk_demo = l.into_iter().map(|(id, n)| (format!("{}\\{n}", dialog_demo::folder_berkas(&id)), b.get(n).unwrap_or_else(|| panic!("berkas skenario tidak ada: {n}")).clone())).collect();
     }
 }
+
+/// Popup pilih berkas: klik berkas pertama (banyak berkas: lalu Ctrl+A), klik Buka, dan pastikan berkasnya benar termuat.
+fn popup(id: String, l: &[String]) -> Vec<Op> {
+    let n = l[0].clone();
+    let mut v = vec![Op::Periksa("popup pilih berkas terbuka", |a| a.dialog_demo.is_some()), Op::Diam(260.0), baris_popup(n)];
+    if l.len() > 1 { v.extend([Op::Ctrl(Key::A), Op::Diam(260.0)]); }
+    let k = l.len();
+    v.extend([oke_popup(), Op::Diam(260.0), Op::Rakit(Box::new(move |a| if a.dialog_demo.is_none() && a.s.berkas.get(&id).is_some_and(|b| b.files.len() == k) { vec![] } else { vec![Op::Periksa("berkas dari popup termuat", |_| false)] }))]);
+    v
+}
+fn baris_popup(n: String) -> Op {
+    Op::Klik(Sasaran::Hitung(Box::new(move |a| { let d = a.dialog_demo.as_ref()?; let r = d.baris.get(d.isi.iter().position(|q| q.0 == n)?)?; Some(Pos2::new(r.left() + 96.0, r.center().y)) })))
+}
+fn oke_popup() -> Op { Op::Klik(Sasaran::Hitung(Box::new(|a| a.dialog_demo.as_ref().map(|d| d.oke.center())))) }
+/// menu Data ▸ … lalu popup
+fn impor(m: &[&str], id: &str, l: &[String]) -> Vec<Op> { let mut v = menu("Data", m); v.extend(popup(id.into(), l)); v }
+/// tombol "Pilih berkas…" di panel properti lalu popup
+fn impor_panel(label: &str, id: &str, l: &[String]) -> Vec<Op> { let mut v = vec![bawah(label), Op::Diam(160.0)]; v.extend(popup(id.into(), l)); v }
 
 fn naskah(sk: &Skenario, b: BTreeMap<String, Vec<u8>>) -> Vec<Op> {
     let (s0, s1) = (sk.clone(), sk.clone());
     let set = sk.set.clone();
     let (pusat, jarak) = (sk.pusat, sk.jarak);
-    let id = |j: &str| format!("{j}{set}");
-    let (c, w) = (id("collar"), id("wf"));
+    let satu = |n: &String| vec![n.clone()];
     let mut v = vec![
         // pembuka: permukaan sungguhan dari berkas yang sama, sebelum data dimuat di depan penonton
         jalan(move |a| {
             for (k, v) in [("modeTopo", "dtm"), ("modePit", "dtm")] { a.s.nilai.insert(k.into(), v.into()); }
             for (id, l) in [("dtmTopo", &s0.topo), ("dtmPit", &s0.pit)] { let _ = a.s.set_berkas(id, l.iter().map(|n| (n.clone(), b[n].clone())).collect()); }
             (a.vp, a.presentasi, a.l3_sampel) = (Vp::D3, true, s0.bor_tampil);
-            a.antre_berkas(&s0, &b);
+            a.isi_disk(&s0, &b);
         }),
         Op::Diam(50.0),
         kam(pusat, -1.1, 0.5, jarak * 0.8, 50.0),
         Op::TungguKamera,
         kam(pusat, -0.45, 0.72, jarak * 0.66, 9_500.0),
         Op::Rakit(Box::new(move |a| vec![Op::Judul(dw(a, &s1.judul), dw(a, &s1.sub), 9_000.0)])),
-        jalan(|a| { a.presentasi = false; a.baru_proyek(); a.prat = (0, None); }),
+        jalan(|a| { a.presentasi = false; a.vp = Vp::Bagi; a.baru_proyek(); a.prat = (0, None); }),
     ];
-    let asal = sk.asal.clone();
-    // ------------------------------------------------------------ data
-    v.push(kh(("1 · DATA", "1 · DATA"), ("Start from the ground", "Mulai dari permukaan tanah"), move |a| dw(a, &asal)));
-    v.extend(menu("Data", &["Topografi (.str + .dtm)…"]));
-    v.extend([Op::Periksa("topografi tampil sebelum model dibangun", |a| a.prat.1.is_some()), kam(pusat, -0.45, 0.8, jarak * 0.95, 50.0), Op::TungguKamera, kam(pusat, -0.85, 0.6, jarak * 0.85, 9000.0), Op::Diam(700.0)]);
-    v.extend(menu("Data", &["Pit eksisting (.str + .dtm)…"]));
-    v.push(Op::TungguKamera);
-    let kb = sk.kalimat_bor.clone();
-    v.push(kh(("1 · DATA", "1 · DATA"), ("Then the drillholes", "Lalu data bor"), move |a| dw(a, &kb)));
-    v.extend(menu("Data", &[&format!("Bor {set}"), "Collar (CSV)…"]));
-    v.extend([klik("Ya"), Op::Diam(300.0), Op::Rakit(Box::new(move |a| if a.s.berkas.contains_key(&c) { vec![] } else { vec![Op::Periksa("collar termuat", |_| false)] }))]);
-    v.extend([bawah(&format!("Bor {set}: survey (CSV)")), Op::Diam(150.0), bawah(&format!("Bor {set}: assay (CSV)")), Op::Diam(150.0)]);
-    v.extend(langkah(&sk.bor));
-    v.push(Op::Periksa("sampel bor terbaca", |a| a.model_ada() && !a.s.sampel.is_empty()));
-    if let Some(b) = &sk.bor2 { for j in ["collar", "survey", "assay"] { v.extend([bawah(&format!("Bor {}: {j} (CSV)", b.set)), Op::Diam(250.0)]); } }
-    v.extend([kam(pusat, 0.15, 0.5, jarak * 0.8, 8000.0), Op::TungguKamera]);
-    let kv = sk.kalimat_vein.clone();
-    v.push(kh(("1 · DATA", "1 · DATA"), ("And the veins", "Dan vein-nya"), move |a| dw(a, &kv)));
-    v.extend([bawah(&format!("Wireframe {set} (pasangan .str + .dtm, boleh banyak)")), Op::Diam(500.0), kam(pusat, -0.35, 0.6, jarak * 0.8, 6000.0), Op::Diam(900.0)]);
-    if !sk.koridor.is_empty() { v.extend(menu("Data", &["Koridor vein (polyline STR)…"])); v.push(Op::Diam(300.0)); }
-    v.push(Op::Rakit(Box::new(move |a| if a.s.berkas.contains_key(&w) && a.berkas_demo.is_empty() { vec![] } else { vec![Op::Periksa("semua berkas termuat", |_| false)] })));
-    // ------------------------------------------------------------ parameter
+    // ------------------------------------------------------------ proyek
+    v.push(k(("1 · PROJECT", "1 · PROYEK"), ("Name the project", "Beri nama proyek"), ("The name becomes the window title, the top of the project tree and the .owproj file name.", "Nama ini menjadi judul jendela, puncak project tree, dan nama berkas .owproj.")));
+    v.extend(menu("Berkas", &["Properti proyek…"]));
+    let np = sk.nama_proyek.clone();
+    v.push(Op::Rakit(Box::new(move |a| { let n = dw(a, &np); vec![bawah("Nama proyek"), Op::Ctrl(Key::A), Op::Ketik(n), Op::Tombol(Key::Enter), Op::Diam(500.0)] })));
+    v.push(Op::Periksa("nama proyek terketik", |a| a.s.nama_proyek().contains('·')));
+    // ------------------------------------------------------------ grid
     let kg = sk.kalimat_grid.clone();
-    v.push(kh(("2 · BLOCK MODEL", "2 · BLOCK MODEL"), ("Blocks small enough for a vein", "Blok yang cukup kecil untuk vein"), move |a| dw(a, &kg)));
+    v.push(kh(("2 · BLOCK MODEL", "2 · BLOCK MODEL"), ("Set up the grid", "Atur grid"), move |a| dw(a, &kg)));
     v.extend(langkah(&sk.grid));
+    // ------------------------------------------------------------ permukaan
+    let asal = sk.asal.clone();
+    v.push(kh(("3 · SURFACES", "3 · PERMUKAAN"), ("Topography and pit", "Topografi dan pit"), move |a| dw(a, &asal)));
+    v.push(klik_di("3D", 0.2, 0.8));
+    v.extend(impor(&["Topografi (.str + .dtm)…"], "dtmTopo", &sk.topo));
+    v.extend([Op::Periksa("topografi tampil sebelum model dibangun", |a| a.prat.1.is_some()), kam(pusat, -0.45, 0.8, jarak * 0.95, 50.0), Op::TungguKamera, kam(pusat, -0.8, 0.62, jarak * 0.88, 9000.0), Op::Diam(500.0)]);
+    v.extend(impor(&["Pit eksisting (.str + .dtm)…"], "dtmPit", &sk.pit));
+    v.extend([kam(pusat, -0.7, 0.62, jarak * 0.8, 8000.0), Op::Diam(900.0)]);
+    // ------------------------------------------------------------ bor
+    let kb = sk.kalimat_bor.clone();
+    v.push(kh(("4 · DRILLHOLES", "4 · LUBANG BOR"), ("Collar, survey, assay", "Collar, survey, assay"), move |a| dw(a, &kb)));
+    for (m, j, n) in [("Collar (CSV)…", "collar", &sk.collar), ("Survey (CSV)…", "survey", &sk.survey), ("Assay (CSV)…", "assay", &sk.assay)] { v.extend(impor(&[&format!("Bor {set}"), m], &format!("{j}{set}"), &satu(n))); }
+    v.extend(langkah(&sk.bor));
+    v.extend([Op::Periksa("sampel bor terbaca", |a| a.model_ada() && !a.s.sampel.is_empty()), kam(pusat, 0.1, 0.5, jarak * 0.85, 9000.0), Op::Diam(900.0)]);
+    if let Some(q) = &sk.bor2 {
+        let kb = sk.kalimat_bor2.clone();
+        v.push(kh(("4 · DRILLHOLES", "4 · LUBANG BOR"), ("Add exploration", "Tambah eksplorasi"), move |a| dw(a, &kb)));
+        v.extend(impor(&[&format!("Bor {}", q.set), "Collar (CSV)…"], &format!("collar{}", q.set), &satu(&q.collar)));
+        for (j, n) in [("survey", &q.survey), ("assay", &q.assay)] { v.extend(impor_panel(&format!("Bor {}: {j} (CSV)", q.set), &format!("{j}{}", q.set), &satu(n))); }
+        v.extend([kam(pusat, -0.7, 0.6, jarak * 1.0, 8000.0), Op::Diam(900.0)]);
+    }
+    // ------------------------------------------------------------ wireframe
+    let kv = sk.kalimat_vein.clone();
+    v.push(kh(("5 · WIREFRAMES", "5 · WIREFRAME"), ("Load the vein solids", "Muat solid vein"), move |a| dw(a, &kv)));
+    v.extend(impor(&["Wireframe", &format!("Wireframe {set} (.str + .dtm)…")], &format!("wf{set}"), &sk.wf));
+    v.extend([kam(pusat, -0.3, 0.55, jarak * 0.8, 7000.0), Op::Diam(700.0)]);
+    if let (Some(q), false) = (&sk.bor2, sk.wf2.is_empty()) {
+        let kv = sk.kalimat_vein2.clone();
+        v.push(kh(("5 · WIREFRAMES", "5 · WIREFRAME"), ("Exploration lodes too", "Lode eksplorasi juga"), move |a| dw(a, &kv)));
+        v.extend(impor(&["Wireframe", &format!("Wireframe {} (.str + .dtm)…", q.set)], &format!("wf{}", q.set), &sk.wf2));
+        v.extend([kam(pusat, 0.35, 0.5, jarak * 0.8, 8000.0), Op::Diam(900.0)]);
+    }
+    if !sk.koridor.is_empty() { v.extend(impor(&["Koridor vein (polyline STR)…"], "strKoridor", &sk.koridor)); v.push(Op::Diam(300.0)); }
+    // ------------------------------------------------------------ parameter
+    let kt = sk.kalimat_estimasi.clone();
+    v.push(kh(("6 · ESTIMATION", "6 · ESTIMASI"), ("How grades are filled in", "Cara kadar diisi"), move |a| dw(a, &kt)));
+    v.extend(langkah(&sk.estimasi));
     let ke = sk.kalimat_ekonomi.clone();
-    v.push(kh(("3 · ECONOMICS", "3 · EKONOMI"), ("What makes a block worth mining", "Kapan sebuah blok layak ditambang"), move |a| dw(a, &ke)));
+    v.push(kh(("7 · ECONOMICS", "7 · EKONOMI"), ("What makes a block worth mining", "Kapan sebuah blok layak ditambang"), move |a| dw(a, &ke)));
     v.extend(langkah(&sk.ekonomi));
-    v.push(k(("4 · MINING RULES", "4 · ATURAN TAMBANG"), ("Make it mineable", "Buat bisa ditambang"), ("A new floor at least 25 m wide so the fleet can turn, and a strip ratio below 10 bcm/t. Every RL is tried as the floor.", "Lantai baru selebar minimal 25 m supaya alat bisa bermanuver, dan strip ratio di bawah 10 bcm/t. Setiap RL dicoba sebagai lantai.")));
+    v.push(k(("8 · SLOPES & SCHEDULE", "8 · LERENG & JADWAL"), ("Walls and capacity", "Dinding dan kapasitas"), ("The overall slope angle limits how steep a wall can be. Capacity and discount rate turn tonnes into NPV.", "Sudut lereng keseluruhan membatasi kecuraman dinding. Kapasitas dan tingkat diskonto mengubah tonase menjadi NPV.")));
+    v.extend(langkah(&sk.lereng));
+    // ------------------------------------------------------------ shell bersarang seluruh area
+    v.push(k(("9 · NESTED SHELLS", "9 · SHELL BERSARANG"), ("First, the whole area", "Pertama, seluruh area"), ("One run, several revenue factors: from a low metal price to a high one. The first shells show where value starts.", "Satu kali hitung, beberapa revenue factor: dari harga logam rendah ke tinggi. Shell pertama menunjukkan di mana nilai dimulai.")));
+    v.extend(langkah(&sk.penuh));
+    v.push(klik("▶ Jalankan optimasi"));
+    v.extend(tunggu_hasil());
+    v.extend([
+        Op::Periksa("shell bersarang selesai", |a| a.s.hasil.as_ref().is_some_and(|h| h.k.shell.len() >= 3)),
+        klik_di("Peta level", 0.2, 0.8),
+        k(("9 · NESTED SHELLS", "9 · SHELL BERSARANG"), ("Click a shell, see it on the map", "Klik shell, lihat di peta"), ("Tonnes, grade, strip ratio and value for every shell are in the table. The map follows the row you pick.", "Tonase, kadar, strip ratio dan nilai setiap shell ada di tabel. Peta mengikuti baris yang dipilih.")),
+        Op::Rakit(Box::new(|a| {
+            let l: Vec<String> = a.s.hasil.as_ref().map(|h| h.k.shell.iter().map(|s| s.label.clone()).collect()).unwrap_or_default();
+            let n = l.len();
+            let mut p = vec![0, n / 3, 2 * n / 3, n - 1]; p.dedup();
+            p.into_iter().flat_map(|i| [klik_di(&l[i], 0.72, 1.0), Op::Diam(650.0)]).collect()
+        })),
+        klik_di("Grafik shell", 0.2, 0.8),
+        Op::Diam(1500.0),
+        klik_di("Log", 0.2, 0.8),
+        Op::Diam(1100.0),
+    ]);
+    // ------------------------------------------------------------ aturan pushback
+    v.push(k(("10 · PUSHBACK RULES", "10 · ATURAN PUSHBACK"), ("Make it mineable", "Buat bisa ditambang"), ("A new floor at least 25 m wide so the fleet can turn, and a strip ratio below 10 bcm/t. Every RL is tried as the floor.", "Lantai baru selebar minimal 25 m supaya alat bisa bermanuver, dan strip ratio di bawah 10 bcm/t. Setiap RL dicoba sebagai lantai.")));
+    v.push(klik_di("Peta level", 0.2, 0.8));
     v.extend(langkah(&sk.aturan));
     v.push(Op::Periksa("aturan pushback sesuai", |a| a.s.s("mode") == "pushback" && a.s.f("lebarLantai") == 25.0 && a.s.f("srMaks") == 10.0 && a.s.f("harga") == 3000.0 && a.s.f("cutoff") == 0.5 && a.s.f("dx") == 5.0));
     // ------------------------------------------------------------ wilayah satu per satu
     for (i, w) in sk.wilayah.iter().enumerate() {
         let h = char::from(b'A' + i as u8);
-        let bab = move |a: &App| a.dwi(&format!("5 · KANDIDAT {h}"), &format!("5 · CANDIDATE {h}"));
+        let bab = move |a: &App| a.dwi(&format!("11 · KANDIDAT {h}"), &format!("11 · CANDIDATE {h}"));
         let nm = w.nama.clone();
         v.push(Op::Rakit(Box::new(move |a| vec![Op::Kartu(bab(a), dw(a, &nm), if i == 0 {
             a.dwi("Klik batas wilayahnya di peta. Hanya dinding ini yang boleh mundur; bagian pit lain tetap.", "Click the outline on the map. Only this wall may move; the rest of the pit stays as it is.")
@@ -244,7 +315,7 @@ fn naskah(sk: &Skenario, b: BTreeMap<String, Vec<u8>>) -> Vec<Op> {
     let akhir = sk.wilayah.last().expect("wilayah").clone();
     let n0 = akhir.pusat[1];
     v.extend([
-        kh(("6 · DECIDE", "6 · PUTUSKAN"), ("Which wall first?", "Dinding mana yang didahulukan?"), move |a| {
+        kh(("12 · DECIDE", "12 · PUTUSKAN"), ("Which wall first?", "Dinding mana yang didahulukan?"), move |a| {
             let mut u: Vec<(usize, f64)> = a.demo_ringkas.iter().map(|r| r.nilai).enumerate().collect();
             u.sort_by(|x, y| y.1.total_cmp(&x.1));
             let l = u.iter().map(|(i, n)| format!("{} {}", dw(a, &nama[*i]), fmt_id(*n, 1))).collect::<Vec<_>>().join(" · ");
@@ -252,9 +323,22 @@ fn naskah(sk: &Skenario, b: BTreeMap<String, Vec<u8>>) -> Vec<Op> {
         }),
         Op::Ke(Sasaran::Di("Kandidat lantai pushback".into(), 0.6, 1.0)),
         Op::Diam(1200.0),
+        // ------------------------------------------------------------ lapisan 3D
+        k(("13 · 3D VIEW", "13 · TAMPILAN 3D"), ("Peel back the layers", "Buka lapisannya"), ("Switch the ground off to see the ore blocks inside the shell, the veins and the holes behind the result.", "Matikan permukaan untuk melihat blok ore di dalam shell, vein, dan lubang bor di balik hasilnya.")),
+        klik_di("Topo", 0.2, 0.95),
+        klik_di("Pit", 0.2, 0.95),
+        kam(akhir.pusat, akhir.yaw[0] - 0.4, 0.45, akhir.jarak * 0.9, 9000.0),
+        Op::Diam(1500.0),
+        Op::Rakit(Box::new(|a| vec![klik_di(&a.dwi("Bor", "Drillholes"), 0.2, 0.95)])),
+        klik_di("Blok: shell", 0.2, 0.95),
+        Op::Diam(200.0),
+        klik_di("Blok: semua", 0.2, 0.95),
+        Op::Periksa("lapisan 3D berganti", |a| !a.l3_topo && !a.l3_pit && !a.l3_sampel && a.blok3 == Blok3::Semua),
+        Op::TungguKamera,
+        jalan(|a| { (a.l3_topo, a.l3_pit, a.l3_sampel, a.blok3) = (true, true, true, Blok3::Shell); }),
         // ------------------------------------------------------------ periksa (penampang dibuka di dekat pushback)
         jalan(move |a| if let Some(m) = &a.s.model { a.posisi = (((n0 - m.y0) / m.dy) as usize).saturating_sub(m.ny / 12); }),
-        k(("7 · CHECK", "7 · PERIKSA"), ("Cut through the new wall", "Potong dinding barunya"), ("Slide the section through the pushback: the outlined dark area is what gets mined, coloured blocks are ore left below.", "Geser penampang melewati pushback: bidang gelap adalah yang digali, blok berwarna adalah ore yang tersisa di bawahnya.")),
+        k(("14 · SECTION", "14 · PENAMPANG"), ("Cut through the new wall", "Potong dinding barunya"), ("Slide the section through the pushback: the outlined dark area is what gets mined, coloured blocks are ore left below.", "Geser penampang melewati pushback: bidang gelap adalah yang digali, blok berwarna adalah ore yang tersisa di bawahnya.")),
         klik_di("Penampang", 0.2, 0.8),
         Op::Rakit(Box::new(move |a| {
             let Some(m) = &a.s.model else { return vec![] };
@@ -267,19 +351,26 @@ fn naskah(sk: &Skenario, b: BTreeMap<String, Vec<u8>>) -> Vec<Op> {
         })),
         Op::Periksa("penampang memotong shell", |a| { let (Some(m), Some(h)) = (&a.s.model, &a.s.hasil) else { return false }; let s = &h.k.shell[a.s.shell_pilih.max(0) as usize]; (0..s.mask.len()).any(|q| s.mask[q] != 0 && q % (m.nx * m.ny) / m.nx == a.posisi) }),
         Op::Diam(900.0),
-        k(("7 · CHECK", "7 · PERIKSA"), ("What could break it?", "Apa yang bisa menggagalkannya?"), ("Each bar shows how a ±20% change moves the NPV. The longest bar is the assumption to test first.", "Setiap batang menunjukkan pengaruh perubahan ±20% terhadap NPV. Batang terpanjang adalah asumsi yang harus diuji lebih dulu.")),
+        k(("15 · SENSITIVITY", "15 · KEPEKAAN"), ("What could break it?", "Apa yang bisa menggagalkannya?"), ("Each bar shows how a ±20% change moves the NPV. The longest bar is the assumption to test first.", "Setiap batang menunjukkan pengaruh perubahan ±20% terhadap NPV. Batang terpanjang adalah asumsi yang harus diuji lebih dulu.")),
         klik_di("Sensitivitas NPV", 0.2, 0.8),
         Op::Diam(2500.0),
         // ------------------------------------------------------------ ekspor
-        k(("8 · HAND OVER", "8 · SERAHKAN"), ("Ready for Surpac", "Siap untuk Surpac"), ("The shell goes out as STR + DTM. It is a conceptual optimization result, not an Ore Reserve: benches, berms and ramps come next.", "Shell keluar sebagai STR + DTM. Ini hasil optimasi konseptual, bukan Cadangan Bijih: bench, berm dan ramp dikerjakan berikutnya.")),
+        k(("16 · EXPORT", "16 · EKSPOR"), ("Ready for Surpac", "Siap untuk Surpac"), ("The shell goes out as STR + DTM. It is a conceptual optimization result, not an Ore Reserve: benches, berms and ramps come next.", "Shell keluar sebagai STR + DTM. Ini hasil optimasi konseptual, bukan Cadangan Bijih: bench, berm dan ramp dikerjakan berikutnya.")),
         klik_di("3D", 0.2, 0.8),
     ]);
     v.extend(menu("Berkas", &["Ekspor", "Permukaan shell (STR + DTM Surpac)"]));
+    v.extend([Op::Periksa("popup ekspor terbuka", |a| a.dialog_demo.is_some()), Op::Diam(300.0), baris_popup("Export".into()), Op::Diam(200.0), oke_popup(), Op::Diam(500.0)]);
     let tutup = sk.tutup.clone();
     v.extend([
         Op::Periksa("ekspor STR + DTM disiapkan", |a| a.s.status.0.contains(".str") && a.s.status.0.contains(".dtm")),
         kam(pusat, -0.75, 0.6, jarak * 0.8, 10_000.0),
-        Op::Diam(2500.0),
+        k(("17 · SAVE", "17 · SIMPAN"), ("Keep the whole study", "Simpan seluruh kajian"), ("One .owproj file holds the data, parameters, areas and results, so the study can be reopened and rerun.", "Satu berkas .owproj memuat data, parameter, wilayah dan hasil, sehingga kajian bisa dibuka dan dihitung ulang.")),
+        klik_di("Simpan", 0.0, 0.3),
+        Op::Periksa("popup simpan proyek terbuka", |a| a.dialog_demo.is_some()),
+        Op::Diam(700.0),
+        oke_popup(),
+        Op::Periksa("proyek siap disimpan", |a| a.dialog_demo.is_none() && a.s.status.0.contains(".owproj")),
+        Op::Diam(1800.0),
         Op::Rakit(Box::new(move |a| vec![Op::Judul("Pit Shell Optimization".into(), dw(a, &tutup), 7_000.0)])),
     ]);
     v

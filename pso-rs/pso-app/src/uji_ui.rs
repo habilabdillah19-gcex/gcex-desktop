@@ -363,7 +363,7 @@ fn kamera_3d_dekat_lebih_besar() {
 #[test]
 fn skenario_demo_lengkap_dan_fiktif() {
     let (sk, b) = naskah_pushback::skenario_uji();
-    for n in sk.topo.iter().chain(&sk.pit).chain(&sk.wf).chain(&sk.koridor).chain([&sk.collar, &sk.survey, &sk.assay]) { assert!(b.contains_key(n), "{n}"); }
+    for n in sk.topo.iter().chain(&sk.pit).chain(&sk.wf).chain(&sk.wf2).chain(&sk.koridor).chain([&sk.collar, &sk.survey, &sk.assay]) { assert!(b.contains_key(n), "{n}"); }
     assert!(sk.asal[0].contains("fictitious") && sk.asal[1].contains("fiktif"));
     let c = String::from_utf8(b[&sk.collar].clone()).unwrap();
     assert!(c.lines().skip(1).all(|l| l.starts_with("LT") && l.split(',').nth(1).unwrap().starts_with("50")), "Hole ID & koordinat latihan");
@@ -431,6 +431,42 @@ fn demo_langsung_memuat_data_dan_mengembalikan_proyek() {
     for _ in 0..5 { langkah(&mut a, false); }
     assert!(a.naskah.is_none() && a.lama.is_none());
     assert_eq!((a.s.nama_proyek().as_str(), a.s.f("harga"), a.s.berkas.len()), ("Milik pengguna", 1234.0, 0));
+}
+
+/// Popup berkas demo: isi folder sesuai jenis berkas, banyak berkas lewat Ctrl+A, dan yang dipilih benar-benar termuat; ekspor dan
+/// simpan proyek juga memakai popup (dialog sistem tidak dibuka, tidak ada yang ditulis). Log Inggris tidak menyisakan teks Indonesia.
+#[test]
+fn popup_berkas_demo() {
+    let ctx = egui::Context::default();
+    let mut a = App::baru();
+    a.bhs = Bahasa::En;
+    a.siapkan_pamer(&ctx, "pushback");
+    let (sk, b) = naskah_pushback::skenario_uji();
+    a.isi_disk(&sk, &b);
+    for (k, v) in [("sumber", "proyek"), ("modeTopo", "dtm")] { a.s.nilai.insert(k.into(), v.into()); }
+    a.impor("collarEXP");
+    let d = a.dialog_demo.clone().expect("popup terbuka");
+    assert!(d.folder.ends_with("Drillholes") && d.isi.len() == 3 && a.s.berkas.is_empty());
+    a.dialog_demo = None;
+    a.impor("wfEXP");
+    let n = a.dialog_demo.as_ref().unwrap().isi.len();
+    assert_eq!(n, sk.wf.len());
+    a.dialog_demo.as_mut().unwrap().isi[0].2 = true;
+    let mut langkah = |a: &mut App, ev: Vec<egui::Event>| {
+        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1536.0, 864.0))), events: ev, ..Default::default() };
+        let _ = ctx.run_ui(raw, |ui| { let c = ui.ctx().clone(); a.vp_rect = c.content_rect(); a.tampil_dialog_demo(&c); });
+    };
+    for _ in 0..3 { langkah(&mut a, vec![]); }
+    langkah(&mut a, vec![egui::Event::Key { key: egui::Key::A, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::COMMAND }]);
+    assert!(a.dialog_demo.as_ref().unwrap().isi.iter().all(|q| q.2), "Ctrl+A memilih semua");
+    let p = a.dialog_demo.as_ref().unwrap().oke.center();
+    let t = |d| egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: d, modifiers: Default::default() };
+    langkah(&mut a, vec![egui::Event::PointerMoved(p)]); langkah(&mut a, vec![t(true)]); langkah(&mut a, vec![t(false)]);
+    assert!(a.dialog_demo.is_none());
+    assert_eq!(a.s.berkas["wfEXP"].files.len(), n);
+    a.simpan_proyek();
+    assert!(a.dialog_demo.is_some() && a.path_proyek.is_none());
+    for l in ["Pit Shell Optimization siap.", "Pengaturan disesuaikan untuk impor: modePit = dtm."] { let e = a.t(l); assert!(!e.contains("siap") && !e.contains("disesuaikan"), "{e}"); }
 }
 
 /// Bor di 3D: semua interval assay digambar (≤ 0.1.7 hanya ±12.000), collar GC dan eksplorasi dibedakan, yang sudah tergali tidak digambar.

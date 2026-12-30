@@ -6770,7 +6770,15 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - Bila di depan ujung jalan lama tidak ada ruang (lantai meruncing buntu), jalan berhenti dan muncul peringatan **Jalan … berakhir di RL …**.
   Perlebar lantai atau pindahkan jalannya lebih dulu.
 
-## 408. Pit Studio 0.1.53 dan NATIVE 0.9.9 — lereng menurut azimut dan transisi antarzona (30 Des 2026)
+## 408. Pit Shell Optimization NATIVE 0.1.9 — Demo langsung langkah demi langkah (29 Des 2026)
+
+- **Bantuan → Demo langsung → Pushback pit** (±4,5 menit ditambah waktu hitung) kini memperlihatkan setiap langkah: nama proyek diketik, berkas
+  dipilih lewat popup, parameter diisi satu per satu, shell bersarang, wilayah pushback, lapisan 3D, ekspor, dan simpan proyek.
+- Popup pilih berkas itu hanya muncul saat demo dan berisi data latihan fiktif; tidak ada berkas yang ditulis. Impor dan ekspor Anda tetap
+  memakai dialog Windows.
+- Tidak ada yang perlu diatur; `.owproj` lama terbuka seperti biasa dan hasil optimasi tidak berubah.
+
+## 409. Pit Studio 0.1.53 dan NATIVE 0.9.9 — lereng menurut azimut dan transisi antarzona (30 Des 2026)
 
 - **Letak:** HTML di langkah Geoteknik, bagian **Lereng menurut azimut**; native di **Desain → Geoteknik per bench / RL**.
 - **Azimut = arah hadap dinding**, searah jarum jam dari utara. Dinding sisi utara pit menghadap selatan, jadi azimutnya 180°. Sektor 315 sampai 45 melewati utara.

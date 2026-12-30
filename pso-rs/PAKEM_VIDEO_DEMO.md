@@ -4,8 +4,11 @@ Video pamer dan tombol **Bantuan → Demo langsung → Pushback pit** memakai **
 Ada pembaruan aplikasi → rekam ulang dengan satu perintah; konsep videonya tetap. Pakem ini sejalan dengan
 `pitstudio-rs/PAKEM_VIDEO_DEMO.md`, supaya video semua aplikasi terlihat satu keluarga.
 
-Alur: topografi → pit eksisting → bor → vein → block model → ekonomi → aturan tambang → tiap wilayah pushback (gambar batas → hitung →
-lihat 3D) → peringkat → penampang → kepekaan NPV → ekspor Surpac.
+Tekanannya **unjuk UI/UX langkah demi langkah** (permintaan pemilik 29 Des 2026): setiap berkas terlihat dipilih dan setiap angka diketik.
+
+Alur: nama proyek → grid block model → topografi & pit → bor (collar, survey, assay per set) → wireframe per set → estimasi → ekonomi →
+lereng & jadwal → shell bersarang seluruh area (peta per shell, grafik, log) → aturan pushback → tiap wilayah (gambar batas → hitung → lihat
+3D) → peringkat → lapisan 3D → penampang → kepekaan NPV → ekspor Surpac → simpan proyek.
 
 ## Merekam ulang
 
@@ -55,7 +58,15 @@ diunggah ke publik, pemilik memastikan izinnya: koordinat, nama berkas, kadar da
    eksplorasi merah muda (`"bor2"` = set kedua). Interval yang sudah tergali tidak digambar. Bila satu database memuat kedua jenis lubang,
    pecah dulu; jangan memuat lubang yang sama dua kali karena sampelnya terhitung ganda.
 
+9. **Popup pilih berkas selalu terlihat** saat impor, ekspor dan simpan proyek (`dialog_demo.rs`): folder, daftar berkas, jenis, ukuran,
+   lalu Buka. Popup ini menggantikan dialog Windows hanya saat demo, karena jendela sistem tidak bisa direkam; isinya disk latihan di
+   memori dan tidak ada berkas yang ditulis.
+10. **Tidak ada data yang ditinggalkan diam-diam**: set bor atau wireframe yang tersedia tetapi tidak dipakai disebutkan ke pemilik.
+
 ## Mengubah naskah
+
+- Menu: dari judulnya kursor turun lurus (`Sasaran::Setinggi`), dan masuk submenu mendatar dulu (`Sasaran::Sebaris`); gerak diagonal
+  membuka menu atau submenu tetangga. Fungsi `menu(…)` sudah melakukannya.
 
 - Tombol dan isian dicari dari **teks Indonesia**-nya (`klik("Poligon")`, `["isi", "Harga logam", "3000"]`), jadi jalan di dua bahasa.
   Bila label di aplikasi diganti, langkah itu gagal dengan `"…" tidak ditemukan`: samakan teksnya.

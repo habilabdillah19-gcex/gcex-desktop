@@ -100,8 +100,9 @@ Satu berkas SQLite berisi parameter, berkas masukan, dan hasil. Dapat dibuka di 
 
 ## 5. Demo
 
-**Bantuan > Demo langsung > Pushback pit**: kursor bekerja sendiri dari memuat data, mengetik parameter, menggambar dua wilayah
-pushback, sampai ekspor Surpac. Datanya fiktif dan tidak ada berkas yang ditulis. **Esc** = berhenti; proyek Anda kembali seperti semula.
+**Bantuan > Demo langsung > Pushback pit**: kursor bekerja sendiri dari mengetik nama proyek, memilih berkas lewat popup,
+mengisi parameter, shell bersarang, menggambar dua wilayah pushback, sampai ekspor Surpac dan simpan proyek. Datanya fiktif dan tidak ada
+berkas yang ditulis; popup berkas pada demo berbeda dari dialog Windows yang Anda pakai sehari-hari. **Esc** = berhenti; proyek Anda kembali seperti semula.
 
 ### Demo terpandu
 
