@@ -803,6 +803,27 @@ async def k45_blok_gabungan(ctx):
     return ok, info
 
 
+async def k46_shell_blok_gabungan(ctx):
+    """Bug 0.1.53: optimasi pit shell menaruh satu blok utuh ke satu voxel menurut pusatnya, sehingga blok gabungan ratusan meter hilang dari
+    grid (pusatnya di luar) atau menumpuk di satu sel. Model uji seluruhnya ore 1,5 g/t dengan SG 2,5: tiap sel shell harus berisi ore penuh,
+    kecuali bagian di atas topografi (< 2 %)."""
+    pg, er = await buka(ctx)
+    await impor_topo(pg, tulis_str('topo_shell_g', lambda e, n: 300 + 0.01 * (n - NC)))
+    await pg.set_input_files('#epf', tulis_pit_kotak('pit_shell_g')); await tunggu(pg, '()=>__PS3.shell.floor()===260', 30)
+    mdl, _ = tulis_mdl_gabungan('bm_shell_g', True)
+    await pg.evaluate('()=>__PS3.bmTopo.open()'); await pg.set_input_files('#gtf', mdl); await tunggu(pg, '()=>__PS3.bmTopo.file()', 30)
+    await pg.evaluate("r=>__PS3.shell.poly(r)", [[[EC - 100, NC - 100], [EC + 100, NC - 100], [EC + 100, NC + 100], [EC - 100, NC + 100]]])
+    await pg.evaluate("()=>__PS3.shell.set({pshb:5,pshmn:3,pshd:40,pshsg:2.5})")
+    try:
+        s = await pg.evaluate('()=>__PS3.shell.run()')
+    except Exception as e:
+        await pg.close(); return False, {'optimasi_gagal': str(e)[:300]}
+    K = [{'rasio_ore': k['ore'] / (k['n'] * 125 * 2.5), 'waste': k['wv'], 'n': k['n']} for k in s['kand'] if k.get('n')]
+    ok = bool(K) and s['best'] >= 0 and all(0.9 < k['rasio_ore'] <= 1 + 1e-6 and abs(k['waste']) < 0.02 * 125 * k['n'] for k in K) and not er
+    await pg.close()
+    return ok, {'kandidat': K[:3], 'terbaik': s['best'], 'galat': er[:2]}
+
+
 def tulis_str_rinci():
     """Desain bulanan sintetis: string 1 (crest, deskripsi 2 kolom), dua string 8 (batas desain, satu berdeskripsi, satu tanpa),
     lalu string 3 yang langsung menyusul string 8 tanpa record pemisah. Versi teks dan biner (record panjang berubah-ubah)."""
@@ -1294,7 +1315,8 @@ async def main():
                   ('42 jalan baru menyambung ujung jalan lama saat pit diperdalam', lambda: k42_jalan_perdalam_menyambung(ctx)),
                   ('43 lereng menurut azimut: sudut muka dan berm tiap arah dinding sesuai sektornya', lambda: k43_lereng_azimut(ctx)),
                   ('44 isian geoteknik kosong tetap kosong setelah project dibuka ulang', lambda: k44_isian_kosong_dibuka_ulang(ctx)),
-                  ('45 blok gabungan ratusan meter: volume laporan = hitung ulang per sub-blok minimum model', lambda: k45_blok_gabungan(ctx))]
+                  ('45 blok gabungan ratusan meter: volume laporan = hitung ulang per sub-blok minimum model', lambda: k45_blok_gabungan(ctx)),
+                  ('46 optimasi pit shell: blok gabungan dibagi ke semua sel yang diisinya', lambda: k46_shell_blok_gabungan(ctx))]
         if HANYA:
             jalur = [j for j in jalur if j[0].split()[0] in HANYA]
         for nm, fn in jalur:

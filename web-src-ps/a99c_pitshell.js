@@ -1,8 +1,8 @@
 /* ================= Edit Otomatis → 7. Optimasi pit shell (pendalaman + pushback) — pemilik 12 Des 2026 =================
  Data: pit eksisting (ED), topografi aktif, block model (GT: berkas, atribut kadar, atribut SG). Poligon area = wilayah lantai pushback.
  Optimasi = paket tools/pitshell (logika kajian pushback Z4 / opt3): pola lereng multi-level, larang tepi, pencarian lantai per level &
- per komponen (lebar lantai = opening cakram), kandidat terbaik = nilai terbesar dengan SR < batas. Desktop: backend (/pitshell/run,
- paket Python yang sama); browser: port JS PSC (a99b) — hasil identik (diuji). Lereng shell boleh keluar poligon (kerucut lantai).
+ per komponen (lebar lantai = opening cakram), kandidat terbaik = nilai terbesar dengan SR < batas. Mesin = port JS PSC (a99b),
+ hasil identik dengan paket Python (diuji). Lereng shell boleh keluar poligon (kerucut lantai).
  Shell → desain: lantai yang turun → Perdalam; dinding yang mundur → Push Back (jarak dipilih menurut nilai desain). */
 const PSH={poly:null,res:null,sel:-1,blk:null,last:null};
 function pshP(){const v=id=>parseFloat($(id).value);const p={price:v('pshhg'),rec:v('pshrc')/100,cut:v('pshco'),proc:v('pshpr'),mine:v('pshmn'),sgc:v('pshsg'),ang:v('pshang'),W:v('pshw'),sr:v('pshsr'),B:v('pshb'),D:v('pshd'),level:Math.round(v('pshlv')),md:$('pshmd').value==='ulang'?'ulang':'push',mo:v('pshmo')||0,mz:v('pshmz')||0,mr:v('pshmr'),as:$('pshas').value==='geo'?'geo':'manual',rfOn:$('pshrf').checked,rf0:v('pshrf0'),rf1:v('pshrf1'),rfs:v('pshrfs')};p.H=p.B;
@@ -42,17 +42,24 @@ function pshGrid(p){const rings=PSH.poly.map(ringOf);let x0=1e18,x1=-1e18,y0=1e1
 const b64e=u8=>{let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s);};
 const b64d=(s,T)=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new T(u.buffer);};
 async function pshCompute(p,g,st){const D=window.gcexDesktop,f=GT.file,ec=pshEc(p,g),N=g.nx*g.ny*g.nz;
- /* a100: fitur baru (RF, sudut geoteknik, biaya ore / kedalaman) belum ada di backend → mesin di aplikasi */
- if(!PSH.blk&&!pshFiturBaru(p)&&D&&D.api&&f&&D.pathOf&&D.pathOf(f)){/* backend: cache .mdl + paket pitshell */const path=D.pathOf(f);
-  for(;;){const s=await D.api('/mdl/open',{path});if(s.state==='ready')break;if(s.state==='error')throw new Error(s.error||'backend gagal membaca .mdl');st('backend: membangun cache .mdl '+Math.round(s.pct||0)+'%');await new Promise(r=>setTimeout(r,600));}
-  st('backend: mencari lantai pushback…');const r=await D.api('/pitshell/run',{path,grid:{x0:g.x0,y0:g.y0,zb:g.zb,nx:g.nx,ny:g.ny,nz:g.nz,B:g.B},topo:b64e(new Uint8Array(g.topo.buffer)),pit:b64e(new Uint8Array(g.pit.buffer)),wil:b64e(g.wil),
-   attr:GT.attr,sg_col:GT.sg||null,econ:ec,W:p.W,sr:p.sr,ang:p.ang,level:p.level});
-  const cand=b64d(r.cand,Int32Array),vox={},stt=new Uint8Array(N);for(const q of cand)stt[q]=1;for(const k of ['ton','ore','met','wv']){const a=b64d(r.vox[k],Float32Array),F=new Float64Array(N);for(let q=0;q<cand.length;q++)F[cand[q]]=a[q];vox[k]=F;}
-  return {via:'backend GC-Ex (paket pitshell) · '+nf(r.blocks)+' blok',kand:r.kand.map(k=>Object.assign({},k,{cells:b64d(k.cells,Int32Array)})),best:r.best,nKand:r.nKand,vox,st:stt,nodes:r.nodes};}
- /* browser: baca blok di kotak area (tanpa filter topografi: kolom topografi diterapkan saat agregasi, sama dengan backend) */
- let b=PSH.blk;if(!b){if(!f)throw new Error('Muat block model dulu (Impor → Block model).');const x1=g.x0+g.nx*g.B,y1=g.y0+g.ny*g.B,z1=g.zb+g.nz*g.B,c=Math.max(1,Math.min(g.B,2.5)),nx=Math.ceil((x1-g.x0)/c),ny=Math.ceil((y1-g.y0)/c);
-  const PG={x0:g.x0,y0:g.y0,c,nx,ny,z:new Float32Array(nx*ny).fill(g.zb-1)};const m=await MDLSA.readMDL(f,(pc,n)=>st('membaca block model '+pc+'% · '+(n||0).toLocaleString('id-ID')+' blok'),{head:GT.H,pit:PG,topo:null,zMin:g.zb,zMax:z1,maxN:gtMaxN()});
-  const vol=new Float64Array(m.n);for(let q=0;q<m.n;q++)vol[q]=m.sx[q]*m.sy[q]*m.sz[q];const gr=m.num[GT.attr];if(!gr)throw new Error('Atribut kadar "'+GT.attr+'" tidak ada di block model.');b={n:m.n,x:m.x,y:m.y,z:m.z,vol,sg:GT.sg?m.num[GT.sg]:null,gr};}
+ /* blok yang mengenai kotak grid; topografi per kolom diterapkan saat agregasi. 0.1.54: mesin selalu di aplikasi. Desktop: blok diambil dari
+    cache backend per lapisan RL (lapisan dibelah bila melewati batas blok per muatan), browser: berkas dibaca langsung. */
+ let b=PSH.blk;if(!b){if(!f)throw new Error('Muat block model dulu (Impor → Block model).');const x1=g.x0+g.nx*g.B,y1=g.y0+g.ny*g.B,kotak=[g.x0,x1,g.y0,y1],maxN=gtMaxN();
+  const S=PSC.wadah(g);let n=0;const masuk=(m,k0,k1)=>{const gr=m.num[GT.attr];if(!gr)throw new Error('Atribut kadar "'+GT.attr+'" tidak ada di block model.');const vol=new Float64Array(m.n);for(let q=0;q<m.n;q++)vol[q]=m.sx[q]*m.sy[q]*m.sz[q];
+   PSC.isi(S,g,{n:m.n,x:m.x,y:m.y,z:m.z,sx:m.sx,sy:m.sy,sz:m.sz,vol,sg:GT.sg?m.num[GT.sg]:null,gr},ec,k0,k1);
+   if(k0==null)n+=m.n;else for(let q=0;q<m.n;q++){const k=Math.max(0,Math.floor((m.z[q]-m.sz[q]/2-g.zb)/g.B));if(k>=k0&&k<k1)n++;}/* blok lintas lapisan dihitung sekali */};
+  const path=D&&D.api&&D.apiBin&&D.pathOf?D.pathOf(f):'';
+  if(path){for(;;){const s=await D.api('/mdl/open',{path});if(s.state==='ready')break;if(s.state==='error')throw new Error(s.error||'backend gagal membaca .mdl');st('backend: membangun cache .mdl '+Math.round(s.pct||0)+'%');await new Promise(r=>setTimeout(r,600));}
+   /* batas backend dihitung dari seluruh lapisan RL model (bukan kotak area): satu level yang masih "melebihi" diminta tanpa batas, lalu jumlah aslinya diperiksa */
+   const ambil=async(k0,k1)=>{const zMin=g.zb+k0*g.B,zMax=g.zb+k1*g.B,satu=k1-k0<2;st('backend: mengambil blok RL '+f1(zMin)+' – '+f1(zMax)+' …');
+    const r=await D.apiBin('/mdl/subset',{path,z_min:zMin,z_max:zMax,bbox:kotak,max_n:satu?null:maxN}),nb=+(r.headers['x-gcex-n']||0);
+    if(r.headers['x-gcex-capped']==='1'){const h=(k0+k1)>>1;await ambil(k0,h);await ambil(h,k1);return;}
+    if(nb>maxN)throw new Error(nf(nb)+' blok di RL '+f1(zMin)+' melebihi batas memori — perkecil poligon area atau ukuran blok hitung.');
+    if(nb)masuk(await MDLSA.readMDL(new File([r.buf],f.name),null,{kotak,topo:null,zMin,zMax}),k0,k1);};
+   await ambil(0,g.nz);}
+  else{const m=await MDLSA.readMDL(f,(pc,n)=>st('membaca block model '+pc+'% · '+(n||0).toLocaleString('id-ID')+' blok'),{head:GT.H,kotak,topo:null,zMin:g.zb,zMax:g.zb+g.nz*g.B,maxN});
+   if(m.mdl&&m.mdl.over)throw new Error(nf(m.mdl.over)+' blok melebihi batas memori, hasil shell tidak akan lengkap — perkecil poligon area atau kedalaman, atau pakai versi desktop.');masuk(m);}
+  if(!n)throw new Error('Tidak ada blok model di area dan rentang RL yang dioptimasi.');b={n,S};}
  st('mencari lantai pushback (min-cut per kandidat)…');await new Promise(r=>setTimeout(r,20));
  const {V,R,ww}=await pshJalan(g,b,ec,{W:p.W,sr:p.sr,ang:p.ang,level:p.level,angK:p.angK||null,rf:p.rfOn?p.rfL:null},st);
  return {via:'mesin di aplikasi'+(ww?' (Web Worker)':'')+' · '+nf(b.n)+' blok',kand:R.kand.concat(R.shell||[]),best:R.best,nKand:R.nKand,vox:{ton:V.ton,ore:V.ore,met:V.met,wv:V.wv},st:V.st,nodes:R.nodes};}

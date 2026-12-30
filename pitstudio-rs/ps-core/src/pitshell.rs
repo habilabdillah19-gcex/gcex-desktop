@@ -30,6 +30,8 @@ pub struct BlokIn<'a> {
     pub y: &'a [f64],
     pub z: &'a [f64],
     pub vol: &'a [f64],
+    /// ukuran blok (None = blok dinilai sebagai titik pusatnya)
+    pub uk: Option<&'a [[f32; 3]]>,
     pub sg: Option<&'a [f64]>,
     pub gr: &'a [f64],
 }
@@ -56,39 +58,80 @@ pub struct Voxel {
     pub st: Vec<u8>,
 }
 
+/// `iris`: bagian blok (pusat `c`, ukuran `s`) di tiap voxel satu sumbu → (voxel, bagian).
+fn iris(c: f64, s: f64, o: f64, b: f64, m: usize, l: &mut Vec<(usize, f64)>) {
+    l.clear();
+    let (za, zb) = (c - s / 2.0, c + s / 2.0);
+    let (i0, i1) = (((za - o) / b).floor().max(0.0), ((zb - o) / b).floor().min(m as f64 - 1.0));
+    if i1 < i0 {
+        return;
+    }
+    for i in i0 as usize..=i1 as usize {
+        let f = (zb.min(o + (i as f64 + 1.0) * b) - za.max(o + i as f64 * b)) / s;
+        if f > 1e-9 {
+            l.push((i, f));
+        }
+    }
+}
+
+/// Blok → voxel. Dengan ukuran blok (0.9.10): volume dibagi menurut irisan dan dipotong topografi kolom, jadi kekal berapa pun ukuran
+/// bloknya (dulu satu blok utuh, bisa ratusan meter, masuk ke satu voxel). Tanpa ukuran: titik pusat.
 pub fn agg(g: &Kisi, b: &BlokIn, e: &Ekon) -> Voxel {
     let (nx, ny, nz, bb) = (g.nx, g.ny, g.nz, g.b);
     let h = bb;
     let n = nx * ny * nz;
     let (mut ton, mut ore, mut met, mut wv, mut bv) = (vec![0.0; n], vec![0.0; n], vec![0.0; n], vec![0.0; n], vec![0.0; n]);
+    let (mut lx, mut ly) = (Vec::new(), Vec::new());
     for q in 0..b.x.len() {
         let (x, y, z) = (b.x[q], b.y[q], b.z[q]);
-        let i = ((x - g.x0) / bb).floor();
-        let j = ((y - g.y0) / bb).floor();
-        let k = ((z - g.zb) / h).floor();
-        if !(i >= 0.0 && j >= 0.0 && k >= 0.0 && i < nx as f64 && j < ny as f64 && k < nz as f64) {
-            continue;
-        }
-        let (i, j, k) = (i as usize, j as usize, k as usize);
-        if z > g.topo[j * nx + i] {
-            continue;
-        }
-        let c = (k * ny + j) * nx + i;
-        let v = b.vol[q];
         let mut sg = b.sg.map_or(f64::NAN, |s| s[q]);
         if !(sg.is_finite() && sg > 0.0) {
             sg = e.sgc;
         }
-        let t = v * sg;
         let gr = b.gr[q];
-        ton[c] += t;
-        if gr.is_finite() && gr >= e.cut {
-            ore[c] += t;
-            met[c] += t * gr;
-        } else {
-            wv[c] += v;
+        let mut ke = |c: usize, v: f64| {
+            let t = v * sg;
+            ton[c] += t;
+            if gr.is_finite() && gr >= e.cut {
+                ore[c] += t;
+                met[c] += t * gr;
+            } else {
+                wv[c] += v;
+            }
+            bv[c] += v;
+        };
+        let Some(uk) = b.uk else {
+            let i = ((x - g.x0) / bb).floor();
+            let j = ((y - g.y0) / bb).floor();
+            let k = ((z - g.zb) / h).floor();
+            if !(i >= 0.0 && j >= 0.0 && k >= 0.0 && i < nx as f64 && j < ny as f64 && k < nz as f64) {
+                continue;
+            }
+            let (i, j, k) = (i as usize, j as usize, k as usize);
+            if z <= g.topo[j * nx + i] || g.topo[j * nx + i].is_nan() {
+                ke((k * ny + j) * nx + i, b.vol[q]);
+            }
+            continue;
+        };
+        let [sx, sy, sz] = uk[q].map(|v| v as f64);
+        iris(x, sx, g.x0, bb, nx, &mut lx);
+        iris(y, sy, g.y0, bb, ny, &mut ly);
+        let (za, zb) = (z - sz / 2.0, z + sz / 2.0);
+        let (ka, kb) = (((za - g.zb) / h).floor().max(0.0), ((zb - g.zb) / h).floor().min(nz as f64 - 1.0));
+        if kb < ka {
+            continue;
         }
-        bv[c] += v;
+        for &(j, fy) in &ly {
+            for &(i, fx) in &lx {
+                let zt = zb.min(g.topo[j * nx + i]);
+                for k in ka as usize..=kb as usize {
+                    let f = (zt.min(g.zb + (k as f64 + 1.0) * h) - za.max(g.zb + k as f64 * h)) / sz;
+                    if f > 1e-9 {
+                        ke((k * ny + j) * nx + i, b.vol[q] * fx * fy * f);
+                    }
+                }
+            }
+        }
     }
     let vv = bb * bb * h;
     let mut st = vec![0u8; n];
@@ -99,7 +142,12 @@ pub fn agg(g: &Kisi, b: &BlokIn, e: &Ekon) -> Voxel {
             let lim = g.topo[c2].min(g.pit[c2]);
             let lim = if g.topo[c2].is_nan() || g.pit[c2].is_nan() { f64::NAN } else { lim };
             st[c] = (zc <= lim) as u8;
-            let mut em = (vv - bv[c]).max(0.0);
+            // ruang voxel di bawah topografi yang tidak terisi blok
+            let ruang = if b.uk.is_some() { bb * bb * (g.topo[c2].min(zc + h / 2.0) - (zc - h / 2.0)) } else { vv };
+            let mut em = (ruang - bv[c]).max(0.0);
+            if b.uk.is_some() && em < 1e-6 * vv {
+                em = 0.0;
+            }
             if st[c] == 0 {
                 em = 0.0;
             }

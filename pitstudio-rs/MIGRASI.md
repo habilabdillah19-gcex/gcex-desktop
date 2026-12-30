@@ -482,7 +482,10 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
 - Di HTML, pembaca .mdl disalin dari GC-Ex; dua penyesuaian Pit Studio dipasang oleh `bangun_ps.py` `mdl()`. **GC-Ex sendiri tidak diubah.**
 - Kunci `cadangan`, `laporan_bm`, `gt_rinci`, `gt_jalur`, `gt_desain`, `bm3d` direkam ulang dari HTML 0.1.47 (pit masukan sama dengan kunci lama) yang modul block modelnya diganti versi 0.1.54.
 - Uji: `blok_gabungan` (GAGAL di 0.9.9), regresi HTML 45 (GAGAL di 0.1.53).
-- **Belum**: aturan proporsional menguji poligon dan bench dari pusat blok utuh; agregasi pit shell (`PSCF.agg`) menaruh blok utuh ke satu voxel; tampilan 3D memilih blok menurut pusatnya.
+- **Optimasi pit shell**: `pitshell::agg` (= `PSCF.isi` + `tutup`) membagi volume blok ke voxel menurut irisannya dan memotongnya di topografi kolom (`BlokIn.uk`; `None` = titik pusat,
+  aturan lama). Ruang kosong voxel puncak kini hanya bagian di bawah topografi. Di HTML desktop, `/pitshell/run` tidak dipakai lagi: blok diambil lewat `/mdl/subset` per lapisan RL, mesin = JS.
+  `backend/gcex_backend/pitshell.py` tidak diubah (masih menurut pusat). Kunci baru `pitshell/pitshell_campur.json.gz` (perekam `ekspor_pitshell.js … campur`), regresi HTML 46.
+- **Belum**: aturan proporsional menguji poligon dan bench dari pusat blok utuh; tampilan 3D memilih blok menurut pusatnya.
 
 ### 0.9.9 (30 Des 2026) — lereng menurut azimut + transisi antarzona
 - **Mesin** (`desain/azimut.rs` = a115, HTML 0.1.53): kunci project `saz` (`nm, az0, az1, A, B, z0, z1`) dan `sazl` (transisi, m). `off_s` memanggil `off_var` hanya bila

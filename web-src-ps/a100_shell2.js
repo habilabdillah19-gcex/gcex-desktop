@@ -10,7 +10,6 @@
    Fitur 1–3 BELUM ada di backend desktop (paket pitshell): bila salah satunya aktif, hitungan memakai mesin di aplikasi. */
 function pshSudutRL(z){const p=prmAt(z),n=Math.max(1,p.N||1),a=Math.atan2(n*p.H,n*p.a+(p.B||0))*180/Math.PI;return Math.max(10,Math.min(80,a));}
 function pshAngGeo(z0,z1){let mn=90,mx=0;const st=Math.max(0.5,(z1-z0)/400);for(let z=z0;z<=z1+1e-9;z+=st){const a=pshSudutRL(z);mn=Math.min(mn,a);mx=Math.max(mx,a);}if(mn>mx){mn=mx=pshSudutRL(z0);}return {min:mn,max:mx};}
-function pshFiturBaru(p){return !!(p.rfOn||p.as==='geo'||p.mo>0||p.mz>0);}
 function pshPRf(p){if(!p.rfOn)return;if(!(p.rf0>0&&p.rf1>=p.rf0&&p.rfs>0))throw new Error('Revenue factor: "dari" > 0, "sampai" ≥ "dari", langkah > 0.');
  const L=[];for(let i=0;;i++){const r=Math.round((p.rf0+i*p.rfs)*1000)/1000;if(r>p.rf1+1e-9)break;L.push(r);if(L.length>15)throw new Error('Maksimum 15 shell bersarang — perbesar langkah RF atau persempit rentangnya.');}p.rfL=L;}
 /* biaya tambang USD/t per level k (rumus sama dengan mesin); null = rata */
@@ -23,14 +22,14 @@ function pshValQ(R){const v=R.vox,rv=R.p.rec*R.p.price/31.1035,po=R.p.proc+(R.p.
 /* ---------- 4. Web Worker ---------- */
 let PSHW=null;
 function pshJalan(g,b,ec,o,st){const lap=(f,t)=>st('menghitung shell '+Math.round(f*100)+'% · '+t+' …');
- const inline=()=>{const V=PSC.agg(g,b,ec),R=PSC.run(V,g,ec,o);return {V,R,ww:false};};
- let w=null;try{const src='const PSC=('+PSCF.toString()+')();onmessage=e=>{const d=e.data;try{const V=PSC.agg(d.g,d.b,d.ec),o=Object.assign({},d.o,{prog:(f,t)=>postMessage({t:"p",f,x:t})}),R=PSC.run(V,d.g,d.ec,o);postMessage({t:"ok",V:{ton:V.ton,ore:V.ore,met:V.met,wv:V.wv,st:V.st},R});}catch(x){postMessage({t:"err",m:String(x&&x.message||x)});}};';
+ const inline=()=>{const V=b.S?PSC.tutup(b.S,g,ec):PSC.agg(g,b,ec),R=PSC.run(V,g,ec,o);return {V,R,ww:false};};
+ let w=null;try{const src='const PSC=('+PSCF.toString()+')();onmessage=e=>{const d=e.data;try{const V=d.b.S?PSC.tutup(d.b.S,d.g,d.ec):PSC.agg(d.g,d.b,d.ec),o=Object.assign({},d.o,{prog:(f,t)=>postMessage({t:"p",f,x:t})}),R=PSC.run(V,d.g,d.ec,o);postMessage({t:"ok",V:{ton:V.ton,ore:V.ore,met:V.met,wv:V.wv,st:V.st},R});}catch(x){postMessage({t:"err",m:String(x&&x.message||x)});}};';
   w=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));}catch(_){w=null;}
  if(!w)return new Promise(r=>setTimeout(r,20)).then(inline);
  return new Promise((res,rej)=>{PSHW={w,rej};
   w.onmessage=e=>{const d=e.data;if(d.t==='p'){lap(d.f,d.x);return;}w.terminate();PSHW=null;if(d.t==='ok')res({V:d.V,R:d.R,ww:true});else rej(new Error(d.m));};
   w.onerror=e=>{try{e.preventDefault();}catch(_){}w.terminate();PSHW=null;/* Worker ditolak (kebijakan berkas): hitung di thread utama */setTimeout(()=>{try{res(inline());}catch(x){rej(x);}},20);};
-  w.postMessage({g:{x0:g.x0,y0:g.y0,zb:g.zb,nx:g.nx,ny:g.ny,nz:g.nz,B:g.B,topo:g.topo,pit:g.pit,wil:g.wil},b:{n:b.n,x:b.x,y:b.y,z:b.z,vol:b.vol,sg:b.sg,gr:b.gr},ec,o});});}
+  w.postMessage({g:{x0:g.x0,y0:g.y0,zb:g.zb,nx:g.nx,ny:g.ny,nz:g.nz,B:g.B,topo:g.topo,pit:g.pit,wil:g.wil},b:b.S?b:{n:b.n,x:b.x,y:b.y,z:b.z,vol:b.vol,sg:b.sg,gr:b.gr},ec,o});});}
 function pshBatal(){if(!PSHW)return false;PSHW.w.terminate();const r=PSHW.rej;PSHW=null;r(Object.assign(new Error('Hitungan dibatalkan.'),{batal:true}));return true;}
 {const o=$('pshgo').onclick;$('pshgo').onclick=async()=>{const bt=$('pshbt');bt.style.display='';try{await o();}finally{bt.style.display='none';}};}
 $('pshbt').onclick=()=>pshBatal();

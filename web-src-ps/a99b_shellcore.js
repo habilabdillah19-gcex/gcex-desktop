@@ -9,12 +9,23 @@ function PSCF(){/* a100: pabrik — dimuat juga ke Web Worker (pshJalan) */
  const INF=2**30;
  /* ---------- agregasi blok → voxel (cermin aggregate() backend). g: {x0,y0,zb,nx,ny,nz,B,topo,pit}; b: {n,x,y,z,vol,sg,gr};
     e: {cut,rec,price,proc,mine,sgc}. Larik Pit Studio (nz,ny,nx): c = (k*ny+j)*nx+i. */
- function agg(g,b,e){const {nx,ny,nz,B}=g,H=B,N=nx*ny*nz,ton=new Float64Array(N),ore=new Float64Array(N),met=new Float64Array(N),wv=new Float64Array(N),bv=new Float64Array(N);
-  for(let q=0;q<b.n;q++){const x=b.x[q],y=b.y[q],z=b.z[q],i=Math.floor((x-g.x0)/B),j=Math.floor((y-g.y0)/B),k=Math.floor((z-g.zb)/H);if(i<0||j<0||k<0||i>=nx||j>=ny||k>=nz)continue;if(z>g.topo[j*nx+i])continue;
-   const c=(k*ny+j)*nx+i,v=b.vol[q];let sg=b.sg?b.sg[q]:NaN;if(!(isFinite(sg)&&sg>0))sg=e.sgc;const t=v*sg,gr=b.gr[q],isO=isFinite(gr)&&gr>=e.cut;
-   ton[c]+=t;if(isO){ore[c]+=t;met[c]+=t*gr;}else wv[c]+=v;bv[c]+=v;}
+  /* 0.1.54: b.sx/sy/sz (ukuran blok) → volume blok dibagi ke voxel menurut irisannya dan dipotong topografi kolom, jadi volumenya kekal
+     berapa pun ukuran bloknya; dulu satu blok utuh (blok gabungan bisa ratusan meter) masuk ke satu voxel. Tanpa ukuran: titik pusat. */
+ function wadah(g){const N=g.nx*g.ny*g.nz,L=()=>new Float64Array(N);return {ton:L(),ore:L(),met:L(),wv:L(),bv:L(),uk:false};}
+ /* satu sumbu → [voxel, bagian blok di voxel itu] */
+ function iris(c,s,o,B,m){const L=[],a=c-s/2,b=c+s/2,i0=Math.max(0,Math.floor((a-o)/B)),i1=Math.min(m-1,Math.floor((b-o)/B));for(let i=i0;i<=i1;i++){const f=(Math.min(b,o+(i+1)*B)-Math.max(a,o+i*B))/s;if(f>1e-9)L.push([i,f]);}return L;}
+ /* tambah blok ke wadah S, hanya voxel level k0 … k1−1 (blok yang dibaca per lapisan RL tidak terhitung dua kali) */
+ function isi(S,g,b,e,k0,k1){const {nx,ny,nz,B}=g,H=B,{ton,ore,met,wv,bv}=S;if(k0==null){k0=0;k1=nz;}S.uk=!!b.sx;
+  for(let q=0;q<b.n;q++){const x=b.x[q],y=b.y[q],z=b.z[q],gr=b.gr[q],isO=isFinite(gr)&&gr>=e.cut;let sg=b.sg?b.sg[q]:NaN;if(!(isFinite(sg)&&sg>0))sg=e.sgc;
+   const ke=(c,v)=>{const t=v*sg;ton[c]+=t;if(isO){ore[c]+=t;met[c]+=t*gr;}else wv[c]+=v;bv[c]+=v;};
+   if(!b.sx){const i=Math.floor((x-g.x0)/B),j=Math.floor((y-g.y0)/B),k=Math.floor((z-g.zb)/H);if(i<0||j<0||k<k0||i>=nx||j>=ny||k>=k1)continue;if(z>g.topo[j*nx+i])continue;ke((k*ny+j)*nx+i,b.vol[q]);continue;}
+   const X=iris(x,b.sx[q],g.x0,B,nx),Y=X.length?iris(y,b.sy[q],g.y0,B,ny):X;if(!Y.length)continue;const sz=b.sz[q],za=z-sz/2,zb=z+sz/2,ka=Math.max(k0,Math.floor((za-g.zb)/H)),kb=Math.min(k1-1,Math.floor((zb-g.zb)/H));
+   for(const [j,fy] of Y)for(const [i,fx] of X){const zt=Math.min(zb,g.topo[j*nx+i]);for(let k=ka;k<=kb;k++){const f=(Math.min(zt,g.zb+(k+1)*H)-Math.max(za,g.zb+k*H))/sz;if(f>1e-9)ke((k*ny+j)*nx+i,b.vol[q]*fx*fy*f);}}}}
+ function agg(g,b,e){const S=wadah(g);isi(S,g,b,e);return tutup(S,g,e);}
+ /* ruang voxel di bawah topografi & pit yang tidak terisi blok = waste (SG konstanta) */
+ function tutup(S,g,e){const {nx,ny,nz,B}=g,H=B,N=nx*ny*nz,{ton,ore,met,wv,bv}=S;
   const VV=B*B*H,st=new Uint8Array(N);
-  for(let k=0;k<nz;k++){const zc=g.zb+(k+0.5)*H;for(let c2=0;c2<nx*ny;c2++){const c=k*nx*ny+c2,lim=Math.min(g.topo[c2],g.pit[c2]);st[c]=zc<=lim?1:0;let em=Math.max(0,VV-bv[c]);if(!st[c])em=0;ton[c]+=em*e.sgc;wv[c]+=em;}}
+  for(let k=0;k<nz;k++){const zc=g.zb+(k+0.5)*H;for(let c2=0;c2<nx*ny;c2++){const c=k*nx*ny+c2,lim=Math.min(g.topo[c2],g.pit[c2]);st[c]=zc<=lim?1:0;let em=Math.max(0,(S.uk?B*B*(Math.min(g.topo[c2],zc+H/2)-(zc-H/2)):VV)-bv[c]);if(S.uk&&em<1e-6*VV)em=0;if(!st[c])em=0;ton[c]+=em*e.sgc;wv[c]+=em;}}
   return {nx,ny,nz,B,ton,ore,met,wv,st};}
  /* ---------- precedence ---------- */
  function cakramL(sudut,B,dz){const r=dz*B/Math.tan(sudut*Math.PI/180),R=Math.ceil(r/B)+1,S=new Set();for(let dj=-R;dj<=R;dj++)for(let di=-R;di<=R;di++)if(Math.hypot(di*B,dj*B)<=r+1e-6)S.add(di+','+dj);return S;}
@@ -122,5 +133,5 @@ function PSCF(){/* a100: pabrik — dimuat juga ke Web Worker (pshJalan) */
    shell.push({rf,rl:m.zc[kb]-m.B/2,komp:0,sel:ter.sel,ton:st.tot,ore:st.ore,g:st.kadar,wv:st.limbah/e.sg,sr:st.sr,val:st.nilai,cells:flat(uni)});}
   if(prog)prog(1,'selesai');
   return {kand:out,best:R.terbaik?T.indexOf(R.terbaik):-1,nKand:R.kand.length,nodes:pm.n,skala,shell};}
- return {agg,polaLereng,cakramLantai,label,maxflow,rHE,model,masker,nilai,statistik,pemecah,cariLantai,run};}const PSC=PSCF();
+ return {agg,wadah,isi,tutup,polaLereng,cakramLantai,label,maxflow,rHE,model,masker,nilai,statistik,pemecah,cariLantai,run};}const PSC=PSCF();
 if(typeof module!=='undefined')module.exports=PSC;

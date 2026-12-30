@@ -161,13 +161,16 @@ impl App {
         };
         // blok di kotak kisi (salinan ringan untuk thread)
         let (x1, y1, z1) = (g.x0 + g.nx as f64 * g.b, g.y0 + g.ny as f64 * g.b, g.zb + g.nz as f64 * g.b);
-        let (mut bx, mut by, mut bz, mut bv, mut bs, mut bg) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let (mut bx, mut by, mut bz, mut bv, mut bs, mut bg, mut bu) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
         let sga = sg_attr.as_ref().and_then(|s| m.num.get(s));
         for q in 0..m.n {
             let (x, y, z) = (m.x[q], m.y[q], m.z[q]);
-            if x < g.x0 || y < g.y0 || z < g.zb || x >= x1 || y >= y1 || z >= z1 {
+            let uk = [m.sx[q], m.sy[q], m.sz[q]];
+            let [hx, hy, hz] = uk.map(|v| v as f64 / 2.0);
+            if x + hx <= g.x0 || y + hy <= g.y0 || z + hz <= g.zb || x - hx >= x1 || y - hy >= y1 || z - hz >= z1 {
                 continue;
             }
+            bu.push(uk);
             bx.push(x);
             by.push(y);
             bz.push(z);
@@ -187,7 +190,7 @@ impl App {
             let t0 = std::time::Instant::now();
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
                 let ec = psh::ekon(&p, &g, zref);
-                let v = psh::agg(&g, &psh::BlokIn { x: &bx, y: &by, z: &bz, vol: &bv, sg: Some(&bs), gr: &bg }, &ec);
+                let v = psh::agg(&g, &psh::BlokIn { x: &bx, y: &by, z: &bz, vol: &bv, uk: Some(&bu), sg: Some(&bs), gr: &bg }, &ec);
                 // Batal: hitungan dihentikan dari dalam (panik terkendali tanpa jejak), ditangkap di bawah
                 let mut henti = |_: f64, _: &str| {
                     if batal.load(std::sync::atomic::Ordering::Relaxed) {

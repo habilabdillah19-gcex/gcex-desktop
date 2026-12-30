@@ -6797,6 +6797,8 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Yang diperbaiki:** Surpac menyimpan bagian model yang nilainya sama sebagai satu blok besar (bisa ratusan meter). Blok seperti itu dulu terbuang dari laporan bila
   pusatnya jauh dari pit, sehingga volume kurang dan ruangnya tercatat sebagai "di luar block model", atau laporan menolak dengan pesan "Tidak ada blok yang lolos filter".
 - **Hitung ulang** laporan block model, blok tambang, dan Pit Schedule lama bila model Anda punya blok gabungan. Model yang semua bloknya berukuran seragam hampir tidak berubah.
+- **Optimasi pit shell** juga diperbaiki: volume tiap blok dibagi ke semua sel hitung yang diisinya dan dipotong tepat di topografi (dulu satu blok utuh masuk ke satu sel).
+  Jalankan ulang optimasi lama, termasuk untuk model yang bloknya seragam, karena sel di tepi topografi ikut berubah sedikit.
 - Ukuran sub-blok minimum kini mengikuti model, jadi hasil untuk pit atau poligon kecil tidak lagi bergantung pada blok mana yang kebetulan termuat.
 - **Batas yang diketahui:** aturan **proporsional** masih menilai batas poligon dan nomor bench dari pusat blok utuh. Untuk model dengan blok gabungan, pakai aturan bawaan
-  (**pusat blok**). Optimasi pit shell juga masih menempatkan satu blok utuh ke satu sel menurut pusatnya.
+  (**pusat blok**).

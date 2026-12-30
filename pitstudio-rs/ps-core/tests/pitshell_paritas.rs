@@ -42,7 +42,8 @@ fn cek_out(nm: &str, a: &ShellOut, b: &Value, beda: &mut Vec<String>) {
 fn pitshell_sama_dengan_html() {
     let h = umum::json("pitshell/pitshell_k.json");
     let mut beda = Vec::new();
-    for s in h.as_array().unwrap() {
+    let campur = umum::json("pitshell/pitshell_campur.json");
+    for s in h.as_array().unwrap().iter().chain(campur.as_array().unwrap()) {
         let nm = s["nm"].as_str().unwrap();
         let g = &s["g"];
         let us = |k: &str| g[k].as_u64().unwrap() as usize;
@@ -75,7 +76,9 @@ fn pitshell_sama_dengan_html() {
         } else {
             let b = &s["b"];
             let (x, y, z, vol, sg, gr) = (vf(&b["x"]), vf(&b["y"]), vf(&b["z"]), vf(&b["vol"]), vf(&b["sg"]), vf(&b["gr"]));
-            let v = agg(&kisi, &BlokIn { x: &x, y: &y, z: &z, vol: &vol, sg: Some(&sg), gr: &gr }, &ec);
+            // skenario blok_campur: blok 80 … 5 m yang tidak sejajar voxel (kunci HTML 0.1.54)
+            let uk: Option<Vec<[f32; 3]>> = b["s"].as_array().map(|l| l.iter().map(|s| [s[0].as_f64().unwrap() as f32, s[1].as_f64().unwrap() as f32, s[2].as_f64().unwrap() as f32]).collect());
+            let v = agg(&kisi, &BlokIn { x: &x, y: &y, z: &z, vol: &vol, uk: uk.as_deref(), sg: Some(&sg), gr: &gr }, &ec);
             for (k, a) in [("ton", &v.ton), ("ore", &v.ore), ("met", &v.met), ("wv", &v.wv)] {
                 let nb = a.iter().zip(hv[k].as_array().unwrap()).filter(|(p, q)| !sama(**p, q)).count();
                 if nb > 0 {
