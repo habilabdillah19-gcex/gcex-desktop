@@ -1,6 +1,12 @@
 let FIN_HITOP=false;
 /* ================= Staging bulanan: dibatasi pit final ================= */
-function finBuild(S,levels,nm,rg){/* levels: Map(z -> {T:toe/irisan atas, C:crest/irisan bawah}) */const lv=[...levels.entries()].map(([k,v])=>({z:k/100,P:v.T,C:v.C&&v.C.length?v.C:v.T})).sort((a,b)=>a.z-b.z);const foot=footOf(S);const footP=foot.length?cClean(ClipperLib.Clipper.SimplifyPolygons(foot.map(r=>toC(r)),ClipperLib.PolyFillType.pftNonZero)):[];
+/* 0.1.54: tapak impor yang sangat rapat (> 50.000 titik, mis. kontur survei): titik ditipiskan 1 m dan string yang seluruhnya di dalam cincin lain
+   dilewati, supaya gabungan tapak tidak memakan waktu lebih dari 10 menit. Permukaan dan level tetap dari string asli. */
+function tapakRapat(S){let n=0;for(const s of S)n+=s.pts.length;if(n<=5e4)return S;
+ const tipis=s=>{const o=[s.pts[0]];for(const p of s.pts){const q=o[o.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>=1)o.push(p);}const z=s.pts[s.pts.length-1];if(o[o.length-1]!==z)o.push(z);return Object.assign({},s,{pts:o});};
+ const K=[],O=[],di=s=>K.some(k=>s.pts.every(p=>p[0]>=k.b[0]&&p[0]<=k.b[2]&&p[1]>=k.b[1]&&p[1]<=k.b[3])&&s.pts.every(p=>inPoly(p,k.s.pts)));
+ for(const s of S.slice().sort((a,b)=>b.area-a.area).map(tipis)){if(di(s))continue;O.push(s);if(!s.closed||s.pts.length<4)continue;const b=[1/0,1/0,-1/0,-1/0];for(const p of s.pts){b[0]=Math.min(b[0],p[0]);b[1]=Math.min(b[1],p[1]);b[2]=Math.max(b[2],p[0]);b[3]=Math.max(b[3],p[1]);}K.push({s,b});}return O;}
+function finBuild(S,levels,nm,rg,St){/* levels: Map(z -> {T:toe/irisan atas, C:crest/irisan bawah}) */const lv=[...levels.entries()].map(([k,v])=>({z:k/100,P:v.T,C:v.C&&v.C.length?v.C:v.T})).sort((a,b)=>a.z-b.z);const foot=footOf(St||S);const footP=foot.length?cClean(ClipperLib.Clipper.SimplifyPolygons(foot.map(r=>toC(r)),ClipperLib.PolyFillType.pftNonZero)):[];
  FIN={S:S.map(s=>({t:'fin',z:s.z,pts:s.pts})),lv,footP,nm,rg:rg||null,rc:new Map(),zmin:lv.length?lv[0].z:NaN,zmax:lv.length?lv[lv.length-1].z:NaN};
  let h='<b>'+esc(nm)+'</b>: '+lv.length+' level RL ('+f1(FIN.zmin)+' – '+f1(FIN.zmax)+').';if(!lv.length)h='<span class="bad">Tidak ada string bench tertutup di pit final.</span>';if(lv.length)h+=' <a href="#" class="del" id="sfdel">&#128465; Hapus batas</a>';$('sfinfo').innerHTML=h;const dd=$('sfdel');if(dd)dd.onclick=ev=>{ev.preventDefault();if(!confirm('Hapus batas pit final?'))return;FIN=null;STG=null;finDraw();pitRedraw();$('sfinfo').innerHTML='';$('s0st').textContent='';$('res').innerHTML='';};$('s0st').textContent=lv.length?'✓ '+lv.length+' RL':'';
  if(STG)STG=null;finDraw();pitRedraw();}
@@ -10,7 +16,7 @@ function finFromL(L,nm){const S=oldS(L),m=new Map();
   const fl=S.filter(s=>s.flat&&s.pure&&s.closed&&s.area>5);for(const s of fl){const P=cClean(ClipperLib.Clipper.SimplifyPolygons([toC(s.pts)],ClipperLib.PolyFillType.pftNonZero));
    /* string yang memuat string lain di RL sama = toe (kaki bench atas); yang tidak memuat = crest */const inner=fl.some(q=>q!==s&&Math.abs(q.z-s.z)<0.2&&q.area<s.area-5&&inPoly(q.pts[0],s.pts));addLv(m,s.z,P,inner?'T':'');}
   for(const v of m.values()){if(!v.T.length)v.T=v.C;}
-  /* permukaan pit final mematuhi string-nya (garis patah), supaya penampang raster yang membatasi staging sejalan dengan string crest/toe/jalan pit final */const tin=tinFrom(strRapat(L,10),30,!!window.__FINBRK,true);tin.G=gridOf(tin,1);finBuild(S,m,nm,tin);}
+  /* permukaan pit final mematuhi string-nya (garis patah), supaya penampang raster yang membatasi staging sejalan dengan string crest/toe/jalan pit final */const tin=tinFrom(strRapat(L,10),30,!!window.__FINBRK,true);tin.G=gridOf(tin,1);finBuild(S,m,nm,tin,tapakRapat(S));}
 $('sff').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(MODE!=='stage')$('mode').querySelector('[data-m="stage"]').click();winShow($('iw'),false);try{const L=await readFileL(f);setO(L[0][0]);finFromL(L,f.name);if(!TP.length)view('sw');}catch(err){alert(f.name+': '+err.message);}};
 $('sfsnap').onchange=()=>{if(STG)$('res').innerHTML+='<br><span class="warn">Jarak tangkap diubah — klik Buat staging lagi.</span>';};
 function finDraw(){clr(G.fin);if(!FIN||MODE!=='stage')return;/* garis final tembus pandang (terlihat walau di bawah topografi) */for(const s of FIN.S){const o=lineObj(s.pts.map(p=>[p[0],p[1],p[2]+0.05]),COL.fin,false,{transparent:true,opacity:.38,depthTest:false,depthWrite:false});o.renderOrder=2;G.fin.add(o);}}

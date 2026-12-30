@@ -6801,7 +6801,8 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
   Jalankan ulang optimasi lama, termasuk untuk model yang bloknya seragam, karena sel di tepi topografi ikut berubah sedikit.
 - **Permukaan as-built dan desain impor:** as-built yang titik konturnya sangat rapat dulu bisa kehilangan hampir seluruh permukaan hitungnya, dan volumenya jauh terlalu
   kecil **tanpa peringatan**. Pit final impor berlubang di lantai yang lebarnya lebih dari 30 m atau di ruas string yang panjang, sehingga volume Pit Schedule dan staging kurang.
-  **Hitung ulang** laporan yang memakai as-built hasil survei atau pit final impor.
+  **Hitung ulang** laporan yang memakai as-built hasil survei atau pit final impor, dan **buat ulang staging** yang dibatasi pit final impor: di bagian yang berlubang,
+  batas pit final dulu tidak terbaca. Impor kontur survei yang sangat rapat sebagai pit final juga jauh lebih cepat.
 - Ukuran sub-blok minimum kini mengikuti model, jadi hasil untuk pit atau poligon kecil tidak lagi bergantung pada blok mana yang kebetulan termuat.
 - **Batas yang diketahui:** aturan **proporsional** masih menilai batas poligon dan nomor bench dari pusat blok utuh. Untuk model dengan blok gabungan, pakai aturan bawaan
   (**pusat blok**).

@@ -150,6 +150,40 @@ pub(crate) fn foot_old(m: &Mesin, s: &[OldS]) -> Paths {
     u
 }
 
+/// `tapakRapat(S)` a8 0.1.54: impor > 50.000 titik ditipiskan 1 m dan string yang seluruhnya di dalam cincin lain dilewati (hanya untuk tapak); `None` = apa adanya.
+fn tapak_rapat(s: &[OldS]) -> Option<Vec<OldS>> {
+    if s.iter().map(|q| q.pts.len()).sum::<usize>() <= 50_000 {
+        return None;
+    }
+    let mut urut: Vec<&OldS> = s.iter().collect();
+    urut.sort_by(|a, b| b.area.total_cmp(&a.area));
+    let mut cincin: Vec<(Vec<[f64; 3]>, [f64; 4])> = Vec::new();
+    let mut o = Vec::new();
+    for q in urut {
+        let mut p = vec![q.pts[0]];
+        for v in &q.pts {
+            let u = p[p.len() - 1];
+            if hypot(v[0] - u[0], v[1] - u[1]) >= 1.0 {
+                p.push(*v);
+            }
+        }
+        let z = q.pts[q.pts.len() - 1];
+        if p[p.len() - 1] != z {
+            p.push(z);
+        }
+        let di = |(r, b): &(Vec<[f64; 3]>, [f64; 4])| p.iter().all(|v| v[0] >= b[0] && v[0] <= b[2] && v[1] >= b[1] && v[1] <= b[3]) && p.iter().all(|v| in_poly([v[0], v[1]], r));
+        if cincin.iter().any(di) {
+            continue;
+        }
+        if q.closed && p.len() >= 4 {
+            let b = p.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, v| [b[0].min(v[0]), b[1].min(v[1]), b[2].max(v[0]), b[3].max(v[1])]);
+            cincin.push((p.clone(), b));
+        }
+        o.push(OldS { pts: p, ..q.clone() });
+    }
+    Some(o)
+}
+
 /// satu level RL pit final: `P` = toe / irisan atas, `C` = crest / irisan bawah
 #[derive(Clone, Debug)]
 pub struct Lv {
@@ -281,7 +315,7 @@ impl Fin {
         // finBuild
         let mut lv: Vec<Lv> = mp.into_iter().map(|(k, t, c)| Lv { z: k as f64 / 100.0, c: if !c.is_empty() { c } else { t.clone() }, p: t }).collect();
         lv.sort_by(|a, b| a.z.partial_cmp(&b.z).unwrap());
-        let foot = foot_old(m, &s);
+        let foot = foot_old(m, tapak_rapat(&s).as_deref().unwrap_or(&s));
         let foot_p = if !foot.is_empty() {
             // footOf mengembalikan cincin dunia (ringOf) lalu toC lagi
             let rings: Paths = foot.iter().map(|r| kl.to_c(&kl.ring_of(r))).collect();

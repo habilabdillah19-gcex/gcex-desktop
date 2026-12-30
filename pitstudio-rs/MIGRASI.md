@@ -489,6 +489,9 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
   sangat rapat batas itu hanya ± 1 m dan pembuangan merambat ke seluruh permukaan. Kini batasnya paling sedikit 30 m (`lantai`). Raster desain impor (`tin_html` dengan `max_e`,
   `tin_pit::tin_desain_impor` = `finFromL`) merapatkan string 10 m (`str_rapat`) dan hanya membuang segitiga > 30 m yang tersambung ke tepi (`tepi_panjang` = `tinTepi`); dulu semua dibuang.
   Di HTML opsi `lantai` dipasang ke salinan `tinz.js` oleh `bangun_ps.py`; **GC-Ex tidak diubah** dan memakai resep lama. Regresi HTML 47, native `permukaan_rapat`.
+  Pada `stg.pit.json`, raster pit final yang lama kosong di 39 % luasnya, jadi hasil staging ikut berubah. Kunci yang memakainya direkam ulang dari HTML versi asal tiap kunci yang hanya
+  `tinFrom` / `finFromL`-nya diganti versi 0.1.54; versi asal tanpa tambalan menghasilkan kunci lama (kecuali tanggal cetak).
+- **Tapak impor rapat** (`tapakRapat` / `tapak_rapat`): di atas 50.000 titik, string untuk `footOf` ditipiskan 1 m dan yang seluruhnya di dalam cincin lain dilewati.
 - **Belum**: aturan proporsional menguji poligon dan bench dari pusat blok utuh; tampilan 3D memilih blok menurut pusatnya.
 
 ### 0.9.9 (30 Des 2026) — lereng menurut azimut + transisi antarzona

@@ -8,7 +8,7 @@
 
 use crate::cadangan::{Aturan, Rinci, Cakupan, each_kol, px_frac, sub_n};
 use crate::mdl::ModelBlok;
-use crate::tin::{Tin, delaunay, js_hypot};
+use crate::tin::{Tin, delaunay};
 use std::collections::HashMap;
 
 // ---------------------------------------------------------------- raster & TIN HTML
