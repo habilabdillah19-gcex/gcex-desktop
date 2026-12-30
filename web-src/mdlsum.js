@@ -25,6 +25,7 @@ function bsRender(R){var d=$('bsDlg');if(!d)return;var S=bsPar(),m=BX.m,A=bsAttr
   if(R&&R.err)h+='<div class=warn>&#9888; '+bxE(R.err)+'</div>'+(R.cache&&SA.mdlCacheHtml?SA.mdlCacheHtml():'');
   if(R&&R.busy)h+='<div class=hint>&#8987; '+(R.msg?bxE(R.msg):'Menghitung&hellip;')+'</div>';
   if(R&&R.rows&&R.con)h+='<div class=hint><b>'+bxE(R.con)+'</b></div>';
+  if(R&&R.rows&&R.par&&R.par.sub)h+='<div class=hint>'+bxE(R.par.sub)+'</div>';
   if(R&&R.rows){var f=function(a,v){return v==null?'-':(window.elF?elF(a,v):v.toFixed(3));};
     h+='<div class=bstb><table class=pltb><tr><th>RL atas</th><th>RL bawah</th><th>Blok</th><th>Volume (m3)</th><th>Ton</th>'+A.map(function(a){return '<th>'+bxE(a)+'</th>';}).join('')+'</tr>'+
       R.rows.filter(function(r){return S.hide0===false||r.ton>0;}).map(function(r){return '<tr><td>'+lyFmt(r.top)+'</td><td>'+lyFmt(r.bot)+'</td><td>'+r.n.toLocaleString()+'</td><td>'+Math.round(r.vol).toLocaleString()+'</td><td>'+Math.round(r.ton).toLocaleString()+'</td>'+A.map(function(a){return '<td>'+f(a,r.grade[a])+'</td>';}).join('')+'</tr>';}).join('')+
@@ -53,10 +54,10 @@ async function bsStream(S,A,con){var m=BX.m,U=BX.ui,f=bsFile(),bench=+S.bench,re
   var fp=con.pit?bsZf('pit'):null,ft=con.topo?bsZf('topo'):null;if(con.pit&&!fp)throw new Error('Desain pit belum ada.');if(con.topo&&!ft)throw new Error('Topografi belum ada.');
   var RT=H.root,VL=[],l;for(l=0;l<32;l++)VL.push(RT[0]*RT[1]*RT[2]*Math.pow(2,-3*l));
   var G={},key=[],ox=(typeof offX!=='undefined'&&isFinite(offX))?offX:0,oy=(typeof offY!=='undefined'&&isFinite(offY))?offY:0,j,nPit=0,nTopo=0;
-  /* 0.24.125: blok induk octree dipecah ke sub-blok minimum (rpsub.js; ukuran minimum = blok terkecil model yang dimuat):
+  /* 0.24.125: blok induk octree dipecah ke sub-blok minimum (rpsub.js; ukuran minimum = rpSubMin, sama dengan Reporting BM):
      tiap sub-blok diuji pit / topografi dari pusatnya dan masuk bench menurut pusatnya, bagian volume = 1 / jumlah sub-blok.
      Blok yang semua sub-bloknya terbuang dicatat sekali (alasan sub-blok pertama); jumlah blok dihitung sekali. */
-  var SUB=window.rpSubMin?rpSubMin(m):null;
+  var SUB=window.rpSubMin?rpSubMin(m):null,kLv=[],nLv=[];
   var add=function(k,vol,t,VAL,first){var o=G[k];if(!o){o=G[k]={n:0,vol:0,ton:0,s:new Float64Array(na),w:new Float64Array(na)};key.push(k);}
     if(first)o.n++;o.vol+=vol;o.ton+=t;for(var q=0;q<na;q++){var v=VAL[kA[q]][0];if(isFinite(v)&&v>-1e20){o.s[q]+=v*t;o.w[q]+=t;}}};
   var scan=function(cx,cy,cz,Lv,VAL){
@@ -66,12 +67,16 @@ async function bsStream(S,A,con){var m=BX.m,U=BX.ui,f=bsFile(),bench=+S.bench,re
       if(fp){var zp=fp(cx-ox,cy-oy);if(zp==null||!(cz>=zp)){nPit++;return;}}
       if(ft){var zt=ft(cx-ox,cy-oy);if(zt==null||!(cz<=zt)){nTopo++;return;}}
       add(Math.ceil((cz-ref)/bench-1e-9)-1,vol,t,VAL,true);return;}
-    var nx=N[0],ny=N[1],nz=N[2],Nc=nx*ny*nz,dx=bx/nx,dy=by/ny,dz=bz/nz,X0=cx-bx/2+dx/2,Y0=cy-by/2+dy/2,Z0=cz-bz/2+dz/2,first=0,ada=false;
+    var nx=N[0],ny=N[1],nz=N[2],Nc=nx*ny*nz,dx=bx/nx,dy=by/ny,dz=bz/nz,X0=cx-bx/2+dx/2,Y0=cy-by/2+dy/2,Z0=cz-bz/2+dz/2,first=0,ada=false;rpSubCek(N,bx,by,bz);
+    for(var c=0;c<nz;c++){kLv[c]=Math.ceil(((nz>1?Z0+c*dz:cz)-ref)/bench-1e-9)-1;nLv[c]=0;}
+    /* per kolom: pit / topografi dibaca sekali, lapis yang lolos dicacah; volume dijumlahkan sekali per lapis (P08) */
+    var awal=-1;
     for(var a=0;a<nx;a++){var xs=nx>1?X0+a*dx:cx;for(var b=0;b<ny;b++){var ys=ny>1?Y0+b*dy:cy,zp2=fp?fp(xs-ox,ys-oy):null,zt2=ft?ft(xs-ox,ys-oy):null;
-      for(var c=0;c<nz;c++){var zs=nz>1?Z0+c*dz:cz;
+      for(c=0;c<nz;c++){var zs=nz>1?Z0+c*dz:cz;
         if(fp&&(zp2==null||!(zs>=zp2))){if(!first)first=1;continue;}
         if(ft&&(zt2==null||!(zs<=zt2))){if(!first)first=2;continue;}
-        add(Math.ceil((zs-ref)/bench-1e-9)-1,vol/Nc,t/Nc,VAL,!ada);ada=true;}}}
+        nLv[c]++;if(awal<0)awal=c;}}}
+    if(awal>=0){ada=true;add(kLv[awal],vol*nLv[awal]/Nc,t*nLv[awal]/Nc,VAL,true);for(c=0;c<nz;c++)if(nLv[c]&&c!==awal)add(kLv[c],vol*nLv[c]/Nc,t*nLv[c]/Nc,VAL,false);}
     if(!ada){if(first===1)nPit++;else nTopo++;}};
   BX.bsStop=0;var keep=A.concat(cA?[cA]:[]).concat(U.sgCol?[U.sgCol]:[]),last=0;
   var r=await SA.readMDLraw(f,function(pc,nk,nr){if(Date.now()-last<400)return;last=Date.now();var s=(Date.now()-t0)/1000;bsRender({busy:1,stop:1,msg:'Membaca seluruh file: '+pc+'% \u00b7 '+nr.toLocaleString()+' blok \u00b7 '+s.toFixed(0)+' dtk'});},{head:H,keep:keep,scan:scan,cancel:function(){return !!BX.bsStop;}});
@@ -79,8 +84,8 @@ async function bsStream(S,A,con){var m=BX.m,U=BX.ui,f=bsFile(),bench=+S.bench,re
   var T={n:0,vol:0,ton:0,s:new Float64Array(na),w:new Float64Array(na)};
   var rows=key.map(function(k){var o=G[k],g={};for(j=0;j<na;j++){g[A[j]]=o.w[j]?o.s[j]/o.w[j]:null;T.s[j]+=o.s[j];T.w[j]+=o.w[j];}T.n+=o.n;T.vol+=o.vol;T.ton+=o.ton;return{bot:ref+k*bench,top:ref+(k+1)*bench,n:o.n,vol:o.vol,ton:o.ton,grade:g};});
   var tg={};for(j=0;j<na;j++)tg[A[j]]=T.w[j]?T.s[j]/T.w[j]:null;
-  return{rows:rows,total:{n:T.n,vol:T.vol,ton:T.ton,grade:tg},attrs:A,par:{bench:bench,ref:ref,cut:cut,cutA:cA,pit:!!con.pit,topo:!!con.topo},n_model:r.nRead,file:f.name,
-    con:'Batas: '+[con.pit?'di dalam desain pit':'',con.topo?'di bawah topografi':''].filter(Boolean).join(' + ')+' (titik tengah blok, cara Surpac) \u00b7 '+r.nRead.toLocaleString()+' blok dibaca dari file, '+T.n.toLocaleString()+' masuk \u00b7 '+((Date.now()-t0)/1000).toFixed(0)+' dtk'};}
+  return{rows:rows,total:{n:T.n,vol:T.vol,ton:T.ton,grade:tg},attrs:A,par:{bench:bench,ref:ref,cut:cut,cutA:cA,pit:!!con.pit,topo:!!con.topo,sub:rpSubTeks(SUB)},n_model:r.nRead,file:f.name,
+    con:'Batas: '+[con.pit?'di dalam desain pit':'',con.topo?'di bawah topografi':''].filter(Boolean).join(' + ')+' (titik tengah sub-blok, cara Surpac) \u00b7 '+r.nRead.toLocaleString()+' blok dibaca dari file, '+T.n.toLocaleString()+' masuk \u00b7 '+((Date.now()-t0)/1000).toFixed(0)+' dtk'};}
 async function bsRun(){var S=bsPar(),U=BX.ui,A=bsAttrs(),m=BX.m;bsRender({busy:1});
   if(bsConAda()&&(S.pit||S.topo)){try{var stN={};(m.mdl.st||[]).forEach(function(a){if(a.type!==3)stN[a.name]=1;});var As=A.filter(function(a){return stN[a];});if(!As.length)throw new Error('Tidak ada elemen laporan berupa atribut angka tersimpan di file (atribut kalkulasi tidak dipakai di sini).');var Rs=await bsStream(S,As,{pit:!!S.pit,topo:!!S.topo});Rs.ver=BX.ver;bsRender(Rs);}catch(e){bsRender({err:String(e&&e.message||e)});}return;}
   if(!bsBack()){setTimeout(function(){try{var R=bsLocal(S,A);R.ver=BX.ver;bsRender(R);}catch(e){bsRender({err:String(e&&e.message||e)});}},20);return;}
@@ -88,8 +93,8 @@ async function bsRun(){var S=bsPar(),U=BX.ui,A=bsAttrs(),m=BX.m;bsRender({busy:1
   try{for(;;){var st=await gcexDesktop.api('/mdl/open',{path:m.mdl.path});if(st.state==='ready')break;if(st.state==='error')throw new Error(st.error||'cache gagal');
       bsRender({busy:1,msg:'Membangun cache seluruh model (sekali saja): '+Math.round(st.pct||0)+'% \u00b7 '+(+st.n||0).toLocaleString()+' blok'});await new Promise(function(r){setTimeout(r,800);});}}
   catch(e){bsRender({err:String(e&&e.message||e),cache:1});return;}
-  try{var cut=String(S.cut).trim()===''?null:parseFloat(S.cut);var j=await gcexDesktop.api('/mdl/benches',{path:m.mdl.path,bench:+S.bench,ref:+S.ref,attrs:A,sg_col:U.sgCol||null,sg:+U.sg||2.6,sg_zero:bxSGeff()>0?'rep':'zero',sg_rep:bxSGeff()>0?bxSGeff():null,cut_attr:cut==null?null:S.cutA,cut:cut});
-    j.attrs=A;j.par={bench:S.bench,ref:S.ref,cut:cut,cutA:S.cutA};j.ver=BX.ver;bsRender(j);}catch(e){bsRender({err:String(e&&e.message||e)});}}
+  try{var cut=String(S.cut).trim()===''?null:parseFloat(S.cut),Sb=window.rpSubMin?rpSubMin(m):null;var j=await gcexDesktop.api('/mdl/benches',{path:m.mdl.path,bench:+S.bench,ref:+S.ref,attrs:A,sg_col:U.sgCol||null,sg:+U.sg||2.6,sg_zero:bxSGeff()>0?'rep':'zero',sg_rep:bxSGeff()>0?bxSGeff():null,cut_attr:cut==null?null:S.cutA,cut:cut,sub_min:Sb?[Sb.x,Sb.y,Sb.z]:null});
+    j.attrs=A;j.par={bench:S.bench,ref:S.ref,cut:cut,cutA:S.cutA,sub:rpSubTeks(Sb)};j.ver=BX.ver;bsRender(j);}catch(e){bsRender({err:String(e&&e.message||e)});}}
 /* Mirror persis backend `bench_summary` (backend/gcex_backend/mdl_io.py):
    - bench blok ditentukan titik TENGAHNYA: k = ceil((z-ref)/bench - 1e-9) - 1, jadi (bawah, atas]; blok induk octree
      dibagi dulu ke irisan setinggi sub-blok minimum (0.24.125, rpsub.js) dan tiap irisan masuk bench menurut pusatnya,
@@ -124,10 +129,10 @@ function bsLocal(S,A){var m=BX.m,U=BX.ui,bench=+S.bench,ref=+S.ref;
     return{bot:ref+k*bench,top:ref+(k+1)*bench,n:o.n,vol:o.vol,ton:o.ton,grade:g};});
   var tg={};for(j=0;j<na;j++)tg[A[j]]=T.w[j]?T.s[j]/T.w[j]:null;
   return{rows:rows,total:{n:T.n,vol:T.vol,ton:T.ton,grade:tg},attrs:A,
-         par:{bench:bench,ref:ref,cut:cut,cutA:cA},n_model:m.n,file:(m.mdl&&m.mdl.file)||m.name};}
+         par:{bench:bench,ref:ref,cut:cut,cutA:cA,sub:rpSubTeks(SUB)},n_model:m.n,file:(m.mdl&&m.mdl.file)||m.name};}
 function bsCsv(){var R=BX.bsR;if(!R||!R.rows)return;var A=R.attrs,o=[['RL_atas','RL_bawah','Blok','Volume_m3','Ton'].concat(A).join(',')];R.rows.forEach(function(r){o.push([r.top,r.bot,r.n,r.vol.toFixed(2),r.ton.toFixed(2)].concat(A.map(function(a){return r.grade[a]==null?'':r.grade[a].toFixed(5);})).join(','));});
   o.push(['TOTAL','',R.total.n,R.total.vol.toFixed(2),R.total.ton.toFixed(2)].concat(A.map(function(a){return R.total.grade[a]==null?'':R.total.grade[a].toFixed(5);})).join(','));
-  o.push('');o.push('Parameter,bench '+R.par.bench+' m,acuan RL '+R.par.ref+(R.par.cut!=null?',cut-off '+R.par.cutA+' >= '+R.par.cut:',tanpa cut-off')+(R.par.pit?',di dalam desain pit':'')+(R.par.topo?',di bawah topografi':'')+',SG '+(BX.ui.sgCol?BX.ui.sgCol+' ('+('<=0 = '+bxSGeff())+')':'tetap '+BX.ui.sg));
+  o.push('');o.push('Parameter,bench '+R.par.bench+' m,acuan RL '+R.par.ref+(R.par.cut!=null?',cut-off '+R.par.cutA+' >= '+R.par.cut:',tanpa cut-off')+(R.par.pit?',di dalam desain pit':'')+(R.par.topo?',di bawah topografi':'')+(R.par.sub?',"'+R.par.sub+'"':'')+',SG '+(BX.ui.sgCol?BX.ui.sgCol+' ('+('<=0 = '+bxSGeff())+')':'tetap '+BX.ui.sg));
   dgDl(o.join('\r\n')+'\r\n','Ringkasan_PerRL_'+String(BX.m.name).replace(/[^A-Za-z0-9_-]+/g,'_')+'.csv','text/csv');}
 (function(){var _p=window.bxPanel;if(!_p)return;bxPanel=function(){var r=_p.apply(this,arguments);
   try{var b=$('bxBody');if(b&&bsOn()&&!b.querySelector('.bsbtn')){var st=$('bxStat'),d=document.createElement('div');d.className='bsbtn';

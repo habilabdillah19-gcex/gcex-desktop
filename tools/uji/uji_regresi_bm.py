@@ -11,6 +11,7 @@ Kasus:
   5. Simpan project (.dh3d) -> buka di konteks browser BARU (IndexedDB kosong): block model identik
      (jumlah, pusat, ukuran blok, rotasi, kolom kadar) dan jumlah collar data latihan sama.
   6. Blok induk octree dipecah ke sub-blok minimum di Reporting BM dan ringkasan per RL.
+  10. As-Mined dengan susunan pick-up lapangan (ACT / PROG beberapa hari dan flitch): volume, lantai, atap, kelas, tujuan, .mdl.
   9. (dijalankan pertama) Syarat penggunaan: teks yang diperbarui meminta persetujuan ulang, per aplikasi.
   7. CSV 200.000 blok tanpa kolom ukuran: ukuran blok tidak terbaca kelipatannya (7a impor, 7b buka folder proyek lama).
 Pakai : python tools/uji/uji_regresi_bm.py [--html path/ke/index.html]   (keluar 0 bila semua LULUS, 1 bila ada GAGAL)
@@ -154,6 +155,66 @@ def kasus_ukuran_csv(pg):
         benar(r['B']) and 'dikoreksi' in r['B']['warn'] and 'dikoreksi' not in r['C']['warn'], '' if benar(r['B']) else r['B'])
 
 
+ASMINED = r"""async ()=>{
+  var RUMUS='IIF(AU<0.3,"WASTE", IIF(AU>=0.3 AND AU<0.40,"MO", IIF(sxs>0.6 AND AU>=0.4 AND AU <0.6,"PO", IIF(AU>=0.40 AND AU<1,"LG",IIF(AU>=1 AND AU<3,"HG",IIF(AU>=3,"SG","material_type"))))))';
+  var tidur=function(n){return new Promise(function(r){setTimeout(r,n)})},T=[[1009.5,2009.5],[1020.5,2009.5],[1020.5,2020.5],[1009.5,2020.5]],o={};
+  /* 30 x 30 m, RL 90-99, blok 6 x 6 x 3 m; satu blok pojok dipecah 1,5 x 1,5 x 0,75 m */
+  var model=function(au,stot,sxs,buang){var B=[];for(var i=0;i<5;i++)for(var j=0;j<5;j++)for(var k=0;k<3;k++){if(buang&&i===2&&j===2)continue;if(i+j+k)B.push([i*6+3,j*6+3,k*3+1.5,6,6,3]);
+      else for(var q=0;q<64;q++)B.push([(q%4+.5)*1.5,((q>>2)%4+.5)*1.5,((q>>4)+.5)*.75,1.5,1.5,.75]);}
+    var n=B.length,f=function(a,c,K){return K.from(B,function(b){return b[c]+a});},isi=function(v){return new Float32Array(n).fill(v)};
+    return {name:'fiktif',n:n,x:f(1000,0,Float64Array),y:f(2000,1,Float64Array),z:f(90,2,Float64Array),sx:f(0,3,Float32Array),sy:f(0,4,Float32Array),sz:f(0,5,Float32Array),num:{AU:isi(au),SG:isi(2),stot:isi(stot),sxs:isi(sxs)},cat:{},mdl:{expr:{material_type:RUMUS,mat_ss:'IIF(AU<0.3,"BLANK", IIF(AU>=0.3 AND stot <0.6,"OX", IIF(AU>=0.3 AND stot>=0.6, "SF", "mat_ss")))'}},ext:[1000.75,1027,2000.75,2027,90.375,97.5]};};
+  var csv=function(z){var s='',n=0;for(var a=0;a<4;a++)for(var t=0;t<3;t++){var p=T[a],q=T[(a+1)%4],f=t/3;s+=(++n)+','+(p[0]+(q[0]-p[0])*f).toFixed(3)+','+(p[1]+(q[1]-p[1])*f).toFixed(3)+','+z.toFixed(3)+',204\n';}return s;};
+  var baru=function(m,am,data){BX.m=m;BX.ver++;BX.ui=bxDefUI(m);BX.ui.sgCol='SG';BX.ui.am=am||{attr:'AU'};if(data)BX.ui.amData=data;AM.D=null;AM.res={};AM.comps=[];AM.holes=[];LY.ix=LY.fc=null;amU().attr='AU';if(!am)amR().auto=false;return amR();};
+  var tunggu=async function(f){for(var i=0;i<400&&!f();i++)await tidur(20);if(!f())throw new Error('berkas uji tidak terbaca');await tidur(20);};
+  var act=async function(nm,z){amBndFile([new File([csv(z)],nm)]);await tunggu(function(){return amBndAll().length});},titik=async function(nm,z,k){k=k||'pts';amPtsFile([new File([csv(z)],nm)],k);await tunggu(function(){return (amD()[k]||[]).some(function(q){return q.f===nm})});};
+  var hitung=function(b,cm){var L=lyU();L.fh=+(b[0]-b[1]).toFixed(4);L.top=b[0];L.bot=b[1];L.calcM=cm;LY.ix=LY.fc=null;amRun(true);var r=AM.res[lyFmt(b[0])+'_'+lyFmt(b[1])];return [r.sum.vol,r.cells.filter(function(c){return c.p<0}).length];};
+  var kode=function(){return amAllInfo().map(function(I){return I.ore+'>'+I.dest});};
+  for(var bg=0;bg<2;bg++){baru(model(.8,.3,0,bg));await act('ACT_SO261228OB_99_96_Z9.csv',99);await titik('PROG261229ORE_Z9.csv',96);o[bg?'luar':'dalam']=hitung([99,96],'surpac');}
+  baru(model(.8,.3,0));await act('ACT_SO261229OB_96_94-5_Z9.csv',95.8);var P=[['28',95.2],['29',95.9],['30',94.3],['31',93]];for(var i=0;i<4;i++)await titik('PROG2612'+P[i][0]+'ORE_Z9.csv',P[i][1]);o.lantai=hitung([96,94.5],'clip')[0];
+  baru(model(.8,.3,0));await act('ACT_SO261229OB_96_94-5_Z9.csv',96);await titik('PROG261220ORE_Z9.csv',95.2);await titik('PROG261227ORE_Z9.csv',94.6);o.lampau=hitung([96,94.5],'clip')[0];
+  baru(model(.8,.3,0));await act('ACT_SO261229OB_96_94-5_Z9.csv',95.8);await titik('ACT_SO261229OB_97-5_96_Z9.csv',97,'ptsR');await titik('ACT_SO261227OB_96_94-5_Z9.csv',95.4,'ptsR');await titik('PROG261230ORE_Z9.csv',94.5);o.atap=hitung([96,94.5],'clip')[0];
+  o.tumpuk=[];for(var tg of ['29','28']){baru(model(.8,.3,0));await act('ACT_SO261229OB_97-5_96_Z9.csv',97.5);amBndFile([new File([csv(95.8)],'ACT_SO2612'+tg+'OB_96_94-5_Z9.csv')]);await tunggu(function(){return amBndAll().length>1});await titik('PROG261229ORE_Z9.csv',95.5);await titik('PROG261230ORE_Z9.csv',94.5);o.tumpuk.push(hitung([97.5,96],'clip')[0]);}
+  hitung([97.5,96],'surpac');amBndAll()[1].date='2026-12-29';o.basi=[amAllInfo()[0].stale];hitung([97.5,96],'surpac');o.basi.push(amAllInfo()[0].stale);amBndAll()[1].on=false;o.basi.push(amAllInfo()[0].stale);
+  o.kode=[];var K=[[.5,.3,0],[.5,.3,.9],[1.5,.59,0],[1.5,.6,0],[1.5,.8,0],[1.5,.81,0]];for(i=0;i<K.length;i++){baru(model.apply(null,K[i]));await act('ACT_SO261228OB_96_94-5_Z9.csv',96);hitung([96,94.5],'clip');o.kode.push(kode()[0]);}
+  baru(model(.5,.3,0));o.tuju=['WSOX','WSTR','SGOX','SGSF','HGOX','POSF','LGSF','LGTR','MOTR','POTR','POOX','LGOX'].map(function(k){return (amDst(k)||{}).d});o.kunci=amSGKey().slice(-3);
+  var dst=[['SG*','ROM'],['HG*','ROM'],['LGSF','SPL'],['MOSF','SPL'],['*OX','SPO'],['WS*','WD']].map(function(q){return {o:q[0],d:q[1],l:q[1],j:''}}),cls=[['MO',.3,.4],['PO',.4,.6],['LG',.4,1],['HG',1,3],['SG',3,'']].map(function(q){return {m:q[0],lo:q[1],hi:q[2],n:1,c:'#111111'}});
+  var pol=function(id,tgl,g,sx){return {id:id,name:id,top:96,bot:94.5,pts:T,on:true,date:tgl,shift:'DS',ore:'',dest:'',st:{n:9,ne:0,v:10,t:20,tu:0,cm:'surpac',key:'surpac|',sgM:2,gA:g,gO:g,ag:1,sx:sx,attr:'AU',sxA:'stot'}}};
+  baru(model(.5,.7,0),{attr:'AU',reg:{auto:false,cls:cls,dst:dst,clsCek:2,clsSrc:'aturan kolom material_type di block model',sxs:'sxs',sxsThr:.8,sdef:'surpac',floor:'pickup',roof:'pickup'}},
+    {sets:{},bnd:[pol('a','2026-12-20',.5,.7),pol('b','2026-12-20',.1,.3),pol('c','2026-12-21',.5,.7),pol('d','2026-12-21',.1,.3)],lock:{'2026-12-20|DS':{t:'2026-12-20T00:00:00Z',ids:['a','b'],n:2,ton:40,via:'CSV'}}});o.lama=kode();o.kolom=amR().sxs;AMN.pakaiKelas(true);o.lama2=kode();
+  return o;}"""
+
+ASMINED_MDL = r"""async (a)=>{BX.ui.am={attr:'au'};delete BX.ui.amData;AM.D=null;AM.res={};AM.comps=[];amR().auto=false;var O=a.O,L=lyU();L.fh=3;L.top=O[2]+13.5;L.bot=O[2]+10.5;L.calcM='surpac';LY.ix=LY.fc=null;
+  amBndAdd([[10,10],[80,10],[80,80],[10,80]].map(function(p){return [O[0]+p[0],O[1]+p[1]]}),'P',{top:L.top,bot:L.bot});amRun(true);
+  var bl=null,_c=URL.createObjectURL,_k=HTMLAnchorElement.prototype.click,_g=window.gxSimpan;URL.createObjectURL=function(b){bl=b;return _c.call(URL,b)};HTMLAnchorElement.prototype.click=function(){};try{amMdl();}finally{URL.createObjectURL=_c;HTMLAnchorElement.prototype.click=_k;}
+  var u=new Uint8Array(await bl.arrayBuffer()),f=new File([u],'asmined.mdl'),H=await SA.mdlHead(f),dv=new DataView(u.buffer),kol=function(x,y,z){return [x,y,z].map(function(v){return Math.round(v*1e3)}).join()};
+  var sel=[];Object.keys(AM.res).forEach(function(k){AM.res[k].cells.forEach(function(c){sel.push(kol(c.x,c.y,c.z))})});var dx=amGrid().dx;
+  var m=await SA.mdlRun(f,H,{lo:null,hi:null,pit:false,topo:false,keep:H.attrs.map(function(q){return q.name})},[],[],function(){},null),b=[];for(var i=0;i<m.n;i++)b.push(kol(m.x[i],m.y[i],m.z[i]));
+  return {L:[dv.getInt32(H.nmB+6),dv.getInt32(H.nmB+10)],root:H.root[0]/dx,n:sel.length,sama:sel.sort().join('|')===b.sort().join('|')};}"""
+
+
+def kasus_asmined(pg):
+    """Bug (uji As-Mined Zona 2, 30 Des 2026). Susunan pick-up meniru lapangan: satu tanggal ACT berisi beberapa flitch, dan PROG hari itu
+    masih setinggi ATAP flitch yang baru digali keesokan harinya. Poligon 11 x 11 m memotong blok induk 6 x 6 x 3 m."""
+    r = pg.evaluate(ASMINED)
+    d = lambda a, b: abs(a - b) <= 1e-6 * b
+    cek('10a cara Surpac: sel blok model yang tepinya terpotong bukan "di luar model": %s m3 (harus 108), %s sel luar (harus 0)' % tuple(r['dalam']), d(r['dalam'][0], 108) and r['dalam'][1] == 0)
+    cek('10b lubang di sebaran model tetap dihitung: %s m3 (harus 108)' % r['luar'][0], d(r['luar'][0], 108) and r['luar'][1] == 64)
+    cek('10c lantai = PROG pertama yang sudah di bawah atap: %.2f m3 (harus 181.50)' % r['lantai'], d(r['lantai'], 121 * 1.5))
+    cek('10d tanpa PROG sesudahnya, lantai = PROG terbaru: %.2f m3 (harus 169.40)' % r['lampau'], d(r['lampau'], 121 * 1.4))
+    cek('10e atap tidak tercampur flitch / hari lain: %.2f m3 (harus 157.30)' % r['atap'], d(r['atap'], 121 * 1.3))
+    cek('10j lantai flitch atas = atap flitch di bawahnya yang digali di hari yang sama; berubah = kedaluwarsa', d(r['tumpuk'][0], 121 * 1.7) and d(r['tumpuk'][1], 121 * 2.0) and r['basi'] == [True, False, True], [r['tumpuk'], r['basi']])
+    cek('10f kelas bersyarat dan OX / TR / SF (0,6 dan 0,8)', r['kode'] == ['LGOX>SPO', 'POOX>SPO', 'HGOX>ROM', 'HGTR>ROM', 'HGTR>ROM', 'HGSF>ROM'], r['kode'])
+    cek('10g tujuan waste, SG, PO', r['tuju'] == ['WD', 'WD', 'ROM', 'ROM', 'ROM', 'SPL', 'SPL', 'ROM', 'SPL', 'SPL', 'SPO', 'SPO'], r['tuju'])
+    t = ['POOX>SPO', 'WSOX>SPO']
+    cek('10h proyek lama: yang terkunci tetap, sisanya ikut aturan baru; hasil lama ditandai kedaluwarsa', r['lama'] == t + ['LGTR>ROM', 'WSOX>WD'] and r['lama2'][:2] == t and r['kunci'] == '|v2' and r['kolom'] == 'stot', [r['kolom'], r['lama'], r['lama2'], r['kunci']])
+    import mdl_induk as MI
+    oo = pg.evaluate('[window.offX||0, window.offY||0]'); O = (round(oo[0]) - 96.0, round(oo[1]) - 96.0, 200.0)
+    f = Path(tempfile.mkdtemp(prefix='uji_bm_am_')) / 'bm_induk_uji.mdl'; MI.tulis(f, O)
+    pg.evaluate(IMPOR_MDL, [list(f.read_bytes()), f.name])
+    r = pg.evaluate(ASMINED_MDL, {'O': O})
+    cek('10i .mdl as-mined dari induk 5 tingkat: tingkat %s (harus 10), %d sub-blok terbaca ulang di posisi sama' % (r['L'], r['n']), r['L'] == [10, 10] and r['root'] == 1024 and r['n'] > 0 and r['sama'], r)
+
+
 def kasus_syarat():
     """Bug (24 Des 2026): electron/main.js memakai satu tanggal tetap, sehingga pengguna lama tidak diminta menyetujui teks syarat
     yang diperbarui 27 Nov 2026. Versi wajib dibaca dari teks syarat aplikasi itu sendiri."""
@@ -240,6 +301,8 @@ with sync_playwright() as pw:
         kasus_blok_induk(pg)
         # 7. ukuran blok CSV tanpa kolom ukuran (bug 24 Des 2026)
         kasus_ukuran_csv(pg)
+        # 10. As-Mined dengan pick-up beberapa hari (30 Des 2026)
+        kasus_asmined(pg)
         cek('8 tidak ada galat halaman sepanjang uji', not err, err[:2])
     except Exception as ex_:
         cek('galat tak terduga: %s' % str(ex_)[:200], False)

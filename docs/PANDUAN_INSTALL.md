@@ -6828,3 +6828,57 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - Ukuran sub-blok minimum kini mengikuti model, jadi hasil untuk pit atau poligon kecil tidak lagi bergantung pada blok mana yang kebetulan termuat.
 - **Batas yang diketahui:** aturan **proporsional** masih menilai batas poligon dan nomor bench dari pusat blok utuh. Untuk model dengan blok gabungan, pakai aturan bawaan
   (**pusat blok**).
+
+## 412. Block Model 0.24.129 (HTML) dan NATIVE 0.14.0 — As-Mined dengan pick-up beberapa hari (30 Des 2026)
+
+- **Hitung ulang** flitch yang belum terkunci: hasil lama ditandai kedaluwarsa. Poligon yang sudah dikunci (sudah dilaporkan) tidak berubah,
+  termasuk kode ore dan tujuannya.
+- **Cara Surpac** tidak lagi menambah volume di tepi poligon. Blok induk besar masih dinilai dari titik tengahnya.
+- **Pick-up beberapa hari boleh diimpor sekaligus.** Tanggal dibaca dari nama berkas (`ACT_SO261229OB_…`, `PROG261230ORE_…`):
+  - lantai memakai PROG pertama sejak tanggal poligon yang elevasinya sudah turun ke pita lantai flitch itu;
+  - atap memakai titik ACT flitch dan tanggalnya sendiri;
+  - berkas tanpa tanggal di namanya selalu ikut dipakai.
+- **Oksidasi tiga kelas:** OX di bawah 0,6, TR 0,6 sampai 0,8, SF di atas 0,8. Batasnya di *Oksidasi & tujuan* / *Kelas ore, oksidasi & tujuan
+  dumping*.
+- Waste oksida kini ke Waste Dump, bukan Stockpile Oksida. SG ikut tujuan HG.
+- Kelas yang di rumus block model punya syarat atribut lain (mis. PO hanya bila sxs > 0,6) hanya dipakai bila syaratnya terpenuhi.
+- `.mdl` as-mined selalu punya minimal 10 tingkat octree supaya terbaca penuh di Surpac.
+
+## 413. Block Model 0.24.130 (HTML) dan NATIVE 0.14.1 — As-Mined dua flitch di hari yang sama (30 Des 2026)
+
+- Bila dua flitch digali di hari yang sama, **lantai flitch atas memakai atap flitch di bawahnya** di area yang bertampalan. Galiannya tidak lagi
+  terhitung di dua flitch. Di luar area itu lantainya tetap dari PROG.
+- Impor ACT semua flitch hari itu dulu, baru hitung. Bila flitch bawah ditambah atau diubah belakangan, flitch atas ditandai kedaluwarsa.
+- Ore low grade transisi (`LGTR`) ke ROM. `MOTR` dan `POTR` ke Stockpile LG (sejak 0.24.131 / native 0.14.2).
+
+## 414. Block Model 0.24.132 + NATIVE 0.15.0, Pit Studio 0.1.55 — batas permukaan dan perbaikan laporan (30 Des 2026)
+
+**Blok di batas topografi / desain pit** (rincian dan angka uji: `BATAS_PERMUKAAN_SUBBLOK.md`):
+- Blok induk dipecah ke **sub-blok minimum** yang dibaca dari header `.mdl` atau dari seluruh berkas, bukan lagi dari blok terkecil yang kebetulan
+  termuat. Letaknya: **Block Model › Sub-blok minimum**; bisa diisi sendiri. Ukuran dan sumbernya tercetak di laporan.
+- Blok induk yang hanya sebagian masuk area / pit / di bawah topografi tetap dimuat, lalu dipotong tepat di laporan. Saringan Pit Studio tetap seperti 0.1.54.
+- Laporan lama yang angkanya berubah: `.mdl` octree yang dimuat dengan filter area atau RL, sub-blok di bawah 0,5 m, dan blok berisi lebih dari
+  65.536 sub-blok.
+
+**Perbaikan laporan** (B1–B14; sama di installer dan native):
+
+| # | Dulu | Sekarang |
+|---|---|---|
+| B1 | Metal di CSV satu flitch dan ringkasan PDF memakai ton total | ton berkadar di semua laporan. Contoh uji: dig block 5.000 t yang separuhnya berkadar 4 g/t: metal 20.000 g menjadi 10.000 g |
+| B2 | Kadar TOTAL dibagi seluruh ton, termasuk blok tanpa kadar | dibagi ton berkadar di peta, ringkasan, pohon, dan laporan |
+| B3 | Ringkasan PDF A4 berhenti di 49 dig block; sisanya dan TOTAL hilang | bersambung ke halaman berikutnya |
+| B4 | Label kadar selalu "g/t" | satuan unsurnya (%, ppm, g/t) |
+| B5 | Koma di nama menggeser kolom rekap; string tanpa tanda flitch terhitung dua kali | isian diberi tanda kutip; tiap string sekali |
+| B6 | "≥" di PDF menjadi "-" | ">=" |
+| B7 | "Sumber data" tanpa nama berkas topografi / pit | tampil. Berkas yang diimpor dengan versi lama perlu diimpor ulang |
+| B8 | Dig block berlubang dilaporkan "garis saling memotong" | tidak lagi; perpotongan sungguhan tetap dilaporkan |
+| B9 | Garis profil topografi dan desain dari string | dari irisan segitiga permukaannya (Block Model) |
+| B10 | Kode poligon as-mined terkunci ikut templat baru | kode, ore, dan tujuan dibekukan sampai kuncinya dibuka |
+| B11 | Baris Excel yang dilewati ikut dikunci | hanya baris yang ditulis |
+| B12 | `.mdl` as-mined berisi "undefined" | nilai kosong atribut itu |
+| B13 | Titik atap CSV `"236,2"` terbaca 236 | 236,2 |
+| B14 | CSV titik survey dengan dua kolom senama: keduanya berisi kolom pertama | kolomnya ditanyakan |
+
+**Kadar × Ton bisa lebih besar daripada metal** bila sebagian ton tidak berkadar: kolom Ton tetap seluruh tonase, metal hanya dari ton berkadar.
+
+Menunggu contoh berkas dari pemilik: DTM biner berekaman 29 bita (masih ditolak). Drillhole belum memuat perubahan di bagian ini.

@@ -21,7 +21,14 @@ function amFloorPts(o,B){var D=amD(),P=D.pts||[],F=amFloorPar(B),lo=B[1]-F.dn,hi
     if(q.x<b[0]-buf||q.x>b[1]+buf||q.y<b[2]-buf||q.y>b[3]+buf)continue;if(!lyInS(o.r,q.x,q.y)&&amDistPoly(o.r,q.x,q.y)>buf)continue;out.push(q);}
   return{pts:out,lo:lo,hi:hi};}
 /* fungsi lantai z(x,y) satu poligon: triangulasi (TIN) titik pick-up; IDW pangkat 2 (≤300 titik: semua; lebih: 16 terdekat lewat grid 5 m) = cadangan di luar segitiga */
-function amFloorFn(o,B){var Q=amFloorPts(o,B),A=Q.pts,n=A.length;if(n<3)return{ok:false,n:n,f:function(){return B[1];}};
+/* Titik dari beberapa tanggal pick-up (dari nama file) tidak boleh bercampur menjadi satu permukaan. Lantai: tanggal pertama sejak tanggal poligon
+   yang punya >= 3 titik di pita, karena pick-up yang masih setinggi atap tidak masuk pita lantai. Atap: tanggal terakhir sampai tanggal poligon.
+   Tidak ada: tanggal terdekat di sisi lain. Titik tanpa tanggal selalu ikut. */
+var AMTG={};function amTglF(f){if(!f||!window.AMN||!AMN.nama)return '';if(!(f in AMTG))AMTG[f]=AMN.nama(f).date;return AMTG[f];}
+function amSatuTgl(A,tgl,atap){var h={};A.forEach(function(q){var d=amTglF(q.f);if(d)h[d]=(h[d]||0)+1;});var K=Object.keys(h).filter(function(d){return h[d]>=3;}).sort(),L,p;tgl=String(tgl||'');
+  if(atap){L=K.filter(function(d){return d<=tgl;});p=L.length?L[L.length-1]:K[0];}else{L=K.filter(function(d){return d>=tgl;});p=L.length?L[0]:K[K.length-1];}
+  return p===undefined?A:A.filter(function(q){var d=amTglF(q.f);return !d||d===p;});}
+function amFloorFn0(o,B){var Q=amFloorPts(o,B),A=amSatuTgl(Q.pts,o.d,false),n=A.length;if(n<3)return{ok:false,n:n,f:function(){return B[1];}};
   var z=A.map(function(q){return q.z;}).sort(function(a,b){return a-b;}),med=n%2?z[(n-1)/2]:(z[n/2-1]+z[n/2])/2,lo=Q.lo,hi=Q.hi;
   var idw=function(L,x,y){var sw=0,sz=0;for(var i=0;i<L.length;i++){var q=L[i],dx=q.x-x,dy=q.y-y,d2=dx*dx+dy*dy;if(d2<1e-6)return q.z;var w=1/d2;sw+=w;sz+=w*q.z;}return sz/sw;};
   var f;if(n<=300)f=function(x,y){var v=idw(A,x,y);return v<lo?lo:v>hi?hi:v;};
@@ -31,6 +38,16 @@ function amFloorFn(o,B){var Q=amFloorPts(o,B),A=Q.pts,n=A.length;if(n<3)return{o
   /* 0.24.60 (pemilik 10-11-2026): lantai = TRIANGULASI titik pick-up (seperti atap, web-src/tinz.js); IDW di atas hanya cadangan di luar jangkauan titik */
   var TN=window.TINZ?TINZ(A):null,tin=0;if(TN){var fi=f;tin=TN.nt;f=function(x,y){var v=TN.f(x,y);if(v==null||!isFinite(v))return fi(x,y);return v<lo?lo:v>hi?hi:v;};}
   return{ok:true,n:n,f:f,zmin:z[0],zmax:z[n-1],med:med,tin:tin};}
+/* Poligon aktif flitch di bawah B yang digali di hari yang sama dan mungkin bertampalan dengan o */
+function amBawah(o,B){var b=o.b;return amBndAll().filter(function(x){if(!x.on||String(x.date||'')!==String(o.d||'')||!(+x.top<=B[1]+1e-6))return false;var g=lyBB(x.pts);return !(g[0]>=b[1]||g[1]<=b[0]||g[2]>=b[3]||g[3]<=b[2]);});}
+/* Lantai = pick-up, KECUALI di dalam poligon flitch bawah yang digali di hari yang sama (pemilik 30-12-2026): di situ lantai = atap flitch bawah itu, supaya
+   galiannya tidak terhitung di dua flitch. Flitch bawah yang berselang hanya menaikkan lantai. pk = permukaannya bukan RL nominal di seluruh poligon. */
+function amFloorFn(o,B){var F=amFloorFn0(o,B),L=amBawah(o,B).map(function(x){var b=[+x.top,+x.bot],a=window.amRoofFn?amRoofFn({id:x.id,r:x.pts,b:lyBB(x.pts),area:lyArea(x.pts),name:x.name,d:x.date},b):null;return{r:x.pts,top:b[0],bot:b[1],tepat:Math.abs(b[0]-B[1])<1e-6,a:a&&a.ok?a:null};});
+  F.pk=F.ok||L.length>0;if(!L.length)return F;L.sort(function(p,q){return q.tepat-p.tepat;});var f0=F.f;if(F.zmin===undefined)F.zmin=B[1];
+  L.forEach(function(q){F.zmin=Math.min(F.zmin,q.a&&isFinite(q.a.zmin)?q.a.zmin:q.a?q.bot:q.top);});
+  F.f=function(x,y){var z=f0(x,y);L.forEach(function(q){if(!lyInS(q.r,x,y))return;var v=q.a?q.a.f(x,y):q.top;if(!isFinite(v))v=q.top;z=q.tepat?v:Math.max(z,v);});return z;};return F;}
+/* bagian kunci hasil khusus poligon ini: flitch bawah yang ditambah, diubah, atau dimatikan membuatnya kedaluwarsa */
+function amBawahKey(x){return amR().floor==='pickup'?amBawah({b:lyBB(x.pts),d:x.date},[+x.top,+x.bot]).map(function(q){return '|b:'+q.id+','+lyArea(q.pts).toFixed(2);}).join(''):'';}
 /* ---------- titik pick-up: toleransi tampil & kategori Z ---------- */
 function amPTol(){var D=amD();return Math.max(0,amNumOr(D.pTol,3));}
 function amPtsNear(){var D=amD(),P=D.pts||[],B=lyBench();if(D.pAll)return P;var t=amPTol(),lo=B[1]-t,hi=B[0]+t;return P.filter(function(q){return !isFinite(q.z)||(q.z>=lo&&q.z<=hi);});}

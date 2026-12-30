@@ -167,7 +167,7 @@ JS_HITUNG = r"""
 
 def ambil_dasar() -> Path:
     """Tulis app/index.html versi `DASAR` (ref git) ke berkas sementara."""
-    r = subprocess.run(["git", "show", "%s:app/index.html" % DASAR], cwd=str(ROOT),
+    r = subprocess.run(["git", "show", "%s:./app/index.html" % DASAR], cwd=str(ROOT),
                        capture_output=True)
     if r.returncode != 0 or not r.stdout:
         raise SystemExit("tidak bisa mengambil app/index.html dari %r: %s"

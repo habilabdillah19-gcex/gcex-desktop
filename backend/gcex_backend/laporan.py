@@ -15,17 +15,17 @@ tonasenya sekian". Urutannya: rentang RL -> poligon -> filter atribut -> permuka
 batas DTM tambahan -> domain -> kadar tidak sah -> SG tidak sah -> proporsi nol.
 
 BLOK INDUK OCTREE (0.24.125 / umpan balik Mine Design Accuracy 15 Des 2026): blok yang lebih besar dari ukuran
-sub-blok minimum model dipecah menjadi sub-sel berukuran minimum (sama dengan rpSubMin / rpSubN di web-src/rpsub.js) dan
-tiap sub-sel dinilai dari pusatnya dengan aturan yang sama. Di sini itu dikerjakan dengan "memekarkan" blok menjadi titik
-(urutan: blok, lalu sumbu x, y, z -- sama dengan loop JS), menjalankan saringan atas titik, lalu menjumlahkan kembali per blok:
-bagian volume = jumlah sub-sel lolos / jumlah sub-sel; bench dari pusat sub-sel; jumlah blok (n) dihitung sekali per blok,
-di grup sub-sel PERTAMA yang lolos; blok yang seluruh sub-selnya terbuang dicatat dengan alasan sub-sel PERTAMA. Blok
-berukuran minimum = satu titik di pusatnya, jadi hasilnya identik dengan cara lama.
+sub-blok minimum dipecah menjadi sub-sel berukuran minimum (sama dengan rpSubMin / rpSubN di web-src/rpsub.js) dan
+tiap sub-sel dinilai dari pusatnya dengan aturan yang sama. Bagian volume = jumlah sub-sel lolos / jumlah sub-sel; bench
+dari pusat sub-sel; jumlah blok (n) dihitung sekali per blok, di grup sub-sel PERTAMA yang lolos (urutan: sumbu x, y, lalu
+z); blok yang seluruh sub-selnya terbuang dicatat dengan alasan sub-sel PERTAMA. Blok berukuran minimum = satu titik.
 
-SATU HAL YANG MUDAH TERLEWAT: di JS nilai permukaan di-cache dengan kunci
-Math.round(x*2)+'|'+Math.round(y*2), jadi blok-blok yang kuncinya sama memakai nilai permukaan
-milik blok PERTAMA yang kuncinya itu -- bukan nilai di titik pusatnya sendiri. Itu ditiru di sini
-(lihat _wakil); tanpa itu, tonase bisa berbeda tipis di blok-blok yang berdekatan.
+P08 (docs/BATAS_PERMUKAAN_SUBBLOK.md):
+- ukuran minimum dikirim pemanggil di opsi 'sub' = [x, y, z] (isian pemakai / header .mdl / blok terkecil di berkas);
+  tanpa itu dipakai blok terkecil di payload;
+- permukaan dinilai di koordinat XY yang sebenarnya (dulu titik-titik dalam 0,5 m memakai nilai titik pertama);
+- blok induk dihitung per KOLOM: permukaan sekali per kolom, lalu selang lapis Z yang lolos dicacah. Tidak ada batas
+  65.536 sub-blok.
 """
 from __future__ import annotations
 
@@ -195,24 +195,17 @@ class Tin:
         return lo, hi
 
 
-def _wakil(X: np.ndarray, Y: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Tiru cache permukaan di JS: kunci Math.round(x*2)+'|'+Math.round(y*2), dan nilai dipakai
-    dari blok PERTAMA yang memegang kunci itu. Hasil: (indeks wakil, peta blok -> wakil, kunci)."""
-    kx = np.rint(X * 2).astype(np.int64)
-    ky = np.rint(Y * 2).astype(np.int64)
-    kunci = kx * 4_000_003 + ky                      # gabungan dua bilangan bulat
-    _, awal, balik = np.unique(kunci, return_index=True, return_inverse=True)
-    # np.unique mengembalikan kemunculan pertama pada larik terurut; untuk "pertama menurut
-    # indeks blok" cukup ambil minimum indeks per kelompok
-    pertama = np.full(awal.size, X.size, dtype=np.int64)
-    np.minimum.at(pertama, balik, np.arange(X.size, dtype=np.int64))
-    return pertama, balik, kunci
+def _unik_xy(X: np.ndarray, Y: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """Kolom XY yang berbeda (koordinat sebenarnya): (indeks wakil, peta titik -> wakil). Hanya penghemat waktu."""
+    xy = np.empty(X.size, dtype=[("x", np.float64), ("y", np.float64)])
+    xy["x"], xy["y"] = X + 0.0, Y + 0.0                  # + 0.0: -0 dan 0 dianggap sama
+    _, awal, balik = np.unique(xy, return_index=True, return_inverse=True)
+    return awal, balik.reshape(-1)
 
 
 def _sub_n(SX: np.ndarray, SY: np.ndarray, SZ: np.ndarray, mins: Optional[Sequence[float]] = None) -> np.ndarray:
     """Jumlah sub-sel per sumbu (n x 3) -- padanan rpSubMin + rpSubN (web-src/rpsub.js): ukuran minimum = terkecil (> 0)
-    per sumbu di model; n = Math.round(s / min) (paling sedikit 1); bila n_x * n_y * n_z > 65.536, tiap sumbu dibagi dua
-    (dibulatkan ke atas) sampai tidak lebih."""
+    per sumbu di model, atau `mins` dari pemanggil; n = Math.round(s / min) (paling sedikit 1)."""
     N = np.ones((SX.size, 3), dtype=np.int64)
     for a, S in enumerate((SX, SY, SZ)):
         if mins is not None:                              # ukuran minimum dari luar (mis. seluruh file .mdl)
@@ -225,10 +218,6 @@ def _sub_n(SX: np.ndarray, SY: np.ndarray, SZ: np.ndarray, mins: Optional[Sequen
         with np.errstate(invalid="ignore", divide="ignore"):
             k = np.floor(S / mn + 0.5)                      # Math.round (setengah dibulatkan ke atas)
         N[:, a] = np.where(np.isfinite(k) & (k > 1), k, 1).astype(np.int64)
-    besar = N.prod(axis=1) > 65536
-    while besar.any():
-        N[besar] = (N[besar] + 1) // 2
-        besar = N.prod(axis=1) > 65536
     return N
 
 
@@ -266,6 +255,140 @@ def _poligon(rings: Sequence[Sequence[Sequence[float]]], X: np.ndarray, Y: np.nd
     return out
 
 
+def _permukaan(spek: Optional[Dict[str, Any]], atas: bool, xl, yl, xw, yw) -> Optional[np.ndarray]:
+    """Z permukaan atas ('hi') / bawah ('lo') di titik-titik itu -- sama dengan zf() di rppit.js; NaN = di luar jangkauan."""
+    if not spek:
+        return None
+    if spek.get("tin"):
+        lo, hi = Tin(spek["tin"]).nilai(xw, yw)
+        return hi if atas else lo
+    return Idw(spek["idw"]).nilai(xl, yl)
+
+
+def _kolom_induk(q, Xb, Yb, Zb, SXb, SYb, SZb, Nsel, o, off, rings, S, daftar_sx, W, bench, muat: int = 2_000_000):
+    """Sub-sel blok induk `q` yang lolos batas posisi, dihitung per kolom XY (padanan rpSubBlok di web-src/rpsub.js).
+
+    Hasil empat larik: indeks blok, Z pusat satu lapis yang mewakili grupnya, jumlah sub-sel lolos, dan 1.0 pada satu
+    baris per blok (grup sub-sel lolos PERTAMA menurut urutan x, y, z). Dikerjakan bertahap (± `muat` kolom)."""
+    z0 = o.get("z0")
+    z1 = o.get("z1")
+    hasil: List[Tuple[np.ndarray, ...]] = []
+    kol = Nsel[q, 0] * Nsel[q, 1]
+    if kol.size and kol.max() > 1 << 24:
+        raise ValueError(f"Sub-blok minimum terlalu kecil: satu blok menjadi {int(kol.max())} kolom.")
+    batas = np.flatnonzero(np.diff(np.concatenate([[-1], np.cumsum(kol) // muat])))
+    batas = np.concatenate([batas, [q.size]])
+    for g0, g1 in zip(batas[:-1], batas[1:]):
+        b = q[g0:g1]
+        nx, ny, nz = (Nsel[b, a] for a in range(3))
+        nk = nx * ny
+        kb = np.repeat(np.arange(b.size), nk)            # kolom -> blok (posisi di b)
+        t = np.arange(kb.size) - np.repeat(np.cumsum(nk) - nk, nk)
+        ia, ib = t // ny[kb], t % ny[kb]
+
+        def pusat(C, Sz, nn, ii, kk):
+            d = Sz[b] / nn
+            c0 = C[b] - Sz[b] / 2 + d / 2
+            return np.where(nn[kk] > 1, c0[kk] + ii * d[kk], C[b][kk])
+        xw, yw = pusat(Xb, SXb, nx, ia, kb), pusat(Yb, SYb, ny, ib, kb)
+        xl, yl = xw - float(off[0]), yw - float(off[1])
+        # lapis Z tiap blok, disusun berurutan: lapis blok j ada di [aw[j], aw[j] + nz[j])
+        aw = np.cumsum(nz) - nz
+        lb = np.repeat(np.arange(b.size), nz)
+        zl = pusat(Zb, SZb, nz, np.arange(lb.size) - aw[lb], lb)
+        dz = SZb[b] / nz
+        baik = np.ones(kb.size, dtype=bool)
+        if rings:
+            baik &= _poligon(rings, xl, yl) != bool(o.get("polyOut"))
+        hi = np.full(kb.size, np.inf)                    # batas inklusif
+        lo = np.full(kb.size, -np.inf)
+        hx, lx = hi.copy(), lo.copy()                    # batas tidak inklusif
+        if z1 not in (None, ""):
+            hi[:] = float(z1)
+        if z0 not in (None, ""):
+            lo[:] = float(z0)
+        wakil, balik = _unik_xy(xl, yl) if (S.get("atas") or S.get("bawah") or daftar_sx) else (None, None)
+        for sisi, atas in (("atas", True), ("bawah", False)):
+            if S.get(sisi):
+                zp = _permukaan(S[sisi], atas, xl[wakil], yl[wakil], xw[wakil], yw[wakil])[balik]
+                baik &= ~np.isnan(zp)
+                if atas:
+                    hi = np.fmin(hi, zp)
+                else:
+                    lo = np.fmax(lo, zp)
+        for d in daftar_sx:
+            L, H = Tin(d["tin"]).nilai(xw[wakil], yw[wakil])
+            baik &= ~np.isnan(H[balik])
+            if (d.get("side") or "below") == "above":
+                lx = np.fmax(lx, L[balik])
+            else:
+                hx = np.fmin(hx, H[balik])
+        c = np.flatnonzero(baik)
+        kb, xl, yl, hi, lo, hx, lx = kb[c], xl[c], yl[c], hi[c], lo[c], hx[c], lx[c]
+        # selang lapis [p, r] yang lolos: tebakan dari jarak lapis, lalu digeser sampai tepat menurut Z pusatnya
+        awk, nzk = aw[kb], nz[kb]
+        zb0, dzk = zl[awk], dz[kb]
+
+        def tebak(v, geser):
+            with np.errstate(invalid="ignore"):
+                k = np.floor((v - zb0) / dzk) + geser
+            return np.clip(np.nan_to_num(k, posinf=2 ** 40, neginf=-2 ** 40), -1, nzk).astype(np.int64)
+        r = np.minimum(tebak(np.minimum(hi, hx), 1), nzk - 1)
+        p = np.maximum(tebak(np.maximum(lo, lx), -1), 0)
+        while True:
+            z = zl[awk + np.maximum(r, 0)]
+            m = (r >= p) & ((z > hi) | (z >= hx))
+            if not m.any():
+                break
+            r[m] -= 1
+        while True:
+            z = zl[awk + np.minimum(p, nzk - 1)]
+            m = (p <= r) & ((z < lo) | (z <= lx))
+            if not m.any():
+                break
+            p[m] += 1
+        c = np.flatnonzero(p <= r)
+        if not c.size:
+            continue
+        kb, xl, yl, p, r, awk = kb[c], xl[c], yl[c], p[c], r[c], awk[c]
+        nl = zl.size
+        if W is None:                                    # cacah per lapis lewat selisih kumulatif
+            D = np.bincount(awk + p, minlength=nl + 1) - np.bincount(awk + r + 1, minlength=nl + 1)
+            cacah = np.cumsum(D)[:nl]
+            _, dulu = np.unique(kb, return_index=True)   # kolom lolos pertama tiap blok -> lapis terbawahnya
+            pertama = awk[dulu] + p[dulu]
+        else:                                            # solid: tiap sub-sel diuji (titik di dalam wireframe)
+            cacah = np.zeros(nl, dtype=np.int64)
+            pertama_blok = np.full(b.size, -1, dtype=np.int64)
+            nt = r - p + 1
+            iris = np.concatenate([[0], np.flatnonzero(np.diff(np.cumsum(nt) // muat)) + 1, [nt.size]])
+            for a0, a1 in zip(iris[:-1], iris[1:]):
+                kk = np.repeat(np.arange(a0, a1), nt[a0:a1])
+                ll = awk[kk] + p[kk] + np.arange(kk.size) - np.repeat(np.cumsum(nt[a0:a1]) - nt[a0:a1], nt[a0:a1])
+                di = np.asarray(W.inside(np.stack([xl[kk], yl[kk], zl[ll]], axis=1)), dtype=bool)
+                kk, ll = kk[di], ll[di]
+                cacah += np.bincount(ll, minlength=nl)
+                u, dulu = np.unique(kb[kk], return_index=True)
+                baru = pertama_blok[u] < 0
+                pertama_blok[u[baru]] = ll[dulu][baru]
+            pertama = pertama_blok[pertama_blok >= 0]
+        # satu baris per blok dan grup (bench), atau satu baris per blok
+        ada = np.flatnonzero(cacah)
+        if not ada.size:
+            continue
+        kunci_l = np.floor((zl - bench[1]) / bench[0] + 1e-9).astype(np.int64) if bench else np.zeros(nl, dtype=np.int64)
+        potong = np.concatenate([[True], (lb[ada][1:] != lb[ada][:-1]) | (kunci_l[ada][1:] != kunci_l[ada][:-1])])
+        mulai = np.flatnonzero(potong)
+        jumlah = np.add.reduceat(cacah[ada], mulai).astype(np.float64)
+        lw = ada[mulai]                                  # lapis pertama (terbawah) grup itu
+        kunci_pertama = dict(zip(lb[pertama].tolist(), kunci_l[pertama].tolist()))
+        satu = np.fromiter((kunci_pertama[j] == kl for j, kl in zip(lb[lw].tolist(), kunci_l[lw].tolist())), dtype=np.float64, count=lw.size)
+        hasil.append((b[lb[lw]], zl[lw], jumlah, satu))
+    if not hasil:
+        return np.zeros(0, dtype=np.int64), np.zeros(0), np.zeros(0), np.zeros(0)
+    return tuple(np.concatenate([h[a] for h in hasil]) for a in range(4))
+
+
 # ---------------------------------------------------------------------------
 def run(payload: Dict[str, Any]) -> Dict[str, Any]:
     """Titik masuk HTTP.
@@ -277,6 +400,7 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
       cat    : {nama: {codes: [...], dict: [...]}}   (opsional, untuk grup kategori / domain)
       opsi   : {cuts:[...], gr, atts:[...], unit:{}, grp:'none'|'bench'|'cat', bh, bref,
                 catAttr, z0, z1, frac, fA, fOp, fV, sg, sgCol, sgZero, sgRep,
+                sub:[x,y,z] ukuran sub-blok minimum (lihat docstring modul),
                 poly:[[[x,y],...]], polyOut, dom:{mode:'all'|'cat'|'wf', attr, pilih:[...]},
                 surf:{atas:{idw|tin}, bawah:{idw|tin}, atasTegas, bawahTegas},
                 sx:[{tin:{v,t}, side:'above'|'below'}]}
@@ -313,32 +437,29 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
         cuts = [0.0]
     G = np.asarray(num[gr], dtype=np.float64)
 
-    # ---- blok induk octree -> titik sub-sel (lihat docstring modul) ----
+    # ---- blok induk octree (lihat docstring modul) ----
+    # Titik yang diuji lebih dulu = pusat blok, atau pusat sub-sel PERTAMA blok induk (alasannya dipakai bila tidak ada yang
+    # lolos). Sub-sel lain blok induk dihitung per kolom di bawah (_kolom_induk).
     S0 = o.get("surf") or {}
     posisi = (o.get("z0") not in (None, "") or o.get("z1") not in (None, "") or bool(o.get("poly"))
               or bool(S0.get("atas") or S0.get("bawah")) or bool(o.get("sx"))
               or (o.get("dom") or {}).get("mode") == "wf" or (o.get("grp") or "none") == "bench")
-    Nsel = _sub_n(SXb, SYb, SZb) if posisi else np.ones((n, 3), dtype=np.int64)
+    sub = o.get("sub")
+    if sub and not (len(sub) == 3 and all(math.isfinite(float(v)) and float(v) > 0 for v in sub)):
+        raise ValueError("ukuran sub-blok minimum harus tiga angka > 0")
+    Nsel = _sub_n(SXb, SYb, SZb, mins=sub or None) if posisi else np.ones((n, 3), dtype=np.int64)
     Nc = Nsel.prod(axis=1)
-    nPar = int(np.count_nonzero(Nc > 1))
+    induk = Nc > 1
+    nPar = int(np.count_nonzero(induk))
+    Xb, Yb, Zb = X, Y, Z
     if nPar:
-        par = np.repeat(np.arange(n, dtype=np.int64), Nc)
-        awal = np.cumsum(Nc) - Nc                        # indeks titik pertama tiap blok
-        t = np.arange(par.size, dtype=np.int64) - awal[par]
-        nx, ny, nz = Nsel[par, 0], Nsel[par, 1], Nsel[par, 2]
-        ia, ib, ic = t // (ny * nz), (t // nz) % ny, t % nz
-
-        def sumbu(C, S, nn, ii):
-            d = S[par] / nn
-            c0 = C[par] - S[par] / 2 + d / 2
-            return np.where(nn > 1, c0 + ii * d, C[par])
-        X, Y, Z = sumbu(X, SXb, nx, ia), sumbu(Y, SYb, ny, ib), sumbu(Z, SZb, nz, ic)
+        def pertama(C, S, nn):
+            return np.where(nn > 1, C - S / 2 + S / nn / 2, C)
+        X, Y, Z = pertama(Xb, SXb, Nsel[:, 0]), pertama(Yb, SYb, Nsel[:, 1]), pertama(Zb, SZb, Nsel[:, 2])
         xl = X - float(off[0])
         yl = Y - float(off[1])
-    else:
-        par = np.arange(n, dtype=np.int64)
-        awal = par
-    npt = par.size
+    par = np.arange(n, dtype=np.int64)
+    npt = n
 
     hidup = np.ones(npt, dtype=bool)
     nOut: Dict[str, int] = {"dom": 0, "surf": 0, "ext": 0, "z": 0, "poly": 0, "f": 0,
@@ -378,16 +499,18 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
         fv = float(o.get("fV"))
         op = o.get("fOp") or "ge"
         k = np.flatnonzero(hidup)
-        fa = np.asarray(num[fA], dtype=np.float64)[par[k]]
-        if op == "ge":
-            buruk = ~np.isfinite(fa) | (fa < fv)
-        elif op == "le":
-            buruk = ~np.isfinite(fa) | (fa > fv)
-        elif op == "eq":
-            buruk = ~np.isfinite(fa) | (np.abs(fa - fv) > 1e-9)
-        else:
-            buruk = ~np.isfinite(fa)
-        buang("f", buruk)
+        fa_b = np.asarray(num[fA], dtype=np.float64)
+
+        def gagal_f(fa):
+            if op == "ge":
+                return ~np.isfinite(fa) | (fa < fv)
+            if op == "le":
+                return ~np.isfinite(fa) | (fa > fv)
+            if op == "eq":
+                return ~np.isfinite(fa) | (np.abs(fa - fv) > 1e-9)
+            return ~np.isfinite(fa)
+        lolos_f = ~gagal_f(fa_b)
+        buang("f", ~lolos_f[k])
 
     # 4. permukaan atas (topografi / topo progres) & bawah (desain pit)
     #    Prioritas alasan dipertahankan seperti JS: permukaan atas diperiksa lebih dulu, dan satu
@@ -396,7 +519,7 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
     atas, bawah = S.get("atas"), S.get("bawah")
     if atas or bawah:
         k = np.flatnonzero(hidup)
-        pertama, balik, _ = _wakil(xl[k], yl[k])
+        pertama, balik = _unik_xy(xl[k], yl[k])
         wx, wy = xl[k][pertama], yl[k][pertama]          # titik wakil, koordinat lokal
         wxw, wyw = X[k][pertama], Y[k][pertama]          # titik wakil, koordinat dunia (DTM)
 
@@ -435,7 +558,7 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
             alasan = np.zeros(k.size, dtype=np.int64)
             zz = Z[k]
             for q in daftar_sx:
-                pertama, balik, _ = _wakil(xl[k], yl[k])
+                pertama, balik = _unik_xy(xl[k], yl[k])
                 lo, hi = Tin(q["tin"]).nilai(X[k][pertama], Y[k][pertama])
                 LO, HI = lo[balik], hi[balik]
                 kosong = np.isnan(HI)
@@ -461,9 +584,8 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
         kode = np.asarray(C["codes"], dtype=np.int64)
         ikut = np.array([s in pilih for s in C["dict"]], dtype=bool)
         k = np.flatnonzero(hidup)
-        kd = kode[par[k]]
-        baik = (kd != 65535) & ikut[np.clip(kd, 0, len(C["dict"]) - 1)]
-        buang("dom", ~baik)
+        dom_baik = (kode != 65535) & ikut[np.clip(kode, 0, len(C["dict"]) - 1)]
+        buang("dom", ~dom_baik[k])
         lab = "%s = %s" % (dom.get("attr"), ", ".join(s for s in C["dict"] if s in pilih))
     elif mode == "wf":
         from . import subblok
@@ -475,71 +597,74 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
 
     # 7. kadar tidak sah
     k = np.flatnonzero(hidup)
-    g = G[par[k]]
+    g = G[k]
     buang("nan", ~np.isfinite(g) | (g <= NEG))
 
-    # 8. SG
+    # ---- sub-sel blok induk, per kolom ----
+    # hasil: baris (blok, lapis mewakili satu grup, jumlah sub-sel lolos, dihitung sebagai blok?)
+    grp = o.get("grp") or "none"
+    bh = max(0.1, float(o.get("bh") or 5))
+    br = float(o.get("bref") or 0)
+    k = np.flatnonzero(hidup & ~induk)
+    pk, zk, wk, satu = k, Z[k], np.ones(k.size), np.ones(k.size)
+    if nPar:
+        milik = np.isfinite(G) & (G > NEG)               # atribut blok: sama untuk semua sub-sel
+        if fA and fA in num:
+            milik &= lolos_f
+        if mode == "cat":
+            milik &= dom_baik
+        q = np.flatnonzero(induk & milik)
+        ib, zi, wi, si = _kolom_induk(q, Xb, Yb, Zb, SXb, SYb, SZb, Nsel, o, off, rings, S, daftar_sx,
+                                      W if mode == "wf" else None, (bh, br) if grp == "bench" else None)
+        pk, zk, wk, satu = np.concatenate([pk, ib]), np.concatenate([zk, zi]), np.concatenate([wk, wi]), np.concatenate([satu, si])
+        u = np.argsort(pk, kind="stable")                # kembali ke urutan blok
+        pk, zk, wk, satu = pk[u], zk[u], wk[u], satu[u]
+
+    # 8. SG (per blok yang masih punya bagian lolos)
     sgCol = o.get("sgCol")
     sg_tetap = float(o.get("sg") or 2.6)
-    k = np.flatnonzero(hidup)
     if sgCol and sgCol in num:
-        v = np.asarray(num[sgCol], dtype=np.float64)[par[k]]
+        v = np.asarray(num[sgCol], dtype=np.float64)
         baik = np.isfinite(v) & (v > 0)
         # SG kosong / <= 0 (0.24.70): '' / 'mdl' (bawaan, seperti Surpac) = nilai bawaan atribut di .mdl (sgBawaan,
         # tanpa header .mdl = 0); 'zero' = 0; 'rep' = SG pengganti (cara GC-Ex) -- padanan bxSGv / bxSGeff di web-src/sgfix.js
-        mode = o.get("sgZero") or "mdl"
-        if mode == "zero":
+        sgz = o.get("sgZero") or "mdl"
+        if sgz == "zero":
             ganti = 0.0
-        elif mode == "rep":
+        elif sgz == "rep":
             r = float(o.get("sgRep") or 0)
             ganti = r if r > 0 else sg_tetap
         else:
             d = float(o.get("sgBawaan") or 0)
             ganti = d if (math.isfinite(d) and d > 0) else 0.0
-        SG = np.where(baik, v, ganti)
+        SGb = np.where(baik, v, ganti)
     else:
-        SG = np.full(k.size, sg_tetap)
+        SGb = np.full(n, sg_tetap)
     # SG 0 tetap dilaporkan (volume ada, tonase 0) seperti Surpac; yang dibuang hanya SG negatif / tidak sah
-    buang("sg", ~(SG >= 0))
-    SG = SG[SG >= 0]
-
     # 9. proporsi volume sub-blok (sb_frac)
-    k = np.flatnonzero(hidup)
-    nPart = 0
-    if o.get("frac") is not False and "sb_frac" in num:
-        fr = np.asarray(num["sb_frac"], dtype=np.float64)[par[k]]
-        fr = np.where(np.isfinite(fr) & (fr >= 0) & (fr <= 1), fr, 1.0)
-        nol = fr <= 0
-        buang("frac", nol)
-        FR = fr[~nol]
-        SG = SG[~nol]
-        kk = par[k[~nol]]
-        _, pertama_blok = np.unique(kk, return_index=True)   # sekali per blok
-        nPart = int(np.count_nonzero(FR[pertama_blok] < 0.999))
+    pakai_fr = o.get("frac") is not False and "sb_frac" in num
+    if pakai_fr:
+        fr = np.asarray(num["sb_frac"], dtype=np.float64)
+        FRb = np.where(np.isfinite(fr) & (fr >= 0) & (fr <= 1), fr, 1.0)
     else:
-        FR = np.ones(k.size)
-
-    # ---- alasan terbuang per BLOK: blok tanpa titik lolos dicatat dengan alasan titik (sub-sel) PERTAMANYA ----
-    k = np.flatnonzero(hidup)
-    pk = par[k]
+        FRb = np.ones(n)
+    alasan_blok = np.where(~(SGb >= 0), KUNCI.index("sg"), np.where(FRb <= 0, KUNCI.index("frac"), -1))
     lolos_blok = np.zeros(n, dtype=bool)
-    lolos_blok[pk] = True
-    a0 = alasan_pt[awal[~lolos_blok]]
+    lolos_blok[pk[alasan_blok[pk] < 0]] = True
+    # ---- alasan terbuang per BLOK: alasan titik (sub-sel) PERTAMANYA; bila titik itu lolos, alasan SG / proporsi ----
+    a0 = np.where(alasan_pt >= 0, alasan_pt, alasan_blok)[~lolos_blok]
     for j, nama in enumerate(KUNCI):
         nOut[nama] += int(np.count_nonzero(a0 == j))
+    ok = lolos_blok[pk]
+    pk, zk, wk, satu = pk[ok], zk[ok], wk[ok], satu[ok]
+    nPart = int(np.count_nonzero(FRb[lolos_blok] < 0.999)) if pakai_fr else 0
 
     # ---- agregasi ----
-    w = 1.0 / Nc[pk]                                     # bagian volume satu sub-sel (blok biasa: 1)
-    vol = SXb[pk] * SYb[pk] * SZb[pk] * FR * w
-    ton = SXb[pk] * SYb[pk] * SZb[pk] * SG * FR * w
-    _, ip = np.unique(pk, return_index=True)
-    satu = np.zeros(k.size)
-    satu[ip] = 1.0                                       # jumlah blok: sekali per blok, di sub-sel lolos pertama
-    grp = o.get("grp") or "none"
-    bh = max(0.1, float(o.get("bh") or 5))
-    br = float(o.get("bref") or 0)
+    w = wk / Nc[pk]                                      # bagian volume: sub-sel lolos / jumlah sub-sel (blok biasa: 1)
+    vol = SXb[pk] * SYb[pk] * SZb[pk] * FRb[pk] * w
+    ton = SXb[pk] * SYb[pk] * SZb[pk] * SGb[pk] * FRb[pk] * w
     if grp == "bench":
-        kunci = np.floor((Z[k] - br) / bh + 1e-9).astype(np.int64).astype(str)
+        kunci = np.floor((zk - br) / bh + 1e-9).astype(np.int64).astype(str)
     elif grp == "cat":
         C = cat.get(o.get("catAttr")) or {}
         if C:
@@ -548,9 +673,9 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
             kunci = nama[np.where(kode == 65535, len(C["dict"]), np.clip(kode, 0, len(C["dict"]) - 1))]
             kunci = np.asarray([str(s) for s in kunci])
         else:
-            kunci = np.full(k.size, "Total")
+            kunci = np.full(pk.size, "Total")
     else:
-        kunci = np.full(k.size, "Total")
+        kunci = np.full(pk.size, "Total")
 
     A = {a: np.asarray(num[a], dtype=np.float64)[pk] for a in atts}
     gk = G[pk]
@@ -582,6 +707,6 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
                 }
         rows.append({"c": c, "G": Gd})
 
-    return {"ok": True, "rows": rows, "cuts": cuts, "atts": atts, "nb": int(ip.size),
+    return {"ok": True, "rows": rows, "cuts": cuts, "atts": atts, "nb": int(np.count_nonzero(lolos_blok)),
             "nOut": nOut, "nPart": nPart, "nPar": nPar, "lab": lab, "grp": grp, "bh": bh, "br": br,
             "nTot": int(n), "ms": int(round((time.perf_counter() - t0) * 1000))}

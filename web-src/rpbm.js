@@ -90,7 +90,7 @@ function rpSurfList(){return(window.MD&&MD.models||[]).map(function(w,i){return[
 function rpRun(){var m=BX.m,o=rpO();if(!m||!o)return;RP.note='';var t0=performance.now(),msg=$('rpMsg');
   try{var cuts=String(o.cuts).split(/[;, ]+/).map(function(s){return parseFloat(String(s).replace(',','.'));}).filter(isFinite).sort(function(a,b){return a-b;});if(!cuts.length)cuts=[0];
     var G=m.num[o.gr];if(!G)throw new Error('Pilih atribut kadar untuk cut-off.');var atts=o.atts.filter(function(a){return m.num[a];});if(atts.indexOf(o.gr)<0)atts.unshift(o.gr);
-    var D=rpDomFn(o,m),tz=null,pz=null,tzT=false,pzT=false,cache={},offx=window.offX||0,offy=window.offY||0;
+    var D=rpDomFn(o,m),tz=null,pz=null,tzT=false,pzT=false,offx=window.offX||0,offy=window.offY||0;
     if(o.surf==='topo'||o.surf==='pit'){if(!(OV.topoF&&OV.topoF.x&&OV.topoF.x.length))throw new Error('Topografi belum ada (Data Spasial › Topografi).');tz=rpSurf(OV.topoF);}
     if(o.surf==='pit'){if(!(OV.pitF&&OV.pitF.x&&OV.pitF.x.length))throw new Error('Desain pit belum ada (Data Spasial › Desain pit).');pz=rpSurf(OV.pitF);}
     /* RP.ovr: permukaan atas / bawah ditentukan dari luar (rppit.js -- laporan per desain pit dan
@@ -112,17 +112,14 @@ function rpRun(){var m=BX.m,o=rpO();if(!m||!o)return;RP.note='';var t0=performan
     var n=m.n,mask=new Uint8Array(n),T=[],I=[],Kg=[],NB=[],nb=0,nOut={dom:0,surf:0,ext:0,z:0,poly:0,f:0,nan:0,sg:0},pOut=!!o.polyOut;
     /* uji satu titik (pusat blok, atau pusat sub-blok blok induk): hasil = alasan terbuang (string) atau proporsi permukaan fs > 0.
        x,y lokal; xw,yw dunia (batas DTM tambahan); sx,sy,sz ukuran sel yang diuji (dipakai proporsi permukaan). */
+    var gagalF=function(i){var fa=FA[i];return !isFinite(fa)||(o.fOp==='ge'?fa<fv:o.fOp==='le'?fa>fv:o.fOp==='eq'?Math.abs(fa-fv)>1e-9:false);};
+    var KOL=!SF&&(tz||SX.length)?rpKolom(tz,pz,SX):null;/* web-src/rpsub.js */
     var why=function(i,x,y,z,xw,yw,sx,sy,sz){
       if(z0===z0&&z<z0||z1===z1&&z>z1)return 'z';
       if(PL&&PL.f(x,y)===pOut)return 'poly';
-      if(FA){var fa=FA[i];if(!isFinite(fa)||(o.fOp==='ge'?fa<fv:o.fOp==='le'?fa>fv:o.fOp==='eq'?Math.abs(fa-fv)>1e-9:false))return 'f';}
+      if(FA&&gagalF(i))return 'f';
       var fs=1;if(SF){var sfr=SF(x,y,z,sx,sy,sz);if(!(sfr.f>0))return sfr.ext?'ext':'surf';fs=sfr.f;}else{
-      var ck=Math.round(x*2)+'|'+Math.round(y*2);
-      if(tz){var c=cache[ck];if(!c)c=cache[ck]=[tz(x,y),pz?pz(x,y):null];
-        if(c[0]===null){if(tzT)return 'ext';}else if(z>c[0])return 'surf';
-        if(pz){if(c[1]===null){if(pzT)return 'ext';return 'surf';}if(z<c[1])return 'surf';}}
-      if(SX.length){for(var s2=0;s2<SX.length;s2++){var S2=SX[s2],r2=S2.c[ck];if(r2===undefined)r2=S2.c[ck]=S2.fn(xw,yw);if(r2===null)return 'ext';if(S2.side==='above'?z<=r2[0]:z>=r2[1])return 'surf';}}
-      }
+      if(KOL){var rk=rpKolomUji(KOL(x,y,xw,yw),z,tz,pz,SX);if(rk)return rk;}}
       if(D.f&&!D.f(i,x,y,z))return 'dom';
       var g=G[i];if(!isFinite(g)||g<=-90)return 'nan';
       return fs;};
@@ -134,6 +131,8 @@ function rpRun(){var m=BX.m,o=rpO();if(!m||!o)return;RP.note='';var t0=performan
     /* 0.24.125: blok INDUK octree dipecah ke sub-blok minimum (web-src/rpsub.js). Hanya perlu bila ada batas yang bergantung
        posisi (RL, poligon, permukaan, DTM, domain) atau grup per bench; tanpa itu semua sub-blok bernasib sama. */
     var SUBm=(z0===z0||z1===z1||PL||tz||pz||SX.length||D.f||grp==='bench')&&window.rpSubMin?rpSubMin(m):null,nPar=0;
+    var DP=D.f&&D.f.length>1?D.f:null,/* domain yang bergantung posisi (solid); domain kategori sama untuk seluruh blok */
+      SQ=SUBm?{ox:offx,oy:offy,z0:z0,z1:z1,poly:PL?function(xl,yl,xw,yw){return PL.f(xl,yl)!==pOut;}:null,kol:KOL,SF:SF,dom:DP,key:grp==='bench'?function(z){return key(0,z);}:null}:null;
     for(var i=0;i<n;i++){var N=SUBm?rpSubN(SUBm,m.sx[i],m.sy[i],m.sz[i]):null;
       if(!N||N[0]*N[1]*N[2]===1){var x=m.x[i]-offx,y=m.y[i]-offy,z=m.z[i],r=why(i,x,y,z,m.x[i],m.y[i],m.sx[i],m.sy[i],m.sz[i]);
         if(typeof r==='string'){out(r);continue;}var P=post(i);if(typeof P==='string'){out(P);continue;}
@@ -142,16 +141,13 @@ function rpRun(){var m=BX.m,o=rpO();if(!m||!o)return;RP.note='';var t0=performan
       /* blok induk: tiap sub-blok dinilai dari pusatnya; bench dari pusat sub-blok; SG / kadar / kategori milik blok induk.
          Bila tidak ada sub-blok yang lolos, blok dicatat dengan alasan sub-blok PERTAMA. Jumlah blok dihitung sekali per blok. */
       nPar++;var nx=N[0],ny=N[1],nz=N[2],bx=m.sx[i],by=m.sy[i],bz=m.sz[i],dx=bx/nx,dy=by/ny,dz=bz/nz,
-        X0=m.x[i]-bx/2+dx/2,Y0=m.y[i]-by/2+dy/2,Z0=m.z[i]-bz/2+dz/2,first=null,P2=null,acc={},ks=[],sf=false;
-      for(var a=0;a<nx;a++){var xw=nx>1?X0+a*dx:m.x[i],xl=xw-offx;
-        for(var b=0;b<ny;b++){var yw=ny>1?Y0+b*dy:m.y[i],yl=yw-offy;
-          for(var c3=0;c3<nz;c3++){var zc=nz>1?Z0+c3*dz:m.z[i],r3=why(i,xl,yl,zc,xw,yw,dx,dy,dz);
-            if(typeof r3==='string'){if(first===null)first=r3;continue;}
-            if(P2===null)P2=post(i);if(typeof P2==='string'){if(first===null)first=P2;continue;}
-            if(r3<1)sf=true;var k3=key(i,zc);if(acc[k3]===undefined){acc[k3]=0;ks.push(k3);}acc[k3]+=r3;}}}
-      if(!ks.length){out(first);continue;}
-      var Nc=nx*ny*nz,sg3=P2[0],fr3=P2[1];if(FRA&&fr3<0.999)nPart++;if(sf)nSf++;mask[i]=1;nb++;
-      for(var q3=0;q3<ks.length;q3++){var f3=fr3*acc[ks[q3]]/Nc;T.push(bx*by*bz*sg3*f3);I.push(i);FR.push(f3);NB.push(q3?0:1);Kg.push(ks[q3]);}}
+        x1=nx>1?m.x[i]-bx/2+dx/2:m.x[i],y1=ny>1?m.y[i]-by/2+dy/2:m.y[i],z3=nz>1?m.z[i]-bz/2+dz/2:m.z[i],first=why(i,x1-offx,y1-offy,z3,x1,y1,dx,dy,dz);
+      if(first==='f'||first==='nan'||first==='dom'&&!DP){out(first);continue;}/* atribut blok: sama untuk semua sub-blok */
+      if(FA&&gagalF(i)||!(G[i]>-90&&isFinite(G[i]))||D.f&&!DP&&!D.f(i)){out(first);continue;}
+      var B3=rpSubBlok(m,i,N,SQ);if(!B3.ks.length){out(first);continue;}
+      var P2=post(i);if(typeof P2==='string'){out(typeof first==='string'?first:P2);continue;}
+      var Nc=nx*ny*nz,ks=B3.ks,sg3=P2[0],fr3=P2[1],k3=grp==='bench'?null:key(i,0);if(FRA&&fr3<0.999)nPart++;if(B3.sf)nSf++;mask[i]=1;nb++;
+      for(var q3=0;q3<ks.length;q3++){var f3=fr3*B3.acc[q3]/Nc;T.push(bx*by*bz*sg3*f3);I.push(i);FR.push(f3);NB.push(q3?0:1);Kg.push(k3===null?ks[q3]:k3);}}
     var agg=function(filt){var R={};for(var j=0;j<I.length;j++){var i2=I[j];if(!filt(i2))continue;var k=Kg[j],r=R[k]||(R[k]={n:0,v:0,t:0,s:{}});var t=T[j];r.n+=NB[j];r.t+=t;r.v+=m.sx[i2]*m.sy[i2]*m.sz[i2]*(FR.length?FR[j]:1);
         atts.forEach(function(a){var v=m.num[a][i2];if(isFinite(v)&&v>-90){var q=r.s[a]||(r.s[a]={tw:0,w:0});q.tw+=t*v;q.w+=t;}});}return R;};
     var rows=cuts.map(function(c){return{c:c,G:agg(function(i2){return G[i2]>=c;})};});
@@ -159,7 +155,7 @@ function rpRun(){var m=BX.m,o=rpO();if(!m||!o)return;RP.note='';var t0=performan
     var big=m.mdl&&m.mdl.via==='backend';
     RP.res={dtmW:(function(){var w=rpDtmCek(o);return /Perhatian/.test(w)?w:'';})(),rows:rows,cuts:cuts,atts:atts,unit:Object.assign({},o.unit),nb:nb,nOut:nOut,lab:D.lab,ms:Math.round(performance.now()-t0),grp:grp,bh:bh,br:br,surf:o.surf,
       sxD:SX.map(function(q){return(q.side==='above'?'di atas ':'di bawah ')+q.n;}),poly:PL&&((pOut?'di luar ':'di dalam ')+PL.name),z0:o.z0,z1:o.z1,f:FA?o.fA+' '+{ge:'≥',le:'≤',eq:'='}[o.fOp]+' '+o.fV:'',gr:o.gr,
-      frac:[FRA?('proporsi volume sub-blok (sb_frac): '+rpN(nPart)+' blok sebagian'):(m.num['sb_frac']?'sb_frac tidak dipakai (cara Surpac)':''),SF?('proporsi volume terhadap permukaan, kolom '+(+o.sfN||4)+'×'+(+o.sfN||4)+': '+rpN(nSf)+' blok sebagian'):'',nPar?(rpN(nPar)+' blok induk dipecah ke sub-blok minimum '+[SUBm.x,SUBm.y,SUBm.z].map(function(v){return rpN(v,2).replace(/,00$/,'');}).join('×')+' m'):''].filter(Boolean).join(' · '),nPar:nPar,nPart:nPart,nSf:nSf,sfrac:!!SF,
+      frac:[FRA?('proporsi volume sub-blok (sb_frac): '+rpN(nPart)+' blok sebagian'):(m.num['sb_frac']?'sb_frac tidak dipakai (cara Surpac)':''),SF?('proporsi volume terhadap permukaan, kolom '+(+o.sfN||4)+'×'+(+o.sfN||4)+': '+rpN(nSf)+' blok sebagian'):'',rpSubTeks(SUBm,nPar)].filter(Boolean).join(' · '),nPar:nPar,nPart:nPart,nSf:nSf,sfrac:!!SF,
       sg:SGA?'SG kolom '+U.sgCol:'SG '+(+U.sg||2.6),date:new Date().toLocaleString('id-ID'),bm:m.name,big:big,nTot:n};
     RP.sec='2';RP.ci=Math.min(RP.ci||0,rows.length-1);if(o.show){BX.rpOnly=true;BX.sc={};updatePlot();}rpPanel();}
   catch(e){console.error(e);if(msg)msg.innerHTML='<span class=warn>'+rpE(e.message)+'</span>';else alert(e.message);}}

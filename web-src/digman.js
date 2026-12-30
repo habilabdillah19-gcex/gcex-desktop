@@ -23,7 +23,7 @@ window.addEventListener('keydown',function(e){if(e.key!=='Enter'||!window.DG||!D
     return r;};})();
 /* ---------- panel: material dari kelas, tujuan, ringkasan dig block terakhir ---------- */
 function dgmLastHtml(){if(!DGM.last)return '';var it=null;try{it=lyItems(true).filter(function(o){return o.s.id===DGM.last;})[0];}catch(e){}if(!it)return '';var t=it.ton||{t:0,grade:NaN};
-  return '<div class=dgmlast><b>&#10003; Dig block tersimpan:</b> <i class=dgmsw style="background:'+bxE(it.s.col)+'">'+it.s.no+'</i> '+bxE(it.name)+'<br>'+it.area.toFixed(1)+' m&sup2; &middot; <b>'+(t.t?lyFmt(t.t)+' t @ '+(isFinite(t.grade)?t.grade.toFixed(2):'-')+' g/t':'-')+'</b> &middot; '+bxE(it.s.d||'-')+' &rarr; '+bxE(it.dest||'-')+
+  return '<div class=dgmlast><b>&#10003; Dig block tersimpan:</b> <i class=dgmsw style="background:'+bxE(it.s.col)+'">'+it.s.no+'</i> '+bxE(it.name)+'<br>'+it.area.toFixed(1)+' m&sup2; &middot; <b>'+(t.t?lyFmt(t.t)+' t @ '+(isFinite(t.grade)?t.grade.toFixed(2):'-')+lyUn(t.attr):'-')+'</b> &middot; '+bxE(it.s.d||'-')+' &rarr; '+bxE(it.dest||'-')+
     '<div class=g3 style="margin-top:4px"><button onclick="dbEdStart('+it.idx+')" title="Geser / tambah / hapus titik">&#9998; Edit bentuk</button><button onclick="dbPop&&dbPop('+it.idx+')" title="Warna, nomor, material, tujuan">&#9881; Properti</button><button onclick="dbDel('+it.idx+')">&times; Hapus</button></div></div>';}
 (function(){var _p=dbPanel;dbPanel=function(){var r=_p.apply(this,arguments);try{var el=$('dbBody');if(!el||!BX.m)return r;var U=dbU();
     /* daftar ganda (0.13) di bagian manual dibuang: daftar Running grade & tonnage di bawah sudah lengkap */

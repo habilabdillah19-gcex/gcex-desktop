@@ -67,7 +67,9 @@ tertunda). Perbarui bagian 6 di sana bila ada pekerjaan yang selesai atau diting
   Ore Works (`tools/uji/uji_regresi_ow.py`, contoh pola), Ore Works NATIVE (`tools/uji/uji_regresi_ow_native.py`: versi, runtime C statis, berkas paket, setiap `cargo test` LULUS / GAGAL; `--cepat` melewati cargo test; GAGAL = zip native tidak terbit), Pit Shell Optimization (`tools/uji/uji_regresi_pso.py`: cap versi, halaman
   aplikasi, lalu menjalankan skrip uji `prototipe-pso/uji_*.py` (termasuk `uji_demo.py` Demo terpandu dan `uji_wilayah_digitasi.py`) pada `app-pso/index.html`; kasus baru ditambahkan di skrip itu; `--cepat`), Pit Studio (`tools/uji/uji_regresi_ps.py`, 33 kasus; `--hanya 31,32` menjalankan kasus itu saja; `--cepat` melewati
   jadwal otomatis ±2,5 menit), Block Model (`tools/uji/uji_regresi_bm.py`, 7 kasus: cap versi, data latihan, impor CSV
-  sintetis, bearing 120, grid kubus 3D, simpan → buka project identik, blok induk octree di Reporting BM & ringkasan per RL; viewer `#vsrc` baru aktif sesudah impor),
+  sintetis, bearing 120, grid kubus 3D, simpan → buka project identik, blok induk octree di Reporting BM & ringkasan per RL; viewer `#vsrc` baru aktif sesudah impor;
+  juga `tools/uji/uji_p11.py` perbaikan laporan, serta `tools/uji/uji_subblok_batas.py` + `uji_emas/permukaan/uji_permukaan_app.py --ketat` blok di batas
+  permukaan),
   Pit Shell Optimization NATIVE (`tools/uji/uji_regresi_pso_native.py`: versi, berkas paket, setiap `cargo test` LULUS / GAGAL, paritas HTML vs native pada studi kasus sama; `--cepat` melewati paritas; GAGAL = paket native tidak terbit),
   Block Model NATIVE (`tools/uji/uji_regresi_bm_native.py`, `--cepat`), Pit Studio NATIVE (`cargo test` di `pitstudio-rs/`),
   Drillhole (`tools/uji/uji_regresi_dh.py`, 6 kasus: cap versi, impor collar/survey/assay sintetis, desurvey tegak & miring,

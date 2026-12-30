@@ -225,10 +225,10 @@ rep1("S.g+=GV[q]*fc.CW[q]*ca;S.gt+=fc.CW[q]*ca;}}", "S.g+=GV[q]*fc.CW[q]*ca;S.gt
 # tampilan: daftar dig block, popup, editor, running grade, label peta layout
 rep1("(t.t?lyFmt(t.t)+' t @ '+(isFinite(t.grade)?t.grade.toFixed(2):'-'):'-')+'</b>'+(t.wA",
      "(t.t?lyFmt(t.t)+' t @ '+(isFinite(t.grade)?t.grade.toFixed(2):'-'):'-')+'</b>'+elTxtH(t)+(t.wA")
-_a = "(t&&t.t?lyFmt(t.t)+' t @ '+(isFinite(t.grade)?t.grade.toFixed(2):'-')+' g/t':'-')+'</b>"
+_a = "(t&&t.t?lyFmt(t.t)+' t @ '+(isFinite(t.grade)?t.grade.toFixed(2):'-')+lyUn(t.attr):'-')+'</b>"
 assert s.count(_a) == 2, s.count(_a)
 s = s.replace(_a, _a + "'+elTxtH(t)+'")
-rep1("' g/t</b>'+(t.cov<0.98?", "' g/t</b>'+elTxtH(t)+(t.cov<0.98?")
+rep1("+lyUn(t.attr)+'</b>'+(t.cov<0.98?", "+lyUn(t.attr)+'</b>'+elTxtH(t)+(t.cov<0.98?")
 rep1("+(o.ton.sulf?'  (sulfida)':''),col:'#000000',font:'TB',anchor:'m',halo:1});",
      "+(o.ton.sulf?'  (sulfida)':''),col:'#000000',font:'TB',anchor:'m',halo:1});if(o.ton&&o.ton.t>0&&L.lblEl!==false&&window.elLbl){var _et=elLbl(o.ton);if(_et)ops.push({t:'text',x:ax,y:Math.min.apply(null,p.map(function(q){return q[1];}))-11,s:3.4,txt:_et,col:'#000000',font:'T',anchor:'m',halo:1});}")
 

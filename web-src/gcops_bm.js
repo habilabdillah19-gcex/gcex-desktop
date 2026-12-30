@@ -56,24 +56,48 @@
   }
   GCO.lebarMin = lebarMin;
 
+  /* P11 (B8): poligon berlubang dari dig block otomatis menyambung lubang ke garis luar dengan jembatan selebar nol, jadi titik yang
+     sama dilalui dua kali. Poligon dipecah di titik berulang menjadi garis luar + lubang, lalu diperiksa: (a) garis yang memotong di
+     dalam satu bagian; (b) garis yang benar-benar menyilang antar bagian; (c) bagian yang arah putarnya salah (angka delapan). */
+  function lepasJembatan(P) {
+    var o = [], t = [], sama = function (a, b) { return Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9; };
+    P.concat([P[0]]).forEach(function (q) {
+      for (var k = 0; k < t.length; k++) if (sama(t[k], q)) { var l = t.splice(k); if (l.length > 2) o.push(l); break; }
+      t.push(q);
+    });
+    if (t.length > 2) o.push(t);
+    return o;
+  }
   function potongSendiri(P) {
-    var n = P.length;
-    if (n < 4) return 0;
+    if (P.length < 4) return 0;
     var sg = function (p, q, r) { var v = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return v > 1e-9 ? 1 : v < -1e-9 ? -1 : 0; };
-    var pot = function (a, b, c, d) {
-      var d1 = sg(a, b, c), d2 = sg(a, b, d), d3 = sg(c, d, a), d4 = sg(c, d, b);
-      return d1 !== d2 && d3 !== d4;
-    };
-    var c = 0;
-    for (var i = 0; i < n; i++) {
-      for (var j = i + 1; j < n; j++) {
-        if (i === j) continue;
+    var L = lepasJembatan(P), c = 0;
+    L.forEach(function (R) {
+      var n = R.length;
+      for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) {
         if ((j + 1) % n === i || (i + 1) % n === j) continue;   /* segmen bertetangga */
-        if (pot(P[i], P[(i + 1) % n], P[j], P[(j + 1) % n])) c++;
+        var a = R[i], b = R[(i + 1) % n], p = R[j], q = R[(j + 1) % n];
+        if (sg(a, b, p) !== sg(a, b, q) && sg(p, q, a) !== sg(p, q, b)) c++;
       }
+    });
+    if (L.length < 2) return c;
+    var luas = function (R) { var s = 0; R.forEach(function (a, i) { var b = R[(i + 1) % R.length]; s += a[0] * b[1] - b[0] * a[1]; }); return s; };
+    var tepi = function (R, x, y) { return R.some(function (a, i) { var b = R[(i + 1) % R.length], dx = b[0] - a[0], dy = b[1] - a[1], d = dx * dx + dy * dy, t = d ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / d)) : 0; return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy) < 1e-7; }); };
+    var dalam = function (R, x, y) { var o = false; for (var i = 0, j = R.length - 1; i < R.length; j = i++) if ((R[i][1] > y) !== (R[j][1] > y) && x < (R[j][0] - R[i][0]) * (y - R[i][1]) / (R[j][1] - R[i][1]) + R[i][0]) o = !o; return o; };
+    var dlm = L.map(function () { return 0; });
+    for (var i = 0; i < L.length; i++) for (var j = i + 1; j < L.length; j++) {
+      var A = L[i], B = L[j], x = 0;
+      A.forEach(function (a, k) { var b = A[(k + 1) % A.length]; B.forEach(function (p, m) { var q = B[(m + 1) % B.length]; if (sg(a, b, p) * sg(a, b, q) < 0 && sg(p, q, a) * sg(p, q, b) < 0) x++; }); });
+      var isi = function (R, Q) { var d = 0, l = 0; Q.forEach(function (a, k) { var b = Q[(k + 1) % Q.length]; [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]].forEach(function (z) { if (!tepi(R, z[0], z[1])) dalam(R, z[0], z[1]) ? d++ : l++; }); }); return [d, l]; };
+      var u = isi(A, B), v = isi(B, A);
+      if (!x && ((u[0] && u[1]) || (v[0] && v[1]) || (!u[0] && !u[1]))) x = 1;
+      c += x; if (u[0] && !u[1]) dlm[j]++; else if (v[0] && !v[1]) dlm[i]++;
     }
+    var S = L.map(luas), g = 0; S.forEach(function (v, i) { if (Math.abs(v) > Math.abs(S[g])) g = i; });
+    if (!c) L.forEach(function (R, i) { if ((S[i] > 0) !== ((S[g] > 0) === (dlm[i] % 2 === 0))) c++; });
     return c;
   }
+  GCO.potongSendiri = potongSendiri;
 
   /* ================= 1. PEMERIKSAAN DIG BLOCK ================= */
   GCO.qcRun = function (semua) {

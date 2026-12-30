@@ -961,3 +961,21 @@ Tebal flitch penuh (lama)	Full flitch thickness (old)	Espesor completo del flitc
 Permukaan pick-up (TIN, Surpac)	Pick-up surface (TIN, Surpac)	Superficie del levantamiento (TIN, Surpac)	Permukaan pick-up (TIN, Surpac)
 Rata per poligon (satu elevasi)	Flat per polygon (one elevation)	Plano por polígono (una elevación)	Rata per poligon (hiji élévasi)
 RL atas flitch (nominal, lama)	Flitch top RL (nominal, old)	RL superior del flitch (nominal, antiguo)	RL luhur flitch (nominal, lami)
+Sub-blok minimum	Minimum sub-block	Subbloque mínimo	Sub-blok minimum
+Isi sendiri	Enter manually	Ingresar manualmente	Eusian sorangan
+Reporting BM dan Ringkasan per RL memecah blok induk ke ukuran ini di batas permukaan, poligon, RL, dan bench, seperti Surpac	BM Reporting and Summary by RL split parent blocks to this size at surface, polygon, RL and bench limits, like Surpac	Reporte del modelo y Resumen por RL dividen los bloques padre a este tamaño en los límites de superficie, polígono, RL y banco, como Surpac	Reporting BM jeung Ringkesan per RL mecah blok indung kana ukuran ieu dina wates permukaan, poligon, RL, jeung bench, siga Surpac
+PERHATIAN: ukuran sub-blok minimum berkas tidak diketahui, dipakai blok terkecil yang termuat; import ulang .mdl atau isi ukurannya di Block Model › Sub-blok minimum	WARNING: the minimum sub-block size of the file is unknown, so the smallest loaded block is used; re-import the .mdl or enter the size in Block Model › Minimum sub-block	ATENCIÓN: se desconoce el tamaño mínimo de subbloque del archivo; se usa el bloque más pequeño cargado; vuelva a importar el .mdl o ingrese el tamaño en Block Model › Subbloque mínimo	PERHATOSAN: ukuran sub-blok minimum berkas teu kanyahoan, dipaké blok pangleutikna nu kamuat; import deui .mdl atawa eusian ukuranana di Block Model › Sub-blok minimum
+PERHATIAN: sub-blok minimum menurut header #×#×# m, blok terkecil di berkas #×#×# m; pilih salah satu di Block Model › Sub-blok minimum	WARNING: the minimum sub-block is #×#×# m in the header but the smallest block in the file is #×#×# m; choose one in Block Model › Minimum sub-block	ATENCIÓN: el subbloque mínimo es #×#×# m según el encabezado y el bloque más pequeño del archivo es #×#×# m; elija uno en Block Model › Subbloque mínimo	PERHATOSAN: sub-blok minimum nurutkeun header #×#×# m, blok pangleutikna dina berkas #×#×# m; pilih salah sahiji di Block Model › Sub-blok minimum
+Otomatis: #×#×# m (header .mdl)	Automatic: #×#×# m (.mdl header)	Automático: #×#×# m (encabezado .mdl)	Otomatis: #×#×# m (header .mdl)
+Otomatis: #×#×# m (blok terkecil di berkas .mdl)	Automatic: #×#×# m (smallest block in the .mdl file)	Automático: #×#×# m (bloque más pequeño del archivo .mdl)	Otomatis: #×#×# m (blok pangleutikna dina berkas .mdl)
+Otomatis: #×#×# m (blok terkecil di model)	Automatic: #×#×# m (smallest block in the model)	Automático: #×#×# m (bloque más pequeño del modelo)	Otomatis: #×#×# m (blok pangleutikna dina modél)
+Otomatis: #×#×# m (blok terkecil yang termuat)	Automatic: #×#×# m (smallest block loaded)	Automático: #×#×# m (bloque más pequeño cargado)	Otomatis: #×#×# m (blok pangleutikna nu kamuat)
+Header .mdl: #×#×# m	.mdl header: #×#×# m	Encabezado .mdl: #×#×# m	Header .mdl: #×#×# m
+Blok terkecil di berkas: #×#×# m	Smallest block in file: #×#×# m	Bloque más pequeño del archivo: #×#×# m	Blok pangleutikna dina berkas: #×#×# m
+Blok terkecil di model: #×#×# m	Smallest block in model: #×#×# m	Bloque más pequeño del modelo: #×#×# m	Blok pangleutikna dina modél: #×#×# m
+Pilih kolom	Choose column	Elegir columna	Pilih kolom
+memuat beberapa kolom dengan nama yang sama. Pilih kolom yang dipakai.	contains several columns with the same name. Choose the column to use.	contiene varias columnas con el mismo nombre. Elija la columna que se usará.	ngamuat sababaraha kolom nu ngaranna sarua. Pilih kolom nu dipaké.
+Batalkan impor	Cancel import	Cancelar importación	Bolaykeun impor
+Pakai kolom ini	Use this column	Usar esta columna	Paké kolom ieu
+TR bila SxS ≥	TR if SxS ≥	TR si SxS ≥	TR upami SxS ≥
+OX = oksida, TR = transisi, SF = sulfida	OX = oxide, TR = transition, SF = sulphide	OX = óxido, TR = transición, SF = sulfuro	OX = oksida, TR = transisi, SF = sulfida

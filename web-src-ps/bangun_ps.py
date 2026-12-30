@@ -31,11 +31,15 @@ def mdl() -> str:
     kode = src[a:b].replace("/* @@MDLATTR@@ */", "")
     c = src.index("SA.surfAt=function")
     kode += src[c:src.index("\n", c)] + "\n"
-    # khusus Pit Studio (0.1.54), GC-Ex tidak berubah: (1) opsi `kotak` = saringan menurut LUAS blok, bukan pusatnya;
+    # khusus Pit Studio: (1) opsi `kotak` = saringan menurut LUAS blok, bukan pusatnya; tanpa `kotak` (Pit Shell) saringannya tetap
+    # seperti Pit Studio 0.1.54, bukan aturan kolom sub-blok GC-Ex Block Model 0.24.132 (mdlSentuh);
     # (2) m.mdl.lvSub = level sub-blok minimum model (header, atau blok terkecil di seluruh berkas)
-    for a, b in (("else if(PG){var zp=", "else if(opt.kotak&&!(cx+hx>opt.kotak[0]&&cx-hx<opt.kotak[1]&&cy+hy>opt.kotak[2]&&cy-hy<opt.kotak[3])){keep=false;nPit++;}\n      else if(PG){var zp="),
-                 ("if(keep&&TG){var zt=", "if(keep&&TG&&opt.kotak){if(!SA.adaTopo(TG,cz-hz,cx-hx,cx+hx,cy-hy,cy+hy)){keep=false;nTopo++;}}\n      else if(keep&&TG){var zt="),
-                 ("p=q;nRead++;", "p=q;nRead++;if(Lv>lvS)lvS=Lv;"),
+    a = kode.index("      else if(PG||TG){"); b = kode.index("nTopoOut++;}\n", a) + len("nTopoOut++;}\n")
+    kode = kode[:a] + ("      else if(opt.kotak&&!(cx+hx>opt.kotak[0]&&cx-hx<opt.kotak[1]&&cy+hy>opt.kotak[2]&&cy-hy<opt.kotak[3])){keep=false;nPit++;}\n"
+                       "      else if(PG){var zp=SA.surfAt(PG,cx,cy);if(!(zp<cz+hz)){keep=false;nPit++;}}\n"
+                       "      if(keep&&TG&&opt.kotak){if(!SA.adaTopo(TG,cz-hz,cx-hx,cx+hx,cy-hy,cy+hy)){keep=false;nTopo++;}}\n"
+                       "      else if(keep&&TG){var zt=SA.surfAt(TG,cx,cy);if(zt===zt){if(!(cz-hz<zt)){keep=false;nTopo++;}}else nTopoOut++;}\n") + kode[b:]
+    for a, b in (("p=q;nRead++;", "p=q;nRead++;if(Lv>lvS)lvS=Lv;"),
                  ("var nRead=0,", "var lvS=SA.lvHead(H),nRead=0,"),
                  ("m.mdl={expr:", "m.mdl={lvSub:lvS,expr:")):
         if kode.count(a) != 1:

@@ -18,10 +18,13 @@
   if (window.RPSF) return;
   window.RPSF = {
     make: function (S) {
-      var n = Math.max(1, Math.min(10, (S.n | 0) || 4)), C = new Map(), sxl = S.sx || [];
+      var n = Math.max(1, Math.min(10, (S.n | 0) || 4)), C = new Map(), nC = 0, sxl = S.sx || [];
       function selang(xl, yl) {
-        var k = Math.round(xl * 20) + '|' + Math.round(yl * 20), r = C.get(k);
-        if (r !== undefined) return r;
+        /* P08 butir 4b: disimpan per koordinat sebenarnya (dulu dibulatkan ke 0,05 m) */
+        var G = C.get(xl), r;
+        if (G) { r = G.get(yl); if (r !== undefined) return r; }
+        if (++nC > 2000000) { C.clear(); nC = 1; G = null; }
+        if (!G) C.set(xl, G = new Map());
         var lo = -Infinity, hi = Infinity, ok = true;
         if (S.tz) { var t = S.tz(xl, yl); if (t == null || !isFinite(t)) ok = false; else hi = t; }
         if (ok && S.pz) { var p = S.pz(xl, yl); if (p == null || !isFinite(p)) ok = false; else lo = p; }
@@ -30,19 +33,28 @@
           if (!r2) { ok = false; break; }
           if (q.side === 'above') lo = Math.max(lo, r2[0]); else hi = Math.min(hi, r2[1]);
         }
-        r = ok ? [lo, hi] : null; C.set(k, r); return r;
+        r = ok ? [lo, hi] : null; G.set(yl, r); return r;
       }
-      return function (xl, yl, z, bx, by, bz) {
+      /* selang Z tiap kolom kecil di telapak sel (sekali per telapak; dipakai semua lapis Z di atasnya) */
+      function kolom(xl, yl, bx, by) {
+        var W = [];
+        for (var a = 0; a < n; a++) for (var b = 0; b < n; b++) W.push(selang(xl + ((a + 0.5) / n - 0.5) * bx, yl + ((b + 0.5) / n - 0.5) * by));
+        return W;
+      }
+      function nilai(W, z, bz) {
         var zb = z - bz / 2, zt = z + bz / 2, s = 0, luar = 0;
-        for (var a = 0; a < n; a++) for (var b = 0; b < n; b++) {
-          var r = selang(xl + ((a + 0.5) / n - 0.5) * bx, yl + ((b + 0.5) / n - 0.5) * by);
+        for (var a = 0; a < W.length; a++) {
+          var r = W[a];
           if (!r) { luar++; continue; }
           var d = Math.min(r[1], zt) - Math.max(r[0], zb);
           if (d > 0) s += Math.min(d, bz);
         }
         var f = s / (n * n * bz);
         return { f: f > 0.9999 ? 1 : f < 1e-6 ? 0 : f, ext: luar === n * n };
-      };
+      }
+      var F = function (xl, yl, z, bx, by, bz) { return nilai(kolom(xl, yl, bx, by), z, bz); };
+      F.kolom = kolom; F.nilai = nilai;
+      return F;
     }
   };
   /* pilihan di tab Constraint (sama di kedua aplikasi); rpSet global di keduanya */

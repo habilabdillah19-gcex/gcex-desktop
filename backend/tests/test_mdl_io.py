@@ -259,3 +259,14 @@ def test_bench_summary_blok_induk_dibagi_per_irisan(cache_env):
         assert got[k]["vol"] == pytest.approx(v, rel=1e-12)
         assert got[k]["n"] == nh[k]
     assert r["total"]["n"] == z.size and r["total"]["vol"] == pytest.approx(vol.sum(), rel=1e-12)
+    # P08: ukuran minimum dari aplikasi (header / isian pemakai) dipakai, bukan level terdalam di file
+    halus = M.bench_summary(f, 2.5, 0, ["au"], sub_min=[mn / 4] * 3)
+    h2 = {}
+    for i in range(z.size):
+        nz = int(round(sz[i] / (mn / 4)))
+        for q in range(nz):
+            k = int(np.ceil((z[i] - sz[i] / 2 + (q + .5) * sz[i] / nz) / 2.5 - 1e-9) - 1)
+            h2[k] = h2.get(k, 0.0) + vol[i] / nz
+    got = {int(round(row["bot"] / 2.5)): row["vol"] for row in halus["rows"]}
+    assert set(got) == set(h2) and all(got[k] == pytest.approx(v, rel=1e-12) for k, v in h2.items())
+    assert len(M.bench_summary(f, 2.5, 0, ["au"])["rows"]) < len(got)

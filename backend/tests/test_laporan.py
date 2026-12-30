@@ -259,3 +259,46 @@ def test_paritas_dengan_javascript():
                     assert qp["tw"] / qp["w"] == pytest.approx(qj["tw"] / qj["w"], rel=1e-9,
                                                                abs=1e-9), \
                         "%s/%s/%s: kadar %s" % (ks["nama"], rj["c"], g, at)
+
+
+# ---------- P08: blok induk di batas permukaan ----------
+def _induk(sub, sisi, tin, **o):
+    """Satu blok induk 40 x 40 x 20 m di (300000, 9100000, 210), dibatasi satu DTM."""
+    return laporan.run({"blocks": {"x": [300000.0], "y": [9100000.0], "z": [210.0], "sx": [40.0], "sy": [40.0], "sz": [20.0]},
+                        "num": {"AU": [1.0], "SGK": [2.0]},
+                        "opsi": {"gr": "AU", "atts": ["AU"], "cuts": [0], "sgCol": "SGK", "sub": sub, "sx": [{"tin": tin, "side": sisi}], **o}})
+
+
+def _kasar(sub, sisi, z0, b, c):
+    n = [int(round(s / d)) for s, d in zip((40.0, 40.0, 20.0), sub)]
+    x, y, z = np.meshgrid(*[-s / 2 + (np.arange(k) + 0.5) * s / k for s, k in zip((40.0, 40.0, 20.0), n)], indexing="ij")
+    zs = z0 + b * x + c * y
+    return 32000.0 * np.count_nonzero((z + 210 > zs) if sisi == "above" else (z + 210 < zs)) / x.size
+
+
+def _bidang(z0, b, c):
+    q = [(-60, -60), (60, -60), (60, 60), (-60, 60)]
+    return {"v": [v for x, y in q for v in (300000.0 + x, 9100000.0 + y, z0 + b * x + c * y)], "t": [0, 1, 2, 0, 2, 3]}
+
+
+@pytest.mark.parametrize("sub", [[5.0, 5.0, 2.5], [0.25, 0.25, 0.25]])   # 0,25 m: > 65.536 sub-blok dan jarak kolom < 0,5 m
+@pytest.mark.parametrize("sisi", ["above", "below"])
+def test_blok_induk_per_kolom_sama_dengan_hitungan_kasar(sub, sisi):
+    bid = (209.1371234, 0.317, -0.143)
+    r = _induk(sub, sisi, _bidang(*bid))
+    g = r["rows"][0]["G"]["Total"]
+    assert g["v"] == pytest.approx(_kasar(sub, sisi, *bid), rel=1e-9)
+    assert g["t"] == pytest.approx(2 * g["v"], rel=1e-12) and g["n"] == r["nb"] == 1
+
+
+def test_tanpa_ukuran_dari_luar_dipakai_blok_terkecil():
+    bid = _bidang(209.1371234, 0.317, -0.143)
+    assert _induk(None, "below", bid)["rows"][0]["G"].get("Total", {"v": 0})["v"] in (0, 32000.0)
+
+
+def test_ukuran_minimum_tidak_masuk_akal_ditolak():
+    bid = _bidang(209.1371234, 0.317, -0.143)
+    with pytest.raises(ValueError):
+        _induk([0.0, 5.0, 5.0], "below", bid)
+    with pytest.raises(ValueError, match="terlalu kecil"):
+        _induk([0.001, 0.001, 1.0], "below", bid)

@@ -1,0 +1,138 @@
+{
+ "S1 di bawah topografi": {
+  "M1 pusat sub-blok minimum (aturan Surpac)": {
+   "blok": 6070,
+   "volume": 772687.5,
+   "ton": 1951968.75,
+   "au": 1.5582771006836047
+  },
+  "M2 pusat blok utuh, induk tidak dipecah (SALAH)": {
+   "blok": 6053,
+   "volume": 772062.5,
+   "ton": 1952625.0,
+   "au": 1.5704272645797324
+  },
+  "M3 hitung sub-sel, presisi 1 (minimum / 2)": {
+   "blok": 6251,
+   "volume": 773531.25,
+   "ton": 1954247.421875,
+   "au": 1.5586191393529967
+  },
+  "M3 hitung sub-sel, presisi 2 (minimum / 4)": {
+   "blok": 6348,
+   "volume": 773496.09375,
+   "ton": 1954153.076171875,
+   "au": 1.5587553246859684
+  },
+  "M3 hitung sub-sel, presisi 3 (minimum / 8)": {
+   "blok": 6388,
+   "volume": 773449.0966796875,
+   "ton": 1954024.9621582031,
+   "au": 1.5587233784462278
+  },
+  "M4 volume sebenarnya (eksak)": {
+   "blok": 6435,
+   "volume": 773460.8383950714,
+   "ton": 1954055.9262743075,
+   "au": 1.558736684591193
+  }
+ },
+ "S2 di bawah topografi dan di atas desain pit": {
+  "M1 pusat sub-blok minimum (aturan Surpac)": {
+   "blok": 522,
+   "volume": 56312.5,
+   "ton": 157216.25,
+   "au": 2.8290065316085324
+  },
+  "M2 pusat blok utuh, induk tidak dipecah (SALAH)": {
+   "blok": 511,
+   "volume": 55562.5,
+   "ton": 155123.75,
+   "au": 2.8218854745001973
+  },
+  "M3 hitung sub-sel, presisi 1 (minimum / 2)": {
+   "blok": 630,
+   "volume": 57062.5,
+   "ton": 159110.234375,
+   "au": 2.8104930843445315
+  },
+  "M3 hitung sub-sel, presisi 2 (minimum / 4)": {
+   "blok": 746,
+   "volume": 58354.4921875,
+   "ton": 162645.849609375,
+   "au": 2.806831205285401
+  },
+  "M3 hitung sub-sel, presisi 3 (minimum / 8)": {
+   "blok": 778,
+   "volume": 57626.5869140625,
+   "ton": 160669.35913085938,
+   "au": 2.8111833178837196
+  },
+  "M4 volume sebenarnya (eksak)": {
+   "blok": 807,
+   "volume": 57895.276134741,
+   "ton": 161397.34570283067,
+   "au": 2.809350066500272
+  }
+ },
+ "S3 = S2 dengan au >= 1": {
+  "M1 pusat sub-blok minimum (aturan Surpac)": {
+   "blok": 484,
+   "volume": 52687.5,
+   "ton": 148411.25,
+   "au": 2.9549279535749475
+  },
+  "M4 volume sebenarnya (eksak)": {
+   "blok": 695,
+   "volume": 53928.20728851731,
+   "ton": 151762.99389352518,
+   "au": 2.9421833153276626
+  }
+ },
+ "S4 = S2 hanya paruh barat (hanya blok induk yang termuat)": {
+  "M1 pusat sub-blok minimum (aturan Surpac)": {
+   "blok": 17,
+   "volume": 24750.0,
+   "ton": 70172.5,
+   "au": 2.776735348605223
+  },
+  "M2 pusat blok utuh, induk tidak dipecah (SALAH)": {
+   "blok": 6,
+   "volume": 24000.0,
+   "ton": 68080.0,
+   "au": 2.7589030552291423
+  },
+  "M4 volume sebenarnya (eksak)": {
+   "blok": 26,
+   "volume": 25868.55591473284,
+   "ton": 73184.63748826776,
+   "au": 2.7709163561766976
+  }
+ },
+ "S5 = S2 per bench 5 m (M1), volume dan ton": {
+  "RL 105-110": [
+   4500.0,
+   12590.0
+  ],
+  "RL 110-115": [
+   6312.5,
+   17717.5
+  ],
+  "RL 115-120": [
+   11250.0,
+   31548.75
+  ],
+  "RL 120-125": [
+   13937.5,
+   38947.5
+  ],
+  "RL 125-130": [
+   17625.0,
+   48666.25
+  ],
+  "RL 130-135": [
+   2687.5,
+   7746.25
+  ]
+ }
+}

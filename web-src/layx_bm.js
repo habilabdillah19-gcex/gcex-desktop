@@ -32,7 +32,8 @@
   var srcTxt = function (L) {
     if (L.src) return L.src; var a = [];
     try { if (BX.m && BX.m.name) a.push('BM ' + BX.m.name); } catch (e) { }
-    try { var sp = window.SA && SA.sp; ['topo', 'pit'].forEach(function (r) { var f = sp && sp[r] && sp[r].files && sp[r].files[0]; if (f && f.name) a.push((r === 'topo' ? 'topografi ' : 'pit ') + f.name); }); } catch (e) { }
+    /* P11 (B7): nama berkas disimpan bersama data project (SA.D.spNama), jadi tetap ada setelah project dibuka kembali */
+    var sp = (window.SA && SA.D && SA.D.spNama) || {}; ['topo', 'pit'].forEach(function (r) { if (sp[r] && sp[r].length) a.push((r === 'topo' ? 'topografi ' : 'pit ') + sp[r].join(', ')); });
     return a.join(' | ');
   };
 

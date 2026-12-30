@@ -27,6 +27,11 @@
   AMK.key = kDS;
   AMK.isLk = function (x) { var r = x && LK()[kDS(x)]; return !!(r && r.ids && r.ids.indexOf(x.id) >= 0); };
   AMK.lkOf = function (x) { return x ? LK()[kDS(x)] || null : null; };
+  /* P11 (B10): kode, jenis ore dan tujuan poligon terkunci dibekukan di poligonnya (x.bk, ikut tersimpan di project). Tanpa ini
+     mengganti templat kode, batas kelas atau aturan tujuan mengubah kode yang sudah dilaporkan, lalu Excel mendapat baris kedua.
+     Project lama yang terkunci tanpa x.bk dibekukan dengan nilainya saat pertama dibuka. */
+  AMK.beku = function (x) { return x && x.bk && x.bk.code && AMK.isLk(x) ? x.bk : null; };
+  AMK.bekukan = function (L) { L.forEach(function (I) { if (I.calc && AMK.isLk(I.x) && !AMK.beku(I.x)) I.x.bk = { code: I.code, ore: I.ore, dest: I.dest, lok: I.lok, jl: I.jl, sid: I.sid }; }); };
   function tLk(r) { try { return new Date(r.t).toLocaleString('id-ID'); } catch (e) { return r.t; } }
   function tolak(x, apa) { var r = AMK.lkOf(x), nm = x.name || ''; try { var I = amAllInfo().filter(function (q) { return q.x === x; })[0]; if (I && I.code) nm = I.code; } catch (e) {} alert('Poligon ' + nm + ' terkunci (tanggal ' + amDateTxt(x.date) + ' shift ' + (x.shift || '-') + ', dikunci ' + tLk(r) + ').\n' + apa + ' tidak bisa dilakukan sebelum kuncinya dibuka di "Report As-Mined per tanggal".'); }
 
@@ -65,6 +70,7 @@
       var On = P.filter(function (x) { return x.on; }), ton = 0; On.forEach(function (x) { var I = amInfo(x); ton += I.ton || 0; });
       var lama = LK()[k], ids = (lama && lama.ids || []).slice(); P.forEach(function (x) { if (ids.indexOf(x.id) < 0) ids.push(x.id); });
       LK()[k] = { t: new Date().toISOString(), ids: ids, n: On.length, ton: ton }; ok++; }
+    if (ok) amAllInfo();
     if (pesan.length) alert(pesan.join('\n'));
     if (ok) { amDirty(); try { amPanel(); } catch (e) {} AMK.render(); try { if (window.PT) PT.render(true); } catch (e) {} } return ok; };
   /* KUNCI OTOMATIS saat laporan harian keluar (pemilik 10-11-2026: "suatu block atau polygon asmined baru terkunci setelah
@@ -75,10 +81,10 @@
     Object.keys(G).forEach(function (k) { var L = G[k], lama = LK()[k], ids = (lama && lama.ids || []).slice(), ton = lama ? lama.ton || 0 : 0, baru = 0;
       L.forEach(function (I) { if (ids.indexOf(I.x.id) < 0) { ids.push(I.x.id); ton += I.ton || 0; baru++; } }); if (!baru) return;
       LK()[k] = { t: new Date().toISOString(), ids: ids, n: ids.length, ton: ton, via: via }; n += baru; });
-    if (n) { amDirty(); var m = document.getElementById('amRegMsg'); setTimeout(function () { try { amPanel(); } catch (e) {} var m2 = document.getElementById('amRegMsg'); if (m2) m2.innerHTML = '&#128274; ' + n + ' poligon terkunci (' + via + ').'; }, 0); try { if (window.PT) PT.render(true); } catch (e) {} } return n; };
+    if (n) { amAllInfo(); amDirty(); var m = document.getElementById('amRegMsg'); setTimeout(function () { try { amPanel(); } catch (e) {} var m2 = document.getElementById('amRegMsg'); if (m2) m2.innerHTML = '&#128274; ' + n + ' poligon terkunci (' + via + ').'; }, 0); try { if (window.PT) PT.render(true); } catch (e) {} } return n; };
   AMK.unlock = function (date, shift) { var k = date + '|' + shift, r = LK()[k]; if (!r) return;
     if (!confirm('Buka kunci tanggal ' + amDateTxt(date) + ' shift ' + shift + '?\n\nPoligon hari itu akan bisa diedit dan DIHITUNG ULANG pada Hitung berikutnya, sehingga angka yang sudah dilaporkan dapat berubah.')) return;
-    var D = amD(); D.lockLog = D.lockLog || []; D.lockLog.push({ k: k, kunci: r.t, buka: new Date().toISOString(), n: r.n, ton: r.ton }); delete LK()[k]; amDirty(); try { amPanel(); } catch (e) {} AMK.render(); };
+    var D = amD(); D.lockLog = D.lockLog || []; D.lockLog.push({ k: k, kunci: r.t, buka: new Date().toISOString(), n: r.n, ton: r.ton }); (r.ids || []).forEach(function (id) { var x = cari(id); if (x) delete x.bk; }); delete LK()[k]; amDirty(); try { amPanel(); } catch (e) {} AMK.render(); };
 
   /* ---------- Hitung: poligon terkunci tetap beku ---------- */
   var _run = window.amRun; window.amRun = amRun = function () {
@@ -103,7 +109,8 @@
     try { updatePlot(); } catch (e) {}
     return r; };
   /* angka beku tidak pernah "kedaluwarsa" karena SG / metode berubah */
-  var _inf = window.amInfo; window.amInfo = amInfo = function (x) { var I = _inf.apply(this, arguments); if (AMK.isLk(x)) { I.stale = false; I.lk = true; } else if (AMK.lkOf(x)) I.lkBaru = true; return I; };
+  var _inf = window.amInfo; window.amInfo = amInfo = function (x) { var I = _inf.apply(this, arguments); if (AMK.isLk(x)) { I.stale = false; I.lk = true; var b = AMK.beku(x);
+      if (b) { I.ore = b.ore; I.ox = (b.ore.match(/(SF|TR|OX)$/i) || [''])[0].toUpperCase(); I.cls = b.ore.replace(/(SF|TR|OX)$/i, ''); I.jenis = (I.ox ? I.ox + '-' : '') + I.cls; I.dest = b.dest; I.lok = b.lok; I.jl = b.jl; I.sid = b.sid; } } else if (AMK.lkOf(x)) I.lkBaru = true; return I; };
 
   /* ---------- penjaga edit ---------- */
   var cari = function (id) { return amBndAll().filter(function (q) { return q.id === id; })[0]; };
@@ -180,7 +187,7 @@
       /* simpan berkas bisa dibatalkan di dialog Simpan: kunci hanya bila berkasnya benar-benar tersimpan */
       var _gs = window.gxSimpan, pakai = false; if (typeof _gs === 'function') { var w = function () { var p = _gs.apply(this, arguments); window.gxSimpan = _gs; try { gxSimpan = _gs; } catch (e) {} pakai = true; Promise.resolve(p).then(function (v) { if (v) AMK.lockRows(rows, 'diekspor ke CSV'); }); return p; }; window.gxSimpan = w; try { gxSimpan = w; } catch (e) {} }
       try { return _csv.apply(this, arguments); } finally { if (!pakai && typeof _gs === 'function') { window.gxSimpan = _gs; try { gxSimpan = _gs; } catch (e) {} } } };
-    var _xs = window.amXlSend; if (typeof _xs === 'function') window.amXlSend = amXlSend = async function () { var rows = amRegRows(), r = await _xs.apply(this, arguments); if (AM.xl && AM.xl.res) AMK.lockRows(rows, 'dikirim ke workbook'); return r; };
+    var _xs = window.amXlSend; if (typeof _xs === 'function') window.amXlSend = amXlSend = async function () { var rows = amRegRows(), r = await _xs.apply(this, arguments); var h = AM.xl && AM.xl.res; if (h) { var tulis = {}; (h.rows || []).forEach(function (q) { tulis[String(q.code).trim()] = 1; }); AMK.lockRows(rows.filter(function (q) { return tulis[String(q[0]).trim()]; }), 'dikirim ke workbook'); } /* P11 (B11): baris yang dilewati (kode sudah ada di Excel) tidak ditulis, jadi tidak dikunci */ return r; };
   })();
   var _rr = window.amRegRows; if (typeof _rr === 'function') { window.amRegRows = amRegRows = function () { var f = AMK.f; if (!f.date) return _rr.apply(this, arguments);
       var keep = {}; AMK.rows().forEach(function (I) { keep[I.code] = 1; }); return _rr.apply(this, arguments).filter(function (r) { return keep[r[0]]; }); }; }

@@ -129,7 +129,7 @@ def jalankan(pg, port):
 
 def main():
     from playwright.sync_api import sync_playwright
-    lama = subprocess.run(["git", "show", "%s:app/index.html" % DASAR], cwd=str(ROOT), capture_output=True).stdout
+    lama = subprocess.run(["git", "show", "%s:./app/index.html" % DASAR], cwd=str(ROOT), capture_output=True).stdout
     baru = (ROOT / "app" / "index.html").read_bytes()
     pl, pb = layani(lama, "lama"), layani(baru, "baru")
     H, galat = {}, []

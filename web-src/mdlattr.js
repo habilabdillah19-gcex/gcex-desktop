@@ -32,4 +32,19 @@ function mdlAttrs(u,p,na){var L=u.length,dv=new DataView(u.buffer,u.byteOffset,u
     throw new Error('Daftar atribut .mdl tidak bisa dipastikan ('+ok.join(', ')+'). Kirim file .mdl ini ke admin GC-Ex.');}
   return R;
 }
-if(typeof window!=='undefined')window.mdlAttrs=mdlAttrs;
+/* ---------- P08: ukuran sub-blok minimum dari header & filter area menurut KOTAK blok ----------
+   mdlTingkat(hraw, nmB) = L dari tiga int32 (1, tingkat blok pengguna, L) sesudah nama model; ukuran minimum = akar / 2^L. 0 = tidak dikenali.
+   Berkas asli Surpac yang diperiksa memuat 1/10/10 (akar = sel x 2^10) dan 1/11/12 (sub-blok satu tingkat lebih halus). */
+function mdlTingkat(u,nmB){var p=nmB+2;if(!(u instanceof Uint8Array)||!(nmB>0)||p+12>u.length)return 0;
+  var d=new DataView(u.buffer,u.byteOffset,u.byteLength),a=d.getInt32(p+4),b=d.getInt32(p+8);return a>0&&a<=b&&b<=30?b:0;}
+/* satu sumbu: adakah pusat sub-blok (ukuran d) milik blok [c - s/2, c + s/2] di dalam [lo, hi]? d = 0 (tidak diketahui):
+   cukup bila kotaknya bersinggungan. Blok yang sudah berukuran minimum = uji pusatnya, sama dengan dulu. lo / hi null = tanpa batas */
+function mdlAntara(c,s,d,lo,hi){if(d>0){var h=s>d*(1+1e-6)?(s-d)/2:0;return !(lo!==null&&c+h<lo||hi!==null&&c-h>hi);}
+  return !(lo!==null&&c+s/2<=lo||hi!==null&&c-s/2>=hi);}
+/* blok terhadap grid desain pit (PG) dan topografi (TG), diuji per kolom sub-blok (mx, my; 0 = selebar sel grid).
+   0 = lolos, 3 = lolos tetapi di luar cakupan topografi, 1 = di luar pit, 2 = di atas topografi */
+function mdlSentuh(at,PG,TG,cx,cy,bot,top,sx,sy,mx,my){var c=(PG||TG).c,nx=Math.max(1,mx>0?Math.round(sx/mx):Math.ceil(sx/c)),ny=Math.max(1,my>0?Math.round(sy/my):Math.ceil(sy/c)),r=PG?1:2;
+  for(var a=0;a<nx;a++){var x=nx>1?cx-sx/2+(a+0.5)*sx/nx:cx;for(var b=0;b<ny;b++){var y=ny>1?cy-sy/2+(b+0.5)*sy/ny:cy;
+    if(PG&&!(at(PG,x,y)<top))continue;if(!TG)return 0;r=2;var z=at(TG,x,y);if(z!==z)return 3;if(bot<z)return 0;}}
+  return r;}
+if(typeof window!=='undefined'){window.mdlAttrs=mdlAttrs;window.mdlTingkat=mdlTingkat;window.mdlAntara=mdlAntara;window.mdlSentuh=mdlSentuh;}

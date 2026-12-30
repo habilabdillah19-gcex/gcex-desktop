@@ -304,12 +304,14 @@ class MdlBench(MdlPath):
     cut: Optional[float] = None
     z_min: Optional[float] = None
     z_max: Optional[float] = None
+    sub_min: Optional[list[float]] = None  # ukuran sub-blok minimum [x, y, z] pilihan aplikasi; None = tingkat terdalam di berkas
 
 
 @app.post("/mdl/benches")
 def mdl_benches(body: MdlBench) -> dict:
     return {"ok": True, **mdl_io.bench_summary(body.path, body.bench, body.ref, body.attrs, body.sg_col, body.sg,
-                                                body.sg_zero, body.sg_rep, body.cut_attr, body.cut, body.z_min, body.z_max)}
+                                                body.sg_zero, body.sg_rep, body.cut_attr, body.cut, body.z_min, body.z_max,
+                                                body.sub_min)}
 
 
 @app.get("/mdl/cache")

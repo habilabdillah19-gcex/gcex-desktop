@@ -41,7 +41,7 @@ SA.mdlBig=async function(f,path,prog,opt,orig){var D=window.gcexDesktop,t0=Date.
   var H=r.headers,cap=H['x-gcex-capped']==='1',zc=parseFloat(H['x-gcex-zmin']),nReq=+(H['x-gcex-nreq']||0);
   var sf=new File([r.buf],f.name,{type:'application/octet-stream',lastModified:f.lastModified});r=null;
   var m=await orig(sf,function(pc,nk,nr){if(prog)prog(90+Math.round(pc*0.1),nk,I.n);},opt);
-  var M=m.mdl;M.drop.rl+=I.n-nSub;M.nRead=I.n;M.size=f.size;M.file=f.name;M.ms=Date.now()-t0;M.via='backend';M.path=path;M.cacheBuild=I.build_s;
+  var M=m.mdl;M.drop.rl+=I.n-nSub;M.nRead=I.n;M.size=f.size;M.file=f.name;M.ms=Date.now()-t0;M.via='backend';M.path=path;M.cacheBuild=I.build_s;if(I.maxL>0)M.fL=I.maxL;/* tingkat terdalam seluruh berkas, bukan potongan ini */
   M.flt=(M.flt?M.flt+' · ':'')+'dibaca lewat backend (cache disk, '+nSub.toLocaleString()+' blok dikirim)';
   if(cap){var zt=body.z_max==null?'atas model':body.z_max;M.capped={zMin:zc,zMax:body.z_max,nReq:nReq,max:body.max_n};
     var w='Model sangat besar: rentang RL diminta berisi ±'+nReq.toLocaleString()+' blok, melebihi batas lancar komputer ini ('+body.max_n.toLocaleString()+' blok). '+

@@ -884,6 +884,16 @@ function profile(o,g,pos,K2){var pts=[];
     if(K2&&(s<K2[0]||s>K2[1]))continue;pts.push([s,p]);}
   pts.sort(function(p,q){return p[0]-q[0];});
   return{x:pts.map(function(p){return p[1].x;}),y:pts.map(function(p){return p[1].y;}),z:pts.map(function(p){return p[1].z;})};}
+/* P11 (B9): profil = irisan bidang sayatan dengan SEGITIGA permukaannya (TIN yang sama dengan permukaan 3D). Dulu memakai perpotongan
+   string, sehingga string yang sejajar penampang dan titik XYZ lepas tidak menghasilkan garis. Tanpa TIN: cara lama. */
+function profilTin(o,g,pos,K2,rapat){var t=null;try{t=window.TIN&&TIN.on?TIN.build(rapat&&TIN.rapat?TIN.rapat(o,2):o):null;}catch(e){}if(!t)return null;
+  var X=[],Y=[],Z=[],n=t.x.length,D=new Float64Array(n),i,q;for(i=0;i<n;i++)D[i]=(t.x[i]-g.c[0])*g.n[0]+(t.y[i]-g.c[1])*g.n[1]+(t.z[i]-g.c[2])*g.n[2]-pos;
+  for(q=0;q<t.i.length;q++){var V=[t.i[q],t.j[q],t.k[q]],P=[];for(i=0;i<3;i++){var a=V[i],b=V[(i+1)%3],da=D[a],db=D[b];if((da<0)===(db<0))continue;var s=da/(da-db);P.push([t.x[a]+(t.x[b]-t.x[a])*s,t.y[a]+(t.y[b]-t.y[a])*s,t.z[a]+(t.z[b]-t.z[a])*s]);}
+    if(P.length!==2)continue;
+    if(K2){var u=P.map(function(p){return sd(g.u,g.c,{x:p[0],y:p[1],z:p[2]});}),lo=0,hi=1,d=u[1]-u[0];if(Math.abs(d)<1e-12){if(u[0]<K2[0]||u[0]>K2[1])continue;}else{var e0=(K2[0]-u[0])/d,e1=(K2[1]-u[0])/d;lo=Math.max(0,Math.min(e0,e1));hi=Math.min(1,Math.max(e0,e1));if(lo>=hi)continue;}
+      P=[lo,hi].map(function(s){return[0,1,2].map(function(k){return P[0][k]+(P[1][k]-P[0][k])*s;});});}
+    X.push(P[0][0],P[1][0],null);Y.push(P[0][1],P[1][1],null);Z.push(P[0][2],P[1][2],null);}
+  return{x:X,y:Y,z:Z,tin:1};}
 function rng(a){var lo=1e18,hi=-1e18;for(var i=0;i<a.length;i++){if(a[i]===null)continue;if(a[i]<lo)lo=a[i];if(a[i]>hi)hi=a[i];}return[lo,hi];}
 var lastVals=[];
 var _t;function dUpdate(){if(PERF_REL())return;clearTimeout(_t);_t=setTimeout(updatePlot,150);}
@@ -1018,8 +1028,8 @@ function updatePlot(){var T0=performance.now(),draft=DRAFT;
       traces.push({type:'surface',x:gx(0),y:gx(1),z:gx(2),opacity:0.25,showscale:false,colorscale:pcs,hoverinfo:'skip',showlegend:false});
       traces.push({x:[Q(s0,t0,0),Q(s1,t0,0)],y:[Q(s0,t0,1),Q(s1,t0,1)],z:[Q(s0,t0,2),Q(s1,t0,2)],mode:'lines+text',type:'scatter3d',text:['P1','P2'],textfont:{color:'#b7862c',size:12},line:{color:'#b7862c',width:4},hoverinfo:'skip',showlegend:false});}}
   if(g.m!=='H'&&$('showProf').checked){
-    if(tp.x.length){var pf=profile(tp,g,pos,K2);if(pf.x.length)traces.push({x:pf.x,y:pf.y,z:pf.z,mode:'lines',type:'scatter3d',name:'Profil topo',line:{color:'#6d4c41',width:6},hoverinfo:'z',showlegend:true});}
-    if(pt.x.length){var pq=profile(pt,g,pos,K2);if(pq.x.length)traces.push({x:pq.x,y:pq.y,z:pq.z,mode:'markers',type:'scatter3d',name:'Pit di sayatan',marker:{color:'#ff7f0e',size:3},hoverinfo:'z',showlegend:true});}}
+    if(tp.x.length){var pf=profilTin(tp,g,pos,K2)||profile(tp,g,pos,K2);if(pf.x.length)traces.push({x:pf.x,y:pf.y,z:pf.z,mode:'lines',type:'scatter3d',name:'Profil topo',line:{color:'#6d4c41',width:6},hoverinfo:'z',showlegend:true});}
+    if(pt.x.length){var pq=profilTin(pt,g,pos,K2,1)||profile(pt,g,pos,K2);if(pq.x.length)traces.push({x:pq.x,y:pq.y,z:pq.z,mode:pq.tin?'lines':'markers',type:'scatter3d',name:'Pit di sayatan',marker:{color:'#ff7f0e',size:3},line:{color:'#ff7f0e',width:5},hoverinfo:'z',showlegend:true});}}
   if(!$('showDH')||$('showDH').checked)dh.T.forEach(function(t){traces.push(t);});
   if(bmo)bmo.traces.forEach(function(t){traces.push(t);});
   if(window.planTraces)planTraces(traces,{clip:clip,K:K});
@@ -2482,7 +2492,7 @@ function lyPage(items,opt){var L=lyU(),ps=PAPER[L.paper]||PAPER.A4,W=L.orient===
     if(grp){var lp=lyLabelPt(o.r),X=gx(lp[0]),Y=gy(lp[1]);ops.push({t:'circ',x:X,y:Y,r:2.4,fill:'#ffffff'});ops.push({t:'circ',x:X,y:Y,r:2.0,fill:o.s.col||'#222222'});ops.push({t:'text',x:X,y:Y-1.05,s:3,txt:String(o.no||ki+1),col:'#ffffff',font:'B',anchor:'m'});return;}
     var ax=0;p.forEach(function(q){ax+=q[0];});ax/=p.length;
     ops.push({t:'text',x:ax,y:Math.max.apply(null,p.map(function(q){return q[1];}))+ns+2.5,s:4.2,txt:o.name,col:TC,font:'T',anchor:'m',halo:1});
-    if(o.ton&&o.ton.t>0)ops.push({t:'text',x:ax,y:Math.min.apply(null,p.map(function(q){return q[1];}))-6,s:4.4,txt:lyFmt(o.ton.t)+' Ton @ '+(o.ton.attr||'')+' '+(isFinite(o.ton.grade)?o.ton.grade.toFixed(2):'-')+' g/t'+(o.ton.sulf?'  (sulfida)':''),col:'#000000',font:'TB',anchor:'m',halo:1});});
+    if(o.ton&&o.ton.t>0)ops.push({t:'text',x:ax,y:Math.min.apply(null,p.map(function(q){return q[1];}))-6,s:4.4,txt:lyFmt(o.ton.t)+' Ton @ '+(o.ton.attr||'')+' '+(isFinite(o.ton.grade)?o.ton.grade.toFixed(2):'-')+lyUn(o.ton.attr)+(o.ton.sulf?'  (sulfida)':''),col:'#000000',font:'TB',anchor:'m',halo:1});});
   ops.push({t:'unclip'});
   var lab=function(v){return String(Math.round(v*100)/100);};
   for(gxv=Math.ceil(X0/g)*g;gxv<=X1;gxv+=g){var X=gx(gxv);if(X<fx+4||X>fx+fw-4||(grp&&X>fx+fw-tbw-6))continue;ops.push({t:'text',x:X-0.7,y:fy+fh-2,s:1.9,txt:lab(gxv)+'E',rot:-90,col:'#000'});if(X<fx+fw-tbw-3){if(grp&&X>fx+fw-tbw-6)continue;ops.push({t:'text',x:X-0.7,y:fy+2,s:1.9,txt:lab(gxv)+'E',rot:90,col:'#000'});}else if(grp)continue;}
@@ -2490,11 +2500,11 @@ function lyPage(items,opt){var L=lyU(),ps=PAPER[L.paper]||PAPER.A4,W=L.orient===
   if(grp){var cxr=fx+fw-tbw-3;ops.push({t:'rect',x:cxr,y:fy,w:tbw+3,h:fh,fill:'#ffffff'});ops.push({t:'line',pts:[[cxr,fy],[cxr,fy+fh]],col:'#233a7e',lw:0.35});
     var rows=items,rh=4.1,top=fy+fh-16,bx0=cxr+3,bw0=tbw-3,maxR=Math.floor((top-(fy+tbh+20)-8)/rh);ops.push({t:'text',x:bx0,y:top,s:3,txt:'Keterangan dig block',col:'#000',font:'B'});
     var cols=[[0,'No'],[6,'Nama'],[bw0-44,'Tujuan'],[bw0-30,'Ton'],[bw0-12,'Kadar']],yy=top-5.5;ops.push({t:'rect',x:bx0-1,y:yy-1.5,w:bw0+1,h:4.6,fill:'#e8edf5'});cols.forEach(function(c){ops.push({t:'text',x:bx0+c[0],y:yy,s:2.2,txt:c[1],col:'#000',font:'B'});});
-    var tt=0,tm=0;rows.forEach(function(o,i){var t=o.ton||{t:0,grade:NaN};tt+=t.t;if(isFinite(t.grade))tm+=t.grade*t.t;if(i>=maxR)return;yy-=rh;ops.push({t:'circ',x:bx0+1.4,y:yy+0.7,r:1.5,fill:o.s.col||'#222'});ops.push({t:'text',x:bx0+1.4,y:yy-0.1,s:2,txt:String(o.no||i+1),col:'#fff',font:'B',anchor:'m'});
+    var tt=0,tm=0,tw=0;rows.forEach(function(o,i){var t=o.ton||{t:0,grade:NaN},w=lyGw(t);tt+=t.t;if(w){tm+=t.grade*w;tw+=w;}if(i>=maxR)return;yy-=rh;ops.push({t:'circ',x:bx0+1.4,y:yy+0.7,r:1.5,fill:o.s.col||'#222'});ops.push({t:'text',x:bx0+1.4,y:yy-0.1,s:2,txt:String(o.no||i+1),col:'#fff',font:'B',anchor:'m'});
       ops.push({t:'text',x:bx0+6,y:yy,s:1.85,txt:o.name+(t.sulf?' *':''),col:'#000',font:'C'});ops.push({t:'text',x:bx0+bw0-44,y:yy,s:2.1,txt:o.dest||'-',col:'#000',font:'B'});ops.push({t:'text',x:bx0+bw0-30,y:yy,s:2.1,txt:t.t?lyFmt(t.t):'-',col:'#000'});ops.push({t:'text',x:bx0+bw0-12,y:yy,s:2.1,txt:isFinite(t.grade)?t.grade.toFixed(2):'-',col:'#000'});
       ops.push({t:'line',pts:[[bx0-1,yy-1.4],[bx0+bw0,yy-1.4]],col:'#d5dbe3',lw:0.12});});
     if(rows.length>maxR){yy-=rh;ops.push({t:'text',x:bx0+6,y:yy,s:2,txt:'... '+(rows.length-maxR)+' lainnya: lihat halaman ringkasan',col:'#555'});}
-    yy-=rh+0.6;ops.push({t:'text',x:bx0+6,y:yy,s:2.3,txt:'TOTAL ('+rows.length+' dig block)',col:'#000',font:'B'});ops.push({t:'text',x:bx0+bw0-30,y:yy,s:2.3,txt:lyFmt(tt),col:'#000',font:'B'});ops.push({t:'text',x:bx0+bw0-12,y:yy,s:2.3,txt:tt?(tm/tt).toFixed(2):'-',col:'#000',font:'B'});var DS=lyDestSum(rows),dk=Object.keys(DS);if(dk.length>1)dk.forEach(function(k){var g=DS[k];yy-=rh*0.85;ops.push({t:'text',x:bx0+6,y:yy,s:2,txt:'ke '+k+' ('+g.n+')',col:'#233a7e',font:'B'});ops.push({t:'text',x:bx0+bw0-30,y:yy,s:2,txt:lyFmt(g.t),col:'#233a7e'});ops.push({t:'text',x:bx0+bw0-12,y:yy,s:2,txt:g.t?(g.m/g.t).toFixed(2):'-',col:'#233a7e'});});
+    yy-=rh+0.6;ops.push({t:'text',x:bx0+6,y:yy,s:2.3,txt:'TOTAL ('+rows.length+' dig block)',col:'#000',font:'B'});ops.push({t:'text',x:bx0+bw0-30,y:yy,s:2.3,txt:lyFmt(tt),col:'#000',font:'B'});ops.push({t:'text',x:bx0+bw0-12,y:yy,s:2.3,txt:tw?(tm/tw).toFixed(2):'-',col:'#000',font:'B'});var DS=lyDestSum(rows),dk=Object.keys(DS);if(dk.length>1)dk.forEach(function(k){var g=DS[k];yy-=rh*0.85;ops.push({t:'text',x:bx0+6,y:yy,s:2,txt:'ke '+k+' ('+g.n+')',col:'#233a7e',font:'B'});ops.push({t:'text',x:bx0+bw0-30,y:yy,s:2,txt:lyFmt(g.t),col:'#233a7e'});ops.push({t:'text',x:bx0+bw0-12,y:yy,s:2,txt:g.w?(g.m/g.w).toFixed(2):'-',col:'#233a7e'});});
     ops.push({t:'text',x:bx0,y:yy-5,s:1.9,txt:(lyFlMode()==='comp'?'Ton = luas x tebal blok di flitch x SG; kadar ('+lyGradeAttr()+') komposit flitch RL '+lyFmt(B0[0])+'-'+lyFmt(B0[1]):'Ton = luas x '+lyFmt(B0[0]-B0[1])+' m x SG; kadar ('+lyGradeAttr()+') dari sayatan BM RL '+lyFmt(lyZs()))+(rows.some(function(o){return o.ton&&o.ton.sulf;})?'.  * sulfida: string ganda (garis putus)':''),col:'#555'});opt.legY=yy-12;}
   var tx=fx+fw-tbw,ty=fy;ops.push({t:'rect',x:tx,y:ty,w:tbw,h:tbh,fill:'#ffffff',stroke:'#233a7e',lw:0.35});ops.push({t:'line',pts:[[tx,ty+tbh-7],[tx+tbw,ty+tbh-7]],col:'#233a7e',lw:0.25});
   ops.push({t:'line',pts:[[tx,ty+6],[tx+tbw,ty+6]],col:'#233a7e',lw:0.25});ops.push({t:'line',pts:[[tx+tbw*0.33,ty],[tx+tbw*0.33,ty+6]],col:'#233a7e',lw:0.25});ops.push({t:'line',pts:[[tx+tbw*0.64,ty],[tx+tbw*0.64,ty+6]],col:'#233a7e',lw:0.25});
@@ -2530,7 +2540,7 @@ function lyBuild(){var L=lyU(),it=lyItems();if(!it.length){alert('Belum ada dig 
   if(L.mode==='one')pages.push(lyPage(it,opt('dig_plan_'+lyZone()+'_'+lyNum(B[0])+'_'+lyNum(B[1]),'1')));
   else if(L.mode==='each')it.forEach(function(o,k){pages.push(lyPage([o],opt(o.name,String(k+1))));});
   else lyGroups(it,Math.max(0,parseFloat(L.gap)||0)).forEach(function(g,k){pages.push(lyPage(g,opt(g.length>1?g[0].name+' (+'+(g.length-1)+')':g[0].name,String(k+1))));});
-  if(L.sum)pages.push(lySummary(it));LY.pages=pages;LY.items=it;return pages;}
+  if(L.sum)pages=pages.concat(lySummary(it));LY.pages=pages;LY.items=it;return pages;}
 function lyLabelPt(r){var b=lyBB(r),best=null,bd=-1,n=14;for(var i=0;i<=n;i++)for(var j=0;j<=n;j++){var x=b[0]+(b[1]-b[0])*i/n,y=b[2]+(b[3]-b[2])*j/n;if(!lyIn(r,x,y))continue;var d=1e18;
   for(var k=0;k<r.length;k++){var a=r[k],c=r[(k+1)%r.length],dx=c[0]-a[0],dy=c[1]-a[1],L2=dx*dx+dy*dy,t=L2?Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/L2)):0;d=Math.min(d,Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy));}if(d>bd){bd=d;best=[x,y];}}
   return best||[(b[0]+b[1])/2,(b[2]+b[3])/2];}
@@ -2565,7 +2575,7 @@ function lySvg(pg){var H=pg.H,o=[],e=function(s){return String(s).replace(/[&<>"
 function lyPdf(pages){var K=72/25.4,objs=[],add=function(s){objs.push(s);return objs.length;},F={H:'Helvetica',B:'Helvetica-Bold',T:'Times-Roman',TB:'Times-Bold',C:'Courier'};
   var fontId={};Object.keys(F).forEach(function(k){fontId[k]=add('<< /Type /Font /Subtype /Type1 /BaseFont /'+F[k]+' /Encoding /WinAnsiEncoding >>');});
   var gs={},rgb=function(h){h=String(h||'#000');if(h.length===4)h='#'+h[1]+h[1]+h[2]+h[2]+h[3]+h[3];var n=parseInt(h.slice(1),16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255].map(function(v){return v.toFixed(3);}).join(' ');};
-  var esc=function(s){return String(s).replace(/[^\x20-\x7e]/g,'-').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');},n=function(v){return(v*K).toFixed(2);};
+  var esc=function(s){return String(s).replace(/\u2265/g,'>=').replace(/\u2264/g,'<=').replace(/[^\x20-\x7e]/g,'-').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');},n=function(v){return(v*K).toFixed(2);};
   var wid=function(s,sz,f){var w=0;String(s).split('').forEach(function(c){w+=/[il.,:;|!'1]/.test(c)?0.28:/[mwMW@]/.test(c)?0.85:/[A-Z0-9]/.test(c)?0.64:0.5;});return w*sz*(f==='C'?1.15:1);};
   var pageIds=[],imgs=[];var parent=objs.length+1;add('PAGES');
   pages.forEach(function(pg){var c=[],xo={},ga={};
@@ -2673,7 +2683,11 @@ function lyDestSet(k,f,v){var R=lyU().destR;if(!R[k])return;R[k][f]=v;lyDestUpd(
 function lyDestAdd(){lyU().destR.push({m:'',sf:'any',d:''});lyDestUpd();}
 function lyDestDel(k){lyU().destR.splice(k,1);lyDestUpd();}
 function lyDestUpd(){try{lyPanel();}catch(e){}try{dbPanel();}catch(e){}if(window.SA&&SA.dirty)SA.dirty();}
-function lyDestSum(it){var G={};it.forEach(function(o){var d=o.dest||'-',t=o.ton||{t:0,grade:NaN},g=G[d]||(G[d]={n:0,a:0,t:0,m:0});g.n++;g.a+=o.area;g.t+=t.t;if(isFinite(t.grade))g.m+=t.grade*t.t;});return G;}
+/* P11 (B2): ton yang BERKADAR (unsur utama). Blok tanpa kadar tetap ikut tonase, tetapi tidak ikut pembagi kadar rata-rata TOTAL,
+   per material, per tujuan. Tanpa rincian (as-mined) seluruh ton. */
+function lyGw(t){if(!t||!isFinite(t.grade))return 0;var w=t.elw&&t.attr!=null&&isFinite(t.elw[t.attr])?t.elw[t.attr]:t.gt;return w>0?Math.min(w,t.t):t.t;}
+function lyUn(a){var u=typeof elUnit==='function'?elUnit(a||lyGradeAttr()):'g/t';return u?' '+u:'';}
+function lyDestSum(it){var G={};it.forEach(function(o){var d=o.dest||'-',t=o.ton||{t:0,grade:NaN},g=G[d]||(G[d]={n:0,a:0,t:0,m:0,w:0}),w=lyGw(t);g.n++;g.a+=o.area;g.t+=t.t;if(w){g.m+=t.grade*w;g.w+=w;}});return G;}
 
 /* ================= DIG BLOCK per FLITCH (otomatis + digit manual + running grade & tonnage) ================= */
 var DB={run:null,rk:'',rt:0,pick:{},undo:null};
@@ -2794,8 +2808,8 @@ function dbDig(){if(!dbEnsure())return;var U=dbU();U.snap=U.snap!==false;if($('d
 function dbRunCalc(){if(!DG.on||!BX.m||!VIEW2D){DB.run=null;return null;}var A=dgAx(),P=DG.c2.slice();if(A&&DG.hov){P.push([A.x.p2d(DG.hov[0]-A.x._offset),A.y.p2d(DG.hov[1]-A.y._offset)]);}
   if(P.length<3){DB.run={n:DG.c2.length,a:0,t:null};return DB.run;}var key=JSON.stringify(P),now=Date.now();if(key===DB.rk&&DB.run)return DB.run;if(now-DB.rt<40&&DB.run&&DB.run.n===DG.c2.length)return DB.run;DB.rk=key;DB.rt=now;
   var t=lyTon(P,lyZs(),[]);DB.run={n:DG.c2.length,a:lyArea(P),t:t};return DB.run;}
-function dbRunTxt(r){if(!r)return '';if(!r.t)return r.n+' titik &middot; klik minimal 3 titik';var t=r.t;return r.n+' titik &middot; '+r.a.toFixed(1)+' m&sup2; &middot; <b>'+lyFmt(t.t)+' t @ '+(isFinite(t.grade)?t.grade.toFixed(2):'-')+' g/t</b>'+(t.cov<0.98?' &middot; BM '+Math.round(t.cov*100)+'%':'');}
-function dbOverlay(){var c=$('dgCv');if(!c||!DG.on||!VIEW2D||!BX.m)return;var r=dbRunCalc();if(!r)return;var x=c.getContext('2d'),A=dgAx();if(!A)return;var tx=r.t?[r.n+' titik  |  '+r.a.toFixed(1)+' m2',lyFmt(r.t.t)+' t @ '+(isFinite(r.t.grade)?r.t.grade.toFixed(2):'-')+' g/t ('+r.t.attr+')']:[r.n+' titik','klik minimal 3 titik'];
+function dbRunTxt(r){if(!r)return '';if(!r.t)return r.n+' titik &middot; klik minimal 3 titik';var t=r.t;return r.n+' titik &middot; '+r.a.toFixed(1)+' m&sup2; &middot; <b>'+lyFmt(t.t)+' t @ '+(isFinite(t.grade)?t.grade.toFixed(2):'-')+lyUn(t.attr)+'</b>'+(t.cov<0.98?' &middot; BM '+Math.round(t.cov*100)+'%':'');}
+function dbOverlay(){var c=$('dgCv');if(!c||!DG.on||!VIEW2D||!BX.m)return;var r=dbRunCalc();if(!r)return;var x=c.getContext('2d'),A=dgAx();if(!A)return;var tx=r.t?[r.n+' titik  |  '+r.a.toFixed(1)+' m2',lyFmt(r.t.t)+' t @ '+(isFinite(r.t.grade)?r.t.grade.toFixed(2):'-')+lyUn(r.t.attr)+' ('+r.t.attr+')']:[r.n+' titik','klik minimal 3 titik'];
   var X=A.x._offset+10,Y=A.y._offset+10;x.font='bold 13px Segoe UI,Arial';var w=Math.max.apply(null,tx.map(function(s){return x.measureText(s).width;}))+20;x.fillStyle='rgba(20,28,40,.86)';x.fillRect(X,Y,w,46);
   x.fillStyle='#ffb36b';x.font='11px Segoe UI,Arial';x.fillText('RUNNING GRADE & TONNAGE',X+10,Y+14);x.fillStyle='#fff';x.font='bold 13px Segoe UI,Arial';x.fillText(tx[1],X+10,Y+30);x.font='11px Segoe UI,Arial';x.fillStyle='#c9d3de';x.fillText(tx[0],X+10,Y+42);
   var el=$('dbRun');if(el)el.innerHTML='<b style="color:#e8590c">&#9679; Mendigit</b> &middot; '+dbRunTxt(r);}
@@ -2832,11 +2846,11 @@ function dbPanel(){var el=$('dbBody');if(!el)return;if(!BX.m){el.innerHTML='<div
     '<label class=sw style="margin-top:4px"><input type=checkbox '+(U.strD?'checked':'')+' onchange="dbSet(\'strD\',this.checked)">STR teks: sertakan kolom keterangan (D1 = material, D2 = tujuan)</label>';
   h+='<div class=dbsub>&#931; Running grade &amp; tonnage &middot; flitch '+lyFmt(B[0])+'&ndash;'+lyFmt(B[1])+'</div><div class=hint style="margin:-2px 0 4px">Warna &amp; string number tiap string bisa diubah di sini, atau klik garis string di Penampang 2D.</div>'+dbTable();
   el.innerHTML=h;}
-function dbTable(){var it=lyItems(true),L=lyU();if(!it.length)return '<div class=hint>Belum ada dig block di flitch ini.</div>';var grp={},T={a:0,t:0,m:0};
-  var rows=it.map(function(o){var t=o.ton||{t:0,grade:NaN},key=lyKey(o.s),mt=o.s.d||'-';grp[mt]=grp[mt]||{a:0,t:0,m:0,n:0};grp[mt].n++;grp[mt].a+=o.area;grp[mt].t+=t.t;if(isFinite(t.grade))grp[mt].m+=t.grade*t.t;T.a+=o.area;T.t+=t.t;if(isFinite(t.grade))T.m+=t.grade*t.t;
+function dbTable(){var it=lyItems(true),L=lyU();if(!it.length)return '<div class=hint>Belum ada dig block di flitch ini.</div>';var grp={},T={a:0,t:0,m:0,w:0};
+  var rows=it.map(function(o){var t=o.ton||{t:0,grade:NaN},key=lyKey(o.s),mt=o.s.d||'-';grp[mt]=grp[mt]||{a:0,t:0,m:0,n:0,w:0};grp[mt].n++;grp[mt].a+=o.area;grp[mt].t+=t.t;T.a+=o.area;T.t+=t.t;var gw=lyGw(t);if(gw){grp[mt].m+=t.grade*gw;grp[mt].w+=gw;T.m+=t.grade*gw;T.w+=gw;}
     if(!o.s.id)o.s.id=dbId();return '<div class="lyrow'+(DB.pick[o.s.id]?' pk':'')+'"><input type=checkbox class=dsel '+(DB.pick[o.s.id]?'checked':'')+' onchange="dbPickT(\''+o.s.id+'\',this.checked)" title="Pilih (untuk dihapus bersama)"><input type=checkbox '+(L.sel[key]!==false?'checked':'')+' onchange="lySel(\''+bxE(key)+'\',this.checked)" title="Ikut dicetak"><input type=color class=sc value="'+bxE(o.s.col)+'" onchange="dbStrSet('+o.idx+',\'col\',this.value)" title="Warna string"><input type=number class=sn min=1 step=1 value="'+o.s.no+'" onchange="dbStrSet('+o.idx+',\'no\',this.value)" title="String number"><input type=text class=nm value="'+bxE(o.name)+'" onchange="lyNm(\''+bxE(key)+'\',this.value)" title="Nama dig block"><button class=x onclick="dbDel('+o.idx+')" title="Hapus">&times;</button><button class=ed onclick="dbEdStart('+o.idx+')" title="Edit bentuk dengan kursor">&#9998;</button>'+
       '<small>'+bxE(mt)+' &rarr; <b style="color:var(--pr)">'+bxE(o.dest||'-')+'</b>'+(o.s.dest?' <i title="diisi manual">(manual)</i>':'')+' &middot; '+o.area.toFixed(1)+' m&sup2; &middot; <b>'+(t.t?lyFmt(t.t)+' t @ '+(isFinite(t.grade)?t.grade.toFixed(2):'-'):'-')+'</b>'+(t.wA>0.01?' &middot; '+t.wA.toFixed(1)+' m&sup2; tanpa blok &rarr; waste '+lyFmt(t.wT)+' t':(t.t&&t.cov<0.98?' &middot; BM '+Math.round(t.cov*100)+'%':''))+(t.sulf?' &middot; <b style="color:#b8860b">sulfida &rarr; string ganda</b>':'')+(o.nest?' &middot; dikurangi '+o.nest+' polygon di dalamnya':'')+'</small></div>';});
-  var f=function(v){return v.t?(v.m/v.t).toFixed(2):'-';};
+  var f=function(v){return v.w?(v.m/v.w).toFixed(2):'-';};
   var np=it.filter(function(o){return DB.pick[o.s.id];}).length;
   var tb='<div class=dbsel><button onclick="dbPickAll(true)">&#9745; Pilih semua</button><button onclick="dbPickAll(false)"'+(np?'':' disabled')+'>&#9744; Kosongkan</button><button class=dn onclick="dbDelSel()"'+(np?'':' disabled')+'>&#128465; Hapus terpilih ('+np+')</button><button class=dn onclick="dbDelFlitch()">Hapus semua di flitch ini ('+it.length+')</button>'+(DB.undo?'<button onclick="dbUndoDel()">&#8630; Urungkan hapus ('+DB.undo.n+')</button>':'')+'</div>'+
     '<div class=hint style="margin:2px 0 4px">Kolom 1 = pilih untuk dihapus, kolom 2 = ikut dicetak. Di Penampang 2D: <b>Ctrl+klik</b> string untuk memilih, <b>Shift+tarik</b> kotak untuk memilih banyak, tombol <b>Delete</b> untuk menghapus yang terpilih.</div>';
@@ -2880,7 +2894,7 @@ function dbPick(e){if(DB.ed||DG.on||!VIEW2D||secGeom().m!=='H')return -1;var A=d
     for(var k=0;k<P.length;k++){var a=P[k],b=P[(k+1)%P.length],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy,t=L2?Math.max(0,Math.min(1,((px-a[0])*dx+(py-a[1])*dy)/L2)):0,d=Math.hypot(px-a[0]-t*dx,py-a[1]-t*dy);if(d<best){best=d;bi=i;}}});return bi;}
 function dbPop(i,x,y){var s=DG.S[i];if(!s)return;var d=$('dbPop');if(!d){d=document.createElement('div');d.id='dbPop';document.body.appendChild(d);}DB.sel=s.id||(s.id=dbId());
   var it=lyItems(true).filter(function(o){return o.s===s;})[0],t=it&&it.ton;
-  d.innerHTML='<div class=dph><b>String '+s.no+(s.d?' &middot; '+bxE(s.d):'')+'</b><button class=x onclick="dbPopClose()">&times;</button></div>'+(it?'<div class=dpn>'+bxE(it.name)+'</div><div class=dpt>'+it.area.toFixed(1)+' m&sup2; &middot; <b>'+(t&&t.t?lyFmt(t.t)+' t @ '+(isFinite(t.grade)?t.grade.toFixed(2):'-')+' g/t':'-')+'</b></div>':'')+
+  d.innerHTML='<div class=dph><b>String '+s.no+(s.d?' &middot; '+bxE(s.d):'')+'</b><button class=x onclick="dbPopClose()">&times;</button></div>'+(it?'<div class=dpn>'+bxE(it.name)+'</div><div class=dpt>'+it.area.toFixed(1)+' m&sup2; &middot; <b>'+(t&&t.t?lyFmt(t.t)+' t @ '+(isFinite(t.grade)?t.grade.toFixed(2):'-')+lyUn(t.attr):'-')+'</b></div>':'')+
     '<div class=dpg><label>String number<input type=number min=1 step=1 value="'+s.no+'" onchange="dbStrSet('+i+',\'no\',this.value)"></label><label>Warna<input type=color value="'+bxE(s.col)+'" onchange="dbStrSet('+i+',\'col\',this.value)"></label>'+
     '<label>Material / keterangan<input type=text value="'+bxE(s.d||'')+'" onchange="dbStrSet('+i+',\'d\',this.value)"></label><label>Tujuan (DEST)<input type=text value="'+bxE(s.dest||'')+'" placeholder="'+bxE(lyDestRule(s,t))+' (otomatis)" onchange="dbStrSet('+i+',\'dest\',this.value.trim())" title="Kosongkan = ikut aturan tujuan"></label></div>'+
     '<div class=hint style="margin-top:3px;font-size:10.5px">Warna = warna nomor string (Surpac mewarnai per nomor): ganti warna di sini berlaku untuk semua string nomor '+s.no+'.</div>'+
@@ -2915,7 +2929,7 @@ function dbEdS(){if(!DB.ed)return null;var s=DG.S.filter(function(q){return q.id
 function dbEdEnd(){var s=dbEdS();DB.ed=null;DB.sel=null;var b=$('dbEdBar');if(b)b.style.display='none';if(s){if(DG.S.some(function(q){return q.inner&&q.parent===s.id;})||dbU().sfOn)dbInner(true);dgSave();dgList();updatePlot();}dgDraw();}
 function dbEdMsg(){var b=$('dbEdBar');if(!b){b=document.createElement('div');b.id='dbEdBar';document.body.appendChild(b);}var s=dbEdS();if(!s){b.style.display='none';return;}
   var it=lyItems(true).filter(function(o){return o.s===s;})[0],t=it&&it.ton;
-  b.innerHTML='<b>&#9998; Edit string '+s.no+(s.d?' &middot; '+bxE(s.d):'')+'</b><span>'+(it?it.area.toFixed(1)+' m&sup2; &middot; <b>'+(t&&t.t?lyFmt(t.t)+' t @ '+(isFinite(t.grade)?t.grade.toFixed(2):'-')+' g/t':'-')+'</b>':'')+'</span><small>Tarik titik (snap sudut blok) &middot; tarik titik tengah garis = tambah titik &middot; Shift+klik titik = hapus &middot; Enter / Esc = selesai</small><button onclick="dbEdUndo()">&#8630; Undo</button><button class=btn-pri onclick="dbEdEnd()">Selesai</button>';b.style.display='flex';}
+  b.innerHTML='<b>&#9998; Edit string '+s.no+(s.d?' &middot; '+bxE(s.d):'')+'</b><span>'+(it?it.area.toFixed(1)+' m&sup2; &middot; <b>'+(t&&t.t?lyFmt(t.t)+' t @ '+(isFinite(t.grade)?t.grade.toFixed(2):'-')+lyUn(t.attr):'-')+'</b>':'')+'</span><small>Tarik titik (snap sudut blok) &middot; tarik titik tengah garis = tambah titik &middot; Shift+klik titik = hapus &middot; Enter / Esc = selesai</small><button onclick="dbEdUndo()">&#8630; Undo</button><button class=btn-pri onclick="dbEdEnd()">Selesai</button>';b.style.display='flex';}
 function dbEdPx(A,s){return s.pts.map(function(q){return dgPx(A,q[0]+offX,q[1]+offY);});}
 function dbEdHit(e){var s=dbEdS(),A=dgAx();if(!s||!A)return null;var px=e.clientX-A.r.left,py=e.clientY-A.r.top,P=dbEdPx(A,s),bv=-1,bd=9;
   P.forEach(function(p,k){var d=Math.hypot(p[0]-px,p[1]-py);if(d<bd){bd=d;bv=k;}});if(bv>=0)return{t:'v',k:bv,A:A,px:px,py:py};
@@ -3327,12 +3341,15 @@ function amTraces2D(){amD();var B=lyBench(),r=AM.res[lyFmt(B[0])+'_'+lyFmt(B[1])
   return out;}
 /* ---------- export .mdl (header & atribut model resmi, kadar diganti) ---------- */
 function amMdl(){var m=BX.m,M=m.mdl,G=amGrid(),U=amU();if(!M||!M.hraw||G.L<0){alert('Export .mdl butuh block model resmi yang dibuka dari file .mdl.');return;}var R=amRows();if(!R.length)return;
-  var L=G.L,all=new Map();Object.keys(AM.res).forEach(function(k){AM.res[k].cells.forEach(function(c){all.set(c.ix+'|'+c.iy+'|'+c.iz,c);});});var C=Array.from(all.values());
+  /* Surpac hanya membaca 1 blok bila tingkat octree kurang dari 10 (uji 12-12-2026): induk dibesarkan, posisi & ukuran blok tetap */
+  var naik=Math.max(0,10-Math.max(new DataView(M.hraw.buffer,M.hraw.byteOffset).getInt32(M.nmB+6),G.L));
+  var L=G.L+naik,all=new Map();Object.keys(AM.res).forEach(function(k){AM.res[k].cells.forEach(function(c){all.set(c.ix+'|'+c.iy+'|'+c.iz,c);});});var C=Array.from(all.values());
   var mk=function(c){var k=0;for(var l=1;l<=L;l++){var s=L-l,d=(((c.ix>>s)&1)<<2)|(((c.iy>>s)&1)<<1)|((c.iz>>s)&1);k=k*8+d;}return k;};C.forEach(function(c){c.mk=mk(c);});C.sort(function(a,b){return a.mk-b.mk;});
   var nm=('asmined_'+(U.period||new Date().toISOString().slice(0,7))+'_'+String((M.file||m.name||'bm')).replace(/\.mdl$/i,'')).replace(/[^A-Za-z0-9_.-]+/g,'_'),te=new TextEncoder(),nmB=te.encode(nm+'.mdl'),H=M.hraw;
   var hdr=new Uint8Array(M.nmA+nmB.length+(H.length-M.nmB));hdr.set(H.subarray(0,M.nmA),0);hdr.set(nmB,M.nmA);hdr.set(H.subarray(M.nmB),M.nmA+nmB.length);
+  if(naik){var hv=new DataView(hdr.buffer),hp=M.nmA+nmB.length+2;hv.setInt32(hp+4,10);hv.setInt32(hp+8,10);for(var h3=0;h3<3;h3++)hv.setFloat64(hp+36+8*h3,hv.getFloat64(hp+36+8*h3)*Math.pow(2,naik));}
   var ST=M.st,parts=[hdr],codes={},nc=0,cap=1<<20,buf=new Uint8Array(cap),dv=new DataView(buf.buffer),o=0,flush=function(){parts.push(buf.slice(0,o));o=0;},need=function(n){if(o+n>cap)flush();};
-  var catS=function(a,i){var Cc=m.cat[a.name];if(Cc){var c=Cc.codes[i];if(c!==65535)return String(Cc.dict[c]);}return String(a.def==null?'':a.def);};
+  var catS=function(a,i){var Cc=m.cat[a.name];if(Cc){var c=Cc.codes[i];if(c!==undefined&&c!==65535)return String(Cc.dict[c]);}return String(a.def==null?'':a.def);};
   C.forEach(function(c){var dg=0,d49=0,lo=0;for(var l=1;l<=L;l++){var s=L-l,d=(((c.ix>>s)&1)<<2)|(((c.iy>>s)&1)<<1)|((c.iz>>s)&1);if(l<=3)dg|=d<<(3*(l-1));else if(l<=9)d49+=d*Math.pow(2,3*(l-4));else lo+=d*Math.pow(2,3*(l-10));}
     need(8);dv.setUint32(o,d49*16384+dg*32+L);dv.setUint32(o+4,lo);o+=8;
     ST.forEach(function(a){if(a.type===3){var s=catS(a,c.p),k=codes[s];if(k===undefined){k=codes[s]=++nc;var b=te.encode(s);need(4+b.length+1);dv.setInt32(o,-k);o+=4;buf.set(b,o);o+=b.length;buf[o++]=0;}else{need(4);dv.setInt32(o,k);o+=4;}}
@@ -3802,20 +3819,32 @@ SA.readMeshes=async function(files){var strs=files.filter(function(f){return ext
     if(x==='msh')out.push(await readMsh(f));else if(x==='dtm'){var m=await readDtm(f,strs);out.push(m);}else if(x==='obj')out.push(await readObj(f));else if(x==='dxf')out.push(await readDxfMesh(f));
     else if(x!=='str')notes.push(f.name+': format tidak dikenali');}
   if(!out.length)throw new Error(strs.length?'File .str saja tidak membentuk solid: pilih juga file .dtm-nya.':'Tidak ada model terbaca. '+notes.join('; '));out.notes=notes.join('<br>');return out;};
+/* P11 (B14): dua kolom koordinat / ID bernama sama -> pengguna yang memilih, bukan diam-diam kolom pertama. Hasil: nomor kolom per
+   baris Q; null = batal. Q = [{n: nama data, i: [nomor kolom]}] */
+SA.pilihKolom=function(f,T,Q){return new Promise(function(res){var bg=document.createElement('div');bg.id='gxKolom';
+  bg.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(20,26,36,.45);display:flex;align-items:center;justify-content:center;font:13px Inter,Segoe UI,sans-serif';
+  var ct=function(c){var o=[];for(var i=0;i<T.r.length&&o.length<3;i++){var v=T.r[i][c];if(v!=null&&v!=='')o.push(String(v).slice(0,24));}return o.join('; ')||'(kosong)';};
+  bg.innerHTML='<div role=dialog aria-modal=true style="background:#fff;color:#1F2430;border-radius:10px;max-width:560px;width:92%;box-shadow:0 12px 40px rgba(0,0,0,.3);overflow:hidden"><div style="background:#1C2733;color:#fff;padding:11px 16px;font-weight:600">Pilih kolom</div><div style="padding:14px 16px;line-height:1.5"><div><b>'+esc(f.name)+'</b> <span>memuat beberapa kolom dengan nama yang sama. Pilih kolom yang dipakai.</span></div>'+
+    Q.map(function(q,k){return '<label style="display:block;margin-top:10px"><span>'+esc(q.n)+'</span><select data-k='+k+' style="width:100%;margin-top:3px">'+q.i.map(function(c){return '<option value='+c+'>'+esc('Kolom '+(c+1)+' · '+T.h[c]+' · '+ct(c))+'</option>';}).join('')+'</select></label>';}).join('')+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button type=button data-x>Batalkan impor</button><button type=button data-ok class=btn-pri>Pakai kolom ini</button></div></div></div>';
+  document.body.appendChild(bg);var tutup=function(v){document.removeEventListener('keydown',tb,true);bg.remove();res(v);},tb=function(e){if(e.key==='Escape'){e.stopPropagation();tutup(null);}};document.addEventListener('keydown',tb,true);
+  bg.querySelector('[data-x]').onclick=function(){tutup(null);};bg.querySelector('[data-ok]').onclick=function(){tutup(Array.prototype.map.call(bg.querySelectorAll('select'),function(s){return +s.value;}));};bg.querySelector('select').focus();});};
 SA.readSurvey=async function(f){var rows=parseDelim(await f.text()).filter(function(r){return r.some(function(v){return v!=null&&v!=='';});});if(!rows.length)throw new Error(f.name+': file kosong');
   var hdr=rows[0].some(function(v){return v!=null&&numV(v)===null;})&&rows.length>1,T,ix,iy,iz,ii;
-  if(hdr){T={h:rows[0].map(txt),r:rows.slice(1)};ix=findCol(T,H.EAST,-1);iy=findCol(T,H.NORTH,-1);iz=findCol(T,H.RL,-1);ii=findCol(T,'POINT|POINT_ID|PTID|PT|ID|NAME|NAMA|STATION|STA|TITIK|NO|NOMOR|KODE_TITIK',-1);}
+  if(hdr){T={h:rows[0].map(txt),r:rows.slice(1)};ix=findCol(T,H.EAST,-1);iy=findCol(T,H.NORTH,-1);iz=findCol(T,H.RL,-1);ii=findCol(T,'POINT|POINT_ID|PTID|PT|ID|NAME|NAMA|STATION|STA|TITIK|NO|NOMOR|KODE_TITIK',-1);
+    if(ix>=0&&iy>=0){var Q=[['Easting (X)',ix],['Northing (Y)',iy],['RL (Z)',iz],['ID titik',ii]].map(function(q){return{n:q[0],c:q[1],i:q[1]<0?[]:T.h.map(function(h,c){return normH(h)===normH(T.h[q[1]])?c:-1;}).filter(function(c){return c>=0;})};}).filter(function(q){return q.i.length>1;});
+      if(Q.length){var pl=await SA.pilihKolom(f,T,Q);if(!pl)throw new Error(f.name+': impor dibatalkan');Q.forEach(function(q,k){if(q.c===ix)ix=pl[k];else if(q.c===iy)iy=pl[k];else if(q.c===iz)iz=pl[k];else ii=pl[k];});}}}
   if(!hdr||ix<0||iy<0){var r0=hdr?rows[1]:rows[0],nums=[];r0.forEach(function(v,i){if(numV(v)!==null)nums.push(i);});if(nums.length<2)throw new Error(f.name+': kolom X / Y tidak ditemukan');
     if(!hdr){T={h:r0.map(function(v,i){return 'Kolom '+(i+1);}),r:rows};}ix=nums[0];iy=nums[1];iz=nums.length>2?nums[2]:-1;if(ii<0&&nums[0]>0)ii=0;}
-  var cats=[],cv={};T.h.forEach(function(h,c){if(c===ix||c===iy||c===iz||c===ii||!h)return;var u={},n=0,tx=0;T.r.forEach(function(r){var v=r[c];if(v==null||v==='')return;if(numV(v)===null)tx++;if(!u[v]){u[v]=1;n++;}});if(tx>0&&n>=1&&n<=60){cats.push(h);cv[h]=[];}});
+  var cats=[],cv={},ck={},kembar=[];T.h.forEach(function(h,c){if(c===ix||c===iy||c===iz||c===ii||!h)return;var u={},n=0,tx=0;T.r.forEach(function(r){var v=r[c];if(v==null||v==='')return;if(numV(v)===null)tx++;if(!u[v]){u[v]=1;n++;}});if(tx>0&&n>=1&&n<=60){/* kolom keterangan senama: "KODE", "KODE (2)", masing-masing berisi datanya sendiri */var nm=h,k=T.h.slice(0,c).filter(function(q){return q===h;}).length+1;if(k>1){do nm=h+' ('+(k++)+')';while(T.h.indexOf(nm)>=0||cv[nm]);if(kembar.indexOf(h)<0)kembar.push(h);}cats.push(nm);cv[nm]=[];ck[nm]=c;}});
   var P={name:bname(f.name),x:[],y:[],z:[],id:[],cats:cats,cv:cv,n:0,note:''},noZ=0;
-  T.r.forEach(function(r){var x=numV(r[ix]),y=numV(r[iy]);if(x===null||y===null)return;var z=iz>=0?numV(r[iz]):null;if(z===null){noZ++;}P.x.push(x);P.y.push(y);P.z.push(z);P.id.push(ii>=0?txt(r[ii]):'');cats.forEach(function(c){cv[c].push(txt(r[T.h.indexOf(c)]));});});
+  T.r.forEach(function(r){var x=numV(r[ix]),y=numV(r[iy]);if(x===null||y===null)return;var z=iz>=0?numV(r[iz]):null;if(z===null){noZ++;}P.x.push(x);P.y.push(y);P.z.push(z);P.id.push(ii>=0?txt(r[ii]):'');cats.forEach(function(c){cv[c].push(txt(r[ck[c]]));});});
   P.n=P.x.length;if(!P.n)throw new Error(f.name+': tidak ada titik dengan koordinat valid');
   var cx=0,cy=0;P.x.forEach(function(v){cx+=v;});P.y.forEach(function(v){cy+=v;});cx/=P.n;cy/=P.n;var inG=function(a,b){return a-offX>G.x0-3000&&a-offX<G.x1+3000&&b-offY>G.y0-3000&&b-offY<G.y1+3000;};
   if(!inG(cx,cy)&&inG(cy,cx)){var t=P.x;P.x=P.y;P.y=t;P.note='kolom X/Y tertukar, dibalik otomatis';}else if(!inG(cx,cy))P.note='tidak overlap dengan area drillhole: cek koordinat';
   if(noZ){var zz=(G.z0+G.z1)/2,nt=0;for(var k=0;k<P.n;k++)if(P.z[k]===null){var t2=(OV.topoF.x.length?topoZ(P.x[k]-offX,P.y[k]-offY):null);if(t2!==null){P.z[k]=t2;nt++;}else P.z[k]=zz;}
     P.note=(P.note?P.note+'; ':'')+noZ+' titik tanpa Z'+(nt?' (Z dari topografi)':' (Z = elevasi rata-rata)');}
-  return P;};
+  if(kembar.length)P.note+=(P.note?'; ':'')+'kolom '+kembar.join(', ')+' ada lebih dari satu, pilih di daftar warna';return P;};
 
 /* ================= block model CSV ================= */
 var HB={X:H.EAST+'|XC|X_CENTRE|XCENTRE|CENTROID_X|XCENT|XCOORD|MIDX',Y:H.NORTH+'|YC|Y_CENTRE|YCENTRE|CENTROID_Y|YCENT|YCOORD|MIDY',Z:H.RL+'|ZC|Z_CENTRE|ZCENTRE|CENTROID_Z|ZCENT|ZCOORD|MIDZ',
@@ -3874,13 +3903,13 @@ SA.saveStandalone=async function(){var t=SA.plotlyTxt;if(!t){try{t=await (await 
 SA.spAcc={topo:'.str,.dxf,.csv,.txt,.xyz',pit:'.str,.dxf,.csv,.txt,.xyz',ortho:'.tif,.tiff,.jpg,.jpeg,.png,.tfw,.jgw,.pgw,.wld,.tifw,.jpgw,.pngw'};
 SA.spMasuk=async function(role,mode,files){var D=SA.D;if(!D||!files||!files.length)return;var nm={topo:'Topografi',pit:'Desain pit',ortho:'Orthofoto'}[role],info=[],ok=false;
   var gx0=G.x0+offX,gx1=G.x1+offX,gy0=G.y0+offY,gy1=G.y1+offY,mar=parseFloat((E('oMar')||{}).value);if(!isFinite(mar))mar=250;
-  try{if(role!=='ortho'){var tol=Math.max(0,parseFloat((E('sTol')||{}).value)||0),baru=[];
+  try{if(role!=='ortho'){var tol=Math.max(0,parseFloat((E('sTol')||{}).value)||0),baru=[],masuk=[];
       for(var i=0;i<files.length;i++){var f=files[i],x=ext(f.name),k=x==='dxf'?'dxf':x==='str'?'str':'xyz';if(RASTER.indexOf(x)>=0||WORLD.indexOf(x)>=0){info.push(f.name+': file raster masuk ke Orthofoto, dilewati');continue;}
         try{msg('Membaca '+esc(f.name)+'&hellip;');await tick();var out=[],R=await SA.readLinesInto({f:f,k:k,role:role},out,k==='xyz'?0:tol,null,function(q){msg('Membaca '+esc(f.name)+': '+Math.round(q*100)+'%');});
           if(R.x1<gx0-2000||R.x0>gx1+2000||R.y1<gy0-2000||R.y0>gy1+2000){info.push(f.name+': tidak overlap dengan area proyek (cek koordinat / urutan kolom) — dilewati');continue;}
-          baru=baru.concat(out);info.push(f.name+': '+R.nn[0].toLocaleString()+' titik'+(R.buang?' ('+R.buang.toLocaleString()+' titik berkoordinat rusak dibuang)':''));}
+          baru=baru.concat(out);masuk.push(f.name);info.push(f.name+': '+R.nn[0].toLocaleString()+' titik'+(R.buang?' ('+R.buang.toLocaleString()+' titik berkoordinat rusak dibuang)':''));}
         catch(er){info.push(f.name+': '+er.message);}}
-      if(baru.length){var key=role==='topo'?'topoData':'pitData',L=mode==='ganti'?[]:(D[key]||[]).slice();if(L.length&&L[L.length-1]!==null)L.push(null);L=L.concat(baru);D[key]=L;window[key]=L;
+      if(baru.length){var key=role==='topo'?'topoData':'pitData',L=mode==='ganti'?[]:(D[key]||[]).slice();if(L.length&&L[L.length-1]!==null)L.push(null);L=L.concat(baru);D[key]=L;window[key]=L;var SN=D.spNama||(D.spNama={});SN[role]=(mode==='ganti'?[]:SN[role]||[]).concat(masuk);
         if(role==='topo'){OV.topoC=prep(L,true);OV.topoF=prep(L,false);OV.meshC=meshOf(OV.topoC,15000);OV.meshF=meshOf(OV.topoF,15000);OV.meshLC=meshOf(OV.topoC,4900);OV.meshLF=meshOf(OV.topoF,4900);TIDX=null;
           ['ovTopoS','ovTopoL'].forEach(function(id){var c=E(id);if(c)c.disabled=false;});if(E('ovTopoS')&&!E('ovTopoS').checked&&!(E('ovTopoL')&&E('ovTopoL').checked))E('ovTopoS').checked=true;}
         else{OV.pitC=prep(L,true);OV.pitF=prep(L,false);OV.pmC=meshOf(OV.pitC,15000);OV.pmF=meshOf(OV.pitF,15000);OV.pmLC=meshOf(OV.pitC,4900);OV.pmLF=meshOf(OV.pitF,4900);var c2=E('ovPit');if(c2){c2.disabled=false;c2.checked=true;}}
@@ -3906,14 +3935,14 @@ SA.go=async function(){var btn=E('btnGo');btn.disabled=true;try{
   else if(SA.bmF){msg('Membaca block model '+esc(SA.bmF.name)+'&hellip;');await tick();try{var R=await SA.readBMcsv(SA.bmF),cfg=SA.bmAuto(R,SA.bmF.name.replace(/\.[^.]+$/,''));if(cfg.x<0||cfg.y<0||cfg.z<0)throw new Error('kolom X/Y/Z tidak dikenali (import lewat menu Block Model)');
       var st=Math.max(1,Math.floor(R.n/20000));for(var q=0;q<R.n;q+=st){var w=R.r[q],x=numV(w[cfg.x]),y=numV(w[cfg.y]),z=numV(w[cfg.z]);if(x!==null&&y!==null)ab(x,y,z===null?NaN:z);}SA.bmPend={R:R,cfg:cfg};SA.bmInfo=R.n.toLocaleString()+' blok';}
     catch(er){notes.push(SA.bmF.name+': '+er.message);SA.bmInfo='';}}
-  D.topoData=[];D.pitData=[];D.orthoImg=null;var bb=null;var mkBB=function(){bb=AB[0]<1e17?[AB[0]-mar,AB[1]+mar,AB[2]-mar,AB[3]+mar]:[-1e12,1e12,-1e12,1e12];};/* tanpa collar pun, bila block model sudah terbaca, batasnya jadi acuan: file spasial yang tidak overlap (mis. STR salah baca -> E -5,3e7) tidak ikut menentukan jangkar area (laporan pemilik 9 Nov 2026: sumbu +-52882000) */var bbBM=noDH&&AB[0]<1e17;if(!noDH||bbBM)mkBB();
+  D.topoData=[];D.pitData=[];D.orthoImg=null;D.spNama={topo:[],pit:[]};var bb=null;var mkBB=function(){bb=AB[0]<1e17?[AB[0]-mar,AB[1]+mar,AB[2]-mar,AB[3]+mar]:[-1e12,1e12,-1e12,1e12];};/* tanpa collar pun, bila block model sudah terbaca, batasnya jadi acuan: file spasial yang tidak overlap (mis. STR salah baca -> E -5,3e7) tidak ikut menentukan jangkar area (laporan pemilik 9 Nov 2026: sumbu +-52882000) */var bbBM=noDH&&AB[0]<1e17;if(!noDH||bbBM)mkBB();
   var SPL=SA.sp.topo.concat(SA.sp.pit,SA.sp.ortho.filter(function(x){return x.k==='raster';}));SPL.sort(function(a,b){return(a.role==='ortho')-(b.role==='ortho');});for(var i=0;i<SPL.length;i++){var s=SPL[i];s.err=s.ok=false;if(s.role==='ortho'&&mdlP){await mdlP();mdlP=null;}
     try{if(s.role==='ortho'){if(!bb)mkBB();if(D.orthoImg){s.info='dilewati (orthofoto sudah ada)';continue;}msg('Orthofoto '+esc(s.f.name)+'&hellip;');await tick();
         var k=ext(s.f.name),O=(k==='tif'||k==='tiff')?await readGeoTiff(s,bb,res,2500000,function(p){msg('Orthofoto '+esc(s.f.name)+': '+p+'%');}):await readImgWorld(s,bb,res,2500000);
         s.info=O.info+' → '+O.w+'x'+O.h+' @ '+(+O.dx.toFixed(2))+' m';if(!SA.koordOk(O.e0,O.n0,NaN))throw new Error('georeferensi orthofoto tidak masuk akal (E '+O.e0+', N '+O.n0+')');s.ok=true;ab(O.e0,O.n0,NaN);ab(O.e0+O.w*O.dx,O.n0-O.h*O.dy,NaN);D.orthoImg={src:O.src,w:O.w,h:O.h,e0:O.e0,n0:O.n0,dx:+O.dx.toFixed(4),dy:+O.dy.toFixed(4),px:O.px};}
       else{msg('Membaca '+esc(s.f.name)+'&hellip;');await tick();var out=s.role==='topo'?D.topoData:D.pitData,_ob=out.length,segs=await readLines(s),nn=segsOut(segs,out,s.k==='xyz'?0:tol);
         var x0=1e18,x1=-1e18,y0=1e18,y1=-1e18;segs.forEach(function(P){P.forEach(function(p){if(p[0]<x0)x0=p[0];if(p[0]>x1)x1=p[0];if(p[1]<y0)y0=p[1];if(p[1]>y1)y1=p[1];});});
-        var ov=(noDH&&!bbBM)||!(x1<bb[0]-2000||x0>bb[1]+2000||y1<bb[2]-2000||y0>bb[3]+2000);if(ov)segs.forEach(function(P){P.forEach(function(p){ab(p[0],p[1],p[2]);});});else out.length=_ob;/* file yang tidak overlap: titiknya tidak dipakai & tidak ikut jangkar */s.info=(segs.buang?'⚠ '+segs.buang.toLocaleString()+' titik berkoordinat rusak dibuang · ':'')+(segs.recLen>29?'STR biner ber-deskripsi · ':'')+nn[0]+' titik'+(nn[1]<nn[0]?' → '+nn[1]:'')+(ov?'':' — TIDAK overlap dengan '+(bbBM?'block model':'collar')+' (cek koordinat / urutan kolom)');s.ok=ov;s.err=!ov;if(!nn[0])throw new Error('tidak ada titik terbaca');}}
+        var ov=(noDH&&!bbBM)||!(x1<bb[0]-2000||x0>bb[1]+2000||y1<bb[2]-2000||y0>bb[3]+2000);if(ov)segs.forEach(function(P){P.forEach(function(p){ab(p[0],p[1],p[2]);});});else out.length=_ob;/* file yang tidak overlap: titiknya tidak dipakai & tidak ikut jangkar */s.info=(segs.buang?'⚠ '+segs.buang.toLocaleString()+' titik berkoordinat rusak dibuang · ':'')+(segs.recLen>29?'STR biner ber-deskripsi · ':'')+nn[0]+' titik'+(nn[1]<nn[0]?' → '+nn[1]:'')+(ov?'':' — TIDAK overlap dengan '+(bbBM?'block model':'collar')+' (cek koordinat / urutan kolom)');s.ok=ov;s.err=!ov;if(!nn[0])throw new Error('tidak ada titik terbaca');if(ov)D.spNama[s.role].push(s.f.name);}}
     catch(er){s.err=true;s.info=er.message;notes.push(s.f.name+': '+er.message);console.error(er);}}
   if(mdlP){await mdlP();mdlP=null;}
   if(noDH){if(AB[0]>1e17)throw new Error('Tidak ada data spasial yang terbaca.');if(AB[4]>1e17){AB[4]=0;AB[5]=100;}D.anch=AB.slice();}
@@ -4041,7 +4070,7 @@ SA.readMDL=async function(f,prog,opt){opt=opt||{};var H=opt.head||await SA.mdlHe
   var alloc=function(c){var nx=new Float64Array(c),ny=new Float64Array(c),nz=new Float64Array(c),nl=new Uint8Array(c);if(X){nx.set(X.subarray(0,n));ny.set(Y.subarray(0,n));nz.set(Z.subarray(0,n));nl.set(LV.subarray(0,n));}X=nx;Y=ny;Z=nz;LV=nl;
     ST.forEach(function(a,k){if(!useA[k]){VAL[k]=null;return;}var o=VAL[k],q=a.type===3?new Int32Array(c):new Float32Array(c);if(o)q.set(o.subarray(0,n));VAL[k]=q;});cap=c;};
   alloc(cap);
-  var nRead=0,nZ=0,nPit=0,nTopo=0,nTopoOut=0,maxL=0,off=H.data,CH=SA.MDL_CH,done=false,lastY=Date.now();
+  var nRead=0,nZ=0,nPit=0,nTopo=0,nTopoOut=0,maxL=0,fL=0,hL=mdlTingkat(H.hraw,H.nmB),mX=hL?LX[hL]:0,mY=hL?LY[hL]:0,off=H.data,CH=SA.MDL_CH,done=false,lastY=Date.now();
   /* 0.24.83: opt.maxN = batas blok yang disimpan; kelebihannya hanya dihitung per RL puncak blok (HB, pias 0,25 m) supaya memori tidak habis */
   /* 0.24.84: opt.scan(cx,cy,cz,level,VAL) = pindai saja; blok TIDAK disimpan (nilai atribut blok itu di VAL[k][0]). Dipakai
      Ringkasan seluruh model per RL dengan batas pit / topografi atas seluruh file (mdlsum.js bsStream). */
@@ -4056,14 +4085,14 @@ SA.readMDL=async function(f,prog,opt){opt=opt||{};var H=opt.head||await SA.mdlHe
       for(l=1;l<=Lv;l++){var dd=l<=3?(dg>>(3*(l-1)))&7:l<=9?(ix>>>(3*(l-4)))&7:(lo>>>(3*(l-10)))&7;if(dd&4)x+=LX[l];if(dd&2)y+=LY[l];if(dd&1)z+=LZ[l];}
       var hx=LX[Lv]/2,hy=LY[Lv]/2,hz=LZ[Lv]/2,cx=O[0]+x+hx,cy=O[1]+y+hy,cz=O[2]+z+hz,keep=true;
       if(cz+hz<=zLo||cz-hz>=zHi){keep=false;nZ++;}
-      else if(PG){var zp=SA.surfAt(PG,cx,cy);if(!(zp<cz+hz)){keep=false;nPit++;}}
-      if(keep&&TG){var zt=SA.surfAt(TG,cx,cy);if(zt===zt){if(!(cz-hz<zt)){keep=false;nTopo++;}}else nTopoOut++;}
+      else if(PG||TG){/* P08 butir 4c: blok induk tetap dimuat bila salah satu kolom sub-bloknya lolos (dulu hanya pusat induk) */
+        var ms=mdlSentuh(SA.surfAt,PG,TG,cx,cy,cz-hz,cz+hz,2*hx,2*hy,mX,mY);if(ms===1){keep=false;nPit++;}else if(ms===2){keep=false;nTopo++;}else if(ms===3)nTopoOut++;}
       if(keep&&HB){var hb=Math.ceil((cz+hz-O[2])/0.25-1e-9)-1;/* pias menurut PUNCAK blok: sama dengan syarat RL bawah (puncak > RL) */if(hb<0)hb=0;if(hb<HB.length)HB[hb]++;if(n>=maxN){keep=false;nOver++;}}
       if(keep&&n>=cap)alloc(Math.min(Math.ceil(cap*1.6),isFinite(maxN)?Math.max(maxN,65536):Infinity));
       for(var k=0;k<cnt;k++){if(isC[k]){if(q+4>L){p=st;break rec;}var c=dv.getInt32(q);q+=4;if(c<0){var e=q;while(e<L&&u[e]!==0)e++;if(e>=L){p=st;break rec;}dict[-c]=td.decode(u.subarray(q,e));q=e+1;c=-c;}if(keep&&VAL[k])VAL[k][n]=c;}
         else if(isI[k]){if(q+4>L){p=st;break rec;}if(keep&&VAL[k])VAL[k][n]=dv.getInt32(q);q+=4;}
         else{if(q+8>L){p=st;break rec;}if(keep&&VAL[k])VAL[k][n]=dv.getFloat64(q);q+=8;}}
-      p=q;nRead++;
+      p=q;nRead++;if(Lv>fL)fL=Lv;/* tingkat terdalam SELURUH berkas, sebelum filter */
       if(keep){if(SC)SC(cx,cy,cz,Lv,VAL);else{X[n]=cx;Y[n]=cy;Z[n]=cz;LV[n]=Lv;if(Lv>maxL)maxL=Lv;n++;}}}
     if(end>=N&&p<L&&!done){if(L-p>=8)throw new Error('File .mdl terpotong atau rusak di akhir file.');break;}
     if(!p&&!done){CH*=2;continue;}off+=p;u=null;
@@ -4086,7 +4115,7 @@ SA.readMDL=async function(f,prog,opt){opt=opt||{};var H=opt.head||await SA.mdlHe
   m.s0=n?s0:1;m.ext=n?[x0,x1,y0,y1,z0,z1]:[O[0],O[0]+H.extent[0],O[1],O[1]+H.extent[1],O[2],O[2]+H.extent[2]];
   var ks2=Object.keys(szs).sort(function(a,b){return szs[b]-szs[a];});m.sizes=ks2.slice(0,3).map(function(v){return LX[v]+'×'+LY[v]+'×'+LZ[v];}).join(', ')+' m (sub-blok, '+ks2.length+' ukuran)';
   var fd=[];if(isFinite(zLo)||isFinite(zHi))fd.push('RL '+(isFinite(zLo)?zLo:'min')+'–'+(isFinite(zHi)?zHi:'max'));if(PG)fd.push('di dalam desain pit');if(TG)fd.push('di bawah topografi');
-  m.mdl={expr:(function(){var o={};A.forEach(function(a){if(a.calc&&a.expr)o[a.name]=String(a.expr);});return o;})(),origin:O,root:RT,extent:H.extent,levels:maxL,rot:rot,attrs:A.map(function(a){return a.name+(a.calc?' (kalkulasi)':'');}),notes:notes,ms:Date.now()-t0,
+  m.mdl={expr:(function(){var o={};A.forEach(function(a){if(a.calc&&a.expr)o[a.name]=String(a.expr);});return o;})(),origin:O,root:RT,extent:H.extent,levels:maxL,fL:fL,rot:rot,attrs:A.map(function(a){return a.name+(a.calc?' (kalkulasi)':'');}),notes:notes,ms:Date.now()-t0,
     nRead:nRead,flt:fd.join(' · '),hraw:H.hraw,nmA:H.nmA,nmB:H.nmB,st:ST.map(function(a){return{name:a.name,type:a.type,def:a.def};}),maxL:maxL,drop:{rl:nZ,pit:nPit,topo:nTopo},topoOut:nTopoOut,file:H.fname,size:N,over:nOver,hist:nOver?HB:null};
   if(TG&&nTopoOut)notes.push(nTopoOut.toLocaleString()+' blok di luar cakupan topografi tetap dimuat');
   if(rot)m.warn='Model .mdl ini memakai rotasi; rotasi dari file .mdl belum dibaca (posisi blok belum diputar). Sementara: ekspor model dari Surpac ke CSV lalu import CSV dengan isian Rotasi model.';

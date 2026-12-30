@@ -180,6 +180,13 @@ jobs:
           python -m playwright install chromium
           python tools/uji/uji_regresi_bm.py
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji regresi Block Model gagal - lihat baris GAGAL di atas"; exit 1 }
+          # blok di batas topografi / pit (docs/BATAS_PERMUKAAN_SUBBLOK.md) dan perbaikan laporan (docs/PANDUAN_INSTALL.md bagian 414)
+          python uji_emas/permukaan/uji_permukaan_app.py app/index.html --ketat
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji permukaan S1-S5 gagal - lihat baris GAGAL di atas"; exit 1 }
+          python tools/uji/uji_subblok_batas.py app/index.html
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji sub-blok di batas gagal - lihat baris GAGAL di atas"; exit 1 }
+          python tools/uji/uji_p11.py app/index.html
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji perbaikan laporan gagal - lihat baris GAGAL di atas"; exit 1 }
       - name: Uji token backend pada Electron (Block Model, Drillhole, DB-Ex, Pit Studio)
         shell: pwsh
         env:
