@@ -337,11 +337,11 @@ pub fn hitung(am: &mut AsMined, h: &Bahan, b: [f64; 2], lama: Option<&Hasil>, ms
     let im = mesh.map(IndeksMesh::baru);
     let Kisi { d: [dx, dy, dz], o, .. } = h.kisi;
     let ca = dx * dy;
-    let bentuk: Vec<Bentuk> = pol.iter().map(|x| Bentuk { p: &x.titik, b: x.batas() }).collect();
-    let lantai: Option<Vec<Permukaan>> = am.reg.lantai_pickup.then(|| bentuk.iter().map(|q| am.lantai(q, b)).collect());
+    let bentuk: Vec<Bentuk> = pol.iter().map(|x| Bentuk { p: &x.titik, b: x.batas(), tgl: &x.tanggal }).collect();
+    let lantai: Option<Vec<Permukaan>> = am.reg.lantai_pickup.then(|| bentuk.iter().map(|q| am.lantai(q, b, im.as_ref())).collect());
     let atap: Vec<Option<Permukaan>> = bentuk.iter().map(|q| am.atap(q, b, im.as_ref())).collect();
     let (mut lo, mut hi) = (b[1], b[0]);
-    lantai.iter().flatten().filter(|f| f.ok).for_each(|f| lo = lo.min(f.zmin));
+    lantai.iter().flatten().filter(|f| f.dipakai()).for_each(|f| lo = lo.min(f.zmin));
     atap.iter().flatten().filter(|f| f.ok).for_each(|f| hi = hi.max(f.zmaks));
     let ix = calon(m, h.zix, [hi, lo]);
     let bawah = |z: f64| ((z - o[2]) / dz + 1e-9).floor() as i32;
@@ -353,14 +353,18 @@ pub fn hitung(am: &mut AsMined, h: &Bahan, b: [f64; 2], lama: Option<&Hasil>, ms
             sel.push(Sel { i, blok, pol, f, p: [0.0; 3], go: f64::NAN, g: f64::NAN, t: 0.0, est: false, ns: 0, kv: f64::NAN, dmin: f64::NAN, koreksi: 0.0 });
         }
     };
+    // sel milik blok model, termasuk blok yang titik tengahnya di luar poligon: bukan "di luar sebaran model"
+    let mut model: HashSet<[i32; 3]> = HashSet::new();
+    let kolom = |g: [f64; 4]| [[((g[0] - o[0]) / dx).floor() as i32, ((g[1] - o[0]) / dx).ceil() as i32], [((g[2] - o[1]) / dy).floor() as i32, ((g[3] - o[1]) / dy).ceil() as i32]];
     let di = |p: &[P2], x: f64, y: f64| di_garis(p, x, y) || dalam(p, x, y);
     let (mut jepit, mut luar) = (0.0, 0.0);
     // lantai dan atap yang benar-benar dari pick-up / permukaan
-    let fl = |k: usize| lantai.as_ref().map(|l| &l[k]).filter(|f| f.ok);
+    let fl = |k: usize| lantai.as_ref().map(|l| &l[k]).filter(|f| f.dipakai());
     let rf = |k: usize| atap[k].as_ref().filter(|f| f.ok);
     for (k, q) in bentuk.iter().enumerate() {
         let (f0, r0, g) = (fl(k), rf(k), q.b);
         let (z0, z1) = (bawah(f0.map_or(b[1], |f| f.zmin)), atas(r0.map_or(b[0], |f| f.zmaks)));
+        let kolom = kolom(g);
         for &t in &ix {
             let i = t as usize;
             let (c, s) = ([m.x[i], m.y[i], m.z[i]], [m.sx[i] as f64 / 2.0, m.sy[i] as f64 / 2.0, m.sz[i] as f64 / 2.0]);
@@ -369,6 +373,11 @@ pub fn hitung(am: &mut AsMined, h: &Bahan, b: [f64; 2], lama: Option<&Hasil>, ms
             }
             let r = [0, 1, 2].map(|k| [bulat((c[k] - s[k] - o[k]) / h.kisi.d[k]) as i32, bulat((c[k] + s[k] - o[k]) / h.kisi.d[k]) as i32]);
             if h.surpac {
+                for x in r[0][0].max(kolom[0][0])..r[0][1].min(kolom[0][1]) {
+                    for y in r[1][0].max(kolom[1][0])..r[1][1].min(kolom[1][1]) {
+                        model.extend((r[2][0].max(z0)..r[2][1].min(z1 + 1)).map(|z| [x, y, z]));
+                    }
+                }
                 let dasar = f0.map_or(b[1], |f| f.z(c[0], c[1]));
                 let puncak = Some(r0.map_or(b[0], |f| f.z(c[0], c[1]))).filter(|z| z.is_finite()).unwrap_or(b[0]);
                 if !(c[2] > dasar + 1e-9 && c[2] <= puncak + 1e-9) || !di(q.p, c[0], c[1]) {
@@ -383,8 +392,7 @@ pub fn hitung(am: &mut AsMined, h: &Bahan, b: [f64; 2], lama: Option<&Hasil>, ms
                 }
                 continue;
             }
-            let (x0, x1) = (r[0][0].max(((g[0] - o[0]) / dx).floor() as i32), r[0][1].min(((g[1] - o[0]) / dx).ceil() as i32));
-            let (y0, y1) = (r[1][0].max(((g[2] - o[1]) / dy).floor() as i32), r[1][1].min(((g[3] - o[1]) / dy).ceil() as i32));
+            let [(x0, x1), (y0, y1)] = [0, 1].map(|k| (r[k][0].max(kolom[k][0]), r[k][1].min(kolom[k][1])));
             let (z0, z1) = (z0.max(r[2][0]), z1.min(r[2][1] - 1));
             if z1 < z0 {
                 continue;
@@ -422,8 +430,9 @@ pub fn hitung(am: &mut AsMined, h: &Bahan, b: [f64; 2], lama: Option<&Hasil>, ms
     for (k, q) in bentuk.iter().enumerate() {
         let (f0, r0, g) = (fl(k), rf(k), q.b);
         let (z0, z1) = (bawah(f0.map_or(b[1], |f| f.zmin)), atas(r0.map_or(b[0], |f| f.zmaks)));
-        for x in ((g[0] - o[0]) / dx).floor() as i32..((g[1] - o[0]) / dx).ceil() as i32 {
-            for y in ((g[2] - o[1]) / dy).floor() as i32..((g[3] - o[1]) / dy).ceil() as i32 {
+        let kolom = kolom(g);
+        for x in kolom[0][0]..kolom[0][1] {
+            for y in kolom[1][0]..kolom[1][1] {
                 let (px, py) = (o[0] + x as f64 * dx, o[1] + y as f64 * dy);
                 let (xc, yc) = (px + dx / 2.0, py + dy / 2.0);
                 let af = if h.surpac {
@@ -446,7 +455,7 @@ pub fn hitung(am: &mut AsMined, h: &Bahan, b: [f64; 2], lama: Option<&Hasil>, ms
                 for z in z0..=z1 {
                     if h.surpac {
                         let zc = o[2] + (z as f64 + 0.5) * dz;
-                        if zc > dasar + 1e-9 && zc <= puncak + 1e-9 {
+                        if zc > dasar + 1e-9 && zc <= puncak + 1e-9 && !model.contains(&[x, y, z]) {
                             taruh([x, y, z], k as u32, None, 1.0);
                         }
                     } else {
@@ -501,6 +510,8 @@ pub fn hitung(am: &mut AsMined, h: &Bahan, b: [f64; 2], lama: Option<&Hasil>, ms
     let elemen = crate::elemen::daftar(m, &h.u.sg_kol, &u.attr, &h.u.centang(m));
     let kol: Vec<Option<&Vec<f32>>> = elemen.iter().map(|a| m.num.get(a)).collect();
     let (ag, sx) = (m.num.get(&am.reg.ag), m.num.get(&am.reg.sulfida));
+    let syarat: Vec<&String> = am.reg.kelas.iter().filter_map(|k| Some(&k.syarat.as_ref()?.0)).collect::<indexmap::IndexSet<_>>().into_iter().collect();
+    let kol_sy: Vec<Option<&Vec<f32>>> = syarat.iter().map(|a| m.num.get(*a)).collect();
     #[derive(Default, Clone)]
     struct P {
         n: usize,
@@ -512,8 +523,9 @@ pub fn hitung(am: &mut AsMined, h: &Bahan, b: [f64; 2], lama: Option<&Hasil>, ms
         go: f64,
         ag: [f64; 2],
         sx: [f64; 2],
+        sy: Vec<[f64; 2]>,
     }
-    let mut per: Vec<(P, Elemen)> = pol.iter().map(|_| (P::default(), Elemen::baru(&elemen, &kol))).collect();
+    let mut per: Vec<(P, Elemen)> = pol.iter().map(|_| (P { sy: vec![[0.0; 2]; syarat.len()], ..Default::default() }, Elemen::baru(&elemen, &kol))).collect();
     let mut se = Elemen::baru(&elemen, &kol);
     let mut j = Jumlah { elemen: elemen.clone(), ..Default::default() };
     let v0 = dx * dy * dz;
@@ -561,7 +573,7 @@ pub fn hitung(am: &mut AsMined, h: &Bahan, b: [f64; 2], lama: Option<&Hasil>, ms
         } else {
             j.nf += 1;
         }
-        for (a, s) in [(ag, &mut q.ag), (sx, &mut q.sx)] {
+        for (a, s) in [(ag, &mut q.ag), (sx, &mut q.sx)].into_iter().chain(kol_sy.iter().copied().zip(&mut q.sy)) {
             if let Some(x) = a.zip(c.blok).map(|(a, i)| a[i as usize] as f64).filter(|x| x.is_finite()) {
                 s[0] += x * t;
                 s[1] += t;
@@ -606,12 +618,13 @@ pub fn hitung(am: &mut AsMined, h: &Bahan, b: [f64; 2], lama: Option<&Hasil>, ms
             t: q.t,
             tu: q.tu,
             surpac: h.surpac,
-            kunci: kunci.clone(),
+            kunci: kunci.clone() + &am.kunci_bawah(x),
             sg: bagi(q.t, q.v),
             ga,
             go: bagi(q.go, q.t),
             ag: bagi(q.ag[0], q.ag[1]),
             sx: bagi(q.sx[0], q.sx[1]),
+            syarat: syarat.iter().zip(&q.sy).filter(|q| q.1[1] > 0.0).map(|(a, s)| (a.to_string(), s[0] / s[1])).collect(),
             attr: u.attr.clone(),
             attr_ag: am.reg.ag.clone(),
             attr_sx: am.reg.sulfida.clone(),

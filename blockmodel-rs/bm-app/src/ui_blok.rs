@@ -7,6 +7,7 @@ use bm_core::elemen;
 use bm_core::js;
 use bm_core::model::Model;
 use bm_core::pilih::{Atur, hex, rgb};
+use bm_core::reporting::{Calon, ukuran_sub};
 pub use bm_core::ukur::id;
 use eframe::egui;
 use serde_json::json;
@@ -84,6 +85,53 @@ pub fn isi_elemen(ui: &mut egui::Ui, m: &Model, u: &mut Atur) -> bool {
     ubah
 }
 
+/// Pilihan ukuran sub-blok minimum untuk Reporting BM dan ringkasan per RL (`#bxSub`).
+fn isi_sub(ui: &mut egui::Ui, c: &Calon, u: &mut Atur) -> bool {
+    let mut ubah = false;
+    let mut cara = u.sub_cara().to_string();
+    let otomatis = {
+        let mut u = u.clone();
+        u.setel_sub_cara("");
+        c.pilih(&u)
+    };
+    let mut l = vec![("", format!("{}: {} ({})", tr("Otomatis"), ukuran_sub(otomatis.s), tr(otomatis.asal)))];
+    l.extend(c.kepala.map(|s| ("header", format!("{}: {}", tr("Header .mdl"), ukuran_sub(s)))));
+    l.extend(c.berkas.map(|s| ("berkas", format!("{}: {}", tr(if c.mdl { "Blok terkecil di berkas" } else { "Blok terkecil di model" }), ukuran_sub(s)))));
+    l.push(("isi", tr("Isi sendiri")));
+    ui.label(tr("Sub-blok minimum")).on_hover_text(tr("Reporting BM dan Ringkasan per RL memecah blok induk ke ukuran ini di batas permukaan, poligon, RL, dan bench, seperti Surpac."));
+    let kini = l.iter().find(|x| x.0 == cara).unwrap_or(&l[0]).1.clone();
+    egui::ComboBox::from_id_salt("bm_sub").selected_text(kini).width(ui.available_width().min(300.0)).show_ui(ui, |ui| {
+        for (k, t) in &l {
+            ubah |= ui.selectable_value(&mut cara, k.to_string(), t).changed();
+        }
+    });
+    if ubah {
+        u.setel_sub_cara(&cara);
+        if cara == "isi" && u.sub_isian().is_none() {
+            u.setel_sub_isian(otomatis.s);
+        }
+    }
+    if cara == "isi" {
+        let mut s = u.sub_isian().unwrap_or(otomatis.s);
+        ui.horizontal(|ui| {
+            let mut ganti = false;
+            for (k, t) in ["X", "Y", "Z"].iter().enumerate() {
+                ui.label(*t);
+                ganti |= angka(ui, &mut s[k], 0.05, 0.01..=1000.0);
+            }
+            ui.label("m");
+            if ganti {
+                u.setel_sub_isian(s);
+                ubah = true;
+            }
+        });
+    }
+    let p = c.pilih(u);
+    if !p.awas.is_empty() {
+        ui.colored_label(tema::awas(), tr(&p.awas));
+    }
+    ubah
+}
 impl App {
     pub fn ui_properti_blok(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
@@ -237,6 +285,7 @@ impl App {
     }
 
     fn ui_filter(&mut self, ui: &mut egui::Ui, m: &Model) -> bool {
+        let calon = self.v.calon_sub(m);
         let u = &mut self.v.atur;
         let mut ubah = false;
         ui.label(tr("Tampilkan bila"));
@@ -300,6 +349,7 @@ impl App {
                 }
             }
         }
+        ubah |= isi_sub(ui, &calon, u);
         ubah
     }
 

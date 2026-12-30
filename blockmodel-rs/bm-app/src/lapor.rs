@@ -195,7 +195,7 @@ impl App {
     /// Tanda semua yang memengaruhi angka laporan selain setelannya sendiri
     fn tanda_bahan(&self) -> String {
         let u = &self.v.atur;
-        format!("{:?}|{}|{}|{}|{}|{}|{}", self.v.kunci_model().0, self.tanda_dasar(), self.sp.versi_data, self.kunci_sumber(), u.sg_kol, u.sg, u.sg_kosong(self.v.model().map_or(&Default::default(), |m| m)))
+        format!("{:?}|{}|{}|{}|{}|{}|{}|{}|{:?}", self.v.kunci_model().0, self.tanda_dasar(), self.sp.versi_data, self.kunci_sumber(), u.sg_kol, u.sg, u.sg_kosong(self.v.model().map_or(&Default::default(), |m| m)), u.sub_cara(), u.sub_isian())
     }
     fn kunci_reporting(&self) -> String {
         let mut o = self.lp.atur.clone();

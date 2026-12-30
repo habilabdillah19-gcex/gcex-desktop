@@ -4360,3 +4360,108 @@ fn periksa_flitch_di_pop() {
     let l = teks(&mut a, &m.ctx);
     assert!(l.iter().any(|x| x.0.starts_with("Tidak ada blok BM di RL 200")), "{:?}", l.iter().map(|x| &x.0).collect::<Vec<_>>());
 }
+/// P08: ukuran sub-blok minimum dipilih di panel Block Model, dipakai dan disebut di Reporting BM, dan membuat hasil lama basi.
+#[test]
+fn sub_blok_minimum_dipilih_di_panel() {
+    let (m, mut a) = meja_lapor("rep_sub");
+    a.pilih = "bm".into();
+    let ada = |a: &mut App, t: &str| teks(a, &m.ctx).iter().any(|x| x.0.contains(t));
+    assert!(ada(&mut a, "Sub-blok minimum"));
+    assert!(ada(&mut a, "Otomatis: 10×10×5 m (blok terkecil di model)"));
+    a.lp.atur.as_mut().unwrap().cutoff = "0".into();
+    a.jalankan_reporting(false);
+    m.selesai(&mut a);
+    assert!(!a.basi()[0]);
+    a.v.atur.setel_sub_cara("isi");
+    a.v.atur.setel_sub_isian([10.0, 10.0, 1.25]);
+    a.atur_berubah();
+    assert!(a.basi()[0], "ukuran minimum memengaruhi angka laporan");
+    assert!(ada(&mut a, "Isi sendiri"));
+    a.jalankan_reporting(false);
+    m.selesai(&mut a);
+    let h = a.lp.hasil.as_ref().expect(&a.lp.galat).h.clone();
+    // blok RL 110–115 dipotong topografi RL 112: dua dari empat lapis 1,25 m masuk
+    assert_eq!((h.n[0], bm_core::reporting::total(&h.baris[0]).ton), (72, 48.0 * 1250.0 + 24.0 * 625.0));
+    assert!(h.frac.contains("sub-blok minimum 10×10×1,25 m (isian pemakai)"), "{}", h.frac);
+}
+
+// ---------- perbaikan P11 (docs/PANDUAN_INSTALL.md bagian 411) ----------
+#[test]
+fn profil_topografi_dari_permukaan_dan_nama_berkasnya_tercatat() {
+    let m = Meja::baru("p11-profil");
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "blok.csv", 0.0));
+    a.impor_garis(Peran::Topo, false, vec![str_bidang(&m, "topo.str", 500_000.0, 112.0)]);
+    m.selesai(&mut a);
+    a.impor_garis(Peran::Pit, false, vec![str_bidang(&m, "pit.str", 500_000.0, 101.0)]);
+    m.selesai(&mut a);
+    a.dialog = None;
+    // penampang barat-timur di antara dua string yang juga barat-timur: tidak satu pun string terpotong
+    a.v.say.setel_garis(&a.v.area.clone(), [500_000.0, 9_000_015.0, 500_060.0, 9_000_015.0], 90.0);
+    a.sayatan_berubah(true);
+    m.selesai(&mut a);
+    let n = |w: [u8; 3]| a.sp.potongan.ruas.iter().filter(|r| r.1 == w).count();
+    assert!(n([0x6d, 0x4c, 0x41]) >= 5, "topografi {}", n([0x6d, 0x4c, 0x41]));
+    assert!(n(crate::lapis::GARIS_PIT) >= 5, "pit {}", n(crate::lapis::GARIS_PIT));
+    let nama = |a: &App| a.proyek.as_ref().unwrap().data["spNama"].clone();
+    assert_eq!(nama(&a), serde_json::json!({"topo": ["topo.str"], "pit": ["pit.str"]}));
+    a.impor_garis(Peran::Topo, true, vec![str_bidang(&m, "baru.str", 500_000.0, 113.0)]);
+    m.selesai(&mut a);
+    a.dialog = None;
+    assert_eq!(nama(&a)["topo"], serde_json::json!(["baru.str"]));
+    hapus_topo(&mut a);
+    m.selesai(&mut a);
+    assert_eq!(nama(&a)["topo"], serde_json::json!([]));
+}
+#[test]
+fn kolom_koordinat_kembar_ditanyakan() {
+    let m = Meja::baru("p11-kolom");
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, csv(&m, "blok.csv", 0.0));
+    a.impor_titik(vec![berkas(&m, "ukur.csv", b"ID,X,Y,Z,X,KODE,KODE\nA1,500010,9000010,105,500030,toe,a\nA2,500012,9000015,106,500032,crest,b\n")]);
+    m.selesai(&mut a);
+    assert!(a.sp.ruj.titik.is_empty(), "belum dimuat sebelum dijawab");
+    assert!(matches!(&a.dialog, Some(Dialog::Pilih(_, t, l)) if t.contains("Easting") && l.len() == 2 && l[1].0.contains("500030")));
+    jawab(&mut a, 1);
+    m.selesai(&mut a);
+    let t = &a.sp.ruj.titik[0].t;
+    assert_eq!(t.x[0], 500_030.0);
+    assert_eq!((&t.kategori["KODE"], &t.kategori["KODE (2)"]), (&vec!["toe".to_string(), "crest".into()], &vec!["a".to_string(), "b".into()]));
+}
+#[test]
+fn kode_poligon_terkunci_dibekukan() {
+    let (m, mut a) = meja_tambang("p11-beku");
+    let id = digit_am(&m, &mut a, &K1);
+    let asli = a.tb.rinci(&id).unwrap().kode.clone();
+    a.salin_register().expect("ada baris");
+    a.tb.am.reg.templat = "{ORE}-{RL}".into();
+    a.tb.am.reg.pit = "P9".into();
+    a.tambang_berubah();
+    m.selesai(&mut a);
+    a.perbarui_tambang();
+    assert_eq!(a.tb.rinci(&id).unwrap().kode, asli);
+    a.tanya_buka_kunci("2025-12-01|DS");
+    setuju(&mut a);
+    m.selesai(&mut a);
+    a.perbarui_tambang();
+    assert_ne!(a.tb.rinci(&id).unwrap().kode, asli, "kunci dibuka: mengikuti templat lagi");
+}
+#[test]
+fn baris_yang_dilewati_workbook_tidak_ikut_terkunci() {
+    let (m, mut a) = meja_tambang("p11-lewat");
+    let x = digit_am(&m, &mut a, &K1);
+    let p = workbook(&m);
+    a.pakai_workbook(p);
+    m.selesai(&mut a);
+    a.kirim_excel(true);
+    m.selesai(&mut a);
+    a.tb.am.buka_kunci("2025-12-01|DS", 0);
+    a.tambang_berubah();
+    let y = digit_am(&m, &mut a, &K2);
+    a.kirim_excel(true);
+    m.selesai(&mut a);
+    let r = a.tb.xl.rencana.as_ref().unwrap();
+    assert_eq!((r.baru(), r.lewat.len(), a.tb.xl.selesai), (1, 1, true));
+    let k = |id: &str| a.tb.rinci(id).unwrap().terkunci;
+    assert_eq!((k(&x), k(&y)), (false, true), "hanya baris yang ditulis yang dikunci");
+}

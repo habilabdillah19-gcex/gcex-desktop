@@ -32,6 +32,17 @@ impl Tonase {
     pub fn kadar_el(&self, a: &str) -> f64 {
         self.el.iter().find(|e| e.0 == a).map_or(f64::NAN, |e| e.1)
     }
+    /// ton yang punya nilai `a`; tanpa rincian = seluruh ton (`elW`)
+    pub fn berat_el(&self, a: &str) -> f64 {
+        self.el.iter().find(|e| e.0 == a).map_or(self.ton, |e| e.2)
+    }
+    /// `lyGw`: ton yang berkadar utama. Blok tanpa kadar ikut tonase, tetapi tidak ikut pembagi kadar rata-rata.
+    pub fn ton_berkadar(&self) -> f64 {
+        if !self.kadar.is_finite() {
+            return 0.0;
+        }
+        self.el.first().map(|e| e.2).filter(|w| *w > 0.0).map_or(self.ton, |w| w.min(self.ton))
+    }
 }
 
 /// Semua yang diperlukan untuk menghitung poligon di satu flitch.
@@ -338,8 +349,9 @@ pub struct Gabung {
     pub n: usize,
     pub luas: f64,
     pub vol: f64,
-    /// Σ kadar × ton dari kadar tonase
+    /// Σ kadar utama × ton berkadar, dan Σ ton berkadar
     m: f64,
+    w: f64,
     s: indexmap::IndexMap<String, [f64; 2]>,
 }
 impl Gabung {
@@ -349,8 +361,10 @@ impl Gabung {
         let Some(t) = &b.ton else { return };
         self.vol += t.vol;
         self.ton += t.ton;
-        if t.kadar.is_finite() {
-            self.m += t.kadar * t.ton;
+        let w = t.ton_berkadar();
+        if w > 0.0 {
+            self.m += t.kadar * w;
+            self.w += w;
         }
         for (a, g, w) in &t.el {
             let w = if t.ton != 0.0 { w.min(t.ton) } else { *w };
@@ -369,6 +383,7 @@ impl Gabung {
         self.vol += vol;
         if kadar.is_finite() {
             self.m += kadar * ton;
+            self.w += ton;
         }
         for (a, g, w) in el {
             let w = if ton != 0.0 { w.min(ton) } else { w };
@@ -388,9 +403,9 @@ impl Gabung {
     pub fn kadar(&self, a: &str) -> f64 {
         self.s.get(a).map_or(f64::NAN, |e| e[0] / e[1])
     }
-    /// `flCalc`: logam dibagi seluruh ton, dig block tanpa kadar ikut sebagai 0
+    /// `flCalc`: rata-rata tertimbang ton yang berkadar
     pub fn kadar_ton(&self) -> f64 {
-        if self.ton > 0.0 { self.m / self.ton } else { f64::NAN }
+        if self.w > 0.0 { self.m / self.w } else { f64::NAN }
     }
     pub fn logam(&self, a: &str, s: &crate::satuan::SatuanPengguna) -> f64 {
         self.s.get(a).map_or(f64::NAN, |e| el_met(a, e[0] / e[1], e[1], s))

@@ -149,9 +149,18 @@ impl AsMined {
         }
         n
     }
+    /// Pasang hasil `Konteks::perlu_beku`
+    pub fn bekukan(&mut self, l: Vec<(String, super::Beku)>) {
+        for (id, b) in l {
+            if let Some(x) = self.data.poligon.iter_mut().find(|x| x.id == id) {
+                x.beku = Some(b);
+            }
+        }
+    }
     /// `AMK.unlock`, dicatat di riwayat
     pub fn buka_kunci(&mut self, k: &str, ms: i64) -> bool {
         let Some(r) = self.data.kunci.shift_remove(k) else { return false };
+        self.data.poligon.iter_mut().filter(|x| r.ids.contains(&x.id)).for_each(|x| x.beku = None);
         self.data.riwayat_kunci.push(json!({"k": k, "kunci": r.waktu, "buka": waktu::iso(ms), "n": r.n, "ton": crate::js::nilai(r.ton)}));
         true
     }

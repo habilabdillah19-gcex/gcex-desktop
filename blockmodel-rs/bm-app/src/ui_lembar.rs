@@ -152,9 +152,8 @@ impl App {
                 }
                 catatan(ui, format!("{} dig block · {}", l.len(), ton_kadar(&Gabung::dari(l))));
             }
-            // string tertutup tanpa tanda flitch bisa muncul di dua flitch; jumlahnya sekali saja
-            let mut ada = std::collections::BTreeSet::new();
-            let semua: Vec<&Butir> = r.semua.iter().flat_map(|x| &x.1).filter(|q| ada.insert(q.i)).collect();
+            // string tertutup tanpa tanda flitch bisa muncul di dua flitch; jumlahnya sekali saja, sama dengan CSV rekapnya
+            let semua: Vec<&Butir> = bm_core::ekspor::sekali(&r.l, &r.semua).into_iter().flat_map(|x| x.1).collect();
             ui.separator();
             ui.label(tema::tebal(format!("Semua flitch: {} dig block · {}", semua.len(), ton_kadar(&Gabung::dari(semua.iter().copied())))));
             return;
@@ -589,7 +588,7 @@ impl App {
                 let g = garis.unwrap_or_else(|| Arc::new(["topoData", "pitData"].map(|k| permukaan::garis(data.get(k)).into_iter().map(|p| p.into_iter().map(|q| [0, 1].map(|i| q[i] - off[i] + off[i])).collect()).collect())));
                 let e = BahanEkspor { m: &m, u: &u, s: &s, zix: z.as_ref().as_ref(), l: &l, off, zona: &zona };
                 let bor = if t.bor { crate::tambang::collar(&data) } else { vec![] };
-                let a = lembar::Bahan { e, t: &t, b: k.b, topo: &g[0], pit: &g[1], bor: &bor, orto: orto.as_deref(), sumber: format!("BM {}", m.nama), jam: waktu::sekarang() };
+                let a = lembar::Bahan { e, t: &t, b: k.b, topo: &g[0], pit: &g[1], bor: &bor, orto: orto.as_deref(), sumber: lembar::sumber(&m.nama, &data), jam: waktu::sekarang() };
                 let lembar = match am {
                     Some(q) => q.susun(&a, &m, &u, &s, &zona),
                     None => Some(lembar::susun(&a)).filter(|l| !l.is_empty()).ok_or(TANPA_DIG.to_string()),

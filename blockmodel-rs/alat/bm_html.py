@@ -8,14 +8,20 @@
 Acuan dikunci pada satu COMMIT, bukan isi folder kerja: halaman, web-src, dan data latihan diambil dengan `git archive`, jadi
 HTML yang terus dipelihara di main tidak mengubah kunci jawaban diam-diam. Memindahkan acuan (tahap 10) = ubah ACUAN dan
 COMMIT di sini, rekam ulang, lalu tinjau bedanya.
+
+Pengecualian: As-Mined direkam dari folder kerja (`BM_ACUAN=kerja python alat/rekam_asmined.py`) sejak perbaikan 30 Des 2026
+(BM 0.24.129), karena HTML dan native diperbaiki bersamaan dan acuan lama memuat kesalahan yang diperbaiki.
 """
 import contextlib, functools, gzip, http.server, io, json, math, os, pathlib, shutil, subprocess, tarfile, tempfile, threading
 
 RS = pathlib.Path(__file__).resolve().parents[1]
 REPO = RS.parent
-ACUAN = '0.24.127'
-COMMIT = 'c5434bdf71d2639696dbe28e417bd670d4a9129a'
+ACUAN = '0.24.132'
+COMMIT = '28fd7a53a73390f5d8951f44775ba7e27a2db807'
 BLOK_LATIHAN = 66147
+KERJA = os.environ.get('BM_ACUAN') == 'kerja'
+if KERJA:
+    ACUAN = json.loads((REPO / 'package.json').read_text(encoding='utf-8'))['version']
 
 
 class _Diam(http.server.SimpleHTTPRequestHandler):
@@ -26,6 +32,9 @@ class _Diam(http.server.SimpleHTTPRequestHandler):
 @contextlib.contextmanager
 def sumber():
     """Folder sementara berisi app/index.html, web-src/, dan data latihan pada COMMIT acuan."""
+    if KERJA:
+        yield REPO
+        return
     g = subprocess.run(['git', 'archive', COMMIT, 'app/index.html', 'web-src', 'docs/tutorial-gcex/data'], cwd=REPO, capture_output=True)
     if g.returncode:
         raise SystemExit('commit acuan %s tidak ada di klon ini (git fetch origin %s): %s' % (COMMIT, COMMIT, g.stderr.decode('utf-8', 'replace')))

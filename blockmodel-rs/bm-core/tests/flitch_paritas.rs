@@ -88,6 +88,9 @@ fn geometri_sama_html() {
         }
         angka(&format!("lebar {i}"), poligon::lebar_min(&p), &k["lebar"][i]);
     }
+    for (i, p) in l(&g["silang"]).iter().enumerate() {
+        assert_eq!(json!(poligon::potong_sendiri(&p2(p))), k["silang"][i], "silang {i}");
+    }
     for (i, p) in l(&g["garis"]).iter().enumerate() {
         for (j, t) in l(&g["tol"]).iter().enumerate() {
             titik(&format!("sederhana {i} {j}"), &poligon::sederhana(&p2(p), f(t)), &k["dp"][i][j]);
@@ -353,7 +356,14 @@ fn ekspor_sama_html() {
         let (u, mut s) = atur(&m, &q);
         let b = s.bangku([0.0, 1.0]);
         let ms = tanggal(&k["strt"]);
-        let mut l = strdb::dari_json(Some(&k["awal"]));
+        let mut awal = k["awal"].clone();
+        // perekam tidak menulis "pl"; bidang string tangan diambil dari masukannya
+        for s in awal.as_array_mut().unwrap() {
+            if let Some(p) = q["s"].as_array().and_then(|l| l.iter().find(|t| t["id"] == s["id"])) {
+                s["pl"] = p["pl"].clone();
+            }
+        }
+        let mut l = strdb::dari_json(Some(&awal));
         macro_rules! bh {
             () => {
                 Bahan { m: &m, u: &u, s: &s, zix: z.as_ref(), l: &l, off: off(), zona: ZONA }

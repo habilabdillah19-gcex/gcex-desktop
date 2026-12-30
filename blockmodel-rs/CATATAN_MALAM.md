@@ -3,6 +3,9 @@
 Permintaan: lanjutkan tahap 3 sampai selesai tanpa konfirmasi, catat selama pekerjaan.
 **Yang sengaja tidak dilakukan tanpa Anda:** merge ke `main`, menerbitkan Release, menghapus versi HTML.
 
+> **30 Des 2026:** semua butir "Perlu keputusan Anda" di bawah yang masih meniru HTML sudah diperbaiki di kedua versi (HTML 0.24.132,
+> native 0.15.0), kecuali DTM biner 29 bita. Daftarnya di `../docs/PANDUAN_INSTALL.md` bagian 414. Catatan di bawah dibiarkan apa adanya.
+
 ## Ringkas
 - Tahap 3 sampai 9 selesai; tahap 10 selesai kecuali yang memang menunggu Anda. Versi native sekarang **0.12.0**.
 - Uji regresi terakhir: semua lulus (254 uji Rust, 32 berkas kunci jawaban dari HTML 0.24.127, inventaris 846 fungsi, buka-silang project

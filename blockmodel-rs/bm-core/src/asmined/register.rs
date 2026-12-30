@@ -2,7 +2,7 @@
 use super::hitung::{Hasil, Kisi, sg_teks};
 use super::kunci::Saring;
 use super::sampel::Sampel;
-use super::{AsMined, Kelas, Poligon, Stat, Tujuan};
+use super::{AsMined, Poligon, Stat, Tujuan};
 use crate::ekspor::{self, aman};
 use crate::js::{self, angka, banding_lokal, r_fixed, to_fixed};
 use crate::mesh::Mesh;
@@ -248,36 +248,28 @@ impl<'a> Konteks<'a> {
     }
     fn info(&self, x: &'a Poligon, kini: &str, nomor: &BTreeMap<i64, String>) -> Info<'a> {
         let (r, s) = (&self.am.reg, x.st.as_ref());
+        let terkunci = self.am.data.terkunci(x);
+        let beku = x.beku.as_ref().filter(|_| terkunci);
         let sn = s.filter(|s| s.n > 0);
         let q = |f: fn(&Stat) -> f64| sn.map_or(f64::NAN, f);
         let (g, sx) = (q(|s| s.ga), q(|s| s.sx));
-        let ox = if !sx.is_finite() {
-            ""
-        } else if sx > r.batas_sulfida {
-            "SF"
+        let oto = r.kode_otomatis(x.st.as_ref());
+        let (ore, akhir, dr) = if let Some(b) = beku {
+            (b.ore.clone(), super::akhiran(&b.ore), Tujuan { kode: b.tujuan.clone(), lokasi: b.lokasi.clone(), jenis: b.jenis_lokasi.clone(), ..Default::default() })
         } else {
-            "OX"
+            let (ore, akhir, t) = r.kode_ore(x);
+            (ore, akhir, t.unwrap_or_default())
         };
-        let c: Option<&Kelas> = s.filter(|_| g.is_finite()).and_then(|_| r.kelas_untuk(g));
-        let oto = if s.is_some() { format!("{}{ox}", c.map_or(&r.waste.kode, |c| &c.kode)) } else { "??".into() };
-        let ore = if x.ore.trim().is_empty() { oto.clone() } else { x.ore.trim().to_string() };
-        let besar = ore.to_uppercase();
-        let akhir = ["SF", "OX"].into_iter().find(|a| besar.ends_with(a)).unwrap_or("");
         let cm = &ore[..ore.len() - akhir.len()];
+        let c = s.filter(|_| g.is_finite()).and_then(|s| r.kelas_untuk(g, &s.syarat));
         let cc = r.kelas_kode(cm).or(c).unwrap_or(&r.waste);
-        let dr: Option<Tujuan> = if !x.tujuan.is_empty() {
-            Some(r.tujuan.iter().find(|t| t.kode == x.tujuan).cloned().unwrap_or_else(|| Tujuan { kode: x.tujuan.clone(), lokasi: x.tujuan.clone(), ..Default::default() }))
-        } else {
-            s.and_then(|_| r.tujuan_untuk(&ore)).cloned()
-        };
-        let dr = dr.unwrap_or_default();
         let luas = x.luas();
         let sv = s.filter(|s| s.v > 0.0);
         // sudah dihitung dan volumenya nol = 0 t; HTML memakai luas × tebal flitch. Yang belum dihitung tetap perkiraan.
         let bcm = s.map_or(luas * (x.b[0] - x.b[1]), |s| if s.v > 0.0 { s.v } else { 0.0 });
         let sg = sv.map(|s| s.t / s.v).or(s.map(|s| s.sg).filter(|v| *v >= 0.0)).unwrap_or(self.u.sg_pengganti());
         let ton_model = sv.map_or(bcm * sg, |s| s.t);
-        let no = x.no.unwrap_or(cc.no);
+        let no = beku.map_or(x.no.unwrap_or(cc.no), |b| b.no);
         let mut o = Info {
             x,
             jenis: if akhir.is_empty() { cm.into() } else { format!("{akhir}-{cm}") },
@@ -300,14 +292,14 @@ impl<'a> Konteks<'a> {
             pct: s.filter(|s| s.t != 0.0 && !s.t.is_nan()).map_or(0.0, |s| s.tu / s.t * 100.0),
             kode: String::new(),
             kembar: false,
-            lama: s.is_some_and(|s| s.kunci != kini),
-            terkunci: self.am.data.terkunci(x),
+            lama: s.is_some_and(|s| s.kunci != format!("{kini}{}", self.am.kunci_bawah(x))),
+            terkunci,
             susulan: false,
             ore,
         };
         o.lama &= !o.terkunci;
         o.susulan = !o.terkunci && self.am.data.kunci.contains_key(&x.hari_shift());
-        o.kode = self.kode(&o);
+        o.kode = beku.map_or_else(|| self.kode(&o), |b| b.kode.clone());
         o
     }
     /// `amCode`
@@ -337,22 +329,30 @@ impl<'a> Konteks<'a> {
     /// `amAllInfo`: semua poligon; kode kembar diberi akhiran _2, _3, …
     pub fn semua(&self) -> Vec<Info<'a>> {
         let (kini, nomor) = (self.kunci_kini(), self.daftar_nomor());
-        let mut lihat = HashMap::<String, usize>::new();
-        self.am
-            .data
-            .poligon
-            .iter()
-            .map(|x| {
-                let mut o = self.info(x, &kini, &nomor);
-                let n = lihat.entry(o.kode.to_uppercase()).or_default();
+        let mut l: Vec<Info<'a>> = self.am.data.poligon.iter().map(|x| self.info(x, &kini, &nomor)).collect();
+        let beku = |o: &Info| o.terkunci && o.x.beku.is_some();
+        // kode yang sudah dilaporkan tidak bergeser; poligon lain yang mengalah
+        let mut lihat: HashMap<String, usize> = l.iter().filter(|o| beku(o)).map(|o| (o.kode.to_uppercase(), 1)).collect();
+        for o in l.iter_mut().filter(|o| !beku(o)) {
+            let k = o.kode.to_uppercase();
+            if !lihat.contains_key(&k) {
+                lihat.insert(k, 1);
+                continue;
+            }
+            o.kembar = true;
+            let asal = std::mem::take(&mut o.kode);
+            while o.kode.is_empty() || lihat.contains_key(&o.kode.to_uppercase()) {
+                let n = lihat.get_mut(&k).unwrap();
                 *n += 1;
-                if *n > 1 {
-                    o.kembar = true;
-                    o.kode = format!("{}_{n}", o.kode);
-                }
-                o
-            })
-            .collect()
+                o.kode = format!("{asal}_{n}");
+            }
+        }
+        l
+    }
+    /// `AMK.bekukan`: poligon terkunci yang isian laporannya belum dibekukan
+    pub fn perlu_beku(&self) -> Vec<(String, super::Beku)> {
+        let l = self.semua().into_iter().filter(|o| o.terkunci && o.x.beku.is_none() && o.st().is_some());
+        l.map(|o| (o.x.id.clone(), super::Beku { kode: o.kode, ore: o.ore, tujuan: o.tujuan, lokasi: o.lokasi, jenis_lokasi: o.jenis_lokasi, no: o.no })).collect()
     }
     /// contoh kode untuk templat yang sedang ditulis
     pub fn contoh_kode(&self) -> String {
@@ -675,10 +675,32 @@ impl<'a> Konteks<'a> {
     }
     /// `amMdl`: sub-blok as-mined semua flitch dengan atribut block model; kadar utama = hasil as-mined
     pub fn mdl(&self) -> Option<ekspor::Hasil> {
-        let (m, l) = (self.m, self.kisi.tingkat?);
+        let (m, l0) = (self.m, self.kisi.tingkat?);
         let kepala: Vec<u8> = crate::model::baca_ta(&m.mdl["hraw"]).ok()?.into_iter().map(|v| v as u8).collect();
         let ada = |k: &str| m.mdl[k].as_u64().map(|v| v as usize);
         let (na, nb) = (ada("nmA")?, ada("nmB")?);
+        let asal = m.mdl["file"].as_str().filter(|f| !f.is_empty()).unwrap_or(if m.nama.is_empty() { "bm" } else { &m.nama });
+        let asal = if asal.to_lowercase().ends_with(".mdl") { &asal[..asal.len() - 4] } else { asal };
+        let p = &self.am.par.periode;
+        let nm = format!("asmined_{}_{asal}", if p.is_empty() { waktu::iso(self.jam)[..7].to_string() } else { p.clone() });
+        let nm = regex::Regex::new("[^A-Za-z0-9_.-]+").unwrap().replace_all(&nm, "_").into_owned();
+        let mut o: Vec<u8> = vec![];
+        o.extend(&kepala[..na]);
+        o.extend(format!("{nm}.mdl").bytes());
+        o.extend(&kepala[nb..]);
+        // Surpac hanya membaca 1 blok bila tingkat octree kurang dari 10: induk dibesarkan, posisi dan ukuran blok tetap
+        let p = na + nm.len() + 4 + 2;
+        let tertulis = i32::from_be_bytes(o[p + 4..p + 8].try_into().unwrap()).max(0) as u32;
+        let naik = 10u32.saturating_sub(tertulis.max(l0));
+        let l = l0 + naik;
+        if naik > 0 {
+            o[p + 4..p + 8].copy_from_slice(&10i32.to_be_bytes());
+            o[p + 8..p + 12].copy_from_slice(&10i32.to_be_bytes());
+            for r in o[p + 36..p + 60].chunks_exact_mut(8) {
+                let v = f64::from_be_bytes((&*r).try_into().unwrap()) * 2f64.powi(naik as i32);
+                r.copy_from_slice(&v.to_be_bytes());
+            }
+        }
         // sel yang sama di dua flitch / poligon: yang terakhir dipakai
         let mut sel = IndexMap::<[i32; 3], &super::hitung::Sel>::new();
         self.hasil.iter().flat_map(|h| &h.sel).for_each(|c| {
@@ -693,15 +715,6 @@ impl<'a> Konteks<'a> {
         };
         let mut c: Vec<(u128, &super::hitung::Sel)> = sel.into_values().map(|c| ((1..=l).fold(0u128, |k, t| k * 8 + digit(c, t) as u128), c)).collect();
         c.sort_by_key(|q| q.0);
-        let asal = m.mdl["file"].as_str().filter(|f| !f.is_empty()).unwrap_or(if m.nama.is_empty() { "bm" } else { &m.nama });
-        let asal = if asal.to_lowercase().ends_with(".mdl") { &asal[..asal.len() - 4] } else { asal };
-        let p = &self.am.par.periode;
-        let nm = format!("asmined_{}_{asal}", if p.is_empty() { waktu::iso(self.jam)[..7].to_string() } else { p.clone() });
-        let nm = regex::Regex::new("[^A-Za-z0-9_.-]+").unwrap().replace_all(&nm, "_").into_owned();
-        let mut o: Vec<u8> = vec![];
-        o.extend(&kepala[..na]);
-        o.extend(format!("{nm}.mdl").bytes());
-        o.extend(&kepala[nb..]);
         struct Kolom<'a> {
             tipe: i64,
             bawaan: f64,
@@ -734,8 +747,6 @@ impl<'a> Konteks<'a> {
             for a in &kolom {
                 if a.tipe == 3 {
                     let s = match (a.kat, c.blok) {
-                        // HTML menulis teks ini untuk sel di luar sebaran model
-                        (Some(_), None) => "undefined".to_string(),
                         (Some(k), Some(b)) if k.kode[b as usize] != KOSONG => k.kamus[k.kode[b as usize] as usize].clone(),
                         _ => a.teks.clone(),
                     };

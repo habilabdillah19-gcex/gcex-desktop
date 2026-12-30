@@ -190,7 +190,7 @@ JS_MUKA = """([T,C,S,uji])=>{var ox=offX,oy=offY,g0=Object.assign({},G),o={};off
       if(c)continue;OV.topoF=p;TIDX=null;r.z=C.map(function(a){return topoZ(a[0],a[1])});
       var t=TIN.build(p);if(t){r.warna={};[['kuat',0],['lembut',0],['kuat',1],['lembut',2]].forEach(function(w){var h={};TIN.hillshade(h,t,{color:'#a7b58a',grad:w[1]>0,colorscale:w[1]===2?[[0,'#6b4f33'],[0.5,'#b8936a'],[1,'#ecd9b8']]:'Earth'},w[0]);r.warna[w[0]+w[1]]=h.facecolor.map(function(s){return s.slice(4,-1).split(',').map(Number)});});
         var m={name:n,nv:t.n,nt:t.i.length,v:[],t:[],_x:t.x,_y:t.y,_z:t.z,_i:t.i,_j:t.j,_k:t.k};MD.sc={};
-        r.iris=S.map(function(s){__set(s);var K=secK(),g=secGeom(),lim=K.K.length>1?[K.K[1].lo,K.K[1].hi]:null,a=mdSection(m,K.K),b=profile(p,g,K.pos,lim);MD.sc={};return {K:K.K,g:g,pos:K.pos,lim:lim,a:[a.x,a.y,a.z],b:[b.x,b.y,b.z]}});}}}
+        r.iris=S.map(function(s){__set(s);var K=secK(),g=secGeom(),lim=K.K.length>1?[K.K[1].lo,K.K[1].hi]:null,a=mdSection(m,K.K),b=profile(p,g,K.pos,lim),d=profilTin(p,g,K.pos,lim),e=profilTin(p,g,K.pos,lim,1);MD.sc={};return {K:K.K,g:g,pos:K.pos,lim:lim,a:[a.x,a.y,a.z],b:[b.x,b.y,b.z],d:[d.x,d.y,d.z],e:[e.x,e.y,e.z]}});}}}
   OV.topoF=topoF;TIDX=null;offX=ox;offY=oy;Object.assign(G,g0);return o;}"""
 JS_SET = "window.__set=function(v){for(const k in v){var e=document.getElementById(k);if(e.type==='checkbox')e.checked=v[k];else e.value=v[k];}updRange(false);if('pos' in v){document.getElementById('pos').value=v.pos;updRange(false);}};0"
 SAYAT = [{'sMode': 'H', 'pos': 104, 'thick': 3}, {'sMode': 'P', 'p1e': E0 + 10, 'p1n': N0 + 5, 'p2e': E0 + 80, 'p2n': N0 + 66, 'dipS': 90, 'dipN': 90, 'ext': 5, 'limSeg': True, 'pos': 0, 'thick': 10},

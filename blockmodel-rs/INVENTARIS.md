@@ -1,4 +1,4 @@
-# Inventaris fungsi GC-Ex Block Model (acuan HTML 0.24.127)
+# Inventaris fungsi GC-Ex Block Model (acuan HTML 0.24.132)
 
 Dibuat `alat/inventaris.py`; jangan disunting. Tahap dan status diubah di `data/inventaris/tahap.tsv`.
 Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
@@ -10,8 +10,8 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | 3 | 56 | 0 | 0 | 56 |
 | 4 | 133 | 0 | 0 | 133 |
 | 5 | 71 | 0 | 0 | 71 |
-| 6 | 178 | 0 | 0 | 178 |
-| 7 | 66 | 0 | 0 | 66 |
+| 6 | 179 | 0 | 0 | 179 |
+| 7 | 68 | 0 | 0 | 68 |
 | 8 | 93 | 0 | 0 | 93 |
 | 9 | 48 | 0 | 0 | 48 |
 | luar | 61 | 61 | 0 | 0 |
@@ -566,6 +566,7 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | kendali | `amRSet(tpl)` | isian di am2.js | selesai |
 | perintah | `amClsSet` | fungsi di am2.js | selesai |
 | kendali | `amClsSet(ws)` | isian di am2.js | selesai |
+| kendali | `amRSet(sxsLo)` | isian di am2.js | selesai |
 | kendali | `amRSet(sxsThr)` | isian di am2.js | selesai |
 | perintah | `amDstSet` | fungsi di am2.js | selesai |
 | kendali | `amRSet(block)` | isian di am2.js | selesai |
@@ -657,11 +658,13 @@ Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
 | modul | `rpsfrac.js` | REPORTING BM: PROPORSI VOLUME BLOK TERHADAP PERMUKAAN (cara GC-Ex) | selesai |
 | modul | `rpsub.js` | Blok INDUK octree dipecah ke sub-blok minimum (Reporting BM & ringkasan per RL) | selesai |
 | modul | `topopit_bm.js` | GC-Ex Block Model 0.24.73 — TOPO × PIT, BATAS PERMUKAAN BLOK, BUKA ATAP, LEGENDA | selesai |
+| kendali | `bxSubSet(mode)` | isian di rpsub.js | selesai |
 | perintah | `bsClose` | fungsi di mdlsum.js | selesai |
 | perintah | `bsRender` | fungsi di mdlsum.js | selesai |
 | perintah | `bsRun` | fungsi di mdlsum.js | selesai |
 | perintah | `bsCsv` | fungsi di mdlsum.js | selesai |
 | perintah | `bsPilih` | fungsi di mdlsum.js | selesai |
+| perintah | `bxSubSet` | fungsi di rpsub.js | selesai |
 | perintah | `rpPanel` | fungsi di rpbm.js | selesai |
 | perintah | `rpAtt` | fungsi di rpbm.js | selesai |
 | perintah | `rpFlNow` | fungsi di rpbm.js | selesai |

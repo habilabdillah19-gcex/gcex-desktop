@@ -371,6 +371,7 @@ impl App {
         let model = self.v.kunci_model();
         let k = format!("{}|{}|{model:?}|{}|{}", self.tb.versi, self.tb.versi_hasil, self.dig.versi, self.sp.versi_ruj);
         if self.tb.kunci_rinci != k {
+            self.bekukan_terkunci();
             let r = self.dengan_am(|h| (h.semua().iter().map(Rinci::dari).collect(), h.rekap(), h.contoh_kode()));
             if let Some(r) = r {
                 (self.tb.rinci, self.tb.rekap, self.tb.contoh) = r;
@@ -381,6 +382,11 @@ impl App {
         self.perbarui_titik();
         self.perbarui_gambar(&m);
         self.perbarui_periode();
+    }
+    /// Kode, ore, dan tujuan poligon terkunci dibekukan: saat dikunci, atau saat project lama pertama dibuka
+    fn bekukan_terkunci(&mut self) {
+        let l = self.dengan_am(|h| h.perlu_beku()).unwrap_or_default();
+        self.tb.am.bekukan(l);
     }
     fn mulai_hitung(&mut self, m: &Arc<Model>, z: &Arc<Option<IndeksZ>>) {
         if self.tb.jalan.is_some() || self.tb.antre.is_empty() {
@@ -1070,12 +1076,16 @@ impl App {
             self.v.kam.muat([k[0] - off[0], k[1] - off[0], k[2] - off[1], k[3] - off[1], k[4], k[5]], layar, zx);
         }
     }
+    /// Satuan kadar as-mined, dengan spasi di depannya
+    pub(crate) fn satuan_am(&self) -> String {
+        lembar::berspasi(&self.tb.am.par.attr, &self.v.atur.satuan())
+    }
     /// Poligon di bawah kursor plan; `q` = E N lapangan
     pub fn keterangan_poligon(&self, q: P2) -> Option<String> {
         let b = self.bangku();
         let x = self.tb.am.data.di_flitch(b).filter(|x| x.aktif && dalam(&x.titik, q[0], q[1])).min_by(|a, b| luas(&a.titik).total_cmp(&luas(&b.titik)))?;
         let r = self.tb.rinci(&x.id)?;
-        let isi = if r.ada { format!("{} t @ {} g/t · {} → {}", js::to_fixed(r.ton, 1), register::f(r.ga, 3), r.ore, if r.lokasi.is_empty() { &r.tujuan } else { &r.lokasi }) } else { "belum dihitung".into() };
+        let isi = if r.ada { format!("{} t @ {}{} · {} → {}", js::to_fixed(r.ton, 1), register::f(r.ga, 3), self.satuan_am(), r.ore, if r.lokasi.is_empty() { &r.tujuan } else { &r.lokasi }) } else { "belum dihitung".into() };
         Some(format!("{}\n{isi}{}", r.kode, if r.terkunci { "\nterkunci: sudah dilaporkan" } else { "" }))
     }
 
@@ -1184,6 +1194,7 @@ impl App {
         }
         let n = self.tb.am.kunci_laporan(s, &tetap, lewat, waktu::sekarang());
         if n > 0 {
+            self.bekukan_terkunci();
             self.tambang_berubah();
             self.kabar(format!("{n} poligon terkunci: laporannya sudah {lewat}, jadi tidak dihitung ulang dan tidak bisa diedit sampai kuncinya dibuka."), false);
         }
@@ -1289,7 +1300,8 @@ impl App {
             return;
         }
         let (p, sheet, perbarui) = (PathBuf::from(&r.xl_berkas), r.xl_sheet.clone(), r.xl_perbarui);
-        let l = self.dilaporkan();
+        let kode: HashMap<String, String> = self.dengan_am(|h| h.register(&s).iter().map(|i| (i.x.id.clone(), i.kode.trim().to_string())).collect()).unwrap_or_default();
+        let mut l = self.dilaporkan();
         self.tb.xl = Excel { sibuk: true, rencana: self.tb.xl.rencana.take(), ..Default::default() };
         self.latar(if tulis { "Menulis ke workbook…" } else { "Memeriksa workbook…" }.into(), move || {
             let h = xlsx::kirim(&p, &xlsx::Kirim { kepala: &kepala, baris: &baris, sheet: &sheet, kunci: "Kode Poligon GC", perbarui }, tulis, waktu::sekarang());
@@ -1304,6 +1316,8 @@ impl App {
                         }
                         if tulis {
                             a.kabar(format!("{} baris ditulis ke {}.", h.baru() + h.diperbarui(), nama(&p)), false);
+                            // baris yang dilewati (kodenya sudah ada di workbook) tidak ditulis, jadi tidak dikunci
+                            l.retain(|q| h.baris.iter().any(|b| kode.get(&q.1).is_some_and(|k| k == b.kode.trim())));
                             a.kunci_sesudah(&l, &s, "dikirim ke workbook");
                         }
                         (a.tb.xl.rencana, a.tb.xl.selesai) = (Some(h), tulis);
@@ -1539,7 +1553,7 @@ fn gambar_3d(kunci: String, off: P2, kisi: Kisi, hasil: &[Hasil], kls: &[Kelas],
         let mut isi = vec![];
         let mut leg: Vec<(String, [u8; 3], f64, usize, f64, f64)> = vec![];
         for q in &l {
-            let k = if q.g.is_finite() { am.reg.kelas_untuk(q.g) } else { None };
+            let k = if q.g.is_finite() { am.reg.kelas_untuk(q.g, &Default::default()) } else { None };
             let k = k.unwrap_or(&am.reg.waste);
             let w = rgb(&k.warna);
             badan(&mut isi, &q.q, &blok3d::segitiga(&q.q), q.atas, q.bawah, w);

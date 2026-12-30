@@ -379,11 +379,16 @@ impl App {
                     ui.end_row();
                 }
             });
+            for k in &r.kelas {
+                if let Some((a, p, b)) = &k.syarat {
+                    catatan(ui, format!("{} hanya bila {a} {p} {b} (dari rumus block model).", k.kode));
+                }
+            }
             if let Some(i) = hapus {
                 r.kelas.remove(i);
             }
             if ui.button(tr("+ Kelas")).clicked() {
-                r.kelas.push(Kelas { kode: "MG".into(), lo: Some(15.0), hi: None, no: 15, warna: "#f08c00".into() });
+                r.kelas.push(Kelas { kode: "MG".into(), lo: Some(15.0), hi: None, no: 15, warna: "#f08c00".into(), syarat: None });
             }
         });
         if ui.button(tr("Samakan batas kelas dengan aturan block model")).clicked() {
@@ -398,11 +403,17 @@ impl App {
                 ui.label(tr("Kolom SxS"));
                 pilih_teks(ui, "sxs", &mut r.sulfida, "(tidak ada)", &kolom, 130.0);
                 ui.end_row();
+                ui.label(tr("TR bila SxS ≥"));
+                let mut b = r.batas_transisi.unwrap_or(r.batas_sulfida);
+                if angka(ui, &mut b, 0.05, 0.0..=100.0) {
+                    r.batas_transisi = Some(b);
+                }
+                ui.end_row();
                 ui.label(tr("SF bila SxS >"));
                 angka(ui, &mut r.batas_sulfida, 0.05, 0.0..=100.0);
                 ui.end_row();
             });
-            penjelas(ui, "Kode ore = kelas + oksidasi, mis. LG + SF = LGSF. Tanpa kolom SxS, akhiran oksidasi dikosongkan.");
+            penjelas(ui, "Kode ore = kelas + oksidasi, mis. LG + SF = LGSF. OX = oksida, TR = transisi, SF = sulfida. Tanpa kolom SxS, akhiran oksidasi dikosongkan.");
             penjelas(ui, "Tujuan dumping per kode ore, dibaca dari atas. * = bebas.");
             let mut hapus = None;
             egui::Grid::new("tujuan").num_columns(5).show(ui, |ui| {
@@ -870,7 +881,7 @@ impl App {
         }
         let (n, t, g) = jumlah(&self.tb.rinci);
         ui.separator();
-        ui.label(tema::tebal(format!("Total register ({n} poligon): {} t @ {} g/t", angka_id(t, 0), f(g, 3))));
+        ui.label(tema::tebal(format!("Total register ({n} poligon): {} t @ {}{}", angka_id(t, 0), f(g, 3), self.satuan_am())));
     }
     fn ui_daftar_register(&mut self, ui: &mut egui::Ui, b: [f64; 2]) {
         let l: Vec<Rinci> = self.rinci_di(b).into_iter().cloned().collect();
@@ -886,7 +897,7 @@ impl App {
                     self.tb.sorot = if self.tb.sorot == r.id { String::new() } else { r.id.clone() };
                 }
             });
-            let mut t = if r.ada { format!("{} t @ {} g/t · {} → {}", angka_id(r.ton, 0), f(r.ga, 2), r.ore, [&r.lokasi, &r.tujuan].into_iter().find(|t| !t.is_empty()).map_or("?", |t| t)) } else { "belum dihitung".into() };
+            let mut t = if r.ada { format!("{} t @ {}{} · {} → {}", angka_id(r.ton, 0), f(r.ga, 2), self.satuan_am(), r.ore, [&r.lokasi, &r.tujuan].into_iter().find(|t| !t.is_empty()).map_or("?", |t| t)) } else { "belum dihitung".into() };
             if r.terkunci {
                 t += " · terkunci";
             }
@@ -908,7 +919,7 @@ impl App {
             }
         }
         let (_, t, g) = jumlah(&l);
-        ui.label(tr(format!("Total flitch: {} t @ {} g/t", angka_id(t, 0), f(g, 2))));
+        ui.label(tr(format!("Total flitch: {} t @ {}{}", angka_id(t, 0), f(g, 2), self.satuan_am())));
     }
     /// Isian register dan hasil satu poligon
     fn ui_rincian(&mut self, ui: &mut egui::Ui, r: &Rinci) {
@@ -917,7 +928,7 @@ impl App {
         let reg = &self.tb.am.reg;
         let mut ore: Vec<String> = vec![];
         for k in reg.kelas.iter().chain([&reg.waste]) {
-            ore.extend(["SF", "OX", ""].map(|o| format!("{}{o}", k.kode)));
+            ore.extend(["SF", "TR", "OX", ""].map(|o| format!("{}{o}", k.kode)));
         }
         let mut tujuan: Vec<String> = vec![];
         for t in reg.tujuan.iter().map(|t| &t.kode).filter(|t| !t.is_empty()) {

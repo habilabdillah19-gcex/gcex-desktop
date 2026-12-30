@@ -1,6 +1,6 @@
 //! Impor boundary dan titik pick-up, isian dari nama berkas, dan kelas kadar dari block model (`amPtsFile`, `amnyata.js`).
 use super::sampel::{TabelCsv, angka};
-use super::{AsMined, Bawaan, Data, Kelas, Register, Titik, Tujuan};
+use super::{AsMined, Bawaan, Data, Kelas, Register, Syarat, Titik, Tujuan};
 use crate::berkas::{baca_garis, ekstensi, pangkal, teks_utf8};
 use crate::js;
 use crate::model::{KOSONG, Model};
@@ -49,15 +49,21 @@ pub fn dari_nama(nama: &str) -> Bawaan {
 fn tanpa_ekstensi(n: &str) -> &str {
     n.rsplit_once('.').filter(|(_, e)| !e.is_empty()).map_or(n, |a| a.0)
 }
-/// RL flitch dari nama berkas, sekali per nama
+/// Flitch dan tanggal dari nama berkas, sekali per nama
 #[derive(Default)]
-pub struct NamaBerkas(HashMap<String, Option<[f64; 2]>>);
+pub struct NamaBerkas(HashMap<String, Bawaan>);
 impl NamaBerkas {
-    pub fn flitch(&mut self, n: &str) -> Option<[f64; 2]> {
+    fn isi(&mut self, n: &str) -> &Bawaan {
         if !self.0.contains_key(n) {
-            self.0.insert(n.into(), dari_nama(n).b);
+            self.0.insert(n.into(), dari_nama(n));
         }
-        self.0[n]
+        &self.0[n]
+    }
+    pub fn flitch(&mut self, n: &str) -> Option<[f64; 2]> {
+        self.isi(n).b
+    }
+    pub fn tanggal(&mut self, n: &str) -> &str {
+        &self.isi(n).tanggal
     }
 }
 
@@ -266,15 +272,26 @@ impl AsMined {
 }
 
 /// `AMN.kelasModel`: kelas dari atribut kalkulasi `IIF(au>=…,"KODE",…)`, atau kadar terendah tiap kategori material
-pub fn kelas_model(m: &Model, attr: &str) -> Option<(Vec<(String, f64, Option<f64>)>, String)> {
+pub type KelasModel = (String, f64, Option<f64>, Option<Syarat>);
+pub fn kelas_model(m: &Model, attr: &str) -> Option<(Vec<KelasModel>, String)> {
     let v: String = attr.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
     let mut r: Option<(Vec<_>, String)> = None;
     if !v.is_empty() {
         let ada = Regex::new(&format!(r"(?i-u:\b){v}(?-u:\b)")).ok()?;
         let re = Regex::new(&format!(r#"(?i)(?-u:\b){v}\s*>=\s*([0-9.]+)\s*(?:AND\s+{v}\s*<\s*([0-9.]+)\s*)?,\s*"([^"]+)""#)).ok()?;
+        let syarat = Regex::new(r"(?i)^\s*([a-z_]\w*)\s*(>=|<=|>|<)\s*([0-9.]+)\s*AND\s*$").unwrap();
         for (n, e) in m.mdl["expr"].as_object().into_iter().flatten() {
             let Some(e) = e.as_str().filter(|e| ada.is_match(&e.to_lowercase()) || ada.is_match(e)) else { continue };
-            let l: Vec<_> = re.captures_iter(e).map(|c| (c[3].to_uppercase(), js::number(&c[1]), c.get(2).map(|h| js::number(h.as_str())))).collect();
+            let l: Vec<_> = re
+                .captures_iter(e)
+                .map(|c| {
+                    // syarat atribut lain di antara `IIF(` dan kadar
+                    let depan = &e[..c.get(0).unwrap().start()];
+                    let depan = &depan[depan.rfind('(').map_or(0, |i| i + 1)..];
+                    let sy = syarat.captures(depan).map(|s| (s[1].to_string(), s[2].to_string(), js::number(&s[3])));
+                    (c[3].to_uppercase(), js::number(&c[1]), c.get(2).map(|h| js::number(h.as_str())), sy)
+                })
+                .collect();
             if l.len() >= 2 && r.as_ref().is_none_or(|b| l.len() > b.0.len()) {
                 r = Some((l, format!("aturan kolom {n} di block model")));
             }
@@ -299,7 +316,7 @@ pub fn kelas_model(m: &Model, attr: &str) -> Option<(Vec<(String, f64, Option<f6
     l.sort_by(|a, b| a.1.total_cmp(&b.1));
     (l.len() >= 2).then(|| {
         let atas: Vec<f64> = l.iter().map(|q| q.1).collect();
-        (l.into_iter().enumerate().map(|(i, (k, v))| (k, v, atas.get(i + 1).copied())).collect(), format!("kadar terendah tiap kategori kolom {n} (perkiraan dari data)"))
+        (l.into_iter().enumerate().map(|(i, (k, v))| (k, v, atas.get(i + 1).copied(), None)).collect(), format!("kadar terendah tiap kategori kolom {n} (perkiraan dari data)"))
     })
 }
 /// `AMN.pakaiKelas`: `false` = block model tidak membawa aturan kelas
@@ -307,7 +324,7 @@ pub fn pakai_kelas_model(m: &Model, attr: &str, r: &mut Register, d: &mut Data) 
     let Some((l, sumber)) = kelas_model(m, attr) else { return false };
     let mut no = 19;
     let lama = std::mem::take(&mut r.kelas);
-    for (k, lo, hi) in l {
+    for (k, lo, hi, syarat) in l {
         if ["WASTE", "WS", "BLANK"].contains(&k.as_str()) {
             continue;
         }
@@ -324,17 +341,56 @@ pub fn pakai_kelas_model(m: &Model, attr: &str, r: &mut Register, d: &mut Data) 
             };
             (n, w.into())
         });
-        r.kelas.push(Kelas { kode: k, lo: Some(lo), hi, no: n, warna: w });
+        r.kelas.push(Kelas { kode: k, lo: Some(lo), hi, no: n, warna: w, syarat });
     }
-    // kelas baru di atas HG ikut tujuan HG bila belum punya aturan sendiri
-    for k in r.kelas.iter().map(|q| q.kode.clone()).collect::<Vec<_>>() {
-        if ["OX", "SF"].iter().all(|x| r.tujuan.iter().all(|t| !super::cocok(&t.pola, &format!("{k}{x}"))))
-            && let Some(h) = r.tujuan.iter().find(|t| t.pola.to_uppercase().starts_with("HG")).cloned()
-        {
-            r.tujuan.insert(0, Tujuan { pola: format!("{k}*"), ..h });
+    lengkapi_tujuan(r);
+    (r.sumber_kelas, r.kelas_cek) = (sumber, 2);
+    let kunci: Vec<bool> = d.poligon.iter().map(|x| d.terkunci(x)).collect();
+    d.poligon.iter_mut().zip(kunci).filter(|q| !q.1).for_each(|(x, _)| x.ore.clear());
+    true
+}
+/// Kolom sulfur di rumus block model yang menghasilkan "OX", mis. `stot` di `IIF(stot<0.6,"OX",…)`
+pub(super) fn kolom_oksidasi(m: &Model) -> Option<String> {
+    let re = Regex::new(r#"(?i)([a-z_]\w*)\s*<=?\s*[0-9.]+\s*,\s*"OX"#).unwrap();
+    let n = m.mdl["expr"].as_object()?.values().filter_map(|e| re.captures(e.as_str()?).map(|c| c[1].to_string())).next()?;
+    m.num.keys().find(|k| k.eq_ignore_ascii_case(&n)).cloned()
+}
+/// Kelas project lama yang batasnya masih sama dengan rumus block model diberi syarat rumus itu
+pub(super) fn lengkapi_syarat(m: &Model, attr: &str, r: &mut Register) {
+    if !r.sumber_kelas.starts_with("aturan kolom") {
+        return;
+    }
+    for (k, lo, hi, sy) in kelas_model(m, attr).into_iter().flat_map(|l| l.0) {
+        if let Some(q) = r.kelas.iter_mut().find(|q| q.kode == k && q.lo == Some(lo) && q.hi == hi) {
+            q.syarat = sy;
         }
     }
-    (r.sumber_kelas, r.kelas_cek) = (sumber, 2);
-    d.poligon.iter_mut().for_each(|x| x.ore.clear());
-    true
+}
+/// Kelas tanpa aturan sendiri: setinggi HG ke atas ikut tujuan HG, di bawahnya bila sulfida atau transisi ikut LGSF, kecuali LGTR ke ROM (pemilik). Aturan `WS*` harus
+/// mendahului `*OX`, kalau tidak waste oksida ke stockpile.
+pub(super) fn lengkapi_tujuan(r: &mut Register) {
+    let cari = |r: &Register, p: &str| r.tujuan.iter().position(|t| t.pola.eq_ignore_ascii_case(p));
+    if let (Some(o), Some(w)) = (cari(r, "*OX"), cari(r, "WS*"))
+        && w > o
+    {
+        let t = r.tujuan.remove(w);
+        r.tujuan.insert(o, t);
+    }
+    let hg = r.kelas.iter().find(|q| q.kode == "HG").and_then(|q| q.lo);
+    for (k, lo) in r.kelas.iter().map(|q| (q.kode.clone(), q.lo)).collect::<Vec<_>>() {
+        let sendiri = |x: &str| r.tujuan.iter().any(|t| !t.pola.starts_with('*') && super::cocok(&t.pola, &format!("{k}{x}")));
+        let (sf, tr, ada) = (sendiri("SF"), sendiri("TR"), sendiri("SF") || sendiri("OX"));
+        let tinggi = lo.zip(hg).is_none_or(|(a, b)| a >= b);
+        let contoh = |p: &str| r.tujuan.iter().find(|t| t.pola.to_uppercase().starts_with(p)).cloned();
+        if tinggi && !ada && let Some(h) = contoh("HG") {
+            r.tujuan.insert(0, Tujuan { pola: format!("{k}*"), ..h });
+        } else if !tinggi && let Some(l) = contoh("LGSF") {
+            for (x, _) in [("SF", sf), ("TR", tr || k == "LG")].into_iter().filter(|q| !q.1) {
+                r.tujuan.insert(0, Tujuan { pola: format!("{k}{x}"), ..l.clone() });
+            }
+        }
+    }
+    if r.tujuan_untuk("LGTR").is_none() && let Some(h) = r.tujuan.iter().find(|t| t.pola.to_uppercase().starts_with("HG")).cloned() {
+        r.tujuan.insert(0, Tujuan { pola: "LGTR".into(), ..h });
+    }
 }

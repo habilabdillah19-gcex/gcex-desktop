@@ -45,7 +45,7 @@ JS_KOMP = """(K)=>K.map(function(k){__ui(k.u,k.l);var A=lyIdx(lyZs()),fc=lyComp(
 JS_TON = """(K)=>K.map(function(k){__ui(k.u,k.l);return k.p.map(function(q){var ex=(q.x||[]).map(function(P){return {p:P,b:lyBB(P)}});return {t:__t(lyTon(q.p,lyZs(),ex)),area:lyArea(q.p)}})})"""
 JS_GEO = """(G)=>({off:G.poly.map(function(P){return G.d.map(function(d){return __r(dbOffset(P,d))})}),dp:G.garis.map(function(P){return G.tol.map(function(t){return __r(dbDP(P,t))})}),cham:G.kisi.map(function(P){return G.lm.map(function(q){return __r(dbChamfer(P,q[0],q[1]))})}),
   clip:G.poly.map(function(P){return G.kotak.map(function(r){return lyClip(P,r)})}),dalam:G.poly.map(function(P){return G.titik.map(function(q){return [lyIn(P,q[0],q[1]),lyOnEdge(P,q[0],q[1])]})}),
-  lebar:G.poly.map(GCO.lebarMin),
+  lebar:G.poly.map(GCO.lebarMin),silang:G.silang.map(GCO.potongSendiri),
   morf:G.grid.map(function(g){var M=Uint8Array.from(g.m),W=g.w,H=g.h,f=dbFillHoles(M,W,H),D=M.slice(),dr=dbDropSmall(D,W,H,4);return {dil:[2,3,4].map(function(k){return __f(dbDil(M,W,H,k))}),ero:[2,3,4].map(function(k){return __f(dbEro(M,W,H,k))}),isi:[f.n,__f(f.M)],kecil:[dr,__f(D)],
     lebar:[2,3].map(function(k){return ['grow','drop'].map(function(m){var r=dbMinWidth(M,W,H,k,m);return [r.thin,__f(r.M)]})}),
     topo:[0,3].map(function(Lm){var LAB=new Int32Array(W*H),LCL=[0],st={ch:0};dbLabel(M,W,H,LAB,LCL,1,1);return {lab:__f(LAB),n:LCL.length,r:dbTopo(LAB,LCL,W,H,1,Lm,st),st:st}}),
@@ -91,7 +91,13 @@ KISI = [TANGGA, TANGGA[::-1], [[0, 0], [4, 0], [4, 4], [0, 4]], [[0, 0], [1, 0],
 
 def geo():
     r = random.Random(5)
-    return {'poly': POLY, 'd': [0.1, 0.5, 1.3, 4], 'garis': [[[i, math.sin(i) + r.random()] for i in range(20)], TANGGA, [[0, 0], [1, 1]], [[0, 0], [2, 0.1], [4, 0], [0, 0]]], 'tol': [0.05, 0.3, 0.8, 2],
+    # P11: potongan sendiri. Lubang tersambung jembatan selebar nol (0), dua lubang (0), angka delapan, lubang menembus garis luar,
+    # lubang di luar, lubang berputar searah garis luar, dan segi empat menyilang
+    L, D = [[0, 0], [40, 0], [40, 40], [0, 40]], [[10, 10], [10, 20], [20, 20], [20, 10]]
+    sb = lambda a, d: a + [a[0]] + d + [d[0]]
+    geser = lambda P, x, y: [[a + x, c + y] for a, c in P]
+    silang = [L, sb(L, D), sb(sb(L, D), geser(D, 15, 15)), [[0, 0], [10, 10], [20, 0], [20, 20], [10, 10], [0, 20]], sb(L, geser(D, 25, 0)), sb(L, geser(D, 60, 0)), sb(L, D[::-1]), [[0, 0], [10, 10], [10, 0], [0, 10]], sb(L, geser(D, -10, 0)), sb(L[::-1], D[::-1])]
+    return {'poly': POLY, 'silang': silang, 'd': [0.1, 0.5, 1.3, 4], 'garis': [[[i, math.sin(i) + r.random()] for i in range(20)], TANGGA, [[0, 0], [1, 1]], [[0, 0], [2, 0.1], [4, 0], [0, 0]]], 'tol': [0.05, 0.3, 0.8, 2],
             'kisi': KISI, 'lm': [[1, 0], [1, 3], [0.5, 3], [1, 2], [2, 3], [1, 50]], 'kotak': [[-1, 1, -1, 1], [2, 4.5, 1, 9], [-50, 50, -50, 50], [1004, 1008, 2002, 2006], [20, 21, 0, 1]],
             'titik': [[0, 0], [5, 0], [5, 3], [10, 6], [4, 3], [4, 5], [2, 2], [-1, 3], [1005, 2004], [5, 5], [10, 3], [1e-7, 3]],
             'grid': [acak_grid(i, 23, 17, p) for i, p in enumerate([0.02, 0.15, 0.4, 0.55, 0.7])] + [{'w': 6, 'h': 5, 'm': [0] * 30}, {'w': 4, 'h': 4, 'm': [1] * 16}]}
@@ -136,7 +142,11 @@ if __name__ == '__main__':
                 ub = lambda *f, u={}: {'u': dict({'af': AFS}, **u), 's': tangan, 'f': list(f)}
                 tulis('flitch/warna_k.json', {'q': (qw := {'w': W, 'lain': [{'n': 17, 'c': '#ff1a1a'}, {'n': 14, 'c': '#7ad17a'}, {'n': 16, 'c': '#000000'}], 'ssi': [gaya, rentang, 'abc', ''], 'ubah': [ub(['dbRSet', 0, 'c', '#ff8800']), ub(['dbRSet', 1, 'n', '18'], ['dbRSet', 1, 'hi', '5']), ub(['dbSNset', 'HG', 'c', '#0000ff']),
                       ub(['dbSNset', 'baru', 'n', 25]), ub(['afSet', 0, 'col', '#00cc00'], ['afSet', 2, 'sn', 12]), ub(['afSet', 1, 'sn', 44], u={'sfCol': 'kadar'}), ub(['dbStrSet', 0, 'col', '#abcdef']), ub(['dbStrSet', 0, 'no', 14]), ub(['dbStrSet', 0, 'no', 77]), ub(['dbStrSet', 3, 'col', '#00ff00'], ['dbStrSet', 3, 'no', 17])]}), 'k': ev(JS_WARNA, qw)})
-                E = [{'n': 'biasa', 'u': {'af': AF}, 'l': fl}, {'n': 'kelas', 'u': {'dbMode': 'cls', 'sgZero': 'rep'}, 'l': LA[1], 'd': 1}, {'n': 'tangan', 'u': {'af': AF, 'sgCol': 'SG'}, 'l': fl, 's': tangan, 'd': 1}, {'n': 'potong', 'u': {'sgCol': 'SG', 'sgZero': 'rep', 'sgRep': 2.2, 'wG': 0.1, 'ssiTxt': gaya}, 'l': dict(fl, calcM='clip', dest='', destR=[], nameT='{MAT}-X'), 's': tangan}, {'n': 'polos', 'u': {'ssiOut': False, 'wOn': False}, 'l': dict(fl, calcM='clip'), 's': tangan[:1]}]
+                E = [{'n': 'biasa', 'u': {'af': AF}, 'l': fl}, {'n': 'kelas', 'u': {'dbMode': 'cls', 'sgZero': 'rep'}, 'l': LA[1], 'd': 1}, {'n': 'tangan', 'u': {'af': AF, 'sgCol': 'SG'}, 'l': fl, 's': tangan, 'd': 1}, {'n': 'potong', 'u': {'sgCol': 'SG', 'sgZero': 'rep', 'sgRep': 2.2, 'wG': 0.1, 'ssiTxt': gaya}, 'l': dict(fl, calcM='clip', dest='', destR=[], nameT='{MAT}-X'), 's': tangan}, {'n': 'polos', 'u': {'ssiOut': False, 'wOn': False}, 'l': dict(fl, calcM='clip'), 's': tangan[:1]},
+                     # P11: string tanpa tanda flitch di batas dua flitch (hitung sekali) dan nama berisi koma serta tanda kutip
+                     {'n': 'ganda', 'u': {}, 'l': dict(fl, nameT='{MAT}, "{STR}"'), 's': [z(1, 17, '#ff1a1a', kotak(1004, 2006, 1020, 2021), db=None, pl={'m': 'H', 'pos': 102, 'thick': 0.5}), z(2, 5, '#0011ff', kotak(1022, 2006, 1030, 2021))]}]
+                for t in E[-1]['s']:
+                    if t['db'] is None: del t['db']; t['pts'] = [q[:2] + [102] for q in t['pts']]
                 ek = ev(JS_EKS, E)
                 tulis('flitch/ekspor_k.json', [dict(q, k=ek[q['n']]) for q in E])
         tulis('flitch/komposit_k.json', o)

@@ -162,7 +162,7 @@ fn pilihan(m: &Model, attr: &str, lo: f64) -> Pilihan {
 fn hasil_dig(a: &App) -> String {
     let Some(r) = a.dig.rekap.as_ref().filter(|_| !a.dig.menghitung()) else { return String::new() };
     let (t, g) = dig::jumlah(&r.butir);
-    if t > 0.0 { format!("{} dig block, {} g/t di flitch {}", r.butir.len(), ton_kadar(t, g), nama_rl(r.b)) } else { String::new() }
+    if t > 0.0 { format!("{} dig block, {}{} di flitch {}", r.butir.len(), ton_kadar(t, g), a.satuan_utama(), nama_rl(r.b)) } else { String::new() }
 }
 fn hasil_pit(a: &App) -> String {
     let Some(j) = &a.lp.pit else { return String::new() };

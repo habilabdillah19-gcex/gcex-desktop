@@ -24,6 +24,10 @@ impl Peran {
     fn kunci(self) -> &'static str {
         if self == Peran::Topo { "topoData" } else { "pitData" }
     }
+    /// kunci `spNama`: nama berkas untuk "Sumber data" di kop PDF
+    fn kunci_nama(self) -> &'static str {
+        if self == Peran::Topo { "topo" } else { "pit" }
+    }
     fn nama(self) -> &'static str {
         if self == Peran::Topo { "Topografi" } else { "Desain pit" }
     }
@@ -61,6 +65,15 @@ pub fn tiap<T>(f: &[PathBuf], baca_isi: impl Fn(&str, &[u8]) -> Result<T, String
         }
     }
     (o, gagal)
+}
+/// Catat nama berkas topografi / pit di data project
+fn catat_nama(d: &mut Value, k: &str, baru: Vec<Value>, ganti: bool) {
+    if !d["spNama"].is_object() {
+        d["spNama"] = json!({});
+    }
+    let mut l = if ganti { vec![] } else { d["spNama"][k].as_array().cloned().unwrap_or_default() };
+    l.extend(baru);
+    d["spNama"][k] = json!(l);
 }
 /// Kotak `k` lebih dari 2 km di luar batas area `b`.
 fn terpisah(b: [f64; 4], k: &[f64; 6]) -> bool {
@@ -137,7 +150,7 @@ impl App {
                     Some(g) => g.map(|g| [g[0], g[1], g[2], g[3]]),
                     None => a.batas_area(),
                 };
-                let (mut baru, mut info, mut kotak) = (vec![], vec![], KOTAK_KOSONG);
+                let (mut baru, mut info, mut kotak, mut masuk) = (vec![], vec![], KOTAK_KOSONG, vec![]);
                 for f in isi {
                     match f {
                         Err(e) => info.push(e),
@@ -148,6 +161,7 @@ impl App {
                             [[m[0], m[2], m[4]], [m[1], m[3], m[5]]].iter().filter(|p| p[2].abs() < 1e17).for_each(|p| sp::perluas(&mut kotak, *p));
                             (0..4).for_each(|i| kotak[i] = if i % 2 == 0 { kotak[i].min(m[i]) } else { kotak[i].max(m[i]) });
                             baru.extend(g);
+                            masuk.push(json!(n));
                         }
                     }
                 }
@@ -162,6 +176,7 @@ impl App {
                         }
                         l.extend(baru);
                         d[k] = Value::Array(l);
+                        catat_nama(d, r.kunci_nama(), masuk, ganti);
                         if bb.is_none() {
                             // project tanpa data: file ini menjadi acuan koordinatnya
                             if kotak[4] > 1e17 {
@@ -268,13 +283,45 @@ impl App {
         if f.is_empty() {
             return;
         }
+        if self.proyek.is_none() {
+            return;
+        }
+        // dua kolom koordinat atau ID bernama sama: tanyakan dulu kolom yang dipakai
+        self.latar(format!("Membaca {}…", nama(&f[0])), move || {
+            let l: Vec<(usize, titik::Kembar)> = f.iter().enumerate().flat_map(|(i, p)| baca(p).map(|u| titik::kembar(&u, &nama(p))).unwrap_or_default().into_iter().map(move |k| (i, k))).collect();
+            Box::new(move |a: &mut App| {
+                let n = f.len();
+                a.tanya_kolom_titik(f, l, vec![vec![]; n]);
+            })
+        });
+    }
+    fn tanya_kolom_titik(&mut self, f: Vec<PathBuf>, mut l: Vec<(usize, titik::Kembar)>, pilih: Vec<Vec<usize>>) {
+        if l.is_empty() {
+            return self.muat_titik(f, pilih);
+        }
+        let (i, q) = l.remove(0);
+        let tombol = q.kolom.iter().map(|(c, t)| {
+            let (c, f, l, mut pilih) = (*c, f.clone(), l.clone(), pilih.clone());
+            pilih[i].push(c);
+            (t.clone(), Box::new(move |a: &mut App| a.tanya_kolom_titik(f, l, pilih)) as Box<dyn FnOnce(&mut App) + Send>)
+        });
+        self.dialog = Some(Dialog::Pilih("Pilih kolom".into(), format!("{}: {} {}.", nama(&f[i]), tr("beberapa kolom memakai nama yang sama. Pilih kolom untuk"), tr(q.untuk)), tombol.collect()));
+    }
+    fn muat_titik(&mut self, f: Vec<PathBuf>, pilih: Vec<Vec<usize>>) {
         let Some(p) = &self.proyek else { return };
         let (siap, data, ar) = (self.dasar_kini(), p.data.clone(), self.v.area);
         self.latar(format!("Membaca {}…", nama(&f[0])), move || {
             // permukaan topografi yang sedang disusun belum memuat data terakhir: hitung sendiri
             let baru = siap.is_none().then(|| sp::TopoZ::dari(&sp::lokal(&bm_core::permukaan::garis(data.get("topoData")), &ar, false)));
             let topoz = baru.as_ref().or(siap.as_ref().map(|d| &d.topoz)).unwrap();
-            let (l, gagal) = tiap(&f, |n, u| titik::baca(u, n, &ar, topoz));
+            let mut pilih = pilih.into_iter();
+            let (mut l, mut gagal) = (vec![], vec![]);
+            for p in &f {
+                let q = pilih.next().unwrap_or_default();
+                let (a, b) = tiap(std::slice::from_ref(p), |n, u| titik::baca_pilih(u, n, &ar, topoz, &q));
+                l.extend(a);
+                gagal.extend(b);
+            }
             Box::new(move |a: &mut App| match l.is_empty() {
                 true => a.pesan("Titik survey tidak terbaca", gagal.join("\n")),
                 false => {
@@ -362,6 +409,9 @@ impl App {
                 let mut d = std::mem::take(&mut p.data);
                 let isi = Arc::make_mut(&mut d);
                 isi[k] = if k == "orthoImg" { Value::Null } else { json!([]) };
+                if k != "orthoImg" {
+                    catat_nama(isi, if k == "topoData" { "topo" } else { "pit" }, vec![], true);
+                }
                 if let Some(g) = acuan {
                     isi["anch"] = g.map_or(Value::Null, |g| json!(js::larik(&g)));
                 }

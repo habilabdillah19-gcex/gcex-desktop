@@ -216,6 +216,13 @@ fn permukaan_sama_html() {
             let lim = s["lim"].as_array().map(|_| larik(&s["lim"]).try_into().unwrap());
             let a = sp::profil(&p, &g, umum::angka(&s["pos"]), lim);
             (0..3).for_each(|k| dekat(&format!("{ket} profil"), &kolom(&a, k), &larik(&s["b"][k]), 1e-9));
+            // garis profil = irisan segitiga permukaannya; "e" = string dirapatkan 2 m seperti desain pit
+            for (k, m) in [("d", &m), ("e", &sp::tin_tampil(&sp::rapat(&p, 2.0)).unwrap())] {
+                let a = sp::profil_muka(m, &g, umum::angka(&s["pos"]), kk.get(1..).unwrap_or(&[]));
+                let b = ruas(&s[k]);
+                assert_eq!(a.len(), b.len(), "{ket}: ruas profil {k}");
+                a.iter().zip(&b).for_each(|(a, b)| dekat(&format!("{ket} profil {k}"), a.as_flattened(), b.as_flattened(), 1e-6));
+            }
         }
     }
     assert!(idw > 1000, "{idw}");

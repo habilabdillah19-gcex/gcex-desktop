@@ -327,14 +327,16 @@ fn susun_flitch(k: KunciFlitch, m: &Model, u: &Atur, s: &Setelan, zix: Option<&b
 }
 /// Kadar per flitch: ton dan kadar gabungan sebuah daftar dig block
 pub fn jumlah(b: &[Butir]) -> (f64, f64) {
-    let (mut t, mut m) = (0.0, 0.0);
+    let (mut t, mut m, mut w) = (0.0, 0.0, 0.0);
     for q in b.iter().filter_map(|b| b.ton.as_ref()) {
+        let bk = q.ton_berkadar();
         t += q.ton;
-        if q.kadar.is_finite() {
-            m += q.kadar * q.ton;
+        w += bk;
+        if bk > 0.0 {
+            m += q.kadar * bk;
         }
     }
-    (t, if t > 0.0 { m / t } else { f64::NAN })
+    (t, if w > 0.0 { m / w } else { f64::NAN })
 }
 pub fn ton_kadar(t: f64, g: f64) -> String {
     if t > 0.0 { format!("{} t @ {}", js::ribuan(t.round() as usize), if g.is_finite() { js::to_fixed(g, 2) } else { "-".into() }) } else { "0 t".into() }
@@ -596,9 +598,13 @@ impl App {
         let r = self.dig.rekap.as_ref()?;
         r.butir.iter().find(|b| r.l[b.i].id == id)
     }
+    /// Satuan kadar utama, dengan spasi di depannya
+    pub fn satuan_utama(&self) -> String {
+        self.v.model().map_or(String::new(), |m| bm_core::lembar::berspasi(&self.v.atur.utama(m), &self.v.atur.satuan()))
+    }
     pub fn teks_ton(&self, t: Option<&Tonase>) -> String {
         let Some(t) = t.filter(|t| t.ton > 0.0) else { return "-".into() };
-        let mut o = format!("{} t @ {} g/t", fmt(t.ton), if t.kadar.is_finite() { js::to_fixed(t.kadar, 2) } else { "-".into() });
+        let mut o = format!("{} t @ {}{}", fmt(t.ton), if t.kadar.is_finite() { js::to_fixed(t.kadar, 2) } else { "-".into() }, self.satuan_utama());
         let e = bm_core::tonase::teks_elemen(&self.v.atur, t, " · ");
         if !e.is_empty() {
             o += &format!(" · {e}");

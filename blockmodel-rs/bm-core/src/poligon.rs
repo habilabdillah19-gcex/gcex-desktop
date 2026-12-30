@@ -313,10 +313,29 @@ pub fn lebar_min(p: &[P2]) -> f64 {
     }
     if best.is_finite() { best } else { 0.0 }
 }
-/// `potongSendiri`: banyaknya garis poligon yang saling memotong
+/// Pecah poligon di titik yang dilalui dua kali. Lubang dig block otomatis disambung ke garis luar dengan jembatan selebar nol,
+/// jadi hasilnya garis luar + tiap lubang (`lepasJembatan`).
+fn lepas_jembatan(p: &[P2]) -> Vec<Vec<P2>> {
+    let sama = |a: P2, b: P2| (a[0] - b[0]).abs() < 1e-9 && (a[1] - b[1]).abs() < 1e-9;
+    let (mut o, mut t) = (vec![], Vec::<P2>::new());
+    for &q in p.iter().chain(p.first()) {
+        if let Some(k) = t.iter().position(|a| sama(*a, q)) {
+            let l = t.split_off(k);
+            if l.len() > 2 {
+                o.push(l);
+            }
+        }
+        t.push(q);
+    }
+    if t.len() > 2 {
+        o.push(t);
+    }
+    o
+}
+/// `potongSendiri`: banyaknya garis poligon yang saling memotong. Jembatan ke lubang bukan potongan; lubang yang menembus garis
+/// luar dan bagian yang arah putarnya salah (angka delapan) tetap dihitung.
 pub fn potong_sendiri(p: &[P2]) -> usize {
-    let n = p.len();
-    if n < 4 {
+    if p.len() < 4 {
         return 0;
     }
     let sg = |p: P2, q: P2, r: P2| {
@@ -324,7 +343,59 @@ pub fn potong_sendiri(p: &[P2]) -> usize {
         if v > 1e-9 { 1 } else if v < -1e-9 { -1 } else { 0 }
     };
     let kena = |a, b, c, d| sg(a, b, c) != sg(a, b, d) && sg(c, d, a) != sg(c, d, b);
-    (0..n).map(|i| (i + 1..n).filter(|&j| (j + 1) % n != i && (i + 1) % n != j && kena(p[i], p[(i + 1) % n], p[j], p[(j + 1) % n])).count()).sum()
+    let l = lepas_jembatan(p);
+    let sendiri = |p: &Vec<P2>| {
+        let n = p.len();
+        (0..n).map(|i| (i + 1..n).filter(|&j| (j + 1) % n != i && (i + 1) % n != j && kena(p[i], p[(i + 1) % n], p[j], p[(j + 1) % n])).count()).sum::<usize>()
+    };
+    let mut c: usize = l.iter().map(sendiri).sum();
+    if l.len() < 2 {
+        return c;
+    }
+    let sisi = |r: &[P2]| -> Vec<(P2, P2)> { (0..r.len()).map(|i| (r[i], r[(i + 1) % r.len()])).collect() };
+    let tepi = |r: &[P2], q: P2| {
+        sisi(r).into_iter().any(|(a, b)| {
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            let d = dx * dx + dy * dy;
+            let t = if d != 0.0 { (((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / d).clamp(0.0, 1.0) } else { 0.0 };
+            hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy) < 1e-7
+        })
+    };
+    // titik dan tengah sisi `q` yang jatuh di dalam dan di luar `r`
+    let isi = |r: &[P2], q: &[P2]| {
+        let (mut d, mut u) = (0, 0);
+        for (a, b) in sisi(q) {
+            for z in [a, [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0]] {
+                if !tepi(r, z) {
+                    if dalam(r, z[0], z[1]) { d += 1 } else { u += 1 }
+                }
+            }
+        }
+        (d, u)
+    };
+    let mut di_dalam = vec![0; l.len()];
+    for i in 0..l.len() {
+        for j in i + 1..l.len() {
+            let silang = |(a, b): (P2, P2), (p, q): (P2, P2)| sg(a, b, p) * sg(a, b, q) < 0 && sg(p, q, a) * sg(p, q, b) < 0;
+            let mut x = sisi(&l[i]).into_iter().map(|s| sisi(&l[j]).into_iter().filter(|t| silang(s, *t)).count()).sum();
+            let (u, v) = (isi(&l[i], &l[j]), isi(&l[j], &l[i]));
+            if x == 0 && ((u.0 > 0 && u.1 > 0) || (v.0 > 0 && v.1 > 0) || u == (0, 0)) {
+                x = 1;
+            }
+            c += x;
+            if u.0 > 0 && u.1 == 0 {
+                di_dalam[j] += 1;
+            } else if v.0 > 0 && v.1 == 0 {
+                di_dalam[i] += 1;
+            }
+        }
+    }
+    if c == 0 {
+        let luas: Vec<f64> = l.iter().map(|r| sisi(r).iter().map(|(a, b)| a[0] * b[1] - b[0] * a[1]).sum()).collect();
+        let besar = luas.iter().fold(luas[0], |m, v| if v.abs() > m.abs() { *v } else { m });
+        c = luas.iter().zip(&di_dalam).filter(|(v, d)| (**v > 0.0) != ((besar > 0.0) == (**d % 2 == 0))).count();
+    }
+    c
 }
 /// Titik berat poligon; poligon tanpa luas = rata-rata titiknya.
 pub fn pusat(r: &[P2]) -> Option<P2> {

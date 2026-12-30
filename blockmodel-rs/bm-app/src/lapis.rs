@@ -24,7 +24,7 @@ pub enum Wujud {
 pub const WUJUD: [(Wujud, &str, &str); 3] = [(Wujud::Muka, "surf", "Surface (permukaan)"), (Wujud::Garis, "line", "Garis (kontur / crest-toe)"), (Wujud::Dua, "both", "Surface + garis")];
 pub const BAYANG: [(Bayang, &str, &str); 3] = [(Bayang::Kuat, "kuat", "Hillshade jelas"), (Bayang::Lembut, "lembut", "Hillshade lembut"), (Bayang::Rata, "plotly", "Tanpa bayangan")];
 const GARIS_TOPO: [u8; 3] = [0x8d, 0x6e, 0x63];
-const GARIS_PIT: [u8; 3] = [0xff, 0x7f, 0x0e];
+pub const GARIS_PIT: [u8; 3] = [0xff, 0x7f, 0x0e];
 impl Wujud {
     pub fn muka(self) -> bool {
         self != Wujud::Garis
@@ -511,9 +511,16 @@ fn potong(ar: &Area, u: &AturLapis, r: &Rujukan, d: Option<&Dasar>, dua_d: bool,
         }
         if profil && !g.datar {
             let batas = penuh.get(1).map(|b| [b.lo, b.hi]);
-            let t = sp::profil(&d.topo, g, pos, batas);
-            o.ruas.extend(t.windows(2).map(|w| ([w[0], w[1]], [0x6d, 0x4c, 0x41], 2.5)));
-            o.ruas.extend(sp::profil(&d.pit, g, pos, batas).into_iter().map(|p| ([p, p], GARIS_PIT, 6.0)));
+            const PROFIL_TOPO: [u8; 3] = [0x6d, 0x4c, 0x41];
+            // permukaan yang tidak bisa disusun (kurang dari satu segitiga): perpotongan string
+            match &d.tin_topo {
+                Some(m) => o.ruas.extend(sp::profil_muka(m, g, pos, penuh.get(1..).unwrap_or(&[])).into_iter().map(|r| (r, PROFIL_TOPO, 2.5))),
+                None => o.ruas.extend(sp::profil(&d.topo, g, pos, batas).windows(2).map(|w| ([w[0], w[1]], PROFIL_TOPO, 2.5))),
+            }
+            match &d.tin_pit {
+                Some(m) => o.ruas.extend(sp::profil_muka(m, g, pos, penuh.get(1..).unwrap_or(&[])).into_iter().map(|r| (r, GARIS_PIT, 2.5))),
+                None => o.ruas.extend(sp::profil(&d.pit, g, pos, batas).into_iter().map(|p| ([p, p], GARIS_PIT, 6.0))),
+            }
         }
     }
     if !slab.is_empty() {

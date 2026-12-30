@@ -511,6 +511,7 @@ kendali	bxSet(fAttr)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2
 kendali	bxSet(fOp)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
 kendali	bxSet(fVal)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
 kendali	bxSet(op)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
+kendali	bxSubSet(mode)	isian di rpsub.js	7	selesai
 kendali	bxSet(sg)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
 kendali	bxSet(sgCol)	isian di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
 perintah	bxDlgClose	fungsi di gcex_base.html § BLOCK MODEL (menu Block Model)	2	selesai
@@ -609,6 +610,7 @@ perintah	amRSet	fungsi di am2.js	6	selesai
 kendali	amRSet(tpl)	isian di am2.js	6	selesai
 perintah	amClsSet	fungsi di am2.js	6	selesai
 kendali	amClsSet(ws)	isian di am2.js	6	selesai
+kendali	amRSet(sxsLo)	isian di am2.js	6	selesai
 kendali	amRSet(sxsThr)	isian di am2.js	6	selesai
 perintah	amDstSet	fungsi di am2.js	6	selesai
 kendali	amRSet(block)	isian di am2.js	6	selesai
@@ -692,6 +694,7 @@ perintah	SA.prjOpen	fungsi di prj.js	1	selesai
 perintah	SA.prjExtract	fungsi di prj.js	1	selesai
 perintah	PDB.sync	fungsi di projdb.js	1	selesai
 perintah	PDB.show	fungsi di projdb.js	1	selesai
+perintah	bxSubSet	fungsi di rpsub.js	7	selesai
 perintah	rpPanel	fungsi di rpbm.js	7	selesai
 perintah	rpAtt	fungsi di rpbm.js	7	selesai
 perintah	rpFlNow	fungsi di rpbm.js	7	selesai

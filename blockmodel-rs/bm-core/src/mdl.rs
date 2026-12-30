@@ -723,6 +723,10 @@ impl KepalaMdl {
     pub fn sisi(&self) -> [[f64; 32]; 3] {
         self.root.map(|r| std::array::from_fn(|l| r * 2f64.powi(-(l as i32))))
     }
+    /// `mdlTingkat`: jumlah tingkat octree L di kepala berkas (sub-blok minimum = akar / 2^L)
+    pub fn tingkat(&self) -> Option<usize> {
+        tingkat(&self.mentah, self.nm.1)
+    }
     pub fn tersimpan(&self) -> impl Iterator<Item = &AtributMdl> {
         self.atribut.iter().filter(|a| !a.kalkulasi)
     }
@@ -749,6 +753,51 @@ impl KepalaMdl {
         }
         s
     }
+}
+
+/// `mdlTingkat`: tiga int32 (1, tingkat blok pengguna, L) sesudah nama model (berkas nyata: 1/10/10 dan 1/11/12); `nm_akhir` = letak byte 0 penutup nama. Berkas tanpa nilai yang masuk akal = `None`.
+pub fn tingkat(u: &[u8], nm_akhir: usize) -> Option<usize> {
+    let p = nm_akhir + 2;
+    if nm_akhir == 0 || p + 12 > u.len() {
+        return None;
+    }
+    let b = Buf(u);
+    let (a, c) = (b.i32(p + 4), b.i32(p + 8));
+    (a >= 1 && a <= c && c <= 30).then_some(c as usize)
+}
+/// Nasib blok terhadap grid desain pit dan topografi.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Sentuh {
+    Ikut,
+    /// ikut, tetapi di luar cakupan topografi
+    LuarTopo,
+    LuarPit,
+    AtasTopo,
+}
+/// `mdlSentuh`: blok ikut bila salah satu kolom sub-bloknya (ukuran `d`; `None` = selebar sel grid) lolos. `z` = dasar dan atap blok.
+pub fn sentuh(pit: Option<&Grid>, topo: Option<&Grid>, c: [f64; 2], s: [f64; 2], z: [f64; 2], d: Option<[f64; 2]>) -> Sentuh {
+    let Some(sel) = pit.or(topo).map(|g| g.c) else { return Sentuh::Ikut };
+    let n: [usize; 2] = std::array::from_fn(|k| d.map_or((s[k] / sel).ceil(), |d| (s[k] / d[k] + 0.5).floor()).max(1.0) as usize);
+    let di = |k: usize, j: usize| if n[k] > 1 { c[k] - s[k] / 2.0 + (j as f64 + 0.5) * s[k] / n[k] as f64 } else { c[k] };
+    let mut r = if pit.is_some() { Sentuh::LuarPit } else { Sentuh::AtasTopo };
+    for a in 0..n[0] {
+        for b in 0..n[1] {
+            let (x, y) = (di(0, a), di(1, b));
+            if pit.is_some_and(|g| !(g.z(x, y) < z[1])) {
+                continue;
+            }
+            let Some(t) = topo else { return Sentuh::Ikut };
+            r = Sentuh::AtasTopo;
+            let t = t.z(x, y);
+            if t.is_nan() {
+                return Sentuh::LuarTopo;
+            }
+            if z[0] < t {
+                return Sentuh::Ikut;
+            }
+        }
+    }
+    r
 }
 
 const POTONG: usize = 32 << 20;
@@ -902,23 +951,24 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiM
     let mut hist: Vec<usize> = vec![];
     let mut n_lolos = 0usize;
     let disimpan = std::cell::Cell::new(0);
+    let terkecil = k.tingkat().map(|l| [lx[l], ly[l]]);
+    let mut terdalam = 0; // tingkat terdalam SELURUH berkas, sebelum disaring
     let mut simpan = |lvl: usize, [cx, cy, cz]: [f64; 3], nilai: &[(f32, i32)]| {
+        terdalam = terdalam.max(lvl);
         let hz = lz[lvl] / 2.0;
         if cz + hz <= z_lo || cz - hz >= z_hi {
             n_z += 1;
             return;
         }
-        if let Some(g) = opsi.pit
-            && !(g.z(cx, cy) < cz + hz)
-        {
-            n_pit += 1;
-            return;
-        }
-        if let Some(g) = opsi.topo {
-            let zt = g.z(cx, cy);
-            if zt.is_nan() {
-                luar_topo += 1;
-            } else if cz - hz >= zt {
+        // P08 butir 4c: blok induk ikut bila sebagian sub-bloknya lolos (dulu hanya pusat induk)
+        match sentuh(opsi.pit, opsi.topo, [cx, cy], [lx[lvl], ly[lvl]], [cz - hz, cz + hz], terkecil) {
+            Sentuh::Ikut => {}
+            Sentuh::LuarTopo => luar_topo += 1,
+            Sentuh::LuarPit => {
+                n_pit += 1;
+                return;
+            }
+            Sentuh::AtasTopo => {
                 n_topo += 1;
                 return;
             }
@@ -1048,7 +1098,7 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiM
         NilaiBawaan::Teks(s) => json!(s),
     };
     m.mdl = json!({
-        "expr": ekspresi, "origin": js::larik(&o), "root": js::larik(&rt), "extent": js::larik(&k.extent), "levels": maks_l, "rot": k.rot,
+        "expr": ekspresi, "origin": js::larik(&o), "root": js::larik(&rt), "extent": js::larik(&k.extent), "levels": maks_l, "fL": terdalam, "rot": k.rot,
         "attrs": k.atribut.iter().map(|a| format!("{}{}", a.nama, if a.kalkulasi { " (kalkulasi)" } else { "" })).collect::<Vec<_>>(),
         "notes": catatan, "ms": waktu::sekarang() - t0, "nRead": n_baca, "flt": saring.join(" · "),
         "hraw": crate::model::ta("Uint8Array", &k.mentah), "nmA": k.nm.0, "nmB": k.nm.1,

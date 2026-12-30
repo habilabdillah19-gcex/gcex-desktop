@@ -10,7 +10,7 @@ OX, OY = 504000, 9011000
 JS = """async (K)=>{var RD=Date,JAM=%d;window.Date=class extends RD{constructor(...a){if(a.length)super(...a);else super(JAM);}static now(){return JAM}};
   var b64=async function(b){if(typeof b==='string')b=new Blob([b]);var u=new Uint8Array(await b.arrayBuffer()),s='';for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)},H=[];
   var prep=function(L){var x=[],y=[];L.forEach(function(p,i){if(i){x.push(null);y.push(null)}p.forEach(function(q){x.push(q[0]-offX);y.push(q[1]-offY)})});return {x:x,y:y}};
-  for(const k of K){__ui(k.u,k.l);DG.S=JSON.parse(JSON.stringify(k.s||[]));lyApply();if(!k.s)dbAuto();var awal=__s();OV.topoF=prep(k.topo||[]);OV.pitF=prep(k.pit||[]);window.collars=k.bor||[];SA.sp={topo:{files:[{name:'topo uji.str'}]},pit:{files:[{name:'pit (v2).dxf'}]}};
+  for(const k of K){__ui(k.u,k.l);DG.S=JSON.parse(JSON.stringify(k.s||[]));lyApply();if(!k.s)dbAuto();var awal=__s();OV.topoF=prep(k.topo||[]);OV.pitF=prep(k.pit||[]);window.collars=k.bor||[];(SA.D=SA.D||{}).spNama={topo:['topo uji.str'],pit:['pit (v2).dxf']};
     if(k.orto){ORT={m:Object.assign({},k.orto),px:Uint8Array.from({length:k.orto.w*k.orto.h*3},function(_,i){return (i*37+(i>>3)*11)&255}),cache:{}}}else ORT=null;
     var raster=[],_p=CanvasRenderingContext2D.prototype.putImageData;if(k.orto)CanvasRenderingContext2D.prototype.putImageData=function(im){var o=new Uint8Array(im.width*im.height*3);for(var i=0,j=0;i<im.data.length;i+=4){o[j++]=im.data[i];o[j++]=im.data[i+1];o[j++]=im.data[i+2]}raster.push([im.width,im.height,__f(o)]);return _p.apply(this,arguments)};
     var P=lyBuild(),h={awal:awal,raster:raster,skala:P&&P.map(function(p){return p.scale})};CanvasRenderingContext2D.prototype.putImageData=_p;

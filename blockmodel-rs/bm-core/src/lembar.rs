@@ -546,10 +546,68 @@ pub fn susun(a: &Bahan) -> Vec<Lembar> {
         }
     };
     if a.t.ringkasan {
-        o.push(s.ringkasan());
+        o.extend(s.ringkasan());
     }
     o.iter_mut().for_each(tanda);
     o
+}
+/// Tabel yang bersambung ke halaman berikutnya bila tidak muat; kepala, tajuk kolom, dan kaki diulang di tiap halaman.
+pub(crate) struct Sambung {
+    ukuran: [f64; 2],
+    awal: Vec<Unsur>,
+    kaki: Vec<Unsur>,
+    y0: f64,
+    y: f64,
+    /// isi halaman yang sedang disusun
+    pub o: Vec<Unsur>,
+    jadi: Vec<Lembar>,
+}
+impl Sambung {
+    /// `y0` = letak tajuk kolom
+    pub fn baru(ukuran: [f64; 2], awal: Vec<Unsur>, kaki: Vec<Unsur>, y0: f64) -> Sambung {
+        Sambung { ukuran, o: awal.clone(), awal, kaki, y0, y: y0, jadi: vec![] }
+    }
+    fn tutup(&mut self) {
+        let mut isi = std::mem::replace(&mut self.o, self.awal.clone());
+        isi.extend(self.kaki.iter().cloned());
+        self.jadi.push(Lembar { w: self.ukuran[0], h: self.ukuran[1], isi, skala: 0.0, bidang: None });
+        self.y = self.y0;
+    }
+    /// Turun `d` mm; ganti halaman bila hasilnya di bawah `bawah`
+    pub fn turun(&mut self, d: f64, bawah: f64) -> f64 {
+        if self.y - d < bawah {
+            self.tutup();
+        }
+        self.y -= d;
+        self.y
+    }
+    /// `x` = tepi kanan nomor halaman, ditulis hanya bila lebih dari satu halaman
+    pub fn selesai(mut self, x: f64) -> Vec<Lembar> {
+        self.tutup();
+        let n = self.jadi.len();
+        if n > 1 {
+            for (i, h) in self.jadi.iter_mut().enumerate() {
+                h.isi.push(teks(x, h.h - 15.0, 3.0, format!("Halaman ringkasan {} / {n}", i + 1), w(0x444444), Huruf::Biasa).akhir().into());
+            }
+        }
+        self.jadi
+    }
+}
+/// `srcTxt`: "BM model | topografi a.str | pit b.dxf"; nama berkas spasial disimpan di data project (`spNama`)
+pub fn sumber(model: &str, data: &serde_json::Value) -> String {
+    let mut o = format!("BM {model}");
+    for (k, n) in [("topo", "topografi"), ("pit", "pit")] {
+        let l: Vec<&str> = data["spNama"][k].as_array().into_iter().flatten().filter_map(|v| v.as_str()).collect();
+        if !l.is_empty() {
+            o += &format!(" | {n} {}", l.join(", "));
+        }
+    }
+    o
+}
+/// `lyUn`: satuan unsur dengan spasi di depannya, kosong bila tidak bersatuan
+pub fn berspasi(a: &str, s: &crate::satuan::SatuanPengguna) -> String {
+    let u = crate::satuan::el_unit(a, s);
+    if u.is_empty() { u } else { format!(" {u}") }
 }
 /// Bahan khusus lembar as-mined
 pub struct AsMined<'a> {
@@ -633,7 +691,7 @@ pub fn susun_asmined(a: &Bahan, am: &AsMined) -> Result<Vec<Lembar>, String> {
         urut.extend(f);
     }
     if t.ringkasan {
-        o.push(crate::asmined::cetak::ringkasan(&am.k, a.t, &urut.iter().map(|&n| &info[n]).collect::<Vec<_>>()));
+        o.extend(crate::asmined::cetak::ringkasan(&am.k, a.t, &urut.iter().map(|&n| &info[n]).collect::<Vec<_>>()));
     }
     o.iter_mut().for_each(tanda);
     Ok(o)
@@ -796,7 +854,7 @@ impl Susun<'_> {
             t!(ax, at + ns + 2.5, 4.2, b.nama.clone(), tc, Times; tengah halo);
             if let Some(n) = b.ton.as_ref().filter(|n| n.ton > 0.0) {
                 let f = if n.flag.is_empty() { String::new() } else { format!("  ({})", n.flag.join(", ")) };
-                t!(ax, bw - 6.0, 4.4, format!("{} Ton @ {} {} g/t{f}", fmt(n.ton), self.h.utama, dua(n.kadar)), HITAM, TimesTebal; tengah halo);
+                t!(ax, bw - 6.0, 4.4, format!("{} Ton @ {} {}{}{f}", fmt(n.ton), self.h.utama, dua(n.kadar), berspasi(&self.h.utama, &self.a.e.u.satuan())), HITAM, TimesTebal; tengah halo);
                 let l = if t.label_elemen { self.h.teks_elemen(n, "  |  ") } else { String::new() };
                 if !l.is_empty() {
                     t!(ax, bw - 11.0, 3.4, l, HITAM, Times; tengah halo);
@@ -903,15 +961,18 @@ impl Susun<'_> {
             o.push(teks(x + c, y, 2.2, n, HITAM, Tebal).into());
         }
         let nol = Tonase { kadar: f64::NAN, ..Default::default() };
-        let (mut tt, mut tm, mut tujuan) = (0.0, 0.0, IndexMap::<String, (usize, f64, f64)>::new());
+        let (mut tt, mut tm, mut tujuan) = (0.0, 0.0, IndexMap::<String, (usize, f64, f64, f64)>::new());
+        let mut tw = 0.0;
         for (i, &q) in g.iter().enumerate() {
             let (b, s) = (self.butir(q), self.garis(q));
             let n = b.ton.as_ref().unwrap_or(&nol);
-            let m = if n.kadar.is_finite() { n.kadar * n.ton } else { 0.0 };
+            let bk = n.ton_berkadar();
+            let m = if bk > 0.0 { n.kadar * bk } else { 0.0 };
             tt += n.ton;
+            tw += bk;
             tm += m;
             let e = tujuan.entry(if b.tujuan.is_empty() { "-".into() } else { b.tujuan.clone() }).or_default();
-            *e = (e.0 + 1, e.1 + n.ton, e.2 + m);
+            *e = (e.0 + 1, e.1 + n.ton, e.2 + m, e.3 + bk);
             if i >= maks {
                 continue;
             }
@@ -932,14 +993,14 @@ impl Susun<'_> {
         let rata = |m: f64, t: f64| if t != 0.0 { to_fixed(m / t, 2) } else { "-".into() };
         o.push(teks(x + 6.0, y, 2.3, format!("TOTAL ({} dig block)", g.len()), HITAM, Tebal).into());
         o.push(teks(x + bw - 30.0, y, 2.3, fmt(tt), HITAM, Tebal).into());
-        o.push(teks(x + bw - 12.0, y, 2.3, rata(tm, tt), HITAM, Tebal).into());
+        o.push(teks(x + bw - 12.0, y, 2.3, rata(tm, tw), HITAM, Tebal).into());
         urut_kunci(&mut tujuan);
         if tujuan.len() > 1 {
-            for (k, (n, t, m)) in &tujuan {
+            for (k, (n, t, m, bk)) in &tujuan {
                 y -= rh * 0.85;
                 o.push(teks(x + 6.0, y, 2.0, format!("ke {k} ({n})"), BINGKAI, Tebal).into());
                 o.push(teks(x + bw - 30.0, y, 2.0, fmt(*t), BINGKAI, Biasa).into());
-                o.push(teks(x + bw - 12.0, y, 2.0, rata(*m, *t), BINGKAI, Biasa).into());
+                o.push(teks(x + bw - 12.0, y, 2.0, rata(*m, *bk), BINGKAI, Biasa).into());
             }
         }
         let ket = if s.komposit {
@@ -952,7 +1013,7 @@ impl Susun<'_> {
         y - 12.0
     }
     /// `lySummary`: tabel semua dig block tercetak dengan kolom per elemen
-    fn ringkasan(&self) -> Lembar {
+    fn ringkasan(&self) -> Vec<Lembar> {
         use Huruf::*;
         let (e, b, t, el) = (&self.a.e, self.a.b, self.a.t, &self.h.elemen);
         let u = e.u.satuan();
@@ -960,12 +1021,11 @@ impl Susun<'_> {
         let mut o: Vec<Unsur> = vec![];
         let it: Vec<&Butir> = self.cetak.iter().map(|c| &self.it[c.0]).collect();
         let tujuan = kelompok(&it, |b| b.tujuan.clone());
-        let mut y = lh - 24.0;
         o.push(teks(15.0, lh - 15.0, 5.0, format!("Ringkasan dig block - {}", self.judul()), HITAM, Tebal).into());
         let pt = if t.perusahaan.is_empty() { String::new() } else { format!("{}  |  ", t.perusahaan) };
         let sg = if e.u.sg_kol.is_empty() { angka(e.u.sg) } else { format!("kolom {}", e.u.sg_kol) };
         o.push(teks(15.0, lh - 20.5, 2.8, format!("{pt}Flitch RL {} - {} (sayatan BM {})  |  SG {sg}  |  {}", fmt(b[0]), fmt(b[1]), fmt(self.h.zs()), waktu::lembar(self.a.jam)), w(0x444444), Biasa).into());
-        // lebar nama dan tinggi baris menyesuaikan isi supaya TOTAL selalu muat
+        // lebar nama dan tinggi baris menyesuaikan isi; yang tetap tidak muat bersambung ke halaman berikutnya
         let nt = 2.0 + tujuan.len() as f64;
         let rh = ((lh - 32.0 - 16.0) / (it.len() as f64 + nt * 1.1).max(1.0)).min(6.2).max(3.3);
         let mut fs = (if el.len() > 4 { 2.3f64 } else { 2.7 }).min(rh * 0.47);
@@ -989,54 +1049,50 @@ impl Susun<'_> {
             x += we;
         }
         kol.push((x, el.first().map_or("Metal".into(), |a| format!("{a} ({})", Some(el_met_u(a, &u)).filter(|s| !s.is_empty()).unwrap_or("metal")))));
-        y -= 8.0;
+        let y = lh - 32.0;
         o.push(isi([13.0, y - 1.8, lw - 26.0, 6.0], w(0xe8edf5)).into());
         for (x, n) in &kol {
             o.push(teks(*x, y, 2.8f64.min(fs + 0.2), n.clone(), HITAM, Tebal).into());
-        }
-        let total = Gabung::dari(it.iter().copied());
-        for (i, q) in it.iter().enumerate() {
-            y -= rh;
-            if y < 15.0 {
-                continue;
-            }
-            let n = q.ton.clone().unwrap_or(Tonase { kadar: f64::NAN, ..Default::default() });
-            let ada = |v: f64, d: usize| if v != 0.0 { to_fixed(v, d) } else { "-".into() };
-            let mut v = vec![(i + 1).to_string(), q.nama.clone(), e.l[q.i].ket.clone(), q.tujuan.clone(), to_fixed(q.luas, 1), ada(n.vol, 1), ada(n.ton, 2)];
-            v.extend(el.iter().map(|a| el_f(a, n.kadar_el(a), &u)));
-            v.push(el.first().map_or("-".into(), |a| el_met_f(a, el_met(a, n.kadar_el(a), n.ton, &u), &u)));
-            for (k, s) in v.into_iter().enumerate() {
-                o.push(teks(kol[k].0, y, fs, s, HITAM, if k == 1 { Courier } else { Biasa }).into());
-            }
-            o.push(garis(vec![[13.0, y - rh * 0.33], [lw - 13.0, y - rh * 0.33]], w(0xd5dbe3), 0.15).into());
-        }
-        let mut tot = |n: String, g: &Gabung, vol: bool, c: Option<Warna>| {
-            y -= if c.is_some() { 3.6f64.max(rh * 0.9) } else { 4.6f64.max(rh * 1.1) };
-            if y < 14.0 {
-                return;
-            }
-            let mut v = vec![String::new(), n, String::new(), String::new(), to_fixed(g.luas, 1), if vol { to_fixed(g.vol, 1) } else { String::new() }, to_fixed(g.ton, 2)];
-            v.extend(el.iter().map(|a| el_f(a, g.kadar(a), &u)));
-            v.push(el.first().map_or(String::new(), |a| el_met_f(a, g.logam(a, &u), &u)));
-            for (k, s) in v.into_iter().enumerate().filter(|s| !s.1.is_empty()) {
-                o.push(teks(kol[k].0, y, if c.is_some() { 2.6f64.min(fs) } else { 2.9f64.min(fs + 0.2) }, s, c.unwrap_or(HITAM), Tebal).into());
-            }
-        };
-        tot("TOTAL".into(), &total, true, None);
-        for (k, g) in &tujuan {
-            tot(format!("Tujuan {k} ({} dig block)", g.n), g, false, Some(BINGKAI));
-        }
-        if el.len() > 1 && y > 18.0 {
-            y -= 4.5f64.max(rh);
-            o.push(teks(25.0, y, 2.5, format!("Metal total: {}", el.iter().map(|a| format!("{a} {} {}", el_met_f(a, total.logam(a, &u), &u), el_met_u(a, &u))).collect::<Vec<_>>().join("   |   ")), BINGKAI, Tebal).into());
         }
         let cara = if e.s.komposit {
             format!("Tonase = luas blok di dalam polygon x tebal blok di dalam flitch x SG; komposit seluruh tebal flitch {} - {}.", fmt(b[0]), fmt(b[1]))
         } else {
             format!("Tonase = luas blok di dalam polygon x tinggi flitch {} m x SG; blok dari sayatan block model di RL {} (flitch {} - {}).", fmt(b[0] - b[1]), fmt(self.h.zs()), fmt(b[0]), fmt(b[1]))
         };
-        o.push(teks(15.0, 10.0, 2.2, cara + " Kadar tiap elemen = rata-rata tertimbang tonase dari blok yang sama.", w(0x555555), Biasa).into());
-        Lembar { w: lw, h: lh, isi: o, skala: 0.0, bidang: None }
+        let kaki = vec![teks(15.0, 10.0, 2.2, cara + " Kadar tiap elemen = rata-rata tertimbang tonase dari blok yang sama.", w(0x555555), Biasa).into()];
+        let mut h = Sambung::baru([lw, lh], o, kaki, y);
+        let total = Gabung::dari(it.iter().copied());
+        for (i, q) in it.iter().enumerate() {
+            let y = h.turun(rh, 15.0);
+            let n = q.ton.clone().unwrap_or(Tonase { kadar: f64::NAN, ..Default::default() });
+            let ada = |v: f64, d: usize| if v != 0.0 { to_fixed(v, d) } else { "-".into() };
+            let mut v = vec![(i + 1).to_string(), q.nama.clone(), e.l[q.i].ket.clone(), q.tujuan.clone(), to_fixed(q.luas, 1), ada(n.vol, 1), ada(n.ton, 2)];
+            v.extend(el.iter().map(|a| el_f(a, n.kadar_el(a), &u)));
+            v.push(el.first().map_or("-".into(), |a| el_met_f(a, el_met(a, n.kadar_el(a), n.berat_el(a), &u), &u)));
+            for (k, s) in v.into_iter().enumerate() {
+                h.o.push(teks(kol[k].0, y, fs, s, HITAM, if k == 1 { Courier } else { Biasa }).into());
+            }
+            h.o.push(garis(vec![[13.0, y - rh * 0.33], [lw - 13.0, y - rh * 0.33]], w(0xd5dbe3), 0.15).into());
+        }
+        let mut tot = |n: String, g: &Gabung, vol: bool, c: Option<Warna>| {
+            let y = h.turun(if c.is_some() { 3.6f64.max(rh * 0.9) } else { 4.6f64.max(rh * 1.1) }, 14.0);
+            let mut v = vec![String::new(), n, String::new(), String::new(), to_fixed(g.luas, 1), if vol { to_fixed(g.vol, 1) } else { String::new() }, to_fixed(g.ton, 2)];
+            v.extend(el.iter().map(|a| el_f(a, g.kadar(a), &u)));
+            v.push(el.first().map_or(String::new(), |a| el_met_f(a, g.logam(a, &u), &u)));
+            for (k, s) in v.into_iter().enumerate().filter(|s| !s.1.is_empty()) {
+                h.o.push(teks(kol[k].0, y, if c.is_some() { 2.6f64.min(fs) } else { 2.9f64.min(fs + 0.2) }, s, c.unwrap_or(HITAM), Tebal).into());
+            }
+        };
+        tot("TOTAL".into(), &total, true, None);
+        for (k, g) in &tujuan {
+            tot(format!("Tujuan {k} ({} dig block)", g.n), g, false, Some(BINGKAI));
+        }
+        if el.len() > 1 {
+            let d = 4.5f64.max(rh);
+            let y = h.turun(d, 18.0 - d);
+            h.o.push(teks(25.0, y, 2.5, format!("Metal total: {}", el.iter().map(|a| format!("{a} {} {}", el_met_f(a, total.logam(a, &u), &u), el_met_u(a, &u))).collect::<Vec<_>>().join("   |   ")), BINGKAI, Tebal).into());
+        }
+        h.selesai(lw - 15.0)
     }
 
     // ---------------------------------------------------------------- pengayaan (`LX.enrich`)
@@ -1271,6 +1327,8 @@ pub fn pdf(l: &[Lembar], zona: &str) -> Vec<u8> {
                 0x28 => o += "\\(",
                 0x29 => o += "\\)",
                 0x20..=0x7e => o.push(c as u8 as char),
+                0x2265 => o += ">=",
+                0x2264 => o += "<=",
                 _ => o.push('-'),
             }
         }

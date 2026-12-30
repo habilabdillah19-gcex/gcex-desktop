@@ -609,12 +609,44 @@ pub fn baca_csv(t: &str, nama: &str) -> Vec<Titik> {
             (bn, dl) = (n, c);
         }
     }
-    let kupas = |v: &str| {
+    // tanpa baris judul, koma desimal ikut terhitung sebagai pemisah: bila dipisah ; atau tab sudah memberi dua isian yang
+    // seluruhnya angka, itulah pemisahnya
+    let utuh = |v: &str| {
         let v = v.trim();
         let v = v.strip_prefix('"').unwrap_or(v);
-        v.strip_suffix('"').unwrap_or(v).to_string()
+        let v = v.strip_suffix('"').unwrap_or(v).trim();
+        let (a, b) = v.strip_prefix(['+', '-']).unwrap_or(v).split_once(['.', ',']).map_or((v.strip_prefix(['+', '-']).unwrap_or(v), "0"), |q| q);
+        [a, b].iter().all(|t| !t.is_empty() && t.bytes().all(|c| c.is_ascii_digit()))
     };
-    let r: Vec<Vec<String>> = l.iter().map(|l| l.split(dl).map(kupas).collect()).collect();
+    for c in [';', '\t'] {
+        if dl != c && pertama.split(c).filter(|v| utuh(v)).count() >= 2 {
+            dl = c;
+        }
+    }
+    // isian berkutip boleh memuat pemisahnya ("236,2")
+    let pecah = |l: &&str| {
+        let (mut o, mut t, mut q) = (vec![], String::new(), false);
+        let mut k = l.chars().peekable();
+        while let Some(c) = k.next() {
+            if c == '"' && (q || t.trim().is_empty()) {
+                if q && k.next_if_eq(&'"').is_some() {
+                    t.push('"');
+                } else {
+                    q = !q;
+                    if q {
+                        t.clear();
+                    }
+                }
+            } else if c == dl && !q {
+                o.push(std::mem::take(&mut t).trim().to_string());
+            } else {
+                t.push(c);
+            }
+        }
+        o.push(t.trim().to_string());
+        o
+    };
+    let r: Vec<Vec<String>> = l.iter().map(pecah).collect();
     let num = |v: Option<&String>| v.map_or(f64::NAN, |v| js::parse_float(&v.replacen(',', ".", 1)));
     let h = &r[0];
     let kol = |n: &[&str]| h.iter().position(|v| n.contains(&v.to_lowercase().as_str()));

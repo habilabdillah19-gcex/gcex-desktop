@@ -33,9 +33,9 @@ pub fn prisma(am: &AsMined, kisi: Kisi, hasil: &[Hasil], surpac: bool, mesh: &[A
     let im = mesh.iter().find(|m| am.reg.atap == Atap::Dtm && m.nama == am.reg.rf_model).map(|m| IndeksMesh::baru(m));
     let mut batas: HashMap<&str, Batas> = HashMap::new();
     for x in am.data.poligon.iter().filter(|x| x.aktif) {
-        let o = Bentuk { p: &x.titik, b: x.batas() };
+        let o = Bentuk { p: &x.titik, b: x.batas(), tgl: &x.tanggal };
         let atap = am.atap(&o, x.b, im.as_ref()).filter(|p| p.ok);
-        let lantai = am.reg.lantai_pickup.then(|| am.lantai(&o, x.b)).filter(|p| p.ok);
+        let lantai = am.reg.lantai_pickup.then(|| am.lantai(&o, x.b, im.as_ref())).filter(|p| p.dipakai());
         batas.insert(&x.id, Batas { x, atap, lantai });
     }
     let (mut lihat, mut o) = (HashSet::new(), vec![]);

@@ -303,11 +303,14 @@ fn asmined_sama_html() {
             let f = saring(&k["f"]);
             let l: Vec<_> = konteks!(&am).register(&f).iter().map(|i| (i.x.hari_shift(), i.x.id.clone(), i.ton)).collect();
             am.kunci_laporan(&f, &l, k["via"].as_str().unwrap(), jam);
+            let beku = konteks!(&am).perlu_beku();
+            am.bekukan(beku);
             sama(&format!("{ket} kunci"), &am.data.ke()["lock"], &h["kunci"]);
             for (k, v) in k["reg"].as_object().into_iter().flatten() {
                 match k.as_str() {
                     "date" => am.reg.tanggal = v.as_str().unwrap().into(),
                     "shift" => am.reg.shift = v.as_str().unwrap().into(),
+                    "tpl" => am.reg.templat = v.as_str().unwrap().into(),
                     _ => unreachable!(),
                 }
             }
@@ -369,7 +372,7 @@ fn asmined_sama_html() {
                     let semua = am.reg.ke()["lyAll"] == true;
                     let eb = BahanEkspor { m, u: &u, s: &s, zix: ks.zix.as_ref(), l: &[], off: [0.0; 2], zona: ZONA };
                     let kosong: [Vec<P2>; 0] = [];
-                    let ba = BahanLembar { e: eb, t: &tata, b: bangku, topo: &kosong, pit: &kosong, bor: &[], orto: None, sumber: format!("BM {}", m.nama), jam };
+                    let ba = BahanLembar { e: eb, t: &tata, b: bangku, topo: &kosong, pit: &kosong, bor: &[], orto: None, sumber: lembar::sumber(&m.nama, &json!({"spNama": {"topo": ["SIM_topo_xyz.csv"]}})), jam };
                     match lembar::susun_asmined(&ba, &lembar::AsMined { k, semua }) {
                         Ok(p) => vec![(cetak::nama_layout(&k, semua, bangku), lembar::pdf(&p, ZONA))],
                         Err(_) => vec![],

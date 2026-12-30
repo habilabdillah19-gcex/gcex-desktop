@@ -82,6 +82,8 @@ pub struct Tampil {
     /// letak sumber yang sudah dicoba dimuat
     pub dicoba: Option<LetakSumber>,
     pub atur: Atur,
+    /// calon ukuran sub-blok minimum model bernomor itu
+    calon: Option<(u64, bm_core::reporting::Calon)>,
     ubah_atur: u64,
     pub say: Sayatan,
     pub area: Area,
@@ -205,6 +207,7 @@ impl Tampil {
             alasan: String::new(),
             dicoba: None,
             atur: Atur::bawaan(&Model::default()),
+            calon: None,
             ubah_atur: 0,
             say: Sayatan::default(),
             area: Area::baru([0.0; 2], [0.0, 100.0, 0.0, 100.0, 0.0, 100.0]),
@@ -249,6 +252,13 @@ impl Tampil {
     /// Berubah bila block model atau setelannya berubah.
     pub fn kunci_model(&self) -> (u64, u64) {
         (self.nomor, self.ubah_atur)
+    }
+    /// Calon ukuran sub-blok minimum; seluruh blok diperiksa sekali per model.
+    pub fn calon_sub(&mut self, m: &Model) -> bm_core::reporting::Calon {
+        if self.calon.is_none_or(|c| c.0 != self.nomor) {
+            self.calon = Some((self.nomor, bm_core::reporting::Calon::dari(m)));
+        }
+        self.calon.unwrap().1
     }
     /// Blok yang boleh tampil berganti; setelan project tidak berubah.
     pub fn topeng_berubah(&mut self) {

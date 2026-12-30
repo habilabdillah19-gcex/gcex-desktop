@@ -94,6 +94,13 @@ impl Param {
     }
 }
 
+/// Akhiran oksidasi kode ore: sulfida, transisi, oksida
+pub const OKSIDASI: [&str; 3] = ["SF", "TR", "OX"];
+/// akhiran oksidasi di ujung kode ore; kosong bila tidak ada
+fn akhiran(ore: &str) -> &'static str {
+    let besar = ore.to_uppercase();
+    OKSIDASI.into_iter().find(|a| besar.ends_with(a)).unwrap_or("")
+}
 /// Kelas kadar as-mined (`cls`): kode, batas, nomor string, warna
 #[derive(Debug, Clone, PartialEq)]
 pub struct Kelas {
@@ -102,13 +109,31 @@ pub struct Kelas {
     pub hi: Option<f64>,
     pub no: i64,
     pub warna: String,
+    /// syarat tambahan dari rumus block model, mis. PO hanya bila `sxs > 0.6`
+    pub syarat: Option<Syarat>,
 }
+/// nilai block model disimpan 32 bit: 0,8 terbaca 0,80000001
+const TOL: f64 = 1e-6;
+/// atribut, pembanding, batas
+pub type Syarat = (String, String, f64);
 impl Kelas {
     fn dari(v: &Value) -> Kelas {
-        Kelas { kode: teks(v.get("m")), lo: angka(v.get("lo")), hi: angka(v.get("hi")), no: angka(v.get("n")).unwrap_or(1.0) as i64, warna: teks(v.get("c")) }
+        Kelas { kode: teks(v.get("m")), lo: angka(v.get("lo")), hi: angka(v.get("hi")), no: angka(v.get("n")).unwrap_or(1.0) as i64, warna: teks(v.get("c")), syarat: v["sy"].as_array().filter(|a| a.len() == 3).map(|a| (teks(a.first()), teks(a.get(1)), nan(a.get(2)))) }
     }
     fn ke(&self) -> Value {
-        json!({"m": self.kode, "lo": isian(self.lo), "hi": isian(self.hi), "n": self.no, "c": self.warna})
+        let mut o = json!({"m": self.kode, "lo": isian(self.lo), "hi": isian(self.hi), "n": self.no, "c": self.warna});
+        if let Some((a, p, v)) = &self.syarat {
+            o["sy"] = json!([a, p, v]);
+        }
+        o
+    }
+    fn terpenuhi(&self, rata: &IndexMap<String, f64>) -> bool {
+        self.syarat.as_ref().is_none_or(|(a, p, b)| rata.get(a).is_some_and(|v| match p.as_str() {
+            ">" => *v > b + TOL,
+            ">=" => *v >= b - TOL,
+            "<" => *v < b - TOL,
+            _ => *v <= b + TOL,
+        }))
     }
 }
 /// Aturan tujuan (`dst`): pola kode ore (`*` = apa saja), kode tujuan, lokasi, jenis lokasi
@@ -159,6 +184,8 @@ pub struct Register {
     pub kelas: Vec<Kelas>,
     pub waste: Kelas,
     pub batas_sulfida: f64,
+    /// di atas batas ini sampai `batas_sulfida` = transisi; `None` = project versi lama yang belum disesuaikan
+    pub batas_transisi: Option<f64>,
     pub tujuan: Vec<Tujuan>,
     pub sulfida: String,
     pub ag: String,
@@ -193,16 +220,16 @@ pub struct Register {
 }
 fn kelas_bawaan() -> Vec<Kelas> {
     [("MO", 0.3, Some(0.5), 13, "#ffd43b"), ("LG", 0.5, Some(1.0), 14, "#4caf50"), ("HG", 1.0, None, 17, "#ff1a1a")]
-        .map(|(k, lo, hi, no, w)| Kelas { kode: k.into(), lo: Some(lo), hi, no, warna: w.into() })
+        .map(|(k, lo, hi, no, w)| Kelas { kode: k.into(), lo: Some(lo), hi, no, warna: w.into(), syarat: None })
         .into()
 }
 fn tujuan_bawaan() -> Vec<Tujuan> {
-    [("HG*", "ROM", "ROM Pad", "ROM Bin"), ("LGSF", "SPL", "Stockpile LG", "Stockpile"), ("MOSF", "SPL", "Stockpile LG", "Stockpile"), ("*OX", "SPO", "Stockpile Oksida", "Stockpile"), ("WS*", "WD", "Waste Dump", "Dump")]
+    [("HG*", "ROM", "ROM Pad", "ROM Bin"), ("LGSF", "SPL", "Stockpile LG", "Stockpile"), ("MOSF", "SPL", "Stockpile LG", "Stockpile"), ("WS*", "WD", "Waste Dump", "Dump"), ("*OX", "SPO", "Stockpile Oksida", "Stockpile")]
         .map(|(p, k, l, j)| Tujuan { pola: p.into(), kode: k.into(), lokasi: l.into(), jenis: j.into() })
         .into()
 }
-const KUNCI_REG: [&str; 37] = [
-    "pit", "date", "shift", "block", "tpl", "auto", "sep", "lyPit", "lyTopo", "lyBlk", "cls", "ws", "sxsThr", "dst", "sxs", "ag", "clsSrc", "clsCek", "floor", "roof", "bndZ", "sdef", "flDn", "flUp", "flBuf", "flCode", "rfUp", "rfDn", "rfBuf",
+const KUNCI_REG: [&str; 39] = [
+    "pit", "date", "shift", "block", "tpl", "auto", "sep", "lyPit", "lyTopo", "lyBlk", "cls", "ws", "sxsThr", "sxsLo", "oks", "dst", "sxs", "ag", "clsSrc", "clsCek", "floor", "roof", "bndZ", "sdef", "flDn", "flUp", "flBuf", "flCode", "rfUp", "rfDn", "rfBuf",
     "rfCode", "rfStat", "rfModel", "snc", "xlMode", "xlPath", "xlSheet", "lyAll",
 ];
 impl Register {
@@ -230,10 +257,11 @@ impl Register {
             ly_topo: ya("lyTopo", false),
             ly_blok: ya("lyBlk", true),
             kelas: v["cls"].as_array().map_or_else(kelas_bawaan, |l| l.iter().map(Kelas::dari).collect()),
-            waste: v.get("ws").map_or(Kelas { kode: "WS".into(), lo: None, hi: None, no: 1, warna: "#9aa3ad".into() }, Kelas::dari),
+            waste: v.get("ws").map_or(Kelas { kode: "WS".into(), lo: None, hi: None, no: 1, warna: "#9aa3ad".into(), syarat: None }, Kelas::dari),
             batas_sulfida: angka(v.get("sxsThr")).filter(|x| *x != 0.0).unwrap_or(0.8),
+            batas_transisi: angka(v.get("sxsLo")),
             tujuan: v["dst"].as_array().map_or_else(tujuan_bawaan, |l| l.iter().map(|q| Tujuan { pola: teks(q.get("o")), kode: teks(q.get("d")), lokasi: teks(q.get("l")), jenis: teks(q.get("j")) }).collect()),
-            sulfida: v.get("sxs").map_or_else(|| if sulfida_dig.is_empty() { kolom("(?i)^s(x|ulph?|ulf)?s$|^sxs|^s_?ox|^stot$|^s$") } else { sulfida_dig.into() }, |x| teks(Some(x))),
+            sulfida: v.get("sxs").map_or_else(|| if let Some(k) = impor::kolom_oksidasi(m) { k } else if sulfida_dig.is_empty() { kolom("(?i)^s(x|ulph?|ulf)?s$|^sxs|^s_?ox|^stot$|^s$") } else { sulfida_dig.into() }, |x| teks(Some(x))),
             ag: v.get("ag").map_or_else(|| kolom("(?i)^ag"), |x| teks(Some(x))),
             sumber_kelas: t("clsSrc", ""),
             kelas_cek: angka(v.get("clsCek")).unwrap_or(0.0) as i64,
@@ -273,6 +301,10 @@ impl Register {
         p("cls", self.kelas.iter().map(Kelas::ke).collect());
         p("ws", json!({"m": self.waste.kode, "n": self.waste.no, "c": self.waste.warna}));
         p("sxsThr", js::nilai(self.batas_sulfida));
+        if let Some(b) = self.batas_transisi {
+            p("sxsLo", js::nilai(b));
+            p("oks", json!(1));
+        }
         p("dst", self.tujuan.iter().map(|q| json!({"o": q.pola, "d": q.kode, "l": q.lokasi, "j": q.jenis})).collect());
         p("sdef", json!("surpac"));
         p("floor", json!(if self.lantai_pickup { "pickup" } else { "flitch" }));
@@ -310,16 +342,43 @@ impl Register {
         }
         Value::Object(o)
     }
-    /// `amCls`: kelas dengan batas bawah tertinggi yang memuat `v`
-    pub fn kelas_untuk(&self, v: f64) -> Option<&Kelas> {
+    /// `amCls`: kelas dengan batas bawah tertinggi yang memuat `v`. `rata` = rata-rata atribut syarat (`Stat::syarat`)
+    pub fn kelas_untuk(&self, v: f64, rata: &IndexMap<String, f64>) -> Option<&Kelas> {
         let mut r: Option<&Kelas> = None;
         for q in &self.kelas {
             let Some(lo) = q.lo else { continue };
-            if v >= lo && q.hi.is_none_or(|h| v < h) && r.is_none_or(|b| lo > b.lo.unwrap()) {
+            if v >= lo && q.hi.is_none_or(|h| v < h) && q.terpenuhi(rata) && r.is_none_or(|b| lo > b.lo.unwrap()) {
                 r = Some(q);
             }
         }
         r
+    }
+    /// Kode ore otomatis: kelas + OX / TR / SF
+    pub fn kode_otomatis(&self, s: Option<&Stat>) -> String {
+        let Some(s) = s else { return "??".into() };
+        let (g, sx) = if s.n > 0 { (s.ga, s.sx) } else { (f64::NAN, f64::NAN) };
+        let ox = if !sx.is_finite() {
+            ""
+        } else if sx > self.batas_sulfida + TOL {
+            "SF"
+        } else if self.batas_transisi.is_some_and(|b| sx >= b - TOL) {
+            "TR"
+        } else {
+            "OX"
+        };
+        let c = if g.is_finite() { self.kelas_untuk(g, &s.syarat) } else { None };
+        format!("{}{ox}", c.map_or(&self.waste.kode, |c| &c.kode))
+    }
+    /// Kode ore satu poligon (isian pemakai didahulukan), akhiran oksidasinya, dan tujuannya
+    pub fn kode_ore(&self, x: &Poligon) -> (String, &'static str, Option<Tujuan>) {
+        let ore = if x.ore.trim().is_empty() { self.kode_otomatis(x.st.as_ref()) } else { x.ore.trim().to_string() };
+        let akhir = akhiran(&ore);
+        let t = if !x.tujuan.is_empty() {
+            Some(self.tujuan.iter().find(|t| t.kode == x.tujuan).cloned().unwrap_or_else(|| Tujuan { kode: x.tujuan.clone(), lokasi: x.tujuan.clone(), ..Default::default() }))
+        } else {
+            x.st.as_ref().and_then(|_| self.tujuan_untuk(&ore)).cloned()
+        };
+        (ore, akhir, t)
     }
     /// `amClsByM`
     pub fn kelas_kode(&self, k: &str) -> Option<&Kelas> {
@@ -405,6 +464,8 @@ pub struct Stat {
     pub go: f64,
     pub ag: f64,
     pub sx: f64,
+    /// rata-rata atribut yang menjadi syarat kelas
+    pub syarat: IndexMap<String, f64>,
     pub attr: String,
     pub attr_ag: String,
     pub attr_sx: String,
@@ -434,6 +495,7 @@ impl Stat {
                 go: f("gO"),
                 ag: f("ag"),
                 sx: f("sx"),
+                syarat: peta("sy"),
                 attr: teks(v.get("attr")),
                 attr_ag: teks(v.get("agA")),
                 attr_sx: teks(v.get("sxA")),
@@ -456,6 +518,9 @@ impl Stat {
         o["key"] = json!(self.kunci);
         for (k, v) in [("sgM", self.sg), ("gA", self.ga), ("gO", self.go), ("ag", self.ag), ("sx", self.sx)] {
             o[k] = js::nilai(v);
+        }
+        if !self.syarat.is_empty() {
+            o["sy"] = peta(&self.syarat);
         }
         for (k, v) in [("attr", &self.attr), ("agA", &self.attr_ag), ("sxA", &self.attr_sx)] {
             o[k] = json!(v);
@@ -493,10 +558,33 @@ pub struct Poligon {
     pub st: Option<Stat>,
     /// tampalan dengan poligon terkunci yang tidak dikurangkan
     pub tampal: String,
+    /// kode, ore, dan tujuan saat poligonnya dikunci
+    pub beku: Option<Beku>,
     lain: Map<String, Value>,
 }
-const KUNCI_POL: [&str; 23] =
-    ["id", "name", "top", "bot", "zs", "pts", "on", "pit", "blk", "date", "shift", "src", "ore", "dest", "code", "sid", "col", "dens", "ket", "print", "st", "tampal", "key"];
+/// Isian laporan yang dibekukan bersama kuncinya: mengganti templat kode, batas kelas, atau aturan tujuan tidak mengubah yang sudah
+/// dilaporkan.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Beku {
+    pub kode: String,
+    pub ore: String,
+    pub tujuan: String,
+    pub lokasi: String,
+    pub jenis_lokasi: String,
+    pub no: i64,
+}
+impl Beku {
+    fn dari(v: &Value) -> Option<Beku> {
+        let t = |k: &str| teks(v.get(k));
+        let b = Beku { kode: t("code"), ore: t("ore"), tujuan: t("dest"), lokasi: t("lok"), jenis_lokasi: t("jl"), no: angka(v.get("sid")).unwrap_or(0.0) as i64 };
+        (!b.kode.is_empty()).then_some(b)
+    }
+    fn ke(&self) -> Value {
+        json!({"code": self.kode, "ore": self.ore, "dest": self.tujuan, "lok": self.lokasi, "jl": self.jenis_lokasi, "sid": self.no})
+    }
+}
+const KUNCI_POL: [&str; 24] =
+    ["bk", "id", "name", "top", "bot", "zs", "pts", "on", "pit", "blk", "date", "shift", "src", "ore", "dest", "code", "sid", "col", "dens", "ket", "print", "st", "tampal", "key"];
 impl Poligon {
     pub fn dari(v: &Value) -> Option<Poligon> {
         let t = |k: &str| teks(v.get(k));
@@ -524,6 +612,7 @@ impl Poligon {
             cetak: v["print"] != false,
             st: Stat::dari(&v["st"]),
             tampal: t("tampal"),
+            beku: Beku::dari(&v["bk"]),
             lain: v.as_object().unwrap().iter().filter(|(k, _)| !KUNCI_POL.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect(),
         })
     }
@@ -540,6 +629,9 @@ impl Poligon {
             if !v.is_empty() {
                 o[k] = json!(v);
             }
+        }
+        if let Some(b) = &self.beku {
+            o["bk"] = b.ke();
         }
         o.as_object_mut().unwrap().extend(self.lain.clone());
         o
@@ -763,8 +855,26 @@ impl AsMined {
         let data = Data::dari(u.lain().get("amData"));
         let par = Param::dari(am, u, m);
         let mut reg = Register::dari(am.and_then(|a| a.get("reg")), m, sulfida_dig, !data.poligon.is_empty(), hari);
-        // sekali per project: kelas yang masih persis bawaan aplikasi disamakan dengan aturan block model
         let mut data = data;
+        if reg.batas_transisi.is_none() {
+            // sekali per project: kode ore yang sudah dilaporkan dibekukan dulu, baru aturannya diperbarui
+            let l: Vec<_> = data.poligon.iter().map(|x| (data.terkunci(x) && x.st.is_some()).then(|| reg.kode_ore(x))).collect();
+            for (x, k) in data.poligon.iter_mut().zip(l) {
+                if let Some((ore, _, t)) = k {
+                    (x.ore, x.tujuan) = (ore, t.map_or(x.tujuan.clone(), |t| t.kode));
+                }
+            }
+            reg.batas_transisi = Some(0.6);
+            // dulu kolom sulfur dig block yang dipakai, walau rumus OX / SF block model memakai kolom lain
+            if let Some(k) = impor::kolom_oksidasi(m)
+                && (reg.sulfida == sulfida_dig || reg.sulfida.eq_ignore_ascii_case("sxs"))
+            {
+                reg.sulfida = k;
+            }
+            impor::lengkapi_syarat(m, &par.attr, &mut reg);
+            impor::lengkapi_tujuan(&mut reg);
+        }
+        // sekali per project: kelas yang masih persis bawaan aplikasi disamakan dengan aturan block model
         if reg.kelas_cek == 0 {
             reg.kelas_cek = 1;
             if reg.kelas.iter().map(|q| (&q.kode, q.lo, q.hi)).eq(kelas_bawaan().iter().map(|q| (&q.kode, q.lo, q.hi))) {

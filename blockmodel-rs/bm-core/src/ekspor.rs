@@ -216,8 +216,8 @@ impl Bahan<'_> {
             let q = o.ton.clone().unwrap_or_default();
             let mut v = vec![o.nama.clone(), self.l[o.i].ket.clone(), o.tujuan.clone(), angka(b[0]), angka(b[1]), to_fixed(o.luas, 2), to_fixed(q.vol, 2), to_fixed(q.ton, 2)];
             v.extend(el.iter().map(|a| hingga(q.kadar_el(a), 4)));
-            v.extend(metal.iter().map(|a| hingga(el_met(a, q.kadar_el(a), q.ton, &su), 3)));
-            t += &(v.iter().map(|v| if v.contains(['"', ',', '\r', '\n']) { format!("\"{}\"", v.replace('"', "\"\"")) } else { v.clone() }).collect::<Vec<_>>().join(",") + "\r\n");
+            v.extend(metal.iter().map(|a| hingga(el_met(a, q.kadar_el(a), q.berat_el(a), &su), 3)));
+            t += &(v.iter().map(|v| bila_perlu(v)).collect::<Vec<_>>().join(",") + "\r\n");
         }
         (format!("Ringkasan_DigBlock_{}.csv", aman(self.zona)), t.into_bytes())
     }
@@ -230,17 +230,17 @@ impl Bahan<'_> {
         k.extend(metal.iter().map(|a| format!("Metal_{a}")));
         k.extend(["Centroid_X", "Centroid_Y", "Flag"].map(String::from));
         let mut r = vec![k.join(",")];
-        for (b, _) in self.flitch() {
-            for o in self.hitung_flitch(b) {
+        let l: Vec<([f64; 2], Vec<Butir>)> = self.flitch().into_iter().map(|(b, _)| (b, self.hitung_flitch(b))).collect();
+        for (b, it) in sekali(self.l, &l) {
+            for o in it {
                 let s = &self.l[o.i];
                 let q = o.ton.clone().unwrap_or_default();
                 let kadar = |a: &str| Some(q.kadar_el(a)).filter(|v| v.is_finite()).unwrap_or(if a == utama { q.kadar } else { f64::NAN });
-                let berat = |a: &str| q.el.iter().find(|e| e.0 == a).map_or(q.ton, |e| e.2);
-                let mut v = vec![angka(b[0]), angka(b[1]), format!("\"{}\"", o.nama), s.ket.clone(), o.tujuan.clone(), to_fixed(o.luas, 2), to_fixed(q.ton, 2)];
+                let mut v = vec![angka(b[0]), angka(b[1]), kutip(&o.nama), bila_perlu(&s.ket), bila_perlu(&o.tujuan), to_fixed(o.luas, 2), to_fixed(q.ton, 2)];
                 v.extend(el.iter().map(|a| hingga(kadar(a), 4)));
-                v.extend(metal.iter().map(|a| hingga(el_met(a, kadar(a), berat(a), &su), 3)));
+                v.extend(metal.iter().map(|a| hingga(el_met(a, kadar(a), q.berat_el(a), &su), 3)));
                 let c = pusat(&s.cincin(self.off)).unwrap_or([f64::NAN; 2]);
-                v.extend([hingga(c[0], 2), hingga(c[1], 2), format!("\"{}\"", q.flag.join("; "))]);
+                v.extend([hingga(c[0], 2), hingga(c[1], 2), kutip(&q.flag.join("; "))]);
                 r.push(v.join(","));
             }
         }
@@ -367,6 +367,30 @@ impl Bahan<'_> {
         }
         r
     }
+}
+/// Isi CSV selalu berkutip
+fn kutip(v: &str) -> String {
+    format!("\"{}\"", v.replace('"', "\"\""))
+}
+fn bila_perlu(v: &str) -> String {
+    if v.contains(['"', ',', '\r', '\n']) { kutip(v) } else { v.into() }
+}
+/// Tiap string sekali saja. String tertutup tanpa tanda flitch juga masuk hitungan flitch lain yang memuat Z-nya; yang dipakai
+/// hitungan di flitch miliknya sendiri (posisi dan tebal bidangnya), dan bila di sana tidak ada bloknya, di flitch teratas yang berisi.
+pub fn sekali<'a>(garis: &[Garis], semua: &'a [([f64; 2], Vec<Butir>)]) -> Vec<([f64; 2], Vec<&'a Butir>)> {
+    let d = daftar_flitch(garis);
+    let mut pakai = std::collections::HashMap::<usize, (u8, usize)>::new();
+    for (k, (b, l)) in semua.iter().enumerate() {
+        let punya = d.iter().find(|x| x.0 == *b).map_or(&[][..], |x| &x.1);
+        for o in l {
+            let n = 2 * u8::from(o.ton.as_ref().is_some_and(|t| t.ton > 0.0)) + u8::from(punya.contains(&o.i));
+            let p = pakai.entry(o.i).or_insert((n, k));
+            if n > p.0 {
+                *p = (n, k);
+            }
+        }
+    }
+    semua.iter().enumerate().map(|(k, (b, l))| (*b, l.iter().filter(|o| pakai[&o.i].1 == k).collect())).collect()
 }
 pub fn daftar_flitch(l: &[Garis]) -> Vec<([f64; 2], Vec<usize>)> {
     let mut o = indexmap::IndexMap::<String, ([f64; 2], Vec<usize>)>::new();

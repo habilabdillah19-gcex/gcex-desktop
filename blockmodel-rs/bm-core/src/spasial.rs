@@ -300,6 +300,11 @@ pub fn profil(g: &[Vec<P3>], b: &Geom, pos: f64, batas: Option<[f64; 2]>) -> Vec
     o.sort_by(|a, b| a.0.total_cmp(&b.0));
     o.into_iter().map(|x| x.1).collect()
 }
+/// `profilTin`: irisan bidang sayatan dengan segitiga permukaannya. String yang sejajar penampang dan titik XYZ lepas pun punya garis.
+pub fn profil_muka(m: &Mesh, g: &Geom, pos: f64, batas: &[Slab]) -> Vec<[P3; 2]> {
+    let ruas = m.t.iter().filter_map(|t| crate::sayatan::iris_segitiga(t.map(|i| m.v[i as usize]), g, pos));
+    ruas.filter_map(|r| potong_ruas(r[0], r[1], batas)).collect()
+}
 /// `mdSection`: ruas potongan permukaan dengan bidang tengah lempeng pertama, dibatasi lempeng lainnya. Titik lokal.
 pub fn iris(m: &Mesh, off: [f64; 2], k: &[Slab]) -> Vec<[P3; 2]> {
     let Some(s) = k.first() else { return vec![] };

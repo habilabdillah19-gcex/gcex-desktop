@@ -331,6 +331,21 @@ impl Atur {
     pub fn setel_sg_pengganti(&mut self, v: f64) {
         self.lain.insert("sgRep".into(), js::nilai(v));
     }
+    /// `subMode`: `` = otomatis, `header`, `berkas`, `isi`
+    pub fn sub_cara(&self) -> &str {
+        self.lain.get("subMode").and_then(Value::as_str).unwrap_or("")
+    }
+    pub fn setel_sub_cara(&mut self, c: &str) {
+        self.lain.insert("subMode".into(), json!(c));
+    }
+    /// `subMin`: ukuran sub-blok minimum isian pemakai
+    pub fn sub_isian(&self) -> Option<[f64; 3]> {
+        let l: Vec<f64> = self.lain.get("subMin")?.as_array()?.iter().map(|v| v.as_f64().or_else(|| v.as_str().map(js::number)).unwrap_or(0.0)).collect();
+        <[f64; 3]>::try_from(l).ok().filter(|l| l.iter().all(|v| *v > 0.0 && v.is_finite()))
+    }
+    pub fn setel_sub_isian(&mut self, s: [f64; 3]) {
+        self.lain.insert("subMin".into(), json!(s.map(js::nilai)));
+    }
     /// `bxSGeff`: SG blok yang kolom SG-nya ≤ 0 atau kosong
     pub fn sg_kosong(&self, m: &Model) -> f64 {
         match self.sg_cara() {

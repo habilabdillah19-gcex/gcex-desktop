@@ -31,6 +31,8 @@ pub struct Ringkas {
 pub(crate) struct Bentuk<'a> {
     pub p: &'a [P2],
     pub b: [f64; 4],
+    /// tanggal poligon
+    pub tgl: &'a str,
 }
 impl Bentuk<'_> {
     fn dekat(&self, x: f64, y: f64, j: f64) -> bool {
@@ -53,6 +55,16 @@ pub struct Permukaan<'a> {
     pub med: f64,
     isi: Isi,
     mesh: Option<&'a IndeksMesh<'a>>,
+    /// lantai saja: poligon flitch di bawahnya yang digali di hari yang sama, dan atapnya
+    bawah: Vec<Bawah<'a>>,
+}
+struct Bawah<'a> {
+    titik: Vec<P2>,
+    /// RL atas flitch itu
+    top: f64,
+    /// tepat di bawah flitch ini, bukan berselang
+    tepat: bool,
+    atap: Option<Permukaan<'a>>,
 }
 const KS: f64 = 5.0;
 fn idw(p: impl Iterator<Item = [f64; 3]>, x: f64, y: f64) -> f64 {
@@ -71,7 +83,7 @@ fn idw(p: impl Iterator<Item = [f64; 3]>, x: f64, y: f64) -> f64 {
 }
 impl<'a> Permukaan<'a> {
     fn nominal(z: f64, n: usize) -> Permukaan<'a> {
-        Permukaan { ok: false, n, zmin: z, zmaks: z, med: z, isi: Isi::Rata(z), mesh: None }
+        Permukaan { ok: false, n, zmin: z, zmaks: z, med: z, isi: Isi::Rata(z), mesh: None, bawah: vec![] }
     }
     fn dari_titik(t: Vec<[f64; 3]>, lo: f64, hi: f64) -> Permukaan<'a> {
         let n = t.len();
@@ -83,10 +95,23 @@ impl<'a> Permukaan<'a> {
             h
         });
         let tin = tinz(&t, 0.0, false);
-        Permukaan { ok: true, n, zmin: z[0], zmaks: z[n - 1], med: median(&z), isi: Isi::Titik { p: t, kisi, tin, lo, hi }, mesh: None }
+        Permukaan { ok: true, n, zmin: z[0], zmaks: z[n - 1], med: median(&z), isi: Isi::Titik { p: t, kisi, tin, lo, hi }, mesh: None, bawah: vec![] }
+    }
+    /// permukaannya bukan RL nominal di seluruh poligon
+    pub fn dipakai(&self) -> bool {
+        self.ok || !self.bawah.is_empty()
     }
     /// NaN hanya di luar permukaan yang dimuat
     pub fn z(&self, x: f64, y: f64) -> f64 {
+        let mut z = self.z_sendiri(x, y);
+        // galian di bawah atap flitch bawah milik flitch bawah itu; tanpa ini terhitung di dua flitch
+        for b in self.bawah.iter().filter(|b| di_garis(&b.titik, x, y) || dalam(&b.titik, x, y)) {
+            let a = b.atap.as_ref().map(|a| a.z(x, y)).filter(|a| a.is_finite()).unwrap_or(b.top);
+            z = if b.tepat { a } else { z.max(a) };
+        }
+        z
+    }
+    fn z_sendiri(&self, x: f64, y: f64) -> f64 {
         match &self.isi {
             Isi::Rata(z) => *z,
             Isi::Mesh { acuan, ganda } => {
@@ -226,6 +251,19 @@ impl<'a> IndeksMesh<'a> {
     }
 }
 
+/// Titik dari beberapa tanggal pick-up tidak boleh bercampur menjadi satu permukaan. Lantai: tanggal pertama sejak tanggal
+/// poligon yang punya ≥ 3 titik di pita, karena pick-up yang masih setinggi atap tidak masuk pita lantai. Atap: tanggal
+/// terakhir sampai tanggal poligon. Tidak ada: tanggal terdekat di sisi lain. Titik tanpa tanggal selalu ikut.
+fn satu_tanggal(t: Vec<&Titik>, tgl: &str, atap: bool) -> Vec<[f64; 3]> {
+    let mut n = NamaBerkas::default();
+    let mut h = std::collections::BTreeMap::<String, usize>::new();
+    let d: Vec<String> = t.iter().map(|q| n.tanggal(&q.berkas).to_string()).collect();
+    d.iter().filter(|d| !d.is_empty()).for_each(|d| *h.entry(d.clone()).or_default() += 1);
+    let cukup = || h.iter().filter(|q| *q.1 >= 3).map(|q| q.0.as_str());
+    let pilih = if atap { cukup().rfind(|d| *d <= tgl).or(cukup().next()) } else { cukup().find(|d| *d >= tgl).or(cukup().next_back()) };
+    t.iter().zip(&d).filter(|(_, d)| d.is_empty() || pilih.is_none_or(|p| p == d.as_str())).map(|(q, _)| q.p).collect()
+}
+
 fn pola(k: &str) -> Option<regex::Regex> {
     if k.is_empty() { None } else { regex::RegexBuilder::new(k).case_insensitive(true).build().ok() }
 }
@@ -242,34 +280,56 @@ impl AsMined {
         let dn = r.rf_bawah.unwrap_or(r_fixed(0.6 * (b[0] - b[1]), 2)).max(0.0);
         Pita { lo: (b[1] + 0.05).max(b[0] - dn), hi: b[0] + r.rf_atas.unwrap_or(2.0).max(0.0), jarak: r.rf_jarak.unwrap_or(2.0).max(0.0) }
     }
-    fn titik_pita(l: &[Titik], f: Pita, kode: &str, o: &Bentuk) -> Vec<[f64; 3]> {
+    fn titik_pita<'t>(l: &'t [Titik], f: Pita, kode: &str, o: &Bentuk) -> Vec<&'t Titik> {
         let re = pola(kode);
         l.iter()
             .filter(|q| q.p[2].is_finite() && !(q.p[2] < f.lo || q.p[2] > f.hi) && re.as_ref().is_none_or(|r| r.is_match(&q.kode) || r.is_match(&q.id)) && o.dekat(q.p[0], q.p[1], f.jarak))
-            .map(|q| q.p)
             .collect()
     }
     /// `amFloorFn`
-    pub(crate) fn lantai<'a>(&self, o: &Bentuk, b: [f64; 2]) -> Permukaan<'a> {
+    pub(crate) fn lantai<'a>(&self, o: &Bentuk, b: [f64; 2], mesh: Option<&'a IndeksMesh<'a>>) -> Permukaan<'a> {
         let f = self.pita_lantai(b);
-        let t = AsMined::titik_pita(&self.data.lantai, f, &self.reg.fl_kode, o);
-        if t.len() < 3 { Permukaan::nominal(b[1], t.len()) } else { Permukaan::dari_titik(t, f.lo, f.hi) }
+        let t = satu_tanggal(AsMined::titik_pita(&self.data.lantai, f, &self.reg.fl_kode, o), o.tgl, false);
+        let mut r = if t.len() < 3 { Permukaan::nominal(b[1], t.len()) } else { Permukaan::dari_titik(t, f.lo, f.hi) };
+        for x in self.di_bawah(o, b) {
+            let atap = self.atap(&Bentuk { p: &x.titik, b: x.batas(), tgl: &x.tanggal }, x.b, mesh).filter(|a| a.ok);
+            r.zmin = r.zmin.min(atap.as_ref().map_or(x.b[0], |a| a.zmin));
+            r.bawah.push(Bawah { titik: x.titik.clone(), top: x.b[0], tepat: (x.b[0] - b[1]).abs() < 1e-6, atap });
+        }
+        // yang tepat di bawah menggantikan lantai pick-up, jadi harus didahulukan
+        r.bawah.sort_by_key(|b| !b.tepat);
+        r
     }
-    /// `amRoofPts`: titik di pita, ditambah titik berkas ber-RL flitch sama walau Z-nya di luar pita
+    /// Poligon aktif flitch di bawah `b` yang digali di hari yang sama dan mungkin bertampalan
+    fn di_bawah<'t>(&'t self, o: &'t Bentuk, b: [f64; 2]) -> impl Iterator<Item = &'t super::Poligon> {
+        self.data.poligon.iter().filter(move |x| {
+            let g = x.batas();
+            x.aktif && x.tanggal == o.tgl && x.b[0] <= b[1] + 1e-6 && !(g[0] >= o.b[1] || g[1] <= o.b[0] || g[2] >= o.b[3] || g[3] <= o.b[2])
+        })
+    }
+    /// Bagian kunci hasil khusus poligon ini: flitch bawah yang ditambah, diubah, atau dimatikan membuatnya kedaluwarsa
+    pub(crate) fn kunci_bawah(&self, x: &super::Poligon) -> String {
+        if !self.reg.lantai_pickup {
+            return String::new();
+        }
+        let o = Bentuk { p: &x.titik, b: x.batas(), tgl: &x.tanggal };
+        self.di_bawah(&o, x.b).map(|q| format!("|b:{},{}", q.id, js::to_fixed(q.luas(), 2))).collect()
+    }
+    /// `amRoofPts`: titik di pita, ditambah titik berkas ber-RL flitch sama walau Z-nya di luar pita, tanpa titik berkas flitch lain
     fn titik_atap(&self, o: &Bentuk, b: [f64; 2]) -> Vec<[f64; 3]> {
         let f = self.pita_atap(b);
         let mut t = AsMined::titik_pita(&self.data.atap, f, &self.reg.rf_kode, o);
         let bit = |p: [f64; 3]| p.map(|v| (v + 0.0).to_bits());
-        let ada: HashSet<_> = t.iter().map(|p| bit(*p)).collect();
         let mut n = NamaBerkas::default();
+        t.retain(|q| n.flitch(&q.berkas).is_none_or(|x| (x[0] - b[0]).abs() <= 1e-3));
+        let ada: HashSet<_> = t.iter().map(|q| bit(q.p)).collect();
         t.extend(
             self.data
                 .atap
                 .iter()
-                .filter(|q| n.flitch(&q.berkas).is_some_and(|x| !((x[0] - b[0]).abs() > 1e-3)) && q.p[2].is_finite() && !ada.contains(&bit(q.p)) && o.dekat(q.p[0], q.p[1], f.jarak))
-                .map(|q| q.p),
+                .filter(|q| n.flitch(&q.berkas).is_some_and(|x| !((x[0] - b[0]).abs() > 1e-3)) && q.p[2].is_finite() && !ada.contains(&bit(q.p)) && o.dekat(q.p[0], q.p[1], f.jarak)),
         );
-        t
+        satu_tanggal(t, o.tgl, true)
     }
     /// `amRoofFn`; `None` = RL atas flitch
     pub(crate) fn atap<'a>(&self, o: &Bentuk, b: [f64; 2], mesh: Option<&'a IndeksMesh<'a>>) -> Option<Permukaan<'a>> {
@@ -280,7 +340,7 @@ impl AsMined {
             let Some(m) = mesh else { return Some(Permukaan::nominal(b[0], 0)) };
             let z = m.tertinggi(o.b);
             let z = if z.is_finite() { z.max(b[0]) } else { b[0] };
-            return Some(Permukaan { ok: true, n: m.m.t.len(), zmin: b[1], zmaks: z, med: f64::NAN, isi: Isi::Mesh { acuan: b[0], ganda: Cell::new(0) }, mesh: Some(m) });
+            return Some(Permukaan { ok: true, n: m.m.t.len(), zmin: b[1], zmaks: z, med: f64::NAN, isi: Isi::Mesh { acuan: b[0], ganda: Cell::new(0) }, mesh: Some(m), bawah: vec![] });
         }
         let f = self.pita_atap(b);
         let t = self.titik_atap(o, b);
@@ -313,7 +373,8 @@ impl AsMined {
                 k += &format!("|rf:{},tin,{},{},{},{},{st},{}", r.atap.kode(), a(r.rf_atas), a(r.rf_bawah), a(r.rf_jarak), r.rf_kode, self.data.atap.len());
             }
         }
-        k
+        // v2 (30 Des 2026): tanggal pick-up dipisah dan sel di luar model diperbaiki; hasil sebelumnya perlu dihitung ulang
+        k + "|v2"
     }
     /// `amFloorStat` / `amRoofStat`
     pub fn ringkas_titik(&self, atap: bool, b: [f64; 2]) -> Ringkas {

@@ -2,7 +2,7 @@
 use super::register::{Info, Konteks, Rekap, cara_teks, f};
 use crate::ekspor::{self, aman};
 use crate::js::{angka, ribuan, to_fixed};
-use crate::lembar::{BINGKAI, HITAM, Huruf, KERTAS, Lembar, Op, PUTIH, Tata, Unsur, Warna, garis, isi, kepala, pdf, tanda, teks, urut_kunci, w};
+use crate::lembar::{BINGKAI, HITAM, Huruf, KERTAS, Lembar, Op, PUTIH, Sambung, Tata, Unsur, Warna, garis, isi, kepala, pdf, tanda, teks, urut_kunci, w};
 use crate::satuan::{el_f, el_met, el_met_f, el_met_u};
 use crate::tonase::{fmt, rl_nama};
 use crate::waktu;
@@ -43,7 +43,7 @@ pub fn nama_layout(k: &Konteks, semua: bool, b: [f64; 2]) -> String {
     format!("AsMined_Layout_{}_{fl}{}.pdf", aman(&z), if p.is_empty() { String::new() } else { format!("_{}", aman(p)) })
 }
 /// `amLySummary`
-pub(crate) fn ringkasan(k: &Konteks, t: &Tata, l: &[&Info]) -> Lembar {
+pub(crate) fn ringkasan(k: &Konteks, t: &Tata, l: &[&Info]) -> Vec<Lembar> {
     use Huruf::*;
     let (r, u, attr) = (&k.am.reg, k.u.satuan(), &k.am.par.attr);
     let ps = KERTAS.iter().find(|q| q.0 == t.kertas).map_or(KERTAS[0].1, |q| q.1);
@@ -53,6 +53,9 @@ pub(crate) fn ringkasan(k: &Konteks, t: &Tata, l: &[&Info]) -> Lembar {
     macro_rules! tx {
         ($x:expr, $y:expr, $s:expr, $t:expr, $f:expr, $c:expr) => {
             o.push(teks($x * sc, $y, $s, $t, $c, $f).into())
+        };
+        (di $h:expr; $x:expr, $y:expr, $s:expr, $t:expr, $f:expr, $c:expr) => {
+            $h.o.push(teks($x * sc, $y, $s, $t, $c, $f).into())
         };
     }
     let p = &k.am.par.periode;
@@ -72,11 +75,16 @@ pub(crate) fn ringkasan(k: &Konteks, t: &Tata, l: &[&Info]) -> Lembar {
         kol.push((x, j));
         x += l;
     }
-    let mut y = lh - 24.0 - 8.0;
+    let y = lh - 24.0 - 8.0;
     o.push(isi([11.0 * sc, y - 1.8, lw - 22.0 * sc, 6.0], LATAR).into());
     for (x, j) in &kol {
         tx!(*x, y, fs + 0.1, j.clone(), Tebal, HITAM);
     }
+    let awal = std::mem::take(&mut o);
+    tx!(15.0, 13.5, 2.1, format!("Metode tonase: {}  |  {}", cara_teks(k.s.surpac), k.sg_teks()), Tebal, BINGKAI);
+    tx!(15.0, 10.0, 2.1, format!("Ton & BCM = jumlah sub-blok di dalam poligon (atau BCM x densitas override). {attr} = as-mined (model GC + koreksi channel / bor GC); elemen lain dari model GC pada sub-blok yang sama (rata-rata tertimbang ton)."), Biasa, ABU);
+    tx!(15.0, 7.0, 2.1, format!("Model t & {attr} = model resmi sebelum koreksi (F1). Kode ore = kelas + OX / TR / SF (TR bila SxS >= {}, SF bila SxS > {}).", angka(r.batas_transisi.unwrap_or(r.batas_sulfida)), angka(r.batas_sulfida)), Biasa, ABU);
+    let mut h = Sambung::baru([lw, lh], awal, o, y);
     let kadar = |i: &Info, a: &str| {
         if a == attr {
             i.ga
@@ -93,7 +101,7 @@ pub(crate) fn ringkasan(k: &Konteks, t: &Tata, l: &[&Info]) -> Lembar {
     let (mut tot, mut tujuan) = (Agg::default(), IndexMap::<String, Agg>::new());
     let (mut luas, mut bcm, mut tm, mut mm) = (0.0, 0.0, 0.0, 0.0);
     for (n, i) in l.iter().enumerate() {
-        y -= 5.6;
+        let y = h.turun(5.6, 16.0);
         let v: Vec<(String, f64)> = el.iter().map(|a| (a.clone(), kadar(i, a))).collect();
         tot.tambah(&v, i.ton);
         luas += i.luas;
@@ -104,36 +112,30 @@ pub(crate) fn ringkasan(k: &Konteks, t: &Tata, l: &[&Info]) -> Lembar {
         }
         let d = [&i.lokasi, &i.tujuan].into_iter().find(|t| !t.is_empty()).map_or("-", String::as_str);
         tujuan.entry(d.into()).or_default().tambah(&v, i.ton);
-        if y < 16.0 {
-            continue;
-        }
-        o.push(Op::Lingkar { p: [14.5 * sc, y + 0.7], r: 1.4, isi: crate::pilih::rgb(&i.warna) }.into());
+        h.o.push(Op::Lingkar { p: [14.5 * sc, y + 0.7], r: 1.4, isi: crate::pilih::rgb(&i.warna) }.into());
         let mut s = vec![(n + 1).to_string(), i.kode.clone(), i.ore.clone(), i.tujuan.clone(), to_fixed(i.luas, 1), to_fixed(i.bcm, 1), f(i.dens, 2), to_fixed(i.ton, 1)];
         s.extend(v.iter().map(|(a, g)| el_f(a, *g, &u)));
         s.extend([to_fixed(i.ton_model, 1), f(i.go, 2), i.x.shift.clone()]);
         for (k, s) in s.into_iter().enumerate() {
-            tx!(kol[k].0 + if k == 0 { 4.0 } else { 0.0 }, y, if k == 1 { 2.1 } else { fs }, s, if k == 1 { Courier } else { Biasa }, HITAM);
+            tx!(di h; kol[k].0 + if k == 0 { 4.0 } else { 0.0 }, y, if k == 1 { 2.1 } else { fs }, s, if k == 1 { Courier } else { Biasa }, HITAM);
         }
-        o.push(garis(vec![[11.0 * sc, y - 1.9], [lw - 11.0 * sc, y - 1.9]], PEMISAH, 0.12).into());
+        h.o.push(garis(vec![[11.0 * sc, y - 1.9], [lw - 11.0 * sc, y - 1.9]], PEMISAH, 0.12).into());
     }
     let mut jum = |j: String, a: &Agg, kecil: bool| {
-        y -= if kecil { 5.0 } else { 6.5 };
-        if y < 16.0 {
-            return;
-        }
-        let (c, h) = if kecil { (BINGKAI, Biasa) } else { (HITAM, Tebal) };
-        tx!(20.0, y, if kecil { 2.4 } else { 2.7 }, j, Tebal, c);
+        let y = h.turun(if kecil { 5.0 } else { 6.5 }, 16.0);
+        let (c, hf) = if kecil { (BINGKAI, Biasa) } else { (HITAM, Tebal) };
+        tx!(di h; 20.0, y, if kecil { 2.4 } else { 2.7 }, j, Tebal, c);
         if !kecil {
-            tx!(kol[4].0, y, 2.6, to_fixed(luas, 1), Tebal, HITAM);
-            tx!(kol[5].0, y, 2.6, to_fixed(bcm, 1), Tebal, HITAM);
+            tx!(di h; kol[4].0, y, 2.6, to_fixed(luas, 1), Tebal, HITAM);
+            tx!(di h; kol[5].0, y, 2.6, to_fixed(bcm, 1), Tebal, HITAM);
         }
-        tx!(kol[7].0, y, if kecil { 2.4 } else { 2.6 }, to_fixed(a.t, 1), h, c);
+        tx!(di h; kol[7].0, y, if kecil { 2.4 } else { 2.6 }, to_fixed(a.t, 1), hf, c);
         for (k, e) in el.iter().enumerate() {
-            tx!(kol[8 + k].0, y, if kecil { 2.3 } else { 2.5 }, el_f(e, a.kadar(e), &u), h, c);
+            tx!(di h; kol[8 + k].0, y, if kecil { 2.3 } else { 2.5 }, el_f(e, a.kadar(e), &u), hf, c);
         }
         if !kecil {
-            tx!(kol[8 + n].0, y, 2.6, to_fixed(tm, 1), Tebal, HITAM);
-            tx!(kol[9 + n].0, y, 2.6, if tm != 0.0 { to_fixed(mm / tm, 2) } else { "-".into() }, Tebal, HITAM);
+            tx!(di h; kol[8 + n].0, y, 2.6, to_fixed(tm, 1), Tebal, HITAM);
+            tx!(di h; kol[9 + n].0, y, 2.6, if tm != 0.0 { to_fixed(mm / tm, 2) } else { "-".into() }, Tebal, HITAM);
         }
     };
     jum(format!("TOTAL ({} poligon)", l.len()), &tot, false);
@@ -141,15 +143,10 @@ pub(crate) fn ringkasan(k: &Konteks, t: &Tata, l: &[&Info]) -> Lembar {
     for (k, a) in &tujuan {
         jum(format!("ke {k} ({} poligon)", a.n), a, true);
     }
-    if y > 26.0 {
-        y -= 6.0;
-        let m: Vec<String> = el.iter().filter(|a| !el_met_u(a, &u).is_empty()).map(|a| format!("{a} {} {}", el_met_f(a, el_met(a, tot.kadar(a), tot.berat(a), &u), &u), el_met_u(a, &u))).collect();
-        tx!(20.0, y, 2.4, format!("Metal total: {}", m.join("   |   ")), Tebal, BINGKAI);
-    }
-    tx!(15.0, 13.5, 2.1, format!("Metode tonase: {}  |  {}", cara_teks(k.s.surpac), k.sg_teks()), Tebal, BINGKAI);
-    tx!(15.0, 10.0, 2.1, format!("Ton & BCM = jumlah sub-blok di dalam poligon (atau BCM x densitas override). {attr} = as-mined (model GC + koreksi channel / bor GC); elemen lain dari model GC pada sub-blok yang sama (rata-rata tertimbang ton)."), Biasa, ABU);
-    tx!(15.0, 7.0, 2.1, format!("Model t & {attr} = model resmi sebelum koreksi (F1). Kode ore = kelas + SF/OX (SF bila SxS > {}).", angka(r.batas_sulfida)), Biasa, ABU);
-    Lembar { w: lw, h: lh, isi: o, skala: 0.0, bidang: None }
+    let y = h.turun(6.0, 20.0);
+    let m: Vec<String> = el.iter().filter(|a| !el_met_u(a, &u).is_empty()).map(|a| format!("{a} {} {}", el_met_f(a, el_met(a, tot.kadar(a), tot.berat(a), &u), &u), el_met_u(a, &u))).collect();
+    tx!(di h; 20.0, y, 2.4, format!("Metal total: {}", m.join("   |   ")), Tebal, BINGKAI);
+    h.selesai(lw - 11.0 * sc)
 }
 
 fn kop(o: &mut Vec<Unsur>, judul: String, jam: i64) {

@@ -1,6 +1,6 @@
 # Peta migrasi GC-Ex Block Model HTML → native (Rust)
 
-- **Acuan:** `app/index.html` 0.24.127 (tahap 0–9 dikerjakan terhadap 0.24.125; semua kunci jawaban direkam ulang di tahap 10). **Desain:** `docs/superpowers/specs/2026-12-24-blockmodel-native-design.md`.
+- **Acuan:** `app/index.html` 0.24.132 (tahap 0–9 dikerjakan terhadap 0.24.125, tahap 10 terhadap 0.24.127; dipindah ke 0.24.132 bersama perbaikan sub-blok di batas permukaan dan laporan B1–B14. Dari perbaikan sub-blok, angka di kunci jawaban tidak berubah; yang berubah hanya keterangan sumber sub-blok minimum, nomor versi, dan digit ke-15 kadar di Ringkasan per RL). **Desain:** `docs/superpowers/specs/2026-12-24-blockmodel-native-design.md`.
 - **Aturan pemilik (24 Des 2026, pilihan B):** tidak ada berkas native Block Model di Release dan tidak ada merge ke `main`
   sampai semua tahap selesai. Branch kerja boleh di-push di setiap akhir tahap.
 - **Ukuran selesai:** `INVENTARIS.md` (dibuat `alat/inventaris.py`), bukan tabel di bawah.
@@ -51,23 +51,23 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | `anch` / `G` (menurut kode, tidak dijalankan di HTML) | Import ulang model yang lebih luas: penggeser sayatan tetap berhenti di batas model pertama | batas penggeser mengikuti model |
 | `ukur.js` (menurut kode, tidak dijalankan di HTML) | Titik ukur 2D tidak dihapus saat bidang sayatan berganti, jaraknya mencampur dua sumbu | titik dihapus |
 | `electron/main.js` | Satu tanggal tetap, sehingga teks syarat 2026-11-27 tidak pernah diminta persetujuannya (diperbaiki di Block Model 0.24.127) | versi mengikuti teks yang ditampilkan |
-| `SA.readSurvey` | CSV titik survey dengan dua kolom bernama sama: keduanya berisi kolom pertama | ditiru, menunggu keputusan pemilik |
-| `SA.readMeshes` | DTM biner dengan rekaman 29 bita ditolak "record DTM biner tidak dikenali" | ditiru, menunggu keputusan pemilik |
-| dig block otomatis berlubang | Lubang disambung ke garis luar dengan celah selebar nol; pemeriksaan dig block lalu melaporkan "garis saling memotong" pada poligon buatan sendiri | ditiru, menunggu keputusan pemilik |
-| `lyCsv` / `flCsvAll` | Kolom metal memakai ton total di ringkasan satu flitch, tetapi ton berkadar di rekap semua flitch: dua angka untuk dig block yang sama bila ada blok tanpa kadar | ditiru, menunggu keputusan pemilik |
+| `SA.readSurvey` | CSV titik survey dengan dua kolom bernama sama: keduanya berisi kolom pertama | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0) |
+| `SA.readMeshes` | DTM biner dengan rekaman 29 bita ditolak "record DTM biner tidak dikenali" | ditiru, menunggu contoh berkas dari pemilik |
+| dig block otomatis berlubang | Lubang disambung ke garis luar dengan celah selebar nol; pemeriksaan dig block lalu melaporkan "garis saling memotong" pada poligon buatan sendiri | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0) |
+| `lyCsv` / `flCsvAll` | Kolom metal memakai ton total di ringkasan satu flitch, tetapi ton berkadar di rekap semua flitch: dua angka untuk dig block yang sama bila ada blok tanpa kadar | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0) |
 | model terotasi | HTML menghentikan dig block otomatis, tonase flitch, dan as-mined. | dig block **dihitung di kerangka model** (0.12.0, disetujui pemilik); as-mined ditolak seperti HTML (0.11.0 keliru menghitungnya) |
 | dig block otomatis: luas minimum | Poligon di bawah luas minimum tetap terbentuk (ambang setengah, pembulatan sel ke bawah, lalu dipangkas penghalusan) dan kantong kelas tinggi yang kecil hilang | **ditegakkan**; kantong kecil turun ke kelas di bawahnya (0.13.0, disetujui pemilik) |
 | kelas dig block | Satu unsur; dig block otomatis satu flitch per klik | **unsur kedua** opsional (`rAttr2`, `lo2`, `hi2` di `bx.ui`, hanya ditulis bila dipakai) dan dig block otomatis untuk **rentang RL** (0.13.0, permintaan pemilik). HTML hanya membaca batas unsur pertama |
-| kop lembar PDF | "Sumber data" otomatis tidak pernah memuat nama berkas topografi / pit (kode membaca field yang tidak ada) | ditiru, menunggu keputusan pemilik |
-| label dig block di PDF | Satuan kadar pada label selalu tertulis "g/t", juga bila elemennya % atau ppm | ditiru, menunggu keputusan pemilik |
-| profil topo / pit | Garis profil penampang dihitung dari perpotongan string, bukan dari permukaannya: string yang sejajar penampang dan titik XYZ lepas tidak menghasilkan profil | ditiru, menunggu keputusan pemilik |
-| `lySummary` | Halaman ringkasan PDF A4 hanya memuat 49 dig block; sisanya **dan baris TOTAL** hilang tanpa peringatan | ditiru, menunggu keputusan pemilik |
-| kadar total | Bila ada blok tanpa kadar: TOTAL di halaman peta membagi dengan seluruh ton, di halaman ringkasan dengan ton berkadar (contoh uji: 1,00 dan 2,00 untuk dig block yang sama) | ditiru, menunggu keputusan pemilik |
-| `flCsvAll` | Material atau tujuan yang memuat koma tidak diberi tanda kutip, sehingga kolom sesudahnya bergeser | ditiru, menunggu keputusan pemilik |
-| teks PDF | Karakter di luar ASCII menjadi "-": legenda "≥ 2,7" tercetak "- 2.7" | ditiru, menunggu keputusan pemilik |
-| `flGroups` | String tertutup tanpa tanda flitch dengan tebal berbeda dihitung di dua flitch; rekap CSV semua flitch menghitungnya dua kali | CSV ditiru; jumlah di jendela sekali saja |
+| kop lembar PDF | "Sumber data" otomatis tidak pernah memuat nama berkas topografi / pit (kode membaca field yang tidak ada) | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0) |
+| label dig block di PDF | Satuan kadar pada label selalu tertulis "g/t", juga bila elemennya % atau ppm | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0) |
+| profil topo / pit | Garis profil penampang dihitung dari perpotongan string, bukan dari permukaannya: string yang sejajar penampang dan titik XYZ lepas tidak menghasilkan profil | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0) |
+| `lySummary` | Halaman ringkasan PDF A4 hanya memuat 49 dig block; sisanya **dan baris TOTAL** hilang tanpa peringatan | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0) |
+| kadar total | Bila ada blok tanpa kadar: TOTAL di halaman peta membagi dengan seluruh ton, di halaman ringkasan dengan ton berkadar (contoh uji: 1,00 dan 2,00 untuk dig block yang sama) | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0) |
+| `flCsvAll` | Material atau tujuan yang memuat koma tidak diberi tanda kutip, sehingga kolom sesudahnya bergeser | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0) |
+| teks PDF | Karakter di luar ASCII menjadi "-": legenda "≥ 2,7" tercetak "- 2.7" | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0) |
+| `flGroups` | String tertutup tanpa tanda flitch dengan tebal berbeda dihitung di dua flitch; rekap CSV semua flitch menghitungnya dua kali | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0): dihitung sekali, di flitch miliknya sendiri |
 | `amInfo` | Poligon as-mined yang volume hitungnya **nol** (mis. atap di bawah lantai) tetap mendapat tonase luas × tebal flitch di register, tanpa pemberitahuan. Contoh uji: 5.200 t untuk volume 0 | **0 t** sejak 0.12.0 (disetujui pemilik), dengan peringatan di register |
-| `amMdl` | Atribut sel di luar sebaran block model ditulis sebagai teks "undefined" di .mdl as-mined (menurut kode dan kunci jawaban) | ditiru, menunggu keputusan pemilik |
+| `amMdl` | Atribut sel di luar sebaran block model ditulis sebagai teks "undefined" di .mdl as-mined (menurut kode dan kunci jawaban) | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0) |
 
 ## Beda yang disengaja (tahap 2)
 | Hal | HTML | Native |
@@ -140,7 +140,7 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | SG berubah sesudah rekonsiliasi | ton lama tetap tampil tanpa tanda | hasilnya ditandai hitungan lama |
 | Edit bentuk | tidak bisa dibatalkan | ada tombol Batal |
 
-Bug HTML yang ditiru: di CSV titik atap berpemisah koma, Z berkutip dengan koma desimal (`"236,2"`) terbaca 236; pertemuan banyak poligon
+Titik atap CSV `"236,2"` yang dulu terbaca 236 sudah diperbaiki di keduanya (HTML 0.24.132, native 0.15.0). Bug HTML yang ditiru: pertemuan banyak poligon
 atas dan bawah yang tidak bisa dipasangkan rapi dapat menghasilkan solid **tidak tertutup** yang volumenya salah (lihat CATATAN_MALAM.md).
 
 ## Beda yang disengaja (tahap 8, sesudah pemeriksaan)
