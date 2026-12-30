@@ -534,6 +534,48 @@ impl Label {
         }
         self.sel.iter_mut().filter(|s| **s < 0).for_each(|s| *s = 0);
     }
+    /// Label di bawah `min` sel masuk ke tetangga dengan sisi bersama terpanjang, mulai dari yang terkecil. Yang tanpa tetangga
+    /// dihapus; hasilnya banyaknya sel yang dihapus.
+    pub fn gabung_kecil(&mut self, min: f64) -> usize {
+        let (w, h) = (self.w, self.h);
+        let mut n = vec![0usize; self.kelas.len()];
+        let mut sisi = vec![std::collections::BTreeMap::<usize, usize>::new(); self.kelas.len()];
+        for i in 0..w * h {
+            let a = self.sel[i] as usize;
+            n[a] += 1;
+            for j in [(i % w + 1 < w).then_some(i + 1), (i / w + 1 < h).then_some(i + w)].into_iter().flatten() {
+                let b = self.sel[j] as usize;
+                if a != b && a > 0 && b > 0 {
+                    *sisi[a].entry(b).or_default() += 1;
+                    *sisi[b].entry(a).or_default() += 1;
+                }
+            }
+        }
+        let mut ke: Vec<usize> = (0..n.len()).collect();
+        let mut dihapus = 0;
+        while let Some(a) = (1..n.len()).filter(|&a| ke[a] == a && (n[a] as f64) < min).min_by_key(|&a| n[a]) {
+            let b = sisi[a].iter().max_by_key(|s| s.1).map_or(0, |s| *s.0);
+            ke[a] = b;
+            if b == 0 {
+                dihapus += n[a];
+                continue;
+            }
+            n[b] += n[a];
+            for (c, p) in std::mem::take(&mut sisi[a]) {
+                sisi[c].remove(&a);
+                if c != b {
+                    *sisi[b].entry(c).or_default() += p;
+                    *sisi[c].entry(b).or_default() += p;
+                }
+            }
+        }
+        for s in &mut self.sel {
+            while ke[*s as usize] != *s as usize {
+                *s = ke[*s as usize] as i32;
+            }
+        }
+        dihapus
+    }
 }
 
 type Titik = [i64; 2];
@@ -606,7 +648,8 @@ pub struct Bentuk {
     pub lubang: usize,
 }
 /// `dbTopo`: garis batas antar daerah dihaluskan sekali lalu dipakai bersama, jadi poligon bersebelahan tetap berimpit.
-pub fn topologi(l: &Label, s0: f64, lm: f64) -> Vec<Bentuk> {
+/// Garis yang membuat daerah ≥ `min` sel menyusut di bawah `min` tidak dihaluskan.
+pub fn topologi(l: &Label, s0: f64, lm: f64, min: f64) -> Vec<Bentuk> {
     let (w, h) = (l.w as i64, l.h as i64);
     let sel = |x: i64, y: i64| if x >= 0 && y >= 0 && x < w && y < h { l.sel[(y * w + x) as usize] } else { 0 };
     let mut simpul = HashSet::new();
@@ -673,7 +716,7 @@ pub fn topologi(l: &Label, s0: f64, lm: f64) -> Vec<Bentuk> {
                     let sambung: Vec<P2> = b[bj..].iter().chain(&b[..bj]).copied().chain([b[bj], p[bi]]).collect();
                     p.splice(bi + 1..bi + 1, sambung);
                 }
-                if !ok {
+                if !ok || (total >= min && luas(&p) < min - 1e-9) {
                     gagal.extend(pakai);
                 }
                 out.push(Bentuk { kelas: l.kelas[*id], p, luas: total, lubang: n });

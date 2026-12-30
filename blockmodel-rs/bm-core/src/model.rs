@@ -194,6 +194,28 @@ impl Model {
         });
     }
 
+    /// Nilai yang tidak mungkin benar atau membuat tonase hilang; diperiksa saat block model dibaca.
+    pub fn periksa_data(&self) -> Vec<String> {
+        let mut o = vec![];
+        let persen = |a: &str| ["pct", "perc", "%"].iter().any(|p| a.contains(p)) || (["cu", "pb", "zn", "fe", "mn", "ni"].iter().any(|p| a.starts_with(p)) && crate::satuan::el_unit(a, &Default::default()) == "%");
+        for (nama, v) in self.num.iter().filter(|(n, _)| persen(&n.to_lowercase())) {
+            let (n, maks) = v.iter().filter(|v| **v > 100.0 && v.is_finite()).fold((0, 0f32), |s, v| (s.0 + 1, s.1.max(*v)));
+            if n > 0 {
+                o.push(format!("{nama}: {} blok bernilai di atas 100 (maks. {}) padahal satuannya %. Kemungkinan ppm dan % tercampur; periksa assay-nya.", js::ribuan(n), js::angka((maks as f64).round())));
+            }
+        }
+        let u = crate::pilih::Atur::bawaan(self);
+        let lo = crate::setelan::Setelan::dari(&u, self).kelas.iter().filter_map(|k| k.lo).fold(f64::INFINITY, f64::min);
+        if let Some(a) = self.num.get(u.utama(self)).filter(|_| !u.sg_kol.is_empty()) {
+            let sg = u.sg_blok(self);
+            let (n, vol) = (0..self.n).filter(|&i| a[i] as f64 >= lo && sg(i) <= 0.0).fold((0, 0.0), |s, i| (s.0 + 1, s.1 + self.volume(i)));
+            if n > 0 {
+                o.push(format!("{} blok {} ≥ {} ({} m³) ber-SG 0 di kolom {}: tonasenya nol dan tidak menjadi dig block.", js::ribuan(n), u.utama(self), js::angka(lo), js::to_fixed(vol, 1), u.sg_kol));
+            }
+        }
+        o
+    }
+
     /// `work.bx`
     pub fn ke_json(&self) -> Value {
         if self.n > BESAR {

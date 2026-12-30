@@ -193,6 +193,7 @@ impl App {
                 if !nama.is_empty() {
                     m.nama = nama;
                 }
+                m.periksa_data().iter().for_each(|t| m.tambah_awas(t));
                 let j = m.ke_json();
                 Ok((m, j))
             },

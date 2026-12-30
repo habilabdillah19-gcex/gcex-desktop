@@ -122,7 +122,7 @@ fn geometri_sama_html() {
         for (j, lm) in [0.0, 3.0].into_iter().enumerate() {
             let k = &k["topo"][j];
             assert_eq!(hash(lb.sel.iter().flat_map(|v| v.to_le_bytes())), k["lab"], "label {i}");
-            let r = poligon::topologi(&lb, 1.0, lm);
+            let r = poligon::topologi(&lb, 1.0, lm, 0.0);
             assert_eq!(r.len(), l(&k["r"]).len(), "topologi {i} {lm}");
             for (n, (a, b)) in r.iter().zip(l(&k["r"])).enumerate() {
                 titik(&format!("topologi {i} {lm} {n}"), &a.p, &b["p"]);
@@ -276,6 +276,9 @@ fn garis(ket: &str, l: &[Garis], k: &Value) {
 #[test]
 fn otomatis_sama_html() {
     let off = off();
+    // pesan ore tanpa SG hanya ada di native
+    let tanpa_sg = regex::Regex::new(r" · [0-9.]+ m³ blok ≥ [0-9.]+ ber-SG 0: tonasenya nol").unwrap();
+    let (mut sama, mut beda) = (0, 0);
     for nama in ["kasar", "pecah", "tanpa_sg"] {
         let m = model(nama);
         let z = IndeksZ::baru(&m);
@@ -286,7 +289,21 @@ fn otomatis_sama_html() {
             let mut l = strdb::dari_json(q.get("s"));
             let r = otomatis(&h, &mut l, off, ZONA, Value::Null, &mut pembuat_id());
             let pesan = r.map_or_else(|e| e, |r| r.pesan);
-            assert_eq!(pesan, polos(k["msg"].as_str().unwrap()).trim_end(), "{ket}");
+            let html = polos(k["msg"].as_str().unwrap());
+            // sengaja berbeda (keputusan.rs): HTML meloloskan poligon < luas minimum, membuang kantong kelas tinggi yang kecil,
+            // dan membulatkan luas minimum ke jumlah sel terdekat, bukan ke atas
+            let sel = s.luas_min / (m.s0 * m.s0);
+            let html_kecil = k["it"].as_array().unwrap().iter().any(|b| umum::angka(&b["area"]) < s.luas_min);
+            let kantong = !s.satu_tubuh && (html.contains("kantong < luas min.") || (sel.round() < sel && tanpa_sg.replace(&pesan, "") != html.trim_end()));
+            if html_kecil || kantong {
+                for b in butir(&h, &l, off, ZONA) {
+                    assert!(b.luas >= s.luas_min - 1e-6, "{ket}: {} m²", b.luas);
+                }
+                beda += 1;
+                continue;
+            }
+            sama += 1;
+            assert_eq!(tanpa_sg.replace(&pesan, ""), html.trim_end(), "{ket}");
             garis(&ket, &l, &k["s"]);
             let it = butir(&h, &l, off, ZONA);
             assert_eq!(it.len(), k["it"].as_array().unwrap().len(), "{ket}");
@@ -297,6 +314,7 @@ fn otomatis_sama_html() {
             }
         }
     }
+    assert_eq!((sama, beda), (112, 8));
 }
 
 fn teks_b64(v: &Value) -> Vec<u8> {

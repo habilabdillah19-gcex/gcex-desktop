@@ -6792,7 +6792,29 @@ Aplikasi resmi tetap `Pit-Shell-Optimization-Setup-*.exe` (Electron); versi nati
 - **Batas yang diketahui:** optimasi pit shell dan front bulanan belum memakai sektor azimut. Pit besar dengan Batas topo dan jalan butuh waktu hitung sekitar dua kali lebih lama.
   Pada Puncak pit dengan jalan, dinding di sekitar jalan bisa lebih landai dari rencana karena penghalusan bench di bawah poligon (sama seperti sebelumnya).
 
-## 410. Pit Studio 0.1.54 dan NATIVE 0.9.10 — laporan block model dengan blok gabungan besar (30 Des 2026)
+## 410. Block Model NATIVE 0.13.0 — dig block dua unsur, serentang RL, luas minimum, dan pemeriksaan data (30 Des 2026)
+
+- **Dig block otomatis** tidak lagi membuat poligon di bawah **luas minimum**. Potongan yang terlalu kecil digabung ke poligon di sebelahnya;
+  yang terisolasi diabaikan dan disebut di pesannya, seperti sebelumnya.
+- Kantong HG yang terlalu kecil untuk digali sendiri kini menjadi bagian LG di sekitarnya. Dulu kantong itu hilang dari dig block.
+- **Hasilnya berbeda dari versi HTML** pada mode pisah per kelas. Dig block yang sudah ada tidak berubah sampai dibuat ulang.
+- Saat block model dibuka, muncul peringatan bila kadar bersatuan % bernilai di atas 100 (kemungkinan ppm tercampur) atau ada ore ber-SG 0.
+  Peringatan itu juga ada di Properti block model. Nilainya tidak diubah.
+- **Kelas menurut dua unsur** (Dig Block → Otomatis → Kelas kadar): pilih unsur kedua sesudah **Berdasarkan … dan**, lalu isi batasnya di dua
+  kolom baru. Contoh empat kategori Au × Zn:
+
+  | Dari ≥ | s/d < | Zn ≥ | Zn < | Material |
+  |---|---|---|---|---|
+  | 0,4 | 1 | | 0,5 | LG |
+  | 1 | | | 0,5 | HG |
+  | 0,4 | 1 | 0,5 | | LGHZ |
+  | 1 | | 0,5 | | HGHZ |
+
+  Pilih **Dipisah per kelas** di Bentuk poligon. Blok tanpa nilai unsur kedua dianggap di bawah batasnya.
+- **Buat semua flitch**: isi **Rentang RL** (kosong = dari flitch aktif sampai ore habis). Dig block otomatis lama di rentang itu diganti sesudah
+  Anda setuju dan bisa diurungkan sekali; yang didigit tangan tetap.
+
+## 411. Pit Studio 0.1.54 dan NATIVE 0.9.10 — laporan block model dengan blok gabungan besar (30 Des 2026)
 
 - **Yang diperbaiki:** Surpac menyimpan bagian model yang nilainya sama sebagai satu blok besar (bisa ratusan meter). Blok seperti itu dulu terbuang dari laporan bila
   pusatnya jauh dari pit, sehingga volume kurang dan ruangnya tercatat sebagai "di luar block model", atau laporan menolak dengan pesan "Tidak ada blok yang lolos filter".

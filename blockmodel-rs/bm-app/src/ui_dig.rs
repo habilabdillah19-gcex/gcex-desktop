@@ -417,6 +417,23 @@ impl App {
         if ui.button(tema::tebal("Buat dig block otomatis")).on_hover_text(tr("Dig block otomatis yang lama di flitch ini diganti; yang didigit tangan tetap")).clicked() {
             self.dig_otomatis();
         }
+        ui.horizontal_wrapped(|ui| {
+            ui.label(tr("Rentang RL"));
+            let atas = fmt(self.bangku()[0]);
+            angka_boleh(ui, "ra", &mut self.dig.rentang[0], &atas, 56.0);
+            ui.label("–");
+            angka_boleh(ui, "rb", &mut self.dig.rentang[1], &tr("ore habis"), 56.0);
+            let t = "Membuat dig block otomatis di setiap flitch dari RL atas ke bawah. RL bawah kosong = sampai tidak ada lagi ore.";
+            if ui.add_enabled(self.dig.maju.is_none(), egui::Button::new(tr("Buat semua flitch"))).on_hover_text(tr(t)).clicked() {
+                self.dig_rentang();
+            }
+        });
+        if let Some(t) = &self.dig.maju {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(tr(t.clone()));
+            });
+        }
         if !self.dig.pesan.is_empty() {
             ui.add(egui::Label::new(self.dig.pesan.clone()).wrap());
         }
@@ -425,20 +442,34 @@ impl App {
         let kats: Vec<String> = m.as_ref().map(|m| m.kat.keys().cloned().collect()).unwrap_or_default();
         egui::CollapsingHeader::new(tr("Kelas kadar")).default_open(true).show(ui, |ui| {
             self.atur_dig(ui, |_, ui, s| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(tr("Berdasarkan"));
                     pilih_teks(ui, "db_ra", &mut s.attr_kelas, "atribut kadar", &nums, 110.0);
+                    ui.label(tr("dan"));
+                    pilih_teks(ui, "db_ra2", &mut s.attr_kelas2, "satu unsur saja", &nums, 110.0);
                 });
+                let dua = !s.attr_kelas2.is_empty();
                 let mut hapus = None;
                 egui::ScrollArea::horizontal().id_salt("db_kelas").show(ui, |ui| {
                     egui::Grid::new("db_kelas").striped(true).show(ui, |ui| {
-                        for t in ["Dari ≥", "s/d <", "String", "Warna", "Material", ""] {
+                        for t in ["Dari ≥", "s/d <"] {
+                            ui.label(tema::tebal(t));
+                        }
+                        if dua {
+                            ui.label(egui::RichText::new(format!("{} ≥", s.attr_kelas2)).strong());
+                            ui.label(egui::RichText::new(format!("{} <", s.attr_kelas2)).strong());
+                        }
+                        for t in ["String", "Warna", "Material", ""] {
                             ui.label(tema::tebal(t));
                         }
                         ui.end_row();
                         for i in 0..s.kelas.len() {
                             angka_boleh(ui, ("lo", i), &mut s.kelas[i].lo, "", 44.0);
                             angka_boleh(ui, ("hi", i), &mut s.kelas[i].hi, "", 44.0);
+                            if dua {
+                                angka_boleh(ui, ("lo2", i), &mut s.kelas[i].lo2, "", 44.0);
+                                angka_boleh(ui, ("hi2", i), &mut s.kelas[i].hi2, "", 44.0);
+                            }
                             let mut n = s.kelas[i].no;
                             if ui.add(egui::DragValue::new(&mut n).range(1..=32000).update_while_editing(false)).changed() {
                                 s.nomor_kelas(i, n);
@@ -461,6 +492,9 @@ impl App {
                     s.tambah_kelas();
                 }
                 penjelas(ui, "Kelas tanpa batas bawah hanya menjadi pilihan material, tidak dipakai dig block otomatis.");
+                if dua {
+                    penjelas(ui, "Blok tanpa nilai unsur kedua dianggap di bawah batasnya. Versi HTML hanya membaca batas unsur pertama.");
+                }
             });
             ui.horizontal_wrapped(|ui| {
                 if ui.button(tr("Simpan sebagai standar")).on_hover_text(tr("Tabel kelas dan warna material disimpan di komputer ini untuk project lain")).clicked() {

@@ -102,6 +102,8 @@ Sebelum push: uji regresi aplikasi yang diubah, `python tools/rilis/kemas_rilis.
   (`PANDUAN_INSTALL.md` bagian 389). Filter AOI saat membaca `.mdl` masih menilai blok induk dari pusatnya.
 - **Block Model native**: uji di laptop kantor dengan salinan project nyata; tiga keputusan utama sudah masuk 0.12.0, sisa butir "Perlu keputusan Anda" di
   `blockmodel-rs/CATATAN_MALAM.md`.
+- **Block Model native 0.13.0 (30 Des 2026):** dig block dua unsur, rentang RL, dan luas minimum baru ada di native; HTML belum (keputusan pemilik:
+  native dulu). Berikutnya: laporan ore loss & dilusi per flitch, pelindung hasil otomatis, dan satu saringan topografi / pit untuk dig block.
 - **Block Model native vs Surpac (menunggu hasil Surpac dari pemilik, 27 Des 2026)**: acuan uji native selama ini HTML, bukan Surpac.
   Paket uji rekaan `Uji_Surpac_GCEx.zip` (model sejajar utara, versi octree-nya, centroid model berotasi, satu poligon, petunjuk + isian)
   dan `ANGKA_PEMBANDING_buka_belakangan.xlsx` sudah dikirim ke pemilik; keduanya tidak ada di repo, minta pemilik mengunggahnya.

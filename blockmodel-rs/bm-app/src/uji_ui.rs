@@ -687,6 +687,20 @@ fn proyek_baru_dari_csv_setelan_tersimpan_dan_terbuka_lagi() {
 }
 
 #[test]
+fn data_tidak_wajar_diperingatkan_saat_import() {
+    let m = Meja::baru("bmwajar");
+    let t = fs::read_to_string(csv(&m, "a.csv", 0.0)).unwrap();
+    let t: Vec<String> = t.lines().enumerate().map(|(i, b)| format!("{b},{}", if i == 0 { "ZNPCT" } else if i == 5 { "2050" } else { "0.4" })).collect();
+    let p = m.d.join("zn.csv");
+    fs::write(&p, t.join("\n")).unwrap();
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, p);
+    assert!(ada_kabar(&a, "ZNPCT: 1 blok bernilai di atas 100"));
+    assert!(a.v.model().unwrap().awas.as_ref().unwrap().contains("ZNPCT"), "tetap terbaca di Properti");
+    assert!(a.proyek.as_ref().unwrap().work["bx"]["warn"].as_str().unwrap().contains("ZNPCT"), "ikut tersimpan");
+}
+
+#[test]
 fn import_ulang_mempertahankan_data_lain_dan_hapus() {
     let m = Meja::baru("bmulang");
     let (_, p) = m.proyek_html();
@@ -1596,6 +1610,64 @@ fn flitch_diterapkan_dan_dig_block_otomatis() {
     a.urungkan_hapus();
     m.selesai(&mut a);
     assert_eq!(a.dig.l.len(), n);
+}
+
+#[test]
+fn dig_block_untuk_rentang_rl() {
+    // tiga lapis blok 5 m, RL 115 – 100; kelas menurut AU dan DUA (tinggi di dua baris utara)
+    let m = Meja::baru("rentang");
+    let f = csv(&m, "a.csv", 0.0);
+    let t: Vec<String> = fs::read_to_string(&f).unwrap().lines().enumerate().map(|(i, b)| format!("{b},{}", match i { 0 => "DUA", _ if (i - 1) / 6 % 4 > 1 => "0.9", _ => "0.1" })).collect();
+    fs::write(&f, t.join("\n")).unwrap();
+    let mut a = m.app("Budi");
+    impor(&m, &mut a, f);
+    a.v.atur.sg_kol = "SG".into();
+    a.atur_berubah();
+    (a.dig.s.tinggi, a.dig.s.atas, a.dig.s.bawah) = (5.0, Some(110.0), None);
+    a.terapkan_flitch();
+    m.selesai(&mut a);
+    a.dig.s.attr_kelas2 = "DUA".into();
+    a.dig.s.satu_tubuh = false;
+    let k = |lo: f64, hi, lo2, hi2, no, b: &str| bm_core::setelan::Kelas { lo: Some(lo), hi, lo2, hi2, no, warna: "#112233".into(), bahan: b.into() };
+    a.dig.s.kelas = vec![k(0.4, Some(1.0), None, Some(0.5), 14, "LG"), k(1.0, None, None, Some(0.5), 17, "HG"), k(0.4, Some(1.0), Some(0.5), None, 11, "LGHZ"), k(1.0, None, Some(0.5), None, 16, "HGHZ")];
+    a.dig_berubah();
+    m.selesai(&mut a);
+    a.dig.rentang = [Some(115.0), None];
+    a.dig_rentang();
+    assert!(a.dig.maju.is_some(), "dihitung di latar, jendela tidak tertahan");
+    m.selesai(&mut a);
+    assert!(a.dig.maju.is_none() && a.dialog.is_none(), "{}", a.dig.pesan);
+    let n = a.dig.l.len();
+    let bahan: std::collections::BTreeSet<&str> = a.dig.l.iter().map(|g| g.ket.as_str()).collect();
+    assert_eq!(bahan, std::collections::BTreeSet::from(["HG", "HGHZ", "LG", "LGHZ"]), "{}", a.dig.pesan);
+    for r in [[115.0, 110.0], [110.0, 105.0], [105.0, 100.0]] {
+        assert_eq!(a.dig.l.iter().filter(|g| g.db == Some(r)).count() * 3, n, "{r:?}");
+    }
+    assert!(a.dig.l.iter().all(|g| g.titik.iter().all(|t| t[2] == g.db.unwrap()[1]) && (g.bidang["pos"].as_f64().unwrap() - g.db.unwrap()[1] - 2.5).abs() < 1e-9));
+    // sudah ada dig block otomatis: tanya dulu, lalu bisa diurungkan
+    let lama = a.dig.l.clone();
+    a.dig_rentang();
+    assert!(a.dig.maju.is_none() && matches!(&a.dialog, Some(Dialog::Tanya(j, ..)) if j.contains(&n.to_string())));
+    setuju(&mut a);
+    m.selesai(&mut a);
+    assert_eq!(a.dig.l.len(), n);
+    assert!(a.dig.l.iter().all(|g| !lama.iter().any(|q| q.id == g.id)));
+    a.urungkan_hapus();
+    m.selesai(&mut a);
+    assert_eq!(a.dig.l.iter().map(|g| &g.id).collect::<std::collections::BTreeSet<_>>(), lama.iter().map(|g| &g.id).collect());
+    // string yang berubah selama dihitung tidak ditimpa
+    a.dig_rentang();
+    setuju(&mut a);
+    let id = a.dig.l[0].id.clone();
+    a.hapus_string(&std::collections::BTreeSet::from([id]));
+    m.selesai(&mut a);
+    assert_eq!(a.dig.l.len(), n - 1);
+    assert!(ada_kabar(&a, "berubah selama"));
+    // RL terbalik ditolak dengan penjelasan
+    a.dig.rentang = [Some(100.0), Some(110.0)];
+    a.dig_rentang();
+    m.selesai(&mut a);
+    assert!(a.dig.l.len() == n - 1 && a.dig.pesan.contains("RL"), "{}", a.dig.pesan);
 }
 
 #[test]
