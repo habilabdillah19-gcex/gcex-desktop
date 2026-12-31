@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """Perbaikan P11 (docs/PANDUAN_INSTALL.md bagian 414, butir B1-B14), disetujui pemilik 30 Des 2026. Data sintetis dibuat di sini.
 Pakai: python tools/uji/uji_p11.py [index.html]   (bawaan app/index.html; 0 = semua LULUS, 1 = ada GAGAL)
-Tiap butir punya kasus yang GAGAL pada aplikasi 0.24.129 dan LULUS sesudahnya. Kasus "tetap" menjaga perilaku yang tidak boleh berubah."""
-import base64, functools, http.server, math, shutil, sys, tempfile, threading
+Tiap butir punya kasus yang GAGAL pada aplikasi 0.24.129 dan LULUS sesudahnya. Kasus "tetap" menjaga perilaku yang tidak boleh berubah.
+K1-K3 (bagian 416): tiga keputusan pemilik 26 Des 2026 yang sebelumnya hanya ada di native; GAGAL pada 0.24.132."""
+import base64, csv, functools, http.server, math, re, shutil, sys, tempfile, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -183,6 +184,79 @@ def survey(pg):
     cek('B14 tetap: berkas biasa langsung terbaca tanpa dialog', not r['dlg'] and r.get('cats') == ['KODE'] and len(r['x']) == 8 and r['note'] == '', r)
 
 
+# K1: model yang sama, sekali sejajar utara dan sekali diputar terhadap sudut minimumnya; poligonnya ikut diputar
+ROT = """async (a)=>{var R=await SA.readBMcsv0(new File([a.csv],'rot.csv')),B=function(b){var c=SA.bmAuto(R,'rot');if(b!==null)c.rot={b:b,mode:'lokal'};return SA.buildBM(R,c)},O=[504000,9011000],al=window.__al=[],o={};
+  var pasang=function(m,cara){BX.m=m;BX.ver++;BX.ui=bxDefUI(m);BX.sc={};LY.ix=LY.fc=null;LY.lay=null;DB.cn=null;DB.msg='';DG.S=[];BX.ui.sgCol='SG';Object.assign(lyU(),{fh:2.5,top:105,bot:102.5,calcM:cara});lyApply();Object.assign(dbU(),{wOn:false,dbMode:'cls'})};
+  var pu=function(m){return function(p){var x=p[0]-O[0],y=p[1]-O[1],r=m.rot;return r?[O[0]+x*r.ex[0]+y*r.ey[0],O[1]+x*r.ex[1]+y*r.ey[1]]:p}};
+  var hit=function(m,cara){pasang(m,cara);var P=pu(m),h={t:[]};a.pol.forEach(function(q){var p=q.p.map(P),ex=(q.x||[]).map(function(e){e=e.map(P);return {p:e,b:lyBB(e),a:lyArea(e)}}),t=lyTon(p,lyZs(),ex);h.t.push(t?[t.v,t.t,t.grade,t.cov]:null)});
+    dbAuto();h.msg=DB.msg;h.s=DG.S.filter(function(s){return !s.inner}).map(function(s){return [s.no,s.d,s.pts.map(function(q){return [q[0]+offX,q[1]+offY]})]});var it=lyItems();h.it=it.map(function(q){return q.ton?[q.ton.t,q.ton.grade]:null});return h};
+  var m0=B(null);for(const cara of ['clip','surpac']){var h0=hit(m0,cara),P0=h0.s;o[cara]=[h0];for(const b of a.bear){var m=B(b),h=hit(m,cara),P=pu(m);h.harap=P0.map(function(s){return [s[0],s[1],s[2].map(P)]});o[cara].push(h);}}
+  /* berkas dari dig block pada model berotasi */
+  var m=B(a.bear[0]);hit(m,'clip');__R=[];lyAuditCsv();await __tidur(20);o.audit=__R.length?await __isi():'';var pb=lyBuild();o.pdf=pb?__teks(pb)[0]:[];
+  al.length=0;AM.D=null;AM.res={};amRSet('auto',false);amRun();o.am=[al.slice(),Object.keys(AM.res).length];
+  /* satu blok 10 x 4 x 5 m, SG 2,5, sumbu X ke selatan */
+  R=await SA.readBMcsv0(new File(['XC,YC,ZC,XINC,YINC,ZINC,AU,SG\\n1000,2000,102.5,10,4,5,2,2.5\\n'],'satu.csv'));var c=SA.bmAuto(R,'satu');c.rot={b:180,mode:'dunia'};pasang(SA.buildBM(R,c),'clip');Object.assign(lyU(),{fh:5,top:105,bot:100});LY.ix=LY.fc=null;
+  var K=function(x,y){return [[1000-x,2000-y],[1000+x,2000-y],[1000+x,2000+y],[1000-x,2000+y]]};o.satu=[K(2,5),K(5,2)].map(function(p){var t=lyTon(p,lyZs(),[]);return t&&t.t});return o}"""
+
+
+def rotasi(pg):
+    r = ['XC,YC,ZC,XINC,YINC,ZINC,AU,SG']
+    for k in range(3):
+        for j in range(16):
+            for i in range(24):
+                au = 3 if 6 <= i < 14 and 5 <= j < 11 else 0.7 if 4 <= i < 18 and 3 <= j < 13 else 0.05
+                r.append('%.2f,%.2f,%.2f,5,5,2.5,%s,%g' % (504002.5 + 5 * i, 9011002.5 + 5 * j, 101.25 + 2.5 * k, au, 2 + 0.1 * (i % 5)))
+    g = lambda L: [[504000 + x, 9011000 + y] for x, y in L]
+    pol = [dict(p=g([(11, 13), (71, 9), (83, 47), (32, 61)])), dict(p=g(K(21, 16, 79, 54)), x=[g(K(36, 26, 53, 39))]), dict(p=g([(-20, -20), (31, -4), (27, 33)]))]
+    o = pg.evaluate(ROT, dict(csv='\n'.join(r) + '\n', pol=pol, bear=[120, 47.5, 180]))
+    for cara, nama in (('clip', 'Presisi GC-Ex'), ('surpac', 'Seperti Surpac')):
+        h0, *H = o[cara]; ok = lambda a, b: a is not None and b is not None and all(dekat(x, y) for x, y in zip(a, b))
+        cek('K1 tonase %s pada model berotasi = model yang sama tanpa rotasi' % nama, h0['t'][0][1] > 1000 and all(ok(a, b) for h in H for a, b in zip(h['t'], h0['t'])), [h['t'] for h in H])
+        cek('K1 dig block otomatis (%s) pada model berotasi: jumlah, kelas, dan bentuknya sama, ikut terputar' % nama, len(h0['s']) >= 2 and all(len(h['s']) == len(h0['s']) and all(
+            a[:2] == b[:2] and len(a[2]) == len(b[2]) and all(math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6 for p, q in zip(a[2], b[2])) for a, b in zip(h['s'], h['harap'])) for h in H), [(len(h['s']), h['msg'][:120]) for h in H])
+        cek('K1 tonase dan kadar tiap dig block otomatis (%s) sama' % nama, len(h0['it']) >= 2 and all(len(h['it']) == len(h0['it']) and all(ok(a, b) for a, b in zip(h['it'], h0['it'])) for h in H), [h['it'] for h in H])
+    a = [q.split(';') for q in o['audit'].lstrip('\ufeff').splitlines()]; i = a[0].index('Ton presisi') if a and 'Ton presisi' in a[0] else -1
+    jum = sum(float(q[i].replace(',', '.')) for q in a[1:a.index([''])]) if i >= 0 else 0; ton = sum(q[0] for q in o['clip'][1]['it'] if q)
+    cek('K1 audit CSV pada model berotasi: jumlah ton presisi = tonase dig block', ton > 0 and abs(jum - ton) < 0.01 + 1e-5 * ton, (jum, ton))
+    n = [('%.1f' % q[0]).rstrip('0').rstrip('.') + ' t @' for q in o['clip'][1]['it'] if q]; cek('K1 lembar PDF pada model berotasi memuat tonase tiap dig block', n and all(any(str(t).replace(',', '').startswith(q) for t in o['pdf']) for q in n), (n, o['pdf'][:20]))
+    cek('K1 hitungan tangan: blok 10 x 4 m bearing 180, poligon 4 x 10 = 500 t, 10 x 4 = 200 t', o['satu'][0] and dekat(o['satu'][0], 500) and dekat(o['satu'][1], 200), o['satu'])
+    cek('K1 tetap: as-mined pada model berotasi ditolak dengan pesan', any('terotasi' in t for t in o['am'][0]) and o['am'][1] == 0, o['am'])
+
+
+def volnol(pg):
+    r = pg.evaluate("""async (a)=>{%s;await (%s)();var I=function(x){return amAllInfo().filter(function(q){return q.x===x})[0]},h={awal:I(__A).ton};
+      var s=JSON.parse(JSON.stringify(__A.st));__A.st=Object.assign({},s,{v:0,t:0,n:0});__A.open=true;amPanel();await __tidur(30);var q=I(__A);h.nol=[q.bcm,q.ton,q.tM];h.panel=document.querySelector('.amr.open').textContent.indexOf('Volume hasil hitung nol')>=0;
+      var t=0;amAllInfo().forEach(function(z){t+=z.ton});h.total=[t,I(__B).ton];__A.dens='3';h.dens=I(__A).ton;__A.dens='';AMK.lock('2026-11-01','DS');h.kunci=I(__A).ton;AMK.unlock('2026-11-01','DS');
+      __A.st=null;amPanel();await __tidur(30);q=I(__A);h.belum=[q.bcm,q.calc];h.panel2=document.querySelector('.amr.open').textContent.indexOf('Volume hasil hitung nol')>=0;__A.st=s;h.balik=I(__A).ton;return h}""" % ('window.__x=0', AM))
+    cek('K2 poligon as-mined bervolume nol: 0 m3 dan 0 t (dulu luas x tebal flitch)', r['awal'] > 1000 and r['nol'] == [0, 0, 0], r)
+    cek('K2 total register tidak memuat tonase bayangan; densitas isian dan poligon terkunci juga 0 t', dekat(r['total'][0], r['total'][1]) and r['dens'] == 0 and r['kunci'] == 0, r)
+    cek('K2 register memberi tahu volumenya nol', r['panel'] and not r['panel2'], r)
+    cek('K2 tetap: poligon yang belum dihitung masih perkiraan 20 x 20 x 2,5 = 1.000 m3; yang terhitung tidak berubah', dekat(r['belum'][0], 1000) and not r['belum'][1] and dekat(r['balik'], r['awal']), r)
+
+
+def vein(pg):
+    kot = lambda x, l: [[x, 10], [x + l, 10], [x + l, 20], [x, 20]]
+    pol = [dict(top=236, bot=232, p=kot(x, l)) for x, l in ((0, 10), (12, 6), (20, 10), (35, 10))] + [dict(top=232, bot=228, p=kot(x, l)) for x, l in ((8, 14), (28, 14))]
+    r = pg.evaluate("""async (a)=>{%s
+      var D={per:[{id:'p0',name:'W1',from:'',to:'',polys:a.pol.map(function(q,i){return {id:'v'+i,name:'V'+i,top:q.top,bot:q.bot,pts:q.p.map(function(p){return [p[0]+504000-offX,p[1]+9011000-offY]}),on:true,src:'digit',key:'v'+i}}),par:{dmax:1,uni:false,reg:true,sg:2.5},res:null}],cur:'p0',filt:{},pts:[],lv:{top:236,bot:232}};
+      var x=[],q=['XC,YC,ZC,XINC,YINC,ZINC,AU,SG'];for(var k=0;k<8;k++)for(var j=0;j<30;j++)for(var i=0;i<50;i++)q.push([504000.5+i,9011000.5+j,228.5+k,1,1,1,1,2.5].join(','));
+      var R=await SA.readBMcsv0(new File([q.join('\\n')+'\\n'],'v.csv'));BX.m=SA.buildBM(R,SA.bmAuto(R,'v'));BX.ver++;BX.ui=bxDefUI(BX.m);BX.sc={};BX.ui.sgCol='SG';BX.ui.sv=D;SV._R=null;SV._Rid='';MD.models=[];
+      SV.run();for(var n=0;n<200&&SV.busy;n++)await __tidur(20);await __tidur(60);var p=SV.per(),o={IS:p.res.IS.map(function(s){return [s.n,s.vol,s.closed]})};
+      uiTab('SV');SV.focus('res');await __tidur(80);var e=document.querySelector('.svsec[data-sec="res"]');o.panel=e?e.innerText:'';__R=[];SV.expCsv();await __tidur(20);o.csv=await __isi();
+      SV.rep={cuts:'0',gr:''};var H=SV.repHitung(p);o.rep=[H.volSolid,H.isl.map(function(g){return g.k}),H.all.v,H.open];SV.report('p0');await __tidur(50);o.teks=(document.getElementById('svRepMsg')||{}).innerText||'';
+      window.__al=[];MD.models.push({name:'ore',jenis:'geo',v:new Float64Array([0,0,0,1,0,0,0,1,0,0,0,1]),t:new Uint32Array([0,2,1,0,1,3,1,2,3,0,3,2]),nv:4,nt:4,vis:true});p.rek={mods:['ore'],buf:3};
+      SVK.hitung();for(n=0;n<400&&SVK.busy;n++)await __tidur(20);await __tidur(50);o.rek=[__al.join('|'),!!p.rekRes];SVK.busy=false;return o}""" % '', dict(pol=pol))
+    tutup = sum(v for _, v, c in r['IS'] if c); buka = [n for n, _, c in r['IS'] if not c]
+    cek('K3 kasus uji memuat pulau terbuka dan pulau tertutup', buka and tutup > 0, r['IS'])
+    cek('K3 report block model: pulau tidak tertutup tidak ikut', dekat(r['rep'][0], tutup) and not set(r['rep'][1]) & set(buka) and r['rep'][2] > 0 and r['rep'][3] == len(buka), r['rep'])
+    L = list(csv.reader(r['csv'].splitlines()))[1:]
+    cek('K3 CSV volume: baris pulau terbuka tetap ada, volume dan tonasenya kosong', len(L) == len(r['IS']) and abs(sum(float(q[9] or 0) for q in L) - tutup) < 0.01 and all((q[9] == '' and q[11] == '') == (int(q[1]) in buka) for q in L), L)
+    n = '{:,.1f}'.format(tutup); tot = [q for q in r['panel'].splitlines() if q.startswith('Total')]
+    cek('K3 panel: total hanya pulau tertutup, dan pengguna diberi tahu', tot and re.sub(r'\D', '', n) in re.sub(r'[^\d\t]', '', tot[0]).split('\t') and 'tidak ikut dihitung' in r['panel'], (n, tot, r['panel'][:400]))
+    cek('K3 pesan report menyebut pulau yang tidak ikut dihitung', 'tidak ikut dihitung' in r['teks'], r['teks'])
+    cek('K3 rekonsiliasi berhenti sampai poligonnya dibetulkan', 'tidak tertutup' in r['rek'][0] and not r['rek'][1], r['rek'])
+
+
 def utama():
     T = Path(tempfile.mkdtemp(prefix='uji_p11_')); (T / 'index.html').write_bytes(HTML.read_bytes()); shutil.copytree(AKAR / 'docs' / 'tutorial-gcex' / 'data', T / 'data-latihan')
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Diam, directory=str(T))); threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -194,7 +268,7 @@ def utama():
             pg.wait_for_function('window.DLAT && DLAT.siap', timeout=60000); pg.evaluate("document.getElementById('dlatBtn').click()")
             pg.wait_for_function("window.BX && BX.m && !DLAT.busy && typeof bxDlgGo==='function' && window.AMK && window.SV && window.GCO", timeout=600000); pg.wait_for_timeout(1500)
             print(pg.evaluate(SIAP, model()))
-            for f in (dig_block, spasial, periksa, titik, asmined):
+            for f in (dig_block, spasial, periksa, titik, volnol, asmined, rotasi, vein):
                 try: f(pg)
                 except Exception as e: cek('bagian %s berjalan sampai selesai' % f.__name__, False, str(e)[:900])
             cek('tanpa galat halaman', not err, err[:3]); b.close()

@@ -6890,7 +6890,24 @@ Menunggu contoh berkas dari pemilik: DTM biner berekaman 29 bita (masih ditolak)
 - Untuk pengembang: setiap perubahan `web-src/mdlattr.js`, pembaca `.mdl` di `web-src/gcex_base.html`, atau `mdl()` di `web-src-ps/bangun_ps.py`
   harus diikuti `python web-src-pso/sisip_mdl.py` lalu `python web-src-pso/bangun_pso.py`, dan versi `builder-pso.json` naik.
 
-## 416. Pit Studio 0.1.56 dan NATIVE 0.9.11 — aturan proporsional untuk blok gabungan (31 Des 2026)
+## 416. Block Model 0.24.133 — tiga hitungan disamakan dengan versi native (31 Des 2026)
+
+| Bagian | Dulu | Sekarang |
+|---|---|---|
+| **As-Mined**: poligon sudah dihitung, tetapi volumenya nol (mis. atap di bawah lantai) | tetap diberi tonase luas × tebal flitch (contoh uji 2.000 t) | **0 t**, dan kartu register meminta lantai, atap, serta letak poligonnya diperiksa |
+| **Block model berotasi**: dig block otomatis, tonase dig block, audit CSV | dihentikan, tonase kosong | dihitung mengikuti arah model, lalu bentuknya diputar ke koordinat lapangan |
+| **Solid Vein**: pulau yang tidak tertutup | volumenya ikut dijumlahkan (contoh uji: total 23.200 m³, padahal yang tertutup hanya 400 m³) | tidak ikut total, report, dan CSV; di tabel ditulis "-" |
+| **Rekonsiliasi vein** dengan pulau tidak tertutup | tetap dihitung | berhenti sampai poligonnya dibetulkan |
+
+- **Yang perlu diperiksa pada project lama:** buka register as-mined dan tabel Solid Vein. Bila ada peringatan volume nol atau pulau tidak tertutup, total
+  yang pernah dilaporkan terlalu besar.
+- Poligon as-mined yang **belum** dihitung tetap menampilkan perkiraan luas × tebal flitch, seperti dulu.
+- Pada model berotasi, as-mined, garis luar blok, snap sudut blok, dan komposit warna flitch masih dihentikan dengan pesan.
+- Block model tanpa rotasi: tonase dan dig block tidak berubah.
+- Uji: `tools/uji/uji_p11.py` kasus K1–K3 (model yang sama diputar ke bearing 120, 47,5, dan 180 harus memberi tonase dan bentuk yang sama).
+  Versi 0.24.132 gagal di 17 kasus, versi 0.24.133 lulus semuanya. Native sudah memakai aturan ini sejak 0.12.0.
+
+## 417. Pit Studio 0.1.56 dan NATIVE 0.9.11 — aturan proporsional untuk blok gabungan (31 Des 2026)
 
 - **Yang diperbaiki:** aturan **proporsional** pada model dengan blok gabungan besar. Dulu satu blok dinilai dari 4 × 4 kolom saja dan masuk poligon serta bench menurut pusatnya,
   sehingga waste di dalam poligon bisa jauh terlalu besar. Kini blok dipecah ke sub-blok minimum model, seperti aturan pusat blok. Batas di bagian 411 tidak berlaku lagi.

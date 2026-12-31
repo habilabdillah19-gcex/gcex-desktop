@@ -979,3 +979,7 @@ Batalkan impor	Cancel import	Cancelar importación	Bolaykeun impor
 Pakai kolom ini	Use this column	Usar esta columna	Paké kolom ieu
 TR bila SxS ≥	TR if SxS ≥	TR si SxS ≥	TR upami SxS ≥
 OX = oksida, TR = transisi, SF = sulfida	OX = oxide, TR = transition, SF = sulphide	OX = óxido, TR = transición, SF = sulfuro	OX = oksida, TR = transisi, SF = sulfida
+Volume hasil hitung nol, jadi tonasenya 0 t	Computed volume is zero, so the tonnage is 0 t	El volumen calculado es cero, por lo que el tonelaje es 0 t	Volume hasil itungan nol, jadi tonasena 0 t
+Periksa lantai, atap, dan letak poligonnya	Check the floor, roof and polygon position	Revise el piso, el techo y la posición del polígono	Pariksa lantai, hateup, sareng perenah poligonna
+# pulau tidak tertutup, jadi tidak ikut dihitung	# islands are not closed, so they are not counted	# islas no están cerradas, por lo que no se cuentan	# pulo teu katutup, jadi teu dietang
+Betulkan poligonnya, lalu bangun solid lagi	Fix the polygons, then build the solid again	Corrija los polígonos y vuelva a construir el sólido	Lereskeun poligonna, teras wangun deui solidna

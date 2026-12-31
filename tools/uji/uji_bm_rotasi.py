@@ -6,7 +6,7 @@ R2 volume total & jumlah blok sama dengan model tak terotasi
 R3 slab vertikal setebal 1 m tegak lurus sumbu Y model, di tengah satu baris -> tepat 1 baris (8 x 3 blok)
 R4 kubus 3D: semua titik sudut, dikembalikan ke kerangka lokal, jatuh di grid 5 m (tidak sejajar sumbu lapangan)
 R5 sayatan denah: poligon blok miring searah sumbu X model
-R6 alat berbasis grid (dig block otomatis) dicegat dengan pesan, bukan angka salah
+R6 as-mined dicegat dengan pesan, bukan angka salah; dig block otomatis berjalan sejak 0.24.133 (angkanya diuji di uji_p11.py K1)
 R7 mode 'dunia': koordinat file tidak berubah, hanya arah blok; R8 bearing 90 = tanpa rotasi
 R9 panel menampilkan keterangan rotasi; tanpa error halaman
 Pakai: python tools/uji/uji_bm_rotasi.py
@@ -60,9 +60,9 @@ with sync_playwright() as pw:
     if P2:
         ux, uy = P2[0][1] - P2[0][0], P2[1][1] - P2[1][0]; L = math.hypot(ux, uy); ok5 = abs(L - S) < 1e-6 and abs(ux / L - ex[0]) < 1e-6 and abs(uy / L - ex[1]) < 1e-6
     cek('R5 denah 2D: sisi blok searah sumbu X model', ok5, P2 and [round(v, 3) for v in P2[0][:3]])
-    pesan.clear(); pg.evaluate("dbAuto();0"); pg.wait_for_timeout(300)
-    dlg = pg.evaluate("(document.getElementById('gcgDlg')||{}).innerText||''"); pg.evaluate("window.GCG&&GCG.close?GCG.close():(document.getElementById('gcgDlg')&&document.getElementById('gcgDlg').remove());0")
-    cek('R6 dig block otomatis dicegat dengan pesan', any('terotasi' in s for s in pesan) or 'terotasi' in dlg, (pesan or [dlg])[:1])
+    dicegat = lambda f: (pesan.clear(), pg.evaluate("()=>{%s;}" % f), pg.wait_for_timeout(300), pg.evaluate("(document.getElementById('gcgDlg')||{}).innerText||''"), pg.evaluate("window.GCG&&GCG.close?GCG.close():(document.getElementById('gcgDlg')&&document.getElementById('gcgDlg').remove());0"))[3] + ' '.join(pesan)
+    t = dicegat('amRun()'); cek('R6 as-mined dicegat dengan pesan', 'terotasi' in t, t[:120])
+    t = dicegat("BX.ui.attr='AU';dbAuto()"); q = pg.evaluate("[DB.msg||'',DG.S.length]"); cek('R6 dig block otomatis tidak lagi dicegat', 'terotasi' not in t and bool(q[0]), (t[:120], q))
     cek('R9 panel menampilkan keterangan rotasi', 'bearing 120' in M['info'], M['info'][-120:])
     M2 = pg.evaluate(IMPOR, [CSV, b, 'dunia'])
     cek('R7 mode dunia: koordinat tidak berubah, rotasi tercatat', abs(M2['x'][0] - (X0 + S / 2)) < 1e-9 and abs(M2['y'][7] - (Y0 + S / 2)) < 1e-9 and M2['rot'] and M2['rot']['mode'] == 'dunia')

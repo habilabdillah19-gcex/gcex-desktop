@@ -54,10 +54,13 @@ function lyAuditCsv(){var m=BX.m;if(!m){alert('Import block model dulu.');return
   var sep=';',dec=',',f=function(v,d){if(v===''||v==null)return '';if(typeof v!=='number')return String(v).indexOf(sep)>=0?'"'+v+'"':v;return isFinite(v)?(d==null?String(v):v.toFixed(d)).replace('.',dec):'';};
   var hdr=['Poligon','Nama','X','Y','Z','DX','DY','DZ',ga,(U.sgCol||'SG')+' (asli)','Luas terpotong m2','Tebal di flitch m','Vol presisi m3','SG dipakai','Ton presisi','Metal presisi g','Titik tengah masuk (Surpac)','Vol Surpac m3','Ton Surpac','Metal Surpac g','Catatan'],out=[hdr.join(sep)],SUM=[];
   var C=lyCandZ(B[1],B[0]);
+  /* model terotasi: potongan blok dihitung di kerangka model (sama dengan lyTon); titik tengah tetap di koordinat lapangan */
+  var K=m.rot?BMR.lokal(m):null,mx=K?K.m.x:m.x,my=K?K.m.y:m.y;
   it.forEach(function(o,k){var P=o.r,b=R[k].b,ex=[];R.forEach(function(q,j){if(j===k||q.a>=R[k].a)return;if(q.b[0]<b[0]||q.b[1]>b[1]||q.b[2]<b[2]||q.b[3]>b[3])return;if(q.p.every(function(v){return lyIn(P,v[0],v[1]);}))ex.push(q);});
+    var PK=K?P.map(K.dari):P,bk=K?lyBB(PK):b,xk=K?ex.map(function(q){var p=q.p.map(K.dari);return{p:p,b:lyBB(p)};}):ex;
     var s={vp:0,tp:0,mp:0,vs:0,ts:0,ms:0,n0:0,ar:0};
-    for(var t=0;t<C.length;t++){var i=C[t],hx=m.sx[i]/2,hy=m.sy[i]/2,x=m.x[i],y=m.y[i],z=m.z[i];if(x+hx<b[0]||x-hx>b[1]||y+hy<b[2]||y-hy>b[3])continue;
-      var ov=lyOv(i,B,md),rc=[x-hx,x+hx,y-hy,y+hy],ar=ov>0?lyClip(P,rc):0;if(ar>1e-6)ex.forEach(function(Q){if(!(rc[1]<Q.b[0]||rc[0]>Q.b[1]||rc[3]<Q.b[2]||rc[2]>Q.b[3]))ar-=lyClip(Q.p,rc);});if(ar<=1e-6)ar=0;
+    for(var t=0;t<C.length;t++){var i=C[t],hx=m.sx[i]/2,hy=m.sy[i]/2,x=m.x[i],y=m.y[i],z=m.z[i],kx=mx[i],ky=my[i];if(kx+hx<bk[0]||kx-hx>bk[1]||ky+hy<bk[2]||ky-hy>bk[3])continue;
+      var ov=lyOv(i,B,md),rc=[kx-hx,kx+hx,ky-hy,ky+hy],ar=ov>0?lyClip(PK,rc):0;if(ar>1e-6)xk.forEach(function(Q){if(!(rc[1]<Q.b[0]||rc[0]>Q.b[1]||rc[3]<Q.b[2]||rc[2]>Q.b[3]))ar-=lyClip(Q.p,rc);});if(ar<=1e-6)ar=0;
       var cin=(z>B[1]+1e-9&&z<=B[0]+1e-9)&&lyInS(P,x,y)&&!ex.some(function(Q){return lyIn(Q.p,x,y)&&!lyOnEdge(Q.p,x,y);});if(!ar&&!cin)continue;
       var raw=sgA?sgA[i]:NaN,sg=bxSGv(raw),g=G?G[i]:NaN,vp=ar*ov,tp=vp*sg,vs=cin?m.sx[i]*m.sy[i]*m.sz[i]:0,ts=vs*sg;s.vp+=vp;s.tp+=tp;s.vs+=vs;s.ts+=ts;s.ar+=ar*ov/fh;if(isFinite(g)){s.mp+=tp*g;s.ms+=ts*g;}if(sgA&&!(isFinite(raw)&&raw>0))s.n0++;
       out.push([k+1,o.name,x,y,z,m.sx[i],m.sy[i],m.sz[i],g,raw,ar,ov,vp,sg,tp,isFinite(g)?tp*g:'',cin?'Ya':'Tidak',vs,ts,isFinite(g)?ts*g:'',(sgA&&!(isFinite(raw)&&raw>0))?'SG<=0':''].map(function(v,j){return j<2||j===16||j===20?f(v):f(v,j>=2&&j<=4?3:4);}).join(sep));}

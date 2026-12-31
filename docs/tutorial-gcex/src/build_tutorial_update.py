@@ -1362,7 +1362,7 @@ B.append('<p>Tampilan &amp; performa &rarr; <b>Bahasa &middot; Language</b>: Bah
          'Tahap 1 menerjemahkan menu, tombol, judul panel, label, Project Tree dan tooltip; pesan &amp; laporan masih Bahasa Indonesia. Data tidak ikut diterjemahkan.</p>')
 B.append('<h3>16zd. Block model terotasi (Block Model 0.24.112)</h3>')
 B.append('<p>Import block model (CSV) &rarr; <b>Rotasi model</b>: isi <i>Bearing sumbu X model</i> seperti di Surpac (90 = tidak diputar) dan pilih apakah koordinat file sudah koordinat lapangan atau masih lokal model. '
-         'Tampilan 3D, sayatan, filter, statistik dan laporan grade &times; tonase memperhitungkan rotasi. Dig block otomatis, snap sudut blok, komposit flitch dan as-mined belum mendukung model terotasi.</p>')
+         'Tampilan 3D, sayatan, filter, statistik dan laporan grade &times; tonase memperhitungkan rotasi. Dig block otomatis dan tonase dig block mendukung model terotasi sejak 0.24.133; snap sudut blok, komposit flitch dan as-mined belum.</p>')
 B.append('<h3>16ze. Sambungkan file (Block Model 0.24.114 / Drillhole 0.24.116)</h3>')
 B.append('<p>File sumber proyek yang dipindah dicari otomatis di subfolder folder proyek; bila tidak ketemu muncul jendela <b>Sambungkan file</b> &rarr; <b>Cari file&hellip;</b> (nama &amp; ukuran dicek, bisa langsung disalin ke folder proyek\\sumber\\). <b>Lewati</b> membuka proyek tanpa file itu.</p>')
 

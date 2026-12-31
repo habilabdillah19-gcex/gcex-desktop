@@ -10,7 +10,9 @@
    statistik, tonase = volume x SG) otomatis benar karena volume blok tidak berubah oleh rotasi.
    Yang dihitung ulang memperhitungkan rotasi: kubus 3D (bxTraces, dihitung di kerangka lokal lalu diputar), sayatan 2D
    (bxTraces2D: denah = persegi panjang miring), pemilihan blok dalam slab (bxSlabHit), jejak bukaan topografi (topopit_bm).
-   Alat berbasis grid sumbu-lapangan (dig block otomatis, garis luar blok, snap sudut blok, komposit flitch, as-mined)
+   BM 0.24.133 (keputusan pemilik 26 Des 2026, sama dengan native): tonase dig block, dig block otomatis, dan audit CSV
+   dihitung di kerangka model (BMR.lokal: semua blok sejajar sumbu), lalu bentuknya diputar kembali ke lapangan.
+   Alat berbasis grid sumbu-lapangan (garis luar blok, snap sudut blok, komposit warna flitch, as-mined)
    BELUM mendukung model terotasi: dicegat di sini dengan pesan, bukan memberi angka yang salah. */
 (function () {
   'use strict';
@@ -55,7 +57,8 @@
         X[i] = lx; Y[i] = ly; if (lx < e[0]) e[0] = lx; if (lx > e[1]) e[1] = lx; if (ly < e[2]) e[2] = ly; if (ly > e[3]) e[3] = ly;
       }
       var v = { n: n, x: X, y: Y, z: m.z, sx: m.sx, sy: m.sy, sz: m.sz, ext: e, s0: m.s0, num: m.num, cat: m.cat };
-      c = { m: v, ke: function (lx, ly) { return [P0[0] + lx * R.ex[0] + ly * R.ey[0], P0[1] + lx * R.ex[1] + ly * R.ey[1]]; } };
+      c = { m: v, ke: function (lx, ly) { return [P0[0] + lx * R.ex[0] + ly * R.ey[0], P0[1] + lx * R.ex[1] + ly * R.ey[1]]; },
+        dari: function (p) { var dx = p[0] - P0[0], dy = p[1] - P0[1]; return [dx * R.ex[0] + dy * R.ex[1], dx * R.ey[0] + dy * R.ey[1]]; } };
       lokCache.set(m, c); return c;
     },
 
@@ -84,7 +87,7 @@
   };
 
   /* ---- alat berbasis grid sumbu-lapangan: belum mendukung model terotasi ---- */
-  var PESAN = 'Block model ini terotasi. Fitur ini (dig block otomatis, garis luar blok, snap sudut blok, komposit / tonase flitch, as-mined) belum mendukung block model terotasi — hasilnya akan salah, jadi dihentikan. Tampilan 3D, sayatan, filter, statistik dan laporan grade × tonase tetap bisa dipakai.';
+  var PESAN = 'Block model ini terotasi. Fitur ini (garis luar blok, snap sudut blok, komposit warna flitch, as-mined) belum mendukung block model terotasi — hasilnya akan salah, jadi dihentikan. Tampilan 3D, sayatan, filter, statistik, dig block otomatis, tonase dig block, dan laporan grade × tonase tetap bisa dipakai.';
   var sudah = false;
   var beritahu = function (keras) { if (keras) { alert(PESAN); return; } if (sudah) return; sudah = true; try { if (window.msg) msg(PESAN, true); } catch (e) { } };
   var cegat = function (nm, keras, nilai) {
@@ -92,6 +95,6 @@
     var g = function () { if (window.BX && BX.m && BX.m.rot) { beritahu(keras); return nilai; } return f.apply(this, arguments); };
     try { window[nm] = g; } catch (e) { }
   };
-  [['amRun', true], ['dbAuto', true], ['bxOutline', true], ['lyTon', false, null], ['lyComp', false, null],
+  [['amRun', true], ['bxOutline', true], ['lyComp', false, null],
    ['dbCorners', false, null], ['bxCorners', false, null], ['dmBMPick', false]].forEach(function (a) { cegat(a[0], a[1], a[2]); });
 })();
