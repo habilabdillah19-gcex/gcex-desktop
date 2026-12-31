@@ -110,6 +110,8 @@ Sebelum push: uji regresi aplikasi yang diubah, `python tools/rilis/kemas_rilis.
   native dulu). Berikutnya: laporan ore loss & dilusi per flitch, pelindung hasil otomatis, dan satu saringan topografi / pit untuk dig block.
 - **Perbaikan laporan B1–B14 (30 Des 2026)** selesai di Block Model 0.24.132 dan native 0.15.0 (`PANDUAN_INSTALL.md` bagian 414). Tertunda: contoh DTM biner
   berekaman 29 bita dari pemilik dan pilihan *partial percentage* (menunggu hasil Surpac).
+- **Tiga keputusan 26 Des 2026** (volume nol = 0 t, dig block pada model berotasi, pulau vein terbuka tidak dijumlahkan) sejak Block Model 0.24.133 sama di
+  HTML dan native (`PANDUAN_INSTALL.md` bagian 416). As-mined pada model berotasi masih ditolak di keduanya. Drillhole 0.24.134 belum memuatnya.
 - **Migrasi / kloning ke repo lain dibatalkan** (pemilik, 30 Des 2026): semua pekerjaan di repo ini; tidak ada kit. Lisensi tetap dipertahankan di semua aplikasi.
 - **Block Model native vs Surpac (menunggu hasil Surpac dari pemilik, 27 Des 2026)**: acuan uji native selama ini HTML, bukan Surpac.
   Paket uji rekaan `Uji_Surpac_GCEx.zip` (model sejajar utara, versi octree-nya, centroid model berotasi, satu poligon, petunjuk + isian)

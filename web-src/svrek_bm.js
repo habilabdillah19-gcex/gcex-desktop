@@ -36,6 +36,7 @@
   SVK.hitung = function () {
     var p = SV.per(); if (!p) return; var o = O(p), r = SV.R(p);
     if (!r) { alert('Bangun solid periode ini dulu.'); return; }
+    if (SV.nBuka(r.IS)) { alert(SV.nBuka(r.IS) + ' pulau tidak tertutup. Betulkan poligonnya, lalu bangun solid lagi.'); return; }
     var M = models().filter(function (m) { return o.mods.indexOf(m.name) >= 0; });
     if (!M.length) { alert('Centang minimal satu wireframe model (Import Wireframe Geologi).'); return; }
     SVK.busy = true; SV.panel();
