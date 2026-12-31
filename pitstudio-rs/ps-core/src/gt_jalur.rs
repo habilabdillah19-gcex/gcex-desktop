@@ -78,11 +78,26 @@ pub fn hitung(m: &ModelBlok, s: &Simulasi, topo: &Raster, a: &Aturan) -> Result<
             o.fleet.push(h.2);
         };
         let ns = sub_n(m, &smin, b);
-        if !a.proporsional && ns[0] * ns[1] * ns[2] > 1 {
+        if ns[0] * ns[1] * ns[2] > 1 {
             // blok induk octree: tiap sub-blok ke kotak & periodenya sendiri
             let mut w: Vec<((usize, usize), f64)> = Vec::new();
             each_kol(m, ns, b, |x, y, kol| {
                 let Some(c) = kotak(x, y) else { return };
+                let mut isi = |h: usize, f: f64| match w.iter_mut().find(|q| q.0 == (c, h)) {
+                    Some(q) => q.1 += f,
+                    None => w.push(((c, h), f)),
+                };
+                if a.proporsional {
+                    let mut zp = g.z0[c] as f64;
+                    for (h, q) in riw[c].iter().enumerate() {
+                        let f = kol.irisan(q.1, zp);
+                        if f > 0.0 {
+                            isi(h, f);
+                        }
+                        zp = q.1;
+                    }
+                    return;
+                }
                 // sub-blok masuk ke penggalian pertama yang melewati pusatnya; dicatat dari bawah ke atas
                 let mut e = kol.rentang(f64::NEG_INFINITY, g.z0[c] as f64, true).1;
                 let mut l: Vec<(usize, i64)> = Vec::new();
@@ -94,11 +109,7 @@ pub fn hitung(m: &ModelBlok, s: &Simulasi, topo: &Raster, a: &Aturan) -> Result<
                     }
                 }
                 for (h, jml) in l.into_iter().rev() {
-                    let f = jml as f64 * kol.w;
-                    match w.iter_mut().find(|q| q.0 == (c, h)) {
-                        Some(q) => q.1 += f,
-                        None => w.push(((c, h), f)),
-                    }
+                    isi(h, jml as f64 * kol.w);
                 }
             });
             w.iter().for_each(|((c, h), f)| catat(*c, &riw[*c][*h], *f));

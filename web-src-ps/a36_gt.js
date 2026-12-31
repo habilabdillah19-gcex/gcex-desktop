@@ -116,8 +116,9 @@ function gtPhase(F){const Sm=F.sim,Gd=F.grid,m=GT.m,{nx,ny,z0}=Gd,n=nx*ny,NP=Sm.
  const HP=new Int32Array(cnt[n]),HZ=new Float32Array(cnt[n]),HO=new Int8Array(cnt[n]),w=cnt.slice(0,n);for(let p=0;p<NP;p++){const C=Sm.DC[p],Z=Sm.DZ[p],Ow=Sm.DO?Sm.DO[p]:null;for(let i=0;i<C.length;i++){const k=w[C[i]]++;HP[k]=p;HZ[k]=Z[i];HO[k]=Ow?Ow[i]:0;}}
  const G=m.num[GT.attr],SGa=GT.sg?m.num[GT.sg]:null,SX=GT.sx?m.num[GT.sx]:null,prop=GT.rule==='prop',out=[],VO=[],EX=gtExCols(m),XV=[];let nIn=0;
  for(let b=0;b<m.n;b++){
-  if(!prop&&gtSubBesar(m,b)){/* 0.1.39: blok induk → sub-blok minimum; tiap sub-blok ke kotak jadwal & periode menurut pusatnya */const vol=m.sx[b]*m.sy[b]*m.sz[b];let sg=SGa?SGa[b]:GT.sgc;if(!(sg>=0))sg=GT.sgc;const g=G?G[b]:NaN,k=gtCls(g),sul=gtCat(SX?SX[b]:NaN),W=new Map();
+  if(gtSubBesar(m,b)){/* 0.1.39: blok induk → sub-blok minimum; tiap sub-blok ke kotak jadwal & periode menurut pusatnya */const vol=m.sx[b]*m.sy[b]*m.sz[b];let sg=SGa?SGa[b]:GT.sgc;if(!(sg>=0))sg=GT.sgc;const g=G?G[b]:NaN,k=gtCls(g),sul=gtCat(SX?SX[b]:NaN),W=new Map();
    gtEachKol(m,b,(sx,sy,Q)=>{const s2=sx*Gd.ux+sy*Gd.uy,q2=sx*Gd.vx+sy*Gd.vy,i2=Math.floor((s2-Gd.s0)/Gd.bx),j2=Math.floor((q2-Gd.t0)/Gd.by);if(!(i2>=0&&j2>=0&&i2<nx&&j2<ny))return;const c2=j2*nx+i2;if(cnt[c2]===cnt[c2+1]||!(z0[c2]===z0[c2]))return;
+    if(prop){const zb=Q.z0-Q.dz/2,zu=zb+Q.nz*Q.dz;let zp=z0[c2];for(let h=cnt[c2];h<cnt[c2+1];h++){const t=Math.min(zp,zu)-Math.max(HZ[h],zb);if(t>0){const f=t/Q.dz*Q.w,o=W.get(h);if(o)o[0]+=f;else W.set(h,[f,c2]);}zp=HZ[h];}return;}
     /* sub-blok masuk ke penggalian pertama yang melewati pusatnya; dicatat dari bawah ke atas */let e=gtKolRentang(Q,-Infinity,z0[c2],true)[1];const L=[];for(let h=cnt[c2];h<cnt[c2+1];h++){const a=gtKolRentang(Q,HZ[h],Infinity,true)[0];if(a<=e){L.push([h,(e-a+1)*Q.w]);e=a-1;}}
     for(let i=L.length-1;i>=0;i--){const [h,f]=L[i],o=W.get(h);if(o)o[0]+=f;else W.set(h,[f,c2]);}});
    for(const [h,[fw,c2]] of W){out.push(HP[h],HO[h],k,vol*sg*fw,g,sul,c2);VO.push(vol*fw);gtExPush(XV,EX,b);}if(W.size)nIn++;continue;}
@@ -171,13 +172,19 @@ function gtSubMin(m){if(m._smin)return m._smin;const L=m.mdl&&m.mdl.lvSub,R=m.md
 function gtSubN(m,b){const S=gtSubMin(m);let nx=Math.max(1,Math.round(m.sx[b]/S.x)),ny=Math.max(1,Math.round(m.sy[b]/S.y)),nz=Math.max(1,Math.round(m.sz[b]/S.z));while(nx*ny>4194304){nx=Math.ceil(nx/2);ny=Math.ceil(ny/2);}return [nx,ny,nz];}
 function gtSubBesar(m,b){const n=gtSubN(m,b);return n[0]*n[1]*n[2]>1;}
 /* fn(x,y,K) per kolom sub-blok; pusat ke-k = K.z0 + k × K.dz, tiap sub-blok = K.w bagian volume blok */
-function gtEachKol(m,b,fn){const [nx,ny,nz]=gtSubN(m,b),dx=m.sx[b]/nx,dy=m.sy[b]/ny,dz=m.sz[b]/nz,x0=m.x[b]-m.sx[b]/2+dx/2,y0=m.y[b]-m.sy[b]/2+dy/2,K={z0:m.z[b]-m.sz[b]/2+dz/2,dz,nz,w:1/(nx*ny*nz)};
+function gtEachKol(m,b,fn){const [nx,ny,nz]=gtSubN(m,b),dx=m.sx[b]/nx,dy=m.sy[b]/ny,dz=m.sz[b]/nz,x0=m.x[b]-m.sx[b]/2+dx/2,y0=m.y[b]-m.sy[b]/2+dy/2,K={z0:m.z[b]-m.sz[b]/2+dz/2,dx,dy,dz,nz,w:1/(nx*ny*nz)};
  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)fn(x0+i*dx,y0+j*dy,K);}
 /* sub-blok pertama & terakhir yang pusatnya di [za,zb] (tegas = di antara, tanpa batasnya) */
 function gtKolRentang(K,za,zb,tegas){const {z0,dz,nz}=K;let a=Math.min(nz,Math.max(0,Math.floor((za-z0)/dz)-1));while(a<nz&&!(tegas?z0+a*dz>za:z0+a*dz>=za))a++;
  let e=Math.max(-1,Math.min(nz-1,Math.ceil((zb-z0)/dz)+1));while(e>=0&&!(tegas?z0+e*dz<zb:z0+e*dz<=zb))e--;return [a,e];}
 /* sub-blok a…e dibagi per bench setinggi hb menurut pusatnya → fn(nomor bench, bagian volume) */
-function gtKolBench(K,a,e,hb,fn){const {z0,dz,w}=K,B=k=>Math.floor((z0+k*dz)/hb);let k=a;while(k<=e){const b=B(k);let q=Math.max(k,Math.min(e,Math.ceil(((b+1)*hb-z0)/dz)));while(q>k&&B(q)>b)q--;while(q<e&&B(q+1)===b)q++;fn(b,(q-k+1)*w);k=q+1;}}
+function gtKolBench(K,a,e,hb,fn){const {z0,dz,w}=K,B=k=>Math.floor((z0+k*dz)/hb);let k=a;while(k<=e){const b=B(k);let q=Math.max(k,Math.min(e,Math.ceil(((b+1)*hb-z0)/dz)));while(q>k&&B(q)>b)q--;while(q<e&&B(q+1)===b)q++;fn(b,(q-k+1)*w,k,q);k=q+1;}}
+/* 0.1.56, aturan proporsional pada blok gabungan: bagian kolom sub-blok di antara za dan zb, per bench menurut pusat tiap sub-blok → fn(nomor bench,
+   bagian volume). Hasilnya sama dengan model yang ditulis dalam blok minimum. Dulu satu blok gabungan diwakili 4 × 4 kolom, poligon dan bench-nya
+   menurut pusat blok utuh. */
+function gtKolBagi(K,za,zb,hb,fn){const h=K.dz/2,[a,e]=gtKolRentang(K,za-h,zb+h,true);gtKolBench(K,a,e,hb,(b,_,p,q)=>{const t=Math.min(zb,K.z0+q*K.dz+h)-Math.max(za,K.z0+p*K.dz-h);if(t>0)fn(b,t/K.dz*K.w);});}
+/* tapak kolom sub-blok dibagi PX.n × PX.n sinar seperti pxFrac; mengembalikan apakah ada sinar di dalam kedua permukaan */
+function gtKolSinar(K,fT,fD,x,y,hb,fn){const n=PX.n,w=1/(n*n);let ada=false;for(let a=0;a<n;a++)for(let b=0;b<n;b++){const xx=x-K.dx/2+(a+0.5)*K.dx/n,yy=y-K.dy/2+(b+0.5)*K.dy/n,d=fD(xx,yy);if(!(d===d))continue;const t=fT(xx,yy);if(!(t===t))continue;ada=true;gtKolBagi(K,d,t,hb,(k,f)=>fn(k,f*w));}return ada;}
 /* indeks kolom blok; sel minimal 5 m supaya blok gabungan ratusan meter tidak didaftarkan ke ratusan ribu sel. mz: semua blok yang menyentuh
    kolom di bawah topografi termuat, jadi hanya celah setipis satu sub-blok minimum yang dianggap tertutup (dulu: setinggi blok terbesar) */
 function gtCov(m){if(m._cov)return m._cov;let hs=1e9,x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;for(let b=0;b<m.n;b++){hs=Math.min(hs,m.sx[b],m.sy[b]);x0=Math.min(x0,m.x[b]-m.sx[b]/2);y0=Math.min(y0,m.y[b]-m.sy[b]/2);x1=Math.max(x1,m.x[b]+m.sx[b]/2);y1=Math.max(y1,m.y[b]+m.sy[b]/2);}
@@ -222,9 +229,9 @@ async function gtDesign(){if(!GT.file)throw new Error('Muat block model .mdl dul
   const Gr=m.num[GT.attr],SGa=GT.sg?m.num[GT.sg]:null,SX=GT.sx?m.num[GT.sx]:null,prop=GT.rule==='prop',out=[],VO=[],EX=gtExCols(m),XV=[],kT=Math.ceil(zhi/Hb),NB=kT-Math.floor(zlo/Hb)+1;let nIn=0;
   const fT=pxTopoFn(tp),fD=pxDesFn(d),PXon=!!(fT&&fD);GT.pxNote=pxInfo(tp,d);
   for(let b=0;b<m.n;b++){const x=m.x[b],y=m.y[b],cz=m.z[b],hz=m.sz[b]/2;let f=1;
-   if(!prop&&gtSubBesar(m,b)){/* 0.1.39: blok induk → sub-blok minimum, aturan pusat yang sama per sub-blok; bench dari pusat sub-blok */const W=new Map();
-    gtEachKol(m,b,(sx,sy,Q)=>{if(PG&&!inPG(sx,sy))return;let zd,zt;if(PXon){zd=fD(sx,sy);zt=zd===zd?fT(sx,sy):NaN;}else{zd=gridZ(G,sx,sy);zt=gridZ(tp.G,sx,sy);}if(!(zd===zd)||!(zt===zt)||(!PXon&&!(zd<zt-0.05)))return;
-     const [a,e]=gtKolRentang(Q,zd,zt,!PXon);gtKolBench(Q,a,e,Hb,(k,f)=>{const bi=Math.max(0,Math.min(NB-1,kT-1-k));W.set(bi,(W.get(bi)||0)+f);});});
+   if(gtSubBesar(m,b)){/* 0.1.39: blok induk → sub-blok minimum, aturan yang sama per sub-blok; bench dari pusat sub-blok */const W=new Map(),isi=(k,f)=>{const bi=Math.max(0,Math.min(NB-1,kT-1-k));W.set(bi,(W.get(bi)||0)+f);};
+    gtEachKol(m,b,(sx,sy,Q)=>{if(PG&&!inPG(sx,sy))return;if(prop&&PXon){gtKolSinar(Q,fT,fD,sx,sy,Hb,isi);return;}let zd,zt;if(PXon){zd=fD(sx,sy);zt=zd===zd?fT(sx,sy):NaN;}else{zd=gridZ(G,sx,sy);zt=gridZ(tp.G,sx,sy);}if(!(zd===zd)||!(zt===zt)||(!PXon&&!(zd<zt-0.05)))return;
+     if(prop){gtKolBagi(Q,zd,zt,Hb,isi);return;}const [a,e]=gtKolRentang(Q,zd,zt,!PXon);gtKolBench(Q,a,e,Hb,isi);});
     if(W.size){let sg=SGa?SGa[b]:GT.sgc;if(!(sg>=0))sg=GT.sgc;const g=Gr[b],v=m.sx[b]*m.sy[b]*m.sz[b],kc=gtCls(g),ct=gtCat(SX?SX[b]:NaN);for(const [bi,fw] of W){out.push(bi,0,kc,v*sg*fw,g,ct,0);VO.push(v*fw);gtExPush(XV,EX,b);}nIn++;}continue;}
    if(PG&&!inPG(x,y))continue;
    if(PXon){/* resep GC-Ex: TIN presisi; pusat blok di bawah/pada topografi dan di atas/pada desain */if(!prop){const zd=fD(x,y);if(!(zd===zd))continue;const zt=fT(x,y);if(!(zt===zt)||cz>zt||cz<zd)continue;}else{f=pxFrac(fT,fD,x,y,cz,m.sx[b],m.sy[b],m.sz[b]);if(!(f>0))continue;}}

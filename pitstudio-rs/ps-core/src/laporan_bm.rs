@@ -349,18 +349,27 @@ pub fn laporan_desain(m: &ModelBlok, topo: Permukaan, des: Permukaan, a: &Aturan
         let (sx, sy, sz) = (m.sx[b] as f64, m.sy[b] as f64, m.sz[b] as f64);
         let hz = sz / 2.0;
         let n = sub_n(m, &smin, b);
-        if !prop && n[0] * n[1] * n[2] > 1 {
+        if n[0] * n[1] * n[2] > 1 {
             let mut w: Vec<(i64, f64)> = Vec::new();
             each_kol(m, n, b, |x, y, kol| {
                 if !masuk(x, y) {
+                    return;
+                }
+                let isi = |k: i64, f: f64| tambah(&mut w, (kt - 1 - k).clamp(0, nb as i64 - 1), f);
+                if let (true, Some(t)) = (prop, ft) {
+                    kol.sinar(t, fd, x, y, hb, isi);
                     return;
                 }
                 let (zd, zt) = if px_on { (nan(fd.unwrap().z(x, y)), nan(ft.unwrap().z(x, y))) } else { (g.z(x, y), topo.raster.z(x, y)) };
                 if zd.is_nan() || zt.is_nan() || (!px_on && !(zd < zt - 0.05)) {
                     return;
                 }
+                if prop {
+                    kol.bagi(zd, zt, hb, isi);
+                    return;
+                }
                 let (a, e) = kol.rentang(zd, zt, !px_on);
-                kol.per_bench(a, e, hb, |k, f| tambah(&mut w, (kt - 1 - k).clamp(0, nb as i64 - 1), f));
+                kol.per_bench(a, e, hb, isi);
             });
             if !w.is_empty() {
                 let sg = sg_dari(a, sga, b);
@@ -553,7 +562,7 @@ pub fn laporan_topo(m: &ModelBlok, topo: Permukaan, a: &Aturan, o: &OpsiLaporan)
             continue;
         }
         let n = sub_n(m, &smin, b);
-        if !prop && n[0] * n[1] * n[2] > 1 {
+        if n[0] * n[1] * n[2] > 1 {
             let mut w: Vec<(i64, f64)> = Vec::new();
             let (mut in_p, mut in_d) = (false, false);
             each_kol(m, n, b, |x, y, kol| {
@@ -561,13 +570,22 @@ pub fn laporan_topo(m: &ModelBlok, topo: Permukaan, a: &Aturan, o: &OpsiLaporan)
                     return;
                 }
                 in_p = true;
+                let isi = |k: i64, f: f64| tambah(&mut w, k, f);
+                if let (true, Some(t)) = (prop, ft) {
+                    in_d |= kol.sinar(t, None, x, y, hb, isi);
+                    return;
+                }
                 let z = zt(x, y);
                 if z.is_nan() {
                     return;
                 }
                 in_d = true;
+                if prop {
+                    kol.bagi(f64::NEG_INFINITY, z, hb, isi);
+                    return;
+                }
                 let (a, e) = kol.rentang(f64::NEG_INFINITY, z, false);
-                kol.per_bench(a, e, hb, |k, f| tambah(&mut w, k, f));
+                kol.per_bench(a, e, hb, isi);
             });
             if in_p && !in_d {
                 n_ext += 1;

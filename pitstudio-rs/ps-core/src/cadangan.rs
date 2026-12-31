@@ -360,6 +360,8 @@ pub(crate) fn sub_n(m: &ModelBlok, s: &[f64; 3], q: usize) -> [i64; 3] {
 /// Satu kolom sub-blok: pusat ke-k di `z0 + k × dz`, tiap sub-blok = `w` bagian volume bloknya.
 pub(crate) struct Kolom {
     z0: f64,
+    dx: f64,
+    dy: f64,
     dz: f64,
     nz: i64,
     pub(crate) w: f64,
@@ -386,6 +388,48 @@ impl Kolom {
 
     /// `gtKolBench`: sub-blok a … e dibagi per bench setinggi `hb` menurut pusatnya → f(nomor bench, bagian volume).
     pub(crate) fn per_bench(&self, a: i64, e: i64, hb: f64, mut f: impl FnMut(i64, f64)) {
+        self.kelompok(a, e, hb, |b, p, q| f(b, (q - p + 1) as f64 * self.w));
+    }
+
+    /// bagian kolom di antara `za` dan `zb` (aturan proporsional).
+    pub(crate) fn irisan(&self, za: f64, zb: f64) -> f64 {
+        let b = self.z0 - self.dz / 2.0;
+        (zb.min(b + self.nz as f64 * self.dz) - za.max(b)).max(0.0) / self.dz * self.w
+    }
+
+    /// `gtKolBagi`: bagian kolom di antara `za` dan `zb`, per bench menurut pusat tiap sub-blok. Aturan proporsional pada blok gabungan sama dengan
+    /// model yang ditulis dalam blok minimum (sampai 0.9.10: 4 × 4 kolom untuk seluruh blok, poligon dan bench dari pusatnya).
+    pub(crate) fn bagi(&self, za: f64, zb: f64, hb: f64, mut f: impl FnMut(i64, f64)) {
+        let h = self.dz / 2.0;
+        let (a, e) = self.rentang(za - h, zb + h, true);
+        self.kelompok(a, e, hb, |b, p, q| {
+            let t = zb.min(self.z(q) + h) - za.max(self.z(p) - h);
+            if t > 0.0 {
+                f(b, t / self.dz * self.w);
+            }
+        });
+    }
+
+    /// `gtKolSinar`: tapak kolom dibagi 4 × 4 sinar seperti `px_frac`; benar bila ada sinar di dalam kedua permukaan.
+    pub(crate) fn sinar(&self, ft: &Tin, fd: Option<&Tin>, x: f64, y: f64, hb: f64, mut f: impl FnMut(i64, f64)) -> bool {
+        let n = 4;
+        let w = 1.0 / (n * n) as f64;
+        let mut ada = false;
+        for a in 0..n {
+            for b in 0..n {
+                let xx = x - self.dx / 2.0 + (a as f64 + 0.5) * self.dx / n as f64;
+                let yy = y - self.dy / 2.0 + (b as f64 + 0.5) * self.dy / n as f64;
+                let Some(d) = fd.map_or(Some(f64::NEG_INFINITY), |d| d.z(xx, yy)) else { continue };
+                let Some(t) = ft.z(xx, yy) else { continue };
+                ada = true;
+                self.bagi(d, t, hb, |k, v| f(k, v * w));
+            }
+        }
+        ada
+    }
+
+    /// sub-blok a … e dikelompokkan per bench menurut pusatnya → f(nomor bench, sub-blok pertama, terakhir).
+    fn kelompok(&self, a: i64, e: i64, hb: f64, mut f: impl FnMut(i64, i64, i64)) {
         let bench = |k: i64| (self.z(k) / hb).floor();
         let mut k = a;
         while k <= e {
@@ -397,7 +441,7 @@ impl Kolom {
             while q < e && bench(q + 1) == b {
                 q += 1;
             }
-            f(b as i64, (q - k + 1) as f64 * self.w);
+            f(b as i64, k, q);
             k = q + 1;
         }
     }
@@ -409,7 +453,7 @@ pub(crate) fn each_kol(m: &ModelBlok, n: [i64; 3], q: usize, mut f: impl FnMut(f
     let (sx, sy, sz) = (m.sx[q] as f64, m.sy[q] as f64, m.sz[q] as f64);
     let (dx, dy, dz) = (sx / nx as f64, sy / ny as f64, sz / nz as f64);
     let (x0, y0, z0) = (m.x[q] - sx / 2.0 + dx / 2.0, m.y[q] - sy / 2.0 + dy / 2.0, m.z[q] - sz / 2.0 + dz / 2.0);
-    let k = Kolom { z0, dz, nz, w: 1.0 / (nx * ny * nz) as f64 };
+    let k = Kolom { z0, dx, dy, dz, nz, w: 1.0 / (nx * ny * nz) as f64 };
     for i in 0..nx {
         for j in 0..ny {
             f(x0 + i as f64 * dx, y0 + j as f64 * dy, &k);
@@ -632,11 +676,24 @@ pub fn hitung(g: &GridHitung, l: &Lantai, bm: Option<(&ModelBlok, Option<&Tin>, 
         };
         for q in 0..m.n {
             let n = sub_n(m, &smin, q);
-            if !a.proporsional && n[0] * n[1] * n[2] > 1 {
+            if n[0] * n[1] * n[2] > 1 {
                 // blok induk octree → sub-blok minimum; bobot per blok tambang (urutan sisip Map JS)
                 let mut w: IndexMap<(i32, i32, i32), f64> = IndexMap::new();
                 each_kol(m, n, q, |sx, sy, kol| {
                     let Some(c) = sel(sx, sy).filter(|&c| !luar(c)) else { return };
+                    let mut isi = |k: i64, f: f64| {
+                        let key = (k as i32, l.cs[c] - l.smin + 1, l.cb[c] - l.bmin + 1);
+                        if px.is_some() {
+                            mm.entry(key).or_insert_with(|| baru(key.0, key.1, key.2));
+                        } else if !mm.contains_key(&key) {
+                            return;
+                        }
+                        *w.entry(key).or_insert(0.0) += f;
+                    };
+                    if let (true, Some((t, d))) = (a.proporsional, px) {
+                        kol.sinar(t, Some(d), sx, sy, bh, isi);
+                        return;
+                    }
                     let (zd, zz) = match px {
                         Some((t, d)) => match (d.z(sx, sy), t.z(sx, sy)) {
                             (Some(zd), Some(zz)) => (zd, zz),
@@ -647,16 +704,12 @@ pub fn hitung(g: &GridHitung, l: &Lantai, bm: Option<(&ModelBlok, Option<&Tin>, 
                     if zd.is_nan() || zz.is_nan() {
                         return;
                     }
+                    if a.proporsional {
+                        kol.bagi(zd, zz, bh, isi);
+                        return;
+                    }
                     let (a, e) = kol.rentang(zd, zz, px.is_none());
-                    kol.per_bench(a, e, bh, |k, f| {
-                        let key = (k as i32, l.cs[c] - l.smin + 1, l.cb[c] - l.bmin + 1);
-                        if px.is_some() {
-                            mm.entry(key).or_insert_with(|| baru(key.0, key.1, key.2));
-                        } else if !mm.contains_key(&key) {
-                            return;
-                        }
-                        *w.entry(key).or_insert(0.0) += f;
-                    });
+                    kol.per_bench(a, e, bh, &mut isi);
                 });
                 for (key, fw) in w {
                     tambah(mm.get_mut(&key).expect("blok ada"), q, fw);

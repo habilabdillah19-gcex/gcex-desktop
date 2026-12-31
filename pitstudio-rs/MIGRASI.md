@@ -474,6 +474,13 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
 - **HTML 0.1.47 diperiksa (27 Des 2026):** `app-ps/index.html` hanya berubah cap versinya; isinya token backend Python di `electron/`.
   Aplikasi native tidak memakai backend itu, jadi tidak ada yang perlu diport.
 
+### 0.9.11 (31 Des 2026) — aturan proporsional untuk blok gabungan
+- **Penyebab**: cabang sub-blok (`each_kol`) hanya dipakai aturan pusat; aturan proporsional memakai `px_frac` 4 × 4 kolom untuk seluruh blok, poligon dan bench dari pusatnya.
+- **Perbaikan**: semua mesin (`laporan_desain`, `laporan_topo`, `cadangan::hitung`, `gt_jalur::hitung`) memecah blok gabungan pada kedua aturan. `Kolom::sinar` (= `gtKolSinar`): 4 × 4 sinar per
+  kolom sub-blok bila TIN presisi; `Kolom::bagi` (= `gtKolBagi`): irisan antara dua RL per bench menurut pusat sub-blok; `Kolom::irisan` untuk jadwal jalur alat.
+- Uji: `proporsional_gabungan` dan `gt_jalur_paritas` (blok gabungan = model terpecah, `umum::pecah`), GAGAL di 0.9.10; regresi HTML 48, GAGAL di 0.1.55.
+- Kunci oktree yang memakai aturan proporsional direkam ulang dari HTML asal kunci lama yang modul block modelnya ditambal perubahan 0.1.56; hanya varian proporsional yang berubah.
+
 ### 0.9.10 (30 Des 2026) — blok gabungan besar di laporan block model
 - **Penyebab** (diaudit dengan model octree nyata, tidak disertakan di repo): (1) `jendela` / `gtEnsure` menyaring blok menurut pusatnya dengan kelonggaran paling banyak 64 m;
   (2) `sub_min` memakai blok terkecil yang termuat; (3) `sub_n` membatasi 65.536 bagian per blok; (4) `Cakupan.mz` = tinggi blok terbesar, sehingga celah di bawah topografi tersembunyi.
@@ -492,7 +499,7 @@ bisa digeser / dilipat (jendela egui). Tidak diport: tempel panel ke tepi layar 
   Pada `stg.pit.json`, raster pit final yang lama kosong di 39 % luasnya, jadi hasil staging ikut berubah. Kunci yang memakainya direkam ulang dari HTML versi asal tiap kunci yang hanya
   `tinFrom` / `finFromL`-nya diganti versi 0.1.54; versi asal tanpa tambalan menghasilkan kunci lama (kecuali tanggal cetak).
 - **Tapak impor rapat** (`tapakRapat` / `tapak_rapat`): di atas 50.000 titik, string untuk `footOf` ditipiskan 1 m dan yang seluruhnya di dalam cincin lain dilewati.
-- **Belum**: aturan proporsional menguji poligon dan bench dari pusat blok utuh; tampilan 3D memilih blok menurut pusatnya.
+- **Belum**: tampilan 3D memilih blok menurut pusatnya. (Aturan proporsional: selesai di 0.9.11.)
 
 ### 0.9.9 (30 Des 2026) — lereng menurut azimut + transisi antarzona
 - **Mesin** (`desain/azimut.rs` = a115, HTML 0.1.53): kunci project `saz` (`nm, az0, az1, A, B, z0, z1`) dan `sazl` (transisi, m). `off_s` memanggil `off_var` hanya bila

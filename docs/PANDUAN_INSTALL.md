@@ -6889,3 +6889,11 @@ Menunggu contoh berkas dari pemilik: DTM biner berekaman 29 bita (masih ditolak)
 - **Tidak ada angka yang berubah**: Pit Shell Optimization memuat seluruh model, tanpa saringan pit / topografi. Tidak perlu menghitung ulang.
 - Untuk pengembang: setiap perubahan `web-src/mdlattr.js`, pembaca `.mdl` di `web-src/gcex_base.html`, atau `mdl()` di `web-src-ps/bangun_ps.py`
   harus diikuti `python web-src-pso/sisip_mdl.py` lalu `python web-src-pso/bangun_pso.py`, dan versi `builder-pso.json` naik.
+
+## 416. Pit Studio 0.1.56 dan NATIVE 0.9.11 — aturan proporsional untuk blok gabungan (31 Des 2026)
+
+- **Yang diperbaiki:** aturan **proporsional** pada model dengan blok gabungan besar. Dulu satu blok dinilai dari 4 × 4 kolom saja dan masuk poligon serta bench menurut pusatnya,
+  sehingga waste di dalam poligon bisa jauh terlalu besar. Kini blok dipecah ke sub-blok minimum model, seperti aturan pusat blok. Batas di bagian 411 tidak berlaku lagi.
+- **Hitung ulang** laporan block model, blok tambang, dan Pit Schedule yang memakai aturan proporsional bila model Anda punya blok gabungan.
+- **Tidak berubah:** aturan bawaan (pusat blok), dan model yang semua bloknya berukuran seragam.
+- Laporan proporsional pada model besar kini lebih lama dihitung, karena tiap sub-blok dipotong 4 × 4 kolom di topografi dan desain. Aturan pusat blok tetap yang tercepat.

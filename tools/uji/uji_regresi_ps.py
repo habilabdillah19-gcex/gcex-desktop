@@ -734,13 +734,13 @@ async def k23_blok_induk(ctx):
                 'cara_lama_pusat_induk': lama and lama.get('vol'), 'galat': er[:3] or [a.get('err'), d.get('err'), p.get('err')], 'panggilan_beruntun': [x.get('err') or x.get('vol') for x in ganda]}
 
 
-def tulis_mdl_gabungan(nama, kepala):
+def tulis_mdl_gabungan(nama, kepala, lvmin=10):
     """Block model .mdl sintetis berisi blok GABUNGAN 384 x 384 x 192 m (level 2 dari kotak 1536 x 1536 x 768 m); sub-blok minimum model
     1,5 x 1,5 x 0,75 m (level 10). Empat blok bertemu di (EC - 20, NC - 20), jadi pusatnya > 170 m dari tengah area. Ukuran minimum
     diketahui dari header (kepala=True) atau dari satu blok minimum di sudut terjauh model (kepala=False)."""
     RT, O = (1536.0, 1536.0, 768.0), (EC - 788.0, NC - 788.0, 212.0)
     i32, f64 = (lambda v: struct.pack('>i', v)), (lambda v: struct.pack('>d', v))
-    H = [b'### Block Model ###\nVersion 4.0\n', b'\0', nama.encode() + b'.mdl', b'\0', b'\0', i32(1) + i32(9) + i32(10) if kepala else bytes(12)]
+    H = [b'### Block Model ###\nVersion 4.0\n', b'\0', nama.encode() + b'.mdl', b'\0', b'\0', i32(1) + i32(min(9, lvmin)) + i32(lvmin) if kepala else bytes(12)]
     H += [f64(v) for v in O + RT + RT] + [i32(0), i32(2)]
     for n, d in (('au', 0.0), ('sg', 2.6)):
         H += [n.encode(), b'\0', i32(0), i32(2), i32(2), f64(d), b'\0']
@@ -822,6 +822,40 @@ async def k46_shell_blok_gabungan(ctx):
     ok = bool(K) and s['best'] >= 0 and all(0.9 < k['rasio_ore'] <= 1 + 1e-6 and abs(k['waste']) < 0.02 * 125 * k['n'] for k in K) and not er
     await pg.close()
     return ok, {'kandidat': K[:3], 'terbaik': s['best'], 'galat': er[:2]}
+
+
+async def k48_proporsional_blok_gabungan(ctx):
+    """Bug 0.1.55: aturan proporsional menilai blok gabungan dari 4 x 4 kolom untuk seluruh blok, dengan poligon dan bench menurut pusatnya.
+    Laporan harus sama dengan model yang sama yang dipecah ke blok minimum (6 x 6 x 3 m), dan volumenya = ruang antara kedua permukaan."""
+    pg, er = await buka(ctx); info, ok = {}, True
+    await impor_topo(pg, tulis_str('topo_prop', lambda e, n: 290 + 0.04 * (e - E0 - 200)))
+    await pg.set_input_files('#epf', tulis_pit_kotak('pit_prop')); await tunggu(pg, '()=>__PS3.shell.floor()===260', 30)
+    mdl, O = tulis_mdl_gabungan('bm_prop', True, 8)
+    await pg.evaluate('()=>__PS3.bmTopo.open()'); await pg.set_input_files('#gtf', mdl); await tunggu(pg, '()=>__PS3.bmTopo.file()', 30)
+    K = [(O[0] + (i + .5) * 1.5, O[1] + (j + .5) * 1.5) for i in range(1024) for j in range(1024)
+         if abs(O[0] + (i + .5) * 1.5 - EC) < 120 and abs(O[1] + (j + .5) * 1.5 - NC) < 120]
+    ruang = sum(max(0, zt - zd) for zt, zd in await pg.evaluate('(p)=>__PS3.bmTopo.zz(p)', K) if zt is not None and zd is not None) * 2.25
+    poly = [[EC - 31, NC - 33], [EC + 29, NC - 30], [EC + 30, NC + 31], [EC - 32, NC + 28]]
+    JS = """async([o,c])=>{const G=__PS3.gt.S,hit=async()=>{const r=await __PS3.bmTopo.run(o);if(r.err)return r;const b={},R=G.dres;for(let i=0;i<R.vol.length;i++){const k=R.B[R.out[7*i]].lab;b[k]=(b[k]||0)+R.vol[i];}return {b,vol:r.vol,unc:r.unc};};
+      __PS3.px.S.on=o.px;const a=await hit(),m=G.m;if(a.err)return a;
+      const s=[6,6,3],P=[[],[],[]],I=[],L=[m.sx,m.sy,m.sz],C=[m.x,m.y,m.z];
+      for(let b=0;b<m.n;b++){const n=s.map((v,k)=>Math.round(L[k][b]/v)),q=(k,i)=>C[k][b]-L[k][b]/2+(i+.5)*s[k];
+        for(let i=0;i<n[0];i++){const x=q(0,i);if(Math.abs(x-c[0])>130)continue;for(let j=0;j<n[1];j++){const y=q(1,j);if(Math.abs(y-c[1])>130)continue;for(let k=0;k<n[2];k++){P[0].push(x);P[1].push(y);P[2].push(q(2,k));I.push(b);}}}}
+      const num={};for(const k in m.num)num[k]=Float32Array.from(I,b=>m.num[k][b]);const F=v=>new Float32Array(I.length).fill(v);
+      G.m={n:I.length,x:Float64Array.from(P[0]),y:Float64Array.from(P[1]),z:Float64Array.from(P[2]),sx:F(6),sy:F(6),sz:F(3),num,mdl:m.mdl};const p=await hit(),nk=G.m.n;G.m=m;return {a,p,n:[m.n,nk]};}"""
+    for nm, o in (('desain TIN', {'md': 'des', 'px': True}), ('desain raster', {'md': 'des', 'px': False}), ('desain poligon', {'md': 'des', 'poly': poly, 'px': True}),
+                  ('desain luar poligon', {'md': 'des', 'poly': poly, 'out': 1, 'px': True}), ('topografi poligon', {'md': 'topo', 'poly': poly, 'px': True})):
+        r = await pg.evaluate(JS, [{**o, 'rule': 'prop'}, [EC, NC]])
+        if r.get('err'):
+            ok, info[nm] = False, r; continue
+        a, p = r['a'], r['p']
+        # tanpa desain: model terpecah hanya memuat 130 m di sekitar pusat, cukup untuk poligonnya
+        beda = max(abs(a['b'].get(k, 0) - p['b'].get(k, 0)) for k in {*a['b'], *p['b']}); ok = ok and len(p['b']) > 2 and beda <= 1e-6 * p['vol']
+        info[nm] = {'volume': [round(a['vol'], 3), round(p['vol'], 3)], 'beda_bench_terbesar': beda, 'blok': r['n'], 'tanpa_blok': a['unc']}
+        if nm == 'desain TIN':
+            info[nm]['ruang'] = ruang; ok = ok and a['unc'] == 0 and abs(a['vol'] - ruang) <= 1e-6 * ruang
+    await pg.close()
+    return ok and not er, {**info, 'galat': er[:3]}
 
 
 async def k47_topo_rapat_lantai_lebar(ctx):
@@ -1344,7 +1378,8 @@ async def main():
                   ('44 isian geoteknik kosong tetap kosong setelah project dibuka ulang', lambda: k44_isian_kosong_dibuka_ulang(ctx)),
                   ('45 blok gabungan ratusan meter: volume laporan = hitung ulang per sub-blok minimum model', lambda: k45_blok_gabungan(ctx)),
                   ('46 optimasi pit shell: blok gabungan dibagi ke semua sel yang diisinya', lambda: k46_shell_blok_gabungan(ctx)),
-                  ('47 topografi bertitik rapat dan lantai pit lebar: permukaan laporan utuh', lambda: k47_topo_rapat_lantai_lebar(ctx))]
+                  ('47 topografi bertitik rapat dan lantai pit lebar: permukaan laporan utuh', lambda: k47_topo_rapat_lantai_lebar(ctx)),
+                  ('48 aturan proporsional: blok gabungan = model terpecah ke blok minimum', lambda: k48_proporsional_blok_gabungan(ctx))]
         if HANYA:
             jalur = [j for j in jalur if j[0].split()[0] in HANYA]
         for nm, fn in jalur:

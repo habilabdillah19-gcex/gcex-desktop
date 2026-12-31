@@ -65,3 +65,24 @@ pub fn null_seperti_html(v: &mut serde_json::Value) {
 pub fn mdl(rel: &str) -> std::io::Cursor<Vec<u8>> {
     std::io::Cursor::new(byte(rel))
 }
+
+/// Model yang sama, ditulis seluruhnya dalam sub-blok minimum (blok gabungan dipecah).
+pub fn pecah(m: &ps_core::mdl::ModelBlok) -> ps_core::mdl::ModelBlok {
+    let s = m.sub_min();
+    let mut o = (vec![], vec![], vec![], vec![]);
+    for b in 0..m.n {
+        let (p, l) = ([m.x[b], m.y[b], m.z[b]], [m.sx[b] as f64, m.sy[b] as f64, m.sz[b] as f64]);
+        let n = [0, 1, 2].map(|k| (l[k] / s[k]).round() as usize);
+        for i in 0..n[0] * n[1] * n[2] {
+            let q = [i / (n[1] * n[2]), i / n[2] % n[1], i % n[2]];
+            let c = |k: usize| p[k] - l[k] / 2.0 + (q[k] as f64 + 0.5) * l[k] / n[k] as f64;
+            o.0.push(c(0));
+            o.1.push(c(1));
+            o.2.push(c(2));
+            o.3.push(b);
+        }
+    }
+    let n = o.0.len();
+    let num = m.num.iter().map(|(k, v)| (k.clone(), o.3.iter().map(|&b| v[b]).collect())).collect();
+    ps_core::mdl::ModelBlok::dari_larik(o.0, o.1, o.2, vec![s[0] as f32; n], vec![s[1] as f32; n], vec![s[2] as f32; n], num)
+}

@@ -23,8 +23,8 @@ async function gtTopo(){if(!GT.file)throw new Error('Muat block model .mdl dulu.
   /* lolos: pusat di poligon (INSIDE / OUTSIDE), lalu pusat ≤ topografi (pusat blok: utuh) atau proporsi volume di bawah topografi (n × n kolom, rpsfrac.js) */
   const L=[];let bmin=1e18;
   for(let b=0;b<m.n;b++){const x=m.x[b],y=m.y[b],cz=m.z[b],hz=m.sz[b]/2,ex=m.sx[b]/2,ey=m.sy[b]/2;if(x+ex<x0-1e-6||x-ex>x1+1e-6||y+ey<y0-1e-6||y-ey>y1+1e-6)continue;/* 0.1.39: tumpang-tindih menurut LUAS blok (blok induk) */
-   if(!prop&&gtSubBesar(m,b)){/* 0.1.39: blok induk octree → sub-blok minimum (a36 gtEachSub); bench dari pusat sub-blok */const W=new Map();let inP=false,inD=false;
-    gtEachKol(m,b,(sx,sy,Q)=>{if(PG&&!inPG(sx,sy))return;inP=true;const z=zt(sx,sy);if(!(z===z))return;inD=true;const [a,e]=gtKolRentang(Q,-Infinity,z,false);gtKolBench(Q,a,e,Hb,(k,f)=>W.set(k,(W.get(k)||0)+f));});
+   if(gtSubBesar(m,b)){/* 0.1.39: blok induk octree → sub-blok minimum (a36 gtEachSub); bench dari pusat sub-blok */const W=new Map(),isi=(k,f)=>W.set(k,(W.get(k)||0)+f);let inP=false,inD=false;
+    gtEachKol(m,b,(sx,sy,Q)=>{if(PG&&!inPG(sx,sy))return;inP=true;if(prop&&fT){if(gtKolSinar(Q,fT,NEG,sx,sy,Hb,isi))inD=true;return;}const z=zt(sx,sy);if(!(z===z))return;inD=true;if(prop){gtKolBagi(Q,-Infinity,z,Hb,isi);return;}const [a,e]=gtKolRentang(Q,-Infinity,z,false);gtKolBench(Q,a,e,Hb,isi);});
     if(inP&&!inD)nExt++;for(const [kb,fw] of W){const zc=(kb+0.5)*Hb;L.push(b,fw,zc);if(zc<bmin)bmin=zc;}continue;}
    if(PG&&!inPG(x,y))continue;let f=1;
    if(!prop){const z=zt(x,y);if(!(z===z)){nExt++;continue;}if(cz>z)continue;}

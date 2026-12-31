@@ -55,6 +55,16 @@ fn cek(kunci: &str, berkas: &str) {
             },
         };
         let h = gt_jalur::hitung(&m, &r, &topo, &at).unwrap();
+        if at.proporsional {
+            // blok gabungan = model yang sama yang ditulis dalam blok minimum (0.9.11)
+            let jml = |h: &gt_jalur::Laporan| -> std::collections::BTreeMap<(usize, i32, u32), f64> {
+                let mut j = std::collections::BTreeMap::new();
+                h.rek.iter().zip(&h.kotak).for_each(|(r, &c)| *j.entry((r.bi, r.kc, c)).or_default() += r.t);
+                j
+            };
+            let (p, q) = (jml(&h), jml(&gt_jalur::hitung(&umum::pecah(&m), &r, &topo, &at).unwrap()));
+            assert!(p.len() == q.len() && p.iter().zip(&q).all(|(a, b)| a.0 == b.0 && (a.1 - b.1).abs() <= 1e-6 * b.1.max(1.0)), "{nm}: gabungan vs terpecah");
+        }
         assert_eq!([h.n_jendela, h.n_in, h.rek.len()].map(|v| v as f64), [f(&k["mn"]), f(&k["nIn"]), f(&k["nrek"])], "{nm}: jumlah blok");
         assert!(dekat(h.unc, f(&k["unc"])), "{nm}: unc {} vs {}", h.unc, k["unc"]);
         for (jam, k) in k["kls"].as_object().unwrap() {
