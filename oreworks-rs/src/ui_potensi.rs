@@ -196,7 +196,7 @@ impl App {
                 ui.label(oreworks::komposit::to_fixed_s(z.score, 1));
                 ui.horizontal(|ui| {
                     if ada {
-                        ui.label(RichText::new("✓ diusulkan").strong().color(Color32::from_rgb(0x2e, 0x7d, 0x32)));
+                        ui.label(RichText::new("✓ diusulkan").strong().color(crate::tema::jelas(Color32::from_rgb(0x2e, 0x7d, 0x32))));
                     }
                     for t in &z.ty {
                         let s = match *t {
@@ -275,9 +275,10 @@ impl App {
             }
             let mut t = format!("{}\n{}{}\nRL {}", op::nama(f.t), f.id, if f.dom.is_empty() { String::new() } else { format!(" · {}", f.dom) }, oreworks::komposit::to_fixed_s(f.z, 0));
             if f.t == "eoh" {
-                t += &format!(" · Au ujung {} g/t · {} m mineralisasi di ujung", f2(f.au), f2(f.m));
+                let (n, s) = crate::ui_unsur::utama();
+                t += &format!(" · Au ujung {} g/t · {} m mineralisasi di ujung", f2(f.au), f2(f.m)).replacen("Au", &n, 1).replacen("g/t", &s, 1);
             } else {
-                t += &format!(" · GT {} · Au {}", f2(f.gt), f2(f.au));
+                t += &format!(" · GT {} · Au {}", f2(f.gt), f2(f.au)).replacen("Au", &crate::ui_unsur::utama().0, 1);
             }
             if !f.dirs.is_empty() {
                 t += &format!("\nTerbuka ke: {}", f.dirs.join(", "));

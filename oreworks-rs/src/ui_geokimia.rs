@@ -146,6 +146,7 @@ fn catatan(ui: &mut egui::Ui, t: &str) {
 
 fn panel<S>(ui: &mut egui::Ui, n: u32, judul: &str, st: &mut S, ktrl: impl FnOnce(&mut egui::Ui, &mut S), isi: impl FnOnce(&mut egui::Ui, &mut S)) {
     egui::Frame::new().stroke(Stroke::new(1.0, Color32::from_rgb(0xe3, 0xe7, 0xee))).corner_radius(8.0).inner_margin(egui::Margin::symmetric(8, 6)).fill(Color32::WHITE).show(ui, |ui| {
+        crate::tema::mode_kertas(ui);
         ui.set_width(ui.available_width());
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(format!(" {n} ")).size(11.0).color(Color32::from_rgb(0x15, 0x57, 0xc0)).background_color(Color32::from_rgb(0xe6, 0xf1, 0xfb)));
@@ -266,6 +267,7 @@ pub(crate) fn tab_gd(ui: &mut egui::Ui, a: &mut crate::ui_analisis::StateAnalisi
     let g = &mut s.g;
     // bilah filter
     egui::Frame::new().fill(Color32::from_rgb(0xf3, 0xf6, 0xfa)).stroke(Stroke::new(1.0, Color32::from_rgb(0xe3, 0xe7, 0xee))).corner_radius(8.0).inner_margin(egui::Margin::symmetric(8, 5)).show(ui, |ui| {
+        crate::tema::mode_kertas(ui);
         ui.horizontal_wrapped(|ui| {
             let srcn: Vec<(String, String)> = [("all", "Semua sumber"), ("GC", "Grade control"), ("EXP", "Eksplorasi"), ("CH", "Channel sampling"), ("GCEXP", "Grade control + eksplorasi")].iter().map(|x| (x.0.to_string(), x.1.to_string())).collect();
             ui.label("Sumber");

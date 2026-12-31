@@ -153,6 +153,27 @@ fn set_komposit_sama_dengan_html() {
         assert_eq!(a, b, "set {}", s.nm);
         km.act = Some(s.id.clone());
         assert_eq!(km.csv().unwrap(), h["csv"].as_str().unwrap(), "csv {}", s.nm);
+        // Ekspor XYZ: baris sama dengan csv(), titik tengah dihitung ulang di sini dengan jalan kaki di lintasan lubang
+        let x = km.csv_xyz(&p, &|i| p.dataset[i].on).unwrap();
+        let brs: Vec<Vec<&str>> = x.trim_end().split("\r\n").map(|l| l.split(',').collect()).collect();
+        assert_eq!(brs[0][..7], ["HoleID", "From", "To", "X", "Y", "Z", "Status"]);
+        assert_eq!(brs.len(), km.csv().unwrap().trim_end().split("\r\n").count());
+        for b in &brs[1..] {
+            let hole = p.dataset.iter().flat_map(|d| d.lubang.iter()).find(|q| q.id == b[0]).unwrap();
+            let mid = (b[1].parse::<f64>().unwrap() + b[2].parse::<f64>().unwrap()) / 2.0;
+            let (mut sisa, mut t) = (mid, *hole.p.last().unwrap());
+            for w in hole.p.windows(2) {
+                let l = ((w[1][0] - w[0][0]).powi(2) + (w[1][1] - w[0][1]).powi(2) + (w[1][2] - w[0][2]).powi(2)).sqrt();
+                if sisa <= l {
+                    t = [0, 1, 2].map(|j| w[0][j] + (w[1][j] - w[0][j]) * sisa / l);
+                    break;
+                }
+                sisa -= l;
+            }
+            for j in 0..3 {
+                assert!((b[3 + j].parse::<f64>().unwrap() - (t[j] + p.origin[j])).abs() < 6e-4, "{} {mid}: {} vs {}", b[0], b[3 + j], t[j] + p.origin[j]);
+            }
+        }
     }
     // simpan → buka
     assert_eq!(Komposit::dari(&km.json()), km);

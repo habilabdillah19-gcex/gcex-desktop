@@ -5,6 +5,7 @@
 use oreworks::impor::{baca_permukaan, origin_dari, topo_stream};
 use oreworks::model::{JenisPermukaan, Permukaan};
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
 /// LCG deterministik (sama di JS bila perlu) → [0,1).
 struct Acak(u64);
@@ -75,13 +76,14 @@ fn tulis(nm: &str, isi: &str) -> PathBuf {
     p
 }
 
-fn periode() -> Vec<PathBuf> {
+/// Ditulis sekali: dua uji memakainya bersamaan, dan menulis ulang membuat yang lain membaca berkas setengah jadi.
+static PERIODE: LazyLock<Vec<PathBuf>> = LazyLock::new(|| {
     vec![
         tulis("t1.str", &str_periode(1, 499900.0, 500100.0, 9099900.0, 9100060.0, 5.0, 0.0)),
         tulis("t2.str", &str_periode(2, 499960.0, 500060.0, 9099940.0, 9100020.0, 4.0, 6.0)),
         tulis("t3.str", &str_periode(3, 499990.0, 500040.0, 9099960.0, 9100000.0, 3.0, 10.0)),
     ]
-}
+});
 
 fn permukaan(p: &Path, origin: &mut Option<[f64; 3]>) -> (Permukaan, [f64; 3]) {
     let im = baca_permukaan(p).unwrap();
@@ -150,7 +152,7 @@ fn topo_stream_sama_dengan_html() {
 #[test]
 fn kontur_bawaan_sama_dengan_html() {
     let mut o = None;
-    for (i, p) in periode().iter().enumerate() {
+    for (i, p) in PERIODE.iter().enumerate() {
         let (s, org) = permukaan(p, &mut o);
         let t = oreworks::tin::tin(&s, org).unwrap();
         let k = oreworks::kontur::kontur_permukaan(&s, &t).expect("kt.on");
@@ -175,8 +177,8 @@ fn kontur_bawaan_sama_dengan_html() {
 fn gabung_periode_sama_dengan_html() {
     let mut o = None;
     let mut list = Vec::new();
-    for p in periode() {
-        list.push(permukaan(&p, &mut o).0);
+    for p in PERIODE.iter() {
+        list.push(permukaan(p, &mut o).0);
     }
     let r: Vec<&Permukaan> = list.iter().collect();
     for (i, buf) in [1.5, 0.0, 6.0].into_iter().enumerate() {

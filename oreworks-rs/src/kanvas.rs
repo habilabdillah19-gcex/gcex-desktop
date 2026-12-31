@@ -172,11 +172,23 @@ thread_local! {
 
 /// Lebar teks (px) — padanan `measureText(t).width`.
 pub fn lebar_teks(t: &str, px: f64, tebal: bool) -> f64 {
+    let t = &*tj(t);
     HURUF.with(|h| h.lebar(t, px, tebal))
+}
+
+/// kait terjemahan teks lembar peta (dipasang `bahasa::pasang`)
+pub static TERJEMAH: std::sync::RwLock<Option<fn(&str) -> Option<String>>> = std::sync::RwLock::new(None);
+
+fn tj(t: &str) -> std::borrow::Cow<'_, str> {
+    match TERJEMAH.read().ok().and_then(|f| *f).and_then(|f| f(t)) {
+        Some(x) => x.into(),
+        None => t.into(),
+    }
 }
 
 /// Potong teks dengan "…" sampai muat `maks` px.
 pub fn pangkas(t: &str, px: f64, tebal: bool, maks: f64) -> String {
+    let t = &*tj(t);
     if lebar_teks(t, px, tebal) <= maks {
         return t.to_string();
     }
@@ -367,6 +379,7 @@ impl Kanvas {
         if t.is_empty() {
             return 0.0;
         }
+        let t = &*tj(t);
         let b = lintasan_teks(t, x, y, g);
         if let Some((w, c)) = g.halo {
             self.stroke(&Pena2::new(w, c).bulat());

@@ -10,9 +10,7 @@ use oreworks::model::Project;
 pub(crate) fn seksi(ui: &mut egui::Ui, judul: &str) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 24.0), egui::Sense::hover());
     ui.painter().rect_filled(r, 0.0, tema::seksi());
-    for dx in [0.0, 0.5] {
-        ui.painter().text(egui::pos2(r.left() + 10.0 + dx, r.center().y), egui::Align2::LEFT_CENTER, crate::bahasa::t(judul), egui::FontId::proportional(12.5), tema::teks());
-    }
+    tema::judul_bagian(ui.painter(), egui::pos2(r.left() + 10.0, r.center().y), judul);
 }
 
 pub(crate) fn kv(ui: &mut egui::Ui, k: &str, v: &str) {
@@ -37,19 +35,18 @@ pub(crate) fn kv(ui: &mut egui::Ui, k: &str, v: &str) {
 
 pub fn judul_objek(ui: &mut egui::Ui, nama: &str, jenis: &str) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 28.0), egui::Sense::hover());
-    let mut job = egui::text::LayoutJob::simple_singleline(nama.to_string(), egui::FontId::proportional(13.0), tema::teks());
+    let mut job = egui::text::LayoutJob::simple_singleline(nama.to_string(), tema::tebal(13.0), tema::teks());
     job.wrap = egui::text::TextWrapping { max_width: (r.width() - 120.0).max(40.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
     let g = ui.fonts_mut(|x| x.layout_job(job));
     let pos = egui::pos2(r.left() + 10.0, r.center().y - g.size().y / 2.0);
-    ui.painter().galley(pos, g.clone(), tema::teks());
-    ui.painter().galley(pos + egui::vec2(0.5, 0.0), g, tema::teks());
+    ui.painter().galley(pos, g, tema::teks());
     ui.painter().text(egui::pos2(r.right() - 10.0, r.center().y), egui::Align2::RIGHT_CENTER, crate::bahasa::t(jenis), egui::FontId::proportional(12.5), tema::redup());
 }
 
 pub fn swatch(ui: &mut egui::Ui, c: Color32, t: &str) {
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(egui::vec2(13.0, 13.0), egui::Sense::hover());
-        ui.painter().rect(r, 2.0, c, Stroke::new(1.0, Color32::from_black_alpha(50)), egui::StrokeKind::Inside);
+        ui.painter().rect(r, 2.0, tema::angkat(c), Stroke::new(1.0, Color32::from_black_alpha(50)), egui::StrokeKind::Inside);
         ui.add(egui::Label::new(RichText::new(t).size(12.0)).truncate());
     });
 }
@@ -70,9 +67,9 @@ impl App {
             if aktif {
                 ui.painter().rect_filled(rt, 0.0, tema::kertas());
                 ui.painter().line_segment([rt.right_top(), rt.right_bottom()], Stroke::new(1.0, tema::garis()));
-                ui.painter().text(rt.center() + egui::vec2(0.5, 0.0), egui::Align2::CENTER_CENTER, crate::bahasa::t(nm).to_uppercase(), egui::FontId::proportional(12.0), tema::teks());
+                ui.painter().line_segment([rt.left_bottom(), rt.right_bottom()], Stroke::new(2.0, tema::aksen()));
             }
-            ui.painter().text(rt.center(), egui::Align2::CENTER_CENTER, crate::bahasa::t(nm).to_uppercase(), egui::FontId::proportional(12.0), if aktif { tema::teks() } else { tema::redup() });
+            ui.painter().text(rt.center(), egui::Align2::CENTER_CENTER, crate::bahasa::t(nm), if aktif { tema::tebal(12.5) } else { egui::FontId::proportional(12.5) }, if aktif { tema::p().aksen_teks } else { tema::redup() });
             if ui.interact(rt, ui.scope_id().with(nm), egui::Sense::click()).clicked() {
                 self.tab = t;
             }

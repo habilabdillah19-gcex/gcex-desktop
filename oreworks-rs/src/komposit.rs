@@ -531,6 +531,28 @@ impl Komposit {
         }
         Some(o.join("\r\n") + "\r\n")
     }
+
+    /// `csvXyz()` set aktif: komposit dengan koordinat titik tengah (E, N, RL) di lintasan lubang, untuk estimasi di
+    /// software lain (mis. Nugget Wolf). Lubang yang tidak lagi aktif dilewati.
+    pub fn csv_xyz(&self, p: &crate::model::Project, on: &dyn Fn(usize) -> bool) -> Option<String> {
+        let s = self.aktif()?;
+        let el = ps(&s.par, "el");
+        let lb: std::collections::HashMap<&str, &crate::model::Lubang> = crate::ekspor::lubang_aktif(p, on).into_iter().map(|x| (x.0.id.as_str(), x.0)).collect();
+        let mut o = vec![format!("HoleID,From,To,X,Y,Z,Status,{el}_komposit,Panjang_m")];
+        let mut ids: Vec<&(String, Vec<Baris>)> = s.rows.iter().collect();
+        ids.sort_by(|a, b| a.0.encode_utf16().cmp(b.0.encode_utf16()));
+        let f = crate::bor::js_angka;
+        for (id, rr) in ids {
+            let Some(h) = lb.get(id.as_str()) else { continue };
+            let cum = crate::ekspor::cum_p(&h.p);
+            for r in rr {
+                let t = titik(&h.p, &cum, (r[0] + r[1]) / 2.0);
+                let xyz = [0, 1, 2].map(|j| f(to_fixed(t[j] + p.origin[j], 3)));
+                o.push([id.clone(), f(r[0]), f(r[1]), xyz[0].clone(), xyz[1].clone(), xyz[2].clone(), (if r[2] != 0.0 { "ORE" } else { "WASTE" }).into(), f(r[3]), f(bl(r[1] - r[0]))].join(","));
+            }
+        }
+        Some(o.join("\r\n") + "\r\n")
+    }
 }
 
 /// `kolom()`: kolom assay dataset menyala (tanpa Hole / BHID / From / To / Dari / Ke)

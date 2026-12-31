@@ -721,7 +721,7 @@ impl App {
             let mut t = best.map(|b| format!("{}\n", b.2)).unwrap_or_default();
             t += &format!("E {} · N {}", oreworks::komposit::to_fixed_s(e, 1), oreworks::komposit::to_fixed_s(n, 1));
             if v.is_finite() {
-                t += &format!("\n{} interpolasi {}{}", crate::ui_unsur::uns(), oreworks::komposit::to_fixed_s(v, 2).replace('.', ","), if crate::ui_unsur::uns() == "Au" { " g/t" } else { "" });
+                t += &format!("\n{} interpolasi {}{}", crate::ui_unsur::uns(), oreworks::komposit::to_fixed_s(v, 2).replace('.', ","), crate::ui_unsur::satuan(" "));
             }
             if let Some(a) = a {
                 t += &format!(" · {a}");

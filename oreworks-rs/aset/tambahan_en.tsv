@@ -1,0 +1,1635 @@
+"#" bukan angka	"#" is not a number
+"#" tidak ditemukan	"#" not found
+"#" → # fitur pemetaan	"#" → # mapping features
+# # jauh dari lubang lain (median #): salah ketik?	# # is far from other drillholes (median #): typing error?
+# # titik dipakai#	# # points used#
+# (# kode)	# (# codes)
+# (#): # titik	# (#): # points
+# (#×# px): tanpa world file — isi batas koordinat (sudut kiri bawah & kanan atas) lalu Terapkan.	# (#×# px): no world file — enter the coordinate limits (lower-left & upper-right corners), then Apply.
+# (cabang)	# (branch)
+# (implisit)	# (implicit)
+# + #: #×# px, piksel # m#	# + #: #×# px, pixel # m#
+# + cabang (union)	# + branches (union)
+# +# cabang	# +# branches
+# Hole_ID sudah ada → dilewati (Append)	# Hole_IDs already exist → skipped (Append)
+# Hole_ID tanpa collar dan tidak ada di data lama → dilewati: ## (periksa penulisan Hole_ID antar tabel)	# Hole_IDs have no collar and are not in the existing data → skipped: ## (check Hole_ID spelling between tables)
+# RL diambil dari topografi	# RLs taken from topography
+# baris	# rows
+# baris (ditampilkan #)	# rows (# shown)
+# baris dihapus · Ctrl+Z untuk membatalkan	# rows deleted · Ctrl+Z to undo
+# baris dilewati (koordinat/dip/arah kosong atau RL tidak bisa ditentukan): baris ##	# rows skipped (empty coordinates/dip/direction or RL could not be determined): rows ##
+# baris terisi#	# rows filled#
+# baris · # · geometri ###	# rows · # · geometry ###
+# baris# ·	# rows# ·
+# berjarak # km dari data, cek sistem koordinat	# is # km from the data, check the coordinate system
+# bor · sel # m##	# drillholes · # m cells##
+# channel / trench masuk ke Pemetaan sebagai Channel sampling (# baru#, # interval) dan ke Data bor sebagai sumber Channel sampling. Daftarnya ada di panel Data › Pemetaan.	# channels / trenches added to Mapping as Channel sampling (# new#, # intervals) and to Drillhole data as a Channel sampling source. They are listed in the Data › Mapping panel.
+# channel dari pemetaan lapangan	# channels from field mapping
+# channel masuk ke Data bor sebagai "Channel sampling (pemetaan)". Ikut dihitung di Analisis, Peta level, Profil vertikal dan penampang. Kirim ulang setelah mengubah data channel.	# channels added to Drillhole data as "Channel sampling (pemetaan)". They count in Analysis, Level map, Vertical profile and sections. Send again after changing channel data.
+# channel → dataset "Channel sampling (pemetaan)"	# channels → dataset "Channel sampling (pemetaan)"
+# collar tanpa survey tidak dimasukkan (arahnya tidak diketahui): ##	# collars without survey not added (direction unknown): ##
+# dari # baris · # kolom	# of # rows · # columns
+# dari # jejak struktur dijadikan / diperbarui sebagai bidang struktur.	# of # structure traces converted / updated as structural planes.
+# dari # titik di luar cakupan topografi: RL-nya tidak bisa dicek.	# of # points are outside topography coverage: their RL cannot be checked.
+# dibuat di plan #: collar E # N # RL #, Az #° Dip #°, # m (menembus # + # m).	# created in plan #: collar E # N # RL #, Az #° Dip #°, # m (through # + # m).
+# domain	# domains
+# file	# files
+# file CSV channel disimpan di #	# channel CSV files saved in #
+# fitur · # strike/dip · # pick-up	# features · # strike/dip · # pick-ups
+# fitur: #	# features: #
+# galat	# errors
+# interpolasi ##	# interpolation ##
+# interval di luar solid	# intervals outside the solid
+# interval di-flag dari kolom # ke # kode.	# intervals flagged from column # into # codes.
+# interval diimpor#.	# intervals imported#.
+# interval diusulkan di # lubang (# m) ke #. Periksa di penampang (Ctrl+Z urungkan).	# intervals proposed in # drillholes (# m) for #. Check them in section (Ctrl+Z to undo).
+# interval halo diusulkan untuk selubung # (COG #).	# halo intervals proposed for envelope # (COG #).
+# interval · # lubang · diurutkan per lubang → kedalaman#	# intervals · # drillholes · sorted by drillhole → depth#
+# kelas · # objek	# classes · # objects
+# kosong / bukan angka	# is empty / not a number
+# kotak detail	# detail boxes
+# lubang bor fiktif menembus sistem vein "#": collar, survey, assay dan log geologi.	# fictitious drillholes intersecting the "#" vein system: collar, survey, assay and geology log.
+# lubang bor fiktif: collar, survey, assay dan log geologi — satu berkas CSV per slot.	# fictitious drillholes: collar, survey, assay and geology log — one CSV file per slot.
+# lubang lama diperbarui assay-nya ·	# existing drillholes had their assays updated ·
+# lubang lolos filter. Kampanye baru berupa tautan ke # dengan aturan filter ini: isinya ikut berubah bila data induk diperbarui. Nanti bisa dibekukan (❄).	# drillholes pass the filter. The new campaign is a link to # with these filter rules: its content updates when the parent data changes. You can freeze it later (❄).
+# lubang tanpa survey → dianggap vertikal	# drillholes without survey → assumed vertical
+# lubang · #	# drillholes · #
+# lubang · # m	# drillholes · # m
+# lubang · # run · # m##	# drillholes · # runs · # m##
+# m (# lubang)	# m (# drillholes)
+# m di bawah dasar GC	# m below GC base
+# m · # titik	# m · # points
+# maks	# max
+# nilai di bawah batas deteksi ("<x" atau negatif) dibaca sebagai nilai DL#	# values below detection limit ("<x" or negative) read as DL value#
+# nilai di bawah batas deteksi ("<x" atau negatif) dibaca sebagai ½ nilai DL#	# values below detection limit ("<x" or negative) read as ½ DL value#
+# nilai negatif di atas kadar terkecil kolomnya dibaca sebagai kode tanpa assay: #	# negative values above the smallest grade of their column read as no-assay codes: #
+# objek	# objects
+# objek #	# objects #
+# objek tanpa elevasi dilewati: muat topografi dulu, lalu impor ulang.	# objects without elevation skipped: load topography first, then import again.
+# ortofoto dipindah ke topo gabungan.	# orthophotos moved to the merged topography.
+# penampang tersimpan	# saved sections
+# peringatan	# warnings
+# permukaan diimpor: # titik	# surfaces imported: # points
+# perubahan	# changes
+# poligon	# polygons
+# poligon diimpor.	# polygons imported.
+# rata#	# mean#
+# rata-rata#	# mean#
+# sampel (ubah di Editor lengkap)	# samples (edit in the Full editor)
+# sampel · #, anisotropi #:# searah azimut #°	# samples · #, anisotropy #:# along azimuth #°
+# segitiga · RL #–###	# triangles · RL #–###
+# segitiga · render # ms	# triangles · render # ms
+# sel ditempel.	# cells pasted.
+# sisi terbuka	# open edges
+# string baru, # diperbarui# · # penampang dengan ≥ # kontak.	# new strings, # updated# · # sections with ≥ # contacts.
+# string###	# strings###
+# struktur terdaftar#	# registered structures#
+# sudah punya lubang usulan.	# already has a proposed drillhole.
+# tabel Shapefile masuk Arsip GIS.	# Shapefile tables added to the GIS Archive.
+# tabel diekspor.	# tables exported.
+# tabel lain ada di Arsip GIS — pakai tombol ➜ Pemetaan di sana	# more tables are in the GIS Archive — use the ➜ Mapping button there
+# tertimbang	# weighted
+# titik akan dibuat. Lanjutkan?	# points will be created. Continue?
+# titik bernama tanpa kadar → Grab sample kosong	# named points without grades → empty Grab samples
+# titik disisipkan#.#	# points inserted#.#
+# titik harus berbeda kolom DAN baris (letakkan diagonal)	# points must differ in column AND row (place them diagonally)
+# titik sampel berkadar → Grab sample	# sample points with grades → Grab samples
+# titik strike / dip → Titik struktur	# strike / dip points → Structure points
+# titik struktur (# geologi, # vein)	# structure points (# geology, # vein)
+# titik struktur (# geologi, # vein) · # tampil	# structure points (# geology, # vein) · # shown
+# titik · # kode	# points · # codes
+# titik · # m#	# points · # m#
+# titik · # m²	# points · # m²
+# titik · Enter / klik titik awal = tutup · Backspace = mundur · Esc = batal	# points · Enter / click the first point = close · Backspace = back · Esc = cancel
+# titik · kode	# points · codes
+# titik · luas # m²#	# points · area # m²#
+# titik: affine	# points: affine
+# titik: sejajar sumbu (tanpa rotasi)	# points: axis-aligned (no rotation)
+# workspace .WOR: # tema kelas warna	# .WOR workspaces: # themes with class colours
+# zona pertemuan	# intersection zones
+# zona · # bukti	# zones · # evidence
+# · # # titik · layer #	# · # # points · layer #
+# · # #–# m · tebal # m # # · GT # · RL #	# · # #–# m · thickness # m # # · GT # · RL #
+# · # Kedalaman #–# m · # RL #	# · # Depth #–# m · # RL #
+# · # bagian#	# · # parts#
+# · # baris	# · # rows
+# · # lubang	# · # drillholes
+# · # segmen bor · # lubang dalam slab	# · # drill segments · # drillholes in slab
+# · # string · ##	# · # strings · ##
+# · # titik	# · # points
+# · # titik##	# · # points##
+# · # · collar E # · N # · RL # Panjang lubang # m	# · # · collar E # · N # · RL # Drillhole length # m
+# · Data	# · Data
+# · Ekspor	# · Export
+# · Hasil	# · Results
+# · Lapisan #D	# · #D layers
+# · Penampang	# · Section
+# · Satu domain	# · One domain
+# · String HW / FW	# · HW / FW strings
+# · String tertutup Y	# · Closed Y string
+# · Studio Implisit	# · Implicit Studio
+# · Studio Pemodelan	# · Modelling Studio
+# · baris #	# · row #
+# · dasar oksida # m (RL #)#	# · oxide base # m (RL #)#
+# · didukung # pengukuran lapangan (#)	# · supported by # field measurements (#)
+# · dijeda	# · paused
+# · dip/arah dari #	# · dip/direction from #
+# · interval	# · intervals
+# · interval assay	# · assay intervals
+# · plan bor	# · drill plan
+# · puncak sulfida # m (RL #)	# · sulphide top # m (RL #)
+# · string # dari ##	# · string # of ##
+# · tekstur #×#	# · texture #×#
+# – # · # pasang	# – # · # pairs
+# — Batal: Ctrl+Z	# — Undo: Ctrl+Z
+# — klik untuk mengurutkan	# — click to sort
+# — tetap simpan? Tabel ini belum bisa diproses sampai kolom wajib dipetakan.	# — save anyway? This table cannot be processed until the required columns are mapped.
+# → #: # titik	# → #: # points
+# → #: # titik dibaca	# → #: # points read
+# → assay (Au: #; # kolom elemen)	# → assay (Au: #; # element columns)
+# → geologi (# lubang, kolom: #)	# → geology (# drillholes, columns: #)
+# → hasil kosong	# → empty result
+## lubang ber-assay	## assayed drillholes
+## · strike #° · dip #° ke ##	## · strike #° · dip #° to ##
+#: # baris tanpa geometri#	#: # rows without geometry#
+#: # baris tanpa koordinat dilewati	#: # rows without coordinates skipped
+#: # baris, # objek	#: # rows, # objects
+#: # baris, # objek#	#: # rows, # objects#
+#: # lubang#	#: # drillholes#
+#: # objek berkoordinat tidak wajar dilewati (Easting / Northing tidak sepasang, kemungkinan kolom Y dan Z tertukar saat ekspor)	#: # objects with implausible coordinates skipped (Easting / Northing do not pair, Y and Z columns were probably swapped on export)
+#: # string	#: # strings
+#: # titik	#: # points
+#: # titik ditambahkan	#: # points added
+#: # titik · total # m	#: # points · total # m
+#: < # % Oksida · #> # % Sulfida	#: < # % Oxide · #> # % Sulphide
+#: DTM merujuk titik ke-# tetapi # hanya berisi # titik (# record termasuk pemisah string): file string tidak cocok.	#: the DTM refers to point # but # only has # points (# records including string separators): the string file does not match.
+#: GeoTIFF # → ditampilkan #×# px, piksel # m##	#: GeoTIFF # → displayed at #×# px, pixel # m##
+#: batas manual diterapkan.	#: manual limits applied.
+#: berkas .DAT tidak ada	#: .DAT file missing
+#: berkas terpotong	#: file is truncated
+#: blok [binary] tidak ditemukan	#: [binary] block not found
+#: bukan mesh Leapfrog (ARANZ)	#: not a Leapfrog (ARANZ) mesh
+#: data Location / Tri tidak ditemukan	#: Location / Tri data not found
+#: diganti · #	#: replaced · #
+#: format biner mesh tidak dikenali	#: binary mesh format not recognised
+#: format tidak dikenali	#: format not recognised
+#: gagal dibaca (#)	#: could not be read (#)
+#: indeks segitiga di luar jumlah titik	#: triangle index exceeds the number of points
+#: kolom Au tidak ditemukan	#: Au column not found
+#: kolom From/To tidak ditemukan	#: From/To columns not found
+#: kolom Hole_ID/koordinat/From-To tidak dikenali	#: Hole_ID/coordinate/From-To columns not recognised
+#: kolom RL/Z tidak ada	#: no RL/Z column
+#: kolom tidak ditemukan (#)	#: columns not found (#)
+#: koordinat geografis (derajat) — pastikan sistem koordinat sama dengan project #	#: geographic coordinates (degrees) — make sure the coordinate system matches the project #
+#: tabel jenis # (bukan tabel data native) belum didukung	#: table type # (not a native data table) is not supported yet
+#: tanpa .shp, dilewati	#: no .shp, skipped
+#: tanpa data	#: no data
+#: tanpa world file — isi batas koordinat (sudut kiri bawah & kanan atas) lalu Terapkan.	#: no world file — enter the coordinate limits (lower-left & upper-right corners), then Apply.
+#: tidak ada #DFACE / polyface mesh di DXF	#: no #DFACE / polyface mesh in the DXF
+#: tidak ada face di file OBJ	#: no faces in the OBJ file
+#: tidak ada segitiga di file DTM	#: no triangles in the DTM file
+#: titik DTM ini tersimpan di file string "#"#. Pilih file "#" bersama file .dtm ini (nama file jangan diubah).	#: this DTM's points are stored in string file "#"#. Select file "#" together with this .dtm file (do not rename the files).
+#Pergeseran # # m ke # (## m)	#Offset # # m to # (## m)
+#×# px dipakai	#×# px used
+#×# px · piksel # m	#×# px · pixel # m
+#Δ # m · atas ## / bawah ##	#Δ # m · top ## / bottom ##
+#–# % Transisi ·	#–# % Transition ·
+% sampel ≥ #	% samples ≥ #
+(# RL dari topografi)	(# RL from topography)
+(# di luar topografi)	(# outside topography)
+(# lubang dari kolom geologi)	(# drillholes from the geology column)
+(# serpihan dibuang)	(# slivers removed)
+(# titik)	(# points)
+(# zona)	(# zones)
+(RL dari topografi)	(RL from topography)
+(belum ada wireframe aktif)	(no active wireframe)
+(berakhir di irisan)	(ends in this slice)
+(berjarak # km dari data bor, cek koordinat)	(# km from the drillhole data, check coordinates)
+(berjarak # km dari data, cek koordinat)	(# km from the data, check coordinates)
+(berjarak # km dari data, cek sistem koordinat)	(# km from the data, check the coordinate system)
+(bidang hasil fit)	(best-fit plane)
+(dari #)	(from #)
+(garis tengah di topografi)	(centreline on topography)
+(jarak antartitik ≥ # m sepanjang string)	(point spacing ≥ # m along strings)
+(jauh dari data, cek koordinat)	(far from the data, check coordinates)
+(jejak, dip dari isian)	(trace, dip from input)
+(kurang #)	(missing #)
+(lihat daftar di bawah)	(see the list below)
+(luar folder)	(outside folders)
+(otomatis, mis. VN-#)	(automatic, e.g. VN-#)
+(pilih kolom)	(choose a column)
+(satu warna)	(single colour)
+(semua kampanye)	(all campaigns)
+(semua lubang)	(all drillholes)
+(semua satu kelas)	(all one class)
+(strike belum diisi: ubah Dip direction di panel Atribut)	(strike not set: change Dip direction in the Attributes panel)
+(strike dari titik terakhir #)	(strike from the last points #)
+(tampil #)	(# shown)
+(tanpa # — geometri dari #)	(no # — geometry from #)
+(tanpa .prj — sistem koordinat = koordinat project)	(no .prj — coordinate system = project coordinates)
+(tanpa data)	(no data)
+(tanpa kode)	(no code)
+(tanpa label)	(no labels)
+(tanpa layer)	(no layer)
+(tanpa nama)	(unnamed)
+(termasuk # subfolder)	(including # subfolders)
+(tidak ada kolom tambahan di file collar)	(no extra columns in the collar file)
+(ujung)	(end)
+(warna = #)	(colour = #)
++ # sambung	+ # links
++ # string	+ # strings
++ # struktur	+ # structures
++ Kampanye	+ Campaign
++ Kampanye baru…	+ New campaign…
++ Solid, lalu ketik namanya di panel kanan. Satu solid = satu tubuh vein.	+ Solid, then type its name in the right panel. One solid = one vein body.
++ atap #	+ roof #
++# kategori lain	+# more categories
++# lain	+# more
++# titik mengikuti topografi#.	+# points follow topography#.
+, # di luar topografi	, # outside topography
+, # dilewati (sudah disunting)	, # skipped (already edited)
+, # diperbarui	, # updated
+, # dipilih	, # selected
+, # domain baru	, # new domains
+, # tertimpa data baru	, # covered by newer data
+, RL ## m dari rata-rata tetangganya	, RL ## m from the mean of its neighbours
+- - permukaan (topografi / collar)	- - surface (topography / collar)
+Abaikan	Ignore
+Aktual # (simulasi)	Actual # (simulated)
+Alat B: klik pertama membuat solid cabang yang otomatis disatukan (union) dengan induknya.	Tool B: the first click creates a branch solid that is automatically united (union) with its parent.
+Alat Digit	Digitize tool
+Alat: #	Tool: #
+Alterasi #	Alteration #
+Ambil	Pick
+Ambil # titik dari #D	Pick # points from #D
+Ambil dari #D	Pick from #D
+Analisis (domain	Analysis (domain
+Analisis · Domain	Analysis · Domain
+Analisis · Geometri	Analysis · Geometry
+Analisis · Statistik	Analysis · Statistics
+Analisis · Target	Analysis · Targets
+Arah sayatan berbeda dengan solid "#".	Slice direction differs from solid "#".
+Asli # · dasar #	Original # · base #
+Atap #	Roof #
+Atribut · #	Attributes · #
+Atribut · Strike / dip	Attributes · Strike / dip
+Aturan awalan Hole ID	Hole ID prefix rules
+Aturan awalan…	Prefix rules…
+Au # sangat tinggi: cek satuan / salah ketik	Au # is very high: check units / typing error
+Au (unsur utama)	Au (main element)
+Au rata-rata	Mean Au
+Au sangat tinggi	Au is very high
+Az #° · geser ## m	Az #° · offset ## m
+Azimut arah memanjang anomali (trend). Kosong = ikut Strike di tab Belum teruji.	Azimuth of the anomaly's long direction (trend). Empty = follow Strike in the Untested tab.
+Azimuth bukan angka	Azimuth is not a number
+Azimuth di luar #…#	Azimuth outside #…#
+Azimuth kosong / bukan angka	Azimuth is empty / not a number
+Bab # · Data lapangan	Chapter # · Field data
+Bab # · Data simulasi	Chapter # · Simulated data
+Bab # · Digit di plan	Chapter # · Digitize in plan
+Bab # · Digit string	Chapter # · Digitize strings
+Bab # · Domain & geometri	Chapter # · Domains & geometry
+Bab # · Edit	Chapter # · Edit
+Bab # · Flag interval	Chapter # · Flag intervals
+Bab # · Geokimia	Chapter # · Geochemistry
+Bab # · Muka dinding	Chapter # · Wall face
+Bab # · String tertutup Y	Chapter # · Closed Y string
+Bab # · Struktur & target	Chapter # · Structures & targets
+Bab # · Studio Implisit	Chapter # · Implicit Studio
+Bagi	Split
+Bagi rata	Split evenly
+Bagi tampilan: #D di kiri, penampang #D di kanan	Split view: #D on the left, #D section on the right
+Bagi ulang jadi # interval sama panjang? Isian lama dipertahankan berurutan.	Split again into # equal intervals? Existing entries are kept in order.
+Bagi ulang tiap # m? Isian lama dipertahankan berurutan.	Split again every # m? Existing entries are kept in order.
+Bagian domain di bawah dasar grade control yang belum ditembus bor: kandidat bor berikutnya.	Parts of the domain below the grade-control base not yet drilled: candidates for the next holes.
+Bahasa antarmuka	Interface language
+Bangun Vein — #	Build Vein — #
+Bangun semua	Build all
+Bangun ulang dataset	Rebuild dataset
+Bangun ulang lubang bor dataset ini dari tabel yang sudah diedit	Rebuild this dataset's drillholes from the edited tables
+Baris # · #: #	Row # · #: #
+Baru # string penampang. Tubuh pendek atau miring di antara penampang (mis. jog) lebih pas didigit di mode Level (RL).	Only # section strings so far. Short or dipping bodies between sections (e.g. jogs) are easier to digitize in Level (RL) mode.
+Batal	Cancel
+Batal (Ctrl+Z)	Undo (Ctrl+Z)
+Batalkan penghapusan	Undo deletion
+Batas interval sampel tetap di posisinya.	Sample interval boundaries stay in place.
+Batas koordinat ortofoto	Orthophoto coordinate limits
+Batas oksidasi per lubang#	Oxidation boundaries per drillhole#
+Batas ortofoto	Orthophoto limits
+Batuan dasar	Bedrock
+Beda huruf besar/kecil dengan Collar	Letter case differs from Collar
+Beda huruf besar/kecil dengan Collar "#"	Letter case differs from Collar "#"
+Beda orientasi	Orientation difference
+Bekukan	Freeze
+Bekukan "#"? Isinya menjadi daftar Hole_ID tetap (# lubang) dan tidak lagi mengikuti filter / kampanye induk.	Freeze "#"? Its content becomes a fixed Hole_ID list (# drillholes) and no longer follows the filter / parent campaign.
+Bekukan kampanye	Freeze campaign
+Belum ada channel ber-interval.	No channels with intervals yet.
+Belum ada channel.	No channels yet.
+Belum ada fitur pemetaan.	No mapping features yet.
+Belum ada fitur.	No features yet.
+Belum ada grab sample.	No grab samples yet.
+Belum ada intercept	No intercepts yet
+Belum ada lubang dengan minimal # sampel ber-SxS.	No drillhole has at least # samples with SxS yet.
+Belum ada penghapusan titik / bidang struktur, fitur atau pick-up	No structure point / plane, feature or pick-up has been deleted yet
+Belum ada permukaan topografi yang tampil.	No topography surface is shown.
+Belum ada struktur terdaftar untuk diekspor.	No registered structures to export.
+Belum ada titik struktur.	No structure points yet.
+Belum dimigrasikan: tahap berikutnya	Not migrated yet: next stage
+Bench tidak terbaca dari Hole_ID (pola _RL_). Pilih "# bench" = interval meter.	Bench cannot be read from Hole_ID (pattern _RL_). Choose "# bench" = metre intervals.
+Berkas GeoTIFF asli hanya diingat selama sesi; pilih lagi berkasnya agar tile Tajam aktif	The original GeoTIFF is only remembered for this session; select it again to enable Sharp tiles
+Berlaku untuk	Applies to
+Bidang #	Plane #
+Bidang di #D	Plane in #D
+Bin # m · # intercept GT med # · tebal # m · # # RL #–#	Bin # m · # intercepts GT med # · thickness # m · # # RL #–#
+Bin # m · # lubang GC Dasar GC RL #	Bin # m · # GC drillholes GC base RL #
+Bor & sampel	Drillholes & samples
+Breksi hidrotermal	Hydrothermal breccia
+Buang titik yang hampir segaris (toleransi m)	Remove nearly collinear points (tolerance m)
+Buat grid titik dalam area	Create a grid of points in an area
+Buat kampanye	Create campaign
+Buat titik sepanjang garis	Create points along a line
+Buka penampang string ini	Open this string's section
+Buka project (Ctrl+O)	Open project (Ctrl+O)
+Buka project Ore Works	Open Ore Works project
+Bukan angka	Not a number
+Bukan berkas ZIP	Not a ZIP file
+Butuh minimal # titik kontrol dengan koordinat (# terisi).	At least # control points with coordinates are needed (# filled in).
+Butuh minimal dua topografi (impor topografi tiap periode dulu).	At least two topographies are needed (import the topography of each period first).
+CSV / teks	CSV / text
+CSV disimpan: #	CSV saved: #
+CSV kosong	Empty CSV
+Cabang "#" dari "#"	Branch "#" from "#"
+Cabang baru: string berikutnya menjadi solid cabang (union ke induk)	New branch: the next string becomes a branch solid (union to parent)
+Cabang dari #: solid ini disatukan ke induknya (lihat volume di induk).	Branch of #: this solid is united with its parent (see the volume on the parent).
+Cabang: # ·	Branches: # ·
+Cabang: klik titik pertama → solid cabang baru dibuat otomatis	Branch: click the first point → a new branch solid is created automatically
+Cari di tabel…	Search table…
+Catatan	Note
+Celah # m setelah baris #	Gap of # m after row #
+Celah interval	Interval gap
+Centang Domain dari kolom geologi dan pilih kolom Vein_Type: tiap kode vein menjadi satu domain, interval berurutan digabung menjadi intercept.	Tick Domain from geology column and pick Vein_Type: each vein code becomes a domain, consecutive intervals merge into intercepts.
+Centang topografi yang digabung dan isi tanggal survei. Bila bertampalan, data paling baru yang dipakai; area yang tidak di-update tetap dari periode lama. Tanggal kosong = urutan impor (yang diimpor belakangan dianggap lebih baru).	Tick the topographies to merge and enter their survey dates. Where they overlap, the newest data is used; areas without an update keep the older period. Empty date = import order (later imports count as newer).
+Channel sampling (pemetaan)	Channel sampling (mapping)
+Collar: Au # per lubang	Collar: Au # per drillhole
+Contoh isi	Sample content
+Contoh: Ag/Au · (Pb+Zn)/Cu · (Cu+Pb)/(Zn+Au) Nama unsur: #	Examples: Ag/Au · (Pb+Zn)/Cu · (Cu+Pb)/(Zn+Au) Element names: #
+Cut-off dan panjang minimum diambil dari Warna kepala collar → Intercept ore; unsur Au	Cut-off and minimum length come from Collar colour → Ore intercept; element Au
+DXF (POLYLINE / LWPOLYLINE), CSV Easting–Northing, atau Surpac STR	DXF (POLYLINE / LWPOLYLINE), Easting–Northing CSV, or Surpac STR
+DXF diimpor: # garis, # grab sample, # titik struktur##	DXF imported: # lines, # grab samples, # structure points##
+DXF: # garis, # grab, # titik struktur	DXF: # lines, # grabs, # structure points
+Daftar masalah (klik = ke sel)	Problem list (click = go to cell)
+Dari kolom geologi: panjang sampel, kadar, % sampel ≥ cut-off (#), jumlah lubang.	From the geology column: sample length, grade, % samples ≥ cut-off (#), number of drillholes.
+Dasar oksida	Oxide base
+Dasar oksida = akhir zona # < # % dari atas (zona berakhir bila # sampel berurutan bukan oksida). Puncak sulfida = awal # sampel berurutan # > # %. Kedalaman = vertikal di bawah topografi aktif (tanpa topografi: RL collar). Permukaan #D: centang Dasar oksida / Puncak sulfida di baris Lapisan #D.	Oxide base = end of the # < # % zone from the top (the zone ends when # consecutive samples are not oxide). Sulphide top = start of # consecutive samples with # > # %. Depth = vertical below the active topography (without topography: collar RL). #D surfaces: tick Oxide base / Sulphide top in the #D Layers row.
+Dasar oksida · median kedalaman	Oxide base · median depth
+Dasar peta	Base map
+Data dan solid tetap terbuka untuk dijelajahi.	The data and solids stay open to explore.
+Data terlalu sedikit.	Too little data.
+Data tetap terbuka: coba buat folder sendiri, ganti folder aktif, atau ekspor objek lewat panel Properti.	The data stays open: try making your own folder, changing the active folder, or exporting objects through the Properties panel.
+Data, domain dan solid implisit tetap terbuka untuk dijelajahi.	The data, domains and implicit solids stay open to explore.
+Datar di RL	Flat at RL
+Dataset "#" dibangun ulang: # lubang.	Dataset "#" rebuilt: # drillholes.
+Dataset "#": # lubang	Dataset "#": # drillholes
+Demo Studio terpandu (data simulasi) — pilih jenis vein:	Guided Studio demo (simulated data) — choose a vein type:
+Demo dihentikan — data & solid tetap terbuka untuk dijelajahi.	Demo stopped — data & solids stay open to explore.
+Demo dijeda — klik ▶ di kartu (atau Spasi) untuk melanjutkan.	Demo paused — click ▶ on the card (or press Space) to continue.
+Demo membuat project baru berisi data simulasi. Perubahan yang belum disimpan akan hilang. Lanjutkan?	The demo creates a new project with simulated data. Unsaved changes will be lost. Continue?
+Demo terpandu	Guided demo
+Demo: gagal menulis topografi sementara: #	Demo: could not write temporary topography: #
+Deskripsi	Description
+Deteksi otomatis	Auto-detect
+Di luar domain	Outside domains
+Dibatalkan.	Cancelled.
+Dibuka: # (format lama .gcv.json) — simpan sebagai .owproj	Opened: # (old .gcv.json format) — save as .owproj
+Diekspor: #	Exported: #
+Digit #	Digitize #
+Digit # (#)	Digitize # (#)
+Digit # — # · Alt = tanpa snap · Shift = ortho · seret latar = geser	Digitize # — # · Alt = no snap · Shift = ortho · drag the background = pan
+Digit string	Digitize string
+Digit string # · penampang #	Digitize string # · section #
+Digit vein (#)	Digitize vein (#)
+Digitasi #: klik titik di #D (menempel ke titik pick-up / verteks terdekat ≤ # px). Enter / klik ganda = selesai · Backspace = hapus titik terakhir · Esc = batal.	Digitizing #: click points in #D (snaps to the nearest pick-up point / vertex ≤ # px). Enter / double-click = finish · Backspace = remove last point · Esc = cancel.
+Digitasi pemetaan di plan #D: vein, channel, kontak, struktur, poligon, grab, strike/dip, observasi	Digitize mapping in the #D plan: veins, channels, contacts, structures, polygons, grabs, strike/dip, observations
+Digitasi wireframe gaya CAD: alat V D I X T B C M, snap, Intip #D	CAD-style wireframe digitizing: tools V D I X T B C M, snap, #D peek
+Dihapus. Ctrl+Z = urungkan.	Deleted. Ctrl+Z = undo.
+Diisi sekali; otomatis masuk ke setiap fitur baru (channel, grab, observasi …). Tetap bisa diubah per fitur.	Filled in once; added automatically to every new feature (channel, grab, observation …). Can still be changed per feature.
+Dinding	Wall
+Dip # · tebal rata-rata # m (maks #) Titik: # kontak### · RMS # m radius strike # m · # s	Dip # · mean thickness # m (max #) Points: # contacts### · RMS # m strike radius # m · # s
+Dip / dip direction belum diisi untuk #: ketik dip/dipdir di kolom isian, lalu ulangi.	Dip / dip direction is not set for #: type dip/dipdir in the input box, then try again.
+Dip bukan angka	Dip is not a number
+Dip di luar −#…#	Dip outside −#…#
+Dip harus #–#°.	Dip must be #–#°.
+Dip kosong / bukan angka	Dip is empty / not a number
+Dip/arah	Dip/direction
+Diperiksa	Checked
+Disalin: #	Copied: #
+Disetujui	Approved
+Distribusi #	# distribution
+Ditambahkan ke daftar Ortofoto (Permukaan → Ortofoto & drape): # · #. Atur drape / opasitas di properti ortofoto.	Added to the Orthophoto list (Surface → Orthophoto & drape): # · #. Set drape / opacity in the orthophoto properties.
+Ditambahkan: # ##.	Added: # ##.
+Diulangi.	Redone.
+Diurungkan.	Undone.
+Domain # belum punya interval flag.	Domain # has no flagged intervals yet.
+Domain # memakai wireframe "#" apa adanya (# m³).	Domain # uses wireframe "#" as is (# m³).
+Domain = VS#: semua angka dan grafik dihitung ulang untuk vein itu saja; Log = sumbu logaritmik.	Domain = VS#: every number and chart is recomputed for that vein only; Log = logarithmic axis.
+Domain aktif VS#	Active domain VS#
+Domain dari log geologi	Domains from the geology log
+Domain dari log geologi lalu semua tab Analisis dan lapisan #D	Domains from the geology log, then every Analysis tab and #D layers
+Domain terdekat	Nearest domain
+Domain vein dari flag interval bor, string HW / FW, selubung halo, serap wireframe → solid implisit	Vein domains from drill interval flags, HW / FW strings, halo envelopes, absorbed wireframes → implicit solids
+Domain:	Domain:
+Drape ke	Drape on
+Drape poligon & garis ke topografi	Drape polygons & lines on topography
+EDIT STRING	EDIT STRING
+Economic composite ore / waste (aturan dilusi Basic, seperti Leapfrog). Hasilnya alat bantu tampilan + tabel CSV; flag domain tetap digambar geolog.	Economic ore / waste composites (Basic dilution rule, as in Leapfrog). The result is a display aid + CSV table; domain flags are still drawn by the geologist.
+Edit bentuk #: seret titik putih untuk memindah (menempel ke titik pick-up terdekat, lalu ke permukaan) · klik titik kuning di tengah segmen untuk menambah titik · Shift+klik titik putih untuk menghapus · Esc / ✓ Selesai untuk keluar.	Editing shape of #: drag a white point to move it (snaps to the nearest pick-up point, then to the surface) · click a yellow mid-segment point to add a point · Shift+click a white point to delete it · Esc / ✓ Done to exit.
+Editor plan bor: #	Drill plan editor: #
+Ekspor # lubang · assay # · geologi # interval yang lolos filter. # berkas di #	Exported # drillholes · assay # · geology # intervals that pass the filter. # files in #
+Ekspor data bor	Export drillhole data
+Ekspor kampanye sebagai dataset (Collar / Survey / Assay / Geologi CSV)	Export campaign as a dataset (Collar / Survey / Assay / Geology CSV)
+Ekspor…	Export…
+Elevasi	Elevation
+Elevasi kosong diisi dari topografi; bila tidak ada, dari titik berelevasi terdekat (≤ # m) pada file ini, fitur pemetaan, atau collar. Objek yang tetap tanpa elevasi dilewati.	Empty elevations are filled from topography; if none, from the nearest point with elevation (≤ # m) in this file, mapping features, or collars. Objects still without elevation are skipped.
+Elevasi meloncat tajam pada layer: #. Periksa di #D atau tempelkan dengan Ikuti topografi.	Elevation jumps sharply on layers: #. Check in #D or drape them with Follow topography.
+Envelope GT ≥ # g/t·m · # domain (adaptif) · #	Envelope GT ≥ # g/t·m · # domains (adaptive) · #
+Envelope kadar	Grade envelope
+Fault / jejak struktur yang digitasi di Studio Pemetaan. Jadikan bidang memakai Dip & Dip direction dari atributnya (bila kosong: dihitung dari bentuk #D jejak, atau dari isian dip/dipdir).	Faults / structure traces digitized in the Mapping Studio. Convert to plane uses Dip & Dip direction from the attributes (if empty: computed from the #D trace shape, or from the dip/dipdir input).
+File pick-up	Pick-up files
+Filter Hole_ID = # (reset di Data bor → Filter)	Filter Hole_ID = # (reset in Drillhole data → Filter)
+Filter aktif: ##	Active filter: ##
+Filter lubang bor	Drillhole filter
+Filter: hanya lubang ini	Filter: only this drillhole
+Fitur	Features
+Fitur baru masuk ke layer ini. Vein / poligon / channel dengan layer yang sama dikelompokkan jadi satu.	New features go into this layer. Veins / polygons / channels on the same layer are grouped together.
+Fitur baru masuk layer ini (kolom Layer di Pemetaan)	New features go into this layer (Layer column in Mapping)
+Flag dari kolom Vein_Type: # domain.	Flag from column Vein_Type: # domains.
+Flag interval + permukaan RBF di Studio Implisit	Interval flags + RBF surfaces in the Implicit Studio
+Folder "#" dibuat di kelompok Wireframe.	Folder "#" created in the Wireframe group.
+Folder aktif dilepas: analisis memakai semua wireframe.	Active folder cleared: analysis uses all wireframes.
+Folder aktif: Wireframe / #	Active folder: Wireframe / #
+Folder ekspor semua tabel	Export folder for all tables
+Folder tidak bisa dipindah ke dirinya sendiri / subfoldernya.	A folder cannot be moved into itself / its subfolders.
+Folder tujuan # file CSV channel	Folder for # channel CSV files
+Folder tujuan ekspor CSV	CSV export folder
+Folder tujuan ekspor poligon	Polygon export folder
+Format seperti data pemboran: Collar, Survey, Assay, Geologi	Formatted like drillhole data: Collar, Survey, Assay, Geology
+Format tidak dikenali.	Format not recognised.
+From kosong / bukan angka	From is empty / not a number
+From negatif	Negative From
+GT median per bin	Median GT per bin
+Gabung	Merge
+Gabung (merge)…	Merge…
+Gabung kampanye	Merge campaigns
+Gabung kampanye (merge)	Merge campaigns
+Gabung topografi	Merge topographies
+Gabung topografi (periode)	Merge topographies (periods)
+Gagal membuat berkas: #	Could not create file: #
+Gagal membuat project: #	Could not create project: #
+Gagal membuka project: #	Could not open project: #
+Gagal menggabung: #	Could not merge: #
+Gagal menulis #: #	Could not write #: #
+Gagal menulis poligon: #	Could not write polygons: #
+Gagal menulis: #	Could not write: #
+Gagal menyambungkan: #	Could not connect: #
+Gagal menyambungkan: ukuran tidak cocok dengan ortofoto ini	Could not connect: size does not match this orthophoto
+Gagal menyimpan #: #	Could not save #: #
+Gagal menyimpan CSV: #	Could not save CSV: #
+Gagal menyimpan gambar: #	Could not save image: #
+Gagal menyimpan project	Could not save project
+Gagal menyimpan: #	Could not save: #
+Gagal menyusun .gcv.json: #	Could not build .gcv.json: #
+Galat	Error
+Gambar	Image
+Gambar disimpan: #	Image saved: #
+Gambar geofisika	Geophysical images
+Gambar logo tidak bisa dibaca. Pakai .png atau .jpg.	The logo image cannot be read. Use .png or .jpg.
+Gambar poligon: # titik · klik ganda / Enter = selesai · Esc = batal · Backspace = hapus titik terakhir	Draw polygon: # points · double-click / Enter = finish · Esc = cancel · Backspace = remove last point
+Ganti dengan file baru (warna, opasitas & domain tetap)	Replace with a new file (colour, opacity & domain are kept)
+Ganti ke FW dan ulangi pada kontak lantai (foot wall).	Switch to FW and repeat on the foot wall contacts.
+Ganti nama	Rename
+Ganti nama belum didukung untuk objek ini.	Renaming is not supported for this object yet.
+Ganti wireframe	Replace wireframe
+Ganti wireframe dengan file baru	Replace wireframe with a new file
+Garis # m → # titik · lepas untuk membuat	Line # m → # points · release to create
+Garis # m, azimut #° (#).	Line # m, azimuth #° (#).
+Garis butuh minimal # titik.	A line needs at least # points.
+Garis dinding dihapus. Alat W untuk membuat yang baru.	Wall line deleted. Use tool W to make a new one.
+Garis dinding terlalu pendek.	The wall line is too short.
+Garis dinding — di plan, klik dua titik sejajar dinding yang dipetakan; tampilan pindah ke Muka dinding	Wall line — in plan, click two points parallel to the mapped wall; the view switches to Wall face
+Garis dinding — klik dua titik sejajar dinding; tampilan pindah ke Muka dinding	Wall line — click two points parallel to the wall; the view switches to Wall face
+Garis penghubung	Connecting lines
+Garis sumber permukaan	Surface source lines
+Garis terlalu pendek. Tekan di titik awal, tarik, lalu lepas di titik akhir.	The line is too short. Press at the start point, drag, then release at the end point.
+Gelap ringkas	Compact dark
+Gelap, huruf lebih kecil dan jarak rapat (gaya Pit Shell Optimization)	Dark, smaller text and tight spacing (Pit Shell Optimization style)
+GeoTIFF asli "#" tersambung — tile Tajam aktif.	Original GeoTIFF "#" connected — Sharp tiles are on.
+GeoTIFF asli ortofoto	Original orthophoto GeoTIFF
+GeoTIFF berpalet #-bit belum didukung (ekspor ulang sebagai RGB #-bit)	#-bit palette GeoTIFF is not supported yet (export again as #-bit RGB)
+GeoTIFF berpalet tanpa ColorMap	palette GeoTIFF without ColorMap
+GeoTIFF tanpa georeferensi. Sertakan file .tfw-nya, atau ekspor ulang dengan georeferensi.	GeoTIFF has no georeference. Include its .tfw file, or export it again with a georeference.
+GeoTIFF tanpa jumlah byte data	GeoTIFF without data byte counts
+GeoTIFF tanpa offset data	GeoTIFF without data offsets
+Geolog / sampler	Geologist / sampler
+Geologi (sesar, kekar …)	Geology (faults, joints …)
+Geologi / vein	Geology / vein
+Georeferensi gambar · #.# · #×# px	Image georeference · #.# · #×# px
+Georeferensi: klik lokasi titik # di tampilan #D (Esc = batal).	Georeference: click the location of point # in the #D view (Esc = cancel).
+Georeferensi: klik ujung AKHIR garis penampang.	Georeference: click the END of the section line.
+Georeferensi: klik ujung AWAL garis penampang (jarak #) di #D.	Georeference: click the START of the section line (distance #) in #D.
+Geser	Offset
+Geser ##	Offset ##
+Geser RL semua titik sebesar (m; negatif = turun). Pakai nilai koreksi resmi dari surveyor bila ada; bawaan = selisih median terhadap topografi.	Shift the RL of all points by (m; negative = down). Use the surveyor's official correction if available; default = median difference to topography.
+Geser penampang # m (ketik di bilah Penampang), lalu digit lagi.	Move the section # m (type it in the Section bar), then digitize again.
+Gradasional	Gradational
+Grid: # sudut · klik ganda / klik titik pertama = selesai · Esc = batal	Grid: # corners · double-click / click the first point = finish · Esc = cancel
+HAPUS FLAG	DELETE FLAG
+Haluskan	Smooth
+Hanya # kelas terbanyak yang ditampilkan; sisanya diabaikan — pilih kolom kelas lain.	Only the # most common classes are shown; the rest are ignored — choose another class column.
+Hanya viewport, layar penuh; Esc untuk keluar	Viewport only, full screen; Esc to exit
+Hapus # "#"?	Delete # "#"?
+Hapus # baris dari tabel #?	Delete # rows from table #?
+Hapus bidang struktur "#"?	Delete structural plane "#"?
+Hapus domain # beserta flag dan stringnya?	Delete domain # with its flags and strings?
+Hapus folder	Delete folder
+Hapus folder "#"? Isinya# dipindah ke #; objeknya tidak dihapus.	Delete folder "#"? Its contents# move to #; the objects are not deleted.
+Hapus folder…	Delete folder…
+Hapus garis dinding (gambar ulang dengan alat W)	Delete the wall line (draw it again with tool W)
+Hapus kampanye	Delete campaign
+Hapus kampanye "#"?#	Delete campaign "#"?#
+Hapus lagi: #	Delete again: #
+Hapus layer "#" beserta # fitur di dalamnya?	Delete layer "#" with its # features?
+Hapus objek ini lewat panel Properti / menunya.	Delete this object through the Properties panel / its menu.
+Hapus ortofoto	Delete orthophoto
+Hapus ortofoto "#"?	Delete orthophoto "#"?
+Hapus penampang	Delete section
+Hapus penampang "#"?	Delete section "#"?
+Hapus plan "#"?	Delete plan "#"?
+Hapus semua # titik di "#"?	Delete all # points in "#"?
+Hapus solid "#" beserta # string-nya?	Delete solid "#" with its # strings?
+Hapus solid "#"?	Delete solid "#"?
+Hapus struktur "#"?	Delete structure "#"?
+Hapus tabel "#" dari project?	Delete table "#" from the project?
+Hapus titik pick-up "#"? Fitur hasil digitasi tetap ada.	Delete pick-up points "#"? Digitized features are kept.
+Hapus titik struktur "#"?	Delete structure point "#"?
+Hapus titik terakhir	Remove last point
+Hapus wireframe	Delete wireframe
+Hapus wireframe "#" dari tampilan?	Remove wireframe "#" from the view?
+Hapus wireframe "#"?	Delete wireframe "#"?
+Hasil analisis di #D	Analysis results in #D
+Hasil assay	Assay results
+Header panel Project menyebut folder aktif: analisis hanya memakai wireframe di folder itu.	The Project panel header shows the active folder: analysis only uses wireframes in that folder.
+Hentikan demo (Esc); data tetap terbuka	Stop the demo (Esc); the data stays open
+Hitam-putih, garis tebal, aksen digelapkan (kontras ≥ #:#)	Black and white, bold lines, darker accent (contrast ≥ #:#)
+Hole_ID belum ada di Collar maupun data yang sudah dimuat	Hole_ID is not in Collar or in the loaded data
+Hole_ID belum ada di data	Hole_ID not in the data yet
+Hole_ID berisi #	Hole_ID contains #
+Hole_ID ganda (juga di baris #)	Duplicate Hole_ID (also in row #)
+Hole_ID kosong	Hole_ID is empty
+Hole_ID tidak ada di Collar	Hole_ID not in Collar
+Hole_ID, bench, RL collar, intercept ore, kadar, di bawah topografi; jadikan kampanye	Hole_ID, bench, collar RL, ore intercept, grade, below topography; make a campaign
+ID ## juga dipakai di #: nomor bentrok bila digabung.	IDs ## are also used in #: numbers clash when merged.
+ID ganda di file ini: ##.	Duplicate IDs in this file: ##.
+ID lubang	Hole IDs
+ID titik	Point IDs
+INSET LOKASI · # : #	LOCATION INSET · # : #
+Ikuti topografi	Follow topography
+Implisit "#": #	Implicit "#": #
+Implisit: #	Implicit: #
+Impor DXF dibatalkan.	DXF import cancelled.
+Impor collar / survey / assay	Import collar / survey / assay
+Impor data bor	Import drillhole data
+Impor desain pit	Import pit design
+Impor ke Pemetaan	Import to Mapping
+Impor ortofoto	Import orthophoto
+Impor ortofoto (GeoTIFF / .jpg / .png + world file)	Import orthophoto (GeoTIFF / .jpg / .png + world file)
+Impor titik pick-up dulu.	Import pick-up points first.
+Impor titik pick-up…	Import pick-up points…
+Impor wireframe	Import wireframe
+Impor wireframe (.msh / .dtm + .str / .obj / .dxf)	Import wireframe (.msh / .dtm + .str / .obj / .dxf)
+Impor wireframe (.msh / .dtm + .str / .obj / .dxf)…	Import wireframe (.msh / .dtm + .str / .obj / .dxf)…
+Impor/centang minimal satu topografi untuk filter di bawah topografi.	Import/tick at least one topography to filter below topography.
+Impor…	Import…
+Induk dan cabang disatukan (boolean union); panel kanan menghitung volume dan tonase.	Parent and branches are united (boolean union); the right panel computes volume and tonnage.
+Intercept ore	Ore intercept
+Intercept ore: ada / tidak	Ore intercept: yes / no
+Interval	Intervals
+Interval channel	Channel intervals
+Interval ganda	Duplicate interval
+Interval ganda dengan baris #	Duplicate interval of row #
+Interval sampel — panjang miring sepanjang garis channel	Sample intervals — slope length along the channel line
+Interval tumpang tindih	Overlapping intervals
+Intip #D +	#D peek +
+Intrusif	Intrusive
+Irisan horizontal pada RL	Horizontal slice at RL
+Isi	Fill
+Isi E min < E max dan N min < N max.	Enter E min < E max and N min < N max.
+Isi arah (dip direction / strike / trend).	Enter the direction (dip direction / strike / trend).
+Isi dulu minimal satu kriteria filter (Hole_ID, Bench, RL collar, atau Intercept ore).	Fill in at least one filter criterion first (Hole_ID, Bench, collar RL, or Ore intercept).
+Isi garis penampang (E#, N# → E#, N#) atau ambil dari #D.	Enter the section line (E#, N# → E#, N#) or pick it from #D.
+Isi kampanye lewat impor (pilih di kolom Kampanye) atau aturan awalan.	Fill the campaign through import (choose it in the Campaign column) or prefix rules.
+Isi koordinat E dan N.	Enter the E and N coordinates.
+Isi poligon	Polygon fill
+Isi poligon (transparan)	Fill polygons (transparent)
+JSON bagian '#' rusak	JSON part '#' is damaged
+JSON project rusak	project JSON is damaged
+Jadikan	Convert
+Jadikan RL Peta level di sini	Set Level map RL here
+Jadikan bidang	Convert to plane
+Jadikan data pemetaan	Convert to mapping data
+Jadikan data pemetaan (atribut ikut)	Convert to mapping data (with attributes)
+Jadikan folder aktif	Make active folder
+Jadikan kampanye baru	Make a new campaign
+Jadikan pemetaan	Convert to mapping
+Jadikan pusat penampang di sini	Centre the section here
+Jalan	Run
+Jangan simpan	Don't save
+Jarak # m · RL # · E # · N #	Distance # m · RL # · E # · N #
+Jarak # m · Δmendatar # · Δtegak # · kemiringan #°	Distance # m · Δhorizontal # · Δvertical # · inclination #°
+Jarak (m)	Distance (m)
+Jarak ke bidang (m)	Distance to plane (m)
+Jarak sepanjang azimut Analisis (m)	Distance along the Analysis azimuth (m)
+Jarak sepanjang strike (m) · bin # m	Distance along strike (m) · bins of # m
+Jarak sepanjang strike (m) → #	Distance along strike (m) → #
+Jeda / lanjutkan (Spasi)	Pause / resume (Space)
+Jejak # m · strike #°	Trace # m · strike #°
+Jejak bor	Drill traces
+Jejak bor · # < # / tanpa assay	Drill traces · # < # / no assay
+Jejak bor · # ≥ #	Drill traces · # ≥ #
+Jendela	Window
+Jendela Analisis bisa dibuka lagi kapan saja; semua tab menghitung ulang saat data berubah.	The Analysis window can be reopened at any time; every tab recomputes when the data changes.
+Jenis / tujuan lubang	Hole type / purpose
+Jrk lama (m)	Dist. existing (m)
+Jumlah di atas tingkat lubang; potongan topografi / kadar berlaku per interval di #D.	The count above is per drillhole; topography / grade clipping applies per interval in #D.
+Jumlah intercept, tebal sebenarnya, kadar × tebal (GT), rentang RL dan panjang strike tiap domain vein.	Intercept count, true thickness, grade × thickness (GT), RL range and strike length of every vein domain.
+Jumlah lubang	Number of drillholes
+Kadar terhadap RL atau kedalaman dari topografi, per kelas sampel.	Grade against RL or depth below topography, per sample class.
+Kampanye baru	New campaign
+Kampanye dihapus.	Campaign deleted.
+Kampanye ini kosong.	This campaign is empty.
+Kampanye pemboran	Drilling campaigns
+Kampanye: #	Campaign: #
+Kaolin / lempung	Kaolin / clay
+Kartu	Card
+Kategori kolom # disimpan.	Column categories for # saved.
+Kategori kolom — # · #	Column categories — # · #
+Ke	To
+Kecepatan putar demo	Demo playback speed
+Kedalaman	Depth
+Kedalaman #	Depth #
+Kedalaman (m)	Depth (m)
+Kedalaman bukan angka	Depth is not a number
+Kedalaman dari topografi (m)	Depth below topography (m)
+Kedalaman kosong	Depth is empty
+Kedalaman negatif	Negative depth
+Kedalaman survey	Survey depth
+Kedalaman survey ganda	Duplicate survey depth
+Kedalaman survey ganda (baris #)	Duplicate survey depth (row #)
+Kedalaman survey kosong / bukan angka	Survey depth is empty / not a number
+Kedalaman total	Total depth
+Kedalaman total kosong	Total depth is empty
+Kedalaman vertikal di bawah topografi aktif; di luar topografi (atau tanpa topografi) dipakai RL collar.	Vertical depth below the active topography; outside topography (or without one) the collar RL is used.
+Kedalaman ≤ #	Depth ≤ #
+Kelas #	Class #
+Kelas # (# batas)	Class # (# boundaries)
+Kelas (jadi layer)	Class (becomes layer)
+Kelas dari kolom	Classes from column
+Kelas kadar per lubang	Grade class per drillhole
+Kembalikan objek yang dihapus: #	Restore deleted object: #
+Kertas ## · Ore Works	Sheet ## · Ore Works
+Ketik	Type
+Ketik posisi penampang berikutnya di bilah Penampang, lalu tutup poligon Y lagi.	Type the next section position in the Section bar, then close the Y polygon again.
+Klik	Click
+Klik "Hitung potensi terbuka".	Click "Compute open potential".
+Klik batas vein mengelilingi batang dan kedua lengan, lalu klik titik awal untuk menutup poligon.	Click the vein boundary around the trunk and both arms, then click the first point to close the polygon.
+Klik di permukaan untuk penampang Level, atau tarik garis untuk penampang vertikal.	Click on a surface for a Level slice, or drag a line for a vertical section.
+Klik dua titik di plan sejajar dinding yang dipetakan.	Click two points in plan parallel to the mapped wall.
+Klik dua titik untuk jarak; titik ketiga = sudut · Esc = ulang	Click two points for distance; a third point = angle · Esc = restart
+Klik kanan objek → Pindahkan ke ▸. Di sini semua vein kecuali satu masuk folder; satu vein dibiarkan di luar.	Right-click an object → Move to ▸. Here every vein but one goes into a folder; one vein is left outside.
+Klik kiri = titik · Enter = tutup · Shift = ortho · Alt = tanpa snap	Left-click = point · Enter = close · Shift = ortho · Alt = no snap
+Klik nama kelompok Wireframe: analisis kembali memakai semua wireframe (termasuk vein di luar folder).	Click the Wireframe group name: analysis uses every wireframe again (including veins outside folders).
+Klik pada ruas string untuk menyisipkan titik	Click a string segment to insert a point
+Klik permukaan / wireframe / bidang di #D.	Click a surface / wireframe / plane in #D.
+Klik titik di #D · Enter / klik ganda = selesai · Backspace = hapus titik terakhir · Esc = batal.	Click points in #D · Enter / double-click = finish · Backspace = remove last point · Esc = cancel.
+Klik titik untuk memasang / melepas titik ikat (awal sambungan ke penampang tetangga)	Click a point to set / remove a tie point (start of the link to the neighbouring section)
+Klik titik untuk menghapus	Click a point to delete it
+Klik titik-titik batas vein mengikuti kontak bor kadar tinggi (snap kontak bor), klik titik awal untuk menutup.	Click the vein boundary points along high-grade drill contacts (drill contact snap), then click the first point to close.
+Klik titik-titik di tampilan #D (paling mudah di tampilan Plan); klik ganda / Enter = selesai, Esc = batal, Backspace = hapus titik terakhir	Click points in the #D view (easiest in Plan view); double-click / Enter = finish, Esc = cancel, Backspace = remove last point
+Klik ✎ untuk mulai mendigit. Tombol aktif: titik menempel ke pick-up terdekat dan/atau ke permukaan topografi. Keduanya mati = bidang datar di RL titik sebelumnya.	Click ✎ to start digitizing. Active buttons: points snap to the nearest pick-up and/or to the topography surface. Both off = flat plane at the RL of the previous point.
+Kode / layer (mis. AND, ARG, QV)	Code / layer (e.g. AND, ARG, QV)
+Kode VY#, VY#, VY# → satu domain VY.	Codes VY#, VY#, VY# → one domain VY.
+Kode lain	Other codes
+Kode log VY# (batang), VY# dan VY# (lengan) diketik ke satu domain VY: vein bercabang = satu tubuh, tanpa domain cabang.	Log codes VY# (trunk), VY# and VY# (arms) are typed into one domain VY: a branching vein = one body, no branch domains.
+Kolom belum dipetakan: #	Columns not mapped yet: #
+Kolom collar	Collar column
+Kolom di file	Column in file
+Kolom log Vein_Type: tiap kode menjadi satu domain dan interval bor ber-kode itu langsung ter-flag.	Log column Vein_Type: each code becomes a domain and drill intervals with that code are flagged straight away.
+Kolom tidak ditemukan: #	Column not found: #
+Komposit	Composites
+Komposit ore / waste per lubang (economic composite, aturan Basic), set tersimpan, ekspor CSV	Ore / waste composites per drillhole (economic composite, Basic rule), saved sets, CSV export
+Kontak geologi (sebagai garis)	Geological contacts (as lines)
+Kontur tiap # m	Contours every # m
+Kontur topografi	Topography contours
+Kontur topografi # m (tebal = tiap # m)	Topography contours # m (bold = every # m)
+Koordinat bukan angka	Coordinate is not a number
+Koordinat jauh dari lubang lain	Coordinate far from other drillholes
+Koreksi RL	RL correction
+Kosong = semua titik. Contoh: #-#; #; kode:VN	Empty = all points. Examples: #-#; #; kode:VN
+Kualitas	Quality
+Label #D	#D labels
+Label panjang · kadar (penampang — menyusul)	Length · grade labels (section — coming later)
+Lainnya (atribut collar / Campaign)	Other (collar attributes / Campaign)
+Lainnya (tidak dipakai)	Other (not used)
+Lapisan #	Layer #
+Lapisan bijih	Ore layer
+Lapisan dibangun: # solid# (# s).	Layers built: # solids# (# s).
+Lapisan latar peta	Map backdrop layers
+Layer / grup	Layer / group
+Layer garis	Line layer
+Layout peta (PNG / PDF)	Map layout (PNG / PDF)
+Layout peta (PNG / PDF)…	Map layout (PNG / PDF)…
+Leapfrog .msh, Surpac .dtm (pilih bersama file .str pasangannya), .obj, atau .dxf (#DFACE / polyface mesh). Beberapa file sekaligus boleh.	Leapfrog .msh, Surpac .dtm (select together with its .str file), .obj, or .dxf (#DFACE / polyface mesh). Several files at once are fine.
+Legenda terpotong: kurangi lapisan atau pakai kertas lebih besar.	Legend is cut off: use fewer layers or a larger sheet.
+Lembar peta A# / A# dengan legenda, skala, grid, inset dan kop peta	A# / A# map sheet with legend, scale, grid, inset and title block
+Lengkapi titik kontrol (minimal #).	Complete the control points (at least #).
+Lengkapi titik kontrol dulu.	Complete the control points first.
+Lepas berkas	Remove file
+Level horizontal	Horizontal level
+Lihat	View
+Limonit	Limonite
+Litologi kosong	Lithology is empty
+Lokasi / bench	Location / bench
+Lompat ke langkah berikutnya	Skip to the next step
+Lompatan # m antara titik # → # (jarak biasa # m): kemungkinan dua segmen.	Jump of # m between points # → # (usual spacing # m): probably two segments.
+Lubang ber-#	Drillholes with #
+Lubang berakhir di mineralisasi	Hole ends in mineralisation
+Lubang bor #	Drillhole #
+Lubang bor · #	Drillholes · #
+Lubang tanpa pola _bench_ memakai RL collar dibulatkan # m.	Drillholes without a _bench_ pattern use the collar RL rounded to # m.
+Lubang: ##	Drillholes: ##
+Lubangnya tidak dihapus: kembali ke kampanye bawaan menurut jenisnya.	Its drillholes are not deleted: they return to the default campaign for their type.
+Luruskan	Straighten
+Maju	Forward
+Maju satu langkah (PgDn)	Forward one step (PgDn)
+Maks	Max
+Maksimalkan viewport (Ctrl+Shift+F)	Maximise viewport (Ctrl+Shift+F)
+Meja gambar penampang #D gaya CAD: alat di kiri, solid & setelan di kanan, Intip #D di pojok.	CAD-style #D section drawing board: tools on the left, solids & settings on the right, #D peek in the corner.
+Melebihi kedalaman Collar	Exceeds Collar depth
+Melebihi kedalaman Collar (# m)	Exceeds Collar depth (# m)
+Membaca # berkas ortofoto…	Reading # orthophoto files…
+Membaca # file…	Reading # files…
+Membuka #	Opening #
+Membuka project…	Opening project…
+Membuka…	Opening…
+Menu Analisis → Analisis (domain, long section, profil). Semua tab bekerja pada data bor yang sedang tampil.	Analysis menu → Analysis (domain, long section, profile). Every tab works on the drillholes currently shown.
+Menu Pemodelan → Studio Implisit: flag interval, string HW / FW dan permukaan RBF dalam satu jendela; penampang tetap bisa dipakai di belakangnya.	Modelling menu → Implicit Studio: interval flags, HW / FW strings and RBF surfaces in one window; the section stays usable behind it.
+Menu Pemodelan → Studio Implisit: geomodeller GC-Ex (flag interval, string HW / FW, permukaan RBF) dalam satu jendela.	Modelling menu → Implicit Studio: GC-Ex geomodeller (interval flags, HW / FW strings, RBF surfaces) in one window.
+Menu objek: Ganti nama…, Properti…, Pindahkan ke ▸, Hapus… (ekspor lewat panel Properti).	Object menu: Rename…, Properties…, Move to ▸, Delete… (export through the Properties panel).
+Metode kompresi ZIP # tidak didukung	ZIP compression method # is not supported
+Mineralisasi	Mineralisation
+Mineralogi	Mineralogy
+Mode B: flag interval di dalam wireframe + irisan per penampang menjadi string HW / FW → solid RBF yang bisa disunting	Mode B: flag intervals inside the wireframe + slices per section become HW / FW strings → an editable RBF solid
+Mode Level (RL)	Level mode (RL)
+Mode presentasi (Ctrl+Shift+P)	Presentation mode (Ctrl+Shift+P)
+Model vein #	Vein model #
+Muat / nyalakan topografi dulu.	Load / switch on a topography first.
+Muat ulang project	Reload project
+Muka dinding	Wall face
+Mundur	Back
+Mundur satu langkah (PgUp)	Back one step (PgUp)
+Nama baru untuk "#"	New name for "#"
+Nama fitur dari	Feature names from
+Nama folder	Folder name
+Nama folder baru di #	New folder name in #
+Nama poligon	Polygon name
+Nama titik berikut: #	Next point name: #
+Nilai	Value
+Nilai bukan angka	Value is not a number
+No. foto	Photo no.
+Nomor # tidak ditemukan.	Number # not found.
+Nomor titik mulai dari # (#–# tidak ada di file ini).	Point numbers start at # (#–# are not in this file).
+Nyalakan minimal satu kampanye induk.	Switch on at least one parent campaign.
+Objek	Objects
+Oksidasi	Oxidation
+Oksidasi (# + batas lubang)	Oxidation (# + hole boundaries)
+Oksidasi (SxS)	Oxidation (SxS)
+Oksidasi / pelapukan	Oxidation / weathering
+Opasitas envelope	Envelope opacity
+Ortofoto "#" dihapus (simpan project untuk menghapus dari berkas).	Orthophoto "#" deleted (save the project to remove it from the file).
+Ortofoto + world file	Orthophoto + world file
+Ortofoto · #	Orthophoto · #
+Otomatis#	Automatic#
+P# unsur	P# element
+PDH kena di bawah dasar GC	PDH hit below GC base
+Paket demo rusak: #	Demo package is damaged: #
+Pandangan pas ke data, skala tetap dikosongkan	View fitted to data, fixed scale cleared
+Panel Pemetaan lapangan: pick-up, fitur, impor DXF, ekspor	Field mapping panel: pick-ups, features, DXF import, export
+Panel Plan bor: impor, parameter titik, alat #D, daftar plan	Drill plan panel: import, point parameters, #D tools, plan list
+Panel Project	Project panel
+Panel Properti	Properties panel
+Panel Struktur: tampilan, titik struktur, bidang struktur	Structure panel: display, structure points, structural planes
+Panel pemodelan: ujung, cabang, potong, ekspor	Modelling panel: ends, branches, clipping, export
+Panel solid: daftar, ujung, cabang, potong topografi / bidang, ekspor	Solids panel: list, ends, branches, clip by topography / plane, export
+Panjang # m · azimut #° (#). Lepas untuk selesai.	Length # m · azimuth #° (#). Release to finish.
+Panjang (m)	Length (m)
+Panjang sampel (m)	Sample length (m)
+Panjang × tinggi	Length × height
+Parameter # dipakai untuk semua domain.	Parameters of # applied to all domains.
+Pas ke data	Fit to data
+Pas ke data (dobel klik viewport)	Fit to data (double-click viewport)
+Pas ke isi	Fit to content
+Pas ke isi penampang (klik ganda di kanvas)	Fit to section content (double-click the canvas)
+Pasangan #–# terlalu sedikit.	Too few #–# pairs.
+Pecah "#" menjadi dua file pick-up di titik #?	Split "#" into two pick-up files at point #?
+Pecah di sini	Split here
+Pemetaan lapangan…	Field mapping…
+Pemetaan · #	Mapping · #
+Pemodelan satu sistem vein:	Modelling one vein system:
+Pemodelan string (penampang)…	String modelling (section)…
+Penampang # ditampilkan tegak di #D sepanjang garis (# m).	Section # is shown upright in #D along the line (# m).
+Penampang az #° · geser ## m · ±# m	Section az #° · offset ## m · ±# m
+Penampang geofisika	Geophysical section
+Penampang geser # m	Section offset # m
+Penampang ini tidak sejajar dengan "#" (#). Kembalikan arah sayatan, atau buat solid baru.	This section is not parallel to "#" (#). Restore the slice direction, or make a new solid.
+Penampang lain melintang vein: string dan kontak ikut berganti; tombol ◀ ▶ menggeser sejauh langkah.	Another section across the vein: strings and contacts update too; the ◀ ▶ buttons move by one step.
+Penampang memanjang sepanjang jurus: posisi intercept dan GT. Arahkan kursor ke titik untuk melihat lubang, RL dan kadar.	Section along strike: intercept positions and GT. Hover a point to see hole, RL and grade.
+Penampang tegak lurus jurus vein (az #°), tiap # m, slab ±# m — diketik langsung di bilah Penampang.	Sections perpendicular to vein strike (az #°), every # m, slab ±# m — typed directly in the Section bar.
+Penampang tegak lurus jurus vein induk (az #°), slab ±# m, langkah # m.	Sections perpendicular to the parent vein strike (az #°), slab ±# m, step # m.
+Penampang vertikal #D	Vertical #D section
+Penampang vertikal az #°	Vertical section az #°
+Penampang · #D · Belah: jendela Studio Implisit tetap terbuka sementara viewport berganti tampilan.	Section · #D · Split: the Implicit Studio window stays open while the viewport changes view.
+Penampang: #	Section: #
+Pengukuran vein lapangan vs domain (#)	Field vein measurements vs domains (#)
+Penyangga di tepi data baru	Buffer at the edge of new data
+Perbaiki dulu: #	Fix first: #
+Perbaiki pemetaan kolom dulu: #	Fix the column mapping first: #
+Perbarui bidang	Update plane
+Periksa daftar di bawah, lalu klik Impor ke Pemetaan.	Check the list below, then click Import to Mapping.
+Peringatan	Warning
+Perintah: # — #	Commands: # — #
+Permukaan HW dan FW tiap domain dihitung RBF dari kontak bor, dipotong topografi lalu ditutup menjadi solid.	HW and FW surfaces of each domain are computed by RBF from drill contacts, clipped by topography, then closed into a solid.
+Permukaan tanah dimuat agar solid bisa dipotong di bawah topografi.	The ground surface is loaded so solids can be clipped below topography.
+Pertemuan vein: # zona dari # lubang ber-intercept## · belum teruji: # bin dari # lubang GC.	Vein intersections: # zones from # drillholes with intercepts## · untested: # bins from # GC drillholes.
+Perubahan diulang.	Change redone.
+Perubahan string dibatalkan.	String change undone.
+Peta Pemetaan Lapangan	Field Mapping Map
+Peta Pemetaan Lapangan · #	Field Mapping Map · #
+Peta analisis	Analysis map
+Peta level RL # · irisan ±# m	Level map RL # · slice ±# m
+Peta level analisis	Analysis level map
+Peta level hasil analisis pada RL terpilih, siap ditambahkan ke Layout peta.	Level map of the analysis at a chosen RL, ready for Map layout.
+Pick-up, ortofoto, digit vein / channel / kontak / struktur / poligon / grab / strike-dip / observasi, edit dan muka dinding	Pick-ups, orthophoto, digitizing veins / channels / contacts / structures / polygons / grabs / strike-dip / observations, editing and wall face
+Pilih / geser titik	Select / move points
+Pilih / ubah — klik fitur · seret titik · Ctrl+klik garis = sisip titik · klik kanan titik = hapus titik · Delete = hapus fitur · seret latar = geser	Select / edit — click a feature · drag points · Ctrl+click a line = insert point · right-click a point = delete point · Delete = delete feature · drag the background = pan
+Pilih / ubah — klik fitur · seret titik · Ctrl+klik garis = sisip titik · klik kanan titik = hapus titik · Delete = hapus fitur · seret latar = geser peta	Select / edit — click a feature · drag points · Ctrl+click a line = insert point · right-click a point = delete point · Delete = delete feature · drag the background = pan the map
+Pilih CSV #	Choose # CSV
+Pilih HW, lalu klik kontak atap (hanging wall) dari bor ke bor; snap kontak membantu titik tepat di kontak. Enter = simpan.	Choose HW, then click the hanging wall contacts from hole to hole; contact snap puts the point exactly on the contact. Enter = save.
+Pilih bench dari Hole_ID (# tersedia#)	Choose benches from Hole_ID (# available#)
+Pilih dataset bor, tabel GIS, channel atau titik pick-up di panel Project untuk melihat datanya.	Choose a drillhole dataset, GIS table, channel or pick-up points in the Project panel to see its data.
+Pilih file wireframe (.msh / .dtm + .str / .obj / .dxf).	Choose a wireframe file (.msh / .dtm + .str / .obj / .dxf).
+Pilih gambar (PNG / JPG)	Choose image (PNG / JPG)
+Pilih gambar dulu.	Choose an image first.
+Pilih juga file gambarnya (bersamaan dengan world file).	Select the image file too (together with the world file).
+Pilih kategori tiap kolom bila nama header berbeda dari biasanya. Wajib: #. Pilihan disimpan sebagai templat: kolom bernama sama di file berikutnya otomatis memakai kategori ini.	Choose a category for each column when header names are unusual. Required: #. Choices are saved as a template: columns with the same name in later files use this category automatically.
+Pilih kolom # dari data assay di atas.	Choose the # column from the assay data above.
+Pilih logo…	Choose logo…
+Pilih minimal dua kampanye.	Choose at least two campaigns.
+Pilih minimal dua.	Choose at least two.
+Pilih unsur atau rasio.	Choose an element or ratio.
+Pindah sayatan	Move slice
+Pindahkan	Move
+Pindahkan # lubang tak dikenali ke…	Move # unrecognised drillholes to…
+Pindahkan ke	Move to
+Pindahkan lubang ke kampanye	Move drillholes to campaign
+Pisahkan dengan titik koma (sama dengan menu Struktur)	Separate with semicolons (same as the Structure menu)
+Plan bor · Garis: tekan–tarik–lepas, titik tiap # m · Esc = selesai	Drill plan · Line: press–drag–release, a point every # m · Esc = done
+Plan bor · Grid: klik sudut-sudut area, klik ganda / klik titik pertama = selesai · Esc = selesai	Drill plan · Grid: click the area corners, double-click / click the first point = finish · Esc = done
+Plan bor · Titik: klik = tambah · tarik titik = pindah · Shift+klik = hapus · Esc = selesai	Drill plan · Points: click = add · drag a point = move · Shift+click = delete · Esc = done
+Plan bor…	Drill plan…
+Plan di atas #	Plan over #
+Poligon alterasi (#)	Alteration polygons (#)
+Poligon disapu sepanjang sumbunya: # pasang tepi = batang, # pasang = dua lengan; tiap lajur dibangun RBF lalu disatukan (union).	The polygon is swept along its axis: # edge pair = trunk, # pairs = two arms; each lane is built by RBF, then united (union).
+Poligon_area.dxf + Poligon_area.csv ditulis ke #	Poligon_area.dxf + Poligon_area.csv written to #
+Posisi	Position
+Posisi diambil dari #D.	Position picked from #D.
+Potensi terbuka	Open potential
+Pratinjau besar: sembunyikan opsi (klik lagi untuk kembali)	Large preview: hide options (click again to return)
+Prioritas (lama → baru): #	Priority (old → new): #
+Profil # per pita # m · # · # interval (angka kecil = jumlah sampel)	# profile per # m band · # · # intervals (small numbers = sample count)
+Project "#" punya # perubahan yang belum disimpan (objek baru, tampilan objek, kampanye, penampang).	Project "#" has # unsaved changes (new objects, object display, campaigns, sections).
+Project baru · impor permukaan lewat menu Permukaan	New project · import surfaces through the Surface menu
+Project dibuka (# s)	Project opened (# s)
+Project lama (.gcv.json)	Old project (.gcv.json)
+Properti…	Properties…
+Puncak sulfida	Sulphide top
+Puncak sulfida · median kedalaman	Sulphide top · median depth
+Pusat	Centre
+Pusat E / N	Centre E / N
+Pusat penampang: E # · N #	Section centre: E # · N #
+Pusat sayatan = titik tengah tampilan #D	Slice centre = middle of the #D view
+RL # m dari topografi, hampir sama di # titik. Kemungkinan tinggi antena / RL base salah di-setting: cek ke surveyor.	RL is # m from topography, almost the same at # points. The antenna height / base RL may be set wrong: check with the surveyor.
+RL # · permukaan E # · N #	RL # · surface E # · N #
+RL # · string # E # · N #	RL # · string # E # · N #
+RL Peta level: #	Level map RL: #
+RL bidang datar	Flat plane RL
+RL kosong dan titik di luar topografi: isi RL atau impor topografi.	RL is empty and the point is outside topography: enter RL or import topography.
+RL naik (PgUp)	RL up (PgUp)
+RL rata-rata # m di atas topografi (penggalian hanya menurunkan permukaan).	RL is on average # m above topography (excavation only lowers the surface).
+RL tengah	Mid RL
+RL tetap	Fixed RL
+RL turun (PgDn)	RL down (PgDn)
+Radio di kiri nama domain = domain aktif; alat Flag dan Digit bekerja pada domain ini.	The radio button left of the domain name = active domain; the Flag and Digitize tools work on this domain.
+Rata#	Mean#
+Rentang RL	RL range
+Resolusi	Resolution
+Ringkasan (klik = saring)	Summary (click = filter)
+Ringkasan per #	Summary per #
+Roda	Wheel
+Rust + egui (eframe) + wgpu. Membaca berkas .owproj versi HTML apa adanya.	Rust + egui (eframe) + wgpu. Reads .owproj files from the HTML version as they are.
+SHP "#": # objek#	SHP "#": # objects#
+SHP Pemetaan: # fitur (koordinat = koordinat project)	Mapping SHP: # features (coordinates = project coordinates)
+SKALA	SCALE
+Salin koordinat (E, N, RL)	Copy coordinates (E, N, RL)
+Salin string dari penampang sebelumnya	Copy string from the previous section
+Sambungkan GeoTIFF asli…	Connect original GeoTIFF…
+Sample_ID ganda (baris #)	Duplicate Sample_ID (row #)
+Sample_ID kosong	Sample_ID is empty
+Sample_ID otomatis	Automatic Sample_ID
+Saprolit	Saprolite
+Satu baris per aturan: AWALAN = Nama kampanye. Dipakai saat impor bila file collar tidak punya kolom Campaign. Kampanye yang belum ada dibuat otomatis.	One line per rule: PREFIX = Campaign name. Used on import when the collar file has no Campaign column. Campaigns that do not exist yet are created automatically.
+Satu poligon per RL, dari atas ke bawah.	One polygon per RL, from top to bottom.
+Sayatan kerja	Working slice
+Sayatan untuk #	Slice for #
+Seimbang (# tekstur)	Balanced (# textures)
+Selubung # sudah ada.	Envelope # already exists.
+Selubung kadar di sekitar domain dari interval bor; tampil sebagai lapisan #D transparan.	Grade shell around each domain from drill intervals; shown as a transparent #D layer.
+Sembunyikan	Hide
+Sembunyikan / tampilkan panel samping (F#)	Hide / show the side panel (F#)
+Sembunyikan panel kiri / kanan (F#)	Hide the left / right panel (F#)
+Sembunyikan solid	Hide solids
+Sembunyikan tabel GIS ini setelah dijadikan pemetaan	Hide this GIS table after converting it to mapping
+Semua fitur pemetaan	All mapping features
+Semua kolom atribut ikut ke fitur Pemetaan. Nilai kelas menjadi layer (poligon: kode, dengan tipe = nama kolom kelas). Garis & poligon tanpa Z ditempel ke topografi dan diperhalus ±# m; titik memakai kolom elevasi / Z bila ada.#	All attribute columns go into the Mapping features. Class values become layers (polygons: codes, with type = class column name). Lines & polygons without Z are draped on topography and refined every ±# m; points use the elevation / Z column if present.#
+Semua lubang dataset "#"	All drillholes of dataset "#"
+Semua lubang dataset ini dipindah ke satu kampanye dasar	All drillholes of this dataset are moved to one base campaign
+Semua sampel (tanpa filter domain)	All samples (no domain filter)
+Sepanjang NNW	Along NNW
+Serap "#" → #: # interval di dalam (# lubang, # m) · # string dari # loop (penampang az #°, tiap # m) · volume wireframe # m³.	Absorb "#" → #: # intervals inside (# drillholes, # m) · # strings from # loops (section az #°, every # m) · wireframe volume # m³.
+Seret	Drag
+Seret = geser · roda = zoom · klik ganda = pas · PgUp/PgDn = langkah Klik-kanan / Ctrl+klik di Peta level = pusat penampang; di penampang = RL level	Drag = pan · wheel = zoom · double-click = fit · PgUp/PgDn = step Right-click / Ctrl+click on the Level map = section centre; on the section = level RL
+Seret = putar, roda = zoom. Warna lubang = kadar Au; interval kadar tinggi = tempat bor menembus vein.	Drag = rotate, wheel = zoom. Drillhole colour = Au grade; high-grade intervals = where the drilling hits a vein.
+Seret di peta… (Esc = batal)	Drag on the map… (Esc = cancel)
+Seret kotak di gambar mengelilingi isi peta (di dalam bingkai).	Drag a box on the image around the map content (inside the frame).
+Seret titik untuk memindah · seret latar = geser tampilan · roda = zoom	Drag a point to move it · drag the background = pan · wheel = zoom
+Sesar dari log (# titik, ±# lubang)	Fault from log (# points, ±# drillholes)
+Sesar dugaan	Inferred fault
+Sesar terukur #	Measured fault #
+Sesar terukur (# pengukuran)	Measured fault (# measurements)
+Sesi	Session
+Sesi lapangan	Field session
+Sesi lapangan: tanggal, geolog, lokasi — otomatis masuk ke setiap fitur baru	Field session: date, geologist, location — filled in automatically on every new feature
+Sesi · #	Session · #
+Set "#" dihapus.	Set "#" deleted.
+Set "#" dihapus. Set aktif sekarang "#".	Set "#" deleted. The active set is now "#".
+Set "#": # lubang, # interval ore (# m).	Set "#": # drillholes, # ore intervals (# m).
+Set gabungan beberapa kampanye (tautan)	Combined set of several campaigns (link)
+Set gabungan berupa tautan: data tidak digandakan dan ikut berubah bila kampanye asal diperbarui.	A combined set is a link: data is not duplicated and it updates when the source campaigns change.
+Setelan awal: penampang az #° (tegak lurus jurus vein ≈ #°), langkah # m, slab ±# m, dari # lubang kadar tinggi.#	Initial setup: section az #° (perpendicular to vein strike ≈ #°), step # m, slab ±# m, from # high-grade drillholes.#
+Simpan baris yang tampil (hasil cari & urut) ke CSV	Save the displayed rows (searched & sorted) to CSV
+Simpan penampang aktif ke daftar project (ikut tersimpan ke .owproj saat Berkas → Simpan project)	Save the active section to the project list (stored in .owproj with File → Save project)
+Simpan perubahan?	Save changes?
+Simpan project (Ctrl+S)	Save project (Ctrl+S)
+Simpan project sebagai	Save project as
+Simpan sesi	Save session
+Simpan tampilan objek, kampanye & penampang ke berkas .owproj; isi lain berkas tetap utuh	Save object display, campaigns & sections to the .owproj file; the rest of the file stays intact
+Sisi segitiga permukaan (DTM)	Surface triangle edges (DTM)
+Sisip titik pada ruas	Insert a point on a segment
+Sistem koordinat: #	Coordinate system: #
+Sistem vein "#": #	Vein system "#": #
+Skala # : ##	Scale # : ##
+Skala tampilan # %	Display scale # %
+Skala tampilan (# %)	Display scale (# %)
+Skala tetap # :	Fixed scale # :
+Slicing #D / #D: penampang / level, potong #D, tarik garis sayatan	Slice #D / #D: section / level, #D clipping, draw a slice line
+Snap kontak bor: batas sampel assay / interval tampil (bawaan).	Drill contact snap: displayed assay sample / interval boundaries (default).
+Snap kontak bor: kontak log geologi kolom # (batas tempat nilainya berganti).	Drill contact snap: geology log contacts of column # (where its value changes).
+Solid "#" belum punya string.	Solid "#" has no strings yet.
+Solid "#" belum tertutup sempurna (# sisi terbuka, # sisi ganda): cek string yang saling silang.	Solid "#" is not fully closed (# open edges, # duplicate edges): check for crossing strings.
+Solid "#-RL" dibuat di mode Level: digit poligon tubuhnya di beberapa RL (mis. tiap # m). Hapus solid #-string lama bila sudah terwakili.	Solid "#-RL" created in Level mode: digitize its body polygon at several RLs (e.g. every # m). Delete the old #-string solid once it is covered.
+Solid baru "#"	New solid "#"
+Solid cabang "#" dibuat (union ke "#"). Lanjutkan digit di penampang berikutnya.	Branch solid "#" created (union to "#"). Continue digitizing on the next section.
+Solid hasil digit bersama lubang bor; seret untuk memutar model.	Digitized solids with the drillholes; drag to rotate the model.
+Solid kontak-bor-saja disembunyikan selama digit, jadi poligon Y terlihat jelas.	The drill-contacts-only solid is hidden while digitizing, so the Y polygon is easy to see.
+Spasi penampang cukup rapat terhadap tebal vein.	Section spacing is tight enough for the vein thickness.
+Stasiun	Station
+Stasiun observasi (#)	Observation station (#)
+Statistik	Statistics
+Statistik otomatis dari assay: jumlah sampel, rata-rata tertimbang panjang, top-cut P#, box plot, korelasi dan distribusi.	Automatic assay statistics: sample count, length-weighted mean, P# top-cut, box plot, correlation and distribution.
+Strike / dip — klik = titik baru · Ctrl+seret dari titik = strike ke arah seret (aturan tangan kanan: dip ke kanan) · dip & jenis di bilah atas	Strike / dip — click = new point · Ctrl+drag from the point = strike along the drag (right-hand rule: dip to the right) · dip & type in the top bar
+Strike / dip — klik = titik baru · Ctrl+seret dari titik = strike ke arah seret (dip ke kanan) · dip & jenis di bilah atas	Strike / dip — click = new point · Ctrl+drag from the point = strike along the drag (dip to the right) · dip & type in the top bar
+String # dari ##	String # of ##
+String # penampang · #	String on # sections · #
+String #–# · #	String #–# · #
+String / DXF	String / DXF
+String baru ikut menjadi titik kendali RBF: bangun ulang semua domain.	New strings become RBF control points too: rebuild all domains.
+String desain pit	Pit design strings
+String disalin dari ## m — geser titiknya (V) agar pas dengan kontak bor.	String copied from ## m — move its points (V) to fit the drill contacts.
+String kontrol mengarahkan permukaan di antara bor. Geser kanvas agar kontak terlihat, lalu ✎ Digit dan pilih HW / FW.	Control strings steer the surface between drillholes. Pan the canvas until the contacts are visible, then ✎ Digitize and choose HW / FW.
+String penampang digambar di Studio Pemodelan	Section strings drawn in the Modelling Studio
+String tinggal # titik. Hapus seluruh string di penampang ini?	Only # points are left in the string. Delete the whole string on this section?
+String topografi (survei)	Topography strings (survey)
+Struktur manual #	Manual structure #
+Struktur paralel # ↔ # (# m ke #)	Parallel structures # ↔ # (# m to #)
+Struktur:	Structures:
+Struktur: #	Structures: #
+Struktur…	Structure…
+Studio Analisis lengkap	Full Analysis Studio
+Studio Implisit (vein RBF)	Implicit Studio (RBF veins)
+Studio Implisit untuk vein bercabang: batang + dua lengan dimodelkan sebagai satu domain.	Implicit Studio for branching veins: trunk + two arms modelled as one domain.
+Studio Implisit — Stratified / Laterit	Implicit Studio — Stratified / Laterite
+Studio Implisit — Vein (RBF)	Implicit Studio — Vein (RBF)
+Studio Implisit: flag dari kolom, cabang, Bangun, digit HW / FW dan poligon Y tertutup	Implicit Studio: flag from column, branches, Build, digitize HW / FW and closed Y polygons
+Studio Pemetaan (F#) — digit di plan #D	Mapping Studio (F#) — digitize in the #D plan
+Studio Pemetaan (F#): digitasi pemetaan di plan #D	Mapping Studio (F#): digitize mapping in the #D plan
+Studio Pemodelan (F#)	Modelling Studio (F#)
+Studio Pemodelan: impor data, atur sayatan, digit setiap string titik demi titik, cabang & level	Modelling Studio: import data, set slices, digitize every string point by point, branches & levels
+Subfolder baru…	New subfolder…
+Sudah ada string "#" di penampang ini. Ganti dengan salinan?	String "#" already exists on this section. Replace it with the copy?
+Sulfida	Sulphide
+Sumber data: #	Data source: #
+Sumber: # · # · ##	Source: # · # · ##
+Sunting	Edit
+Sunting string	Edit string
+Susun ulang interval per segmen titik? Isian lama dipertahankan berurutan.	Rebuild intervals per point segment? Existing entries are kept in order.
+Tab = kembali	Tab = back
+Tab Penampang: lubang, permukaan, wireframe & struktur yang terpotong slab	Section tab: drillholes, surfaces, wireframes & structures cut by the slab
+Tabel data objek terpilih (panel kanan, tab DATA)	Data table of the selected object (right panel, DATA tab)
+Tabel data & berkas ekspor tidak diterjemahkan.	Data tables & exported files are not translated.
+Tabel penuh: cari, urut, ekspor CSV	Full table: search, sort, CSV export
+Tajam	Sharp
+Tambah / ubah / gabung kampanye, aturan awalan Hole ID, warna kepala collar	Add / edit / merge campaigns, Hole ID prefix rules, collar colours
+Tambah titik ke-# untuk memeriksa ketelitian (residu).	Add point # to check accuracy (residuals).
+Tambah titik struktur dari #D	Add structure point from #D
+Tambah titik struktur di sini	Add structure point here
+Tampak atas	Top view
+Tampil # (tile hanya untuk GeoTIFF)	Showing # (tiles are for GeoTIFF only)
+Tampil # dari # lubang (GC #, eksplorasi #)	Showing # of # drillholes (GC #, exploration #)
+Tampilan penampang & #D	Section & #D views
+Tampilkan #	Show #
+Tampilkan #_topografi.str	Show #_topografi.str
+Tampilkan / sembunyikan lapisan project (centang = tampil) tanpa keluar dari Studio	Show / hide project layers (ticked = shown) without leaving the Studio
+Tampilkan bidang sayatan di #D (label, slab)	Show the slice plane in #D (label, slab)
+Tampilkan bidang sayatan di tampilan #D	Show the slice plane in the #D view
+Tampilkan komposit (#D)	Show composites (#D)
+Tanah penutup	Overburden soil
+Tanggal	Date
+Tanpa kolom kode (VN / KT / CH …): semua titik masuk satu kategori.	No code column (VN / KT / CH …): all points go into one category.
+Target # (potensi terbuka)	Target # (open potential)
+Target pemboran	Drill targets
+Tarik garis sayatan di #D (pandangan plan): tekan, tarik, lepas = penampang vertikal · klik = penampang Level · Esc = batal; lalu kembali ke Studio	Draw a slice line in #D (plan view): press, drag, release = vertical section · click = Level slice · Esc = cancel; then return to the Studio
+Tebal dan GT di sepanjang jurus per bin; pilih satu domain di combo Domain.	Thickness and GT along strike per bin; pick one domain in the Domain combo.
+Tebal transisi · median	Transition thickness · median
+Tekan di titik awal, TARIK ke titik akhir, lalu lepas (Esc = batal). Putar #D dinonaktifkan selama menggambar. Tips: pakai tampilan Plan.	Press at the start point, DRAG to the end point, then release (Esc = cancel). #D rotation is off while drawing. Tip: use Plan view.
+Tekan – tarik – lepas di #D untuk menggambar jejak struktur · Esc batal	Press – drag – release in #D to draw a structure trace · Esc cancel
+Tekan, tarik dan lepas di tampilan #D untuk membuat garis sayatan; klik saja = penampang Level di RL titik itu	Press, drag and release in the #D view to draw a slice line; a single click = Level slice at that point's RL
+Teks JSON, lebih besar; untuk Ore Works versi lama	JSON text, larger; for older Ore Works versions
+Teks MapInfo (# objek teks)	MapInfo text (# text objects)
+Teks lain (tidak dipakai)	Other text (not used)
+Tekstur	Texture
+Tema terang / gelap	Light / dark theme
+Tempel	Drape
+Tempel ke topografi: # poligon / kontak / jejak struktur (sisip titik tiap ±# m, RL dari topografi) dan # titik strike/dip (RL dari topografi). Data titik berubah; vein dan channel tidak disentuh. Lanjut?	Drape on topography: # polygons / contacts / structure traces (points inserted every ±# m, RL from topography) and # strike/dip points (RL from topography). Point data changes; veins and channels are untouched. Continue?
+Tempel semua ke topografi…	Drape everything on topography…
+Template disimpan: #	Template saved: #
+Tentang Ore Works (Rust)	About Ore Works (Rust)
+Tepi terbuka (long section)	Open edge (long section)
+Terapkan juga ke data yang sudah ada	Also apply to existing data
+Terbuka ke: #	Open towards: #
+Tersimpan: #	Saved: #
+Tersimpan: # (# MB)	Saved: # (# MB)
+Tersimpan: # · #	Saved: # · #
+Tersimpan…	Saved…
+Tetap simpan	Save anyway
+Tiap domain cabang diikat ke induknya lewat combo "cabang dari": kontak induk terdekat menjadi titik percabangan, lalu induk + cabang disatukan (union).	Each branch domain is tied to its parent through the "branch of" combo: the nearest parent contact becomes the branching point, then parent + branch are united (union).
+Tidak ada Shapefile yang terbaca.	No Shapefile could be read.
+Tidak ada data bor di RL # ± # m.	No drillhole data at RL # ± # m.
+Tidak ada data kelompok.	No group data.
+Tidak ada garis atau titik yang bisa diimpor.	No lines or points can be imported.
+Tidak ada geometri untuk diekspor.	No geometry to export.
+Tidak ada intercept	No intercepts
+Tidak ada interval yang memenuhi kriteria#.	No intervals meet the criteria#.
+Tidak ada lubang GC	No GC drillholes
+Tidak ada lubang atau geologi yang bisa dibangun dari tabel ini.	No drillholes or geology can be built from this table.
+Tidak ada lubang atau geologi yang bisa ditampilkan.	No drillholes or geology to display.
+Tidak ada lubang yang lolos filter ini.	No drillholes pass this filter.
+Tidak ada nilai.	No values.
+Tidak ada objek yang dijadikan pemetaan	No objects converted to mapping
+Tidak ada penampang dengan ≥ # kontak domain ##.	No section with ≥ # contacts for domain ##.
+Tidak ada poligon tertutup yang terbaca (DXF POLYLINE / LWPOLYLINE, CSV Easting–Northing, atau Surpac STR).	No closed polygon could be read (DXF POLYLINE / LWPOLYLINE, Easting–Northing CSV, or Surpac STR).
+Tidak ada sampel untuk pilihan ini (cek sumber domain di tab Domain).	No samples for this selection (check the domain source in the Domain tab).
+Tidak ada solid yang cocok.	No matching solids.
+Tidak ada string "#" di penampang ini.	There is no string "#" on this section.
+Tidak ada topografi tercentang yang menutupi collar plan ini.	No ticked topography covers the collars of this plan.
+Tidak ada yang bisa dibatalkan.	Nothing to undo.
+Tidak ada yang bisa diurungkan.	Nothing to undo.
+Tidak mengenai permukaan apa pun, coba lagi.	No surface was hit, try again.
+Tidak mengenai titik pick-up / permukaan. Klik lebih dekat ke titik.	No pick-up point / surface hit. Click closer to a point.
+Tidak pasti	Uncertain
+Tile ortofoto gagal dibaca: #	Orthophoto tile could not be read: #
+Tipe	Type
+Titik # balik arah (#°)#: cek urutan atau salah tembak.	Point # turns back (#°)#: check the order or a mis-shot.
+Titik di topografi	Point on topography
+Titik disisipkan.	Point inserted.
+Titik ikat (awal sambungan ke penampang tetangga)	Tie point (start of the link to the neighbouring section)
+Titik ikat dilepas.	Tie point removed.
+Titik ikat dipasang: sambungan ke penampang tetangga dimulai dari titik ini.	Tie point set: the link to the neighbouring section starts from this point.
+Titik minimal #.	At least # points.
+Titik oranye = dasar (EOH) lubang GC · garis = # dasar GC per bin # m (≥ # lubang) · kuning = zona belum teruji sampai RL # (garis merah)	Orange dots = GC drillhole bottoms (EOH) · line = # GC base per # m bin (≥ # drillholes) · yellow = untested zone down to RL # (red line)
+Titik struktur # · #	Structure point # · #
+Titik terlalu sedikit.	Too few points.
+To kosong / bukan angka	To is empty / not a number
+To melebihi kedalaman Collar (# m)	To exceeds Collar depth (# m)
+Tolak usulan	Reject proposal
+Toleransi pelurusan (m): titik yang menyimpang kurang dari ini dari garis lurus dibuang.	Straightening tolerance (m): points that deviate less than this from a straight line are removed.
+Tombol	Button
+Topo gabungan (# periode)	Merged topo (# periods)
+Transisi	Transition
+Tubuh pendek & miring lebih pas digambar sebagai irisan mendatar (Level RL).	Short, dipping bodies are easier to draw as horizontal slices (Level RL).
+Tubuh vein berikutnya = solid tersendiri.	The next vein body = a separate solid.
+Tubuh vein berikutnya digambar sebagai solid tersendiri.	The next vein body is drawn as a separate solid.
+Tulis kadar unsur aktif di tiap interval	Write the active element grade at each interval
+Tumpang tindih dengan baris # (#–#)	Overlaps row # (#–#)
+Tunggu	Wait
+Turunan	Derived
+Tutup Studio Implisit; solid implisit tampil bersama lubang bor.	Close the Implicit Studio; implicit solids are shown with the drillholes.
+Tutup Studio sebentar, ketik arah & posisi sayatan di bilah Penampang, lalu kembali ke Studio (F#).	Close the Studio for a moment, type the slice direction & position in the Section bar, then return to the Studio (F#).
+Tutup dan proses dataset dengan tabel yang sudah diedit	Close and process the dataset with the edited tables
+Tutup jendela; envelope, pertemuan vein dan potensi terbuka tampil sebagai lapisan #D.	Close the window; envelopes, vein intersections and open potential show as #D layers.
+Tutup legenda	Close legend
+Ubah atribut…	Edit attributes…
+Ubah kapan saja; ↺ Setelan awal untuk mengulang.	Change it at any time; ↺ Initial setup to repeat.
+Ubah nama project: tahap berikutnya (penyimpanan)	Rename project: next stage (storage)
+Ubah strike / dip / posisi / ukuran	Edit strike / dip / position / size
+Ujung #	End #
+Ujung # diperpanjang # m ke arah induk.	End # extended # m towards the parent.
+Ujung # ke # (## m)	Termination # to # (## m)
+Ukur	Measure
+Ukur jarak / sudut	Measure distance / angle
+Ukur — klik titik demi titik: jarak datar, jarak miring, azimut, beda tinggi · klik kanan / Esc = ulang	Measure — click point by point: horizontal distance, slope distance, azimuth, height difference · right-click / Esc = restart
+Ukur — klik titik demi titik: jarak datar, miring, azimut, beda tinggi · klik kanan / Esc = ulang	Measure — click point by point: horizontal and slope distance, azimuth, height difference · right-click / Esc = restart
+Ukuran titik	Point size
+Ukuran, bentuk vein & warna kadar	Vein size, shape & grade colours
+Union & pemeriksaan	Union & checks
+Union gagal: hasil kosong.	Union failed: empty result.
+Union implisit (	Implicit union (
+Union implisit (# domain)	Implicit union (# domains)
+Union semua: # m³ · # t · # bagian.	Union of all: # m³ · # t · # parts.
+Unsur / angka	Element / number
+Unsur Au.	Element Au.
+Unsur Au. Hijau = ada intercept menerus ≥ cut-off sepanjang ≥ panjang min.	Element Au. Green = has a continuous intercept ≥ cut-off over ≥ the min length.
+Unsur tidak ditemukan.	Element not found.
+Unsur#	Elements#
+Usulan bidang dari log sesar, geometri intercept & pengukuran lapangan; kolom geologi dipilih di tab itu	Plane proposals from fault logs, intercept geometry & field measurements; the geology column is chosen in that tab
+Usulan dari potensi terbuka: ikut modul Analisis (tahap berikutnya).	Proposals from open potential: comes with the Analysis module (next stage).
+Usulan halo (selubung #)	Halo proposal (envelope #)
+Usulan potensi terbuka	Open potential proposals
+Usulan struktur	Structure proposals
+Usulan:	Proposal:
+Vein # (simulasi)	Vein # (simulated)
+Vein / domain	Vein / domain
+Vein terukur di luar domain#	Measured vein outside domains#
+Versi # — migrasi lengkap dari Ore Works HTML #.	Version # — full migration of Ore Works HTML #.
+Verteks	Vertices
+Vertikal az #° · geser #	Vertical az #° · offset #
+Viewport penuh (sembunyikan panel)	Full viewport (hide panels)
+Volume & kerapatan	Volume & density
+Volume & lajur	Volume & lanes
+Warna = GT # (log # → #) · ukuran ∝ tebal sebenarnya · garis tebal = lubang eksplorasi	Colour = GT # (log # → #) · size ∝ true thickness · bold outline = exploration drillhole
+Warna collar	Collar colour
+Warna menurut	Colour by
+Warna tiap kampanye diatur di daftar di atas.	Campaign colours are set in the list above.
+Warnai menurut	Colour by
+Wireframe "#" dihapus (simpan project untuk menghapus dari berkas).	Wireframe "#" deleted (save the project to remove it from the file).
+Wireframe eksplisit · En echelon + Silang	Explicit wireframes · En echelon + Crossing
+Wireframe implisit · Sigmoid + Bercabang Y	Implicit wireframes · Sigmoid + Y-branching
+Wireframe vein = domain	Vein wireframe = domain
+Wireframe vein simulasi, folder Leapfrog, folder aktif, lalu jendela Analisis	Simulated vein wireframes, Leapfrog folders, active folder, then the Analysis window
+World file hanya untuk peta (plan).	World files are for maps (plan) only.
+ZIP rusak	damaged ZIP
+Zona kadar yang masih terbuka ke arah tertentu (belum ditutup bor berkadar rendah).	Grade zones still open in some direction (not yet closed off by low-grade holes).
+Zona tempat dua domain vein berdekatan di sepanjang lubang bor: kandidat kadar tinggi dan titik percabangan.	Zones where two vein domains meet along a hole: high-grade candidates and branching points.
+Zona: # · pertemuan ≥ # vein: # (#%) · rasio GT #× · rasio # #× · jarak gabung # m	Zones: # · intersections of ≥ # veins: # (#%) · GT ratio #× · # ratio #× · merge distance # m
+ada	present
+ada ore	has ore
+aktif	active
+alterasi	alteration
+arah	direction
+atas	top
+atau jadi	or into
+atau tiap	or every
+atur	set
+bahasa	language
+baru	new
+batang: median · rata-rata · P# (terang → gelap)	bars: median · mean · P# (light → dark)
+batuan	rock
+bayangan relief	relief shading
+belum ada folder — klik kanan kelompok → Folder baru…	no folders yet — right-click a group → New folder…
+belum ada penampang tersimpan	no saved sections yet
+belum ada string	no strings yet
+belum tertutup (# sisi terbuka)	not closed yet (# open edges)
+bentuk #D jejak	#D trace shape
+berkas asal bukan .owproj	source file is not an .owproj
+bidang datar RL #	flat plane RL #
+bidang domain sejajar (beda #°), jarak # m	domain planes parallel (difference #°), spacing # m
+bidang struktur tidak ditemukan	structural plane not found
+bidang tengah bergeser # m antar bin # m · p=# · # σ	mid-plane shifts # m between bins of # m · p=# · # σ
+bor	drill
+box P#–P# · garis = median · ujung P#–P# · titik gelap = rata-rata##	box P#–P# · line = median · whiskers P#–P# · dark dot = mean##
+bukan berkas .MAP MapInfo	not a MapInfo .MAP file
+bukan file project viewer #D GC-Ex	not a GC-Ex #D viewer project file
+catatan	note
+cocok	match
+cut-off unsur aktif	active element cut-off
+dalam	depth
+dari	from
+dari jejak pemetaan	from mapping trace
+dari topografi tampil (+# m)	from displayed topography (+# m)
+data belerang	sulphur data
+data jarang (#% ekstrapolasi > # m)	sparse data (#% extrapolated > # m)
+data pemetaan (channel) — tampil lewat Pemetaan	mapping data (channels) — shown through Mapping
+datar # m · miring # m · az #° · Δz # m	horizontal # m · slope # m · az #° · Δz # m
+datar di RL #	flat at RL #
+dataset pemetaan (channel): tampil lewat Pemetaan	mapping dataset (channels): shown through Mapping
+deflate-raw gagal	deflate-raw failed
+dekat	near
+desain pit	pit design
+di dalam domain	inside domains
+di dalam pit	inside the pit
+di luar domain	outside domains
+di slab aktif	in the active slab
+di slab ini (perlebar slab / geser penampang)	in this slab (widen the slab / move the section)
+dibekukan (daftar Hole ID)	frozen (Hole ID list)
+dibuat	created
+digambar geologist	drawn by geologist
+dihapus	deleted
+dihapus lagi	deleted again
+dinding	wall
+dip/dipdir bila atribut kosong dan bentuk jejak tidak cukup	dip/dipdir when attributes are empty and the trace shape is not enough
+dipakai	used
+dipakai di analisis	used in analysis
+dipetakan ke ># kolom: #	mapped to ># columns: #
+dipotong bidang # (sisi #)	clipped by plane # (side #)
+dipotong topografi	clipped by topography
+domain aktif # · alat bekerja di tab Penampang	active domain # · tools work in the Section tab
+domain tidak ada	domain does not exist
+drape di # · # segitiga	draped on # · # triangles
+drape ke #	drape on #
+ekspor	export
+ekspor: #	export: #
+ffmpeg berhenti menerima bingkai	ffmpeg stopped accepting frames
+ffmpeg tidak dapat dijalankan: #	ffmpeg could not be started: #
+file kosong	empty file
+file terlalu besar untuk impor pemetaan (# MB); DXF topografi dimuat lewat menu Permukaan	file too large for mapping import (# MB); load topography DXF through the Surface menu
+folder induknya	its parent folder
+format .str biner tidak dikenali	binary .str format not recognised
+gagal	failed
+gagal: #	failed: #
+gambar manual	manual drawing
+gambar tidak bisa dibaca (pakai JPG / PNG / WebP)	image cannot be read (use JPG / PNG / WebP)
+garis	line
+garis gelap = kumulatif (#–# %)	dark line = cumulative (#–# %)
+hanya yang ada ore	only with ore
+hanya yang tanpa ore	only without ore
+hapus	delete
+impor	import
+impor CSV Data bor	import CSV Drillhole data
+indeks titik DTM biner tidak valid (record di byte #)	binary DTM point index is invalid (record at byte #)
+interpolasi anomali	anomaly interpolation
+interval	intervals
+isi sampel tanpa # dari batas lubang	fill samples without # from drillhole boundaries
+judul	title
+kadar	grade
+kampanye	campaign
+kampanye dasar	base campaign
+ke	to
+kedalaman dari topografi	depth below topography
+kekar	joint
+kemiringan	dip
+kerataan # · #	planarity # · #
+keterangan	remark
+klik = titik · Enter / klik ganda = selesai · klik kanan = hapus titik terakhir#	click = point · Enter / double-click = finish · right-click = remove last point#
+klik ganda = semua atribut	double-click = all attributes
+klik interval · tarik = rentang · Shift + tarik = kotak · Ctrl+Z urungkan · Esc selesai	click interval · drag = range · Shift + drag = box · Ctrl+Z undo · Esc done
+klik interval · tarik = rentang · Shift + tarik = kotak · Esc selesai	click interval · drag = range · Shift + drag = box · Esc done
+klik lokasi	click a location
+klik titik (snap kontak & string) · klik titik awal = string tertutup · Enter simpan · Backspace hapus titik · Alt = tanpa snap · Esc batal	click points (contact & string snap) · click the first point = closed string · Enter save · Backspace remove point · Alt = no snap · Esc cancel
+klik titik kedua	click the second point
+kolom	column
+kolom #	# columns
+kolom #/#	column #/#
+kolom Au (pilih manual)	Au column (choose manually)
+kolom X/East dan Y/North tidak dikenali (header: #)	X/East and Y/North columns not recognised (header: #)
+kolom koordinat (East, North) tidak ditemukan	coordinate columns (East, North) not found
+kolom tidak ditemukan: # (header: #)	columns not found: # (header: #)
+kompresi GeoTIFF berpalet # belum didukung	palette GeoTIFF compression # is not supported yet
+kontak	contact
+koordinat geografis (derajat), bukan UTM — ekspor ulang ke sistem proyeksi data	geographic coordinates (degrees), not UTM — export again in the data's projection
+kosong = pas	empty = fit
+lainnya (#)	other (#)
+lajur splay menjadi # bagian terpisah	splay lanes form # separate parts
+lewati # titik yang sama dengan interval channel / grab yang sudah ada (lokasi dan Au sama)	skip # points identical to existing channel intervals / grabs (same location and Au)
+litologi	lithology
+log geologi · #	geology log · #
+log sesar bawaan	built-in fault log
+logo terpasang	logo set
+lokasi	location
+luar folder	outside folders
+luas # m² · keliling # m	area # m² · perimeter # m
+m · kedalaman	m · depth
+maksimum	maximum
+membaca #	reading #
+membuka #	opening #
+menghitung	computing
+mis. RC # Zona #	e.g. RC # Zone #
+mis. Semua RC + DDH	e.g. All RC + DDH
+model dari bor	model from drillholes
+model implisit	implicit model
+mulai	start
+nama	name
+naskah demo: #	demo script: #
+nilai DL dihitung	DL values counted
+nilai di batas deteksi dikeluarkan	values at detection limit excluded
+oksida <	oxide <
+ore # interval · # m#	ore # intervals · # m#
+orientasi beda	orientation differs
+otomatis#	automatic#
+paket zona (.gcv.json berisi data bawaan) belum didukung versi portable; buka dengan Ore Works HTML lalu simpan sebagai .owproj	zone packages (.gcv.json with built-in data) are not supported in the portable version yet; open it with Ore Works HTML, then save as .owproj
+panjang # m · # titik	length # m · # points
+panjang # m · azimut #°	length # m · azimuth #°
+panjang (m)	length (m)
+panjang min	min length
+pemetaan	mapping
+penampang az #°	section az #°
+penampang dihapus	section deleted
+penampang tegak · tekstur #×#	upright section · texture #×#
+pengukuran lapangan: ##	field measurements: ##
+per sampel	per sample
+per segmen titik	per point segment
+permukaan	surface
+persentil #	percentile #
+peta	map
+project belum dibuka	no project is open
+project bukan objek JSON	project is not a JSON object
+project kosong	empty project
+raster GeoTIFF bukan #-bit	GeoTIFF raster is not #-bit
+rata#	mean#
+rata-rata	mean
+rata-rata tertimbang	weighted mean
+record DTM biner tidak dikenali (tipe # di byte #)	binary DTM record not recognised (type # at byte #)
+sambung titik	connect points
+sedang	moderate
+selubung dari #	envelope of #
+seluruh gambar dipakai	whole image used
+semua sampel	all samples
+sesar	fault
+sesuai data proyek (Easting / Northing)	same as project data (Easting / Northing)
+singkapan # · domain terdekat #	outcrop # · nearest domain #
+sistem RBF singular (titik segaris / terlalu sedikit)	singular RBF system (points collinear / too few)
+skala	scale
+skala layar ≈ # : #	screen scale ≈ # : #
+solid baru	new solid
+struktur	structure
+struktur dihapus	structure deleted
+struktur record segitiga DTM biner tidak dikenali	binary DTM triangle record structure not recognised
+sulfida >	sulphide >
+sulfida belum tercapai	sulphide not reached
+sumber gambar bukan data URL base#	image source is not a base# data URL
+sumber gambar ortofoto bukan data URL base#	orthophoto image source is not a base# data URL
+tabel	table
+tambah	add
+tanpa data	no data
+tanpa geometri	no geometry
+tanpa oksida di sampel SxS	no oxide in SxS samples
+tanpa ore	no ore
+tanpa perubahan	no changes
+tanpa survey → dianggap vertikal	without survey → assumed vertical
+tanpa titik	no points
+tarik titik · klik bulatan tengah = sisip · Shift+klik = hapus · Esc selesai	drag points · click a mid circle = insert · Shift+click = delete · Esc done
+tautan ke #	link to #
+tebal # m	thickness # m
+terlalu rapat (# titik; batas #). Tipiskan dulu di versi HTML atau perangkat CAD	too dense (# points; limit #). Thin it first in the HTML version or CAD software
+tersembunyi · dibangun saat ditampilkan	hidden · built when shown
+tertimbang panjang sampel	weighted by sample length
+tiap	every
+tidak ada	none
+tidak ada adapter GPU: #	no GPU adapter: #
+tidak ada baris berkoordinat	no rows with coordinates
+tidak ada domain dengan cukup intercept	no domain has enough intercepts
+tidak ada garis / titik	no lines / points
+tidak ada lubang ber-geologi di slab ini	no drillholes with geology in this slab
+tidak ada string ber-koordinat	no strings with coordinates
+tidak ada string berkoordinat	no strings with coordinates
+tidak ada titik di area data bor (cek sistem koordinat, atau pilih "Seluruh isi file")	no points in the drillhole area (check the coordinate system, or choose "Whole file")
+tidak bertampalan dengan #	does not overlap with #
+tidak bisa menulis #	cannot write #
+tidak bisa menulis # (berkas sedang dibuka program lain?)	cannot write # (is the file open in another program?)
+tidak bisa menyalin #	cannot copy #
+tidak pasti	uncertain
+tile Tajam hanya untuk GeoTIFF #-bit RGB / abu-abu	Sharp tiles need a #-bit RGB / greyscale GeoTIFF
+tile kosong	empty tile
+titik HW / FW kurang (perlu ≥ # masing-masing; ada # HW, # FW)	not enough HW / FW points (need ≥ # each; found # HW, # FW)
+titik digit	digitized points
+titik kontrol hampir segaris — sebar titik di tiga sudut gambar (bukan satu garis lurus)	control points are almost collinear — spread them over three corners of the image (not one straight line)
+titik kontrol segaris — sebar titik di tiga sudut gambar	control points are collinear — spread them over three corners of the image
+titik pick-up / verteks	pick-up point / vertex
+titik terlalu sedikit	too few points
+titik ukur	measured points
+topografi aktif tidak ada / tidak menutupi solid	no active topography / it does not cover the solid
+tutup	close
+ukuran bingkai berubah # → #x#; bingkai dilewati	frame size changed # → #x#; frame skipped
+ukuran gambar salah	wrong image size
+ukuran ortofoto tidak diketahui	orthophoto size unknown
+ukuran raster tidak cocok	raster size does not match
+ukuran tile tidak cocok	tile size does not match
+union # bagian	union # parts
+union # solid	union of # solids
+union kosong	union is empty
+union lajur kosong	lane union is empty
+urat	vein
+usulan: log sesar	proposal: fault log
+usulan: paralel	proposal: parallel
+usulan: pergeseran	proposal: offset
+usulan: ujung ore	proposal: ore termination
+video selesai: # bingkai → #	video finished: # frames → #
+warna kadar	grade colours
+wireframe eksak "#" tidak ada	exact wireframe "#" does not exist
+wireframe tanpa segitiga	wireframe has no triangles
+wireframe tanpa verteks	wireframe has no vertices
+world file tidak lengkap	world file is incomplete
+ya (tanpa triangulasi ulang)	yes (no re-triangulation)
+| rentang sampel ber-SxS	| range of samples with SxS
+° Tinggi	° Height
+· # baris dipilih	· # rows selected
+· # dari # kode	· # of # codes
+· # detik	· # seconds
+· # di area data bor (+# m)	· # in the drillhole area (+# m)
+· # garis sudah ada (dilewati)	· # lines already exist (skipped)
+· # interval	· # intervals
+· # interval, # Sample_ID	· # intervals, # Sample_IDs
+· # label	· # labels
+· # lubang dipindah	· # drillholes moved
+· # lubang tidak dikenali kampanyenya (mis. #) → masuk GC.	· # drillholes with unrecognised campaign (e.g. #) → added to GC.
+· # objek teks	· # text objects
+· # sesar	· # faults
+· # t · # string · # segitiga ·	· # t · # strings · # triangles ·
+· # titik di luar topografi (RL tidak diubah)	· # points outside topography (RL unchanged)
+· # titik, Enter / klik ganda = tutup	· # points, Enter / double-click = close
+· # unsur lain ada di Tabel	· # more elements in Table
+· # usulan menunggu di Analisis → Interpretasi struktur	· # proposals waiting in Analysis → Structural interpretation
+· Au ujung # g/t · # m mineralisasi di ujung	· Au at end # g/t · # m mineralisation at the end
+· Perbesar tampilan ×	· Enlarge display ×
+· RL dari #	· RL from #
+· RL dari topografi	· RL from topography
+· Tebal sebenarnya "–": Orientasi Otomatis dan solid belum dibangun (bangun solid dulu, atau isi dip manual)	· True thickness "–": Orientation is Automatic and the solid is not built yet (build the solid first, or enter a manual dip)
+· ada di penampang ini	· on this section
+· ada perubahan, klik Bangun ulang dataset	· there are changes, click Rebuild dataset
+· aktif	· active
+· arah sayatan berbeda	· slice direction differs
+· atap dari topografi	· roof from topography
+· baris #, kolom #	· row #, column #
+· batas oksidasi: sumber belum dipilih	· oxidation boundaries: no source chosen
+· belum ada data bor, jadi seluruh file dipakai (impor data bor dulu agar dipotong ke areanya)	· no drillhole data yet, so the whole file is used (import drillhole data first to clip it to that area)
+· berkas GeoTIFF asli belum tersambung di sesi ini (tampil sebagai Seimbang)	· the original GeoTIFF is not connected in this session (shown as Balanced)
+· cabang (union ke induk)	· branch (union to parent)
+· di luar = abu-abu	· outside = grey
+· di luar = disembunyikan	· outside = hidden
+· dipakai #	· used #
+· disaring poligon kontur	· filtered by contour polygons
+· eksak	· exact
+· elevasi dari topografi # titik, dari titik terdekat # titik	· elevation from topography # points, from nearest point # points
+· geologi # lubang	· geology # drillholes
+· geser # m	· offset # m
+· jenis kolom ditebak (tanpa .TAB)	· column types guessed (no .TAB)
+· klik titik awal = tutup	· click the first point = close
+· kontur # m (# poligon)	· contour # m (# polygons)
+· label tidak ditampilkan: # lubang tampil (maks #), persempit dengan Data bor → Filter	· labels hidden: # drillholes shown (max #), narrow them with Drillhole data → Filter
+· langkah	· step
+· oksidasi dari #	· oxidation from #
+· piksel ≈ # m	· pixel ≈ # m
+· pilih Tajam agar zoom dekat setajam aslinya	· choose Sharp so close zoom is as sharp as the original
+· rata-rata #	· mean #
+· rotasi #°	· rotation #°
+· snap mati	· snap off
+· solid aktif: #	· active solid: #
+· sudah ada string "#" di sini: string baru MENGGANTI (pakai B untuk cabang)	· string "#" already exists here: the new string REPLACES it (use B for a branch)
+· sudut di titik #: #°	· angle at point #: #°
+· tabel yang dipilih untuk diimpor (belum diproses)	· tables selected for import (not processed yet)
+· tanpa atribut (.DAT tidak ada)	· no attributes (.DAT missing)
+· tanpa geologi	· no geology
+· tanpa oksida di sampel SxS	· no oxide in SxS samples
+· tebal # m	· thickness # m
+· terpisah dari induk: #	· separate from parent: #
+· tile aktif # (maks #), zoom dekat untuk detail	· active tiles # (max #), zoom in for detail
+· tile hanya untuk opasitas #	· tiles only at opacity #
+· unsur: #	· elements: #
+· usulan	· proposed
+· ✓ bidang	· ✓ plane
+— abaikan —	— ignore —
+— file yang dipilih (#) bukan pasangannya	— the selected file (#) is not its pair
+— otomatis diteruskan # m sampai menembus induk	— extended # m automatically until it crosses the parent
+… # lainnya (pakai saringan / Ekspor laporan)	… # more (use the filter / Export report)
+… (legenda terpotong)	… (legend cut off)
+↓ CSV tabel ini	↓ This table as CSV
+↓ Laporan masalah	↓ Problem report
+↓ Semua tabel	↓ All tables
+↻ Ganti file…	↻ Replace file…
+⇧ Impor plan bor (.csv)…	⇧ Import drill plan (.csv)…
+⇨ Jadikan bidang	⇨ Convert to plane
+⇨ Jadikan semua bidang	⇨ Convert all to planes
+≈ # m per interval	≈ # m per interval
+■ Selesai (Enter)	■ Finish (Enter)
+■ puncak sulfida	■ sulphide top
+▦ Tabel intercept	▦ Intercept table
+▶ = penampang berikutnya; string langsung tersambung menjadi solid.	▶ = next section; strings link into a solid straight away.
+▶ Demo terpandu (data simulasi)	▶ Guided demo (simulated data)
+▶ Eksplisit	▶ Explicit
+▶ Implisit	▶ Implicit
+▸ Domain	▸ Domain
+▸ String	▸ Strings
+▸ Ubah	▸ Edit
+▼ ujung lubang	▼ end of hole
+▾ Ubah	▾ Edit
+◀ #° muka dinding (tebal ±# m)	◀ #° wall face (thickness ±# m)
+○ tanpa oksida (batas di atas sampel pertama)	○ no oxide (boundary above the first sample)
+● Digit # · # · # titik	● Digitize # · # · # points
+● dasar oksida	● oxide base
+● spasi # m · tebal ±# m	● spacing # m · thickness ±# m
+◐ Tema	◐ Theme
+☰ Lapisan ✓	☰ Layers ✓
+☰ Latar: kontur, ortofoto, pick-up, lubang bor dan fitur bisa dinyalakan / dimatikan tanpa keluar studio. Intip #D di pojok kiri bawah ikut menampilkan hasil.	☰ Backdrop: contours, orthophoto, pick-ups, drillholes and features can be switched on / off without leaving the studio. The #D peek at the bottom left shows the result too.
+⚑ Potensi terbuka#	⚑ Open potential#
+⚠ # catatan pemeriksaan: ##	⚠ # check notes: ##
+⚠ # lubang memotong vein miring · lebar tampak ×## tebal sebenarnya	⚠ # drillholes cross the vein obliquely · apparent width ×## true thickness
+⚠ # titik < # m dari lubang lama	⚠ # points < # m from existing drillholes
+⚠ Solid terdiri dari # bagian (terpotong topografi / bidang, atau string tidak bersambung).	⚠ The solid has # parts (cut by topography / a plane, or strings that do not link).
+⚠ Union jadi # bagian: # tidak menyentuh #. Teruskan ujung cabang yang dekat induk, atau tambah string di celahnya.	⚠ Union has # parts: # does not touch #. Extend the branch end near the parent, or add a string in the gap.
+⛰ Ikuti topografi	⛰ Follow topography
+✎ Digit string di penampang (D)	✎ Digitize string in section (D)
+✎ Editor lengkap	✎ Full editor
+✎ Menarik… (Esc = batal)	✎ Drawing… (Esc = cancel)
+✎ Menggambar… (Esc batal)	✎ Drawing… (Esc cancel)
+✓ # # dibuat (# titik).	✓ # # created (# points).
+✓ # aturan awalan disimpan#.	✓ # prefix rules saved#.
+✓ # dibekukan.	✓ # frozen.
+✓ # fitur ditempel (+# titik#), # titik strike/dip memakai RL topografi.	✓ # features draped (+# points#), # strike/dip points now use topography RL.
+✓ # lubang dipindah ke kampanye #.	✓ # drillholes moved to campaign #.
+✓ #: #. Topografi sumber disembunyikan (centang lagi bila perlu).#	✓ #: #. Source topographies are hidden (tick them again if needed).#
+✓ Bidang struktur # #/# dibuat / diperbarui.	✓ Structural plane # #/# created / updated.
+✓ Kampanye # dibuat.	✓ Campaign # created.
+✓ Kampanye turunan # dibuat (# lubang). Filter masih aktif; klik Reset filter untuk melihat semua lubang lagi.	✓ Derived campaign # created (# drillholes). The filter is still on; click Reset filter to see all drillholes again.
+✓ RL sudah dikoreksi ## m	✓ RL corrected by ## m
+✓ Set gabungan #: # lubang dari # kampanye.	✓ Combined set #: # drillholes from # campaigns.
+✓ Titik struktur # # dibuat#. Klik lagi untuk titik berikutnya.	✓ Structure point # # created#. Click again for the next point.
+✓ diusulkan	✓ proposed
+✔ Tidak ada masalah di tabel ini.	✔ No problems in this table.
+✕ Hapus ortofoto	✕ Delete orthophoto
+✕ Hapus wireframe	✕ Delete wireframe
+✕ hapus saringan	✕ clear filter
+✗ File .str saja tidak membentuk wireframe: pilih juga file .dtm-nya. (Untuk topografi/pit pakai menu Permukaan.)	✗ A .str file alone does not make a wireframe: select its .dtm file too. (For topography/pit use the Surface menu.)
+✚ Jadikan kampanye baru	✚ Make a new campaign
+✥ Edit bentuk di #D	✥ Edit shape in #D
+✥ Pindah posisi di #D	✥ Move position in #D
+➜ Pemetaan	➜ Mapping
+🖱 Demo berkursor (klik & ketik asli, #×)	🖱 Cursor demo (real clicks & typing, #×)
+Ujung U	N end
+Ujung utara: string penampang paling utara	North end: the northernmost section string
+Ujung TL	NE end
+Ujung timur laut: string penampang paling timur laut	Northeast end: the northeasternmost section string
+Ujung T	E end
+Ujung timur: string penampang paling timur	East end: the easternmost section string
+Ujung TG	SE end
+Ujung tenggara: string penampang paling tenggara	Southeast end: the southeasternmost section string
+Ujung S	S end
+Ujung selatan: string penampang paling selatan	South end: the southernmost section string
+Ujung BD	SW end
+Ujung barat daya: string penampang paling barat daya	Southwest end: the southwesternmost section string
+Ujung B	W end
+Ujung barat: string penampang paling barat	West end: the westernmost section string
+Ujung BL	NW end
+Ujung barat laut: string penampang paling barat laut	Northwest end: the northwesternmost section string
+string # dari #	string # of #
+#: geologi (# lubang, kolom: #)	#: geology (# drillholes, columns: #)
+#: assay (Au: #; # kolom elemen)	#: assay (Au: #; # element columns)
+Batuan	Rock
+LEGENDA	LEGEND
+Digit string — #	Digitize string — #
+Ujung atas: string Level (RL) tertinggi	Top end: highest Level (RL) string
+Ujung bawah: string Level (RL) terendah	Bottom end: lowest Level (RL) string
+Ujung string terakhir	Last string end
+Ujung string pertama	First string end
+Ujung atas	Top end
+Ujung bawah	Bottom end
+DIGIT · # · snap (Alt = bebas)	DIGITIZE · # · snap (Alt = free)
+DIGIT · # · snap mati	DIGITIZE · # · snap off
+· snap (Alt = bebas)	· snap (Alt = free)
+DIGIT · #	DIGITIZE · #
+Bin & statistik dasar GC dari tab Belum teruji; strike = strike Analisis. → Plan bor: lubang usulan di plan "Usulan potensi terbuka" (Az/Dip dari pengaturan Plan bor), menembus zona + # m.	Bins & GC base statistics from the Untested tab; strike = Analysis strike. → Drill plan: proposed drillholes in plan "Usulan potensi terbuka" (Az/Dip from the Drill plan settings), through the zone + # m.

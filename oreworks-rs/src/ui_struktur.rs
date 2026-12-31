@@ -558,7 +558,7 @@ impl App {
                             ui.label(RichText::new(format!("{} · ", p.jenis)).small());
                             ui.label(RichText::new(p.fmt()).small().strong());
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                if ui.small_button(RichText::new("✕").color(Color32::from_rgb(0xc6, 0x28, 0x28))).clicked() {
+                                if ui.small_button(RichText::new("✕").color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28)))).clicked() {
                                     hapus = Some(i);
                                 }
                                 if ui.small_button("Lihat").on_hover_text("Arahkan kamera ke titik ini").clicked() {
@@ -1000,9 +1000,9 @@ impl App {
                 });
                 ui.add(egui::TextEdit::singleline(&mut b.nm).desired_width(150.0));
                 if b.warn {
-                    ui.label(RichText::new("⚠").color(Color32::from_rgb(0xe6, 0x51, 0x00))).on_hover_text("Bukti otomatis tidak muncul lagi pada data terbaru");
+                    ui.label(RichText::new("⚠").color(crate::tema::jelas(Color32::from_rgb(0xe6, 0x51, 0x00)))).on_hover_text("Bukti otomatis tidak muncul lagi pada data terbaru");
                 }
-                if ui.add(egui::Button::new(RichText::new("✕").color(Color32::from_rgb(0xc6, 0x28, 0x28))).small()).clicked() {
+                if ui.add(egui::Button::new(RichText::new("✕").color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28)))).small()).clicked() {
                     aksi.push(AksiB::Hapus(i));
                 }
             });

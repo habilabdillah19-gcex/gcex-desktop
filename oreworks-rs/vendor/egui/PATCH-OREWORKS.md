@@ -13,4 +13,6 @@ Dipakai lewat `[patch.crates-io]` di `oreworks-rs/Cargo.toml`. Saat menaikkan ve
 terapkan perubahan di atas.
 
 - `widget_text.rs` `WidgetText::into_layout_job`: kait `TERJEMAH` juga di jalur ini (dipakai `Label`), sebelumnya label biasa tidak ikut diterjemahkan.
-- `painter.rs` `Painter::text`: kait `TERJEMAH` untuk teks grafik / kanvas yang digambar langsung.
+- `painter.rs` `Painter::layout` / `layout_no_wrap` (dipakai juga oleh `Painter::text`): kait `TERJEMAH` untuk teks grafik / kanvas yang digambar langsung.
+- `src/lib.rs`: `pub static TEBAL` (keluarga huruf); `widget_text.rs` `RichText::into_text_and_format`: teks `strong()` memakai huruf itu
+  bila terpasang, jadi judul benar-benar tebal (egui asli hanya mengganti warnanya).

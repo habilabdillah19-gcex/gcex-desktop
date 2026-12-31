@@ -369,7 +369,7 @@ impl App {
                         }
                         ui.label(RichText::new(oreworks::plan::teks(&f["nm"])).strong());
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.add(egui::Button::new(RichText::new("✕").color(Color32::from_rgb(0xc6, 0x28, 0x28))).small()).clicked() {
+                            if ui.add(egui::Button::new(RichText::new("✕").color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28)))).small()).clicked() {
                                 aksi.push(AksiPf::Hapus(i));
                             }
                             if ui.small_button("Lihat").on_hover_text("Arahkan kamera").clicked() {
@@ -413,7 +413,7 @@ impl App {
                     if let Some(k) = kor {
                         ui.horizontal_wrapped(|ui| {
                             ui.add_space(22.0);
-                            ui.label(RichText::new(format!("✓ RL sudah dikoreksi {}{} m", if k > 0.0 { "+" } else { "" }, oreworks::komposit::to_fixed_s(k, 2))).small().color(Color32::from_rgb(0x2b, 0x8a, 0x3e)));
+                            ui.label(RichText::new(format!("✓ RL sudah dikoreksi {}{} m", if k > 0.0 { "+" } else { "" }, oreworks::komposit::to_fixed_s(k, 2))).small().color(crate::tema::jelas(Color32::from_rgb(0x2b, 0x8a, 0x3e))));
                         });
                     }
                     for w in &cek[i] {

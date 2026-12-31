@@ -34,7 +34,7 @@ impl App {
         let on = |i: usize| ds_on.get(i).copied().unwrap_or(false);
         let mut k = self.km.clone();
         let mut buka = true;
-        let (mut simpan, mut csv, mut hapus) = (false, false, false);
+        let (mut simpan, mut csv, mut xyz, mut hapus) = (false, false, false, false);
         let kolom = km::kolom(&p, &on);
         egui::Window::new("Komposit sampel").open(&mut buka).resizable(true).default_width(380.0).show(ctx, |ui| {
             ui.label(RichText::new("Economic composite ore / waste (aturan dilusi Basic, seperti Leapfrog). Hasilnya alat bantu tampilan + tabel CSV; flag domain tetap digambar geolog.").small().color(crate::tema::redup()));
@@ -132,12 +132,13 @@ impl App {
             ui.horizontal_wrapped(|ui| {
                 simpan = ui.button("Simpan set").on_hover_text("Hitung semua lubang dan simpan sebagai set bernama di project").clicked();
                 csv = ui.button("Ekspor CSV").clicked();
+                xyz = ui.button("Ekspor XYZ").on_hover_text("CSV komposit dengan koordinat titik tengah (X, Y, Z)").clicked();
                 hapus = ui.button("Hapus set").clicked();
             });
             ui.checkbox(&mut k.show, "Tampilkan komposit (3D)");
             ui.add_enabled(k.show, egui::Checkbox::new(&mut k.lab, "Label panjang · kadar (penampang — menyusul)"));
             if !self.kmt.pesan.is_empty() {
-                ui.label(RichText::new(&self.kmt.pesan).small().color(Color32::from_rgb(0x17, 0x80, 0x6b)));
+                ui.label(RichText::new(&self.kmt.pesan).small().color(crate::tema::jelas(Color32::from_rgb(0x17, 0x80, 0x6b))));
             }
         });
         if simpan {
@@ -149,8 +150,11 @@ impl App {
                 Err(e) => self.status = e,
             }
         }
+        if xyz {
+            self.ekspor_komposit(&k, Some((&p, &on)));
+        }
         if csv {
-            self.ekspor_komposit(&k);
+            self.ekspor_komposit(&k, None);
         }
         if hapus {
             if let Some(s) = k.aktif().cloned() {
@@ -238,13 +242,18 @@ impl App {
         ui.label(RichText::new(format!("ore {} interval · {} m{}", o2.len(), angka_id(l, 1), if lw > 0.0 { format!(" · rata-rata {}", angka_id(m / lw, 2)) } else { String::new() })).small());
     }
 
-    fn ekspor_komposit(&mut self, k: &km::Komposit) {
-        let (Some(s), Some(isi)) = (k.aktif(), k.csv()) else {
+    /// `xyz` = (project, dataset menyala): ekspor dengan koordinat titik tengah; `None` = CSV biasa
+    fn ekspor_komposit(&mut self, k: &km::Komposit, xyz: Option<(&oreworks::model::Project, &dyn Fn(usize) -> bool)>) {
+        let isi = match xyz {
+            None => k.csv(),
+            Some((p, on)) => k.csv_xyz(p, on),
+        };
+        let (Some(s), Some(isi)) = (k.aktif(), isi) else {
             self.status = "Pilih atau simpan set komposit dulu.".into();
             return;
         };
         let re = regex::Regex::new(r"[^A-Za-z0-9_.-]+").unwrap();
-        let nama = re.replace_all(&format!("Komposit_{}", s.nm), "_").into_owned() + ".csv";
+        let nama = re.replace_all(&format!("Komposit_{}{}", s.nm, if xyz.is_some() { "_XYZ" } else { "" }), "_").into_owned() + ".csv";
         let tujuan = match std::env::var_os("OW_UJI_EKSPOR") {
             Some(d) => Some(std::path::PathBuf::from(d).join(&nama)),
             None => rfd::FileDialog::new().set_file_name(&nama).add_filter("CSV", &["csv"]).save_file(),

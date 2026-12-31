@@ -316,10 +316,10 @@ impl App {
                 ui.label(f1(s.dip));
                 ui.label(f1(s.z));
                 ui.horizontal(|ui| {
-                    if ui.button(RichText::new("✓ Terima").color(Color32::from_rgb(0x2e, 0x7d, 0x32))).clicked() {
+                    if ui.button(RichText::new("✓ Terima").color(crate::tema::jelas(Color32::from_rgb(0x2e, 0x7d, 0x32)))).clicked() {
                         aksi = Some(Aksi::Terima(s.id));
                     }
-                    if ui.button(RichText::new("✗ Tolak").color(Color32::from_rgb(0xc6, 0x28, 0x28))).clicked() {
+                    if ui.button(RichText::new("✗ Tolak").color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28)))).clicked() {
                         aksi = Some(Aksi::Tolak(s.id));
                     }
                 });
@@ -348,7 +348,7 @@ impl App {
                 ui.label(ogf(mf, 2));
                 ui.label(if (mn / mf).is_finite() { format!("{}×", ogf(mn / mf, 2)) } else { "–".into() });
                 let t = if pp.is_finite() { oreworks::geokimia::to_precision(pp, 2) } else { "–".into() };
-                ui.label(if pp < 0.05 { RichText::new(t).strong().color(Color32::from_rgb(0x2e, 0x7d, 0x32)) } else { RichText::new(t) });
+                ui.label(if pp < 0.05 { RichText::new(t).strong().color(crate::tema::jelas(Color32::from_rgb(0x2e, 0x7d, 0x32))) } else { RichText::new(t) });
                 ui.label(if s.mesh.is_some() { "0".to_string() } else { si::stp_dukung(&b, stp, 25.0, 25.0).len().to_string() })
                     .on_hover_text("Titik struktur lapangan ≤ 25 m dari bidang dan beda orientasi ≤ 25°");
                 ui.end_row();

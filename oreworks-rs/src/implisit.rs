@@ -2019,6 +2019,11 @@ pub fn dxf_teks(l: &[(String, &[f64], &[u32])]) -> String {
 }
 
 /// `strDtm`: (.str, .dtm)
+/// Semua solid sebagai pasangan `.str` + `.dtm`, satu pasang per solid seperti `ekspor` HTML: (nama berkas tanpa akhiran, STR, DTM).
+pub fn str_dtm_semua(l: &[(String, Vec<f64>, Vec<u32>)], sdate: &str) -> Vec<(String, String, String)> {
+    l.iter().map(|(nm, v, t)| { let (s, d) = str_dtm(nm, v, t, sdate); (crate::pemodelan::slug(nm).to_lowercase(), s, d) }).collect()
+}
+
 pub fn str_dtm(nm: &str, v: &[f64], t: &[u32], sdate: &str) -> (String, String) {
     let sn = crate::pemodelan::slug(nm).to_lowercase();
     let mut s = vec![format!("{sn},{sdate},,"), "0, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000".into()];

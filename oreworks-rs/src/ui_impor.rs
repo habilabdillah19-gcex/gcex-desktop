@@ -17,6 +17,7 @@ impl App {
         p.dibuat = waktu_iso();
         self.angkatan += 1;
         self.path = None;
+        self.bor.lepas();
         self.pasang_project(p);
         self.pesan = "Project baru · impor permukaan lewat menu Permukaan".into();
         self.status = "Siap".into();

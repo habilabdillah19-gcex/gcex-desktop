@@ -9,18 +9,37 @@ pub type PetaUnsur = Arc<HashMap<String, Vec<f64>>>;
 /// nama unsur aktif untuk label teks di fungsi gambar (diset oleh `ue_set`)
 static NAMA: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
 
+/// nama dan satuan kadar utama dataset aktif bila bukan emas (`UTM`; diset tiap frame oleh `ue_segarkan_utama`)
+static UTAMA: std::sync::RwLock<Option<(String, String)>> = std::sync::RwLock::new(None);
+
+/// unsur aktif = kadar utama (`UEL()==='Au'`)
+fn bawaan() -> bool {
+    NAMA.read().map(|s| s.is_empty() || *s == "Au").unwrap_or(true)
+}
+/// `UTM`: nama dan satuan kadar utama; Au (g/t) bila kolomnya emas
+pub fn utama() -> (String, String) {
+    UTAMA.read().ok().and_then(|u| u.clone()).unwrap_or_else(|| ("Au".into(), "g/t".into()))
+}
+/// kadar utama dengan satuannya, mis. "Au (g/t)" / "Ni (%)"
+pub fn utama_satuan() -> String {
+    let (n, s) = utama();
+    n + " (" + &s + ")"
+}
+/// satuan unsur aktif dengan awalan (mis. " g/t"); kosong bila unsur aktif bukan kadar utama
+pub fn satuan(awalan: &str) -> String {
+    if bawaan() { awalan.to_string() + &utama().1 } else { String::new() }
+}
 /// `UNS`
 pub fn uns() -> String {
-    let n = NAMA.read().map(|s| s.clone()).unwrap_or_default();
-    if n.is_empty() { "Au".into() } else { n }
+    if bawaan() { utama().0 } else { NAMA.read().map(|s| s.clone()).unwrap_or_default() }
 }
-/// `UNS` + satuan g/t bila Au (mis. "Au med (g/t)" / "Cu med")
+/// `UNS` + satuan bila kadar utama (mis. "Au med (g/t)" / "Cu med")
 pub fn gt(teks: &str) -> String {
-    if uns() == "Au" { format!("{teks} (g/t)") } else { teks.to_string() }
+    if bawaan() { format!("{teks} (g/t)").replacen("(g/t)", &("(".to_string() + &utama().1 + ")"), 1) } else { teks.to_string() }
 }
 /// `UGTU`
 pub fn gtu() -> String {
-    if uns() == "Au" { "g/t·m".into() } else { format!("{}·m", uns()) }
+    format!("{}·m", if bawaan() { utama().1 } else { uns() })
 }
 
 #[derive(Default)]
@@ -46,7 +65,16 @@ impl App {
     }
     /// `UNM`
     pub(crate) fn ue_nama_satuan(&self) -> String {
-        if self.ue_el() == "Au" { "Au (g/t)".into() } else { self.ue_el().to_string() }
+        if self.ue_el() == "Au" { gt(&utama().0) } else { self.ue_el().to_string() }
+    }
+    /// kadar utama dataset aktif pertama yang kolomnya bukan emas → nama & satuan di semua label
+    pub(crate) fn ue_segarkan_utama(&self) {
+        let u = self.proj.as_ref().and_then(|p| p.dataset.iter().enumerate().find_map(|(i, d)| d.utama.clone().filter(|_| self.on_(Kunci::Dataset(i)))));
+        if UTAMA.read().map(|l| *l != u).unwrap_or(false) {
+            if let Ok(mut l) = UTAMA.write() {
+                *l = u;
+            }
+        }
     }
     /// `UCL` (lo, hi, cut)
     pub(crate) fn ue_skala(&self) -> (f64, f64, f64) {
@@ -153,11 +181,12 @@ impl App {
             l = self.ue_pilihan();
         }
         let mut pilih = None;
+        let bawaan_teks = "Au (kadar bawaan)".replacen("Au", &utama().0, 1);
         egui::ComboBox::from_id_salt(id)
-            .selected_text(if cur == "Au" { "Au (kadar bawaan)".to_string() } else { cur.clone() })
+            .selected_text(if cur == "Au" { bawaan_teks.clone() } else { cur.clone() })
             .show_ui(ui, |ui| {
                 for e in &l {
-                    if ui.selectable_label(*e == cur, if e == "Au" { "Au (kadar bawaan)" } else { e }).clicked() {
+                    if ui.selectable_label(*e == cur, if e == "Au" { &bawaan_teks } else { e }).clicked() {
                         pilih = Some(e.clone());
                     }
                 }
@@ -167,6 +196,21 @@ impl App {
         if let Some(e) = pilih {
             self.ue_set(e);
         }
+    }
+
+    /// skala warna unsur aktif di toolbar: batas bawah, pita, batas atas
+    pub(crate) fn ue_pita(&mut self, ui: &mut egui::Ui) {
+        let (lo, hi, _) = self.ue_skala();
+        let huruf = egui::FontId::proportional(11.0);
+        let teks = |t: String| ui.painter().layout_no_wrap(t, huruf.clone(), crate::tema::redup());
+        let (a, b) = (teks(format!("≤{}", oreworks::unsur::fmt(lo))), teks(format!("≥{}", oreworks::unsur::fmt(hi))));
+        let (r, resp) = ui.allocate_exact_size(egui::vec2(a.size().x + b.size().x + 96.0, 24.0), egui::Sense::hover());
+        let (xa, xb) = (r.left() + 6.0, r.right() - 4.0 - b.size().x);
+        let pita = egui::Rect::from_min_max(egui::pos2(xa + a.size().x + 5.0, r.center().y - 4.0), egui::pos2(xb - 5.0, r.center().y + 4.0));
+        crate::ui_viewport::pita_kadar(ui.painter(), pita, lo, hi);
+        ui.painter().galley(egui::pos2(xa, r.center().y - a.size().y / 2.0), a, crate::tema::redup());
+        ui.painter().galley(egui::pos2(xb, r.center().y - b.size().y / 2.0), b, crate::tema::redup());
+        resp.on_hover_text(self.ue_nama_satuan());
     }
 }
 

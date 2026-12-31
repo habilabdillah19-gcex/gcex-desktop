@@ -488,7 +488,7 @@ impl App {
             }
         });
         if !s.dig_pesan.is_empty() && !s.dig {
-            ui.label(RichText::new(&s.dig_pesan).small().color(Color32::from_rgb(0xc6, 0x28, 0x28)));
+            ui.label(RichText::new(&s.dig_pesan).small().color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28))));
         }
         // ---- 3 · daftar fitur (panel Data HTML)
         ui.add_space(8.0);
@@ -583,7 +583,7 @@ impl App {
                                     let awal = regex::Regex::new(r"^[^:]+: ").unwrap().replace(&gn, "").replace("(tanpa layer)", "").replace("(tanpa kode)", "");
                                     ui.data_mut(|d| d.insert_temp(did, awal));
                                 }
-                                if ui.add(egui::Button::new(RichText::new("✕").color(Color32::from_rgb(0xc6, 0x28, 0x28))).small()).on_hover_text("Hapus seluruh layer").clicked() {
+                                if ui.add(egui::Button::new(RichText::new("✕").color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28)))).small()).on_hover_text("Hapus seluruh layer").clicked() {
                                     aksi.push(AksiF::Hapus(l2.clone()));
                                 }
                             })
@@ -617,7 +617,7 @@ impl App {
                                         if ui.small_button("Lihat").clicked() {
                                             aksi.push(AksiF::Zoom(vec![i]));
                                         }
-                                        if ui.add(egui::Button::new(RichText::new("✕").color(Color32::from_rgb(0xc6, 0x28, 0x28))).small()).clicked() {
+                                        if ui.add(egui::Button::new(RichText::new("✕").color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28)))).small()).clicked() {
                                             aksi.push(AksiF::Hapus(vec![i]));
                                         }
                                     });
@@ -1338,7 +1338,7 @@ impl App {
                     let r = ui.label(&g.lay).on_hover_text(&g.file);
                     if g.guess {
                         r.on_hover_text("Nama layer tidak menunjukkan jenis; mengikuti jenis terbanyak di file ini");
-                        ui.label(RichText::new(format!("{} ?", g.ents.len())).color(Color32::from_rgb(0xb2, 0x6a, 0x00)));
+                        ui.label(RichText::new(format!("{} ?", g.ents.len())).color(crate::tema::jelas(Color32::from_rgb(0xb2, 0x6a, 0x00))));
                     } else {
                         ui.label(g.ents.len().to_string());
                     }
@@ -1521,7 +1521,7 @@ pub(crate) fn panel_gaya(s: &mut crate::ui_pemetaan::StateFm, ui: &mut egui::Ui,
         }
     });
     if !s.drp_pesan.is_empty() {
-        ui.label(RichText::new(&s.drp_pesan).small().color(Color32::from_rgb(0x2b, 0x8a, 0x3e)));
+        ui.label(RichText::new(&s.drp_pesan).small().color(crate::tema::jelas(Color32::from_rgb(0x2b, 0x8a, 0x3e))));
     }
     ui.checkbox(&mut g.grd, "Label kadar channel").on_hover_text("Angka kadar unsur aktif di tiap interval channel (warna = kelas kadar)");
     egui::CollapsingHeader::new("Ukuran, bentuk vein & warna kadar").id_salt("fm_gaya").show(ui, |ui| {

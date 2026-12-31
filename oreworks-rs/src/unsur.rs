@@ -8,6 +8,36 @@ use std::sync::LazyLock;
 static RE_AU: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^au([_\s(]|$)").unwrap());
 static RE_BUKAN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)moist|recov|weight|berat|batch|lab_|_ref|stat|qt_pct|sample").unwrap());
 
+/// (kata pertama judul kolom, nama unsur, satuan lazim) untuk kolom kadar utama yang bukan emas
+const UTAMA: &[(&str, &str, &str)] = &[
+    ("AG", "Ag", "g/t"), ("SILVER", "Ag", "g/t"), ("PERAK", "Ag", "g/t"), ("PT", "Pt", "g/t"), ("PD", "Pd", "g/t"),
+    ("NI", "Ni", "%"), ("NICKEL", "Ni", "%"), ("NIKEL", "Ni", "%"), ("CO", "Co", "%"), ("FE", "Fe", "%"), ("CU", "Cu", "%"),
+    ("PB", "Pb", "%"), ("ZN", "Zn", "%"), ("SN", "Sn", "%"), ("MN", "Mn", "%"), ("CR", "Cr", "%"), ("AL", "Al", "%"),
+    ("MGO", "MgO", "%"), ("SIO2", "SiO2", "%"), ("AL2O3", "Al2O3", "%"), ("FE2O3", "Fe2O3", "%"), ("CAO", "CaO", "%"),
+];
+
+/// `elUtama`: nama unsur dan satuan dari judul kolom yang dipetakan sebagai kadar utama.
+/// `None` = emas atau judul tanpa nama unsur → tampil sebagai Au (g/t) seperti semula.
+/// Satuan di judul (`_PCT`, `%`, `_PPM`, `_PPB`, `_GPT`) menang atas satuan lazim unsurnya.
+pub fn utama_dari_judul(judul: &str) -> Option<(String, String)> {
+    let j = judul.to_uppercase();
+    let kata: Vec<&str> = j.split(|c: char| !c.is_ascii_alphanumeric()).filter(|k| !k.is_empty()).collect();
+    let (_, nama, lazim) = UTAMA.iter().find(|u| Some(&u.0) == kata.first())?;
+    let ada = |n: &[&str]| kata.iter().any(|k| n.contains(k));
+    let satuan = if j.contains('%') || ada(&["PCT", "PERCENT", "PERSEN"]) {
+        "%"
+    } else if ada(&["PPM"]) {
+        "ppm"
+    } else if ada(&["PPB"]) {
+        "ppb"
+    } else if ada(&["GPT", "GT"]) || j.contains("G/T") {
+        "g/t"
+    } else {
+        lazim
+    };
+    Some((nama.to_string(), satuan.to_string()))
+}
+
 /// `UELS`: kolom assay dataset aktif yang bisa dipilih (selain Au)
 pub fn pilihan(p: &Project, on: &dyn Fn(usize) -> bool) -> Vec<String> {
     let mut o: Vec<String> = Vec::new();
@@ -166,6 +196,14 @@ mod uji {
         assert_eq!(kelas_dari(v), "50; 75; 90; 97");
         assert_eq!(kelas_dari(vec![5.0; 10]), "5; 7.5; 11; 17");
         assert_eq!(skala("Au", &[1.0, 2.0, 3.0, 4.0]), (0.1, 3.0, 0.5));
+        let u = |j| utama_dari_judul(j).map(|(n, s)| format!("{n} {s}"));
+        assert_eq!(u("Ni").as_deref(), Some("Ni %"));
+        assert_eq!(u("NI_PCT").as_deref(), Some("Ni %"));
+        assert_eq!(u("Co ppm").as_deref(), Some("Co ppm"));
+        assert_eq!(u("Ag_gpt").as_deref(), Some("Ag g/t"));
+        assert_eq!(u("Cu (%)").as_deref(), Some("Cu %"));
+        // emas dan judul tanpa nama unsur tetap Au (g/t); kata yang hanya berawalan lambang unsur bukan unsur
+        assert_eq!((u("Au"), u("gold"), u("Au_ppm"), u("GRADE"), u("Code"), u("Alteration")), (None, None, None, None, None, None));
         assert_eq!(skala("Cu", &[40.0, 75.0, 90.0, 400.0]), (10.0, 400.0, 75.0));
     }
 }

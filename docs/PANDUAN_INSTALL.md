@@ -6906,3 +6906,13 @@ Menunggu contoh berkas dari pemilik: DTM biner berekaman 29 bita (masih ditolak)
 - Block model tanpa rotasi: tonase dan dig block tidak berubah.
 - Uji: `tools/uji/uji_p11.py` kasus K1–K3 (model yang sama diputar ke bearing 120, 47,5, dan 180 harus memberi tonase dan bentuk yang sama).
   Versi 0.24.132 gagal di 17 kasus, versi 0.24.133 lulus semuanya. Native sudah memakai aturan ini sejak 0.12.0.
+
+## 417. Ore Works 0.40.7 dan Ore Works NATIVE 0.28.6 — tema baru, kadar negatif, desurvey, volume laterit (31 Des 2026)
+
+- Pasang `Ore-Works-Setup-0.40.7.exe` di atas versi lama, atau unduh `Ore-Works-Native-Portabel-0.28.6.zip`, ekstrak, lalu jalankan `oreworks.exe`. Berkas `.owproj` lama tetap terbuka.
+- **Tampilan:** tema bawaan kini "GC-Ex native". Komputer yang sudah menyimpan tema tetap memakai tema lamanya; tema lain ada di **Tampilan → Tema**.
+- **Kadar negatif:** nilai seperti -1 atau -2 di kolom kadar kini dibaca **tanpa assay** bila besarnya melebihi kadar positif terkecil di kolom itu (dulu -1 terbaca 1 g/t). Pilihan impor baru: **Separuh batas deteksi**.
+- **Desurvey:** dialog impor memakai **Minimum curvature** secara bawaan; **Tangent** tetap bisa dipilih. Project lama tanpa catatan pilihan tetap Tangent, jadi lubangnya tidak bergeser.
+- **Laporan lapisan (laterit):** volume kini sama dengan volume solid; sebelumnya sekitar 5 % terlalu besar, sehingga WMT dan DMT ikut turun.
+- **Yang perlu dilakukan:** bila angka dari impor atau laporan lapisan versi lama sudah dipakai di laporan, impor ulang di versi ini lalu bandingkan.
+- Baru juga: ekspor XYZ untuk set komposit, kadar utama mengikuti data (mis. Ni %), dan di versi native ekspor solid ke STR + DTM menulis semua solid.

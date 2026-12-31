@@ -411,7 +411,7 @@ impl App {
                 });
             });
             if !self.ly.pesan.is_empty() {
-                ui.label(RichText::new(&self.ly.pesan).small().color(Color32::from_rgb(0x2b, 0x8a, 0x3e)));
+                ui.label(RichText::new(&self.ly.pesan).small().color(crate::tema::jelas(Color32::from_rgb(0x2b, 0x8a, 0x3e))));
             }
             if !self.ly.besar {
                 aksi_logo = self.ly_opsi(ui);
@@ -707,7 +707,7 @@ impl App {
             }
         }
         if lb.leg_pot {
-            ui.label(RichText::new("Legenda terpotong: kurangi lapisan atau pakai kertas lebih besar.").small().color(Color32::from_rgb(0xb3, 0x5c, 0x00)));
+            ui.label(RichText::new("Legenda terpotong: kurangi lapisan atau pakai kertas lebih besar.").small().color(crate::tema::jelas(Color32::from_rgb(0xb3, 0x5c, 0x00))));
         }
     }
 }

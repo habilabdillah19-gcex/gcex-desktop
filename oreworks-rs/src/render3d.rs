@@ -22,6 +22,12 @@ fn potong(wp: vec3<f32>) -> bool {
   }
   return false;
 }
+// tema gelap: hitam / abu tua netral diangkat ke u.nklip.y supaya terlihat di latar gelap (0 = mati); warna data tidak diubah
+fn angkat(c: vec3<f32>) -> vec3<f32> {
+  let a = max(c.r, max(c.g, c.b));
+  if (a - min(c.r, min(c.g, c.b)) < 0.078 && a < u.nklip.y) { return vec3<f32>(u.nklip.y); }
+  return c;
+}
 struct VO { @builtin(position) pos: vec4<f32>, @location(0) wp: vec3<f32>, @location(1) col: vec4<f32> };
 @vertex fn vs(@location(0) p: vec3<f32>, @location(1) c: vec4<f32>) -> VO {
   var o: VO; o.pos = u.vp * vec4<f32>(p, 1.0); o.wp = p; o.col = c; return o;
@@ -35,9 +41,9 @@ fn terang(wp: vec3<f32>) -> f32 {
 }
 @fragment fn fs_tri(i: VO) -> @location(0) vec4<f32> {
   if (potong(i.wp)) { discard; }
-  return vec4<f32>(min(i.col.rgb * terang(i.wp), vec3<f32>(1.0)), i.col.a);
+  return vec4<f32>(min(angkat(i.col.rgb) * terang(i.wp), vec3<f32>(1.0)), i.col.a);
 }
-@fragment fn fs_garis(i: VO) -> @location(0) vec4<f32> { if (potong(i.wp)) { discard; } return i.col; }
+@fragment fn fs_garis(i: VO) -> @location(0) vec4<f32> { if (potong(i.wp)) { discard; } return vec4<f32>(angkat(i.col.rgb), i.col.a); }
 
 // ---- tekstur (ortofoto)
 @group(1) @binding(0) var tx: texture_2d<f32>;
@@ -68,7 +74,7 @@ struct VP { @builtin(position) pos: vec4<f32>, @location(0) q: vec2<f32>, @locat
   let r = length(i.q);
   if (r > 1.0 || potong(i.wp)) { discard; }
   if (i.gaya > 0.5 && r > 0.74) { return vec4<f32>(0.13, 0.13, 0.13, i.col.a); }
-  return i.col;
+  return vec4<f32>(angkat(i.col.rgb), i.col.a);
 }
 "#;
 
@@ -140,6 +146,8 @@ pub struct Renderer {
     pub hasil_view: Option<wgpu::TextureView>,
     /// warna latar RGBA (alpha 0 = transparan, dikomposit egui di atas gradien)
     pub latar: [f64; 4],
+    /// terang minimum warna netral di tema gelap (0 = warna asli)
+    pub angkat: f32,
     /// piksel per titik logis (untuk ukuran titik)
     pub ppp: f32,
     pub maks_tekstur: u32,
@@ -256,6 +264,7 @@ impl Renderer {
             hasil: None,
             hasil_view: None,
             latar: [0.865, 0.88, 0.895, 1.0],
+            angkat: 0.0,
             ppp: 1.0,
             maks_tekstur,
             klip: Vec::new(),
@@ -377,7 +386,7 @@ impl Renderer {
                 }
                 k
             },
-            nklip: [self.klip.len().min(4) as f32, 0.0, 0.0, 0.0],
+            nklip: [self.klip.len().min(4) as f32, self.angkat, 0.0, 0.0],
         };
         queue.write_buffer(&self.ubuf, 0, bytemuck::bytes_of(&u));
         let mut enc = device.create_command_encoder(&Default::default());

@@ -141,6 +141,8 @@ pub struct Dataset {
     pub dlx: Vec<(String, f64)>,
     /// tabel mentah impor tersimpan (`raw`) → bisa dibuka di editor tabel
     pub ada_raw: bool,
+    /// nama unsur dan satuan kolom kadar utama bila bukan emas (dari judul kolom di tabel mentah impor)
+    pub utama: Option<(String, String)>,
     /// naik tiap kali kampanye / jenis lubang diubah di aplikasi (pemicu bangun ulang 3D)
     pub versi: u64,
 }
@@ -228,6 +230,10 @@ pub fn dataset_dari(d: &V, origin: [f64; 3]) -> Dataset {
             _ => Vec::new(),
         },
         ada_raw: !d.get("raw").is_null(),
+        utama: {
+            let a = d.get("raw").get("t").get("assay");
+            a.get("map").items().iter().position(|r| r.as_str() == Some("au")).and_then(|i| a.get("tb").get("hd0").items().get(i)?.as_str()).and_then(crate::unsur::utama_dari_judul)
+        },
         versi: 0,
     }
 }
