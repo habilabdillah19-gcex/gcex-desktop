@@ -25,6 +25,8 @@ pub struct StatePenampang {
     pub di_3d: bool,
     pub simpanan: Vec<Sayatan>,
     pub siap: bool,
+    /// tinggi bilah sayatan (1 atau 2 baris)
+    t_bar: f32,
     /// titik kanvas tempat menu klik-kanan dibuka
     pub menu_di: Option<[f64; 2]>,
     /// log geologi & label kadar
@@ -35,7 +37,7 @@ pub struct StatePenampang {
 
 impl StatePenampang {
     pub fn baru(simpanan: Vec<Sayatan>) -> Self {
-        StatePenampang { q: Sayatan::default(), v: None, cache: None, label: true, di_3d: true, simpanan, siap: false, menu_di: None, lg: Default::default(), xf: None }
+        StatePenampang { q: Sayatan::default(), v: None, cache: None, label: true, di_3d: true, simpanan, siap: false, t_bar: 30.0, menu_di: None, lg: Default::default(), xf: None }
     }
 }
 
@@ -134,8 +136,8 @@ impl App {
     /// bilah parameter sayatan di atas kanvas 2D
     fn bilah_sayatan(&mut self, ui: &mut egui::Ui) {
         let q0 = self.pn.q.clone();
-        ui.horizontal_centered(|ui| {
-            ui.spacing_mut().item_spacing.x = 5.0;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = egui::vec2(5.0, 4.0);
             ui.spacing_mut().interact_size.y = 20.0;
             let lbl = |ui: &mut egui::Ui, t: &str| {
                 ui.label(RichText::new(t).size(12.0).color(tema::redup()));
@@ -235,29 +237,33 @@ impl App {
 
     /// Tab Penampang / Peta level (atau separuh kanan pada mode Belah)
     pub(crate) fn kanvas_penampang(&mut self, ui: &mut egui::Ui, rect: Rect) {
+        if self.tab_vp != crate::TabVp::Studio && !self.dm.on && self.proj.as_deref().is_none_or(crate::ui_mulai::kosong) {
+            return self.tab_tanpa_project(ui, rect, "Buka project untuk membuat penampang");
+        }
         let sk = { let s = self.ue_skala(); (s.0, s.1) };
         // Studio: bilah sayatan / log / pemodelan diganti bilah Studio
         let studio = self.tab_vp == crate::TabVp::Studio;
-        let (r_bar, rect) = if studio { (Rect::NOTHING, rect) } else { rect.split_top_bottom_at_y(rect.top() + 30.0) };
+        let (r_bar, rect) = if studio { (Rect::NOTHING, rect) } else { rect.split_top_bottom_at_y(rect.top() + self.pn.t_bar) };
         ui.painter().rect_filled(r_bar, 0.0, tema::panel());
         ui.painter().line_segment([r_bar.left_bottom(), r_bar.right_bottom()], Stroke::new(1.0, tema::garis()));
-        if self.proj.is_none() {
-            ui.painter().rect_filled(rect, 0.0, Color32::WHITE);
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Buka project untuk membuat penampang", egui::FontId::proportional(14.0), tema::redup());
-            return;
-        }
         if !self.pn.siap {
             self.pn.siap = true;
             self.pusat_dari_tampilan();
         }
         if !studio {
-            let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(r_bar.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
-            egui::ScrollArea::horizontal().id_salt("pn-bar").show(&mut bar, |ui| self.bilah_sayatan(ui));
+            // bilah melipat ke baris berikutnya bila tidak muat; tingginya dipakai di bingkai berikut
+            let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(r_bar.shrink2(egui::vec2(8.0, 4.0))).layout(egui::Layout::top_down(egui::Align::Min)));
+            self.bilah_sayatan(&mut bar);
+            let t = (bar.min_rect().height() + 8.0).max(30.0);
+            if (t - self.pn.t_bar).abs() > 0.5 {
+                self.pn.t_bar = t;
+                ui.ctx().request_repaint();
+            }
         }
         // bilah Log geologi (bila ada kolom geologi / assay pada dataset tampil)
         let rect = if !studio && self.ada_log() {
             let r_lg = Rect::from_min_size(rect.min, egui::vec2(rect.width(), 26.0));
-            ui.painter().rect_filled(r_lg, 0.0, Color32::from_rgb(0xf6, 0xf8, 0xfb));
+            ui.painter().rect_filled(r_lg, 0.0, tema::panel());
             ui.painter().line_segment([r_lg.left_bottom(), r_lg.right_bottom()], Stroke::new(1.0, tema::garis()));
             let mut blg = ui.new_child(egui::UiBuilder::new().max_rect(r_lg.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
             egui::ScrollArea::horizontal().id_salt("pn-lg").show(&mut blg, |ui| self.bilah_log(ui));
@@ -270,7 +276,7 @@ impl App {
             rect
         } else {
             let r_ms = Rect::from_min_size(rect.min, egui::vec2(rect.width(), 28.0));
-            ui.painter().rect_filled(r_ms, 0.0, Color32::from_rgb(0xfb, 0xf5, 0xf8));
+            ui.painter().rect_filled(r_ms, 0.0, tema::panel());
             ui.painter().line_segment([r_ms.left_bottom(), r_ms.right_bottom()], Stroke::new(1.0, tema::garis()));
             let mut bms = ui.new_child(egui::UiBuilder::new().max_rect(r_ms.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
             egui::ScrollArea::horizontal().id_salt("pn-ms").show(&mut bms, |ui| self.ms_bilah(ui));

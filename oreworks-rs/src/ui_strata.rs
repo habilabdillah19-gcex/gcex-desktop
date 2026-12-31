@@ -253,7 +253,7 @@ impl App {
                     if ui.small_button("▼").on_hover_text("Turun").clicked() {
                         naik = Some((i, 1));
                     }
-                    if ui.small_button(RichText::new("×").color(Color32::from_rgb(0xc6, 0x28, 0x28))).on_hover_text("Hapus").clicked() {
+                    if ui.small_button(RichText::new("×").color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28)))).on_hover_text("Hapus").clicked() {
                         hapus = Some(i);
                     }
                 });
@@ -263,7 +263,7 @@ impl App {
                     ui.label("air %");
                     ui.add(egui::DragValue::new(&mut l.moist).speed(0.1).max_decimals(2)).on_hover_text("Kadar air (%)");
                     let k = if l.codes.is_empty() { "tanpa kode".to_string() } else { l.codes.join(", ") };
-                    ui.label(RichText::new(k).small().color(Color32::from_rgb(0x5c, 0x66, 0x72)));
+                    ui.label(RichText::new(k).small().color(crate::tema::jelas(Color32::from_rgb(0x5c, 0x66, 0x72))));
                 });
             });
         }

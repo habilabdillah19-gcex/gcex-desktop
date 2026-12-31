@@ -325,9 +325,10 @@ impl App {
             });
             egui::Grid::new("flg3").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
                 ui.label("Filter kadar");
+                let utama_semua = "Au (g/t) · semua lubang".replacen("Au (g/t)", &crate::ui_unsur::utama_satuan(), 1);
                 let teks = match (e.kadar, e.el_kadar()) {
                     (false, _) => "(tanpa filter)".to_string(),
-                    (true, None) => "Au (g/t) · semua lubang".to_string(),
+                    (true, None) => utama_semua.clone(),
                     (true, Some(c)) => c.to_string(),
                 };
                 let pil = self.ue_pilihan();
@@ -339,7 +340,7 @@ impl App {
                     for c in &pil {
                         let au = c == "Au";
                         let dipilih = e.kadar && (if au { e.el_kadar().is_none() } else { e.el == *c });
-                        if ui.selectable_label(dipilih, if au { "Au (g/t) · semua lubang" } else { c.as_str() }).clicked() {
+                        if ui.selectable_label(dipilih, if au { utama_semua.as_str() } else { c.as_str() }).clicked() {
                             e.kadar = true;
                             e.el = if au { String::new() } else { c.clone() };
                             langsung = true;
@@ -373,7 +374,7 @@ impl App {
             ui.label(RichText::new(format!("Tampil {} dari {} lubang (GC {}, eksplorasi {})", fmt(n), fmt(total), fmt(ng), fmt(ne))).small());
             let ada_topo = p.permukaan.iter().enumerate().any(|(i, s)| s.jenis == oreworks::model::JenisPermukaan::Topo && self.on.get(&Kunci::Permukaan(i)).copied().unwrap_or(false));
             if e.topo && !ada_topo {
-                ui.label(RichText::new("Impor/centang minimal satu topografi untuk filter di bawah topografi.").small().color(Color32::from_rgb(0xc6, 0x28, 0x28)));
+                ui.label(RichText::new("Impor/centang minimal satu topografi untuk filter di bawah topografi.").small().color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28))));
             }
             if e.kadar || e.topo {
                 ui.label(RichText::new("Jumlah di atas tingkat lubang; potongan topografi / kadar berlaku per interval di 3D.").small().color(crate::tema::redup()));
@@ -807,7 +808,7 @@ impl App {
                 }
             });
             if !self.flt.pesan.is_empty() {
-                ui.label(RichText::new(&self.flt.pesan).small().color(Color32::from_rgb(0x17, 0x80, 0x6b)));
+                ui.label(RichText::new(&self.flt.pesan).small().color(crate::tema::jelas(Color32::from_rgb(0x17, 0x80, 0x6b))));
             }
             ui.add_space(6.0);
             ui.label(RichText::new("Warna kepala collar").strong());

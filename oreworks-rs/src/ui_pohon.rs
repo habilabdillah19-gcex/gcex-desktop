@@ -45,9 +45,7 @@ pub fn kepala_panel(ui: &mut egui::Ui, judul: &str) {
     let p = ui.painter();
     p.rect_filled(r, 0.0, tema::toolbar());
     p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::garis()));
-    for dx in [0.0, 0.6] {
-        p.text(egui::pos2(r.left() + 8.0 + dx, r.center().y), egui::Align2::LEFT_CENTER, crate::bahasa::t(judul), egui::FontId::proportional(12.0), tema::teks());
-    }
+    tema::judul_bagian(p, egui::pos2(r.left() + 10.0, r.center().y), judul);
 }
 
 impl App {
@@ -64,6 +62,7 @@ impl App {
         let p = ui.painter().with_clip_rect(r);
         if dipilih {
             p.rect_filled(r, 0.0, tema::aksen_muda());
+            p.rect_filled(Rect::from_min_size(r.min, egui::vec2(3.0, r.height())), 0.0, tema::aksen());
         } else if resp.hovered() {
             p.rect_filled(r, 0.0, tema::belang());
         }
@@ -111,9 +110,13 @@ impl App {
         let gk = p.layout_no_wrap(crate::bahasa::t(ket), egui::FontId::proportional(12.0), tema::redup());
         let xk = r.right() - 8.0 - gk.size().x;
         if !ket.is_empty() {
+            if anak {
+                p.rect_filled(Rect::from_center_size(egui::pos2(xk + gk.size().x / 2.0, r.center().y), gk.size() + egui::vec2(10.0, 3.0)), 8.0, tema::toolbar());
+            }
             p.galley(egui::pos2(xk, r.center().y - gk.size().y / 2.0), gk, tema::redup());
         }
-        let mut job = egui::text::LayoutJob::simple_singleline(crate::bahasa::t(nama), egui::FontId::proportional(12.5), if redup { tema::redup() } else { tema::teks() });
+        let huruf = if dalam == 0 { tema::tebal(12.5) } else { egui::FontId::proportional(12.5) };
+        let mut job = egui::text::LayoutJob::simple_singleline(crate::bahasa::t(nama), huruf, if redup { tema::redup() } else { tema::teks() });
         job.wrap = egui::text::TextWrapping { max_width: (xk - 6.0 - x).max(10.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
         let g = ui.fonts_mut(|f| f.layout_job(job));
         p.galley(egui::pos2(x, r.center().y - g.size().y / 2.0), g, tema::teks());
@@ -147,16 +150,13 @@ impl App {
     #[allow(clippy::too_many_arguments)]
     fn grup_daftar(&mut self, ui: &mut egui::Ui, id: &str, judul: &str, ik: Ikon, kunci: &[Kunci], isi: &dyn Fn(usize) -> (String, String, Ikon), cocok: &dyn Fn(&str) -> bool) -> bool {
         let ck = Cek::dari(kunci.iter().map(|&k| self.tampil(k)));
-        let (b, c) = self.baris(ui, id, 0, true, Some(ck), ik, judul, "", None, false);
+        let (b, c) = self.baris(ui, id, 0, !kunci.is_empty(), Some(ck), ik, judul, if kunci.is_empty() { "kosong" } else { "" }, None, kunci.is_empty());
         if let Some(v) = c {
             for &k in kunci {
                 self.set_on(k, v);
             }
         }
         if b {
-            if kunci.is_empty() {
-                self.baris(ui, &format!("{id}-kosong"), 1, false, None, Ikon::Titik, "kosong", "", None, true);
-            }
             for (i, &k) in kunci.iter().enumerate() {
                 let (nm, ket, ikon) = isi(i);
                 if cocok(&nm) {
@@ -190,7 +190,7 @@ impl App {
     }
 
     pub(crate) fn pohon(&mut self, ui: &mut egui::Ui) {
-        kepala_panel(ui, &crate::bahasa::t("Project").to_uppercase());
+        kepala_panel(ui, "Project");
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             ui.add_space(6.0);
@@ -263,8 +263,9 @@ impl App {
                 .collect();
             self.grup_berfolder(ui, "sf", "sf", "Permukaan", Ikon::Permukaan(Color32::from_rgb(0x6b, 0x8e, 0x3a)), &objs, &cocok);
             // ---------------- Ortofoto
-            let ket = self.pf_ket("or");
-            let (b, c) = self.baris(ui, "orto", 0, true, Some(Cek::b(self.lp("orto"))), Ikon::Gambar, "Ortofoto", &ket, None, false);
+            let ks = l.orto.iter().all(|o| o.dihapus) && self.pf.di_grup("or").is_empty();
+            let ket = if ks { "kosong".into() } else { self.pf_ket("or") };
+            let (b, c) = self.baris(ui, "orto", 0, !ks, Some(Cek::b(self.lp("orto"))), Ikon::Gambar, "Ortofoto", &ket, None, ks);
             if let Some(v) = c {
                 self.set_lapis("orto", v);
             }
@@ -272,9 +273,6 @@ impl App {
                 self.menu_grup(&r, "or");
             }
             if b {
-                if l.orto.iter().all(|o| o.dihapus) && self.pf.di_grup("or").is_empty() {
-                    self.baris(ui, "orto-kosong", 1, false, None, Ikon::Titik, "kosong", "", None, true);
-                }
                 let objs: Vec<ObjPohon> = l.orto.iter().enumerate().filter(|(_, o)| !o.dihapus).map(|(i, o)| ObjPohon { kunci: format!("or:{}", o.nm), k: Some(Kunci::Orto(i)), ms: None, nm: o.nm.clone(), ket: String::new(), ik: Ikon::Gambar }).collect();
                 self.grup_folder(ui, "or", 1, &objs, &cocok);
             }
@@ -293,9 +291,6 @@ impl App {
                 let (bs, _) = self.baris(ui, "solid", 1, n > 0 || !self.pf.di_grup("ms").is_empty(), None, Ikon::Solid, "Solid Studio", &ket, None, false);
                 if let Some(r) = self.pf_resp.take() {
                     self.menu_grup(&r, "ms");
-                }
-                if n == 0 {
-                    self.baris(ui, "solid-k", 1, false, None, Ikon::Titik, "kosong — menu Pemodelan", "", None, true);
                 }
                 if bs {
                     let objs: Vec<ObjPohon> = self.ms.data.l.iter().map(|m| ObjPohon { kunci: format!("ms:{}", m.id), k: None, ms: Some((m.id, m.on)), nm: m.nm.clone(), ket: if m.par.is_some() { "cabang".to_string() } else { format!("{} string", m.s.len()) }, ik: Ikon::Solid }).collect();

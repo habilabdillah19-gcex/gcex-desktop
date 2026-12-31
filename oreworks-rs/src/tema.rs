@@ -1,21 +1,26 @@
-//! Tema & ikon antarmuka — meniru tampilan Ore Works HTML (bilah gelap, panel abu muda, aksen hijau tosca).
+//! Tema & ikon antarmuka — bingkai keluarga GC-Ex, sama dengan GC-Ex Block Model (`block-model/web-src/keluarga_bm.css`):
+//! bilah navy bergaris aksen, panel abu hangat, tombol bertepi bawah gelap. Pembeda tiap aplikasi hanya warna aksen;
+//! Ore Works = malakit #17806B.
 
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke, Vec2};
 
 // ------------------------------------------------------------------ palet (sistem desain HTML 0.37: tema + aksen)
 
 /// Tema antarmuka (HTML `TEMA`: Terang / Gelap / Kontras tinggi) + **Gelap ringkas** (padat, gaya Pit Shell
-/// Optimization: panel gelap kebiruan, huruf 12 px, jarak rapat).
+/// Optimization: panel gelap kebiruan, huruf 12 px, jarak rapat) + **GC-Ex native** (bawaan): abu arang netral dengan
+/// aksen biru baja, sama dengan Pit Studio native dan `block-model/blockmodel-rs/bm-app/src/tema.rs`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Tema {
     #[default]
+    Native,
     Terang,
     Gelap,
     Kontras,
     GelapRingkas,
 }
 
-pub const TEMA: [(Tema, &str, &str); 4] = [
+pub const TEMA: [(Tema, &str, &str); 5] = [
+    (Tema::Native, "native", "GC-Ex native"),
     (Tema::Terang, "terang", "Terang"),
     (Tema::Gelap, "gelap", "Gelap"),
     (Tema::Kontras, "kontras", "Kontras tinggi"),
@@ -23,8 +28,9 @@ pub const TEMA: [(Tema, &str, &str); 4] = [
 ];
 
 /// Warna aksen (HTML `AKSEN`)
-pub const AKSEN_PIL: [(&str, &str, [u8; 3]); 5] = [
-    ("teal", "Teal (bawaan)", [0x17, 0x80, 0x6b]),
+pub const AKSEN_PIL: [(&str, &str, [u8; 3]); 6] = [
+    ("baja", "Biru baja", [0x6e, 0x9f, 0xd9]),
+    ("teal", "Teal", [0x17, 0x80, 0x6b]),
     ("biru", "Biru", [0x1f, 0x5f, 0xbf]),
     ("hijau", "Hijau", [0x2e, 0x7d, 0x32]),
     ("oranye", "Oranye", [0xb4, 0x53, 0x0f]),
@@ -53,7 +59,12 @@ pub struct Palet {
     /// baris selang-seling tabel
     pub belang: Color32,
     pub ikon: Color32,
+    /// tombol di bilah judul: muka, sorot, tepi
+    pub tombol_judul: [Color32; 3],
 }
+
+/// tombol di bilah navy (Block Model `--bs-btn`, `--bs-btnhv`, `--bs-btnln`)
+const BILAH_NAVY: [Color32; 3] = [Color32::from_rgb(0x2c, 0x3b, 0x57), Color32::from_rgb(0x36, 0x47, 0x6a), Color32::from_rgb(0x41, 0x51, 0x6f)];
 
 fn c(h: [u8; 3]) -> Color32 {
     Color32::from_rgb(h[0], h[1], h[2])
@@ -89,29 +100,54 @@ impl Palet {
     pub fn buat(tema: Tema, aksen: [u8; 3]) -> Palet {
         let (hitam, putih) = ([0u8; 3], [255u8; 3]);
         match tema {
+            Tema::Native => {
+                let panel = [0x2a, 0x2a, 0x2a];
+                Palet {
+                    tema,
+                    gelap: c([0x25, 0x25, 0x25]),
+                    teks_gelap: c([0xe2, 0xe2, 0xe2]),
+                    toolbar: c([0x2e, 0x2e, 0x2e]),
+                    panel: c(panel),
+                    garis: c([0x4a, 0x4a, 0x4a]),
+                    garis_halus: c([0x3a, 0x3a, 0x3a]),
+                    seksi: c([0x32, 0x32, 0x32]),
+                    teks: c([0xe2, 0xe2, 0xe2]),
+                    redup: c([0xa4, 0xa8, 0xad]),
+                    aksen: c(geser(aksen, hitam, putih, 4.6)),
+                    aksen_teks: c(geser(aksen, putih, panel, 5.0)),
+                    aksen_muda: c(campur(aksen, [0x1f; 3], 0.65)),
+                    langit_atas: c([0x16, 0x16, 0x16]),
+                    langit_bawah: c([0x16, 0x16, 0x16]),
+                    kertas: c([0x2e, 0x2e, 0x2e]),
+                    belang: c([0x32, 0x32, 0x32]),
+                    ikon: c([0xd6, 0xd6, 0xd6]),
+                    tombol_judul: [c([0x32, 0x32, 0x32]), c([0x3e, 0x3e, 0x3e]), c([0x4a, 0x4a, 0x4a])],
+                }
+            }
             Tema::Terang | Tema::Kontras => {
                 let kuat = tema == Tema::Kontras;
-                let surf = putih;
+                let muka = if kuat { putih } else { [0xed, 0xeb, 0xe6] };
                 let ac = geser(aksen, hitam, putih, if kuat { 7.0 } else { 4.6 });
                 Palet {
                     tema,
-                    gelap: if kuat { Color32::BLACK } else { c([0x1b, 0x23, 0x2c]) },
-                    teks_gelap: if kuat { Color32::WHITE } else { c([0xdd, 0xe3, 0xea]) },
-                    toolbar: if kuat { Color32::WHITE } else { c([0xe8, 0xe9, 0xea]) },
-                    panel: if kuat { Color32::WHITE } else { c([0xf4, 0xf4, 0xf4]) },
-                    garis: if kuat { Color32::BLACK } else { c([0xc8, 0xca, 0xcc]) },
-                    garis_halus: if kuat { c([0x55, 0x55, 0x55]) } else { c([0xe2, 0xe3, 0xe5]) },
-                    seksi: if kuat { c([0xe8, 0xe8, 0xe8]) } else { c([0xe6, 0xe7, 0xe8]) },
+                    gelap: if kuat { Color32::BLACK } else { c([0x1c, 0x27, 0x33]) },
+                    teks_gelap: if kuat { Color32::WHITE } else { c([0xe8, 0xec, 0xf2]) },
+                    toolbar: if kuat { Color32::WHITE } else { c([0xf7, 0xf5, 0xf0]) },
+                    panel: c(muka),
+                    garis: if kuat { Color32::BLACK } else { c([0xd3, 0xcd, 0xc1]) },
+                    garis_halus: if kuat { c([0x55, 0x55, 0x55]) } else { c([0xdd, 0xd7, 0xcc]) },
+                    seksi: if kuat { c([0xe8, 0xe8, 0xe8]) } else { c([0xe3, 0xdf, 0xd6]) },
                     teks: if kuat { Color32::BLACK } else { c([0x1c, 0x27, 0x33]) },
                     redup: if kuat { c([0x22, 0x22, 0x22]) } else { c([0x5c, 0x66, 0x72]) },
                     aksen: c(ac),
-                    aksen_teks: c(geser(aksen, hitam, surf, if kuat { 7.0 } else { 4.8 })),
+                    aksen_teks: c(geser(aksen, hitam, muka, if kuat { 7.0 } else { 4.6 })),
                     aksen_muda: c(campur(aksen, putih, if kuat { 0.75 } else { 0.84 })),
-                    langit_atas: if kuat { Color32::WHITE } else { c([0xd8, 0xdc, 0xe0]) },
-                    langit_bawah: if kuat { Color32::WHITE } else { c([0xe6, 0xe8, 0xeb]) },
-                    kertas: Color32::WHITE,
-                    belang: if kuat { c([0xf0, 0xf0, 0xf0]) } else { c([0xf7, 0xf8, 0xf9]) },
-                    ikon: if kuat { Color32::BLACK } else { c([0x33, 0x3d, 0x48]) },
+                    langit_atas: if kuat { Color32::WHITE } else { c([0xd9, 0xd6, 0xcc]) },
+                    langit_bawah: if kuat { Color32::WHITE } else { c([0xf8, 0xf6, 0xf1]) },
+                    kertas: if kuat { Color32::WHITE } else { c([0xfc, 0xfb, 0xf8]) },
+                    belang: if kuat { c([0xf0, 0xf0, 0xf0]) } else { c([0xf4, 0xee, 0xe6]) },
+                    ikon: if kuat { Color32::BLACK } else { c([0x1c, 0x27, 0x33]) },
+                    tombol_judul: BILAH_NAVY,
                 }
             }
             Tema::Gelap | Tema::GelapRingkas => {
@@ -136,12 +172,13 @@ impl Palet {
                     kertas: c(surf),
                     belang: c(campur(surf, putih, 0.04)),
                     ikon: c([0xc8, 0xd0, 0xd8]),
+                    tombol_judul: BILAH_NAVY,
                 }
             }
         }
     }
     pub fn gelap_mode(&self) -> bool {
-        matches!(self.tema, Tema::Gelap | Tema::GelapRingkas)
+        matches!(self.tema, Tema::Native | Tema::Gelap | Tema::GelapRingkas)
     }
 }
 
@@ -153,7 +190,7 @@ static PALET: std::sync::RwLock<Option<Palet>> = std::sync::RwLock::new(None);
 
 /// palet aktif
 pub fn p() -> Palet {
-    PALET.read().ok().and_then(|g| *g).unwrap_or_else(|| Palet::buat(Tema::Terang, AKSEN_PIL[0].2))
+    PALET.read().ok().and_then(|g| *g).unwrap_or_else(|| Palet::buat(Tema::default(), AKSEN_PIL[0].2))
 }
 pub fn gelap() -> Color32 { p().gelap }
 pub fn teks_gelap() -> Color32 { p().teks_gelap }
@@ -179,41 +216,41 @@ pub fn aksen_dari(k: &str) -> [u8; 3] {
     AKSEN_PIL.iter().find(|a| a.0 == k).unwrap_or(&AKSEN_PIL[0]).2
 }
 
+/// kunci aksen bawaan sebuah tema: biru baja untuk GC-Ex native, malakit (teal) untuk yang lain
+pub fn aksen_bawaan(k: &str) -> &'static str {
+    if tema_dari(k) == Tema::Native { "baja" } else { "teal" }
+}
+
+/// Teks merek dan tautan di bilah judul.
+pub fn merek() -> Color32 {
+    if p().tema == Tema::Native { p().aksen_teks } else { Color32::from_rgb(0x6f, 0xd3, 0xb2) }
+}
+
+/// Hitam dan abu tua netral diangkat supaya terlihat di tema gelap (sama dengan `angkat` di shader `render3d.rs`).
+pub fn angkat(w: Color32) -> Color32 {
+    let (a, b) = (w.r().max(w.g()).max(w.b()), w.r().min(w.g()).min(w.b()));
+    if p().gelap_mode() && a - b < 20 && a < TERANG_MIN { Color32::from_gray(TERANG_MIN) } else { w }
+}
+pub const TERANG_MIN: u8 = 128;
+
+/// Warna pesan (merah, hijau, jingga) diterangkan di tema gelap sampai kontras 4,5 terhadap panel.
+pub fn jelas(w: Color32) -> Color32 {
+    let k = p().kertas;
+    if p().gelap_mode() { c(geser([w.r(), w.g(), w.b()], [255; 3], [k.r(), k.g(), k.b()], 4.5)) } else { w }
+}
+
+/// Pakai warna tema Terang untuk isi kartu "kertas" putih, apa pun tema aplikasinya.
+pub fn mode_kertas(ui: &mut egui::Ui) {
+    let a = p().aksen;
+    *ui.visuals_mut() = visual(&Palet::buat(Tema::Terang, [a.r(), a.g(), a.b()]));
+}
+
 pub fn pasang(ctx: &egui::Context, tema: Tema, aksen: [u8; 3]) {
     let pl = Palet::buat(tema, aksen);
     if let Ok(mut g) = PALET.write() {
         *g = Some(pl);
     }
-    let gelap = pl.gelap_mode();
-    let mut v = if gelap { egui::Visuals::dark() } else { egui::Visuals::light() };
-    v.panel_fill = pl.panel;
-    v.window_fill = pl.kertas;
-    v.extreme_bg_color = if gelap { campur_c(pl.kertas, Color32::BLACK, 0.25) } else { Color32::WHITE };
-    v.faint_bg_color = pl.belang;
-    v.override_text_color = Some(pl.teks);
-    v.selection.bg_fill = pl.aksen_muda;
-    v.selection.stroke = Stroke::new(1.0, if gelap { pl.teks } else { pl.aksen });
-    v.hyperlink_color = pl.aksen_teks;
-    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, pl.garis);
-    v.widgets.noninteractive.bg_fill = pl.kertas;
-    v.widgets.noninteractive.weak_bg_fill = pl.kertas;
-    for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
-        w.corner_radius = egui::CornerRadius::same(3);
-    }
-    v.widgets.inactive.weak_bg_fill = if gelap { campur_c(pl.kertas, Color32::WHITE, 0.06) } else { Color32::from_rgb(0xf9, 0xf9, 0xf9) };
-    v.widgets.inactive.bg_fill = v.widgets.inactive.weak_bg_fill;
-    v.widgets.inactive.bg_stroke = Stroke::new(1.0, if gelap { pl.garis } else { Color32::from_rgb(0xc4, 0xc7, 0xcb) });
-    v.widgets.hovered.weak_bg_fill = if gelap { campur_c(pl.kertas, Color32::WHITE, 0.12) } else { Color32::WHITE };
-    v.widgets.hovered.bg_fill = v.widgets.hovered.weak_bg_fill;
-    v.widgets.hovered.bg_stroke = Stroke::new(1.0, pl.aksen);
-    v.widgets.active.bg_stroke = Stroke::new(1.0, pl.aksen);
-    if tema == Tema::Kontras {
-        v.widgets.inactive.bg_stroke = Stroke::new(1.5, Color32::BLACK);
-        v.widgets.hovered.bg_stroke = Stroke::new(2.0, pl.aksen);
-    }
-    v.window_corner_radius = egui::CornerRadius::same(4);
-    v.window_stroke = Stroke::new(1.0, pl.garis);
-    ctx.set_visuals(v);
+    ctx.set_visuals(visual(&pl));
     pasang_font(ctx);
     let r = tema == Tema::GelapRingkas;
     ctx.global_style_mut(|s| {
@@ -225,8 +262,44 @@ pub fn pasang(ctx: &egui::Context, tema: Tema, aksen: [u8; 3]) {
         s.text_styles.insert(TextStyle::Heading, FontId::new(if r { 14.0 } else { 15.0 }, Proportional));
         s.spacing.item_spacing = if r { egui::vec2(5.0, 2.0) } else { egui::vec2(6.0, 3.0) };
         s.spacing.button_padding = if r { egui::vec2(5.0, 2.0) } else { egui::vec2(6.0, 3.0) };
-        s.spacing.interact_size.y = if r { 18.0 } else { 20.0 };
+        s.spacing.interact_size.y = if r { 18.0 } else { 22.0 };
     });
+}
+
+fn visual(pl: &Palet) -> egui::Visuals {
+    let tema = pl.tema;
+    let gelap = pl.gelap_mode();
+    let mut v = if gelap { egui::Visuals::dark() } else { egui::Visuals::light() };
+    v.panel_fill = pl.panel;
+    v.window_fill = pl.kertas;
+    v.extreme_bg_color = if tema == Tema::Native { c([0x1f, 0x1f, 0x1f]) } else if gelap { campur_c(pl.kertas, Color32::BLACK, 0.25) } else { pl.kertas };
+    v.faint_bg_color = pl.belang;
+    v.override_text_color = Some(pl.teks);
+    v.selection.bg_fill = pl.aksen_muda;
+    v.selection.stroke = Stroke::new(1.0, if gelap { pl.teks } else { pl.aksen });
+    v.hyperlink_color = pl.aksen_teks;
+    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, pl.garis);
+    v.widgets.noninteractive.bg_fill = pl.kertas;
+    v.widgets.noninteractive.weak_bg_fill = pl.kertas;
+    for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+        w.corner_radius = egui::CornerRadius::same(4);
+    }
+    v.widgets.inactive.weak_bg_fill = if tema == Tema::Native { v.extreme_bg_color } else if gelap { campur_c(pl.kertas, Color32::WHITE, 0.06) } else { pl.toolbar };
+    v.widgets.inactive.bg_fill = v.widgets.inactive.weak_bg_fill;
+    v.widgets.inactive.bg_stroke = Stroke::new(1.0, if gelap { pl.garis } else { Color32::from_rgb(0xc4, 0xbd, 0xaf) });
+    v.widgets.hovered.weak_bg_fill = if gelap { campur_c(pl.kertas, Color32::WHITE, 0.12) } else { Color32::WHITE };
+    v.widgets.hovered.bg_fill = v.widgets.hovered.weak_bg_fill;
+    v.widgets.hovered.bg_stroke = Stroke::new(1.0, pl.aksen);
+    v.widgets.active.bg_stroke = Stroke::new(1.0, pl.aksen);
+    // kepala jendela & kotak pilihan yang terbuka
+    v.widgets.open.weak_bg_fill = pl.seksi;
+    if tema == Tema::Kontras {
+        v.widgets.inactive.bg_stroke = Stroke::new(1.5, Color32::BLACK);
+        v.widgets.hovered.bg_stroke = Stroke::new(2.0, pl.aksen);
+    }
+    v.window_corner_radius = egui::CornerRadius::same(4);
+    v.window_stroke = Stroke::new(1.0, pl.garis);
+    v
 }
 
 fn campur_c(a: Color32, b: Color32, t: f64) -> Color32 {
@@ -393,7 +466,7 @@ pub fn gambar(p: &egui::Painter, r: Rect, ik: Ikon, warna: Color32) {
             poli(&[(-0.85, 0.2), (-0.2, -0.3), (0.3, 0.3), (0.85, -0.2)], false);
         }
         Ikon::Kotak(cw) => {
-            p.rect_filled(Rect::from_center_size(c, Vec2::splat(w * 0.72)), 1.5, cw);
+            p.rect_filled(Rect::from_center_size(c, Vec2::splat(w * 0.72)), 1.5, angkat(cw));
         }
         Ikon::Globe(_) | Ikon::Dunia => {
             let cw = if let Ikon::Globe(x) = ik { x } else { warna };
@@ -407,40 +480,59 @@ pub fn gambar(p: &egui::Painter, r: Rect, ik: Ikon, warna: Color32) {
     }
 }
 
+/// Muka tombol bilah alat: kotak padat dengan tepi bawah lebih gelap (Block Model `skin_bm_solid.css`).
+fn muka_tombol(p: &egui::Painter, r: Rect, aktif: bool, sorot: bool) {
+    let pl = self::p();
+    let (isi, tepi) = if aktif { (pl.aksen_muda, pl.aksen) } else if sorot { (pl.kertas, pl.aksen) } else { (pl.toolbar, pl.garis) };
+    let r = r.shrink(1.0);
+    p.rect(r, 4.0, isi, Stroke::new(1.0, tepi), egui::StrokeKind::Inside);
+    p.line_segment([r.left_bottom() + egui::vec2(3.0, -0.5), r.right_bottom() + egui::vec2(-3.0, -0.5)], Stroke::new(1.0, campur_c(tepi, Color32::BLACK, 0.25)));
+}
+
+/// Huruf tebal (Liberation Sans Bold).
+pub fn tebal(ukuran: f32) -> egui::FontId {
+    egui::FontId::new(ukuran, egui::FontFamily::Name("tebal".into()))
+}
+
+/// Judul panel / bagian: huruf biasa, tebal.
+pub fn judul_bagian(p: &egui::Painter, pos: Pos2, judul: &str) {
+    p.text(pos, egui::Align2::LEFT_CENTER, crate::bahasa::t(judul), tebal(12.0), redup());
+}
+
+/// Garis aksen setebal 2 px di tepi bilah judul dan bilah status.
+pub fn garis_aksen(ui: &mut egui::Ui, panel: egui::Panel) {
+    panel.frame(egui::Frame::new().fill(aksen())).exact_size(2.0).resizable(false).show_separator_line(false).show(ui, |_| {});
+}
+
 /// Tombol ikon persegi (toolbar). `aktif` = berbingkai aksen seperti tombol yang menyala di versi HTML.
 pub fn tombol_ikon(ui: &mut egui::Ui, ik: Ikon, tip: &str, bisa: bool, aktif: bool) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(egui::vec2(26.0, 24.0), if bisa { egui::Sense::click() } else { egui::Sense::hover() });
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, bisa, tip));
     let p = ui.painter();
     let pl = self::p();
-    if aktif {
-        p.rect(r.shrink(1.0), 3.0, pl.aksen_muda, Stroke::new(1.2, pl.aksen), egui::StrokeKind::Inside);
-    } else if bisa && resp.hovered() {
-        p.rect_filled(r.shrink(1.0), 3.0, pl.kertas);
-    }
+    muka_tombol(p, r, aktif && bisa, bisa && resp.hovered());
     let w = if !bisa { Color32::from_gray(if pl.gelap_mode() { 100 } else { 160 }) } else if aktif { pl.aksen_teks } else { pl.ikon };
     gambar(p, Rect::from_center_size(r.center(), Vec2::splat(15.0)), ik, w);
     resp.on_hover_text(tip)
 }
 
 /// Tombol ikon + teks (Plan, WSW, Label, …).
-pub fn tombol_teks(ui: &mut egui::Ui, ik: Ikon, teks: &str, tip: &str, bisa: bool, aktif: bool) -> egui::Response {
+pub fn tombol_teks(ui: &mut egui::Ui, ik: Option<Ikon>, teks: &str, tip: &str, bisa: bool, aktif: bool) -> egui::Response {
     let teks = &crate::bahasa::t(teks);
     let galley = ui.painter().layout_no_wrap(teks.to_string(), egui::FontId::proportional(12.5), self::teks());
-    let lebar = 26.0 + galley.size().x;
+    let kiri = if ik.is_some() { 25.0 } else { 8.0 };
+    let lebar = kiri + 6.0 + galley.size().x;
     let (r, resp) = ui.allocate_exact_size(egui::vec2(lebar, 24.0), if bisa { egui::Sense::click() } else { egui::Sense::hover() });
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, bisa, teks));
     let p = ui.painter();
     let pl = self::p();
-    if aktif {
-        p.rect(r.shrink(1.0), 3.0, pl.aksen_muda, Stroke::new(1.2, pl.aksen), egui::StrokeKind::Inside);
-    } else if bisa && resp.hovered() {
-        p.rect_filled(r.shrink(1.0), 3.0, pl.kertas);
-    }
+    muka_tombol(p, r, aktif && bisa, bisa && resp.hovered());
     let w = if !bisa { Color32::from_gray(if pl.gelap_mode() { 100 } else { 160 }) } else if aktif { pl.aksen_teks } else { pl.ikon };
-    gambar(p, Rect::from_center_size(egui::pos2(r.left() + 13.0, r.center().y), Vec2::splat(14.0)), ik, w);
+    if let Some(ik) = ik {
+        gambar(p, Rect::from_center_size(egui::pos2(r.left() + 13.0, r.center().y), Vec2::splat(14.0)), ik, w);
+    }
     let tw = if bisa { pl.teks } else { Color32::from_gray(if pl.gelap_mode() { 100 } else { 150 }) };
-    p.text(egui::pos2(r.left() + 23.0, r.center().y), egui::Align2::LEFT_CENTER, teks, egui::FontId::proportional(12.5), tw);
+    p.text(egui::pos2(r.left() + kiri, r.center().y), egui::Align2::LEFT_CENTER, teks, egui::FontId::proportional(12.5), tw);
     resp.on_hover_text(tip)
 }
 
@@ -465,11 +557,11 @@ pub fn logo(p: &egui::Painter, kiri_tengah: Pos2) {
     p.add(egui::Shape::convex_polygon(vec![b + egui::vec2(7.0, 7.0), b + egui::vec2(14.0, -2.0), b + egui::vec2(22.0, 7.0)], hijau, Stroke::NONE));
 }
 
-/// Teks dengan halo putih (label 3D).
+/// Teks berhalo yang berlawanan dengan terang hurufnya: terbaca di kanvas putih maupun di 3D gelap.
 pub fn teks_halo(p: &egui::Painter, pos: Pos2, align: egui::Align2, s: &str, font: egui::FontId, warna: Color32) -> Rect {
     let g = p.layout_no_wrap(s.to_string(), font.clone(), warna);
     let r = align.anchor_size(pos, g.size());
-    let halo = if self::p().gelap_mode() { Color32::from_rgba_unmultiplied(10, 14, 18, 215) } else { Color32::from_rgba_unmultiplied(255, 255, 255, 215) };
+    let halo = if warna.intensity() > 0.55 { Color32::from_rgba_unmultiplied(10, 14, 18, 215) } else { Color32::from_rgba_unmultiplied(255, 255, 255, 215) };
     for (dx, dy) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0), (-1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (1.0, -1.0)] {
         p.text(r.min + egui::vec2(dx, dy), egui::Align2::LEFT_TOP, s, font.clone(), halo);
     }
@@ -477,7 +569,8 @@ pub fn teks_halo(p: &egui::Painter, pos: Pos2, align: egui::Align2, s: &str, fon
     r
 }
 
-/// Font cadangan simbol (subset DejaVu Sans, lisensi bebas — `aset/LISENSI-DejaVu.txt`): font bawaan egui
+/// Huruf antarmuka Liberation Sans (metrik Arial, seperti GC-Ex Block Model; `aset/LISENSI-Liberation.txt`) dan
+/// font cadangan simbol (subset DejaVu Sans, lisensi bebas — `aset/LISENSI-DejaVu.txt`): font bawaan egui
 /// tidak memuat panah (→), ≈, ≤, ≥, ✓, ▲ … yang dipakai teks HTML.
 fn pasang_font(ctx: &egui::Context) {
     let mut f = egui::FontDefinitions::default();
@@ -485,6 +578,17 @@ fn pasang_font(ctx: &egui::Context) {
     for fam in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
         f.families.entry(fam).or_default().push("simbol".into());
     }
+    let mut cadangan = f.families[&egui::FontFamily::Proportional].clone();
+    for (nama, isi, fam) in [
+        ("huruf", &include_bytes!("../aset/LiberationSans-Regular.ttf")[..], egui::FontFamily::Proportional),
+        ("tebal", &include_bytes!("../aset/LiberationSans-Bold.ttf")[..], egui::FontFamily::Name("tebal".into())),
+    ] {
+        f.font_data.insert(nama.into(), std::sync::Arc::new(egui::FontData::from_static(isi)));
+        cadangan.insert(0, nama.into());
+        f.families.insert(fam, cadangan.clone());
+        cadangan.remove(0);
+    }
+    let _ = egui::TEBAL.set(egui::FontFamily::Name("tebal".into()));
     ctx.set_fonts(f);
 }
 
@@ -493,6 +597,50 @@ mod uji {
     use super::*;
     fn h(c: Color32) -> [u8; 3] {
         [c.r(), c.g(), c.b()]
+    }
+    /// Bingkai & panel tema Terang = keluarga GC-Ex (`block-model/web-src/keluarga_bm.css`), aksen = malakit Ore Works.
+    #[test]
+    fn terang_memakai_bingkai_keluarga_gcex() {
+        let p = Palet::buat(Tema::Terang, aksen_dari("teal"));
+        for (nama, warna, acuan) in [
+            ("--top", p.gelap, [0x1c, 0x27, 0x33]),
+            ("--toptx", p.teks_gelap, [0xe8, 0xec, 0xf2]),
+            ("--bg", p.panel, [0xed, 0xeb, 0xe6]),
+            ("--sf", p.toolbar, [0xf7, 0xf5, 0xf0]),
+            ("--bd", p.garis, [0xd3, 0xcd, 0xc1]),
+            ("--tx", p.teks, [0x1c, 0x27, 0x33]),
+            ("--mu", p.redup, [0x5c, 0x66, 0x72]),
+            ("aksen malakit", p.aksen, [0x17, 0x80, 0x6b]),
+        ] {
+            assert_eq!(h(warna), acuan, "{nama}");
+        }
+        for latar in [p.panel, p.toolbar, p.kertas] {
+            for (nama, t) in [("teks", p.teks), ("redup", p.redup), ("aksen_teks", p.aksen_teks)] {
+                assert!(kontras(h(t), h(latar)) >= 4.5, "{nama} di atas {latar:?}: {:.2}", kontras(h(t), h(latar)));
+            }
+        }
+    }
+    /// Tema bawaan = palet native keluarga GC-Ex (`warna!` tema gelap di `bm-app/src/tema.rs`, sama dengan Pit Studio).
+    #[test]
+    fn bawaan_memakai_palet_gcex_native() {
+        assert_eq!(Tema::default(), Tema::Native);
+        assert_eq!(aksen_bawaan("native"), "baja");
+        assert_eq!(aksen_bawaan("terang"), "teal");
+        let p = Palet::buat(Tema::default(), aksen_dari("baja"));
+        for (nama, warna, acuan) in [
+            ("pri", p.aksen_teks, [0x6e, 0x9f, 0xd9]),
+            ("tx", p.teks, [0xe2, 0xe2, 0xe2]),
+            ("redup", p.redup, [0xa4, 0xa8, 0xad]),
+            ("panel", p.panel, [0x2a, 0x2a, 0x2a]),
+            ("garis", p.garis, [0x4a, 0x4a, 0x4a]),
+            ("bd", p.garis_halus, [0x3a, 0x3a, 0x3a]),
+            ("latar_3d", p.langit_atas, [0x16, 0x16, 0x16]),
+            ("halus", p.belang, [0x32, 0x32, 0x32]),
+            ("kotak", visual(&p).extreme_bg_color, [0x1f, 0x1f, 0x1f]),
+        ] {
+            assert_eq!(h(warna), acuan, "{nama}");
+        }
+        assert!(kontras(h(p.teks), h(p.aksen_muda)) >= 4.5, "teks di baris terpilih");
     }
     #[test]
     fn kontras_palet_semua_tema_aksen() {
@@ -508,9 +656,9 @@ mod uji {
                 assert!(kontras(h(p.teks_gelap), h(p.gelap)) >= 7.0, "{k}/{ak} bilah judul");
             }
         }
-        assert_eq!(tema_dari("tak-dikenal"), Tema::Terang);
+        assert_eq!(tema_dari("tak-dikenal"), Tema::Native);
         assert_eq!(aksen_dari("x"), AKSEN_PIL[0].2);
-        // aksen bawaan pada tema terang = warna HTML apa adanya
-        assert_eq!(Palet::buat(Tema::Terang, AKSEN_PIL[0].2).aksen, Color32::from_rgb(0x17, 0x80, 0x6b));
+        // malakit pada tema terang = warna HTML apa adanya
+        assert_eq!(Palet::buat(Tema::Terang, aksen_dari(aksen_bawaan("terang"))).aksen, Color32::from_rgb(0x17, 0x80, 0x6b));
     }
 }

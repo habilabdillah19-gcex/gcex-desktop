@@ -493,8 +493,8 @@ impl App {
                 ui.checkbox(&mut a.l_jun, format!("Pertemuan ≥ 2 vein ({} zona, warna ∝ GT)", a.lapis.jun.len()));
                 ui.checkbox(&mut a.l_ut, format!("Zona belum teruji GC (dasar GC → RL {}, {} bin)", ogf(a.ut.rlt, 3), a.n_ut));
                 ui.checkbox(&mut a.gd.l_oxb, RichText::new("■ Dasar oksida").color(Color32::from_rgb(0xe6, 0x77, 0x00)));
-                ui.checkbox(&mut a.gd.l_oxs, RichText::new("■ Puncak sulfida").color(Color32::from_rgb(0x1c, 0x7e, 0xd6)));
-                ui.checkbox(&mut a.op.l, RichText::new(format!("⚑ Potensi terbuka{}", a.op.res.as_ref().map(|r| format!(" ({} zona)", r.zones.len())).unwrap_or_default())).color(Color32::from_rgb(0xff, 0x17, 0x44)));
+                ui.checkbox(&mut a.gd.l_oxs, RichText::new("■ Puncak sulfida").color(crate::tema::jelas(Color32::from_rgb(0x1c, 0x7e, 0xd6))));
+                ui.checkbox(&mut a.op.l, RichText::new(format!("⚑ Potensi terbuka{}", a.op.res.as_ref().map(|r| format!(" ({} zona)", r.zones.len())).unwrap_or_default())).color(crate::tema::jelas(Color32::from_rgb(0xff, 0x17, 0x44))));
             });
             ui.separator();
             if a.tab == Tab::Gd {
@@ -941,7 +941,7 @@ fn panel_env(ui: &mut egui::Ui, a: &mut StateAnalisis, origin: [f64; 3]) {
     if a.env != e0 && a.env_auto {
         a.paksa_env = true;
     }
-    ui.label(RichText::new(format!("Envelope GT ≥ {} g/t·m · {} domain (adaptif) · {}", ogf(a.env.gt, 3), a.lapis.env.len(), a.env_ket)).small().color(crate::tema::redup()));
+    ui.label(RichText::new(format!("Envelope GT ≥ {} g/t·m · {} domain (adaptif) · {}", ogf(a.env.gt, 3), a.lapis.env.len(), a.env_ket).replacen("g/t·m", &crate::ui_unsur::gtu(), 1)).small().color(crate::tema::redup()));
     ui.separator();
     let rows = an::tabel_env(&a.lapis.env, origin);
     egui::Grid::new("tenv").striped(true).num_columns(8).spacing([14.0, 4.0]).show(ui, |ui| {

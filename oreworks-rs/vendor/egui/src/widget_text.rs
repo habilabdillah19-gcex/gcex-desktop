@@ -431,7 +431,7 @@ impl RichText {
             text_color: _, // already used by `get_text_color`
             coords,
             code,
-            strong: _, // already used by `get_text_color`
+            strong,
             weak: _,   // already used by `get_text_color`
             strikethrough,
             underline,
@@ -453,6 +453,11 @@ impl RichText {
             }
             if let Some(family) = family {
                 font_id.family = family;
+            } else if strong && font_id.family == crate::FontFamily::Proportional {
+                // Ore Works: huruf tebal sungguhan
+                if let Some(tebal) = crate::TEBAL.get() {
+                    font_id.family = tebal.clone();
+                }
             }
             font_id
         };

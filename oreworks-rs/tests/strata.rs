@@ -111,6 +111,16 @@ fn strata_seperti_html() {
         assert_eq!(json!(m.1[..60]), h["t"], "solid {l} t awal");
         assert_eq!(json!(m.1[m.1.len() - 30..]), h["tt"], "solid {l} t akhir");
     }
+    // volume laporan = volume solid yang diekspor (teorema divergensi pada mesh tertutup), bukan sel penuh per simpul
+    for (l, m) in x1.solid.iter().enumerate() {
+        // relatif terhadap simpul pertama supaya tidak kehilangan ketelitian pada koordinat besar
+        let p = |i: u32| [m.0[i as usize * 3] - m.0[0], m.0[i as usize * 3 + 1] - m.0[1], m.0[i as usize * 3 + 2] - m.0[2]];
+        let v6: f64 = m.1.chunks(3).map(|t| {
+            let (a, b, c) = (p(t[0]), p(t[1]), p(t[2]));
+            a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])
+        }).sum();
+        dekat(x1.vol[l], (v6 / 6.0).abs(), 1e-6, &format!("volume laporan vs solid lapisan {l}"));
+    }
     let b1 = x1.dasar.as_ref().unwrap();
     assert_eq!((b1.0.len() / 3, b1.1.len() / 3), (r["dasar1"]["nv"].as_u64().unwrap() as usize, r["dasar1"]["nt"].as_u64().unwrap() as usize));
     assert_eq!(json!(b1.1[..30]), r["dasar1"]["t"]);

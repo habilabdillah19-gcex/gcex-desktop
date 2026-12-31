@@ -625,12 +625,22 @@ pub fn bangun_grid(s: &Strata, cx: &Ctx, f: &[Sesar]) -> Result<HasilSl, String>
             sv[l + 1][k] = if a.is_nan() || b.is_nan() { f64::NAN } else { b };
         }
     }
+    // volume = volume solid lapisan (`solid`): prisma per segitiga grid yang ketiga simpulnya sah, bukan sel penuh per
+    // simpul (sel penuh menambah setengah sel di sepanjang tepi, sehingga laporan lebih besar dari solid yang diekspor)
     let vol: Vec<f64> = (0..nt)
         .map(|l| {
+            let ok = |k: usize| mask[k] && sv[l][k].is_finite() && sv[l + 1][k].is_finite();
+            let th = |k: usize| (sv[l][k] - sv[l + 1][k]).max(0.0);
             let mut v = 0.0;
-            for k in 0..n {
-                if mask[k] && sv[l][k].is_finite() && sv[l + 1][k].is_finite() {
-                    v += (sv[l][k] - sv[l + 1][k]).max(0.0) * cell * cell;
+            for j in 0..ny - 1 {
+                for i in 0..nx - 1 {
+                    let a = j * nx + i;
+                    let (b, c, d) = (a + 1, a + nx + 1, a + nx);
+                    for [p, q, r] in [[a, b, c], [a, c, d]] {
+                        if ok(p) && ok(q) && ok(r) {
+                            v += (th(p) + th(q) + th(r)) / 3.0 * cell * cell / 2.0;
+                        }
+                    }
                 }
             }
             v

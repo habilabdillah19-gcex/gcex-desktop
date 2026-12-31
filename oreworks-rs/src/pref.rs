@@ -16,7 +16,7 @@ pub struct Pref {
 
 impl Default for Pref {
     fn default() -> Self {
-        Pref { tema: "terang".into(), aksen: "teal".into(), bahasa: "id".into(), skala: 1.0 }
+        Pref { tema: "native".into(), aksen: "baja".into(), bahasa: "id".into(), skala: 1.0 }
     }
 }
 

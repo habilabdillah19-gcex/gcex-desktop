@@ -648,6 +648,9 @@ pub(crate) const MINUS_CHAR_STR: &str = "−";
 #[cfg(feature = "default_fonts")]
 pub use epaint::special_emojis;
 
+/// Ore Works: keluarga huruf untuk `RichText::strong()`; kosong = perilaku egui asli (hanya warna).
+pub static TEBAL: std::sync::OnceLock<FontFamily> = std::sync::OnceLock::new();
+
 /// **Patch Ore Works** (`oreworks-rs/vendor/egui`, lihat `PATCH-OREWORKS.md`): kait terjemahan teks widget untuk
 /// pilihan bahasa antarmuka. Dipanggil untuk setiap teks label / tombol / tooltip / menu / judul jendela sebelum
 /// ditata; `None` = teks asli. Teks yang digambar langsung lewat `Painter` dan isi `TextEdit` tidak lewat sini.

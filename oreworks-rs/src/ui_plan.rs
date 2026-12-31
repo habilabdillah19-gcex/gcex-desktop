@@ -390,7 +390,7 @@ impl App {
                         let w = p.rows.iter().filter(|r| plan::terdekat(&cols, r.e, r.n).is_some_and(|d| d.0 < mn)).count();
                         ui.label(RichText::new(format!("{}: {} titik · total {} m", p.nm, p.rows.len(), ribu1(p.total()))).small());
                         if w > 0 {
-                            ui.label(RichText::new(format!("⚠ {w} titik < {} m dari lubang lama", oreworks::bor::js_angka(mn))).small().color(Color32::from_rgb(0xc6, 0x28, 0x28)));
+                            ui.label(RichText::new(format!("⚠ {w} titik < {} m dari lubang lama", oreworks::bor::js_angka(mn))).small().color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28))));
                         }
                     }
                 }
@@ -662,7 +662,7 @@ impl App {
                         match plan::terdekat(cols, r.e, r.n) {
                             Some((d, id)) => {
                                 let t = RichText::new(format!("{d:.1}"));
-                                let t = if d < mn { t.color(Color32::from_rgb(0xc6, 0x28, 0x28)).strong() } else { t };
+                                let t = if d < mn { t.color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28))).strong() } else { t };
                                 ui.label(t).on_hover_text(id);
                             }
                             None => {

@@ -330,3 +330,37 @@ fn impor_header_tidak_baku() {
     assert_eq!(d["gcat"], json!({"Batuan": "lith", "Ubahan": "alt"}));
     assert_eq!(d["raw"]["t"]["collar"]["map"], json!(["id", "x", "y", "z", "dep", "dip", "az", "pu"]));
 }
+
+/// Kadar negatif ditandai: di atas kadar positif terkecil kolomnya (atau ≤ −90) = tanpa assay, selain itu = batas deteksi.
+#[test]
+fn kadar_negatif_ditandai() {
+    let hd0: Vec<String> = ["Hole_ID", "From", "To", "Au"].iter().map(|s| s.to_string()).collect();
+    let rows: Vec<Vec<String>> = [["K1", "0", "2", "0.01"], ["K1", "2", "4", "-1"], ["K1", "4", "6", "-0.005"], ["K1", "6", "8", "-99"], ["K1", "8", "10", "1.5"]]
+        .iter()
+        .map(|r| r.iter().map(|s| s.to_string()).collect())
+        .collect();
+    let tb = Csv { sep: '.', hd: hd0.iter().map(|h| h.to_lowercase()).collect(), hd0, rows };
+    let map = vg_guess("assay", &tb, &HashMap::new());
+    let tp: HashMap<&str, TabelPeta> = [("assay", TabelPeta { tb: &tb, map: &map })].into_iter().collect();
+    let r = vg_check(&tp, &HashSet::new());
+    let iss: Vec<(usize, usize, &str)> = r["assay"].iss.iter().filter(|q| q.c == 3).map(|q| (q.r, q.c, q.rule)).collect();
+    assert_eq!(iss, [(1, 3, "Nilai negatif: dibaca tanpa assay"), (2, 3, "Nilai negatif: dibaca batas deteksi"), (3, 3, "Nilai negatif: dibaca tanpa assay")]);
+}
+
+/// Kadar utama mengikuti data: tanpa kolom emas, kolom unsur pertama (Ni) menjadi kadar utama dan dataset
+/// mengenali nama serta satuannya dari judul kolom di tabel mentah; data emas tetap tanpa penanda.
+#[test]
+fn kadar_utama_mengikuti_data() {
+    let tabel = |hd: &[&str]| Csv { sep: '.', hd: hd.iter().map(|h| h.to_lowercase()).collect(), hd0: hd.iter().map(|s| s.to_string()).collect(), rows: vec![vec!["L1", "0", "2", "LIM", "0.8", "45"].iter().map(|s| s.to_string()).collect()] };
+    let peta = |hd: &[&str]| vg_guess("assay", &tabel(hd), &HashMap::new());
+    assert_eq!(peta(&["Hole_ID", "From", "To", "Code", "Ni_pct", "Fe"])[3..], ["oth", "au", "el"]);
+    // emas tetap menang walau ada unsur lain di depannya
+    assert_eq!(peta(&["Hole_ID", "From", "To", "Code", "Ni", "Au"])[3..], ["oth", "el", "au"]);
+    let ds = |hd: &[&str]| {
+        let j = json!({"nm": "A", "raw": {"kind": "auto", "t": {"assay": {"name": "a.csv", "tb": {"hd0": hd, "rows": [], "sep": "."}, "map": peta(hd)}}}});
+        oreworks::model::dataset_dari(&oreworks::format::V::dari_json(&j), [0.0; 3]).utama
+    };
+    assert_eq!(ds(&["Hole_ID", "From", "To", "Code", "Ni_pct", "Fe"]), Some(("Ni".to_string(), "%".to_string())));
+    assert_eq!(ds(&["Hole_ID", "From", "To", "Code", "Ni", "Au"]), None);
+    assert_eq!(oreworks::model::dataset_dari(&oreworks::format::V::dari_json(&json!({"nm": "A"})), [0.0; 3]).utama, None);
+}

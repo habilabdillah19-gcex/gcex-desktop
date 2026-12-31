@@ -453,7 +453,7 @@ impl App {
                     }
                     ui.label(RichText::new(&t.nm).strong()).on_hover_text(&t.nm);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add(egui::Button::new(RichText::new("✕").color(Color32::from_rgb(0xc6, 0x28, 0x28))).small()).on_hover_text("Hapus dari project").clicked() {
+                        if ui.add(egui::Button::new(RichText::new("✕").color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28)))).small()).on_hover_text("Hapus dari project").clicked() {
                             a.push(AksiG::Hapus(i));
                         }
                         if ui.small_button("Lihat").on_hover_text("Arahkan kamera").clicked() {

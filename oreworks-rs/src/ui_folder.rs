@@ -306,8 +306,10 @@ impl App {
     pub(crate) fn grup_berfolder(&mut self, ui: &mut egui::Ui, g: &str, id: &str, judul: &str, ik: Ikon, objs: &[ObjPohon], cocok: &dyn Fn(&str) -> bool) -> bool {
         let kunci: Vec<Kunci> = objs.iter().filter_map(|o| o.k).collect();
         let ck = crate::ui_pohon::Cek::dari(kunci.iter().map(|&k| self.tampil(k)));
-        let ket = self.pf_ket(g);
-        let (b, c) = self.baris(ui, id, 0, true, Some(ck), ik, judul, &ket, None, false);
+        // kelompok tanpa isi cukup satu baris; Wireframe tetap terbuka karena memuat Solid Studio
+        let ks = objs.is_empty() && self.pf.di_grup(g).is_empty();
+        let ket = if ks { "kosong".into() } else { self.pf_ket(g) };
+        let (b, c) = self.baris(ui, id, 0, !ks || g == "wi", Some(ck), ik, judul, &ket, None, ks);
         if let Some(v) = c {
             for &k in &kunci {
                 self.set_on(k, v);
@@ -317,9 +319,6 @@ impl App {
             self.menu_grup(&r, g);
         }
         if b {
-            if objs.is_empty() && self.pf.di_grup(g).is_empty() {
-                self.baris(ui, &format!("{id}-kosong"), 1, false, None, Ikon::Titik, "kosong", "", None, true);
-            }
             self.grup_folder(ui, g, 1, objs, cocok);
         }
         b
@@ -427,7 +426,7 @@ impl App {
                 }
             });
             ui.separator();
-            if ui.button(RichText::new("Hapus folder…").color(Color32::from_rgb(0xc6, 0x28, 0x28))).clicked() {
+            if ui.button(RichText::new("Hapus folder…").color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28)))).clicked() {
                 a.push(AksiPf::HapusFolder(fid.into()));
                 ui.close();
             }
@@ -480,7 +479,7 @@ impl App {
             }
             if bisa_hapus {
                 ui.separator();
-                if ui.button(RichText::new("Hapus…").color(Color32::from_rgb(0xc6, 0x28, 0x28))).clicked() {
+                if ui.button(RichText::new("Hapus…").color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28)))).clicked() {
                     a.push(AksiPf::HapusObj(o.clone()));
                     ui.close();
                 }

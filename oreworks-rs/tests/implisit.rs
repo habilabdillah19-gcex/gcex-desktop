@@ -319,3 +319,18 @@ fn union_lajur_koordinat_besar() {
     assert!((v[0] - o[0]).abs() < 100.0 && (v[1] - o[1]).abs() < 100.0);
     assert_eq!(t.len() % 3, 0);
 }
+
+/// Ekspor STR + DTM menulis semua solid, satu pasang berkas per solid (HTML: `ekspor` → `strDtm` tiap solid).
+/// Dulu native hanya menulis solid pertama, sehingga lapisan Limonit dan Saprolit hilang dari ekspor.
+#[test]
+fn str_dtm_semua_solid() {
+    let tetra = |z: f64| (vec![0.0, 0.0, z, 10.0, 0.0, z, 0.0, 10.0, z, 0.0, 0.0, z + 5.0], vec![0u32, 2, 1, 0, 1, 3, 1, 2, 3, 2, 0, 3]);
+    let l: Vec<(String, Vec<f64>, Vec<u32>)> = ["Lapisan_Tanah penutup", "Lapisan_Limonit", "Lapisan_Saprolit"].iter().enumerate().map(|(i, n)| { let (v, t) = tetra(-5.0 * i as f64); (n.to_string(), v, t) }).collect();
+    let r = str_dtm_semua(&l, "30-Dec-26");
+    assert_eq!(r.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), ["lapisan_tanah_penutup", "lapisan_limonit", "lapisan_saprolit"]);
+    for (i, (nama, s, d)) in r.iter().enumerate() {
+        assert_eq!((s.clone(), d.clone()), str_dtm(&l[i].0, &l[i].1, &l[i].2, "30-Dec-26"));
+        assert!(d.starts_with(&format!("{nama}.str,")), "{nama}: DTM merujuk STR-nya sendiri");
+    }
+    assert!(r[0].1 != r[1].1 && r[1].1 != r[2].1, "tiap solid membawa titiknya sendiri");
+}

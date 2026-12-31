@@ -14,7 +14,7 @@ Tugas pertama: <tulis tugas Anda di sini>
 ```
 
 ## Keadaan
-- Versi **0.28.2** (`oreworks-rs/Cargo.toml`, baris 1 `README.md`). **Ikut Release GC-Ex** sebagai
+- Versi **0.28.6** (`oreworks-rs/Cargo.toml`, baris 1 `README.md`). **Ikut Release GC-Ex** sebagai
   `Ore-Works-Native-Portabel-<versi>.zip`: langkah CI *Ore Works native* di `build-windows.yml` menjalankan
   `tools/uji/uji_regresi_ow_native.py`, membangun exe, lalu `alat/kemas.py` mengemas exe + README + BACA_SAYA + Legal
   (daftar lisensi crate); `tools/rilis/kemas_rilis.py` bagian 5c memasukkannya ke Release. Runtime C statis
@@ -58,10 +58,10 @@ nice cargo build --release --offline          # target/release/oreworks (Linux, 
 - Video (mp4) TIDAK masuk repo (aturan `CLAUDE.md`). Kirim ke pemilik saja.
 
 ## Bahasa antarmuka
-- Kamus HTML `aset/kamus.json.gz` (ID / EN-US / EN-GB / ES / SU) ditambah `TAMBAHAN_EN` di `bahasa.rs` untuk teks khusus
+- Kamus HTML `aset/kamus.json.gz` (ID / EN-US / EN-GB / ES / SU) ditambah `aset/tambahan_en.tsv` (Indonesia<TAB>Inggris, angka & isian = `#`) dan `TAMBAHAN_EN` di `bahasa.rs` untuk teks khusus
   versi Rust. Angka di kunci ditulis `#`; teks berpemisah " · " diterjemahkan per bagian.
 - Teks baru di UI: jalankan dengan `OW_DBG_TR=1 OW_PREF=alat/pref_en.json`, lalu tambah entri yang muncul sebagai `TR?`.
-- Belum: teks `TAMBAHAN_EN` belum punya padanan Spanyol / Sunda (tampil Indonesia di ES / SU).
+- Belum: teks `TAMBAHAN_EN` & `tambahan_en.tsv` belum punya padanan Spanyol / Sunda (tampil Indonesia di ES / SU).
 
 ## Dokumen
 - `docs/tutorial-ow/src/tentang_analisis/bangun_tentang_analisis.py` → dua PDF Tentang Studio Analisis (ID / EN).

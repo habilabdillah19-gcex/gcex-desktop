@@ -358,7 +358,7 @@ impl App {
             a.go |= ui.add(egui::Button::new(egui::RichText::new(t).color(Color32::WHITE)).fill(tema::aksen())).on_hover_text(tip).clicked();
         });
         if !e.pesan.is_empty() {
-            ui.label(egui::RichText::new(&e.pesan).color(MERAH));
+            ui.label(egui::RichText::new(&e.pesan).color(crate::tema::jelas(MERAH)));
         }
     }
 
@@ -369,9 +369,9 @@ impl App {
             ui.spacing_mut().item_spacing.x = 0.0;
             let n = t.rows.len();
             ui.label(format!("{} baris{} · ", ribu(n), if e.view.len() != n { format!(" (tampil {})", ribu(e.view.len())) } else { String::new() }));
-            ui.label(egui::RichText::new(format!("{} galat", ribu(ne))).color(MERAH));
+            ui.label(egui::RichText::new(format!("{} galat", ribu(ne))).color(crate::tema::jelas(MERAH)));
             ui.label(" · ");
-            ui.label(egui::RichText::new(format!("{} peringatan", ribu(nw))).color(JINGGA));
+            ui.label(egui::RichText::new(format!("{} peringatan", ribu(nw))).color(crate::tema::jelas(JINGGA)));
             if let Some(&i) = e.view.get(e.sel.0) {
                 ui.label(format!(" · baris {}, kolom {}", i + 2, t.hd0.get(e.sel.1).map(String::as_str).unwrap_or("")));
             }
@@ -379,7 +379,7 @@ impl App {
                 ui.label(format!(" · {} baris dipilih", e.rs.len()));
             }
             if e.dirty && matches!(e.sumber, Sumber::Ds(_)) {
-                ui.label(egui::RichText::new(" · ada perubahan, klik Bangun ulang dataset").strong().color(BIRU_TUA));
+                ui.label(egui::RichText::new(" · ada perubahan, klik Bangun ulang dataset").strong().color(crate::tema::jelas(BIRU_TUA)));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(egui::RichText::new("Klik dua kali / ketik = edit · Enter = simpan · Esc = batal · Ctrl+V dari Excel · Ctrl+Z = batal").small().color(tema::redup()));
@@ -398,7 +398,7 @@ impl App {
         egui::Frame::new().stroke(Stroke::new(1.0, tema::garis_halus())).inner_margin(4.0).show(ui, |ui| {
             egui::ScrollArea::vertical().id_salt("vgrules").max_height(ui.available_height() * 0.38).auto_shrink([false, true]).show(ui, |ui| {
                 if rl.is_empty() {
-                    ui.label(egui::RichText::new("✔ Tidak ada masalah di tabel ini.").color(HIJAU));
+                    ui.label(egui::RichText::new("✔ Tidak ada masalah di tabel ini.").color(crate::tema::jelas(HIJAU)));
                 }
                 for (k, lv, n) in rl {
                     let mut job = egui::text::LayoutJob::default();

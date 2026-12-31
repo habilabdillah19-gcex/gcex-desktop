@@ -474,10 +474,7 @@ impl Painter {
         font_id: FontId,
         text_color: Color32,
     ) -> Rect {
-        // Patch Ore Works: teks grafik / kanvas juga lewat kait terjemahan
-        let text = text.to_string();
-        let text = crate::terjemah(&text).unwrap_or(text);
-        let galley = self.layout_no_wrap(text, font_id, text_color);
+        let galley = self.layout_no_wrap(text.to_string(), font_id, text_color);
         let rect = anchor.anchor_size(pos, galley.size());
         self.galley(rect.min, galley, text_color);
         rect
@@ -495,6 +492,8 @@ impl Painter {
         color: crate::Color32,
         wrap_width: f32,
     ) -> Arc<Galley> {
+        // Patch Ore Works: teks grafik / kanvas juga lewat kait terjemahan
+        let text = crate::terjemah(&text).unwrap_or(text);
         self.fonts_mut(|f| f.layout(text, font_id, color, wrap_width))
     }
 
@@ -509,6 +508,8 @@ impl Painter {
         font_id: FontId,
         color: crate::Color32,
     ) -> Arc<Galley> {
+        // Patch Ore Works: teks grafik / kanvas juga lewat kait terjemahan
+        let text = crate::terjemah(&text).unwrap_or(text);
         self.fonts_mut(|f| f.layout(text, font_id, color, f32::INFINITY))
     }
 

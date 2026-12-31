@@ -139,7 +139,7 @@ fn bangun_tabel(p: &Project, s: Sumber) -> Tabel {
                     dari += pj;
                 }
             }
-            Tabel::baru(st(&["Hole ID", "Dari", "Sampai", "Panjang", "RL tengah", "Au (g/t)"]), baris)
+            Tabel::baru(st(&["Hole ID", "Dari", "Sampai", "Panjang", "RL tengah", &crate::ui_unsur::utama_satuan()]), baris)
         }
         Sumber::Gis(i) => {
             let t = &l.gis[i];
@@ -215,8 +215,7 @@ impl App {
     pub(crate) fn tab_tabel(&mut self, ui: &mut egui::Ui, rect: egui::Rect) {
         ui.painter().rect_filled(rect, 0.0, tema::kertas());
         let Some(p) = self.proj.clone() else {
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Buka project untuk melihat tabel atribut", egui::FontId::proportional(14.0), tema::redup());
-            return;
+            return self.tab_tanpa_project(ui, rect, "Buka project untuk melihat tabel atribut");
         };
         let daftar = daftar_sumber(&p);
         if self.tb.sumber.is_none() {

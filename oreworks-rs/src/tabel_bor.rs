@@ -2,7 +2,7 @@
 //! dataset (`raw`), susunan baris tampil (cari / saring / urut), ekspor CSV & laporan masalah,
 //! sisip / hapus baris, dan bangun ulang dataset dari tabel yang sudah diedit.
 
-use crate::bor::{ds_build, Berkas, Csv, Lama};
+use crate::bor::{ds_build_opsi, Berkas, Csv, Lama, OpsiBor};
 use crate::validasi::{vg_gcat, vg_mapped, vg_num, HasilCek, KS};
 use serde_json::{json, Map, Value as J};
 use std::cmp::Ordering;
@@ -20,6 +20,10 @@ pub struct Tabel {
 #[derive(Debug, Clone, Default)]
 pub struct Mentah {
     pub kind: String,
+    /// pilihan impor: nilai di bawah batas deteksi dibaca ½ DL (`raw.dl == "half"`)
+    pub dl_separuh: bool,
+    /// pilihan impor: desurvey minimum curvature (`raw.ds == "mc"`); tanpa itu tangent (project lama)
+    pub mc: bool,
     pub t: [Option<Tabel>; 4],
 }
 
@@ -35,7 +39,7 @@ impl Mentah {
                 x => x.to_string(),
             }
         };
-        let mut m = Mentah { kind: r.get("kind").and_then(J::as_str).unwrap_or("auto").to_string(), t: Default::default() };
+        let mut m = Mentah { kind: r.get("kind").and_then(J::as_str).unwrap_or("auto").to_string(), dl_separuh: r.get("dl").and_then(J::as_str) == Some("half"), mc: r.get("ds").and_then(J::as_str) == Some("mc"), t: Default::default() };
         for (i, k) in KS.iter().enumerate() {
             let Some(x) = t.get(*k) else { continue };
             let tb = x.get("tb")?;
@@ -56,7 +60,14 @@ impl Mentah {
                 t.insert((*k).into(), json!({"name": x.name, "tb": {"hd0": x.tb.hd0, "rows": x.tb.rows, "sep": x.tb.sep.to_string()}, "map": x.map}));
             }
         }
-        json!({"kind": self.kind, "t": t})
+        let mut o = json!({"kind": self.kind, "t": t});
+        if self.dl_separuh {
+            o["dl"] = json!("half");
+        }
+        if self.mc {
+            o["ds"] = json!("mc");
+        }
+        o
     }
 }
 
@@ -245,7 +256,7 @@ pub fn bangun_ulang(lama: &J, raw: &Mentah, origin: [f64; 3], prev: &HashMap<Str
     let nm = lama.get("nm").and_then(J::as_str).unwrap_or("dataset");
     let mode = lama.get("mode").and_then(J::as_str).unwrap_or("upsert");
     let kind = if raw.kind.is_empty() { "auto" } else { raw.kind.as_str() };
-    let (mut d, _) = ds_build(&files, nm, mode, kind, Some(origin), prev);
+    let (mut d, _) = ds_build_opsi(&files, nm, mode, kind, Some(origin), prev, OpsiBor { separuh: raw.dl_separuh, mc: raw.mc });
     let kosong_holes = d.get("holes").and_then(J::as_array).is_none_or(|a| a.is_empty());
     let kosong_geo = d.get("geo").and_then(J::as_object).is_none_or(|o| o.is_empty());
     if kosong_holes && kosong_geo {

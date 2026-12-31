@@ -459,9 +459,21 @@ impl App {
                 let h = crate::ui_impor::waktu_iso();
                 let ang = |a: usize, b: usize| h.get(a..b).and_then(|x| x.parse::<u32>().ok()).unwrap_or(1);
                 let sd = oreworks::pemodelan::sdate(ang(0, 4) as i32, ang(5, 7), ang(8, 10));
-                let (s, d) = im::str_dtm(&l[0].0, &l[0].1, &l[0].2, &sd);
-                let sn = oreworks::pemodelan::slug(&l[0].0).to_lowercase();
-                Self::im_tulis(format!("{sn}.str"), "str", s).and_then(|a| Self::im_tulis(format!("{sn}.dtm"), "dtm", d).map(|b| format!("{a} · {b}")))
+                // dialog hanya untuk .str pertama; berkas lain ditulis ke folder yang sama dengan namanya sendiri
+                let mut semua = im::str_dtm_semua(&l, &sd).into_iter();
+                let (sn, s, d) = semua.next().unwrap();
+                Self::im_tulis(format!("{sn}.str"), "str", s).and_then(|a| {
+                    let folder = std::path::Path::new(&a).parent().map(|f| f.to_path_buf()).unwrap_or_default();
+                    let tulis = |n: String, isi: String| std::fs::write(folder.join(&n), isi).map_err(|e| format!("Gagal menulis {n}: {e}"));
+                    tulis(format!("{sn}.dtm"), d)?;
+                    let mut j = 1;
+                    for (sn, s, d) in semua {
+                        tulis(format!("{sn}.str"), s)?;
+                        tulis(format!("{sn}.dtm"), d)?;
+                        j += 1;
+                    }
+                    Ok(if j == 1 { format!("{a} + .dtm") } else { format!("{} ({j} solid, .str + .dtm)", folder.display()) })
+                })
             }
         };
         match r {
@@ -685,7 +697,7 @@ impl App {
         let ac = [(TabIm::Dom, "Domain", self.im.data.doms.len()), (TabIm::Flag, "Flag", nf), (TabIm::Str, "String", self.im.data.str.len()), (TabIm::Wf, "Wireframe", self.im_wf_luar().len())];
         for (t, l, n) in ac {
             let on = self.im.tab == t;
-            let r = ui.add(egui::Button::new(egui::RichText::new(format!("{} {l}  ({n})", if on { "▾" } else { "▸" })).strong()).fill(if on { Color32::from_rgb(0xe8, 0xef, 0xfb) } else { Color32::TRANSPARENT }).min_size(egui::vec2(ui.available_width(), 24.0)));
+            let r = ui.add(egui::Button::new(egui::RichText::new(format!("{} {l}  ({n})", if on { "▾" } else { "▸" })).strong()).fill(if on { crate::tema::aksen_muda() } else { Color32::TRANSPARENT }).min_size(egui::vec2(ui.available_width(), 24.0)));
             if r.clicked() {
                 self.im.tab = t;
             }
@@ -725,7 +737,7 @@ impl App {
         for d in &urut {
             let akt = dt.act == Some(d.id);
             let kid = dt.is_kid(d);
-            let fr = egui::Frame::new().inner_margin(4.0).corner_radius(5.0).stroke(Stroke::new(1.0, if akt { c32(&d.col) } else { crate::tema::garis() })).fill(if akt { Color32::from_rgb(0xf6, 0xf9, 0xff) } else { Color32::WHITE });
+            let fr = egui::Frame::new().inner_margin(4.0).corner_radius(5.0).stroke(Stroke::new(1.0, if akt { c32(&d.col) } else { crate::tema::garis() })).fill(if akt { crate::tema::aksen_muda() } else { crate::tema::kertas() });
             ui.horizontal(|ui| {
                 if kid || d.env.is_some() {
                     ui.add_space(14.0);

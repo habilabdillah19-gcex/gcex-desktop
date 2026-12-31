@@ -32,7 +32,9 @@ function stDirs(s){const a=s.strike*Math.PI/180,dd=(s.strike+90)*Math.PI/180,dp=
 // sesar: satu bidang titik (strike 20 / dip 75) & satu mesh (bidang miring kecil)
 const STR=[{id:7,nm:'F1',E:O[0]+2090,N:O[1]+3080,Z:190,strike:20,dip:75},
  {id:9,nm:'F2',mesh:{v:[O[0]+2150,O[1]+2990,150,O[0]+2160,O[1]+3200,150,O[0]+2140,O[1]+3200,260,O[0]+2130,O[1]+2990,260],t:[0,1,2,0,2,3]}}];
-const I=9179,c=k=>I+k;
+// awal blok Studio Implisit: baris `const g=id=>…` terakhir sebelum `const SLPAL` adalah baris I+22 (I = 9179 pada HTML 0.40.2)
+const iSl=cari('const SLPAL');let iG=-1;src.forEach((l,i)=>{if(i<iSl&&l.startsWith('const g=id=>document.getElementById(id),T_='))iG=i+1;});
+const I=iG-22,c=k=>I+k;
 eval(ambil(c(22),c(174)).replace('const g=id=>document.getElementById(id)','const g=gStub')+'\n'+ambil(c(176),c(286))+'\n'+ambil(c(292),c(292))+'\n'+ambil(c(347),c(379))+'\n'+ambil(c(462),c(473))+'\n'+ambil(c(323),c(325))+'\n'+ambil(c(335),c(335))+
  '\nconst slKotor=()=>{};\n'+ambil(cari('const SLPAL'),cari('function slHapusWi')-1)+'\n'+ambil(cari('function slPreset'),cari('function slPreset')+1)+'\n'+ambil(cari('function slEkspor'),cari('/* kontak atap lapisan')-1)+
  '\nglobalThis.API={SL,slPreset,slBangunGrid,slSolid,slPermukaan,slKadar,slEkspor,slData,slSesar};');

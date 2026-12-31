@@ -3,7 +3,7 @@
 
 use crate::{tema, App, Kunci, Pesan, Pilihan};
 use eframe::egui;
-use oreworks::bor::{csv_read, Csv, ds_build, nama_bawaan, rapikan, Berkas, FmKonteks, KpKonteks, Lama, Titik};
+use oreworks::bor::{csv_read, Csv, ds_build_opsi, nama_bawaan, rapikan, Berkas, FmKonteks, KpKonteks, Lama, Titik};
 use oreworks::lapangan::Pemetaan;
 use oreworks::lapangan::{hx, Kampanye};
 use oreworks::format::V;
@@ -20,6 +20,8 @@ const JENIS: [(&str, &str); 3] = [
     ("GC", "GC"),
     ("EKS", "Eksplorasi"),
 ];
+const DESURVEY: [&str; 2] = ["Minimum curvature", "Tangent (cara lama)"];
+const DL: [&str; 2] = ["Nilai batas deteksi (DL)", "Separuh batas deteksi (½ DL)"];
 
 pub struct Slot {
     pub(crate) name: String,
@@ -49,6 +51,10 @@ pub struct DialogBor {
     pub(crate) nama: String,
     mode: usize,
     jenis: usize,
+    /// nilai di bawah batas deteksi: 0 = nilai DL, 1 = ½ DL
+    dl: usize,
+    /// desurvey: 0 = minimum curvature, 1 = tangent
+    ds: usize,
     /// kampanye pilihan (None = Otomatis: kolom Campaign → awalan Hole ID → jenis lubang)
     kp: Option<String>,
     pub(crate) proses: bool,
@@ -56,6 +62,18 @@ pub struct DialogBor {
     /// lubang impor terakhir yang tidak dikenali kampanyenya (`KP.akhir`): (indeks dataset, Hole_ID)
     pub(crate) kp_tak: Vec<(usize, String)>,
     pub(crate) kolom: Option<DialogKolom>,
+}
+
+impl DialogBor {
+    /// galat proses terakhir (baris merah di jendela impor)
+    pub(crate) fn galat(&self) -> Option<String> {
+        self.hasil.iter().find(|h| !h.0).map(|h| h.1.clone())
+    }
+    /// project baru: berkas & hasil impor sebelumnya dilepas
+    pub(crate) fn lepas(&mut self) {
+        self.slot = Default::default();
+        self.hasil.clear();
+    }
 }
 
 /// Hasil dari utas latar.
@@ -280,6 +298,20 @@ impl App {
                     }
                 });
                 ui.end_row();
+                ui.label("Desurvey");
+                egui::ComboBox::from_id_salt("bor_ds").width(300.0).selected_text(DESURVEY[self.bor.ds]).show_ui(ui, |ui| {
+                    for (i, m) in DESURVEY.iter().enumerate() {
+                        ui.selectable_value(&mut self.bor.ds, i, *m);
+                    }
+                });
+                ui.end_row();
+                ui.label("Di bawah deteksi");
+                egui::ComboBox::from_id_salt("bor_dl").width(300.0).selected_text(DL[self.bor.dl]).show_ui(ui, |ui| {
+                    for (i, m) in DL.iter().enumerate() {
+                        ui.selectable_value(&mut self.bor.dl, i, *m);
+                    }
+                });
+                ui.end_row();
                 ui.label("Kampanye");
                 let daftar: Vec<(String, String)> =
                     self.proj.as_ref().map(|p| p.lap.kampanye.list.iter().filter(|c| !c.turunan()).map(|c| (c.id.clone(), c.nm.clone())).collect()).unwrap_or_default();
@@ -339,12 +371,17 @@ impl App {
             self.buka_tabel_bor(crate::ui_tabel_bor::Sumber::Slot, k);
         }
         if let Some(i) = pilih {
-            if let Some(p) = crate::ui_kursor::berkas_demo().or_else(|| rfd::FileDialog::new().set_title(format!("Pilih CSV {}", SLOT[i].1)).add_filter("CSV / teks", &["csv", "txt", "tsv"]).pick_file()) {
-                self.isi_slot(i, &p);
-            }
+            self.pilih_slot(i);
         }
         if proses {
             self.proses_bor(ctx);
+        }
+    }
+
+    /// dialog berkas CSV untuk satu slot (jendela impor & layar mulai)
+    pub(crate) fn pilih_slot(&mut self, i: usize) {
+        if let Some(p) = slot_uji().into_iter().find(|q| q.0 == i).map(|q| q.1).or_else(crate::ui_kursor::berkas_demo).or_else(|| rfd::FileDialog::new().set_title(format!("Pilih CSV {}", SLOT[i].1)).add_filter("CSV / teks", &["csv", "txt", "tsv"]).pick_file()) {
+            self.isi_slot(i, &p);
         }
     }
 
@@ -374,6 +411,7 @@ impl App {
         let kosong = p.permukaan.is_empty() && p.dataset.is_empty() && p.origin == [0.0; 3];
         let origin = (!kosong).then_some(p.origin);
         let (mode, jenis) = (MODE[self.bor.mode].0, JENIS[self.bor.jenis].0);
+        let opsi = oreworks::bor::OpsiBor { separuh: self.bor.dl == 1, mc: self.bor.ds == 0 };
         let (tx, ctx, angkatan) = (self.tx.clone(), ctx.clone(), self.angkatan);
         let mentah: Vec<(&'static str, String, Csv, Vec<String>)> = ks.iter().map(|&i| {
             let s = self.bor.slot[i].as_ref().unwrap();
@@ -382,9 +420,15 @@ impl App {
         self.bor.proses = true;
         self.bor.hasil = vec![(true, "Memproses…".into())];
         std::thread::spawn(move || {
-            let (mut d, o) = ds_build(&files, &nm, mode, jenis, origin, &prev);
+            let (mut d, o) = ds_build_opsi(&files, &nm, mode, jenis, origin, &prev, opsi);
             let t: Vec<(&str, &str, &Csv, &[String])> = mentah.iter().map(|(k, n, tb, m)| (*k, n.as_str(), tb, m.as_slice())).collect();
             vg::lampirkan(&mut d, &t, jenis);
+            if opsi.separuh && d.get("raw").is_some() {
+                d["raw"]["dl"] = serde_json::json!("half");
+            }
+            if opsi.mc && d.get("raw").is_some() {
+                d["raw"]["ds"] = serde_json::json!("mc");
+            }
             let _ = tx.send(Pesan::ImporBor { angkatan, hasil: HasilBor { d, o, kosong } });
             ctx.request_repaint();
         });

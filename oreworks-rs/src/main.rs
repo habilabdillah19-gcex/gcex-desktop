@@ -45,6 +45,7 @@ mod ui_studio_peta;
 mod ui_tampil;
 mod ui_demo_peta;
 mod ui_kursor;
+mod ui_mulai;
 mod ui_rekam;
 mod naskah;
 mod ui_tabel;
@@ -214,6 +215,9 @@ struct Konteks {
     fk: Option<ui_unsur::PetaUnsur>,
 }
 
+/// pesan status sebelum ada kejadian (tidak ditampilkan)
+pub(crate) const BELUM_ADA_PESAN: &str = "Belum ada pesan";
+
 pub struct App {
     proj: Option<Arc<Project>>,
     cache: Option<Arc<Cache>>,
@@ -367,7 +371,7 @@ impl App {
             pilih: Pilihan::Project,
             tab: TabKanan::Properti,
             status: "Siap".into(),
-            pesan: "Belum ada pesan".into(),
+            pesan: BELUM_ADA_PESAN.into(),
             membuka: false,
             gaya: GayaBor::default(),
             garis_sumber: false,
@@ -1081,6 +1085,7 @@ impl eframe::App for App {
         self.demo_tick(&ctx);
         self.pf_tick(&ctx);
         self.terima(frame);
+        self.ue_segarkan_utama();
         self.jadwalkan(&ctx);
         if self.perlu_pas && self.batas_tampil().is_some() && self.sibuk() == 0 {
             self.perlu_pas = false;
@@ -1138,12 +1143,14 @@ impl eframe::App for App {
         let pres = self.ux.pres;
         self.pres_label(&ctx);
         if !pres {
-        egui::Panel::top("judul").frame(egui::Frame::new().fill(tema::gelap()).inner_margin(egui::Margin::symmetric(8, 3))).exact_size(32.0).show(ui, |ui| self.bilah_judul(ui));
+        egui::Panel::top("judul").frame(egui::Frame::new().fill(tema::gelap()).inner_margin(egui::Margin::symmetric(8, 6))).exact_size(40.0).show_separator_line(false).show(ui, |ui| self.bilah_judul(ui));
+        tema::garis_aksen(ui, egui::Panel::top("garis_judul"));
         egui::Panel::top("toolbar")
             .frame(egui::Frame::new().fill(tema::toolbar()).inner_margin(egui::Margin::symmetric(6, 3)).stroke(Stroke::new(1.0, tema::garis())))
-            .exact_size(32.0)
+            .exact_size(36.0)
             .show(ui, |ui| self.toolbar(ui));
-        egui::Panel::bottom("status").frame(egui::Frame::new().fill(tema::gelap())).exact_size(24.0).show(ui, |ui| self.bilah_status(ui));
+        egui::Panel::bottom("status").frame(egui::Frame::new().fill(tema::gelap())).exact_size(24.0).show_separator_line(false).show(ui, |ui| self.bilah_status(ui));
+        tema::garis_aksen(ui, egui::Panel::bottom("garis_status"));
         if self.panel_kiri {
             egui::Panel::left("pohon")
                 .frame(egui::Frame::new().fill(tema::panel()).stroke(Stroke::new(1.0, tema::garis())))

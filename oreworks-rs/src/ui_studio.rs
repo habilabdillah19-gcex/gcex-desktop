@@ -8,8 +8,7 @@ use eframe::egui::{self, Color32, Pos2, Rect, RichText, Stroke};
 use oreworks::pemodelan as pm;
 use oreworks::penampang::Mode;
 
-const NAVY: Color32 = Color32::from_rgb(0x1b, 0x2a, 0x4e);
-const NAVY2: Color32 = Color32::from_rgb(0x24, 0x38, 0x6a);
+const NAVY: Color32 = Color32::from_rgb(0x1c, 0x27, 0x33);
 const TEKS_T: Color32 = Color32::from_rgb(0xdf, 0xe7, 0xf5);
 const KUNING: Color32 = Color32::from_rgb(0xff, 0xd4, 0x3b);
 
@@ -19,7 +18,7 @@ fn c32(hex: &str) -> Color32 {
 }
 
 fn chip(ui: &mut egui::Ui, on: bool, t: &str, tip: &str) -> bool {
-    let b = egui::Button::new(RichText::new(t).size(12.0).color(if on { Color32::WHITE } else { NAVY })).fill(if on { NAVY2 } else { Color32::WHITE }).corner_radius(10.0);
+    let b = egui::Button::new(RichText::new(t).size(12.0).color(if on { Color32::WHITE } else { NAVY })).fill(if on { tema::p().tombol_judul[0] } else { Color32::WHITE }).corner_radius(10.0);
     ui.add(b).on_hover_text(tip).clicked()
 }
 
@@ -98,9 +97,7 @@ impl App {
     /// tab Studio
     pub(crate) fn tab_studio(&mut self, ui: &mut egui::Ui, frame: &eframe::Frame, rect: Rect) {
         if self.proj.is_none() {
-            ui.painter().rect_filled(rect, 0.0, Color32::WHITE);
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Buka project untuk memakai Studio Pemodelan", egui::FontId::proportional(14.0), tema::redup());
-            return;
+            return self.tab_tanpa_project(ui, rect, "Buka project untuk memakai Studio Pemodelan");
         }
         if !self.pn.siap {
             self.pn.siap = true;
@@ -148,14 +145,14 @@ impl App {
         let (r_cv, r_rt) = r.split_left_right_at_x(r.right() - 300.0);
         let p = ui.painter();
         // ---- kepala
-        p.rect_filled(r_hd, 0.0, NAVY);
+        p.rect_filled(r_hd, 0.0, tema::gelap());
         {
             let mut hu = ui.new_child(egui::UiBuilder::new().max_rect(r_hd.shrink2(egui::vec2(10.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
             hu.label(RichText::new("Studio Pemodelan").strong().color(Color32::WHITE));
             let sub = format!("{}{}", self.pn.q.judul(), self.ms.cur().map(|m| format!(" · solid aktif: {}", m.nm)).unwrap_or_default());
             hu.label(RichText::new(sub).size(12.0).color(Color32::from_rgb(0xc5, 0xd3, 0xea)));
             hu.with_layout(egui::Layout::right_to_left(egui::Align::Center), |hu| {
-                let tb = |t: &str| egui::Button::new(RichText::new(t).size(12.0).color(Color32::WHITE)).fill(NAVY2).stroke(Stroke::new(1.0, Color32::from_rgb(0x3d, 0x54, 0x88)));
+                let tb = |t: &str| egui::Button::new(RichText::new(t).size(12.0).color(Color32::WHITE)).fill(tema::p().tombol_judul[0]).stroke(Stroke::new(1.0, Color32::from_rgb(0x3d, 0x54, 0x88)));
                 if hu.add(tb("✕ Tutup")).on_hover_text("Tutup Studio (F9)").clicked() {
                     self.tab_vp = TabVp::Penampang;
                     self.ms.drw = None;
@@ -164,6 +161,7 @@ impl App {
                     self.ms.lapis = !self.ms.lapis;
                 }
                 let mut demo = None;
+                hu.visuals_mut().widgets.inactive.weak_bg_fill = tema::p().tombol_judul[0]; // tulisan putih, muka tombol jangan ikut tema terang
                 hu.menu_button(RichText::new("▶ Demo").size(12.0).color(Color32::WHITE), |ui| {
                     ui.label(RichText::new("Demo Studio terpandu (data simulasi) — pilih jenis vein:").size(12.0).color(tema::redup()));
                     for (k, nm, desk) in self.demo_sistem() {
@@ -187,8 +185,8 @@ impl App {
             });
         }
         // ---- bar atas
-        ui.painter().rect_filled(r_top, 0.0, Color32::from_rgb(0xf7, 0xf9, 0xfc));
-        ui.painter().line_segment([r_top.left_bottom(), r_top.right_bottom()], Stroke::new(1.0, Color32::from_rgb(0xcf, 0xd8, 0xe6)));
+        ui.painter().rect_filled(r_top, 0.0, tema::panel());
+        ui.painter().line_segment([r_top.left_bottom(), r_top.right_bottom()], Stroke::new(1.0, tema::garis()));
         {
             let mut tu = ui.new_child(egui::UiBuilder::new().max_rect(r_top.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
             egui::ScrollArea::horizontal().id_salt("st-top").show(&mut tu, |ui| {
@@ -286,19 +284,19 @@ impl App {
             });
         }
         // ---- alat
-        ui.painter().rect_filled(r_tool, 0.0, NAVY);
+        ui.painter().rect_filled(r_tool, 0.0, tema::gelap());
         {
             let mut au = ui.new_child(egui::UiBuilder::new().max_rect(r_tool.shrink(4.0)).layout(egui::Layout::top_down(egui::Align::Center)));
             au.spacing_mut().item_spacing.y = 4.0;
             for (a, nm, k, _) in ALAT {
                 let on = self.ms.alat == a;
-                let b = egui::Button::new(RichText::new(k).size(15.0).strong().color(if on { NAVY } else { Color32::WHITE })).fill(if on { KUNING } else { NAVY2 }).min_size(egui::vec2(38.0, 34.0));
+                let b = egui::Button::new(RichText::new(k).size(15.0).strong().color(if on { NAVY } else { Color32::WHITE })).fill(if on { KUNING } else { tema::p().tombol_judul[0] }).min_size(egui::vec2(38.0, 34.0));
                 if au.add(b).on_hover_text(format!("{nm} ({k})")).clicked() {
                     self.st_alat(a);
                 }
             }
             au.add_space(10.0);
-            let kb = |t: &str| egui::Button::new(RichText::new(t).size(15.0).color(Color32::WHITE)).fill(NAVY2).min_size(egui::vec2(38.0, 30.0));
+            let kb = |t: &str| egui::Button::new(RichText::new(t).size(15.0).color(Color32::WHITE)).fill(tema::p().tombol_judul[0]).min_size(egui::vec2(38.0, 30.0));
             if au.add(kb("↶")).on_hover_text("Urungkan (Ctrl+Z)").clicked() {
                 match &mut self.ms.drw {
                     Some(d) => {
@@ -316,9 +314,9 @@ impl App {
         }
         // ---- kanvas
         self.ms.r_cv = Some(r_cv);
-        self.ms.r_pip = None;
         self.kanvas_penampang(ui, r_cv);
         self.st_lapisan(ui, r_cv);
+        self.ms.r_pip = None;
         // Intip 3D
         if self.ms.besar3 || !self.ms.pip_min {
             let mut pip0 = Pos2::ZERO;
@@ -374,8 +372,8 @@ impl App {
             self.st_pip_kepala(ui, hd);
         }
         // ---- panel kanan
-        ui.painter().rect_filled(r_rt, 0.0, Color32::WHITE);
-        ui.painter().line_segment([r_rt.left_top(), r_rt.left_bottom()], Stroke::new(1.0, Color32::from_rgb(0xcf, 0xd8, 0xe6)));
+        ui.painter().rect_filled(r_rt, 0.0, tema::kertas());
+        ui.painter().line_segment([r_rt.left_top(), r_rt.left_bottom()], Stroke::new(1.0, tema::garis()));
         {
             let strs: Vec<(String, String)> = self.str_list().iter().filter(|s| !s.usulan).map(|s| (s.id.to_string(), s.nm.clone())).collect();
             let mut ru = ui.new_child(egui::UiBuilder::new().max_rect(r_rt.shrink2(egui::vec2(8.0, 6.0))).layout(egui::Layout::top_down(egui::Align::Min)));
@@ -408,7 +406,7 @@ impl App {
             });
         }
         // ---- status
-        ui.painter().rect_filled(r_st, 0.0, NAVY);
+        ui.painter().rect_filled(r_st, 0.0, tema::gelap());
         {
             let q = self.pn.q.clone();
             let mut su = ui.new_child(egui::UiBuilder::new().max_rect(r_st.shrink2(egui::vec2(12.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
@@ -457,12 +455,12 @@ impl App {
     }
 
     fn st_pip_kepala(&mut self, ui: &mut egui::Ui, hd: Rect) {
-        ui.painter().rect_filled(hd, egui::CornerRadius { nw: 7, ne: 7, sw: 0, se: 0 }, NAVY);
+        ui.painter().rect_filled(hd, egui::CornerRadius { nw: 7, ne: 7, sw: 0, se: 0 }, tema::gelap());
         let mut pu = ui.new_child(egui::UiBuilder::new().max_rect(hd.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
         pu.label(RichText::new("Intip 3D").strong().size(12.0).color(Color32::WHITE));
         pu.label(RichText::new(if self.ms.besar3 { "Tab = kembali" } else { "Tab = besar" }).size(11.0).color(Color32::from_rgb(0xc5, 0xd3, 0xea)));
         pu.with_layout(egui::Layout::right_to_left(egui::Align::Center), |pu| {
-            let kb = |t: &str| egui::Button::new(RichText::new(t).size(11.0).color(Color32::WHITE)).fill(NAVY2);
+            let kb = |t: &str| egui::Button::new(RichText::new(t).size(11.0).color(Color32::WHITE)).fill(tema::p().tombol_judul[0]);
             if pu.add(kb(if self.ms.pip_min && !self.ms.besar3 { "+" } else { "−" })).on_hover_text("Kecilkan / tampilkan").clicked() {
                 if self.ms.besar3 {
                     self.ms.besar3 = false;
@@ -530,14 +528,14 @@ impl App {
         let (r_b, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 22.0), egui::Sense::click());
         let p = ui.painter_at(r_b);
         if on {
-            p.rect_filled(r_b, 3.0, Color32::from_rgb(0xe3, 0xec, 0xfb));
+            p.rect_filled(r_b, 3.0, tema::aksen_muda());
         } else if resp.hovered() {
-            p.rect_filled(r_b, 3.0, Color32::from_rgb(0xf2, 0xf5, 0xfa));
+            p.rect_filled(r_b, 3.0, tema::belang());
         }
         let mut x = r_b.left() + 4.0 + lv as f32 * 18.0;
         if nk > 0 {
             let rt = Rect::from_center_size(Pos2::new(x + 6.0, r_b.center().y), egui::vec2(14.0, 18.0));
-            tema::panah(&p, rt.center(), op, Color32::from_gray(90));
+            tema::panah(&p, rt.center(), op, tema::redup());
             if ui.interact(rt, ui.scope_id().with(("st-tg", m.id)), egui::Sense::click()).clicked() {
                 if !self.ms.buka_cabang.remove(&m.id) {
                     self.ms.buka_cabang.insert(m.id);
@@ -613,9 +611,12 @@ impl App {
             }
         }
         // petunjuk
-        let g = p.layout(self.st_petunjuk(), egui::FontId::proportional(11.5), Color32::WHITE, (r_cv.width() * 0.6).max(200.0));
-        let rr = Rect::from_min_size(Pos2::new(r_cv.center().x - g.size().x / 2.0 - 8.0, r_cv.top() + 28.0), g.size() + egui::vec2(16.0, 8.0));
-        p.rect_filled(rr, 4.0, Color32::from_rgba_unmultiplied(0x1b, 0x2a, 0x4e, 220));
+        // Intip 3D di kanan atas: petunjuk memakai ruang di kirinya supaya tidak tertutup
+        let kanan = self.ms.r_pip.filter(|r| !self.ms.besar3 && r.left() > r_cv.center().x && r.top() < r_cv.top() + 60.0).map_or(r_cv.right(), |r| r.left());
+        let ruang = r_cv.with_max_x(kanan);
+        let g = p.layout(self.st_petunjuk(), egui::FontId::proportional(11.5), Color32::WHITE, (r_cv.width() * 0.6).min(ruang.width() - 32.0).max(200.0));
+        let rr = Rect::from_min_size(Pos2::new(ruang.center().x - g.size().x / 2.0 - 8.0, r_cv.top() + 28.0), g.size() + egui::vec2(16.0, 8.0));
+        p.rect_filled(rr, 4.0, tema::gelap().gamma_multiply(0.94));
         p.galley(rr.min + egui::vec2(8.0, 4.0), g, Color32::WHITE);
     }
 }

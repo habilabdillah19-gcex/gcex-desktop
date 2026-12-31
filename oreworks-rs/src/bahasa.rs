@@ -19,6 +19,12 @@ struct Kamus {
     kata: HashMap<String, [String; 4]>,
     pola: Vec<(Regex, [String; 4])>,
     angka: Regex,
+    /// kunci ber-`#` → potongan teks tetapnya, urut dari teks tetap terpanjang (untuk isian berupa nama, bukan angka)
+    templat: Vec<(String, Vec<String>, usize)>,
+}
+
+fn huruf(s: &str) -> usize {
+    s.chars().filter(|c| c.is_alphabetic()).count()
 }
 
 fn kamus() -> &'static Kamus {
@@ -38,13 +44,88 @@ fn kamus() -> &'static Kamus {
             let k = id.split_whitespace().collect::<Vec<_>>().join(" ");
             kata.entry(k.clone()).or_insert_with(|| [en.to_string(), en.to_string(), k.clone(), k]);
         }
+        for l in include_str!("../aset/tambahan_en.tsv").lines() {
+            if let Some((k, en)) = l.split_once('\t') {
+                kata.entry(k.to_string()).or_insert_with(|| [en.to_string(), en.to_string(), k.to_string(), k.to_string()]);
+            }
+        }
+        let mut templat: Vec<(String, Vec<String>, usize)> = kata.keys().filter(|k| k.contains('#')).map(|k| (k.clone(), potong(k), huruf(k))).filter(|x| x.2 >= 4).collect();
+        templat.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
         let pola = j["pola"].as_array().map(|a| a.iter().filter_map(|p| Some((Regex::new(p[0].as_str()?).ok()?, empat(&p[2])?))).collect()).unwrap_or_default();
-        Kamus { kata, pola, angka: Regex::new(r"\d+(?:[.,]\d+)*").unwrap() }
+        Kamus { kata, pola, angka: Regex::new(r"\d+(?:[.,]\d+)*").unwrap(), templat }
     })
+}
+
+/// potongan teks tetap di antara rangkaian `#`
+fn potong(k: &str) -> Vec<String> {
+    let mut o = vec![String::new()];
+    let mut di = false;
+    for c in k.chars() {
+        if c == '#' {
+            if !di {
+                o.push(String::new());
+            }
+            di = true;
+        } else {
+            di = false;
+            o.last_mut().unwrap().push(c);
+        }
+    }
+    o
+}
+
+/// isian `#` bila `t` cocok dengan potongan `p`
+fn cocok<'a>(t: &'a str, p: &[String]) -> Option<Vec<&'a str>> {
+    let (akhir, awal) = (p.last()?, p.first()?);
+    let mut sisa = t.strip_prefix(awal.as_str())?.strip_suffix(akhir.as_str())?;
+    let mut o = Vec::with_capacity(p.len());
+    for x in &p[1..p.len() - 1] {
+        let i = sisa.find(x.as_str())?;
+        o.push(&sisa[..i]);
+        sisa = &sisa[i + x.len()..];
+    }
+    o.push(sisa);
+    Some(o)
+}
+
+/// teks dengan isian berupa nama (kampanye, berkas, domain …): isian diterjemahkan sendiri bila dikenal kamus (HTML `trTemplat`)
+fn tr_templat(t: &str, l: usize) -> Option<String> {
+    let k = kamus();
+    for (kunci, p, n) in &k.templat {
+        let e = &k.kata[kunci][l - 1];
+        if e == kunci {
+            continue;
+        }
+        let Some(isi) = cocok(t, p) else { continue };
+        let q = potong(e);
+        if q.len() != p.len() {
+            continue;
+        }
+        let tr: Vec<(String, bool)> = isi
+            .iter()
+            .map(|x| match tr_di(x, l) {
+                Some(y) => (y, true),
+                None => (x.to_string(), huruf(x) == 0 || !x.trim().contains(' ')),
+            })
+            .collect();
+        // teks tetap yang pendek hanya dipakai bila semua isiannya jelas (nama satu kata / dikenal)
+        if *n < 10 && tr.iter().any(|x| !x.1) {
+            continue;
+        }
+        let mut o = q[0].clone();
+        for (x, y) in tr.iter().zip(&q[1..]) {
+            o.push_str(&x.0);
+            o.push_str(y);
+        }
+        return Some(o);
+    }
+    None
 }
 
 /// pelengkap kamus (Indonesia → Inggris) untuk teks antarmuka versi Rust yang tidak ada di kamus HTML; angka = `#`
 const TAMBAHAN_EN: &[(&str, &str)] = &[
+    ("Biru baja", "Steel blue"),
+    ("Abu arang dengan aksen biru baja, sama dengan Pit Studio dan Block Model native (bawaan)", "Charcoal grey with a steel-blue accent, same as Pit Studio and Block Model native (default)"),
     ("Project baru Ctrl+N", "New project Ctrl+N"),
     ("Buka project… Ctrl+O", "Open project… Ctrl+O"),
     ("Simpan project Ctrl+S", "Save project Ctrl+S"),
@@ -52,6 +133,7 @@ const TAMBAHAN_EN: &[(&str, &str)] = &[
     ("Simpan sebagai .gcv.json (format lama)…", "Save as .gcv.json (legacy format)…"),
     ("Simpan gambar #D (PNG)…", "Save #D image (PNG)…"),
     ("Keluar", "Exit"),
+    ("Analisis & folder Project Tree", "Analysis & Project Tree folders"),
     ("Gabung topografi (periode)…", "Merge topography (period)…"),
     ("Georeferensi gambar (geofisika)…", "Georeference image (geophysics)…"),
     ("Impor desain pit (STR / DXF)…", "Import pit design (STR / DXF)…"),
@@ -83,6 +165,10 @@ const TAMBAHAN_EN: &[(&str, &str)] = &[
     ("Belum ada project.", "No project yet."),
     ("Buka berkas .owproj (Ctrl+O) atau seret ke jendela ini", "Open an .owproj file (Ctrl+O) or drop it on this window"),
     ("Buka project untuk melihat properti.", "Open a project to see its properties."),
+    ("Buka project untuk membuat penampang", "Open a project to cut a section"),
+    ("Buka project untuk memakai Studio Pemodelan", "Open a project to use the Modelling Studio"),
+    ("Buka project untuk memakai Studio Pemetaan", "Open a project to use the Mapping Studio"),
+    ("Buka project untuk melihat tabel atribut", "Open a project to see the attribute table"),
     ("kosong — menu Pemodelan", "empty — Modelling menu"),
     ("Segitiga tersimpan", "Stored triangles"),
     ("Polyline / titik", "Polylines / points"),
@@ -228,6 +314,28 @@ pub fn pasang(k: &str) {
     if let Ok(mut h) = eframe::egui::TERJEMAH.write() {
         *h = Some(tr_cache);
     }
+    if let Ok(mut h) = oreworks::kanvas::TERJEMAH.write() {
+        *h = Some(tr_kanvas);
+    }
+}
+
+/// lembar peta: seperti `tr_cache`, ditambah huruf panah utara
+fn tr_kanvas(s: &str) -> Option<String> {
+    if s == "U" {
+        return Some(arah("U").into());
+    }
+    tr_cache(s)
+}
+
+/// huruf arah kompas (U / T / S / B) dalam bahasa aktif
+pub fn arah(s: &'static str) -> &'static str {
+    match (aktif(), s) {
+        (1..=3, "U") => "N",
+        (1..=3, "T") => "E",
+        (1 | 2, "B") => "W",
+        (3, "B") => "O",
+        _ => s,
+    }
 }
 
 fn tr_cache(s: &str) -> Option<String> {
@@ -268,6 +376,12 @@ pub fn tr(s: &str) -> Option<String> {
     tr_di(s, aktif())
 }
 
+/// terjemahan Inggris tanpa mengubah bahasa aktif (uji)
+#[cfg(test)]
+pub fn tr_en(s: &str) -> Option<String> {
+    tr_di(s, 1)
+}
+
 fn tr_di(s: &str, l: usize) -> Option<String> {
     if l == 0 {
         return None;
@@ -280,7 +394,8 @@ fn tr_di(s: &str, l: usize) -> Option<String> {
     let k = kamus();
     let nums: Vec<&str> = k.angka.find_iter(&t).map(|m| m.as_str()).collect();
     let kunci = k.angka.replace_all(&t, "#");
-    let (mut e, mut tn) = (k.kata.get(kunci.as_ref()), false);
+    // terjemahan yang sama dengan teks aslinya = belum ada di bahasa ini: coba pola
+    let (mut e, mut tn) = (k.kata.get(kunci.as_ref()).filter(|e| e[ix] != kunci.as_ref()), false);
     if e.is_none() {
         if let Some(x) = k.kata.get(&format!("# · {kunci}")) {
             e = Some(x);
@@ -289,7 +404,11 @@ fn tr_di(s: &str, l: usize) -> Option<String> {
     }
     let (a, b) = tepi(s);
     let Some(e) = e else {
-        let q = tr_pola(&t, l)?;
+        let q = match tr_pola(&t, l) {
+            Some(q) => q,
+            None if k.kata.contains_key(kunci.as_ref()) => t.clone(),
+            None => return None,
+        };
         return Some(format!("{a}{}{b}", baku(&q, l)));
     };
     let mut src = e[ix].clone();
@@ -314,8 +433,18 @@ fn tr_pola(t: &str, l: usize) -> Option<String> {
     let en = l == 1 || l == 2;
     // bagian sederhana POLA2 HTML
     if en {
-        if let Some(x) = t.strip_prefix("✓ ") {
-            return tr_di(x, l).map(|q| format!("✓ {}", q.trim()));
+        for p in ["✓ ", "■ ", "? "] {
+            if let Some(q) = t.strip_prefix(p).and_then(|x| tr_di(x, l)) {
+                return Some(format!("{p}{}", q.trim()));
+            }
+        }
+        // "Struktur (4)": jumlah di belakang nama
+        if let Some((x, n)) = t.strip_suffix(')').and_then(|x| x.rsplit_once(" (")) {
+            if !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()) {
+                if let Some(q) = tr_di(x, l) {
+                    return Some(format!("{} ({n})", q.trim()));
+                }
+            }
         }
         if let Some(x) = t.strip_prefix("Kadar ") {
             if !x.contains(' ') {
@@ -338,6 +467,9 @@ fn tr_pola(t: &str, l: usize) -> Option<String> {
         if r.is_match(t) {
             return Some(r.replace(t, v[l - 1].as_str()).into_owned());
         }
+    }
+    if let Some(o) = tr_templat(t, l) {
+        return Some(o);
     }
     if en && t.contains(" · ") {
         let mut ubah = false;
@@ -430,7 +562,16 @@ mod uji {
     fn kamus_termuat_dan_pola_terkompilasi() {
         let k = kamus();
         assert!(k.kata.len() > 2000, "{}", k.kata.len());
-        assert_eq!(k.pola.len(), 29);
+        assert_eq!(k.pola.len(), 31);
+    }
+
+    #[test]
+    fn templat_dengan_nama() {
+        assert_eq!(tr_en("Hapus kampanye \"RC Utara\"?").unwrap(), "Delete campaign \"RC Utara\"?");
+        assert_eq!(tr_en("Gagal membuka project: berkas asal bukan .owproj").unwrap(), "Could not open project: source file is not an .owproj");
+        assert_eq!(tr_en("✓ Kampanye RC Utara dibuat.").unwrap(), "✓ Campaign RC Utara created.");
+        assert_eq!(tr_en("GC_03_RL250"), None);
+        assert_eq!(tr_en("Pit Utara"), None);
     }
 
     #[test]
