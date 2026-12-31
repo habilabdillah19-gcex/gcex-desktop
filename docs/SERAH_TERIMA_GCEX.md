@@ -101,7 +101,7 @@ Sebelum push: uji regresi aplikasi yang diubah, `python tools/rilis/kemas_rilis.
 - **Block Model & Drillhole**: cocokkan Reporting BM satu bulan dengan Surpac sesudah blok induk octree dipecah
   (`PANDUAN_INSTALL.md` bagian 389). Filter AOI saat membaca `.mdl` sudah menilai kotak blok di Block Model 0.24.132; aturan dan ujinya di
   `BATAS_PERMUKAAN_SUBBLOK.md`. Drillhole 0.24.134 belum memuatnya (dikembangkan di sesi terpisah; kode bersama di `web-src/` sudah baru, jadi
-  membangun ulang `app-dh/` akan ikut membawa sebagian). Pembaca `.mdl` di Pit Shell Optimization masih salinan lama (`web-src-pso/sisip_mdl.py`).
+  membangun ulang `app-dh/` akan ikut membawa sebagian). Salinannya di Pit Shell Optimization sudah sama sejak 0.1.15 (`web-src-pso/sisip_mdl.py`).
 - **Block Model native**: uji di laptop kantor dengan salinan project nyata; tiga keputusan utama sudah masuk 0.12.0, sisa butir "Perlu keputusan Anda" di
   `blockmodel-rs/CATATAN_MALAM.md`.
 - **Block Model 0.24.131 / native 0.14.2 (30 Des 2026):** As-Mined diperbaiki di HTML dan native (`PANDUAN_INSTALL.md` bagian 412 dan 413). Menunggu pemilik:
