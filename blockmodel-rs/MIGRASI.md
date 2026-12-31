@@ -1,6 +1,6 @@
 # Peta migrasi GC-Ex Block Model HTML → native (Rust)
 
-- **Acuan:** `app/index.html` 0.24.132 (tahap 0–9 dikerjakan terhadap 0.24.125, tahap 10 terhadap 0.24.127; dipindah ke 0.24.132 bersama perbaikan sub-blok di batas permukaan dan laporan B1–B14. Dari perbaikan sub-blok, angka di kunci jawaban tidak berubah; yang berubah hanya keterangan sumber sub-blok minimum, nomor versi, dan digit ke-15 kadar di Ringkasan per RL). **Desain:** `docs/superpowers/specs/2026-12-24-blockmodel-native-design.md`.
+- **Acuan:** `app/index.html` 0.24.133 (tahap 0–9 dikerjakan terhadap 0.24.125, tahap 10 terhadap 0.24.127; dipindah ke 0.24.132 bersama perbaikan sub-blok di batas permukaan dan laporan B1–B14. Dari perbaikan sub-blok, angka di kunci jawaban tidak berubah; yang berubah hanya keterangan sumber sub-blok minimum, nomor versi, dan digit ke-15 kadar di Ringkasan per RL. Dipindah ke 0.24.133 bersama tiga keputusan 26 Des 2026: volume nol, model berotasi, dan pulau vein terbuka kini sama di keduanya). **Desain:** `docs/superpowers/specs/2026-12-24-blockmodel-native-design.md`.
 - **Aturan pemilik (24 Des 2026, pilihan B):** tidak ada berkas native Block Model di Release dan tidak ada merge ke `main`
   sampai semua tahap selesai. Branch kerja boleh di-push di setiap akhir tahap.
 - **Ukuran selesai:** `INVENTARIS.md` (dibuat `alat/inventaris.py`), bukan tabel di bawah.
@@ -55,7 +55,7 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | `SA.readMeshes` | DTM biner dengan rekaman 29 bita ditolak "record DTM biner tidak dikenali" | ditiru, menunggu contoh berkas dari pemilik |
 | dig block otomatis berlubang | Lubang disambung ke garis luar dengan celah selebar nol; pemeriksaan dig block lalu melaporkan "garis saling memotong" pada poligon buatan sendiri | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0) |
 | `lyCsv` / `flCsvAll` | Kolom metal memakai ton total di ringkasan satu flitch, tetapi ton berkadar di rekap semua flitch: dua angka untuk dig block yang sama bila ada blok tanpa kadar | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0) |
-| model terotasi | HTML menghentikan dig block otomatis, tonase flitch, dan as-mined. | dig block **dihitung di kerangka model** (0.12.0, disetujui pemilik); as-mined ditolak seperti HTML (0.11.0 keliru menghitungnya) |
+| model terotasi | HTML menghentikan dig block otomatis, tonase flitch, dan as-mined. | **diperbaiki di keduanya** (HTML 0.24.133, native 0.12.0): dig block, tonase, dan audit CSV dihitung di kerangka model; as-mined tetap ditolak di keduanya |
 | dig block otomatis: luas minimum | Poligon di bawah luas minimum tetap terbentuk (ambang setengah, pembulatan sel ke bawah, lalu dipangkas penghalusan) dan kantong kelas tinggi yang kecil hilang | **ditegakkan**; kantong kecil turun ke kelas di bawahnya (0.13.0, disetujui pemilik) |
 | kelas dig block | Satu unsur; dig block otomatis satu flitch per klik | **unsur kedua** opsional (`rAttr2`, `lo2`, `hi2` di `bx.ui`, hanya ditulis bila dipakai) dan dig block otomatis untuk **rentang RL** (0.13.0, permintaan pemilik). HTML hanya membaca batas unsur pertama |
 | kop lembar PDF | "Sumber data" otomatis tidak pernah memuat nama berkas topografi / pit (kode membaca field yang tidak ada) | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0) |
@@ -66,7 +66,7 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | `flCsvAll` | Material atau tujuan yang memuat koma tidak diberi tanda kutip, sehingga kolom sesudahnya bergeser | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0) |
 | teks PDF | Karakter di luar ASCII menjadi "-": legenda "≥ 2,7" tercetak "- 2.7" | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0) |
 | `flGroups` | String tertutup tanpa tanda flitch dengan tebal berbeda dihitung di dua flitch; rekap CSV semua flitch menghitungnya dua kali | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0): dihitung sekali, di flitch miliknya sendiri |
-| `amInfo` | Poligon as-mined yang volume hitungnya **nol** (mis. atap di bawah lantai) tetap mendapat tonase luas × tebal flitch di register, tanpa pemberitahuan. Contoh uji: 5.200 t untuk volume 0 | **0 t** sejak 0.12.0 (disetujui pemilik), dengan peringatan di register |
+| `amInfo` | Poligon as-mined yang volume hitungnya **nol** (mis. atap di bawah lantai) tetap mendapat tonase luas × tebal flitch di register, tanpa pemberitahuan. Contoh uji: 5.200 t untuk volume 0 | **diperbaiki di keduanya** (HTML 0.24.133, native 0.12.0): 0 t, dengan peringatan di register |
 | `amMdl` | Atribut sel di luar sebaran block model ditulis sebagai teks "undefined" di .mdl as-mined (menurut kode dan kunci jawaban) | **diperbaiki di keduanya** (HTML 0.24.132, native 0.15.0) |
 
 ## Beda yang disengaja (tahap 2)
@@ -140,8 +140,9 @@ bertanda `luar` karena grafiknya diganti egui / wgpu, bukan karena fiturnya hila
 | SG berubah sesudah rekonsiliasi | ton lama tetap tampil tanpa tanda | hasilnya ditandai hitungan lama |
 | Edit bentuk | tidak bisa dibatalkan | ada tombol Batal |
 
-Titik atap CSV `"236,2"` yang dulu terbaca 236 sudah diperbaiki di keduanya (HTML 0.24.132, native 0.15.0). Bug HTML yang ditiru: pertemuan banyak poligon
-atas dan bawah yang tidak bisa dipasangkan rapi dapat menghasilkan solid **tidak tertutup** yang volumenya salah (lihat CATATAN_MALAM.md).
+Titik atap CSV `"236,2"` yang dulu terbaca 236 sudah diperbaiki di keduanya (HTML 0.24.132, native 0.15.0). Pertemuan banyak poligon
+atas dan bawah yang tidak bisa dipasangkan rapi tetap dapat menghasilkan solid **tidak tertutup**; sejak HTML 0.24.133 / native 0.12.0 pulau itu tidak ikut
+total, report, CSV, dan rekonsiliasi di keduanya (contoh uji: total lama 23.200 m³, yang tertutup hanya 400 m³).
 
 ## Beda yang disengaja (tahap 8, sesudah pemeriksaan)
 | Hal | HTML | Native |

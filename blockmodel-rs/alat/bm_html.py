@@ -16,8 +16,8 @@ import contextlib, functools, gzip, http.server, io, json, math, os, pathlib, sh
 
 RS = pathlib.Path(__file__).resolve().parents[1]
 REPO = RS.parent
-ACUAN = '0.24.132'
-COMMIT = '28fd7a53a73390f5d8951f44775ba7e27a2db807'
+ACUAN = '0.24.133'
+COMMIT = '743c01e4bcdba34fd9c838d9de468c6e37e30914'
 BLOK_LATIHAN = 66147
 KERJA = os.environ.get('BM_ACUAN') == 'kerja'
 if KERJA:

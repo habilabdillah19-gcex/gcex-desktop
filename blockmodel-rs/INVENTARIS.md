@@ -1,4 +1,4 @@
-# Inventaris fungsi GC-Ex Block Model (acuan HTML 0.24.132)
+# Inventaris fungsi GC-Ex Block Model (acuan HTML 0.24.133)
 
 Dibuat `alat/inventaris.py`; jangan disunting. Tahap dan status diubah di `data/inventaris/tahap.tsv`.
 Migrasi selesai bila semua butir di luar tahap "luar" berstatus **selesai**.
